@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% from "_macros.html" import field %}
+{% block title %}Reset password — {{ app_name }}{% endblock %}
+{% block content %}
+<div class="max-w-md mx-auto px-4 py-16">
+<h1 class="text-3xl font-extrabold text-white mb-6">Reset your password</h1>
+{% if error %}<div class="bg-rose-500/10 border border-rose-500/40 text-rose-300 rounded-xl p-3 mb-4 text-sm">{{ error }}</div>{% endif %}
+{% if stage == 'phone' %}
+<form method="post" action="/forgot" class="bg-slate-900 border border-slate-800 rounded-2xl p-6">
+  {{ field('phone', 'Phone number', placeholder='+48123456789', required=True) }}
+  <button class="w-full bg-brand hover:bg-brand-dark text-slate-950 font-bold py-2.5 rounded-xl">Send reset code</button>
+</form>
+{% else %}
+<p class="text-sm text-slate-400 mb-4">If <strong class="text-white">{{ phone }}</strong> is registered, an SMS code was sent.</p>
+<form method="post" action="/forgot/reset" class="bg-slate-900 border border-slate-800 rounded-2xl p-6">
+  <input type="hidden" name="phone" value="{{ phone }}">
+  {{ field('code', 'SMS code', placeholder='123456', required=True) }}
+  {{ field('password', 'New password (min 8 characters)', type='password', required=True) }}
+  <button class="w-full bg-brand hover:bg-brand-dark text-slate-950 font-bold py-2.5 rounded-xl">Set new password</button>
+</form>
+{% endif %}
+</div>
+{% endblock %}

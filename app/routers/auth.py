@@ -1,0 +1,235 @@
+"""Auth: phone registration with SMS OTP, login (+TOTP step), forgot password
+via OTP, logout. Consent to terms + risk disclaimer is recorded (compliance)."""
+from __future__ import annotations
+
+import secrets
+
+from fastapi import APIRouter, Depends, Form, Request
+from fastapi.responses import RedirectResponse
+from sqlalchemy.orm import Session
+
+from app.database import get_db
+from app.deps import SESSION_COOKIE, optional_user
+from app.models.billing import Plan
+from app.models.platform import NotificationPrefs, TelegramSettings
+from app.models.trading import DEFAULT_SYMBOLS, BotSettings, RiskLimits, SymbolSetting, VPSStatus
+from app.models.user import ConsentLog, User, UserSession, utcnow
+from app.security import (
+    create_session_token,
+    hash_password,
+    verify_password,
+    verify_totp,
+)
+from app.services.audit import audit, client_meta
+from app.services.billing import generate_referral_code
+from app.services.otp import issue_otp, verify_otp
+
+router = APIRouter(tags=["auth"])
+
+
+def _norm_phone(phone: str) -> str:
+    p = phone.strip().replace(" ", "").replace("-", "")
+    return p if p.startswith("+") else "+" + p
+
+
+def _render(request: Request, name: str, **ctx):
+    from app.templating import templates
+
+    return templates.TemplateResponse(request, f"public/{name}.html", {"user": None, **ctx})
+
+
+def _start_session(db: Session, request: Request, user: User) -> RedirectResponse:
+    sid = secrets.token_hex(24)
+    meta = client_meta(request)
+    db.add(UserSession(session_id=sid, user_id=user.id, **meta))
+    user.last_login_at = utcnow()
+    audit(db, "login", "session started", user_id=user.id, request=request, commit=False)
+    db.commit()
+    dest = "/admin" if user.is_admin else "/dashboard"
+    resp = RedirectResponse(request.query_params.get("next") or dest, status_code=302)
+    resp.set_cookie(
+        SESSION_COOKIE,
+        create_session_token(user.id, user.role, sid),
+        httponly=True,
+        samesite="lax",
+        max_age=60 * 60 * 24 * 14,
+    )
+    return resp
+
+
+# --- registration ----------------------------------------------------------
+
+
+@router.get("/register")
+def register_form(request: Request, ref: str = ""):
+    return _render(request, "register", ref=ref, error=None)
+
+
+@router.post("/register")
+def register(
+    request: Request,
+    phone: str = Form(...),
+    password: str = Form(...),
+    email: str = Form(""),
+    name: str = Form(""),
+    country: str = Form(""),
+    timezone: str = Form("UTC"),
+    language: str = Form("en"),
+    referral_code: str = Form(""),
+    accept_terms: str = Form(None),
+    accept_risk: str = Form(None),
+    db: Session = Depends(get_db),
+):
+    phone = _norm_phone(phone)
+    if not accept_terms or not accept_risk:
+        return _render(request, "register", ref=referral_code, error="You must accept the Terms and the Risk Disclaimer.")
+    if len(password) < 8:
+        return _render(request, "register", ref=referral_code, error="Password must be at least 8 characters.")
+    if db.query(User).filter_by(phone=phone).first():
+        return _render(request, "register", ref=referral_code, error="This phone number is already registered.")
+
+    referrer = db.query(User).filter_by(referral_code=referral_code).first() if referral_code else None
+    user = User(
+        phone=phone,
+        email=email or None,
+        password_hash=hash_password(password),
+        name=name,
+        country=country,
+        timezone=timezone,
+        language=language,
+        referral_code=generate_referral_code(),
+        referred_by_id=referrer.id if referrer else None,
+    )
+    db.add(user)
+    db.flush()
+
+    # Provision per-user defaults so every module works from first login.
+    db.add(BotSettings(user_id=user.id))
+    db.add(RiskLimits(user_id=user.id))
+    db.add(TelegramSettings(user_id=user.id))
+    db.add(NotificationPrefs(user_id=user.id))
+    db.add(VPSStatus(user_id=user.id))
+    for sym in DEFAULT_SYMBOLS:
+        db.add(SymbolSetting(user_id=user.id, symbol=sym, enabled=sym in ("GOLD", "SILVER", "US100", "EURUSD")))
+    meta = client_meta(request)
+    for doc in ("terms", "risk"):
+        db.add(ConsentLog(user_id=user.id, document=doc, ip=meta["ip"]))
+    audit(db, "register", f"phone={phone}", user_id=user.id, request=request, commit=False)
+    db.commit()
+
+    issue_otp(db, phone, "register")
+    return RedirectResponse(f"/verify?phone={phone}", status_code=302)
+
+
+@router.get("/verify")
+def verify_form(request: Request, phone: str):
+    return _render(request, "verify", phone=phone, error=None)
+
+
+@router.post("/verify")
+def verify(request: Request, phone: str = Form(...), code: str = Form(...), db: Session = Depends(get_db)):
+    phone = _norm_phone(phone)
+    user = db.query(User).filter_by(phone=phone).first()
+    if user is None:
+        return RedirectResponse("/register", status_code=302)
+    if not verify_otp(db, phone, "register", code.strip()):
+        return _render(request, "verify", phone=phone, error="Invalid or expired code.")
+    user.phone_verified = True
+    audit(db, "phone_verified", "", user_id=user.id, request=request, commit=False)
+    db.commit()
+    return _start_session(db, request, user)
+
+
+@router.post("/verify/resend")
+def verify_resend(phone: str = Form(...), db: Session = Depends(get_db)):
+    issue_otp(db, _norm_phone(phone), "register")
+    return RedirectResponse(f"/verify?phone={_norm_phone(phone)}", status_code=302)
+
+
+# --- login -----------------------------------------------------------------
+
+
+@router.get("/login")
+def login_form(request: Request, next: str = "", user=Depends(optional_user)):
+    if user:
+        return RedirectResponse("/dashboard", status_code=302)
+    return _render(request, "login", error=None, next=next)
+
+
+@router.post("/login")
+def login(
+    request: Request,
+    phone: str = Form(...),
+    password: str = Form(...),
+    totp: str = Form(""),
+    db: Session = Depends(get_db),
+):
+    phone = _norm_phone(phone)
+    user = db.query(User).filter_by(phone=phone).first()
+    if user is None or not verify_password(password, user.password_hash):
+        audit(db, "login_failed", f"phone={phone}", request=request)
+        return _render(request, "login", error="Invalid phone number or password.", next="")
+    if user.is_banned:
+        return _render(request, "login", error="This account is banned.", next="")
+    if user.is_suspended:
+        return _render(request, "login", error="This account is suspended — contact support.", next="")
+    if user.totp_enabled:
+        if not totp:
+            return _render(request, "login", error=None, next="", needs_totp=True, phone=phone)
+        if not verify_totp(user.totp_secret, totp.strip()):
+            return _render(request, "login", error="Invalid 2FA code.", next="", needs_totp=True, phone=phone)
+    return _start_session(db, request, user)
+
+
+@router.get("/logout")
+def logout(request: Request, db: Session = Depends(get_db)):
+    token = request.cookies.get(SESSION_COOKIE)
+    if token:
+        from app.security import decode_session_token
+
+        payload = decode_session_token(token)
+        if payload:
+            sess = db.query(UserSession).filter_by(session_id=payload.get("sid", "")).first()
+            if sess:
+                sess.revoked = True
+                db.commit()
+    resp = RedirectResponse("/", status_code=302)
+    resp.delete_cookie(SESSION_COOKIE)
+    return resp
+
+
+# --- forgot password -------------------------------------------------------
+
+
+@router.get("/forgot")
+def forgot_form(request: Request):
+    return _render(request, "forgot", stage="phone", error=None, phone="")
+
+
+@router.post("/forgot")
+def forgot_send(request: Request, phone: str = Form(...), db: Session = Depends(get_db)):
+    phone = _norm_phone(phone)
+    if db.query(User).filter_by(phone=phone).first():
+        issue_otp(db, phone, "reset")
+    # Same response either way — don't leak which phones exist.
+    return _render(request, "forgot", stage="code", error=None, phone=phone)
+
+
+@router.post("/forgot/reset")
+def forgot_reset(
+    request: Request,
+    phone: str = Form(...),
+    code: str = Form(...),
+    password: str = Form(...),
+    db: Session = Depends(get_db),
+):
+    phone = _norm_phone(phone)
+    user = db.query(User).filter_by(phone=phone).first()
+    if user is None or not verify_otp(db, phone, "reset", code.strip()):
+        return _render(request, "forgot", stage="code", error="Invalid or expired code.", phone=phone)
+    if len(password) < 8:
+        return _render(request, "forgot", stage="code", error="Password must be at least 8 characters.", phone=phone)
+    user.password_hash = hash_password(password)
+    audit(db, "password_reset", "via OTP", user_id=user.id, request=request, commit=False)
+    db.commit()
+    return RedirectResponse("/login", status_code=302)
