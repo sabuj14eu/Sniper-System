@@ -6,6 +6,7 @@ from pathlib import Path
 os.environ["BB_DATABASE_URL"] = "sqlite:///./test_brotherbot.db"
 os.environ["BB_SECRET_KEY"] = "test-secret-key-for-pytest-only-0123456789"
 os.environ["BB_BRAIN_WEBHOOK_SECRET"] = "test-brain-secret"
+os.environ["BB_SWEEPER_ENABLED"] = "false"
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
@@ -30,8 +31,14 @@ def client():
 
 @pytest.fixture(scope="session")
 def user_client(client):
-    client.post("/login", data={"phone": "+10000000001", "password": "demo1234"})
-    return client
+    """Separate client instance so login state never leaks into `client`."""
+    from app.main import app
+    from app.services import ratelimit
+
+    ratelimit.reset_all()
+    c = TestClient(app)
+    c.post("/login", data={"phone": "+10000000001", "password": "demo1234"})
+    return c
 
 
 @pytest.fixture(scope="session")

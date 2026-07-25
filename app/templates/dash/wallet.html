@@ -7,10 +7,17 @@
 <div class="bg-slate-900 border border-slate-800 rounded-xl p-6">
   <div class="text-sm text-slate-500">Balance</div>
   <div class="text-4xl font-extrabold text-white mt-1">{{ balance|money }}</div>
-  <form method="post" action="/wallet/deposit" class="mt-6 flex gap-2">
-    <input name="amount" type="number" step="0.01" min="1" placeholder="Amount" required
-           class="flex-1 bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm">
-    <button class="bg-brand hover:bg-brand-dark text-slate-950 font-bold px-4 rounded-lg text-sm">Deposit</button>
+  <form method="post" action="/wallet/deposit" class="mt-6 space-y-2">
+    <select name="provider" class="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm">
+      {% for p in providers %}
+      <option value="{{ p.key }}" {% if not p.ready %}disabled{% endif %}>{{ p.label }}{% if not p.ready %} (not configured){% endif %}</option>
+      {% endfor %}
+    </select>
+    <div class="flex gap-2">
+      <input name="amount" type="number" step="0.01" min="1" placeholder="Amount" required
+             class="flex-1 bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm">
+      <button class="bg-brand hover:bg-brand-dark text-slate-950 font-bold px-4 rounded-lg text-sm">Deposit</button>
+    </div>
   </form>
   <form method="post" action="/wallet/withdraw" class="mt-2 flex gap-2">
     <input name="amount" type="number" step="0.01" min="1" placeholder="Amount" required

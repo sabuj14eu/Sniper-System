@@ -57,10 +57,12 @@ def create_session_token(user_id: int, role: str, session_id: str) -> str:
 
 
 def decode_session_token(token: str) -> dict | None:
-    try:
-        return jwt.decode(token, get_settings().secret_key, algorithms=["HS256"])
-    except jwt.PyJWTError:
-        return None
+    for key in get_settings().all_secret_keys:
+        try:
+            return jwt.decode(token, key, algorithms=["HS256"])
+        except jwt.PyJWTError:
+            continue
+    return None
 
 
 # --- OTP codes -------------------------------------------------------------
@@ -117,31 +119,34 @@ def hash_api_key(full_key: str) -> str:
 # --- symmetric credential encryption ---------------------------------------
 
 
-def _keystream(nonce: bytes, length: int) -> bytes:
-    key = get_settings().secret_key.encode()
+def _keystream(key: str, nonce: bytes, length: int) -> bytes:
     out = b""
     counter = 0
     while len(out) < length:
-        out += hmac.new(key, nonce + struct.pack(">I", counter), hashlib.sha256).digest()
+        out += hmac.new(key.encode(), nonce + struct.pack(">I", counter), hashlib.sha256).digest()
         counter += 1
     return out[:length]
 
 
 def encrypt_secret(plaintext: str) -> str:
+    key = get_settings().secret_key
     nonce = os.urandom(12)
     data = plaintext.encode()
-    ct = bytes(a ^ b for a, b in zip(data, _keystream(nonce, len(data))))
-    mac = hmac.new(get_settings().secret_key.encode(), nonce + ct, hashlib.sha256).digest()[:16]
+    ct = bytes(a ^ b for a, b in zip(data, _keystream(key, nonce, len(data))))
+    mac = hmac.new(key.encode(), nonce + ct, hashlib.sha256).digest()[:16]
     return base64.b64encode(nonce + mac + ct).decode()
 
 
 def decrypt_secret(token: str) -> str:
+    """Tries the current key, then rotated-out keys (BB_OLD_SECRET_KEYS), so
+    stored credentials survive a rotation. Re-save re-encrypts with the new key."""
     raw = base64.b64decode(token)
     nonce, mac, ct = raw[:12], raw[12:28], raw[28:]
-    expected = hmac.new(get_settings().secret_key.encode(), nonce + ct, hashlib.sha256).digest()[:16]
-    if not hmac.compare_digest(mac, expected):
-        raise ValueError("credential MAC mismatch")
-    return bytes(a ^ b for a, b in zip(ct, _keystream(nonce, len(ct)))).decode()
+    for key in get_settings().all_secret_keys:
+        expected = hmac.new(key.encode(), nonce + ct, hashlib.sha256).digest()[:16]
+        if hmac.compare_digest(mac, expected):
+            return bytes(a ^ b for a, b in zip(ct, _keystream(key, nonce, len(ct)))).decode()
+    raise ValueError("credential MAC mismatch (no key matches)")
 
 
 def mask_secret(value: str, keep: int = 3) -> str:

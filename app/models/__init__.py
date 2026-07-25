@@ -14,6 +14,7 @@ from app.models.trading import (  # noqa: F401
     MT5Account,
     RiskLimits,
     Signal,
+    SignalEvent,
     SymbolSetting,
     Trade,
     VPSStatus,

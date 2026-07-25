@@ -35,6 +35,8 @@ class MT5Account(Base):
     floating_pnl: Mapped[float] = mapped_column(Float, default=0.0)
     currency: Mapped[str] = mapped_column(String(8), default="USD")
     last_heartbeat_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    # Sweeper flag: one bot-offline notification per outage, not one per minute.
+    offline_notified: Mapped[bool] = mapped_column(Boolean, default=False)
 
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
@@ -81,6 +83,21 @@ class Signal(Base):
     screenshot_url: Mapped[str] = mapped_column(String(500), default="")
     outcome: Mapped[str] = mapped_column(String(16), default="")  # win|loss|be|open|
     raw_payload: Mapped[dict] = mapped_column(JSON, default=dict)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, index=True)
+
+
+class SignalEvent(Base):
+    """AI Decision Replay: append-only timeline of everything that happened to
+    a signal — original alert, council decision, executions, notifications."""
+
+    __tablename__ = "signal_events"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    signal_id: Mapped[int] = mapped_column(ForeignKey("signals.id"), index=True)
+    stage: Mapped[str] = mapped_column(String(32))
+    # alert_received|council_decision|status_change|mt5_execution|telegram_sent|outcome
+    detail: Mapped[str] = mapped_column(Text, default="")
+    payload: Mapped[dict] = mapped_column(JSON, default=dict)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, index=True)
 
 
@@ -201,6 +218,16 @@ class VPSStatus(Base):
     internet_ok: Mapped[bool] = mapped_column(Boolean, default=False)
     ea_running: Mapped[bool] = mapped_column(Boolean, default=False)
     mt5_running: Mapped[bool] = mapped_column(Boolean, default=False)
+    # Executor monitor extras
+    mt5_version: Mapped[str] = mapped_column(String(32), default="")
+    ea_version: Mapped[str] = mapped_column(String(32), default="")
+    trade_latency_ms: Mapped[float] = mapped_column(Float, default=0.0)
+    queue_length: Mapped[int] = mapped_column(Integer, default=0)
+    symbols_synced: Mapped[bool] = mapped_column(Boolean, default=False)
+    auto_reconnect: Mapped[bool] = mapped_column(Boolean, default=True)
+    last_order_ok_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    last_order_fail_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    last_order_fail_reason: Mapped[str] = mapped_column(String(255), default="")
     updated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
 

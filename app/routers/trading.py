@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 
 from app.database import get_db
 from app.deps import current_user
-from app.models.trading import Signal, Trade
+from app.models.trading import Signal, SignalEvent, Trade
 from app.models.user import User
 from app.services import analytics
 from app.templating import templates
@@ -46,7 +46,11 @@ def signal_detail(sig_id: int, request: Request, db: Session = Depends(get_db), 
     sig = db.get(Signal, sig_id)
     if sig is None:
         raise HTTPException(404)
-    return _page(request, "signal_detail", user, "signals", sig=sig)
+    events = db.query(SignalEvent).filter_by(signal_id=sig.id).order_by(SignalEvent.created_at).all()
+    import json
+
+    raw_alert = json.dumps(sig.raw_payload, indent=2) if sig.raw_payload else ""
+    return _page(request, "signal_detail", user, "signals", sig=sig, events=events, raw_alert=raw_alert)
 
 
 @router.get("/journal")

@@ -100,6 +100,13 @@ class VPSHeartbeat(BaseModel):
     internet_ok: bool = True
     ea_running: bool = False
     mt5_running: bool = False
+    # Executor monitor extras (all optional for older agents)
+    mt5_version: str = ""
+    ea_version: str = ""
+    trade_latency_ms: float = 0.0
+    queue_length: int = 0
+    symbols_synced: bool = False
+    auto_reconnect: bool = True
 
 
 @router.post("/heartbeat/vps")
@@ -133,6 +140,9 @@ class TradeReport(BaseModel):
     swap: float = 0.0
     session: str = ""
     signal_id: str | None = None
+    execution_ok: bool = True
+    execution_error: str = ""
+    execution_latency_ms: float = 0.0
 
 
 @router.post("/heartbeat/trade")
@@ -153,5 +163,29 @@ def trade_report(tr: TradeReport, db: Session = Depends(get_db), user: User = De
     if tr.status == "closed" and trade.status != "closed":
         trade.close_time = utcnow()
     trade.status = tr.status
+
+    # Executor monitor: last order outcome + latency.
+    vps = db.query(VPSStatus).filter_by(user_id=user.id).first()
+    if vps:
+        if tr.execution_ok:
+            vps.last_order_ok_at = utcnow()
+        else:
+            vps.last_order_fail_at = utcnow()
+            vps.last_order_fail_reason = tr.execution_error[:250]
+        if tr.execution_latency_ms:
+            vps.trade_latency_ms = tr.execution_latency_ms
+
+    # Decision replay: link the MT5 execution to the signal timeline.
+    if sig:
+        from app.models.trading import SignalEvent
+
+        db.add(SignalEvent(
+            signal_id=sig.id, stage="mt5_execution",
+            detail=f"{tr.status} ticket {tr.ticket} on {tr.account_login}"
+                   + ("" if tr.execution_ok else f" FAILED: {tr.execution_error[:120]}"),
+            payload={"ticket": tr.ticket, "lots": tr.lots, "entry": tr.entry_price,
+                     "exit": tr.exit_price, "profit": tr.profit, "ok": tr.execution_ok,
+                     "latency_ms": tr.execution_latency_ms},
+        ))
     db.commit()
     return {"ok": True, "trade_id": trade.id}

@@ -62,30 +62,53 @@ def cancel_subscription(request: Request, db: Session = Depends(get_db), user: U
     return RedirectResponse("/subscription", status_code=302)
 
 
+@router.get("/invoices/{invoice_id}")
+def invoice_page(invoice_id: int, request: Request, db: Session = Depends(get_db),
+                 user: User = Depends(current_user)):
+    """Printable VAT invoice (browser print → PDF)."""
+    invoice = db.get(Invoice, invoice_id)
+    if invoice is None or (invoice.user_id != user.id and not user.is_admin):
+        from fastapi import HTTPException
+
+        raise HTTPException(404)
+    buyer = db.get(User, invoice.user_id)
+    return _page(request, "invoice", user, "subscription", invoice=invoice, buyer=buyer,
+                 company=get_settings())
+
+
 # --- wallet ----------------------------------------------------------------
 
 
 @router.get("/wallet")
 def wallet_page(request: Request, db: Session = Depends(get_db), user: User = Depends(current_user)):
+    from app.services.payments import available_providers
+
     txs = (
         db.query(WalletTransaction).filter_by(user_id=user.id)
         .order_by(WalletTransaction.id.desc()).limit(50).all()
     )
     return _page(request, "wallet", user, "wallet", balance=wallet_balance(db, user.id), txs=txs,
-                 error=request.query_params.get("error"))
+                 providers=available_providers(), error=request.query_params.get("error"))
 
 
 @router.post("/wallet/deposit")
-def wallet_deposit(request: Request, amount: float = Form(...), db: Session = Depends(get_db),
-                   user: User = Depends(current_user)):
-    # Payment-gateway integration point: record as pending until confirmed.
+def wallet_deposit(request: Request, amount: float = Form(...), provider: str = Form("manual"),
+                   db: Session = Depends(get_db), user: User = Depends(current_user)):
+    from app.services.payments import create_checkout
+
     if amount <= 0:
         return RedirectResponse("/wallet?error=Amount must be positive", status_code=302)
+    try:
+        checkout_url = create_checkout(provider, amount, user.id)
+    except ValueError as exc:
+        return RedirectResponse(f"/wallet?error={exc}", status_code=302)
     status = "pending" if get_settings().is_production else "completed"
     db.add(WalletTransaction(user_id=user.id, kind="deposit", amount=round(amount, 2), status=status,
-                             reference="manual deposit"))
-    audit(db, "wallet", f"deposit {amount}", user_id=user.id, request=request, commit=False)
+                             reference=f"{provider} deposit"))
+    audit(db, "wallet", f"deposit {amount} via {provider}", user_id=user.id, request=request, commit=False)
     db.commit()
+    if checkout_url:
+        return RedirectResponse(checkout_url, status_code=302)
     return RedirectResponse("/wallet", status_code=302)
 
 

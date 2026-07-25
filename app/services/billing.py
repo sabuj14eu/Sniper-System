@@ -82,9 +82,12 @@ def subscribe(db: Session, user: User, plan: Plan, coupon_code: str = "", months
     db.add(sub)
     db.flush()
 
+    from app.config import get_settings
+
     invoice = Invoice(
         number=next_invoice_number(db), user_id=user.id, subscription_id=sub.id,
-        amount=price, status="paid" if price >= 0 else "unpaid",
+        amount=price, vat_rate=get_settings().vat_rate if price > 0 else 0.0,
+        status="paid" if price >= 0 else "unpaid",
         description=f"{plan.name} plan — {months} month(s)", paid_at=utcnow(),
     )
     db.add(invoice)

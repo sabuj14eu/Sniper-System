@@ -14,7 +14,7 @@ from sqlalchemy.orm import Session
 from app.config import get_settings
 from app.database import get_db
 from app.models.platform import WebhookLog
-from app.models.trading import EconomicEvent, MarketBias, Signal
+from app.models.trading import EconomicEvent, MarketBias, Signal, SignalEvent
 from app.models.user import utcnow
 from app.services.notify import format_signal_message, notify_user
 
@@ -51,6 +51,7 @@ async def brain_signal(
     if created:
         sig = Signal(signal_id=signal_id)
         db.add(sig)
+    prev_status = None if created else sig.status
 
     sig.system = str(payload.get("system", sig.system or "v18"))
     sig.symbol = str(payload.get("symbol", sig.symbol or "")).upper()
@@ -73,6 +74,25 @@ async def brain_signal(
     sig.raw_payload = payload  # verbatim, append-only
 
     db.add(WebhookLog(source="brain", endpoint="/webhooks/brain/signal", payload=payload))
+    db.flush()
+
+    # Decision-replay timeline (append-only).
+    if created:
+        db.add(SignalEvent(signal_id=sig.id, stage="alert_received",
+                           detail=f"{sig.system} alert for {sig.symbol} {sig.direction}", payload=payload))
+        db.add(SignalEvent(
+            signal_id=sig.id, stage="council_decision",
+            detail=f"{sig.status} — council {sig.council_votes.get('approve', '?')}/"
+                   f"{sig.council_votes.get('total', '?')}; {sig.reason[:200]}",
+            payload={"council": sig.council_votes, "ai_score": sig.ai_score,
+                     "confidence": sig.confidence, "grade": sig.grade,
+                     "macro": payload.get("macro"), "truth_layer": payload.get("truth_layer")},
+        ))
+    elif prev_status != sig.status:
+        db.add(SignalEvent(signal_id=sig.id, stage="status_change",
+                           detail=f"{prev_status} → {sig.status}", payload=payload))
+    if payload.get("outcome") in ("win", "loss", "be"):
+        db.add(SignalEvent(signal_id=sig.id, stage="outcome", detail=payload["outcome"]))
     db.commit()
 
     # Fan out Telegram alerts to users who opted in, on approved signals only.
@@ -80,9 +100,12 @@ async def brain_signal(
         from app.models.user import User
 
         event = "buy" if sig.direction == "BUY" else "sell"
-        for u in db.query(User).filter_by(is_banned=False, is_suspended=False).all():
+        recipients = db.query(User).filter_by(is_banned=False, is_suspended=False).all()
+        for u in recipients:
             notify_user(db, u.id, "trade_opened", f"{sig.direction} {sig.symbol}",
                         format_signal_message(sig), telegram_event=event, commit=False)
+        db.add(SignalEvent(signal_id=sig.id, stage="telegram_sent",
+                           detail=f"alert fan-out to {len(recipients)} users"))
         db.commit()
 
     return {"ok": True, "signal_id": signal_id, "stored": True}

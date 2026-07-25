@@ -130,9 +130,10 @@ def test_api_key_flow(user_client):
 
 
 def test_subscription_needs_wallet_balance(user_client):
-    r = user_client.post("/subscription/subscribe", data={"plan_slug": "pro"}, follow_redirects=True)
+    # Enterprise costs more than any balance accumulated by earlier tests.
+    r = user_client.post("/subscription/subscribe", data={"plan_slug": "enterprise"}, follow_redirects=True)
     assert "Insufficient wallet balance" in r.text
-    user_client.post("/wallet/deposit", data={"amount": "100"})
+    user_client.post("/wallet/deposit", data={"amount": "600", "provider": "manual"})
     r = user_client.post("/subscription/subscribe", data={"plan_slug": "pro"}, follow_redirects=True)
     assert "Current plan: Pro" in r.text
 

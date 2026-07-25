@@ -39,6 +39,13 @@ uvicorn app.main:app --reload
 pytest -q
 ```
 
+## Production deployment
+
+See **[docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)** — Docker Compose stack
+(app + Postgres + Redis + Caddy auto-HTTPS), nightly backups, monitoring
+(`/metrics`, `/readyz`, Sentry), secret rotation, and the go-live checklist.
+Release notes and schema migrations live in [docs/CHANGELOG.md](docs/CHANGELOG.md).
+
 ## Module map
 
 | Area | Where |

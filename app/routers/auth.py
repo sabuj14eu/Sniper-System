@@ -20,6 +20,7 @@ from app.security import (
     verify_password,
     verify_totp,
 )
+from app.services import ratelimit
 from app.services.audit import audit, client_meta
 from app.services.billing import generate_referral_code
 from app.services.otp import issue_otp, verify_otp
@@ -81,6 +82,10 @@ def register(
     db: Session = Depends(get_db),
 ):
     phone = _norm_phone(phone)
+    ip = request.client.host if request.client else "?"
+    if not ratelimit.allow("register", ip):
+        return _render(request, "register", ref=referral_code,
+                       error="Too many registrations from this address — try again later.")
     if not accept_terms or not accept_risk:
         return _render(request, "register", ref=referral_code, error="You must accept the Terms and the Risk Disclaimer.")
     if len(password) < 8:
@@ -142,8 +147,10 @@ def verify(request: Request, phone: str = Form(...), code: str = Form(...), db: 
 
 @router.post("/verify/resend")
 def verify_resend(phone: str = Form(...), db: Session = Depends(get_db)):
-    issue_otp(db, _norm_phone(phone), "register")
-    return RedirectResponse(f"/verify?phone={_norm_phone(phone)}", status_code=302)
+    phone = _norm_phone(phone)
+    if ratelimit.allow("otp_send", phone):
+        issue_otp(db, phone, "register")
+    return RedirectResponse(f"/verify?phone={phone}", status_code=302)
 
 
 # --- login -----------------------------------------------------------------
@@ -165,8 +172,15 @@ def login(
     db: Session = Depends(get_db),
 ):
     phone = _norm_phone(phone)
+    ip = request.client.host if request.client else "?"
+    if not ratelimit.allow("login", f"{phone}:{ip}") or ratelimit.is_locked("login_fail", phone):
+        audit(db, "login_blocked", f"rate-limited phone={phone}", request=request)
+        return _render(request, "login",
+                       error="Too many attempts. This account is temporarily locked — try again in 15 minutes.",
+                       next="")
     user = db.query(User).filter_by(phone=phone).first()
     if user is None or not verify_password(password, user.password_hash):
+        ratelimit.record("login_fail", phone)
         audit(db, "login_failed", f"phone={phone}", request=request)
         return _render(request, "login", error="Invalid phone number or password.", next="")
     if user.is_banned:
@@ -177,7 +191,9 @@ def login(
         if not totp:
             return _render(request, "login", error=None, next="", needs_totp=True, phone=phone)
         if not verify_totp(user.totp_secret, totp.strip()):
+            ratelimit.record("login_fail", phone)
             return _render(request, "login", error="Invalid 2FA code.", next="", needs_totp=True, phone=phone)
+    ratelimit.clear("login_fail", phone)
     return _start_session(db, request, user)
 
 
@@ -209,6 +225,9 @@ def forgot_form(request: Request):
 @router.post("/forgot")
 def forgot_send(request: Request, phone: str = Form(...), db: Session = Depends(get_db)):
     phone = _norm_phone(phone)
+    ip = request.client.host if request.client else "?"
+    if not ratelimit.allow("forgot", ip) or not ratelimit.allow("otp_send", phone):
+        return _render(request, "forgot", stage="code", error=None, phone=phone)
     if db.query(User).filter_by(phone=phone).first():
         issue_otp(db, phone, "reset")
     # Same response either way — don't leak which phones exist.

@@ -47,12 +47,21 @@ class Invoice(Base):
     number: Mapped[str] = mapped_column(String(32), unique=True)
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
     subscription_id: Mapped[int | None] = mapped_column(ForeignKey("subscriptions.id"), nullable=True)
-    amount: Mapped[float] = mapped_column(Float)
+    amount: Mapped[float] = mapped_column(Float)  # gross
+    vat_rate: Mapped[float] = mapped_column(Float, default=0.0)  # percent included in gross
     currency: Mapped[str] = mapped_column(String(8), default="USD")
     status: Mapped[str] = mapped_column(String(16), default="unpaid")  # unpaid|paid|refunded|void
     description: Mapped[str] = mapped_column(String(255), default="")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
     paid_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+    @property
+    def net_amount(self) -> float:
+        return round(self.amount / (1 + self.vat_rate / 100), 2) if self.vat_rate else self.amount
+
+    @property
+    def vat_amount(self) -> float:
+        return round(self.amount - self.net_amount, 2)
 
 
 class WalletTransaction(Base):
