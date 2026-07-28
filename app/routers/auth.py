@@ -1,5 +1,7 @@
-"""Auth: phone registration with SMS OTP, login (+TOTP step), forgot password
-via OTP, logout. Consent to terms + risk disclaimer is recorded (compliance)."""
+"""Auth — email-first registration with a verification code, optional phone
+(SMS OTP once a provider is configured), login by email OR phone (+TOTP),
+account recovery via emailed code. Consent to terms + risk disclaimer is
+recorded (compliance)."""
 from __future__ import annotations
 
 import secrets
@@ -10,7 +12,6 @@ from sqlalchemy.orm import Session
 
 from app.database import get_db
 from app.deps import SESSION_COOKIE, optional_user
-from app.models.billing import Plan
 from app.models.platform import NotificationPrefs, TelegramSettings
 from app.models.trading import DEFAULT_SYMBOLS, BotSettings, RiskLimits, SymbolSetting, VPSStatus
 from app.models.user import ConsentLog, User, UserSession, utcnow
@@ -31,6 +32,18 @@ router = APIRouter(tags=["auth"])
 def _norm_phone(phone: str) -> str:
     p = phone.strip().replace(" ", "").replace("-", "")
     return p if p.startswith("+") else "+" + p
+
+
+def _norm_identifier(value: str) -> str:
+    """Email → lowercased; anything else → normalized phone."""
+    value = value.strip()
+    return value.lower() if "@" in value else _norm_phone(value)
+
+
+def _find_user(db: Session, identifier: str) -> User | None:
+    if "@" in identifier:
+        return db.query(User).filter_by(email=identifier).first()
+    return db.query(User).filter_by(phone=identifier).first()
 
 
 def _render(request: Request, name: str, **ctx):
@@ -58,6 +71,16 @@ def _start_session(db: Session, request: Request, user: User) -> RedirectRespons
     return resp
 
 
+def _send_verification(db: Session, user: User) -> str:
+    """Sends a registration code to the user's best channel; returns the
+    destination it went to (email preferred — SMS needs a configured provider)."""
+    if user.email:
+        issue_otp(db, user.email, "register", channel="email")
+        return user.email
+    issue_otp(db, user.phone, "register", channel="sms")
+    return user.phone
+
+
 # --- registration ----------------------------------------------------------
 
 
@@ -69,9 +92,9 @@ def register_form(request: Request, ref: str = ""):
 @router.post("/register")
 def register(
     request: Request,
-    phone: str = Form(...),
-    password: str = Form(...),
     email: str = Form(""),
+    phone: str = Form(""),
+    password: str = Form(...),
     name: str = Form(""),
     country: str = Form(""),
     timezone: str = Form("UTC"),
@@ -81,22 +104,31 @@ def register(
     accept_risk: str = Form(None),
     db: Session = Depends(get_db),
 ):
-    phone = _norm_phone(phone)
+    email = email.strip().lower()
+    phone = _norm_phone(phone) if phone.strip() else None
     ip = request.client.host if request.client else "?"
     if not ratelimit.allow("register", ip):
         return _render(request, "register", ref=referral_code,
                        error="Too many registrations from this address — try again later.")
+    if not email and not phone:
+        return _render(request, "register", ref=referral_code,
+                       error="An email address is required (it's how we verify your account).")
+    if email and "@" not in email:
+        return _render(request, "register", ref=referral_code, error="That email address doesn't look valid.")
     if not accept_terms or not accept_risk:
-        return _render(request, "register", ref=referral_code, error="You must accept the Terms and the Risk Disclaimer.")
+        return _render(request, "register", ref=referral_code,
+                       error="You must accept the Terms and the Risk Disclaimer.")
     if len(password) < 8:
         return _render(request, "register", ref=referral_code, error="Password must be at least 8 characters.")
-    if db.query(User).filter_by(phone=phone).first():
+    if email and db.query(User).filter_by(email=email).first():
+        return _render(request, "register", ref=referral_code, error="This email is already registered.")
+    if phone and db.query(User).filter_by(phone=phone).first():
         return _render(request, "register", ref=referral_code, error="This phone number is already registered.")
 
     referrer = db.query(User).filter_by(referral_code=referral_code).first() if referral_code else None
     user = User(
-        phone=phone,
         email=email or None,
+        phone=phone,
         password_hash=hash_password(password),
         name=name,
         country=country,
@@ -119,38 +151,44 @@ def register(
     meta = client_meta(request)
     for doc in ("terms", "risk"):
         db.add(ConsentLog(user_id=user.id, document=doc, ip=meta["ip"]))
-    audit(db, "register", f"phone={phone}", user_id=user.id, request=request, commit=False)
+    audit(db, "register", f"email={email or '-'} phone={phone or '-'}",
+          user_id=user.id, request=request, commit=False)
     db.commit()
 
-    issue_otp(db, phone, "register")
-    return RedirectResponse(f"/verify?phone={phone}", status_code=302)
+    dest = _send_verification(db, user)
+    return RedirectResponse(f"/verify?dest={dest}", status_code=302)
 
 
 @router.get("/verify")
-def verify_form(request: Request, phone: str):
-    return _render(request, "verify", phone=phone, error=None)
+def verify_form(request: Request, dest: str = "", phone: str = ""):
+    # `phone` kept for old links/bookmarks.
+    return _render(request, "verify", dest=dest or phone, error=None)
 
 
 @router.post("/verify")
-def verify(request: Request, phone: str = Form(...), code: str = Form(...), db: Session = Depends(get_db)):
-    phone = _norm_phone(phone)
-    user = db.query(User).filter_by(phone=phone).first()
+def verify(request: Request, dest: str = Form(...), code: str = Form(...), db: Session = Depends(get_db)):
+    dest = _norm_identifier(dest)
+    user = _find_user(db, dest)
     if user is None:
         return RedirectResponse("/register", status_code=302)
-    if not verify_otp(db, phone, "register", code.strip()):
-        return _render(request, "verify", phone=phone, error="Invalid or expired code.")
-    user.phone_verified = True
-    audit(db, "phone_verified", "", user_id=user.id, request=request, commit=False)
+    if not verify_otp(db, dest, "register", code.strip()):
+        return _render(request, "verify", dest=dest, error="Invalid or expired code.")
+    if "@" in dest:
+        user.email_verified = True
+        audit(db, "email_verified", dest, user_id=user.id, request=request, commit=False)
+    else:
+        user.phone_verified = True
+        audit(db, "phone_verified", dest, user_id=user.id, request=request, commit=False)
     db.commit()
     return _start_session(db, request, user)
 
 
 @router.post("/verify/resend")
-def verify_resend(phone: str = Form(...), db: Session = Depends(get_db)):
-    phone = _norm_phone(phone)
-    if ratelimit.allow("otp_send", phone):
-        issue_otp(db, phone, "register")
-    return RedirectResponse(f"/verify?phone={phone}", status_code=302)
+def verify_resend(dest: str = Form(...), db: Session = Depends(get_db)):
+    dest = _norm_identifier(dest)
+    if ratelimit.allow("otp_send", dest):
+        issue_otp(db, dest, "register", channel="email" if "@" in dest else "sms")
+    return RedirectResponse(f"/verify?dest={dest}", status_code=302)
 
 
 # --- login -----------------------------------------------------------------
@@ -166,34 +204,37 @@ def login_form(request: Request, next: str = "", user=Depends(optional_user)):
 @router.post("/login")
 def login(
     request: Request,
-    phone: str = Form(...),
+    phone: str = Form(...),  # field carries email OR phone (kept name for compat)
     password: str = Form(...),
     totp: str = Form(""),
     db: Session = Depends(get_db),
 ):
-    phone = _norm_phone(phone)
+    identifier = _norm_identifier(phone)
     ip = request.client.host if request.client else "?"
-    if not ratelimit.allow("login", f"{phone}:{ip}") or ratelimit.is_locked("login_fail", phone):
-        audit(db, "login_blocked", f"rate-limited phone={phone}", request=request)
+    if not ratelimit.allow("login", f"{identifier}:{ip}") or ratelimit.is_locked("login_fail", identifier):
+        audit(db, "login_blocked", f"rate-limited id={identifier}", request=request)
         return _render(request, "login",
                        error="Too many attempts. This account is temporarily locked — try again in 15 minutes.",
                        next="")
-    user = db.query(User).filter_by(phone=phone).first()
+    user = _find_user(db, identifier)
     if user is None or not verify_password(password, user.password_hash):
-        ratelimit.record("login_fail", phone)
-        audit(db, "login_failed", f"phone={phone}", request=request)
-        return _render(request, "login", error="Invalid phone number or password.", next="")
+        ratelimit.record("login_fail", identifier)
+        audit(db, "login_failed", f"id={identifier}", request=request)
+        return _render(request, "login", error="Invalid email/phone or password.", next="")
     if user.is_banned:
         return _render(request, "login", error="This account is banned.", next="")
     if user.is_suspended:
         return _render(request, "login", error="This account is suspended — contact support.", next="")
+    if not user.is_verified:
+        _send_verification(db, user)
+        return RedirectResponse(f"/verify?dest={user.primary_contact}", status_code=302)
     if user.totp_enabled:
         if not totp:
-            return _render(request, "login", error=None, next="", needs_totp=True, phone=phone)
+            return _render(request, "login", error=None, next="", needs_totp=True, phone=identifier)
         if not verify_totp(user.totp_secret, totp.strip()):
-            ratelimit.record("login_fail", phone)
-            return _render(request, "login", error="Invalid 2FA code.", next="", needs_totp=True, phone=phone)
-    ratelimit.clear("login_fail", phone)
+            ratelimit.record("login_fail", identifier)
+            return _render(request, "login", error="Invalid 2FA code.", next="", needs_totp=True, phone=identifier)
+    ratelimit.clear("login_fail", identifier)
     return _start_session(db, request, user)
 
 
@@ -214,41 +255,45 @@ def logout(request: Request, db: Session = Depends(get_db)):
     return resp
 
 
-# --- forgot password -------------------------------------------------------
+# --- account recovery (forgot password) ------------------------------------
 
 
 @router.get("/forgot")
 def forgot_form(request: Request):
-    return _render(request, "forgot", stage="phone", error=None, phone="")
+    return _render(request, "forgot", stage="identifier", error=None, dest="")
 
 
 @router.post("/forgot")
-def forgot_send(request: Request, phone: str = Form(...), db: Session = Depends(get_db)):
-    phone = _norm_phone(phone)
+def forgot_send(request: Request, dest: str = Form(...), db: Session = Depends(get_db)):
+    dest = _norm_identifier(dest)
     ip = request.client.host if request.client else "?"
-    if not ratelimit.allow("forgot", ip) or not ratelimit.allow("otp_send", phone):
-        return _render(request, "forgot", stage="code", error=None, phone=phone)
-    if db.query(User).filter_by(phone=phone).first():
-        issue_otp(db, phone, "reset")
-    # Same response either way — don't leak which phones exist.
-    return _render(request, "forgot", stage="code", error=None, phone=phone)
+    if not ratelimit.allow("forgot", ip) or not ratelimit.allow("otp_send", dest):
+        return _render(request, "forgot", stage="code", error=None, dest=dest)
+    user = _find_user(db, dest)
+    if user:
+        # Recovery codes go to the address the user typed — email preferred.
+        issue_otp(db, dest, "reset", channel="email" if "@" in dest else "sms")
+    # Same response either way — don't leak which accounts exist.
+    return _render(request, "forgot", stage="code", error=None, dest=dest)
 
 
 @router.post("/forgot/reset")
 def forgot_reset(
     request: Request,
-    phone: str = Form(...),
+    dest: str = Form(...),
     code: str = Form(...),
     password: str = Form(...),
     db: Session = Depends(get_db),
 ):
-    phone = _norm_phone(phone)
-    user = db.query(User).filter_by(phone=phone).first()
-    if user is None or not verify_otp(db, phone, "reset", code.strip()):
-        return _render(request, "forgot", stage="code", error="Invalid or expired code.", phone=phone)
+    dest = _norm_identifier(dest)
+    user = _find_user(db, dest)
+    if user is None or not verify_otp(db, dest, "reset", code.strip()):
+        return _render(request, "forgot", stage="code", error="Invalid or expired code.", dest=dest)
     if len(password) < 8:
-        return _render(request, "forgot", stage="code", error="Password must be at least 8 characters.", phone=phone)
+        return _render(request, "forgot", stage="code", error="Password must be at least 8 characters.", dest=dest)
     user.password_hash = hash_password(password)
-    audit(db, "password_reset", "via OTP", user_id=user.id, request=request, commit=False)
+    if "@" in dest:
+        user.email_verified = True  # proving the emailed code also confirms the address
+    audit(db, "password_reset", f"via code to {dest}", user_id=user.id, request=request, commit=False)
     db.commit()
     return RedirectResponse("/login", status_code=302)

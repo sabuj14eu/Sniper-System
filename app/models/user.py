@@ -16,9 +16,11 @@ class User(Base):
     __tablename__ = "users"
 
     id: Mapped[int] = mapped_column(primary_key=True)
-    phone: Mapped[str] = mapped_column(String(32), unique=True, index=True)
+    # Email is the primary identity/verification channel; phone is optional
+    # (SMS becomes available once an SMS provider is configured).
+    phone: Mapped[str | None] = mapped_column(String(32), unique=True, index=True, nullable=True)
     phone_verified: Mapped[bool] = mapped_column(Boolean, default=False)
-    email: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    email: Mapped[str | None] = mapped_column(String(255), unique=True, index=True, nullable=True)
     email_verified: Mapped[bool] = mapped_column(Boolean, default=False)
     password_hash: Mapped[str] = mapped_column(String(255))
 
@@ -53,7 +55,15 @@ class User(Base):
 
     @property
     def display_name(self) -> str:
-        return self.name or self.phone
+        return self.name or self.email or self.phone or f"user-{self.id}"
+
+    @property
+    def is_verified(self) -> bool:
+        return self.email_verified or self.phone_verified
+
+    @property
+    def primary_contact(self) -> str:
+        return self.email or self.phone or ""
 
     @property
     def is_admin(self) -> bool:
@@ -64,7 +74,7 @@ class OTPCode(Base):
     __tablename__ = "otp_codes"
 
     id: Mapped[int] = mapped_column(primary_key=True)
-    phone: Mapped[str] = mapped_column(String(32), index=True)
+    destination: Mapped[str] = mapped_column(String(255), index=True)  # email or phone
     code_hash: Mapped[str] = mapped_column(String(64))
     purpose: Mapped[str] = mapped_column(String(32))  # register|login|reset|2fa|trade_alert
     attempts: Mapped[int] = mapped_column(Integer, default=0)

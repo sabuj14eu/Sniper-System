@@ -2,8 +2,12 @@
 {% from "_macros.html" import toggle, badge %}
 {% block content %}
 <h1 class="text-2xl font-bold text-white mb-1">SMS
-  {{ badge('phone verified' if user.phone_verified else 'unverified', 'green' if user.phone_verified else 'red') }}</h1>
-<p class="text-sm text-slate-500 mb-6">SMS goes to {{ user.phone }}. OTP security codes are always delivered regardless of these settings.</p>
+  {{ badge('phone verified' if user.phone_verified else 'no verified phone', 'green' if user.phone_verified else 'slate') }}</h1>
+{% if user.phone %}
+<p class="text-sm text-slate-500 mb-6">SMS goes to {{ user.phone }}. Security codes are always delivered regardless of these settings.</p>
+{% else %}
+<p class="text-sm text-slate-500 mb-6">No phone number on file — add one in your <a class="text-brand" href="/profile">profile</a> to receive SMS alerts. Verification and recovery work by email.</p>
+{% endif %}
 <div class="bg-slate-900 border border-slate-800 rounded-xl p-5 max-w-lg">
   <form method="post" action="/sms/save">
     {{ toggle('sms_enabled', prefs.sms_enabled if prefs else True, 'SMS notifications enabled') }}

@@ -148,7 +148,7 @@ def security_page(request: Request, db: Session = Depends(get_db), user: User = 
     pending_secret = request.query_params.get("totp_setup", "")
     return _page(request, "security", user, "security", sessions=sessions, logins=logins,
                  pending_secret=pending_secret,
-                 pending_uri=totp_uri(pending_secret, user.phone) if pending_secret else "",
+                 pending_uri=totp_uri(pending_secret, user.primary_contact) if pending_secret else "",
                  msg=request.query_params.get("msg"))
 
 
@@ -239,7 +239,16 @@ def profile_save(
     user: User = Depends(current_user),
 ):
     user.name = name
-    user.email = email or None
+    new_email = email.strip().lower() or None
+    if new_email != user.email:
+        if new_email and db.query(User).filter(User.email == new_email, User.id != user.id).first():
+            return RedirectResponse("/profile?saved=0", status_code=302)
+        user.email = new_email
+        user.email_verified = False  # changed address must be re-verified
+        if new_email:
+            from app.services.otp import issue_otp
+
+            issue_otp(db, new_email, "register", channel="email")
     user.country = country
     user.timezone = timezone
     user.language = language

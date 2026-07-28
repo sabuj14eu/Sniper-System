@@ -50,11 +50,12 @@ PLANS = [
 ]
 
 
-def ensure_user(db, phone, password, role, name, **kw) -> User:
+def ensure_user(db, phone, password, role, name, email=None, **kw) -> User:
     user = db.query(User).filter_by(phone=phone).first()
     if user:
         return user
-    user = User(phone=phone, phone_verified=True, password_hash=hash_password(password),
+    user = User(phone=phone, phone_verified=True, email=email, email_verified=bool(email),
+                password_hash=hash_password(password),
                 role=role, name=name, referral_code=f"ref{phone[-4:]}", **kw)
     db.add(user)
     db.flush()
@@ -78,8 +79,10 @@ def main() -> None:
         if not db.query(Plan).filter_by(slug=p["slug"]).first():
             db.add(Plan(**p))
 
-    admin = ensure_user(db, "+10000000000", "admin1234", "superadmin", "Platform Admin")
-    demo = ensure_user(db, "+10000000001", "demo1234", "user", "Demo Trader", country="Poland")
+    admin = ensure_user(db, "+10000000000", "admin1234", "superadmin", "Platform Admin",
+                        email="admin@example.com")
+    demo = ensure_user(db, "+10000000001", "demo1234", "user", "Demo Trader",
+                       email="demo@example.com", country="Poland")
 
     if not db.query(MT5Account).filter_by(user_id=demo.id).first():
         db.add(MT5Account(

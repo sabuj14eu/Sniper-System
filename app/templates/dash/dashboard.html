@@ -7,7 +7,7 @@
     <p class="text-sm text-slate-500">Welcome back, {{ user.display_name }} · {{ now.strftime('%Y-%m-%d %H:%M') }} UTC</p>
   </div>
   <div class="flex gap-2 text-xs">
-    {{ badge('Phone ✓' if user.phone_verified else 'Phone ✗', 'green' if user.phone_verified else 'red') }}
+    {{ badge('Verified ✓' if user.is_verified else 'Unverified ✗', 'green' if user.is_verified else 'red') }}
     {{ badge('Telegram ✓' if telegram_ok else 'Telegram ✗', 'green' if telegram_ok else 'slate') }}
     {{ badge('MT5 ' ~ portfolio.online ~ '/' ~ portfolio.accounts, 'green' if portfolio.online else 'red') }}
     {{ badge(plan.name if plan else 'Free', 'blue') }}

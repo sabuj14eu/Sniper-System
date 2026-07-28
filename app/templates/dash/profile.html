@@ -10,7 +10,7 @@
     </div>
     <div>
       <div class="font-bold text-white">{{ user.display_name }}</div>
-      <div class="text-sm text-slate-500">{{ user.phone }} {{ badge('verified','green') if user.phone_verified }}
+      <div class="text-sm text-slate-500">{{ user.primary_contact }} {{ badge('verified','green') if user.is_verified }}
         · KYC: {{ user.kyc_status }}</div>
     </div>
   </div>

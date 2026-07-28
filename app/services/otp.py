@@ -1,5 +1,7 @@
-"""SMS OTP issuing and verification. Providers are pluggable; the console
-provider prints codes for development. OTPs are stored hashed (Iron Rule 4)."""
+"""One-time verification codes, deliverable by email (default) or SMS.
+Codes are stored hashed (Iron Rule 4); the console providers print them
+in development only.
+"""
 from __future__ import annotations
 
 import logging
@@ -11,6 +13,7 @@ from sqlalchemy.orm import Session
 from app.config import get_settings
 from app.models.user import OTPCode, utcnow
 from app.security import generate_otp, hash_otp
+from app.services.mailer import send_email
 
 log = logging.getLogger("brotherbot.otp")
 
@@ -26,34 +29,38 @@ def _send_sms(phone: str, message: str) -> None:
             data={"From": s.twilio_from, "To": phone, "Body": message},
             timeout=10,
         )
+    elif s.is_production:
+        log.warning("SMS provider not configured; OTP for %s dropped", phone)
     else:
-        # Development: never log the code in production mode.
-        if s.is_production:
-            log.warning("SMS provider not configured; OTP for %s dropped", phone)
-        else:
-            print(f"[SMS→{phone}] {message}")
+        print(f"[SMS→{phone}] {message}")
 
 
-def issue_otp(db: Session, phone: str, purpose: str) -> None:
+def issue_otp(db: Session, destination: str, purpose: str, channel: str = "email") -> None:
+    """destination is an email address (channel='email') or phone number
+    (channel='sms')."""
     s = get_settings()
     code = generate_otp()
     db.add(
         OTPCode(
-            phone=phone,
-            code_hash=hash_otp(phone, code),
+            destination=destination,
+            code_hash=hash_otp(destination, code),
             purpose=purpose,
             expires_at=utcnow() + timedelta(minutes=s.otp_ttl_minutes),
         )
     )
     db.commit()
-    _send_sms(phone, f"Brother Bot verification code: {code}. Valid {s.otp_ttl_minutes} min. Never share it.")
+    text = f"Brother Bot verification code: {code}. Valid {s.otp_ttl_minutes} min. Never share it."
+    if channel == "email":
+        send_email(destination, "Your Brother Bot verification code", text)
+    else:
+        _send_sms(destination, text)
 
 
-def verify_otp(db: Session, phone: str, purpose: str, code: str) -> bool:
+def verify_otp(db: Session, destination: str, purpose: str, code: str) -> bool:
     s = get_settings()
     row = db.execute(
         select(OTPCode)
-        .where(OTPCode.phone == phone, OTPCode.purpose == purpose, OTPCode.used.is_(False))
+        .where(OTPCode.destination == destination, OTPCode.purpose == purpose, OTPCode.used.is_(False))
         .order_by(OTPCode.id.desc())
     ).scalars().first()
     if row is None:
@@ -65,7 +72,7 @@ def verify_otp(db: Session, phone: str, purpose: str, code: str) -> bool:
     if expires < utcnow() or row.attempts >= s.otp_max_attempts:
         return False
     row.attempts += 1
-    ok = row.code_hash == hash_otp(phone, code)
+    ok = row.code_hash == hash_otp(destination, code)
     if ok:
         row.used = True
     db.commit()

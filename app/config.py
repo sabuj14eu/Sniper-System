@@ -32,6 +32,16 @@ class Settings(BaseSettings):
     twilio_token: str = ""
     twilio_from: str = ""
 
+    # Email — the default verification/recovery channel.
+    # console (dev) | smtp | brevo (free tier: 300 mails/day)
+    email_provider: str = "console"
+    email_from: str = "Brother Bot <no-reply@localhost>"
+    smtp_host: str = ""
+    smtp_port: int = 587
+    smtp_user: str = ""
+    smtp_password: str = ""
+    brevo_api_key: str = ""
+
     brain_webhook_secret: str = "dev-brain-secret"
 
     session_ttl_hours: int = 24 * 14

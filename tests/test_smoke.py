@@ -33,31 +33,62 @@ def test_dashboard_requires_login(client):
     assert r.status_code == 302 and "/login" in r.headers["location"]
 
 
-def test_registration_with_otp(client, monkeypatch):
+def test_registration_with_email_code(client, monkeypatch):
     import app.services.otp as otp_module
 
     monkeypatch.setattr(otp_module, "generate_otp", lambda: "424242")
 
     r = client.post("/register", data={
-        "phone": "+48111222333", "password": "password123", "accept_terms": "1", "accept_risk": "1",
-        "referral_code": "ref0001",
+        "email": "NewUser@Example.org", "phone": "+48111222333", "password": "password123",
+        "accept_terms": "1", "accept_risk": "1", "referral_code": "ref0001",
     }, follow_redirects=False)
-    assert r.status_code == 302 and "/verify" in r.headers["location"]
+    # Code goes to the email address (primary channel).
+    assert r.status_code == 302 and "/verify?dest=newuser@example.org" in r.headers["location"]
 
     from app.database import SessionLocal
     from app.models.user import User
 
-    r = client.post("/verify", data={"phone": "+48111222333", "code": "000001"})
+    r = client.post("/verify", data={"dest": "newuser@example.org", "code": "000001"})
     assert "Invalid" in r.text
 
-    r = client.post("/verify", data={"phone": "+48111222333", "code": "424242"}, follow_redirects=False)
+    r = client.post("/verify", data={"dest": "newuser@example.org", "code": "424242"}, follow_redirects=False)
     assert r.status_code == 302 and "/dashboard" in r.headers["location"]
 
     db = SessionLocal()
-
-    user = db.query(User).filter_by(phone="+48111222333").first()
-    assert user.phone_verified and user.referred_by_id is not None
+    user = db.query(User).filter_by(email="newuser@example.org").first()
+    assert user.email_verified and user.referred_by_id is not None
     db.close()
+    client.get("/logout")
+
+    # Login works with the email address too.
+    r = client.post("/login", data={"phone": "newuser@example.org", "password": "password123"},
+                    follow_redirects=False)
+    assert r.status_code == 302 and "/dashboard" in r.headers["location"]
+    client.get("/logout")
+
+
+def test_registration_requires_email(client):
+    r = client.post("/register", data={
+        "password": "password123", "accept_terms": "1", "accept_risk": "1",
+    })
+    assert "email address is required" in r.text
+
+
+def test_account_recovery_by_email(client, monkeypatch):
+    import app.services.otp as otp_module
+    from app.services import ratelimit
+
+    ratelimit.reset_all()
+    monkeypatch.setattr(otp_module, "generate_otp", lambda: "777777")
+
+    r = client.post("/forgot", data={"dest": "newuser@example.org"})
+    assert "recovery" in r.text.lower()
+    r = client.post("/forgot/reset", data={"dest": "newuser@example.org", "code": "777777",
+                                           "password": "brandnewpass1"}, follow_redirects=False)
+    assert r.status_code == 302 and "/login" in r.headers["location"]
+    r = client.post("/login", data={"phone": "newuser@example.org", "password": "brandnewpass1"},
+                    follow_redirects=False)
+    assert r.status_code == 302 and "/dashboard" in r.headers["location"]
     client.get("/logout")
 
 

@@ -1,5 +1,32 @@
 # Changelog
 
+## 1.2.0 — Email-first verification & account recovery
+
+Registration no longer depends on SMS. Email is the primary identity and
+verification channel; phone is optional and SMS activates only when a
+provider (Twilio) is configured.
+
+- New mailer service (`app/services/mailer.py`): providers `console` (dev),
+  `smtp` (any relay), `brevo` (HTTP API, free tier ~300 mails/day).
+- Registration: email required, verification code sent by email; phone-only
+  registration still possible and verifies by SMS when configured.
+- Login accepts **email or phone** in one field; unverified users are routed
+  back through verification automatically.
+- Account recovery (`/forgot`): emailed code → new password; completing an
+  email recovery also marks the address verified.
+- Changing the profile email resets verification and re-sends a code;
+  duplicate emails rejected.
+- Seed users now have emails: `admin@example.com`, `demo@example.com`
+  (log in with email or phone).
+
+Schema changes vs 1.1.0 (SQL for existing DBs; fresh deploys need nothing):
+```sql
+ALTER TABLE otp_codes RENAME COLUMN phone TO destination;
+ALTER TABLE otp_codes ALTER COLUMN destination TYPE VARCHAR(255);
+ALTER TABLE users ALTER COLUMN phone DROP NOT NULL;
+CREATE UNIQUE INDEX ix_users_email ON users (email);
+```
+
 ## 1.1.0 — Hardening & enterprise pass
 
 Security

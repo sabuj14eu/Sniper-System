@@ -47,7 +47,9 @@ Set at minimum:
 | `BB_ENV` | `production` |
 | `BB_BASE_URL` | `https://app.yourdomain.com` |
 | `BB_BRAIN_WEBHOOK_SECRET` | generated; the v18 brain must send it as `X-Brain-Secret` |
-| `BB_SMS_PROVIDER` | `twilio` + SID/token/from (or leave `console` until Twilio is ready) |
+| `BB_EMAIL_PROVIDER` | **required for registration to work**: `brevo` + `BB_BREVO_API_KEY` (free tier ~300 mails/day, sign up at brevo.com) or `smtp` + `BB_SMTP_*` (Mailjet/any relay). Verification and recovery codes are emailed. |
+| `BB_EMAIL_FROM` | e.g. `Brother Bot <no-reply@yourdomain.com>` — verify this sender/domain in Brevo for deliverability |
+| `BB_SMS_PROVIDER` | optional: `twilio` + SID/token/from enables the SMS channel; without it phone OTP stays off and email does everything |
 | `POSTGRES_PASSWORD` | generated |
 | `BB_COMPANY_*`, `BB_VAT_RATE` | your invoice identity (23% for Poland) |
 
@@ -82,7 +84,9 @@ curl -s https://app.yourdomain.com/metrics     # prometheus counters
 ```
 
 Real end-to-end checks:
-1. Register a fresh account with your real phone → the SMS OTP must arrive.
+1. Register a fresh account with your real email → the verification code must
+   arrive in the inbox (check spam; verify your sender domain in Brevo).
+   Then test **account recovery**: log out → "Forgot password" → emailed code.
 2. Connect Telegram (bot token + chat ID) → "Send test message" must land.
 3. Send a signed test signal from the brain box and watch it appear on
    `/signals` with a decision-replay timeline:
@@ -223,7 +227,8 @@ sudo certbot --nginx -d app.yourdomain.com   # nginx: proxy_pass http://127.0.0.
 - [ ] `BB_ENV=production`, strong unique `BB_SECRET_KEY`, `.env` chmod 600
 - [ ] HTTPS live (padlock on `https://app.yourdomain.com`)
 - [ ] Admin password changed + 2FA enabled; demo user removed
-- [ ] Twilio live: real SMS OTP received on registration
+- [ ] Email live (Brevo/SMTP): registration code + recovery code received on a real inbox
+- [ ] (Optional) Twilio live: SMS OTP works for phone-based accounts
 - [ ] Telegram test message delivered
 - [ ] Signed test signal visible on /signals with replay timeline
 - [ ] Executor heartbeats arriving (accounts show *online*, VPS page populated)

@@ -12,11 +12,11 @@
 <tr><th>ID</th><th>Phone</th><th>Name</th><th>Country</th><th>Role</th><th>KYC</th><th>Status</th><th>Joined</th></tr>
 {% for u in rows %}
 <tr class="cursor-pointer" onclick="location='/admin/users/{{ u.id }}'">
-  <td>{{ u.id }}</td><td class="font-mono">{{ u.phone }}</td><td>{{ u.name }}</td><td>{{ u.country }}</td>
+  <td>{{ u.id }}</td><td class="font-mono">{{ u.primary_contact }}</td><td>{{ u.name }}</td><td>{{ u.country }}</td>
   <td>{{ badge(u.role, 'yellow' if u.is_admin else 'slate') }}</td><td>{{ u.kyc_status }}</td>
   <td>{% if u.is_banned %}{{ badge('banned','red') }}{% elif u.is_suspended %}{{ badge('suspended','yellow') }}
       {% else %}{{ badge('active','green') }}{% endif %}
-      {% if not u.phone_verified %}{{ badge('unverified','slate') }}{% endif %}</td>
+      {% if not u.is_verified %}{{ badge('unverified','slate') }}{% endif %}</td>
   <td>{{ u.created_at.strftime('%Y-%m-%d') }}</td>
 </tr>
 {% endfor %}

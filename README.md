@@ -29,9 +29,11 @@ uvicorn app.main:app --reload
 ```
 
 - Public site: http://127.0.0.1:8000/
-- Demo user: phone `+10000000001`, password `demo1234`
-- Demo admin: phone `+10000000000`, password `admin1234` → `/admin`
-- Dev OTPs are printed to the console (`BB_SMS_PROVIDER=console`).
+- Demo user: `demo@example.com` (or `+10000000001`), password `demo1234`
+- Demo admin: `admin@example.com` (or `+10000000000`), password `admin1234` → `/admin`
+- Registration verifies by **email**; dev codes are printed to the console
+  (`BB_EMAIL_PROVIDER=console`). Configure Brevo/SMTP for real delivery —
+  SMS is optional and only active with a Twilio config.
 
 ## Tests
 
@@ -51,7 +53,7 @@ Release notes and schema migrations live in [docs/CHANGELOG.md](docs/CHANGELOG.m
 | Area | Where |
 |---|---|
 | Public site (home, pricing, blog, status, legal…) | `app/routers/public.py` |
-| Auth: register + SMS OTP, login, 2FA, forgot password | `app/routers/auth.py` |
+| Auth: register + email/SMS code, login, 2FA, recovery | `app/routers/auth.py` |
 | User dashboard (portfolio, AI panel, notifications) | `app/routers/dashboard.py` |
 | MT5 accounts, Telegram, bot settings, symbols, risk | `app/routers/accounts.py`, `settings_bot.py` |
 | Signals, trade journal, analytics | `app/routers/trading.py` |

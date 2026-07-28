@@ -6,7 +6,7 @@
   {{ badge(target.role, 'yellow' if target.is_admin else 'slate') }}
   {% if target.is_banned %}{{ badge('banned','red') }}{% elif target.is_suspended %}{{ badge('suspended','yellow') }}{% endif %}
 </h1>
-<p class="text-sm text-slate-500 mb-6">{{ target.phone }} · {{ target.email or 'no email' }} · joined {{ target.created_at.strftime('%Y-%m-%d') }}
+<p class="text-sm text-slate-500 mb-6">{{ target.email or 'no email' }} · {{ target.phone or 'no phone' }} · joined {{ target.created_at.strftime('%Y-%m-%d') }}
   · KYC {{ target.kyc_status }}</p>
 {% if msg %}<div class="bg-sky-500/10 border border-sky-500/30 text-sky-300 rounded-xl p-3 mb-4 text-sm">{{ msg }}</div>{% endif %}
 

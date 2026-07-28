@@ -6,9 +6,9 @@
 <h1 class="text-3xl font-extrabold text-white mb-6">Create your account</h1>
 {% if error %}<div class="bg-rose-500/10 border border-rose-500/40 text-rose-300 rounded-xl p-3 mb-4 text-sm">{{ error }}</div>{% endif %}
 <form method="post" class="bg-slate-900 border border-slate-800 rounded-2xl p-6">
-  {{ field('phone', 'Phone number (with country code)', placeholder='+48123456789', required=True) }}
+  {{ field('email', 'Email address (verification code is sent here)', type='email', placeholder='you@example.com', required=True) }}
   {{ field('password', 'Password (min 8 characters)', type='password', required=True) }}
-  {{ field('email', 'Email (optional)', type='email') }}
+  {{ field('phone', 'Phone number (optional, with country code)', placeholder='+48123456789') }}
   {{ field('name', 'Name (optional)') }}
   <div class="grid grid-cols-2 gap-3">
     <label class="block mb-3"><span class="text-sm text-slate-400">Country</span>
@@ -33,7 +33,7 @@
   <label class="flex items-start gap-2 text-sm text-slate-400 mb-5">
     <input type="checkbox" name="accept_risk" value="1" class="mt-1 accent-emerald-500" required>
     <span>I have read and accept the <a class="text-brand" href="/legal/risk-disclaimer" target="_blank">Risk Disclaimer</a></span></label>
-  <button class="w-full bg-brand hover:bg-brand-dark text-slate-950 font-bold py-2.5 rounded-xl">Register — verify by SMS</button>
+  <button class="w-full bg-brand hover:bg-brand-dark text-slate-950 font-bold py-2.5 rounded-xl">Register — verify by email</button>
 </form>
 <p class="text-sm text-slate-500 mt-4 text-center">Already registered? <a class="text-brand" href="/login">Login</a></p>
 </div>
