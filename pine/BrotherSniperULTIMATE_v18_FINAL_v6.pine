@@ -2,7 +2,7 @@
 indicator("Brother Sniper ULTIMATE v18 FINAL — bot-ready", overlay=true, max_labels_count=500, max_lines_count=500, max_boxes_count=300)
 
 // ╔══════════════════════════════════════════════════════════════════════════╗
-// ║         BROTHER SNIPER ULTIMATE v18.10 — FULL SMC SYSTEM              ║
+// ║         BROTHER SNIPER ULTIMATE v18.11 — FULL SMC SYSTEM              ║
 // ║  (filename unchanged for bot contract — BrotherSniperULTIMATE_v18_FINAL.pine)
 // ║                                                                       ║
 // ║  v18.9 (Pine v6) — MIGRATION + GUARD REFINEMENT (07-19):              ║
@@ -16,6 +16,23 @@ indicator("Brother Sniper ULTIMATE v18 FINAL — bot-ready", overlay=true, max_l
 // ║      green side is a valid deep-retrace limit (prefer PULLBACK row    ║
 // ║      for fresher structure). Per-side by design.                      ║
 // ║  P4) v6 runtime na-bool landmine pre-fixed (h1 flip comparison).      ║
+// ║                                                                       ║
+// ║  v18.11 — EXECUTION INTEGRITY RELEASE (review round 2, triaged):      ║
+// ║  E1) PULLBACK FREEZE-ON-ARM: armed orders no longer re-arm/drift      ║
+// ║      every bar — entry/SL/TP/arm-bar freeze; expiry finally real.     ║
+// ║  E2) Pullback grade honest: A only with full HTF align, else B        ║
+// ║      (was hardcoded "A"). RR-gate REFUSED: fcMinRR 1.6 would delete   ║
+// ║      100% of a PF-1.30-1.44-validated engine whose design TP1 RR is   ║
+// ║      0.67-1.2 — council sees the true rr field per signal.            ║
+// ║  E3) [USER DECISION] Pine never blocks on quota/daily-PnL — the       ║
+// ║      council/bot is the single risk authority with real account       ║
+// ║      state. trades_today APPENDED to payloads for observability.      ║
+// ║  E4) News policy explicit: newsBlockNew input (default OFF = v18.5    ║
+// ║      documented behaviour) gates both engines when the user says so.  ║
+// ║  E5) Per-direction signal IDs (double-fire dedup hazard).             ║
+// ║  Queued (not hotfixable): security_lower_tf squelch rebuild, unknown- ║
+// ║      symbol hard block, DST session redesign, HH/HL state machine.    ║
+// ║  v6_spread payload RENAME REFUSED — append-only contract.             ║
 // ║                                                                       ║
 // ║  v18.10 — CORRECTNESS RELEASE (external review 07-30, triaged):       ║
 // ║  P0-1 CONFIRMED HTF ENGINE: H1/H4/D + DXY/yield/oil now read the      ║
@@ -277,6 +294,7 @@ aeSLFloorLo  = input.float(0.7,  "Normal: min SL (× ATR)",            step=0.05
 // ═══ v18.5 — NEWS AWARENESS (info + adaptation, NEVER a block) ═══
 grpNews = "── NEWS AWARENESS (v18.5) ──"
 useNewsAware = input.bool(true, "Tag US news windows (no blocking)", group=grpNews, tooltip="08:25-09:05 ET (CPI/NFP/PPI releases) and 13:55-14:35 ET (FOMC). Inside a window: payload gets news_window:true for the council, and the Adaptive HIGH-vol SL floor applies immediately (ATR lags the first news candle). Signals are NEVER blocked by this.")
+newsBlockNew = input.bool(false, "Hard-block NEW entries in news windows", group=grpNews, tooltip="v18.11 — the news POLICY made explicit. OFF (default) = documented v18.5 behaviour: windows only tag the payload and widen the SL floor; the council decides. ON = no new SMART SCALP or PULLBACK webhook fires inside the windows. Your explicit choice — flip it here, never in code.")
 
 // v18.4e — DASHBOARD APPEARANCE (so you never edit code to resize the panel).
 // v18.6 — dashTxtSz / dashTinySz are now ALSO used by the Structural Brain and
@@ -690,10 +708,16 @@ if isNewDay
 dailyLossPct    = (dailyPnL / accountSize) * 100
 maxDailyLossHit = dailyLossPct <= -maxDailyLossPct
 maxTradesHit    = tradesToday >= maxTradesPerDay
-tradeAllowed    = not maxDailyLossHit and not maxTradesHit
+// v18.11 [EXPLICIT USER DECISION 07-30]: Pine NEVER blocks a signal on quota or
+// PnL — every signal goes to the council/bot, the single risk authority holding
+// the REAL account state (global daily PnL, account-wide trade count, open
+// positions). A per-chart counter can only lie about a multi-chart account.
+// tradesToday stays as display + the appended trades_today payload field;
+// maxTradesHit/maxDailyLossHit feed the info alertconditions only.
+tradeAllowed    = true
 
-tradeAllowedTxt = maxDailyLossHit ? "MAX LOSS HIT" : maxTradesHit ? "MAX TRADES HIT" : "ALLOWED"
-tradeAllowedClr = tradeAllowed ? color.lime : color.red
+tradeAllowedTxt = "BOT-SIDE"
+tradeAllowedClr = color.gray
 
 // ═══════════════════════════════════════════════════════════════════════════
 // SECTION 6 — HTF TREND
@@ -1425,7 +1449,13 @@ if na(pbHrKey) or _hrK != pbHrKey
     pbHrKey := _hrK
     pbFiresHr := 0
 
-if h1Bull and isUpTrend and not na(pbLvlB) and (close - (pbLvlB + pbFront * atrValue)) >= pbRoomAtr * atrValue
+// v18.11 FREEZE-ON-ARM [external review 07-30, verified]: the arm block ran
+// EVERY bar while the setup held — pbBuyArmBar kept resetting (the 90-bar
+// expiry could never age a persistent setup) and entry/SL/TP/TPmult drifted
+// with ATR and session. The panel claimed a fixed pending order; reality was a
+// moving target. Now: arm ONCE, freeze everything; death paths (tap / expiry /
+// trend flip / gap-through) clear the entry and only then may a FRESH arm form.
+if na(pbBuyE) and h1Bull and isUpTrend and not na(pbLvlB) and (close - (pbLvlB + pbFront * atrValue)) >= pbRoomAtr * atrValue
     pbBuyE  := pbLvlB + pbFront * atrValue
     pbBuySL := pbLvlB - pbSlAtr * atrValue
     pbBuyT1 := pbBuyE + pbTpM * atrValue
@@ -1444,7 +1474,7 @@ if not na(pbBuyE) and close < pbBuyE - pbTapMax * atrValue
     pbBuyE := na
     pbBuyDeath := "GAPPED THRU"
 
-if h1Bear and isDownTrend and not na(pbLvlS) and ((pbLvlS - pbFront * atrValue) - close) >= pbRoomAtr * atrValue
+if na(pbSellE) and h1Bear and isDownTrend and not na(pbLvlS) and ((pbLvlS - pbFront * atrValue) - close) >= pbRoomAtr * atrValue
     pbSellE  := pbLvlS - pbFront * atrValue
     pbSellSL := pbLvlS + pbSlAtr * atrValue
     pbSellT1 := pbSellE - pbTpM * atrValue
@@ -1468,7 +1498,7 @@ f_p2(x) => str.tostring(x, "#.##")
 _pbSt(e, d) => not pbEnable ? "OFF" : na(e) ? (d != "" ? "✝ " + d : "no setup") : "ARMED — waiting tap"
 _pbStC(e, d) => not pbEnable ? color.gray : na(e) ? (d != "" ? color.orange : color.gray) : color.orange
 pbHd = '{"system":"BSv18","type":"PULLBACK","signal":"'
-v88T = ',"pine_ver":"18.10","payload_schema":2,"fired_at":' + str.tostring(timenow) + ',"trend_age":' + str.tostring(trendAge)
+v88T = ',"pine_ver":"18.11","payload_schema":2,"fired_at":' + str.tostring(timenow) + ',"trend_age":' + str.tostring(trendAge) + ',"trades_today":' + str.tostring(tradesToday)
 distIdeal = not na(pbBuyE) or not na(pbSellE) ? math.round(math.abs(close - (not na(pbBuyE) ? pbBuyE : pbSellE)) / atrValue * 100) / 100 : -1
 pbCoolOK  = na(pbLastFire) or (bar_index - pbLastFire) >= pbCoolBars
 pbHtfAln  = (isUpTrend and h1Bull and h4Bull) or (isDownTrend and h1Bear and h4Bear)
@@ -1477,13 +1507,13 @@ pbHtfAln  = (isUpTrend and h1Bull and h4Bull) or (isDownTrend and h1Bear and h4B
 // GAPPED-THRU window) used to send a buy-limit ABOVE market / sell-limit BELOW
 // market — an invalid pending order. P0-5: whitelist + DXY squelch now gate
 // PULLBACK exactly like SMART SCALP (they were bypassed).
-pbFireB   = FEATURE_PULLBACK and pbEnable and ssEnable and tradeAllowed and pbCoolOK and pbFiresHr < pbMaxHr and not na(pbBuyE)  and low  <= pbBuyE  and close >= pbBuyE  and symbolAllowed and not dxySquelched and barstate.isconfirmed
-pbFireS   = FEATURE_PULLBACK and pbEnable and ssEnable and tradeAllowed and pbCoolOK and pbFiresHr < pbMaxHr and not na(pbSellE) and high >= pbSellE and close <= pbSellE and symbolAllowed and not dxySquelched and barstate.isconfirmed
+pbFireB   = FEATURE_PULLBACK and pbEnable and ssEnable and tradeAllowed and pbCoolOK and pbFiresHr < pbMaxHr and not na(pbBuyE)  and low  <= pbBuyE  and close >= pbBuyE  and symbolAllowed and not dxySquelched and (not newsBlockNew or not inNewsWindow) and barstate.isconfirmed
+pbFireS   = FEATURE_PULLBACK and pbEnable and ssEnable and tradeAllowed and pbCoolOK and pbFiresHr < pbMaxHr and not na(pbSellE) and high >= pbSellE and close <= pbSellE and symbolAllowed and not dxySquelched and (not newsBlockNew or not inNewsWindow) and barstate.isconfirmed
 
 if pbFireB
     pbRRb  = math.abs(pbBuyE - pbBuySL) > 0 ? (pbBuyT1 - pbBuyE) / (pbBuyE - pbBuySL) : 0.0
     pbIdB  = "PB-BUY-" + str.format_time(time, "yyyyMMddHHmmss", "UTC")
-    alert(pbHd + 'BUY","direction":"BUY","signal_id":"' + pbIdB + '","symbol":"' + syminfo.tickerid + '","tf":"' + timeframe.period + '","entry":' + f_p(pbBuyE) + ',"sl":' + f_p(pbBuySL) + ',"tp":' + f_p(pbBuyT1) + ',"tp1":' + f_p(pbBuyT1) + ',"tp2":' + f_p(pbBuyT2) + ',"rr":' + f_p2(pbRRb) + ',"grade":"A","trend":"UP","htf_align":' + str.tostring(pbHtfAln) + ',"session":"' + sessionTxt + '","news_window":' + (inNewsWindow ? "true" : "false") + ',"vwap_side":"' + vwapSide + '","rr2":' + f_p2((pbBuyT2 - pbBuyE) / (pbBuyE - pbBuySL)) + ',"level_src":"' + pbBuySrc + '"' + v88T + '}', alert.freq_once_per_bar_close)
+    alert(pbHd + 'BUY","direction":"BUY","signal_id":"' + pbIdB + '","symbol":"' + syminfo.tickerid + '","tf":"' + timeframe.period + '","entry":' + f_p(pbBuyE) + ',"sl":' + f_p(pbBuySL) + ',"tp":' + f_p(pbBuyT1) + ',"tp1":' + f_p(pbBuyT1) + ',"tp2":' + f_p(pbBuyT2) + ',"rr":' + f_p2(pbRRb) + ',"grade":"' + (pbHtfAln ? "A" : "B") + '","trend":"UP","htf_align":' + str.tostring(pbHtfAln) + ',"session":"' + sessionTxt + '","news_window":' + (inNewsWindow ? "true" : "false") + ',"vwap_side":"' + vwapSide + '","rr2":' + f_p2((pbBuyT2 - pbBuyE) / (pbBuyE - pbBuySL)) + ',"level_src":"' + pbBuySrc + '"' + v88T + '}', alert.freq_once_per_bar_close)
     tradesToday := tradesToday + 1
     pbLastFire  := bar_index
     pbFiresHr   := pbFiresHr + 1
@@ -1492,7 +1522,7 @@ if pbFireB
 if pbFireS
     pbRRs  = math.abs(pbSellE - pbSellSL) > 0 ? (pbSellE - pbSellT1) / (pbSellSL - pbSellE) : 0.0
     pbIdS  = "PB-SELL-" + str.format_time(time, "yyyyMMddHHmmss", "UTC")
-    alert(pbHd + 'SELL","direction":"SELL","signal_id":"' + pbIdS + '","symbol":"' + syminfo.tickerid + '","tf":"' + timeframe.period + '","entry":' + f_p(pbSellE) + ',"sl":' + f_p(pbSellSL) + ',"tp":' + f_p(pbSellT1) + ',"tp1":' + f_p(pbSellT1) + ',"tp2":' + f_p(pbSellT2) + ',"rr":' + f_p2(pbRRs) + ',"grade":"A","trend":"DOWN","htf_align":' + str.tostring(pbHtfAln) + ',"session":"' + sessionTxt + '","news_window":' + (inNewsWindow ? "true" : "false") + ',"vwap_side":"' + vwapSide + '","rr2":' + f_p2((pbSellE - pbSellT2) / (pbSellSL - pbSellE)) + ',"level_src":"' + pbSellSrc + '"' + v88T + '}', alert.freq_once_per_bar_close)
+    alert(pbHd + 'SELL","direction":"SELL","signal_id":"' + pbIdS + '","symbol":"' + syminfo.tickerid + '","tf":"' + timeframe.period + '","entry":' + f_p(pbSellE) + ',"sl":' + f_p(pbSellSL) + ',"tp":' + f_p(pbSellT1) + ',"tp1":' + f_p(pbSellT1) + ',"tp2":' + f_p(pbSellT2) + ',"rr":' + f_p2(pbRRs) + ',"grade":"' + (pbHtfAln ? "A" : "B") + '","trend":"DOWN","htf_align":' + str.tostring(pbHtfAln) + ',"session":"' + sessionTxt + '","news_window":' + (inNewsWindow ? "true" : "false") + ',"vwap_side":"' + vwapSide + '","rr2":' + f_p2((pbSellE - pbSellT2) / (pbSellSL - pbSellE)) + ',"level_src":"' + pbSellSrc + '"' + v88T + '}', alert.freq_once_per_bar_close)
     tradesToday := tradesToday + 1
     pbLastFire  := bar_index
     pbFiresHr   := pbFiresHr + 1
@@ -2193,20 +2223,23 @@ f_smartScalp() =>
     notSquelched = not dxySquelched
 
     // Final bot fire conditions
-    fireBuyBot  := fireBuyBot  and symbolAllowed and notSquelched
-    fireSellBot := fireSellBot and symbolAllowed and notSquelched
+    // v18.11 — explicit news policy (input; default OFF keeps v18.5 behaviour)
+    fireBuyBot  := fireBuyBot  and symbolAllowed and notSquelched and (not newsBlockNew or not inNewsWindow)
+    fireSellBot := fireSellBot and symbolAllowed and notSquelched and (not newsBlockNew or not inNewsWindow)
 
     bLots = buyRisk  > 0.001 ? math.round((accountSize * riskPct / 100) / buyRisk  * 100) / 100 : 0.0
     sLots = sellRisk > 0.001 ? math.round((accountSize * riskPct / 100) / sellRisk * 100) / 100 : 0.0
     // v18.5 FIX — str.format_time is the real date formatter (unique signal_id)
-    sigId = "SS-" + (fireBuy ? "BUY" : "SELL") + "-" + str.format_time(time, "yyyyMMddHHmmss", "UTC")
+    // v18.11 — per-direction IDs: a rare double-fire bar gave BOTH alerts the
+    // same "SS-BUY-…" id, and bot-side dedup could silently drop the SELL.
+    sigTs = str.format_time(time, "yyyyMMddHHmmss", "UTC")
     trendStr = isUpTrend ? "UP" : isDownTrend ? "DOWN" : "NONE"
 
     // ── WEBHOOK: only fires when ALL gates pass ──
     if fireBuyBot
-        alert('{"system":"BSv18","type":"SMART_SCALP","mode":"' + ssMode + '","signal":"BUY","direction":"BUY","signal_id":"' + sigId + '","symbol":"' + syminfo.tickerid + '","tf":"' + timeframe.period + '","entry":' + str.tostring(close,"#.####") + ',"sl":' + str.tostring(buySL,"#.####") + ',"tp":' + str.tostring(buyTP1,"#.####") + ',"tp1":' + str.tostring(buyTP1,"#.####") + ',"tp2":' + str.tostring(buyTP2,"#.####") + ',"score":' + str.tostring(scoreBuy) + ',"adj_score":' + str.tostring(adjScoreBuy) + ',"rr":' + str.tostring(buyRR,"#.##") + ',"grade":"' + bGrade + '","vetoes_passed":' + str.tostring(bV) + ',"v1_trend":' + str.tostring(v1b) + ',"v2_htf":' + str.tostring(v2b) + ',"v3_sweep":' + str.tostring(v3b) + ',"v4_rr":' + str.tostring(v4b) + ',"v5_struct_tp":' + str.tostring(v5b) + ',"v6_spread":' + str.tostring(v6b) + ',"macro_score":' + str.tostring(macroBuy) + ',"dxy_dir":"' + dxyTxt + '","oil_spike":' + str.tostring(oilSpike) + ',"atr_expand":' + str.tostring(atrExpand) + ',"trend":"' + trendStr + '","htf_align":' + str.tostring(htfAlign) + ',"choch":"' + chochTxt + '","inducement":"' + inducementTxt + '","sweep":"' + sweepTxt + '","zone":"' + fibZoneTxt + '","rsi":' + str.tostring(math.round(rsiValue)) + ',"adx":' + str.tostring(math.round(adxVal)) + ',"session":"' + sessionTxt + '","htf_full":' + str.tostring(htfFullAgree) + ',"ny_regime":"' + nyRegime + '","killzone":"' + (inAnyNYKz ? kzLabel : "OFF") + '","trap_bias":"' + trapBias + '","atr_pad":' + str.tostring(atrPad, "#.####") + ',"dxy_squelch":' + (dxySquelched ? "true" : "false") + ',"vol_regime":"' + volLevel + '","trend_day":' + (trendDayOK ? "true" : "false") + ',"yield_dir":"' + yieldTxt + '","loc_gate":"' + (useLocationGate ? "ON" : "OFF") + '","loc_zone":"' + buyZoneMem + '","news_window":' + (inNewsWindow ? "true" : "false") + ',"vwap_side":"' + vwapSide + '"' + v88T + ',"dist_ideal":' + str.tostring(distIdeal) + '}', alert.freq_once_per_bar_close)
+        alert('{"system":"BSv18","type":"SMART_SCALP","mode":"' + ssMode + '","signal":"BUY","direction":"BUY","signal_id":"SS-BUY-' + sigTs + '","symbol":"' + syminfo.tickerid + '","tf":"' + timeframe.period + '","entry":' + str.tostring(close,"#.####") + ',"sl":' + str.tostring(buySL,"#.####") + ',"tp":' + str.tostring(buyTP1,"#.####") + ',"tp1":' + str.tostring(buyTP1,"#.####") + ',"tp2":' + str.tostring(buyTP2,"#.####") + ',"score":' + str.tostring(scoreBuy) + ',"adj_score":' + str.tostring(adjScoreBuy) + ',"rr":' + str.tostring(buyRR,"#.##") + ',"grade":"' + bGrade + '","vetoes_passed":' + str.tostring(bV) + ',"v1_trend":' + str.tostring(v1b) + ',"v2_htf":' + str.tostring(v2b) + ',"v3_sweep":' + str.tostring(v3b) + ',"v4_rr":' + str.tostring(v4b) + ',"v5_struct_tp":' + str.tostring(v5b) + ',"v6_spread":' + str.tostring(v6b) + ',"macro_score":' + str.tostring(macroBuy) + ',"dxy_dir":"' + dxyTxt + '","oil_spike":' + str.tostring(oilSpike) + ',"atr_expand":' + str.tostring(atrExpand) + ',"trend":"' + trendStr + '","htf_align":' + str.tostring(htfAlign) + ',"choch":"' + chochTxt + '","inducement":"' + inducementTxt + '","sweep":"' + sweepTxt + '","zone":"' + fibZoneTxt + '","rsi":' + str.tostring(math.round(rsiValue)) + ',"adx":' + str.tostring(math.round(adxVal)) + ',"session":"' + sessionTxt + '","htf_full":' + str.tostring(htfFullAgree) + ',"ny_regime":"' + nyRegime + '","killzone":"' + (inAnyNYKz ? kzLabel : "OFF") + '","trap_bias":"' + trapBias + '","atr_pad":' + str.tostring(atrPad, "#.####") + ',"dxy_squelch":' + (dxySquelched ? "true" : "false") + ',"vol_regime":"' + volLevel + '","trend_day":' + (trendDayOK ? "true" : "false") + ',"yield_dir":"' + yieldTxt + '","loc_gate":"' + (useLocationGate ? "ON" : "OFF") + '","loc_zone":"' + buyZoneMem + '","news_window":' + (inNewsWindow ? "true" : "false") + ',"vwap_side":"' + vwapSide + '"' + v88T + ',"dist_ideal":' + str.tostring(distIdeal) + '}', alert.freq_once_per_bar_close)
     if fireSellBot
-        alert('{"system":"BSv18","type":"SMART_SCALP","mode":"' + ssMode + '","signal":"SELL","direction":"SELL","signal_id":"' + sigId + '","symbol":"' + syminfo.tickerid + '","tf":"' + timeframe.period + '","entry":' + str.tostring(close,"#.####") + ',"sl":' + str.tostring(sellSL,"#.####") + ',"tp":' + str.tostring(sellTP1,"#.####") + ',"tp1":' + str.tostring(sellTP1,"#.####") + ',"tp2":' + str.tostring(sellTP2,"#.####") + ',"score":' + str.tostring(scoreSell) + ',"adj_score":' + str.tostring(adjScoreSell) + ',"rr":' + str.tostring(sellRR,"#.##") + ',"grade":"' + sGrade + '","vetoes_passed":' + str.tostring(sV) + ',"v1_trend":' + str.tostring(v1s) + ',"v2_htf":' + str.tostring(v2s) + ',"v3_sweep":' + str.tostring(v3s) + ',"v4_rr":' + str.tostring(v4s) + ',"v5_struct_tp":' + str.tostring(v5s) + ',"v6_spread":' + str.tostring(v6s) + ',"macro_score":' + str.tostring(macroSell) + ',"dxy_dir":"' + dxyTxt + '","oil_spike":' + str.tostring(oilSpike) + ',"atr_expand":' + str.tostring(atrExpand) + ',"trend":"' + trendStr + '","htf_align":' + str.tostring(htfAlign) + ',"choch":"' + chochTxt + '","inducement":"' + inducementTxt + '","sweep":"' + sweepTxt + '","zone":"' + fibZoneTxt + '","rsi":' + str.tostring(math.round(rsiValue)) + ',"adx":' + str.tostring(math.round(adxVal)) + ',"session":"' + sessionTxt + '","htf_full":' + str.tostring(htfFullAgree) + ',"ny_regime":"' + nyRegime + '","killzone":"' + (inAnyNYKz ? kzLabel : "OFF") + '","trap_bias":"' + trapBias + '","atr_pad":' + str.tostring(atrPad, "#.####") + ',"dxy_squelch":' + (dxySquelched ? "true" : "false") + ',"vol_regime":"' + volLevel + '","trend_day":' + (trendDayOK ? "true" : "false") + ',"yield_dir":"' + yieldTxt + '","loc_gate":"' + (useLocationGate ? "ON" : "OFF") + '","loc_zone":"' + sellZoneMem + '","news_window":' + (inNewsWindow ? "true" : "false") + ',"vwap_side":"' + vwapSide + '"' + v88T + ',"dist_ideal":' + str.tostring(distIdeal) + '}', alert.freq_once_per_bar_close)
+        alert('{"system":"BSv18","type":"SMART_SCALP","mode":"' + ssMode + '","signal":"SELL","direction":"SELL","signal_id":"SS-SELL-' + sigTs + '","symbol":"' + syminfo.tickerid + '","tf":"' + timeframe.period + '","entry":' + str.tostring(close,"#.####") + ',"sl":' + str.tostring(sellSL,"#.####") + ',"tp":' + str.tostring(sellTP1,"#.####") + ',"tp1":' + str.tostring(sellTP1,"#.####") + ',"tp2":' + str.tostring(sellTP2,"#.####") + ',"score":' + str.tostring(scoreSell) + ',"adj_score":' + str.tostring(adjScoreSell) + ',"rr":' + str.tostring(sellRR,"#.##") + ',"grade":"' + sGrade + '","vetoes_passed":' + str.tostring(sV) + ',"v1_trend":' + str.tostring(v1s) + ',"v2_htf":' + str.tostring(v2s) + ',"v3_sweep":' + str.tostring(v3s) + ',"v4_rr":' + str.tostring(v4s) + ',"v5_struct_tp":' + str.tostring(v5s) + ',"v6_spread":' + str.tostring(v6s) + ',"macro_score":' + str.tostring(macroSell) + ',"dxy_dir":"' + dxyTxt + '","oil_spike":' + str.tostring(oilSpike) + ',"atr_expand":' + str.tostring(atrExpand) + ',"trend":"' + trendStr + '","htf_align":' + str.tostring(htfAlign) + ',"choch":"' + chochTxt + '","inducement":"' + inducementTxt + '","sweep":"' + sweepTxt + '","zone":"' + fibZoneTxt + '","rsi":' + str.tostring(math.round(rsiValue)) + ',"adx":' + str.tostring(math.round(adxVal)) + ',"session":"' + sessionTxt + '","htf_full":' + str.tostring(htfFullAgree) + ',"ny_regime":"' + nyRegime + '","killzone":"' + (inAnyNYKz ? kzLabel : "OFF") + '","trap_bias":"' + trapBias + '","atr_pad":' + str.tostring(atrPad, "#.####") + ',"dxy_squelch":' + (dxySquelched ? "true" : "false") + ',"vol_regime":"' + volLevel + '","trend_day":' + (trendDayOK ? "true" : "false") + ',"yield_dir":"' + yieldTxt + '","loc_gate":"' + (useLocationGate ? "ON" : "OFF") + '","loc_zone":"' + sellZoneMem + '","news_window":' + (inNewsWindow ? "true" : "false") + ',"vwap_side":"' + vwapSide + '"' + v88T + ',"dist_ideal":' + str.tostring(distIdeal) + '}', alert.freq_once_per_bar_close)
 
     [fireBuy, fireSell, buySL, sellSL, buyTP1, buyTP2, sellTP1, sellTP2, scoreBuy, scoreSell, buyRR, sellRR, bGrade, sGrade, bLots, sLots, fireBuyBot, fireSellBot]
 
@@ -2399,11 +2432,11 @@ if barstate.islast
     // ── v16 RISK GUARDRAILS ──
     f_hdr(dash, 42, "── v16 RISK ──", "", "WHY?", color.white, color.white, color.orange, color.new(color.maroon,30))
 
-    table.cell(dash,0,43, "Trade Allow",  text_color=color.white,     text_size=dashTxtSz)
-    table.cell(dash,1,43, tradeAllowedTxt,text_color=tradeAllowedClr, text_size=dashTxtSz, bgcolor=tradeAllowed ? color.new(color.green,70) : color.new(color.red,60))
-    table.cell(dash,2,43, tradeAllowed ? "OK to trade" : "STOP — limit hit", text_color=#aaccff, text_size=dashTxtSz)
+    table.cell(dash,0,43, "Risk Gate",  text_color=color.white,     text_size=dashTxtSz)
+    table.cell(dash,1,43, tradeAllowedTxt, text_color=tradeAllowedClr, text_size=dashTxtSz, bgcolor=color.new(#1a1f3a, 30))
+    table.cell(dash,2,43, "Pine never blocks on quota/PnL — council + bot hold the real account state", text_color=#aaccff, text_size=dashTinySz)
 
-    f_row(dash, 44, "Trades Today", str.tostring(tradesToday) + " / " + str.tostring(maxTradesPerDay), tradesToday >= maxTradesPerDay ? color.red : color.lime, tradesToday >= maxTradesPerDay ? "MAX reached — STOP" : str.tostring(maxTradesPerDay - tradesToday) + " trades left")
+    f_row(dash, 44, "Fires Today", str.tostring(tradesToday) + " (this chart)", tradesToday >= maxTradesPerDay ? color.orange : color.lime, "info + payload field — global cap lives in the bot")
 
     // v18.10 P0-8 — Pine cannot see closed PnL (dailyPnL was never fed), so this
     // row no longer pretends: real enforcement is the v7 bot + platform sweeper.

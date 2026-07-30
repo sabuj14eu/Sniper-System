@@ -4,6 +4,17 @@
 
 ## Unreleased — Pine v18.10 correctness release (docs/asset only)
 
+## Unreleased — Pine v18.11 execution integrity release (docs/asset only)
+
+- Review round 2 triaged: pullback FREEZE-ON-ARM (re-arm-every-bar verified —
+  expiry never aged a live setup, entry/SL/TP drifted), honest pullback grade
+  (A only with full HTF align), per-direction signal IDs, explicit news-policy
+  input (default OFF = documented v18.5 behaviour). Per EXPLICIT USER DECISION
+  Pine no longer blocks signals on quota/daily-PnL — the council/bot is the
+  single risk authority; trades_today APPENDED to payloads. Refused with
+  arithmetic: pullback RR gate (would delete 100% of a validated engine) and
+  v6_spread payload rename (append-only contract). pine_ver → "18.11".
+
 - Triaged the 07-30 external deep review (20 findings): 12 verified-real items
   shipped (confirmed HTF engine via [1]+lookahead_on tuples, DXY-squelch clock +
   placement, display/strategy decouple, pullback invalid-order + whitelist +
