@@ -2,7 +2,7 @@
 indicator("Brother Sniper ULTIMATE v18 FINAL — bot-ready", overlay=true, max_labels_count=500, max_lines_count=500, max_boxes_count=300)
 
 // ╔══════════════════════════════════════════════════════════════════════════╗
-// ║         BROTHER SNIPER ULTIMATE v18.11 — FULL SMC SYSTEM              ║
+// ║         BROTHER SNIPER ULTIMATE v18.12 — FULL SMC SYSTEM              ║
 // ║  (filename unchanged for bot contract — BrotherSniperULTIMATE_v18_FINAL.pine)
 // ║                                                                       ║
 // ║  v18.9 (Pine v6) — MIGRATION + GUARD REFINEMENT (07-19):              ║
@@ -16,6 +16,23 @@ indicator("Brother Sniper ULTIMATE v18 FINAL — bot-ready", overlay=true, max_l
 // ║      green side is a valid deep-retrace limit (prefer PULLBACK row    ║
 // ║      for fresher structure). Per-side by design.                      ║
 // ║  P4) v6 runtime na-bool landmine pre-fixed (h1 flip comparison).      ║
+// ║                                                                       ║
+// ║  v18.12 — FULL BACKLOG RELEASE (the queue, built; new organs DARK):   ║
+// ║  F1) Unknown chart = "UNKNOWN" on the dash + NO webhook ever (was:    ║
+// ║      pretend Silver; whitelist-off charts could still fire).          ║
+// ║  F2) DST-aware sessions (Tokyo/London/NY clocks, default ON) — the    ║
+// ║      session engine finally shares the killzones' clock. Legacy UTC   ║
+// ║      hour inputs remain behind the toggle.                            ║
+// ║  F3) DXY squelch reads ALL 1m intrabars (security_lower_tf) — the     ║
+// ║      chaos detector can no longer miss the spike minute.              ║
+// ║  F4) HH/HL/LH/LL STRUCTURE STATE MACHINE — built, on the dash         ║
+// ║      (TRANSITION ⚠ = no-trade regime candidate), APPENDED as          ║
+// ║      `struct` to payloads. DARK: FEATURE_STRUCT_GATE=false until      ║
+// ║      the harness validates it. Evidence first — always.               ║
+// ║  F5) entry_dist_atr APPENDED to scalp payloads (how far price left    ║
+// ║      the zone before firing) + optional max-distance veto input,      ║
+// ║      default 0=OFF — the journal decides the right cap, then you      ║
+// ║      flip it in Settings.                                             ║
 // ║                                                                       ║
 // ║  v18.11 — EXECUTION INTEGRITY RELEASE (review round 2, triaged):      ║
 // ║  E1) PULLBACK FREEZE-ON-ARM: armed orders no longer re-arm/drift      ║
@@ -277,6 +294,7 @@ lgFreshBars     = input.int(8,      "Fire window after zone touch (bars)",     m
 lgCooldownBars  = input.int(6,      "Cooldown between same-direction fires (bars)",  minval=0, maxval=100, group=grpLG, tooltip="6 on 15m = 1.5h. Lower = more fires per trend leg.")
 lgApplyChart    = input.bool(false, "Apply gate to chart signals too (not only bot webhook)", group=grpLG, tooltip="OFF (default) = chart triangles + panel show EVERY raw signal like old v18.3, so you always see where market goes. Bot webhook is ALWAYS gated regardless. ON = chart shows only gate-passing signals.")
 lgWickPct       = input.float(0.35, "Rejection wick minimum (× bar range)", step=0.05, minval=0.1, maxval=0.8, group=grpLG, tooltip="v18.5 — TRUE-WICK test. Old code measured body+wick together, so every full-body news candle 'passed' as a rejection. This is the real counter-wick as a fraction of the bar. Lower = more fires, higher = stricter. 0.35 default.")
+lgMaxEntryDist  = input.float(0.0,  "Max entry distance from zone (× ATR, 0 = OFF)", step=0.1, minval=0.0, maxval=3.0, group=grpLG, tooltip="v18.12 — the reviewer's best win-rate idea, shipped DARK. 0 (default) = current behaviour. > 0 = a bot fire is vetoed when price has already travelled further than this from the last zone touch (the 'gate passed but price left the location' hole). entry_dist_atr is APPENDED to every scalp payload so the journal can PROVE the right cap value before you turn it on.")
 
 // ═══ v18.5 — ADAPTIVE ENGINE ═══
 // Same gates, SELF-SCALING — no new blockers. Before this, every gate threshold
@@ -313,6 +331,7 @@ FEATURE_BIAS_INFO    = false  // v18.9 — not yet built
 FEATURE_ASSET_PULSE  = false  // v18.9 — not yet built
 FEATURE_SB_PENDING   = false  // v18.9 — awaits harness validation
 FEATURE_BREAKOUT     = false  // v18.9 — awaits harness validation
+FEATURE_STRUCT_GATE  = false  // v18.12 — struct state machine ships DARK (display+payload); wire into gates only after validation
 
 // v18.4g — pending-source selector. (TP/SL fill buffer already exists as
 // tpBufAtr/slBufAtr/useFillBuffer in the Buffer group — do not duplicate it.)
@@ -406,6 +425,7 @@ pvtPos  = input.string("bottom_left",  "Pivot Table Position",
 
 grpSess = "── Session Filter ──"
 useSessionFilter = input.bool(false, "Session Filter ON/OFF", group=grpSess)
+sessTzAware      = input.bool(true, "DST-aware sessions (Tokyo/London/New York)", group=grpSess, tooltip="v18.12 — ON (default): Asia 09:00-18:00 Asia/Tokyo, London 08:00-17:00 Europe/London, NY 08:00-17:00 America/New_York — DST handled automatically, finally on the SAME clock as the NY killzones (the script ran two disagreeing clocks for half the year; same bug class as the v18.5 killzone DST fix). OFF = the legacy fixed-UTC hour inputs below.")
 asiaOpen  = input.int(0,  "Asia Open  (UTC hour)", minval=0, maxval=23, group=grpSess)
 asiaClose = input.int(9,  "Asia Close (UTC hour)", minval=0, maxval=23, group=grpSess)
 lonOpen   = input.int(8,  "London Open  (UTC hour)", minval=0, maxval=23, group=grpSess)
@@ -425,7 +445,7 @@ f_pos(s) => s == "top_left" ? position.top_left : s == "top_center" ? position.t
 // This controls SL buffer, equal H/L detection, breakout confirmation
 // AUTO-detect market from chart symbol when "Auto" is chosen
 ticker_ = str.upper(syminfo.ticker)
-autoMarket = str.contains(ticker_, "XAUUSD") or str.contains(ticker_, "GOLD") ? "Gold" : str.contains(ticker_, "XAGUSD") or str.contains(ticker_, "SILVER") ? "Silver" : str.contains(ticker_, "EURUSD") ? "Forex EURUSD" : str.contains(ticker_, "USDJPY") ? "Forex USDJPY" : str.contains(ticker_, "DXY") ? "DXY" : str.contains(ticker_, "USOIL") or str.contains(ticker_, "WTICO") or str.contains(ticker_, "WTI") ? "Oil WTI" : str.contains(ticker_, "US30") or str.contains(ticker_, "DJI") ? "US30 Dow" : str.contains(ticker_, "NAS100") or str.contains(ticker_, "NDX") or str.contains(ticker_, "NASDAQ") ? "NAS100" : str.contains(ticker_, "BTC") ? "BTC" : str.contains(ticker_, "ETH") ? "ETH" : str.contains(ticker_, "XRP") ? "XRP" : "Silver"
+autoMarket = str.contains(ticker_, "XAUUSD") or str.contains(ticker_, "GOLD") ? "Gold" : str.contains(ticker_, "XAGUSD") or str.contains(ticker_, "SILVER") ? "Silver" : str.contains(ticker_, "EURUSD") ? "Forex EURUSD" : str.contains(ticker_, "USDJPY") ? "Forex USDJPY" : str.contains(ticker_, "DXY") ? "DXY" : str.contains(ticker_, "USOIL") or str.contains(ticker_, "WTICO") or str.contains(ticker_, "WTI") ? "Oil WTI" : str.contains(ticker_, "US30") or str.contains(ticker_, "DJI") ? "US30 Dow" : str.contains(ticker_, "NAS100") or str.contains(ticker_, "NDX") or str.contains(ticker_, "NASDAQ") ? "NAS100" : str.contains(ticker_, "BTC") ? "BTC" : str.contains(ticker_, "ETH") ? "ETH" : str.contains(ticker_, "XRP") ? "XRP" : "UNKNOWN"
 
 // Use auto-detected market if Auto chosen, else use manual selection
 effectiveMarket = marketType == "Auto" ? autoMarket : marketType
@@ -434,7 +454,11 @@ effectiveMarket = marketType == "Auto" ? autoMarket : marketType
 // BOTH engines share it. PULLBACK previously bypassed it: any unlisted or
 // unrecognized chart (which also falls back to Silver thresholds in autoMarket)
 // could still fire pullback webhooks. Now no whitelist pass = no webhook, ever.
-symbolAllowed = not ssWhitelistOnly or (wlGold and (str.contains(ticker_, "XAUUSD") or str.contains(ticker_, "GOLD"))) or (wlSilver and (str.contains(ticker_, "XAGUSD") or str.contains(ticker_, "SILVER"))) or (wlBTC and str.contains(ticker_, "BTC")) or (wlETH and str.contains(ticker_, "ETH")) or (wlUSDJPY and str.contains(ticker_, "USDJPY")) or (wlEURUSD and str.contains(ticker_, "EURUSD")) or (wlUS30 and (str.contains(ticker_, "US30") or str.contains(ticker_, "DJI"))) or (wlUS100 and (str.contains(ticker_, "US100") or str.contains(ticker_, "NAS100") or str.contains(ticker_, "NDX") or str.contains(ticker_, "NASDAQ"))) or (wlOil and (str.contains(ticker_, "USOIL") or str.contains(ticker_, "WTI"))) or (wlXRP and str.contains(ticker_, "XRP")) or (wlDXY and str.contains(ticker_, "DXY"))
+// v18.12 F1 — unrecognized chart on Auto = effectiveMarket "UNKNOWN" (shown on
+// the dashboard header instead of silently pretending Silver) and NO webhook,
+// even with whitelist-only OFF. Every fallback (pipZone 0.10, tight-filter 5.0,
+// NEUTRAL regime) already handles the UNKNOWN label safely for display.
+symbolAllowed = effectiveMarket != "UNKNOWN" and (not ssWhitelistOnly or (wlGold and (str.contains(ticker_, "XAUUSD") or str.contains(ticker_, "GOLD"))) or (wlSilver and (str.contains(ticker_, "XAGUSD") or str.contains(ticker_, "SILVER"))) or (wlBTC and str.contains(ticker_, "BTC")) or (wlETH and str.contains(ticker_, "ETH")) or (wlUSDJPY and str.contains(ticker_, "USDJPY")) or (wlEURUSD and str.contains(ticker_, "EURUSD")) or (wlUS30 and (str.contains(ticker_, "US30") or str.contains(ticker_, "DJI"))) or (wlUS100 and (str.contains(ticker_, "US100") or str.contains(ticker_, "NAS100") or str.contains(ticker_, "NDX") or str.contains(ticker_, "NASDAQ"))) or (wlOil and (str.contains(ticker_, "USOIL") or str.contains(ticker_, "WTI"))) or (wlXRP and str.contains(ticker_, "XRP")) or (wlDXY and str.contains(ticker_, "DXY")))
 
 var float pipZone = 0.15
 if effectiveMarket == "Gold"
@@ -495,9 +519,15 @@ spreadClr  = spreadOk ? color.lime : color.red
 // SECTION 5 — SESSION
 // ═══════════════════════════════════════════════════════════════════════════
 currentHour  = hour(time, "UTC")
-inAsia       = currentHour >= asiaOpen  and currentHour < asiaClose
-inLondon     = currentHour >= lonOpen   and currentHour < lonClose
-inNewYork    = currentHour >= nyOpen    and currentHour < nyClose
+// v18.12 F2 — DST-aware session clocks (see sessTzAware tooltip). The tz-based
+// windows equal the legacy UTC defaults in WINTER; in summer they follow the
+// real market open/close instead of drifting an hour.
+inAsiaTz  = not na(time(timeframe.period, "0900-1800", "Asia/Tokyo"))
+inLonTz   = not na(time(timeframe.period, "0800-1700", "Europe/London"))
+inNYTz    = not na(time(timeframe.period, "0800-1700", "America/New_York"))
+inAsia       = sessTzAware ? inAsiaTz : currentHour >= asiaOpen  and currentHour < asiaClose
+inLondon     = sessTzAware ? inLonTz  : currentHour >= lonOpen   and currentHour < lonClose
+inNewYork    = sessTzAware ? inNYTz   : currentHour >= nyOpen    and currentHour < nyClose
 sessionTxt   = inNewYork ? "NEW YORK" : inLondon ? "LONDON" : inAsia ? "ASIA" : "OFF-HRS"
 sessionClr   = inNewYork ? color.new(color.orange,20) : inLondon ? color.new(color.blue,20) : inAsia ? color.new(color.purple,20) : color.new(color.gray,20)
 sessionTrade = not useSessionFilter or inLondon or inNewYork
@@ -541,11 +571,22 @@ aeSLFloor  = useAdaptive and (volHigh or inNewsWindow) ? aeSLFloorHi : aeSLFloor
 // chart bar's OPEN timestamp — on a 15m chart a 180s squelch could be expired
 // before the close-of-bar webhook was even evaluated. `timenow` is the real
 // clock on realtime bars, which is the only place this live guard matters. ═══
-dxyM1High = request.security("TVC:DXY", "1", high, lookahead=barmerge.lookahead_off)
-dxyM1Low  = request.security("TVC:DXY", "1", low,  lookahead=barmerge.lookahead_off)
-dxyM1Close= request.security("TVC:DXY", "1", close,lookahead=barmerge.lookahead_off)
-dxyM1Rng  = not na(dxyM1High) and not na(dxyM1Low) ? dxyM1High - dxyM1Low : na
-dxyM1Pct  = not na(dxyM1Rng) and not na(dxyM1Close) and dxyM1Close > 0 ? (dxyM1Rng / dxyM1Close) * 100 : na
+// v18.12 F3 — TRUE 1-minute aggregation: request.security_lower_tf returns ALL
+// 1m DXY intrabars inside each chart bar (plain request.security returned only
+// one intrabar per chart bar, so the chaos detector could miss the actual
+// spike minute). Worst single-minute range % across the bar is the detector.
+dxyM1Hs = request.security_lower_tf("TVC:DXY", "1", high)
+dxyM1Ls = request.security_lower_tf("TVC:DXY", "1", low)
+dxyM1Cs = request.security_lower_tf("TVC:DXY", "1", close)
+float dxyM1Pct = na
+if array.size(dxyM1Hs) > 0
+    float _mx = 0.0
+    for _i = 0 to array.size(dxyM1Hs) - 1
+        _c = array.get(dxyM1Cs, _i)
+        _r = array.get(dxyM1Hs, _i) - array.get(dxyM1Ls, _i)
+        if not na(_c) and _c > 0 and not na(_r) and _r / _c * 100 > _mx
+            _mx := _r / _c * 100
+    dxyM1Pct := _mx
 var int squelchUntil = 0
 dxyChaos  = useDXYSquelch and not na(dxyM1Pct) and dxyM1Pct >= dxySquelchPct
 if dxyChaos
@@ -777,6 +818,23 @@ isHH = not na(lastHigh) and not na(prevHigh) and lastHigh > prevHigh
 isHL = not na(lastLow)  and not na(prevLow)  and lastLow  > prevLow
 isLH = not na(lastHigh) and not na(prevHigh) and lastHigh < prevHigh
 isLL = not na(lastLow)  and not na(prevLow)  and lastLow  < prevLow
+
+// v18.12 F4 — STRUCTURE STATE MACHINE [reviewer P1, built DARK]: independent
+// last-confirmed HH/HL/LH/LL states; UP requires HH+HL, DOWN requires LH+LL,
+// anything else is TRANSITION (the no-trade regime candidate). Display + the
+// appended `struct` payload field ONLY — fire logic still uses the legacy trend
+// until the harness validates this (FEATURE_STRUCT_GATE stays false).
+var bool smHH = false
+var bool smHL = false
+var bool smLH = false
+var bool smLL = false
+if not na(highSwing) and not na(prevHigh)
+    smHH := highSwing > prevHigh
+    smLH := highSwing < prevHigh
+if not na(lowSwing) and not na(prevLow)
+    smHL := lowSwing > prevLow
+    smLL := lowSwing < prevLow
+structState = smHH and smHL ? "UP" : smLH and smLL ? "DOWN" : "TRANSITION"
 
 var float rangeHigh = na
 var float rangeLow  = na
@@ -1356,6 +1414,16 @@ if sellZoneNear
     sellZoneMem := sellZoneTxt
 if buyZoneNear
     buyZoneMem := buyZoneTxt
+// v18.12 F5 — remember WHERE price was at the last zone touch; distance since
+// then (in ATR) is the "entry left the location" measurement.
+var float buyZonePx  = na
+var float sellZonePx = na
+if buyZoneNear
+    buyZonePx := close
+if sellZoneNear
+    sellZonePx := close
+buyDistZ  = not na(buyZonePx)  and atrValue > 0 ? math.abs(close - buyZonePx)  / atrValue : 0.0
+sellDistZ = not na(sellZonePx) and atrValue > 0 ? math.abs(close - sellZonePx) / atrValue : 0.0
 
 // ── CHASE GUARD: never sell the bottom, never buy the top ──
 // v18.5 — HIGH vol demands a DEEPER pullback (× aeChaseMul) before fading a fast move
@@ -1498,7 +1566,7 @@ f_p2(x) => str.tostring(x, "#.##")
 _pbSt(e, d) => not pbEnable ? "OFF" : na(e) ? (d != "" ? "✝ " + d : "no setup") : "ARMED — waiting tap"
 _pbStC(e, d) => not pbEnable ? color.gray : na(e) ? (d != "" ? color.orange : color.gray) : color.orange
 pbHd = '{"system":"BSv18","type":"PULLBACK","signal":"'
-v88T = ',"pine_ver":"18.11","payload_schema":2,"fired_at":' + str.tostring(timenow) + ',"trend_age":' + str.tostring(trendAge) + ',"trades_today":' + str.tostring(tradesToday)
+v88T = ',"pine_ver":"18.12","payload_schema":2,"fired_at":' + str.tostring(timenow) + ',"trend_age":' + str.tostring(trendAge) + ',"trades_today":' + str.tostring(tradesToday) + ',"struct":"' + structState + '"'
 distIdeal = not na(pbBuyE) or not na(pbSellE) ? math.round(math.abs(close - (not na(pbBuyE) ? pbBuyE : pbSellE)) / atrValue * 100) / 100 : -1
 pbCoolOK  = na(pbLastFire) or (bar_index - pbLastFire) >= pbCoolBars
 pbHtfAln  = (isUpTrend and h1Bull and h4Bull) or (isDownTrend and h1Bear and h4Bear)
@@ -2224,8 +2292,8 @@ f_smartScalp() =>
 
     // Final bot fire conditions
     // v18.11 — explicit news policy (input; default OFF keeps v18.5 behaviour)
-    fireBuyBot  := fireBuyBot  and symbolAllowed and notSquelched and (not newsBlockNew or not inNewsWindow)
-    fireSellBot := fireSellBot and symbolAllowed and notSquelched and (not newsBlockNew or not inNewsWindow)
+    fireBuyBot  := fireBuyBot  and symbolAllowed and notSquelched and (not newsBlockNew or not inNewsWindow) and (lgMaxEntryDist <= 0.0 or buyDistZ  <= lgMaxEntryDist)
+    fireSellBot := fireSellBot and symbolAllowed and notSquelched and (not newsBlockNew or not inNewsWindow) and (lgMaxEntryDist <= 0.0 or sellDistZ <= lgMaxEntryDist)
 
     bLots = buyRisk  > 0.001 ? math.round((accountSize * riskPct / 100) / buyRisk  * 100) / 100 : 0.0
     sLots = sellRisk > 0.001 ? math.round((accountSize * riskPct / 100) / sellRisk * 100) / 100 : 0.0
@@ -2237,9 +2305,9 @@ f_smartScalp() =>
 
     // ── WEBHOOK: only fires when ALL gates pass ──
     if fireBuyBot
-        alert('{"system":"BSv18","type":"SMART_SCALP","mode":"' + ssMode + '","signal":"BUY","direction":"BUY","signal_id":"SS-BUY-' + sigTs + '","symbol":"' + syminfo.tickerid + '","tf":"' + timeframe.period + '","entry":' + str.tostring(close,"#.####") + ',"sl":' + str.tostring(buySL,"#.####") + ',"tp":' + str.tostring(buyTP1,"#.####") + ',"tp1":' + str.tostring(buyTP1,"#.####") + ',"tp2":' + str.tostring(buyTP2,"#.####") + ',"score":' + str.tostring(scoreBuy) + ',"adj_score":' + str.tostring(adjScoreBuy) + ',"rr":' + str.tostring(buyRR,"#.##") + ',"grade":"' + bGrade + '","vetoes_passed":' + str.tostring(bV) + ',"v1_trend":' + str.tostring(v1b) + ',"v2_htf":' + str.tostring(v2b) + ',"v3_sweep":' + str.tostring(v3b) + ',"v4_rr":' + str.tostring(v4b) + ',"v5_struct_tp":' + str.tostring(v5b) + ',"v6_spread":' + str.tostring(v6b) + ',"macro_score":' + str.tostring(macroBuy) + ',"dxy_dir":"' + dxyTxt + '","oil_spike":' + str.tostring(oilSpike) + ',"atr_expand":' + str.tostring(atrExpand) + ',"trend":"' + trendStr + '","htf_align":' + str.tostring(htfAlign) + ',"choch":"' + chochTxt + '","inducement":"' + inducementTxt + '","sweep":"' + sweepTxt + '","zone":"' + fibZoneTxt + '","rsi":' + str.tostring(math.round(rsiValue)) + ',"adx":' + str.tostring(math.round(adxVal)) + ',"session":"' + sessionTxt + '","htf_full":' + str.tostring(htfFullAgree) + ',"ny_regime":"' + nyRegime + '","killzone":"' + (inAnyNYKz ? kzLabel : "OFF") + '","trap_bias":"' + trapBias + '","atr_pad":' + str.tostring(atrPad, "#.####") + ',"dxy_squelch":' + (dxySquelched ? "true" : "false") + ',"vol_regime":"' + volLevel + '","trend_day":' + (trendDayOK ? "true" : "false") + ',"yield_dir":"' + yieldTxt + '","loc_gate":"' + (useLocationGate ? "ON" : "OFF") + '","loc_zone":"' + buyZoneMem + '","news_window":' + (inNewsWindow ? "true" : "false") + ',"vwap_side":"' + vwapSide + '"' + v88T + ',"dist_ideal":' + str.tostring(distIdeal) + '}', alert.freq_once_per_bar_close)
+        alert('{"system":"BSv18","type":"SMART_SCALP","mode":"' + ssMode + '","signal":"BUY","direction":"BUY","signal_id":"SS-BUY-' + sigTs + '","symbol":"' + syminfo.tickerid + '","tf":"' + timeframe.period + '","entry":' + str.tostring(close,"#.####") + ',"sl":' + str.tostring(buySL,"#.####") + ',"tp":' + str.tostring(buyTP1,"#.####") + ',"tp1":' + str.tostring(buyTP1,"#.####") + ',"tp2":' + str.tostring(buyTP2,"#.####") + ',"score":' + str.tostring(scoreBuy) + ',"adj_score":' + str.tostring(adjScoreBuy) + ',"rr":' + str.tostring(buyRR,"#.##") + ',"grade":"' + bGrade + '","vetoes_passed":' + str.tostring(bV) + ',"v1_trend":' + str.tostring(v1b) + ',"v2_htf":' + str.tostring(v2b) + ',"v3_sweep":' + str.tostring(v3b) + ',"v4_rr":' + str.tostring(v4b) + ',"v5_struct_tp":' + str.tostring(v5b) + ',"v6_spread":' + str.tostring(v6b) + ',"macro_score":' + str.tostring(macroBuy) + ',"dxy_dir":"' + dxyTxt + '","oil_spike":' + str.tostring(oilSpike) + ',"atr_expand":' + str.tostring(atrExpand) + ',"trend":"' + trendStr + '","htf_align":' + str.tostring(htfAlign) + ',"choch":"' + chochTxt + '","inducement":"' + inducementTxt + '","sweep":"' + sweepTxt + '","zone":"' + fibZoneTxt + '","rsi":' + str.tostring(math.round(rsiValue)) + ',"adx":' + str.tostring(math.round(adxVal)) + ',"session":"' + sessionTxt + '","htf_full":' + str.tostring(htfFullAgree) + ',"ny_regime":"' + nyRegime + '","killzone":"' + (inAnyNYKz ? kzLabel : "OFF") + '","trap_bias":"' + trapBias + '","atr_pad":' + str.tostring(atrPad, "#.####") + ',"dxy_squelch":' + (dxySquelched ? "true" : "false") + ',"vol_regime":"' + volLevel + '","trend_day":' + (trendDayOK ? "true" : "false") + ',"yield_dir":"' + yieldTxt + '","loc_gate":"' + (useLocationGate ? "ON" : "OFF") + '","loc_zone":"' + buyZoneMem + '","news_window":' + (inNewsWindow ? "true" : "false") + ',"vwap_side":"' + vwapSide + '"' + v88T + ',"dist_ideal":' + str.tostring(distIdeal) + ',"entry_dist_atr":' + str.tostring(math.round(buyDistZ * 100) / 100) + '}', alert.freq_once_per_bar_close)
     if fireSellBot
-        alert('{"system":"BSv18","type":"SMART_SCALP","mode":"' + ssMode + '","signal":"SELL","direction":"SELL","signal_id":"SS-SELL-' + sigTs + '","symbol":"' + syminfo.tickerid + '","tf":"' + timeframe.period + '","entry":' + str.tostring(close,"#.####") + ',"sl":' + str.tostring(sellSL,"#.####") + ',"tp":' + str.tostring(sellTP1,"#.####") + ',"tp1":' + str.tostring(sellTP1,"#.####") + ',"tp2":' + str.tostring(sellTP2,"#.####") + ',"score":' + str.tostring(scoreSell) + ',"adj_score":' + str.tostring(adjScoreSell) + ',"rr":' + str.tostring(sellRR,"#.##") + ',"grade":"' + sGrade + '","vetoes_passed":' + str.tostring(sV) + ',"v1_trend":' + str.tostring(v1s) + ',"v2_htf":' + str.tostring(v2s) + ',"v3_sweep":' + str.tostring(v3s) + ',"v4_rr":' + str.tostring(v4s) + ',"v5_struct_tp":' + str.tostring(v5s) + ',"v6_spread":' + str.tostring(v6s) + ',"macro_score":' + str.tostring(macroSell) + ',"dxy_dir":"' + dxyTxt + '","oil_spike":' + str.tostring(oilSpike) + ',"atr_expand":' + str.tostring(atrExpand) + ',"trend":"' + trendStr + '","htf_align":' + str.tostring(htfAlign) + ',"choch":"' + chochTxt + '","inducement":"' + inducementTxt + '","sweep":"' + sweepTxt + '","zone":"' + fibZoneTxt + '","rsi":' + str.tostring(math.round(rsiValue)) + ',"adx":' + str.tostring(math.round(adxVal)) + ',"session":"' + sessionTxt + '","htf_full":' + str.tostring(htfFullAgree) + ',"ny_regime":"' + nyRegime + '","killzone":"' + (inAnyNYKz ? kzLabel : "OFF") + '","trap_bias":"' + trapBias + '","atr_pad":' + str.tostring(atrPad, "#.####") + ',"dxy_squelch":' + (dxySquelched ? "true" : "false") + ',"vol_regime":"' + volLevel + '","trend_day":' + (trendDayOK ? "true" : "false") + ',"yield_dir":"' + yieldTxt + '","loc_gate":"' + (useLocationGate ? "ON" : "OFF") + '","loc_zone":"' + sellZoneMem + '","news_window":' + (inNewsWindow ? "true" : "false") + ',"vwap_side":"' + vwapSide + '"' + v88T + ',"dist_ideal":' + str.tostring(distIdeal) + '}', alert.freq_once_per_bar_close)
+        alert('{"system":"BSv18","type":"SMART_SCALP","mode":"' + ssMode + '","signal":"SELL","direction":"SELL","signal_id":"SS-SELL-' + sigTs + '","symbol":"' + syminfo.tickerid + '","tf":"' + timeframe.period + '","entry":' + str.tostring(close,"#.####") + ',"sl":' + str.tostring(sellSL,"#.####") + ',"tp":' + str.tostring(sellTP1,"#.####") + ',"tp1":' + str.tostring(sellTP1,"#.####") + ',"tp2":' + str.tostring(sellTP2,"#.####") + ',"score":' + str.tostring(scoreSell) + ',"adj_score":' + str.tostring(adjScoreSell) + ',"rr":' + str.tostring(sellRR,"#.##") + ',"grade":"' + sGrade + '","vetoes_passed":' + str.tostring(sV) + ',"v1_trend":' + str.tostring(v1s) + ',"v2_htf":' + str.tostring(v2s) + ',"v3_sweep":' + str.tostring(v3s) + ',"v4_rr":' + str.tostring(v4s) + ',"v5_struct_tp":' + str.tostring(v5s) + ',"v6_spread":' + str.tostring(v6s) + ',"macro_score":' + str.tostring(macroSell) + ',"dxy_dir":"' + dxyTxt + '","oil_spike":' + str.tostring(oilSpike) + ',"atr_expand":' + str.tostring(atrExpand) + ',"trend":"' + trendStr + '","htf_align":' + str.tostring(htfAlign) + ',"choch":"' + chochTxt + '","inducement":"' + inducementTxt + '","sweep":"' + sweepTxt + '","zone":"' + fibZoneTxt + '","rsi":' + str.tostring(math.round(rsiValue)) + ',"adx":' + str.tostring(math.round(adxVal)) + ',"session":"' + sessionTxt + '","htf_full":' + str.tostring(htfFullAgree) + ',"ny_regime":"' + nyRegime + '","killzone":"' + (inAnyNYKz ? kzLabel : "OFF") + '","trap_bias":"' + trapBias + '","atr_pad":' + str.tostring(atrPad, "#.####") + ',"dxy_squelch":' + (dxySquelched ? "true" : "false") + ',"vol_regime":"' + volLevel + '","trend_day":' + (trendDayOK ? "true" : "false") + ',"yield_dir":"' + yieldTxt + '","loc_gate":"' + (useLocationGate ? "ON" : "OFF") + '","loc_zone":"' + sellZoneMem + '","news_window":' + (inNewsWindow ? "true" : "false") + ',"vwap_side":"' + vwapSide + '"' + v88T + ',"dist_ideal":' + str.tostring(distIdeal) + ',"entry_dist_atr":' + str.tostring(math.round(sellDistZ * 100) / 100) + '}', alert.freq_once_per_bar_close)
 
     [fireBuy, fireSell, buySL, sellSL, buyTP1, buyTP2, sellTP1, sellTP2, scoreBuy, scoreSell, buyRR, sellRR, bGrade, sGrade, bLots, sLots, fireBuyBot, fireSellBot]
 
@@ -2346,7 +2414,7 @@ if barstate.islast
     // ── FILTERS header ──
     f_hdr(dash, 6, "── FILTERS ──", "", "WHY?", color.white, color.white, color.orange, color.new(#1a1f3a, 40))
 
-    f_row(dash, 7, "15m Trend", isUpTrend ? "▲ UP" : isDownTrend ? "▼ DOWN" : "── NONE", isUpTrend ? color.lime : isDownTrend ? color.red : color.gray, isHH and isHL ? "HH + HL structure" : isLH and isLL ? "LH + LL structure" : "Mixed structure")
+    f_row(dash, 7, "15m Trend", isUpTrend ? "▲ UP" : isDownTrend ? "▼ DOWN" : "── NONE", isUpTrend ? color.lime : isDownTrend ? color.red : color.gray, "STRUCT: " + structState + (structState == "TRANSITION" ? " ⚠" : ""))
 
     f_row(dash, 8, "H1 Trend", h1Bull ? "▲ BULL" : h1Bear ? "▼ BEAR" : "── MIX", h1Bull ? color.lime : h1Bear ? color.red : color.orange, "H1 context")
 
