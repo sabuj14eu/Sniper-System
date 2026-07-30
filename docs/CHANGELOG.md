@@ -1,5 +1,17 @@
 # Changelog
 
+## Unreleased — Pine v18.9 drop (docs/asset only; no platform code, no schema change)
+
+- Added `pine/` with the TradingView indicator `BrotherSniperULTIMATE_v18_FINAL_v6.pine`
+  updated to v18.9: SPEC Section-A fixes (A1 var-once tables, A2 non-repainting
+  NWOG/Midnight capture, A3 extend.right, A4 symbol-detection audit/dedup,
+  A5 confirmed-bar latch) plus token-diet removals. Payload contract untouched
+  except `pine_ver` → "18.9" (`payload_schema` stays 2).
+- `pine/PINE_v18.9_SPEC.md` (with implementation status) and
+  `pine/V18.9_RELEASE_NOTES.md` (token ledger + deploy ceremony).
+- No migration needed; the platform's signal mirror is unaffected (APPEND-only
+  contract preserved).
+
 ## 1.2.0 — Email-first verification & account recovery
 
 Registration no longer depends on SMS. Email is the primary identity and
