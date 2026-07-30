@@ -1,0 +1,88 @@
+//@version=6
+indicator("Brother Sniper ASSET PULSE v1 — session best-asset (display only)", overlay=true)
+
+// ╔══════════════════════════════════════════════════════════════════════════╗
+// ║  ASSET PULSE v1 (2026-07-30) — SEPARATE script by design (D12 rule):     ║
+// ║  its own token budget, NO alerts, NO webhook, cannot affect              ║
+// ║  BrotherSniperULTIMATE v18 or the bots in any way. Pure decision         ║
+// ║  support: which of 3 assets looks strongest THIS session, bull or bear.  ║
+// ║  It RANKS information — it never says "trade"; the council still judges  ║
+// ║  every real signal. 9 request.security calls total (limit is 40).        ║
+// ║  Uses the v18.9 lessons: var-once table, static cells + merge at         ║
+// ║  creation only, all user functions at global scope.                     ║
+// ╚══════════════════════════════════════════════════════════════════════════╝
+
+grpA = "── Assets (any 3 symbols) ──"
+sym1 = input.symbol("OANDA:XAUUSD",        "Asset 1", group=grpA)
+sym2 = input.symbol("PURPLETRADING:US100", "Asset 2", group=grpA)
+sym3 = input.symbol("OANDA:XAGUSD",        "Asset 3", group=grpA)
+posS = input.string("top_right", "Panel position", options=["top_right","top_center","top_left","middle_right","middle_left","bottom_right","bottom_center","bottom_left"], group=grpA)
+adxMin = input.int(20, "ADX counts as trending above", minval=10, maxval=35, group=grpA)
+
+f_pos(s) => s == "top_left" ? position.top_left : s == "top_center" ? position.top_center : s == "middle_right" ? position.middle_right : s == "middle_left" ? position.middle_left : s == "bottom_right" ? position.bottom_right : s == "bottom_left" ? position.bottom_left : s == "bottom_center" ? position.bottom_center : position.top_right
+
+// One pulse per asset: H1 trend stack + ADX, Daily bias, vol regime.
+// Score: H1 stack ±2, Daily bias ±1, DMI side ±1 (only when ADX >= min).
+// |score| 4 = strong one-way · 2-3 = usable · 0-1 = mixed, skip.
+f_pulse(sym) =>
+    [e20, e50, c, a, aAvg] = request.security(sym, "60", [ta.ema(close, 20), ta.ema(close, 50), close, ta.atr(14), ta.sma(ta.atr(14), 50)], lookahead=barmerge.lookahead_off)
+    [dP, dM, adxV] = request.security(sym, "60", ta.dmi(14, 14), lookahead=barmerge.lookahead_off)
+    [dc, de20, de50] = request.security(sym, "D", [close, ta.ema(close, 20), ta.ema(close, 50)], lookahead=barmerge.lookahead_off)
+    ok = not na(c) and not na(e50)
+    bullH1 = ok and e20 > e50 and c > e20
+    bearH1 = ok and e20 < e50 and c < e20
+    bullD  = not na(de50) and de20 > de50 and dc > de20
+    bearD  = not na(de50) and de20 < de50 and dc < de20
+    adxOK  = not na(adxV) and adxV >= adxMin
+    dmiUp  = not na(dP) and not na(dM) and dP > dM
+    score  = (bullH1 ? 2 : bearH1 ? -2 : 0) + (bullD ? 1 : bearD ? -1 : 0) + (adxOK ? (dmiUp ? 1 : -1) : 0)
+    hot    = not na(aAvg) and aAvg > 0 and not na(a) and a > aAvg * 1.3
+    [ok, score, adxV, hot]
+
+[ok1, s1, adx1, hot1] = f_pulse(sym1)
+[ok2, s2, adx2, hot2] = f_pulse(sym2)
+[ok3, s3, adx3, hot3] = f_pulse(sym3)
+
+// Session (UTC, same defaults as v18)
+hU = hour(time, "UTC")
+sessTxt = hU >= 13 and hU < 22 ? "NEW YORK" : hU >= 8 and hU < 13 ? "LONDON" : hU < 9 ? "ASIA" : "OFF-HRS"
+
+// Rank: biggest |score| wins; ADX breaks ties. ★ means "clearest", not "trade".
+q1 = math.abs(s1) * 100 + nz(adx1)
+q2 = math.abs(s2) * 100 + nz(adx2)
+q3 = math.abs(s3) * 100 + nz(adx3)
+best1 = ok1 and q1 >= q2 and q1 >= q3
+best2 = ok2 and not best1 and q2 >= q3
+best3 = ok3 and not best1 and not best2
+
+f_dir(sc) => sc >= 2 ? "▲ BULL" : sc <= -2 ? "▼ BEAR" : "── MIXED"
+f_clr(sc) => sc >= 2 ? color.lime : sc <= -2 ? color.red : color.gray
+f_name(s) =>
+    parts = str.split(s, ":")
+    array.size(parts) > 1 ? array.get(parts, 1) : s
+
+// Data row — global-scope function (Pine forbids function defs in local blocks)
+f_row(tbl, r, nm, ok, sc, adxV, hot, best) =>
+    bg = best ? color.new(color.teal, 60) : color.new(#1a1f3a, 40)
+    table.cell(tbl, 0, r, (best ? "★ " : "") + nm, text_color=best ? color.aqua : color.white, text_size=size.small, bgcolor=bg)
+    table.cell(tbl, 1, r, ok ? f_dir(sc) : "N/A", text_color=ok ? f_clr(sc) : color.gray, text_size=size.normal, bgcolor=bg)
+    table.cell(tbl, 2, r, ok ? str.tostring(sc) + "/4" : "—", text_color=ok ? f_clr(sc) : color.gray, text_size=size.small, bgcolor=bg)
+    table.cell(tbl, 3, r, ok and not na(adxV) ? str.tostring(math.round(adxV)) : "—", text_color=ok and not na(adxV) and adxV >= adxMin ? color.lime : color.gray, text_size=size.small, bgcolor=bg)
+    table.cell(tbl, 4, r, ok and hot ? "HIGH" : ok ? "norm" : "—", text_color=ok and hot ? color.orange : color.gray, text_size=size.small, bgcolor=bg)
+
+if barstate.islast
+    // var-once: table + static header/footer + merge happen at creation only
+    var table t = na
+    if na(t)
+        t := table.new(f_pos(posS), 5, 5, border_color=color.new(#ffaa00, 60), border_width=1, bgcolor=color.new(#0a0e27, 5), frame_color=color.new(#ffaa00, 30), frame_width=2)
+        table.cell(t, 0, 0, "ASSET PULSE", text_color=#ffaa00, text_size=size.normal, bgcolor=color.new(#1a1f3a, 0))
+        table.cell(t, 2, 0, "Score", text_color=#aaccff, text_size=size.small, bgcolor=color.new(#1a1f3a, 0))
+        table.cell(t, 3, 0, "ADX", text_color=#aaccff, text_size=size.small, bgcolor=color.new(#1a1f3a, 0))
+        table.cell(t, 4, 0, "Vol", text_color=#aaccff, text_size=size.small, bgcolor=color.new(#1a1f3a, 0))
+        table.cell(t, 0, 4, "★ = clearest one-way picture this session. |score| 0-1 = skip. Info only — the council still judges every signal.", text_color=#888888, text_size=size.tiny, bgcolor=color.new(#1a1f3a, 40))
+        table.merge_cells(t, 0, 4, 4, 4)
+    // dynamic cells — rewritten every update
+    table.cell(t, 1, 0, sessTxt, text_color=color.white, text_size=size.normal, bgcolor=color.new(#1a1f3a, 0))
+    f_row(t, 1, f_name(sym1), ok1, s1, adx1, hot1, best1)
+    f_row(t, 2, f_name(sym2), ok2, s2, adx2, hot2, best2)
+    f_row(t, 3, f_name(sym3), ok3, s3, adx3, hot3, best3)

@@ -33,6 +33,12 @@ indicator("Brother Sniper ULTIMATE v18 FINAL — bot-ready", overlay=true, max_l
 // ║  A5) saActive latch + signal lines gated on barstate.isconfirmed —    ║
 // ║      panel can no longer show a trade state that never confirmed      ║
 // ║      (bots were always safe: alerts are freq_once_per_bar_close).     ║
+// ║  P1 DISPLAY-TRUTH BATCH (07-30, user-confirmed): A) Manual Monitor   ║
+// ║      trend-aware ties + ⚠CTR tag [SELL latched 4035→4108 in a rally]; ║
+// ║      B) per-side pending Level-src labels (old Tgt-source row lied    ║
+// ║      when gate zones fed the box); C) pending distance in ATR;        ║
+// ║      D) dead PULLBACK arms blank Stop/TP1 (kept corpse numbers);      ║
+// ║      E) "Range OK" no longer green while the range is still forming.  ║
 // ║  DIET (funds the above per the 80K budget): 2 request.security        ║
 // ║      removed, dup ta.sma(atr,50) removed, 3 str.upper deduped,        ║
 // ║      dead lastTradeDay + dead hide-block removed. Net token change    ║
@@ -1433,7 +1439,16 @@ manMinSlAtr  = input.float(1.0,  "Manual MIN stop distance (× ATR)", step=0.1, 
 manPos       = input.string("middle_left", "Manual Monitor position", options=["top_left","top_center","top_right","middle_left","middle_center","middle_right","bottom_left","bottom_center","bottom_right"], group=grpMan, tooltip="v18.5 — the panel is now explicitly deleted and re-created on every update, so this dropdown ALWAYS takes effect immediately. All 9 positions available.")
 
 // Which direction has a live zone right now (prefer the one whose gate passed)
-manDir   = locSellOK ? "SELL" : locBuyOK ? "BUY" : sellZoneNear ? "SELL" : buyZoneNear ? "BUY" : "NONE"
+// v18.9 P1-A [USER-20260730-GOLD: panel said SELL from 4035 all the way to 4108].
+// Root cause: SELL won every tie and the zone-proximity tiers were TREND-BLIND —
+// in a rally price tags a NEW resistance at every leg, so SELL latched forever.
+// The logic had been unchanged since v18.4g; the falling market merely hid it.
+// Fix: a passed gate still leads, but ties break to the H1-trend side, and any
+// counter-trend pick is tagged ⚠ on the panel (information kept, lie removed).
+manTrendUp = h1Bull or (not h1Bear and isUpTrend)
+manTrendDn = h1Bear or (not h1Bull and isDownTrend)
+manDir   = locSellOK and locBuyOK ? (manTrendUp ? "BUY" : "SELL") : locSellOK ? "SELL" : locBuyOK ? "BUY" : sellZoneNear and buyZoneNear ? (manTrendUp ? "BUY" : "SELL") : sellZoneNear ? "SELL" : buyZoneNear ? "BUY" : "NONE"
+manCtr   = (manDir == "SELL" and manTrendUp) or (manDir == "BUY" and manTrendDn)
 manIsBuy = manDir == "BUY"
 manFB    = useFillBuffer ? atrValue * tpBufAtr : 0.0
 manSB    = useFillBuffer ? atrValue * slBufAtr : 0.0
@@ -1793,6 +1808,13 @@ pendLoPadded = not na(pendLoSrc) ? pendLoSrc - atrPad : na
 tgtSource = inLondon and not na(asiaH) and not na(asiaL) ? "Asia (FRESH)" : inNewYork and not na(lonH) and not na(lonL) ? "London (FRESH)" : not na(nyH) and not na(nyL) ? "NY yest (STALE)" : "PDH/PDL (STALE)"
 tgtSourceFresh = (inLondon and not na(asiaH) and not na(asiaL)) or (inNewYork and not na(lonH) and not na(lonL))
 tgtSourceClr   = tgtSourceFresh ? color.lime : color.orange
+// v18.9 P1-B — the old single "Tgt source" label was session-computed even when
+// the GATE ZONE fed the pending levels (default mode), and the two sides can use
+// DIFFERENT sources. Per-side labels mirror the actual selection; aqua = gate.
+pendHiFromGate = pendSrcMode != "Session range" and not na(pendHiGate)
+pendLoFromGate = pendSrcMode != "Session range" and not na(pendLoGate)
+pendHiSrcTxt = na(pendHiSrc) ? "──" : pendHiFromGate ? (sellZnOB ? "OB" : sellZnFVG ? "FVG" : "SWING-H") : tgtSource
+pendLoSrcTxt = na(pendLoSrc) ? "──" : pendLoFromGate ? (buyZnOB ? "OB" : buyZnFVG ? "FVG" : "SWING-L") : tgtSource
 
 // v18.2.1 — Range-too-tight filter
 pendRange = not na(pendHiSrc) and not na(pendLoSrc) ? pendHiSrc - pendLoSrc : na
@@ -2363,7 +2385,8 @@ if barstate.islast
     f_r3B(pend, 4, "TP 2", hideEntries ? "—" : f_s(pendSellTP2), hideEntries ? "—" : f_s(pendBuyTP2), #ffffff, color.lime, color.lime)
     f_r3B(pend, 5, "Lots", hideEntries ? "—" : f_s(pendLotsS), hideEntries ? "—" : f_s(pendLotsB), #ffffff, color.yellow, color.yellow)
     f_r3B(pend, 6, "R:R (ladder)", not na(pendRRS) ? "1:" + str.tostring(pendRRS,"#.#") : "──", not na(pendRRB) ? "1:" + str.tostring(pendRRB,"#.#") : "──", #ffffff, #ffffff, #ffffff)
-    f_t3B(pend, 7, "Distance", not na(distSell) ? str.tostring(distSell) + " away" : "──", not na(distBuy) ? str.tostring(distBuy) + " away" : "──", #ffffff, color.orange, color.orange)
+    // v18.9 P1-C — distance also in ATR so every instrument reads the same scale
+    f_t3B(pend, 7, "Distance", not na(distSell) ? str.tostring(distSell) + " (" + str.tostring(distSell/atrValue, "#.#") + " ATR)" : "──", not na(distBuy) ? str.tostring(distBuy) + " (" + str.tostring(distBuy/atrValue, "#.#") + " ATR)" : "──", #ffffff, color.orange, color.orange)
 
     // ── v18.6 — STOP ORDERS (breakout momentum triggers) ──
     f_b3B(pend, 8, "── STOP ORDERS ──", "▼ SELL STOP", "▲ BUY STOP", #ffaa00, color.red, color.lime, color.new(#1a1f3a, 30))
@@ -2395,10 +2418,13 @@ if barstate.islast
     f_t3B(pend, 27, "Sess Pos", not na(sessPct) ? str.tostring(sessPct) + "% of range" : "──", sessPosNote, #ffffff, color.yellow, #aaccff)
 
     // v18.1 — TOO TIGHT warning + target source
-    tightClr   = rangeTooTight ? color.white : color.lime
-    tightBg    = rangeTooTight and redWarn ? color.new(color.red, 0) : rangeTooTight ? color.new(color.maroon, 40) : useTightFilter ? color.new(color.green, 70) : color.new(color.gray, 60)
-    f_b3B(pend, 28, rangeTooTight ? "⚠ TOO TIGHT — skip" : useTightFilter ? "✔ Range OK" : "filter off", rangeTightTxt, rangeTooTight ? "no profit room" : "range > min", tightClr, tightClr, tightClr, tightBg)
-    f_b3B(pend, 29, "Tgt source", tgtSource, tgtSourceFresh ? "tracks live session" : "carryover — extra caution", #ffffff, tgtSourceClr, #aaccff, color.new(#1a1f3a, 40))
+    // v18.9 P1-E [screenshot 07-30] — green "✔ Range OK" while the forming guard
+    // had the ladder blanked was a lie. na range now renders a neutral state.
+    noRng      = na(pendRange)
+    tightClr   = noRng ? color.silver : rangeTooTight ? color.white : color.lime
+    tightBg    = noRng ? color.new(color.gray, 60) : rangeTooTight and redWarn ? color.new(color.red, 0) : rangeTooTight ? color.new(color.maroon, 40) : useTightFilter ? color.new(color.green, 70) : color.new(color.gray, 60)
+    f_b3B(pend, 28, noRng ? "— forming / no range" : rangeTooTight ? "⚠ TOO TIGHT — skip" : useTightFilter ? "✔ Range OK" : "filter off", rangeTightTxt, noRng ? "stop orders still live" : rangeTooTight ? "no profit room" : "range > min", tightClr, tightClr, tightClr, tightBg)
+    f_b3B(pend, 29, "Level src (▼|▲)", pendHiSrcTxt, pendLoSrcTxt, #ffffff, pendHiFromGate ? color.aqua : tgtSourceClr, pendLoFromGate ? color.aqua : tgtSourceClr, color.new(#1a1f3a, 40))
 
     // ── v18.7 B2 — VWAP ──
     f_b3B(pend, 30, "── VWAP (v18.7) ──", "Level", "Bias", #ffaa00, #aaccff, #aaccff, color.new(#1a1f3a, 30))
@@ -2408,8 +2434,10 @@ if barstate.islast
     f_b3B(pend, 33, "── PULLBACK (v18.7) ──", "▼ SELL", "▲ BUY", #ffaa00, color.red, color.lime, color.new(#1a1f3a, 30))
     f_t3B(pend, 34, "Status", _pbSt(pbSellE, pbSellDeath), _pbSt(pbBuyE, pbBuyDeath), #ffffff, _pbStC(pbSellE, pbSellDeath), _pbStC(pbBuyE, pbBuyDeath))
     f_r3B(pend, 35, "Entry", f_s(pbSellE), f_s(pbBuyE), #ffffff, color.red, color.lime)
-    f_r3B(pend, 36, "Stop (1.5 ATR)", f_s(pbSellSL), f_s(pbBuySL), #ffffff, color.red, color.red)
-    f_r3B(pend, 37, "TP1", f_s(pbSellT1), f_s(pbBuyT1), #ffffff, color.lime, color.lime)
+    // v18.9 P1-D [screenshot 07-30] — a dead arm (✝ TREND FLIP etc) only cleared
+    // its ENTRY; Stop/TP1 kept showing the corpse's numbers. Gate them on the entry.
+    f_r3B(pend, 36, "Stop (1.5 ATR)", f_s(na(pbSellE) ? float(na) : pbSellSL), f_s(na(pbBuyE) ? float(na) : pbBuySL), #ffffff, color.red, color.red)
+    f_r3B(pend, 37, "TP1", f_s(na(pbSellE) ? float(na) : pbSellT1), f_s(na(pbBuyE) ? float(na) : pbBuyT1), #ffffff, color.lime, color.lime)
 
 // ── v18.4g — MANUAL TRADE MONITOR panel ──
 // v18.9 A1 — var-once (was delete+recreate per tick). The position dropdown still
@@ -2421,15 +2449,15 @@ if barstate.islast and showManual
         manTbl := table.new(f_pos(manPos), 2, 9, border_color=color.new(#00e5ff,60), border_width=1, bgcolor=color.new(#06121a,5), frame_color=color.new(#00e5ff,30), frame_width=2)
     man = manTbl
     table.cell(man,0,0, "✋ MANUAL MONITOR", text_color=#00e5ff, text_size=dashTxtSz, bgcolor=color.new(#0a1f2a,0))
-    table.cell(man,1,0, manDir,           text_color=manClr,  text_size=dashTxtSz, bgcolor=color.new(#0a1f2a,0))
-    f_m2(man, 1, "Status", manStatus, manStatusClr)
+    table.cell(man,1,0, manDir + (manCtr ? " ⚠CTR" : ""), text_color=manCtr ? color.orange : manClr, text_size=dashTxtSz, bgcolor=color.new(#0a1f2a,0))
+    f_m2(man, 1, "Status", manStatus + (manCtr ? " · counter-trend" : ""), manCtr ? color.orange : manStatusClr)
     f_m2(man, 2, "Market entry", f_s(manMktE), color.aqua)
     f_m2(man, 3, "Pending entry", f_s(manPendE), color.orange)
     f_m2(man, 4, "Stop Loss", f_s(manSL), color.red)
     f_m2(man, 5, "TP 1", f_s(manTP1), color.lime)
     f_m2(man, 6, "TP 2", f_s(manTP2), color.lime)
     f_m2(man, 7, "R:R", "1:" + str.tostring(manRR,"#.#") + " (" + manMethod + ")", manRR>=1.5 ? color.lime : color.orange)
-    f_m2(man, 8, "Gate", manGatePass ? "PASS — you can trade" : "wait", manGatePass ? color.lime : color.gray)
+    f_m2(man, 8, "Gate", manGatePass ? (manCtr ? "PASS — counter-trend ⚠" : "PASS — you can trade") : "wait", manGatePass ? (manCtr ? color.orange : color.lime) : color.gray)
 
 // v18.9 — the v18.5 hide-on-toggle block was provably dead (showManual is an input;
 // it cannot change mid-run, and a fresh run starts with no tables). Removed.

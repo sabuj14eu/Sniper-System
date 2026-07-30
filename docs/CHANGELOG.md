@@ -12,6 +12,10 @@
 - `pine/V18.10_PLAN.md`: diagnosis of the SCALP-vs-Manual direction conflict,
   gate-chain sleep math, first-move gap, and pending-source display lie, with
   a staged v18.10 plan (display truth → settings → harness → platform).
+- P1 display-truth batch folded into the same deploy (Manual Monitor trend-aware
+  ties + ⚠CTR tag after the live "SELL 4035→4108" report, per-side Level-src
+  labels, ATR distances, dead-arm blanking, forming-range state) plus new
+  `pine/BrotherSniper_AssetPulse_v1.pine` — separate session best-asset panel.
 - Adversarial review round folded in: `nyCloseY` repaint fix (reuses `dClose2`),
   confirmed-gated FIRED cells (panel + dashboard BOT rows), A2 timeframe
   coverage caveat documented.
