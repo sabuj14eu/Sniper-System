@@ -1,0 +1,2671 @@
+//@version=6
+indicator("Brother Sniper ULTIMATE v18 FINAL — bot-ready", overlay=true, max_labels_count=500, max_lines_count=500, max_boxes_count=300)
+
+// ╔══════════════════════════════════════════════════════════════════════════╗
+// ║         BROTHER SNIPER ULTIMATE v18.9 — FULL SMC SYSTEM               ║
+// ║  (filename unchanged for bot contract — BrotherSniperULTIMATE_v18_FINAL.pine)
+// ║                                                                       ║
+// ║  v18.9 (Pine v6) — MIGRATION + GUARD REFINEMENT (07-19):              ║
+// ║  P1) //@version=6 — v6 twin compiled clean; validate 1 session side-  ║
+// ║      by-side with v18.8(v5), then flip alerts. v5 stays frozen backup.║
+// ║  P2) A4 refined [user 07-19]: STOP-ORDER triggers use RAW anchors and ║
+// ║      stay LIVE during range formation (tight range = breakout's best  ║
+// ║      setup); only the LMT ladder blanks; title shows forming progress ║
+// ║      ("⚠ FORMING 0.4/1.0 ATR") so you know WHEN it goes live.         ║
+// ║  P3) Broken-side rule: one side ⚠ BROKEN never kills the other — the  ║
+// ║      green side is a valid deep-retrace limit (prefer PULLBACK row    ║
+// ║      for fresher structure). Per-side by design.                      ║
+// ║  P4) v6 runtime na-bool landmine pre-fixed (h1 flip comparison).      ║
+// ║                                                                       ║
+// ║  v18.9 — SECTION-A FIX RELEASE (external review 07-28, triaged):      ║
+// ║  A1) Destructive table instantiation: ALL panels (SS panel, main      ║
+// ║      dash, Structural Brain, Pivot, Manual) are now var tables        ║
+// ║      created ONCE and repainted in place — was table.new() on every   ║
+// ║      tick of every chart, the highest runtime cost in the script.     ║
+// ║  A2) Lookahead leakage killed: NWOG + ICT Midnight now capture the    ║
+// ║      chart's own 00:00 NY bar open (non-repainting by construction).  ║
+// ║      Bonus: the old request.security values were the EXCHANGE day/    ║
+// ║      week opens — wrong level on most feeds. Two securities removed.  ║
+// ║  A3) Signal lines extend.both → extend.right (project forward only).  ║
+// ║  A4) Symbol detection audited: all checks already uppercase +         ║
+// ║      str.contains (broker-proof); remaining str.upper calls now       ║
+// ║      reuse the hoisted ticker_ constant.                              ║
+// ║  A5) saActive latch + signal lines gated on barstate.isconfirmed —    ║
+// ║      panel can no longer show a trade state that never confirmed      ║
+// ║      (bots were always safe: alerts are freq_once_per_bar_close).     ║
+// ║  DIET (funds the above per the 80K budget): 2 request.security        ║
+// ║      removed, dup ta.sma(atr,50) removed, 3 str.upper deduped,        ║
+// ║      dead lastTradeDay + dead hide-block removed. Net token change    ║
+// ║      is NEGATIVE. Payload contract untouched (pine_ver → 18.9).       ║
+// ║                                                                       ║
+// ║  v18.8 — CORE FIX RELEASE (07-18):                                    ║
+// ║  A4) CROSSED-ANCHOR GUARD [LIVE-20260718-GOLD]: pend hi/lo can invert ║
+// ║      -> negative range -> SELL TPs printed ABOVE entry. Now: crossed  ║
+// ║      or |range|<1 ATR -> all pend levels na + ⚠ title.                ║
+// ║  A2) BROKEN-RANGE FLAG [LIVE-20260715-GOLD]: price escaped anchor     ║
+// ║      range -> that side's LMT column greys ⚠ RANGE BROKEN.            ║
+// ║  A3) Volley damper [LIVE-20260713-1345]: max fires/hour input (2).    ║
+// ║  B3) ARMED lifecycle [PAPER-20260711 + "price 157pts past entry"      ║
+// ║      vetoes]: 90-bar expiry, TREND FLIP / GAPPED THRU disarms, every  ║
+// ║      death shows its reason (✝ Status row). E3.                       ║
+// ║  E)  Observability appends (APPEND-only): pine_ver, payload_schema=2, ║
+// ║      fired_at, trend_age, level_src, rr2 (pullback), dist_ideal       ║
+// ║      (scalp lateness vs armed structure, in ATRs).                    ║
+// ║  E9) FEATURE flags; unbuilt engines dark (BIAS_INFO, ASSET_PULSE,     ║
+// ║      SB_PENDING, BREAKOUT = v18.9, evidence-gated).                   ║
+// ║  Contract: no fields renamed/removed. Deploy = full alert ceremony.   ║
+// ║                                                                       ║
+// ║  v18.7 — EVIDENCE RELEASE (Truth Layer + 640-trade backtest, 07-11): ║
+// ║  A1) Score SELL row said "POSSIBLE BUY" — side-specific verdicts now. ║
+// ║  A2) BIAS gate: "STRONG" requires Daily agreement AND ADX >= 20;      ║
+// ║      weak-ADX trend prints "BULL/BEAR (weak)". No more STRONG on ADX 8║
+// ║  A3) Manual Monitor fantasy R:R fixed: structural stop is FLOORED     ║
+// ║      (min × ATR input) BEFORE the method comparison — the old zone-   ║
+// ║      edge+0.3ATR stop always "won" the R:R contest because it was     ║
+// ║      broken-tight (live 1:29 / 1:86 examples).                        ║
+// ║  A4) ⚠ CONFLICT row on Smart Scalp panel when scalp signal and Manual ║
+// ║      Monitor point OPPOSITE directions (live 07-11 screenshot bug).   ║
+// ║  A5) Structural Brain R:R row labeled "(ladder)" — by design.         ║
+// ║  B1) PULLBACK TRIGGER — fires when price pulls back to real structure ║
+// ║      WITH the H1 trend. Backtest: n=640, validate PF 1.30–1.44,       ║
+// ║      SL 1.5×ATR (0.8 FAILED validation). Judged by council, no fast   ║
+// ║      lane, counts toward daily quota. Payload type "PULLBACK".        ║
+// ║  B2) Daily VWAP: Structural Brain rows + "vwap_side" APPENDED to      ║
+// ║      payloads. Display-first; Location-Gate integration later.        ║
+// ║  UI) Structural Brain + Pivot render ONE SIZE LARGER than main dash;  ║
+// ║      VWAP + PULLBACK live rows added to Structural Brain.             ║
+// ║  Contract: NO fields renamed/removed; only APPENDED. Both bots safe.  ║
+// ║                                                                       ║
+// ║  v18.6 — FIRE CONTROL + DASHBOARD TRUTH (the "last Pine edit"):       ║
+// ║  F1) FIRE CONTROL settings group — every bot-fire threshold that was  ║
+// ║      hardcoded is now an INPUT: min R:R (was fixed 1.8), score        ║
+// ║      threshold (was mode-mapped), score-dominance toggle, macro       ║
+// ║      demotion cap, Asia session score. Tune from Settings forever —   ║
+// ║      never edit code again.                                           ║
+// ║  F2) MACRO DEMOTION CAPPED: DXY+yield+oil could silently subtract up  ║
+// ║      to -3 from the score, turning 8/10 setups into grade-D no-fires  ║
+// ║      with zero visibility. Demotion now capped (default -1);          ║
+// ║      promotion unchanged.                                             ║
+// ║  F3) SL FLOOR 0.3 → 0.7 ATR default: the tightest-structure SL picker ║
+// ║      was shipping 0.2-0.4 ATR stops that the v7 bot's survivable-stop ║
+// ║      floor auto-rejected (>1.6x widen). Stops are now survivable at   ║
+// ║      the SOURCE, so both bots receive the same tradeable risk.        ║
+// ║  F4) BOT GATE rows on the main dashboard: the REAL f_smartScalp fire  ║
+// ║      chain (score → grade → R:R → location gate → cooldown →          ║
+// ║      squelch) with the exact failing link named. The old Volume /     ║
+// ║      HTF-Align rows are chart-signal filters only and NEVER blocked   ║
+// ║      the bot — their notes now say so. No more dashboard lies.        ║
+// ║  F5) DASHBOARD DIET: Targets + Key-Levels sections removed from the   ║
+// ║      main dashboard (14 rows shorter — fits 80% resolution). Key      ║
+// ║      levels (PDH/PDL/NWOG/ORG/Midnight) moved into the STRUCTURAL     ║
+// ║      BRAIN with explanation notes. Structural Brain + Pivot tables    ║
+// ║      now obey the "Dashboard text size" input (set Big for large      ║
+// ║      font like Smart Scalp panel).                                    ║
+// ║  F6) STOP ORDERS section in Structural Brain: live BUY-STOP /         ║
+// ║      SELL-STOP breakout trigger levels so you always see what a       ║
+// ║      momentum break would mean, both directions.                      ║
+// ║  F7) Max trades/day default 6 → 12 (it is a setting; quota only       ║
+// ║      counts REAL webhook fires since v18.5). Asia now earns the same  ║
+// ║      +1 session score as London/NY (toggleable) — Asia was never      ║
+// ║      session-blocked, it just could not SCORE enough to fire.         ║
+// ║  Payload unchanged except macro_score now reports the CAPPED value    ║
+// ║      that grades actually use. No fields removed — both bots safe.    ║
+// ║                                                                       ║
+// ║  v18.5 — NEWS-DAY HARDENING (7 bug fixes + ADAPTIVE ENGINE):          ║
+// ║  B1) signal_id FIXED: str.tostring(time,"yyyyMMddHHmmss") is a NUMBER ║
+// ║      formatter — every alert carried the identical literal id and     ║
+// ║      bot-side dedup silently dropped signals. → str.format_time.      ║
+// ║  B2) DST FIXED: NY killzones/ORG/NWOG/midnight were hardcoded WINTER  ║
+// ║      UTC — 1 hour late all summer, 08:30 ET news uncovered. All now   ║
+// ║      defined in America/New_York (EST/EDT automatic). Daily counter   ║
+// ║      reset also anchored to the NY calendar day.                      ║
+// ║  B3) REJECTION CANDLE FIXED: old test measured body+wick, so every    ║
+// ║      full-body news candle "passed" as a rejection. Now a TRUE-WICK   ║
+// ║      test (tunable lgWickPct) AND the rejection bar must occur AT     ║
+// ║      the zone — no more reject+confirm firing mid-move.               ║
+// ║  B4) TRADE COUNTER FIXED: quota now counts REAL webhook fires only —  ║
+// ║      phantom chart signals no longer mute the bot for the day.        ║
+// ║  B5) ZONE MITIGATION: filled FVGs and traded-through OBs are cleared  ║
+// ║      — dead structure can't pass the Location Gate anymore.           ║
+// ║  B6) MANUAL MONITOR: delete+recreate each update so the position      ║
+// ║      dropdown always applies; all 9 positions; Pivot table un-nested  ║
+// ║      from the showManual toggle (it used to vanish with the panel).   ║
+// ║  B7) v6_spread proxy smoothed over 3 bars (one candle can't flip it). ║
+// ║  NEW) ADAPTIVE ENGINE (settings group): the same gates self-scale —   ║
+// ║      HIGH vol tightens zone tolerance, deepens chase guard, widens    ║
+// ║      the min-SL floor. NEWS AWARENESS tags 08:25-09:05 + 13:55-14:35  ║
+// ║      ET windows: payload news_window flag + wider SL floor.           ║
+// ║      INFO + ADAPTATION ONLY — nothing new ever blocks a fire.         ║
+// ║                                                                       ║
+// ║  v18.4 series carried forward: LOCATION GATE + CHASE GUARD + FRESH    ║
+// ║   TOUCH + REJECT/CONFIRM + COOLDOWN + YIELD MACRO + MARKET MODE       ║
+// ║   selector + TREND-PB zone + pending-source selector + fill buffers   ║
+// ║   + dashboard renumber + declutter toggles + token diet.              ║
+// ║  v18.3 carried forward: NY Trap Protocol, per-symbol whitelist,       ║
+// ║   AMD trap detector, ATR pad, DXY squelch.                            ║
+// ╚══════════════════════════════════════════════════════════════════════════╝
+
+// ═══════════════════════════════════════════════════════════════════════════
+// SECTION 1 — INPUTS
+// ═══════════════════════════════════════════════════════════════════════════
+
+grpCore = "── Core Settings ──"
+length      = input.int(5,       "Swing Length",       minval=2, maxval=20,  group=grpCore)
+rr          = input.float(2.0,   "Risk Reward",        step=0.1, minval=0.5, group=grpCore)
+marketType  = input.string("Auto",  "Market Type",
+ options=["Auto","Silver","Gold","Forex EURUSD","Forex USDJPY","DXY","Oil WTI","US30 Dow","NAS100","BTC","ETH","XRP"],
+ group=grpCore)
+swingTarget = input.float(2.50,  "Swing Target ($)",   step=0.25, minval=0.50, group=grpCore)
+swingStop   = input.float(1.00,  "Swing SL ($)",       step=0.25, minval=0.25, group=grpCore)
+
+// ── SMART SCALP (v18 FINAL — bot-ready, strict gating, clean payload) ──
+grpSS = "── SMART SCALP (v18 FINAL) ──"
+ssEnable        = input.bool(true, "Enable SMART SCALP webhook to bot", group=grpSS)
+
+// ═══ v18.6 — FIRE CONTROL: every bot-fire threshold as a SETTING ═══
+// Change market character / signal rate from HERE forever. Never edit code.
+grpFC = "── FIRE CONTROL (v18.6) ──"
+fcThreshold  = input.int(6,     "Bot score threshold",              minval=4, maxval=9,  group=grpFC, tooltip="Minimum raw confluence score (0-10) for a bot fire. Was locked to the Scalp Mode dropdown (Aggressive 5 / Balanced 6 / Conservative 7). Lower = more fires. 6 = old Balanced.")
+fcMinRR      = input.float(1.6, "Bot min R:R (v4 veto)", step=0.1,  minval=1.0, maxval=3.0, group=grpFC, tooltip="Minimum reward:risk to TP1 for a bot fire. Was HARDCODED at 1.8 — signals at 1.5-1.79 died silently. 1.6 default; the v7 bot applies its own MIN_RR after this anyway.")
+fcRequireDom = input.bool(true, "Require score > opposite side",    group=grpFC, tooltip="ON (old behaviour) = BUY fires only if Score BUY strictly beats Score SELL. OFF = on mixed days a side can fire on its own merits even if the other side scores equal.")
+fcMacroCap   = input.int(1,     "Max macro DEMOTION (points)",      minval=0, maxval=3, group=grpFC, tooltip="DXY + 10Y yield + oil adjust the score before grading. Promotion is untouched, but DEMOTION is capped at this many points (was uncapped, up to -3 — an invisible signal killer on DXY-trend days). 0 = macro can never demote.")
+fcAsiaScore  = input.bool(true, "Asia counts as active session (+1 score)", group=grpFC, tooltip="Gives the Asia session the same +1 confluence point London/NY get. Asia was never blocked — it just could not score enough. Turn OFF to return to London/NY-only scoring.")
+
+// v18.4g — FILL BUFFERS (your "structure TP 3943 but gold hit 3942 and came back" fix).
+// TP is pulled IN by this buffer so the target FILLS before price reverses at the exact level.
+// SL is pushed OUT a touch so a 1-tick spike past structure doesn't stop you needlessly.
+// Both in × ATR so they auto-scale per instrument, and both tunable from settings — no code edits.
+grpBuf = "── FILL BUFFERS (v18.4g) ──"
+useFillBuffer = input.bool(true,  "Pull TP in / push SL out so orders fill", group=grpBuf, tooltip="Fixes targets that miss by 1-2 points. Affects the bot webhook TP/SL AND the pending box / manual monitor. Turn OFF to use exact structure levels.")
+tpBufAtr      = input.float(0.10, "TP pull-in buffer (× ATR)",  step=0.02, minval=0.0, maxval=1.0, group=grpBuf, tooltip="0.10 × ATR default. Bigger = TP closer = fills more often but smaller reward. On gold ~0.10 ATR ≈ a few points.")
+slBufAtr      = input.float(0.05, "SL push-out buffer (× ATR)", step=0.02, minval=0.0, maxval=1.0, group=grpBuf, tooltip="0.05 × ATR default. Pushes stop slightly past structure so a 1-tick wick past the level doesn't stop you. Set 0 to keep SL exactly at structure.")
+ssMode          = input.string("Balanced", "Scalp Mode (label only — threshold now in FIRE CONTROL)", options=["Aggressive","Balanced","Conservative"], group=grpSS, tooltip="v18.6: this dropdown no longer sets the score threshold (see FIRE CONTROL group). It is kept as a label in the payload/panel so the bot contract is unchanged.")
+ssAtrCap        = input.float(2.5, "Max SL × ATR (safety cap)", step=0.1, minval=1.0, maxval=5.0, group=grpSS)
+ssShowPanel     = input.bool(true, "Show Active Signal panel (neon, big text)", group=grpSS)
+ssShowLines     = input.bool(true, "Draw Entry/SL/TP lines on chart when fired", group=grpSS)
+ssPanelPos      = input.string("top_center", "Active Signal panel position", options=["top_left","top_center","top_right","middle_left","middle_center","middle_right","bottom_left","bottom_center","bottom_right"], group=grpSS)
+ssWhitelistOnly = input.bool(true, "Bot webhook only on whitelisted symbols", group=grpSS)
+
+// v18.3 — Per-symbol webhook whitelist (was: hardcoded gold/silver/btc/usdjpy only)
+// Each toggle independently enables that symbol class on the bot webhook.
+// FIXES: ETH was blocked, US30/US100 (the most active NY instruments) were blocked.
+grpWL = "── Webhook Symbol Whitelist (v18.3) ──"
+wlGold    = input.bool(true,  "Allow XAUUSD / Gold",     group=grpWL)
+wlSilver  = input.bool(true,  "Allow XAGUSD / Silver",   group=grpWL)
+wlBTC     = input.bool(true,  "Allow BTC",               group=grpWL)
+wlETH     = input.bool(true,  "Allow ETH",               group=grpWL)
+wlUSDJPY  = input.bool(true,  "Allow USDJPY",            group=grpWL)
+wlEURUSD  = input.bool(false, "Allow EURUSD",            group=grpWL)
+wlUS30    = input.bool(true,  "Allow US30 / Dow",        group=grpWL)
+wlUS100   = input.bool(true,  "Allow US100 / NAS100",    group=grpWL)
+wlOil     = input.bool(false, "Allow Oil / WTI",         group=grpWL)
+wlXRP     = input.bool(false, "Allow XRP",               group=grpWL)
+wlDXY     = input.bool(false, "Allow DXY (rarely traded directly)", group=grpWL)
+
+// v18.3 — NY Trap Protocol (regime-aware behavior during NY open hours)
+grpNY = "── NY Trap Protocol (v18.3) ──"
+useNYProtocol    = input.bool(true,  "Enable NY Trap Protocol",                              group=grpNY)
+nyKzPreOpen      = input.bool(true,  "Killzone: Pre-Open 08:30-09:00 NY (news data)",        group=grpNY)
+nyKzCashOpen     = input.bool(true,  "Killzone: Cash Open 09:30-10:30 NY",                   group=grpNY)
+nyKzAfternoon    = input.bool(false, "Killzone: Afternoon 13:00-14:00 NY",                   group=grpNY)
+atrPadMultNY     = input.float(0.4,  "ATR pad multiplier during NY killzone",  step=0.1, minval=0.0, maxval=1.5, group=grpNY)
+atrPadCapPips    = input.float(15.0, "ATR pad cap (in instrument pips)",       step=1.0, minval=1.0,             group=grpNY)
+trapVolMult      = input.float(2.0,  "Trap detector: candle range >= X x 20-bar avg", step=0.1, minval=1.5, maxval=4.0, group=grpNY)
+useDXYSquelch    = input.bool(true,  "DXY Volatility Squelch",                                group=grpNY)
+dxySquelchPct    = input.float(0.15, "DXY squelch: 1m range > X%",            step=0.05, minval=0.05, maxval=1.0, group=grpNY)
+dxySquelchSecs   = input.int(180,    "DXY squelch duration (seconds)",        minval=30, maxval=600,             group=grpNY)
+
+// v18.4 — LOCATION GATE: bias gives DIRECTION, this gives LOCATION.
+// Fixes "bias=SELL → fires SELL all day everywhere" problem. Bias direction is
+// kept, but the alert only fires when price has PULLED BACK and RETESTED real
+// structure: S/R swing, FVG, Order Block, pivot, prev-day H/L, range edge,
+// equilibrium, or a fresh liquidity sweep. No more chasing mid-move.
+grpLG = "── LOCATION GATE (v18.4) ──"
+useLocationGate = input.bool(true,  "Require structure retest before firing",        group=grpLG)
+lgZoneAtr       = input.float(0.5,  "Zone proximity tolerance (× ATR)",  step=0.1, minval=0.1, maxval=2.0, group=grpLG)
+lgChaseAtr      = input.float(0.8,  "Chase guard: min pullback off extreme (× ATR)", step=0.1, minval=0.0, maxval=3.0, group=grpLG)
+lgPbLookback    = input.int(20,     "Chase guard lookback (bars)",       minval=5, maxval=100, group=grpLG)
+lgEntryMode     = input.string("Reject + Confirm", "Entry trigger at zone", options=["Zone touch only","Rejection candle","Reject + Confirm"], group=grpLG)
+lgMarketMode    = input.string("AUTO", "Market mode (which zones can fire)", options=["AUTO","RANGE","TREND"], group=grpLG, tooltip="AUTO = structure zones always + EMA20 trend-pullback unlocks by itself when ADX is strong and H1+H4 agree (news/one-way days). RANGE = strict structure retest only (FVG/OB/swing/pivot/levels) — for normal flowing markets. TREND = EMA20 pullback always allowed. Change HERE when market character changes — never edit code.")
+lgFreshBars     = input.int(8,      "Fire window after zone touch (bars)",     minval=1, maxval=30, group=grpLG, tooltip="Bars after price was last in the zone that an entry can still fire. 8 on 15m = 2h. Raise if too few alerts.")
+lgCooldownBars  = input.int(6,      "Cooldown between same-direction fires (bars)",  minval=0, maxval=100, group=grpLG, tooltip="6 on 15m = 1.5h. Lower = more fires per trend leg.")
+lgApplyChart    = input.bool(false, "Apply gate to chart signals too (not only bot webhook)", group=grpLG, tooltip="OFF (default) = chart triangles + panel show EVERY raw signal like old v18.3, so you always see where market goes. Bot webhook is ALWAYS gated regardless. ON = chart shows only gate-passing signals.")
+lgWickPct       = input.float(0.35, "Rejection wick minimum (× bar range)", step=0.05, minval=0.1, maxval=0.8, group=grpLG, tooltip="v18.5 — TRUE-WICK test. Old code measured body+wick together, so every full-body news candle 'passed' as a rejection. This is the real counter-wick as a fraction of the bar. Lower = more fires, higher = stricter. 0.35 default.")
+
+// ═══ v18.5 — ADAPTIVE ENGINE ═══
+// Same gates, SELF-SCALING — no new blockers. Before this, every gate threshold
+// was a fixed ×ATR multiple, so when ATR doubled on a news day the zones BALLOONED,
+// the chase guard got EASIER and the SL floor stayed tiny: the system loosened
+// exactly when the market got dangerous. Now HIGH vol regime tightens location,
+// demands a deeper pullback, and widens the minimum SL. LOW/MED = unchanged v18.4.
+grpAE = "── ADAPTIVE ENGINE (v18.5) ──"
+useAdaptive  = input.bool(true,  "Auto-scale gates & SL with volatility regime", group=grpAE, tooltip="ON = HIGH vol regime shrinks zone tolerance, deepens the chase guard, widens the SL floor. OFF = exact v18.4 fixed behaviour.")
+aeZoneHi     = input.float(0.7,  "HIGH vol: zone tolerance ×",        step=0.05, minval=0.3, maxval=1.0, group=grpAE, tooltip="Multiplies the Location Gate zone tolerance in HIGH vol. 0.7 = zones 30% tighter when candles are huge.")
+aeChaseHi    = input.float(1.5,  "HIGH vol: chase guard ×",           step=0.1,  minval=1.0, maxval=3.0, group=grpAE, tooltip="Multiplies the minimum pullback-off-extreme in HIGH vol. 1.5 = needs a 50% deeper bounce before fading a fast move.")
+aeSLFloorHi  = input.float(1.0,  "HIGH vol / news: min SL (× ATR)",   step=0.1,  minval=0.3, maxval=2.0, group=grpAE, tooltip="Minimum SL distance when vol regime is HIGH or inside a news window. Old fixed floor of 0.3 ATR was instant-death against 1.5-2 ATR news candles.")
+aeSLFloorLo  = input.float(0.7,  "Normal: min SL (× ATR)",            step=0.05, minval=0.1, maxval=1.5, group=grpAE, tooltip="v18.6 — default raised 0.3 → 0.7 ATR. The tightest-structure SL picker was shipping 0.2-0.4 ATR stops that cannot survive normal 15m noise; the v7 bot's survivable-stop floor rejected them all (>1.6x widen). 0.7 ATR makes Pine's stop survivable at the source so BOTH bots receive the same tradeable risk. TPs are structure-picked at >=1R of the WIDER risk, so R:R stays honest automatically.")
+
+// ═══ v18.5 — NEWS AWARENESS (info + adaptation, NEVER a block) ═══
+grpNews = "── NEWS AWARENESS (v18.5) ──"
+useNewsAware = input.bool(true, "Tag US news windows (no blocking)", group=grpNews, tooltip="08:25-09:05 ET (CPI/NFP/PPI releases) and 13:55-14:35 ET (FOMC). Inside a window: payload gets news_window:true for the council, and the Adaptive HIGH-vol SL floor applies immediately (ATR lags the first news candle). Signals are NEVER blocked by this.")
+
+// v18.4e — DASHBOARD APPEARANCE (so you never edit code to resize the panel).
+// v18.6 — dashTxtSz / dashTinySz are now ALSO used by the Structural Brain and
+// Pivot tables, so "Big" makes every table large like the Smart Scalp panel.
+grpDashSize  = "── Dashboard Position ──"
+dashSizeMode = input.string("Standard", "Dashboard text size", options=["Standard","Medium","Big"], group=grpDashSize, tooltip="Standard = compact (most rows visible). Medium / Big = larger text, easier to read on small screens — but the table gets taller so you may scroll. v18.6: also resizes the Structural Brain and Pivot tables.")
+dashTxtSz    = dashSizeMode == "Big" ? size.large : dashSizeMode == "Medium" ? size.normal : size.small
+dashTinySz   = dashSizeMode == "Big" ? size.normal : dashSizeMode == "Medium" ? size.small : size.tiny
+// v18.7 — Structural Brain + Pivot get ONE SIZE STEP LARGER than the main dash (eye-read request)
+brainTxtSz   = dashSizeMode == "Big" ? size.huge   : dashSizeMode == "Medium" ? size.large  : size.normal
+brainTinySz  = dashSizeMode == "Big" ? size.large  : dashSizeMode == "Medium" ? size.normal : size.small
+// ═══ v18.8 FEATURE FLAGS (compile-time; unvalidated engines ship dark) ═══
+FEATURE_RANGE_BROKEN = true   // A2 [LIVE-20260715-GOLD breakout day]
+FEATURE_PULLBACK     = true   // B1 [BACKTEST-20260714-N633 validated]
+FEATURE_BIAS_INFO    = false  // v18.9 — not yet built
+FEATURE_ASSET_PULSE  = false  // v18.9 — not yet built
+FEATURE_SB_PENDING   = false  // v18.9 — awaits harness validation
+FEATURE_BREAKOUT     = false  // v18.9 — awaits harness validation
+
+// v18.4g — pending-source selector. (TP/SL fill buffer already exists as
+// tpBufAtr/slBufAtr/useFillBuffer in the Buffer group — do not duplicate it.)
+grpTPBuf = "── Pending Source (v18.4g) ──"
+pendSrcMode  = input.string("Gate zone, session backup", "Pending order levels from", options=["Gate zone (FVG/OB/swing)","Session range","Gate zone, session backup"], group=grpTPBuf, tooltip="Where the Structural Brain pending box gets its entry levels. Default = the same zones the gate uses (so the box matches the signal), falling back to Asia/London session range when no gate zone is present. This fixes the 'pending box stale in Asia / never matches the gate' problem.")
+
+// v18.4 — YIELD MACRO: US 10Y yield joins DXY in the macro confidence dial.
+grpYM = "── YIELD MACRO (v18.4) ──"
+useYieldMacro   = input.bool(true, "Use US 10Y yield in macro modifier", group=grpYM)
+yieldSym        = input.symbol("TVC:US10Y", "Yield symbol", group=grpYM)
+
+// v18.1 — Range-too-tight filter for pending orders
+grpTight = "── Range Too-Tight Filter (v18.1) ──"
+useTightFilter   = input.bool(true, "Block pending orders when session range is too tight", group=grpTight)
+tightAutoPerSym  = input.bool(true, "Auto-pick threshold per instrument", group=grpTight)
+tightManualPts   = input.float(5.0, "Manual minimum range (in price points)", step=0.1, minval=0.0, group=grpTight)
+tightAction      = input.string("Warn + draw", "Action when too tight", options=["Warn + draw", "Warn + hide entries", "Warn + red background"], group=grpTight)
+
+grpAcct = "── Account & Risk ──"
+accountSize = input.float(1000.0,"Account Size ($)",   step=100.0, minval=100.0, group=grpAcct)
+riskPct     = input.float(1.0,   "Risk Per Trade (%)", step=0.1, minval=0.1, maxval=5.0, group=grpAcct)
+maxSpread   = input.float(3.0,   "Max Spread (pips)",  step=0.5, minval=0.5, group=grpAcct)
+
+// ── v16 Risk Guardrails ──
+// v18.6 — maxTradesPerDay default 6 → 12. Since v18.5 the quota counts REAL
+// webhook fires only, so 12 is a safety ceiling, not a straitjacket. Tunable.
+grpRisk = "── Risk Guardrails (v16) ──"
+maxTradesPerDay  = input.int(12,   "Max Trades Per Day",    minval=1, maxval=30, group=grpRisk, tooltip="v18.6 default raised 6 → 12. Counts REAL bot webhook fires only (v18.5 fix). This is the emergency ceiling — the bots have their own risk limits downstream.")
+maxDailyLossPct  = input.float(2.0,"Max Daily Loss (%)",    step=0.5, minval=0.5, maxval=10.0, group=grpRisk)
+showSessionBG    = input.bool(true, "Show Session Background Colors", group=grpRisk)
+showPDHL         = input.bool(true, "Show Prev Day High/Low", group=grpRisk)
+showWeeklyHL     = input.bool(true, "Show Weekly High/Low",   group=grpRisk)
+useDXYFilter     = input.bool(false,"DXY Correlation Filter", group=grpRisk)
+
+grpInd = "── Indicator Settings ──"
+rsiLength = input.int(14,  "RSI Length",        minval=2,  group=grpInd)
+rsiOB     = input.int(70,  "RSI Overbought",    minval=60, maxval=90, group=grpInd)
+rsiOS     = input.int(30,  "RSI Oversold",      minval=10, maxval=40, group=grpInd)
+atrLength = input.int(14,  "ATR Length",        minval=1,  group=grpInd)
+atrMult   = input.float(1.5,"ATR SL Multiplier",step=0.1, minval=0.5, group=grpInd)
+adxLength = input.int(14,  "ADX Length",        minval=5,  maxval=30, group=grpInd)
+adxStrong = input.int(25,  "ADX Strong Trend",  minval=15, maxval=40, group=grpInd)
+adxWeak   = input.int(15,  "ADX Weak Trend",    minval=5,  maxval=25, group=grpInd)
+
+grpHTF = "── Higher Timeframes ──"
+htfH1 = input.timeframe("60",  "H1 Timeframe",   group=grpHTF)
+htfH4 = input.timeframe("240", "H4 Timeframe",   group=grpHTF)
+htfD  = input.timeframe("D",   "Daily Timeframe", group=grpHTF)
+
+grpVol = "── Volume ──"
+useVolume = input.bool(true, "Volume Filter ON/OFF (chart signals only — NEVER blocks the bot)", group=grpVol, tooltip="v18.6 note: this filter only affects the legacy chart signals and the Min-3/5 rows. The SMART SCALP bot webhook has never checked volume — CFD tick volume is unreliable, especially indices in London hours.")
+volMult   = input.float(1.0, "Min Volume x Avg",    step=0.1, minval=0.5, group=grpVol)
+
+grpDisp = "── Display Toggles ──"
+showFVG        = input.bool(true, "Show Fair Value Gaps",   group=grpDisp)
+showLiqZone    = input.bool(true, "Show Liquidity Zones",   group=grpDisp)
+showOB         = input.bool(true, "Show Order Blocks",      group=grpDisp)
+showBOS        = input.bool(true, "Show BOS Labels",        group=grpDisp)
+showScalp      = input.bool(true, "Show Scalp Signals",     group=grpDisp)
+showPivot      = input.bool(true, "Show Pivot Lines",       group=grpDisp)
+showInducement = input.bool(true, "Show Inducement Labels", group=grpDisp)
+
+// v18.4f — CHART DECLUTTER: individual toggles for the label groups that had none.
+// Turn these OFF to clear the chart — none of this affects the bot/webhook at all.
+grpClutter   = "── Chart Labels (declutter) ──"
+showAllLabels  = input.bool(true,  "MASTER: show chart annotation labels", group=grpClutter, tooltip="Master switch. OFF = hide ALL the annotation boxes below at once for a clean price-action chart. Bot webhook, signals, and Entry/SL/TP lines are NOT affected.")
+showTrendBox   = input.bool(false, "Show UPTREND / DOWNTREND box", group=grpClutter, tooltip="The big 'UPTREND HH/HL' box. Default OFF — the same info is on the dashboard (15m Trend row).")
+showRealMove   = input.bool(false, "Show 'RM Real Move Ride it' labels", group=grpClutter, tooltip="Default OFF — these are large and stack badly.")
+showStopHunt   = input.bool(true,  "Show liquidity sweep (SH) labels", group=grpClutter)
+showFakeBO     = input.bool(false, "Show fake-breakout (FB) trap labels", group=grpClutter, tooltip="Default OFF to reduce clutter.")
+showCHoCH      = input.bool(true,  "Show CHoCH labels", group=grpClutter)
+showCandlePat  = input.bool(false, "Show candle pattern marks (E/P/D)", group=grpClutter, tooltip="Engulfing/Pin/Doji single-letter marks. Default OFF — very noisy on lower timeframes.")
+liqBuffer      = input.float(0.5, "Liq Zone Buffer (ATR x)",step=0.1, minval=0.1, maxval=2.0, group=grpDisp)
+
+// ── Dashboard Position — FULLY SETTABLE FROM DROPDOWN ──
+// v18.9 A1 — tables are var-created ONCE and repainted in place. Position inputs
+// still always apply: changing any input re-runs the whole script from scratch.
+grpDash = "── Dashboard Position ──"
+dashPos = input.string("top_right",    "Main Dashboard Position",
+ options=["top_right","top_center","top_left","middle_right","middle_center","middle_left","bottom_right","bottom_center","bottom_left"],
+ group=grpDash)
+pendPos = input.string("middle_right", "Order Dashboard Position",
+ options=["top_right","top_center","top_left","middle_right","middle_center","middle_left","bottom_right","bottom_center","bottom_left"],
+ group=grpDash)
+sigPos  = input.string("bottom_right", "Active Signal Position",
+ options=["top_right","top_center","top_left","middle_right","middle_center","middle_left","bottom_right","bottom_center","bottom_left"],
+ group=grpDash)
+pvtPos  = input.string("bottom_left",  "Pivot Table Position",
+ options=["top_right","top_center","top_left","middle_right","middle_center","middle_left","bottom_right","bottom_center","bottom_left"],
+ group=grpDash)
+
+grpSess = "── Session Filter ──"
+useSessionFilter = input.bool(false, "Session Filter ON/OFF", group=grpSess)
+asiaOpen  = input.int(0,  "Asia Open  (UTC hour)", minval=0, maxval=23, group=grpSess)
+asiaClose = input.int(9,  "Asia Close (UTC hour)", minval=0, maxval=23, group=grpSess)
+lonOpen   = input.int(8,  "London Open  (UTC hour)", minval=0, maxval=23, group=grpSess)
+lonClose  = input.int(17, "London Close (UTC hour)", minval=0, maxval=23, group=grpSess)
+nyOpen    = input.int(13, "New York Open  (UTC hour)", minval=0, maxval=23, group=grpSess)
+nyClose   = input.int(22, "New York Close (UTC hour)", minval=0, maxval=23, group=grpSess)
+
+// ═══════════════════════════════════════════════════════════════════════════
+// SECTION 2 — POSITION RESOLVER (key technique for moveable tables)
+// ═══════════════════════════════════════════════════════════════════════════
+f_pos(s) => s == "top_left" ? position.top_left : s == "top_center" ? position.top_center : s == "middle_right" ? position.middle_right : s == "middle_left" ? position.middle_left : s == "middle_center" ? position.middle_center : s == "bottom_right" ? position.bottom_right : s == "bottom_left" ? position.bottom_left : s == "bottom_center" ? position.bottom_center : position.top_right
+
+// ═══════════════════════════════════════════════════════════════════════════
+// SECTION 3 — AUTO PIPZONE
+// ═══════════════════════════════════════════════════════════════════════════
+// ── PipZone: correct tick/pip size per instrument ──
+// This controls SL buffer, equal H/L detection, breakout confirmation
+// AUTO-detect market from chart symbol when "Auto" is chosen
+ticker_ = str.upper(syminfo.ticker)
+autoMarket = str.contains(ticker_, "XAUUSD") or str.contains(ticker_, "GOLD") ? "Gold" : str.contains(ticker_, "XAGUSD") or str.contains(ticker_, "SILVER") ? "Silver" : str.contains(ticker_, "EURUSD") ? "Forex EURUSD" : str.contains(ticker_, "USDJPY") ? "Forex USDJPY" : str.contains(ticker_, "DXY") ? "DXY" : str.contains(ticker_, "USOIL") or str.contains(ticker_, "WTICO") or str.contains(ticker_, "WTI") ? "Oil WTI" : str.contains(ticker_, "US30") or str.contains(ticker_, "DJI") ? "US30 Dow" : str.contains(ticker_, "NAS100") or str.contains(ticker_, "NDX") or str.contains(ticker_, "NASDAQ") ? "NAS100" : str.contains(ticker_, "BTC") ? "BTC" : str.contains(ticker_, "ETH") ? "ETH" : str.contains(ticker_, "XRP") ? "XRP" : "Silver"
+
+// Use auto-detected market if Auto chosen, else use manual selection
+effectiveMarket = marketType == "Auto" ? autoMarket : marketType
+
+var float pipZone = 0.15
+if effectiveMarket == "Gold"
+    pipZone := 1.00       // Gold: 1 dollar buffer
+else if effectiveMarket == "Silver"
+    pipZone := 0.10       // Silver: 10 cents buffer
+else if effectiveMarket == "Forex EURUSD"
+    pipZone := 0.0010     // EURUSD: 1 pip = 0.0001, buffer = 10 pips
+else if effectiveMarket == "Forex USDJPY"
+    pipZone := 0.10       // USDJPY: 1 pip = 0.01, buffer = 10 pips
+else if effectiveMarket == "DXY"
+    pipZone := 0.10       // DXY index: 10 cent buffer
+else if effectiveMarket == "Oil WTI"
+    pipZone := 0.10       // Crude oil: 10 cent buffer
+else if effectiveMarket == "US30 Dow"
+    pipZone := 10.0       // Dow Jones: 10 point buffer
+else if effectiveMarket == "NAS100"
+    pipZone := 10.0       // NAS100: 10 point buffer
+else if effectiveMarket == "BTC"
+    pipZone := 50.0       // Bitcoin: $50 buffer
+else if effectiveMarket == "ETH"
+    pipZone := 2.00       // Ethereum: $2 buffer
+else if effectiveMarket == "XRP"
+    pipZone := 0.005      // XRP: 0.5 cent buffer
+else
+    pipZone := 0.10       // Default fallback
+
+// ═══════════════════════════════════════════════════════════════════════════
+// SECTION 4 — BASE INDICATORS
+// ═══════════════════════════════════════════════════════════════════════════
+rsiValue = ta.rsi(close, rsiLength)
+rsiBull  = rsiValue < rsiOB
+rsiBear  = rsiValue > rsiOS
+atrValue = ta.atr(atrLength)
+// v18.7 B2 — Daily VWAP (institutional reference; display + APPENDED payload field; gate integration later)
+dVwap     = ta.vwap(hlc3)
+vwapSide  = close > dVwap ? "ABOVE" : "BELOW"
+atrSL    = atrValue * atrMult
+volAvg   = ta.sma(volume, 20)
+volOk    = not useVolume or volume >= volAvg * volMult
+
+// ADX
+[diPlus, diMinus, adxVal] = ta.dmi(adxLength, adxLength)
+adxTrendStrong   = adxVal >= adxStrong
+adxTrendModerate = adxVal >= adxWeak and adxVal < adxStrong
+adxTrendWeak     = adxVal < adxWeak
+trendStrengthTxt = adxTrendStrong ? "STRONG" : adxTrendModerate ? "MODERATE" : "WEAK"
+trendStrengthClr = adxTrendStrong ? color.lime : adxTrendModerate ? color.yellow : color.red
+
+// Spread approximation — v18.5: smoothed over 3 bars so a SINGLE news candle
+// can't flip v6_spread and randomly demote grades mid-event
+spreadVal  = ta.sma(high - low, 3) * 0.1
+spreadOk   = spreadVal <= (pipZone * maxSpread)
+spreadTxt  = spreadOk ? "NORMAL" : "HIGH"
+spreadClr  = spreadOk ? color.lime : color.red
+
+// ═══════════════════════════════════════════════════════════════════════════
+// SECTION 5 — SESSION
+// ═══════════════════════════════════════════════════════════════════════════
+currentHour  = hour(time, "UTC")
+inAsia       = currentHour >= asiaOpen  and currentHour < asiaClose
+inLondon     = currentHour >= lonOpen   and currentHour < lonClose
+inNewYork    = currentHour >= nyOpen    and currentHour < nyClose
+sessionTxt   = inNewYork ? "NEW YORK" : inLondon ? "LONDON" : inAsia ? "ASIA" : "OFF-HRS"
+sessionClr   = inNewYork ? color.new(color.orange,20) : inLondon ? color.new(color.blue,20) : inAsia ? color.new(color.purple,20) : color.new(color.gray,20)
+sessionTrade = not useSessionFilter or inLondon or inNewYork
+atrAvg       = ta.sma(atrValue, 50)
+volLevel     = atrValue > atrAvg * 1.3 ? "HIGH" : atrValue > atrAvg * 0.7 ? "MEDIUM" : "LOW"
+volLevelClr  = atrValue > atrAvg * 1.3 ? color.red : atrValue > atrAvg * 0.7 ? color.yellow : color.lime
+
+// ── Session Background Color (v16) ──
+// Green = London/NY (high probability) | Red = Asia (low probability)
+sessionBGclr = inLondon or inNewYork ? color.new(color.green, 93) : inAsia ? color.new(color.red, 95) : na
+bgcolor(showSessionBG ? sessionBGclr : na, title="Session Background")
+
+// ═══════════════════════════════════════════════════════════════════════════
+// SECTION 5c — v18.3 NY KILLZONE DETECTION
+// ═══════════════════════════════════════════════════════════════════════════
+// v18.5 — DST FIX: killzones now defined in America/New_York so they follow
+// EST/EDT automatically. Old code hardcoded WINTER UTC (13:30/14:30/18:00) — in
+// summer every window fired 1 HOUR LATE and the 08:30 ET news release (CPI/NFP)
+// had no killzone coverage at all. That is why news days broke the protocol.
+inKzPre   = nyKzPreOpen   and not na(time(timeframe.period, "0830-0900", "America/New_York"))
+inKzOpen  = nyKzCashOpen  and not na(time(timeframe.period, "0930-1030", "America/New_York"))
+inKzAfter = nyKzAfternoon and not na(time(timeframe.period, "1300-1400", "America/New_York"))
+inAnyNYKz = useNYProtocol and (inKzPre or inKzOpen or inKzAfter)
+kzLabel   = inKzPre ? "Pre-Open (08:30-09:00 ET)" : inKzOpen ? "Cash Open (09:30-10:30 ET)" : inKzAfter ? "Afternoon (13:00-14:00 ET)" : "—"
+kzClr     = inKzPre ? color.yellow : inKzOpen ? color.orange : inKzAfter ? color.aqua : color.gray
+
+// ── v18.5 — NEWS WINDOWS (America/New_York, DST-proof) ──
+inNewsData   = not na(time(timeframe.period, "0825-0905", "America/New_York"))
+inNewsFOMC   = not na(time(timeframe.period, "1355-1435", "America/New_York"))
+inNewsWindow = useNewsAware and (inNewsData or inNewsFOMC)
+
+// ── v18.5 — ADAPTIVE ENGINE multipliers (consumed by Location Gate + SMART SCALP SL) ──
+volHigh    = volLevel == "HIGH"
+aeZoneMul  = useAdaptive and volHigh ? aeZoneHi  : 1.0
+aeChaseMul = useAdaptive and volHigh ? aeChaseHi : 1.0
+aeSLFloor  = useAdaptive and (volHigh or inNewsWindow) ? aeSLFloorHi : aeSLFloorLo
+
+
+// ═══════════════════════════════════════════════════════════════════════════
+// SECTION 5b — v16 NEW FEATURES
+// ═══════════════════════════════════════════════════════════════════════════
+
+// ── Previous Day High / Low ──
+pdHigh = request.security(syminfo.tickerid, "D", high[1], lookahead=barmerge.lookahead_on)
+pdLow  = request.security(syminfo.tickerid, "D", low[1],  lookahead=barmerge.lookahead_on)
+
+var line pdHighLine = na
+var line pdLowLine  = na
+var label pdHighLbl = na
+var label pdLowLbl  = na
+
+if showPDHL and barstate.islast
+    line.delete(pdHighLine)
+    line.delete(pdLowLine)
+    label.delete(pdHighLbl)
+    label.delete(pdLowLbl)
+    pdHighLine := line.new(bar_index-100, pdHigh, bar_index+30, pdHigh, color=color.new(color.red,10),   width=2, style=line.style_dashed, extend=extend.right)
+    pdLowLine  := line.new(bar_index-100, pdLow,  bar_index+30, pdLow,  color=color.new(color.green,10), width=2, style=line.style_dashed, extend=extend.right)
+    pdHighLbl  := label.new(bar_index+2, pdHigh, "PDH " + str.tostring(pdHigh,"#.##"), style=label.style_label_left, color=color.new(color.red,20),   textcolor=color.white, size=size.small)
+    pdLowLbl   := label.new(bar_index+2, pdLow,  "PDL " + str.tostring(pdLow, "#.##"), style=label.style_label_left, color=color.new(color.green,20), textcolor=color.white, size=size.small)
+
+// ── Weekly High / Low ──
+wHigh = request.security(syminfo.tickerid, "W", high[1], lookahead=barmerge.lookahead_on)
+wLow  = request.security(syminfo.tickerid, "W", low[1],  lookahead=barmerge.lookahead_on)
+
+var line wHighLine = na
+var line wLowLine  = na
+var label wHighLbl = na
+var label wLowLbl  = na
+
+if showWeeklyHL and barstate.islast
+    line.delete(wHighLine)
+    line.delete(wLowLine)
+    label.delete(wHighLbl)
+    label.delete(wLowLbl)
+    wHighLine := line.new(bar_index-200, wHigh, bar_index+30, wHigh, color=color.new(color.red,30),   width=1, style=line.style_dotted, extend=extend.right)
+    wLowLine  := line.new(bar_index-200, wLow,  bar_index+30, wLow,  color=color.new(color.green,30), width=1, style=line.style_dotted, extend=extend.right)
+    wHighLbl  := label.new(bar_index+2, wHigh, "WKH " + str.tostring(wHigh,"#.##"), style=label.style_label_left, color=color.new(color.red,40),   textcolor=color.white, size=size.tiny)
+    wLowLbl   := label.new(bar_index+2, wLow,  "WKL " + str.tostring(wLow, "#.##"), style=label.style_label_left, color=color.new(color.green,40), textcolor=color.white, size=size.tiny)
+// ═══════════════════════════════════════════════════════════════════════════
+// SECTION — NWOG + ORG (ICT Key Levels) v17 NEW
+// ═══════════════════════════════════════════════════════════════════════════
+showNWOG = input.bool(true, "Show NWOG (New Week Opening Gap)", group="── ICT Key Levels (v17) ──")
+showORG  = input.bool(true, "Show ORG (Opening Range Gap)",     group="── ICT Key Levels (v17) ──")
+
+// New Week Opening Gap — Sunday/Monday midnight open
+// v18.9 A2 — value captured from the chart's own Monday 00:00 NY bar. The old
+// request.security(..., "W", open, lookahead_on) leaked future data into history
+// AND returned the EXCHANGE week open, not the ICT midnight price. The level
+// latches even when drawing is off (feeds the Key-Levels row). Coverage note:
+// on intraday TFs whose bars never OPEN at exactly 00:00 NY (e.g. 2H/3H/4H on
+// 17:00-ET-anchored FX/metals feeds) the row shows ── instead of the old WRONG
+// exchange open — display truth; the drawn line never appeared there either.
+var float  nwogOpen = na
+var line   nwogLine = na
+var label  nwogLbl  = na
+if timeframe.isintraday and dayofweek(time, "America/New_York") == dayofweek.monday and hour(time, "America/New_York") == 0 and minute(time, "America/New_York") == 0
+    nwogOpen := open
+    if showNWOG
+        line.delete(nwogLine)
+        label.delete(nwogLbl)
+        nwogLine := line.new(bar_index, nwogOpen, bar_index+200, nwogOpen, color=color.new(color.purple,20), width=2, style=line.style_dashed, extend=extend.right)
+        nwogLbl  := label.new(bar_index, nwogOpen, "NWOG " + str.tostring(nwogOpen,"#.##"), style=label.style_label_right, color=color.new(color.purple,30), textcolor=color.white, size=size.small)
+
+// Opening Range Gap — NY Open 9:30 AM (14:30 UTC)
+var float  orgHigh  = na
+var float  orgLow   = na
+var line   orgHLine = na
+var line   orgLLine = na
+var label  orgLbl   = na
+// v18.5 DST FIX — 9:30 in New York time, whatever the season or exchange tz
+isNYOpen = hour(time, "America/New_York") == 9 and minute(time, "America/New_York") == 30 and timeframe.isintraday
+if isNYOpen
+    orgHigh := high
+    orgLow  := low
+    // v18.9 — showORG input was declared but never wired (toggle did nothing).
+    // Levels still latch unconditionally: PULLBACK uses orgHigh/orgLow as level
+    // sources — only the DRAWING obeys the toggle.
+    if showORG
+        line.delete(orgHLine)
+        line.delete(orgLLine)
+        label.delete(orgLbl)
+        orgHLine := line.new(bar_index, orgHigh, bar_index+100, orgHigh, color=color.new(color.orange,20), width=1, style=line.style_dashed, extend=extend.right)
+        orgLLine := line.new(bar_index, orgLow,  bar_index+100, orgLow,  color=color.new(color.orange,20), width=1, style=line.style_dashed, extend=extend.right)
+        orgLbl   := label.new(bar_index, orgHigh, "ORG H: " + str.tostring(orgHigh,"#.##") + "\nORG L: " + str.tostring(orgLow,"#.##"), style=label.style_label_left, color=color.new(color.orange,30), textcolor=color.white, size=size.small)
+
+// Midnight Open Level (ICT)
+// v18.9 A2 — value captured from the chart's own 00:00 NY bar. The old
+// request.security(..., "D", open, lookahead_on) leaked future daily opens into
+// historical bars (corrupting every visual backtest) AND returned the EXCHANGE
+// day open, not the NY midnight price. Harmless live, wrong in history — fixed.
+// Coverage: same 00:00-NY-bar-open requirement as NWOG above (── on TFs whose
+// bars never open at midnight NY — truthful blank, not the old wrong value).
+// A first-bar-of-NY-day latch was CONSIDERED and REJECTED: after the weekend it
+// would latch the Sunday 17:00 open as "midnight" on every FX feed — a new lie.
+var float  midnightOpen = na
+var line   midLine  = na
+var label  midLbl   = na
+// v18.5 — ICT midnight = NEW YORK midnight (was exchange-tz, wrong on most feeds)
+if timeframe.isintraday and hour(time, "America/New_York") == 0 and minute(time, "America/New_York") == 0
+    midnightOpen := open
+    line.delete(midLine)
+    label.delete(midLbl)
+    midLine := line.new(bar_index, midnightOpen, bar_index+300, midnightOpen, color=color.new(color.aqua,30), width=1, style=line.style_dotted, extend=extend.right)
+    midLbl  := label.new(bar_index, midnightOpen, "Midnight Open " + str.tostring(midnightOpen,"#.##"), style=label.style_label_right, color=color.new(color.aqua,40), textcolor=color.white, size=size.tiny)
+
+
+
+// ── DXY Correlation (v16) ──
+// Gold/Silver inverse correlation with DXY
+// DXY rising = metals bearish | DXY falling = metals bullish
+dxyClose  = request.security("DXY", "D", close, lookahead=barmerge.lookahead_off)
+dxyEma10  = request.security("DXY", "D", ta.ema(close,10), lookahead=barmerge.lookahead_off)
+dxyEma20  = request.security("DXY", "D", ta.ema(close,20), lookahead=barmerge.lookahead_off)
+dxyRising = not na(dxyClose) and dxyClose > dxyEma10 and dxyEma10 > dxyEma20
+dxyFalling= not na(dxyClose) and dxyClose < dxyEma10 and dxyEma10 < dxyEma20
+dxyTxt    = na(dxyClose) ? "N/A" : dxyRising ? "RISING ↑" : dxyFalling ? "FALLING ↓" : "NEUTRAL"
+dxyClr    = dxyRising ? color.red : dxyFalling ? color.lime : color.orange
+
+// DXY filter logic for metals: BUY stronger when DXY falling, SELL stronger when DXY rising
+// Only applies when useDXYFilter is ON and marketType is metals
+isMetals      = effectiveMarket == "Silver" or effectiveMarket == "Gold"
+dxyBullConfirm = not useDXYFilter or not isMetals or dxyFalling or na(dxyClose)
+dxySellConfirm = not useDXYFilter or not isMetals or dxyRising  or na(dxyClose)
+
+// ── v18.4 — US 10Y YIELD trend (same EMA10/EMA20 stack logic as DXY) ──
+[yldClose, yldEma10, yldEma20] = request.security(yieldSym, "D", [close, ta.ema(close, 10), ta.ema(close, 20)], lookahead=barmerge.lookahead_off)
+yieldRising  = useYieldMacro and not na(yldClose) and yldClose > yldEma10 and yldEma10 > yldEma20
+yieldFalling = useYieldMacro and not na(yldClose) and yldClose < yldEma10 and yldEma10 < yldEma20
+yieldTxt     = not useYieldMacro ? "OFF" : na(yldClose) ? "N/A" : yieldRising ? "RISING ↑" : yieldFalling ? "FALLING ↓" : "NEUTRAL"
+yieldClr     = yieldRising ? color.red : yieldFalling ? color.lime : color.orange
+
+// ── Daily Trade Counter + Loss Tracker (v16) ──
+// Declared here but counter incremented after buyCondition/sellCondition below
+var int   tradesToday   = 0
+var float dailyPnL      = 0.0
+
+// Reset counter at start of new day
+// v18.5 — day roll anchored to the New York calendar day (DST-proof, works on
+// any chart timeframe). Old check used exchange-tz hour==0 which drifts.
+isNewDay = ta.change(dayofmonth(time, "America/New_York")) != 0
+if isNewDay
+    tradesToday  := 0
+    dailyPnL     := 0.0
+
+// Daily loss as % of account — updated externally via bot in Phase 2
+// For now: blocks trading when max trades hit
+dailyLossPct    = (dailyPnL / accountSize) * 100
+maxDailyLossHit = dailyLossPct <= -maxDailyLossPct
+maxTradesHit    = tradesToday >= maxTradesPerDay
+tradeAllowed    = not maxDailyLossHit and not maxTradesHit
+
+tradeAllowedTxt = maxDailyLossHit ? "MAX LOSS HIT" : maxTradesHit ? "MAX TRADES HIT" : "ALLOWED"
+tradeAllowedClr = tradeAllowed ? color.lime : color.red
+
+// ═══════════════════════════════════════════════════════════════════════════
+// SECTION 6 — HTF TREND
+// ═══════════════════════════════════════════════════════════════════════════
+h1Close  = request.security(syminfo.tickerid, htfH1, close,            lookahead=barmerge.lookahead_off)
+h1Ema20  = request.security(syminfo.tickerid, htfH1, ta.ema(close,20), lookahead=barmerge.lookahead_off)
+h1Ema50  = request.security(syminfo.tickerid, htfH1, ta.ema(close,50), lookahead=barmerge.lookahead_off)
+h1Bull   = h1Ema20 > h1Ema50 and h1Close > h1Ema20
+h1Bear   = h1Ema20 < h1Ema50 and h1Close < h1Ema20
+
+h4Close  = request.security(syminfo.tickerid, htfH4, close,            lookahead=barmerge.lookahead_off)
+h4Ema20  = request.security(syminfo.tickerid, htfH4, ta.ema(close,20), lookahead=barmerge.lookahead_off)
+h4Ema50  = request.security(syminfo.tickerid, htfH4, ta.ema(close,50), lookahead=barmerge.lookahead_off)
+h4Bull   = h4Ema20 > h4Ema50 and h4Close > h4Ema20
+h4Bear   = h4Ema20 < h4Ema50 and h4Close < h4Ema20
+
+dClose    = request.security(syminfo.tickerid, htfD, close,            lookahead=barmerge.lookahead_off)
+dEma20    = request.security(syminfo.tickerid, htfD, ta.ema(close,20), lookahead=barmerge.lookahead_off)
+dEma50    = request.security(syminfo.tickerid, htfD, ta.ema(close,50), lookahead=barmerge.lookahead_off)
+dailyBull = dEma20 > dEma50 and dClose > dEma20
+dailyBear = dEma20 < dEma50 and dClose < dEma20
+
+htfBullAgree = h4Bull
+htfBearAgree = h4Bear
+htfFullAgree = (dailyBull and h4Bull) or (dailyBear and h4Bear)
+htfBullCount = (h1Bull ? 1 : 0) + (h4Bull ? 1 : 0) + (dailyBull ? 1 : 0)
+htfBearCount = (h1Bear ? 1 : 0) + (h4Bear ? 1 : 0) + (dailyBear ? 1 : 0)
+
+// ═══════════════════════════════════════════════════════════════════════════
+// SECTION 7 — SWINGS, TREND & STRUCTURE
+// ═══════════════════════════════════════════════════════════════════════════
+highSwing = ta.pivothigh(high, length, length)
+lowSwing  = ta.pivotlow(low,  length, length)
+
+var float lastHigh = na
+var float lastLow  = na
+var float prevHigh = na
+var float prevLow  = na
+
+if not na(highSwing)
+    prevHigh := lastHigh
+    lastHigh := highSwing
+if not na(lowSwing)
+    prevLow  := lastLow
+    lastLow  := lowSwing
+
+var string trend = "NONE"
+if not na(highSwing) and not na(prevHigh)
+    trend := highSwing > prevHigh ? "UP" : "DOWN"
+if not na(lowSwing) and not na(prevLow)
+    trend := lowSwing > prevLow ? "UP" : "DOWN"
+
+isUpTrend   = trend == "UP"
+isDownTrend = trend == "DOWN"
+
+isHH = not na(lastHigh) and not na(prevHigh) and lastHigh > prevHigh
+isHL = not na(lastLow)  and not na(prevLow)  and lastLow  > prevLow
+isLH = not na(lastHigh) and not na(prevHigh) and lastHigh < prevHigh
+isLL = not na(lastLow)  and not na(prevLow)  and lastLow  < prevLow
+
+var float rangeHigh = na
+var float rangeLow  = na
+if not na(highSwing)
+    rangeHigh := highSwing
+if not na(lowSwing)
+    rangeLow  := lowSwing
+
+equilLevel = not na(rangeHigh) and not na(rangeLow) ? (rangeHigh + rangeLow) / 2 : na
+inPremium  = not na(equilLevel) and close > equilLevel
+inDiscount = not na(equilLevel) and close < equilLevel
+fibZoneTxt = inPremium ? "PREMIUM" : inDiscount ? "DISCOUNT" : "EQ"
+fibZoneClr = inPremium ? color.red : inDiscount ? color.lime : color.orange
+
+// ═══════════════════════════════════════════════════════════════════════════
+// SECTION 8 — PIVOT POINTS
+// ═══════════════════════════════════════════════════════════════════════════
+dHigh   = request.security(syminfo.tickerid, "D", high[1],  lookahead=barmerge.lookahead_on)
+dLow    = request.security(syminfo.tickerid, "D", low[1],   lookahead=barmerge.lookahead_on)
+dClose2 = request.security(syminfo.tickerid, "D", close[1], lookahead=barmerge.lookahead_on)
+pivotP  = (dHigh + dLow + dClose2) / 3
+pivotR1 = 2 * pivotP - dLow
+pivotR2 = pivotP + (dHigh - dLow)
+pivotR3 = dHigh + 2 * (pivotP - dLow)
+pivotS1 = 2 * pivotP - dHigh
+pivotS2 = pivotP - (dHigh - dLow)
+pivotS3 = dLow - 2 * (dHigh - pivotP)
+
+dPP = math.abs(close-pivotP)
+dR1 = math.abs(close-pivotR1)
+dR2 = math.abs(close-pivotR2)
+dS1 = math.abs(close-pivotS1)
+dS2 = math.abs(close-pivotS2)
+nearestPivotName = dPP<=dR1 and dPP<=dR2 and dPP<=dS1 and dPP<=dS2 ? "PP" : dR1<=dR2 and dR1<=dS1 and dR1<=dS2 ? "R1" : dS1<=dR2 and dS1<=dS2 ? "S1" : dR2<=dS2 ? "R2" : "S2"
+nearestPivotVal = nearestPivotName == "PP" ? pivotP : nearestPivotName == "R1" ? pivotR1 : nearestPivotName == "R2" ? pivotR2 : nearestPivotName == "S1" ? pivotS1 : pivotS2
+atPivot = math.abs(close - nearestPivotVal) < atrValue * 0.3
+abovePP = close > pivotP
+
+// ═══════════════════════════════════════════════════════════════════════════
+// SECTION 9 — SWING BOX + CHoCH + BOS + S/R + MIDLINE
+// ═══════════════════════════════════════════════════════════════════════════
+var box swingBox = na
+if not na(lastHigh) and not na(lastLow) and barstate.islast
+    box.delete(swingBox)
+    swingBox := box.new(
+     bar_index-(length*3), lastHigh, bar_index+5, lastLow,
+     bgcolor      = isUpTrend ? color.new(color.green,88) : color.new(color.red,88),
+     border_color = isUpTrend ? color.new(color.green,40) : color.new(color.red,40),
+     border_width = 1)
+
+highestLen = ta.highest(high, length)
+lowestLen  = ta.lowest(low,  length)
+chochUp    = ta.crossover( close[1], highestLen[1]) and isUpTrend
+chochDown  = ta.crossunder(close[1], lowestLen[1])  and isDownTrend
+
+// Track CHoCH for dashboard
+var string lastChoch = "NONE"
+var int    lastChochBar = na
+if chochUp
+    lastChoch    := "UP"
+    lastChochBar := bar_index
+    if showAllLabels and showCHoCH
+        label.new(bar_index[1], low[1],  "CHoCH ↑", style=label.style_label_up,   color=color.green, textcolor=color.white, size=size.small)
+if chochDown
+    lastChoch    := "DOWN"
+    lastChochBar := bar_index
+    if showAllLabels and showCHoCH
+        label.new(bar_index[1], high[1], "CHoCH ↓", style=label.style_label_down, color=color.red,   textcolor=color.white, size=size.small)
+
+chochRecent = not na(lastChochBar) and (bar_index - lastChochBar) <= 10
+chochTxt    = chochRecent ? (lastChoch == "UP" ? "UP ↑" : "DOWN ↓") : "NONE"
+chochClr    = chochRecent ? (lastChoch == "UP" ? color.lime : color.red) : color.gray
+
+var line[]  resLines  = array.new_line()
+var line[]  supLines  = array.new_line()
+var label[] resLabels = array.new_label()
+var label[] supLabels = array.new_label()
+maxLevels   = 5
+
+if not na(highSwing)
+    array.push(resLines,  line.new(bar_index[length], highSwing, bar_index[length]+300, highSwing, color=color.new(color.red,20),   width=1, style=line.style_dashed, extend=extend.right))
+    array.push(resLabels, label.new(bar_index[length], highSwing, "R " + str.tostring(highSwing,"#.##"), style=label.style_label_right, color=color.new(color.red,20), textcolor=color.white, size=size.small))
+    if array.size(resLines) > maxLevels
+        line.delete(array.shift(resLines))
+        label.delete(array.shift(resLabels))
+if not na(lowSwing)
+    array.push(supLines,  line.new(bar_index[length], lowSwing, bar_index[length]+300, lowSwing, color=color.new(color.green,20), width=1, style=line.style_dashed, extend=extend.right))
+    array.push(supLabels, label.new(bar_index[length], lowSwing, "S " + str.tostring(lowSwing,"#.##"), style=label.style_label_right, color=color.new(color.green,20), textcolor=color.white, size=size.small))
+    if array.size(supLines) > maxLevels
+        line.delete(array.shift(supLines))
+        label.delete(array.shift(supLabels))
+
+mid = not na(rangeHigh) and not na(rangeLow) ? (rangeHigh + rangeLow) / 2 : na
+plot(mid, "Midline 50%", color=color.new(color.orange,50), linewidth=1)
+bgcolor(not na(mid) ? (close > mid ? color.new(color.red,93) : color.new(color.green,93)) : na)
+
+// v18.4h — token diet: uniform-bg 3-cell header row in one call
+f_hdr(tbl, r, t0, t1, t2, c0, c1, c2, bg) =>
+    table.cell(tbl, 0, r, t0, text_color=c0, text_size=dashTxtSz, bgcolor=bg)
+    table.cell(tbl, 1, r, t1, text_color=c1, text_size=dashTxtSz, bgcolor=bg)
+    table.cell(tbl, 2, r, t2, text_color=c2, text_size=dashTxtSz, bgcolor=bg)
+
+// v18.4h — token diet: plain 3-cell row (individual colors, no bg) in one call
+f_r3(tbl, r, t0, t1, t2, c0, c1, c2) =>
+    table.cell(tbl, 0, r, t0, text_color=c0, text_size=dashTxtSz)
+    table.cell(tbl, 1, r, t1, text_color=c1, text_size=dashTxtSz)
+    table.cell(tbl, 2, r, t2, text_color=c2, text_size=dashTxtSz)
+
+// v18.4b — token diet: standard 3-cell dashboard row in one call (saves ~2K compiled tokens)
+f_row(tbl, r, c0, c1, clr, c2) =>
+    f_r3(tbl, r, c0, c1, c2, color.white, clr, #aaccff)
+
+// v18.6 — token diet helpers for the Structural Brain / Pivot / Manual tables
+f_t3(tbl, r, t0, t1, t2, c0, c1, c2) =>
+    table.cell(tbl, 0, r, t0, text_color=c0, text_size=dashTinySz)
+    table.cell(tbl, 1, r, t1, text_color=c1, text_size=dashTinySz)
+    table.cell(tbl, 2, r, t2, text_color=c2, text_size=dashTinySz)
+
+f_b3(tbl, r, t0, t1, t2, c0, c1, c2, bg) =>
+    table.cell(tbl, 0, r, t0, text_color=c0, text_size=dashTinySz, bgcolor=bg)
+    table.cell(tbl, 1, r, t1, text_color=c1, text_size=dashTinySz, bgcolor=bg)
+    table.cell(tbl, 2, r, t2, text_color=c2, text_size=dashTinySz, bgcolor=bg)
+
+// v18.7 — Brain/Pivot-sized row helpers (one step larger than main dash)
+f_r3B(tbl, r, t0, t1, t2, c0, c1, c2) =>
+    table.cell(tbl, 0, r, t0, text_color=c0, text_size=brainTxtSz)
+    table.cell(tbl, 1, r, t1, text_color=c1, text_size=brainTxtSz)
+    table.cell(tbl, 2, r, t2, text_color=c2, text_size=brainTxtSz)
+
+f_t3B(tbl, r, t0, t1, t2, c0, c1, c2) =>
+    table.cell(tbl, 0, r, t0, text_color=c0, text_size=brainTinySz)
+    table.cell(tbl, 1, r, t1, text_color=c1, text_size=brainTinySz)
+    table.cell(tbl, 2, r, t2, text_color=c2, text_size=brainTinySz)
+
+f_b3B(tbl, r, t0, t1, t2, c0, c1, c2, bg) =>
+    table.cell(tbl, 0, r, t0, text_color=c0, text_size=brainTinySz, bgcolor=bg)
+    table.cell(tbl, 1, r, t1, text_color=c1, text_size=brainTinySz, bgcolor=bg)
+    table.cell(tbl, 2, r, t2, text_color=c2, text_size=brainTinySz, bgcolor=bg)
+
+f_m2(tbl, r, t0, t1, c1) =>
+    table.cell(tbl, 0, r, t0, text_color=color.white, text_size=dashTxtSz)
+    table.cell(tbl, 1, r, t1, text_color=c1, text_size=dashTxtSz)
+
+f_pvt(tbl, r, nm, lvl) =>
+    bgP  = nearestPivotName == nm ? color.new(color.yellow,50) : color.new(color.black,80)
+    clrP = str.contains(nm,"R") ? color.red : str.contains(nm,"S") ? color.lime : color.white
+    f_b3B(tbl, r, nm, str.tostring(lvl,"#.##"), str.tostring(math.round(math.abs(close-lvl)*100)/100), clrP, clrP, #aaccff, bgP)
+
+
+var label trendLbl = na
+if barstate.islast
+    label.delete(trendLbl)
+    if showAllLabels and showTrendBox
+        trendLbl := label.new(bar_index, high,
+         isUpTrend ? "▲ UPTREND\nHH / HL" : isDownTrend ? "▼ DOWNTREND\nLH / LL" : "── NO TREND",
+         style=label.style_label_down,
+         color=isUpTrend ? color.green : isDownTrend ? color.red : color.gray,
+         textcolor=color.white, size=size.normal)
+
+bosUp   = showBOS and showAllLabels and not na(prevHigh) and close > prevHigh and close[1] <= prevHigh
+bosDown = showBOS and showAllLabels and not na(prevLow)  and close < prevLow  and close[1] >= prevLow
+
+if bosUp
+    label.new(bar_index, high, "BOS ↑", style=label.style_label_down, color=color.new(color.green,20), textcolor=color.white, size=size.small)
+    line.new(bar_index-3, prevHigh, bar_index+5, prevHigh, color=color.new(color.green,30), style=line.style_dashed, width=1)
+if bosDown
+    label.new(bar_index, low,  "BOS ↓", style=label.style_label_up,   color=color.new(color.red,20),   textcolor=color.white, size=size.small)
+    line.new(bar_index-3, prevLow,  bar_index+5, prevLow,  color=color.new(color.red,30),   style=line.style_dashed, width=1)
+
+// ═══════════════════════════════════════════════════════════════════════════
+// SECTION 10 — FVG
+// ═══════════════════════════════════════════════════════════════════════════
+bullFVGraw = low > high[2]
+bearFVGraw = high < low[2]
+
+var float lastBullFVGtop = na
+var float lastBullFVGbot = na
+var float lastBearFVGtop = na
+var float lastBearFVGbot = na
+
+if bullFVGraw
+    lastBullFVGtop := low
+    lastBullFVGbot := high[2]
+    if showFVG
+        box.new(bar_index[2], low, bar_index, high[2], bgcolor=color.new(color.teal,80), border_color=color.new(color.teal,50), border_width=1)
+if bearFVGraw
+    lastBearFVGtop := low[2]
+    lastBearFVGbot := high
+    if showFVG
+        box.new(bar_index[2], low[2], bar_index, high, bgcolor=color.new(color.orange,80), border_color=color.new(color.orange,50), border_width=1)
+
+// v18.5 — FVG MITIGATION: a fully-filled FVG is DEAD structure. Old code kept
+// every FVG alive forever, so on news days price blew through zones that still
+// counted as valid retest locations for the Location Gate → fires into the move.
+if not na(lastBullFVGbot) and close < lastBullFVGbot
+    lastBullFVGtop := na
+    lastBullFVGbot := na
+if not na(lastBearFVGtop) and close > lastBearFVGtop
+    lastBearFVGtop := na
+    lastBearFVGbot := na
+
+bullFVGabove  = not na(lastBullFVGtop) and close > lastBullFVGtop
+bullFVGinside = not na(lastBullFVGtop) and close >= lastBullFVGbot and close <= lastBullFVGtop
+bearFVGbelow  = not na(lastBearFVGbot) and close < lastBearFVGbot
+bearFVGinside = not na(lastBearFVGtop) and close >= lastBearFVGbot and close <= lastBearFVGtop
+fvgPresent    = bullFVGabove or bullFVGinside or bearFVGbelow or bearFVGinside
+fvgStatusTxt  = bullFVGabove ? "ABOVE FVG" : bullFVGinside ? "IN BULL FVG" : bearFVGbelow ? "BELOW FVG" : bearFVGinside ? "IN BEAR FVG" : "NO FVG"
+fvgStatusClr  = bullFVGabove ? color.lime  : bullFVGinside ? color.teal    : bearFVGbelow ? color.red   : bearFVGinside ? color.orange  : color.gray
+
+// ═══════════════════════════════════════════════════════════════════════════
+// SECTION 11 — ORDER BLOCK + STRENGTH
+// ═══════════════════════════════════════════════════════════════════════════
+candleBodySMC = math.abs(close - open)
+candleTotSMC  = high - low + 0.000001
+impulseUp     = close > close[1] and close[1] > close[2] and (close - close[2]) > atrValue * 1.2
+impulseDown   = close < close[1] and close[1] < close[2] and (close[2] - close) > atrValue * 1.2
+strongImpUp   = close > close[1] and close[1] > close[2] and (close - close[2]) > atrValue * 1.8
+strongImpDown = close < close[1] and close[1] < close[2] and (close[2] - close) > atrValue * 1.8
+bullOB        = showOB and impulseUp   and open[2] > close[2]
+bearOB        = showOB and impulseDown and open[2] < close[2]
+bullOBstrong  = showOB and strongImpUp   and open[2] > close[2]
+bearOBstrong  = showOB and strongImpDown and open[2] < close[2]
+
+var string lastOBtype  = "NONE"
+var bool   lastOBfresh = false
+var int    lastOBbar   = na
+// v17.5: OB price tracking for SMART SCALP SL placement
+var float  ssBullOBhigh = na
+var float  ssBullOBlow  = na
+var float  ssBearOBhigh = na
+var float  ssBearOBlow  = na
+
+if bullOB
+    lastOBtype  := bullOBstrong ? "STRONG BULL" : "BULL"
+    lastOBfresh := true
+    lastOBbar   := bar_index
+    ssBullOBhigh := math.max(open[2], close[2])
+    ssBullOBlow  := math.min(open[2], close[2])
+    box.new(bar_index[2]-1, math.max(open[2],close[2]), bar_index+15, math.min(open[2],close[2]),
+     bgcolor=bullOBstrong ? color.new(color.blue,60) : color.new(color.blue,78),
+     border_color=color.new(color.blue,30), border_width=1)
+    label.new(bar_index[2], math.min(open[2],close[2]), bullOBstrong ? "OB★" : "OB",
+     style=label.style_label_up, color=color.new(color.blue,20), textcolor=color.white, size=size.tiny)
+if bearOB
+    lastOBtype  := bearOBstrong ? "STRONG BEAR" : "BEAR"
+    lastOBfresh := true
+    lastOBbar   := bar_index
+    ssBearOBhigh := math.max(open[2], close[2])
+    ssBearOBlow  := math.min(open[2], close[2])
+    box.new(bar_index[2]-1, math.max(open[2],close[2]), bar_index+15, math.min(open[2],close[2]),
+     bgcolor=bearOBstrong ? color.new(color.purple,60) : color.new(color.purple,78),
+     border_color=color.new(color.purple,30), border_width=1)
+    label.new(bar_index[2], math.max(open[2],close[2]), bearOBstrong ? "OB★" : "OB",
+     style=label.style_label_down, color=color.new(color.purple,20), textcolor=color.white, size=size.tiny)
+
+// v18.5 — OB MITIGATION: an order block fully traded THROUGH is dead. Clears the
+// price band so the gate + SMART SCALP SL stop anchoring to consumed structure.
+if not na(ssBullOBlow) and close < ssBullOBlow
+    ssBullOBhigh := na
+    ssBullOBlow  := na
+if not na(ssBearOBhigh) and close > ssBearOBhigh
+    ssBearOBhigh := na
+    ssBearOBlow  := na
+
+obMitigated   = not na(lastOBbar) and (bar_index - lastOBbar) > 5
+obStatusTxt   = lastOBtype == "NONE" ? "NONE" : obMitigated ? "MITIGATED" : "FRESH"
+obStatusClr   = obMitigated ? color.orange : color.lime
+obStrengthClr = str.contains(lastOBtype,"STRONG") ? color.lime : lastOBtype == "NONE" ? color.gray : color.yellow
+
+// ═══════════════════════════════════════════════════════════════════════════
+// SECTION 12 — LIQUIDITY ZONES + SWEEP
+// ═══════════════════════════════════════════════════════════════════════════
+liqBuf = atrValue * liqBuffer
+var box liqHighBox = na
+var box liqLowBox  = na
+if showLiqZone and not na(lastHigh) and not na(lastLow) and barstate.islast
+    box.delete(liqHighBox)
+    box.delete(liqLowBox)
+    liqHighBox := box.new(bar_index-(length*3), lastHigh+liqBuf, bar_index+8, lastHigh,
+     bgcolor=color.new(color.red,78),   border_color=color.new(color.red,40),   border_width=1)
+    liqLowBox  := box.new(bar_index-(length*3), lastLow, bar_index+8, lastLow-liqBuf,
+     bgcolor=color.new(color.green,78), border_color=color.new(color.green,40), border_width=1)
+
+var int lastSHbullBar = na
+var int lastSHbearBar = na
+stopHuntBull = not na(lastLow)  and low  < lastLow  - pipZone and close > lastLow  and (close-low)  > (high-low)*0.6 and (na(lastSHbullBar) or bar_index-lastSHbullBar > 3)
+stopHuntBear = not na(lastHigh) and high > lastHigh + pipZone and close < lastHigh and (high-close) > (high-low)*0.6 and (na(lastSHbearBar) or bar_index-lastSHbearBar > 3)
+
+var string lastSweepType = "NONE"
+var int    lastSweepBar  = na
+if stopHuntBull
+    lastSHbullBar := bar_index
+    lastSweepType := "BUY-SIDE SWEPT"
+    lastSweepBar  := bar_index
+    if showAllLabels and showStopHunt
+        label.new(bar_index, low,  "SH ↑\nLiq Sweep\nBuy-Side!", style=label.style_label_up,   color=color.new(color.lime,10), textcolor=color.white, size=size.small)
+if stopHuntBear
+    lastSHbearBar := bar_index
+    lastSweepType := "SELL-SIDE SWEPT"
+    lastSweepBar  := bar_index
+    if showAllLabels and showStopHunt
+        label.new(bar_index, high, "SH ↓\nLiq Sweep\nSell-Side!", style=label.style_label_down, color=color.new(color.red,10),  textcolor=color.white, size=size.small)
+
+equalHighs  = not na(prevHigh) and not na(lastHigh) and math.abs(lastHigh - prevHigh) <= pipZone * 2
+equalLows   = not na(prevLow)  and not na(lastLow)  and math.abs(lastLow  - prevLow)  <= pipZone * 2
+sweepRecent = not na(lastSweepBar) and (bar_index - lastSweepBar) <= 5
+sweepTxt    = sweepRecent ? lastSweepType : equalHighs ? "POOL ABOVE" : equalLows ? "POOL BELOW" : "NONE"
+sweepClr    = sweepRecent and lastSweepType == "BUY-SIDE SWEPT" ? color.lime : sweepRecent and lastSweepType == "SELL-SIDE SWEPT" ? color.red : equalHighs ? color.red : equalLows ? color.lime : color.gray
+
+// Fake breakout
+var int lastFBdownBar = na
+var int lastFBupBar   = na
+fakeBOdown = not na(rangeHigh) and high>rangeHigh and close<rangeHigh and open<rangeHigh and (high-close)>atrValue*0.4 and (na(lastFBdownBar) or bar_index-lastFBdownBar>3)
+fakeBOup   = not na(rangeLow)  and low<rangeLow   and close>rangeLow  and open>rangeLow  and (close-low)>atrValue*0.4  and (na(lastFBupBar)   or bar_index-lastFBupBar>3)
+if fakeBOdown
+    lastFBdownBar := bar_index
+    if showAllLabels and showFakeBO
+        label.new(bar_index, high, "FB ↓\nFake BO\nBear trap!", style=label.style_label_down, color=color.new(color.orange,10), textcolor=color.white, size=size.small)
+if fakeBOup
+    lastFBupBar := bar_index
+    if showAllLabels and showFakeBO
+        label.new(bar_index, low,  "FB ↑\nFake BO\nBull trap!", style=label.style_label_up,   color=color.new(color.orange,10), textcolor=color.white, size=size.small)
+
+// Real move
+var int lastRMupBar   = na
+var int lastRMdownBar = na
+realMoveUp   = not na(rangeHigh) and close>rangeHigh+pipZone and close>open and candleBodySMC>candleTotSMC*0.55 and volOk and (na(lastRMupBar)   or bar_index-lastRMupBar>3)
+realMoveDown = not na(rangeLow)  and close<rangeLow-pipZone  and close<open and candleBodySMC>candleTotSMC*0.55 and volOk and (na(lastRMdownBar) or bar_index-lastRMdownBar>3)
+if realMoveUp
+    lastRMupBar := bar_index
+    if showAllLabels and showRealMove
+        label.new(bar_index, low,  "RM ↑\nReal Move\nRide it!", style=label.style_label_up,   color=color.new(color.teal,5), textcolor=color.white, size=size.small)
+if realMoveDown
+    lastRMdownBar := bar_index
+    if showAllLabels and showRealMove
+        label.new(bar_index, high, "RM ↓\nReal Move\nRide it!", style=label.style_label_down, color=color.new(color.teal,5), textcolor=color.white, size=size.small)
+
+// ═══════════════════════════════════════════════════════════════════════════
+// SECTION 13 — CANDLESTICK PATTERNS
+// ═══════════════════════════════════════════════════════════════════════════
+bodySize    = math.abs(close - open)
+candleRange = high - low + 0.000001
+lowerWick   = math.min(close, open) - low
+upperWick   = high - math.max(close, open)
+bullEngulf  = close[1]<open[1] and close>open and close>open[1] and open<close[1] and (close-open)>(open[1]-close[1])*0.8
+bearEngulf  = close[1]>open[1] and close<open and close<open[1] and open>close[1] and (open-close)>(close[1]-open[1])*0.8
+pinBarBull  = lowerWick > bodySize*2 and lowerWick > upperWick*2 and candleRange > 0
+pinBarBear  = upperWick > bodySize*2 and upperWick > lowerWick*2 and candleRange > 0
+isDoji      = math.abs(close-open) <= candleRange*0.1 and candleRange > 0
+isHammer    = pinBarBull and close > open
+isShootStar = pinBarBear and close < open
+insideBar   = high < high[1] and low > low[1]
+maruBozu    = bodySize > candleRange * 0.9
+bullMaru    = maruBozu and close > open
+bearMaru    = maruBozu and close < open
+
+currentPatternTxt = bullEngulf ? "BULL ENGULF" : bearEngulf ? "BEAR ENGULF" : isHammer ? "HAMMER" : isShootStar ? "SHOOT STAR" : isDoji ? "DOJI" : bullMaru ? "BULL MARUBZ" : bearMaru ? "BEAR MARUBZ" : insideBar ? "INSIDE BAR" : "NO PATTERN"
+
+currentPatternClr = bullEngulf or isHammer or bullMaru ? color.lime : bearEngulf or isShootStar or bearMaru ? color.red : isDoji or insideBar ? color.orange : color.gray
+
+candlePatternOk     = bullEngulf or pinBarBull or isHammer or bullMaru
+candlePatternOkBear = bearEngulf or pinBarBear or isShootStar or bearMaru
+
+if bullEngulf and showAllLabels and showCandlePat and (isUpTrend or (not na(rangeLow) and close <= rangeLow + pipZone*5))
+    label.new(bar_index, low,  "E↑", style=label.style_label_up,   color=color.new(color.teal,10),   textcolor=color.white, size=size.small)
+if bearEngulf and showAllLabels and showCandlePat and (isDownTrend or (not na(rangeHigh) and close >= rangeHigh - pipZone*5))
+    label.new(bar_index, high, "E↓", style=label.style_label_down, color=color.new(color.maroon,10), textcolor=color.white, size=size.small)
+if pinBarBull and showAllLabels and showCandlePat and (isUpTrend or (not na(rangeLow) and close <= rangeLow + pipZone*5))
+    label.new(bar_index, low,  "P↑", style=label.style_label_up,   color=color.new(color.blue,20),   textcolor=color.white, size=size.small)
+if pinBarBear and showAllLabels and showCandlePat and (isDownTrend or (not na(rangeHigh) and close >= rangeHigh - pipZone*5))
+    label.new(bar_index, high, "P↓", style=label.style_label_down, color=color.new(color.purple,20), textcolor=color.white, size=size.small)
+if isDoji and showAllLabels and showCandlePat
+    label.new(bar_index, high, "D",  style=label.style_label_down, color=color.new(color.gray,20),   textcolor=color.white, size=size.tiny)
+
+// ═══════════════════════════════════════════════════════════════════════════
+// SECTION 14 — INDUCEMENT v2 (Equal H/L + BOS confirmation)
+// ═══════════════════════════════════════════════════════════════════════════
+bearRejection = bearEngulf or (upperWick > bodySize*1.8 and upperWick > lowerWick*2.0)
+bullRejection = bullEngulf or (lowerWick > bodySize*1.8 and lowerWick > upperWick*2.0)
+
+// Improved: sweep of EQUAL highs/lows is the key inducement trigger
+// Bearish: price sweeps equal highs (or any previous high) + rejection + in premium
+// Bullish: price sweeps equal lows  (or any previous low)  + rejection + in discount
+liqSweepBear = not na(prevHigh) and high > prevHigh + pipZone and close < prevHigh
+liqSweepBull = not na(prevLow)  and low  < prevLow  - pipZone and close > prevLow
+
+var int lastBearIndBar = na
+var int lastBullIndBar = na
+bearInducement = showInducement and showAllLabels and inPremium and (liqSweepBear or equalHighs) and bearRejection and (na(lastBearIndBar) or bar_index-lastBearIndBar > length)
+bullInducement = showInducement and showAllLabels and inDiscount and (liqSweepBull or equalLows)  and bullRejection and (na(lastBullIndBar) or bar_index-lastBullIndBar > length)
+
+if bearInducement
+    lastBearIndBar := bar_index
+    label.new(bar_index, high,
+     "⚠ BEAR INDUCEMENT\nTrap → DROP\nPremium | Equal Highs Swept\nWatch for BOS ↓",
+     style=label.style_label_down, color=color.new(color.red,5), textcolor=color.white, size=size.small)
+if bullInducement
+    lastBullIndBar := bar_index
+    label.new(bar_index, low,
+     "⚠ BULL INDUCEMENT\nTrap → RALLY\nDiscount | Equal Lows Swept\nWatch for BOS ↑",
+     style=label.style_label_up, color=color.new(color.green,5), textcolor=color.white, size=size.small)
+
+inducementTxt = bearInducement ? "BEARISH" : bullInducement ? "BULLISH" : "NONE"
+inducementClr = bearInducement ? color.red : bullInducement ? color.lime : color.gray
+
+// ═══════════════════════════════════════════════════════════════════════════
+// SECTION 15 — SCALP SIGNALS
+// ═══════════════════════════════════════════════════════════════════════════
+// ── Entry zone filter — declared here so scalp + main signals both use it ──
+// 0.3 ATR buffer: tighter than v14 (was 0.5) — only fires when truly near edge
+nearSupport    = not na(rangeLow)  and close <= rangeLow  + (atrValue * 0.3)
+nearResistance = not na(rangeHigh) and close >= rangeHigh - (atrValue * 0.3)
+
+// ── SCALP SIGNALS (FIXED v15.1 — tighter conditions to stop SL-only hits) ──
+scalpTickBull = close > open
+ and close[1] < open[1]
+ and close > open[1]
+ and candleBodySMC < atrValue * 0.6
+ and rsiValue >= 35 and rsiValue <= 65
+ and (h4Bull or isUpTrend)
+ and (nearSupport or bullFVGinside)
+ and not adxTrendWeak
+ and volOk
+
+scalpTickBear = close < open
+ and close[1] > open[1]
+ and close < open[1]
+ and candleBodySMC < atrValue * 0.6
+ and rsiValue >= 35 and rsiValue <= 65
+ and (h4Bear or isDownTrend)
+ and (nearResistance or bearFVGinside)
+ and not adxTrendWeak
+ and volOk
+
+scalpSL  = atrValue * 1.0   // Was 0.5 — doubled for safety
+scalpTP1 = atrValue * 1.0
+scalpTP2 = atrValue * 2.0
+scalpTP3 = atrValue * 3.0
+
+if showScalp and showAllLabels and scalpTickBull and tradeAllowed
+    label.new(bar_index, low,
+     "SC ↑ SCALP BUY\nE:   " + str.tostring(close,"#.##") +
+     "\nSL:  " + str.tostring(close - scalpSL, "#.##") +
+     "\nTP1: " + str.tostring(close + scalpTP1,"#.##") +
+     "\nTP2: " + str.tostring(close + scalpTP2,"#.##") +
+     "\nTP3: " + str.tostring(close + scalpTP3,"#.##"),
+     style=label.style_label_up, color=color.new(color.green,20), textcolor=color.white, size=size.tiny)
+
+if showScalp and showAllLabels and scalpTickBear and tradeAllowed
+    label.new(bar_index, high,
+     "SC ↓ SCALP SELL\nE:   " + str.tostring(close,"#.##") +
+     "\nSL:  " + str.tostring(close + scalpSL, "#.##") +
+     "\nTP1: " + str.tostring(close - scalpTP1,"#.##") +
+     "\nTP2: " + str.tostring(close - scalpTP2,"#.##") +
+     "\nTP3: " + str.tostring(close - scalpTP3,"#.##"),
+     style=label.style_label_down, color=color.new(color.maroon,20), textcolor=color.white, size=size.tiny)
+
+// ═══════════════════════════════════════════════════════════════════════════
+// SECTION 16 — CONFLUENCE SCORE 0-10
+// Score:  8-10 = Strong Trade | 5-7 = Possible | 0-4 = WAIT
+// v18.6 — Asia can now earn the session point (fcAsiaScore, default ON).
+// ═══════════════════════════════════════════════════════════════════════════
+sessScorePt = (inLondon or inNewYork or (fcAsiaScore and inAsia)) ? 1 : 0
+
+scoreBuy = math.min(
+ (isUpTrend ? 1 : 0) +
+ (htfBullCount >= 2 ? 2 : htfBullCount == 1 ? 1 : 0) +
+ (bullInducement ? 2 : 0) +
+ (str.contains(lastOBtype,"BULL") ? 1 : 0) +
+ (fvgPresent and bullFVGabove ? 1 : 0) +
+ (rsiValue > 50 and rsiBull ? 1 : 0) +
+ sessScorePt +
+ (inDiscount ? 1 : 0) +
+ (candlePatternOk ? 1 : 0), 10)
+
+scoreSell = math.min(
+ (isDownTrend ? 1 : 0) +
+ (htfBearCount >= 2 ? 2 : htfBearCount == 1 ? 1 : 0) +
+ (bearInducement ? 2 : 0) +
+ (str.contains(lastOBtype,"BEAR") ? 1 : 0) +
+ (fvgPresent and bearFVGbelow ? 1 : 0) +
+ (rsiValue < 50 and rsiBear ? 1 : 0) +
+ sessScorePt +
+ (inPremium ? 1 : 0) +
+ (candlePatternOkBear ? 1 : 0), 10)
+
+scoreBuyTxt  = str.tostring(scoreBuy)  + "/10"
+scoreSellTxt = str.tostring(scoreSell) + "/10"
+scoreBuyClr  = scoreBuy  >= 8 ? color.lime : scoreBuy  >= 5 ? color.yellow : color.red
+scoreSellClr = scoreSell >= 8 ? color.lime : scoreSell >= 5 ? color.yellow : color.red
+
+confVerdict    = scoreBuy >= 8 ? "STRONG BUY" : scoreSell >= 8 ? "STRONG SELL" : scoreBuy >= 5 ? "POSSIBLE BUY" : scoreSell >= 5 ? "POSSIBLE SELL" : "AVOID"
+confVerdictClr = scoreBuy >= 8 ? color.lime   : scoreSell >= 8 ? color.red     : scoreBuy >= 5 ? color.new(color.lime,30) : scoreSell >= 5 ? color.new(color.red,30) : color.gray
+
+scoreAction    = scoreBuy >= 8 or scoreSell >= 8 ? "STRONG TRADE" : scoreBuy >= 5 or scoreSell >= 5 ? "POSSIBLE TRADE" : "WAIT"
+scoreActionClr = scoreBuy >= 8 or scoreSell >= 8 ? color.lime : scoreBuy >= 5 or scoreSell >= 5 ? color.yellow : color.red
+// v18.7 A1 — side-specific verdicts (the SELL row used to display "POSSIBLE BUY")
+buyVerdict     = scoreBuy  >= 8 ? "STRONG BUY"  : scoreBuy  >= 5 ? "POSSIBLE BUY"  : "WEAK — wait"
+buyVerdictClr  = scoreBuy  >= 8 ? color.lime : scoreBuy  >= 5 ? color.new(color.lime,30) : color.gray
+sellVerdict    = scoreSell >= 8 ? "STRONG SELL" : scoreSell >= 5 ? "POSSIBLE SELL" : "WEAK — wait"
+sellVerdictClr = scoreSell >= 8 ? color.red  : scoreSell >= 5 ? color.new(color.red,30)  : color.gray
+
+rrQuality    = rr >= 2.5 ? "EXCELLENT" : rr >= 2.0 ? "GOOD" : "POOR"
+rrQualityClr = rr >= 2.5 ? color.lime  : rr >= 2.0 ? color.yellow : color.red
+
+minFactorsBuy  = (isUpTrend  ? 1:0) + (htfBullAgree ? 1:0) + (rsiBull ? 1:0) + (volOk ? 1:0) + (inDiscount ? 1:0)
+minFactorsSell = (isDownTrend ? 1:0) + (htfBearAgree ? 1:0) + (rsiBear ? 1:0) + (volOk ? 1:0) + (inPremium  ? 1:0)
+minRuleBuy     = minFactorsBuy  >= 3
+minRuleSell    = minFactorsSell >= 3
+minRuleBuyTxt  = (minRuleBuy  ? "GO " : "WAIT ") + str.tostring(minFactorsBuy)  + "/5"
+minRuleSellTxt = (minRuleSell ? "GO " : "WAIT ") + str.tostring(minFactorsSell) + "/5"
+minRuleBuyClr  = minRuleBuy  ? color.lime : color.red
+minRuleSellClr = minRuleSell ? color.lime : color.red
+
+// ═══════════════════════════════════════════════════════════════════════════
+// SECTION 16B — LOCATION GATE (v18.4)
+// Bias = DIRECTION. This = LOCATION. A bearish bias does NOT mean price only
+// goes down — it pulls back to resistance/FVG/OB/pivot/liquidity first, THEN
+// continues. This module forces the signal to wait for that retest.
+// ═══════════════════════════════════════════════════════════════════════════
+// v18.5 — zone tolerance now SHRINKS in HIGH vol (aeZoneMul) instead of ballooning
+lgZoneTol = atrValue * lgZoneAtr * aeZoneMul
+
+// Helpers: is price retesting a level from below-resistance (Up) / above-support (Dn)?
+f_znUp(lvl) => not na(lvl) and high >= lvl - lgZoneTol and close <= lvl + lgZoneTol
+f_znDn(lvl) => not na(lvl) and low  <= lvl + lgZoneTol and close >= lvl - lgZoneTol
+
+// ── v18.4c — TREND CONTINUATION zone ──
+lgEma20     = ta.ema(close, 20)
+trendDayOK  = adxTrendStrong and ((isUpTrend and h1Bull and h4Bull) or (isDownTrend and h1Bear and h4Bear))
+sellZnTrend = lgMarketMode != "RANGE" and isDownTrend and (lgMarketMode == "TREND" or (adxTrendStrong and h1Bear and h4Bear)) and f_znUp(lgEma20)
+buyZnTrend  = lgMarketMode != "RANGE" and isUpTrend  and (lgMarketMode == "TREND" or (adxTrendStrong and h1Bull and h4Bull)) and f_znDn(lgEma20)
+
+// ── SELL zones: structure AT/ABOVE price that sellers defend ──
+sellZnFVG   = not na(lastBearFVGbot) and high >= lastBearFVGbot - lgZoneTol and close <= lastBearFVGtop + lgZoneTol
+sellZnOB    = not na(ssBearOBlow) and high >= ssBearOBlow - lgZoneTol and close <= ssBearOBhigh + lgZoneTol
+sellZnSwing = f_znUp(lastHigh) or f_znUp(prevHigh)
+sellZnPivot = f_znUp(pivotP) or f_znUp(pivotR1) or f_znUp(pivotR2)
+sellZnOther = f_znUp(pdHigh) or f_znUp(rangeHigh) or (f_znUp(equilLevel) and isDownTrend)
+sellSweepLG = sweepRecent and lastSweepType == "BUY-SIDE SWEPT"
+sellZoneNear = sellZnFVG or sellZnOB or sellZnSwing or sellZnPivot or sellZnOther or sellSweepLG or sellZnTrend
+sellZoneTxt  = sellZnFVG ? "FVG" : sellZnOB ? "OB" : sellZnSwing ? "SWING-H" : sellZnPivot ? "PIVOT" : sellSweepLG ? "SWEEP" : sellZnTrend ? "TREND-PB" : sellZnOther ? "LEVEL" : "—"
+
+// ── BUY zones: structure AT/BELOW price that buyers defend ──
+buyZnFVG    = not na(lastBullFVGbot) and low <= lastBullFVGtop + lgZoneTol and close >= lastBullFVGbot - lgZoneTol
+buyZnOB     = not na(ssBullOBlow) and low <= ssBullOBhigh + lgZoneTol and close >= ssBullOBlow - lgZoneTol
+buyZnSwing  = f_znDn(lastLow) or f_znDn(prevLow)
+buyZnPivot  = f_znDn(pivotP) or f_znDn(pivotS1) or f_znDn(pivotS2)
+buyZnOther  = f_znDn(pdLow) or f_znDn(rangeLow) or (f_znDn(equilLevel) and isUpTrend)
+buySweepLG  = sweepRecent and lastSweepType == "SELL-SIDE SWEPT"
+buyZoneNear = buyZnFVG or buyZnOB or buyZnSwing or buyZnPivot or buyZnOther or buySweepLG or buyZnTrend
+buyZoneTxt  = buyZnFVG ? "FVG" : buyZnOB ? "OB" : buyZnSwing ? "SWING-L" : buyZnPivot ? "PIVOT" : buySweepLG ? "SWEEP" : buyZnTrend ? "TREND-PB" : buyZnOther ? "LEVEL" : "—"
+
+// ── FRESH TOUCH window (v18.4d FIX): count bars since price was LAST in the zone ──
+sellTouchAge  = ta.barssince(sellZoneNear)
+buyTouchAge   = ta.barssince(buyZoneNear)
+sellZoneOK    = not na(sellTouchAge) and sellTouchAge <= lgFreshBars
+buyZoneOK     = not na(buyTouchAge)  and buyTouchAge  <= lgFreshBars
+
+// Remember WHICH zone was touched (for dashboard + webhook on the confirm bar)
+var string sellZoneMem = "—"
+var string buyZoneMem  = "—"
+if sellZoneNear
+    sellZoneMem := sellZoneTxt
+if buyZoneNear
+    buyZoneMem := buyZoneTxt
+
+// ── CHASE GUARD: never sell the bottom, never buy the top ──
+// v18.5 — HIGH vol demands a DEEPER pullback (× aeChaseMul) before fading a fast move
+lgPbLo = ta.lowest(low, lgPbLookback)
+lgPbHi = ta.highest(high, lgPbLookback)
+sellChaseOK  = sellZnTrend or lgChaseAtr <= 0.0 or (close - lgPbLo) >= atrValue * lgChaseAtr * aeChaseMul
+buyChaseOK   = buyZnTrend  or lgChaseAtr <= 0.0 or (lgPbHi - close) >= atrValue * lgChaseAtr * aeChaseMul
+
+// ── ENTRY TRIGGER at the zone ──
+lgBarRange   = math.max(high - low, syminfo.mintick)
+// v18.5 FIX — TRUE-WICK rejection, ANCHORED to the zone
+sellRejectC  = close < open and (high - math.max(open, close)) >= lgBarRange * lgWickPct and sellZoneNear
+buyRejectC   = close > open and (math.min(open, close) - low)  >= lgBarRange * lgWickPct and buyZoneNear
+// v18.4d — confirm window: rejection can be 1 OR 2 bars back
+sellConfirmC = (sellRejectC[1] and close < low[1]) or (sellRejectC[2] and close < low[2])
+buyConfirmC  = (buyRejectC[1]  and close > high[1]) or (buyRejectC[2]  and close > high[2])
+sellTrigOK   = lgEntryMode == "Zone touch only" ? true : lgEntryMode == "Rejection candle" ? sellRejectC : sellConfirmC
+buyTrigOK    = lgEntryMode == "Zone touch only" ? true : lgEntryMode == "Rejection candle" ? buyRejectC  : buyConfirmC
+
+// ── COOLDOWN state (updated in main body after f_smartScalp call) ──
+var int lgLastBuyFireBar  = -100000
+var int lgLastSellFireBar = -100000
+lgBuyCooldownOK  = lgCooldownBars <= 0 or (bar_index - lgLastBuyFireBar)  >= lgCooldownBars
+lgSellCooldownOK = lgCooldownBars <= 0 or (bar_index - lgLastSellFireBar) >= lgCooldownBars
+
+// ── FINAL GATES ──
+locBuyOK  = not useLocationGate or (buyZoneOK  and buyChaseOK  and buyTrigOK)
+locSellOK = not useLocationGate or (sellZoneOK and sellChaseOK and sellTrigOK)
+
+// Status strings for dashboard
+locBuyTxt  = not useLocationGate ? "OFF" : locBuyOK ? "PASS @ " + buyZoneMem : not buyZoneOK ? "WAIT RETEST" : not buyChaseOK ? "CHASING" : "WAIT CONFIRM"
+locSellTxt = not useLocationGate ? "OFF" : locSellOK ? "PASS @ " + sellZoneMem : not sellZoneOK ? "WAIT RETEST" : not sellChaseOK ? "CHASING" : "WAIT CONFIRM"
+locBuyClr  = locBuyOK  and useLocationGate ? color.lime : color.gray
+locSellClr = locSellOK and useLocationGate ? color.red  : color.gray
+
+// ═══════════════════════════════════════════════════════════════════════════
+// v18.4g — MANUAL TRADE MONITOR (for hand-trading when the bot/Smart Scalp sleeps)
+// ═══════════════════════════════════════════════════════════════════════════
+// ════════════════════════════════════════════════════════════
+// v18.7 B1 — PULLBACK TRIGGER (backtest-validated 07-11: n=640, validate PF 1.30–1.44)
+// Fires a limit-style signal when price PULLS BACK to real structure WITH the H1 trend.
+// Judged by the council like every signal — no fast lane. Counts toward daily quota.
+// ════════════════════════════════════════════════════════════
+grpPB = "── PULLBACK TRIGGER (v18.7) ──"
+pbEnable   = input.bool(true,  "Enable PULLBACK webhook to bot", group=grpPB, tooltip="Validated on 75 days / 7 assets. Strongest: US100 / SILVER / EURUSD. Marginal: GOLD / BTC — this toggle is per-chart, so it IS the per-asset switch. OFF = display-only rows, no alerts.")
+pbFront    = input.float(0.15, "Entry front-run (× ATR)", step=0.05, minval=0.0,  maxval=0.5, group=grpPB)
+pbSlAtr    = input.float(1.5,  "Stop beyond level (× ATR)", step=0.1,  minval=0.8, maxval=3.0, group=grpPB, tooltip="0.8 FAILED out-of-sample (PF~1.06). 1.5 validated (PF 1.30–1.44). Do not tighten without new evidence.")
+pbRoomAtr  = input.float(0.4,  "Min room to level (× ATR)", step=0.1, minval=0.1, maxval=1.0, group=grpPB, tooltip="Skip arming when price already sits on the level — same rule the backtest used.")
+pbCoolBars = input.int(20,     "Cooldown bars between fires", minval=4, maxval=100, group=grpPB)
+pbMaxHr    = input.int(2,      "Max fires per hour (this chart)", minval=1, maxval=6, group=grpPB, tooltip="v18.8 A3 — damper for the 07-13 13:45 five-symbol volley")
+pbExpiry   = input.int(90,     "ARMED level expiry (bars)", minval=20, maxval=300, group=grpPB, tooltip="v18.8 B3 [PAPER-20260711-US100 stale repost + LIVE vetoes: price 157pts past entry] — armed levels die of old age")
+pbTapMax   = input.float(1.0,  "Max tap distance (× ATR)", step=0.1, minval=0.3, maxval=3.0, group=grpPB, tooltip="v18.8 — if price GAPS through the level (close beyond entry by more than this), disarm instead of firing a stale entry")
+
+// Nearest REAL structure below (longs) / above (shorts): 24-bar swing, PDL/PDH, S1/R1, ORG edge
+pbSwLo = ta.lowest(low, 24)
+pbSwHi = ta.highest(high, 24)
+f_pbBelow(lvl) => not na(lvl) and lvl < close ? lvl : -1.0e12
+f_pbAbove(lvl) => not na(lvl) and lvl > close ? lvl :  1.0e12
+pbLvlBr = math.max(math.max(f_pbBelow(pbSwLo), f_pbBelow(pdLow)),  math.max(f_pbBelow(pivotS1), f_pbBelow(orgLow)))
+pbLvlSr = math.min(math.min(f_pbAbove(pbSwHi), f_pbAbove(pdHigh)), math.min(f_pbAbove(pivotR1), f_pbAbove(orgHigh)))
+pbLvlB  = pbLvlBr < -1.0e11 ? float(na) : pbLvlBr
+pbLvlS  = pbLvlSr >  1.0e11 ? float(na) : pbLvlSr
+pbTpM   = inAsia ? 1.0 : 1.8
+
+// ARM with-trend when there is room; armed levels persist while price travels to them
+var float pbBuyE  = na
+var float pbBuySL = na
+var float pbBuyT1 = na
+var float pbBuyT2 = na
+var float pbSellE  = na
+var float pbSellSL = na
+var float pbSellT1 = na
+var float pbSellT2 = na
+var int   pbLastFire = na
+var int   pbBuyArmBar  = na
+var int   pbSellArmBar = na
+var string pbBuyDeath  = ""
+var string pbSellDeath = ""
+var string pbBuySrc    = ""
+var string pbSellSrc   = ""
+var int   pbFiresHr    = 0
+var int   pbHrKey      = na
+// v18.8 E4 — trend age: bars since the H1 trend flip
+var int h1FlipBar = na
+if h1Bull != h1Bull[1] or h1Bear != h1Bear[1]
+    h1FlipBar := bar_index
+trendAge = na(h1FlipBar) ? 0 : bar_index - h1FlipBar
+// hourly fire counter reset
+_hrK = math.floor(time / 3600000)
+if na(pbHrKey) or _hrK != pbHrKey
+    pbHrKey := _hrK
+    pbFiresHr := 0
+
+if h1Bull and isUpTrend and not na(pbLvlB) and (close - (pbLvlB + pbFront * atrValue)) >= pbRoomAtr * atrValue
+    pbBuyE  := pbLvlB + pbFront * atrValue
+    pbBuySL := pbLvlB - pbSlAtr * atrValue
+    pbBuyT1 := pbBuyE + pbTpM * atrValue
+    pbBuyT2 := pbBuyE + pbTpM * 1.8 * atrValue
+    pbBuyArmBar := bar_index
+    pbBuyDeath  := ""
+    pbBuySrc    := pbLvlB == pbSwLo ? "SWING24" : pbLvlB == pdLow ? "PDL" : pbLvlB == pivotS1 ? "S1" : "ORG"
+// v18.8 B3 — death paths (E3: every EXPIRED has a reason)
+if not (h1Bull and isUpTrend) and not na(pbBuyE)
+    pbBuyE := na
+    pbBuyDeath := "TREND FLIP"
+if not na(pbBuyE) and not na(pbBuyArmBar) and bar_index - pbBuyArmBar > pbExpiry
+    pbBuyE := na
+    pbBuyDeath := "EXPIRED " + str.tostring(pbExpiry) + "b"
+if not na(pbBuyE) and close < pbBuyE - pbTapMax * atrValue
+    pbBuyE := na
+    pbBuyDeath := "GAPPED THRU"
+
+if h1Bear and isDownTrend and not na(pbLvlS) and ((pbLvlS - pbFront * atrValue) - close) >= pbRoomAtr * atrValue
+    pbSellE  := pbLvlS - pbFront * atrValue
+    pbSellSL := pbLvlS + pbSlAtr * atrValue
+    pbSellT1 := pbSellE - pbTpM * atrValue
+    pbSellT2 := pbSellE - pbTpM * 1.8 * atrValue
+    pbSellArmBar := bar_index
+    pbSellDeath  := ""
+    pbSellSrc    := pbLvlS == pbSwHi ? "SWING24" : pbLvlS == pdHigh ? "PDH" : pbLvlS == pivotR1 ? "R1" : "ORG"
+if not (h1Bear and isDownTrend) and not na(pbSellE)
+    pbSellE := na
+    pbSellDeath := "TREND FLIP"
+if not na(pbSellE) and not na(pbSellArmBar) and bar_index - pbSellArmBar > pbExpiry
+    pbSellE := na
+    pbSellDeath := "EXPIRED " + str.tostring(pbExpiry) + "b"
+if not na(pbSellE) and close > pbSellE + pbTapMax * atrValue
+    pbSellE := na
+    pbSellDeath := "GAPPED THRU"
+
+// v18.8 token-diet: shared payload tail (was duplicated into 4 alert lines)
+f_p(x) => str.tostring(x, "#.####")
+f_p2(x) => str.tostring(x, "#.##")
+_pbSt(e, d) => not pbEnable ? "OFF" : na(e) ? (d != "" ? "✝ " + d : "no setup") : "ARMED — waiting tap"
+_pbStC(e, d) => not pbEnable ? color.gray : na(e) ? (d != "" ? color.orange : color.gray) : color.orange
+pbHd = '{"system":"BSv18","type":"PULLBACK","signal":"'
+v88T = ',"pine_ver":"18.9","payload_schema":2,"fired_at":' + str.tostring(timenow) + ',"trend_age":' + str.tostring(trendAge)
+distIdeal = not na(pbBuyE) or not na(pbSellE) ? math.round(math.abs(close - (not na(pbBuyE) ? pbBuyE : pbSellE)) / atrValue * 100) / 100 : -1
+pbCoolOK  = na(pbLastFire) or (bar_index - pbLastFire) >= pbCoolBars
+pbHtfAln  = (isUpTrend and h1Bull and h4Bull) or (isDownTrend and h1Bear and h4Bear)
+pbFireB   = FEATURE_PULLBACK and pbEnable and ssEnable and tradeAllowed and pbCoolOK and pbFiresHr < pbMaxHr and not na(pbBuyE)  and low  <= pbBuyE  and barstate.isconfirmed
+pbFireS   = FEATURE_PULLBACK and pbEnable and ssEnable and tradeAllowed and pbCoolOK and pbFiresHr < pbMaxHr and not na(pbSellE) and high >= pbSellE and barstate.isconfirmed
+
+if pbFireB
+    pbRRb  = math.abs(pbBuyE - pbBuySL) > 0 ? (pbBuyT1 - pbBuyE) / (pbBuyE - pbBuySL) : 0.0
+    pbIdB  = "PB-BUY-" + str.format_time(time, "yyyyMMddHHmmss", "UTC")
+    alert(pbHd + 'BUY","direction":"BUY","signal_id":"' + pbIdB + '","symbol":"' + syminfo.tickerid + '","tf":"' + timeframe.period + '","entry":' + f_p(pbBuyE) + ',"sl":' + f_p(pbBuySL) + ',"tp":' + f_p(pbBuyT1) + ',"tp1":' + f_p(pbBuyT1) + ',"tp2":' + f_p(pbBuyT2) + ',"rr":' + f_p2(pbRRb) + ',"grade":"A","trend":"UP","htf_align":' + str.tostring(pbHtfAln) + ',"session":"' + sessionTxt + '","news_window":' + (inNewsWindow ? "true" : "false") + ',"vwap_side":"' + vwapSide + '","rr2":' + f_p2((pbBuyT2 - pbBuyE) / (pbBuyE - pbBuySL)) + ',"level_src":"' + pbBuySrc + '"' + v88T + '}', alert.freq_once_per_bar_close)
+    tradesToday := tradesToday + 1
+    pbLastFire  := bar_index
+    pbFiresHr   := pbFiresHr + 1
+    pbBuyE      := na
+
+if pbFireS
+    pbRRs  = math.abs(pbSellE - pbSellSL) > 0 ? (pbSellE - pbSellT1) / (pbSellSL - pbSellE) : 0.0
+    pbIdS  = "PB-SELL-" + str.format_time(time, "yyyyMMddHHmmss", "UTC")
+    alert(pbHd + 'SELL","direction":"SELL","signal_id":"' + pbIdS + '","symbol":"' + syminfo.tickerid + '","tf":"' + timeframe.period + '","entry":' + f_p(pbSellE) + ',"sl":' + f_p(pbSellSL) + ',"tp":' + f_p(pbSellT1) + ',"tp1":' + f_p(pbSellT1) + ',"tp2":' + f_p(pbSellT2) + ',"rr":' + f_p2(pbRRs) + ',"grade":"A","trend":"DOWN","htf_align":' + str.tostring(pbHtfAln) + ',"session":"' + sessionTxt + '","news_window":' + (inNewsWindow ? "true" : "false") + ',"vwap_side":"' + vwapSide + '","rr2":' + f_p2((pbSellE - pbSellT2) / (pbSellSL - pbSellE)) + ',"level_src":"' + pbSellSrc + '"' + v88T + '}', alert.freq_once_per_bar_close)
+    tradesToday := tradesToday + 1
+    pbLastFire  := bar_index
+    pbFiresHr   := pbFiresHr + 1
+    pbSellE     := na
+
+grpMan = "── MANUAL MONITOR (v18.4g) ──"
+showManual   = input.bool(true,  "Show Manual Trade Monitor panel", group=grpMan, tooltip="A panel that gives you entry/SL/TP to trade BY HAND when a gate passes but the bot didn't fire. Pure information.")
+manAlertOn   = input.bool(false, "Send MANUAL alert when a gate passes (not to bot)", group=grpMan, tooltip="OFF by default. ON = you get a separate alert the moment a gate passes so you can place a manual order. This is SEPARATE from the bot webhook — your bot is unaffected.")
+manRiskAtr   = input.float(1.5,  "Manual ATR stop (× ATR)", step=0.1, minval=0.5, maxval=4.0, group=grpMan)
+manMinSlAtr  = input.float(1.0,  "Manual MIN stop distance (× ATR)", step=0.1, minval=0.3, maxval=3.0, group=grpMan, tooltip="v18.7 A3 — floors the STRUCTURAL stop before the method comparison. The old zone-edge+0.3ATR stop produced fantasy R:R (live 1:29 / 1:86) and always won the comparison BECAUSE it was broken-tight. Evidence: Truth Layer + 640-trade backtest (SL 0.8×ATR failed validation).")
+manPos       = input.string("middle_left", "Manual Monitor position", options=["top_left","top_center","top_right","middle_left","middle_center","middle_right","bottom_left","bottom_center","bottom_right"], group=grpMan, tooltip="v18.5 — the panel is now explicitly deleted and re-created on every update, so this dropdown ALWAYS takes effect immediately. All 9 positions available.")
+
+// Which direction has a live zone right now (prefer the one whose gate passed)
+manDir   = locSellOK ? "SELL" : locBuyOK ? "BUY" : sellZoneNear ? "SELL" : buyZoneNear ? "BUY" : "NONE"
+manIsBuy = manDir == "BUY"
+manFB    = useFillBuffer ? atrValue * tpBufAtr : 0.0
+manSB    = useFillBuffer ? atrValue * slBufAtr : 0.0
+
+// Entries: market = now; pending = the zone edge to wait for
+manZoneEdge = manIsBuy ? (buyZnOB and not na(ssBullOBhigh) ? ssBullOBhigh : buyZnFVG and not na(lastBullFVGtop) ? lastBullFVGtop : not na(lastLow) ? lastLow : na) : (sellZnOB and not na(ssBearOBlow) ? ssBearOBlow : sellZnFVG and not na(lastBearFVGbot) ? lastBearFVGbot : not na(lastHigh) ? lastHigh : na)
+manMktE  = close
+manPendE = not na(manZoneEdge) ? manZoneEdge : close
+
+// SL/TP method A = ATR-based ; method B = structure-based (zone + pivot/swing target)
+manAtrSL  = manIsBuy ? manMktE - atrValue * manRiskAtr - manSB : manMktE + atrValue * manRiskAtr + manSB
+manAtrTP1 = manIsBuy ? manMktE + atrValue * manRiskAtr * 1.5 - manFB : manMktE - atrValue * manRiskAtr * 1.5 + manFB
+manAtrTP2 = manIsBuy ? manMktE + atrValue * manRiskAtr * 3.0 - manFB : manMktE - atrValue * manRiskAtr * 3.0 + manFB
+manStrSLraw = manIsBuy ? (not na(manZoneEdge) ? manZoneEdge : na) : (not na(manZoneEdge) ? manZoneEdge : na)
+manStrSL  = not na(manStrSLraw) ? (manIsBuy ? manStrSLraw - atrValue*0.3 - manSB : manStrSLraw + atrValue*0.3 + manSB) : manAtrSL
+// v18.7 A3 — FLOOR the structural stop BEFORE the R:R comparison (fantasy-R:R fix)
+manStrSL := manIsBuy ? math.min(manStrSL, manMktE - atrValue * manMinSlAtr) : math.max(manStrSL, manMktE + atrValue * manMinSlAtr)
+manStrTP1 = manIsBuy ? (not na(pivotR1) and pivotR1>manMktE ? pivotR1 - manFB : manAtrTP1) : (not na(pivotS1) and pivotS1<manMktE ? pivotS1 + manFB : manAtrTP1)
+manStrTP2 = manIsBuy ? (not na(pivotR2) and pivotR2>manMktE ? pivotR2 - manFB : manAtrTP2) : (not na(pivotS2) and pivotS2<manMktE ? pivotS2 + manFB : manAtrTP2)
+
+// Pick whichever method gives the better R:R (TP2 vs SL distance)
+manAtrRR = math.abs(manMktE-manAtrSL)>0 ? math.abs(manAtrTP2-manMktE)/math.abs(manMktE-manAtrSL) : 0.0
+manStrRR = math.abs(manMktE-manStrSL)>0 ? math.abs(manStrTP2-manMktE)/math.abs(manMktE-manStrSL) : 0.0
+manUseStr = manStrRR >= manAtrRR
+manSL  = manUseStr ? manStrSL  : manAtrSL
+manTP1 = manUseStr ? manStrTP1 : manAtrTP1
+manTP2 = manUseStr ? manStrTP2 : manAtrTP2
+manRR  = math.round((manUseStr ? manStrRR : manAtrRR) * 10) / 10
+manMethod = manUseStr ? "structure" : "ATR"
+
+// Confirmation status the user judges by eye (state 3: show all so you choose)
+manStatus = manDir == "NONE" ? "no zone" : (manIsBuy ? (buyTrigOK ? "CONFIRMED" : buyRejectC ? "REJECTION" : "ZONE TOUCH") : (sellTrigOK ? "CONFIRMED" : sellRejectC ? "REJECTION" : "ZONE TOUCH"))
+manStatusClr = manStatus == "CONFIRMED" ? color.lime : manStatus == "REJECTION" ? color.orange : manStatus == "ZONE TOUCH" ? color.yellow : color.gray
+manGatePass = locBuyOK or locSellOK
+
+// Optional manual alert (separate from bot)
+if manAlertOn and manGatePass and barstate.isconfirmed
+    alert('{"system":"BSv18","type":"MANUAL_GATE","dir":"' + manDir + '","status":"' + manStatus + '","mkt_entry":' + str.tostring(manMktE,"#.####") + ',"pending_entry":' + str.tostring(manPendE,"#.####") + ',"sl":' + str.tostring(manSL,"#.####") + ',"tp1":' + str.tostring(manTP1,"#.####") + ',"tp2":' + str.tostring(manTP2,"#.####") + ',"rr":' + str.tostring(manRR,"#.#") + ',"method":"' + manMethod + '"}', alert.freq_once_per_bar_close)
+
+
+// ═══════════════════════════════════════════════════════════════════════════
+// SECTION 17 — ENTRY CONDITIONS + SIGNAL STATE
+// ═══════════════════════════════════════════════════════════════════════════
+buyCondition  = isUpTrend
+ and htfBullAgree
+ and nearSupport
+ and rsiBull
+ and volOk
+ and sessionTrade
+ and spreadOk
+ and not adxTrendWeak
+
+ and tradeAllowed
+ and dxyBullConfirm
+
+sellCondition = isDownTrend
+ and htfBearAgree
+ and nearResistance
+ and rsiBear
+ and volOk
+ and sessionTrade
+ and spreadOk
+ and not adxTrendWeak
+
+ and tradeAllowed
+ and dxySellConfirm
+
+// ── Trade counter (v18.5 FIX) ──
+// Counts REAL bot fires only — see "if ssFireBotB or ssFireBotS" after f_smartScalp().
+
+var float  sigEntry   = na
+var float  sigMicroSL = na
+var float  sigMicroT1 = na
+var float  sigMicroT2 = na
+var float  sigSwingTP = na
+var float  sigSwingSL = na
+var float  sigLots    = na
+var string sigDir     = "NONE"
+var int    sigBar     = na
+var bool   sigActive  = false
+var int    sigScore   = 0
+
+barsElapsed   = not na(sigBar) ? bar_index - sigBar : 9999
+signalExpired = barsElapsed > 20
+trendFlipped  = (sigDir == "BUY" and isDownTrend) or (sigDir == "SELL" and isUpTrend)
+slHit = false
+if not na(sigMicroSL) and not na(sigEntry)
+    if sigDir == "BUY"  and close < sigMicroSL
+        slHit := true
+    if sigDir == "SELL" and close > sigMicroSL
+        slHit := true
+
+if trendFlipped or signalExpired or slHit
+    sigEntry   := na
+    sigMicroSL := na
+    sigMicroT1 := na
+    sigMicroT2 := na
+    sigSwingTP := na
+    sigSwingSL := na
+    sigLots    := na
+    sigDir     := "NONE"
+    sigBar     := na
+    sigActive  := false
+    sigScore   := 0
+
+if buyCondition
+    entry   = close
+    sl      = math.max(lastLow - pipZone, entry - atrSL)
+    risk    = math.abs(entry - sl)
+    tp1     = entry + risk
+    tp2     = entry + risk * rr
+    swingTP = entry + swingTarget
+    swingSL = entry - swingStop
+    swingR  = math.round(swingTarget / swingStop * 10) / 10
+    lotSize = risk > 0.001 ? math.round((accountSize * riskPct / 100) / risk * 100) / 100 : 0.0
+    if tp2 > entry and sl < entry and swingTP > entry and swingSL < entry
+        sigEntry   := entry
+        sigMicroSL := sl
+        sigMicroT1 := tp1
+        sigMicroT2 := tp2
+        sigSwingTP := swingTP
+        sigSwingSL := swingSL
+        sigLots    := lotSize
+        sigDir     := "BUY"
+        sigBar     := bar_index
+        sigActive  := true
+        sigScore   := scoreBuy
+        label.new(bar_index, low,
+         "MICRO BUY\nE:    " + str.tostring(entry,"#.##") + "\nSL:   " + str.tostring(sl,"#.##") +
+         "\nTP1:  " + str.tostring(tp1,"#.##") + "\nTP2:  " + str.tostring(tp2,"#.##") +
+         "\nLots: " + str.tostring(lotSize,"#.##") + "\nScore:" + str.tostring(scoreBuy) + "/10",
+         style=label.style_label_up, color=color.new(color.green,5), textcolor=color.white, size=size.small)
+        label.new(bar_index, low - (atrValue * 1.5),
+         "SWING BUY\nE:   " + str.tostring(entry,"#.##") + "\nSL:  " + str.tostring(swingSL,"#.##") +
+         "\nTP:  " + str.tostring(swingTP,"#.##") + "\nR:R  1:" + str.tostring(swingR,"#.#"),
+         style=label.style_label_up, color=color.new(color.blue,5), textcolor=color.white, size=size.small)
+
+if sellCondition
+    entry   = close
+    sl      = math.min(lastHigh + pipZone, entry + atrSL)
+    risk    = math.abs(sl - entry)
+    tp1     = entry - risk
+    tp2     = entry - risk * rr
+    swingTP = entry - swingTarget
+    swingSL = entry + swingStop
+    swingR  = math.round(swingTarget / swingStop * 10) / 10
+    lotSize = risk > 0.001 ? math.round((accountSize * riskPct / 100) / risk * 100) / 100 : 0.0
+    if tp2 < entry and sl > entry and swingTP < entry and swingSL > entry
+        sigEntry   := entry
+        sigMicroSL := sl
+        sigMicroT1 := tp1
+        sigMicroT2 := tp2
+        sigSwingTP := swingTP
+        sigSwingSL := swingSL
+        sigLots    := lotSize
+        sigDir     := "SELL"
+        sigBar     := bar_index
+        sigActive  := true
+        sigScore   := scoreSell
+        label.new(bar_index, high,
+         "MICRO SELL\nE:    " + str.tostring(entry,"#.##") + "\nSL:   " + str.tostring(sl,"#.##") +
+         "\nTP1:  " + str.tostring(tp1,"#.##") + "\nTP2:  " + str.tostring(tp2,"#.##") +
+         "\nLots: " + str.tostring(lotSize,"#.##") + "\nScore:" + str.tostring(scoreSell) + "/10",
+         style=label.style_label_down, color=color.new(color.red,5), textcolor=color.white, size=size.small)
+        label.new(bar_index, high + (atrValue * 1.5),
+         "SWING SELL\nE:   " + str.tostring(entry,"#.##") + "\nSL:  " + str.tostring(swingSL,"#.##") +
+         "\nTP:  " + str.tostring(swingTP,"#.##") + "\nR:R  1:" + str.tostring(swingR,"#.#"),
+         style=label.style_label_down, color=color.new(color.orange,5), textcolor=color.white, size=size.small)
+
+// ═══════════════════════════════════════════════════════════════════════════
+// SECTION 18 — CHART ELEMENTS (EMAs, candle color, dots, pivot lines)
+// ═══════════════════════════════════════════════════════════════════════════
+ma20 = ta.ema(close, 20)
+ma50 = ta.ema(close, 50)
+plot(ma20, "EMA 20", color=isUpTrend ? color.green  : color.red,    linewidth=2)
+plot(ma50, "EMA 50", color=isUpTrend ? color.lime   : color.maroon, linewidth=1)
+barcolor(isUpTrend ? color.green : isDownTrend ? color.red : color.gray)
+plotshape(not na(highSwing), "Swing High", shape.triangledown, location.abovebar, color.new(color.red,20),   size=size.tiny)
+plotshape(not na(lowSwing),  "Swing Low",  shape.triangleup,   location.belowbar, color.new(color.green,20), size=size.tiny)
+
+var line  pvtLine = na
+var line  r1Line  = na
+var line  r2Line  = na
+var line  r3Line  = na
+var line  s1Line  = na
+var line  s2Line  = na
+var line  s3Line  = na
+var label pvtLbl  = na
+var label r1Lbl   = na
+var label r2Lbl   = na
+var label r3Lbl   = na
+var label s1Lbl   = na
+var label s2Lbl   = na
+var label s3Lbl   = na
+
+if showPivot and barstate.islast
+    line.delete(pvtLine)
+    line.delete(r1Line)
+    line.delete(r2Line)
+    line.delete(r3Line)
+    line.delete(s1Line)
+    line.delete(s2Line)
+    line.delete(s3Line)
+    pvtLine := line.new(bar_index-50, pivotP,  bar_index+30, pivotP,  color=color.new(color.white,20), width=2, style=line.style_dashed, extend=extend.right)
+    r1Line  := line.new(bar_index-50, pivotR1, bar_index+30, pivotR1, color=color.new(color.red,20),   width=1, style=line.style_dotted, extend=extend.right)
+    r2Line  := line.new(bar_index-50, pivotR2, bar_index+30, pivotR2, color=color.new(color.red,30),   width=1, style=line.style_dotted, extend=extend.right)
+    r3Line  := line.new(bar_index-50, pivotR3, bar_index+30, pivotR3, color=color.new(color.red,40),   width=1, style=line.style_dotted, extend=extend.right)
+    s1Line  := line.new(bar_index-50, pivotS1, bar_index+30, pivotS1, color=color.new(color.green,20), width=1, style=line.style_dotted, extend=extend.right)
+    s2Line  := line.new(bar_index-50, pivotS2, bar_index+30, pivotS2, color=color.new(color.green,30), width=1, style=line.style_dotted, extend=extend.right)
+    s3Line  := line.new(bar_index-50, pivotS3, bar_index+30, pivotS3, color=color.new(color.green,40), width=1, style=line.style_dotted, extend=extend.right)
+    label.delete(pvtLbl)
+    label.delete(r1Lbl)
+    label.delete(r2Lbl)
+    label.delete(r3Lbl)
+    label.delete(s1Lbl)
+    label.delete(s2Lbl)
+    label.delete(s3Lbl)
+    pvtLbl := label.new(bar_index+2, pivotP,  "PP " + str.tostring(pivotP, "#.##"), style=label.style_label_left, color=color.new(color.white,30),  textcolor=color.white, size=size.tiny)
+    r1Lbl  := label.new(bar_index+2, pivotR1, "R1 " + str.tostring(pivotR1,"#.##"), style=label.style_label_left, color=color.new(color.red,30),    textcolor=color.white, size=size.tiny)
+    r2Lbl  := label.new(bar_index+2, pivotR2, "R2 " + str.tostring(pivotR2,"#.##"), style=label.style_label_left, color=color.new(color.red,40),    textcolor=color.white, size=size.tiny)
+    r3Lbl  := label.new(bar_index+2, pivotR3, "R3 " + str.tostring(pivotR3,"#.##"), style=label.style_label_left, color=color.new(color.red,50),    textcolor=color.white, size=size.tiny)
+    s1Lbl  := label.new(bar_index+2, pivotS1, "S1 " + str.tostring(pivotS1,"#.##"), style=label.style_label_left, color=color.new(color.green,30),  textcolor=color.white, size=size.tiny)
+    s2Lbl  := label.new(bar_index+2, pivotS2, "S2 " + str.tostring(pivotS2,"#.##"), style=label.style_label_left, color=color.new(color.green,40),  textcolor=color.white, size=size.tiny)
+    s3Lbl  := label.new(bar_index+2, pivotS3, "S3 " + str.tostring(pivotS3,"#.##"), style=label.style_label_left, color=color.new(color.green,50),  textcolor=color.white, size=size.tiny)
+
+// ═══════════════════════════════════════════════════════════════════════════
+// SECTION 19 — PENDING ORDER LEVELS (v18 — STRUCTURAL SESSION BRAIN)
+// ═══════════════════════════════════════════════════════════════════════════
+
+// ── Session high/low tracking ──
+var float asiaH   = na
+var float asiaL   = na
+var float lonH    = na
+var float lonL    = na
+var float nyH     = na
+var float nyL     = na
+var bool  prvAsia = false
+var bool  prvLon  = false
+var bool  prvNY   = false
+
+asiaH := inAsia    and not prvAsia ? high : inAsia    ? math.max(nz(asiaH, high), high) : asiaH
+asiaL := inAsia    and not prvAsia ? low  : inAsia    ? math.min(nz(asiaL, low),  low)  : asiaL
+lonH  := inLondon  and not prvLon  ? high : inLondon  ? math.max(nz(lonH,  high), high) : lonH
+lonL  := inLondon  and not prvLon  ? low  : inLondon  ? math.min(nz(lonL,  low),  low)  : lonL
+nyH   := inNewYork and not prvNY   ? high : inNewYork ? math.max(nz(nyH,   high), high) : nyH
+nyL   := inNewYork and not prvNY   ? low  : inNewYork ? math.min(nz(nyL,   low),  low)  : nyL
+prvAsia := inAsia
+prvLon  := inLondon
+prvNY   := inNewYork
+
+// ── NY Close (yesterday's daily close) ──
+// v18.9 review — was its own request.security with close[1]+lookahead_OFF, the
+// documented mixed anti-pattern: correct on realtime bars but one day stale on
+// historical bars, so the value rewrote on every reload/replay. dClose2
+// (Section 8 pivots) is the identical daily close[1] request made with the
+// safe confirmed-[1]+lookahead_on pattern — reuse it. One security call freed.
+nyCloseY = dClose2
+
+// ── Oil spike (war-news risk-off proxy) ──
+oilClose  = request.security("TVC:USOIL", "60", close, lookahead=barmerge.lookahead_off)
+oilClose1 = request.security("TVC:USOIL", "60", close[1], lookahead=barmerge.lookahead_off)
+oilSpike  = not na(oilClose) and not na(oilClose1) and oilClose1 > 0 and ((oilClose - oilClose1) / oilClose1) * 100 > 2.0
+oilTxt    = oilSpike ? "SPIKE ↑ risk-off" : "calm"
+oilClr    = oilSpike ? color.orange : color.gray
+
+// ── ATR volatility expansion ──
+// v18.9 diet — reuses atrAvg (identical ta.sma(atrValue,50) already computed in Section 5)
+atrExpand   = not na(atrAvg) and atrValue > atrAvg * 1.2
+atrExpTxt   = atrExpand ? "EXPAND ↑" : "normal"
+atrExpClr   = atrExpand ? #ffaa00 : color.gray
+
+// ── Session range % (how far price moved inside current session) ──
+sessHi  = inLondon ? lonH : inNewYork ? nyH : asiaH
+sessLo  = inLondon ? lonL : inNewYork ? nyL : asiaL
+sessRng = not na(sessHi) and not na(sessLo) ? sessHi - sessLo : na
+sessPct = not na(sessRng) and sessRng > 0 and not na(close) ? math.round(((close - sessLo) / sessRng) * 100) : na
+
+// ── Pending level source: v18.4g — prefers the GATE'S OWN zone edge ──
+pendHiGate = sellZoneNear ? (not na(ssBearOBhigh) and sellZnOB ? ssBearOBhigh : not na(lastBearFVGtop) and sellZnFVG ? lastBearFVGtop : not na(lastHigh) ? lastHigh : na) : na
+pendLoGate = buyZoneNear  ? (not na(ssBullOBlow)  and buyZnOB  ? ssBullOBlow  : not na(lastBullFVGbot) and buyZnFVG ? lastBullFVGbot : not na(lastLow)  ? lastLow  : na) : na
+pendHiSess = inLondon ? asiaH : inNewYork ? lonH : not na(nyH) ? nyH : pdHigh
+pendLoSess = inLondon ? asiaL : inNewYork ? lonL : not na(nyL) ? nyL : pdLow
+pendHiSrc = pendSrcMode == "Session range" ? pendHiSess : pendSrcMode == "Gate zone (FVG/OB/swing)" ? pendHiGate : (not na(pendHiGate) ? pendHiGate : pendHiSess)
+pendLoSrc = pendSrcMode == "Session range" ? pendLoSess : pendSrcMode == "Gate zone (FVG/OB/swing)" ? pendLoGate : (not na(pendLoGate) ? pendLoGate : pendLoSess)
+// v18.8 A4 — CROSSED-ANCHOR GUARD  [Evidence: LIVE-20260718-GOLD — bear zone below
+// bull zone made pendRange NEGATIVE -> SELL TPs printed ABOVE entry (E 3983.45 TP1 3987.03).
+// Also degenerate guard: |range| < 1 ATR -> ladder math is noise. Invalid -> all levels na.]
+// v18.9/v6 — refined guard: RAW anchors survive for the STOP-ORDER triggers
+// (a tight forming range is a breakout order's BEST setup — never blank those);
+// only the LMT ladder blanks, and the title now shows forming PROGRESS.
+pendHiRaw = pendHiSrc
+pendLoRaw = pendLoSrc
+pendRngA  = not na(pendHiSrc) and not na(pendLoSrc) and atrValue > 0 ? (pendHiSrc - pendLoSrc) / atrValue : na
+pendInvalid  = not na(pendRngA) and pendRngA < 1.0
+if pendInvalid
+    pendHiSrc := na
+    pendLoSrc := na
+// v18.8 A2 — BROKEN-RANGE FLAG: price escaped the anchor range -> that side's limit is dead
+pendBrokeUp = FEATURE_RANGE_BROKEN and not na(pendHiSrc) and close > pendHiSrc
+pendBrokeDn = FEATURE_RANGE_BROKEN and not na(pendLoSrc) and close < pendLoSrc
+
+// ═══════════════════════════════════════════════════════════════════════════
+// SECTION 7c — v18.3 NY TRAP PROTOCOL CORE LOGIC
+// ═══════════════════════════════════════════════════════════════════════════
+
+// ─── Instrument classification: metals/FX/indices/crypto ────────────────────
+isMetalsOrFX = effectiveMarket == "Gold" or effectiveMarket == "Silver" or effectiveMarket == "Forex EURUSD" or effectiveMarket == "Forex USDJPY" or effectiveMarket == "DXY"
+isIndex      = effectiveMarket == "US30 Dow" or effectiveMarket == "NAS100"
+isCrypto     = effectiveMarket == "BTC" or effectiveMarket == "ETH" or effectiveMarket == "XRP"
+
+// ─── (A) NY Regime classifier ───────────────────────────────────────────────
+nyRegime    = inAnyNYKz and isMetalsOrFX ? "TRAP"   : inAnyNYKz and isIndex ? "TREND"  : inAnyNYKz and isCrypto ? "TRAP"   : "NEUTRAL"
+nyRegimeClr = nyRegime == "TRAP" ? color.fuchsia : nyRegime == "TREND" ? color.aqua : color.gray
+
+// ─── (B) AMD trap detector ──────────────────────────────────────────────────
+barRange       = high - low
+barRangeAvg20  = ta.sma(barRange, 20)
+isBigCandle    = not na(barRangeAvg20) and barRangeAvg20 > 0 and barRange >= barRangeAvg20 * trapVolMult
+var float lonRngLast = na
+if not inLondon and prvLon
+    lonRngLast := nz(lonH, high) - nz(lonL, low)
+lonRngAvg5  = ta.sma(lonRngLast, 5)
+lonWasTight = not na(lonRngLast) and not na(lonRngAvg5) and lonRngAvg5 > 0 and lonRngLast < lonRngAvg5 * 0.8
+brokeAbove  = not na(lonH) and high > lonH
+brokeBelow  = not na(lonL) and low  < lonL
+trapFiredUp   = inAnyNYKz and nyRegime == "TRAP" and isBigCandle and lonWasTight and brokeAbove
+trapFiredDown = inAnyNYKz and nyRegime == "TRAP" and isBigCandle and lonWasTight and brokeBelow
+trapBias     = trapFiredUp ? "BEARISH-REV" : trapFiredDown ? "BULLISH-REV" : "—"
+trapBiasClr  = trapFiredUp ? color.red : trapFiredDown ? color.lime : color.gray
+trapDetail   = trapFiredUp ? "London H swept on big candle — expect reversal" : trapFiredDown ? "London L swept on big candle — expect reversal" : inAnyNYKz and nyRegime == "TRAP" ? (lonWasTight ? "Watching London range for sweep" : "London not tight — trap pattern unlikely") : "—"
+
+// ─── (C) DXY Volatility Squelch ─────────────────────────────────────────────
+dxyM1High = request.security("TVC:DXY", "1", high, lookahead=barmerge.lookahead_off)
+dxyM1Low  = request.security("TVC:DXY", "1", low,  lookahead=barmerge.lookahead_off)
+dxyM1Close= request.security("TVC:DXY", "1", close,lookahead=barmerge.lookahead_off)
+dxyM1Rng  = not na(dxyM1High) and not na(dxyM1Low) ? dxyM1High - dxyM1Low : na
+dxyM1Pct  = not na(dxyM1Rng) and not na(dxyM1Close) and dxyM1Close > 0 ? (dxyM1Rng / dxyM1Close) * 100 : na
+var int squelchUntil = 0
+dxyChaos  = useDXYSquelch and not na(dxyM1Pct) and dxyM1Pct >= dxySquelchPct
+if dxyChaos
+    squelchUntil := time + dxySquelchSecs * 1000
+dxySquelched = time < squelchUntil
+dxySqRemain  = dxySquelched ? math.max(0, math.round((squelchUntil - time) / 1000)) : 0
+dxySqTxt     = dxySquelched ? "ACTIVE — " + str.tostring(dxySqRemain) + "s left" : useDXYSquelch ? "armed" : "OFF"
+dxySqClr     = dxySquelched ? color.red : useDXYSquelch ? color.lime : color.gray
+
+// ─── ATR padding for pending entries during killzone ───────────────────────
+atr15      = ta.atr(14)  // chart is typically 15m; if not, this is current TF ATR
+atrPadRaw  = inAnyNYKz and atrPadMultNY > 0 ? atr15 * atrPadMultNY : 0.0
+atrPadCap  = atrPadCapPips * pipZone
+atrPad     = math.min(atrPadRaw, atrPadCap)
+atrPadActive = atrPad > 0
+pendHiPadded = not na(pendHiSrc) ? pendHiSrc + atrPad : na
+pendLoPadded = not na(pendLoSrc) ? pendLoSrc - atrPad : na
+
+// v18.1 — Target source label
+tgtSource = inLondon and not na(asiaH) and not na(asiaL) ? "Asia (FRESH)" : inNewYork and not na(lonH) and not na(lonL) ? "London (FRESH)" : not na(nyH) and not na(nyL) ? "NY yest (STALE)" : "PDH/PDL (STALE)"
+tgtSourceFresh = (inLondon and not na(asiaH) and not na(asiaL)) or (inNewYork and not na(lonH) and not na(lonL))
+tgtSourceClr   = tgtSourceFresh ? color.lime : color.orange
+
+// v18.2.1 — Range-too-tight filter
+pendRange = not na(pendHiSrc) and not na(pendLoSrc) ? pendHiSrc - pendLoSrc : na
+tightAutoThr = effectiveMarket == "Gold" ? 5.0 : effectiveMarket == "Silver" ? 0.20 : effectiveMarket == "Forex EURUSD" ? 0.0030 : effectiveMarket == "Forex USDJPY" ? 0.30 : effectiveMarket == "DXY" ? 0.30 : effectiveMarket == "Oil WTI" ? 0.50 : effectiveMarket == "US30 Dow" ? 30.0 : effectiveMarket == "NAS100" ? 30.0 : effectiveMarket == "BTC" ? 200.0 : effectiveMarket == "ETH" ? 8.0 : effectiveMarket == "XRP" ? 0.015 : 5.0
+tightThreshold = tightAutoPerSym ? tightAutoThr : tightManualPts
+rangeTooTight  = useTightFilter and not na(pendRange) and pendRange < tightThreshold
+rangeOpr       = rangeTooTight ? " < " : " ≥ "
+rangeTightTxt  = not na(pendRange) ? str.tostring(pendRange, "#.####") + rangeOpr + str.tostring(tightThreshold, "#.####") : "no range yet"
+hideEntries    = rangeTooTight and tightAction == "Warn + hide entries"
+redWarn        = rangeTooTight and tightAction == "Warn + red background"
+
+// ── Pending order math (uses session-anchored levels) ──
+pendHiEntrySrc = atrPadActive ? pendHiPadded : pendHiSrc
+pendLoEntrySrc = atrPadActive ? pendLoPadded : pendLoSrc
+pendSellE   = not na(pendHiEntrySrc) ? pendHiEntrySrc - pipZone : na
+pendSellSL  = not na(pendHiSrc)      ? pendHiSrc      + atrSL   : na
+pendSellTP1 = not na(pendHiSrc) and not na(pendLoSrc) ? pendHiSrc - (pendHiSrc-pendLoSrc)*0.5 : na
+pendSellTP2 = not na(pendLoSrc) ? pendLoSrc : na
+pendSellTP3 = not na(pendHiSrc) and not na(pendLoSrc) ? pendLoSrc - (pendHiSrc-pendLoSrc)*0.3 : na
+pendBuyE    = not na(pendLoEntrySrc) ? pendLoEntrySrc + pipZone : na
+pendBuySL   = not na(pendLoSrc)      ? pendLoSrc      - atrSL   : na
+pendBuyTP1  = not na(pendHiSrc) and not na(pendLoSrc) ? pendLoSrc + (pendHiSrc-pendLoSrc)*0.5 : na
+pendBuyTP2  = not na(pendHiSrc) ? pendHiSrc : na
+pendBuyTP3  = not na(pendHiSrc) and not na(pendLoSrc) ? pendHiSrc + (pendHiSrc-pendLoSrc)*0.3 : na
+
+// v18.4g — apply the same FILL BUFFER to the pending box so it matches the bot exactly
+pendTPbuf = useFillBuffer ? atrValue * tpBufAtr : 0.0
+pendSLbuf = useFillBuffer ? atrValue * slBufAtr : 0.0
+pendSellTP1 := not na(pendSellTP1) ? pendSellTP1 + pendTPbuf : na
+pendSellTP2 := not na(pendSellTP2) ? pendSellTP2 + pendTPbuf : na
+pendSellSL  := not na(pendSellSL)  ? pendSellSL  + pendSLbuf : na
+pendBuyTP1  := not na(pendBuyTP1)  ? pendBuyTP1  - pendTPbuf : na
+pendBuyTP2  := not na(pendBuyTP2)  ? pendBuyTP2  - pendTPbuf : na
+pendBuySL   := not na(pendBuySL)   ? pendBuySL   - pendSLbuf : na
+pendRiskS   = not na(pendSellE) and not na(pendSellSL) ? math.abs(pendSellE-pendSellSL) : na
+pendRiskB   = not na(pendBuyE)  and not na(pendBuySL)  ? math.abs(pendBuyE-pendBuySL)   : na
+pendLotsS   = not na(pendRiskS) and pendRiskS>0.001 ? math.round((accountSize*riskPct/100)/pendRiskS*100)/100 : na
+pendLotsB   = not na(pendRiskB) and pendRiskB>0.001 ? math.round((accountSize*riskPct/100)/pendRiskB*100)/100 : na
+distSell    = not na(pendSellE) ? math.round(math.abs(close-pendSellE)*100)/100 : na
+distBuy     = not na(pendBuyE)  ? math.round(math.abs(close-pendBuyE) *100)/100 : na
+pendRRS     = not na(pendSellTP2) and not na(pendSellE) and not na(pendSellSL) and math.abs(pendSellE-pendSellSL)>0.001 ? math.round(math.abs(pendSellTP2-pendSellE)/math.abs(pendSellE-pendSellSL)*10)/10 : na
+pendRRB     = not na(pendBuyTP2)  and not na(pendBuyE)  and not na(pendBuySL)  and math.abs(pendBuyE-pendBuySL)>0.001  ? math.round(math.abs(pendBuyTP2-pendBuyE)/math.abs(pendBuyE-pendBuySL)*10)/10     : na
+
+// ── v18.6 — STOP ORDER (breakout) trigger levels for the Structural Brain ──
+// Momentum framing: BUY STOP arms above the pending high; SELL STOP arms below
+// the pending low. Informational — shows what a break of either edge would mean.
+buyStopE  = not na(pendHiRaw) ? pendHiRaw + pipZone : na
+sellStopE = not na(pendLoRaw) ? pendLoRaw - pipZone : na
+
+// ── Safe string helper (must be at top level, not inside if block) ──
+f_s(v) => not na(v) ? str.tostring(v,"#.##") : "──"
+
+// ═══════════════════════════════════════════════════════════════════════════
+// SMART SCALP v18.6 — SINGLE FUNCTION (moved ABOVE the dashboards so the
+// BOT GATE rows can display the REAL fire-chain verdict from this bar)
+// Bot receives JSON webhook with: entry/sl/tp1/tp2 + grade + 6 veto flags.
+// ═══════════════════════════════════════════════════════════════════════════
+
+f_smartScalp() =>
+    // v18.6 — threshold now from FIRE CONTROL (ssMode kept as payload label only)
+    threshold = fcThreshold
+    scoreOKbuy  = scoreBuy  >= threshold and (not fcRequireDom or scoreBuy  > scoreSell)
+    scoreOKsell = scoreSell >= threshold and (not fcRequireDom or scoreSell > scoreBuy)
+    baseGate = ssEnable and tradeAllowed and sessionTrade
+
+    recentLow10  = ta.lowest(low, 10)
+    recentHigh10 = ta.highest(high, 10)
+
+    // ── BUY SL: collect candidates below close, pick highest (tightest) ──
+    buySLarr = array.new_float()
+    if not na(lastLow)         and (lastLow         - pipZone) < close
+        array.push(buySLarr, lastLow         - pipZone)
+    if not na(prevLow)         and (prevLow         - pipZone) < close
+        array.push(buySLarr, prevLow         - pipZone)
+    if not na(recentLow10)     and (recentLow10     - pipZone) < close
+        array.push(buySLarr, recentLow10     - pipZone)
+    if not na(lastBullFVGbot)  and (lastBullFVGbot  - pipZone) < close
+        array.push(buySLarr, lastBullFVGbot  - pipZone)
+    if not na(ssBullOBlow)     and (ssBullOBlow     - pipZone) < close
+        array.push(buySLarr, ssBullOBlow     - pipZone)
+    if not na(ma50)            and (ma50            - pipZone) < close
+        array.push(buySLarr, ma50            - pipZone)
+    if not na(rangeLow)        and (rangeLow        - pipZone) < close
+        array.push(buySLarr, rangeLow        - pipZone)
+    buySLraw = array.size(buySLarr) > 0 ? array.max(buySLarr) : (close - atrSL)
+    buySLcap = math.max(buySLraw, close - atrValue * ssAtrCap)
+    // v18.6 — ADAPTIVE SL FLOOR default now 0.7 ATR (see aeSLFloorLo tooltip):
+    // survivable at the source, so the v7 widen-ratio guard stops auto-rejecting.
+    buySL    = math.min(buySLcap, close - atrValue * aeSLFloor)
+
+    // ── BUY TP candidates above close ──
+    buyTParr = array.new_float()
+    if not na(pivotR1)        and pivotR1        > close
+        array.push(buyTParr, pivotR1)
+    if not na(pivotR2)        and pivotR2        > close
+        array.push(buyTParr, pivotR2)
+    if not na(pivotR3)        and pivotR3        > close
+        array.push(buyTParr, pivotR3)
+    if not na(lastHigh)       and lastHigh       > close
+        array.push(buyTParr, lastHigh)
+    if not na(prevHigh)       and prevHigh       > close
+        array.push(buyTParr, prevHigh)
+    if not na(recentHigh10)   and recentHigh10   > close
+        array.push(buyTParr, recentHigh10)
+    if not na(lastBearFVGtop) and lastBearFVGtop > close
+        array.push(buyTParr, lastBearFVGtop)
+    if not na(rangeHigh)      and rangeHigh      > close
+        array.push(buyTParr, rangeHigh)
+    if not na(ssBearOBlow)    and ssBearOBlow    > close
+        array.push(buyTParr, ssBearOBlow)
+    if not na(pdHigh)         and pdHigh         > close
+        array.push(buyTParr, pdHigh)
+    array.sort(buyTParr, order.ascending)
+
+    buyRisk = math.abs(close - buySL)
+    buy1R   = close + buyRisk
+    buyTP1struct = false
+    buyTP2struct = false
+    float buyTP1 = na
+    float buyTP2 = na
+    int idx1 = -1
+    if array.size(buyTParr) > 0
+        for i = 0 to array.size(buyTParr) - 1
+            if idx1 < 0 and array.get(buyTParr, i) >= buy1R
+                idx1 := i
+        if idx1 >= 0
+            buyTP1 := array.get(buyTParr, idx1)
+            buyTP1struct := true
+            // Find TP2: must be at least TP1 + 0.5R higher (avoid duplicates / too-close)
+            minTP2 = buyTP1 + buyRisk * 0.5
+            // Guard the for-loop range — Pine throws runtime error if start > end
+            if idx1 + 1 <= array.size(buyTParr) - 1
+                for k = idx1 + 1 to array.size(buyTParr) - 1
+                    if na(buyTP2) and array.get(buyTParr, k) >= minTP2
+                        buyTP2 := array.get(buyTParr, k)
+                        buyTP2struct := true
+    // Fallbacks
+    if na(buyTP1)
+        buyTP1 := close + buyRisk * 1.8
+        buyTP1struct := false
+    if na(buyTP2)
+        buyTP2 := buyTP1 + buyRisk * 1.0
+        buyTP2struct := false
+    if buyTP2 - buyTP1 < buyRisk * 0.5
+        buyTP2 := buyTP1 + buyRisk * 0.8
+        buyTP2struct := false
+
+    // v18.4g — FILL BUFFER (BUY)
+    if useFillBuffer
+        buyTP1 := math.max(close + syminfo.mintick, buyTP1 - atrValue * tpBufAtr)
+        buyTP2 := math.max(buyTP1 + syminfo.mintick, buyTP2 - atrValue * tpBufAtr)
+        buySL  := math.min(close - syminfo.mintick, buySL  - atrValue * slBufAtr)
+
+    // ── SELL SL: candidates above close, pick lowest (tightest) ──
+    sellSLarr = array.new_float()
+    if not na(lastHigh)        and (lastHigh        + pipZone) > close
+        array.push(sellSLarr, lastHigh        + pipZone)
+    if not na(prevHigh)        and (prevHigh        + pipZone) > close
+        array.push(sellSLarr, prevHigh        + pipZone)
+    if not na(recentHigh10)    and (recentHigh10    + pipZone) > close
+        array.push(sellSLarr, recentHigh10    + pipZone)
+    if not na(lastBearFVGtop)  and (lastBearFVGtop  + pipZone) > close
+        array.push(sellSLarr, lastBearFVGtop  + pipZone)
+    if not na(ssBearOBhigh)    and (ssBearOBhigh    + pipZone) > close
+        array.push(sellSLarr, ssBearOBhigh    + pipZone)
+    if not na(ma50)            and (ma50            + pipZone) > close
+        array.push(sellSLarr, ma50            + pipZone)
+    if not na(rangeHigh)       and (rangeHigh       + pipZone) > close
+        array.push(sellSLarr, rangeHigh       + pipZone)
+    sellSLraw = array.size(sellSLarr) > 0 ? array.min(sellSLarr) : (close + atrSL)
+    sellSLcap = math.min(sellSLraw, close + atrValue * ssAtrCap)
+    // v18.6 — ADAPTIVE SL FLOOR (mirror of BUY)
+    sellSL    = math.max(sellSLcap, close + atrValue * aeSLFloor)
+
+    // ── SELL TP candidates below close ──
+    sellTParr = array.new_float()
+    if not na(pivotS1)         and pivotS1         < close
+        array.push(sellTParr, pivotS1)
+    if not na(pivotS2)         and pivotS2         < close
+        array.push(sellTParr, pivotS2)
+    if not na(pivotS3)         and pivotS3         < close
+        array.push(sellTParr, pivotS3)
+    if not na(lastLow)         and lastLow         < close
+        array.push(sellTParr, lastLow)
+    if not na(prevLow)         and prevLow         < close
+        array.push(sellTParr, prevLow)
+    if not na(recentLow10)     and recentLow10     < close
+        array.push(sellTParr, recentLow10)
+    if not na(lastBullFVGbot)  and lastBullFVGbot  < close
+        array.push(sellTParr, lastBullFVGbot)
+    if not na(rangeLow)        and rangeLow        < close
+        array.push(sellTParr, rangeLow)
+    if not na(ssBullOBhigh)    and ssBullOBhigh    < close
+        array.push(sellTParr, ssBullOBhigh)
+    if not na(pdLow)           and pdLow           < close
+        array.push(sellTParr, pdLow)
+    array.sort(sellTParr, order.descending)
+
+    sellRisk = math.abs(sellSL - close)
+    sell1R   = close - sellRisk
+    sellTP1struct = false
+    sellTP2struct = false
+    float sellTP1 = na
+    float sellTP2 = na
+    int idx2 = -1
+    if array.size(sellTParr) > 0
+        for j = 0 to array.size(sellTParr) - 1
+            if idx2 < 0 and array.get(sellTParr, j) <= sell1R
+                idx2 := j
+        if idx2 >= 0
+            sellTP1 := array.get(sellTParr, idx2)
+            sellTP1struct := true
+            // Find TP2: must be at least TP1 - 0.5R lower
+            minTP2s = sellTP1 - sellRisk * 0.5
+            // Guard the for-loop range — Pine throws runtime error if start > end
+            if idx2 + 1 <= array.size(sellTParr) - 1
+                for k = idx2 + 1 to array.size(sellTParr) - 1
+                    if na(sellTP2) and array.get(sellTParr, k) <= minTP2s
+                        sellTP2 := array.get(sellTParr, k)
+                        sellTP2struct := true
+    // Fallbacks
+    if na(sellTP1)
+        sellTP1 := close - sellRisk * 1.8
+        sellTP1struct := false
+    if na(sellTP2)
+        sellTP2 := sellTP1 - sellRisk * 1.0
+        sellTP2struct := false
+    if sellTP1 - sellTP2 < sellRisk * 0.5
+        sellTP2 := sellTP1 - sellRisk * 0.8
+        sellTP2struct := false
+
+    // v18.4g — FILL BUFFER (SELL)
+    if useFillBuffer
+        sellTP1 := math.min(close - syminfo.mintick, sellTP1 + atrValue * tpBufAtr)
+        sellTP2 := math.min(sellTP1 - syminfo.mintick, sellTP2 + atrValue * tpBufAtr)
+        sellSL  := math.max(close + syminfo.mintick, sellSL  + atrValue * slBufAtr)
+
+    buyRR  = buyRisk  > 0.0 ? math.abs(buyTP1  - close) / buyRisk  : 0.0
+    sellRR = sellRisk > 0.0 ? math.abs(close - sellTP1) / sellRisk : 0.0
+
+    // ── 6 Veto flags (sent to bot, not blocking) ──
+    // v18.6 — v4 min R:R is now the fcMinRR SETTING (was hardcoded 1.8)
+    v1b = not (isDownTrend and (lastChoch == "DOWN") and bearInducement)
+    v2b = h4Bull or not h4Bear
+    v3b = not (sweepRecent and lastSweepType == "BUY-SIDE SWEPT")
+    v4b = buyRR >= fcMinRR
+    v5b = buyTP1struct
+    v6b = spreadOk
+    v1s = not (isUpTrend   and (lastChoch == "UP")   and bullInducement)
+    v2s = h4Bear or not h4Bull
+    v3s = not (sweepRecent and lastSweepType == "SELL-SIDE SWEPT")
+    v4s = sellRR >= fcMinRR
+    v5s = sellTP1struct
+    v6s = spreadOk
+    bV = (v1b?1:0)+(v2b?1:0)+(v3b?1:0)+(v4b?1:0)+(v5b?1:0)+(v6b?1:0)
+    sV = (v1s?1:0)+(v2s?1:0)+(v3s?1:0)+(v4s?1:0)+(v5s?1:0)+(v6s?1:0)
+
+    // ── MACRO CONFIDENCE MODIFIER (NOT a veto — adjusts effective score) ──
+    // v18.9 A4/diet — reuse the hoisted uppercase ticker_ constant
+    isBTC    = str.contains(ticker_, "BTC")
+    isJPY    = str.contains(ticker_, "USDJPY")
+    macroMetalsB = isMetals ? (dxyFalling ? 1 : 0) + (dxyRising ? -1 : 0) + (not oilSpike ? 1 : 0) : 0
+    macroBtcB    = isBTC    ? (dxyFalling ? 1 : 0) + (dxyRising ? -1 : 0) : 0
+    macroJpyB    = isJPY    ? (dxyRising  ? 1 : 0) + (dxyFalling ? -1 : 0) : 0
+    yldMetalsB   = isMetals ? (yieldFalling ? 1 : 0) + (yieldRising ? -1 : 0) : 0
+    yldBtcB      = isBTC    ? (yieldFalling ? 1 : 0) + (yieldRising ? -1 : 0) : 0
+    yldJpyB      = isJPY    ? (yieldRising  ? 1 : 0) + (yieldFalling ? -1 : 0) : 0
+    yldIdxB      = isIndex  ? (yieldFalling ? 1 : 0) + (yieldRising ? -1 : 0) : 0
+    macroBuyRaw  = macroMetalsB + macroBtcB + macroJpyB + yldMetalsB + yldBtcB + yldJpyB + yldIdxB
+    macroMetalsS = isMetals ? (dxyRising  ? 1 : 0) + (dxyFalling ? -1 : 0) + (not oilSpike ? 1 : 0) : 0
+    macroBtcS    = isBTC    ? (dxyRising  ? 1 : 0) + (dxyFalling ? -1 : 0) : 0
+    macroJpyS    = isJPY    ? (dxyFalling ? 1 : 0) + (dxyRising  ? -1 : 0) : 0
+    yldMetalsS   = isMetals ? (yieldRising ? 1 : 0) + (yieldFalling ? -1 : 0) : 0
+    yldBtcS      = isBTC    ? (yieldRising ? 1 : 0) + (yieldFalling ? -1 : 0) : 0
+    yldJpyS      = isJPY    ? (yieldFalling ? 1 : 0) + (yieldRising ? -1 : 0) : 0
+    yldIdxS      = isIndex  ? (yieldRising ? 1 : 0) + (yieldFalling ? -1 : 0) : 0
+    macroSellRaw = macroMetalsS + macroBtcS + macroJpyS + yldMetalsS + yldBtcS + yldJpyS + yldIdxS
+    // v18.6 — DEMOTION CAP: macro can subtract at most fcMacroCap points.
+    // Promotion untouched. Was uncapped (up to -3) — an invisible signal killer.
+    macroBuy  = math.max(macroBuyRaw,  -fcMacroCap)
+    macroSell = math.max(macroSellRaw, -fcMacroCap)
+
+    // Effective scores: raw score + capped macro adjustment (capped 0-10)
+    adjScoreBuy  = math.min(10, math.max(0, scoreBuy  + macroBuy))
+    adjScoreSell = math.min(10, math.max(0, scoreSell + macroSell))
+
+    // ── Grade rules use MACRO-ADJUSTED scores ──
+    bGrade = adjScoreBuy>=9  and bV==6 and htfFullAgree ? "A+" : adjScoreBuy>=8  and bV>=5 and h4Bull ? "A" : adjScoreBuy>=7  and bV>=5 ? "B" : adjScoreBuy>=7  and bV>=4 ? "C" : "D"
+    sGrade = adjScoreSell>=9 and sV==6 and htfFullAgree ? "A+" : adjScoreSell>=8 and sV>=5 and h4Bear ? "A" : adjScoreSell>=7 and sV>=5 ? "B" : adjScoreSell>=7 and sV>=4 ? "C" : "D"
+
+    // ── PANEL FIRE: shows EVERY signal so user sees rejected ones (educational) ──
+    fireBuy  = baseGate and scoreOKbuy  and buyRisk  > 0.0 and (not lgApplyChart or (locBuyOK  and lgBuyCooldownOK))
+    fireSell = baseGate and scoreOKsell and sellRisk > 0.0 and (not lgApplyChart or (locSellOK and lgSellCooldownOK))
+
+    // ── BOT FIRE: STRICT GATING — A/A+/B grades AND R:R >= fcMinRR hit webhook ──
+    bGradeOK = bGrade == "A+" or bGrade == "A" or bGrade == "B"
+    sGradeOK = sGrade == "A+" or sGrade == "A" or sGrade == "B"
+    fireBuyBot  = fireBuy  and v4b and bGradeOK and locBuyOK  and lgBuyCooldownOK and buyTrigOK
+    fireSellBot = fireSell and v4s and sGradeOK and locSellOK and lgSellCooldownOK and sellTrigOK
+
+    // ── HTF align flag — true if 15m + H1 + H4 all agree ──
+    htfAlign = (isUpTrend and h1Bull and h4Bull) or (isDownTrend and h1Bear and h4Bear)
+
+    // ── v18.3 — Per-symbol webhook whitelist ──
+    tk = ticker_
+    symbolAllowed = not ssWhitelistOnly or (wlGold and (str.contains(tk, "XAUUSD") or str.contains(tk, "GOLD"))) or (wlSilver and (str.contains(tk, "XAGUSD") or str.contains(tk, "SILVER"))) or (wlBTC and str.contains(tk, "BTC")) or (wlETH and str.contains(tk, "ETH")) or (wlUSDJPY and str.contains(tk, "USDJPY")) or (wlEURUSD and str.contains(tk, "EURUSD")) or (wlUS30 and (str.contains(tk, "US30") or str.contains(tk, "DJI"))) or (wlUS100 and (str.contains(tk, "US100") or str.contains(tk, "NAS100") or str.contains(tk, "NDX") or str.contains(tk, "NASDAQ"))) or (wlOil and (str.contains(tk, "USOIL") or str.contains(tk, "WTI"))) or (wlXRP and str.contains(tk, "XRP")) or (wlDXY and str.contains(tk, "DXY"))
+
+    // ── v18.3 — DXY Volatility Squelch: block new signals during chaos ──
+    notSquelched = not dxySquelched
+
+    // Final bot fire conditions
+    fireBuyBot  := fireBuyBot  and symbolAllowed and notSquelched
+    fireSellBot := fireSellBot and symbolAllowed and notSquelched
+
+    bLots = buyRisk  > 0.001 ? math.round((accountSize * riskPct / 100) / buyRisk  * 100) / 100 : 0.0
+    sLots = sellRisk > 0.001 ? math.round((accountSize * riskPct / 100) / sellRisk * 100) / 100 : 0.0
+    // v18.5 FIX — str.format_time is the real date formatter (unique signal_id)
+    sigId = "SS-" + (fireBuy ? "BUY" : "SELL") + "-" + str.format_time(time, "yyyyMMddHHmmss", "UTC")
+    trendStr = isUpTrend ? "UP" : isDownTrend ? "DOWN" : "NONE"
+
+    // ── WEBHOOK: only fires when ALL gates pass ──
+    if fireBuyBot
+        alert('{"system":"BSv18","type":"SMART_SCALP","mode":"' + ssMode + '","signal":"BUY","direction":"BUY","signal_id":"' + sigId + '","symbol":"' + syminfo.tickerid + '","tf":"' + timeframe.period + '","entry":' + str.tostring(close,"#.####") + ',"sl":' + str.tostring(buySL,"#.####") + ',"tp":' + str.tostring(buyTP1,"#.####") + ',"tp1":' + str.tostring(buyTP1,"#.####") + ',"tp2":' + str.tostring(buyTP2,"#.####") + ',"score":' + str.tostring(scoreBuy) + ',"adj_score":' + str.tostring(adjScoreBuy) + ',"rr":' + str.tostring(buyRR,"#.##") + ',"grade":"' + bGrade + '","vetoes_passed":' + str.tostring(bV) + ',"v1_trend":' + str.tostring(v1b) + ',"v2_htf":' + str.tostring(v2b) + ',"v3_sweep":' + str.tostring(v3b) + ',"v4_rr":' + str.tostring(v4b) + ',"v5_struct_tp":' + str.tostring(v5b) + ',"v6_spread":' + str.tostring(v6b) + ',"macro_score":' + str.tostring(macroBuy) + ',"dxy_dir":"' + dxyTxt + '","oil_spike":' + str.tostring(oilSpike) + ',"atr_expand":' + str.tostring(atrExpand) + ',"trend":"' + trendStr + '","htf_align":' + str.tostring(htfAlign) + ',"choch":"' + chochTxt + '","inducement":"' + inducementTxt + '","sweep":"' + sweepTxt + '","zone":"' + fibZoneTxt + '","rsi":' + str.tostring(math.round(rsiValue)) + ',"adx":' + str.tostring(math.round(adxVal)) + ',"session":"' + sessionTxt + '","htf_full":' + str.tostring(htfFullAgree) + ',"ny_regime":"' + nyRegime + '","killzone":"' + (inAnyNYKz ? kzLabel : "OFF") + '","trap_bias":"' + trapBias + '","atr_pad":' + str.tostring(atrPad, "#.####") + ',"dxy_squelch":' + (dxySquelched ? "true" : "false") + ',"vol_regime":"' + volLevel + '","trend_day":' + (trendDayOK ? "true" : "false") + ',"yield_dir":"' + yieldTxt + '","loc_gate":"' + (useLocationGate ? "ON" : "OFF") + '","loc_zone":"' + buyZoneMem + '","news_window":' + (inNewsWindow ? "true" : "false") + ',"vwap_side":"' + vwapSide + '"' + v88T + ',"dist_ideal":' + str.tostring(distIdeal) + '}', alert.freq_once_per_bar_close)
+    if fireSellBot
+        alert('{"system":"BSv18","type":"SMART_SCALP","mode":"' + ssMode + '","signal":"SELL","direction":"SELL","signal_id":"' + sigId + '","symbol":"' + syminfo.tickerid + '","tf":"' + timeframe.period + '","entry":' + str.tostring(close,"#.####") + ',"sl":' + str.tostring(sellSL,"#.####") + ',"tp":' + str.tostring(sellTP1,"#.####") + ',"tp1":' + str.tostring(sellTP1,"#.####") + ',"tp2":' + str.tostring(sellTP2,"#.####") + ',"score":' + str.tostring(scoreSell) + ',"adj_score":' + str.tostring(adjScoreSell) + ',"rr":' + str.tostring(sellRR,"#.##") + ',"grade":"' + sGrade + '","vetoes_passed":' + str.tostring(sV) + ',"v1_trend":' + str.tostring(v1s) + ',"v2_htf":' + str.tostring(v2s) + ',"v3_sweep":' + str.tostring(v3s) + ',"v4_rr":' + str.tostring(v4s) + ',"v5_struct_tp":' + str.tostring(v5s) + ',"v6_spread":' + str.tostring(v6s) + ',"macro_score":' + str.tostring(macroSell) + ',"dxy_dir":"' + dxyTxt + '","oil_spike":' + str.tostring(oilSpike) + ',"atr_expand":' + str.tostring(atrExpand) + ',"trend":"' + trendStr + '","htf_align":' + str.tostring(htfAlign) + ',"choch":"' + chochTxt + '","inducement":"' + inducementTxt + '","sweep":"' + sweepTxt + '","zone":"' + fibZoneTxt + '","rsi":' + str.tostring(math.round(rsiValue)) + ',"adx":' + str.tostring(math.round(adxVal)) + ',"session":"' + sessionTxt + '","htf_full":' + str.tostring(htfFullAgree) + ',"ny_regime":"' + nyRegime + '","killzone":"' + (inAnyNYKz ? kzLabel : "OFF") + '","trap_bias":"' + trapBias + '","atr_pad":' + str.tostring(atrPad, "#.####") + ',"dxy_squelch":' + (dxySquelched ? "true" : "false") + ',"vol_regime":"' + volLevel + '","trend_day":' + (trendDayOK ? "true" : "false") + ',"yield_dir":"' + yieldTxt + '","loc_gate":"' + (useLocationGate ? "ON" : "OFF") + '","loc_zone":"' + sellZoneMem + '","news_window":' + (inNewsWindow ? "true" : "false") + ',"vwap_side":"' + vwapSide + '"' + v88T + ',"dist_ideal":' + str.tostring(distIdeal) + '}', alert.freq_once_per_bar_close)
+
+    [fireBuy, fireSell, buySL, sellSL, buyTP1, buyTP2, sellTP1, sellTP2, scoreBuy, scoreSell, buyRR, sellRR, bGrade, sGrade, bLots, sLots, fireBuyBot, fireSellBot]
+
+// Single call from main body — counts as 1 statement
+[ssFireB, ssFireS, ssBuySL, ssSellSL, ssBuyTP1, ssBuyTP2, ssSellTP1, ssSellTP2, ssScoreB, ssScoreS, ssBuyRR, ssSellRR, ssBGrade, ssSGrade, ssBLots, ssSLots, ssFireBotB, ssFireBotS] = f_smartScalp()
+
+// v18.4 — Location Gate cooldown anchors (only gate-passing webhook fires consume the cooldown)
+if ssFireBotB
+    lgLastBuyFireBar := bar_index
+if ssFireBotS
+    lgLastSellFireBar := bar_index
+// v18.5 — count ONLY real webhook fires against the daily quota
+if ssFireBotB or ssFireBotS
+    tradesToday := tradesToday + 1
+
+// Tiny chart markers (top-level, required by Pine v5) — show ALL fires (educational)
+plotshape(ssFireB, title="SS BUY",  location=location.belowbar, style=shape.triangleup,   size=size.tiny, color=#00ff88)
+plotshape(ssFireS, title="SS SELL", location=location.abovebar, style=shape.triangledown, size=size.tiny, color=#ff3366)
+
+// Alertconditions — these populate TV's dropdown but DO NOT control webhook
+alertcondition(ssFireB, "BSv18 - SMART SCALP BUY (chart only)",  "BSv18 SMART SCALP BUY fired on chart (webhook may have stricter rules)")
+alertcondition(ssFireS, "BSv18 - SMART SCALP SELL (chart only)", "BSv18 SMART SCALP SELL fired on chart (webhook may have stricter rules)")
+
+// ═══════════════════════════════════════════════════════════════════════════
+// SECTION 20 — DASHBOARDS (v18.6 layout)
+// Main dash: Targets + Key Levels sections REMOVED (14 rows shorter — fits 80%
+// resolution). Key levels live in the STRUCTURAL BRAIN with notes. New BOT
+// GATE rows show the REAL webhook fire-chain verdict. Structural Brain and
+// Pivot tables now obey the Dashboard-text-size input.
+// ═══════════════════════════════════════════════════════════════════════════
+
+if barstate.islast
+
+    // ── Calculated values used in multiple tables ──
+    riskAmt    = accountSize * riskPct / 100
+    readyBuy   = isUpTrend  and htfBullAgree and rsiBull and volOk
+    readySell  = isDownTrend and htfBearAgree and rsiBear and volOk
+    nearSup    = not na(rangeLow)  and close <= rangeLow  + (atrValue*0.3)
+    nearRes    = not na(rangeHigh) and close >= rangeHigh - (atrValue*0.3)
+    // v18.7 A2 — "STRONG" now requires Daily agreement AND ADX >= 20 (was: STRONG BULL on ADX 8 / Daily MIX)
+    biasDir    = isUpTrend and htfBullAgree and dailyBull and adxVal >= 20 ? "STRONG BULL" : isUpTrend and adxVal < 20 ? "BULL (weak)" : isUpTrend ? "BULL" : isDownTrend and htfBearAgree and dailyBear and adxVal >= 20 ? "STRONG BEAR" : isDownTrend and adxVal < 20 ? "BEAR (weak)" : isDownTrend ? "BEAR" : "NEUTRAL"
+    biasClr    = str.contains(biasDir,"BULL") ? color.lime : str.contains(biasDir,"BEAR") ? color.red : color.orange
+    emaCross   = ma20 > ma50
+
+    // ── v18.6 — BOT GATE verdicts: the REAL f_smartScalp fire chain, with the
+    // exact failing link named. This row is the truth; Volume/HTF rows are not.
+    // v18.9 A5 residual — the 🔥 FIRED cells now use confirmed-gated flags: the
+    // webhook only ever fires at bar close (freq_once_per_bar_close), so a raw
+    // mid-bar "FIRED" was a dashboard lie. Mid-bar with every gate passing now
+    // reads "wait" + "ALL GATES PASS" (the why-chain stays raw on purpose).
+    botBC = ssFireBotB and barstate.isconfirmed
+    botSC = ssFireBotS and barstate.isconfirmed
+    bGradeOKd = ssBGrade == "A+" or ssBGrade == "A" or ssBGrade == "B"
+    sGradeOKd = ssSGrade == "A+" or ssSGrade == "A" or ssSGrade == "B"
+    botBuyWhy = ssFireBotB ? "ALL GATES PASS" :
+     not ssEnable ? "webhook OFF" :
+     not tradeAllowed ? tradeAllowedTxt :
+     ssScoreB < fcThreshold ? "score " + str.tostring(ssScoreB) + " < " + str.tostring(fcThreshold) :
+     (fcRequireDom and ssScoreB <= ssScoreS) ? "SELL side scores >= BUY" :
+     not bGradeOKd ? "grade " + ssBGrade + " (need B+)" :
+     ssBuyRR < fcMinRR ? "R:R " + str.tostring(ssBuyRR,"#.##") + " < " + str.tostring(fcMinRR,"#.#") :
+     not locBuyOK ? "gate: " + locBuyTxt :
+     not lgBuyCooldownOK ? "cooldown" :
+     dxySquelched ? "DXY squelch" : "session/veto"
+    botSellWhy = ssFireBotS ? "ALL GATES PASS" :
+     not ssEnable ? "webhook OFF" :
+     not tradeAllowed ? tradeAllowedTxt :
+     ssScoreS < fcThreshold ? "score " + str.tostring(ssScoreS) + " < " + str.tostring(fcThreshold) :
+     (fcRequireDom and ssScoreS <= ssScoreB) ? "BUY side scores >= SELL" :
+     not sGradeOKd ? "grade " + ssSGrade + " (need B+)" :
+     ssSellRR < fcMinRR ? "R:R " + str.tostring(ssSellRR,"#.##") + " < " + str.tostring(fcMinRR,"#.#") :
+     not locSellOK ? "gate: " + locSellTxt :
+     not lgSellCooldownOK ? "cooldown" :
+     dxySquelched ? "DXY squelch" : "session/veto"
+
+    // ╔════════════════════════════════════════════════════════════╗
+    // ║  DASHBOARD 1 — MAIN (3 cols: metric | value | why)       ║
+    // ╚════════════════════════════════════════════════════════════╝
+    // v18.9 A1 — var: created once, repainted in place (every cell below is
+    // rewritten on each update, so stale content is impossible)
+    var table dash = table.new(f_pos(dashPos), 3, 54,
+     border_color=color.new(#ffaa00, 60), border_width=1,
+     bgcolor=color.new(#0a0e27, 5), frame_color=color.new(#ffaa00, 30), frame_width=2)
+
+    // Header
+    table.cell(dash,0,0, effectiveMarket,       text_color=color.white,  text_size=dashTxtSz, bgcolor=color.new(#1a1f3a, 0))
+    table.cell(dash,1,0, sessionTxt,           text_color=color.white,  text_size=dashTxtSz, bgcolor=sessionClr)
+    table.cell(dash,2,0, str.tostring(close,"#.##"), text_color=color.yellow, text_size=dashTxtSz, bgcolor=color.new(#1a1f3a, 0))
+
+    // Bias
+    f_hdr(dash, 1, "BIAS", biasDir, htfFullAgree ? "HTF aligned ✔" : "HTF mixed", color.white, biasClr, htfFullAgree ? color.lime : color.orange, color.new(#1a1f3a, 30))
+
+    // Confluence Score
+    f_r3(dash, 2, "Score BUY", scoreBuyTxt, buyVerdict, color.white, scoreBuyClr, buyVerdictClr)
+
+    f_r3(dash, 3, "Score SELL", scoreSellTxt, sellVerdict, color.white, scoreSellClr, sellVerdictClr)
+
+    // Bull/Bear factors
+    f_r3(dash, 4, "Bull/Bear", str.tostring(minFactorsBuy) + " bull", str.tostring(minFactorsSell) + " bear", color.white, minRuleBuyClr, minRuleSellClr)
+
+    // Pattern
+    f_row(dash, 5, "Pattern", currentPatternTxt, currentPatternClr, isDoji ? "Indecision" : insideBar ? "Consolidation" : "Active pattern")
+
+    // ── FILTERS header ──
+    f_hdr(dash, 6, "── FILTERS ──", "", "WHY?", color.white, color.white, color.orange, color.new(#1a1f3a, 40))
+
+    f_row(dash, 7, "15m Trend", isUpTrend ? "▲ UP" : isDownTrend ? "▼ DOWN" : "── NONE", isUpTrend ? color.lime : isDownTrend ? color.red : color.gray, isHH and isHL ? "HH + HL structure" : isLH and isLL ? "LH + LL structure" : "Mixed structure")
+
+    f_row(dash, 8, "H1 Trend", h1Bull ? "▲ BULL" : h1Bear ? "▼ BEAR" : "── MIX", h1Bull ? color.lime : h1Bear ? color.red : color.orange, "H1 context")
+
+    f_row(dash, 9, "H4 Trend", h4Bull ? "▲ BULL" : h4Bear ? "▼ BEAR" : "── MIX", h4Bull ? color.lime : h4Bear ? color.red : color.orange, h4Bull ? "H4 safe to buy" : h4Bear ? "H4 safe to sell" : "H4 conflict")
+
+    f_row(dash, 10, "Daily", dailyBull ? "▲ BULL" : dailyBear ? "▼ BEAR" : "── MIX", dailyBull ? color.lime : dailyBear ? color.red : color.orange, "Big picture bias")
+
+    f_row(dash, 11, "HTF Align", htfFullAgree ? "✔ YES" : "✘ NO", htfFullAgree ? color.lime : color.red, "info — affects GRADE only, never blocks bot")
+
+    // ── MOMENTUM header ──
+    f_hdr(dash, 12, "── MOMENTUM ──", "", "WHY?", color.white, color.white, color.orange, color.new(#1a1f3a, 40))
+
+    rsiTxt2 = rsiValue > rsiOB ? "OB " : rsiValue < rsiOS ? "OS " : "OK "
+    f_row(dash, 13, "RSI", rsiTxt2 + str.tostring(math.round(rsiValue)), rsiValue>rsiOB ? color.red : rsiValue<rsiOS ? color.lime : color.white, rsiValue>rsiOB ? "Overbought caution" : rsiValue<rsiOS ? "Oversold — possible buy" : "Neutral, no pressure")
+
+    f_row(dash, 14, "Volume", volOk ? "✔ OK" : "✘ LOW", volOk ? color.lime : color.red, "chart signals only — NEVER blocks bot")
+
+    f_row(dash, 15, "ATR SL", str.tostring(math.round(atrSL*100)/100), color.yellow, "Mkt avg move: " + str.tostring(math.round(atrValue*100)/100))
+
+    f_row(dash, 16, "Trend Str", trendStrengthTxt + " ADX:" + str.tostring(math.round(adxVal)), trendStrengthClr, adxTrendStrong ? "Strong momentum" : adxTrendModerate ? "Moderate push" : "Choppy — avoid")
+
+    f_row(dash, 17, "Risk $", "$" + str.tostring(math.round(riskAmt*100)/100), color.yellow, "Max loss per trade")
+
+    // ── SMART MONEY header ──
+    f_hdr(dash, 18, "── SMART MONEY ──", "", "WHY?", color.white, color.white, color.orange, color.new(#1a1f3a, 40))
+
+    srPctTxt = nearSup and not na(rangeLow) and rangeLow > 0 ? "+" + str.tostring(math.round(((close - rangeLow) / close) * 10000) / 100) + "% above" : nearRes and not na(rangeHigh) and rangeHigh > 0 ? str.tostring(math.round(((close - rangeHigh) / close) * 10000) / 100) + "% below" : not na(rangeHigh) and not na(rangeLow) and rangeHigh > rangeLow ? str.tostring(math.round(((close - rangeLow) / (rangeHigh - rangeLow)) * 100)) + "% in range" : "no S/R yet"
+    f_row(dash, 19, "Price Zone", nearSup ? "≈ SUPPORT" : nearRes ? "≈ RESIST" : "≈ MID", nearSup ? color.lime : nearRes ? color.red : color.orange, srPctTxt)
+
+    f_row(dash, 20, "Fib Zone", fibZoneTxt, fibZoneClr, inDiscount ? "Discount = buy zone" : inPremium ? "Premium = sell zone" : "At equilibrium")
+
+    f_row(dash, 21, "CHoCH", chochTxt, chochClr, chochRecent ? "Structure reversed recently" : "No recent CHoCH")
+
+    f_row(dash, 22, "Inducement", inducementTxt, inducementClr, bearInducement ? "Trap before DROP" : bullInducement ? "Trap before RALLY" : "No trap detected")
+
+    f_row(dash, 23, "Liquidity", sweepTxt, sweepClr, equalHighs ? "Pool above — sweep risk" : equalLows ? "Pool below — sweep risk" : "No pool nearby")
+
+    f_row(dash, 24, "FVG", fvgStatusTxt, fvgStatusClr, fvgPresent ? "Institutional imbalance" : "No active FVG")
+
+    f_row(dash, 25, "OB Strength", lastOBtype, obStrengthClr, obStatusTxt == "FRESH" ? "Fresh — not mitigated" : obStatusTxt == "MITIGATED" ? "Mitigated — weaker" : "No OB")
+
+    f_row(dash, 26, "Pivot Near", nearestPivotName + " " + str.tostring(nearestPivotVal,"#.##"), atPivot ? color.yellow : color.white, abovePP ? "Above PP = bull bias" : "Below PP = bear bias")
+
+    f_row(dash, 27, "EMA Cross", emaCross ? "20>50 BULL" : "20<50 BEAR", emaCross ? color.lime : color.red, "EMA momentum direction")
+
+    // ── SESSION & EXECUTION header ──
+    f_hdr(dash, 28, "── EXECUTION ──", "", "WHY?", color.white, color.white, color.orange, color.new(#1a1f3a, 40))
+
+    table.cell(dash,0,29, "Session",    text_color=color.white, text_size=dashTxtSz)
+    table.cell(dash,1,29, sessionTxt,   text_color=color.white, text_size=dashTxtSz, bgcolor=sessionClr)
+    table.cell(dash,2,29, inLondon or inNewYork ? "Active — trade allowed" : inAsia and fcAsiaScore ? "Asia — scoring enabled" : "Off hours — avoid", text_color=#aaccff, text_size=dashTxtSz)
+
+    f_row(dash, 30, "Volatility", volLevel, volLevelClr, volLevel == "HIGH" ? "Big move expected" : "Normal conditions")
+
+    f_row(dash, 31, "Spread", spreadTxt, spreadClr, spreadOk ? "OK to trade" : "High spread — wait")
+
+    f_row(dash, 32, "R:R Quality", rrQuality, rrQualityClr, "R:R = 1:" + str.tostring(rr,"#.#"))
+
+    f_row(dash, 33, "Scalp", scalpTickBull ? "▲ SC BUY" : scalpTickBear ? "▼ SC SELL" : "─", scalpTickBull ? color.lime : scalpTickBear ? color.red : color.gray, scalpTickBull ? "Momentum shift UP" : scalpTickBear ? "Momentum shift DOWN" : "No scalp signal")
+
+    // ── SIGNAL header ──
+    f_hdr(dash, 34, "── SIGNAL ──", "", "", color.white, color.white, color.white, color.new(#1a1f3a, 40))
+
+    f_hdr(dash, 35, "Signal", readyBuy ? "▲ BUY READY" : readySell ? "▼ SELL READY" : "● WAIT", sessionTrade ? "Session OK" : "Off hours", color.white, readyBuy ? color.lime : readySell ? color.red : color.orange, #aaccff, color.new(#1a1f3a, 30))
+
+    f_row(dash, 36, "▲ Gate BUY", locBuyTxt, locBuyClr, buyZoneOK ? "@ " + buyZoneMem : "wait retest below")
+
+    f_row(dash, 37, "▼ Gate SELL", locSellTxt, locSellClr, sellZoneOK ? "@ " + sellZoneMem : "wait retest above")
+
+    f_row(dash, 38, "Min 3/5 Buy", minRuleBuyTxt, minRuleBuyClr, "Trend+HTF+RSI+Vol+Zone")
+
+    f_row(dash, 39, "Min 3/5 Sell", minRuleSellTxt, minRuleSellClr, "Trend+HTF+RSI+Vol+Zone")
+
+    // ── v18.6 — BOT GATE: the REAL webhook verdict (this row is the truth) ──
+    table.cell(dash,0,40, "🤖 BOT ▲ BUY",  text_color=color.white, text_size=dashTxtSz, bgcolor=color.new(#1a1f3a, 30))
+    table.cell(dash,1,40, botBC ? "🔥 FIRED" : "wait", text_color=botBC ? color.lime : color.gray, text_size=dashTxtSz, bgcolor=botBC ? color.new(color.green,60) : color.new(#1a1f3a, 30))
+    table.cell(dash,2,40, botBuyWhy, text_color=botBC ? color.lime : color.orange, text_size=dashTinySz, bgcolor=color.new(#1a1f3a, 30))
+
+    table.cell(dash,0,41, "🤖 BOT ▼ SELL", text_color=color.white, text_size=dashTxtSz, bgcolor=color.new(#1a1f3a, 30))
+    table.cell(dash,1,41, botSC ? "🔥 FIRED" : "wait", text_color=botSC ? color.red : color.gray, text_size=dashTxtSz, bgcolor=botSC ? color.new(color.red,60) : color.new(#1a1f3a, 30))
+    table.cell(dash,2,41, botSellWhy, text_color=botSC ? color.red : color.orange, text_size=dashTinySz, bgcolor=color.new(#1a1f3a, 30))
+
+    // ── v16 RISK GUARDRAILS ──
+    f_hdr(dash, 42, "── v16 RISK ──", "", "WHY?", color.white, color.white, color.orange, color.new(color.maroon,30))
+
+    table.cell(dash,0,43, "Trade Allow",  text_color=color.white,     text_size=dashTxtSz)
+    table.cell(dash,1,43, tradeAllowedTxt,text_color=tradeAllowedClr, text_size=dashTxtSz, bgcolor=tradeAllowed ? color.new(color.green,70) : color.new(color.red,60))
+    table.cell(dash,2,43, tradeAllowed ? "OK to trade" : "STOP — limit hit", text_color=#aaccff, text_size=dashTxtSz)
+
+    f_row(dash, 44, "Trades Today", str.tostring(tradesToday) + " / " + str.tostring(maxTradesPerDay), tradesToday >= maxTradesPerDay ? color.red : color.lime, tradesToday >= maxTradesPerDay ? "MAX reached — STOP" : str.tostring(maxTradesPerDay - tradesToday) + " trades left")
+
+    f_row(dash, 45, "Daily Loss", str.tostring(math.round(dailyLossPct * 10) / 10) + "% / -" + str.tostring(maxDailyLossPct) + "%", maxDailyLossHit ? color.red : color.lime, maxDailyLossHit ? "LIMIT HIT — stop trading" : "Within limit")
+
+    // ── v18.3 NY TRAP PROTOCOL rows ──
+    f_hdr(dash, 46, "── NY PROTOCOL ──", useNYProtocol ? "ENABLED" : "OFF", "v18.3 regime-aware", color.white, useNYProtocol ? color.lime : color.gray, #aaccff, color.new(color.purple,30))
+
+    f_row(dash, 47, "Killzone", inAnyNYKz ? kzLabel : "—", kzClr, inAnyNYKz ? (atrPadActive ? "ATR pad active +" + str.tostring(math.round(atrPad*10000)/10000) : "no ATR pad") : "outside NY windows")
+
+    f_row(dash, 48, "NY Regime", nyRegime, nyRegimeClr, nyRegime == "TRAP" ? "metals/FX — watch for reversal" : nyRegime == "TREND" ? "indices — cash open drive" : "standard logic")
+
+    f_row(dash, 49, "Trap Detector", trapBias, trapBiasClr, trapDetail)
+
+    f_row(dash, 50, "DXY Squelch", dxySqTxt, dxySqClr, dxySquelched ? "blocking new fires" : useDXYSquelch ? "1m: " + (not na(dxyM1Pct) ? str.tostring(math.round(dxyM1Pct*1000)/1000) + "% (thr " + str.tostring(dxySquelchPct) + "%)" : "no data") : "filter off")
+
+    // ── v18.4 LOCATION GATE info ──
+    f_hdr(dash, 51, "── LOCATION GATE ──", useLocationGate ? "ENABLED" : "OFF", "MODE: " + lgMarketMode + (trendDayOK ? " | TREND DAY" : ""), color.white, useLocationGate ? color.lime : color.gray, #aaccff, color.new(color.teal,30))
+
+    f_row(dash, 52, "US 10Y Yield", yieldTxt, yieldClr, yieldRising ? "headwind for BUY" : yieldFalling ? "tailwind for BUY" : "neutral")
+
+    // v18.5 — Adaptive Engine status row
+    f_row(dash, 53, "Adaptive", not useAdaptive ? "OFF" : inNewsWindow ? "NEWS WINDOW" : volHigh ? "HIGH-VOL MODE" : "normal", not useAdaptive ? color.gray : inNewsWindow ? color.orange : volHigh ? color.red : color.lime, not useAdaptive ? "fixed v18.4 math" : inNewsWindow ? "SL floor widened — no blocking" : volHigh ? "zones tighter, SL floor wider" : "standard thresholds")
+
+    // ╔════════════════════════════════════════════════════════════╗
+    // ║  DASHBOARD 2 — STRUCTURAL BRAIN (v18.6: key levels moved  ║
+    // ║  here with notes, STOP ORDERS section, size-input fonts)  ║
+    // ╚════════════════════════════════════════════════════════════╝
+    // v18.9 A1 — var-once (see main dash note)
+    var table pend = table.new(f_pos(pendPos), 3, 38,
+     border_color=color.new(#ffaa00, 60), border_width=1,
+     bgcolor=color.new(#0a0e27, 5), frame_color=color.new(#ffaa00, 30), frame_width=2)
+
+    // Row 0: Title
+    _pT = pendInvalid ? "⚠ FORMING " + str.tostring(pendRngA, "#.#") + "/1.0 ATR — stops live below" : "STRUCTURAL BRAIN"
+    table.cell(pend,0,0, _pT, text_color=pendInvalid ? color.orange : #ffaa00, text_size=brainTxtSz, bgcolor=pendInvalid ? color.new(color.red, 60) : color.new(#1a1f3a, 0))
+    table.cell(pend,1,0, pendBrokeUp ? "▼ SELL ⚠ RANGE BROKEN" : "▼ SELL LMT", text_color=pendBrokeUp ? color.gray : color.red,  text_size=brainTxtSz, bgcolor=pendBrokeUp ? color.new(color.gray,80) : color.new(color.red,70))
+    table.cell(pend,2,0, pendBrokeDn ? "▲ BUY ⚠ RANGE BROKEN" : "▲ BUY LMT",  text_color=pendBrokeDn ? color.gray : color.lime, text_size=brainTxtSz, bgcolor=pendBrokeDn ? color.new(color.gray,80) : color.new(color.green,70))
+
+    // v18.1 — Entry display: hide values + show "TIGHT" when filter says skip
+    pendSellEtxt = hideEntries ? "⚠ TIGHT" : f_s(pendSellE)
+    pendBuyEtxt  = hideEntries ? "⚠ TIGHT" : f_s(pendBuyE)
+
+    // Pending LIMIT order rows (1-7)
+    f_r3B(pend, 1, "Entry", pendSellEtxt, pendBuyEtxt, #ffffff, hideEntries ? color.orange : color.red, hideEntries ? color.orange : color.lime)
+    f_r3B(pend, 2, "Stop Loss", hideEntries ? "—" : f_s(pendSellSL), hideEntries ? "—" : f_s(pendBuySL), #ffffff, color.red, color.red)
+    f_r3B(pend, 3, "TP 1", hideEntries ? "—" : f_s(pendSellTP1), hideEntries ? "—" : f_s(pendBuyTP1), #ffffff, color.lime, color.lime)
+    f_r3B(pend, 4, "TP 2", hideEntries ? "—" : f_s(pendSellTP2), hideEntries ? "—" : f_s(pendBuyTP2), #ffffff, color.lime, color.lime)
+    f_r3B(pend, 5, "Lots", hideEntries ? "—" : f_s(pendLotsS), hideEntries ? "—" : f_s(pendLotsB), #ffffff, color.yellow, color.yellow)
+    f_r3B(pend, 6, "R:R (ladder)", not na(pendRRS) ? "1:" + str.tostring(pendRRS,"#.#") : "──", not na(pendRRB) ? "1:" + str.tostring(pendRRB,"#.#") : "──", #ffffff, #ffffff, #ffffff)
+    f_t3B(pend, 7, "Distance", not na(distSell) ? str.tostring(distSell) + " away" : "──", not na(distBuy) ? str.tostring(distBuy) + " away" : "──", #ffffff, color.orange, color.orange)
+
+    // ── v18.6 — STOP ORDERS (breakout momentum triggers) ──
+    f_b3B(pend, 8, "── STOP ORDERS ──", "▼ SELL STOP", "▲ BUY STOP", #ffaa00, color.red, color.lime, color.new(#1a1f3a, 30))
+    f_r3B(pend, 9, "Trigger", f_s(sellStopE), f_s(buyStopE), #ffffff, color.red, color.lime)
+    f_t3B(pend, 10, "Meaning", "range low breaks = momentum SELL", "range high breaks = momentum BUY", #ffffff, #aaccff, #aaccff)
+
+    // ── SESSIONS ──
+    f_b3B(pend, 11, "── SESSIONS ──", "HIGH", "LOW", #ffaa00, #aaccff, #aaccff, color.new(#1a1f3a, 30))
+    f_t3B(pend, 12, inAsia ? "Asia ●" : "Asia", f_s(asiaH), f_s(asiaL), inAsia ? color.lime : #aaccff, color.red, color.lime)
+    f_t3B(pend, 13, inLondon ? "London ●" : "London", f_s(lonH), f_s(lonL), inLondon ? color.lime : #aaccff, color.red, color.lime)
+    f_t3B(pend, 14, inNewYork ? "NY ●" : "NY", f_s(nyH), f_s(nyL), inNewYork ? color.lime : #aaccff, color.red, color.lime)
+
+    // ── KEY LEVELS (v18.6 — moved from main dash, with notes) ──
+    f_b3B(pend, 15, "── KEY LEVELS ──", "Level", "Why it matters", #ffaa00, #aaccff, #aaccff, color.new(#1a1f3a, 30))
+    f_t3B(pend, 16, "PDH", f_s(pdHigh), "yesterday high — liquidity above", #ffffff, color.red, #aaccff)
+    f_t3B(pend, 17, "PDL", f_s(pdLow), "yesterday low — liquidity below", #ffffff, color.lime, #aaccff)
+    f_t3B(pend, 18, "NY Close", f_s(nyCloseY), "yesterday close — day anchor", #ffffff, color.aqua, #aaccff)
+    f_t3B(pend, 19, "NWOG", f_s(nwogOpen), "week open gap — magnet level", #ffffff, color.purple, #aaccff)
+    f_t3B(pend, 20, "ORG High", f_s(orgHigh), "NY 9:30 open range top", #ffffff, color.orange, #aaccff)
+    f_t3B(pend, 21, "ORG Low", f_s(orgLow), "NY 9:30 open range bottom", #ffffff, color.orange, #aaccff)
+    f_t3B(pend, 22, "Midnight", f_s(midnightOpen), "NY 00:00 open — ICT day bias", #ffffff, color.aqua, #aaccff)
+
+    // ── MACRO ──
+    f_b3B(pend, 23, "── MACRO ──", "Reading", "Effect", #ffaa00, #aaccff, #aaccff, color.new(#1a1f3a, 30))
+    f_t3B(pend, 24, "DXY", dxyTxt, isMetals ? (dxyRising ? "metals BEAR" : dxyFalling ? "metals BULL" : "neutral") : "n/a", #ffffff, dxyClr, #aaccff)
+    f_t3B(pend, 25, "Oil 1H", oilTxt, oilSpike ? "gold ↑ likely" : "no risk-off", #ffffff, oilClr, #aaccff)
+    f_t3B(pend, 26, "ATR", atrExpTxt, atrExpand ? "moves bigger" : "moves normal", #ffffff, atrExpClr, #aaccff)
+    sessPosNote = not na(sessPct) ? (sessPct > 70 ? "near high — sell zone" : sessPct < 30 ? "near low — buy zone" : "mid-range — wait") : "session starting"
+    f_t3B(pend, 27, "Sess Pos", not na(sessPct) ? str.tostring(sessPct) + "% of range" : "──", sessPosNote, #ffffff, color.yellow, #aaccff)
+
+    // v18.1 — TOO TIGHT warning + target source
+    tightClr   = rangeTooTight ? color.white : color.lime
+    tightBg    = rangeTooTight and redWarn ? color.new(color.red, 0) : rangeTooTight ? color.new(color.maroon, 40) : useTightFilter ? color.new(color.green, 70) : color.new(color.gray, 60)
+    f_b3B(pend, 28, rangeTooTight ? "⚠ TOO TIGHT — skip" : useTightFilter ? "✔ Range OK" : "filter off", rangeTightTxt, rangeTooTight ? "no profit room" : "range > min", tightClr, tightClr, tightClr, tightBg)
+    f_b3B(pend, 29, "Tgt source", tgtSource, tgtSourceFresh ? "tracks live session" : "carryover — extra caution", #ffffff, tgtSourceClr, #aaccff, color.new(#1a1f3a, 40))
+
+    // ── v18.7 B2 — VWAP ──
+    f_b3B(pend, 30, "── VWAP (v18.7) ──", "Level", "Bias", #ffaa00, #aaccff, #aaccff, color.new(#1a1f3a, 30))
+    f_t3B(pend, 31, "Daily VWAP", f_s(dVwap), vwapSide == "ABOVE" ? "price above — bull lean" : "price below — bear lean", #ffffff, color.aqua, vwapSide == "ABOVE" ? color.lime : color.red)
+
+    // ── v18.7 B1 — PULLBACK TRIGGER (live armed levels) ──
+    f_b3B(pend, 33, "── PULLBACK (v18.7) ──", "▼ SELL", "▲ BUY", #ffaa00, color.red, color.lime, color.new(#1a1f3a, 30))
+    f_t3B(pend, 34, "Status", _pbSt(pbSellE, pbSellDeath), _pbSt(pbBuyE, pbBuyDeath), #ffffff, _pbStC(pbSellE, pbSellDeath), _pbStC(pbBuyE, pbBuyDeath))
+    f_r3B(pend, 35, "Entry", f_s(pbSellE), f_s(pbBuyE), #ffffff, color.red, color.lime)
+    f_r3B(pend, 36, "Stop (1.5 ATR)", f_s(pbSellSL), f_s(pbBuySL), #ffffff, color.red, color.red)
+    f_r3B(pend, 37, "TP1", f_s(pbSellT1), f_s(pbBuyT1), #ffffff, color.lime, color.lime)
+
+// ── v18.4g — MANUAL TRADE MONITOR panel ──
+// v18.9 A1 — var-once (was delete+recreate per tick). The position dropdown still
+// always applies: any input change re-runs the whole script from scratch.
+var table manTbl = na
+if barstate.islast and showManual
+    manClr = manDir == "BUY" ? color.lime : manDir == "SELL" ? color.red : color.gray
+    if na(manTbl)
+        manTbl := table.new(f_pos(manPos), 2, 9, border_color=color.new(#00e5ff,60), border_width=1, bgcolor=color.new(#06121a,5), frame_color=color.new(#00e5ff,30), frame_width=2)
+    man = manTbl
+    table.cell(man,0,0, "✋ MANUAL MONITOR", text_color=#00e5ff, text_size=dashTxtSz, bgcolor=color.new(#0a1f2a,0))
+    table.cell(man,1,0, manDir,           text_color=manClr,  text_size=dashTxtSz, bgcolor=color.new(#0a1f2a,0))
+    f_m2(man, 1, "Status", manStatus, manStatusClr)
+    f_m2(man, 2, "Market entry", f_s(manMktE), color.aqua)
+    f_m2(man, 3, "Pending entry", f_s(manPendE), color.orange)
+    f_m2(man, 4, "Stop Loss", f_s(manSL), color.red)
+    f_m2(man, 5, "TP 1", f_s(manTP1), color.lime)
+    f_m2(man, 6, "TP 2", f_s(manTP2), color.lime)
+    f_m2(man, 7, "R:R", "1:" + str.tostring(manRR,"#.#") + " (" + manMethod + ")", manRR>=1.5 ? color.lime : color.orange)
+    f_m2(man, 8, "Gate", manGatePass ? "PASS — you can trade" : "wait", manGatePass ? color.lime : color.gray)
+
+// v18.9 — the v18.5 hide-on-toggle block was provably dead (showManual is an input;
+// it cannot change mid-run, and a fresh run starts with no tables). Removed.
+
+// ╔════════════════════════════════════════════════════════════╗
+// ║  DASHBOARD 4 — PIVOT TABLE (v18.6 — size-input fonts)     ║
+// ╚════════════════════════════════════════════════════════════╝
+if barstate.islast
+    // v18.9 A1 — var-once (see main dash note)
+    var table pvt = table.new(f_pos(pvtPos), 3, 10,
+     border_color=color.new(#ffaa00, 60), border_width=1,
+     bgcolor=color.new(#0a0e27, 5), frame_color=color.new(#ffaa00, 30), frame_width=2)
+
+    table.cell(pvt,0,0, "PIVOT", text_color=color.white, text_size=dashTxtSz, bgcolor=color.new(#1a1f3a, 30))
+    table.cell(pvt,1,0, "Level", text_color=color.white, text_size=dashTxtSz, bgcolor=color.new(#1a1f3a, 30))
+    table.cell(pvt,2,0, "Dist",  text_color=color.white, text_size=dashTxtSz, bgcolor=color.new(#1a1f3a, 30))
+
+    f_pvt(pvt, 1, "R3", pivotR3)
+    f_pvt(pvt, 2, "R2", pivotR2)
+    f_pvt(pvt, 3, "R1", pivotR1)
+    f_pvt(pvt, 4, "PP", pivotP)
+    f_pvt(pvt, 5, "S1", pivotS1)
+    f_pvt(pvt, 6, "S2", pivotS2)
+    f_pvt(pvt, 7, "S3", pivotS3)
+    f_t3(pvt, 8, "vs PP", abovePP ? "ABOVE PP" : "BELOW PP", str.tostring(close,"#.##"), color.white, abovePP ? color.lime : color.red, color.white)
+    f_b3B(pvt, 9, "Bias", abovePP ? "▲ BULL BIAS" : "▼ BEAR BIAS", nearestPivotName, color.white, abovePP ? color.lime : color.red, color.yellow, color.new(#1a1f3a, 40))
+
+// ═══════════════════════════════════════════════════════════════════════════
+// SECTION 22 — alertcondition() — const string (TV Alerts dropdown)
+// ═══════════════════════════════════════════════════════════════════════════
+alertcondition(maxTradesHit,                             "BSv17 - MAX TRADES HIT",    "BSv16 Max trades per day reached. STOP trading!")
+alertcondition(maxDailyLossHit,                          "BSv17 - MAX LOSS HIT",      "BSv16 Daily loss limit reached. STOP trading!")
+alertcondition(not tradeAllowed,                         "BSv17 - TRADING BLOCKED",   "BSv16 Trading blocked — max trades or loss limit hit")
+
+alertcondition(buyCondition,                             "BSv17 - BUY SIGNAL",        "BSv16 BUY fired. Bot JSON sent. Check chart.")
+alertcondition(sellCondition,                            "BSv17 - SELL SIGNAL",       "BSv16 SELL fired. Bot JSON sent. Check chart.")
+alertcondition(stopHuntBull,                             "BSv17 - LIQ SWEEP BULL",    "BSv16 Buy-Side Liq Sweep.")
+alertcondition(stopHuntBear,                             "BSv17 - LIQ SWEEP BEAR",    "BSv16 Sell-Side Liq Sweep.")
+alertcondition(scoreBuy  >= 8 and isUpTrend,             "BSv17 - SCORE 8+ BUY",      "BSv16 Confluence Score 8+ BUY!")
+alertcondition(scoreSell >= 8 and isDownTrend,           "BSv17 - SCORE 8+ SELL",     "BSv16 Confluence Score 8+ SELL!")
+
+// ═══════════════════════════════════════════════════════════════════════════
+// SMART SCALP — STATE TRACKING + ACTIVE SIGNAL PANEL + CHART LINES (v17.6)
+// ═══════════════════════════════════════════════════════════════════════════
+var float  saEntry  = na
+var float  saSL     = na
+var float  saTP1    = na
+var float  saTP2    = na
+var int    saScore  = 0
+var float  saRR     = na
+var string saGrade  = "──"
+var float  saLots   = na
+var string saDir    = "NONE"
+var int    saBar    = na
+var bool   saActive = false
+
+// Latch on fire (must be top-level — functions can't reassign globals)
+// v18.9 A5 — latch only on CONFIRMED bars (same guard PULLBACK uses): the panel
+// could show a trade state that never confirmed at bar close. The bots were
+// always safe (alerts are freq_once_per_bar_close); now the DISPLAY tells the
+// same truth as the webhook.
+if ssFireB and barstate.isconfirmed
+    saEntry  := close
+    saSL     := ssBuySL
+    saTP1    := ssBuyTP1
+    saTP2    := ssBuyTP2
+    saScore  := ssScoreB
+    saRR     := ssBuyRR
+    saGrade  := ssBGrade
+    saLots   := ssBLots
+    saDir    := "BUY"
+    saBar    := bar_index
+    saActive := true
+if ssFireS and barstate.isconfirmed
+    saEntry  := close
+    saSL     := ssSellSL
+    saTP1    := ssSellTP1
+    saTP2    := ssSellTP2
+    saScore  := ssScoreS
+    saRR     := ssSellRR
+    saGrade  := ssSGrade
+    saLots   := ssSLots
+    saDir    := "SELL"
+    saBar    := bar_index
+    saActive := true
+
+// Auto-clear (consolidated into one if to save statements)
+saSlHit = saDir == "BUY" and not na(saSL) and close < saSL or saDir == "SELL" and not na(saSL) and close > saSL
+saFlip  = saDir == "BUY" and isDownTrend or saDir == "SELL" and isUpTrend
+saTimeout = saActive and not na(saBar) and bar_index - saBar > 30
+if saActive and (saTimeout or saSlHit or saFlip)
+    saActive := false
+
+// Function: draw Active Signal panel — v9.7-inspired Wall Street design.
+f_drawSSPanel() =>
+    // v18.9 A1 — var table created ONCE, cells repainted in place (was: a fresh
+    // table.new on EVERY TICK — the single highest runtime cost in the script).
+    // The static title cell + merge happen once at creation; every other cell is
+    // rewritten per update below, so no clear() is needed and nothing goes stale.
+    var table pt = na
+    if na(pt)
+        pt := table.new(f_pos(ssPanelPos), 2, 12, bgcolor=color.new(#000000, 0), border_width=1, border_color=color.new(#ffaa00, 30), frame_color=color.new(#ffaa00, 0), frame_width=2)
+        table.cell(pt, 0, 0, "★ SMART SCALP " + ssMode, text_color=#ffaa00, text_size=size.normal, bgcolor=color.new(#1a1f3a, 0))
+        table.merge_cells(pt, 0, 0, 1, 0)
+
+    showLive = saActive
+    dirClr   = not showLive ? #555555 : saDir == "BUY" ? #00ff88 : saDir == "SELL" ? #ff3366 : #555555
+    dirTxt   = not showLive ? "WAITING" : saDir == "BUY" ? "▲ BUY" : saDir == "SELL" ? "▼ SELL" : "WAITING"
+    // v18.9 A5 residual — the status cell used raw ssFireB/ssFireS, so it could
+    // still flash "★ FIRED" on a mid-bar tick for a fire that never confirms.
+    // Confirmed-gated now; the branch stays reachable for confirmed fires that
+    // auto-clear on their own bar (saFlip/saSlHit), where it is the truth.
+    firedConf = (ssFireB or ssFireS) and barstate.isconfirmed
+    statTxt  = showLive ? "● LIVE" : firedConf ? "★ FIRED" : "scanning"
+    statClr  = showLive ? #00ff88 : firedConf ? #ffaa00 : #888888
+    grdClr   = not showLive ? #555555 : saGrade == "A+" ? #00ffff : saGrade == "A" ? #00ff88 : saGrade == "B" ? #ffaa00 : saGrade == "C" ? #ff8800 : saGrade == "D" ? #ff3366 : #555555
+    grdShow  = showLive ? saGrade : "—"
+    grdNote  = grdShow == "A+" ? "best" : grdShow == "A" ? "strong" : grdShow == "B" ? "good" : grdShow == "C" ? "ok" : grdShow == "D" ? "weak" : ""
+
+    barsAgo  = not na(saBar) ? bar_index - saBar : 0
+    ageTxt   = showLive and barsAgo > 0 ? str.tostring(barsAgo) + " bars" : showLive ? "now" : "—"
+
+    rrShow   = showLive and not na(saRR) ? "1:" + str.tostring(saRR, "#.##") : "—"
+    rrClr    = showLive and not na(saRR) and saRR >= 2.5 ? #00ff88 : showLive and not na(saRR) and saRR >= 1.8 ? #ffaa00 : #ff3366
+    rrNote   = showLive and not na(saRR) and saRR >= 2.5 ? "good" : showLive and not na(saRR) and saRR >= 1.8 ? "ok" : showLive ? "low" : ""
+
+    entryStr = showLive and not na(saEntry) ? str.tostring(saEntry, "#.####") : "—"
+    slStr    = showLive and not na(saSL)    ? str.tostring(saSL,    "#.####") : "—"
+    tp1Str   = showLive and not na(saTP1)   ? str.tostring(saTP1,   "#.####") : "—"
+    tp2Str   = showLive and not na(saTP2)   ? str.tostring(saTP2,   "#.####") : "—"
+    scoreTxt = showLive ? str.tostring(saScore) + "/10  " + str.tostring(saLots, "#.##") + " lots" : "Buy " + str.tostring(ssScoreB) + " Sell " + str.tostring(ssScoreS)
+
+    // Row 1: Direction huge — put text in col 0, status in col 1 (NO MERGE)
+    table.cell(pt, 0, 1, dirTxt,  text_color=dirClr,  text_size=size.huge,  bgcolor=color.new(dirClr,  80))
+    table.cell(pt, 1, 1, statTxt, text_color=statClr, text_size=size.large, bgcolor=color.new(statClr, 85))
+
+    // Row 2: ENTRY label | value
+    table.cell(pt, 0, 2, "ENTRY",     text_color=#ffffff, text_size=size.normal, bgcolor=color.new(#1a1f3a, 30))
+    table.cell(pt, 1, 2, entryStr,    text_color=#ffaa00, text_size=size.large,  bgcolor=color.new(#000000, 0))
+
+    // Row 3: STOP LOSS
+    table.cell(pt, 0, 3, "STOP LOSS", text_color=#ffffff, text_size=size.normal, bgcolor=color.new(#1a1f3a, 30))
+    table.cell(pt, 1, 3, slStr,       text_color=#ff3366, text_size=size.large,  bgcolor=color.new(#000000, 0))
+
+    // Row 4: TP 1
+    table.cell(pt, 0, 4, "TP 1",      text_color=#ffffff, text_size=size.normal, bgcolor=color.new(#1a1f3a, 30))
+    table.cell(pt, 1, 4, tp1Str,      text_color=#00ff88, text_size=size.large,  bgcolor=color.new(#000000, 0))
+
+    // Row 5: TP 2
+    table.cell(pt, 0, 5, "TP 2",      text_color=#ffffff, text_size=size.normal, bgcolor=color.new(#1a1f3a, 30))
+    table.cell(pt, 1, 5, tp2Str,      text_color=#00ff88, text_size=size.large,  bgcolor=color.new(#000000, 0))
+
+    // Row 6: GRADE (label + colored value cell)
+    table.cell(pt, 0, 6, "GRADE",                       text_color=#ffffff, text_size=size.normal, bgcolor=color.new(#1a1f3a, 30))
+    table.cell(pt, 1, 6, grdShow + " " + grdNote,       text_color=grdClr,  text_size=size.large,  bgcolor=color.new(grdClr, 75))
+
+    // Row 7: R:R
+    table.cell(pt, 0, 7, "R:R",                         text_color=#ffffff, text_size=size.normal, bgcolor=color.new(#1a1f3a, 30))
+    table.cell(pt, 1, 7, rrShow + " " + rrNote,         text_color=rrClr,   text_size=size.large,  bgcolor=color.new(#000000, 0))
+
+    // Row 8: Score / Lots
+    table.cell(pt, 0, 8, "Score|Lots", text_color=#00ffff, text_size=size.small, bgcolor=color.new(#1a1f3a, 30))
+    table.cell(pt, 1, 8, scoreTxt,     text_color=#ffaa00, text_size=size.normal, bgcolor=color.new(#000000, 0))
+
+    // Row 9: Now price
+    table.cell(pt, 0, 9, "Now",        text_color=#888888, text_size=size.small,  bgcolor=color.new(#1a1f3a, 30))
+    table.cell(pt, 1, 9, str.tostring(close, "#.####"), text_color=#00ffff, text_size=size.normal, bgcolor=color.new(#000000, 0))
+
+    // Row 10: Age + Session
+    table.cell(pt, 0, 10, "Age",       text_color=#888888, text_size=size.small,  bgcolor=color.new(#1a1f3a, 30))
+    table.cell(pt, 1, 10, ageTxt + " " + sessionTxt,    text_color=#00ffff, text_size=size.small,  bgcolor=color.new(#000000, 0))
+
+    // v18.7 A4 — CONFLICT flag: scalp's last signal vs Manual Monitor direction (live 07-11 bug:
+    // SMART SCALP said SELL while Manual Monitor said BUY at the same price, silently)
+    pcConf = manDir != "NONE" and saDir != "NONE" and not na(saBar) and (bar_index - saBar) <= 16 and manDir != saDir
+    table.cell(pt, 0, 11, pcConf ? "⚠ CONFLICT" : "Panels", text_color=pcConf ? color.white : #666666, text_size=size.normal, bgcolor=pcConf ? color.new(color.red, 10) : color.new(#1a1f3a, 30))
+    table.cell(pt, 1, 11, pcConf ? "Scalp " + saDir + " vs Manual " + manDir : "agree / idle", text_color=pcConf ? color.yellow : #666666, text_size=size.normal, bgcolor=pcConf ? color.new(color.red, 40) : color.new(#000000, 0))
+    0
+
+// Persistent chart lines (top-level — functions cannot reassign global var line)
+var line  ssLnE  = na
+var line  ssLnSL = na
+var line  ssLnT1 = na
+var line  ssLnT2 = na
+var label ssLbE  = na
+var label ssLbSL = na
+var label ssLbT1 = na
+var label ssLbT2 = na
+
+// Auto-clear lines when signal is not active — runs EVERY bar to be safe.
+if not saActive and barstate.isconfirmed
+    line.delete(ssLnE)
+    line.delete(ssLnSL)
+    line.delete(ssLnT1)
+    line.delete(ssLnT2)
+    label.delete(ssLbE)
+    label.delete(ssLbSL)
+    label.delete(ssLbT1)
+    label.delete(ssLbT2)
+
+// v18.9 A5 — lines draw on the CONFIRMED fire only (matches panel + webhook)
+if ssShowLines and (ssFireB or ssFireS) and barstate.isconfirmed
+    line.delete(ssLnE)
+    line.delete(ssLnSL)
+    line.delete(ssLnT1)
+    line.delete(ssLnT2)
+    label.delete(ssLbE)
+    label.delete(ssLbSL)
+    label.delete(ssLbT1)
+    label.delete(ssLbT2)
+    eV  = close
+    sV  = ssFireB ? ssBuySL  : ssSellSL
+    t1V = ssFireB ? ssBuyTP1 : ssSellTP1
+    t2V = ssFireB ? ssBuyTP2 : ssSellTP2
+    // v18.9 A3 — extend.right ONLY: levels project forward; extend.both dragged
+    // dead levels across the entire history (reverses the v18.2 choice)
+    ssLnE  := line.new(bar_index, eV,  bar_index + 40, eV,  color=#ffaa00, width=3, extend=extend.right)
+    ssLnSL := line.new(bar_index, sV,  bar_index + 40, sV,  color=#ff3366, width=3, style=line.style_dashed, extend=extend.right)
+    ssLnT1 := line.new(bar_index, t1V, bar_index + 40, t1V, color=#00ff88, width=2, style=line.style_dashed, extend=extend.right)
+    ssLnT2 := line.new(bar_index, t2V, bar_index + 40, t2V, color=#00ff88, width=3, style=line.style_dashed, extend=extend.right)
+    ssLbE  := label.new(bar_index + 40, eV,  "E "   + str.tostring(eV,  "#.####"), style=label.style_label_left, color=#ffaa00, textcolor=color.black, size=size.normal)
+    ssLbSL := label.new(bar_index + 40, sV,  "SL "  + str.tostring(sV,  "#.####"), style=label.style_label_left, color=#ff3366, textcolor=color.white, size=size.normal)
+    ssLbT1 := label.new(bar_index + 40, t1V, "TP1 " + str.tostring(t1V, "#.####"), style=label.style_label_left, color=#00ff88, textcolor=color.black, size=size.normal)
+    ssLbT2 := label.new(bar_index + 40, t2V, "TP2 " + str.tostring(t2V, "#.####"), style=label.style_label_left, color=#00ff88, textcolor=color.black, size=size.normal)
+
+// v18.2 — re-anchor the price labels to the LEADING edge while a signal is active
+if saActive and barstate.islast
+    if not na(ssLbE)
+        label.set_x(ssLbE,  bar_index + 5)
+    if not na(ssLbSL)
+        label.set_x(ssLbSL, bar_index + 5)
+    if not na(ssLbT1)
+        label.set_x(ssLbT1, bar_index + 5)
+    if not na(ssLbT2)
+        label.set_x(ssLbT2, bar_index + 5)
+
+// Panel call (table.cell inside function IS fine — only var reassignment fails)
+if ssShowPanel and barstate.islast
+    f_drawSSPanel()
