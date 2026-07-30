@@ -533,8 +533,11 @@ showORG  = input.bool(true, "Show ORG (Opening Range Gap)",     group="── IC
 // New Week Opening Gap — Sunday/Monday midnight open
 // v18.9 A2 — value captured from the chart's own Monday 00:00 NY bar. The old
 // request.security(..., "W", open, lookahead_on) leaked future data into history
-// AND returned the EXCHANGE week open, not the ICT midnight price. The level now
-// latches even when drawing is off, so the Key-Levels table stays populated.
+// AND returned the EXCHANGE week open, not the ICT midnight price. The level
+// latches even when drawing is off (feeds the Key-Levels row). Coverage note:
+// on intraday TFs whose bars never OPEN at exactly 00:00 NY (e.g. 2H/3H/4H on
+// 17:00-ET-anchored FX/metals feeds) the row shows ── instead of the old WRONG
+// exchange open — display truth; the drawn line never appeared there either.
 var float  nwogOpen = na
 var line   nwogLine = na
 var label  nwogLbl  = na
@@ -573,6 +576,10 @@ if isNYOpen
 // request.security(..., "D", open, lookahead_on) leaked future daily opens into
 // historical bars (corrupting every visual backtest) AND returned the EXCHANGE
 // day open, not the NY midnight price. Harmless live, wrong in history — fixed.
+// Coverage: same 00:00-NY-bar-open requirement as NWOG above (── on TFs whose
+// bars never open at midnight NY — truthful blank, not the old wrong value).
+// A first-bar-of-NY-day latch was CONSIDERED and REJECTED: after the weekend it
+// would latch the Sunday 17:00 open as "midnight" on every FX feed — a new lie.
 var float  midnightOpen = na
 var line   midLine  = na
 var label  midLbl   = na
@@ -1678,7 +1685,12 @@ prvLon  := inLondon
 prvNY   := inNewYork
 
 // ── NY Close (yesterday's daily close) ──
-nyCloseY = request.security(syminfo.tickerid, "1D", close[1], lookahead=barmerge.lookahead_off)
+// v18.9 review — was its own request.security with close[1]+lookahead_OFF, the
+// documented mixed anti-pattern: correct on realtime bars but one day stale on
+// historical bars, so the value rewrote on every reload/replay. dClose2
+// (Section 8 pivots) is the identical daily close[1] request made with the
+// safe confirmed-[1]+lookahead_on pattern — reuse it. One security call freed.
+nyCloseY = dClose2
 
 // ── Oil spike (war-news risk-off proxy) ──
 oilClose  = request.security("TVC:USOIL", "60", close, lookahead=barmerge.lookahead_off)
@@ -2152,6 +2164,12 @@ if barstate.islast
 
     // ── v18.6 — BOT GATE verdicts: the REAL f_smartScalp fire chain, with the
     // exact failing link named. This row is the truth; Volume/HTF rows are not.
+    // v18.9 A5 residual — the 🔥 FIRED cells now use confirmed-gated flags: the
+    // webhook only ever fires at bar close (freq_once_per_bar_close), so a raw
+    // mid-bar "FIRED" was a dashboard lie. Mid-bar with every gate passing now
+    // reads "wait" + "ALL GATES PASS" (the why-chain stays raw on purpose).
+    botBC = ssFireBotB and barstate.isconfirmed
+    botSC = ssFireBotS and barstate.isconfirmed
     bGradeOKd = ssBGrade == "A+" or ssBGrade == "A" or ssBGrade == "B"
     sGradeOKd = ssSGrade == "A+" or ssSGrade == "A" or ssSGrade == "B"
     botBuyWhy = ssFireBotB ? "ALL GATES PASS" :
@@ -2282,12 +2300,12 @@ if barstate.islast
 
     // ── v18.6 — BOT GATE: the REAL webhook verdict (this row is the truth) ──
     table.cell(dash,0,40, "🤖 BOT ▲ BUY",  text_color=color.white, text_size=dashTxtSz, bgcolor=color.new(#1a1f3a, 30))
-    table.cell(dash,1,40, ssFireBotB ? "🔥 FIRED" : "wait", text_color=ssFireBotB ? color.lime : color.gray, text_size=dashTxtSz, bgcolor=ssFireBotB ? color.new(color.green,60) : color.new(#1a1f3a, 30))
-    table.cell(dash,2,40, botBuyWhy, text_color=ssFireBotB ? color.lime : color.orange, text_size=dashTinySz, bgcolor=color.new(#1a1f3a, 30))
+    table.cell(dash,1,40, botBC ? "🔥 FIRED" : "wait", text_color=botBC ? color.lime : color.gray, text_size=dashTxtSz, bgcolor=botBC ? color.new(color.green,60) : color.new(#1a1f3a, 30))
+    table.cell(dash,2,40, botBuyWhy, text_color=botBC ? color.lime : color.orange, text_size=dashTinySz, bgcolor=color.new(#1a1f3a, 30))
 
     table.cell(dash,0,41, "🤖 BOT ▼ SELL", text_color=color.white, text_size=dashTxtSz, bgcolor=color.new(#1a1f3a, 30))
-    table.cell(dash,1,41, ssFireBotS ? "🔥 FIRED" : "wait", text_color=ssFireBotS ? color.red : color.gray, text_size=dashTxtSz, bgcolor=ssFireBotS ? color.new(color.red,60) : color.new(#1a1f3a, 30))
-    table.cell(dash,2,41, botSellWhy, text_color=ssFireBotS ? color.red : color.orange, text_size=dashTinySz, bgcolor=color.new(#1a1f3a, 30))
+    table.cell(dash,1,41, botSC ? "🔥 FIRED" : "wait", text_color=botSC ? color.red : color.gray, text_size=dashTxtSz, bgcolor=botSC ? color.new(color.red,60) : color.new(#1a1f3a, 30))
+    table.cell(dash,2,41, botSellWhy, text_color=botSC ? color.red : color.orange, text_size=dashTinySz, bgcolor=color.new(#1a1f3a, 30))
 
     // ── v16 RISK GUARDRAILS ──
     f_hdr(dash, 42, "── v16 RISK ──", "", "WHY?", color.white, color.white, color.orange, color.new(color.maroon,30))
@@ -2520,8 +2538,13 @@ f_drawSSPanel() =>
     showLive = saActive
     dirClr   = not showLive ? #555555 : saDir == "BUY" ? #00ff88 : saDir == "SELL" ? #ff3366 : #555555
     dirTxt   = not showLive ? "WAITING" : saDir == "BUY" ? "▲ BUY" : saDir == "SELL" ? "▼ SELL" : "WAITING"
-    statTxt  = showLive ? "● LIVE" : ssFireB or ssFireS ? "★ FIRED" : "scanning"
-    statClr  = showLive ? #00ff88 : ssFireB or ssFireS ? #ffaa00 : #888888
+    // v18.9 A5 residual — the status cell used raw ssFireB/ssFireS, so it could
+    // still flash "★ FIRED" on a mid-bar tick for a fire that never confirms.
+    // Confirmed-gated now; the branch stays reachable for confirmed fires that
+    // auto-clear on their own bar (saFlip/saSlHit), where it is the truth.
+    firedConf = (ssFireB or ssFireS) and barstate.isconfirmed
+    statTxt  = showLive ? "● LIVE" : firedConf ? "★ FIRED" : "scanning"
+    statClr  = showLive ? #00ff88 : firedConf ? #ffaa00 : #888888
     grdClr   = not showLive ? #555555 : saGrade == "A+" ? #00ffff : saGrade == "A" ? #00ff88 : saGrade == "B" ? #ffaa00 : saGrade == "C" ? #ff8800 : saGrade == "D" ? #ff3366 : #555555
     grdShow  = showLive ? saGrade : "—"
     grdNote  = grdShow == "A+" ? "best" : grdShow == "A" ? "strong" : grdShow == "B" ? "good" : grdShow == "C" ? "ok" : grdShow == "D" ? "weak" : ""

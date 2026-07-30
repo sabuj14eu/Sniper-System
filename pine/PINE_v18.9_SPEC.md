@@ -76,3 +76,7 @@ Section A implemented in `BrotherSniperULTIMATE_v18_FINAL_v6.pine` (this directo
 - Bonus confirmed bug: dead `showORG` input wired to the ORG drawing (levels still latch for PULLBACK).
 - Token ledger and deploy ceremony: see `V18.9_RELEASE_NOTES.md`. Net compiled-token delta negative.
 - Sections B/C untouched; no D-item entered Pine.
+- Adversarial review round (13 agents, 6 lenses, refute-by-default verification) surfaced and fixed:
+  `nyCloseY` mixed-pattern repaint (now reuses `dClose2` — 3rd security call freed), A5 residual in the
+  SS status cell + dashboard BOT rows (confirmed-gated). A2 coverage on 2H/3H/4H charts documented as
+  display truth; first-bar-of-day latch rejected (would show Sunday 17:00 open as "midnight" on FX feeds).
