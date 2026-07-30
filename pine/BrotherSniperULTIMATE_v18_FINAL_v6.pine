@@ -2,7 +2,7 @@
 indicator("Brother Sniper ULTIMATE v18 FINAL — bot-ready", overlay=true, max_labels_count=500, max_lines_count=500, max_boxes_count=300)
 
 // ╔══════════════════════════════════════════════════════════════════════════╗
-// ║         BROTHER SNIPER ULTIMATE v18.9 — FULL SMC SYSTEM               ║
+// ║         BROTHER SNIPER ULTIMATE v18.10 — FULL SMC SYSTEM              ║
 // ║  (filename unchanged for bot contract — BrotherSniperULTIMATE_v18_FINAL.pine)
 // ║                                                                       ║
 // ║  v18.9 (Pine v6) — MIGRATION + GUARD REFINEMENT (07-19):              ║
@@ -16,6 +16,29 @@ indicator("Brother Sniper ULTIMATE v18 FINAL — bot-ready", overlay=true, max_l
 // ║      green side is a valid deep-retrace limit (prefer PULLBACK row    ║
 // ║      for fresher structure). Per-side by design.                      ║
 // ║  P4) v6 runtime na-bool landmine pre-fixed (h1 flip comparison).      ║
+// ║                                                                       ║
+// ║  v18.10 — CORRECTNESS RELEASE (external review 07-30, triaged):       ║
+// ║  P0-1 CONFIRMED HTF ENGINE: H1/H4/D + DXY/yield/oil now read the      ║
+// ║       LAST CLOSED bar ([1]+lookahead_on) — live == history at last.   ║
+// ║       Tuple calls: 11 securities collapsed into 5 (token diet).       ║
+// ║  P0-2 DXY squelch clock fixed (timenow, was bar-open time) + moved    ║
+// ║       above PULLBACK so it actually gates it.                         ║
+// ║  P0-3 Display toggles no longer change the STRATEGY (OB + inducement  ║
+// ║       detection decoupled from show* inputs).                         ║
+// ║  P0-4 PULLBACK can no longer send an invalid pending order (close     ║
+// ║       must be on the entry side of the level).                        ║
+// ║  P0-5 PULLBACK now obeys whitelist + DXY squelch (was a bypass lane;  ║
+// ║       also closes the unknown-symbol → Silver-fallback money path).   ║
+// ║  P0-8 Daily-loss row stops pretending (bot-side enforcement).         ║
+// ║  P1-9 CHoCH was PROVEN dead code (never fired once) — rebuilt on      ║
+// ║       confirmed-pivot breaks; the v1 veto finally works.              ║
+// ║  P1-10 Mitigated OBs no longer score. P1-13 calm oil no longer       ║
+// ║       inflates both sides. P1-15 session ranges freeze at next open.  ║
+// ║  P1-17 legacy alertcondition texts no longer claim "Bot JSON sent".   ║
+// ║  NOT shipped (harness first, per spec D): distance-from-zone cap,     ║
+// ║       two-lane rebuild, HH/HL state machine, score buckets, DST       ║
+// ║       session redesign, wick-vs-close mitigation, pullback RR/TP      ║
+// ║       changes (validated n=640 — evidence before Pine, always).       ║
 // ║                                                                       ║
 // ║  v18.9 — SECTION-A FIX RELEASE (external review 07-28, triaged):      ║
 // ║  A1) Destructive table instantiation: ALL panels (SS panel, main      ║
@@ -215,7 +238,7 @@ nyKzPreOpen      = input.bool(true,  "Killzone: Pre-Open 08:30-09:00 NY (news da
 nyKzCashOpen     = input.bool(true,  "Killzone: Cash Open 09:30-10:30 NY",                   group=grpNY)
 nyKzAfternoon    = input.bool(false, "Killzone: Afternoon 13:00-14:00 NY",                   group=grpNY)
 atrPadMultNY     = input.float(0.4,  "ATR pad multiplier during NY killzone",  step=0.1, minval=0.0, maxval=1.5, group=grpNY)
-atrPadCapPips    = input.float(15.0, "ATR pad cap (in instrument pips)",       step=1.0, minval=1.0,             group=grpNY)
+atrPadCapPips    = input.float(15.0, "ATR pad cap (× pipZone price units)",    step=1.0, minval=1.0,             group=grpNY, tooltip="v18.10 — honest units: the cap is this many × the instrument pipZone (e.g. EURUSD pipZone 0.0010), NOT broker pips.")
 trapVolMult      = input.float(2.0,  "Trap detector: candle range >= X x 20-bar avg", step=0.1, minval=1.5, maxval=4.0, group=grpNY)
 useDXYSquelch    = input.bool(true,  "DXY Volatility Squelch",                                group=grpNY)
 dxySquelchPct    = input.float(0.15, "DXY squelch: 1m range > X%",            step=0.05, minval=0.05, maxval=1.0, group=grpNY)
@@ -389,6 +412,12 @@ autoMarket = str.contains(ticker_, "XAUUSD") or str.contains(ticker_, "GOLD") ? 
 // Use auto-detected market if Auto chosen, else use manual selection
 effectiveMarket = marketType == "Auto" ? autoMarket : marketType
 
+// v18.10 P0-5 [external review 07-30] — whitelist hoisted to GLOBAL scope so
+// BOTH engines share it. PULLBACK previously bypassed it: any unlisted or
+// unrecognized chart (which also falls back to Silver thresholds in autoMarket)
+// could still fire pullback webhooks. Now no whitelist pass = no webhook, ever.
+symbolAllowed = not ssWhitelistOnly or (wlGold and (str.contains(ticker_, "XAUUSD") or str.contains(ticker_, "GOLD"))) or (wlSilver and (str.contains(ticker_, "XAGUSD") or str.contains(ticker_, "SILVER"))) or (wlBTC and str.contains(ticker_, "BTC")) or (wlETH and str.contains(ticker_, "ETH")) or (wlUSDJPY and str.contains(ticker_, "USDJPY")) or (wlEURUSD and str.contains(ticker_, "EURUSD")) or (wlUS30 and (str.contains(ticker_, "US30") or str.contains(ticker_, "DJI"))) or (wlUS100 and (str.contains(ticker_, "US100") or str.contains(ticker_, "NAS100") or str.contains(ticker_, "NDX") or str.contains(ticker_, "NASDAQ"))) or (wlOil and (str.contains(ticker_, "USOIL") or str.contains(ticker_, "WTI"))) or (wlXRP and str.contains(ticker_, "XRP")) or (wlDXY and str.contains(ticker_, "DXY"))
+
 var float pipZone = 0.15
 if effectiveMarket == "Gold"
     pipZone := 1.00       // Gold: 1 dollar buffer
@@ -487,6 +516,27 @@ volHigh    = volLevel == "HIGH"
 aeZoneMul  = useAdaptive and volHigh ? aeZoneHi  : 1.0
 aeChaseMul = useAdaptive and volHigh ? aeChaseHi : 1.0
 aeSLFloor  = useAdaptive and (volHigh or inNewsWindow) ? aeSLFloorHi : aeSLFloorLo
+
+// ═══ SECTION 5d — DXY VOLATILITY SQUELCH (v18.10: moved here so PULLBACK can
+// use it; previously defined AFTER the pullback fires — pullback bypassed it).
+// P0-2 CLOCK FIX [external review 07-30, verified]: expiry used `time`, the
+// chart bar's OPEN timestamp — on a 15m chart a 180s squelch could be expired
+// before the close-of-bar webhook was even evaluated. `timenow` is the real
+// clock on realtime bars, which is the only place this live guard matters. ═══
+dxyM1High = request.security("TVC:DXY", "1", high, lookahead=barmerge.lookahead_off)
+dxyM1Low  = request.security("TVC:DXY", "1", low,  lookahead=barmerge.lookahead_off)
+dxyM1Close= request.security("TVC:DXY", "1", close,lookahead=barmerge.lookahead_off)
+dxyM1Rng  = not na(dxyM1High) and not na(dxyM1Low) ? dxyM1High - dxyM1Low : na
+dxyM1Pct  = not na(dxyM1Rng) and not na(dxyM1Close) and dxyM1Close > 0 ? (dxyM1Rng / dxyM1Close) * 100 : na
+var int squelchUntil = 0
+dxyChaos  = useDXYSquelch and not na(dxyM1Pct) and dxyM1Pct >= dxySquelchPct
+if dxyChaos
+    squelchUntil := timenow + dxySquelchSecs * 1000
+dxySquelched = timenow < squelchUntil
+dxySqRemain  = dxySquelched ? math.max(0, math.round((squelchUntil - timenow) / 1000)) : 0
+dxySqTxt     = dxySquelched ? "ACTIVE — " + str.tostring(dxySqRemain) + "s left" : useDXYSquelch ? "armed" : "OFF"
+dxySqClr     = dxySquelched ? color.red : useDXYSquelch ? color.lime : color.gray
+
 
 
 // ═══════════════════════════════════════════════════════════════════════════
@@ -602,9 +652,8 @@ if timeframe.isintraday and hour(time, "America/New_York") == 0 and minute(time,
 // ── DXY Correlation (v16) ──
 // Gold/Silver inverse correlation with DXY
 // DXY rising = metals bearish | DXY falling = metals bullish
-dxyClose  = request.security("DXY", "D", close, lookahead=barmerge.lookahead_off)
-dxyEma10  = request.security("DXY", "D", ta.ema(close,10), lookahead=barmerge.lookahead_off)
-dxyEma20  = request.security("DXY", "D", ta.ema(close,20), lookahead=barmerge.lookahead_off)
+// v18.10 P0-1 — confirmed pattern for macro too (was: developing daily values)
+[dxyClose, dxyEma10, dxyEma20] = request.security("DXY", "D", [close[1], ta.ema(close,10)[1], ta.ema(close,20)[1]], lookahead=barmerge.lookahead_on)
 dxyRising = not na(dxyClose) and dxyClose > dxyEma10 and dxyEma10 > dxyEma20
 dxyFalling= not na(dxyClose) and dxyClose < dxyEma10 and dxyEma10 < dxyEma20
 dxyTxt    = na(dxyClose) ? "N/A" : dxyRising ? "RISING ↑" : dxyFalling ? "FALLING ↓" : "NEUTRAL"
@@ -617,7 +666,7 @@ dxyBullConfirm = not useDXYFilter or not isMetals or dxyFalling or na(dxyClose)
 dxySellConfirm = not useDXYFilter or not isMetals or dxyRising  or na(dxyClose)
 
 // ── v18.4 — US 10Y YIELD trend (same EMA10/EMA20 stack logic as DXY) ──
-[yldClose, yldEma10, yldEma20] = request.security(yieldSym, "D", [close, ta.ema(close, 10), ta.ema(close, 20)], lookahead=barmerge.lookahead_off)
+[yldClose, yldEma10, yldEma20] = request.security(yieldSym, "D", [close[1], ta.ema(close, 10)[1], ta.ema(close, 20)[1]], lookahead=barmerge.lookahead_on)
 yieldRising  = useYieldMacro and not na(yldClose) and yldClose > yldEma10 and yldEma10 > yldEma20
 yieldFalling = useYieldMacro and not na(yldClose) and yldClose < yldEma10 and yldEma10 < yldEma20
 yieldTxt     = not useYieldMacro ? "OFF" : na(yldClose) ? "N/A" : yieldRising ? "RISING ↑" : yieldFalling ? "FALLING ↓" : "NEUTRAL"
@@ -649,21 +698,21 @@ tradeAllowedClr = tradeAllowed ? color.lime : color.red
 // ═══════════════════════════════════════════════════════════════════════════
 // SECTION 6 — HTF TREND
 // ═══════════════════════════════════════════════════════════════════════════
-h1Close  = request.security(syminfo.tickerid, htfH1, close,            lookahead=barmerge.lookahead_off)
-h1Ema20  = request.security(syminfo.tickerid, htfH1, ta.ema(close,20), lookahead=barmerge.lookahead_off)
-h1Ema50  = request.security(syminfo.tickerid, htfH1, ta.ema(close,50), lookahead=barmerge.lookahead_off)
+// v18.10 P0-1 — CONFIRMED HTF ENGINE [external review 07-30, verified]: the old
+// pattern read the DEVELOPING H1/H4/D bar live, then history recalculated to the
+// closed bar — live decisions and the visual chart were not the same system.
+// [1]+lookahead_on returns the LAST CLOSED HTF bar identically live and in
+// history. Accepted tradeoff: trend reads lag up to one HTF bar — that is what
+// "confirmed" means. Tuple calls also collapse 3 securities per TF into 1.
+[h1Close, h1Ema20, h1Ema50] = request.security(syminfo.tickerid, htfH1, [close[1], ta.ema(close,20)[1], ta.ema(close,50)[1]], lookahead=barmerge.lookahead_on)
 h1Bull   = h1Ema20 > h1Ema50 and h1Close > h1Ema20
 h1Bear   = h1Ema20 < h1Ema50 and h1Close < h1Ema20
 
-h4Close  = request.security(syminfo.tickerid, htfH4, close,            lookahead=barmerge.lookahead_off)
-h4Ema20  = request.security(syminfo.tickerid, htfH4, ta.ema(close,20), lookahead=barmerge.lookahead_off)
-h4Ema50  = request.security(syminfo.tickerid, htfH4, ta.ema(close,50), lookahead=barmerge.lookahead_off)
+[h4Close, h4Ema20, h4Ema50] = request.security(syminfo.tickerid, htfH4, [close[1], ta.ema(close,20)[1], ta.ema(close,50)[1]], lookahead=barmerge.lookahead_on)
 h4Bull   = h4Ema20 > h4Ema50 and h4Close > h4Ema20
 h4Bear   = h4Ema20 < h4Ema50 and h4Close < h4Ema20
 
-dClose    = request.security(syminfo.tickerid, htfD, close,            lookahead=barmerge.lookahead_off)
-dEma20    = request.security(syminfo.tickerid, htfD, ta.ema(close,20), lookahead=barmerge.lookahead_off)
-dEma50    = request.security(syminfo.tickerid, htfD, ta.ema(close,50), lookahead=barmerge.lookahead_off)
+[dClose, dEma20, dEma50] = request.security(syminfo.tickerid, htfD, [close[1], ta.ema(close,20)[1], ta.ema(close,50)[1]], lookahead=barmerge.lookahead_on)
 dailyBull = dEma20 > dEma50 and dClose > dEma20
 dailyBear = dEma20 < dEma50 and dClose < dEma20
 
@@ -754,10 +803,13 @@ if not na(lastHigh) and not na(lastLow) and barstate.islast
      border_color = isUpTrend ? color.new(color.green,40) : color.new(color.red,40),
      border_width = 1)
 
-highestLen = ta.highest(high, length)
-lowestLen  = ta.lowest(low,  length)
-chochUp    = ta.crossover( close[1], highestLen[1]) and isUpTrend
-chochDown  = ta.crossunder(close[1], lowestLen[1])  and isDownTrend
+// v18.10 P1-9 [external review 07-30, PROVEN dead code]: the old test compared
+// close[1] against a window CONTAINING its own bar (close[1] can never exceed
+// highestLen[1] >= high[1]), so CHoCH never fired once — lastChoch was always
+// NONE and the v1 veto protected nothing. Real CHoCH: close breaks the last
+// CONFIRMED pivot AGAINST the prevailing trend (character change).
+chochUp    = not na(lastHigh) and ta.crossover(close, lastHigh) and isDownTrend
+chochDown  = not na(lastLow)  and ta.crossunder(close, lastLow) and isUpTrend
 
 // Track CHoCH for dashboard
 var string lastChoch = "NONE"
@@ -922,10 +974,14 @@ impulseUp     = close > close[1] and close[1] > close[2] and (close - close[2]) 
 impulseDown   = close < close[1] and close[1] < close[2] and (close[2] - close) > atrValue * 1.2
 strongImpUp   = close > close[1] and close[1] > close[2] and (close - close[2]) > atrValue * 1.8
 strongImpDown = close < close[1] and close[1] < close[2] and (close[2] - close) > atrValue * 1.8
-bullOB        = showOB and impulseUp   and open[2] > close[2]
-bearOB        = showOB and impulseDown and open[2] < close[2]
-bullOBstrong  = showOB and strongImpUp   and open[2] > close[2]
-bearOBstrong  = showOB and strongImpDown and open[2] < close[2]
+// v18.10 P0-3 [external review 07-30, verified] — showOB used to gate DETECTION,
+// so hiding the boxes silently removed OBs from the score, SL candidates,
+// Location Gate and pending levels (while tooltips promised otherwise).
+// Detection is now unconditional; ONLY drawing obeys the toggle.
+bullOB        = impulseUp   and open[2] > close[2]
+bearOB        = impulseDown and open[2] < close[2]
+bullOBstrong  = strongImpUp   and open[2] > close[2]
+bearOBstrong  = strongImpDown and open[2] < close[2]
 
 var string lastOBtype  = "NONE"
 var bool   lastOBfresh = false
@@ -942,22 +998,24 @@ if bullOB
     lastOBbar   := bar_index
     ssBullOBhigh := math.max(open[2], close[2])
     ssBullOBlow  := math.min(open[2], close[2])
-    box.new(bar_index[2]-1, math.max(open[2],close[2]), bar_index+15, math.min(open[2],close[2]),
-     bgcolor=bullOBstrong ? color.new(color.blue,60) : color.new(color.blue,78),
-     border_color=color.new(color.blue,30), border_width=1)
-    label.new(bar_index[2], math.min(open[2],close[2]), bullOBstrong ? "OB★" : "OB",
-     style=label.style_label_up, color=color.new(color.blue,20), textcolor=color.white, size=size.tiny)
+    if showOB
+        box.new(bar_index[2]-1, math.max(open[2],close[2]), bar_index+15, math.min(open[2],close[2]),
+         bgcolor=bullOBstrong ? color.new(color.blue,60) : color.new(color.blue,78),
+         border_color=color.new(color.blue,30), border_width=1)
+        label.new(bar_index[2], math.min(open[2],close[2]), bullOBstrong ? "OB★" : "OB",
+         style=label.style_label_up, color=color.new(color.blue,20), textcolor=color.white, size=size.tiny)
 if bearOB
     lastOBtype  := bearOBstrong ? "STRONG BEAR" : "BEAR"
     lastOBfresh := true
     lastOBbar   := bar_index
     ssBearOBhigh := math.max(open[2], close[2])
     ssBearOBlow  := math.min(open[2], close[2])
-    box.new(bar_index[2]-1, math.max(open[2],close[2]), bar_index+15, math.min(open[2],close[2]),
-     bgcolor=bearOBstrong ? color.new(color.purple,60) : color.new(color.purple,78),
-     border_color=color.new(color.purple,30), border_width=1)
-    label.new(bar_index[2], math.max(open[2],close[2]), bearOBstrong ? "OB★" : "OB",
-     style=label.style_label_down, color=color.new(color.purple,20), textcolor=color.white, size=size.tiny)
+    if showOB
+        box.new(bar_index[2]-1, math.max(open[2],close[2]), bar_index+15, math.min(open[2],close[2]),
+         bgcolor=bearOBstrong ? color.new(color.purple,60) : color.new(color.purple,78),
+         border_color=color.new(color.purple,30), border_width=1)
+        label.new(bar_index[2], math.max(open[2],close[2]), bearOBstrong ? "OB★" : "OB",
+         style=label.style_label_down, color=color.new(color.purple,20), textcolor=color.white, size=size.tiny)
 
 // v18.5 — OB MITIGATION: an order block fully traded THROUGH is dead. Clears the
 // price band so the gate + SMART SCALP SL stop anchoring to consumed structure.
@@ -1092,19 +1150,23 @@ liqSweepBull = not na(prevLow)  and low  < prevLow  - pipZone and close > prevLo
 
 var int lastBearIndBar = na
 var int lastBullIndBar = na
-bearInducement = showInducement and showAllLabels and inPremium and (liqSweepBear or equalHighs) and bearRejection and (na(lastBearIndBar) or bar_index-lastBearIndBar > length)
-bullInducement = showInducement and showAllLabels and inDiscount and (liqSweepBull or equalLows)  and bullRejection and (na(lastBullIndBar) or bar_index-lastBullIndBar > length)
+// v18.10 P0-3 — same decouple for inducement (worth ±2 score points; hiding
+// LABELS used to silently remove them from the strategy)
+bearInducement = inPremium and (liqSweepBear or equalHighs) and bearRejection and (na(lastBearIndBar) or bar_index-lastBearIndBar > length)
+bullInducement = inDiscount and (liqSweepBull or equalLows)  and bullRejection and (na(lastBullIndBar) or bar_index-lastBullIndBar > length)
 
 if bearInducement
     lastBearIndBar := bar_index
-    label.new(bar_index, high,
-     "⚠ BEAR INDUCEMENT\nTrap → DROP\nPremium | Equal Highs Swept\nWatch for BOS ↓",
-     style=label.style_label_down, color=color.new(color.red,5), textcolor=color.white, size=size.small)
+    if showInducement and showAllLabels
+        label.new(bar_index, high,
+         "⚠ BEAR INDUCEMENT\nTrap → DROP\nPremium | Equal Highs Swept\nWatch for BOS ↓",
+         style=label.style_label_down, color=color.new(color.red,5), textcolor=color.white, size=size.small)
 if bullInducement
     lastBullIndBar := bar_index
-    label.new(bar_index, low,
-     "⚠ BULL INDUCEMENT\nTrap → RALLY\nDiscount | Equal Lows Swept\nWatch for BOS ↑",
-     style=label.style_label_up, color=color.new(color.green,5), textcolor=color.white, size=size.small)
+    if showInducement and showAllLabels
+        label.new(bar_index, low,
+         "⚠ BULL INDUCEMENT\nTrap → RALLY\nDiscount | Equal Lows Swept\nWatch for BOS ↑",
+         style=label.style_label_up, color=color.new(color.green,5), textcolor=color.white, size=size.small)
 
 inducementTxt = bearInducement ? "BEARISH" : bullInducement ? "BULLISH" : "NONE"
 inducementClr = bearInducement ? color.red : bullInducement ? color.lime : color.gray
@@ -1172,7 +1234,7 @@ scoreBuy = math.min(
  (isUpTrend ? 1 : 0) +
  (htfBullCount >= 2 ? 2 : htfBullCount == 1 ? 1 : 0) +
  (bullInducement ? 2 : 0) +
- (str.contains(lastOBtype,"BULL") ? 1 : 0) +
+ (str.contains(lastOBtype,"BULL") and not na(ssBullOBlow) ? 1 : 0) +
  (fvgPresent and bullFVGabove ? 1 : 0) +
  (rsiValue > 50 and rsiBull ? 1 : 0) +
  sessScorePt +
@@ -1183,7 +1245,7 @@ scoreSell = math.min(
  (isDownTrend ? 1 : 0) +
  (htfBearCount >= 2 ? 2 : htfBearCount == 1 ? 1 : 0) +
  (bearInducement ? 2 : 0) +
- (str.contains(lastOBtype,"BEAR") ? 1 : 0) +
+ (str.contains(lastOBtype,"BEAR") and not na(ssBearOBhigh) ? 1 : 0) +
  (fvgPresent and bearFVGbelow ? 1 : 0) +
  (rsiValue < 50 and rsiBear ? 1 : 0) +
  sessScorePt +
@@ -1406,12 +1468,17 @@ f_p2(x) => str.tostring(x, "#.##")
 _pbSt(e, d) => not pbEnable ? "OFF" : na(e) ? (d != "" ? "✝ " + d : "no setup") : "ARMED — waiting tap"
 _pbStC(e, d) => not pbEnable ? color.gray : na(e) ? (d != "" ? color.orange : color.gray) : color.orange
 pbHd = '{"system":"BSv18","type":"PULLBACK","signal":"'
-v88T = ',"pine_ver":"18.9","payload_schema":2,"fired_at":' + str.tostring(timenow) + ',"trend_age":' + str.tostring(trendAge)
+v88T = ',"pine_ver":"18.10","payload_schema":2,"fired_at":' + str.tostring(timenow) + ',"trend_age":' + str.tostring(trendAge)
 distIdeal = not na(pbBuyE) or not na(pbSellE) ? math.round(math.abs(close - (not na(pbBuyE) ? pbBuyE : pbSellE)) / atrValue * 100) / 100 : -1
 pbCoolOK  = na(pbLastFire) or (bar_index - pbLastFire) >= pbCoolBars
 pbHtfAln  = (isUpTrend and h1Bull and h4Bull) or (isDownTrend and h1Bear and h4Bear)
-pbFireB   = FEATURE_PULLBACK and pbEnable and ssEnable and tradeAllowed and pbCoolOK and pbFiresHr < pbMaxHr and not na(pbBuyE)  and low  <= pbBuyE  and barstate.isconfirmed
-pbFireS   = FEATURE_PULLBACK and pbEnable and ssEnable and tradeAllowed and pbCoolOK and pbFiresHr < pbMaxHr and not na(pbSellE) and high >= pbSellE and barstate.isconfirmed
+// v18.10 P0-4 [external review 07-30, verified] — close must be on the ENTRY
+// side: a bar that taps the level but CLOSES beyond it (inside the 1.0-ATR
+// GAPPED-THRU window) used to send a buy-limit ABOVE market / sell-limit BELOW
+// market — an invalid pending order. P0-5: whitelist + DXY squelch now gate
+// PULLBACK exactly like SMART SCALP (they were bypassed).
+pbFireB   = FEATURE_PULLBACK and pbEnable and ssEnable and tradeAllowed and pbCoolOK and pbFiresHr < pbMaxHr and not na(pbBuyE)  and low  <= pbBuyE  and close >= pbBuyE  and symbolAllowed and not dxySquelched and barstate.isconfirmed
+pbFireS   = FEATURE_PULLBACK and pbEnable and ssEnable and tradeAllowed and pbCoolOK and pbFiresHr < pbMaxHr and not na(pbSellE) and high >= pbSellE and close <= pbSellE and symbolAllowed and not dxySquelched and barstate.isconfirmed
 
 if pbFireB
     pbRRb  = math.abs(pbBuyE - pbBuySL) > 0 ? (pbBuyT1 - pbBuyE) / (pbBuyE - pbBuySL) : 0.0
@@ -1689,14 +1756,21 @@ var bool  prvAsia = false
 var bool  prvLon  = false
 var bool  prvNY   = false
 
-asiaH := inAsia    and not prvAsia ? high : inAsia    ? math.max(nz(asiaH, high), high) : asiaH
-asiaL := inAsia    and not prvAsia ? low  : inAsia    ? math.min(nz(asiaL, low),  low)  : asiaL
-lonH  := inLondon  and not prvLon  ? high : inLondon  ? math.max(nz(lonH,  high), high) : lonH
-lonL  := inLondon  and not prvLon  ? low  : inLondon  ? math.min(nz(lonL,  low),  low)  : lonL
+// v18.10 P1-15 [external review 07-30, verified] — range RECORDING freezes at
+// the next session's open (Asia freezes when London opens, London when NY
+// opens). Before: the 08-09 UTC overlap wrote into BOTH Asia and London, and
+// "London (FRESH)" kept absorbing the first 4 NY hours — the pending anchors
+// were not honest session ranges. Classification (sessionTxt/score) unchanged.
+recAsia = inAsia and not inLondon
+recLon  = inLondon and not inNewYork
+asiaH := recAsia   and not prvAsia ? high : recAsia   ? math.max(nz(asiaH, high), high) : asiaH
+asiaL := recAsia   and not prvAsia ? low  : recAsia   ? math.min(nz(asiaL, low),  low)  : asiaL
+lonH  := recLon    and not prvLon  ? high : recLon    ? math.max(nz(lonH,  high), high) : lonH
+lonL  := recLon    and not prvLon  ? low  : recLon    ? math.min(nz(lonL,  low),  low)  : lonL
 nyH   := inNewYork and not prvNY   ? high : inNewYork ? math.max(nz(nyH,   high), high) : nyH
 nyL   := inNewYork and not prvNY   ? low  : inNewYork ? math.min(nz(nyL,   low),  low)  : nyL
-prvAsia := inAsia
-prvLon  := inLondon
+prvAsia := recAsia
+prvLon  := recLon
 prvNY   := inNewYork
 
 // ── NY Close (yesterday's daily close) ──
@@ -1708,8 +1782,8 @@ prvNY   := inNewYork
 nyCloseY = dClose2
 
 // ── Oil spike (war-news risk-off proxy) ──
-oilClose  = request.security("TVC:USOIL", "60", close, lookahead=barmerge.lookahead_off)
-oilClose1 = request.security("TVC:USOIL", "60", close[1], lookahead=barmerge.lookahead_off)
+// v18.10 P0-1 — confirmed hourly closes (1h lag accepted; was mixed live/closed)
+[oilClose, oilClose1] = request.security("TVC:USOIL", "60", [close[1], close[2]], lookahead=barmerge.lookahead_on)
 oilSpike  = not na(oilClose) and not na(oilClose1) and oilClose1 > 0 and ((oilClose - oilClose1) / oilClose1) * 100 > 2.0
 oilTxt    = oilSpike ? "SPIKE ↑ risk-off" : "calm"
 oilClr    = oilSpike ? color.orange : color.gray
@@ -1780,20 +1854,7 @@ trapBias     = trapFiredUp ? "BEARISH-REV" : trapFiredDown ? "BULLISH-REV" : "�
 trapBiasClr  = trapFiredUp ? color.red : trapFiredDown ? color.lime : color.gray
 trapDetail   = trapFiredUp ? "London H swept on big candle — expect reversal" : trapFiredDown ? "London L swept on big candle — expect reversal" : inAnyNYKz and nyRegime == "TRAP" ? (lonWasTight ? "Watching London range for sweep" : "London not tight — trap pattern unlikely") : "—"
 
-// ─── (C) DXY Volatility Squelch ─────────────────────────────────────────────
-dxyM1High = request.security("TVC:DXY", "1", high, lookahead=barmerge.lookahead_off)
-dxyM1Low  = request.security("TVC:DXY", "1", low,  lookahead=barmerge.lookahead_off)
-dxyM1Close= request.security("TVC:DXY", "1", close,lookahead=barmerge.lookahead_off)
-dxyM1Rng  = not na(dxyM1High) and not na(dxyM1Low) ? dxyM1High - dxyM1Low : na
-dxyM1Pct  = not na(dxyM1Rng) and not na(dxyM1Close) and dxyM1Close > 0 ? (dxyM1Rng / dxyM1Close) * 100 : na
-var int squelchUntil = 0
-dxyChaos  = useDXYSquelch and not na(dxyM1Pct) and dxyM1Pct >= dxySquelchPct
-if dxyChaos
-    squelchUntil := time + dxySquelchSecs * 1000
-dxySquelched = time < squelchUntil
-dxySqRemain  = dxySquelched ? math.max(0, math.round((squelchUntil - time) / 1000)) : 0
-dxySqTxt     = dxySquelched ? "ACTIVE — " + str.tostring(dxySqRemain) + "s left" : useDXYSquelch ? "armed" : "OFF"
-dxySqClr     = dxySquelched ? color.red : useDXYSquelch ? color.lime : color.gray
+// ─── (C) DXY Volatility Squelch — v18.10: MOVED above PULLBACK (see Section 5d) ───
 
 // ─── ATR padding for pending entries during killzone ───────────────────────
 atr15      = ta.atr(14)  // chart is typically 15m; if not, this is current TF ATR
@@ -2076,7 +2137,9 @@ f_smartScalp() =>
     // v18.9 A4/diet — reuse the hoisted uppercase ticker_ constant
     isBTC    = str.contains(ticker_, "BTC")
     isJPY    = str.contains(ticker_, "USDJPY")
-    macroMetalsB = isMetals ? (dxyFalling ? 1 : 0) + (dxyRising ? -1 : 0) + (not oilSpike ? 1 : 0) : 0
+    // v18.10 P1-13 — calm oil gave +1 to BUY *and* SELL (pure grade inflation:
+    // symmetric evidence is no evidence). Oil is now a risk PENALTY only.
+    macroMetalsB = isMetals ? (dxyFalling ? 1 : 0) + (dxyRising ? -1 : 0) + (oilSpike ? -1 : 0) : 0
     macroBtcB    = isBTC    ? (dxyFalling ? 1 : 0) + (dxyRising ? -1 : 0) : 0
     macroJpyB    = isJPY    ? (dxyRising  ? 1 : 0) + (dxyFalling ? -1 : 0) : 0
     yldMetalsB   = isMetals ? (yieldFalling ? 1 : 0) + (yieldRising ? -1 : 0) : 0
@@ -2084,7 +2147,7 @@ f_smartScalp() =>
     yldJpyB      = isJPY    ? (yieldRising  ? 1 : 0) + (yieldFalling ? -1 : 0) : 0
     yldIdxB      = isIndex  ? (yieldFalling ? 1 : 0) + (yieldRising ? -1 : 0) : 0
     macroBuyRaw  = macroMetalsB + macroBtcB + macroJpyB + yldMetalsB + yldBtcB + yldJpyB + yldIdxB
-    macroMetalsS = isMetals ? (dxyRising  ? 1 : 0) + (dxyFalling ? -1 : 0) + (not oilSpike ? 1 : 0) : 0
+    macroMetalsS = isMetals ? (dxyRising  ? 1 : 0) + (dxyFalling ? -1 : 0) + (oilSpike ? -1 : 0) : 0
     macroBtcS    = isBTC    ? (dxyRising  ? 1 : 0) + (dxyFalling ? -1 : 0) : 0
     macroJpyS    = isJPY    ? (dxyFalling ? 1 : 0) + (dxyRising  ? -1 : 0) : 0
     yldMetalsS   = isMetals ? (yieldRising ? 1 : 0) + (yieldFalling ? -1 : 0) : 0
@@ -2124,9 +2187,7 @@ f_smartScalp() =>
     // ── HTF align flag — true if 15m + H1 + H4 all agree ──
     htfAlign = (isUpTrend and h1Bull and h4Bull) or (isDownTrend and h1Bear and h4Bear)
 
-    // ── v18.3 — Per-symbol webhook whitelist ──
-    tk = ticker_
-    symbolAllowed = not ssWhitelistOnly or (wlGold and (str.contains(tk, "XAUUSD") or str.contains(tk, "GOLD"))) or (wlSilver and (str.contains(tk, "XAGUSD") or str.contains(tk, "SILVER"))) or (wlBTC and str.contains(tk, "BTC")) or (wlETH and str.contains(tk, "ETH")) or (wlUSDJPY and str.contains(tk, "USDJPY")) or (wlEURUSD and str.contains(tk, "EURUSD")) or (wlUS30 and (str.contains(tk, "US30") or str.contains(tk, "DJI"))) or (wlUS100 and (str.contains(tk, "US100") or str.contains(tk, "NAS100") or str.contains(tk, "NDX") or str.contains(tk, "NASDAQ"))) or (wlOil and (str.contains(tk, "USOIL") or str.contains(tk, "WTI"))) or (wlXRP and str.contains(tk, "XRP")) or (wlDXY and str.contains(tk, "DXY"))
+    // ── v18.3 whitelist — v18.10: computed at GLOBAL scope (shared with PULLBACK)
 
     // ── v18.3 — DXY Volatility Squelch: block new signals during chaos ──
     notSquelched = not dxySquelched
@@ -2307,7 +2368,7 @@ if barstate.islast
 
     f_row(dash, 30, "Volatility", volLevel, volLevelClr, volLevel == "HIGH" ? "Big move expected" : "Normal conditions")
 
-    f_row(dash, 31, "Spread", spreadTxt, spreadClr, spreadOk ? "OK to trade" : "High spread — wait")
+    f_row(dash, 31, "Range stress", spreadTxt, spreadClr, "3-bar range proxy — real spread lives in MT5")
 
     f_row(dash, 32, "R:R Quality", rrQuality, rrQualityClr, "R:R = 1:" + str.tostring(rr,"#.#"))
 
@@ -2344,7 +2405,9 @@ if barstate.islast
 
     f_row(dash, 44, "Trades Today", str.tostring(tradesToday) + " / " + str.tostring(maxTradesPerDay), tradesToday >= maxTradesPerDay ? color.red : color.lime, tradesToday >= maxTradesPerDay ? "MAX reached — STOP" : str.tostring(maxTradesPerDay - tradesToday) + " trades left")
 
-    f_row(dash, 45, "Daily Loss", str.tostring(math.round(dailyLossPct * 10) / 10) + "% / -" + str.tostring(maxDailyLossPct) + "%", maxDailyLossHit ? color.red : color.lime, maxDailyLossHit ? "LIMIT HIT — stop trading" : "Within limit")
+    // v18.10 P0-8 — Pine cannot see closed PnL (dailyPnL was never fed), so this
+    // row no longer pretends: real enforcement is the v7 bot + platform sweeper.
+    f_row(dash, 45, "Daily Loss", "-" + str.tostring(maxDailyLossPct) + "% cap", color.gray, "enforced BOT-side — Pine can't see closed PnL")
 
     // ── v18.3 NY TRAP PROTOCOL rows ──
     f_hdr(dash, 46, "── NY PROTOCOL ──", useNYProtocol ? "ENABLED" : "OFF", "v18.3 regime-aware", color.white, useNYProtocol ? color.lime : color.gray, #aaccff, color.new(color.purple,30))
@@ -2389,7 +2452,7 @@ if barstate.islast
     f_r3B(pend, 2, "Stop Loss", hideEntries ? "—" : f_s(pendSellSL), hideEntries ? "—" : f_s(pendBuySL), #ffffff, color.red, color.red)
     f_r3B(pend, 3, "TP 1", hideEntries ? "—" : f_s(pendSellTP1), hideEntries ? "—" : f_s(pendBuyTP1), #ffffff, color.lime, color.lime)
     f_r3B(pend, 4, "TP 2", hideEntries ? "—" : f_s(pendSellTP2), hideEntries ? "—" : f_s(pendBuyTP2), #ffffff, color.lime, color.lime)
-    f_r3B(pend, 5, "Lots", hideEntries ? "—" : f_s(pendLotsS), hideEntries ? "—" : f_s(pendLotsB), #ffffff, color.yellow, color.yellow)
+    f_r3B(pend, 5, "Lots (est)", hideEntries ? "—" : f_s(pendLotsS), hideEntries ? "—" : f_s(pendLotsB), #ffffff, color.yellow, color.yellow)
     f_r3B(pend, 6, "R:R (ladder)", not na(pendRRS) ? "1:" + str.tostring(pendRRS,"#.#") : "──", not na(pendRRB) ? "1:" + str.tostring(pendRRB,"#.#") : "──", #ffffff, #ffffff, #ffffff)
     // v18.9 P1-C — distance also in ATR so every instrument reads the same scale
     f_t3B(pend, 7, "Distance", not na(distSell) ? str.tostring(distSell) + " (" + str.tostring(distSell/atrValue, "#.#") + " ATR)" : "──", not na(distBuy) ? str.tostring(distBuy) + " (" + str.tostring(distBuy/atrValue, "#.#") + " ATR)" : "──", #ffffff, color.orange, color.orange)
@@ -2498,8 +2561,8 @@ alertcondition(maxTradesHit,                             "BSv17 - MAX TRADES HIT
 alertcondition(maxDailyLossHit,                          "BSv17 - MAX LOSS HIT",      "BSv16 Daily loss limit reached. STOP trading!")
 alertcondition(not tradeAllowed,                         "BSv17 - TRADING BLOCKED",   "BSv16 Trading blocked — max trades or loss limit hit")
 
-alertcondition(buyCondition,                             "BSv17 - BUY SIGNAL",        "BSv16 BUY fired. Bot JSON sent. Check chart.")
-alertcondition(sellCondition,                            "BSv17 - SELL SIGNAL",       "BSv16 SELL fired. Bot JSON sent. Check chart.")
+alertcondition(buyCondition,                             "BSv17 - BUY SIGNAL",        "Legacy CHART buy condition only — NOT the bot webhook (bot fires use Any alert() function call).")
+alertcondition(sellCondition,                            "BSv17 - SELL SIGNAL",       "Legacy CHART sell condition only — NOT the bot webhook (bot fires use Any alert() function call).")
 alertcondition(stopHuntBull,                             "BSv17 - LIQ SWEEP BULL",    "BSv16 Buy-Side Liq Sweep.")
 alertcondition(stopHuntBear,                             "BSv17 - LIQ SWEEP BEAR",    "BSv16 Sell-Side Liq Sweep.")
 alertcondition(scoreBuy  >= 8 and isUpTrend,             "BSv17 - SCORE 8+ BUY",      "BSv16 Confluence Score 8+ BUY!")

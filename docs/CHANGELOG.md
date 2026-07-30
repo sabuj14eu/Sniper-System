@@ -2,6 +2,17 @@
 
 ## Unreleased — Pine v18.9 drop (docs/asset only; no platform code, no schema change)
 
+## Unreleased — Pine v18.10 correctness release (docs/asset only)
+
+- Triaged the 07-30 external deep review (20 findings): 12 verified-real items
+  shipped (confirmed HTF engine via [1]+lookahead_on tuples, DXY-squelch clock +
+  placement, display/strategy decouple, pullback invalid-order + whitelist +
+  squelch gates, honest daily-loss row, CHoCH rebuilt from proven-dead code,
+  active-OB scoring, oil macro de-inflation, session-range freeze, truthful
+  alert texts and labels). Reviewer errors documented (no lots field in payload;
+  pullback RR is the validated config). Strategy redesigns queued for harness.
+  pine_ver → "18.10"; payload fields unchanged. See pine/V18.10_RELEASE_NOTES.md.
+
 - Added `pine/` with the TradingView indicator `BrotherSniperULTIMATE_v18_FINAL_v6.pine`
   updated to v18.9: SPEC Section-A fixes (A1 var-once tables, A2 non-repainting
   NWOG/Midnight capture, A3 extend.right, A4 symbol-detection audit/dedup,
