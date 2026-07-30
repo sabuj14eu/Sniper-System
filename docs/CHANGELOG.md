@@ -9,6 +9,9 @@
   except `pine_ver` → "18.9" (`payload_schema` stays 2).
 - `pine/PINE_v18.9_SPEC.md` (with implementation status) and
   `pine/V18.9_RELEASE_NOTES.md` (token ledger + deploy ceremony).
+- `pine/V18.10_PLAN.md`: diagnosis of the SCALP-vs-Manual direction conflict,
+  gate-chain sleep math, first-move gap, and pending-source display lie, with
+  a staged v18.10 plan (display truth → settings → harness → platform).
 - Adversarial review round folded in: `nyCloseY` repaint fix (reuses `dClose2`),
   confirmed-gated FIRED cells (panel + dashboard BOT rows), A2 timeframe
   coverage caveat documented.
