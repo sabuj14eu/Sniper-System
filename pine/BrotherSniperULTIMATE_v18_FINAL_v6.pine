@@ -2102,8 +2102,14 @@ f_smartScalp() =>
     adjScoreSell = math.min(10, math.max(0, scoreSell + macroSell))
 
     // ── Grade rules use MACRO-ADJUSTED scores ──
-    bGrade = adjScoreBuy>=9  and bV==6 and htfFullAgree ? "A+" : adjScoreBuy>=8  and bV>=5 and h4Bull ? "A" : adjScoreBuy>=7  and bV>=5 ? "B" : adjScoreBuy>=7  and bV>=4 ? "C" : "D"
-    sGrade = adjScoreSell>=9 and sV==6 and htfFullAgree ? "A+" : adjScoreSell>=8 and sV>=5 and h4Bear ? "A" : adjScoreSell>=7 and sV>=5 ? "B" : adjScoreSell>=7 and sV>=4 ? "C" : "D"
+    // v18.9 GRADE FIX [USER-20260730 + council rejections 07-29/30: "A+ SELL vs
+    // trend UP"]: A+ used the DIRECTION-AGNOSTIC htfFullAgree — true when daily+H4
+    // are both bull OR both bear — so a SELL could earn A+ BECAUSE the HTF stack
+    // agreed with the OTHER side. A+ now demands daily+H4 agreement WITH the
+    // signal's own direction (grade A already required same-side H4). The payload
+    // htf_full field still reports the raw htfFullAgree — contract unchanged.
+    bGrade = adjScoreBuy>=9  and bV==6 and dailyBull and h4Bull ? "A+" : adjScoreBuy>=8  and bV>=5 and h4Bull ? "A" : adjScoreBuy>=7  and bV>=5 ? "B" : adjScoreBuy>=7  and bV>=4 ? "C" : "D"
+    sGrade = adjScoreSell>=9 and sV==6 and dailyBear and h4Bear ? "A+" : adjScoreSell>=8 and sV>=5 and h4Bear ? "A" : adjScoreSell>=7 and sV>=5 ? "B" : adjScoreSell>=7 and sV>=4 ? "C" : "D"
 
     // ── PANEL FIRE: shows EVERY signal so user sees rejected ones (educational) ──
     fireBuy  = baseGate and scoreOKbuy  and buyRisk  > 0.0 and (not lgApplyChart or (locBuyOK  and lgBuyCooldownOK))
