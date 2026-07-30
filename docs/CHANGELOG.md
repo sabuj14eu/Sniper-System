@@ -6,6 +6,15 @@
 
 ## Unreleased — Pine v18.11 execution integrity release (docs/asset only)
 
+## Unreleased — Pine v18.12 full backlog release (docs/asset only)
+
+- Every queued item built: UNKNOWN-symbol hard block, DST-aware sessions
+  (default ON, legacy UTC behind toggle), DXY squelch true 1m aggregation via
+  security_lower_tf, HH/HL/LH/LL structure state machine (DARK — dashboard +
+  appended `struct` field; FEATURE_STRUCT_GATE=false until validated), and
+  entry_dist_atr payload evidence + optional max-distance veto (default OFF).
+  pine_ver → "18.12"; all payload changes append-only.
+
 - Review round 2 triaged: pullback FREEZE-ON-ARM (re-arm-every-bar verified —
   expiry never aged a live setup, entry/SL/TP drifted), honest pullback grade
   (A only with full HTF align), per-direction signal IDs, explicit news-policy
