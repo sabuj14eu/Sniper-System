@@ -105,8 +105,11 @@ curl -s -X POST https://app.yourdomain.com/webhooks/brain/signal \
   after each council decision, POST the payload to
   `/webhooks/brain/signal`; market bias to `/webhooks/brain/bias`; calendar
   events to `/webhooks/brain/news`. All with header `X-Brain-Secret`.
-- **Executor/VPS agent → platform**: each user creates an API key
-  (Dashboard → API, "read + heartbeat write") and the agent posts:
+- **Executor/VPS agent → platform**: the ready-made reporter in
+  `agents/mt5_reporter/` does all of this — install it on each Windows VPS
+  next to its MT5 terminal (see its README for the 5-step setup). Under the
+  hood, each user creates an API key (Dashboard → API, "read + heartbeat
+  write") and the agent posts:
   - `POST /api/v1/heartbeat/account` — balance/equity/margin per MT5 login
   - `POST /api/v1/heartbeat/vps` — CPU/RAM/disk/latency, MT5+EA versions,
     queue length, symbol sync (feeds the Executor Monitor)

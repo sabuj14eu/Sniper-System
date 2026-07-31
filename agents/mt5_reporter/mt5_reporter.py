@@ -1,0 +1,231 @@
+"""Brother Bot MT5 Reporter — Windows-side agent.
+
+Attaches READ-ONLY to a running MetaTrader 5 terminal and reports heartbeats
+to the Brother Bot platform so the dashboard shows live data:
+
+  - /api/v1/heartbeat/account : balance, equity, free margin, floating P/L
+  - /api/v1/heartbeat/vps     : CPU/RAM/disk, latency, MT5 version, queue
+  - /api/v1/heartbeat/trade   : open positions, pending orders, closed trades
+
+It NEVER sends orders and never needs a trading password — it only reads the
+terminal that is already running on this VPS (Iron Rule 1: the platform is an
+observer; executors trade, this script just reports).
+
+Setup (on the Windows VPS that runs the MT5 terminal):
+  1. Install Python 3.10+ (python.org, check "Add to PATH").
+  2. pip install MetaTrader5 requests psutil
+  3. Set environment variables (or edit the CONFIG block below):
+       BB_PLATFORM_URL = https://app.yourdomain.com
+       BB_API_KEY      = bb_...   (Dashboard -> API -> create key with
+                                   "read + heartbeat write" permission)
+  4. Test:  python mt5_reporter.py
+     You should see "account heartbeat ok" once per interval, and the account
+     flips to ONLINE in the platform within a minute.
+  5. Install as a service so it survives reboots (with NSSM, same as the
+     executors):
+       nssm install BrotherBotReporter "C:\\Python312\\python.exe" "C:\\brotherbot\\mt5_reporter.py"
+       nssm set BrotherBotReporter AppEnvironmentExtra BB_PLATFORM_URL=https://app.yourdomain.com BB_API_KEY=bb_xxx
+       nssm start BrotherBotReporter
+"""
+from __future__ import annotations
+
+import logging
+import os
+import time
+from datetime import datetime, timedelta, timezone
+
+import requests
+
+try:
+    import MetaTrader5 as mt5
+except ImportError:  # pragma: no cover - Windows-only dependency
+    raise SystemExit("pip install MetaTrader5  (this agent runs on the Windows VPS)")
+
+try:
+    import psutil
+except ImportError:
+    psutil = None
+
+# --- CONFIG (env vars win over these defaults) -----------------------------
+PLATFORM_URL = os.environ.get("BB_PLATFORM_URL", "http://127.0.0.1:8000").rstrip("/")
+API_KEY = os.environ.get("BB_API_KEY", "")
+INTERVAL = int(os.environ.get("BB_INTERVAL_SECONDS", "60"))
+HISTORY_DAYS = int(os.environ.get("BB_HISTORY_DAYS", "7"))
+MT5_TERMINAL_PATH = os.environ.get("BB_MT5_PATH", "")  # optional terminal64.exe path
+REPORTER_VERSION = "1.0.0"
+# ---------------------------------------------------------------------------
+
+logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
+log = logging.getLogger("mt5_reporter")
+
+session_http = requests.Session()
+session_http.headers["Authorization"] = f"Bearer {API_KEY}"
+
+
+def post(path: str, payload: dict) -> tuple[bool, float]:
+    start = time.monotonic()
+    try:
+        resp = session_http.post(PLATFORM_URL + path, json=payload, timeout=20)
+        latency = (time.monotonic() - start) * 1000
+        if resp.status_code >= 300:
+            log.warning("%s -> %s %s", path, resp.status_code, resp.text[:200])
+            return False, latency
+        return True, latency
+    except requests.RequestException as exc:
+        log.warning("%s failed: %s", path, exc)
+        return False, (time.monotonic() - start) * 1000
+
+
+def trading_session(ts: datetime) -> str:
+    hour = ts.astimezone(timezone.utc).hour
+    if ts.weekday() >= 5:
+        return "weekend"
+    if hour < 7:
+        return "asia"
+    if hour < 13:
+        return "london"
+    if hour < 21:
+        return "newyork"
+    return "asia"
+
+
+def direction_of(order_type: int) -> str:
+    return "BUY" if order_type % 2 == 0 else "SELL"
+
+
+def report_account(login: str) -> bool:
+    info = mt5.account_info()
+    if info is None:
+        return False
+    ok, _ = post("/api/v1/heartbeat/account", {
+        "account_login": login,
+        "balance": info.balance,
+        "equity": info.equity,
+        "free_margin": info.margin_free,
+        "floating_pnl": info.profit,
+        "status": "active",
+    })
+    return ok
+
+
+def report_vps(latency_ms: float) -> None:
+    term = mt5.terminal_info()
+    version = mt5.version()
+    payload = {
+        "latency_ms": round(latency_ms, 1),
+        "internet_ok": bool(term and term.connected),
+        "ea_running": True,  # this reporter is alive; executors have their own guards
+        "mt5_running": term is not None,
+        "mt5_version": f"{version[0]}.{version[1]}" if version else "",
+        "ea_version": f"reporter-{REPORTER_VERSION}",
+        "queue_length": 0,
+        "symbols_synced": True,
+        "auto_reconnect": True,
+    }
+    if psutil:
+        payload["cpu_pct"] = psutil.cpu_percent(interval=None)
+        payload["ram_pct"] = psutil.virtual_memory().percent
+        payload["disk_pct"] = psutil.disk_usage("C:\\" if os.name == "nt" else "/").percent
+    post("/api/v1/heartbeat/vps", payload)
+
+
+def report_open_positions(login: str) -> None:
+    for pos in mt5.positions_get() or []:
+        post("/api/v1/heartbeat/trade", {
+            "account_login": login,
+            "ticket": str(pos.ticket),
+            "symbol": pos.symbol,
+            "direction": direction_of(pos.type),
+            "lots": pos.volume,
+            "entry_price": pos.price_open,
+            "sl": pos.sl or None,
+            "tp": pos.tp or None,
+            "status": "open",
+            "profit": pos.profit,
+            "swap": pos.swap,
+            "session": trading_session(datetime.fromtimestamp(pos.time, tz=timezone.utc)),
+        })
+    for order in mt5.orders_get() or []:
+        post("/api/v1/heartbeat/trade", {
+            "account_login": login,
+            "ticket": str(order.ticket),
+            "symbol": order.symbol,
+            "direction": direction_of(order.type),
+            "lots": order.volume_current,
+            "entry_price": order.price_open,
+            "sl": order.sl or None,
+            "tp": order.tp or None,
+            "status": "pending",
+        })
+
+
+def report_closed_trades(login: str) -> None:
+    """Rebuild closed positions from deal history (idempotent: the platform
+    upserts by ticket, so re-posting the same window is safe)."""
+    since = datetime.now(timezone.utc) - timedelta(days=HISTORY_DAYS)
+    deals = mt5.history_deals_get(since, datetime.now(timezone.utc)) or []
+    positions: dict[int, dict] = {}
+    for d in deals:
+        if d.position_id == 0:
+            continue
+        p = positions.setdefault(d.position_id, {
+            "symbol": d.symbol, "in": None, "out": None,
+            "profit": 0.0, "commission": 0.0, "swap": 0.0, "volume": 0.0,
+        })
+        p["profit"] += d.profit
+        p["commission"] += d.commission
+        p["swap"] += d.swap
+        if d.entry == mt5.DEAL_ENTRY_IN and p["in"] is None:
+            p["in"] = d
+            p["volume"] = d.volume
+        elif d.entry in (mt5.DEAL_ENTRY_OUT, mt5.DEAL_ENTRY_OUT_BY):
+            p["out"] = d
+
+    for pos_id, p in positions.items():
+        if p["in"] is None or p["out"] is None:
+            continue  # still open, or opened before the history window
+        opened = datetime.fromtimestamp(p["in"].time, tz=timezone.utc)
+        post("/api/v1/heartbeat/trade", {
+            "account_login": login,
+            "ticket": str(pos_id),
+            "symbol": p["symbol"],
+            "direction": direction_of(p["in"].type),
+            "lots": p["volume"],
+            "entry_price": p["in"].price,
+            "exit_price": p["out"].price,
+            "status": "closed",
+            "profit": round(p["profit"], 2),
+            "commission": round(p["commission"], 2),
+            "swap": round(p["swap"], 2),
+            "session": trading_session(opened),
+        })
+
+
+def main() -> None:
+    if not API_KEY:
+        raise SystemExit("Set BB_API_KEY (create one in the platform: Dashboard -> API)")
+    kwargs = {"path": MT5_TERMINAL_PATH} if MT5_TERMINAL_PATH else {}
+    if not mt5.initialize(**kwargs):
+        raise SystemExit(f"MT5 initialize failed: {mt5.last_error()} — is the terminal running?")
+    login = str(mt5.account_info().login)
+    log.info("attached to MT5 account %s; reporting to %s every %ss", login, PLATFORM_URL, INTERVAL)
+
+    while True:
+        try:
+            start = time.monotonic()
+            ok = report_account(login)
+            latency = (time.monotonic() - start) * 1000
+            report_vps(latency)
+            report_open_positions(login)
+            report_closed_trades(login)
+            log.info("account heartbeat %s (%.0f ms)", "ok" if ok else "FAILED", latency)
+        except Exception:
+            log.exception("cycle failed; retrying next interval")
+            # terminal may have restarted — try to re-attach
+            mt5.shutdown()
+            mt5.initialize(**kwargs)
+        time.sleep(INTERVAL)
+
+
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,65 @@
+# MT5 Reporter Agent
+
+Windows-side agent that makes an MT5 account **live** in the Brother Bot
+platform: balance/equity on the dashboard, open + closed trades in the
+journal and analytics, VPS + executor stats on the VPS Monitor page.
+
+It attaches **read-only** to the MT5 terminal already running on the VPS and
+POSTs heartbeats to the platform API. It never sends orders and never needs
+a trading password.
+
+## Connecting an account (e.g. the v7 account 52834417) — full checklist
+
+**In the platform (browser):**
+1. Log in → **MT5 Accounts → Add account**. Enter: broker name, the server
+   exactly as the terminal's login window shows it, login `52834417`, the
+   **investor (read-only) password**, and a display name. This registers the
+   account — it will show *offline* until heartbeats arrive.
+2. Go to **API** → *Create key* with permission **read + heartbeat write**.
+   Copy the `bb_...` key now (shown once).
+
+**On the Windows VPS that runs that terminal:**
+3. Install Python 3.10+ (tick "Add to PATH"), then:
+   ```
+   pip install MetaTrader5 requests psutil
+   ```
+4. Copy `mt5_reporter.py` to `C:\brotherbot\` and set the two settings
+   (PowerShell, for a test run):
+   ```powershell
+   $env:BB_PLATFORM_URL = "https://app.yourdomain.com"
+   $env:BB_API_KEY = "bb_paste_your_key"
+   python C:\brotherbot\mt5_reporter.py
+   ```
+   Within a minute the account flips to **online** in the platform and the
+   dashboard fills with real numbers.
+5. Make it permanent with NSSM (same pattern as the executor services):
+   ```
+   nssm install BrotherBotReporter "C:\Python312\python.exe" "C:\brotherbot\mt5_reporter.py"
+   nssm set BrotherBotReporter AppEnvironmentExtra ^
+       BB_PLATFORM_URL=https://app.yourdomain.com BB_API_KEY=bb_xxx
+   nssm set BrotherBotReporter AppRestartDelay 5000
+   nssm start BrotherBotReporter
+   ```
+
+One VPS, one terminal, one reporter. For a second account (e.g. the v18
+executor's 52901228), repeat on that machine with its own API key — API keys
+belong to the platform user, so both accounts can live under one login.
+
+## Settings (environment variables)
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `BB_PLATFORM_URL` | `http://127.0.0.1:8000` | Platform base URL |
+| `BB_API_KEY` | — (required) | API key with heartbeat-write permission |
+| `BB_INTERVAL_SECONDS` | `60` | Heartbeat interval |
+| `BB_HISTORY_DAYS` | `7` | Closed-trade history window re-synced each cycle |
+| `BB_MT5_PATH` | auto | Path to `terminal64.exe` if several terminals installed |
+
+## Safety
+
+- Read-only: uses `account_info` / `positions_get` / `history_deals_get`
+  only. No order functions are imported or called.
+- The investor password entered in the platform UI is encrypted at rest and
+  is **not** used by this agent — the agent reads the local terminal.
+- If the platform is unreachable, the agent logs and retries; the platform's
+  sweeper marks the bot *offline* after 10 minutes of silence and notifies.

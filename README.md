@@ -62,3 +62,4 @@ Release notes and schema migrations live in [docs/CHANGELOG.md](docs/CHANGELOG.m
 | Admin + super-admin panels | `app/routers/admin.py` |
 | REST API v1 | `app/routers/api_v1.py` |
 | Brain signal mirror (read-only ingest) | `app/routers/webhooks.py` |
+| MT5 reporter agent (Windows VPS → live data) | `agents/mt5_reporter/` |
