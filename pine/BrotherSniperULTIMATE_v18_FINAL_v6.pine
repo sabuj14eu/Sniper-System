@@ -1602,6 +1602,7 @@ showManual   = input.bool(true,  "Show Manual Trade Monitor panel", group=grpMan
 manAlertOn   = input.bool(false, "Send MANUAL alert when a gate passes (not to bot)", group=grpMan, tooltip="OFF by default. ON = you get a separate alert the moment a gate passes so you can place a manual order. This is SEPARATE from the bot webhook — your bot is unaffected.")
 manRiskAtr   = input.float(1.5,  "Manual ATR stop (× ATR)", step=0.1, minval=0.5, maxval=4.0, group=grpMan)
 manMinSlAtr  = input.float(1.0,  "Manual MIN stop distance (× ATR)", step=0.1, minval=0.3, maxval=3.0, group=grpMan, tooltip="v18.7 A3 — floors the STRUCTURAL stop before the method comparison. The old zone-edge+0.3ATR stop produced fantasy R:R (live 1:29 / 1:86) and always won the comparison BECAUSE it was broken-tight. Evidence: Truth Layer + 640-trade backtest (SL 0.8×ATR failed validation).")
+manMaxTpAtr  = input.float(8.0,  "Manual MAX structural TP distance (× ATR)", step=0.5, minval=2.0, maxval=20.0, group=grpMan, tooltip="v18.12.2 — the other half of the v18.7 fantasy-R:R fix. The SL floor fixed the RISK side; on wide-range days a pivot target thousands of points away could still win the method contest (live 08-01 BTC: R:R 1:44.6 to R2). A structural TP only competes when within this many ATRs of entry; otherwise the ATR-ladder target is used.")
 manPos       = input.string("middle_left", "Manual Monitor position", options=["top_left","top_center","top_right","middle_left","middle_center","middle_right","bottom_left","bottom_center","bottom_right"], group=grpMan, tooltip="v18.5 — the panel is now explicitly deleted and re-created on every update, so this dropdown ALWAYS takes effect immediately. All 9 positions available.")
 
 // Which direction has a live zone right now (prefer the one whose gate passed)
@@ -1632,8 +1633,10 @@ manStrSLraw = manIsBuy ? (not na(manZoneEdge) ? manZoneEdge : na) : (not na(manZ
 manStrSL  = not na(manStrSLraw) ? (manIsBuy ? manStrSLraw - atrValue*0.3 - manSB : manStrSLraw + atrValue*0.3 + manSB) : manAtrSL
 // v18.7 A3 — FLOOR the structural stop BEFORE the R:R comparison (fantasy-R:R fix)
 manStrSL := manIsBuy ? math.min(manStrSL, manMktE - atrValue * manMinSlAtr) : math.max(manStrSL, manMktE + atrValue * manMinSlAtr)
-manStrTP1 = manIsBuy ? (not na(pivotR1) and pivotR1>manMktE ? pivotR1 - manFB : manAtrTP1) : (not na(pivotS1) and pivotS1<manMktE ? pivotS1 + manFB : manAtrTP1)
-manStrTP2 = manIsBuy ? (not na(pivotR2) and pivotR2>manMktE ? pivotR2 - manFB : manAtrTP2) : (not na(pivotS2) and pivotS2<manMktE ? pivotS2 + manFB : manAtrTP2)
+// v18.12.2 REALISM CLAMP [live 08-01 BTC: "1:44.6 (structure)" — R2 3,688pts
+// away vs an 83pt stop] — structural targets compete only within manMaxTpAtr×ATR
+manStrTP1 = manIsBuy ? (not na(pivotR1) and pivotR1>manMktE and pivotR1-manMktE <= atrValue*manMaxTpAtr ? pivotR1 - manFB : manAtrTP1) : (not na(pivotS1) and pivotS1<manMktE and manMktE-pivotS1 <= atrValue*manMaxTpAtr ? pivotS1 + manFB : manAtrTP1)
+manStrTP2 = manIsBuy ? (not na(pivotR2) and pivotR2>manMktE and pivotR2-manMktE <= atrValue*manMaxTpAtr ? pivotR2 - manFB : manAtrTP2) : (not na(pivotS2) and pivotS2<manMktE and manMktE-pivotS2 <= atrValue*manMaxTpAtr ? pivotS2 + manFB : manAtrTP2)
 
 // Pick whichever method gives the better R:R (TP2 vs SL distance)
 manAtrRR = math.abs(manMktE-manAtrSL)>0 ? math.abs(manAtrTP2-manMktE)/math.abs(manMktE-manAtrSL) : 0.0
