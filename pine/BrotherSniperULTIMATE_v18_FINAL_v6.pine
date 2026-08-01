@@ -248,6 +248,7 @@ ssShowPanel     = input.bool(true, "Show Active Signal panel (neon, big text)", 
 ssShowLines     = input.bool(true, "Draw Entry/SL/TP lines on chart when fired", group=grpSS)
 ssPanelPos      = input.string("top_center", "Active Signal panel position", options=["top_left","top_center","top_right","middle_left","middle_center","middle_right","bottom_left","bottom_center","bottom_right"], group=grpSS)
 ssWhitelistOnly = input.bool(true, "Bot webhook only on whitelisted symbols", group=grpSS)
+saExpireBars    = input.int(16, "Active-Signal panel expiry (bars)", minval=5, maxval=100, group=grpSS, tooltip="v18.12.1 - how long a fired signal stays on the panel without resolving. 16 on 15m = 4h. Was hardcoded 30 (7.5h) - with no TP-hit clear, the panel could show a stale direction most of a day.")
 
 // v18.3 — Per-symbol webhook whitelist (was: hardcoded gold/silver/btc/usdjpy only)
 // Each toggle independently enables that symbol class on the bot webhook.
@@ -2714,12 +2715,18 @@ if ssFireS and barstate.isconfirmed
     saBar    := bar_index
     saActive := true
 
-// Auto-clear (consolidated into one if to save statements)
+// Auto-clear - v18.12.1 [USER 08-01: "panel shows SELL 3-4h, even all day"]:
+// a TP hit NEVER cleared the panel (only SL / flip / a hardcoded 30-bar
+// timeout = 7.5h on 15m), so finished winners sat "LIVE" for hours. Now TP2
+// touch retires the signal, expiry is an input, and the panel says WHY.
+saTpHit = saDir == "BUY" and not na(saTP2) and high >= saTP2 or saDir == "SELL" and not na(saTP2) and low <= saTP2
 saSlHit = saDir == "BUY" and not na(saSL) and close < saSL or saDir == "SELL" and not na(saSL) and close > saSL
 saFlip  = saDir == "BUY" and isDownTrend or saDir == "SELL" and isUpTrend
-saTimeout = saActive and not na(saBar) and bar_index - saBar > 30
-if saActive and (saTimeout or saSlHit or saFlip)
+saTimeout = saActive and not na(saBar) and bar_index - saBar > saExpireBars
+var string saEndWhy = ""
+if saActive and (saTimeout or saTpHit or saSlHit or saFlip)
     saActive := false
+    saEndWhy := saTpHit ? "TP2 HIT" : saSlHit ? "SL HIT" : saFlip ? "trend flip" : "expired"
 
 // Function: draw Active Signal panel — v9.7-inspired Wall Street design.
 f_drawSSPanel() =>
@@ -2741,8 +2748,9 @@ f_drawSSPanel() =>
     // Confirmed-gated now; the branch stays reachable for confirmed fires that
     // auto-clear on their own bar (saFlip/saSlHit), where it is the truth.
     firedConf = (ssFireB or ssFireS) and barstate.isconfirmed
-    statTxt  = showLive ? "● LIVE" : firedConf ? "★ FIRED" : "scanning"
-    statClr  = showLive ? #00ff88 : firedConf ? #ffaa00 : #888888
+    // v18.12.1 - after a signal retires, show WHY instead of a blank "scanning"
+    statTxt  = showLive ? "● LIVE" : firedConf ? "★ FIRED" : saEndWhy != "" ? saEndWhy : "scanning"
+    statClr  = showLive ? #00ff88 : firedConf ? #ffaa00 : saEndWhy == "TP2 HIT" ? #00ff88 : saEndWhy == "SL HIT" ? #ff3366 : #888888
     grdClr   = not showLive ? #555555 : saGrade == "A+" ? #00ffff : saGrade == "A" ? #00ff88 : saGrade == "B" ? #ffaa00 : saGrade == "C" ? #ff8800 : saGrade == "D" ? #ff3366 : #555555
     grdShow  = showLive ? saGrade : "—"
     grdNote  = grdShow == "A+" ? "best" : grdShow == "A" ? "strong" : grdShow == "B" ? "good" : grdShow == "C" ? "ok" : grdShow == "D" ? "weak" : ""
