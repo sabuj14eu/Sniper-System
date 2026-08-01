@@ -2566,7 +2566,9 @@ if barstate.islast
     f_r3B(pend, 3, "TP 1", hideEntries ? "—" : f_s(pendSellTP1), hideEntries ? "—" : f_s(pendBuyTP1), #ffffff, color.lime, color.lime)
     f_r3B(pend, 4, "TP 2", hideEntries ? "—" : f_s(pendSellTP2), hideEntries ? "—" : f_s(pendBuyTP2), #ffffff, color.lime, color.lime)
     f_r3B(pend, 5, "Lots (est)", hideEntries ? "—" : f_s(pendLotsS), hideEntries ? "—" : f_s(pendLotsB), #ffffff, color.yellow, color.yellow)
-    f_r3B(pend, 6, "R:R (ladder)", not na(pendRRS) ? "1:" + str.tostring(pendRRS,"#.#") : "──", not na(pendRRB) ? "1:" + str.tostring(pendRRB,"#.#") : "──", #ffffff, #ffffff, #ffffff)
+    // v18.12.4 [USER 08-02 ETH: ladder printed R:R 1:0.4 on a 5.49-wide FVG day]
+    // — sub-1:1 ladder R:R now screams red; the TOO TIGHT row was already right.
+    f_r3B(pend, 6, "R:R (ladder)", not na(pendRRS) ? "1:" + str.tostring(pendRRS,"#.#") + (pendRRS < 1 ? " ⚠" : "") : "──", not na(pendRRB) ? "1:" + str.tostring(pendRRB,"#.#") + (pendRRB < 1 ? " ⚠" : "") : "──", #ffffff, not na(pendRRS) and pendRRS < 1 ? color.red : #ffffff, not na(pendRRB) and pendRRB < 1 ? color.red : #ffffff)
     // v18.9 P1-C — distance also in ATR so every instrument reads the same scale
     f_t3B(pend, 7, "Distance", not na(distSell) ? str.tostring(distSell) + " (" + str.tostring(distSell/atrValue, "#.#") + " ATR)" : "──", not na(distBuy) ? str.tostring(distBuy) + " (" + str.tostring(distBuy/atrValue, "#.#") + " ATR)" : "──", #ffffff, color.orange, color.orange)
 
@@ -2596,7 +2598,8 @@ if barstate.islast
     f_t3B(pend, 24, "DXY", dxyTxt, isMetals ? (dxyRising ? "metals BEAR" : dxyFalling ? "metals BULL" : "neutral") : "n/a", #ffffff, dxyClr, #aaccff)
     f_t3B(pend, 25, "Oil 1H", oilTxt, oilSpike ? "gold ↑ likely" : "no risk-off", #ffffff, oilClr, #aaccff)
     f_t3B(pend, 26, "ATR", atrExpTxt, atrExpand ? "moves bigger" : "moves normal", #ffffff, atrExpClr, #aaccff)
-    sessPosNote = not na(sessPct) ? (sessPct > 70 ? "near high — sell zone" : sessPct < 30 ? "near low — buy zone" : "mid-range — wait") : "session starting"
+    // v18.12.4 — outside 0-100% the old note lied ("near low — buy zone" at -167%)
+    sessPosNote = not na(sessPct) ? (sessPct > 100 ? "ABOVE range — expansion" : sessPct < 0 ? "BELOW range — expansion" : sessPct > 70 ? "near high — sell zone" : sessPct < 30 ? "near low — buy zone" : "mid-range — wait") : "session starting"
     f_t3B(pend, 27, "Sess Pos", not na(sessPct) ? str.tostring(sessPct) + "% of range" : "──", sessPosNote, #ffffff, color.yellow, #aaccff)
 
     // v18.1 — TOO TIGHT warning + target source
