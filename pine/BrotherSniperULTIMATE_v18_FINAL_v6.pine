@@ -2020,6 +2020,14 @@ distSell    = not na(pendSellE) ? math.round(math.abs(close-pendSellE)*100)/100 
 distBuy     = not na(pendBuyE)  ? math.round(math.abs(close-pendBuyE) *100)/100 : na
 pendRRS     = not na(pendSellTP2) and not na(pendSellE) and not na(pendSellSL) and math.abs(pendSellE-pendSellSL)>0.001 ? math.round(math.abs(pendSellTP2-pendSellE)/math.abs(pendSellE-pendSellSL)*10)/10 : na
 pendRRB     = not na(pendBuyTP2)  and not na(pendBuyE)  and not na(pendBuySL)  and math.abs(pendBuyE-pendBuySL)>0.001  ? math.round(math.abs(pendBuyTP2-pendBuyE)/math.abs(pendBuyE-pendBuySL)*10)/10     : na
+// v18.12.3 [USER CATCH 08-01: "buy limit 62815 while price 62781"] — when price
+// trades INSIDE the ±pipZone buffer band, the displayed limit sits on the WRONG
+// side of market (buy limit above price / sell limit below price) and the
+// RANGE-BROKEN flag stays silent (it only fires past the anchor itself). The
+// bot is safe (ladder is display-only) but a human could place an invalid
+// order. Flag the band explicitly.
+pendSellAtMkt = not na(pendSellE) and close >= pendSellE
+pendBuyAtMkt  = not na(pendBuyE)  and close <= pendBuyE
 
 // ── v18.6 — STOP ORDER (breakout) trigger levels for the Structural Brain ──
 // Momentum framing: BUY STOP arms above the pending high; SELL STOP arms below
@@ -2545,15 +2553,15 @@ if barstate.islast
     // Row 0: Title
     _pT = pendInvalid ? "⚠ FORMING " + str.tostring(pendRngA, "#.#") + "/1.0 ATR — stops live below" : "STRUCTURAL BRAIN"
     table.cell(pend,0,0, _pT, text_color=pendInvalid ? color.orange : #ffaa00, text_size=brainTxtSz, bgcolor=pendInvalid ? color.new(color.red, 60) : color.new(#1a1f3a, 0))
-    table.cell(pend,1,0, pendBrokeUp ? "▼ SELL ⚠ RANGE BROKEN" : "▼ SELL LMT", text_color=pendBrokeUp ? color.gray : color.red,  text_size=brainTxtSz, bgcolor=pendBrokeUp ? color.new(color.gray,80) : color.new(color.red,70))
-    table.cell(pend,2,0, pendBrokeDn ? "▲ BUY ⚠ RANGE BROKEN" : "▲ BUY LMT",  text_color=pendBrokeDn ? color.gray : color.lime, text_size=brainTxtSz, bgcolor=pendBrokeDn ? color.new(color.gray,80) : color.new(color.green,70))
+    table.cell(pend,1,0, pendBrokeUp ? "▼ SELL ⚠ RANGE BROKEN" : pendSellAtMkt ? "▼ SELL ⚠ LIMIT BELOW MKT" : "▼ SELL LMT", text_color=pendBrokeUp ? color.gray : pendSellAtMkt ? color.orange : color.red,  text_size=brainTxtSz, bgcolor=pendBrokeUp ? color.new(color.gray,80) : pendSellAtMkt ? color.new(color.orange,70) : color.new(color.red,70))
+    table.cell(pend,2,0, pendBrokeDn ? "▲ BUY ⚠ RANGE BROKEN" : pendBuyAtMkt ? "▲ BUY ⚠ LIMIT ABOVE MKT" : "▲ BUY LMT",  text_color=pendBrokeDn ? color.gray : pendBuyAtMkt ? color.orange : color.lime, text_size=brainTxtSz, bgcolor=pendBrokeDn ? color.new(color.gray,80) : pendBuyAtMkt ? color.new(color.orange,70) : color.new(color.green,70))
 
     // v18.1 — Entry display: hide values + show "TIGHT" when filter says skip
     pendSellEtxt = hideEntries ? "⚠ TIGHT" : f_s(pendSellE)
     pendBuyEtxt  = hideEntries ? "⚠ TIGHT" : f_s(pendBuyE)
 
     // Pending LIMIT order rows (1-7)
-    f_r3B(pend, 1, "Entry", pendSellEtxt, pendBuyEtxt, #ffffff, hideEntries ? color.orange : color.red, hideEntries ? color.orange : color.lime)
+    f_r3B(pend, 1, "Entry", pendSellEtxt, pendBuyEtxt, #ffffff, hideEntries or pendSellAtMkt ? color.orange : color.red, hideEntries or pendBuyAtMkt ? color.orange : color.lime)
     f_r3B(pend, 2, "Stop Loss", hideEntries ? "—" : f_s(pendSellSL), hideEntries ? "—" : f_s(pendBuySL), #ffffff, color.red, color.red)
     f_r3B(pend, 3, "TP 1", hideEntries ? "—" : f_s(pendSellTP1), hideEntries ? "—" : f_s(pendBuyTP1), #ffffff, color.lime, color.lime)
     f_r3B(pend, 4, "TP 2", hideEntries ? "—" : f_s(pendSellTP2), hideEntries ? "—" : f_s(pendBuyTP2), #ffffff, color.lime, color.lime)
