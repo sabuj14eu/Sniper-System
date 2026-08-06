@@ -2,6 +2,37 @@
 
 ## Unreleased — Pine v18.9 drop (docs/asset only; no platform code, no schema change)
 
+## Unreleased — Pine v18.10 correctness release (docs/asset only)
+
+## Unreleased — Pine v18.11 execution integrity release (docs/asset only)
+
+## Unreleased — Pine v18.12 full backlog release (docs/asset only)
+
+- Every queued item built: UNKNOWN-symbol hard block, DST-aware sessions
+  (default ON, legacy UTC behind toggle), DXY squelch true 1m aggregation via
+  security_lower_tf, HH/HL/LH/LL structure state machine (DARK — dashboard +
+  appended `struct` field; FEATURE_STRUCT_GATE=false until validated), and
+  entry_dist_atr payload evidence + optional max-distance veto (default OFF).
+  pine_ver → "18.12"; all payload changes append-only.
+
+- Review round 2 triaged: pullback FREEZE-ON-ARM (re-arm-every-bar verified —
+  expiry never aged a live setup, entry/SL/TP drifted), honest pullback grade
+  (A only with full HTF align), per-direction signal IDs, explicit news-policy
+  input (default OFF = documented v18.5 behaviour). Per EXPLICIT USER DECISION
+  Pine no longer blocks signals on quota/daily-PnL — the council/bot is the
+  single risk authority; trades_today APPENDED to payloads. Refused with
+  arithmetic: pullback RR gate (would delete 100% of a validated engine) and
+  v6_spread payload rename (append-only contract). pine_ver → "18.11".
+
+- Triaged the 07-30 external deep review (20 findings): 12 verified-real items
+  shipped (confirmed HTF engine via [1]+lookahead_on tuples, DXY-squelch clock +
+  placement, display/strategy decouple, pullback invalid-order + whitelist +
+  squelch gates, honest daily-loss row, CHoCH rebuilt from proven-dead code,
+  active-OB scoring, oil macro de-inflation, session-range freeze, truthful
+  alert texts and labels). Reviewer errors documented (no lots field in payload;
+  pullback RR is the validated config). Strategy redesigns queued for harness.
+  pine_ver → "18.10"; payload fields unchanged. See pine/V18.10_RELEASE_NOTES.md.
+
 - Added `pine/` with the TradingView indicator `BrotherSniperULTIMATE_v18_FINAL_v6.pine`
   updated to v18.9: SPEC Section-A fixes (A1 var-once tables, A2 non-repainting
   NWOG/Midnight capture, A3 extend.right, A4 symbol-detection audit/dedup,
@@ -9,6 +40,13 @@
   except `pine_ver` → "18.9" (`payload_schema` stays 2).
 - `pine/PINE_v18.9_SPEC.md` (with implementation status) and
   `pine/V18.9_RELEASE_NOTES.md` (token ledger + deploy ceremony).
+- `pine/V18.10_PLAN.md`: diagnosis of the SCALP-vs-Manual direction conflict,
+  gate-chain sleep math, first-move gap, and pending-source display lie, with
+  a staged v18.10 plan (display truth → settings → harness → platform).
+- P1 display-truth batch folded into the same deploy (Manual Monitor trend-aware
+  ties + ⚠CTR tag after the live "SELL 4035→4108" report, per-side Level-src
+  labels, ATR distances, dead-arm blanking, forming-range state) plus new
+  `pine/BrotherSniper_AssetPulse_v1.pine` — separate session best-asset panel.
 - Adversarial review round folded in: `nyCloseY` repaint fix (reuses `dClose2`),
   confirmed-gated FIRED cells (panel + dashboard BOT rows), A2 timeframe
   coverage caveat documented.

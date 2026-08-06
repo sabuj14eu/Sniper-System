@@ -41,3 +41,22 @@ platform observes and manages — it never trades.
 Findings first, then code. Small verified diffs over rewrites. Run
 `pytest -q` before every commit. All user-visible money/risk numbers come
 from the database, never hardcoded in templates.
+
+## PINE WORKSPACE (memory pointer — read before touching anything in pine/)
+`pine/` holds the TradingView side of the system, versioned here so every
+session (and every new window) sees the same state:
+- `BrotherSniperULTIMATE_v18_FINAL_v6.pine` — the indicator, currently
+  **v18.12.x** (five releases on 2026-07-30/08-01: display truth → correctness
+  → execution integrity → full backlog → panel truth).
+- `BrotherSniper_AssetPulse_v1.pine` — separate session best-asset panel
+  (own token budget, no alerts, by the D12 separate-script rule).
+- `V18.9…V18.12_RELEASE_NOTES.md` — the full history: triage verdicts on two
+  external reviews, refusals **with arithmetic** (pullback RR gate would delete
+  a PF-1.30-1.44-validated engine; payload renames violate append-only),
+  token ledger, deploy ceremony.
+Pine iron rules mirror this file: alert-payload contract is APPEND-only;
+compiled-token ceiling ~80K (comments free, operations cost); evidence before
+Pine — new strategy organs ship DARK (`FEATURE_*` flags, default-off inputs)
+until the journal validates them; the council/bot is the single risk
+authority — Pine never blocks signals on quota/PnL (explicit user decision,
+2026-07-30).
