@@ -133,3 +133,18 @@ def legal(doc: str, request: Request, db: Session = Depends(get_db), user=Depend
 @router.get("/downloads")
 def downloads_public(request: Request, user=Depends(optional_user)):
     return page(request, "downloads", user)
+
+
+@router.get("/downloads/mt5-reporter.py")
+def download_reporter():
+    """The MT5 reporter agent, served by the platform itself so VPS setup
+    never needs GitHub access. Contains no secrets (config via env vars)."""
+    from pathlib import Path
+
+    from fastapi import HTTPException
+    from fastapi.responses import FileResponse
+
+    path = Path(__file__).resolve().parents[2] / "agents" / "mt5_reporter" / "mt5_reporter.py"
+    if not path.exists():
+        raise HTTPException(404, "Reporter script not bundled in this build")
+    return FileResponse(path, media_type="text/x-python", filename="mt5_reporter.py")

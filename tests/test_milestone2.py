@@ -97,3 +97,9 @@ def test_readonly_api_key_cannot_write(user_client):
     r = user_client.post("/api/v1/heartbeat/candles", headers=h,
                          json={"symbol": "XAUUSD", "tf": "15m", "candles": []})
     assert r.status_code == 403
+
+
+def test_reporter_download_served_by_platform(client):
+    r = client.get("/downloads/mt5-reporter.py")
+    assert r.status_code == 200
+    assert "def report_account" in r.text  # the real agent script, not a page

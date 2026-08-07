@@ -2,9 +2,17 @@
 {% block content %}
 <h1 class="text-2xl font-bold text-white mb-6">Downloads</h1>
 <div class="grid md:grid-cols-2 gap-4 max-w-4xl">
+  <div class="bg-slate-900 border border-brand/40 rounded-xl p-5 flex items-start gap-4">
+    <div class="text-3xl">📡</div>
+    <div class="flex-1"><div class="font-bold text-white">MT5 Reporter Agent</div>
+      <p class="text-sm text-slate-400 mt-1">Runs on your Windows VPS next to the MT5 terminal and feeds this
+        dashboard live: balance, equity, trades, VPS stats, real candles. Read-only — never trades.</p>
+      <p class="text-xs text-slate-500 mt-2">Needs: Python 3.10+, <code>pip install MetaTrader5 requests psutil</code>,
+        an API key from the <a class="text-brand" href="/api-access">API page</a> (read + heartbeat write).</p></div>
+    <a href="/downloads/mt5-reporter.py" class="text-xs bg-brand text-slate-950 font-bold rounded-lg px-3 py-1.5">Download</a>
+  </div>
   {% for icon, title, desc, ready in [
     ('🖥️','MetaTrader 5','Download MT5 from your broker and log in with your account.', True),
-    ('🪟','Windows Executor','NSSM-managed service that connects MT5 to the platform and reports heartbeats.', True),
     ('🐧','Linux Agent','Headless VPS agent: CPU/RAM/disk/latency heartbeats via your API key.', True),
     ('📱','Mobile App','iOS & Android app.', False),
     ('📊','TradingView Indicator','BrotherSniper Pine indicator — invite is sent to your TradingView username.', True),
