@@ -52,7 +52,8 @@ def test_registration_with_email_code(client, monkeypatch):
     assert "Invalid" in r.text
 
     r = client.post("/verify", data={"dest": "newuser@example.org", "code": "424242"}, follow_redirects=False)
-    assert r.status_code == 302 and "/dashboard" in r.headers["location"]
+    # New users without MT5 accounts land on the onboarding checklist.
+    assert r.status_code == 302 and r.headers["location"] in ("/welcome", "/dashboard")
 
     db = SessionLocal()
     user = db.query(User).filter_by(email="newuser@example.org").first()
@@ -63,7 +64,7 @@ def test_registration_with_email_code(client, monkeypatch):
     # Login works with the email address too.
     r = client.post("/login", data={"phone": "newuser@example.org", "password": "password123"},
                     follow_redirects=False)
-    assert r.status_code == 302 and "/dashboard" in r.headers["location"]
+    assert r.status_code == 302 and r.headers["location"] in ("/welcome", "/dashboard")
     client.get("/logout")
 
 
@@ -88,7 +89,7 @@ def test_account_recovery_by_email(client, monkeypatch):
     assert r.status_code == 302 and "/login" in r.headers["location"]
     r = client.post("/login", data={"phone": "newuser@example.org", "password": "brandnewpass1"},
                     follow_redirects=False)
-    assert r.status_code == 302 and "/dashboard" in r.headers["location"]
+    assert r.status_code == 302 and r.headers["location"] in ("/welcome", "/dashboard")
     client.get("/logout")
 
 

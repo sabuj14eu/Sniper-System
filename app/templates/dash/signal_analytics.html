@@ -1,0 +1,56 @@
+{% extends "dash/_base.html" %}
+{% from "_macros.html" import stat %}
+{% block content %}
+<h1 class="text-2xl font-bold text-white mb-1">Signal Performance Lab</h1>
+<p class="text-sm text-slate-500 mb-6">Where does Brother Bot actually have an edge? Decided signals only (win/loss/BE).</p>
+
+<form class="flex gap-2 mb-6 text-sm flex-wrap">
+  <select name="symbol" class="bg-slate-800 border border-slate-700 rounded-lg px-3 py-1.5">
+    <option value="">All symbols</option>
+    {% for s in all_symbols %}<option value="{{ s }}" {{ 'selected' if symbol==s }}>{{ s }}</option>{% endfor %}
+  </select>
+  <select name="grade" class="bg-slate-800 border border-slate-700 rounded-lg px-3 py-1.5">
+    <option value="">All grades</option>
+    {% for g in all_grades %}<option value="{{ g }}" {{ 'selected' if grade==g }}>{{ g }}</option>{% endfor %}
+  </select>
+  <select name="direction" class="bg-slate-800 border border-slate-700 rounded-lg px-3 py-1.5">
+    <option value="">Buy + Sell</option>
+    <option value="BUY" {{ 'selected' if direction=='BUY' }}>Buy only</option>
+    <option value="SELL" {{ 'selected' if direction=='SELL' }}>Sell only</option>
+  </select>
+  <button class="bg-slate-700 hover:bg-slate-600 rounded-lg px-4">Filter</button>
+</form>
+
+<div class="grid grid-cols-3 gap-3 mb-8 max-w-xl">
+  {{ stat('Decided signals', total) }}
+  {{ stat('Wins', wins, tone='good') }}
+  {{ stat('Win rate', wr ~ '%', tone='good' if wr >= 55 else 'bad' if wr and wr < 45 else '') }}
+</div>
+
+{% macro breakdown(title, data) -%}
+<div>
+  <h3 class="font-semibold text-white mb-3">{{ title }}</h3>
+  <div class="bg-slate-900 border border-slate-800 rounded-xl overflow-x-auto">
+  <table class="data w-full">
+  <tr><th>{{ title }}</th><th>Total</th><th>Wins</th><th>Win rate</th><th>Avg RR</th></tr>
+  {% for key, v in data.items() %}
+  <tr><td class="font-semibold">{{ key }}</td><td>{{ v.total }}</td><td>{{ v.wins }}</td>
+    <td><div class="flex items-center gap-2">
+      <div class="w-16 h-1.5 bg-slate-800 rounded-full overflow-hidden">
+        <div class="h-full {{ 'bg-emerald-500' if v.wr>=55 else 'bg-amber-500' if v.wr>=45 else 'bg-rose-500' }}" style="width:{{ v.wr }}%"></div></div>
+      {{ v.wr }}%</div></td>
+    <td>{{ v.avg_rr or '—' }}</td></tr>
+  {% else %}<tr><td colspan="5" class="text-center text-slate-500 py-4">No data.</td></tr>{% endfor %}
+  </table>
+  </div>
+</div>
+{%- endmacro %}
+
+<div class="grid lg:grid-cols-2 gap-6">
+  {{ breakdown('By grade', by_grade) }}
+  {{ breakdown('By symbol', by_symbol) }}
+  {{ breakdown('By direction', by_direction) }}
+  {{ breakdown('By system', by_system) }}
+</div>
+<p class="text-xs text-slate-600 mt-6">Evidence Law: n&lt;20 is luck — judge nothing before ~100 decided signals per bucket.</p>
+{% endblock %}

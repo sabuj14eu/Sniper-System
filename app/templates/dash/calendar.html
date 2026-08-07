@@ -1,0 +1,54 @@
+{% extends "dash/_base.html" %}
+{% from "_macros.html" import pnl, status_badge %}
+{% block content %}
+<div class="flex items-center justify-between mb-6">
+  <div>
+    <h1 class="text-2xl font-bold text-white">Trading Calendar</h1>
+    <p class="text-sm text-slate-500">Month P/L: <span class="{{ 'text-emerald-400' if month_pnl >= 0 else 'text-rose-400' }} font-semibold">{{ '%+.2f'|format(month_pnl) }}</span></p>
+  </div>
+  <div class="flex gap-2 items-center text-sm">
+    <a href="/calendar?month={{ prev_m }}" class="px-3 py-1 bg-slate-800 rounded hover:bg-slate-700">←</a>
+    <span class="font-semibold text-white">{{ month_label }}</span>
+    <a href="/calendar?month={{ next_m }}" class="px-3 py-1 bg-slate-800 rounded hover:bg-slate-700">→</a>
+  </div>
+</div>
+
+<div class="bg-slate-900 border border-slate-800 rounded-xl p-4 overflow-x-auto">
+  <div class="grid grid-cols-7 gap-2 min-w-[560px]">
+    {% for d in ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'] %}
+    <div class="text-center text-xs text-slate-500 font-semibold">{{ d }}</div>
+    {% endfor %}
+    {% for week in weeks %}{% for cell in week %}
+    {% if cell %}
+    <a href="/calendar?month={{ '%04d-%02d'|format(year, mon) }}&day={{ cell.day }}"
+       class="rounded-lg p-2 min-h-[64px] border text-sm
+       {{ 'border-emerald-500/40 bg-emerald-500/10' if cell.count and cell.pnl > 0
+          else 'border-rose-500/40 bg-rose-500/10' if cell.count and cell.pnl < 0
+          else 'border-slate-800 bg-slate-950/40' }}">
+      <div class="text-xs text-slate-500">{{ cell.day }}</div>
+      {% if cell.count %}
+      <div class="font-semibold {{ 'text-emerald-400' if cell.pnl >= 0 else 'text-rose-400' }}">{{ '%+.0f'|format(cell.pnl) }}</div>
+      <div class="text-[10px] text-slate-500">{{ cell.count }} trade{{ 's' if cell.count != 1 }}</div>
+      {% endif %}
+    </a>
+    {% else %}<div></div>{% endif %}
+    {% endfor %}{% endfor %}
+  </div>
+</div>
+
+{% if day %}
+<h3 class="font-semibold text-white mt-8 mb-3">Trades on {{ month_label.split(' ')[0] }} {{ day }}</h3>
+<div class="bg-slate-900 border border-slate-800 rounded-xl overflow-x-auto">
+<table class="data w-full">
+<tr><th>Closed</th><th>Symbol</th><th>Dir</th><th>Lots</th><th>Entry</th><th>Exit</th><th>Net P/L</th><th>Status</th></tr>
+{% for t in day_trades %}
+<tr class="cursor-pointer" onclick="location='/journal/{{ t.id }}'">
+  <td>{{ t.close_time.strftime('%H:%M') }}</td><td class="font-semibold">{{ t.symbol }}</td>
+  <td class="{{ 'text-emerald-400' if t.direction=='BUY' else 'text-rose-400' }}">{{ t.direction }}</td>
+  <td>{{ t.lots }}</td><td>{{ t.entry_price }}</td><td>{{ t.exit_price }}</td>
+  <td>{{ pnl(t.net_profit) }}</td><td>{{ status_badge(t.status) }}</td></tr>
+{% else %}<tr><td colspan="8" class="text-center text-slate-500 py-6">No trades that day.</td></tr>{% endfor %}
+</table>
+</div>
+{% endif %}
+{% endblock %}

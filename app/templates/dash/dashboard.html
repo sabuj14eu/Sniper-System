@@ -1,17 +1,56 @@
 {% extends "dash/_base.html" %}
 {% from "_macros.html" import stat, badge, status_badge, pnl %}
 {% block content %}
-<div class="flex items-center justify-between mb-6">
+<!-- Top bar: market status strip -->
+<div class="flex items-center justify-between mb-4 flex-wrap gap-3">
   <div>
-    <h1 class="text-2xl font-bold text-white">Dashboard</h1>
-    <p class="text-sm text-slate-500">Welcome back, {{ user.display_name }} · {{ now.strftime('%Y-%m-%d %H:%M') }} UTC</p>
+    <h1 class="text-2xl font-bold text-white">Workspace</h1>
+    <p class="text-sm text-slate-500">{{ user.display_name }} · {{ now.strftime('%Y-%m-%d %H:%M') }} UTC</p>
   </div>
-  <div class="flex gap-2 text-xs">
-    {{ badge('Verified ✓' if user.is_verified else 'Unverified ✗', 'green' if user.is_verified else 'red') }}
-    {{ badge('Telegram ✓' if telegram_ok else 'Telegram ✗', 'green' if telegram_ok else 'slate') }}
+  <div class="flex gap-2 text-xs flex-wrap">
+    {{ badge('SESSION: ' ~ session_name, 'blue') }}
+    {% for sym in ['DXY','US10Y','OIL','VIX'] %}{% set m = macro_chips.get(sym) %}
+      {% if m %}{{ badge(sym ~ ' ' ~ (m.trend[:4]|upper), 'green' if m.trend=='bullish' else 'red' if m.trend=='bearish' else 'slate') }}{% endif %}
+    {% endfor %}
+    {{ badge('EQUITY ' ~ portfolio.equity|money, 'blue') }}
     {{ badge('MT5 ' ~ portfolio.online ~ '/' ~ portfolio.accounts, 'green' if portfolio.online else 'red') }}
-    {{ badge(plan.name if plan else 'Free', 'blue') }}
-    {{ badge('VPS ✓' if vps and vps.ea_running else 'VPS ✗', 'green' if vps and vps.ea_running else 'slate') }}
+    {{ badge(plan.name if plan else 'Free', 'slate') }}
+  </div>
+</div>
+
+<!-- Market Radar -->
+<div class="mb-6">
+  <div class="flex items-center justify-between mb-2">
+    <h3 class="font-semibold text-white">📡 Market Radar</h3>
+    <a href="/radar" class="text-xs text-brand">full radar →</a>
+  </div>
+  {% set rows = radar %}
+  {% include "dash/_radar_table.html" %}
+</div>
+
+<!-- Brother AI Brain -->
+<div class="bg-slate-900 border border-slate-800 rounded-xl p-5 mb-6 grid md:grid-cols-4 gap-4">
+  <div>
+    <div class="text-xs uppercase text-slate-500">🧠 Brother AI Brain</div>
+    <div class="text-xl font-bold mt-1 {{ 'text-emerald-400' if overall_bias=='BULLISH' else 'text-rose-400' if overall_bias=='BEARISH' else 'text-slate-300' }}">{{ overall_bias }}</div>
+  </div>
+  <div>
+    <div class="text-xs uppercase text-slate-500">Latest council</div>
+    <div class="text-xl font-bold text-white mt-1">
+      {% if latest_approved %}{{ latest_approved.council_votes.get('approve','?') }}/{{ latest_approved.council_votes.get('total','?') }}
+      <span class="text-sm text-slate-500 font-normal">{{ latest_approved.direction }} {{ latest_approved.symbol }}</span>
+      {% else %}—{% endif %}
+    </div>
+  </div>
+  <div>
+    <div class="text-xs uppercase text-slate-500">Confidence</div>
+    <div class="text-xl font-bold text-white mt-1">{{ brain_conf }}%</div>
+  </div>
+  <div>
+    <div class="text-xs uppercase text-slate-500">Main risk</div>
+    <div class="mt-1 text-sm {{ 'text-rose-400 font-bold' if risk_level=='HIGH' else 'text-amber-400' if risk_level=='ELEVATED' else 'text-slate-400' }}">
+      {% if next_ev %}{{ next_ev.title }} · {{ next_ev.event_time.strftime('%a %H:%M') }} UTC{% else %}No high-impact news scheduled{% endif %}
+    </div>
   </div>
 </div>
 

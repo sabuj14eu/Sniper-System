@@ -118,7 +118,35 @@ def risk_page(request: Request, db: Session = Depends(get_db), user: User = Depe
         limits = RiskLimits(user_id=user.id)
         db.add(limits)
         db.commit()
-    return _page(request, "risk", user, "risk", r=limits)
+
+    # Live gauges
+    from app.models.trading import MT5Account, Trade
+    from app.services import analytics
+
+    today = utcnow().replace(hour=0, minute=0, second=0, microsecond=0)
+    closed_today = (
+        db.query(Trade)
+        .filter(Trade.user_id == user.id, Trade.status == "closed", Trade.close_time >= today)
+        .order_by(Trade.close_time).all()
+    )
+    balance = sum(a.balance for a in db.query(MT5Account).filter_by(user_id=user.id).all())
+    day_pnl = sum(t.net_profit for t in closed_today)
+    day_loss_pct = round(max(0.0, -day_pnl) / balance * 100, 2) if balance else 0.0
+    streak = 0
+    for t in reversed(closed_today):
+        if t.net_profit < 0:
+            streak += 1
+        else:
+            break
+    all_closed = analytics.closed_trades(db, user.id)
+    gauges = {
+        "day_loss_pct": day_loss_pct,
+        "day_pnl": round(day_pnl, 2),
+        "drawdown": analytics.max_drawdown(all_closed),
+        "exposure_lots": round(sum(t.lots for t in db.query(Trade).filter_by(user_id=user.id, status="open").all()), 2),
+        "streak": streak,
+    }
+    return _page(request, "risk", user, "risk", r=limits, g=gauges)
 
 
 @router.post("/risk/save")

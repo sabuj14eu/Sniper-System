@@ -1,0 +1,48 @@
+{% extends "dash/_base.html" %}
+{% from "_macros.html" import badge, status_badge, stat %}
+{% block content %}
+<h1 class="text-2xl font-bold text-white mb-1">AI Council</h1>
+<p class="text-sm text-slate-500 mb-6">Every signal is judged by the council before anything can execute. Nothing bypasses it — ever.</p>
+
+<div class="grid grid-cols-2 md:grid-cols-4 gap-3 mb-6">
+  {{ stat('Recent decisions', total) }}
+  {{ stat('Approved', approved, tone='good') }}
+  {{ stat('Rejected', total - approved) }}
+  {{ stat('Approval threshold', ai_settings.get('ai_approval_threshold', '5') ~ ' / ' ~ ai_settings.get('ai_council_members', '6')) }}
+</div>
+
+{% if member_stats %}
+<h3 class="font-semibold text-white mb-3">Council members — approval rates (last {{ total }} decisions)</h3>
+<div class="grid md:grid-cols-3 gap-3 mb-8">
+  {% for name, s in member_stats.items() %}
+  <div class="bg-slate-900 border border-slate-800 rounded-xl p-4">
+    <div class="flex justify-between items-center">
+      <span class="font-semibold text-white">{{ name|title }}</span>
+      <span class="text-sm text-slate-500">{{ s.approve }}/{{ s.votes }}</span>
+    </div>
+    <div class="mt-2 h-1.5 bg-slate-800 rounded-full overflow-hidden">
+      <div class="h-full bg-emerald-500" style="width:{{ (s.approve / s.votes * 100)|round|int if s.votes else 0 }}%"></div>
+    </div>
+  </div>
+  {% endfor %}
+</div>
+{% endif %}
+
+<h3 class="font-semibold text-white mb-3">Recent council decisions</h3>
+<div class="bg-slate-900 border border-slate-800 rounded-xl overflow-x-auto">
+<table class="data w-full">
+<tr><th>Time</th><th>Symbol</th><th>Dir</th><th>Votes</th><th>Confidence</th><th>Decision</th><th>Reason</th></tr>
+{% for s in signals %}
+<tr class="cursor-pointer" onclick="location='/signals/{{ s.id }}'">
+  <td>{{ s.created_at.strftime('%m-%d %H:%M') }}</td>
+  <td class="font-semibold">{{ s.symbol }}</td>
+  <td class="{{ 'text-emerald-400' if s.direction=='BUY' else 'text-rose-400' }}">{{ s.direction }}</td>
+  <td>{{ s.council_votes.get('approve','—') }}/{{ s.council_votes.get('total','—') }}</td>
+  <td>{{ (s.confidence|round|int ~ '%') if s.confidence else '—' }}</td>
+  <td>{{ status_badge(s.status) }}</td>
+  <td class="max-w-xs truncate text-xs" title="{{ s.reason }}">{{ s.reason }}</td>
+</tr>
+{% else %}<tr><td colspan="7" class="text-center text-slate-500 py-8">No council decisions yet.</td></tr>{% endfor %}
+</table>
+</div>
+{% endblock %}

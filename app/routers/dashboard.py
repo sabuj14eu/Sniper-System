@@ -47,6 +47,22 @@ def dashboard(request: Request, db: Session = Depends(get_db), user: User = Depe
     accounts = db.query(MT5Account).filter_by(user_id=user.id).all()
     plan = current_plan(db, user.id)
 
+    # Workstation command-center data
+    from app.routers.workspace import MACRO_SYMBOLS, current_session, news_risk, radar_rows
+
+    tracked = [b.symbol for b in db.query(MarketBias).all()]
+    radar = radar_rows(db, [s for s in tracked if s not in MACRO_SYMBOLS])[:6]
+    macro_chips = {b.symbol: b for b in db.query(MarketBias).filter(MarketBias.symbol.in_(MACRO_SYMBOLS)).all()}
+    directional = [b for b in db.query(MarketBias).all() if b.trend != "neutral"]
+    bulls = sum(1 for b in directional if b.trend == "bullish")
+    overall_bias = "BULLISH" if bulls > len(directional) / 2 else ("BEARISH" if directional else "NEUTRAL")
+    brain_conf = round(sum(b.confidence for b in directional) / len(directional)) if directional else 0
+    latest_approved = (
+        db.query(Signal).filter(Signal.status.in_(["approved", "executed"]))
+        .order_by(Signal.created_at.desc()).first()
+    )
+    risk_level, next_ev = news_risk(db)
+
     return templates.TemplateResponse(
         request,
         "dash/dashboard.html",
@@ -68,6 +84,14 @@ def dashboard(request: Request, db: Session = Depends(get_db), user: User = Depe
             "accounts": accounts,
             "plan": plan,
             "now": utcnow(),
+            "radar": radar,
+            "macro_chips": macro_chips,
+            "overall_bias": overall_bias,
+            "brain_conf": brain_conf,
+            "latest_approved": latest_approved,
+            "risk_level": risk_level,
+            "next_ev": next_ev,
+            "session_name": current_session(),
         },
     )
 

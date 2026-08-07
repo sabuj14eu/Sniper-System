@@ -10,41 +10,65 @@
 <link rel="stylesheet" href="/static/app.css">
 </head>
 <body class="bg-slate-950 text-slate-200 min-h-screen md:flex">
-{% set nav = [
-  ('dashboard','/dashboard','📊','Dashboard'),
-  ('mt5','/mt5','🖥️','MT5 Accounts'),
-  ('signals','/signals','📡','Signals'),
-  ('journal','/journal','📓','Trade Journal'),
-  ('analytics','/analytics','📈','Analytics'),
-  ('bot','/bot','🤖','Bot Settings'),
-  ('symbols','/symbols','💱','Symbols'),
-  ('risk','/risk','🛡️','Risk Manager'),
-  ('copier','/copier','🔁','Trade Copier'),
-  ('vps','/vps','🌐','VPS Monitor'),
-  ('telegram','/telegram','✈️','Telegram'),
-  ('sms','/sms','💬','SMS'),
-  ('subscription','/subscription','💳','Subscription'),
-  ('wallet','/wallet','👛','Wallet'),
-  ('affiliate','/affiliate','🤝','Affiliate'),
-  ('support','/support','🎧','Support'),
-  ('downloads','/downloads/app','⬇️','Downloads'),
-  ('api','/api-access','🔌','API'),
-  ('audit','/audit','🧾','Audit Logs'),
-  ('security','/security','🔐','Security'),
-  ('profile','/profile','👤','Profile'),
+{% set groups = [
+  ('WORKSPACE', [
+    ('dashboard','/dashboard','🏠','Overview'),
+    ('radar','/radar','📡','Market Radar'),
+    ('watchlist','/watchlist','⭐','Watchlist'),
+    ('macro','/macro','🌍','Macro & News'),
+  ]),
+  ('AI & QUANT', [
+    ('council','/council','🧠','AI Council'),
+    ('signal_analytics','/signal-analytics','🎯','Signal Performance'),
+  ]),
+  ('SIGNALS', [
+    ('signals','/signals','📶','Signal History'),
+  ]),
+  ('EXECUTION', [
+    ('mt5','/mt5','🖥️','MT5 Accounts'),
+    ('vps','/vps','⚡','Execution Monitor'),
+    ('copier','/copier','🔁','Trade Copier'),
+    ('risk','/risk','🛡️','Risk Center'),
+  ]),
+  ('PORTFOLIO', [
+    ('analytics','/analytics','📈','Performance'),
+    ('journal','/journal','📓','Trade Journal'),
+    ('calendar','/calendar','📅','Trading Calendar'),
+  ]),
+  ('ACCOUNT', [
+    ('subscription','/subscription','💳','Subscription'),
+    ('wallet','/wallet','👛','Wallet'),
+    ('affiliate','/affiliate','🤝','Affiliate'),
+    ('support','/support','🎧','Support'),
+    ('downloads','/downloads/app','⬇️','Downloads'),
+  ]),
+  ('SETTINGS', [
+    ('bot','/bot','🤖','Bot Settings'),
+    ('symbols','/symbols','💱','Symbols'),
+    ('telegram','/telegram','✈️','Telegram'),
+    ('sms','/sms','💬','SMS'),
+    ('profile','/profile','👤','Profile'),
+    ('security','/security','🔐','Security'),
+    ('api','/api-access','🔌','API'),
+    ('audit','/audit','🧾','Audit Logs'),
+  ]),
 ] %}
-<aside class="md:w-56 shrink-0 border-r border-slate-800 bg-slate-950 md:h-screen md:sticky md:top-0 md:overflow-y-auto">
-  <div class="p-4 font-bold text-white"><a href="/">🎯 {{ app_name }}</a></div>
+<aside class="md:w-60 shrink-0 border-r border-slate-800 bg-slate-950 md:h-screen md:sticky md:top-0 md:overflow-y-auto">
+  <div class="p-4 font-bold text-white tracking-wide"><a href="/dashboard">🎯 BROTHER BOT</a></div>
   <nav class="px-2 pb-6 flex md:block overflow-x-auto">
-    {% for key, href, icon, label in nav %}
+    {% for group, items in groups %}
+    <div class="hidden md:block px-3 pt-4 pb-1 text-[10px] font-bold tracking-[0.15em] text-slate-600">{{ group }}</div>
+    {% for key, href, icon, label in items %}
     <a href="{{ href }}"
-       class="flex items-center gap-2 px-3 py-2 rounded-lg text-sm whitespace-nowrap {{ 'bg-slate-800 text-white' if active==key else 'text-slate-400 hover:text-white hover:bg-slate-900' }}">
-      <span>{{ icon }}</span>{{ label }}</a>
+       class="flex items-center gap-2 px-3 py-1.5 rounded-lg text-sm whitespace-nowrap {{ 'bg-slate-800 text-white' if active==key else 'text-slate-400 hover:text-white hover:bg-slate-900' }}">
+      <span class="w-5 text-center">{{ icon }}</span>{{ label }}</a>
     {% endfor %}
+    {% endfor %}
+    <div class="hidden md:block border-t border-slate-800 mt-4 pt-2"></div>
     {% if user.is_admin %}
-    <a href="/admin" class="flex items-center gap-2 px-3 py-2 rounded-lg text-sm text-amber-400 hover:bg-slate-900">⚙️ Admin</a>
+    <a href="/admin" class="flex items-center gap-2 px-3 py-1.5 rounded-lg text-sm text-amber-400 hover:bg-slate-900"><span class="w-5 text-center">⚙️</span>Admin</a>
     {% endif %}
-    <a href="/logout" class="flex items-center gap-2 px-3 py-2 rounded-lg text-sm text-slate-500 hover:text-white">🚪 Logout</a>
+    <a href="/logout" class="flex items-center gap-2 px-3 py-1.5 rounded-lg text-sm text-slate-500 hover:text-white"><span class="w-5 text-center">🚪</span>Logout</a>
   </nav>
 </aside>
 <main class="flex-1 min-w-0 p-4 md:p-8">

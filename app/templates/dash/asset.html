@@ -1,0 +1,131 @@
+{% extends "dash/_base.html" %}
+{% from "_macros.html" import badge, status_badge, pnl %}
+{% block title %}{{ symbol }} — {{ app_name }}{% endblock %}
+{% block content %}
+<a href="/radar" class="text-sm text-brand">← Market Radar</a>
+<div class="flex items-center justify-between mt-2 mb-6 flex-wrap gap-3">
+  <h1 class="text-3xl font-extrabold text-white">{{ symbol }}
+    {% if bias %}{{ badge(bias.trend|upper, 'green' if bias.trend=='bullish' else 'red' if bias.trend=='bearish' else 'slate') }}{% endif %}
+  </h1>
+  <div class="flex gap-2 text-xs">
+    {{ badge('REGIME: ' ~ regime, 'blue') }}
+    {{ badge('SESSION: ' ~ session, 'blue') }}
+  </div>
+</div>
+
+<div class="grid grid-cols-2 md:grid-cols-4 gap-3 mb-6">
+  <div class="bg-slate-900 border border-slate-800 rounded-xl p-4">
+    <div class="text-xs uppercase text-slate-500">AI Score</div>
+    {% if bias %}
+    <div class="flex items-center gap-3 mt-2">
+      <div class="flex-1 h-2 bg-slate-800 rounded-full overflow-hidden">
+        <div class="h-full {{ 'bg-emerald-500' if bias.confidence>=70 else 'bg-amber-500' }}" style="width:{{ bias.confidence|round|int }}%"></div></div>
+      <span class="text-xl font-bold text-white">{{ bias.confidence|round|int }}</span>
+    </div>
+    {% else %}<div class="text-xl font-bold mt-1">—</div>{% endif %}
+  </div>
+  <div class="bg-slate-900 border border-slate-800 rounded-xl p-4">
+    <div class="text-xs uppercase text-slate-500">Council decision</div>
+    <div class="text-lg font-bold text-white mt-1">{{ bias.council_decision if bias and bias.council_decision else '—' }}</div>
+  </div>
+  <div class="bg-slate-900 border border-slate-800 rounded-xl p-4">
+    <div class="text-xs uppercase text-slate-500">Risk level</div>
+    <div class="mt-2">{{ badge(bias.risk_level|upper if bias else '—', 'red' if bias and bias.risk_level=='high' else 'yellow' if bias and bias.risk_level=='medium' else 'slate') }}</div>
+  </div>
+  <div class="bg-slate-900 border border-slate-800 rounded-xl p-4">
+    <div class="text-xs uppercase text-slate-500">Signal win rate</div>
+    <div class="text-lg font-bold text-white mt-1">{{ (win_rate ~ '%') if win_rate is not none else '—' }}
+      <span class="text-xs text-slate-500 font-normal">n={{ decided }}</span></div>
+  </div>
+</div>
+
+<div class="grid lg:grid-cols-3 gap-6">
+<div class="lg:col-span-2 space-y-6">
+  <!-- Brother Brain -->
+  <div class="bg-slate-900 border border-slate-800 rounded-xl p-5">
+    <h3 class="font-semibold text-white mb-3">🧠 Brother Brain — latest decision</h3>
+    {% if latest %}
+    <div class="flex items-center gap-3 mb-3">
+      <span class="text-lg font-bold {{ 'text-emerald-400' if latest.direction=='BUY' else 'text-rose-400' }}">{{ latest.direction }}</span>
+      {{ status_badge(latest.status) }}
+      <span class="text-sm text-slate-500">council {{ latest.council_votes.get('approve','?') }}/{{ latest.council_votes.get('total','?') }}
+        {% if latest.confidence %} · confidence {{ latest.confidence|round|int }}%{% endif %}
+        · {{ latest.created_at.strftime('%Y-%m-%d %H:%M') }} UTC</span>
+    </div>
+    {% set members = latest.council_votes.get('members', {}) %}
+    {% if members %}
+    <div class="grid grid-cols-2 md:grid-cols-3 gap-1 text-sm mb-3">
+      {% for name, vote in members.items() %}
+      <div class="flex justify-between bg-slate-800/50 rounded px-2 py-1">
+        <span class="text-slate-400">{{ name }}</span>
+        <span class="{{ 'text-emerald-400' if vote|string|lower in ('approve','buy','sell','yes','true') else 'text-rose-400' }}">{{ vote }} {{ '✓' if vote|string|lower in ('approve','buy','sell','yes','true') else '✗' }}</span>
+      </div>
+      {% endfor %}
+    </div>
+    {% endif %}
+    {% if latest.reason %}<p class="text-sm text-slate-300 whitespace-pre-line">{{ latest.reason }}</p>{% endif %}
+    {% if latest.market_structure %}
+    <div class="text-xs uppercase text-slate-500 mt-3 mb-1">Market structure</div>
+    <p class="text-sm text-slate-300 whitespace-pre-line">{{ latest.market_structure }}</p>{% endif %}
+    <a href="/signals/{{ latest.id }}" class="inline-block mt-3 text-xs text-brand">Full decision replay →</a>
+    {% else %}<p class="text-slate-500 text-sm">No signals for {{ symbol }} yet.</p>{% endif %}
+  </div>
+
+  <!-- Recent signals -->
+  <div class="bg-slate-900 border border-slate-800 rounded-xl p-5">
+    <h3 class="font-semibold text-white mb-3">Recent {{ symbol }} signals</h3>
+    <div class="overflow-x-auto"><table class="data w-full">
+    <tr><th>Time</th><th>Dir</th><th>Entry</th><th>SL</th><th>TP1</th><th>RR</th><th>Grade</th><th>Council</th><th>Status</th><th>Outcome</th></tr>
+    {% for s in signals %}
+    <tr class="cursor-pointer" onclick="location='/signals/{{ s.id }}'">
+      <td>{{ s.created_at.strftime('%m-%d %H:%M') }}</td>
+      <td class="{{ 'text-emerald-400' if s.direction=='BUY' else 'text-rose-400' }}">{{ s.direction }}</td>
+      <td>{{ s.entry or '—' }}</td><td>{{ s.sl or '—' }}</td><td>{{ s.tp1 or '—' }}</td>
+      <td>{{ s.rr or '—' }}</td><td>{{ s.grade or '—' }}</td>
+      <td>{{ s.council_votes.get('approve','—') }}/{{ s.council_votes.get('total','—') }}</td>
+      <td>{{ status_badge(s.status) }}</td><td>{{ status_badge(s.outcome) if s.outcome else '—' }}</td>
+    </tr>
+    {% endfor %}
+    </table></div>
+  </div>
+</div>
+
+<div class="space-y-6">
+  <!-- Macro context -->
+  <div class="bg-slate-900 border border-slate-800 rounded-xl p-5">
+    <h3 class="font-semibold text-white mb-3">Macro context</h3>
+    {% for sym in ['DXY','US10Y','OIL','VIX'] %}
+    {% set m = macro.get(sym) %}
+    <div class="flex justify-between items-center border-b border-slate-800 py-2 text-sm">
+      <span class="font-medium">{{ sym }}</span>
+      {% if m %}{{ badge(m.trend|upper, 'green' if m.trend=='bullish' else 'red' if m.trend=='bearish' else 'slate') }}
+      {% else %}<span class="text-slate-600 text-xs">no data</span>{% endif %}
+    </div>
+    {% endfor %}
+  </div>
+
+  <!-- Your open positions on this symbol -->
+  <div class="bg-slate-900 border border-slate-800 rounded-xl p-5">
+    <h3 class="font-semibold text-white mb-3">Your open {{ symbol }} positions</h3>
+    {% for t in open_trades %}
+    <div class="flex justify-between text-sm border-b border-slate-800 py-2">
+      <span class="{{ 'text-emerald-400' if t.direction=='BUY' else 'text-rose-400' }}">{{ t.direction }} {{ t.lots }}</span>
+      <span>@{{ t.entry_price }}</span><span>{{ pnl(t.profit) }}</span>
+    </div>
+    {% else %}<p class="text-slate-500 text-sm">None open.</p>{% endfor %}
+  </div>
+
+  <!-- News affecting this symbol -->
+  <div class="bg-slate-900 border border-slate-800 rounded-xl p-5">
+    <h3 class="font-semibold text-white mb-3">Upcoming news for {{ symbol }}</h3>
+    {% for e in news %}
+    <div class="border-b border-slate-800 py-2 text-sm">
+      <div class="flex justify-between"><span>{{ e.title }}</span>
+        {{ badge(e.impact|upper, 'red' if e.impact=='high' else 'yellow') }}</div>
+      <div class="text-xs text-slate-500">{{ e.event_time.strftime('%a %H:%M') }} UTC</div>
+    </div>
+    {% else %}<p class="text-slate-500 text-sm">Nothing scheduled.</p>{% endfor %}
+  </div>
+</div>
+</div>
+{% endblock %}

@@ -59,7 +59,14 @@ def _start_session(db: Session, request: Request, user: User) -> RedirectRespons
     user.last_login_at = utcnow()
     audit(db, "login", "session started", user_id=user.id, request=request, commit=False)
     db.commit()
-    dest = "/admin" if user.is_admin else "/dashboard"
+    if user.is_admin:
+        dest = "/admin"
+    else:
+        from app.models.trading import MT5Account
+
+        # New traders land on the onboarding checklist until MT5 is connected.
+        has_accounts = db.query(MT5Account).filter_by(user_id=user.id).count() > 0
+        dest = "/dashboard" if has_accounts else "/welcome"
     resp = RedirectResponse(request.query_params.get("next") or dest, status_code=302)
     resp.set_cookie(
         SESSION_COOKIE,

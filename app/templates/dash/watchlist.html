@@ -1,0 +1,12 @@
+{% extends "dash/_base.html" %}
+{% from "_macros.html" import badge %}
+{% block content %}
+<div class="flex items-center justify-between mb-6">
+  <div>
+    <h1 class="text-2xl font-bold text-white">Watchlist</h1>
+    <p class="text-sm text-slate-500">Your enabled markets (manage them under <a class="text-brand" href="/symbols">Symbols</a>).</p>
+  </div>
+  {{ badge('SESSION: ' ~ session, 'blue') }}
+</div>
+{% include "dash/_radar_table.html" %}
+{% endblock %}

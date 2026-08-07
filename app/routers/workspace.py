@@ -1,0 +1,352 @@
+"""Trader workstation pages: Market Radar, per-asset analysis, Macro & News,
+AI Council, Signal Performance Lab, Trading Calendar, Watchlist, onboarding.
+
+All read from data the platform already mirrors (MarketBias, Signal +
+SignalEvent, EconomicEvent, Trade, heartbeats) — nothing here creates or
+dispatches trading decisions (Iron Rule 1)."""
+from __future__ import annotations
+
+from calendar import monthrange
+from collections import defaultdict
+from datetime import datetime, timedelta, timezone
+
+from fastapi import APIRouter, Depends, HTTPException, Request
+from sqlalchemy.orm import Session
+
+from app.database import get_db
+from app.deps import current_user
+from app.models.platform import TelegramSettings
+from app.models.trading import (
+    BotSettings,
+    EconomicEvent,
+    MarketBias,
+    MT5Account,
+    RiskLimits,
+    Signal,
+    SymbolSetting,
+    Trade,
+)
+from app.models.user import User, utcnow
+from app.templating import templates
+
+router = APIRouter(tags=["workspace"])
+
+MACRO_SYMBOLS = ["DXY", "US10Y", "OIL", "VIX"]
+
+
+def _page(request: Request, name: str, user: User, active: str, **ctx):
+    return templates.TemplateResponse(request, f"dash/{name}.html", {"user": user, "active": active, **ctx})
+
+
+def current_session(now: datetime | None = None) -> str:
+    now = now or utcnow()
+    if now.weekday() >= 5:
+        return "WEEKEND"
+    hour = now.hour
+    if hour < 7:
+        return "ASIA"
+    if hour < 13:
+        return "LONDON"
+    if hour < 21:
+        return "NEW YORK"
+    return "ASIA"
+
+
+def latest_signals_by_symbol(db: Session, symbols: list[str]) -> dict[str, Signal]:
+    out: dict[str, Signal] = {}
+    for sym in symbols:
+        sig = (
+            db.query(Signal).filter(Signal.symbol == sym)
+            .order_by(Signal.created_at.desc()).first()
+        )
+        if sig:
+            out[sym] = sig
+    return out
+
+
+def regime_of(bias: MarketBias | None) -> str:
+    if bias is None:
+        return "—"
+    if bias.trend == "neutral":
+        return "RANGE"
+    return f"{'BULL' if bias.trend == 'bullish' else 'BEAR'} TREND"
+
+
+def radar_rows(db: Session, symbols: list[str]) -> list[dict]:
+    biases = {b.symbol: b for b in db.query(MarketBias).filter(MarketBias.symbol.in_(symbols)).all()}
+    latest = latest_signals_by_symbol(db, symbols)
+    rows = []
+    for sym in symbols:
+        b = biases.get(sym)
+        sig = latest.get(sym)
+        state = "WAIT"
+        if b and b.trend != "neutral":
+            state = "BUY ZONE" if b.trend == "bullish" else "SELL ZONE"
+        if sig and sig.status == "approved":
+            age_h = (utcnow() - (sig.created_at if sig.created_at.tzinfo else sig.created_at.replace(tzinfo=timezone.utc))).total_seconds() / 3600
+            if age_h < 12:
+                state = f"{sig.direction} ACTIVE"
+        rows.append({
+            "symbol": sym, "bias": b, "signal": sig,
+            "regime": regime_of(b),
+            "score": round(b.confidence) if b else None,
+            "state": state,
+        })
+    rows.sort(key=lambda r: r["score"] or 0, reverse=True)
+    return rows
+
+
+def next_high_impact(db: Session) -> EconomicEvent | None:
+    return (
+        db.query(EconomicEvent)
+        .filter(EconomicEvent.event_time >= utcnow(), EconomicEvent.impact == "high")
+        .order_by(EconomicEvent.event_time).first()
+    )
+
+
+def news_risk(db: Session) -> tuple[str, EconomicEvent | None]:
+    ev = next_high_impact(db)
+    if ev:
+        ts = ev.event_time if ev.event_time.tzinfo else ev.event_time.replace(tzinfo=timezone.utc)
+        minutes = (ts - utcnow()).total_seconds() / 60
+        if minutes <= 60:
+            return "HIGH", ev
+        if minutes <= 240:
+            return "ELEVATED", ev
+    return "LOW", ev
+
+
+# --- Market Radar ----------------------------------------------------------
+
+
+@router.get("/radar")
+def radar(request: Request, db: Session = Depends(get_db), user: User = Depends(current_user)):
+    symbols = [b.symbol for b in db.query(MarketBias).all()] or ["GOLD", "SILVER", "US100", "EURUSD"]
+    tradeable = [s for s in symbols if s not in MACRO_SYMBOLS]
+    return _page(request, "radar", user, "radar", rows=radar_rows(db, tradeable),
+                 session=current_session(), risk_level=news_risk(db)[0])
+
+
+# --- Watchlist -------------------------------------------------------------
+
+
+@router.get("/watchlist")
+def watchlist(request: Request, db: Session = Depends(get_db), user: User = Depends(current_user)):
+    enabled = [s.symbol for s in db.query(SymbolSetting).filter_by(user_id=user.id, enabled=True).all()]
+    return _page(request, "watchlist", user, "watchlist", rows=radar_rows(db, enabled),
+                 session=current_session())
+
+
+# --- Asset analysis --------------------------------------------------------
+
+
+@router.get("/asset/{symbol}")
+def asset(symbol: str, request: Request, db: Session = Depends(get_db), user: User = Depends(current_user)):
+    symbol = symbol.upper()
+    bias = db.query(MarketBias).filter_by(symbol=symbol).first()
+    signals = (
+        db.query(Signal).filter_by(symbol=symbol)
+        .order_by(Signal.created_at.desc()).limit(12).all()
+    )
+    if bias is None and not signals:
+        raise HTTPException(404, "No data for this symbol yet")
+    latest = signals[0] if signals else None
+    decided = [s for s in signals if s.outcome in ("win", "loss")]
+    wins = sum(1 for s in decided if s.outcome == "win")
+    open_trades = db.query(Trade).filter_by(user_id=user.id, symbol=symbol, status="open").all()
+    news = (
+        db.query(EconomicEvent).filter(EconomicEvent.event_time >= utcnow())
+        .order_by(EconomicEvent.event_time).limit(10).all()
+    )
+    news = [e for e in news if symbol in (e.affected_symbols or [])][:4]
+    macro = {b.symbol: b for b in db.query(MarketBias).filter(MarketBias.symbol.in_(MACRO_SYMBOLS)).all()}
+    return _page(request, "asset", user, "radar", symbol=symbol, bias=bias, regime=regime_of(bias),
+                 signals=signals, latest=latest, open_trades=open_trades, news=news,
+                 macro=macro, session=current_session(),
+                 win_rate=round(wins / len(decided) * 100) if decided else None, decided=len(decided))
+
+
+# --- Macro & News ----------------------------------------------------------
+
+
+@router.get("/macro")
+def macro(request: Request, db: Session = Depends(get_db), user: User = Depends(current_user)):
+    all_bias = db.query(MarketBias).all()
+    macro_rows = [b for b in all_bias if b.symbol in MACRO_SYMBOLS]
+    asset_rows = [b for b in all_bias if b.symbol not in MACRO_SYMBOLS]
+    directional = [b for b in all_bias if b.trend != "neutral"]
+    alignment = round(sum(b.confidence for b in directional) / len(directional)) if directional else 0
+    events = (
+        db.query(EconomicEvent).filter(EconomicEvent.event_time >= utcnow() - timedelta(hours=6))
+        .order_by(EconomicEvent.event_time).limit(20).all()
+    )
+    now = utcnow()
+    event_rows = []
+    for e in events:
+        ts = e.event_time if e.event_time.tzinfo else e.event_time.replace(tzinfo=timezone.utc)
+        minutes = int((ts - now).total_seconds() // 60)
+        event_rows.append({"e": e, "minutes": minutes if minutes > 0 else None})
+    risk, next_ev = news_risk(db)
+    return _page(request, "macro", user, "macro", macro_rows=macro_rows, asset_rows=asset_rows,
+                 alignment=alignment, events=event_rows, risk=risk, next_ev=next_ev)
+
+
+# --- AI Council ------------------------------------------------------------
+
+
+@router.get("/council")
+def council(request: Request, db: Session = Depends(get_db), user: User = Depends(current_user)):
+    signals = (
+        db.query(Signal).filter(Signal.council_votes.isnot(None))
+        .order_by(Signal.created_at.desc()).limit(30).all()
+    )
+    # Per-member approval aggregate when the brain sends member breakdowns.
+    member_stats: dict[str, dict] = defaultdict(lambda: {"votes": 0, "approve": 0})
+    for s in signals:
+        for name, vote in (s.council_votes.get("members") or {}).items():
+            member_stats[name]["votes"] += 1
+            if str(vote).lower() in ("approve", "buy", "sell", "yes", "true"):
+                member_stats[name]["approve"] += 1
+    from app.models.platform import SystemSetting
+
+    ai_settings = {
+        row.key: row.value
+        for row in db.query(SystemSetting).filter(SystemSetting.key.like("ai_%")).all()
+    }
+    approved = sum(1 for s in signals if s.status in ("approved", "executed"))
+    return _page(request, "council", user, "council", signals=signals,
+                 member_stats=dict(member_stats), ai_settings=ai_settings,
+                 approved=approved, total=len(signals))
+
+
+# --- Signal Performance Lab ------------------------------------------------
+
+
+@router.get("/signal-analytics")
+def signal_analytics(
+    request: Request,
+    symbol: str = "",
+    grade: str = "",
+    direction: str = "",
+    db: Session = Depends(get_db),
+    user: User = Depends(current_user),
+):
+    q = db.query(Signal).filter(Signal.outcome.in_(["win", "loss", "be"]))
+    if symbol:
+        q = q.filter(Signal.symbol == symbol.upper())
+    if grade:
+        q = q.filter(Signal.grade == grade)
+    if direction:
+        q = q.filter(Signal.direction == direction.upper())
+    decided = q.all()
+
+    def bucket(key_fn):
+        groups: dict[str, dict] = defaultdict(lambda: {"total": 0, "wins": 0, "rr": []})
+        for s in decided:
+            g = groups[key_fn(s) or "—"]
+            g["total"] += 1
+            if s.outcome == "win":
+                g["wins"] += 1
+            if s.rr:
+                g["rr"].append(s.rr)
+        return {
+            k: {"total": v["total"], "wins": v["wins"],
+                "wr": round(v["wins"] / v["total"] * 100) if v["total"] else 0,
+                "avg_rr": round(sum(v["rr"]) / len(v["rr"]), 2) if v["rr"] else None}
+            for k, v in sorted(groups.items(), key=lambda kv: kv[1]["total"], reverse=True)
+        }
+
+    wins = sum(1 for s in decided if s.outcome == "win")
+    all_symbols = [r[0] for r in db.query(Signal.symbol).distinct().all()]
+    all_grades = [r[0] for r in db.query(Signal.grade).filter(Signal.grade != "").distinct().all()]
+    return _page(request, "signal_analytics", user, "signal_analytics",
+                 total=len(decided), wins=wins,
+                 wr=round(wins / len(decided) * 100) if decided else 0,
+                 by_grade=bucket(lambda s: s.grade), by_symbol=bucket(lambda s: s.symbol),
+                 by_direction=bucket(lambda s: s.direction), by_system=bucket(lambda s: s.system),
+                 symbol=symbol.upper(), grade=grade, direction=direction.upper(),
+                 all_symbols=all_symbols, all_grades=all_grades)
+
+
+# --- Trading Calendar ------------------------------------------------------
+
+
+@router.get("/calendar")
+def trading_calendar(
+    request: Request,
+    month: str = "",
+    day: str = "",
+    db: Session = Depends(get_db),
+    user: User = Depends(current_user),
+):
+    now = utcnow()
+    try:
+        year, mon = (int(x) for x in month.split("-")) if month else (now.year, now.month)
+    except ValueError:
+        year, mon = now.year, now.month
+    start = datetime(year, mon, 1, tzinfo=timezone.utc)
+    days_in_month = monthrange(year, mon)[1]
+    end = start + timedelta(days=days_in_month)
+    trades = (
+        db.query(Trade)
+        .filter(Trade.user_id == user.id, Trade.status == "closed",
+                Trade.close_time >= start, Trade.close_time < end)
+        .all()
+    )
+    daily: dict[int, dict] = defaultdict(lambda: {"pnl": 0.0, "count": 0})
+    for t in trades:
+        ct = t.close_time if t.close_time.tzinfo else t.close_time.replace(tzinfo=timezone.utc)
+        daily[ct.day]["pnl"] += t.net_profit
+        daily[ct.day]["count"] += 1
+    weeks: list[list[dict | None]] = []
+    week: list[dict | None] = [None] * start.weekday()
+    for d in range(1, days_in_month + 1):
+        week.append({"day": d, **daily.get(d, {"pnl": 0.0, "count": 0})})
+        if len(week) == 7:
+            weeks.append(week)
+            week = []
+    if week:
+        weeks.append(week + [None] * (7 - len(week)))
+
+    day_trades = []
+    if day:
+        try:
+            day_n = int(day)
+            day_trades = [t for t in trades
+                          if (t.close_time if t.close_time.tzinfo else t.close_time.replace(tzinfo=timezone.utc)).day == day_n]
+        except ValueError:
+            pass
+    prev_m = (start - timedelta(days=1)).strftime("%Y-%m")
+    next_m = end.strftime("%Y-%m")
+    return _page(request, "calendar", user, "calendar", weeks=weeks, year=year, mon=mon,
+                 month_label=start.strftime("%B %Y"), prev_m=prev_m, next_m=next_m,
+                 month_pnl=round(sum(v["pnl"] for v in daily.values()), 2),
+                 day=day, day_trades=day_trades)
+
+
+# --- Onboarding ------------------------------------------------------------
+
+
+@router.get("/welcome")
+def welcome(request: Request, db: Session = Depends(get_db), user: User = Depends(current_user)):
+    accounts = db.query(MT5Account).filter_by(user_id=user.id).count()
+    tg = db.query(TelegramSettings).filter_by(user_id=user.id).first()
+    bot = db.query(BotSettings).filter_by(user_id=user.id).first()
+    limits = db.query(RiskLimits).filter_by(user_id=user.id).first()
+    online = db.query(MT5Account).filter_by(user_id=user.id).all()
+    steps = [
+        {"n": 1, "title": "Connect MT5", "done": accounts > 0, "href": "/mt5",
+         "desc": "Register your account (investor password) and run the reporter agent on your VPS."},
+        {"n": 2, "title": "Choose markets", "done": True, "href": "/symbols",
+         "desc": "Enable the symbols the bot may trade — GOLD, SILVER, US100 are on by default."},
+        {"n": 3, "title": "Set your risk", "done": limits is not None, "href": "/risk",
+         "desc": "Daily loss limit, max lots, emergency stop. Risk is never widened silently."},
+        {"n": 4, "title": "Connect Telegram", "done": bool(tg and tg.verified), "href": "/telegram",
+         "desc": "Real-time entries, exits, TP/SL and system alerts to your phone."},
+        {"n": 5, "title": "Run demo", "done": any(a.is_online for a in online), "href": "/vps",
+         "desc": "Heartbeats arriving = account online. All accounts stay demo until the journal earns live."},
+        {"n": 6, "title": "Go live", "done": bool(bot and bot.trading_mode == "live"), "href": "/bot",
+         "desc": "Evidence Law: n≥20 minimum, judge nothing before ~100 trades."},
+    ]
+    return _page(request, "welcome", user, "welcome", steps=steps,
+                 done=sum(1 for s in steps if s["done"]))

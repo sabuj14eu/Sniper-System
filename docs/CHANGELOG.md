@@ -1,5 +1,38 @@
 # Changelog
 
+## 1.3.0 — Trader workstation redesign
+
+The trader-facing app is redesigned from a CMS layout into a quantitative
+trading workstation (product philosophy inspired by modern quant platforms;
+no third-party branding/UI/code). All existing modules preserved and
+re-homed; /admin unchanged and separate. No schema changes.
+
+- **New grouped sidebar IA**: Workspace / AI & Quant / Signals / Execution /
+  Portfolio / Account / Settings.
+- **Overview command center** (`/dashboard`): session + macro chips top bar
+  (DXY, US10Y, OIL, VIX, equity), Market Radar table, Brother AI Brain card
+  (overall bias, latest council vote, confidence, main news risk), portfolio,
+  open positions, equity curve, notifications.
+- **Market Radar** (`/radar`) + **Watchlist** (`/watchlist`): all/enabled
+  markets ranked by AI score with trend, regime, council decision, latest
+  signal and zone state. Radar states are zones, never entries.
+- **Asset analysis** (`/asset/{symbol}`): score gauge, regime, council
+  decision, per-member Brother Brain votes, reason + market structure,
+  recent signals, macro context, open positions, symbol-filtered news.
+- **Macro & News** (`/macro`): macro bias grid, macro alignment gauge,
+  economic calendar with countdowns, HIGH/ELEVATED news-risk banner.
+- **AI Council** (`/council`): approval stats, per-member approval rates,
+  recent decisions with reasons; thresholds mirrored from AI settings.
+- **Signal Performance Lab** (`/signal-analytics`): win rate / avg RR
+  breakdowns by grade, symbol, direction and system with filters.
+- **Trading Calendar** (`/calendar`): month P/L grid, per-day drill-down.
+- **Risk Center** (`/risk`): live gauges — daily loss vs limit, drawdown,
+  exposure lots, consecutive losses — plus NORMAL/STOPPED status.
+- **Onboarding** (`/welcome`): 6-step checklist (MT5 → markets → risk →
+  Telegram → demo → live); new users land here until MT5 is connected.
+- Seed: operator executor accounts (52901228 v18, 52834417 v7) registered
+  under the admin user so reporter heartbeats with an admin API key land.
+
 ## Unreleased — Pine v18.9 drop (docs/asset only; no platform code, no schema change)
 
 ## Unreleased — Pine v18.10 correctness release (docs/asset only)

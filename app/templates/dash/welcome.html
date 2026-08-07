@@ -1,0 +1,30 @@
+{% extends "dash/_base.html" %}
+{% block title %}Welcome — {{ app_name }}{% endblock %}
+{% block content %}
+<div class="max-w-2xl mx-auto py-8">
+<h1 class="text-3xl font-extrabold text-white">Welcome to Brother Bot 🎯</h1>
+<p class="text-slate-400 mt-2 mb-8">Six steps to a fully live trading workspace. {{ done }}/6 complete.</p>
+
+<div class="h-2 bg-slate-800 rounded-full overflow-hidden mb-10">
+  <div class="h-full bg-brand transition-all" style="width:{{ (done / 6 * 100)|round|int }}%"></div>
+</div>
+
+<div class="space-y-3">
+  {% for s in steps %}
+  <a href="{{ s.href }}" class="flex items-start gap-4 bg-slate-900 border {{ 'border-emerald-500/40' if s.done else 'border-slate-800' }} rounded-2xl p-5 hover:border-slate-600">
+    <div class="w-9 h-9 shrink-0 rounded-full flex items-center justify-center font-bold
+                {{ 'bg-emerald-500 text-slate-950' if s.done else 'bg-slate-800 text-slate-400' }}">
+      {{ '✓' if s.done else s.n }}</div>
+    <div>
+      <div class="font-bold text-white">{{ s.title }}</div>
+      <p class="text-sm text-slate-400 mt-0.5">{{ s.desc }}</p>
+    </div>
+  </a>
+  {% endfor %}
+</div>
+
+<div class="text-center mt-10">
+  <a href="/dashboard" class="text-sm text-slate-500 hover:text-white">Skip for now → open the workspace</a>
+</div>
+</div>
+{% endblock %}

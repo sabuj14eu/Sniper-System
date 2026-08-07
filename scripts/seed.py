@@ -92,6 +92,19 @@ def main() -> None:
             status="active", last_heartbeat_at=utcnow(),
         ))
 
+    # The operator's real executor accounts live under the admin user, so
+    # reporter agents authenticated with an admin API key can heartbeat them.
+    # (No real credentials seeded — enter the investor password in the UI.)
+    if not db.query(MT5Account).filter_by(user_id=admin.id).first():
+        db.add(MT5Account(
+            user_id=admin.id, account_name="v18 Executor (IC Markets)", broker="IC Markets",
+            server="ICMarkets-Demo", login="52901228", status="active",
+        ))
+        db.add(MT5Account(
+            user_id=admin.id, account_name="v7 Bot (IC Markets)", broker="IC Markets",
+            server="ICMarkets-Demo", login="52834417", status="active",
+        ))
+
     for name, servers in [("IC Markets", ["ICMarkets-Demo", "ICMarkets-Live01"]),
                           ("Pepperstone", ["Pepperstone-Demo", "Pepperstone-Edge"]),
                           ("FTMO", ["FTMO-Demo"])]:

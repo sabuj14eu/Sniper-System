@@ -22,6 +22,7 @@ from app.routers import (
     settings_bot,
     trading,
     webhooks,
+    workspace,
 )
 from app.templating import templates
 
@@ -121,7 +122,7 @@ async def maintenance_gate(request: Request, call_next):
     return await call_next(request)
 
 
-for module in (public, auth, dashboard, accounts, settings_bot, trading,
+for module in (public, auth, dashboard, workspace, accounts, settings_bot, trading,
                billing, account_misc, admin, api_v1, webhooks):
     app.include_router(module.router)
 

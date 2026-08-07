@@ -1,0 +1,16 @@
+{% extends "dash/_base.html" %}
+{% from "_macros.html" import badge %}
+{% block content %}
+<div class="flex items-center justify-between mb-6">
+  <div>
+    <h1 class="text-2xl font-bold text-white">Market Radar</h1>
+    <p class="text-sm text-slate-500">Every tracked market, ranked by AI score. Click a row for full analysis.</p>
+  </div>
+  <div class="flex gap-2 text-xs">
+    {{ badge('SESSION: ' ~ session, 'blue') }}
+    {{ badge('NEWS RISK: ' ~ risk_level, 'red' if risk_level=='HIGH' else 'yellow' if risk_level=='ELEVATED' else 'green') }}
+  </div>
+</div>
+{% include "dash/_radar_table.html" %}
+<p class="text-xs text-slate-600 mt-4">Radar states are zones, never entries — signals still pass the full council before anything executes.</p>
+{% endblock %}

@@ -1,0 +1,27 @@
+{% from "_macros.html" import badge, status_badge %}
+<div class="bg-slate-900 border border-slate-800 rounded-xl overflow-x-auto">
+<table class="data w-full">
+<tr><th>Market</th><th>Trend</th><th>Regime</th><th>Score</th><th>Council</th><th>Risk</th><th>Latest signal</th><th>State</th></tr>
+{% for r in rows %}
+<tr class="cursor-pointer" onclick="location='/asset/{{ r.symbol }}'">
+  <td class="font-bold text-white">{{ r.symbol }}</td>
+  <td>{% if r.bias %}{{ badge(r.bias.trend|upper, 'green' if r.bias.trend=='bullish' else 'red' if r.bias.trend=='bearish' else 'slate') }}{% else %}—{% endif %}</td>
+  <td class="text-xs">{{ r.regime }}</td>
+  <td>{% if r.score is not none %}
+    <div class="flex items-center gap-2"><div class="w-16 h-1.5 bg-slate-800 rounded-full overflow-hidden">
+      <div class="h-full {{ 'bg-emerald-500' if r.score>=70 else 'bg-amber-500' if r.score>=50 else 'bg-slate-600' }}" style="width:{{ r.score }}%"></div></div>
+      <span class="font-semibold">{{ r.score }}</span></div>
+    {% else %}—{% endif %}</td>
+  <td class="text-xs">{{ r.bias.council_decision if r.bias else '—' }}</td>
+  <td>{{ badge(r.bias.risk_level, 'red' if r.bias.risk_level=='high' else 'yellow' if r.bias.risk_level=='medium' else 'slate') if r.bias else '—' }}</td>
+  <td class="text-xs">{% if r.signal %}
+    <span class="{{ 'text-emerald-400' if r.signal.direction=='BUY' else 'text-rose-400' }}">{{ r.signal.direction }}</span>
+    {{ r.signal.created_at.strftime('%m-%d %H:%M') }} {{ status_badge(r.signal.status) }}
+    {% else %}—{% endif %}</td>
+  <td>{{ badge(r.state, 'green' if 'BUY' in r.state else 'red' if 'SELL' in r.state else 'slate') }}</td>
+</tr>
+{% else %}
+<tr><td colspan="8" class="text-center text-slate-500 py-8">No market data yet — the brain hasn't posted bias updates.</td></tr>
+{% endfor %}
+</table>
+</div>

@@ -1,6 +1,28 @@
 {% extends "dash/_base.html" %}
+{% from "_macros.html" import badge %}
 {% block content %}
-<h1 class="text-2xl font-bold text-white mb-6">Risk Manager</h1>
+<div class="flex items-center justify-between mb-6">
+  <h1 class="text-2xl font-bold text-white">Risk Center</h1>
+  {{ badge('🛑 STOPPED' if r.emergency_stop else '🟢 NORMAL', 'red' if r.emergency_stop else 'green') }}
+</div>
+
+{% macro gauge(label, value, limit, unit, display) -%}
+{% set pct = ((value / limit * 100) if limit else 0)|round|int %}
+<div class="bg-slate-900 border border-slate-800 rounded-xl p-4">
+  <div class="flex justify-between text-xs uppercase text-slate-500 mb-2">
+    <span>{{ label }}</span><span>{{ display }} / {{ limit }}{{ unit }}</span></div>
+  <div class="h-2 bg-slate-800 rounded-full overflow-hidden">
+    <div class="h-full {{ 'bg-rose-500' if pct >= 80 else 'bg-amber-500' if pct >= 50 else 'bg-emerald-500' }}"
+         style="width:{{ [pct, 100]|min }}%"></div></div>
+</div>
+{%- endmacro %}
+
+<div class="grid grid-cols-2 md:grid-cols-4 gap-3 mb-6">
+  {{ gauge('Daily loss', g.day_loss_pct, r.daily_loss_limit, '%', g.day_loss_pct ~ '%') }}
+  {{ gauge('Drawdown', g.drawdown, r.monthly_loss_limit, '%', g.drawdown ~ '%') }}
+  {{ gauge('Exposure', g.exposure_lots, r.max_lots, ' lots', g.exposure_lots) }}
+  {{ gauge('Consecutive losses', g.streak, r.max_consecutive_losses, '', g.streak) }}
+</div>
 
 {% if r.emergency_stop %}
 <div class="bg-rose-500/10 border border-rose-500/50 rounded-2xl p-6 mb-6 flex items-center justify-between">

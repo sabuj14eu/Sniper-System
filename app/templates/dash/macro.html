@@ -1,0 +1,74 @@
+{% extends "dash/_base.html" %}
+{% from "_macros.html" import badge %}
+{% block content %}
+<h1 class="text-2xl font-bold text-white mb-1">Macro & News</h1>
+<p class="text-sm text-slate-500 mb-6">The macro context the council weighs on every signal.</p>
+
+{% if risk == 'HIGH' %}
+<div class="bg-rose-500/10 border border-rose-500/50 rounded-xl p-4 mb-6 flex items-center justify-between">
+  <div class="text-rose-300 font-bold">🚨 HIGH NEWS RISK — {{ next_ev.title }} at {{ next_ev.event_time.strftime('%H:%M') }} UTC</div>
+  <div class="text-xs text-rose-400">News filter pauses new entries around high-impact events.</div>
+</div>
+{% elif risk == 'ELEVATED' %}
+<div class="bg-amber-500/10 border border-amber-500/40 rounded-xl p-4 mb-6 text-amber-300 text-sm">
+  ⚠️ Elevated news risk: {{ next_ev.title }} at {{ next_ev.event_time.strftime('%H:%M') }} UTC.</div>
+{% endif %}
+
+<div class="grid md:grid-cols-4 gap-3 mb-6">
+  {% for b in macro_rows %}
+  <div class="bg-slate-900 border border-slate-800 rounded-xl p-4">
+    <div class="text-xs uppercase text-slate-500">{{ b.symbol }}</div>
+    <div class="mt-2 flex items-center justify-between">
+      {{ badge(b.trend|upper, 'green' if b.trend=='bullish' else 'red' if b.trend=='bearish' else 'slate') }}
+      <span class="text-sm text-slate-500">{{ b.confidence|round|int }}%</span>
+    </div>
+  </div>
+  {% else %}
+  <div class="md:col-span-4 bg-slate-900 border border-dashed border-slate-700 rounded-xl p-6 text-slate-500 text-sm">
+    No macro feed yet — the brain posts DXY/US10Y/OIL/VIX bias to <code>/webhooks/brain/bias</code>.</div>
+  {% endfor %}
+</div>
+
+<div class="bg-slate-900 border border-slate-800 rounded-xl p-4 mb-8 flex items-center gap-4">
+  <div class="text-sm text-slate-400">Macro alignment</div>
+  <div class="flex-1 h-2 bg-slate-800 rounded-full overflow-hidden">
+    <div class="h-full {{ 'bg-emerald-500' if alignment>=70 else 'bg-amber-500' if alignment>=40 else 'bg-slate-600' }}" style="width:{{ alignment }}%"></div>
+  </div>
+  <div class="font-bold text-white">{{ alignment }}%</div>
+</div>
+
+<div class="grid lg:grid-cols-2 gap-6">
+<div>
+  <h3 class="font-semibold text-white mb-3">Asset bias</h3>
+  <div class="bg-slate-900 border border-slate-800 rounded-xl divide-y divide-slate-800">
+    {% for b in asset_rows %}
+    <a href="/asset/{{ b.symbol }}" class="flex items-center justify-between p-3 hover:bg-slate-800/50">
+      <span class="font-semibold">{{ b.symbol }}</span>
+      <span class="flex items-center gap-3">
+        {{ badge(b.trend|upper, 'green' if b.trend=='bullish' else 'red' if b.trend=='bearish' else 'slate') }}
+        <span class="text-sm text-slate-500 w-10 text-right">{{ b.confidence|round|int }}%</span>
+      </span>
+    </a>
+    {% else %}<div class="p-4 text-slate-500 text-sm">No bias data yet.</div>{% endfor %}
+  </div>
+</div>
+<div>
+  <h3 class="font-semibold text-white mb-3">Economic calendar</h3>
+  <div class="bg-slate-900 border border-slate-800 rounded-xl divide-y divide-slate-800">
+    {% for row in events %}{% set e = row.e %}
+    <div class="p-3">
+      <div class="flex justify-between text-sm">
+        <span class="font-medium">{{ e.title }}</span>
+        {{ badge(e.impact|upper, 'red' if e.impact=='high' else 'yellow' if e.impact=='medium' else 'slate') }}
+      </div>
+      <div class="text-xs text-slate-500 mt-1">
+        {{ e.event_time.strftime('%a %Y-%m-%d %H:%M') }} UTC · {{ e.currency }}
+        {% if e.affected_symbols %} · affects {{ e.affected_symbols|join(', ') }}{% endif %}
+        {% if row.minutes is not none %} · in {{ (row.minutes // 60) ~ 'h ' if row.minutes >= 60 }}{{ row.minutes % 60 }}m{% endif %}
+      </div>
+    </div>
+    {% else %}<div class="p-4 text-slate-500 text-sm">No events loaded — the brain posts to <code>/webhooks/brain/news</code>.</div>{% endfor %}
+  </div>
+</div>
+</div>
+{% endblock %}
