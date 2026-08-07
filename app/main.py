@@ -132,7 +132,10 @@ async def not_found(request: Request, exc):
     if request.url.path.startswith(("/api/", "/webhooks/")):
         from fastapi.responses import JSONResponse
 
-        return JSONResponse({"detail": "Not found"}, status_code=404)
+        # Preserve endpoint error details ("No such MT5 account for this
+        # user"), don't flatten them to a generic "Not found".
+        detail = getattr(exc, "detail", None) or "Not found"
+        return JSONResponse({"detail": detail}, status_code=404)
     return templates.TemplateResponse(request, "public/404.html", {"user": None}, status_code=404)
 
 

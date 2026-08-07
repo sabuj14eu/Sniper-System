@@ -103,3 +103,13 @@ def test_reporter_download_served_by_platform(client):
     r = client.get("/downloads/mt5-reporter.py")
     assert r.status_code == 200
     assert "def report_account" in r.text  # the real agent script, not a page
+
+
+def test_api_404_preserves_detail(user_client):
+    r = user_client.post("/api-access/keys/new", data={"label": "d", "permissions": "write"},
+                         follow_redirects=False)
+    key = r.headers["location"].split("new_key=")[1]
+    r = user_client.post("/api/v1/heartbeat/account", headers={"Authorization": f"Bearer {key}"},
+                         json={"account_login": "00000000", "balance": 1})
+    assert r.status_code == 404
+    assert "No such MT5 account" in r.json()["detail"]
