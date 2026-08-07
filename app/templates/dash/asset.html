@@ -58,13 +58,22 @@
   <div class="bg-slate-900 border border-slate-800 rounded-xl p-5">
     <h3 class="font-semibold text-white mb-3">🧠 Brother Brain — latest decision</h3>
     {% if latest %}
-    <div class="flex items-center gap-3 mb-3">
+    <div class="flex items-center gap-3 mb-3 flex-wrap">
       <span class="text-lg font-bold {{ 'text-emerald-400' if latest.direction=='BUY' else 'text-rose-400' }}">{{ latest.direction }}</span>
       {{ status_badge(latest.status) }}
       <span class="text-sm text-slate-500">council {{ council(latest.council_votes) }}
         {% if latest.confidence %} · confidence {{ latest.confidence|round|int }}%{% endif %}
-        · {{ latest.created_at.strftime('%Y-%m-%d %H:%M') }} UTC</span>
+        · {{ latest.created_at.strftime('%Y-%m-%d %H:%M') }} UTC · age {{ latest.created_at|age }}</span>
     </div>
+    {% set market_dir = 'BUY' if bias and bias.trend == 'bullish' else 'SELL' if bias and bias.trend == 'bearish' else None %}
+    {% if latest.status in ('approved', 'executed') and market_dir != latest.direction %}
+    <div class="bg-amber-500/10 border border-amber-500/40 rounded-lg p-3 mb-3 text-xs text-amber-300">
+      ⚠️ <strong>Decision vs market:</strong> the latest council decision is
+      {{ latest.direction }}, but the current market bias is
+      {{ (bias.trend|upper) if bias else 'unknown' }} — the decision is not necessarily
+      actionable now. Market Truth and Brain Truth are shown separately on purpose.
+    </div>
+    {% endif %}
     {% set members = latest.council_votes.get('members', {}) %}
     {% if members %}
     <div class="grid grid-cols-2 md:grid-cols-3 gap-1 text-sm mb-3">

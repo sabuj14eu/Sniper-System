@@ -76,25 +76,67 @@ def regime_of(bias: MarketBias | None) -> str:
     return f"{'BULL' if bias.trend == 'bullish' else 'BEAR'} TREND"
 
 
-def radar_rows(db: Session, symbols: list[str]) -> list[dict]:
+SIGNAL_FRESH_HOURS = 12  # an approved signal older than this displays as EXPIRED
+
+
+def signal_lifecycle(sig: Signal | None, has_open_position: bool = False) -> str:
+    """Display lifecycle: candidate → approved → active → executed → closed,
+    or rejected / expired. Market Truth and Brain Truth stay separate — this
+    is Brain Truth only."""
+    if sig is None:
+        return ""
+    age_h = (utcnow() - _sig_ts(sig)).total_seconds() / 3600
+    if sig.status == "pending":
+        return "CANDIDATE"
+    if sig.status in ("rejected", "cancelled"):
+        return sig.status.upper()
+    if sig.outcome in ("win", "loss", "be"):
+        return "CLOSED"
+    if sig.status == "executed" or has_open_position:
+        return "EXECUTED"
+    if sig.status == "approved":
+        return "ACTIVE" if age_h < SIGNAL_FRESH_HOURS else "EXPIRED"
+    return sig.status.upper()
+
+
+def _sig_ts(sig: Signal) -> datetime:
+    return sig.created_at if sig.created_at.tzinfo else sig.created_at.replace(tzinfo=timezone.utc)
+
+
+def radar_rows(db: Session, symbols: list[str], user_id: int | None = None) -> list[dict]:
+    """Market Truth (zone from bias), Brain Truth (latest decision + age +
+    lifecycle) and Execution Truth (your open position) — separate columns,
+    never merged. The radar plans; it never shoots."""
     biases = {b.symbol: b for b in db.query(MarketBias).filter(MarketBias.symbol.in_(symbols)).all()}
     latest = latest_signals_by_symbol(db, symbols)
+    open_symbols: set[str] = set()
+    if user_id:
+        open_symbols = {
+            t.symbol for t in db.query(Trade).filter_by(user_id=user_id, status="open").all()
+        }
     rows = []
     for sym in symbols:
         b = biases.get(sym)
         sig = latest.get(sym)
-        state = "WAIT"
+        zone = "WAIT"
         if b and b.trend != "neutral":
-            state = "BUY ZONE" if b.trend == "bullish" else "SELL ZONE"
-        if sig and sig.status == "approved":
-            age_h = (utcnow() - (sig.created_at if sig.created_at.tzinfo else sig.created_at.replace(tzinfo=timezone.utc))).total_seconds() / 3600
-            if age_h < 12:
-                state = f"{sig.direction} ACTIVE"
+            zone = "BUY ZONE" if b.trend == "bullish" else "SELL ZONE"
+        lifecycle = signal_lifecycle(sig, sym in open_symbols)
+        # Honest contradiction flag: fresh approved decision against a
+        # non-matching market zone is exposed, never reconciled away.
+        conflict = bool(
+            sig and lifecycle == "ACTIVE"
+            and ((sig.direction == "BUY" and zone != "BUY ZONE")
+                 or (sig.direction == "SELL" and zone != "SELL ZONE"))
+        )
         rows.append({
             "symbol": sym, "bias": b, "signal": sig,
             "regime": regime_of(b),
             "score": round(b.confidence) if b else None,
-            "state": state,
+            "zone": zone,
+            "lifecycle": lifecycle,
+            "conflict": conflict,
+            "position": "OPEN" if sym in open_symbols else "",
         })
     rows.sort(key=lambda r: r["score"] or 0, reverse=True)
     return rows
@@ -127,7 +169,7 @@ def news_risk(db: Session) -> tuple[str, EconomicEvent | None]:
 def radar(request: Request, db: Session = Depends(get_db), user: User = Depends(current_user)):
     symbols = [b.symbol for b in db.query(MarketBias).all()] or ["GOLD", "SILVER", "US100", "EURUSD"]
     tradeable = [s for s in symbols if s not in MACRO_SYMBOLS]
-    return _page(request, "radar", user, "radar", rows=radar_rows(db, tradeable),
+    return _page(request, "radar", user, "radar", rows=radar_rows(db, tradeable, user.id),
                  session=current_session(), risk_level=news_risk(db)[0])
 
 
@@ -137,7 +179,7 @@ def radar(request: Request, db: Session = Depends(get_db), user: User = Depends(
 @router.get("/watchlist")
 def watchlist(request: Request, db: Session = Depends(get_db), user: User = Depends(current_user)):
     enabled = [s.symbol for s in db.query(SymbolSetting).filter_by(user_id=user.id, enabled=True).all()]
-    return _page(request, "watchlist", user, "watchlist", rows=radar_rows(db, enabled),
+    return _page(request, "watchlist", user, "watchlist", rows=radar_rows(db, enabled, user.id),
                  session=current_session())
 
 

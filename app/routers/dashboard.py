@@ -22,13 +22,24 @@ BIAS_SYMBOLS = ["GOLD", "SILVER", "US100", "EURUSD", "BTC", "ETH", "DXY", "OIL"]
 
 
 @router.get("/dashboard")
-def dashboard(request: Request, db: Session = Depends(get_db), user: User = Depends(current_user)):
+def dashboard(request: Request, account: int = 0, db: Session = Depends(get_db),
+              user: User = Depends(current_user)):
     from app.models.platform import TelegramSettings
 
-    report = analytics.full_report(db, user.id)
-    portfolio = analytics.portfolio_totals(db, user.id)
-    open_trades = db.query(Trade).filter_by(user_id=user.id, status="open").order_by(Trade.open_time.desc()).all()
-    pending_orders = db.query(Trade).filter_by(user_id=user.id, status="pending").all()
+    # Account selector: 0 = all accounts, else a specific MT5 account.
+    account_id = None
+    if account:
+        owned = db.get(MT5Account, account)
+        if owned and owned.user_id == user.id:
+            account_id = owned.id
+
+    report = analytics.full_report(db, user.id, account_id)
+    portfolio = analytics.portfolio_totals(db, user.id, account_id)
+    trades_q = db.query(Trade).filter_by(user_id=user.id)
+    if account_id:
+        trades_q = trades_q.filter_by(account_id=account_id)
+    open_trades = trades_q.filter_by(status="open").order_by(Trade.open_time.desc()).all()
+    pending_orders = trades_q.filter_by(status="pending").all()
     signals = db.query(Signal).order_by(Signal.created_at.desc()).limit(8).all()
     biases = {b.symbol: b for b in db.query(MarketBias).all()}
     news = (
@@ -51,7 +62,7 @@ def dashboard(request: Request, db: Session = Depends(get_db), user: User = Depe
     from app.routers.workspace import MACRO_SYMBOLS, current_session, news_risk, radar_rows
 
     tracked = [b.symbol for b in db.query(MarketBias).all()]
-    radar = radar_rows(db, [s for s in tracked if s not in MACRO_SYMBOLS])[:6]
+    radar = radar_rows(db, [s for s in tracked if s not in MACRO_SYMBOLS], user.id)[:6]
     macro_chips = {b.symbol: b for b in db.query(MarketBias).filter(MarketBias.symbol.in_(MACRO_SYMBOLS)).all()}
     directional = [b for b in db.query(MarketBias).all() if b.trend != "neutral"]
     bulls = sum(1 for b in directional if b.trend == "bullish")
@@ -68,6 +79,16 @@ def dashboard(request: Request, db: Session = Depends(get_db), user: User = Depe
         recent_approved[0] if recent_approved else None,
     )
     risk_level, next_ev = news_risk(db)
+
+    # Data freshness — the dashboard must say how old its truths are.
+    from sqlalchemy import func
+
+    last_heartbeat = db.query(func.max(MT5Account.last_heartbeat_at)).filter(
+        MT5Account.user_id == user.id).scalar()
+    last_bias = db.query(func.max(MarketBias.updated_at)).scalar()
+    bulls = sum(1 for b in directional if b.trend == "bullish")
+    bears = sum(1 for b in directional if b.trend == "bearish")
+    neutrals = db.query(MarketBias).filter_by(trend="neutral").count()
 
     return templates.TemplateResponse(
         request,
@@ -98,6 +119,12 @@ def dashboard(request: Request, db: Session = Depends(get_db), user: User = Depe
             "risk_level": risk_level,
             "next_ev": next_ev,
             "session_name": current_session(),
+            "account_id": account_id,
+            "last_heartbeat": last_heartbeat,
+            "last_bias": last_bias,
+            "bulls": bulls,
+            "bears": bears,
+            "neutrals": neutrals,
         },
     )
 

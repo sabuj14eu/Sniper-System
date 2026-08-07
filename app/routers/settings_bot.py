@@ -139,10 +139,12 @@ def risk_page(request: Request, db: Session = Depends(get_db), user: User = Depe
         else:
             break
     all_closed = analytics.closed_trades(db, user.id)
+    baseline = round(balance - sum(t.net_profit for t in all_closed), 2) if balance > 0 else 0.0
+    dd = analytics.current_drawdown(all_closed, baseline)
     gauges = {
         "day_loss_pct": day_loss_pct,
         "day_pnl": round(day_pnl, 2),
-        "drawdown": analytics.max_drawdown(all_closed),
+        "drawdown": dd[0] if dd else 0.0,
         "exposure_lots": round(sum(t.lots for t in db.query(Trade).filter_by(user_id=user.id, status="open").all()), 2),
         "streak": streak,
     }

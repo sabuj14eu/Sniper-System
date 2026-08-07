@@ -19,9 +19,11 @@ def test_asset_page(user_client):
     assert user_client.get("/asset/NOPESYMBOL").status_code == 404
 
 
-def test_overview_has_radar_and_brain(user_client):
+def test_overview_has_radar_and_four_truths(user_client):
     r = user_client.get("/dashboard")
-    assert "Market Radar" in r.text and "Brother AI Brain" in r.text
+    assert "Market Radar" in r.text
+    for truth in ("Market truth", "Brain truth", "Execution truth", "Account truth"):
+        assert truth in r.text
 
 
 def test_signal_analytics_filters(user_client):

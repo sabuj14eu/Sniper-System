@@ -15,13 +15,14 @@ def _aware(dt: datetime) -> datetime:
     return dt if dt.tzinfo else dt.replace(tzinfo=timezone.utc)
 
 
-def closed_trades(db: Session, user_id: int) -> list[Trade]:
-    return (
-        db.query(Trade)
-        .filter(Trade.user_id == user_id, Trade.status == "closed")
-        .order_by(Trade.close_time.asc())
-        .all()
-    )
+MIN_SAMPLE = 20  # Evidence Law: n<20 is luck
+
+
+def closed_trades(db: Session, user_id: int, account_id: int | None = None) -> list[Trade]:
+    q = db.query(Trade).filter(Trade.user_id == user_id, Trade.status == "closed")
+    if account_id:
+        q = q.filter(Trade.account_id == account_id)
+    return q.order_by(Trade.close_time.asc()).all()
 
 
 def core_stats(trades: list[Trade]) -> dict:
@@ -54,14 +55,29 @@ def equity_curve(trades: list[Trade], starting_balance: float = 0.0) -> list[dic
     return points
 
 
-def max_drawdown(trades: list[Trade], starting_balance: float = 0.0) -> float:
+def max_drawdown(trades: list[Trade], starting_balance: float) -> float | None:
+    """Peak-to-trough drawdown as % of the *account* equity curve.
+    Requires a real balance baseline — with none (no heartbeats yet), the
+    honest answer is None, never a %-of-P/L number that reads like ruin."""
+    if starting_balance <= 0:
+        return None
     peak, bal, mdd = starting_balance, starting_balance, 0.0
     for t in trades:
         bal += t.net_profit
         peak = max(peak, bal)
-        if peak > 0:
-            mdd = max(mdd, (peak - bal) / peak * 100)
+        mdd = max(mdd, (peak - bal) / peak * 100)
     return round(mdd, 2)
+
+
+def current_drawdown(trades: list[Trade], starting_balance: float) -> tuple[float, float] | None:
+    """(current DD % from peak, account peak) on the same baseline."""
+    if starting_balance <= 0:
+        return None
+    peak, bal = starting_balance, starting_balance
+    for t in trades:
+        bal += t.net_profit
+        peak = max(peak, bal)
+    return round((peak - bal) / peak * 100, 2), round(peak, 2)
 
 
 def profit_in_window(trades: list[Trade], days: int) -> float:
@@ -92,8 +108,11 @@ def consecutive_losses(trades: list[Trade]) -> int:
     return worst
 
 
-def portfolio_totals(db: Session, user_id: int) -> dict:
-    accounts = db.query(MT5Account).filter_by(user_id=user_id).all()
+def portfolio_totals(db: Session, user_id: int, account_id: int | None = None) -> dict:
+    q = db.query(MT5Account).filter_by(user_id=user_id)
+    if account_id:
+        q = q.filter_by(id=account_id)
+    accounts = q.all()
     return {
         "balance": round(sum(a.balance for a in accounts), 2),
         "equity": round(sum(a.equity for a in accounts), 2),
@@ -104,20 +123,31 @@ def portfolio_totals(db: Session, user_id: int) -> dict:
     }
 
 
-def full_report(db: Session, user_id: int) -> dict:
-    trades = closed_trades(db, user_id)
+def full_report(db: Session, user_id: int, account_id: int | None = None) -> dict:
+    trades = closed_trades(db, user_id, account_id)
     stats = core_stats(trades)
     by_symbol = bucket_profit(trades, lambda t: t.symbol)
     by_session = bucket_profit(trades, lambda t: t.session or "unknown")
     by_weekday = bucket_profit(trades, lambda t: _aware(t.close_time).strftime("%A") if t.close_time else "?")
+
+    # Account-truth baseline: today's balance minus recorded net P/L gives the
+    # equity-curve starting point, so drawdown is % of ACCOUNT, not % of P/L.
+    balance_now = portfolio_totals(db, user_id, account_id)["balance"]
+    baseline = round(balance_now - stats["total_profit"], 2) if balance_now > 0 else 0.0
+    dd = current_drawdown(trades, baseline)
     return {
         **stats,
+        "low_sample": stats["count"] < MIN_SAMPLE,
+        "min_sample": MIN_SAMPLE,
         "today_profit": profit_in_window(trades, 1),
         "weekly_profit": profit_in_window(trades, 7),
         "monthly_profit": profit_in_window(trades, 30),
-        "max_drawdown": max_drawdown(trades),
+        "baseline": baseline,
+        "max_drawdown": max_drawdown(trades, baseline),
+        "current_dd": dd[0] if dd else None,
+        "account_peak": dd[1] if dd else None,
         "consecutive_losses": consecutive_losses(trades),
-        "equity_curve": equity_curve(trades),
+        "equity_curve": equity_curve(trades, baseline),
         "monthly_returns": monthly_returns(trades),
         "by_symbol": by_symbol,
         "by_session": by_session,

@@ -17,3 +17,24 @@ def fmt_money(value, currency: str = "$") -> str:
 
 
 templates.env.filters["money"] = fmt_money
+
+
+def fmt_age(dt) -> str:
+    """Humanized age of a timestamp: 42s, 4m, 3h, 21d."""
+    from datetime import datetime, timezone
+
+    if dt is None:
+        return "—"
+    if dt.tzinfo is None:
+        dt = dt.replace(tzinfo=timezone.utc)
+    seconds = int((datetime.now(timezone.utc) - dt).total_seconds())
+    if seconds < 60:
+        return f"{seconds}s"
+    if seconds < 3600:
+        return f"{seconds // 60}m"
+    if seconds < 86400:
+        return f"{seconds // 3600}h"
+    return f"{seconds // 86400}d"
+
+
+templates.env.filters["age"] = fmt_age

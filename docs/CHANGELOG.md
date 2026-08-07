@@ -1,5 +1,39 @@
 # Changelog
 
+## 1.5.1 — Truth & Dashboard Integrity
+
+Every dashboard number is now audited against its source of truth, and the
+four truths (Market / Brain / Execution / Account) are never mixed.
+
+- **Drawdown bug fixed**: DD was computed on the cumulative-P/L curve from a
+  zero baseline, so a $10 swing on an $11.6k account displayed as 89% —
+  drawdown is now % of *account equity* (baseline = balance − recorded P/L).
+  With no heartbeat baseline the honest answer is N/A, never a scary number.
+  Current DD (with account peak) and historical Max DD shown separately.
+- **Sample-size honesty**: win rate flags LOW SAMPLE below n=20 (Evidence
+  Law); profit factor / expectancy / avg RR show "N/A — need ≥20 trades"
+  instead of misleading blanks or ∞.
+- **Realized vs floating**: "Today (realized)" + floating + total shown
+  explicitly; weekly/monthly labeled realized.
+- **Four-truths header** on Overview: Market truth (bull/neutral/bear counts
+  + bias data age), Brain truth (latest decision + council + age +
+  CURRENT/HISTORICAL), Execution truth (positions, MT5 online, latency,
+  heartbeat age), Account truth (equity, realized, floating, current DD).
+- **Radar redesign**: Zone (market state) / Decision (signal lifecycle) /
+  Age / Position are separate columns — the radar plans, never shoots. A ⚠
+  marks fresh decisions that conflict with the current zone (exposed, not
+  reconciled). Bias rows show data age.
+- **Signal lifecycle**: CANDIDATE → ACTIVE → EXECUTED → CLOSED, or
+  REJECTED / EXPIRED (approved >12h without execution displays as expired).
+- **Decision-vs-market banner** on asset pages when the latest council
+  decision doesn't match the current bias.
+- **Account selector** on Overview: per-account or all-accounts view of
+  portfolio, stats, and trades.
+- **Data freshness**: bias age, heartbeat age, and CURRENT/HISTORICAL badges
+  throughout. Timestamps labeled UTC.
+
+No schema changes.
+
 ## 1.4.0 — Milestone 2: brain data integration
 
 The data layer under the workstation shell. One-way remains constitutional:
