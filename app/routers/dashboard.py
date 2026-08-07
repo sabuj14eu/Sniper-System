@@ -57,9 +57,15 @@ def dashboard(request: Request, db: Session = Depends(get_db), user: User = Depe
     bulls = sum(1 for b in directional if b.trend == "bullish")
     overall_bias = "BULLISH" if bulls > len(directional) / 2 else ("BEARISH" if directional else "NEUTRAL")
     brain_conf = round(sum(b.confidence for b in directional) / len(directional)) if directional else 0
-    latest_approved = (
+    # Prefer the latest approved signal with a real council vote (v18);
+    # v7 signals carry gates, not council votes.
+    recent_approved = (
         db.query(Signal).filter(Signal.status.in_(["approved", "executed"]))
-        .order_by(Signal.created_at.desc()).first()
+        .order_by(Signal.created_at.desc()).limit(10).all()
+    )
+    latest_approved = next(
+        (s for s in recent_approved if (s.council_votes or {}).get("total")),
+        recent_approved[0] if recent_approved else None,
     )
     risk_level, next_ev = news_risk(db)
 

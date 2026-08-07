@@ -1,5 +1,5 @@
 {% extends "dash/_base.html" %}
-{% from "_macros.html" import badge, status_badge, pnl %}
+{% from "_macros.html" import badge, status_badge, pnl, council %}
 {% block title %}{{ symbol }} — {{ app_name }}{% endblock %}
 {% block content %}
 <a href="/radar" class="text-sm text-brand">← Market Radar</a>
@@ -61,7 +61,7 @@
     <div class="flex items-center gap-3 mb-3">
       <span class="text-lg font-bold {{ 'text-emerald-400' if latest.direction=='BUY' else 'text-rose-400' }}">{{ latest.direction }}</span>
       {{ status_badge(latest.status) }}
-      <span class="text-sm text-slate-500">council {{ latest.council_votes.get('approve','?') }}/{{ latest.council_votes.get('total','?') }}
+      <span class="text-sm text-slate-500">council {{ council(latest.council_votes) }}
         {% if latest.confidence %} · confidence {{ latest.confidence|round|int }}%{% endif %}
         · {{ latest.created_at.strftime('%Y-%m-%d %H:%M') }} UTC</span>
     </div>
@@ -95,7 +95,7 @@
       <td class="{{ 'text-emerald-400' if s.direction=='BUY' else 'text-rose-400' }}">{{ s.direction }}</td>
       <td>{{ s.entry or '—' }}</td><td>{{ s.sl or '—' }}</td><td>{{ s.tp1 or '—' }}</td>
       <td>{{ s.rr or '—' }}</td><td>{{ s.grade or '—' }}</td>
-      <td>{{ s.council_votes.get('approve','—') }}/{{ s.council_votes.get('total','—') }}</td>
+      <td>{{ council(s.council_votes) }}</td>
       <td>{{ status_badge(s.status) }}</td><td>{{ status_badge(s.outcome) if s.outcome else '—' }}</td>
     </tr>
     {% endfor %}

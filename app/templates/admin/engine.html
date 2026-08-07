@@ -1,5 +1,5 @@
 {% extends "admin/_base.html" %}
-{% from "_macros.html" import stat, status_badge %}
+{% from "_macros.html" import stat, status_badge, council %}
 {% block content %}
 <h1 class="text-2xl font-bold text-white mb-1">Trading Engine Monitor</h1>
 <p class="text-sm text-slate-500 mb-6">Read-only mirror of the v18 brain pipeline. This platform never dispatches — it observes.</p>
@@ -34,7 +34,7 @@
   {% for s in recent %}
   <tr><td>{{ s.created_at.strftime('%m-%d %H:%M') }}</td><td class="font-semibold">{{ s.symbol }}</td>
     <td class="{{ 'text-emerald-400' if s.direction=='BUY' else 'text-rose-400' }}">{{ s.direction }}</td>
-    <td>{{ s.council_votes.get('approve','—') }}/{{ s.council_votes.get('total','—') }}</td>
+    <td>{{ council(s.council_votes) }}</td>
     <td>{{ status_badge(s.status) }}</td></tr>
   {% endfor %}
   </table>

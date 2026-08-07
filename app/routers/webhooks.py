@@ -74,7 +74,7 @@ async def brain_signal(
     prev_status = None if created else sig.status
 
     sig.system = str(payload.get("system", sig.system or "v18"))
-    sig.symbol = str(payload.get("symbol", sig.symbol or "")).upper()
+    sig.symbol = canonical_symbol(str(payload.get("symbol", sig.symbol or "")))
     sig.tf = str(payload.get("tf", sig.tf or ""))
     sig.direction = str(payload.get("direction", payload.get("signal", sig.direction or ""))).upper()
     sig.entry, sig.sl = num("entry"), num("sl")
@@ -278,7 +278,7 @@ async def brain_bias(request: Request, db: Session = Depends(get_db),
     payload = await request.json()
     items = payload if isinstance(payload, list) else [payload]
     for item in items:
-        symbol = str(item.get("symbol", "")).upper()
+        symbol = canonical_symbol(str(item.get("symbol", "")))
         if not symbol:
             continue
         bias = db.query(MarketBias).filter_by(symbol=symbol).first()

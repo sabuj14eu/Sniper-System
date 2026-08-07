@@ -1,5 +1,5 @@
 {% extends "dash/_base.html" %}
-{% from "_macros.html" import stat, badge, status_badge, pnl %}
+{% from "_macros.html" import stat, badge, status_badge, pnl, council %}
 {% block content %}
 <!-- Top bar: market status strip -->
 <div class="flex items-center justify-between mb-4 flex-wrap gap-3">
@@ -37,7 +37,7 @@
   <div>
     <div class="text-xs uppercase text-slate-500">Latest council</div>
     <div class="text-xl font-bold text-white mt-1">
-      {% if latest_approved %}{{ latest_approved.council_votes.get('approve','?') }}/{{ latest_approved.council_votes.get('total','?') }}
+      {% if latest_approved %}{{ council(latest_approved.council_votes) }}
       <span class="text-sm text-slate-500 font-normal">{{ latest_approved.direction }} {{ latest_approved.symbol }}</span>
       {% else %}—{% endif %}
     </div>
@@ -148,7 +148,7 @@
       <tr class="cursor-pointer" onclick="location='/signals/{{ s.id }}'">
         <td>{{ s.created_at.strftime('%m-%d %H:%M') }}</td><td class="font-semibold">{{ s.symbol }}</td>
         <td class="{{ 'text-emerald-400' if s.direction=='BUY' else 'text-rose-400' }}">{{ s.direction }}</td>
-        <td>{{ s.council_votes.get('approve','—') }}/{{ s.council_votes.get('total','—') }}</td>
+        <td>{{ council(s.council_votes) }}</td>
         <td>{{ (s.confidence|round|int ~ '%') if s.confidence else '—' }}</td>
         <td>{{ status_badge(s.status) }}</td></tr>
       {% else %}<tr><td colspan="6" class="text-center text-slate-500 py-6">No signals yet.</td></tr>{% endfor %}

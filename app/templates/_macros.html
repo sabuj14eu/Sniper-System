@@ -21,6 +21,11 @@
 {{ badge(status or '—', tones.get(status, 'slate')) }}
 {%- endmacro %}
 
+{% macro council(votes) -%}
+{#- v18 sends council votes; v7 signals have gates instead — show — not 0/0 -#}
+{%- if votes and votes.get('total') -%}{{ votes.get('approve', '?') }}/{{ votes.get('total') }}{%- else -%}—{%- endif -%}
+{%- endmacro %}
+
 {% macro pnl(value) -%}
 <span class="{{ 'text-emerald-400' if value > 0 else 'text-rose-400' if value < 0 else 'text-slate-400' }}">
 {{ '%+.2f'|format(value) }}</span>
