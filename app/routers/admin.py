@@ -450,6 +450,53 @@ def compliance_page(request: Request, db: Session = Depends(get_db), user: User 
                  legal_posts=legal_posts)
 
 
+# --- data health -----------------------------------------------------------
+
+TF_MINUTES = {"1m": 1, "5m": 5, "15m": 15, "30m": 30, "1h": 60, "4h": 240, "1d": 1440}
+
+
+@router.get("/data")
+def data_health(request: Request, db: Session = Depends(get_db), user: User = Depends(admin_user)):
+    """Feed health: candle freshness per symbol/tf, decision + webhook ingest
+    ages. Iron Rule 5 applied to data: stale rows, not green endpoints, are
+    the truth."""
+    from app.models.trading import Candle, DecisionEvent
+
+    now = utcnow()
+
+    def age_minutes(ts):
+        if ts is None:
+            return None
+        if ts.tzinfo is None:
+            from datetime import timezone as _tz
+            ts = ts.replace(tzinfo=_tz.utc)
+        return int((now - ts).total_seconds() // 60)
+
+    feeds = []
+    for symbol, tf in db.query(Candle.symbol, Candle.tf).distinct().all():
+        last_ts, count = (
+            db.query(func.max(Candle.ts), func.count()).filter_by(symbol=symbol, tf=tf).first()
+        )
+        age = age_minutes(last_ts)
+        expected = TF_MINUTES.get(tf, 60)
+        # Stale = older than 3 bars (weekends will show stale — that's honest).
+        status = "ok" if age is not None and age <= expected * 3 else "stale"
+        feeds.append({"symbol": symbol, "tf": tf, "count": count, "age": age, "status": status})
+    feeds.sort(key=lambda f: (f["symbol"], TF_MINUTES.get(f["tf"], 999)))
+
+    last_signal = db.query(func.max(Signal.created_at)).scalar()
+    last_decision_v7 = db.query(func.max(DecisionEvent.created_at)).filter(DecisionEvent.system == "v7").scalar()
+    last_decision_v18 = db.query(func.max(DecisionEvent.created_at)).filter(DecisionEvent.system == "v18").scalar()
+    last_webhook = db.query(func.max(WebhookLog.created_at)).filter(WebhookLog.source == "brain").scalar()
+    streams = [
+        {"name": "v18 signal mirror", "age": age_minutes(last_signal)},
+        {"name": "v18 decision stream", "age": age_minutes(last_decision_v18)},
+        {"name": "v7 decision stream", "age": age_minutes(last_decision_v7)},
+        {"name": "brain webhook (any)", "age": age_minutes(last_webhook)},
+    ]
+    return _page(request, "data", user, "data", feeds=feeds, streams=streams)
+
+
 # --- super admin -----------------------------------------------------------
 
 

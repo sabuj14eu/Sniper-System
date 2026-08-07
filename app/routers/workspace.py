@@ -11,6 +11,7 @@ from collections import defaultdict
 from datetime import datetime, timedelta, timezone
 
 from fastapi import APIRouter, Depends, HTTPException, Request
+from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from app.database import get_db
@@ -18,6 +19,9 @@ from app.deps import current_user
 from app.models.platform import TelegramSettings
 from app.models.trading import (
     BotSettings,
+    BrainArtifact,
+    Candle,
+    DecisionEvent,
     EconomicEvent,
     MarketBias,
     MT5Account,
@@ -322,6 +326,99 @@ def trading_calendar(
                  month_label=start.strftime("%B %Y"), prev_m=prev_m, next_m=next_m,
                  month_pnl=round(sum(v["pnl"] for v in daily.values()), 2),
                  day=day, day_trades=day_trades)
+
+
+# --- Decision Lab ----------------------------------------------------------
+
+
+@router.get("/decision-lab")
+def decision_lab(
+    request: Request,
+    system: str = "",
+    status: str = "",
+    symbol: str = "",
+    session: str = "",
+    page: int = 1,
+    db: Session = Depends(get_db),
+    user: User = Depends(current_user),
+):
+    q = db.query(DecisionEvent)
+    if system:
+        q = q.filter(DecisionEvent.system == system)
+    if status:
+        q = q.filter(DecisionEvent.status == status)
+    if symbol:
+        q = q.filter(DecisionEvent.symbol == symbol.upper())
+    if session:
+        q = q.filter(DecisionEvent.session == session)
+    total = q.count()
+    rows = q.order_by(DecisionEvent.created_at.desc()).offset((page - 1) * 50).limit(50).all()
+
+    status_counts = dict(
+        db.query(DecisionEvent.status, func.count()).group_by(DecisionEvent.status).all()
+    )
+    negative = ("rejected", "blocked", "filtered", "skipped", "paused")
+    reason_counts = defaultdict(int)
+    for (reason,) in (db.query(DecisionEvent.reason)
+                      .filter(DecisionEvent.status.in_(negative), DecisionEvent.reason != "")
+                      .order_by(DecisionEvent.id.desc()).limit(500).all()):
+        reason_counts[reason[:80]] += 1
+    top_reasons = sorted(reason_counts.items(), key=lambda kv: kv[1], reverse=True)[:8]
+
+    all_symbols = [r[0] for r in db.query(DecisionEvent.symbol).distinct().all()]
+    all_sessions = [r[0] for r in db.query(DecisionEvent.session)
+                    .filter(DecisionEvent.session != "").distinct().all()]
+    return _page(request, "decision_lab", user, "decision_lab", rows=rows, total=total,
+                 page=page, pages=max(1, -(-total // 50)), status_counts=status_counts,
+                 top_reasons=top_reasons, system=system, status=status, symbol=symbol.upper(),
+                 session_f=session, all_symbols=all_symbols, all_sessions=all_sessions)
+
+
+# --- Research artifacts (scorecards / backtests from the brain) -------------
+
+
+@router.get("/research")
+def research(request: Request, kind: str = "", db: Session = Depends(get_db),
+             user: User = Depends(current_user)):
+    q = db.query(BrainArtifact)
+    if kind:
+        q = q.filter_by(kind=kind)
+    artifacts = q.order_by(BrainArtifact.created_at.desc()).limit(50).all()
+    kinds = [r[0] for r in db.query(BrainArtifact.kind).distinct().all()]
+    return _page(request, "research", user, "research", artifacts=artifacts, kinds=kinds, kind=kind)
+
+
+@router.get("/research/{artifact_id}")
+def research_detail(artifact_id: int, request: Request, db: Session = Depends(get_db),
+                    user: User = Depends(current_user)):
+    import json
+
+    artifact = db.get(BrainArtifact, artifact_id)
+    if artifact is None:
+        raise HTTPException(404)
+    return _page(request, "research_detail", user, "research", a=artifact,
+                 pretty=json.dumps(artifact.payload, indent=2))
+
+
+# --- Candle data (real ingested market data only) ---------------------------
+
+
+@router.get("/asset/{symbol}/candles.json")
+def asset_candles(symbol: str, tf: str = "15m", limit: int = 120,
+                  db: Session = Depends(get_db), user: User = Depends(current_user)):
+    rows = (
+        db.query(Candle).filter_by(symbol=symbol.upper(), tf=tf)
+        .order_by(Candle.ts.desc()).limit(min(limit, 500)).all()
+    )
+    rows.reverse()
+    return {
+        "symbol": symbol.upper(), "tf": tf,
+        "candles": [
+            {"t": int((c.ts if c.ts.tzinfo else c.ts.replace(tzinfo=timezone.utc)).timestamp() * 1000),
+             "o": c.open, "h": c.high, "l": c.low, "c": c.close, "v": c.volume}
+            for c in rows
+        ],
+    }
 
 
 # --- Onboarding ------------------------------------------------------------

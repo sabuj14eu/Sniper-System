@@ -1,0 +1,92 @@
+{% extends "dash/_base.html" %}
+{% from "_macros.html" import badge, pagination, stat %}
+{% block content %}
+<h1 class="text-2xl font-bold text-white mb-1">Decision Lab</h1>
+<p class="text-sm text-slate-500 mb-6">Every decision from both systems — including rejections and blocks.
+  This page answers: <em>"why didn't Brother Bot trade here?"</em></p>
+
+<div class="grid grid-cols-2 md:grid-cols-5 gap-3 mb-6">
+  {{ stat('Approved / accepted', (status_counts.get('approved',0) + status_counts.get('accepted',0) + status_counts.get('executed',0)), tone='good') }}
+  {{ stat('Rejected', status_counts.get('rejected', 0)) }}
+  {{ stat('Blocked', status_counts.get('blocked', 0)) }}
+  {{ stat('Filtered', status_counts.get('filtered', 0)) }}
+  {{ stat('Skipped / paused', status_counts.get('skipped',0) + status_counts.get('paused',0)) }}
+</div>
+
+{% if top_reasons %}
+<div class="bg-slate-900 border border-slate-800 rounded-xl p-4 mb-6">
+  <h3 class="font-semibold text-white mb-2 text-sm">Top rejection reasons (last 500 negative decisions)</h3>
+  <div class="grid md:grid-cols-2 gap-x-6 text-sm">
+    {% for reason, n in top_reasons %}
+    <div class="flex justify-between border-b border-slate-800 py-1">
+      <span class="text-slate-300 truncate pr-3">{{ reason }}</span>
+      <span class="text-slate-500">{{ n }}</span></div>
+    {% endfor %}
+  </div>
+</div>
+{% endif %}
+
+<form class="flex gap-2 mb-4 text-sm flex-wrap">
+  <select name="system" class="bg-slate-800 border border-slate-700 rounded-lg px-3 py-1.5">
+    <option value="">v18 + v7</option>
+    <option value="v18" {{ 'selected' if system=='v18' }}>v18 only</option>
+    <option value="v7" {{ 'selected' if system=='v7' }}>v7 only</option>
+  </select>
+  <select name="status" class="bg-slate-800 border border-slate-700 rounded-lg px-3 py-1.5">
+    <option value="">All statuses</option>
+    {% for st in ['approved','accepted','executed','rejected','blocked','filtered','skipped','paused','cancelled'] %}
+    <option value="{{ st }}" {{ 'selected' if status==st }}>{{ st|title }}</option>{% endfor %}
+  </select>
+  <select name="symbol" class="bg-slate-800 border border-slate-700 rounded-lg px-3 py-1.5">
+    <option value="">All symbols</option>
+    {% for s in all_symbols %}<option value="{{ s }}" {{ 'selected' if symbol==s }}>{{ s }}</option>{% endfor %}
+  </select>
+  {% if all_sessions %}
+  <select name="session" class="bg-slate-800 border border-slate-700 rounded-lg px-3 py-1.5">
+    <option value="">All sessions</option>
+    {% for s in all_sessions %}<option value="{{ s }}" {{ 'selected' if session_f==s }}>{{ s|title }}</option>{% endfor %}
+  </select>
+  {% endif %}
+  <button class="bg-slate-700 hover:bg-slate-600 rounded-lg px-4">Filter</button>
+</form>
+
+<div class="bg-slate-900 border border-slate-800 rounded-xl overflow-x-auto">
+<table class="data w-full">
+<tr><th></th><th>Time (UTC)</th><th>System</th><th>Symbol</th><th>Dir</th><th>Session</th><th>Regime</th><th>Score</th><th>Decision</th><th>Reason</th></tr>
+{% for d in rows %}
+{% set tones = {'approved':'green','accepted':'green','executed':'green','rejected':'red','blocked':'red',
+                'filtered':'yellow','skipped':'slate','paused':'yellow','cancelled':'slate','ignored':'slate'} %}
+<tr class="cursor-pointer" onclick="document.getElementById('gates-{{ d.id }}').classList.toggle('hidden')">
+  <td class="text-slate-600">▸</td>
+  <td>{{ d.created_at.strftime('%m-%d %H:%M:%S') }}</td>
+  <td>{{ badge(d.system, 'blue') }}</td>
+  <td class="font-semibold">{{ d.symbol }}</td>
+  <td class="{{ 'text-emerald-400' if d.direction=='BUY' else 'text-rose-400' if d.direction=='SELL' else '' }}">{{ d.direction or '—' }}</td>
+  <td>{{ d.session or '—' }}</td><td>{{ d.regime or '—' }}</td>
+  <td>{{ d.score|round|int if d.score is not none else '—' }}</td>
+  <td>{{ badge(d.status|upper, tones.get(d.status, 'slate')) }}</td>
+  <td class="max-w-sm truncate text-xs" title="{{ d.reason }}">{{ d.reason or '—' }}</td>
+</tr>
+<tr id="gates-{{ d.id }}" class="hidden"><td></td><td colspan="9" class="bg-slate-950/60">
+  {% if d.gates %}
+  <div class="grid md:grid-cols-3 gap-1 py-2 text-xs">
+    {% for k, v in d.gates.items() recursive %}
+      {% if v is mapping %}{{ loop(v.items()) }}
+      {% else %}
+      <div class="flex justify-between bg-slate-800/40 rounded px-2 py-1">
+        <span class="text-slate-500">{{ k }}</span><span class="text-slate-300">{{ v }}</span></div>
+      {% endif %}
+    {% endfor %}
+  </div>
+  {% endif %}
+  {% if d.signal_ref %}<div class="text-xs text-slate-500 pb-2">signal: <span class="font-mono">{{ d.signal_ref }}</span></div>{% endif %}
+</td></tr>
+{% else %}
+<tr><td colspan="10" class="text-center text-slate-500 py-10">
+  No decision events yet. v18 decisions appear automatically from the signal mirror;
+  connect the v7 stream per <code>docs/INTEGRATION_V7.md</code>.</td></tr>
+{% endfor %}
+</table>
+</div>
+{{ pagination(page, pages, '/decision-lab?system=' ~ system ~ '&status=' ~ status ~ '&symbol=' ~ symbol ~ '&') }}
+{% endblock %}

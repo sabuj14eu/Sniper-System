@@ -1,0 +1,10 @@
+{% extends "dash/_base.html" %}
+{% from "_macros.html" import badge %}
+{% block content %}
+<a href="/research" class="text-sm text-brand">← Research</a>
+<h1 class="text-2xl font-bold text-white mt-2 mb-1">{{ a.title }} {{ badge(a.kind, 'blue') }}</h1>
+<p class="text-sm text-slate-500 mb-6">Received {{ a.created_at.strftime('%Y-%m-%d %H:%M') }} UTC
+  {% if a.generated_at %} · generated {{ a.generated_at.strftime('%Y-%m-%d %H:%M') }}{% endif %}
+  {% if a.system %} · system {{ a.system }}{% endif %}</p>
+<pre class="text-xs bg-slate-900 border border-slate-800 rounded-xl p-4 overflow-x-auto text-slate-300">{{ pretty }}</pre>
+{% endblock %}

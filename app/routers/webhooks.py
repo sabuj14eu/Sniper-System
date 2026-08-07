@@ -14,7 +14,27 @@ from sqlalchemy.orm import Session
 from app.config import get_settings
 from app.database import get_db
 from app.models.platform import WebhookLog
-from app.models.trading import EconomicEvent, MarketBias, Signal, SignalEvent
+from app.models.trading import (
+    BrainArtifact,
+    Candle,
+    DecisionEvent,
+    EconomicEvent,
+    MarketBias,
+    Signal,
+    SignalEvent,
+)
+
+# MT5/broker symbol names -> platform canonical names, applied on ingest.
+SYMBOL_ALIASES = {
+    "XAUUSD": "GOLD", "XAGUSD": "SILVER", "NAS100": "US100", "USTEC": "US100",
+    "US30CASH": "US30", "WTICOUSD": "OIL", "XTIUSD": "OIL", "BTCUSD": "BTC",
+    "ETHUSD": "ETH", "DX": "DXY",
+}
+
+
+def canonical_symbol(symbol: str) -> str:
+    s = symbol.upper().split(":")[-1]
+    return SYMBOL_ALIASES.get(s, s)
 from app.models.user import utcnow
 from app.services.notify import format_signal_message, notify_user
 
@@ -93,6 +113,17 @@ async def brain_signal(
                            detail=f"{prev_status} → {sig.status}", payload=payload))
     if payload.get("outcome") in ("win", "loss", "be"):
         db.add(SignalEvent(signal_id=sig.id, stage="outcome", detail=payload["outcome"]))
+
+    # Normalize into the unified decision stream (Decision Lab) alongside
+    # the signal record — raw payload preserved verbatim on both.
+    if created or prev_status != sig.status:
+        db.add(DecisionEvent(
+            system=sig.system, symbol=sig.symbol, tf=sig.tf, direction=sig.direction,
+            status=sig.status, reason=sig.reason, score=sig.ai_score,
+            session=str(payload.get("session", "")), regime=str(payload.get("regime", "")),
+            gates={"council": sig.council_votes, "confidence": sig.confidence, "grade": sig.grade},
+            signal_ref=sig.signal_id, raw_payload=payload,
+        ))
     db.commit()
 
     # Fan out Telegram alerts to users who opted in, on approved signals only.
@@ -109,6 +140,135 @@ async def brain_signal(
         db.commit()
 
     return {"ok": True, "signal_id": signal_id, "stored": True}
+
+
+DECISION_STATUSES = {"accepted", "executed", "rejected", "blocked", "filtered",
+                     "skipped", "paused", "ignored", "approved", "cancelled", "ok"}
+
+
+@router.post("/brain/decision")
+async def brain_decision(request: Request, db: Session = Depends(get_db),
+                         x_brain_secret: str | None = Header(None)):
+    """Unified decision ingest for v7 gate decisions (accepts/rejects/blocks)
+    and any other decision-shaped record. Accepts one object or a batch list.
+    Normalized columns for querying; raw payload verbatim (append-only)."""
+    _check_secret(x_brain_secret)
+    payload = await request.json()
+    items = payload if isinstance(payload, list) else [payload]
+    stored = 0
+    for item in items:
+        if not isinstance(item, dict):
+            continue
+        symbol = canonical_symbol(str(item.get("symbol", "")))
+        status = str(item.get("status", item.get("reject_status", item.get("action", "")))).lower()
+        if not symbol or status not in DECISION_STATUSES:
+            continue
+        if status == "ok":
+            status = "accepted"
+        from datetime import datetime as _dt
+
+        event_time = None
+        ts = item.get("ts") or item.get("timestamp") or item.get("time")
+        if isinstance(ts, str):
+            try:
+                event_time = _dt.fromisoformat(ts)
+            except ValueError:
+                pass
+        score = item.get("score", item.get("ai_score"))
+        try:
+            score = float(score) if score is not None else None
+        except (TypeError, ValueError):
+            score = None
+        db.add(DecisionEvent(
+            system=str(item.get("system", "v7"))[:16],
+            symbol=symbol,
+            tf=str(item.get("tf", ""))[:16],
+            direction=str(item.get("direction", item.get("signal", "")))[:8].upper(),
+            status=status,
+            reason=str(item.get("reason", item.get("reject_reason", "")))[:2000],
+            session=str(item.get("session", ""))[:24],
+            regime=str(item.get("regime", ""))[:24],
+            score=score,
+            gates=item.get("gates") or item.get("score_breakdown") or item.get("breakdown") or {},
+            signal_ref=str(item.get("signal_id", ""))[:64],
+            raw_payload=item,
+            event_time=event_time,
+        ))
+        stored += 1
+    db.add(WebhookLog(source="brain", endpoint="/webhooks/brain/decision",
+                      payload={"batch": len(items), "stored": stored}))
+    db.commit()
+    return {"ok": True, "stored": stored}
+
+
+@router.post("/brain/artifact")
+async def brain_artifact(request: Request, db: Session = Depends(get_db),
+                         x_brain_secret: str | None = Header(None)):
+    """Scorecards / edge reports / backtest results, stored verbatim."""
+    _check_secret(x_brain_secret)
+    payload = await request.json()
+    kind = str(payload.get("kind", "other"))[:32]
+    from datetime import datetime as _dt
+
+    generated_at = None
+    if isinstance(payload.get("generated_at"), str):
+        try:
+            generated_at = _dt.fromisoformat(payload["generated_at"])
+        except ValueError:
+            pass
+    db.add(BrainArtifact(
+        kind=kind, title=str(payload.get("title", kind))[:255],
+        system=str(payload.get("system", ""))[:16],
+        payload=payload, generated_at=generated_at,
+    ))
+    db.commit()
+    return {"ok": True, "kind": kind}
+
+
+def upsert_candles(db: Session, symbol: str, tf: str, rows: list[dict]) -> int:
+    """Idempotent candle upsert; returns rows written."""
+    from datetime import datetime as _dt, timezone as _tz
+
+    symbol = canonical_symbol(symbol)
+    stored = 0
+    for c in rows:
+        ts_raw = c.get("ts") or c.get("time")
+        try:
+            if isinstance(ts_raw, (int, float)):
+                ts = _dt.fromtimestamp(ts_raw, tz=_tz.utc)
+            else:
+                ts = _dt.fromisoformat(str(ts_raw))
+                if ts.tzinfo is None:
+                    ts = ts.replace(tzinfo=_tz.utc)
+            o, h, l, cl = (float(c[k]) for k in ("o", "h", "l", "c"))
+        except (KeyError, TypeError, ValueError):
+            continue
+        row = db.query(Candle).filter_by(symbol=symbol, tf=tf, ts=ts).first()
+        if row is None:
+            row = Candle(symbol=symbol, tf=tf, ts=ts, open=o, high=h, low=l, close=cl)
+            db.add(row)
+        else:
+            row.open, row.high, row.low, row.close = o, h, l, cl
+        row.volume = float(c.get("v", c.get("volume", 0)) or 0)
+        row.spread = float(c["spread"]) if c.get("spread") is not None else row.spread
+        stored += 1
+    return stored
+
+
+@router.post("/brain/candles")
+async def brain_candles(request: Request, db: Session = Depends(get_db),
+                        x_brain_secret: str | None = Header(None)):
+    """Market-data ingest from the brain box: {symbol, tf, candles: [...]}."""
+    _check_secret(x_brain_secret)
+    payload = await request.json()
+    symbol = str(payload.get("symbol", ""))
+    tf = str(payload.get("tf", "")).lower()
+    candles = payload.get("candles", [])
+    if not symbol or not tf or not isinstance(candles, list):
+        raise HTTPException(422, "symbol, tf, candles[] required")
+    stored = upsert_candles(db, symbol, tf, candles)
+    db.commit()
+    return {"ok": True, "stored": stored}
 
 
 @router.post("/brain/bias")

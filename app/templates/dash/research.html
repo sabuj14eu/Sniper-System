@@ -1,0 +1,31 @@
+{% extends "dash/_base.html" %}
+{% from "_macros.html" import badge %}
+{% block content %}
+<h1 class="text-2xl font-bold text-white mb-1">Research</h1>
+<p class="text-sm text-slate-500 mb-6">Scorecards, edge reports and backtests pushed by the brain — real harness output, never synthetic.</p>
+<div class="flex gap-2 mb-4 text-sm flex-wrap">
+  <a href="/research" class="px-3 py-1.5 rounded-lg {{ 'bg-slate-700' if not kind else 'bg-slate-900 border border-slate-800' }}">All</a>
+  {% for k in kinds %}
+  <a href="/research?kind={{ k }}" class="px-3 py-1.5 rounded-lg {{ 'bg-slate-700' if kind==k else 'bg-slate-900 border border-slate-800' }}">{{ k|replace('_',' ')|title }}</a>
+  {% endfor %}
+</div>
+<div class="bg-slate-900 border border-slate-800 rounded-xl divide-y divide-slate-800">
+{% for a in artifacts %}
+  <a href="/research/{{ a.id }}" class="flex items-center justify-between p-4 hover:bg-slate-800/40">
+    <div>
+      <div class="font-semibold text-white">{{ a.title }}</div>
+      <div class="text-xs text-slate-500">{{ a.created_at.strftime('%Y-%m-%d %H:%M') }} UTC
+        {% if a.system %} · {{ a.system }}{% endif %}</div>
+    </div>
+    {{ badge(a.kind|replace('_',' '), 'blue') }}
+  </a>
+{% else %}
+  <div class="p-8 text-slate-500 text-sm">
+    Nothing yet. The brain box can push its existing artifacts here:
+    <code class="bg-slate-800 px-1 rounded">POST /webhooks/brain/artifact</code>
+    with <code>{"kind": "scorecard", "title": "...", ...}</code> and the shared secret —
+    e.g. a nightly cron posting <code>edge_report.json</code> and <code>scorecard</code> output.
+  </div>
+{% endfor %}
+</div>
+{% endblock %}

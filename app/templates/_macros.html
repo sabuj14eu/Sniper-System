@@ -17,7 +17,7 @@
 {% set tones = {'active':'green','approved':'green','executed':'green','paid':'green','completed':'green','open':'blue',
                 'win':'green','ok':'green','pending':'yellow','answered':'yellow','unpaid':'yellow','degraded':'yellow',
                 'rejected':'red','cancelled':'red','error':'red','loss':'red','down':'red','banned':'red',
-                'closed':'slate','inactive':'slate','expired':'slate'} %}
+                'closed':'slate','inactive':'slate','expired':'slate','stale':'yellow'} %}
 {{ badge(status or '—', tones.get(status, 'slate')) }}
 {%- endmacro %}
 

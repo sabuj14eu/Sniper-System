@@ -1,0 +1,36 @@
+{% extends "admin/_base.html" %}
+{% from "_macros.html" import badge, status_badge %}
+{% block content %}
+<h1 class="text-2xl font-bold text-white mb-1">Data Health</h1>
+<p class="text-sm text-slate-500 mb-6">Stale rows are the truth — never trust a green endpoint. Weekend staleness on market feeds is expected.</p>
+
+<h3 class="font-semibold text-white mb-3">Ingest streams</h3>
+<div class="grid md:grid-cols-4 gap-3 mb-8">
+  {% for s in streams %}
+  <div class="bg-slate-900 border border-slate-800 rounded-xl p-4">
+    <div class="text-xs uppercase text-slate-500">{{ s.name }}</div>
+    <div class="mt-1 font-bold {{ 'text-slate-500' if s.age is none else 'text-emerald-400' if s.age < 120 else 'text-amber-400' if s.age < 1440 else 'text-rose-400' }}">
+      {% if s.age is none %}never{% elif s.age < 60 %}{{ s.age }}m ago{% elif s.age < 1440 %}{{ (s.age // 60) }}h ago{% else %}{{ (s.age // 1440) }}d ago{% endif %}
+    </div>
+  </div>
+  {% endfor %}
+</div>
+
+<h3 class="font-semibold text-white mb-3">Candle feeds</h3>
+<div class="bg-slate-900 border border-slate-800 rounded-xl overflow-x-auto">
+<table class="data w-full">
+<tr><th>Symbol</th><th>TF</th><th>Candles stored</th><th>Last candle</th><th>Status</th></tr>
+{% for f in feeds %}
+<tr>
+  <td class="font-semibold">{{ f.symbol }}</td><td>{{ f.tf }}</td><td>{{ f.count }}</td>
+  <td>{% if f.age is none %}—{% elif f.age < 60 %}{{ f.age }}m ago{% else %}{{ (f.age // 60) }}h {{ f.age % 60 }}m ago{% endif %}</td>
+  <td>{{ status_badge(f.status) }}</td>
+</tr>
+{% else %}
+<tr><td colspan="5" class="text-center text-slate-500 py-8">
+  No candle data ingested yet. Enable candle push in the MT5 reporter
+  (<code>BB_PUSH_CANDLES=1</code>) or POST from the brain to <code>/webhooks/brain/candles</code>.</td></tr>
+{% endfor %}
+</table>
+</div>
+{% endblock %}

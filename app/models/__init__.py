@@ -8,7 +8,10 @@ from app.models.user import (  # noqa: F401
 )
 from app.models.trading import (  # noqa: F401
     BotSettings,
+    BrainArtifact,
+    Candle,
     CopierLink,
+    DecisionEvent,
     EconomicEvent,
     MarketBias,
     MT5Account,

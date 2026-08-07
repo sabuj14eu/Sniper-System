@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from datetime import datetime
 
-from sqlalchemy import JSON, Boolean, DateTime, Float, ForeignKey, Integer, String, Text
+from sqlalchemy import JSON, Boolean, DateTime, Float, ForeignKey, Integer, String, Text, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.database import Base
@@ -98,6 +98,66 @@ class SignalEvent(Base):
     # alert_received|council_decision|status_change|mt5_execution|telegram_sent|outcome
     detail: Mapped[str] = mapped_column(Text, default="")
     payload: Mapped[dict] = mapped_column(JSON, default=dict)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, index=True)
+
+
+class DecisionEvent(Base):
+    """Normalized decision stream from BOTH systems (v18 council + v7 gates),
+    including rejections and blocks — so the platform can answer "why didn't
+    Brother Bot trade here?". Raw payloads are preserved verbatim; the
+    normalized columns exist purely for querying (append-only contract)."""
+
+    __tablename__ = "decision_events"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    system: Mapped[str] = mapped_column(String(16), index=True)  # v18|v7
+    symbol: Mapped[str] = mapped_column(String(32), index=True)
+    tf: Mapped[str] = mapped_column(String(16), default="")
+    direction: Mapped[str] = mapped_column(String(8), default="")
+    status: Mapped[str] = mapped_column(String(24), index=True)
+    # accepted|executed|rejected|blocked|filtered|skipped|paused|ignored|approved|cancelled
+    reason: Mapped[str] = mapped_column(Text, default="")
+    session: Mapped[str] = mapped_column(String(24), default="")
+    regime: Mapped[str] = mapped_column(String(24), default="")
+    score: Mapped[float | None] = mapped_column(Float, nullable=True)
+    gates: Mapped[dict] = mapped_column(JSON, default=dict)   # per-gate votes/breakdown
+    signal_ref: Mapped[str] = mapped_column(String(64), default="", index=True)
+    raw_payload: Mapped[dict] = mapped_column(JSON, default=dict)
+    event_time: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, index=True)
+
+
+class Candle(Base):
+    """Historical market data, ingested from real feeds only (MT5 reporter or
+    the brain). The chart layer renders nothing unless rows exist here."""
+
+    __tablename__ = "candles"
+    __table_args__ = (UniqueConstraint("symbol", "tf", "ts", name="uq_candle"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    symbol: Mapped[str] = mapped_column(String(32), index=True)
+    tf: Mapped[str] = mapped_column(String(8), index=True)  # 1m|5m|15m|30m|1h|4h|1d
+    ts: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
+    open: Mapped[float] = mapped_column(Float)
+    high: Mapped[float] = mapped_column(Float)
+    low: Mapped[float] = mapped_column(Float)
+    close: Mapped[float] = mapped_column(Float)
+    volume: Mapped[float] = mapped_column(Float, default=0.0)
+    spread: Mapped[float | None] = mapped_column(Float, nullable=True)
+
+
+class BrainArtifact(Base):
+    """Research artifacts pushed by the brain: scorecards, edge reports,
+    backtest results, weekly reports. Stored verbatim, displayed read-only."""
+
+    __tablename__ = "brain_artifacts"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    kind: Mapped[str] = mapped_column(String(32), index=True)  # scorecard|edge_report|backtest|weekly_report|other
+    title: Mapped[str] = mapped_column(String(255), default="")
+    system: Mapped[str] = mapped_column(String(16), default="")
+    payload: Mapped[dict] = mapped_column(JSON, default=dict)
+    generated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, index=True)
 
 

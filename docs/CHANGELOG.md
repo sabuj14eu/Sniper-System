@@ -1,5 +1,40 @@
 # Changelog
 
+## 1.4.0 — Milestone 2: brain data integration
+
+The data layer under the workstation shell. One-way remains constitutional:
+brains → platform mirror; platform → brains NEVER.
+
+- **Unified decision stream** (`DecisionEvent`): normalized columns for
+  querying (system, symbol, status, reason, session, regime, score, gates),
+  raw payloads verbatim (append-only). v18 signal-mirror decisions join the
+  stream automatically; v7 posts to the new `/webhooks/brain/decision`
+  (single or batch; symbol aliases XAUUSD→GOLD etc. normalized on ingest).
+- **Decision Lab** (`/decision-lab`): every accept/reject/block with
+  expandable gate breakdowns, status counts, top rejection reasons, and
+  filters (system, status, symbol, session) — answers "why didn't Brother
+  Bot trade here?".
+- **Research artifacts**: `/webhooks/brain/artifact` ingests scorecards /
+  edge reports / backtests verbatim; browsable under `/research`.
+- **Market data ingestion**: `Candle` store (unique symbol/tf/ts, idempotent
+  upsert) fed by `/webhooks/brain/candles` (brain secret) or
+  `/api/v1/heartbeat/candles` (reporter agent, write-scoped key). MT5
+  reporter v1.1 pushes real terminal OHLC with `BB_PUSH_CANDLES=1` +
+  `BB_CANDLE_SYMBOLS`. Asset pages render a candle chart from ingested data
+  only — hidden until real data exists (no fake charts).
+- **Data health** (`/admin/data`): per-feed candle freshness, last-seen ages
+  for the v18 mirror, both decision streams and brain webhooks.
+- **Strict API-key scopes**: read-only keys can no longer call heartbeat
+  endpoints (403); write scope covers the owner's own heartbeats only. No
+  key can create/modify signals, settings, risk or other users — those
+  surfaces don't exist under key auth (brain ingest is secret-gated).
+- Trade reports normalize broker symbols to canonical names on ingest.
+- `docs/INTEGRATION_V7.md`: the exact v7 patch (mirror at the reject choke
+  point + executed opens), env vars, and a telemetry.jsonl backfill script.
+
+Schema additions (new tables only — created automatically by create_all):
+`decision_events`, `candles`, `brain_artifacts`. No column changes.
+
 ## 1.3.0 — Trader workstation redesign
 
 The trader-facing app is redesigned from a CMS layout into a quantitative

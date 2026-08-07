@@ -52,7 +52,12 @@ API_KEY = os.environ.get("BB_API_KEY", "")
 INTERVAL = int(os.environ.get("BB_INTERVAL_SECONDS", "60"))
 HISTORY_DAYS = int(os.environ.get("BB_HISTORY_DAYS", "7"))
 MT5_TERMINAL_PATH = os.environ.get("BB_MT5_PATH", "")  # optional terminal64.exe path
-REPORTER_VERSION = "1.0.0"
+# Real market data push: "1" enables OHLC upload for BB_CANDLE_SYMBOLS
+# (comma-separated MT5 names, e.g. "XAUUSD,XAGUSD,NAS100") so the platform's
+# charts and future backtester run on genuine terminal data.
+PUSH_CANDLES = os.environ.get("BB_PUSH_CANDLES", "0") == "1"
+CANDLE_SYMBOLS = [s.strip() for s in os.environ.get("BB_CANDLE_SYMBOLS", "").split(",") if s.strip()]
+REPORTER_VERSION = "1.1.0"
 # ---------------------------------------------------------------------------
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
@@ -201,6 +206,33 @@ def report_closed_trades(login: str) -> None:
         })
 
 
+CANDLE_TFS = [("15m", getattr(mt5, "TIMEFRAME_M15", None)),
+              ("1h", getattr(mt5, "TIMEFRAME_H1", None)),
+              ("4h", getattr(mt5, "TIMEFRAME_H4", None)),
+              ("1d", getattr(mt5, "TIMEFRAME_D1", None))]
+
+
+def report_candles() -> None:
+    """Push recent real OHLC per configured symbol/timeframe (idempotent
+    upsert server-side). ~100 bars each cycle keeps feeds gap-free."""
+    if not (PUSH_CANDLES and CANDLE_SYMBOLS):
+        return
+    for symbol in CANDLE_SYMBOLS:
+        for tf_name, tf_const in CANDLE_TFS:
+            if tf_const is None:
+                continue
+            rates = mt5.copy_rates_from_pos(symbol, tf_const, 0, 100)
+            if rates is None or len(rates) == 0:
+                continue
+            candles = [
+                {"ts": int(r["time"]), "o": float(r["open"]), "h": float(r["high"]),
+                 "l": float(r["low"]), "c": float(r["close"]),
+                 "v": float(r["tick_volume"]), "spread": float(r["spread"])}
+                for r in rates
+            ]
+            post("/api/v1/heartbeat/candles", {"symbol": symbol, "tf": tf_name, "candles": candles})
+
+
 def main() -> None:
     if not API_KEY:
         raise SystemExit("Set BB_API_KEY (create one in the platform: Dashboard -> API)")
@@ -218,6 +250,7 @@ def main() -> None:
             report_vps(latency)
             report_open_positions(login)
             report_closed_trades(login)
+            report_candles()
             log.info("account heartbeat %s (%.0f ms)", "ok" if ok else "FAILED", latency)
         except Exception:
             log.exception("cycle failed; retrying next interval")

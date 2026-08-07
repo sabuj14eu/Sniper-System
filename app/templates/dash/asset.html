@@ -39,6 +39,19 @@
   </div>
 </div>
 
+<!-- Real market data chart (renders only when ingested candles exist) -->
+<div id="chart-card" class="bg-slate-900 border border-slate-800 rounded-xl p-4 mb-6 hidden">
+  <div class="flex items-center justify-between mb-2">
+    <h3 class="font-semibold text-white">Price — real ingested data</h3>
+    <div class="flex gap-1 text-xs" id="tf-buttons">
+      {% for tf in ['15m','1h','4h','1d'] %}
+      <button data-tf="{{ tf }}" class="tf-btn px-2 py-1 rounded bg-slate-800 hover:bg-slate-700">{{ tf }}</button>
+      {% endfor %}
+    </div>
+  </div>
+  <canvas id="candleChart" height="110"></canvas>
+</div>
+
 <div class="grid lg:grid-cols-3 gap-6">
 <div class="lg:col-span-2 space-y-6">
   <!-- Brother Brain -->
@@ -128,4 +141,39 @@
   </div>
 </div>
 </div>
+
+<script>
+// Candles drawn as high-low wicks + open-close bodies on a bar chart —
+// real ingested data only; the card stays hidden when none exists.
+let chart = null;
+async function loadCandles(tf) {
+  const resp = await fetch(`/asset/{{ symbol }}/candles.json?tf=${tf}`);
+  const data = await resp.json();
+  if (!data.candles.length) return false;
+  document.getElementById('chart-card').classList.remove('hidden');
+  const labels = data.candles.map(c => new Date(c.t).toISOString().slice(5, 16).replace('T', ' '));
+  const wicks = data.candles.map(c => [c.l, c.h]);
+  const bodies = data.candles.map(c => [Math.min(c.o, c.c), Math.max(c.o, c.c)]);
+  const colors = data.candles.map(c => c.c >= c.o ? 'rgba(34,197,94,.9)' : 'rgba(244,63,94,.9)');
+  if (chart) chart.destroy();
+  chart = new Chart(document.getElementById('candleChart'), {
+    type: 'bar',
+    data: { labels, datasets: [
+      { data: wicks, backgroundColor: colors.map(c => c.replace('.9', '.5')), barPercentage: 0.15, grouped: false },
+      { data: bodies, backgroundColor: colors, barPercentage: 0.7, grouped: false },
+    ]},
+    options: { plugins: { legend: { display: false }, tooltip: { callbacks: {
+        label: ctx => { const c = data.candles[ctx.dataIndex];
+          return `O ${c.o}  H ${c.h}  L ${c.l}  C ${c.c}`; } } } },
+      scales: { x: { ticks: { color: '#64748b', maxTicksLimit: 12 }, grid: { display: false }, stacked: false },
+                y: { grid: { color: '#1e293b' }, ticks: { color: '#64748b' },
+                     min: Math.min(...data.candles.map(c => c.l)) * 0.999,
+                     max: Math.max(...data.candles.map(c => c.h)) * 1.001 } } }
+  });
+  return true;
+}
+document.querySelectorAll('.tf-btn').forEach(b =>
+  b.addEventListener('click', () => loadCandles(b.dataset.tf)));
+loadCandles('15m').then(ok => { if (!ok) loadCandles('1h'); });
+</script>
 {% endblock %}

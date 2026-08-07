@@ -9,7 +9,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
 from app.database import get_db
-from app.deps import api_user
+from app.deps import api_user, api_user_write
 from app.models.trading import MT5Account, Signal, Trade, VPSStatus
 from app.models.user import User, utcnow
 from app.services import analytics
@@ -80,7 +80,7 @@ class AccountHeartbeat(BaseModel):
 
 
 @router.post("/heartbeat/account")
-def account_heartbeat(hb: AccountHeartbeat, db: Session = Depends(get_db), user: User = Depends(api_user)):
+def account_heartbeat(hb: AccountHeartbeat, db: Session = Depends(get_db), user: User = Depends(api_user_write)):
     acc = db.query(MT5Account).filter_by(user_id=user.id, login=hb.account_login).first()
     if acc is None:
         raise HTTPException(404, "No such MT5 account for this user")
@@ -110,7 +110,7 @@ class VPSHeartbeat(BaseModel):
 
 
 @router.post("/heartbeat/vps")
-def vps_heartbeat(hb: VPSHeartbeat, db: Session = Depends(get_db), user: User = Depends(api_user)):
+def vps_heartbeat(hb: VPSHeartbeat, db: Session = Depends(get_db), user: User = Depends(api_user_write)):
     vps = db.query(VPSStatus).filter_by(user_id=user.id).first()
     if vps is None:
         vps = VPSStatus(user_id=user.id)
@@ -146,14 +146,17 @@ class TradeReport(BaseModel):
 
 
 @router.post("/heartbeat/trade")
-def trade_report(tr: TradeReport, db: Session = Depends(get_db), user: User = Depends(api_user)):
+def trade_report(tr: TradeReport, db: Session = Depends(get_db), user: User = Depends(api_user_write)):
     acc = db.query(MT5Account).filter_by(user_id=user.id, login=tr.account_login).first()
     if acc is None:
         raise HTTPException(404, "No such MT5 account for this user")
+    from app.routers.webhooks import canonical_symbol
+
     sig = db.query(Signal).filter_by(signal_id=tr.signal_id).first() if tr.signal_id else None
     trade = db.query(Trade).filter_by(user_id=user.id, account_id=acc.id, ticket=tr.ticket).first()
     if trade is None:
-        trade = Trade(user_id=user.id, account_id=acc.id, ticket=tr.ticket, symbol=tr.symbol,
+        trade = Trade(user_id=user.id, account_id=acc.id, ticket=tr.ticket,
+                      symbol=canonical_symbol(tr.symbol),
                       direction=tr.direction, lots=tr.lots, entry_price=tr.entry_price)
         db.add(trade)
     trade.exit_price, trade.sl, trade.tp = tr.exit_price, tr.sl, tr.tp
@@ -175,8 +178,7 @@ def trade_report(tr: TradeReport, db: Session = Depends(get_db), user: User = De
         if tr.execution_latency_ms:
             vps.trade_latency_ms = tr.execution_latency_ms
 
-    # Decision replay: link the MT5 execution to the signal timeline.
-    if sig:
+    if sig:  # decision replay: link the MT5 execution to the signal timeline
         from app.models.trading import SignalEvent
 
         db.add(SignalEvent(
@@ -189,3 +191,20 @@ def trade_report(tr: TradeReport, db: Session = Depends(get_db), user: User = De
         ))
     db.commit()
     return {"ok": True, "trade_id": trade.id}
+
+
+class CandleBatch(BaseModel):
+    """Real OHLC pushed by the reporter agent from a live MT5 terminal."""
+
+    symbol: str
+    tf: str = Field(pattern="^(1m|5m|15m|30m|1h|4h|1d)$")
+    candles: list[dict]
+
+
+@router.post("/heartbeat/candles")
+def candle_ingest(batch: CandleBatch, db: Session = Depends(get_db), user: User = Depends(api_user_write)):
+    from app.routers.webhooks import upsert_candles
+
+    stored = upsert_candles(db, batch.symbol, batch.tf, batch.candles[:500])
+    db.commit()
+    return {"ok": True, "stored": stored}

@@ -63,8 +63,12 @@ def superadmin_user(user: User = Depends(current_user)) -> User:
     return user
 
 
-def api_user(request: Request, db: Session = Depends(get_db)) -> User:
-    """API-key auth: Authorization: Bearer bb_xxx"""
+def api_key_auth(request: Request, db: Session = Depends(get_db)) -> tuple[User, ApiKey]:
+    """API-key auth: Authorization: Bearer bb_xxx. Keys are strictly scoped:
+    'read' = read-only endpoints; 'write' = heartbeat write-backs for the
+    key owner's OWN accounts only. No API key can create/modify signals,
+    change settings or risk, or touch other users — those surfaces simply
+    don't exist under key auth (brain ingest uses the shared secret)."""
     auth = request.headers.get("authorization", "")
     if not auth.lower().startswith("bearer "):
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Missing API key")
@@ -76,4 +80,16 @@ def api_user(request: Request, db: Session = Depends(get_db)) -> User:
     if user is None or user.is_banned or user.is_suspended:
         raise HTTPException(status.HTTP_403_FORBIDDEN, "Account unavailable")
     db.commit()
+    return user, key
+
+
+def api_user(auth: tuple[User, ApiKey] = Depends(api_key_auth)) -> User:
+    return auth[0]
+
+
+def api_user_write(auth: tuple[User, ApiKey] = Depends(api_key_auth)) -> User:
+    user, key = auth
+    if "write" not in (key.permissions or []):
+        raise HTTPException(status.HTTP_403_FORBIDDEN,
+                            "This API key is read-only — heartbeat write scope required")
     return user
