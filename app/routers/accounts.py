@@ -57,7 +57,8 @@ def mt5_add(
 ):
     plan = current_plan(db, user.id)
     count = db.query(MT5Account).filter_by(user_id=user.id).count()
-    if plan and count >= plan.max_mt5_accounts:
+    # Plan caps apply to customers, not to platform operators.
+    if not user.is_admin and plan and count >= plan.max_mt5_accounts:
         return RedirectResponse(
             f"/mt5?error=Your {plan.name} plan allows {plan.max_mt5_accounts} MT5 account(s). Upgrade to add more.",
             status_code=302,

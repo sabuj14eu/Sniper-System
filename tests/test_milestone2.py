@@ -113,3 +113,12 @@ def test_api_404_preserves_detail(user_client):
                          json={"account_login": "00000000", "balance": 1})
     assert r.status_code == 404
     assert "No such MT5 account" in r.json()["detail"]
+
+
+def test_admin_bypasses_mt5_plan_cap(admin_client):
+    # Admin (free plan, cap 1) can register multiple accounts.
+    for login in ("77700001", "77700002"):
+        r = admin_client.post("/mt5/add", data={
+            "broker": "IC Markets", "server": "ICMarkets-Demo", "login": login,
+            "password": "investor-x", "password_kind": "investor"}, follow_redirects=False)
+        assert r.status_code == 302 and "error" not in r.headers["location"]
