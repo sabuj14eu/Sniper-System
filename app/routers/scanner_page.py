@@ -16,6 +16,7 @@ from app.database import get_db
 from app.deps import current_user
 from app.models.trading import MarketBias, SavedScan, ScanObservation
 from app.models.user import User
+from app.services import outcomes as outcomes_svc
 from app.services import scanner
 from app.templating import templates
 
@@ -87,7 +88,9 @@ def scanner_page(request: Request, db: Session = Depends(get_db), user: User = D
                 snapshot={k: row.get(k) for k in
                           ("trend", "regime", "rsi", "vwap_dist_atr", "volume_ratio",
                            "compression", "structure", "news", "session",
-                           "council_approve", "council_total", "lifecycle")},
+                           "council_approve", "council_total", "lifecycle",
+                           "last_close", "atr")},  # point-in-time features
+                # (last_close/atr also anchor after-the-fact outcome tracking)
             ))
         db.commit()
 
@@ -133,6 +136,7 @@ def scanner_delete(scan_id: int, db: Session = Depends(get_db), user: User = Dep
 @router.get("/scanner/history")
 def scanner_history(request: Request, symbol: str = "", page: int = 1,
                     db: Session = Depends(get_db), user: User = Depends(current_user)):
+    outcomes_svc.compute_outcomes(db)  # fill any horizons that became answerable
     q = db.query(ScanObservation).filter_by(user_id=user.id)
     if symbol:
         q = q.filter_by(symbol=symbol.upper())
@@ -141,4 +145,20 @@ def scanner_history(request: Request, symbol: str = "", page: int = 1,
     return templates.TemplateResponse(request, "dash/scanner_history.html", {
         "user": user, "active": "scanner", "rows": rows, "total": total,
         "page": page, "pages": max(1, -(-total // 50)), "symbol": symbol.upper(),
+    })
+
+
+@router.get("/scanner/outcomes")
+def scanner_outcomes(request: Request, db: Session = Depends(get_db),
+                     user: User = Depends(current_user)):
+    """Aggregate what happened AFTER observations, by scan and zone.
+    Research evidence for Strategy Builder — never an execution signal."""
+    outcomes_svc.compute_outcomes(db)
+    groups = outcomes_svc.aggregate_outcomes(db, user.id)
+    pending = (db.query(ScanObservation)
+               .filter_by(user_id=user.id, outcome_status="pending").count())
+    return templates.TemplateResponse(request, "dash/scanner_outcomes.html", {
+        "user": user, "active": "scanner", "outcome_groups": groups, "pending": pending,
+        "horizons": [h for h, _ in outcomes_svc.HORIZONS],
+        "low_n": outcomes_svc.LOW_SAMPLE_N,
     })

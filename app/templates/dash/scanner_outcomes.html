@@ -1,0 +1,37 @@
+{% extends "dash/_base.html" %}
+{% from "_macros.html" import badge %}
+{% block content %}
+<a href="/scanner" class="text-sm text-brand">← Scanner</a>
+<h1 class="text-2xl font-bold text-white mt-2 mb-1">Scanner Outcomes</h1>
+<p class="text-sm text-slate-500 mb-6">What actually happened after each observation — favorable move (in the zone's direction) at +15m / +1h / +4h / +1d, measured from closed candles only, computed after the fact. Research evidence for Strategy Builder; the scanner never executes.</p>
+
+{% if pending %}<p class="text-xs text-amber-400 mb-4">{{ pending }} observation(s) still waiting for their horizons to pass.</p>{% endif %}
+
+<div class="bg-slate-900 border border-slate-800 rounded-xl overflow-x-auto">
+<table class="data w-full">
+<tr><th>Scan</th><th>Zone</th><th>Obs</th>
+  {% for h in horizons %}<th>+{{ h }} avg</th><th>+{{ h }} WR</th>{% endfor %}
+  <th>Evidence</th></tr>
+{% for g in outcome_groups %}
+<tr>
+  <td class="font-semibold">{{ g.scan }}</td>
+  <td>{{ badge(g.zone, 'green' if 'BUY' in g.zone else 'red' if 'SELL' in g.zone else 'slate') }}</td>
+  <td>{{ g.n }}</td>
+  {% for h in horizons %}{% set r = g.horizons[h] %}
+  <td class="{{ 'text-emerald-400' if r.avg_fav is not none and r.avg_fav > 0 else 'text-rose-400' if r.avg_fav is not none else 'text-slate-500' }}">
+    {{ '%+.2f%%' % r.avg_fav if r.avg_fav is not none else '—' }}</td>
+  <td class="text-slate-400">{{ r.win_rate ~ '%' if r.win_rate is not none else '—' }}
+    <span class="text-slate-600 text-xs">(n={{ r.n }})</span></td>
+  {% endfor %}
+  <td>{% if g.low_sample %}<span class="text-amber-400 text-xs font-semibold" title="Evidence Law: fewer than {{ low_n }} observations is luck, not statistics">⚠ LOW SAMPLE</span>
+      {% elif g.n < 100 %}<span class="text-slate-400 text-xs" title="usable, ~100 needed to judge">building</span>
+      {% else %}<span class="text-emerald-400 text-xs">sufficient</span>{% endif %}</td>
+</tr>
+{% else %}
+<tr><td colspan="{{ 4 + horizons|length * 2 }}" class="text-center text-slate-500 py-8">
+  No completed outcomes yet. Observations gain outcomes automatically once their horizons pass (+15m → +1d).</td></tr>
+{% endfor %}
+</table>
+</div>
+<p class="text-xs text-slate-600 mt-2">Favorable = move in the observed zone's direction (BUY: up is positive; SELL: down is positive). WAIT/CONFLICT observations record raw moves but no favorable direction. Outcomes are written once and never recomputed.</p>
+{% endblock %}

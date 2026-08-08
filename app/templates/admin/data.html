@@ -1,36 +1,60 @@
 {% extends "admin/_base.html" %}
 {% from "_macros.html" import badge, status_badge %}
+{% macro dot(color) %}<span class="inline-block w-2 h-2 rounded-full {{ 'bg-emerald-400' if color == 'green' else 'bg-amber-400' if color == 'yellow' else 'bg-rose-500' }}"></span>{% endmacro %}
+{% macro agefmt(a) %}{% if a is none %}never{% elif a < 60 %}{{ a }}m ago{% elif a < 1440 %}{{ (a // 60) }}h {{ a % 60 }}m ago{% else %}{{ (a // 1440) }}d {{ (a % 1440) // 60 }}h ago{% endif %}{% endmacro %}
 {% block content %}
 <h1 class="text-2xl font-bold text-white mb-1">Data Health</h1>
-<p class="text-sm text-slate-500 mb-6">Stale rows are the truth — never trust a green endpoint. Weekend staleness on market feeds is expected.</p>
+<p class="text-sm text-slate-500 mb-6">Stale rows are the truth — never trust a green endpoint. Alive ≠ producing: heartbeats and event streams are judged separately. Weekend quiet on market feeds is expected and shown on the market clock.</p>
 
-<h3 class="font-semibold text-white mb-3">Ingest streams</h3>
+<h3 class="font-semibold text-white mb-3">Liveness — is it alive?</h3>
 <div class="grid md:grid-cols-4 gap-3 mb-8">
-  {% for s in streams %}
+  {% for h in heartbeats %}
   <div class="bg-slate-900 border border-slate-800 rounded-xl p-4">
-    <div class="text-xs uppercase text-slate-500">{{ s.name }}</div>
-    <div class="mt-1 font-bold {{ 'text-slate-500' if s.age is none else 'text-emerald-400' if s.age < 120 else 'text-amber-400' if s.age < 1440 else 'text-rose-400' }}">
-      {% if s.age is none %}never{% elif s.age < 60 %}{{ s.age }}m ago{% elif s.age < 1440 %}{{ (s.age // 60) }}h ago{% else %}{{ (s.age // 1440) }}d ago{% endif %}
-    </div>
+    <div class="text-xs uppercase text-slate-500">{{ h.name }}</div>
+    <div class="mt-1 font-bold flex items-center gap-2 {{ 'text-emerald-400' if h.color == 'green' else 'text-amber-400' if h.color == 'yellow' else 'text-rose-400' }}">{{ dot(h.color) }} {{ agefmt(h.age) }}</div>
+    <div class="text-xs text-slate-500 mt-1">expected: {{ h.expected }}</div>
+    <div class="text-xs text-slate-600">{{ h.why }}</div>
   </div>
   {% endfor %}
 </div>
 
-<h3 class="font-semibold text-white mb-3">Candle feeds</h3>
+<h3 class="font-semibold text-white mb-3">Event streams — is it producing?</h3>
+<div class="grid md:grid-cols-3 gap-3 mb-8">
+  {% for s in streams %}
+  <div class="bg-slate-900 border border-slate-800 rounded-xl p-4">
+    <div class="text-xs uppercase text-slate-500">{{ s.name }}</div>
+    <div class="mt-1 font-bold flex items-center gap-2 {{ 'text-emerald-400' if s.color == 'green' else 'text-amber-400' if s.color == 'yellow' else 'text-rose-400' }}">{{ dot(s.color) }} {{ agefmt(s.age) }}</div>
+    <div class="text-xs text-slate-500 mt-1">expected: {{ s.expected }}</div>
+    <div class="text-xs text-slate-600">{{ s.why }}</div>
+  </div>
+  {% endfor %}
+</div>
+
+<h3 class="font-semibold text-white mb-3">Candle datasets</h3>
 <div class="bg-slate-900 border border-slate-800 rounded-xl overflow-x-auto">
 <table class="data w-full">
-<tr><th>Symbol</th><th>TF</th><th>Candles stored</th><th>Last candle</th><th>Status</th></tr>
+<tr><th>Symbol</th><th>TF</th><th>Candles</th><th>Coverage</th><th>Last closed</th><th>Next close</th><th>Schedule</th><th>Gaps</th><th>Dupes</th><th>Bad OHLC</th><th>Source</th><th>Research</th></tr>
 {% for f in feeds %}
+{% set i = f.integrity %}
 <tr>
-  <td class="font-semibold">{{ f.symbol }}</td><td>{{ f.tf }}</td><td>{{ f.count }}</td>
-  <td>{% if f.age is none %}—{% elif f.age < 60 %}{{ f.age }}m ago{% else %}{{ (f.age // 60) }}h {{ f.age % 60 }}m ago{% endif %}</td>
-  <td>{{ status_badge(f.status) }}</td>
+  <td class="font-semibold">{{ f.symbol }}</td><td>{{ f.tf }}</td>
+  <td>{{ f.count }}{% if i.scanned < f.count %}<span class="text-slate-600 text-xs" title="integrity checks scan the most recent {{ i.scanned }} bars"> *</span>{% endif %}</td>
+  <td class="text-xs text-slate-400">{% if i.start %}{{ i.start }} → {{ i.end }}{% else %}—{% endif %}</td>
+  <td>{{ agefmt(f.age) }}</td>
+  <td class="text-xs">{% if f.next_close_in is not none %}in {{ f.next_close_in }}m{% else %}<span class="text-slate-500">market closed</span>{% endif %}</td>
+  <td><span title="{{ f.sched_why }}" class="{{ 'text-emerald-400' if f.sched_color == 'green' else 'text-amber-400' if f.sched_color == 'yellow' else 'text-rose-400' }}">{{ dot(f.sched_color) }} {{ f.sched }}</span></td>
+  <td class="{{ 'text-amber-400' if i.gaps else 'text-slate-500' }}">{{ i.gaps if i.gaps is defined else '—' }}</td>
+  <td class="{{ 'text-rose-400' if i.duplicates else 'text-slate-500' }}">{{ i.duplicates if i.duplicates is defined else '—' }}</td>
+  <td class="{{ 'text-rose-400' if i.invalid_ohlc else 'text-slate-500' }}">{{ i.invalid_ohlc if i.invalid_ohlc is defined else '—' }}</td>
+  <td class="text-xs text-slate-400">{{ i.sources | join(', ') }}</td>
+  <td><span title="{{ i.ready_why }}" class="font-semibold {{ 'text-emerald-400' if i.ready_color == 'green' else 'text-amber-400' if i.ready_color == 'yellow' else 'text-rose-400' }}">{{ dot(i.ready_color) }} {{ i.ready }}</span></td>
 </tr>
 {% else %}
-<tr><td colspan="5" class="text-center text-slate-500 py-8">
+<tr><td colspan="12" class="text-center text-slate-500 py-8">
   No candle data ingested yet. Enable candle push in the MT5 reporter
   (<code>BB_PUSH_CANDLES=1</code>) or POST from the brain to <code>/webhooks/brain/candles</code>.</td></tr>
 {% endfor %}
 </table>
 </div>
+<p class="text-xs text-slate-600 mt-2">Research verdicts use the same validator the backtester runs — a dataset marked 🔴 here is refused by Strategy Lab too. Hover any status for the reason. * integrity checks scan the most recent {{ 5000 }} bars.</p>
 {% endblock %}

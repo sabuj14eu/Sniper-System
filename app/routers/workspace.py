@@ -408,6 +408,55 @@ def decision_lab(
 # --- Research artifacts (scorecards / backtests from the brain) -------------
 
 
+MIN_LEADERBOARD_TRADES = 100  # Evidence Law at backtest scale: ~100 to judge
+
+
+def _strategy_leaderboard(db: Session, user_id: int) -> list[dict]:
+    """Latest run per strategy/name, ranked by ROBUSTNESS — OOS profit
+    factor, drawdown, overfit verdict, Monte Carlo tail — NEVER raw return.
+    Insufficient evidence is flagged, not hidden."""
+    from app.models.trading import BacktestRun
+
+    runs = (db.query(BacktestRun).filter_by(user_id=user_id)
+            .order_by(BacktestRun.id.desc()).limit(300).all())
+    latest: dict = {}
+    for run in runs:  # newest first -> first seen per key IS the latest
+        latest.setdefault(run.strategy_id or f"name:{run.name}", run)
+    rows = []
+    for run in latest.values():
+        res, wf, mc = run.result or {}, run.walkforward or {}, run.montecarlo or {}
+        segs = {s.get("label"): s for s in wf.get("segments", [])}
+        oos = segs.get("OUT-OF-SAMPLE", {})
+        oos_pf, oos_wr = oos.get("profit_factor"), oos.get("win_rate")
+        trades = res.get("trades") or 0
+        overfit = bool(wf.get("overfit_warning"))
+        low_sample = trades < MIN_LEADERBOARD_TRADES
+        if oos_pf is None or (isinstance(oos_pf, float) and oos_pf != oos_pf):
+            verdict, color, why = "NO OOS", "red", "no out-of-sample result"
+        elif overfit:
+            verdict, color, why = "OVERFIT?", "red", "train vs OOS divergence"
+        elif oos_pf < 1.0:
+            verdict, color, why = "NO EDGE", "red", f"OOS PF {oos_pf} < 1.0"
+        elif low_sample:
+            verdict, color, why = "LOW SAMPLE", "yellow", \
+                f"{trades} trades < {MIN_LEADERBOARD_TRADES} — luck not judged out"
+        elif oos_pf >= 1.1:
+            verdict, color, why = "ROBUST", "green", "OOS PF ≥ 1.1 on sufficient sample"
+        else:
+            verdict, color, why = "MARGINAL", "yellow", "OOS PF between 1.0 and 1.1"
+        rows.append({
+            "run": run, "name": run.name, "symbol": run.symbol, "tf": run.tf,
+            "oos_pf": oos_pf, "oos_wr": oos_wr, "trades": trades,
+            "max_dd": res.get("max_dd_pct"), "expectancy": res.get("avg_r"),
+            "mc_p5": mc.get("p5_return_pct"), "overfit": overfit,
+            "verdict": verdict, "color": color, "why": why,
+        })
+    order = {"green": 0, "yellow": 1, "red": 2}
+    rows.sort(key=lambda r: (order[r["color"]],
+                             -(r["oos_pf"] if isinstance(r["oos_pf"], (int, float)) else -999)))
+    return rows
+
+
 @router.get("/research")
 def research(request: Request, kind: str = "", db: Session = Depends(get_db),
              user: User = Depends(current_user)):
@@ -416,7 +465,9 @@ def research(request: Request, kind: str = "", db: Session = Depends(get_db),
         q = q.filter_by(kind=kind)
     artifacts = q.order_by(BrainArtifact.created_at.desc()).limit(50).all()
     kinds = [r[0] for r in db.query(BrainArtifact.kind).distinct().all()]
-    return _page(request, "research", user, "research", artifacts=artifacts, kinds=kinds, kind=kind)
+    leaderboard = _strategy_leaderboard(db, user.id)
+    return _page(request, "research", user, "research", artifacts=artifacts, kinds=kinds,
+                 kind=kind, leaderboard=leaderboard)
 
 
 @router.get("/research/{artifact_id}")

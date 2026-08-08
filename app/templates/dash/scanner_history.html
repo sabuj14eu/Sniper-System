@@ -1,7 +1,10 @@
 {% extends "dash/_base.html" %}
 {% from "_macros.html" import badge, pagination %}
 {% block content %}
-<a href="/scanner" class="text-sm text-brand">← Scanner</a>
+<div class="flex items-center justify-between">
+  <a href="/scanner" class="text-sm text-brand">← Scanner</a>
+  <a href="/scanner/outcomes" class="text-sm text-brand">Outcome aggregates →</a>
+</div>
 <h1 class="text-2xl font-bold text-white mt-2 mb-1">Scan History <span class="text-sm text-slate-500 font-normal">({{ total }})</span></h1>
 <p class="text-sm text-slate-500 mb-6">Every match ever observed — the research dataset for "what happened after the scanner found it?"</p>
 <form class="mb-4 flex gap-2 text-sm">
@@ -10,17 +13,21 @@
 </form>
 <div class="bg-slate-900 border border-slate-800 rounded-xl overflow-x-auto">
 <table class="data w-full">
-<tr><th>Time (UTC)</th><th>Scan</th><th>Symbol</th><th>TF</th><th>Zone</th><th>Score</th><th>Snapshot</th></tr>
+<tr><th>Time (UTC)</th><th>Scan</th><th>Symbol</th><th>TF</th><th>Zone</th><th>Score</th><th>+1h</th><th>+1d</th><th>Snapshot</th></tr>
 {% for o in rows %}
 <tr>
   <td>{{ o.created_at.strftime('%Y-%m-%d %H:%M') }}</td><td>{{ o.scan_name }}</td>
   <td class="font-semibold">{{ o.symbol }}</td><td>{{ o.tf }}</td>
   <td>{{ badge(o.zone, 'green' if o.zone=='BUY ZONE' else 'red' if o.zone=='SELL ZONE' else 'slate') }}</td>
   <td>{{ o.score|round|int if o.score is not none else '—' }}</td>
+  {% for h in ('1h', '1d') %}{% set r = o.outcomes.get(h) if o.outcomes else none %}
+  <td class="text-xs {{ 'text-emerald-400' if r and r.fav is not none and r.fav > 0 else 'text-rose-400' if r and r.fav is not none else 'text-slate-500' }}">
+    {% if r and r.pct is not none %}{{ '%+.2f%%' % (r.fav if r.fav is not none else r.pct) }}{% else %}…{% endif %}</td>
+  {% endfor %}
   <td class="text-xs text-slate-500 max-w-md truncate">
     {% for k, v in o.snapshot.items() if v is not none %}{{ k }}={{ v }}{{ ' · ' if not loop.last }}{% endfor %}</td>
 </tr>
-{% else %}<tr><td colspan="7" class="text-center text-slate-500 py-8">No observations yet — run a scan.</td></tr>{% endfor %}
+{% else %}<tr><td colspan="9" class="text-center text-slate-500 py-8">No observations yet — run a scan.</td></tr>{% endfor %}
 </table>
 </div>
 {{ pagination(page, pages, '/scanner/history?symbol=' ~ symbol ~ '&') }}

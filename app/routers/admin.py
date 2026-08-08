@@ -454,13 +454,62 @@ def compliance_page(request: Request, db: Session = Depends(get_db), user: User 
 
 TF_MINUTES = {"1m": 1, "5m": 5, "15m": 15, "30m": 30, "1h": 60, "4h": 240, "1d": 1440}
 
+# Integrity reports scan up to 5000 recent bars per feed — cache them so the
+# page stays fast; the TTL keeps the numbers at most 10 minutes old.
+_INTEGRITY_CACHE: dict = {}
+_INTEGRITY_TTL_S = 600
+_INTEGRITY_SCAN_CAP = 5000
+
+
+def _feed_integrity(db, symbol: str, tf: str, count: int, last_ts) -> dict:
+    """Research-readiness verdict for one dataset, from the SAME validator the
+    backtester runs (never a separate, softer check)."""
+    import time as _time
+
+    from app.models.trading import Candle
+    from app.services.backtest import MIN_CANDLES, validate_candles
+
+    key = (symbol, tf)
+    cached = _INTEGRITY_CACHE.get(key)
+    # last_ts in the key-check: a fresh candle invalidates the cache early.
+    if cached and cached["_at"] + _INTEGRITY_TTL_S > _time.time() and cached["_last"] == str(last_ts):
+        return cached
+    rows = (db.query(Candle).filter_by(symbol=symbol, tf=tf)
+            .order_by(Candle.ts.desc()).limit(_INTEGRITY_SCAN_CAP).all())
+    rows.reverse()
+    rep = validate_candles(rows, tf, symbol)
+    sources = [s or "unknown" for (s,) in
+               db.query(Candle.source).filter_by(symbol=symbol, tf=tf).distinct().all()]
+    if count < MIN_CANDLES:
+        ready, ready_color = "NOT READY", "red"
+        ready_why = f"only {count} candles (≥{MIN_CANDLES} required)"
+    elif rep.get("invalid_ohlc") or rep.get("out_of_order") or rep.get("duplicates") or rep.get("abnormal"):
+        ready, ready_color = "NOT READY", "red"
+        ready_why = "; ".join(rep.get("issues", [])) or "integrity issues"
+    elif rep.get("gaps"):
+        ready, ready_color = "GAPS - LIMITED", "yellow"
+        ready_why = f"{rep['gaps']} gaps in scanned window"
+    elif count < 1000:
+        ready, ready_color = "LIMITED", "yellow"
+        ready_why = f"{count} candles — runnable, small sample"
+    else:
+        ready, ready_color = "READY", "green"
+        ready_why = "clean, sufficient sample"
+    out = {**rep, "ready": ready, "ready_color": ready_color, "ready_why": ready_why,
+           "sources": sources, "scanned": len(rows),
+           "_at": _time.time(), "_last": str(last_ts)}
+    _INTEGRITY_CACHE[key] = out
+    return out
+
 
 @router.get("/data")
 def data_health(request: Request, db: Session = Depends(get_db), user: User = Depends(admin_user)):
-    """Feed health: candle freshness per symbol/tf, decision + webhook ingest
-    ages. Iron Rule 5 applied to data: stale rows, not green endpoints, are
-    the truth."""
-    from app.models.trading import Candle, DecisionEvent
+    """Feed health: per-dataset Research Ready verdicts, expected-vs-actual
+    candle timing, and liveness (heartbeats) shown separately from event
+    streams. Iron Rule 5 applied to data: stale rows, not green endpoints,
+    are the truth — and 'alive' is never proof of 'producing'."""
+    from app.models.trading import Candle, DecisionEvent, MT5Account
+    from app.services.market_time import TF_SECONDS, WEEKEND_247, market_reference_time
 
     now = utcnow()
 
@@ -478,12 +527,57 @@ def data_health(request: Request, db: Session = Depends(get_db), user: User = De
             db.query(func.max(Candle.ts), func.count()).filter_by(symbol=symbol, tf=tf).first()
         )
         age = age_minutes(last_ts)
-        expected = TF_MINUTES.get(tf, 60)
-        # Stale = older than 3 bars (weekends will show stale — that's honest).
-        status = "ok" if age is not None and age <= expected * 3 else "stale"
-        feeds.append({"symbol": symbol, "tf": tf, "count": count, "age": age, "status": status})
+        tf_min = TF_MINUTES.get(tf, 60)
+        tf_sec = TF_SECONDS.get(tf, 3600)
+
+        # Expected vs actual: candle age alone misleads (a 4h bar being 2h
+        # old is normal). Compare against the market clock and show when the
+        # next bar is due.
+        ref = market_reference_time(symbol, now)
+        market_open = symbol in WEEKEND_247 or now.weekday() < 5
+        eff_age = age_minutes(None) if last_ts is None else int(
+            max(0, (ref - (last_ts if last_ts.tzinfo else last_ts.replace(
+                tzinfo=__import__("datetime").timezone.utc))).total_seconds()) // 60)
+        if market_open:
+            next_close_in = tf_sec // 60 - int(now.timestamp() // 60) % (tf_sec // 60)
+        else:
+            next_close_in = None  # market closed — no bar is due
+        if age is None:
+            sched, sched_color, sched_why = "NO DATA", "red", "no candles ingested"
+        elif eff_age <= tf_min * 2:
+            sched, sched_color, sched_why = "ON SCHEDULE", "green", "last close within 2 bars"
+        elif eff_age <= tf_min * 6:
+            sched, sched_color = "DELAYED", "yellow"
+            sched_why = f"last close {eff_age}m ago vs {tf_min}m bar (market clock)"
+        else:
+            sched, sched_color = "STALE", "red"
+            sched_why = f"no closed bar for {eff_age}m on the market clock"
+
+        integ = _feed_integrity(db, symbol, tf, count, last_ts)
+        feeds.append({"symbol": symbol, "tf": tf, "count": count, "age": age,
+                      "next_close_in": next_close_in, "market_open": market_open,
+                      "sched": sched, "sched_color": sched_color, "sched_why": sched_why,
+                      "integrity": integ})
     feeds.sort(key=lambda f: (f["symbol"], TF_MINUTES.get(f["tf"], 999)))
 
+    # --- Liveness (is it ALIVE?) — heartbeats, never event content ---------
+    heartbeats = []
+    for acc in db.query(MT5Account).order_by(MT5Account.login).all():
+        hb_age = age_minutes(acc.last_heartbeat_at)
+        color = ("green" if hb_age is not None and hb_age < 5
+                 else "yellow" if hb_age is not None and hb_age < 60 else "red")
+        heartbeats.append({"name": f"MT5 {acc.login}", "age": hb_age,
+                           "expected": "every 60s", "color": color,
+                           "why": "reporter heartbeat" if hb_age is not None else "never reported"})
+    last_webhook = db.query(func.max(WebhookLog.created_at)).filter(WebhookLog.source == "brain").scalar()
+    wh_age = age_minutes(last_webhook)
+    heartbeats.append({"name": "brain webhook (any)", "age": wh_age,
+                       "expected": "on any brain activity",
+                       "color": "green" if wh_age is not None and wh_age < 120
+                       else "yellow" if wh_age is not None and wh_age < 1440 else "red",
+                       "why": "any POST from brain boxes (candles/decisions/bias)"})
+
+    # --- Event streams (is it PRODUCING?) — judged on the market clock -----
     last_signal = db.query(func.max(Signal.created_at)).scalar()
     # Ingest normalizes system to v7/v18, but rows written before that fix may
     # carry brain self-labels (BSv7 etc.) — match both so tiles never lie "never".
@@ -491,14 +585,29 @@ def data_health(request: Request, db: Session = Depends(get_db), user: User = De
         DecisionEvent.system.in_(("v7", "BSv7"))).scalar()
     last_decision_v18 = db.query(func.max(DecisionEvent.created_at)).filter(
         DecisionEvent.system.in_(("v18", "BSv18", "BSv18ULTIMATE"))).scalar()
-    last_webhook = db.query(func.max(WebhookLog.created_at)).filter(WebhookLog.source == "brain").scalar()
+    market_ref = market_reference_time("GOLD", now)  # non-crypto market clock
+
+    def stream(name, ts, expected):
+        age = age_minutes(ts)
+        if ts is None:
+            eff = None
+        else:
+            t = ts if ts.tzinfo else ts.replace(tzinfo=__import__("datetime").timezone.utc)
+            eff = int(max(0, (market_ref - t).total_seconds()) // 60)
+        color = ("red" if eff is None else "green" if eff <= 1440
+                 else "yellow" if eff <= 7200 else "red")
+        why = ("no events ever received" if eff is None
+               else "within a market day" if color == "green"
+               else f"quiet for {eff // 1440}d on the market clock — check the mirror if this persists into market hours")
+        return {"name": name, "age": age, "expected": expected, "color": color, "why": why}
+
     streams = [
-        {"name": "v18 signal mirror", "age": age_minutes(last_signal)},
-        {"name": "v18 decision stream", "age": age_minutes(last_decision_v18)},
-        {"name": "v7 decision stream", "age": age_minutes(last_decision_v7)},
-        {"name": "brain webhook (any)", "age": age_minutes(last_webhook)},
+        stream("v18 signal mirror", last_signal, "market-hours dependent"),
+        stream("v18 decision stream", last_decision_v18, "several per market day"),
+        stream("v7 decision stream", last_decision_v7, "several per market day"),
     ]
-    return _page(request, "data", user, "data", feeds=feeds, streams=streams)
+    return _page(request, "data", user, "data", feeds=feeds, streams=streams,
+                 heartbeats=heartbeats)
 
 
 # --- super admin -----------------------------------------------------------

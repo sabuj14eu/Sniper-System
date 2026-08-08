@@ -23,6 +23,22 @@ _SHIFT = int(os.environ.get("BB_SESSION_SHIFT_HOURS", "0"))
 
 WEEKEND_247 = {"BTC", "ETH"}  # markets that trade through the weekend
 
+# Canonical timeframe durations — every module measures bars with these.
+TF_MINUTES = {"1m": 1, "5m": 5, "15m": 15, "30m": 30, "1h": 60, "4h": 240, "1d": 1440}
+TF_SECONDS = {k: v * 60 for k, v in TF_MINUTES.items()}
+
+
+def closed_only(candles, tf: str, now: datetime | None = None):
+    """Research-grade filter: keep only candles whose bar has CLOSED
+    (ts is the bar's open time; closed when ts + tf duration has passed).
+    A forming bar mid-formation is a repainting hazard — backtester and
+    scanner must never see it, even if one slips into storage."""
+    now = aware(now) if now else datetime.now(timezone.utc)
+    dur = timedelta(seconds=TF_SECONDS.get(tf, 0))
+    if not dur:
+        return list(candles)
+    return [c for c in candles if aware(c.ts) + dur <= now]
+
 
 def aware(ts: datetime) -> datetime:
     return ts if ts.tzinfo else ts.replace(tzinfo=timezone.utc)

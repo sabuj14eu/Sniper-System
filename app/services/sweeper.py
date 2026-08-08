@@ -143,10 +143,13 @@ def sweep_subscriptions(db: Session) -> int:
 
 
 def run_sweep(db: Session) -> dict:
+    from app.services.outcomes import compute_outcomes
+
     result = {
         "offline_flagged": sweep_offline_bots(db),
         "auto_stops": sweep_risk(db),
         "subscriptions": sweep_subscriptions(db),
+        "scan_outcomes": compute_outcomes(db),
     }
     if any(result.values()):
         log.info("sweep: %s", result)

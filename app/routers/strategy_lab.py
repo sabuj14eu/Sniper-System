@@ -19,6 +19,7 @@ from app.deps import current_user
 from app.models.trading import BacktestRun, Candle, Strategy
 from app.models.user import User
 from app.services import backtest
+from app.services.market_time import closed_only
 from app.templating import templates
 
 router = APIRouter(prefix="/strategy", tags=["strategy-lab"])
@@ -99,8 +100,8 @@ async def run_backtest(request: Request, db: Session = Depends(get_db), user: Us
     if not conditions:
         return RedirectResponse("/strategy?error=Add at least one condition", status_code=302)
 
-    candles = (
-        db.query(Candle).filter_by(symbol=symbol, tf=tf).order_by(Candle.ts.asc()).all()
+    candles = closed_only(
+        db.query(Candle).filter_by(symbol=symbol, tf=tf).order_by(Candle.ts.asc()).all(), tf
     )
     validation = backtest.validate_candles(candles, tf, symbol)
     result = backtest.run_backtest(candles, conditions, **params)
@@ -153,7 +154,8 @@ def rerun_strategy(strategy_id: int, db: Session = Depends(get_db), user: User =
     s = db.get(Strategy, strategy_id)
     if s is None or s.user_id != user.id:
         raise HTTPException(404)
-    candles = db.query(Candle).filter_by(symbol=s.symbol, tf=s.tf).order_by(Candle.ts.asc()).all()
+    candles = closed_only(
+        db.query(Candle).filter_by(symbol=s.symbol, tf=s.tf).order_by(Candle.ts.asc()).all(), s.tf)
     validation = backtest.validate_candles(candles, s.tf, s.symbol)
     params = {"direction": s.direction, "sl_atr": s.sl_atr, "tp_atr": s.tp_atr, "risk_pct": s.risk_pct}
     result = backtest.run_backtest(candles, s.conditions, **params)
@@ -233,4 +235,57 @@ def run_detail(run_id: int, request: Request, db: Session = Depends(get_db), use
     return templates.TemplateResponse(request, "dash/backtest_result.html", {
         "user": user, "active": "strategy", "run": run,
         "r": run.result, "wf": run.walkforward, "mc": run.montecarlo,
+    })
+
+
+@router.get("/runs/{run_id}/trades/{idx}")
+def trade_audit(run_id: int, idx: int, request: Request,
+                db: Session = Depends(get_db), user: User = Depends(current_user)):
+    """Trade-by-trade audit: the historical state that produced one backtest
+    trade — condition checklist, prices, and the candle window. Everything
+    shown was available AT the signal bar; nothing here uses later data."""
+    from datetime import datetime as _dt, timedelta as _td
+
+    from app.services.market_time import TF_SECONDS
+    from app.services.scanner import _check
+
+    run = db.get(BacktestRun, run_id)
+    if run is None or run.user_id != user.id:
+        raise HTTPException(404)
+    tl = (run.result or {}).get("trade_list") or []
+    if idx < 0 or idx >= len(tl):
+        raise HTTPException(404, "No such trade in this run")
+    t = tl[idx]
+
+    snap = t.get("snapshot") or {}
+    checks = []
+    for c in (run.params or {}).get("conditions") or []:
+        ok, detail = _check(c, snap)
+        checks.append({"field": c.get("field"), "op": c.get("op", "eq"),
+                       "value": c.get("value"), "actual": detail, "ok": ok})
+
+    # Historical candle window, located by timestamp (index-independent, so
+    # later ingests never shift it). Runs from before v1.8.4 lack trade
+    # timestamps — say so instead of guessing.
+    window, window_note = [], None
+    if t.get("signal_ts") and t.get("exit_ts"):
+        tf_sec = TF_SECONDS.get(run.tf, 3600)
+        sig = _dt.fromisoformat(t["signal_ts"])
+        exi = _dt.fromisoformat(t["exit_ts"])
+        rows = (db.query(Candle)
+                .filter(Candle.symbol == run.symbol, Candle.tf == run.tf,
+                        Candle.ts >= sig - _td(seconds=30 * tf_sec),
+                        Candle.ts <= exi + _td(seconds=10 * tf_sec))
+                .order_by(Candle.ts.asc()).all())
+        window = [{"t": c.ts.isoformat()[:16], "o": c.open, "h": c.high,
+                   "l": c.low, "c": c.close} for c in rows]
+        if not window:
+            window_note = "Candles for this window are no longer in the store."
+    else:
+        window_note = "Trade timestamps unavailable — run predates engine v2 trade stamping; re-run the strategy for a full audit."
+
+    return templates.TemplateResponse(request, "dash/trade_audit.html", {
+        "user": user, "active": "strategy", "run": run, "t": t, "idx": idx,
+        "checks": checks, "window": window, "window_note": window_note,
+        "total": len(tl),
     })

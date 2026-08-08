@@ -159,13 +159,14 @@
 <h3 class="font-semibold text-white mb-3">Last trades</h3>
 <div class="bg-slate-900 border border-slate-800 rounded-xl overflow-x-auto">
 <table class="data w-full">
-<tr><th>Entry time (UTC)</th><th>Dir</th><th>Entry</th><th>Exit</th><th>R</th><th>Outcome</th><th>Session</th><th>Bars held</th></tr>
+<tr><th>Entry time (UTC)</th><th>Dir</th><th>Entry</th><th>Exit</th><th>R</th><th>Outcome</th><th>Session</th><th>Bars held</th><th></th></tr>
 {% for t in r.trade_list|reverse %}
 <tr><td>{{ t.ts[:16]|replace('T',' ') }}</td>
   <td class="{{ 'text-emerald-400' if t.dir=='long' else 'text-rose-400' }}">{{ t.dir }}</td>
   <td>{{ t.entry|round(3) }}</td><td>{{ t.exit|round(3) }}</td>
   <td class="{{ 'text-emerald-400' if t.r > 0 else 'text-rose-400' }}">{{ t.r }}</td>
-  <td>{{ t.outcome }}</td><td>{{ t.session }}</td><td>{{ t.bars }}</td></tr>
+  <td>{{ t.outcome }}</td><td>{{ t.session }}</td><td>{{ t.bars }}</td>
+  <td><a href="/strategy/runs/{{ run.id }}/trades/{{ r.trade_list|length - loop.index }}" class="text-brand text-xs">audit →</a></td></tr>
 {% endfor %}
 </table>
 </div>

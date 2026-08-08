@@ -3,6 +3,30 @@
 {% block content %}
 <h1 class="text-2xl font-bold text-white mb-1">Research</h1>
 <p class="text-sm text-slate-500 mb-6">Scorecards, edge reports and backtests pushed by the brain — real harness output, never synthetic.</p>
+
+<h3 class="font-semibold text-white mb-2">Strategy leaderboard</h3>
+<p class="text-xs text-slate-500 mb-3">Ranked by robustness — out-of-sample profit factor, drawdown, overfit verdict — never by raw return. Evidence Law: under {{ 100 }} trades nothing is judged.</p>
+<div class="bg-slate-900 border border-slate-800 rounded-xl overflow-x-auto mb-8">
+<table class="data w-full">
+<tr><th>Strategy</th><th>Market</th><th>OOS PF</th><th>OOS WR</th><th>Max DD</th><th>Expectancy</th><th>Trades</th><th>MC p5</th><th>Robustness</th></tr>
+{% for s in leaderboard %}
+<tr>
+  <td><a href="/strategy/runs/{{ s.run.id }}" class="text-brand font-semibold">{{ s.name }}</a></td>
+  <td class="text-xs">{{ s.symbol }} {{ s.tf }}</td>
+  <td class="font-semibold">{{ s.oos_pf if s.oos_pf is not none else '—' }}</td>
+  <td>{{ s.oos_wr ~ '%' if s.oos_wr is not none else '—' }}</td>
+  <td>{{ s.max_dd ~ '%' if s.max_dd is not none else '—' }}</td>
+  <td>{{ s.expectancy ~ 'R' if s.expectancy is not none else '—' }}</td>
+  <td>{{ s.trades }}</td>
+  <td class="text-xs">{{ s.mc_p5 ~ '%' if s.mc_p5 is not none else '—' }}</td>
+  <td><span title="{{ s.why }}" class="font-semibold {{ 'text-emerald-400' if s.color == 'green' else 'text-amber-400' if s.color == 'yellow' else 'text-rose-400' }}">
+    {{ '🟢' if s.color == 'green' else '🟡' if s.color == 'yellow' else '🔴' }} {{ s.verdict }}</span></td>
+</tr>
+{% else %}
+<tr><td colspan="9" class="text-center text-slate-500 py-6">No backtest runs yet — build one in <a href="/strategy" class="text-brand">Strategy Builder</a>.</td></tr>
+{% endfor %}
+</table>
+</div>
 <div class="flex gap-2 mb-4 text-sm flex-wrap">
   <a href="/research" class="px-3 py-1.5 rounded-lg {{ 'bg-slate-700' if not kind else 'bg-slate-900 border border-slate-800' }}">All</a>
   {% for k in kinds %}

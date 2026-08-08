@@ -1,5 +1,74 @@
 # Changelog
 
+## 1.8.4 — Data Integrity & Research Ready
+
+### 1. Forming-candle bug (CRITICAL, fix deployed first)
+MT5's `copy_rates_from_pos(..., start_pos=0, ...)` position 0 is the
+**currently forming bar** — the live reporter loop was pushing a partial
+candle every cycle. Upserts self-healed history once bars closed, but
+research run mid-bar could read partial values (repainting class).
+- **Reporter v1.3.0**: always fetches from position 1 — closed bars only,
+  guaranteed by position semantics, no clock arithmetic.
+- **Platform ingest guard** (kept even after the reporter fix): a candle
+  whose close time (`ts + tf`) hasn't passed is refused. Idempotent upsert
+  re-accepts the same bar on the next push after it closes.
+- **Research filters**: backtester routes and scanner snapshots run
+  `closed_only()` (new, in `market_time.py` beside the canonical
+  `TF_MINUTES`/`TF_SECONDS`) — even a forming bar planted directly in the
+  DB is invisible to research. Tests prove all three layers.
+- Existing stored data self-heals: any stored forming bar is overwritten by
+  its closed version on the next reporter cycle. No wipe needed.
+
+### 2-4. Data Health: Research Ready, expected-vs-actual, alive-vs-producing
+- Every dataset gets a verdict from the SAME validator the backtester runs:
+  🟢 READY / 🟡 LIMITED / GAPS / 🔴 NOT READY, with count, coverage, gaps,
+  duplicates, invalid OHLC, source(s). Integrity scans the recent 5000 bars
+  per feed, cached 10 min.
+- Expected vs actual timing: last closed age, "next close in Xm" (or
+  "market closed"), ON SCHEDULE / DELAYED / STALE on the market clock
+  (weekend-aware). A 2h-old 4h candle no longer looks stale.
+- Liveness (MT5 heartbeats per account, brain webhook) shown separately
+  from event streams (signal mirror, v18/v7 decisions) with expected
+  frequency — alive ≠ producing. Every warning explains why.
+
+### 5. Scanner Outcome Tracking (research evidence, never execution)
+- New `app/services/outcomes.py`: forward move at +15m/+1h/+4h/+1d per
+  observation, measured after the fact from closed 15m candles; favorable =
+  move in the zone's direction; ATR-normalized R when ATR was captured.
+  Market-closed horizons use the frozen last close — never interpolated.
+  Outcomes are written once, never recomputed. Runs via the sweeper and
+  opportunistically on scanner pages.
+- `/scanner/outcomes`: aggregates by scan + zone with per-horizon avg and
+  win rate; ⚠ LOW SAMPLE below n=20 (Evidence Law), "building" until ~100.
+- Scan history shows +1h/+1d outcomes per row.
+- Observation snapshots now also store `last_close` and `atr`
+  (point-in-time feature rows for the future Model Lab — stored, not
+  trained on).
+
+### 6. Trade-by-trade audit
+- Engine stamps `signal_ts`/`exit_ts`/`sl`/`tp` on every trade (append-only).
+- `/strategy/runs/{id}/trades/{n}`: condition checklist with actual values
+  at the signal bar, prices/R/outcome (ambiguous flagged), reproducibility
+  block, and the historical candle window with entry/SL/TP lines — located
+  by timestamp so later ingests never shift it. Pre-1.8.4 runs say so
+  honestly instead of guessing.
+
+### 7. Research leaderboard
+- `/research` ranks strategies by robustness: OOS PF, overfit verdict,
+  drawdown, MC 5th percentile, trade count — NEVER raw return. Verdicts:
+  🟢 ROBUST (OOS PF ≥1.1, ≥100 trades, no overfit) · 🟡 LOW SAMPLE /
+  MARGINAL · 🔴 NO OOS / OVERFIT? / NO EDGE, each with its reason.
+
+### Migration (run before restart)
+```sql
+ALTER TABLE scan_observations ADD COLUMN IF NOT EXISTS outcomes JSON DEFAULT '{}';
+ALTER TABLE scan_observations ADD COLUMN IF NOT EXISTS outcome_status VARCHAR(12) DEFAULT 'pending';
+CREATE INDEX IF NOT EXISTS ix_scan_observations_outcome_status ON scan_observations (outcome_status);
+```
+Then on the Windows VPS: re-download the reporter from the platform
+(`/downloads/mt5-reporter.py`) and restart the BrotherBotReporter task —
+the closed-bars-only fix lives in the agent.
+
 ## 1.8.3 — v7 decision stream repair (the "never" fix)
 
 Root cause chain: the v7 telemetry backfill posts to `/webhooks/brain/signal`

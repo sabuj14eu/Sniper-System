@@ -64,6 +64,7 @@ def parse_event_ts(value):
         pass
     return None
 from app.models.user import utcnow
+from app.services.market_time import TF_SECONDS
 from app.services.notify import format_signal_message, notify_user
 
 router = APIRouter(prefix="/webhooks", tags=["webhooks"])
@@ -268,6 +269,12 @@ def upsert_candles(db: Session, symbol: str, tf: str, rows: list[dict], source: 
     # the source (MT5 sends broker-server time). Refuse it — bad clocks must
     # be fixed at the agent (BB_BROKER_UTC_OFFSET), never stored.
     max_ts = _dt.now(_tz.utc) + __import__("datetime").timedelta(minutes=3)
+    # Closed-bar guard: ts is the bar's OPEN time, so the bar is closed only
+    # once ts + tf has passed. A forming bar is a repainting hazard — even if
+    # an agent pushes it, the canonical store refuses it. Idempotent upserts
+    # mean the same bar is accepted on the next push after it closes.
+    now = _dt.now(_tz.utc)
+    tf_sec = TF_SECONDS.get(tf, 0)
     for c in rows:
         ts_raw = c.get("ts") or c.get("time")
         try:
@@ -282,6 +289,8 @@ def upsert_candles(db: Session, symbol: str, tf: str, rows: list[dict], source: 
             continue
         if ts > max_ts:
             continue  # future-dated -> rejected
+        if tf_sec and ts + __import__("datetime").timedelta(seconds=tf_sec) > now:
+            continue  # still forming -> rejected (closed candles only)
         row = db.query(Candle).filter_by(symbol=symbol, tf=tf, ts=ts).first()
         if row is None:
             row = Candle(symbol=symbol, tf=tf, ts=ts, open=o, high=h, low=l, close=cl)

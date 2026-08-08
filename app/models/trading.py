@@ -212,6 +212,12 @@ class ScanObservation(Base):
     zone: Mapped[str] = mapped_column(String(16), default="")
     score: Mapped[float | None] = mapped_column(Float, nullable=True)
     snapshot: Mapped[dict] = mapped_column(JSON, default=dict)
+    # Forward outcomes, computed AFTER the fact from closed candles only:
+    # {"baseline": px, "15m": {"pct", "fav", "r", "price"}, "1h": ..., ...}.
+    # Research evidence, never an execution signal.
+    outcomes: Mapped[dict] = mapped_column(JSON, default=dict)
+    outcome_status: Mapped[str] = mapped_column(String(12), default="pending", index=True)
+    # pending | partial | complete | no_data
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, index=True)
 
 

@@ -57,7 +57,7 @@ MT5_TERMINAL_PATH = os.environ.get("BB_MT5_PATH", "")  # optional terminal64.exe
 # charts and future backtester run on genuine terminal data.
 PUSH_CANDLES = os.environ.get("BB_PUSH_CANDLES", "0") == "1"
 CANDLE_SYMBOLS = [s.strip() for s in os.environ.get("BB_CANDLE_SYMBOLS", "").split(",") if s.strip()]
-REPORTER_VERSION = "1.1.0"
+REPORTER_VERSION = "1.3.0"
 # ---------------------------------------------------------------------------
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
@@ -238,9 +238,13 @@ CANDLE_TFS = [("15m", getattr(mt5, "TIMEFRAME_M15", None)),
               ("1d", getattr(mt5, "TIMEFRAME_D1", None))]
 
 
-def _push_rates(symbol: str, tf_name: str, tf_const, count: int, start_pos: int = 0,
+def _push_rates(symbol: str, tf_name: str, tf_const, count: int, start_pos: int = 1,
                 source: str = "") -> int:
-    rates = mt5.copy_rates_from_pos(symbol, tf_const, start_pos, count)
+    # start_pos=1: MT5 position 0 is the CURRENTLY FORMING bar. Research data
+    # must contain closed candles only — a partial bar mid-formation is a
+    # repainting/look-ahead hazard. Position semantics guarantee closure
+    # without any clock arithmetic. (The platform also rejects unclosed bars.)
+    rates = mt5.copy_rates_from_pos(symbol, tf_const, max(start_pos, 1), count)
     if rates is None or len(rates) == 0:
         return 0
     candles = [

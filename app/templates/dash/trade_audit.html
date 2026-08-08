@@ -1,0 +1,82 @@
+{% extends "dash/_base.html" %}
+{% from "_macros.html" import badge %}
+{% block content %}
+<a href="/strategy/runs/{{ run.id }}" class="text-sm text-brand">← Run #{{ run.id }} · {{ run.name }}</a>
+<h1 class="text-2xl font-bold text-white mt-2 mb-1">Trade Audit <span class="text-slate-500 text-base font-normal">#{{ idx + 1 }} of {{ total }} stored</span></h1>
+<p class="text-sm text-slate-500 mb-6">The exact historical state that produced this trade. Every value below was known at the signal bar's close — no future information.</p>
+
+<div class="grid lg:grid-cols-3 gap-4 mb-6">
+  <div class="bg-slate-900 border border-slate-800 rounded-xl p-5">
+    <h3 class="font-semibold text-white mb-3">Entry conditions at signal bar</h3>
+    <table class="w-full text-sm">
+    {% for c in checks %}
+    <tr class="border-b border-slate-800/60">
+      <td class="py-1.5">{{ c.field }}</td>
+      <td class="text-slate-500 text-xs">{{ c.op }} {{ c.value }}</td>
+      <td class="text-slate-400">{{ c.actual }}</td>
+      <td class="text-right">{{ '✓' if c.ok else '✗' }}</td>
+    </tr>
+    {% else %}<tr><td class="text-slate-500 py-2">No stored conditions.</td></tr>{% endfor %}
+    </table>
+    <div class="text-xs text-slate-500 mt-3 space-y-1">
+      <div>structure: {{ t.snapshot.structure or '—' }} · session: {{ t.session }} · regime: {{ t.regime }}</div>
+      <div>Execution: decided at signal close → filled at next candle open</div>
+    </div>
+  </div>
+
+  <div class="bg-slate-900 border border-slate-800 rounded-xl p-5">
+    <h3 class="font-semibold text-white mb-3">Prices &amp; result</h3>
+    <table class="w-full text-sm">
+      <tr class="border-b border-slate-800/60"><td class="py-1.5 text-slate-500">Direction</td><td class="{{ 'text-emerald-400' if t.dir == 'long' else 'text-rose-400' }} font-semibold">{{ t.dir | upper }}</td></tr>
+      <tr class="border-b border-slate-800/60"><td class="py-1.5 text-slate-500">Signal bar</td><td>{{ (t.signal_ts or '—')[:16] | replace('T', ' ') }}</td></tr>
+      <tr class="border-b border-slate-800/60"><td class="py-1.5 text-slate-500">Entry (next open)</td><td>{{ t.entry }} <span class="text-xs text-slate-500">{{ t.ts[:16] | replace('T', ' ') }}</span></td></tr>
+      <tr class="border-b border-slate-800/60"><td class="py-1.5 text-slate-500">SL</td><td>{{ t.sl if t.sl is defined else '—' }}</td></tr>
+      <tr class="border-b border-slate-800/60"><td class="py-1.5 text-slate-500">TP</td><td>{{ t.tp if t.tp is defined else '—' }}</td></tr>
+      <tr class="border-b border-slate-800/60"><td class="py-1.5 text-slate-500">ATR at entry</td><td>{{ t.atr_at_entry }}</td></tr>
+      <tr class="border-b border-slate-800/60"><td class="py-1.5 text-slate-500">Exit</td><td>{{ t.exit }} <span class="text-xs text-slate-500">{{ (t.exit_ts or '')[:16] | replace('T', ' ') }} · {{ t.bars }} bars</span></td></tr>
+      <tr class="border-b border-slate-800/60"><td class="py-1.5 text-slate-500">Outcome</td><td>{{ badge(t.outcome, 'green' if t.outcome == 'win' else 'red' if t.outcome == 'loss' else 'slate') }}
+        {% if t.ambiguous %}<span class="text-amber-400 text-xs ml-1" title="bar touched both SL and TP — resolved conservatively as a loss">AMBIGUOUS → conservative</span>{% endif %}</td></tr>
+      <tr><td class="py-1.5 text-slate-500">R</td><td class="font-bold {{ 'text-emerald-400' if t.r > 0 else 'text-rose-400' }}">{{ '%+.2f' % t.r }}R</td></tr>
+    </table>
+  </div>
+
+  <div class="bg-slate-900 border border-slate-800 rounded-xl p-5">
+    <h3 class="font-semibold text-white mb-3">Reproducibility</h3>
+    <table class="w-full text-sm">
+      <tr class="border-b border-slate-800/60"><td class="py-1.5 text-slate-500">Run</td><td>#{{ run.id }}</td></tr>
+      <tr class="border-b border-slate-800/60"><td class="py-1.5 text-slate-500">Strategy hash</td><td class="font-mono text-xs">{{ run.params.get('strategy_hash', '—') }}</td></tr>
+      <tr class="border-b border-slate-800/60"><td class="py-1.5 text-slate-500">Engine</td><td>{{ run.params.get('engine_version', '—') }}</td></tr>
+      <tr class="border-b border-slate-800/60"><td class="py-1.5 text-slate-500">Dataset</td><td>{{ run.symbol }} {{ run.tf }} · {{ run.params.get('dataset', {}).get('count', '?') }} closed candles</td></tr>
+      <tr><td class="py-1.5 text-slate-500">Costs</td><td class="text-xs">spread {{ run.result.get('costs', {}).get('spread', 0) }} · slip {{ run.result.get('costs', {}).get('slippage', 0) }} · comm {{ run.result.get('costs', {}).get('commission_r', 0) }}R</td></tr>
+    </table>
+    <p class="text-xs text-slate-600 mt-3">Same dataset + same hash + same engine ⇒ identical trade, six months from now.</p>
+  </div>
+</div>
+
+<h3 class="font-semibold text-white mb-3">Historical candle window</h3>
+{% if window %}
+<div class="bg-slate-900 border border-slate-800 rounded-xl p-5">
+  <canvas id="windowChart" height="90"></canvas>
+  <p class="text-xs text-slate-600 mt-2">Closes around the trade (signal −30 bars → exit +10). Lines: entry (white), SL (red), TP (green). Located by timestamp, so later data ingests never shift it.</p>
+</div>
+<script>
+const w = {{ window | tojson }};
+const entryT = "{{ t.ts[:16] }}", exitT = "{{ (t.exit_ts or '')[:16] }}";
+new Chart(document.getElementById('windowChart'), {
+  type: 'line',
+  data: { labels: w.map(p => p.t.slice(5)), datasets: [
+    { data: w.map(p => p.c), borderColor: '#38bdf8', pointRadius: w.map(p => (p.t === entryT || p.t === exitT) ? 4 : 0),
+      pointBackgroundColor: w.map(p => p.t === entryT ? '#fff' : '#f59e0b'), tension: .2 },
+    { data: w.map(() => {{ t.entry }}), borderColor: 'rgba(255,255,255,.6)', borderDash: [6,4], pointRadius: 0, borderWidth: 1 },
+    {% if t.sl is defined %}{ data: w.map(() => {{ t.sl }}), borderColor: 'rgba(244,63,94,.7)', borderDash: [6,4], pointRadius: 0, borderWidth: 1 },{% endif %}
+    {% if t.tp is defined %}{ data: w.map(() => {{ t.tp }}), borderColor: 'rgba(34,197,94,.7)', borderDash: [6,4], pointRadius: 0, borderWidth: 1 }{% endif %}
+  ]},
+  options: { plugins: { legend: { display: false } },
+    scales: { x: { ticks: { color: '#64748b', maxTicksLimit: 10 } },
+              y: { grid: { color: '#1e293b' }, ticks: { color: '#64748b' } } } }
+});
+</script>
+{% else %}
+<div class="bg-slate-900 border border-slate-800 rounded-xl p-5 text-sm text-slate-500">{{ window_note }}</div>
+{% endif %}
+{% endblock %}

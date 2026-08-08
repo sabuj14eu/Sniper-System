@@ -28,7 +28,11 @@ TF_MINUTES = {"1m": 1, "5m": 5, "15m": 15, "30m": 30, "1h": 60, "4h": 240, "1d":
 STALE_BARS = 3  # candle data older than 3 bars is stale for scanning
 
 # Central market-time rules (sessions, weekend staleness) — one truth.
-from app.services.market_time import WEEKEND_247, market_reference_time  # noqa: E402,F401
+from app.services.market_time import (  # noqa: E402,F401
+    WEEKEND_247,
+    closed_only,
+    market_reference_time,
+)
 
 
 # --- indicators (computed from canonical Candle rows only) ------------------
@@ -130,9 +134,10 @@ def build_snapshot(db: Session, symbol: str, tf: str = "15m", user_id: int | Non
     sig = db.query(Signal).filter_by(symbol=symbol).order_by(Signal.created_at.desc()).first()
     candles = (
         db.query(Candle).filter_by(symbol=symbol, tf=tf)
-        .order_by(Candle.ts.desc()).limit(120).all()
+        .order_by(Candle.ts.desc()).limit(121).all()
     )
     candles.reverse()
+    candles = closed_only(candles, tf)  # a forming bar never enters research
 
     candle_age_min = None
     candle_fresh = False
@@ -185,6 +190,7 @@ def build_snapshot(db: Session, symbol: str, tf: str = "15m", user_id: int | Non
         "candle_fresh": candle_fresh,
         "candle_age_min": candle_age_min,
         "candle_count": len(candles),
+        "last_close": last_close,  # last CLOSED bar — outcome tracking baseline
         "tf": tf,
         "rsi": rsi([c.close for c in candles]) if candle_fresh else None,
         "atr": a,

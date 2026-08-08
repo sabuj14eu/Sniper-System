@@ -322,8 +322,11 @@ def run_backtest(
                 r -= commission_r
                 trades.append({
                     "ts": aware(candles[pos["entry_i"]].ts).isoformat(),
+                    "signal_ts": aware(candles[pos["signal_i"]].ts).isoformat(),
+                    "exit_ts": aware(bar.ts).isoformat(),
                     "signal_i": pos["signal_i"], "entry_i": pos["entry_i"], "exit_i": i,
                     "dir": pos["dir"], "entry": round(pos["entry"], 5),
+                    "sl": round(pos["sl"], 5), "tp": round(pos["tp"], 5),
                     "exit": round(exit_price, 5), "r": round(r, 3), "outcome": outcome,
                     "ambiguous": ambiguous, "atr_at_entry": round(pos["atr"], 5),
                     "session": series["session"][pos["signal_i"]],
