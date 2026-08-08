@@ -763,13 +763,22 @@ def service_map(request: Request, db: Session = Depends(get_db), user: User = De
         if info["count"] > 1:
             conflicts.append(f"MT5 login {login} is registered {info['count']}× on the platform "
                              "— liveness already dedupes, but delete the stale registration.")
-    same_symbol_sources = (
-        db.query(Candle.symbol, Candle.tf, func.count(func.distinct(Candle.source)))
-        .group_by(Candle.symbol, Candle.tf)
-        .having(func.count(func.distinct(Candle.source)) > 1).all())
-    for sym, tf, n in same_symbol_sources:
-        conflicts.append(f"{sym} {tf}: candles from {n} sources — provenance is recorded "
-                         "(never silently merged); prefer one canonical reporter per symbol.")
+    # Multi-source feeds are ONE fact, not one warning per symbol/tf: both
+    # reporters (one per MT5 account, same broker) have contributed bars.
+    # Harmless — upserts are idempotent, provenance recorded — but worth one
+    # line so a future third source doesn't hide in noise.
+    multi = (db.query(Candle.symbol, Candle.tf, func.count(func.distinct(Candle.source)))
+             .group_by(Candle.symbol, Candle.tf)
+             .having(func.count(func.distinct(Candle.source)) > 1).all())
+    if multi:
+        symbols = sorted({sym for sym, _, _ in multi})
+        sources = sorted({(s or "unknown") for (s,) in db.query(Candle.source).distinct().all()})
+        conflicts.append(
+            f"{len(symbols)} symbols ({', '.join(symbols[:8])}{'…' if len(symbols) > 8 else ''}) "
+            f"carry candles from multiple sources ({', '.join(sources)}) — historical overlap "
+            "from running a reporter per account on the same broker. Harmless (idempotent "
+            "upserts, provenance recorded); prefer one canonical reporter per symbol going "
+            "forward.")
 
     guarantees = [
         "Data flows ONE WAY: bots → platform. No platform code path can dispatch, execute, or gate a trade (Iron Rule 1; enforced by tests).",
