@@ -137,3 +137,27 @@ def test_service_map_page(admin_client):
         assert token in page.text
     # The seeded duplicate 52901228 registration surfaces as a computed conflict.
     assert "registered 2" in page.text or "registrations of this login" in page.text
+
+
+def test_mt5_credentials_update_in_place(admin_client):
+    """Investor-password migration path: update credentials without
+    delete/re-add, so history and heartbeats stay attached."""
+    from app.database import SessionLocal
+    from app.models.trading import MT5Account
+
+    db = SessionLocal()
+    acc = db.query(MT5Account).filter_by(login="52834417").first()
+    old_enc, acc_id = acc.password_enc, acc.id
+    db.close()
+
+    r = admin_client.post(f"/mt5/{acc_id}/credentials",
+                          data={"password": "new-investor-pass", "password_kind": "investor"},
+                          follow_redirects=False)
+    assert r.status_code == 302
+
+    db = SessionLocal()
+    acc = db.get(MT5Account, acc_id)
+    assert acc.password_kind == "investor"
+    assert acc.password_enc != old_enc and acc.password_enc  # re-encrypted, never plaintext
+    assert "new-investor-pass" not in acc.password_enc
+    db.close()

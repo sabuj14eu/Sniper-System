@@ -35,6 +35,15 @@
       <form method="post" action="/mt5/{{ a.id }}/delete" onsubmit="return confirm('Delete this MT5 account?')">
         <button class="px-3 py-1.5 bg-rose-500/20 text-rose-400 hover:bg-rose-500/30 rounded-lg">Delete</button></form>
     </div>
+    <form method="post" action="/mt5/{{ a.id }}/credentials" class="flex flex-wrap items-end gap-2 mt-3 text-xs border-t border-slate-800 pt-3">
+      <label class="block">New password<input name="password" type="password" required
+        class="mt-1 bg-slate-800 border border-slate-700 rounded-lg px-3 py-1.5 w-44"></label>
+      <label class="block">Kind<select name="password_kind" class="mt-1 bg-slate-800 border border-slate-700 rounded-lg px-3 py-1.5">
+        <option value="investor" selected>investor (read-only, recommended)</option>
+        <option value="trading">trading</option></select></label>
+      <button class="px-3 py-1.5 bg-slate-700 hover:bg-slate-600 rounded-lg">Update credentials</button>
+      <span class="text-slate-600">updates in place — history and heartbeats stay attached</span>
+    </form>
   </div>
   {% else %}
   <div class="bg-slate-900 border border-dashed border-slate-700 rounded-xl p-10 text-center text-slate-500">

@@ -74,6 +74,27 @@ def mt5_add(
     return RedirectResponse("/mt5", status_code=302)
 
 
+@router.post("/mt5/{account_id}/credentials")
+def mt5_credentials(
+    account_id: int,
+    request: Request,
+    password: str = Form(...),
+    password_kind: str = Form("investor"),
+    db: Session = Depends(get_db),
+    user: User = Depends(current_user),
+):
+    """Update stored credentials in place — no delete/re-add, so trade
+    history and heartbeats stay attached. Investor (read-only) passwords
+    recommended: the platform never trades, so it never needs more."""
+    acc = _own_account(db, user, account_id)
+    acc.password_enc = encrypt_secret(password)
+    acc.password_kind = password_kind if password_kind in ("investor", "trading") else "investor"
+    audit(db, "mt5_connect", f"credentials updated ({acc.password_kind}) for {acc.login}",
+          user_id=user.id, request=request, commit=False)
+    db.commit()
+    return RedirectResponse("/mt5", status_code=302)
+
+
 @router.post("/mt5/{account_id}/{action}")
 def mt5_action(
     account_id: int,
