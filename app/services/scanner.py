@@ -26,6 +26,19 @@ MACRO_SYMBOLS = {"DXY", "US10Y", "VIX"}
 
 TF_MINUTES = {"1m": 1, "5m": 5, "15m": 15, "30m": 30, "1h": 60, "4h": 240, "1d": 1440}
 STALE_BARS = 3  # candle data older than 3 bars is stale for scanning
+WEEKEND_247 = {"BTC", "ETH"}  # crypto trades through the weekend — strict staleness
+
+
+def market_reference_time(symbol: str, now: datetime | None = None) -> datetime:
+    """Freshness is measured against the market clock, not the wall clock:
+    on weekends a Friday-close candle is the freshest a closed market can
+    offer, so non-crypto symbols compare against Friday ~22:00 UTC."""
+    now = now or utcnow()
+    if symbol in WEEKEND_247 or now.weekday() < 5:
+        return now
+    days_back = now.weekday() - 4  # Sat=1, Sun=2
+    friday = (now - timedelta(days=days_back)).replace(hour=22, minute=0, second=0, microsecond=0)
+    return min(now, friday) if friday < now else friday
 
 
 # --- indicators (computed from canonical Candle rows only) ------------------
@@ -135,7 +148,11 @@ def build_snapshot(db: Session, symbol: str, tf: str = "15m", user_id: int | Non
     candle_fresh = False
     if candles:
         candle_age_min = int((utcnow() - _aware(candles[-1].ts)).total_seconds() // 60)
-        candle_fresh = candle_age_min <= TF_MINUTES.get(tf, 60) * STALE_BARS
+        # Market-hours aware: weekends compare against Friday close for
+        # non-crypto symbols instead of the wall clock.
+        ref = market_reference_time(symbol)
+        effective_age = int((ref - _aware(candles[-1].ts)).total_seconds() // 60)
+        candle_fresh = effective_age <= TF_MINUTES.get(tf, 60) * STALE_BARS
 
     last_close = candles[-1].close if candles else None
     a = atr(candles) if candle_fresh else None

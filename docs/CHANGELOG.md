@@ -1,5 +1,44 @@
 # Changelog
 
+## 1.7.0 / 1.8.0 — Strategy Lab: Builder + Backtester + Walk-forward + Monte Carlo
+
+**Backtest engine** (`app/services/backtest.py`) on REAL ingested candles:
+- No lookahead: swing pivots usable only after confirmation (+3 bars);
+  indicators computed strictly from data up to the current bar; day-anchored
+  VWAP; conservative same-bar rule (SL before TP).
+- Honesty: refuses under 200 candles ("insufficient data"); conditions with
+  no per-bar history (bias/score/council/news) are reported IGNORED, never
+  silently dropped; results under n=20 trades flagged LOW SAMPLE.
+- Entries reuse scanner condition schema (structure, session, RSI, VWAP
+  distance, volume ratio, compression); direction auto (structure decides)
+  or forced; ATR-multiple SL/TP; compounding risk-% sizing.
+- Stats: WR, PF, avg/expectancy R, per-trade Sharpe, net return, max DD,
+  equity curve, monthly R, session breakdown, trade list.
+
+**Walk-forward** (v1.8): chronological TRAIN(50%) / VALIDATE(25%) /
+FORWARD(25%) segments — VALIDATE and FORWARD decide, never TRAIN — with an
+overfitting-risk verdict (LOW/MEDIUM/HIGH) and small-segment inconclusive
+flags.
+
+**Monte Carlo** (v1.8): seeded (reproducible) resampling of the observed
+trade sequence — expected/worst/best return, probability of loss,
+P(DD>10%), expected + p95 max DD, risk of ruin. Refuses under 10 trades.
+
+**Strategy Lab UI** (new sidebar group): `/strategy` builder (available-data
+panel shows candle counts and refuses thin markets), one click runs
+Backtest + Walk-forward + Monte Carlo together, saved strategies with
+re-run, `/strategy/runs` comparison table (WR/PF/net/DD/MC-p5/overfit).
+Every run stored (`backtest_runs`) for research.
+
+**Constitutional**: strategies are research artifacts — there is NO
+deploy-to-execution surface; the brain/harness remains the only live path.
+
+**Scanner fix**: staleness is now market-hours aware — on weekends,
+non-crypto symbols measure candle age against Friday 22:00 UTC instead of
+the wall clock (BTC/ETH stay strict). No more weekend-wide exclusions.
+
+New tables only (`strategies`, `backtest_runs`) — created automatically.
+
 ## 1.6.0 — Scanner Engine + per-bot settings
 
 **Scanner Engine** (`app/services/scanner.py`) — engine first, page second.

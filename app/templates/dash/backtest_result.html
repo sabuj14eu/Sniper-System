@@ -1,0 +1,127 @@
+{% extends "dash/_base.html" %}
+{% from "_macros.html" import stat, badge %}
+{% block content %}
+<a href="/strategy" class="text-sm text-brand">← Strategy Builder</a>
+<div class="flex items-center justify-between mt-2 mb-1 flex-wrap gap-2">
+  <h1 class="text-2xl font-bold text-white">{{ run.name }}</h1>
+  <div class="flex gap-2 text-xs">
+    {{ badge(run.symbol ~ ' ' ~ run.tf, 'blue') }}
+    {% if r.low_sample %}{{ badge('LOW SAMPLE (n=' ~ r.trades ~ ')', 'yellow') }}{% endif %}
+  </div>
+</div>
+<p class="text-sm text-slate-500 mb-2">Period {{ r.period[0][:10] }} → {{ r.period[1][:10] }} · {{ r.bars }} candles ·
+  run {{ run.created_at.strftime('%Y-%m-%d %H:%M') }} UTC</p>
+{% if r.ignored %}
+<div class="bg-amber-500/10 border border-amber-500/40 rounded-xl p-3 mb-4 text-xs text-amber-300">
+  ⚠ Ignored conditions (no per-bar history exists for them): {{ r.ignored|join(', ') }}.</div>
+{% endif %}
+
+<!-- Backtest -->
+<div class="grid grid-cols-2 md:grid-cols-7 gap-3 mb-6">
+  {{ stat('Trades', r.trades, 'LOW SAMPLE' if r.low_sample else '') }}
+  {{ stat('Win rate', (r.win_rate ~ '%') if r.win_rate is not none else 'N/A') }}
+  {{ stat('Profit factor', r.profit_factor if r.profit_factor is not none else 'N/A') }}
+  {{ stat('Avg R', r.avg_r if r.avg_r is not none else 'N/A') }}
+  {{ stat('Net return', r.net_return_pct ~ '%', tone='good' if r.net_return_pct > 0 else 'bad') }}
+  {{ stat('Max DD', r.max_dd_pct ~ '%', tone='bad' if r.max_dd_pct > 10 else '') }}
+  {{ stat('Sharpe (per trade)', r.sharpe_per_trade if r.sharpe_per_trade is not none else 'N/A') }}
+</div>
+
+<div class="grid lg:grid-cols-2 gap-6 mb-6">
+  <div class="bg-slate-900 border border-slate-800 rounded-xl p-4">
+    <h3 class="font-semibold text-white mb-3">Equity curve (risk {{ run.params.risk_pct }}%/trade)</h3>
+    <canvas id="eqChart" height="120"></canvas>
+  </div>
+  <div class="bg-slate-900 border border-slate-800 rounded-xl p-4">
+    <h3 class="font-semibold text-white mb-3">Monthly R</h3>
+    <canvas id="moChart" height="120"></canvas>
+  </div>
+</div>
+
+<div class="grid lg:grid-cols-3 gap-6 mb-6">
+  <!-- Walk-forward -->
+  <div class="bg-slate-900 border border-slate-800 rounded-xl p-5">
+    <h3 class="font-semibold text-white mb-1">Walk-forward</h3>
+    <p class="text-xs text-slate-500 mb-3">The VALIDATE and FORWARD columns decide — never TRAIN.</p>
+    <table class="data w-full">
+    <tr><th>Segment</th><th>Trades</th><th>WR</th><th>PF</th></tr>
+    {% for s in wf.segments %}
+    <tr><td class="font-semibold">{{ s.label }}</td>
+      {% if s.ok %}
+      <td>{{ s.trades }}{% if s.inconclusive %} <span class="text-amber-400 text-xs">n<10</span>{% endif %}</td>
+      <td>{{ s.win_rate }}%</td><td>{{ s.profit_factor }}</td>
+      {% else %}<td colspan="3" class="text-slate-500 text-xs">{{ s.error or 'failed' }}</td>{% endif %}</tr>
+    {% endfor %}
+    </table>
+    <div class="mt-3 text-sm">Overfitting risk:
+      {% set risk = wf.overfit_risk %}
+      {{ badge(risk, 'green' if risk.startswith('LOW') else 'yellow' if risk.startswith('MEDIUM') else 'red' if risk.startswith('HIGH') else 'slate') }}
+    </div>
+  </div>
+
+  <!-- Monte Carlo -->
+  <div class="bg-slate-900 border border-slate-800 rounded-xl p-5">
+    <h3 class="font-semibold text-white mb-1">Monte Carlo</h3>
+    {% if mc.ok %}
+    <p class="text-xs text-slate-500 mb-3">{{ mc.runs }} resampled runs of {{ mc.trades_per_run }} trades.</p>
+    <table class="data w-full text-sm">
+      <tr><td class="text-slate-500">Expected return</td><td class="font-semibold">{{ mc.expected_return_pct }}%</td></tr>
+      <tr><td class="text-slate-500">Worst case (p5)</td><td class="text-rose-400">{{ mc.worst_case_pct }}%</td></tr>
+      <tr><td class="text-slate-500">Best case (p95)</td><td class="text-emerald-400">{{ mc.best_case_pct }}%</td></tr>
+      <tr><td class="text-slate-500">Probability of loss</td><td>{{ mc.prob_loss_pct }}%</td></tr>
+      <tr><td class="text-slate-500">P(DD > 10%)</td><td>{{ mc.prob_dd_over_10_pct }}%</td></tr>
+      <tr><td class="text-slate-500">Expected max DD</td><td>{{ mc.expected_max_dd_pct }}%</td></tr>
+      <tr><td class="text-slate-500">p95 max DD</td><td>{{ mc.p95_max_dd_pct }}%</td></tr>
+      <tr><td class="text-slate-500">Risk of ruin (−50%)</td><td class="{{ 'text-rose-400' if mc.risk_of_ruin_pct > 1 }}">{{ mc.risk_of_ruin_pct }}%</td></tr>
+    </table>
+    {% else %}<p class="text-slate-500 text-sm">{{ mc.error }}</p>{% endif %}
+  </div>
+
+  <!-- Session breakdown -->
+  <div class="bg-slate-900 border border-slate-800 rounded-xl p-5">
+    <h3 class="font-semibold text-white mb-3">By session</h3>
+    <table class="data w-full">
+    <tr><th>Session</th><th>Trades</th><th>WR</th><th>Total R</th></tr>
+    {% for name, s in r.by_session.items() %}
+    <tr><td>{{ name }}</td><td>{{ s.n }}</td><td>{{ s.wr }}%</td>
+      <td class="{{ 'text-emerald-400' if s.total_r > 0 else 'text-rose-400' }}">{{ s.total_r }}</td></tr>
+    {% endfor %}
+    </table>
+    <p class="text-xs text-slate-600 mt-3">Evidence Law: judge nothing under n=20 per bucket.</p>
+  </div>
+</div>
+
+<h3 class="font-semibold text-white mb-3">Last trades</h3>
+<div class="bg-slate-900 border border-slate-800 rounded-xl overflow-x-auto">
+<table class="data w-full">
+<tr><th>Entry time (UTC)</th><th>Dir</th><th>Entry</th><th>Exit</th><th>R</th><th>Outcome</th><th>Session</th><th>Bars held</th></tr>
+{% for t in r.trade_list|reverse %}
+<tr><td>{{ t.ts[:16]|replace('T',' ') }}</td>
+  <td class="{{ 'text-emerald-400' if t.dir=='long' else 'text-rose-400' }}">{{ t.dir }}</td>
+  <td>{{ t.entry|round(3) }}</td><td>{{ t.exit|round(3) }}</td>
+  <td class="{{ 'text-emerald-400' if t.r > 0 else 'text-rose-400' }}">{{ t.r }}</td>
+  <td>{{ t.outcome }}</td><td>{{ t.session }}</td><td>{{ t.bars }}</td></tr>
+{% endfor %}
+</table>
+</div>
+
+<script>
+const curve = {{ r.equity_curve|tojson }};
+new Chart(document.getElementById('eqChart'), {
+  type: 'line',
+  data: { labels: curve.map(p => p.t), datasets: [{ data: curve.map(p => p.equity),
+    borderColor: '#22c55e', backgroundColor: 'rgba(34,197,94,.08)', fill: true, tension: .3, pointRadius: 0 }] },
+  options: { plugins: { legend: { display: false } },
+    scales: { x: { display: false }, y: { grid: { color: '#1e293b' }, ticks: { color: '#64748b' } } } }
+});
+const monthly = {{ r.monthly_r|tojson }};
+new Chart(document.getElementById('moChart'), {
+  type: 'bar',
+  data: { labels: Object.keys(monthly), datasets: [{ data: Object.values(monthly),
+    backgroundColor: Object.values(monthly).map(v => v >= 0 ? 'rgba(34,197,94,.7)' : 'rgba(244,63,94,.7)') }] },
+  options: { plugins: { legend: { display: false } },
+    scales: { x: { ticks: { color: '#64748b' }, grid: { display: false } },
+              y: { grid: { color: '#1e293b' }, ticks: { color: '#64748b' } } } }
+});
+</script>
+{% endblock %}

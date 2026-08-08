@@ -146,6 +146,41 @@ class Candle(Base):
     spread: Mapped[float | None] = mapped_column(Float, nullable=True)
 
 
+class Strategy(Base):
+    """Research artifact: entry conditions + exits. NOT deployable to
+    execution from the platform — the brain/harness is the only live path."""
+
+    __tablename__ = "strategies"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    name: Mapped[str] = mapped_column(String(120))
+    symbol: Mapped[str] = mapped_column(String(32))
+    tf: Mapped[str] = mapped_column(String(8), default="15m")
+    conditions: Mapped[list] = mapped_column(JSON, default=list)
+    direction: Mapped[str] = mapped_column(String(8), default="auto")  # auto|long|short
+    sl_atr: Mapped[float] = mapped_column(Float, default=1.5)
+    tp_atr: Mapped[float] = mapped_column(Float, default=2.0)
+    risk_pct: Mapped[float] = mapped_column(Float, default=1.0)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class BacktestRun(Base):
+    __tablename__ = "backtest_runs"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    strategy_id: Mapped[int | None] = mapped_column(ForeignKey("strategies.id"), nullable=True)
+    name: Mapped[str] = mapped_column(String(160))
+    symbol: Mapped[str] = mapped_column(String(32), index=True)
+    tf: Mapped[str] = mapped_column(String(8))
+    params: Mapped[dict] = mapped_column(JSON, default=dict)
+    result: Mapped[dict] = mapped_column(JSON, default=dict)       # backtest stats
+    walkforward: Mapped[dict] = mapped_column(JSON, default=dict)  # segment stability
+    montecarlo: Mapped[dict] = mapped_column(JSON, default=dict)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, index=True)
+
+
 class SavedScan(Base):
     __tablename__ = "saved_scans"
 

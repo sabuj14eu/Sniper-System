@@ -7,6 +7,7 @@ from app.models.user import (  # noqa: F401
     UserSession,
 )
 from app.models.trading import (  # noqa: F401
+    BacktestRun,
     BotSettings,
     BrainArtifact,
     Candle,
@@ -20,6 +21,7 @@ from app.models.trading import (  # noqa: F401
     ScanObservation,
     Signal,
     SignalEvent,
+    Strategy,
     SymbolSetting,
     Trade,
     VPSStatus,

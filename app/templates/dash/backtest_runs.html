@@ -1,0 +1,27 @@
+{% extends "dash/_base.html" %}
+{% from "_macros.html" import badge %}
+{% block content %}
+<a href="/strategy" class="text-sm text-brand">← Strategy Builder</a>
+<h1 class="text-2xl font-bold text-white mt-2 mb-1">Backtest Runs — comparison</h1>
+<p class="text-sm text-slate-500 mb-6">Every run is stored. Compare, then trust VALIDATE/FORWARD — never TRAIN.</p>
+<div class="bg-slate-900 border border-slate-800 rounded-xl overflow-x-auto">
+<table class="data w-full">
+<tr><th>Run</th><th>Market</th><th>When</th><th>Trades</th><th>WR</th><th>PF</th><th>Avg R</th><th>Net</th><th>Max DD</th><th>MC p5</th><th>Overfit</th></tr>
+{% for run in runs %}
+<tr class="cursor-pointer" onclick="location='/strategy/runs/{{ run.id }}'">
+  <td class="font-medium">{{ run.name }}</td>
+  <td>{{ run.symbol }} {{ run.tf }}</td>
+  <td class="text-xs">{{ run.created_at.strftime('%m-%d %H:%M') }}</td>
+  <td>{{ run.result.trades }}{% if run.result.low_sample %} <span class="text-amber-400 text-xs">LOW</span>{% endif %}</td>
+  <td>{{ run.result.win_rate }}%</td>
+  <td>{{ run.result.profit_factor }}</td>
+  <td>{{ run.result.avg_r }}</td>
+  <td class="{{ 'text-emerald-400' if run.result.net_return_pct >= 0 else 'text-rose-400' }}">{{ run.result.net_return_pct }}%</td>
+  <td>{{ run.result.max_dd_pct }}%</td>
+  <td>{{ run.montecarlo.worst_case_pct if run.montecarlo.ok else '—' }}{{ '%' if run.montecarlo.ok }}</td>
+  <td class="text-xs">{{ run.walkforward.overfit_risk }}</td>
+</tr>
+{% else %}<tr><td colspan="11" class="text-center text-slate-500 py-8">No runs yet.</td></tr>{% endfor %}
+</table>
+</div>
+{% endblock %}
