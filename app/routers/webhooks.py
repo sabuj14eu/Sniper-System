@@ -232,6 +232,10 @@ def upsert_candles(db: Session, symbol: str, tf: str, rows: list[dict], source: 
 
     symbol = canonical_symbol(symbol)
     stored = 0
+    # Integrity guard: a candle stamped in the future is a timezone bug at
+    # the source (MT5 sends broker-server time). Refuse it — bad clocks must
+    # be fixed at the agent (BB_BROKER_UTC_OFFSET), never stored.
+    max_ts = _dt.now(_tz.utc) + __import__("datetime").timedelta(minutes=3)
     for c in rows:
         ts_raw = c.get("ts") or c.get("time")
         try:
@@ -244,6 +248,8 @@ def upsert_candles(db: Session, symbol: str, tf: str, rows: list[dict], source: 
             o, h, l, cl = (float(c[k]) for k in ("o", "h", "l", "c"))
         except (KeyError, TypeError, ValueError):
             continue
+        if ts > max_ts:
+            continue  # future-dated -> rejected
         row = db.query(Candle).filter_by(symbol=symbol, tf=tf, ts=ts).first()
         if row is None:
             row = Candle(symbol=symbol, tf=tf, ts=ts, open=o, high=h, low=l, close=cl)

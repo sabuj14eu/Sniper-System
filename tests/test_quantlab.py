@@ -150,3 +150,27 @@ def test_monte_carlo_percentiles_and_streaks():
            <= mc["p75_return_pct"] <= mc["p95_return_pct"]
     assert mc["median_loss_streak"] <= mc["p95_loss_streak"]
     assert monte_carlo(trades, runs=300) == mc  # seeded
+
+
+def test_future_dated_candles_rejected(client):
+    """Broker-server-time bug guard: candles stamped in the future never enter
+    the canonical store — the agent must fix its clock offset instead."""
+    now = int(time.time())
+    future = [{"ts": now + 3 * 3600 + i * 900, "o": 50, "h": 51, "l": 49, "c": 50.5, "v": 100}
+              for i in range(5)]
+    ok = [{"ts": now - (10 - i) * 900, "o": 50, "h": 51, "l": 49, "c": 50.5, "v": 100}
+          for i in range(5)]
+    r = client.post("/webhooks/brain/candles", headers=H,
+                    json={"symbol": "XPTUSD", "tf": "15m", "candles": future + ok})
+    assert r.status_code == 200 and r.json()["stored"] == 5  # only the past ones
+
+    from app.database import SessionLocal
+    from app.models.trading import Candle
+    from app.models.user import utcnow
+
+    db = SessionLocal()
+    rows = db.query(Candle).filter_by(symbol="XPTUSD").all()
+    db.close()
+    assert len(rows) == 5
+    assert all((c.ts if c.ts.tzinfo else c.ts.replace(tzinfo=__import__("datetime").timezone.utc)) <= utcnow()
+               for c in rows)

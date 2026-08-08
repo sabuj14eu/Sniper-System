@@ -66,6 +66,32 @@ log = logging.getLogger("mt5_reporter")
 session_http = requests.Session()
 session_http.headers["Authorization"] = f"Bearer {API_KEY}"
 
+# MT5 quirk: candle/deal timestamps are in BROKER SERVER TIME (IC Markets is
+# typically UTC+2/UTC+3), not UTC. All times are corrected by this offset
+# before leaving the agent. Auto-detected from a fresh tick (crypto works on
+# weekends); override with BB_BROKER_UTC_OFFSET=<hours> if detection fails.
+BROKER_OFFSET_S = 0
+
+
+def detect_broker_offset() -> int:
+    override = os.environ.get("BB_BROKER_UTC_OFFSET", "")
+    if override != "":
+        return int(float(override)) * 3600
+    now = time.time()
+    for sym in (CANDLE_SYMBOLS or []) + ["BTCUSD", "ETHUSD"]:
+        tick = mt5.symbol_info_tick(sym)
+        if not tick or not getattr(tick, "time", 0):
+            continue
+        delta_h = (tick.time - now) / 3600
+        # A fresh tick sits within minutes of now, offset by a whole-ish hour.
+        if -0.25 <= delta_h <= 13 and abs(delta_h - round(delta_h)) < 0.25:
+            offset = round(delta_h)
+            log.info("broker UTC offset detected: %+dh (via %s)", offset, sym)
+            return offset * 3600
+    log.warning("broker UTC offset auto-detect failed (market closed?) — "
+                "set BB_BROKER_UTC_OFFSET=<hours>. Assuming 0.")
+    return 0
+
 
 def post(path: str, payload: dict) -> tuple[bool, float]:
     start = time.monotonic()
@@ -148,7 +174,7 @@ def report_open_positions(login: str) -> None:
             "status": "open",
             "profit": pos.profit,
             "swap": pos.swap,
-            "session": trading_session(datetime.fromtimestamp(pos.time, tz=timezone.utc)),
+            "session": trading_session(datetime.fromtimestamp(pos.time - BROKER_OFFSET_S, tz=timezone.utc)),
         })
     for order in mt5.orders_get() or []:
         post("/api/v1/heartbeat/trade", {
@@ -189,7 +215,7 @@ def report_closed_trades(login: str) -> None:
     for pos_id, p in positions.items():
         if p["in"] is None or p["out"] is None:
             continue  # still open, or opened before the history window
-        opened = datetime.fromtimestamp(p["in"].time, tz=timezone.utc)
+        opened = datetime.fromtimestamp(p["in"].time - BROKER_OFFSET_S, tz=timezone.utc)
         post("/api/v1/heartbeat/trade", {
             "account_login": login,
             "ticket": str(pos_id),
@@ -218,7 +244,7 @@ def _push_rates(symbol: str, tf_name: str, tf_const, count: int, start_pos: int 
     if rates is None or len(rates) == 0:
         return 0
     candles = [
-        {"ts": int(r["time"]), "o": float(r["open"]), "h": float(r["high"]),
+        {"ts": int(r["time"]) - BROKER_OFFSET_S, "o": float(r["open"]), "h": float(r["high"]),
          "l": float(r["low"]), "c": float(r["close"]),
          "v": float(r["tick_volume"]), "spread": float(r["spread"])}
         for r in rates
@@ -255,6 +281,8 @@ def backfill(bars: int) -> None:
     kwargs = {"path": MT5_TERMINAL_PATH} if MT5_TERMINAL_PATH else {}
     if not mt5.initialize(**kwargs):
         raise SystemExit(f"MT5 initialize failed: {mt5.last_error()}")
+    global BROKER_OFFSET_S
+    BROKER_OFFSET_S = detect_broker_offset()
     login = str(mt5.account_info().login)
     source = f"mt5:{login}"
     symbols = CANDLE_SYMBOLS or [s.name for s in (mt5.symbols_get() or []) if s.visible][:10]
@@ -282,6 +310,8 @@ def main() -> None:
     kwargs = {"path": MT5_TERMINAL_PATH} if MT5_TERMINAL_PATH else {}
     if not mt5.initialize(**kwargs):
         raise SystemExit(f"MT5 initialize failed: {mt5.last_error()} — is the terminal running?")
+    global BROKER_OFFSET_S
+    BROKER_OFFSET_S = detect_broker_offset()
     login = str(mt5.account_info().login)
     source = f"mt5:{login}"
     log.info("attached to MT5 account %s; reporting to %s every %ss", login, PLATFORM_URL, INTERVAL)
