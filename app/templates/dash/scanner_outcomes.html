@@ -34,4 +34,17 @@
 </table>
 </div>
 <p class="text-xs text-slate-600 mt-2">Favorable = move in the observed zone's direction (BUY: up is positive; SELL: down is positive). WAIT/CONFLICT observations record raw moves but no favorable direction. Outcomes are written once and never recomputed.</p>
+
+<div class="bg-slate-900 border border-slate-800 rounded-xl p-5 mt-6">
+  <h3 class="font-semibold text-white mb-2">Send evidence to the Strategy Factory</h3>
+  <p class="text-xs text-slate-500 mb-3">Turns a scanner preset's conditions into a Factory experiment, with these forward-return outcomes attached as evidence. The Factory then tests the predefined session family around it — out-of-sample decides.</p>
+  <form method="post" action="/factory/from-scan" class="flex flex-wrap gap-2 text-sm items-end">
+    <label class="block">Preset<select name="preset" class="mt-1 bg-slate-800 border border-slate-700 rounded-lg px-3 py-1.5">
+      {% for key, p in presets.items() %}<option value="{{ key }}">{{ p.label }}</option>{% endfor %}</select></label>
+    <label class="block">Symbol<input name="symbol" value="BTC" class="mt-1 bg-slate-800 border border-slate-700 rounded-lg px-3 py-1.5 w-28 uppercase"></label>
+    <label class="block">TF<select name="tf" class="mt-1 bg-slate-800 border border-slate-700 rounded-lg px-3 py-1.5">
+      {% for t in ('15m','30m','1h','4h','1d') %}<option>{{ t }}</option>{% endfor %}</select></label>
+    <button class="bg-brand hover:bg-sky-500 text-white rounded-lg px-5 py-2 font-semibold">Run in Factory</button>
+  </form>
+</div>
 {% endblock %}

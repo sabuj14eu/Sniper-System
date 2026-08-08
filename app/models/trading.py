@@ -221,6 +221,58 @@ class ScanObservation(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, index=True)
 
 
+class Experiment(Base):
+    """Strategy Factory experiment: ONE predefined variant family tested
+    against ONE dataset's SEARCH SLICE (first 80%). The most recent 20% is
+    the FINAL HOLDOUT — never touched during search, spent exactly once to
+    confirm (or kill) the champion. Primary objective per the constitution:
+    find statistically robust, reproducible out-of-sample edges, with
+    NO ROBUST STRATEGY as a first-class outcome."""
+
+    __tablename__ = "experiments"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    name: Mapped[str] = mapped_column(String(160))
+    family: Mapped[str] = mapped_column(String(32))  # sessions|exits|scan_seed
+    symbol: Mapped[str] = mapped_column(String(32), index=True)
+    tf: Mapped[str] = mapped_column(String(8), default="15m")
+    base_conditions: Mapped[list] = mapped_column(JSON, default=list)
+    base_params: Mapped[dict] = mapped_column(JSON, default=dict)
+    status: Mapped[str] = mapped_column(String(16), default="done")  # running|done|failed
+    variants: Mapped[list] = mapped_column(JSON, default=list)   # full matrix rows
+    verdict: Mapped[str] = mapped_column(String(32), default="")  # CHAMPION|NO ROBUST STRATEGY
+    champion: Mapped[dict] = mapped_column(JSON, default=dict)
+    holdout: Mapped[dict] = mapped_column(JSON, default=dict)    # {"used": bool, ...} one shot
+    crossmarket: Mapped[dict] = mapped_column(JSON, default=dict)
+    ablation: Mapped[dict] = mapped_column(JSON, default=dict)
+    evidence: Mapped[dict] = mapped_column(JSON, default=dict)   # scanner forward-return seed
+    dataset: Mapped[dict] = mapped_column(JSON, default=dict)    # counts, range, engine version
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, index=True)
+
+
+class MLModel(Base):
+    """Model Lab registry. Research artifacts ONLY — a model here can never
+    emit a signal, reach an executor, or gate a trade (no such path exists).
+    Every row is reproducible: dataset fingerprint + seeded training."""
+
+    __tablename__ = "ml_models"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    name: Mapped[str] = mapped_column(String(160))
+    symbol: Mapped[str] = mapped_column(String(32), index=True)
+    tf: Mapped[str] = mapped_column(String(8), default="15m")
+    horizon_bars: Mapped[int] = mapped_column(Integer, default=8)
+    dataset_fingerprint: Mapped[str] = mapped_column(String(64), default="")
+    features: Mapped[list] = mapped_column(JSON, default=list)
+    weights: Mapped[dict] = mapped_column(JSON, default=dict)
+    metrics: Mapped[dict] = mapped_column(JSON, default=dict)    # train/val/test + calibration
+    drift: Mapped[dict] = mapped_column(JSON, default=dict)
+    engine_version: Mapped[str] = mapped_column(String(16), default="")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, index=True)
+
+
 class BrainArtifact(Base):
     """Research artifacts pushed by the brain: scorecards, edge reports,
     backtest results, weekly reports. Stored verbatim, displayed read-only."""

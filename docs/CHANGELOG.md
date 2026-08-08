@@ -1,5 +1,61 @@
 # Changelog
 
+## 1.9 → 2.0 — Strategy Factory + Model Lab
+
+Constitutional objective (now in CLAUDE.md, locked): find statistically
+robust, reproducible, OUT-OF-SAMPLE edges, with the ability to conclude
+that NO ROBUST EDGE EXISTS. Research only — nothing here executes.
+
+### v1.9 Factory foundation + Experiment Matrix (`/factory`)
+- `Experiment` model + `app/services/factory.py`. Predefined variant
+  families only (declared before looking, hard cap 24): **sessions**
+  (7 slices: all / no-weekend / Asia / London / NY / Asia+London /
+  weekend-only) and **exits** (3×3 SL×TP ATR grid). Sequential in-process
+  queue; every variant gets the full engine-v2 run + walk-forward + Monte
+  Carlo on the SEARCH SLICE. Dedup by strategy hash with explicit
+  "duplicate" rejection. Matrix report: trades, PF, OOS PF/WR, DD, MC p5,
+  score, per-variant rejection reasons.
+
+### v1.9.1 Robustness Engine + final holdout
+- Search runs ONLY on the chronologically first 80%; the newest 20% is the
+  FINAL HOLDOUT — spent exactly once per experiment ("Spend the holdout
+  shot"), never re-arms, pass or fail. A failed holdout kills the champion
+  and says so: that is the system working.
+- Documented score: `OOS_PF − 0.01·maxDD − 0.005·max(0,100−trades)`; gates
+  first (OOS PF ≥ 1.05, ≥30 trades, no overfit flag, MC p5 ≥ −35%).
+- Parameter stability on the exit grid: an isolated peak vs neighbors takes
+  a −0.15 penalty and is labeled curve-fitting's signature.
+
+### v1.9.2 Strategy Intelligence
+- Champion/challenger from passing variants only; "best of N" selection
+  bias printed on every report; **NO ROBUST STRATEGY** is a first-class
+  verdict with per-variant reasons.
+
+### v1.9.3 Research Intelligence
+- Scanner → Factory pipeline: a preset's conditions seed an experiment,
+  forward-return outcomes ride along as evidence (button on
+  /scanner/outcomes).
+- Condition ablation (pre-ML feature importance): champion OOS PF minus
+  each-condition-removed OOS PF; ≤0 ⇒ "adds nothing out-of-sample".
+- Cross-market survival: champion re-run on the sibling market
+  (BTC↔ETH, GOLD↔SILVER, US100↔US30, EURUSD↔USDJPY); collapse ⇒ suspicion.
+
+### v2.0 Model Lab (`/modellab`)
+- `MLModel` registry + `app/services/modellab.py`. P(close higher after H
+  bars) from point-in-time features (RSI, ATR%, VWAP dist, volume ratio,
+  compression, trend, EMA alignment, time-of-day sin/cos).
+- Chronological 70/15/15 with an H-bar EMBARGO between slices; TRAIN-only
+  standardization; deterministic full-batch logistic regression (no RNG:
+  same fingerprint ⇒ identical weights); metrics always next to the base
+  rate; calibration as a reliability table; drift as train-σ z-scores;
+  dataset fingerprints.
+- Research artifacts only: no path from a model to a signal or executor.
+
+### Migration
+Two new tables (`experiments`, `ml_models`) — created automatically by
+`init_db` on startup; no manual SQL required. Deploy: pull → rebuild →
+verify /factory and /modellab render.
+
 ## 1.8.5 — Trust pass (engine v2.1.0)
 
 Responds to the first live Data Health review. No schema changes.

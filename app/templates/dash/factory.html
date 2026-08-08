@@ -1,0 +1,47 @@
+{% extends "dash/_base.html" %}
+{% from "_macros.html" import badge %}
+{% block content %}
+<h1 class="text-2xl font-bold text-white mb-1">Strategy Factory</h1>
+<p class="text-sm text-slate-500 mb-6">Automated strategy discovery. Objective: statistically robust, reproducible <b>out-of-sample</b> edges — and the honest conclusion that <b>no robust edge exists</b> when it doesn't. Predefined variant families only (max {{ max_variants }}), search on the first {{ 100 - holdout_pct }}% of data; the newest {{ holdout_pct }}% is a one-shot final holdout. Research only — the Factory never executes.</p>
+
+<div class="bg-slate-900 border border-slate-800 rounded-xl p-5 mb-8">
+  <h3 class="font-semibold text-white mb-3">New experiment</h3>
+  <form method="post" action="/factory/run" class="grid md:grid-cols-4 gap-3 text-sm">
+    <label class="block">Name<input name="name" placeholder="BTC session matrix" class="mt-1 w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-1.5"></label>
+    <label class="block">Symbol<select name="symbol" class="mt-1 w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-1.5">
+      {% for s in symbols %}<option>{{ s }}</option>{% endfor %}</select></label>
+    <label class="block">Timeframe<select name="tf" class="mt-1 w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-1.5">
+      {% for t in ('15m','30m','1h','4h','1d') %}<option>{{ t }}</option>{% endfor %}</select></label>
+    <label class="block">Variant family<select name="family" class="mt-1 w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-1.5">
+      <option value="sessions">Sessions (7 predefined slices)</option>
+      <option value="exits">Exit grid (SL × TP, 9 cells)</option></select></label>
+    <label class="block">RSI ≥<input name="rsi_min" placeholder="30" class="mt-1 w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-1.5"></label>
+    <label class="block">Direction<select name="direction" class="mt-1 w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-1.5">
+      <option value="auto">auto (structure)</option><option>long</option><option>short</option></select></label>
+    <label class="block">SL ATR<input name="sl_atr" value="1.5" class="mt-1 w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-1.5"></label>
+    <label class="block">TP ATR<input name="tp_atr" value="2.0" class="mt-1 w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-1.5"></label>
+    <label class="block">Spread<input name="spread" value="0" class="mt-1 w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-1.5"></label>
+    <label class="block">Slippage<input name="slippage" value="0" class="mt-1 w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-1.5"></label>
+    <div class="md:col-span-2 flex items-end"><button class="bg-brand hover:bg-sky-500 text-white rounded-lg px-6 py-2 font-semibold">Run experiment matrix</button></div>
+  </form>
+  <p class="text-xs text-slate-600 mt-3">Variants run sequentially (in-process queue). Every variant gets the full engine-v2 treatment: costs, walk-forward, Monte Carlo. Expect ~30–60s for a large dataset.</p>
+</div>
+
+<h3 class="font-semibold text-white mb-3">Experiments</h3>
+<div class="bg-slate-900 border border-slate-800 rounded-xl overflow-x-auto">
+<table class="data w-full">
+<tr><th>#</th><th>Name</th><th>Market</th><th>Family</th><th>Variants</th><th>Verdict</th><th>Holdout</th><th>When (UTC)</th></tr>
+{% for e in experiments %}
+<tr>
+  <td>{{ e.id }}</td>
+  <td><a href="/factory/{{ e.id }}" class="text-brand font-semibold">{{ e.name }}</a></td>
+  <td>{{ e.symbol }} {{ e.tf }}</td><td>{{ e.family }}</td>
+  <td>{{ e.variants|length }}</td>
+  <td><span class="{{ 'text-emerald-400' if 'CONFIRMED' in e.verdict else 'text-rose-400' if 'NO ROBUST' in e.verdict or 'FAILED' in e.verdict else 'text-amber-400' }}">{{ e.verdict or e.status }}</span></td>
+  <td class="text-xs">{% if e.holdout.get('used') %}{{ '✓ confirmed' if e.holdout.get('confirmed') else '✗ spent' }}{% else %}virgin{% endif %}</td>
+  <td class="text-xs text-slate-500">{{ e.created_at.strftime('%m-%d %H:%M') }}</td>
+</tr>
+{% else %}<tr><td colspan="8" class="text-center text-slate-500 py-8">No experiments yet.</td></tr>{% endfor %}
+</table>
+</div>
+{% endblock %}

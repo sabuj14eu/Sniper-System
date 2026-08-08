@@ -1,0 +1,43 @@
+{% extends "dash/_base.html" %}
+{% block content %}
+<h1 class="text-2xl font-bold text-white mb-1">Model Lab</h1>
+<p class="text-sm text-slate-500 mb-6">Probability models over point-in-time features — research artifacts only. A model can never emit a signal, gate a trade, or reach an executor (no such path exists). Chronological train/validation/test with an embargo; deterministic seeded training; calibration shown as a table, never one flattering number.</p>
+
+{% if request.query_params.get('error') %}
+<p class="text-sm text-rose-400 mb-4">{{ request.query_params.get('error') }}</p>
+{% endif %}
+
+<div class="bg-slate-900 border border-slate-800 rounded-xl p-5 mb-8">
+  <h3 class="font-semibold text-white mb-3">Train a model</h3>
+  <form method="post" action="/modellab/train" class="grid md:grid-cols-4 gap-3 text-sm">
+    <label class="block">Name<input name="name" placeholder="BTC 15m direction" class="mt-1 w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-1.5"></label>
+    <label class="block">Symbol<select name="symbol" class="mt-1 w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-1.5">
+      {% for s in symbols %}<option>{{ s }}</option>{% endfor %}</select></label>
+    <label class="block">Timeframe<select name="tf" class="mt-1 w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-1.5">
+      {% for t in ('15m','30m','1h','4h','1d') %}<option>{{ t }}</option>{% endfor %}</select></label>
+    <label class="block">Horizon (bars)<input name="horizon" value="8" class="mt-1 w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-1.5"></label>
+    <div class="md:col-span-2 flex items-end"><button class="bg-brand hover:bg-sky-500 text-white rounded-lg px-6 py-2 font-semibold">Train (deterministic)</button></div>
+  </form>
+  <p class="text-xs text-slate-600 mt-3">Label: close higher after H bars. Features: RSI, ATR%, VWAP distance, volume ratio, compression, trend, EMA alignment, time-of-day. Same dataset fingerprint ⇒ identical weights.</p>
+</div>
+
+<h3 class="font-semibold text-white mb-3">Model registry</h3>
+<div class="bg-slate-900 border border-slate-800 rounded-xl overflow-x-auto">
+<table class="data w-full">
+<tr><th>#</th><th>Name</th><th>Market</th><th>Horizon</th><th>Test acc</th><th>Base rate</th><th>Edge vs base</th><th>Fingerprint</th><th>When (UTC)</th></tr>
+{% for m in models %}
+{% set te = m.metrics.get('test', {}) %}
+<tr>
+  <td>{{ m.id }}</td>
+  <td><a href="/modellab/{{ m.id }}" class="text-brand font-semibold">{{ m.name }}</a></td>
+  <td>{{ m.symbol }} {{ m.tf }}</td><td>+{{ m.horizon_bars }} bars</td>
+  <td>{{ te.get('accuracy', '—') }}%</td><td>{{ te.get('base_rate', '—') }}%</td>
+  <td class="{{ 'text-emerald-400' if te.get('edge_vs_base', 0) > 0 else 'text-rose-400' }}">{{ te.get('edge_vs_base', '—') }}%</td>
+  <td class="font-mono text-xs">{{ m.dataset_fingerprint }}</td>
+  <td class="text-xs text-slate-500">{{ m.created_at.strftime('%m-%d %H:%M') }}</td>
+</tr>
+{% else %}<tr><td colspan="9" class="text-center text-slate-500 py-8">No models yet.</td></tr>{% endfor %}
+</table>
+</div>
+<p class="text-xs text-slate-600 mt-2">Judge on TEST (never train), and only the edge vs base rate — 55% accuracy on a 54% base rate is 1%, not 55%.</p>
+{% endblock %}

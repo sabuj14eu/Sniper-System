@@ -1,0 +1,101 @@
+{% extends "dash/_base.html" %}
+{% from "_macros.html" import badge %}
+{% block content %}
+<a href="/factory" class="text-sm text-brand">← Factory</a>
+<h1 class="text-2xl font-bold text-white mt-2 mb-1">{{ exp.name }}</h1>
+<p class="text-sm text-slate-500 mb-2">{{ exp.symbol }} {{ exp.tf }} · family: {{ exp.family }} · engine {{ exp.dataset.get('engine_version', '?') }} · dataset {{ exp.dataset.get('count', '?') }} closed candles ({{ exp.dataset.get('start', '?') }} → {{ exp.dataset.get('end', '?') }}) · search {{ exp.dataset.get('search', '?') }} / holdout {{ exp.dataset.get('holdout', '?') }}</p>
+<p class="mb-6 font-bold text-lg {{ 'text-emerald-400' if 'CONFIRMED' in exp.verdict else 'text-rose-400' if 'NO ROBUST' in exp.verdict or 'FAILED' in exp.verdict or 'INSUFFICIENT' in exp.verdict else 'text-amber-400' }}">{{ exp.verdict }}</p>
+
+{% if exp.evidence and exp.evidence.get('scan') %}
+<div class="bg-slate-900 border border-slate-800 rounded-xl p-4 mb-6 text-sm">
+  <span class="text-slate-500">Seeded from scanner:</span> <b>{{ exp.evidence.scan }}</b>
+  {% for row in exp.evidence.get('forward_returns', [])[:3] %}
+    <span class="text-xs text-slate-500 ml-2">{{ row.zone }} n={{ row.n }}{% if row.horizons and row.horizons['1h'].avg_fav is not none %} · +1h avg {{ row.horizons['1h'].avg_fav }}%{% endif %}</span>
+  {% endfor %}
+</div>
+{% endif %}
+
+<h3 class="font-semibold text-white mb-2">Experiment Matrix</h3>
+<p class="text-xs text-slate-500 mb-3">{{ exp.champion.get('selection_note', 'Predefined variants; OOS decides.') if exp.champion else 'Predefined variants; OOS decides. No variant passed the gates.' }}</p>
+<div class="bg-slate-900 border border-slate-800 rounded-xl overflow-x-auto mb-8">
+<table class="data w-full">
+<tr><th>Variant</th><th>Trades</th><th>PF</th><th>OOS PF</th><th>OOS WR</th><th>Max DD</th><th>MC p5</th><th>Score</th><th>Status</th></tr>
+{% for v in exp.variants %}
+{% set s = v.summary %}{% set rb = v.robustness %}
+<tr class="{{ 'bg-emerald-500/5' if exp.champion and v.hash == exp.champion.hash }}">
+  <td class="font-semibold">{{ v.label }}{% if exp.champion and v.hash == exp.champion.hash %} <span class="text-emerald-400 text-xs">CHAMPION</span>{% elif exp.champion and exp.champion.challenger and v.hash == exp.champion.challenger.hash %} <span class="text-sky-400 text-xs">challenger</span>{% endif %}</td>
+  {% if s %}
+  <td>{{ s.trades }}</td><td>{{ s.pf }}</td>
+  <td class="font-semibold {{ 'text-emerald-400' if s.oos_pf is not none and s.oos_pf >= 1.05 else 'text-rose-400' if s.oos_pf is not none else 'text-slate-500' }}">{{ s.oos_pf if s.oos_pf is not none else '—' }}</td>
+  <td>{{ s.oos_wr ~ '%' if s.oos_wr is not none else '—' }}</td>
+  <td>{{ s.max_dd ~ '%' if s.max_dd is not none else '—' }}</td>
+  <td class="text-xs">{{ s.mc_p5 ~ '%' if s.mc_p5 is not none else '—' }}</td>
+  {% else %}<td colspan="6" class="text-slate-500 text-xs">not run</td>{% endif %}
+  <td>{{ rb.score if rb.score is not none else '—' }}</td>
+  <td class="text-xs">{% if rb.passed %}<span class="text-emerald-400">🟢 passes gates</span>
+    {% else %}<span class="text-rose-400" title="{{ rb.reasons | join('; ') }}">🔴 {{ rb.reasons[0] if rb.reasons else 'rejected' }}</span>{% endif %}</td>
+</tr>
+{% endfor %}
+</table>
+</div>
+
+<div class="grid lg:grid-cols-3 gap-4 mb-8">
+  <div class="bg-slate-900 border border-slate-800 rounded-xl p-5">
+    <h3 class="font-semibold text-white mb-2">Final holdout <span class="text-xs text-slate-500 font-normal">newest {{ exp.dataset.get('holdout', '?') }} bars · one shot, never re-arms</span></h3>
+    {% if exp.holdout.get('used') %}
+      <p class="text-sm {{ 'text-emerald-400' if exp.holdout.get('confirmed') else 'text-rose-400' }}">
+        {{ '✓' if exp.holdout.get('confirmed') else '✗' }} {{ exp.holdout.get('note', '') }}</p>
+      {% if exp.holdout.get('pf') is not none %}
+      <p class="text-xs text-slate-500 mt-2">PF {{ exp.holdout.pf }} · {{ exp.holdout.trades }} trades · WR {{ exp.holdout.win_rate }}% · net {{ exp.holdout.net_return_pct }}%</p>
+      {% endif %}
+    {% elif exp.champion %}
+      <form method="post" action="/factory/{{ exp.id }}/holdout"
+            onsubmit="return confirm('This spends the ONE holdout shot for this experiment. It never re-arms. Continue?')">
+        <button class="bg-slate-700 hover:bg-slate-600 rounded-lg px-4 py-2 text-sm">Spend the holdout shot</button>
+      </form>
+      <p class="text-xs text-slate-600 mt-2">Only when you are done searching. A failed holdout kills the champion — that is the system working.</p>
+    {% else %}<p class="text-sm text-slate-500">No champion — nothing to confirm.</p>{% endif %}
+  </div>
+
+  <div class="bg-slate-900 border border-slate-800 rounded-xl p-5">
+    <h3 class="font-semibold text-white mb-2">Cross-market survival</h3>
+    {% if exp.crossmarket %}
+      {% if exp.crossmarket.get('error') %}<p class="text-sm text-slate-500">{{ exp.crossmarket.error }}</p>
+      {% else %}
+      <p class="text-sm {{ 'text-emerald-400' if exp.crossmarket.get('survives') else 'text-rose-400' }}">
+        {{ '✓' if exp.crossmarket.get('survives') else '✗' }} {{ exp.crossmarket.sibling }}: PF {{ exp.crossmarket.pf }} · {{ exp.crossmarket.trades }} trades</p>
+      <p class="text-xs text-slate-500 mt-1">{{ exp.crossmarket.get('note', '') }}</p>
+      {% endif %}
+    {% elif exp.champion %}
+      <form method="post" action="/factory/{{ exp.id }}/crossmarket">
+        <button class="bg-slate-700 hover:bg-slate-600 rounded-lg px-4 py-2 text-sm">Test on sibling market</button>
+      </form>
+      <p class="text-xs text-slate-600 mt-2">A real edge should not catastrophically invert on the correlated market.</p>
+    {% else %}<p class="text-sm text-slate-500">No champion.</p>{% endif %}
+  </div>
+
+  <div class="bg-slate-900 border border-slate-800 rounded-xl p-5">
+    <h3 class="font-semibold text-white mb-2">Condition ablation <span class="text-xs text-slate-500 font-normal">pre-ML feature importance</span></h3>
+    {% if exp.ablation %}
+      {% if exp.ablation.get('error') %}<p class="text-sm text-slate-500">{{ exp.ablation.error }}</p>
+      {% else %}
+      <table class="w-full text-xs">
+      {% for row in exp.ablation.conditions %}
+      <tr class="border-b border-slate-800/60">
+        <td class="py-1">{{ row.condition.field }} {{ row.condition.get('op','') }} {{ row.condition.get('value','') }}</td>
+        <td class="{{ 'text-emerald-400' if row.contribution is not none and row.contribution > 0.03 else 'text-slate-500' }}">{{ '%+.3f' % row.contribution if row.contribution is not none else '—' }}</td>
+        <td class="text-slate-500">{{ row.verdict }}</td>
+      </tr>
+      {% endfor %}
+      </table>
+      {% endif %}
+    {% elif exp.champion %}
+      <form method="post" action="/factory/{{ exp.id }}/ablation">
+        <button class="bg-slate-700 hover:bg-slate-600 rounded-lg px-4 py-2 text-sm">Run ablation</button>
+      </form>
+      <p class="text-xs text-slate-600 mt-2">Removes each condition in turn: contribution = champion OOS PF − ablated OOS PF.</p>
+    {% else %}<p class="text-sm text-slate-500">No champion.</p>{% endif %}
+  </div>
+</div>
+<p class="text-xs text-slate-600">The Factory detects and measures; it never executes. NO ROBUST STRATEGY is a successful outcome — it is the machine refusing to lie to you.</p>
+{% endblock %}

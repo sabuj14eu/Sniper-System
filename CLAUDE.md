@@ -37,6 +37,21 @@ platform observes and manages — it never trades.
 - `scripts/seed.py` — seed plans, symbols, demo admin + demo data.
 - `tests/` — smoke tests over the full route surface.
 
+## QUANT LAB LAW (locked 2026-08-08, explicit user decision)
+The Strategy Factory / Model Lab objective is: **find statistically robust,
+reproducible, out-of-sample edges, with the ability to conclude that no
+robust edge exists.** "NO ROBUST STRATEGY" is a first-class, successful
+outcome. Never build or accept "find the most profitable strategy".
+Corollaries, enforced in code — keep them enforced:
+- Variant families are predefined and hard-capped; no free-form dredging.
+- Search touches only the first 80% of a dataset; the newest 20% is the
+  FINAL HOLDOUT, spent exactly once per experiment and never re-armed.
+- Verdicts come from OUT-OF-SAMPLE segments; raw return never ranks.
+- Selection bias ("best of N") is disclosed on every report.
+- Research uses CLOSED candles only; the 200-candle floor never lowers.
+- Evidence Law: n<20 is luck, ~100 to judge — labels say so.
+- Model Lab artifacts can never emit a signal or reach an executor.
+
 ## HOW TO WORK HERE
 Findings first, then code. Small verified diffs over rewrites. Run
 `pytest -q` before every commit. All user-visible money/risk numbers come

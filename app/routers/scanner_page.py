@@ -160,5 +160,5 @@ def scanner_outcomes(request: Request, db: Session = Depends(get_db),
     return templates.TemplateResponse(request, "dash/scanner_outcomes.html", {
         "user": user, "active": "scanner", "outcome_groups": groups, "pending": pending,
         "horizons": [h for h, _ in outcomes_svc.HORIZONS],
-        "low_n": outcomes_svc.LOW_SAMPLE_N,
+        "low_n": outcomes_svc.LOW_SAMPLE_N, "presets": scanner.PRESETS,
     })
