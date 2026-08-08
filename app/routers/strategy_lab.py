@@ -284,8 +284,37 @@ def trade_audit(run_id: int, idx: int, request: Request,
     else:
         window_note = "Trade timestamps unavailable — run predates engine v2 trade stamping; re-run the strategy for a full audit."
 
+    # Raw-candle cross-check: re-derive the engine's prices from the stored
+    # candles, independently. If these ever disagree, the run is not trusted.
+    crosscheck = []
+    if window:
+        by_ts = {w["t"]: w for w in window}
+        costs = (run.result or {}).get("costs") or {}
+        friction = float(costs.get("spread") or 0) + float(costs.get("slippage") or 0)
+        long = t.get("dir") == "long"
+        eb = by_ts.get((t.get("ts") or "")[:16])
+        xb = by_ts.get((t.get("exit_ts") or "")[:16])
+        if eb:
+            expected = eb["o"] + friction if long else eb["o"] - friction
+            crosscheck.append({
+                "name": "entry = entry bar's open ± friction (never the signal bar)",
+                "ok": abs(t["entry"] - expected) < 1e-4,
+                "detail": f"bar open {eb['o']} + friction {friction} vs entry {t['entry']}"})
+        if xb:
+            lo, hi = xb["l"] - 1e-9, xb["h"] + 1e-9
+            in_range = lo <= t["exit"] <= hi
+            gap_fill = abs(t["exit"] - xb["o"]) < 1e-4  # gap-through-SL fills at open
+            crosscheck.append({
+                "name": "exit price offered by the exit bar (range or gap open)",
+                "ok": in_range or gap_fill,
+                "detail": f"exit {t['exit']} vs bar [{xb['l']} … {xb['h']}], open {xb['o']}"})
+        if eb is None or xb is None:
+            crosscheck.append({"name": "entry/exit bars located by timestamp",
+                               "ok": False,
+                               "detail": "bar(s) missing from the store — cannot verify"})
+
     return templates.TemplateResponse(request, "dash/trade_audit.html", {
         "user": user, "active": "strategy", "run": run, "t": t, "idx": idx,
         "checks": checks, "window": window, "window_note": window_note,
-        "total": len(tl),
+        "crosscheck": crosscheck, "total": len(tl),
     })

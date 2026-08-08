@@ -42,7 +42,9 @@ def user_client(client):
 
 
 @pytest.fixture(scope="session")
-def admin_client():
+def admin_client(client):
+    """Depends on `client` so the seeded DB exists even when a test module
+    using only admin_client runs standalone."""
     from app.main import app
 
     c = TestClient(app)

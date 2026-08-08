@@ -1,0 +1,126 @@
+"""v1.8.5 trust pass: heartbeat dedupe by login, gap classification
+(recent vs historical), gap-aware SL fills, raw-candle cross-check."""
+
+import time
+from datetime import datetime, timedelta, timezone
+
+H = {"X-Brain-Secret": "test-brain-secret"}
+
+
+class C:
+    def __init__(self, ts, o, h, l, c, v=1000.0):
+        self.ts, self.open, self.high, self.low, self.close, self.volume = ts, o, h, l, c, v
+
+
+def test_duplicate_login_shows_one_fresh_heartbeat(admin_client):
+    """Two registrations of one MT5 login (seed does this for 52901228) must
+    render as ONE liveness tile on the freshest heartbeat, with the
+    duplication disclosed — not as a scary stale twin."""
+    from app.database import SessionLocal
+    from app.models.trading import MT5Account
+    from app.models.user import utcnow
+
+    db = SessionLocal()
+    rows = db.query(MT5Account).filter_by(login="52901228").all()
+    assert len(rows) >= 2  # the seed registers it under demo AND admin
+    rows[0].last_heartbeat_at = utcnow() - timedelta(days=13)
+    rows[1].last_heartbeat_at = utcnow()
+    db.commit()
+    db.close()
+
+    page = admin_client.get("/admin/data")
+    assert page.status_code == 200
+    assert page.text.count("MT5 52901228") == 1          # one tile per login
+    assert "registrations of this login, freshest shown" in page.text
+
+
+def test_gap_classification_recent_vs_historical():
+    """501 gaps in 2011-era broker history must not read the same as a hole
+    in last week's feed. Recent-window gaps gate readiness; totals stay."""
+    from app.services.backtest import RECENT_WINDOW, validate_candles
+
+    tf_sec = 900
+    start = int(time.time()) - 3000 * tf_sec
+    candles, t = [], start
+    for i in range(2500):
+        if i == 100:
+            t += 40 * tf_sec  # ancient hole, far outside the recent window
+        ts = datetime.fromtimestamp(t, tz=timezone.utc)
+        candles.append(C(ts, 100, 101, 99, 100.5))
+        t += tf_sec
+    rep = validate_candles(candles, "15m", "BTC")
+    assert rep["gaps"] == 1 and rep["gaps_recent"] == 0
+    assert rep["largest_gaps"][0]["missing_bars"] == 40
+    assert rep["largest_gaps"][0]["recent"] is False
+
+    # Same hole inside the recent window -> counted as recent.
+    candles2, t = [], start
+    for i in range(2500):
+        if i == 2500 - RECENT_WINDOW + 50:
+            t += 10 * tf_sec
+        ts = datetime.fromtimestamp(t, tz=timezone.utc)
+        candles2.append(C(ts, 100, 101, 99, 100.5))
+        t += tf_sec
+    rep2 = validate_candles(candles2, "15m", "BTC")
+    assert rep2["gaps_recent"] == 1
+
+
+def test_gap_through_sl_fills_at_open_not_stop():
+    """A bar that OPENS beyond the stop fills at the open — the engine may
+    never credit a better exit than the market offered."""
+    from app.services.backtest import run_backtest
+
+    tf_sec = 900
+    start = int(time.time()) - 400 * tf_sec
+    candles = []
+    price = 100.0
+    for i in range(400):
+        ts = datetime.fromtimestamp(start + i * tf_sec, tz=timezone.utc)
+        if i == 260:
+            # Overnight-style crash: opens far below any plausible stop.
+            candles.append(C(ts, price - 30, price - 29, price - 31, price - 30))
+            price = price - 30
+        else:
+            nxt = price + 0.3  # steady uptrend so a long entry exists
+            candles.append(C(ts, price, max(price, nxt) + 0.4, min(price, nxt) - 0.4, nxt))
+            price = nxt
+    res = run_backtest(candles, [{"field": "rsi", "op": "gte", "value": 1}],
+                       direction="long", sl_atr=1.0, tp_atr=50.0)  # TP unreachable
+    assert res["ok"]
+    crash_losses = [t for t in res["trade_list"]
+                    if t["outcome"] == "loss" and t["r"] < -2.0]
+    assert crash_losses, "expected a gap-through-SL loss worse than -1R"
+    t = crash_losses[0]
+    assert t["exit"] < t["sl"]  # filled at the gap open, not the stop price
+
+
+def test_trade_audit_crosscheck_renders(client, user_client):
+    now = int(time.time())
+    candles, price, wave = [], 700.0, [0, 1, 2, 3, 2, 1]
+    for i in range(300):
+        target = 700 + i * 0.3 + wave[i % 6] * 2
+        candles.append({"ts": now - (301 - i) * 900, "o": price, "h": max(price, target) + 0.5,
+                        "l": min(price, target) - 0.5, "c": target, "v": 1200})
+        price = target
+    r = client.post("/webhooks/brain/candles", headers=H,
+                    json={"symbol": "XNIUSD", "tf": "15m", "candles": candles})
+    assert r.status_code == 200
+    r = user_client.post("/strategy/backtest", data={
+        "name": "Crosscheck Proof", "symbol": "XNIUSD", "tf": "15m", "rsi_min": "20",
+        "direction": "long", "sl_atr": "1.0", "tp_atr": "1.0", "risk_pct": "1.0"},
+        follow_redirects=False)
+    assert r.status_code == 302
+
+    from app.database import SessionLocal
+    from app.models.trading import BacktestRun
+
+    db = SessionLocal()
+    run = (db.query(BacktestRun).filter(BacktestRun.name == "Crosscheck Proof")
+           .order_by(BacktestRun.id.desc()).first())
+    db.close()
+    n = len(run.result["trade_list"])
+    assert n > 0
+    page = user_client.get(f"/strategy/runs/{run.id}/trades/{n - 1}")
+    assert page.status_code == 200
+    assert "Raw-candle cross-check" in page.text
+    assert "✗" not in page.text  # every check re-derives to the same price

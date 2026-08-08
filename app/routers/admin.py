@@ -480,18 +480,27 @@ def _feed_integrity(db, symbol: str, tf: str, count: int, last_ts) -> dict:
     rep = validate_candles(rows, tf, symbol)
     sources = [s or "unknown" for (s,) in
                db.query(Candle.source).filter_by(symbol=symbol, tf=tf).distinct().all()]
+    gaps_recent = rep.get("gaps_recent", rep.get("gaps", 0))
+    gaps_old = (rep.get("gaps") or 0) - gaps_recent
+    largest = rep.get("largest_gaps") or []
+    gap_note = (" · largest: " + ", ".join(
+        f"{g['missing_bars']} bars after {g['after']}" for g in largest[:2])) if largest else ""
     if count < MIN_CANDLES:
         ready, ready_color = "NOT READY", "red"
         ready_why = f"only {count} candles (≥{MIN_CANDLES} required)"
     elif rep.get("invalid_ohlc") or rep.get("out_of_order") or rep.get("duplicates") or rep.get("abnormal"):
         ready, ready_color = "NOT READY", "red"
         ready_why = "; ".join(rep.get("issues", [])) or "integrity issues"
-    elif rep.get("gaps"):
+    elif gaps_recent:
         ready, ready_color = "GAPS - LIMITED", "yellow"
-        ready_why = f"{rep['gaps']} gaps in scanned window"
+        ready_why = f"{gaps_recent} gaps inside the recent 1000 bars{gap_note}"
     elif count < 1000:
         ready, ready_color = "LIMITED", "yellow"
         ready_why = f"{count} candles — runnable, small sample"
+    elif gaps_old:
+        ready, ready_color = "READY", "green"
+        ready_why = (f"recent 1000 bars clean; {gaps_old} historical gaps in older data"
+                     f" (thin early broker history){gap_note}")
     else:
         ready, ready_color = "READY", "green"
         ready_why = "clean, sufficient sample"
@@ -561,14 +570,32 @@ def data_health(request: Request, db: Session = Depends(get_db), user: User = De
     feeds.sort(key=lambda f: (f["symbol"], TF_MINUTES.get(f["tf"], 999)))
 
     # --- Liveness (is it ALIVE?) — heartbeats, never event content ---------
-    heartbeats = []
+    # One MT5 login can be registered by several platform accounts (e.g. the
+    # admin seed + a user registration). The reporter heartbeats ONE of those
+    # rows — judge liveness per LOGIN on the freshest heartbeat, and disclose
+    # duplicates instead of showing a scary stale twin.
+    by_login: dict = {}
     for acc in db.query(MT5Account).order_by(MT5Account.login).all():
-        hb_age = age_minutes(acc.last_heartbeat_at)
+        info = by_login.setdefault(acc.login, {"count": 0, "latest": None})
+        info["count"] += 1
+        hb = acc.last_heartbeat_at
+        if hb is not None:
+            if hb.tzinfo is None:
+                from datetime import timezone as _tz
+                hb = hb.replace(tzinfo=_tz.utc)
+            if info["latest"] is None or hb > info["latest"]:
+                info["latest"] = hb
+    heartbeats = []
+    for login, info in sorted(by_login.items()):
+        hb_age = age_minutes(info["latest"])
         color = ("green" if hb_age is not None and hb_age < 5
                  else "yellow" if hb_age is not None and hb_age < 60 else "red")
-        heartbeats.append({"name": f"MT5 {acc.login}", "age": hb_age,
-                           "expected": "every 60s", "color": color,
-                           "why": "reporter heartbeat" if hb_age is not None else "never reported"})
+        why = "reporter heartbeat" if hb_age is not None else "never reported"
+        if info["count"] > 1:
+            why += (f" · {info['count']} registrations of this login, freshest shown"
+                    " (a stale duplicate registration is not a dead reporter)")
+        heartbeats.append({"name": f"MT5 {login}", "age": hb_age,
+                           "expected": "every 60s", "color": color, "why": why})
     last_webhook = db.query(func.max(WebhookLog.created_at)).filter(WebhookLog.source == "brain").scalar()
     wh_age = age_minutes(last_webhook)
     heartbeats.append({"name": "brain webhook (any)", "age": wh_age,

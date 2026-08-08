@@ -31,9 +31,10 @@ from statistics import pstdev
 from app.models.trading import Candle
 from app.services.market_time import WEEKEND_247, aware, session_of
 
-ENGINE_VERSION = "2.0.0"
+ENGINE_VERSION = "2.1.0"
 MIN_CANDLES = 200
 WARMUP = 30
+RECENT_WINDOW = 1000  # bars: gaps inside this window gate research-readiness
 SWING = 3
 
 TF_MINUTES = {"1m": 1, "5m": 5, "15m": 15, "30m": 30, "1h": 60, "4h": 240, "1d": 1440}
@@ -71,7 +72,9 @@ def validate_candles(candles: list[Candle], tf: str, symbol: str) -> dict:
     duplicates = invalid_ohlc = gaps = out_of_order = abnormal = 0
     seen_ts = set()
     prev = None
-    for c in candles:
+    gap_details: list[dict] = []   # where the holes are, so gaps can be judged
+    recent_cutoff = len(candles) - RECENT_WINDOW
+    for idx, c in enumerate(candles):
         ts = aware(c.ts)
         if ts in seen_ts:
             duplicates += 1
@@ -91,7 +94,15 @@ def validate_candles(candles: list[Candle], tf: str, symbol: str) -> dict:
                                    and prev.weekday() == 4 and ts.weekday() in (6, 0))
                 if not weekend_closure:
                     gaps += 1
+                    gap_details.append({"after": prev.strftime("%Y-%m-%d %H:%M"),
+                                        "missing_bars": int(delta_min // tf_min) - 1,
+                                        "recent": idx >= recent_cutoff})
         prev = ts
+    # Classify: a broker's thin 2011-era history is not the same defect as a
+    # hole in last week's feed. Research verdicts weigh the recent window;
+    # totals stay visible.
+    gaps_recent = sum(1 for g in gap_details if g["recent"])
+    largest_gaps = sorted(gap_details, key=lambda g: -g["missing_bars"])[:5]
     issues = []
     if duplicates:
         issues.append(f"{duplicates} duplicate timestamps")
@@ -105,7 +116,8 @@ def validate_candles(candles: list[Candle], tf: str, symbol: str) -> dict:
         issues.append(f"{abnormal} abnormal prices")
     status = "CLEAN" if not issues else ("GAPS DETECTED" if gaps and len(issues) == 1 else "ISSUES")
     return {"count": n, "duplicates": duplicates, "invalid_ohlc": invalid_ohlc,
-            "gaps": gaps, "out_of_order": out_of_order, "abnormal": abnormal,
+            "gaps": gaps, "gaps_recent": gaps_recent, "largest_gaps": largest_gaps,
+            "out_of_order": out_of_order, "abnormal": abnormal,
             "start": aware(candles[0].ts).strftime("%Y-%m-%d"),
             "end": aware(candles[-1].ts).strftime("%Y-%m-%d"),
             "status": status, "issues": issues, **quality_tier(n)}
@@ -306,12 +318,16 @@ def run_backtest(
             long = pos["dir"] == "long"
             hit_sl = bar.low <= pos["sl"] if long else bar.high >= pos["sl"]
             hit_tp = bar.high >= pos["tp"] if long else bar.low <= pos["tp"]
+            # Gap-aware SL: if the bar OPENS beyond the stop, the real fill is
+            # the open, not the stop price — never credit a better exit than
+            # the market offered. (TP stays at tp: gap windfalls not credited.)
+            sl_fill = min(pos["sl"], bar.open) if long else max(pos["sl"], bar.open)
             if hit_sl and hit_tp:
                 # OHLC can't order intrabar events -> conservative: loss.
-                exit_price, outcome, ambiguous = pos["sl"], "loss", True
+                exit_price, outcome, ambiguous = sl_fill, "loss", True
                 ambiguous_total += 1
             elif hit_sl:
-                exit_price, outcome = pos["sl"], "loss"
+                exit_price, outcome = sl_fill, "loss"
             elif hit_tp:
                 exit_price, outcome = pos["tp"], "win"
             elif i - pos["entry_i"] >= max_bars:

@@ -43,7 +43,9 @@
   <td>{{ agefmt(f.age) }}</td>
   <td class="text-xs">{% if f.next_close_in is not none %}in {{ f.next_close_in }}m{% else %}<span class="text-slate-500">market closed</span>{% endif %}</td>
   <td><span title="{{ f.sched_why }}" class="{{ 'text-emerald-400' if f.sched_color == 'green' else 'text-amber-400' if f.sched_color == 'yellow' else 'text-rose-400' }}">{{ dot(f.sched_color) }} {{ f.sched }}</span></td>
-  <td class="{{ 'text-amber-400' if i.gaps else 'text-slate-500' }}">{{ i.gaps if i.gaps is defined else '—' }}</td>
+  <td class="{{ 'text-amber-400' if i.gaps_recent else 'text-slate-500' }}"
+      title="{{ i.gaps_recent if i.gaps_recent is defined else 0 }} in the recent 1000 bars; rest is older history{% for g in (i.largest_gaps or [])[:3] %} · {{ g.missing_bars }} bars after {{ g.after }}{% endfor %}">
+    {{ i.gaps if i.gaps is defined else '—' }}{% if i.gaps and i.gaps_recent is defined %}<span class="text-slate-600 text-xs"> ({{ i.gaps_recent }} recent)</span>{% endif %}</td>
   <td class="{{ 'text-rose-400' if i.duplicates else 'text-slate-500' }}">{{ i.duplicates if i.duplicates is defined else '—' }}</td>
   <td class="{{ 'text-rose-400' if i.invalid_ohlc else 'text-slate-500' }}">{{ i.invalid_ohlc if i.invalid_ohlc is defined else '—' }}</td>
   <td class="text-xs text-slate-400">{{ i.sources | join(', ') }}</td>

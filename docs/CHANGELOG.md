@@ -1,5 +1,32 @@
 # Changelog
 
+## 1.8.5 — Trust pass (engine v2.1.0)
+
+Responds to the first live Data Health review. No schema changes.
+
+- **Heartbeat dedupe by login**: one MT5 login registered by several
+  platform accounts (the seed does this for 52901228) renders as ONE
+  liveness tile on the freshest heartbeat, with the duplication disclosed —
+  a stale duplicate registration is not a dead reporter.
+- **Gap classification**: gaps now carry locations (`largest_gaps`, with
+  dates and missing-bar counts) and a recent-window count (`gaps_recent`,
+  last 1000 bars). Research verdicts gate on RECENT gaps; ancient thin
+  broker history (BTC 1d 2011-2014: ~500 "gaps") is disclosed but no longer
+  blocks research on clean recent data. Data Health shows "N (M recent)"
+  with the largest holes in the tooltip.
+- **Gap-aware SL fills (engine 2.1.0)**: a bar that OPENS beyond the stop
+  now fills at the open, not the stop price — losses through gaps can exceed
+  -1R, as in reality. TP still never credits gap windfalls. This makes
+  results slightly WORSE and strictly more honest; re-run strategies to
+  compare (old runs keep engine_version 2.0.0 in their reproducibility
+  block).
+- **Raw-candle cross-check on the trade audit page**: entry re-derived as
+  entry-bar open ± friction, exit checked against the exit bar's range (or
+  gap open), independently from stored candles. Any ✗ marks the run
+  untrusted with instructions to re-run.
+- Test-harness fix: `admin_client` now seeds the DB when a module runs
+  standalone.
+
 ## 1.8.4 — Data Integrity & Research Ready
 
 ### 1. Forming-candle bug (CRITICAL, fix deployed first)
