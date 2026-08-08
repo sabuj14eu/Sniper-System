@@ -1,5 +1,46 @@
 # Changelog
 
+## 1.8.3 — v7 decision stream repair (the "never" fix)
+
+Root cause chain: the v7 telemetry backfill posts to `/webhooks/brain/signal`
+with `system: "BSv7"`. Rows replayed against a pre-1.4 build stored Signals
+but no DecisionEvents (the stream didn't exist yet), and later replays were
+deduped away ("signal exists, status unchanged"). On top of that, the Data
+Health tile filtered `system == "v7"` exactly, so even live-mirrored BSv7
+decisions could never light it.
+
+- **System normalization at ingest**: `BSv7` → `v7`, `BSv18*` → `v18` on
+  `DecisionEvent.system` (both `/brain/signal` and `/brain/decision`), so
+  Decision Lab filters and Data Health tiles always match. `Signal.system`
+  and raw payloads stay verbatim (append-only contract untouched).
+- **Replay repair**: `/brain/signal` now creates the missing DecisionEvent
+  when a replayed signal has none — idempotent (a second replay adds
+  nothing). Deleting `.backfill_cursor` on the v7 box and re-running
+  `backfill_platform.py` now actually repairs the stream.
+- **Historical dates kept**: payloads with `backfill: true` + a parseable
+  `ts` (epoch or ISO-8601) stamp the DecisionEvent with its real date, so
+  the Decision Lab orders history correctly instead of clumping replays at
+  import time. `event_time` is now parsed from epoch seconds too.
+- **Tolerant Data Health query**: matches legacy `BSv7`/`BSv18` rows written
+  before this release.
+
+Migration (data-only, no schema change) — normalize any pre-1.8.3 rows:
+
+```sql
+UPDATE decision_events SET system='v7'  WHERE system LIKE '%v7%'  AND system <> 'v7';
+UPDATE decision_events SET system='v18' WHERE system LIKE '%18%' AND system <> 'v18';
+```
+
+## 1.8.2 — Broker-server-time candle fix
+
+(Shipped in commit 860d17d; recorded here for completeness.)
+- MT5 reporter v1.2 auto-detects the broker's UTC offset from fresh tick
+  times (override: `BB_BROKER_UTC_OFFSET`) and corrects every candle/deal
+  timestamp before pushing.
+- Platform rejects future-dated candles (> now + 3 min) at ingest so a
+  misconfigured agent can never contaminate the canonical store again.
+- Cleanup applied on prod: `DELETE FROM candles;` then full re-backfill.
+
 ## 1.8.1 — Quant Lab full spec (engine v2.0.0)
 
 Executes the complete Quant Lab brief: research uses only information

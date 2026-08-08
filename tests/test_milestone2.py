@@ -122,3 +122,44 @@ def test_admin_bypasses_mt5_plan_cap(admin_client):
             "broker": "IC Markets", "server": "ICMarkets-Demo", "login": login,
             "password": "investor-x", "password_kind": "investor"}, follow_redirects=False)
         assert r.status_code == 302 and "error" not in r.headers["location"]
+
+
+def test_v7_backfill_replay_repairs_missing_decision_events(client, admin_client):
+    """The bounced-backfill bug: v7 mirror rows posted to /brain/signal on an
+    old build stored Signals but no DecisionEvents, so Data Health said the
+    v7 stream was 'never' seen. A replay of the same payload must (a) create
+    the missing DecisionEvent instead of deduping it away, (b) normalize
+    system 'BSv7' -> 'v7' so tiles/filters match, (c) keep the historical
+    date, and (d) stay idempotent on a second replay."""
+    from app.database import SessionLocal
+    from app.models.trading import DecisionEvent
+
+    body = {"signal_id": "v7-backfill-77", "system": "BSv7", "symbol": "XAUUSD",
+            "direction": "SELL", "status": "rejected", "reject_reason": "spread too wide",
+            "council": {"approve": 0, "total": 0}, "backfill": True,
+            "ts": "2026-06-01T09:30:00+00:00"}
+    assert client.post("/webhooks/brain/signal", headers=H, json=body).status_code == 200
+
+    db = SessionLocal()
+    ev = db.query(DecisionEvent).filter_by(signal_ref="v7-backfill-77").one()
+    assert ev.system == "v7"                       # BSv7 normalized
+    assert ev.created_at.year == 2026 and ev.created_at.month == 6  # historical date kept
+    # Simulate the old-build state: Signal exists, DecisionEvent never written.
+    db.delete(ev)
+    db.commit()
+    db.close()
+
+    # Replay (same payload, unchanged status) -> repaired, not deduped away.
+    assert client.post("/webhooks/brain/signal", headers=H, json=body).status_code == 200
+    # Second replay -> still exactly one event (idempotent).
+    assert client.post("/webhooks/brain/signal", headers=H, json=body).status_code == 200
+
+    db = SessionLocal()
+    n = db.query(DecisionEvent).filter_by(signal_ref="v7-backfill-77").count()
+    db.close()
+    assert n == 1
+
+    # Data Health tile now knows the v7 stream exists.
+    page = admin_client.get("/admin/data")
+    assert page.status_code == 200
+    assert "v7 decision stream" in page.text

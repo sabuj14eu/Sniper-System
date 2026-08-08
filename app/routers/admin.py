@@ -485,8 +485,12 @@ def data_health(request: Request, db: Session = Depends(get_db), user: User = De
     feeds.sort(key=lambda f: (f["symbol"], TF_MINUTES.get(f["tf"], 999)))
 
     last_signal = db.query(func.max(Signal.created_at)).scalar()
-    last_decision_v7 = db.query(func.max(DecisionEvent.created_at)).filter(DecisionEvent.system == "v7").scalar()
-    last_decision_v18 = db.query(func.max(DecisionEvent.created_at)).filter(DecisionEvent.system == "v18").scalar()
+    # Ingest normalizes system to v7/v18, but rows written before that fix may
+    # carry brain self-labels (BSv7 etc.) — match both so tiles never lie "never".
+    last_decision_v7 = db.query(func.max(DecisionEvent.created_at)).filter(
+        DecisionEvent.system.in_(("v7", "BSv7"))).scalar()
+    last_decision_v18 = db.query(func.max(DecisionEvent.created_at)).filter(
+        DecisionEvent.system.in_(("v18", "BSv18", "BSv18ULTIMATE"))).scalar()
     last_webhook = db.query(func.max(WebhookLog.created_at)).filter(WebhookLog.source == "brain").scalar()
     streams = [
         {"name": "v18 signal mirror", "age": age_minutes(last_signal)},

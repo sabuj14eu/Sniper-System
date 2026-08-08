@@ -35,6 +35,34 @@ SYMBOL_ALIASES = {
 def canonical_symbol(symbol: str) -> str:
     s = symbol.upper().split(":")[-1]
     return SYMBOL_ALIASES.get(s, s)
+
+
+def normalize_system(system: str) -> str:
+    """Collapse brain self-labels onto the platform's two stream names, so
+    Decision Lab filters and Data Health tiles match regardless of whether
+    the sender says 'v7', 'BSv7', 'v18' or 'BSv18ULTIMATE'."""
+    s = (system or "").lower()
+    if "v7" in s:
+        return "v7"
+    if "18" in s:
+        return "v18"
+    return (system or "v18")[:16]
+
+
+def parse_event_ts(value):
+    """Best-effort payload timestamp -> aware UTC datetime (None if unusable).
+    Accepts epoch seconds (int/float) and ISO-8601 strings."""
+    from datetime import datetime as _dt, timezone as _tz
+
+    try:
+        if isinstance(value, (int, float)) and value > 1_000_000_000:
+            return _dt.fromtimestamp(float(value), tz=_tz.utc)
+        if isinstance(value, str) and value:
+            dt = _dt.fromisoformat(value.replace("Z", "+00:00"))
+            return dt if dt.tzinfo else dt.replace(tzinfo=_tz.utc)
+    except (ValueError, OSError, OverflowError):
+        pass
+    return None
 from app.models.user import utcnow
 from app.services.notify import format_signal_message, notify_user
 
@@ -115,15 +143,27 @@ async def brain_signal(
         db.add(SignalEvent(signal_id=sig.id, stage="outcome", detail=payload["outcome"]))
 
     # Normalize into the unified decision stream (Decision Lab) alongside
-    # the signal record — raw payload preserved verbatim on both.
-    if created or prev_status != sig.status:
-        db.add(DecisionEvent(
-            system=sig.system, symbol=sig.symbol, tf=sig.tf, direction=sig.direction,
+    # the signal record — raw payload preserved verbatim on both. A replayed
+    # signal whose Signal row predates the decision stream (stored by an old
+    # build) has no DecisionEvent yet — repair it instead of deduping it away.
+    needs_event = created or prev_status != sig.status
+    if not needs_event:
+        needs_event = (db.query(DecisionEvent.id)
+                       .filter(DecisionEvent.signal_ref == sig.signal_id)
+                       .first() is None)
+    if needs_event:
+        event_time = parse_event_ts(payload.get("ts") or payload.get("timestamp"))
+        event = DecisionEvent(
+            system=normalize_system(sig.system), symbol=sig.symbol, tf=sig.tf,
+            direction=sig.direction,
             status=sig.status, reason=sig.reason, score=sig.ai_score,
             session=str(payload.get("session", "")), regime=str(payload.get("regime", "")),
             gates={"council": sig.council_votes, "confidence": sig.confidence, "grade": sig.grade},
-            signal_ref=sig.signal_id, raw_payload=payload,
-        ))
+            signal_ref=sig.signal_id, raw_payload=payload, event_time=event_time,
+        )
+        if payload.get("backfill") and event_time:
+            event.created_at = event_time  # historical replay keeps its real date
+        db.add(event)
     db.commit()
 
     # Fan out Telegram alerts to users who opted in, on approved signals only.
@@ -165,22 +205,14 @@ async def brain_decision(request: Request, db: Session = Depends(get_db),
             continue
         if status == "ok":
             status = "accepted"
-        from datetime import datetime as _dt
-
-        event_time = None
-        ts = item.get("ts") or item.get("timestamp") or item.get("time")
-        if isinstance(ts, str):
-            try:
-                event_time = _dt.fromisoformat(ts)
-            except ValueError:
-                pass
+        event_time = parse_event_ts(item.get("ts") or item.get("timestamp") or item.get("time"))
         score = item.get("score", item.get("ai_score"))
         try:
             score = float(score) if score is not None else None
         except (TypeError, ValueError):
             score = None
         db.add(DecisionEvent(
-            system=str(item.get("system", "v7"))[:16],
+            system=normalize_system(str(item.get("system", "v7"))),
             symbol=symbol,
             tf=str(item.get("tf", ""))[:16],
             direction=str(item.get("direction", item.get("signal", "")))[:8].upper(),
