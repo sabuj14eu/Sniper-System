@@ -1,5 +1,25 @@
 # Changelog
 
+## 2.0.1 — Master Service Map (`/admin/services`)
+
+One page for every service across all three boxes — topology read from the
+REAL configs (docker-compose.yml, the v7 repo's sniper-bot.service, the VPS
+scheduled task), never guessed:
+- Contabo platform stack (app/db/redis/caddy/sweeper), Contabo brains
+  (sniper-bot.service v7 + platform mirror, v18 council), Windows VPS
+  (BrotherBotReporter per MT5 login, NSSM tombstone: "never reinstall —
+  Session 0 cannot attach to desktop MT5").
+- Live rows reuse Data Health truths (heartbeats, mirrored stream ages on
+  the market clock). Anything without a real signal says NOT MONITORED —
+  reachable-over-HTTPS is not a health check (Iron Rule 5).
+- Ownership column (v7 ONLY / v18 ONLY / platform / shared), dependencies,
+  and per-row actions.
+- 🔴 Conflicts computed from live data (duplicate MT5-login registrations,
+  multi-source candle feeds) — not from assumptions.
+- 🟢 Design guarantees: why the classic bot-vs-bot conflicts (shared signal
+  tables, double executors, competing risk managers, duplicate schedulers)
+  cannot happen in this architecture. No schema change.
+
 ## 1.9 → 2.0 — Strategy Factory + Model Lab
 
 Constitutional objective (now in CLAUDE.md, locked): find statistically

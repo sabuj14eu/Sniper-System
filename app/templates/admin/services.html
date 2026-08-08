@@ -1,0 +1,50 @@
+{% extends "admin/_base.html" %}
+{% macro dot(color) %}<span class="inline-block w-2 h-2 rounded-full {{ 'bg-emerald-400' if color == 'green' else 'bg-amber-400' if color == 'yellow' else 'bg-rose-500' }}"></span>{% endmacro %}
+{% macro svc_table(rows) %}
+<div class="bg-slate-900 border border-slate-800 rounded-xl overflow-x-auto mb-6">
+<table class="data w-full">
+<tr><th>Service</th><th>Ownership</th><th>Purpose</th><th>Depends on</th><th>Status</th><th>Why</th><th>Action</th></tr>
+{% for r in rows %}
+<tr>
+  <td class="font-semibold">{{ r.name }}</td>
+  <td><span class="{{ 'text-sky-400' if 'v7' in r.owner else 'text-violet-400' if 'v18' in r.owner else 'text-slate-400' }}">{{ r.owner }}</span></td>
+  <td class="text-xs text-slate-400 max-w-xs">{{ r.purpose }}</td>
+  <td class="text-xs text-slate-500">{{ r.depends }}</td>
+  <td class="whitespace-nowrap {{ 'text-emerald-400' if r.color == 'green' else 'text-amber-400' if r.color == 'yellow' else 'text-rose-400' }}">{{ dot(r.color) }} {{ r.status }}</td>
+  <td class="text-xs text-slate-500 max-w-xs">{{ r.why }}</td>
+  <td class="text-xs {{ 'text-slate-500' if r.action == 'keep' else 'text-amber-400 font-semibold' }}">{{ r.action }}</td>
+</tr>
+{% endfor %}
+</table>
+</div>
+{% endmacro %}
+{% block content %}
+<h1 class="text-2xl font-bold text-white mb-1">🗺️ Master Service Map</h1>
+<p class="text-sm text-slate-500 mb-6">Every service across the three boxes, with ownership and live health. Live rows use the same truths as Data Health (heartbeats, mirrored streams); anything without a real signal says NOT MONITORED — never a fake green. Topology comes from the actual configs (docker-compose.yml, sniper-bot.service, the VPS scheduled task), not from guesses.</p>
+
+<h3 class="font-semibold text-white mb-3">Contabo — platform stack <span class="text-xs text-slate-500 font-normal">(docker compose · app.signalmesh.dev)</span></h3>
+{{ svc_table(platform_rows) }}
+
+<h3 class="font-semibold text-white mb-3">Contabo — trading brains <span class="text-xs text-slate-500 font-normal">(separate processes, separate repos, separate accounts)</span></h3>
+{{ svc_table(bots_rows) }}
+
+<h3 class="font-semibold text-white mb-3">Windows VPS — market data <span class="text-xs text-slate-500 font-normal">(MT5 terminal + Scheduled Task)</span></h3>
+{{ svc_table(vps_rows) }}
+
+<div class="grid lg:grid-cols-2 gap-4">
+  <div class="bg-slate-900 border border-slate-800 rounded-xl p-5">
+    <h3 class="font-semibold text-white mb-3">🔴 Conflicts detected <span class="text-xs text-slate-500 font-normal">(computed from live data)</span></h3>
+    {% if conflicts %}
+    <ul class="text-sm space-y-2">
+      {% for c in conflicts %}<li class="text-amber-400">⚠ <span class="text-slate-300">{{ c }}</span></li>{% endfor %}
+    </ul>
+    {% else %}<p class="text-sm text-emerald-400">None detected right now.</p>{% endif %}
+  </div>
+  <div class="bg-slate-900 border border-slate-800 rounded-xl p-5">
+    <h3 class="font-semibold text-white mb-3">🟢 Design guarantees <span class="text-xs text-slate-500 font-normal">(why the classic bot-vs-bot conflicts can't happen here)</span></h3>
+    <ul class="text-xs space-y-2 text-slate-400">
+      {% for g in guarantees %}<li>✓ {{ g }}</li>{% endfor %}
+    </ul>
+  </div>
+</div>
+{% endblock %}

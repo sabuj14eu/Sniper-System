@@ -124,3 +124,16 @@ def test_trade_audit_crosscheck_renders(client, user_client):
     assert page.status_code == 200
     assert "Raw-candle cross-check" in page.text
     assert "✗" not in page.text  # every check re-derives to the same price
+
+
+def test_service_map_page(admin_client):
+    """Master service map: real topology, live truths, honest NOT MONITORED,
+    computed conflicts, design guarantees."""
+    page = admin_client.get("/admin/services")
+    assert page.status_code == 200
+    for token in ("Master Service Map", "sniper-bot.service (v7)", "v18 council brain",
+                  "BrotherBotReporter", "NOT MONITORED", "never a fake green",
+                  "Design guarantees", "ONE WAY", "never reinstall"):
+        assert token in page.text
+    # The seeded duplicate 52901228 registration surfaces as a computed conflict.
+    assert "registered 2" in page.text or "registrations of this login" in page.text

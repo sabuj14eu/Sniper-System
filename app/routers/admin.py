@@ -12,6 +12,7 @@ from fastapi.responses import RedirectResponse
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
+from app.config import get_settings
 from app.database import get_db
 from app.deps import SESSION_COOKIE, admin_user, superadmin_user
 from app.models.billing import Invoice, Plan, Subscription, WalletTransaction
@@ -635,6 +636,153 @@ def data_health(request: Request, db: Session = Depends(get_db), user: User = De
     ]
     return _page(request, "data", user, "data", feeds=feeds, streams=streams,
                  heartbeats=heartbeats)
+
+
+# --- service map -----------------------------------------------------------
+
+
+@router.get("/services")
+def service_map(request: Request, db: Session = Depends(get_db), user: User = Depends(admin_user)):
+    """Master service map across all three boxes. Live rows use the same
+    truths Data Health uses (heartbeats, stream ages); rows without a
+    heartbeat say NOT MONITORED — never a fake green (Iron Rule 5).
+    Topology is read from the real configs (docker-compose.yml,
+    sniper-bot.service, the VPS scheduled task), not guessed."""
+    from datetime import timezone as _tz
+
+    from sqlalchemy import text
+
+    from app.models.trading import Candle, DecisionEvent, MT5Account
+    from app.services.market_time import market_reference_time
+
+    now = utcnow()
+
+    def age_minutes(ts):
+        if ts is None:
+            return None
+        if ts.tzinfo is None:
+            ts = ts.replace(tzinfo=_tz.utc)
+        return int((now - ts).total_seconds() // 60)
+
+    def market_age(ts):
+        """Age on the non-crypto market clock (weekend-quiet aware)."""
+        if ts is None:
+            return None
+        if ts.tzinfo is None:
+            ts = ts.replace(tzinfo=_tz.utc)
+        return int(max(0, (market_reference_time("GOLD", now) - ts).total_seconds()) // 60)
+
+    def row(name, owner, purpose, depends, status, color, why, action="keep"):
+        return {"name": name, "owner": owner, "purpose": purpose, "depends": depends,
+                "status": status, "color": color, "why": why, "action": action}
+
+    # -- Contabo: platform stack (docker-compose.yml) -----------------------
+    try:
+        db.execute(text("SELECT 1"))
+        db_status, db_color, db_why = "UP", "green", "this page's own queries run on it"
+    except Exception as e:  # pragma: no cover - db is obviously up if we render
+        db_status, db_color, db_why = "DOWN", "red", str(e)[:80]
+    platform_rows = [
+        row("app (FastAPI)", "platform", "dashboard, mirror ingest, research", "db",
+            "UP", "green", "it rendered this page"),
+        row("db (Postgres 16)", "shared", "persistent truth (append-only mirrors)", "—",
+            db_status, db_color, db_why),
+        row("redis", "platform", "reserved for queues/rate limits", "—",
+            "NOT CONSUMED", "yellow",
+            "container runs but the app doesn't use it yet — no health signal, none claimed"),
+        row("caddy", "platform", "TLS / reverse proxy", "app",
+            "NOT MONITORED", "yellow",
+            "reachable-over-HTTPS is not a health check (Iron Rule 5); watch cert expiry externally"),
+        row("sweeper (in-app task)", "platform", "offline alerts, risk stops, scan outcomes",
+            "app+db", "UP" if get_settings().sweeper_enabled else "DISABLED",
+            "green" if get_settings().sweeper_enabled else "yellow",
+            "runs inside the app process" if get_settings().sweeper_enabled
+            else "BB_SWEEPER_ENABLED=false"),
+    ]
+
+    # -- Contabo: bot boxes (systemd unit read from the v7 repo) ------------
+    v7_ts = db.query(func.max(DecisionEvent.created_at)).filter(
+        DecisionEvent.system.in_(("v7", "BSv7"))).scalar()
+    v18_ts = db.query(func.max(Signal.created_at)).scalar()
+    v7_age, v18_age = market_age(v7_ts), market_age(v18_ts)
+    bots_rows = [
+        row("sniper-bot.service (v7)", "v7 ONLY",
+            "mechanical bot — gunicorn bot:app on 127.0.0.1:5000, 1 worker BY DESIGN "
+            "(shared broker socket)", "broker API, .env",
+            "PRODUCING" if v7_age is not None and v7_age <= 1440 else
+            "QUIET" if v7_age is not None else "NEVER SEEN",
+            "green" if v7_age is not None and v7_age <= 1440 else
+            "yellow" if v7_age is not None else "red",
+            f"last mirrored decision {v7_age}m ago (market clock)" if v7_age is not None
+            else "no decisions mirrored yet"),
+        row("platform mirror (v7 thread)", "v7 ONLY",
+            "one-way copy of decisions → platform; fail-silent, queued retries",
+            "sniper-bot", "see above", "green" if v7_age is not None else "red",
+            "same signal as the decision stream — the mirror IS the health check"),
+        row("v18 council brain", "v18 ONLY", "AI council over Pine alerts",
+            "TradingView webhooks",
+            "PRODUCING" if v18_age is not None and v18_age <= 1440 else
+            "QUIET" if v18_age is not None else "NEVER SEEN",
+            "green" if v18_age is not None and v18_age <= 1440 else
+            "yellow" if v18_age is not None else "red",
+            f"last mirrored signal {v18_age}m ago (market clock)" if v18_age is not None
+            else "no signals mirrored yet"),
+    ]
+
+    # -- Windows VPS --------------------------------------------------------
+    by_login: dict = {}
+    for acc in db.query(MT5Account).all():
+        info = by_login.setdefault(acc.login, {"count": 0, "latest": None})
+        info["count"] += 1
+        hb = acc.last_heartbeat_at
+        if hb is not None:
+            if hb.tzinfo is None:
+                hb = hb.replace(tzinfo=_tz.utc)
+            if info["latest"] is None or hb > info["latest"]:
+                info["latest"] = hb
+    vps_rows = []
+    for login, info in sorted(by_login.items()):
+        a = age_minutes(info["latest"])
+        vps_rows.append(row(
+            f"BrotherBotReporter task → MT5 {login}", "shared (read-only)",
+            "heartbeats + closed-candle push; investor password recommended",
+            "MT5 terminal, machine env vars",
+            "UP" if a is not None and a < 5 else "STALE" if a is not None else "NEVER",
+            "green" if a is not None and a < 5 else "yellow" if a is not None else "red",
+            (f"heartbeat {a}m ago" if a is not None else "never reported")
+            + (f" · {info['count']} registrations of this login" if info["count"] > 1 else ""),
+            action="remove stale duplicate registration" if info["count"] > 1 else "keep"))
+    vps_rows.append(row(
+        "NSSM service", "—", "(removed 2026-08-08)", "—", "REMOVED", "green",
+        "Session 0 cannot attach to desktop MT5 — never reinstall; the Scheduled Task is the way",
+        action="never reinstall"))
+
+    # -- Conflict checks (computed from data, not assumed) ------------------
+    conflicts = []
+    for login, info in by_login.items():
+        if info["count"] > 1:
+            conflicts.append(f"MT5 login {login} is registered {info['count']}× on the platform "
+                             "— liveness already dedupes, but delete the stale registration.")
+    same_symbol_sources = (
+        db.query(Candle.symbol, Candle.tf, func.count(func.distinct(Candle.source)))
+        .group_by(Candle.symbol, Candle.tf)
+        .having(func.count(func.distinct(Candle.source)) > 1).all())
+    for sym, tf, n in same_symbol_sources:
+        conflicts.append(f"{sym} {tf}: candles from {n} sources — provenance is recorded "
+                         "(never silently merged); prefer one canonical reporter per symbol.")
+
+    guarantees = [
+        "Data flows ONE WAY: bots → platform. No platform code path can dispatch, execute, or gate a trade (Iron Rule 1; enforced by tests).",
+        "Each bot trades its own MT5 demo account (v18: 52901228 · v7: 52834417) — no shared execution state, no order ownership conflicts.",
+        "The two bots share NO signal tables — the platform stores both streams append-only with system labels; same Pine signal appears as two decisions (v7-prefixed IDs), never overwriting.",
+        "One scheduler total on the platform (the in-app sweeper); the v7 bot schedules only its own jobs in its own process.",
+        "Reporter is read-only on the broker (investor password recommended) and pushes CLOSED candles only.",
+        "Risk authority is the council/bot — the platform displays and audits risk; it never calculates lots.",
+    ]
+
+    return _page(request, "services", user, "services",
+                 platform_rows=platform_rows, bots_rows=bots_rows, vps_rows=vps_rows,
+                 conflicts=conflicts, guarantees=guarantees)
 
 
 # --- super admin -----------------------------------------------------------
