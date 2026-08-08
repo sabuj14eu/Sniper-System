@@ -1,0 +1,21 @@
+{% extends "dash/_base.html" %}
+{% block content %}
+<a href="/strategy/runs" class="text-sm text-brand">← Backtest runs</a>
+<h1 class="text-2xl font-bold text-white mt-2 mb-6">Strategy comparison</h1>
+<div class="bg-slate-900 border border-slate-800 rounded-xl overflow-x-auto max-w-3xl">
+<table class="data w-full">
+<tr><th>Metric</th>
+  <th><a class="text-brand" href="/strategy/runs/{{ run_a.id }}">{{ run_a.name }}<br>
+    <span class="text-slate-500 font-normal">{{ run_a.symbol }} {{ run_a.tf }} · #{{ run_a.id }}</span></a></th>
+  <th><a class="text-brand" href="/strategy/runs/{{ run_b.id }}">{{ run_b.name }}<br>
+    <span class="text-slate-500 font-normal">{{ run_b.symbol }} {{ run_b.tf }} · #{{ run_b.id }}</span></a></th></tr>
+{% for row in rows %}
+<tr><td class="text-slate-400">{{ row.label }}</td>
+  <td class="font-semibold">{{ row.a if row.a is not none else '—' }}</td>
+  <td class="font-semibold">{{ row.b if row.b is not none else '—' }}</td></tr>
+{% endfor %}
+</table>
+</div>
+<p class="text-xs text-slate-600 mt-4">Trust OOS PF and the Monte Carlo p5 over the headline numbers.
+A 40% win-rate strategy with excellent R:R can beat a 70% one that dies in a bad regime.</p>
+{% endblock %}

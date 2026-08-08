@@ -75,8 +75,9 @@ def test_walk_forward_segments_and_risk():
     conds = [{"field": "rsi", "op": "gte", "value": 30}]
     wf = walk_forward(candles, conds, direction="long", sl_atr=1.0, tp_atr=1.0)
     labels = [s["label"] for s in wf["segments"]]
-    assert labels == ["TRAIN", "VALIDATE", "FORWARD"]
+    assert labels == ["TRAIN", "VALIDATION", "OUT-OF-SAMPLE"]  # 60/20/20 per spec
     assert wf["overfit_risk"]  # some verdict string exists
+    assert "overfit_warning" in wf
 
 
 def test_monte_carlo_deterministic():

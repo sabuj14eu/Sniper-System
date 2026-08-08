@@ -3,7 +3,20 @@
 {% block content %}
 <a href="/strategy" class="text-sm text-brand">← Strategy Builder</a>
 <h1 class="text-2xl font-bold text-white mt-2 mb-1">Backtest Runs — comparison</h1>
-<p class="text-sm text-slate-500 mb-6">Every run is stored. Compare, then trust VALIDATE/FORWARD — never TRAIN.</p>
+<p class="text-sm text-slate-500 mb-4">Every run is stored. Compare, then trust VALIDATION/OUT-OF-SAMPLE — never TRAIN.</p>
+{% if runs|length >= 2 %}
+<form action="/strategy/compare" class="flex gap-2 mb-4 text-sm items-center">
+  <span class="text-xs text-slate-500">Compare:</span>
+  <select name="a" class="bg-slate-800 border border-slate-700 rounded-lg px-2 py-1.5">
+    {% for run in runs %}<option value="{{ run.id }}">#{{ run.id }} {{ run.name }}</option>{% endfor %}
+  </select>
+  <span class="text-slate-500">vs</span>
+  <select name="b" class="bg-slate-800 border border-slate-700 rounded-lg px-2 py-1.5">
+    {% for run in runs %}<option value="{{ run.id }}" {{ 'selected' if loop.index == 2 }}>#{{ run.id }} {{ run.name }}</option>{% endfor %}
+  </select>
+  <button class="bg-slate-700 hover:bg-slate-600 rounded-lg px-4 py-1.5">Compare</button>
+</form>
+{% endif %}
 <div class="bg-slate-900 border border-slate-800 rounded-xl overflow-x-auto">
 <table class="data w-full">
 <tr><th>Run</th><th>Market</th><th>When</th><th>Trades</th><th>WR</th><th>PF</th><th>Avg R</th><th>Net</th><th>Max DD</th><th>MC p5</th><th>Overfit</th></tr>
@@ -18,7 +31,7 @@
   <td>{{ run.result.avg_r }}</td>
   <td class="{{ 'text-emerald-400' if run.result.net_return_pct >= 0 else 'text-rose-400' }}">{{ run.result.net_return_pct }}%</td>
   <td>{{ run.result.max_dd_pct }}%</td>
-  <td>{{ run.montecarlo.worst_case_pct if run.montecarlo.ok else '—' }}{{ '%' if run.montecarlo.ok }}</td>
+  <td>{{ run.montecarlo.p5_return_pct if run.montecarlo.ok else '—' }}{{ '%' if run.montecarlo.ok }}</td>
   <td class="text-xs">{{ run.walkforward.overfit_risk }}</td>
 </tr>
 {% else %}<tr><td colspan="11" class="text-center text-slate-500 py-8">No runs yet.</td></tr>{% endfor %}

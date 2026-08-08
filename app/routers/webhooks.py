@@ -225,8 +225,9 @@ async def brain_artifact(request: Request, db: Session = Depends(get_db),
     return {"ok": True, "kind": kind}
 
 
-def upsert_candles(db: Session, symbol: str, tf: str, rows: list[dict]) -> int:
-    """Idempotent candle upsert; returns rows written."""
+def upsert_candles(db: Session, symbol: str, tf: str, rows: list[dict], source: str = "") -> int:
+    """Idempotent candle upsert; returns rows written. `source` records data
+    provenance (broker/account) — feeds are never silently merged."""
     from datetime import datetime as _dt, timezone as _tz
 
     symbol = canonical_symbol(symbol)
@@ -251,6 +252,8 @@ def upsert_candles(db: Session, symbol: str, tf: str, rows: list[dict]) -> int:
             row.open, row.high, row.low, row.close = o, h, l, cl
         row.volume = float(c.get("v", c.get("volume", 0)) or 0)
         row.spread = float(c["spread"]) if c.get("spread") is not None else row.spread
+        if source:
+            row.source = source
         stored += 1
     return stored
 
@@ -266,7 +269,7 @@ async def brain_candles(request: Request, db: Session = Depends(get_db),
     candles = payload.get("candles", [])
     if not symbol or not tf or not isinstance(candles, list):
         raise HTTPException(422, "symbol, tf, candles[] required")
-    stored = upsert_candles(db, symbol, tf, candles)
+    stored = upsert_candles(db, symbol, tf, candles, source=str(payload.get("source", "brain"))[:64])
     db.commit()
     return {"ok": True, "stored": stored}
 

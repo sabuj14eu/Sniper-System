@@ -199,12 +199,14 @@ class CandleBatch(BaseModel):
     symbol: str
     tf: str = Field(pattern="^(1m|5m|15m|30m|1h|4h|1d)$")
     candles: list[dict]
+    source: str = ""  # data provenance, e.g. "mt5:52834417"
 
 
 @router.post("/heartbeat/candles")
 def candle_ingest(batch: CandleBatch, db: Session = Depends(get_db), user: User = Depends(api_user_write)):
     from app.routers.webhooks import upsert_candles
 
-    stored = upsert_candles(db, batch.symbol, batch.tf, batch.candles[:500])
+    stored = upsert_candles(db, batch.symbol, batch.tf, batch.candles[:500],
+                            source=batch.source[:64])
     db.commit()
     return {"ok": True, "stored": stored}

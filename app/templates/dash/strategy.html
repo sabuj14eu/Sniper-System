@@ -48,6 +48,8 @@
     </div>
 
     <div class="text-xs uppercase tracking-widest text-slate-600 mt-4 mb-2">Direction, exits & risk</div>
+    <p class="text-[11px] text-slate-500 mb-2">Auto direction rule: <span class="text-slate-400">HH/HL → Long · LH/LL → Short · MIXED → no trade</span>.
+      Entries fill at the <strong>next candle's open</strong> (conservative default — the signal candle only decides).</p>
     <div class="grid grid-cols-2 md:grid-cols-4 gap-3 text-sm">
       <label><span class="text-xs text-slate-500">Direction</span>
         <select name="direction" class="mt-1 w-full bg-slate-800 border border-slate-700 rounded-lg px-2 py-1.5">
@@ -61,6 +63,16 @@
         <input name="tp_atr" type="number" step="0.1" value="2.0" class="mt-1 w-full bg-slate-800 border border-slate-700 rounded-lg px-2 py-1.5"></label>
       <label><span class="text-xs text-slate-500">Risk per trade %</span>
         <input name="risk_pct" type="number" step="0.1" value="1.0" min="0.1" max="5" class="mt-1 w-full bg-slate-800 border border-slate-700 rounded-lg px-2 py-1.5"></label>
+    </div>
+
+    <div class="text-xs uppercase tracking-widest text-slate-600 mt-4 mb-2">Trading costs (don't backtest frictionless CFDs)</div>
+    <div class="grid grid-cols-3 gap-3 text-sm">
+      <label><span class="text-xs text-slate-500">Spread (price units)</span>
+        <input name="spread" type="number" step="0.01" value="0" min="0" class="mt-1 w-full bg-slate-800 border border-slate-700 rounded-lg px-2 py-1.5"></label>
+      <label><span class="text-xs text-slate-500">Slippage (price units)</span>
+        <input name="slippage" type="number" step="0.01" value="0" min="0" class="mt-1 w-full bg-slate-800 border border-slate-700 rounded-lg px-2 py-1.5"></label>
+      <label><span class="text-xs text-slate-500">Commission (R per trade)</span>
+        <input name="commission_r" type="number" step="0.01" value="0" min="0" class="mt-1 w-full bg-slate-800 border border-slate-700 rounded-lg px-2 py-1.5"></label>
     </div>
 
     <div class="flex items-center gap-3 mt-5">
@@ -93,14 +105,17 @@
 <div class="space-y-6">
   <div class="bg-slate-900 border border-slate-800 rounded-xl p-5">
     <h3 class="font-semibold text-white mb-3">Available market data</h3>
+    <div class="text-[10px] text-slate-600 mb-2">🔴 &lt;200 insufficient · 🟡 200+ minimum · 🟢 1000+ usable · 🟢 5000+ strong.
+      200 candles ≠ statistically reliable.</div>
     {% for d in data %}
     <div class="flex justify-between text-sm border-b border-slate-800 py-1.5">
       <span>{{ d.symbol }} {{ d.tf }}</span>
-      <span class="{{ 'text-emerald-400' if d.enough else 'text-amber-400' }}">{{ d.count }} candles{{ '' if d.enough else ' (need 200)' }}</span>
+      <span class="{{ 'text-rose-400' if d.color=='red' else 'text-amber-400' if d.color=='yellow' else 'text-emerald-400' }}"
+            title="{{ d.note }}">{{ d.count }} · {{ d.tier }}</span>
     </div>
     {% else %}
-    <p class="text-slate-500 text-sm">No candle data yet — enable the reporter's candle push
-      (<code>BB_PUSH_CANDLES=1</code>). The backtester refuses to run without real data.</p>
+    <p class="text-slate-500 text-sm">No candle data yet. Run the reporter's <strong>backfill</strong> on the VPS:
+      <code class="text-xs">python mt5_reporter.py backfill</code> (see agent README) — the backtester refuses to run without real data.</p>
     {% endfor %}
   </div>
 

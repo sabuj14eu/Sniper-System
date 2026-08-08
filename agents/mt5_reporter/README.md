@@ -45,6 +45,24 @@ One VPS, one terminal, one reporter. For a second account (e.g. the v18
 executor's 52901228), repeat on that machine with its own API key — API keys
 belong to the platform user, so both accounts can live under one login.
 
+## Historical candle backfill (run once, then whenever you add symbols)
+
+The live push only sends ~100 recent bars per cycle. For the Quant Lab
+(backtester needs ≥200, real research wants 2,000–10,000+), run the one-shot
+backfill on the VPS:
+
+```powershell
+$env:BB_CANDLE_SYMBOLS = "XAUUSD,XAGUSD,USTEC"   # EXACT names from MT5 Market Watch
+$env:BB_BACKFILL_BARS = "10000"
+python C:\brotherbot\mt5_reporter.py backfill
+```
+
+It requests up to BB_BACKFILL_BARS per symbol/timeframe from MT5 history and
+pushes them in batches (validated + deduplicated server-side, provenance
+recorded as `mt5:<login>`). If MT5 returns fewer bars than requested, raise
+*Tools → Options → Charts → Max bars in chart* in the terminal and rerun.
+Verify afterwards on **/admin/data** (candle counts + gaps).
+
 ## Settings (environment variables)
 
 | Variable | Default | Meaning |

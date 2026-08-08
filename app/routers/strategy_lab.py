@@ -30,7 +30,7 @@ def _available_data(db: Session) -> list[dict]:
         .group_by(Candle.symbol, Candle.tf).all()
     )
     return [{"symbol": s, "tf": tf, "count": n, "start": lo, "end": hi,
-             "enough": n >= backtest.MIN_CANDLES}
+             "enough": n >= backtest.MIN_CANDLES, **backtest.quality_tier(n)}
             for s, tf, n, lo, hi in rows]
 
 
@@ -67,6 +67,9 @@ def _params_from_form(form: dict) -> dict:
         "sl_atr": max(0.1, num("sl_atr", 1.5)),
         "tp_atr": max(0.1, num("tp_atr", 2.0)),
         "risk_pct": min(5.0, max(0.1, num("risk_pct", 1.0))),
+        "spread": max(0.0, num("spread", 0.0)),
+        "slippage": max(0.0, num("slippage", 0.0)),
+        "commission_r": max(0.0, num("commission_r", 0.0)),
     }
 
 
@@ -99,29 +102,47 @@ async def run_backtest(request: Request, db: Session = Depends(get_db), user: Us
     candles = (
         db.query(Candle).filter_by(symbol=symbol, tf=tf).order_by(Candle.ts.asc()).all()
     )
+    validation = backtest.validate_candles(candles, tf, symbol)
     result = backtest.run_backtest(candles, conditions, **params)
     if not result.get("ok"):
         return RedirectResponse(f"/strategy?error={result.get('error', 'backtest failed')}", status_code=302)
 
     wf = backtest.walk_forward(candles, conditions, **params)
     mc = backtest.monte_carlo(result["trade_list"], risk_pct=params["risk_pct"])
+    s_hash = backtest.strategy_hash(symbol, tf, conditions, params)
 
     strategy_id = None
     if form.get("save_strategy"):
-        strategy = Strategy(user_id=user.id, name=name[:120], symbol=symbol, tf=tf,
-                            conditions=conditions, direction=params["direction"],
-                            sl_atr=params["sl_atr"], tp_atr=params["tp_atr"],
-                            risk_pct=params["risk_pct"])
-        db.add(strategy)
-        db.flush()
-        strategy_id = strategy.id
+        # Versioning: same name + changed definition = new version, never
+        # an overwrite — historical research stays reproducible.
+        prior = (db.query(Strategy).filter_by(user_id=user.id, name=name[:120])
+                 .order_by(Strategy.version.desc()).first())
+        version = 1
+        if prior:
+            if prior.hash == s_hash:
+                strategy_id = prior.id
+            else:
+                version = prior.version + 1
+        if strategy_id is None:
+            strategy = Strategy(user_id=user.id, name=name[:120], version=version,
+                                hash=s_hash, symbol=symbol, tf=tf,
+                                conditions=conditions, direction=params["direction"],
+                                sl_atr=params["sl_atr"], tp_atr=params["tp_atr"],
+                                risk_pct=params["risk_pct"])
+            db.add(strategy)
+            db.flush()
+            strategy_id = strategy.id
 
     stored = {k: v for k, v in result.items() if k != "trade_list"}
     stored["trade_list"] = result["trade_list"][-50:]
-    run = BacktestRun(user_id=user.id, strategy_id=strategy_id, name=name[:160],
-                      symbol=symbol, tf=tf,
-                      params={"conditions": conditions, **params},
-                      result=stored, walkforward=wf, montecarlo=mc)
+    run = BacktestRun(
+        user_id=user.id, strategy_id=strategy_id, name=name[:160], symbol=symbol, tf=tf,
+        params={"conditions": conditions, **params,
+                "strategy_hash": s_hash, "engine_version": backtest.ENGINE_VERSION,
+                "dataset": {"count": validation["count"], "start": validation.get("start"),
+                            "end": validation.get("end"), "status": validation.get("status")},
+                "validation": validation},
+        result=stored, walkforward=wf, montecarlo=mc)
     db.add(run)
     db.commit()
     return RedirectResponse(f"/strategy/runs/{run.id}", status_code=302)
@@ -133,6 +154,7 @@ def rerun_strategy(strategy_id: int, db: Session = Depends(get_db), user: User =
     if s is None or s.user_id != user.id:
         raise HTTPException(404)
     candles = db.query(Candle).filter_by(symbol=s.symbol, tf=s.tf).order_by(Candle.ts.asc()).all()
+    validation = backtest.validate_candles(candles, s.tf, s.symbol)
     params = {"direction": s.direction, "sl_atr": s.sl_atr, "tp_atr": s.tp_atr, "risk_pct": s.risk_pct}
     result = backtest.run_backtest(candles, s.conditions, **params)
     if not result.get("ok"):
@@ -141,8 +163,15 @@ def rerun_strategy(strategy_id: int, db: Session = Depends(get_db), user: User =
     mc = backtest.monte_carlo(result["trade_list"], risk_pct=s.risk_pct)
     stored = {k: v for k, v in result.items() if k != "trade_list"}
     stored["trade_list"] = result["trade_list"][-50:]
-    run = BacktestRun(user_id=user.id, strategy_id=s.id, name=s.name, symbol=s.symbol, tf=s.tf,
-                      params={"conditions": s.conditions, **params},
+    run = BacktestRun(user_id=user.id, strategy_id=s.id, name=f"{s.name} v{s.version}",
+                      symbol=s.symbol, tf=s.tf,
+                      params={"conditions": s.conditions, **params,
+                              "strategy_hash": s.hash, "engine_version": backtest.ENGINE_VERSION,
+                              "dataset": {"count": validation["count"],
+                                          "start": validation.get("start"),
+                                          "end": validation.get("end"),
+                                          "status": validation.get("status")},
+                              "validation": validation},
                       result=stored, walkforward=wf, montecarlo=mc)
     db.add(run)
     db.commit()
@@ -163,6 +192,36 @@ def runs_page(request: Request, db: Session = Depends(get_db), user: User = Depe
     runs = db.query(BacktestRun).filter_by(user_id=user.id).order_by(BacktestRun.id.desc()).limit(50).all()
     return templates.TemplateResponse(request, "dash/backtest_runs.html", {
         "user": user, "active": "strategy", "runs": runs,
+    })
+
+
+@router.get("/compare")
+def compare_page(request: Request, a: int = 0, b: int = 0,
+                 db: Session = Depends(get_db), user: User = Depends(current_user)):
+    def owned(rid):
+        run = db.get(BacktestRun, rid) if rid else None
+        return run if run and run.user_id == user.id else None
+
+    run_a, run_b = owned(a), owned(b)
+    if run_a is None or run_b is None:
+        return RedirectResponse("/strategy/runs", status_code=302)
+    metrics = [
+        ("Trades", "trades"), ("Win rate %", "win_rate"), ("Profit factor", "profit_factor"),
+        ("Avg R", "avg_r"), ("Avg win R", "avg_win_r"), ("Avg loss R", "avg_loss_r"),
+        ("Net return %", "net_return_pct"), ("Max DD %", "max_dd_pct"),
+        ("Recovery factor", "recovery_factor"), ("Sharpe/trade", "sharpe_per_trade"),
+        ("Sortino/trade", "sortino_per_trade"), ("Max loss streak", "max_loss_streak"),
+    ]
+    rows = [{"label": label,
+             "a": run_a.result.get(key), "b": run_b.result.get(key)} for label, key in metrics]
+    rows.append({"label": "OOS PF", "a": run_a.walkforward.get("oos_pf"),
+                 "b": run_b.walkforward.get("oos_pf")})
+    rows.append({"label": "MC p5 return %", "a": run_a.montecarlo.get("p5_return_pct"),
+                 "b": run_b.montecarlo.get("p5_return_pct")})
+    rows.append({"label": "Overfit risk", "a": run_a.walkforward.get("overfit_risk"),
+                 "b": run_b.walkforward.get("overfit_risk")})
+    return templates.TemplateResponse(request, "dash/backtest_compare.html", {
+        "user": user, "active": "strategy", "run_a": run_a, "run_b": run_b, "rows": rows,
     })
 
 

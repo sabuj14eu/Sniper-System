@@ -144,6 +144,9 @@ class Candle(Base):
     close: Mapped[float] = mapped_column(Float)
     volume: Mapped[float] = mapped_column(Float, default=0.0)
     spread: Mapped[float | None] = mapped_column(Float, nullable=True)
+    # Data provenance: broker feeds are never silently merged — canonical
+    # symbol is shared, but each row remembers where it came from.
+    source: Mapped[str] = mapped_column(String(64), default="")
 
 
 class Strategy(Base):
@@ -155,6 +158,8 @@ class Strategy(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
     name: Mapped[str] = mapped_column(String(120))
+    version: Mapped[int] = mapped_column(Integer, default=1)
+    hash: Mapped[str] = mapped_column(String(16), default="", index=True)
     symbol: Mapped[str] = mapped_column(String(32))
     tf: Mapped[str] = mapped_column(String(8), default="15m")
     conditions: Mapped[list] = mapped_column(JSON, default=list)

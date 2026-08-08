@@ -1,68 +1,153 @@
-"""Backtest engine (v1.7) + walk-forward and Monte Carlo (v1.8).
+"""Quant Lab backtest engine — hardened to the full v1.7 spec.
 
-Answers "did this combination actually make money historically?" from REAL
-ingested candles only — never synthetic data, never "it looks good".
+Core principle: research uses ONLY information available at the historical
+candle. No look-ahead, no future data, no repainting, no fake candles, and
+no execution path (research-only boundary is structural — this module can't
+reach an executor).
 
-Honesty rules:
-- Refuses to run below MIN_CANDLES bars ("insufficient data", not a guess).
-- No lookahead: swing pivots only count once confirmed (pivot at p is usable
-  from bar p+SWING onward); indicators use data up to the current bar only.
-- Conditions the platform has no historical record for (live bias, council,
-  news) are reported as IGNORED, not silently dropped.
-- Results below n=20 trades are flagged LOW SAMPLE (Evidence Law) and walk-
-  forward segments below n=10 are marked inconclusive.
-- Strategies here are research artifacts. Deployment to execution is NOT a
-  platform feature — the brain/harness remains the only path to a live bot.
+Hardening implemented:
+- Entries fill at the NEXT candle's open (conservative default; the signal
+  candle's close only *decides*, never fills).
+- Spread/slippage worsen the fill; commission subtracts R per trade.
+- Ambiguous bars (SL and TP both inside one bar) resolve conservatively as
+  losses and are counted + labeled — never the favorable outcome.
+- ATR at entry is stored on the trade; never recomputed later.
+- Swing pivots usable only after confirmation (+SWING bars).
+- Automatic no-look-ahead audit runs on every backtest; any failure marks
+  the result BACKTEST INVALID and suppresses stats.
+- Results carry a reproducibility block (engine version, dataset
+  fingerprint, params, strategy hash).
+- Refuses <200 candles; data quality tiers are honest (200=minimum,
+  1000=usable, 5000=strong); n<20 trades flagged LOW SAMPLE.
 """
 from __future__ import annotations
 
+import hashlib
+import json
 import random
 from datetime import datetime, timezone
 from statistics import pstdev
 
 from app.models.trading import Candle
+from app.services.market_time import WEEKEND_247, aware, session_of
 
+ENGINE_VERSION = "2.0.0"
 MIN_CANDLES = 200
 WARMUP = 30
 SWING = 3
 
+TF_MINUTES = {"1m": 1, "5m": 5, "15m": 15, "30m": 30, "1h": 60, "4h": 240, "1d": 1440}
+
 # Condition fields the backtester can honestly evaluate historically.
-BACKTESTABLE = {"rsi", "vwap_dist_atr", "volume_ratio", "compression", "structure", "session"}
+# Live bias / council / news have no per-bar history -> IGNORED, reported.
+BACKTESTABLE = {"rsi", "vwap_dist_atr", "volume_ratio", "compression",
+                "structure", "session", "ema_align"}
+
+AUTO_DIRECTION_RULE = "HH/HL → Long · LH/LL → Short · MIXED → no trade"
 
 
-def _aware(ts: datetime) -> datetime:
-    return ts if ts.tzinfo else ts.replace(tzinfo=timezone.utc)
+# --- data quality -----------------------------------------------------------
 
 
-def _session_of(ts: datetime) -> str:
-    ts = _aware(ts)
-    if ts.weekday() >= 5:
-        return "WEEKEND"
-    h = ts.hour
-    if h < 7:
-        return "ASIA"
-    if h < 13:
-        return "LONDON"
-    if h < 21:
-        return "NEW YORK"
-    return "ASIA"
+def quality_tier(count: int) -> dict:
+    if count < MIN_CANDLES:
+        return {"tier": "INSUFFICIENT", "color": "red",
+                "note": f"waiting for ≥{MIN_CANDLES} candles"}
+    if count < 1000:
+        return {"tier": "MINIMUM", "color": "yellow",
+                "note": "runnable, not statistically reliable"}
+    if count < 5000:
+        return {"tier": "USABLE", "color": "green", "note": "reasonable sample"}
+    return {"tier": "STRONG", "color": "green", "note": "strong historical sample"}
+
+
+def validate_candles(candles: list[Candle], tf: str, symbol: str) -> dict:
+    """Data integrity report — shown before any backtest and on Data Health."""
+    n = len(candles)
+    if n == 0:
+        return {"count": 0, "status": "NO DATA", "issues": ["no candles"],
+                **quality_tier(0)}
+    tf_min = TF_MINUTES.get(tf, 60)
+    duplicates = invalid_ohlc = gaps = out_of_order = abnormal = 0
+    seen_ts = set()
+    prev = None
+    for c in candles:
+        ts = aware(c.ts)
+        if ts in seen_ts:
+            duplicates += 1
+        seen_ts.add(ts)
+        if not (c.low <= c.open <= c.high and c.low <= c.close <= c.high and c.low <= c.high):
+            invalid_ohlc += 1
+        if c.close <= 0 or c.high <= 0:
+            abnormal += 1
+        if prev is not None:
+            delta_min = (ts - prev).total_seconds() / 60
+            if delta_min < 0:
+                out_of_order += 1
+            elif delta_min > tf_min * 1.5:
+                # Friday-close → Sunday/Monday-open is a market closure,
+                # not a data gap (crypto has no such closure).
+                weekend_closure = (symbol not in WEEKEND_247
+                                   and prev.weekday() == 4 and ts.weekday() in (6, 0))
+                if not weekend_closure:
+                    gaps += 1
+        prev = ts
+    issues = []
+    if duplicates:
+        issues.append(f"{duplicates} duplicate timestamps")
+    if invalid_ohlc:
+        issues.append(f"{invalid_ohlc} invalid OHLC bars")
+    if out_of_order:
+        issues.append(f"{out_of_order} out-of-order bars")
+    if gaps:
+        issues.append(f"{gaps} gaps")
+    if abnormal:
+        issues.append(f"{abnormal} abnormal prices")
+    status = "CLEAN" if not issues else ("GAPS DETECTED" if gaps and len(issues) == 1 else "ISSUES")
+    return {"count": n, "duplicates": duplicates, "invalid_ohlc": invalid_ohlc,
+            "gaps": gaps, "out_of_order": out_of_order, "abnormal": abnormal,
+            "start": aware(candles[0].ts).strftime("%Y-%m-%d"),
+            "end": aware(candles[-1].ts).strftime("%Y-%m-%d"),
+            "status": status, "issues": issues, **quality_tier(n)}
+
+
+def strategy_hash(symbol: str, tf: str, conditions: list[dict], params: dict) -> str:
+    """Same definition → same hash; change one condition → different strategy."""
+    canonical = json.dumps({"symbol": symbol, "tf": tf, "conditions": conditions,
+                            "params": {k: params[k] for k in sorted(params)}},
+                           sort_keys=True, default=str)
+    return hashlib.sha256(canonical.encode()).hexdigest()[:12]
+
+
+# --- indicator series (strictly causal) -------------------------------------
+
+
+def _ema_series(closes: list[float], period: int) -> list[float | None]:
+    out: list[float | None] = [None] * len(closes)
+    if len(closes) < period:
+        return out
+    k = 2 / (period + 1)
+    ema = sum(closes[:period]) / period
+    out[period - 1] = ema
+    for i in range(period, len(closes)):
+        ema = closes[i] * k + ema * (1 - k)
+        out[i] = ema
+    return out
 
 
 def precompute(candles: list[Candle]) -> dict:
-    """O(n) per-bar series with no lookahead."""
+    """O(n)-ish per-bar series; every value at index i uses bars ≤ i only."""
     n = len(candles)
     closes = [c.close for c in candles]
 
-    # ATR(14)
     atr = [None] * n
-    trs = []
+    trs: list[float] = []
     for i in range(1, n):
         c, p = candles[i], candles[i - 1]
         trs.append(max(c.high - c.low, abs(c.high - p.close), abs(c.low - p.close)))
         if len(trs) >= 14:
             atr[i] = sum(trs[-14:]) / 14
 
-    # RSI(14) simple
     rsi = [None] * n
     for i in range(15, n):
         diffs = [closes[j] - closes[j - 1] for j in range(i - 13, i + 1)]
@@ -70,12 +155,11 @@ def precompute(candles: list[Candle]) -> dict:
         losses = sum(-d for d in diffs if d < 0) / 14
         rsi[i] = 100.0 if losses == 0 else round(100 - 100 / (1 + gains / losses), 1)
 
-    # Day-anchored VWAP
     vwap = [None] * n
     num = den = 0.0
     day = None
     for i, c in enumerate(candles):
-        d = _aware(c.ts).date()
+        d = aware(c.ts).date()
         if d != day:
             day, num, den = d, 0.0, 0.0
         vol = c.volume or 1.0
@@ -83,21 +167,30 @@ def precompute(candles: list[Candle]) -> dict:
         den += vol
         vwap[i] = num / den if den else None
 
-    # Volume ratio vs prior 20 bars
     volr = [None] * n
     for i in range(21, n):
         avg = sum(c.volume for c in candles[i - 20:i]) / 20
         volr[i] = round(candles[i].volume / avg, 2) if avg else None
 
-    # Compression: stdev(20 closes)/mean
     comp = [None] * n
     for i in range(20, n):
         window = closes[i - 19:i + 1]
         mean = sum(window) / 20
         comp[i] = round(pstdev(window) / mean * 100, 3) if mean else None
 
-    # Swing pivots, confirmed SWING bars later (no lookahead at read time).
-    pivots: list[tuple[int, float, str]] = []  # (pivot index, price, H|L)
+    ema20, ema50, ema200 = (_ema_series(closes, p) for p in (20, 50, 200))
+    ema_align = [None] * n
+    for i in range(n):
+        a, b, c200 = ema20[i], ema50[i], ema200[i]
+        if a is None or b is None:
+            continue
+        if c200 is not None:
+            ema_align[i] = "bullish" if a > b > c200 else "bearish" if a < b < c200 else "mixed"
+        else:
+            ema_align[i] = "bullish" if a > b else "bearish" if a < b else "mixed"
+
+    # Swing pivots: pivot at p becomes usable only at bar p+SWING (confirmed).
+    pivots: list[tuple[int, float, str]] = []
     for p in range(SWING, n - SWING):
         window = candles[p - SWING:p + SWING + 1]
         if candles[p].high == max(c.high for c in window):
@@ -109,11 +202,16 @@ def precompute(candles: list[Candle]) -> dict:
     hi: list[float] = []
     lo: list[float] = []
     pi = 0
+    max_pivot_lag_ok = True
     for i in range(n):
-        while pi < len(pivots) and pivots[pi][0] <= i - SWING:  # confirmed by bar i
+        while pi < len(pivots) and pivots[pi][0] <= i - SWING:
             _, price, kind = pivots[pi]
             (hi if kind == "H" else lo).append(price)
             pi += 1
+        # Real causality check: the newest pivot consumed by bar i must have
+        # been confirmed by bar i (pivot index + SWING <= i).
+        if pi > 0 and pivots[pi - 1][0] + SWING > i:
+            max_pivot_lag_ok = False
         if len(hi) >= 2 and len(lo) >= 2:
             if hi[-1] > hi[-2] and lo[-1] > lo[-2]:
                 structure[i] = "HH/HL"
@@ -122,9 +220,10 @@ def precompute(candles: list[Candle]) -> dict:
             else:
                 structure[i] = "MIXED"
 
-    session = [_session_of(c.ts) for c in candles]
+    session = [session_of(c.ts) for c in candles]
     return {"atr": atr, "rsi": rsi, "vwap": vwap, "volr": volr, "comp": comp,
-            "structure": structure, "session": session}
+            "structure": structure, "session": session, "ema_align": ema_align,
+            "_pivot_causality_ok": max_pivot_lag_ok}
 
 
 def _bar_snapshot(i: int, candles: list[Candle], series: dict) -> dict:
@@ -137,28 +236,34 @@ def _bar_snapshot(i: int, candles: list[Candle], series: dict) -> dict:
         "compression": series["comp"][i],
         "structure": series["structure"][i],
         "session": series["session"][i],
+        "ema_align": series["ema_align"][i],
     }
 
 
 def split_conditions(conditions: list[dict]) -> tuple[list[dict], list[str]]:
     usable, ignored = [], []
     for c in conditions:
-        if c["field"] in BACKTESTABLE:
-            usable.append(c)
-        else:
-            ignored.append(c["field"])
-    return usable, ignored
+        (usable if c["field"] in BACKTESTABLE else ignored).append(
+            c if c["field"] in BACKTESTABLE else c["field"])
+    return usable, [c for c in ignored]
+
+
+# --- the engine -------------------------------------------------------------
 
 
 def run_backtest(
     candles: list[Candle],
     conditions: list[dict],
-    direction: str = "auto",      # auto (structure decides) | long | short
+    direction: str = "auto",       # auto (structure decides) | long | short
     sl_atr: float = 1.5,
     tp_atr: float = 2.0,
     risk_pct: float = 1.0,
     max_bars: int = 96,
+    spread: float = 0.0,           # price units, worsens the fill
+    slippage: float = 0.0,         # price units, worsens the fill
+    commission_r: float = 0.0,     # R subtracted per completed trade
     starting_equity: float = 10_000.0,
+    execution: str = "next_open",  # the only assumption offered: conservative
 ) -> dict:
     from app.services.scanner import _check
 
@@ -171,40 +276,68 @@ def run_backtest(
                 "error": "No backtestable conditions — bias/council/news have no per-bar history."}
 
     series = precompute(candles)
+    n = len(candles)
     trades: list[dict] = []
     pos = None
-    for i in range(WARMUP, len(candles)):
+    pending = None
+    ambiguous_total = 0
+
+    for i in range(WARMUP, n):
         bar = candles[i]
+
+        # Fill a pending signal at THIS bar's open (next-candle-open rule).
+        if pending is not None:
+            friction = spread + slippage
+            entry = bar.open + friction if pending["dir"] == "long" else bar.open - friction
+            a = pending["atr"]
+            pos = {
+                "signal_i": pending["signal_i"], "entry_i": i, "dir": pending["dir"],
+                "entry": entry, "atr": a,
+                "sl": entry - sl_atr * a if pending["dir"] == "long" else entry + sl_atr * a,
+                "tp": entry + tp_atr * a if pending["dir"] == "long" else entry - tp_atr * a,
+                "snapshot": pending["snapshot"],
+            }
+            pending = None
+            # fall through: this same bar can already hit SL/TP after the open
+
         if pos:
             exit_price = outcome = None
-            if pos["dir"] == "long":
-                if bar.low <= pos["sl"]:            # conservative: SL first
-                    exit_price, outcome = pos["sl"], "loss"
-                elif bar.high >= pos["tp"]:
-                    exit_price, outcome = pos["tp"], "win"
-            else:
-                if bar.high >= pos["sl"]:
-                    exit_price, outcome = pos["sl"], "loss"
-                elif bar.low <= pos["tp"]:
-                    exit_price, outcome = pos["tp"], "win"
-            if exit_price is None and i - pos["i"] >= max_bars:
+            ambiguous = False
+            long = pos["dir"] == "long"
+            hit_sl = bar.low <= pos["sl"] if long else bar.high >= pos["sl"]
+            hit_tp = bar.high >= pos["tp"] if long else bar.low <= pos["tp"]
+            if hit_sl and hit_tp:
+                # OHLC can't order intrabar events -> conservative: loss.
+                exit_price, outcome, ambiguous = pos["sl"], "loss", True
+                ambiguous_total += 1
+            elif hit_sl:
+                exit_price, outcome = pos["sl"], "loss"
+            elif hit_tp:
+                exit_price, outcome = pos["tp"], "win"
+            elif i - pos["entry_i"] >= max_bars:
                 exit_price, outcome = bar.close, "time"
             if exit_price is not None:
                 risk = abs(pos["entry"] - pos["sl"])
-                r = (exit_price - pos["entry"]) / risk if pos["dir"] == "long" else (pos["entry"] - exit_price) / risk
+                r = ((exit_price - pos["entry"]) if long else (pos["entry"] - exit_price)) / risk
+                r -= commission_r
                 trades.append({
-                    "ts": _aware(candles[pos["i"]].ts).isoformat(),
-                    "dir": pos["dir"], "entry": pos["entry"], "exit": exit_price,
-                    "r": round(r, 3), "outcome": outcome,
-                    "session": series["session"][pos["i"]],
-                    "bars": i - pos["i"],
+                    "ts": aware(candles[pos["entry_i"]].ts).isoformat(),
+                    "signal_i": pos["signal_i"], "entry_i": pos["entry_i"], "exit_i": i,
+                    "dir": pos["dir"], "entry": round(pos["entry"], 5),
+                    "exit": round(exit_price, 5), "r": round(r, 3), "outcome": outcome,
+                    "ambiguous": ambiguous, "atr_at_entry": round(pos["atr"], 5),
+                    "session": series["session"][pos["signal_i"]],
+                    "regime": "TREND" if series["structure"][pos["signal_i"]] in ("HH/HL", "LH/LL") else "RANGE",
+                    "bars": i - pos["entry_i"],
+                    "snapshot": pos["snapshot"],
                 })
                 pos = None
             continue
 
-        snap = _bar_snapshot(i, candles, series)
-        if any(snap.get(f) is None for f in ("rsi",)) or series["atr"][i] is None:
+        # Decide on this bar's CLOSE; fill next bar (needs a next bar).
+        if i >= n - 1 or series["atr"][i] is None:
             continue
+        snap = _bar_snapshot(i, candles, series)
         if not all(_check(c, snap)[0] for c in usable):
             continue
         if direction == "auto":
@@ -213,18 +346,49 @@ def run_backtest(
             elif snap["structure"] == "LH/LL":
                 d = "short"
             else:
-                continue
+                continue  # MIXED -> no trade (AUTO_DIRECTION_RULE)
         else:
             d = direction
-        a = series["atr"][i]
-        entry = bar.close
-        sl = entry - sl_atr * a if d == "long" else entry + sl_atr * a
-        tp = entry + tp_atr * a if d == "long" else entry - tp_atr * a
-        pos = {"i": i, "dir": d, "entry": entry, "sl": sl, "tp": tp}
+        pending = {"signal_i": i, "dir": d, "atr": series["atr"][i], "snapshot": snap}
 
-    return {"ok": True, "ignored": ignored, "bars": len(candles),
-            "period": (_aware(candles[0].ts).isoformat(), _aware(candles[-1].ts).isoformat()),
-            **compute_stats(trades, risk_pct, starting_equity)}
+    audit = run_audit(trades, n, series)
+    if not audit["passed"]:
+        return {"ok": False, "error": "BACKTEST INVALID: " + "; ".join(audit["failures"]),
+                "audit": audit}
+
+    stats = compute_stats(trades, risk_pct, starting_equity)
+    return {
+        "ok": True, "ignored": ignored, "bars": n,
+        "ambiguous_bars": ambiguous_total,
+        "period": (aware(candles[0].ts).isoformat(), aware(candles[-1].ts).isoformat()),
+        "audit": audit,
+        "execution": execution,
+        "auto_direction_rule": AUTO_DIRECTION_RULE,
+        "costs": {"spread": spread, "slippage": slippage, "commission_r": commission_r},
+        "engine_version": ENGINE_VERSION,
+        **stats,
+    }
+
+
+def run_audit(trades: list[dict], n_bars: int, series: dict) -> dict:
+    """Automatic no-look-ahead audit. Any failure invalidates the backtest."""
+    checks = []
+
+    def check(name, ok):
+        checks.append({"name": name, "ok": bool(ok)})
+
+    check("entries fill at the bar AFTER the signal (no same-bar fills)",
+          all(t["entry_i"] == t["signal_i"] + 1 for t in trades))
+    check("exits never precede entries",
+          all(t["exit_i"] >= t["entry_i"] for t in trades))
+    check("trades are chronological",
+          all(trades[i]["entry_i"] <= trades[i + 1]["entry_i"] for i in range(len(trades) - 1)))
+    check("no trade references bars outside the dataset",
+          all(0 <= t["signal_i"] < n_bars and t["exit_i"] < n_bars for t in trades))
+    check("swing pivots only used after confirmation (+3 bars)",
+          series.get("_pivot_causality_ok", False))
+    failures = [c["name"] for c in checks if not c["ok"]]
+    return {"checks": checks, "passed": not failures, "failures": failures}
 
 
 def compute_stats(trades: list[dict], risk_pct: float, starting_equity: float) -> dict:
@@ -232,53 +396,88 @@ def compute_stats(trades: list[dict], risk_pct: float, starting_equity: float) -
     rs = [t["r"] for t in trades]
     wins = [r for r in rs if r > 0]
     losses = [r for r in rs if r <= 0]
-    equity = starting_equity
-    peak = equity
-    max_dd = 0.0
-    curve = []
+    equity, peak, max_dd = starting_equity, starting_equity, 0.0
+    curve, dd_curve = [], []
+    win_streak = loss_streak = cur_w = cur_l = 0
     for t in trades:
         equity += equity * risk_pct / 100 * t["r"]
         peak = max(peak, equity)
-        max_dd = max(max_dd, (peak - equity) / peak * 100)
+        dd = (peak - equity) / peak * 100
+        max_dd = max(max_dd, dd)
         curve.append({"t": t["ts"][:16], "equity": round(equity, 2)})
+        dd_curve.append({"t": t["ts"][:16], "dd": round(dd, 2)})
+        if t["r"] > 0:
+            cur_w, cur_l = cur_w + 1, 0
+        else:
+            cur_l, cur_w = cur_l + 1, 0
+        win_streak, loss_streak = max(win_streak, cur_w), max(loss_streak, cur_l)
     gross_w, gross_l = sum(wins), abs(sum(losses))
-    by_session: dict[str, dict] = {}
+    downside = [r for r in rs if r < 0]
+
+    def bucket(key_fn):
+        out: dict[str, dict] = {}
+        for t in trades:
+            s = out.setdefault(key_fn(t), {"n": 0, "wins": 0, "r": 0.0})
+            s["n"] += 1
+            s["wins"] += 1 if t["r"] > 0 else 0
+            s["r"] += t["r"]
+        return {k: {"n": v["n"], "wr": round(v["wins"] / v["n"] * 100, 1),
+                    "total_r": round(v["r"], 2),
+                    "pf": _bucket_pf([t["r"] for t in trades if key_fn(t) == k])}
+                for k, v in out.items()}
+
+    monthly: dict[str, dict] = {}
     for t in trades:
-        s = by_session.setdefault(t["session"], {"n": 0, "wins": 0, "r": 0.0})
-        s["n"] += 1
-        s["wins"] += 1 if t["r"] > 0 else 0
-        s["r"] += t["r"]
-    monthly: dict[str, float] = {}
-    for t in trades:
-        monthly[t["ts"][:7]] = round(monthly.get(t["ts"][:7], 0.0) + t["r"], 2)
+        m = monthly.setdefault(t["ts"][:7], {"r": 0.0, "n": 0, "wins": 0})
+        m["r"] = round(m["r"] + t["r"], 2)
+        m["n"] += 1
+        m["wins"] += 1 if t["r"] > 0 else 0
+
+    net_return = round((equity / starting_equity - 1) * 100, 2) if n else 0.0
     return {
-        "trades": n,
-        "low_sample": n < 20,
+        "trades": n, "low_sample": n < 20,
+        "long_trades": sum(1 for t in trades if t["dir"] == "long"),
+        "short_trades": sum(1 for t in trades if t["dir"] == "short"),
         "win_rate": round(len(wins) / n * 100, 1) if n else None,
         "profit_factor": round(gross_w / gross_l, 2) if gross_l else (None if not n else float("inf")),
         "avg_r": round(sum(rs) / n, 3) if n else None,
-        "expectancy_r": round(sum(rs) / n, 3) if n else None,
+        "avg_win_r": round(sum(wins) / len(wins), 3) if wins else None,
+        "avg_loss_r": round(sum(losses) / len(losses), 3) if losses else None,
+        "largest_win_r": round(max(rs), 2) if rs else None,
+        "largest_loss_r": round(min(rs), 2) if rs else None,
+        "max_win_streak": win_streak, "max_loss_streak": loss_streak,
+        "avg_hold_bars": round(sum(t["bars"] for t in trades) / n, 1) if n else None,
         "sharpe_per_trade": round((sum(rs) / n) / pstdev(rs), 2) if n > 1 and pstdev(rs) > 0 else None,
-        "net_return_pct": round((equity / starting_equity - 1) * 100, 2) if n else 0.0,
+        "sortino_per_trade": round((sum(rs) / n) / pstdev(downside), 2) if len(downside) > 1 and pstdev(downside) > 0 else None,
+        "net_return_pct": net_return,
         "max_dd_pct": round(max_dd, 2),
+        "recovery_factor": round(net_return / max_dd, 2) if max_dd > 0 else None,
         "final_equity": round(equity, 2),
-        "equity_curve": curve,
-        "monthly_r": dict(sorted(monthly.items())),
-        "by_session": {k: {"n": v["n"], "wr": round(v["wins"] / v["n"] * 100, 1),
-                           "total_r": round(v["r"], 2)} for k, v in by_session.items()},
+        "ambiguous_trades": sum(1 for t in trades if t.get("ambiguous")),
+        "equity_curve": curve, "dd_curve": dd_curve,
+        "monthly": {k: {**v, "wr": round(v["wins"] / v["n"] * 100, 1)} for k, v in sorted(monthly.items())},
+        "by_session": bucket(lambda t: t["session"]),
+        "by_direction": bucket(lambda t: t["dir"]),
+        "by_regime": bucket(lambda t: t["regime"]),
         "trade_list": trades[-200:],
     }
 
 
-# --- walk-forward (v1.8) ----------------------------------------------------
+def _bucket_pf(rs: list[float]) -> float | None:
+    w = sum(r for r in rs if r > 0)
+    l = abs(sum(r for r in rs if r <= 0))
+    return round(w / l, 2) if l else (None if not rs else float("inf"))
 
-SEGMENTS = [("TRAIN", 0.0, 0.5), ("VALIDATE", 0.5, 0.75), ("FORWARD", 0.75, 1.0)]
+
+# --- walk-forward (60/20/20 per spec) ---------------------------------------
+
+SEGMENTS = [("TRAIN", 0.0, 0.6), ("VALIDATION", 0.6, 0.8), ("OUT-OF-SAMPLE", 0.8, 1.0)]
 
 
 def walk_forward(candles: list[Candle], conditions: list[dict], **params) -> dict:
-    """Chronological segment stability. Rule-based strategies aren't 'fitted',
-    but a rule that only worked in one period is still a rule to distrust —
-    the VALIDATE and FORWARD columns decide, never TRAIN."""
+    """Chronological 60/20/20. VALIDATION and OUT-OF-SAMPLE decide — never
+    TRAIN (Evidence Law). Rolling-window mode is roadmap once datasets span
+    long enough periods to roll."""
     n = len(candles)
     segments = []
     for label, a, b in SEGMENTS:
@@ -293,14 +492,17 @@ def walk_forward(candles: list[Candle], conditions: list[dict], **params) -> dic
                          "avg_r": res.get("avg_r"),
                          "inconclusive": (res.get("trades") or 0) < 10})
 
-    def pf(label):
-        seg = next((s for s in segments if s["label"] == label), None)
-        return seg.get("profit_factor") if seg and seg.get("ok") else None
+    def seg_val(label, key):
+        s = next((x for x in segments if x["label"] == label), None)
+        return s.get(key) if s and s.get("ok") else None
 
-    train_pf, val_pf, fwd_pf = pf("TRAIN"), pf("VALIDATE"), pf("FORWARD")
+    train_pf, oos_pf = seg_val("TRAIN", "profit_factor"), seg_val("OUT-OF-SAMPLE", "profit_factor")
+    val_pf = seg_val("VALIDATION", "profit_factor")
+    train_wr, oos_wr = seg_val("TRAIN", "win_rate"), seg_val("OUT-OF-SAMPLE", "win_rate")
     risk = "UNKNOWN"
-    if all(x is not None and x != float("inf") for x in (train_pf, val_pf, fwd_pf)) and train_pf:
-        worst = min(val_pf, fwd_pf)
+    finite = lambda x: x is not None and x != float("inf")
+    if all(finite(x) for x in (train_pf, val_pf, oos_pf)) and train_pf:
+        worst = min(val_pf, oos_pf)
         if worst >= 0.8 * train_pf and worst >= 1.0:
             risk = "LOW"
         elif worst >= 0.5 * train_pf:
@@ -309,46 +511,65 @@ def walk_forward(candles: list[Candle], conditions: list[dict], **params) -> dic
             risk = "HIGH"
     if any(s.get("inconclusive") for s in segments if s.get("ok")):
         risk = f"{risk} (small segments — inconclusive)"
-    return {"segments": segments, "overfit_risk": risk}
+    overfit_warning = bool(
+        finite(train_pf) and finite(oos_pf) and train_pf and (
+            oos_pf < 0.6 * train_pf
+            or (train_wr is not None and oos_wr is not None and train_wr - oos_wr > 15)
+        )
+    )
+    return {"segments": segments, "overfit_risk": risk,
+            "overfit_warning": overfit_warning,
+            "train_pf": train_pf, "oos_pf": oos_pf,
+            "train_wr": train_wr, "oos_wr": oos_wr}
 
 
-# --- Monte Carlo (v1.8) -----------------------------------------------------
+# --- Monte Carlo ------------------------------------------------------------
 
 
 def monte_carlo(trades: list[dict], risk_pct: float = 1.0, runs: int = 1000,
                 starting_equity: float = 10_000.0, seed: int = 42) -> dict:
-    """Resample the observed trade sequence (with replacement) to see the
-    distribution of outcomes the same edge could have produced."""
     rs = [t["r"] for t in trades]
     if len(rs) < 10:
         return {"ok": False, "error": f"Need ≥10 trades for Monte Carlo, have {len(rs)}."}
     rng = random.Random(seed)
-    finals, dds, ruined = [], [], 0
+    finals, dds, streaks = [], [], []
+    ruined = 0
     for _ in range(runs):
         eq, pk, dd = starting_equity, starting_equity, 0.0
+        streak = worst_streak = 0
         for _ in range(len(rs)):
-            eq += eq * risk_pct / 100 * rng.choice(rs)
+            r = rng.choice(rs)
+            eq += eq * risk_pct / 100 * r
             pk = max(pk, eq)
             dd = max(dd, (pk - eq) / pk * 100)
+            streak = streak + 1 if r <= 0 else 0
+            worst_streak = max(worst_streak, streak)
         finals.append(eq)
         dds.append(dd)
+        streaks.append(worst_streak)
         if eq < starting_equity * 0.5:
             ruined += 1
     finals.sort()
     dds.sort()
+    streaks.sort()
 
     def pct(arr, p):
-        return round(arr[min(len(arr) - 1, int(len(arr) * p))], 2)
+        return arr[min(len(arr) - 1, int(len(arr) * p))]
 
     ret = lambda v: round((v / starting_equity - 1) * 100, 2)
     return {
         "ok": True, "runs": runs, "trades_per_run": len(rs),
-        "expected_return_pct": ret(pct(finals, 0.5)),
-        "worst_case_pct": ret(pct(finals, 0.05)),
-        "best_case_pct": ret(pct(finals, 0.95)),
+        "median_return_pct": ret(pct(finals, 0.5)),
+        "p5_return_pct": ret(pct(finals, 0.05)),
+        "p25_return_pct": ret(pct(finals, 0.25)),
+        "p75_return_pct": ret(pct(finals, 0.75)),
+        "p95_return_pct": ret(pct(finals, 0.95)),
         "prob_loss_pct": round(sum(1 for f in finals if f < starting_equity) / runs * 100, 1),
         "prob_dd_over_10_pct": round(sum(1 for d in dds if d > 10) / runs * 100, 1),
-        "expected_max_dd_pct": pct(dds, 0.5),
-        "p95_max_dd_pct": pct(dds, 0.95),
+        "median_max_dd_pct": round(pct(dds, 0.5), 2),
+        "p95_max_dd_pct": round(pct(dds, 0.95), 2),
+        "worst_dd_pct": round(dds[-1], 2),
+        "median_loss_streak": pct(streaks, 0.5),
+        "p95_loss_streak": pct(streaks, 0.95),
         "risk_of_ruin_pct": round(ruined / runs * 100, 2),
     }

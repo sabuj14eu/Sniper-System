@@ -212,7 +212,28 @@ CANDLE_TFS = [("15m", getattr(mt5, "TIMEFRAME_M15", None)),
               ("1d", getattr(mt5, "TIMEFRAME_D1", None))]
 
 
-def report_candles() -> None:
+def _push_rates(symbol: str, tf_name: str, tf_const, count: int, start_pos: int = 0,
+                source: str = "") -> int:
+    rates = mt5.copy_rates_from_pos(symbol, tf_const, start_pos, count)
+    if rates is None or len(rates) == 0:
+        return 0
+    candles = [
+        {"ts": int(r["time"]), "o": float(r["open"]), "h": float(r["high"]),
+         "l": float(r["low"]), "c": float(r["close"]),
+         "v": float(r["tick_volume"]), "spread": float(r["spread"])}
+        for r in rates
+    ]
+    sent = 0
+    for i in range(0, len(candles), 450):  # server caps 500/request
+        ok, _ = post("/api/v1/heartbeat/candles",
+                     {"symbol": symbol, "tf": tf_name, "candles": candles[i:i + 450],
+                      "source": source})
+        if ok:
+            sent += len(candles[i:i + 450])
+    return sent
+
+
+def report_candles(source: str = "") -> None:
     """Push recent real OHLC per configured symbol/timeframe (idempotent
     upsert server-side). ~100 bars each cycle keeps feeds gap-free."""
     if not (PUSH_CANDLES and CANDLE_SYMBOLS):
@@ -221,25 +242,48 @@ def report_candles() -> None:
         for tf_name, tf_const in CANDLE_TFS:
             if tf_const is None:
                 continue
-            rates = mt5.copy_rates_from_pos(symbol, tf_const, 0, 100)
-            if rates is None or len(rates) == 0:
+            _push_rates(symbol, tf_name, tf_const, 100, source=source)
+
+
+def backfill(bars: int) -> None:
+    """One-shot historical backfill: request thousands of bars per
+    symbol/timeframe from MT5's history and push them (validated and
+    deduplicated server-side). Run:  python mt5_reporter.py backfill
+    Tune depth with BB_BACKFILL_BARS (default 5000). MT5 serves at most what
+    the terminal's Max-bars-in-chart setting allows — raise it in the
+    terminal (Tools > Options > Charts) for deeper history."""
+    kwargs = {"path": MT5_TERMINAL_PATH} if MT5_TERMINAL_PATH else {}
+    if not mt5.initialize(**kwargs):
+        raise SystemExit(f"MT5 initialize failed: {mt5.last_error()}")
+    login = str(mt5.account_info().login)
+    source = f"mt5:{login}"
+    symbols = CANDLE_SYMBOLS or [s.name for s in (mt5.symbols_get() or []) if s.visible][:10]
+    log.info("backfill: %s bars x %s x %s", bars, symbols, [t for t, _ in CANDLE_TFS])
+    total = 0
+    for symbol in symbols:
+        mt5.symbol_select(symbol, True)  # ensure history is downloadable
+        for tf_name, tf_const in CANDLE_TFS:
+            if tf_const is None:
                 continue
-            candles = [
-                {"ts": int(r["time"]), "o": float(r["open"]), "h": float(r["high"]),
-                 "l": float(r["low"]), "c": float(r["close"]),
-                 "v": float(r["tick_volume"]), "spread": float(r["spread"])}
-                for r in rates
-            ]
-            post("/api/v1/heartbeat/candles", {"symbol": symbol, "tf": tf_name, "candles": candles})
+            sent = _push_rates(symbol, tf_name, tf_const, bars, source=source)
+            log.info("backfill %s %s: %s candles pushed", symbol, tf_name, sent)
+            total += sent
+    log.info("backfill complete: %s candles. Check /admin/data for feed status.", total)
 
 
 def main() -> None:
+    import sys
+
     if not API_KEY:
         raise SystemExit("Set BB_API_KEY (create one in the platform: Dashboard -> API)")
+    if len(sys.argv) > 1 and sys.argv[1] == "backfill":
+        backfill(int(os.environ.get("BB_BACKFILL_BARS", "5000")))
+        return
     kwargs = {"path": MT5_TERMINAL_PATH} if MT5_TERMINAL_PATH else {}
     if not mt5.initialize(**kwargs):
         raise SystemExit(f"MT5 initialize failed: {mt5.last_error()} — is the terminal running?")
     login = str(mt5.account_info().login)
+    source = f"mt5:{login}"
     log.info("attached to MT5 account %s; reporting to %s every %ss", login, PLATFORM_URL, INTERVAL)
 
     while True:
@@ -250,7 +294,7 @@ def main() -> None:
             report_vps(latency)
             report_open_positions(login)
             report_closed_trades(login)
-            report_candles()
+            report_candles(source)
             log.info("account heartbeat %s (%.0f ms)", "ok" if ok else "FAILED", latency)
         except Exception:
             log.exception("cycle failed; retrying next interval")

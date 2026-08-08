@@ -1,5 +1,59 @@
 # Changelog
 
+## 1.8.1 — Quant Lab full spec (engine v2.0.0)
+
+Executes the complete Quant Lab brief: research uses only information
+available at the historical candle, and the research-only boundary stays
+structural (no execution path exists from the lab).
+
+Data acquisition & integrity
+- **Historical candle backfill**: `python mt5_reporter.py backfill` requests
+  up to `BB_BACKFILL_BARS` (default 5000, use 10000) per symbol/timeframe
+  from MT5 history and pushes in validated, deduplicated batches. Provenance
+  recorded per row (`candles.source` = `mt5:<login>` / `brain`) — broker
+  feeds are never silently merged.
+- **Data integrity report** before every backtest: count, duplicates,
+  invalid OHLC, out-of-order bars, gaps (weekend closures excluded for
+  non-crypto), date range, status (CLEAN / GAPS DETECTED / ISSUES).
+- **Quality tiers** displayed honestly: <200 🔴 INSUFFICIENT · 200+ 🟡
+  MINIMUM · 1000+ 🟢 USABLE · 5000+ 🟢 STRONG. The 200 floor stays.
+
+Engine hardening (v2.0.0)
+- **Next-candle-open entries** (conservative default): the signal candle's
+  close decides, the next candle's open fills. Never same-bar perfect fills.
+- **Costs**: spread + slippage worsen the fill price; commission subtracts
+  R per trade. No more frictionless-CFD backtests.
+- **Ambiguous bars** (SL and TP inside one bar) resolve conservatively as
+  losses, counted and labeled — never the favorable outcome.
+- ATR at entry stored on each trade; EMA20/50/200 alignment condition added;
+  auto-direction rule displayed (HH/HL→Long · LH/LL→Short · MIXED→none).
+- **Automatic no-look-ahead audit** on every run (next-bar fills,
+  chronology, exit ordering, dataset bounds, pivot confirmation lag); any
+  failure ⇒ BACKTEST INVALID, stats suppressed.
+
+Analytics & research honesty
+- New stats: avg win/loss R, largest win/loss, win/loss streaks, avg hold,
+  Sortino, recovery factor, long/short counts; separate equity and
+  **drawdown curves**; monthly table (R, trades, WR); breakdowns by
+  direction and structure-derived regime (+ per-bucket PF).
+- **Walk-forward 60/20/20** (TRAIN/VALIDATION/OUT-OF-SAMPLE) with a
+  prominent ⚠ POSSIBLE OVERFITTING banner (train-vs-OOS PF and WR deltas).
+- **Monte Carlo**: p5/p25/median/p75/p95 returns, median/p95/worst max DD,
+  losing-streak distribution, risk of ruin (seeded, reproducible).
+- **Strategy hash + versioning**: change one condition → new version, never
+  an overwrite. **Reproducibility block** on every run: run id, engine
+  version, strategy hash, dataset fingerprint, execution assumption, costs.
+- **A-vs-B comparison** page (`/strategy/compare`).
+- Central market-time module (sessions + weekend staleness in one place,
+  `BB_SESSION_SHIFT_HOURS` as the DST adjustment point).
+
+Schema changes (fresh deploys need nothing; existing DBs):
+```sql
+ALTER TABLE candles ADD COLUMN source VARCHAR(64) DEFAULT '';
+ALTER TABLE strategies ADD COLUMN version INTEGER DEFAULT 1;
+ALTER TABLE strategies ADD COLUMN hash VARCHAR(16) DEFAULT '';
+```
+
 ## 1.7.0 / 1.8.0 — Strategy Lab: Builder + Backtester + Walk-forward + Monte Carlo
 
 **Backtest engine** (`app/services/backtest.py`) on REAL ingested candles:

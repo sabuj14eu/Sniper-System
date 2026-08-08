@@ -16,6 +16,33 @@
   ⚠ Ignored conditions (no per-bar history exists for them): {{ r.ignored|join(', ') }}.</div>
 {% endif %}
 
+<!-- No-look-ahead audit + reproducibility -->
+<div class="grid md:grid-cols-2 gap-3 mb-4">
+  <div class="bg-slate-900 border {{ 'border-emerald-500/30' if r.audit and r.audit.passed else 'border-rose-500/50' }} rounded-xl p-3 text-xs">
+    <span class="font-semibold text-white">No-look-ahead audit:</span>
+    {% for c in (r.audit.checks if r.audit else []) %}
+    <span class="{{ 'text-emerald-400' if c.ok else 'text-rose-400' }}">{{ '✓' if c.ok else '✗' }} {{ c.name }}</span>{{ ' · ' if not loop.last }}
+    {% endfor %}
+  </div>
+  <div class="bg-slate-900 border border-slate-800 rounded-xl p-3 text-xs text-slate-500">
+    <span class="font-semibold text-slate-300">Reproducibility:</span>
+    run #{{ run.id }} · engine {{ run.params.engine_version or r.engine_version }} ·
+    strategy hash <span class="font-mono">{{ run.params.strategy_hash or '—' }}</span> ·
+    dataset {{ run.params.dataset.count if run.params.dataset else r.bars }} candles
+    ({{ run.params.dataset.status if run.params.dataset else '—' }}) ·
+    execution: {{ r.execution or 'next_open' }} ·
+    costs: spread {{ r.costs.spread if r.costs else 0 }} / slip {{ r.costs.slippage if r.costs else 0 }} / comm {{ r.costs.commission_r if r.costs else 0 }}R
+    {% if r.ambiguous_trades %} · <span class="text-amber-400">{{ r.ambiguous_trades }} ambiguous bars resolved conservatively as losses</span>{% endif %}
+  </div>
+</div>
+
+{% if wf.overfit_warning %}
+<div class="bg-rose-500/10 border border-rose-500/50 rounded-xl p-3 mb-4 text-sm text-rose-300 font-semibold">
+  ⚠ POSSIBLE OVERFITTING — Train PF {{ wf.train_pf }} vs Out-of-sample PF {{ wf.oos_pf }}
+  {% if wf.train_wr is not none and wf.oos_wr is not none %} · Train WR {{ wf.train_wr }}% vs OOS WR {{ wf.oos_wr }}%{% endif %}
+</div>
+{% endif %}
+
 <!-- Backtest -->
 <div class="grid grid-cols-2 md:grid-cols-7 gap-3 mb-6">
   {{ stat('Trades', r.trades, 'LOW SAMPLE' if r.low_sample else '') }}
@@ -27,15 +54,53 @@
   {{ stat('Sharpe (per trade)', r.sharpe_per_trade if r.sharpe_per_trade is not none else 'N/A') }}
 </div>
 
-<div class="grid lg:grid-cols-2 gap-6 mb-6">
-  <div class="bg-slate-900 border border-slate-800 rounded-xl p-4">
+<!-- Trade behavior -->
+<div class="grid grid-cols-2 md:grid-cols-7 gap-3 mb-6">
+  {{ stat('Long / Short', r.long_trades ~ ' / ' ~ r.short_trades) }}
+  {{ stat('Avg win / loss R', (r.avg_win_r if r.avg_win_r is not none else '—') ~ ' / ' ~ (r.avg_loss_r if r.avg_loss_r is not none else '—')) }}
+  {{ stat('Largest win / loss', (r.largest_win_r if r.largest_win_r is not none else '—') ~ 'R / ' ~ (r.largest_loss_r if r.largest_loss_r is not none else '—') ~ 'R') }}
+  {{ stat('Max streaks', r.max_win_streak ~ 'W / ' ~ r.max_loss_streak ~ 'L') }}
+  {{ stat('Avg hold', (r.avg_hold_bars ~ ' bars') if r.avg_hold_bars is not none else 'N/A') }}
+  {{ stat('Recovery factor', r.recovery_factor if r.recovery_factor is not none else 'N/A') }}
+  {{ stat('Sortino (per trade)', r.sortino_per_trade if r.sortino_per_trade is not none else 'N/A') }}
+</div>
+
+<div class="grid lg:grid-cols-3 gap-6 mb-6">
+  <div class="bg-slate-900 border border-slate-800 rounded-xl p-4 lg:col-span-2">
     <h3 class="font-semibold text-white mb-3">Equity curve (risk {{ run.params.risk_pct }}%/trade)</h3>
-    <canvas id="eqChart" height="120"></canvas>
+    <canvas id="eqChart" height="90"></canvas>
+    <h3 class="font-semibold text-white mb-1 mt-4">Drawdown curve</h3>
+    <canvas id="ddChart" height="60"></canvas>
   </div>
   <div class="bg-slate-900 border border-slate-800 rounded-xl p-4">
     <h3 class="font-semibold text-white mb-3">Monthly R</h3>
     <canvas id="moChart" height="120"></canvas>
+    <div class="overflow-x-auto mt-3"><table class="data w-full">
+      <tr><th>Month</th><th>R</th><th>Trades</th><th>WR</th></tr>
+      {% for m, v in r.monthly.items() %}
+      <tr><td>{{ m }}</td>
+        <td class="{{ 'text-emerald-400' if v.r > 0 else 'text-rose-400' }}">{{ v.r }}</td>
+        <td>{{ v.n }}</td><td>{{ v.wr }}%</td></tr>
+      {% endfor %}
+    </table></div>
   </div>
+</div>
+
+<!-- Breakdowns: direction / regime -->
+<div class="grid md:grid-cols-2 gap-6 mb-6">
+  {% for title, data in [('By direction', r.by_direction), ('By regime (structure-derived)', r.by_regime)] %}
+  <div class="bg-slate-900 border border-slate-800 rounded-xl p-4">
+    <h3 class="font-semibold text-white mb-3">{{ title }}</h3>
+    <table class="data w-full">
+    <tr><th></th><th>Trades</th><th>WR</th><th>PF</th><th>Total R</th></tr>
+    {% for k, v in data.items() %}
+    <tr><td class="font-semibold">{{ k }}</td><td>{{ v.n }}</td><td>{{ v.wr }}%</td>
+      <td>{{ v.pf }}</td>
+      <td class="{{ 'text-emerald-400' if v.total_r > 0 else 'text-rose-400' }}">{{ v.total_r }}</td></tr>
+    {% endfor %}
+    </table>
+  </div>
+  {% endfor %}
 </div>
 
 <div class="grid lg:grid-cols-3 gap-6 mb-6">
@@ -63,15 +128,15 @@
   <div class="bg-slate-900 border border-slate-800 rounded-xl p-5">
     <h3 class="font-semibold text-white mb-1">Monte Carlo</h3>
     {% if mc.ok %}
-    <p class="text-xs text-slate-500 mb-3">{{ mc.runs }} resampled runs of {{ mc.trades_per_run }} trades.</p>
+    <p class="text-xs text-slate-500 mb-3">{{ mc.runs }} resampled runs of {{ mc.trades_per_run }} trades (seeded, reproducible).</p>
     <table class="data w-full text-sm">
-      <tr><td class="text-slate-500">Expected return</td><td class="font-semibold">{{ mc.expected_return_pct }}%</td></tr>
-      <tr><td class="text-slate-500">Worst case (p5)</td><td class="text-rose-400">{{ mc.worst_case_pct }}%</td></tr>
-      <tr><td class="text-slate-500">Best case (p95)</td><td class="text-emerald-400">{{ mc.best_case_pct }}%</td></tr>
+      <tr><td class="text-slate-500">Median return</td><td class="font-semibold">{{ mc.median_return_pct }}%</td></tr>
+      <tr><td class="text-slate-500">p5 / p25</td><td class="text-rose-400">{{ mc.p5_return_pct }}% / {{ mc.p25_return_pct }}%</td></tr>
+      <tr><td class="text-slate-500">p75 / p95</td><td class="text-emerald-400">{{ mc.p75_return_pct }}% / {{ mc.p95_return_pct }}%</td></tr>
       <tr><td class="text-slate-500">Probability of loss</td><td>{{ mc.prob_loss_pct }}%</td></tr>
       <tr><td class="text-slate-500">P(DD > 10%)</td><td>{{ mc.prob_dd_over_10_pct }}%</td></tr>
-      <tr><td class="text-slate-500">Expected max DD</td><td>{{ mc.expected_max_dd_pct }}%</td></tr>
-      <tr><td class="text-slate-500">p95 max DD</td><td>{{ mc.p95_max_dd_pct }}%</td></tr>
+      <tr><td class="text-slate-500">Median / p95 / worst max DD</td><td>{{ mc.median_max_dd_pct }}% / {{ mc.p95_max_dd_pct }}% / {{ mc.worst_dd_pct }}%</td></tr>
+      <tr><td class="text-slate-500">Loss streak (median / p95)</td><td>{{ mc.median_loss_streak }} / {{ mc.p95_loss_streak }}</td></tr>
       <tr><td class="text-slate-500">Risk of ruin (−50%)</td><td class="{{ 'text-rose-400' if mc.risk_of_ruin_pct > 1 }}">{{ mc.risk_of_ruin_pct }}%</td></tr>
     </table>
     {% else %}<p class="text-slate-500 text-sm">{{ mc.error }}</p>{% endif %}
@@ -114,7 +179,17 @@ new Chart(document.getElementById('eqChart'), {
   options: { plugins: { legend: { display: false } },
     scales: { x: { display: false }, y: { grid: { color: '#1e293b' }, ticks: { color: '#64748b' } } } }
 });
-const monthly = {{ r.monthly_r|tojson }};
+const ddCurve = {{ r.dd_curve|tojson }};
+new Chart(document.getElementById('ddChart'), {
+  type: 'line',
+  data: { labels: ddCurve.map(p => p.t), datasets: [{ data: ddCurve.map(p => -p.dd),
+    borderColor: '#f43f5e', backgroundColor: 'rgba(244,63,94,.1)', fill: true, tension: .2, pointRadius: 0 }] },
+  options: { plugins: { legend: { display: false } },
+    scales: { x: { display: false }, y: { grid: { color: '#1e293b' }, ticks: { color: '#64748b',
+      callback: v => v + '%' } } } }
+});
+const monthlyTable = {{ r.monthly|tojson }};
+const monthly = Object.fromEntries(Object.entries(monthlyTable).map(([k, v]) => [k, v.r]));
 new Chart(document.getElementById('moChart'), {
   type: 'bar',
   data: { labels: Object.keys(monthly), datasets: [{ data: Object.values(monthly),

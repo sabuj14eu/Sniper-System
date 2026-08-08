@@ -42,18 +42,7 @@ def _page(request: Request, name: str, user: User, active: str, **ctx):
     return templates.TemplateResponse(request, f"dash/{name}.html", {"user": user, "active": active, **ctx})
 
 
-def current_session(now: datetime | None = None) -> str:
-    now = now or utcnow()
-    if now.weekday() >= 5:
-        return "WEEKEND"
-    hour = now.hour
-    if hour < 7:
-        return "ASIA"
-    if hour < 13:
-        return "LONDON"
-    if hour < 21:
-        return "NEW YORK"
-    return "ASIA"
+from app.services.market_time import current_session  # noqa: E402  (one session truth)
 
 
 def latest_signals_by_symbol(db: Session, symbols: list[str]) -> dict[str, Signal]:
