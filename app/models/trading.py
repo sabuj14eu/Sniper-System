@@ -146,6 +146,35 @@ class Candle(Base):
     spread: Mapped[float | None] = mapped_column(Float, nullable=True)
 
 
+class SavedScan(Base):
+    __tablename__ = "saved_scans"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    name: Mapped[str] = mapped_column(String(120))
+    conditions: Mapped[list] = mapped_column(JSON, default=list)
+    tf: Mapped[str] = mapped_column(String(8), default="15m")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class ScanObservation(Base):
+    """Research dataset: every scan MATCH is recorded so we can later ask
+    'what happened after the scanner found it?'. Observations only — the
+    scanner never executes (constitutional rule, same as the Radar)."""
+
+    __tablename__ = "scan_observations"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"), nullable=True, index=True)
+    scan_name: Mapped[str] = mapped_column(String(120), index=True)
+    symbol: Mapped[str] = mapped_column(String(32), index=True)
+    tf: Mapped[str] = mapped_column(String(8), default="15m")
+    zone: Mapped[str] = mapped_column(String(16), default="")
+    score: Mapped[float | None] = mapped_column(Float, nullable=True)
+    snapshot: Mapped[dict] = mapped_column(JSON, default=dict)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, index=True)
+
+
 class BrainArtifact(Base):
     """Research artifacts pushed by the brain: scorecards, edge reports,
     backtest results, weekly reports. Stored verbatim, displayed read-only."""
@@ -203,10 +232,15 @@ class Trade(Base):
 
 
 class BotSettings(Base):
+    """Per-bot settings: each user configures v18 and v7 separately —
+    'Bot Settings' is meaningless without saying WHICH bot."""
+
     __tablename__ = "bot_settings"
+    __table_args__ = (UniqueConstraint("user_id", "bot", name="uq_bot_settings_user_bot"),)
 
     id: Mapped[int] = mapped_column(primary_key=True)
-    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), unique=True, index=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    bot: Mapped[str] = mapped_column(String(8), default="v18")  # v18|v7
     trading_mode: Mapped[str] = mapped_column(String(16), default="demo")  # demo|live|paper
     risk_level: Mapped[str] = mapped_column(String(16), default="low")  # low|medium|high|custom
     lot_size: Mapped[float] = mapped_column(Float, default=0.01)

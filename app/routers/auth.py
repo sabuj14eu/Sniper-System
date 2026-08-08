@@ -148,7 +148,8 @@ def register(
     db.flush()
 
     # Provision per-user defaults so every module works from first login.
-    db.add(BotSettings(user_id=user.id))
+    db.add(BotSettings(user_id=user.id, bot="v18"))
+    db.add(BotSettings(user_id=user.id, bot="v7"))
     db.add(RiskLimits(user_id=user.id))
     db.add(TelegramSettings(user_id=user.id))
     db.add(NotificationPrefs(user_id=user.id))

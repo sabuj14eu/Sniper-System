@@ -21,20 +21,28 @@ def _page(request: Request, name: str, user: User, active: str, **ctx):
     return templates.TemplateResponse(request, f"dash/{name}.html", {"user": user, "active": active, **ctx})
 
 
+BOTS = {"v18": "v18 Brain (council)", "v7": "v7 Bot (mechanical)"}
+
+
 @router.get("/bot")
-def bot_page(request: Request, db: Session = Depends(get_db), user: User = Depends(current_user)):
-    settings = db.query(BotSettings).filter_by(user_id=user.id).first()
+def bot_page(request: Request, bot: str = "v18", db: Session = Depends(get_db),
+             user: User = Depends(current_user)):
+    bot = bot if bot in BOTS else "v18"
+    settings = db.query(BotSettings).filter_by(user_id=user.id, bot=bot).first()
     if settings is None:
-        settings = BotSettings(user_id=user.id)
+        settings = BotSettings(user_id=user.id, bot=bot)
         db.add(settings)
         db.commit()
-    return _page(request, "bot", user, "bot", s=settings)
+    return _page(request, "bot", user, "bot", s=settings, bots=BOTS, bot=bot)
 
 
 @router.post("/bot/save")
 async def bot_save(request: Request, db: Session = Depends(get_db), user: User = Depends(current_user)):
     form = await request.form()
-    s = db.query(BotSettings).filter_by(user_id=user.id).first() or BotSettings(user_id=user.id)
+    bot = form.get("bot", "v18")
+    bot = bot if bot in BOTS else "v18"
+    s = (db.query(BotSettings).filter_by(user_id=user.id, bot=bot).first()
+         or BotSettings(user_id=user.id, bot=bot))
     db.add(s)
 
     changes = []
@@ -64,9 +72,10 @@ async def bot_save(request: Request, db: Session = Depends(get_db), user: User =
         set_field(flag, flag in form)
 
     if changes:
-        audit(db, "setting_change", "bot: " + "; ".join(changes), user_id=user.id, request=request, commit=False)
+        audit(db, "setting_change", f"bot[{bot}]: " + "; ".join(changes),
+              user_id=user.id, request=request, commit=False)
     db.commit()
-    return RedirectResponse("/bot", status_code=302)
+    return RedirectResponse(f"/bot?bot={bot}", status_code=302)
 
 
 # --- symbols ---------------------------------------------------------------

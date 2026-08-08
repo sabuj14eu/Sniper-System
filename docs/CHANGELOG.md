@@ -1,5 +1,47 @@
 # Changelog
 
+## 1.6.0 — Scanner Engine + per-bot settings
+
+**Scanner Engine** (`app/services/scanner.py`) — engine first, page second.
+Consumes ONLY the canonical data the rest of the platform uses (MarketBias,
+Signal, Candle, EconomicEvent); no private calculation path. Constitutional
+rules baked in:
+- The scanner detects conditions; it NEVER executes (same law as the Radar:
+  plans, never shoots). No execution surface exists.
+- Stale data never scans silently: symbols whose candle-derived conditions
+  can't be trusted (age > 3 bars) are excluded with the reason shown.
+- Every result is explainable: per-condition ✓/✗ with the actual value seen.
+
+Engine capabilities:
+- Indicators from stored candles: RSI(14), ATR(14), session VWAP + distance
+  in ATR, volume-vs-average, compression, HH/HL / LH/LL swing structure.
+- Conditions across Market Truth (trend, regime, score, news, session) and
+  candle facts (structure, RSI, VWAP distance, volume, compression) plus
+  council approvals (Brain Truth, context only).
+- Presets: 🔥 Strong Trend, 🎯 Pullback, 🚀 Breakout, 🧠 Brother A+, 🛑 Avoid.
+
+**Scanner page** (`/scanner`, Workspace group): preset chips, custom
+condition builder, saved scans (create/run/delete), excluded-symbols banner,
+expandable WHY checklist per match, and non-matches with failure reasons.
+Every match is stored as a `ScanObservation` (**scan history** at
+`/scanner/history`) — the research dataset for "what happened after the
+scanner found it?".
+
+**Per-bot settings**: Bot Settings now selects WHICH bot (v18 Brain / v7
+Bot) before configuring — one settings row per (user, bot); audit entries
+name the bot. Registration/seed provision both.
+
+Schema changes (fresh deploys need nothing; existing DBs):
+```sql
+ALTER TABLE bot_settings ADD COLUMN bot VARCHAR(8) DEFAULT 'v18';
+ALTER TABLE bot_settings DROP CONSTRAINT IF EXISTS bot_settings_user_id_key;
+CREATE UNIQUE INDEX uq_bot_settings_user_bot ON bot_settings (user_id, bot);
+INSERT INTO bot_settings (user_id, bot)
+  SELECT user_id, 'v7' FROM bot_settings WHERE bot = 'v18'
+  ON CONFLICT DO NOTHING;
+-- new tables (auto-created): saved_scans, scan_observations
+```
+
 ## 1.5.1 — Truth & Dashboard Integrity
 
 Every dashboard number is now audited against its source of truth, and the

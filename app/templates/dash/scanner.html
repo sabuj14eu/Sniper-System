@@ -1,0 +1,171 @@
+{% extends "dash/_base.html" %}
+{% from "_macros.html" import badge, council %}
+{% block content %}
+<div class="flex items-center justify-between mb-1 flex-wrap gap-2">
+  <h1 class="text-2xl font-bold text-white">Scanner</h1>
+  <a href="/scanner/history" class="text-xs text-brand">scan history →</a>
+</div>
+<p class="text-sm text-slate-500 mb-6">Detects conditions from the same canonical data as the Radar and charts.
+  <strong class="text-slate-400">The scanner never executes</strong> — results are zones, not entries.</p>
+
+<!-- Presets -->
+<div class="flex gap-2 mb-4 flex-wrap">
+  {% for key, p in presets.items() %}
+  <a href="/scanner?preset={{ key }}"
+     class="px-3 py-1.5 rounded-xl text-sm {{ 'bg-brand text-slate-950 font-bold' if params.get('preset')==key else 'bg-slate-900 border border-slate-800 hover:border-slate-600' }}">
+    {{ p.label }}</a>
+  {% endfor %}
+</div>
+
+<!-- Custom conditions -->
+<details class="bg-slate-900 border border-slate-800 rounded-xl mb-6" {{ 'open' if params.get('run') }}>
+  <summary class="px-4 py-3 text-sm font-semibold text-white cursor-pointer">Custom scan conditions</summary>
+  <form class="p-4 pt-0 grid grid-cols-2 md:grid-cols-4 gap-3 text-sm">
+    <input type="hidden" name="run" value="1">
+    <label><span class="text-xs text-slate-500">Trend</span>
+      <select name="trend" class="mt-1 w-full bg-slate-800 border border-slate-700 rounded-lg px-2 py-1.5">
+        <option value="">Any</option>
+        {% for t in ['bullish','bearish','neutral'] %}<option value="{{ t }}" {{ 'selected' if params.get('trend')==t }}>{{ t|title }}</option>{% endfor %}
+      </select></label>
+    <label><span class="text-xs text-slate-500">Regime</span>
+      <select name="regime" class="mt-1 w-full bg-slate-800 border border-slate-700 rounded-lg px-2 py-1.5">
+        <option value="">Any</option>
+        <option value="TRENDING" {{ 'selected' if params.get('regime')=='TRENDING' }}>Trending (either)</option>
+        {% for r in ['BULL TREND','BEAR TREND','RANGE'] %}<option value="{{ r }}" {{ 'selected' if params.get('regime')==r }}>{{ r }}</option>{% endfor %}
+      </select></label>
+    <label><span class="text-xs text-slate-500">Min Brother score</span>
+      <input name="min_score" type="number" min="0" max="100" value="{{ params.get('min_score','') }}"
+             class="mt-1 w-full bg-slate-800 border border-slate-700 rounded-lg px-2 py-1.5"></label>
+    <label><span class="text-xs text-slate-500">Min council approvals</span>
+      <input name="council_min" type="number" min="0" max="6" value="{{ params.get('council_min','') }}"
+             class="mt-1 w-full bg-slate-800 border border-slate-700 rounded-lg px-2 py-1.5"></label>
+    <label><span class="text-xs text-slate-500">Structure</span>
+      <select name="structure" class="mt-1 w-full bg-slate-800 border border-slate-700 rounded-lg px-2 py-1.5">
+        <option value="">Any</option>
+        {% for s in ['HH/HL','LH/LL','MIXED'] %}<option value="{{ s }}" {{ 'selected' if params.get('structure')==s }}>{{ s }}</option>{% endfor %}
+      </select></label>
+    <label><span class="text-xs text-slate-500">Max VWAP dist (ATR)</span>
+      <input name="max_vwap" type="number" step="0.05" value="{{ params.get('max_vwap','') }}"
+             class="mt-1 w-full bg-slate-800 border border-slate-700 rounded-lg px-2 py-1.5"></label>
+    <label><span class="text-xs text-slate-500">RSI min / max</span>
+      <div class="flex gap-1 mt-1">
+        <input name="rsi_min" type="number" min="0" max="100" value="{{ params.get('rsi_min','') }}" placeholder="min"
+               class="w-1/2 bg-slate-800 border border-slate-700 rounded-lg px-2 py-1.5">
+        <input name="rsi_max" type="number" min="0" max="100" value="{{ params.get('rsi_max','') }}" placeholder="max"
+               class="w-1/2 bg-slate-800 border border-slate-700 rounded-lg px-2 py-1.5">
+      </div></label>
+    <label><span class="text-xs text-slate-500">Min volume ratio</span>
+      <input name="vol_min" type="number" step="0.1" value="{{ params.get('vol_min','') }}"
+             class="mt-1 w-full bg-slate-800 border border-slate-700 rounded-lg px-2 py-1.5"></label>
+    <label><span class="text-xs text-slate-500">Max news risk</span>
+      <select name="news_max" class="mt-1 w-full bg-slate-800 border border-slate-700 rounded-lg px-2 py-1.5">
+        <option value="">Any</option>
+        {% for n in ['LOW','ELEVATED','HIGH'] %}<option value="{{ n }}" {{ 'selected' if params.get('news_max')==n }}>{{ n }}</option>{% endfor %}
+      </select></label>
+    <label><span class="text-xs text-slate-500">Timeframe</span>
+      <select name="tf" class="mt-1 w-full bg-slate-800 border border-slate-700 rounded-lg px-2 py-1.5">
+        {% for t in ['15m','30m','1h','4h','1d'] %}<option value="{{ t }}" {{ 'selected' if tf==t }}>{{ t }}</option>{% endfor %}
+      </select></label>
+    <div class="col-span-2 md:col-span-4 flex gap-2 items-center">
+      <button class="bg-brand hover:bg-brand-dark text-slate-950 font-bold px-6 py-2 rounded-xl">Run scan</button>
+      {% if conditions and scan_name == 'Custom scan' %}
+      <input form="save-form" name="name" placeholder="Save as… e.g. My London Pullback"
+             class="bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm w-64">
+      <button form="save-form" class="border border-slate-600 hover:border-slate-400 px-4 py-2 rounded-xl text-sm">Save scan</button>
+      {% endif %}
+    </div>
+  </form>
+  {% if conditions and scan_name == 'Custom scan' %}
+  <form id="save-form" method="post" action="/scanner/save" class="hidden">
+    {% for k, v in params.items() %}<input type="hidden" name="{{ k }}" value="{{ v }}">{% endfor %}
+  </form>
+  {% endif %}
+</details>
+
+<!-- Saved scans -->
+{% if saved_scans %}
+<div class="flex gap-2 mb-6 flex-wrap items-center text-sm">
+  <span class="text-xs text-slate-500">Saved:</span>
+  {% for s in saved_scans %}
+  <span class="inline-flex items-center gap-1 bg-slate-900 border border-slate-800 rounded-xl pl-3 pr-1 py-1">
+    <a href="/scanner?saved={{ s.id }}" class="hover:text-white">{{ s.name }}</a>
+    <form method="post" action="/scanner/saved/{{ s.id }}/delete">
+      <button class="text-slate-600 hover:text-rose-400 px-1">×</button></form>
+  </span>
+  {% endfor %}
+</div>
+{% endif %}
+
+{% if result %}
+<h3 class="font-semibold text-white mb-3">{{ scan_name }} — {{ result.matches|length }} match(es)
+  <span class="text-xs text-slate-500 font-normal">of {{ universe|length }} markets · {{ tf }}</span></h3>
+
+{% if result.excluded %}
+<div class="bg-amber-500/10 border border-amber-500/40 rounded-xl p-3 mb-4 text-xs text-amber-300">
+  ⚠ Excluded (never scanned from stale data):
+  {% for e in result.excluded %}<span class="font-semibold">{{ e.symbol }}</span> — {{ e.reason }}{{ '; ' if not loop.last }}{% endfor %}
+</div>
+{% endif %}
+
+<div class="bg-slate-900 border border-slate-800 rounded-xl overflow-x-auto mb-6">
+<table class="data w-full">
+<tr><th></th><th>Symbol</th><th>Trend</th><th>Regime</th><th>Score</th><th>Zone</th><th>Council</th><th>News</th><th>RSI</th><th>VWAPΔ</th><th>Struct</th></tr>
+{% for r in result.matches %}
+<tr class="cursor-pointer" onclick="document.getElementById('why-{{ loop.index }}').classList.toggle('hidden')">
+  <td class="text-slate-600">▸</td>
+  <td class="font-bold text-white">{{ r.symbol }} {% if r.conflict %}<span title="Latest council decision conflicts with current market bias">⚠</span>{% endif %}</td>
+  <td>{{ badge((r.trend or '—')|upper, 'green' if r.trend=='bullish' else 'red' if r.trend=='bearish' else 'slate') }}</td>
+  <td class="text-xs">{{ r.regime or '—' }}</td>
+  <td class="font-semibold">{{ r.score if r.score is not none else '—' }}</td>
+  <td>{{ badge(r.zone, 'green' if r.zone=='BUY ZONE' else 'red' if r.zone=='SELL ZONE' else 'slate') }}</td>
+  <td>{% if r.council_total %}{{ r.council_approve }}/{{ r.council_total }}{% else %}—{% endif %}</td>
+  <td>{{ badge(r.news, 'red' if r.news=='HIGH' else 'yellow' if r.news=='ELEVATED' else 'green') }}</td>
+  <td>{{ r.rsi if r.rsi is not none else '—' }}</td>
+  <td>{{ r.vwap_dist_atr if r.vwap_dist_atr is not none else '—' }}</td>
+  <td class="text-xs">{{ r.structure or '—' }}</td>
+</tr>
+<tr id="why-{{ loop.index }}" class="hidden"><td></td><td colspan="10" class="bg-slate-950/60 py-2">
+  <div class="grid md:grid-cols-4 gap-1 text-xs">
+    {% for c in r.checks %}
+    <div class="flex justify-between bg-slate-800/40 rounded px-2 py-1">
+      <span class="text-slate-400">{{ c.label }}</span>
+      <span class="{{ 'text-emerald-400' if c.ok else 'text-rose-400' }}">{{ '✓' if c.ok else '✗' }} {{ c.actual }}</span>
+    </div>
+    {% endfor %}
+  </div>
+  {% if r.conflict %}<div class="text-amber-300 text-xs mt-1">⚠ Latest council decision conflicts with current market bias — see the <a class="underline" href="/asset/{{ r.symbol }}">asset page</a>.</div>{% endif %}
+</td></tr>
+{% else %}
+<tr><td colspan="11" class="text-center text-slate-500 py-8">No markets match these conditions right now.</td></tr>
+{% endfor %}
+</table>
+</div>
+
+{% if result.misses %}
+<details class="text-sm text-slate-500 mb-6">
+  <summary class="cursor-pointer">Non-matching markets ({{ result.misses|length }}) — see why each failed</summary>
+  <div class="bg-slate-900 border border-slate-800 rounded-xl p-3 mt-2 space-y-2">
+    {% for r in result.misses %}
+    <div class="text-xs"><span class="font-semibold text-slate-300">{{ r.symbol }}</span>:
+      {% for c in r.checks %}<span class="{{ 'text-emerald-500' if c.ok else 'text-rose-400' }}">{{ c.label }} {{ '✓' if c.ok else '✗ (' ~ c.actual ~ ')' }}</span>{{ ' · ' if not loop.last }}{% endfor %}
+    </div>
+    {% endfor %}
+  </div>
+</details>
+{% endif %}
+{% endif %}
+
+{% if recent_obs and not result %}
+<h3 class="font-semibold text-white mb-3">Recent scan observations</h3>
+<div class="bg-slate-900 border border-slate-800 rounded-xl overflow-x-auto">
+<table class="data w-full">
+<tr><th>Time (UTC)</th><th>Scan</th><th>Symbol</th><th>Zone</th><th>Score</th></tr>
+{% for o in recent_obs %}
+<tr><td>{{ o.created_at.strftime('%m-%d %H:%M') }}</td><td>{{ o.scan_name }}</td>
+  <td class="font-semibold">{{ o.symbol }}</td><td>{{ badge(o.zone, 'green' if o.zone=='BUY ZONE' else 'red' if o.zone=='SELL ZONE' else 'slate') }}</td>
+  <td>{{ o.score|round|int if o.score is not none else '—' }}</td></tr>
+{% endfor %}
+</table>
+</div>
+{% endif %}
+{% endblock %}

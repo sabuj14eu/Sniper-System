@@ -1,8 +1,17 @@
 {% extends "dash/_base.html" %}
 {% from "_macros.html" import toggle %}
 {% block content %}
-<h1 class="text-2xl font-bold text-white mb-6">Bot Settings</h1>
+<h1 class="text-2xl font-bold text-white mb-2">Bot Settings</h1>
+<p class="text-sm text-slate-500 mb-4">Each bot is configured separately — these settings apply to the selected bot only.</p>
+<div class="flex gap-2 mb-6">
+  {% for key, label in bots.items() %}
+  <a href="/bot?bot={{ key }}"
+     class="px-4 py-2 rounded-xl text-sm font-semibold {{ 'bg-brand text-slate-950' if bot==key else 'bg-slate-900 border border-slate-800 text-slate-300 hover:border-slate-600' }}">
+    {{ label }}</a>
+  {% endfor %}
+</div>
 <form method="post" action="/bot/save" class="grid lg:grid-cols-2 gap-6 max-w-4xl">
+<input type="hidden" name="bot" value="{{ bot }}">
 <div class="bg-slate-900 border border-slate-800 rounded-xl p-5">
   <h3 class="font-semibold text-white mb-4">Mode & risk</h3>
   <label class="block mb-3"><span class="text-sm text-slate-400">Trading mode</span>

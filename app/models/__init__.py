@@ -16,6 +16,8 @@ from app.models.trading import (  # noqa: F401
     MarketBias,
     MT5Account,
     RiskLimits,
+    SavedScan,
+    ScanObservation,
     Signal,
     SignalEvent,
     SymbolSetting,
