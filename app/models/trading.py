@@ -251,6 +251,21 @@ class Experiment(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, index=True)
 
 
+class ResearchBrief(Base):
+    """Nightly automated research run — the morning answer to "did the
+    machine find anything?". NO NEW ROBUST STRATEGY is the expected,
+    honest, most common verdict. Candidates are RESEARCH CANDIDATES only:
+    holdout confirmation stays a manual one-shot; nothing auto-promotes,
+    nothing touches v18/v7."""
+
+    __tablename__ = "research_briefs"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    run_date: Mapped[str] = mapped_column(String(10), index=True)  # YYYY-MM-DD
+    summary: Mapped[dict] = mapped_column(JSON, default=dict)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, index=True)
+
+
 class MLModel(Base):
     """Model Lab registry. Research artifacts ONLY — a model here can never
     emit a signal, reach an executor, or gate a trade (no such path exists).

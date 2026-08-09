@@ -1,5 +1,25 @@
 # Changelog
 
+## 2.1 — Brother Automated Research Engine + Trading pages
+
+- **⚡ /trading** (v2.0.2): pending orders, open positions, brain-plan cards
+  from reported MT5 truth + the permanent signal store; heartbeat freshness.
+- **🎯 /planner** (v2.0.3): Session Trade Planner. THE BIG RULE in code:
+  entry/SL/TP only from a confirmed brain plan (<12h, approved); otherwise
+  WAIT / NO TRADE with written reasons. Order type derived (LIMIT/STOP),
+  distance in ATR, lifecycle vs real MT5 orders, risk calculator. No
+  execution path.
+- **🧠 /research-brief** (v2.1): nightly automated discovery loop. Bounded
+  predefined sweep (max 3 ready symbols × sessions+exits families) through
+  the full honest pipeline in a daemon thread after 02:00 UTC (gated on
+  BB_SWEEPER_ENABLED); morning brief: variants tested/rejected, top
+  rejection reasons, verdict — NO NEW ROBUST STRATEGY expected and proud.
+  Candidates are RESEARCH CANDIDATES: holdout stays a manual one-shot;
+  nothing auto-promotes; nothing ever touches v18/v7. Manual admin trigger
+  on the page. New table research_briefs (auto-created by init_db).
+- MT5 credentials update-in-place; Master Service Map; service audit doc.
+
+
 ## 2.0.1 — Master Service Map (`/admin/services`)
 
 One page for every service across all three boxes — topology read from the

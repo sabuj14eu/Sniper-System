@@ -157,3 +157,33 @@ def modellab_detail(model_id: int, request: Request, db: Session = Depends(get_d
     return templates.TemplateResponse(request, "dash/modellab_detail.html", {
         "user": user, "active": "modellab", "m": model,
     })
+
+
+# --- Research Brief (v2.1 automated research engine) ------------------------
+
+
+@router.get("/research-brief")
+def research_brief(request: Request, db: Session = Depends(get_db),
+                   user: User = Depends(current_user)):
+    from app.models.trading import ResearchBrief
+
+    briefs = db.query(ResearchBrief).order_by(ResearchBrief.id.desc()).limit(30).all()
+    return templates.TemplateResponse(request, "dash/research_brief.html", {
+        "user": user, "active": "research_brief", "briefs": briefs,
+        "latest": briefs[0] if briefs else None,
+    })
+
+
+@router.post("/research-brief/run")
+def research_brief_run(db: Session = Depends(get_db), user: User = Depends(current_user)):
+    """Manual trigger (admin): same bounded pass the nightly runs."""
+    if not user.is_admin:
+        raise HTTPException(403)
+    from app.services import research_engine
+
+    if not research_engine._running.is_set():
+        research_engine._running.set()
+        import threading
+
+        threading.Thread(target=research_engine._thread_body, daemon=True).start()
+    return RedirectResponse("/research-brief?started=1", status_code=302)

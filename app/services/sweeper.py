@@ -151,6 +151,10 @@ def run_sweep(db: Session) -> dict:
         "subscriptions": sweep_subscriptions(db),
         "scan_outcomes": compute_outcomes(db),
     }
+    from app.services.research_engine import maybe_run_nightly
+
+    if maybe_run_nightly(db):
+        result["nightly_research"] = "started"
     if any(result.values()):
         log.info("sweep: %s", result)
     return result

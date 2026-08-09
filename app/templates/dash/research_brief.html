@@ -1,0 +1,53 @@
+{% extends "dash/_base.html" %}
+{% from "_macros.html" import badge %}
+{% block content %}
+<div class="flex items-center justify-between mb-1">
+  <h1 class="text-2xl font-bold text-white">🧠 Research Brief</h1>
+  {% if user.is_admin %}<form method="post" action="/research-brief/run">
+    <button class="bg-slate-700 hover:bg-slate-600 rounded-lg px-4 py-2 text-sm">Run research pass now</button></form>{% endif %}
+</div>
+<p class="text-sm text-slate-500 mb-6">The automated discovery loop: every night the engine runs a bounded, predefined experiment sweep through the full honest pipeline (walk-forward, Monte Carlo, robustness gates) and reports here. NO NEW ROBUST STRATEGY is the expected verdict — the machine refuses to flatter you. Candidates are research candidates only: the one-shot holdout stays manual, and nothing ever auto-promotes to v18/v7.</p>
+{% if request.query_params.get('started') %}<p class="text-sm text-amber-400 mb-4">Research pass started in the background — refresh in a few minutes.</p>{% endif %}
+
+{% if latest %}
+{% set s = latest.summary %}
+<div class="bg-slate-900 border {{ 'border-emerald-700/60' if s.candidates else 'border-slate-800' }} rounded-xl p-6 mb-6">
+  <div class="text-xs uppercase text-slate-500 mb-1">Latest brief · {{ latest.run_date }}</div>
+  <div class="text-xl font-bold {{ 'text-emerald-400' if s.candidates else 'text-slate-200' }} mb-3">{{ s.verdict }}</div>
+  <div class="flex flex-wrap gap-x-8 gap-y-1 text-sm mb-3">
+    <div><span class="text-slate-500">Variants tested</span> <b>{{ s.variants_tested }}</b></div>
+    <div><span class="text-slate-500">Rejected</span> <b>{{ s.variants_rejected }}</b></div>
+    <div><span class="text-slate-500">Markets</span> <b>{{ s.symbols | join(', ') }}</b></div>
+    <div><span class="text-slate-500">Experiments</span>
+      {% for eid in s.experiments %}<a href="/factory/{{ eid }}" class="text-brand">#{{ eid }}</a>{{ ' ' }}{% endfor %}</div>
+  </div>
+  {% for c in s.candidates %}
+  <div class="bg-emerald-500/5 border border-emerald-800/40 rounded-lg p-3 mb-2 text-sm">
+    🏆 <b>{{ c.symbol }}</b> · {{ c.label }} ({{ c.family }}) · score {{ c.score }} · OOS PF {{ c.oos_pf }}
+    — <span class="text-amber-400">{{ c.status }}</span>
+    <a href="/factory/{{ c.experiment_id }}" class="text-brand ml-2">review →</a>
+  </div>
+  {% endfor %}
+  {% if s.top_rejection_reasons %}
+  <div class="text-xs text-slate-500 mt-2">Top rejection reasons:
+    {% for r in s.top_rejection_reasons %}<span class="text-slate-400">{{ r.reason }} ({{ r.n }})</span>{{ ' · ' if not loop.last }}{% endfor %}</div>
+  {% endif %}
+  <div class="text-xs text-slate-600 mt-2">{{ s.note }}</div>
+</div>
+{% else %}
+<div class="bg-slate-900 border border-dashed border-slate-700 rounded-xl p-10 text-center text-slate-500 mb-6">
+  No briefs yet — the first nightly pass runs after 02:00 UTC{% if user.is_admin %}, or run one now with the button above{% endif %}.</div>
+{% endif %}
+
+<h3 class="font-semibold text-white mb-2">History</h3>
+<div class="bg-slate-900 border border-slate-800 rounded-xl overflow-x-auto">
+<table class="data w-full">
+<tr><th>Date</th><th>Markets</th><th>Tested</th><th>Rejected</th><th>Verdict</th></tr>
+{% for b in briefs %}
+<tr><td>{{ b.run_date }}</td><td class="text-xs">{{ b.summary.symbols | join(', ') }}</td>
+  <td>{{ b.summary.variants_tested }}</td><td>{{ b.summary.variants_rejected }}</td>
+  <td class="{{ 'text-emerald-400' if b.summary.candidates else 'text-slate-400' }}">{{ b.summary.verdict }}</td></tr>
+{% else %}<tr><td colspan="5" class="text-center text-slate-500 py-6">Empty.</td></tr>{% endfor %}
+</table>
+</div>
+{% endblock %}
