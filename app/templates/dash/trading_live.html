@@ -1,0 +1,103 @@
+{% extends "dash/_base.html" %}
+{% from "_macros.html" import badge %}
+{% block content %}
+<meta http-equiv="refresh" content="60">
+<div class="flex items-center justify-between mb-1">
+  <h1 class="text-2xl font-bold text-white">⚡ Trading</h1>
+  <form class="text-sm">{% if accounts | length > 1 %}
+    <select name="account" onchange="this.form.submit()" class="bg-slate-800 border border-slate-700 rounded-lg px-3 py-1.5">
+      {% for a in accounts %}<option value="{{ a.id }}" {{ 'selected' if acc and a.id == acc.id }}>{{ a.account_name }} · {{ a.login }}</option>{% endfor %}
+    </select>{% endif %}</form>
+</div>
+<p class="text-sm text-slate-500 mb-6">One screen: what is pending, where is entry / SL / TP, what happened. All numbers are reported MT5 truth or the stored brain plan — a Pine alert can vanish from the chart, never from here. Auto-refreshes every 60s.</p>
+
+{% if acc %}
+<div class="bg-slate-900 border border-slate-800 rounded-xl p-4 mb-6 flex flex-wrap items-center gap-x-8 gap-y-2">
+  <div class="font-bold text-white">{{ acc.account_name }} <span class="text-slate-500 font-normal">· {{ acc.login }}</span></div>
+  {{ badge('MT5 ONLINE' if acc.is_online else 'MT5 OFFLINE', 'green' if acc.is_online else 'red') }}
+  <div class="text-sm"><span class="text-slate-500">Equity</span> <b>{{ acc.equity | money }}</b></div>
+  <div class="text-sm"><span class="text-slate-500">Balance</span> <b>{{ acc.balance | money }}</b></div>
+  <div class="text-sm"><span class="text-slate-500">Floating</span> <b class="{{ 'text-emerald-400' if acc.floating_pnl >= 0 else 'text-rose-400' }}">{{ acc.floating_pnl | money }}</b></div>
+  <div class="text-xs text-slate-500">as of heartbeat {{ acc.last_heartbeat_at | age }} ago{% if not acc.is_online %} — <b class="text-rose-400">numbers may be stale</b>{% endif %}</div>
+</div>
+
+<h3 class="font-semibold text-white mb-2">Pending orders <span class="text-xs text-slate-500 font-normal">({{ pending | length }})</span></h3>
+<div class="bg-slate-900 border border-slate-800 rounded-xl overflow-x-auto mb-6">
+<table class="data w-full">
+<tr><th>Symbol</th><th>Side</th><th>Entry</th><th>SL</th><th>TP</th><th>R:R</th><th>Lots</th><th>Placed</th><th>Status</th></tr>
+{% for t in pending %}
+<tr>
+  <td class="font-bold">{{ t.symbol }}</td>
+  <td class="font-semibold {{ 'text-emerald-400' if t.direction == 'BUY' else 'text-rose-400' }}">{{ t.direction }}</td>
+  <td>{{ t.entry_price }}</td>
+  <td class="text-rose-400">{{ t.sl if t.sl else '—' }}</td>
+  <td class="text-emerald-400">{{ t.tp if t.tp else '—' }}</td>
+  <td>{{ '1 : ' ~ rr(t) if rr(t) else '—' }}</td>
+  <td>{{ t.lots }}</td>
+  <td class="text-xs text-slate-500">{{ t.open_time | age }} ago</td>
+  <td>{{ badge('PENDING', 'yellow') }}</td>
+</tr>
+{% else %}<tr><td colspan="9" class="text-center text-slate-500 py-6">No pending orders on this account right now.</td></tr>{% endfor %}
+</table>
+</div>
+
+<h3 class="font-semibold text-white mb-2">Open positions <span class="text-xs text-slate-500 font-normal">({{ open_pos | length }})</span></h3>
+<div class="bg-slate-900 border border-slate-800 rounded-xl overflow-x-auto mb-8">
+<table class="data w-full">
+<tr><th>Symbol</th><th>Side</th><th>Entry</th><th>SL</th><th>TP</th><th>Lots</th><th>P/L</th><th>Opened</th></tr>
+{% for t in open_pos %}
+<tr>
+  <td class="font-bold">{{ t.symbol }}</td>
+  <td class="font-semibold {{ 'text-emerald-400' if t.direction == 'BUY' else 'text-rose-400' }}">{{ t.direction }}</td>
+  <td>{{ t.entry_price }}</td>
+  <td class="text-rose-400">{{ t.sl if t.sl else '—' }}</td>
+  <td class="text-emerald-400">{{ t.tp if t.tp else '—' }}</td>
+  <td>{{ t.lots }}</td>
+  <td class="font-bold {{ 'text-emerald-400' if t.profit >= 0 else 'text-rose-400' }}">{{ t.profit | money }}</td>
+  <td class="text-xs text-slate-500">{{ t.open_time | age }} ago</td>
+</tr>
+{% else %}<tr><td colspan="8" class="text-center text-slate-500 py-6">No open positions on this account.</td></tr>{% endfor %}
+</table>
+</div>
+{% else %}
+<div class="bg-slate-900 border border-dashed border-slate-700 rounded-xl p-10 text-center text-slate-500 mb-8">
+  No MT5 account connected yet — <a href="/mt5" class="text-brand">connect one</a> to see live orders here.</div>
+{% endif %}
+
+<div class="flex items-center justify-between mb-2">
+  <h3 class="font-semibold text-white">Latest brain plans <span class="text-xs text-slate-500 font-normal">(last 48h — stored permanently, even if the chart alert vanished)</span></h3>
+  <a href="/telegram" class="text-xs text-brand">Telegram alerts {{ '● connected' if user.telegram_connected else '○ set up' }} →</a>
+</div>
+<div class="grid md:grid-cols-2 lg:grid-cols-3 gap-4">
+{% for s in plans %}
+{% set risk = (s.entry - s.sl) | abs if s.entry and s.sl else none %}
+{% set reward = (s.tp1 - s.entry) | abs if s.entry and s.tp1 else none %}
+<div class="bg-slate-900 border {{ 'border-emerald-700/50' if s.status == 'approved' else 'border-slate-800' }} rounded-xl p-5">
+  <div class="flex items-center justify-between mb-3">
+    <div class="font-bold text-white text-lg">{{ s.symbol }} <span class="text-xs text-slate-500 font-normal">{{ s.system }} {{ s.tf }}</span></div>
+    <span class="font-bold {{ 'text-emerald-400' if s.direction == 'BUY' else 'text-rose-400' }}">{{ '🟢' if s.direction == 'BUY' else '🔴' }} {{ s.direction }}</span>
+  </div>
+  <table class="w-full text-sm">
+    <tr><td class="text-slate-500 py-0.5">Entry</td><td class="text-right font-mono font-semibold">{{ s.entry if s.entry else '—' }}</td></tr>
+    <tr><td class="text-slate-500 py-0.5">SL</td><td class="text-right font-mono text-rose-400">{{ s.sl if s.sl else '—' }}</td></tr>
+    <tr><td class="text-slate-500 py-0.5">TP1</td><td class="text-right font-mono text-emerald-400">{{ s.tp1 if s.tp1 else '—' }}</td></tr>
+    {% if s.tp2 %}<tr><td class="text-slate-500 py-0.5">TP2</td><td class="text-right font-mono text-emerald-400">{{ s.tp2 }}</td></tr>{% endif %}
+    <tr><td class="text-slate-500 py-0.5">R:R</td><td class="text-right">{{ '1 : ' ~ ((reward / risk) | round(2)) if risk and reward and risk > 0 else (s.rr if s.rr else '—') }}</td></tr>
+  </table>
+  <div class="flex items-center justify-between mt-3 text-xs">
+    <div class="flex gap-2 items-center">
+      {% if s.grade %}{{ badge(s.grade, 'blue') }}{% endif %}
+      {% if s.council_votes and s.council_votes.get('total') %}<span class="text-slate-400">council {{ s.council_votes.get('approve') }}/{{ s.council_votes.get('total') }}</span>{% endif %}
+    </div>
+    {{ badge(s.status | upper, 'green' if s.status == 'approved' else 'red' if s.status in ('rejected', 'cancelled') else 'yellow') }}
+  </div>
+  <div class="flex items-center justify-between mt-2 text-xs text-slate-500">
+    <span>{{ s.created_at | age }} ago</span>
+    <a href="/signals/{{ s.id }}" class="text-brand">view signal →</a>
+  </div>
+</div>
+{% else %}
+<div class="md:col-span-3 bg-slate-900 border border-dashed border-slate-700 rounded-xl p-8 text-center text-slate-500">No brain plans in the last 48 hours.</div>
+{% endfor %}
+</div>
+{% endblock %}

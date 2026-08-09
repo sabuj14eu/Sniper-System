@@ -161,3 +161,37 @@ def test_mt5_credentials_update_in_place(admin_client):
     assert acc.password_enc != old_enc and acc.password_enc  # re-encrypted, never plaintext
     assert "new-investor-pass" not in acc.password_enc
     db.close()
+
+
+def test_trading_page_shows_orders_positions_and_plans(admin_client, client):
+    """/trading: one screen — pending orders, open positions, brain plans
+    with entry/SL/TP, honest heartbeat freshness. Available to all users."""
+    # A pending order and an open position via the real reporter API path
+    # would need an API key; write directly as the reporter would store them.
+    from app.database import SessionLocal
+    from app.models.trading import MT5Account, Signal, Trade
+    from app.models.user import utcnow
+
+    db = SessionLocal()
+    acc = db.query(MT5Account).filter_by(login="52834417").first()
+    db.add(Trade(user_id=acc.user_id, account_id=acc.id, ticket="T-PEND-1",
+                 symbol="SILVER", direction="BUY", lots=0.05, entry_price=63.42,
+                 sl=62.85, tp=64.56, status="pending"))
+    db.add(Trade(user_id=acc.user_id, account_id=acc.id, ticket="T-OPEN-1",
+                 symbol="US30", direction="SELL", lots=0.1, entry_price=54040.8,
+                 sl=54172.82, tp=53980.73, status="open", profit=5.96))
+    db.add(Signal(signal_id="plan-test-1", system="v18", symbol="SILVER", tf="15m",
+                  direction="BUY", entry=63.42, sl=62.85, tp1=64.56, rr=2.0,
+                  grade="A+", status="approved",
+                  council_votes={"approve": 6, "total": 6}))
+    acc_id = acc.id
+    db.commit()
+    db.close()
+
+    page = admin_client.get(f"/trading?account={acc_id}")
+    assert page.status_code == 200
+    for token in ("Pending orders", "Open positions", "Latest brain plans",
+                  "SILVER", "62.85", "64.56", "PENDING", "US30",
+                  "as of heartbeat", "never from here"):
+        assert token in page.text
+    assert "1 : 2" in page.text  # R:R computed from entry/SL/TP

@@ -93,3 +93,48 @@ def journal_notes(
 def analytics_page(request: Request, db: Session = Depends(get_db), user: User = Depends(current_user)):
     report = analytics.full_report(db, user.id)
     return _page(request, "analytics", user, "analytics", report=report)
+
+
+@router.get("/trading")
+def trading_live(request: Request, account: int = 0,
+                 db: Session = Depends(get_db), user: User = Depends(current_user)):
+    """The trading weapon: ONE screen answering only — what is pending,
+    where is entry / SL / TP, what happened. Every number is reported MT5
+    truth (heartbeats) or the permanently stored brain plan; a Pine alert
+    can vanish from the chart, but never from here."""
+    from app.models.trading import MT5Account
+
+    accounts = (db.query(MT5Account).filter_by(user_id=user.id)
+                .order_by(MT5Account.id).all())
+    acc = next((a for a in accounts if a.id == account), None) or \
+        next((a for a in accounts if a.is_online), None) or (accounts[0] if accounts else None)
+
+    pending = open_pos = []
+    if acc:
+        rows = (db.query(Trade).filter(Trade.account_id == acc.id,
+                                       Trade.status.in_(("pending", "open")))
+                .order_by(Trade.open_time.desc()).limit(40).all())
+        pending = [t for t in rows if t.status == "pending"]
+        open_pos = [t for t in rows if t.status == "open"]
+
+    def rr(t):
+        try:
+            risk = abs(t.entry_price - t.sl)
+            reward = abs(t.tp - t.entry_price)
+            return round(reward / risk, 2) if risk > 0 else None
+        except (TypeError, ZeroDivisionError):
+            return None
+
+    from datetime import timedelta
+
+    from app.models.user import utcnow
+
+    cutoff = utcnow() - timedelta(hours=48)
+    plans = (db.query(Signal).filter(Signal.created_at >= cutoff)
+             .order_by(Signal.created_at.desc()).limit(8).all())
+
+    return templates.TemplateResponse(request, "dash/trading_live.html", {
+        "user": user, "active": "trading", "accounts": accounts, "acc": acc,
+        "pending": pending, "open_pos": open_pos, "plans": plans, "rr": rr,
+        "now": utcnow(),
+    })
