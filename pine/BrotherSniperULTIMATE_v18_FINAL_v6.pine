@@ -232,6 +232,7 @@ fcThreshold  = input.int(6,     "Bot score threshold",              minval=4, ma
 fcMinRR      = input.float(1.6, "Bot min R:R (v4 veto)", step=0.1,  minval=1.0, maxval=3.0, group=grpFC, tooltip="Minimum reward:risk to TP1 for a bot fire. Was HARDCODED at 1.8 — signals at 1.5-1.79 died silently. 1.6 default; the v7 bot applies its own MIN_RR after this anyway.")
 fcRequireDom = input.bool(true, "Require score > opposite side",    group=grpFC, tooltip="ON (old behaviour) = BUY fires only if Score BUY strictly beats Score SELL. OFF = on mixed days a side can fire on its own merits even if the other side scores equal.")
 fcMacroCap   = input.int(1,     "Max macro DEMOTION (points)",      minval=0, maxval=3, group=grpFC, tooltip="DXY + 10Y yield + oil adjust the score before grading. Promotion is untouched, but DEMOTION is capped at this many points (was uncapped, up to -3 — an invisible signal killer on DXY-trend days). 0 = macro can never demote.")
+fcFireAllGrades = input.bool(false, "Fire ALL grades to bot (data-collection week)", group=grpFC, tooltip="OFF (default) = only A+/A/B fire the webhook (normal). ON = C and D fire too, TIME-BOXED for a data-collection week: v7 (V7_TRUST_ALL_GRADES=true) trades them for the journal; the v18 brain pre-rejects C/D at $0 so no council API is spent and the v18 account is untouched. Grade is still sent in every payload. Turn OFF + redo the alert ceremony when the week ends.")
 fcAsiaScore  = input.bool(true, "Asia counts as active session (+1 score)", group=grpFC, tooltip="Gives the Asia session the same +1 confluence point London/NY get. Asia was never blocked — it just could not score enough. Turn OFF to return to London/NY-only scoring.")
 
 // v18.4g — FILL BUFFERS (your "structure TP 3943 but gold hit 3942 and came back" fix).
@@ -2289,8 +2290,9 @@ f_smartScalp() =>
     fireSell = baseGate and scoreOKsell and sellRisk > 0.0 and (not lgApplyChart or (locSellOK and lgSellCooldownOK))
 
     // ── BOT FIRE: STRICT GATING — A/A+/B grades AND R:R >= fcMinRR hit webhook ──
-    bGradeOK = bGrade == "A+" or bGrade == "A" or bGrade == "B"
-    sGradeOK = sGrade == "A+" or sGrade == "A" or sGrade == "B"
+    // fcFireAllGrades: data-collection week — C/D fire too (v7 journals them; brain pre-rejects at $0)
+    bGradeOK = fcFireAllGrades or bGrade == "A+" or bGrade == "A" or bGrade == "B"
+    sGradeOK = fcFireAllGrades or sGrade == "A+" or sGrade == "A" or sGrade == "B"
     fireBuyBot  = fireBuy  and v4b and bGradeOK and locBuyOK  and lgBuyCooldownOK and buyTrigOK
     fireSellBot = fireSell and v4s and sGradeOK and locSellOK and lgSellCooldownOK and sellTrigOK
 
