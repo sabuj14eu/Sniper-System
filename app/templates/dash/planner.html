@@ -1,0 +1,96 @@
+{% extends "dash/_base.html" %}
+{% from "_macros.html" import badge %}
+{% block content %}
+<meta http-equiv="refresh" content="120">
+<h1 class="text-2xl font-bold text-white mb-1">🎯 Session Trade Planner</h1>
+<p class="text-sm text-slate-500 mb-4">What to prepare for this session. A pending-order plan appears ONLY from a confirmed brain plan — the planner never invents an entry from current price (zone ≠ entry). You review, you place the order in MT5. The platform never executes.</p>
+
+<div class="bg-slate-900 border border-slate-800 rounded-xl p-4 mb-6 flex flex-wrap items-center gap-x-8 gap-y-2">
+  <div class="text-sm"><span class="text-slate-500">Current session</span> <b class="text-white">{{ session }}</b></div>
+  <div class="text-sm"><span class="text-slate-500">Next</span> <b>{{ next_session }}</b> <span class="text-slate-500">in {{ next_min // 60 }}h {{ next_min % 60 }}m</span></div>
+  <div class="text-xs text-slate-500">plans recalculate live from stored truth · refreshes every 2 min</div>
+</div>
+
+{% if best %}
+<h3 class="font-semibold text-white mb-2">🥇 Best setup{{ 's' if best | length > 1 }} <span class="text-xs text-slate-500 font-normal">(max 3 — you need the best 1–2 pending orders, not 50 signals)</span></h3>
+<div class="grid md:grid-cols-3 gap-4 mb-6">
+{% for p in best %}
+<div class="bg-slate-900 border border-emerald-700/60 rounded-xl p-5">
+  <div class="flex items-center justify-between mb-2">
+    <div class="font-bold text-white text-lg">{{ p.symbol }}</div>
+    <span class="font-bold {{ 'text-emerald-400' if 'BUY' in p.order_type else 'text-rose-400' }}">{{ p.order_type }}</span>
+  </div>
+  <table class="w-full text-sm">
+    <tr><td class="text-slate-500 py-0.5">Entry</td><td class="text-right font-mono font-semibold">{{ p.entry }}</td></tr>
+    <tr><td class="text-slate-500 py-0.5">SL</td><td class="text-right font-mono text-rose-400">{{ p.sl }}</td></tr>
+    <tr><td class="text-slate-500 py-0.5">TP1</td><td class="text-right font-mono text-emerald-400">{{ p.tp1 }}</td></tr>
+    {% if p.tp2 %}<tr><td class="text-slate-500 py-0.5">TP2</td><td class="text-right font-mono text-emerald-400">{{ p.tp2 }}</td></tr>{% endif %}
+    <tr><td class="text-slate-500 py-0.5">R:R</td><td class="text-right">1:{{ p.rr1 }}{{ ' / 1:' ~ p.rr2 if p.rr2 }}</td></tr>
+    {% if p.distance_atr is not none %}<tr><td class="text-slate-500 py-0.5">Distance</td><td class="text-right">{{ p.distance_atr }} ATR</td></tr>{% endif %}
+  </table>
+  <div class="flex items-center gap-2 mt-2 text-xs">
+    {% if p.grade %}{{ badge(p.grade, 'blue') }}{% endif %}
+    {% if p.score %}<span class="text-slate-400">score {{ p.score }}</span>{% endif %}
+    {{ badge('🟢 READY', 'green') }}
+  </div>
+  <div class="text-xs text-slate-500 mt-2">Why: {{ p.why | join(' · ') }}</div>
+  <div class="text-xs mt-1 {{ 'text-emerald-400' if 'MT5' in p.lifecycle or 'TRIGGERED' in p.lifecycle else 'text-amber-400' }}">{{ p.lifecycle }}</div>
+</div>
+{% endfor %}
+</div>
+{% else %}
+<div class="bg-slate-900 border border-slate-800 rounded-xl p-6 mb-6">
+  <div class="font-semibold text-white">⚪ No high-quality pending setup right now.</div>
+  <div class="text-sm text-slate-500 mt-1">WAIT is a position. The table below says why, per market — the planner refuses to invent entries just to fill this box.</div>
+</div>
+{% endif %}
+
+<h3 class="font-semibold text-white mb-2">Session plans — {{ session }}</h3>
+<div class="bg-slate-900 border border-slate-800 rounded-xl overflow-x-auto mb-6">
+<table class="data w-full">
+<tr><th>Market</th><th>Plan</th><th>Entry</th><th>SL</th><th>TP1</th><th>R:R</th><th>Status</th><th>Why / reason</th><th>Lifecycle</th></tr>
+{% for p in plans %}
+<tr>
+  <td class="font-bold">{{ p.symbol }}</td>
+  <td class="font-semibold {{ 'text-emerald-400' if p.order_type is defined and 'BUY' in p.order_type else 'text-rose-400' if p.order_type is defined else 'text-slate-500' }}">{{ p.order_type if p.order_type is defined else '—' }}</td>
+  <td class="font-mono">{{ p.entry if p.entry is defined else '—' }}</td>
+  <td class="font-mono text-rose-400">{{ p.sl if p.sl is defined else '—' }}</td>
+  <td class="font-mono text-emerald-400">{{ p.tp1 if p.tp1 is defined else '—' }}</td>
+  <td>{{ '1:' ~ p.rr1 if p.rr1 is defined and p.rr1 else '—' }}</td>
+  <td><span class="font-semibold {{ 'text-emerald-400' if p.color == 'green' else 'text-amber-400' if p.color == 'yellow' else 'text-rose-400' }}">{{ '🟢' if p.color == 'green' else '🟡' if p.color == 'yellow' else '🔴' }} {{ p.status }}</span></td>
+  <td class="text-xs text-slate-400 max-w-sm">{{ p.reason }}{% if p.conflicts %} <span class="text-amber-400">⚠</span>{% endif %}
+    <div class="text-slate-600">{{ p.why | join(' · ') }}</div></td>
+  <td class="text-xs">{{ p.lifecycle if p.lifecycle is defined else '—' }}</td>
+</tr>
+{% endfor %}
+</table>
+</div>
+
+<div class="bg-slate-900 border border-slate-800 rounded-xl p-5 max-w-xl">
+  <h3 class="font-semibold text-white mb-2">Risk calculator <span class="text-xs text-slate-500 font-normal">— a calculation, never a guaranteed fill</span></h3>
+  <div class="grid grid-cols-2 gap-3 text-sm">
+    <label class="block">Account equity $<input id="rc-eq" value="{{ accounts[0].equity if accounts else 10000 }}" class="mt-1 w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-1.5"></label>
+    <label class="block">Risk %<input id="rc-risk" value="1.0" class="mt-1 w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-1.5"></label>
+    <label class="block">Entry<input id="rc-entry" class="mt-1 w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-1.5"></label>
+    <label class="block">SL<input id="rc-sl" class="mt-1 w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-1.5"></label>
+    <label class="block">TP<input id="rc-tp" class="mt-1 w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-1.5"></label>
+    <label class="block">$ per 1.0 move per lot <span class="text-slate-600">(from broker spec, optional)</span><input id="rc-pv" class="mt-1 w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-1.5"></label>
+  </div>
+  <button onclick="rcCalc()" class="mt-3 bg-slate-700 hover:bg-slate-600 rounded-lg px-4 py-2 text-sm">Calculate</button>
+  <div id="rc-out" class="text-sm mt-3 text-slate-300"></div>
+</div>
+<script>
+function rcCalc() {
+  const eq = +document.getElementById('rc-eq').value, risk = +document.getElementById('rc-risk').value;
+  const e = +document.getElementById('rc-entry').value, sl = +document.getElementById('rc-sl').value;
+  const tp = +document.getElementById('rc-tp').value, pv = +document.getElementById('rc-pv').value;
+  if (!eq || !risk || !e || !sl || e === sl) { document.getElementById('rc-out').textContent = 'Fill equity, risk %, entry and SL.'; return; }
+  const riskAmt = eq * risk / 100, dist = Math.abs(e - sl);
+  let out = `Risk amount: $${riskAmt.toFixed(2)} · SL distance: ${dist}`;
+  if (tp) out += ` · R:R 1:${(Math.abs(tp - e) / dist).toFixed(2)}`;
+  if (pv) out += ` · suggested lots ≈ ${(riskAmt / (dist * pv)).toFixed(2)} (estimate — verify contract spec)`;
+  document.getElementById('rc-out').textContent = out;
+}
+</script>
+<p class="text-xs text-slate-600 mt-6">Plans derive strictly from stored brain plans + canonical market data. ❌ No automatic execution — ever. Conflicts produce WAIT, never a forced agreement.</p>
+{% endblock %}

@@ -195,3 +195,42 @@ def test_trading_page_shows_orders_positions_and_plans(admin_client, client):
                   "as of heartbeat", "never from here"):
         assert token in page.text
     assert "1 : 2" in page.text  # R:R computed from entry/SL/TP
+
+
+def test_session_planner_never_invents_entries(admin_client, client):
+    """The Big Rule: entry/SL/TP appear ONLY from a confirmed brain plan;
+    everything else is WAIT or NO TRADE with a written reason."""
+    from app.database import SessionLocal
+    from app.models.trading import Signal
+    from app.models.user import utcnow
+
+    # Fresh candles so the data-freshness gate passes for US100.
+    now_e = int(time.time())
+    candles, price, wave = [], 1400.0, [0, 1, 2, 3, 2, 1]
+    for i in range(200):
+        target = 1400 + i * 0.1 + wave[i % 6]
+        candles.append({"ts": now_e - (201 - i) * 900, "o": price,
+                        "h": max(price, target) + 0.5, "l": min(price, target) - 0.5,
+                        "c": target, "v": 1200})
+        price = target
+    assert client.post("/webhooks/brain/candles", headers=H,
+                       json={"symbol": "USTEC", "tf": "15m", "candles": candles}).status_code == 200
+
+    db = SessionLocal()
+    db.add(Signal(signal_id="planner-ready-1", system="v18", symbol="US100", tf="15m",
+                  direction="BUY", entry=1400.0, sl=1390.0, tp1=1420.0, grade="A+",
+                  status="approved", council_votes={"approve": 5, "total": 6},
+                  created_at=utcnow()))
+    db.commit()
+    db.close()
+
+    page = admin_client.get("/planner")
+    assert page.status_code == 200
+    for token in ("Session Trade Planner", "never invents an entry", "zone ≠ entry",
+                  "Current session", "Risk calculator", "No automatic execution",
+                  "US100", "1400.0", "1390.0"):
+        assert token in page.text
+    # US100 has fresh candles + approved plan -> READY with an order type.
+    assert "READY" in page.text and ("BUY LIMIT" in page.text or "BUY STOP" in page.text)
+    # Markets without a confirmed plan never show an invented entry.
+    assert "WAIT" in page.text or "NO TRADE" in page.text
