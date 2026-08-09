@@ -1,0 +1,96 @@
+{% extends "dash/_base.html" %}
+{% from "_macros.html" import badge %}
+{% block content %}
+<meta http-equiv="refresh" content="60">
+<div class="flex items-center justify-between mb-1">
+  <h1 class="text-2xl font-bold text-white">🎯 AI Trading Command</h1>
+  <form class="text-sm">{% if accounts | length > 1 %}
+    <select name="account" onchange="this.form.submit()" class="bg-slate-800 border border-slate-700 rounded-lg px-3 py-1.5">
+      {% for a in accounts %}<option value="{{ a.id }}" {{ 'selected' if acc and a.id == acc.id }}>{{ a.account_name }} · {{ a.login }}</option>{% endfor %}
+    </select>{% endif %}</form>
+</div>
+<p class="text-sm text-slate-500 mb-4">The daily decision workspace. Everything here is a recommendation built from stored truth — YOU place, modify, and close every order. The platform never executes, never reverses, never silently changes a plan.</p>
+
+<div class="bg-slate-900 border border-slate-800 rounded-xl p-4 mb-6 flex flex-wrap items-center gap-x-8 gap-y-2 text-sm">
+  <div><span class="text-slate-500">Session</span> <b class="text-white">{{ session }}</b>
+    <span class="text-slate-500">· next {{ next_session }} in {{ next_min // 60 }}h {{ next_min % 60 }}m</span></div>
+  <div><span class="text-slate-500">Market data</span> <b class="{{ 'text-emerald-400' if fresh == total_symbols else 'text-amber-400' }}">{{ fresh }}/{{ total_symbols }} live</b></div>
+  <div><span class="text-slate-500">v18</span> <b class="{{ 'text-emerald-400' if v18_age_h is not none and v18_age_h < 24 else 'text-amber-400' }}">{{ v18_age_h ~ 'h' if v18_age_h is not none else 'never' }}</b>
+      <span class="text-slate-500">· v7</span> <b class="{{ 'text-emerald-400' if v7_age_h is not none and v7_age_h < 24 else 'text-amber-400' }}">{{ v7_age_h ~ 'h' if v7_age_h is not none else 'never' }}</b></div>
+  {% if acc %}{{ badge('MT5 ONLINE' if acc.is_online else 'MT5 OFFLINE', 'green' if acc.is_online else 'red') }}
+  <div><span class="text-slate-500">Equity</span> <b>{{ acc.equity | money }}</b>
+    <span class="text-slate-500">Floating</span> <b class="{{ 'text-emerald-400' if acc.floating_pnl >= 0 else 'text-rose-400' }}">{{ acc.floating_pnl | money }}</b></div>{% endif %}
+</div>
+
+{% if alerts %}
+<div class="bg-slate-900 border border-amber-700/50 rounded-xl p-4 mb-6">
+  <h3 class="font-semibold text-amber-400 mb-2">⚠️ Alerts — trend flips & conflicts</h3>
+  <ul class="text-sm space-y-1">{% for a in alerts %}<li class="text-slate-300">{{ a }}</li>{% endfor %}</ul>
+  <p class="text-xs text-slate-600 mt-2">Alerts are reviews, never actions. KEEP / CLOSE / MODIFY is always your decision in MT5.</p>
+</div>
+{% endif %}
+
+<h3 class="font-semibold text-white mb-2">🏆 Best setups <span class="text-xs text-slate-500 font-normal">(max 3 — evidence-ranked, never manufactured)</span></h3>
+{% if best %}
+<div class="grid md:grid-cols-3 gap-4 mb-6">
+{% for p in best %}
+<div class="bg-slate-900 border border-emerald-700/60 rounded-xl p-5">
+  <div class="flex items-center justify-between mb-2">
+    <div class="font-bold text-white text-lg">{{ p.symbol }}</div>
+    <span class="font-bold {{ 'text-emerald-400' if 'BUY' in p.order_type else 'text-rose-400' }}">{{ p.order_type }}</span>
+  </div>
+  <table class="w-full text-sm">
+    <tr><td class="text-slate-500 py-0.5">Entry</td><td class="text-right font-mono font-semibold">{{ p.entry }}</td></tr>
+    <tr><td class="text-slate-500 py-0.5">SL</td><td class="text-right font-mono text-rose-400">{{ p.sl }}</td></tr>
+    <tr><td class="text-slate-500 py-0.5">TP1</td><td class="text-right font-mono text-emerald-400">{{ p.tp1 }}</td></tr>
+    <tr><td class="text-slate-500 py-0.5">R:R</td><td class="text-right">1:{{ p.rr1 }}{{ ' / 1:' ~ p.rr2 if p.rr2 }}</td></tr>
+  </table>
+  <div class="text-xs text-slate-500 mt-2">Why: {{ p.why | join(' · ') }}</div>
+  <div class="text-xs mt-1 text-amber-400">{{ p.lifecycle }}</div>
+</div>
+{% endfor %}
+</div>
+{% else %}
+<div class="bg-slate-900 border border-slate-800 rounded-xl p-5 mb-6 text-sm">
+  <b class="text-amber-400">🟡 NO HIGH-QUALITY SETUP.</b> <span class="text-slate-400">WAIT is the correct decision — the page never manufactures a trade to fill this box. Details per market in the <a href="/planner" class="text-brand">Session Planner</a>.</span>
+</div>
+{% endif %}
+
+<h3 class="font-semibold text-white mb-2">📌 Pending orders <span class="text-xs text-slate-500 font-normal">(MT5 truth + thesis check)</span></h3>
+<div class="bg-slate-900 border border-slate-800 rounded-xl overflow-x-auto mb-6">
+<table class="data w-full">
+<tr><th>Symbol</th><th>Side</th><th>Entry</th><th>SL</th><th>TP</th><th>Thesis</th><th>Assessment</th></tr>
+{% for i in pending %}{% set t = i.t %}{% set a = i.assess %}
+<tr>
+  <td class="font-bold">{{ t.symbol }}</td>
+  <td class="font-semibold {{ 'text-emerald-400' if t.direction == 'BUY' else 'text-rose-400' }}">{{ t.direction }}</td>
+  <td class="font-mono">{{ t.entry_price }}</td><td class="font-mono text-rose-400">{{ t.sl or '—' }}</td>
+  <td class="font-mono text-emerald-400">{{ t.tp or '—' }}</td>
+  <td class="font-semibold {{ 'text-emerald-400' if a.color == 'green' else 'text-rose-400' if a.color == 'red' else 'text-amber-400' }}">{{ a.verdict }}</td>
+  <td class="text-xs text-slate-400 max-w-md">{{ a.note }}</td>
+</tr>
+{% else %}<tr><td colspan="7" class="text-center text-slate-500 py-5">No pending orders.</td></tr>{% endfor %}
+</table>
+</div>
+
+<h3 class="font-semibold text-white mb-2">🔴 Open trades <span class="text-xs text-slate-500 font-normal">(thesis engine — original plan vs market now)</span></h3>
+<div class="bg-slate-900 border border-slate-800 rounded-xl overflow-x-auto mb-6">
+<table class="data w-full">
+<tr><th>Symbol</th><th>Side</th><th>Entry</th><th>SL</th><th>TP</th><th>P/L</th><th>Thesis</th><th>Assessment & your options</th></tr>
+{% for i in open_pos %}{% set t = i.t %}{% set a = i.assess %}
+<tr>
+  <td class="font-bold">{{ t.symbol }}</td>
+  <td class="font-semibold {{ 'text-emerald-400' if t.direction == 'BUY' else 'text-rose-400' }}">{{ t.direction }}</td>
+  <td class="font-mono">{{ t.entry_price }}</td><td class="font-mono text-rose-400">{{ t.sl or '—' }}</td>
+  <td class="font-mono text-emerald-400">{{ t.tp or '—' }}</td>
+  <td class="font-bold {{ 'text-emerald-400' if t.profit >= 0 else 'text-rose-400' }}">{{ t.profit | money }}</td>
+  <td class="font-semibold {{ 'text-emerald-400' if a.color == 'green' else 'text-rose-400' if a.color == 'red' else 'text-amber-400' }}">{{ a.verdict }}</td>
+  <td class="text-xs text-slate-400 max-w-md">{{ a.note }}</td>
+</tr>
+{% else %}<tr><td colspan="8" class="text-center text-slate-500 py-5">No open positions.</td></tr>{% endfor %}
+</table>
+</div>
+
+<div class="text-sm text-slate-500 mb-6">Full per-market table with WAIT/NO TRADE reasons → <a href="/planner" class="text-brand">Session Planner</a> · raw MT5 view → <a href="/trading" class="text-brand">Trading</a> · overnight discoveries → <a href="/research-brief" class="text-brand">Research Brief</a></div>
+<p class="text-xs text-slate-600">Close/flip policy (locked): TREND FLIP → THESIS REVIEW → HUMAN DECISION. The platform never turns BUY into SELL, never closes, never places. Research Brain ≠ Trading Brain ≠ Executor.</p>
+{% endblock %}

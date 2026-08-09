@@ -12,6 +12,7 @@ from __future__ import annotations
 from datetime import datetime, timedelta, timezone
 
 from fastapi import APIRouter, Depends, Request
+from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from app.database import get_db
@@ -155,4 +156,90 @@ def planner(request: Request, db: Session = Depends(get_db),
         "user": user, "active": "planner", "plans": plans, "ready": ready,
         "best": ready[:3], "session": current_session(now),
         "next_session": nxt, "next_min": nxt_min, "accounts": accounts, "now": now,
+    })
+
+
+def assess_thesis(db: Session, trade) -> dict:
+    """Thesis engine for a live position/pending order. NEVER auto-acts:
+    the platform may only recommend REVIEW — KEEP / CLOSE / MODIFY are
+    human decisions made in MT5. BUY→SELL never happens automatically."""
+    snap = scanner.build_snapshot(db, trade.symbol, "15m")
+    trend, struct = snap.get("trend"), snap.get("structure")
+    if not snap.get("candle_fresh"):
+        return {"verdict": "⚪ DATA STALE", "color": "slate",
+                "note": "no assessment on old candles", "snap": snap}
+    with_pos = "bullish" if trade.direction == "BUY" else "bearish"
+    against = "bearish" if trade.direction == "BUY" else "bullish"
+    good_struct = "HH/HL" if trade.direction == "BUY" else "LH/LL"
+    bad_struct = "LH/LL" if trade.direction == "BUY" else "HH/HL"
+    if trend == against:
+        return {"verdict": "🔴 TREND FLIP", "color": "red",
+                "note": f"was {with_pos}-thesis {trade.direction}, market now {against} — "
+                        "thesis invalidated. Your decision: KEEP / CLOSE / MODIFY SL-TP. "
+                        "The platform never reverses a position.", "snap": snap}
+    if struct == bad_struct:
+        return {"verdict": "🟠 REVIEW", "color": "orange",
+                "note": f"structure turned {bad_struct} against the position — watch it",
+                "snap": snap}
+    if trend == with_pos and struct == good_struct:
+        return {"verdict": "🟢 HOLD", "color": "green",
+                "note": "thesis intact — trend and structure aligned", "snap": snap}
+    return {"verdict": "🟡 PROTECT", "color": "yellow",
+            "note": f"trend {trend or 'neutral'}, structure {struct or 'mixed'} — "
+                    "thesis weakening, consider protecting the position", "snap": snap}
+
+
+@router.get("/ai-trading")
+def ai_trading(request: Request, account: int = 0, db: Session = Depends(get_db),
+               user: User = Depends(current_user)):
+    """AI Trading Command — the daily decision workspace. Gathers every
+    truth the platform holds into one screen. Recommendations only; the
+    human places, modifies, and closes every order."""
+    now = utcnow()
+    accounts = (db.query(MT5Account).filter_by(user_id=user.id)
+                .order_by(MT5Account.id).all())
+    acc = next((a for a in accounts if a.id == account), None) or \
+        next((a for a in accounts if a.is_online), None) or (accounts[0] if accounts else None)
+
+    plans = [build_plan(db, s, now) for s in CORE_UNIVERSE]
+    ready = sorted([p for p in plans if p["status"] == "READY"],
+                   key=lambda p: (GRADE_ORDER.get(p.get("grade") or "", 9),
+                                  -(p.get("score") or 0)))
+    fresh = sum(1 for p in plans if p["snap"].get("candle_fresh"))
+
+    open_pos, pending, alerts = [], [], []
+    if acc:
+        rows = (db.query(Trade).filter(Trade.account_id == acc.id,
+                                       Trade.status.in_(("open", "pending")))
+                .order_by(Trade.open_time.desc()).limit(30).all())
+        for t in rows:
+            a = assess_thesis(db, t)
+            item = {"t": t, "assess": a}
+            (open_pos if t.status == "open" else pending).append(item)
+            if a["color"] in ("red", "orange"):
+                alerts.append(f"{t.symbol} {t.direction} ({t.status}): {a['verdict']} — {a['note']}")
+    for p in plans:
+        if p.get("conflicts"):
+            alerts.append(f"{p['symbol']} plan: ⚠ {p['conflicts'][0]} → WAIT")
+
+    # v18/v7 producing? (market-clock honesty, same as Service Map)
+    from app.models.trading import DecisionEvent, Signal as Sig
+
+    last_sig = db.query(func.max(Sig.created_at)).scalar()
+    last_v7 = (db.query(func.max(DecisionEvent.created_at))
+               .filter(DecisionEvent.system.in_(("v7", "BSv7"))).scalar())
+
+    def h_age(ts):
+        if ts is None:
+            return None
+        t = ts if ts.tzinfo else ts.replace(tzinfo=timezone.utc)
+        return round((now - t).total_seconds() / 3600, 1)
+
+    nxt, nxt_min = _next_session(now)
+    return templates.TemplateResponse(request, "dash/ai_trading.html", {
+        "user": user, "active": "ai_trading", "accounts": accounts, "acc": acc,
+        "plans": plans, "best": ready[:3], "open_pos": open_pos, "pending": pending,
+        "alerts": alerts, "session": current_session(now), "next_session": nxt,
+        "next_min": nxt_min, "fresh": fresh, "total_symbols": len(plans),
+        "v18_age_h": h_age(last_sig), "v7_age_h": h_age(last_v7), "now": now,
     })

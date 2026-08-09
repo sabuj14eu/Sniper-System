@@ -45,3 +45,29 @@ def test_research_pass_produces_honest_brief(client, admin_client, monkeypatch):
     for token in ("Research Brief", "expected verdict", "holdout stays manual",
                   "Variants tested", "nothing ever auto-promotes"):
         assert token in page.text
+
+
+def test_ai_trading_command_thesis_and_flip(admin_client, client):
+    """v2.2-core: thesis engine + trend-flip detection. Human decides;
+    the platform never reverses/closes/places."""
+    from app.database import SessionLocal
+    from app.models.trading import MarketBias, MT5Account, Trade
+
+    # RSCHUSD trends UP (seeded above). A SELL position there = trend flip.
+    db = SessionLocal()
+    if db.query(MarketBias).filter_by(symbol="RSCHUSD").first() is None:
+        db.add(MarketBias(symbol="RSCHUSD", trend="bullish", confidence=80))
+    acc = db.query(MT5Account).filter_by(login="52834417").first()
+    db.add(Trade(user_id=acc.user_id, account_id=acc.id, ticket="T-FLIP-1",
+                 symbol="RSCHUSD", direction="SELL", lots=0.1, entry_price=2400.0,
+                 sl=2450.0, tp=2300.0, status="open", profit=-12.5))
+    acc_id = acc.id
+    db.commit()
+    db.close()
+
+    page = admin_client.get(f"/ai-trading?account={acc_id}")
+    assert page.status_code == 200
+    for token in ("AI Trading Command", "Best setups", "Open trades",
+                  "TREND FLIP", "KEEP / CLOSE / MODIFY", "never reverses",
+                  "HUMAN DECISION", "WAIT is the correct decision"):
+        assert token in page.text

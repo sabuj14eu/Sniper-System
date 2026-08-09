@@ -1,5 +1,18 @@
 # Changelog
 
+## 2.2-core — AI Trading Command (/ai-trading)
+
+The daily decision workspace, first in the nav. Session/data/brain/MT5
+state bar; best-3 evidence-ranked setups (or the honest "WAIT is the
+correct decision"); pending orders and open trades each run through the
+THESIS ENGINE: 🟢 HOLD / 🟡 PROTECT / 🟠 REVIEW / 🔴 TREND FLIP with a
+written reason. Locked close/flip policy: TREND FLIP → THESIS REVIEW →
+HUMAN DECISION; the platform never reverses, closes, or places an order.
+Alerts panel for flips + plan conflicts. No schema change. Deferred to
+next session (v2.2 full): AI Research Analyst (NL → experiment spec),
+research→scanner auto-presets, Telegram session digest.
+
+
 ## 2.1 — Brother Automated Research Engine + Trading pages
 
 - **⚡ /trading** (v2.0.2): pending orders, open positions, brain-plan cards
