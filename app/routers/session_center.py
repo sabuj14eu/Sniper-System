@@ -23,14 +23,10 @@ from app.routers.planner import _next_session
 from app.routers.scanner_page import CORE_UNIVERSE
 from app.services import scanner
 from app.services.market_time import SESSIONS, aware, closed_only, current_session
+from app.services.precision import px_round
 from app.templating import templates
 
 router = APIRouter(tags=["session"])
-
-
-def _rnd(x: float, ref: float) -> float:
-    digits = 2 if ref < 100 else 1 if ref < 5000 else 0
-    return round(x, digits)
 
 
 def build_session_view(db: Session, symbol: str) -> dict:
@@ -56,21 +52,21 @@ def build_session_view(db: Session, symbol: str) -> dict:
         s_low = min(c.low for c in today)
         view["session_stats"] = {
             "change_pct": round((last - s_open) / s_open * 100, 2) if s_open else None,
-            "high": _rnd(s_high, last), "low": _rnd(s_low, last),
+            "high": px_round(s_high, symbol), "low": px_round(s_low, symbol),
             "vwap_side": ("above" if snap.get("vwap_dist_atr") is not None and last >= (s_open or last)
                           else "below") if today else None,
             "range_used_pct": round((s_high - s_low) / atr / 6 * 100) if atr else None,
         }
-    recent_high = _rnd(max(c.high for c in rows[-40:]), last)
-    recent_low = _rnd(min(c.low for c in rows[-40:]), last)
+    recent_high = px_round(max(c.high for c in rows[-40:]), symbol)
+    recent_low = px_round(min(c.low for c in rows[-40:]), symbol)
     view["levels"] = {"recent_high": recent_high, "recent_low": recent_low,
-                      "last": _rnd(last, last),
+                      "last": px_round(last, symbol),
                       "atr": round(atr, 4) if atr else None}
 
     # Scenarios ONLY from fresh data + computed levels (Freshness Law).
     if snap.get("candle_fresh") and atr:
-        up1, up2 = recent_high, _rnd(recent_high + atr, last)
-        dn1, dn2 = recent_low, _rnd(recent_low - atr, last)
+        up1, up2 = recent_high, px_round(recent_high + atr, symbol)
+        dn1, dn2 = recent_low, px_round(recent_low - atr, symbol)
         struct = snap.get("structure") or "MIXED"
         view["scenarios"] = {
             "bull": f"Holding above {dn1} keeps the upside path open toward {up1}; "

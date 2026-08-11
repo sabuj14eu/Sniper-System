@@ -31,7 +31,8 @@
       <td class="py-1 text-slate-400">{{ e.event_time.strftime('%m-%d %H:%M') }} UTC</td>
       <td>{{ e.title }}</td>
       <td>{{ badge(e.impact | upper, 'red' if e.impact == 'high' else 'yellow' if e.impact == 'medium' else 'slate') }}</td>
-      <td class="text-xs text-slate-500">{{ (e.affected_symbols or []) | join(', ') }}</td>
+      <td class="text-xs text-slate-500" title="{{ e.mapping_note or 'mapping source unrecorded (pre-v2.4 event)' }}">
+        {{ (e.affected_symbols or []) | join(', ') or '⚠ unmapped' }}</td>
     </tr>
     {% else %}<tr><td class="text-slate-500 py-2">No upcoming events in the loaded calendar.</td></tr>{% endfor %}
     </table>

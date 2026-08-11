@@ -458,4 +458,7 @@ class EconomicEvent(Base):
     impact: Mapped[str] = mapped_column(String(16), default="medium")  # low|medium|high
     currency: Mapped[str] = mapped_column(String(8), default="USD")
     affected_symbols: Mapped[list] = mapped_column(JSON, default=list)
+    # P0.1 provenance: WHY these symbols — "from feed" or the deterministic
+    # rule that derived them (services/news_map.py). Auditable, never guessed.
+    mapping_note: Mapped[str | None] = mapped_column(String(255), nullable=True)
     event_time: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)

@@ -22,6 +22,8 @@
     <span class="text-slate-500">Floating</span> <b class="{{ 'text-emerald-400' if acc.floating_pnl >= 0 else 'text-rose-400' }}">{{ acc.floating_pnl | money }}</b></div>{% endif %}
 </div>
 
+{% include "dash/_session_call.html" %}
+
 {% if alerts %}
 <div class="bg-slate-900 border border-amber-700/50 rounded-xl p-4 mb-6">
   <h3 class="font-semibold text-amber-400 mb-2">⚠️ Alerts — trend flips & conflicts</h3>
@@ -40,9 +42,9 @@
     <span class="font-bold {{ 'text-emerald-400' if 'BUY' in p.order_type else 'text-rose-400' }}">{{ p.order_type }}</span>
   </div>
   <table class="w-full text-sm">
-    <tr><td class="text-slate-500 py-0.5">Entry</td><td class="text-right font-mono font-semibold">{{ p.entry }}</td></tr>
-    <tr><td class="text-slate-500 py-0.5">SL</td><td class="text-right font-mono text-rose-400">{{ p.sl }}</td></tr>
-    <tr><td class="text-slate-500 py-0.5">TP1</td><td class="text-right font-mono text-emerald-400">{{ p.tp1 }}</td></tr>
+    <tr><td class="text-slate-500 py-0.5">Entry</td><td class="text-right font-mono font-semibold">{{ p.entry | px(p.symbol) }}</td></tr>
+    <tr><td class="text-slate-500 py-0.5">SL</td><td class="text-right font-mono text-rose-400">{{ p.sl | px(p.symbol) }}</td></tr>
+    <tr><td class="text-slate-500 py-0.5">TP1</td><td class="text-right font-mono text-emerald-400">{{ p.tp1 | px(p.symbol) }}</td></tr>
     <tr><td class="text-slate-500 py-0.5">R:R</td><td class="text-right">1:{{ p.rr1 }}{{ ' / 1:' ~ p.rr2 if p.rr2 }}</td></tr>
   </table>
   <div class="text-xs text-slate-500 mt-2">Why: {{ p.why | join(' · ') }}</div>
@@ -64,8 +66,8 @@
 <tr>
   <td class="font-bold">{{ t.symbol }}</td>
   <td class="font-semibold {{ 'text-emerald-400' if t.direction == 'BUY' else 'text-rose-400' }}">{{ t.direction }}</td>
-  <td class="font-mono">{{ t.entry_price }}</td><td class="font-mono text-rose-400">{{ t.sl or '—' }}</td>
-  <td class="font-mono text-emerald-400">{{ t.tp or '—' }}</td>
+  <td class="font-mono">{{ t.entry_price | px(t.symbol) }}</td><td class="font-mono text-rose-400">{{ t.sl | px(t.symbol) if t.sl else '—' }}</td>
+  <td class="font-mono text-emerald-400">{{ t.tp | px(t.symbol) if t.tp else '—' }}</td>
   <td class="font-semibold {{ 'text-emerald-400' if a.color == 'green' else 'text-rose-400' if a.color == 'red' else 'text-amber-400' }}">{{ a.verdict }}</td>
   <td class="text-xs text-slate-400 max-w-md">{{ a.note }}</td>
 </tr>
@@ -81,8 +83,8 @@
 <tr>
   <td class="font-bold">{{ t.symbol }}</td>
   <td class="font-semibold {{ 'text-emerald-400' if t.direction == 'BUY' else 'text-rose-400' }}">{{ t.direction }}</td>
-  <td class="font-mono">{{ t.entry_price }}</td><td class="font-mono text-rose-400">{{ t.sl or '—' }}</td>
-  <td class="font-mono text-emerald-400">{{ t.tp or '—' }}</td>
+  <td class="font-mono">{{ t.entry_price | px(t.symbol) }}</td><td class="font-mono text-rose-400">{{ t.sl | px(t.symbol) if t.sl else '—' }}</td>
+  <td class="font-mono text-emerald-400">{{ t.tp | px(t.symbol) if t.tp else '—' }}</td>
   <td class="font-bold {{ 'text-emerald-400' if t.profit >= 0 else 'text-rose-400' }}">{{ t.profit | money }}</td>
   <td class="font-semibold {{ 'text-emerald-400' if a.color == 'green' else 'text-rose-400' if a.color == 'red' else 'text-amber-400' }}">{{ a.verdict }}</td>
   <td class="text-xs text-slate-400 max-w-md">{{ a.note }}</td>

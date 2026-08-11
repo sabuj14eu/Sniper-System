@@ -38,3 +38,9 @@ def fmt_age(dt) -> str:
 
 
 templates.env.filters["age"] = fmt_age
+
+# Symbol-aware price formatting (P0.3): usage {{ value | px(symbol) }}.
+# One decimals table for the whole platform — see services/precision.py.
+from app.services.precision import px as fmt_px  # noqa: E402
+
+templates.env.filters["px"] = fmt_px

@@ -29,9 +29,9 @@
 <tr>
   <td class="font-bold">{{ t.symbol }}</td>
   <td class="font-semibold {{ 'text-emerald-400' if t.direction == 'BUY' else 'text-rose-400' }}">{{ t.direction }}</td>
-  <td>{{ t.entry_price }}</td>
-  <td class="text-rose-400">{{ t.sl if t.sl else '—' }}</td>
-  <td class="text-emerald-400">{{ t.tp if t.tp else '—' }}</td>
+  <td>{{ t.entry_price | px(t.symbol) }}</td>
+  <td class="text-rose-400">{{ t.sl | px(t.symbol) if t.sl else '—' }}</td>
+  <td class="text-emerald-400">{{ t.tp | px(t.symbol) if t.tp else '—' }}</td>
   <td>{{ '1 : ' ~ rr(t) if rr(t) else '—' }}</td>
   <td>{{ t.lots }}</td>
   <td class="text-xs text-slate-500">{{ t.open_time | age }} ago</td>
@@ -49,9 +49,9 @@
 <tr>
   <td class="font-bold">{{ t.symbol }}</td>
   <td class="font-semibold {{ 'text-emerald-400' if t.direction == 'BUY' else 'text-rose-400' }}">{{ t.direction }}</td>
-  <td>{{ t.entry_price }}</td>
-  <td class="text-rose-400">{{ t.sl if t.sl else '—' }}</td>
-  <td class="text-emerald-400">{{ t.tp if t.tp else '—' }}</td>
+  <td>{{ t.entry_price | px(t.symbol) }}</td>
+  <td class="text-rose-400">{{ t.sl | px(t.symbol) if t.sl else '—' }}</td>
+  <td class="text-emerald-400">{{ t.tp | px(t.symbol) if t.tp else '—' }}</td>
   <td>{{ t.lots }}</td>
   <td class="font-bold {{ 'text-emerald-400' if t.profit >= 0 else 'text-rose-400' }}">{{ t.profit | money }}</td>
   <td class="text-xs text-slate-500">{{ t.open_time | age }} ago</td>
@@ -70,19 +70,17 @@
 </div>
 <div class="grid md:grid-cols-2 lg:grid-cols-3 gap-4">
 {% for s in plans %}
-{% set risk = (s.entry - s.sl) | abs if s.entry and s.sl else none %}
-{% set reward = (s.tp1 - s.entry) | abs if s.entry and s.tp1 else none %}
 <div class="bg-slate-900 border {{ 'border-emerald-700/50' if s.status == 'approved' else 'border-slate-800' }} rounded-xl p-5">
   <div class="flex items-center justify-between mb-3">
     <div class="font-bold text-white text-lg">{{ s.symbol }} <span class="text-xs text-slate-500 font-normal">{{ s.system }} {{ s.tf }}</span></div>
     <span class="font-bold {{ 'text-emerald-400' if s.direction == 'BUY' else 'text-rose-400' }}">{{ '🟢' if s.direction == 'BUY' else '🔴' }} {{ s.direction }}</span>
   </div>
   <table class="w-full text-sm">
-    <tr><td class="text-slate-500 py-0.5">Entry</td><td class="text-right font-mono font-semibold">{{ s.entry if s.entry else '—' }}</td></tr>
-    <tr><td class="text-slate-500 py-0.5">SL</td><td class="text-right font-mono text-rose-400">{{ s.sl if s.sl else '—' }}</td></tr>
-    <tr><td class="text-slate-500 py-0.5">TP1</td><td class="text-right font-mono text-emerald-400">{{ s.tp1 if s.tp1 else '—' }}</td></tr>
-    {% if s.tp2 %}<tr><td class="text-slate-500 py-0.5">TP2</td><td class="text-right font-mono text-emerald-400">{{ s.tp2 }}</td></tr>{% endif %}
-    <tr><td class="text-slate-500 py-0.5">R:R</td><td class="text-right">{{ '1 : ' ~ ((reward / risk) | round(2)) if risk and reward and risk > 0 else (s.rr if s.rr else '—') }}</td></tr>
+    <tr><td class="text-slate-500 py-0.5">Entry</td><td class="text-right font-mono font-semibold">{{ s.entry | px(s.symbol) if s.entry else '—' }}</td></tr>
+    <tr><td class="text-slate-500 py-0.5">SL</td><td class="text-right font-mono text-rose-400">{{ s.sl | px(s.symbol) if s.sl else '—' }}</td></tr>
+    <tr><td class="text-slate-500 py-0.5">TP1</td><td class="text-right font-mono text-emerald-400">{{ s.tp1 | px(s.symbol) if s.tp1 else '—' }}</td></tr>
+    {% if s.tp2 %}<tr><td class="text-slate-500 py-0.5">TP2</td><td class="text-right font-mono text-emerald-400">{{ s.tp2 | px(s.symbol) }}</td></tr>{% endif %}
+    <tr><td class="text-slate-500 py-0.5">R:R</td><td class="text-right">{{ '1 : ' ~ plan_rrs[s.id] if plan_rrs[s.id] else '—' }}</td></tr>
   </table>
   <div class="flex items-center justify-between mt-3 text-xs">
     <div class="flex gap-2 items-center">

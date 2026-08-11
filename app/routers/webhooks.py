@@ -349,7 +349,13 @@ async def brain_news(request: Request, db: Session = Depends(get_db),
                      x_brain_secret: str | None = Header(None)):
     _check_secret(x_brain_secret)
     payload = await request.json()
-    items = payload if isinstance(payload, list) else [payload]
+    # Accept all sender shapes: bare list, single event, or {"events": [...]}
+    # envelope — an event silently dropped is a Freshness Law violation
+    # (missing news pretending to be low risk).
+    if isinstance(payload, dict) and isinstance(payload.get("events"), list):
+        items = payload["events"]
+    else:
+        items = payload if isinstance(payload, list) else [payload]
     stored = 0
     for item in items:
         title = str(item.get("title", ""))
@@ -365,11 +371,22 @@ async def brain_news(request: Request, db: Session = Depends(get_db),
         exists = db.query(EconomicEvent).filter_by(title=title, event_time=event_time).first()
         if exists:
             continue
+        currency = str(item.get("currency", "USD"))
+        affected = item.get("affected_symbols") or []
+        if affected:
+            mapping_note = "from feed"
+        else:
+            # P0.1: feed didn't say which markets — derive from fixed rules
+            # and record the rule, so the mapping is auditable, not guessed.
+            from app.services.news_map import map_event
+
+            affected, mapping_note = map_event(currency, title)
         db.add(EconomicEvent(
             title=title,
             impact=str(item.get("impact", "medium")),
-            currency=str(item.get("currency", "USD")),
-            affected_symbols=item.get("affected_symbols", []),
+            currency=currency,
+            affected_symbols=affected,
+            mapping_note=mapping_note,
             event_time=event_time,
         ))
         stored += 1

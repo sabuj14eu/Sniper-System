@@ -1,5 +1,48 @@
 # Changelog
 
+## 2.4 — P0 hardening: precision truth, SESSION CALL, auditable news mapping
+
+"Extend and harden what is already working" — no architecture change.
+- **P0.3 Symbol-aware display precision** (app/services/precision.py):
+  ONE decimals table for the whole platform (GOLD 2, SILVER 3, EURUSD 5,
+  USDJPY 3, indices 1, BTC 1, ETH 2 …) exposed as the `px` Jinja filter
+  and as `px_round` for phrased text. Applied on Planner, AI Trading
+  Command, Trading and Session Command. Kills the level-collapse bug:
+  Session Command previously magnitude-rounded FX to 2dp, so EURUSD
+  1.1043 and 1.1028 both displayed "1.10". Presentation only — raw
+  stored values untouched. Tests prove distinct levels never collapse
+  and strings paste cleanly into MT5 (no thousands separators).
+- **📌 SESSION CALL card** on /planner and /ai-trading: the one-glance
+  call (symbol, order type, entry ❌SL ✅TP, R:R, grade, "best of N
+  assets scanned", why-line). Rendered ONLY from the #1 READY plan —
+  a confirmed brain entry that survived every gate (THE BIG RULE). No
+  READY plan ⇒ the card says WAIT out loud; it never invents a level.
+- **P0.1 Deterministic news→asset mapping** (app/services/news_map.py):
+  fixed currency + title-keyword rules with a recorded reason
+  ("currency EUR → EURUSD", "no rule matched — verify manually").
+  Applied at /webhooks/brain/news ingest when the feed omits
+  affected_symbols; feed-provided lists are marked "from feed". The
+  reason is visible on the Session Command event clock (hover the
+  symbols column). Ingest now also accepts the {"events": [...]}
+  envelope shape — previously such events were silently dropped, which
+  violated the Freshness Law (missing news pretending to be low risk).
+- **P0.2 No UI-side recalculation**: brain-plan R:R on /trading was
+  computed inside the Jinja template; now computed once server-side
+  (single calc engine → template only displays).
+- **P0.4 Transition tests**: UK DST-change weekend (Fri GMT pre-open
+  08:00 UTC vs Mon BST open 07:00 UTC, Sunday CLOSED), Tokyo no-DST
+  invariant, holiday events flag thin liquidity on an ACTIVE market
+  (a note — never a fake CLOSED state, never stale data).
+- Tests: 109 passing (7 new in tests/test_hardening_v24.py).
+
+MIGRATION (Postgres prod):
+```sql
+ALTER TABLE economic_events ADD COLUMN IF NOT EXISTS mapping_note VARCHAR(255);
+```
+(SQLite dev/test: auto-created via init_db on fresh DBs; for an existing
+dev DB run the same ALTER without IF NOT EXISTS.)
+
+
 ## 2.3 — Live calendar era: exchange clock, Session Analysis, Decision Funnel
 
 The bot box now posts the ForexFactory calendar hourly to

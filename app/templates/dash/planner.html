@@ -11,6 +11,8 @@
   <div class="text-xs text-slate-500">plans recalculate live from stored truth · refreshes every 2 min</div>
 </div>
 
+{% include "dash/_session_call.html" %}
+
 {% if best %}
 <h3 class="font-semibold text-white mb-2">🥇 Best setup{{ 's' if best | length > 1 }} <span class="text-xs text-slate-500 font-normal">(max 3 — you need the best 1–2 pending orders, not 50 signals)</span></h3>
 <div class="grid md:grid-cols-3 gap-4 mb-6">
@@ -21,10 +23,10 @@
     <span class="font-bold {{ 'text-emerald-400' if 'BUY' in p.order_type else 'text-rose-400' }}">{{ p.order_type }}</span>
   </div>
   <table class="w-full text-sm">
-    <tr><td class="text-slate-500 py-0.5">Entry</td><td class="text-right font-mono font-semibold">{{ p.entry }}</td></tr>
-    <tr><td class="text-slate-500 py-0.5">SL</td><td class="text-right font-mono text-rose-400">{{ p.sl }}</td></tr>
-    <tr><td class="text-slate-500 py-0.5">TP1</td><td class="text-right font-mono text-emerald-400">{{ p.tp1 }}</td></tr>
-    {% if p.tp2 %}<tr><td class="text-slate-500 py-0.5">TP2</td><td class="text-right font-mono text-emerald-400">{{ p.tp2 }}</td></tr>{% endif %}
+    <tr><td class="text-slate-500 py-0.5">Entry</td><td class="text-right font-mono font-semibold">{{ p.entry | px(p.symbol) }}</td></tr>
+    <tr><td class="text-slate-500 py-0.5">SL</td><td class="text-right font-mono text-rose-400">{{ p.sl | px(p.symbol) }}</td></tr>
+    <tr><td class="text-slate-500 py-0.5">TP1</td><td class="text-right font-mono text-emerald-400">{{ p.tp1 | px(p.symbol) }}</td></tr>
+    {% if p.tp2 %}<tr><td class="text-slate-500 py-0.5">TP2</td><td class="text-right font-mono text-emerald-400">{{ p.tp2 | px(p.symbol) }}</td></tr>{% endif %}
     <tr><td class="text-slate-500 py-0.5">R:R</td><td class="text-right">1:{{ p.rr1 }}{{ ' / 1:' ~ p.rr2 if p.rr2 }}</td></tr>
     {% if p.distance_atr is not none %}<tr><td class="text-slate-500 py-0.5">Distance</td><td class="text-right">{{ p.distance_atr }} ATR</td></tr>{% endif %}
   </table>
@@ -53,9 +55,9 @@
 <tr>
   <td class="font-bold">{{ p.symbol }}</td>
   <td class="font-semibold {{ 'text-emerald-400' if p.order_type is defined and 'BUY' in p.order_type else 'text-rose-400' if p.order_type is defined else 'text-slate-500' }}">{{ p.order_type if p.order_type is defined else '—' }}</td>
-  <td class="font-mono">{{ p.entry if p.entry is defined else '—' }}</td>
-  <td class="font-mono text-rose-400">{{ p.sl if p.sl is defined else '—' }}</td>
-  <td class="font-mono text-emerald-400">{{ p.tp1 if p.tp1 is defined else '—' }}</td>
+  <td class="font-mono">{{ p.entry | px(p.symbol) if p.entry is defined else '—' }}</td>
+  <td class="font-mono text-rose-400">{{ p.sl | px(p.symbol) if p.sl is defined else '—' }}</td>
+  <td class="font-mono text-emerald-400">{{ p.tp1 | px(p.symbol) if p.tp1 is defined else '—' }}</td>
   <td>{{ '1:' ~ p.rr1 if p.rr1 is defined and p.rr1 else '—' }}</td>
   <td><span class="font-semibold {{ 'text-emerald-400' if p.color == 'green' else 'text-amber-400' if p.color == 'yellow' else 'text-rose-400' }}">{{ '🟢' if p.color == 'green' else '🟡' if p.color == 'yellow' else '🔴' }} {{ p.status }}</span></td>
   <td class="text-xs text-slate-400 max-w-sm">{{ p.reason }}{% if p.conflicts %} <span class="text-amber-400">⚠</span>{% endif %}

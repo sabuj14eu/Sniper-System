@@ -1,0 +1,27 @@
+{# 📌 SESSION CALL — one glance, one decision. Rendered ONLY from the top
+   READY plan (confirmed brain entry, THE BIG RULE) — never an invented
+   level. When nothing is READY the honest call is WAIT, said out loud. #}
+{% if call.status == 'CALL' %}{% set p = call.p %}
+<div class="bg-slate-900 border-2 border-emerald-600/70 rounded-xl p-5 mb-6">
+  <div class="flex flex-wrap items-center gap-x-4 gap-y-2">
+    <span class="font-bold text-white tracking-wide">📌 SESSION CALL · {{ call.session }}</span>
+    <span class="font-bold text-lg {{ 'text-emerald-400' if 'BUY' in p.order_type else 'text-rose-400' }}">
+      {{ p.symbol }} {{ p.order_type }} <span class="font-mono">{{ p.entry | px(p.symbol) }}</span></span>
+    <span class="font-mono text-sm text-rose-400">❌ SL {{ p.sl | px(p.symbol) }}</span>
+    <span class="font-mono text-sm text-emerald-400">✅ TP {{ p.tp1 | px(p.symbol) }}</span>
+    {% if p.rr1 %}<span class="text-sm text-slate-300">R:R 1:{{ p.rr1 }}</span>{% endif %}
+    {% if p.grade %}<span class="text-xs bg-slate-800 rounded px-2 py-0.5 text-sky-300">{{ p.grade }}</span>{% endif %}
+  </div>
+  <div class="text-xs text-slate-400 mt-2">
+    best of {{ call.scanned }} assets scanned · {{ p.why | join(' · ') }}
+    {% if p.distance_atr is not none %} · entry {{ p.distance_atr }} ATR from last close{% endif %}
+  </div>
+  <div class="text-xs text-slate-600 mt-1">{{ p.reason }} · {{ p.lifecycle }} — you review, you place. The platform never executes.</div>
+</div>
+{% else %}
+<div class="bg-slate-900 border border-slate-800 rounded-xl p-4 mb-6 text-sm">
+  <b class="text-white">📌 SESSION CALL · {{ call.session }}:</b>
+  <b class="text-amber-400">WAIT</b>
+  <span class="text-slate-500">— {{ call.scanned }} assets scanned, no confirmed brain plan is READY right now. No call is a call; nothing here is ever invented to fill this box.</span>
+</div>
+{% endif %}

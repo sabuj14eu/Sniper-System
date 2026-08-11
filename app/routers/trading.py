@@ -133,8 +133,18 @@ def trading_live(request: Request, account: int = 0,
     plans = (db.query(Signal).filter(Signal.created_at >= cutoff)
              .order_by(Signal.created_at.desc()).limit(8).all())
 
+    # P0.2 provenance rule: every displayed number comes from ONE server-side
+    # calc — templates never re-derive. R:R per plan computed here only.
+    def plan_rr(s):
+        try:
+            risk = abs(s.entry - s.sl)
+            return round(abs(s.tp1 - s.entry) / risk, 2) if risk > 0 else s.rr
+        except TypeError:
+            return s.rr
+    plan_rrs = {s.id: plan_rr(s) for s in plans}
+
     return templates.TemplateResponse(request, "dash/trading_live.html", {
         "user": user, "active": "trading", "accounts": accounts, "acc": acc,
         "pending": pending, "open_pos": open_pos, "plans": plans, "rr": rr,
-        "now": utcnow(),
+        "plan_rrs": plan_rrs, "now": utcnow(),
     })

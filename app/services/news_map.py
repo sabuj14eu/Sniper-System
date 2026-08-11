@@ -1,0 +1,59 @@
+"""Deterministic news→asset mapping — P0.1 (v2.4).
+
+When the calendar feed does not say which markets an event touches, the
+platform derives it from FIXED rules — currency first, then title
+keywords — and records WHY as a mapping note. Rules are data, not model
+guesses: the same event always maps to the same symbols, and the reason
+is visible wherever the event is shown.
+
+Freshness Law corollary: an event whose currency/keywords match nothing
+maps to NO symbols with reason "no rule matched" — it never silently
+attaches to every market, and never disappears.
+"""
+from __future__ import annotations
+
+# Currency → canonical platform symbols. USD events touch every USD-quoted
+# market we track (all 8 core markets are USD-quoted) — that is the honest
+# deterministic rule, not an exaggeration: a Fed decision moves gold,
+# indices, USD pairs and crypto.
+CURRENCY_SYMBOLS: dict[str, list[str]] = {
+    "USD": ["GOLD", "SILVER", "US100", "US30", "EURUSD", "USDJPY", "BTC", "ETH"],
+    "EUR": ["EURUSD"],
+    "JPY": ["USDJPY"],
+    "GBP": ["GBPUSD"],
+    "AUD": ["AUDUSD"],
+    "CAD": ["USDCAD"],
+    "CHF": ["USDCHF"],
+    "NZD": ["NZDUSD"],
+    "CNY": ["GOLD", "US100", "US30"],   # China data moves risk + metals
+}
+
+# Title keywords add symbols on top of the currency rule (checked on the
+# lowercase title). Order matters only for the note; the sets union.
+TITLE_KEYWORDS: list[tuple[str, list[str]]] = [
+    ("gold", ["GOLD"]),
+    ("oil", ["OIL"]), ("crude", ["OIL"]), ("opec", ["OIL"]),
+    ("bitcoin", ["BTC", "ETH"]), ("crypto", ["BTC", "ETH"]),
+    ("natural gas", []),  # tracked keyword, no platform market — stays empty
+]
+
+
+def map_event(currency: str | None, title: str | None) -> tuple[list[str], str]:
+    """(symbols, reason) for one calendar event. Pure function of its
+    inputs — same event, same answer, forever auditable."""
+    cur = (currency or "").upper().strip()
+    low = (title or "").lower()
+    symbols: list[str] = []
+    reasons: list[str] = []
+    if cur in CURRENCY_SYMBOLS:
+        symbols.extend(CURRENCY_SYMBOLS[cur])
+        reasons.append(f"currency {cur} → {'all USD-quoted markets' if cur == 'USD' else ', '.join(CURRENCY_SYMBOLS[cur])}")
+    for kw, syms in TITLE_KEYWORDS:
+        if kw in low and syms:
+            add = [s for s in syms if s not in symbols]
+            if add:
+                symbols.extend(add)
+                reasons.append(f"title '{kw}' → {', '.join(add)}")
+    if not symbols:
+        return [], f"no rule matched (currency={cur or '?'}) — verify manually"
+    return symbols, "; ".join(reasons)

@@ -144,6 +144,17 @@ def build_plan(db: Session, symbol: str, now: datetime) -> dict:
     return plan
 
 
+def build_session_call(plans: list[dict], ready: list[dict], session: str) -> dict:
+    """📌 SESSION CALL — the one-glance card (the message that keeps you
+    from buying the top). Strictly the #1 READY plan: a confirmed brain
+    entry that survived every gate, labelled best-of-N so selection is
+    disclosed. No READY plan ⇒ the call is WAIT — never invented."""
+    if ready:
+        return {"status": "CALL", "p": ready[0], "scanned": len(plans),
+                "session": session}
+    return {"status": "WAIT", "scanned": len(plans), "session": session}
+
+
 @router.get("/planner")
 def planner(request: Request, db: Session = Depends(get_db),
             user: User = Depends(current_user)):
@@ -158,6 +169,7 @@ def planner(request: Request, db: Session = Depends(get_db),
     return templates.TemplateResponse(request, "dash/planner.html", {
         "user": user, "active": "planner", "plans": plans, "ready": ready,
         "best": ready[:3], "session": current_session(now),
+        "call": build_session_call(plans, ready, current_session(now)),
         "next_session": nxt, "next_min": nxt_min, "accounts": accounts, "now": now,
     })
 
@@ -242,6 +254,7 @@ def ai_trading(request: Request, account: int = 0, db: Session = Depends(get_db)
     return templates.TemplateResponse(request, "dash/ai_trading.html", {
         "user": user, "active": "ai_trading", "accounts": accounts, "acc": acc,
         "plans": plans, "best": ready[:3], "open_pos": open_pos, "pending": pending,
+        "call": build_session_call(plans, ready, current_session(now)),
         "alerts": alerts, "session": current_session(now), "next_session": nxt,
         "next_min": nxt_min, "fresh": fresh, "total_symbols": len(plans),
         "v18_age_h": h_age(last_sig), "v7_age_h": h_age(last_v7), "now": now,
