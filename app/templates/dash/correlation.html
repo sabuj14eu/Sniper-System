@@ -1,0 +1,48 @@
+{% extends "dash/_base.html" %}
+{% block content %}
+<h1 class="text-2xl font-bold text-white mb-1">🔗 Cross-Asset Correlation</h1>
+<p class="text-sm text-slate-500 mb-4">Rolling correlation of 15m returns computed from stored closed candles. Research context only — <b>correlation ≠ causation</b>, and nothing here creates or modifies a trade. Cells need ≥30 overlapping bars; thinner data shows "—" (missing data proves nothing).</p>
+
+{% if missing %}
+<div class="bg-slate-900 border border-amber-700/40 rounded-xl p-3 mb-4 text-xs text-amber-400">⚠ No/insufficient candle history stored for: {{ missing | join(', ') }} — excluded, not assumed.</div>
+{% endif %}
+
+{% for label, mat in matrices.items() %}
+<h3 class="font-semibold text-white mb-2 mt-4">{{ label }} lookback</h3>
+<div class="bg-slate-900 border border-slate-800 rounded-xl overflow-x-auto">
+<table class="data w-full">
+<tr><th></th>{% for s in tracked %}<th>{{ s }}</th>{% endfor %}</tr>
+{% for a in tracked %}
+<tr><td class="font-bold">{{ a }}</td>
+  {% for b in tracked %}
+  {% if a == b %}<td class="text-slate-700">1.0</td>
+  {% else %}{% set c = mat.get((a, b)) or mat.get((b, a)) %}
+  <td class="{{ 'text-emerald-400' if c is not none and c > 0.6 else 'text-rose-400' if c is not none and c < -0.6 else 'text-slate-300' }}"
+      title="n={{ samples.get((label, a, b)) or samples.get((label, b, a)) or '—' }} overlapping bars">
+    {{ c if c is not none else '—' }}</td>
+  {% endif %}
+  {% endfor %}
+</tr>
+{% endfor %}
+</table>
+</div>
+{% endfor %}
+
+<h3 class="font-semibold text-white mb-2 mt-6">📉 Regime shifts <span class="text-xs text-slate-500 font-normal">(5d correlation vs its 20d norm — biggest movers)</span></h3>
+<div class="bg-slate-900 border border-slate-800 rounded-xl overflow-x-auto">
+<table class="data w-full">
+<tr><th>Pair</th><th>20d corr</th><th>5d corr</th><th>Shift</th><th>n (5d/20d)</th></tr>
+{% for m in moves %}
+<tr>
+  <td class="font-semibold">{{ m.pair[0] }} / {{ m.pair[1] }}</td>
+  <td>{{ m.c20 }}</td><td>{{ m.c5 }}</td>
+  <td class="{{ 'text-amber-400' if m.shift | abs >= 0.4 else 'text-slate-300' }}">{{ '%+.2f' % m.shift }}</td>
+  <td class="text-xs text-slate-500">{{ m.n5 }}/{{ m.n20 }}</td>
+</tr>
+{% else %}
+<tr><td colspan="5" class="text-center text-slate-500 py-6">Not enough overlapping history yet to measure shifts.</td></tr>
+{% endfor %}
+</table>
+</div>
+<p class="text-xs text-slate-600 mt-3">A correlation shift is a question ("what changed?"), never an instruction. Lookbacks, sample sizes and freshness are shown so the number can be audited.</p>
+{% endblock %}

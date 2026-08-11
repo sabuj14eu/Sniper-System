@@ -1,5 +1,63 @@
 # Changelog
 
+## 2.6 — P2 Research Intelligence + blind AI Session Call experiment
+
+The controlled learning system: every Bot decision, every AI decision and
+every outcome becomes recorded evidence. NO LIVE EXECUTION CHANGE — the
+platform still never trades, and the AI can never execute, gate, override
+freshness, or create a READY plan.
+- **Signal fingerprints** (services/fingerprint.py, item 8): the bot's new
+  `pine_signal_id` (append-only payload field) is the join key for the two
+  arms — BSv18 analysis + BSv7 mechanical are PAIRED posts, not
+  duplicates. Asset page now renders them as one two-lane row with a
+  deterministic 16-hex content fingerprint per decision.
+- **Unified FreshnessStatus** (services/freshness.py, item 10): one
+  vocabulary — LIVE / STALE / UNKNOWN / INVALID — over the SAME thresholds
+  the gates already enforce (no second truth system). Every AI request
+  receives these states explicitly; STALE can never be read as neutral.
+- **🎓 /grades** (item 9): does A+ > A > B hold? Decided-signal WR with
+  Wilson CIs + full stats from linked closed trades per grade; separation
+  claimed ONLY on non-overlapping CIs; honest "ladder does NOT hold" and
+  INSUFFICIENT states. Never manually calibrated.
+- **🧪 /research-test — AI Comparison Lab** (item 12, the core):
+  - Blind protocol: Snapshot A (verified market context, NO bot fields)
+    → AI Session Call produced from A alone → Snapshot B (production bot
+    call) recorded beside it. Stored in the new `decision_records` table,
+    IMMUTABLE (tests enforce byte-identical snapshots after evaluation).
+  - The AI picks entry/SL/TP **by name from allowed_levels** — it is
+    structurally unable to invent a price; an unknown level name or a
+    trade on non-LIVE candles is platform-forced to WAIT and recorded as
+    a violation.
+  - Grounding checker: every AI fact must trace to a context key with a
+    matching value — GROUNDED / UNSUPPORTED / FABRICATED per claim,
+    loose-number scan of the rationale, grounding % per decision.
+  - Outcomes: fixed rules (24h horizon, pending-order trigger,
+    conservative same-bar SL-first, R units) applied identically to both
+    lanes; PENDING until the horizon passes; no retrospective editing.
+  - Head-to-head: WR+CI, PF, expectancy, net R, max DD, agreement/
+    disagreement quadrants — and NO winner declared under 100 comparable
+    decisions ("EARLY EVIDENCE" phase labels).
+- **🧠 /analyst** (item 11): research-only AI page over the verified
+  evidence bundle (session edges, event impact, experiment count),
+  bundle shown verbatim, AI narrative grounding-checked, honest NOT
+  CONFIGURED state without an API key. (Path is /analyst because
+  /research is the existing artifacts page.)
+- **🔗 /correlation** (item 13): rolling 5d/20d correlation matrices of
+  15m returns + biggest 5d-vs-20d regime shifts; every cell carries n,
+  ≥30 overlapping bars required, missing symbols excluded not assumed;
+  research-only, correlation ≠ causation stated on-page.
+- Config: BB_AI_API_KEY / BB_AI_MODEL / BB_AI_PROMPT_VERSION. Without a
+  key the AI lanes are inert and honest; the bot side never notices AI
+  failures (isolated lane, tested).
+- Tests: 127 passing (9 new in tests/test_p2_ai_lab.py covering the
+  spec's required list: blindness, stale/unknown preservation, invented
+  price rejection, grounding detection, immutability, fixed outcome
+  rules, no-tiny-sample winner, fingerprint pairing, freshness states).
+
+MIGRATION: new table `decision_records` is created automatically by
+init_db on startup (Postgres + SQLite). No ALTERs needed.
+
+
 ## 2.5 — P1 Intelligence: Playbook, Transitions, Performance Matrix, Event Impact
 
 Built ON TOP of the validated truth layer (candles → freshness gates →

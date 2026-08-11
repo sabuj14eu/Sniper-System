@@ -1,0 +1,108 @@
+{% extends "dash/_base.html" %}
+{% from "_macros.html" import badge %}
+{% block content %}
+<h1 class="text-2xl font-bold text-white mb-1">🧪 AI Comparison Lab</h1>
+<p class="text-sm text-slate-500 mb-4">Blind experiment: for one verified market snapshot, the production Bot Session Call and an independent AI Session Call are recorded side-by-side. The AI sees <b>Snapshot A (market context) only</b> — never the Bot's decision. Both records are immutable; outcomes come later from fixed rules over stored candles. Paper research only — nothing here executes.</p>
+
+<div class="bg-slate-900 border border-slate-800 rounded-xl p-4 mb-6 flex flex-wrap items-center gap-4 text-sm">
+  <form method="post" action="/research-test/run" class="flex items-center gap-2">
+    <select name="symbol" class="bg-slate-800 border border-slate-700 rounded-lg px-3 py-1.5">
+      {% for s in symbols %}<option value="{{ s }}">{{ s }}</option>{% endfor %}
+    </select>
+    <button class="bg-brand-dark hover:bg-brand rounded-lg px-4 py-1.5 text-white text-sm">▶ Run blind round</button>
+  </form>
+  {% if not ai_configured %}
+  <span class="text-amber-400 text-xs">⚠ AI lane NOT CONFIGURED (set BB_AI_API_KEY) — rounds still record the Bot lane + context, AI lane stays honest-empty.</span>
+  {% endif %}
+  <span class="text-xs text-slate-500">{{ h2h.n_evaluated }} evaluated · {{ h2h.n_pending }} pending outcome (24h fixed horizon)</span>
+</div>
+
+<div class="bg-slate-900 border {{ 'border-emerald-700/50' if h2h.comparable else 'border-amber-700/50' }} rounded-xl p-5 mb-6">
+  <div class="flex items-center justify-between mb-3">
+    <h3 class="font-semibold text-white">🏆 Head-to-head</h3>
+    <span class="text-xs {{ 'text-emerald-400' if h2h.comparable else 'text-amber-400' }}">{{ h2h.phase }}</span>
+  </div>
+  <div class="overflow-x-auto"><table class="data w-full max-w-2xl">
+  <tr><th>Metric</th><th>🤖 Bot</th><th>🧠 AI</th></tr>
+  {% for label, key in [('Decisions','decisions'),('Traded','traded'),('WAITs','waits'),('No-fill','no_fill'),
+                        ('Wins','wins'),('Losses','losses'),('Win rate','wr'),('PF','pf'),
+                        ('Expectancy (R)','expectancy_r'),('Net R','net_r'),('Max DD (R)','max_dd_r')] %}
+  <tr><td class="text-slate-400">{{ label }}</td>
+    <td>{{ h2h.bot[key] if h2h.bot[key] is not none else '—' }}{{ '%' if key == 'wr' and h2h.bot[key] is not none }}</td>
+    <td>{{ h2h.ai[key] if h2h.ai[key] is not none else '—' }}{{ '%' if key == 'wr' and h2h.ai[key] is not none }}</td></tr>
+  {% endfor %}
+  <tr><td class="text-slate-400">95% CI (WR)</td>
+    <td class="text-xs">{{ h2h.bot.wr_ci[0] ~ '–' ~ h2h.bot.wr_ci[1] ~ '%' if h2h.bot.wr_ci else '—' }}</td>
+    <td class="text-xs">{{ h2h.ai.wr_ci[0] ~ '–' ~ h2h.ai.wr_ci[1] ~ '%' if h2h.ai.wr_ci else '—' }}</td></tr>
+  <tr><td class="text-slate-400">Sample</td>
+    <td class="text-xs {{ 'text-amber-400' if h2h.bot.verdict }}">n={{ h2h.bot.traded }} {{ h2h.bot.verdict }}</td>
+    <td class="text-xs {{ 'text-amber-400' if h2h.ai.verdict }}">n={{ h2h.ai.traded }} {{ h2h.ai.verdict }}</td></tr>
+  </table></div>
+  <div class="grid md:grid-cols-2 gap-4 mt-4 text-xs">
+    <div>
+      <div class="text-slate-500 uppercase mb-1">Agreement</div>
+      <div>direction agreement {{ h2h.agree_dir }} · WAIT agreement {{ h2h.agree_wait }} · disagreement {{ h2h.disagree }}</div>
+    </div>
+    <div>
+      <div class="text-slate-500 uppercase mb-1">Decision outcomes</div>
+      <div>both right {{ h2h.quad.both_right }} · both wrong {{ h2h.quad.both_wrong }}
+        · Bot right/AI wrong {{ h2h.quad.bot_right_ai_wrong }} · AI right/Bot wrong {{ h2h.quad.ai_right_bot_wrong }}</div>
+      <div>Bot traded / AI WAIT {{ h2h.quad.bot_traded_ai_wait }} · AI traded / Bot WAIT {{ h2h.quad.ai_traded_bot_wait }}</div>
+    </div>
+  </div>
+  {% if not h2h.comparable %}
+  <p class="text-xs text-amber-400 mt-3">⚠ No winner is declared below {{ min_n }} comparable decisions — the UI will not convert a small sample into a verdict. Keep recording.</p>
+  {% endif %}
+</div>
+
+<h3 class="font-semibold text-white mb-2">Recorded rounds <span class="text-xs text-slate-500 font-normal">(immutable — snapshots never rewritten)</span></h3>
+{% for r in records %}
+<div class="bg-slate-900 border border-slate-800 rounded-xl p-4 mb-3">
+  <div class="flex flex-wrap items-center gap-3 text-xs text-slate-500 mb-2">
+    <b class="text-white text-sm">{{ r.symbol }}</b> · {{ r.session }} · {{ r.created_at.strftime('%m-%d %H:%M') }} UTC
+    · ctx <span class="font-mono">{{ r.context_fingerprint[:8] }}</span>
+    {% if r.ai_model %}· {{ r.ai_model }} / {{ r.ai_prompt_version }}{% endif %}
+  </div>
+  <div class="grid md:grid-cols-2 gap-4">
+    <div class="border border-slate-800 rounded-lg p-3">
+      <div class="text-xs font-semibold text-white mb-1">🤖 BROTHER BOT — SESSION CALL</div>
+      {% set b = r.bot_call %}
+      <div class="text-sm {{ 'text-emerald-400' if b.direction == 'BUY' else 'text-rose-400' if b.direction == 'SELL' else 'text-amber-400' }}">
+        {{ b.order_type or b.direction or 'WAIT' }}
+        {% if b.entry %}<span class="font-mono">{{ b.entry | px(r.symbol) }}</span>
+        · SL {{ b.sl | px(r.symbol) }} · TP1 {{ b.tp1 | px(r.symbol) }}{% if b.rr1 %} · R:R 1:{{ b.rr1 }}{% endif %}{% endif %}
+      </div>
+      <div class="text-xs text-slate-500 mt-1">{{ b.status }} · {{ b.reason }}{% if b.grade %} · grade {{ b.grade }}{% endif %}</div>
+      <div class="text-xs mt-1">outcome: <b class="{{ 'text-emerald-400' if r.bot_outcome == 'TP1' else 'text-rose-400' if r.bot_outcome == 'SL' else 'text-slate-400' }}">{{ r.bot_outcome }}</b>{% if r.bot_r is not none %} · {{ '%+.2f' % r.bot_r }}R{% endif %}</div>
+    </div>
+    <div class="border border-slate-800 rounded-lg p-3">
+      <div class="text-xs font-semibold text-white mb-1">🧠 AI SESSION CALL — BLIND</div>
+      {% set a = r.ai_call %}
+      {% if a.status == 'OK' %}
+      <div class="text-sm {{ 'text-emerald-400' if a.decision == 'BUY' else 'text-rose-400' if a.decision == 'SELL' else 'text-amber-400' }}">
+        {{ a.decision }}
+        {% if a.entry %}<span class="font-mono">{{ a.entry | px(r.symbol) }}</span>
+        · SL {{ a.sl | px(r.symbol) }} · TP1 {{ a.tp1 | px(r.symbol) }}{% endif %}
+        {% if a.confidence_pct is not none %}<span class="text-xs text-slate-500">· conf {{ a.confidence_pct }}%</span>{% endif %}
+      </div>
+      <div class="text-xs text-slate-500 mt-1">{{ a.rationale }}</div>
+      {% if a.level_violation %}<div class="text-xs text-rose-400 mt-1">❌ invented level rejected → WAIT enforced</div>{% endif %}
+      {% if a.freshness_override %}<div class="text-xs text-amber-400 mt-1">⚠ {{ a.freshness_override }}</div>{% endif %}
+      {% set g = r.grounding %}
+      {% if g.checked %}
+      <div class="text-xs mt-1 {{ 'text-emerald-400' if g.verdict == 'GROUNDED' else 'text-rose-400' if g.verdict == 'FAILED' else 'text-amber-400' }}">
+        grounding: {{ g.verdict }}{% if g.pct is not none %} {{ g.pct }}%{% endif %}
+        ({{ g.supported }}/{{ g.claims }} supported{% if g.fabricated %}, {{ g.fabricated }} fabricated{% endif %}{% if g.loose_numbers %}, {{ g.loose_numbers }} unverified numbers{% endif %})</div>
+      {% endif %}
+      {% else %}
+      <div class="text-sm text-slate-500">{{ a.status }}{{ ' — ' ~ (a.note or a.error) if a.note or a.error }}</div>
+      {% endif %}
+      <div class="text-xs mt-1">outcome: <b class="{{ 'text-emerald-400' if r.ai_outcome == 'TP1' else 'text-rose-400' if r.ai_outcome == 'SL' else 'text-slate-400' }}">{{ r.ai_outcome }}</b>{% if r.ai_r is not none %} · {{ '%+.2f' % r.ai_r }}R{% endif %}</div>
+    </div>
+  </div>
+</div>
+{% else %}
+<div class="bg-slate-900 border border-dashed border-slate-700 rounded-xl p-8 text-center text-slate-500">No rounds recorded yet — run the first blind round above. Every round becomes permanent evidence.</div>
+{% endfor %}
+<p class="text-xs text-slate-600 mt-3">Fair-comparison rules (fixed): same snapshot, same 24h horizon, pending-order trigger semantics, same-bar ambiguity resolves to SL, R units, no retrospective editing. If Bot says BUY LIMIT and AI says WAIT, both stand exactly as recorded — forever.</p>
+{% endblock %}

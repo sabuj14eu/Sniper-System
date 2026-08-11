@@ -1,0 +1,31 @@
+{% extends "dash/_base.html" %}
+{% from "_macros.html" import badge %}
+{% block content %}
+<h1 class="text-2xl font-bold text-white mb-1">🎓 Grade Calibration</h1>
+<p class="text-sm text-slate-500 mb-4">Does A+ &gt; A &gt; B actually hold in realized performance? Evidence only: decided signal outcomes + closed trades linked to graded signals. Separation is claimed ONLY when 95% confidence intervals do not overlap — calibration is never forced by hand.</p>
+
+<div class="bg-slate-900 border border-slate-800 rounded-xl p-4 mb-4 text-sm">
+  <span class="text-slate-500">Current verdict:</span>
+  <b class="{{ 'text-amber-400' if 'INSUFFICIENT' in verdict or '⚠' in verdict or 'indistinguishable' in verdict else 'text-emerald-400' }}">{{ verdict }}</b>
+</div>
+
+<div class="bg-slate-900 border border-slate-800 rounded-xl overflow-x-auto">
+<table class="data w-full">
+<tr><th>Grade</th><th>Signals</th><th>Decided</th><th>Signal WR</th><th>95% CI</th><th>Evidence</th><th>Linked closed trades (full stats)</th></tr>
+{% for r in rows %}
+<tr>
+  <td>{{ badge(r.grade, 'blue') }}</td>
+  <td>{{ r.signals }}</td>
+  <td>{{ r.decided }}</td>
+  <td>{{ (r.sig_wr ~ '%') if r.sig_wr is not none else '—' }}</td>
+  <td class="text-xs">{{ r.sig_ci[0] ~ '–' ~ r.sig_ci[1] ~ '%' if r.sig_ci else '—' }}</td>
+  <td class="text-xs {{ 'text-amber-400' if r.sig_verdict else 'text-emerald-400' }}">{{ r.sig_verdict or 'OK' }}</td>
+  <td class="text-xs {{ 'text-amber-400' if r.tstats.verdict else 'text-slate-300' }}">{{ r.edge_line }}</td>
+</tr>
+{% else %}
+<tr><td colspan="7" class="text-center text-slate-500 py-8">No graded signals stored yet.</td></tr>
+{% endfor %}
+</table>
+</div>
+<p class="text-xs text-slate-600 mt-3">If A+ does not outperform A/B, this page says so — honestly. A grade ladder that evidence cannot separate is a research finding, not a failure to hide.</p>
+{% endblock %}

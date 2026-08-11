@@ -1,0 +1,29 @@
+{% extends "dash/_base.html" %}
+{% block content %}
+<h1 class="text-2xl font-bold text-white mb-1">🧠 AI Research Analyst</h1>
+<p class="text-sm text-slate-500 mb-4">Research-only. The AI reads the verified evidence bundle below and explains it — it can compare sessions, surface patterns and raise questions, but it can never add a fact, override a freshness state, or create a trade. Every claim it makes is grounding-checked against the bundle.</p>
+
+<div class="grid lg:grid-cols-2 gap-4">
+  <div class="bg-slate-900 border border-slate-800 rounded-xl p-5">
+    <h3 class="font-semibold text-white mb-2">📦 Verified evidence bundle <span class="text-xs text-slate-500 font-normal">(computed truth — the only AI input)</span></h3>
+    <pre class="text-xs text-slate-400 whitespace-pre-wrap overflow-x-auto max-h-[32rem]">{{ bundle_json }}</pre>
+  </div>
+  <div class="bg-slate-900 border border-slate-800 rounded-xl p-5">
+    <h3 class="font-semibold text-white mb-2">🧠 AI reading of the evidence</h3>
+    {% if not ai_configured %}
+    <p class="text-sm text-amber-400">⚠ AI lane NOT CONFIGURED — set BB_AI_API_KEY on the server to enable it. The verified bundle on the left is complete without it; the AI only ever adds phrasing, never facts.</p>
+    {% elif ai_summary %}
+    <p class="text-sm text-slate-300 whitespace-pre-line">{{ ai_summary }}</p>
+    {% if grounding and grounding.checked %}
+    <div class="text-xs mt-3 {{ 'text-emerald-400' if grounding.verdict == 'GROUNDED' else 'text-rose-400' if grounding.verdict == 'FAILED' else 'text-amber-400' }}">
+      Grounding: {{ grounding.verdict }}{% if grounding.pct is not none %} — {{ grounding.pct }}%{% endif %}
+      ({{ grounding.supported }}/{{ grounding.claims }} claims supported{% if grounding.fabricated %}, {{ grounding.fabricated }} FABRICATED{% endif %}{% if grounding.loose_numbers %}, {{ grounding.loose_numbers }} unverified numbers{% endif %})
+    </div>
+    {% endif %}
+    {% else %}
+    <p class="text-sm text-slate-500">AI lane returned nothing this load{% if grounding and grounding.note %} — {{ grounding.note }}{% endif %}. The verified bundle stands on its own.</p>
+    {% endif %}
+    <p class="text-xs text-slate-600 mt-4">Blind Bot-vs-AI experiment → <a href="/research-test" class="text-brand">AI Comparison Lab</a> · grade evidence → <a href="/grades" class="text-brand">Grade Calibration</a> · relationships → <a href="/correlation" class="text-brand">Correlation</a></p>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,465 @@
+"""P2 AI Research layer — blind Session Call experiment (v2.6).
+
+THE QUESTION this machinery answers with evidence, not belief:
+"Can AI improve Brother Bot's validated decision process?"
+
+Protocol (constitutional):
+- Snapshot A = verified market context only. Built from the SAME truth
+  layer as Session Command/Planner (gated snapshot, computed levels,
+  live calendar, unified FreshnessStatus). It contains NO bot decision.
+- Snapshot C = the AI's independent call, produced from A alone (blind).
+  The AI picks levels BY NAME from context's allowed_levels — it is
+  structurally unable to invent a price: names resolve to stored values
+  platform-side, and an unknown name is a grounding failure that forces
+  WAIT.
+- Snapshot B = the production Bot call at the same instant.
+- All three are stored IMMUTABLY in DecisionRecord. Outcomes fill in
+  later from fixed deterministic rules over stored closed candles —
+  identical horizon and assumptions for both lanes, no retrospective
+  editing, ever.
+- AI failure of any kind (no key, timeout, bad JSON) is isolated to the
+  AI lane; the bot lane and the rest of the platform never notice.
+
+NOTHING here executes, gates, or creates a plan. Paper research only.
+"""
+from __future__ import annotations
+
+import hashlib
+import json
+import re
+from datetime import timedelta
+
+from sqlalchemy.orm import Session
+
+from app.config import get_settings
+from app.models.trading import Candle, DecisionRecord, EconomicEvent
+from app.models.user import utcnow
+from app.services.market_time import aware, closed_only, current_session
+
+EVAL_HORIZON_H = 24          # fixed evaluation horizon, both lanes
+MIN_COMPARABLE_N = 100       # below this the UI must not declare a winner
+AI_TIMEOUT_S = 45
+
+
+# --------------------------------------------------- Snapshot A (context)
+
+def build_context(db: Session, symbol: str) -> dict:
+    """Verified market context — the ONLY thing the AI sees. Contains no
+    bot decision, entry, direction, grade or council field."""
+    from app.services import scanner
+    from app.services.freshness import bias_status, candle_status, news_status
+    from app.routers.session_center import build_session_view
+    from app.routers.workspace import news_risk
+
+    snap = scanner.build_snapshot(db, symbol, "15m")
+    view = build_session_view(db, symbol)
+    now = utcnow()
+    risk, next_ev = news_risk(db)
+    events = (db.query(EconomicEvent)
+              .filter(EconomicEvent.event_time >= now,
+                      EconomicEvent.event_time <= now + timedelta(hours=12)).all())
+    events = [{"title": e.title, "impact": e.impact,
+               "in_min": int((aware(e.event_time) - now).total_seconds() // 60)}
+              for e in events if symbol in (e.affected_symbols or [])]
+
+    levels = view.get("levels") or {}
+    stats = view.get("session_stats") or {}
+    allowed = [{"name": n, "value": v} for n, v in [
+        ("last_close", levels.get("last")),
+        ("recent_high", levels.get("recent_high")),
+        ("recent_low", levels.get("recent_low")),
+        ("session_high", stats.get("high")),
+        ("session_low", stats.get("low")),
+        ("recent_high_plus_atr", round(levels["recent_high"] + levels["atr"], 6)
+         if levels.get("recent_high") is not None and levels.get("atr") else None),
+        ("recent_low_minus_atr", round(levels["recent_low"] - levels["atr"], 6)
+         if levels.get("recent_low") is not None and levels.get("atr") else None),
+    ] if v is not None]
+
+    ctx = {
+        "symbol": symbol, "ts": now.isoformat(), "session": current_session(now),
+        "last_close": snap.get("last_close"),
+        "atr": levels.get("atr"),
+        "vwap_dist_atr": snap.get("vwap_dist_atr"),
+        "structure": snap.get("structure"),
+        "session_change_pct": stats.get("change_pct"),
+        "validated_bias": snap.get("trend"),          # None when stale/absent
+        "tradeability": view.get("tradeability"),
+        "allowed_levels": allowed,
+        "news_risk": risk,
+        "events_next_12h": events,
+        "freshness": {
+            "candles": candle_status(snap).as_dict(),
+            "bias": bias_status(snap).as_dict(),
+            "news": news_status(db).as_dict(),
+        },
+    }
+    ctx["context_fingerprint"] = hashlib.sha256(
+        json.dumps(ctx, sort_keys=True, default=str).encode()).hexdigest()[:16]
+    return ctx
+
+
+FORBIDDEN_CONTEXT_KEYS = {"signal", "lifecycle", "council", "grade", "entry",
+                          "sl", "tp1", "tp2", "order_type", "plan", "status",
+                          "direction", "council_approve", "council_total"}
+
+
+# ---------------------------------------------------- Snapshot B (bot)
+
+def bot_snapshot(db: Session, symbol: str) -> dict:
+    """The production Bot Session Call for one asset, verbatim from the
+    planner (THE BIG RULE engine) — stored, never recomputed later."""
+    from app.routers.planner import build_plan
+    from app.services.fingerprint import fingerprint
+
+    plan = build_plan(db, symbol, utcnow())
+    out = {k: plan.get(k) for k in
+           ("symbol", "status", "order_type", "entry", "sl", "tp1", "tp2",
+            "rr1", "rr2", "grade", "score", "reason", "why", "lifecycle",
+            "distance_atr")}
+    out["direction"] = ("BUY" if "BUY" in (plan.get("order_type") or "")
+                        else "SELL" if "SELL" in (plan.get("order_type") or "")
+                        else "WAIT")
+    sig = plan.get("signal")
+    if sig is not None:
+        out["fingerprint"] = fingerprint(sig)
+    out["ts"] = utcnow().isoformat()
+    return out
+
+
+# ---------------------------------------------------- Snapshot C (AI, blind)
+
+PROMPT_RULES = """You are a trading research analyst in a BLIND experiment.
+You receive ONE verified market context (JSON). Rules, absolute:
+- Use ONLY facts in the context. Missing information is UNKNOWN — say so.
+- STALE or UNKNOWN freshness is INVALID input, never neutral/positive.
+  If candles freshness is not LIVE you MUST answer WAIT.
+- Your entry/SL/TP may ONLY be chosen from allowed_levels, BY NAME.
+  If no sensible level exists, the correct answer is WAIT.
+- WAIT is a first-class professional answer. Never invent a trade.
+Respond with ONLY a JSON object, no prose around it:
+{"decision": "BUY"|"SELL"|"WAIT", "setup_type": str, "entry_level": name|null,
+ "sl_level": name|null, "tp1_level": name|null, "confidence_pct": 0-100,
+ "rationale": str (max 60 words),
+ "facts": [{"claim": str, "value": number|str, "source_key": str}]}
+Each fact's source_key must be a context key (dot-path allowed) and value
+must match the context. Unverifiable claims lower your grounding score."""
+
+
+def _call_model(context: dict) -> str:
+    """Raw model call — isolated so tests can stub it and so any failure
+    stays inside the AI lane."""
+    import httpx
+
+    s = get_settings()
+    resp = httpx.post(
+        "https://api.anthropic.com/v1/messages",
+        headers={"x-api-key": s.ai_api_key,
+                 "anthropic-version": "2023-06-01",
+                 "content-type": "application/json"},
+        json={"model": s.ai_model, "max_tokens": 1024,
+              "messages": [{"role": "user",
+                            "content": PROMPT_RULES + "\n\nCONTEXT:\n"
+                            + json.dumps(context, default=str)}]},
+        timeout=AI_TIMEOUT_S)
+    resp.raise_for_status()
+    return "".join(b.get("text", "") for b in resp.json().get("content", []))
+
+
+def ai_session_call(context: dict, call_fn=None) -> dict:
+    """Blind AI call from Snapshot A only. Level names are resolved to
+    stored values here — a name outside allowed_levels forces WAIT with a
+    recorded fabricated-level failure. Any error returns an inert lane."""
+    s = get_settings()
+    if call_fn is None:
+        if not s.ai_api_key:
+            return {"status": "NOT_CONFIGURED",
+                    "note": "set BB_AI_API_KEY to enable the AI lane — nothing else is affected"}
+        call_fn = _call_model
+    try:
+        raw = call_fn(context)
+        m = re.search(r"\{.*\}", raw, re.DOTALL)
+        call = json.loads(m.group(0) if m else raw)
+    except Exception as exc:  # AI failure never leaves this lane
+        return {"status": "ERROR", "error": str(exc)[:300]}
+
+    levels = {lv["name"]: lv["value"] for lv in context.get("allowed_levels", [])}
+    out = {"status": "OK", "decision": str(call.get("decision", "WAIT")).upper(),
+           "setup_type": call.get("setup_type"), "rationale": call.get("rationale"),
+           "confidence_pct": call.get("confidence_pct"),
+           "facts": call.get("facts") or [], "level_names": {},
+           "ts": utcnow().isoformat(),
+           "model": s.ai_model, "prompt_version": s.ai_prompt_version,
+           "context_fingerprint": context.get("context_fingerprint")}
+    if out["decision"] not in ("BUY", "SELL", "WAIT"):
+        out["decision"] = "WAIT"
+    if out["decision"] != "WAIT":
+        fabricated = []
+        for field in ("entry_level", "sl_level", "tp1_level"):
+            name = call.get(field)
+            if name in levels:
+                out["level_names"][field] = name
+                out[field.replace("_level", "")] = levels[name]
+            else:
+                fabricated.append(f"{field}={name!r} is not an allowed level")
+        if fabricated:
+            # Constitutional: an invented level can never become a trade.
+            out.update({"decision": "WAIT", "entry": None, "sl": None,
+                        "tp1": None, "level_violation": fabricated})
+    # Freshness Law is enforced on the platform side too, not just prompted:
+    if context.get("freshness", {}).get("candles", {}).get("state") != "LIVE" \
+            and out["decision"] != "WAIT":
+        out.update({"decision": "WAIT", "entry": None, "sl": None, "tp1": None,
+                    "freshness_override": "stale/unknown candles ⇒ WAIT (platform-enforced)"})
+    return out
+
+
+def analyst_narrative(bundle: dict) -> str:
+    """Research Analyst call: summarize a verified evidence bundle. Same
+    isolation as the session call; used only when an API key exists."""
+    import httpx
+
+    s = get_settings()
+    prompt = ("Summarize this verified trading-research evidence for the "
+              "operator. Use ONLY these facts. Respect LOW SAMPLE / "
+              "INSUFFICIENT DATA labels — never turn a small sample into "
+              "confidence; missing data is UNKNOWN, not calm. Max 150 words, "
+              "then on a new line a JSON object "
+              '{"facts": [{"claim": str, "value": num|str, "source_key": str}]} '
+              "listing every factual claim you made.\n\nEVIDENCE:\n"
+              + json.dumps(bundle, default=str))
+    resp = httpx.post(
+        "https://api.anthropic.com/v1/messages",
+        headers={"x-api-key": s.ai_api_key,
+                 "anthropic-version": "2023-06-01",
+                 "content-type": "application/json"},
+        json={"model": s.ai_model, "max_tokens": 800,
+              "messages": [{"role": "user", "content": prompt}]},
+        timeout=AI_TIMEOUT_S)
+    resp.raise_for_status()
+    return "".join(b.get("text", "") for b in resp.json().get("content", []))
+
+
+# ------------------------------------------------------- grounding checker
+
+def _flatten(d, prefix=""):
+    out = {}
+    if isinstance(d, dict):
+        for k, v in d.items():
+            out.update(_flatten(v, f"{prefix}{k}."))
+    elif isinstance(d, list):
+        for i, v in enumerate(d):
+            out.update(_flatten(v, f"{prefix}{i}."))
+    else:
+        out[prefix[:-1]] = d
+    return out
+
+
+def _num_close(a, b, tol=0.015) -> bool:
+    try:
+        a, b = float(a), float(b)
+    except (TypeError, ValueError):
+        return False
+    return abs(a - b) <= max(abs(b) * tol, 1e-9)
+
+
+def ground_check(context: dict, ai_call: dict) -> dict:
+    """Deterministic claim validation: every AI fact must trace to a
+    context key with a matching value. Numbers in the rationale must
+    exist in the context. Not a trading score — it measures whether the
+    AI stayed inside verified truth."""
+    if ai_call.get("status") != "OK":
+        return {"checked": False, "note": ai_call.get("status")}
+    flat = _flatten(context)
+    ctx_numbers = [v for v in flat.values() if isinstance(v, (int, float))]
+    supported = unsupported = fabricated = 0
+    details = []
+    for f in ai_call.get("facts", []):
+        key, val = str(f.get("source_key", "")), f.get("value")
+        hit = next((v for k, v in flat.items() if k == key or k.endswith("." + key)
+                    or key in k), None) if key else None
+        if hit is None:
+            unsupported += 1
+            details.append({"claim": f.get("claim"), "verdict": "UNSUPPORTED",
+                            "why": f"source_key '{key}' not in context"})
+        elif isinstance(val, (int, float)) and not _num_close(val, hit):
+            fabricated += 1
+            details.append({"claim": f.get("claim"), "verdict": "FABRICATED",
+                            "why": f"value {val} ≠ context {hit}"})
+        elif not isinstance(val, (int, float)) and str(val).lower() not in str(hit).lower():
+            unsupported += 1
+            details.append({"claim": f.get("claim"), "verdict": "UNSUPPORTED",
+                            "why": f"'{val}' does not match context '{hit}'"})
+        else:
+            supported += 1
+            details.append({"claim": f.get("claim"), "verdict": "GROUNDED"})
+    loose_numbers = 0
+    for tok in re.findall(r"-?\d+\.?\d*", ai_call.get("rationale") or ""):
+        v = float(tok)
+        if abs(v) > 3 and not any(_num_close(v, c) for c in ctx_numbers):
+            loose_numbers += 1
+    violations = int(bool(ai_call.get("level_violation"))) \
+        + int(bool(ai_call.get("freshness_override")))
+    total = supported + unsupported + fabricated
+    pct = round(supported / total * 100) if total else None
+    verdict = ("GROUNDED" if pct == 100 and not loose_numbers and not violations
+               else "FAILED" if fabricated or violations or (pct or 0) < 50
+               else "PARTIAL") if total or loose_numbers or violations else "NO CLAIMS"
+    return {"checked": True, "claims": total, "supported": supported,
+            "unsupported": unsupported, "fabricated": fabricated,
+            "loose_numbers": loose_numbers, "violations": violations,
+            "pct": pct, "verdict": verdict, "details": details}
+
+
+# ---------------------------------------------------------- run + evaluate
+
+def run_round(db: Session, symbol: str, call_fn=None) -> DecisionRecord:
+    """One blind round: A → (AI sees A only) → C, then B; store immutably.
+    The AI call happens BEFORE the bot snapshot is even assembled."""
+    ctx = build_context(db, symbol)
+    ai = ai_session_call(ctx, call_fn=call_fn)
+    bot = bot_snapshot(db, symbol)
+    rec = DecisionRecord(
+        symbol=symbol, session=ctx["session"], context=ctx,
+        context_fingerprint=ctx["context_fingerprint"], bot_call=bot,
+        ai_call=ai, ai_model=ai.get("model", ""),
+        ai_prompt_version=ai.get("prompt_version", ""),
+        grounding=ground_check(ctx, ai))
+    db.add(rec)
+    db.commit()
+    return rec
+
+
+def _resolve(call: dict, candles: list) -> tuple[str, float | None]:
+    """Fixed outcome rules, identical for both lanes: pending-order
+    trigger, then conservative same-bar SL-first; R units; no costs
+    (symmetric by construction). No retrospective edits — ever."""
+    direction = call.get("direction") or ("WAIT" if call.get("status") != "OK" else "WAIT")
+    entry, sl, tp1 = call.get("entry"), call.get("sl"), call.get("tp1")
+    if direction not in ("BUY", "SELL") or not entry or not sl or not tp1:
+        return "WAIT", None
+    risk = abs(entry - sl)
+    if risk <= 0:
+        return "INVALIDATED", None
+    reward_r = abs(tp1 - entry) / risk
+    triggered = False
+    for c in candles:
+        if not triggered:
+            hit = c.low <= entry if direction == "BUY" else c.high >= entry
+            if not hit:
+                continue
+            triggered = True
+        if direction == "BUY":
+            if c.low <= sl:
+                return "SL", -1.0
+            if c.high >= tp1:
+                return "TP1", round(reward_r, 3)
+        else:
+            if c.high >= sl:
+                return "SL", -1.0
+            if c.low <= tp1:
+                return "TP1", round(reward_r, 3)
+    if not triggered:
+        return "NO-FILL", None
+    last = candles[-1].close
+    mtm = (last - entry) / risk if direction == "BUY" else (entry - last) / risk
+    return "TIMEOUT", round(mtm, 3)
+
+
+def evaluate_records(db: Session) -> int:
+    """Score every un-evaluated record whose fixed horizon has fully
+    passed. Runs idempotently; evaluated records are never touched again."""
+    now = utcnow()
+    due = (db.query(DecisionRecord)
+           .filter(DecisionRecord.evaluated_at.is_(None),
+                   DecisionRecord.created_at <= now - timedelta(hours=EVAL_HORIZON_H))
+           .all())
+    done = 0
+    for rec in due:
+        start = aware(rec.created_at)
+        candles = (db.query(Candle)
+                   .filter(Candle.symbol == rec.symbol, Candle.tf == "15m",
+                           Candle.ts >= start,
+                           Candle.ts <= start + timedelta(hours=EVAL_HORIZON_H))
+                   .order_by(Candle.ts.asc()).all())
+        candles = closed_only(candles, "15m")
+        if not candles:
+            continue  # no data yet — stays PENDING, never guessed
+        rec.bot_outcome, rec.bot_r = _resolve(rec.bot_call, candles)
+        rec.ai_outcome, rec.ai_r = _resolve(rec.ai_call, candles)
+        rec.evaluated_at = now
+        done += 1
+    if done:
+        db.commit()
+    return done
+
+
+# ------------------------------------------------------------ head-to-head
+
+def _lane_stats(records: list, outcome_attr: str, r_attr: str) -> dict:
+    from app.services.stats import sample_verdict, wilson_ci
+
+    outs = [(getattr(r, outcome_attr), getattr(r, r_attr)) for r in records]
+    traded = [(o, r) for o, r in outs if o in ("TP1", "SL", "TIMEOUT") and r is not None]
+    rs = [r for _, r in traded]
+    wins = [r for r in rs if r > 0]
+    losses = [r for r in rs if r < 0]
+    n = len(traded)
+    equity = peak = dd = 0.0
+    for r in rs:
+        equity += r
+        peak = max(peak, equity)
+        dd = max(dd, peak - equity)
+    return {
+        "decisions": len(outs), "traded": n,
+        "waits": sum(1 for o, _ in outs if o == "WAIT"),
+        "no_fill": sum(1 for o, _ in outs if o == "NO-FILL"),
+        "wins": len(wins), "losses": len(losses),
+        "wr": round(len(wins) / n * 100, 1) if n else None,
+        "wr_ci": wilson_ci(len(wins), n),
+        "pf": round(sum(wins) / -sum(losses), 2) if losses else (None if not wins else float("inf")),
+        "expectancy_r": round(sum(rs) / n, 3) if n else None,
+        "net_r": round(sum(rs), 2) if rs else None,
+        "max_dd_r": round(dd, 2),
+        "verdict": sample_verdict(n),
+    }
+
+
+def head_to_head(records: list) -> dict:
+    """Aggregate comparison with sample protection: below MIN_COMPARABLE_N
+    evaluated rounds the UI must show 'EARLY EVIDENCE', never a winner."""
+    ev = [r for r in records if r.evaluated_at is not None]
+    bot = _lane_stats(ev, "bot_outcome", "bot_r")
+    ai = _lane_stats(ev, "ai_outcome", "ai_r")
+    agree_dir = agree_wait = disagree = 0
+    quad = {"both_right": 0, "both_wrong": 0, "bot_right_ai_wrong": 0,
+            "ai_right_bot_wrong": 0, "bot_traded_ai_wait": 0, "ai_traded_bot_wait": 0}
+    for r in ev:
+        b_dir = r.bot_call.get("direction", "WAIT")
+        a_dir = r.ai_call.get("decision", "WAIT")
+        if b_dir == a_dir == "WAIT":
+            agree_wait += 1
+        elif b_dir == a_dir:
+            agree_dir += 1
+        else:
+            disagree += 1
+        b_ok = r.bot_r is not None and r.bot_r > 0
+        a_ok = r.ai_r is not None and r.ai_r > 0
+        b_tr = r.bot_outcome in ("TP1", "SL", "TIMEOUT")
+        a_tr = r.ai_outcome in ("TP1", "SL", "TIMEOUT")
+        if b_tr and a_tr:
+            quad["both_right" if b_ok and a_ok else
+                 "both_wrong" if not b_ok and not a_ok else
+                 "bot_right_ai_wrong" if b_ok else "ai_right_bot_wrong"] += 1
+        elif b_tr and r.ai_outcome == "WAIT":
+            quad["bot_traded_ai_wait"] += 1
+        elif a_tr and r.bot_outcome == "WAIT":
+            quad["ai_traded_bot_wait"] += 1
+    n = len(ev)
+    return {"n_evaluated": n, "n_pending": len(records) - n, "bot": bot, "ai": ai,
+            "agree_dir": agree_dir, "agree_wait": agree_wait, "disagree": disagree,
+            "quad": quad,
+            "comparable": n >= MIN_COMPARABLE_N,
+            "phase": ("SERIOUS EVALUATION possible" if n >= MIN_COMPARABLE_N
+                      else "MEANINGFUL COMPARISON forming" if n >= 30
+                      else "EARLY EVIDENCE — insufficient sample")}

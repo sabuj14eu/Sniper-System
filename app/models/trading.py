@@ -462,3 +462,37 @@ class EconomicEvent(Base):
     # rule that derived them (services/news_map.py). Auditable, never guessed.
     mapping_note: Mapped[str | None] = mapped_column(String(255), nullable=True)
     event_time: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
+
+
+class DecisionRecord(Base):
+    """P2 AI Comparison Lab — one blind experiment round for one asset.
+
+    IMMUTABLE by contract: context/bot/ai JSON snapshots are written once
+    at creation and never edited (no code path updates them; tests enforce
+    it). Only the outcome fields fill in later, from fixed deterministic
+    rules over stored candles — history is never rewritten when the
+    market moves. Research only: nothing here executes or gates anything.
+    """
+
+    __tablename__ = "decision_records"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    symbol: Mapped[str] = mapped_column(String(32), index=True)
+    session: Mapped[str] = mapped_column(String(16), default="")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, index=True)
+    # Snapshot A — verified market context (the ONLY thing the AI saw).
+    context: Mapped[dict] = mapped_column(JSON, default=dict)
+    context_fingerprint: Mapped[str] = mapped_column(String(32), default="")
+    # Snapshot B — the production Bot decision at the same instant.
+    bot_call: Mapped[dict] = mapped_column(JSON, default=dict)
+    # Snapshot C — the independent AI decision (blind: produced from A only).
+    ai_call: Mapped[dict] = mapped_column(JSON, default=dict)
+    ai_model: Mapped[str] = mapped_column(String(64), default="")
+    ai_prompt_version: Mapped[str] = mapped_column(String(32), default="")
+    grounding: Mapped[dict] = mapped_column(JSON, default=dict)
+    # Outcomes — fixed rules, same horizon and assumptions for both lanes.
+    bot_outcome: Mapped[str] = mapped_column(String(16), default="PENDING")
+    ai_outcome: Mapped[str] = mapped_column(String(16), default="PENDING")
+    bot_r: Mapped[float | None] = mapped_column(Float, nullable=True)
+    ai_r: Mapped[float | None] = mapped_column(Float, nullable=True)
+    evaluated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)

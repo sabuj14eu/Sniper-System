@@ -102,19 +102,24 @@
     {% else %}<p class="text-slate-500 text-sm">No signals for {{ symbol }} yet.</p>{% endif %}
   </div>
 
-  <!-- Recent signals -->
+  <!-- Recent signals — two lanes per Pine signal (BSv18 analysis + BSv7
+       mechanical are paired posts, not duplicates; joined on pine_signal_id) -->
   <div class="bg-slate-900 border border-slate-800 rounded-xl p-5">
-    <h3 class="font-semibold text-white mb-3">Recent {{ symbol }} signals</h3>
+    <h3 class="font-semibold text-white mb-3">Recent {{ symbol }} signals
+      <span class="text-xs text-slate-500 font-normal">— 🧠 BSv18 + 🤖 BSv7 are two arms of one Pine signal, shown as one row</span></h3>
     <div class="overflow-x-auto"><table class="data w-full">
-    <tr><th>Time</th><th>Dir</th><th>Entry</th><th>SL</th><th>TP1</th><th>RR</th><th>Grade</th><th>Council</th><th>Status</th><th>Outcome</th></tr>
-    {% for s in signals %}
+    <tr><th>Time</th><th>Dir</th><th>Entry</th><th>SL</th><th>TP1</th><th>RR</th><th>Grade</th><th>🧠 BSv18</th><th>🤖 BSv7</th><th>Outcome</th><th>FP</th></tr>
+    {% for g in pairs %}
+    {% set s = g.v18 or g.v7 %}
     <tr class="cursor-pointer" onclick="location='/signals/{{ s.id }}'">
       <td>{{ s.created_at.strftime('%m-%d %H:%M') }}</td>
       <td class="{{ 'text-emerald-400' if s.direction=='BUY' else 'text-rose-400' }}">{{ s.direction }}</td>
       <td>{{ s.entry | px(symbol) if s.entry else '—' }}</td><td>{{ s.sl | px(symbol) if s.sl else '—' }}</td><td>{{ s.tp1 | px(symbol) if s.tp1 else '—' }}</td>
       <td>{{ s.rr or '—' }}</td><td>{{ s.grade or '—' }}</td>
-      <td>{{ council(s.council_votes) }}</td>
-      <td>{{ status_badge(s.status) }}</td><td>{{ status_badge(s.outcome) if s.outcome else '—' }}</td>
+      <td>{% if g.v18 %}{{ status_badge(g.v18.status) }} <span class="text-xs text-slate-500">{{ council(g.v18.council_votes) }}</span>{% else %}<span class="text-slate-600 text-xs">—</span>{% endif %}</td>
+      <td>{% if g.v7 %}{{ status_badge(g.v7.status) }}{% else %}<span class="text-slate-600 text-xs">—</span>{% endif %}</td>
+      <td>{{ status_badge(s.outcome) if s.outcome else '—' }}</td>
+      <td class="font-mono text-[10px] text-slate-600" title="deterministic fingerprint{{ ' · pine ' ~ g.pine_id if g.pine_id }}">{{ fp(s)[:8] }}</td>
     </tr>
     {% endfor %}
     </table></div>

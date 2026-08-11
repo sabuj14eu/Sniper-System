@@ -44,6 +44,13 @@ class Settings(BaseSettings):
 
     brain_webhook_secret: str = "dev-brain-secret"
 
+    # P2 AI research layer (BB_AI_API_KEY etc.). Empty key = AI lanes show
+    # an honest NOT CONFIGURED state; nothing else on the platform changes.
+    # The AI is research-only: it can never execute, gate, or create plans.
+    ai_api_key: str = ""
+    ai_model: str = "claude-sonnet-5"
+    ai_prompt_version: str = "sessioncall-v1"
+
     session_ttl_hours: int = 24 * 14
     otp_ttl_minutes: int = 10
     otp_max_attempts: int = 5

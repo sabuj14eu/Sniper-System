@@ -13,7 +13,7 @@ from __future__ import annotations
 from collections import defaultdict
 from datetime import timedelta
 
-from fastapi import APIRouter, Depends, Request
+from fastapi import APIRouter, Depends, Form, Request
 from sqlalchemy.orm import Session
 
 from app.database import get_db
@@ -283,4 +283,221 @@ def event_impact_page(request: Request, db: Session = Depends(get_db),
     return templates.TemplateResponse(request, "dash/event_impact.html", {
         "user": user, "active": "event_impact", "rows": rows,
         "n_past": n_past, "window_bars": EVENT_WINDOW_BARS, "now": utcnow(),
+    })
+
+
+# --- P2: Grade Calibration --------------------------------------------------
+
+
+@router.get("/grades")
+def grade_calibration(request: Request, db: Session = Depends(get_db),
+                      user: User = Depends(current_user)):
+    """Does A+ > A > B actually hold in realized performance? Grades are
+    compared only through real linked trades + decided signal outcomes,
+    with CI overlap logic — never manually forced calibration."""
+    from app.models.trading import Signal
+    from app.services.stats import fmt_edge, sample_verdict, wilson_ci
+
+    sigs = db.query(Signal).filter(Signal.grade != "").all()
+    by_grade: dict[str, dict] = {}
+    for s in sigs:
+        g = by_grade.setdefault(s.grade, {"signals": 0, "decided": 0, "wins": 0,
+                                          "trades": []})
+        g["signals"] += 1
+        if s.outcome in ("win", "loss"):
+            g["decided"] += 1
+            g["wins"] += 1 if s.outcome == "win" else 0
+    linked = (db.query(Trade, Signal).join(Signal, Trade.signal_id == Signal.id)
+              .filter(Trade.status == "closed", Signal.grade != "").all())
+    for t, s in linked:
+        if s.grade in by_grade:
+            by_grade[s.grade]["trades"].append(t)
+    rows = []
+    for grade in sorted(by_grade, key=lambda g: ("A+", "A", "B", "C").index(g)
+                        if g in ("A+", "A", "B", "C") else 9):
+        g = by_grade[grade]
+        ts = trade_stats(g["trades"])
+        rows.append({
+            "grade": grade, "signals": g["signals"], "decided": g["decided"],
+            "sig_wr": round(g["wins"] / g["decided"] * 100, 1) if g["decided"] else None,
+            "sig_ci": wilson_ci(g["wins"], g["decided"]),
+            "sig_verdict": sample_verdict(g["decided"]),
+            "tstats": ts, "edge_line": fmt_edge(ts),
+        })
+    # Honest ordering check: only claim separation when CIs do not overlap.
+    verdict = "INSUFFICIENT DATA — no grade has enough decided outcomes to compare"
+    graded = [r for r in rows if r["sig_ci"] and r["decided"] >= 20]
+    if len(graded) >= 2:
+        a, b = graded[0], graded[1]
+        if a["sig_ci"][0] > b["sig_ci"][1]:
+            verdict = f"{a['grade']} outperforms {b['grade']} (non-overlapping 95% CIs)"
+        elif b["sig_ci"][0] > a["sig_ci"][1]:
+            verdict = (f"⚠ {b['grade']} outperforms {a['grade']} — the grade ladder "
+                       "does NOT hold on current evidence")
+        else:
+            verdict = (f"{a['grade']} and {b['grade']} are statistically "
+                       "indistinguishable on current sample (overlapping CIs)")
+    return templates.TemplateResponse(request, "dash/grades.html", {
+        "user": user, "active": "grades", "rows": rows, "verdict": verdict,
+        "now": utcnow(),
+    })
+
+
+# --- P2: AI Comparison Lab --------------------------------------------------
+
+
+@router.get("/research-test")
+def research_test(request: Request, db: Session = Depends(get_db),
+                  user: User = Depends(current_user)):
+    from app.config import get_settings
+    from app.models.trading import DecisionRecord
+    from app.services.ai_analyst import MIN_COMPARABLE_N, evaluate_records, head_to_head
+
+    evaluate_records(db)   # fixed-rule scoring of matured rounds, idempotent
+    records = (db.query(DecisionRecord)
+               .order_by(DecisionRecord.created_at.desc()).limit(200).all())
+    return templates.TemplateResponse(request, "dash/research_test.html", {
+        "user": user, "active": "research_test", "records": records[:30],
+        "h2h": head_to_head(records), "symbols": CORE_UNIVERSE,
+        "ai_configured": bool(get_settings().ai_api_key),
+        "min_n": MIN_COMPARABLE_N, "now": utcnow(),
+    })
+
+
+@router.post("/research-test/run")
+def research_test_run(request: Request, symbol: str = Form("GOLD"),
+                      db: Session = Depends(get_db),
+                      user: User = Depends(current_user)):
+    """One blind round for one asset. AI sees Snapshot A only; Bot call is
+    recorded beside it; both immutable. Research only — nothing executes."""
+    from fastapi.responses import RedirectResponse
+
+    from app.services.ai_analyst import run_round
+
+    if symbol.upper() in CORE_UNIVERSE:
+        run_round(db, symbol.upper())
+    return RedirectResponse("/research-test", status_code=303)
+
+
+# --- P2: AI Research Analyst ------------------------------------------------
+
+
+@router.get("/analyst")
+def analyst(request: Request, db: Session = Depends(get_db),
+            user: User = Depends(current_user)):
+    """Research-only AI page over the verified P1/P2 evidence bundle. The
+    bundle is shown verbatim; the AI lane summarizes it (grounding-checked)
+    or honestly reports NOT CONFIGURED. AI adds phrasing, never facts."""
+    import json as _json
+    import re as _re
+
+    from app.config import get_settings
+    from app.models.trading import DecisionRecord
+    from app.services.ai_analyst import analyst_narrative, ground_check
+    from app.services.freshness import news_status
+    from app.services.stats import fmt_edge
+
+    closed = (db.query(Trade)
+              .filter(Trade.user_id == user.id, Trade.status == "closed").all())
+    session_edges = {name: fmt_edge(trade_stats(
+        [t for t in closed if _norm_session(t) == name]))
+        for name in [w[0] for w in SESSION_WINDOWS]}
+    ev_rows = event_impact(db)[:8]
+    n_records = db.query(DecisionRecord).count()
+    bundle = {
+        "generated": utcnow().isoformat(),
+        "session_edges (closed trades)": session_edges,
+        "event_impact_top": [{k: r[k] for k in ("family", "symbol", "n",
+                                                "avg_abs_move", "verdict")}
+                             for r in ev_rows],
+        "news_freshness": news_status(db).as_dict(),
+        "ai_experiment_rounds": n_records,
+        "note": "all values computed from stored truth; samples labelled",
+    }
+    ai_summary, grounding = None, None
+    if get_settings().ai_api_key:
+        # Isolated like every AI lane: any failure leaves the verified
+        # bundle untouched and simply shows no narrative.
+        try:
+            raw = analyst_narrative(bundle)
+            m = _re.search(r"\{.*\}", raw, _re.DOTALL)
+            facts = _json.loads(m.group(0)).get("facts", []) if m else []
+            ai_summary = raw[:m.start()].strip() if m else raw.strip()
+            grounding = ground_check(bundle, {"status": "OK", "facts": facts,
+                                              "rationale": ai_summary})
+        except Exception as exc:
+            ai_summary, grounding = None, {"checked": False,
+                                           "note": f"AI lane error: {str(exc)[:120]}"}
+    return templates.TemplateResponse(request, "dash/analyst.html", {
+        "user": user, "active": "analyst", "bundle": bundle,
+        "bundle_json": _json.dumps(bundle, indent=2, default=str),
+        "ai_summary": ai_summary, "grounding": grounding,
+        "ai_configured": bool(get_settings().ai_api_key), "now": utcnow(),
+    })
+
+
+# --- P2: Cross-asset correlation -------------------------------------------
+
+CORR_SYMBOLS = ["GOLD", "SILVER", "US100", "US30", "EURUSD", "USDJPY",
+                "BTC", "ETH", "DXY", "OIL"]
+CORR_LOOKBACKS = {"5d": 5, "20d": 20}
+
+
+def _returns(db: Session, symbol: str, days: int) -> dict:
+    rows = _day_candles(db, symbol, days)
+    out = {}
+    for a, b in zip(rows, rows[1:]):
+        if a.close:
+            out[aware(b.ts)] = (b.close - a.close) / a.close
+    return out
+
+
+def _pearson(xs: list[float], ys: list[float]) -> float | None:
+    n = len(xs)
+    if n < 30:
+        return None
+    mx, my = sum(xs) / n, sum(ys) / n
+    cov = sum((x - mx) * (y - my) for x, y in zip(xs, ys))
+    vx = sum((x - mx) ** 2 for x in xs)
+    vy = sum((y - my) ** 2 for y in ys)
+    if vx <= 0 or vy <= 0:
+        return None
+    return round(cov / (vx * vy) ** 0.5, 2)
+
+
+@router.get("/correlation")
+def correlation(request: Request, db: Session = Depends(get_db),
+                user: User = Depends(current_user)):
+    """Rolling cross-asset correlation from stored 15m closes — research
+    context only, never a trade input. correlation ≠ causation; every cell
+    carries its sample size, and thin data renders as '—'."""
+    series = {d: {s: _returns(db, s, days) for s in CORR_SYMBOLS}
+              for d, days in CORR_LOOKBACKS.items()}
+    tracked = [s for s in CORR_SYMBOLS if len(series["20d"][s]) >= 30]
+    matrices, samples = {}, {}
+    for label in CORR_LOOKBACKS:
+        mat = {}
+        for i, a in enumerate(tracked):
+            for b in tracked[i + 1:]:
+                sa, sb = series[label][a], series[label][b]
+                common = sorted(set(sa) & set(sb))
+                mat[(a, b)] = _pearson([sa[t] for t in common],
+                                       [sb[t] for t in common])
+                samples[(label, a, b)] = len(common)
+        matrices[label] = mat
+    # Divergence: pairs whose 5d correlation moved most vs their 20d norm.
+    moves = []
+    for pair, c5 in matrices.get("5d", {}).items():
+        c20 = matrices.get("20d", {}).get(pair)
+        if c5 is not None and c20 is not None:
+            moves.append({"pair": pair, "c5": c5, "c20": c20,
+                          "shift": round(c5 - c20, 2),
+                          "n5": samples.get(("5d", *pair)),
+                          "n20": samples.get(("20d", *pair))})
+    moves.sort(key=lambda m: -abs(m["shift"]))
+    return templates.TemplateResponse(request, "dash/correlation.html", {
+        "user": user, "active": "correlation", "tracked": tracked,
+        "matrices": matrices, "samples": samples, "moves": moves[:8],
+        "missing": [s for s in CORR_SYMBOLS if s not in tracked],
+        "now": utcnow(),
     })

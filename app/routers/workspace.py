@@ -216,10 +216,15 @@ def asset(symbol: str, request: Request, db: Session = Depends(get_db), user: Us
         macro[b.symbol] = fresh_b
         if st:
             macro_stale[b.symbol] = st
+    # Two lanes, one Pine signal: BSv18 (analysis arm) + BSv7 (mechanical
+    # arm) are intentionally paired posts, joined on payload pine_signal_id.
+    from app.services.fingerprint import fingerprint, pair_signals
+
     return _page(request, "asset", user, "radar", symbol=symbol, bias=bias,
                  bias_raw=bias_raw, bias_stale_h=bias_stale_h,
                  regime=regime_of(bias) if not bias_stale_h else "STALE",
-                 signals=signals, latest=latest, open_trades=open_trades, news=news,
+                 signals=signals, pairs=pair_signals(signals), fp=fingerprint,
+                 latest=latest, open_trades=open_trades, news=news,
                  macro=macro, macro_stale=macro_stale, session=current_session(),
                  win_rate=round(wins / len(decided) * 100) if decided else None, decided=len(decided))
 
