@@ -36,11 +36,13 @@
     {{ badge(e.impact | upper, 'red' if e.impact == 'high' else 'yellow' if e.impact == 'medium' else 'slate') }}</div>
   {% else %}<div class="text-xs text-slate-600 mb-1">No events in this window.</div>{% endfor %}
   <div class="border-t border-slate-800 mt-3 pt-2 text-sm">
-    <span class="text-slate-500">Brother Bot edge here:</span>
+    <div><span class="text-slate-500">Your closed-trade edge:</span>
+      <span class="text-xs {{ 'text-amber-400' if s.trade_verdict else 'text-slate-200' }}">{{ s.trade_edge }}</span></div>
+    <div class="text-xs mt-1"><span class="text-slate-500">Signal outcomes:</span>
     {% if s.edge.n %}
-    <b>{{ s.edge.wr }}% WR</b> <span class="text-xs text-slate-500">(n={{ s.edge.n }})</span>
-    {% if s.edge.note %}<span class="text-amber-400 text-xs">⚠ {{ s.edge.note }}</span>{% endif %}
-    {% else %}<span class="text-slate-500 text-xs">{{ s.edge.note }}</span>{% endif %}
+    <b>{{ s.edge.wr }}% WR</b> <span class="text-slate-500">(n={{ s.edge.n }})</span>
+    {% if s.edge.note %}<span class="text-amber-400">⚠ {{ s.edge.note }}</span>{% endif %}
+    {% else %}<span class="text-slate-500">{{ s.edge.note }}</span>{% endif %}</div>
   </div>
 </div>
 {% endfor %}

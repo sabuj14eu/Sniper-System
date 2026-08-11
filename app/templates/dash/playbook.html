@@ -1,0 +1,79 @@
+{% extends "dash/_base.html" %}
+{% from "_macros.html" import badge %}
+{% block content %}
+<meta http-equiv="refresh" content="180">
+<h1 class="text-2xl font-bold text-white mb-1">📖 Session Playbook</h1>
+<p class="text-sm text-slate-500 mb-4">The deterministic plan for each session: live state, scheduled events, computed typical behavior ({{ lookback_d }}-day stored candles), your real historical edge, and warnings. <b>Historical behavior</b> and <b>today's live facts</b> are labelled apart — nothing here is an invented expectation.</p>
+
+<div class="bg-slate-900 border border-slate-800 rounded-xl p-4 mb-4 flex flex-wrap gap-x-8 gap-y-2 text-sm">
+  {% for x in exchanges %}
+  <div><b class="text-white">{{ x.name }}</b>
+    <span class="{{ 'text-emerald-400' if x.state == 'ACTIVE' else 'text-amber-400' if x.state in ('PRE-OPEN','CLOSING') else 'text-slate-500' }}">
+    {{ '🟢' if x.state == 'ACTIVE' else '🟡' if x.state in ('PRE-OPEN','CLOSING') else '⚪' }} {{ x.state }}</span>
+    {% if x.holiday_note %}<div class="text-xs text-amber-400">{{ x.holiday_note }}</div>{% endif %}
+  </div>
+  {% endfor %}
+</div>
+
+{% include "dash/_session_call.html" %}
+
+<div class="grid lg:grid-cols-3 gap-4 mb-6">
+{% for s in sessions %}
+<div class="bg-slate-900 border {{ 'border-emerald-700/50' if s.active else 'border-slate-800' }} rounded-xl p-5">
+  <div class="flex items-center justify-between mb-2">
+    <h3 class="font-semibold text-white">{{ s.name }}</h3>
+    {% if s.active %}{{ badge('ACTIVE NOW', 'green') }}{% endif %}
+  </div>
+
+  <div class="text-xs uppercase text-slate-500 mb-1">Today's live facts</div>
+  {% for e in s.events[:5] %}
+  <div class="text-xs mb-0.5">{{ e.event_time.strftime('%H:%M') }} UTC · {{ e.title }}
+    {{ badge(e.impact | upper, 'red' if e.impact == 'high' else 'yellow' if e.impact == 'medium' else 'slate') }}</div>
+  {% else %}<div class="text-xs text-slate-600 mb-0.5">No scheduled events in this window today.</div>{% endfor %}
+
+  {% if s.warnings %}
+  <div class="mt-2 space-y-1">
+    {% for w in s.warnings %}<div class="text-xs text-amber-400">⚠ {{ w }}</div>{% endfor %}
+  </div>
+  {% endif %}
+
+  <div class="border-t border-slate-800 mt-3 pt-2">
+    <div class="text-xs uppercase text-slate-500 mb-1">Historical behavior <span class="normal-case">(computed, {{ lookback_d }}d)</span></div>
+    {% for sym, c in s.character %}
+    <div class="text-xs text-slate-300">{{ sym }} typically moves <b>{{ c.avg_range_pct }}%</b> here
+      <span class="text-slate-600">(n={{ c.n_days }} session-days)</span></div>
+    {% else %}<div class="text-xs text-slate-600">Not enough stored candles yet for this window.</div>{% endfor %}
+  </div>
+
+  <div class="border-t border-slate-800 mt-3 pt-2 text-xs">
+    <span class="text-slate-500">Your closed-trade edge here:</span>
+    <div class="{{ 'text-amber-400' if s.edge.verdict else 'text-slate-200' }}">{{ s.edge_line }}</div>
+  </div>
+</div>
+{% endfor %}
+</div>
+
+<h3 class="font-semibold text-white mb-2">🔀 Session transitions today <span class="text-xs text-slate-500 font-normal">(computed from today's closed candles — appears only after the hand-over happened)</span></h3>
+{% for tr in transitions %}
+<div class="bg-slate-900 border border-slate-800 rounded-xl overflow-x-auto mb-4">
+  <div class="px-4 pt-3 text-sm font-semibold text-white">{{ tr.from }} → {{ tr.to }}</div>
+  <table class="data w-full">
+  <tr><th>Market</th><th>{{ tr.from }} H / L</th><th>{{ tr.from }} move</th><th>{{ tr.to }} first hour</th><th>Vol vs prev</th><th>Events at hand-over</th></tr>
+  {% for r in tr.rows %}
+  <tr>
+    <td class="font-bold">{{ r.symbol }}</td>
+    <td class="font-mono text-xs">{{ r.prev_high | px(r.symbol) }} / {{ r.prev_low | px(r.symbol) }}</td>
+    <td class="{{ 'text-emerald-400' if r.prev_move_pct and r.prev_move_pct >= 0 else 'text-rose-400' }}">{{ '%+.2f%%' % r.prev_move_pct if r.prev_move_pct is not none else '—' }}</td>
+    <td class="text-xs {{ 'text-emerald-400' if 'ABOVE' in r.behavior else 'text-rose-400' if 'BELOW' in r.behavior else 'text-slate-300' }}">{{ r.behavior }}</td>
+    <td class="text-xs">{{ (r.vol_ratio ~ '×') if r.vol_ratio is not none else '—' }}</td>
+    <td class="text-xs text-slate-500">{{ r.events | map(attribute='title') | join(', ') or '—' }}</td>
+  </tr>
+  {% endfor %}
+  </table>
+</div>
+{% else %}
+<div class="bg-slate-900 border border-dashed border-slate-700 rounded-xl p-5 text-sm text-slate-500 mb-4">No transition has completed yet today (or candle data is missing for it) — this section fills in as sessions hand over.</div>
+{% endfor %}
+
+<p class="text-xs text-slate-600 mt-2">Playbook = conditions and evidence, never entries. Confirmed entries live only in the <a href="/planner" class="text-brand">Session Planner</a>. Full asset×session statistics → <a href="/matrix" class="text-brand">Performance Matrix</a>.</p>
+{% endblock %}

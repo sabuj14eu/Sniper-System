@@ -1,5 +1,45 @@
 # Changelog
 
+## 2.5 — P1 Intelligence: Playbook, Transitions, Performance Matrix, Event Impact
+
+Built ON TOP of the validated truth layer (candles → freshness gates →
+computed levels); nothing rebuilt, nothing invented. Every historical
+number carries n; every small sample says so.
+- **stats.py** (P1 items 6+7): Wilson 95% CI on win rate, full honest stat
+  block (WR+CI, PF, expectancy, avg win/loss, net incl. commission+swap,
+  max drawdown, n) with sample verdicts INSUFFICIENT DATA / LOW SAMPLE /
+  MODERATE SAMPLE; `fmt_edge` renders the Evidence-Law display format —
+  "70% WR · PF 1.32 · exp +X · n=23 · LOW SAMPLE" — WR is never shown
+  alone as "edge".
+- **📖 /playbook** (items 1+2): per session — live state (DST clocks),
+  today's scheduled events (LIVE calendar), computed typical range % from
+  10 days of stored candles (labelled "Historical behavior", with
+  session-day counts), your real closed-trade edge, deterministic
+  warnings (HIGH events / empty calendar / stale symbols / weekend), and
+  the SESSION CALL card. Session-transition tables (ASIA→LONDON→NY):
+  prev-session H/L/move %, first-hour accept/reject/break of the prev
+  range, volatility ratio, events at the hand-over — computed from
+  today's closed candles, section appears only after a hand-over exists.
+- **📊 /matrix** (item 3): ASSET × SESSION matrix of your closed trades,
+  full stat block per cell, LOW SAMPLE labels, honest empty state.
+  Session read from the stored trade field, deterministically backfilled
+  from open time when the reporter left it blank.
+- **📰 /event-impact** (item 5): event-family × asset historical impact
+  from stored closed candles ±1h around PAST events, using the
+  deterministic news→asset mapping; avg |move|, signed move, vol ratio,
+  n + verdict. Deterministic family keys (lowercase, digits stripped).
+  With today's short feed history the matrix honestly shows LOW SAMPLE /
+  empty — it earns confidence as the hourly feed accumulates.
+- **/funnel** (item 4): every reason code now renders its fixed
+  human-readable explanation from a code table (never AI-guessed).
+- **/session-analysis** (item 6): "Brother Bot edge" upgraded to the full
+  closed-trade stat line; signal-outcome WR kept as a labelled secondary.
+- Tests: 118 passing (7 new in tests/test_intel_p1.py — unit, empty-data,
+  LOW SAMPLE, reproducibility, page integration). No schema change.
+P2 (fingerprints, grade calibration, unified FreshnessStatus, AI Research
+Analyst, correlation engine) remains open — next milestone.
+
+
 ## 2.4.1 — Freshness Law reaches the display layer (live-data audit fixes)
 
 Root-caused from a live prod screenshot: v18 bias updates stopped ~16 days

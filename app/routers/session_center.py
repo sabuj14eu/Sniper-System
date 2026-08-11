@@ -147,6 +147,27 @@ BRAIN_CODES = [("news", "NEWS_GATE"), ("structure", "STRUCTURE_GATE"), ("locatio
                ("session", "SESSION_GATE"), ("spread", "SPREAD_GATE"), ("quota", "RISK_GATE")]
 
 
+# P1 item 4: every reason code carries a fixed human explanation —
+# derived from the code itself, never AI-guessed.
+CODE_EXPLANATIONS = {
+    "READY": "Every gate passed: fresh data, acceptable news risk, a confirmed fresh brain plan with levels, no bias conflict.",
+    "DATA_STALE": "Market data freshness gate failed — the newest closed candle is too old for this market's clock.",
+    "NEWS_HIGH": "HIGH-impact event within the configured risk window — plans pause until it passes.",
+    "BIAS_CONFLICT": "The plan's direction conflicts with the validated directional condition — conflicts produce WAIT, never a forced agreement.",
+    "BRAIN_REJECTED": "The brain itself rejected the latest decision for this market.",
+    "PLAN_EXPIRED": "The approved plan exceeded its 12h lifecycle TTL — a stale plan is not READY.",
+    "NO_CONFIRMED_PLAN": "Price is in a zone, but no confirmed brain entry exists — zone ≠ entry, the planner never invents one.",
+    "NO_SETUP": "Required setup conditions are not currently satisfied.",
+    "OTHER": "Rejection reason stored verbatim but matches no known keyword — read the raw text in Decision Lab.",
+    "NEWS_GATE": "Brain gate: news filter blocked the signal.",
+    "STRUCTURE_GATE": "Brain gate: market structure / location check failed.",
+    "RISK_GATE": "Brain gate: risk, margin or quota limit blocked the signal.",
+    "COUNCIL_THRESHOLD": "Brain gate: the AI council vote fell below the approval threshold.",
+    "SESSION_GATE": "Brain gate: outside the allowed trading session.",
+    "SPREAD_GATE": "Brain gate: spread too wide at decision time.",
+}
+
+
 def plan_code(plan: dict) -> str:
     if plan.get("status") == "READY":
         return "READY"
@@ -185,6 +206,14 @@ def session_analysis(request: Request, db: Session = Depends(get_db),
 
     decided = (db.query(Signal)
                .filter(Signal.outcome.in_(("win", "loss"))).all())
+    # P1 item 6: WR alone is never "edge" — full stats from real closed
+    # trades (P&L magnitudes), signal WR kept as a secondary line.
+    from app.models.trading import Trade
+    from app.routers.intel import _norm_session
+    from app.services.stats import fmt_edge, trade_stats
+
+    closed_trades = (db.query(Trade)
+                     .filter(Trade.user_id == user.id, Trade.status == "closed").all())
     sessions = []
     for name, h0, h1 in SESSION_WINDOWS:
         evs = (db.query(EconomicEvent)
@@ -194,8 +223,11 @@ def session_analysis(request: Request, db: Session = Depends(get_db),
         bucket = [s for s in decided if session_of(s.created_at) == name]
         wins = sum(1 for s in bucket if s.outcome == "win")
         n = len(bucket)
+        tstats = trade_stats([t for t in closed_trades if _norm_session(t) == name])
         sessions.append({
             "name": name, "events": evs,
+            "trade_edge": fmt_edge(tstats),
+            "trade_verdict": tstats["verdict"],
             "edge": {"n": n, "wr": round(wins / n * 100) if n else None,
                      "note": ("LOW SAMPLE" if 0 < n < 20 else
                               "no decided signals yet" if n == 0 else "")},
@@ -235,5 +267,6 @@ def decision_funnel(request: Request, db: Session = Depends(get_db),
     return templates.TemplateResponse(request, "dash/funnel.html", {
         "user": user, "active": "funnel", "live_rows": live_rows, "plans": plans,
         "total": total, "approved": approved, "rejected_n": len(rejected),
-        "codes": codes.most_common(), "plan_code": plan_code, "now": now,
+        "codes": codes.most_common(), "plan_code": plan_code,
+        "explain": CODE_EXPLANATIONS, "now": now,
     })

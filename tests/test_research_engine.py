@@ -196,7 +196,7 @@ def test_exchange_clock_dst_and_preopen():
 def test_session_analysis_and_funnel_pages(admin_client):
     page = admin_client.get("/session-analysis")
     assert page.status_code == 200
-    for token in ("Session Analysis", "DST-correct", "Brother Bot edge", "LONDON"):
+    for token in ("Session Analysis", "DST-correct", "closed-trade edge", "LONDON"):
         assert token in page.text
 
     page = admin_client.get("/funnel")

@@ -1,0 +1,286 @@
+"""P1 Intelligence — Session Playbook, Transition Analysis, Performance
+Matrix, Event Impact Matrix (v2.5).
+
+CONSTITUTIONAL RULE: every number on these pages comes from the SAME
+validated truth layer as Session Command / Planner / Funnel — stored
+closed candles, the freshness-gated snapshot, the live calendar and real
+closed trades. Nothing here invents market expectations; historical
+characteristics are computed from stored candles, sample sizes are always
+shown, and stale/empty data renders as an honest note, never as a claim.
+"""
+from __future__ import annotations
+
+from collections import defaultdict
+from datetime import timedelta
+
+from fastapi import APIRouter, Depends, Request
+from sqlalchemy.orm import Session
+
+from app.database import get_db
+from app.deps import current_user
+from app.models.trading import Candle, EconomicEvent, Trade
+from app.models.user import User, utcnow
+from app.routers.scanner_page import CORE_UNIVERSE
+from app.routers.session_center import SESSION_WINDOWS, build_session_view
+from app.services.market_time import aware, closed_only, current_session, session_of
+from app.services.stats import fmt_edge, sample_verdict, trade_stats
+from app.templating import templates
+
+router = APIRouter(tags=["intel"])
+
+CHARACTER_LOOKBACK_D = 10  # weekdays of stored candles behind "typical range"
+
+
+def _day_candles(db: Session, symbol: str, since_days: int) -> list:
+    day0 = utcnow().replace(hour=0, minute=0, second=0, microsecond=0)
+    rows = (db.query(Candle)
+            .filter(Candle.symbol == symbol, Candle.tf == "15m",
+                    Candle.ts >= day0 - timedelta(days=since_days))
+            .order_by(Candle.ts.asc()).all())
+    return closed_only(rows, "15m")
+
+
+def session_character(db: Session, symbols: list[str]) -> dict:
+    """Typical per-session range % per symbol, computed from the last
+    CHARACTER_LOOKBACK_D days of stored 15m candles. Computed history,
+    never an invented 'expectation'; n (session-days) is always carried."""
+    out: dict[str, dict] = {name: {} for name, _, _ in SESSION_WINDOWS}
+    for sym in symbols:
+        rows = _day_candles(db, sym, CHARACTER_LOOKBACK_D + 1)
+        buckets: dict[tuple, list] = defaultdict(list)
+        for c in rows:
+            ts = aware(c.ts)
+            if ts.weekday() >= 5:
+                continue
+            for name, h0, h1 in SESSION_WINDOWS:
+                if h0 <= ts.hour < h1:
+                    buckets[(name, ts.date())].append(c)
+                    break
+        per_session: dict[str, list[float]] = defaultdict(list)
+        for (name, _day), cs in buckets.items():
+            lo, hi = min(c.low for c in cs), max(c.high for c in cs)
+            if lo > 0:
+                per_session[name].append((hi - lo) / lo * 100)
+        for name, ranges in per_session.items():
+            out[name][sym] = {"avg_range_pct": round(sum(ranges) / len(ranges), 2),
+                              "n_days": len(ranges)}
+    return out
+
+
+def _norm_session(t: Trade) -> str:
+    s = (t.session or "").lower().replace(" ", "")
+    if s in ("asia",):
+        return "ASIA"
+    if s in ("london",):
+        return "LONDON"
+    if s in ("newyork", "ny"):
+        return "NEW YORK"
+    return session_of(t.open_time)  # deterministic fallback from open time
+
+
+def build_transition(db: Session, symbol: str, prev_win: tuple, new_win: tuple) -> dict | None:
+    """Facts of one session hand-over TODAY for one market — computed from
+    stored closed candles only. None when the data doesn't exist yet."""
+    name_p, p0, p1 = prev_win
+    name_n, n0, _ = new_win
+    now = utcnow()
+    day0 = now.replace(hour=0, minute=0, second=0, microsecond=0)
+    if now.hour < n0:          # the new session hasn't opened yet today
+        return None
+    rows = _day_candles(db, symbol, 0)
+    prev = [c for c in rows if p0 <= aware(c.ts).hour < p1]
+    first_hour = [c for c in rows if n0 <= aware(c.ts).hour < n0 + 1]
+    if not prev or not first_hour:
+        return None
+    p_open, p_close = prev[0].open, prev[-1].close
+    p_high, p_low = max(c.high for c in prev), min(c.low for c in prev)
+    move_pct = round((p_close - p_open) / p_open * 100, 2) if p_open else None
+    f_close = first_hour[-1].close
+    behavior = ("ACCEPTING prev range" if p_low <= f_close <= p_high
+                else "BREAKING ABOVE prev high" if f_close > p_high
+                else "BREAKING BELOW prev low")
+    prev_hours = max((p1 - p0), 1)
+    prev_hr_range = (p_high - p_low) / prev_hours
+    f_range = max(c.high for c in first_hour) - min(c.low for c in first_hour)
+    vol_ratio = round(f_range / prev_hr_range, 2) if prev_hr_range > 0 else None
+    events = (db.query(EconomicEvent)
+              .filter(EconomicEvent.event_time >= day0 + timedelta(hours=n0 - 1),
+                      EconomicEvent.event_time < day0 + timedelta(hours=n0 + 1)).all())
+    return {"symbol": symbol, "from": name_p, "to": name_n,
+            "prev_high": p_high, "prev_low": p_low, "prev_move_pct": move_pct,
+            "behavior": behavior, "vol_ratio": vol_ratio,
+            "events": [e for e in events if symbol in (e.affected_symbols or [])]}
+
+
+@router.get("/playbook")
+def playbook(request: Request, db: Session = Depends(get_db),
+             user: User = Depends(current_user)):
+    """Deterministic Session Playbook: per session — live state, scheduled
+    events, computed movers/volatility, READY setups, historical edge and
+    warnings. Historical behavior and today's live facts are labelled apart."""
+    from app.routers.planner import GRADE_ORDER, build_plan, build_session_call
+    from app.services.exchange_clock import exchange_states
+
+    now = utcnow()
+    day0 = now.replace(hour=0, minute=0, second=0, microsecond=0)
+    sess = current_session(now)
+    views = {v["symbol"]: v for v in (build_session_view(db, s) for s in CORE_UNIVERSE)}
+    character = session_character(db, CORE_UNIVERSE)
+    plans = [build_plan(db, s, now) for s in CORE_UNIVERSE]
+    ready = sorted([p for p in plans if p["status"] == "READY"],
+                   key=lambda p: (GRADE_ORDER.get(p.get("grade") or "", 9),
+                                  -(p.get("score") or 0)))
+    closed_trades = (db.query(Trade)
+                     .filter(Trade.user_id == user.id, Trade.status == "closed").all())
+    stale_syms = [s for s, v in views.items() if not v["snap"].get("candle_fresh")]
+
+    sessions = []
+    for win in SESSION_WINDOWS:
+        name, h0, h1 = win
+        evs = (db.query(EconomicEvent)
+               .filter(EconomicEvent.event_time >= day0 + timedelta(hours=h0),
+                       EconomicEvent.event_time < day0 + timedelta(hours=h1))
+               .order_by(EconomicEvent.event_time).all())
+        high_evs = [e for e in evs if e.impact == "high"]
+        edge = trade_stats([t for t in closed_trades if _norm_session(t) == name])
+        # Warnings: live facts only — never an invented market opinion.
+        warnings = []
+        if high_evs:
+            warnings.append(f"{len(high_evs)} HIGH-impact event(s) in this window — expect spread/volatility spikes")
+        if db.query(EconomicEvent).count() == 0:
+            warnings.append("Calendar feed EMPTY — news risk UNKNOWN, verify manually")
+        if name == sess and stale_syms:
+            warnings.append(f"stale market data: {', '.join(stale_syms)} — no scenarios for these")
+        if now.weekday() >= 5:
+            warnings.append("weekend — non-crypto markets closed")
+        # Typical range = computed history, top-3 movers of this session.
+        char = sorted(character[name].items(),
+                      key=lambda kv: -kv[1]["avg_range_pct"])[:3]
+        sessions.append({
+            "name": name, "active": name == sess, "events": evs,
+            "high_events": high_evs, "edge": edge, "edge_line": fmt_edge(edge),
+            "character": char, "warnings": warnings,
+        })
+
+    # Transitions that already happened today, most liquid markets first.
+    transitions = []
+    for prev_win, new_win in zip(SESSION_WINDOWS, SESSION_WINDOWS[1:]):
+        rows = [t for s in CORE_UNIVERSE if (t := build_transition(db, s, prev_win, new_win))]
+        if rows:
+            transitions.append({"from": prev_win[0], "to": new_win[0], "rows": rows})
+
+    return templates.TemplateResponse(request, "dash/playbook.html", {
+        "user": user, "active": "playbook", "sessions": sessions,
+        "transitions": transitions, "session": sess,
+        "ready": ready[:3], "call": build_session_call(plans, ready, sess),
+        "exchanges": exchange_states(db, now),
+        "lookback_d": CHARACTER_LOOKBACK_D, "now": now,
+    })
+
+
+@router.get("/matrix")
+def performance_matrix(request: Request, db: Session = Depends(get_db),
+                       user: User = Depends(current_user)):
+    """ASSET × SESSION matrix of YOUR closed trades — full honest stats per
+    cell (WR+CI, PF, expectancy, avg win/loss, net, n) with Evidence-Law
+    labels. A cell is never called 'good' from a tiny sample."""
+    closed = (db.query(Trade)
+              .filter(Trade.user_id == user.id, Trade.status == "closed").all())
+    names = [w[0] for w in SESSION_WINDOWS]
+    by_symbol: dict[str, list] = defaultdict(list)
+    for t in closed:
+        by_symbol[t.symbol].append(t)
+    rows = []
+    for sym in sorted(by_symbol, key=lambda s: -len(by_symbol[s])):
+        cells = {}
+        for name in names:
+            cells[name] = trade_stats([t for t in by_symbol[sym]
+                                       if _norm_session(t) == name])
+        cells["TOTAL"] = trade_stats(by_symbol[sym])
+        rows.append({"symbol": sym, "cells": cells})
+    totals = {name: trade_stats([t for t in closed if _norm_session(t) == name])
+              for name in names}
+    totals["TOTAL"] = trade_stats(closed)
+    import math
+
+    return templates.TemplateResponse(request, "dash/matrix.html", {
+        "user": user, "active": "matrix", "rows": rows, "names": names,
+        "totals": totals, "n_closed": len(closed), "inf": math.inf,
+        "now": utcnow(),
+    })
+
+
+# --- Event Impact Matrix ----------------------------------------------------
+
+EVENT_WINDOW_BARS = 4          # 4×15m = 1h before / after the event
+MAX_PAST_EVENTS = 200
+
+
+def _family(title: str) -> str:
+    """Deterministic event family: lowercase, digits stripped — so 'CPI y/y
+    3.2%' and 'CPI y/y 2.9%' aggregate together. No model guessing."""
+    return " ".join("".join(ch for ch in (title or "").lower()
+                            if not ch.isdigit() and ch not in "%().,:").split())
+
+
+def event_impact(db: Session) -> list[dict]:
+    """Historical Event × Asset impact, computed strictly from stored
+    closed candles around PAST events (uses the deterministic news→asset
+    mapping). Tiny history renders as LOW SAMPLE / INSUFFICIENT — the
+    matrix earns confidence only as the live feed accumulates."""
+    now = utcnow()
+    past = (db.query(EconomicEvent)
+            .filter(EconomicEvent.event_time < now)
+            .order_by(EconomicEvent.event_time.desc())
+            .limit(MAX_PAST_EVENTS).all())
+    samples: dict[tuple, list[dict]] = defaultdict(list)
+    impacts: dict[tuple, str] = {}
+    for e in past:
+        for sym in (e.affected_symbols or []):
+            ts = aware(e.event_time)
+            rows = (db.query(Candle)
+                    .filter(Candle.symbol == sym, Candle.tf == "15m",
+                            Candle.ts >= ts - timedelta(minutes=15 * (EVENT_WINDOW_BARS + 1)),
+                            Candle.ts <= ts + timedelta(minutes=15 * (EVENT_WINDOW_BARS + 1)))
+                    .order_by(Candle.ts.asc()).all())
+            rows = closed_only(rows, "15m")
+            pre = [c for c in rows if aware(c.ts) < ts][-EVENT_WINDOW_BARS:]
+            post = [c for c in rows if aware(c.ts) >= ts][:EVENT_WINDOW_BARS]
+            if len(pre) < EVENT_WINDOW_BARS or len(post) < EVENT_WINDOW_BARS:
+                continue  # no candle coverage -> no claim
+            base = pre[-1].close
+            move = (post[-1].close - base) / base * 100 if base else None
+            pre_rng = sum(c.high - c.low for c in pre) / len(pre)
+            post_rng = sum(c.high - c.low for c in post) / len(post)
+            key = (_family(e.title), sym)
+            impacts[key] = e.impact
+            samples[key].append({
+                "move_pct": move,
+                "vol_ratio": post_rng / pre_rng if pre_rng > 0 else None,
+            })
+    out = []
+    for (family, sym), obs in samples.items():
+        moves = [o["move_pct"] for o in obs if o["move_pct"] is not None]
+        vols = [o["vol_ratio"] for o in obs if o["vol_ratio"] is not None]
+        n = len(obs)
+        out.append({
+            "family": family, "symbol": sym, "impact": impacts.get((family, sym)),
+            "n": n, "verdict": sample_verdict(n),
+            "avg_abs_move": round(sum(abs(m) for m in moves) / len(moves), 3) if moves else None,
+            "avg_move": round(sum(moves) / len(moves), 3) if moves else None,
+            "avg_vol_ratio": round(sum(vols) / len(vols), 2) if vols else None,
+        })
+    out.sort(key=lambda r: (-r["n"], -(r["avg_abs_move"] or 0)))
+    return out
+
+
+@router.get("/event-impact")
+def event_impact_page(request: Request, db: Session = Depends(get_db),
+                      user: User = Depends(current_user)):
+    rows = event_impact(db)
+    n_past = (db.query(EconomicEvent)
+              .filter(EconomicEvent.event_time < utcnow()).count())
+    return templates.TemplateResponse(request, "dash/event_impact.html", {
+        "user": user, "active": "event_impact", "rows": rows,
+        "n_past": n_past, "window_bars": EVENT_WINDOW_BARS, "now": utcnow(),
+    })

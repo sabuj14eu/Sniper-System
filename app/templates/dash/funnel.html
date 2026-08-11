@@ -7,10 +7,13 @@
   <div class="bg-slate-900 border border-slate-800 rounded-xl p-5">
     <h3 class="font-semibold text-white mb-3">Live planner gates <span class="text-xs text-slate-500 font-normal">(8 markets, this moment)</span></h3>
     {% for r in live_rows %}
-    <div class="flex items-center gap-2 mb-1 text-sm">
-      <div class="w-44 {{ 'text-emerald-400 font-bold' if r.code == 'READY' else 'text-slate-300' }}">{{ r.code }}</div>
-      <div class="bg-slate-800 rounded h-4" style="width: {{ r.n * 24 }}px"></div>
-      <div class="text-slate-400">{{ r.n }}</div>
+    <div class="mb-2 text-sm">
+      <div class="flex items-center gap-2">
+        <div class="w-44 {{ 'text-emerald-400 font-bold' if r.code == 'READY' else 'text-slate-300' }}">{{ r.code }}</div>
+        <div class="bg-slate-800 rounded h-4" style="width: {{ r.n * 24 }}px"></div>
+        <div class="text-slate-400">{{ r.n }}</div>
+      </div>
+      <div class="text-xs text-slate-500 ml-0.5">{{ explain.get(r.code, '') }}</div>
     </div>
     {% endfor %}
     <table class="w-full text-xs mt-3">
@@ -30,10 +33,13 @@
     </div>
     <div class="text-xs text-slate-500 mb-1">Rejections by reason code:</div>
     {% for code, n in codes %}
-    <div class="flex items-center gap-2 mb-1 text-sm">
-      <div class="w-44 text-slate-300">{{ code }}</div>
-      <div class="bg-rose-500/30 rounded h-4" style="width: {{ (n * 200 / rejected_n) | round | int if rejected_n else 0 }}px"></div>
-      <div class="text-slate-400">{{ n }}</div>
+    <div class="mb-2 text-sm">
+      <div class="flex items-center gap-2">
+        <div class="w-44 text-slate-300">{{ code }}</div>
+        <div class="bg-rose-500/30 rounded h-4" style="width: {{ (n * 200 / rejected_n) | round | int if rejected_n else 0 }}px"></div>
+        <div class="text-slate-400">{{ n }}</div>
+      </div>
+      <div class="text-xs text-slate-500 ml-0.5">{{ explain.get(code, '') }}</div>
     </div>
     {% else %}<div class="text-sm text-slate-500">No rejections recorded in the window.</div>{% endfor %}
     <p class="text-xs text-slate-600 mt-3">Codes are keyword-derived from stored rejection reasons; raw text stays in the <a href="/decision-lab" class="text-brand">Decision Lab</a> (append-only).</p>

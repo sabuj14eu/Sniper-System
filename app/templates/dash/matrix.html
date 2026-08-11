@@ -1,0 +1,42 @@
+{% extends "dash/_base.html" %}
+{% from "_macros.html" import badge %}
+{% block content %}
+<h1 class="text-2xl font-bold text-white mb-1">📊 Session Performance Matrix</h1>
+<p class="text-sm text-slate-500 mb-4">Your closed trades, ASSET × SESSION. Every cell shows the full evidence block — WR is never shown alone as "edge" (Evidence Law: n&lt;20 is luck, ~100 to judge). Session comes from the stored trade session, deterministically backfilled from open time when missing.</p>
+
+{% if n_closed == 0 %}
+<div class="bg-slate-900 border border-dashed border-slate-700 rounded-xl p-8 text-center text-slate-500">
+  No closed trades recorded yet — the matrix builds itself from real MT5 history as trades close. INSUFFICIENT DATA is the honest state, not a zero edge.
+</div>
+{% else %}
+<div class="bg-slate-900 border border-slate-800 rounded-xl overflow-x-auto">
+<table class="data w-full">
+<tr><th>Asset</th>{% for n in names %}<th>{{ n }}</th>{% endfor %}<th>TOTAL</th></tr>
+{% macro cell(s) %}
+  {% if s.n == 0 %}<span class="text-slate-600 text-xs">—</span>
+  {% else %}
+  <div class="text-sm"><b class="{{ 'text-emerald-400' if s.net and s.net > 0 else 'text-rose-400' if s.net and s.net < 0 else 'text-slate-300' }}">{{ s.wr }}%</b>
+    <span class="text-xs text-slate-500">WR</span>
+    {% if s.wr_ci %}<span class="text-[10px] text-slate-600">({{ s.wr_ci[0] }}–{{ s.wr_ci[1] }})</span>{% endif %}</div>
+  <div class="text-xs text-slate-400">PF {{ '∞' if s.pf == inf else s.pf if s.pf is not none else '—' }} · exp {{ '%+.2f' % s.expectancy }}</div>
+  <div class="text-xs text-slate-500">net {{ '%+.2f' % s.net }} · n={{ s.n }}</div>
+  {% if s.verdict %}<div class="text-[10px] text-amber-400">{{ s.verdict }}</div>{% endif %}
+  {% endif %}
+{% endmacro %}
+{% for r in rows %}
+<tr>
+  <td class="font-bold align-top">{{ r.symbol }}</td>
+  {% for n in names %}<td class="align-top">{{ cell(r.cells[n]) }}</td>{% endfor %}
+  <td class="align-top border-l border-slate-800">{{ cell(r.cells['TOTAL']) }}</td>
+</tr>
+{% endfor %}
+<tr class="border-t-2 border-slate-700">
+  <td class="font-bold align-top text-slate-400">ALL</td>
+  {% for n in names %}<td class="align-top">{{ cell(totals[n]) }}</td>{% endfor %}
+  <td class="align-top border-l border-slate-800">{{ cell(totals['TOTAL']) }}</td>
+</tr>
+</table>
+</div>
+<p class="text-xs text-slate-600 mt-3">CI = Wilson 95% interval on WR — small n gives a wide interval on purpose. avg win / avg loss and max drawdown per cell are in the exported stats; net includes commission and swap. A LOW SAMPLE cell is a question, not an answer.</p>
+{% endif %}
+{% endblock %}

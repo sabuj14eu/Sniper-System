@@ -1,0 +1,36 @@
+{% extends "dash/_base.html" %}
+{% from "_macros.html" import badge %}
+{% block content %}
+<h1 class="text-2xl font-bold text-white mb-1">📰 Event Impact Matrix</h1>
+<p class="text-sm text-slate-500 mb-4">What each event family historically did to each market — computed strictly from stored closed candles ±{{ window_bars }}×15m around PAST calendar events, using the deterministic news→asset mapping. The matrix earns confidence only as the live feed accumulates history; small samples say so.</p>
+
+<div class="bg-slate-900 border border-slate-800 rounded-xl p-4 mb-4 text-sm text-slate-400">
+  {{ n_past }} past events stored · {{ rows | length }} event×asset combinations with full candle coverage.
+  {% if n_past == 0 %}<span class="text-amber-400">Calendar history is empty — no impact claims can be made yet (missing data ≠ no impact).</span>{% endif %}
+</div>
+
+{% if rows %}
+<div class="bg-slate-900 border border-slate-800 rounded-xl overflow-x-auto">
+<table class="data w-full">
+<tr><th>Event family</th><th>Impact</th><th>Asset</th><th>Avg |move| 1h</th><th>Avg move</th><th>Vol after/before</th><th>n</th><th>Evidence</th></tr>
+{% for r in rows %}
+<tr>
+  <td class="text-xs max-w-xs">{{ r.family }}</td>
+  <td>{{ badge((r.impact or '?') | upper, 'red' if r.impact == 'high' else 'yellow' if r.impact == 'medium' else 'slate') }}</td>
+  <td class="font-bold">{{ r.symbol }}</td>
+  <td>{{ (r.avg_abs_move ~ '%') if r.avg_abs_move is not none else '—' }}</td>
+  <td class="{{ 'text-emerald-400' if r.avg_move and r.avg_move > 0 else 'text-rose-400' if r.avg_move and r.avg_move < 0 else '' }}">{{ ('%+.3f%%' % r.avg_move) if r.avg_move is not none else '—' }}</td>
+  <td>{{ (r.avg_vol_ratio ~ '×') if r.avg_vol_ratio is not none else '—' }}</td>
+  <td>{{ r.n }}</td>
+  <td class="text-xs {{ 'text-amber-400' if r.verdict else 'text-emerald-400' }}">{{ r.verdict or 'OK' }}</td>
+</tr>
+{% endfor %}
+</table>
+</div>
+{% else %}
+<div class="bg-slate-900 border border-dashed border-slate-700 rounded-xl p-8 text-center text-slate-500">
+  No past event has full candle coverage yet. This is the honest empty state — the matrix fills in automatically as the hourly calendar feed and candle reporter accumulate shared history. No numbers are invented to decorate this page.
+</div>
+{% endif %}
+<p class="text-xs text-slate-600 mt-3">Event families are deterministic (lowercased titles, digits stripped) so "CPI y/y 3.2%" and "CPI y/y 2.9%" aggregate. Context/research only — this page never creates or modifies a trade.</p>
+{% endblock %}
