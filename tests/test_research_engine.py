@@ -136,3 +136,39 @@ def test_session_command_center(admin_client, client):
     db.close()
     if n_events == 0:
         assert "NEWS UNKNOWN" in page.text
+
+
+def test_news_feed_restored_without_restart(client):
+    """Audit Test 3: fresh events arriving flip UNKNOWN -> KNOWN live —
+    freshness is DB-driven, never cached in the process."""
+    from datetime import timedelta
+
+    from app.database import SessionLocal
+    from app.models.user import utcnow
+    from app.routers.workspace import news_risk
+
+    db = SessionLocal()
+    before, _ = news_risk(db)
+    r = client.post("/webhooks/brain/news", headers=H, json={"events": [{
+        "title": "CPI", "impact": "high",
+        "event_time": (utcnow() + timedelta(hours=3)).isoformat(),
+        "affected_symbols": ["GOLD", "US100"]}]})
+    assert r.status_code == 200
+    after, ev = news_risk(db)
+    assert after in ("LOW", "ELEVATED", "HIGH") and after != "UNKNOWN"
+    db.close()
+
+
+def test_scenario_reproducibility(client):
+    """Audit Test 8: same stored candles -> identical scenario numbers.
+    The writing layer phrases; it has no authority over the levels."""
+    from app.database import SessionLocal
+    from app.routers.session_center import build_session_view
+
+    db = SessionLocal()
+    a = build_session_view(db, "US100")
+    b = build_session_view(db, "US100")
+    assert a["levels"] == b["levels"]
+    if a["scenarios"]:
+        assert a["scenarios"] == b["scenarios"]  # deterministic, no RNG, no AI numbers
+    db.close()
