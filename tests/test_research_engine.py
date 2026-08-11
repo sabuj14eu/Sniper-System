@@ -71,3 +71,33 @@ def test_ai_trading_command_thesis_and_flip(admin_client, client):
                   "TREND FLIP", "KEEP / CLOSE / MODIFY", "never reverses",
                   "HUMAN DECISION", "WAIT is the correct decision"):
         assert token in page.text
+
+
+def test_freshness_law_stale_bias_and_unknown_news(client):
+    """STALE DATA MUST NEVER BECOME A VALID POSITIVE SIGNAL:
+    16-day-old bias is INVALID (not 81% bullish); empty calendar is
+    UNKNOWN (never LOW); UNKNOWN fails news<=X scan conditions."""
+    from datetime import timedelta
+
+    from app.database import SessionLocal
+    from app.models.trading import EconomicEvent, MarketBias
+    from app.models.user import utcnow
+    from app.routers.workspace import news_risk
+    from app.services.scanner import _check, build_snapshot
+
+    db = SessionLocal()
+    bias = db.query(MarketBias).filter_by(symbol="RSCHUSD").first()
+    bias.updated_at = utcnow() - timedelta(days=16)
+    db.commit()
+
+    snap = build_snapshot(db, "RSCHUSD", "15m")
+    assert snap["trend"] is None and snap["score"] is None   # stale -> unused
+    assert snap["bias_stale_h"] and snap["bias_stale_h"] > 300
+
+    # News: empty calendar -> UNKNOWN, and UNKNOWN fails a "news <= LOW" gate.
+    if db.query(EconomicEvent).count() == 0:
+        level, _ = news_risk(db)
+        assert level == "UNKNOWN"
+    ok, _ = _check({"field": "news", "value": "LOW"}, {"news": "UNKNOWN"})
+    assert ok is False
+    db.close()

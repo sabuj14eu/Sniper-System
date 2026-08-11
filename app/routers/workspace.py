@@ -140,6 +140,10 @@ def next_high_impact(db: Session) -> EconomicEvent | None:
 
 
 def news_risk(db: Session) -> tuple[str, EconomicEvent | None]:
+    """FRESHNESS LAW: a missing calendar is UNKNOWN risk, never LOW.
+    An empty feed proves nothing about the world."""
+    if db.query(EconomicEvent).count() == 0:
+        return "UNKNOWN", None
     ev = next_high_impact(db)
     if ev:
         ts = ev.event_time if ev.event_time.tzinfo else ev.event_time.replace(tzinfo=timezone.utc)

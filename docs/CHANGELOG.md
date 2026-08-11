@@ -1,5 +1,25 @@
 # Changelog
 
+## 2.2.1 — Freshness Law (Priority 0 hardening)
+
+New constitutional law (CLAUDE.md): STALE DATA MUST NEVER BECOME A VALID
+POSITIVE SIGNAL.
+- **Bias freshness gate** at the source (build_snapshot): MarketBias older
+  than BIAS_MAX_AGE_H (24 market-clock hours) is treated as ABSENT — trend,
+  score, regime, zone all become None/WAIT. Because the gate lives in the
+  snapshot, scanner, planner, AI Trading Command and the thesis engine all
+  inherit it at once. A 16-day-old "81% bullish" can never gate a trade
+  again; snapshot exposes bias_stale_h for honest display.
+- **NEWS_MISSING → UNKNOWN, never LOW**: news_risk returns UNKNOWN on an
+  empty calendar; per-symbol news inherits UNKNOWN; UNKNOWN fails
+  "news ≤ X" scan conditions by default (NEWS_ORDER fallback).
+- Planner why-panels disclose "bias STALE (Xh) — NOT used" and
+  "news UNKNOWN — feed missing, verify manually".
+No schema change. Remaining audit items (freshness engine unification,
+decision funnel, signal fingerprints, grade calibration, CI intervals,
+plan TTL per TF, exposure aggregation) are the next milestone's backlog.
+
+
 ## 2.2-core — AI Trading Command (/ai-trading)
 
 The daily decision workspace, first in the nav. Session/data/brain/MT5

@@ -25,6 +25,7 @@ from app.models.user import utcnow
 MACRO_SYMBOLS = {"DXY", "US10Y", "VIX"}
 
 TF_MINUTES = {"1m": 1, "5m": 5, "15m": 15, "30m": 30, "1h": 60, "4h": 240, "1d": 1440}
+BIAS_MAX_AGE_H = 24  # market-clock hours; beyond this bias is STALE, not used
 STALE_BARS = 3  # candle data older than 3 bars is stale for scanning
 
 # Central market-time rules (sessions, weekend staleness) — one truth.
@@ -131,6 +132,15 @@ def build_snapshot(db: Session, symbol: str, tf: str = "15m", user_id: int | Non
     )
 
     bias = db.query(MarketBias).filter_by(symbol=symbol).first()
+    # FRESHNESS LAW: stale bias must never become a valid positive signal.
+    # Age is measured on the market clock (weekend-quiet aware).
+    bias_stale_h = None
+    if bias is not None and bias.updated_at is not None:
+        _bts = _aware(bias.updated_at)
+        _age_s = (market_reference_time(symbol) - _bts).total_seconds()
+        if _age_s > BIAS_MAX_AGE_H * 3600:
+            bias_stale_h = round(_age_s / 3600, 1)
+            bias = None  # STALE — not used for any decision downstream
     sig = db.query(Signal).filter_by(symbol=symbol).order_by(Signal.created_at.desc()).first()
     candles = (
         db.query(Candle).filter_by(symbol=symbol, tf=tf)
@@ -161,7 +171,8 @@ def build_snapshot(db: Session, symbol: str, tf: str = "15m", user_id: int | Non
         has_open = db.query(Trade).filter_by(user_id=user_id, symbol=symbol, status="open").count() > 0
 
     risk_level, next_ev = news_risk(db)
-    symbol_news = "LOW"
+    # FRESHNESS LAW: an UNKNOWN feed stays UNKNOWN per symbol — never LOW.
+    symbol_news = "UNKNOWN" if risk_level == "UNKNOWN" else "LOW"
     if next_ev and symbol in (next_ev.affected_symbols or []):
         symbol_news = risk_level
 
@@ -198,6 +209,7 @@ def build_snapshot(db: Session, symbol: str, tf: str = "15m", user_id: int | Non
         "volume_ratio": volume_ratio(candles) if candle_fresh else None,
         "compression": compression(candles) if candle_fresh else None,
         "structure": structure_state(candles) if candle_fresh else None,
+        "bias_stale_h": bias_stale_h,
         # Brain Truth (context, never merged into market state)
         "signal": sig,
         "lifecycle": lifecycle,

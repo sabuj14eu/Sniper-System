@@ -64,7 +64,10 @@ def build_plan(db: Session, symbol: str, now: datetime) -> dict:
     if snap.get("vwap_dist_atr") is not None:
         plan["why"].append(f"VWAP dist {snap['vwap_dist_atr']} ATR")
     if news:
-        plan["why"].append(f"news {news}")
+        plan["why"].append(f"news {news}" + (" — feed missing, verify manually"
+                                             if news == "UNKNOWN" else ""))
+    if snap.get("bias_stale_h"):
+        plan["why"].append(f"bias STALE ({snap['bias_stale_h']}h) — NOT used")
 
     # Hard gates first — no entry may survive them.
     if not snap.get("candle_fresh"):

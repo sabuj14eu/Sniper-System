@@ -52,6 +52,17 @@ Corollaries, enforced in code — keep them enforced:
 - Evidence Law: n<20 is luck, ~100 to judge — labels say so.
 - Model Lab artifacts can never emit a signal or reach an executor.
 
+## FRESHNESS LAW (locked 2026-08-11, explicit user decision)
+STALE DATA MUST NEVER BECOME A VALID POSITIVE SIGNAL.
+- STALE BIAS  ≠ neutral — it is INVALID and unused (gate: BIAS_MAX_AGE_H,
+  market clock, enforced in build_snapshot so every consumer inherits it).
+- MISSING NEWS ≠ low risk — it is UNKNOWN (news_risk returns UNKNOWN on an
+  empty calendar; UNKNOWN fails "news ≤ X" conditions by default).
+- STALE PLAN ≠ ready (12h signal expiry) · STALE SERVER ≠ healthy
+  (heartbeats only) · STALE SIGNAL ≠ current opportunity · UNKNOWN ≠ any
+  direction. Every displayed number needs: source → timestamp → freshness
+  → authority → meaning → expiry.
+
 ## HOW TO WORK HERE
 Findings first, then code. Small verified diffs over rewrites. Run
 `pytest -q` before every commit. All user-visible money/risk numbers come
