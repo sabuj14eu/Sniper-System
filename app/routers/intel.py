@@ -169,10 +169,13 @@ def playbook(request: Request, db: Session = Depends(get_db),
         if rows:
             transitions.append({"from": prev_win[0], "to": new_win[0], "rows": rows})
 
+    from app.routers.planner import _ai_round
+
     return templates.TemplateResponse(request, "dash/playbook.html", {
         "user": user, "active": "playbook", "sessions": sessions,
         "transitions": transitions, "session": sess,
         "ready": ready[:3], "call": build_session_call(plans, ready, sess),
+        "ai_round": _ai_round(db),
         "exchanges": exchange_states(db, now),
         "lookback_d": CHARACTER_LOOKBACK_D, "now": now,
     })

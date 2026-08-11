@@ -155,6 +155,17 @@ def run_sweep(db: Session) -> dict:
 
     if maybe_run_nightly(db):
         result["nightly_research"] = "started"
+    # P2: one batch of blind Bot-vs-AI rounds per session window, so the
+    # SESSION CALL card always has a comparable AI line and the experiment
+    # samples on a fixed schedule. Failures stay inside the AI lane.
+    try:
+        from app.services.ai_analyst import maybe_auto_rounds
+
+        n = maybe_auto_rounds(db)
+        if n:
+            result["ai_rounds"] = n
+    except Exception:
+        log.exception("auto ai rounds failed")
     if any(result.values()):
         log.info("sweep: %s", result)
     return result

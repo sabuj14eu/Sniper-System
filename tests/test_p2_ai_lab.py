@@ -245,3 +245,39 @@ def test_grades_and_correlation_pages(admin_client):
         assert token in page.text
     # Test env has no key: the honest NOT CONFIGURED state must show.
     assert "NOT CONFIGURED" in page.text
+
+
+# ------------------------------------- automatic rounds + card AI line
+
+def test_auto_rounds_once_per_session_and_card_ai_line(admin_client, client):
+    """The sweeper records one batch of blind rounds per session window
+    (bounded), and the SESSION CALL card on Planner + Session Command
+    shows the AI's recorded opinion beside the bot call — display of
+    stored research, never a live call, never a gate."""
+    from app.database import SessionLocal
+    from app.models.trading import DecisionRecord
+    from app.models.user import utcnow
+    from app.services.ai_analyst import maybe_auto_rounds
+
+    if utcnow().weekday() >= 5:   # weekend: auto-rounds correctly dormant
+        db = SessionLocal()
+        assert maybe_auto_rounds(db) == 0
+        db.close()
+        return
+
+    db = SessionLocal()
+    db.query(DecisionRecord).delete()
+    db.commit()
+    first = maybe_auto_rounds(db)
+    assert 1 <= first <= 3                     # bounded batch
+    assert maybe_auto_rounds(db) == 0          # once per session, guarded
+    n_records = db.query(DecisionRecord).count()
+    assert n_records == first
+    db.close()
+
+    for path in ("/planner", "/session"):
+        page = admin_client.get(path)
+        assert page.status_code == 200
+        assert "SESSION CALL" in page.text
+        assert "🧠 AI" in page.text            # AI line present on the card
+        assert "research opinion only" in page.text

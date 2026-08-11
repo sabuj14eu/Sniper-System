@@ -463,3 +463,82 @@ def head_to_head(records: list) -> dict:
             "phase": ("SERIOUS EVALUATION possible" if n >= MIN_COMPARABLE_N
                       else "MEANINGFUL COMPARISON forming" if n >= 30
                       else "EARLY EVIDENCE — insufficient sample")}
+
+
+# ------------------------------------------------- automatic session rounds
+
+MAX_AUTO_SYMBOLS = 3
+
+
+def _session_start(now) -> "datetime":
+    """UTC start of the current session window today (weekend → None)."""
+    from app.services.market_time import SESSIONS
+
+    if now.weekday() >= 5:
+        return None
+    for _name, start, end in SESSIONS:
+        if start <= now.hour < end:
+            return now.replace(hour=start, minute=0, second=0, microsecond=0)
+    return now.replace(hour=0, minute=0, second=0, microsecond=0)
+
+
+def maybe_auto_rounds(db: Session) -> int:
+    """Once per session, automatically record blind rounds for the most
+    relevant assets (READY plans first, then top tradeability) so the
+    SESSION CALL card always carries a comparable AI opinion and the
+    experiment samples regularly instead of when someone remembers.
+    Bounded: MAX_AUTO_SYMBOLS rounds, max once per session window.
+    Runs even without an AI key — the bot lane + context still record;
+    the AI lane stays honestly NOT_CONFIGURED."""
+    now = utcnow()
+    start = _session_start(now)
+    if start is None:
+        return 0
+    if db.query(DecisionRecord).filter(DecisionRecord.created_at >= start).count():
+        return 0
+    from app.routers.planner import GRADE_ORDER, build_plan
+    from app.routers.scanner_page import CORE_UNIVERSE
+    from app.routers.session_center import build_session_view
+
+    plans = [build_plan(db, s, now) for s in CORE_UNIVERSE]
+    ready = sorted([p for p in plans if p["status"] == "READY"],
+                   key=lambda p: (GRADE_ORDER.get(p.get("grade") or "", 9),
+                                  -(p.get("score") or 0)))
+    symbols = [p["symbol"] for p in ready[:2]]
+    if len(symbols) < MAX_AUTO_SYMBOLS:
+        views = sorted((build_session_view(db, s) for s in CORE_UNIVERSE
+                        if s not in symbols),
+                       key=lambda v: -(v["tradeability"] or 0))
+        symbols += [v["symbol"] for v in views if v["tradeability"] is not None
+                    ][:MAX_AUTO_SYMBOLS - len(symbols)]
+    done = 0
+    for sym in symbols[:MAX_AUTO_SYMBOLS]:
+        try:
+            run_round(db, sym)
+            done += 1
+        except Exception:   # one bad symbol never blocks the rest
+            db.rollback()
+    return done
+
+
+def latest_round_view(db: Session) -> dict | None:
+    """The newest recorded round of the CURRENT session, shaped for the
+    SESSION CALL card's AI line. None outside a session or before the
+    first round — the card then says so instead of inventing an opinion."""
+    now = utcnow()
+    start = _session_start(now)
+    if start is None:
+        return None
+    rec = (db.query(DecisionRecord)
+           .filter(DecisionRecord.created_at >= start)
+           .order_by(DecisionRecord.created_at.desc()).first())
+    if rec is None:
+        return None
+    ai = rec.ai_call or {}
+    age_min = int((now - aware(rec.created_at)).total_seconds() // 60)
+    return {"symbol": rec.symbol, "status": ai.get("status"),
+            "decision": ai.get("decision"), "entry": ai.get("entry"),
+            "sl": ai.get("sl"), "tp1": ai.get("tp1"),
+            "rationale": (ai.get("rationale") or "")[:140],
+            "grounding": (rec.grounding or {}).get("verdict"),
+            "age_min": age_min, "record_id": rec.id}

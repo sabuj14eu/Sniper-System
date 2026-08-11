@@ -144,6 +144,18 @@ def build_plan(db: Session, symbol: str, now: datetime) -> dict:
     return plan
 
 
+def _ai_round(db: Session):
+    """Latest recorded blind AI round for the SESSION CALL card's AI line.
+    Read-only display of stored research — never a live AI call, never a
+    gate on the bot call."""
+    from app.services.ai_analyst import latest_round_view
+
+    try:
+        return latest_round_view(db)
+    except Exception:
+        return None
+
+
 def build_session_call(plans: list[dict], ready: list[dict], session: str) -> dict:
     """📌 SESSION CALL — the one-glance card (the message that keeps you
     from buying the top). Strictly the #1 READY plan: a confirmed brain
@@ -170,6 +182,7 @@ def planner(request: Request, db: Session = Depends(get_db),
         "user": user, "active": "planner", "plans": plans, "ready": ready,
         "best": ready[:3], "session": current_session(now),
         "call": build_session_call(plans, ready, current_session(now)),
+        "ai_round": _ai_round(db),
         "next_session": nxt, "next_min": nxt_min, "accounts": accounts, "now": now,
     })
 
@@ -255,6 +268,7 @@ def ai_trading(request: Request, account: int = 0, db: Session = Depends(get_db)
         "user": user, "active": "ai_trading", "accounts": accounts, "acc": acc,
         "plans": plans, "best": ready[:3], "open_pos": open_pos, "pending": pending,
         "call": build_session_call(plans, ready, current_session(now)),
+        "ai_round": _ai_round(db),
         "alerts": alerts, "session": current_session(now), "next_session": nxt,
         "next_min": nxt_min, "fresh": fresh, "total_symbols": len(plans),
         "v18_age_h": h_age(last_sig), "v7_age_h": h_age(last_v7), "now": now,

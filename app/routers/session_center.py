@@ -123,10 +123,20 @@ def session_command(request: Request, db: Session = Depends(get_db),
              + ("Calendar feed EMPTY — news risk UNKNOWN, verify manually before the session."
                 if calendar_loaded == 0 else
                 f"{len(events)} upcoming events loaded."))
+    # SESSION CALL card (bot line from the planner engine + latest blind
+    # AI round) rides on Session Command too, by user request.
+    from app.routers.planner import GRADE_ORDER, _ai_round, build_plan, build_session_call
+    from app.routers.scanner_page import CORE_UNIVERSE as _CU
+
+    plans = [build_plan(db, s, now) for s in _CU]
+    ready = sorted([p for p in plans if p["status"] == "READY"],
+                   key=lambda p: (GRADE_ORDER.get(p.get("grade") or "", 9),
+                                  -(p.get("score") or 0)))
     return templates.TemplateResponse(request, "dash/session_center.html", {
         "user": user, "active": "session", "views": views, "ranked": ranked,
         "best": [v for v in ranked[:3] if v["tradeability"] and v["tradeability"] >= 50],
         "avoid": [v for v in ranked[-3:] if v["tradeability"] is not None and v["tradeability"] < 40],
+        "call": build_session_call(plans, ready, sess), "ai_round": _ai_round(db),
         "events": events, "calendar_loaded": calendar_loaded, "session": sess,
         "next_session": nxt, "next_min": nxt_min, "states": states,
         "brief": brief, "now": now,

@@ -1,5 +1,26 @@
 # Changelog
 
+## 2.6.1 — AI line on the SESSION CALL card + automatic blind rounds
+
+By user request: the SESSION CALL card now shows what the AI said next to
+what the bot says — WITHOUT breaking the blind protocol.
+- The AI line displays the latest RECORDED blind round of the current
+  session (age-labelled, grounding verdict shown). It is a read of stored
+  research, never a live AI call at page render, and it explicitly says
+  "research opinion only — it never gates the bot call above".
+- The card (bot line + AI line) now rides on FOUR pages: Session Planner,
+  AI Trading Command, Session Playbook, and — new — Session Command.
+- Automatic sampling: the sweeper records one bounded batch of blind
+  rounds per session window (up to 3 assets: READY plans first, then top
+  tradeability), so the experiment collects evidence on a fixed schedule
+  (~9 rounds/weekday) instead of when someone remembers to click. Guarded
+  once-per-session; weekends dormant; failures isolated to the AI lane;
+  works without an API key (bot lane + context still record, AI lane
+  honestly NOT_CONFIGURED).
+- Tests: 128 passing (1 new: once-per-session guard + card AI line on
+  /planner and /session). No schema change.
+
+
 ## 2.6 — P2 Research Intelligence + blind AI Session Call experiment
 
 The controlled learning system: every Bot decision, every AI decision and
