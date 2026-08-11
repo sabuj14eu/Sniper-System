@@ -1,5 +1,34 @@
 # Changelog
 
+## 2.4.1 — Freshness Law reaches the display layer (live-data audit fixes)
+
+Root-caused from a live prod screenshot: v18 bias updates stopped ~16 days
+ago, and three display paths still showed that stale bias as if valid
+(build_snapshot consumers were already gated; these pages read MarketBias
+directly).
+- **bias_freshness()** extracted in scanner.py as THE gate for any direct
+  MarketBias consumer (same market-clock 24h rule build_snapshot uses).
+- **Radar / Watchlist / dashboard market rows**: stale bias now renders
+  an amber STALE-nd badge — zone STALE (never BUY/SELL ZONE), score/regime
+  hidden; conflict ⚠ only computed against FRESH bias (stale market truth
+  is UNKNOWN, not disagreement).
+- **Asset page** (/asset/GOLD): stale bias ⇒ STALE header badge + explicit
+  "Bias INVALID — check the v18 bias push on the bot box" banner; AI
+  score / council decision / risk level hidden; macro context (DXY…)
+  passes the same gate. Signal tables now use symbol-aware px precision.
+- **Dashboard aggregates**: overall "Market truth", bull/bear counts,
+  brain confidence and macro chips computed from FRESH biases only, with
+  "N stale (excluded)" disclosed on the tile.
+- **News backfill at startup** (idempotent): pre-v2.4 calendar events were
+  stored with an EMPTY affected_symbols list, so per-symbol panels said
+  "Nothing scheduled" while 74 events existed. On boot, rows with
+  mapping_note IS NULL get the deterministic mapping with reason
+  "backfilled: …". Fixes "Upcoming news for GOLD: Nothing scheduled".
+- Scanner page audited: already safe — every displayed value comes from
+  gated build_snapshot; MarketBias only supplies the symbol list.
+- Tests: 111 passing (2 new). No schema change (2.4's migration covers it).
+
+
 ## 2.4 — P0 hardening: precision truth, SESSION CALL, auditable news mapping
 
 "Extend and harden what is already working" — no architecture change.

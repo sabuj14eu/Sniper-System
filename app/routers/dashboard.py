@@ -61,12 +61,20 @@ def dashboard(request: Request, account: int = 0, db: Session = Depends(get_db),
     # Workstation command-center data
     from app.routers.workspace import MACRO_SYMBOLS, current_session, news_risk, radar_rows
 
-    tracked = [b.symbol for b in db.query(MarketBias).all()]
+    from app.services.scanner import bias_freshness
+
+    all_bias = db.query(MarketBias).all()
+    tracked = [b.symbol for b in all_bias]
     radar = radar_rows(db, [s for s in tracked if s not in MACRO_SYMBOLS], user.id)[:6]
-    macro_chips = {b.symbol: b for b in db.query(MarketBias).filter(MarketBias.symbol.in_(MACRO_SYMBOLS)).all()}
-    directional = [b for b in db.query(MarketBias).all() if b.trend != "neutral"]
+    # FRESHNESS LAW: stale biases carry no vote in any aggregate — a
+    # 16-day-old BULLISH must not tint "Market truth" or the macro chips.
+    fresh_bias = [b for b in all_bias if bias_freshness(b, b.symbol)[0] is not None]
+    stale_bias_n = len(all_bias) - len(fresh_bias)
+    macro_chips = {b.symbol: b for b in fresh_bias if b.symbol in MACRO_SYMBOLS}
+    directional = [b for b in fresh_bias if b.trend != "neutral"]
     bulls = sum(1 for b in directional if b.trend == "bullish")
-    overall_bias = "BULLISH" if bulls > len(directional) / 2 else ("BEARISH" if directional else "NEUTRAL")
+    overall_bias = ("BULLISH" if bulls > len(directional) / 2 else "BEARISH") if directional \
+        else ("STALE" if stale_bias_n and not fresh_bias else "NEUTRAL")
     brain_conf = round(sum(b.confidence for b in directional) / len(directional)) if directional else 0
     # Prefer the latest approved signal with a real council vote (v18);
     # v7 signals carry gates, not council votes.
@@ -88,7 +96,7 @@ def dashboard(request: Request, account: int = 0, db: Session = Depends(get_db),
     last_bias = db.query(func.max(MarketBias.updated_at)).scalar()
     bulls = sum(1 for b in directional if b.trend == "bullish")
     bears = sum(1 for b in directional if b.trend == "bearish")
-    neutrals = db.query(MarketBias).filter_by(trend="neutral").count()
+    neutrals = sum(1 for b in fresh_bias if b.trend == "neutral")
 
     return templates.TemplateResponse(
         request,
@@ -125,6 +133,7 @@ def dashboard(request: Request, account: int = 0, db: Session = Depends(get_db),
             "bulls": bulls,
             "bears": bears,
             "neutrals": neutrals,
+            "stale_bias_n": stale_bias_n,
         },
     )
 

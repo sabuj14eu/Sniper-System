@@ -57,3 +57,26 @@ def map_event(currency: str | None, title: str | None) -> tuple[list[str], str]:
     if not symbols:
         return [], f"no rule matched (currency={cur or '?'}) — verify manually"
     return symbols, "; ".join(reasons)
+
+
+def backfill_mappings(db) -> int:
+    """One-time repair for events stored before v2.4: they carry no
+    mapping_note and (from the live feed) usually an EMPTY affected_symbols
+    list, which made every per-symbol news panel say 'Nothing scheduled' —
+    missing news masquerading as no news (Freshness Law violation).
+    Idempotent: only touches rows with mapping_note IS NULL. Runs at
+    startup; the same deterministic rules as live ingest."""
+    from app.models.trading import EconomicEvent
+
+    fixed = 0
+    for e in db.query(EconomicEvent).filter(EconomicEvent.mapping_note.is_(None)).all():
+        if e.affected_symbols:
+            e.mapping_note = "from feed (backfilled marker)"
+        else:
+            symbols, reason = map_event(e.currency, e.title)
+            e.affected_symbols = symbols
+            e.mapping_note = f"backfilled: {reason}"
+        fixed += 1
+    if fixed:
+        db.commit()
+    return fixed

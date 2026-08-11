@@ -185,6 +185,64 @@ def test_session_call_card_big_rule(admin_client, client):
     db.close()
 
 
+# ------------------------------------------- v2.4.1 stale display gates
+
+def test_stale_bias_never_renders_as_zone(admin_client, client):
+    """FRESHNESS LAW on the display layer: a 16-day-old BULLISH bias must
+    render as STALE on radar rows and the asset page — never as BUY ZONE,
+    a score, or a trend badge."""
+    from app.database import SessionLocal
+    from app.models.trading import MarketBias
+    from app.models.user import utcnow
+    from app.routers.workspace import radar_rows
+
+    db = SessionLocal()
+    b = db.query(MarketBias).filter_by(symbol="STALEX").first()
+    if b is None:
+        b = MarketBias(symbol="STALEX")
+        db.add(b)
+    b.trend, b.confidence = "bullish", 81
+    b.updated_at = utcnow() - timedelta(days=16)
+    db.commit()
+
+    rows = radar_rows(db, ["STALEX"])
+    r = rows[0]
+    assert r["zone"] == "STALE" and r["score"] is None and r["regime"] == "STALE"
+    assert r["bias"] is None and r["stale_h"] > 300     # invalid, not neutral
+
+    page = admin_client.get("/asset/STALEX")
+    assert page.status_code == 200
+    assert "Bias INVALID" in page.text and "STALE" in page.text
+    assert "81" not in page.text.split("Recent")[0]      # score hidden pre-signals
+
+    db.delete(db.query(MarketBias).filter_by(symbol="STALEX").first())
+    db.commit()
+    db.close()
+
+
+def test_news_mapping_backfill_idempotent(client):
+    """Pre-v2.4 events stored with an empty affected_symbols list get the
+    deterministic mapping at startup — 'Nothing scheduled' must never hide
+    a real USD event from the GOLD page."""
+    from app.database import SessionLocal
+    from app.models.trading import EconomicEvent
+    from app.models.user import utcnow
+    from app.services.news_map import backfill_mappings
+
+    db = SessionLocal()
+    db.add(EconomicEvent(title="Legacy CPI V241", impact="high", currency="USD",
+                         affected_symbols=[], mapping_note=None,
+                         event_time=utcnow() + timedelta(hours=8)))
+    db.commit()
+    assert backfill_mappings(db) >= 1
+    e = db.query(EconomicEvent).filter_by(title="Legacy CPI V241").first()
+    assert "GOLD" in e.affected_symbols and e.mapping_note.startswith("backfilled:")
+    assert backfill_mappings(db) == 0      # second run touches nothing
+    db.delete(e)
+    db.commit()
+    db.close()
+
+
 # ---------------------------------------------------------------- P0.4
 
 def test_exchange_clock_dst_transition_weekend():

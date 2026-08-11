@@ -9,8 +9,9 @@
 {% for r in rows %}
 <tr class="cursor-pointer" onclick="location='/asset/{{ r.symbol }}'">
   <td class="font-bold text-white">{{ r.symbol }}
-    {% if r.bias %}<span class="text-[10px] text-slate-600" title="bias data age">· {{ r.bias.updated_at|age }}</span>{% endif %}</td>
-  <td>{% if r.bias %}{{ badge(r.bias.trend|upper, 'green' if r.bias.trend=='bullish' else 'red' if r.bias.trend=='bearish' else 'slate') }}{% else %}—{% endif %}</td>
+    {% if r.bias_raw %}<span class="text-[10px] {{ 'text-amber-500' if r.stale_h else 'text-slate-600' }}" title="bias data age">· {{ r.bias_raw.updated_at|age }}</span>{% endif %}</td>
+  <td>{% if r.stale_h %}<span title="Freshness Law: bias older than 24 market-clock hours is INVALID — not neutral, not a zone">{{ badge('STALE ' ~ (r.stale_h / 24) | round | int ~ 'd', 'yellow') }}</span>
+      {% elif r.bias %}{{ badge(r.bias.trend|upper, 'green' if r.bias.trend=='bullish' else 'red' if r.bias.trend=='bearish' else 'slate') }}{% else %}—{% endif %}</td>
   <td class="text-xs">{{ r.regime }}</td>
   <td>{% if r.score is not none %}
     <div class="flex items-center gap-2"><div class="w-16 h-1.5 bg-slate-800 rounded-full overflow-hidden">

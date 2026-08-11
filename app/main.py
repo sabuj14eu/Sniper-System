@@ -56,6 +56,21 @@ async def lifespan(app: FastAPI):
             sentry_sdk.init(dsn=settings.sentry_dsn, environment=settings.env)
         except ImportError:
             logging.getLogger("brotherbot").warning("BB_SENTRY_DSN set but sentry-sdk not installed")
+    # v2.4.1: repair pre-v2.4 calendar events that stored an empty
+    # affected_symbols list — deterministic mapping + recorded reason.
+    # Idempotent (only rows with mapping_note IS NULL are touched).
+    try:
+        from app.services.news_map import backfill_mappings
+
+        db = SessionLocal()
+        try:
+            n = backfill_mappings(db)
+            if n:
+                logging.getLogger("brotherbot").info("news mapping backfilled for %d events", n)
+        finally:
+            db.close()
+    except Exception:
+        logging.getLogger("brotherbot").exception("news mapping backfill failed")
     task = asyncio.create_task(_sweeper_loop()) if settings.sweeper_enabled else None
     yield
     if task:

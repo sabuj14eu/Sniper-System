@@ -103,24 +103,30 @@ def radar_rows(db: Session, symbols: list[str], user_id: int | None = None) -> l
         open_symbols = {
             t.symbol for t in db.query(Trade).filter_by(user_id=user_id, status="open").all()
         }
+    from app.services.scanner import bias_freshness
+
     rows = []
     for sym in symbols:
-        b = biases.get(sym)
+        # FRESHNESS LAW: a stale bias renders as STALE, never as a zone.
+        b_raw = biases.get(sym)
+        b, stale_h = bias_freshness(b_raw, sym)
         sig = latest.get(sym)
-        zone = "WAIT"
+        zone = "STALE" if stale_h else "WAIT"
         if b and b.trend != "neutral":
             zone = "BUY ZONE" if b.trend == "bullish" else "SELL ZONE"
         lifecycle = signal_lifecycle(sig, sym in open_symbols)
         # Honest contradiction flag: fresh approved decision against a
-        # non-matching market zone is exposed, never reconciled away.
+        # non-matching FRESH market zone is exposed, never reconciled away.
+        # (Stale bias = market truth UNKNOWN — no agreement claim either way.)
         conflict = bool(
-            sig and lifecycle == "ACTIVE"
+            b and sig and lifecycle == "ACTIVE"
             and ((sig.direction == "BUY" and zone != "BUY ZONE")
                  or (sig.direction == "SELL" and zone != "SELL ZONE"))
         )
         rows.append({
-            "symbol": sym, "bias": b, "signal": sig,
-            "regime": regime_of(b),
+            "symbol": sym, "bias": b, "bias_raw": b_raw, "stale_h": stale_h,
+            "signal": sig,
+            "regime": regime_of(b) if not stale_h else "STALE",
             "score": round(b.confidence) if b else None,
             "zone": zone,
             "lifecycle": lifecycle,
@@ -181,14 +187,19 @@ def watchlist(request: Request, db: Session = Depends(get_db), user: User = Depe
 
 @router.get("/asset/{symbol}")
 def asset(symbol: str, request: Request, db: Session = Depends(get_db), user: User = Depends(current_user)):
+    from app.services.scanner import bias_freshness
+
     symbol = symbol.upper()
-    bias = db.query(MarketBias).filter_by(symbol=symbol).first()
+    bias_raw = db.query(MarketBias).filter_by(symbol=symbol).first()
     signals = (
         db.query(Signal).filter_by(symbol=symbol)
         .order_by(Signal.created_at.desc()).limit(12).all()
     )
-    if bias is None and not signals:
+    if bias_raw is None and not signals:
         raise HTTPException(404, "No data for this symbol yet")
+    # FRESHNESS LAW: a stale bias is INVALID — the header must say STALE,
+    # never show a 16-day-old trend/score as if it were current.
+    bias, bias_stale_h = bias_freshness(bias_raw, symbol)
     latest = signals[0] if signals else None
     decided = [s for s in signals if s.outcome in ("win", "loss")]
     wins = sum(1 for s in decided if s.outcome == "win")
@@ -198,10 +209,18 @@ def asset(symbol: str, request: Request, db: Session = Depends(get_db), user: Us
         .order_by(EconomicEvent.event_time).limit(10).all()
     )
     news = [e for e in news if symbol in (e.affected_symbols or [])][:4]
-    macro = {b.symbol: b for b in db.query(MarketBias).filter(MarketBias.symbol.in_(MACRO_SYMBOLS)).all()}
-    return _page(request, "asset", user, "radar", symbol=symbol, bias=bias, regime=regime_of(bias),
+    # Macro context passes the same freshness gate — stale DXY is not BEARISH.
+    macro, macro_stale = {}, {}
+    for b in db.query(MarketBias).filter(MarketBias.symbol.in_(MACRO_SYMBOLS)).all():
+        fresh_b, st = bias_freshness(b, b.symbol)
+        macro[b.symbol] = fresh_b
+        if st:
+            macro_stale[b.symbol] = st
+    return _page(request, "asset", user, "radar", symbol=symbol, bias=bias,
+                 bias_raw=bias_raw, bias_stale_h=bias_stale_h,
+                 regime=regime_of(bias) if not bias_stale_h else "STALE",
                  signals=signals, latest=latest, open_trades=open_trades, news=news,
-                 macro=macro, session=current_session(),
+                 macro=macro, macro_stale=macro_stale, session=current_session(),
                  win_rate=round(wins / len(decided) * 100) if decided else None, decided=len(decided))
 
 

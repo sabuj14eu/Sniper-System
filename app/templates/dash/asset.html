@@ -5,13 +5,22 @@
 <a href="/radar" class="text-sm text-brand">← Market Radar</a>
 <div class="flex items-center justify-between mt-2 mb-6 flex-wrap gap-3">
   <h1 class="text-3xl font-extrabold text-white">{{ symbol }}
-    {% if bias %}{{ badge(bias.trend|upper, 'green' if bias.trend=='bullish' else 'red' if bias.trend=='bearish' else 'slate') }}{% endif %}
+    {% if bias_stale_h %}<span title="Freshness Law: bias older than 24 market-clock hours is INVALID — not neutral, not a signal">{{ badge('STALE ' ~ (bias_stale_h / 24) | round | int ~ 'd', 'yellow') }}</span>
+    {% elif bias %}{{ badge(bias.trend|upper, 'green' if bias.trend=='bullish' else 'red' if bias.trend=='bearish' else 'slate') }}{% endif %}
   </h1>
   <div class="flex gap-2 text-xs">
-    {{ badge('REGIME: ' ~ regime, 'blue') }}
+    {{ badge('REGIME: ' ~ regime, 'yellow' if regime == 'STALE' else 'blue') }}
     {{ badge('SESSION: ' ~ session, 'blue') }}
   </div>
 </div>
+{% if bias_stale_h %}
+<div class="bg-amber-500/10 border border-amber-500/40 rounded-lg p-3 mb-4 text-xs text-amber-300">
+  ⚠️ <strong>Bias INVALID:</strong> the brain's last bias update for {{ symbol }} was
+  {{ bias_raw.updated_at | age }} ago (limit 24 market-clock hours). Trend, AI score,
+  council decision and risk level are hidden — stale data must never look like a
+  valid signal. Check the v18 bias push on the bot box.
+</div>
+{% endif %}
 
 <div class="grid grid-cols-2 md:grid-cols-4 gap-3 mb-6">
   <div class="bg-slate-900 border border-slate-800 rounded-xl p-4">
@@ -102,7 +111,7 @@
     <tr class="cursor-pointer" onclick="location='/signals/{{ s.id }}'">
       <td>{{ s.created_at.strftime('%m-%d %H:%M') }}</td>
       <td class="{{ 'text-emerald-400' if s.direction=='BUY' else 'text-rose-400' }}">{{ s.direction }}</td>
-      <td>{{ s.entry or '—' }}</td><td>{{ s.sl or '—' }}</td><td>{{ s.tp1 or '—' }}</td>
+      <td>{{ s.entry | px(symbol) if s.entry else '—' }}</td><td>{{ s.sl | px(symbol) if s.sl else '—' }}</td><td>{{ s.tp1 | px(symbol) if s.tp1 else '—' }}</td>
       <td>{{ s.rr or '—' }}</td><td>{{ s.grade or '—' }}</td>
       <td>{{ council(s.council_votes) }}</td>
       <td>{{ status_badge(s.status) }}</td><td>{{ status_badge(s.outcome) if s.outcome else '—' }}</td>
@@ -121,6 +130,7 @@
     <div class="flex justify-between items-center border-b border-slate-800 py-2 text-sm">
       <span class="font-medium">{{ sym }}</span>
       {% if m %}{{ badge(m.trend|upper, 'green' if m.trend=='bullish' else 'red' if m.trend=='bearish' else 'slate') }}
+      {% elif macro_stale.get(sym) %}{{ badge('STALE ' ~ (macro_stale[sym] / 24) | round | int ~ 'd', 'yellow') }}
       {% else %}<span class="text-slate-600 text-xs">no data</span>{% endif %}
     </div>
     {% endfor %}
@@ -132,7 +142,7 @@
     {% for t in open_trades %}
     <div class="flex justify-between text-sm border-b border-slate-800 py-2">
       <span class="{{ 'text-emerald-400' if t.direction=='BUY' else 'text-rose-400' }}">{{ t.direction }} {{ t.lots }}</span>
-      <span>@{{ t.entry_price }}</span><span>{{ pnl(t.profit) }}</span>
+      <span>@{{ t.entry_price | px(symbol) }}</span><span>{{ pnl(t.profit) }}</span>
     </div>
     {% else %}<p class="text-slate-500 text-sm">None open.</p>{% endfor %}
   </div>

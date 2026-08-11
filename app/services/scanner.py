@@ -121,6 +121,20 @@ def _aware(ts: datetime) -> datetime:
 # --- snapshot ---------------------------------------------------------------
 
 
+def bias_freshness(bias, symbol: str):
+    """FRESHNESS LAW gate for ANY MarketBias consumer: returns
+    (valid_bias_or_None, stale_hours_or_None), age measured on the market
+    clock (weekend-quiet aware). Pages must never read MarketBias without
+    passing it through here — a 16-day-old 'BULLISH 81' is INVALID, not a
+    buy zone."""
+    if bias is None or bias.updated_at is None:
+        return None, None
+    age_s = (market_reference_time(symbol) - _aware(bias.updated_at)).total_seconds()
+    if age_s > BIAS_MAX_AGE_H * 3600:
+        return None, round(age_s / 3600, 1)
+    return bias, None
+
+
 def build_snapshot(db: Session, symbol: str, tf: str = "15m", user_id: int | None = None) -> dict:
     """Everything the scanner (and its WHY panel) knows about one symbol,
     from canonical data only."""
@@ -133,14 +147,7 @@ def build_snapshot(db: Session, symbol: str, tf: str = "15m", user_id: int | Non
 
     bias = db.query(MarketBias).filter_by(symbol=symbol).first()
     # FRESHNESS LAW: stale bias must never become a valid positive signal.
-    # Age is measured on the market clock (weekend-quiet aware).
-    bias_stale_h = None
-    if bias is not None and bias.updated_at is not None:
-        _bts = _aware(bias.updated_at)
-        _age_s = (market_reference_time(symbol) - _bts).total_seconds()
-        if _age_s > BIAS_MAX_AGE_H * 3600:
-            bias_stale_h = round(_age_s / 3600, 1)
-            bias = None  # STALE — not used for any decision downstream
+    bias, bias_stale_h = bias_freshness(bias, symbol)
     sig = db.query(Signal).filter_by(symbol=symbol).order_by(Signal.created_at.desc()).first()
     candles = (
         db.query(Candle).filter_by(symbol=symbol, tf=tf)

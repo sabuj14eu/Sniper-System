@@ -33,7 +33,7 @@
   <div class="bg-slate-900 border border-slate-800 rounded-xl p-4">
     <div class="text-[10px] uppercase tracking-widest text-slate-600 mb-1">Market truth</div>
     <div class="text-lg font-bold {{ 'text-emerald-400' if overall_bias=='BULLISH' else 'text-rose-400' if overall_bias=='BEARISH' else 'text-slate-300' }}">{{ overall_bias }}</div>
-    <div class="text-xs text-slate-500 mt-1">{{ bulls }} bullish · {{ neutrals }} neutral · {{ bears }} bearish</div>
+    <div class="text-xs text-slate-500 mt-1">{{ bulls }} bullish · {{ neutrals }} neutral · {{ bears }} bearish{% if stale_bias_n %} · <span class="text-amber-400" title="Freshness Law: stale biases carry no vote">{{ stale_bias_n }} stale (excluded)</span>{% endif %}</div>
     <div class="text-[10px] text-slate-600 mt-1">bias updated {{ last_bias|age }} ago</div>
   </div>
   <div class="bg-slate-900 border border-slate-800 rounded-xl p-4">
