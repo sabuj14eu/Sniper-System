@@ -1,5 +1,30 @@
 # Changelog
 
+## 2.3 — Live calendar era: exchange clock, Session Analysis, Decision Funnel
+
+The bot box now posts the ForexFactory calendar hourly to
+/webhooks/brain/news — NEWS UNKNOWN flips to live risk levels everywhere
+automatically (DB-driven, no restart). App-side close-out of the P1 list:
+- **Exchange session clock** (app/services/exchange_clock.py): DST-correct
+  via zoneinfo (tzdata pinned), per-exchange cash hours (Tokyo/London/NY),
+  states PRE-OPEN (2h, "scenarios only — no active-session claim") →
+  ACTIVE (elapsed %) → CLOSING → CLOSED (weekend/holiday reasons); holiday
+  awareness from live impact="holiday" events. Display clock only —
+  research bucketing keeps the fixed UTC partition for reproducibility.
+- **📅 /session-analysis**: per session (ASIA/LONDON/NY) — today's
+  scheduled events from the LIVE feed, Brother Bot's real historical
+  session edge (decided outcomes, Evidence-Law labelled), today's movers,
+  exchange clock strip.
+- **🔻 /funnel**: Decision Funnel — live planner gates for the 8 markets
+  with deterministic reason codes (DATA_STALE / NEWS_HIGH / BIAS_CONFLICT /
+  BRAIN_REJECTED / PLAN_EXPIRED / NO_CONFIRMED_PLAN / NO_SETUP / READY) +
+  7-day brain rejection breakdown coded from stored reasons
+  (NEWS_GATE / STRUCTURE_GATE / RISK_GATE / COUNCIL_THRESHOLD / …).
+  "Bro why no signal?" now has a machine answer.
+- Audit tests 5+6 locked: DST-correct NY open (13:30 UTC summer / 14:30
+  winter), PRE-OPEN state, weekend closure. No schema change.
+
+
 ## 2.2.2 — 🌍 Session Command Center (/session)
 
 Hard data → analysis engine → writing layer (locked rule: the AI phrases

@@ -1,0 +1,49 @@
+{% extends "dash/_base.html" %}
+{% from "_macros.html" import badge %}
+{% block content %}
+<meta http-equiv="refresh" content="180">
+<h1 class="text-2xl font-bold text-white mb-1">📅 Session Analysis</h1>
+<p class="text-sm text-slate-500 mb-4">What each session may do today — scheduled events from the LIVE calendar, Brother Bot's real historical edge per session, and today's movers. Exchange clocks are DST-correct (zoneinfo) and holiday-aware via the news feed.</p>
+
+<div class="bg-slate-900 border border-slate-800 rounded-xl p-4 mb-6 flex flex-wrap gap-x-8 gap-y-2 text-sm">
+  {% for x in exchanges %}
+  <div><b class="text-white">{{ x.name }}</b> <span class="text-xs text-slate-500">{{ x.label }}</span>
+    <span class="{{ 'text-emerald-400' if x.state == 'ACTIVE' else 'text-amber-400' if x.state in ('PRE-OPEN','CLOSING') else 'text-slate-500' }}">
+    {{ '🟢' if x.state == 'ACTIVE' else '🟡' if x.state in ('PRE-OPEN','CLOSING') else '⚪' }} {{ x.state }}</span>
+    {% if x.state == 'PRE-OPEN' %}<span class="text-xs text-slate-500">opens in {{ x.next_open_min // 60 }}h {{ x.next_open_min % 60 }}m — {{ x.why }}</span>
+    {% elif x.state == 'ACTIVE' %}<span class="text-xs text-slate-500">{{ x.elapsed_pct }}% elapsed · closes in {{ x.close_in_min // 60 }}h {{ x.close_in_min % 60 }}m</span>
+    {% elif x.state == 'CLOSING' %}<span class="text-xs text-amber-400">closes in {{ x.close_in_min }}m</span>
+    {% elif x.next_open_min is defined %}<span class="text-xs text-slate-600">opens in {{ x.next_open_min // 60 }}h {{ x.next_open_min % 60 }}m</span>{% endif %}
+    {% if x.holiday_note %}<div class="text-xs text-amber-400">{{ x.holiday_note }}</div>{% endif %}
+  </div>
+  {% endfor %}
+</div>
+
+{% if movers %}
+<div class="bg-slate-900 border border-slate-800 rounded-xl p-4 mb-6 text-sm">
+  <b class="text-white">Today's movers:</b>
+  {% for v in movers %}<span class="ml-3">{{ v.symbol }} <b class="{{ 'text-emerald-400' if v.session_stats.change_pct >= 0 else 'text-rose-400' }}">{{ '%+.2f%%' % v.session_stats.change_pct }}</b></span>{% endfor %}
+</div>
+{% endif %}
+
+<div class="grid lg:grid-cols-3 gap-4">
+{% for s in sessions %}
+<div class="bg-slate-900 border border-slate-800 rounded-xl p-5">
+  <h3 class="font-semibold text-white mb-2">{{ s.name }}</h3>
+  <div class="text-xs text-slate-500 mb-1">Scheduled events in this window (today, LIVE feed):</div>
+  {% for e in s.events[:6] %}
+  <div class="text-xs mb-0.5">{{ e.event_time.strftime('%H:%M') }} UTC · {{ e.title }}
+    {{ badge(e.impact | upper, 'red' if e.impact == 'high' else 'yellow' if e.impact == 'medium' else 'slate') }}</div>
+  {% else %}<div class="text-xs text-slate-600 mb-1">No events in this window.</div>{% endfor %}
+  <div class="border-t border-slate-800 mt-3 pt-2 text-sm">
+    <span class="text-slate-500">Brother Bot edge here:</span>
+    {% if s.edge.n %}
+    <b>{{ s.edge.wr }}% WR</b> <span class="text-xs text-slate-500">(n={{ s.edge.n }})</span>
+    {% if s.edge.note %}<span class="text-amber-400 text-xs">⚠ {{ s.edge.note }}</span>{% endif %}
+    {% else %}<span class="text-slate-500 text-xs">{{ s.edge.note }}</span>{% endif %}
+  </div>
+</div>
+{% endfor %}
+</div>
+<p class="text-xs text-slate-600 mt-4">Session edge uses decided signal outcomes only (Evidence Law labels small samples). This page describes conditions; entries live only in the Planner.</p>
+{% endblock %}

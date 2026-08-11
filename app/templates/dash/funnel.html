@@ -1,0 +1,42 @@
+{% extends "dash/_base.html" %}
+{% block content %}
+<h1 class="text-2xl font-bold text-white mb-1">🔻 Decision Funnel</h1>
+<p class="text-sm text-slate-500 mb-6">Which gate kills the trades — deterministic reason codes, so "bro why no signal?" has a machine answer.</p>
+
+<div class="grid lg:grid-cols-2 gap-4 mb-6">
+  <div class="bg-slate-900 border border-slate-800 rounded-xl p-5">
+    <h3 class="font-semibold text-white mb-3">Live planner gates <span class="text-xs text-slate-500 font-normal">(8 markets, this moment)</span></h3>
+    {% for r in live_rows %}
+    <div class="flex items-center gap-2 mb-1 text-sm">
+      <div class="w-44 {{ 'text-emerald-400 font-bold' if r.code == 'READY' else 'text-slate-300' }}">{{ r.code }}</div>
+      <div class="bg-slate-800 rounded h-4" style="width: {{ r.n * 24 }}px"></div>
+      <div class="text-slate-400">{{ r.n }}</div>
+    </div>
+    {% endfor %}
+    <table class="w-full text-xs mt-3">
+    {% for p in plans %}
+    <tr class="border-t border-slate-800/60"><td class="py-1 font-semibold">{{ p.symbol }}</td>
+      <td class="{{ 'text-emerald-400' if p.status == 'READY' else 'text-slate-400' }}">{{ plan_code(p) }}</td>
+      <td class="text-slate-500">{{ p.reason }}</td></tr>
+    {% endfor %}
+    </table>
+  </div>
+  <div class="bg-slate-900 border border-slate-800 rounded-xl p-5">
+    <h3 class="font-semibold text-white mb-3">Brain decisions — last 7 days</h3>
+    <div class="text-sm mb-3">
+      <b>{{ total }}</b> decisions · <b class="text-emerald-400">{{ approved }}</b> approved ·
+      <b class="text-rose-400">{{ rejected_n }}</b> rejected
+      {% if total %}<span class="text-slate-500">({{ (approved / total * 100) | round(1) }}% approval)</span>{% endif %}
+    </div>
+    <div class="text-xs text-slate-500 mb-1">Rejections by reason code:</div>
+    {% for code, n in codes %}
+    <div class="flex items-center gap-2 mb-1 text-sm">
+      <div class="w-44 text-slate-300">{{ code }}</div>
+      <div class="bg-rose-500/30 rounded h-4" style="width: {{ (n * 200 / rejected_n) | round | int if rejected_n else 0 }}px"></div>
+      <div class="text-slate-400">{{ n }}</div>
+    </div>
+    {% else %}<div class="text-sm text-slate-500">No rejections recorded in the window.</div>{% endfor %}
+    <p class="text-xs text-slate-600 mt-3">Codes are keyword-derived from stored rejection reasons; raw text stays in the <a href="/decision-lab" class="text-brand">Decision Lab</a> (append-only).</p>
+  </div>
+</div>
+{% endblock %}

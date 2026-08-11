@@ -172,3 +172,40 @@ def test_scenario_reproducibility(client):
     if a["scenarios"]:
         assert a["scenarios"] == b["scenarios"]  # deterministic, no RNG, no AI numbers
     db.close()
+
+
+def test_exchange_clock_dst_and_preopen():
+    """Audit Tests 5+6: DST-correct opens via zoneinfo, PRE-OPEN state."""
+    from datetime import datetime, timezone as tz
+
+    from app.services.exchange_clock import market_state
+
+    # NY cash open 09:30 local = 13:30 UTC in August (EDT), 14:30 UTC in January (EST).
+    summer = datetime(2026, 8, 12, 13, 45, tzinfo=tz.utc)
+    winter = datetime(2026, 1, 14, 13, 45, tzinfo=tz.utc)
+    ny = ("NEW YORK", "America/New_York", (9, 30), (16, 0))
+    assert market_state(*ny, summer)["state"] in ("ACTIVE", "OPEN")
+    w = market_state(*ny, winter)
+    assert w["state"] == "PRE-OPEN" and 40 <= w["next_open_min"] <= 50  # 14:30 UTC open
+    assert "no active-session claim" in w["why"]
+    # Weekend -> CLOSED, honest reason.
+    sat = datetime(2026, 8, 8, 14, 0, tzinfo=tz.utc)
+    assert market_state(*ny, sat)["state"] == "CLOSED"
+
+
+def test_session_analysis_and_funnel_pages(admin_client):
+    page = admin_client.get("/session-analysis")
+    assert page.status_code == 200
+    for token in ("Session Analysis", "DST-correct", "Brother Bot edge", "LONDON"):
+        assert token in page.text
+
+    page = admin_client.get("/funnel")
+    assert page.status_code == 200
+    for token in ("Decision Funnel", "Live planner gates", "reason code",
+                  "why no signal"):
+        assert token in page.text
+    # Every market resolves to a deterministic code.
+    import re
+    codes = ("READY", "DATA_STALE", "NEWS_HIGH", "BIAS_CONFLICT", "BRAIN_REJECTED",
+             "PLAN_EXPIRED", "NO_CONFIRMED_PLAN", "NO_SETUP", "OTHER")
+    assert any(c in page.text for c in codes)

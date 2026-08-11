@@ -16,6 +16,7 @@ from sqlalchemy.orm import Session
 
 from app.database import get_db
 from app.deps import current_user
+from datetime import timedelta as _td
 from app.models.trading import Candle, EconomicEvent
 from app.models.user import User, utcnow
 from app.routers.planner import _next_session
@@ -133,4 +134,110 @@ def session_command(request: Request, db: Session = Depends(get_db),
         "events": events, "calendar_loaded": calendar_loaded, "session": sess,
         "next_session": nxt, "next_min": nxt_min, "states": states,
         "brief": brief, "now": now,
+    })
+
+
+# --- Session Analysis + Decision Funnel (P1 close-out) ----------------------
+
+SESSION_WINDOWS = [("ASIA", 0, 7), ("LONDON", 7, 13), ("NEW YORK", 13, 21)]
+
+PLAN_CODES = [("stale market data", "DATA_STALE"), ("high-impact news", "NEWS_HIGH"),
+              ("EXPIRED", "PLAN_EXPIRED"), ("conflict:", "BIAS_CONFLICT"),
+              ("brain rejected", "BRAIN_REJECTED"), ("no confirmed brain entry", "NO_CONFIRMED_PLAN"),
+              ("no setup", "NO_SETUP")]
+BRAIN_CODES = [("news", "NEWS_GATE"), ("structure", "STRUCTURE_GATE"), ("location", "STRUCTURE_GATE"),
+               ("risk", "RISK_GATE"), ("margin", "RISK_GATE"), ("council", "COUNCIL_THRESHOLD"),
+               ("vote", "COUNCIL_THRESHOLD"), ("threshold", "COUNCIL_THRESHOLD"),
+               ("session", "SESSION_GATE"), ("spread", "SPREAD_GATE"), ("quota", "RISK_GATE")]
+
+
+def plan_code(plan: dict) -> str:
+    if plan.get("status") == "READY":
+        return "READY"
+    if plan.get("status") == "WAIT" and "zone" in (plan.get("reason") or ""):
+        return "NO_CONFIRMED_PLAN"
+    reason = plan.get("reason") or ""
+    for needle, code in PLAN_CODES:
+        if needle in reason:
+            return code
+    return "OTHER"
+
+
+def brain_code(reason: str) -> str:
+    r = (reason or "").lower()
+    for needle, code in BRAIN_CODES:
+        if needle in r:
+            return code
+    return "OTHER"
+
+
+@router.get("/session-analysis")
+def session_analysis(request: Request, db: Session = Depends(get_db),
+                     user: User = Depends(current_user)):
+    """Per-session: today's scheduled events (LIVE calendar), Brother Bot's
+    historical session edge (real outcomes), and today's movers."""
+    from app.models.trading import Signal
+    from app.services.exchange_clock import exchange_states
+    from app.services.market_time import session_of
+
+    now = utcnow()
+    day0 = now.replace(hour=0, minute=0, second=0, microsecond=0)
+    views = [build_session_view(db, s) for s in CORE_UNIVERSE]
+    movers = sorted([v for v in views if v.get("session_stats")
+                     and v["session_stats"].get("change_pct") is not None],
+                    key=lambda v: -abs(v["session_stats"]["change_pct"]))[:3]
+
+    decided = (db.query(Signal)
+               .filter(Signal.outcome.in_(("win", "loss"))).all())
+    sessions = []
+    for name, h0, h1 in SESSION_WINDOWS:
+        evs = (db.query(EconomicEvent)
+               .filter(EconomicEvent.event_time >= day0 + timedelta(hours=h0),
+                       EconomicEvent.event_time < day0 + timedelta(hours=h1))
+               .order_by(EconomicEvent.event_time).all())
+        bucket = [s for s in decided if session_of(s.created_at) == name]
+        wins = sum(1 for s in bucket if s.outcome == "win")
+        n = len(bucket)
+        sessions.append({
+            "name": name, "events": evs,
+            "edge": {"n": n, "wr": round(wins / n * 100) if n else None,
+                     "note": ("LOW SAMPLE" if 0 < n < 20 else
+                              "no decided signals yet" if n == 0 else "")},
+        })
+    return templates.TemplateResponse(request, "dash/session_analysis.html", {
+        "user": user, "active": "session_analysis", "sessions": sessions,
+        "movers": movers, "exchanges": exchange_states(db, now),
+        "calendar_loaded": db.query(EconomicEvent).count(), "now": now,
+    })
+
+
+@router.get("/funnel")
+def decision_funnel(request: Request, db: Session = Depends(get_db),
+                    user: User = Depends(current_user)):
+    """Which gate kills the trades? Live planner funnel (this moment, 8
+    markets) + 7-day brain rejection breakdown with reason codes."""
+    from collections import Counter
+
+    from app.models.trading import DecisionEvent
+    from app.routers.planner import build_plan
+
+    now = utcnow()
+    plans = [build_plan(db, s, now) for s in CORE_UNIVERSE]
+    live = Counter(plan_code(p) for p in plans)
+    order = ["DATA_STALE", "NEWS_HIGH", "BIAS_CONFLICT", "BRAIN_REJECTED",
+             "PLAN_EXPIRED", "NO_CONFIRMED_PLAN", "NO_SETUP", "OTHER", "READY"]
+    live_rows = [{"code": c, "n": live.get(c, 0)} for c in order if live.get(c, 0)]
+
+    week = now - timedelta(days=7)
+    events = (db.query(DecisionEvent)
+              .filter(DecisionEvent.created_at >= week).all())
+    total = len(events)
+    approved = sum(1 for e in events if e.status in ("approved", "accepted", "executed"))
+    rejected = [e for e in events if e.status in
+                ("rejected", "blocked", "filtered", "skipped")]
+    codes = Counter(brain_code(e.reason) for e in rejected)
+    return templates.TemplateResponse(request, "dash/funnel.html", {
+        "user": user, "active": "funnel", "live_rows": live_rows, "plans": plans,
+        "total": total, "approved": approved, "rejected_n": len(rejected),
+        "codes": codes.most_common(), "plan_code": plan_code, "now": now,
     })
