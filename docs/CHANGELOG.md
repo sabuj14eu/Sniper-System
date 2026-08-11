@@ -1,5 +1,18 @@
 # Changelog
 
+## 2.2.2 — 🌍 Session Command Center (/session)
+
+Hard data → analysis engine → writing layer (locked rule: the AI phrases
+computed numbers, it never invents a level). Per market: session stats
+(change, high/low, ATR, VWAP distance), three conditional scenarios
+(bull/range/bear) built ONLY from computed levels (recent swing high/low
+± ATR) and ONLY on fresh data; measurable TRADEABILITY 0-100 with every
+component shown ("Why this score?"); best-3 "where to look — never what
+to buy"; avoid list; session state strip with countdown; event clock that
+shows ⚠ NEWS UNKNOWN on an empty calendar (Freshness Law); market brief
+phrased from facts. No schema change.
+
+
 ## 2.2.1 — Freshness Law (Priority 0 hardening)
 
 New constitutional law (CLAUDE.md): STALE DATA MUST NEVER BECOME A VALID

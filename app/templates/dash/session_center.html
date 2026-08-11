@@ -1,0 +1,90 @@
+{% extends "dash/_base.html" %}
+{% from "_macros.html" import badge %}
+{% block content %}
+<meta http-equiv="refresh" content="120">
+<h1 class="text-2xl font-bold text-white mb-1">🌍 Session Command Center</h1>
+<p class="text-sm text-slate-500 mb-4">What to expect this session. Every level is computed from stored closed candles (session high/low, swings, VWAP, ATR) — the writing layer phrases the numbers, it never invents them. Stale data ⇒ no scenarios (Freshness Law).</p>
+
+<div class="bg-slate-900 border border-slate-800 rounded-xl p-4 mb-4 flex flex-wrap items-center gap-x-8 gap-y-2 text-sm">
+  <div><span class="text-slate-500">Now</span> <b class="text-white">{{ session }}</b>
+    <span class="text-slate-500">· next {{ next_session }} in {{ next_min // 60 }}h {{ next_min % 60 }}m</span></div>
+  {% for s in states %}
+  <div class="{{ 'text-emerald-400' if s.state == 'ACTIVE' else 'text-slate-500' }}">{{ s.name }}
+    {{ '🟢' if s.state == 'ACTIVE' else '✓' if s.state == 'COMPLETE' else '🟡' }} {{ s.state }}</div>
+  {% endfor %}
+</div>
+
+<div class="bg-slate-900 border border-slate-800 rounded-xl p-4 mb-6">
+  <div class="text-xs uppercase text-slate-500 mb-1">🧠 Market brief <span class="normal-case">(phrased from computed facts only)</span></div>
+  <div class="text-sm text-slate-200">{{ brief }}</div>
+</div>
+
+<div class="grid lg:grid-cols-2 gap-4 mb-6">
+  <div class="bg-slate-900 border {{ 'border-amber-700/50' if calendar_loaded == 0 else 'border-slate-800' }} rounded-xl p-4">
+    <h3 class="font-semibold text-white mb-2">⏰ Event clock</h3>
+    {% if calendar_loaded == 0 %}
+    <p class="text-sm text-amber-400">⚠ NEWS UNKNOWN — calendar feed is EMPTY. An empty feed proves nothing about the world; verify high-impact events manually before trading.</p>
+    {% else %}
+    <table class="w-full text-sm">
+    {% for e in events %}
+    <tr class="border-b border-slate-800/60">
+      <td class="py-1 text-slate-400">{{ e.event_time.strftime('%m-%d %H:%M') }} UTC</td>
+      <td>{{ e.title }}</td>
+      <td>{{ badge(e.impact | upper, 'red' if e.impact == 'high' else 'yellow' if e.impact == 'medium' else 'slate') }}</td>
+      <td class="text-xs text-slate-500">{{ (e.affected_symbols or []) | join(', ') }}</td>
+    </tr>
+    {% else %}<tr><td class="text-slate-500 py-2">No upcoming events in the loaded calendar.</td></tr>{% endfor %}
+    </table>
+    {% endif %}
+  </div>
+  <div class="bg-slate-900 border border-slate-800 rounded-xl p-4">
+    <h3 class="font-semibold text-white mb-2">🏆 Where to look <span class="text-xs text-slate-500 font-normal">(tradeability, not buy/sell)</span></h3>
+    {% for v in best %}
+    <div class="text-sm mb-1"><b class="text-emerald-400">#{{ loop.index }} {{ v.symbol }}</b>
+      <span class="text-slate-400">{{ v.tradeability }}/100</span>
+      <span class="text-xs text-slate-500">— {{ v.snap.structure or 'structure —' }}, {{ v.snap.trend or 'bias invalid/stale' }}</span></div>
+    {% else %}<p class="text-sm text-slate-400">No market scores ≥50 right now — WAIT is the position.</p>{% endfor %}
+    {% if avoid %}
+    <div class="text-xs text-slate-500 mt-2">Avoid now:
+      {% for v in avoid %}<span class="text-rose-400">{{ v.symbol }} ({{ v.tradeability }})</span>{{ ' · ' if not loop.last }}{% endfor %}</div>
+    {% endif %}
+  </div>
+</div>
+
+<h3 class="font-semibold text-white mb-2">Session map — {{ views | length }} markets</h3>
+<div class="grid md:grid-cols-2 gap-4">
+{% for v in views %}
+<div class="bg-slate-900 border border-slate-800 rounded-xl p-5">
+  <div class="flex items-center justify-between mb-2">
+    <div class="font-bold text-white text-lg">{{ v.symbol }}</div>
+    <div class="text-sm {{ 'text-emerald-400' if v.tradeability and v.tradeability >= 60 else 'text-amber-400' if v.tradeability and v.tradeability >= 40 else 'text-rose-400' }}">
+      TRADEABILITY {{ v.tradeability if v.tradeability is not none else '—' }}/100</div>
+  </div>
+  {% if v.session_stats %}
+  <div class="text-xs text-slate-400 mb-2">
+    Today {{ '%+.2f%%' % v.session_stats.change_pct if v.session_stats.change_pct is not none else '—' }}
+    · H {{ v.session_stats.high }} · L {{ v.session_stats.low }}
+    {% if v.levels.atr %} · ATR {{ v.levels.atr }}{% endif %}
+    {% if v.snap.vwap_dist_atr is not none %} · VWAP dist {{ v.snap.vwap_dist_atr }} ATR{% endif %}
+  </div>
+  {% endif %}
+  {% if v.scenarios %}
+  <div class="space-y-1 text-xs">
+    <div><span class="text-emerald-400 font-semibold">🟢 BULL</span> <span class="text-slate-300">{{ v.scenarios.bull }}</span></div>
+    <div><span class="text-amber-400 font-semibold">🟡 RANGE</span> <span class="text-slate-300">{{ v.scenarios.range }}</span></div>
+    <div><span class="text-rose-400 font-semibold">🔴 BEAR</span> <span class="text-slate-300">{{ v.scenarios.bear }}</span></div>
+    <div class="text-slate-600">{{ v.scenarios.context }}</div>
+  </div>
+  {% else %}
+  <div class="text-xs text-rose-400">{{ v.note or 'no scenarios' }}</div>
+  {% endif %}
+  <details class="mt-2 text-xs text-slate-500"><summary class="cursor-pointer">Why this score?</summary>
+    {% for name, got, max in v.t_parts %}
+    <div>{{ '✓' if got else '✗' }} {{ name }} — {{ got }}/{{ max }}</div>
+    {% endfor %}
+  </details>
+</div>
+{% endfor %}
+</div>
+<p class="text-xs text-slate-600 mt-4">This page says WHERE TO LOOK, never WHAT TO BUY. Confirmed entries live only in the <a href="/planner" class="text-brand">Session Planner</a> (zone ≠ entry). Scenarios are conditional paths from computed levels — not predictions.</p>
+{% endblock %}

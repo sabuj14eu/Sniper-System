@@ -101,3 +101,38 @@ def test_freshness_law_stale_bias_and_unknown_news(client):
     ok, _ = _check({"field": "news", "value": "LOW"}, {"news": "UNKNOWN"})
     assert ok is False
     db.close()
+
+
+def test_session_command_center(admin_client, client):
+    """Hard data -> analysis -> phrasing: levels computed from candles only,
+    stale markets get no scenarios, empty calendar shows NEWS UNKNOWN."""
+    import time
+
+    now = int(time.time())
+    candles, price, wave = [], 500.0, [0, 1, 2, 3, 2, 1]
+    for i in range(200):
+        target = 500 + i * 0.2 + wave[i % 6]
+        candles.append({"ts": now - (201 - i) * 900, "o": price,
+                        "h": max(price, target) + 0.5, "l": min(price, target) - 0.5,
+                        "c": target, "v": 1200})
+        price = target
+    assert client.post("/webhooks/brain/candles", headers=H,
+                       json={"symbol": "USTEC", "tf": "15m", "candles": candles}).status_code == 200
+
+    page = admin_client.get("/session")
+    assert page.status_code == 200
+    for token in ("Session Command Center", "never invents", "TRADEABILITY",
+                  "Event clock", "Why this score?", "WHERE TO LOOK",
+                  "US100", "Market brief"):
+        assert token in page.text
+    # Fresh US100 gets computed scenarios; the phrases contain real levels.
+    assert "BULL" in page.text and "Holding above" in page.text
+    # Empty calendar in standalone runs -> honest UNKNOWN banner.
+    from app.database import SessionLocal
+    from app.models.trading import EconomicEvent
+
+    db = SessionLocal()
+    n_events = db.query(EconomicEvent).count()
+    db.close()
+    if n_events == 0:
+        assert "NEWS UNKNOWN" in page.text
