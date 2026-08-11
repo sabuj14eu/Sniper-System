@@ -1,5 +1,36 @@
 # Changelog
 
+## 2.7 — Unified DecisionSnapshot (architecture, no behavior change)
+
+ONE validated truth → ONE decision context → ONE production decision →
+complete recorded evidence. No trading-logic change, no new features.
+- **services/decision_snapshot.py**: `build_decision_snapshot(db, symbol,
+  user_id?)` COMPOSES the existing truth layer (gated scanner snapshot,
+  session view, unified FreshnessStatus, live calendar, gated macro
+  biases, stats service, planner decision, MT5 exposure) into one
+  authoritative object with sections meta / freshness / market / news /
+  macro / history / decision / exposure + a facts fingerprint. It never
+  recomputes a number that already has a home; `decision` is verbatim
+  `planner.build_plan` — the planner remains the only producer of a
+  validated executable setup. `history` is evidence only and can never
+  gate (rules #6/#10: BSv18 logic untouched).
+- **`research_view(ds)`**: the ONLY projection the AI lane may receive —
+  strips decision/exposure/history entirely; output shape is identical to
+  the previous ai context, so recorded experiments stay comparable.
+- **Blind rounds now share one snapshot**: previously Snapshot A and
+  Snapshot B were read seconds apart and could disagree about last_close;
+  now one DecisionSnapshot is projected two ways, the bot call carries
+  its fingerprint, and A/B share the same instant (`ts` equality tested).
+- Audit findings recorded: no remaining template-side recalculation of
+  decision-critical numbers (locked by a static regression test);
+  exchange-clock/history/macro/correlation are context, not gates.
+- Tests: 135 passing (7 new in tests/test_decision_snapshot.py: same
+  snapshot → same numbers; stale never valid; UNKNOWN stays UNKNOWN;
+  hostile AI cannot move the production decision; Session Call is the
+  planner dict by identity; template recalculation lock; one-snapshot
+  rounds). No schema change.
+
+
 ## 2.6.1 — AI line on the SESSION CALL card + automatic blind rounds
 
 By user request: the SESSION CALL card now shows what the AI said next to
