@@ -290,3 +290,43 @@ def test_holiday_note_is_not_stale_closed(client):
     db.delete(ev)
     db.commit()
     db.close()
+
+
+def test_news_symbols_canonicalized(client):
+    """v2.7.1: feed-provided affected_symbols arrive as raw broker names
+    (XAUUSD, BTCUSD, USTEC) — they must store canonically, or the planner
+    news gate would miss a HIGH event for the very symbol it affects."""
+    from app.database import SessionLocal
+    from app.models.trading import EconomicEvent
+    from app.models.user import utcnow
+    from app.services.news_map import backfill_mappings
+
+    t = (utcnow() + timedelta(hours=40)).isoformat()
+    r = client.post("/webhooks/brain/news", headers=H, json={"events": [
+        {"title": "Core CPI Canonical V271", "impact": "high", "currency": "USD",
+         "affected_symbols": ["XAUUSD", "XAGUSD", "USTEC", "BTCUSD", "USDJPY"],
+         "event_time": t}]})
+    assert r.status_code == 200 and r.json()["stored"] == 1
+
+    db = SessionLocal()
+    e = db.query(EconomicEvent).filter_by(title="Core CPI Canonical V271").first()
+    assert e.affected_symbols == ["GOLD", "SILVER", "US100", "BTC", "USDJPY"]
+
+    # Backfill normalizes rows stored BEFORE this fix (raw names in prod).
+    legacy = EconomicEvent(title="Legacy Raw Names V271", impact="high",
+                           currency="USD", affected_symbols=["BTCUSD", "XAUUSD"],
+                           mapping_note="from feed",
+                           event_time=utcnow() + timedelta(hours=41))
+    db.add(legacy)
+    db.commit()
+    assert backfill_mappings(db) >= 1
+    db.expire_all()
+    legacy = db.query(EconomicEvent).filter_by(title="Legacy Raw Names V271").first()
+    assert legacy.affected_symbols == ["BTC", "GOLD"]
+    assert "canonicalized" in legacy.mapping_note
+    assert backfill_mappings(db) == 0          # idempotent after repair
+    for title in ("Core CPI Canonical V271", "Legacy Raw Names V271"):
+        row = db.query(EconomicEvent).filter_by(title=title).first()
+        db.delete(row)
+    db.commit()
+    db.close()

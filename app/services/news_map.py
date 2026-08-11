@@ -68,6 +68,8 @@ def backfill_mappings(db) -> int:
     startup; the same deterministic rules as live ingest."""
     from app.models.trading import EconomicEvent
 
+    from app.routers.webhooks import canonical_symbol
+
     fixed = 0
     for e in db.query(EconomicEvent).filter(EconomicEvent.mapping_note.is_(None)).all():
         if e.affected_symbols:
@@ -77,6 +79,17 @@ def backfill_mappings(db) -> int:
             e.affected_symbols = symbols
             e.mapping_note = f"backfilled: {reason}"
         fixed += 1
+    # Normalization sweep (idempotent, all rows): feed-provided symbols may
+    # be raw broker names (XAUUSD, BTCUSD) — every filter and the planner
+    # news gate match canonical names, so a raw name would hide a HIGH
+    # event from the very symbol it affects.
+    for e in db.query(EconomicEvent).all():
+        raw = e.affected_symbols or []
+        canon = list(dict.fromkeys(canonical_symbol(str(s)) for s in raw))
+        if canon != raw:
+            e.affected_symbols = canon
+            e.mapping_note = ((e.mapping_note or "") + " · symbols canonicalized")[:255]
+            fixed += 1
     if fixed:
         db.commit()
     return fixed

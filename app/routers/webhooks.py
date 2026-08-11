@@ -374,6 +374,11 @@ async def brain_news(request: Request, db: Session = Depends(get_db),
         currency = str(item.get("currency", "USD"))
         affected = item.get("affected_symbols") or []
         if affected:
+            # Canonicalize feed names (XAUUSD→GOLD, BTCUSD→BTC …): every
+            # per-symbol filter and the planner news gate match on the
+            # platform's canonical symbols — a raw broker name here would
+            # make a HIGH event invisible to the gate.
+            affected = list(dict.fromkeys(canonical_symbol(str(s)) for s in affected))
             mapping_note = "from feed"
         else:
             # P0.1: feed didn't say which markets — derive from fixed rules

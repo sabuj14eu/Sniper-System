@@ -1,5 +1,20 @@
 # Changelog
 
+## 2.7.1 — News symbols canonicalized (live-data audit fix)
+
+Found on the live event clock: the calendar feed sends RAW broker names
+in affected_symbols ("XAUUSD, USTEC, BTCUSD…") while every per-symbol
+filter and the planner NEWS_HIGH gate match canonical names (GOLD,
+US100, BTC…). Result: "Upcoming news for BTC: Nothing scheduled" while
+BTCUSD sat on tomorrow's HIGH-impact Core CPI row — and the CPI window
+would have been invisible to the news gate. Fixed:
+- ingest canonicalizes affected_symbols via canonical_symbol();
+- startup backfill gains an idempotent normalization sweep repairing
+  already-stored events (mapping_note gains "· symbols canonicalized").
+Deploy BEFORE the next high-impact event so the gate sees it.
+136 tests passing (1 new). No schema change.
+
+
 ## 2.7 — Unified DecisionSnapshot (architecture, no behavior change)
 
 ONE validated truth → ONE decision context → ONE production decision →
