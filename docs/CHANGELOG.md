@@ -1,5 +1,35 @@
 # Changelog
 
+## 2.9.3 — Gate audit: measure before changing (no gate touched)
+
+User-requested over-filtering audit. NO production gate, threshold or
+READY rule changed — the entire pre-existing suite passing unmodified is
+the proof. Added pure read-models:
+- **Full gate trace per asset** (planner.gate_trace, shown on /funnel):
+  every production gate evaluated independently in decision order —
+  DATA → NEWS → BRAIN_PLAN → APPROVED → LEVELS → PLAN_FRESH →
+  BIAS_CONFLICT — with the first block highlighted, so a rejection reads
+  "DATA ✓ NEWS ✓ BRAIN rejected(council) ✗ · LEVELS ✓ …", never just
+  "NO TRADE".
+- **Gate statistics table** (services/gate_audit.py, on /funnel): last
+  7 days of RECORDED production decisions (DecisionRecord bot lane,
+  sampled every session batch) counted per reason code with %.
+- **Research/observation lane**: every leveled brain signal of the
+  window — production classification (APPROVED / BRAIN_REJECTED) plus
+  its HYPOTHETICAL outcome under the lab's fixed rules (24h horizon,
+  pending-order trigger, same-bar SL-first, R units; PENDING before the
+  horizon, never guessed). Aggregated per class with net R and
+  Evidence-Law labels — "was the gate right?" becomes a number.
+  Nothing here feeds, loosens or bypasses production; the AI is never
+  executed (disagreements live in /research-test).
+- Audit findings recorded in the session log: news gate = 60min
+  pre-event window for affected symbols only (intentional, verified);
+  SESSION CALL is the planner's plan by object identity (tested since
+  v2.7); v2.9 changed no gate — the plan drought traces to brain-side
+  signal flow (expired/rejected), measurable on this page now.
+149 tests passing (3 new). No schema change.
+
+
 ## 2.9.2 — bias as_of: staleness from decision time, not post time
 
 The bias push now re-posts decisions within 7 days carrying the TRUE

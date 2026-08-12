@@ -44,6 +44,45 @@ def _next_session(now: datetime) -> tuple[str, int]:
     return "ASIA", int((nxt - now).total_seconds() // 60)
 
 
+def gate_trace(snap: dict, sig, now: datetime) -> list[dict]:
+    """v2.9.3 audit: EVERY production gate evaluated independently, in the
+    same order build_plan applies them — so a rejection shows its first
+    block AND the state of every other gate, not just 'NO TRADE'. Pure
+    read-model: this list never influences the decision itself."""
+    news, trend = snap.get("news"), snap.get("trend")
+    sig_age_h = None
+    if sig is not None and sig.created_at is not None:
+        ts = sig.created_at if sig.created_at.tzinfo else sig.created_at.replace(tzinfo=timezone.utc)
+        sig_age_h = (now - ts).total_seconds() / 3600
+    t = [
+        {"gate": "DATA", "ok": bool(snap.get("candle_fresh")),
+         "detail": f"newest closed candle {snap.get('candle_age_min')}min old"},
+        {"gate": "NEWS", "ok": news != "HIGH",
+         "detail": f"symbol news {news} (HIGH = within 60min of a high-impact event affecting this symbol)"},
+        {"gate": "BRAIN_PLAN", "ok": sig is not None,
+         "detail": (f"{sig.system} {sig.status}, {round(sig_age_h, 1)}h old" if sig is not None
+                    else "no brain signal in 48h — the brain sent nothing to plan from")},
+        {"gate": "APPROVED", "ok": sig is not None and sig.status == "approved",
+         "detail": (sig.status if sig is not None else "n/a")
+         + ("" if sig is None or sig.status != "rejected" else f" ({(sig.reason or 'gate fail')[:60]})")},
+        {"gate": "LEVELS", "ok": bool(sig is not None and sig.entry and sig.sl and sig.tp1),
+         "detail": "entry/SL/TP present" if sig is not None and sig.entry and sig.sl and sig.tp1
+         else "signal carries no complete levels" if sig is not None else "n/a"},
+        {"gate": "PLAN_FRESH", "ok": sig_age_h is not None and sig_age_h <= SIGNAL_FRESH_H,
+         "detail": f"{round(sig_age_h, 1)}h old vs {SIGNAL_FRESH_H}h TTL" if sig_age_h is not None else "n/a"},
+        {"gate": "BIAS_CONFLICT",
+         "ok": not (sig is not None and trend
+                    and ((sig.direction == "BUY" and trend == "bearish")
+                         or (sig.direction == "SELL" and trend == "bullish"))),
+         "detail": (f"bias {trend or ('STALE — unused' if snap.get('bias_stale_h') else 'UNKNOWN')}"
+                    + (f" vs plan {sig.direction}" if sig is not None else ""))},
+    ]
+    first = next((g["gate"] for g in t if not g["ok"]), None)
+    for g in t:
+        g["first_block"] = (g["gate"] == first)
+    return t
+
+
 def build_plan(db: Session, symbol: str, now: datetime) -> dict:
     """One market's honest plan, derived from stored truth only."""
     snap = scanner.build_snapshot(db, symbol, "15m")
@@ -51,7 +90,8 @@ def build_plan(db: Session, symbol: str, now: datetime) -> dict:
                                    Signal.created_at >= now - timedelta(hours=48))
            .order_by(Signal.created_at.desc()).first())
 
-    plan = {"symbol": symbol, "snap": snap, "signal": sig, "why": [], "conflicts": []}
+    plan = {"symbol": symbol, "snap": snap, "signal": sig, "why": [], "conflicts": [],
+            "gates": gate_trace(snap, sig, now)}
     trend, zone, news = snap.get("trend"), snap.get("zone"), snap.get("news")
 
     # Why-panel facts (always shown, whatever the verdict).

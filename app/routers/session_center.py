@@ -276,9 +276,12 @@ def decision_funnel(request: Request, db: Session = Depends(get_db),
     rejected = [e for e in events if e.status in
                 ("rejected", "blocked", "filtered", "skipped")]
     codes = Counter(brain_code(e.reason) for e in rejected)
+    from app.services.gate_audit import gate_stats
+
     return templates.TemplateResponse(request, "dash/funnel.html", {
         "user": user, "active": "funnel", "live_rows": live_rows, "plans": plans,
         "total": total, "approved": approved, "rejected_n": len(rejected),
         "codes": codes.most_common(), "plan_code": plan_code,
-        "explain": CODE_EXPLANATIONS, "now": now,
+        "explain": CODE_EXPLANATIONS, "audit": gate_stats(db, days=7),
+        "now": now,
     })

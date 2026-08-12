@@ -21,8 +21,13 @@
     <tr class="border-t border-slate-800/60"><td class="py-1 font-semibold">{{ p.symbol }}</td>
       <td class="{{ 'text-emerald-400' if p.status == 'READY' else 'text-slate-400' }}">{{ plan_code(p) }}</td>
       <td class="text-slate-500">{{ p.reason }}</td></tr>
+    <tr><td></td><td colspan="2" class="pb-2">
+      {% for g in p.gates %}<span class="{{ 'text-rose-400 font-semibold' if g.first_block else 'text-emerald-600' if g.ok else 'text-slate-600' }}"
+        title="{{ g.detail }}">{{ '✓' if g.ok else '✗' }} {{ g.gate }}</span>{{ ' → ' if not loop.last }}{% endfor %}
+    </td></tr>
     {% endfor %}
     </table>
+    <p class="text-[10px] text-slate-600 mt-1">Every gate evaluated independently (hover for detail); the red ✗ is the first production block — the trace shows what ELSE would have blocked, not just "NO TRADE".</p>
   </div>
   <div class="bg-slate-900 border border-slate-800 rounded-xl p-5">
     <h3 class="font-semibold text-white mb-3">Brain decisions — last 7 days</h3>
@@ -45,4 +50,53 @@
     <p class="text-xs text-slate-600 mt-3">Codes are keyword-derived from stored rejection reasons; raw text stays in the <a href="/decision-lab" class="text-brand">Decision Lab</a> (append-only).</p>
   </div>
 </div>
+
+<h3 class="font-semibold text-white mb-2">📏 Gate statistics — last {{ audit.days }} days <span class="text-xs text-slate-500 font-normal">(measured from {{ audit.decisions_sampled }} recorded production decisions — measure before changing)</span></h3>
+<div class="grid lg:grid-cols-2 gap-4 mb-6">
+  <div class="bg-slate-900 border border-slate-800 rounded-xl p-5">
+    <table class="data w-full">
+    <tr><th>Gate</th><th>Decisions blocked</th><th>% of sampled</th></tr>
+    {% for r in audit.gate_rows %}
+    <tr><td class="{{ 'text-emerald-400 font-bold' if r.code == 'READY' else '' }}">{{ r.code }}</td>
+      <td>{{ r.n }}</td><td>{{ r.pct }}%</td></tr>
+    {% else %}<tr><td colspan="3" class="text-center text-slate-500 py-4">No recorded decisions in the window yet — the session batches build this automatically.</td></tr>{% endfor %}
+    </table>
+  </div>
+  <div class="bg-slate-900 border border-slate-800 rounded-xl p-5">
+    <div class="text-xs uppercase text-slate-500 mb-2">Hypothetical outcomes per class <span class="normal-case">(research lane — lab rules, never production)</span></div>
+    <table class="data w-full">
+    <tr><th>Class</th><th>n</th><th>TP1</th><th>SL</th><th>No-fill</th><th>Timeout</th><th>Net R</th><th>Evidence</th></tr>
+    {% for klass, g in audit.by_class.items() %}
+    <tr><td class="font-semibold">{{ klass }}</td><td>{{ g.n }}</td>
+      <td class="text-emerald-400">{{ g.tp }}</td><td class="text-rose-400">{{ g.sl }}</td>
+      <td>{{ g.nofill }}</td><td>{{ g.timeout }}</td>
+      <td class="{{ 'text-emerald-400' if g.net_r > 0 else 'text-rose-400' if g.net_r < 0 else '' }}">{{ '%+.2f' % g.net_r }}</td>
+      <td class="text-xs text-amber-400">{{ g.verdict }}</td></tr>
+    {% else %}<tr><td colspan="8" class="text-center text-slate-500 py-4">No leveled brain signals in the window.</td></tr>{% endfor %}
+    </table>
+    <p class="text-[10px] text-slate-600 mt-2">BRAIN_REJECTED net R answers "was the brain right to reject?" — positive means rejections cost hypothetical R, negative means they saved it.</p>
+  </div>
+</div>
+
+<h3 class="font-semibold text-white mb-2">🔬 Research lane — every leveled brain signal, last {{ audit.days }}d <span class="text-xs text-slate-500 font-normal">(production untouched; hypothetical outcomes under the lab's fixed rules)</span></h3>
+<div class="bg-slate-900 border border-slate-800 rounded-xl overflow-x-auto mb-4">
+<table class="data w-full">
+<tr><th>Time</th><th>Symbol</th><th>Dir</th><th>Entry</th><th>SL</th><th>TP1</th><th>Grade</th><th>Production</th><th>Hypothetical</th><th>R</th></tr>
+{% for s in audit.shadows %}
+<tr>
+  <td class="text-xs">{{ s.created_at.strftime('%m-%d %H:%M') }}</td>
+  <td class="font-semibold">{{ s.symbol }}</td>
+  <td class="{{ 'text-emerald-400' if s.direction == 'BUY' else 'text-rose-400' }}">{{ s.direction }}</td>
+  <td class="font-mono text-xs">{{ s.entry | px(s.symbol) }}</td>
+  <td class="font-mono text-xs">{{ s.sl | px(s.symbol) }}</td>
+  <td class="font-mono text-xs">{{ s.tp1 | px(s.symbol) }}</td>
+  <td>{{ s.grade or '—' }}</td>
+  <td class="text-xs {{ 'text-emerald-400' if s.klass == 'APPROVED' else 'text-rose-400' }}">{{ s.klass }}</td>
+  <td class="text-xs {{ 'text-emerald-400' if s.outcome == 'TP1' else 'text-rose-400' if s.outcome == 'SL' else 'text-slate-400' }}">{{ s.outcome }}</td>
+  <td class="{{ 'text-emerald-400' if s.r and s.r > 0 else 'text-rose-400' if s.r and s.r < 0 else 'text-slate-500' }}">{{ '%+.2f' % s.r if s.r is not none else '—' }}</td>
+</tr>
+{% else %}<tr><td colspan="10" class="text-center text-slate-500 py-5">No leveled signals in the window.</td></tr>{% endfor %}
+</table>
+</div>
+<p class="text-xs text-slate-600">{{ audit.note }} The AI-vs-Bot disagreement ledger (AI: BUY / Bot: NO TRADE + which gate) lives in the <a href="/research-test" class="text-brand">AI Comparison Lab</a> — the AI is never executed.</p>
 {% endblock %}
