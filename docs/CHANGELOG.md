@@ -1,5 +1,39 @@
 # Changelog
 
+## 2.8 — 📰 News Scenario Planner (measured experiment, not decoration)
+
+On the Session Trade Planner page, for GOLD / SILVER / US100 only.
+- **Conditional, deterministic, freshness-gated**
+  (services/news_scenarios.py): for each upcoming HIGH-impact event
+  (≤8h) affecting one of the three assets, HOT (≥1.5 ATR) / IN-LINE
+  (0.5–1.5 ATR) / SOFT (<0.5 ATR) conditional paths are built from ONE
+  DecisionSnapshot — triggers are the stored recent/session structural
+  levels, extensions are trigger ± 1.5·ATR. No invented prices; the
+  phrasing layer is deterministic (an AI may rephrase but can never add
+  a number). Stale data ⇒ no scenarios, no record.
+- **Frozen pre-event, scored after** (new table news_scenarios,
+  auto-created): each event×asset set is recorded once with its levels,
+  ATR and snapshot fingerprint BEFORE the event; after the fixed 2h
+  reaction window (8×15m closed bars) fixed rules classify the actual
+  reaction, the trigger break side, and whether the break FOLLOWED
+  THROUGH to the stored extension. Assumptions frozen at creation —
+  never recomputed, never edited.
+- **The edge measurement**: the page aggregates "does a confirmed news
+  break follow through to +1.5 ATR?" — follow-through rate with Wilson
+  CI and Evidence-Law sample labels. The news-plan earns trust from this
+  number or it doesn't.
+- Phases: PRE-EVENT = scenario only · REACTION = wait for the first 2
+  closed bars · POST-EVENT = evaluation. Only the validated Planner
+  produces READY — the section states it on every card.
+- Recording + scoring run automatically via the sweeper (idempotent).
+- Tests: 140 passing (4 new: determinism + level provenance, stale gate,
+  phase logic, record-once/score-once with a seeded HOT reaction).
+- (2.7.2, same push earlier: scenario ATR wording fix + sweeper-test
+  midnight flake fix.)
+
+MIGRATION: new table news_scenarios auto-creates via init_db on startup.
+
+
 ## 2.7.1 — News symbols canonicalized (live-data audit fix)
 
 Found on the live event clock: the calendar feed sends RAW broker names

@@ -166,6 +166,19 @@ def run_sweep(db: Session) -> dict:
             result["ai_rounds"] = n
     except Exception:
         log.exception("auto ai rounds failed")
+    # v2.8: freeze News Scenario records before HIGH events and score the
+    # matured ones — the news-plan edge experiment samples automatically.
+    try:
+        from app.services.news_scenarios import evaluate, maybe_record
+
+        n = maybe_record(db)
+        if n:
+            result["news_scenarios"] = n
+        n = evaluate(db)
+        if n:
+            result["news_scored"] = n
+    except Exception:
+        log.exception("news scenarios failed")
     if any(result.values()):
         log.info("sweep: %s", result)
     return result

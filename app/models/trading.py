@@ -496,3 +496,33 @@ class DecisionRecord(Base):
     bot_r: Mapped[float | None] = mapped_column(Float, nullable=True)
     ai_r: Mapped[float | None] = mapped_column(Float, nullable=True)
     evaluated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class NewsScenario(Base):
+    """News Scenario Planner record — one event × one asset (v2.8).
+
+    IMMUTABLE at creation: the levels/ATR context and the three
+    conditional scenarios (HOT / IN-LINE / SOFT) are frozen PRE-EVENT.
+    Outcome fields fill in once, later, from fixed rules over stored
+    closed candles — so we can measure whether the news-plan adds edge.
+    Scenarios are conditional paths, never entries; only the validated
+    Planner produces READY.
+    """
+
+    __tablename__ = "news_scenarios"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    symbol: Mapped[str] = mapped_column(String(32), index=True)
+    event_title: Mapped[str] = mapped_column(String(255))
+    event_time: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
+    event_impact: Mapped[str] = mapped_column(String(16), default="high")
+    session: Mapped[str] = mapped_column(String(16), default="")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    # Frozen decision context: levels, ATR, snapshot fingerprint.
+    context: Mapped[dict] = mapped_column(JSON, default=dict)
+    # The three deterministic conditional scenarios.
+    scenarios: Mapped[dict] = mapped_column(JSON, default=dict)
+    # Outcome (fixed rules, written once): PENDING until horizon passes.
+    outcome_class: Mapped[str] = mapped_column(String(16), default="PENDING")
+    outcome: Mapped[dict] = mapped_column(JSON, default=dict)
+    evaluated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
