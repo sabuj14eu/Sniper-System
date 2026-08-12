@@ -64,7 +64,8 @@ def gate_trace(snap: dict, sig, now: datetime) -> list[dict]:
                     else "no brain signal in 48h — the brain sent nothing to plan from")},
         {"gate": "APPROVED", "ok": sig is not None and sig.status == "approved",
          "detail": (sig.status if sig is not None else "n/a")
-         + ("" if sig is None or sig.status != "rejected" else f" ({(sig.reason or 'gate fail')[:60]})")},
+         + ("" if sig is None or sig.status != "rejected" else
+            f" ({(sig.raw_payload or {}).get('rejected_by') or (sig.reason or 'gate fail')[:60]})")},
         {"gate": "LEVELS", "ok": bool(sig is not None and sig.entry and sig.sl and sig.tp1),
          "detail": "entry/SL/TP present" if sig is not None and sig.entry and sig.sl and sig.tp1
          else "signal carries no complete levels" if sig is not None else "n/a"},

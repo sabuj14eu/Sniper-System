@@ -177,6 +177,16 @@ CODE_EXPLANATIONS = {
     "COUNCIL_THRESHOLD": "Brain gate: the AI council vote fell below the approval threshold.",
     "SESSION_GATE": "Brain gate: outside the allowed trading session.",
     "SPREAD_GATE": "Brain gate: spread too wide at decision time.",
+    "SLOT": "Bot gate: symbol slot occupied, or executor unreachable (fail-closed).",
+    "MARGIN": "Bot gate: free margin unreachable or below the floor.",
+    "GRADE-GATE": "Bot gate: C/D grade rejected pre-council (data-collection policy).",
+    "COST": "Bot gate: manage-lane cooldown or per-ticket cost cap.",
+    "PINE-TRUST": "Bot gate: grade not tradable or missing entry/SL/TP (AI-OFF path).",
+    "AGENT-ERROR": "Council failure — fail-closed, no trade on error.",
+    "COUNCIL-VETO": "Council veto (LLM explanation) — raw text verbatim in Decision Lab.",
+    "COUNCIL:Scout": "Council veto by Scout.", "COUNCIL:Researcher": "Council veto by Researcher.",
+    "COUNCIL:Quant": "Council veto by Quant.", "COUNCIL:DevilsAdvocate": "Council veto by Devil's Advocate.",
+    "COUNCIL:RiskManager": "Council veto by Risk Manager.", "COUNCIL:ExecutorPrep": "Council veto by Executor Prep.",
 }
 
 
@@ -198,6 +208,46 @@ def brain_code(reason: str) -> str:
         if needle in r:
             return code
     return "OTHER"
+
+
+# v3.0.2: the brain now posts structured `rejected_by` (exact gate/agent)
+# — bucket by the FIELD for new rows; decode historical free text by the
+# bot team's substring map; long-form leftovers are council LLM vetoes.
+REJECTED_BY_MAP = {
+    "slotgate": "SLOT", "margingate": "MARGIN", "gradegate": "GRADE-GATE",
+    "costgate": "COST", "pinetrust": "PINE-TRUST", "agenterror": "AGENT-ERROR",
+}
+COUNCIL_AGENTS = {"scout", "researcher", "quant", "devilsadvocate",
+                  "riskmanager", "executorprep"}
+LEGACY_SUBSTRINGS = [
+    ("already has an open position", "SLOT"), ("unreachable (fail-closed", "SLOT"),
+    ("margin_free", "MARGIN"), ("margin unreachable", "MARGIN"),
+    ("below council bar", "GRADE-GATE"),
+    ("not tradable", "PINE-TRUST"), ("missing entry/sl/tp", "PINE-TRUST"),
+    ("cooldown", "COST"), ("manage cap", "COST"),
+    ("budget exhausted", "AGENT-ERROR"),
+]
+
+
+def brain_bucket(event) -> str:
+    """Rejection bucket for one DecisionEvent: structured field first,
+    historical substrings second, long-form = council veto, else OTHER."""
+    raw = event.raw_payload or {}
+    by = str(raw.get("rejected_by", "")).strip()
+    if by:
+        key = by.lower().replace(" ", "").replace("_", "")
+        if key in REJECTED_BY_MAP:
+            return REJECTED_BY_MAP[key]
+        if key in COUNCIL_AGENTS:
+            return f"COUNCIL:{by}"
+        return by.upper()[:24]          # future gates surface verbatim
+    reason = (event.reason or "").lower()
+    for needle, code in LEGACY_SUBSTRINGS:
+        if needle in reason:
+            return code
+    if len(event.reason or "") > 80:    # LLM explanation text = council veto
+        return "COUNCIL-VETO"
+    return brain_code(event.reason)
 
 
 @router.get("/session-analysis")
@@ -275,7 +325,7 @@ def decision_funnel(request: Request, db: Session = Depends(get_db),
     approved = sum(1 for e in events if e.status in ("approved", "accepted", "executed"))
     rejected = [e for e in events if e.status in
                 ("rejected", "blocked", "filtered", "skipped")]
-    codes = Counter(brain_code(e.reason) for e in rejected)
+    codes = Counter(brain_bucket(e) for e in rejected)
     from app.services.gate_audit import gate_stats
 
     return templates.TemplateResponse(request, "dash/funnel.html", {

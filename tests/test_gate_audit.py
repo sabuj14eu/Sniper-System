@@ -106,3 +106,43 @@ def test_funnel_shows_audit_tables(admin_client):
                   "never production", "first production block",
                   "AI Comparison Lab"):
         assert token in page.text
+
+
+def test_brain_bucket_structured_field_and_legacy_decode():
+    """v3.0.2: rejections bucket by the brain's structured rejected_by
+    field; historical free text decodes by the bot team's substring map;
+    long-form leftovers are council LLM vetoes — the OTHER blob dies."""
+    from types import SimpleNamespace
+
+    from app.routers.session_center import brain_bucket
+
+    def ev(reason="", **raw):
+        return SimpleNamespace(reason=reason, raw_payload=raw)
+
+    # Structured field wins, gates and agents alike.
+    assert brain_bucket(ev(rejected_by="SlotGate")) == "SLOT"
+    assert brain_bucket(ev(rejected_by="MarginGate")) == "MARGIN"
+    assert brain_bucket(ev(rejected_by="GradeGate")) == "GRADE-GATE"
+    assert brain_bucket(ev(rejected_by="CostGate")) == "COST"
+    assert brain_bucket(ev(rejected_by="PineTrust")) == "PINE-TRUST"
+    assert brain_bucket(ev(rejected_by="AgentError")) == "AGENT-ERROR"
+    assert brain_bucket(ev(rejected_by="Scout")) == "COUNCIL:Scout"
+    assert brain_bucket(ev(rejected_by="RiskManager")) == "COUNCIL:RiskManager"
+    assert brain_bucket(ev(rejected_by="FutureGateX")) == "FUTUREGATEX"
+
+    # Historical rows: substring decode.
+    assert brain_bucket(ev("symbol already has an open position")) == "SLOT"
+    assert brain_bucket(ev("executor unreachable (fail-closed)")) == "SLOT"
+    assert brain_bucket(ev("margin_free 812 below floor")) == "MARGIN"
+    assert brain_bucket(ev("grade C below council bar")) == "GRADE-GATE"
+    assert brain_bucket(ev("grade not tradable")) == "PINE-TRUST"
+    assert brain_bucket(ev("missing entry/sl/tp in alert")) == "PINE-TRUST"
+    assert brain_bucket(ev("manage-lane cooldown active")) == "COST"
+    assert brain_bucket(ev("llm budget exhausted for ticket")) == "AGENT-ERROR"
+    # Long-form LLM explanation -> council veto, never OTHER.
+    long_reason = ("The session range is compressed and the Kelly sizing "
+                   "suggests the edge is insufficient relative to spread costs "
+                   "given current structure.")
+    assert brain_bucket(ev(long_reason)) == "COUNCIL-VETO"
+    # Short unknown text still falls through honestly.
+    assert brain_bucket(ev("??")) == "OTHER"
