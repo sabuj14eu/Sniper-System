@@ -461,6 +461,11 @@ class EconomicEvent(Base):
     # P0.1 provenance: WHY these symbols — "from feed" or the deterministic
     # rule that derived them (services/news_map.py). Auditable, never guessed.
     mapping_note: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    # v2.9 economic result fields (feed-provided; actual arrives via the
+    # hourly re-post after release). Missing stays NULL = UNKNOWN.
+    expected: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    previous: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    actual: Mapped[str | None] = mapped_column(String(32), nullable=True)
     event_time: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
 
 

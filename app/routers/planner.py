@@ -144,20 +144,21 @@ def build_plan(db: Session, symbol: str, now: datetime) -> dict:
     return plan
 
 
-def _news_scenarios(db: Session) -> dict:
-    """News Scenario Planner section data (v2.8): record any missing
-    upcoming sets, score matured ones, return records + edge aggregate.
-    Read-model only — it can never produce READY."""
+def _news_scenarios(db: Session, plans: list[dict] | None = None) -> dict:
+    """News Scenario Planner section data (v2.9): record any missing
+    upcoming sets, score matured ones, return the event-state card,
+    records and the edge aggregate. Read-model only — never READY."""
     from app.services.news_scenarios import (active_records, aggregate,
-                                             evaluate, maybe_record, phase_of)
+                                             evaluate, event_state,
+                                             maybe_record, phase_of)
 
     try:
         maybe_record(db)
         evaluate(db)
         return {"records": active_records(db), "agg": aggregate(db),
-                "phase_of": phase_of}
+                "state": event_state(db, plans), "phase_of": phase_of}
     except Exception:
-        return {"records": [], "agg": None, "phase_of": phase_of}
+        return {"records": [], "agg": None, "state": None, "phase_of": phase_of}
 
 
 def _ai_round(db: Session):
@@ -199,7 +200,7 @@ def planner(request: Request, db: Session = Depends(get_db),
         "best": ready[:3], "session": current_session(now),
         "call": build_session_call(plans, ready, current_session(now)),
         "ai_round": _ai_round(db),
-        "news_scn": _news_scenarios(db),
+        "news_scn": _news_scenarios(db, plans),
         "next_session": nxt, "next_min": nxt_min, "accounts": accounts, "now": now,
     })
 

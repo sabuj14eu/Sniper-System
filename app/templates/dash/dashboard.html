@@ -137,7 +137,7 @@
         {% if b %}
         <span class="flex items-center gap-2">
           {{ badge(b.trend, 'green' if b.trend=='bullish' else 'red' if b.trend=='bearish' else 'slate') }}
-          <span class="text-slate-500 text-xs">{{ b.confidence|round|int }}%</span>
+          <span class="text-slate-500 text-xs">{{ (b.confidence|round|int ~ '%') if b.confidence else '—' }}</span>
         </span>
         {% else %}<span class="text-slate-600 text-xs">no data</span>{% endif %}
       </div>

@@ -378,9 +378,23 @@ async def brain_news(request: Request, db: Session = Depends(get_db),
                           EconomicEvent.event_time >= event_time - _td(minutes=30),
                           EconomicEvent.event_time <= event_time + _td(minutes=30))
                   .first())
+        def _econ(key, *alts):
+            for k in (key, *alts):
+                v = item.get(k)
+                if v not in (None, ""):
+                    return str(v)[:32]
+            return None
+
         if exists:
             if exists.event_time != event_time:
                 exists.event_time = event_time
+            # v2.9: the hourly re-post is how ACTUAL arrives after release
+            # (and expected/previous refinements) — update, never duplicate.
+            for field, val in (("expected", _econ("expected", "forecast")),
+                               ("previous", _econ("previous")),
+                               ("actual", _econ("actual"))):
+                if val is not None:
+                    setattr(exists, field, val)
             continue
         currency = str(item.get("currency", "USD"))
         affected = item.get("affected_symbols") or []
@@ -403,6 +417,9 @@ async def brain_news(request: Request, db: Session = Depends(get_db),
             currency=currency,
             affected_symbols=affected,
             mapping_note=mapping_note,
+            expected=_econ("expected", "forecast"),
+            previous=_econ("previous"),
+            actual=_econ("actual"),
             event_time=event_time,
         ))
         stored += 1

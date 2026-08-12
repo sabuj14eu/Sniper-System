@@ -20,7 +20,7 @@
     <div class="text-xs uppercase text-slate-500">{{ b.symbol }}</div>
     <div class="mt-2 flex items-center justify-between">
       {{ badge(b.trend|upper, 'green' if b.trend=='bullish' else 'red' if b.trend=='bearish' else 'slate') }}
-      <span class="text-sm text-slate-500">{{ b.confidence|round|int }}%</span>
+      <span class="text-sm text-slate-500" title="— means the brain intentionally sent no confidence (no council ran)">{{ (b.confidence|round|int ~ '%') if b.confidence else '—' }}</span>
     </div>
   </div>
   {% else %}
@@ -46,7 +46,7 @@
       <span class="font-semibold">{{ b.symbol }}</span>
       <span class="flex items-center gap-3">
         {{ badge(b.trend|upper, 'green' if b.trend=='bullish' else 'red' if b.trend=='bearish' else 'slate') }}
-        <span class="text-sm text-slate-500 w-10 text-right">{{ b.confidence|round|int }}%</span>
+        <span class="text-sm text-slate-500 w-10 text-right" title="— means the brain intentionally sent no confidence (no council ran)">{{ (b.confidence|round|int ~ '%') if b.confidence else '—' }}</span>
       </span>
     </a>
     {% else %}<div class="p-4 text-slate-500 text-sm">No bias data yet.</div>{% endfor %}

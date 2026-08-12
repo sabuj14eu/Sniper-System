@@ -1,5 +1,50 @@
 # Changelog
 
+## 2.9 — News Scenario Planner final architecture + honest confidence
+
+The complete news experiment, per spec — after this, NO more trading
+logic is added to this feature; it collects evidence.
+- **Two independent dimensions, never conflated**: ECONOMIC RESULT
+  (🔥 HOT / ➖ IN-LINE / 💤 SOFT / UNKNOWN — deterministic actual-vs-
+  expected parser with disclosed thresholds; missing data stays UNKNOWN)
+  vs MARKET REACTION (🟢 UPSIDE / 🔴 DOWNSIDE / 🟡 RANGE-NO ACCEPTANCE —
+  observed from candles). A HOT print never implies a direction; the
+  system records what the market actually did.
+- **EconomicEvent gains expected / previous / actual** (feed-provided;
+  the hourly re-post delivers ACTUAL after release and updates in place).
+- **Confirmation = first 2 CLOSED 15m bars, close-beyond only** — an
+  intrabar wick can never confirm. bar_1/bar_2 results, confirmation
+  count, and INVALIDATED on failed acceptance are all recorded.
+- **📡 NEWS EVENT STATE card** on the Planner: event, countdown,
+  expected/previous/actual, surprise, FROZEN/LIVE levels, live reaction,
+  0/2–2/2 confirmation, scenario status, trading status (NO TRADE /
+  PLANNER CHECKING / READY — always sourced from the real Planner).
+- Scenario cards rebuilt as reaction conditionals (upside/downside/range)
+  with frozen triggers/extensions/reference level + invalidation rule;
+  records also capture post-event Planner signals and trades for
+  research linkage. Records stay immutable; scored once.
+- Aggregate: 2-closed-bar confirmed-break follow-through rate with
+  Wilson CI + surprise×reaction cross-counts. Pre-v2.9 records remain
+  stored for research but no longer render (format changed).
+- **Honest confidence display** (bot relay): a never-set confidence
+  renders "—" (the brain intentionally sends nothing when no council
+  ran) instead of a fake 0% — macro page, dashboard chips, asset header.
+- Tests: 144 passing (DoD list covered: frozen levels, level provenance,
+  surprise≠reaction, wick-cannot-confirm, closed-bars-only, stale⇒no
+  scenario, UNKNOWN stays, INVALIDATED on failed acceptance, no READY
+  from this layer, immutability, deterministic levels).
+
+MIGRATION (Postgres prod):
+```sql
+ALTER TABLE economic_events ADD COLUMN IF NOT EXISTS expected VARCHAR(32);
+ALTER TABLE economic_events ADD COLUMN IF NOT EXISTS previous VARCHAR(32);
+ALTER TABLE economic_events ADD COLUMN IF NOT EXISTS actual   VARCHAR(32);
+```
+Bot-side (optional but recommended): include expected/forecast, previous
+and actual fields in push_news.py payloads — the platform stores them
+and classifies the economic surprise automatically.
+
+
 ## 2.8.2 — Calendar twin events + USOIL alias
 
 From the live Macro & News page: "German 30-y Bond Auction" stored at

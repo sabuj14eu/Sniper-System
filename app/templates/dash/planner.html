@@ -68,41 +68,69 @@
 </table>
 </div>
 
-<h3 class="font-semibold text-white mb-2">📰 News Scenario Planner <span class="text-xs text-slate-500 font-normal">(GOLD · SILVER · US100 — conditional paths from stored levels, frozen pre-event, scored after)</span></h3>
+<h3 class="font-semibold text-white mb-2">📰 News Scenario Planner <span class="text-xs text-slate-500 font-normal">(GOLD · SILVER · US100 — economic result and market reaction are SEPARATE dimensions; the system observes, never assumes)</span></h3>
+
+{% if news_scn.state %}{% set st = news_scn.state %}
+<div class="bg-slate-900 border-2 {{ 'border-amber-600/60' if 'PRE-EVENT' in st.phase else 'border-sky-600/60' }} rounded-xl p-4 mb-3">
+  <div class="flex flex-wrap items-center gap-x-4 gap-y-1">
+    <b class="text-white">📡 {{ st.title }}</b>
+    <span class="text-sm text-slate-400">{{ st.event_time.strftime('%H:%M') }} UTC
+      {% if st.in_min > 0 %}· in {{ st.in_min }}m{% endif %}</span>
+    <span class="text-xs {{ 'text-amber-400' if 'PRE-EVENT' in st.phase else 'text-sky-400' }}">{{ st.phase }}</span>
+  </div>
+  <div class="flex flex-wrap gap-x-6 gap-y-1 mt-2 text-xs">
+    <span><span class="text-slate-500">Expected</span> <b>{{ st.expected or '—' }}</b></span>
+    <span><span class="text-slate-500">Previous</span> <b>{{ st.previous or '—' }}</b></span>
+    <span><span class="text-slate-500">Actual</span> <b class="{{ 'text-white' if st.actual else 'text-slate-600' }}">{{ st.actual or 'pending' }}</b></span>
+    <span><span class="text-slate-500">Economic surprise</span>
+      <b class="{{ 'text-rose-400' if st.surprise == 'HOT' else 'text-sky-400' if st.surprise == 'SOFT' else 'text-amber-400' if st.surprise == 'IN-LINE' else 'text-slate-500' }}">{{ st.surprise }}</b></span>
+    <span><span class="text-slate-500">Levels</span> <b>{{ st.levels }}</b></span>
+    <span><span class="text-slate-500">Market reaction</span>
+      <b class="{{ 'text-emerald-400' if st.reaction == 'UPSIDE' else 'text-rose-400' if st.reaction == 'DOWNSIDE' else 'text-amber-400' }}">{{ st.reaction }}</b></span>
+    <span><span class="text-slate-500">15m confirmation</span> <b>{{ st.confirmation }}</b></span>
+    <span><span class="text-slate-500">Scenario</span> <b>{{ st.scenario_status }}</b></span>
+    <span><span class="text-slate-500">Trading</span> <b class="{{ 'text-emerald-400' if 'READY' in st.trading else 'text-rose-400' if 'NO TRADE' in st.trading else 'text-amber-400' }}">{{ st.trading }}</b></span>
+  </div>
+</div>
+{% endif %}
+
 {% if news_scn.agg and news_scn.agg.evaluated %}
 <div class="bg-slate-900 border border-slate-800 rounded-xl p-3 mb-3 text-xs text-slate-400">
   Edge experiment: {{ news_scn.agg.question }} —
-  <b class="text-white">{{ news_scn.agg.follow_through }}/{{ news_scn.agg.breaks }}</b> follow-through
+  <b class="text-white">{{ news_scn.agg.follow_through }}/{{ news_scn.agg.confirmed }}</b> follow-through
   {% if news_scn.agg.ft_rate is not none %}({{ news_scn.agg.ft_rate }}%{% if news_scn.agg.ft_ci %}, CI {{ news_scn.agg.ft_ci[0] }}–{{ news_scn.agg.ft_ci[1] }}%{% endif %}){% endif %}
-  · {{ news_scn.agg.evaluated }} events scored
-  ({{ news_scn.agg.classes['HOT'].n }} HOT / {{ news_scn.agg.classes['IN-LINE'].n }} IN-LINE / {{ news_scn.agg.classes['SOFT'].n }} SOFT)
+  · {{ news_scn.agg.evaluated }} events scored: {{ news_scn.agg.confirmed }} confirmed / {{ news_scn.agg.invalidated }} invalidated / {{ news_scn.agg.range }} range
   {% if news_scn.agg.verdict %}<span class="text-amber-400">· {{ news_scn.agg.verdict }}</span>{% endif %}
 </div>
 {% endif %}
 <div class="grid md:grid-cols-2 xl:grid-cols-3 gap-4 mb-6">
 {% for r in news_scn.records %}
 {% set ph = news_scn.phase_of(r.event_time) %}
-<div class="bg-slate-900 border {{ 'border-amber-700/50' if 'PRE-EVENT' in ph else 'border-slate-800' }} rounded-xl p-4">
+<div class="bg-slate-900 border {{ 'border-amber-700/50' if 'SCENARIO ONLY' in ph else 'border-slate-800' }} rounded-xl p-4">
   <div class="flex items-center justify-between mb-1">
     <b class="text-white">{{ r.symbol }}</b>
-    <span class="text-xs {{ 'text-amber-400' if 'PRE-EVENT' in ph else 'text-sky-400' if 'REACTION' in ph else 'text-slate-500' }}">{{ ph }}</span>
+    <span class="text-xs {{ 'text-amber-400' if 'SCENARIO ONLY' in ph else 'text-sky-400' if 'WAITING' in ph else 'text-slate-500' }}">{{ ph }}</span>
   </div>
   <div class="text-xs text-slate-400 mb-2">{{ r.event_title }} · {{ r.event_time.strftime('%m-%d %H:%M') }} UTC
     · levels frozen {{ r.created_at | age }} before now</div>
   <div class="space-y-1 text-xs">
-    <div><span class="text-rose-400 font-semibold">🔥 HOT</span> <span class="text-slate-500">({{ r.scenarios.hot.condition }})</span>
-      <span class="text-slate-300">{{ r.scenarios.hot.text }}</span></div>
-    <div><span class="text-amber-400 font-semibold">➖ IN-LINE</span> <span class="text-slate-500">({{ r.scenarios.inline.condition }})</span>
-      <span class="text-slate-300">{{ r.scenarios.inline.text }}</span></div>
-    <div><span class="text-slate-400 font-semibold">💤 SOFT</span> <span class="text-slate-500">({{ r.scenarios.soft.condition }})</span>
-      <span class="text-slate-300">{{ r.scenarios.soft.text }}</span></div>
+    <div><span class="text-emerald-400 font-semibold">🟢 UPSIDE</span> <span class="text-slate-500">({{ r.scenarios.upside.condition }})</span>
+      <span class="text-slate-300">{{ r.scenarios.upside.text }}</span></div>
+    <div><span class="text-rose-400 font-semibold">🔴 DOWNSIDE</span> <span class="text-slate-500">({{ r.scenarios.downside.condition }})</span>
+      <span class="text-slate-300">{{ r.scenarios.downside.text }}</span></div>
+    <div><span class="text-amber-400 font-semibold">🟡 RANGE</span> <span class="text-slate-500">({{ r.scenarios.range.condition }})</span>
+      <span class="text-slate-300">{{ r.scenarios.range.text }}</span></div>
   </div>
   {% if r.evaluated_at %}
   <div class="border-t border-slate-800 mt-2 pt-2 text-xs">
-    <span class="text-slate-500">Actual:</span>
-    <b class="{{ 'text-rose-400' if r.outcome_class == 'HOT' else 'text-amber-400' if r.outcome_class == 'IN-LINE' else 'text-slate-400' }}">{{ r.outcome_class }}</b>
-    <span class="text-slate-400">{{ r.outcome.impulse_atr }} ATR {{ r.outcome.direction }}
-    {% if r.outcome.trigger_break %} · broke {{ r.outcome.trigger_break }} → {{ '✅ follow-through' if r.outcome.follow_through else '❌ failed break' }}{% else %} · no trigger break{% endif %}</span>
+    <div><span class="text-slate-500">Econ:</span>
+      <b class="{{ 'text-rose-400' if r.outcome.econ_surprise == 'HOT' else 'text-sky-400' if r.outcome.econ_surprise == 'SOFT' else 'text-amber-400' if r.outcome.econ_surprise == 'IN-LINE' else 'text-slate-500' }}">{{ r.outcome.econ_surprise }}</b>
+      {% if r.outcome.econ_actual %}<span class="text-slate-500">(act {{ r.outcome.econ_actual }} vs exp {{ r.outcome.econ_expected or '—' }})</span>{% endif %}
+      · <span class="text-slate-500">Reaction:</span>
+      <b class="{{ 'text-emerald-400' if r.outcome.market_reaction == 'UPSIDE' else 'text-rose-400' if r.outcome.market_reaction == 'DOWNSIDE' else 'text-amber-400' }}">{{ r.outcome.market_reaction }}</b>
+      <span class="text-slate-400">{{ r.outcome.impulse_atr }} ATR · conf {{ r.outcome.confirmation }}</span></div>
+    <div class="text-slate-400">{{ r.outcome.scenario_status }}{% if r.outcome.follow_through is not none %} → {{ '✅ follow-through' if r.outcome.follow_through else '❌ no follow-through' }}{% endif %}
+      {% if r.outcome.post_event_signals %} · {{ r.outcome.post_event_signals }} brain signal(s) after{% endif %}</div>
   </div>
   {% endif %}
   <div class="text-[10px] text-slate-600 mt-2">{{ r.scenarios.discipline }}</div>
