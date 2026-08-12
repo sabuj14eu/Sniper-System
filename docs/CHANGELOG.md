@@ -1,5 +1,18 @@
 # Changelog
 
+## 2.8.1 — News scenarios: pseudo-replication guard
+
+Live CPI day exposed it: three simultaneous prints (CPI m/m + y/y +
+core, all 12:30) produced 12 records for 3 assets — the same market
+reaction would have been scored four times, inflating n in the
+follow-through aggregate (fake sample size = Evidence Law violation).
+- Recording now MERGES simultaneous events into one record per asset
+  (titles joined: "CPI m/m + CPI y/y + Core CPI m/m").
+- Display and aggregation dedupe by (symbol, event_time), so records
+  stored before this fix also collapse to one sample per reaction.
+141 tests passing (1 new). No schema change.
+
+
 ## 2.8 — 📰 News Scenario Planner (measured experiment, not decoration)
 
 On the Session Trade Planner page, for GOLD / SILVER / US100 only.

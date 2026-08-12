@@ -155,3 +155,48 @@ def test_record_once_and_score_by_fixed_rules(admin_client, client):
     db.delete(row)
     db.commit()
     db.close()
+
+
+def test_simultaneous_events_count_once(client):
+    """v2.8.1 pseudo-replication guard: CPI m/m + y/y + core at the same
+    minute produce ONE record per asset (merged title), and legacy
+    per-print duplicates collapse to one sample in display + aggregate."""
+    from app.database import SessionLocal
+    from app.models.trading import EconomicEvent, NewsScenario
+    from app.models.user import utcnow
+    from app.services.news_scenarios import _dedupe, active_records, maybe_record
+
+    _seed(client, "GOLD")
+    db = SessionLocal()
+    ev_t = utcnow() + timedelta(hours=3)
+    for title in ("CPI m/m V281", "CPI y/y V281", "Core CPI m/m V281"):
+        db.add(EconomicEvent(title=title, impact="high", currency="USD",
+                             affected_symbols=["GOLD"], mapping_note="from feed",
+                             event_time=ev_t))
+    db.commit()
+
+    made = maybe_record(db)
+    assert made == 1                              # ONE record, not three
+    rec = db.query(NewsScenario).filter_by(symbol="GOLD", event_time=ev_t).first()
+    assert rec is not None and " + " in rec.event_title
+    assert maybe_record(db) == 0                  # still idempotent
+
+    # Legacy duplicates (stored pre-fix) collapse everywhere they count.
+    db.add(NewsScenario(symbol="GOLD", event_title="CPI y/y V281 legacy",
+                        event_time=ev_t, event_impact="high",
+                        context=dict(rec.context), scenarios=dict(rec.scenarios)))
+    db.commit()
+    rows = db.query(NewsScenario).filter_by(symbol="GOLD", event_time=ev_t).all()
+    assert len(rows) == 2 and len(_dedupe(rows)) == 1
+    from app.services.market_time import aware as _aware
+
+    shown = [r for r in active_records(db)
+             if r.symbol == "GOLD" and _aware(r.event_time) == ev_t]
+    assert len(shown) == 1
+
+    db.query(NewsScenario).filter_by(event_time=ev_t).delete()
+    for title in ("CPI m/m V281", "CPI y/y V281", "Core CPI m/m V281"):
+        row = db.query(EconomicEvent).filter_by(title=title).first()
+        db.delete(row)
+    db.commit()
+    db.close()

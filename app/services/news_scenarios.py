@@ -105,29 +105,34 @@ def maybe_record(db: Session) -> int:
                       EconomicEvent.event_time > now,
                       EconomicEvent.event_time <= now + timedelta(hours=RECORD_WINDOW_H))
               .all())
-    todo = []
+    # Simultaneous events (the classic: CPI m/m + y/y + core at 12:30)
+    # merge into ONE record per asset — the market reacts once, so the
+    # experiment must count one reaction, not four (no pseudo-replication).
+    grouped: dict[tuple, list[str]] = {}
     for e in events:
         for sym in NEWS_ASSETS:
             if sym in (e.affected_symbols or []):
-                exists = (db.query(NewsScenario)
-                          .filter_by(symbol=sym, event_title=e.title,
-                                     event_time=e.event_time).first())
-                if exists is None:
-                    todo.append((e, sym))
+                grouped.setdefault((sym, e.event_time), []).append(e.title)
+    todo = []
+    for (sym, ev_time), titles in grouped.items():
+        exists = (db.query(NewsScenario)
+                  .filter_by(symbol=sym, event_time=ev_time).first())
+        if exists is None:
+            todo.append((sym, ev_time, " + ".join(sorted(set(titles)))))
     if not todo:
         return 0
     from app.services.decision_snapshot import build_decision_snapshot
 
     made = 0
-    for e, sym in todo:
+    for sym, ev_time, title in todo:
         try:
             ds = build_decision_snapshot(db, sym)
             scn = build_scenarios(ds)
             if scn is None:
                 continue   # stale/missing data -> no record, never a guess
             db.add(NewsScenario(
-                symbol=sym, event_title=e.title, event_time=e.event_time,
-                event_impact=e.impact, session=ds["meta"]["session"],
+                symbol=sym, event_title=title[:255], event_time=ev_time,
+                event_impact="high", session=ds["meta"]["session"],
                 context=scn["levels_used"], scenarios=scn))
             made += 1
         except Exception:
@@ -203,13 +208,28 @@ def evaluate(db: Session) -> int:
     return done
 
 
+def _dedupe(rows: list) -> list:
+    """One market reaction = one sample: collapse records sharing
+    (symbol, event_time) — protects records stored before the merged-
+    recording fix from inflating n (pseudo-replication guard)."""
+    seen, out = set(), []
+    for r in rows:
+        key = (r.symbol, aware(r.event_time))
+        if key not in seen:
+            seen.add(key)
+            out.append(r)
+    return out
+
+
 def aggregate(db: Session) -> dict:
     """The edge measurement: of evaluated events, how often did a
     confirmed trigger break follow through to the extension? Per class,
     with Evidence-Law sample labels — no winner from tiny samples."""
     from app.services.stats import sample_verdict, wilson_ci
 
-    ev = db.query(NewsScenario).filter(NewsScenario.evaluated_at.isnot(None)).all()
+    ev = _dedupe(db.query(NewsScenario)
+                 .filter(NewsScenario.evaluated_at.isnot(None))
+                 .order_by(NewsScenario.id.asc()).all())
     classes = {}
     for cls in ("HOT", "IN-LINE", "SOFT"):
         rows = [r for r in ev if r.outcome_class == cls]
@@ -226,8 +246,10 @@ def aggregate(db: Session) -> dict:
 
 
 def active_records(db: Session, limit: int = 12) -> list[NewsScenario]:
-    """Upcoming + recently evaluated records for display, newest first."""
+    """Upcoming + recently evaluated records for display, newest first —
+    deduped per (symbol, event_time) so simultaneous prints render once."""
     cutoff = utcnow() - timedelta(hours=36)
-    return (db.query(NewsScenario)
+    rows = (db.query(NewsScenario)
             .filter(NewsScenario.event_time >= cutoff)
-            .order_by(NewsScenario.event_time.desc()).limit(limit).all())
+            .order_by(NewsScenario.event_time.desc(), NewsScenario.id.asc()).all())
+    return _dedupe(rows)[:limit]
