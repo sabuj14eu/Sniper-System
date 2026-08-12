@@ -368,3 +368,60 @@ def test_rescheduled_event_never_stores_twin(client):
     db.delete(rows[0])
     db.commit()
     db.close()
+
+
+def test_bias_as_of_drives_staleness(client):
+    """v2.9.2 relay: the bias push re-posts old decisions with the true
+    decision timestamp in as_of — staleness must derive from as_of, never
+    from post time, or a 5-day-old bias would dress as fresh."""
+    from datetime import timedelta as _tdx
+
+    from app.database import SessionLocal
+    from app.models.trading import MarketBias
+    from app.models.user import utcnow
+    from app.services.scanner import bias_freshness
+
+    old = (utcnow() - _tdx(days=5)).isoformat()
+    r = client.post("/webhooks/brain/bias", headers=H, json=[
+        {"symbol": "ASOFX", "trend": "bullish", "confidence": 70, "as_of": old},
+        {"symbol": "ASOFY", "trend": "bearish", "confidence": 60},   # no as_of
+    ])
+    assert r.status_code == 200
+
+    db = SessionLocal()
+    stale_b = db.query(MarketBias).filter_by(symbol="ASOFX").first()
+    fresh_b = db.query(MarketBias).filter_by(symbol="ASOFY").first()
+    valid, stale_h = bias_freshness(stale_b, "ASOFX")
+    assert valid is None and stale_h and stale_h > 100    # 5d old = INVALID
+    valid, stale_h = bias_freshness(fresh_b, "ASOFY")
+    assert valid is not None and stale_h is None          # post-time fallback
+    db.delete(stale_b)
+    db.delete(fresh_b)
+    db.commit()
+    db.close()
+
+
+def test_news_actual_updates_after_release(client):
+    """v2.9 relay confirmation: a pre-release row must not block the
+    actual — the post-release re-post updates it in place (no twin)."""
+    from app.database import SessionLocal
+    from app.models.trading import EconomicEvent
+    from app.models.user import utcnow
+
+    ev_iso = (utcnow() + timedelta(hours=60)).isoformat()
+    pre = {"title": "Actual Flow V292", "impact": "high", "currency": "USD",
+           "affected_symbols": ["GOLD"], "expected": "0.2%",
+           "previous": "0.3%", "event_time": ev_iso}
+    assert client.post("/webhooks/brain/news", headers=H,
+                       json=[pre]).status_code == 200
+    post = dict(pre, actual="0.5%")
+    assert client.post("/webhooks/brain/news", headers=H,
+                       json=[post]).status_code == 200
+
+    db = SessionLocal()
+    rows = db.query(EconomicEvent).filter_by(title="Actual Flow V292").all()
+    assert len(rows) == 1                      # updated in place, no twin
+    assert rows[0].actual == "0.5%" and rows[0].expected == "0.2%"
+    db.delete(rows[0])
+    db.commit()
+    db.close()

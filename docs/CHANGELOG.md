@@ -1,5 +1,19 @@
 # Changelog
 
+## 2.9.2 — bias as_of: staleness from decision time, not post time
+
+The bias push now re-posts decisions within 7 days carrying the TRUE
+decision timestamp in `as_of`. Ingest previously stamped post time —
+which would dress a 5-day-old bias as fresh (Freshness Law violation).
+- /webhooks/brain/bias: `updated_at = as_of` when provided (epoch or
+  ISO), post-time fallback when absent. Tested: a 5-day as_of renders
+  STALE/INVALID through bias_freshness.
+- Also test-confirmed (shipped in 2.9): a pre-release calendar row never
+  blocks `actual` — the post-release re-post updates it in place.
+- (2.9.1: honest note when legacy-format scenario records are hidden.)
+146 tests passing (2 new). No schema change.
+
+
 ## 2.9 — News Scenario Planner final architecture + honest confidence
 
 The complete news experiment, per spec — after this, NO more trading

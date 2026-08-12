@@ -339,7 +339,11 @@ async def brain_bias(request: Request, db: Session = Depends(get_db),
         bias.confidence = float(item.get("confidence", bias.confidence) or 0)
         bias.council_decision = str(item.get("council_decision", bias.council_decision))
         bias.risk_level = str(item.get("risk_level", bias.risk_level))
-        bias.updated_at = utcnow()
+        # Freshness Law: staleness derives from WHEN THE DECISION WAS MADE,
+        # not when it was posted. The bias push re-posts within 7 days with
+        # the true decision timestamp in `as_of` — using post time here
+        # would dress a 5-day-old bias as fresh.
+        bias.updated_at = parse_event_ts(item.get("as_of")) or utcnow()
     db.commit()
     return {"ok": True, "updated": len(items)}
 
