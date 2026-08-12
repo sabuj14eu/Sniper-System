@@ -68,24 +68,28 @@ def gate_stats(db: Session, days: int = 7) -> dict:
                   "pct": round(codes.get(c, 0) / total * 100, 1) if total else None}
                  for c in GATE_ORDER if codes.get(c, 0)]
 
-    # 2) Research lane: every leveled brain signal of the window, its
-    #    production classification, and its hypothetical outcome.
+    # 2) Research lane: canonical OPPORTUNITIES, not raw rows — BSv18 and
+    #    BSv7 responding to one Pine signal is ONE opportunity (v3.0.1;
+    #    raw rows stay append-only, only this analytical view dedupes).
+    from app.services.opportunity import group_signals
+
     sigs = (db.query(Signal)
-            .filter(Signal.created_at >= since,
-                    Signal.entry.isnot(None), Signal.sl.isnot(None),
-                    Signal.tp1.isnot(None))
+            .filter(Signal.created_at >= since)
             .order_by(Signal.created_at.desc()).all())
+    opps = [o for o in group_signals(sigs)
+            if o["canonical"] is not None and o["canonical"].entry
+            and o["canonical"].sl and o["canonical"].tp1]
     shadows = []
-    for s in sigs:
-        klass = ("BRAIN_REJECTED" if s.status in ("rejected", "cancelled")
-                 else "APPROVED" if s.status in ("approved", "executed")
-                 else s.status.upper())
-        outcome, r = shadow_outcome(db, s)
-        shadows.append({"symbol": s.symbol, "system": s.system,
-                        "direction": s.direction, "grade": s.grade,
-                        "created_at": s.created_at, "klass": klass,
-                        "entry": s.entry, "sl": s.sl, "tp1": s.tp1,
-                        "outcome": outcome, "r": r, "signal_id": s.id})
+    for o in opps:
+        rep = o["canonical"]
+        outcome, r = shadow_outcome(db, rep)
+        shadows.append({"symbol": o["symbol"], "system": rep.system,
+                        "direction": o["direction"], "grade": rep.grade,
+                        "created_at": rep.created_at, "klass": o["production"],
+                        "entry": rep.entry, "sl": rep.sl, "tp1": rep.tp1,
+                        "outcome": outcome, "r": r, "signal_id": rep.id,
+                        "id_kind": o["id_kind"], "arms": o["arms"],
+                        "disagreement": o["disagreement"]})
 
     # 3) Aggregate hypothetical performance per class — the honest answer
     #    to "was the gate right?", Evidence-Law labelled.
@@ -114,7 +118,11 @@ def gate_stats(db: Session, days: int = 7) -> dict:
 
     return {"days": days, "decisions_sampled": total, "gate_rows": gate_rows,
             "shadows": shadows[:40], "by_class": by_class,
-            "note": ("Research lane only — hypothetical results use the "
-                     "lab's fixed rules (24h, pending-order trigger, "
-                     "same-bar SL-first, R units, no costs). Nothing here "
-                     "feeds or loosens production gates.")}
+            "raw_rows": len(sigs), "opportunities": len(opps),
+            "disagreements": sum(1 for s in shadows if s["disagreement"]),
+            "note": ("Research lane counts canonical OPPORTUNITIES (v18+v7 "
+                     "responses to one Pine signal = one) — raw rows stay "
+                     "append-only. Hypothetical results use the lab's fixed "
+                     "rules (24h, pending-order trigger, same-bar SL-first, "
+                     "R units, no costs). Nothing here feeds or loosens "
+                     "production gates.")}

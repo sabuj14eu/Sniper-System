@@ -1,5 +1,31 @@
 # Changelog
 
+## 3.0.1 — Canonical SignalOpportunity: one Pine signal counts ONCE
+
+User architecture decision: BSv18 and BSv7 both receive the same Pine
+signal — two Signal rows with one pine_signal_id are ONE opportunity
+with two bot responses, never two independent research samples. Raw
+rows stay append-only and untouched; only the analytical view dedupes.
+- services/opportunity.py: deterministic grouping — pine_signal_id is
+  the authoritative key; rows without it join via FALLBACK_ID
+  (symbol + direction + matching entry within a 30-min window), marked
+  as such, never silently merged or silently split. Canonical
+  representative = the leveled arm, v18 preferred; production class =
+  APPROVED if ANY arm acted; per-arm verdicts + ⚡ disagreement flag
+  (v18 approved / v7 rejected — the interesting case) recorded.
+- /funnel research lane: counts opportunities (shows "N raw rows → M
+  opportunities · K arm disagreements"), per-arm columns, ID-kind
+  column; hypothetical stats (WR/PF/net R classes) no longer inflated
+  ~2× by twin rows.
+- /trading brain-plan cards: ONE card per opportunity with 🧠 v18 / 🤖 v7
+  verdict lanes and an ARMS DISAGREE badge.
+- /grades: samples per grade counted per opportunity.
+- Comparison structure locked: Pine originates → v18/v7 are responses →
+  AI is the only genuinely independent lane. Dashboards must never
+  present them as three independent traders.
+156 tests passing (4 new). No schema change.
+
+
 ## 3.0 — 🎯 Three-Lane Trade Command (/three-lane)
 
 Pine vs Autonomous Bot vs AI — three independent sources competing with

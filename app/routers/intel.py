@@ -301,15 +301,24 @@ def grade_calibration(request: Request, db: Session = Depends(get_db),
     from app.models.trading import Signal
     from app.services.stats import fmt_edge, sample_verdict, wilson_ci
 
-    sigs = db.query(Signal).filter(Signal.grade != "").all()
+    # v3.0.1: count canonical OPPORTUNITIES, not raw rows — v18+v7
+    # responses to one Pine signal must not double a grade's sample.
+    from app.services.opportunity import group_signals
+
+    opps = group_signals(db.query(Signal).all())
     by_grade: dict[str, dict] = {}
-    for s in sigs:
-        g = by_grade.setdefault(s.grade, {"signals": 0, "decided": 0, "wins": 0,
-                                          "trades": []})
+    for o in opps:
+        grade = next((m.grade for m in o["members"] if m.grade), "")
+        if not grade:
+            continue
+        g = by_grade.setdefault(grade, {"signals": 0, "decided": 0, "wins": 0,
+                                        "trades": []})
         g["signals"] += 1
-        if s.outcome in ("win", "loss"):
+        outcome = next((m.outcome for m in o["members"]
+                        if m.outcome in ("win", "loss")), "")
+        if outcome:
             g["decided"] += 1
-            g["wins"] += 1 if s.outcome == "win" else 0
+            g["wins"] += 1 if outcome == "win" else 0
     linked = (db.query(Trade, Signal).join(Signal, Trade.signal_id == Signal.id)
               .filter(Trade.status == "closed", Signal.grade != "").all())
     for t, s in linked:

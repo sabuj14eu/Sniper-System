@@ -78,12 +78,12 @@
   </div>
 </div>
 
-<h3 class="font-semibold text-white mb-2">🔬 Research lane — every leveled brain signal, last {{ audit.days }}d <span class="text-xs text-slate-500 font-normal">(production untouched; hypothetical outcomes under the lab's fixed rules)</span></h3>
+<h3 class="font-semibold text-white mb-2">🔬 Research lane — canonical opportunities, last {{ audit.days }}d <span class="text-xs text-slate-500 font-normal">({{ audit.raw_rows }} raw signal rows → {{ audit.opportunities }} opportunities · {{ audit.disagreements }} arm disagreement(s) · v18+v7 = two responses to ONE Pine signal)</span></h3>
 <div class="bg-slate-900 border border-slate-800 rounded-xl overflow-x-auto mb-4">
 <table class="data w-full">
-<tr><th>Time</th><th>Symbol</th><th>Dir</th><th>Entry</th><th>SL</th><th>TP1</th><th>Grade</th><th>Production</th><th>Hypothetical</th><th>R</th></tr>
+<tr><th>Time</th><th>Symbol</th><th>Dir</th><th>Entry</th><th>SL</th><th>TP1</th><th>Grade</th><th>🧠 v18</th><th>🤖 v7</th><th>Production</th><th>Hypothetical</th><th>R</th><th>ID</th></tr>
 {% for s in audit.shadows %}
-<tr>
+<tr class="{{ 'bg-amber-500/5' if s.disagreement }}">
   <td class="text-xs">{{ s.created_at.strftime('%m-%d %H:%M') }}</td>
   <td class="font-semibold">{{ s.symbol }}</td>
   <td class="{{ 'text-emerald-400' if s.direction == 'BUY' else 'text-rose-400' }}">{{ s.direction }}</td>
@@ -91,11 +91,14 @@
   <td class="font-mono text-xs">{{ s.sl | px(s.symbol) }}</td>
   <td class="font-mono text-xs">{{ s.tp1 | px(s.symbol) }}</td>
   <td>{{ s.grade or '—' }}</td>
+  <td class="text-xs {{ 'text-emerald-400' if s.arms.get('v18') in ('approved','executed') else 'text-rose-400' if s.arms.get('v18') else 'text-slate-600' }}">{{ s.arms.get('v18', '—') }}</td>
+  <td class="text-xs {{ 'text-emerald-400' if s.arms.get('v7') in ('approved','executed') else 'text-rose-400' if s.arms.get('v7') else 'text-slate-600' }}">{{ s.arms.get('v7', '—') }}{% if s.disagreement %} ⚡{% endif %}</td>
   <td class="text-xs {{ 'text-emerald-400' if s.klass == 'APPROVED' else 'text-rose-400' }}">{{ s.klass }}</td>
   <td class="text-xs {{ 'text-emerald-400' if s.outcome == 'TP1' else 'text-rose-400' if s.outcome == 'SL' else 'text-slate-400' }}">{{ s.outcome }}</td>
   <td class="{{ 'text-emerald-400' if s.r and s.r > 0 else 'text-rose-400' if s.r and s.r < 0 else 'text-slate-500' }}">{{ '%+.2f' % s.r if s.r is not none else '—' }}</td>
+  <td class="text-[10px] {{ 'text-slate-600' if s.id_kind == 'PINE_ID' else 'text-amber-500' }}" title="{{ 'joined on pine_signal_id' if s.id_kind == 'PINE_ID' else 'FALLBACK_ID: symbol+direction+entry within 30min — no pine_signal_id on these rows' }}">{{ s.id_kind }}</td>
 </tr>
-{% else %}<tr><td colspan="10" class="text-center text-slate-500 py-5">No leveled signals in the window.</td></tr>{% endfor %}
+{% else %}<tr><td colspan="13" class="text-center text-slate-500 py-5">No leveled opportunities in the window.</td></tr>{% endfor %}
 </table>
 </div>
 <p class="text-xs text-slate-600">{{ audit.note }} The AI-vs-Bot disagreement ledger (AI: BUY / Bot: NO TRADE + which gate) lives in the <a href="/research-test" class="text-brand">AI Comparison Lab</a> — the AI is never executed.</p>

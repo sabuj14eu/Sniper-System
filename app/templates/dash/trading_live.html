@@ -69,11 +69,16 @@
   <a href="/telegram" class="text-xs text-brand">Telegram alerts {{ '● connected' if user.telegram_connected else '○ set up' }} →</a>
 </div>
 <div class="grid md:grid-cols-2 lg:grid-cols-3 gap-4">
-{% for s in plans %}
-<div class="bg-slate-900 border {{ 'border-emerald-700/50' if s.status == 'approved' else 'border-slate-800' }} rounded-xl p-5">
-  <div class="flex items-center justify-between mb-3">
-    <div class="font-bold text-white text-lg">{{ s.symbol }} <span class="text-xs text-slate-500 font-normal">{{ s.system }} {{ s.tf }}</span></div>
+{% for o in opportunities %}{% set s = o.canonical %}{% if s %}
+<div class="bg-slate-900 border {{ 'border-emerald-700/50' if o.production == 'APPROVED' else 'border-slate-800' }} rounded-xl p-5">
+  <div class="flex items-center justify-between mb-1">
+    <div class="font-bold text-white text-lg">{{ s.symbol }} <span class="text-xs text-slate-500 font-normal">{{ s.tf }}</span></div>
     <span class="font-bold {{ 'text-emerald-400' if s.direction == 'BUY' else 'text-rose-400' }}">{{ '🟢' if s.direction == 'BUY' else '🔴' }} {{ s.direction }}</span>
+  </div>
+  <div class="text-xs mb-2" title="one Pine signal, two bot responses — never two plans ({{ o.id_kind }})">
+    🧠 v18 <span class="{{ 'text-emerald-400' if o.arms.get('v18') in ('approved','executed') else 'text-rose-400' if o.arms.get('v18') else 'text-slate-600' }}">{{ o.arms.get('v18', '—') | upper }}</span>
+    · 🤖 v7 <span class="{{ 'text-emerald-400' if o.arms.get('v7') in ('approved','executed') else 'text-rose-400' if o.arms.get('v7') else 'text-slate-600' }}">{{ o.arms.get('v7', '—') | upper }}</span>
+    {% if o.disagreement %}<span class="text-amber-400" title="the two arms disagree on this opportunity">⚡ ARMS DISAGREE</span>{% endif %}
   </div>
   <table class="w-full text-sm">
     <tr><td class="text-slate-500 py-0.5">Entry</td><td class="text-right font-mono font-semibold">{{ s.entry | px(s.symbol) if s.entry else '—' }}</td></tr>
@@ -94,7 +99,7 @@
     <a href="/signals/{{ s.id }}" class="text-brand">view signal →</a>
   </div>
 </div>
-{% else %}
+{% endif %}{% else %}
 <div class="md:col-span-3 bg-slate-900 border border-dashed border-slate-700 rounded-xl p-8 text-center text-slate-500">No brain plans in the last 48 hours.</div>
 {% endfor %}
 </div>

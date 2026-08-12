@@ -130,8 +130,14 @@ def trading_live(request: Request, account: int = 0,
     from app.models.user import utcnow
 
     cutoff = utcnow() - timedelta(hours=48)
-    plans = (db.query(Signal).filter(Signal.created_at >= cutoff)
-             .order_by(Signal.created_at.desc()).limit(8).all())
+    raw_plans = (db.query(Signal).filter(Signal.created_at >= cutoff)
+                 .order_by(Signal.created_at.desc()).limit(16).all())
+    # v3.0.1: one card per OPPORTUNITY — v18+v7 are two responses to one
+    # Pine signal, shown as lanes on one card, never as two plans.
+    from app.services.opportunity import group_signals
+
+    opportunities = group_signals(raw_plans)[:8]
+    plans = [o["canonical"] for o in opportunities if o["canonical"] is not None]
 
     # P0.2 provenance rule: every displayed number comes from ONE server-side
     # calc — templates never re-derive. R:R per plan computed here only.
@@ -146,5 +152,5 @@ def trading_live(request: Request, account: int = 0,
     return templates.TemplateResponse(request, "dash/trading_live.html", {
         "user": user, "active": "trading", "accounts": accounts, "acc": acc,
         "pending": pending, "open_pos": open_pos, "plans": plans, "rr": rr,
-        "plan_rrs": plan_rrs, "now": utcnow(),
+        "plan_rrs": plan_rrs, "opportunities": opportunities, "now": utcnow(),
     })
