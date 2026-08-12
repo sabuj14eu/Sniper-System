@@ -500,6 +500,11 @@ class DecisionRecord(Base):
     ai_outcome: Mapped[str] = mapped_column(String(16), default="PENDING")
     bot_r: Mapped[float | None] = mapped_column(Float, nullable=True)
     ai_r: Mapped[float | None] = mapped_column(Float, nullable=True)
+    # v3.0 third lane — Autonomous Bot (paper-only), computed from the
+    # SAME snapshot as the other two lanes in the same round.
+    auto_call: Mapped[dict] = mapped_column(JSON, default=dict)
+    auto_outcome: Mapped[str] = mapped_column(String(16), default="PENDING")
+    auto_r: Mapped[float | None] = mapped_column(Float, nullable=True)
     evaluated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
 

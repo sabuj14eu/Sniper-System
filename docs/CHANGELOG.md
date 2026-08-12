@@ -1,5 +1,46 @@
 # Changelog
 
+## 3.0 — 🎯 Three-Lane Trade Command (/three-lane)
+
+Pine vs Autonomous Bot vs AI — three independent sources competing with
+evidence, all reading ONE frozen DecisionSnapshot per asset. Production
+unchanged; nothing on this page executes; the user places every order.
+- **🟩 Autonomous Bot lane** (services/autonomous.py, engine auto-v1,
+  PAPER/RESEARCH ONLY): independently proposes pending-order candidates
+  per asset from the snapshot — no Pine signal required. Deterministic
+  disclosed rules: structure pullback with-trend (HH/HL → BUY LIMIT at
+  recent_low, LH/LL → SELL LIMIT at recent_high), SL 1 ATR beyond, TP at
+  the opposite structural level; hard gates kept in full — candles LIVE,
+  news != HIGH, no bias conflict, R:R ≥ 1.0; MIXED structure or any gate
+  fail = honest WAIT with reason codes. Every number is a snapshot level
+  or fixed ATR arithmetic. Uncapped, ranked by tradeability score.
+- **🟦 Pine lane**: every currently valid leveled brain candidate (no
+  cap, no invention), status READY/WAIT/NO TRADE + lifecycle
+  (READY-not-placed / PENDING in MT5 / TRIGGERED) — the plan-vs-MT5
+  pipeline per candidate.
+- **🟨 AI lane**: latest recorded blind rounds per symbol with grounding
+  verdicts and outcomes (stored research truth, never invented at load).
+- **📌 Live pending orders — MT5 truth**: heartbeat-reported pending/open
+  rows with source attribution (symbol + direction + entry ≤0.1% match;
+  unmatched = manual/unmatched).
+- **🔎 Agreement table + ⚡ divergence list** (observation, not voting)
+  and **📊 Three-Lane Performance**: lane stats (WR+CI, PF, expectancy,
+  net R, max DD, n) under the /research-test fixed rules; no winner
+  declared under 100 comparable decisions.
+- Rounds now record the third lane from the SAME snapshot (run_round →
+  auto_call; evaluate_records scores auto_outcome/auto_r with identical
+  rules). New nav entry Three-Lane Command.
+- 152 tests passing (3 new: protections + no-invention, one-snapshot
+  rounds, page render).
+
+MIGRATION (Postgres prod):
+```sql
+ALTER TABLE decision_records ADD COLUMN IF NOT EXISTS auto_call JSON DEFAULT '{}';
+ALTER TABLE decision_records ADD COLUMN IF NOT EXISTS auto_outcome VARCHAR(16) DEFAULT 'PENDING';
+ALTER TABLE decision_records ADD COLUMN IF NOT EXISTS auto_r FLOAT;
+```
+
+
 ## 2.9.3 — Gate audit: measure before changing (no gate touched)
 
 User-requested over-filtering audit. NO production gate, threshold or

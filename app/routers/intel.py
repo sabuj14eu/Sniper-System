@@ -504,3 +504,119 @@ def correlation(request: Request, db: Session = Depends(get_db),
         "missing": [s for s in CORR_SYMBOLS if s not in tracked],
         "now": utcnow(),
     })
+
+
+# --- v3.0: Three-Lane Trade Command ----------------------------------------
+
+
+@router.get("/three-lane")
+def three_lane(request: Request, db: Session = Depends(get_db),
+               user: User = Depends(current_user)):
+    """🎯 Pine vs Autonomous Bot vs AI — three independent sources over ONE
+    DecisionSnapshot per asset, competing with evidence. Research/command
+    page: Pine production stays unchanged, the Autonomous Bot is paper-
+    only, the AI never executes; the user places every order in MT5."""
+    from app.models.trading import DecisionRecord, MT5Account
+    from app.routers.planner import _ai_round
+    from app.services.ai_analyst import evaluate_records, head_to_head
+    from app.services.autonomous import ENGINE_VERSION, autonomous_candidate
+    from app.services.decision_snapshot import build_decision_snapshot
+
+    now = utcnow()
+    evaluate_records(db)
+
+    # ONE snapshot per asset feeds BOTH live lanes (§3: same frozen truth).
+    snapshots = {s: build_decision_snapshot(db, s, user_id=user.id)
+                 for s in CORE_UNIVERSE}
+
+    # 🟦 PINE: every currently valid pending-order candidate — no cap, no
+    # invention. The decision section IS planner.build_plan verbatim.
+    pine = []
+    for s, ds in snapshots.items():
+        d = ds["decision"]
+        if d.get("entry") and d.get("sl") and d.get("tp1"):
+            pine.append({"symbol": s, **d, "fingerprint": ds["fingerprint"],
+                         "freshness": {k: ds["freshness"][k]["state"]
+                                       for k in ds["freshness"]},
+                         "news": ds["news"]["risk"],
+                         "structure": ds["market"].get("structure")})
+    pine.sort(key=lambda p: (p.get("status") != "READY", -(p.get("score") or 0)))
+
+    # 🟩 AUTONOMOUS BOT: independent candidates, ranked, never capped.
+    auto_all = [autonomous_candidate(ds) for ds in snapshots.values()]
+    auto = sorted([a for a in auto_all if a.get("decision") in ("BUY", "SELL")],
+                  key=lambda a: -(a.get("score") or 0))
+    auto_waits = [a for a in auto_all if a.get("decision") == "WAIT"]
+
+    # 🟨 AI: latest recorded blind rounds of the current session (stored
+    # research truth — never a live opinion invented at page load).
+    ai_rounds = (db.query(DecisionRecord)
+                 .order_by(DecisionRecord.created_at.desc()).limit(8).all())
+    seen_sym, ai_lane = set(), []
+    for r in ai_rounds:
+        if r.symbol not in seen_sym:
+            seen_sym.add(r.symbol)
+            ai_lane.append(r)
+
+    # 📌 LIVE PENDING ORDERS — MT5 heartbeat truth, with source matching
+    # (symbol + direction + entry within 0.1%: attribution, not invention).
+    accounts = db.query(MT5Account).filter_by(user_id=user.id).all()
+    acc_ids = [a.id for a in accounts]
+    mt5_pending = (db.query(Trade)
+                   .filter(Trade.account_id.in_(acc_ids),
+                           Trade.status.in_(("pending", "open")))
+                   .order_by(Trade.open_time.desc()).all()) if acc_ids else []
+
+    def _matches(t, entry, direction):
+        try:
+            return (t.direction == direction and entry
+                    and abs(t.entry_price - entry) <= abs(entry) * 0.001)
+        except TypeError:
+            return False
+
+    pending_rows = []
+    for t in mt5_pending:
+        sources = []
+        for p in pine:
+            if p["symbol"] == t.symbol and _matches(t, p.get("entry"), p.get("direction")):
+                sources.append("Pine")
+        for a in auto:
+            if a["symbol"] == t.symbol and _matches(t, a.get("entry"), a.get("decision")):
+                sources.append("Bot")
+        for r in ai_lane:
+            ac = r.ai_call or {}
+            if r.symbol == t.symbol and _matches(t, ac.get("entry"), ac.get("decision")):
+                sources.append("AI")
+        pending_rows.append({"t": t, "sources": sorted(set(sources)) or ["manual/unmatched"]})
+
+    # 🧠 Agreement table + ⚡ divergences (not voting — observation).
+    agreement, divergences = [], []
+    ai_by_sym = {r.symbol: (r.ai_call or {}).get("decision", "WAIT") for r in ai_lane}
+    for s, ds in snapshots.items():
+        p_dir = ds["decision"].get("order_type") or ("WAIT" if ds["decision"].get("status") != "READY" else "?")
+        if ds["decision"].get("status") != "READY":
+            p_dir = "WAIT"
+        a_cand = next((a for a in auto if a["symbol"] == s), None)
+        a_dir = a_cand["order_type"] if a_cand else "WAIT"
+        i_dir = ai_by_sym.get(s, "—")
+        agreement.append({"symbol": s, "pine": p_dir, "auto": a_dir, "ai": i_dir})
+        verdicts = {("Pine", p_dir), ("Bot", a_dir), ("AI", i_dir)}
+        active = [(src, v) for src, v in verdicts if v not in ("WAIT", "—")]
+        quiet = [src for src, v in verdicts if v in ("WAIT", "—")]
+        if active and quiet:
+            divergences.append(
+                f"{' + '.join(src for src, _ in active)} found "
+                f"{' / '.join(f'{v} {s}' for _, v in active)} — "
+                f"{' + '.join(quiet)} WAIT")
+
+    records = (db.query(DecisionRecord)
+               .order_by(DecisionRecord.created_at.desc()).limit(400).all())
+    return templates.TemplateResponse(request, "dash/three_lane.html", {
+        "user": user, "active": "three_lane", "pine": pine, "auto": auto,
+        "auto_waits": auto_waits, "ai_lane": ai_lane,
+        "pending_rows": pending_rows, "agreement": agreement,
+        "divergences": divergences, "h2h": head_to_head(records),
+        "engine_version": ENGINE_VERSION, "session": current_session(now),
+        "snapshots_fp": {s: ds["fingerprint"] for s, ds in snapshots.items()},
+        "now": now,
+    })

@@ -274,14 +274,17 @@ def run_round(db: Session, symbol: str, call_fn=None) -> DecisionRecord:
     about the market. The AI still receives ONLY the blind projection."""
     from app.services.decision_snapshot import build_decision_snapshot, research_view
 
+    from app.services.autonomous import autonomous_candidate
+
     ds = build_decision_snapshot(db, symbol)
     ctx = research_view(ds)
     ai = ai_session_call(ctx, call_fn=call_fn)
     bot = bot_snapshot(db, symbol, ds=ds)
+    auto = autonomous_candidate(ds)      # third lane, SAME snapshot
     rec = DecisionRecord(
         symbol=symbol, session=ctx["session"], context=ctx,
         context_fingerprint=ctx["context_fingerprint"], bot_call=bot,
-        ai_call=ai, ai_model=ai.get("model", ""),
+        ai_call=ai, auto_call=auto, ai_model=ai.get("model", ""),
         ai_prompt_version=ai.get("prompt_version", ""),
         grounding=ground_check(ctx, ai))
     db.add(rec)
@@ -346,6 +349,9 @@ def evaluate_records(db: Session) -> int:
             continue  # no data yet — stays PENDING, never guessed
         rec.bot_outcome, rec.bot_r = _resolve(rec.bot_call, candles)
         rec.ai_outcome, rec.ai_r = _resolve(rec.ai_call, candles)
+        auto = dict(rec.auto_call or {})
+        auto["status"], auto["direction"] = "OK", auto.get("decision")
+        rec.auto_outcome, rec.auto_r = _resolve(auto, candles)
         rec.evaluated_at = now
         done += 1
     if done:
@@ -390,6 +396,7 @@ def head_to_head(records: list) -> dict:
     ev = [r for r in records if r.evaluated_at is not None]
     bot = _lane_stats(ev, "bot_outcome", "bot_r")
     ai = _lane_stats(ev, "ai_outcome", "ai_r")
+    auto = _lane_stats(ev, "auto_outcome", "auto_r")
     agree_dir = agree_wait = disagree = 0
     quad = {"both_right": 0, "both_wrong": 0, "bot_right_ai_wrong": 0,
             "ai_right_bot_wrong": 0, "bot_traded_ai_wait": 0, "ai_traded_bot_wait": 0}
@@ -416,6 +423,7 @@ def head_to_head(records: list) -> dict:
             quad["ai_traded_bot_wait"] += 1
     n = len(ev)
     return {"n_evaluated": n, "n_pending": len(records) - n, "bot": bot, "ai": ai,
+            "auto": auto,
             "agree_dir": agree_dir, "agree_wait": agree_wait, "disagree": disagree,
             "quad": quad,
             "comparable": n >= MIN_COMPARABLE_N,

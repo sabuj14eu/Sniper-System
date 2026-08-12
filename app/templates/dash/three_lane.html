@@ -1,0 +1,127 @@
+{% extends "dash/_base.html" %}
+{% from "_macros.html" import badge %}
+{% block content %}
+<meta http-equiv="refresh" content="120">
+<h1 class="text-2xl font-bold text-white mb-1">🎯 Three-Lane Trade Command</h1>
+<p class="text-sm text-slate-500 mb-4">Pine vs Autonomous Bot vs AI Session Call — three independent sources reading the SAME frozen DecisionSnapshot per asset, competing with evidence. Pine production is unchanged; the Autonomous Bot ({{ engine_version }}) is PAPER-ONLY; the AI never executes. You place every order in MT5 — nothing on this page ever will.</p>
+
+<h3 class="font-semibold text-white mb-2">📌 Live pending orders — MT5 truth <span class="text-xs text-slate-500 font-normal">(heartbeat-reported, not hypothetical; source matched by symbol + direction + entry ≤0.1%)</span></h3>
+<div class="bg-slate-900 border border-slate-800 rounded-xl overflow-x-auto mb-6">
+<table class="data w-full">
+<tr><th>Source</th><th>Symbol</th><th>Dir</th><th>Entry</th><th>SL</th><th>TP</th><th>Status</th><th>Age</th></tr>
+{% for row in pending_rows %}{% set t = row.t %}
+<tr>
+  <td class="text-xs">{{ row.sources | join(' + ') }}</td>
+  <td class="font-bold">{{ t.symbol }}</td>
+  <td class="{{ 'text-emerald-400' if t.direction == 'BUY' else 'text-rose-400' }}">{{ t.direction }}</td>
+  <td class="font-mono">{{ t.entry_price | px(t.symbol) }}</td>
+  <td class="font-mono text-rose-400">{{ t.sl | px(t.symbol) if t.sl else '—' }}</td>
+  <td class="font-mono text-emerald-400">{{ t.tp | px(t.symbol) if t.tp else '—' }}</td>
+  <td>{{ badge('PENDING' if t.status == 'pending' else 'OPEN', 'yellow' if t.status == 'pending' else 'blue') }}</td>
+  <td class="text-xs text-slate-500">{{ t.open_time | age }}</td>
+</tr>
+{% else %}<tr><td colspan="8" class="text-center text-slate-500 py-5">No pending orders or open positions in MT5 right now.</td></tr>{% endfor %}
+</table>
+</div>
+
+<div class="grid lg:grid-cols-3 gap-4 mb-6">
+  <div class="bg-slate-900 border border-sky-700/40 rounded-xl p-4">
+    <h3 class="font-semibold text-sky-300 mb-2">🟦 BSv18 PINE <span class="text-xs text-slate-500 font-normal">— real brain signals, all valid candidates</span></h3>
+    {% for p in pine %}
+    <div class="border border-slate-800 rounded-lg p-3 mb-2">
+      <div class="flex items-center justify-between">
+        <b class="text-white">{{ p.symbol }}</b>
+        <span class="font-semibold {{ 'text-emerald-400' if 'BUY' in (p.order_type or '') else 'text-rose-400' }}">{{ p.order_type or p.status }}</span>
+      </div>
+      <div class="font-mono text-xs mt-1">E {{ p.entry | px(p.symbol) }} · SL {{ p.sl | px(p.symbol) }} · TP1 {{ p.tp1 | px(p.symbol) }}{% if p.tp2 %} · TP2 {{ p.tp2 | px(p.symbol) }}{% endif %}{% if p.rr1 %} · R:R 1:{{ p.rr1 }}{% endif %}</div>
+      <div class="text-xs text-slate-500 mt-1">{{ p.grade or '—' }} · {{ p.structure or '—' }} · news {{ p.news }} · {{ p.freshness.candles }}/{{ p.freshness.plan }} · <span class="{{ 'text-emerald-400' if p.status == 'READY' else 'text-amber-400' }}">{{ p.status }}</span></div>
+      <div class="text-xs text-slate-600">{{ p.lifecycle or '—' }} · {{ p.reason }}</div>
+      <div class="text-[10px] text-slate-600 font-mono">snapshot {{ p.fingerprint[:8] }}</div>
+    </div>
+    {% else %}<p class="text-sm text-slate-500">PINE: no valid pending-order candidate — never manufactured.</p>{% endfor %}
+  </div>
+
+  <div class="bg-slate-900 border border-emerald-700/40 rounded-xl p-4">
+    <h3 class="font-semibold text-emerald-300 mb-2">🟩 AUTONOMOUS BOT <span class="text-xs text-slate-500 font-normal">— {{ engine_version }}, paper only, ranked, uncapped</span></h3>
+    {% for a in auto %}
+    <div class="border border-slate-800 rounded-lg p-3 mb-2">
+      <div class="flex items-center justify-between">
+        <b class="text-white">#{{ loop.index }} {{ a.symbol }}</b>
+        <span class="font-semibold {{ 'text-emerald-400' if a.decision == 'BUY' else 'text-rose-400' }}">{{ a.order_type }}</span>
+      </div>
+      <div class="font-mono text-xs mt-1">E {{ a.entry | px(a.symbol) }} · SL {{ a.sl | px(a.symbol) }} · TP1 {{ a.tp1 | px(a.symbol) }} · TP2 {{ a.tp2 | px(a.symbol) }} · R:R 1:{{ a.rr1 }}</div>
+      <div class="text-xs text-slate-500 mt-1">score {{ a.score }} · {{ a.structure }} · VWAP {{ a.vwap_dist_atr }} ATR · news {{ a.news }} · {{ a.freshness.candles }}</div>
+      <div class="text-xs text-slate-600">{{ a.why }}</div>
+      <div class="text-[10px] text-slate-600 font-mono">snapshot {{ a.snapshot_fingerprint[:8] }} · PAPER — research lane</div>
+    </div>
+    {% else %}
+    <p class="text-sm text-slate-500">BOT: WAIT — no candidate meets minimum conditions.</p>
+    <div class="text-xs text-slate-600 mt-1">{% for w in auto_waits %}{{ w.symbol }}: {{ w.reasons | join(',') }}{{ ' · ' if not loop.last }}{% endfor %}</div>
+    {% endfor %}
+  </div>
+
+  <div class="bg-slate-900 border border-amber-700/40 rounded-xl p-4">
+    <h3 class="font-semibold text-amber-300 mb-2">🟨 AI SESSION CALL <span class="text-xs text-slate-500 font-normal">— latest recorded blind rounds, research only</span></h3>
+    {% for r in ai_lane %}{% set a = r.ai_call %}
+    <div class="border border-slate-800 rounded-lg p-3 mb-2">
+      <div class="flex items-center justify-between">
+        <b class="text-white">{{ r.symbol }}</b>
+        {% if a.status == 'OK' %}
+        <span class="font-semibold {{ 'text-emerald-400' if a.decision == 'BUY' else 'text-rose-400' if a.decision == 'SELL' else 'text-amber-400' }}">{{ a.decision }}</span>
+        {% else %}<span class="text-slate-500 text-xs">{{ a.status }}</span>{% endif %}
+      </div>
+      {% if a.entry %}<div class="font-mono text-xs mt-1">E {{ a.entry | px(r.symbol) }} · SL {{ a.sl | px(r.symbol) }} · TP {{ a.tp1 | px(r.symbol) }}</div>{% endif %}
+      {% if a.rationale %}<div class="text-xs text-slate-500 mt-1">{{ a.rationale[:120] }}</div>{% endif %}
+      <div class="text-xs mt-1">
+        {% set g = r.grounding %}{% if g.checked %}<span class="{{ 'text-emerald-400' if g.verdict == 'GROUNDED' else 'text-rose-400' if g.verdict == 'FAILED' else 'text-amber-400' }}">{{ g.verdict }}</span> · {% endif %}
+        <span class="text-slate-500">{{ r.created_at | age }} ago · {{ r.session }} · outcome {{ r.ai_outcome }}</span></div>
+      <div class="text-[10px] text-slate-600 font-mono">snapshot {{ r.context_fingerprint[:8] }}</div>
+    </div>
+    {% else %}<p class="text-sm text-slate-500">No recorded AI rounds yet — the session batches record automatically.</p>{% endfor %}
+  </div>
+</div>
+
+<div class="grid lg:grid-cols-2 gap-4 mb-6">
+  <div class="bg-slate-900 border border-slate-800 rounded-xl p-4">
+    <h3 class="font-semibold text-white mb-2">🔎 What did each source find? <span class="text-xs text-slate-500 font-normal">(observation, not voting)</span></h3>
+    <table class="data w-full">
+    <tr><th>Asset</th><th>🟦 Pine</th><th>🟩 Bot</th><th>🟨 AI</th></tr>
+    {% for row in agreement %}
+    <tr><td class="font-semibold">{{ row.symbol }}</td>
+      {% for v in [row.pine, row.auto, row.ai] %}
+      <td class="text-xs {{ 'text-emerald-400' if 'BUY' in v else 'text-rose-400' if 'SELL' in v else 'text-slate-500' }}">{{ v }}</td>
+      {% endfor %}</tr>
+    {% endfor %}
+    </table>
+  </div>
+  <div class="bg-slate-900 border border-slate-800 rounded-xl p-4">
+    <h3 class="font-semibold text-white mb-2">⚡ Source divergence <span class="text-xs text-slate-500 font-normal">(recorded — no source is assumed correct)</span></h3>
+    {% for d in divergences %}
+    <div class="text-sm text-slate-300 mb-1">{{ d }}</div>
+    {% else %}<p class="text-sm text-slate-500">No divergence right now — all sources agree (including agreeing to WAIT).</p>{% endfor %}
+  </div>
+</div>
+
+<h3 class="font-semibold text-white mb-2">📊 Three-Lane Performance <span class="text-xs text-slate-500 font-normal">(same fixed rules as /research-test · {{ h2h.n_evaluated }} evaluated rounds · {{ h2h.phase }})</span></h3>
+<div class="bg-slate-900 border {{ 'border-emerald-700/50' if h2h.comparable else 'border-amber-700/50' }} rounded-xl p-5 mb-4 overflow-x-auto">
+<table class="data w-full max-w-3xl">
+<tr><th>Metric</th><th>🟦 Pine</th><th>🟩 Bot</th><th>🟨 AI</th></tr>
+{% for label, key in [('Decisions','decisions'),('Traded','traded'),('WAITs','waits'),('No-fill','no_fill'),
+                      ('Wins','wins'),('Losses','losses'),('Win rate','wr'),('PF','pf'),
+                      ('Expectancy (R)','expectancy_r'),('Net R','net_r'),('Max DD (R)','max_dd_r')] %}
+<tr><td class="text-slate-400">{{ label }}</td>
+  {% for lane in [h2h.bot, h2h.auto, h2h.ai] %}
+  <td>{{ lane[key] if lane[key] is not none else '—' }}{{ '%' if key == 'wr' and lane[key] is not none }}</td>
+  {% endfor %}</tr>
+{% endfor %}
+<tr><td class="text-slate-400">95% CI (WR)</td>
+  {% for lane in [h2h.bot, h2h.auto, h2h.ai] %}
+  <td class="text-xs">{{ lane.wr_ci[0] ~ '–' ~ lane.wr_ci[1] ~ '%' if lane.wr_ci else '—' }}</td>{% endfor %}</tr>
+<tr><td class="text-slate-400">Sample</td>
+  {% for lane in [h2h.bot, h2h.auto, h2h.ai] %}
+  <td class="text-xs {{ 'text-amber-400' if lane.verdict }}">n={{ lane.traded }} {{ lane.verdict }}</td>{% endfor %}</tr>
+</table>
+{% if not h2h.comparable %}<p class="text-xs text-amber-400 mt-2">⚠ EARLY EVIDENCE — no winner is declared below 100 comparable decisions. The lanes compete; the samples decide.</p>{% endif %}
+</div>
+<p class="text-xs text-slate-600">The Pine column here is the production planner's decision lane (recorded each round); the Autonomous Bot accumulates from launch. All three lanes of one round share one snapshot fingerprint — same instant, same truth, honest race. Nothing on this page executes; you place orders manually in MT5.</p>
+{% endblock %}
