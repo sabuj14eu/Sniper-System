@@ -137,7 +137,11 @@
 </div>
 {% else %}
 <div class="md:col-span-2 xl:col-span-3 bg-slate-900 border border-dashed border-slate-700 rounded-xl p-5 text-sm text-slate-500">
+  {% if news_scn.legacy %}
+  {{ news_scn.legacy }} scenario record(s) for the current event were frozen under the previous format — they stay recorded and will be scored, but only new-format cards render. New events freeze and display normally.
+  {% else %}
   No HIGH-impact event within the next 8h for GOLD / SILVER / US100 (or data not LIVE — stale data gets no scenarios). Records freeze automatically before each event.
+  {% endif %}
 </div>
 {% endfor %}
 </div>

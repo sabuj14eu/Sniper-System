@@ -373,6 +373,18 @@ def active_records(db: Session, limit: int = 12) -> list[NewsScenario]:
     return _dedupe(rows)[:limit]
 
 
+def hidden_legacy_count(db: Session) -> int:
+    """Records frozen under a previous scenario format: still stored and
+    still scored, but not renderable by the current cards — the page says
+    so instead of showing a misleading 'no events' message."""
+    cutoff = utcnow() - timedelta(hours=36)
+    rows = (db.query(NewsScenario)
+            .filter(NewsScenario.event_time >= cutoff).all())
+    legacy = [r for r in rows if not all(k in (r.scenarios or {})
+                                         for k in ("upside", "downside", "range"))]
+    return len(_dedupe(legacy))
+
+
 def event_state(db: Session, plans: list[dict] | None = None) -> dict | None:
     """NEWS EVENT STATE card: the nearest relevant event (next 12h or the
     last 3h) with economic result, frozen-level state, live reaction,

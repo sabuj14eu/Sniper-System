@@ -150,15 +150,18 @@ def _news_scenarios(db: Session, plans: list[dict] | None = None) -> dict:
     records and the edge aggregate. Read-model only — never READY."""
     from app.services.news_scenarios import (active_records, aggregate,
                                              evaluate, event_state,
+                                             hidden_legacy_count,
                                              maybe_record, phase_of)
 
     try:
         maybe_record(db)
         evaluate(db)
         return {"records": active_records(db), "agg": aggregate(db),
-                "state": event_state(db, plans), "phase_of": phase_of}
+                "state": event_state(db, plans), "phase_of": phase_of,
+                "legacy": hidden_legacy_count(db)}
     except Exception:
-        return {"records": [], "agg": None, "state": None, "phase_of": phase_of}
+        return {"records": [], "agg": None, "state": None,
+                "phase_of": phase_of, "legacy": 0}
 
 
 def _ai_round(db: Session):
