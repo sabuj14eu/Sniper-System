@@ -27,8 +27,8 @@ from app.models.trading import (
 # MT5/broker symbol names -> platform canonical names, applied on ingest.
 SYMBOL_ALIASES = {
     "XAUUSD": "GOLD", "XAGUSD": "SILVER", "NAS100": "US100", "USTEC": "US100",
-    "US30CASH": "US30", "WTICOUSD": "OIL", "XTIUSD": "OIL", "BTCUSD": "BTC",
-    "ETHUSD": "ETH", "DX": "DXY",
+    "US30CASH": "US30", "WTICOUSD": "OIL", "XTIUSD": "OIL", "USOIL": "OIL",
+    "BTCUSD": "BTC", "ETHUSD": "ETH", "DX": "DXY",
 }
 
 
@@ -368,8 +368,19 @@ async def brain_news(request: Request, db: Session = Depends(get_db),
             event_time = datetime.fromisoformat(when)
         except ValueError:
             continue
-        exists = db.query(EconomicEvent).filter_by(title=title, event_time=event_time).first()
+        # Near-duplicate guard: the feed refines schedules by minutes
+        # between hourly fetches (09:33 → 09:34). Same title within ±30min
+        # is the SAME event — update its time, never store a twin.
+        from datetime import timedelta as _td
+
+        exists = (db.query(EconomicEvent)
+                  .filter(EconomicEvent.title == title,
+                          EconomicEvent.event_time >= event_time - _td(minutes=30),
+                          EconomicEvent.event_time <= event_time + _td(minutes=30))
+                  .first())
         if exists:
+            if exists.event_time != event_time:
+                exists.event_time = event_time
             continue
         currency = str(item.get("currency", "USD"))
         affected = item.get("affected_symbols") or []

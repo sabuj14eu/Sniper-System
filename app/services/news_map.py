@@ -90,6 +90,21 @@ def backfill_mappings(db) -> int:
             e.affected_symbols = canon
             e.mapping_note = ((e.mapping_note or "") + " · symbols canonicalized")[:255]
             fixed += 1
+    # Near-duplicate sweep: same title within 30 minutes = one event that
+    # the feed rescheduled by minutes between fetches — keep the newest
+    # time, delete the twin (idempotent).
+    from datetime import timedelta
+
+    by_title: dict[str, list] = {}
+    for e in db.query(EconomicEvent).order_by(EconomicEvent.event_time.asc()).all():
+        by_title.setdefault(e.title, []).append(e)
+    for rows in by_title.values():
+        prev = None
+        for e in rows:
+            if prev is not None and (e.event_time - prev.event_time) <= timedelta(minutes=30):
+                db.delete(prev)   # keep the later (refined) time
+                fixed += 1
+            prev = e
     if fixed:
         db.commit()
     return fixed

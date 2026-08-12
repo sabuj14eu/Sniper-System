@@ -330,3 +330,41 @@ def test_news_symbols_canonicalized(client):
         db.delete(row)
     db.commit()
     db.close()
+
+
+def test_rescheduled_event_never_stores_twin(client):
+    """v2.8.2: the feed nudging an event by minutes between fetches must
+    UPDATE the stored time, not create a duplicate row; the startup sweep
+    removes twins already stored. USOIL aliases to OIL."""
+    from app.database import SessionLocal
+    from app.models.trading import EconomicEvent
+    from app.models.user import utcnow
+    from app.routers.webhooks import canonical_symbol
+    from app.services.news_map import backfill_mappings
+
+    assert canonical_symbol("USOIL") == "OIL"
+
+    base = utcnow() + timedelta(hours=50)
+    for minute_shift in (0, 1):     # 09:33 then 09:34 — same auction
+        r = client.post("/webhooks/brain/news", headers=H, json=[{
+            "title": "Bond Auction Twin V282", "impact": "low", "currency": "EUR",
+            "event_time": (base + timedelta(minutes=minute_shift)).isoformat()}])
+        assert r.status_code == 200
+    db = SessionLocal()
+    rows = db.query(EconomicEvent).filter_by(title="Bond Auction Twin V282").all()
+    assert len(rows) == 1                            # updated, not twinned
+    assert abs((rows[0].event_time - (base + timedelta(minutes=1))
+                .replace(tzinfo=None)).total_seconds()) < 61
+
+    # Legacy twins (stored pre-fix) are swept at startup, newest kept.
+    db.add(EconomicEvent(title="Bond Auction Twin V282", impact="low",
+                         currency="EUR", affected_symbols=["EURUSD"],
+                         mapping_note="from feed",
+                         event_time=base - timedelta(minutes=2)))
+    db.commit()
+    assert backfill_mappings(db) >= 1
+    rows = db.query(EconomicEvent).filter_by(title="Bond Auction Twin V282").all()
+    assert len(rows) == 1
+    db.delete(rows[0])
+    db.commit()
+    db.close()

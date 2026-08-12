@@ -1,5 +1,18 @@
 # Changelog
 
+## 2.8.2 — Calendar twin events + USOIL alias
+
+From the live Macro & News page: "German 30-y Bond Auction" stored at
+both 09:33 and 09:34 — ForexFactory refines times by minutes between
+hourly fetches and dedupe was exact-time.
+- Ingest: same title within ±30min = the SAME event — the stored time is
+  UPDATED, never twinned. Startup backfill sweeps existing twins
+  (keeps the newest time, idempotent).
+- SYMBOL_ALIASES: USOIL → OIL, so the stray USOIL alert feeds the OIL
+  macro row instead of floating as an unmapped asset.
+142 tests passing (1 new). No schema change.
+
+
 ## 2.8.1 — News scenarios: pseudo-replication guard
 
 Live CPI day exposed it: three simultaneous prints (CPI m/m + y/y +
