@@ -75,7 +75,9 @@ def build_session_view(db: Session, symbol: str) -> dict:
                      f"behaviour dominates while neither level breaks.",
             "bear": f"Losing {dn1} weakens the structure and opens {dn2}; "
                     f"reclaiming it quickly would neutralise the break.",
-            "context": f"structure {struct}; ~{view['levels']['atr']} ATR per move",
+            # Meaning fix (v2.7.2): the number IS one ATR in price units —
+            # "~5.58 ATR per move" read as 5.58×ATR, overstating moves.
+            "context": f"structure {struct}; one scenario leg ≈ 1 ATR = {px_round(atr, symbol)} pts",
         }
     else:
         view["note"] = "data stale — no scenarios (Freshness Law)"

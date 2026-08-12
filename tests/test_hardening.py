@@ -86,9 +86,12 @@ def test_sweeper_auto_emergency_stop(client):
     limits.emergency_stop = False
     limits.daily_loss_limit = 1.0  # 1% of ~10k = 100
     now = utcnow()
+    # close_time minutes ago, not hours: the sweeper's daily window starts
+    # at UTC midnight, so an hour-old close falls out of it when the suite
+    # runs between 00:00 and 01:00 UTC (time-of-day flake, fixed).
     db.add(Trade(user_id=user.id, account_id=acc.id, ticket="SWEEP-1", symbol="GOLD", direction="BUY",
                  lots=0.5, entry_price=4000, exit_price=3990, status="closed", profit=-500,
-                 open_time=now - timedelta(hours=2), close_time=now - timedelta(hours=1)))
+                 open_time=now - timedelta(hours=2), close_time=now - timedelta(minutes=1)))
     db.commit()
 
     result = run_sweep(db)
