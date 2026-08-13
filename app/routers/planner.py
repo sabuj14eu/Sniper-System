@@ -84,9 +84,15 @@ def gate_trace(snap: dict, sig, now: datetime) -> list[dict]:
     return t
 
 
-def build_plan(db: Session, symbol: str, now: datetime) -> dict:
-    """One market's honest plan, derived from stored truth only."""
-    snap = scanner.build_snapshot(db, symbol, "15m")
+def build_plan(db: Session, symbol: str, now: datetime,
+               snap: dict | None = None, user_id: int | None = None) -> dict:
+    """One market's honest plan, derived from stored truth only.
+
+    v3.2 (audit PLAT-P0-2/P0-3): pass `snap` to share ONE market read with
+    other consumers of the same instant; pass `user_id` to scope the MT5
+    lifecycle match — without it the plan never claims broker state."""
+    if snap is None:
+        snap = scanner.build_snapshot(db, symbol, "15m")
     sig = (db.query(Signal).filter(Signal.symbol == symbol,
                                    Signal.created_at >= now - timedelta(hours=48))
            .order_by(Signal.created_at.desc()).first())
@@ -158,16 +164,30 @@ def build_plan(db: Session, symbol: str, now: datetime) -> dict:
         )
         if sig.council_votes and sig.council_votes.get("total"):
             plan["why"].append(f"council {sig.council_votes.get('approve')}/{sig.council_votes.get('total')}")
-        # Lifecycle vs MT5 truth: is this plan already sitting at the broker?
-        mt5 = (db.query(Trade).join(MT5Account, Trade.account_id == MT5Account.id)
-               .filter(Trade.symbol == symbol, Trade.direction == sig.direction,
-                       Trade.status.in_(("pending", "open")))
-               .order_by(Trade.open_time.desc()).first())
-        if mt5 is not None:
-            plan["lifecycle"] = "TRIGGERED (position open)" if mt5.status == "open" \
-                else "PENDING in MT5 ✓"
+        # Lifecycle vs MT5 truth: is this plan already sitting at the
+        # broker? v3.2 (audit PLAT-P0-3): scoped to THIS user's accounts —
+        # another tenant's trade must never mark a plan as placed — and
+        # matched on entry within 0.1% so a manual trade at a different
+        # price doesn't claim the plan.
+        if user_id is None:
+            plan["lifecycle"] = "READY — MT5 placement unknown (no user scope)"
         else:
-            plan["lifecycle"] = "READY — not yet placed"
+            candidates = (db.query(Trade)
+                          .join(MT5Account, Trade.account_id == MT5Account.id)
+                          .filter(MT5Account.user_id == user_id,
+                                  Trade.symbol == symbol,
+                                  Trade.direction == sig.direction,
+                                  Trade.status.in_(("pending", "open")))
+                          .order_by(Trade.open_time.desc()).all())
+            mt5 = next((t for t in candidates
+                        if not t.entry_price or not sig.entry
+                        or abs(t.entry_price - sig.entry) <= abs(sig.entry) * 0.001),
+                       None)
+            if mt5 is not None:
+                plan["lifecycle"] = "TRIGGERED (position open)" if mt5.status == "open" \
+                    else "PENDING in MT5 ✓"
+            else:
+                plan["lifecycle"] = "READY — not yet placed"
         return plan
 
     if sig is not None and sig.status == "rejected":
@@ -232,7 +252,7 @@ def build_session_call(plans: list[dict], ready: list[dict], session: str) -> di
 def planner(request: Request, db: Session = Depends(get_db),
             user: User = Depends(current_user)):
     now = utcnow()
-    plans = [build_plan(db, s, now) for s in CORE_UNIVERSE]
+    plans = [build_plan(db, s, now, user_id=user.id) for s in CORE_UNIVERSE]
     ready = sorted([p for p in plans if p["status"] == "READY"],
                    key=lambda p: (GRADE_ORDER.get(p.get("grade") or "", 9),
                                   -(p.get("score") or 0)))
@@ -291,7 +311,7 @@ def ai_trading(request: Request, account: int = 0, db: Session = Depends(get_db)
     acc = next((a for a in accounts if a.id == account), None) or \
         next((a for a in accounts if a.is_online), None) or (accounts[0] if accounts else None)
 
-    plans = [build_plan(db, s, now) for s in CORE_UNIVERSE]
+    plans = [build_plan(db, s, now, user_id=user.id) for s in CORE_UNIVERSE]
     ready = sorted([p for p in plans if p["status"] == "READY"],
                    key=lambda p: (GRADE_ORDER.get(p.get("grade") or "", 9),
                                   -(p.get("score") or 0)))

@@ -186,7 +186,7 @@
   {% for lane in [h2h.bot, h2h.auto, h2h.ai] %}<td>{{ lane[key] }}</td>{% endfor %}</tr>
 {% endfor %}
 <tr class="border-b-2 border-slate-700"><td class="text-slate-500 text-xs uppercase" colspan="4">Outcomes (evaluated rounds only — {{ h2h.n_evaluated }} matured, {{ h2h.n_pending }} pending)</td></tr>
-{% for label, key in [('Triggered & resolved','traded'),('No-fill','no_fill'),
+{% for label, key in [('Triggered & resolved','traded'),('No-fill','no_fill'),('No data (censored)','no_data'),
                       ('Wins','wins'),('Losses','losses'),('Win rate','wr'),('PF','pf'),
                       ('Expectancy (R)','expectancy_r'),('Net R','net_r'),('Max DD (R)','max_dd_r')] %}
 <tr><td class="text-slate-400">{{ label }}</td>

@@ -126,7 +126,7 @@ def playbook(request: Request, db: Session = Depends(get_db),
     sess = current_session(now)
     views = {v["symbol"]: v for v in (build_session_view(db, s) for s in CORE_UNIVERSE)}
     character = session_character(db, CORE_UNIVERSE)
-    plans = [build_plan(db, s, now) for s in CORE_UNIVERSE]
+    plans = [build_plan(db, s, now, user_id=user.id) for s in CORE_UNIVERSE]
     ready = sorted([p for p in plans if p["status"] == "READY"],
                    key=lambda p: (GRADE_ORDER.get(p.get("grade") or "", 9),
                                   -(p.get("score") or 0)))
@@ -692,6 +692,8 @@ def _lane_chip(outcome: str, r) -> str:
         return "⚪ waited"
     if outcome == "NO-FILL":
         return "⚪ no-fill"
+    if outcome == "NO_DATA":
+        return "⚫ no data"
     return "…"
 
 

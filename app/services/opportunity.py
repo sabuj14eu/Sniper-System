@@ -29,12 +29,18 @@ ENTRY_TOL = 1e-5         # relative entry equality for the fallback key
 
 
 def _arm(sig) -> str:
-    return "v18" if (sig.system or "").lower() == "v18" else "v7"
+    # v3.2 (audit PLAT-P0-1): substring match, mirroring normalize_system —
+    # historical rows stored as "BSv18" must land in the v18 arm too.
+    s = (sig.system or "").lower()
+    return "v7" if "v7" in s else ("v18" if "18" in s else "v7")
 
 
 def _entries_match(a, b) -> bool:
+    # v3.2 (audit PLAT-P1-2): the FALLBACK join requires real levels on
+    # BOTH sides — a levels-less row may only attach to its twin via
+    # pine_signal_id, never absorb into any nearby same-direction signal.
     if a is None or b is None:
-        return True          # a levels-less arm still belongs to its twin
+        return False
     return abs(a - b) <= max(abs(b) * ENTRY_TOL, 1e-9)
 
 

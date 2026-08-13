@@ -38,6 +38,7 @@ from app.services.market_time import aware, closed_only, current_session
 
 EVAL_HORIZON_H = 24          # fixed evaluation horizon, both lanes
 MIN_COMPARABLE_N = 100       # below this the UI must not declare a winner
+GIVE_UP_AFTER = timedelta(days=5)  # dead feed -> NO_DATA, visible censoring
 AI_TIMEOUT_S = 45
 
 
@@ -346,6 +347,12 @@ def evaluate_records(db: Session) -> int:
                    .order_by(Candle.ts.asc()).all())
         candles = closed_only(candles, "15m")
         if not candles:
+            # v3.2 (audit PLAT-P2-1): same give-up rule as outcomes.py —
+            # a dead feed becomes visible NO_DATA, never silent censoring.
+            if now - start > GIVE_UP_AFTER:
+                rec.bot_outcome = rec.ai_outcome = rec.auto_outcome = "NO_DATA"
+                rec.evaluated_at = now
+                done += 1
             continue  # no data yet — stays PENDING, never guessed
         rec.bot_outcome, rec.bot_r = _resolve(rec.bot_call, candles)
         rec.ai_outcome, rec.ai_r = _resolve(rec.ai_call, candles)
@@ -390,6 +397,7 @@ def _lane_stats(records: list, outcome_attr: str, r_attr: str) -> dict:
         "decisions": len(outs), "traded": n,
         "waits": sum(1 for o, _ in outs if o == "WAIT"),
         "no_fill": sum(1 for o, _ in outs if o == "NO-FILL"),
+        "no_data": sum(1 for o, _ in outs if o == "NO_DATA"),
         "wins": len(wins), "losses": len(losses),
         "wr": round(len(wins) / n * 100, 1) if n else None,
         "wr_ci": wilson_ci(len(wins), n),

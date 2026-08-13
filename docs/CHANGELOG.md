@@ -1,5 +1,45 @@
 # Changelog
 
+## 3.2 — Forensic audit fixes (platform findings, all verified first)
+
+External combined audit (docs/audits/COMBINED_FORENSIC_AUDIT_2026-08-13.md)
+found four platform defects sharing one shape: "a correct design with one
+line that doesn't match it." Every finding was re-verified against the code
+before fixing. No production gate changed, no schema change.
+- **PLAT-P0-1 arm labels**: `Signal.system` now normalized at ingest
+  (`normalize_system` — "BSv18"/"BSv18ULTIMATE" → "v18"); `opportunity._arm`
+  and `fingerprint.lane` are substring-based so historical raw-labelled
+  rows land in the right arm too. Before this, EVERY row was labelled v7,
+  `disagreement` could never be True and the two-arm comparison was dead.
+  raw_payload keeps the verbatim label (append-only).
+- **PLAT-P0-2 one snapshot read**: `build_decision_snapshot` computes ONE
+  `scanner.build_snapshot` and threads it into both `build_session_view`
+  and `build_plan` (new optional `snap` param on both). Previously two
+  reads at two instants meant the AI lane and the production plan could
+  disagree about last_close/freshness — the exact failure the module's
+  docstring calls impossible.
+- **PLAT-P0-3 lifecycle scoping**: the plan's MT5 lifecycle match is now
+  scoped to the requesting user's accounts (`build_plan(..., user_id=)`)
+  and entry-matched within 0.1%. Another tenant's (or any manual) trade on
+  the same symbol+direction can no longer mark a plan "PENDING in MT5 ✓".
+  Unscoped calls say "MT5 placement unknown (no user scope)" — never claim.
+- **PLAT-P1-1 fingerprint inputs**: snapshot fingerprint now covers
+  market + news + freshness + **macro + session**; the exclusion set
+  (decision/exposure/history/meta.ts) is documented as intentional.
+- **PLAT-P1-2 fallback join**: the FALLBACK opportunity join requires real
+  entries on BOTH sides — a levels-less signal attaches to its twin ONLY
+  via pine_signal_id, never absorbs into any nearby same-direction signal
+  (distinct signals can no longer merge and under-count).
+- **PLAT-P2-1 NO_DATA**: lab records with a dead candle feed become
+  visible `NO_DATA` after 5 days (same GIVE_UP_AFTER rule as outcomes.py)
+  instead of silent eternal PENDING; censoring shown as its own row in
+  Three-Lane Performance.
+170 tests passing (7 new). Deploy: git pull + rebuild, no migration.
+Bot-box findings (7 P0s) belong to the brain/v7 repos — relayed, not
+fixed here. Interface fix required there: merge the branch that ships
+pine_signal_id to main.
+
+
 ## 3.1 — Three-Lane honesty pass + 🏆 TRIPLE-CHECK shortlist
 
 Advisor corrections applied to /three-lane, plus the user-requested

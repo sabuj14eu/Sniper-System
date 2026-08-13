@@ -29,9 +29,12 @@ from app.templating import templates
 router = APIRouter(tags=["session"])
 
 
-def build_session_view(db: Session, symbol: str) -> dict:
-    """Computed facts + phrased scenarios for one market. Numbers first."""
-    snap = scanner.build_snapshot(db, symbol, "15m")
+def build_session_view(db: Session, symbol: str, snap: dict | None = None) -> dict:
+    """Computed facts + phrased scenarios for one market. Numbers first.
+    Pass `snap` to reuse one market read across composed views (v3.2,
+    audit PLAT-P0-2: one snapshot = one instant, never two reads)."""
+    if snap is None:
+        snap = scanner.build_snapshot(db, symbol, "15m")
     now = utcnow()
     day0 = now.replace(hour=0, minute=0, second=0, microsecond=0)
     rows = closed_only(
@@ -130,7 +133,7 @@ def session_command(request: Request, db: Session = Depends(get_db),
     from app.routers.planner import GRADE_ORDER, _ai_round, build_plan, build_session_call
     from app.routers.scanner_page import CORE_UNIVERSE as _CU
 
-    plans = [build_plan(db, s, now) for s in _CU]
+    plans = [build_plan(db, s, now, user_id=user.id) for s in _CU]
     ready = sorted([p for p in plans if p["status"] == "READY"],
                    key=lambda p: (GRADE_ORDER.get(p.get("grade") or "", 9),
                                   -(p.get("score") or 0)))
@@ -312,7 +315,7 @@ def decision_funnel(request: Request, db: Session = Depends(get_db),
     from app.routers.planner import build_plan
 
     now = utcnow()
-    plans = [build_plan(db, s, now) for s in CORE_UNIVERSE]
+    plans = [build_plan(db, s, now, user_id=user.id) for s in CORE_UNIVERSE]
     live = Counter(plan_code(p) for p in plans)
     order = ["DATA_STALE", "NEWS_HIGH", "BIAS_CONFLICT", "BRAIN_REJECTED",
              "PLAN_EXPIRED", "NO_CONFIRMED_PLAN", "NO_SETUP", "OTHER", "READY"]

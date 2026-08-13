@@ -42,8 +42,11 @@ def fingerprint(sig) -> str:
 
 
 def lane(sig) -> str:
-    """Which arm produced this row — BSv18 (analysis) or BSv7 (mechanical)."""
-    return "BSv18" if (sig.system or "").lower() == "v18" else "BSv7"
+    """Which arm produced this row — BSv18 (analysis) or BSv7 (mechanical).
+    Substring match mirroring webhooks.normalize_system (v3.2, audit
+    PLAT-P0-1): 'BSv18'/'BSv18ULTIMATE' rows belong to the v18 lane."""
+    s = (sig.system or "").lower()
+    return "BSv7" if "v7" in s else ("BSv18" if "18" in s else "BSv7")
 
 
 def pair_signals(signals: list) -> list[dict]:

@@ -47,10 +47,16 @@ def build_decision_snapshot(db: Session, symbol: str, user_id: int | None = None
     from app.services.scanner import MACRO_SYMBOLS, bias_freshness
     from app.models.trading import MarketBias
 
+    from app.services import scanner
+
     now = utcnow()
-    view = build_session_view(db, symbol)          # includes build_snapshot
-    snap = view["snap"]
-    plan = build_plan(db, symbol, now)             # the production decision
+    # v3.2 (audit PLAT-P0-2): ONE market read, shared by every consumer.
+    # The docstring's guarantee was previously broken here by two separate
+    # build_snapshot calls at different instants — the AI lane and the
+    # production plan could disagree about last_close/freshness.
+    snap = scanner.build_snapshot(db, symbol, "15m")
+    view = build_session_view(db, symbol, snap=snap)
+    plan = build_plan(db, symbol, now, snap=snap, user_id=user_id)
     risk, _ = news_risk(db)
 
     events = (db.query(EconomicEvent)
@@ -128,8 +134,14 @@ def build_decision_snapshot(db: Session, symbol: str, user_id: int | None = None
                       "distance_atr", "conflicts")},
         "exposure": exposure,
     }
+    # v3.2 (audit PLAT-P1-1): the fingerprint covers every INPUT that can
+    # change a decision — market, news, freshness, macro and the session.
+    # Excluded on purpose: decision/exposure/history (outputs and user
+    # scope, not market state) and meta.ts (would break same-instant dedup).
     ds["fingerprint"] = hashlib.sha256(
-        json.dumps({k: ds[k] for k in ("market", "news", "freshness")},
+        json.dumps({"market": ds["market"], "news": ds["news"],
+                    "freshness": ds["freshness"], "macro": ds["macro"],
+                    "session": ds["meta"]["session"]},
                    sort_keys=True, default=str).encode()).hexdigest()[:16]
     return ds
 

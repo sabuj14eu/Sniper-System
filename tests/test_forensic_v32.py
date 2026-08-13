@@ -1,0 +1,203 @@
+"""v3.2 — fixes for the combined forensic audit's platform findings.
+
+PLAT-P0-1 arm labels · PLAT-P0-2 one snapshot read · PLAT-P0-3 lifecycle
+user scoping · PLAT-P1-1 fingerprint inputs · PLAT-P1-2 fallback join ·
+PLAT-P2-1 NO_DATA give-up. Read-model + ingest-normalization only; no
+production gate changed."""
+import hashlib
+import json
+import time
+from datetime import timedelta
+from types import SimpleNamespace
+
+H = {"X-Brain-Secret": "test-brain-secret"}
+
+
+def test_arm_and_lane_survive_pine_self_labels():
+    """PLAT-P0-1: 'BSv18'/'BSv18ULTIMATE' rows belong to the v18 arm —
+    exact-match labelling made every row v7 and killed disagreement."""
+    from app.services.fingerprint import lane
+    from app.services.opportunity import _arm
+
+    cases = [("BSv18", "v18", "BSv18"), ("BSv18ULTIMATE", "v18", "BSv18"),
+             ("v18", "v18", "BSv18"), ("BSv7", "v7", "BSv7"),
+             ("v7", "v7", "BSv7"), ("", "v7", "BSv7"), (None, "v7", "BSv7")]
+    for raw, want_arm, want_lane in cases:
+        s = SimpleNamespace(system=raw)
+        assert _arm(s) == want_arm, raw
+        assert lane(s) == want_lane, raw
+
+
+def test_ingest_normalizes_system_label(client):
+    """PLAT-P0-1: a BSv18 payload lands as Signal.system == 'v18'; the
+    verbatim label survives in raw_payload (append-only)."""
+    from app.database import SessionLocal
+    from app.models.trading import Signal
+
+    r = client.post("/webhooks/brain/signal", headers=H, json={
+        "signal_id": "NORM-1", "system": "BSv18ULTIMATE", "symbol": "GOLD",
+        "tf": "15m", "direction": "BUY", "entry": 4000.0, "sl": 3990.0,
+        "tp1": 4020.0, "status": "approved", "grade": "A"})
+    assert r.status_code == 200
+    db = SessionLocal()
+    sig = db.query(Signal).filter_by(signal_id="NORM-1").first()
+    assert sig.system == "v18"
+    assert sig.raw_payload["system"] == "BSv18ULTIMATE"
+    db.query(Signal).filter_by(signal_id="NORM-1").delete()
+    db.commit()
+    db.close()
+
+
+def test_decision_snapshot_single_market_read(client, monkeypatch):
+    """PLAT-P0-2: one build = ONE build_snapshot call, shared by the
+    session view and the plan — two reads at two instants was the bug."""
+    from app.database import SessionLocal
+    from app.services import scanner
+    from app.services.decision_snapshot import build_decision_snapshot
+
+    calls = []
+    real = scanner.build_snapshot
+
+    def counting(db, symbol, tf="15m", user_id=None):
+        calls.append(symbol)
+        return real(db, symbol, tf, user_id)
+
+    monkeypatch.setattr(scanner, "build_snapshot", counting)
+    db = SessionLocal()
+    ds = build_decision_snapshot(db, "GOLD")
+    db.close()
+    assert calls == ["GOLD"]
+    # The plan's gate and the snapshot's freshness come from the same read.
+    assert ds["freshness"]["candles"]["state"] in ("LIVE", "STALE", "UNKNOWN")
+
+
+def test_plan_lifecycle_scoped_to_user(client):
+    """PLAT-P0-3: another user's matching trade must NOT mark this user's
+    plan as placed; unscoped calls never claim broker state."""
+    from app.database import SessionLocal
+    from app.models.trading import MT5Account, Signal, Trade
+    from app.models.user import User, utcnow
+    from app.routers.planner import build_plan
+
+    end = int(time.time())
+    candles, price = [], 900.0
+    for i in range(200):
+        target = 900.0 + i * 0.4
+        candles.append({"ts": end - (201 - i) * 900, "o": price,
+                        "h": max(price, target) + 1, "l": min(price, target) - 1,
+                        "c": target, "v": 300})
+        price = target
+    assert client.post("/webhooks/brain/candles", headers=H,
+                       json={"symbol": "LIFESYM", "tf": "15m",
+                             "candles": candles}).status_code == 200
+
+    db = SessionLocal()
+    ua = User(email="lifec-a@t.io", password_hash="x", referral_code="LIFEA1")
+    ub = User(email="lifec-b@t.io", password_hash="x", referral_code="LIFEB1")
+    db.add_all([ua, ub])
+    db.flush()
+    acc_b = MT5Account(user_id=ub.id, broker="t", server="t", login="1")
+    db.add(acc_b)
+    db.flush()
+    entry = price - 5
+    sig = Signal(signal_id="LIFE-1", system="v18", symbol="LIFESYM", tf="15m",
+                 direction="BUY", entry=entry, sl=entry - 10, tp1=entry + 20,
+                 grade="A", status="approved", raw_payload={})
+    trade_b = Trade(user_id=ub.id, account_id=acc_b.id, symbol="LIFESYM",
+                    direction="BUY", entry_price=entry, status="pending",
+                    open_time=utcnow())
+    db.add_all([sig, trade_b])
+    db.commit()
+
+    now = utcnow()
+    plan_a = build_plan(db, "LIFESYM", now, user_id=ua.id)
+    plan_b = build_plan(db, "LIFESYM", now, user_id=ub.id)
+    plan_none = build_plan(db, "LIFESYM", now)
+    assert plan_a["status"] == "READY"
+    assert plan_a["lifecycle"] == "READY — not yet placed"          # not B's trade
+    assert plan_b["lifecycle"] == "PENDING in MT5 ✓"                # B's own trade
+    assert "unknown" in plan_none["lifecycle"].lower()              # never claims
+
+    db.delete(trade_b)
+    db.query(Signal).filter_by(signal_id="LIFE-1").delete()
+    db.delete(acc_b)
+    db.delete(ua)
+    db.delete(ub)
+    db.commit()
+    db.close()
+
+
+def test_fingerprint_covers_macro_and_session(client):
+    """PLAT-P1-1: the fingerprint's input set is market+news+freshness+
+    macro+session — pinned by recomputing the hash from the snapshot."""
+    from app.database import SessionLocal
+    from app.services.decision_snapshot import build_decision_snapshot
+
+    db = SessionLocal()
+    ds = build_decision_snapshot(db, "GOLD")
+    db.close()
+    want = hashlib.sha256(
+        json.dumps({"market": ds["market"], "news": ds["news"],
+                    "freshness": ds["freshness"], "macro": ds["macro"],
+                    "session": ds["meta"]["session"]},
+                   sort_keys=True, default=str).encode()).hexdigest()[:16]
+    assert ds["fingerprint"] == want
+
+
+def test_fallback_join_requires_real_levels():
+    """PLAT-P1-2: without pine_signal_id, a levels-less signal may NOT be
+    absorbed into a nearby same-direction opportunity; via pine_signal_id
+    the twin join still works."""
+    from app.services.opportunity import group_signals
+
+    def sig(i, entry, pine=None, minutes_ago=60):
+        return SimpleNamespace(
+            id=i, system="v18", symbol="GOLD", direction="BUY", entry=entry,
+            sl=None, tp1=None, status="approved", grade="A", outcome="",
+            tf="15m",
+            created_at=__import__("app.models.user", fromlist=["utcnow"]).utcnow()
+            - timedelta(minutes=minutes_ago),
+            raw_payload={"pine_signal_id": pine} if pine else {})
+
+    # No ids, one entry missing, 20min apart -> two opportunities (honest).
+    opps = group_signals([sig(1, 4000.0, minutes_ago=70),
+                          sig(2, None, minutes_ago=50)])
+    assert len(opps) == 2
+
+    # Same pine id -> still ONE opportunity, levels-less twin attached.
+    opps = group_signals([sig(3, 4000.0, pine="PS-9", minutes_ago=70),
+                          sig(4, None, pine="PS-9", minutes_ago=50)])
+    assert len(opps) == 1 and opps[0]["id_kind"] == "PINE_ID"
+
+
+def test_no_data_give_up_after_five_days(client):
+    """PLAT-P2-1: a record whose symbol never got candles becomes NO_DATA
+    after GIVE_UP_AFTER instead of silent eternal PENDING; young records
+    still wait honestly."""
+    from app.database import SessionLocal
+    from app.models.trading import DecisionRecord
+    from app.models.user import utcnow
+    from app.services.ai_analyst import _lane_stats, evaluate_records
+
+    db = SessionLocal()
+    old = DecisionRecord(symbol="DEADFEED", session="TEST",
+                         context={}, bot_call={}, ai_call={}, auto_call={},
+                         created_at=utcnow() - timedelta(days=6))
+    young = DecisionRecord(symbol="DEADFEED2", session="TEST",
+                           context={}, bot_call={}, ai_call={}, auto_call={},
+                           created_at=utcnow() - timedelta(hours=30))
+    db.add_all([old, young])
+    db.commit()
+    evaluate_records(db)
+    db.refresh(old)
+    db.refresh(young)
+    assert old.bot_outcome == old.ai_outcome == old.auto_outcome == "NO_DATA"
+    assert old.evaluated_at is not None
+    assert young.bot_outcome == "PENDING" and young.evaluated_at is None
+    # Censoring is visible in lane stats, not folded into trades or waits.
+    stats = _lane_stats([old], "bot_outcome", "bot_r")
+    assert stats["no_data"] == 1 and stats["traded"] == 0
+    for r in (old, young):
+        db.delete(db.get(DecisionRecord, r.id))
+    db.commit()
+    db.close()

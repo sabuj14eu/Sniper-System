@@ -102,7 +102,10 @@ async def brain_signal(
         db.add(sig)
     prev_status = None if created else sig.status
 
-    sig.system = str(payload.get("system", sig.system or "v18"))
+    # v3.2 (audit PLAT-P0-1): the brain sends Pine's own label ("BSv18",
+    # "BSv18ULTIMATE"); normalize at ingest so every arm/lane consumer
+    # downstream agrees. raw_payload keeps the verbatim label (append-only).
+    sig.system = normalize_system(str(payload.get("system", sig.system or "v18")))
     sig.symbol = canonical_symbol(str(payload.get("symbol", sig.symbol or "")))
     sig.tf = str(payload.get("tf", sig.tf or ""))
     sig.direction = str(payload.get("direction", payload.get("signal", sig.direction or ""))).upper()
