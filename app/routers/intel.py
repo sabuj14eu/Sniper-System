@@ -620,12 +620,129 @@ def three_lane(request: Request, db: Session = Depends(get_db),
 
     records = (db.query(DecisionRecord)
                .order_by(DecisionRecord.created_at.desc()).limit(400).all())
+
+    # v3.1: LIVE MARKET OPPORTUNITIES grouped BY ASSET — one table per
+    # symbol with the three lanes as rows, disagreement at a glance.
+    pine_by_sym = {p["symbol"]: p for p in pine}
+    auto_by_sym = {a["symbol"]: a for a in auto}
+    auto_hist = auto_setup_history(db)
+    asset_lanes = []
+    for s in CORE_UNIVERSE:
+        p, a = pine_by_sym.get(s), auto_by_sym.get(s)
+        i_dir = ai_by_sym.get(s, "—")
+        if p is None and a is None and i_dir in ("—", "WAIT"):
+            continue                        # all-quiet assets stay out of the way
+        hist_key = f"{a['structure']}-{a['decision']}" if a else None
+        asset_lanes.append({
+            "symbol": s, "pine": p, "auto": a, "ai": i_dir,
+            "ai_rec": next((r for r in ai_lane if r.symbol == s), None),
+            "auto_hist": auto_hist.get(hist_key) if hist_key else None,
+            "hist_key": hist_key,
+        })
+
     return templates.TemplateResponse(request, "dash/three_lane.html", {
         "user": user, "active": "three_lane", "pine": pine, "auto": auto,
         "auto_waits": auto_waits, "ai_lane": ai_lane,
+        "asset_lanes": asset_lanes,
         "pending_rows": pending_rows, "agreement": agreement,
         "divergences": divergences, "h2h": head_to_head(records),
+        "rounds": head_to_head_rounds(records),
+        "triple": triple_check_rows(pine, auto, ai_by_sym),
         "engine_version": ENGINE_VERSION, "session": current_session(now),
         "snapshots_fp": {s: ds["fingerprint"] for s, ds in snapshots.items()},
         "now": now,
     })
+
+
+# --- v3.1 helpers for the Three-Lane page ----------------------------------
+
+
+def triple_check_rows(pine: list, auto: list, ai_by_sym: dict) -> list[dict]:
+    """🏆 TRIPLE-CHECK shortlist: assets where the PRODUCTION plan is
+    READY and the other lanes agree. Pine's validated levels are the ONLY
+    executable numbers — Bot/AI agreement is recorded evidence for the
+    human decision, never a gate and never a substitute plan."""
+    rows = []
+    for p in pine:
+        if p.get("status") != "READY":
+            continue
+        direction = ("BUY" if "BUY" in (p.get("order_type") or "")
+                     else "SELL" if "SELL" in (p.get("order_type") or "") else None)
+        if direction is None:
+            continue
+        bot_c = next((a for a in auto if a["symbol"] == p["symbol"]), None)
+        bot_dir = bot_c["decision"] if bot_c else "WAIT"
+        ai_dir = ai_by_sym.get(p["symbol"], "—")
+        agree = 1 + (bot_dir == direction) + (ai_dir == direction)
+        conflict = (bot_dir in ("BUY", "SELL") and bot_dir != direction) or \
+                   (ai_dir in ("BUY", "SELL") and ai_dir != direction)
+        rows.append({"p": p, "direction": direction, "bot": bot_dir,
+                     "ai": ai_dir, "agree": agree, "conflict": conflict,
+                     "label": f"{agree}/3"})
+    rows.sort(key=lambda r: (-r["agree"], r["conflict"]))
+    return rows
+
+
+def _lane_chip(outcome: str, r) -> str:
+    if outcome in ("TP1", "TIMEOUT") and r is not None and r > 0:
+        return "🟢 right"
+    if outcome in ("SL", "TIMEOUT") and r is not None and r < 0:
+        return "🔴 wrong"
+    if outcome == "WAIT":
+        return "⚪ waited"
+    if outcome == "NO-FILL":
+        return "⚪ no-fill"
+    return "…"
+
+
+def head_to_head_rounds(records: list, limit: int = 10) -> list[dict]:
+    """🧪 Per-round scoreboard: the three generated calls, their outcomes,
+    and 'correctly avoided' when a WAIT lane sat out a losing trade."""
+    from app.services.ai_analyst import _lane_call
+
+    out = []
+    for r in [x for x in records if x.evaluated_at is not None][:limit]:
+        lanes = {}
+        losers = []
+        for key, o_attr, r_attr in (("pine", "bot_outcome", "bot_r"),
+                                    ("auto", "auto_outcome", "auto_r"),
+                                    ("ai", "ai_outcome", "ai_r")):
+            call = _lane_call(r, "bot" if key == "pine" else key)
+            outcome, rr = getattr(r, o_attr), getattr(r, r_attr)
+            lanes[key] = {"call": call, "outcome": outcome, "r": rr,
+                          "chip": _lane_chip(outcome, rr)}
+            if rr is not None and rr < 0:
+                losers.append(key)
+        if losers:
+            for key in lanes:
+                if lanes[key]["outcome"] == "WAIT":
+                    lanes[key]["chip"] = "✅ correctly avoided"
+        out.append({"rec": r, "lanes": lanes})
+    return out
+
+
+def auto_setup_history(db: Session) -> dict:
+    """Historical evidence per autonomous setup class (structure ×
+    direction), from evaluated auto-lane rounds — honest UNKNOWN under
+    Evidence-Law sample sizes."""
+    from app.models.trading import DecisionRecord
+    from app.services.stats import sample_verdict
+
+    ev = (db.query(DecisionRecord)
+          .filter(DecisionRecord.evaluated_at.isnot(None)).all())
+    hist: dict[str, dict] = {}
+    for r in ev:
+        a = r.auto_call or {}
+        if a.get("decision") not in ("BUY", "SELL"):
+            continue
+        key = f"{a.get('structure')}-{a['decision']}"
+        h = hist.setdefault(key, {"n": 0, "rs": []})
+        h["n"] += 1
+        if r.auto_r is not None:
+            h["rs"].append(r.auto_r)
+    for key, h in hist.items():
+        scored = len(h["rs"])
+        h["expectancy"] = round(sum(h["rs"]) / scored, 2) if scored else None
+        h["scored"] = scored
+        h["verdict"] = sample_verdict(scored)
+    return hist

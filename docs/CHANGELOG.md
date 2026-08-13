@@ -1,5 +1,39 @@
 # Changelog
 
+## 3.1 — Three-Lane honesty pass + 🏆 TRIPLE-CHECK shortlist
+
+Advisor corrections applied to /three-lane, plus the user-requested
+real-account pending-order shortlist. Display + read-model only: no
+production logic, no gate, no schema change.
+- Wording fixed: Pine is NOT independent of BSv18/BSv7 (it feeds them);
+  subtitle now says "No lane votes for another lane".
+- **🟢 Live opportunities — by asset**: one card per active symbol with
+  Pine/Bot/AI rows (decision, entry, SL, TP1, status) so disagreement
+  is visible at a glance; all-quiet assets hidden honestly.
+- **Honest ranking**: never R:R alone — the Bot line shows score,
+  structure, and the historical setup class ("HH/HL-BUY: n=7 ·
+  exp +0.4R · LOW SAMPLE" or "HISTORICAL EDGE: UNKNOWN — n=0").
+- **🧪 Head-to-head rounds** table: per evaluated round, each lane's
+  generated call → outcome (±R) with chips 🟢 right / 🔴 wrong /
+  ⚪ waited / ⚪ no-fill, and "✅ correctly avoided" when a WAIT lane sat
+  out a round another lane lost.
+- **Decision GENERATED ≠ outcome STATUS**: performance table split into
+  "Decisions generated" (rounds / trade calls / WAIT calls over ALL
+  recorded rounds) and "Outcomes (evaluated only)". WAIT is a decision,
+  not a missing outcome.
+- **Evidence ladder** (stats.evidence_status, locked): EARLY EVIDENCE
+  (n<100) → NO EDGE DEMONSTRATED → REQUIRES CONFIRMATION (CI wide) →
+  PROMISING → ROBUST EDGE. The UI never declares a winner outside it.
+- **🏆 TRIPLE-CHECK shortlist**: production READY plans only, with N/3
+  agreement label and ⚠ conflict flag. Entry/SL/TP are ALWAYS the
+  validated production plan's levels; Bot/AI agreement is recorded
+  evidence for the human decision — never a gate, never a vote, never
+  an auto-order. Empty state: "Agreement without a READY plan is never
+  an order."
+163 tests passing (6 new). No schema change — deploy is git pull +
+rebuild only.
+
+
 ## 3.0.1 — Canonical SignalOpportunity: one Pine signal counts ONCE
 
 User architecture decision: BSv18 and BSv7 both receive the same Pine

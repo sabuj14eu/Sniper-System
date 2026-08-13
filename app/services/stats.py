@@ -73,6 +73,21 @@ def trade_stats(trades: list) -> dict:
     return out
 
 
+def evidence_status(n: int, expectancy, wr_ci, pf) -> str:
+    """The evidence ladder (v3.1, locked): the UI may NEVER declare a
+    winner outside these deterministic rungs — not even at n=100."""
+    if n < 100:
+        return "EARLY EVIDENCE — insufficient sample"
+    if expectancy is None or expectancy <= 0:
+        return "NO EDGE DEMONSTRATED"
+    width = (wr_ci[1] - wr_ci[0]) if wr_ci else 100
+    if width > 20:
+        return "REQUIRES CONFIRMATION — positive but CI wide"
+    if pf is not None and pf != float("inf") and pf >= 1.15:
+        return "ROBUST EDGE — predefined criteria met"
+    return "PROMISING — monitor"
+
+
 def fmt_edge(s: dict) -> str:
     """The one honest edge sentence: '70% WR · PF 1.32 · exp +2.1 · n=23 ·
     LOW SAMPLE' — the Evidence-Law display format."""

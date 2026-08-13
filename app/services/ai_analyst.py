@@ -361,6 +361,17 @@ def evaluate_records(db: Session) -> int:
 
 # ------------------------------------------------------------ head-to-head
 
+def _lane_call(rec, lane: str) -> str:
+    """The lane's GENERATED decision for one round (independent of any
+    later outcome — 'decision generated' and 'outcome status' are two
+    different concepts, per v3.1 correction)."""
+    if lane == "bot":
+        return (rec.bot_call or {}).get("direction") or "WAIT"
+    if lane == "auto":
+        return (rec.auto_call or {}).get("decision") or "WAIT"
+    return (rec.ai_call or {}).get("decision") or "WAIT"
+
+
 def _lane_stats(records: list, outcome_attr: str, r_attr: str) -> dict:
     from app.services.stats import sample_verdict, wilson_ci
 
@@ -393,10 +404,22 @@ def _lane_stats(records: list, outcome_attr: str, r_attr: str) -> dict:
 def head_to_head(records: list) -> dict:
     """Aggregate comparison with sample protection: below MIN_COMPARABLE_N
     evaluated rounds the UI must show 'EARLY EVIDENCE', never a winner."""
+    from app.services.stats import evidence_status
+
     ev = [r for r in records if r.evaluated_at is not None]
     bot = _lane_stats(ev, "bot_outcome", "bot_r")
     ai = _lane_stats(ev, "ai_outcome", "ai_r")
     auto = _lane_stats(ev, "auto_outcome", "auto_r")
+    # v3.1: 'decision generated' is a separate concept from 'outcome
+    # status' — generated counts cover ALL rounds, outcomes only mature.
+    for lane_key, stats_ in (("bot", bot), ("auto", auto), ("ai", ai)):
+        calls = [_lane_call(r, lane_key) for r in records]
+        stats_["rounds"] = len(calls)
+        stats_["trade_calls"] = sum(1 for c in calls if c in ("BUY", "SELL"))
+        stats_["wait_calls"] = sum(1 for c in calls if c == "WAIT")
+        stats_["evidence"] = evidence_status(stats_["traded"],
+                                             stats_["expectancy_r"],
+                                             stats_["wr_ci"], stats_["pf"])
     agree_dir = agree_wait = disagree = 0
     quad = {"both_right": 0, "both_wrong": 0, "bot_right_ai_wrong": 0,
             "ai_right_bot_wrong": 0, "bot_traded_ai_wait": 0, "ai_traded_bot_wait": 0}

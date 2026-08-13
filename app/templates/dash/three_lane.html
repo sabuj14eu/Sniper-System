@@ -2,8 +2,63 @@
 {% from "_macros.html" import badge %}
 {% block content %}
 <meta http-equiv="refresh" content="120">
-<h1 class="text-2xl font-bold text-white mb-1">🎯 Three-Lane Trade Command</h1>
-<p class="text-sm text-slate-500 mb-4">Pine vs Autonomous Bot vs AI Session Call — three independent sources reading the SAME frozen DecisionSnapshot per asset, competing with evidence. Pine production is unchanged; the Autonomous Bot ({{ engine_version }}) is PAPER-ONLY; the AI never executes. You place every order in MT5 — nothing on this page ever will.</p>
+<h1 class="text-2xl font-bold text-white mb-1">🎯 Three-Lane Trade Command — Pine vs Autonomous Bot vs AI</h1>
+<p class="text-sm text-slate-500 mb-4">Three decision lanes evaluate the same frozen market snapshot. <b>Pine is the existing production signal</b> (feeding BSv18/BSv7 — not independent of them). <b>Autonomous Bot ({{ engine_version }}) is paper-only.</b> <b>AI is research-only.</b> No lane votes for another lane; each is measured independently against the same future outcome. You place every order in MT5 — nothing on this page ever will.</p>
+
+<h3 class="font-semibold text-white mb-2">🟢 Live market opportunities — by asset <span class="text-xs text-slate-500 font-normal">(disagreement at a glance; all-quiet assets hidden; R:R alone is never a rank — a 1:14 can be garbage)</span></h3>
+<div class="grid md:grid-cols-2 gap-4 mb-6">
+{% for al in asset_lanes %}
+<div class="bg-slate-900 border border-slate-800 rounded-xl p-4">
+  <div class="flex items-center justify-between mb-2">
+    <b class="text-white text-lg">{{ al.symbol }}</b>
+    <span class="text-[10px] text-slate-600 font-mono">snapshot {{ snapshots_fp[al.symbol][:8] }}</span>
+  </div>
+  <table class="data w-full">
+  <tr><th>Lane</th><th>Decision</th><th>Entry</th><th>SL</th><th>TP1</th><th>Status</th></tr>
+  <tr>
+    <td>🟦 Pine</td>
+    {% if al.pine %}
+    <td class="{{ 'text-emerald-400' if 'BUY' in (al.pine.order_type or '') else 'text-rose-400' }}">{{ al.pine.order_type or al.pine.status }}</td>
+    <td class="font-mono text-xs">{{ al.pine.entry | px(al.symbol) }}</td>
+    <td class="font-mono text-xs">{{ al.pine.sl | px(al.symbol) }}</td>
+    <td class="font-mono text-xs">{{ al.pine.tp1 | px(al.symbol) }}</td>
+    <td class="text-xs {{ 'text-emerald-400' if al.pine.status == 'READY' else 'text-amber-400' }}">{{ al.pine.status }}</td>
+    {% else %}<td class="text-slate-500">WAIT</td><td>—</td><td>—</td><td>—</td><td class="text-xs text-slate-600">—</td>{% endif %}
+  </tr>
+  <tr>
+    <td>🟩 Bot</td>
+    {% if al.auto %}
+    <td class="{{ 'text-emerald-400' if al.auto.decision == 'BUY' else 'text-rose-400' }}">{{ al.auto.order_type }}</td>
+    <td class="font-mono text-xs">{{ al.auto.entry | px(al.symbol) }}</td>
+    <td class="font-mono text-xs">{{ al.auto.sl | px(al.symbol) }}</td>
+    <td class="font-mono text-xs">{{ al.auto.tp1 | px(al.symbol) }}</td>
+    <td class="text-xs text-emerald-600">PAPER</td>
+    {% else %}<td class="text-slate-500">WAIT</td><td>—</td><td>—</td><td>—</td><td class="text-xs text-slate-600">—</td>{% endif %}
+  </tr>
+  <tr>
+    <td>🟨 AI</td>
+    {% set arec = al.ai_rec %}
+    {% if arec and arec.ai_call.entry %}
+    <td class="{{ 'text-emerald-400' if al.ai == 'BUY' else 'text-rose-400' }}">{{ al.ai }}</td>
+    <td class="font-mono text-xs">{{ arec.ai_call.entry | px(al.symbol) }}</td>
+    <td class="font-mono text-xs">{{ arec.ai_call.sl | px(al.symbol) }}</td>
+    <td class="font-mono text-xs">{{ arec.ai_call.tp1 | px(al.symbol) }}</td>
+    <td class="text-xs text-amber-500">RESEARCH</td>
+    {% else %}<td class="text-slate-500">{{ al.ai }}</td><td>—</td><td>—</td><td>—</td><td class="text-xs text-slate-600">{{ 'RESEARCH' if arec else '—' }}</td>{% endif %}
+  </tr>
+  </table>
+  {% if al.auto %}
+  <div class="text-xs text-slate-500 mt-2">🟩 score {{ al.auto.score }} · R:R 1:{{ al.auto.rr1 }} · {{ al.auto.structure }} · VWAP {{ al.auto.vwap_dist_atr }} ATR · {{ al.auto.freshness.candles }}
+    · historical setup class {{ al.hist_key }}:
+    {% if al.auto_hist and al.auto_hist.scored %}n={{ al.auto_hist.scored }} · exp {{ '%+.2f' % al.auto_hist.expectancy }}R {% if al.auto_hist.verdict %}<span class="text-amber-400">{{ al.auto_hist.verdict }}</span>{% endif %}
+    {% else %}<span class="text-amber-400">HISTORICAL EDGE: UNKNOWN — n={{ al.auto_hist.scored if al.auto_hist else 0 }}</span>{% endif %}
+    <span class="text-slate-600">· R:R alone is never a rank — a 1:14 can be garbage</span></div>
+  {% endif %}
+</div>
+{% else %}
+<div class="md:col-span-2 bg-slate-900 border border-dashed border-slate-700 rounded-xl p-5 text-sm text-slate-500">All lanes WAIT on all assets right now — quiet is a valid state, never filled artificially.</div>
+{% endfor %}
+</div>
 
 <h3 class="font-semibold text-white mb-2">📌 Live pending orders — MT5 truth <span class="text-xs text-slate-500 font-normal">(heartbeat-reported, not hypothetical; source matched by symbol + direction + entry ≤0.1%)</span></h3>
 <div class="bg-slate-900 border border-slate-800 rounded-xl overflow-x-auto mb-6">
@@ -42,7 +97,7 @@
   </div>
 
   <div class="bg-slate-900 border border-emerald-700/40 rounded-xl p-4">
-    <h3 class="font-semibold text-emerald-300 mb-2">🟩 AUTONOMOUS BOT <span class="text-xs text-slate-500 font-normal">— {{ engine_version }}, paper only, ranked, uncapped</span></h3>
+    <h3 class="font-semibold text-emerald-300 mb-2">🟩 AUTONOMOUS BOT <span class="text-xs text-slate-500 font-normal">— {{ engine_version }}, PAPER only, ranked, uncapped</span></h3>
     {% for a in auto %}
     <div class="border border-slate-800 rounded-lg p-3 mb-2">
       <div class="flex items-center justify-between">
@@ -102,11 +157,36 @@
   </div>
 </div>
 
-<h3 class="font-semibold text-white mb-2">📊 Three-Lane Performance <span class="text-xs text-slate-500 font-normal">(same fixed rules as /research-test · {{ h2h.n_evaluated }} evaluated rounds · {{ h2h.phase }})</span></h3>
+<h3 class="font-semibold text-white mb-2">🧪 Head-to-head rounds <span class="text-xs text-slate-500 font-normal">(one opportunity, three calls, one market outcome — who was right?)</span></h3>
+<div class="bg-slate-900 border border-slate-800 rounded-xl overflow-x-auto mb-6">
+<table class="data w-full">
+<tr><th>Round</th><th>Symbol</th><th>🟦 Pine</th><th>🟩 Bot</th><th>🟨 AI</th></tr>
+{% for row in rounds %}{% set r = row.rec %}
+<tr>
+  <td class="text-xs">#{{ r.id }} · {{ r.created_at.strftime('%m-%d %H:%M') }}</td>
+  <td class="font-semibold">{{ r.symbol }}</td>
+  {% for key in ['pine', 'auto', 'ai'] %}{% set l = row.lanes[key] %}
+  <td class="text-xs">
+    <span class="{{ 'text-emerald-400' if l.call == 'BUY' else 'text-rose-400' if l.call == 'SELL' else 'text-slate-500' }}">{{ l.call }}</span>
+    → {{ l.outcome }}{% if l.r is not none %} ({{ '%+.2f' % l.r }}R){% endif %}
+    · {{ l.chip }}</td>
+  {% endfor %}
+</tr>
+{% else %}<tr><td colspan="5" class="text-center text-slate-500 py-5">No evaluated rounds yet — the 24h horizon must pass first.</td></tr>{% endfor %}
+</table>
+</div>
+
+<h3 class="font-semibold text-white mb-2">📊 Three-Lane Performance <span class="text-xs text-slate-500 font-normal">(decision GENERATED and outcome STATUS are separate concepts; fixed rules from /research-test)</span></h3>
 <div class="bg-slate-900 border {{ 'border-emerald-700/50' if h2h.comparable else 'border-amber-700/50' }} rounded-xl p-5 mb-4 overflow-x-auto">
 <table class="data w-full max-w-3xl">
 <tr><th>Metric</th><th>🟦 Pine</th><th>🟩 Bot</th><th>🟨 AI</th></tr>
-{% for label, key in [('Decisions','decisions'),('Traded','traded'),('WAITs','waits'),('No-fill','no_fill'),
+<tr class="border-b-2 border-slate-700"><td class="text-slate-500 text-xs uppercase" colspan="4">Decisions generated (all recorded rounds)</td></tr>
+{% for label, key in [('Rounds recorded','rounds'),('Trade decisions (BUY/SELL)','trade_calls'),('WAIT decisions','wait_calls')] %}
+<tr><td class="text-slate-400">{{ label }}</td>
+  {% for lane in [h2h.bot, h2h.auto, h2h.ai] %}<td>{{ lane[key] }}</td>{% endfor %}</tr>
+{% endfor %}
+<tr class="border-b-2 border-slate-700"><td class="text-slate-500 text-xs uppercase" colspan="4">Outcomes (evaluated rounds only — {{ h2h.n_evaluated }} matured, {{ h2h.n_pending }} pending)</td></tr>
+{% for label, key in [('Triggered & resolved','traded'),('No-fill','no_fill'),
                       ('Wins','wins'),('Losses','losses'),('Win rate','wr'),('PF','pf'),
                       ('Expectancy (R)','expectancy_r'),('Net R','net_r'),('Max DD (R)','max_dd_r')] %}
 <tr><td class="text-slate-400">{{ label }}</td>
@@ -117,11 +197,34 @@
 <tr><td class="text-slate-400">95% CI (WR)</td>
   {% for lane in [h2h.bot, h2h.auto, h2h.ai] %}
   <td class="text-xs">{{ lane.wr_ci[0] ~ '–' ~ lane.wr_ci[1] ~ '%' if lane.wr_ci else '—' }}</td>{% endfor %}</tr>
-<tr><td class="text-slate-400">Sample</td>
+<tr><td class="text-slate-400">Evidence status</td>
   {% for lane in [h2h.bot, h2h.auto, h2h.ai] %}
-  <td class="text-xs {{ 'text-amber-400' if lane.verdict }}">n={{ lane.traded }} {{ lane.verdict }}</td>{% endfor %}</tr>
+  <td class="text-xs {{ 'text-emerald-400' if 'ROBUST' in lane.evidence else 'text-sky-400' if 'PROMISING' in lane.evidence else 'text-amber-400' }}">{{ lane.evidence }}</td>{% endfor %}</tr>
 </table>
-{% if not h2h.comparable %}<p class="text-xs text-amber-400 mt-2">⚠ EARLY EVIDENCE — no winner is declared below 100 comparable decisions. The lanes compete; the samples decide.</p>{% endif %}
+<p class="text-xs text-slate-500 mt-2">Evidence ladder (locked): EARLY EVIDENCE (n&lt;100) → PROMISING → REQUIRES CONFIRMATION (positive, CI wide) → ROBUST EDGE (predefined criteria). The page never says "wins" outside this ladder.</p>
 </div>
-<p class="text-xs text-slate-600">The Pine column here is the production planner's decision lane (recorded each round); the Autonomous Bot accumulates from launch. All three lanes of one round share one snapshot fingerprint — same instant, same truth, honest race. Nothing on this page executes; you place orders manually in MT5.</p>
+
+<h3 class="font-semibold text-white mb-2">🏆 TRIPLE-CHECK shortlist <span class="text-xs text-slate-500 font-normal">— production READY plans with lane agreement (your real-account pending-order candidates)</span></h3>
+<div class="bg-slate-900 border border-emerald-700/40 rounded-xl overflow-x-auto mb-4">
+<table class="data w-full">
+<tr><th>Check</th><th>Symbol</th><th>Order</th><th>Entry</th><th>SL</th><th>TP1</th><th>R:R</th><th>Grade</th><th>🟩 Bot</th><th>🟨 AI</th><th>Lifecycle</th></tr>
+{% for t in triple %}{% set p = t.p %}
+<tr class="{{ 'bg-emerald-500/5' if t.agree == 3 }}">
+  <td class="font-bold {{ 'text-emerald-400' if t.agree == 3 else 'text-amber-400' if not t.conflict else 'text-rose-400' }}">{{ t.label }}{{ ' ⚠' if t.conflict }}</td>
+  <td class="font-bold">{{ p.symbol }}</td>
+  <td class="{{ 'text-emerald-400' if t.direction == 'BUY' else 'text-rose-400' }}">{{ p.order_type }}</td>
+  <td class="font-mono">{{ p.entry | px(p.symbol) }}</td>
+  <td class="font-mono text-rose-400">{{ p.sl | px(p.symbol) }}</td>
+  <td class="font-mono text-emerald-400">{{ p.tp1 | px(p.symbol) }}</td>
+  <td>{{ '1:' ~ p.rr1 if p.rr1 else '—' }}</td>
+  <td>{{ p.grade or '—' }}</td>
+  <td class="text-xs {{ 'text-emerald-400' if t.bot == t.direction else 'text-rose-400' if t.bot in ('BUY','SELL') else 'text-slate-500' }}">{{ '✓ agrees' if t.bot == t.direction else t.bot }}</td>
+  <td class="text-xs {{ 'text-emerald-400' if t.ai == t.direction else 'text-rose-400' if t.ai in ('BUY','SELL') else 'text-slate-500' }}">{{ '✓ agrees' if t.ai == t.direction else t.ai }}</td>
+  <td class="text-xs text-slate-500">{{ p.lifecycle or '—' }}</td>
+</tr>
+{% else %}<tr><td colspan="11" class="text-center text-slate-500 py-5">No production READY plan right now — this shortlist only ever contains validated Planner plans. Agreement without a READY plan is never an order.</td></tr>{% endfor %}
+</table>
+</div>
+<p class="text-xs text-slate-600 mb-4">RULES OF THIS TABLE (locked): the Entry/SL/TP shown are ALWAYS the validated production plan's levels — never the Bot's or AI's. Bot/AI agreement is recorded evidence for YOUR manual decision, never a gate, never a vote, never an auto-order. 3/3 with green rows is the strongest evidence tier; ⚠ marks an actively opposing lane. Prove it on demo first; the head-to-head sample decides who deserves influence, not this table's colors.</p>
+<p class="text-xs text-slate-600">All three lanes of one round share one snapshot fingerprint — same instant, same truth, honest race. Nothing on this page executes; you place orders manually in MT5.</p>
 {% endblock %}
