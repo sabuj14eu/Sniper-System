@@ -1,5 +1,28 @@
 # Changelog
 
+## 3.3 — Session Command multi-lane card + ingest idempotency
+
+Built by a parallel session on claude/brother-bot-forensic-audit-pf9jxw,
+reviewed and merged (fast-forward) into the deploy branch here.
+- **🎯 SESSION COMMAND** block under the classic SESSION CALL card
+  (planner + AI Trading): per-symbol Pine → / Bot → / AI → lines from ONE
+  snapshot build per symbol; READY / PAPER / RESEARCH / PRE-COUNCIL
+  badges; consensus line is disclosure only — no lane votes on another.
+- **Ingest idempotency**: a re-delivered signal with the same
+  pine_signal_id + arm + symbol within 48h updates the SAME row under its
+  first-seen id; the re-delivery is journaled as an append-only
+  `duplicate_ingest` SignalEvent. Arms stay separate rows.
+- `ds["_plan"]` private full-plan handle for in-process composers —
+  added after the fingerprint, excluded from research_view (blind
+  protocol intact).
+- Acceptance tests Cases A–H (11 tests): Bot candidate while Pine waits,
+  disagreement visible, consensus, double-ingest → one row, 24h silence,
+  AI confidence changes nothing, news HIGH blocks all lanes, stale data
+  blocks all lanes, one-read-per-symbol fingerprint guarantee.
+181 tests passing (11 new). No schema change — deploy is git pull +
+rebuild only.
+
+
 ## 3.2 — Forensic audit fixes (platform findings, all verified first)
 
 External combined audit (docs/audits/COMBINED_FORENSIC_AUDIT_2026-08-13.md)
