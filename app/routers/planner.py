@@ -248,14 +248,154 @@ def build_session_call(plans: list[dict], ready: list[dict], session: str) -> di
     return {"status": "WAIT", "scanned": len(plans), "session": session}
 
 
+def _session_candidate(db: Session) -> dict | None:
+    """🟪 Latest PRE-COUNCIL session candidate posted by the bot box
+    (session_caller) as a BrainArtifact, ≤12h old. Display-only research:
+    clearly labelled NOT APPROVED, never a gate, never READY."""
+    from datetime import timedelta as _td
+
+    from app.models.trading import BrainArtifact
+
+    row = (db.query(BrainArtifact)
+           .filter(BrainArtifact.kind.in_(("session_call", "session_candidate")),
+                   BrainArtifact.created_at >= utcnow() - _td(hours=12))
+           .order_by(BrainArtifact.created_at.desc()).first())
+    if row is None:
+        return None
+    p = row.payload or {}
+    direction = str(p.get("side") or p.get("direction") or "").upper()
+    if direction not in ("BUY", "SELL"):
+        return None
+    return {"symbol": str(p.get("display_symbol") or p.get("symbol") or "?"),
+            "direction": direction, "entry": p.get("entry"), "sl": p.get("sl"),
+            "tp1": p.get("tp") or p.get("tp1"), "rr": p.get("rr"),
+            "session": p.get("session"), "note": (p.get("note") or "")[:160],
+            "prev": p.get("prev_result"),
+            "age_min": int((utcnow() - row.created_at.replace(
+                tzinfo=row.created_at.tzinfo or timezone.utc)).total_seconds() // 60)}
+
+
+def build_session_command(db: Session, now: datetime,
+                          user_id: int | None = None) -> dict:
+    """🎯 SESSION COMMAND — v3.3 (user architecture decision): the session
+    card is a COMPARISON of independent sources over the same frozen
+    DecisionSnapshot per asset, not a Pine-only verdict.
+
+    Lanes (none votes on, gates, or suppresses another — observation only):
+      🟦 PINE   production plan (planner.build_plan verbatim) — READY/WAIT
+      🟩 BOT    autonomous paper candidate from the SAME snapshot — PAPER
+      🟨 AI     latest recorded blind round this session — RESEARCH
+      🟪 SC     bot-box session candidate artifact — PRE-COUNCIL
+
+    Decision ≠ outcome ≠ execution: rows here are recommendations/paper
+    candidates only; the platform never places orders. All valid candidates
+    are kept (no artificial cap); ranking is the engine's own score, never
+    bare R:R. A lane with nothing says WAIT with its FIRST BLOCK — quiet is
+    a valid state, never filled artificially."""
+    from app.services.ai_analyst import _session_start
+    from app.services.autonomous import autonomous_candidate
+    from app.services.decision_snapshot import build_decision_snapshot
+    from app.models.trading import DecisionRecord
+
+    snapshots = {s: build_decision_snapshot(db, s, user_id=user_id)
+                 for s in CORE_UNIVERSE}
+    plans = [snapshots[s]["_plan"] for s in CORE_UNIVERSE]
+    ready = sorted([p for p in plans if p["status"] == "READY"],
+                   key=lambda p: (GRADE_ORDER.get(p.get("grade") or "", 9),
+                                  -(p.get("score") or 0)))
+
+    autos = {s: autonomous_candidate(snapshots[s]) for s in CORE_UNIVERSE}
+    auto_cands = sorted([a for a in autos.values()
+                         if a.get("decision") in ("BUY", "SELL")],
+                        key=lambda a: -(a.get("score") or 0))
+    auto_waits = [{"symbol": a["symbol"], "reasons": a.get("reasons") or [],
+                   "first_block": (a.get("reasons") or ["?"])[0]}
+                  for a in autos.values() if a.get("decision") == "WAIT"]
+
+    # 🟨 AI: recorded rounds of the CURRENT session, newest per symbol —
+    # stored research truth, never a live opinion invented at page load.
+    start = _session_start(now)
+    ai_rows = []
+    if start is not None:
+        recs = (db.query(DecisionRecord)
+                .filter(DecisionRecord.created_at >= start)
+                .order_by(DecisionRecord.created_at.desc()).all())
+        seen = set()
+        for r in recs:
+            if r.symbol in seen:
+                continue
+            seen.add(r.symbol)
+            ac = r.ai_call or {}
+            ai_rows.append({"symbol": r.symbol,
+                            "decision": ac.get("decision") or "WAIT",
+                            "entry": ac.get("entry"), "sl": ac.get("sl"),
+                            "tp1": ac.get("tp1"),
+                            "rationale": (ac.get("rationale") or "")[:120],
+                            "grounding": (r.grounding or {}).get("verdict")})
+
+    # Unified pending-order table: Source|Symbol|Dir|Order|Entry|SL|TP|Score|Status.
+    rows = []
+    for p in ready:
+        rows.append({"source": "Pine", "symbol": p["symbol"],
+                     "direction": (p.get("order_type") or "").split(" ")[0],
+                     "order_type": p.get("order_type"), "entry": p.get("entry"),
+                     "sl": p.get("sl"), "tp1": p.get("tp1"),
+                     "score": p.get("grade") or p.get("score"),
+                     "status": "READY", "why": p.get("reason")})
+    for a in auto_cands:
+        rows.append({"source": "Bot", "symbol": a["symbol"],
+                     "direction": a["decision"], "order_type": a["order_type"],
+                     "entry": a["entry"], "sl": a["sl"], "tp1": a["tp1"],
+                     "score": a.get("score"), "status": "PAPER",
+                     "why": a.get("why")})
+    for r in ai_rows:
+        if r["decision"] in ("BUY", "SELL") and r["entry"]:
+            rows.append({"source": "AI", "symbol": r["symbol"],
+                         "direction": r["decision"], "order_type": r["decision"],
+                         "entry": r["entry"], "sl": r["sl"], "tp1": r["tp1"],
+                         "score": None, "status": "RESEARCH",
+                         "why": r["rationale"]})
+    sc = _session_candidate(db)
+    if sc is not None:
+        rows.append({"source": "SessionCaller", "symbol": sc["symbol"],
+                     "direction": sc["direction"],
+                     "order_type": f"{sc['direction']} LIMIT",
+                     "entry": sc["entry"], "sl": sc["sl"], "tp1": sc["tp1"],
+                     "score": None, "status": "PRE-COUNCIL", "why": sc["note"]})
+
+    # Per-symbol consensus — disclosure, NEVER a vote or a gate.
+    ai_by_sym = {r["symbol"]: r["decision"] for r in ai_rows}
+    pine_by_sym = {p["symbol"]: p for p in ready}
+    auto_by_sym = {a["symbol"]: a for a in auto_cands}
+    consensus = []
+    for s in CORE_UNIVERSE:
+        p = pine_by_sym.get(s)
+        a = auto_by_sym.get(s)
+        i = ai_by_sym.get(s, "—")
+        lanes = {"pine": (p.get("order_type") if p else "WAIT"),
+                 "auto": (a["order_type"] if a else "WAIT"),
+                 "ai": i}
+        active = sum(1 for v in (lanes["pine"], lanes["auto"], lanes["ai"])
+                     if v not in ("WAIT", "—"))
+        if active:
+            consensus.append({"symbol": s, **lanes, "active": active,
+                              "of": 3 if start is not None else 2})
+    return {"rows": rows, "ready": ready, "auto": auto_cands,
+            "auto_waits": auto_waits, "ai_rows": ai_rows, "sc": sc,
+            "consensus": consensus, "plans": plans,
+            "fingerprints": {s: snapshots[s]["fingerprint"]
+                             for s in CORE_UNIVERSE},
+            "snapshots": snapshots}
+
+
 @router.get("/planner")
 def planner(request: Request, db: Session = Depends(get_db),
             user: User = Depends(current_user)):
     now = utcnow()
-    plans = [build_plan(db, s, now, user_id=user.id) for s in CORE_UNIVERSE]
-    ready = sorted([p for p in plans if p["status"] == "READY"],
-                   key=lambda p: (GRADE_ORDER.get(p.get("grade") or "", 9),
-                                  -(p.get("score") or 0)))
+    # v3.3: ONE decision-snapshot build per symbol feeds the plans, the
+    # Session Command lanes and the card — never a second market read.
+    cmd = build_session_command(db, now, user_id=user.id)
+    plans, ready = cmd["plans"], cmd["ready"]
     nxt, nxt_min = _next_session(now)
     accounts = (db.query(MT5Account).filter_by(user_id=user.id)
                 .order_by(MT5Account.id).all())
@@ -263,7 +403,7 @@ def planner(request: Request, db: Session = Depends(get_db),
         "user": user, "active": "planner", "plans": plans, "ready": ready,
         "best": ready[:3], "session": current_session(now),
         "call": build_session_call(plans, ready, current_session(now)),
-        "ai_round": _ai_round(db),
+        "cmd": cmd, "ai_round": _ai_round(db),
         "news_scn": _news_scenarios(db, plans),
         "next_session": nxt, "next_min": nxt_min, "accounts": accounts, "now": now,
     })
@@ -311,10 +451,9 @@ def ai_trading(request: Request, account: int = 0, db: Session = Depends(get_db)
     acc = next((a for a in accounts if a.id == account), None) or \
         next((a for a in accounts if a.is_online), None) or (accounts[0] if accounts else None)
 
-    plans = [build_plan(db, s, now, user_id=user.id) for s in CORE_UNIVERSE]
-    ready = sorted([p for p in plans if p["status"] == "READY"],
-                   key=lambda p: (GRADE_ORDER.get(p.get("grade") or "", 9),
-                                  -(p.get("score") or 0)))
+    # v3.3: one decision-snapshot build per symbol feeds plans + all lanes.
+    cmd = build_session_command(db, now, user_id=user.id)
+    plans, ready = cmd["plans"], cmd["ready"]
     fresh = sum(1 for p in plans if p["snap"].get("candle_fresh"))
 
     open_pos, pending, alerts = [], [], []
@@ -350,6 +489,7 @@ def ai_trading(request: Request, account: int = 0, db: Session = Depends(get_db)
         "user": user, "active": "ai_trading", "accounts": accounts, "acc": acc,
         "plans": plans, "best": ready[:3], "open_pos": open_pos, "pending": pending,
         "call": build_session_call(plans, ready, current_session(now)),
+        "cmd": cmd,
         "ai_round": _ai_round(db),
         "alerts": alerts, "session": current_session(now), "next_session": nxt,
         "next_min": nxt_min, "fresh": fresh, "total_symbols": len(plans),

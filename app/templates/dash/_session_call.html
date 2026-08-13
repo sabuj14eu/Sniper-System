@@ -53,3 +53,58 @@
   {{ ai_line() }}
 </div>
 {% endif %}
+{# 🎯 SESSION COMMAND (v3.3) — the comparison, not a single winner. Every
+   independent source's answer to the SAME frozen snapshot, side by side.
+   No lane votes on, gates, or suppresses another. Pine production above is
+   unchanged; Bot rows are PAPER, AI rows are RESEARCH, SessionCaller rows
+   are PRE-COUNCIL. Decision ≠ outcome ≠ execution — you place every order. #}
+{% if cmd is defined and cmd %}
+<div class="bg-slate-900 border border-slate-800 rounded-xl p-4 mb-6">
+  <div class="flex items-center gap-3 mb-2">
+    <span class="font-bold text-white tracking-wide">🎯 SESSION COMMAND</span>
+    <span class="text-xs text-slate-500">independent sources · same frozen snapshot · nothing votes, nothing executes</span>
+  </div>
+  {% if cmd.rows %}
+  <div class="overflow-x-auto"><table class="w-full text-xs">
+    <tr class="text-slate-500 text-left">
+      <th class="py-1 pr-2">Source</th><th class="pr-2">Symbol</th><th class="pr-2">Order</th>
+      <th class="pr-2">Entry</th><th class="pr-2">SL</th><th class="pr-2">TP</th>
+      <th class="pr-2">Score</th><th class="pr-2">Status</th></tr>
+    {% for r in cmd.rows %}
+    <tr class="border-t border-slate-800">
+      <td class="py-1 pr-2">{{ {'Pine':'🟦','Bot':'🟩','AI':'🟨','SessionCaller':'🟪'}[r.source] }} {{ r.source }}</td>
+      <td class="pr-2 font-semibold text-white">{{ r.symbol }}</td>
+      <td class="pr-2 {{ 'text-emerald-400' if 'BUY' in (r.order_type or '') else 'text-rose-400' }}">{{ r.order_type }}</td>
+      <td class="pr-2 font-mono">{{ r.entry | px(r.symbol) if r.entry is not none else '—' }}</td>
+      <td class="pr-2 font-mono">{{ r.sl | px(r.symbol) if r.sl is not none else '—' }}</td>
+      <td class="pr-2 font-mono">{{ r.tp1 | px(r.symbol) if r.tp1 is not none else '—' }}</td>
+      <td class="pr-2">{{ r.score if r.score is not none else '—' }}</td>
+      <td class="pr-2"><span class="rounded px-1.5 py-0.5
+        {{ 'bg-emerald-900/60 text-emerald-300' if r.status == 'READY'
+           else 'bg-sky-900/60 text-sky-300' if r.status == 'PAPER'
+           else 'bg-amber-900/60 text-amber-300' if r.status == 'RESEARCH'
+           else 'bg-purple-900/60 text-purple-300' }}">{{ r.status }}</span></td>
+    </tr>
+    {% if r.why %}<tr><td></td><td colspan="7" class="text-slate-600 pb-1">{{ r.why }}</td></tr>{% endif %}
+    {% endfor %}
+  </table></div>
+  {% for c in cmd.consensus %}
+  <div class="text-xs text-slate-400 mt-1">
+    <b class="text-white">{{ c.symbol }}</b> — Pine → {{ c.pine }} · Bot → {{ c.auto }} · AI → {{ c.ai }}
+    · <span class="text-sky-300">consensus {{ c.active }}/{{ c.of }}</span>
+  </div>
+  {% endfor %}
+  {% else %}
+  <div class="text-xs text-slate-500">All sources WAIT on all assets — quiet is a valid state, never filled artificially.</div>
+  {% endif %}
+  {% if cmd.auto_waits %}
+  <div class="text-xs text-slate-600 mt-2">🟩 BOT WAIT — first block:
+    {% for w in cmd.auto_waits %}{{ w.symbol }}: <b>{{ w.first_block }}</b>{{ ' · ' if not loop.last }}{% endfor %}
+  </div>
+  {% endif %}
+  {% if cmd.sc %}
+  <div class="text-xs text-purple-300/80 mt-1">🟪 SESSION CANDIDATE ({{ cmd.sc.session }}, {{ cmd.sc.age_min }}m ago) — PRE-COUNCIL / NOT APPROVED: research only, never a call.</div>
+  {% endif %}
+  <div class="text-xs text-slate-600 mt-2">READY = confirmed brain plan · PAPER = autonomous candidate (never executes) · RESEARCH = blind AI opinion · PRE-COUNCIL = bot-box session candidate, not approved. Decision ≠ outcome ≠ execution — outcomes are scored by the fixed rules in the <a href="/research-test" class="text-brand">lab</a>.</div>
+</div>
+{% endif %}

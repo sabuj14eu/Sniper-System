@@ -143,6 +143,11 @@ def build_decision_snapshot(db: Session, symbol: str, user_id: int | None = None
                     "freshness": ds["freshness"], "macro": ds["macro"],
                     "session": ds["meta"]["session"]},
                    sort_keys=True, default=str).encode()).hexdigest()[:16]
+    # v3.3: FULL plan handle for in-process composers (Session Command) so
+    # pages never re-read the market for what this build already computed.
+    # Private: added AFTER the fingerprint, excluded from research_view,
+    # never serialized (it holds the ORM Signal and the raw snap).
+    ds["_plan"] = plan
     return ds
 
 

@@ -96,6 +96,30 @@ async def brain_signal(
         raise HTTPException(422, "signal_id required")
 
     sig = db.query(Signal).filter_by(signal_id=signal_id).first()
+    duplicate_of = None
+    if sig is None:
+        # v3.3 (audit item 8): ingest idempotency by Pine identity. The brain
+        # historically minted a RANDOM signal_id per delivery, so a restart or
+        # TradingView retry re-sent the same Pine signal under a new id and
+        # the platform stored a twin. The stable identity is pine_signal_id +
+        # arm + symbol: same key within 48h ⇒ update the SAME row, never
+        # create a second one. Raw payloads stay append-only via SignalEvent.
+        pid = payload.get("pine_signal_id")
+        if pid not in (None, ""):
+            from datetime import timedelta as _td
+
+            arm = normalize_system(str(payload.get("system", "v18")))
+            sym = canonical_symbol(str(payload.get("symbol", "")))
+            recent = (db.query(Signal)
+                      .filter(Signal.symbol == sym,
+                              Signal.created_at >= utcnow() - _td(hours=48))
+                      .order_by(Signal.created_at.desc()).limit(200).all())
+            sig = next((c for c in recent
+                        if str((c.raw_payload or {}).get("pine_signal_id") or "")
+                        == str(pid) and normalize_system(c.system) == arm), None)
+            if sig is not None:
+                duplicate_of = signal_id      # the re-minted id, for the audit trail
+                signal_id = sig.signal_id     # keep the first-seen identity
     created = sig is None
     if created:
         sig = Signal(signal_id=signal_id)
@@ -127,6 +151,12 @@ async def brain_signal(
 
     db.add(WebhookLog(source="brain", endpoint="/webhooks/brain/signal", payload=payload))
     db.flush()
+
+    if duplicate_of:
+        db.add(SignalEvent(signal_id=sig.id, stage="duplicate_ingest",
+                           detail=f"same pine_signal_id re-delivered as {duplicate_of} "
+                                  f"— merged into {sig.signal_id} (idempotent)",
+                           payload=payload))
 
     # Decision-replay timeline (append-only).
     if created:
