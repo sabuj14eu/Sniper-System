@@ -581,9 +581,14 @@ dxyM1Hs = request.security_lower_tf("TVC:DXY", "1", high)
 dxyM1Ls = request.security_lower_tf("TVC:DXY", "1", low)
 dxyM1Cs = request.security_lower_tf("TVC:DXY", "1", close)
 float dxyM1Pct = na
-if array.size(dxyM1Hs) > 0
+// Three separate lower_tf arrays can arrive with MISMATCHED lengths mid-
+// update (feed reconnects) — indexing the shorter ones with the longer
+// one's positions is an out-of-bounds runtime error that kills alerts.
+// Bound the loop by the SMALLEST of the three.
+dxyM1N = math.min(array.size(dxyM1Hs), math.min(array.size(dxyM1Ls), array.size(dxyM1Cs)))
+if dxyM1N > 0
     float _mx = 0.0
-    for _i = 0 to array.size(dxyM1Hs) - 1
+    for _i = 0 to dxyM1N - 1
         _c = array.get(dxyM1Cs, _i)
         _r = array.get(dxyM1Hs, _i) - array.get(dxyM1Ls, _i)
         if not na(_c) and _c > 0 and not na(_r) and _r / _c * 100 > _mx
