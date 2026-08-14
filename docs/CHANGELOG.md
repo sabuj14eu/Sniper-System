@@ -1,5 +1,17 @@
 # Changelog
 
+## 3.5 — The SESSION CALL never invites a second order
+
+Live-data finding: the card showed "BTC SELL LIMIT ... TRIGGERED (position
+open) — you review, you place", which reads as an instruction to place a
+plan that is ALREADY at the broker. Doubling the risk on a misread is a
+real-money failure mode, so the card now branches on lifecycle (MT5 truth,
+user-scoped since v3.2): triggered/pending shows "⚠ ALREADY IN THE MARKET
+— manage it, do NOT place it again", and the footer says already placed
+instead of "you review, you place". Display only; no gate, no execution.
+183 tests passing (1 new). No schema change.
+
+
 ## 3.4 — A third source keeps its own identity (session_caller)
 
 Found while answering "why doesn't session_caller appear on the app?".

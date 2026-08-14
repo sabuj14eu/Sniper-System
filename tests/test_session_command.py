@@ -290,3 +290,27 @@ def test_lanes_share_one_snapshot_fingerprint(client, monkeypatch):
         f"expected ONE market read for {SYM}, saw {calls.count(SYM)}"
     assert cmd["fingerprints"][SYM]
     db.close()
+
+
+def test_session_call_never_invites_a_second_order():
+    """v3.5: when the plan is already live at the broker, the SESSION CALL
+    says MANAGE, not place — the card must not invite a duplicate order."""
+    from app.templating import templates
+
+    tpl = templates.env.get_template("dash/_session_call.html")
+    plan = {"symbol": "BTC", "order_type": "SELL LIMIT", "entry": 62748.8,
+            "sl": 62922.6, "tp1": 62235.3, "rr1": 2.95, "grade": "D",
+            "why": ["bias neutral"], "distance_atr": 0.01,
+            "reason": "confirmed brain plan (v7), 1h old",
+            "lifecycle": "TRIGGERED (position open)"}
+    ctx = {"call": {"status": "CALL", "session": "LONDON", "scanned": 8,
+                    "p": plan}, "ai_round": None}
+    html = tpl.render(**ctx)
+    assert "ALREADY IN THE MARKET" in html
+    assert "do NOT place it again" in html
+    assert "you review, you place" not in html
+
+    plan["lifecycle"] = "READY — not yet placed"
+    html2 = tpl.render(**ctx)
+    assert "ALREADY IN THE MARKET" not in html2
+    assert "you review, you place" in html2

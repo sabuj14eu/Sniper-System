@@ -42,7 +42,19 @@
     best of {{ call.scanned }} assets scanned · {{ p.why | join(' · ') }}
     {% if p.distance_atr is not none %} · entry {{ p.distance_atr }} ATR from last close{% endif %}
   </div>
-  <div class="text-xs text-slate-600 mt-1">{{ p.reason }} · {{ p.lifecycle }} — you review, you place. The platform never executes.</div>
+  {# v3.5: the call must never invite a SECOND order on a plan that is
+     already live at the broker. Lifecycle is MT5 truth, scoped to this
+     user (v3.2) — when it says triggered/pending, the honest instruction
+     is manage, not place. #}
+  {% set live_already = p.lifecycle and ('TRIGGERED' in p.lifecycle or 'PENDING in MT5' in p.lifecycle) %}
+  {% if live_already %}
+  <div class="mt-2 text-xs font-semibold text-amber-300 bg-amber-500/10 border border-amber-600/40 rounded px-2 py-1">
+    ⚠ ALREADY IN THE MARKET — {{ p.lifecycle }}. This is the same plan you already have at the broker:
+    manage it, do NOT place it again. Re-placing doubles the risk.</div>
+  {% endif %}
+  <div class="text-xs text-slate-600 mt-1">{{ p.reason }} · {{ p.lifecycle }} —
+    {% if live_already %}already placed; the platform never executes, never modifies, never closes.
+    {% else %}you review, you place. The platform never executes.{% endif %}</div>
   {{ ai_line() }}
 </div>
 {% else %}
