@@ -307,3 +307,49 @@ def test_why_block_speaks_each_direction_correctly():
     bline = next(c["detail"] for c in buy["checks"]
                  if c["label"] == "With the structure")
     assert "buys a pullback" in bline
+
+
+def test_distance_is_hand_checkable_per_timeframe(client):
+    """v3.23 — an auditor divided the 1h entry gap by the 15m ATR and got
+    5.40 instead of 2.91. The maths was right; the PAGE was unverifiable.
+    Every lane must carry the exact price and ATR its distance used."""
+    from app.database import SessionLocal
+    from app.services.desk import desk_view
+
+    for tf in ("15m", "1h", "4h"):
+        _trend(client, "AUDITSYM", tf, 60000.0, up=False)
+    db = SessionLocal()
+    v = desk_view(db, "AUDITSYM")
+    for lane in v["lanes"]:
+        c = lane["c"]
+        if not c.get("entry"):
+            continue
+        # The published numbers must reproduce the published distance.
+        assert c.get("atr") and c.get("last_close") and c.get("tf")
+        recomputed = round(abs(c["last_close"] - c["entry"]) / c["atr"], 2)
+        assert abs(recomputed - c["distance"]["atr_away"]) <= 0.02, (
+            f'{lane["label"]}: {recomputed} vs {c["distance"]["atr_away"]}')
+        # Each horizon uses its OWN ATR — never the 15m one for a 4h lane.
+        if c["tf"] == "4h":
+            assert abs(c["atr"] - (v["atr"] or 0)) > 1e-9 or v["atr"] is None
+    db.close()
+
+
+def test_freshness_states_its_tolerance(client):
+    """'LIVE, last bar 387m old' is correct for a 4h lane (3 bars = 720m)
+    but looked broken until the rule was printed beside it."""
+    from app.services.desk import validity
+
+    v4 = validity({"decision": "SELL", "structure": "LH/LL", "tf": "4h",
+                   "freshness": "LIVE", "age_min": 387, "rr1": 2.0,
+                   "distance": {"state": "NEAR", "atr_away": 0.9}},
+                  news="LOW", history={"key": "LH/LL-SELL", "n": 0})
+    line = next(c["detail"] for c in v4["checks"] if c["label"] == "Fresh data")
+    assert "387m old" in line and "under 720m" in line and "3 bars" in line
+
+    v1 = validity({"decision": "SELL", "structure": "LH/LL", "tf": "1h",
+                   "freshness": "LIVE", "age_min": 87, "rr1": 2.0,
+                   "distance": {"state": "NEAR", "atr_away": 0.9}},
+                  news="LOW", history={"key": "LH/LL-SELL", "n": 0})
+    assert "under 180m" in next(c["detail"] for c in v1["checks"]
+                                if c["label"] == "Fresh data")

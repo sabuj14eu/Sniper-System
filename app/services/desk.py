@@ -201,10 +201,18 @@ def validity(c: dict, *, news: str | None = None, bias: str | None = None,
     checks.append({"ok": with_trend, "label": "With the structure",
                    "detail": f"{struct} + {d} — the entry {pull}"
                    if with_trend else f"{struct} vs {d} — against the read structure"})
+    # v3.23: state the TOLERANCE. "LIVE, last bar 387m old" looked wrong
+    # until you know a 4h lane stays LIVE for 3 bars (720m) — same
+    # STALE_BARS rule every lane has always used.
+    tf_lane = c.get("tf", "15m")
+    tol = TF_MINUTES.get(tf_lane, 15) * STALE_BARS
     checks.append({"ok": c.get("freshness") != "STALE",
                    "label": "Fresh data",
-                   "detail": f"{c.get('tf', '15m')} candles {c.get('freshness', 'LIVE')}"
-                             f"{', last bar ' + str(c['age_min']) + 'm old' if c.get('age_min') is not None else ''}"})
+                   "detail": f"{tf_lane} candles {c.get('freshness', 'LIVE')}"
+                             + (f", last bar {c['age_min']}m old"
+                                if c.get("age_min") is not None else "")
+                             + f" — a {tf_lane} lane counts as LIVE while the last "
+                               f"CLOSED bar is under {tol}m old ({STALE_BARS} bars)"})
     if news is not None:
         checks.append({"ok": news != "HIGH", "label": "News window",
                        "detail": f"symbol news {news}"
@@ -351,6 +359,12 @@ def desk_view(db: Session, symbol: str, user_id: int | None = None) -> dict:
 
     intraday["freshness"] = ds["freshness"]["candles"]["state"]
     intraday["tf"] = "15m"
+    # v3.23: each horizon measures distance against ITS OWN timeframe's
+    # close and ATR. Showing only the 15m ATR in the header made a hand
+    # check of the 1h/4h lanes impossible — every lane now carries the two
+    # numbers its own distance was computed from.
+    intraday.setdefault("last_close", last)
+    intraday.setdefault("atr", levels.get("atr"))
     lanes = [_wrap(intraday, "🟩 Intraday", "15m · 40-bar structure — the same "
                    "candidate /three-lane records")]
     for h in HORIZONS:

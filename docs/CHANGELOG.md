@@ -1,5 +1,26 @@
 # Changelog
 
+## 3.23 — Make the desk hand-checkable (audit response)
+
+An auditor recomputed the BTC card and reported two "mismatches". Both
+were verified against the code: the ENGINE was right, the PAGE was
+unverifiable. Presentation fixed rather than arithmetic.
+- **Distance "mismatch" — not a bug, a display fault.** Each horizon
+  measures against ITS OWN timeframe's close and ATR (1h ATR 254.30, 4h
+  ATR 534.70 — both provable from the cards: SL is exactly 1 ATR beyond
+  entry). The header printed only the 15m ATR (112.46), so a hand check of
+  the 1h lane divided by the wrong number and produced 5.40 instead of
+  2.91. Now: the header says **ATR(15m)** and every lane prints the exact
+  working — `|entry − ref| ÷ ATR(tf) = N` — with the ref price it used.
+- **Freshness "LIVE at 387m" — correct, now explained.** STALE_BARS=3 has
+  always been the rule: a 15m lane is LIVE under 45m, 1h under 180m, 4h
+  under 720m. The check now prints its own tolerance beside the age.
+- Auditor's R:R and invalidation verifications both confirmed correct;
+  no change needed there.
+216 tests passing (2 new) — including one that recomputes every lane's
+distance from the published numbers, so an un-checkable card fails CI.
+
+
 ## 3.22 — Wording fix + a regression LOCK on the original numbers
 
 User caught a real bug and raised a fair fear: "I like the old calculation

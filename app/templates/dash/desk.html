@@ -29,7 +29,8 @@
 <div class="bg-slate-900 border border-slate-800 rounded-xl p-4 mb-4 flex flex-wrap gap-x-6 gap-y-1 text-sm">
   <span><b class="text-white text-lg">{{ v.symbol }}</b></span>
   <span class="text-slate-400">last <b class="font-mono text-white">{{ v.last_close | px(v.symbol) if v.last_close else '—' }}</b></span>
-  <span class="text-slate-400">ATR <span class="font-mono">{{ v.atr | round(5) if v.atr else '—' }}</span></span>
+  <span class="text-slate-400">ATR(15m) <span class="font-mono">{{ v.atr | round(5) if v.atr else '—' }}</span>
+    <span class="text-[10px] text-slate-600">— each lane below uses ITS OWN timeframe's ATR</span></span>
   <span class="text-slate-400">candles <b class="{{ 'text-emerald-400' if v.freshness.candles == 'LIVE' else 'text-amber-400' }}">{{ v.freshness.candles }}</b></span>
   <span class="text-slate-400">news <b>{{ v.news }}</b></span>
   <span class="text-slate-400">bias <b>{{ v.freshness.bias }}</b></span>
@@ -127,6 +128,8 @@
   <div class="mt-2 text-xs">
     <span class="font-semibold {{ 'text-emerald-400' if c.distance.state == 'AT ZONE' else 'text-sky-300' if c.distance.state == 'NEAR' else 'text-slate-400' }}">{{ c.distance.state }}</span>
     {% if c.distance.atr_away is not none %}<span class="text-slate-500">· {{ c.distance.atr_away }} ATR ({{ c.distance.pct_away }}%)</span>{% endif %}
+    {# v3.23: the two numbers the distance came from, so it can be checked by hand. #}
+    <div class="text-[10px] text-slate-600 font-mono">|{{ c.entry | px(v.symbol) }} − {{ c.last_close | px(v.symbol) }}| ÷ ATR({{ c.tf }}) {{ c.atr | round(2) }} = {{ c.distance.atr_away }}</div>
   </div>
   {% endif %}
   {% else %}
