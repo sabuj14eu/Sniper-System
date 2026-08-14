@@ -136,9 +136,34 @@
   {% if c.get('note') %}<div class="text-[11px] text-slate-600 mt-1">{{ c.note }}</div>{% endif %}
   <div class="text-[11px] text-slate-600 mt-1">Never manufactured to fill the box.</div>
   {% endif %}
+  {% if lane.invalidation %}
+  <div class="text-[11px] text-rose-400/80 mt-2">💀 Invalidation: {{ lane.invalidation.note }}</div>
+  {% endif %}
   {{ why_block(lane.validity) }}
 </div>
 {% endfor %}
+</div>
+
+<div class="bg-slate-900 border border-slate-800 rounded-xl p-4 mb-4">
+  <h3 class="font-semibold text-white mb-1">📏 Does a distant limit actually fill — and does it pay?</h3>
+  <p class="text-xs text-slate-500 mb-2">The open question about far entries, answered with our own records
+    instead of a guessed cutoff. Every candidate stores the distance it was born at; these are the outcomes
+    per bucket. <b>No threshold has been imposed</b> — when this table has a sample, it will say where the
+    edge dies, and that number will be evidence, not opinion.</p>
+  <table class="data w-full text-xs">
+    <tr><th>Entry distance</th><th>Candidates</th><th>Filled</th><th>Fill rate</th><th>No-fill</th><th>Expectancy</th><th>Sample</th></tr>
+    {% for b in dist_stats %}
+    <tr>
+      <td class="text-slate-300">{{ b.label }}</td>
+      <td>{{ b.n }}</td><td>{{ b.filled }}</td>
+      <td>{{ b.fill_pct ~ '%' if b.fill_pct is not none else '—' }}</td>
+      <td>{{ b.no_fill }}</td>
+      <td class="{{ 'text-emerald-400' if b.expectancy and b.expectancy > 0 else 'text-rose-400' if b.expectancy else '' }}">
+        {{ '%+.2f' % b.expectancy ~ 'R' if b.expectancy is not none else '—' }}</td>
+      <td class="text-amber-400">{{ b.verdict or 'ok' }}</td>
+    </tr>
+    {% endfor %}
+  </table>
 </div>
 
 <div class="bg-slate-900 border border-slate-800 rounded-xl p-4 text-xs text-slate-500">

@@ -781,7 +781,7 @@ def trade_desk(request: Request, symbol: str = "", db: Session = Depends(get_db)
     candidate and the swing paper candidate, each with how far price sits
     from the entry. Research/command page: nothing here executes, and the
     paper lanes are never production plans."""
-    from app.services.desk import desk_view, tracked_symbols
+    from app.services.desk import desk_view, fill_rate_by_distance, tracked_symbols
 
     symbols = tracked_symbols(db)
     if symbol:
@@ -792,4 +792,5 @@ def trade_desk(request: Request, symbol: str = "", db: Session = Depends(get_db)
     return templates.TemplateResponse(request, "dash/desk.html", {
         "user": user, "active": "desk", "symbols": symbols,
         "symbol": symbol, "v": view, "now": utcnow(),
+        "dist_stats": fill_rate_by_distance(db),
     })

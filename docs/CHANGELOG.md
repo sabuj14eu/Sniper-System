@@ -1,5 +1,35 @@
 # Changelog
 
+## 3.21 — Far-entry question: measured, not guessed (advisor triage)
+
+An external suggestion proposed three fixes for the 6.24-ATR GOLD entry.
+Triaged one by one; the diagnosis was right, two of the three remedies
+would have damaged the evidence layer.
+- **ADOPTED (as measurement, not a block).** Every candidate now stores
+  `entry_dist_atr` — the distance it was BORN at — and the desk reports
+  fill rate + expectancy per distance bucket (≤0.5 / 0.5-1 / 1-1.5 / 1.5-3
+  / >3 ATR). Hard-blocking at 1.5 ATR would have deleted the only data
+  that could ever justify 1.5 ATR; NO-FILL is already scored honestly, so
+  far candidates cost nothing but teach a lot. When the table has a
+  sample it will say where the edge dies — as evidence.
+- **ADOPTED.** Structural invalidation is now stated per lane: "if a 15m
+  candle CLOSES below <SL> before the limit fills, the swing that
+  justified this setup is broken — the plan is dead, not waiting."
+  Derived from levels already computed; display only, the platform
+  cancels nothing (Iron Rule 1).
+- **REFUSED: synthetic "adjusted R:R".** Dividing a real ratio by an
+  invented distance penalty produces a number that looks like R:R and
+  isn't — if the limit fills, the true ratio IS 1:6.78. The honest form
+  of that idea is expected value including fill probability, which is
+  exactly what the distance table will measure. The inflation is already
+  named in words on the card (v3.20).
+- **REFUSED: capping the displayed R:R at 1:3.50.** Capping a true number
+  is falsifying it.
+- **ALREADY STRICTER: minimum sample.** They suggested n>=10; the Evidence
+  Law requires n>=20 before PLAUSIBLE and ~100 to judge. Unchanged.
+212 tests passing (3 new). No schema change.
+
+
 ## 3.20 — Four horizons on the desk + a WHY block that refuses to flatter
 
 User asked for scalp and session boxes beside intraday and swing, and for

@@ -192,3 +192,63 @@ def test_every_horizon_uses_the_same_rules(client):
         else:
             assert c["reasons"]
     db.close()
+
+
+def test_entry_distance_is_recorded_for_later_measurement(client):
+    """v3.21: every candidate stores the distance it was BORN at. Without
+    that stored number, 'is 6 ATR too far?' can only be answered by
+    opinion — and suppressing far candidates would delete the evidence."""
+    from app.database import SessionLocal
+    from app.services.autonomous import autonomous_candidate
+    from app.services.decision_snapshot import build_decision_snapshot
+
+    _trend(client, "DISTSYM", "15m", 800.0, up=True)
+    db = SessionLocal()
+    c = autonomous_candidate(build_decision_snapshot(db, "DISTSYM"))
+    if c.get("entry"):
+        assert c["entry_dist_atr"] is not None and c["entry_dist_atr"] >= 0
+    db.close()
+
+
+def test_fill_rate_by_distance_is_honest_before_it_has_a_sample(client):
+    """The distance table answers the threshold question with data. With
+    no evidence it reports zeros and INSUFFICIENT DATA — never a curve."""
+    from app.database import SessionLocal
+    from app.models.trading import DecisionRecord
+    from app.models.user import utcnow
+    from app.services.desk import fill_rate_by_distance
+
+    db = SessionLocal()
+    base = {b["label"]: b for b in fill_rate_by_distance(db)}
+    assert ">3 ATR" in base and "≤0.5 ATR" in base
+    for b in base.values():
+        assert b["fill_pct"] is None or 0 <= b["fill_pct"] <= 100
+
+    rec = DecisionRecord(symbol="DISTREC", session="T", context={},
+                         bot_call={}, ai_call={},
+                         auto_call={"decision": "BUY", "structure": "HH/HL",
+                                    "entry_dist_atr": 4.2},
+                         auto_outcome="NO-FILL", evaluated_at=utcnow())
+    db.add(rec)
+    db.commit()
+    after = {b["label"]: b for b in fill_rate_by_distance(db)}
+    far = after[">3 ATR"]
+    assert far["n"] == base[">3 ATR"]["n"] + 1
+    assert far["no_fill"] == base[">3 ATR"]["no_fill"] + 1
+    assert far["fill_pct"] is not None          # counted, not guessed
+    db.delete(db.get(DecisionRecord, rec.id))
+    db.commit()
+    db.close()
+
+
+def test_invalidation_level_is_derived_not_invented():
+    """v3.21: 'when does this setup die before filling?' comes from the
+    stop level already computed — no new parameter, and display only."""
+    from app.services.desk import invalidation_level
+
+    buy = invalidation_level({"decision": "BUY", "sl": 100.0, "tf": "1h"})
+    assert buy["level"] == 100.0 and buy["side"] == "below"
+    assert "CLOSES below" in buy["note"] and "dead, not waiting" in buy["note"]
+    sell = invalidation_level({"decision": "SELL", "sl": 200.0, "tf": "4h"})
+    assert sell["side"] == "above"
+    assert invalidation_level({"decision": "WAIT"}) is None

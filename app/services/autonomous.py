@@ -71,6 +71,12 @@ def autonomous_candidate(ds: dict) -> dict:
                  or (direction == "SELL" and bias == "bullish")):
         return {**base, "decision": "WAIT", "reasons": ["BIAS_CONFLICT"],
                 "note": f"structure says {direction} but validated bias is {bias}"}
+    # v3.21: record how far the entry sat from price WHEN THE DECISION WAS
+    # MADE. Without this stored number, "is 6 ATR too far?" can only ever be
+    # answered by opinion — with it, the threshold is chosen from evidence.
+    last_close = m.get("last_close")
+    entry_dist_atr = (round(abs(last_close - entry) / atr, 2)
+                      if last_close is not None and atr else None)
     risk = abs(entry - sl)
     rr1 = round(abs(tp1 - entry) / risk, 2) if risk > 0 else None
     if not rr1 or rr1 < MIN_RR:
@@ -83,6 +89,7 @@ def autonomous_candidate(ds: dict) -> dict:
         "rr1": rr1,
         "rr2": round(abs(tp2 - entry) / risk, 2) if risk > 0 else None,
         "score": m.get("tradeability"),
+        "entry_dist_atr": entry_dist_atr,
         "structure": structure, "atr": atr,
         "vwap_dist_atr": m.get("vwap_dist_atr"),
         "news": ds["news"]["risk"],

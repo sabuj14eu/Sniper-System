@@ -256,6 +256,62 @@ def validity(c: dict, *, news: str | None = None, bias: str | None = None,
     return {"verdict": verdict, "checks": checks, "warnings": warnings}
 
 
+DIST_BUCKETS = [(0.0, 0.5, "≤0.5 ATR"), (0.5, 1.0, "0.5-1"), (1.0, 1.5, "1-1.5"),
+                (1.5, 3.0, "1.5-3"), (3.0, 999.0, ">3 ATR")]
+
+
+def fill_rate_by_distance(db: Session) -> list[dict]:
+    """Does a distant limit actually fill, and does it pay? (v3.21)
+
+    An advisor proposed hard-blocking entries beyond 1.5 ATR. The threshold
+    may well be right — but adopting an unmeasured number is exactly what
+    "measure before changing" forbids, and suppressing far candidates would
+    destroy the only data that could ever prove it. So the platform records
+    the distance on every candidate and reports, per bucket: how many were
+    generated, how many actually FILLED, and what they paid in R.
+
+    Until the sample exists this returns honest zeros — never a fake curve.
+    """
+    from app.models.trading import DecisionRecord
+    from app.services.stats import sample_verdict
+
+    rows = (db.query(DecisionRecord)
+            .filter(DecisionRecord.evaluated_at.isnot(None)).all())
+    out = []
+    for lo, hi, label in DIST_BUCKETS:
+        got = [r for r in rows
+               if (r.auto_call or {}).get("entry_dist_atr") is not None
+               and lo <= r.auto_call["entry_dist_atr"] < hi]
+        scored = [r for r in got if r.auto_r is not None]
+        filled = [r for r in got if r.auto_outcome in ("TP1", "SL", "TIMEOUT")]
+        rs = [r.auto_r for r in scored]
+        out.append({
+            "label": label, "n": len(got), "filled": len(filled),
+            "fill_pct": round(len(filled) / len(got) * 100, 1) if got else None,
+            "no_fill": sum(1 for r in got if r.auto_outcome == "NO-FILL"),
+            "expectancy": round(sum(rs) / len(rs), 2) if rs else None,
+            "verdict": sample_verdict(len(got))})
+    return out
+
+
+def invalidation_level(c: dict) -> dict | None:
+    """When does this setup DIE before it ever fills? (v3.21)
+
+    A structural pullback is justified by the swing that defines it. If
+    price closes beyond the stop level on this lane's timeframe before the
+    limit is reached, that swing is gone and the reason for the trade with
+    it. Derived from the levels already computed — no new parameter, no
+    guessed buffer. Display only: the platform cancels nothing."""
+    if not c or c.get("decision") not in ("BUY", "SELL") or not c.get("sl"):
+        return None
+    side = "below" if c["decision"] == "BUY" else "above"
+    return {"level": c["sl"], "side": side,
+            "note": (f"if a {c.get('tf', '15m')} candle CLOSES {side} "
+                     f"{c['sl']} before the limit fills, the swing that "
+                     "justified this setup is broken — the plan is dead, "
+                     "not waiting")}
+
+
 def swing_candidate(db: Session, symbol: str) -> dict:
     """Backwards-compatible alias for the 4h horizon."""
     return tf_candidate(db, symbol, SWING_TF, SWING_LOOKBACK, SWING_VERSION)
@@ -286,6 +342,7 @@ def desk_view(db: Session, symbol: str, user_id: int | None = None) -> dict:
         hist = (setup_class_history(db, cand.get("structure"), cand["decision"])
                 if cand.get("decision") in ("BUY", "SELL") else None)
         return {"label": label, "about": about, "c": cand, "history": hist,
+                "invalidation": invalidation_level(cand),
                 "validity": validity(cand, news=news, bias=bias, history=hist)}
 
     intraday["freshness"] = ds["freshness"]["candles"]["state"]
