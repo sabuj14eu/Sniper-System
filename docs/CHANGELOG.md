@@ -1,5 +1,21 @@
 # Changelog
 
+## 3.14 — Futures rolls keep one macro row; NO SOURCE ≠ STALE
+
+The brain now serves DXY from the broker's DATED contract (DXY_U6). That
+name changes at every roll (U6 -> Z6 -> H7), which would have silently
+created a new bias row each quarter and left the macro panel dark again.
+- `canonical_symbol` strips a trailing CME month+year suffix
+  (`_[FGHJKMNQUVXZ]\d{1,2}`) before alias lookup: DXY_U6, DXY_Z6 and
+  DXY_H7 all land on DXY; US30_U6 -> US30, USOIL_Z6 -> OIL. Symbols that
+  merely contain an underscore are untouched.
+- Macro panel now distinguishes **STALE** (a source exists but has not
+  recomputed inside the window) from **NO SOURCE** (nothing observes this
+  instrument yet) — US10Y/VIX are a missing feed, not a display fault, and
+  neither is ever replaced by a guess.
+197 tests passing (1 new). No schema change.
+
+
 ## 3.13 — Macro ticker aliases (DXY / US10Y / VIX / OIL)
 
 The macro panel reads exactly DXY, US10Y, OIL and VIX. A bias pushed under

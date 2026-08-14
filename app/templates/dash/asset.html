@@ -138,9 +138,10 @@
       <span class="font-medium">{{ sym }}</span>
       {% if m %}{{ badge(m.trend|upper, 'green' if m.trend=='bullish' else 'red' if m.trend=='bearish' else 'slate') }}
       {% elif macro_stale.get(sym) %}{{ badge('STALE ' ~ (macro_stale[sym] / 24) | round | int ~ 'd', 'yellow') }}
-      {% else %}<span class="text-slate-600 text-xs">no data</span>{% endif %}
+      {% else %}<span class="text-slate-600 text-xs" title="nothing in the system observes this instrument yet — not a display fault, a missing source. Never substituted or guessed.">NO SOURCE</span>{% endif %}
     </div>
     {% endfor %}
+    <div class="text-[10px] text-slate-600 mt-2">STALE = a source exists but has not re-computed inside the freshness window · NO SOURCE = no feed observes it yet. Neither is ever replaced by a guess.</div>
   </div>
 
   <!-- Your open positions on this symbol -->

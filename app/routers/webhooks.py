@@ -40,9 +40,18 @@ SYMBOL_ALIASES = {
 }
 
 
+# Dated futures contracts roll: DXY_U6 becomes DXY_Z6 in December. Without
+# this the macro row silently moves to a new symbol at every roll and the
+# panel goes dark again (v3.14). Month codes are the CME set.
+_FUTURES_SUFFIX = __import__("re").compile(r"_([FGHJKMNQUVXZ])(\d{1,2})$")
+
+
 def canonical_symbol(symbol: str) -> str:
     s = symbol.upper().split(":")[-1]
-    return SYMBOL_ALIASES.get(s, s)
+    if s in SYMBOL_ALIASES:
+        return SYMBOL_ALIASES[s]
+    base = _FUTURES_SUFFIX.sub("", s)          # DXY_U6 -> DXY, US30_Z6 -> US30
+    return SYMBOL_ALIASES.get(base, base)
 
 
 def normalize_system(system: str) -> str:

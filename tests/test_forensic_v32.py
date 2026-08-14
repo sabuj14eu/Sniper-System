@@ -351,3 +351,32 @@ def test_macro_ticker_aliases_land_on_the_panel_symbols(client):
     db.query(MarketBias).filter(MarketBias.symbol.in_(["US10Y", "VIX"])).delete()
     db.commit()
     db.close()
+
+
+def test_futures_contract_roll_keeps_one_macro_row(client):
+    """v3.14: DXY_U6 rolls to DXY_Z6. Both must land on DXY — otherwise
+    the macro panel goes dark at every contract roll, silently."""
+    from app.database import SessionLocal
+    from app.models.trading import MarketBias
+    from app.routers.webhooks import canonical_symbol
+
+    for raw, want in (("DXY_U6", "DXY"), ("DXY_Z6", "DXY"), ("DXY_H7", "DXY"),
+                      ("US30_U6", "US30"), ("USOIL_Z6", "OIL"),
+                      ("XAUUSD_M6", "GOLD"), ("DXY", "DXY")):
+        assert canonical_symbol(raw) == want, raw
+    # Real symbols that merely contain an underscore are untouched.
+    assert canonical_symbol("SOME_PAIR") == "SOME_PAIR"
+
+    db = SessionLocal()
+    db.query(MarketBias).filter_by(symbol="DXY").delete()
+    db.commit()
+    for name, strength in (("DXY_U6", 60), ("DXY_Z6", 65)):     # the roll
+        client.post("/webhooks/brain/bias", headers=H, json=[
+            {"symbol": name, "trend": "bullish", "trend_strength": strength,
+             "source": "market_engine"}])
+    rows = db.query(MarketBias).filter(MarketBias.symbol.like("DXY%")).all()
+    assert [r.symbol for r in rows] == ["DXY"]        # ONE row, not three
+    assert rows[0].trend_strength == 65               # newest wins
+    db.query(MarketBias).filter_by(symbol="DXY").delete()
+    db.commit()
+    db.close()
