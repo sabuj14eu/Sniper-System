@@ -98,3 +98,40 @@ def test_trading_page_one_card_two_arms(admin_client, client):
         db.query(Signal).filter_by(signal_id=sid).delete()
     db.commit()
     db.close()
+
+
+def test_asset_page_merges_legacy_arms_into_one_row(admin_client, client):
+    """v3.12: the asset table header promises 'two arms ... shown as one
+    row'. pair_signals only joined on pine_signal_id, so pre-field rows
+    split in two. The canonical grouping merges them by the deterministic
+    fallback join, and marks HOW they were joined."""
+    from app.database import SessionLocal
+    from app.models.trading import Signal
+    from app.models.user import utcnow
+
+    db = SessionLocal()
+    for sid in ("LEG-18", "LEG-7"):
+        db.query(Signal).filter_by(signal_id=sid).delete()
+    base = utcnow() - timedelta(minutes=40)
+    # Same Pine signal, no pine_signal_id (legacy), arms 2 minutes apart.
+    db.add(Signal(signal_id="LEG-18", system="v18", symbol="LEGACYSYM",
+                  tf="15m", direction="BUY", entry=4371.59, sl=4356.01,
+                  tp1=4388.58, grade="A", status="approved",
+                  created_at=base, raw_payload={}))
+    db.add(Signal(signal_id="LEG-7", system="v7", symbol="LEGACYSYM",
+                  tf="15m", direction="BUY", entry=4371.59, sl=4356.01,
+                  tp1=4388.58, grade="A", status="rejected",
+                  created_at=base - timedelta(minutes=2), raw_payload={}))
+    db.commit()
+
+    page = admin_client.get("/asset/LEGACYSYM")
+    assert page.status_code == 200
+    # ONE row: both arm verdicts appear, and the join method is disclosed.
+    assert page.text.count("4371.59") == 1
+    assert "FALLBACK_ID" in page.text
+    assert "⚡" in page.text                     # the arms disagreed
+
+    for sid in ("LEG-18", "LEG-7"):
+        db.query(Signal).filter_by(signal_id=sid).delete()
+    db.commit()
+    db.close()

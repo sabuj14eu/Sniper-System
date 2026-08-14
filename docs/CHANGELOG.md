@@ -1,5 +1,22 @@
 # Changelog
 
+## 3.12 — Asset page: legacy arms merge like everywhere else
+
+Live finding on /asset/GOLD: the table header says "🧠 BSv18 + 🤖 BSv7 are
+two arms of one Pine signal, shown as one row", yet 08-11 15:47 (v18
+approved 6/6) and 08-11 15:45 (v7 rejected) sat in two rows with identical
+entry/SL/TP. Cause: the page still used `pair_signals`, which joins ONLY
+on pine_signal_id — every row predating that field became "solo".
+- /asset now uses the canonical `group_signals` (pine_signal_id first,
+  else the deterministic symbol+direction+entry 30-min window join) — the
+  same dedup as /trading, /funnel and /grades.
+- The join method is disclosed per row: `~` marks a FALLBACK_ID merge and
+  `⚡` marks arms that disagreed; the tooltip names the key used.
+- Representative row falls back through canonical → v18 → v7, so an
+  opportunity made only of third-source rows cannot blank the row.
+195 tests passing (1 new). No schema change.
+
+
 ## 3.11 — Ingest the market engine's fields (trend_strength, council_as_of, source)
 
 The brain now recomputes trend from closed-bar UTC candles and ships

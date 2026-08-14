@@ -238,13 +238,24 @@ def asset(symbol: str, request: Request, db: Session = Depends(get_db), user: Us
         if st:
             macro_stale[b.symbol] = st
     # Two lanes, one Pine signal: BSv18 (analysis arm) + BSv7 (mechanical
-    # arm) are intentionally paired posts, joined on payload pine_signal_id.
-    from app.services.fingerprint import fingerprint, pair_signals
+    # arm) are intentionally paired posts. v3.12: use the CANONICAL grouping
+    # (pine_signal_id, else the deterministic symbol+direction+entry window
+    # join) — pair_signals only joined on pine_signal_id, so legacy rows
+    # predating that field split into two while the table header promised
+    # one row. Same dedup as /trading, /funnel and /grades.
+    from app.services.fingerprint import fingerprint
+    from app.services.opportunity import group_signals
+
+    pairs = [{"pine_id": o["pine_id"], "id_kind": o["id_kind"], "rep": o["canonical"],
+              "v18": o["lanes"].get("v18"), "v7": o["lanes"].get("v7"),
+              "other": [s for k, s in o["lanes"].items() if k not in ("v18", "v7")],
+              "disagreement": o["disagreement"], "members": o["members"]}
+             for o in group_signals(signals)]
 
     return _page(request, "asset", user, "radar", symbol=symbol, bias=bias,
                  bias_raw=bias_raw, bias_stale_h=bias_stale_h,
                  regime=regime_of(bias) if not bias_stale_h else "STALE",
-                 signals=signals, pairs=pair_signals(signals), fp=fingerprint,
+                 signals=signals, pairs=pairs, fp=fingerprint,
                  latest=latest, open_trades=open_trades, news=news,
                  macro=macro, macro_stale=macro_stale, session=current_session(),
                  win_rate=round(wins / len(decided) * 100) if decided else None, decided=len(decided))
