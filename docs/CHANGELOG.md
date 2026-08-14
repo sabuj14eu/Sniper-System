@@ -1,5 +1,31 @@
 # Changelog
 
+## 3.19 — 🎛️ Trade Desk: ask any asset for its levels, plus a SWING lane
+
+User request: the Bot's levels only appear on scheduled pages and are easy
+to miss — "let me pick an asset any time and tell me the nearest entry,
+SL, TP, and also a swing trade".
+- **New page /desk**: choose ANY tracked symbol (not just the 8-asset core
+  universe — OIL and XRPUSD have signals too) and see three horizons side
+  by side: 🟦 the validated PRODUCTION plan (the only executable levels),
+  🟩 the intraday paper candidate (15m, auto-v1) and 🟪 the new SWING paper
+  candidate (4h, swing-v1).
+- **swing-v1** (services/desk.py) is auto-v1's arithmetic on the 4h
+  series, not a new strategy: HH/HL -> BUY LIMIT at the 40-bar structural
+  low, SL exactly 1 ATR beyond, TP at the opposite structural level;
+  MIXED structure, stale bars, thin history (<60 closed bars) or R:R < 1
+  all return WAIT with explicit reason codes. Closed bars only.
+- **"How near is it?"** — every entry carries its distance in ATR, so the
+  answer means the same on GOLD and EURUSD: AT ZONE (<=0.25 ATR) / NEAR
+  (<=1) / APPROACHING (<=3) / FAR. This is the part that answers "I keep
+  missing them".
+- The desk composes the SAME DecisionSnapshot the other pages read, so it
+  can never be a second opinion about one instant. Both Bot lanes stay
+  PAPER: no gate, no order, no READY — the production plan is separate and
+  labelled as the only executable one.
+207 tests passing (5 new). No schema change.
+
+
 ## 3.18 — Say the time in both clocks, and stamp frozen text
 
 The v3.17 clock panel cleared the server: host 15:05:28 UTC, Google

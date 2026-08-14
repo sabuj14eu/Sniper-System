@@ -771,3 +771,25 @@ def auto_setup_history(db: Session) -> dict:
         h["scored"] = scored
         h["verdict"] = sample_verdict(scored)
     return hist
+
+
+@router.get("/desk")
+def trade_desk(request: Request, symbol: str = "", db: Session = Depends(get_db),
+               user: User = Depends(current_user)):
+    """🎛️ Trade Desk (v3.19) — pick ANY tracked asset and get its nearest
+    levels on demand: the validated production plan, the intraday paper
+    candidate and the swing paper candidate, each with how far price sits
+    from the entry. Research/command page: nothing here executes, and the
+    paper lanes are never production plans."""
+    from app.services.desk import desk_view, tracked_symbols
+
+    symbols = tracked_symbols(db)
+    if symbol:
+        symbol = symbol.upper()
+    if symbol not in symbols:
+        symbol = "GOLD" if "GOLD" in symbols else (symbols[0] if symbols else "")
+    view = desk_view(db, symbol, user_id=user.id) if symbol else None
+    return templates.TemplateResponse(request, "dash/desk.html", {
+        "user": user, "active": "desk", "symbols": symbols,
+        "symbol": symbol, "v": view, "now": utcnow(),
+    })

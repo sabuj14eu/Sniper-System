@@ -1,0 +1,101 @@
+{% extends "dash/_base.html" %}
+{% from "_macros.html" import badge %}
+{% block content %}
+{# 🎛️ TRADE DESK (v3.19) — ask ANY asset for its levels on demand. The
+   production plan is the only validated one; the Bot lanes are PAPER
+   research on both horizons. Nothing here executes. #}
+<h1 class="text-2xl font-bold text-white mb-1">🎛️ Trade Desk — ask any asset</h1>
+<p class="text-sm text-slate-500 mb-4">Pick a market and see its nearest levels right now:
+  the <b>validated production plan</b> (the only executable one), the <b>intraday paper candidate</b>
+  (15m, auto-v1 — the same one /three-lane shows) and the <b>swing paper candidate</b> (4h, swing-v1).
+  Each says how far price is from the entry. You place every order in MT5 — nothing here ever will.</p>
+
+<form method="get" action="/desk" class="flex flex-wrap items-center gap-2 mb-5">
+  <label class="text-sm text-slate-400">Asset</label>
+  <select name="symbol" onchange="this.form.submit()"
+          class="bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-white">
+    {% for s in symbols %}<option value="{{ s }}" {{ 'selected' if s == symbol }}>{{ s }}</option>{% endfor %}
+  </select>
+  <button class="bg-slate-800 hover:bg-slate-700 text-white rounded-lg px-3 py-2 text-sm">Show levels</button>
+  <span class="text-xs text-slate-600">{{ symbols | length }} tracked markets · {{ now.strftime('%H:%M') }} UTC</span>
+</form>
+
+{% if not v %}
+<div class="bg-slate-900 border border-dashed border-slate-700 rounded-xl p-6 text-sm text-slate-500">
+  No candle data stored yet — the desk never invents levels.</div>
+{% else %}
+
+<div class="bg-slate-900 border border-slate-800 rounded-xl p-4 mb-4 flex flex-wrap gap-x-6 gap-y-1 text-sm">
+  <span><b class="text-white text-lg">{{ v.symbol }}</b></span>
+  <span class="text-slate-400">last <b class="font-mono text-white">{{ v.last_close | px(v.symbol) if v.last_close else '—' }}</b></span>
+  <span class="text-slate-400">ATR <span class="font-mono">{{ v.atr | round(5) if v.atr else '—' }}</span></span>
+  <span class="text-slate-400">candles <b class="{{ 'text-emerald-400' if v.freshness.candles == 'LIVE' else 'text-amber-400' }}">{{ v.freshness.candles }}</b></span>
+  <span class="text-slate-400">news <b>{{ v.news }}</b></span>
+  <span class="text-slate-400">bias <b>{{ v.freshness.bias }}</b></span>
+  <span class="text-[10px] text-slate-600 font-mono">snapshot {{ v.fingerprint[:8] }}</span>
+</div>
+
+{% macro levels_card(title, subtitle, c, colour, executable) %}
+<div class="bg-slate-900 border {{ colour }} rounded-xl p-4">
+  <div class="flex items-center justify-between mb-1">
+    <h3 class="font-semibold text-white">{{ title }}</h3>
+    <span class="text-xs {{ 'bg-emerald-900/60 text-emerald-300' if executable else 'bg-sky-900/60 text-sky-300' }} rounded px-2 py-0.5">
+      {{ 'PRODUCTION' if executable else 'PAPER — research' }}</span>
+  </div>
+  <div class="text-xs text-slate-500 mb-2">{{ subtitle }}</div>
+  {% if c and c.get('entry') %}
+  <div class="text-lg font-bold {{ 'text-emerald-400' if 'BUY' in (c.get('order_type') or c.get('decision') or '') else 'text-rose-400' }}">
+    {{ c.get('order_type') or c.get('decision') }}</div>
+  <table class="data w-full mt-1">
+    <tr><td class="text-slate-500">Entry</td><td class="font-mono text-white text-right">{{ c.entry | px(v.symbol) }}</td></tr>
+    <tr><td class="text-slate-500">Stop loss</td><td class="font-mono text-rose-400 text-right">{{ c.sl | px(v.symbol) }}</td></tr>
+    <tr><td class="text-slate-500">Take profit 1</td><td class="font-mono text-emerald-400 text-right">{{ c.tp1 | px(v.symbol) }}</td></tr>
+    {% if c.get('tp2') %}<tr><td class="text-slate-500">Take profit 2</td><td class="font-mono text-emerald-500 text-right">{{ c.tp2 | px(v.symbol) }}</td></tr>{% endif %}
+    {% if c.get('rr1') %}<tr><td class="text-slate-500">R:R</td><td class="text-right">1:{{ c.rr1 }}</td></tr>{% endif %}
+    {% if c.get('grade') %}<tr><td class="text-slate-500">Grade</td><td class="text-right">{{ c.grade }}</td></tr>{% endif %}
+  </table>
+  {% if c.get('distance') %}
+  <div class="mt-2 text-xs">
+    <span class="font-semibold {{ 'text-emerald-400' if c.distance.state == 'AT ZONE' else 'text-sky-300' if c.distance.state == 'NEAR' else 'text-slate-400' }}">
+      {{ c.distance.state }}</span>
+    {% if c.distance.atr_away is not none %}<span class="text-slate-500">· {{ c.distance.atr_away }} ATR away ({{ c.distance.pct_away }}%)</span>{% endif %}
+    <div class="text-slate-600">{{ c.distance.note }}</div>
+  </div>
+  {% endif %}
+  {% if c.get('why') %}<div class="text-xs text-slate-600 mt-2">{{ c.why }}</div>{% endif %}
+  {% if c.get('reason') %}<div class="text-xs text-slate-600 mt-2">{{ c.reason }}</div>{% endif %}
+  {% if c.get('lifecycle') %}<div class="text-xs text-slate-500 mt-1">{{ c.lifecycle }}</div>{% endif %}
+  {% else %}
+  <div class="text-sm text-amber-400 font-semibold">WAIT</div>
+  <div class="text-xs text-slate-500 mt-1">
+    {% if c and c.get('reasons') %}blocked by: {{ c.reasons | join(' · ') }}
+    {% elif c and c.get('reason') %}{{ c.reason }}
+    {% elif c and c.get('status') %}{{ c.status }}
+    {% else %}no levels{% endif %}</div>
+  {% if c and c.get('note') %}<div class="text-xs text-slate-600 mt-1">{{ c.note }}</div>{% endif %}
+  <div class="text-xs text-slate-600 mt-2">No entry is shown because none is justified — levels are never manufactured to fill this box.</div>
+  {% endif %}
+</div>
+{% endmacro %}
+
+<div class="grid lg:grid-cols-3 gap-4 mb-4">
+  {{ levels_card('🟦 Production plan', 'planner.build_plan — confirmed brain signal only, the ONLY executable levels',
+                 v.plan, 'border-emerald-700/50', true) }}
+  {{ levels_card('🟩 Intraday (15m)', 'auto-v1 · structure pullback · paper research, never a production order',
+                 v.intraday, 'border-sky-700/40', false) }}
+  {{ levels_card('🟪 Swing (4h)', 'swing-v1 · same rules, slower horizon · paper research, never a production order',
+                 v.swing, 'border-purple-700/40', false) }}
+</div>
+
+<div class="bg-slate-900 border border-slate-800 rounded-xl p-4 text-xs text-slate-500">
+  <b class="text-slate-300">How to read this desk.</b>
+  The 🟦 production plan is the only validated, executable one — it exists only when a confirmed brain
+  signal survived every gate. 🟩 and 🟪 are the Autonomous Bot's own discoveries on two horizons: they use
+  identical disclosed rules ({{ 'structure pullback, SL 1 ATR beyond the level, TP at the opposite structural level' }}),
+  they are PAPER, and their record is measured in the <a href="/three-lane" class="text-brand">three-lane evidence page</a>
+  before any of them deserves your money. Distance is measured in ATR so it means the same thing on GOLD and on EURUSD:
+  <b>AT ZONE</b> ≤0.25 ATR · <b>NEAR</b> ≤1 ATR · <b>APPROACHING</b> ≤3 ATR · <b>FAR</b> beyond that.
+  Stale candles produce no levels at all (Freshness Law), and nothing on this page places, modifies or closes an order.
+</div>
+{% endif %}
+{% endblock %}
