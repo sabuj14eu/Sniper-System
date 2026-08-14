@@ -22,7 +22,7 @@ from app.models.trading import Candle, EconomicEvent, Trade
 from app.models.user import User, utcnow
 from app.routers.scanner_page import CORE_UNIVERSE
 from app.routers.session_center import SESSION_WINDOWS, build_session_view
-from app.services.market_time import aware, closed_only, current_session, session_of
+from app.services.market_time import aware, closed_only, current_session, market_status, session_of
 from app.services.stats import fmt_edge, sample_verdict, trade_stats
 from app.templating import templates
 
@@ -799,6 +799,8 @@ def trade_desk(request: Request, symbol: str = "", db: Session = Depends(get_db)
         "phase1": phase1_coverage(db),
         "brief": latest_brief(db, symbol) if symbol else None,
         "memory": memory_stats(db),
+        "mkt": market_status(symbol) if symbol else None,
+        "open_symbols": [s for s in symbols if market_status(s)["open"]],
     })
 
 

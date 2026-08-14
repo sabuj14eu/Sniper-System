@@ -1,5 +1,36 @@
 # Changelog
 
+## 4.3 — 🕐 The desk understands the weekend + a server-anchored clock on every page
+
+User decision: "weekend only show btc, eth, xrp … put digital clock on
+every page, this time is big problem for us." No schema change — no
+migration needed.
+- **BUG FIX: XRPUSD was not in the 24/7 set.** Weekend freshness for XRP
+  was measured against Friday 22:00 UTC, so a stalled XRP feed could never
+  go STALE on a weekend (Freshness Law violation). New `trades_weekend()`
+  matches crypto by prefix (BTC/ETH/XRP/SOL/DOGE/ADA/LTC/BNB/DOT), so
+  XRPUSD/BTCUSD/ETHUSD variants are all measured against NOW, always.
+- **`market_time.market_status(symbol)`** — is this market able to FILL an
+  order right now? Crypto: 24/7. Everything else: the approximate global
+  week, Fri 22:00 UTC → Sun 22:00 UTC, disclosed as broker-dependent.
+- **Trade Desk weekend truth**: an OPEN/CLOSED badge on the asset header,
+  and when closed a banner with the reopen countdown, the warning that a
+  pending order cannot fill before reopen (and that weekend news can gap
+  price past an entry or stop), plus links to what IS tradeable now —
+  the 24/7 symbols, exactly as the user asked.
+- **Digital market clock on every dashboard page** (shared base template):
+  UTC seconds, local time, current session, weekend notice ("FX · metals ·
+  indices CLOSED — crypto only"). Anchored to the SERVER's clock at render
+  time and only ticked forward by the browser, so a wrong device clock
+  cannot shift market time; a skew above 2 minutes is called out
+  ("your device clock differs from the server by Xm") instead of hidden.
+- Weekend briefs: `maybe_refresh` now writes the DAILY brief for 24/7
+  symbols on weekends (previously the weekend produced nothing); closed
+  markets still get no weekend brief — a brief on a market that cannot
+  fill an order is an invitation to a mistake.
+259 tests passing (7 new).
+
+
 ## 4.2 — 📦 MARKET-STATE MEMORY + the TEMPLATE brief (AI-optional by design)
 
 Two user decisions, one release. Architecture unchanged: no AI decision

@@ -548,14 +548,22 @@ def maybe_refresh(db: Session) -> int:
     unrelated reports. Failures stay inside this layer."""
     from app.routers.scanner_page import CORE_UNIVERSE
 
+    from app.services.market_time import trades_weekend
+
     now = utcnow()
     sess = current_session(now)
-    kind = {"ASIA": "DAILY", "LONDON": "LONDON", "NEW YORK": "NEWYORK"}.get(sess)
+    # v4.3: the weekend is not a dead day for crypto — 24/7 symbols get
+    # their DAILY brief; closed markets get nothing (a brief on a market
+    # that cannot fill an order would only invite weekend mistakes).
+    kind = {"ASIA": "DAILY", "LONDON": "LONDON", "NEW YORK": "NEWYORK",
+            "WEEKEND": "DAILY"}.get(sess)
     if kind is None:
         return 0
+    universe = ([s for s in CORE_UNIVERSE if trades_weekend(s)]
+                if sess == "WEEKEND" else CORE_UNIVERSE)
     day0 = now.replace(hour=0, minute=0, second=0, microsecond=0)
     made = 0
-    for symbol in CORE_UNIVERSE:
+    for symbol in universe:
         exists = (db.query(MarketBrief.id)
                   .filter(MarketBrief.symbol == symbol,
                           MarketBrief.kind == kind,

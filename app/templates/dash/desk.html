@@ -26,8 +26,27 @@
   No candle data stored yet — the desk never invents levels.</div>
 {% else %}
 
+{# v4.3 — the desk states out loud whether this market can actually FILL an
+   order right now. Weekend: FX/metals/indices closed, crypto stays open. #}
+{% if mkt and not mkt.open %}
+<div class="bg-amber-500/10 border border-amber-600/40 rounded-xl p-3 mb-4 text-sm">
+  <b class="text-amber-300">🌙 {{ v.symbol }} MARKET CLOSED</b>
+  <span class="text-slate-400">— {{ mkt.why }}.</span>
+  <span class="text-slate-300">Reopens in <b class="font-mono">{{ mkt.reopens_in }}</b>
+    (Sun 22:00 UTC).</span>
+  <div class="text-xs text-slate-500 mt-1">The levels below are the last data the market printed
+    (fresh on the <b>market clock</b>, not the wall clock). A pending order on this asset cannot fill
+    before reopen — news over the weekend can gap price straight past an entry or a stop.
+    {% if open_symbols %}Trading now (24/7):
+    {% for s in open_symbols %}<a class="text-brand font-semibold" href="/desk?symbol={{ s }}">{{ s }}</a>{{ ' · ' if not loop.last }}{% endfor %}{% endif %}
+  </div>
+</div>
+{% endif %}
+
 <div class="bg-slate-900 border border-slate-800 rounded-xl p-4 mb-4 flex flex-wrap gap-x-6 gap-y-1 text-sm">
-  <span><b class="text-white text-lg">{{ v.symbol }}</b></span>
+  <span><b class="text-white text-lg">{{ v.symbol }}</b>
+    {% if mkt %}<span class="text-[10px] align-middle rounded px-1.5 py-0.5 {{ 'bg-emerald-900/60 text-emerald-300' if mkt.open else 'bg-amber-900/60 text-amber-300' }}">
+      {{ 'OPEN · ' + mkt.kind if mkt.open else 'CLOSED' }}</span>{% endif %}</span>
   <span class="text-slate-400">last <b class="font-mono text-white">{{ v.last_close | px(v.symbol) if v.last_close else '—' }}</b></span>
   <span class="text-slate-400">ATR(15m) <span class="font-mono">{{ v.atr | round(5) if v.atr else '—' }}</span>
     <span class="text-[10px] text-slate-600">— each lane below uses ITS OWN timeframe's ATR</span></span>

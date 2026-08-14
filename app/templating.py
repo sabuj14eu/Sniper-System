@@ -82,3 +82,20 @@ templates.env.globals["utcnow"] = _utcnow
 from app.services.precision import px as fmt_px  # noqa: E402
 
 templates.env.filters["px"] = fmt_px
+
+
+def _server_now_ms() -> int:
+    """Epoch ms at render time — the anchor for the on-page digital clock.
+    The clock ticks client-side but counts from THIS server instant, so a
+    wrong device clock cannot shift the displayed market time (v4.3; the
+    'app late 1h44min' lesson)."""
+    import time as _time
+
+    return int(_time.time() * 1000)
+
+
+templates.env.globals["server_now_ms"] = _server_now_ms
+
+import os as _os  # noqa: E402
+
+templates.env.globals["session_shift_h"] = int(_os.environ.get("BB_SESSION_SHIFT_HOURS", "0"))

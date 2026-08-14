@@ -97,6 +97,56 @@
   </nav>
 </aside>
 <main class="flex-1 min-w-0 p-4 md:p-8">
+{# v4.3 MARKET CLOCK — on every page, anchored to the SERVER's clock at
+   render time. The browser only ticks it forward, so a wrong device clock
+   cannot shift market time; a big skew is called out instead of hidden. #}
+<div id="bb-clock" data-server-ms="{{ server_now_ms() }}" data-shift="{{ session_shift_h }}"
+     class="flex flex-wrap items-center gap-x-4 gap-y-1 mb-4 px-3 py-2 bg-slate-900 border border-slate-800 rounded-xl text-sm">
+  <span class="font-mono text-lg text-white tracking-wider" id="bb-clock-utc">--:--:--</span>
+  <span class="text-[10px] text-slate-500 -ml-3">UTC</span>
+  <span class="font-mono text-slate-300" id="bb-clock-local">--:--</span>
+  <span class="text-[10px] text-slate-500 -ml-3">local</span>
+  <span id="bb-clock-session" class="text-xs font-semibold text-sky-400"></span>
+  <span id="bb-clock-note" class="text-[11px] text-slate-500"></span>
+  <span id="bb-clock-skew" class="hidden text-[11px] text-amber-400"></span>
+</div>
+<script>
+(function () {
+  var el = document.getElementById('bb-clock');
+  var serverMs = parseInt(el.dataset.serverMs, 10);
+  var shift = parseInt(el.dataset.shift, 10) || 0;
+  var offset = serverMs - Date.now();   // trust the server, not the device
+  var skewEl = document.getElementById('bb-clock-skew');
+  if (Math.abs(offset) > 120000) {
+    skewEl.textContent = '⚠ your device clock differs from the server by '
+      + Math.round(Math.abs(offset) / 60000) + 'm — times shown here follow the server';
+    skewEl.classList.remove('hidden');
+  }
+  function pad(n) { return (n < 10 ? '0' : '') + n; }
+  function sessionOf(d) {          // mirrors services/market_time.py SESSIONS
+    var wd = d.getUTCDay();        // Sun=0 … Sat=6
+    if (wd === 0 || wd === 6) return ['WEEKEND', '🌙 FX · metals · indices CLOSED — crypto only'];
+    var h = ((d.getUTCHours() - shift) % 24 + 24) % 24;
+    if (h < 7) return ['ASIA', ''];
+    if (h < 13) return ['LONDON', ''];
+    if (h < 21) return ['NEW YORK', ''];
+    return ['ASIA', ''];
+  }
+  function tick() {
+    var d = new Date(Date.now() + offset);
+    document.getElementById('bb-clock-utc').textContent =
+      pad(d.getUTCHours()) + ':' + pad(d.getUTCMinutes()) + ':' + pad(d.getUTCSeconds());
+    document.getElementById('bb-clock-local').textContent =
+      pad(d.getHours()) + ':' + pad(d.getMinutes());
+    var s = sessionOf(d);
+    document.getElementById('bb-clock-session').textContent =
+      (s[0] === 'WEEKEND' ? '' : '● ') + s[0] + ' session';
+    document.getElementById('bb-clock-note').textContent = s[1];
+  }
+  tick();
+  setInterval(tick, 1000);
+})();
+</script>
   {% block content %}{% endblock %}
 </main>
 </body>
