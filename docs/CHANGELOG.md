@@ -1,5 +1,19 @@
 # Changelog
 
+## 3.24 — V7 Self-Dependence master plan (docs only, locked)
+
+User decision: the 1-2 months of deterministic evidence this platform
+collects will make v7 self-dependent WITHIN HARD RULES — not "AI decides
+everything", never an LLM in the decision path. The full plan is now a
+repo document so every future session inherits it verbatim:
+**docs/V7_SELF_DEPENDENCE_PLAN.md** (architecture: sensor / memory /
+learning / guardian / decision-maker; the dataset field checklist with
+today's gaps marked; Phases 1-5 with hard exit gates; standing rules;
+platform-vs-bot-box division; tooling policy — no new dependencies before
+Phase 3, then scikit-learn inside the Model Lab only). CLAUDE.md carries a
+binding pointer. No code changed; 216 tests passing.
+
+
 ## 3.23 — Make the desk hand-checkable (audit response)
 
 An auditor recomputed the BTC card and reported two "mismatches". Both

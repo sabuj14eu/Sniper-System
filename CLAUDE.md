@@ -63,6 +63,18 @@ STALE DATA MUST NEVER BECOME A VALID POSITIVE SIGNAL.
   direction. Every displayed number needs: source → timestamp → freshness
   → authority → meaning → expiry.
 
+## V7 SELF-DEPENDENCE MASTER PLAN (locked 2026-08-14)
+The long-term destination is documented in **docs/V7_SELF_DEPENDENCE_PLAN.md**
+and is binding: the deterministic Trade Desk is the SENSOR, the evidence
+tables are the MEMORY, a statistics/ML layer (Phases 2-3, Model Lab laws)
+is the PATTERN RECOGNITION, the risk engine stays the GUARDIAN, and v7 on
+the bot box remains the DECISION MAKER — self-dependent within hard rules.
+Five phases (Collect → Analyze → Train → Shadow → Controlled deployment),
+each with exit gates; no phase may be skipped. Frozen engines (auto-v1,
+scalp/session/swing-v1, _resolve) never change in place — new behavior is
+a NEW versioned engine. No LLM in the decision path, ever. Read the plan
+before modifying the desk, lanes, lab, or any outcome recorder.
+
 ## HOW TO WORK HERE
 Findings first, then code. Small verified diffs over rewrites. Run
 `pytest -q` before every commit. All user-visible money/risk numbers come
