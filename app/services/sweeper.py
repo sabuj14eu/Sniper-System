@@ -192,6 +192,16 @@ def run_sweep(db: Session) -> dict:
             result["lane_scored"] = n
     except Exception:
         log.exception("phase-1 collector failed")
+    # v4.1: one Market Brief per asset per session block. Context layer —
+    # it never touches the trading pipeline.
+    try:
+        from app.services.brief import maybe_refresh
+
+        n = maybe_refresh(db)
+        if n:
+            result["briefs"] = n
+    except Exception:
+        log.exception("market brief refresh failed")
     # v3.6: capture PRE-COUNCIL candidates, link the council verdict and
     # score matured ones — the candidate->call conversion measures itself.
     try:

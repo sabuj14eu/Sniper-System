@@ -195,5 +195,12 @@ dependency bump.
   unreachable and stays False; kept, measured and documented rather than
   shipped as a decorative flag.
   EXIT GATE: 200 resolved trade candidates — watch the /desk panel.
+- 2026-08-14 — **Daily Market Brief shipped (v4.1, 241 tests)** — a
+  RESEARCH layer beside the pipeline, not part of any phase. Scenarios are
+  decided deterministically from stored levels; the LLM narrates verified
+  facts and is rejected if it uses a number the facts do not contain; the
+  brief has no write path to the desk, v7, the council or MT5. This is the
+  only sanctioned place an LLM may write user-facing market prose, and
+  rule §5.7 (no LLM in the decision path) is unchanged by it.
 - Phase 2 — not started. Phase 3 — not started. Phase 4 — not started.
   Phase 5 — not started (blocked on Phases 1–4 + user security pass).

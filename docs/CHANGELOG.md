@@ -1,5 +1,72 @@
 # Changelog
 
+## 4.1 — 🧠 DAILY MARKET BRIEF on the Trade Desk (context, never permission)
+
+Pick an asset on /desk and read, directly under it, what the market is
+doing and what would change the thesis. Two pipelines, permanently
+separate: `MARKET/NEWS DATA -> BRIEF -> human context` beside the
+untouched `TRADE DESK -> evidence -> brain/v7 -> executor -> MT5`. The
+brief has **no write path** into the trading pipeline — it cannot place,
+modify or cancel an order, cannot create a pending order, cannot override
+v7, the council or the risk manager, and cannot manufacture a desk level.
+A test greps the service for executor/order/gate symbols to keep it so.
+- **The scenario is decided by a DETERMINISTIC engine**
+  (`services/brief.py: scenarios_for`), never by a model: the nearest
+  STORED level above price is the bullish trigger, the nearest below is
+  the bearish one, targets are the next stored levels (or ±1 measured ATR
+  when none exists — and nothing at all when ATR is unknown). The level
+  ladder comes only from values this platform already computed: 15m/1h/4h
+  structure highs and lows plus today's session extremes, each carrying
+  the timeframe and lookback it came from.
+- **AI narrates, and only narrates.** Its prose is verified
+  number-by-number against the validated facts and REJECTED wholesale if
+  it contains a value the facts do not support; the rejected numbers are
+  stored on the row for audit. Prompt version `brief-v1`.
+- **No AI is a supported state.** Without a key (or on any API error) the
+  page shows the full deterministic brief plus "AI narrative unavailable
+  — deterministic brief shown." Nothing that trades depends on the model.
+- Freshness Law: a stale snapshot renders **DATA STALE — BRIEF LIMITED**,
+  and an empty calendar prints **NEWS DATA UNAVAILABLE** instead of
+  invented context. Cited events carry their own time, impact, actual /
+  expected / previous.
+- **Session updates are a change log**, not three unrelated reports: one
+  brief per asset per session block (DAILY at ASIA, then LONDON and NEW
+  YORK), each linked to the previous one of the same day with the diffs
+  spelled out (scenario flip, trigger moved, price change).
+- Every row is reproducible: snapshot fingerprint, facts, levels used,
+  news rows cited, model and prompt version all stored. Sweeper hook +
+  a manual "Generate / refresh" button on /desk.
+241 tests passing (16 new).
+
+MIGRATION (Postgres — run before restart; SQLite/dev auto-creates):
+```sql
+CREATE TABLE IF NOT EXISTS market_briefs (
+    id SERIAL PRIMARY KEY,
+    symbol VARCHAR(32) NOT NULL,
+    kind VARCHAR(16) DEFAULT 'DAILY',
+    generated_at TIMESTAMPTZ DEFAULT now(),
+    session VARCHAR(16) DEFAULT '',
+    snapshot_fingerprint VARCHAR(32) DEFAULT '',
+    data_state VARCHAR(16) DEFAULT 'LIVE',
+    ai_model VARCHAR(64) DEFAULT '',
+    prompt_version VARCHAR(32) DEFAULT '',
+    narrative_source VARCHAR(16) DEFAULT 'DETERMINISTIC',
+    price DOUBLE PRECISION,
+    facts JSON DEFAULT '{}',
+    scenarios JSON DEFAULT '{}',
+    news JSON DEFAULT '[]',
+    current_scenario VARCHAR(24) DEFAULT 'RANGE',
+    narrative TEXT DEFAULT '',
+    grounding JSON DEFAULT '{}',
+    previous_id INTEGER REFERENCES market_briefs(id),
+    changed JSON DEFAULT '[]'
+);
+CREATE INDEX IF NOT EXISTS ix_market_briefs_symbol ON market_briefs(symbol);
+CREATE INDEX IF NOT EXISTS ix_market_briefs_kind ON market_briefs(kind);
+CREATE INDEX IF NOT EXISTS ix_market_briefs_generated_at ON market_briefs(generated_at);
+```
+
+
 ## 4.0 — PHASE 1: the sensor starts writing the memory
 
 First implementation step of docs/V7_SELF_DEPENDENCE_PLAN.md. Collect

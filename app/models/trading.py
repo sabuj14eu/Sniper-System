@@ -659,3 +659,47 @@ class LaneObservation(Base):
     mfe_r: Mapped[float | None] = mapped_column(Float, nullable=True)       # best excursion after fill
     invalidated_before_fill: Mapped[bool] = mapped_column(Boolean, default=False)
     evaluated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class MarketBrief(Base):
+    """🧠 DAILY MARKET BRIEF — context and scenarios, never permission
+    (v4.1, user + advisor specification).
+
+    Explains what the market is doing and what would change the thesis. It
+    sits BESIDE the trading pipeline and has NO write path into it: it
+    cannot place, modify or cancel an order, cannot override v7 or the
+    council, and can never become a hidden second brain.
+
+    Every scenario is decided by the DETERMINISTIC engine from stored
+    levels; AI (when available) only turns already-validated facts into
+    prose, and its narrative is rejected if it contains a number that is
+    not in the supplied facts. Fully reproducible: the snapshot
+    fingerprint, the levels used, the news rows cited, the model and the
+    prompt version are all stored on the row.
+    """
+
+    __tablename__ = "market_briefs"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    symbol: Mapped[str] = mapped_column(String(32), index=True)
+    kind: Mapped[str] = mapped_column(String(16), default="DAILY", index=True)  # DAILY|LONDON|NEWYORK
+    generated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, index=True)
+    session: Mapped[str] = mapped_column(String(16), default="")
+    # provenance / reproducibility
+    snapshot_fingerprint: Mapped[str] = mapped_column(String(32), default="")
+    data_state: Mapped[str] = mapped_column(String(16), default="LIVE")   # LIVE|STALE|UNKNOWN
+    ai_model: Mapped[str] = mapped_column(String(64), default="")
+    prompt_version: Mapped[str] = mapped_column(String(32), default="")
+    narrative_source: Mapped[str] = mapped_column(String(16), default="DETERMINISTIC")  # AI|DETERMINISTIC
+    # the deterministic content (write-once)
+    price: Mapped[float | None] = mapped_column(Float, nullable=True)
+    facts: Mapped[dict] = mapped_column(JSON, default=dict)        # levels, structure, bias, ATR…
+    scenarios: Mapped[dict] = mapped_column(JSON, default=dict)    # bull/bear/neutral + invalidation
+    news: Mapped[list] = mapped_column(JSON, default=list)         # cited rows with source + time
+    current_scenario: Mapped[str] = mapped_column(String(24), default="RANGE")
+    # the prose (may be empty — the brief works without AI)
+    narrative: Mapped[str] = mapped_column(Text, default="")
+    grounding: Mapped[dict] = mapped_column(JSON, default=dict)    # verdict + any rejected numbers
+    # change tracking against the previous brief of the same day
+    previous_id: Mapped[int | None] = mapped_column(ForeignKey("market_briefs.id"), nullable=True)
+    changed: Mapped[list] = mapped_column(JSON, default=list)      # human-readable diffs
