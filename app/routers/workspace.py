@@ -138,7 +138,17 @@ def radar_rows(db: Session, symbols: list[str], user_id: int | None = None) -> l
                        "age_min": snap.get("candle_age_min"),
                        "vwap_dist_atr": snap.get("vwap_dist_atr")},
             "regime": regime_of(b) if not stale_h else "STALE",
-            "score": round(b.confidence) if b else None,
+            # v3.11: prefer the market engine's trend_strength — it is
+            # recomputed at push time, so it shares the row's as_of. A
+            # legacy confidence that was NOT re-sent must not sit beside a
+            # fresh trend pretending to be current.
+            "score": (round(b.trend_strength) if b and b.trend_strength is not None
+                      else round(b.confidence) if b and b.confidence else None),
+            "score_src": ("trend_strength" if b and b.trend_strength is not None
+                          else "confidence" if b and b.confidence else None),
+            "source": (b.source or "") if b else "",
+            "council": ({"decision": b.council_decision, "as_of": b.council_as_of}
+                        if b and b.council_decision else None),
             "zone": zone,
             "lifecycle": lifecycle,
             "conflict": conflict,

@@ -369,7 +369,25 @@ async def brain_bias(request: Request, db: Session = Depends(get_db),
             bias = MarketBias(symbol=symbol)
             db.add(bias)
         bias.trend = str(item.get("trend", bias.trend))
-        bias.confidence = float(item.get("confidence", bias.confidence) or 0)
+        # v3.11: trend_strength (0-100) is the market engine's own number,
+        # recomputed at push time. Only overwrite confidence when the sender
+        # actually supplies it — silently keeping an old confidence beside a
+        # freshly stamped trend displayed a stale number as current.
+        if item.get("trend_strength") is not None:
+            try:
+                bias.trend_strength = float(item["trend_strength"])
+            except (TypeError, ValueError):
+                pass
+        if item.get("confidence") is not None:
+            bias.confidence = float(item.get("confidence") or 0)
+        elif bias.trend_strength is not None and not bias.confidence:
+            bias.confidence = bias.trend_strength
+        if item.get("source"):
+            bias.source = str(item["source"])[:32]
+        # The council verdict carries its OWN age, never the market clock.
+        c_as_of = parse_event_ts(item.get("council_as_of"))
+        if c_as_of:
+            bias.council_as_of = c_as_of
         bias.council_decision = str(item.get("council_decision", bias.council_decision))
         bias.risk_level = str(item.get("risk_level", bias.risk_level))
         # Freshness Law: staleness derives from WHEN THE DECISION WAS MADE,

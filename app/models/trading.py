@@ -448,6 +448,13 @@ class MarketBias(Base):
     council_decision: Mapped[str] = mapped_column(String(120), default="")
     risk_level: Mapped[str] = mapped_column(String(16), default="medium")
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    # v3.11: the brain's market engine recomputes trend from closed-bar UTC
+    # candles and ships its own strength + provenance. The council verdict
+    # rides in the same row but keeps its OWN timestamp — a freshly computed
+    # trend must never make a 6-day-old veto look new.
+    trend_strength: Mapped[float | None] = mapped_column(Float, nullable=True)
+    council_as_of: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    source: Mapped[str] = mapped_column(String(32), default="")
 
 
 class EconomicEvent(Base):

@@ -19,7 +19,8 @@
   <td>{% if r.score is not none %}
     <div class="flex items-center gap-2"><div class="w-16 h-1.5 bg-slate-800 rounded-full overflow-hidden">
       <div class="h-full {{ 'bg-emerald-500' if r.score>=70 else 'bg-amber-500' if r.score>=50 else 'bg-slate-600' }}" style="width:{{ r.score }}%"></div></div>
-      <span class="font-semibold">{{ r.score }}</span></div>
+      <span class="font-semibold" title="source: {{ r.score_src }}{% if r.source %} ({{ r.source }}){% endif %}">{{ r.score }}</span></div>
+    {% if r.council %}<div class="text-[10px] text-slate-600" title="the council verdict keeps its OWN timestamp — a fresh trend never makes an old veto look new">council {{ r.council.decision[:18] }}{% if r.council.as_of %} · {{ r.council.as_of|age }}{% else %} · age unknown{% endif %}</div>{% endif %}
     {% else %}—{% endif %}</td>
   <td>{% if r.market.fresh %}
       <span class="text-xs text-emerald-400">LIVE</span>

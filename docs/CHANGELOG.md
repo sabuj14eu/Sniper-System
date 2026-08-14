@@ -1,5 +1,30 @@
 # Changelog
 
+## 3.11 — Ingest the market engine's fields (trend_strength, council_as_of, source)
+
+The brain now recomputes trend from closed-bar UTC candles and ships
+`trend_strength`, `council_as_of` and `source: market_engine`. The platform
+was dropping all three, which produced a real freshness violation on the
+Radar: `confidence` was only overwritten when supplied, so US100 kept
+showing an OLD 77 (and US30/USDJPY a bare 0) beside a trend stamped one
+minute ago — a stale number displayed as current.
+- `market_bias` gains `trend_strength`, `council_as_of`, `source`.
+- Ingest stores all three; `confidence` is now overwritten ONLY when the
+  sender actually supplies it (it seeds from trend_strength when empty).
+- Radar Score prefers `trend_strength` (recomputed at push time, shares
+  the row's as_of) and exposes its source in the tooltip.
+- The council verdict renders with its OWN age from `council_as_of` — a
+  freshly computed trend can never make a 6-day-old veto look new.
+194 tests passing (1 new).
+
+MIGRATION (Postgres — run before restart; SQLite/dev auto-creates):
+```sql
+ALTER TABLE market_bias ADD COLUMN IF NOT EXISTS trend_strength DOUBLE PRECISION;
+ALTER TABLE market_bias ADD COLUMN IF NOT EXISTS council_as_of TIMESTAMPTZ;
+ALTER TABLE market_bias ADD COLUMN IF NOT EXISTS source VARCHAR(32) DEFAULT '';
+```
+
+
 ## 3.10 — Radar: brain bias and live candles are two columns, not one verdict
 
 Live finding: the Asset Map showed a fresh trend for all 8 assets and the

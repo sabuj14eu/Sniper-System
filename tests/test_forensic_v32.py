@@ -279,3 +279,44 @@ def test_radar_separates_brain_bias_from_live_candles(client, admin_client):
         db.query(MarketBias).filter_by(symbol=sym).delete()
     db.commit()
     db.close()
+
+
+def test_bias_market_engine_fields(client):
+    """v3.11: trend_strength/source/council_as_of are ingested; the council
+    verdict keeps its OWN age and never inherits the trend's `now`; a
+    legacy confidence is not re-displayed as if freshly computed."""
+    from app.database import SessionLocal
+    from app.models.trading import MarketBias
+    from app.models.user import utcnow
+    from app.routers.workspace import radar_rows
+
+    db = SessionLocal()
+    db.query(MarketBias).filter_by(symbol="ENGSYM").delete()
+    db.commit()
+    old_veto = (utcnow() - timedelta(days=6)).replace(microsecond=0)
+    r = client.post("/webhooks/brain/bias", headers=H, json=[{
+        "symbol": "ENGSYM", "trend": "bullish", "trend_strength": 72,
+        "risk_level": "medium", "source": "market_engine",
+        "as_of": utcnow().isoformat(),
+        "council_decision": "veto: RiskManager",
+        "council_as_of": old_veto.isoformat()}])
+    assert r.status_code == 200
+
+    b = db.query(MarketBias).filter_by(symbol="ENGSYM").one()
+    assert b.trend_strength == 72 and b.source == "market_engine"
+    # The trend is fresh...
+    assert (utcnow() - b.updated_at.replace(tzinfo=b.updated_at.tzinfo
+                                            or __import__("datetime").timezone.utc)
+            ).total_seconds() < 300
+    # ...while the veto keeps its true 6-day age.
+    assert abs((b.council_as_of.replace(tzinfo=old_veto.tzinfo) - old_veto)
+               .total_seconds()) < 2
+
+    row = radar_rows(db, ["ENGSYM"])[0]
+    assert row["score"] == 72 and row["score_src"] == "trend_strength"
+    assert row["source"] == "market_engine"
+    assert row["council"]["decision"] == "veto: RiskManager"
+
+    db.query(MarketBias).filter_by(symbol="ENGSYM").delete()
+    db.commit()
+    db.close()
