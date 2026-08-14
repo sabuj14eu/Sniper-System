@@ -274,3 +274,35 @@ def test_exact_id_join_beats_price_guessing(client):
     db.query(Signal).filter_by(signal_id="OTHER-1").delete()
     db.commit()
     db.close()
+
+
+def test_wait_box_explains_where_every_market_stopped():
+    """v3.15: a WAIT SESSION CALL must say WHY — the first blocking gate
+    per market, counted. Without it the box looked like a dead page."""
+    from app.routers.planner import build_session_call
+    from app.templating import templates
+
+    plans = [
+        {"symbol": "GOLD", "status": "NO TRADE",
+         "gates": [{"gate": "DATA", "ok": True, "first_block": False},
+                   {"gate": "APPROVED", "ok": False, "first_block": True}]},
+        {"symbol": "BTC", "status": "NO TRADE",
+         "gates": [{"gate": "APPROVED", "ok": False, "first_block": True}]},
+        {"symbol": "ETH", "status": "WAIT",
+         "gates": [{"gate": "PLAN_FRESH", "ok": False, "first_block": True}]},
+    ]
+    call = build_session_call(plans, [], "NEW YORK")
+    assert call["status"] == "WAIT" and call["scanned"] == 3
+    blocks = dict(call["blocks"])
+    assert blocks["council rejected"] == 2 and blocks["plan expired"] == 1
+
+    html = templates.env.get_template("dash/_session_call.html").render(
+        call=call, candidate=None, cand_funnel=None, ai_round=None)
+    assert "Where they stopped" in html
+    assert "council rejected" in html and "plan expired" in html
+
+    # A real CALL keeps its own shape — no block summary needed.
+    ready = [{"symbol": "GOLD", "order_type": "BUY LIMIT", "entry": 4000.0,
+              "sl": 3990.0, "tp1": 4020.0, "why": [], "reason": "x",
+              "lifecycle": "READY — not yet placed"}]
+    assert build_session_call(plans, ready, "NEW YORK")["status"] == "CALL"

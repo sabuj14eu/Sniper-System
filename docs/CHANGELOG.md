@@ -1,5 +1,25 @@
 # Changelog
 
+## 3.15 — Broker T-Note aliases · full candidate id · WAIT explains itself
+
+The PRE-COUNCIL card went live end to end (captured, joined to the council
+by the bot's SC- id, rejected by Scout, funnel counting). Three fixes from
+the first real screen:
+- **US10Y has a source after all.** The broker lists `UST10Y_U6` (US
+  T-Note 10YR CFD). Added `UST10Y`/`UST10YR`/`USTNOTE10Y` -> US10Y, and
+  `UST30Y`/`UST30YR`/`USTBOND30Y` -> **US30Y** — deliberately its own
+  symbol: the 30-year BOND must never share a row with the US30 Dow
+  index. Dated suffixes are stripped first (v3.14), so the quarterly roll
+  keeps one row.
+- **Full candidate id** in the council reason — it read "id SC-BUY-2"
+  because the id was truncated to 8 chars mid-token.
+- **A WAIT session call now says where every market stopped**: the first
+  blocking gate per symbol, counted ("council rejected 5 · plan expired
+  2 · no brain signal 1"), from the same gate trace the funnel uses. No
+  gate loosened — an unexplained WAIT just looked like a dead page.
+198 tests passing (1 new). No schema change.
+
+
 ## 3.14 — Futures rolls keep one macro row; NO SOURCE ≠ STALE
 
 The brain now serves DXY from the broker's DATED contract (DXY_U6). That

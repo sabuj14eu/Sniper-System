@@ -110,6 +110,11 @@
   <b class="text-white">📌 SESSION CALL · {{ call.session }}:</b>
   <b class="text-amber-400">WAIT</b>
   <span class="text-slate-500">— {{ call.scanned }} assets scanned, no confirmed brain plan is READY right now. No call is a call; nothing here is ever invented to fill this box.</span>
+  {% if call.blocks %}
+  <div class="text-xs text-slate-500 mt-1">Where they stopped:
+    {% for label, n in call.blocks %}<span class="text-slate-400">{{ label }} <b>{{ n }}</b></span>{{ ' · ' if not loop.last }}{% endfor %}
+    <a href="/funnel" class="text-brand">funnel →</a></div>
+  {% endif %}
   {{ ai_line() }}
 </div>
 {% endif %}

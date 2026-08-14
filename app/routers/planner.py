@@ -270,7 +270,22 @@ def build_session_call(plans: list[dict], ready: list[dict], session: str) -> di
     if ready:
         return {"status": "CALL", "p": ready[0], "scanned": len(plans),
                 "session": session}
-    return {"status": "WAIT", "scanned": len(plans), "session": session}
+    # v3.15: a WAIT that never explains itself reads as a broken page. The
+    # box now carries the FIRST BLOCK per market, counted — the same gate
+    # trace the funnel uses. Nothing is loosened; the silence is explained.
+    from collections import Counter
+
+    words = {"DATA": "stale data", "NEWS": "high-impact news",
+             "BRAIN_PLAN": "no brain signal", "APPROVED": "council rejected",
+             "LEVELS": "signal carries no levels", "PLAN_FRESH": "plan expired",
+             "BIAS_CONFLICT": "bias conflict"}
+    counts = Counter()
+    for p in plans:
+        gate = next((g["gate"] for g in (p.get("gates") or [])
+                     if g.get("first_block")), None)
+        counts[words.get(gate, gate or "other")] += 1
+    return {"status": "WAIT", "scanned": len(plans), "session": session,
+            "blocks": counts.most_common()}
 
 
 def _session_candidate(db: Session) -> dict | None:

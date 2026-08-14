@@ -116,7 +116,8 @@ def link_council(db: Session) -> int:
                                     else "REJECTED")
                 c.council_signal_id = match.id
                 c.council_reason = (((match.raw_payload or {}).get("rejected_by")
-                                     or (match.reason or ""))[:243] + f" · id {key[:8]}")[:255]
+                                     or (match.reason or ""))[:200]
+                                    + f" · id {key}")[:255]
                 c.council_at = match.created_at
                 done += 1
                 continue

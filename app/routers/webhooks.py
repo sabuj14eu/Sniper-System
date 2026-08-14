@@ -35,6 +35,12 @@ SYMBOL_ALIASES = {
     "DX1!": "DXY", "USDX": "DXY", "DXY.I": "DXY",
     "TNX": "US10Y", "US10YR": "US10Y", "US10": "US10Y",
     "USB10YUSD": "US10Y", "US10Y.I": "US10Y",
+    # v3.15 — the broker's actual CFD names (dated, so the _U6 suffix is
+    # stripped first): "UST10Y_U6" = US T-Note 10YR. NOTE the collision
+    # hazard: UST30Y is the 30-YEAR BOND, NOT the US30 Dow index — they
+    # must never share a row, so the bond gets its own symbol.
+    "UST10Y": "US10Y", "UST10YR": "US10Y", "USTNOTE10Y": "US10Y",
+    "UST30Y": "US30Y", "UST30YR": "US30Y", "USTBOND30Y": "US30Y",
     "VIX1!": "VIX", "VX1!": "VIX", "VIX.I": "VIX",
     "WTI": "OIL", "CL1!": "OIL", "USOIL.I": "OIL",
 }
