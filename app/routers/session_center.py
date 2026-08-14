@@ -332,12 +332,22 @@ def decision_funnel(request: Request, db: Session = Depends(get_db),
     rejected = [e for e in events if e.status in
                 ("rejected", "blocked", "filtered", "skipped")]
     codes = Counter(brain_bucket(e) for e in rejected)
+    # v3.16: OTHER is a MEASUREMENT HOLE, not a category. When it dominates
+    # (67 of 79 in the field), the bucket map is blind and the page must say
+    # what it failed to read — the raw texts, counted — so the map can be
+    # extended from evidence instead of guesswork.
+    other_raw = Counter()
+    for e in rejected:
+        if brain_bucket(e) == "OTHER":
+            txt = (e.reason or "").strip() or "(empty reason field)"
+            other_raw[txt[:110]] += 1
     from app.services.gate_audit import gate_stats
 
     return templates.TemplateResponse(request, "dash/funnel.html", {
         "user": user, "active": "funnel", "live_rows": live_rows, "plans": plans,
         "total": total, "approved": approved, "rejected_n": len(rejected),
         "codes": codes.most_common(), "plan_code": plan_code,
+        "other_raw": other_raw.most_common(8), "other_n": sum(other_raw.values()),
         "explain": CODE_EXPLANATIONS, "audit": gate_stats(db, days=7),
         "now": now,
     })

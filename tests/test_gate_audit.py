@@ -146,3 +146,37 @@ def test_brain_bucket_structured_field_and_legacy_decode():
     assert brain_bucket(ev(long_reason)) == "COUNCIL-VETO"
     # Short unknown text still falls through honestly.
     assert brain_bucket(ev("??")) == "OTHER"
+
+
+def test_other_bucket_shows_the_raw_texts_it_could_not_read(admin_client):
+    """v3.16: OTHER is a measurement hole. When rejections fall through the
+    bucket map, the funnel prints the raw reasons WITH counts so the map is
+    extended from evidence — never left as an opaque 'OTHER 67'."""
+    from app.database import SessionLocal
+    from app.models.trading import DecisionEvent
+    from app.models.user import utcnow
+
+    db = SessionLocal()
+    db.query(DecisionEvent).filter(DecisionEvent.signal_ref.like("OTHER-%")).delete()
+    for i in range(3):
+        db.add(DecisionEvent(system="v18", symbol="OTHSYM", tf="15m",
+                             direction="BUY", status="rejected",
+                             reason="quantum flux misalignment",
+                             signal_ref=f"OTHER-{i}", raw_payload={},
+                             created_at=utcnow()))
+    db.add(DecisionEvent(system="v18", symbol="OTHSYM", tf="15m",
+                         direction="BUY", status="rejected", reason="",
+                         signal_ref="OTHER-9", raw_payload={},
+                         created_at=utcnow()))
+    db.commit()
+
+    page = admin_client.get("/funnel")
+    assert page.status_code == 200
+    assert "the bucket map could not read" in page.text
+    assert "3× " in page.text and "quantum flux misalignment" in page.text
+    assert "(empty reason field)" in page.text        # blank reasons counted too
+    assert "rejected_by" in page.text                 # names the fix
+
+    db.query(DecisionEvent).filter(DecisionEvent.signal_ref.like("OTHER-%")).delete()
+    db.commit()
+    db.close()

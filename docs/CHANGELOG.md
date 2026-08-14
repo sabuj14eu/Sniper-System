@@ -1,5 +1,23 @@
 # Changelog
 
+## 3.16 — Clock skew is not freshness · OTHER is not a category
+
+Two live findings from Data Health and the Decision Funnel.
+- **Heartbeats read "-1m ago" and scored GREEN.** A timestamp in the
+  FUTURE is clock skew, and it silently extends liveness: with a reporter
+  clock 30 min fast, a DEAD feed would keep scoring green for 30 minutes
+  (Iron Rule 5). `fmt_age` now renders "+9m ahead" instead of a negative
+  age, the Data Health macro prints "+9m AHEAD", and a skewed heartbeat is
+  flagged amber with "⚠ CLOCK SKEW — liveness cannot be trusted until the
+  reporter's clock agrees with UTC".
+- **OTHER was 67 of 79 rejections (85%)** — a measurement hole presented
+  as a category. The funnel now prints the raw reason texts behind OTHER
+  WITH counts (top 8, blank reasons included as "(empty reason field)"),
+  so the bucket map is extended from evidence and the brain can be asked
+  for a structured `rejected_by` on exactly those cases.
+200 tests passing (2 new). No schema change.
+
+
 ## 3.15 — Broker T-Note aliases · full candidate id · WAIT explains itself
 
 The PRE-COUNCIL card went live end to end (captured, joined to the council

@@ -380,3 +380,42 @@ def test_futures_contract_roll_keeps_one_macro_row(client):
     db.query(MarketBias).filter_by(symbol="DXY").delete()
     db.commit()
     db.close()
+
+
+def test_future_timestamps_are_clock_skew_not_freshness(client, admin_client):
+    """v3.16 (Iron Rule 5): a heartbeat dated in the future rendered as
+    '-1m ago' and scored GREEN — so a dead reporter with a fast clock would
+    look alive for the length of the skew. It must read as skew instead."""
+    from datetime import datetime, timezone
+
+    from app.database import SessionLocal
+    from app.models.trading import MT5Account
+    from app.models.user import User, utcnow
+    from app.templating import fmt_age
+
+    # The filter never renders a negative "ago".
+    future = datetime.now(timezone.utc) + timedelta(minutes=9, seconds=30)
+    assert fmt_age(future) == "+9m ahead"      # floor of 570s, not "-9m ago"
+    assert fmt_age(datetime.now(timezone.utc) + timedelta(seconds=20)) == "0s"
+    assert fmt_age(datetime.now(timezone.utc) - timedelta(minutes=3)) == "3m"
+
+    db = SessionLocal()
+    u = User(email="skew@t.io", password_hash="x", referral_code="SKEW01")
+    db.add(u)
+    db.flush()
+    acc = MT5Account(user_id=u.id, broker="t", server="t", login="99999999",
+                     status="active",
+                     last_heartbeat_at=utcnow() + timedelta(minutes=9))
+    db.add(acc)
+    db.commit()
+
+    page = admin_client.get("/admin/data")
+    assert page.status_code == 200
+    assert "CLOCK SKEW" in page.text
+    assert "AHEAD" in page.text
+    assert "-9m ago" not in page.text          # never a negative age
+
+    db.delete(acc)
+    db.delete(u)
+    db.commit()
+    db.close()

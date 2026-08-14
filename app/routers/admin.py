@@ -589,9 +589,18 @@ def data_health(request: Request, db: Session = Depends(get_db), user: User = De
     heartbeats = []
     for login, info in sorted(by_login.items()):
         hb_age = age_minutes(info["latest"])
-        color = ("green" if hb_age is not None and hb_age < 5
+        # v3.16 (Iron Rule 5): a heartbeat dated in the FUTURE is clock skew,
+        # and it silently extends liveness — a reporter that died would keep
+        # scoring "green" for the length of the skew. Flag it, never trust it.
+        skewed = hb_age is not None and hb_age < -1
+        color = ("yellow" if skewed
+                 else "green" if hb_age is not None and 0 <= hb_age < 5
                  else "yellow" if hb_age is not None and hb_age < 60 else "red")
         why = "reporter heartbeat" if hb_age is not None else "never reported"
+        if skewed:
+            why = (f"⚠ CLOCK SKEW — heartbeat is {-hb_age}m in the FUTURE. "
+                   "Liveness cannot be trusted until the reporter's clock "
+                   "agrees with UTC; a dead feed would look alive this long.")
         if info["count"] > 1:
             why += (f" · {info['count']} registrations of this login, freshest shown"
                     " (a stale duplicate registration is not a dead reporter)")

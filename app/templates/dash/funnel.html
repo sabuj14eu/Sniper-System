@@ -47,6 +47,16 @@
       <div class="text-xs text-slate-500 ml-0.5">{{ explain.get(code, '') }}</div>
     </div>
     {% else %}<div class="text-sm text-slate-500">No rejections recorded in the window.</div>{% endfor %}
+    {% if other_raw %}
+    <div class="border border-amber-700/40 bg-amber-500/5 rounded-lg p-3 mt-3">
+      <div class="text-xs text-amber-300 font-semibold mb-1">⚠ OTHER = {{ other_n }} rejections the bucket map could not read
+        {% if rejected_n %}({{ (other_n / rejected_n * 100) | round | int }}% of all rejections){% endif %}</div>
+      <div class="text-xs text-slate-500 mb-2">A dominant OTHER is a measurement hole, not a category — these are the raw texts, counted, so the map is extended from evidence. Ask the brain to send a structured <code class="text-slate-400">rejected_by</code> for these:</div>
+      {% for txt, n in other_raw %}
+      <div class="text-xs text-slate-400 font-mono mb-0.5">{{ n }}× <span class="text-slate-500">{{ txt }}</span></div>
+      {% endfor %}
+    </div>
+    {% endif %}
     <p class="text-xs text-slate-600 mt-3">Codes are keyword-derived from stored rejection reasons; raw text stays in the <a href="/decision-lab" class="text-brand">Decision Lab</a> (append-only).</p>
   </div>
 </div>

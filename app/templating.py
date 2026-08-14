@@ -28,6 +28,15 @@ def fmt_age(dt) -> str:
     if dt.tzinfo is None:
         dt = dt.replace(tzinfo=timezone.utc)
     seconds = int((datetime.now(timezone.utc) - dt).total_seconds())
+    # v3.16: a timestamp in the FUTURE is clock skew, not freshness. It used
+    # to render as "-1m ago", which reads like a fresh heartbeat while
+    # actually meaning the sender's clock is ahead of ours.
+    if seconds < -60:
+        ahead = -seconds
+        return (f"+{ahead}s ahead" if ahead < 60 else
+                f"+{ahead // 60}m ahead" if ahead < 3600 else f"+{ahead // 3600}h ahead")
+    if seconds < 0:
+        seconds = 0
     if seconds < 60:
         return f"{seconds}s"
     if seconds < 3600:
