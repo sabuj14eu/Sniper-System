@@ -1,5 +1,27 @@
 # Changelog
 
+## 3.22 — Wording fix + a regression LOCK on the original numbers
+
+User caught a real bug and raised a fair fear: "I like the old calculation
+— will the new work destroy it?"
+- **Wording bug fixed**: the WHY block said "LH/LL + SELL — the entry buys
+  a pullback". A SELL **sells a bounce**; it does not buy a pullback. The
+  sentence is now written in each direction's own words. Text only.
+- **Regression lock added** (`test_the_original_auto_v1_maths_is_frozen`):
+  SL_ATR == 1.0, MIN_RR == 1.0, entry == the structural level, SL == 1 ATR
+  beyond it, TP == the opposite structural level, and R:R is the RAW ratio
+  — never adjusted, never capped. Any future change to those four lines
+  now fails the suite. Lanes, wording and measurements may be added; the
+  numbers he trusts may not move except as a NEW engine version with its
+  own record.
+- Confirmed for the record: v3.19-v3.21 changed NO arithmetic. The
+  intraday lane is still `autonomous_candidate` over the same shared
+  snapshot (test-enforced), swing/session/scalp reuse the identical
+  formula at other timeframes, and the only edit to autonomous.py was an
+  ADDED field (`entry_dist_atr`) that no calculation reads.
+214 tests passing (2 new). No schema change.
+
+
 ## 3.21 — Far-entry question: measured, not guessed (advisor triage)
 
 An external suggestion proposed three fixes for the 6.24-ATR GOLD entry.

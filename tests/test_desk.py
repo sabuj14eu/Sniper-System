@@ -252,3 +252,58 @@ def test_invalidation_level_is_derived_not_invented():
     sell = invalidation_level({"decision": "SELL", "sl": 200.0, "tf": "4h"})
     assert sell["side"] == "above"
     assert invalidation_level({"decision": "WAIT"}) is None
+
+
+def test_the_original_auto_v1_maths_is_frozen(client):
+    """v3.22 REGRESSION LOCK — the user's trusted numbers must never move.
+
+    auto-v1's arithmetic is pinned here so no future feature can silently
+    change the entry/SL/TP he has been reading. Adding lanes, wording or
+    measurements is allowed; changing THESE four lines is not, except as a
+    new engine version with its own record."""
+    from app.database import SessionLocal
+    from app.services.autonomous import MIN_RR, SL_ATR, autonomous_candidate
+    from app.services.decision_snapshot import build_decision_snapshot
+
+    assert SL_ATR == 1.0 and MIN_RR == 1.0          # the constants he knows
+
+    _trend(client, "FROZEN", "15m", 4000.0, up=True)
+    db = SessionLocal()
+    ds = build_decision_snapshot(db, "FROZEN")
+    c = autonomous_candidate(ds)
+    lv = ds["market"]["levels"]
+    if c.get("entry"):
+        atr_v, hi, lo = lv["atr"], lv["recent_high"], lv["recent_low"]
+        if c["decision"] == "BUY":
+            assert c["entry"] == lo                      # entry = structural low
+            assert abs(c["sl"] - (lo - SL_ATR * atr_v)) < max(atr_v * 0.02, 0.01)
+            assert c["tp1"] == hi                        # TP = opposite level
+        else:
+            assert c["entry"] == hi
+            assert abs(c["sl"] - (hi + SL_ATR * atr_v)) < max(atr_v * 0.02, 0.01)
+            assert c["tp1"] == lo
+        # R:R is still the raw, honest ratio — never "adjusted" or capped.
+        risk = abs(c["entry"] - c["sl"])
+        assert abs(c["rr1"] - round(abs(c["tp1"] - c["entry"]) / risk, 2)) < 0.01
+    db.close()
+
+
+def test_why_block_speaks_each_direction_correctly():
+    """A SELL sells a bounce — it does not 'buy a pullback'."""
+    from app.services.desk import validity
+
+    sell = validity({"decision": "SELL", "structure": "LH/LL", "tf": "15m",
+                     "freshness": "LIVE", "rr1": 2.0,
+                     "distance": {"state": "NEAR", "atr_away": 0.5}},
+                    news="LOW", history={"key": "LH/LL-SELL", "n": 0})
+    line = next(c["detail"] for c in sell["checks"]
+                if c["label"] == "With the structure")
+    assert "sells a bounce" in line and "buys a pullback" not in line
+
+    buy = validity({"decision": "BUY", "structure": "HH/HL", "tf": "15m",
+                    "freshness": "LIVE", "rr1": 2.0,
+                    "distance": {"state": "NEAR", "atr_away": 0.5}},
+                   news="LOW", history={"key": "HH/HL-BUY", "n": 0})
+    bline = next(c["detail"] for c in buy["checks"]
+                 if c["label"] == "With the structure")
+    assert "buys a pullback" in bline

@@ -194,8 +194,12 @@ def validity(c: dict, *, news: str | None = None, bias: str | None = None,
     rr = c.get("rr1")
 
     with_trend = (struct == "HH/HL" and d == "BUY") or (struct == "LH/LL" and d == "SELL")
+    # v3.22: say it in the DIRECTION'S own words — a SELL sells a bounce,
+    # it does not "buy a pullback". Wording only; no rule changed.
+    pull = ("buys a pullback (dip) INTO an uptrend" if d == "BUY"
+            else "sells a bounce (rally) INTO a downtrend")
     checks.append({"ok": with_trend, "label": "With the structure",
-                   "detail": f"{struct} + {d} — the entry buys a pullback INTO the trend"
+                   "detail": f"{struct} + {d} — the entry {pull}"
                    if with_trend else f"{struct} vs {d} — against the read structure"})
     checks.append({"ok": c.get("freshness") != "STALE",
                    "label": "Fresh data",
