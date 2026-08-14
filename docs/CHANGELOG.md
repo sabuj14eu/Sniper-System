@@ -1,5 +1,32 @@
 # Changelog
 
+## 3.20 — Four horizons on the desk + a WHY block that refuses to flatter
+
+User asked for scalp and session boxes beside intraday and swing, and for
+the desk to say WHY a trade is valid. Reviewing the live GOLD output made
+the second part the important one: intraday showed R:R 1:6.78 with the
+entry 6.24 ATR away — a ratio that is an ARTIFACT of the distance, not a
+sign of quality, because the rule puts entry at one end of the range and
+TP at the other.
+- **One engine, four horizons** (`tf_candidate`): ⚡ Scalp 15m/12-bar ·
+  🟩 Intraday 15m/40-bar (unchanged, still composed from the shared
+  snapshot) · 🕐 Session 1h/24-bar · 🟪 Swing 4h/40-bar. Identical
+  disclosed arithmetic everywhere — a scalp is a NEARER STRUCTURE, never a
+  different strategy. (5m bars are not stored, so Scalp reads 15m with a
+  short lookback and says so.)
+- **WHY block per lane** (`validity`): every condition as an auditable
+  check — with the structure · fresh data · news window · validated bias ·
+  R:R ("a ratio, NOT evidence of quality") · entry reachable ("a limit
+  that never fills is not a trade") · measured history for that exact
+  setup class.
+- **Locked wording**: the block can never call a trade good. Verdicts are
+  CONDITIONS NOT MET / WATCH ONLY / UNPROVEN / PLAUSIBLE — and PLAUSIBLE
+  requires n>=20 real scored outcomes for that setup class.
+- **Inflated-R:R warning**: a big ratio with a distant entry is named as
+  such, in words, on the card.
+209 tests passing (2 new). No schema change.
+
+
 ## 3.19 — 🎛️ Trade Desk: ask any asset for its levels, plus a SWING lane
 
 User request: the Bot's levels only appear on scheduled pages and are easy

@@ -36,6 +36,21 @@ SWING_VERSION = "swing-v1"
 SWING_LOOKBACK = 40      # bars used for the structural high/low
 MIN_BARS = 60            # below this the structure read is not trustworthy
 
+# The four horizons the desk answers for. Same disclosed rules everywhere —
+# only the timeframe and the structural lookback change, so a "scalp" is
+# never a different strategy, just a nearer structure (v3.20).
+# 5m candles are not stored today, so SCALP reads 15m with a short lookback
+# and says so; if a 5m feed ever arrives this table is the only edit.
+HORIZONS = [
+    {"key": "scalp", "label": "⚡ Scalp", "tf": "15m", "lookback": 12,
+     "engine": "scalp-v1", "about": "~3h of structure — nearest levels, fastest decay"},
+    {"key": "session", "label": "🕐 Session", "tf": "1h", "lookback": 24,
+     "engine": "session-v1", "about": "~1 trading day of structure — hold through a session"},
+    {"key": "swing", "label": "🟪 Swing", "tf": "4h", "lookback": SWING_LOOKBACK,
+     "engine": SWING_VERSION, "about": "~1 week of structure — position horizon"},
+]
+MIN_BARS_BY_TF = {"5m": 60, "15m": 60, "1h": 60, "4h": 60}
+
 # How close price must be to call an entry "reachable now" — in ATR, so it
 # scales with the instrument instead of a fake universal pip distance.
 AT_ZONE_ATR = 0.25
@@ -78,30 +93,34 @@ def _rules(structure, r_high, r_low, atr_val, symbol):
     return (None, None, None, None, None, None)
 
 
-def swing_candidate(db: Session, symbol: str) -> dict:
-    """The 4h structural pullback candidate — same rules, slower horizon.
-    WAIT with explicit reason codes whenever a gate fails; never a
-    manufactured entry."""
+def tf_candidate(db: Session, symbol: str, tf: str = SWING_TF,
+                 lookback: int = SWING_LOOKBACK,
+                 engine: str = SWING_VERSION) -> dict:
+    """One horizon's structural pullback candidate. IDENTICAL rules at every
+    timeframe (v3.20) — only the bar size and the structural lookback move,
+    so a scalp is a nearer structure, never a different strategy. WAIT with
+    explicit reason codes whenever a gate fails; never a manufactured entry."""
     now = utcnow()
-    base = {"engine": SWING_VERSION, "symbol": symbol, "tf": SWING_TF,
-            "ts": now.isoformat()}
+    base = {"engine": engine, "symbol": symbol, "tf": tf,
+            "lookback": lookback, "ts": now.isoformat()}
     rows = (db.query(Candle).filter(Candle.symbol == symbol,
-                                    Candle.tf == SWING_TF)
-            .order_by(Candle.ts.desc()).limit(240).all())
+                                    Candle.tf == tf)
+            .order_by(Candle.ts.desc()).limit(max(240, lookback * 6)).all())
     rows.reverse()
-    rows = closed_only(rows, SWING_TF)          # a forming bar never counts
-    if len(rows) < MIN_BARS:
+    rows = closed_only(rows, tf)                # a forming bar never counts
+    MIN_BARS_TF = MIN_BARS_BY_TF.get(tf, MIN_BARS)
+    if len(rows) < MIN_BARS_TF:
         return {**base, "decision": "WAIT", "reasons": ["NO_HISTORY"],
-                "note": f"only {len(rows)} closed 4h bars stored — "
-                        f"{MIN_BARS} needed before structure is trustworthy"}
+                "note": f"only {len(rows)} closed {tf} bars stored — "
+                        f"{MIN_BARS_TF} needed before structure is trustworthy"}
 
     last_bar = rows[-1]
     age_min = int((market_reference_time(symbol, now)
                    - aware(last_bar.ts)).total_seconds() // 60)
-    fresh = age_min <= TF_MINUTES[SWING_TF] * STALE_BARS
+    fresh = age_min <= TF_MINUTES[tf] * STALE_BARS
     atr_val = atr(rows)
     structure = structure_state(rows)
-    window = rows[-SWING_LOOKBACK:]
+    window = rows[-lookback:]
     r_high = px_round(max(c.high for c in window), symbol)
     r_low = px_round(min(c.low for c in window), symbol)
     last = last_bar.close
@@ -131,10 +150,115 @@ def swing_candidate(db: Session, symbol: str) -> dict:
             "entry": px_round(entry, symbol), "sl": px_round(sl, symbol),
             "tp1": px_round(tp1, symbol), "tp2": px_round(tp2, symbol),
             "rr1": rr1, "rr2": round(abs(tp2 - entry) / risk, 2) if risk else None,
-            "why": f"{structure} pullback on 4h: {order_type} at the 40-bar "
-                   f"structural level, SL {SL_ATR} ATR beyond it, TP at the "
-                   f"opposite structural level",
+            "why": f"{structure} pullback on {tf}: {order_type} at the "
+                   f"{lookback}-bar structural level, SL {SL_ATR} ATR beyond "
+                   f"it, TP at the opposite structural level",
             "distance": distance_note(last, entry, atr_val)}
+
+
+def setup_class_history(db: Session, structure: str, direction: str) -> dict:
+    """What this exact setup class has actually DONE, from evaluated
+    records. UNKNOWN at n=0 — the desk never implies an edge it has not
+    measured (Evidence Law)."""
+    from app.models.trading import DecisionRecord
+    from app.services.stats import sample_verdict
+
+    key = f"{structure}-{direction}"
+    rows = (db.query(DecisionRecord)
+            .filter(DecisionRecord.evaluated_at.isnot(None)).all())
+    rs = [r.auto_r for r in rows
+          if (r.auto_call or {}).get("decision") == direction
+          and (r.auto_call or {}).get("structure") == structure
+          and r.auto_r is not None]
+    n = len(rs)
+    return {"key": key, "n": n,
+            "expectancy": round(sum(rs) / n, 2) if n else None,
+            "verdict": sample_verdict(n)}
+
+
+def validity(c: dict, *, news: str | None = None, bias: str | None = None,
+             history: dict | None = None) -> dict:
+    """WHY is this candidate valid — every condition stated as a check the
+    user can audit, plus the honest warnings (v3.20).
+
+    Locked wording rule: this NEVER says a trade is good. It reports which
+    disclosed conditions hold, which are weak, and what is unmeasured. The
+    strongest verdict available is PLAUSIBLE, and only when the setup has a
+    measured history — otherwise UNPROVEN. R:R is explicitly refused as
+    evidence of quality (v3.1 rule: R:R alone is never a rank)."""
+    if not c or c.get("decision") not in ("BUY", "SELL"):
+        return {"verdict": "NO SETUP", "checks": [], "warnings": []}
+    d, checks, warnings = c["decision"], [], []
+    struct = c.get("structure")
+    dist = c.get("distance") or {}
+    rr = c.get("rr1")
+
+    with_trend = (struct == "HH/HL" and d == "BUY") or (struct == "LH/LL" and d == "SELL")
+    checks.append({"ok": with_trend, "label": "With the structure",
+                   "detail": f"{struct} + {d} — the entry buys a pullback INTO the trend"
+                   if with_trend else f"{struct} vs {d} — against the read structure"})
+    checks.append({"ok": c.get("freshness") != "STALE",
+                   "label": "Fresh data",
+                   "detail": f"{c.get('tf', '15m')} candles {c.get('freshness', 'LIVE')}"
+                             f"{', last bar ' + str(c['age_min']) + 'm old' if c.get('age_min') is not None else ''}"})
+    if news is not None:
+        checks.append({"ok": news != "HIGH", "label": "News window",
+                       "detail": f"symbol news {news}"
+                                 + (" — HIGH blocks every lane" if news == "HIGH" else "")})
+    if bias is not None:
+        conflict = (bias == "bearish" and d == "BUY") or (bias == "bullish" and d == "SELL")
+        checks.append({"ok": not conflict, "label": "Validated bias",
+                       "detail": f"bias {bias or 'neutral/unavailable'}"
+                                 + (" — CONFLICTS with this direction" if conflict
+                                    else " — no conflict with this direction")})
+    checks.append({"ok": bool(rr and rr >= MIN_RR), "label": "Risk:reward",
+                   "detail": f"1:{rr} (minimum {MIN_RR}) — a ratio, NOT evidence of quality"})
+    reachable = dist.get("state") in ("AT ZONE", "NEAR")
+    checks.append({"ok": reachable, "label": "Entry reachable",
+                   "detail": f"{dist.get('state', 'UNKNOWN')}"
+                             + (f" · {dist['atr_away']} ATR away" if dist.get("atr_away") is not None else "")
+                             + " — a limit that never fills is not a trade"})
+    h = history or {}
+    measured = bool(h.get("n"))
+    checks.append({"ok": None if not measured else h["n"] >= 20,
+                   "label": "Measured history",
+                   "detail": (f"{h.get('key')}: n={h['n']}"
+                              + (f" · expectancy {h['expectancy']:+}R"
+                                 if h.get("expectancy") is not None else
+                                 " · expectancy not scored yet")
+                              + f" · {h.get('verdict') or 'sample ok'}")
+                   if measured else
+                   f"{h.get('key', 'this setup class')}: n=0 — HISTORICAL EDGE UNKNOWN, "
+                   "this platform has never scored this setup class yet"})
+
+    if dist.get("state") == "FAR":
+        warnings.append("The entry is more than 3 ATR away: price must travel a long "
+                        "way before this even fills, and the setup may be invalid by then.")
+    if rr and rr >= 4 and dist.get("state") in ("FAR", "APPROACHING"):
+        warnings.append(f"R:R 1:{rr} is INFLATED BY DISTANCE — the rule puts entry at one "
+                        "end of the range and TP at the other, so a far entry mechanically "
+                        "produces a big ratio. It is not a sign of a better trade.")
+    if not measured:
+        warnings.append("No outcome sample for this setup class yet — treat the levels as a "
+                        "hypothesis to observe, not an edge to size up.")
+
+    hard_ok = all(chk["ok"] for chk in checks if chk["ok"] is not None
+                  and chk["label"] in ("With the structure", "Fresh data",
+                                       "News window", "Validated bias", "Risk:reward"))
+    if not hard_ok:
+        verdict = "CONDITIONS NOT MET"
+    elif not reachable:
+        verdict = "WATCH ONLY — not reachable now"
+    elif not measured or h["n"] < 20:
+        verdict = "UNPROVEN — conditions hold, no measured history"
+    else:
+        verdict = "PLAUSIBLE — conditions hold, sample exists"
+    return {"verdict": verdict, "checks": checks, "warnings": warnings}
+
+
+def swing_candidate(db: Session, symbol: str) -> dict:
+    """Backwards-compatible alias for the 4h horizon."""
+    return tf_candidate(db, symbol, SWING_TF, SWING_LOOKBACK, SWING_VERSION)
 
 
 def desk_view(db: Session, symbol: str, user_id: int | None = None) -> dict:
@@ -155,11 +279,32 @@ def desk_view(db: Session, symbol: str, user_id: int | None = None) -> dict:
     if plan.get("entry"):
         plan = {**plan, "distance": distance_note(last, plan.get("entry"),
                                                   levels.get("atr"))}
+    news = ds["news"]["risk"]
+    bias = ds["market"].get("validated_bias")
+
+    def _wrap(cand, label, about):
+        hist = (setup_class_history(db, cand.get("structure"), cand["decision"])
+                if cand.get("decision") in ("BUY", "SELL") else None)
+        return {"label": label, "about": about, "c": cand, "history": hist,
+                "validity": validity(cand, news=news, bias=bias, history=hist)}
+
+    intraday["freshness"] = ds["freshness"]["candles"]["state"]
+    intraday["tf"] = "15m"
+    lanes = [_wrap(intraday, "🟩 Intraday", "15m · 40-bar structure — the same "
+                   "candidate /three-lane records")]
+    for h in HORIZONS:
+        if h["key"] == "scalp":
+            cand = tf_candidate(db, symbol, h["tf"], h["lookback"], h["engine"])
+            lanes.insert(0, _wrap(cand, h["label"], f'{h["tf"]} · {h["about"]}'))
+        else:
+            cand = tf_candidate(db, symbol, h["tf"], h["lookback"], h["engine"])
+            lanes.append(_wrap(cand, h["label"], f'{h["tf"]} · {h["about"]}'))
     return {"symbol": symbol, "snapshot": ds, "plan": plan,
             "intraday": intraday, "swing": swing_candidate(db, symbol),
+            "lanes": lanes,
             "last_close": last, "atr": levels.get("atr"),
             "freshness": {k: ds["freshness"][k]["state"] for k in ds["freshness"]},
-            "news": ds["news"]["risk"], "fingerprint": ds.get("fingerprint")}
+            "news": news, "bias": bias, "fingerprint": ds.get("fingerprint")}
 
 
 def tracked_symbols(db: Session) -> list[str]:

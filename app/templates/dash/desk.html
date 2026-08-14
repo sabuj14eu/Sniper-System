@@ -5,10 +5,11 @@
    production plan is the only validated one; the Bot lanes are PAPER
    research on both horizons. Nothing here executes. #}
 <h1 class="text-2xl font-bold text-white mb-1">🎛️ Trade Desk — ask any asset</h1>
-<p class="text-sm text-slate-500 mb-4">Pick a market and see its nearest levels right now:
-  the <b>validated production plan</b> (the only executable one), the <b>intraday paper candidate</b>
-  (15m, auto-v1 — the same one /three-lane shows) and the <b>swing paper candidate</b> (4h, swing-v1).
-  Each says how far price is from the entry. You place every order in MT5 — nothing here ever will.</p>
+<p class="text-sm text-slate-500 mb-4">Pick a market and see its nearest levels right now on
+  <b>four horizons</b> — ⚡ Scalp, 🟩 Intraday, 🕐 Session, 🟪 Swing — beside the <b>validated production
+  plan</b> (the only executable one). Every lane uses the SAME disclosed rules; only the timeframe and the
+  structural lookback change. Each says how far price is from the entry and <b>why the setup is or is not
+  valid</b>. You place every order in MT5 — nothing here ever will.</p>
 
 <form method="get" action="/desk" class="flex flex-wrap items-center gap-2 mb-5">
   <label class="text-sm text-slate-400">Asset</label>
@@ -78,13 +79,66 @@
 </div>
 {% endmacro %}
 
-<div class="grid lg:grid-cols-3 gap-4 mb-4">
+{% macro why_block(val) %}
+{% if val and val.checks %}
+<div class="border-t border-slate-800 mt-3 pt-2">
+  <div class="text-xs font-semibold mb-1 {{ 'text-emerald-400' if val.verdict.startswith('PLAUSIBLE')
+      else 'text-rose-400' if val.verdict.startswith('CONDITIONS') else 'text-amber-400' }}">
+    WHY: {{ val.verdict }}</div>
+  {% for chk in val.checks %}
+  <div class="text-[11px] leading-snug">
+    <span class="{{ 'text-emerald-500' if chk.ok else 'text-rose-400' if chk.ok is false else 'text-slate-500' }}">
+      {{ '✓' if chk.ok else '✗' if chk.ok is false else '•' }}</span>
+    <span class="text-slate-400">{{ chk.label }}:</span>
+    <span class="text-slate-500">{{ chk.detail }}</span>
+  </div>
+  {% endfor %}
+  {% for w in val.warnings %}
+  <div class="text-[11px] text-amber-400/90 mt-1">⚠ {{ w }}</div>
+  {% endfor %}
+</div>
+{% endif %}
+{% endmacro %}
+
+<div class="mb-4">
   {{ levels_card('🟦 Production plan', 'planner.build_plan — confirmed brain signal only, the ONLY executable levels',
                  v.plan, 'border-emerald-700/50', true) }}
-  {{ levels_card('🟩 Intraday (15m)', 'auto-v1 · structure pullback · paper research, never a production order',
-                 v.intraday, 'border-sky-700/40', false) }}
-  {{ levels_card('🟪 Swing (4h)', 'swing-v1 · same rules, slower horizon · paper research, never a production order',
-                 v.swing, 'border-purple-700/40', false) }}
+</div>
+
+<div class="grid xl:grid-cols-4 md:grid-cols-2 gap-4 mb-4">
+{% for lane in v.lanes %}
+<div class="bg-slate-900 border border-sky-700/40 rounded-xl p-4">
+  <div class="flex items-center justify-between mb-1">
+    <h3 class="font-semibold text-white">{{ lane.label }}</h3>
+    <span class="text-[10px] bg-sky-900/60 text-sky-300 rounded px-2 py-0.5">PAPER</span>
+  </div>
+  <div class="text-[11px] text-slate-500 mb-2">{{ lane.about }}</div>
+  {% set c = lane.c %}
+  {% if c.get('entry') %}
+  <div class="text-base font-bold {{ 'text-emerald-400' if c.decision == 'BUY' else 'text-rose-400' }}">{{ c.order_type }}</div>
+  <table class="data w-full mt-1 text-xs">
+    <tr><td class="text-slate-500">Entry</td><td class="font-mono text-white text-right">{{ c.entry | px(v.symbol) }}</td></tr>
+    <tr><td class="text-slate-500">SL</td><td class="font-mono text-rose-400 text-right">{{ c.sl | px(v.symbol) }}</td></tr>
+    <tr><td class="text-slate-500">TP1</td><td class="font-mono text-emerald-400 text-right">{{ c.tp1 | px(v.symbol) }}</td></tr>
+    {% if c.get('tp2') %}<tr><td class="text-slate-500">TP2</td><td class="font-mono text-emerald-500 text-right">{{ c.tp2 | px(v.symbol) }}</td></tr>{% endif %}
+    <tr><td class="text-slate-500">R:R</td><td class="text-right">1:{{ c.rr1 }}</td></tr>
+  </table>
+  {% if c.get('distance') %}
+  <div class="mt-2 text-xs">
+    <span class="font-semibold {{ 'text-emerald-400' if c.distance.state == 'AT ZONE' else 'text-sky-300' if c.distance.state == 'NEAR' else 'text-slate-400' }}">{{ c.distance.state }}</span>
+    {% if c.distance.atr_away is not none %}<span class="text-slate-500">· {{ c.distance.atr_away }} ATR ({{ c.distance.pct_away }}%)</span>{% endif %}
+  </div>
+  {% endif %}
+  {% else %}
+  <div class="text-sm text-amber-400 font-semibold">WAIT</div>
+  <div class="text-xs text-slate-500 mt-1">
+    {% if c.get('reasons') %}blocked by: {{ c.reasons | join(' · ') }}{% else %}no levels{% endif %}</div>
+  {% if c.get('note') %}<div class="text-[11px] text-slate-600 mt-1">{{ c.note }}</div>{% endif %}
+  <div class="text-[11px] text-slate-600 mt-1">Never manufactured to fill the box.</div>
+  {% endif %}
+  {{ why_block(lane.validity) }}
+</div>
+{% endfor %}
 </div>
 
 <div class="bg-slate-900 border border-slate-800 rounded-xl p-4 text-xs text-slate-500">
@@ -95,6 +149,9 @@
   they are PAPER, and their record is measured in the <a href="/three-lane" class="text-brand">three-lane evidence page</a>
   before any of them deserves your money. Distance is measured in ATR so it means the same thing on GOLD and on EURUSD:
   <b>AT ZONE</b> ≤0.25 ATR · <b>NEAR</b> ≤1 ATR · <b>APPROACHING</b> ≤3 ATR · <b>FAR</b> beyond that.
+  <b class="text-slate-300">The WHY block never says a trade is good</b> — the best verdict available is
+  PLAUSIBLE, and only once the setup class has a measured sample. A big R:R produced by a distant entry is
+  flagged as inflated, because the rule puts entry at one end of the range and TP at the other.
   Stale candles produce no levels at all (Freshness Law), and nothing on this page places, modifies or closes an order.
 </div>
 {% endif %}

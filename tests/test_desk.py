@@ -11,7 +11,7 @@ H = {"X-Brain-Secret": "test-brain-secret"}
 
 
 def _trend(client, symbol, tf, base, up=True, bars=200, stale_days=0):
-    step = {"15m": 900, "4h": 14400}[tf]
+    step = {"5m": 300, "15m": 900, "1h": 3600, "4h": 14400}[tf]
     end = int(time.time()) - stale_days * 86400
     candles, price = [], base
     for i in range(bars):
@@ -110,7 +110,7 @@ def test_desk_intraday_matches_the_shared_snapshot(client):
     db.close()
 
 
-def test_desk_page_renders_all_three_horizons(admin_client, client):
+def test_desk_page_renders_all_horizons_with_why(admin_client, client):
     from app.database import SessionLocal
     from app.services.desk import tracked_symbols
 
@@ -122,10 +122,73 @@ def test_desk_page_renders_all_three_horizons(admin_client, client):
 
     page = admin_client.get("/desk?symbol=PAGESYM")
     assert page.status_code == 200
-    for token in ("Trade Desk", "Production plan", "Intraday (15m)",
-                  "Swing (4h)", "PAGESYM", "PAPER — research",
-                  "only executable", "never manufactured",
-                  "nothing on this page places"):
+    for token in ("Trade Desk", "Production plan", "⚡ Scalp", "🟩 Intraday",
+                  "🕐 Session", "🟪 Swing", "PAGESYM", "PAPER",
+                  "only executable", "nothing on this page places",
+                  "never says a trade is good"):
         assert token in page.text
     # An unknown symbol falls back instead of 500ing or inventing data.
     assert admin_client.get("/desk?symbol=NOPE").status_code == 200
+
+
+def test_validity_explains_why_and_never_calls_a_trade_good():
+    """v3.20: the WHY block is auditable and honest — it names each
+    condition, refuses R:R as evidence, flags a ratio inflated by a distant
+    entry, and can never rank a setup above PLAUSIBLE."""
+    from app.services.desk import validity
+
+    far = {"decision": "BUY", "structure": "HH/HL", "tf": "15m",
+           "freshness": "LIVE", "age_min": 3, "rr1": 6.78,
+           "distance": {"state": "FAR", "atr_away": 6.24}}
+    v = validity(far, news="LOW", bias="neutral",
+                 history={"key": "HH/HL-BUY", "n": 0})
+    assert v["verdict"] == "WATCH ONLY — not reachable now"
+    joined = " ".join(v["warnings"])
+    assert "INFLATED BY DISTANCE" in joined          # the real GOLD critique
+    assert "never scored this setup class" in " ".join(
+        c["detail"] for c in v["checks"])
+    assert any("NOT evidence of quality" in c["detail"] for c in v["checks"])
+
+    # Reachable + conditions hold, but no sample -> UNPROVEN, never "good".
+    near = {**far, "rr1": 2.0, "distance": {"state": "NEAR", "atr_away": 0.6}}
+    v2 = validity(near, news="LOW", bias="bullish",
+                  history={"key": "HH/HL-BUY", "n": 3, "expectancy": 0.4,
+                           "verdict": "LOW SAMPLE"})
+    assert v2["verdict"].startswith("UNPROVEN")
+
+    # A measured sample is the ONLY way to reach the top rung.
+    v3 = validity(near, news="LOW", bias="bullish",
+                  history={"key": "HH/HL-BUY", "n": 40, "expectancy": 0.3,
+                           "verdict": "MODERATE SAMPLE"})
+    assert v3["verdict"].startswith("PLAUSIBLE")
+    for verdict in (v["verdict"], v2["verdict"], v3["verdict"]):
+        assert "GOOD" not in verdict.upper() and "STRONG" not in verdict.upper()
+
+    # A conflicting bias or HIGH news fails the conditions outright.
+    v4 = validity(near, news="HIGH", bias="bearish",
+                  history={"key": "HH/HL-BUY", "n": 40})
+    assert v4["verdict"] == "CONDITIONS NOT MET"
+    assert validity({"decision": "WAIT"})["verdict"] == "NO SETUP"
+
+
+def test_every_horizon_uses_the_same_rules(client):
+    """Scalp/session/swing are ONE engine at three lookbacks — a scalp is a
+    nearer structure, never a different strategy."""
+    from app.database import SessionLocal
+    from app.services.autonomous import SL_ATR
+    from app.services.desk import HORIZONS, tf_candidate
+
+    for tf in ("15m", "1h", "4h"):
+        _trend(client, "MULTISYM", tf, 1000.0, up=True)
+    db = SessionLocal()
+    for h in HORIZONS:
+        c = tf_candidate(db, "MULTISYM", h["tf"], h["lookback"], h["engine"])
+        assert c["engine"] == h["engine"] and c["tf"] == h["tf"]
+        assert c["lookback"] == h["lookback"]
+        if c.get("entry"):
+            # identical arithmetic at every horizon
+            assert abs(c["sl"] - (c["entry"] - SL_ATR * c["atr"])) < max(c["atr"] * 0.02, 0.01)
+            assert c["rr1"] >= 1.0
+        else:
+            assert c["reasons"]
+    db.close()
