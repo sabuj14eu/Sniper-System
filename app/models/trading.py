@@ -536,3 +536,52 @@ class NewsScenario(Base):
     outcome_class: Mapped[str] = mapped_column(String(16), default="PENDING")
     outcome: Mapped[dict] = mapped_column(JSON, default=dict)
     evaluated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class SessionCandidate(Base):
+    """🟪 PRE-COUNCIL session candidate (v3.6, explicit user decision).
+
+    The candidate-generation layer (session_caller on the bot box) proposes
+    a setup BEFORE the v18 council votes. That proposal is a research event
+    in its own right and is recorded here so the whole funnel is countable:
+
+        CANDIDATE -> v18 COUNCIL -> PRODUCTION CALL -> MT5 -> OUTCOME
+
+    Kept SEPARATE from Signal on purpose. Merging the two would destroy the
+    measurements this table exists for: how many candidates are generated,
+    how often the council approves them, how many REJECTED candidates would
+    have worked, and the candidate -> triggered -> TP/SL performance.
+
+    IMMUTABLE by contract: the proposal columns are written once at capture.
+    Only council linkage and outcome fill in later, from fixed rules.
+    A candidate is NEVER a production order and is never counted as one.
+    """
+
+    __tablename__ = "session_candidates"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    # Source artifact — one candidate per artifact, idempotent capture.
+    artifact_id: Mapped[int | None] = mapped_column(ForeignKey("brain_artifacts.id"),
+                                                    nullable=True, unique=True, index=True)
+    source: Mapped[str] = mapped_column(String(32), default="session_caller")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, index=True)
+    session: Mapped[str] = mapped_column(String(16), default="")
+    # The proposal, verbatim (write-once).
+    symbol: Mapped[str] = mapped_column(String(32), index=True)
+    direction: Mapped[str] = mapped_column(String(8))            # BUY|SELL
+    entry: Mapped[float | None] = mapped_column(Float, nullable=True)
+    sl: Mapped[float | None] = mapped_column(Float, nullable=True)
+    tp1: Mapped[float | None] = mapped_column(Float, nullable=True)
+    rr: Mapped[float | None] = mapped_column(Float, nullable=True)
+    note: Mapped[str] = mapped_column(String(500), default="")
+    payload: Mapped[dict] = mapped_column(JSON, default=dict)     # raw, append-only
+    # Council linkage — PENDING until a matching brain decision appears.
+    council_status: Mapped[str] = mapped_column(String(16), default="PENDING", index=True)
+    council_signal_id: Mapped[int | None] = mapped_column(ForeignKey("signals.id"), nullable=True)
+    council_reason: Mapped[str] = mapped_column(String(255), default="")
+    council_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    # Hypothetical outcome of the CANDIDATE'S OWN levels, same fixed rules
+    # as the lab — this is what answers "would the rejected one have won?".
+    outcome: Mapped[str] = mapped_column(String(16), default="PENDING")
+    outcome_r: Mapped[float | None] = mapped_column(Float, nullable=True)
+    evaluated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)

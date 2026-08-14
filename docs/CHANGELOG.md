@@ -1,5 +1,63 @@
 # Changelog
 
+## 3.6 — 🟪 PRE-COUNCIL candidate: its own card, its own record, measured
+
+Explicit user decision: the pre-council candidate and the production
+Session Call are TWO DIFFERENT EVENTS and must both stay visible. Merging
+or hiding either destroys the measurements the comparison exists for.
+Hierarchy now recorded end to end:
+    CANDIDATE -> v18 COUNCIL -> PRODUCTION CALL -> MT5 STATUS -> OUTCOME
+- **New table `session_candidates`** (models/trading.py): immutable
+  proposal columns (symbol/direction/entry/sl/tp1/rr/note/payload) plus
+  council linkage (PENDING/APPROVED/REJECTED/NO_RESPONSE + signal ref +
+  reason) and hypothetical outcome (fixed lab rules, R units). Kept
+  SEPARATE from Signal on purpose — a candidate is research, never a
+  production order, and is never counted as one.
+- **services/candidates.py**: `materialize` (idempotent capture from
+  BrainArtifact kind session_call/session_candidate, one row per
+  artifact), `link_council` (match on symbol+direction+entry within 0.2%
+  inside a 3h window; silence becomes NO_RESPONSE, never approval),
+  `evaluate` (candidate's OWN levels scored by ai_analyst._resolve — this
+  is what answers "would the rejected candidate have worked?"),
+  `funnel_stats` (generated/approved/rejected/no-response/awaiting,
+  conversion % with Wilson CI, per-class outcomes, Evidence-Law labels),
+  `latest_card`, `refresh`. Wired into the sweeper.
+- **Separate 📋 SESSION CANDIDATE card** above the 📌 SESSION CALL on
+  /planner, /ai-trading and /session — ALWAYS rendered when a candidate
+  exists, including when a production call exists. Shows council verdict,
+  hypothetical outcome, and the funnel line. Never described as a call.
+- v3.5 "⚠ ALREADY IN THE MARKET — do NOT place it again" protection kept
+  and covered by test.
+189 tests passing (6 new).
+
+MIGRATION (Postgres — run before restart; SQLite/dev auto-creates):
+```sql
+CREATE TABLE IF NOT EXISTS session_candidates (
+    id SERIAL PRIMARY KEY,
+    artifact_id INTEGER UNIQUE REFERENCES brain_artifacts(id),
+    source VARCHAR(32) DEFAULT 'session_caller',
+    created_at TIMESTAMPTZ DEFAULT now(),
+    session VARCHAR(16) DEFAULT '',
+    symbol VARCHAR(32) NOT NULL,
+    direction VARCHAR(8) NOT NULL,
+    entry DOUBLE PRECISION, sl DOUBLE PRECISION,
+    tp1 DOUBLE PRECISION, rr DOUBLE PRECISION,
+    note VARCHAR(500) DEFAULT '',
+    payload JSON DEFAULT '{}',
+    council_status VARCHAR(16) DEFAULT 'PENDING',
+    council_signal_id INTEGER REFERENCES signals(id),
+    council_reason VARCHAR(255) DEFAULT '',
+    council_at TIMESTAMPTZ,
+    outcome VARCHAR(16) DEFAULT 'PENDING',
+    outcome_r DOUBLE PRECISION,
+    evaluated_at TIMESTAMPTZ
+);
+CREATE INDEX IF NOT EXISTS ix_session_candidates_created_at ON session_candidates(created_at);
+CREATE INDEX IF NOT EXISTS ix_session_candidates_symbol ON session_candidates(symbol);
+CREATE INDEX IF NOT EXISTS ix_session_candidates_council_status ON session_candidates(council_status);
+```
+
+
 ## 3.5 — The SESSION CALL never invites a second order
 
 Live-data finding: the card showed "BTC SELL LIMIT ... TRIGGERED (position

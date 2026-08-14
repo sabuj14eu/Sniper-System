@@ -27,6 +27,54 @@
 </div>
 {% endif %}
 {% endmacro %}
+{# 🟪 PRE-COUNCIL CANDIDATE (v3.6, explicit user decision) — its OWN card,
+   ALWAYS rendered alongside the production call when one exists. These are
+   two different events: candidate-generation vs council-validated plan.
+   Merging or hiding either destroys the conversion measurement (how many
+   candidates, how often approved, would the rejected ones have worked).
+   A candidate is RESEARCH: never a call, never a production order. #}
+{% if candidate %}
+<div class="bg-slate-900 border-2 border-purple-600/60 rounded-xl p-5 mb-4">
+  <div class="flex flex-wrap items-center gap-x-4 gap-y-2">
+    <span class="font-bold text-purple-300 tracking-wide">📋 SESSION CANDIDATE · {{ candidate.session }}</span>
+    <span class="text-xs font-semibold bg-purple-900/60 text-purple-200 rounded px-2 py-0.5">PRE-COUNCIL — NOT A CALL</span>
+    <span class="font-bold text-lg {{ 'text-emerald-400' if candidate.direction == 'BUY' else 'text-rose-400' }}">
+      {{ candidate.symbol }} {{ candidate.direction }}{% if candidate.entry %} LIMIT
+      <span class="font-mono">{{ candidate.entry | px(candidate.symbol) }}</span>{% endif %}</span>
+    {% if candidate.sl %}<span class="font-mono text-sm text-rose-400">❌ SL {{ candidate.sl | px(candidate.symbol) }}</span>{% endif %}
+    {% if candidate.tp1 %}<span class="font-mono text-sm text-emerald-400">✅ TP {{ candidate.tp1 | px(candidate.symbol) }}</span>{% endif %}
+    {% if candidate.rr %}<span class="text-sm text-slate-300">R:R 1:{{ candidate.rr }}</span>{% endif %}
+  </div>
+  <div class="text-xs text-slate-400 mt-2">
+    {{ candidate.source }} · {{ candidate.age_min }}m ago ·
+    <b class="{{ 'text-emerald-400' if candidate.council == 'APPROVED'
+                 else 'text-rose-400' if candidate.council == 'REJECTED'
+                 else 'text-slate-400' }}">v18 council: {{ candidate.council }}</b>
+    {% if candidate.council_reason %}<span class="text-slate-600">({{ candidate.council_reason[:80] }})</span>{% endif %}
+    {% if candidate.outcome and candidate.outcome != 'PENDING' %}
+    · hypothetical outcome <b>{{ candidate.outcome }}</b>{% if candidate.outcome_r is not none %} ({{ '%+.2f' % candidate.outcome_r }}R){% endif %}
+    {% endif %}
+  </div>
+  {% if candidate.note %}<div class="text-xs text-slate-500 mt-1">{{ candidate.note }}</div>{% endif %}
+  {% if cand_funnel and cand_funnel.generated %}
+  <div class="border-t border-slate-800 mt-2 pt-2 text-xs text-slate-500">
+    Funnel ({{ cand_funnel.days }}d): <b class="text-white">{{ cand_funnel.generated }}</b> generated ·
+    {{ cand_funnel.approved }} approved · {{ cand_funnel.rejected }} rejected ·
+    {{ cand_funnel.no_response }} no-response · {{ cand_funnel.awaiting }} awaiting
+    {% if cand_funnel.conversion_pct is not none %} · conversion <b class="text-sky-300">{{ cand_funnel.conversion_pct }}%</b>{% if cand_funnel.conversion_ci %} (CI {{ cand_funnel.conversion_ci[0] }}–{{ cand_funnel.conversion_ci[1] }}%){% endif %}{% endif %}
+    {% if cand_funnel.verdict %}<span class="text-amber-400">· {{ cand_funnel.verdict }}</span>{% endif %}
+    {% if cand_funnel.rejected_stats.n_scored %}
+    <br>Rejected candidates, would they have worked? n={{ cand_funnel.rejected_stats.n_scored }} ·
+    WR {{ cand_funnel.rejected_stats.wr }}% · exp {{ '%+.2f' % cand_funnel.rejected_stats.expectancy_r }}R
+    <span class="text-slate-600">— hypothetical, the council's veto stands</span>
+    {% endif %}
+    <a href="/three-lane" class="text-brand">evidence →</a>
+  </div>
+  {% endif %}
+  <div class="text-xs text-slate-600 mt-1">Candidate → v18 council → production call. This box is the FIRST step only:
+    research evidence, never a production order, never counted as one. It never replaces the Session Call below.</div>
+</div>
+{% endif %}
 {% if call.status == 'CALL' %}{% set p = call.p %}
 <div class="bg-slate-900 border-2 border-emerald-600/70 rounded-xl p-5 mb-6">
   <div class="flex flex-wrap items-center gap-x-4 gap-y-2">

@@ -237,6 +237,21 @@ def _ai_round(db: Session):
         return None
 
 
+
+def _candidate_lane(db: Session) -> tuple[dict | None, dict | None]:
+    """🟪 PRE-COUNCIL card + funnel stats (v3.6). Kept SEPARATE from the
+    production Session Call on purpose: two events, two cards, both shown
+    whenever both exist — merging them would erase the conversion
+    measurement. Failures here never touch the production call."""
+    try:
+        from app.services.candidates import funnel_stats, latest_card, refresh
+
+        refresh(db)
+        return latest_card(db), funnel_stats(db)
+    except Exception:
+        return None, None
+
+
 def build_session_call(plans: list[dict], ready: list[dict], session: str) -> dict:
     """📌 SESSION CALL — the one-glance card (the message that keeps you
     from buying the top). Strictly the #1 READY plan: a confirmed brain
@@ -392,6 +407,7 @@ def build_session_command(db: Session, now: datetime,
 def planner(request: Request, db: Session = Depends(get_db),
             user: User = Depends(current_user)):
     now = utcnow()
+    _cand, _cfun = _candidate_lane(db)
     # v3.3: ONE decision-snapshot build per symbol feeds the plans, the
     # Session Command lanes and the card — never a second market read.
     cmd = build_session_command(db, now, user_id=user.id)
@@ -404,6 +420,7 @@ def planner(request: Request, db: Session = Depends(get_db),
         "best": ready[:3], "session": current_session(now),
         "call": build_session_call(plans, ready, current_session(now)),
         "cmd": cmd, "ai_round": _ai_round(db),
+        "candidate": _cand, "cand_funnel": _cfun,
         "news_scn": _news_scenarios(db, plans),
         "next_session": nxt, "next_min": nxt_min, "accounts": accounts, "now": now,
     })
@@ -446,6 +463,7 @@ def ai_trading(request: Request, account: int = 0, db: Session = Depends(get_db)
     truth the platform holds into one screen. Recommendations only; the
     human places, modifies, and closes every order."""
     now = utcnow()
+    _cand, _cfun = _candidate_lane(db)
     accounts = (db.query(MT5Account).filter_by(user_id=user.id)
                 .order_by(MT5Account.id).all())
     acc = next((a for a in accounts if a.id == account), None) or \
@@ -491,6 +509,7 @@ def ai_trading(request: Request, account: int = 0, db: Session = Depends(get_db)
         "call": build_session_call(plans, ready, current_session(now)),
         "cmd": cmd,
         "ai_round": _ai_round(db),
+        "candidate": _cand, "cand_funnel": _cfun,
         "alerts": alerts, "session": current_session(now), "next_session": nxt,
         "next_min": nxt_min, "fresh": fresh, "total_symbols": len(plans),
         "v18_age_h": h_age(last_sig), "v7_age_h": h_age(last_v7), "now": now,

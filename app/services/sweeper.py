@@ -179,6 +179,16 @@ def run_sweep(db: Session) -> dict:
             result["news_scored"] = n
     except Exception:
         log.exception("news scenarios failed")
+    # v3.6: capture PRE-COUNCIL candidates, link the council verdict and
+    # score matured ones — the candidate->call conversion measures itself.
+    try:
+        from app.services.candidates import refresh as _cand_refresh
+
+        for k, v in _cand_refresh(db).items():
+            if v:
+                result[f"cand_{k}"] = v
+    except Exception:
+        log.exception("candidate funnel failed")
     if any(result.values()):
         log.info("sweep: %s", result)
     return result
