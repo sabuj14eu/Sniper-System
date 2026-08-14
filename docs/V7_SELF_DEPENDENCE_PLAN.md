@@ -75,15 +75,15 @@ the Phase-1 gaps to close.
 | entry distance in ATR *at birth* | ✅ | `entry_dist_atr` (v3.21) |
 | bias (validated), news state | ✅ | snapshot sections |
 | macro (DXY/US10Y/OIL state) | ✅ | snapshot `macro` (in fingerprint) |
-| regime (RANGE/TREND) | ⬜ | in snapshot, not stamped on candidates |
-| spread at decision time | ⬜ | needs reporter to ship spread; else UNKNOWN |
-| volatility context (ATR vs its own average) | ⬜ | cheap to compute at birth |
+| regime (RANGE/TREND) | ✅ | `lane_observations.regime` (v4.0) |
+| spread at decision time | ⬜ **ONLY OPEN GAP** | column exists, NULL on every row until the bot box ships spread — never guessed |
+| volatility context (ATR vs its own average) | ✅ | `vol_ratio` (v4.0), None until 115+ bars |
 | filled? / outcome TP1/SL/TIMEOUT/NO-FILL | ✅ | `_resolve` |
-| time-to-fill | ⬜ | `_resolve` knows the trigger bar — return it |
-| MAE / MFE (worst/best excursion after fill, in R) | ⬜ | extend `_resolve`, backward-compatible extra fields |
-| structural invalidation hit before fill? | ⬜ | level already computed (v3.21) — record whether it fired |
+| time-to-fill | ✅ | `time_to_fill_min` (v4.0) |
+| MAE / MFE (worst/best excursion after fill, in R) | ✅ | `mae_r`/`mfe_r` (v4.0) |
+| structural invalidation hit before fill? | ✅ (finding) | `invalidated_before_fill` — structurally unreachable for this engine family (stop beyond entry); documented in code + test |
 | final R | ✅ | `*_r` columns |
-| **ALL FOUR desk horizons recorded, all 8 symbols** | ⬜ | today only the intraday auto lane records, ≤3 symbols/session |
+| **ALL FOUR desk horizons recorded, all symbols** | ✅ | `collector.record_all` (v4.0), one row per closed bar, WAITs included |
 
 **Phase-1 definition of done = every ⬜ above is ✅**, recorded by the
 sweeper on a fixed cadence, resolved by the same fixed rules, and disclosed
