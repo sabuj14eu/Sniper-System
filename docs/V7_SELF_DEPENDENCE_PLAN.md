@@ -155,6 +155,12 @@ in 12 minutes, n=31, E −0.18R → **WAIT, even though the chart looks good.**
    competitor with a versioned protocol.
 8. Coordinate bot-box changes through the user's brain-v2 session; this
    repo's audits live in `docs/audits/`.
+9. **Recorded market state is history — never rewritten** (v4.2 user
+   decision). `market_snapshots` rows are frozen at insert; only the
+   outcome columns fill in, and only after the observation window has
+   closed. An outcome written early is look-ahead, and one contaminated
+   row poisons every statistic Phase 2 computes. The Daily Brief may grow
+   in what it *records*; it may never grow a path into a decision.
 
 ## 6. Division of labor
 
@@ -202,5 +208,17 @@ dependency bump.
   brief has no write path to the desk, v7, the council or MT5. This is the
   only sanctioned place an LLM may write user-facing market prose, and
   rule §5.7 (no LLM in the decision path) is unchanged by it.
+- 2026-08-14 — **Market-state memory shipped (v4.2, 252 tests)** — table
+  `market_snapshots`: one immutable, machine-readable row per brief holding
+  ONLY what was known at that moment (levels with provenance and distances,
+  scenario in its own columns, bias/news/freshness/macro, price with its
+  own timestamp). ORM guard `SnapshotImmutable` refuses any edit to an
+  information-state column; outcomes are NULL until the 24h observation
+  window closes and are then filled by `snapshot-outcome-v1` (first event
+  wins + MFE/MAE in ATR + time-to-event). This is a SECOND dataset beside
+  `lane_observations`: lanes record *candidate trades*, snapshots record
+  *market states*. Phase 2 reads both; neither feeds a decision.
+  The brief itself is now AI-optional: a template narrator prints the same
+  structure and prices in fixed sentences, held to the same grounding rule.
 - Phase 2 — not started. Phase 3 — not started. Phase 4 — not started.
   Phase 5 — not started (blocked on Phases 1–4 + user security pass).

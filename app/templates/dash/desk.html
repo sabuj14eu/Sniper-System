@@ -184,9 +184,13 @@
   {% if brief.narrative %}
   <div class="text-sm text-slate-300 whitespace-pre-line mb-3">{{ brief.narrative }}</div>
   {% else %}
-  <div class="text-xs text-slate-500 mb-3">AI narrative unavailable
-    ({{ brief.grounding.get('verdict', 'NOT_CONFIGURED') }}) — deterministic brief shown.
-    {% if brief.grounding.get('invented_numbers') %}Rejected for using numbers not in the facts:
+  {# v4.2: the TEMPLATE brief. Same structure, same prices, plainer words —
+     so a dead or unfunded AI key changes the wording only. #}
+  <div class="text-sm text-slate-300 whitespace-pre-line mb-2">{{ brief.template_narrative }}</div>
+  <div class="text-[11px] text-slate-500 mb-3">AI narrative unavailable
+    ({{ brief.grounding.get('verdict', 'NOT_CONFIGURED') }}) — template brief shown:
+    every level, distance and scenario above is identical, only the wording is plainer.
+    {% if brief.grounding.get('invented_numbers') %}The model's text was rejected for using numbers not in the facts:
       <span class="font-mono text-rose-400">{{ brief.grounding['invented_numbers'] | join(', ') }}</span>.{% endif %}</div>
   {% endif %}
 
@@ -222,6 +226,26 @@
     </div>
   </div>
 
+  {# v4.2 the level ladder as recorded — price in its right place in the
+     structure, each line naming the timeframe it came from. #}
+  {% if brief.facts.get('levels') %}
+  <div class="mt-3">
+    <div class="text-xs text-slate-500 mb-1">📐 Level ladder as recorded — price
+      <span class="font-mono text-slate-300">{{ brief.price }}</span></div>
+    <table class="data w-full text-xs">
+      <tr><th>Level</th><th>Type</th><th>Source</th><th>Distance</th><th>In ATR</th></tr>
+      {% for l in brief.facts['levels'] | reverse %}
+      <tr class="{{ 'bg-slate-800/40' if l.level_type in ('session_high','session_low') }}">
+        <td class="font-mono text-slate-200">{{ l.level_price }}</td>
+        <td class="text-slate-400">{{ l.level_type }}</td>
+        <td class="text-slate-500">{{ l.source }}</td>
+        <td class="font-mono text-slate-400">{{ l.distance_from_price if l.distance_from_price is not none else '—' }}</td>
+        <td class="font-mono text-slate-300">{{ l.distance_in_atr if l.distance_in_atr is not none else 'UNKNOWN' }}</td></tr>
+      {% endfor %}
+    </table>
+  </div>
+  {% endif %}
+
   <div class="mt-3">
     <div class="text-xs text-slate-500 mb-1">📰 Recorded events cited ({{ brief.news | length }})
       {% if not brief.news %}<span class="text-amber-400">— NEWS DATA UNAVAILABLE for this asset/window; no narrative was invented to fill it.</span>{% endif %}</div>
@@ -233,6 +257,24 @@
       {% if n.previous is not none %}· prev {{ n.previous }}{% endif %}</div>
     {% endfor %}
   </div>
+  {% if memory %}
+  <div class="mt-3 border-t border-slate-800 pt-2">
+    <div class="text-xs text-slate-500">📦 Market-state memory:
+      <b class="text-white">{{ memory.total }}</b> snapshots stored ·
+      {{ memory.resolved }} scored · {{ memory.open }} still inside their
+      {{ memory.observation_h }}h observation window
+      (<span class="font-mono">{{ memory.ruleset }}</span>).
+      Each snapshot keeps only what was known at that moment and is never edited afterwards.</div>
+    {% if memory.by_scenario %}
+    <div class="text-[11px] text-slate-600 mt-1">States recorded:
+      {% for s in memory.by_scenario %}<span class="text-slate-400">{{ s.scenario }} ×{{ s.n }}</span>{{ ' · ' if not loop.last }}{% endfor %}</div>
+    {% endif %}
+    {% if memory.by_outcome %}
+    <div class="text-[11px] text-slate-600 mt-1">What followed (counts only, no edge claimed):
+      {% for o in memory.by_outcome %}<span class="text-slate-400">{{ o.outcome }} ×{{ o.n }}</span>{{ ' · ' if not loop.last }}{% endfor %}</div>
+    {% endif %}
+  </div>
+  {% endif %}
   <div class="text-[11px] text-slate-600 mt-3">These are market scenarios, not executable orders. The scenario is
     chosen by the deterministic engine from stored levels; AI only writes the prose and is rejected if it uses a
     number that is not in the facts. The Brief has no path to Trade Desk levels, to v7, to the council, to risk

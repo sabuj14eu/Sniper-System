@@ -1,5 +1,110 @@
 # Changelog
 
+## 4.2 — 📦 MARKET-STATE MEMORY + the TEMPLATE brief (AI-optional by design)
+
+Two user decisions, one release. Architecture unchanged: no AI decision
+path, no connection from the Brief to v7, Brain, Council, RiskManager,
+Executor or MT5 — now proven by an audit test that greps the executable
+source of both services for those names.
+
+**A. The brief no longer depends on a funded API key.**
+User decision, verbatim intent: *"if api dead ... it will look similar. Main
+point is not good language. main is price show right place in structure
+wise."* `brief.deterministic_narrative()` writes the same brief in fixed
+sentences filled from the tables: price and its session, structure per
+timeframe, ATR per timeframe, where price sits inside the recorded range
+(with both distances in ATR), both scenarios with triggers/targets/
+invalidation, the recorded news rows, and the "not a forecast, not an
+order" closing. It is held to the SAME grounding rule as the model — a
+test verifies its prose against the facts on three instruments. New
+column `market_briefs.template_narrative`; `narrative_source` is now
+`AI` or `TEMPLATE`. The desk also prints the **level ladder as a table**:
+level, type, source timeframe/lookback, distance, distance in ATR.
+
+**B. New table `market_snapshots` — the machine-readable memory.**
+Every brief generation now stores the *information state that existed at
+that moment*, never the prose: identity + previous_snapshot_id chain,
+price with its own timestamp, ATR and structure per timeframe, bias, news
+state, data freshness, macro, the full level ladder with per-level
+provenance and distances, and the deterministic scenario stored in its own
+columns (scenario, bull/bear trigger, targets, invalidation). AI is
+recorded only as `ai_model` / `prompt_version` / `ai_validation`
+(PASSED/FAILED) — rejected AI text is kept on the brief for audit and is
+never evidence.
+- **Immutability is enforced, not promised.** A SQLAlchemy `before_update`
+  guard in `models/trading.py` raises `SnapshotImmutable` if any
+  information-state column of a stored snapshot is edited. The 19:00 row
+  that said `news=LOW, scenario=RANGE, price=4390` still says exactly that
+  after 20:00 disagrees. A test asserts frozen ∪ outcome == every column,
+  so a future column cannot be silently left unprotected.
+- **No look-ahead.** Outcome columns are NULL at birth.
+  `market_memory.resolve_snapshots` fills them only after the snapshot's
+  own observation window (24h) has fully closed, by fixed rules
+  (`snapshot-outcome-v1`): first event wins — BULL/BEAR target reached,
+  BULL/BEAR trigger filled, NO_MEANINGFUL_MOVE, or WINDOW_EXPIRED_NO_DATA
+  — plus MFE/MAE in ATR and time-to-event. No labels, no predictions, no R.
+- Desk shows a memory line: snapshots stored / scored / still inside their
+  window, recorded states and what followed — counts only, no edge claimed.
+- No new dependency. No scikit-learn. No model. Phase 2 will read this
+  table; nothing here reads it back into a decision.
+252 tests passing (11 new, including audit tests A–E requested by the user:
+no trading dependency · reproducibility · AI cannot change facts ·
+historical immutability · no look-ahead).
+
+MIGRATION (Postgres — run before restart; SQLite/dev auto-creates):
+```sql
+ALTER TABLE market_briefs ADD COLUMN IF NOT EXISTS template_narrative TEXT DEFAULT '';
+
+CREATE TABLE IF NOT EXISTS market_snapshots (
+    id SERIAL PRIMARY KEY,
+    symbol VARCHAR(32) NOT NULL,
+    timestamp_utc TIMESTAMPTZ DEFAULT now(),
+    session VARCHAR(16) DEFAULT '',
+    brief_type VARCHAR(16) DEFAULT 'DAILY',
+    previous_snapshot_id INTEGER REFERENCES market_snapshots(id),
+    brief_id INTEGER REFERENCES market_briefs(id),
+    ruleset VARCHAR(24) DEFAULT 'snapshot-v1',
+    snapshot_fingerprint VARCHAR(32) DEFAULT '',
+    current_price DOUBLE PRECISION,
+    price_timestamp TIMESTAMPTZ,
+    atr_by_tf JSON DEFAULT '{}',
+    structure_15m VARCHAR(16) DEFAULT '',
+    structure_1h VARCHAR(16) DEFAULT '',
+    structure_4h VARCHAR(16) DEFAULT '',
+    bias VARCHAR(16) DEFAULT '',
+    news_state VARCHAR(16) DEFAULT '',
+    data_freshness VARCHAR(16) DEFAULT '',
+    macro JSON DEFAULT '{}',
+    news_events JSON DEFAULT '[]',
+    levels JSON DEFAULT '[]',
+    scenario VARCHAR(32) DEFAULT 'UNKNOWN',
+    bullish_trigger DOUBLE PRECISION,
+    bearish_trigger DOUBLE PRECISION,
+    bullish_targets JSON DEFAULT '[]',
+    bearish_targets JSON DEFAULT '[]',
+    bullish_invalidation VARCHAR(160) DEFAULT '',
+    bearish_invalidation VARCHAR(160) DEFAULT '',
+    ai_model VARCHAR(64) DEFAULT '',
+    prompt_version VARCHAR(32) DEFAULT '',
+    ai_validation VARCHAR(16) DEFAULT 'NOT_CONFIGURED',
+    narrative_source VARCHAR(16) DEFAULT 'TEMPLATE',
+    observation_h INTEGER DEFAULT 24,
+    outcome VARCHAR(32),
+    outcome_detail JSON DEFAULT '{}',
+    mfe_atr DOUBLE PRECISION,
+    mae_atr DOUBLE PRECISION,
+    time_to_event_min INTEGER,
+    resolved_at TIMESTAMPTZ,
+    outcome_ruleset VARCHAR(24) DEFAULT 'snapshot-outcome-v1'
+);
+CREATE INDEX IF NOT EXISTS ix_market_snapshots_symbol ON market_snapshots(symbol);
+CREATE INDEX IF NOT EXISTS ix_market_snapshots_timestamp_utc ON market_snapshots(timestamp_utc);
+CREATE INDEX IF NOT EXISTS ix_market_snapshots_brief_type ON market_snapshots(brief_type);
+CREATE INDEX IF NOT EXISTS ix_market_snapshots_scenario ON market_snapshots(scenario);
+CREATE INDEX IF NOT EXISTS ix_market_snapshots_outcome ON market_snapshots(outcome);
+```
+
+
 ## 4.1 — 🧠 DAILY MARKET BRIEF on the Trade Desk (context, never permission)
 
 Pick an asset on /desk and read, directly under it, what the market is

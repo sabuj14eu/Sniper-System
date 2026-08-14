@@ -21,12 +21,18 @@ DIVISION OF LABOUR (the rule that keeps the LLM out of the decision path):
   - AI, when configured, only NARRATES facts that were already validated.
     Its prose is verified number-by-number against the supplied facts and
     REJECTED wholesale if it contains a value that is not in them.
-  - No AI ⇒ the brief still works: "AI narrative unavailable —
-    deterministic brief shown." AI availability is never a dependency of
-    anything that trades.
+  - No AI ⇒ the brief still works. `deterministic_narrative` writes the
+    SAME brief in fixed sentences filled from the tables (v4.2 user
+    decision: a dead or unfunded key must change the wording only, never
+    whether the structure and the prices are shown). AI availability is
+    never a dependency of anything, and least of all of anything trading.
 
 Freshness Law: a stale snapshot produces DATA STALE — BRIEF LIMITED, and
 missing news is stated as unavailable, never replaced by a narrative.
+
+Every generation also writes an immutable `market_snapshots` row — see
+`services/market_memory.py`. That table, not this prose, is what may one
+day teach the system.
 """
 from __future__ import annotations
 
@@ -67,29 +73,41 @@ bullet points, no numbers that are not in the facts."""
 
 # ----------------------------------------------------------- level ladder
 
-def _levels(db: Session, symbol: str, ds: dict) -> list[dict]:
+def _survey(db: Session, symbol: str, ds: dict) -> dict:
     """Every structural level this platform already computed for the
-    symbol, deduped and sorted. NOTHING here is invented: each entry names
-    the timeframe and the computation it came from."""
+    symbol, plus the per-timeframe ATR and structure behind them. NOTHING
+    here is invented: each entry names the timeframe, the lookback and the
+    computation it came from."""
     from app.services.desk import HORIZONS, tf_candidate
 
     out: list[dict] = []
+    atr_by_tf: dict = {}
+    structures: dict = {}
     m = ds.get("market") or {}
     lv = m.get("levels") or {}
-    for name, value, src in (("recent high", lv.get("recent_high"), "15m 40-bar"),
-                             ("recent low", lv.get("recent_low"), "15m 40-bar"),
-                             ("session high", m.get("session_high"), "today"),
-                             ("session low", m.get("session_low"), "today")):
+    atr_by_tf["15m"] = lv.get("atr")
+    structures["15m"] = m.get("structure") or "UNKNOWN"
+    for name, value, tf, lb in (("recent high", lv.get("recent_high"), "15m", 40),
+                                ("recent low", lv.get("recent_low"), "15m", 40),
+                                ("session high", m.get("session_high"), "15m", 0),
+                                ("session low", m.get("session_low"), "15m", 0)):
         if value is not None:
-            out.append({"name": name, "value": float(value), "source": src})
+            out.append({"name": name, "value": float(value), "tf": tf,
+                        "lookback": lb,
+                        "source": f"{tf} {lb}-bar" if lb else "today's session"})
     for h in HORIZONS:
         try:
             c = tf_candidate(db, symbol, h["tf"], h["lookback"], h["engine"])
         except Exception:
             continue
+        if c.get("atr") is not None:
+            atr_by_tf[h["tf"]] = c["atr"]
+        if c.get("structure"):
+            structures[h["tf"]] = c["structure"]
         for name, key in (("high", "recent_high"), ("low", "recent_low")):
             if c.get(key) is not None:
                 out.append({"name": f"{h['tf']} {name}", "value": float(c[key]),
+                            "tf": h["tf"], "lookback": h["lookback"],
                             "source": f"{h['tf']} {h['lookback']}-bar"})
     seen, uniq = set(), []
     for lvl in sorted(out, key=lambda x: x["value"]):
@@ -98,7 +116,48 @@ def _levels(db: Session, symbol: str, ds: dict) -> list[dict]:
             continue
         seen.add(key)
         uniq.append(lvl)
-    return uniq
+    return {"ladder": uniq, "atr_by_tf": atr_by_tf, "structures": structures}
+
+
+def _levels(db: Session, symbol: str, ds: dict) -> list[dict]:
+    return _survey(db, symbol, ds)["ladder"]
+
+
+def level_type(lvl: dict, price: float | None) -> str:
+    """resistance / support / session_high / session_low / structure_level
+    — derived from the level's own name and where price actually is."""
+    name = lvl.get("name", "")
+    if name == "session high":
+        return "session_high"
+    if name == "session low":
+        return "session_low"
+    if price is None:
+        return "structure_level"
+    return "resistance" if lvl["value"] > price else (
+        "support" if lvl["value"] < price else "structure_level")
+
+
+def _measure(ladder: list[dict], price: float | None, atr_by_tf: dict,
+             symbol: str) -> list[dict]:
+    """Publish each level with its distance — in price and in ATR of its
+    OWN timeframe, so 'far' means the same thing on GOLD and EURUSD."""
+    out = []
+    for lvl in ladder:
+        a = atr_by_tf.get(lvl.get("tf")) or atr_by_tf.get("15m")
+        dist = None if price is None else round(lvl["value"] - price, 6)
+        out.append({
+            "level_price": px_round(lvl["value"], symbol),
+            "level_type": level_type(lvl, price),
+            "name": lvl["name"],
+            "source_timeframe": lvl.get("tf", ""),
+            "source_lookback": lvl.get("lookback", 0),
+            "source": lvl.get("source", ""),
+            "distance_from_price": dist,
+            "distance_in_atr": (round(abs(dist) / a, 2)
+                                if dist is not None and a else None),
+            "atr_timeframe": lvl.get("tf") if atr_by_tf.get(lvl.get("tf")) else "15m",
+        })
+    return out
 
 
 def scenarios_for(price: float | None, ladder: list[dict], atr: float | None,
@@ -228,6 +287,99 @@ def verify_narrative(text: str, facts: dict) -> dict:
             "invented_numbers": sorted(set(bad))[:10]}
 
 
+def deterministic_narrative(facts: dict) -> str:
+    """THE TEMPLATE BRIEF (v4.2, user decision: "main is price show right
+    place in structure wise").
+
+    Fixed sentences; only the structure and the values move. Every number
+    it prints is read straight out of the validated facts, so it passes
+    the same grounding check the AI must pass (a test proves it). This is
+    what the page shows when the AI key is dead, unfunded or slow — the
+    wording is plainer, the information is identical."""
+    f = facts
+    sym = f.get("symbol", "")
+    price = f.get("price")
+    lv = f.get("levels") or []
+    p: list[str] = []
+
+    if price is None:
+        p.append(f"{sym}: no stored closing price, so no level distances and "
+                 f"no scenario can be published. Nothing is estimated to fill "
+                 f"the gap.")
+    else:
+        p.append(f"{sym} last closed at {price} in the {f.get('session', '')} "
+                 f"session. Candle data is {f.get('data_state', 'UNKNOWN')}"
+                 + (". Old data is never presented as current."
+                    if f.get("data_state") != "LIVE" else "."))
+
+    st = ", ".join(f"{s['tf']} {s['structure']}" for s in (f.get("structures") or []))
+    atrs = ", ".join(f"{k} {v}" for k, v in (f.get("atr_map") or []))
+    p.append(f"Structure by timeframe: {st or 'UNKNOWN'}. Validated bias "
+             f"{f.get('bias') or 'UNKNOWN'}. News risk {f.get('news_risk') or 'UNKNOWN'}."
+             + (f" ATR: {atrs}." if atrs else " ATR unavailable."))
+
+    above = [x for x in lv if x["distance_from_price"] is not None
+             and x["distance_from_price"] > 0]
+    below = [x for x in lv if x["distance_from_price"] is not None
+             and x["distance_from_price"] < 0]
+    if price is not None and above and below:
+        r, s = above[0], below[-1]
+        p.append(f"Price sits inside the recorded range between support "
+                 f"{s['level_price']} ({s['source']}) and resistance "
+                 f"{r['level_price']} ({r['source']}) — "
+                 f"{r['distance_in_atr']} ATR below resistance and "
+                 f"{s['distance_in_atr']} ATR above support.")
+    elif price is not None and above:
+        r = above[0]
+        p.append(f"Price is below every other recorded level; the nearest one "
+                 f"above is {r['level_price']} ({r['source']}), "
+                 f"{r['distance_in_atr']} ATR away.")
+    elif price is not None and below:
+        s = below[-1]
+        p.append(f"Price is above every recorded level; the nearest one below "
+                 f"is {s['level_price']} ({s['source']}), "
+                 f"{s['distance_in_atr']} ATR away.")
+    else:
+        p.append("No stored structural levels for this asset, so no position "
+                 "inside the structure can be stated.")
+
+    for tag, key in (("Bullish", "bull"), ("Bearish", "bear")):
+        sc = f.get(key)
+        if not sc:
+            side = "above" if key == "bull" else "below"
+            p.append(f"{tag} scenario: no stored level {side} price, so no "
+                     f"{tag.lower()} trigger is defined.")
+            continue
+        tg = (" · ".join(str(t) for t in sc["targets"])
+              if sc.get("targets") else "no further recorded level")
+        p.append(f"{tag} scenario: {sc['condition']} ({sc['trigger_name']}) "
+                 f"would open {tg}. It is invalidated by {sc['invalidation']}.")
+
+    ev = f.get("news_events") or []
+    if not ev:
+        p.append(f"News: nothing recorded for {sym} in the "
+                 f"{f.get('news_window_h')}-hour window around now. That is "
+                 f"UNKNOWN, not low risk — no context is invented to fill it.")
+    else:
+        lines = []
+        for e in ev[:3]:
+            bits = [f"{e['title']} ({e['impact']}, {e['when']} "
+                    f"{e['event_time'][11:16]} UTC)"]
+            for label, k in (("actual", "actual"), ("expected", "expected"),
+                             ("previous", "previous")):
+                if e.get(k) is not None:
+                    bits.append(f"{label} {e[k]}")
+            lines.append(", ".join(bits))
+        p.append(f"News: {f.get('news_count')} recorded event(s) in the "
+                 f"{f.get('news_window_h')}-hour window — " + "; ".join(lines) + ".")
+
+    p.append("Every level above is a stored structural value from this "
+             "platform's own engines, with its timeframe named. This is "
+             "context, not a forecast, not an order and not permission to "
+             "trade.")
+    return "\n\n".join(p)
+
+
 def _call_model(payload: str) -> str:
     import httpx
 
@@ -251,7 +403,7 @@ def narrate(facts: dict, call_fn=None) -> dict:
     s = get_settings()
     if call_fn is None:
         if not s.ai_api_key:
-            return {"source": "DETERMINISTIC", "text": "",
+            return {"source": "TEMPLATE", "text": "",
                     "grounding": {"verdict": "NOT_CONFIGURED"},
                     "model": "", "prompt_version": PROMPT_VERSION}
         call_fn = _call_model
@@ -259,12 +411,12 @@ def narrate(facts: dict, call_fn=None) -> dict:
         text = call_fn(PROMPT_RULES + "\n\nFACTS:\n"
                        + json.dumps(facts, default=str)).strip()
     except Exception as exc:
-        return {"source": "DETERMINISTIC", "text": "",
+        return {"source": "TEMPLATE", "text": "",
                 "grounding": {"verdict": "ERROR", "error": str(exc)[:200]},
                 "model": s.ai_model, "prompt_version": PROMPT_VERSION}
     check = verify_narrative(text, facts)
     if check["verdict"] != "GROUNDED":
-        return {"source": "DETERMINISTIC", "text": "", "grounding": check,
+        return {"source": "TEMPLATE", "text": "", "grounding": check,
                 "model": s.ai_model, "prompt_version": PROMPT_VERSION}
     return {"source": "AI", "text": text[:4000], "grounding": check,
             "model": s.ai_model, "prompt_version": PROMPT_VERSION}
@@ -279,32 +431,57 @@ def build_brief(db: Session, symbol: str, kind: str = "DAILY",
 
     ds = build_decision_snapshot(db, symbol)
     m = ds["market"]
-    price = m.get("last_close")
+    price = px_round(m["last_close"], symbol) if m.get("last_close") is not None else None
     atr = (m.get("levels") or {}).get("atr")
     data_state = ds["freshness"]["candles"]["state"]
-    ladder = _levels(db, symbol, ds)
+    survey = _survey(db, symbol, ds)
+    ladder = survey["ladder"]
+    atr_by_tf = {k: v for k, v in survey["atr_by_tf"].items() if v is not None}
     scen = scenarios_for(price, ladder, atr, symbol)
     news = _news_rows(db, symbol)
     facts = {
         "symbol": symbol, "price": price, "atr": atr,
+        "atr_by_tf": atr_by_tf,
+        # display copy, rounded to the instrument's precision (the raw
+        # values stay in atr_by_tf — nothing is lost, only presented)
+        "atr_map": [(tf, px_round(v, symbol)) for tf, v in sorted(atr_by_tf.items())],
+        "timeframes": sorted({l.get("tf") for l in ladder if l.get("tf")}),
         "structure": m.get("structure"), "bias": m.get("validated_bias"),
+        "structures": [{"tf": tf, "structure": s}
+                       for tf, s in sorted(survey["structures"].items())],
         "session": ds["meta"]["session"], "news_risk": ds["news"]["risk"],
         "data_state": data_state,
-        "levels": [{"name": l["name"], "value": px_round(l["value"], symbol)}
-                   for l in ladder],
+        "levels": _measure(ladder, price, atr_by_tf, symbol),
         "scenario_decided_by_engine": scen["current"],
         "bull": scen["bull"], "bear": scen["bear"], "neutral": scen["neutral"],
         "news_events": news,
         "news_available": bool(news),
+        "news_count": len(news),
+        "news_window_h": NEWS_WINDOW_H,
         "macro": ds.get("macro") or {},
     }
     if data_state != "LIVE":
         facts["warning"] = "DATA STALE — BRIEF LIMITED"
+    template = deterministic_narrative(facts)
     nar = narrate(facts, call_fn=call_fn)
     return {"symbol": symbol, "kind": kind, "price": price, "facts": facts,
             "scenarios": scen, "news": news, "data_state": data_state,
             "fingerprint": ds.get("fingerprint"), "narration": nar,
+            "template": template, "price_ts": _price_ts(db, symbol),
             "session": ds["meta"]["session"]}
+
+
+def _price_ts(db: Session, symbol: str):
+    """When the quoted close actually happened — a price without its own
+    timestamp is a Freshness Law violation."""
+    from app.models.trading import Candle
+    from app.services.market_time import closed_only
+
+    rows = (db.query(Candle).filter(Candle.symbol == symbol, Candle.tf == "15m")
+            .order_by(Candle.ts.desc()).limit(4).all())
+    rows.reverse()
+    rows = closed_only(rows, "15m")
+    return aware(rows[-1].ts) if rows else None
 
 
 def _diff(prev: MarketBrief | None, scen: dict, price) -> list[str]:
@@ -347,10 +524,16 @@ def store_brief(db: Session, symbol: str, kind: str = "DAILY",
         facts=b["facts"], scenarios=b["scenarios"], news=b["news"],
         current_scenario=b["scenarios"]["current"],
         narrative=b["narration"]["text"], grounding=b["narration"]["grounding"],
+        template_narrative=b["template"],
         previous_id=prev.id if prev else None,
         changed=_diff(prev, b["scenarios"], b["price"]))
     db.add(row)
     db.commit()
+    # v4.2: the machine-readable memory. Written from the SAME facts, in the
+    # same transaction-of-record, and never edited afterwards.
+    from app.services.market_memory import record_snapshot
+
+    record_snapshot(db, b, row)
     return row
 
 

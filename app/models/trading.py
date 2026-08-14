@@ -3,6 +3,8 @@ from __future__ import annotations
 from datetime import datetime
 
 from sqlalchemy import JSON, Boolean, DateTime, Float, ForeignKey, Integer, String, Text, UniqueConstraint
+from sqlalchemy import event as _sa_event
+from sqlalchemy import inspect as sa_inspect
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.database import Base
@@ -700,6 +702,113 @@ class MarketBrief(Base):
     # the prose (may be empty — the brief works without AI)
     narrative: Mapped[str] = mapped_column(Text, default="")
     grounding: Mapped[dict] = mapped_column(JSON, default=dict)    # verdict + any rejected numbers
+    # v4.2: the TEMPLATE brief — fixed sentences, values from the tables.
+    # Always written, so a dead/unfunded AI key changes the WORDING only,
+    # never whether the structure and the prices are shown.
+    template_narrative: Mapped[str] = mapped_column(Text, default="")
     # change tracking against the previous brief of the same day
     previous_id: Mapped[int | None] = mapped_column(ForeignKey("market_briefs.id"), nullable=True)
     changed: Mapped[list] = mapped_column(JSON, default=list)      # human-readable diffs
+
+
+class MarketSnapshot(Base):
+    """📦 STRUCTURED MARKET-STATE MEMORY (v4.2, user specification).
+
+    One machine-readable row per Daily Brief generation, holding ONLY what
+    was known at that instant. This — not the AI prose — is the training
+    data for the future learning layer (docs/V7_SELF_DEPENDENCE_PLAN.md).
+
+    IMMUTABLE BY CONSTRUCTION. The information-state columns are frozen at
+    insert and a SQLAlchemy guard (`services/market_memory.py`) raises if
+    any code path tries to edit one. A 19:00 snapshot that said
+    `news=LOW, scenario=RANGE, price=4390` must still say exactly that
+    after 20:00 turns out differently — otherwise every future statistic
+    is contaminated by look-ahead.
+
+    Only the OUTCOME columns fill in, once, after the observation window
+    has closed. They are not predictions and not labels invented now: they
+    record what price actually did, by fixed rules, later.
+    """
+
+    __tablename__ = "market_snapshots"
+
+    # --- identity ---------------------------------------------------------
+    id: Mapped[int] = mapped_column(primary_key=True)
+    symbol: Mapped[str] = mapped_column(String(32), index=True)
+    timestamp_utc: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, index=True)
+    session: Mapped[str] = mapped_column(String(16), default="")
+    brief_type: Mapped[str] = mapped_column(String(16), default="DAILY", index=True)
+    previous_snapshot_id: Mapped[int | None] = mapped_column(ForeignKey("market_snapshots.id"), nullable=True)
+    brief_id: Mapped[int | None] = mapped_column(ForeignKey("market_briefs.id"), nullable=True)
+    ruleset: Mapped[str] = mapped_column(String(24), default="snapshot-v1")
+    snapshot_fingerprint: Mapped[str] = mapped_column(String(32), default="")
+    # --- market state -----------------------------------------------------
+    current_price: Mapped[float | None] = mapped_column(Float, nullable=True)
+    price_timestamp: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    atr_by_tf: Mapped[dict] = mapped_column(JSON, default=dict)      # {"15m":…, "1h":…, "4h":…}
+    structure_15m: Mapped[str] = mapped_column(String(16), default="")
+    structure_1h: Mapped[str] = mapped_column(String(16), default="")
+    structure_4h: Mapped[str] = mapped_column(String(16), default="")
+    bias: Mapped[str] = mapped_column(String(16), default="")
+    news_state: Mapped[str] = mapped_column(String(16), default="")
+    data_freshness: Mapped[str] = mapped_column(String(16), default="")
+    macro: Mapped[dict] = mapped_column(JSON, default=dict)
+    news_events: Mapped[list] = mapped_column(JSON, default=list)    # rows as cited, with times
+    # --- levels (each with its own provenance and distance) ---------------
+    levels: Mapped[list] = mapped_column(JSON, default=list)
+    # --- deterministic scenario (stored apart from any prose) -------------
+    scenario: Mapped[str] = mapped_column(String(32), default="UNKNOWN", index=True)
+    bullish_trigger: Mapped[float | None] = mapped_column(Float, nullable=True)
+    bearish_trigger: Mapped[float | None] = mapped_column(Float, nullable=True)
+    bullish_targets: Mapped[list] = mapped_column(JSON, default=list)
+    bearish_targets: Mapped[list] = mapped_column(JSON, default=list)
+    bullish_invalidation: Mapped[str] = mapped_column(String(160), default="")
+    bearish_invalidation: Mapped[str] = mapped_column(String(160), default="")
+    # --- AI accounting (never the AI's words — only whether it passed) ----
+    ai_model: Mapped[str] = mapped_column(String(64), default="")
+    prompt_version: Mapped[str] = mapped_column(String(32), default="")
+    ai_validation: Mapped[str] = mapped_column(String(16), default="NOT_CONFIGURED")  # PASSED|FAILED|…
+    narrative_source: Mapped[str] = mapped_column(String(16), default="TEMPLATE")
+    # --- outcome: NULL until the observation window has CLOSED ------------
+    observation_h: Mapped[int] = mapped_column(Integer, default=24)
+    outcome: Mapped[str | None] = mapped_column(String(32), nullable=True, index=True)
+    outcome_detail: Mapped[dict] = mapped_column(JSON, default=dict)
+    mfe_atr: Mapped[float | None] = mapped_column(Float, nullable=True)
+    mae_atr: Mapped[float | None] = mapped_column(Float, nullable=True)
+    time_to_event_min: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    resolved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    outcome_ruleset: Mapped[str] = mapped_column(String(24), default="snapshot-outcome-v1")
+
+
+# Everything a snapshot asserts about the past. Editing any of these after
+# the fact is look-ahead contamination — the guard below refuses it at the
+# ORM level, so no future code path can quietly rewrite history.
+FROZEN_SNAPSHOT_FIELDS = {
+    "symbol", "timestamp_utc", "session", "brief_type", "previous_snapshot_id",
+    "brief_id", "ruleset", "snapshot_fingerprint", "current_price",
+    "price_timestamp", "atr_by_tf", "structure_15m", "structure_1h",
+    "structure_4h", "bias", "news_state", "data_freshness", "macro",
+    "news_events", "levels", "scenario", "bullish_trigger", "bearish_trigger",
+    "bullish_targets", "bearish_targets", "bullish_invalidation",
+    "bearish_invalidation", "ai_model", "prompt_version", "ai_validation",
+    "narrative_source", "observation_h",
+}
+# The only columns that may ever fill in later — and only from the
+# resolver, only after the observation window has closed.
+OUTCOME_SNAPSHOT_FIELDS = {"outcome", "outcome_detail", "mfe_atr", "mae_atr",
+                           "time_to_event_min", "resolved_at", "outcome_ruleset"}
+
+
+class SnapshotImmutable(RuntimeError):
+    """Raised when code tries to rewrite recorded market history."""
+
+
+@_sa_event.listens_for(MarketSnapshot, "before_update")
+def _forbid_snapshot_history_edits(mapper, connection, target):
+    changed = [a.key for a in sa_inspect(target).attrs
+               if a.key in FROZEN_SNAPSHOT_FIELDS and a.history.has_changes()]
+    if changed:
+        raise SnapshotImmutable(
+            "market_snapshots is append-only: refusing to rewrite recorded "
+            f"market state {sorted(changed)} on snapshot {target.id}. "
+            "Record a NEW snapshot instead.")

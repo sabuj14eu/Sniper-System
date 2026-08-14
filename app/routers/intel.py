@@ -784,6 +784,7 @@ def trade_desk(request: Request, symbol: str = "", db: Session = Depends(get_db)
     from app.services.brief import latest as latest_brief
     from app.services.collector import coverage as phase1_coverage
     from app.services.desk import desk_view, fill_rate_by_distance, tracked_symbols
+    from app.services.market_memory import memory_stats
 
     symbols = tracked_symbols(db)
     if symbol:
@@ -797,6 +798,7 @@ def trade_desk(request: Request, symbol: str = "", db: Session = Depends(get_db)
         "dist_stats": fill_rate_by_distance(db),
         "phase1": phase1_coverage(db),
         "brief": latest_brief(db, symbol) if symbol else None,
+        "memory": memory_stats(db),
     })
 
 

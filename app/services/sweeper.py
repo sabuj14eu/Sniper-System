@@ -202,6 +202,17 @@ def run_sweep(db: Session) -> dict:
             result["briefs"] = n
     except Exception:
         log.exception("market brief refresh failed")
+    # v4.2: score market-state snapshots whose observation window has
+    # CLOSED. Never earlier — an outcome written inside the window would be
+    # look-ahead in the dataset the learning layer will read.
+    try:
+        from app.services.market_memory import resolve_snapshots
+
+        n = resolve_snapshots(db)
+        if n:
+            result["snapshots_resolved"] = n
+    except Exception:
+        log.exception("snapshot resolution failed")
     # v3.6: capture PRE-COUNCIL candidates, link the council verdict and
     # score matured ones — the candidate->call conversion measures itself.
     try:

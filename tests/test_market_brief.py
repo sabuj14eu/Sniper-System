@@ -133,8 +133,9 @@ def test_the_brief_is_complete_with_no_ai_configured(client):
     _trend(client, "BRIEFAI", "1h", 1000.0, up=True)
     db = SessionLocal()
     b = build_brief(db, "BRIEFAI")
-    assert b["narration"]["source"] == "DETERMINISTIC"
+    assert b["narration"]["source"] == "TEMPLATE"
     assert b["narration"]["text"] == ""
+    assert b["template"]                              # the words still exist
     assert b["narration"]["grounding"]["verdict"] in ("NOT_CONFIGURED", "ERROR")
     assert b["scenarios"]["current"]                  # the engine still ran
     assert b["facts"]["scenario_decided_by_engine"] == b["scenarios"]["current"]
@@ -156,13 +157,13 @@ def test_an_ai_that_invents_numbers_is_discarded_not_displayed(client):
 
     liar = build_brief(db, "BRIEFHAL",
                        call_fn=lambda p: "Gold will hit 99999 within 3 hours, 82% odds.")
-    assert liar["narration"]["source"] == "DETERMINISTIC"
+    assert liar["narration"]["source"] == "TEMPLATE"
     assert liar["narration"]["text"] == ""
     assert "99999" in liar["narration"]["grounding"]["invented_numbers"]
 
     boom = build_brief(db, "BRIEFHAL",
                        call_fn=lambda p: (_ for _ in ()).throw(RuntimeError("api down")))
-    assert boom["narration"]["source"] == "DETERMINISTIC"
+    assert boom["narration"]["source"] == "TEMPLATE"
     assert boom["narration"]["grounding"]["verdict"] == "ERROR"
     db.close()
 
@@ -300,7 +301,8 @@ def test_the_desk_shows_the_brief_under_the_selected_asset(user_client, client):
     body = r.text
     assert "Daily Market Brief" in body
     assert "Bullish scenario" in body and "Bearish scenario" in body
-    assert "deterministic brief shown" in body        # no AI configured in tests
+    assert "template brief shown" in body             # no AI configured in tests
+    assert "Level ladder as recorded" in body
     assert "no path to Trade Desk levels" in body or "has no path to Trade Desk" in body
     assert "Recorded events cited" in body
 
@@ -322,5 +324,307 @@ def test_the_refresh_button_writes_a_brief_and_nothing_else(user_client, client)
     rows = db.query(MarketBrief).filter_by(symbol="BRIEFPOST").all()
     assert len(rows) == 1 and rows[0].symbol == "BRIEFPOST"
     db.query(MarketBrief).filter_by(symbol="BRIEFPOST").delete()
+    db.commit()
+    db.close()
+
+
+# ============================================================================
+# v4.2 — MARKET-STATE MEMORY (user specification, 2026-08-14)
+#
+#   "Make the Daily Brief create clean, immutable market-state memory that
+#    can later teach the system."
+#
+# Tests A-E are the audit set the user asked for, verbatim in intent.
+# ============================================================================
+
+# ---------------------------------------------- the TEMPLATE brief itself
+
+def test_the_template_brief_says_the_same_thing_in_plainer_words(client):
+    """User decision: "if api dead ... it will look similar. Main point is
+    not good language. main is price show right place in structure wise."
+    So the template brief must carry the price, the structure and every
+    level — the AI only changes the wording."""
+    from app.database import SessionLocal
+    from app.services.brief import build_brief
+
+    _trend(client, "TPLBRIEF", "15m", 2000.0, up=True)
+    _trend(client, "TPLBRIEF", "1h", 2000.0, up=True)
+    db = SessionLocal()
+    b = build_brief(db, "TPLBRIEF")
+    text = b["template"]
+    assert str(b["price"]) in text                     # the price is printed
+    assert "Structure by timeframe" in text
+    assert "ATR" in text
+    for key in ("bull", "bear"):
+        sc = b["scenarios"].get(key)
+        if sc:
+            assert str(sc["trigger"]) in text          # every trigger printed
+    assert "not a forecast" in text and "not an order" in text
+    db.close()
+
+
+def test_the_template_brief_passes_the_same_grounding_check_as_the_ai(client):
+    """The fallback narrator is held to the identical standard: every
+    number it prints must exist in the validated facts."""
+    from app.database import SessionLocal
+    from app.services.brief import build_brief, verify_narrative
+
+    for sym, base in (("TPLGRD1", 1750.0), ("TPLGRD2", 0.9), ("TPLGRD3", 30500.0)):
+        _trend(client, sym, "15m", base, up=True)
+        _trend(client, sym, "1h", base, up=False)
+        db = SessionLocal()
+        b = build_brief(db, sym)
+        check = verify_narrative(b["template"], b["facts"])
+        assert check["verdict"] == "GROUNDED", (sym, check["invented_numbers"])
+        db.close()
+
+
+def test_every_published_level_carries_its_own_source_and_distance(client):
+    """A number without a source is a bug (Freshness Law). Each level names
+    its timeframe, its lookback and how far price is from it, in ATR."""
+    from app.database import SessionLocal
+    from app.services.brief import build_brief
+
+    _trend(client, "LADDERSYM", "15m", 640.0, up=True)
+    _trend(client, "LADDERSYM", "4h", 640.0, up=True)
+    db = SessionLocal()
+    lv = build_brief(db, "LADDERSYM")["facts"]["levels"]
+    assert lv
+    for l in lv:
+        assert l["level_price"] is not None
+        assert l["level_type"] in ("resistance", "support", "session_high",
+                                   "session_low", "structure_level")
+        assert l["source"] and l["source_timeframe"]
+        assert l["distance_from_price"] is not None
+        assert l["distance_in_atr"] is None or l["distance_in_atr"] >= 0
+    # sorted low -> high, so the ladder reads like the chart
+    assert lv == sorted(lv, key=lambda x: x["level_price"])
+    db.close()
+
+
+# ------------------------------------------------- TEST A: no trading path
+
+def test_A_the_brief_and_the_memory_have_no_write_path_to_trading():
+    """The permanent architecture rule, checked as source, not as promise:
+    neither the brief nor the memory layer may reference an order, an
+    executor, MT5, v7, the brain, the council or the risk manager."""
+    from pathlib import Path
+
+    forbidden = ("PendingOrder", "place_order", "dispatch", "executor",
+                 "mt5", "MT5", "v7", "council", "Council", "RiskManager",
+                 "risk_manager", "emergency_stop", "Signal(")
+    for path in ("app/services/brief.py", "app/services/market_memory.py"):
+        src = Path(path).read_text()
+        code = "\n".join(ln for ln in src.splitlines()
+                         if not ln.strip().startswith("#"))
+        # docstrings state the rule; the CODE must not name these at all
+        body = code.split('"""')
+        executable = "".join(body[::2])
+        for token in forbidden:
+            assert token not in executable, f"{path}: {token}"
+
+
+# ------------------------------------------------- TEST B: reproducibility
+
+def test_B_same_inputs_produce_the_same_facts_scenario_and_levels(client):
+    """Determinism is the whole claim. Nothing may drift between two
+    builds over identical stored candles."""
+    from app.database import SessionLocal
+    from app.services.brief import build_brief
+
+    _trend(client, "REPROSYM", "15m", 123.0, up=True)
+    _trend(client, "REPROSYM", "1h", 123.0, up=True)
+    db = SessionLocal()
+    a = build_brief(db, "REPROSYM")
+    b = build_brief(db, "REPROSYM")
+    assert a["scenarios"] == b["scenarios"]
+    assert a["facts"]["levels"] == b["facts"]["levels"]
+    assert a["price"] == b["price"] and a["fingerprint"] == b["fingerprint"]
+    assert a["template"] == b["template"]              # same words, too
+    db.close()
+
+
+# ------------------------------------------ TEST C: AI cannot change facts
+
+def test_C_a_hallucinating_ai_leaves_the_stored_snapshot_untouched(client):
+    """If the model writes "Gold = 4520" and 4520 is not in the facts, the
+    narrative is REJECTED and the recorded market state is unaffected."""
+    from app.database import SessionLocal
+    from app.models.trading import MarketBrief, MarketSnapshot
+    from app.services.brief import store_brief
+
+    _trend(client, "AIFACTS", "15m", 900.0, up=True)
+    db = SessionLocal()
+    db.query(MarketSnapshot).filter_by(symbol="AIFACTS").delete()
+    db.query(MarketBrief).filter_by(symbol="AIFACTS").delete()
+    db.commit()
+
+    honest = store_brief(db, "AIFACTS", kind="DAILY")
+    truth = db.query(MarketSnapshot).filter_by(symbol="AIFACTS",
+                                              brief_id=honest.id).one()
+
+    liar = store_brief(db, "AIFACTS", kind="LONDON",
+                       call_fn=lambda p: "Gold = 4520 and momentum is 91%.")
+    assert liar.narrative == "" and liar.narrative_source == "TEMPLATE"
+    lied = db.query(MarketSnapshot).filter_by(symbol="AIFACTS",
+                                             brief_id=liar.id).one()
+    assert lied.ai_validation == "FAILED"
+    assert lied.scenario == truth.scenario            # facts unchanged by AI
+    assert lied.current_price == truth.current_price
+    assert lied.levels == truth.levels
+    # the rejected words are kept for audit on the brief, never as evidence
+    assert "4520" in liar.grounding["invented_numbers"]
+    assert not hasattr(lied, "narrative")
+    db.query(MarketSnapshot).filter_by(symbol="AIFACTS").delete()
+    db.query(MarketBrief).filter_by(symbol="AIFACTS").delete()
+    db.commit()
+    db.close()
+
+
+# ------------------------------------------ TEST D: historical immutability
+
+def test_D_a_stored_snapshot_cannot_be_rewritten_when_the_market_moves(client):
+    """The 19:00 record said news=LOW, scenario=RANGE, price=4390. At 20:00
+    the world changed. The 19:00 row must still say exactly that — enforced
+    at the ORM level, not by good intentions."""
+    from app.database import SessionLocal
+    from app.models.trading import MarketSnapshot, SnapshotImmutable
+    from app.models.user import utcnow
+
+    db = SessionLocal()
+    db.query(MarketSnapshot).filter_by(symbol="IMMUTSYM").delete()
+    db.commit()
+    snap = MarketSnapshot(symbol="IMMUTSYM", timestamp_utc=utcnow(),
+                          session="LONDON", brief_type="DAILY",
+                          current_price=4390.0, news_state="LOW",
+                          scenario="RANGE / WAIT FOR CONFIRMATION",
+                          levels=[{"level_price": 4400.0}])
+    db.add(snap)
+    db.commit()
+    sid = snap.id
+
+    for field, value in (("current_price", 4425.0), ("news_state", "HIGH"),
+                         ("scenario", "ABOVE ALL STORED LEVELS"),
+                         ("levels", [])):
+        setattr(snap, field, value)
+        try:
+            db.commit()
+            raise AssertionError(f"history was rewritten: {field}")
+        except SnapshotImmutable:
+            db.rollback()
+
+    fresh = db.get(MarketSnapshot, sid)
+    assert fresh.current_price == 4390.0 and fresh.news_state == "LOW"
+    assert fresh.scenario == "RANGE / WAIT FOR CONFIRMATION"
+    assert fresh.levels == [{"level_price": 4400.0}]
+    db.query(MarketSnapshot).filter_by(symbol="IMMUTSYM").delete()
+    db.commit()
+    db.close()
+
+
+def test_D2_the_outcome_columns_are_the_only_ones_that_may_fill_in_later():
+    """The guard must not freeze the resolver out of its own job."""
+    from app.models.trading import (FROZEN_SNAPSHOT_FIELDS,
+                                    OUTCOME_SNAPSHOT_FIELDS, MarketSnapshot)
+
+    cols = {c.key for c in MarketSnapshot.__table__.columns}
+    assert FROZEN_SNAPSHOT_FIELDS | OUTCOME_SNAPSHOT_FIELDS | {"id"} == cols
+    assert not (FROZEN_SNAPSHOT_FIELDS & OUTCOME_SNAPSHOT_FIELDS)
+
+
+# ------------------------------------------------- TEST E: no look-ahead
+
+def test_E_an_outcome_cannot_exist_before_its_window_has_closed(client):
+    """A snapshot inside its observation window has NO outcome. Writing one
+    early is exactly the leakage this table exists to prevent."""
+    from datetime import timedelta
+
+    from app.database import SessionLocal
+    from app.models.trading import MarketSnapshot
+    from app.models.user import utcnow
+    from app.services.market_memory import OBSERVATION_H, resolve_snapshots
+
+    db = SessionLocal()
+    db.query(MarketSnapshot).filter_by(symbol="WINDOWSYM").delete()
+    young = MarketSnapshot(symbol="WINDOWSYM", timestamp_utc=utcnow() - timedelta(hours=1),
+                           brief_type="DAILY", current_price=100.0,
+                           scenario="RANGE / WAIT FOR CONFIRMATION",
+                           bullish_trigger=110.0, observation_h=OBSERVATION_H)
+    db.add(young)
+    db.commit()
+    assert young.outcome is None                       # never at birth
+
+    resolve_snapshots(db)
+    db.refresh(young)
+    assert young.outcome is None and young.resolved_at is None
+    assert young.mfe_atr is None and young.time_to_event_min is None
+    db.query(MarketSnapshot).filter_by(symbol="WINDOWSYM").delete()
+    db.commit()
+    db.close()
+
+
+def test_the_resolver_measures_what_price_actually_did_after_the_window():
+    """Not a prediction and not a label invented now: the first thing that
+    happened, when it happened, and the excursions around it."""
+    from datetime import datetime, timedelta, timezone
+    from types import SimpleNamespace as Bar
+
+    from app.models.trading import MarketSnapshot
+    from app.services.market_memory import measure
+
+    t0 = datetime(2026, 1, 1, tzinfo=timezone.utc)
+    snap = MarketSnapshot(symbol="M", timestamp_utc=t0, current_price=100.0,
+                          atr_by_tf={"15m": 10.0}, bullish_trigger=110.0,
+                          bearish_trigger=90.0, bullish_targets=[120.0],
+                          bearish_targets=[80.0])
+
+    def bar(i, h, l):
+        return Bar(ts=t0 + timedelta(minutes=15 * i), open=100, high=h, low=l,
+                   close=(h + l) / 2)
+
+    quiet = measure(snap, [bar(1, 104, 98), bar(2, 105, 99)])
+    assert quiet["outcome"] == "NO_MEANINGFUL_MOVE"
+    assert quiet["mfe_atr"] == 0.5 and quiet["mae_atr"] == -0.2
+    assert quiet["time_to_event_min"] is None
+
+    up = measure(snap, [bar(1, 104, 98), bar(2, 111, 103), bar(3, 121, 112)])
+    assert up["outcome"] == "BULL_TRIGGER_FILLED" and up["time_to_event_min"] == 30
+    assert up["detail"]["bull_target_min"] == 45
+
+    dn = measure(snap, [bar(1, 101, 89)])
+    assert dn["outcome"] == "BEAR_TRIGGER_FILLED" and dn["time_to_event_min"] == 15
+
+    assert measure(snap, [])["outcome"] == "NO_DATA"   # never guessed
+
+
+def test_snapshots_are_written_for_every_brief_and_chained(client):
+    """Item 5 of the spec: DAILY -> LONDON -> NEW YORK, each referencing the
+    previous snapshot, so state transitions can be studied later."""
+    from app.database import SessionLocal
+    from app.models.trading import MarketBrief, MarketSnapshot
+    from app.services.brief import store_brief
+    from app.services.market_memory import memory_stats
+
+    _trend(client, "CHAINSYM", "15m", 480.0, up=True)
+    db = SessionLocal()
+    db.query(MarketSnapshot).filter_by(symbol="CHAINSYM").delete()
+    db.query(MarketBrief).filter_by(symbol="CHAINSYM").delete()
+    db.commit()
+    for kind in ("DAILY", "LONDON", "NEWYORK"):
+        store_brief(db, "CHAINSYM", kind=kind)
+    rows = (db.query(MarketSnapshot).filter_by(symbol="CHAINSYM")
+            .order_by(MarketSnapshot.id).all())
+    assert [r.brief_type for r in rows] == ["DAILY", "LONDON", "NEWYORK"]
+    assert rows[0].previous_snapshot_id is None
+    assert rows[1].previous_snapshot_id == rows[0].id
+    assert rows[2].previous_snapshot_id == rows[1].id
+    for r in rows:
+        assert r.outcome is None                       # nothing resolved yet
+        assert r.ruleset == "snapshot-v1" and r.observation_h
+        assert r.brief_id and r.data_freshness
+    stats = memory_stats(db)
+    assert stats["total"] >= 3 and stats["open"] >= 3
+    db.query(MarketSnapshot).filter_by(symbol="CHAINSYM").delete()
+    db.query(MarketBrief).filter_by(symbol="CHAINSYM").delete()
     db.commit()
     db.close()
