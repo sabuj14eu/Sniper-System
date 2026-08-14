@@ -29,6 +29,14 @@ SYMBOL_ALIASES = {
     "XAUUSD": "GOLD", "XAGUSD": "SILVER", "NAS100": "US100", "USTEC": "US100",
     "US30CASH": "US30", "WTICOUSD": "OIL", "XTIUSD": "OIL", "USOIL": "OIL",
     "BTCUSD": "BTC", "ETHUSD": "ETH", "DX": "DXY",
+    # v3.13 macro tickers: the macro panel reads exactly DXY/US10Y/OIL/VIX,
+    # so a row pushed under a broker/TradingView alias landed unmapped and
+    # the panel honestly said "no data" while the data existed.
+    "DX1!": "DXY", "USDX": "DXY", "DXY.I": "DXY",
+    "TNX": "US10Y", "US10YR": "US10Y", "US10": "US10Y",
+    "USB10YUSD": "US10Y", "US10Y.I": "US10Y",
+    "VIX1!": "VIX", "VX1!": "VIX", "VIX.I": "VIX",
+    "WTI": "OIL", "CL1!": "OIL", "USOIL.I": "OIL",
 }
 
 

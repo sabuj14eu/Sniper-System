@@ -1,5 +1,17 @@
 # Changelog
 
+## 3.13 — Macro ticker aliases (DXY / US10Y / VIX / OIL)
+
+The macro panel reads exactly DXY, US10Y, OIL and VIX. A bias pushed under
+a TradingView/broker alias (TNX, DX1!, USDX, VIX1!, WTI, CL1!, …) created
+a row under that raw name, invisible to the panel, which then honestly
+reported "no data" while the data existed. Ingest now canonicalizes those
+aliases onto the four panel symbols (the "TVC:" style prefix was already
+stripped). If the panel still reads "no data" after this, the feed truly
+is not being sent — which is the honest reading, not a display fault.
+196 tests passing (1 new). No schema change.
+
+
 ## 3.12 — Asset page: legacy arms merge like everywhere else
 
 Live finding on /asset/GOLD: the table header says "🧠 BSv18 + 🤖 BSv7 are

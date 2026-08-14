@@ -320,3 +320,34 @@ def test_bias_market_engine_fields(client):
     db.query(MarketBias).filter_by(symbol="ENGSYM").delete()
     db.commit()
     db.close()
+
+
+def test_macro_ticker_aliases_land_on_the_panel_symbols(client):
+    """v3.13: the macro panel reads exactly DXY/US10Y/OIL/VIX. A bias
+    pushed under a TradingView/broker alias must canonicalize onto those
+    names instead of creating an invisible row."""
+    from app.database import SessionLocal
+    from app.models.trading import MarketBias
+    from app.routers.webhooks import canonical_symbol
+
+    for raw, want in (("TVC:TNX", "US10Y"), ("TNX", "US10Y"),
+                      ("US10YR", "US10Y"), ("DX1!", "DXY"), ("USDX", "DXY"),
+                      ("TVC:DXY", "DXY"), ("VIX1!", "VIX"), ("VIX", "VIX"),
+                      ("WTI", "OIL"), ("CL1!", "OIL"), ("USOIL", "OIL")):
+        assert canonical_symbol(raw) == want, raw
+
+    db = SessionLocal()
+    db.query(MarketBias).filter(MarketBias.symbol.in_(["US10Y", "VIX"])).delete()
+    db.commit()
+    r = client.post("/webhooks/brain/bias", headers=H, json=[
+        {"symbol": "TVC:TNX", "trend": "bullish", "trend_strength": 55,
+         "source": "market_engine"},
+        {"symbol": "VIX1!", "trend": "neutral", "trend_strength": 20,
+         "source": "market_engine"}])
+    assert r.status_code == 200
+    got = {b.symbol for b in db.query(MarketBias)
+           .filter(MarketBias.symbol.in_(["US10Y", "VIX"])).all()}
+    assert got == {"US10Y", "VIX"}
+    db.query(MarketBias).filter(MarketBias.symbol.in_(["US10Y", "VIX"])).delete()
+    db.commit()
+    db.close()
