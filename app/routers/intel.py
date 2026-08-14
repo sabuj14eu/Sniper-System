@@ -551,6 +551,28 @@ def three_lane(request: Request, db: Session = Depends(get_db),
                          "structure": ds["market"].get("structure")})
     pine.sort(key=lambda p: (p.get("status") != "READY", -(p.get("score") or 0)))
 
+    # v3.9: a brain signal that did NOT become a candidate must still be
+    # visible with the gate that stopped it. Silence here read as "the
+    # brain sent nothing" while the user was holding the Telegram alert in
+    # his hand. Never manufactured, never hidden — the plan stays blocked.
+    pine_blocked = []
+    for s, ds in snapshots.items():
+        plan = ds.get("_plan") or {}
+        sig, d = plan.get("signal"), ds["decision"]
+        if sig is None or (d.get("entry") and d.get("sl") and d.get("tp1")):
+            continue
+        fb = next((g for g in (plan.get("gates") or []) if g.get("first_block")), None)
+        pine_blocked.append({
+            "symbol": s, "direction": sig.direction, "grade": sig.grade or "—",
+            "system": sig.system, "sig_status": sig.status,
+            "entry": sig.entry, "sl": sig.sl, "tp1": sig.tp1,
+            "age_min": (int((now - aware(sig.created_at)).total_seconds() // 60)
+                        if sig.created_at else None),
+            "gate": fb["gate"] if fb else "—",
+            "detail": ((fb["detail"] if fb else plan.get("reason")) or "")[:110],
+            "plan_status": d.get("status")})
+    pine_blocked.sort(key=lambda r: (r["age_min"] is None, r["age_min"] or 0))
+
     # 🟩 AUTONOMOUS BOT: independent candidates, ranked, never capped.
     auto_all = [autonomous_candidate(ds) for ds in snapshots.values()]
     auto = sorted([a for a in auto_all if a.get("decision") in ("BUY", "SELL")],
@@ -643,6 +665,7 @@ def three_lane(request: Request, db: Session = Depends(get_db),
     return templates.TemplateResponse(request, "dash/three_lane.html", {
         "user": user, "active": "three_lane", "pine": pine, "auto": auto,
         "auto_waits": auto_waits, "ai_lane": ai_lane,
+        "pine_blocked": pine_blocked,
         "asset_lanes": asset_lanes,
         "pending_rows": pending_rows, "agreement": agreement,
         "divergences": divergences, "h2h": head_to_head(records),

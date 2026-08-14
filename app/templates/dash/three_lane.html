@@ -94,6 +94,25 @@
       <div class="text-[10px] text-slate-600 font-mono">snapshot {{ p.fingerprint[:8] }}</div>
     </div>
     {% else %}<p class="text-sm text-slate-500">PINE: no valid pending-order candidate — never manufactured.</p>{% endfor %}
+    {# v3.9: signals that ARRIVED but did not survive a gate. Without this
+       the lane looked like "the brain sent nothing" while the alert was
+       sitting in Telegram. The gate stands — only the silence is fixed. #}
+    {% if pine_blocked %}
+    <div class="border-t border-slate-800 mt-2 pt-2">
+      <div class="text-xs text-slate-500 mb-1">🧠 Brain signals received but NOT a candidate ({{ pine_blocked | length }}) — the gate that stopped each one:</div>
+      {% for b in pine_blocked %}
+      <div class="text-xs text-slate-600 mb-1">
+        <b class="text-slate-300">{{ b.symbol }}</b>
+        <span class="{{ 'text-emerald-400' if b.direction == 'BUY' else 'text-rose-400' }}">{{ b.direction }}</span>
+        {{ b.grade }} · {{ b.system }} · {{ b.sig_status }}{% if b.age_min is not none %} · {{ b.age_min }}m ago{% endif %}
+        {% if b.entry %}<span class="font-mono">E {{ b.entry | px(b.symbol) }}{% if b.sl %} · SL {{ b.sl | px(b.symbol) }}{% endif %}{% if b.tp1 %} · TP {{ b.tp1 | px(b.symbol) }}{% endif %}</span>{% endif %}
+        <br><span class="text-amber-500/80">✗ blocked at {{ b.gate }}</span>
+        <span class="text-slate-600">— {{ b.detail }} ⇒ {{ b.plan_status }}</span>
+      </div>
+      {% endfor %}
+      <div class="text-[10px] text-slate-600">Shown for transparency only — a blocked signal is NOT a plan and is never placeable. Full funnel → <a href="/funnel" class="text-brand">gate statistics</a>.</div>
+    </div>
+    {% endif %}
   </div>
 
   <div class="bg-slate-900 border border-emerald-700/40 rounded-xl p-4">

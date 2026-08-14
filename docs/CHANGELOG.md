@@ -1,5 +1,22 @@
 # Changelog
 
+## 3.9 — Blocked brain signals stop vanishing from the Pine lane
+
+Live finding: Telegram showed two v18 signals (BTCUSD SELL grade D,
+SILVER BUY grade B) while /three-lane read "PINE: no valid pending-order
+candidate". Both statements were true — the Pine lane lists only plans
+that carry levels, i.e. the READY branch of build_plan — but the lane
+header says "all valid candidates", so a signal stopped by a gate looked
+like a signal never sent.
+- /three-lane Pine column now lists **brain signals received but NOT a
+  candidate**, each with symbol/direction/grade/system/status/age, its
+  levels, and the FIRST GATE that stopped it (from planner.gate_trace),
+  ending in the resulting plan status.
+- No gate loosened, nothing manufactured: a blocked signal is explicitly
+  labelled not a plan and never placeable, with a link to the funnel.
+192 tests passing (1 new). No schema change.
+
+
 ## 3.8 — The AI lane could not trade: an ambiguous rule, not an opinion
 
 Live finding: 21 recorded rounds, 21 WAITs. The rationales gave it away —

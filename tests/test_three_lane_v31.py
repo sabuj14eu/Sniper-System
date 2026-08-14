@@ -173,3 +173,45 @@ def test_ai_protocol_versions_are_disclosed_never_pooled():
 
     one = head_to_head([b])
     assert one["ai_protocol_mixed"] is False
+
+
+def test_blocked_brain_signals_are_shown_with_their_gate(admin_client, client):
+    """v3.9: a signal the brain really sent must never vanish silently
+    from the Pine lane — it appears with the gate that stopped it, and is
+    still NOT a placeable plan."""
+    import time
+
+    from app.database import SessionLocal
+    from app.models.trading import Signal
+    from app.models.user import utcnow
+
+    H = {"X-Brain-Secret": "test-brain-secret"}
+    end = int(time.time())
+    price, candles = 60000.0, []
+    for i in range(200):
+        target = 60000.0 + (i % 7) * 30
+        candles.append({"ts": end - (201 - i) * 900, "o": price,
+                        "h": max(price, target) + 40, "l": min(price, target) - 40,
+                        "c": target, "v": 500})
+        price = target
+    client.post("/webhooks/brain/candles", headers=H,
+                json={"symbol": "BTC", "tf": "15m", "candles": candles})
+
+    db = SessionLocal()
+    db.query(Signal).filter_by(signal_id="BLOCKED-1").delete()
+    db.add(Signal(signal_id="BLOCKED-1", system="v18", symbol="BTC", tf="15m",
+                  direction="SELL", entry=62629.19, sl=62751.25, tp1=62235.53,
+                  grade="D", status="rejected", reason="council veto: Scout",
+                  created_at=utcnow(), raw_payload={"rejected_by": "Scout"}))
+    db.commit()
+
+    page = admin_client.get("/three-lane")
+    assert page.status_code == 200
+    assert "Brain signals received but NOT a candidate" in page.text
+    assert "blocked at APPROVED" in page.text        # the gate is named
+    assert "62629" in page.text                      # the levels are visible
+    assert "never placeable" in page.text            # still not a plan
+
+    db.query(Signal).filter_by(signal_id="BLOCKED-1").delete()
+    db.commit()
+    db.close()
