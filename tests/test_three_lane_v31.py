@@ -156,3 +156,20 @@ def test_three_lane_page_v31_sections(admin_client):
     assert ("EARLY EVIDENCE" in page.text or "PROMISING" in page.text
             or "REQUIRES CONFIRMATION" in page.text
             or "ROBUST EDGE" in page.text or "NO EDGE" in page.text)
+
+
+def test_ai_protocol_versions_are_disclosed_never_pooled():
+    """v3.8: the AI lane's prompt is versioned; rounds from two versions
+    are a MIXED sample and the page must say so, never pool them."""
+    from app.services.ai_analyst import head_to_head
+
+    a = _rec(bot={"direction": "WAIT"}, ai={"decision": "WAIT"}, auto={})
+    a.ai_prompt_version = "sessioncall-v1"
+    b = _rec(bot={"direction": "WAIT"}, ai={"decision": "BUY"}, auto={})
+    b.ai_prompt_version = "sessioncall-v2"
+    h = head_to_head([a, b])
+    assert h["ai_prompt_versions"] == {"sessioncall-v1": 1, "sessioncall-v2": 1}
+    assert h["ai_protocol_mixed"] is True
+
+    one = head_to_head([b])
+    assert one["ai_protocol_mixed"] is False

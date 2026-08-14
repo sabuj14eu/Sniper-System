@@ -1,5 +1,28 @@
 # Changelog
 
+## 3.8 — The AI lane could not trade: an ambiguous rule, not an opinion
+
+Live finding: 21 recorded rounds, 21 WAITs. The rationales gave it away —
+"bias freshness is STALE ... which per rules invalidates trade setup
+regardless of structure". The prompt said candle freshness was the hard
+block, but the preceding sentence generalised STALE/UNKNOWN freshness to
+"INVALID input", so the model applied it to the BIAS stream too. Since the
+brain's bias is usually neutral or stale, the lane was structurally unable
+to produce a trade — an experiment that cannot act produces no evidence.
+- PROMPT_RULES disambiguated: CANDLE freshness is the ONLY automatic
+  block; every other stream is an input to weigh. A neutral/null/STALE
+  bias means "no validated direction available" — never an automatic
+  WAIT, and never a licence to claim a direction it doesn't support.
+  WAIT stays first-class and unpenalised ("never trade merely to be
+  active"); the fabricated-level guard and blind protocol are unchanged.
+  No production gate touched — the AI lane never gated anything.
+- `ai_prompt_version` default bumped to **sessioncall-v2**.
+- Research integrity: `head_to_head` now reports `ai_prompt_versions` and
+  `ai_protocol_mixed`; /three-lane prints the mix and warns MIXED
+  PROTOCOLS when rounds span versions. Two protocols are never one sample.
+191 tests passing (1 new). No schema change.
+
+
 ## 3.7 — Candidate→council joins on the bot's minted id, not on price
 
 The bot box now mints ONE id per session candidate (SC-BUY-20260814131138)

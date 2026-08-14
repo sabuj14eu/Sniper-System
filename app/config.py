@@ -49,7 +49,7 @@ class Settings(BaseSettings):
     # The AI is research-only: it can never execute, gate, or create plans.
     ai_api_key: str = ""
     ai_model: str = "claude-sonnet-5"
-    ai_prompt_version: str = "sessioncall-v1"
+    ai_prompt_version: str = "sessioncall-v2"
 
     session_ttl_hours: int = 24 * 14
     otp_ttl_minutes: int = 10

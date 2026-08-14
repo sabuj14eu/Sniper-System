@@ -201,6 +201,10 @@
   {% for lane in [h2h.bot, h2h.auto, h2h.ai] %}
   <td class="text-xs {{ 'text-emerald-400' if 'ROBUST' in lane.evidence else 'text-sky-400' if 'PROMISING' in lane.evidence else 'text-amber-400' }}">{{ lane.evidence }}</td>{% endfor %}</tr>
 </table>
+{% if h2h.ai_prompt_versions %}
+<p class="text-xs {{ 'text-amber-400' if h2h.ai_protocol_mixed else 'text-slate-600' }} mt-2">
+  🟨 AI protocol: {% for v, n in h2h.ai_prompt_versions.items() %}{{ v }} (n={{ n }}){{ ', ' if not loop.last }}{% endfor %}{% if h2h.ai_protocol_mixed %} — MIXED PROTOCOLS: rounds from different prompt versions are NOT one sample. Compare within a version.{% endif %}</p>
+{% endif %}
 <p class="text-xs text-slate-500 mt-2">Evidence ladder (locked): EARLY EVIDENCE (n&lt;100) → PROMISING → REQUIRES CONFIRMATION (positive, CI wide) → ROBUST EDGE (predefined criteria). The page never says "wins" outside this ladder.</p>
 </div>
 

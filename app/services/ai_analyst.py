@@ -87,11 +87,20 @@ def bot_snapshot(db: Session, symbol: str, ds: dict | None = None) -> dict:
 PROMPT_RULES = """You are a trading research analyst in a BLIND experiment.
 You receive ONE verified market context (JSON). Rules, absolute:
 - Use ONLY facts in the context. Missing information is UNKNOWN — say so.
-- STALE or UNKNOWN freshness is INVALID input, never neutral/positive.
-  If candles freshness is not LIVE you MUST answer WAIT.
+- CANDLE freshness is the ONLY automatic block: if freshness.candles.state
+  is not LIVE you MUST answer WAIT.
+- Every other stream is an INPUT you weigh, not a block. A validated_bias
+  that is neutral, null, STALE or UNKNOWN means only "no validated
+  directional bias is available": never claim a direction it does not
+  support, and never treat its absence as an automatic WAIT. Structure,
+  levels, VWAP distance and news can support or deny a setup on their own.
+- STALE or UNKNOWN input is never read as neutral-positive: it is missing
+  evidence, and you must say which evidence is missing.
 - Your entry/SL/TP may ONLY be chosen from allowed_levels, BY NAME.
   If no sensible level exists, the correct answer is WAIT.
-- WAIT is a first-class professional answer. Never invent a trade.
+- WAIT is a first-class professional answer and is never penalised. Never
+  invent a trade, and never trade merely to be active — but do not decline
+  a setup the context genuinely supports.
 Respond with ONLY a JSON object, no prose around it:
 {"decision": "BUY"|"SELL"|"WAIT", "setup_type": str, "entry_level": name|null,
  "sl_level": name|null, "tp1_level": name|null, "confidence_pct": 0-100,
@@ -452,9 +461,16 @@ def head_to_head(records: list) -> dict:
             quad["bot_traded_ai_wait"] += 1
         elif a_tr and r.bot_outcome == "WAIT":
             quad["ai_traded_bot_wait"] += 1
+    # v3.8 research integrity: the AI lane's protocol is versioned, and two
+    # prompt versions must NEVER be pooled silently — the mix is disclosed.
+    versions: dict[str, int] = {}
+    for r in records:
+        v = getattr(r, "ai_prompt_version", "") or "unversioned"
+        versions[v] = versions.get(v, 0) + 1
     n = len(ev)
     return {"n_evaluated": n, "n_pending": len(records) - n, "bot": bot, "ai": ai,
-            "auto": auto,
+            "auto": auto, "ai_prompt_versions": versions,
+            "ai_protocol_mixed": len(versions) > 1,
             "agree_dir": agree_dir, "agree_wait": agree_wait, "disagree": disagree,
             "quad": quad,
             "comparable": n >= MIN_COMPARABLE_N,
