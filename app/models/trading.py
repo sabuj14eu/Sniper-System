@@ -592,3 +592,70 @@ class SessionCandidate(Base):
     outcome: Mapped[str] = mapped_column(String(16), default="PENDING")
     outcome_r: Mapped[float | None] = mapped_column(Float, nullable=True)
     evaluated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class LaneObservation(Base):
+    """📊 PHASE 1 DATASET — the memory the learning layer will be built on
+    (v4.0, docs/V7_SELF_DEPENDENCE_PLAN.md).
+
+    ONE ROW PER (symbol, engine, closed bar). Every deterministic lane is
+    recorded at every bar — including its WAITs, so the dataset has no
+    survivorship bias — with the full context it was born in and, later,
+    what actually happened to it under fixed rules.
+
+    IMMUTABLE by contract: the proposal + context columns are written once
+    at birth and never edited. Only the outcome block fills in later, from
+    `collector.resolve_detailed` (ruleset stamped on the row). History is
+    never rewritten when the market moves.
+
+    This table NEVER drives a decision. It is the sensor's tape: Phase 2
+    reads it for conditional statistics, Phase 3 trains on it, Phase 4
+    shadows with it. Nothing here executes.
+    """
+
+    __tablename__ = "lane_observations"
+    __table_args__ = (
+        UniqueConstraint("symbol", "engine", "bar_ts", name="uq_lane_obs_bar"),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    # --- identity ---------------------------------------------------------
+    symbol: Mapped[str] = mapped_column(String(32), index=True)
+    engine: Mapped[str] = mapped_column(String(24), index=True)   # auto-v1|scalp-v1|session-v1|swing-v1
+    tf: Mapped[str] = mapped_column(String(8))
+    lookback: Mapped[int] = mapped_column(Integer, default=0)
+    bar_ts: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, index=True)
+    session: Mapped[str] = mapped_column(String(16), default="")
+    # --- the decision (write-once) ---------------------------------------
+    decision: Mapped[str] = mapped_column(String(8), default="WAIT", index=True)  # BUY|SELL|WAIT
+    order_type: Mapped[str] = mapped_column(String(16), default="")
+    entry: Mapped[float | None] = mapped_column(Float, nullable=True)
+    sl: Mapped[float | None] = mapped_column(Float, nullable=True)
+    tp1: Mapped[float | None] = mapped_column(Float, nullable=True)
+    tp2: Mapped[float | None] = mapped_column(Float, nullable=True)
+    rr1: Mapped[float | None] = mapped_column(Float, nullable=True)
+    wait_reasons: Mapped[list] = mapped_column(JSON, default=list)
+    # --- context at birth (write-once) -----------------------------------
+    structure: Mapped[str] = mapped_column(String(16), default="")
+    atr: Mapped[float | None] = mapped_column(Float, nullable=True)
+    last_close: Mapped[float | None] = mapped_column(Float, nullable=True)
+    entry_dist_atr: Mapped[float | None] = mapped_column(Float, nullable=True)
+    vol_ratio: Mapped[float | None] = mapped_column(Float, nullable=True)   # ATR vs its own average
+    bias: Mapped[str] = mapped_column(String(16), default="")
+    news: Mapped[str] = mapped_column(String(16), default="")
+    regime: Mapped[str] = mapped_column(String(16), default="")
+    spread: Mapped[float | None] = mapped_column(Float, nullable=True)      # None = UNKNOWN, never guessed
+    score: Mapped[float | None] = mapped_column(Float, nullable=True)
+    macro: Mapped[dict] = mapped_column(JSON, default=dict)
+    snapshot_fingerprint: Mapped[str] = mapped_column(String(32), default="")
+    context: Mapped[dict] = mapped_column(JSON, default=dict)               # raw, append-only
+    # --- outcome (fills in later, write-once) -----------------------------
+    ruleset: Mapped[str] = mapped_column(String(24), default="lane-resolve-v1")
+    outcome: Mapped[str] = mapped_column(String(16), default="PENDING", index=True)
+    outcome_r: Mapped[float | None] = mapped_column(Float, nullable=True)
+    time_to_fill_min: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    mae_r: Mapped[float | None] = mapped_column(Float, nullable=True)       # worst excursion after fill
+    mfe_r: Mapped[float | None] = mapped_column(Float, nullable=True)       # best excursion after fill
+    invalidated_before_fill: Mapped[bool] = mapped_column(Boolean, default=False)
+    evaluated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)

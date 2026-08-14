@@ -179,5 +179,21 @@ dependency bump.
 
 - 2026-08-14 — Plan locked. Phase 1 IN PROGRESS: sensor + memory + fixed
   rules live (v3.23, 216 tests); gap fields of §3 are the open work.
+- 2026-08-14 — **Phase 1 RECORDER SHIPPED (v4.0, 225 tests).** New table
+  `lane_observations` + `services/collector.py`: all 4 engines × every
+  tracked symbol, one immutable row per closed bar, WAITs included.
+  Closed from §3: MAE/MFE, time-to-fill, volatility ratio, regime, macro,
+  invalidation flag, all-horizons-all-symbols recording.
+  `resolve_detailed` is pinned to `ai_analyst._resolve` by test (same
+  outcome + R on every case); horizons declared per engine
+  (scalp 12h / auto 24h / session 48h / swing 120h), stamped as
+  `ruleset=lane-resolve-v1`. Progress panel + exit gate on /desk.
+  STILL OPEN: **spread** — UNKNOWN on every row until the bot box ships
+  it (bot-side task, never guessed here).
+  FINDING recorded in code + test: for this engine family the stop sits
+  BEYOND the entry, so `invalidated_before_fill` is structurally
+  unreachable and stays False; kept, measured and documented rather than
+  shipped as a decorative flag.
+  EXIT GATE: 200 resolved trade candidates — watch the /desk panel.
 - Phase 2 — not started. Phase 3 — not started. Phase 4 — not started.
   Phase 5 — not started (blocked on Phases 1–4 + user security pass).

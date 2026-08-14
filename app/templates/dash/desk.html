@@ -147,6 +147,37 @@
 {% endfor %}
 </div>
 
+{# v4.0 PHASE 1 — the sensor filling the memory. Progress only; no learning,
+   no decisions, no thresholds until the exit gate is met. #}
+{% if phase1 %}
+<div class="bg-slate-900 border border-slate-800 rounded-xl p-4 mb-4">
+  <h3 class="font-semibold text-white mb-1">📊 Phase 1 — collecting evidence for V7 self-dependence</h3>
+  <p class="text-xs text-slate-500 mb-2">Every lane's verdict is recorded at every closed bar — WAITs included, so
+    the dataset has no survivorship bias — then scored by fixed rules
+    (<span class="font-mono">{{ phase1.ruleset }}</span>). This is the memory Phase 2 will read.
+    Nothing here decides anything. Plan → <a href="/three-lane" class="text-brand">evidence pages</a>.</p>
+  <div class="w-full bg-slate-800 rounded-full h-2 mb-1">
+    <div class="bg-sky-500 h-2 rounded-full" style="width: {{ phase1.pct }}%"></div></div>
+  <div class="text-xs text-slate-400 mb-2">Exit gate: <b class="text-white">{{ phase1.resolved_trades }}</b> /
+    {{ phase1.target }} resolved trade candidates ({{ phase1.pct }}%) · {{ phase1.total }} observations stored</div>
+  <table class="data w-full text-xs">
+    <tr><th>Engine</th><th>Observations</th><th>Trade candidates</th><th>Scored</th><th>Horizon</th></tr>
+    {% for l in phase1.lanes %}
+    <tr><td class="font-mono text-slate-300">{{ l.engine }}</td><td>{{ l.rows }}</td>
+      <td>{{ l.candidates }}</td><td>{{ l.scored }}</td>
+      <td class="text-slate-500">{{ phase1.horizons.get(l.engine, 24) }}h</td></tr>
+    {% else %}
+    <tr><td colspan="5" class="text-slate-500 py-3">No observations yet — the recorder writes one row per lane per closed bar on each sweep.</td></tr>
+    {% endfor %}
+  </table>
+  <div class="text-[11px] text-slate-600 mt-2">
+    {% for g in phase1.gaps %}
+    <div>{{ '✓' if g.ok else '⬜' }} <b class="text-slate-400">{{ g.field }}</b> — {{ g.note }}</div>
+    {% endfor %}
+  </div>
+</div>
+{% endif %}
+
 <div class="bg-slate-900 border border-slate-800 rounded-xl p-4 mb-4">
   <h3 class="font-semibold text-white mb-1">📏 Does a distant limit actually fill — and does it pay?</h3>
   <p class="text-xs text-slate-500 mb-2">The open question about far entries, answered with our own records

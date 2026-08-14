@@ -179,6 +179,19 @@ def run_sweep(db: Session) -> dict:
             result["news_scored"] = n
     except Exception:
         log.exception("news scenarios failed")
+    # v4.0 PHASE 1: the sensor writes to the memory — every lane, every
+    # symbol, once per closed bar; matured rows scored by fixed rules.
+    try:
+        from app.services.collector import record_all, resolve_all
+
+        n = record_all(db)
+        if n:
+            result["lane_obs"] = n
+        n = resolve_all(db)
+        if n:
+            result["lane_scored"] = n
+    except Exception:
+        log.exception("phase-1 collector failed")
     # v3.6: capture PRE-COUNCIL candidates, link the council verdict and
     # score matured ones — the candidate->call conversion measures itself.
     try:

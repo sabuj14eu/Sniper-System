@@ -1,5 +1,80 @@
 # Changelog
 
+## 4.0 — PHASE 1: the sensor starts writing the memory
+
+First implementation step of docs/V7_SELF_DEPENDENCE_PLAN.md. Collect
+only: calculate -> record -> resolve. No learning, no decisions, no
+thresholds, nothing executed.
+- **New table `lane_observations`** — one IMMUTABLE row per (symbol,
+  engine, closed bar) for all four deterministic lanes (auto-v1, scalp-v1,
+  session-v1, swing-v1) across every tracked symbol. WAIT rows are
+  recorded too, with their reason codes: a dataset of only the setups that
+  fired is survivorship bias.
+- **`services/collector.py`** — `record_all` (idempotent per bar),
+  `resolve_all`, `coverage`, and `resolve_detailed`, which REUSES the
+  lab's frozen outcome semantics and only ADDS measurements:
+  time-to-fill, MAE/MFE in R, invalidated-before-fill. A test pins it to
+  `ai_analyst._resolve` on outcome AND R for every case — if they ever
+  disagree the two datasets stop being comparable, so CI fails.
+- Horizons are per engine (scalp 12h · auto 24h · session 48h · swing
+  120h) because a 4h setup cannot be judged on a 15m clock; declared,
+  stamped on every row as `ruleset=lane-resolve-v1`, never silent.
+- Context captured at birth: structure, ATR, entry distance in ATR,
+  volatility ratio (ATR vs its own 100-bar average, None when history is
+  short — never a fabricated 1.0), bias, news, regime, macro, snapshot
+  fingerprint. **Spread stays UNKNOWN** on every row until the bot box
+  ships it — an open gap the /desk panel states out loud.
+- **Phase-1 progress panel on /desk**: per-engine observation counts,
+  scored counts, horizons, and the exit gate (200 resolved trade
+  candidates) as a progress bar.
+- Wired into the sweeper; failures are isolated and logged.
+- FINDING kept in code and test: for this engine family the stop sits
+  BEYOND the entry, so pre-fill invalidation is structurally unreachable
+  and the flag stays False. Documented rather than shipped as decoration.
+225 tests passing (9 new).
+
+MIGRATION (Postgres — run before restart; SQLite/dev auto-creates):
+```sql
+CREATE TABLE IF NOT EXISTS lane_observations (
+    id SERIAL PRIMARY KEY,
+    symbol VARCHAR(32) NOT NULL,
+    engine VARCHAR(24) NOT NULL,
+    tf VARCHAR(8) NOT NULL,
+    lookback INTEGER DEFAULT 0,
+    bar_ts TIMESTAMPTZ NOT NULL,
+    created_at TIMESTAMPTZ DEFAULT now(),
+    session VARCHAR(16) DEFAULT '',
+    decision VARCHAR(8) DEFAULT 'WAIT',
+    order_type VARCHAR(16) DEFAULT '',
+    entry DOUBLE PRECISION, sl DOUBLE PRECISION,
+    tp1 DOUBLE PRECISION, tp2 DOUBLE PRECISION, rr1 DOUBLE PRECISION,
+    wait_reasons JSON DEFAULT '[]',
+    structure VARCHAR(16) DEFAULT '',
+    atr DOUBLE PRECISION, last_close DOUBLE PRECISION,
+    entry_dist_atr DOUBLE PRECISION, vol_ratio DOUBLE PRECISION,
+    bias VARCHAR(16) DEFAULT '', news VARCHAR(16) DEFAULT '',
+    regime VARCHAR(16) DEFAULT '', spread DOUBLE PRECISION,
+    score DOUBLE PRECISION, macro JSON DEFAULT '{}',
+    snapshot_fingerprint VARCHAR(32) DEFAULT '',
+    context JSON DEFAULT '{}',
+    ruleset VARCHAR(24) DEFAULT 'lane-resolve-v1',
+    outcome VARCHAR(16) DEFAULT 'PENDING',
+    outcome_r DOUBLE PRECISION,
+    time_to_fill_min INTEGER,
+    mae_r DOUBLE PRECISION, mfe_r DOUBLE PRECISION,
+    invalidated_before_fill BOOLEAN DEFAULT false,
+    evaluated_at TIMESTAMPTZ,
+    CONSTRAINT uq_lane_obs_bar UNIQUE (symbol, engine, bar_ts)
+);
+CREATE INDEX IF NOT EXISTS ix_lane_obs_symbol ON lane_observations(symbol);
+CREATE INDEX IF NOT EXISTS ix_lane_obs_engine ON lane_observations(engine);
+CREATE INDEX IF NOT EXISTS ix_lane_obs_bar_ts ON lane_observations(bar_ts);
+CREATE INDEX IF NOT EXISTS ix_lane_obs_created_at ON lane_observations(created_at);
+CREATE INDEX IF NOT EXISTS ix_lane_obs_decision ON lane_observations(decision);
+CREATE INDEX IF NOT EXISTS ix_lane_obs_outcome ON lane_observations(outcome);
+```
+
+
 ## 3.24 — V7 Self-Dependence master plan (docs only, locked)
 
 User decision: the 1-2 months of deterministic evidence this platform
