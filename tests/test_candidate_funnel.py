@@ -306,3 +306,37 @@ def test_wait_box_explains_where_every_market_stopped():
               "sl": 3990.0, "tp1": 4020.0, "why": [], "reason": "x",
               "lifecycle": "READY — not yet placed"}]
     assert build_session_call(plans, ready, "NEW YORK")["status"] == "CALL"
+
+
+def test_times_are_stated_in_utc_and_local_without_ambiguity():
+    """v3.18: a frozen AI rationale ("UoM in 59min") read as a claim about
+    NOW when only a relative age was shown, and UTC cards read as "late"
+    against a local wall clock. Both are stated explicitly now."""
+    from datetime import timezone as _tz
+    from types import SimpleNamespace
+
+    from app.models.user import utcnow
+    from app.templating import in_tz, templates
+
+    # The filter adds the local reading; it never guesses an unknown zone.
+    t = utcnow().replace(hour=13, minute=5, tzinfo=_tz.utc)
+    assert in_tz(t, "Europe/Warsaw") == "15:05"        # UTC+2 in summer
+    assert in_tz(t, "UTC") == "" and in_tz(t, None) == ""
+    assert in_tz(t, "Not/AZone") == ""                 # unknown -> silent
+
+    tpl = templates.env.get_template("dash/_session_call.html")
+    ai = {"status": "OK", "symbol": "SILVER", "decision": "WAIT",
+          "rationale": "UoM releases in 59min", "grounding": "GROUNDED",
+          "age_min": 60, "ts": t, "entry": None, "sl": None, "tp1": None}
+    html = tpl.render(call={"status": "WAIT", "session": "NEW YORK", "scanned": 8},
+                      candidate=None, cand_funnel=None, ai_round=ai,
+                      user=SimpleNamespace(timezone="Europe/Warsaw"))
+    assert "UTC" in html and "your local (Europe/Warsaw)" in html
+    assert "13:05 UTC" in html and "15:05 local" in html   # the round's stamp
+    assert "was true THEN" in html                         # frozen, not now
+
+    # No timezone set -> says so, never invents an offset.
+    html2 = tpl.render(call={"status": "WAIT", "session": "NEW YORK", "scanned": 8},
+                       candidate=None, cand_funnel=None, ai_round=ai,
+                       user=SimpleNamespace(timezone="UTC"))
+    assert "set your timezone in Settings" in html2

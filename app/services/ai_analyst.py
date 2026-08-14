@@ -555,4 +555,8 @@ def latest_round_view(db: Session) -> dict | None:
             "sl": ai.get("sl"), "tp1": ai.get("tp1"),
             "rationale": (ai.get("rationale") or "")[:140],
             "grounding": (rec.grounding or {}).get("verdict"),
-            "age_min": age_min, "record_id": rec.id}
+            "age_min": age_min, "record_id": rec.id,
+            # v3.18: the rationale is FROZEN text ("UoM in 59min") that was
+            # true when recorded. Showing only a relative age made it read
+            # as a statement about now — the absolute stamp removes that.
+            "ts": aware(rec.created_at)}

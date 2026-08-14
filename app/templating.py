@@ -46,7 +46,36 @@ def fmt_age(dt) -> str:
     return f"{seconds // 86400}d"
 
 
+def in_tz(dt, tzname: str | None) -> str:
+    """HH:MM in the viewer's own timezone (v3.18). Every stored time is UTC;
+    this only ADDS the local reading beside it, so 'is the app late?' is
+    never a mental subtraction. Unknown zone -> empty, never a guess."""
+    from datetime import timezone
+    from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
+
+    if dt is None or not tzname or tzname.upper() == "UTC":
+        return ""
+    try:
+        if dt.tzinfo is None:
+            dt = dt.replace(tzinfo=timezone.utc)
+        return dt.astimezone(ZoneInfo(tzname)).strftime("%H:%M")
+    except (ZoneInfoNotFoundError, ValueError, KeyError):
+        return ""
+
+
 templates.env.filters["age"] = fmt_age
+templates.env.filters["in_tz"] = in_tz
+
+
+def _utcnow():
+    """Template-side clock so any partial can state the current instant
+    without every route having to pass it (v3.18)."""
+    from datetime import datetime, timezone
+
+    return datetime.now(timezone.utc)
+
+
+templates.env.globals["utcnow"] = _utcnow
 
 # Symbol-aware price formatting (P0.3): usage {{ value | px(symbol) }}.
 # One decimals table for the whole platform — see services/precision.py.

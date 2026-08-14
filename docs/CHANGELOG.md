@@ -1,5 +1,25 @@
 # Changelog
 
+## 3.18 — Say the time in both clocks, and stamp frozen text
+
+The v3.17 clock panel cleared the server: host 15:05:28 UTC, Google
+15:05:29 GMT, newest bar 23m old — the clock is right. The confusion was
+presentational, and it had two causes worth removing permanently.
+- **A frozen rationale read as a claim about now.** The AI line showed
+  only "(blind round, 60m ago)" above text that said "UoM releases in
+  59min" — true when recorded, nonsense as a present-tense statement. The
+  round now carries its absolute stamp: "recorded 13:05 UTC / 15:05 local
+  · 60m ago — text below was true THEN".
+- **UTC read as "late" against a local wall clock.** Every stored time is
+  UTC; Poland is UTC+2 in summer, so a correct card looked ~2h behind.
+  The session cards now state the instant once in BOTH clocks, using the
+  viewer's own `user.timezone`. No timezone set ⇒ it says so and points at
+  Settings — never a guessed offset.
+- New `in_tz` filter and an `utcnow()` template global (so any partial can
+  state the instant without every route passing it).
+202 tests passing (1 new). No schema change.
+
+
 ## 3.17 — 🕐 Server clock health, checked against the candle feed
 
 Field report: the AI card read "UoM releases in 59min" on a round aged

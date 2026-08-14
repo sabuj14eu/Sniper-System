@@ -3,13 +3,23 @@
    level. When nothing is READY the honest call is WAIT, said out loud.
    Below it: the AI's independent view from the latest BLIND round of this
    session (recorded before it could see the bot's call — never live). #}
+{# v3.18 — state the instant once, in BOTH clocks. Every stored time on
+   this platform is UTC; a card read against a local wall clock looked
+   "1h44m late" when it was simply UTC+2. #}
+{% set _now = utcnow() %}
+{% set _loc = _now | in_tz(user.timezone if user else None) %}
+<div class="text-[11px] text-slate-500 mb-2">🕐 {{ _now.strftime('%a %d %b %H:%M') }} UTC{% if _loc %}
+  · <span class="text-slate-400">{{ _loc }} your local ({{ user.timezone }})</span>{% else %}
+  · <span class="text-slate-600">all times UTC — set your timezone in Settings to see local time beside it</span>{% endif %}</div>
 {% macro ai_line() %}
 {% if ai_round is defined %}
 <div class="border-t border-slate-800 mt-2 pt-2 text-xs">
   {% if ai_round is none %}
   <span class="text-slate-500">🧠 AI: no blind round recorded this session yet — one batch runs automatically each session.</span>
   {% else %}
-  <span class="text-slate-500">🧠 AI (blind round, {{ ai_round.age_min }}m ago):</span>
+  <span class="text-slate-500">🧠 AI (blind round recorded
+    {% if ai_round.ts %}{{ ai_round.ts.strftime('%H:%M') }} UTC{% set loc = ai_round.ts | in_tz(user.timezone if user else None) %}{% if loc %} / {{ loc }} local{% endif %} ·{% endif %}
+    {{ ai_round.age_min }}m ago) — text below was true THEN:</span>
   {% if ai_round.status == 'OK' %}
   <b class="{{ 'text-emerald-400' if ai_round.decision == 'BUY' else 'text-rose-400' if ai_round.decision == 'SELL' else 'text-amber-400' }}">{{ ai_round.symbol }} {{ ai_round.decision }}</b>
   {% if ai_round.entry %}<span class="font-mono">{{ ai_round.entry | px(ai_round.symbol) }}</span>
