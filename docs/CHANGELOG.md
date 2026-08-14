@@ -1,5 +1,23 @@
 # Changelog
 
+## 3.7 — Candidate→council joins on the bot's minted id, not on price
+
+The bot box now mints ONE id per session candidate (SC-BUY-20260814131138)
+and sends it as the artifact's pine_signal_id AND the council payload's
+signal_id, so the link needs no price heuristic.
+- `candidates.join_key()` + `_by_join_key()`: match Signal.signal_id first
+  (unique), then the mirrored raw_payload.pine_signal_id. When a candidate
+  carries an id the entry-tolerance path is NEVER used — a same-symbol
+  decision at a different price can no longer steal it; unanswered ids
+  become NO_RESPONSE with the id named in the reason.
+- The 0.2% window join stays for pre-deploy rows only.
+- Confirmed unchanged and correct for the bot's new bias heartbeat: bias
+  ingest canonicalizes broker names (XAUUSD→GOLD, BTCUSD→BTC, USOIL→OIL)
+  and dates staleness from `as_of`, so a re-posted 5-day-old bias still
+  reads STALE 5d — the heartbeat cannot fake freshness.
+190 tests passing (1 new). No schema change.
+
+
 ## 3.6 — 🟪 PRE-COUNCIL candidate: its own card, its own record, measured
 
 Explicit user decision: the pre-council candidate and the production

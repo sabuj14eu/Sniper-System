@@ -73,6 +73,29 @@ def materialize(db: Session) -> int:
     return made
 
 
+def join_key(c) -> str | None:
+    """The bot box mints ONE id per candidate (e.g. SC-BUY-20260814131138)
+    and sends it as the artifact's pine_signal_id AND the council payload's
+    signal_id. When present it is the authoritative join — v3.7, no
+    price-tolerance guessing. Pre-deploy rows fall back to the window."""
+    p = getattr(c, "payload", None) or {}
+    v = p.get("pine_signal_id") or p.get("candidate_id") or p.get("signal_id")
+    return str(v) if v not in (None, "") else None
+
+
+def _by_join_key(db: Session, key: str):
+    """Council decision carrying this id — matched on signal_id first
+    (unique), then on the mirrored raw pine_signal_id."""
+    hit = db.query(Signal).filter(Signal.signal_id == key).first()
+    if hit is not None:
+        return hit
+    recent = (db.query(Signal)
+              .filter(Signal.created_at >= utcnow() - timedelta(days=7))
+              .order_by(Signal.created_at.desc()).limit(500).all())
+    return next((s for s in recent
+                 if str((s.raw_payload or {}).get("pine_signal_id") or "") == key), None)
+
+
 def link_council(db: Session) -> int:
     """Attach the v18 council's verdict to each candidate. A candidate is
     matched to a brain Signal on symbol + direction + entry (0.2%) inside
@@ -84,6 +107,24 @@ def link_council(db: Session) -> int:
     done = 0
     for c in open_:
         t0 = aware(c.created_at)
+        key = join_key(c)
+        if key:                                   # authoritative id join
+            match = _by_join_key(db, key)
+            if match is not None and match.status in ("approved", "executed",
+                                                      "rejected", "cancelled"):
+                c.council_status = ("APPROVED" if match.status in ("approved", "executed")
+                                    else "REJECTED")
+                c.council_signal_id = match.id
+                c.council_reason = (((match.raw_payload or {}).get("rejected_by")
+                                     or (match.reason or ""))[:243] + f" · id {key[:8]}")[:255]
+                c.council_at = match.created_at
+                done += 1
+                continue
+            if (now - t0).total_seconds() > COUNCIL_WINDOW_H * 3600:
+                c.council_status = "NO_RESPONSE"
+                c.council_reason = f"id {key} never reached a council decision"
+                done += 1
+            continue                              # never fall back once we have an id
         sigs = (db.query(Signal)
                 .filter(Signal.symbol == c.symbol,
                         Signal.direction == c.direction,

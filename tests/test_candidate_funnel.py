@@ -213,3 +213,64 @@ def test_planner_page_shows_candidate_card(admin_client, client):
     db = SessionLocal()
     _cleanup(db, ["CANDF"])
     db.close()
+
+
+def test_exact_id_join_beats_price_guessing(client):
+    """v3.7: the bot mints one id (SC-...) used as the artifact's
+    pine_signal_id AND the council payload's signal_id — the join is exact,
+    never a price heuristic, and a wrong-price decision no longer steals
+    the candidate."""
+    from app.database import SessionLocal
+    from app.models.trading import SessionCandidate, Signal
+    from app.models.user import utcnow
+    from app.services.candidates import link_council, materialize
+
+    db = SessionLocal()
+    _cleanup(db, ["CANDG", "CANDH"])
+    sc_id = "SC-BUY-20260814131138"
+    client.post("/webhooks/brain/artifact", headers=H, json={
+        "kind": "session_call", "system": "session_caller", "symbol": "CANDG",
+        "side": "BUY", "entry": 100.0, "sl": 95.0, "tp": 110.0,
+        "session": "NEW YORK", "pine_signal_id": sc_id})
+    materialize(db)
+    c = db.query(SessionCandidate).filter_by(symbol="CANDG").one()
+
+    # A same-symbol/direction decision at a DIFFERENT price must not match.
+    db.add(Signal(signal_id="OTHER-1", system="v18", symbol="CANDG", tf="15m",
+                  direction="BUY", entry=140.0, sl=130.0, tp1=160.0,
+                  status="approved", created_at=utcnow(), raw_payload={}))
+    db.commit()
+    link_council(db)
+    db.refresh(c)
+    assert c.council_status == "PENDING"          # id join: no false positive
+
+    # The real council decision carries the same id -> exact match.
+    db.add(Signal(signal_id=sc_id, system="v18", symbol="CANDG", tf="15m",
+                  direction="BUY", entry=100.0, sl=95.0, tp1=110.0,
+                  status="rejected", reason="council veto: Quant",
+                  created_at=utcnow(), raw_payload={"pine_signal_id": sc_id}))
+    db.commit()
+    link_council(db)
+    db.refresh(c)
+    assert c.council_status == "REJECTED"
+    assert sc_id[:8] in c.council_reason and "Quant" in c.council_reason
+
+    # Mirrored-only id (signal_id differs, raw_payload carries it) also joins.
+    client.post("/webhooks/brain/artifact", headers=H, json={
+        "kind": "session_call", "system": "session_caller", "symbol": "CANDH",
+        "side": "SELL", "entry": 50.0, "sl": 52.0, "tp": 46.0,
+        "pine_signal_id": "SC-SELL-2026081413"})
+    materialize(db)
+    ch = db.query(SessionCandidate).filter_by(symbol="CANDH").one()
+    db.add(Signal(signal_id="MINTED-XYZ", system="v18", symbol="CANDH", tf="15m",
+                  direction="SELL", entry=50.0, sl=52.0, tp1=46.0,
+                  status="approved", created_at=utcnow(),
+                  raw_payload={"pine_signal_id": "SC-SELL-2026081413"}))
+    db.commit()
+    link_council(db)
+    db.refresh(ch)
+    assert ch.council_status == "APPROVED"
+    _cleanup(db, ["CANDG", "CANDH"])
+    db.query(Signal).filter_by(signal_id="OTHER-1").delete()
+    db.commit()
+    db.close()
