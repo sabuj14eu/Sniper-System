@@ -1,5 +1,20 @@
 # Changelog
 
+## 3.4 — A third source keeps its own identity (session_caller)
+
+Found while answering "why doesn't session_caller appear on the app?".
+The 🟪 PRE-COUNCIL lane (v3.3) reads BrainArtifact kind=session_call, but
+if a session_caller row ever arrived through the SIGNAL mirror instead it
+was silently counted as the **v7 arm** — the PLAT-P0-1 bug one layer up.
+- `fingerprint.arm_of()` is now the single arm definition: v18/v7 are the
+  two Pine arms; any other non-empty label (session_caller) keeps its own
+  arm key; empty stays v7 (legacy rows). `opportunity._arm` delegates to
+  it, `lane()` displays it.
+- `canonical` falls back to a third-source row, so an opportunity made
+  only of third-source rows still has a representative (no None crash).
+182 tests passing (1 new). No schema change.
+
+
 ## 3.3 — Session Command multi-lane card + ingest idempotency
 
 Built by a parallel session on claude/brother-bot-forensic-audit-pf9jxw,

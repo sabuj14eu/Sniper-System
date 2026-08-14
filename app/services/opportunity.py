@@ -31,8 +31,11 @@ ENTRY_TOL = 1e-5         # relative entry equality for the fallback key
 def _arm(sig) -> str:
     # v3.2 (audit PLAT-P0-1): substring match, mirroring normalize_system —
     # historical rows stored as "BSv18" must land in the v18 arm too.
-    s = (sig.system or "").lower()
-    return "v7" if "v7" in s else ("v18" if "18" in s else "v7")
+    # v3.4: one shared definition, and a third source (session_caller)
+    # keeps its own arm instead of masquerading as v7.
+    from app.services.fingerprint import arm_of
+
+    return arm_of(sig)
 
 
 def _entries_match(a, b) -> bool:
@@ -84,7 +87,10 @@ def group_signals(signals: list) -> list[dict]:
         # Canonical representative: the arm with complete levels, v18
         # (analysis arm) preferred — its levels/outcome speak for the
         # opportunity exactly once in every statistic.
-        cands = [o["lanes"].get("v18"), o["lanes"].get("v7")]
+        # v3.4: v18/v7 first, then any third source — so an opportunity
+        # made only of third-source rows still has a representative.
+        cands = [o["lanes"].get("v18"), o["lanes"].get("v7")] + \
+                [s for k, s in o["lanes"].items() if k not in ("v18", "v7")]
         o["canonical"] = next((c for c in cands
                                if c is not None and c.entry and c.sl and c.tp1),
                               next((c for c in cands if c is not None), None))

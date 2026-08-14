@@ -41,12 +41,25 @@ def fingerprint(sig) -> str:
     return hashlib.sha256("|".join(parts).encode()).hexdigest()[:16]
 
 
-def lane(sig) -> str:
-    """Which arm produced this row — BSv18 (analysis) or BSv7 (mechanical).
-    Substring match mirroring webhooks.normalize_system (v3.2, audit
-    PLAT-P0-1): 'BSv18'/'BSv18ULTIMATE' rows belong to the v18 lane."""
+def arm_of(sig) -> str:
+    """The producing source's stable key. v18/v7 are the two Pine arms;
+    ANY other non-empty label (e.g. 'session_caller') is a THIRD source
+    and keeps its own key — v3.4: it must never be silently counted as
+    the v7 arm, which would corrupt the two-arm comparison. An empty
+    label stays v7 (legacy rows predating the system field)."""
     s = (sig.system or "").lower()
-    return "BSv7" if "v7" in s else ("BSv18" if "18" in s else "BSv7")
+    if "v7" in s:
+        return "v7"
+    if "18" in s:
+        return "v18"
+    return s[:16] if s else "v7"
+
+
+def lane(sig) -> str:
+    """Display name of the producing source — BSv18 (analysis), BSv7
+    (mechanical), or a third source's own label (v3.4)."""
+    a = arm_of(sig)
+    return {"v18": "BSv18", "v7": "BSv7"}.get(a, a.upper())
 
 
 def pair_signals(signals: list) -> list[dict]:

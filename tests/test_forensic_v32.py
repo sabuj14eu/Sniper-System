@@ -201,3 +201,28 @@ def test_no_data_give_up_after_five_days(client):
         db.delete(db.get(DecisionRecord, r.id))
     db.commit()
     db.close()
+
+
+def test_third_source_keeps_its_own_arm():
+    """v3.4: session_caller is a THIRD source, not the v7 arm. Counting it
+    as v7 would corrupt the two-arm comparison the same way PLAT-P0-1 did."""
+    from app.services.fingerprint import arm_of, lane
+    from app.services.opportunity import _arm, group_signals
+    from app.models.user import utcnow
+
+    sc = SimpleNamespace(system="session_caller")
+    assert arm_of(sc) == "session_caller" and _arm(sc) == "session_caller"
+    assert lane(sc) == "SESSION_CALLER"
+    # The two Pine arms and the legacy-empty default are unchanged.
+    for raw, want in (("BSv18", "v18"), ("v7", "v7"), ("", "v7"), (None, "v7")):
+        assert arm_of(SimpleNamespace(system=raw)) == want
+
+    # A third-source-only opportunity still gets a canonical representative.
+    row = SimpleNamespace(id=1, system="session_caller", symbol="GOLD",
+                          direction="BUY", entry=4000.0, sl=3990.0, tp1=4020.0,
+                          status="approved", grade="A", outcome="", tf="15m",
+                          created_at=utcnow(), raw_payload={})
+    o = group_signals([row])[0]
+    assert o["canonical"] is row
+    assert o["arms"] == {"session_caller": "approved"}
+    assert o["disagreement"] is False          # one source is not a disagreement
