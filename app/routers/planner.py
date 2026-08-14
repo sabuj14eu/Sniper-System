@@ -249,6 +249,16 @@ def _candidate_lane(db: Session) -> tuple[dict | None, dict | None]:
         refresh(db)
         return latest_card(db), funnel_stats(db)
     except Exception:
+        # v3.6.1: a missing migration or a broken feed must be DIAGNOSABLE,
+        # not silent — an absent card would otherwise look identical to a
+        # quiet candidate layer. Log loudly; the production call is
+        # unaffected either way.
+        import logging
+
+        logging.getLogger("app.candidates").exception(
+            "PRE-COUNCIL candidate lane unavailable — card hidden "
+            "(check the session_candidates migration)")
+        db.rollback()
         return None, None
 
 
