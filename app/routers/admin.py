@@ -521,6 +521,8 @@ def data_health(request: Request, db: Session = Depends(get_db), user: User = De
     from app.models.trading import Candle, DecisionEvent, MT5Account
     from app.services.market_time import TF_SECONDS, WEEKEND_247, market_reference_time
 
+    from datetime import timezone as _tz
+
     now = utcnow()
 
     def age_minutes(ts):
@@ -530,6 +532,36 @@ def data_health(request: Request, db: Session = Depends(get_db), user: User = De
             from datetime import timezone as _tz
             ts = ts.replace(tzinfo=_tz.utc)
         return int((now - ts).total_seconds() // 60)
+
+    # --- Clock health (v3.17) — is OUR clock right? -------------------------
+    # Everything on this platform is measured against `now`, so a wrong
+    # server clock silently corrupts every age, every session boundary and
+    # every "in N minutes" the AI ever reads. The candle feed is an external
+    # witness: the reporter stamps bars from the broker's real clock, so the
+    # newest closed bar can never legitimately be in OUR future.
+    newest_candle = db.query(func.max(Candle.ts)).scalar()
+    clock = {"now": now, "newest_candle": newest_candle, "drift_min": None,
+             "state": "UNKNOWN",
+             "note": "no candles stored yet — no external witness for the clock"}
+    if newest_candle is not None:
+        nc = newest_candle if newest_candle.tzinfo else newest_candle.replace(tzinfo=_tz.utc)
+        # Positive = our clock is BEHIND the newest bar the broker produced.
+        drift = int((nc - now).total_seconds() // 60)
+        clock["drift_min"] = drift
+        if drift > 20:
+            clock["state"] = "BEHIND"
+            clock["note"] = (f"⚠ the newest stored bar is {drift}m in OUR future — "
+                             "this server's clock looks BEHIND real UTC. Every age, "
+                             "session boundary and 'event in N min' on the platform "
+                             "is shifted by that much. Fix the host clock (NTP).")
+        elif drift < -180:
+            clock["state"] = "FEED BEHIND"
+            clock["note"] = (f"newest bar is {-drift}m old — the FEED is behind "
+                             "(or the market is closed), not necessarily the clock")
+        else:
+            clock["state"] = "OK"
+            clock["note"] = (f"newest stored bar sits {-drift}m in the past — "
+                             "consistent with this server's UTC clock")
 
     feeds = []
     for symbol, tf in db.query(Candle.symbol, Candle.tf).distinct().all():
@@ -644,7 +676,7 @@ def data_health(request: Request, db: Session = Depends(get_db), user: User = De
         stream("v7 decision stream", last_decision_v7, "several per market day"),
     ]
     return _page(request, "data", user, "data", feeds=feeds, streams=streams,
-                 heartbeats=heartbeats)
+                 heartbeats=heartbeats, clock=clock)
 
 
 # --- service map -----------------------------------------------------------

@@ -1,5 +1,24 @@
 # Changelog
 
+## 3.17 — 🕐 Server clock health, checked against the candle feed
+
+Field report: the AI card read "UoM releases in 59min" on a round aged
+"1h ago", while that release had happened hours earlier — i.e. the
+platform's sense of NOW disagreed with the market's. Every age, session
+boundary and "event in N minutes" is measured against `now`, so a wrong
+server clock corrupts all of them silently, and nothing on the platform
+could show it.
+- Data Health gains a **🕐 Server clock** panel: the server's UTC now, the
+  newest stored bar, and a verdict measured against that bar. The candle
+  feed is an EXTERNAL witness — the reporter stamps bars from the broker's
+  clock, so a stored bar can never legitimately sit in our future.
+  drift > 20m -> **BEHIND** (loud red: "this server's clock looks BEHIND
+  real UTC"); very old newest bar -> FEED BEHIND (not the clock); else OK.
+- The panel states the offset once, so UTC-vs-local never has to be
+  re-derived: all platform times are UTC; Poland is UTC+2 in summer.
+201 tests passing (1 new). No schema change.
+
+
 ## 3.16 — Clock skew is not freshness · OTHER is not a category
 
 Two live findings from Data Health and the Decision Funnel.

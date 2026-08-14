@@ -419,3 +419,39 @@ def test_future_timestamps_are_clock_skew_not_freshness(client, admin_client):
     db.delete(u)
     db.commit()
     db.close()
+
+
+def test_clock_health_uses_candles_as_an_external_witness(client, admin_client):
+    """v3.17: the server clock is checked against the newest stored bar —
+    a bar can never legitimately sit in OUR future. If it does, every age
+    and session boundary on the platform is shifted."""
+    import time as _t
+
+    from app.database import SessionLocal
+    from app.models.trading import Candle
+    from app.models.user import utcnow
+
+    end = int(_t.time())
+    client.post("/webhooks/brain/candles", headers=H, json={
+        "symbol": "CLOCKSYM", "tf": "15m", "candles": [
+            {"ts": end - 1800, "o": 10, "h": 11, "l": 9, "c": 10.5, "v": 5}]})
+
+    page = admin_client.get("/admin/data")
+    assert page.status_code == 200
+    assert "Server clock" in page.text
+    assert "UTC" in page.text
+    assert "Poland local = UTC+2" in page.text     # the offset stated once
+
+    # A bar stamped in our future (only possible via a wrong server clock)
+    # must flip the verdict to BEHIND, loudly.
+    db = SessionLocal()
+    db.add(Candle(symbol="CLOCKFUT", tf="15m",
+                  ts=utcnow() + timedelta(minutes=90),
+                  open=1, high=1, low=1, close=1, volume=1, source="test"))
+    db.commit()
+    page2 = admin_client.get("/admin/data")
+    assert "BEHIND" in page2.text
+    assert "clock looks BEHIND real UTC" in page2.text
+    db.query(Candle).filter(Candle.symbol.in_(["CLOCKFUT", "CLOCKSYM"])).delete()
+    db.commit()
+    db.close()
