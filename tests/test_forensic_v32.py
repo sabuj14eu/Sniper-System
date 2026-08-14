@@ -226,3 +226,56 @@ def test_third_source_keeps_its_own_arm():
     assert o["canonical"] is row
     assert o["arms"] == {"session_caller": "approved"}
     assert o["disagreement"] is False          # one source is not a disagreement
+
+
+def test_radar_separates_brain_bias_from_live_candles(client, admin_client):
+    """v3.10: a STALE brain bias must not make a row look dead when the
+    platform's own candles are live — two sources, two columns, and the
+    live ones rank first."""
+    import time as _t
+
+    from app.database import SessionLocal
+    from app.models.trading import MarketBias
+    from app.models.user import utcnow
+    from app.routers.workspace import radar_rows
+
+    end = int(_t.time())
+    price, candles = 500.0, []
+    for i in range(200):
+        target = 500.0 + i * 0.5
+        candles.append({"ts": end - (201 - i) * 900, "o": price,
+                        "h": max(price, target) + 1, "l": min(price, target) - 1,
+                        "c": target, "v": 200})
+        price = target
+    client.post("/webhooks/brain/candles", headers=H,
+                json={"symbol": "RADARLIVE", "tf": "15m", "candles": candles})
+
+    db = SessionLocal()
+    for sym, age_h in (("RADARLIVE", 200), ("RADARDEAD", 200)):
+        b = db.query(MarketBias).filter_by(symbol=sym).first() or MarketBias(symbol=sym)
+        b.trend, b.confidence = "bullish", 80
+        b.updated_at = utcnow() - timedelta(hours=age_h)   # both biases STALE
+        db.add(b)
+    db.commit()
+
+    rows = {r["symbol"]: r for r in radar_rows(db, ["RADARLIVE", "RADARDEAD"])}
+    live, dead = rows["RADARLIVE"], rows["RADARDEAD"]
+    # Bias stays STALE for both — the Freshness Law is untouched.
+    assert live["stale_h"] and dead["stale_h"]
+    assert live["regime"] == "STALE" and live["zone"] == "STALE"
+    # But the candle-derived state is separate and honest.
+    assert live["market"]["fresh"] is True
+    assert dead["market"]["fresh"] is False
+    # Live-candle markets rank above dead feeds.
+    ordered = [r["symbol"] for r in radar_rows(db, ["RADARDEAD", "RADARLIVE"])]
+    assert ordered[0] == "RADARLIVE"
+
+    page = admin_client.get("/radar")
+    assert page.status_code == 200
+    assert "Brain bias" in page.text and "Live market" in page.text
+    assert "Two sources, never merged" in page.text
+
+    for sym in ("RADARLIVE", "RADARDEAD"):
+        db.query(MarketBias).filter_by(symbol=sym).delete()
+    db.commit()
+    db.close()

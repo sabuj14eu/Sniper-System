@@ -104,6 +104,7 @@ def radar_rows(db: Session, symbols: list[str], user_id: int | None = None) -> l
             t.symbol for t in db.query(Trade).filter_by(user_id=user_id, status="open").all()
         }
     from app.services.scanner import bias_freshness
+    from app.services.scanner import build_snapshot as scanner_build_snapshot
 
     rows = []
     for sym in symbols:
@@ -123,9 +124,19 @@ def radar_rows(db: Session, symbols: list[str], user_id: int | None = None) -> l
             and ((sig.direction == "BUY" and zone != "BUY ZONE")
                  or (sig.direction == "SELL" and zone != "SELL ZONE"))
         )
+        # v3.10: the brain's BIAS and the platform's own candle-derived
+        # market state are two different streams. A stale bias must stay
+        # STALE (Freshness Law) — but the row must not look dead when the
+        # candles are live and the Autonomous Bot is finding setups on
+        # them. Both are shown, each labelled with its own source.
+        snap = scanner_build_snapshot(db, sym, "15m")
         rows.append({
             "symbol": sym, "bias": b, "bias_raw": b_raw, "stale_h": stale_h,
             "signal": sig,
+            "market": {"structure": snap.get("structure"),
+                       "fresh": bool(snap.get("candle_fresh")),
+                       "age_min": snap.get("candle_age_min"),
+                       "vwap_dist_atr": snap.get("vwap_dist_atr")},
             "regime": regime_of(b) if not stale_h else "STALE",
             "score": round(b.confidence) if b else None,
             "zone": zone,
@@ -133,7 +144,7 @@ def radar_rows(db: Session, symbols: list[str], user_id: int | None = None) -> l
             "conflict": conflict,
             "position": "OPEN" if sym in open_symbols else "",
         })
-    rows.sort(key=lambda r: r["score"] or 0, reverse=True)
+    rows.sort(key=lambda r: (r["market"]["fresh"], r["score"] or 0), reverse=True)
     return rows
 
 

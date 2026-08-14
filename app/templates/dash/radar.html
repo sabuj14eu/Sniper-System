@@ -12,5 +12,7 @@
   </div>
 </div>
 {% include "dash/_radar_table.html" %}
-<p class="text-xs text-slate-600 mt-4">Radar states are zones, never entries — signals still pass the full council before anything executes.</p>
+<p class="text-xs text-slate-600 mt-4">Radar states are zones, never entries — signals still pass the full council before anything executes.
+<br><b>Two sources, never merged:</b> <span class="text-slate-500">Brain bias</span> is the v18 council's directional opinion — it goes STALE when the brain has not re-computed that symbol for 24 market-clock hours, and a stale bias is INVALID, never neutral (Freshness Law).
+<span class="text-slate-500">Live market</span> is the platform's own structure from stored closed candles — it stays LIVE as long as candles arrive, which is why a STALE-bias row can still show a live market the Autonomous Bot is trading on paper.</p>
 {% endblock %}

@@ -1,5 +1,24 @@
 # Changelog
 
+## 3.10 — Radar: brain bias and live candles are two columns, not one verdict
+
+Live finding: the Asset Map showed a fresh trend for all 8 assets and the
+Autonomous Bot was proposing paper setups on GOLD/EURUSD/US30, while the
+Radar rendered those same rows as bare "STALE" with no score — because
+every Radar column (Trend/Regime/Score/Zone) came from the BRAIN's bias,
+which goes STALE after 24 market-clock hours of no re-computation.
+- New **Live market** column, sourced from the platform's own stored
+  closed candles: LIVE + structure + VWAP distance, or NO DATA with the
+  candle age. Independent of the brain entirely.
+- The bias column is now labelled **Brain bias** and keeps the Freshness
+  Law untouched — a stale bias stays STALE/INVALID, never neutral.
+- Rows sort live-candle markets first: a dead feed never outranks a live
+  market on a page used to decide where to look.
+- Footer states the two sources explicitly and why a STALE-bias row can
+  still show a live market.
+193 tests passing (1 new). No schema change.
+
+
 ## 3.9 — Blocked brain signals stop vanishing from the Pine lane
 
 Live finding: Telegram showed two v18 signals (BTCUSD SELL grade D,
