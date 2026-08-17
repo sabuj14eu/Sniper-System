@@ -1,5 +1,42 @@
 # Changelog
 
+## 4.8 — ✅ SPREAD AT DECISION TIME: the Phase-1 dataset is complete
+
+The bot box now samples the live MT5 tick at decision time and ships
+`spread` / `spread_points` / `spread_source` on the bias heartbeat (also
+on decision posts and alongside candles). This closes the last ⬜ field of
+docs/V7_SELF_DEPENDENCE_PLAN.md §3.
+- **`market_bias` gains `spread`, `spread_points`, `spread_source`,
+  `spread_at`.** The spread carries its OWN timestamp: it is meaningful
+  for minutes, so it may not inherit the bias clock.
+- **`collector.current_spread`** gates it by age — `SPREAD_MAX_AGE_MIN`
+  = 10. Older than that, or missing, records as **UNKNOWN**. An old
+  spread is NOT a tight spread, and the last known value is never carried
+  forward (Freshness Law). A heartbeat without a spread leaves it absent,
+  never 0.0 — the most dangerous possible rounding, since 0.0 reads as
+  "free to trade".
+- Every `lane_observations` row now records the spread, whichever entry
+  point wrote it (`record_all` resolves once per symbol; a direct
+  `observe` looks it up) — the same freshness gate either way.
+- The desk header shows the live spread with its age and source, or
+  UNKNOWN with the reason. The Phase-1 panel now reports how many rows
+  actually carry one instead of declaring the field missing.
+- Already shipped here, re-confirmed against the bot box's list:
+  staleness from `as_of` (v2.9.2), confidence rendered "—" when absent,
+  news ingest updating actual/expected/previous on the hourly re-post
+  (v2.9), exact `SC-` id join with price tolerance only for legacy rows
+  (v3.7).
+280 tests passing (5 new).
+
+MIGRATION (Postgres — run before restart; SQLite/dev auto-creates):
+```sql
+ALTER TABLE market_bias ADD COLUMN IF NOT EXISTS spread DOUBLE PRECISION;
+ALTER TABLE market_bias ADD COLUMN IF NOT EXISTS spread_points DOUBLE PRECISION;
+ALTER TABLE market_bias ADD COLUMN IF NOT EXISTS spread_source VARCHAR(32) DEFAULT '';
+ALTER TABLE market_bias ADD COLUMN IF NOT EXISTS spread_at TIMESTAMPTZ;
+```
+
+
 ## 4.7 — Two honesty fixes found by reading the live page
 
 Both from the user's first working Trade Desk screenshot. Numbers were

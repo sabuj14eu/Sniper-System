@@ -457,6 +457,15 @@ class MarketBias(Base):
     trend_strength: Mapped[float | None] = mapped_column(Float, nullable=True)
     council_as_of: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     source: Mapped[str] = mapped_column(String(32), default="")
+    # v4.8: SPREAD AT DECISION TIME — the last open field of the Phase-1
+    # dataset (docs/V7_SELF_DEPENDENCE_PLAN.md §3). Sampled bot-side from
+    # the live MT5 tick and shipped on the bias heartbeat. It carries its
+    # OWN timestamp because a spread is only meaningful for minutes: an
+    # old one is UNKNOWN, never reused (Freshness Law).
+    spread: Mapped[float | None] = mapped_column(Float, nullable=True)
+    spread_points: Mapped[float | None] = mapped_column(Float, nullable=True)
+    spread_source: Mapped[str] = mapped_column(String(32), default="")
+    spread_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
 
 class EconomicEvent(Base):

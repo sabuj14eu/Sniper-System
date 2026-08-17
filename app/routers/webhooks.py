@@ -418,6 +418,24 @@ async def brain_bias(request: Request, db: Session = Depends(get_db),
         # the true decision timestamp in `as_of` — using post time here
         # would dress a 5-day-old bias as fresh.
         bias.updated_at = parse_event_ts(item.get("as_of")) or utcnow()
+        # v4.8 SPREAD AT DECISION TIME (bot box, mt5_tick_at_decision).
+        # Stored with its OWN timestamp: a spread is meaningful for
+        # minutes, so consumers judge its age themselves rather than
+        # inheriting the bias clock. Absent stays absent — never 0.0.
+        sp = item.get("spread")
+        if sp is not None:
+            try:
+                bias.spread = float(sp)
+            except (TypeError, ValueError):
+                bias.spread = None
+            spp = item.get("spread_points")
+            try:
+                bias.spread_points = float(spp) if spp is not None else None
+            except (TypeError, ValueError):
+                bias.spread_points = None
+            bias.spread_source = str(item.get("spread_source", ""))[:32]
+            bias.spread_at = (parse_event_ts(item.get("spread_at"))
+                              or parse_event_ts(item.get("as_of")) or utcnow())
     db.commit()
     return {"ok": True, "updated": len(items)}
 

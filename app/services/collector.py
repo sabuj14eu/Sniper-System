@@ -70,6 +70,29 @@ def _bar_rows(db: Session, symbol: str, tf: str, limit: int = 400) -> list:
     return closed_only(rows, tf)
 
 
+SPREAD_MAX_AGE_MIN = 10     # a spread is meaningful for minutes, not hours
+
+
+def current_spread(db: Session, symbol: str) -> dict:
+    """The bot box's live MT5 spread for one symbol (v4.8), gated by its
+    OWN age. FRESHNESS LAW: an old spread is not a small spread — it is
+    UNKNOWN, and UNKNOWN is what gets recorded. Never interpolated, never
+    carried forward from the last sample."""
+    from app.models.trading import MarketBias
+
+    b = db.query(MarketBias).filter(MarketBias.symbol == symbol).first()
+    if b is None or b.spread is None or b.spread_at is None:
+        return {"spread": None, "state": "UNKNOWN",
+                "note": "bot box has not shipped a spread for this symbol"}
+    age_min = (utcnow() - aware(b.spread_at)).total_seconds() / 60
+    if age_min > SPREAD_MAX_AGE_MIN:
+        return {"spread": None, "state": "STALE", "age_min": round(age_min, 1),
+                "note": f"last sample {round(age_min)}m old (limit "
+                        f"{SPREAD_MAX_AGE_MIN}m) — recorded as UNKNOWN"}
+    return {"spread": b.spread, "points": b.spread_points, "state": "LIVE",
+            "age_min": round(age_min, 1), "source": b.spread_source or "unstated"}
+
+
 def observe(db: Session, symbol: str, horizon: dict, shared: dict | None = None) -> int:
     """Record ONE lane's verdict for the newest closed bar. Returns 1 if a
     new row was written, 0 if this bar was already recorded (idempotent)."""
@@ -95,6 +118,10 @@ def observe(db: Session, symbol: str, horizon: dict, shared: dict | None = None)
         c = tf_candidate(db, symbol, tf, horizon["lookback"], engine)
 
     ctx = (shared or {}).get("ctx") or {}
+    # v4.8: the spread must not depend on which entry point recorded the
+    # row — `record_all` supplies it once per symbol, a direct `observe`
+    # looks it up. Either way the SAME freshness gate applies.
+    spread = ctx["spread"] if "spread" in ctx else current_spread(db, symbol)["spread"]
     now = utcnow()
     db.add(LaneObservation(
         symbol=symbol, engine=engine, tf=c.get("tf", tf),
@@ -108,7 +135,7 @@ def observe(db: Session, symbol: str, horizon: dict, shared: dict | None = None)
         vol_ratio=volatility_ratio(rows),
         bias=str(ctx.get("bias") or ""), news=str(ctx.get("news") or ""),
         regime=str(ctx.get("regime") or ""),
-        spread=ctx.get("spread"),               # None = UNKNOWN, by design
+        spread=spread,                          # None = UNKNOWN, by design
         score=c.get("score"), macro=ctx.get("macro") or {},
         snapshot_fingerprint=str(ctx.get("fingerprint") or ""),
         context={"why": c.get("why"), "freshness": c.get("freshness"),
@@ -143,7 +170,9 @@ def record_all(db: Session) -> int:
                 "news": ds["news"]["risk"],
                 "regime": (ds["_plan"]["snap"].get("regime")
                            if ds.get("_plan") else None),
-                "spread": None,          # bot box does not ship it yet
+                # v4.8: the bot box now samples the MT5 tick at decision
+                # time. Fresh only — a stale sample records as UNKNOWN.
+                "spread": current_spread(db, symbol)["spread"],
                 "macro": ds.get("macro") or {},
                 "fingerprint": ds.get("fingerprint")}}
         except Exception:
@@ -302,8 +331,14 @@ def coverage(db: Session) -> dict:
         "pct": round(min(resolved_trades / 200 * 100, 100), 1),
         "gaps": [
             {"field": "spread", "ok": have_spread > 0,
-             "note": "UNKNOWN on every row — the bot box does not ship spread yet "
-                     "(bot-side task); never guessed here"},
+             "note": (f"recorded on {have_spread} of {total} rows — the bot box "
+                      f"samples the MT5 tick at decision time (v4.8); rows "
+                      f"written while the sample was missing or older than "
+                      f"{SPREAD_MAX_AGE_MIN}m stay UNKNOWN, never back-filled"
+                      if have_spread else
+                      "no row carries a spread yet — the bot box ships it on the "
+                      f"bias heartbeat; samples older than {SPREAD_MAX_AGE_MIN}m "
+                      "are recorded as UNKNOWN, never guessed")},
             {"field": "volatility ratio", "ok": have_vol > 0,
              "note": f"populated on {have_vol} rows — needs "
                      f"{VOL_BASELINE_BARS}+15 stored bars per timeframe"},

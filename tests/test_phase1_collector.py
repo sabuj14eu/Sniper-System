@@ -232,8 +232,14 @@ def test_record_all_covers_every_lane_and_reports_progress(client):
     assert cov["target"] == 200 and 0 <= cov["pct"] <= 100
     assert cov["ruleset"] == "lane-resolve-v1"
     gap = {g["field"]: g for g in cov["gaps"]}
-    assert gap["spread"]["ok"] is False              # honest open gap
-    assert "bot box does not ship spread" in gap["spread"]["note"]
+    # v4.8: the bot box now ships spread. The gap closes only when rows
+    # actually CARRY one — a shipped field with no recorded value is still
+    # a gap, and the note must say which of the two states we are in.
+    if gap["spread"]["ok"]:
+        assert "recorded on" in gap["spread"]["note"]
+    else:
+        assert "no row carries a spread yet" in gap["spread"]["note"]
+    assert "never" in gap["spread"]["note"]          # never guessed/back-filled
     db.query(LaneObservation).filter_by(symbol="COVSYM").delete()
     db.commit()
     db.close()
@@ -261,4 +267,5 @@ def test_collector_never_decides_anything():
                 if inspect.isfunction(o) and not n.startswith("_")
                 and o.__module__ == collector.__name__}
     assert exported <= {"volatility_ratio", "observe", "record_all",
+                        "current_spread",
                         "resolve_detailed", "resolve_all", "coverage"}

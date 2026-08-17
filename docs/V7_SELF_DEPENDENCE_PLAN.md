@@ -76,7 +76,7 @@ the Phase-1 gaps to close.
 | bias (validated), news state | ✅ | snapshot sections |
 | macro (DXY/US10Y/OIL state) | ✅ | snapshot `macro` (in fingerprint) |
 | regime (RANGE/TREND) | ✅ | `lane_observations.regime` (v4.0) |
-| spread at decision time | ⬜ **ONLY OPEN GAP** | column exists, NULL on every row until the bot box ships spread — never guessed |
+| spread at decision time | ✅ (v4.8) | bot box samples the live MT5 tick (`mt5_tick_at_decision`) and ships it on the bias heartbeat; recorded only while under 10 min old, else UNKNOWN |
 | volatility context (ATR vs its own average) | ✅ | `vol_ratio` (v4.0), None until 115+ bars |
 | filled? / outcome TP1/SL/TIMEOUT/NO-FILL | ✅ | `_resolve` |
 | time-to-fill | ✅ | `time_to_fill_min` (v4.0) |
@@ -84,6 +84,9 @@ the Phase-1 gaps to close.
 | structural invalidation hit before fill? | ✅ (finding) | `invalidated_before_fill` — structurally unreachable for this engine family (stop beyond entry); documented in code + test |
 | final R | ✅ | `*_r` columns |
 | **ALL FOUR desk horizons recorded, all symbols** | ✅ | `collector.record_all` (v4.0), one row per closed bar, WAITs included |
+
+**All dataset fields are now ✅ (v4.8).** What remains for Phase 1 is
+volume, not fields: the exit gate is 200 resolved trade candidates.
 
 **Phase-1 definition of done = every ⬜ above is ✅**, recorded by the
 sweeper on a fixed cadence, resolved by the same fixed rules, and disclosed
@@ -220,5 +223,18 @@ dependency bump.
   *market states*. Phase 2 reads both; neither feeds a decision.
   The brief itself is now AI-optional: a template narrator prints the same
   structure and prices in fixed sentences, held to the same grounding rule.
+- 2026-08-17 — **§3 DATASET COMPLETE (v4.8, 280 tests).** The bot box
+  shipped spread at decision time (MT5 tick, `spread`/`spread_points`/
+  `spread_source` on the bias heartbeat, decision posts and candles).
+  Platform stores it with its OWN timestamp on `market_bias` and records
+  it on every lane observation while under `SPREAD_MAX_AGE_MIN`=10 min
+  old; older or missing stays UNKNOWN and is never back-filled — an old
+  spread is not a tight spread. Phase 1 now has NO open fields; only the
+  200-resolved-candidate exit gate remains.
+  Also confirmed done bot-side: candidates POSTed pre-council, exact
+  `SC-` id join (price tolerance is legacy-only), bias recomputed with
+  honest `as_of`, weekend gate corrected to Fri 22:00 → Sun 22:00 UTC.
+  Recorded gaps that are DATA-SOURCE limits, not bugs: US10Y and VIX are
+  absent from this MT5 account and Pine's yields never reach the brain.
 - Phase 2 — not started. Phase 3 — not started. Phase 4 — not started.
   Phase 5 — not started (blocked on Phases 1–4 + user security pass).

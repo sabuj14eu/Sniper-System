@@ -799,6 +799,7 @@ def trade_desk(request: Request, symbol: str = "", brief_error: str = "",
     from app.services.brief import last_failure as brief_last_failure
     from app.services.brief import latest as latest_brief
     from app.services.collector import coverage as phase1_coverage
+    from app.services.collector import current_spread as spread_now
     from app.services.desk import desk_view, fill_rate_by_distance, tracked_symbols
     from app.services.market_memory import memory_stats
 
@@ -817,6 +818,7 @@ def trade_desk(request: Request, symbol: str = "", brief_error: str = "",
         "memory": memory_stats(db),
         "mkt": market_status(symbol) if symbol else None,
         "open_symbols": [s for s in symbols if market_status(s)["open"]],
+        "spread": spread_now(db, symbol) if symbol else None,
         "brief_error": brief_error[:300],
         "brief_last_fail": brief_last_failure(),
     })

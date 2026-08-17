@@ -52,6 +52,14 @@
     <span class="text-[10px] text-slate-600">— each lane below uses ITS OWN timeframe's ATR</span></span>
   <span class="text-slate-400">candles <b class="{{ 'text-emerald-400' if v.freshness.candles == 'LIVE' else 'text-amber-400' }}">{{ v.freshness.candles }}</b></span>
   <span class="text-slate-400">news <b>{{ v.news }}</b></span>
+  {# v4.8: spread at decision time, from the bot box's live MT5 tick. An
+     old sample is UNKNOWN, never shown as a tight spread. #}
+  <span class="text-slate-400">spread
+    {% if spread and spread.state == 'LIVE' %}<b class="font-mono text-white">{{ spread.spread }}</b>
+      {% if spread.points %}<span class="text-[10px] text-slate-600">({{ spread.points }} pts)</span>{% endif %}
+      <span class="text-[10px] text-slate-600">{{ spread.age_min }}m old · {{ spread.source }}</span>
+    {% else %}<b class="text-amber-400">{{ spread.state if spread else 'UNKNOWN' }}</b>
+      <span class="text-[10px] text-slate-600">{{ spread.note if spread and spread.note }}</span>{% endif %}</span>
   <span class="text-slate-400">bias <b>{{ v.freshness.bias }}</b></span>
   <span class="text-[10px] text-slate-600 font-mono">snapshot {{ v.fingerprint[:8] }}</span>
 </div>
