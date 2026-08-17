@@ -115,3 +115,62 @@ def test_a_stored_brief_round_trips_with_the_longest_scenario(client):
     db.query(MarketBrief).filter_by(symbol="WIDTHSYM").delete()
     db.commit()
     db.close()
+
+
+# --- v4.7: a number on the page must say what it is measured against -------
+
+def test_each_level_names_the_atr_timeframe_it_was_divided_by(client):
+    """Live-page finding: a 4h level 50 points away showed 1.49 ATR while a
+    15m level 17 points away showed 2.8 — correct (each uses its own
+    timeframe's ATR) but unreadable without saying so. The row carries the
+    timeframe, and the page prints it."""
+    import time
+    from pathlib import Path
+
+    from app.database import SessionLocal
+    from app.services.brief import build_brief
+
+    H = {"X-Brain-Secret": "test-brain-secret"}
+    for tf, step in (("15m", 900), ("4h", 14400)):
+        end, price, candles = int(time.time()), 4400.0, []
+        for i in range(120):
+            target = 4400.0 + (i % 9) * 4 - 16
+            candles.append({"ts": end - (121 - i) * step, "o": price,
+                            "h": max(price, target) + 3, "l": min(price, target) - 3,
+                            "c": target, "v": 100})
+            price = target
+        client.post("/webhooks/brain/candles", headers=H,
+                    json={"symbol": "ATRTFSYM", "tf": tf, "candles": candles})
+
+    db = SessionLocal()
+    f = build_brief(db, "ATRTFSYM")["facts"]
+    atrs = f["atr_by_tf"]
+    for lvl in f["levels"]:
+        assert lvl["atr_timeframe"] in atrs, lvl
+        if lvl["distance_in_atr"] is not None:
+            used = atrs[lvl["atr_timeframe"]]
+            expected = round(abs(lvl["distance_from_price"]) / used, 2)
+            assert lvl["distance_in_atr"] == expected, lvl
+    db.close()
+    # and the page must SHOW which ATR, or the column misleads
+    page = Path("app/templates/dash/desk.html").read_text()
+    assert "ATR({{ l.atr_timeframe }})" in page
+    assert "not comparable to each other" in page
+
+
+def test_the_brief_states_that_the_news_label_is_calendar_wide(client):
+    """Live-page finding: "news ELEVATED" beside a list of only low-impact
+    GOLD events. Both are true — the label is calendar-wide, the list is
+    symbol-mapped — so the brief now says which is which."""
+    from app.database import SessionLocal
+    from app.services.brief import build_brief, verify_narrative
+
+    db = SessionLocal()
+    b = build_brief(db, "ATRTFSYM")
+    assert "calendar-wide" in b["facts"]["news_risk_scope"]
+    assert b["facts"]["symbol_news_max_impact"] in (
+        "high", "medium", "low", "none recorded")
+    assert "calendar-wide" in b["template"]
+    # the added sentences must still pass the same grounding rule
+    assert verify_narrative(b["template"], b["facts"])["verdict"] == "GROUNDED"
+    db.close()

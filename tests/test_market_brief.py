@@ -273,12 +273,19 @@ def test_a_stored_brief_is_reproducible_from_its_own_row(client):
 
 def test_the_brief_layer_cannot_touch_the_trading_pipeline():
     """Static proof of the architecture rule: nothing in the brief service
-    imports or calls an executor, a signal, a gate or an order."""
+    imports or calls an executor, a signal, a gate or an order.
+
+    The token list names the RISK ENGINE and the COUNCIL specifically, not
+    the bare prefixes "risk_"/"council_": "news risk" is core domain
+    vocabulary in this file, and a guard that fires on `news_risk_scope`
+    only teaches the next person to delete the guard. Test A below is the
+    stricter twin — it checks both services and ignores docstrings."""
     from pathlib import Path
 
     src = Path("app/services/brief.py").read_text()
     for forbidden in ("Signal(", "dispatch", "execute", "place_order",
-                      "PendingOrder", "council_", "risk_"):
+                      "PendingOrder", "council_verdict", "council_status",
+                      "risk_manager", "risk_engine", "emergency_stop"):
         assert forbidden not in src, forbidden
 
 
@@ -410,9 +417,14 @@ def test_A_the_brief_and_the_memory_have_no_write_path_to_trading():
     executor, MT5, v7, the brain, the council or the risk manager."""
     from pathlib import Path
 
+    # NOTE: the token list names the RISK ENGINE specifically, not the bare
+    # prefix "risk_" — "news risk" is core domain vocabulary here, and a
+    # guard that fires on `news_risk_scope` teaches people to weaken it.
+    # These are the names that would mean a real write path.
     forbidden = ("PendingOrder", "place_order", "dispatch", "executor",
                  "mt5", "MT5", "v7", "council", "Council", "RiskManager",
-                 "risk_manager", "emergency_stop", "Signal(")
+                 "risk_manager", "riskmanager", "risk_engine",
+                 "emergency_stop", "Signal(")
     for path in ("app/services/brief.py", "app/services/market_memory.py"):
         src = Path(path).read_text()
         code = "\n".join(ln for ln in src.splitlines()

@@ -264,14 +264,16 @@
     <div class="text-xs text-slate-500 mb-1">📐 Level ladder as recorded — price
       <span class="font-mono text-slate-300">{{ brief.price }}</span></div>
     <table class="data w-full text-xs">
-      <tr><th>Level</th><th>Type</th><th>Source</th><th>Distance</th><th>In ATR</th></tr>
+      <tr><th>Level</th><th>Type</th><th>Source</th><th>Distance</th>
+        <th>In ATR <span class="font-normal text-slate-600">— of its OWN timeframe, so rows are not comparable to each other</span></th></tr>
       {% for l in brief.facts['levels'] | reverse %}
       <tr class="{{ 'bg-slate-800/40' if l.level_type in ('session_high','session_low') }}">
         <td class="font-mono text-slate-200">{{ l.level_price }}</td>
         <td class="text-slate-400">{{ l.level_type }}</td>
         <td class="text-slate-500">{{ l.source }}</td>
         <td class="font-mono text-slate-400">{{ l.distance_from_price if l.distance_from_price is not none else '—' }}</td>
-        <td class="font-mono text-slate-300">{{ l.distance_in_atr if l.distance_in_atr is not none else 'UNKNOWN' }}</td></tr>
+        <td class="font-mono text-slate-300">{{ l.distance_in_atr if l.distance_in_atr is not none else 'UNKNOWN' }}
+          <span class="text-[10px] text-slate-600">ATR({{ l.atr_timeframe }})</span></td></tr>
       {% endfor %}
     </table>
   </div>

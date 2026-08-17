@@ -1,5 +1,31 @@
 # Changelog
 
+## 4.7 — Two honesty fixes found by reading the live page
+
+Both from the user's first working Trade Desk screenshot. Numbers were
+correct; the page did not say enough for them to be READ correctly.
+- **The level ladder's "In ATR" column now names its timeframe.** A 4h
+  level 50.09 points away showed 1.49 ATR while a 15m level 16.74 points
+  away showed 2.80 — right (each distance uses its OWN timeframe's ATR,
+  as designed) but it reads as broken. Each row now prints `ATR(4h)` /
+  `ATR(15m)`, and the header states the rows are not comparable to each
+  other. The template brief says the same in words.
+- **"news ELEVATED" beside a list of only low-impact events is now
+  explained.** `news_risk` is a CALENDAR-WIDE label (next HIGH-impact
+  event on any asset); the events the brief cites are the ones
+  deterministically mapped to THIS symbol. Both were true and together
+  they read as a contradiction. The brief now states the scope of the
+  label and the highest impact recorded for the symbol itself.
+  `news_risk` semantics are UNCHANGED — it feeds gates, and changing what
+  it means is a measured decision, not a display fix.
+- Test-guard correction: the "no trading write path" check fired on the
+  new `news_risk_scope` key because it banned the bare prefix `risk_`.
+  Tightened to the real names (`risk_manager`, `risk_engine`,
+  `emergency_stop`, `RiskManager`) — a guard with false positives is a
+  guard someone eventually deletes.
+275 tests passing (2 new).
+
+
 ## 4.6 — P0 FIX: the brief could never be stored (varchar too small)
 
 The Daily Brief produced nothing for six days for one reason:

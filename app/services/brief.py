@@ -316,7 +316,10 @@ def deterministic_narrative(facts: dict) -> str:
     st = ", ".join(f"{s['tf']} {s['structure']}" for s in (f.get("structures") or []))
     atrs = ", ".join(f"{k} {v}" for k, v in (f.get("atr_map") or []))
     p.append(f"Structure by timeframe: {st or 'UNKNOWN'}. Validated bias "
-             f"{f.get('bias') or 'UNKNOWN'}. News risk {f.get('news_risk') or 'UNKNOWN'}."
+             f"{f.get('bias') or 'UNKNOWN'}. News risk {f.get('news_risk') or 'UNKNOWN'} "
+             f"— that label is {f.get('news_risk_scope', 'calendar-wide')}; the "
+             f"highest impact recorded for {sym} in this window is "
+             f"{f.get('symbol_news_max_impact', 'unknown')}."
              + (f" ATR: {atrs}." if atrs else " ATR unavailable."))
 
     above = [x for x in lv if x["distance_from_price"] is not None
@@ -452,6 +455,16 @@ def build_brief(db: Session, symbol: str, kind: str = "DAILY",
         "structures": [{"tf": tf, "structure": s}
                        for tf, s in sorted(survey["structures"].items())],
         "session": ds["meta"]["session"], "news_risk": ds["news"]["risk"],
+        # v4.7: `news_risk` is a CALENDAR-WIDE label (the next HIGH-impact
+        # event anywhere), while the events cited below are the ones
+        # deterministically mapped to THIS symbol. Saying so stops the
+        # page from reading as a contradiction when a EUR event sets
+        # ELEVATED beside a list of low-impact GOLD rows.
+        "news_risk_scope": "calendar-wide (next HIGH-impact event on any asset)",
+        "symbol_news_max_impact": (
+            "high" if any(e["impact"] == "high" for e in news)
+            else "medium" if any(e["impact"] == "medium" for e in news)
+            else "low" if news else "none recorded"),
         "data_state": data_state,
         "levels": _measure(ladder, price, atr_by_tf, symbol),
         "scenario_decided_by_engine": scen["current"],
