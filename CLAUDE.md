@@ -75,6 +75,16 @@ scalp/session/swing-v1, _resolve) never change in place — new behavior is
 a NEW versioned engine. No LLM in the decision path, ever. Read the plan
 before modifying the desk, lanes, lab, or any outcome recorder.
 
+## OPEN ITEMS (read before declaring anything finished)
+**docs/OPEN_ITEMS.md** carries the deferred work of BOTH sides — the
+platform's un-rotated v7 webhook secret (deferred by explicit user
+decision while everything is DEMO) and the bot box's two P0s (journal
+outcomes never filled; the brain minting its own signal_id instead of
+adopting Pine's, which is why `FALLBACK_ID` still appears on /funnel).
+An item deferred in conversation is an item forgotten — if it is not in
+that file, it does not exist. Delete an entry only when it is done and
+verified, and say where the proof is.
+
 ## HOW TO WORK HERE
 Findings first, then code. Small verified diffs over rewrites. Run
 `pytest -q` before every commit. All user-visible money/risk numbers come
