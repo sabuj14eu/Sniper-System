@@ -1,5 +1,30 @@
 # Changelog
 
+## 4.10 — The "one door" guard was theatre against the SDK; now it is not
+
+Applying the bot-box session's standard to our own tests: *a test that
+passes but would not have caught the real bug is theatre.* They proved
+theirs by reverting the Researcher and watching CI fail. Doing the same
+here exposed a hole in ours.
+- **The bypass that passed:** `test_there_is_exactly_one_door_to_the_model
+  _api` only banned the HOSTNAME. A file using the official SDK —
+  `from anthropic import Anthropic; client.messages.create(...)` — never
+  contains `api.anthropic.com`. Planted exactly that file in
+  `app/services/` and the suite stayed green: an unmetered, uncapped,
+  unrecorded money path, invisible to the guard meant to prevent it.
+- **Fixed:** the guard now bans the hostname, `import anthropic` /
+  `from anthropic`, `messages.create`, and other providers' endpoints —
+  anywhere in `app/` except `services/ai_ledger.py`. Docstrings and
+  comments are stripped first, so a file that merely *documents* the rule
+  is not an offender (the v4.7 `risk_` lesson: a guard with false
+  positives is a guard someone deletes).
+- **Proof it is not theatre:** a second test plants the SDK bypass in a
+  tmp file and asserts the patterns fire, and asserts a documentation-only
+  file does not. Manually verified end to end — red with the bypass
+  present, green without it.
+288 tests passing (2 new).
+
+
 ## 4.9 — Council liveness + what the grade actually considered
 
 Both fields the bot box shipped in response to this platform's review.

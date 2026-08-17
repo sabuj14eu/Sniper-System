@@ -17,15 +17,69 @@ def _clear(db):
     db.commit()
 
 
+# Every way a Python file can reach a model API. The v4.10 lesson: the
+# first version of this guard only banned the HOSTNAME, so a bypass using
+# the official SDK — `from anthropic import Anthropic; client.messages
+# .create(...)` — passed it cleanly. Verified by planting exactly that
+# file and watching the test stay green. A guard that would not have
+# caught the real bug is theatre (standard set by the bot-box session).
+FORBIDDEN_CALL_PATTERNS = (
+    "api.anthropic.com",        # raw HTTP to the messages endpoint
+    "import anthropic",         # the official SDK, either import form
+    "from anthropic",
+    "messages.create",          # the SDK call itself, however imported
+    "api.openai.com", "generativelanguage.googleapis.com",   # any provider
+)
+
+
+def _executable_source(path) -> str:
+    """Source with docstrings and comments removed — the guard must fire on
+    CODE, not on a file that merely documents the rule."""
+    text = path.read_text()
+    no_comments = "\n".join(ln for ln in text.splitlines()
+                             if not ln.strip().startswith("#"))
+    return "".join(no_comments.split('"""')[::2])
+
+
 def test_there_is_exactly_one_door_to_the_model_api():
-    """Any new lane must go through the ledger. A second httpx call to the
-    API would be an unmetered money path — the thing this release exists
-    to make impossible."""
+    """Any new lane must go through the ledger, whichever client it uses.
+    An unmetered path is how a budget cap becomes a suggestion and an
+    unexplained bill becomes unattributable."""
     from pathlib import Path
 
-    hits = [p for p in Path("app").rglob("*.py")
-            if "api.anthropic.com" in p.read_text()]
-    assert [p.name for p in hits] == ["ai_ledger.py"]
+    offenders = {}
+    for path in Path("app").rglob("*.py"):
+        if path.name == "ai_ledger.py":
+            continue
+        src = _executable_source(path)
+        hit = [pat for pat in FORBIDDEN_CALL_PATTERNS if pat in src]
+        if hit:
+            offenders[str(path)] = hit
+    assert not offenders, (
+        f"unmetered model call outside services/ai_ledger.py: {offenders}. "
+        f"Route it through ai_ledger.call_messages so it is budgeted and "
+        f"recorded.")
+
+
+def test_the_one_door_guard_actually_catches_a_bypass(tmp_path):
+    """Proof the guard is not theatre: the SDK-style bypass that slipped
+    past its first version is detected now."""
+    bypass = tmp_path / "sneaky.py"
+    bypass.write_text(
+        "from anthropic import Anthropic\n"
+        "def lane(p):\n"
+        "    return Anthropic().messages.create(model='m', max_tokens=1,\n"
+        "                                       messages=[]).content[0].text\n")
+    src = _executable_source(bypass)
+    assert [pat for pat in FORBIDDEN_CALL_PATTERNS if pat in src]
+
+    # …and a file that only DOCUMENTS the rule is not an offender
+    innocent = tmp_path / "doc.py"
+    innocent.write_text('"""Never call messages.create outside the ledger."""\n'
+                        "# api.anthropic.com is reached only by ai_ledger\n"
+                        "VALUE = 1\n")
+    assert not [pat for pat in FORBIDDEN_CALL_PATTERNS
+                if pat in _executable_source(innocent)]
 
 
 def test_a_successful_call_is_metered_with_tokens_and_cost(client, monkeypatch):
