@@ -22,7 +22,7 @@ here exposed a hole in ours.
   tmp file and asserts the patterns fire, and asserts a documentation-only
   file does not. Manually verified end to end — red with the bypass
   present, green without it.
-288 tests passing (2 new).
+287 tests passing (2 new).
 
 
 ## 4.9 — Council liveness + what the grade actually considered
