@@ -1,5 +1,32 @@
 # Changelog
 
+## 4.6 — P0 FIX: the brief could never be stored (varchar too small)
+
+The Daily Brief produced nothing for six days for one reason:
+`market_briefs.current_scenario` was **varchar(24)** and the engine's most
+common value, `"RANGE / WAIT FOR CONFIRMATION"`, is **29 characters**.
+Postgres rejected every RANGE insert; v4.4 made the error visible and the
+user's screenshot named it exactly.
+- Widened `market_briefs.current_scenario` 24 → 48 and
+  `market_snapshots.scenario` 32 → 48 (29 fitted, but with no margin).
+- **Why no test caught it: SQLite ignores VARCHAR limits.** The dev
+  database silently accepted a value production refused. New
+  `tests/test_column_widths.py` checks lengths in PYTHON, not in the
+  database: every scenario the engine can emit, and every status /
+  verdict / lane / outcome vocabulary the code can write, is asserted
+  against its declared column width. Verified by reverting the width —
+  the test fails on 24 and passes on 48.
+- Any new vocabulary must be added to that file; the check is now part of
+  the definition of "done" for a status column.
+273 tests passing (4 new).
+
+MIGRATION (Postgres — REQUIRED, the brief stays broken without it):
+```sql
+ALTER TABLE market_briefs   ALTER COLUMN current_scenario TYPE VARCHAR(48);
+ALTER TABLE market_snapshots ALTER COLUMN scenario        TYPE VARCHAR(48);
+```
+
+
 ## 4.5 — 🧾 AI spend ledger, a hard weekly cap, and model-mix disclosure
 
 Closing the investigation properly: the platform now proves its own share

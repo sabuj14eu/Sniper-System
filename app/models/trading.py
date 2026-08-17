@@ -698,7 +698,11 @@ class MarketBrief(Base):
     facts: Mapped[dict] = mapped_column(JSON, default=dict)        # levels, structure, bias, ATR…
     scenarios: Mapped[dict] = mapped_column(JSON, default=dict)    # bull/bear/neutral + invalidation
     news: Mapped[list] = mapped_column(JSON, default=list)         # cited rows with source + time
-    current_scenario: Mapped[str] = mapped_column(String(24), default="RANGE")
+    # v4.6: 48, not 24. "RANGE / WAIT FOR CONFIRMATION" is 29 characters and
+    # every RANGE brief was rejected by Postgres for six days while SQLite
+    # (which ignores VARCHAR limits) let the tests pass. Sized for the
+    # longest value the engine can emit, with margin, and pinned by test.
+    current_scenario: Mapped[str] = mapped_column(String(48), default="RANGE")
     # the prose (may be empty — the brief works without AI)
     narrative: Mapped[str] = mapped_column(Text, default="")
     grounding: Mapped[dict] = mapped_column(JSON, default=dict)    # verdict + any rejected numbers
@@ -793,7 +797,7 @@ class MarketSnapshot(Base):
     # --- levels (each with its own provenance and distance) ---------------
     levels: Mapped[list] = mapped_column(JSON, default=list)
     # --- deterministic scenario (stored apart from any prose) -------------
-    scenario: Mapped[str] = mapped_column(String(32), default="UNKNOWN", index=True)
+    scenario: Mapped[str] = mapped_column(String(48), default="UNKNOWN", index=True)
     bullish_trigger: Mapped[float | None] = mapped_column(Float, nullable=True)
     bearish_trigger: Mapped[float | None] = mapped_column(Float, nullable=True)
     bullish_targets: Mapped[list] = mapped_column(JSON, default=list)
