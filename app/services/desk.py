@@ -272,7 +272,7 @@ DIST_BUCKETS = [(0.0, 0.5, "≤0.5 ATR"), (0.5, 1.0, "0.5-1"), (1.0, 1.5, "1-1.5
                 (1.5, 3.0, "1.5-3"), (3.0, 999.0, ">3 ATR")]
 
 
-def fill_rate_by_distance(db: Session) -> list[dict]:
+def fill_rate_by_distance(db: Session, engine: str | None = None) -> list[dict]:
     """Does a distant limit actually fill, and does it pay? (v3.21)
 
     An advisor proposed hard-blocking entries beyond 1.5 ATR. The threshold
@@ -283,25 +283,42 @@ def fill_rate_by_distance(db: Session) -> list[dict]:
     generated, how many actually FILLED, and what they paid in R.
 
     Until the sample exists this returns honest zeros — never a fake curve.
+
+    v4.11: this reads `lane_observations` — the Phase-1 dataset — not
+    `decision_records`. The old source held ~38 evaluated auto-lane rounds
+    while the recorder had already stored 412 resolved candidates across
+    four engines, so the desk showed INSUFFICIENT DATA on every bucket
+    while the answer sat in another table.
+
+    Engines are NOT silently pooled: their horizons differ (scalp 12h →
+    swing 120h), so a pooled fill rate mixes protocols the same way mixed
+    prompt versions would. The mix is reported per bucket and the caller
+    can filter to one engine.
     """
-    from app.models.trading import DecisionRecord
+    from app.models.trading import LaneObservation
     from app.services.stats import sample_verdict
 
-    rows = (db.query(DecisionRecord)
-            .filter(DecisionRecord.evaluated_at.isnot(None)).all())
+    q = (db.query(LaneObservation)
+         .filter(LaneObservation.decision != "WAIT",
+                 LaneObservation.evaluated_at.isnot(None),
+                 LaneObservation.entry_dist_atr.isnot(None)))
+    if engine:
+        q = q.filter(LaneObservation.engine == engine)
+    rows = q.all()
     out = []
     for lo, hi, label in DIST_BUCKETS:
-        got = [r for r in rows
-               if (r.auto_call or {}).get("entry_dist_atr") is not None
-               and lo <= r.auto_call["entry_dist_atr"] < hi]
-        scored = [r for r in got if r.auto_r is not None]
-        filled = [r for r in got if r.auto_outcome in ("TP1", "SL", "TIMEOUT")]
-        rs = [r.auto_r for r in scored]
+        got = [r for r in rows if lo <= r.entry_dist_atr < hi]
+        filled = [r for r in got if r.outcome in ("TP1", "SL", "TIMEOUT")]
+        rs = [r.outcome_r for r in got if r.outcome_r is not None]
+        mix: dict = {}
+        for r in got:
+            mix[r.engine] = mix.get(r.engine, 0) + 1
         out.append({
             "label": label, "n": len(got), "filled": len(filled),
             "fill_pct": round(len(filled) / len(got) * 100, 1) if got else None,
-            "no_fill": sum(1 for r in got if r.auto_outcome == "NO-FILL"),
+            "no_fill": sum(1 for r in got if r.outcome == "NO-FILL"),
             "expectancy": round(sum(rs) / len(rs), 2) if rs else None,
+            "engines": dict(sorted(mix.items())),
             "verdict": sample_verdict(len(got))})
     return out
 

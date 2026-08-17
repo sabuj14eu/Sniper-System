@@ -121,7 +121,14 @@ def observe(db: Session, symbol: str, horizon: dict, shared: dict | None = None)
     # v4.8: the spread must not depend on which entry point recorded the
     # row — `record_all` supplies it once per symbol, a direct `observe`
     # looks it up. Either way the SAME freshness gate applies.
-    spread = ctx["spread"] if "spread" in ctx else current_spread(db, symbol)["spread"]
+    # v4.11: the bar being recorded may carry its OWN spread (the bot box
+    # ships it alongside /candles). That IS the spread at that bar — far
+    # better than a heartbeat sampled up to 30 minutes earlier, which the
+    # 10-minute freshness gate correctly rejected on 2040 of 2056 rows.
+    # Order: this bar's spread → a FRESH heartbeat → UNKNOWN.
+    spread = getattr(rows[-1], "spread", None)
+    if spread is None:
+        spread = ctx["spread"] if "spread" in ctx else current_spread(db, symbol)["spread"]
     now = utcnow()
     db.add(LaneObservation(
         symbol=symbol, engine=engine, tf=c.get("tf", tf),

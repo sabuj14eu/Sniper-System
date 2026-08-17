@@ -210,33 +210,53 @@ def test_entry_distance_is_recorded_for_later_measurement(client):
     db.close()
 
 
-def test_fill_rate_by_distance_is_honest_before_it_has_a_sample(client):
-    """The distance table answers the threshold question with data. With
-    no evidence it reports zeros and INSUFFICIENT DATA — never a curve."""
+def test_fill_rate_by_distance_reads_the_phase1_dataset(client):
+    """v4.11 REGRESSION LOCK. This table answers the far-entry question,
+    and it read `decision_records` (~38 evaluated auto-lane rounds) while
+    `lane_observations` already held 412 resolved candidates across four
+    engines. The desk printed INSUFFICIENT DATA on every bucket with the
+    answer sitting in another table. It must read the Phase-1 dataset.
+    """
     from app.database import SessionLocal
-    from app.models.trading import DecisionRecord
+    from app.models.trading import LaneObservation
     from app.models.user import utcnow
     from app.services.desk import fill_rate_by_distance
 
     db = SessionLocal()
+    db.query(LaneObservation).filter_by(symbol="DISTSYM").delete()
+    db.commit()
     base = {b["label"]: b for b in fill_rate_by_distance(db)}
     assert ">3 ATR" in base and "≤0.5 ATR" in base
     for b in base.values():
         assert b["fill_pct"] is None or 0 <= b["fill_pct"] <= 100
 
-    rec = DecisionRecord(symbol="DISTREC", session="T", context={},
-                         bot_call={}, ai_call={},
-                         auto_call={"decision": "BUY", "structure": "HH/HL",
-                                    "entry_dist_atr": 4.2},
-                         auto_outcome="NO-FILL", evaluated_at=utcnow())
-    db.add(rec)
+    def obs(engine, dist, outcome, r=None):
+        return LaneObservation(
+            symbol="DISTSYM", engine=engine, tf="15m", lookback=40,
+            bar_ts=utcnow(), decision="BUY", entry=100.0, sl=95.0, tp1=110.0,
+            entry_dist_atr=dist, outcome=outcome, outcome_r=r,
+            evaluated_at=utcnow())
+
+    db.add_all([obs("auto-v1", 4.2, "NO-FILL"),
+                obs("scalp-v1", 4.9, "SL", -1.0),
+                obs("auto-v1", 0.3, "TP1", 2.0)])
     db.commit()
-    after = {b["label"]: b for b in fill_rate_by_distance(db)}
-    far = after[">3 ATR"]
-    assert far["n"] == base[">3 ATR"]["n"] + 1
+
+    got = {b["label"]: b for b in fill_rate_by_distance(db)}
+    far = got[">3 ATR"]
+    assert far["n"] == base[">3 ATR"]["n"] + 2
     assert far["no_fill"] == base[">3 ATR"]["no_fill"] + 1
-    assert far["fill_pct"] is not None          # counted, not guessed
-    db.delete(db.get(DecisionRecord, rec.id))
+    assert far["filled"] == base[">3 ATR"]["filled"] + 1     # the SL counts
+    # engines are NOT pooled silently — their horizons differ
+    assert far["engines"]["auto-v1"] >= 1 and far["engines"]["scalp-v1"] >= 1
+    near = got["≤0.5 ATR"]
+    assert near["n"] == base["≤0.5 ATR"]["n"] + 1
+
+    # and a caller can isolate one engine, which is the honest comparison
+    only = {b["label"]: b for b in fill_rate_by_distance(db, engine="scalp-v1")}
+    assert only[">3 ATR"]["engines"].get("auto-v1") is None
+
+    db.query(LaneObservation).filter_by(symbol="DISTSYM").delete()
     db.commit()
     db.close()
 
@@ -353,3 +373,17 @@ def test_freshness_states_its_tolerance(client):
                   news="LOW", history={"key": "LH/LL-SELL", "n": 0})
     assert "under 180m" in next(c["detail"] for c in v1["checks"]
                                 if c["label"] == "Fresh data")
+
+
+def test_the_shortlist_flags_a_plan_that_risks_more_than_it_targets(user_client):
+    """v4.11: the TRIPLE-CHECK table is headed "your real-account
+    pending-order candidates". A live grade-A plan arrived at R:R 1:0.85 —
+    reward smaller than risk, needing >54% strike merely to break even.
+    The sender's grade never consulted R:R, so the page must."""
+    from pathlib import Path
+
+    tpl = Path("app/templates/dash/three_lane.html").read_text()
+    assert "risks more than it targets" in tpl
+    assert "p.rr1 < 1" in tpl                    # the condition, not a label
+    assert "break even" in tpl                   # the arithmetic is explained
+    assert user_client.get("/three-lane").status_code == 200

@@ -302,7 +302,11 @@
   <td class="font-mono">{{ p.entry | px(p.symbol) }}</td>
   <td class="font-mono text-rose-400">{{ p.sl | px(p.symbol) }}</td>
   <td class="font-mono text-emerald-400">{{ p.tp1 | px(p.symbol) }}</td>
-  <td>{{ '1:' ~ p.rr1 if p.rr1 else '—' }}</td>
+  {# v4.11: this list is headed "your real-account pending-order
+     candidates". A plan that risks more than it targets may not sit here
+     unremarked, whatever grade the sender gave it. #}
+  <td class="{{ 'text-rose-400 font-semibold' if p.rr1 and p.rr1 < 1 }}">{{ '1:' ~ p.rr1 if p.rr1 else '—' }}
+    {% if p.rr1 and p.rr1 < 1 %}<span class="text-[10px] text-rose-400/80" title="reward smaller than risk: you need better than {{ (100 / (1 + p.rr1)) | round(1) }}% strike rate merely to break even">⚠ risks more than it targets</span>{% endif %}</td>
   <td>{{ p.grade or '—' }}</td>
   <td class="text-xs {{ 'text-emerald-400' if t.bot == t.direction else 'text-rose-400' if t.bot in ('BUY','SELL') else 'text-slate-500' }}">{{ '✓ agrees' if t.bot == t.direction else t.bot }}</td>
   <td class="text-xs {{ 'text-emerald-400' if t.ai == t.direction else 'text-rose-400' if t.ai in ('BUY','SELL') else 'text-slate-500' }}">{{ '✓ agrees' if t.ai == t.direction else t.ai }}</td>

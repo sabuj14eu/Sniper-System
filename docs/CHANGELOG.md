@@ -1,5 +1,33 @@
 # Changelog
 
+## 4.11 — The exit gate said 100% while the analysis table read the wrong source
+
+Found by reading the user's live Trade Desk the hour Phase 1's gate was
+met. Three fixes, no schema change.
+- **P0 — `fill_rate_by_distance` read `decision_records`.** The desk showed
+  **412 / 200 resolved trade candidates (100%)** and, directly beneath it,
+  INSUFFICIENT DATA on every distance bucket. The gate counts
+  `lane_observations`; the table counted ~38 evaluated auto-lane rounds in
+  a different table. It now reads the Phase-1 dataset — 412 rows, four
+  engines, `entry_dist_atr` on every one. The far-entry question the last
+  two advisors argued about is now answerable from our own records.
+- **Engines are not pooled silently.** Their horizons differ (scalp 12h →
+  swing 120h), so a pooled fill rate mixes protocols exactly as mixed
+  prompt versions would. Each bucket reports its engine mix, and callers
+  can filter to one engine.
+- **Spread coverage was 16 of 2056 rows.** The bias heartbeat posts every
+  ~30 minutes while our freshness gate (correctly) rejects a sample older
+  than 10 — so the field was structurally almost always UNKNOWN. The
+  collector now prefers the **observed bar's own spread** (the bot box
+  ships it alongside `/candles`), which is literally the spread at that
+  bar, falling back to a fresh heartbeat and then to UNKNOWN.
+- **The TRIPLE-CHECK shortlist flags sub-1.0 R:R.** A live grade-A plan
+  arrived at 1:0.85 on a list headed "your real-account pending-order
+  candidates". The sender's grade never consulted R:R (v4.9), so the page
+  does: the ratio turns red with the break-even strike rate it implies.
+288 tests passing (1 new, 1 rewritten against the correct source).
+
+
 ## 4.10 — The "one door" guard was theatre against the SDK; now it is not
 
 Applying the bot-box session's standard to our own tests: *a test that
