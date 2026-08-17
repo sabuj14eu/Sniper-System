@@ -381,19 +381,14 @@ def deterministic_narrative(facts: dict) -> str:
     return "\n\n".join(p)
 
 
-def _call_model(payload: str) -> str:
-    import httpx
+def _call_model(payload: str, symbol: str = "") -> str:
+    """v4.5: through the metered ledger. If the weekly budget is spent the
+    call is refused before it happens and this lane falls back to the
+    template brief — the prices and structure are shown either way."""
+    from app.services.ai_ledger import call_messages
 
-    s = get_settings()
-    resp = httpx.post(
-        "https://api.anthropic.com/v1/messages",
-        headers={"x-api-key": s.ai_api_key, "anthropic-version": "2023-06-01",
-                 "content-type": "application/json"},
-        json={"model": s.ai_model, "max_tokens": 700,
-              "messages": [{"role": "user", "content": payload}]},
-        timeout=AI_TIMEOUT_S)
-    resp.raise_for_status()
-    return "".join(b.get("text", "") for b in resp.json().get("content", []))
+    return call_messages(payload, lane="BRIEF", symbol=symbol,
+                         max_tokens=700, prompt_version=PROMPT_VERSION)
 
 
 def narrate(facts: dict, call_fn=None) -> dict:
@@ -407,13 +402,19 @@ def narrate(facts: dict, call_fn=None) -> dict:
             return {"source": "TEMPLATE", "text": "",
                     "grounding": {"verdict": "NOT_CONFIGURED"},
                     "model": "", "prompt_version": PROMPT_VERSION}
-        call_fn = _call_model
+        def call_fn(p):
+            return _call_model(p, symbol=facts.get("symbol", ""))
     try:
         text = call_fn(PROMPT_RULES + "\n\nFACTS:\n"
                        + json.dumps(facts, default=str)).strip()
     except Exception as exc:
+        # A spent budget is not an error state to hide: it is named, so the
+        # page can say WHY the plainer wording is showing today.
+        from app.services.ai_ledger import BudgetExceeded
+
+        verdict = "BUDGET_STOPPED" if isinstance(exc, BudgetExceeded) else "ERROR"
         return {"source": "TEMPLATE", "text": "",
-                "grounding": {"verdict": "ERROR", "error": str(exc)[:200]},
+                "grounding": {"verdict": verdict, "error": str(exc)[:200]},
                 "model": s.ai_model, "prompt_version": PROMPT_VERSION}
     check = verify_narrative(text, facts)
     if check["verdict"] != "GROUNDED":

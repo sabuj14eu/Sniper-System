@@ -5,6 +5,41 @@
 <h1 class="text-2xl font-bold text-white mb-1">🎯 Three-Lane Trade Command — Pine vs Autonomous Bot vs AI</h1>
 <p class="text-sm text-slate-500 mb-4">Three decision lanes evaluate the same frozen market snapshot. <b>Pine is the existing production signal</b> (feeding BSv18/BSv7 — not independent of them). <b>Autonomous Bot ({{ engine_version }}) is paper-only.</b> <b>AI is research-only.</b> No lane votes for another lane; each is measured independently against the same future outcome. You place every order in MT5 — nothing on this page ever will.</p>
 
+
+{# v4.5 AI SPEND LEDGER — this platform's OWN metered share, with the
+   weekly cap. Never the provider's total: only what this repo can prove. #}
+{% if spend %}
+<div class="bg-slate-900 border border-slate-800 rounded-xl p-4 mb-4">
+  <h3 class="font-semibold text-white mb-1">🧾 AI spend — last {{ spend.days }} days
+    <span class="text-xs text-slate-500 font-normal">this platform only · research lanes · nothing here trades</span></h3>
+  {% if spend.capped %}
+  <div class="w-full bg-slate-800 rounded-full h-2 mb-1">
+    <div class="{{ 'bg-rose-500' if spend.over else 'bg-emerald-500' if spend.pct < 70 else 'bg-amber-500' }} h-2 rounded-full"
+         style="width: {{ spend.pct }}%"></div></div>
+  <div class="text-xs text-slate-400 mb-2">
+    <b class="text-white">${{ '%.2f' % spend.usd }}</b> of ${{ '%.2f' % spend.cap }} weekly cap
+    ({{ spend.pct }}%) · {{ spend.calls }} billed calls · model <span class="font-mono">{{ spend.model }}</span>
+    {% if spend.over %}<b class="text-rose-400">— CAP REACHED: no further calls are made. The template brief
+      and every deterministic lane are unaffected.</b>{% else %}· ${{ '%.2f' % spend.remaining }} left{% endif %}</div>
+  {% else %}
+  <div class="text-xs text-amber-400 mb-2">No weekly cap set (BB_AI_WEEKLY_BUDGET_USD=0) — spend is unbounded.</div>
+  {% endif %}
+  <table class="data w-full text-xs">
+    <tr><th>Lane</th><th>Calls</th><th>Tokens in</th><th>Tokens out</th><th>Est. cost</th></tr>
+    {% for l in spend.lanes %}
+    <tr><td class="font-mono text-slate-300">{{ l.lane }}</td><td>{{ l.calls }}</td>
+      <td>{{ '{:,}'.format(l.tokens_in) }}</td><td>{{ '{:,}'.format(l.tokens_out) }}</td>
+      <td class="font-mono">${{ '%.4f' % l.usd }}</td></tr>
+    {% else %}
+    <tr><td colspan="5" class="text-slate-500 py-2">No billed calls recorded in this window.</td></tr>
+    {% endfor %}
+  </table>
+  <div class="text-[11px] text-slate-600 mt-2">
+    {% if spend.blocked_calls %}{{ spend.blocked_calls }} call(s) REFUSED by the cap · {% endif %}
+    {% if spend.failed_calls %}{{ spend.failed_calls }} FAILED (a failed call is normally not billed) · {% endif %}
+    {{ spend.note }}.</div>
+</div>
+{% endif %}
 <h3 class="font-semibold text-white mb-2">🟢 Live market opportunities — by asset <span class="text-xs text-slate-500 font-normal">(disagreement at a glance; all-quiet assets hidden; R:R alone is never a rank — a 1:14 can be garbage)</span></h3>
 <div class="grid md:grid-cols-2 gap-4 mb-6">
 {% for al in asset_lanes %}
@@ -227,7 +262,9 @@
 </table>
 {% if h2h.ai_prompt_versions %}
 <p class="text-xs {{ 'text-amber-400' if h2h.ai_protocol_mixed else 'text-slate-600' }} mt-2">
-  🟨 AI protocol: {% for v, n in h2h.ai_prompt_versions.items() %}{{ v }} (n={{ n }}){{ ', ' if not loop.last }}{% endfor %}{% if h2h.ai_protocol_mixed %} — MIXED PROTOCOLS: rounds from different prompt versions are NOT one sample. Compare within a version.{% endif %}</p>
+  🟨 AI protocol: {% for v, n in h2h.ai_prompt_versions.items() %}{{ v }} (n={{ n }}){{ ', ' if not loop.last }}{% endfor %}
+  · model: {% for m, n in (h2h.ai_models or {}).items() %}{{ m }} (n={{ n }}){{ ', ' if not loop.last }}{% endfor %}
+  {% if h2h.ai_protocol_mixed %} — MIXED PROTOCOLS: rounds from different prompt versions{{ ' or MODELS' if h2h.ai_model_mixed }} are NOT one sample. A cheaper model is a different competitor, not more evidence for the old one — compare within a version and a model.{% endif %}</p>
 {% endif %}
 <p class="text-xs text-slate-500 mt-2">Evidence ladder (locked): EARLY EVIDENCE (n&lt;100) → PROMISING → REQUIRES CONFIRMATION (positive, CI wide) → ROBUST EDGE (predefined criteria). The page never says "wins" outside this ladder.</p>
 </div>

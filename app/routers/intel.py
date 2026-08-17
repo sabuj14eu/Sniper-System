@@ -30,6 +30,16 @@ from app.templating import templates
 router = APIRouter(tags=["intel"])
 log = logging.getLogger("brotherbot.intel")
 
+
+def _ai_budget(db: Session) -> dict:
+    """v4.5: what THIS platform spent on AI in the last 7 days, and how
+    much of the weekly cap remains. Never the provider's total — only our
+    own metered share, which is the number this repo can prove."""
+    from app.services.ai_ledger import budget_state
+
+    return budget_state(db)
+
+
 CHARACTER_LOOKBACK_D = 10  # weekdays of stored candles behind "typical range"
 
 
@@ -375,6 +385,7 @@ def research_test(request: Request, db: Session = Depends(get_db),
         "h2h": head_to_head(records), "symbols": CORE_UNIVERSE,
         "ai_configured": bool(get_settings().ai_api_key),
         "min_n": MIN_COMPARABLE_N, "now": utcnow(),
+        "spend": _ai_budget(db),
     })
 
 
@@ -671,6 +682,7 @@ def three_lane(request: Request, db: Session = Depends(get_db),
         "asset_lanes": asset_lanes,
         "pending_rows": pending_rows, "agreement": agreement,
         "divergences": divergences, "h2h": head_to_head(records),
+        "spend": _ai_budget(db),
         "rounds": head_to_head_rounds(records),
         "triple": triple_check_rows(pine, auto, ai_by_sym),
         "engine_version": ENGINE_VERSION, "session": current_session(now),

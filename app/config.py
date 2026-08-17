@@ -50,6 +50,14 @@ class Settings(BaseSettings):
     ai_api_key: str = ""
     ai_model: str = "claude-sonnet-5"
     ai_prompt_version: str = "sessioncall-v2"
+    # v4.5 SPEND GUARD (user decision: "10 dollar week ok because this is
+    # demo"). Every outbound AI call is metered in `ai_calls`; when the
+    # rolling 7-day estimate reaches this cap the lanes stop calling and
+    # degrade honestly (template brief, NOT_CONFIGURED round). 0 disables
+    # the cap. Prices below are CONFIG, not authority — the console bills.
+    ai_weekly_budget_usd: float = 10.0
+    ai_price_in_per_mtok: float = 3.0
+    ai_price_out_per_mtok: float = 15.0
 
     session_ttl_hours: int = 24 * 14
     otp_ttl_minutes: int = 10

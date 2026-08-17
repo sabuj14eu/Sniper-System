@@ -711,6 +711,42 @@ class MarketBrief(Base):
     changed: Mapped[list] = mapped_column(JSON, default=list)      # human-readable diffs
 
 
+class AICall(Base):
+    """🧾 AI SPEND LEDGER (v4.5) — one row per OUTBOUND model call.
+
+    Written by `services/ai_ledger.py`, which is the only place in this
+    repo allowed to reach the model API. Born from a real investigation:
+    an unexplained bill took four rounds of source-reading to attribute,
+    because the paying paths recorded nothing. Now the platform can prove
+    its own share instead of reconstructing it.
+
+    Records the attempt, not just the success — a refused, failed or
+    budget-stopped call is exactly what you need to see when a lane goes
+    quiet. Costs are ESTIMATES from configured prices; the provider's
+    console remains the authority (Iron Rule 5's spirit: our number is a
+    measurement, never the truth of someone else's ledger).
+    """
+
+    __tablename__ = "ai_calls"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, index=True)
+    lane: Mapped[str] = mapped_column(String(24), index=True)   # SESSION_ROUND|ANALYST|BRIEF
+    symbol: Mapped[str] = mapped_column(String(32), default="")
+    model: Mapped[str] = mapped_column(String(64), default="", index=True)
+    prompt_version: Mapped[str] = mapped_column(String(32), default="")
+    # OK | ERROR | BUDGET_STOPPED | NOT_CONFIGURED
+    status: Mapped[str] = mapped_column(String(16), default="OK", index=True)
+    http_status: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    error: Mapped[str] = mapped_column(String(300), default="")
+    tokens_in: Mapped[int] = mapped_column(Integer, default=0)
+    tokens_out: Mapped[int] = mapped_column(Integer, default=0)
+    cache_read: Mapped[int] = mapped_column(Integer, default=0)
+    duration_ms: Mapped[int] = mapped_column(Integer, default=0)
+    est_cost_usd: Mapped[float] = mapped_column(Float, default=0.0)
+    price_note: Mapped[str] = mapped_column(String(64), default="")
+
+
 class MarketSnapshot(Base):
     """📦 STRUCTURED MARKET-STATE MEMORY (v4.2, user specification).
 

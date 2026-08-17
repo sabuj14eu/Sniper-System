@@ -112,22 +112,15 @@ must match the context. Unverifiable claims lower your grounding score."""
 
 def _call_model(context: dict) -> str:
     """Raw model call — isolated so tests can stub it and so any failure
-    stays inside the AI lane."""
-    import httpx
+    stays inside the AI lane. v4.5: goes through the metered ledger, which
+    is the only path in this repo allowed to spend money."""
+    from app.services.ai_ledger import call_messages
 
     s = get_settings()
-    resp = httpx.post(
-        "https://api.anthropic.com/v1/messages",
-        headers={"x-api-key": s.ai_api_key,
-                 "anthropic-version": "2023-06-01",
-                 "content-type": "application/json"},
-        json={"model": s.ai_model, "max_tokens": 1024,
-              "messages": [{"role": "user",
-                            "content": PROMPT_RULES + "\n\nCONTEXT:\n"
-                            + json.dumps(context, default=str)}]},
-        timeout=AI_TIMEOUT_S)
-    resp.raise_for_status()
-    return "".join(b.get("text", "") for b in resp.json().get("content", []))
+    return call_messages(
+        PROMPT_RULES + "\n\nCONTEXT:\n" + json.dumps(context, default=str),
+        lane="SESSION_ROUND", symbol=context.get("symbol", ""),
+        max_tokens=1024, prompt_version=s.ai_prompt_version)
 
 
 def ai_session_call(context: dict, call_fn=None) -> dict:
@@ -181,9 +174,6 @@ def ai_session_call(context: dict, call_fn=None) -> dict:
 def analyst_narrative(bundle: dict) -> str:
     """Research Analyst call: summarize a verified evidence bundle. Same
     isolation as the session call; used only when an API key exists."""
-    import httpx
-
-    s = get_settings()
     prompt = ("Summarize this verified trading-research evidence for the "
               "operator. Use ONLY these facts. Respect LOW SAMPLE / "
               "INSUFFICIENT DATA labels — never turn a small sample into "
@@ -192,16 +182,10 @@ def analyst_narrative(bundle: dict) -> str:
               '{"facts": [{"claim": str, "value": num|str, "source_key": str}]} '
               "listing every factual claim you made.\n\nEVIDENCE:\n"
               + json.dumps(bundle, default=str))
-    resp = httpx.post(
-        "https://api.anthropic.com/v1/messages",
-        headers={"x-api-key": s.ai_api_key,
-                 "anthropic-version": "2023-06-01",
-                 "content-type": "application/json"},
-        json={"model": s.ai_model, "max_tokens": 800,
-              "messages": [{"role": "user", "content": prompt}]},
-        timeout=AI_TIMEOUT_S)
-    resp.raise_for_status()
-    return "".join(b.get("text", "") for b in resp.json().get("content", []))
+    from app.services.ai_ledger import call_messages
+
+    return call_messages(prompt, lane="ANALYST", max_tokens=800,
+                         prompt_version="analyst-v1")
 
 
 # ------------------------------------------------------- grounding checker
@@ -464,13 +448,20 @@ def head_to_head(records: list) -> dict:
     # v3.8 research integrity: the AI lane's protocol is versioned, and two
     # prompt versions must NEVER be pooled silently — the mix is disclosed.
     versions: dict[str, int] = {}
+    models: dict[str, int] = {}
     for r in records:
         v = getattr(r, "ai_prompt_version", "") or "unversioned"
         versions[v] = versions.get(v, 0) + 1
+        # v4.5: the MODEL is half the protocol. Switching it to save money
+        # creates a new competitor, not more samples of the old one — so
+        # the mix is disclosed exactly like the prompt version.
+        m = getattr(r, "ai_model", "") or "unrecorded"
+        models[m] = models.get(m, 0) + 1
     n = len(ev)
     return {"n_evaluated": n, "n_pending": len(records) - n, "bot": bot, "ai": ai,
             "auto": auto, "ai_prompt_versions": versions,
-            "ai_protocol_mixed": len(versions) > 1,
+            "ai_models": models, "ai_model_mixed": len(models) > 1,
+            "ai_protocol_mixed": len(versions) > 1 or len(models) > 1,
             "agree_dir": agree_dir, "agree_wait": agree_wait, "disagree": disagree,
             "quad": quad,
             "comparable": n >= MIN_COMPARABLE_N,

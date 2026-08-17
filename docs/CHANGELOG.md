@@ -1,5 +1,60 @@
 # Changelog
 
+## 4.5 — 🧾 AI spend ledger, a hard weekly cap, and model-mix disclosure
+
+Closing the investigation properly: the platform now proves its own share
+of any API bill, and cannot exceed a budget the user sets.
+- **New table `ai_calls`** — one row per OUTBOUND model call: lane
+  (SESSION_ROUND / ANALYST / BRIEF), symbol, model, prompt version,
+  status, HTTP status, tokens in/out, duration, estimated cost. Refused
+  and failed attempts are recorded too — a lane going quiet is exactly
+  when you need the row.
+- **`services/ai_ledger.py` is now the ONLY door to the model API.** A
+  test asserts `api.anthropic.com` appears in that file and nowhere else,
+  so a future lane cannot open an unmetered money path.
+- **Hard weekly cap** (`BB_AI_WEEKLY_BUDGET_USD`, default **$10** — user
+  decision: "10 dollar week ok because this is demo"). Over the cap the
+  call is refused BEFORE the network, a BUDGET_STOPPED row is written,
+  and the lane degrades exactly as it does for any AI failure: the brief
+  falls back to its template (same prices, same structure, plainer
+  words, reason named on the page) and the research round records an
+  honest error. **No deterministic feature depends on AI money.**
+- **Spend panel** on /three-lane and /research-test: progress bar against
+  the cap, per-lane calls and tokens, refused/failed counts. Costs are
+  ESTIMATES from configured prices (`BB_AI_PRICE_IN_PER_MTOK` /
+  `_OUT_`); the provider console stays the authority — the panel says so.
+- **Model-mix disclosure**: `head_to_head` now reports `ai_models` and
+  `ai_model_mixed` beside the prompt versions. A cheaper model is a
+  DIFFERENT competitor, not more samples of the old one; switching to save
+  money can no longer silently pool two arms.
+269 tests passing (7 new).
+
+MIGRATION (Postgres — run before restart; SQLite/dev auto-creates):
+```sql
+CREATE TABLE IF NOT EXISTS ai_calls (
+    id SERIAL PRIMARY KEY,
+    created_at TIMESTAMPTZ DEFAULT now(),
+    lane VARCHAR(24) NOT NULL,
+    symbol VARCHAR(32) DEFAULT '',
+    model VARCHAR(64) DEFAULT '',
+    prompt_version VARCHAR(32) DEFAULT '',
+    status VARCHAR(16) DEFAULT 'OK',
+    http_status INTEGER,
+    error VARCHAR(300) DEFAULT '',
+    tokens_in INTEGER DEFAULT 0,
+    tokens_out INTEGER DEFAULT 0,
+    cache_read INTEGER DEFAULT 0,
+    duration_ms INTEGER DEFAULT 0,
+    est_cost_usd DOUBLE PRECISION DEFAULT 0,
+    price_note VARCHAR(64) DEFAULT ''
+);
+CREATE INDEX IF NOT EXISTS ix_ai_calls_created_at ON ai_calls(created_at);
+CREATE INDEX IF NOT EXISTS ix_ai_calls_lane ON ai_calls(lane);
+CREATE INDEX IF NOT EXISTS ix_ai_calls_model ON ai_calls(model);
+CREATE INDEX IF NOT EXISTS ix_ai_calls_status ON ai_calls(status);
+```
+
+
 ## 4.4 — Silent failures made visible (the "why did the API bill double" release)
 
 Investigating an unexplained API bill exposed two swallowed exceptions.

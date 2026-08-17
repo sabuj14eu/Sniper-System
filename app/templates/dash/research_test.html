@@ -1,6 +1,41 @@
 {% extends "dash/_base.html" %}
 {% from "_macros.html" import badge %}
 {% block content %}
+{# v4.5 AI SPEND LEDGER — this platform's OWN metered share, with the
+   weekly cap. Never the provider's total: only what this repo can prove. #}
+{% if spend %}
+<div class="bg-slate-900 border border-slate-800 rounded-xl p-4 mb-4">
+  <h3 class="font-semibold text-white mb-1">🧾 AI spend — last {{ spend.days }} days
+    <span class="text-xs text-slate-500 font-normal">this platform only · research lanes · nothing here trades</span></h3>
+  {% if spend.capped %}
+  <div class="w-full bg-slate-800 rounded-full h-2 mb-1">
+    <div class="{{ 'bg-rose-500' if spend.over else 'bg-emerald-500' if spend.pct < 70 else 'bg-amber-500' }} h-2 rounded-full"
+         style="width: {{ spend.pct }}%"></div></div>
+  <div class="text-xs text-slate-400 mb-2">
+    <b class="text-white">${{ '%.2f' % spend.usd }}</b> of ${{ '%.2f' % spend.cap }} weekly cap
+    ({{ spend.pct }}%) · {{ spend.calls }} billed calls · model <span class="font-mono">{{ spend.model }}</span>
+    {% if spend.over %}<b class="text-rose-400">— CAP REACHED: no further calls are made. The template brief
+      and every deterministic lane are unaffected.</b>{% else %}· ${{ '%.2f' % spend.remaining }} left{% endif %}</div>
+  {% else %}
+  <div class="text-xs text-amber-400 mb-2">No weekly cap set (BB_AI_WEEKLY_BUDGET_USD=0) — spend is unbounded.</div>
+  {% endif %}
+  <table class="data w-full text-xs">
+    <tr><th>Lane</th><th>Calls</th><th>Tokens in</th><th>Tokens out</th><th>Est. cost</th></tr>
+    {% for l in spend.lanes %}
+    <tr><td class="font-mono text-slate-300">{{ l.lane }}</td><td>{{ l.calls }}</td>
+      <td>{{ '{:,}'.format(l.tokens_in) }}</td><td>{{ '{:,}'.format(l.tokens_out) }}</td>
+      <td class="font-mono">${{ '%.4f' % l.usd }}</td></tr>
+    {% else %}
+    <tr><td colspan="5" class="text-slate-500 py-2">No billed calls recorded in this window.</td></tr>
+    {% endfor %}
+  </table>
+  <div class="text-[11px] text-slate-600 mt-2">
+    {% if spend.blocked_calls %}{{ spend.blocked_calls }} call(s) REFUSED by the cap · {% endif %}
+    {% if spend.failed_calls %}{{ spend.failed_calls }} FAILED (a failed call is normally not billed) · {% endif %}
+    {{ spend.note }}.</div>
+</div>
+{% endif %}
+
 <h1 class="text-2xl font-bold text-white mb-1">🧪 AI Comparison Lab</h1>
 <p class="text-sm text-slate-500 mb-4">Blind experiment: for one verified market snapshot, the production Bot Session Call and an independent AI Session Call are recorded side-by-side. The AI sees <b>Snapshot A (market context) only</b> — never the Bot's decision. Both records are immutable; outcomes come later from fixed rules over stored candles. Paper research only — nothing here executes.</p>
 
