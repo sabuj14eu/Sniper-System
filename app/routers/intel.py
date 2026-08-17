@@ -31,6 +31,14 @@ router = APIRouter(tags=["intel"])
 log = logging.getLogger("brotherbot.intel")
 
 
+def brain_liveness(db: Session) -> dict:
+    """v4.9: is the council actually voting? A budget-paused council makes
+    no signals, which looks exactly like a calm market unless we say so."""
+    from app.services.brain_status import latest_status
+
+    return latest_status(db)
+
+
 def _ai_budget(db: Session) -> dict:
     """v4.5: what THIS platform spent on AI in the last 7 days, and how
     much of the weekly cap remains. Never the provider's total — only our
@@ -682,7 +690,7 @@ def three_lane(request: Request, db: Session = Depends(get_db),
         "asset_lanes": asset_lanes,
         "pending_rows": pending_rows, "agreement": agreement,
         "divergences": divergences, "h2h": head_to_head(records),
-        "spend": _ai_budget(db),
+        "spend": _ai_budget(db), "brain": brain_liveness(db),
         "rounds": head_to_head_rounds(records),
         "triple": triple_check_rows(pine, auto, ai_by_sym),
         "engine_version": ENGINE_VERSION, "session": current_session(now),

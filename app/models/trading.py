@@ -87,6 +87,19 @@ class Signal(Base):
     raw_payload: Mapped[dict] = mapped_column(JSON, default=dict)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, index=True)
 
+    @property
+    def rr_in_grade(self) -> bool | None:
+        """v4.9 (bot box): did THIS family's grade consult R:R at all?
+
+        SMART_SCALP grades through a `v4_rr` veto, so its A means R:R was
+        checked. PULLBACK and SESSION_CALL grade on HTF alignment only —
+        their A says nothing about reward-to-risk, which is why a grade-A
+        plan can arrive at 1:0.85. Read from the verbatim payload (Iron
+        Rule 2 — no schema change needed); None means the sender did not
+        state it, and UNKNOWN is never rendered as `true`."""
+        v = (self.raw_payload or {}).get("rr_in_grade")
+        return v if isinstance(v, bool) else None
+
 
 class SignalEvent(Base):
     """AI Decision Replay: append-only timeline of everything that happened to

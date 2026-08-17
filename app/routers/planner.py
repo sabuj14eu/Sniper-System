@@ -160,6 +160,11 @@ def build_plan(db: Session, symbol: str, now: datetime,
             rr2=round(abs(sig.tp2 - sig.entry) / risk, 2) if risk and sig.tp2 else None,
             distance_atr=round(abs(sig.entry - last) / atr, 2) if last and atr else None,
             grade=sig.grade, score=snap.get("score"),
+            # v4.9 (bot box `rr_in_grade`): SMART_SCALP grades through an
+            # R:R veto; PULLBACK and SESSION_CALL grade on HTF alignment
+            # only. A grade-A at 1:0.85 is not a contradiction — it means
+            # the grade never looked at R:R, and the card must say so.
+            rr_in_grade=sig.rr_in_grade,
             reason=f"confirmed brain plan ({sig.system}), {int(sig_age_h)}h old",
         )
         if sig.council_votes and sig.council_votes.get("total"):

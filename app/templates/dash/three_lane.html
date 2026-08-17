@@ -8,6 +8,18 @@
 
 {# v4.5 AI SPEND LEDGER — this platform's OWN metered share, with the
    weekly cap. Never the provider's total: only what this repo can prove. #}
+{# v4.9 — the council's own liveness, posted by the bot box every 30 min.
+   Silence and a budget stop must never look the same. #}
+{% if brain and brain.state != 'RUNNING' %}
+<div class="rounded-xl p-3 mb-4 text-sm border {{ 'bg-rose-500/10 border-rose-600/40' if brain.state == 'PAUSED' else 'bg-amber-500/10 border-amber-600/40' }}">
+  <b class="{{ 'text-rose-300' if brain.state == 'PAUSED' else 'text-amber-300' }}">
+    🧠 COUNCIL {{ brain.state }}{% if brain.paused %} — {{ brain.paused }}{% endif %}</b>
+  <span class="text-slate-400">{{ brain.note }}</span>
+  {% if brain.spend_usd is not none %}<span class="text-slate-500">· brain spend
+    ${{ '%.2f' % brain.spend_usd }}{% if brain.cap_usd %} of ${{ '%.2f' % brain.cap_usd }}{% endif %} this week</span>{% endif %}
+  {% if brain.age_min is not none %}<span class="text-[11px] text-slate-600">· status {{ brain.age_min }}m old</span>{% endif %}
+</div>
+{% endif %}
 {% if spend %}
 <div class="bg-slate-900 border border-slate-800 rounded-xl p-4 mb-4">
   <h3 class="font-semibold text-white mb-1">🧾 AI spend — last {{ spend.days }} days
@@ -125,6 +137,15 @@
       </div>
       <div class="font-mono text-xs mt-1">E {{ p.entry | px(p.symbol) }} · SL {{ p.sl | px(p.symbol) }} · TP1 {{ p.tp1 | px(p.symbol) }}{% if p.tp2 %} · TP2 {{ p.tp2 | px(p.symbol) }}{% endif %}{% if p.rr1 %} · R:R 1:{{ p.rr1 }}{% endif %}</div>
       <div class="text-xs text-slate-500 mt-1">{{ p.grade or '—' }} · {{ p.structure or '—' }} · news {{ p.news }} · {{ p.freshness.candles }}/{{ p.freshness.plan }} · <span class="{{ 'text-emerald-400' if p.status == 'READY' else 'text-amber-400' }}">{{ p.status }}</span></div>
+      {# v4.9: what the GRADE actually considered. Without this a grade-A at
+         R:R 1:0.85 reads as "high quality" when the grade never saw R:R. #}
+      {% if p.grade and p.rr_in_grade is not none %}
+      <div class="text-[11px] {{ 'text-slate-600' if p.rr_in_grade else 'text-amber-500/90' }}">
+        {% if p.rr_in_grade %}grade {{ p.grade }} includes an R:R veto (SMART_SCALP v4_rr)
+        {% else %}⚠ grade {{ p.grade }} reflects HTF alignment only — <b>R:R was not consulted</b>{% if p.rr1 and p.rr1 < 1 %}, and this plan risks more than it targets (1:{{ p.rr1 }}){% endif %}{% endif %}</div>
+      {% elif p.grade %}
+      <div class="text-[11px] text-slate-600">grade basis not stated by the sender — UNKNOWN, not assumed</div>
+      {% endif %}
       <div class="text-xs text-slate-600">{{ p.lifecycle or '—' }} · {{ p.reason }}</div>
       <div class="text-[10px] text-slate-600 font-mono">snapshot {{ p.fingerprint[:8] }}</div>
     </div>

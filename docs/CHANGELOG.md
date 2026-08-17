@@ -1,5 +1,28 @@
 # Changelog
 
+## 4.9 — Council liveness + what the grade actually considered
+
+Both fields the bot box shipped in response to this platform's review.
+No schema change: `brain_status` rides the existing artifact endpoint and
+`rr_in_grade` rides the verbatim payload (Iron Rule 2).
+- **`services/brain_status.py`** reads the brain's 30-minute
+  `brain_status` artifact: `council_paused` plus its real week spend vs
+  cap. Three-Lane now shows a banner when the council is PAUSED or its
+  status has gone STALE (three missed posts). This closes an Iron Rule 5
+  hole across the boundary: a budget-paused council fails CLOSED, which
+  produces no signals — indistinguishable from a calm market until now.
+  A WAIT because nobody voted is not a WAIT because the setup was poor.
+  Every branch of `latest_status` returns the same keys, so a template
+  can never silently miss a pause.
+- **`Signal.rr_in_grade`** (property over the raw payload): SMART_SCALP
+  grades through an R:R veto, PULLBACK and SESSION_CALL grade on HTF
+  alignment only. The Pine card now prints **"⚠ grade A reflects HTF
+  alignment only — R:R was not consulted"**, and names the sub-1.0 ratio
+  when there is one. Unstated stays UNKNOWN — never rendered as `true`.
+  This is the display fix for the live US100 grade-A at 1:0.85.
+286 tests passing (6 new).
+
+
 ## 4.8 — ✅ SPREAD AT DECISION TIME: the Phase-1 dataset is complete
 
 The bot box now samples the live MT5 tick at decision time and ships
