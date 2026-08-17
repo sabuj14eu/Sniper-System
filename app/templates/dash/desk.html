@@ -179,6 +179,18 @@
       <button class="text-xs bg-slate-800 hover:bg-slate-700 text-white rounded px-2 py-1">Generate / refresh</button>
     </form>
   </div>
+  {% if brief_error %}
+  <div class="text-xs text-rose-300 bg-rose-500/10 border border-rose-600/40 rounded px-2 py-1 mb-2">
+    ✗ Generation FAILED — nothing was written and no API call was billed for the brief:
+    <span class="font-mono">{{ brief_error }}</span>
+    <div class="text-slate-400 mt-1">A missing column or table means the deploy ran without its migration —
+      see the version's MIGRATION block in <span class="font-mono">docs/CHANGELOG.md</span>.</div>
+  </div>
+  {% elif brief_last_fail and brief_last_fail.get('error') %}
+  <div class="text-xs text-amber-300 bg-amber-500/10 border border-amber-600/40 rounded px-2 py-1 mb-2">
+    ⚠ The automatic writer last failed on {{ brief_last_fail.symbol }} ({{ brief_last_fail.kind }}):
+    <span class="font-mono">{{ brief_last_fail.error }}</span></div>
+  {% endif %}
   {% if not brief %}
   <p class="text-sm text-slate-500">No brief generated for {{ v.symbol }} yet — one is written automatically
     per session block (daily at ASIA, then a LONDON and a NEW YORK update), or press refresh.</p>

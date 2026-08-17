@@ -1,5 +1,28 @@
 # Changelog
 
+## 4.4 — Silent failures made visible (the "why did the API bill double" release)
+
+Investigating an unexplained API bill exposed two swallowed exceptions.
+Neither was a cost bug — both were HONESTY bugs, and they cost the user
+six days of confusion. No schema change, no migration.
+- **`POST /desk/brief` caught every exception and redirected as if it had
+  worked.** Pressing "Generate / refresh" on a box whose v4.2 migration
+  had not been run wrote nothing and said nothing. The reason now travels
+  back to the page: "Generation FAILED — nothing was written and no API
+  call was billed", the exception text, and a pointer to the version's
+  MIGRATION block.
+- **The automatic brief writer swallowed per-symbol failures too.**
+  `maybe_refresh` now logs them and remembers the last one, so a brief
+  that never appears explains itself instead of looking like a feature
+  nobody enabled.
+- **A failed AI round rendered as the bare word "ERROR".** The stored
+  reason (`ai_call.error`) was thrown away by both cards, which reads as
+  "we paid and got nothing" — the opposite of the truth, since a failed
+  HTTP call is normally not billed. Three-Lane and the SESSION CALL card
+  now print the reason, with that cost note.
+262 tests passing (3 new).
+
+
 ## 4.3 — 🕐 The desk understands the weekend + a server-anchored clock on every page
 
 User decision: "weekend only show btc, eth, xrp … put digital clock on

@@ -29,7 +29,9 @@
   {% elif ai_round.status == 'NOT_CONFIGURED' %}
   <span class="text-slate-500">AI lane not configured (BB_AI_API_KEY) — bot lane recorded, AI silent.</span>
   {% else %}
-  <span class="text-slate-500">AI round errored — bot lane unaffected.</span>
+  <span class="text-slate-500">AI round errored — bot lane unaffected.{% if ai_round.error %}
+    <span class="text-rose-300 font-mono">{{ ai_round.error }}</span>
+    <span class="text-slate-600">(a failed call is normally not billed)</span>{% endif %}</span>
   {% endif %}
   {% endif %}
   <a href="/research-test" class="text-brand">lab →</a>

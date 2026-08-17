@@ -555,6 +555,9 @@ def latest_round_view(db: Session) -> dict | None:
             "sl": ai.get("sl"), "tp1": ai.get("tp1"),
             "rationale": (ai.get("rationale") or "")[:140],
             "grounding": (rec.grounding or {}).get("verdict"),
+            # v4.4: a lane that failed must say WHY on the page, not just
+            # "errored" — silent failure is what hid this for six days.
+            "error": (ai.get("error") or ai.get("note") or "")[:200],
             "age_min": age_min, "record_id": rec.id,
             # v3.18: the rationale is FROZEN text ("UoM in 59min") that was
             # true when recorded. Showing only a relative age made it read

@@ -10,6 +10,7 @@ shown, and stale/empty data renders as an honest note, never as a claim.
 """
 from __future__ import annotations
 
+import logging
 from collections import defaultdict
 from datetime import timedelta
 
@@ -27,6 +28,7 @@ from app.services.stats import fmt_edge, sample_verdict, trade_stats
 from app.templating import templates
 
 router = APIRouter(tags=["intel"])
+log = logging.getLogger("brotherbot.intel")
 
 CHARACTER_LOOKBACK_D = 10  # weekdays of stored candles behind "typical range"
 
@@ -774,13 +776,15 @@ def auto_setup_history(db: Session) -> dict:
 
 
 @router.get("/desk")
-def trade_desk(request: Request, symbol: str = "", db: Session = Depends(get_db),
+def trade_desk(request: Request, symbol: str = "", brief_error: str = "",
+               db: Session = Depends(get_db),
                user: User = Depends(current_user)):
     """🎛️ Trade Desk (v3.19) — pick ANY tracked asset and get its nearest
     levels on demand: the validated production plan, the intraday paper
     candidate and the swing paper candidate, each with how far price sits
     from the entry. Research/command page: nothing here executes, and the
     paper lanes are never production plans."""
+    from app.services.brief import last_failure as brief_last_failure
     from app.services.brief import latest as latest_brief
     from app.services.collector import coverage as phase1_coverage
     from app.services.desk import desk_view, fill_rate_by_distance, tracked_symbols
@@ -801,6 +805,8 @@ def trade_desk(request: Request, symbol: str = "", db: Session = Depends(get_db)
         "memory": memory_stats(db),
         "mkt": market_status(symbol) if symbol else None,
         "open_symbols": [s for s in symbols if market_status(s)["open"]],
+        "brief_error": brief_error[:300],
+        "brief_last_fail": brief_last_failure(),
     })
 
 
@@ -814,13 +820,22 @@ def desk_brief_refresh(symbol: str = Form(""), db: Session = Depends(get_db),
 
     from app.services.brief import store_brief
 
+    from urllib.parse import quote
+
     symbol = (symbol or "").upper()
+    err = ""
     if symbol:
         try:
             store_brief(db, symbol, kind=_brief_kind())
-        except Exception:
+        except Exception as exc:
+            # v4.4: NEVER swallow this. A button that silently does nothing
+            # sent the user hunting an API bill for a database error.
             db.rollback()
-    return RedirectResponse(f"/desk?symbol={symbol}", status_code=303)
+            log.exception("brief generation failed for %s", symbol)
+            err = f"{type(exc).__name__}: {exc}"[:300]
+    return RedirectResponse(
+        f"/desk?symbol={symbol}" + (f"&brief_error={quote(err)}" if err else ""),
+        status_code=303)
 
 
 def _brief_kind() -> str:

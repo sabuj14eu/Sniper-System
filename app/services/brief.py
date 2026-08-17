@@ -36,6 +36,7 @@ day teach the system.
 """
 from __future__ import annotations
 
+import logging
 import re
 from datetime import timedelta
 
@@ -542,6 +543,15 @@ def latest(db: Session, symbol: str) -> MarketBrief | None:
             .order_by(MarketBrief.generated_at.desc()).first())
 
 
+# v4.4: the last automatic failure, so a brief that never appears explains
+# itself on the page instead of looking like an idle feature.
+_LAST_FAILURE: dict = {}
+
+
+def last_failure() -> dict:
+    return dict(_LAST_FAILURE)
+
+
 def maybe_refresh(db: Session) -> int:
     """One brief per asset per session block (DAILY at ASIA, then a LONDON
     and a NEW YORK update) — the same structure refreshed, never three
@@ -573,6 +583,13 @@ def maybe_refresh(db: Session) -> int:
         try:
             store_brief(db, symbol, kind)
             made += 1
-        except Exception:
+            _LAST_FAILURE.clear()
+        except Exception as exc:
             db.rollback()
+            _LAST_FAILURE.update({
+                "symbol": symbol, "kind": kind,
+                "error": f"{type(exc).__name__}: {exc}"[:300],
+                "at": now.isoformat()})
+            logging.getLogger("brotherbot.brief").exception(
+                "brief generation failed for %s (%s)", symbol, kind)
     return made
