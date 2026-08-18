@@ -58,6 +58,47 @@ not running. The only proof of what is ACTUALLY live is the `pine_ver`
 field on the brain journal — grep that, never a repo file. Deleting or
 clearly marking the two stale copies is a bot-box housekeeping task.
 
+## Broker instrument facts (probe, 2026-08-17) — read before staging a coin
+
+- **LINKUSD does not exist on this account.** It never resolved even after
+  `symbol_select`. Dropped from staging; our alias and 24/7 entries are
+  harmless but moot. Do not re-add it without a fresh probe.
+- **SOLUSD: `volume_min` 1.0, `volume_step` 1.0** — whole lots only. On a
+  small demo account that is a very coarse risk grid: position size cannot
+  be tuned, so risk per trade is whatever one lot happens to be.
+- **ADAUSD: `volume_min` 100.0** — the minimum position is 100 lots. The
+  sizing maths must be checked before this is enabled, bot-side.
+- **BTC/ETH controls:** digits 2, tick 0.01, min 0.01 — matches live.
+- ⬜ **Still needed from the probe:** the `digits` value for SOLUSD. Our
+  display precision (SOL=3) is currently an assumption, and a wrong digit
+  count collapses two tradable levels into one displayed price. ADA=5
+  is confirmed against the probe.
+
+**Cross-system lesson recorded (bot box, same probe):** the v7 bot renames
+`XRPUSD`→`RIPPLE` and `LTCUSD`→`LITECOIN` internally, the bridge had no
+entry for either, and unmapped names pass through verbatim — so MT5 was
+receiving the literal string `RIPPLE` and rejecting every v7 XRP and LTC
+order. Invisible for as long as it ran, because a bad alias looks exactly
+like a working symbol until an order is actually attempted. This is the
+same failure the platform's canonical-symbol layer exists to prevent, one
+hop further down. **Any new instrument must be probed end to end — name
+resolves, spec returns, one order attempted — before it is enabled.**
+
+## Deferred: a `/v7` page on the PLATFORM
+
+`docs/HANDOVER_V7_DESK.md` describes it and is still valid, but the work
+is **deliberately not started**, for one reason: v7 does not post to the
+platform yet (`PLATFORM_URL`/`PLATFORM_SECRET` unset on the v7 box), so
+the page would render empty. The bot box already serves a working V7 Desk
+at `/api/v7/desk/page`, which covers the need today.
+
+Build the platform page only when BOTH are true: (a) the v7 emitter is
+live and `decision_events` shows `system='v7'` rows, and (b) there is a
+reason to see v7 beside the Phase-1 evidence — the one thing the bot
+dashboard cannot show is "v7 said WAIT here, and this setup class has
+done X, n=Y". That is the page's only real justification; without it,
+two dashboards showing the same thing is waste.
+
 ## How to close an item here
 
 Delete it only when it is *done and verified*, and say where the proof is

@@ -53,6 +53,14 @@ SYMBOL_ALIASES = {
     "SOLANA": "SOL", "SOLUSD": "SOL", "SOLANAUSD": "SOL",
     "CARDANO": "ADA", "ADAUSD": "ADA", "CARDANOUSD": "ADA",
     "CHAINLINK": "LINK", "LINKUSD": "LINK", "CHAINLINKUSD": "LINK",
+    # v4.13, caught in the user's own v7 Desk screenshot: v7 speaks in WORD
+    # names — its cards read ETHEREUM, BITCOIN, RIPPLE, LITECOIN. RIPPLE and
+    # LITECOIN reaching the bridge unmapped is what killed every v7 XRP/LTC
+    # order at MT5. The same two names are already aliased above; ETHEREUM
+    # and BITCOIN were NOT, so the moment v7 starts posting to the platform
+    # they would open fresh rows and split v7's history away from the BTC
+    # and ETH the rest of the platform records. USTEC was already mapped.
+    "ETHEREUM": "ETH", "BITCOIN": "BTC",
 }
 
 

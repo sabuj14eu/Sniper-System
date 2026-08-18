@@ -176,3 +176,18 @@ def test_a_v7_verdict_on_a_pine_signal_never_lands_in_the_v18_lane():
     sig = Signal(raw_payload={"pine_system": "BSv18ULTIMATE"}, system="v7")
     assert sig.system == "v7" and sig.pine_system == "BSv18ULTIMATE"
     assert Signal(raw_payload={}).pine_system == ""        # unstated, not guessed
+
+
+def test_v7_speaks_in_word_names_and_they_all_canonicalize():
+    """v4.13 — caught in the live v7 Desk: v7's cards read ETHEREUM,
+    BITCOIN, RIPPLE, LITECOIN, USTEC. RIPPLE/LITECOIN unmapped at the
+    BRIDGE is what silently killed every v7 XRP and LTC order at MT5.
+    Unmapped here would be quieter and worse: v7's history would split
+    away from the BTC/ETH rows the rest of the platform records."""
+    from app.routers.webhooks import canonical_symbol
+
+    for raw, want in (("ETHEREUM", "ETH"), ("BITCOIN", "BTC"),
+                      ("RIPPLE", "XRP"), ("LITECOIN", "LTC"),
+                      ("USTEC", "US100"), ("GOLD", "GOLD"),
+                      ("SILVER", "SILVER"), ("EURUSD", "EURUSD")):
+        assert canonical_symbol(raw) == want, f"{raw} -> {canonical_symbol(raw)}"

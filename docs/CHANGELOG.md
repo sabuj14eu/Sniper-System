@@ -1,5 +1,31 @@
 # Changelog
 
+## 4.13 — v7 speaks in word names, and two of them were still unmapped
+
+Caught by reading the user's live V7 Desk screenshot. v7's cards read
+**ETHEREUM, BITCOIN, RIPPLE, LITECOIN, USTEC** — word names, not tickers.
+- RIPPLE and LITECOIN unmapped **at the bridge** is what the bot box's
+  probe had just found: MT5 received the literal string `RIPPLE` and
+  rejected it, so **every v7 XRP and LTC order had been dying at the last
+  hop, invisibly.** A bad alias looks exactly like a working symbol until
+  an order is attempted.
+- Those two were already aliased here (v4.12), and `USTEC` since v2.x —
+  but **ETHEREUM and BITCOIN were not.** The moment the v7 emitter is
+  switched on they would have opened fresh rows and split v7's history
+  away from the BTC and ETH the rest of the platform records. Quieter
+  than the bridge failure and worse: no rejection, just two truths.
+- Recorded in `docs/OPEN_ITEMS.md` from the broker probe: **LINKUSD does
+  not exist on this account** (dropped from staging), SOLUSD is whole-lots
+  only (`volume_min`/`volume_step` 1.0), ADAUSD has `volume_min` 100.0,
+  and SOLUSD's `digits` is still needed — our SOL=3 precision is an
+  assumption until it is confirmed.
+- The platform `/v7` page is **deliberately not built**: v7 does not post
+  here yet, so it would render empty, and the bot box already serves a
+  working V7 Desk. The handover doc stays; the entry condition is written
+  down.
+293 tests passing (1 new).
+
+
 ## 4.12 — Altcoin symbols land clean, and a v7 verdict cannot be filed as v18
 
 Platform half of the bot box's altcoin + v7-status delivery. No schema
