@@ -26,7 +26,13 @@ is where he actually works.
   `PLATFORM_URL` / `PLATFORM_SECRET` lines to set on the v7 box and
   points at `docs/INTEGRATION_V7.md`, and says outright that empty is the
   honest state, not an error.
-299 tests passing (6 new).
+- **Bug caught by the full suite, not by the page in isolation:** the
+  live-orders block read `t.entry` while the Trade column is
+  `entry_price`, so `/v7` threw a **500 the moment the user had an open
+  order on a v7 symbol** — precisely when the page matters most. Jinja
+  only raises on the branch it reaches, so the page looked perfect until
+  a broker order existed. Fixed, and pinned by a test that creates one.
+300 tests passing (7 new).
 
 
 ## 4.13 — v7 speaks in word names, and two of them were still unmapped

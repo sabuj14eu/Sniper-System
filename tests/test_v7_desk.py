@@ -136,6 +136,38 @@ def test_the_v7_page_computes_nothing_and_cannot_reach_the_bot():
         assert forbidden not in code, forbidden
 
 
+def test_the_page_survives_a_live_broker_order(user_client, client):
+    """Caught by the full suite: the template read `t.entry` and the Trade
+    column is `entry_price`, so /v7 threw a 500 the moment the user had an
+    open order on a v7 symbol — the exact moment the page matters most.
+    Jinja's undefined error only fires when the branch is reached, which
+    is why the page looked fine in isolation."""
+    from app.database import SessionLocal
+    from app.models.trading import DecisionEvent, Trade
+    from app.models.user import User
+
+    db = SessionLocal()
+    user = db.query(User).filter_by(phone="+10000000001").first()
+    db.query(Trade).filter_by(symbol="V7LIVE").delete()
+    db.query(DecisionEvent).filter_by(symbol="V7LIVE").delete()
+    db.add(DecisionEvent(system="v7", symbol="V7LIVE", direction="BUY",
+                         status="executed", reason="PASSED"))
+    db.add(Trade(user_id=user.id, symbol="V7LIVE", direction="BUY", lots=0.01,
+                 entry_price=100.0, sl=95.0, tp=110.0, status="open"))
+    db.commit()
+    db.close()
+
+    r = user_client.get("/v7")
+    assert r.status_code == 200
+    assert "broker truth" in r.text and "V7LIVE" in r.text
+
+    db = SessionLocal()
+    db.query(Trade).filter_by(symbol="V7LIVE").delete()
+    db.query(DecisionEvent).filter_by(symbol="V7LIVE").delete()
+    db.commit()
+    db.close()
+
+
 def test_the_page_is_in_the_sidebar(user_client):
     """The user asked three times and could not find it — the link being
     in the WORKSPACE group is part of the feature, not decoration."""

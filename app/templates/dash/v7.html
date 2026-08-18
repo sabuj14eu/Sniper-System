@@ -95,7 +95,10 @@ PLATFORM_SECRET=&lt;the platform's BB_BRAIN_WEBHOOK_SECRET&gt;</pre>
   <div class="border-t border-slate-800 mt-2 pt-2 text-xs">
     <div class="text-slate-500">📌 broker truth — {{ c.live_orders | length }} live order(s)</div>
     {% for t in c.live_orders %}
-    <div class="text-slate-400 font-mono">{{ t.direction }} {{ t.entry | px(c.symbol) }} · {{ t.status }}</div>
+    <div class="text-slate-400 font-mono">{{ t.direction }} {{ t.entry_price | px(c.symbol) }}
+      {% if t.sl %}· SL {{ t.sl | px(c.symbol) }}{% endif %}
+      {% if t.tp %}· TP {{ t.tp | px(c.symbol) }}{% endif %} · {{ t.status }}
+      {% if t.lots %}<span class="text-slate-600">{{ t.lots }} lots</span>{% endif %}</div>
     {% endfor %}
   </div>
   {% endif %}
