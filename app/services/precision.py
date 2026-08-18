@@ -20,6 +20,10 @@ SYMBOL_DECIMALS: dict[str, int] = {
     "USDJPY": 3, "EURJPY": 3, "GBPJPY": 3,
     "US100": 1, "US30": 1, "US500": 1, "GER40": 1,
     "BTC": 1, "ETH": 2,
+    # v4.12 altcoins — decimals mirror tick precision, and too FEW is a
+    # lie: XRP at 2dp would collapse 0.5412 and 0.5389 into "0.54".
+    "SOL": 3, "ADA": 5, "LINK": 3, "XRP": 5, "LTC": 2,
+    "DOGE": 6, "DOT": 3, "BNB": 2,
     "OIL": 2, "DXY": 2,
 }
 

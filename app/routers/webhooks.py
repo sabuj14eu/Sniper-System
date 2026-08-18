@@ -43,6 +43,16 @@ SYMBOL_ALIASES = {
     "UST30Y": "US30Y", "UST30YR": "US30Y", "USTBOND30Y": "US30Y",
     "VIX1!": "VIX", "VX1!": "VIX", "VIX.I": "VIX",
     "WTI": "OIL", "CL1!": "OIL", "USOIL.I": "OIL",
+    # v4.12 altcoins. The bot box reports XRP and LTC are already wired
+    # under the broker's WORD names — "RIPPLE", "LITECOIN" — which would
+    # arrive here unmapped and open a second, silent row per coin (the
+    # exact failure the v3.13 macro tickers had). SOL/ADA/LINK are staged
+    # bot-side; their aliases land now so nothing is unmapped on day one.
+    "RIPPLE": "XRP", "XRPUSD": "XRP", "RIPPLEUSD": "XRP",
+    "LITECOIN": "LTC", "LTCUSD": "LTC", "LITECOINUSD": "LTC",
+    "SOLANA": "SOL", "SOLUSD": "SOL", "SOLANAUSD": "SOL",
+    "CARDANO": "ADA", "ADAUSD": "ADA", "CARDANOUSD": "ADA",
+    "CHAINLINK": "LINK", "LINKUSD": "LINK", "CHAINLINKUSD": "LINK",
 }
 
 

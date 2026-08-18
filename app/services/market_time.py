@@ -26,7 +26,12 @@ WEEKEND_247 = {"BTC", "ETH"}  # kept for compatibility — use trades_weekend()
 # v4.3: crypto trades through the weekend whatever the broker calls it.
 # Prefix match so XRPUSD/BTCUSD/ETHUSD variants are covered; everything
 # else (FX, metals, indices, oil) closes Friday ~22:00 UTC.
-CRYPTO_247 = ("BTC", "ETH", "XRP", "SOL", "DOGE", "ADA", "LTC", "BNB", "DOT")
+CRYPTO_247 = ("BTC", "ETH", "XRP", "SOL", "DOGE", "ADA", "LTC", "BNB", "DOT",
+              # v4.12: LINK was missing and a test caught it — it would have
+              # been treated as a Fri-22:00-closed market, so a stalled LINK
+              # feed could never go STALE on a weekend (the exact v4.3 XRP
+              # bug). Any coin added bot-side must be added HERE too.
+              "LINK", "AVAX", "MATIC", "TRX", "XLM", "ATOM", "UNI")
 
 # Approximate global FX/CFD week (broker-dependent by a few minutes,
 # disclosed wherever shown): Friday 22:00 UTC -> Sunday 22:00 UTC.

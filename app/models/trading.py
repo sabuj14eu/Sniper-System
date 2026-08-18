@@ -88,6 +88,18 @@ class Signal(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, index=True)
 
     @property
+    def pine_system(self) -> str:
+        """v4.12: which Pine system a v7 verdict was passing judgement ON.
+
+        The bot box caught a real trap here: `normalize_system` collapses
+        anything containing "18" onto the v18 lane, so a v7 verdict that
+        labelled itself with the Pine system name ("BSv18ULTIMATE") would
+        have been filed as a v18 decision and quietly corrupted the
+        head-to-head. v7 now sends `system:"v7"` and carries the Pine name
+        separately. Read from the verbatim payload — no schema change."""
+        return str((self.raw_payload or {}).get("pine_system") or "")
+
+    @property
     def rr_in_grade(self) -> bool | None:
         """v4.9 (bot box): did THIS family's grade consult R:R at all?
 

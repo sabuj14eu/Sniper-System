@@ -1,5 +1,32 @@
 # Changelog
 
+## 4.12 — Altcoin symbols land clean, and a v7 verdict cannot be filed as v18
+
+Platform half of the bot box's altcoin + v7-status delivery. No schema
+change: both new fields ride the verbatim payload (Iron Rule 2).
+- **The bot box caught a real trap in our ingest.** `normalize_system`
+  collapses anything containing "18" onto the v18 lane, so a v7 verdict
+  labelled with the Pine system name it was judging ("BSv18ULTIMATE")
+  would have been filed as a **v18 decision** — silently corrupting the
+  head-to-head comparison. Their fix: `system:"v7"` on the wire, Pine's
+  name carried as `pine_system`. Ours: `Signal.pine_system` surfaces it,
+  and a test pins both the hazard and the fix.
+- **Altcoin aliases.** XRP and LTC are wired bot-side under the broker's
+  WORD names — `RIPPLE`, `LITECOIN` — which would have arrived unmapped
+  and opened a second silent row per coin (the v3.13 macro-ticker
+  failure). RIPPLE/LITECOIN/SOLANA/CARDANO/CHAINLINK and their `*USD`
+  forms now canonicalize; dated contract suffixes still strip first.
+- **Altcoin precision.** SOL 3, ADA 5, LINK 3, XRP 5, LTC 2, DOGE 6,
+  DOT 3, BNB 2. Too few decimals is a lie: XRP at 2dp shows 0.5412 and
+  0.5389 as the same price.
+- **BUG my own new test caught: LINK was missing from `CRYPTO_247`**, so
+  it would have been treated as a Friday-closed market and a stalled LINK
+  feed could never go STALE on a weekend — the exact v4.3 XRP bug, one
+  coin later. Added LINK/AVAX/MATIC/TRX/XLM/ATOM/UNI, with a comment that
+  any coin enabled bot-side must be added here too.
+292 tests passing (4 new).
+
+
 ## 4.11 — The exit gate said 100% while the analysis table read the wrong source
 
 Found by reading the user's live Trade Desk the hour Phase 1's gate was

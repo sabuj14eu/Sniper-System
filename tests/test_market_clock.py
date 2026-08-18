@@ -118,3 +118,61 @@ def test_weekend_briefs_cover_crypto_only():
     weekend_universe = [s for s in CORE_UNIVERSE if trades_weekend(s)]
     assert weekend_universe == ["BTC", "ETH"]        # today's core universe
     assert "GOLD" not in weekend_universe
+
+
+# --- v4.12: altcoin symbols and the v7 verdict trap ------------------------
+
+def test_broker_word_names_for_altcoins_map_to_canonical_symbols():
+    """The bot box wired XRP and LTC under the broker's WORD names —
+    RIPPLE, LITECOIN. Unmapped they would open a second silent row per
+    coin, exactly like the v3.13 macro tickers did."""
+    from app.routers.webhooks import canonical_symbol
+
+    for raw, want in (("RIPPLE", "XRP"), ("XRPUSD", "XRP"),
+                      ("LITECOIN", "LTC"), ("LTCUSD", "LTC"),
+                      ("SOLANA", "SOL"), ("SOLUSD", "SOL"),
+                      ("CARDANO", "ADA"), ("ADAUSD", "ADA"),
+                      ("CHAINLINK", "LINK"), ("LINKUSD", "LINK")):
+        assert canonical_symbol(raw) == want, raw
+    assert canonical_symbol("SOLUSD_U6") == "SOL"      # dated contract rolls
+
+
+def test_altcoin_precision_cannot_collapse_two_distinct_levels():
+    """Too many decimals is ugly; too few is a lie. XRP at 2dp would show
+    0.5412 and 0.5389 as the same price."""
+    from app.services.precision import px
+
+    assert px(0.5412, "XRP") != px(0.5389, "XRP")
+    assert px(182.4567, "SOL") == "182.457"
+    # each altcoin resolves to a real decimal count, not the magnitude
+    # fallback — an unlisted symbol is a guess, and a guess on a price is
+    # how two tradable levels become one string
+    from app.services.precision import SYMBOL_DECIMALS
+
+    for sym in ("SOL", "ADA", "LINK", "XRP", "LTC", "DOGE"):
+        assert sym in SYMBOL_DECIMALS, sym
+
+
+def test_altcoins_are_treated_as_open_all_weekend():
+    from app.services.market_time import market_status, trades_weekend
+
+    for sym in ("SOL", "ADA", "LINK", "XRP", "LTC"):
+        assert trades_weekend(sym), sym
+        assert market_status(sym, _t("sat", 12))["open"] is True
+
+
+def test_a_v7_verdict_on_a_pine_signal_never_lands_in_the_v18_lane():
+    """THE trap the bot box caught: `normalize_system` collapses anything
+    containing "18" onto v18, so a v7 verdict labelled with the Pine
+    system name would have been filed as a v18 decision and corrupted the
+    head-to-head. v7 sends system="v7" and carries the Pine name apart."""
+    from app.models.trading import Signal
+    from app.routers.webhooks import normalize_system
+
+    assert normalize_system("BSv18ULTIMATE") == "v18"      # the hazard
+    assert normalize_system("v7") == "v7"                  # the fix
+    assert normalize_system("BSv7") == "v7"
+
+    sig = Signal(raw_payload={"pine_system": "BSv18ULTIMATE"}, system="v7")
+    assert sig.system == "v7" and sig.pine_system == "BSv18ULTIMATE"
+    assert Signal(raw_payload={}).pine_system == ""        # unstated, not guessed

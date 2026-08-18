@@ -48,6 +48,16 @@ catch a genuine Pine duplicate.
   `FALLBACK_ID` groups should fall toward zero. That column is the
   acceptance test — no new instrumentation needed.
 
+## Pine provenance (recorded 2026-08-17, from the bot box's audit)
+
+**PINE-1 — two stale copies of the indicator exist.** `pinev18.6` is an
+EMPTY repo, and the Pine copy inside `brother-brain-v2` is a stale v18.7
+snapshot. The real **v18.12** lives in this repo at `pine/`. Anyone
+reading either of the other two will draw conclusions about code that is
+not running. The only proof of what is ACTUALLY live is the `pine_ver`
+field on the brain journal — grep that, never a repo file. Deleting or
+clearly marking the two stale copies is a bot-box housekeeping task.
+
 ## How to close an item here
 
 Delete it only when it is *done and verified*, and say where the proof is
