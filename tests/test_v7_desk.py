@@ -1,0 +1,143 @@
+"""v4.14 — the v7 Desk: a mirror, and nothing but a mirror.
+
+The user asked for this page three times. Its whole value is that it
+shows what v7 SAID, so these tests pin the mirror property: the platform
+computes nothing, absent means UNKNOWN, silence is nameable, and the
+page can never reach the bot.
+"""
+H = {"X-Brain-Secret": "test-brain-secret"}
+
+
+def _clear(db):
+    from app.models.trading import BrainArtifact, DecisionEvent
+
+    db.query(BrainArtifact).filter(BrainArtifact.kind.in_(
+        ("v7_status", "v7_state"))).delete(synchronize_session=False)
+    db.query(DecisionEvent).filter_by(system="v7").delete(synchronize_session=False)
+    db.commit()
+
+
+def test_no_v7_feed_says_so_and_explains_how_to_switch_it_on(user_client):
+    """An empty page must TEACH, not just be blank: v7 does not post here
+    until PLATFORM_URL/PLATFORM_SECRET are set on the bot box, and the
+    page says exactly that instead of looking broken.
+
+    (Asserted against the template, because the shared test database
+    already carries v7 rows from other modules — the empty branch cannot
+    be produced there without deleting another test's fixtures.)"""
+    from pathlib import Path
+
+    tpl = Path("app/templates/dash/v7.html").read_text()
+    assert "{% if not v.symbols %}" in tpl               # the branch exists
+    assert "The v7 feed is not switched on yet" in tpl
+    assert "PLATFORM_SECRET" in tpl and "INTEGRATION_V7.md" in tpl
+    assert "honest state, not an error" in tpl
+    assert user_client.get("/v7").status_code == 200
+
+
+def test_a_missing_heartbeat_is_unknown_never_healthy():
+    from app.database import SessionLocal
+    from app.services.v7_view import status
+
+    db = SessionLocal()
+    _clear(db)
+    st = status(db)
+    assert st["state"] == "UNKNOWN"
+    assert st["equity"] is None and st["open_slots"] is None
+    assert "not the same as healthy" in st["note"]
+    db.close()
+
+
+def test_the_heartbeat_names_live_paused_stale_and_down(client):
+    from datetime import timedelta
+
+    from app.database import SessionLocal
+    from app.models.trading import BrainArtifact
+    from app.models.user import utcnow
+    from app.services.v7_view import DOWN_AFTER_S, STALE_AFTER_S, status
+
+    db = SessionLocal()
+    _clear(db)
+
+    def post(**p):
+        client.post("/webhooks/brain/artifact", headers=H,
+                    json={"kind": "v7_status", "generated_at": utcnow().isoformat(), **p})
+
+    post(equity=1000.0, open_slots="1/4", bridge="OK")
+    st = status(db)
+    assert st["state"] == "LIVE" and st["equity"] == 1000.0 and st["bridge"] == "OK"
+
+    _clear(db)
+    post(paused="ai_budget", equity=1000.0)
+    st = status(db)
+    assert st["state"] == "PAUSED" and st["paused"] == "ai_budget"
+    assert "not looking" in st["note"]          # the distinction that matters
+
+    row = (db.query(BrainArtifact).filter_by(kind="v7_status")
+           .order_by(BrainArtifact.created_at.desc()).first())
+    row.generated_at = utcnow() - timedelta(seconds=STALE_AFTER_S + 30)
+    db.commit()
+    assert status(db)["state"] == "STALE"       # a pause does not outrank staleness
+    row.generated_at = utcnow() - timedelta(seconds=DOWN_AFTER_S + 30)
+    db.commit()
+    assert status(db)["state"] == "DOWN"
+    _clear(db)
+    db.close()
+
+
+def test_the_page_shows_v7s_verdict_and_the_gate_that_stopped_it(user_client, client):
+    from app.database import SessionLocal
+    from app.services.v7_view import desk, gate_distribution
+
+    db = SessionLocal()
+    _clear(db)
+    db.close()
+    for body in (
+        {"system": "v7", "symbol": "ETHEREUM", "direction": "SELL",
+         "status": "rejected", "reason": "GATE-RR R:R 0.82 below minimum 1.0"},
+        {"system": "v7", "symbol": "GOLD", "direction": "BUY",
+         "status": "blocked", "reason": "GATE-SLOT metals slot held"},
+        {"system": "v7", "symbol": "SILVER", "direction": "BUY",
+         "status": "executed", "reason": "PASSED"},
+    ):
+        assert client.post("/webhooks/brain/decision", headers=H,
+                           json=body).status_code == 200
+
+    db = SessionLocal()
+    d = desk(db)
+    # ETHEREUM must have canonicalized to ETH on ingest (v4.13)
+    assert "ETH" in d["symbols"] and "ETHEREUM" not in d["symbols"]
+    stance = {c["symbol"]: c["stance"] for c in d["cards"]}
+    assert stance["SILVER"] == "TRADE" and stance["ETH"] == "NO TRADE"
+    gates = {g["gate"] for g in gate_distribution(db)}
+    assert any("GATE-RR" in g for g in gates)
+    assert not any("PASSED" in g for g in gates)     # a pass is not a gate
+    db.close()
+
+    page = user_client.get("/v7").text
+    assert "GATE-RR" in page and "Why v7 did NOT trade" in page
+    # counts only: the page must not imply a frequent gate is a wrong one
+    assert "A frequent gate is not thereby a wrong" in page
+
+
+def test_the_v7_page_computes_nothing_and_cannot_reach_the_bot():
+    """The mirror property, checked as source: no engine call, no order
+    path. If a future session wants v7 levels recomputed, it has to break
+    this test on purpose."""
+    from pathlib import Path
+
+    src = Path("app/services/v7_view.py").read_text()
+    code = "".join("\n".join(
+        ln for ln in src.splitlines() if not ln.strip().startswith("#")
+    ).split('"""')[::2])
+    for forbidden in ("tf_candidate", "autonomous_candidate", "build_plan",
+                      "scenarios_for", "place_order", "dispatch", "requests.",
+                      "httpx"):
+        assert forbidden not in code, forbidden
+
+
+def test_the_page_is_in_the_sidebar(user_client):
+    """The user asked three times and could not find it — the link being
+    in the WORKSPACE group is part of the feature, not decoration."""
+    body = user_client.get("/desk").text
+    assert 'href="/v7"' in body and "v7 Desk" in body

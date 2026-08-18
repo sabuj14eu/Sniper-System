@@ -1,0 +1,127 @@
+{% extends "dash/_base.html" %}
+{% block content %}
+{# 🤖 v7 DESK (v4.14) — READ-ONLY mirror of what v7 itself decided. The
+   platform computes nothing here; absent fields render UNKNOWN and
+   nothing on this page can reach the bot. #}
+<h1 class="text-2xl font-bold text-white mb-1">🤖 v7 Desk — what the bot itself decided</h1>
+<p class="text-sm text-slate-500 mb-4">Every value below was <b>emitted by v7</b>: its stance per market, the
+  <b>gate that stopped each signal</b>, and the broker's own live orders. The platform re-derives nothing — a
+  field v7 did not send reads <b>UNKNOWN</b>, never a substitute. This is <b>not</b> the Trade Desk: those four
+  lanes are the platform's own engines, measured <i>against</i> v7, and the two are never blended. Nothing here
+  executes, and nothing is sent back to the bot.</p>
+
+{% set st = v.status %}
+<div class="rounded-xl p-3 mb-4 text-sm border
+  {{ 'bg-emerald-500/10 border-emerald-600/40' if st.state == 'LIVE'
+     else 'bg-rose-500/10 border-rose-600/40' if st.state in ('KILLED','DOWN')
+     else 'bg-amber-500/10 border-amber-600/40' }}">
+  <b class="{{ 'text-emerald-300' if st.state == 'LIVE'
+               else 'text-rose-300' if st.state in ('KILLED','DOWN') else 'text-amber-300' }}">
+    🤖 v7 {{ st.state }}</b>
+  {% if st.paused %}<span class="text-rose-300">— paused: {{ st.paused }}</span>{% endif %}
+  {% if st.kill %}<span class="text-rose-300">— kill switch: {{ st.kill }}</span>{% endif %}
+  <span class="text-slate-400">{{ st.note }}</span>
+  <div class="text-xs text-slate-500 mt-1">
+    {% if st.age_s is not none %}heartbeat {{ st.age_s }}s ago (cadence {{ v.heartbeat_s }}s) · {% endif %}
+    equity <b class="font-mono">{{ st.equity if st.equity is not none else 'UNKNOWN' }}</b> ·
+    open slots <b class="font-mono">{{ st.open_slots if st.open_slots is not none else 'UNKNOWN' }}</b> ·
+    bridge <b>{{ st.bridge if st.bridge is not none else 'UNKNOWN' }}</b>
+    {% if st.record %}· record <b class="font-mono">{{ st.record }}</b>{% endif %}
+    {% if st.day_pnl is not none %}· day PnL <b class="font-mono">{{ st.day_pnl }}</b>{% endif %}
+    {% if st.week_pnl is not none %}· week PnL <b class="font-mono">{{ st.week_pnl }}</b>{% endif %}
+  </div>
+</div>
+
+{% if not v.symbols %}
+<div class="bg-slate-900 border border-dashed border-slate-700 rounded-xl p-6 text-sm mb-4">
+  <b class="text-amber-300">The v7 feed is not switched on yet</b>
+  <p class="text-slate-500 mt-1">v7 has not posted a single decision to this platform, so this page shows
+    nothing rather than guessing. That is the honest state, not an error.</p>
+  <p class="text-slate-400 mt-2">To fill it, set these two on the <b>v7 box</b> and restart
+    <span class="font-mono">sniper-bot.service</span>:</p>
+  <pre class="text-xs text-slate-300 bg-slate-950 border border-slate-800 rounded p-2 mt-1">PLATFORM_URL=https://app.signalmesh.dev
+PLATFORM_SECRET=&lt;the platform's BB_BRAIN_WEBHOOK_SECRET&gt;</pre>
+  <p class="text-[11px] text-slate-600 mt-2">The contract v7 posts to is documented in
+    <span class="font-mono">docs/INTEGRATION_V7.md</span>. Until then the bot box's own V7 Desk is the live view.</p>
+</div>
+{% else %}
+
+<h3 class="font-semibold text-white mb-2">Per-symbol stance — v7's last verdict per market</h3>
+<div class="grid md:grid-cols-2 gap-4 mb-6">
+{% for c in v.cards %}
+<div class="bg-slate-900 border border-slate-800 rounded-xl p-4">
+  <div class="flex items-center justify-between mb-1">
+    <b class="text-white text-lg">{{ c.symbol }}
+      <span class="text-[10px] align-middle rounded px-1.5 py-0.5
+        {{ 'bg-emerald-900/60 text-emerald-300' if c.market.open else 'bg-amber-900/60 text-amber-300' }}">
+        {{ 'OPEN · ' + c.market.kind if c.market.open else 'CLOSED' }}</span></b>
+    <span class="font-semibold text-xs
+      {{ 'text-emerald-400' if c.stance == 'TRADE' else 'text-amber-400' if c.stance == 'NO TRADE' else 'text-slate-500' }}">
+      {{ c.stance }}</span>
+  </div>
+
+  {% if c.note %}<div class="text-xs text-slate-500">{{ c.note }}</div>{% endif %}
+
+  {% if c.last_event %}
+  <div class="text-xs text-slate-400">last verdict <b class="text-slate-200">{{ c.last_event.status }}</b>
+    {% if c.last_event.direction %}· {{ c.last_event.direction }}{% endif %}
+    <span class="text-slate-600">· {{ c.last_age_min }}m ago
+      {% if c.last_event.session %}· {{ c.last_event.session }}{% endif %}
+      {% if c.last_event.regime %}· {{ c.last_event.regime }}{% endif %}</span></div>
+  {% if c.last_event.reason %}
+  <div class="text-xs text-amber-500/90 mt-1">✗ {{ c.last_event.reason }}</div>{% endif %}
+  {% if c.last_event.gates %}
+  <div class="text-[11px] text-slate-600 mt-1">gates:
+    {% for k, val in c.last_event.gates.items() %}<span class="font-mono">{{ k }}={{ val }}</span>{{ ' · ' if not loop.last }}{% endfor %}</div>
+  {% endif %}
+  {% endif %}
+
+  {% if c.signal %}
+  <div class="border-t border-slate-800 mt-2 pt-2">
+    <div class="text-xs text-slate-500">v7's last levels
+      <span class="text-slate-600">(as v7 sent them — not recomputed here)</span></div>
+    <div class="font-mono text-xs text-slate-300">
+      E {{ c.signal.entry | px(c.symbol) if c.signal.entry else 'UNKNOWN' }} ·
+      SL {{ c.signal.sl | px(c.symbol) if c.signal.sl else 'UNKNOWN' }} ·
+      TP {{ c.signal.tp1 | px(c.symbol) if c.signal.tp1 else 'UNKNOWN' }}
+      {% if c.signal.rr %}· R:R 1:{{ c.signal.rr }}{% endif %}</div>
+    {% if c.pine_system %}
+    <div class="text-[11px] text-slate-600">verdict on a <b>{{ c.pine_system }}</b> signal — filed under v7,
+      never counted as a {{ c.pine_system }} decision</div>{% endif %}
+  </div>
+  {% endif %}
+
+  {% if c.live_orders %}
+  <div class="border-t border-slate-800 mt-2 pt-2 text-xs">
+    <div class="text-slate-500">📌 broker truth — {{ c.live_orders | length }} live order(s)</div>
+    {% for t in c.live_orders %}
+    <div class="text-slate-400 font-mono">{{ t.direction }} {{ t.entry | px(c.symbol) }} · {{ t.status }}</div>
+    {% endfor %}
+  </div>
+  {% endif %}
+
+  <div class="text-[10px] text-slate-600 mt-2">{{ c.n_events }} verdict(s) in {{ v.lookback_h }}h</div>
+</div>
+{% endfor %}
+</div>
+
+<div class="bg-slate-900 border border-slate-800 rounded-xl p-4 mb-4">
+  <h3 class="font-semibold text-white mb-1">🚧 Why v7 did NOT trade — last {{ v.lookback_h }}h</h3>
+  <p class="text-xs text-slate-500 mb-2">v7's own gate reasons, counted. A frequent gate is not thereby a wrong
+    gate — this says what stopped trades, never whether stopping them was right. That needs outcomes, and
+    outcomes live on the <a href="/three-lane" class="text-brand">evidence pages</a>.</p>
+  <table class="data w-full text-xs">
+    <tr><th>Gate / reason (v7's own words)</th><th>Count</th><th>Markets</th></tr>
+    {% for g in v.gates %}
+    <tr><td class="text-slate-300">{{ g.gate }}</td><td class="font-mono">{{ g.n }}</td>
+      <td class="text-slate-500">{{ g.symbols }}</td></tr>
+    {% else %}
+    <tr><td colspan="3" class="text-slate-500 py-3">No blocked decisions recorded in this window.</td></tr>
+    {% endfor %}
+  </table>
+</div>
+{% endif %}
+
+<div class="text-[11px] text-slate-600">{{ v.note }} Iron Rule 1: the platform never executes.
+  Iron Rule 5: a missing heartbeat is UNKNOWN, never healthy.</div>
+{% endblock %}

@@ -832,6 +832,22 @@ def trade_desk(request: Request, symbol: str = "", brief_error: str = "",
     })
 
 
+@router.get("/v7")
+def v7_desk(request: Request, db: Session = Depends(get_db),
+            user: User = Depends(current_user)):
+    """🤖 v7 Desk (v4.14) — a read-only mirror of v7's OWN verdicts, gates
+    and heartbeat. The platform computes nothing here: a field v7 did not
+    send renders UNKNOWN, and no code path on this page can reach the bot
+    (Iron Rule 1). Deliberately NOT blended with the Trade Desk lanes —
+    those are our engines competing against v7 in a measured experiment."""
+    from app.services.v7_view import desk as v7_view_desk
+
+    return templates.TemplateResponse(request, "dash/v7.html", {
+        "user": user, "active": "v7_desk", "now": utcnow(),
+        "v": v7_view_desk(db, user_id=user.id),
+    })
+
+
 @router.post("/desk/brief")
 def desk_brief_refresh(symbol: str = Form(""), db: Session = Depends(get_db),
                        user: User = Depends(current_user)):

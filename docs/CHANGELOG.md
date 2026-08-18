@@ -1,5 +1,34 @@
 # Changelog
 
+## 4.14 — 🤖 v7 Desk on the platform (the page the user asked for three times)
+
+I twice argued this page should wait — the feed is not switched on, the
+bot box already serves one, it would render empty. The user asked a third
+time. He was right and I was wrong: an empty page that **names the two
+env vars needed to fill it** is more useful than no page, and the sidebar
+is where he actually works.
+- **`/v7` — a read-only mirror of what v7 itself decided.** Per-market
+  stance with the gate that stopped each signal, v7's own levels as sent,
+  the broker's live orders for that symbol, and the "why v7 did NOT
+  trade" gate distribution over 48h.
+- **The platform computes nothing here.** A field v7 did not send renders
+  **UNKNOWN** — never a substitute. A test greps the service for engine
+  calls (`tf_candidate`, `autonomous_candidate`, `build_plan`,
+  `scenarios_for`) and order paths; recomputing a v7 level would have to
+  break it deliberately. Deliberately NOT blended with the Trade Desk
+  lanes: those are our engines competing *against* v7 in a measured
+  experiment, and mixing them destroys the comparison.
+- **Silence is nameable** (Iron Rule 5 across the boundary): the
+  heartbeat resolves LIVE / PAUSED / KILLED / STALE (5 missed beats) /
+  DOWN (30 min) / UNKNOWN, and a pause never outranks staleness. "v7 is
+  paused" and "v7 is quiet" and "v7 is gone" are three different facts.
+- **Empty state teaches**: with no feed the page prints the exact
+  `PLATFORM_URL` / `PLATFORM_SECRET` lines to set on the v7 box and
+  points at `docs/INTEGRATION_V7.md`, and says outright that empty is the
+  honest state, not an error.
+299 tests passing (6 new).
+
+
 ## 4.13 — v7 speaks in word names, and two of them were still unmapped
 
 Caught by reading the user's live V7 Desk screenshot. v7's cards read
