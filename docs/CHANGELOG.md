@@ -1,5 +1,32 @@
 # Changelog
 
+## 4.15 — the heartbeat was arriving all along; the card was reading the wrong name
+
+The bot box's live emitter went on the wire tonight and the platform log
+filled with `POST /webhooks/brain/artifact → 200 OK` — while `/v7` kept
+saying "v7 has not posted a heartbeat". Both were true: v7 posts
+`kind: "v7_heartbeat"`, and `status()` only read the two kind names v4.14
+guessed before the bot-side contract existed. Written from the bot lane
+(with the user's explicit request to fix the page platform-side), against
+v7's actual emitter source, so the names are read, not guessed.
+- **`STATUS_KINDS` now leads with `v7_heartbeat`**; the old guessed names
+  stay accepted so nothing already stored goes dark.
+- **v7's real field names resolve**: `balance` fills the equity slot when
+  `equity` is absent, `bridge_ok` renders OK/DOWN (False must not read
+  UNKNOWN), `hard_stopped` is v7's kill switch and outranks PAUSED,
+  `total_wins`/`total_losses` compose the record, and the `open_slots`
+  per-slot dict is summarized ("1/4 — metals: SILVER BUY #42") instead of
+  dumping raw JSON. Renaming and summarizing only — nothing derived.
+- **Cadence corrected**: the bot writes locally every 60s but throttles
+  the push to one artifact per ~5 min, so LIVE/STALE/DOWN now key off a
+  300s beat (STALE at 2 missed, DOWN at 30 min). With the old 60s
+  assumption the card would have flapped STALE on a healthy feed.
+- **The literal `NONE` market card is gone**: placeholder symbols
+  (`NONE`, `UNKNOWN`, empty) are not markets and no longer mint cards.
+302 tests passing (2 new — one pins the wire contract from the bot side's
+actual emitter, one pins the no-placeholder-cards rule).
+
+
 ## 4.14 — 🤖 v7 Desk on the platform (the page the user asked for three times)
 
 I twice argued this page should wait — the feed is not switched on, the

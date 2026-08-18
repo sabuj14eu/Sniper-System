@@ -12,7 +12,7 @@ def _clear(db):
     from app.models.trading import BrainArtifact, DecisionEvent
 
     db.query(BrainArtifact).filter(BrainArtifact.kind.in_(
-        ("v7_status", "v7_state"))).delete(synchronize_session=False)
+        ("v7_heartbeat", "v7_status", "v7_state"))).delete(synchronize_session=False)
     db.query(DecisionEvent).filter_by(system="v7").delete(synchronize_session=False)
     db.commit()
 
@@ -82,6 +82,63 @@ def test_the_heartbeat_names_live_paused_stale_and_down(client):
     db.commit()
     assert status(db)["state"] == "DOWN"
     _clear(db)
+    db.close()
+
+
+def test_the_live_emitters_heartbeat_kind_and_field_names_resolve(client):
+    """v7's real emitter (core/v7_status.py on the bot box) posts
+    kind="v7_heartbeat" with hard_stopped / bridge_ok / balance /
+    total_wins / open_slots-as-dict. The card must read THOSE names —
+    this pins the wire contract from the bot side, not our guess."""
+    from app.database import SessionLocal
+    from app.models.user import utcnow
+    from app.services.v7_view import status
+
+    db = SessionLocal()
+    _clear(db)
+    client.post("/webhooks/brain/artifact", headers=H, json={
+        "kind": "v7_heartbeat", "generated_at": utcnow().isoformat(),
+        "system": "v7", "paused": False, "hard_stopped": False,
+        "consecutive_losses": 1, "total_trades": 170,
+        "total_wins": 81, "total_losses": 89,
+        "day_pnl": 12.1, "week_pnl": -3.4, "balance": 6698.2,
+        "bridge_ok": True,
+        "open_slots": {"metals": {"symbol": "SILVER", "ticket": 42,
+                                  "side": "BUY", "mae": 0.2, "mfe": 0.5},
+                       "crypto": None, "forex": None, "other": None}})
+    st = status(db)
+    assert st["state"] == "LIVE"
+    assert st["equity"] == 6698.2          # balance is v7's word for it
+    assert st["bridge"] == "OK"            # bridge_ok=True, displayed
+    assert st["record"] == "W81 / L89"     # composed from v7's own counters
+    assert "1/4" in st["open_slots"] and "SILVER" in st["open_slots"]
+    assert st["kill"] is None              # hard_stopped=False is not a kill
+
+    # hard_stopped=True is v7's kill switch and must outrank PAUSED
+    _clear(db)
+    client.post("/webhooks/brain/artifact", headers=H, json={
+        "kind": "v7_heartbeat", "generated_at": utcnow().isoformat(),
+        "hard_stopped": True, "bridge_ok": False})
+    st = status(db)
+    assert st["state"] == "KILLED" and st["kill"] == "hard_stopped"
+    assert st["bridge"] == "DOWN"          # False must not render UNKNOWN
+    _clear(db)
+    db.close()
+
+
+def test_a_row_without_a_symbol_is_not_a_market(client):
+    """A stray record with symbol 'NONE' once produced a literal NONE card
+    on the page. Placeholder symbols are not markets."""
+    from app.database import SessionLocal
+    from app.models.trading import DecisionEvent
+    from app.services.v7_view import symbols
+
+    db = SessionLocal()
+    db.add(DecisionEvent(system="v7", symbol="NONE", status="rejected"))
+    db.commit()
+    assert "NONE" not in symbols(db)
+    db.query(DecisionEvent).filter_by(system="v7", symbol="NONE").delete()
+    db.commit()
     db.close()
 
 

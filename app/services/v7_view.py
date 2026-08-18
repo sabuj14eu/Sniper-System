@@ -27,11 +27,15 @@ from app.models.trading import BrainArtifact, DecisionEvent, Signal, Trade
 from app.models.user import utcnow
 from app.services.market_time import aware, market_status
 
-HEARTBEAT_EVERY_S = 60                   # v7's monitor loop cadence
-STALE_AFTER_S = HEARTBEAT_EVERY_S * 5    # five missed beats, then STALE
-DOWN_AFTER_S = HEARTBEAT_EVERY_S * 30    # half an hour of silence: DOWN
+HEARTBEAT_EVERY_S = 300                  # v7 writes locally every 60s, but the
+                                         # PUSH is throttled bot-side to one
+                                         # artifact per ~5 min (v7 core/v7_status.py)
+STALE_AFTER_S = HEARTBEAT_EVERY_S * 2    # two missed beats, then STALE
+DOWN_AFTER_S = HEARTBEAT_EVERY_S * 6     # half an hour of silence: DOWN
 LOOKBACK_H = 48
-STATUS_KINDS = ("v7_status", "v7_state")
+# v7's live emitter posts kind="v7_heartbeat"; the older guessed names stay
+# accepted so nothing already stored goes dark (append-only, both directions).
+STATUS_KINDS = ("v7_heartbeat", "v7_status", "v7_state")
 
 
 def status(db: Session) -> dict:
@@ -50,14 +54,31 @@ def status(db: Session) -> dict:
     ts = aware(row.generated_at or row.created_at)
     age = int((utcnow() - ts).total_seconds())
     paused = p.get("paused") or p.get("pause_reason") or None
-    kill = p.get("kill") or p.get("kill_switch") or None
+    # v7's live field names (core/v7_status.py): hard_stopped, bridge_ok,
+    # balance, total_wins/total_losses, open_slots as a per-slot dict. These
+    # mappings only rename/summarize what v7 itself sent — nothing is derived.
+    kill = (p.get("kill") or p.get("kill_switch")
+            or ("hard_stopped" if p.get("hard_stopped") else None))
+    equity = p.get("equity") if p.get("equity") is not None else p.get("balance")
+    bridge = p.get("bridge") or p.get("bridge_health")
+    if bridge is None and p.get("bridge_ok") is not None:
+        bridge = "OK" if p.get("bridge_ok") else "DOWN"
+    record = p.get("record")
+    if record is None and (p.get("total_wins") is not None
+                           or p.get("total_losses") is not None):
+        record = f"W{p.get('total_wins', '?')} / L{p.get('total_losses', '?')}"
+    slots = p.get("open_slots")
+    if isinstance(slots, dict):
+        held = [f"{name}: {t.get('symbol')} {t.get('side') or ''} #{t.get('ticket')}"
+                for name, t in slots.items() if isinstance(t, dict)]
+        slots = f"{len(held)}/{len(slots)}" + (" — " + " · ".join(held) if held else "")
     state = ("DOWN" if age > DOWN_AFTER_S else "STALE" if age > STALE_AFTER_S
              else "KILLED" if kill else "PAUSED" if paused else "LIVE")
     return {**blank, "payload": p, "at": ts, "age_s": age, "state": state,
-            "paused": paused, "kill": kill, "equity": p.get("equity"),
-            "open_slots": p.get("open_slots"),
-            "bridge": p.get("bridge") or p.get("bridge_health"),
-            "record": p.get("record"), "day_pnl": p.get("day_pnl"),
+            "paused": paused, "kill": kill, "equity": equity,
+            "open_slots": slots,
+            "bridge": bridge,
+            "record": record, "day_pnl": p.get("day_pnl"),
             "week_pnl": p.get("week_pnl"),
             "note": (f"last heartbeat {age}s ago (cadence {HEARTBEAT_EVERY_S}s) "
                      f"— treated as stale, not as running" if age > STALE_AFTER_S
@@ -80,7 +101,10 @@ def symbols(db: Session) -> list[str]:
     coverage the bot has not demonstrated."""
     a = db.query(DecisionEvent.symbol).filter(DecisionEvent.system == "v7").distinct().all()
     b = db.query(Signal.symbol).filter(Signal.system == "v7").distinct().all()
-    return sorted({r[0] for r in a} | {r[0] for r in b})
+    # A row without a real symbol is not a market — drop the placeholder
+    # strings that once produced a literal "NONE" card on the page.
+    junk = {None, "", "NONE", "None", "UNKNOWN"}
+    return sorted(({r[0] for r in a} | {r[0] for r in b}) - junk)
 
 
 def gate_distribution(db: Session) -> list[dict]:
