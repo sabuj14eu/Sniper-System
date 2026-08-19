@@ -1,5 +1,44 @@
 # Changelog
 
+## 4.23 — 🔑 The bridge key provisions itself; nobody types it
+
+User decision, and the right one: *"take key from system automatic. if i
+put then always mistake."* A 48-character secret retyped into a production
+`.env` fails as a plain 401 that looks exactly like a network fault — and
+the person debugging it is the person who mistyped it.
+
+- **`POST /webhooks/brain/bridge-config`** — the bot box provisions
+  `{"url", "key", "note"}` over the channel it already uses for candles
+  and signals, authenticated with the same `X-Brain-Secret`. Idempotent,
+  so it can run on every bot-box deploy without thinking about it.
+- Stored **encrypted at rest** (`security.encrypt_secret`, the same
+  envelope as MT5 credentials — a test asserts a plaintext canary is not
+  in the stored row). Resolution order is **provisioned → env → none**, so
+  the running deploy cannot break and a machine can still be brought up
+  without the bot box.
+- **The key is never shown, returned, logged or rendered.** What both
+  sides see is the **fingerprint** — first 8 hex of SHA-256, not
+  reversible — which is exactly what answers "are we holding the same
+  secret?" when a 401 appears. `/live-bridge` shows the fingerprint, the
+  source (bot box / `.env`) and when it was provisioned.
+- An **undecryptable** stored key (secret rotated with no
+  `BB_OLD_SECRET_KEYS`) degrades to "no key" → UNAUTHORIZED, not a 500 on
+  every chart request.
+
+**A guard was narrowed, deliberately, and it is worth saying so.** The
+chart router now holds a database session (it reads one config row), so
+the "no database on the live path" rule could no longer apply to it
+unchanged. Rather than delete the rule, it was split: the whole path still
+may not **write** or touch the trading models, and
+`app/services/bridge.py` — the module that actually fetches candles — is
+held to the stricter original rule of no database surface at all,
+asserted by its own test. Credentials are now **injected** into
+`fetch_chart_candles`, which is what makes that possible. The weaker rule
+on the router is only safe because of the stronger one on the fetcher.
+345 tests passing (6 new). No migration — the two settings rows are
+created on first provision.
+
+
 ## 4.22 — A rejected bridge key is a state, not a mystery
 
 The bot box issued the key and narrowed the scope it guards: `live=1`

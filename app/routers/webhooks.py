@@ -381,6 +381,38 @@ async def brain_artifact(request: Request, db: Session = Depends(get_db),
     return {"ok": True, "kind": kind}
 
 
+@router.post("/brain/bridge-config")
+async def brain_bridge_config(request: Request, db: Session = Depends(get_db),
+                              x_brain_secret: str | None = Header(None)):
+    """v4.23 — the bot box provisions the live-chart bridge credentials.
+
+    USER DECISION: "take key from system automatic. if i put then always
+    mistake." A 48-character secret retyped into a production `.env` fails
+    as a plain 401 that looks exactly like a network fault. So it travels
+    the channel that already exists and is already authenticated, and no
+    human types it.
+
+    Body: `{"url": "http://host:5001", "key": "...", "note": "..."}`.
+    The key is stored ENCRYPTED and is never returned, rendered or logged
+    — the reply carries only its FINGERPRINT (first 8 hex of SHA-256), so
+    both sides can confirm they hold the same secret without printing it.
+    Idempotent: safe to re-post on every bot-box deploy.
+
+    Iron Rule 1 is untouched: this configures a READ path. There is no
+    field here that can cause an order.
+    """
+    _check_secret(x_brain_secret)
+    payload = await request.json()
+    if not isinstance(payload, dict):
+        raise HTTPException(400, "expected a JSON object")
+    from app.services.bridge_config import provision
+
+    out = provision(db, str(payload.get("url") or ""),
+                    str(payload.get("key") or ""),
+                    str(payload.get("note") or ""))
+    return {"ok": True, **out}
+
+
 def repair_signal_statuses(db: Session) -> int:
     """v4.18 repair, idempotent (v2.4.1 backfill precedent). The 202
     backfilled v7 journal trades arrived as status="closed" before that

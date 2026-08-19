@@ -51,8 +51,6 @@ import re
 import time
 from datetime import datetime, timezone
 
-from app.config import get_settings
-
 log = logging.getLogger("brotherbot.bridge")
 
 # The bridge's own vocabulary (its spec, rev 2). Anything else is refused
@@ -81,19 +79,10 @@ class BridgeError(RuntimeError):
     dead bridge is not this — that is a STATE, reported as data."""
 
 
-def configured() -> bool:
-    return bool((get_settings().bridge_url or "").strip())
-
-
-def _base() -> str:
-    return (get_settings().bridge_url or "").strip().rstrip("/")
-
-
-def _scrub(text: str) -> str:
-    """Never let the configured URL (which may carry credentials) or the
-    key reach a page or a log line."""
+def _scrub(text: str, key: str = "") -> str:
+    """Never let the key reach a page or a log line, whatever library put
+    it into an exception string."""
     out = str(text)
-    key = (get_settings().bridge_key or "").strip()
     if key:
         out = out.replace(key, "***")
     return out[:300]
@@ -136,8 +125,14 @@ def validate(symbol: str, tf: str, n: int) -> tuple[str, str, int]:
     return sym, tf, max(1, min(MAX_N, n))
 
 
-def fetch_chart_candles(symbol: str, tf: str = "1", n: int = DEFAULT_N) -> dict:
+def fetch_chart_candles(symbol: str, tf: str = "1", n: int = DEFAULT_N,
+                        *, url: str = "", key: str = "") -> dict:
     """Fetch bars for the CHART, forming bar included (`live=1`).
+
+    Credentials are INJECTED, never read here: this module has no config
+    and no database, so it cannot be the place a secret leaks from and
+    cannot be the place a candle gets stored. `services/bridge_config.py`
+    resolves provisioned-then-env and the chart router passes the result.
 
     Display only. The reply is never stored, never aggregated and never
     read by a statistic — see the module docstring and the guard tests.
@@ -149,20 +144,22 @@ def fetch_chart_candles(symbol: str, tf: str = "1", n: int = DEFAULT_N) -> dict:
     import httpx
 
     sym, tf, n = validate(symbol, tf, n)
+    url = (url or "").strip().rstrip("/")
+    key = (key or "").strip()
     base = {"symbol": sym, "tf": tf, "requested": n, "fetched_at": _now(),
             "candles": [], "forming_last": False, "closed_only": True,
             "bid": None, "ask": None, "spread": None,
             "last_ts": None, "age_s": None, "error": "",
             "source": "bot box bridge · live=1 · display only"}
-    if not configured():
+    if not url:
         return {**base, "state": "NOT_CONFIGURED",
-                "error": "BB_BRIDGE_URL is not set — no chart feed configured"}
+                "error": "no chart feed address configured — the bot box has "
+                         "not provisioned one and BB_BRIDGE_URL is empty"}
 
-    key = (get_settings().bridge_key or "").strip()
     headers = {"X-Bridge-Key": key} if key else {}
     t0 = time.time()
     try:
-        resp = httpx.get(f"{_base()}/candles", headers=headers,
+        resp = httpx.get(f"{url}/candles", headers=headers,
                          params={"symbol": sym, "tf": tf, "n": n, "live": 1},
                          timeout=TIMEOUT_S)
         resp.raise_for_status()
@@ -181,14 +178,14 @@ def fetch_chart_candles(symbol: str, tf: str = "1", n: int = DEFAULT_N) -> dict:
                         sym, tf, code)
             return {**base, "state": "UNAUTHORIZED", "took_ms": ms,
                     "error": f"the bridge rejected our key (HTTP {code}) — "
-                             f"BB_BRIDGE_KEY is "
+                             f"the key is "
                              f"{'not set' if not key else 'set but not accepted'}. "
                              f"Closed bars are unaffected; only the forming-bar "
                              f"feed is authenticated."}
         log.warning("chart bridge unreachable for %s %s: %s", sym, tf,
-                    _scrub(exc))
+                    _scrub(exc, key))
         return {**base, "state": "DOWN", "took_ms": ms,
-                "error": f"{type(exc).__name__}: {_scrub(exc)}"}
+                "error": f"{type(exc).__name__}: {_scrub(exc, key)}"}
 
     if not isinstance(body, dict):
         return {**base, "state": "DOWN",

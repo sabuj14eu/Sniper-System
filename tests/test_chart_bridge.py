@@ -16,17 +16,29 @@ Two dangers, both real and both cheap to prevent structurally:
 The rest is Freshness Law: down is DOWN, old is STALE, undated stays
 UNKNOWN, and the configured key never appears in anything a human reads.
 """
+import re
 from pathlib import Path
 
 import pytest
 
-# Any way a module can write to the database, or reach the ORM at all.
+# Any way a module can WRITE to the database, or touch the trading models.
+# This is the rule that actually protects the tables, and it applies to the
+# whole live path.
 FORBIDDEN_IN_BRIDGE_PATH = (
-    "db.add", "db.commit", "db.merge", "db.execute", "db.bulk",
-    "SessionLocal", "get_db", "Candle(", "from app.models.trading",
-    "from app.database",
+    "db.add", "db.commit", "db.merge", "db.bulk",
+    "Candle(", "from app.models.trading",
+)
+# The transport module is held to a STRICTER rule: no database surface of
+# any kind, not even a read. v4.23 narrowed the router's rule (it now reads
+# the provisioned bridge key, which needs a session) and that narrowing is
+# only safe because the module doing the fetching still cannot see a
+# database at all. Recorded rather than quietly relaxed.
+FORBIDDEN_IN_TRANSPORT = FORBIDDEN_IN_BRIDGE_PATH + (
+    "SessionLocal", "get_db", "from app.database", "from app.models",
+    "Session",
 )
 BRIDGE_PATH_FILES = ("app/services/bridge.py", "app/routers/chart.py")
+TRANSPORT_FILE = "app/services/bridge.py"
 BRIDGE_OWNER = "app/routers/chart.py"    # the only module allowed to import it
 
 
@@ -49,9 +61,21 @@ def test_the_live_feed_has_no_write_path_at_all():
         if hit:
             offenders[rel] = hit
     assert not offenders, (
-        f"the live chart path can reach the database: {offenders}. A "
+        f"the live chart path can write to the database: {offenders}. A "
         f"repainting candle must be physically unable to become a stored "
         f"row or a statistic — keep this path read-only by construction.")
+
+
+def test_the_transport_module_cannot_see_a_database_at_all():
+    """The router reads one config row, so it holds a session. The module
+    that actually fetches candles must not — that asymmetry is what makes
+    the router's weaker rule safe, so it is asserted, not assumed."""
+    src = _executable_source(Path(TRANSPORT_FILE))
+    hit = [p for p in FORBIDDEN_IN_TRANSPORT if p in src]
+    assert not hit, (
+        f"{TRANSPORT_FILE} gained database surface: {hit}. Credentials are "
+        f"INJECTED into fetch_chart_candles — keep the fetcher pure, so "
+        f"'this code cannot store a candle' stays a fact and not a habit.")
 
 
 def test_only_one_module_may_read_the_live_feed():
@@ -61,7 +85,11 @@ def test_only_one_module_may_read_the_live_feed():
         if rel in ("app/services/bridge.py", BRIDGE_OWNER):
             continue
         src = _executable_source(path)
-        if "services.bridge" in src or "services import bridge" in src:
+        # Precise: `services.bridge_config` is a DIFFERENT module (it holds
+        # no candle path) and must not trip this guard, while
+        # `services.bridge` in any form must.
+        if re.search(r"services\.bridge(?![\w])", src) or \
+                re.search(r"services import bridge(?![\w])", src):
             importers.append(rel)
     assert not importers, (
         f"{importers} import the live chart bridge. Only {BRIDGE_OWNER} may. "
@@ -100,7 +128,15 @@ def test_the_structural_guards_actually_catch_a_bypass(tmp_path):
                              "def stat(s):\n"
                              "    return bridge.fetch_chart_candles(s)\n")
     src = _executable_source(second_reader)
-    assert "services import bridge" in src
+    assert re.search(r"services import bridge(?![\w])", src)
+
+    # …and the sibling config module is NOT an offender (the guard used to
+    # be a substring check, which would have banned its own credential
+    # resolver by accident).
+    sibling = tmp_path / "uses_config.py"
+    sibling.write_text("from app.services.bridge_config import resolve\n")
+    src = _executable_source(sibling)
+    assert not re.search(r"services\.bridge(?![\w])", src)
 
     innocent = tmp_path / "notes.py"
     innocent.write_text('"""Never db.add a forming candle from the bridge."""\n'
@@ -111,11 +147,11 @@ def test_the_structural_guards_actually_catch_a_bypass(tmp_path):
 
 
 # ----------------------------------------------------------------- behaviour
+#
+# v4.23: credentials are INJECTED, not read inside the transport module —
+# so these tests pass a url/key directly, exactly as the router does.
 
-def _settings(url="", key="", **kw):
-    from app.config import Settings
-
-    return Settings(bridge_url=url, bridge_key=key, **kw)
+BOX = "http://box:5001"
 
 
 def _reply(rows, **extra):
@@ -127,6 +163,22 @@ def _reply(rows, **extra):
 
         def json(self):
             return {"candles": rows, **extra}
+
+    return Resp()
+
+
+def _unauthorized():
+    import httpx
+
+    class Resp:
+        status_code = 401
+
+        def raise_for_status(self):
+            raise httpx.HTTPStatusError("401 Unauthorized", request=None,
+                                        response=self)
+
+        def json(self):
+            return {}
 
     return Resp()
 
@@ -144,22 +196,19 @@ def _bars(n, newest_age_s, step_s=60):
 def test_no_url_means_not_configured_and_no_call_is_made(monkeypatch):
     from app.services import bridge
 
-    monkeypatch.setattr(bridge, "get_settings", lambda: _settings())
     import httpx
 
     def explode(*a, **k):
         raise AssertionError("a call was made with no bridge configured")
 
     monkeypatch.setattr(httpx, "get", explode)
-    out = bridge.fetch_chart_candles("BTC", "1", 50)
+    out = bridge.fetch_chart_candles("BTC", "1", 50, url="", key="")
     assert out["state"] == "NOT_CONFIGURED" and out["candles"] == []
 
 
 def test_a_fresh_reply_is_live_and_repaint_flags_pass_through(monkeypatch):
     from app.services import bridge
 
-    monkeypatch.setattr(bridge, "get_settings",
-                        lambda: _settings(url="http://box:5001"))
     rows = _bars(20, newest_age_s=5)
     rows[-1]["forming"] = True
     import httpx
@@ -167,7 +216,7 @@ def test_a_fresh_reply_is_live_and_repaint_flags_pass_through(monkeypatch):
     monkeypatch.setattr(httpx, "get", lambda *a, **k: _reply(
         rows, forming_last=True, closed_only=False, bid=1.1, ask=1.2, spread=0.1))
 
-    out = bridge.fetch_chart_candles("BTC", "1", 20)
+    out = bridge.fetch_chart_candles("BTC", "1", 20, url=BOX)
     assert out["state"] == "LIVE"
     # The bridge declares its own repainting; we neither add nor remove it.
     assert out["forming_last"] is True and out["closed_only"] is False
@@ -180,42 +229,36 @@ def test_a_fresh_reply_is_live_and_repaint_flags_pass_through(monkeypatch):
 def test_old_bars_are_stale_not_current(monkeypatch):
     from app.services import bridge
 
-    monkeypatch.setattr(bridge, "get_settings",
-                        lambda: _settings(url="http://box:5001"))
     import httpx
 
     monkeypatch.setattr(httpx, "get",
                         lambda *a, **k: _reply(_bars(10, newest_age_s=3600)))
-    out = bridge.fetch_chart_candles("BTC", "1", 10)
+    out = bridge.fetch_chart_candles("BTC", "1", 10, url=BOX)
     assert out["state"] == "STALE"
-    assert "stale after" in out["error"] and out["candles"]      # data still shown, labelled
+    assert "stale after" in out["error"] and out["candles"]   # shown, labelled
 
 
 def test_undated_bars_stay_unknown_rather_than_assumed_fresh(monkeypatch):
     from app.services import bridge
 
-    monkeypatch.setattr(bridge, "get_settings",
-                        lambda: _settings(url="http://box:5001"))
     import httpx
 
     monkeypatch.setattr(httpx, "get", lambda *a, **k: _reply(
         [{"o": 1, "h": 2, "l": 0, "c": 1.5}]))
-    out = bridge.fetch_chart_candles("BTC", "1", 5)
+    out = bridge.fetch_chart_candles("BTC", "1", 5, url=BOX)
     assert out["state"] == "UNDATED" and out["age_s"] is None
 
 
 def test_an_unreachable_bridge_is_a_state_not_a_crash(monkeypatch):
     from app.services import bridge
 
-    monkeypatch.setattr(bridge, "get_settings",
-                        lambda: _settings(url="http://box:5001"))
     import httpx
 
     def boom(*a, **k):
         raise httpx.ConnectError("connection refused")
 
     monkeypatch.setattr(httpx, "get", boom)
-    out = bridge.fetch_chart_candles("BTC", "1", 10)
+    out = bridge.fetch_chart_candles("BTC", "1", 10, url=BOX)
     assert out["state"] == "DOWN" and "ConnectError" in out["error"]
     assert out["candles"] == []
 
@@ -229,27 +272,13 @@ def test_a_rejected_key_is_named_not_buried_in_a_generic_failure(monkeypatch):
 
     import httpx
 
-    class Resp:
-        status_code = 401
+    monkeypatch.setattr(httpx, "get", lambda *a, **k: _unauthorized())
 
-        def raise_for_status(self):
-            raise httpx.HTTPStatusError("401 Unauthorized", request=None,
-                                        response=self)
-
-        def json(self):
-            return {}
-
-    monkeypatch.setattr(httpx, "get", lambda *a, **k: Resp())
-
-    monkeypatch.setattr(bridge, "get_settings",
-                        lambda: _settings(url="http://box:5001"))
-    out = bridge.fetch_chart_candles("BTC", "1", 10)
+    out = bridge.fetch_chart_candles("BTC", "1", 10, url=BOX, key="")
     assert out["state"] == "UNAUTHORIZED" and "not set" in out["error"]
 
     secret = "a-real-looking-bridge-key"
-    monkeypatch.setattr(bridge, "get_settings",
-                        lambda: _settings(url="http://box:5001", key=secret))
-    out = bridge.fetch_chart_candles("BTC", "1", 10)
+    out = bridge.fetch_chart_candles("BTC", "1", 10, url=BOX, key=secret)
     assert out["state"] == "UNAUTHORIZED"
     assert "set but not accepted" in out["error"]
     assert secret not in out["error"]
@@ -264,15 +293,13 @@ def test_the_bridge_key_never_reaches_an_error_message(monkeypatch):
     from app.services import bridge
 
     secret = "super-secret-bridge-key-value"
-    monkeypatch.setattr(bridge, "get_settings",
-                        lambda: _settings(url="http://box:5001", key=secret))
     import httpx
 
     def boom(*a, **k):
         raise RuntimeError(f"auth failed for key {secret}")
 
     monkeypatch.setattr(httpx, "get", boom)
-    out = bridge.fetch_chart_candles("BTC", "1", 10)
+    out = bridge.fetch_chart_candles("BTC", "1", 10, url=BOX, key=secret)
     assert secret not in out["error"] and "***" in out["error"]
 
 
@@ -285,16 +312,12 @@ def test_the_key_is_sent_as_a_header_only_when_configured(monkeypatch):
     monkeypatch.setattr(httpx, "get", lambda url, **k: seen.update(k) or
                         _reply(_bars(3, newest_age_s=5)))
 
-    monkeypatch.setattr(bridge, "get_settings",
-                        lambda: _settings(url="http://box:5001"))
-    bridge.fetch_chart_candles("BTC", "1", 3)
+    bridge.fetch_chart_candles("BTC", "1", 3, url=BOX)
     assert seen["headers"] == {}                       # nothing invented
 
-    monkeypatch.setattr(bridge, "get_settings",
-                        lambda: _settings(url="http://box:5001", key="k1"))
-    bridge.fetch_chart_candles("BTC", "1", 3)
+    bridge.fetch_chart_candles("BTC", "1", 3, url=BOX, key="k1")
     assert seen["headers"] == {"X-Bridge-Key": "k1"}
-    assert seen["params"]["live"] == 1                 # chart path asks for the forming bar
+    assert seen["params"]["live"] == 1     # chart path asks for the forming bar
 
 
 @pytest.mark.parametrize("symbol,tf", [("BTC", "7"), ("BTC", "1h"),
@@ -302,14 +325,126 @@ def test_the_key_is_sent_as_a_header_only_when_configured(monkeypatch):
 def test_our_own_bad_input_is_refused_before_the_network(monkeypatch, symbol, tf):
     from app.services import bridge
 
-    monkeypatch.setattr(bridge, "get_settings",
-                        lambda: _settings(url="http://box:5001"))
     import httpx
 
     monkeypatch.setattr(httpx, "get", lambda *a, **k: (_ for _ in ()).throw(
         AssertionError("bad input reached the network")))
     with pytest.raises(bridge.BridgeError):
-        bridge.fetch_chart_candles(symbol, tf, 10)
+        bridge.fetch_chart_candles(symbol, tf, 10, url=BOX)
+
+
+# ------------------------------------------------- provisioned credentials
+#
+# User decision: "take key from system automatic. if i put then always
+# mistake." The key travels the authenticated channel that already exists;
+# nobody types it, so nobody mistypes it.
+
+H = {"X-Brain-Secret": "test-brain-secret"}
+
+
+def _clear_creds():
+    from app.database import SessionLocal
+    from app.models.platform import SystemSetting
+    from app.services import bridge_config as bc
+
+    db = SessionLocal()
+    for name in (bc.SETTING_URL, bc.SETTING_KEY, bc.SETTING_META):
+        db.query(SystemSetting).filter_by(key=name).delete()
+    db.commit()
+    db.close()
+
+
+def test_the_bot_box_provisions_the_key_and_nobody_types_it(client):
+    from app.database import SessionLocal
+    from app.services import bridge_config as bc
+
+    _clear_creds()
+    r = client.post("/webhooks/brain/bridge-config", headers=H, json={
+        "url": "http://164.0.0.1:5001/", "key": "a-48-char-looking-secret",
+        "note": "shipped with the live=1 gate"})
+    assert r.status_code == 200
+    body = r.json()
+    assert body["ok"] is True and body["key_set"] is True
+    # The reply carries a FINGERPRINT, never the secret.
+    assert body["fingerprint"] == bc.fingerprint("a-48-char-looking-secret")
+    assert "a-48-char-looking-secret" not in r.text
+
+    db = SessionLocal()
+    creds = bc.resolve(db)
+    assert creds["key"] == "a-48-char-looking-secret"
+    assert creds["url"] == "http://164.0.0.1:5001"      # trailing slash trimmed
+    assert creds["key_source"] == "provisioned"
+    st = bc.status(db)
+    db.close()
+    assert st["key_set"] and st["provisioned_at"]
+    assert "a-48-char-looking-secret" not in str(st)     # never in the read model
+
+
+def test_the_stored_key_is_encrypted_at_rest(client):
+    from app.database import SessionLocal
+    from app.models.platform import SystemSetting
+    from app.services import bridge_config as bc
+
+    _clear_creds()
+    client.post("/webhooks/brain/bridge-config", headers=H,
+                json={"url": "http://box:5001", "key": "plain-text-canary"})
+    db = SessionLocal()
+    row = db.query(SystemSetting).filter_by(key=bc.SETTING_KEY).one()
+    db.close()
+    assert "plain-text-canary" not in row.value
+
+
+def test_provisioning_needs_the_brain_secret(client):
+    _clear_creds()
+    r = client.post("/webhooks/brain/bridge-config",
+                    json={"url": "http://evil:5001", "key": "attacker"})
+    assert r.status_code == 401
+
+
+def test_provisioned_beats_env_and_an_empty_key_clears_it(client, monkeypatch):
+    from app.database import SessionLocal
+    from app.services import bridge_config as bc
+    from app.config import Settings
+
+    _clear_creds()
+    monkeypatch.setattr(bc, "get_settings",
+                        lambda: Settings(bridge_url="http://from-env:5001",
+                                         bridge_key="env-key"))
+    db = SessionLocal()
+    assert bc.resolve(db)["key_source"] == "env"        # fallback still works
+
+    bc.provision(db, "http://provisioned:5001", "db-key")
+    r = bc.resolve(db)
+    assert r["key"] == "db-key" and r["url"] == "http://provisioned:5001"
+    assert r["key_source"] == "provisioned"
+
+    # An empty key CLEARS the stored one rather than storing an empty
+    # secret; env is then the honest fallback again.
+    bc.provision(db, "", "")
+    r = bc.resolve(db)
+    assert r["key"] == "env-key" and r["key_source"] == "env"
+    assert r["url"] == "http://provisioned:5001"        # url not clobbered
+    db.close()
+    _clear_creds()
+
+
+def test_an_undecryptable_key_is_no_key_not_a_crash(client, monkeypatch):
+    """A rotated BB_SECRET_KEY with no old key kept must degrade to
+    UNAUTHORIZED, not a 500 on every chart request."""
+    from app.database import SessionLocal
+    from app.models.platform import SystemSetting
+    from app.services import bridge_config as bc
+
+    _clear_creds()
+    db = SessionLocal()
+    bc.provision(db, "http://box:5001", "will-be-unreadable")
+    row = db.query(SystemSetting).filter_by(key=bc.SETTING_KEY).one()
+    row.value = "bm90LWEtdmFsaWQtdG9rZW4tYXQtYWxsLW5vcGU="   # valid b64, bad MAC
+    db.commit()
+    out = bc.resolve(db)
+    db.close()
+    assert out["key"] == "" and out["key_source"] == "none"
+    _clear_creds()
 
 
 # --------------------------------------------------------------------- route
@@ -320,19 +455,22 @@ def test_the_proxy_route_needs_a_session(client):
     assert r.status_code in (302, 303, 401, 403)
 
 
-def test_the_proxy_serves_json_and_reports_state(user_client, monkeypatch):
-    from app.services import bridge
-
-    monkeypatch.setattr(bridge, "get_settings",
-                        lambda: _settings(url="http://box:5001"))
+def test_the_proxy_serves_json_and_reports_state(user_client, client, monkeypatch):
+    _clear_creds()
+    client.post("/webhooks/brain/bridge-config", headers=H,
+                json={"url": BOX, "key": "route-key"})
     import httpx
 
-    monkeypatch.setattr(httpx, "get", lambda *a, **k: _reply(
+    seen = {}
+    monkeypatch.setattr(httpx, "get", lambda url, **k: seen.update(k) or _reply(
         _bars(5, newest_age_s=3), forming_last=True, closed_only=False))
     body = user_client.get("/chart/candles.json?symbol=BTC&tf=1&n=5").json()
     assert body["state"] == "LIVE" and len(body["candles"]) == 5
     assert body["forming_last"] is True
     assert isinstance(body["last_ts"], str)     # serialized for the browser
+    # The provisioned key really is what goes on the wire.
+    assert seen["headers"] == {"X-Bridge-Key": "route-key"}
+    _clear_creds()
 
 
 def test_a_bad_timeframe_is_a_400_not_a_blank_chart(user_client):
@@ -340,19 +478,20 @@ def test_a_bad_timeframe_is_a_400_not_a_blank_chart(user_client):
     assert r.status_code == 400 and r.json()["state"] == "BAD_REQUEST"
 
 
-def test_the_transport_page_renders_every_state(user_client, monkeypatch):
-    from app.services import bridge
+def test_the_transport_page_renders_every_state(user_client, client, monkeypatch):
+    import httpx
 
     # Not configured — honest, and nothing is called.
-    monkeypatch.setattr(bridge, "get_settings", lambda: _settings())
+    _clear_creds()
+    monkeypatch.setattr(httpx, "get", lambda *a, **k: (_ for _ in ()).throw(
+        AssertionError("called with nothing configured")))
     page = user_client.get("/live-bridge")
     assert page.status_code == 200 and "NOT CONFIGURED" in page.text
 
-    # Live, with the forming-bar warning actually shown.
-    monkeypatch.setattr(bridge, "get_settings",
-                        lambda: _settings(url="http://box:5001"))
-    import httpx
+    client.post("/webhooks/brain/bridge-config", headers=H,
+                json={"url": BOX, "key": "page-key", "note": "one ceremony"})
 
+    # Live, with the forming-bar warning actually shown.
     rows = _bars(6, newest_age_s=2)
     rows[-1]["forming"] = True
     monkeypatch.setattr(httpx, "get", lambda *a, **k: _reply(
@@ -361,6 +500,17 @@ def test_the_transport_page_renders_every_state(user_client, monkeypatch):
     assert page.status_code == 200
     assert "LIVE" in page.text and "FORMING" in page.text
     assert "excluded from every stored table" in page.text
+    # Provenance is shown as a FINGERPRINT; the key itself never is.
+    from app.services import bridge_config as bc
+
+    assert bc.fingerprint("page-key") in page.text
+    assert "page-key" not in page.text
+    assert "sent by the bot box" in page.text
+
+    # Rejected key — named as auth, not as a network fault.
+    monkeypatch.setattr(httpx, "get", lambda *a, **k: _unauthorized())
+    page = user_client.get("/live-bridge?symbol=BTC&tf=1&n=6")
+    assert "UNAUTHORIZED" in page.text and "page-key" not in page.text
 
     # Down — named, with the reason, not an empty panel.
     def boom(*a, **k):
@@ -369,21 +519,22 @@ def test_the_transport_page_renders_every_state(user_client, monkeypatch):
     monkeypatch.setattr(httpx, "get", boom)
     page = user_client.get("/live-bridge?symbol=BTC&tf=1&n=6")
     assert "DOWN" in page.text and "ConnectError" in page.text
+    _clear_creds()
 
 
-def test_the_live_feed_stored_nothing(user_client, monkeypatch):
+def test_the_live_feed_stored_nothing(user_client, client, monkeypatch):
     """The whole point, asserted at runtime as well as structurally: after
     serving live bars for a symbol, our candle table is untouched."""
     from app.database import SessionLocal
     from app.models.trading import Candle
-    from app.services import bridge
 
+    _clear_creds()
+    client.post("/webhooks/brain/bridge-config", headers=H,
+                json={"url": BOX, "key": "k"})
     db = SessionLocal()
     before = db.query(Candle).count()
     db.close()
 
-    monkeypatch.setattr(bridge, "get_settings",
-                        lambda: _settings(url="http://box:5001"))
     import httpx
 
     monkeypatch.setattr(httpx, "get", lambda *a, **k: _reply(
@@ -395,3 +546,4 @@ def test_the_live_feed_stored_nothing(user_client, monkeypatch):
     after = db.query(Candle).count()
     db.close()
     assert after == before
+    _clear_creds()

@@ -21,6 +21,28 @@
   <button class="bg-brand hover:bg-brand-dark text-slate-950 font-semibold rounded-lg px-4 py-1.5 text-sm">Fetch</button>
 </form>
 
+{# 🔑 Credential provenance. The KEY is never shown — only its fingerprint
+   (first 8 hex of SHA-256), which is not reversible and is exactly what
+   both sides need to answer "are we holding the same secret?". #}
+<div class="bg-slate-900 border border-slate-800 rounded-xl px-4 py-3 mb-4 text-xs flex flex-wrap items-center gap-x-6 gap-y-2">
+  <div><span class="text-slate-500">Feed address</span>
+    <span class="font-mono text-slate-300 ml-2">{{ creds.url or '— none —' }}</span>
+    <span class="text-[10px] ml-1 {{ 'text-brand' if creds.url_source == 'provisioned' else 'text-slate-600' }}">
+      {{ {'provisioned':'sent by the bot box','env':'from .env','none':'not set'}[creds.url_source] }}</span></div>
+  <div><span class="text-slate-500">Key</span>
+    {% if creds.key_set %}
+    <span class="font-mono text-slate-300 ml-2">fp {{ creds.fingerprint }}</span>
+    <span class="text-[10px] ml-1 {{ 'text-brand' if creds.key_source == 'provisioned' else 'text-slate-600' }}">
+      {{ 'sent by the bot box' if creds.key_source == 'provisioned' else 'from .env' }}</span>
+    {% else %}<span class="text-slate-500 ml-2">not set</span>{% endif %}</div>
+  {% if creds.provisioned_at %}
+  <div class="text-slate-600">provisioned {{ creds.provisioned_at[:16].replace('T', ' ') }} UTC
+    {% if creds.note %}· {{ creds.note }}{% endif %}</div>
+  {% endif %}
+  <div class="text-slate-600 text-[10px] w-full">The key itself is stored encrypted and is never displayed here or
+    written to a log. The fingerprint is one-way — ask the bot box for theirs and compare the eight characters.</div>
+</div>
+
 {% if bad_request %}
 <div class="bg-rose-950/40 border border-rose-800 rounded-xl p-4 text-sm text-rose-300 mb-4">
   <span class="font-semibold">Bad request</span> — {{ bad_request }}</div>
@@ -28,9 +50,11 @@
 <div class="bg-slate-900 border border-dashed border-slate-700 rounded-xl p-6 text-sm text-slate-400 mb-4">
   <div class="font-semibold text-white mb-1">NOT CONFIGURED</div>
   No chart feed address is set, so nothing is called and nothing is guessed.
-  Set <span class="font-mono">BB_BRIDGE_URL</span> (and <span class="font-mono">BB_BRIDGE_KEY</span> once the bot box
-  issues one) in the platform <span class="font-mono">.env</span> and restart. Until then every other page works
-  exactly as it does today — this feed is additive.</div>
+  The bot box provisions this by posting <span class="font-mono">{"url": …, "key": …}</span> once to
+  <span class="font-mono">/webhooks/brain/bridge-config</span> with the secret it already uses for candles —
+  nobody types the key, so nobody mistypes it. <span class="font-mono">BB_BRIDGE_URL</span> /
+  <span class="font-mono">BB_BRIDGE_KEY</span> in <span class="font-mono">.env</span> still work as a fallback.
+  Until then every other page works exactly as it does today — this feed is additive.</div>
 {% else %}
 
 {% set st = feed.state %}
@@ -77,9 +101,10 @@
 <div class="bg-rose-950/30 border border-rose-800 rounded-xl px-4 py-3 text-xs text-rose-300 mb-4">
   The bot box authenticates the <span class="font-mono">live=1</span> path only — closed bars stay open, because
   the trading bot's own ATR fetch reads them without a key and fails safe to <span class="font-mono">None</span>.
-  So this is not a network fault: set <span class="font-mono">BB_BRIDGE_KEY</span> in the platform
-  <span class="font-mono">.env</span> to the value the bot box issued and restart the app container.
-  The key is never displayed on this page.</div>
+  So this is not a network fault — the key we hold is wrong or missing. Ask the bot box to re-post
+  <span class="font-mono">/webhooks/brain/bridge-config</span>; nothing needs typing, and compare its fingerprint
+  with <span class="font-mono">{{ creds.fingerprint or 'none' }}</span> above to see whether the two sides agree.
+  The key itself is never displayed on this page.</div>
 {% endif %}
 
 {% if feed.forming_last %}

@@ -20,10 +20,12 @@ explicit user decision** — the standing instruction is that security,
 passwords and API keys wait until demo development ends, and all accounts
 are DEMO. Recorded here so the decision is a *choice* and not an
 oversight.
-- Bridge key rotation, when wanted: new value in the platform `.env`
-  (`BB_BRIDGE_KEY`) and in the bot box's bridge config, restart both,
-  reload `/live-bridge` and confirm the state is LIVE rather than
-  UNAUTHORIZED. Roughly two minutes, chart-only outage.
+- Bridge key rotation, when wanted: the bot box re-posts
+  `/webhooks/brain/bridge-config` with the new value (v4.23 — nothing is
+  typed on the platform side, so nothing is mistyped), then reload
+  `/live-bridge` and confirm LIVE rather than UNAUTHORIZED and that the
+  fingerprint matches theirs. Seconds, chart-only outage. The `.env`
+  fallback still exists for a cold start with no bot box.
 - What it protects: the brain→platform ingest endpoints (`/webhooks/brain/*`),
   which are read-only mirrors — a leaked secret lets someone POST false
   signals/candles/bias into the platform's records. It cannot place a trade

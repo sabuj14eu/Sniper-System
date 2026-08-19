@@ -22,7 +22,9 @@ from __future__ import annotations
 
 from fastapi import APIRouter, Depends, Query, Request
 from fastapi.responses import JSONResponse
+from sqlalchemy.orm import Session
 
+from app.database import get_db
 from app.deps import current_user
 from app.models.user import User, utcnow
 from app.services.bridge import (
@@ -30,9 +32,9 @@ from app.services.bridge import (
     DEFAULT_N,
     MAX_N,
     BridgeError,
-    configured,
     fetch_chart_candles,
 )
+from app.services.bridge_config import resolve, status
 from app.templating import templates
 
 router = APIRouter(tags=["chart"])
@@ -41,6 +43,7 @@ router = APIRouter(tags=["chart"])
 @router.get("/chart/candles.json")
 def chart_candles(symbol: str = Query(...), tf: str = Query("1"),
                   n: int = Query(DEFAULT_N, ge=1, le=MAX_N),
+                  db: Session = Depends(get_db),
                   user: User = Depends(current_user)):
     """Proxy one live candle request to the bot box bridge.
 
@@ -48,8 +51,10 @@ def chart_candles(symbol: str = Query(...), tf: str = Query("1"),
     API. A dead or stale bridge answers 200 with a named state so the
     page can show it; only OUR OWN bad input is a 400.
     """
+    creds = resolve(db)
     try:
-        data = fetch_chart_candles(symbol, tf, n)
+        data = fetch_chart_candles(symbol, tf, n,
+                                   url=creds["url"], key=creds["key"])
     except BridgeError as exc:
         return JSONResponse({"state": "BAD_REQUEST", "error": str(exc),
                              "candles": []}, status_code=400)
@@ -62,20 +67,24 @@ def chart_candles(symbol: str = Query(...), tf: str = Query("1"),
 
 @router.get("/live-bridge")
 def live_bridge(request: Request, symbol: str = "BTC", tf: str = "1",
-                n: int = 20, user: User = Depends(current_user)):
+                n: int = 20, db: Session = Depends(get_db),
+                user: User = Depends(current_user)):
     """🔌 Transport check: is the live feed reachable, and what is it
     actually sending? Deliberately plain — the last few raw bars, the
     repaint flags, the age of the newest bar. When the work order's chart
     is built, this page stays as the thing you open when the chart looks
     wrong, to see whether the fault is the feed or the drawing."""
+    creds = resolve(db)
     try:
-        feed = fetch_chart_candles(symbol, tf, min(int(n or 20), 200))
+        feed = fetch_chart_candles(symbol, tf, min(int(n or 20), 200),
+                                   url=creds["url"], key=creds["key"])
         bad = ""
     except BridgeError as exc:
         feed, bad = None, str(exc)
     return templates.TemplateResponse(request, "dash/live_bridge.html", {
         "user": user, "active": "live_bridge", "now": utcnow(),
-        "feed": feed, "bad_request": bad, "configured": configured(),
+        "feed": feed, "bad_request": bad, "configured": bool(creds["url"]),
+        "creds": status(db),
         "symbol": (symbol or "").upper(), "tf": tf, "n": n,
         "timeframes": ALLOWED_TF,
     })
