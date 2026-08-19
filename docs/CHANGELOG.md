@@ -1,5 +1,61 @@
 # Changelog
 
+## 4.24 — 📐 Event Reaction recorder: measure the macro channels, don't trade them
+
+Today's gold session (roughly 4356 → 4500 on hawkish FOMC minutes) posed a
+question nothing on the platform could answer: was that dollar-driven,
+rate-driven, both, or neither? A bot that reads "hawkish" and shorts gold
+gets destroyed by exactly that day. But *"news hawkish + price bullish →
+freeze shorts"* has **n=1** behind it, and shipping it as a rule would be
+trading a story.
+
+So this ships the measurement, and only the measurement. One immutable row
+per (event × asset), written after the window closes: where the asset, the
+dollar and the 10-year were before, where they were after, which direction
+each moved, and which channel explains it — `DOLLAR`, `RATE`,
+`DOLLAR+RATE`, or `UNEXPLAINED`.
+
+**Nothing here decides anything**, and that is enforced, not promised: a
+guard test greps the recorder's executable source for any decision
+vocabulary and fails if one appears. Promotion path unchanged and
+unweakened — n ≥ 30, then a validation split, and the rule lives on the
+bot box, never here.
+
+- **The yield leg is optional by construction** (the bot box's condition,
+  and the right one). If `US10Y` answers it is recorded; if it does not,
+  the column is `UNKNOWN`, the row is still written from dollar + asset,
+  and the value is **never inferred from the dollar**. Zero dependency,
+  zero risk to what is running.
+- **A rolled contract is not a calm market.** `UST10Y_U6` is September
+  2026; when a dated contract rolls it stops printing bars and *nothing
+  errors*, so a dead feed is indistinguishable from a quiet one. A leg
+  with no bars in its window is `UNKNOWN` with a roll note — never `FLAT`,
+  which would be a lie that then gets averaged into a statistic. Same
+  hazard applies to `DXY`. Watch newest-bar age on `/live-bridge`; if a
+  macro leg's age stops moving, it has rolled.
+- **Honest precision.** T+5 is only measurable if 5m candles are stored.
+  With 15m storage the horizons are T+15/30/60 and the row records which
+  timeframe it used — claiming T+5 from a 15m bar would be inventing
+  precision we do not have.
+- **Surprise is the number, not an interpretation.** `HIGHER` / `LOWER` /
+  `INLINE` / `UNKNOWN` from actual vs expected. Not "hawkish": whether a
+  higher print is hawkish depends on the indicator (higher jobless claims
+  are dovish), and that mapping would be a guess wearing a label.
+- Direction uses a **0.25 × ATR deadband**, so noise reads `FLAT` instead
+  of becoming a direction. No look-ahead (closed bars only, and the row is
+  written only after the last horizon plus a settle margin); recorded rows
+  are append-only under the same guard as `market_snapshots`; the recorder
+  is idempotent. `UNEXPLAINED` deliberately does **not** say
+  "geopolitical" — that would name a cause we never observed.
+- `/event-reaction` leads with the SAMPLE, not a percentage. At n=3 the
+  page says NOT ENOUGH EVIDENCE, because a page that opens with a
+  win-rate invites exactly the mistake this table exists to prevent.
+
+**Migration:** one new table, `event_reactions`, created automatically by
+`create_all` on restart. No manual SQL, no column changes.
+354 tests passing (9 new).
+
+
 ## 4.23 — 🔑 The bridge key provisions itself; nobody types it
 
 User decision, and the right one: *"take key from system automatic. if i

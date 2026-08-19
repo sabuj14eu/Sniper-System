@@ -47,6 +47,34 @@ work order sets and this repo must honour: *an action never ships without
 its why and its invalidation.* Deploy prerequisite: `BB_BRIDGE_URL` in the
 platform `.env` (and `BB_BRIDGE_KEY` once issued).
 
+**PLAT-MACRO-1 — the reaction recorder needs macro candles to record.**
+v4.24 ships the table, the page and the guards; it writes `UNKNOWN` for
+any leg with no stored bars, which is correct but empty. Outstanding:
+- ⬜ **`US10Y` candles** — confirmed available bot-side as `UST10Y_U6`
+  ("US T-Note 10 YR-September 26 CFD"); the bridge maps `US10Y` to it.
+  Needs adding to the candle feed that posts to `/webhooks/brain/candles`.
+- ⬜ **`DXY` candles** — which index this terminal serves is UNRESOLVED.
+  The bridge maps `DXY`→`USDX`; the brain box reads `DXY_U6`. Two boxes,
+  two terminals, and they may not list the same instrument. The bot box
+  is probing. **Do not wire the dollar leg until that comes back** — a
+  silently different index is worse than no index.
+- ⬜ **5-minute candles** for the measured assets, if T+5 is wanted. With
+  15m storage the first honest horizon is T+15.
+- Proof it is closed: `dxy_coverage` / `y10_coverage` on `/event-reaction`
+  stop reading zero.
+- The probe (`probe_symbol_specs.py`) must run on the **Windows bot box
+  where MT5 lives**, not on the Contabo host — it is not on the Linux box
+  and never was.
+
+**PLAT-MACRO-2 — dated contracts roll and nothing errors.** `_U6` is
+September 2026. When `UST10Y_U6` / `DXY_U6` roll, the old symbol simply
+stops printing bars; a dead feed is indistinguishable from a quiet
+market. Platform side already refuses to call a bar-less leg "flat"
+(v4.24, guarded by test). Still wanted: a standing check that flags a
+macro symbol whose newest stored bar has stopped advancing, so the roll
+is noticed in hours rather than at the next audit. Bot side the symbol is
+an env override, so a roll is a config change and a restart, not a deploy.
+
 ## Bot box (brain-v2 / v7 — coordinate via the user's brain session)
 
 **Recorded, not open — the bridge auth scope, and why it is right

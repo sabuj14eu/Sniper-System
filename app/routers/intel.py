@@ -895,6 +895,42 @@ def brain_docs(request: Request, doc: str = "", db: Session = Depends(get_db),
     })
 
 
+@router.get("/event-reaction")
+def event_reaction_page(request: Request, asset: str = "",
+                        db: Session = Depends(get_db),
+                        user: User = Depends(current_user)):
+    """📐 What the dollar and the 10-year did around each closed event,
+    next to what the asset did (v4.24). EVIDENCE ONLY — this page reads a
+    recorded table and computes no decision. The yield leg is optional by
+    construction: absent, it is UNKNOWN and the row is still written."""
+    from app.services.reaction import reaction_stats
+
+    return templates.TemplateResponse(request, "dash/event_reaction.html", {
+        "user": user, "active": "event_reaction", "now": utcnow(),
+        "stats": reaction_stats(db, (asset or "").upper()),
+        "asset": (asset or "").upper(),
+    })
+
+
+@router.post("/event-reaction/record")
+def event_reaction_record(db: Session = Depends(get_db),
+                          user: User = Depends(current_user)):
+    """Measure any windows that have closed since the last sweep. Runs
+    automatically every minute anyway; this exists so a fresh deploy does
+    not have to wait. Idempotent — recorded events are skipped, never
+    re-measured, because re-measuring is rewriting history."""
+    from fastapi.responses import RedirectResponse
+
+    from app.services.reaction import record_reactions
+
+    try:
+        record_reactions(db)
+    except Exception:
+        db.rollback()
+        log.exception("manual event reaction recording failed")
+    return RedirectResponse("/event-reaction", status_code=303)
+
+
 @router.post("/desk/brief")
 def desk_brief_refresh(symbol: str = Form(""), db: Session = Depends(get_db),
                        user: User = Depends(current_user)):

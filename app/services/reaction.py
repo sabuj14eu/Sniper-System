@@ -1,0 +1,337 @@
+"""📐 EVENT → MACRO → ASSET REACTION RECORDER (v4.24).
+
+WHAT THIS IS FOR. Today's gold session (roughly 4356 → 4500 on hawkish
+FOMC minutes) posed a question the platform could not answer: was that
+move dollar-driven, rate-driven, both, or neither? A bot that reads the
+news and shorts gold on "hawkish" gets destroyed by exactly that day. But
+"news hawkish + price bullish → freeze shorts" is a rule with n=1 behind
+it, and shipping it now would be trading a story.
+
+So this records the measurement and nothing else. For every past economic
+event with news coverage, once the window has fully closed, it writes one
+immutable row per affected asset: where the asset, the dollar and the
+10-year were before, where they were after, which direction each moved,
+and which channel — if any — explains the asset's move.
+
+NOTHING HERE DECIDES ANYTHING. No FREEZE / HOLD / FLIP, no gate, no
+signal, no size. Promotion path is unchanged and unweakened: n>=20-30,
+then a validation split, and only then does anyone discuss using it
+(V7 plan Phases 1-2, Evidence Law).
+
+THE YIELD LEG IS OPTIONAL BY DESIGN — the bot box's condition, and the
+correct one. If `US10Y` answers, it is recorded; if it does not, the leg
+is UNKNOWN with a reason, the recorder carries on with dollar + asset,
+and the yield value is NEVER inferred from the dollar. Zero dependency.
+
+NO LOOK-AHEAD. A row is written only after the last horizon's bar has
+CLOSED, and only from stored closed candles. The live bridge feed cannot
+reach this module (it repaints; see services/bridge.py) — this reads our
+own tables, exactly like every other statistic.
+
+THE ROLL HAZARD, named because it is invisible. The macro instruments are
+DATED contracts: `UST10Y_U6` is September 2026. When a contract rolls the
+old symbol simply stops printing bars — no error, no gap warning. A dead
+feed is indistinguishable from a quiet market, and a quiet market would
+be recorded as "FLAT", which is a lie that would then be averaged into a
+statistic. So a leg with no bars in its window is UNKNOWN with a roll
+note; it is never FLAT by default.
+"""
+from __future__ import annotations
+
+import logging
+import re
+from datetime import timedelta
+
+from sqlalchemy.orm import Session
+
+from app.models.trading import Candle, EconomicEvent, EventReaction
+from app.models.user import utcnow
+from app.services.market_time import aware, closed_only
+from app.services.scanner import atr
+
+log = logging.getLogger("brotherbot.reaction")
+
+RULESET = "reaction-v1"
+
+# The macro legs, by our canonical name. What instrument each maps to on
+# the terminal is the bot box's business (US10Y -> UST10Y_U6 today); we
+# only ever see the canonical symbol.
+DXY = "DXY"
+Y10 = "US10Y"
+
+# Horizons, in minutes, by the finest stored timeframe. 5-minute horizons
+# are only honest if 5m bars exist — with 15m storage the first
+# measurable point IS 15 minutes, and claiming T+5 from a 15m bar would
+# be inventing precision we do not have.
+HORIZONS_BY_TF = {"5m": (5, 15, 30), "15m": (15, 30, 60)}
+PREFERRED_TFS = ("5m", "15m")
+
+# A move smaller than this fraction of ATR is FLAT, not a direction.
+# Without a deadband every row reads UP or DOWN and noise becomes signal.
+DEADBAND_ATR = 0.25
+
+# Settle margin past the final horizon before a row may be written, so a
+# late-arriving candle cannot change a measurement after the fact.
+SETTLE_MIN = 10
+
+# Which assets are expected to move OPPOSITE each macro leg. This is a
+# stated convention, versioned with the ruleset, not a discovered fact —
+# the whole point of the table is to test whether it holds. An asset with
+# no stated convention yields UNKNOWN rather than a guess.
+INVERSE_TO_DXY = {"GOLD", "SILVER", "US100", "US30", "US500", "EURUSD", "BTC", "ETH"}
+INVERSE_TO_Y10 = {"GOLD", "SILVER", "US100", "US30", "US500", "BTC", "ETH"}
+
+MACRO_SYMBOLS = (DXY, Y10)
+# The recorder measures assets, not the macro legs themselves.
+NOT_AN_ASSET = set(MACRO_SYMBOLS) | {"VIX", "OIL"}
+
+_NUM = re.compile(r"-?\d+(?:[.,]\d+)?")
+
+
+def _to_float(text) -> float | None:
+    """Feed values arrive as '3.2%', '250K', '-1.5'. Parse the number and
+    the magnitude suffix; anything unparseable is UNKNOWN, never zero."""
+    if text in (None, ""):
+        return None
+    s = str(text).strip()
+    m = _NUM.search(s)
+    if not m:
+        return None
+    try:
+        val = float(m.group(0).replace(",", "."))
+    except ValueError:
+        return None
+    tail = s[m.end():].strip().upper()
+    for suffix, mult in (("K", 1e3), ("M", 1e6), ("B", 1e9), ("T", 1e12)):
+        if tail.startswith(suffix):
+            return val * mult
+    return val
+
+
+def surprise_of(event: EconomicEvent) -> tuple[str, str]:
+    """HIGHER / LOWER / INLINE / UNKNOWN — the *number*, not an
+    interpretation. Whether higher is hawkish depends on the indicator
+    (higher jobless claims are dovish), so this deliberately stops short
+    of saying so. The reaction columns carry what the market did; that is
+    the part we can observe."""
+    actual, expected = _to_float(event.actual), _to_float(event.expected)
+    if actual is None or expected is None:
+        missing = "actual" if actual is None else "expected"
+        return "UNKNOWN", f"no {missing} value on the feed"
+    note = f"actual {event.actual} vs expected {event.expected}"
+    if actual > expected:
+        return "HIGHER", note
+    if actual < expected:
+        return "LOWER", note
+    return "INLINE", note
+
+
+def _finest_tf(db: Session, symbol: str) -> str | None:
+    for tf in PREFERRED_TFS:
+        if db.query(Candle).filter(Candle.symbol == symbol, Candle.tf == tf).first():
+            return tf
+    return None
+
+
+def _series(db: Session, symbol: str, tf: str, start, end) -> list[Candle]:
+    rows = (db.query(Candle)
+            .filter(Candle.symbol == symbol, Candle.tf == tf,
+                    Candle.ts >= start, Candle.ts <= end)
+            .order_by(Candle.ts.asc()).all())
+    return closed_only(rows, tf)
+
+
+def _price_at(rows: list[Candle], when) -> float | None:
+    """Close of the last bar that had CLOSED at `when`. No interpolation,
+    no nearest-neighbour reaching forward — that would be look-ahead."""
+    prior = [c for c in rows if aware(c.ts) <= when]
+    return prior[-1].close if prior else None
+
+
+def _direction(base: float | None, later: float | None,
+               deadband: float | None) -> str:
+    if base is None or later is None:
+        return "UNKNOWN"
+    delta = later - base
+    band = deadband if deadband and deadband > 0 else abs(base) * 0.0005
+    if delta > band:
+        return "UP"
+    if delta < -band:
+        return "DOWN"
+    return "FLAT"
+
+
+def _leg(db: Session, symbol: str, tf: str, when, h_min: int) -> dict:
+    """Measure one macro leg. Absence is a named state, never a zero and
+    never a FLAT — a rolled contract must not be averaged in as calm."""
+    start = when - timedelta(minutes=max(240, h_min * 8))
+    rows = _series(db, symbol, tf, start, when + timedelta(minutes=h_min + 5))
+    if not rows:
+        return {"state": "UNKNOWN", "base": None, "after": None, "dir": "UNKNOWN",
+                "note": f"no stored {tf} bars for {symbol} around this event — "
+                        f"feed absent, or the dated contract rolled "
+                        f"(a rolled contract stops printing without error)"}
+    base = _price_at(rows, when)
+    after = _price_at(rows, when + timedelta(minutes=h_min))
+    if base is None or after is None or base == after and len(rows) < 3:
+        return {"state": "PARTIAL", "base": base, "after": after,
+                "dir": "UNKNOWN",
+                "note": f"{symbol}: incomplete {tf} coverage across the window"}
+    band = atr([c for c in rows if aware(c.ts) <= when]) or None
+    return {"state": "OK", "base": base, "after": after,
+            "dir": _direction(base, after, (band or 0) * DEADBAND_ATR),
+            "note": ""}
+
+
+def _agreement(asset_dir: str, leg_dir: str, inverse: bool) -> str:
+    """Did the asset move the way this leg's stated convention expects?"""
+    if asset_dir in ("UNKNOWN", "FLAT") or leg_dir in ("UNKNOWN", "FLAT"):
+        return "NEUTRAL"
+    expected = ("UP" if leg_dir == "DOWN" else "DOWN") if inverse else leg_dir
+    return "AGREE" if asset_dir == expected else "CONFLICT"
+
+
+def _classify(asset: str, asset_dir: str, dxy: dict, y10: dict) -> tuple:
+    """Which channel explains the move, from the legs actually present."""
+    d_ag = (_agreement(asset_dir, dxy["dir"], asset in INVERSE_TO_DXY)
+            if dxy["state"] == "OK" and asset in INVERSE_TO_DXY else "UNKNOWN")
+    y_ag = (_agreement(asset_dir, y10["dir"], asset in INVERSE_TO_Y10)
+            if y10["state"] == "OK" and asset in INVERSE_TO_Y10 else "UNKNOWN")
+    used = [n for n, a in (("DXY", d_ag), ("US10Y", y_ag)) if a != "UNKNOWN"]
+
+    if not used:
+        return "UNKNOWN", "UNKNOWN", ""
+    if asset_dir in ("FLAT", "UNKNOWN"):
+        return "NO MOVE", "NEUTRAL", "+".join(used)
+
+    agrees = [n for n, a in (("DXY", d_ag), ("US10Y", y_ag)) if a == "AGREE"]
+    conflicts = [n for n, a in (("DXY", d_ag), ("US10Y", y_ag)) if a == "CONFLICT"]
+    if len(agrees) == 2:
+        channel = "DOLLAR+RATE"
+    elif agrees == ["DXY"]:
+        channel = "DOLLAR"
+    elif agrees == ["US10Y"]:
+        channel = "RATE"
+    else:
+        # Neither channel accounts for it. NOT "geopolitical" — that would
+        # be naming a cause we never observed.
+        channel = "UNEXPLAINED"
+    verdict = ("MIXED" if agrees and conflicts
+               else "AGREE" if agrees
+               else "CONFLICT" if conflicts else "NEUTRAL")
+    return channel, verdict, "+".join(used)
+
+
+def measure_event(db: Session, event: EconomicEvent, asset: str,
+                  now=None) -> EventReaction | None:
+    """Measure one (event, asset) pair. Returns None when the window has
+    not closed yet or the asset itself has no coverage — a missing ASSET
+    is not recordable at all, unlike a missing macro leg."""
+    now = now or utcnow()
+    when = aware(event.event_time)
+    tf = _finest_tf(db, asset)
+    if not tf:
+        return None
+    h1, h2, h3 = HORIZONS_BY_TF[tf]
+    if now < when + timedelta(minutes=h3 + SETTLE_MIN):
+        return None                      # no look-ahead: window still open
+
+    rows = _series(db, asset, tf, when - timedelta(minutes=h3 * 8),
+                   when + timedelta(minutes=h3 + 5))
+    base = _price_at(rows, when)
+    if base is None:
+        return None                      # nothing to measure against
+    pre = [c for c in rows if aware(c.ts) <= when]
+    a_atr = atr(pre)
+    band = (a_atr or 0) * DEADBAND_ATR
+    a1 = _price_at(rows, when + timedelta(minutes=h1))
+    a2 = _price_at(rows, when + timedelta(minutes=h2))
+    a3 = _price_at(rows, when + timedelta(minutes=h3))
+    asset_dir = _direction(base, a2, band)      # h2 is the headline horizon
+
+    dxy = _leg(db, DXY, tf, when, h2)
+    y10 = _leg(db, Y10, tf, when, h2)
+    channel, verdict, used = _classify(asset, asset_dir, dxy, y10)
+    surprise, note = surprise_of(event)
+
+    return EventReaction(
+        event_id=event.id, event_title=(event.title or "")[:255],
+        event_impact=event.impact or "", event_currency=event.currency or "",
+        event_time=when, surprise=surprise, surprise_note=note[:120],
+        asset=asset, tf_used=tf, h1_min=h1, h2_min=h2, h3_min=h3,
+        asset_base=base, asset_h1=a1, asset_h2=a2, asset_h3=a3,
+        asset_atr=a_atr, asset_dir=asset_dir,
+        dxy_base=dxy["base"], dxy_h2=dxy["after"], dxy_dir=dxy["dir"],
+        dxy_state=dxy["state"], dxy_note=dxy["note"][:160],
+        y10_base=y10["base"], y10_h2=y10["after"], y10_dir=y10["dir"],
+        y10_state=y10["state"], y10_note=y10["note"][:160],
+        channel=channel, verdict=verdict, legs_used=used, ruleset=RULESET,
+    )
+
+
+def record_reactions(db: Session, lookback_days: int = 30, now=None) -> int:
+    """Write rows for every past event whose window has closed and that we
+    have not measured yet. Idempotent — an already-recorded (event, asset,
+    ruleset) is skipped, never re-measured, because a re-measurement would
+    silently rewrite history."""
+    now = now or utcnow()
+    events = (db.query(EconomicEvent)
+              .filter(EconomicEvent.event_time <= now,
+                      EconomicEvent.event_time >= now - timedelta(days=lookback_days))
+              .order_by(EconomicEvent.event_time.asc()).all())
+    written = 0
+    for ev in events:
+        for asset in (ev.affected_symbols or []):
+            if asset in NOT_AN_ASSET:
+                continue
+            exists = (db.query(EventReaction)
+                      .filter_by(event_id=ev.id, asset=asset, ruleset=RULESET)
+                      .first())
+            if exists:
+                continue
+            row = measure_event(db, ev, asset, now=now)
+            if row is None:
+                continue
+            db.add(row)
+            written += 1
+    if written:
+        db.commit()
+        log.info("event reaction recorder wrote %d rows (%s)", written, RULESET)
+    return written
+
+
+# Evidence Law thresholds, stated here so the page and the tests agree.
+N_LUCK = 20        # below this, the table is an anecdote
+N_JUDGE = 30       # the bot box's agreed bar before promotion is discussed
+
+
+def reaction_stats(db: Session, asset: str = "") -> dict:
+    """Read model. Deliberately reports the SAMPLE before anything else:
+    the honest answer at n=3 is 'not enough evidence', and a page that
+    leads with a percentage invites the exact mistake this table exists
+    to prevent."""
+    q = db.query(EventReaction).filter(EventReaction.ruleset == RULESET)
+    if asset:
+        q = q.filter(EventReaction.asset == asset)
+    rows = q.order_by(EventReaction.event_time.desc()).all()
+    graded = [r for r in rows if r.verdict in ("AGREE", "CONFLICT", "MIXED")]
+    n = len(graded)
+    by_channel: dict[str, int] = {}
+    for r in graded:
+        by_channel[r.channel] = by_channel.get(r.channel, 0) + 1
+    y10_ok = sum(1 for r in rows if r.y10_state == "OK")
+    dxy_ok = sum(1 for r in rows if r.dxy_state == "OK")
+    return {
+        "rows": rows, "n_total": len(rows), "n_graded": n,
+        "by_channel": dict(sorted(by_channel.items(), key=lambda kv: -kv[1])),
+        "agree": sum(1 for r in graded if r.verdict == "AGREE"),
+        "conflict": sum(1 for r in graded if r.verdict == "CONFLICT"),
+        "mixed": sum(1 for r in graded if r.verdict == "MIXED"),
+        "dxy_coverage": dxy_ok, "y10_coverage": y10_ok,
+        "n_luck": N_LUCK, "n_judge": N_JUDGE,
+        "enough": n >= N_JUDGE,
+        "verdict": ("NOT ENOUGH EVIDENCE" if n < N_LUCK
+                    else "LOW SAMPLE" if n < N_JUDGE
+                    else "READY TO TEST"),
+        "ruleset": RULESET,
+    }

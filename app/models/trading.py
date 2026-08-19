@@ -886,3 +886,108 @@ def _forbid_snapshot_history_edits(mapper, connection, target):
             "market_snapshots is append-only: refusing to rewrite recorded "
             f"market state {sorted(changed)} on snapshot {target.id}. "
             "Record a NEW snapshot instead.")
+
+
+class EventReaction(Base):
+    """📐 EVENT → MACRO → ASSET REACTION RECORDER (v4.24).
+
+    One immutable row per (economic event × asset), written only AFTER the
+    measurement window has fully closed. It answers the question today's
+    gold session raised and nobody could settle: when the dollar and the
+    yield curve move after a macro event, does the asset follow the
+    channel we assume it follows — and which channel actually explains
+    the move?
+
+    THIS ROW NEVER DECIDES ANYTHING. It is evidence, recorded so the
+    hypothesis can be tested later against n>=20-30 and a validation
+    split (V7 plan, Phases 1-2). No FREEZE / HOLD / FLIP rule reads it,
+    and none may be built from it until the Evidence Law is satisfied.
+
+    THE YIELD LEG IS OPTIONAL BY DESIGN (bot box's condition, and the
+    right one): if the feed answers, it is recorded; if it does not, the
+    columns are NULL and `y10_state` says why. It never blocks the
+    recorder, is never inferred from the dollar, and never becomes a
+    dependency of anything.
+
+    ROLL HAZARD: the macro instruments are DATED contracts (`UST10Y_U6`
+    is September 2026). A rolled contract stops printing bars and raises
+    nothing — a dead feed looks exactly like a quiet market. So a leg with
+    no bars in its window is recorded as UNKNOWN with a roll note, NEVER
+    as "flat".
+    """
+
+    __tablename__ = "event_reactions"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    # What happened, denormalized so history survives the event row.
+    event_id: Mapped[int] = mapped_column(Integer, index=True)
+    event_title: Mapped[str] = mapped_column(String(255), default="")
+    event_impact: Mapped[str] = mapped_column(String(16), default="")
+    event_currency: Mapped[str] = mapped_column(String(8), default="")
+    event_time: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
+    # actual vs expected, as the feed gave them. HIGHER / LOWER / INLINE /
+    # UNKNOWN — deliberately NOT "hawkish": whether a higher number is
+    # hawkish depends on the indicator (higher claims are dovish), and
+    # inventing that mapping would be a guess wearing a label.
+    surprise: Mapped[str] = mapped_column(String(16), default="UNKNOWN")
+    surprise_note: Mapped[str] = mapped_column(String(120), default="")
+
+    asset: Mapped[str] = mapped_column(String(24), index=True)
+    tf_used: Mapped[str] = mapped_column(String(8), default="")
+    # Horizons actually measurable with the stored timeframe, in minutes.
+    h1_min: Mapped[int] = mapped_column(Integer, default=0)
+    h2_min: Mapped[int] = mapped_column(Integer, default=0)
+    h3_min: Mapped[int] = mapped_column(Integer, default=0)
+
+    asset_base: Mapped[float | None] = mapped_column(Float, nullable=True)
+    asset_h1: Mapped[float | None] = mapped_column(Float, nullable=True)
+    asset_h2: Mapped[float | None] = mapped_column(Float, nullable=True)
+    asset_h3: Mapped[float | None] = mapped_column(Float, nullable=True)
+    asset_atr: Mapped[float | None] = mapped_column(Float, nullable=True)
+    asset_dir: Mapped[str] = mapped_column(String(8), default="UNKNOWN")
+
+    dxy_base: Mapped[float | None] = mapped_column(Float, nullable=True)
+    dxy_h2: Mapped[float | None] = mapped_column(Float, nullable=True)
+    dxy_dir: Mapped[str] = mapped_column(String(8), default="UNKNOWN")
+    dxy_state: Mapped[str] = mapped_column(String(16), default="UNKNOWN")
+    dxy_note: Mapped[str] = mapped_column(String(160), default="")
+
+    y10_base: Mapped[float | None] = mapped_column(Float, nullable=True)
+    y10_h2: Mapped[float | None] = mapped_column(Float, nullable=True)
+    y10_dir: Mapped[str] = mapped_column(String(8), default="UNKNOWN")
+    y10_state: Mapped[str] = mapped_column(String(16), default="UNKNOWN")
+    y10_note: Mapped[str] = mapped_column(String(160), default="")
+
+    # Which channel explains the asset move, from the legs that were
+    # actually present. "UNEXPLAINED" means neither the dollar nor the
+    # yield channel accounts for it — NOT "geopolitical", which would be
+    # naming a cause we cannot observe.
+    channel: Mapped[str] = mapped_column(String(24), default="UNKNOWN")
+    verdict: Mapped[str] = mapped_column(String(16), default="UNKNOWN")
+    legs_used: Mapped[str] = mapped_column(String(48), default="")
+    ruleset: Mapped[str] = mapped_column(String(24), default="")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+# Recorded history is not editable. The whole value of this table is that
+# nobody can quietly improve a past measurement once the hypothesis it
+# tests becomes inconvenient — the same law as market_snapshots.
+FROZEN_REACTION_FIELDS = {
+    "event_id", "event_title", "event_impact", "event_currency", "event_time",
+    "surprise", "surprise_note", "asset", "tf_used", "h1_min", "h2_min",
+    "h3_min", "asset_base", "asset_h1", "asset_h2", "asset_h3", "asset_atr",
+    "asset_dir", "dxy_base", "dxy_h2", "dxy_dir", "dxy_state", "dxy_note",
+    "y10_base", "y10_h2", "y10_dir", "y10_state", "y10_note", "channel",
+    "verdict", "legs_used", "ruleset",
+}
+
+
+@_sa_event.listens_for(EventReaction, "before_update")
+def _forbid_reaction_history_edits(mapper, connection, target):
+    changed = [a.key for a in sa_inspect(target).attrs
+               if a.key in FROZEN_REACTION_FIELDS and a.history.has_changes()]
+    if changed:
+        raise SnapshotImmutable(
+            "event_reactions is append-only: refusing to rewrite recorded "
+            f"measurements {sorted(changed)} on reaction {target.id}. A new "
+            "ruleset records NEW rows; it never edits old ones.")

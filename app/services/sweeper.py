@@ -192,6 +192,17 @@ def run_sweep(db: Session) -> dict:
             result["lane_scored"] = n
     except Exception:
         log.exception("phase-1 collector failed")
+    # v4.24: record what the dollar and the yield curve did around each
+    # closed economic event, next to what the asset did. EVIDENCE ONLY —
+    # no rule reads it, and a missing macro leg never blocks a row.
+    try:
+        from app.services.reaction import record_reactions
+
+        n = record_reactions(db)
+        if n:
+            result["event_reactions"] = n
+    except Exception:
+        log.exception("event reaction recorder failed")
     # v4.1: one Market Brief per asset per session block. Context layer —
     # it never touches the trading pipeline.
     try:

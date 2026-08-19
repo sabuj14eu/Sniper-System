@@ -1,0 +1,112 @@
+{% extends "dash/_base.html" %}
+{% block content %}
+{# 📐 EVENT REACTION RECORDER (v4.24). Evidence, not a rule. The sample
+   size is stated FIRST on purpose: at n=3 the honest answer is "not
+   enough evidence", and a page that leads with a percentage invites the
+   exact mistake this table exists to prevent. #}
+<h1 class="text-2xl font-bold text-white mb-1">📐 Event reaction — dollar, yields, asset</h1>
+<p class="text-sm text-slate-500 mb-4">For every economic event whose window has closed: where the asset, the dollar
+  and the 10-year were before, where they were after, and which channel — if any — explains the move.
+  <span class="text-slate-400">Nothing here decides anything.</span> No FREEZE / HOLD / FLIP rule reads this table,
+  and none may be built from it until n ≥ {{ stats.n_judge }} and a validation split say it earned promotion.</p>
+
+<div class="grid md:grid-cols-4 gap-3 mb-4">
+  <div class="bg-slate-900 border border-slate-800 rounded-xl p-4">
+    <div class="text-[10px] uppercase tracking-wider text-slate-500">Evidence</div>
+    <div class="text-2xl font-bold {{ 'text-emerald-400' if stats.enough else 'text-amber-400' }}">{{ stats.verdict }}</div>
+    <div class="text-xs text-slate-500 mt-1">{{ stats.n_graded }} graded of {{ stats.n_total }} recorded ·
+      luck below {{ stats.n_luck }}, judgeable at {{ stats.n_judge }}</div>
+  </div>
+  <div class="bg-slate-900 border border-slate-800 rounded-xl p-4">
+    <div class="text-[10px] uppercase tracking-wider text-slate-500">Agreed with convention</div>
+    <div class="text-2xl font-bold text-slate-200">{{ stats.agree }}</div>
+    <div class="text-xs text-slate-500 mt-1">conflict {{ stats.conflict }} · mixed {{ stats.mixed }}</div>
+  </div>
+  <div class="bg-slate-900 border border-slate-800 rounded-xl p-4">
+    <div class="text-[10px] uppercase tracking-wider text-slate-500">Dollar leg coverage</div>
+    <div class="text-2xl font-bold {{ 'text-slate-200' if stats.dxy_coverage else 'text-slate-600' }}">{{ stats.dxy_coverage }}</div>
+    <div class="text-xs text-slate-500 mt-1">rows with usable DXY bars</div>
+  </div>
+  <div class="bg-slate-900 border border-slate-800 rounded-xl p-4">
+    <div class="text-[10px] uppercase tracking-wider text-slate-500">Yield leg coverage</div>
+    <div class="text-2xl font-bold {{ 'text-slate-200' if stats.y10_coverage else 'text-slate-600' }}">{{ stats.y10_coverage }}</div>
+    <div class="text-xs text-slate-500 mt-1">optional by design — absence never blocks a row</div>
+  </div>
+</div>
+
+{% if not stats.y10_coverage %}
+<div class="bg-slate-900 border border-dashed border-slate-700 rounded-xl px-4 py-3 text-xs text-slate-400 mb-4">
+  <span class="font-semibold text-white">No yield bars stored yet.</span> The recorder keeps running on dollar + asset
+  and writes <span class="font-mono">UNKNOWN</span> for the rate channel — it is never inferred from the dollar.
+  With the yield leg the table can separate a <em>dollar-driven</em> move from a <em>rate-driven</em> one; without it,
+  it can only say the dollar agreed or conflicted. That is the whole reason the leg exists.</div>
+{% endif %}
+
+{% if stats.by_channel %}
+<div class="bg-slate-900 border border-slate-800 rounded-xl p-4 mb-4">
+  <div class="text-[10px] uppercase tracking-wider text-slate-500 mb-2">Which channel explained the move</div>
+  <div class="flex flex-wrap gap-4 text-sm">
+    {% for name, count in stats.by_channel.items() %}
+    <div><span class="font-mono text-white">{{ count }}</span>
+      <span class="text-slate-400 ml-1">{{ name }}</span></div>
+    {% endfor %}
+  </div>
+  <div class="text-[11px] text-slate-600 mt-2">UNEXPLAINED means neither the dollar nor the yield channel accounts for
+    the move. It does <em>not</em> mean "geopolitical" — that would be naming a cause we never observed.</div>
+</div>
+{% endif %}
+
+<form method="post" action="/event-reaction/record" class="mb-4">
+  <button class="bg-slate-800 hover:bg-slate-700 text-slate-200 rounded-lg px-4 py-1.5 text-sm">
+    Record any closed windows now</button>
+  <span class="text-[11px] text-slate-600 ml-2">Runs automatically every sweep; this is only for impatience.
+    Already-measured events are skipped, never re-measured.</span>
+</form>
+
+{% if stats.rows %}
+<div class="bg-slate-900 border border-slate-800 rounded-xl p-4 overflow-x-auto">
+  <table class="data w-full text-xs">
+    <tr><th>Event</th><th>Asset</th><th>Surprise</th><th>Asset</th><th>DXY</th><th>US10Y</th>
+      <th>Channel</th><th>Verdict</th><th>Window</th></tr>
+    {% for r in stats.rows[:60] %}
+    <tr>
+      <td class="text-slate-300">{{ r.event_title[:44] }}
+        <div class="text-[10px] text-slate-600">{{ r.event_time.strftime('%d %b %H:%M') }} UTC · {{ r.event_impact }}</div></td>
+      <td class="font-mono text-white">{{ r.asset }}</td>
+      <td>
+        <span class="{{ 'text-slate-300' if r.surprise != 'UNKNOWN' else 'text-slate-600' }}">{{ r.surprise }}</span>
+        {% if r.surprise_note %}<div class="text-[10px] text-slate-600">{{ r.surprise_note }}</div>{% endif %}</td>
+      <td><span class="font-semibold {{ {'UP':'text-emerald-400','DOWN':'text-rose-400'}.get(r.asset_dir,'text-slate-500') }}">{{ r.asset_dir }}</span>
+        {% if r.asset_base and r.asset_h2 %}
+        <div class="text-[10px] text-slate-600 font-mono">{{ r.asset_base }} → {{ r.asset_h2 }}</div>{% endif %}</td>
+      <td>{% if r.dxy_state == 'OK' %}
+        <span class="{{ {'UP':'text-emerald-400','DOWN':'text-rose-400'}.get(r.dxy_dir,'text-slate-500') }}">{{ r.dxy_dir }}</span>
+        {% else %}<span class="text-slate-600" title="{{ r.dxy_note }}">{{ r.dxy_state }}</span>{% endif %}</td>
+      <td>{% if r.y10_state == 'OK' %}
+        <span class="{{ {'UP':'text-emerald-400','DOWN':'text-rose-400'}.get(r.y10_dir,'text-slate-500') }}">{{ r.y10_dir }}</span>
+        {% else %}<span class="text-slate-600" title="{{ r.y10_note }}">{{ r.y10_state }}</span>{% endif %}</td>
+      <td class="text-slate-300">{{ r.channel }}
+        {% if r.legs_used %}<div class="text-[10px] text-slate-600">from {{ r.legs_used }}</div>{% endif %}</td>
+      <td class="font-semibold {{ {'AGREE':'text-emerald-400','CONFLICT':'text-amber-400','MIXED':'text-sky-400'}.get(r.verdict,'text-slate-500') }}">{{ r.verdict }}</td>
+      <td class="text-slate-600 font-mono text-[10px]">{{ r.tf_used }} · T+{{ r.h2_min }}m</td>
+    </tr>
+    {% endfor %}
+  </table>
+  <div class="text-[11px] text-slate-600 mt-2">Direction is measured at T+{{ stats.rows[0].h2_min }} minutes against a
+    {{ (100 * 0.25) | round | int }}%-of-ATR deadband, so noise reads FLAT rather than as a direction.
+    Ruleset <span class="font-mono">{{ stats.ruleset }}</span> — a new convention writes NEW rows, it never edits these.</div>
+</div>
+{% else %}
+<div class="bg-slate-900 border border-dashed border-slate-700 rounded-xl p-6 text-sm text-slate-500">
+  Nothing recorded yet. A row appears once an event's window has fully closed and the asset has stored candles
+  covering it — no look-ahead, and no row written from a bar that had not closed.</div>
+{% endif %}
+
+<div class="mt-4 text-[11px] text-slate-600 max-w-3xl">
+  <span class="font-semibold text-slate-500">Why the macro legs can vanish without an error.</span>
+  The dollar and yield instruments are DATED contracts (<span class="font-mono">UST10Y_U6</span> is September 2026).
+  When one rolls it simply stops printing bars — nothing raises. A dead feed is indistinguishable from a quiet market,
+  so a leg with no bars in its window is recorded as UNKNOWN with a roll note, never as FLAT. Watch the newest-bar age
+  on <a href="/live-bridge" class="text-brand">Live Bridge</a>: if a macro leg's age stops moving, it has rolled.
+</div>
+{% endblock %}
