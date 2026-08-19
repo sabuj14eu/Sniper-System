@@ -99,15 +99,31 @@ no live callers). Worth keeping written down because it is the shape of
 bug this whole project keeps meeting: a fail-safe default turning a
 security change into a behaviour change that nothing reports.
 
-**BOT-OPS-1 — the reporter has no backup and no history.** ~342 lines of
-production code, unversioned, on one Windows box. It is the only source
-of every candle this platform stores, so losing it costs the feed and the
-knowledge of how the feed worked. Raised by the bot box itself; not urgent
-now that its symbol list turned out to be `BB_CANDLE_SYMBOLS` config
-rather than a code edit, but "small and works" is exactly the profile of
-the file nobody backs up until the disk goes. Their repo is the natural
-home; this repo can hold it instead if that is easier, since it already
-serves `/downloads/mt5-reporter.py`.
+**BOT-OPS-1 — the premise was wrong: the reporter IS versioned. What is
+actually open is PROVENANCE.** Raised as "342 lines of production code,
+unversioned, on one disk". It is in this repo at
+`agents/mt5_reporter/mt5_reporter.py` and has been since the original
+"Add MT5 reporter agent" commit — **five commits of history**, and the
+platform serves it at `/downloads/mt5-reporter.py`. It is **342 lines**
+and reads `BB_CANDLE_SYMBOLS`, matching the bot box's description exactly.
+No secrets: every value comes from an env var, the docstring holds
+placeholders only.
+- ⬜ **The real question is whether the file RUNNING on the Windows box is
+  this file.** Matching line count and matching env var is strong
+  evidence, not proof — `PINE-1` below is this exact situation, where two
+  plausible-looking copies of the indicator had silently diverged from
+  what was live.
+- Settle it with a hash, never a paste. Repo copy, this commit:
+  `sha256 af9037297bb40c56f53cc7869bda7d7c23d08f63c4fe38e8ceb6e6c62d959c1a`.
+  Bot box runs `Get-FileHash -Algorithm SHA256 <running path>` (the path
+  comes from `nssm get BrotherBotReporter Application` / `AppParameters`).
+- Match → the item closes as already-done, nothing to commit.
+- Differ → **the RUNNING file is authoritative**, and it comes here so
+  the diff shows what drifted. Do not overwrite the box from the repo.
+- ❌ **Do not paste the repo copy into chat for them to commit.** That
+  creates a third copy whose provenance is a chat window, and risks
+  replacing a live file with a stale one — precisely the PINE-1 failure,
+  repeated with the reporter instead of the indicator.
 
 **BOT-P0-1 — CLOSED 2026-08-19 (both sides, verified).** The bot box fixed
 the journal writes and backfilled 202 finished trades to
