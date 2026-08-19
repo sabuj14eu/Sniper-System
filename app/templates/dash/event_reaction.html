@@ -34,6 +34,27 @@
   </div>
 </div>
 
+{# Prefix aliasing makes a contract ROLL free — DXY_U6 and DXY_Z6 both land
+   on DXY. What it cannot fix is a feed that stops entirely, which from
+   this table's side is indistinguishable from a calm market. So the age
+   of the newest bar is checked and named. #}
+<div class="bg-slate-900 border border-slate-800 rounded-xl px-4 py-3 mb-4">
+  <div class="text-[10px] uppercase tracking-wider text-slate-500 mb-2">Macro feed health</div>
+  <div class="flex flex-wrap gap-x-8 gap-y-2 text-sm">
+    {% for f in stats.feeds %}
+    <div>
+      <span class="font-mono text-slate-300">{{ f.symbol }}</span>
+      <span class="ml-2 font-semibold {{ {'LIVE':'text-emerald-400','STALE':'text-rose-400','ABSENT':'text-slate-600','CLOSED':'text-slate-500'}[f.state] }}">{{ f.state }}</span>
+      {% if f.age_min is not none %}<span class="text-slate-600 text-xs ml-1">newest bar {{ f.age_min }}m old</span>{% endif %}
+      {% if f.note %}<div class="text-[11px] {{ 'text-rose-300' if f.state == 'STALE' else 'text-slate-600' }} max-w-md">{{ f.note }}</div>{% endif %}
+    </div>
+    {% endfor %}
+  </div>
+  <div class="text-[11px] text-slate-600 mt-2">Contract rolls are handled at ingest — <span class="font-mono">DXY_U6</span>
+    and <span class="font-mono">DXY_Z6</span> both store as <span class="font-mono">DXY</span>, so September costs nothing.
+    A feed that <em>stops</em> is the failure this panel exists for.</div>
+</div>
+
 {% if not stats.y10_coverage %}
 <div class="bg-slate-900 border border-dashed border-slate-700 rounded-xl px-4 py-3 text-xs text-slate-400 mb-4">
   <span class="font-semibold text-white">No yield bars stored yet.</span> The recorder keeps running on dollar + asset

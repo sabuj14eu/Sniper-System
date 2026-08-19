@@ -291,3 +291,105 @@ def test_the_recorder_cannot_reach_a_decision(client):
         f"the reaction recorder grew a decision path: {hits}. It records "
         f"evidence. Promotion needs n>={30} and a validation split, and the "
         f"rule lives on the bot box, never here.")
+
+
+# ------------------------------------------- G. the roll, end to end at ingest
+#
+# The bot box's design point, checked against what this repo ALREADY does
+# rather than built a second time: candles arrive under the raw MT5 names
+# (`UST10Y_U6`, `DXY_U6`) and must land on the logical names the recorder
+# queries — and must KEEP landing there after September, when `_U6`
+# becomes `_Z6`. An exact-match alias would silently stop matching and the
+# recorder would write UNKNOWN legs forever with nothing raising.
+
+H = {"X-Brain-Secret": "test-brain-secret"}
+
+
+def test_raw_contract_names_land_on_the_logical_macro_symbols(client):
+    from app.database import SessionLocal
+    from app.models.trading import Candle
+
+    db = SessionLocal()
+    _clean(db, "DXY", "US10Y", "US30Y")
+    db.close()
+
+    base = int(utcnow().timestamp()) // 900 * 900 - 900 * 30
+    for raw, close in (("UST10Y_U6", 108.834), ("DXY_U6", 98.678)):
+        bars = [{"ts": base + i * 900, "o": close, "h": close + 0.05,
+                 "l": close - 0.05, "c": close, "v": 10} for i in range(5)]
+        r = client.post("/webhooks/brain/candles", headers=H,
+                        json={"symbol": raw, "tf": "15m", "candles": bars})
+        assert r.status_code == 200
+
+    db = SessionLocal()
+    assert db.query(Candle).filter_by(symbol="US10Y", tf="15m").count() == 5
+    assert db.query(Candle).filter_by(symbol="DXY", tf="15m").count() == 5
+    # The raw names must NOT also exist, or the recorder reads one row and
+    # the chart reads another.
+    assert db.query(Candle).filter_by(symbol="UST10Y_U6").count() == 0
+    assert db.query(Candle).filter_by(symbol="DXY_U6").count() == 0
+    db.close()
+
+
+def test_the_september_roll_keeps_landing_on_the_same_symbol(client):
+    """_U6 (September 2026) becomes _Z6 (December). Both must store as the
+    same logical symbol, or the series silently splits at the roll."""
+    from app.database import SessionLocal
+    from app.models.trading import Candle
+
+    db = SessionLocal()
+    _clean(db, "DXY", "US10Y")
+    db.close()
+
+    base = int(utcnow().timestamp()) // 900 * 900 - 900 * 40
+    for raw, offset in (("DXY_U6", 0), ("DXY_Z6", 10), ("DXY_H7", 20)):
+        bars = [{"ts": base + (offset + i) * 900, "o": 98.6, "h": 98.7,
+                 "l": 98.5, "c": 98.6, "v": 10} for i in range(5)]
+        assert client.post("/webhooks/brain/candles", headers=H,
+                           json={"symbol": raw, "tf": "15m",
+                                 "candles": bars}).status_code == 200
+
+    db = SessionLocal()
+    # One continuous series across three contract generations.
+    assert db.query(Candle).filter_by(symbol="DXY", tf="15m").count() == 15
+    db.close()
+
+
+def test_the_bond_never_collides_with_the_dow(client):
+    """UST30Y is the 30-YEAR BOND; US30 is the Dow. Sharing a row would
+    average a bond into an equity index and nothing would look wrong."""
+    from app.routers.webhooks import canonical_symbol
+
+    assert canonical_symbol("UST30Y_U6") == "US30Y"
+    assert canonical_symbol("US30") == "US30"
+    assert canonical_symbol("UST10Y_U6") == "US10Y"
+    assert canonical_symbol("DXY_U6") == "DXY"
+    assert canonical_symbol("DXY_Z6") == "DXY"
+
+
+def test_a_macro_feed_that_stops_is_named_not_treated_as_calm(client):
+    """The one silent failure prefix aliasing does NOT fix: a reporter
+    that dies, or a contract delisted with no successor. From the table's
+    side that is indistinguishable from a quiet market."""
+    from app.database import SessionLocal
+    from app.services.reaction import macro_feed_health
+
+    db = SessionLocal()
+    _clean(db, "DXY", "US10Y")
+    now = utcnow()
+    # DXY printing normally; US10Y stopped six hours ago.
+    _pre(db, "DXY", now, 4, first=98.6)
+    _mk_candles(db, "US10Y", now - timedelta(hours=8), 4, first=108.8)
+    try:
+        health = {f["symbol"]: f for f in macro_feed_health(db, now=now)}
+        # On a weekday both are judged; at the weekend both read CLOSED,
+        # which is also correct and must not be reported as a fault.
+        if health["DXY"]["market_open"]:
+            assert health["DXY"]["state"] == "LIVE"
+            assert health["US10Y"]["state"] == "STALE"
+            assert "NOT a quiet market" in health["US10Y"]["note"]
+        else:
+            assert health["DXY"]["state"] == "CLOSED"
+    finally:
+        _clean(db, "DXY", "US10Y")
+        db.close()

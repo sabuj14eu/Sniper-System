@@ -300,6 +300,47 @@ def record_reactions(db: Session, lookback_days: int = 30, now=None) -> int:
     return written
 
 
+# A macro feed that simply stops is the one silent failure prefix
+# aliasing does NOT fix. Because `DXY_U6` and `DXY_Z6` both land on `DXY`,
+# a contract roll costs nothing — but a dead reporter, or a contract
+# delisted with no successor, looks identical to a quiet market from the
+# table's side. So the newest bar's age is checked and named.
+MACRO_STALE_MIN = 120
+
+
+def macro_feed_health(db: Session, now=None) -> list[dict]:
+    """Is each macro leg actually still printing? LIVE / STALE / ABSENT,
+    with the weekend accounted for so a closed market is not reported as
+    a broken feed."""
+    from app.services.market_time import market_status
+
+    now = now or utcnow()
+    out = []
+    for sym in MACRO_SYMBOLS:
+        row = (db.query(Candle).filter(Candle.symbol == sym)
+               .order_by(Candle.ts.desc()).first())
+        market = market_status(sym, now)
+        if row is None:
+            out.append({"symbol": sym, "state": "ABSENT", "last": None,
+                        "age_min": None, "market_open": market["open"],
+                        "note": "no bars ever stored — the reporter is not "
+                                "sending this symbol yet"})
+            continue
+        age = int((now - aware(row.ts)).total_seconds() // 60)
+        if not market["open"]:
+            state, note = "CLOSED", "market closed — absence is expected here"
+        elif age > MACRO_STALE_MIN:
+            state = "STALE"
+            note = (f"newest bar is {age} minutes old while the market is "
+                    f"open — the reporter stopped, or the contract was "
+                    f"delisted with no successor. This is NOT a quiet market.")
+        else:
+            state, note = "LIVE", ""
+        out.append({"symbol": sym, "state": state, "last": aware(row.ts),
+                    "age_min": age, "market_open": market["open"], "note": note})
+    return out
+
+
 # Evidence Law thresholds, stated here so the page and the tests agree.
 N_LUCK = 20        # below this, the table is an anecdote
 N_JUDGE = 30       # the bot box's agreed bar before promotion is discussed
@@ -334,4 +375,5 @@ def reaction_stats(db: Session, asset: str = "") -> dict:
                     else "LOW SAMPLE" if n < N_JUDGE
                     else "READY TO TEST"),
         "ruleset": RULESET,
+        "feeds": macro_feed_health(db),
     }

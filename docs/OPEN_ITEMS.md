@@ -50,14 +50,20 @@ platform `.env` (and `BB_BRIDGE_KEY` once issued).
 **PLAT-MACRO-1 — the reaction recorder needs macro candles to record.**
 v4.24 ships the table, the page and the guards; it writes `UNKNOWN` for
 any leg with no stored bars, which is correct but empty. Outstanding:
-- ⬜ **`US10Y` candles** — confirmed available bot-side as `UST10Y_U6`
-  ("US T-Note 10 YR-September 26 CFD"); the bridge maps `US10Y` to it.
-  Needs adding to the candle feed that posts to `/webhooks/brain/candles`.
-- ⬜ **`DXY` candles** — which index this terminal serves is UNRESOLVED.
-  The bridge maps `DXY`→`USDX`; the brain box reads `DXY_U6`. Two boxes,
-  two terminals, and they may not list the same instrument. The bot box
-  is probing. **Do not wire the dollar leg until that comes back** — a
-  silently different index is worse than no index.
+- ⬜ **`US10Y` and `DXY` candles** — both probed and confirmed with live
+  bars (`UST10Y_U6` 108.834, `DXY_U6` 98.678, same 15m bar). Bot side
+  this is a CONFIG change, not a deploy: the reporter reads its symbol
+  list from `BB_CANDLE_SYMBOLS`, so the two names are appended to the
+  existing value (never replacing it — `AppEnvironmentExtra` sets all
+  variables together). Platform side needs **nothing**: ingest already
+  strips the CME month suffix and aliases, proven by
+  `tests/test_event_reaction.py` (v4.25).
+- ✅ **The `USDX` mapping bug, found by the same probe.** The v7 bridge
+  had `DXY`→`USDX`, which that terminal does not list — every dollar-index
+  read through the bridge had failed invisibly since the map was written.
+  Fixed bot-side to `DXY_U6`, matching the brain box. Recorded because it
+  is the third instance of the same failure shape (bad alias looks exactly
+  like a working symbol until something is actually attempted).
 - ⬜ **5-minute candles** for the measured assets, if T+5 is wanted. With
   15m storage the first honest horizon is T+15.
 - Proof it is closed: `dxy_coverage` / `y10_coverage` on `/event-reaction`
@@ -69,11 +75,15 @@ any leg with no stored bars, which is correct but empty. Outstanding:
 **PLAT-MACRO-2 — dated contracts roll and nothing errors.** `_U6` is
 September 2026. When `UST10Y_U6` / `DXY_U6` roll, the old symbol simply
 stops printing bars; a dead feed is indistinguishable from a quiet
-market. Platform side already refuses to call a bar-less leg "flat"
-(v4.24, guarded by test). Still wanted: a standing check that flags a
-macro symbol whose newest stored bar has stopped advancing, so the roll
-is noticed in hours rather than at the next audit. Bot side the symbol is
-an env override, so a roll is a config change and a restart, not a deploy.
+market. **Largely closed (v4.25).** Ingest strips the month suffix, so `DXY_U6`,
+`DXY_Z6` and `DXY_H7` are one continuous series — the roll itself now
+costs nothing, proven by test. A bar-less leg is UNKNOWN, never "flat"
+(v4.24). And `macro_feed_health` on `/event-reaction` names a macro
+symbol whose newest bar has stopped advancing (LIVE / STALE / ABSENT /
+CLOSED, weekend-aware), which is the failure aliasing cannot fix: a dead
+reporter or a contract delisted with **no successor**. Remaining: nobody
+is alerted, it must be looked at. Bot side the symbol is an env override,
+so a roll is a config change and a restart, not a deploy.
 
 ## Bot box (brain-v2 / v7 — coordinate via the user's brain session)
 
@@ -88,6 +98,16 @@ anywhere. `/spread` and `/symbolspec` are gated unconditionally (verified
 no live callers). Worth keeping written down because it is the shape of
 bug this whole project keeps meeting: a fail-safe default turning a
 security change into a behaviour change that nothing reports.
+
+**BOT-OPS-1 — the reporter has no backup and no history.** ~342 lines of
+production code, unversioned, on one Windows box. It is the only source
+of every candle this platform stores, so losing it costs the feed and the
+knowledge of how the feed worked. Raised by the bot box itself; not urgent
+now that its symbol list turned out to be `BB_CANDLE_SYMBOLS` config
+rather than a code edit, but "small and works" is exactly the profile of
+the file nobody backs up until the disk goes. Their repo is the natural
+home; this repo can hold it instead if that is easier, since it already
+serves `/downloads/mt5-reporter.py`.
 
 **BOT-P0-1 — CLOSED 2026-08-19 (both sides, verified).** The bot box fixed
 the journal writes and backfilled 202 finished trades to

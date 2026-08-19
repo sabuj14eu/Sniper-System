@@ -1,5 +1,42 @@
 # Changelog
 
+## 4.25 — The roll alias was already here; the feed-death detector was not
+
+The bot box asked for prefix aliasing before switching the macro feeds on:
+raw MT5 names arrive as `DXY_U6` / `UST10Y_U6`, the recorder queries `DXY`
+/ `US10Y`, and an exact-match alias would silently stop matching in
+September when `_U6` becomes `_Z6`. Correct concern — and **this repo
+already does it**, from v3.14/v3.15, after the last roll went dark.
+`canonical_symbol` strips a CME month suffix and then aliases, so
+`UST10Y_U6` → `UST10Y` → `US10Y` and `DXY_U6` → `DXY`.
+
+Rather than build it twice, this release **proves it end to end** and pins
+it, because "I read the code and it looks right" is how the varchar bug
+survived 269 passing tests:
+- Candles posted as `UST10Y_U6` and `DXY_U6` land as `US10Y` and `DXY`,
+  and the raw names do **not** also exist as separate rows.
+- `DXY_U6` → `DXY_Z6` → `DXY_H7` store as **one continuous series** across
+  three contract generations. September costs nothing.
+- `UST30Y_U6` → `US30Y`, never `US30`. The 30-year bond and the Dow
+  sharing a row would average a bond into an equity index and nothing
+  would look wrong. Already guarded in v3.15; now asserted.
+
+**What prefix aliasing does NOT fix, and is new here.** A roll is free
+precisely because both contracts land on the same symbol — but a feed that
+simply *stops* (reporter dead, or a contract delisted with no successor)
+is indistinguishable from a quiet market from the table's side. So
+`macro_feed_health` names it: LIVE / STALE / ABSENT / CLOSED, with the
+weekend accounted for so a shut market is never reported as a fault. It is
+shown on `/event-reaction` and says in plain words that a stale macro leg
+is *not* a calm one.
+
+Also recorded from their probe: the v7 bridge had `DXY` mapped to `USDX`,
+which that terminal does not list at all — every dollar-index read through
+the bridge had been failing invisibly since the map was written. Refusing
+to wire the dollar column until it was probed was worth the delay.
+358 tests passing (4 new). No migration.
+
+
 ## 4.24 — 📐 Event Reaction recorder: measure the macro channels, don't trade them
 
 Today's gold session (roughly 4356 → 4500 on hawkish FOMC minutes) posed a
