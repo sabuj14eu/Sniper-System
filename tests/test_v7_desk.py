@@ -230,3 +230,125 @@ def test_the_page_is_in_the_sidebar(user_client):
     in the WORKSPACE group is part of the feature, not decoration."""
     body = user_client.get("/desk").text
     assert 'href="/v7"' in body and "v7 Desk" in body
+
+
+# --- v4.16: reconciliation + the nightly evidence report -------------------
+
+def _post_hb(client, **payload):
+    from app.models.user import utcnow
+
+    assert client.post("/webhooks/brain/artifact", headers=H, json={
+        "kind": "v7_heartbeat", "generated_at": utcnow().isoformat(),
+        **payload}).status_code == 200
+
+
+def test_a_missing_reconciliation_is_unknown_not_all_clear(client):
+    """The bot box asked for this explicitly, and the Freshness Law says it
+    anyway: no evidence of a problem is not evidence of no problem."""
+    from app.database import SessionLocal
+    from app.services.v7_view import reconciliation, status
+
+    db = SessionLocal()
+    _clear(db)
+    _post_hb(client, balance=1000.0, bridge_ok=True)
+    rc = reconciliation(status(db))
+    assert rc["state"] == "UNKNOWN" and rc["rows"] == []
+    assert "NOT the same as all clear" in rc["note"]
+    _clear(db)
+    db.close()
+
+
+def test_reconciliation_renders_v7s_own_labels_verbatim(client):
+    """The two live oddities this was built for: US30 showing a REJECT
+    beside two SELLs (MIXED_OWNERSHIP — one is v7's, one is not) and
+    SILVER showing a BUY verdict beside a pending SELL LIMIT
+    (NOT_PLACED_BY_V7 — v7's bridge sends DEAL only, it cannot place a
+    pending). The platform states v7's label; it decides nothing."""
+    from app.database import SessionLocal
+    from app.services.v7_view import reconciliation, status
+
+    db = SessionLocal()
+    _clear(db)
+    _post_hb(client, balance=1000.0, reconciliation=[
+        {"symbol": "US30", "label": "MIXED_OWNERSHIP",
+         "why": "one position is v7's, one is not; v7 holds at most one per class",
+         "v7_stance": "REJECT", "v7_gate": "GATE-SLOT",
+         "positions": [{"side": "SELL", "ticket": 111, "owner": "v7"},
+                       {"side": "SELL", "ticket": 222, "owner": "manual"}]},
+        {"symbol": "SILVER", "label": "NOT_PLACED_BY_V7",
+         "why": "v7's bridge sends TRADE_ACTION_DEAL only and cannot place a pending",
+         "v7_stance": "BUY", "positions": [{"side": "SELL LIMIT", "ticket": 333}]},
+        {"symbol": "GOLD", "label": "CONSISTENT", "why": "", "positions": []},
+    ])
+    rc = reconciliation(status(db))
+    assert rc["state"] == "OK" and len(rc["rows"]) == 3
+    by = {r["symbol"]: r for r in rc["rows"]}
+    assert by["US30"]["label"] == "MIXED_OWNERSHIP" and by["US30"]["tone"] == "info"
+    assert by["SILVER"]["label"] == "NOT_PLACED_BY_V7"
+    assert "cannot place a pending" in by["SILVER"]["why"]     # v7's words
+    assert by["GOLD"]["tone"] == "ok"
+    assert rc["counts"]["MIXED_OWNERSHIP"] == 1
+
+    # an unrecognised label still renders rather than vanishing
+    _clear(db)
+    _post_hb(client, reconciliation=[{"symbol": "X", "label": "SOMETHING_NEW"}])
+    rc = reconciliation(status(db))
+    assert rc["rows"][0]["label"] == "SOMETHING_NEW"
+    _clear(db)
+    db.close()
+
+
+def test_the_evidence_report_is_displayed_as_sent_never_recomputed(client):
+    """The bot box's request, verbatim: 'display them as sent and don't
+    recompute or re-threshold anything.' Every verdict comes from v7's own
+    VALIDATE half of a 70/30 split."""
+    from app.database import SessionLocal
+    from app.models.trading import BrainArtifact
+    from app.models.user import utcnow
+    from app.services.v7_view import evidence
+
+    db = SessionLocal()
+    db.query(BrainArtifact).filter_by(kind="v7_evidence").delete()
+    db.commit()
+    assert evidence(db)["state"] == "NONE"
+
+    client.post("/webhooks/brain/artifact", headers=H, json={
+        "kind": "v7_evidence", "generated_at": utcnow().isoformat(),
+        "gates": [{"gate": "GATE-AI-FILTER", "killed": 40, "resolved": 12,
+                   "validate": {"n": 12, "win_rate": 0.25, "pf": 0.4,
+                                "expectancy_r": -0.31},
+                   "verdict": "UNPROVEN"}],
+        "by_session": [{"key": "LONDON", "n": 31, "win_rate": 0.55, "pf": 1.4,
+                        "expectancy_r": 0.18, "provisional": False,
+                        "verdict": "STRONG"}],
+        "by_symbol": [{"key": "GOLD", "n": 9, "win_rate": 0.33, "pf": 0.6,
+                       "expectancy_r": -0.2, "provisional": True,
+                       "verdict": "UNPROVEN"}],
+        "excursions": {"median_stop_headroom_r": 0.42},
+    })
+    e = evidence(db)
+    assert e["state"] == "OK"
+    # values arrive untouched — no rounding, no re-derivation, no re-labelling
+    assert e["gates"][0]["validate"]["win_rate"] == 0.25
+    assert e["gates"][0]["verdict"] == "UNPROVEN"
+    assert e["by_symbol"][0]["provisional"] is True
+    assert e["excursions"]["median_stop_headroom_r"] == 0.42
+    assert "never recomputed" in e["note"]
+    db.query(BrainArtifact).filter_by(kind="v7_evidence").delete()
+    db.commit()
+    db.close()
+
+
+def test_the_service_never_computes_a_win_rate_of_its_own():
+    """Structural guard for 'display as sent': the module may READ these
+    keys but must never build one. A second calculation here would be a
+    second, quietly different truth about the same trades."""
+    from pathlib import Path
+
+    src = Path("app/services/v7_view.py").read_text()
+    code = "".join("\n".join(
+        ln for ln in src.splitlines() if not ln.strip().startswith("#")
+    ).split('"""')[::2])
+    for forbidden in ("win_rate =", "win_rate=", "pf =", "expectancy_r =",
+                      "/ len(", "sum("):
+        assert forbidden not in code, forbidden

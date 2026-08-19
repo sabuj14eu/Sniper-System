@@ -1,5 +1,40 @@
 # Changelog
 
+## 4.16 — v7's reconciliation and its nightly evidence report, rendered as sent
+
+Two new things the bot box now pushes on the existing contract (same
+endpoint, same `X-Brain-Secret`, same one-way direction — no new auth).
+- **Account reconciliation**, inside the `v7_heartbeat` artifact. v7
+  compares what it believes it holds against what the broker shows and
+  labels each market ITSELF: CONSISTENT, MIXED_OWNERSHIP,
+  NOT_PLACED_BY_V7, ORPHAN, GHOST, DIRECTION_MISMATCH,
+  PROVENANCE_UNKNOWN, EXPLAINED_BY_HISTORY, FLAT. The page renders those
+  labels verbatim with v7's own "why", and decides nothing about
+  ownership. This answers the two live oddities: **US30** showing a
+  REJECT beside two SELLs is MIXED_OWNERSHIP (one position is v7's, one
+  is not, and v7 holds at most one per asset class); **SILVER** showing a
+  BUY verdict beside a pending SELL LIMIT is NOT_PLACED_BY_V7, provably,
+  since v7's bridge sends `TRADE_ACTION_DEAL` only and cannot place a
+  pending order.
+  **An absent key renders UNKNOWN, never "all clear"** — the bot box asked
+  for that explicitly and the Freshness Law requires it: no evidence of a
+  problem is not evidence of no problem. An unrecognised label still
+  renders, in its own words, rather than vanishing.
+- **The nightly evidence report** (`v7_evidence`): per-gate killed /
+  resolved / VALIDATE {n, win_rate, pf, expectancy_r} with v7's verdict
+  (GOOD GATE / COSTLY GATE / NEUTRAL / UNPROVEN), plus by_session,
+  by_symbol, by_grade, by_strategy with their own verdicts and
+  PROVISIONAL flags, plus excursions (M1 stop headroom).
+- **Displayed exactly as sent.** Every verdict was decided bot-side
+  against the VALIDATE half of a 70/30 time split and stays UNPROVEN
+  under n=20; the platform neither recomputes nor re-thresholds. A test
+  greps the service and fails on `win_rate =`, `pf =`, `expectancy_r =`,
+  `sum(` or `/ len(` — recomputing here would create a second, quietly
+  different truth about the same trades.
+306 tests passing (4 new). No migration: both ride the existing artifact
+endpoint.
+
+
 ## 4.15 — the heartbeat was arriving all along; the card was reading the wrong name
 
 The bot box's live emitter went on the wire tonight and the platform log

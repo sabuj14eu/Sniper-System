@@ -153,11 +153,89 @@ def symbol_view(db: Session, symbol: str, user_id: int | None = None) -> dict:
     }
 
 
+# v4.16 — v7's own reconciliation labels. This table is for COLOUR ONLY:
+# the label is decided bot-side and rendered verbatim. Nothing here judges
+# a position, and an unrecognised label still renders (with its own words).
+RECON_TONE = {
+    "CONSISTENT": "ok", "FLAT": "ok", "EXPLAINED_BY_HISTORY": "ok",
+    "NOT_PLACED_BY_V7": "info", "MIXED_OWNERSHIP": "info",
+    "PROVENANCE_UNKNOWN": "warn", "DIRECTION_MISMATCH": "warn",
+    "ORPHAN": "bad", "GHOST": "bad",
+}
+
+
+def reconciliation(st: dict) -> dict:
+    """v7's account reconciliation, carried inside the heartbeat (v4.16).
+
+    v7 compares what IT believes it holds against what the broker actually
+    shows and labels each market itself. The platform renders those labels;
+    it does not compute ownership, and it never decides that a position is
+    fine. **An absent key is UNKNOWN — never 'all clear'** (the bot box
+    asked for this explicitly, and it is the Freshness Law anyway: missing
+    evidence of a problem is not evidence of no problem)."""
+    rows = (st.get("payload") or {}).get("reconciliation")
+    if not isinstance(rows, list):
+        return {"state": "UNKNOWN", "rows": [], "counts": {},
+                "note": "v7 has not sent a reconciliation in its latest "
+                        "heartbeat — the account's consistency is UNKNOWN, "
+                        "which is NOT the same as all clear."}
+    out, counts = [], {}
+    for r in rows:
+        if not isinstance(r, dict):
+            continue
+        label = str(r.get("label") or "PROVENANCE_UNKNOWN")
+        counts[label] = counts.get(label, 0) + 1
+        out.append({"symbol": r.get("symbol") or "UNKNOWN", "label": label,
+                    "tone": RECON_TONE.get(label, "warn"),
+                    "why": r.get("why") or "", "stance": r.get("v7_stance"),
+                    "gate": r.get("v7_gate"),
+                    "positions": r.get("positions") or []})
+    attention = [r for r in out if r["tone"] in ("warn", "bad")]
+    return {"state": "OK" if out else "EMPTY", "rows": out, "counts": counts,
+            "attention": len(attention),
+            "note": ("v7's own labels, rendered verbatim — the platform does "
+                     "not judge ownership or decide that a position is fine")}
+
+
+def evidence(db: Session) -> dict:
+    """v7's nightly evidence report (kind='v7_evidence'), rendered AS SENT.
+
+    Every verdict — GOOD GATE / COSTLY GATE / NEUTRAL / UNPROVEN, and
+    STRONG / WEAK / NEUTRAL / UNPROVEN on the breakdowns — is computed
+    bot-side against the VALIDATE half of a 70/30 time split and stays
+    UNPROVEN under n=20. The bot box asked that we neither recompute nor
+    re-threshold, and we don't: this function selects the newest row and
+    hands its lists to the template untouched. Re-deriving a win rate here
+    would produce a second, quietly different truth."""
+    row = (db.query(BrainArtifact).filter(BrainArtifact.kind == "v7_evidence")
+           .order_by(BrainArtifact.created_at.desc()).first())
+    if row is None:
+        return {"state": "NONE", "at": None, "age_h": None,
+                "note": "v7 has not posted an evidence report yet — it is "
+                        "written nightly, so a fresh install has none."}
+    p = row.payload or {}
+    ts = aware(row.generated_at or row.created_at)
+    age_h = round((utcnow() - ts).total_seconds() / 3600, 1)
+    return {"state": "OK", "at": ts, "age_h": age_h,
+            "gates": p.get("gates") or [],
+            "by_session": p.get("by_session") or [],
+            "by_symbol": p.get("by_symbol") or [],
+            "by_grade": p.get("by_grade") or [],
+            "by_strategy": p.get("by_strategy") or [],
+            "excursions": p.get("excursions") or {},
+            "split": p.get("split") or "70/30 time split, VALIDATE half",
+            "note": ("every verdict below was decided by v7 against the "
+                     "VALIDATE half of its own 70/30 time split — displayed "
+                     "as sent, never recomputed or re-thresholded here")}
+
+
 def desk(db: Session, user_id: int | None = None) -> dict:
     syms = symbols(db)
-    return {"status": status(db), "symbols": syms,
+    st = status(db)
+    return {"status": st, "symbols": syms,
             "cards": [symbol_view(db, s, user_id) for s in syms],
             "gates": gate_distribution(db)[:12], "lookback_h": LOOKBACK_H,
             "heartbeat_s": HEARTBEAT_EVERY_S,
+            "recon": reconciliation(st), "evidence": evidence(db),
             "note": "Every value on this page was emitted by v7. The platform "
                     "computes nothing here and can send nothing back."}

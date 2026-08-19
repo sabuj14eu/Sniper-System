@@ -125,6 +125,119 @@ PLATFORM_SECRET=&lt;the platform's BB_BRAIN_WEBHOOK_SECRET&gt;</pre>
 </div>
 {% endif %}
 
+
+{# v4.16 RECONCILIATION — v7's OWN labels for "does the account match what
+   I think I hold". Rendered verbatim; the platform judges no position, and
+   a missing key is UNKNOWN, never "all clear". #}
+<div class="bg-slate-900 border border-slate-800 rounded-xl p-4 mb-4">
+  <h3 class="font-semibold text-white mb-1">🔍 Account reconciliation — v7's own verdict per market</h3>
+  {% set rc = v.recon %}
+  {% if rc.state == 'UNKNOWN' %}
+  <div class="text-xs text-amber-300 bg-amber-500/10 border border-amber-600/40 rounded px-2 py-1">
+    ⚠ {{ rc.note }}</div>
+  {% elif rc.state == 'EMPTY' %}
+  <p class="text-xs text-slate-500">v7 sent a reconciliation with no rows — nothing to compare right now.</p>
+  {% else %}
+  <p class="text-xs text-slate-500 mb-2">{{ rc.note }}.
+    {% if rc.attention %}<b class="text-amber-400">{{ rc.attention }} market(s) flagged for attention.</b>
+    {% else %}<span class="text-slate-600">No market flagged by v7 in this heartbeat.</span>{% endif %}</p>
+  <table class="data w-full text-xs">
+    <tr><th>Market</th><th>v7's label</th><th>Why (v7's words)</th><th>Stance / gate</th><th>Positions</th></tr>
+    {% for r in rc.rows %}
+    <tr>
+      <td class="text-slate-200 font-semibold">{{ r.symbol }}</td>
+      <td><span class="rounded px-1.5 py-0.5 text-[10px] font-semibold
+        {{ 'bg-emerald-900/60 text-emerald-300' if r.tone == 'ok'
+           else 'bg-sky-900/60 text-sky-300' if r.tone == 'info'
+           else 'bg-rose-900/60 text-rose-300' if r.tone == 'bad'
+           else 'bg-amber-900/60 text-amber-300' }}">{{ r.label }}</span></td>
+      <td class="text-slate-500">{{ r.why or '—' }}</td>
+      <td class="text-slate-500">{{ r.stance or 'UNKNOWN' }}{% if r.gate %} · <span class="font-mono">{{ r.gate }}</span>{% endif %}</td>
+      <td class="text-slate-500">
+        {% for pos in r.positions %}<div class="font-mono text-[11px]">
+          {{ pos.get('side') or pos.get('direction') or '?' }}
+          {% if pos.get('volume') %}{{ pos['volume'] }}{% endif %}
+          {% if pos.get('price') %}@ {{ pos['price'] }}{% endif %}
+          {% if pos.get('ticket') %}#{{ pos['ticket'] }}{% endif %}
+          {% if pos.get('owner') %}<span class="text-slate-600">({{ pos['owner'] }})</span>{% endif %}
+        </div>{% else %}—{% endfor %}</td>
+    </tr>
+    {% endfor %}
+  </table>
+  {% endif %}
+</div>
+
+{# v4.16 EVIDENCE REPORT — v7's nightly self-assessment. Displayed exactly
+   as sent: every verdict was decided bot-side on the VALIDATE half of a
+   70/30 split and stays UNPROVEN under n=20. Nothing is recomputed. #}
+{% set ev = v.evidence %}
+<div class="bg-slate-900 border border-slate-800 rounded-xl p-4 mb-4">
+  <h3 class="font-semibold text-white mb-1">🧾 v7 evidence report — the bot grading its own gates</h3>
+  {% if ev.state != 'OK' %}
+  <p class="text-xs text-slate-500">{{ ev.note }}</p>
+  {% else %}
+  <p class="text-xs text-slate-500 mb-2">{{ ev.note }} · written {{ ev.age_h }}h ago ·
+    <span class="font-mono">{{ ev.split }}</span></p>
+
+  {% if ev.gates %}
+  <div class="text-xs text-slate-400 mb-1">Gates — is each one earning its keep?</div>
+  <table class="data w-full text-xs mb-3">
+    <tr><th>Gate</th><th>Killed</th><th>Resolved</th><th>n</th><th>Win rate</th><th>PF</th><th>Expectancy R</th><th>v7's verdict</th></tr>
+    {% for g in ev.gates %}
+    {% set val = g.get('validate') or {} %}
+    <tr>
+      <td class="font-mono text-slate-300">{{ g.get('gate') or g.get('name') or '—' }}</td>
+      <td>{{ g.get('killed', '—') }}</td><td>{{ g.get('resolved', '—') }}</td>
+      <td>{{ val.get('n', '—') }}</td><td>{{ val.get('win_rate', '—') }}</td>
+      <td>{{ val.get('pf', '—') }}</td><td>{{ val.get('expectancy_r', '—') }}</td>
+      <td><span class="font-semibold
+        {{ 'text-emerald-400' if g.get('verdict') == 'GOOD GATE'
+           else 'text-rose-400' if g.get('verdict') == 'COSTLY GATE'
+           else 'text-slate-400' }}">{{ g.get('verdict') or 'UNPROVEN' }}</span></td>
+    </tr>
+    {% endfor %}
+  </table>
+  {% endif %}
+
+  {% macro breakdown(title, rows) %}
+  {% if rows %}
+  <div class="text-xs text-slate-400 mb-1">{{ title }}</div>
+  <table class="data w-full text-xs mb-3">
+    <tr><th>{{ title }}</th><th>n</th><th>Win rate</th><th>PF</th><th>Expectancy R</th><th>v7's verdict</th></tr>
+    {% for r in rows %}
+    <tr>
+      <td class="text-slate-300">{{ r.get('key') or r.get('name') or r.get('session') or r.get('symbol')
+        or r.get('grade') or r.get('strategy') or '—' }}</td>
+      <td>{{ r.get('n', '—') }}</td><td>{{ r.get('win_rate', '—') }}</td>
+      <td>{{ r.get('pf', '—') }}</td><td>{{ r.get('expectancy_r', '—') }}</td>
+      <td><span class="font-semibold
+        {{ 'text-emerald-400' if r.get('verdict') == 'STRONG'
+           else 'text-rose-400' if r.get('verdict') == 'WEAK' else 'text-slate-400' }}">
+        {{ r.get('verdict') or 'UNPROVEN' }}</span>
+        {% if r.get('provisional') %}<span class="text-[10px] text-amber-400">PROVISIONAL</span>{% endif %}</td>
+    </tr>
+    {% endfor %}
+  </table>
+  {% endif %}
+  {% endmacro %}
+
+  {{ breakdown('Session', ev.by_session) }}
+  {{ breakdown('Symbol', ev.by_symbol) }}
+  {{ breakdown('Grade', ev.by_grade) }}
+  {{ breakdown('Strategy', ev.by_strategy) }}
+
+  {% if ev.excursions %}
+  <div class="text-xs text-slate-400 mb-1">Excursions — M1 stop headroom (v7's measurement)</div>
+  <div class="text-xs text-slate-500">
+    {% for k, val in ev.excursions.items() %}<span class="font-mono">{{ k }}={{ val }}</span>{{ ' · ' if not loop.last }}{% endfor %}</div>
+  {% endif %}
+
+  <div class="text-[11px] text-slate-600 mt-2">Every number and verdict above is v7's, on its own VALIDATE
+    split. The platform neither recomputes nor re-thresholds them — a second calculation here would be a
+    second, quietly different truth. PROVISIONAL and UNPROVEN are v7's own labels under n=20.</div>
+  {% endif %}
+</div>
+
 <div class="text-[11px] text-slate-600">{{ v.note }} Iron Rule 1: the platform never executes.
   Iron Rule 5: a missing heartbeat is UNKNOWN, never healthy.</div>
 {% endblock %}
