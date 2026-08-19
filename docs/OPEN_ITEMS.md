@@ -28,13 +28,16 @@ oversight.
 
 ## Bot box (brain-v2 / v7 — coordinate via the user's brain session)
 
-**BOT-P0-1 — journal outcomes are never filled.** `outcome`, `pnl_net` and
-`exit_reason` write `None` and nothing backfills them. Consequence here: the
-platform's own outcome tracking (`_resolve`, `collector.resolve_detailed`,
-`market_memory.resolve_snapshots`) is unaffected because it scores from
-stored candles by fixed rules — but the *broker's* truth about what actually
-happened to a real order stays unavailable, so realized fills can never be
-compared with our modelled ones. Matters at Phase 4/5, not before.
+**BOT-P0-1 — CLOSED 2026-08-19 (both sides, verified).** The bot box fixed
+the journal writes and backfilled 202 finished trades to
+`/webhooks/brain/signal` (`status="closed"`, `backfill:true`,
+ids `v7-<signal_id>`). Platform side then found and fixed its own half:
+the status whitelist silently dropped the unknown word "closed" while
+storing the row (v4.18) — vocabulary extended, unknown statuses now leave
+a visible `status_unrecognized` event, and `repair_signal_statuses`
+normalized the stored rows from their verbatim raw_payload with **no
+re-send** (the bot's cursor stands at 202, untouched). Proof:
+`tests/test_signal_status_vocabulary.py` + the startup repair log line.
 
 **BOT-P0-2 — the brain mints its own `signal_id` instead of adopting
 Pine's.** The executor's dedupe guard is keyed on the minted id, so it cannot

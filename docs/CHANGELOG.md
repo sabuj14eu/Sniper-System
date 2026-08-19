@@ -1,5 +1,28 @@
 # Changelog
 
+## 4.18 — P0: the 202 backfilled v7 trades were stored but their status was silently dropped
+
+The bot box's journal backfill (BOT-P0-1 closed on their side) posted 202
+finished trades as `status="closed"` — every one answered 2xx, none
+became visible. Their diagnosis said we accepted without storing; half
+right. **The rows WERE stored** — `raw_payload` is verbatim (Iron Rule 2)
+— but the inline status whitelist did not contain "closed", so the
+assignment was silently skipped and the column stayed "pending".
+- **"closed" joins the vocabulary** (`KNOWN_SIGNAL_STATUSES`, now a named
+  constant instead of an inline tuple).
+- **The bug CLASS is fixed, not just the instance:** an unrecognized
+  status no longer vanishes. The column keeps a known value, raw_payload
+  keeps the sender's word, and a `status_unrecognized` SignalEvent lands
+  on the timeline — the next new vocabulary word fails loudly.
+- **No re-send needed — the bot's cursor stays at 202.**
+  `repair_signal_statuses` (idempotent, startup, v2.4.1 backfill
+  precedent) re-reads raw_payload and fixes the column on exactly the
+  rows where a now-known status disagrees with it; each correction is
+  itself a timeline event. Iron Rule 2 paid for itself: the truth never
+  left the database.
+311 tests passing (3 new). No migration.
+
+
 ## 4.17 — Setup Edge: v7's conditional performance, rendered without softening
 
 The bot box shipped `setup_edge` inside the nightly evidence report:

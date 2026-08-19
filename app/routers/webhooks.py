@@ -25,6 +25,13 @@ from app.models.trading import (
 )
 
 # MT5/broker symbol names -> platform canonical names, applied on ingest.
+# Signal.status vocabulary. APPEND here when a sender legitimately adds a
+# word — never let a new one be dropped in silence (v4.18 lesson: 202
+# backfilled v7 trades arrived as status="closed", every row stored, every
+# status silently discarded by the old inline whitelist).
+KNOWN_SIGNAL_STATUSES = ("pending", "approved", "rejected", "cancelled",
+                         "executed", "closed")
+
 SYMBOL_ALIASES = {
     "XAUUSD": "GOLD", "XAGUSD": "SILVER", "NAS100": "US100", "USTEC": "US100",
     "US30CASH": "US30", "WTICOUSD": "OIL", "XTIUSD": "OIL", "USOIL": "OIL",
@@ -182,8 +189,17 @@ async def brain_signal(
     sig.confidence = num("confidence")
     if isinstance(payload.get("council"), dict):
         sig.council_votes = payload["council"]
-    if payload.get("status") in ("pending", "approved", "rejected", "cancelled", "executed"):
+    # v4.18: "closed" joined the vocabulary when the v7 journal backfill
+    # shipped 202 finished trades. The old whitelist SILENTLY dropped any
+    # unknown status — the row stored, the column stayed "pending", and
+    # nobody could see why. Silent vocabulary drops are the bug class;
+    # an unrecognized status is now recorded as a visible SignalEvent so
+    # the next new word fails loudly instead of vanishing.
+    unrecognized_status = None
+    if payload.get("status") in KNOWN_SIGNAL_STATUSES:
         sig.status = payload["status"]
+    elif payload.get("status") not in (None, "", sig.status):
+        unrecognized_status = str(payload["status"])
     sig.reason = str(payload.get("reason", sig.reason or ""))
     sig.market_structure = str(payload.get("market_structure", sig.market_structure or ""))
     if payload.get("outcome") in ("win", "loss", "be", "open"):
@@ -192,6 +208,18 @@ async def brain_signal(
 
     db.add(WebhookLog(source="brain", endpoint="/webhooks/brain/signal", payload=payload))
     db.flush()
+
+    if unrecognized_status:
+        # Loud, not fatal: the row is stored and raw_payload keeps the
+        # verbatim value, but the mismatch is on the timeline where a human
+        # (and the next audit) will actually see it.
+        db.add(SignalEvent(
+            signal_id=sig.id, stage="status_unrecognized",
+            detail=f"sender status {unrecognized_status!r} is not in the "
+                   f"platform vocabulary {sorted(KNOWN_SIGNAL_STATUSES)} — "
+                   f"column kept {sig.status!r}; verbatim value preserved "
+                   f"in raw_payload",
+            payload={"status": unrecognized_status}))
 
     if duplicate_of:
         db.add(SignalEvent(signal_id=sig.id, stage="duplicate_ingest",
@@ -330,6 +358,35 @@ async def brain_artifact(request: Request, db: Session = Depends(get_db),
     ))
     db.commit()
     return {"ok": True, "kind": kind}
+
+
+def repair_signal_statuses(db: Session) -> int:
+    """v4.18 repair, idempotent (v2.4.1 backfill precedent). The 202
+    backfilled v7 journal trades arrived as status="closed" before that
+    word was in the vocabulary: every row was stored, every status was
+    silently dropped, and the column stayed "pending".
+
+    Because raw_payload is verbatim (Iron Rule 2), the truth never left
+    the database — this re-reads it and fixes the normalized column. No
+    re-send, no cursor deletion, no bot-side work. Touches ONLY rows whose
+    raw status is now a known word and disagrees with the column; each
+    repair leaves a SignalEvent so the correction itself is on the
+    timeline, not silent."""
+    fixed = 0
+    for sig in (db.query(Signal)
+                .filter(Signal.status == "pending").all()):
+        raw = str((sig.raw_payload or {}).get("status") or "")
+        if raw in KNOWN_SIGNAL_STATUSES and raw != sig.status:
+            db.add(SignalEvent(
+                signal_id=sig.id, stage="status_change",
+                detail=f"pending → {raw} (v4.18 repair: status was in "
+                       f"raw_payload all along; the old whitelist dropped it)",
+                payload={"repair": "v4.18", "from": sig.status, "to": raw}))
+            sig.status = raw
+            fixed += 1
+    if fixed:
+        db.commit()
+    return fixed
 
 
 def upsert_candles(db: Session, symbol: str, tf: str, rows: list[dict], source: str = "") -> int:

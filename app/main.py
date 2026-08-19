@@ -72,6 +72,22 @@ async def lifespan(app: FastAPI):
             db.close()
     except Exception:
         logging.getLogger("brotherbot").exception("news mapping backfill failed")
+    # v4.18: repair Signal rows whose status arrived before its word was in
+    # the vocabulary (the 202 backfilled v7 trades). Idempotent — reads the
+    # verbatim raw_payload, touches only rows that disagree with it.
+    try:
+        from app.routers.webhooks import repair_signal_statuses
+
+        db = SessionLocal()
+        try:
+            n = repair_signal_statuses(db)
+            if n:
+                logging.getLogger("brotherbot").info(
+                    "signal status repaired from raw_payload for %d rows", n)
+        finally:
+            db.close()
+    except Exception:
+        logging.getLogger("brotherbot").exception("signal status repair failed")
     task = asyncio.create_task(_sweeper_loop()) if settings.sweeper_enabled else None
     yield
     if task:
