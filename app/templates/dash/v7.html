@@ -232,6 +232,74 @@ PLATFORM_SECRET=&lt;the platform's BB_BRAIN_WEBHOOK_SECRET&gt;</pre>
     {% for k, val in ev.excursions.items() %}<span class="font-mono">{{ k }}={{ val }}</span>{{ ' · ' if not loop.last }}{% endfor %}</div>
   {% endif %}
 
+
+  {# v4.17 SETUP EDGE — v7's conditional performance by setup family.
+     verdict and provisional render EXACTLY as sent; coverage is shown
+     because low coverage means NOT MEASURED, never "no edge". #}
+  {% set se = ev.setup_edge %}
+  <div class="border-t border-slate-800 mt-3 pt-3">
+    <div class="text-xs text-slate-400 mb-1">🎯 Setup edge — which conditions v7 has actually measured</div>
+    {% if se.state != 'OK' %}
+    <div class="text-xs text-amber-300 bg-amber-500/10 border border-amber-600/40 rounded px-2 py-1">
+      Setup edge: <b>{{ se.state }}</b> — {{ se.note }}. This is a reported state, not an empty result.</div>
+    {% elif not se.families %}
+    <p class="text-xs text-slate-500">v7 sent a setup-edge block with no families yet.</p>
+    {% else %}
+    <p class="text-[11px] text-slate-600 mb-2">{{ se.caveat }}.
+      {% if se.min_n %}Rows under n={{ se.min_n }} are v7's PROVISIONAL threshold.{% endif %}
+      {% if se.note %}<span class="text-slate-500">{{ se.note }}</span>{% endif %}</p>
+
+    {% for f in se.families %}
+    <div class="mb-3">
+      <div class="text-xs text-slate-300 font-semibold">{{ f.get('title') or f.get('name') or 'family' }}
+        {% if f.get('dims') %}<span class="text-slate-600 font-normal">by
+          {{ f['dims'] | join(' × ') if f['dims'] is iterable and f['dims'] is not string else f['dims'] }}</span>{% endif %}
+        {% set cov = f.get('coverage_pct') %}
+        <span class="ml-1 rounded px-1.5 py-0.5 text-[10px]
+          {{ 'bg-emerald-900/60 text-emerald-300' if cov is number and cov >= 60
+             else 'bg-amber-900/60 text-amber-300' if cov is number and cov >= 25
+             else 'bg-rose-900/60 text-rose-300' if cov is number
+             else 'bg-slate-800 text-slate-400' }}">
+          coverage {{ cov if cov is not none else 'UNKNOWN' }}{% if cov is number %}%{% endif %}</span>
+        {% if cov is number and cov < 60 %}
+        <span class="text-[10px] text-amber-400">— NOT MEASURED for the rest, which is not the same as no edge</span>
+        {% endif %}
+      </div>
+      <div class="text-[11px] text-slate-600 mb-1">
+        {% if f.get('proven') is not none %}proven {{ f['proven'] }} · {% endif %}
+        {% if f.get('scored') is not none %}scored {{ f['scored'] }} · {% endif %}
+        {% if f.get('uncovered') is not none %}uncovered {{ f['uncovered'] }} · {% endif %}
+        {% if f.get('hidden_thin') %}{{ f['hidden_thin'] }} thin row(s) hidden by v7 · {% endif %}
+        {% if f.get('truncated') %}<b class="text-amber-400">list truncated by v7</b>{% endif %}
+      </div>
+      {% if f.get('rows') %}
+      <table class="data w-full text-xs">
+        <tr><th>Setup</th><th>n</th><th>Win rate</th><th>PF</th><th>Exp R</th>
+          <th>Avg win R</th><th>Avg loss R</th><th>v7's verdict</th></tr>
+        {% for r in f['rows'] %}
+        <tr>
+          <td class="text-slate-300">{{ r.get('key') or '—' }}
+            {% if r.get('parts') %}<span class="text-[10px] text-slate-600">
+              {% for d, val in r['parts'].items() %}{{ d }}={{ val }}{{ ' · ' if not loop.last }}{% endfor %}</span>{% endif %}</td>
+          <td>{{ r.get('n', '—') }}</td><td>{{ r.get('win_rate', '—') }}</td>
+          <td>{{ r.get('pf', '—') }}</td><td>{{ r.get('expectancy_r', '—') }}</td>
+          <td>{{ r.get('avg_win_r', '—') }}</td><td>{{ r.get('avg_loss_r', '—') }}</td>
+          <td><span class="font-semibold
+            {{ 'text-emerald-400' if r.get('verdict') == 'STRONG'
+               else 'text-rose-400' if r.get('verdict') == 'WEAK' else 'text-slate-400' }}">
+            {{ r.get('verdict') or 'UNPROVEN' }}</span>
+            {% if r.get('provisional') %}<span class="text-[10px] text-amber-400">PROVISIONAL</span>{% endif %}</td>
+        </tr>
+        {% endfor %}
+      </table>
+      {% else %}
+      <p class="text-[11px] text-slate-500">No rows met v7's reporting threshold for this family.</p>
+      {% endif %}
+    </div>
+    {% endfor %}
+    {% endif %}
+  </div>
+
   <div class="text-[11px] text-slate-600 mt-2">Every number and verdict above is v7's, on its own VALIDATE
     split. The platform neither recomputes nor re-thresholds them — a second calculation here would be a
     second, quietly different truth. PROVISIONAL and UNPROVEN are v7's own labels under n=20.</div>

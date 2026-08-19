@@ -352,3 +352,91 @@ def test_the_service_never_computes_a_win_rate_of_its_own():
     for forbidden in ("win_rate =", "win_rate=", "pf =", "expectancy_r =",
                       "/ len(", "sum("):
         assert forbidden not in code, forbidden
+
+
+# --- v4.17: setup edge, rendered as sent -----------------------------------
+
+def _post_evidence(client, **payload):
+    from app.models.user import utcnow
+
+    assert client.post("/webhooks/brain/artifact", headers=H, json={
+        "kind": "v7_evidence", "generated_at": utcnow().isoformat(),
+        **payload}).status_code == 200
+
+
+def _fresh_evidence(db):
+    from app.models.trading import BrainArtifact
+
+    db.query(BrainArtifact).filter_by(kind="v7_evidence").delete()
+    db.commit()
+
+
+def test_setup_edge_absent_and_unavailable_are_different_states(client):
+    """`{"state": "UNAVAILABLE"}` must show as that state — an empty table
+    reads as 'measured, found nothing', which is the opposite."""
+    from app.database import SessionLocal
+    from app.services.v7_view import evidence
+
+    db = SessionLocal()
+    _fresh_evidence(db)
+    _post_evidence(client, gates=[])
+    se = evidence(db)["setup_edge"]
+    assert se["state"] == "ABSENT" and "UNKNOWN, not absent" in se["note"]
+
+    _fresh_evidence(db)
+    _post_evidence(client, setup_edge={"state": "UNAVAILABLE"})
+    se = evidence(db)["setup_edge"]
+    assert se["state"] == "UNAVAILABLE" and se["families"] == []
+    assert "not an empty result" in se["note"]
+    _fresh_evidence(db)
+    db.close()
+
+
+def test_setup_edge_rows_and_verdicts_pass_through_untouched(client, user_client):
+    """No label is ever upgraded, and coverage is shown with the warning
+    that low coverage means NOT MEASURED rather than 'no edge'."""
+    from app.database import SessionLocal
+    from app.services.v7_view import evidence
+
+    db = SessionLocal()
+    _fresh_evidence(db)
+    _post_evidence(client, setup_edge={
+        "min_n": 20,
+        "note": "VALIDATE half only",
+        "families": [{
+            "name": "session_grade", "title": "Session × grade",
+            "dims": ["session", "grade"], "coverage_pct": 18,
+            "hidden_thin": 4, "truncated": True,
+            "proven": 0, "scored": 2, "uncovered": 37,
+            "rows": [
+                {"key": "LONDON|A", "parts": {"session": "LONDON", "grade": "A"},
+                 "n": 24, "win_rate": 0.58, "pf": 1.6, "expectancy_r": 0.21,
+                 "avg_win_r": 1.9, "avg_loss_r": -1.0,
+                 "provisional": False, "verdict": "STRONG"},
+                {"key": "ASIA|B", "parts": {"session": "ASIA", "grade": "B"},
+                 "n": 6, "win_rate": 0.17, "pf": 0.3, "expectancy_r": -0.55,
+                 "avg_win_r": 1.2, "avg_loss_r": -1.0,
+                 "provisional": True, "verdict": "UNPROVEN"},
+            ]}]})
+    se = evidence(db)["setup_edge"]
+    assert se["state"] == "OK" and se["min_n"] == 20
+    fam = se["families"][0]
+    assert fam["coverage_pct"] == 18 and fam["truncated"] is True
+    assert fam["hidden_thin"] == 4 and fam["uncovered"] == 37
+    rows = {r["key"]: r for r in fam["rows"]}
+    # untouched: same numbers, same labels, no promotion of UNPROVEN
+    assert rows["LONDON|A"]["win_rate"] == 0.58
+    assert rows["ASIA|B"]["verdict"] == "UNPROVEN"
+    assert rows["ASIA|B"]["provisional"] is True
+    assert "NOT MEASURED" in se["caveat"] and "no edge" in se["caveat"]
+    db.close()
+
+    page = user_client.get("/v7").text
+    assert "Setup edge" in page and "coverage 18%" in page
+    assert "NOT MEASURED for the rest" in page       # the coverage warning
+    assert "LONDON|A" in page and "PROVISIONAL" in page
+    assert "thin row(s) hidden by v7" in page and "truncated by v7" in page
+
+    db = SessionLocal()
+    _fresh_evidence(db)
+    db.close()

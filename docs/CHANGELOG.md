@@ -1,5 +1,31 @@
 # Changelog
 
+## 4.17 — Setup Edge: v7's conditional performance, rendered without softening
+
+The bot box shipped `setup_edge` inside the nightly evidence report:
+per-family conditional performance (session × grade, and whatever other
+dimensions it defines) with n, win rate, PF, expectancy R, average win
+and loss in R, a `provisional` flag and v7's own verdict per row.
+Three rules it asked for, all enforced here — none of them ours to soften:
+- **Verdicts and `provisional` render EXACTLY as given.** The platform
+  never upgrades a label; UNPROVEN stays UNPROVEN however good the row
+  looks. Unknown verdicts still render, in their own words.
+- **`coverage_pct` is shown beside every family, with the warning
+  attached.** Low coverage means **NOT MEASURED**, not "no edge here" —
+  a family covering 18% of trades has said almost nothing, and reading
+  that as "nothing works" is the exact wrong conclusion. Under 60% the
+  page says so out loud. `hidden_thin`, `truncated`, `proven`, `scored`
+  and `uncovered` are all displayed, so a shortened list can never look
+  like a complete one.
+- **`{"state": "UNAVAILABLE"}` renders as that state**, never as an empty
+  table — an empty table reads as "measured, found nothing", which is the
+  opposite of what it means. An absent block reads UNKNOWN, not absent.
+- The no-recompute guard from v4.16 still holds over the whole service:
+  no win rate, PF or expectancy is ever calculated on this side.
+308 tests passing (2 new). No migration — it rides the existing evidence
+artifact.
+
+
 ## 4.16 — v7's reconciliation and its nightly evidence report, rendered as sent
 
 Two new things the bot box now pushes on the existing contract (same

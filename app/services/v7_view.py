@@ -197,6 +197,41 @@ def reconciliation(st: dict) -> dict:
                      "not judge ownership or decide that a position is fine")}
 
 
+def _setup_edge(p: dict) -> dict:
+    """v7's SETUP EDGE block (v4.17) — conditional performance by setup
+    family, computed entirely bot-side.
+
+    Three rules the bot box set, all honoured here and none of them ours
+    to soften:
+      1. `verdict` and `provisional` render EXACTLY as given. The platform
+         never upgrades a label — no promoting UNPROVEN to anything.
+      2. `coverage_pct` is shown beside every family, because **low
+         coverage means NOT MEASURED, not "no edge"**. A family whose
+         rows cover 8% of trades has said almost nothing, and a reader
+         who mistakes that for "no edge here" draws the exact wrong
+         conclusion.
+      3. `{"state": "UNAVAILABLE"}` is a real state and is shown as one —
+         never as an empty table, which reads as "measured, found
+         nothing"."""
+    blk = p.get("setup_edge")
+    if not isinstance(blk, dict):
+        return {"state": "ABSENT",
+                "note": "v7's evidence report carries no setup_edge block — "
+                        "conditional edge is UNKNOWN, not absent"}
+    declared = blk.get("state")
+    if declared and str(declared).upper() != "OK":
+        return {"state": str(declared).upper(), "families": [],
+                "note": blk.get("note")
+                or f"v7 reports setup edge {declared} — that is its state, "
+                   f"not an empty result"}
+    fams = [f for f in (blk.get("families") or []) if isinstance(f, dict)]
+    return {"state": "OK", "min_n": blk.get("min_n"),
+            "note": blk.get("note") or "", "families": fams,
+            "caveat": "coverage is the share of trades these rows actually "
+                      "describe — a low number means NOT MEASURED, never "
+                      "'no edge here'"}
+
+
 def evidence(db: Session) -> dict:
     """v7's nightly evidence report (kind='v7_evidence'), rendered AS SENT.
 
@@ -223,6 +258,7 @@ def evidence(db: Session) -> dict:
             "by_grade": p.get("by_grade") or [],
             "by_strategy": p.get("by_strategy") or [],
             "excursions": p.get("excursions") or {},
+            "setup_edge": _setup_edge(p),
             "split": p.get("split") or "70/30 time split, VALIDATE half",
             "note": ("every verdict below was decided by v7 against the "
                      "VALIDATE half of its own 70/30 time split — displayed "
