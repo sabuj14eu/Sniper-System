@@ -57,7 +57,13 @@ def test_artifact_ingest_and_research_page(client, user_client):
     from app.models.trading import BrainArtifact
 
     db = SessionLocal()
-    aid = db.query(BrainArtifact).first().id
+    # Fetch THIS test's artifact, not "whatever row comes back first".
+    # An unordered .first() only ever passed by luck: once another module
+    # (v4.20's kind="doc" pushes) stored an artifact, it won the race and
+    # this assertion failed for a reason that had nothing to do with the
+    # feature under test.
+    aid = (db.query(BrainArtifact).filter_by(kind="edge_report")
+           .order_by(BrainArtifact.created_at.desc()).first().id)
     db.close()
     detail = user_client.get(f"/research/{aid}")
     assert "GOLD_london_TREND" in detail.text

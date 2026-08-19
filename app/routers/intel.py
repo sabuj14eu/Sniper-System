@@ -848,6 +848,53 @@ def v7_desk(request: Request, db: Session = Depends(get_db),
     })
 
 
+@router.get("/brain-docs")
+def brain_docs(request: Request, doc: str = "", db: Session = Depends(get_db),
+               user: User = Depends(current_user)):
+    """📄 Work orders and specs the bot box pushes as `kind:"doc"` (v4.20).
+
+    They already arrive and store verbatim on the generic artifact
+    endpoint — this makes them readable, so a spec never has to be pasted
+    into chat again. Rendered as PLAIN TEXT: no markdown dependency
+    (Phase-3 tooling rule) and no HTML interpretation, so a document
+    cannot inject markup into the dashboard. Only the newest push of each
+    `doc_id` is shown as current; older ones are marked superseded rather
+    than deleted."""
+    from app.models.trading import BrainArtifact
+
+    rows = (db.query(BrainArtifact).filter(BrainArtifact.kind == "doc")
+            .order_by(BrainArtifact.created_at.desc()).limit(200).all())
+    docs, seen = [], set()
+    for r in rows:
+        p = r.payload or {}
+        did = str(p.get("doc_id") or p.get("path") or r.id)
+        docs.append({
+            "doc_id": did, "row_id": r.id,
+            "title": str(p.get("title") or p.get("path") or "untitled")[:160],
+            "repo": str(p.get("repo") or ""), "path": str(p.get("path") or ""),
+            "commit": str(p.get("commit") or ""),
+            "format": str(p.get("format") or "text"),
+            "bytes": p.get("bytes"),
+            "at": aware(r.generated_at or r.created_at),
+            "superseded": did in seen,
+            "markdown": p.get("markdown") or p.get("text") or "",
+        })
+        seen.add(did)
+    current = None
+    pick = next((d for d in docs if not d["superseded"]
+                 and (not doc or d["doc_id"] == doc)), None)
+    if pick:
+        body = str(pick["markdown"])
+        limit = 200_000
+        current = {**pick, "text": body[:limit],
+                   "shown": min(len(body), limit),
+                   "truncated": len(body) > limit}
+    return templates.TemplateResponse(request, "dash/brain_docs.html", {
+        "user": user, "active": "brain_docs", "now": utcnow(),
+        "docs": docs, "current": current,
+    })
+
+
 @router.post("/desk/brief")
 def desk_brief_refresh(symbol: str = Form(""), db: Session = Depends(get_db),
                        user: User = Depends(current_user)):

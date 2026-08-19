@@ -1,5 +1,36 @@
 # Changelog
 
+## 4.20 — 📄 Brain Docs, and the phantom "NONE" market fixed at its cause
+
+Repair confirmed live by the bot box: **closed 202**, cursor untouched.
+Two follow-ups from the same relay.
+- **`kind:"doc"` artifacts are now readable** at `/brain-docs`. Work
+  orders and coordination notes the bot box publishes with `push_doc.py`
+  already stored on the generic artifact endpoint (no new auth, no new
+  route on the ingest side) — this makes them a page, so a spec never has
+  to be pasted into chat again. Each shows its repo, path and commit, so
+  what you read is traceable to a file on the bot box. Re-pushing the
+  same `doc_id` supersedes rather than duplicating; the older push is
+  kept and labelled.
+  **Rendered as PLAIN TEXT**: no markdown library (the V7 plan's tooling
+  rule forbids new dependencies before Phase 3) and no HTML
+  interpretation, so a pushed document cannot inject markup into the
+  dashboard. A test posts `<script>` and asserts it renders escaped.
+- **The orphan close: their hypothesis was wrong, and the truth was
+  worse.** They guessed we *decline* a row with no symbol. We didn't —
+  `str(None)` turned it into the literal string **"NONE"**, which is
+  exactly the phantom market v4.15 filtered off the v7 desk. That was the
+  symptom; this is the cause. A symbol-less row is still **accepted**
+  (their sender halts on any non-2xx, so refusing one row would stop a
+  whole backfill), stored with an **EMPTY** symbol, and flagged with a
+  `symbol_missing` timeline event. The platform never invents a symbol,
+  and never disguises absence as a market.
+- Fixed a latent fragility the new rows exposed: `test_milestone2` fetched
+  `BrainArtifact.first()` with no ordering and had only ever passed by
+  luck. It now selects its own artifact by kind.
+318 tests passing (5 new). No migration.
+
+
 ## 4.19 — The 27 matched rows the v4.18 repair walked past
 
 The bot box recounted against our database: of 204 journal-closed v7

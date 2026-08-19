@@ -1,0 +1,49 @@
+{% extends "dash/_base.html" %}
+{% block content %}
+{# 📄 BRAIN DOCS (v4.20) — work orders and specs pushed by the bot box on
+   the existing artifact pipe. Rendered as PLAIN TEXT: no markdown library
+   (no new dependency before Phase 3) and no HTML interpretation, so a
+   document can never inject markup into this dashboard. #}
+<h1 class="text-2xl font-bold text-white mb-1">📄 Brain docs — specs pushed by the bot box</h1>
+<p class="text-sm text-slate-500 mb-4">Work orders and coordination notes posted to
+  <span class="font-mono">/webhooks/brain/artifact</span> as <span class="font-mono">kind:"doc"</span>. Each
+  carries the repo, path and commit it came from, so what you read here is traceable to a file on the bot box.
+  Shown as plain text, verbatim — nothing is interpreted or rendered as markup.</p>
+
+{% if not docs %}
+<div class="bg-slate-900 border border-dashed border-slate-700 rounded-xl p-6 text-sm text-slate-500">
+  No documents received yet. The bot box publishes them with <span class="font-mono">push_doc.py</span> —
+  the same endpoint and secret as every other artifact, no new auth.</div>
+{% else %}
+
+<div class="bg-slate-900 border border-slate-800 rounded-xl p-4 mb-4">
+  <table class="data w-full text-xs">
+    <tr><th>Document</th><th>Source</th><th>Received</th><th>Size</th></tr>
+    {% for d in docs %}
+    <tr class="{{ 'bg-slate-800/40' if current and d.doc_id == current.doc_id }}">
+      <td><a class="text-brand font-semibold" href="/brain-docs?doc={{ d.doc_id | urlencode }}">{{ d.title }}</a>
+        {% if d.superseded %}<span class="text-[10px] text-amber-400">superseded by a newer push</span>{% endif %}</td>
+      <td class="text-slate-500 font-mono text-[11px]">{{ d.repo }}/{{ d.path }}{% if d.commit %} @ {{ d.commit[:8] }}{% endif %}</td>
+      <td class="text-slate-500">{{ d.at.strftime('%d %b %H:%M') }} UTC</td>
+      <td class="text-slate-500">{{ d.bytes or '—' }}</td>
+    </tr>
+    {% endfor %}
+  </table>
+</div>
+
+{% if current %}
+<div class="bg-slate-900 border border-slate-800 rounded-xl p-4">
+  <h3 class="font-semibold text-white mb-1">{{ current.title }}</h3>
+  <div class="text-[11px] text-slate-600 mb-3 font-mono">{{ current.repo }}/{{ current.path }}
+    {% if current.commit %}@ {{ current.commit }}{% endif %} · received {{ current.at.strftime('%d %b %Y %H:%M') }} UTC
+    · {{ current.format }} · {{ current.bytes or '?' }} bytes</div>
+  {% if current.truncated %}
+  <div class="text-xs text-amber-300 bg-amber-500/10 border border-amber-600/40 rounded px-2 py-1 mb-2">
+    ⚠ Shown truncated at {{ current.shown }} characters — the sender declared {{ current.bytes }} bytes.
+    Read the file on the bot box for the remainder rather than trusting this view to be complete.</div>
+  {% endif %}
+  <pre class="text-xs text-slate-300 whitespace-pre-wrap font-mono leading-relaxed">{{ current.text }}</pre>
+</div>
+{% endif %}
+{% endif %}
+{% endblock %}

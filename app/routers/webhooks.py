@@ -178,7 +178,17 @@ async def brain_signal(
     # "BSv18ULTIMATE"); normalize at ingest so every arm/lane consumer
     # downstream agrees. raw_payload keeps the verbatim label (append-only).
     sig.system = normalize_system(str(payload.get("system", sig.system or "v18")))
-    sig.symbol = canonical_symbol(str(payload.get("symbol", sig.symbol or "")))
+    # v4.20: a NULL symbol used to become the literal string "NONE"
+    # (`str(None)`), which is how a phantom "NONE" market appeared on the
+    # v7 desk — v4.15 filtered it off the page, treating the symptom. The
+    # cause is here. An orphan close (a close row with no matching open)
+    # legitimately has no symbol; we still accept and store it, because
+    # the sender halts on any non-2xx and one refused row would stop a
+    # whole backfill — but it is recorded as EMPTY and flagged, never
+    # invented and never disguised as a market called NONE.
+    raw_symbol = payload.get("symbol", sig.symbol or "")
+    symbol_missing = raw_symbol in (None, "", "None", "NONE", "null")
+    sig.symbol = "" if symbol_missing else canonical_symbol(str(raw_symbol))
     sig.tf = str(payload.get("tf", sig.tf or ""))
     sig.direction = str(payload.get("direction", payload.get("signal", sig.direction or ""))).upper()
     sig.entry, sig.sl = num("entry"), num("sl")
@@ -208,6 +218,17 @@ async def brain_signal(
 
     db.add(WebhookLog(source="brain", endpoint="/webhooks/brain/signal", payload=payload))
     db.flush()
+
+    if symbol_missing and "symbol" in payload:
+        # Visible, not silent — same rule as an unknown status. Whether
+        # these rows are skipped at source or marked partial is the bot
+        # box's decision; the platform never invents a symbol for them.
+        db.add(SignalEvent(
+            signal_id=sig.id, stage="symbol_missing",
+            detail=f"sender posted symbol={payload.get('symbol')!r} — stored "
+                   f"with an EMPTY symbol, never as a market named 'NONE'. "
+                   f"Likely an orphan close (a close with no matching open).",
+            payload={"symbol": payload.get("symbol")}))
 
     if unrecognized_status:
         # Loud, not fatal: the row is stored and raw_payload keeps the
