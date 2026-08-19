@@ -1,5 +1,29 @@
 # Changelog
 
+## 4.19 — The 27 matched rows the v4.18 repair walked past
+
+The bot box recounted against our database: of 204 journal-closed v7
+trades we held 175 closed, **25 approved, 2 rejected**, 2 absent. Their
+"live bug" half is already fixed — since v4.18 a close post updates the
+matched signal_id's status (pinned by a new live-path test:
+approved → closed on the SAME row, no twin, timeline event). The stuck 27
+were the residue: rows the backfill **matched** rather than created — raw
+overwritten with `status:"closed"`, column untouched — and the v4.18
+repair's `status == "pending"` filter only reached rows the backfill
+**created**. Too narrow, my error.
+- Repair widened with a second rule: **raw "closed" is terminal and
+  always wins** over any non-closed column. Nothing else may overwrite a
+  non-pending column — a stale raw "pending" must never downgrade an
+  "approved" (guarded by test).
+- Runs at startup as before, idempotent; each correction is a timeline
+  event naming both states ("approved → closed (v4.19 repair…)").
+- **No re-send needed** — the cursor stays at 202. A re-send is harmless
+  (the live path now upserts status on match) but redundant.
+- The **2 absent** journal trades are a bot-side question: they never
+  reached this platform under any id.
+313 tests passing (2 new). No migration.
+
+
 ## 4.18 — P0: the 202 backfilled v7 trades were stored but their status was silently dropped
 
 The bot box's journal backfill (BOT-P0-1 closed on their side) posted 202

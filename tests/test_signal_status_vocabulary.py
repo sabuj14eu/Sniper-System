@@ -109,12 +109,85 @@ def test_the_202_stored_rows_repair_from_raw_payload_without_resend(client):
     sig1 = db.query(Signal).filter_by(signal_id="v7-OLD-1").one()
     ev = (db.query(SignalEvent)
           .filter_by(signal_id=sig1.id, stage="status_change").one())
-    assert "v4.18 repair" in ev.detail
+    assert "repair" in ev.detail and "pending → closed" in ev.detail
 
     assert repair_signal_statuses(db) == 0             # idempotent
     for sid in ("v7-OLD-1", "v7-OLD-2", "v7-OLD-3"):
         row = db.query(Signal).filter_by(signal_id=sid).one()
         db.query(SignalEvent).filter_by(signal_id=row.id).delete()
         db.query(Signal).filter_by(id=row.id).delete()
+    db.commit()
+    db.close()
+
+
+def test_a_live_close_updates_the_matched_signal_not_just_new_rows(client):
+    """The bot box's urgent recount: 25 trades mirrored live at open stayed
+    'approved' forever because the close post matched the existing
+    signal_id and the old whitelist dropped the status change. The live
+    path must move approved → closed on the SAME row."""
+    from app.database import SessionLocal
+    from app.models.trading import Signal, SignalEvent
+
+    db = SessionLocal()
+    db.query(Signal).filter(Signal.signal_id == "v7-LIVE-9").delete()
+    db.commit()
+    db.close()
+
+    _post(client, signal_id="v7-LIVE-9", status="approved")     # mirrored open
+    _post(client, signal_id="v7-LIVE-9", status="closed",       # journal close
+          outcome="loss", pnl_net=-8.1, exit_reason="sl")
+    db = SessionLocal()
+    rows = db.query(Signal).filter_by(signal_id="v7-LIVE-9").all()
+    assert len(rows) == 1                                       # same row, no twin
+    assert rows[0].status == "closed" and rows[0].outcome == "loss"
+    ev = (db.query(SignalEvent)
+          .filter_by(signal_id=rows[0].id, stage="status_change").all())
+    assert any("approved → closed" in e.detail for e in ev)
+    for e in db.query(SignalEvent).filter_by(signal_id=rows[0].id).all():
+        db.delete(e)
+    db.query(Signal).filter(Signal.signal_id == "v7-LIVE-9").delete()
+    db.commit()
+    db.close()
+
+
+def test_repair_reaches_matched_rows_stuck_at_approved_or_rejected(client):
+    """v4.19: the first repair only touched column=pending — the rows the
+    backfill CREATED. The 25 approved + 2 rejected rows it MATCHED (raw
+    overwritten with closed, column untouched) were walked past. The
+    widened rule: raw 'closed' is terminal and always wins; nothing else
+    may overwrite a non-pending column (a stale raw 'pending' must never
+    undo 'approved')."""
+    from app.database import SessionLocal
+    from app.models.trading import Signal, SignalEvent
+    from app.routers.webhooks import repair_signal_statuses
+
+    db = SessionLocal()
+    for sid in ("v7-STUCK-A", "v7-STUCK-R", "v7-SAFE-1"):
+        db.query(Signal).filter(Signal.signal_id == sid).delete()
+    db.commit()
+    db.add_all([
+        Signal(signal_id="v7-STUCK-A", system="v7", symbol="GOLD",
+               direction="BUY", status="approved",
+               raw_payload={"status": "closed", "backfill": True}),
+        Signal(signal_id="v7-STUCK-R", system="v7", symbol="ETH",
+               direction="SELL", status="rejected",
+               raw_payload={"status": "closed", "backfill": True}),
+        # guard: raw "pending" must NOT downgrade an approved row
+        Signal(signal_id="v7-SAFE-1", system="v7", symbol="BTC",
+               direction="BUY", status="approved",
+               raw_payload={"status": "pending"}),
+    ])
+    db.commit()
+
+    assert repair_signal_statuses(db) == 2
+    got = {s.signal_id: s.status for s in
+           db.query(Signal).filter(Signal.signal_id.like("v7-S%"))}
+    assert got["v7-STUCK-A"] == "closed" and got["v7-STUCK-R"] == "closed"
+    assert got["v7-SAFE-1"] == "approved"              # never downgraded
+    assert repair_signal_statuses(db) == 0             # idempotent
+    for sid in ("v7-STUCK-A", "v7-STUCK-R", "v7-SAFE-1"):
+        row = db.query(Signal).filter_by(signal_id=sid).one()
+        db.query(SignalEvent).filter_by(signal_id=row.id).delete()
+        db.delete(row)
     db.commit()
     db.close()

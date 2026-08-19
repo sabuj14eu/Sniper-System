@@ -372,18 +372,32 @@ def repair_signal_statuses(db: Session) -> int:
     raw status is now a known word and disagrees with the column; each
     repair leaves a SignalEvent so the correction itself is on the
     timeline, not silent."""
+    # Two repair rules, both reading the verbatim raw_payload (the latest
+    # payload received for the row):
+    #   a) column "pending" + any known raw status  -> the backfill-created
+    #      rows the old whitelist left at the default (v4.18).
+    #   b) raw status "closed" + column anything else -> the MATCHED rows.
+    #      The bot box's recount caught these: the backfill updated 27
+    #      existing rows (25 approved, 2 rejected), overwrote raw_payload
+    #      with status="closed", and the old whitelist dropped the column
+    #      change — while the first repair's pending-only filter walked
+    #      right past them. "closed" is terminal, so this is never a
+    #      downgrade; no other raw value may overwrite a non-pending
+    #      column here (a stale raw "pending" must not undo "approved").
     fixed = 0
-    for sig in (db.query(Signal)
-                .filter(Signal.status == "pending").all()):
+    for sig in db.query(Signal).filter(Signal.status != "closed").all():
         raw = str((sig.raw_payload or {}).get("status") or "")
-        if raw in KNOWN_SIGNAL_STATUSES and raw != sig.status:
-            db.add(SignalEvent(
-                signal_id=sig.id, stage="status_change",
-                detail=f"pending → {raw} (v4.18 repair: status was in "
-                       f"raw_payload all along; the old whitelist dropped it)",
-                payload={"repair": "v4.18", "from": sig.status, "to": raw}))
-            sig.status = raw
-            fixed += 1
+        if raw not in KNOWN_SIGNAL_STATUSES or raw == sig.status:
+            continue
+        if not (sig.status == "pending" or raw == "closed"):
+            continue
+        db.add(SignalEvent(
+            signal_id=sig.id, stage="status_change",
+            detail=f"{sig.status} → {raw} (v4.19 repair: status was in "
+                   f"raw_payload all along; the old whitelist dropped it)",
+            payload={"repair": "v4.19", "from": sig.status, "to": raw}))
+        sig.status = raw
+        fixed += 1
     if fixed:
         db.commit()
     return fixed
