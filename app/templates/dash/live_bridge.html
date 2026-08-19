@@ -34,7 +34,7 @@
 {% else %}
 
 {% set st = feed.state %}
-{% set tone = {'LIVE':'emerald','STALE':'amber','UNDATED':'amber','EMPTY':'slate','DOWN':'rose','NOT_CONFIGURED':'slate'}.get(st,'slate') %}
+{% set tone = {'LIVE':'emerald','STALE':'amber','UNDATED':'amber','EMPTY':'slate','DOWN':'rose','UNAUTHORIZED':'rose','NOT_CONFIGURED':'slate'}.get(st,'slate') %}
 <div class="bg-slate-900 border border-slate-800 rounded-xl p-4 mb-4">
   <div class="flex flex-wrap items-center gap-x-6 gap-y-2">
     <div>
@@ -72,6 +72,15 @@
     <span class="font-mono">closed_only={{ feed.closed_only }}</span>
   </div>
 </div>
+
+{% if st == 'UNAUTHORIZED' %}
+<div class="bg-rose-950/30 border border-rose-800 rounded-xl px-4 py-3 text-xs text-rose-300 mb-4">
+  The bot box authenticates the <span class="font-mono">live=1</span> path only — closed bars stay open, because
+  the trading bot's own ATR fetch reads them without a key and fails safe to <span class="font-mono">None</span>.
+  So this is not a network fault: set <span class="font-mono">BB_BRIDGE_KEY</span> in the platform
+  <span class="font-mono">.env</span> to the value the bot box issued and restart the app container.
+  The key is never displayed on this page.</div>
+{% endif %}
 
 {% if feed.forming_last %}
 <div class="bg-amber-950/30 border border-amber-800 rounded-xl px-4 py-2 text-xs text-amber-300 mb-4">

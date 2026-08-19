@@ -1,5 +1,32 @@
 # Changelog
 
+## 4.22 — A rejected bridge key is a state, not a mystery
+
+The bot box issued the key and narrowed the scope it guards: `live=1`
+**only**. Their pre-deploy grep found closed-bar `/candles` is read by the
+trading bot itself (`bot.py fetch_atr`, live ATR when Pine omits it), by
+`analyst_eye` and by their status dashboard — none carrying a key — and
+`fetch_atr` fails safe to `None`. Gating closed bars would have changed
+how the bot sizes and skips trades, silently, with no error anywhere. That
+is the right call and the right kind of caution; it does not touch this
+proxy, which always sends `live=1` and always sends the key when set.
+- Because of that scope, a `401` on our path can mean exactly one thing,
+  and a wrong key is the likeliest failure on first deploy. It now gets
+  its own **UNAUTHORIZED** state which says *which* case it is — key not
+  set, or set and not accepted — and adds "closed bars are unaffected" so
+  nobody debugs the wrong feed. The key is never shown, logged or hinted
+  at; a test asserts a real-looking value cannot appear in the message.
+- The auth-scope reasoning is written into `docs/OPEN_ITEMS.md` rather
+  than left in chat. It is the shape of bug this project keeps meeting:
+  a fail-safe default turning a security change into a behaviour change
+  that nothing reports.
+- `PLAT-SEC-1` extended to name both secrets that have been through a
+  chat window (v7 webhook secret, bridge key) with the two-minute
+  rotation ceremony for each. Still deferred by explicit user decision
+  while everything is DEMO — recorded so it stays a choice.
+339 tests passing (1 new). No migration.
+
+
 ## 4.21 — 🔌 Live Bridge: the HTTPS proxy the chart needs, shipped before the chart
 
 The bot box's live candle feed is deployed and answering

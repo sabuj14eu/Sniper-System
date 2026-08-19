@@ -220,6 +220,44 @@ def test_an_unreachable_bridge_is_a_state_not_a_crash(monkeypatch):
     assert out["candles"] == []
 
 
+def test_a_rejected_key_is_named_not_buried_in_a_generic_failure(monkeypatch):
+    """The bot box authenticates `live=1` only. A 401 on this path can mean
+    exactly one thing, and a wrong key is the likeliest first-deploy
+    failure — so it is a state of its own, saying which of the two cases
+    it is, and never showing the key."""
+    from app.services import bridge
+
+    import httpx
+
+    class Resp:
+        status_code = 401
+
+        def raise_for_status(self):
+            raise httpx.HTTPStatusError("401 Unauthorized", request=None,
+                                        response=self)
+
+        def json(self):
+            return {}
+
+    monkeypatch.setattr(httpx, "get", lambda *a, **k: Resp())
+
+    monkeypatch.setattr(bridge, "get_settings",
+                        lambda: _settings(url="http://box:5001"))
+    out = bridge.fetch_chart_candles("BTC", "1", 10)
+    assert out["state"] == "UNAUTHORIZED" and "not set" in out["error"]
+
+    secret = "a-real-looking-bridge-key"
+    monkeypatch.setattr(bridge, "get_settings",
+                        lambda: _settings(url="http://box:5001", key=secret))
+    out = bridge.fetch_chart_candles("BTC", "1", 10)
+    assert out["state"] == "UNAUTHORIZED"
+    assert "set but not accepted" in out["error"]
+    assert secret not in out["error"]
+    # Closed bars are deliberately NOT gated on their side; say so, so
+    # nobody debugs the wrong feed.
+    assert "Closed bars are unaffected" in out["error"]
+
+
 def test_the_bridge_key_never_reaches_an_error_message(monkeypatch):
     """Iron Rule 4. An error string is rendered on a page — a secret that
     leaks into one is a secret in a screenshot."""

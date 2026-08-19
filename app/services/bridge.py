@@ -31,6 +31,18 @@ timestamp and a reason, never a blank chart that looks like a calm market.
 SECRETS. `BB_BRIDGE_KEY` is sent as the `X-Bridge-Key` header when set and
 is never logged, echoed in an error, or rendered (Iron Rule 4). Errors
 returned to the page are scrubbed of the configured URL's credentials.
+
+AUTH SCOPE (bot box decision, 2026-08-19). The bridge authenticates the
+`live=1` path ONLY. A pre-deploy grep on their side found closed-bar
+`/candles` is read by the trading bot itself (`bot.py fetch_atr`, live ATR
+when Pine omits it), by `analyst_eye`, and by their status dashboard —
+none of which carry a key, and `fetch_atr` **fails safe to None**, so
+gating closed bars would have silently changed how the bot sizes and skips
+trades with no error anywhere. Correct call, and the right shape of
+caution. It does not affect this proxy: we always send `live=1` and always
+send the key when it is configured. A 401 here therefore means exactly one
+thing — our key is missing or wrong — and gets its own state rather than
+being buried in a generic failure.
 """
 from __future__ import annotations
 
@@ -157,6 +169,22 @@ def fetch_chart_candles(symbol: str, tf: str = "1", n: int = DEFAULT_N) -> dict:
         body = resp.json()
     except Exception as exc:                      # noqa: BLE001 - state, not crash
         ms = int((time.time() - t0) * 1000)
+        code = getattr(getattr(exc, "response", None), "status_code", None)
+        if code in (401, 403):
+            # The bot box authenticates `live=1` ONLY (their deliberate
+            # scope decision — closed bars are read by the trading bot's
+            # own ATR fetch, which fails safe to None, so gating those
+            # would have changed sizing silently). So a 401 here means one
+            # thing and it is worth naming: our key is missing or wrong.
+            # The key itself is never shown, logged, or hinted at.
+            log.warning("chart bridge rejected our key for %s %s (HTTP %s)",
+                        sym, tf, code)
+            return {**base, "state": "UNAUTHORIZED", "took_ms": ms,
+                    "error": f"the bridge rejected our key (HTTP {code}) — "
+                             f"BB_BRIDGE_KEY is "
+                             f"{'not set' if not key else 'set but not accepted'}. "
+                             f"Closed bars are unaffected; only the forming-bar "
+                             f"feed is authenticated."}
         log.warning("chart bridge unreachable for %s %s: %s", sym, tf,
                     _scrub(exc))
         return {**base, "state": "DOWN", "took_ms": ms,

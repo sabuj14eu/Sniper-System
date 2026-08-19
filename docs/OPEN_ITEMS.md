@@ -9,12 +9,21 @@ forgotten. Anything not in the repo does not exist.
 
 ## Platform (this repo)
 
-**PLAT-SEC-1 — rotate the v7 webhook secret.** A v7 webhook secret was
-pasted into a chat window weeks ago and has not been rotated since. Status:
-**deferred by explicit user decision** — the standing instruction is that
-security, passwords and API keys wait until demo development ends, and all
-accounts are DEMO. Recorded here so the decision is a *choice* and not an
+**PLAT-SEC-1 — rotate the shared secrets that have been through a chat
+window.** Two now: the **v7 webhook secret** (pasted weeks ago, never
+rotated) and the **bridge key** for the live chart feed (issued
+2026-08-19, delivered through chat with the last two characters withheld
+and completed by hand on the server). Neither value is in this repo, in a
+log, or on a page — the bridge key is scrubbed from every error string by
+`app/services/bridge.py` and asserted by test. Status: **deferred by
+explicit user decision** — the standing instruction is that security,
+passwords and API keys wait until demo development ends, and all accounts
+are DEMO. Recorded here so the decision is a *choice* and not an
 oversight.
+- Bridge key rotation, when wanted: new value in the platform `.env`
+  (`BB_BRIDGE_KEY`) and in the bot box's bridge config, restart both,
+  reload `/live-bridge` and confirm the state is LIVE rather than
+  UNAUTHORIZED. Roughly two minutes, chart-only outage.
 - What it protects: the brain→platform ingest endpoints (`/webhooks/brain/*`),
   which are read-only mirrors — a leaked secret lets someone POST false
   signals/candles/bias into the platform's records. It cannot place a trade
@@ -37,6 +46,18 @@ its why and its invalidation.* Deploy prerequisite: `BB_BRIDGE_URL` in the
 platform `.env` (and `BB_BRIDGE_KEY` once issued).
 
 ## Bot box (brain-v2 / v7 — coordinate via the user's brain session)
+
+**Recorded, not open — the bridge auth scope, and why it is right
+(2026-08-19).** The bot box gated `/candles?live=1` and left closed-bar
+`/candles` open on purpose. A pre-deploy grep found closed bars are read
+by the trading bot itself (`bot.py fetch_atr`, live ATR when Pine omits
+it), by `analyst_eye`, and by their status dashboard — none carrying a
+key — and `fetch_atr` **fails safe to `None`**. Gating them would have
+changed how the bot sizes and skips trades, silently, with no error
+anywhere. `/spread` and `/symbolspec` are gated unconditionally (verified
+no live callers). Worth keeping written down because it is the shape of
+bug this whole project keeps meeting: a fail-safe default turning a
+security change into a behaviour change that nothing reports.
 
 **BOT-P0-1 — CLOSED 2026-08-19 (both sides, verified).** The bot box fixed
 the journal writes and backfilled 202 finished trades to
