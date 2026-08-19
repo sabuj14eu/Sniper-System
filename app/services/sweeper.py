@@ -192,6 +192,40 @@ def run_sweep(db: Session) -> dict:
             result["lane_scored"] = n
     except Exception:
         log.exception("phase-1 collector failed")
+    # v4.29: judge every open position and journal what changed. The
+    # desk_messages journal is the only route any management rule has to
+    # Phase 2 validation — display without a journal is unauditable.
+    try:
+        from app.services.mgmt import emit
+
+        n = emit(db)
+        if n:
+            result["desk_messages"] = n
+    except Exception:
+        log.exception("management engine emit failed")
+    # v4.29: prune 1m candles beyond the retention window. 1m exists for
+    # true MAE/MFE replay and is huge (~1440 rows/symbol/day); the window
+    # (default 90 days) far exceeds how long a trade waits to be measured.
+    # ONLY tf="1m" is ever touched — deleting any other timeframe would be
+    # deleting research history.
+    try:
+        from datetime import timedelta as _td
+
+        from app.config import get_settings as _gs
+        from app.models.trading import Candle as _Candle
+        from app.models.user import utcnow as _now
+
+        days = _gs().candle_1m_retention_days
+        if days > 0:
+            n = (db.query(_Candle)
+                 .filter(_Candle.tf == "1m",
+                         _Candle.ts < _now() - _td(days=days))
+                 .delete(synchronize_session=False))
+            if n:
+                db.commit()
+                result["candles_1m_pruned"] = n
+    except Exception:
+        log.exception("1m candle prune failed")
     # v4.24: record what the dollar and the yield curve did around each
     # closed economic event, next to what the asset did. EVIDENCE ONLY —
     # no rule reads it, and a missing macro leg never blocks a row.

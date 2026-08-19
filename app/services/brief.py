@@ -124,6 +124,17 @@ def _levels(db: Session, symbol: str, ds: dict) -> list[dict]:
     return _survey(db, symbol, ds)["ladder"]
 
 
+def level_ladder(db: Session, symbol: str) -> list[dict]:
+    """Public door to THE level engine (v4.29). The work order's "one level
+    engine, one truth": the management panel's DESK_DERIVED structural
+    levels come from here — the same ladder the brief and the desk show —
+    never from a second computation that could quietly disagree with it.
+    Every entry carries its timeframe, lookback and source."""
+    from app.services.decision_snapshot import build_decision_snapshot
+
+    return _survey(db, symbol, build_decision_snapshot(db, symbol))["ladder"]
+
+
 def level_type(lvl: dict, price: float | None) -> str:
     """resistance / support / session_high / session_low / structure_level
     — derived from the level's own name and where price actually is."""

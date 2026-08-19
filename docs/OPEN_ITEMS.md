@@ -37,24 +37,20 @@ oversight.
   (Iron Rule 4). Roughly a five-minute job with a short outage window.
 - Do this **before** any real-money account exists, not after.
 
-**PLAT-CHART-1 — chart DONE (v4.27); two pieces of the work order remain.**
-`/chart` draws candles with a selectable timeframe plus current price,
-entry, SL, TP1 and TP2, each line carrying its signal's provenance. The
-rule is enforced by guard tests, not by memory: forecast vocabulary fails
-the build, and the page renders NO action at all (verified by planting a
-`HOLD` and watching it go red).
-- ⬜ **Position-management panel** — ACTION · WHY · INVALIDATION · NEXT
-  LEVEL. Ships WHOLE: an action never renders without its why and its
-  invalidation, so there is no partial version worth having. Build it to
-  `TRADE_DESK_LIVE_MGMT_WORK_ORDER.md` rev 2 at `/brain-docs`, not from
-  chat. The `no action` guard test must be updated in the SAME commit that
-  adds the panel — if it is loosened separately, the rule is gone.
-- ⬜ **NY column** — also in the work order, not yet read in detail.
-- Worth noting for whoever builds them: the work order arrived as a
-  `kind:"doc"` artifact and is readable at `/brain-docs`. It has never
-  been read by this session; the chart was built from the priority subset
-  the bot box relayed (candles + timeframe + the four lines), which they
-  named explicitly. Read the file before the panel.
+**PLAT-CHART-1 — CLOSED as engineering (v4.27–v4.29).** Chart (v4.27),
+stored-candle fallback (v4.28), position-management panel + NY column
+(v4.29, built to the envelope spec the bot box restated in relay — SL is
+the hard invalidation `V7_FACT`; structural levels `DESK_DERIVED` from
+the one level ladder; ORPHAN first-class; two engines with disjoint
+vocabularies; every message journaled `UNVALIDATED` in `desk_messages`;
+`valid_until` enforced as EXPIRED; no Desk→MT5 path, structurally). The
+"no action" guard graduated in the SAME commit as the panel, exactly as
+this file required. Proof: `tests/test_mgmt_panel.py` (12 tests) +
+`tests/test_chart_bridge.py`.
+- ⬜ Remaining, deliberately: the management ruleset `mgmt-v1` and the NY
+  machine `ny-v1` are UNVALIDATED and must stay so labelled until the
+  `desk_messages` journal is replayed against outcomes in Phase 2. Do not
+  promote a label without that replay.
 
 **PLAT-MACRO-1 — CLOSED 2026-08-19. All three legs are live.** The
 recorder (v4.24) now has asset + dollar + yields. Proof it is closed:
@@ -80,7 +76,10 @@ recorder (v4.24) now has asset + dollar + yields. Proof it is closed:
   is the third instance of the same failure shape (bad alias looks exactly
   like a working symbol until something is actually attempted).
 - ⬜ **5-minute candles** for the measured assets, if T+5 is wanted. With
-  15m storage the first honest horizon is T+15. Not blocking.
+  15m storage the first honest horizon is T+15. Not blocking. (v4.29:
+  `BB_CANDLE_TFS` now exists, so enabling `5m` — or `1m`, which is being
+  turned on for MAE evidence — is a registry config change plus service
+  restart, no code.)
 - The probe (`probe_symbol_specs.py`) must run on the **Windows bot box
   where MT5 lives**, not on the Contabo host — it is not on the Linux box
   and never was.
@@ -129,8 +128,13 @@ placeholders only.
   evidence, not proof — `PINE-1` below is this exact situation, where two
   plausible-looking copies of the indicator had silently diverged from
   what was live.
-- Settle it with a hash, never a paste. Repo copy, this commit:
-  `sha256 af9037297bb40c56f53cc7869bda7d7c23d08f63c4fe38e8ceb6e6c62d959c1a`.
+- Settle it with a hash, never a paste. **Re-anchored v4.29:** the repo
+  copy CHANGED (CANDLE_TFS became env-driven `BB_CANDLE_TFS` for the 1m
+  evidence feed), so the box's file no longer matches until the next
+  Windows redeploy — expected drift, not an alarm. New repo hash:
+  `sha256 0110d1a60ebcd8f60b7b6c9d2277fa73a20a3b88226ddc229fbcb2f27452e4c9`.
+  (Matched byte-identical on 2026-08-19 against the previous hash
+  `af90372…59c1a` before this change.)
   Bot box runs `Get-FileHash -Algorithm SHA256 <running path>` (the path
   comes from `nssm get BrotherBotReporter Application` / `AppParameters`).
 - Match (what happened) → closed as already-done, nothing to commit.

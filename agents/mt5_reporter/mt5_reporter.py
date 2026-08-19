@@ -232,10 +232,29 @@ def report_closed_trades(login: str) -> None:
         })
 
 
-CANDLE_TFS = [("15m", getattr(mt5, "TIMEFRAME_M15", None)),
-              ("1h", getattr(mt5, "TIMEFRAME_H1", None)),
-              ("4h", getattr(mt5, "TIMEFRAME_H4", None)),
-              ("1d", getattr(mt5, "TIMEFRAME_D1", None))]
+# Timeframes pushed per symbol — env-driven since v4.29 so enabling one is
+# a config change (registry-level AppEnvironmentExtra + service restart),
+# not a redeploy. "1m" matters for evidence: MT5 serves at most ~5000 M1
+# bars (~3.5 days), so any closed trade older than that is permanently
+# unmeasurable for true MAE/MFE unless M1 was stored as it happened.
+# An unknown name in the list is SKIPPED WITH A LOG LINE, never silently
+# (an accepted-but-ignored config is how the macro feed stayed dark).
+_TF_CONSTS = {"1m": getattr(mt5, "TIMEFRAME_M1", None),
+              "5m": getattr(mt5, "TIMEFRAME_M5", None),
+              "15m": getattr(mt5, "TIMEFRAME_M15", None),
+              "30m": getattr(mt5, "TIMEFRAME_M30", None),
+              "1h": getattr(mt5, "TIMEFRAME_H1", None),
+              "4h": getattr(mt5, "TIMEFRAME_H4", None),
+              "1d": getattr(mt5, "TIMEFRAME_D1", None)}
+_TF_NAMES = [t.strip() for t in os.environ.get(
+    "BB_CANDLE_TFS", "15m,1h,4h,1d").split(",") if t.strip()]
+CANDLE_TFS = []
+for _name in _TF_NAMES:
+    if _name in _TF_CONSTS and _TF_CONSTS[_name] is not None:
+        CANDLE_TFS.append((_name, _TF_CONSTS[_name]))
+    else:
+        log.warning("BB_CANDLE_TFS entry %r is not a known timeframe "
+                    "(known: %s) — SKIPPED", _name, ", ".join(_TF_CONSTS))
 
 
 def _push_rates(symbol: str, tf_name: str, tf_const, count: int, start_pos: int = 1,

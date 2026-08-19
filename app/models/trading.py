@@ -991,3 +991,62 @@ def _forbid_reaction_history_edits(mapper, connection, target):
             "event_reactions is append-only: refusing to rewrite recorded "
             f"measurements {sorted(changed)} on reaction {target.id}. A new "
             "ruleset records NEW rows; it never edits old ones.")
+
+
+class DeskMessage(Base):
+    """🧾 MANAGEMENT-MESSAGE JOURNAL (v4.29, bot box envelope spec).
+
+    One row per EMITTED management message, per position. This journal is
+    the deliverable, not a byproduct: every management rule ships
+    `evidence: UNVALIDATED`, and the only way any rule ever earns a better
+    label is this table being replayed against outcomes in Phase 2. A
+    panel that renders suggestions without journaling them is a panel
+    whose advice can never be audited.
+
+    APPEND-ONLY under the same guard as market_snapshots: an emitted
+    message is history. A newer judgement is a NEW row with `changed`
+    naming what moved; editing an old one would be revising what the desk
+    said after knowing how it turned out.
+
+    NO EXECUTION PATH. Rows here never reach MT5, the bridge, or any
+    sender — suggested SL moves stay suggestions and a human's hand moves
+    the stop (the bot box's Iron Rule 7; this platform's Iron Rule 1).
+    """
+
+    __tablename__ = "desk_messages"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    ticket: Mapped[str] = mapped_column(String(32), index=True)
+    symbol: Mapped[str] = mapped_column(String(32), index=True)
+    origin: Mapped[str] = mapped_column(String(8), default="ORPHAN")   # V7|ORPHAN|V18
+    state: Mapped[str] = mapped_column(String(24), default="")
+    action: Mapped[str] = mapped_column(String(16), default="")
+    why: Mapped[list] = mapped_column(JSON, default=list)
+    invalidation: Mapped[dict] = mapped_column(JSON, default=dict)
+    next_level: Mapped[dict | None] = mapped_column(JSON, nullable=True)
+    levels: Mapped[dict] = mapped_column(JSON, default=dict)
+    position: Mapped[dict] = mapped_column(JSON, default=dict)
+    changed: Mapped[dict | None] = mapped_column(JSON, nullable=True)
+    source: Mapped[str] = mapped_column(String(24), default="desk")
+    rule: Mapped[str] = mapped_column(String(24), default="")
+    evidence: Mapped[str] = mapped_column(String(16), default="UNVALIDATED")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, index=True)
+    valid_until: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
+FROZEN_DESK_MESSAGE_FIELDS = {
+    "ticket", "symbol", "origin", "state", "action", "why", "invalidation",
+    "next_level", "levels", "position", "changed", "source", "rule",
+    "evidence", "valid_until",
+}
+
+
+@_sa_event.listens_for(DeskMessage, "before_update")
+def _forbid_desk_message_edits(mapper, connection, target):
+    changed = [a.key for a in sa_inspect(target).attrs
+               if a.key in FROZEN_DESK_MESSAGE_FIELDS and a.history.has_changes()]
+    if changed:
+        raise SnapshotImmutable(
+            "desk_messages is append-only: refusing to rewrite emitted "
+            f"message fields {sorted(changed)} on row {target.id}. A newer "
+            "judgement is a NEW row with `changed` naming what moved.")

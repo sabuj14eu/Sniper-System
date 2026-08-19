@@ -154,6 +154,8 @@ def chart_page(request: Request, symbol: str = "GOLD", tf: str = "15",
     invalidation — so it is not something to half-ship. This page renders
     no action at all, which is the only safe way to not-have-it.
     """
+    from app.services.mgmt import panel
+
     creds = resolve(db)
     sym = (symbol or "GOLD").strip().upper()
     tf = tf if tf in ALLOWED_TF else "15"
@@ -162,6 +164,10 @@ def chart_page(request: Request, symbol: str = "GOLD", tf: str = "15",
         "symbol": sym, "tf": tf, "timeframes": ALLOWED_TF,
         "configured": bool(creds["url"]), "levels": _levels(db, sym),
         "decimals": px_decimals(sym),
+        # v4.29 — the management panel + NY column, built to the bot box
+        # envelope spec. Actions come only from mgmt._envelope, which
+        # refuses to build one without why + invalidation.
+        "mgmt": panel(db, sym),
     })
 
 

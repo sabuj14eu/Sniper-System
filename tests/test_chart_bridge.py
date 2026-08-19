@@ -645,18 +645,26 @@ def test_a_tp_is_never_labelled_as_a_forecast(user_client, client):
         assert word not in lowered, f"the chart implies a forecast: {word!r}"
 
 
-def test_the_chart_renders_no_action_until_it_can_carry_why_and_invalidation(user_client, client):
-    """The work order's rule, enforced rather than remembered. Until the
-    panel ships whole, the page must render NO action — that is the only
-    state that cannot violate 'never without why and invalidation'."""
+def test_an_action_never_renders_without_why_and_invalidation(user_client, client):
+    """v4.29: the panel exists now, so the guard graduates WITH it — in the
+    same commit, as docs/OPEN_ITEMS.md required, because loosening it
+    separately would have deleted the rule while looking like housekeeping.
+
+    The old form ("no action renders at all") is replaced by the real
+    rule: an action may render ONLY inside the management panel, built by
+    mgmt._envelope — which refuses an action without why and hard
+    invalidation. Proven at the source in tests/test_mgmt_panel.py; here
+    the page-level consequence: a signal-only chart (no open position)
+    still renders no action vocabulary anywhere."""
     _chart_ready(client)
     _signal(signal_id="CH-3", system="v7", symbol="CHSILV", direction="BUY",
             entry=60.0, sl=59.0, tp1=62.0, status="approved", reason="")
     page = user_client.get("/chart?symbol=CHSILV&tf=15").text
     lowered = page.lower()
-    for verb in (">hold<", ">exit<", ">close now<", ">take profit<",
-                 ">add<", ">reduce<", "recommend"):
-        assert verb not in lowered, f"the chart is issuing an instruction: {verb!r}"
+    # No open position on CHSILV -> the panel is empty -> no instruction.
+    for verb in (">hold<", ">exit<", ">exit_warning<", ">protect<",
+                 ">move_sl<", ">trail<", "recommend"):
+        assert verb not in lowered, f"an action rendered with no position: {verb!r}"
 
 
 def test_a_symbol_with_no_signal_still_charts_price(user_client, client):

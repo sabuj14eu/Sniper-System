@@ -1,5 +1,77 @@
 # Changelog
 
+## 4.29 — 🧭 The position-management panel + NY column, built to the envelope spec
+
+The bot box restated the full spec in relay (the `kind:"doc"` file said
+the same; the relay unblocked without waiting on it), and the panel ships
+WHOLE, as the rule demands. `/chart` now carries, under the map:
+
+**Position management (`mgmt-v1`, every rule `evidence: UNVALIDATED`):**
+- Envelope per the spec: state, action, why[], invalidation, next_level,
+  levels, position{ticket,symbol,side,origin}, changed, created_at,
+  valid_until, source, rule, evidence.
+- **"An action never renders without its why and its invalidation" is
+  enforced at the SOURCE**: `mgmt._envelope` refuses to build an illegal
+  message, so no template edit can un-enforce it. The v4.27 "no action at
+  all" guard graduated in this same commit — as `OPEN_ITEMS.md` required —
+  into "no action without a position, and none ever without why + hard
+  invalidation".
+- **Invalidation has two sources, never conflated** (bot box decision):
+  the stop loss is the HARD invalidation, labelled `V7_FACT`, straight
+  from the mirror/reporter; a structural level is `DESK_DERIVED` from THE
+  level engine (`brief.level_ladder` — one engine, one truth, each level
+  carrying its timeframe/lookback provenance) and never presented as the
+  bot's. **A position with no stop has no hard invalidation, so no action
+  CAN render** — the panel states that as the rule it is (`NO_STOP`).
+- **Two engines, never sharing a verdict field**: entry words
+  (WAIT/BUY/SELL/REJECT) are v7's and are REFUSED as management actions;
+  management words are HOLD/PROTECT/MOVE_SL/TP1/TRAIL/EXIT_WARNING/EXIT.
+  Vocabularies asserted disjoint.
+- **ORPHAN is first-class.** A broker position with no signal joined is a
+  manual trade, judged like any other and badged `ORPHAN · manual` — the
+  GOLD trade that motivated the feature was one.
+- **Every emitted message is journaled** (`desk_messages`, append-only
+  under the snapshot guard) — and only CHANGES journal, with `changed`
+  naming what moved. That journal is the only route any rule has to
+  Phase 2; un-journaled advice can never be audited.
+- **valid_until enforced**: past its 30-minute window a judgement renders
+  EXPIRED, never as current.
+- **No Desk→MT5 path in any phase**, structurally: the engine has no
+  network client (guard test greps for httpx/requests/mt5/order verbs).
+  PROTECT explicitly says "SUGGESTION ONLY — a human's hand moves the
+  stop". Judgements come from stored CLOSED 15m bars only; the repainting
+  live feed cannot reach this module.
+
+**NY column (`ny-v1`, `UNVALIDATED`):** deterministic state machine over
+closed 15m bars — pre-NY range from the London morning, then WAIT / WATCH
+/ BREAKOUT_DEVELOPING / BREAKOUT_CONFIRMED (2 consecutive closes) /
+FAILED_BREAKOUT / RETEST / CONTINUATION / REVERSAL, with HIGH_NEWS_RISK
+(high-impact event ±30min) and NO_TRADE (market closed) short-circuiting.
+Every state names the bars it came from. A state is a description, not an
+instruction.
+
+**1m candles (the bot box's yes, for the evidence not the rollover):**
+- Reporter `CANDLE_TFS` is now env-driven (`BB_CANDLE_TFS`, default
+  unchanged `15m,1h,4h,1d`) so enabling `1m` is a registry config change,
+  not a redeploy. An unknown entry is skipped WITH a log line — an
+  accepted-but-ignored config is how the macro feed stayed dark.
+  **Reporter hash changed** — BOT-OPS-1 re-anchored, see OPEN_ITEMS.
+- Why 1m matters: MT5 serves ~5000 M1 bars (~3.5 days), so any closed
+  trade older than that is permanently unmeasurable for true MAE/MFE
+  (`recomputed 0` over 194 trades). Stored 1m removes that ceiling going
+  forward, and stop/target headroom becomes computable for the whole
+  journal.
+- Platform prunes `1m` ONLY beyond `BB_CANDLE_1M_RETENTION_DAYS`
+  (default 90; 0 = keep forever). Every other timeframe is kept forever.
+- Once 1m is stored, the 1m chart gains the v4.28 stored fallback
+  automatically.
+
+**Migration:** one new table, `desk_messages`, created by `create_all` on
+restart. No manual SQL.
+382 tests passing (12 new). Reporter change needs the Windows redeploy
+ceremony when the bot box is ready — nothing breaks before it.
+
+
 ## 4.28 — The chart went blank. That was my design fault, not the feed's.
 
 Reported live: `GOLD — EMPTY`, nothing drawn. The bot box diagnosed their

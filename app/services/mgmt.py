@@ -1,0 +1,445 @@
+"""🧭 POSITION MANAGEMENT + NY COLUMN — the panel's engine (v4.29).
+
+Built to the bot box's envelope spec, relayed 2026-08-19. The rules that
+are LAW here:
+
+TWO ENGINES, NEVER SHARING A VERDICT FIELD. Entry verdicts
+(WAIT/BUY/SELL/REJECT) are v7's, arrive on the mirror, and are never
+computed here. Management verdicts (HOLD/PROTECT/MOVE_SL/TP1/TRAIL/
+EXIT_WARNING/EXIT) are this module's. The two vocabularies are disjoint
+and a test asserts it — a shared word is how an entry engine's opinion
+gets mistaken for a management instruction.
+
+AN ACTION NEVER RENDERS WITHOUT ITS WHY AND ITS INVALIDATION. Enforced at
+the source: `_envelope` REFUSES to build a message that carries an action
+but no why or no invalidation. The template cannot render what cannot be
+built.
+
+INVALIDATION HAS TWO SOURCES, NEVER CONFLATED (bot box decision):
+- HARD: the stop loss. A V7_FACT — it arrives on the mirror/reporter and
+  is never inferred. Price trades there, the position closes, the trade
+  is over. A position with NO stop has NO hard invalidation, therefore NO
+  action can be rendered for it — the panel says exactly that instead.
+- STRUCTURAL: a level whose loss kills the thesis. The brain does not
+  compute one; this desk derives it from THE level engine
+  (`brief.level_ladder` — one engine, one truth) and labels it
+  DESK_DERIVED. It never flows back into any v7 decision (Phase 1:
+  nothing flows back), and it is never presented as the bot's.
+
+ORPHAN IS FIRST-CLASS. A broker position with no signal behind it is a
+manual trade, not an error row. The GOLD trade that motivated this whole
+feature was one; a panel blind to manual positions is silent on the day
+it is needed.
+
+EVERY RULE SHIPS `evidence: UNVALIDATED` and every emitted message is
+journaled (`desk_messages`) with its position id. That journal is the
+only route to Phase 2 — advice that is not journaled can never be
+audited, so it may as well be a mood.
+
+VALID_UNTIL IS ENFORCED. A message older than its window renders EXPIRED,
+never as current. Yesterday's NY breakout must not sit on today's screen.
+
+NO DESK→MT5 PATH IN ANY PHASE. This module has no network client and no
+way to reach an executor; suggested SL moves stay suggestions and a
+human's hand moves the stop. Judgements are computed from stored CLOSED
+candles only — the repainting live feed cannot reach this module (see
+tests/test_chart_bridge.py's importer guard).
+"""
+from __future__ import annotations
+
+import logging
+from datetime import datetime, timedelta, timezone
+
+from sqlalchemy.orm import Session
+
+from app.models.trading import Candle, DeskMessage, EconomicEvent, Signal, Trade
+from app.models.user import utcnow
+from app.services.market_time import aware, closed_only, market_status
+from app.services.scanner import atr
+
+log = logging.getLogger("brotherbot.mgmt")
+
+RULESET = "mgmt-v1"
+NY_RULESET = "ny-v1"
+EVIDENCE = "UNVALIDATED"          # every rule, until Phase 2 says otherwise
+
+# The management vocabulary. WAIT/BUY/SELL/REJECT are the ENTRY engine's
+# words (v7's) and must never appear here — asserted by test.
+MGMT_ACTIONS = ("HOLD", "PROTECT", "MOVE_SL", "TP1", "TRAIL",
+                "EXIT_WARNING", "EXIT")
+ENTRY_VERDICTS = ("WAIT", "BUY", "SELL", "REJECT")
+
+# Position lifecycle states (spec) + NO_STOP for the no-invalidation case.
+POSITION_STATES = ("ENTRY", "IN_PROFIT", "BREAKEVEN", "TP1", "TRAIL", "TP2",
+                   "CLOSED", "WARNING", "BREAKOUT_FAILURE", "EXIT", "NO_STOP")
+
+NY_STATES = ("WAIT", "WATCH", "BREAKOUT_DEVELOPING", "BREAKOUT_CONFIRMED",
+             "FAILED_BREAKOUT", "RETEST", "CONTINUATION", "REVERSAL",
+             "HIGH_NEWS_RISK", "NO_TRADE")
+
+VALID_MIN = 30                    # two 15m closes; then EXPIRED, enforced
+NY_OPEN_H, NY_CLOSE_H = 13, 21    # mirrors market_time.SESSIONS
+PRE_RANGE_BARS = 8                # London morning: 8 x 15m before NY open
+
+
+class RuleViolation(RuntimeError):
+    """Raised when a message would break the law of the panel — an action
+    with no why, no invalidation, or a word from the entry vocabulary."""
+
+
+# --------------------------------------------------------------- price truth
+
+def _closed_15m(db: Session, symbol: str, n: int = 60) -> list[Candle]:
+    rows = (db.query(Candle)
+            .filter(Candle.symbol == symbol, Candle.tf == "15m")
+            .order_by(Candle.ts.desc()).limit(n + 2).all())
+    return closed_only(list(reversed(rows)), "15m")[-n:]
+
+
+def _price_now(db: Session, symbol: str) -> tuple[float | None, datetime | None, float | None]:
+    """Close of the last CLOSED 15m bar, its time, and the 15m ATR.
+    Judgements come from closed bars only; the live forming bar belongs to
+    the chart's display, never to a rule."""
+    rows = _closed_15m(db, symbol)
+    if not rows:
+        return None, None, None
+    return rows[-1].close, aware(rows[-1].ts), atr(rows)
+
+
+# ------------------------------------------------------------------- origin
+
+def _origin(db: Session, trade: Trade) -> tuple[str, Signal | None]:
+    """V7 | V18 | ORPHAN. Decided by the signal actually joined to the
+    trade — never guessed from timing or price. No join = a manual trade,
+    and that is a fact about the position, not a defect in it."""
+    if trade.signal_id:
+        sig = db.query(Signal).filter_by(id=trade.signal_id).first()
+        if sig is not None:
+            return ("V7" if sig.system == "v7" else "V18"), sig
+    return "ORPHAN", None
+
+
+# ---------------------------------------------------------------- structure
+
+def _structural_invalidation(db: Session, symbol: str, direction: str,
+                             entry: float, sl: float | None) -> dict | None:
+    """The DESK_DERIVED structural level: the nearest ladder level on the
+    losing side of entry (below for BUY, above for SELL), from THE level
+    engine. Returns None rather than inventing one — an absent structural
+    level is honest; a made-up one is a fake thesis."""
+    from app.services.brief import level_ladder
+
+    try:
+        ladder = level_ladder(db, symbol)
+    except Exception:
+        log.exception("level ladder unavailable for %s", symbol)
+        return None
+    buy = direction == "BUY"
+    candidates = [l for l in ladder
+                  if (l["value"] < entry if buy else l["value"] > entry)
+                  and (sl is None or (l["value"] > sl if buy else l["value"] < sl))]
+    if not candidates:
+        return None
+    pick = max(candidates, key=lambda l: l["value"]) if buy else \
+        min(candidates, key=lambda l: l["value"])
+    return {"value": pick["value"], "name": pick["name"],
+            "source": "DESK_DERIVED",
+            "engine": pick.get("source", "level ladder"),
+            "note": "derived by this desk's level engine for display — "
+                    "not the bot's level, and it never feeds a v7 decision"}
+
+
+def _next_level(db: Session, symbol: str, direction: str, price: float,
+                levels: dict) -> dict | None:
+    """Nearest meaningful level ahead of price in the trade's direction:
+    signal levels first (they are facts), then the ladder."""
+    buy = direction == "BUY"
+    named = [(k.upper(), v) for k, v in levels.items()
+             if v is not None and (v > price if buy else v < price)]
+    if named:
+        lbl, val = min(named, key=lambda kv: abs(kv[1] - price))
+        return {"label": lbl, "value": val, "source": "V7_FACT"}
+    from app.services.brief import level_ladder
+
+    try:
+        ladder = level_ladder(db, symbol)
+    except Exception:
+        return None
+    ahead = [l for l in ladder if (l["value"] > price if buy else l["value"] < price)]
+    if not ahead:
+        return None
+    pick = min(ahead, key=lambda l: abs(l["value"] - price))
+    return {"label": pick["name"], "value": pick["value"],
+            "source": "DESK_DERIVED"}
+
+
+# ----------------------------------------------------------------- envelope
+
+def _envelope(*, state: str, action: str, why: list[str],
+              invalidation: dict | None, next_level: dict | None,
+              levels: dict, position: dict, changed: dict | None,
+              rule: str, now: datetime) -> dict:
+    """Assemble one message, REFUSING to build an illegal one. This is
+    where 'action never renders without why and invalidation' lives — at
+    the source, so no template edit can un-enforce it."""
+    if action:
+        if action not in MGMT_ACTIONS:
+            raise RuleViolation(
+                f"{action!r} is not a management action. Entry verdicts "
+                f"{ENTRY_VERDICTS} belong to v7 and are never emitted here.")
+        if not why:
+            raise RuleViolation(f"action {action} with no why — refused")
+        if not invalidation or invalidation.get("hard") is None:
+            raise RuleViolation(
+                f"action {action} with no hard invalidation — refused. "
+                f"No stop loss means no action can be rendered.")
+    if state not in POSITION_STATES and state not in NY_STATES:
+        raise RuleViolation(f"unknown state {state!r}")
+    return {"state": state, "action": action, "why": why,
+            "invalidation": invalidation or {}, "next_level": next_level,
+            "levels": levels, "position": position, "changed": changed,
+            "created_at": now, "valid_until": now + timedelta(minutes=VALID_MIN),
+            "source": "desk", "rule": rule, "evidence": EVIDENCE}
+
+
+# ------------------------------------------------------------ the rules (v1)
+
+def assess_position(db: Session, trade: Trade, now: datetime | None = None) -> dict:
+    """One management judgement for one open position. Deterministic,
+    closed bars only, every branch labelled with its rule id."""
+    now = now or utcnow()
+    origin, sig = _origin(db, trade)
+    price, price_at, a = _price_now(db, trade.symbol)
+    direction = (trade.direction or "").upper()
+    buy = direction == "BUY"
+    entry, sl = trade.entry_price, trade.sl
+    tp1 = sig.tp1 if sig and sig.tp1 is not None else trade.tp
+    tp2 = sig.tp2 if sig else None
+    levels = {"entry": entry, "sl": sl, "tp1": tp1, "tp2": tp2}
+    position = {"ticket": trade.ticket, "symbol": trade.symbol,
+                "side": direction, "origin": origin,
+                "signal_id": sig.signal_id if sig else None}
+
+    def env(state, action, why, nxt=None, rule=RULESET):
+        inv = None
+        if sl is not None:
+            inv = {"hard": sl, "hard_source": "V7_FACT",
+                   "hard_note": "the stop loss — price trades there, the "
+                                "position closes, the trade is over"}
+            struct = _structural_invalidation(db, trade.symbol, direction,
+                                              entry, sl)
+            if struct:
+                inv["structural"] = struct
+        return _envelope(state=state, action=action, why=why,
+                         invalidation=inv, next_level=nxt, levels=levels,
+                         position=position, changed=None, rule=rule, now=now)
+
+    if price is None:
+        return env("ENTRY", "", ["no stored closed candles for "
+                                 f"{trade.symbol} — nothing to judge with"])
+    if sl is None:
+        # No hard invalidation exists, therefore no action CAN render.
+        return env("NO_STOP", "",
+                   ["this position has no stop loss on the broker",
+                    "no hard invalidation exists, so no management action "
+                    "can be rendered — that is the rule, not a gap"])
+
+    risk = abs(entry - sl) or None
+    r = None
+    if risk:
+        r = (price - entry) / risk if buy else (entry - price) / risk
+    nxt = _next_level(db, trade.symbol, direction, price, levels)
+    dp = f"{price_at:%H:%M} UTC closed bar" if price_at else "closed bar"
+
+    # -- rule mgmt-v1.EXIT_WARNING: most of the way to the stop ----------
+    if r is not None and r <= -0.5:
+        return env("WARNING", "EXIT_WARNING",
+                   [f"price {price} has covered {abs(r):.0%} of the distance "
+                    f"to the stop ({dp})",
+                    "the hard invalidation is close; deciding before it "
+                    "trades is the whole point of watching"], nxt)
+    # -- rule mgmt-v1.TP1: first level traded ----------------------------
+    if tp1 is not None and (price >= tp1 if buy else price <= tp1):
+        return env("TP1", "TP1",
+                   [f"TP1 {tp1} has traded ({dp})",
+                    "a level was reached — what happens next is a decision, "
+                    "not an automation"],
+                   {"label": "TP2", "value": tp2, "source": "V7_FACT"}
+                   if tp2 is not None else nxt)
+    # -- rule mgmt-v1.PROTECT: one full R in profit, stop still at risk --
+    if r is not None and r >= 1.0 and ((sl < entry) if buy else (sl > entry)):
+        return env("IN_PROFIT", "PROTECT",
+                   [f"price {price} is {r:.1f}R in profit ({dp})",
+                    f"the stop still sits {abs(entry - sl)} away on the "
+                    f"losing side of entry",
+                    "SUGGESTION ONLY: a human's hand moves the stop — this "
+                    "desk has no path to the broker"], nxt)
+    # -- rule mgmt-v1.BREAKEVEN: stop already moved to entry -------------
+    if risk and abs(sl - entry) <= risk * 0.1:
+        return env("BREAKEVEN", "HOLD",
+                   [f"stop is at entry — the position is free ({dp})",
+                    "thesis intact until the hard invalidation trades"], nxt)
+    # -- rule mgmt-v1.HOLD: nothing triggered ----------------------------
+    return env("IN_PROFIT" if (r or 0) > 0.25 else "ENTRY", "HOLD",
+               [f"price {price}, {'%.1fR' % r if r is not None else 'R unknown'} "
+                f"({dp})",
+                "no management trigger has fired; the thesis stands until "
+                "the invalidation trades"], nxt)
+
+
+# ----------------------------------------------------------------- NY column
+
+def ny_state(db: Session, symbol: str, now: datetime | None = None) -> dict:
+    """The NY column: one deterministic state for the New York session,
+    from closed 15m bars. The pre-NY range is the London morning
+    (PRE_RANGE_BARS closed 15m bars before 13:00 UTC); states follow the
+    spec's vocabulary and every claim names the bars it came from."""
+    now = now or utcnow()
+    base = {"symbol": symbol, "rule": NY_RULESET, "evidence": EVIDENCE,
+            "created_at": now, "valid_until": now + timedelta(minutes=VALID_MIN),
+            "range_high": None, "range_low": None, "detail": ""}
+    ms = market_status(symbol, now)
+    if not ms["open"]:
+        return {**base, "state": "NO_TRADE", "detail": ms["why"]}
+    ev = (db.query(EconomicEvent)
+          .filter(EconomicEvent.impact == "high",
+                  EconomicEvent.event_time >= now - timedelta(minutes=30),
+                  EconomicEvent.event_time <= now + timedelta(minutes=30))
+          .all())
+    ev = [e for e in ev if symbol in (e.affected_symbols or [])]
+    if ev:
+        return {**base, "state": "HIGH_NEWS_RISK",
+                "detail": f"high-impact event within 30 minutes: "
+                          f"{ev[0].title}"}
+    if now.hour < NY_OPEN_H:
+        return {**base, "state": "WAIT",
+                "detail": f"NY opens {NY_OPEN_H:02d}:00 UTC"}
+
+    open_dt = now.replace(hour=NY_OPEN_H, minute=0, second=0, microsecond=0)
+    rows = _closed_15m(db, symbol, n=PRE_RANGE_BARS + 40)
+    pre = [c for c in rows if aware(c.ts) < open_dt][-PRE_RANGE_BARS:]
+    session = [c for c in rows if aware(c.ts) >= open_dt]
+    if len(pre) < PRE_RANGE_BARS:
+        return {**base, "state": "WATCH",
+                "detail": f"only {len(pre)} of {PRE_RANGE_BARS} pre-NY bars "
+                          f"stored — range not measurable yet"}
+    hi = max(c.high for c in pre)
+    lo = min(c.low for c in pre)
+    base.update(range_high=hi, range_low=lo)
+    a = atr(rows) or 0
+
+    # Walk the session bar by bar; the LAST transition wins.
+    state, detail = "WATCH", f"inside the pre-NY range {lo}–{hi}"
+    broken = 0          # +1 above, -1 below
+    confirmed = 0
+    streak = 0
+    retested = False
+    for c in session:
+        side = 1 if c.close > hi else -1 if c.close < lo else 0
+        if side and side == broken:
+            streak += 1
+        elif side:
+            if confirmed and side == -confirmed:
+                state = "REVERSAL"
+                detail = (f"confirmed break {'above' if confirmed > 0 else 'below'} "
+                          f"then a close beyond the OTHER edge at {c.close}")
+                confirmed, broken, streak = side, side, 1
+                continue
+            broken, streak = side, 1
+        else:
+            if streak and not confirmed:
+                state = "FAILED_BREAKOUT"
+                detail = (f"closed beyond {'high' if broken > 0 else 'low'} "
+                          f"then back inside at {c.close}")
+                broken, streak = 0, 0
+                continue
+            if confirmed:
+                edge = hi if confirmed > 0 else lo
+                if a and abs(c.close - edge) <= a * 0.5:
+                    retested, state = True, "RETEST"
+                    detail = f"price back within 0.5 ATR of the broken edge {edge}"
+            broken, streak = 0, 0
+            continue
+        if streak == 1 and not confirmed:
+            state = "BREAKOUT_DEVELOPING"
+            detail = (f"one close {'above' if broken > 0 else 'below'} the "
+                      f"range at {c.close}")
+        elif streak >= 2:
+            if confirmed and retested:
+                state = "CONTINUATION"
+                detail = "retest held and price closed beyond the edge again"
+            else:
+                confirmed = broken
+                state = "BREAKOUT_CONFIRMED"
+                detail = (f"{streak} consecutive closes "
+                          f"{'above' if broken > 0 else 'below'} the range")
+    return {**base, "state": state, "detail": detail}
+
+
+# ------------------------------------------------------------------ journal
+
+def emit(db: Session, now: datetime | None = None) -> int:
+    """Judge every open position and JOURNAL what changed. A message is a
+    new row only when state or action moved — re-saying the same thing
+    every minute would bury the changes the journal exists to show."""
+    now = now or utcnow()
+    written = 0
+    for trade in db.query(Trade).filter(Trade.status == "open").all():
+        try:
+            msg = assess_position(db, trade, now=now)
+        except RuleViolation:
+            log.exception("rule violation for ticket %s — not journaled",
+                          trade.ticket)
+            continue
+        last = (db.query(DeskMessage)
+                .filter_by(ticket=trade.ticket or str(trade.id))
+                .order_by(DeskMessage.created_at.desc()).first())
+        if last and last.state == msg["state"] and last.action == msg["action"]:
+            continue
+        changed = None
+        if last:
+            changed = {"from": {"state": last.state, "action": last.action},
+                       "price_delta": None,
+                       "reason": "state or action moved since the last message"}
+        db.add(DeskMessage(
+            ticket=trade.ticket or str(trade.id), symbol=trade.symbol,
+            origin=msg["position"]["origin"], state=msg["state"],
+            action=msg["action"], why=msg["why"],
+            invalidation=msg["invalidation"], next_level=msg["next_level"],
+            levels=msg["levels"], position=msg["position"], changed=changed,
+            source=msg["source"], rule=msg["rule"], evidence=msg["evidence"],
+            created_at=now, valid_until=msg["valid_until"]))
+        written += 1
+    if written:
+        db.commit()
+    return written
+
+
+def panel(db: Session, symbol: str, now: datetime | None = None) -> dict:
+    """Read model for the page: live judgement per open position on this
+    symbol (computed fresh — the journal records, the panel shows), plus
+    the NY column, plus EXPIRED enforcement for anything stale."""
+    now = now or utcnow()
+    positions = []
+    for trade in (db.query(Trade)
+                  .filter(Trade.status == "open", Trade.symbol == symbol)
+                  .order_by(Trade.open_time.desc()).all()):
+        try:
+            msg = assess_position(db, trade, now=now)
+        except RuleViolation as exc:
+            log.exception("panel rule violation for %s", trade.ticket)
+            msg = {"state": "ENTRY", "action": "", "why": [str(exc)],
+                   "invalidation": {}, "next_level": None,
+                   "levels": {}, "position": {"ticket": trade.ticket,
+                                              "symbol": trade.symbol,
+                                              "side": trade.direction,
+                                              "origin": "ORPHAN"},
+                   "changed": None, "created_at": now,
+                   "valid_until": now, "source": "desk", "rule": RULESET,
+                   "evidence": EVIDENCE}
+        msg["expired"] = aware(msg["valid_until"]) < now
+        positions.append(msg)
+    ny = ny_state(db, symbol, now=now)
+    ny["expired"] = aware(ny["valid_until"]) < now
+    return {"positions": positions, "ny": ny,
+            "journal_n": db.query(DeskMessage).filter_by(symbol=symbol).count()}

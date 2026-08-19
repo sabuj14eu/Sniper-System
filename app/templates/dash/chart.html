@@ -90,11 +90,108 @@
   </div>
 </div>
 
-<div class="mt-3 text-[11px] text-slate-600 max-w-3xl">
-  <span class="font-semibold text-slate-500">Not here yet, on purpose.</span> The position-management panel
-  (ACTION · WHY · INVALIDATION · NEXT LEVEL) is specified in the bot box's work order and ships whole: an action
-  never renders without its why and its invalidation, so a half-built version would break the rule on day one.
-  The chart is the map; the instruction comes later.
+{# ══════════ 🧭 POSITION MANAGEMENT PANEL (v4.29, bot box envelope spec).
+   Every action shown here came from mgmt._envelope, which REFUSES to
+   build one without why + invalidation — so this template cannot render
+   an illegal message even by accident. Suggestions only: this desk has
+   no path to the broker; a human's hand moves the stop. ══════════ #}
+<div class="mt-3 grid md:grid-cols-3 gap-3">
+  <div class="md:col-span-2 bg-slate-900 border border-slate-800 rounded-xl p-4">
+    <div class="flex items-baseline justify-between mb-2">
+      <div class="text-[10px] uppercase tracking-wider text-slate-500">Position management — {{ symbol }}</div>
+      <div class="text-[10px] text-slate-600">rule <span class="font-mono">mgmt-v1</span> ·
+        <span class="text-amber-400/80 font-semibold">evidence: UNVALIDATED</span> ·
+        {{ mgmt.journal_n }} journaled</div>
+    </div>
+    {% if not mgmt.positions %}
+    <div class="text-sm text-slate-500">No open position on {{ symbol }}. The panel judges live broker positions —
+      including manual ones — and stays empty rather than inventing one.</div>
+    {% endif %}
+    {% for p in mgmt.positions %}
+    <div class="border border-slate-800 rounded-lg p-3 {{ 'mt-3' if not loop.first }} bg-slate-950/40">
+      <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
+        <span class="font-mono text-slate-400 text-xs">#{{ p.position.ticket }}</span>
+        <span class="font-semibold {{ 'text-emerald-400' if p.position.side == 'BUY' else 'text-rose-400' }}">{{ p.position.side }}</span>
+        <span class="text-[10px] px-1.5 py-0.5 rounded font-semibold
+          {{ {'V7':'bg-sky-950 text-sky-300','V18':'bg-indigo-950 text-indigo-300','ORPHAN':'bg-amber-950 text-amber-300'}[p.position.origin] }}"
+          title="{{ 'manual trade — a broker position with no signal behind it; first-class, not an error' if p.position.origin == 'ORPHAN' }}">{{ p.position.origin }}{{ ' · manual' if p.position.origin == 'ORPHAN' }}</span>
+        <span class="text-xs text-slate-500">state</span>
+        <span class="text-sm font-bold text-white">{{ p.state }}</span>
+        {% if p.expired %}
+        <span class="text-[10px] px-1.5 py-0.5 rounded bg-slate-800 text-slate-400 font-semibold"
+              title="older than its validity window — not current">EXPIRED</span>
+        {% endif %}
+      </div>
+
+      {% if p.action and not p.expired %}
+      <div class="mt-2 flex items-start gap-3">
+        <div class="text-lg font-bold {{ {'EXIT_WARNING':'text-rose-400','EXIT':'text-rose-400','PROTECT':'text-amber-300','MOVE_SL':'text-amber-300','TRAIL':'text-amber-300','TP1':'text-violet-300','HOLD':'text-slate-200'}[p.action] }}">{{ p.action }}</div>
+        <div class="flex-1">
+          <ul class="text-xs text-slate-300 space-y-0.5">
+            {% for w in p.why %}<li>· {{ w }}</li>{% endfor %}
+          </ul>
+        </div>
+      </div>
+      {% elif p.expired %}
+      <div class="mt-2 text-xs text-slate-500">This judgement is older than {{ 30 }} minutes and is not shown as
+        current. It refreshes on the next sweep.</div>
+      {% else %}
+      <div class="mt-2 text-xs text-slate-400">
+        {% for w in p.why %}<div>· {{ w }}</div>{% endfor %}
+      </div>
+      {% endif %}
+
+      {% if p.invalidation.hard is not none and p.invalidation.hard is defined %}
+      <div class="mt-2 flex flex-wrap gap-x-6 gap-y-1 text-xs">
+        <div><span class="text-slate-500">Invalidation (hard)</span>
+          <span class="font-mono text-rose-300 ml-1">{{ '%.*f'|format(decimals, p.invalidation.hard) }}</span>
+          <span class="text-[10px] px-1 rounded bg-slate-800 text-slate-400 ml-1">V7_FACT · the stop</span></div>
+        {% if p.invalidation.structural %}
+        <div><span class="text-slate-500">Invalidation (structural)</span>
+          <span class="font-mono text-amber-300 ml-1">{{ '%.*f'|format(decimals, p.invalidation.structural.value) }}</span>
+          <span class="text-[10px] px-1 rounded bg-amber-950 text-amber-400 ml-1">DESK_DERIVED · {{ p.invalidation.structural.name }}</span></div>
+        {% endif %}
+        {% if p.next_level and p.next_level.value is not none %}
+        <div><span class="text-slate-500">Next level</span>
+          <span class="font-mono text-slate-200 ml-1">{{ p.next_level.label }} {{ '%.*f'|format(decimals, p.next_level.value) }}</span>
+          <span class="text-[10px] text-slate-600 ml-1">{{ p.next_level.source }}</span></div>
+        {% endif %}
+      </div>
+      {% endif %}
+    </div>
+    {% endfor %}
+    <div class="text-[11px] text-slate-600 mt-3">Suggestions only — this desk has no path to the broker, in any phase.
+      A structural level is this desk's, never the bot's; the stop is the bot's fact, never this desk's guess.
+      Every emitted message is journaled; that journal is the only route any rule has to being validated.</div>
+  </div>
+
+  {# ══ NY COLUMN — session state machine over closed 15m bars ══ #}
+  {% set ny = mgmt.ny %}
+  <div class="bg-slate-900 border border-slate-800 rounded-xl p-4">
+    <div class="flex items-baseline justify-between mb-2">
+      <div class="text-[10px] uppercase tracking-wider text-slate-500">New York — {{ symbol }}</div>
+      <div class="text-[10px] text-slate-600"><span class="font-mono">ny-v1</span> ·
+        <span class="text-amber-400/80 font-semibold">UNVALIDATED</span></div>
+    </div>
+    <div class="text-xl font-bold
+      {{ {'BREAKOUT_CONFIRMED':'text-emerald-400','CONTINUATION':'text-emerald-400',
+          'BREAKOUT_DEVELOPING':'text-sky-300','RETEST':'text-sky-300',
+          'FAILED_BREAKOUT':'text-amber-400','REVERSAL':'text-amber-400',
+          'HIGH_NEWS_RISK':'text-rose-400','NO_TRADE':'text-slate-500',
+          'WAIT':'text-slate-400','WATCH':'text-slate-200'}[ny.state] }}">
+      {{ ny.state }}
+      {% if ny.expired %}<span class="text-[10px] px-1.5 py-0.5 rounded bg-slate-800 text-slate-400 font-semibold align-middle">EXPIRED</span>{% endif %}
+    </div>
+    <div class="text-xs text-slate-400 mt-1">{{ ny.detail }}</div>
+    {% if ny.range_high is not none %}
+    <div class="mt-2 text-xs text-slate-500">Pre-NY range
+      <span class="font-mono text-slate-300">{{ '%.*f'|format(decimals, ny.range_low) }}
+        – {{ '%.*f'|format(decimals, ny.range_high) }}</span>
+      <span class="text-[10px] text-slate-600">(last {{ 8 }} closed 15m bars before 13:00 UTC)</span></div>
+    {% endif %}
+    <div class="text-[11px] text-slate-600 mt-3">A state is a description of closed bars, not an instruction.
+      Yesterday's breakout can never sit on today's screen: past its window it renders EXPIRED.</div>
+  </div>
 </div>
 
 <script>

@@ -67,6 +67,12 @@ class Settings(BaseSettings):
     bridge_url: str = ""            # e.g. http://<bot-box>:5001
     bridge_key: str = ""            # optional X-Bridge-Key; never logged
 
+    # v4.29: 1m candles exist for EVIDENCE (true MAE/MFE replay — MT5 only
+    # serves ~3.5 days of M1, so unstored history is unmeasurable forever).
+    # They are also ~1440 rows/symbol/day, so 1m ONLY is pruned beyond this
+    # window. 0 disables pruning. Every other timeframe is kept forever.
+    candle_1m_retention_days: int = 90
+
     session_ttl_hours: int = 24 * 14
     otp_ttl_minutes: int = 10
     otp_max_attempts: int = 5
