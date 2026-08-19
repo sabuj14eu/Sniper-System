@@ -213,7 +213,12 @@ def test_stale_bias_never_renders_as_zone(admin_client, client):
     page = admin_client.get("/asset/STALEX")
     assert page.status_code == 200
     assert "Bias INVALID" in page.text and "STALE" in page.text
-    assert "81" not in page.text.split("Recent")[0]      # score hidden pre-signals
+    # Strip the volatile clock first: `data-server-ms` is a 13-digit epoch
+    # that contains "81" about one render in ten, which made this
+    # assertion a coin-flip rather than a check on the bias score.
+    from tests.conftest import page_content
+
+    assert "81" not in page_content(page.text).split("Recent")[0]  # score hidden
 
     db.delete(db.query(MarketBias).filter_by(symbol="STALEX").first())
     db.commit()

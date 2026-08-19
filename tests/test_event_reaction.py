@@ -393,3 +393,108 @@ def test_a_macro_feed_that_stops_is_named_not_treated_as_calm(client):
     finally:
         _clean(db, "DXY", "US10Y")
         db.close()
+
+
+def test_the_heartbeat_path_canonicalizes_too(client, user_client):
+    """The reporter posts to /api/v1/heartbeat/candles, NOT the brain
+    webhook — a different door, and the roll only stays free if this one
+    aliases as well.
+
+    Worth pinning precisely because the live evidence could not show it:
+    the reporter currently sends the LOGICAL names, and
+    canonical_symbol("DXY") is "DXY" whether the suffix stripping runs or
+    not. The day anything posts a raw contract name here — a reporter
+    change, a second agent, a manual backfill — this is what decides
+    whether it joins the series or silently starts a new one.
+    """
+    from app.database import SessionLocal
+    from app.models.trading import Candle
+
+    db = SessionLocal()
+    _clean(db, "DXY", "US10Y")
+    db.close()
+
+    r = user_client.post("/api-access/keys/new",
+                         data={"label": "reporter", "permissions": "write"},
+                         follow_redirects=False)
+    key = r.headers["location"].split("new_key=")[1]
+    h = {"Authorization": f"Bearer {key}"}
+
+    base = int(utcnow().timestamp()) // 900 * 900 - 900 * 20
+    for raw, tf in (("UST10Y_U6", "15m"), ("DXY_Z6", "15m")):
+        bars = [{"ts": base + i * 900, "o": 100.0, "h": 100.1,
+                 "l": 99.9, "c": 100.0, "v": 5} for i in range(4)]
+        resp = user_client.post("/api/v1/heartbeat/candles", headers=h,
+                                json={"symbol": raw, "tf": tf, "candles": bars})
+        assert resp.status_code == 200, resp.text
+
+    db = SessionLocal()
+    assert db.query(Candle).filter_by(symbol="US10Y", tf="15m").count() == 4
+    assert db.query(Candle).filter_by(symbol="DXY", tf="15m").count() == 4
+    assert db.query(Candle).filter_by(symbol="UST10Y_U6").count() == 0
+    assert db.query(Candle).filter_by(symbol="DXY_Z6").count() == 0
+    _clean(db, "DXY", "US10Y")
+    db.close()
+
+
+def test_a_blind_period_row_is_upgraded_not_left_wrong(client):
+    """The consequence of the feed arriving LATE. A row measured before
+    the macro feed existed says UNKNOWN — and once bars covering that same
+    window are backfilled, the leg is genuinely measurable. Leaving it
+    UNKNOWN would be a stale answer sitting next to the data that answers
+    it, and would drag the coverage counters down forever.
+
+    So a NEW row is written. The old one is never edited (immutability)
+    and never deleted, and the read model counts the newest only — a
+    double-counted event would inflate n, which the Evidence Law exists
+    to prevent."""
+    from app.database import SessionLocal
+    from app.models.trading import EventReaction
+    from app.services import reaction
+    from app.services.reaction import reaction_stats
+
+    db = SessionLocal()
+    _clean(db, "RXBLIND", "DXY", "US10Y")
+    now = utcnow()
+    when = now - timedelta(hours=4)
+    _pre(db, "RXBLIND", when, 30, first=100.0)
+    _mk_candles(db, "RXBLIND", when, 8, first=100.0, step=2.0)
+    # The blind period: the asset is stored, no macro feed exists yet.
+
+    reaction.INVERSE_TO_DXY.add("RXBLIND")
+    reaction.INVERSE_TO_Y10.add("RXBLIND")
+    try:
+        ev = _event(db, "RX-blind", when, ["RXBLIND"])
+        assert reaction.record_reactions(db) == 1
+        blind = db.query(EventReaction).filter_by(event_id=ev.id).one()
+        assert blind.dxy_state == "UNKNOWN" and blind.y10_state == "UNKNOWN"
+
+        # Re-running changes nothing while the feed is still absent.
+        assert reaction.record_reactions(db) == 0
+
+        # Now the feed arrives and backfills across that same window.
+        _pre(db, "DXY", when, 30, first=105.0)
+        _mk_candles(db, "DXY", when, 8, first=105.0, step=-0.4)
+        _pre(db, "US10Y", when, 30, first=4.20)
+        _mk_candles(db, "US10Y", when, 8, first=4.20, step=-0.05)
+
+        assert reaction.record_reactions(db) == 1        # upgraded
+        rows = (db.query(EventReaction).filter_by(event_id=ev.id)
+                .order_by(EventReaction.created_at.asc()).all())
+        assert len(rows) == 2
+        assert rows[0].dxy_state == "UNKNOWN"            # history intact
+        assert rows[1].dxy_state == "OK" and rows[1].y10_state == "OK"
+        assert rows[1].channel == "DOLLAR+RATE"
+
+        # …and it terminates: nothing left to upgrade.
+        assert reaction.record_reactions(db) == 0
+
+        # The read model counts the event ONCE, from the newest row.
+        stats = reaction_stats(db, "RXBLIND")
+        assert stats["n_total"] == 1 and stats["n_superseded"] == 1
+        assert stats["dxy_coverage"] == 1 and stats["y10_coverage"] == 1
+    finally:
+        reaction.INVERSE_TO_DXY.discard("RXBLIND")
+        reaction.INVERSE_TO_Y10.discard("RXBLIND")
+        _clean(db, "RXBLIND", "DXY", "US10Y")
+        db.close()

@@ -47,17 +47,23 @@ work order sets and this repo must honour: *an action never ships without
 its why and its invalidation.* Deploy prerequisite: `BB_BRIDGE_URL` in the
 platform `.env` (and `BB_BRIDGE_KEY` once issued).
 
-**PLAT-MACRO-1 — the reaction recorder needs macro candles to record.**
-v4.24 ships the table, the page and the guards; it writes `UNKNOWN` for
-any leg with no stored bars, which is correct but empty. Outstanding:
-- ⬜ **`US10Y` and `DXY` candles** — both probed and confirmed with live
-  bars (`UST10Y_U6` 108.834, `DXY_U6` 98.678, same 15m bar). Bot side
-  this is a CONFIG change, not a deploy: the reporter reads its symbol
-  list from `BB_CANDLE_SYMBOLS`, so the two names are appended to the
-  existing value (never replacing it — `AppEnvironmentExtra` sets all
-  variables together). Platform side needs **nothing**: ingest already
-  strips the CME month suffix and aliases, proven by
-  `tests/test_event_reaction.py` (v4.25).
+**PLAT-MACRO-1 — CLOSED 2026-08-19. All three legs are live.** The
+recorder (v4.24) now has asset + dollar + yields. Proof it is closed:
+`dxy_coverage` / `y10_coverage` on `/event-reaction` stop reading zero.
+- ✅ **`US10Y` and `DXY` candles — LIVE 2026-08-19.** Both flowing on
+  15m/1h/4h/1d, newest bar level with GOLD's, arriving on
+  `/api/v1/heartbeat/candles` under the logical names. Blocker was two
+  more instances of the day's pattern: `BB_PUSH_CANDLES` defaulted off
+  (the symbol list alone did nothing), then machine-level env vars were
+  silently overridden by the service's registry-level
+  `AppEnvironmentExtra` — accepted config, no error, nothing happening.
+  Probed first as `UST10Y_U6` 108.834 / `DXY_U6` 98.678 on the same 15m
+  bar. Bot side it was config, not a deploy — the reporter reads
+  `BB_CANDLE_SYMBOLS`, appended to (never replacing) the existing value,
+  set at the REGISTRY level or the service ignores it. Platform side
+  needed nothing: both ingest doors share `upsert_candles`, which
+  canonicalizes, pinned on the webhook path (v4.25) and on the heartbeat
+  path the reporter actually uses (v4.26).
 - ✅ **The `USDX` mapping bug, found by the same probe.** The v7 bridge
   had `DXY`→`USDX`, which that terminal does not list — every dollar-index
   read through the bridge had failed invisibly since the map was written.
@@ -65,9 +71,7 @@ any leg with no stored bars, which is correct but empty. Outstanding:
   is the third instance of the same failure shape (bad alias looks exactly
   like a working symbol until something is actually attempted).
 - ⬜ **5-minute candles** for the measured assets, if T+5 is wanted. With
-  15m storage the first honest horizon is T+15.
-- Proof it is closed: `dxy_coverage` / `y10_coverage` on `/event-reaction`
-  stop reading zero.
+  15m storage the first honest horizon is T+15. Not blocking.
 - The probe (`probe_symbol_specs.py`) must run on the **Windows bot box
   where MT5 lives**, not on the Contabo host — it is not on the Linux box
   and never was.
@@ -99,16 +103,19 @@ no live callers). Worth keeping written down because it is the shape of
 bug this whole project keeps meeting: a fail-safe default turning a
 security change into a behaviour change that nothing reports.
 
-**BOT-OPS-1 — the premise was wrong: the reporter IS versioned. What is
-actually open is PROVENANCE.** Raised as "342 lines of production code,
-unversioned, on one disk". It is in this repo at
+**BOT-OPS-1 — CLOSED 2026-08-19. Hash match, byte-identical.** The
+premise ("342 lines of production code, unversioned, on one disk") was
+wrong, and the running file is confirmed to BE the repo file — settled by
+`Get-FileHash` on the box against `sha256 af90372…59c1a`, not by pasting
+a copy into chat. Kept below because the reasoning is the reusable part.
+The reporter lives in this repo at
 `agents/mt5_reporter/mt5_reporter.py` and has been since the original
 "Add MT5 reporter agent" commit — **five commits of history**, and the
 platform serves it at `/downloads/mt5-reporter.py`. It is **342 lines**
 and reads `BB_CANDLE_SYMBOLS`, matching the bot box's description exactly.
 No secrets: every value comes from an env var, the docstring holds
 placeholders only.
-- ⬜ **The real question is whether the file RUNNING on the Windows box is
+- ✅ **The question was whether the file RUNNING on the Windows box was
   this file.** Matching line count and matching env var is strong
   evidence, not proof — `PINE-1` below is this exact situation, where two
   plausible-looking copies of the indicator had silently diverged from
@@ -117,7 +124,7 @@ placeholders only.
   `sha256 af9037297bb40c56f53cc7869bda7d7c23d08f63c4fe38e8ceb6e6c62d959c1a`.
   Bot box runs `Get-FileHash -Algorithm SHA256 <running path>` (the path
   comes from `nssm get BrotherBotReporter Application` / `AppParameters`).
-- Match → the item closes as already-done, nothing to commit.
+- Match (what happened) → closed as already-done, nothing to commit.
 - Differ → **the RUNNING file is authoritative**, and it comes here so
   the diff shows what drifted. Do not overwrite the box from the repo.
 - ❌ **Do not paste the repo copy into chat for them to commit.** That

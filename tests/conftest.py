@@ -50,3 +50,20 @@ def admin_client(client):
     c = TestClient(app)
     c.post("/login", data={"phone": "+10000000000", "password": "admin1234"})
     return c
+
+
+def page_content(text: str) -> str:
+    """A rendered page minus the volatile chrome, for assertions about
+    CONTENT — specifically "this number must not be displayed".
+
+    Every page carries the v4.3 server-anchored clock as
+    `data-server-ms="<13-digit epoch>"`. That number changes each render,
+    so any `"<digits>" not in page.text` assertion silently became a
+    coin-flip the moment the clock shipped: `"81"` appears in a random
+    13-digit number roughly one run in ten. Caught as an intermittent
+    failure of test_stale_bias_never_renders_as_zone, which had nothing
+    to do with stale bias.
+    """
+    import re
+
+    return re.sub(r'data-server-ms="\d+"', "", text)

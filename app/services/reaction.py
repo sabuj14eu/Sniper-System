@@ -269,11 +269,40 @@ def measure_event(db: Session, event: EconomicEvent, asset: str,
     )
 
 
+def _upgraded_legs(stored: EventReaction, fresh: EventReaction) -> list[str]:
+    """Which macro legs the new measurement can fill that the stored one
+    could not. Nothing else counts as an upgrade — a leg that was OK stays
+    as it was measured, whatever a later pass would say."""
+    out = []
+    for leg in ("dxy", "y10"):
+        if (getattr(stored, f"{leg}_state") != "OK"
+                and getattr(fresh, f"{leg}_state") == "OK"):
+            out.append(leg.upper())
+    return out
+
+
 def record_reactions(db: Session, lookback_days: int = 30, now=None) -> int:
-    """Write rows for every past event whose window has closed and that we
-    have not measured yet. Idempotent — an already-recorded (event, asset,
-    ruleset) is skipped, never re-measured, because a re-measurement would
-    silently rewrite history."""
+    """Write rows for every past event whose window has closed.
+
+    Idempotent, with ONE deliberate exception. The normal case is skip:
+    an already-measured (event, asset) is never re-measured, because
+    re-measuring is rewriting history.
+
+    The exception is the blind period. Rows recorded before a macro feed
+    existed carry `UNKNOWN` legs — and once the feed backfills bars
+    covering that same window, the leg becomes genuinely measurable. A row
+    that says UNKNOWN while the data sits in the table is not honest
+    history, it is a stale answer; and left alone it would drag the
+    coverage counters down forever and delay n>=20-30 for no reason.
+
+    So when a stored row has a non-OK macro leg that is now OK, a NEW row
+    is written. The old one is never edited (the immutability guard would
+    refuse) and never deleted — the read model shows the newest per
+    (event, asset) and marks the earlier one superseded, so the blind
+    measurement stays visible as part of the record. This terminates:
+    an upgrade requires a leg to move from non-OK to OK, which can happen
+    at most twice per row.
+    """
     now = now or utcnow()
     events = (db.query(EconomicEvent)
               .filter(EconomicEvent.event_time <= now,
@@ -284,14 +313,18 @@ def record_reactions(db: Session, lookback_days: int = 30, now=None) -> int:
         for asset in (ev.affected_symbols or []):
             if asset in NOT_AN_ASSET:
                 continue
-            exists = (db.query(EventReaction)
+            stored = (db.query(EventReaction)
                       .filter_by(event_id=ev.id, asset=asset, ruleset=RULESET)
-                      .first())
-            if exists:
-                continue
+                      .order_by(EventReaction.created_at.desc()).first())
             row = measure_event(db, ev, asset, now=now)
             if row is None:
                 continue
+            if stored is not None:
+                gained = _upgraded_legs(stored, row)
+                if not gained:
+                    continue
+                log.info("re-measuring %s @ event %s: %s became available "
+                         "after the blind period", asset, ev.id, gained)
             db.add(row)
             written += 1
     if written:
@@ -354,16 +387,30 @@ def reaction_stats(db: Session, asset: str = "") -> dict:
     q = db.query(EventReaction).filter(EventReaction.ruleset == RULESET)
     if asset:
         q = q.filter(EventReaction.asset == asset)
-    rows = q.order_by(EventReaction.event_time.desc()).all()
-    graded = [r for r in rows if r.verdict in ("AGREE", "CONFLICT", "MIXED")]
+    rows = q.order_by(EventReaction.event_time.desc(),
+                      EventReaction.created_at.desc()).all()
+    # Newest measurement per (event, asset) is CURRENT; an earlier one is
+    # a superseded blind-period row. It stays in the table and stays
+    # visible — but counting both would inflate n with the same event
+    # measured twice, which is exactly the kind of quiet double-count the
+    # Evidence Law exists to stop.
+    current, seen = [], set()
+    for r in rows:
+        key = (r.event_id, r.asset)
+        r.superseded = key in seen
+        seen.add(key)
+        if not r.superseded:
+            current.append(r)
+    graded = [r for r in current if r.verdict in ("AGREE", "CONFLICT", "MIXED")]
     n = len(graded)
     by_channel: dict[str, int] = {}
     for r in graded:
         by_channel[r.channel] = by_channel.get(r.channel, 0) + 1
-    y10_ok = sum(1 for r in rows if r.y10_state == "OK")
-    dxy_ok = sum(1 for r in rows if r.dxy_state == "OK")
+    y10_ok = sum(1 for r in current if r.y10_state == "OK")
+    dxy_ok = sum(1 for r in current if r.dxy_state == "OK")
     return {
-        "rows": rows, "n_total": len(rows), "n_graded": n,
+        "rows": rows, "n_total": len(current), "n_graded": n,
+        "n_superseded": len(rows) - len(current),
         "by_channel": dict(sorted(by_channel.items(), key=lambda kv: -kv[1])),
         "agree": sum(1 for r in graded if r.verdict == "AGREE"),
         "conflict": sum(1 for r in graded if r.verdict == "CONFLICT"),

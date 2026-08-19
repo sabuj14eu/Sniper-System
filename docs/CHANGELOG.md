@@ -1,5 +1,47 @@
 # Changelog
 
+## 4.26 — Yield channel live: the heartbeat path pinned, blind rows upgraded, a real flake found
+
+Both macro legs are flowing — `DXY` and `US10Y` on 15m/1h/4h/1d, newest
+bar level with GOLD's. Three things that needed doing before that data is
+trustworthy.
+
+**The heartbeat path is now pinned too.** The reporter posts to
+`/api/v1/heartbeat/candles`, a different door from the brain webhook the
+v4.25 tests covered. It does canonicalize (both routes share
+`upsert_candles`) — but the live evidence did **not** show that, contrary
+to how it read: the reporter sends the LOGICAL names, and
+`canonical_symbol("DXY")` is `"DXY"` whether the suffix stripping runs or
+not. Sending `DXY` proves nothing about `DXY_Z6`. Now asserted directly on
+that route, which is what decides the September roll if anything ever
+posts a raw contract name there.
+
+**Rows measured during the blind period are upgraded, not left wrong.**
+The recorder skipped anything already measured — correct in general, but
+it meant every row written before the macro feed existed would carry
+`UNKNOWN` legs *forever*, sitting next to the backfilled bars that answer
+them, dragging `dxy_coverage` / `y10_coverage` down and delaying n≥30 for
+no reason. Now: when a stored row has a non-OK macro leg that is **now**
+OK, a NEW row is written. The old one is never edited (the immutability
+guard would refuse) and never deleted — the read model shows the newest
+per (event, asset), marks the earlier one superseded, and counts it once,
+because a double-counted event inflating n is precisely what the Evidence
+Law exists to stop. Terminates by construction: an upgrade needs a leg to
+move non-OK → OK, which can happen at most twice per row.
+
+**A pre-existing flake, found and fixed — and it was mine.** The suite
+failed once on `test_stale_bias_never_renders_as_zone`, which has nothing
+to do with any of this. Cause: `assert "81" not in page.text` versus the
+v4.3 server-anchored clock, which stamps `data-server-ms="<13-digit
+epoch>"` into every page. A random 13-digit number contains "81" roughly
+one render in ten, so that assertion has been a coin-flip since v4.3.
+Fixed with a `page_content()` helper that strips only the clock attribute
+— verified narrow (a real "81" is still caught) and green over repeated
+runs. Worth recording as the same family as everything else today: it
+never errored, it just occasionally said the wrong thing.
+360 tests passing (2 new). No migration.
+
+
 ## 4.25 — The roll alias was already here; the feed-death detector was not
 
 The bot box asked for prefix aliasing before switching the macro feeds on:

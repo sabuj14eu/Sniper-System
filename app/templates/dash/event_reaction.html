@@ -15,7 +15,9 @@
     <div class="text-[10px] uppercase tracking-wider text-slate-500">Evidence</div>
     <div class="text-2xl font-bold {{ 'text-emerald-400' if stats.enough else 'text-amber-400' }}">{{ stats.verdict }}</div>
     <div class="text-xs text-slate-500 mt-1">{{ stats.n_graded }} graded of {{ stats.n_total }} recorded ·
-      luck below {{ stats.n_luck }}, judgeable at {{ stats.n_judge }}</div>
+      luck below {{ stats.n_luck }}, judgeable at {{ stats.n_judge }}
+      {% if stats.n_superseded %}<br><span class="text-slate-600">{{ stats.n_superseded }} earlier blind-period
+      row{{ 's' if stats.n_superseded != 1 }} kept but not counted</span>{% endif %}</div>
   </div>
   <div class="bg-slate-900 border border-slate-800 rounded-xl p-4">
     <div class="text-[10px] uppercase tracking-wider text-slate-500">Agreed with convention</div>
