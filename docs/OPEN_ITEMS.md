@@ -37,15 +37,24 @@ oversight.
   (Iron Rule 4). Roughly a five-minute job with a short outage window.
 - Do this **before** any real-money account exists, not after.
 
-**PLAT-CHART-1 — the chart itself is not built yet.** v4.21 shipped the
-transport (`/chart/candles.json` proxy + `/live-bridge` check) so the bot
-box can issue the bridge key in one ceremony. The chart, the NY column and
-the position-management panel are specified in the bot box's
-`TRADE_DESK_LIVE_MGMT_WORK_ORDER.md` rev 2 and must be **built to that
-file**, read at `/brain-docs` — not reconstructed from chat. The rule the
-work order sets and this repo must honour: *an action never ships without
-its why and its invalidation.* Deploy prerequisite: `BB_BRIDGE_URL` in the
-platform `.env` (and `BB_BRIDGE_KEY` once issued).
+**PLAT-CHART-1 — chart DONE (v4.27); two pieces of the work order remain.**
+`/chart` draws candles with a selectable timeframe plus current price,
+entry, SL, TP1 and TP2, each line carrying its signal's provenance. The
+rule is enforced by guard tests, not by memory: forecast vocabulary fails
+the build, and the page renders NO action at all (verified by planting a
+`HOLD` and watching it go red).
+- ⬜ **Position-management panel** — ACTION · WHY · INVALIDATION · NEXT
+  LEVEL. Ships WHOLE: an action never renders without its why and its
+  invalidation, so there is no partial version worth having. Build it to
+  `TRADE_DESK_LIVE_MGMT_WORK_ORDER.md` rev 2 at `/brain-docs`, not from
+  chat. The `no action` guard test must be updated in the SAME commit that
+  adds the panel — if it is loosened separately, the rule is gone.
+- ⬜ **NY column** — also in the work order, not yet read in detail.
+- Worth noting for whoever builds them: the work order arrived as a
+  `kind:"doc"` artifact and is readable at `/brain-docs`. It has never
+  been read by this session; the chart was built from the priority subset
+  the bot box relayed (candles + timeframe + the four lines), which they
+  named explicitly. Read the file before the panel.
 
 **PLAT-MACRO-1 — CLOSED 2026-08-19. All three legs are live.** The
 recorder (v4.24) now has asset + dollar + yields. Proof it is closed:

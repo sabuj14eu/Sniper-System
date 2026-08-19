@@ -35,6 +35,7 @@ from app.services.bridge import (
     fetch_chart_candles,
 )
 from app.services.bridge_config import resolve, status
+from app.services.precision import px_decimals
 from app.templating import templates
 
 router = APIRouter(tags=["chart"])
@@ -63,6 +64,91 @@ def chart_candles(symbol: str = Query(...), tf: str = Query("1"),
         if data.get(k) is not None:
             data[k] = data[k].isoformat()
     return JSONResponse(data)
+
+
+def _levels(db: Session, symbol: str) -> dict:
+    """The horizontal lines worth drawing for one symbol, from OUR stored
+    signal mirror (v4.27).
+
+    THE RULE THIS FUNCTION EXISTS TO OBEY, from the bot box's work order:
+    **a TP is a LEVEL, not a forecast.** Nothing here is labelled target,
+    projection or expectation, nothing is ranked by desirability, and no
+    line implies price will reach it. Each line carries where it came
+    from — which signal, which system, when, what status — because a line
+    on a chart with no provenance is indistinguishable from an opinion.
+
+    Read-only: it reports levels the brain already sent. It never
+    computes, adjusts or invents one (Iron Rules 1 and 2).
+    """
+    from app.models.trading import Signal
+    from app.services.market_time import aware
+
+    sig = (db.query(Signal)
+           .filter(Signal.symbol == symbol,
+                   Signal.status.in_(("pending", "approved", "executed")))
+           .order_by(Signal.created_at.desc()).first())
+    if sig is None:
+        return {"has": False, "lines": [], "why": "",
+                "note": f"no live signal for {symbol} — chart shows price only"}
+    lines = []
+    for key, label, kind in (("entry", "Entry", "entry"), ("sl", "SL", "sl"),
+                             ("tp1", "TP1", "tp"), ("tp2", "TP2", "tp")):
+        value = getattr(sig, key, None)
+        if value is None:
+            continue
+        lines.append({"key": key, "label": label, "kind": kind,
+                      "value": float(value)})
+    return {
+        "has": bool(lines), "lines": lines,
+        "signal_id": sig.signal_id, "system": sig.system,
+        "direction": sig.direction, "status": sig.status,
+        "grade": sig.grade or "", "rr": sig.rr,
+        "at": aware(sig.created_at).isoformat(),
+        # The brain's own words for WHY this setup exists. Rendered as
+        # given, never paraphrased into something that sounds like advice.
+        "why": (sig.reason or sig.market_structure or "")[:400],
+        # Worded to say what it IS. An earlier draft read "nothing here
+        # says price will reach it" — true, but it put the forecast
+        # vocabulary on the page inside a negation, which is exactly what
+        # the guard below bans and exactly the phrase a later edit could
+        # strip the "nothing" from.
+        "note": "levels as the brain sent them — a TP is a level, not a "
+                "forecast; the chart shows where price sits against them",
+    }
+
+
+@router.get("/chart/levels.json")
+def chart_levels(symbol: str = Query(...), db: Session = Depends(get_db),
+                 user: User = Depends(current_user)):
+    return JSONResponse(_levels(db, (symbol or "").strip().upper()))
+
+
+@router.get("/chart")
+def chart_page(request: Request, symbol: str = "GOLD", tf: str = "15",
+               db: Session = Depends(get_db),
+               user: User = Depends(current_user)):
+    """📈 The chart: candles with a selectable timeframe, and the levels
+    that matter drawn across them (v4.27).
+
+    The problem it solves, in the bot box's words: a man watching a number
+    move with no map around it. Seeing where price sits relative to entry,
+    stop and the TP levels is most of that map.
+
+    Deliberately NOT here yet: the position-management panel
+    (ACTION + WHY + INVALIDATION + NEXT LEVEL). It follows, and it follows
+    the rule — an action never renders without its why and its
+    invalidation — so it is not something to half-ship. This page renders
+    no action at all, which is the only safe way to not-have-it.
+    """
+    creds = resolve(db)
+    sym = (symbol or "GOLD").strip().upper()
+    tf = tf if tf in ALLOWED_TF else "15"
+    return templates.TemplateResponse(request, "dash/chart.html", {
+        "user": user, "active": "chart", "now": utcnow(),
+        "symbol": sym, "tf": tf, "timeframes": ALLOWED_TF,
+        "configured": bool(creds["url"]), "levels": _levels(db, sym),
+        "decimals": px_decimals(sym),
+    })
 
 
 @router.get("/live-bridge")

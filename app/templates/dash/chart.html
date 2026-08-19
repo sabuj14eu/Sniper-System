@@ -1,0 +1,248 @@
+{% extends "dash/_base.html" %}
+{% block content %}
+{# 📈 CHART (v4.27) — candles plus the levels that matter.
+
+   Drawn on a plain canvas ON PURPOSE. The V7 plan forbids new
+   dependencies before Phase 3, and Chart.js (already loaded) cannot draw
+   candles without its financial plugin. ~120 lines of canvas is a smaller
+   liability than a charting library we would then have to keep.
+
+   THE RULE, from the bot box's work order: a TP is a LEVEL, not a
+   forecast. No line here is called a target, nothing is ranked by
+   desirability, and nothing renders an ACTION — the position-management
+   panel needs WHY + INVALIDATION with it, so it ships whole or not at
+   all. This page ships the map, not the instruction. #}
+
+<div class="flex flex-wrap items-end justify-between gap-3 mb-3">
+  <div>
+    <h1 class="text-2xl font-bold text-white">📈 {{ symbol }}
+      <span id="ch-last" class="font-mono text-slate-400 text-lg ml-2">—</span>
+      <span id="ch-state" class="text-xs font-semibold ml-2 text-slate-500">…</span></h1>
+    <p class="text-xs text-slate-500">Live price from the bot box bridge. Display only — a forming candle from this
+      feed never reaches a statistic.</p>
+  </div>
+  <form method="get" class="flex flex-wrap items-end gap-2">
+    <label class="text-xs text-slate-500">Symbol
+      <input name="symbol" value="{{ symbol }}"
+             class="block mt-1 bg-slate-950 border border-slate-700 rounded-lg px-3 py-1.5 text-sm text-white font-mono w-28"></label>
+    <div class="flex gap-1">
+      {% for t in timeframes %}
+      <a href="/chart?symbol={{ symbol }}&tf={{ t }}"
+         class="px-2.5 py-1.5 rounded-lg text-xs font-mono {{ 'bg-brand text-slate-950 font-bold' if t == tf else 'bg-slate-900 text-slate-400 hover:text-white border border-slate-800' }}">
+        {{ {'1':'1m','5':'5m','15':'15m','30':'30m','60':'1h','240':'4h','1440':'1D'}[t] }}</a>
+      {% endfor %}
+    </div>
+    <button class="bg-slate-800 hover:bg-slate-700 text-slate-200 rounded-lg px-3 py-1.5 text-sm">Go</button>
+  </form>
+</div>
+
+{% if not configured %}
+<div class="bg-slate-900 border border-dashed border-slate-700 rounded-xl p-6 text-sm text-slate-400">
+  <span class="font-semibold text-white">NOT CONFIGURED</span> — no chart feed address. The bot box provisions it by
+  posting once to <span class="font-mono">/webhooks/brain/bridge-config</span>; see
+  <a href="/live-bridge" class="text-brand">Live Bridge</a>.</div>
+{% else %}
+
+<div class="bg-slate-900 border border-slate-800 rounded-xl p-3">
+  <canvas id="ch" class="w-full block" style="height:460px"></canvas>
+  <div id="ch-err" class="hidden mt-2 text-xs font-mono text-rose-300 bg-slate-950 border border-slate-800 rounded-lg px-3 py-2"></div>
+</div>
+
+{# ---- The levels, in words as well as lines. A line with no provenance
+   is indistinguishable from an opinion. ---- #}
+<div class="mt-3 grid md:grid-cols-3 gap-3">
+  <div class="md:col-span-2 bg-slate-900 border border-slate-800 rounded-xl p-4">
+    <div class="text-[10px] uppercase tracking-wider text-slate-500 mb-2">Levels on this chart</div>
+    {% if levels.has %}
+    <div class="flex flex-wrap gap-x-6 gap-y-2 text-sm">
+      {% for l in levels.lines %}
+      <div class="flex items-center gap-2">
+        <span class="inline-block w-6 h-0" style="border-top:2px {{ 'dashed' if l.kind == 'tp' else 'solid' }} {{ {'entry':'#38bdf8','sl':'#f43f5e','tp':'#a78bfa'}[l.kind] }}"></span>
+        <span class="text-slate-400">{{ l.label }}</span>
+        <span class="font-mono text-white">{{ '%.*f'|format(decimals, l.value) }}</span>
+      </div>
+      {% endfor %}
+      <div class="flex items-center gap-2">
+        <span class="inline-block w-6 h-0" style="border-top:2px solid #64748b"></span>
+        <span class="text-slate-400">Price now</span>
+      </div>
+    </div>
+    <div class="text-[11px] text-slate-600 mt-3">
+      From <span class="font-mono">{{ levels.signal_id }}</span> · {{ levels.system }} · {{ levels.direction }} ·
+      {{ levels.status }}{% if levels.grade %} · grade {{ levels.grade }}{% endif %}{% if levels.rr %} · R:R {{ levels.rr }}{% endif %}
+      · sent {{ levels.at[:16].replace('T', ' ') }} UTC
+    </div>
+    <div class="text-[11px] text-amber-300/80 mt-1">{{ levels.note }}</div>
+    {% else %}
+    <div class="text-sm text-slate-500">{{ levels.note }}</div>
+    {% endif %}
+  </div>
+
+  <div class="bg-slate-900 border border-slate-800 rounded-xl p-4">
+    <div class="text-[10px] uppercase tracking-wider text-slate-500 mb-2">Why this setup exists</div>
+    {% if levels.why %}
+    <div class="text-sm text-slate-300">{{ levels.why }}</div>
+    <div class="text-[11px] text-slate-600 mt-2">The brain's own words, verbatim.</div>
+    {% else %}
+    <div class="text-sm text-slate-500">No reason was sent with this signal.
+      <span class="text-slate-600">An action would not render without one — but this page renders no action.</span></div>
+    {% endif %}
+  </div>
+</div>
+
+<div class="mt-3 text-[11px] text-slate-600 max-w-3xl">
+  <span class="font-semibold text-slate-500">Not here yet, on purpose.</span> The position-management panel
+  (ACTION · WHY · INVALIDATION · NEXT LEVEL) is specified in the bot box's work order and ships whole: an action
+  never renders without its why and its invalidation, so a half-built version would break the rule on day one.
+  The chart is the map; the instruction comes later.
+</div>
+
+<script>
+(function () {
+  var SYM = {{ symbol|tojson }}, TF = {{ tf|tojson }}, DP = {{ decimals }};
+  var LINES = {{ levels.lines|tojson }};
+  var COLORS = {entry: '#38bdf8', sl: '#f43f5e', tp: '#a78bfa'};
+  var cv = document.getElementById('ch'), ctx = cv.getContext('2d');
+  var errEl = document.getElementById('ch-err');
+  var bars = [], formingLast = false;
+
+  function fmt(v) { return v.toFixed(DP); }
+
+  function draw() {
+    var dpr = window.devicePixelRatio || 1;
+    var W = cv.clientWidth, H = cv.clientHeight;
+    cv.width = W * dpr; cv.height = H * dpr;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, W, H);
+    if (!bars.length) return;
+
+    var padR = 74, padB = 22, padT = 8, padL = 4;
+    var plotW = W - padR - padL, plotH = H - padB - padT;
+
+    var lo = Math.min.apply(null, bars.map(function (b) { return b.l; }));
+    var hi = Math.max.apply(null, bars.map(function (b) { return b.h; }));
+    var span = (hi - lo) || (hi * 0.001) || 1;
+    // A level far outside the candle range would squash the candles into a
+    // line. Include it only if it is close enough to stay readable;
+    // otherwise pin it to the edge and SAY it is off-chart, rather than
+    // silently not drawing it.
+    var limit = span * 1.5, mid = (hi + lo) / 2, off = [];
+    LINES.forEach(function (l) {
+      if (Math.abs(l.value - mid) <= limit) {
+        lo = Math.min(lo, l.value); hi = Math.max(hi, l.value);
+      } else { off.push(l); }
+    });
+    var pad = (hi - lo) * 0.06 || 1;
+    lo -= pad; hi += pad;
+    var y = function (p) { return padT + (hi - p) / (hi - lo) * plotH; };
+
+    // grid + price axis
+    ctx.font = '11px ui-monospace, monospace';
+    ctx.textBaseline = 'middle';
+    for (var i = 0; i <= 4; i++) {
+      var p = hi - (hi - lo) * i / 4, py = Math.round(y(p)) + 0.5;
+      ctx.strokeStyle = '#1e293b'; ctx.beginPath();
+      ctx.moveTo(padL, py); ctx.lineTo(padL + plotW, py); ctx.stroke();
+      ctx.fillStyle = '#475569'; ctx.textAlign = 'left';
+      ctx.fillText(fmt(p), padL + plotW + 6, py);
+    }
+
+    // candles
+    var n = bars.length, cw = Math.max(1, plotW / n * 0.66), step = plotW / n;
+    bars.forEach(function (b, i) {
+      var cx = padL + step * (i + 0.5);
+      var up = b.c >= b.o;
+      var forming = !!b.forming;
+      ctx.strokeStyle = forming ? '#fbbf24' : (up ? '#22c55e' : '#ef4444');
+      ctx.fillStyle = ctx.strokeStyle;
+      ctx.globalAlpha = forming ? 0.85 : 1;
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(Math.round(cx) + 0.5, y(b.h));
+      ctx.lineTo(Math.round(cx) + 0.5, y(b.l));
+      ctx.stroke();
+      var yo = y(b.o), yc = y(b.c);
+      ctx.fillRect(cx - cw / 2, Math.min(yo, yc), cw, Math.max(1, Math.abs(yc - yo)));
+      ctx.globalAlpha = 1;
+    });
+
+    // time axis: a few labels, enough to orient, not a ruler
+    var lastBar = bars[n - 1];
+    ctx.fillStyle = '#475569'; ctx.textAlign = 'center';
+    [0, Math.floor(n / 2), n - 1].forEach(function (i) {
+      var b = bars[i]; if (!b || !b.ts) return;
+      var d = new Date(typeof b.ts === 'number' ? b.ts * 1000 : b.ts);
+      var lbl = ('0' + d.getUTCHours()).slice(-2) + ':' + ('0' + d.getUTCMinutes()).slice(-2);
+      ctx.fillText(lbl, padL + step * (i + 0.5), H - padB / 2);
+    });
+
+    function hline(price, color, label, dashed) {
+      var py = Math.round(y(price)) + 0.5;
+      ctx.save();
+      ctx.strokeStyle = color; ctx.lineWidth = 1;
+      if (dashed) ctx.setLineDash([5, 4]);
+      ctx.beginPath(); ctx.moveTo(padL, py); ctx.lineTo(padL + plotW, py); ctx.stroke();
+      ctx.restore();
+      ctx.fillStyle = color; ctx.textAlign = 'left';
+      ctx.fillRect(padL + plotW + 2, py - 8, padR - 6, 16);
+      ctx.fillStyle = '#020617';
+      ctx.fillText(label, padL + plotW + 6, py);
+    }
+
+    LINES.forEach(function (l) {
+      if (off.indexOf(l) !== -1) return;
+      hline(l.value, COLORS[l.kind], l.label + ' ' + fmt(l.value), l.kind === 'tp');
+    });
+    // current price last, so it is never hidden under a level
+    if (lastBar) hline(lastBar.c, '#94a3b8', fmt(lastBar.c), false);
+
+    // off-chart levels, named rather than silently dropped
+    if (off.length) {
+      ctx.textAlign = 'left'; ctx.fillStyle = '#64748b';
+      ctx.font = '11px ui-sans-serif, system-ui';
+      var txt = off.map(function (l) {
+        return l.label + ' ' + fmt(l.value) + (l.value > mid ? ' ↑' : ' ↓') + ' off-chart';
+      }).join('   ');
+      ctx.fillText(txt, padL + 6, padT + 12);
+    }
+  }
+
+  function setState(s, err) {
+    var el = document.getElementById('ch-state');
+    var tone = {LIVE: 'text-emerald-400', STALE: 'text-amber-400', UNDATED: 'text-amber-400',
+                DOWN: 'text-rose-400', UNAUTHORIZED: 'text-rose-400',
+                EMPTY: 'text-slate-500', NOT_CONFIGURED: 'text-slate-500'}[s] || 'text-slate-500';
+    el.className = 'text-xs font-semibold ml-2 ' + tone;
+    el.textContent = s;
+    if (err) { errEl.textContent = err; errEl.classList.remove('hidden'); }
+    else { errEl.classList.add('hidden'); }
+  }
+
+  function load() {
+    fetch('/chart/candles.json?symbol=' + encodeURIComponent(SYM) + '&tf=' + TF + '&n=180')
+      .then(function (r) { return r.json(); })
+      .then(function (d) {
+        setState(d.state, d.error);
+        bars = (d.candles || []).map(function (c) {
+          return {ts: c.ts, o: +(c.o !== undefined ? c.o : c.open),
+                  h: +(c.h !== undefined ? c.h : c.high),
+                  l: +(c.l !== undefined ? c.l : c.low),
+                  c: +(c.c !== undefined ? c.c : c.close),
+                  forming: !!c.forming};
+        }).filter(function (b) { return isFinite(b.o) && isFinite(b.c); });
+        formingLast = !!d.forming_last;
+        if (bars.length) {
+          document.getElementById('ch-last').textContent = fmt(bars[bars.length - 1].c);
+        }
+        draw();
+      })
+      .catch(function (e) { setState('DOWN', String(e)); });
+  }
+
+  window.addEventListener('resize', draw);
+  load();
+  setInterval(load, 15000);
+})();
+</script>
+{% endif %}
+{% endblock %}

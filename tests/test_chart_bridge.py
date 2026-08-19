@@ -24,9 +24,15 @@ import pytest
 # Any way a module can WRITE to the database, or touch the trading models.
 # This is the rule that actually protects the tables, and it applies to the
 # whole live path.
+# v4.27 narrowed once more, and again on purpose: the chart router now
+# READS the signal mirror to draw entry/SL/TP lines, which is display and
+# is fine. What must stay impossible is a WRITE, and any contact at all
+# with the Candle model — that is the one the repainting feed must never
+# reach. Banning the bare word "Candle" is TIGHTER than the old blanket
+# model ban for the thing that actually matters, and honest about the
+# thing that does not.
 FORBIDDEN_IN_BRIDGE_PATH = (
-    "db.add", "db.commit", "db.merge", "db.bulk",
-    "Candle(", "from app.models.trading",
+    "db.add", "db.commit", "db.merge", "db.bulk", "Candle",
 )
 # The transport module is held to a STRICTER rule: no database surface of
 # any kind, not even a read. v4.23 narrowed the router's rule (it now reads
@@ -547,3 +553,114 @@ def test_the_live_feed_stored_nothing(user_client, client, monkeypatch):
     db.close()
     assert after == before
     _clear_creds()
+
+
+# --------------------------------------------------------------- the chart
+#
+# v4.27. The work order's rule, which the page must obey structurally and
+# not by good intentions: a TP is a LEVEL, not a forecast, and an ACTION
+# never renders without its WHY and its INVALIDATION. The safest way not
+# to have the position-management panel yet is to render no action at all
+# — and that is asserted, so nobody half-ships it later.
+
+def _chart_ready(client):
+    """Provision the bridge, or /chart renders NOT CONFIGURED and every
+    assertion below passes against a page that never drew anything —
+    a vacuous test is worse than no test."""
+    client.post("/webhooks/brain/bridge-config", headers=H,
+                json={"url": BOX, "key": "chart-key"})
+
+
+def _signal(**kw):
+    from app.database import SessionLocal
+    from app.models.trading import Signal
+
+    db = SessionLocal()
+    db.query(Signal).filter_by(signal_id=kw["signal_id"]).delete()
+    db.add(Signal(**kw))
+    db.commit()
+    db.close()
+
+
+def test_the_chart_draws_the_levels_the_brain_sent(user_client, client, monkeypatch):
+    _chart_ready(client)
+    _signal(signal_id="CH-1", system="v18", symbol="CHGOLD", direction="BUY",
+            entry=4000.0, sl=3980.0, tp1=4030.0, tp2=4060.0, rr=1.5,
+            grade="A", status="approved", reason="HH/HL reclaim above VWAP")
+    body = user_client.get("/chart/levels.json?symbol=CHGOLD").json()
+    assert body["has"] is True
+    assert [l["value"] for l in body["lines"]] == [4000.0, 3980.0, 4030.0, 4060.0]
+    assert [l["kind"] for l in body["lines"]] == ["entry", "sl", "tp", "tp"]
+    # Provenance travels with the numbers: a line with no source is an
+    # opinion wearing a chart's authority.
+    assert body["signal_id"] == "CH-1" and body["system"] == "v18"
+    assert body["direction"] == "BUY" and body["status"] == "approved"
+    assert body["why"] == "HH/HL reclaim above VWAP"
+
+    page = user_client.get("/chart?symbol=CHGOLD&tf=15")
+    assert page.status_code == 200
+    assert "4030.00" in page.text and "3980.00" in page.text   # GOLD-like 2dp
+    assert "a TP is a level, not a forecast" in page.text
+
+
+def test_a_tp_is_never_labelled_as_a_forecast(user_client, client):
+    """Vocabulary guard. The failure this prevents is gradual: someone
+    renames TP1 to "Target" in a hurry and the page starts making a claim
+    about the future that nobody decided to make.
+
+    Note the ban is on the PHRASE, negated or not — and it caught the
+    first draft of this very page, whose disclaimer read "nothing here
+    says price will reach it". True, but it put forecast vocabulary on
+    the page one deleted word away from asserting it. Reworded rather
+    than exempted."""
+    _chart_ready(client)
+    _signal(signal_id="CH-2", system="v7", symbol="CHNAS", direction="SELL",
+            entry=20000.0, sl=20100.0, tp1=19850.0, status="approved",
+            reason="lower high into supply")
+    page = user_client.get("/chart?symbol=CHNAS&tf=15").text
+    lowered = page.lower()
+    for word in ("target price", "will reach", "expected to hit",
+                 "forecast to", "projection"):
+        assert word not in lowered, f"the chart implies a forecast: {word!r}"
+
+
+def test_the_chart_renders_no_action_until_it_can_carry_why_and_invalidation(user_client, client):
+    """The work order's rule, enforced rather than remembered. Until the
+    panel ships whole, the page must render NO action — that is the only
+    state that cannot violate 'never without why and invalidation'."""
+    _chart_ready(client)
+    _signal(signal_id="CH-3", system="v7", symbol="CHSILV", direction="BUY",
+            entry=60.0, sl=59.0, tp1=62.0, status="approved", reason="")
+    page = user_client.get("/chart?symbol=CHSILV&tf=15").text
+    lowered = page.lower()
+    for verb in (">hold<", ">exit<", ">close now<", ">take profit<",
+                 ">add<", ">reduce<", "recommend"):
+        assert verb not in lowered, f"the chart is issuing an instruction: {verb!r}"
+
+
+def test_a_symbol_with_no_signal_still_charts_price(user_client, client):
+    """No signal is not an error — the map is useful without the trade."""
+    _chart_ready(client)
+    body = user_client.get("/chart/levels.json?symbol=CHEMPTY").json()
+    assert body["has"] is False and body["lines"] == []
+    assert "price only" in body["note"]
+    page = user_client.get("/chart?symbol=CHEMPTY&tf=15")
+    assert page.status_code == 200
+
+
+def test_the_chart_only_offers_timeframes_the_bridge_serves(user_client, client):
+    """A tf the feed refuses would render an empty chart with no reason.
+    An unknown one falls back rather than 400ing the whole page."""
+    _chart_ready(client)
+    page = user_client.get("/chart?symbol=CHGOLD&tf=7")
+    assert page.status_code == 200
+    assert 'tf=15"' in page.text or "tf=15&" in page.text
+
+
+def test_closed_signals_do_not_leave_stale_levels_on_the_chart(user_client):
+    """FRESHNESS LAW. A finished trade's lines drawn over live price is
+    the chart telling you about a position you no longer hold."""
+    _signal(signal_id="CH-4", system="v7", symbol="CHDONE", direction="BUY",
+            entry=100.0, sl=99.0, tp1=102.0, status="closed", reason="done")
+    body = user_client.get("/chart/levels.json?symbol=CHDONE").json()
+    assert body["has"] is False

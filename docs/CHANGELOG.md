@@ -1,5 +1,51 @@
 # Changelog
 
+## 4.27 — 📈 The chart: candles, selectable timeframe, and the levels that matter
+
+The original problem, in the bot box's words: *a man watching a number
+move with no map around it.* This is the map. `/chart` draws candles from
+the live bridge with a timeframe selector (1m → 1D) and the horizontal
+lines that decide whether you are in trouble or not — current price,
+entry, SL, TP1, TP2 — so where price sits relative to the trade is
+visible instead of arithmetic.
+
+**Drawn on a plain canvas**, ~120 lines. The V7 plan forbids new
+dependencies before Phase 3, and Chart.js (already loaded) cannot draw
+candles without its financial plugin. A small renderer we own beats a
+charting library we would have to keep.
+
+**The work order's rule, enforced rather than remembered:**
+- **A TP is a level, not a forecast.** Nothing is labelled target or
+  projection, nothing is ranked by desirability. A vocabulary guard test
+  fails the build on forecast phrasing — and it caught the first draft of
+  this page, whose own disclaimer read *"nothing here says price will
+  reach it"*. True, but that puts forecast vocabulary on the page one
+  deleted word away from asserting it. Reworded, not exempted.
+- **No ACTION renders at all.** The position-management panel
+  (ACTION · WHY · INVALIDATION · NEXT LEVEL) ships whole or not at all,
+  because a half-built version breaks "an action never renders without
+  its why and its invalidation" on day one. Rendering nothing is the only
+  state that cannot violate the rule, and a guard test asserts it —
+  verified by planting a `HOLD` in the template and watching it go red.
+- **Every line carries provenance** — which signal, system, direction,
+  status, grade, R:R, and when it was sent — because a line on a chart
+  with no source is an opinion wearing a chart's authority. The brain's
+  own reason renders verbatim beside it.
+- **Closed signals draw nothing.** Freshness Law: a finished trade's
+  lines over live price is the chart describing a position you no longer
+  hold.
+- A level too far away to draw without squashing the candles is **pinned
+  to the edge and named "off-chart ↑/↓"**, never silently dropped.
+
+**A guard narrowed, deliberately, for the second time.** `_levels` reads
+the signal mirror, so the chart path can no longer be banned from the
+trading models wholesale. The ban is now on WRITES plus any contact with
+`Candle` — *tighter* than before on the model that actually matters (the
+repainting feed must never reach it) and honest about the one it does
+not. Verified by planting a candle write and watching it fail.
+366 tests passing (6 new). No migration.
+
+
 ## 4.26 — Yield channel live: the heartbeat path pinned, blind rows upgraded, a real flake found
 
 Both macro legs are flowing — `DXY` and `US10Y` on 15m/1h/4h/1d, newest
