@@ -59,6 +59,14 @@ class Settings(BaseSettings):
     ai_price_in_per_mtok: float = 3.0
     ai_price_out_per_mtok: float = 15.0
 
+    # v4.21 LIVE CHART BRIDGE. The bot box serves candles over plain HTTP;
+    # an HTTPS page cannot fetch that (mixed content), so the platform
+    # proxies it server-side. READ-ONLY and DISPLAY-ONLY: nothing fetched
+    # here is ever stored or counted — see app/services/bridge.py.
+    # Empty URL = the feed is honestly NOT CONFIGURED and no call is made.
+    bridge_url: str = ""            # e.g. http://<bot-box>:5001
+    bridge_key: str = ""            # optional X-Bridge-Key; never logged
+
     session_ttl_hours: int = 24 * 14
     otp_ttl_minutes: int = 10
     otp_max_attempts: int = 5

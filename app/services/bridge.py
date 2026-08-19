@@ -1,0 +1,198 @@
+"""📡 LIVE CHART BRIDGE — the only door to the bot box's candle feed (v4.21).
+
+WHY THIS EXISTS. The bot box serves a live candle feed on plain HTTP
+(`GET /candles?symbol=&tf=&n=&live=1`). The dashboard is HTTPS, so a
+browser will not fetch it: the request is blocked as mixed content before
+it leaves the page. The fix is a server-side proxy — browser → this
+platform over HTTPS → bridge over HTTP — which also means the bridge never
+has to be exposed to the public internet with a certificate.
+
+READ-ONLY BY CONSTRUCTION, not by intention:
+- This module imports NO model and NO database session. There is no code
+  path from a bridge reply to a stored row, so a forming candle physically
+  cannot become a statistic. `tests/test_chart_bridge.py` asserts that and
+  proves the assertion catches a real bypass.
+- Only `fetch_chart_candles` exists, and it always asks for `live=1`. The
+  analytics path keeps reading STORED CLOSED candles from our own tables,
+  exactly as before. If some future lane wants closed bars from the bridge,
+  it must add a differently-named function and argue for it — it cannot
+  quietly reuse this one.
+
+REPAINT FIREWALL. The last row of a live reply is a FORMING candle: its
+high, low and close still move. The bridge self-declares this
+(`forming: true` on the row, `forming_last` / `closed_only` on the
+payload) and we pass those flags through verbatim so the display can mark
+the bar. Nothing here rounds, resamples or "cleans" the numbers.
+
+FRESHNESS LAW. A bridge that is unreachable is DOWN, not empty; a bridge
+answering with old bars is STALE, not current. Both are states with a
+timestamp and a reason, never a blank chart that looks like a calm market.
+
+SECRETS. `BB_BRIDGE_KEY` is sent as the `X-Bridge-Key` header when set and
+is never logged, echoed in an error, or rendered (Iron Rule 4). Errors
+returned to the page are scrubbed of the configured URL's credentials.
+"""
+from __future__ import annotations
+
+import logging
+import re
+import time
+from datetime import datetime, timezone
+
+from app.config import get_settings
+
+log = logging.getLogger("brotherbot.bridge")
+
+# The bridge's own vocabulary (its spec, rev 2). Anything else is refused
+# here rather than forwarded, so a typo is a 400 on our side instead of an
+# unexplained empty chart.
+ALLOWED_TF = ("1", "5", "15", "30", "60", "240", "1440")
+TF_MINUTES = {"1": 1, "5": 5, "15": 15, "30": 30, "60": 60, "240": 240, "1440": 1440}
+MAX_N = 5000
+DEFAULT_N = 200
+SYMBOL_RE = re.compile(r"^[A-Z0-9._-]{1,16}$")
+
+# A chart request must not hold a worker hostage: the bridge is a small
+# Flask app on a Windows box and a hung socket there must not become a
+# hung page here.
+TIMEOUT_S = 6.0
+
+# How far behind "now" the newest bar may sit before the feed is STALE.
+# Generous enough for a quiet minute on a thin instrument, tight enough
+# that a dead feed is named within one refresh.
+STALE_TF_MULTIPLE = 3
+STALE_FLOOR_S = 180
+
+
+class BridgeError(RuntimeError):
+    """Bad input from OUR side (unknown timeframe, malformed symbol). A
+    dead bridge is not this — that is a STATE, reported as data."""
+
+
+def configured() -> bool:
+    return bool((get_settings().bridge_url or "").strip())
+
+
+def _base() -> str:
+    return (get_settings().bridge_url or "").strip().rstrip("/")
+
+
+def _scrub(text: str) -> str:
+    """Never let the configured URL (which may carry credentials) or the
+    key reach a page or a log line."""
+    out = str(text)
+    key = (get_settings().bridge_key or "").strip()
+    if key:
+        out = out.replace(key, "***")
+    return out[:300]
+
+
+def _now() -> datetime:
+    return datetime.now(timezone.utc)
+
+
+def _as_utc(value) -> datetime | None:
+    """The bridge normalizes times to UTC and may send epoch seconds or an
+    ISO string. Anything else is treated as absent — an unparseable
+    timestamp must not silently become 'now'."""
+    if value in (None, "", 0):
+        return None
+    if isinstance(value, (int, float)):
+        try:
+            return datetime.fromtimestamp(float(value), tz=timezone.utc)
+        except (OverflowError, OSError, ValueError):
+            return None
+    try:
+        txt = str(value).replace("Z", "+00:00")
+        dt = datetime.fromisoformat(txt)
+    except ValueError:
+        return None
+    return dt if dt.tzinfo else dt.replace(tzinfo=timezone.utc)
+
+
+def validate(symbol: str, tf: str, n: int) -> tuple[str, str, int]:
+    sym = (symbol or "").strip().upper()
+    if not SYMBOL_RE.match(sym):
+        raise BridgeError(f"bad symbol {symbol!r}")
+    tf = str(tf or "").strip()
+    if tf not in ALLOWED_TF:
+        raise BridgeError(f"timeframe {tf!r} is not one of {', '.join(ALLOWED_TF)}")
+    try:
+        n = int(n)
+    except (TypeError, ValueError):
+        raise BridgeError(f"bad bar count {n!r}") from None
+    return sym, tf, max(1, min(MAX_N, n))
+
+
+def fetch_chart_candles(symbol: str, tf: str = "1", n: int = DEFAULT_N) -> dict:
+    """Fetch bars for the CHART, forming bar included (`live=1`).
+
+    Display only. The reply is never stored, never aggregated and never
+    read by a statistic — see the module docstring and the guard tests.
+
+    Returns a state dict; it does not raise for a dead bridge, because
+    "the feed is down" is information the page must show, not an error
+    that blanks it. It DOES raise BridgeError for our own bad input.
+    """
+    import httpx
+
+    sym, tf, n = validate(symbol, tf, n)
+    base = {"symbol": sym, "tf": tf, "requested": n, "fetched_at": _now(),
+            "candles": [], "forming_last": False, "closed_only": True,
+            "bid": None, "ask": None, "spread": None,
+            "last_ts": None, "age_s": None, "error": "",
+            "source": "bot box bridge · live=1 · display only"}
+    if not configured():
+        return {**base, "state": "NOT_CONFIGURED",
+                "error": "BB_BRIDGE_URL is not set — no chart feed configured"}
+
+    key = (get_settings().bridge_key or "").strip()
+    headers = {"X-Bridge-Key": key} if key else {}
+    t0 = time.time()
+    try:
+        resp = httpx.get(f"{_base()}/candles", headers=headers,
+                         params={"symbol": sym, "tf": tf, "n": n, "live": 1},
+                         timeout=TIMEOUT_S)
+        resp.raise_for_status()
+        body = resp.json()
+    except Exception as exc:                      # noqa: BLE001 - state, not crash
+        ms = int((time.time() - t0) * 1000)
+        log.warning("chart bridge unreachable for %s %s: %s", sym, tf,
+                    _scrub(exc))
+        return {**base, "state": "DOWN", "took_ms": ms,
+                "error": f"{type(exc).__name__}: {_scrub(exc)}"}
+
+    if not isinstance(body, dict):
+        return {**base, "state": "DOWN",
+                "error": f"bridge returned {type(body).__name__}, expected an object"}
+
+    rows = body.get("candles")
+    rows = rows if isinstance(rows, list) else []
+    last_ts = _as_utc((rows[-1] or {}).get("ts") if rows and isinstance(rows[-1], dict) else None)
+    age = int((_now() - last_ts).total_seconds()) if last_ts else None
+    limit = max(STALE_FLOOR_S, TF_MINUTES[tf] * 60 * STALE_TF_MULTIPLE)
+
+    if not rows:
+        state = "EMPTY"
+    elif age is None:
+        # Bars with no usable timestamp cannot be aged. UNKNOWN stays
+        # UNKNOWN (Freshness Law) — it is not quietly called fresh.
+        state = "UNDATED"
+    elif age > limit:
+        state = "STALE"
+    else:
+        state = "LIVE"
+
+    return {**base,
+            "state": state,
+            "candles": rows,
+            # Verbatim from the bridge: it declares its own repainting.
+            "forming_last": bool(body.get("forming_last", False)),
+            "closed_only": bool(body.get("closed_only", True)),
+            "bid": body.get("bid"), "ask": body.get("ask"),
+            "spread": body.get("spread"),
+            "last_ts": last_ts, "age_s": age, "stale_after_s": limit,
+            "took_ms": int((time.time() - t0) * 1000),
+            "error": "" if state in ("LIVE", "UNDATED") else
+                     {"EMPTY": "bridge answered with no bars for this symbol/timeframe",
+                      "STALE": f"newest bar is {age}s old (stale after {limit}s)"}[state]}

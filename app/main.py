@@ -17,6 +17,7 @@ from app.routers import (
     api_v1,
     auth,
     billing,
+    chart,
     dashboard,
     public,
     factory_page,
@@ -159,7 +160,7 @@ async def maintenance_gate(request: Request, call_next):
     return await call_next(request)
 
 
-for module in (public, auth, dashboard, workspace, scanner_page, strategy_lab, factory_page, planner, session_center, intel, accounts,
+for module in (public, auth, dashboard, workspace, scanner_page, strategy_lab, factory_page, planner, session_center, intel, chart, accounts,
                settings_bot, trading, billing, account_misc, admin, api_v1, webhooks):
     app.include_router(module.router)
 

@@ -1,0 +1,111 @@
+{% extends "dash/_base.html" %}
+{% block content %}
+{# 🔌 LIVE BRIDGE (v4.21) — the transport check under the chart. Shows what
+   the bot box feed is ACTUALLY sending, including its own repaint flags.
+   Nothing on this page is stored or counted; it is a window on a wire. #}
+<h1 class="text-2xl font-bold text-white mb-1">🔌 Live bridge — chart feed transport</h1>
+<p class="text-sm text-slate-500 mb-4">The dashboard is HTTPS and the bot box feed is plain HTTP, so the browser
+  cannot read it directly. This platform fetches it server-side and hands it to the page.
+  <span class="text-slate-400">Display only</span> — a forming candle from this feed can never reach a statistic,
+  the analytics path still reads stored <em>closed</em> candles from our own tables.</p>
+
+<form method="get" class="flex flex-wrap items-end gap-3 bg-slate-900 border border-slate-800 rounded-xl p-4 mb-4">
+  <label class="text-xs text-slate-500">Symbol
+    <input name="symbol" value="{{ symbol }}" class="block mt-1 bg-slate-950 border border-slate-700 rounded-lg px-3 py-1.5 text-sm text-white font-mono w-32"></label>
+  <label class="text-xs text-slate-500">Timeframe (min)
+    <select name="tf" class="block mt-1 bg-slate-950 border border-slate-700 rounded-lg px-3 py-1.5 text-sm text-white">
+      {% for t in timeframes %}<option value="{{ t }}" {{ 'selected' if t == tf }}>{{ t }}</option>{% endfor %}
+    </select></label>
+  <label class="text-xs text-slate-500">Bars
+    <input name="n" value="{{ n }}" class="block mt-1 bg-slate-950 border border-slate-700 rounded-lg px-3 py-1.5 text-sm text-white w-20"></label>
+  <button class="bg-brand hover:bg-brand-dark text-slate-950 font-semibold rounded-lg px-4 py-1.5 text-sm">Fetch</button>
+</form>
+
+{% if bad_request %}
+<div class="bg-rose-950/40 border border-rose-800 rounded-xl p-4 text-sm text-rose-300 mb-4">
+  <span class="font-semibold">Bad request</span> — {{ bad_request }}</div>
+{% elif not configured %}
+<div class="bg-slate-900 border border-dashed border-slate-700 rounded-xl p-6 text-sm text-slate-400 mb-4">
+  <div class="font-semibold text-white mb-1">NOT CONFIGURED</div>
+  No chart feed address is set, so nothing is called and nothing is guessed.
+  Set <span class="font-mono">BB_BRIDGE_URL</span> (and <span class="font-mono">BB_BRIDGE_KEY</span> once the bot box
+  issues one) in the platform <span class="font-mono">.env</span> and restart. Until then every other page works
+  exactly as it does today — this feed is additive.</div>
+{% else %}
+
+{% set st = feed.state %}
+{% set tone = {'LIVE':'emerald','STALE':'amber','UNDATED':'amber','EMPTY':'slate','DOWN':'rose','NOT_CONFIGURED':'slate'}.get(st,'slate') %}
+<div class="bg-slate-900 border border-slate-800 rounded-xl p-4 mb-4">
+  <div class="flex flex-wrap items-center gap-x-6 gap-y-2">
+    <div>
+      <div class="text-[10px] uppercase tracking-wider text-slate-500">Feed state</div>
+      <div class="text-xl font-bold text-{{ tone }}-400">{{ st }}</div>
+    </div>
+    <div>
+      <div class="text-[10px] uppercase tracking-wider text-slate-500">Newest bar</div>
+      <div class="text-sm text-slate-200 font-mono">
+        {% if feed.age_s is not none %}{{ feed.age_s }}s ago{% else %}—{% endif %}</div>
+    </div>
+    <div>
+      <div class="text-[10px] uppercase tracking-wider text-slate-500">Bars returned</div>
+      <div class="text-sm text-slate-200 font-mono">{{ feed.candles | length }} / {{ feed.requested }}</div>
+    </div>
+    <div>
+      <div class="text-[10px] uppercase tracking-wider text-slate-500">Round trip</div>
+      <div class="text-sm text-slate-200 font-mono">{{ feed.took_ms if feed.took_ms is not none else '—' }} ms</div>
+    </div>
+    <div>
+      <div class="text-[10px] uppercase tracking-wider text-slate-500">Bid / Ask / Spread</div>
+      <div class="text-sm text-slate-200 font-mono">
+        {{ feed.bid if feed.bid is not none else '—' }} / {{ feed.ask if feed.ask is not none else '—' }}
+        / {{ feed.spread if feed.spread is not none else '—' }}</div>
+    </div>
+  </div>
+  {% if feed.error %}
+  <div class="mt-3 text-sm text-{{ tone }}-300 bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 font-mono">
+    {{ feed.error }}</div>
+  {% endif %}
+  <div class="mt-3 text-[11px] text-slate-600">
+    {{ feed.source }} · fetched {{ feed.fetched_at.strftime('%H:%M:%S') }} UTC ·
+    stale after {{ feed.stale_after_s if feed.stale_after_s is not none else '—' }}s ·
+    the bridge declares <span class="font-mono">forming_last={{ feed.forming_last }}</span>,
+    <span class="font-mono">closed_only={{ feed.closed_only }}</span>
+  </div>
+</div>
+
+{% if feed.forming_last %}
+<div class="bg-amber-950/30 border border-amber-800 rounded-xl px-4 py-2 text-xs text-amber-300 mb-4">
+  ⚠ The last row is a <span class="font-semibold">forming candle</span> — its high, low and close will still move.
+  It is drawn so you can see the market now, and it is excluded from every stored table and every statistic.</div>
+{% endif %}
+
+{% if feed.candles %}
+<div class="bg-slate-900 border border-slate-800 rounded-xl p-4 overflow-x-auto">
+  <table class="data w-full text-xs">
+    <tr><th>#</th><th>Time (UTC)</th><th>Open</th><th>High</th><th>Low</th><th>Close</th><th>Volume</th><th>State</th></tr>
+    {% for c in feed.candles[-30:] %}
+    <tr class="{{ 'bg-amber-950/20' if c.get('forming') }}">
+      <td class="text-slate-600">{{ loop.index }}</td>
+      <td class="font-mono text-slate-400">{{ c.get('ts') }}</td>
+      <td class="font-mono">{{ c.get('o', c.get('open')) }}</td>
+      <td class="font-mono">{{ c.get('h', c.get('high')) }}</td>
+      <td class="font-mono">{{ c.get('l', c.get('low')) }}</td>
+      <td class="font-mono text-white">{{ c.get('c', c.get('close')) }}</td>
+      <td class="font-mono text-slate-500">{{ c.get('v', c.get('volume', '—')) }}</td>
+      <td>{% if c.get('forming') %}<span class="text-amber-400 font-semibold">FORMING</span>
+          {% else %}<span class="text-slate-600">closed</span>{% endif %}</td>
+    </tr>
+    {% endfor %}
+  </table>
+  <div class="text-[11px] text-slate-600 mt-2">Newest 30 of {{ feed.candles | length }} rows, shown exactly as the
+    bridge sent them — no rounding, no resampling, no gap filling.</div>
+</div>
+{% endif %}
+{% endif %}
+
+<div class="mt-4 text-[11px] text-slate-600">
+  JSON for the chart: <span class="font-mono">/chart/candles.json?symbol={{ symbol }}&amp;tf={{ tf }}&amp;n=200</span>.
+  The chart, the NY column and the position panel are built to the bot box work order at
+  <a href="/brain-docs" class="text-brand">Brain docs</a>, not to this page.
+</div>
+{% endblock %}

@@ -26,6 +26,16 @@ oversight.
   (Iron Rule 4). Roughly a five-minute job with a short outage window.
 - Do this **before** any real-money account exists, not after.
 
+**PLAT-CHART-1 — the chart itself is not built yet.** v4.21 shipped the
+transport (`/chart/candles.json` proxy + `/live-bridge` check) so the bot
+box can issue the bridge key in one ceremony. The chart, the NY column and
+the position-management panel are specified in the bot box's
+`TRADE_DESK_LIVE_MGMT_WORK_ORDER.md` rev 2 and must be **built to that
+file**, read at `/brain-docs` — not reconstructed from chat. The rule the
+work order sets and this repo must honour: *an action never ships without
+its why and its invalidation.* Deploy prerequisite: `BB_BRIDGE_URL` in the
+platform `.env` (and `BB_BRIDGE_KEY` once issued).
+
 ## Bot box (brain-v2 / v7 — coordinate via the user's brain session)
 
 **BOT-P0-1 — CLOSED 2026-08-19 (both sides, verified).** The bot box fixed

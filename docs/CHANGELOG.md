@@ -1,5 +1,59 @@
 # Changelog
 
+## 4.21 — 🔌 Live Bridge: the HTTPS proxy the chart needs, shipped before the chart
+
+The bot box's live candle feed is deployed and answering
+(`/candles?symbol=&tf=&n=&live=1`, forming bar last, `forming:true` on the
+row and `forming_last`/`closed_only` on the payload). A browser on an
+HTTPS dashboard cannot read plain HTTP — the request dies as mixed content
+before it leaves the page — so the platform fetches it server-side.
+
+Shipped **transport first, chart later** on purpose. The chart itself, the
+NY column and the position-management panel are specified in the bot box's
+`TRADE_DESK_LIVE_MGMT_WORK_ORDER.md` rev 2, which now arrives as a
+`kind:"doc"` artifact and is readable at `/brain-docs`. Those get built to
+the file, not to chat. This also lets the bridge key ship in **one**
+Windows ceremony instead of two.
+
+- **`GET /chart/candles.json?symbol=&tf=&n=`** — signed-in proxy to the
+  bridge. A dead or stale feed answers **200 with a named state**, because
+  "the feed is down" is information the page must show, not an error that
+  blanks it; only our own bad input (unknown timeframe, malformed symbol)
+  is a 400, refused before the network.
+- **`/live-bridge`** — a deliberately plain transport check: state, age of
+  the newest bar, round-trip time, bid/ask/spread, and the last 30 raw
+  bars exactly as sent. This is the page you open when the chart looks
+  wrong, to see whether the fault is the feed or the drawing.
+- **Repaint firewall, structural not conventional.** `app/services/bridge.py`
+  imports no model and no session, so a forming candle physically cannot
+  become a stored row or a statistic; and exactly one module
+  (`app/routers/chart.py`) may import it, so there is no second reader of
+  a repainting feed. Both are asserted by guard tests, and both guards
+  were verified by planting the real bypass and watching them go red — the
+  "a test that passes but wouldn't have caught the bug is theatre"
+  standard, applied before shipping rather than after.
+- **Freshness Law throughout**: NOT_CONFIGURED (no address set, no call
+  made), DOWN (unreachable, with the reason), STALE (newest bar older than
+  3× the timeframe, floor 180s — data still shown, labelled), UNDATED
+  (bars with no usable timestamp stay UNKNOWN rather than being assumed
+  fresh), EMPTY, LIVE. The bridge's own repaint flags pass through
+  verbatim; nothing here rounds, resamples or gap-fills.
+- **Iron Rule 4**: `BB_BRIDGE_KEY` is sent as `X-Bridge-Key` when set and
+  scrubbed out of every error string before it can reach a page or a log
+  (guarded by test). Rule 1 is untouched — data flows bot box → platform →
+  browser and there is no request this proxy can make that touches an
+  order.
+
+**Config (no migration):** two new optional settings, both empty by
+default, both additive — with no URL set the page says NOT CONFIGURED and
+every other page behaves exactly as it does today.
+```
+BB_BRIDGE_URL=http://<bot-box-host>:5001
+BB_BRIDGE_KEY=            # leave empty until the bot box issues one
+```
+338 tests passing (20 new). No migration.
+
+
 ## 4.20 — 📄 Brain Docs, and the phantom "NONE" market fixed at its cause
 
 Repair confirmed live by the bot box: **closed 202**, cursor untouched.
