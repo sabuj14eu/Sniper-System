@@ -1,5 +1,43 @@
 # Changelog
 
+## 4.28 — The chart went blank. That was my design fault, not the feed's.
+
+Reported live: `GOLD — EMPTY`, nothing drawn. The bot box diagnosed their
+side correctly and it was clean — the fetch landed roughly six minutes
+after the 21:00–22:00 metals rollover, M1 had barely restarted, and the
+bar a minute later existed. Transient, no bridge fix needed.
+
+**But the page should never have gone blank, and that is on v4.27.** The
+chart read ONLY the live feed, so a one-minute-a-day gap emptied it —
+while a full stored history for the same symbol sat in our own `candles`
+table, unused. A map that disappears whenever the feed hiccups is the
+exact problem the chart was built to solve, reintroduced one layer up.
+
+- **Stored candles are now the fallback.** Live feed has bars → draw them,
+  badge `LIVE`. Live feed has none → draw this platform's own stored
+  CLOSED candles, badge **`STORED (delayed)`**, and say which live state
+  caused the fallback. A labelled delayed chart beats an empty one; a
+  delayed chart passing as live would be worse than either.
+- **Fallback, never a blend.** The reply comes wholly from one source.
+  Splicing two feeds into one series is how a chart shows two different
+  prices for the same minute.
+- **A working feed always wins** — the fallback triggers only on zero
+  bars, so the chart can never silently prefer older data.
+- Stored bars run through `closed_only` like everything else, so the
+  fallback layer cannot invent a forming bar of its own.
+- **An empty canvas now explains itself** instead of rendering nothing,
+  and still prints the level ladder — the map is useful even with no
+  candles. Newest-bar age is shown next to the state either way, which is
+  what makes a rollover gap distinguishable from a dead feed.
+
+**Guard extended, not narrowed, for once.** The new layer READS the candle
+table — that is its job — so it cannot carry the "no `Candle` contact"
+rule. It carries the rule that actually protects the tables instead: **no
+writes**, asserted across every file on the chart path. Verified by
+planting a `db.add` in it and watching it go red.
+370 tests passing (4 new). No migration.
+
+
 ## 4.27 — 📈 The chart: candles, selectable timeframe, and the levels that matter
 
 The original problem, in the bot box's words: *a man watching a number

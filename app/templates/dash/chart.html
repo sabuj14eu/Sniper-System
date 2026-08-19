@@ -104,7 +104,7 @@
   var COLORS = {entry: '#38bdf8', sl: '#f43f5e', tp: '#a78bfa'};
   var cv = document.getElementById('ch'), ctx = cv.getContext('2d');
   var errEl = document.getElementById('ch-err');
-  var bars = [], formingLast = false;
+  var bars = [], formingLast = false, emptyMsg = '';
 
   function fmt(v) { return v.toFixed(DP); }
 
@@ -114,7 +114,22 @@
     cv.width = W * dpr; cv.height = H * dpr;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, W, H);
-    if (!bars.length) return;
+    if (!bars.length) {
+      // A blank canvas tells you nothing. Say what is missing and, if we
+      // know the levels, still show the map they form — that was the
+      // whole point of the page.
+      ctx.fillStyle = '#64748b';
+      ctx.font = '13px ui-sans-serif, system-ui';
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText(emptyMsg || 'No bars to draw.', W / 2, H / 2 - 10);
+      if (LINES.length) {
+        ctx.font = '12px ui-monospace, monospace';
+        ctx.fillText(LINES.map(function (l) {
+          return l.label + ' ' + fmt(l.value);
+        }).join('    '), W / 2, H / 2 + 14);
+      }
+      return;
+    }
 
     var padR = 74, padB = 22, padT = 8, padL = 4;
     var plotW = W - padR - padL, plotH = H - padB - padT;
@@ -207,22 +222,38 @@
     }
   }
 
-  function setState(s, err) {
-    var el = document.getElementById('ch-state');
+  function setState(d) {
+    var s = d.state, el = document.getElementById('ch-state');
     var tone = {LIVE: 'text-emerald-400', STALE: 'text-amber-400', UNDATED: 'text-amber-400',
+                STORED: 'text-sky-400', STORED_STALE: 'text-amber-400',
                 DOWN: 'text-rose-400', UNAUTHORIZED: 'text-rose-400',
-                EMPTY: 'text-slate-500', NOT_CONFIGURED: 'text-slate-500'}[s] || 'text-slate-500';
+                EMPTY: 'text-slate-500', ABSENT: 'text-slate-500',
+                NOT_CONFIGURED: 'text-slate-500'}[s] || 'text-slate-500';
     el.className = 'text-xs font-semibold ml-2 ' + tone;
-    el.textContent = s;
-    if (err) { errEl.textContent = err; errEl.classList.remove('hidden'); }
+    var age = d.age_s === null || d.age_s === undefined ? '' :
+              '  ·  newest bar ' + (d.age_s < 120 ? d.age_s + 's'
+                                    : Math.round(d.age_s / 60) + 'm') + ' old';
+    // Never let "stored" read as "live". The source is part of the state.
+    el.textContent = (d.feed === 'stored' ? 'STORED (delayed)' : s) + age;
+
+    var msgs = [];
+    if (d.feed === 'stored') {
+      msgs.push('Live feed unavailable (' + (d.live_state || '?') + ') — showing this '
+                + 'platform\'s own stored CLOSED candles instead. Not live, and no '
+                + 'forming bar.');
+      if (d.live_error) msgs.push(d.live_error);
+    }
+    if (d.error) msgs.push(d.error);
+    if (msgs.length) { errEl.textContent = msgs.join('  |  '); errEl.classList.remove('hidden'); }
     else { errEl.classList.add('hidden'); }
+    emptyMsg = msgs.length ? msgs[0] : '';
   }
 
   function load() {
     fetch('/chart/candles.json?symbol=' + encodeURIComponent(SYM) + '&tf=' + TF + '&n=180')
       .then(function (r) { return r.json(); })
       .then(function (d) {
-        setState(d.state, d.error);
+        setState(d);
         bars = (d.candles || []).map(function (c) {
           return {ts: c.ts, o: +(c.o !== undefined ? c.o : c.open),
                   h: +(c.h !== undefined ? c.h : c.high),
@@ -236,7 +267,7 @@
         }
         draw();
       })
-      .catch(function (e) { setState('DOWN', String(e)); });
+      .catch(function (e) { setState({state: 'DOWN', error: String(e)}); draw(); });
   }
 
   window.addEventListener('resize', draw);

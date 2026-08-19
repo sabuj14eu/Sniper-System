@@ -35,6 +35,7 @@ from app.services.bridge import (
     fetch_chart_candles,
 )
 from app.services.bridge_config import resolve, status
+from app.services.chart_history import stored_candles
 from app.services.precision import px_decimals
 from app.templating import templates
 
@@ -59,9 +60,22 @@ def chart_candles(symbol: str = Query(...), tf: str = Query("1"),
     except BridgeError as exc:
         return JSONResponse({"state": "BAD_REQUEST", "error": str(exc),
                              "candles": []}, status_code=400)
+    data["feed"] = "live"
+    # v4.28 FALLBACK, never a blend. The live feed answered EMPTY six
+    # minutes after the metals rollover and the chart went blank, while a
+    # full history for the same symbol sat in our own tables. When the
+    # live feed has no bars, draw the stored ones and SAY SO — a labelled
+    # delayed chart beats an empty one, and splicing the two into a single
+    # series is how one chart shows two prices for the same minute.
+    if not data.get("candles"):
+        stored = stored_candles(db, symbol.strip().upper(), str(tf), n)
+        if stored["candles"]:
+            stored["live_state"] = data["state"]
+            stored["live_error"] = data.get("error", "")
+            data = stored
     # Datetimes to ISO for the browser; everything else passes verbatim.
     for k in ("fetched_at", "last_ts"):
-        if data.get(k) is not None:
+        if data.get(k) is not None and not isinstance(data[k], str):
             data[k] = data[k].isoformat()
     return JSONResponse(data)
 

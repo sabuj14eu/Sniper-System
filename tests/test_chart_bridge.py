@@ -43,7 +43,13 @@ FORBIDDEN_IN_TRANSPORT = FORBIDDEN_IN_BRIDGE_PATH + (
     "SessionLocal", "get_db", "from app.database", "from app.models",
     "Session",
 )
+# v4.28 adds the stored-candle fallback layer. It READS the candle table
+# (that is its whole job) so it cannot carry the "no Candle contact" rule
+# — but it must never WRITE, which is the rule that actually protects the
+# tables from the repainting feed.
 BRIDGE_PATH_FILES = ("app/services/bridge.py", "app/routers/chart.py")
+NO_WRITE_FILES = BRIDGE_PATH_FILES + ("app/services/chart_history.py",)
+WRITES = ("db.add", "db.commit", "db.merge", "db.bulk", "db.delete")
 TRANSPORT_FILE = "app/services/bridge.py"
 BRIDGE_OWNER = "app/routers/chart.py"    # the only module allowed to import it
 
@@ -70,6 +76,21 @@ def test_the_live_feed_has_no_write_path_at_all():
         f"the live chart path can write to the database: {offenders}. A "
         f"repainting candle must be physically unable to become a stored "
         f"row or a statistic — keep this path read-only by construction.")
+
+
+def test_no_module_on_the_chart_path_can_write(client):
+    """The invariant that matters, stated once for every file on the path
+    including the stored-candle reader: a live, repainting bar must have
+    no route into any table. Reading is display; writing is the danger."""
+    offenders = {}
+    for rel in NO_WRITE_FILES:
+        src = _executable_source(Path(rel))
+        hit = [p for p in WRITES if p in src]
+        if hit:
+            offenders[rel] = hit
+    assert not offenders, (
+        f"a chart-path module can write: {offenders}. The fallback layer "
+        f"reads stored candles and returns dicts — it must never persist.")
 
 
 def test_the_transport_module_cannot_see_a_database_at_all():
@@ -664,3 +685,90 @@ def test_closed_signals_do_not_leave_stale_levels_on_the_chart(user_client):
             entry=100.0, sl=99.0, tp1=102.0, status="closed", reason="done")
     body = user_client.get("/chart/levels.json?symbol=CHDONE").json()
     assert body["has"] is False
+
+
+def test_the_chart_falls_back_to_stored_candles_when_the_feed_is_empty(user_client, client, monkeypatch):
+    """The blank-chart bug, pinned. The bridge answered EMPTY six minutes
+    after the metals rollover and the page drew nothing — while a full
+    history for the same symbol sat in our own tables.
+
+    Fallback, never a blend: the reply must come wholly from one source
+    and must SAY which, because a delayed chart presented as live is
+    worse than a blank one."""
+    from app.database import SessionLocal
+    from app.models.trading import Candle
+    from app.models.user import utcnow
+    from datetime import timedelta
+
+    _chart_ready(client)
+    db = SessionLocal()
+    db.query(Candle).filter(Candle.symbol == "CHFALL").delete()
+    now = utcnow().replace(second=0, microsecond=0)
+    for i in range(40):
+        ts = now - timedelta(minutes=15 * (40 - i))
+        db.add(Candle(symbol="CHFALL", tf="15m", ts=ts, open=100 + i,
+                      high=100.5 + i, low=99.5 + i, close=100.2 + i, volume=9))
+    db.commit()
+    db.close()
+
+    import httpx
+
+    monkeypatch.setattr(httpx, "get", lambda *a, **k: _reply([]))   # feed EMPTY
+    body = user_client.get("/chart/candles.json?symbol=CHFALL&tf=15&n=50").json()
+
+    assert body["feed"] == "stored" and body["state"] == "STORED"
+    assert len(body["candles"]) == 40
+    assert body["live_state"] == "EMPTY"          # says WHY it fell back
+    # Stored bars are closed bars: the fallback layer never invents a
+    # forming one of its own.
+    assert body["forming_last"] is False
+    assert all(c["forming"] is False for c in body["candles"])
+
+    db = SessionLocal()
+    db.query(Candle).filter(Candle.symbol == "CHFALL").delete()
+    db.commit()
+    db.close()
+
+
+def test_a_live_feed_with_bars_is_never_replaced_by_stored_ones(user_client, client, monkeypatch):
+    """Fallback only on EMPTY. A working feed must win, or the chart
+    silently prefers older data whenever both exist."""
+    from app.database import SessionLocal
+    from app.models.trading import Candle
+    from app.models.user import utcnow
+    from datetime import timedelta
+
+    _chart_ready(client)
+    db = SessionLocal()
+    db.query(Candle).filter(Candle.symbol == "CHBOTH").delete()
+    now = utcnow().replace(second=0, microsecond=0)
+    for i in range(5):
+        db.add(Candle(symbol="CHBOTH", tf="15m",
+                      ts=now - timedelta(minutes=15 * (5 - i)),
+                      open=1, high=2, low=0.5, close=1.5, volume=1))
+    db.commit()
+    db.close()
+
+    import httpx
+
+    live = _bars(7, newest_age_s=30, step_s=900)
+    monkeypatch.setattr(httpx, "get", lambda *a, **k: _reply(
+        live, forming_last=True, closed_only=False))
+    body = user_client.get("/chart/candles.json?symbol=CHBOTH&tf=15&n=50").json()
+    assert body["feed"] == "live" and len(body["candles"]) == 7
+
+    db = SessionLocal()
+    db.query(Candle).filter(Candle.symbol == "CHBOTH").delete()
+    db.commit()
+    db.close()
+
+
+def test_no_feed_and_no_history_stays_honest(user_client, client, monkeypatch):
+    """Neither source has anything: the page must say so, not pretend."""
+    _chart_ready(client)
+    import httpx
+
+    monkeypatch.setattr(httpx, "get", lambda *a, **k: _reply([]))
+    body = user_client.get("/chart/candles.json?symbol=CHNONE&tf=15&n=50").json()
+    assert body["candles"] == [] and body["feed"] == "live"
+    assert body["state"] == "EMPTY"
