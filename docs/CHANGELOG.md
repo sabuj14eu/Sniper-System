@@ -1,5 +1,27 @@
 # Changelog
 
+## 4.40 — Agent downloads: the file, its hash, honest plain-text 404s
+
+Browser downloads onto the Windows box cost three round-trips in one
+day (wrong filename, HTML saved as .py), so the bot box asked for both
+agent files on `/downloads/` to drive a one-command PowerShell updater
+that fetches, verifies and REFUSES on hash mismatch. Shipped:
+
+- `/downloads/mt5-reporter.py` (existing) now has a sibling
+  `/downloads/mt5-reporter.py.sha256` — the hash is computed from the
+  file at request time, so it can never describe a different build
+  than the download beside it.
+- `/downloads/sniper-executor.py` (+`.sha256`) exists and answers, but
+  404s HONESTLY until the bot box's file is committed under
+  `agents/sniper_executor/` — the platform never serves a file it has
+  not versioned. Transfer path: bot box → relay → repo commit → served.
+- Both 404s are PLAIN TEXT, not the styled HTML error page: the
+  consumer is a script, and an HTML body saved as `.py` is the exact
+  failure this endpoint family exists to end (found by the new test —
+  the app's pretty 404 page would have re-created it).
+
+No migration. Tests: `tests/test_downloads.py` (2). Suite: 426 passing.
+
 ## 4.39 — Row 2: Weekly/Monthly Outlook + Scenario Map
 
 The genuinely-new piece of the measurement layer (bot box triage:

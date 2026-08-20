@@ -135,16 +135,81 @@ def downloads_public(request: Request, user=Depends(optional_user)):
     return page(request, "downloads", user)
 
 
+# --- agent file downloads (v4.40) ------------------------------------------
+# Browser downloads onto the Windows box cost three round-trips in one day
+# (wrong filename, HTML saved as .py). So the platform serves the agent
+# files itself, AND serves the SHA-256 of exactly the bytes it serves, so
+# a one-command updater can fetch + verify and REFUSE on mismatch instead
+# of deploying a corrupted file. The hash is computed from the file at
+# request time — it can never drift from the download it describes.
+# Filename on disk (repo) -> URL name. Only files committed to this repo
+# are served; nothing is fetched or generated.
+_AGENT_FILES = {
+    "mt5-reporter.py": ("agents/mt5_reporter/mt5_reporter.py",
+                        "mt5_reporter.py"),
+    "sniper-executor.py": ("agents/sniper_executor/sniper_executor.py",
+                           "sniper_executor.py"),
+}
+
+
+def _agent_path(url_name: str):
+    """(path, disk_name, error). The error is served as PLAIN TEXT with
+    the 404 — never the styled HTML error page, because the consumer is
+    a script, and a script that saves an HTML body as a .py file is the
+    exact failure this whole endpoint family exists to end."""
+    from pathlib import Path
+
+    rel, disk_name = _AGENT_FILES[url_name]
+    path = Path(__file__).resolve().parents[2] / rel
+    if not path.exists():
+        return None, disk_name, (
+            f"{disk_name} is not bundled in this build. The bot box sends "
+            f"the file through the relay, it gets committed to the platform "
+            f"repo under agents/, and this URL serves it from then on — "
+            f"the platform never serves a file it has not versioned.")
+    return path, disk_name, ""
+
+
+def _agent_file(url_name: str):
+    from fastapi.responses import FileResponse, PlainTextResponse
+
+    path, disk_name, error = _agent_path(url_name)
+    if error:
+        return PlainTextResponse(error + "\n", status_code=404)
+    return FileResponse(path, media_type="text/x-python", filename=disk_name)
+
+
+def _agent_sha256(url_name: str):
+    import hashlib
+
+    from fastapi.responses import PlainTextResponse
+
+    path, _, error = _agent_path(url_name)
+    if error:
+        return PlainTextResponse(error + "\n", status_code=404)
+    digest = hashlib.sha256(path.read_bytes()).hexdigest()
+    return PlainTextResponse(digest + "\n")
+
+
 @router.get("/downloads/mt5-reporter.py")
 def download_reporter():
     """The MT5 reporter agent, served by the platform itself so VPS setup
     never needs GitHub access. Contains no secrets (config via env vars)."""
-    from pathlib import Path
+    return _agent_file("mt5-reporter.py")
 
-    from fastapi import HTTPException
-    from fastapi.responses import FileResponse
 
-    path = Path(__file__).resolve().parents[2] / "agents" / "mt5_reporter" / "mt5_reporter.py"
-    if not path.exists():
-        raise HTTPException(404, "Reporter script not bundled in this build")
-    return FileResponse(path, media_type="text/x-python", filename="mt5_reporter.py")
+@router.get("/downloads/mt5-reporter.py.sha256")
+def download_reporter_sha256():
+    return _agent_sha256("mt5-reporter.py")
+
+
+@router.get("/downloads/sniper-executor.py")
+def download_executor():
+    """The bridge/executor for the bot box's one-command updater. 404s
+    honestly until the file is committed under agents/sniper_executor/."""
+    return _agent_file("sniper-executor.py")
+
+
+@router.get("/downloads/sniper-executor.py.sha256")
+def download_executor_sha256():
+    return _agent_sha256("sniper-executor.py")

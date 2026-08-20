@@ -59,6 +59,20 @@ own filled trades. See CLAUDE.md "EVIDENCE AUTHORITY".
 - ✅ Macro event reaction + optional-UNKNOWN US10Y leg — already live
   since v4.24–4.26 (`reaction`, EventReaction); needed alignment, not
   construction.
+- ⬜ **BOT BOX: send `sniper_executor.py` through the relay** so it can
+  be committed under `agents/sniper_executor/` and served at
+  `/downloads/sniper-executor.py` (+`.sha256`). The serving side is
+  live since v4.40 and 404s honestly until the file lands; the
+  platform never serves a file it has not versioned. Then the bot box
+  writes Shyam the one-command updater (fetch → hash-verify → backup →
+  copy → restart, refuse on mismatch).
+- 🔄 **Backfill RUNNING 2026-08-20 ~23:5x UTC** (18 symbols × 5 tfs,
+  5000 bars each; XAUUSD/XAGUSD done in the pasted log). Shyam must
+  still run `Restart-Service BrotherBotReporter` after "backfill
+  complete: N candles" — NOT yet done at the time of the paste. Known
+  benign: `XAUUSD 1d: 0 bars (Terminal: Call failed)` = MT5 Max-bars
+  chart-history limit, logged loudly by the v4.29 fix; raise Tools →
+  Options → Charts → Max bars later if daily depth matters.
 - ⬜ **SHYAM, next time on the Windows box: run the reporter backfill.**
   The macro legs show `UNKNOWN — insufficient history (~100/200 bars)`
   until it runs: DXY 464 rows, US10Y 474, XRP/LTC/GBPUSD ~400 (counts
