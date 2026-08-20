@@ -36,8 +36,14 @@ from app.services.bridge import (
 )
 from app.services.bridge_config import resolve, status
 from app.services.chart_history import stored_candles
+from app.services.market_time import aware
 from app.services.precision import px_decimals
 from app.templating import templates
+
+# FRESHNESS LAW: the platform's plan lifecycle is 12 hours
+# ("PLAN_EXPIRED: the approved plan exceeded its 12h lifecycle TTL — a
+# stale plan is not READY"). The chart honours the same clock.
+SIGNAL_TTL_H = 12
 
 router = APIRouter(tags=["chart"])
 
@@ -104,6 +110,15 @@ def _levels(db: Session, symbol: str) -> dict:
     if sig is None:
         return {"has": False, "lines": [], "why": "",
                 "note": f"no live signal for {symbol} — chart shows price only"}
+    # v4.31 FRESHNESS LAW — "STALE PLAN ≠ ready (12h signal expiry)",
+    # "STALE SIGNAL ≠ current opportunity". Caught live: a signal from
+    # 2026-08-17 19:45 was still drawing entry/SL/TP as though they were
+    # today's plan, three days later. An approved status is not a
+    # timestamp. Stale levels stay VISIBLE (they are still real history
+    # and still useful context) but are labelled expired with their age,
+    # and never presented as a current plan.
+    age_h = (utcnow() - aware(sig.created_at)).total_seconds() / 3600
+    stale = age_h > SIGNAL_TTL_H
     lines = []
     for key, label, kind in (("entry", "Entry", "entry"), ("sl", "SL", "sl"),
                              ("tp1", "TP1", "tp"), ("tp2", "TP2", "tp")):
@@ -114,6 +129,7 @@ def _levels(db: Session, symbol: str) -> dict:
                       "value": float(value)})
     return {
         "has": bool(lines), "lines": lines,
+        "stale": stale, "age_h": round(age_h, 1), "ttl_h": SIGNAL_TTL_H,
         "signal_id": sig.signal_id, "system": sig.system,
         "direction": sig.direction, "status": sig.status,
         "grade": sig.grade or "", "rr": sig.rr,
@@ -126,8 +142,13 @@ def _levels(db: Session, symbol: str) -> dict:
         # vocabulary on the page inside a negation, which is exactly what
         # the guard below bans and exactly the phrase a later edit could
         # strip the "nothing" from.
-        "note": "levels as the brain sent them — a TP is a level, not a "
-                "forecast; the chart shows where price sits against them",
+        "note": ("EXPIRED PLAN — this signal is "
+                 f"{age_h:.0f}h old (lifecycle {SIGNAL_TTL_H}h). The levels "
+                 "are shown as history, NOT as a current plan: a stale "
+                 "signal is not a current opportunity."
+                 if stale else
+                 "levels as the brain sent them — a TP is a level, not a "
+                 "forecast; the chart shows where price sits against them"),
     }
 
 

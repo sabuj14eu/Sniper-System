@@ -1,5 +1,34 @@
 # Changelog
 
+## 4.31 — An expired plan is not a current one (caught on the live screen)
+
+Reported from the live chart: *"sl, tp same like yesterday."* Correct, and
+worse than it looked — the levels were from a signal sent **2026-08-17
+19:45**, three days old, drawn in full colour as though they were today's
+plan. Cause: `_levels` filtered on STATUS (`pending|approved|executed`)
+and never on TIME. **"approved" is not a timestamp.**
+
+Straight violation of the Freshness Law already written in CLAUDE.md —
+*"STALE PLAN ≠ ready (12h signal expiry) · STALE SIGNAL ≠ current
+opportunity"* — in code I wrote four versions ago. The law was on the
+wall; the chart did not read it.
+
+- Past the 12h plan lifecycle (the same TTL `/session` enforces as
+  `PLAN_EXPIRED`) the levels are marked **EXPIRED PLAN** with their age
+  in hours, labelled `(expired)` in the legend, and the note says a stale
+  signal is not a current opportunity.
+- **The lines go grey and dashed on the canvas.** Colour is read before
+  text: a red SL line says "your stop is here" whether or not a caption
+  underneath disagrees. Greying the levels is the part that actually
+  stops the misreading.
+- They stay VISIBLE rather than vanishing — they are real history and
+  still useful context for where price sits. Hiding them would trade one
+  wrong impression for another.
+- Both halves pinned by test: a 72h-old signal renders expired and grey;
+  a 2h-old one renders normally and is untouched by the fix.
+384 tests passing (2 new). No migration.
+
+
 ## 4.30 — Reporter: select the symbol before asking it for bars; 0 bars is a log line
 
 The bot box's audit, confirmed in this file: `_push_rates` called

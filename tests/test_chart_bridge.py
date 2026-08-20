@@ -780,3 +780,74 @@ def test_no_feed_and_no_history_stays_honest(user_client, client, monkeypatch):
     body = user_client.get("/chart/candles.json?symbol=CHNONE&tf=15&n=50").json()
     assert body["candles"] == [] and body["feed"] == "live"
     assert body["state"] == "EMPTY"
+
+
+def test_an_expired_plan_is_not_drawn_as_a_current_one(user_client, client):
+    """FRESHNESS LAW, caught live on 2026-08-20: a signal from 08-17 19:45
+    was still drawing entry/SL/TP as though it were today's plan, three
+    days later, because the filter looked at STATUS and never at TIME.
+    "approved" is not a timestamp.
+
+    Past the 12h plan lifecycle the levels stay visible — they are real
+    history and useful context — but are labelled expired with their age
+    and greyed, never presented as a current plan."""
+    from datetime import timedelta
+
+    from app.database import SessionLocal
+    from app.models.trading import Signal
+    from app.models.user import utcnow
+
+    _chart_ready(client)
+    db = SessionLocal()
+    db.query(Signal).filter_by(signal_id="CH-STALE").delete()
+    db.add(Signal(signal_id="CH-STALE", system="v18", symbol="CHOLD",
+                  direction="BUY", entry=4419.44, sl=4407.29, tp1=4446.88,
+                  tp2=4497.48, grade="B", rr=2.33, status="approved",
+                  reason="", created_at=utcnow() - timedelta(hours=72)))
+    db.commit()
+    db.close()
+
+    body = user_client.get("/chart/levels.json?symbol=CHOLD").json()
+    assert body["has"] is True                 # still shown as history
+    assert body["stale"] is True and body["age_h"] >= 71
+    assert "EXPIRED PLAN" in body["note"]
+    assert "not a current opportunity" in body["note"]
+
+    page = user_client.get("/chart?symbol=CHOLD&tf=15").text
+    assert "EXPIRED PLAN" in page and "(expired)" in page
+    # Colour is read before text: an expired stop must not still be red.
+    assert "var STALE = true" in page
+
+    db = SessionLocal()
+    db.query(Signal).filter_by(signal_id="CH-STALE").delete()
+    db.commit()
+    db.close()
+
+
+def test_a_fresh_plan_is_still_drawn_normally(user_client, client):
+    """The other half — the fix must not grey out a live plan."""
+    from datetime import timedelta
+
+    from app.database import SessionLocal
+    from app.models.trading import Signal
+    from app.models.user import utcnow
+
+    _chart_ready(client)
+    db = SessionLocal()
+    db.query(Signal).filter_by(signal_id="CH-FRESH").delete()
+    db.add(Signal(signal_id="CH-FRESH", system="v7", symbol="CHNEW",
+                  direction="SELL", entry=100.0, sl=101.0, tp1=98.0,
+                  status="approved", reason="fresh",
+                  created_at=utcnow() - timedelta(hours=2)))
+    db.commit()
+    db.close()
+
+    body = user_client.get("/chart/levels.json?symbol=CHNEW").json()
+    assert body["stale"] is False and "EXPIRED" not in body["note"]
+    page = user_client.get("/chart?symbol=CHNEW&tf=15").text
+    assert "var STALE = false" in page and "(expired)" not in page
+
+    db = SessionLocal()
+    db.query(Signal).filter_by(signal_id="CH-FRESH").delete()
+    db.commit()
+    db.close()

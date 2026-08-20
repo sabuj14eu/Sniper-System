@@ -56,10 +56,10 @@
     {% if levels.has %}
     <div class="flex flex-wrap gap-x-6 gap-y-2 text-sm">
       {% for l in levels.lines %}
-      <div class="flex items-center gap-2">
-        <span class="inline-block w-6 h-0" style="border-top:2px {{ 'dashed' if l.kind == 'tp' else 'solid' }} {{ {'entry':'#38bdf8','sl':'#f43f5e','tp':'#a78bfa'}[l.kind] }}"></span>
-        <span class="text-slate-400">{{ l.label }}</span>
-        <span class="font-mono text-white">{{ '%.*f'|format(decimals, l.value) }}</span>
+      <div class="flex items-center gap-2 {{ 'opacity-50' if levels.stale }}">
+        <span class="inline-block w-6 h-0" style="border-top:2px {{ 'dashed' if l.kind == 'tp' or levels.stale else 'solid' }} {{ '#64748b' if levels.stale else {'entry':'#38bdf8','sl':'#f43f5e','tp':'#a78bfa'}[l.kind] }}"></span>
+        <span class="text-slate-400">{{ l.label }}{{ ' (expired)' if levels.stale }}</span>
+        <span class="font-mono {{ 'text-slate-500' if levels.stale else 'text-white' }}">{{ '%.*f'|format(decimals, l.value) }}</span>
       </div>
       {% endfor %}
       <div class="flex items-center gap-2">
@@ -72,7 +72,7 @@
       {{ levels.status }}{% if levels.grade %} · grade {{ levels.grade }}{% endif %}{% if levels.rr %} · R:R {{ levels.rr }}{% endif %}
       · sent {{ levels.at[:16].replace('T', ' ') }} UTC
     </div>
-    <div class="text-[11px] text-amber-300/80 mt-1">{{ levels.note }}</div>
+    <div class="text-[11px] mt-1 {{ 'text-rose-300 font-semibold' if levels.stale else 'text-amber-300/80' }}">{{ levels.note }}</div>
     {% else %}
     <div class="text-sm text-slate-500">{{ levels.note }}</div>
     {% endif %}
@@ -198,7 +198,12 @@
 (function () {
   var SYM = {{ symbol|tojson }}, TF = {{ tf|tojson }}, DP = {{ decimals }};
   var LINES = {{ levels.lines|tojson }};
-  var COLORS = {entry: '#38bdf8', sl: '#f43f5e', tp: '#a78bfa'};
+  var STALE = {{ (levels.stale or false)|tojson }};
+  // An expired plan's levels are drawn GREY, never in their live colours:
+  // the eye reads colour before it reads text, and a red SL line says
+  // "your stop is here" whether or not a caption disagrees.
+  var COLORS = STALE ? {entry: '#64748b', sl: '#64748b', tp: '#64748b'}
+                     : {entry: '#38bdf8', sl: '#f43f5e', tp: '#a78bfa'};
   var cv = document.getElementById('ch'), ctx = cv.getContext('2d');
   var errEl = document.getElementById('ch-err');
   var bars = [], formingLast = false, emptyMsg = '';
@@ -303,7 +308,9 @@
 
     LINES.forEach(function (l) {
       if (off.indexOf(l) !== -1) return;
-      hline(l.value, COLORS[l.kind], l.label + ' ' + fmt(l.value), l.kind === 'tp');
+      hline(l.value, COLORS[l.kind],
+            l.label + (STALE ? '*' : '') + ' ' + fmt(l.value),
+            STALE || l.kind === 'tp');
     });
     // current price last, so it is never hidden under a level
     if (lastBar) hline(lastBar.c, '#94a3b8', fmt(lastBar.c), false);
