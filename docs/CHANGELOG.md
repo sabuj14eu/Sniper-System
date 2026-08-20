@@ -1,5 +1,29 @@
 # Changelog
 
+## 4.30 — Reporter: select the symbol before asking it for bars; 0 bars is a log line
+
+The bot box's audit, confirmed in this file: `_push_rates` called
+`copy_rates_from_pos` without `mt5.symbol_select`, while `backfill()` has
+always done the select ("ensure history is downloadable"). A symbol
+absent from Market Watch returns no rates — no error, just emptiness —
+and the function returned 0 silently. That is how AUDUSD, USDCAD, USDCHF
+and NZDUSD pushed nothing while 13 symbols worked and every log looked
+clean. Instance ten of the day's pattern: accepted, silent, nothing
+happening.
+
+- `mt5.symbol_select(symbol, True)` before the fetch, with a WARNING when
+  the select fails (symbol unknown to the terminal).
+- **0 bars now logs**, with `mt5.last_error()` — the line that would have
+  made this visible on day one.
+- Batched with v4.29's `BB_CANDLE_TFS` so the Windows box needs ONE
+  deploy ceremony for both, then one BOT-OPS-1 hash re-verify. New repo
+  hash in OPEN_ITEMS.
+- SOL needs no platform change: the Trade Desk lists every symbol with
+  stored candles, and `SOLUSD→SOL` + 3-decimal precision shipped in
+  v4.12. Adding `SOLUSD` to `BB_CANDLE_SYMBOLS` is the whole job.
+No platform code changed; 382 tests passing. No migration.
+
+
 ## 4.29 — 🧭 The position-management panel + NY column, built to the envelope spec
 
 The bot box restated the full spec in relay (the `kind:"doc"` file said

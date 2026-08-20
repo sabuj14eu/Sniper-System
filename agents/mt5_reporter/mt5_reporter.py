@@ -259,12 +259,26 @@ for _name in _TF_NAMES:
 
 def _push_rates(symbol: str, tf_name: str, tf_const, count: int, start_pos: int = 1,
                 source: str = "") -> int:
+    # v4.29 fix (bot box audit): a symbol absent from Market Watch returns
+    # NO rates from copy_rates_from_pos — no error, just emptiness — and
+    # this function returned 0 silently. That is how AUDUSD/USDCAD/USDCHF/
+    # NZDUSD pushed nothing while 13 other symbols worked and every log
+    # looked clean. backfill() always did the select ("ensure history is
+    # downloadable"); the live path must too.
+    if not mt5.symbol_select(symbol, True):
+        log.warning("PUSH %s %s: symbol_select failed — symbol not known "
+                    "to this terminal; 0 bars pushed", symbol, tf_name)
+        return 0
     # start_pos=1: MT5 position 0 is the CURRENTLY FORMING bar. Research data
     # must contain closed candles only — a partial bar mid-formation is a
     # repainting/look-ahead hazard. Position semantics guarantee closure
     # without any clock arithmetic. (The platform also rejects unclosed bars.)
     rates = mt5.copy_rates_from_pos(symbol, tf_const, max(start_pos, 1), count)
     if rates is None or len(rates) == 0:
+        # 0 bars is a SIGNAL, never a silence: this line is what would
+        # have made the four dead FX pairs visible on day one.
+        log.warning("PUSH %s %s: 0 bars returned (last_error=%s)",
+                    symbol, tf_name, mt5.last_error())
         return 0
     candles = [
         {"ts": int(r["time"]) - BROKER_OFFSET_S, "o": float(r["open"]), "h": float(r["high"]),

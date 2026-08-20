@@ -132,7 +132,10 @@ placeholders only.
   copy CHANGED (CANDLE_TFS became env-driven `BB_CANDLE_TFS` for the 1m
   evidence feed), so the box's file no longer matches until the next
   Windows redeploy — expected drift, not an alarm. New repo hash:
-  `sha256 0110d1a60ebcd8f60b7b6c9d2277fa73a20a3b88226ddc229fbcb2f27452e4c9`.
+  `sha256 3165ff0c29463f19a2f95edb2de079aa6aeab7bf2958000d1a82918794f2adfd`
+  (v4.30 — adds symbol_select + 0-bars logging to `_push_rates`; the
+  earlier v4.29 hash `0110d1a6…` lasted one commit and was never
+  deployed).
   (Matched byte-identical on 2026-08-19 against the previous hash
   `af90372…59c1a` before this change.)
   Bot box runs `Get-FileHash -Algorithm SHA256 <running path>` (the path
