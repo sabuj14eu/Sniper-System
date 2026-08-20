@@ -11,7 +11,11 @@
 
 <form method="get" class="flex flex-wrap items-end gap-3 bg-slate-900 border border-slate-800 rounded-xl p-4 mb-4">
   <label class="text-xs text-slate-500">Symbol
-    <input name="symbol" value="{{ symbol }}" class="block mt-1 bg-slate-950 border border-slate-700 rounded-lg px-3 py-1.5 text-sm text-white font-mono w-32"></label>
+    <input name="symbol" value="{{ symbol }}" list="bb-symbols" autocomplete="off"
+           class="block mt-1 bg-slate-950 border border-slate-700 rounded-lg px-3 py-1.5 text-sm text-white font-mono w-32"></label>
+  <datalist id="bb-symbols">
+      {% for s in symbols %}<option value="{{ s }}">{% endfor %}
+    </datalist>
   <label class="text-xs text-slate-500">Timeframe (min)
     <select name="tf" class="block mt-1 bg-slate-950 border border-slate-700 rounded-lg px-3 py-1.5 text-sm text-white">
       {% for t in timeframes %}<option value="{{ t }}" {{ 'selected' if t == tf }}>{{ t }}</option>{% endfor %}

@@ -175,6 +175,7 @@ def chart_page(request: Request, symbol: str = "GOLD", tf: str = "15",
     invalidation — so it is not something to half-ship. This page renders
     no action at all, which is the only safe way to not-have-it.
     """
+    from app.services.desk import tracked_symbols
     from app.services.mgmt import panel
 
     creds = resolve(db)
@@ -183,6 +184,11 @@ def chart_page(request: Request, symbol: str = "GOLD", tf: str = "15",
     return templates.TemplateResponse(request, "dash/chart.html", {
         "user": user, "active": "chart", "now": utcnow(),
         "symbol": sym, "tf": tf, "timeframes": ALLOWED_TF,
+        # v4.35: the symbol picker was a bare text box here while /desk
+        # had a list. A datalist gives the list AND keeps free entry —
+        # the bridge can serve symbols we have not stored yet, so a hard
+        # <select> would lock those out.
+        "symbols": tracked_symbols(db),
         "configured": bool(creds["url"]), "levels": _levels(db, sym),
         "decimals": px_decimals(sym),
         # v4.29 — the management panel + NY column, built to the bot box
@@ -201,6 +207,8 @@ def live_bridge(request: Request, symbol: str = "BTC", tf: str = "1",
     repaint flags, the age of the newest bar. When the work order's chart
     is built, this page stays as the thing you open when the chart looks
     wrong, to see whether the fault is the feed or the drawing."""
+    from app.services.desk import tracked_symbols
+
     creds = resolve(db)
     try:
         feed = fetch_chart_candles(symbol, tf, min(int(n or 20), 200),
@@ -213,5 +221,5 @@ def live_bridge(request: Request, symbol: str = "BTC", tf: str = "1",
         "feed": feed, "bad_request": bad, "configured": bool(creds["url"]),
         "creds": status(db),
         "symbol": (symbol or "").upper(), "tf": tf, "n": n,
-        "timeframes": ALLOWED_TF,
+        "timeframes": ALLOWED_TF, "symbols": tracked_symbols(db),
     })

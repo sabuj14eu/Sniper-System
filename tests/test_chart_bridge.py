@@ -939,3 +939,37 @@ def test_both_row_shapes_are_accepted(monkeypatch):
         _bars(5, newest_age_s=20), forming_last=True))
     out = bridge.fetch_chart_candles("GOLD", "15", 5, url=BOX, key="k")
     assert out["state"] == "LIVE" and len(out["candles"]) == 5
+
+
+def test_the_symbol_picker_offers_the_tracked_list_on_both_pages(user_client, client):
+    """v4.35: /desk had a symbol list; /chart and /live-bridge had a bare
+    text box, so the only way to change symbol was to know the name and
+    type it. A datalist gives the list AND keeps free entry — the bridge
+    can serve symbols we have not stored yet, and a hard <select> would
+    lock those out."""
+    from app.database import SessionLocal
+    from app.models.trading import Candle
+    from app.models.user import utcnow
+    from datetime import timedelta
+
+    _chart_ready(client)
+    db = SessionLocal()
+    db.query(Candle).filter(Candle.symbol == "PICKME").delete()
+    now = utcnow()
+    for i in range(3):
+        db.add(Candle(symbol="PICKME", tf="15m",
+                      ts=now - timedelta(minutes=15 * (3 - i)),
+                      open=1, high=2, low=0.5, close=1.5, volume=1))
+    db.commit()
+    db.close()
+
+    for url in ("/chart?symbol=GOLD&tf=15", "/live-bridge?symbol=GOLD&tf=15"):
+        page = user_client.get(url).text
+        assert 'list="bb-symbols"' in page, f"{url} has no symbol list"
+        assert '<datalist id="bb-symbols">' in page
+        assert '<option value="PICKME">' in page, f"{url} list is not populated"
+
+    db = SessionLocal()
+    db.query(Candle).filter(Candle.symbol == "PICKME").delete()
+    db.commit()
+    db.close()

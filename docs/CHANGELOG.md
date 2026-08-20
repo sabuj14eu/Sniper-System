@@ -1,5 +1,28 @@
 # Changelog
 
+## 4.35 — NY lane as a visual peer, and the symbol picker /chart never had
+
+Two from the same review.
+
+**The NY lane now looks like one of the set.** Same card styling as the
+four horizons, same grid metrics, sitting immediately above them — so it
+reads as a fifth lane rather than a separate widget. It still renders
+OUTSIDE their grid and outside the "no candle data" branch, because its
+visibility must not depend on data it does not need. **Visual peer,
+independent existence.** The bot box's call, and the right one: Shyam
+asked for a fifth column because he wants it in his field of view, not
+because the CSS grid matters.
+
+**`/chart` and `/live-bridge` had no symbol list.** `/desk` has had a
+picker all along; on these two pages the only way to change symbol was to
+know its name and type it — which is why the chart looked stuck on GOLD.
+Both now carry a `<datalist>` of every tracked symbol.
+- A `<datalist>`, deliberately, not a `<select>`: the bridge can serve
+  symbols we have not stored yet, and a hard dropdown would lock those
+  out. The list appears; free entry still works.
+397 tests passing (1 new). No migration.
+
+
 ## 4.34 — The NY lane belongs on the Trade Desk. It was never there.
 
 v4.33 hardened the NY block against vanishing and I called that the fix.
