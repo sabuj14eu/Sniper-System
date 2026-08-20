@@ -64,7 +64,7 @@ PUSH_CANDLES = os.environ.get("BB_PUSH_CANDLES", "0") == "1"
 POST_TIMEOUT = int(os.environ.get("BB_POST_TIMEOUT", "60"))
 POST_RETRIES = int(os.environ.get("BB_POST_RETRIES", "1"))
 CANDLE_SYMBOLS = [s.strip() for s in os.environ.get("BB_CANDLE_SYMBOLS", "").split(",") if s.strip()]
-REPORTER_VERSION = "1.4.0"
+REPORTER_VERSION = "1.5.0"
 # ---------------------------------------------------------------------------
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
@@ -192,6 +192,68 @@ def detect_broker_offset() -> int:
     log.info("broker UTC offset detected: %+dh (agreed by %s)",
              best, ", ".join(sorted(backers)))
     return best * 3600
+
+
+# ── PER-BAR CONVERSION (v1.5.0) ────────────────────────────────────────
+# A SCALAR OFFSET CANNOT CONVERT A MULTI-YEAR SERIES. The broker runs
+# EET/EEST and MT5 returns history in server WALL-CLOCK time, so the
+# seasonal hour is inside the data. Subtracting one number from a
+# 5000-bar backfill is an hour wrong for every bar of the opposite
+# season EVEN WHEN DETECTION SUCCEEDS — which is how a database full of
+# tidy, self-consistent, half-wrong candles was built without anyone
+# seeing an error. So each bar is converted through the broker's own DST
+# calendar, and the detected offset is demoted to what it should always
+# have been: a VALIDATOR that the configured timezone matches reality.
+BROKER_TZ_NAME = os.environ.get("BB_BROKER_TZ", "Europe/Athens")
+try:
+    from zoneinfo import ZoneInfo
+
+    BROKER_TZ = ZoneInfo(BROKER_TZ_NAME)
+except Exception as _tz_exc:                    # pragma: no cover
+    raise SystemExit(
+        f"cannot load timezone {BROKER_TZ_NAME!r}: {_tz_exc}. On Windows "
+        f"the tz database is not part of the OS — run  pip install tzdata  "
+        f"and start again. Do NOT fall back to a fixed offset: that is the "
+        f"bug this version exists to remove.")
+
+
+def server_epoch_to_utc(mt5_time: int) -> int:
+    """One MT5 timestamp -> true UTC epoch, through the broker's DST
+    calendar.
+
+    MT5 hands back a Unix value whose UTC rendering IS the server's wall
+    clock, so the value is re-read as broker-local time and converted
+    properly. A June bar moves by 3h and a January bar by 2h, which a
+    single subtraction can never do.
+
+    Ambiguity at the autumn fall-back (one wall-clock hour occurs twice)
+    resolves to the FIRST occurrence, matching MT5's own ordering."""
+    from datetime import datetime, timezone
+
+    wall = datetime.fromtimestamp(int(mt5_time), tz=timezone.utc)
+    local = wall.replace(tzinfo=BROKER_TZ, fold=0)
+    return int(local.timestamp())
+
+
+def validate_broker_tz(detected_offset_s: int) -> None:
+    """Does the configured timezone agree with the clock we just measured?
+    If not, every converted bar would be wrong by the difference, so the
+    agent refuses rather than writing them."""
+    from datetime import datetime, timezone
+
+    expected = BROKER_TZ.utcoffset(datetime.now(timezone.utc).replace(tzinfo=None))
+    expected_s = int(expected.total_seconds())
+    if expected_s != detected_offset_s:
+        raise SystemExit(
+            f"REFUSING TO RUN: timezone {BROKER_TZ_NAME!r} says the broker "
+            f"is {expected_s // 3600:+d}h right now, but this terminal's "
+            f"clock measures {detected_offset_s // 3600:+d}h. One of them is "
+            f"wrong, and converting bars with the wrong calendar mis-stamps "
+            f"history by the difference. Set BB_BROKER_TZ to the broker's "
+            f"actual timezone (IC Markets and most MT5 brokers are "
+            f"Europe/Athens = EET/EEST) and start again.")
+    log.info("broker timezone %s validated against a measured %+dh offset",
+             BROKER_TZ_NAME, detected_offset_s // 3600)
 
 
 # Set when a re-validation disagrees with the offset in use. Candle
@@ -354,7 +416,7 @@ def report_open_positions(login: str) -> None:
             "status": "open",
             "profit": pos.profit,
             "swap": pos.swap,
-            "session": trading_session(datetime.fromtimestamp(pos.time - BROKER_OFFSET_S, tz=timezone.utc)),
+            "session": trading_session(datetime.fromtimestamp(server_epoch_to_utc(pos.time), tz=timezone.utc)),
         })
     for order in mt5.orders_get() or []:
         post("/api/v1/heartbeat/trade", {
@@ -395,7 +457,7 @@ def report_closed_trades(login: str) -> None:
     for pos_id, p in positions.items():
         if p["in"] is None or p["out"] is None:
             continue  # still open, or opened before the history window
-        opened = datetime.fromtimestamp(p["in"].time - BROKER_OFFSET_S, tz=timezone.utc)
+        opened = datetime.fromtimestamp(server_epoch_to_utc(p["in"].time), tz=timezone.utc)
         post("/api/v1/heartbeat/trade", {
             "account_login": login,
             "ticket": str(pos_id),
@@ -461,7 +523,7 @@ def _push_rates(symbol: str, tf_name: str, tf_const, count: int, start_pos: int 
                     symbol, tf_name, mt5.last_error())
         return 0
     candles = [
-        {"ts": int(r["time"]) - BROKER_OFFSET_S, "o": float(r["open"]), "h": float(r["high"]),
+        {"ts": server_epoch_to_utc(r["time"]), "o": float(r["open"]), "h": float(r["high"]),
          "l": float(r["low"]), "c": float(r["close"]),
          "v": float(r["tick_volume"]), "spread": float(r["spread"])}
         for r in rates
@@ -524,6 +586,7 @@ def backfill(bars: int) -> None:
         raise SystemExit(f"MT5 initialize failed: {mt5.last_error()}")
     global BROKER_OFFSET_S
     BROKER_OFFSET_S = resolve_broker_offset()
+    validate_broker_tz(BROKER_OFFSET_S)
     login = str(mt5.account_info().login)
     source = f"mt5:{login}"
     symbols = CANDLE_SYMBOLS or [s.name for s in (mt5.symbols_get() or []) if s.visible][:10]
@@ -553,6 +616,7 @@ def main() -> None:
         raise SystemExit(f"MT5 initialize failed: {mt5.last_error()} — is the terminal running?")
     global BROKER_OFFSET_S
     BROKER_OFFSET_S = resolve_broker_offset()
+    validate_broker_tz(BROKER_OFFSET_S)
     login = str(mt5.account_info().login)
     source = f"mt5:{login}"
     log.info("attached to MT5 account %s; reporting to %s every %ss", login, PLATFORM_URL, INTERVAL)

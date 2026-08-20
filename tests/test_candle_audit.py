@@ -221,14 +221,25 @@ def test_thin_series_is_unknown_not_accused(client):
     assert "too few to call a grid" in g["note"]
 
 
-def test_purge_ids_refuses_to_pick_its_own_victims():
-    """Structural: the only delete in the module takes explicit ids."""
+def test_every_delete_path_is_explicitly_scoped():
+    """Structural, and it EARNED its keep: this test failed the moment
+    wipe_series added a second delete path, which is exactly what it is
+    for. Two deletes are allowed and no more — one takes an explicit id
+    list the report produced, one takes an explicit symbol AND
+    timeframe. Neither can select its own victims, and there is no
+    sweep-everything path for a tired operator to reach."""
     from pathlib import Path
 
     src = (Path(__file__).resolve().parents[1] / "app" / "services"
            / "candle_audit.py").read_text()
-    assert src.count(".delete(") == 1, "exactly one delete path"
+    assert src.count(".delete(") == 2, (
+        "a new delete path appeared — every delete in this module must be "
+        "explicitly scoped, and this test must be updated deliberately, "
+        "never loosened to make it pass")
     assert "def purge_ids(db: Session, ids: list[int])" in src
+    assert "def wipe_series(db: Session, symbol: str, tf: str" in src
+    # The wipe refuses a blank target rather than interpreting it as "all".
+    assert "there is no sweep-everything mode" in src
 
 
 # ── DST: the assumption the whole grid test rests on (bot box, 21 Aug) ──
@@ -385,3 +396,40 @@ def test_cli_refuses_to_purge_while_a_question_is_open(client, monkeypatch,
     finally:
         db.close()
     assert after == before, "nothing may be deleted while a question is open"
+
+
+def test_wipe_series_is_scoped_and_refuses_a_blank_target(client):
+    """The rebuild primitive. Explicit symbol AND timeframe, dry-run by
+    default, and no sweep-everything path to typo into."""
+    import pytest
+
+    from app.database import SessionLocal
+    from app.models.trading import Candle
+    from app.services.candle_audit import wipe_series
+
+    db = SessionLocal()
+    try:
+        _series(db, "WIPEME", "4h", 4 * HOUR, n=30)
+        _series(db, "WIPEME", "1h", HOUR, n=30)
+        _series(db, "KEEPME", "4h", 4 * HOUR, n=30)
+
+        with pytest.raises(ValueError):
+            wipe_series(db, "", "4h")
+        with pytest.raises(ValueError):
+            wipe_series(db, "WIPEME", "")
+
+        dry = wipe_series(db, "WIPEME", "4h")
+        assert dry["rows"] == 30 and dry["deleted"] == 0 and dry["dry_run"]
+        assert db.query(Candle).filter(Candle.symbol == "WIPEME",
+                                       Candle.tf == "4h").count() == 30
+
+        real = wipe_series(db, "WIPEME", "4h", dry_run=False)
+        assert real["deleted"] == 30
+        assert db.query(Candle).filter(Candle.symbol == "WIPEME",
+                                       Candle.tf == "4h").count() == 0
+        # Scoped: the other timeframe and the other symbol are untouched.
+        assert db.query(Candle).filter(Candle.symbol == "WIPEME",
+                                       Candle.tf == "1h").count() == 30
+        assert db.query(Candle).filter(Candle.symbol == "KEEPME").count() == 30
+    finally:
+        db.close()

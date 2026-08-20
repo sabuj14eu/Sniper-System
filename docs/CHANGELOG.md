@@ -1,5 +1,55 @@
 # Changelog
 
+## 4.42 — Per-bar DST conversion; the scalar is gone
+
+The production audit answered the question and confirmed the bot box's
+prediction: **SCALAR_SUSPECTED on every multi-season series**. SILVER's
+dailies hold ONE residue (21:00 UTC) across 11,375 bars from 2007 to
+2026 — nineteen years, both seasons, one grid, which a season-aware
+series is arithmetically incapable of producing. The purge gate held:
+`BLOCKED — 30,209 candidate rows, 0 safe to delete`.
+
+**Reporter v1.5.0 — the blocking item, fixed.** Each bar is now
+converted through the broker's own DST calendar
+(`server_epoch_to_utc`, zoneinfo, `BB_BROKER_TZ`, default
+Europe/Athens), so a June bar moves 3h and a January bar 2h — which one
+subtraction can never do. The detected offset is demoted to what it
+should always have been: a VALIDATOR that the configured timezone
+matches the measured clock, refusing to run when they disagree. Deal
+and position times convert the same way. Windows has no system tz
+database, so a missing `tzdata` raises with the pip command rather than
+falling back to a fixed offset. A structural test forbids
+`int(r["time"]) - BROKER_OFFSET_S` ever returning.
+
+**The finding that decides the rebuild order.** Under correct
+conversion a 4h WINTER bar belongs at residue 7200s — precisely where a
+summer bar shifted +1h sits today. So a rebuild on top of the current
+table would overwrite some corrupt copies, strand the summer copies as
+orphans, and leave every old scalar winter bar at a residue nothing
+ever overwrites: three populations, one table, no rule that separates
+them. Hence `wipe_series(symbol, tf)` — dry-run by default, explicit
+symbol AND timeframe, no sweep-everything path — because wiping before
+rebuilding is the only sequence that ends with one clean population.
+`rebuild_forecast()` prints where corrected bars will land and which
+slots are already occupied, before anyone runs anything.
+
+Two more bugs in my own tooling, both caught by using it: the CLI's
+closing line still said "Add --purge --yes to delete the provable rows"
+under a BLOCKED verdict, inviting the exact action it had just refused;
+and the off-grid source breakdown silently sampled the 5,000 lowest ids
+(the production run showed 4200+800 = exactly the cap) — it now names
+the sample. The delete-path guard test failed when `wipe_series`
+landed, which is what it is for; it was updated deliberately to allow
+exactly two scoped deletes, not loosened.
+
+Agreed sequence, unchanged: writer fix → wipe → rebuild → purge as part
+of the rebuild → re-audit. Purging first would spend effort on rows a
+rebuild replaces while leaving the invisible half untouched, and would
+read "0 provable" as clean.
+
+No migration. Tests: `tests/test_candle_audit.py` (16),
+`tests/test_reporter_offset.py` (15). Suite: 456 passing.
+
 ## 4.41 — The one-hour clock: audit, purge, and the fix at the source
 
 2026-08-20 23:50 UTC, found by the bot box. The reporter's

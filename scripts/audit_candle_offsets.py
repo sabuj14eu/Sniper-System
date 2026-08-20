@@ -130,10 +130,24 @@ def main() -> int:
 
         if rep["offgrid_sources"]:
             print("\n── WHO WROTE THE OFF-GRID ROWS ──")
+            if rep.get("source_sample_note"):
+                print(f"  {rep['source_sample_note']}")
             for src, n in rep["offgrid_sources"].items():
                 print(f"  {src:<28} {n}")
             print("  by season: " + ", ".join(
                 f"{k}={v}" for k, v in rep["offgrid_seasons"].items()))
+
+        print("\n── WHAT A CORRECTED REBUILD WOULD DO ──")
+        for f in rep["rebuild_forecast"]:
+            if not f["notes"]:
+                continue
+            print(f"  {f['symbol']:<10} {f['tf']:<4} correct residues: "
+                  f"summer {f['expected']['summer']}s / winter "
+                  f"{f['expected']['winter']}s   (observed: summer "
+                  f"{f['observed']['summer']}s / winter "
+                  f"{f['observed']['winter']}s)")
+            for n in f["notes"]:
+                print(f"      {n}")
 
         d = rep["direction"]
         print(f"\n── DIRECTION OF THE ERROR ── {d['direction']}\n   {d['note']}")
@@ -157,8 +171,13 @@ def main() -> int:
                 print(f"  {i}. {reason}")
 
         if not args.purge:
-            print("\nRead-only run. Add --purge --yes to delete the provable "
-                  "rows above.")
+            if rep["purge_block"]:
+                print("\nRead-only run — and --purge would be REFUSED right "
+                      "now for the reasons above. Answer them first; the "
+                      "rebuild forecast says what a corrected run will do.")
+            else:
+                print("\nRead-only run. Add --purge --yes to delete the "
+                      "provable rows above.")
             return 0
         # ORDER MATTERS. The block is checked FIRST: with a blocked
         # report `provable_ids` is empty by design, so testing that

@@ -286,6 +286,70 @@ def shift_direction(grid_reports: list[dict]) -> dict:
                     f"each twin is the one to delete"}
 
 
+BROKER_TZ_NAME = "Europe/Athens"     # EET/EEST, the broker's own rules
+
+
+def expected_residues(tf: str) -> dict:
+    """Where bars LAND under correct per-bar conversion, per season.
+
+    This is the forecast the rebuild plan needs, and it exposes a trap
+    that pure grid arithmetic hides: on 4h the correct WINTER residue
+    (7200s) is the same slot a summer bar shifted +1h occupies. Purging
+    "off-grid" rows at any point in a rebuild therefore deletes bars a
+    correct run either needs or has already written."""
+    from datetime import datetime
+    from zoneinfo import ZoneInfo
+
+    period = PERIOD_S.get(tf, 0)
+    if not period:
+        return {"tf": tf, "summer": None, "winter": None}
+    tz = ZoneInfo(BROKER_TZ_NAME)
+    res = {}
+    for label, day in (("summer", datetime(2026, 6, 15)),
+                       ("winter", datetime(2026, 1, 15))):
+        res[label] = int(day.replace(tzinfo=tz).timestamp()) % period
+    return {"tf": tf, "period": period, **res}
+
+
+def rebuild_forecast(db: Session, symbols: list[str], tfs: list[str]) -> list:
+    """For each series: what the grid SHOULD be per season, what it is,
+    and which corrected slots already hold rows. Answers "what will a
+    correct rebuild actually do to this table?" before anyone runs one."""
+    out = []
+    for symbol in symbols:
+        for tf in tfs:
+            exp = expected_residues(tf)
+            if exp.get("summer") is None:
+                continue
+            sc = season_check(db, symbol, tf)
+            obs_s = (max(sc["summer_residues"], key=sc["summer_residues"].get)
+                     if sc["summer_residues"] else None)
+            obs_w = (max(sc["winter_residues"], key=sc["winter_residues"].get)
+                     if sc["winter_residues"] else None)
+            occupied = sc["winter_residues"].get(exp["winter"], 0) + \
+                sc["summer_residues"].get(exp["winter"], 0)
+            notes = []
+            if obs_w is not None and obs_w != exp["winter"]:
+                notes.append(
+                    f"winter bars will MOVE {obs_w}s -> {exp['winter']}s, so "
+                    f"the {sc['winter_residues'].get(obs_w, 0)} rows at the "
+                    f"old residue become orphans a correct run never "
+                    f"overwrites")
+            if exp["winter"] != exp["summer"] and occupied:
+                notes.append(
+                    f"the corrected winter slot ({exp['winter']}s) ALREADY "
+                    f"holds {occupied} row(s) — some are last night's "
+                    f"shifted copies. A rebuild overwrites the winter ones "
+                    f"and leaves the summer ones behind, so deleting by "
+                    f"residue before or after would hit real bars")
+            out.append({"symbol": symbol, "tf": tf,
+                        "expected": {"summer": exp["summer"],
+                                     "winter": exp["winter"]},
+                        "observed": {"summer": obs_s, "winter": obs_w},
+                        "notes": notes})
+    return out
+
+
 def audit(db: Session, symbols: list[str], tfs: list[str] | None = None,
           shift_s: int = DEFAULT_SHIFT_S) -> dict:
     """The whole report. Read-only: it deletes nothing and decides
@@ -329,10 +393,16 @@ def audit(db: Session, symbols: list[str], tfs: list[str] | None = None,
     # nothing corrupt at all, and `source` tells them apart for free.
     offgrid_sources: Counter = Counter()
     offgrid_seasons: Counter = Counter()
+    SOURCE_SAMPLE = 5000
+    sampled = sorted(set(offgrid_ids))[:SOURCE_SAMPLE]
+    source_sample_note = ""
+    if len(set(offgrid_ids)) > SOURCE_SAMPLE:
+        source_sample_note = (
+            f"SAMPLE ONLY: the breakdown below covers the {SOURCE_SAMPLE} "
+            f"lowest ids of {len(set(offgrid_ids))} off-grid rows, so the "
+            f"counts are not the whole picture")
     if offgrid_ids:
-        for row in (db.query(Candle)
-                    .filter(Candle.id.in_(sorted(set(offgrid_ids))[:5000]))
-                    .all()):
+        for row in (db.query(Candle).filter(Candle.id.in_(sampled)).all()):
             offgrid_sources[row.source or "(none)"] += 1
             season = is_summer(row.ts)
             offgrid_seasons["summer" if season else
@@ -377,6 +447,8 @@ def audit(db: Session, symbols: list[str], tfs: list[str] | None = None,
             "offgrid_ids": sorted(set(offgrid_ids)),
             "twin_ids": sorted(set(twin_ids)),
             "offgrid_sources": dict(offgrid_sources.most_common()),
+            "source_sample_note": source_sample_note,
+            "rebuild_forecast": rebuild_forecast(db, symbols, tfs),
             "offgrid_seasons": dict(offgrid_seasons.most_common()),
             "candidate_ids": candidates,
             "provable_ids": provable, "id_window": window,
@@ -386,6 +458,36 @@ def audit(db: Session, symbols: list[str], tfs: list[str] | None = None,
                         f"safe to delete until the questions below are "
                         f"answered" if blocks and candidates else
                         "NO PROVABLE CORRUPTION")}
+
+
+def wipe_series(db: Session, symbol: str, tf: str, dry_run: bool = True) -> dict:
+    """Delete one symbol+timeframe ENTIRELY, so a corrected run can
+    rewrite it from scratch.
+
+    THIS, NOT A PURGE, IS WHAT THE REBUILD NEEDS — and the arithmetic
+    says why. Under correct per-bar conversion a 4h winter bar belongs
+    at residue 7200s, which is exactly where a summer bar shifted +1h is
+    sitting today. So during a rebuild: the corrected winter bars
+    overwrite some corrupt copies, the summer copies survive as orphans,
+    and every old scalar winter bar is stranded at a residue nothing
+    will ever overwrite. Three populations, one table, no rule that
+    separates them. Wiping the series first is the only sequence that
+    ends with one clean population.
+
+    Refuses a blank symbol or timeframe: there is no "wipe everything"
+    path here, by construction."""
+    if not symbol or not tf:
+        raise ValueError("wipe_series needs an explicit symbol AND timeframe "
+                         "— there is no sweep-everything mode")
+    q = db.query(Candle).filter(Candle.symbol == symbol, Candle.tf == tf)
+    n = q.count()
+    if dry_run:
+        return {"symbol": symbol, "tf": tf, "rows": n, "deleted": 0,
+                "dry_run": True}
+    q.delete(synchronize_session=False)
+    db.commit()
+    return {"symbol": symbol, "tf": tf, "rows": n, "deleted": n,
+            "dry_run": False}
 
 
 def purge_ids(db: Session, ids: list[int]) -> int:

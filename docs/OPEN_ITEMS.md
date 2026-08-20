@@ -71,18 +71,13 @@ own filled trades. See CLAUDE.md "EVIDENCE AUTHORITY".
   stale gold tick; truth was +3h. Affected: XAUUSD/GOLD, XAGUSD/SILVER,
   BTCUSD/BTC and part of ETHUSD/ETH. Source fixed in reporter v1.4.0
   and audited by `scripts/audit_candle_offsets.py` (v4.41), but the
-  STORED ROWS ON CONTABO ARE STILL DIRTY until the remedy runs, in this
-  order (the order matters — see the script docstring):
-  1. deep re-backfill with the offset PINNED, at least as deep as the
-     bad run (`BB_BROKER_UTC_OFFSET=3`, `BB_BACKFILL_BARS=5000`) — this
-     overwrites the on-grid damage on 1m/15m/1h, which is most of it;
-  2. `docker compose exec app python -m scripts.audit_candle_offsets
-     --symbols GOLD,SILVER,BTC,ETH` (read-only), then the same with
-     `--purge --yes` — removes the off-grid 4h/1d phantoms that no
-     correct bar will ever overwrite;
-  3. re-audit and READ THE AMBIGUOUS COUNT. Bars shifted into a
-     market-closed gap survive both steps and cannot be proven wrong;
-     if that count is non-zero, say so rather than declaring victory.
+  STORED ROWS ON CONTABO ARE STILL DIRTY.
+  ~~Earlier remedy: re-backfill with a PINNED SCALAR, then purge.~~
+  **SUPERSEDED 2026-08-21 — do not follow it.** Pinning the scalar
+  stops the drift but does not make winter bars correct, and purging
+  before the rebuild deletes rows the rebuild would replace while
+  leaving the invisible half untouched, then reads "0 provable" as
+  clean. The live order is the REBUILD entry further down.
   **SCOPE — revised TWICE on 2026-08-21, and the second revision
   retracts the first. Read both; the sequence is the lesson.**
   - First revision (bot box): the blast radius is one manual run, four
@@ -109,8 +104,27 @@ own filled trades. See CLAUDE.md "EVIDENCE AUTHORITY".
     correctness.** So: confirm the DST question, purge only what
     survives it, re-backfill the holes, re-audit. Better another day
     than deleting a decade of silver dailies recorded in January.
-  - ⬜ **THE STRUCTURAL FIX, still unbuilt: per-bar conversion, not a
-    scalar.** Either convert each bar through the broker's DST
+  - ✅ **THE STRUCTURAL FIX — BUILT, reporter v1.5.0 (not yet
+    deployed).** Per-bar conversion through `BB_BROKER_TZ`
+    (Europe/Athens) replaces the scalar; the detected offset is now
+    only a validator and the agent refuses when calendar and clock
+    disagree. **Windows needs `pip install tzdata`** — zoneinfo has no
+    tz database on Windows and the agent refuses rather than falling
+    back. DO NOT deploy it before the wipe+rebuild below: per-bar
+    conversion moves winter bars to a different timestamp, so running
+    it against the existing scalar table adds a THIRD population.
+  - ⬜ **THE REBUILD, in this order and no other** (Priority 3):
+    deploy reporter v1.5.0 → `wipe_series` each affected symbol/tf →
+    deep re-backfill from MT5 → purge whatever survives → re-audit.
+    Affected: GOLD, SILVER, BTC, ETH on 4h/1d (30,209 provable rows,
+    ~15% of those four symbols). The other 14 symbols were untouched
+    by the corruption events, though every deep backfill everywhere
+    carries the scalar caveat until rebuilt.
+  - 📌 **THE COLLISION that fixes the order:** under correct conversion
+    a 4h winter bar belongs at residue 7200s — exactly where a summer
+    bar shifted +1h sits today. Rebuilding without wiping leaves three
+    populations in one table with no rule that separates them.
+  - (superseded) per-bar conversion as unbuilt work: Either convert each bar through the broker's DST
     calendar (zoneinfo, e.g. Europe/Athens) or store the raw server
     timestamp plus the broker timezone and convert at read time. A
     single `BROKER_OFFSET_S` cannot be right for a multi-year series;

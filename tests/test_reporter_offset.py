@@ -227,3 +227,55 @@ def test_pinned_offset_is_never_second_guessed(reporter, monkeypatch):
                       "ETHUSD": int(now + 2 * 3600)})
     reporter.verify_broker_offset()
     assert reporter.CANDLE_PUSH_PAUSED == ""
+
+
+# ── v1.5.0 PER-BAR CONVERSION ──────────────────────────────────────────
+# The scalar is gone. These tests are the ones that would have prevented
+# a database of tidy, self-consistent, half-wrong candles.
+
+def test_winter_and_summer_bars_convert_by_different_amounts(reporter):
+    """THE FIX, stated as arithmetic. A broker daily bar opens at server
+    00:00. In summer that is 21:00 UTC the previous day; in winter it is
+    22:00. One subtraction cannot produce both — which is exactly why
+    every deep backfill so far is an hour wrong for half the year."""
+    from datetime import datetime, timezone
+
+    def server_midnight(y, m, d):
+        # MT5 hands back a value whose UTC rendering is the wall clock.
+        return int(datetime(y, m, d, tzinfo=timezone.utc).timestamp())
+
+    summer = reporter.server_epoch_to_utc(server_midnight(2026, 6, 15))
+    winter = reporter.server_epoch_to_utc(server_midnight(2026, 1, 15))
+    assert datetime.fromtimestamp(summer, tz=timezone.utc).hour == 21
+    assert datetime.fromtimestamp(winter, tz=timezone.utc).hour == 22
+    # And the two conversions genuinely differ by the DST hour.
+    assert (server_midnight(2026, 6, 15) - summer) == 3 * 3600
+    assert (server_midnight(2026, 1, 15) - winter) == 2 * 3600
+
+
+def test_conversion_is_not_a_scalar_anywhere_in_the_push_path():
+    """Structural: no candle timestamp may be built by subtracting the
+    offset. That line is what put two decades of half-wrong bars in the
+    table, and a future edit must not quietly restore it."""
+    src = REPORTER_PATH.read_text()
+    assert 'int(r["time"]) - BROKER_OFFSET_S' not in src
+    assert '"ts": server_epoch_to_utc(r["time"])' in src
+
+
+def test_wrong_timezone_is_refused_not_silently_applied(reporter):
+    """If the configured calendar disagrees with the measured clock,
+    every converted bar would be wrong by the difference — so refuse."""
+    reporter.validate_broker_tz(_expected_offset(reporter))   # agrees: no raise
+    with pytest.raises(SystemExit) as exc:
+        reporter.validate_broker_tz(_expected_offset(reporter) + 3600)
+    msg = str(exc.value)
+    assert "REFUSING TO RUN" in msg and "BB_BROKER_TZ" in msg
+    assert "Europe/Athens" in msg
+
+
+def _expected_offset(reporter) -> int:
+    from datetime import datetime, timezone
+
+    off = reporter.BROKER_TZ.utcoffset(
+        datetime.now(timezone.utc).replace(tzinfo=None))
+    return int(off.total_seconds())
