@@ -7,6 +7,44 @@ below blocks the Phase-1 dataset; all of it is real.
 The rule this file exists for: an item deferred in conversation is an item
 forgotten. Anything not in the repo does not exist.
 
+## THE PATH FROM HERE (agreed 2026-08-20, both sides)
+
+One organ per week, whatever the evidence names loudest. In order:
+1. ⬜ **Friday: the grade verdict.** The all-grades collection week ends
+   and finally answers whether Pine's grades mean anything — the first
+   six-month-old rule put on trial with real data. Bot box owns the call;
+   `/grades` is the platform's read model for it.
+2. ⬜ **`entry_dist_atr` into v7 telemetry — BOT BOX, and it is the
+   blocker for the Location-Gate cap.** Pine emits it (appended in
+   v18.12), the payload carries it to the bot, and `learning/telemetry.py`
+   has no such field, so `load_unified()` cannot bucket it and
+   `setup_edge` cannot cut by it. One append-only field plus the capture
+   at the open call site. **Forward-only**: every trade already fired
+   dropped the value, so the clock on n≥20–30 per bucket starts when the
+   column lands.
+3. ⬜ Then one organ per week, evidence-led.
+
+**Nothing touches Pine's Location-Gate max-distance cap** until item 2
+exists AND both populations agree — the platform's lane table and v7's
+own filled trades. See CLAUDE.md "EVIDENCE AUTHORITY".
+
+## What is NOT in this repo (checked 2026-08-20 — do not go looking)
+
+A summary in conversation listed several organs as platform-side. Two of
+them are not, and a new window hunting for them would waste hours or,
+worse, assume a question is answerable that is not:
+- ❌ **No counterfactual lane exists here.** Nothing in this repo replays
+  what a refused signal would have done. If that is wanted it is
+  unbuilt work, not an existing table.
+- ⚠️ **`setup_edge` here is a RENDERER, not a computation.**
+  `v7_view._setup_edge` displays what the bot box sends in its artifact;
+  the platform does not compute setup edge and cannot re-cut it by a
+  dimension the bot box did not include.
+- ✅ Genuinely platform-side and real: the snapshot-outcome memory
+  (`market_memory`, v4.2), the event-reaction recorder (`reaction`,
+  v4.24), the lane observation dataset (`collector`, v4.0) and the
+  distance confounder table (`desk.distance_confounders`, v4.37).
+
 ## Platform (this repo)
 
 **A standing rule, earned on 2026-08-20: BUILD TO THE WIRE, NOT TO THE

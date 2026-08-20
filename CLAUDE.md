@@ -63,6 +63,33 @@ STALE DATA MUST NEVER BECOME A VALID POSITIVE SIGNAL.
   direction. Every displayed number needs: source → timestamp → freshness
   → authority → meaning → expiry.
 
+## EVIDENCE AUTHORITY (locked 2026-08-20, both sides agreed)
+A number is not a conclusion. Two rules, earned the day the first real
+finding appeared:
+- **PAPER LANES ARE A HYPOTHESIS GENERATOR, NEVER A GATE AUTHORITY.** The
+  platform's own lanes place limits and record what happened to them.
+  That population is not v7's: different generator, different capital,
+  different cancellation behaviour. A lane statistic may PROPOSE a rule
+  change; only v7's own filled trades may justify one. **Two independent
+  populations agreeing is the standard.** One of them alone is a note.
+- **A SPLIT SAMPLE IS A SMALLER SAMPLE.** Before a bucketed result is
+  read as a finding, cut it by the obvious confounders (side, and
+  with-trend vs against-bias) and check n IN EACH CELL. 620 pooled can be
+  12 in the cell that answers the question. When the deciding cell is
+  under the Evidence Law floor the honest verdict is **CANNOT SEPARATE**,
+  and refusing to conclude is a first-class outcome exactly as "NO ROBUST
+  STRATEGY" is. See `desk.distance_confounders`.
+
+## PINE IS THE SENSOR AND IT STAYS FROZEN (locked 2026-08-20, bot box)
+Do NOT propose moving intelligence into Pine. Every Pine save requires
+deleting and recreating every alert, so the script that fires is frozen
+at alert-creation time — a Pine that changes weekly means a ceremony
+every week AND, worse, history that is no longer comparable: you could
+never tell whether last month's results came from last month's logic.
+**A sensor that keeps changing measures nothing.** Pine emits; the layer
+that WATCHES it gets smarter. New intelligence belongs in the evidence
+tables and their read models, never in the instrument.
+
 ## V7 SELF-DEPENDENCE MASTER PLAN (locked 2026-08-14)
 The long-term destination is documented in **docs/V7_SELF_DEPENDENCE_PLAN.md**
 and is binding: the deterministic Trade Desk is the SENSOR, the evidence
