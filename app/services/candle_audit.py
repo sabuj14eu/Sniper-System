@@ -1,0 +1,238 @@
+"""🚨 CANDLE TIMESTAMP AUDIT — finding a shifted parallel series (v4.41).
+
+WHY THIS EXISTS. On 2026-08-20 the MT5 reporter's `detect_broker_offset`
+read a STALE gold tick during the metals rollover break and concluded
++2h. The true offset was +3h, confirmed 25 minutes later on the same
+box. Every bar pushed in that window was stamped ONE HOUR LATE.
+
+The unique constraint is (symbol, tf, ts). A shifted timestamp does not
+collide with the correct one, so the idempotent upsert — the thing that
+makes re-running a backfill safe — quietly stored a SECOND PARALLEL
+SERIES for the same bars instead of overwriting. Dedupe cannot save
+you from this: the two copies are, to the database, different bars.
+
+WHAT IS PROVABLE, AND WHAT IS NOT. This module only ever claims what
+the data itself can show:
+
+- **OFF-GRID (decisive)** — bars sit on a grid: every 4h bar of a
+  symbol shares the same `ts % 14400`, every 1d bar the same
+  `ts % 86400`, whatever the broker's offset happens to be. A one-hour
+  shift is not a multiple of 4h or 1d, so a shifted 4h/1d bar lands on
+  a residue no honest bar of that series uses. That is proof, and it
+  needs no assumption about which offset was right.
+- **SHIFTED TWIN (decisive)** — the same bar stored twice, N seconds
+  apart, with identical open/high/low/close AND volume. Real market
+  data does not repeat all five numbers exactly one hour later. The
+  copy is the one on the wrong side of the shift; the direction is
+  measured from the OFF-GRID evidence, never assumed.
+- **ORPHAN (NOT provable here)** — a shifted bar whose correct twin was
+  never stored (the corrupt run reached further back than any good run
+  did). Nothing inside a single series distinguishes it from a real
+  bar. This module REFUSES to guess at those: it reports the id window
+  the corrupt run occupied and the count of unflagged rows inside it,
+  and the honest remedy is to delete that symbol/tf range and
+  re-backfill it from MT5, which is authoritative.
+
+THE WORST CASE HAS NO TRACE AT ALL, AND IT IS THE COMMON ONE. Where the
+shift is a whole number of bars — 3600s is 60 one-minute bars, 4
+fifteen-minute bars, 1 one-hour bar — a shifted row lands exactly on
+the timestamp of a REAL bar, and the idempotent upsert OVERWRITES that
+bar's prices in place. No duplicate row is created; the row count does
+not change; nothing is off-grid. The series looks perfect and holds a
+different bar's OHLC under an honest timestamp. **No audit of a single
+series can detect this**, which is why the verdict for 1m/15m/1h is
+never "clean" — it is "not decidable here, re-backfill from MT5".
+That is also why the reporter fix (never compute an offset from a
+stale tick) is the real repair; this module is triage.
+
+NOTHING IS DELETED WITHOUT AN EXPLICIT CALL. `purge_ids()` takes the
+exact ids the report produced and nothing else — there is no "clean it
+up" function that decides for itself what is wrong.
+"""
+from __future__ import annotations
+
+from collections import Counter
+
+from sqlalchemy.orm import Session
+
+from app.models.trading import Candle
+
+# One place, matching the ingest's own vocabulary.
+PERIOD_S = {"1m": 60, "5m": 300, "15m": 900, "30m": 1800,
+            "1h": 3600, "4h": 14400, "1d": 86400}
+# The shift a wrong whole-hour offset produces. Configurable because the
+# next bad detection might be 2h, and a hardcoded 3600 would miss it.
+DEFAULT_SHIFT_S = 3600
+# Fewer bars than this and the "dominant residue" is not a grid, it is a
+# coin flip — the audit says UNKNOWN rather than accusing the minority.
+MIN_ROWS_FOR_GRID = 20
+
+
+def _epoch(ts) -> int:
+    return int(ts.timestamp())
+
+
+def _rows(db: Session, symbol: str, tf: str) -> list[Candle]:
+    return (db.query(Candle)
+            .filter(Candle.symbol == symbol, Candle.tf == tf)
+            .order_by(Candle.ts.asc()).all())
+
+
+def grid_check(db: Session, symbol: str, tf: str) -> dict:
+    """OFF-GRID detection. Decisive only where a shift cannot land back
+    on the grid — for a 3600s shift that means 4h and 1d."""
+    period = PERIOD_S.get(tf, 0)
+    out = {"symbol": symbol, "tf": tf, "rows": 0, "decisive": False,
+           "dominant_residue": None, "offgrid": [], "state": "UNKNOWN",
+           "note": ""}
+    if not period:
+        return {**out, "note": f"no period known for tf {tf!r}"}
+    rows = _rows(db, symbol, tf)
+    out["rows"] = len(rows)
+    if len(rows) < MIN_ROWS_FOR_GRID:
+        return {**out, "note": f"only {len(rows)} rows — too few to call a "
+                               f"grid; not accusing the minority"}
+
+    residues = Counter(_epoch(r.ts) % period for r in rows)
+    dominant, dom_n = residues.most_common(1)[0]
+    out["dominant_residue"] = dominant
+    out["decisive"] = (DEFAULT_SHIFT_S % period) != 0
+    offgrid = [r for r in rows if _epoch(r.ts) % period != dominant]
+    out["offgrid"] = [{"id": r.id, "ts": r.ts,
+                       "residue_delta_s": (_epoch(r.ts) % period) - dominant}
+                      for r in offgrid]
+    if not offgrid:
+        if out["decisive"]:
+            out["state"] = "CLEAN"
+            out["note"] = f"all {len(rows)} bars share residue {dominant}s"
+        else:
+            # Never say "clean" about a timeframe this test cannot judge.
+            out["state"] = "NOT_DECIDABLE"
+            out["note"] = (
+                f"all {len(rows)} bars share residue {dominant}s, but a "
+                f"{DEFAULT_SHIFT_S}s shift is a whole number of {tf} bars: a "
+                f"shifted row lands on a real bar's timestamp and OVERWRITES "
+                f"its prices, leaving no duplicate and no off-grid trace. "
+                f"This tf cannot be cleared by any single-series audit — "
+                f"re-backfill it from MT5 to be certain")
+    elif not out["decisive"]:
+        out["state"] = "NOT_DECISIVE"
+        out["note"] = (f"{len(offgrid)} bars off the dominant residue, but a "
+                       f"{DEFAULT_SHIFT_S}s shift is a whole number of {tf} "
+                       f"bars — these are not proof of the shift")
+    else:
+        out["state"] = "OFFGRID_FOUND"
+        out["note"] = (f"{len(offgrid)} of {len(rows)} bars sit off the "
+                       f"{dominant}s grid this series otherwise keeps — a "
+                       f"one-hour shift cannot land on a {tf} boundary, so "
+                       f"these are provably mis-stamped")
+    return out
+
+
+def twin_check(db: Session, symbol: str, tf: str,
+               shift_s: int = DEFAULT_SHIFT_S) -> dict:
+    """SHIFTED TWIN detection: the same bar stored twice, `shift_s`
+    apart, with all five values identical."""
+    rows = _rows(db, symbol, tf)
+    by_ts = {_epoch(r.ts): r for r in rows}
+    pairs = []
+    for epoch, row in by_ts.items():
+        earlier = by_ts.get(epoch - shift_s)
+        if earlier is None:
+            continue
+        if (row.open == earlier.open and row.high == earlier.high
+                and row.low == earlier.low and row.close == earlier.close
+                and float(row.volume or 0) == float(earlier.volume or 0)):
+            pairs.append({"earlier_id": earlier.id, "earlier_ts": earlier.ts,
+                          "later_id": row.id, "later_ts": row.ts,
+                          "close": row.close})
+    return {"symbol": symbol, "tf": tf, "rows": len(rows),
+            "shift_s": shift_s, "pairs": pairs,
+            "state": "TWINS_FOUND" if pairs else "CLEAN",
+            "note": (f"{len(pairs)} bar(s) appear twice, {shift_s}s apart, "
+                     f"with identical OHLC and volume — real data does not "
+                     f"repeat all five numbers exactly {shift_s // 3600}h "
+                     f"later") if pairs else
+                    f"no identical {shift_s}s-apart duplicates"}
+
+
+def shift_direction(grid_reports: list[dict]) -> dict:
+    """Which copy is the corrupt one — MEASURED, not assumed. Off-grid
+    residues tell us whether the bad run stamped bars LATE (+) or EARLY
+    (-). Mixed evidence returns UNKNOWN and the caller must not purge
+    twins on a guess."""
+    deltas = {r["residue_delta_s"] for rep in grid_reports
+              for r in rep.get("offgrid", []) if rep.get("decisive")}
+    if not deltas:
+        return {"direction": "UNKNOWN", "deltas": [],
+                "note": "no decisive off-grid evidence — the direction of "
+                        "the error cannot be measured, so twins must not be "
+                        "purged by assumption"}
+    if len(deltas) > 1:
+        return {"direction": "MIXED", "deltas": sorted(deltas),
+                "note": "off-grid bars disagree about the shift — more than "
+                        "one bad offset may be present; investigate before "
+                        "deleting anything"}
+    delta = deltas.pop()
+    return {"direction": "LATE" if delta > 0 else "EARLY", "deltas": [delta],
+            "note": f"corrupt bars are stamped {abs(delta)}s "
+                    f"{'later' if delta > 0 else 'earlier'} than the truth, "
+                    f"so the {'later' if delta > 0 else 'earlier'} copy of "
+                    f"each twin is the one to delete"}
+
+
+def audit(db: Session, symbols: list[str], tfs: list[str] | None = None,
+          shift_s: int = DEFAULT_SHIFT_S) -> dict:
+    """The whole report. Read-only: it deletes nothing and decides
+    nothing — it hands back ids and the arithmetic behind them."""
+    tfs = tfs or ["1m", "15m", "1h", "4h", "1d"]
+    grids = [grid_check(db, s, tf) for s in symbols for tf in tfs]
+    twins = [twin_check(db, s, tf, shift_s) for s in symbols for tf in tfs]
+    direction = shift_direction(grids)
+
+    offgrid_ids = [r["id"] for g in grids if g["state"] == "OFFGRID_FOUND"
+                   for r in g["offgrid"]]
+    twin_ids: list[int] = []
+    if direction["direction"] == "LATE":
+        twin_ids = [p["later_id"] for t in twins for p in t["pairs"]]
+    elif direction["direction"] == "EARLY":
+        twin_ids = [p["earlier_id"] for t in twins for p in t["pairs"]]
+
+    provable = sorted(set(offgrid_ids) | set(twin_ids))
+    # The id window the corrupt run occupied. Ids are monotonic with
+    # insertion, so this brackets the run — but rows inside it are NOT
+    # automatically corrupt (the live 60s cycle was inserting good bars
+    # at the same time), which is exactly why nothing here purges by
+    # window. It is reported so a human can size the orphan problem.
+    window = {}
+    if provable:
+        lo, hi = min(provable), max(provable)
+        inside = (db.query(Candle).filter(Candle.id >= lo, Candle.id <= hi)
+                  .count())
+        window = {"first_id": lo, "last_id": hi, "rows_inside": inside,
+                  "flagged_inside": len(provable),
+                  "unflagged_inside": inside - len(provable),
+                  "note": "rows in this id range that are NOT flagged are "
+                          "ambiguous: some are good bars the live cycle "
+                          "wrote during the bad run, some may be orphaned "
+                          "shifted bars whose correct twin was never "
+                          "stored. This tool refuses to guess between them "
+                          "— re-backfill the affected symbol/tf instead."}
+    return {"symbols": symbols, "tfs": tfs, "shift_s": shift_s,
+            "grids": grids, "twins": twins, "direction": direction,
+            "offgrid_ids": sorted(set(offgrid_ids)),
+            "twin_ids": sorted(set(twin_ids)),
+            "provable_ids": provable, "id_window": window,
+            "verdict": ("CORRUPTION FOUND" if provable else
+                        "NO PROVABLE CORRUPTION")}
+
+
+def purge_ids(db: Session, ids: list[int]) -> int:
+    """Delete exactly these rows. Takes ids the report produced — it
+    never selects its own victims."""
+    if not ids:
+        return 0
+    n = (db.query(Candle).filter(Candle.id.in_(list(ids)))
+         .delete(synchronize_session=False))
+    db.commit()
+    return n

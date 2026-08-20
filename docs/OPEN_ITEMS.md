@@ -66,6 +66,26 @@ own filled trades. See CLAUDE.md "EVIDENCE AUTHORITY".
   platform never serves a file it has not versioned. Then the bot box
   writes Shyam the one-command updater (fetch → hash-verify → backup →
   copy → restart, refuse on mismatch).
+- 🚨 **DATA INCIDENT 2026-08-20 23:50–00:16 UTC — one-hour clock, NOT
+  yet remediated on production.** The reporter inferred +2h from a
+  stale gold tick; truth was +3h. Affected: XAUUSD/GOLD, XAGUSD/SILVER,
+  BTCUSD/BTC and part of ETHUSD/ETH. Source fixed in reporter v1.4.0
+  and audited by `scripts/audit_candle_offsets.py` (v4.41), but the
+  STORED ROWS ON CONTABO ARE STILL DIRTY until the remedy runs, in this
+  order (the order matters — see the script docstring):
+  1. deep re-backfill with the offset PINNED, at least as deep as the
+     bad run (`BB_BROKER_UTC_OFFSET=3`, `BB_BACKFILL_BARS=5000`) — this
+     overwrites the on-grid damage on 1m/15m/1h, which is most of it;
+  2. `docker compose exec app python -m scripts.audit_candle_offsets
+     --symbols GOLD,SILVER,BTC,ETH` (read-only), then the same with
+     `--purge --yes` — removes the off-grid 4h/1d phantoms that no
+     correct bar will ever overwrite;
+  3. re-audit and READ THE AMBIGUOUS COUNT. Bars shifted into a
+     market-closed gap survive both steps and cannot be proven wrong;
+     if that count is non-zero, say so rather than declaring victory.
+  Until step 3 reads clean, treat GOLD/SILVER/BTC/ETH 1m history as
+  suspect for MAE replay, and note the EMA200 context for those four
+  reads from possibly-shifted bars.
 - 🔄 **Backfill RUNNING 2026-08-20 ~23:5x UTC** (18 symbols × 5 tfs,
   5000 bars each; XAUUSD/XAGUSD done in the pasted log). Shyam must
   still run `Restart-Service BrotherBotReporter` after "backfill

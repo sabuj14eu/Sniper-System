@@ -1,0 +1,177 @@
+"""v1.4.0 reporter — broker-offset detection after the 2026-08-20 incident.
+
+The reporter is Windows-only (MetaTrader5), so these tests stub the
+terminal and exercise the pure decision logic. The first test replays
+the incident exactly: a stale gold tick during the metals rollover
+break next to live crypto ticks. The old code answered +2h. Anything
+other than +3h or a refusal here means the corruption can happen again.
+"""
+import importlib.util
+import sys
+import time
+import types
+from pathlib import Path
+
+import pytest
+
+# agents/ is not a package — the reporter is copied to the Windows box as
+# a standalone file, so it is loaded here the same way: by path.
+REPORTER_PATH = (Path(__file__).resolve().parents[1] / "agents"
+                 / "mt5_reporter" / "mt5_reporter.py")
+
+
+class _Tick:
+    def __init__(self, t):
+        self.time = t
+
+
+def _stub_requests():
+    """The agent's HTTP layer, absent from this venv and irrelevant here:
+    these tests exercise the clock decision, not the wire."""
+    m = types.ModuleType("requests")
+
+    class RequestException(Exception):
+        pass
+
+    class Session:
+        def __init__(self):
+            self.headers = {}
+
+        def post(self, *a, **k):                     # pragma: no cover
+            raise RequestException("no network in tests")
+
+    m.RequestException = RequestException
+    m.Session = Session
+    return m
+
+
+def _stub_mt5(ticks: dict):
+    m = types.ModuleType("MetaTrader5")
+    m.symbol_info_tick = lambda sym: (_Tick(ticks[sym]) if sym in ticks else None)
+    for name, val in (("TIMEFRAME_M1", 1), ("TIMEFRAME_M5", 5),
+                      ("TIMEFRAME_M15", 15), ("TIMEFRAME_M30", 30),
+                      ("TIMEFRAME_H1", 60), ("TIMEFRAME_H4", 240),
+                      ("TIMEFRAME_D1", 1440)):
+        setattr(m, name, val)
+    m.last_error = lambda: (0, "ok")
+    return m
+
+
+@pytest.fixture
+def reporter(monkeypatch):
+    """Import the agent against a stubbed terminal, with the same symbol
+    list the box actually runs."""
+    monkeypatch.setenv("BB_CANDLE_SYMBOLS", "XAUUSD,XAGUSD,BTCUSD,ETHUSD")
+    monkeypatch.delenv("BB_BROKER_UTC_OFFSET", raising=False)
+    monkeypatch.setitem(sys.modules, "MetaTrader5", _stub_mt5({}))
+    if "requests" not in sys.modules:
+        monkeypatch.setitem(sys.modules, "requests", _stub_requests())
+    spec = importlib.util.spec_from_file_location("_bb_reporter_under_test",
+                                                  REPORTER_PATH)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    yield mod
+    sys.modules.pop("_bb_reporter_under_test", None)
+
+
+def _ticks(mod, mapping):
+    mod.mt5.symbol_info_tick = lambda sym: (
+        _Tick(mapping[sym]) if sym in mapping else None)
+
+
+def test_stale_gold_no_longer_wins_the_vote(reporter):
+    """THE INCIDENT. Broker is +3h. Gold's last tick is an hour old
+    because metals are in the rollover break; crypto is live. The old
+    code asked gold first and returned +2h."""
+    now = time.time()
+    _ticks(reporter, {
+        "XAUUSD": int(now + 3 * 3600 - 3600),   # +3h offset, 1h stale
+        "XAGUSD": int(now + 3 * 3600 - 3600),   # same break, same lie
+        "BTCUSD": int(now + 3 * 3600),          # 24/7, fresh
+        "ETHUSD": int(now + 3 * 3600 - 5),      # 24/7, fresh
+    })
+    assert reporter.detect_broker_offset() == 3 * 3600
+
+
+def test_stale_symbol_is_excluded_before_it_can_vote(reporter):
+    """The staleness filter is the FIRST line: gold trailing crypto by an
+    hour never reaches the ballot, so consensus is clean."""
+    now = time.time()
+    _ticks(reporter, {
+        "BTCUSD": int(now + 3 * 3600),
+        "ETHUSD": int(now + 3 * 3600),
+        "XAUUSD": int(now + 2 * 3600),   # one hour behind the newest tick
+    })
+    assert reporter.detect_broker_offset() == 3 * 3600
+
+
+def test_disagreement_refuses_if_the_staleness_window_is_ever_widened(
+        reporter, monkeypatch):
+    """The DISAGREE branch is a BACKSTOP, and this test says so honestly.
+
+    At the shipped TICK_STALE_S (120s) it cannot fire: two ticks close
+    enough to both be 'fresh' cannot imply offsets an hour apart. It
+    exists because that constant is one edit away from being widened —
+    so the test widens it and proves the backstop still refuses rather
+    than picking a camp. Documenting the dependency between the two
+    constants is the point."""
+    monkeypatch.setattr(reporter, "TICK_STALE_S", 2 * 3600)
+    now = time.time()
+    _ticks(reporter, {
+        "BTCUSD": int(now + 3 * 3600),
+        "ETHUSD": int(now + 3 * 3600),
+        "XAUUSD": int(now + 2 * 3600),   # now counted as "fresh"
+    })
+    with pytest.raises(reporter.OffsetUndetectable) as exc:
+        reporter.detect_broker_offset()
+    assert "DISAGREE" in str(exc.value)
+
+
+def test_single_witness_is_not_enough(reporter):
+    now = time.time()
+    _ticks(reporter, {"BTCUSD": int(now + 3 * 3600)})
+    with pytest.raises(reporter.OffsetUndetectable) as exc:
+        reporter.detect_broker_offset()
+    assert "must agree" in str(exc.value)
+
+
+def test_closable_markets_alone_cannot_carry_the_vote(reporter):
+    """Gold and silver agreeing means nothing at 3am — they can be
+    stale together, which is exactly what happened."""
+    now = time.time()
+    _ticks(reporter, {"XAUUSD": int(now + 2 * 3600),
+                      "XAGUSD": int(now + 2 * 3600)})
+    with pytest.raises(reporter.OffsetUndetectable) as exc:
+        reporter.detect_broker_offset()
+    assert "24/7" in str(exc.value)
+
+
+def test_no_ticks_at_all_refuses(reporter):
+    _ticks(reporter, {})
+    with pytest.raises(reporter.OffsetUndetectable):
+        reporter.detect_broker_offset()
+
+
+def test_pinned_override_wins_and_is_logged(reporter, monkeypatch):
+    """Shyam's stopgap must always work, with no detection at all."""
+    monkeypatch.setenv("BB_BROKER_UTC_OFFSET", "3")
+    _ticks(reporter, {})            # terminal silent; pin still applies
+    assert reporter.detect_broker_offset() == 3 * 3600
+
+
+def test_refusal_exits_with_instructions_never_zero(reporter):
+    """The old fallback was 'Assuming 0' — a guess that stamps every bar
+    hours wrong. Now it stops and says how to fix it."""
+    _ticks(reporter, {})
+    with pytest.raises(SystemExit) as exc:
+        reporter.resolve_broker_offset()
+    msg = str(exc.value)
+    assert "REFUSING TO RUN" in msg and "BB_BROKER_UTC_OFFSET" in msg
+    assert "corrupts" in msg
+
+
+def test_reporter_never_assumes_zero_offset_anywhere():
+    """Structural: no code path may fall back to a zero offset."""
+    src = REPORTER_PATH.read_text()
+    assert "Assuming 0" not in src
+    assert "return 0" not in src.split("def detect_broker_offset")[1].split("def ")[0]

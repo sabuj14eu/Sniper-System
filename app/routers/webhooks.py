@@ -7,6 +7,7 @@ Nothing received here is ever forwarded to an executor."""
 from __future__ import annotations
 
 import hmac
+import logging
 
 from fastapi import APIRouter, Depends, Header, HTTPException, Request
 from sqlalchemy.orm import Session
@@ -116,6 +117,7 @@ from app.models.user import utcnow
 from app.services.market_time import TF_SECONDS
 from app.services.notify import format_signal_message, notify_user
 
+log = logging.getLogger(__name__)
 router = APIRouter(prefix="/webhooks", tags=["webhooks"])
 
 
@@ -457,13 +459,31 @@ def repair_signal_statuses(db: Session) -> int:
     return fixed
 
 
-def upsert_candles(db: Session, symbol: str, tf: str, rows: list[dict], source: str = "") -> int:
-    """Idempotent candle upsert; returns rows written. `source` records data
-    provenance (broker/account) — feeds are never silently merged."""
+def upsert_candles(db: Session, symbol: str, tf: str, rows: list[dict],
+                   source: str = "") -> int:
+    """Back-compatible wrapper: returns only the stored count."""
+    return upsert_candles_report(db, symbol, tf, rows, source)["stored"]
+
+
+def upsert_candles_report(db: Session, symbol: str, tf: str, rows: list[dict],
+                          source: str = "") -> dict:
+    """Idempotent candle upsert. Returns a REPORT, not just a count.
+
+    v4.41 (the 2026-08-20 offset incident): every rejection below used to
+    be a bare `continue`. The agent logged "1200 candles pushed" from what
+    it SENT, the platform stored fewer, and nobody could see the gap — so
+    a reporter with a one-hour clock error looked exactly like a healthy
+    one. Rejections are now COUNTED, returned to the caller, and logged
+    server-side. A future-dated batch is a clock bug at the agent and is
+    the loudest of the three, because it is the signature of precisely
+    the failure that put a shifted parallel series in this table.
+    """
     from datetime import datetime as _dt, timezone as _tz
 
     symbol = canonical_symbol(symbol)
     stored = 0
+    rejected_future = rejected_forming = rejected_bad = 0
+    first_future_ts = None
     # Integrity guard: a candle stamped in the future is a timezone bug at
     # the source (MT5 sends broker-server time). Refuse it — bad clocks must
     # be fixed at the agent (BB_BROKER_UTC_OFFSET), never stored.
@@ -485,11 +505,16 @@ def upsert_candles(db: Session, symbol: str, tf: str, rows: list[dict], source: 
                     ts = ts.replace(tzinfo=_tz.utc)
             o, h, l, cl = (float(c[k]) for k in ("o", "h", "l", "c"))
         except (KeyError, TypeError, ValueError):
+            rejected_bad += 1
             continue
         if ts > max_ts:
-            continue  # future-dated -> rejected
+            rejected_future += 1        # clock bug at the agent
+            if first_future_ts is None:
+                first_future_ts = ts
+            continue
         if tf_sec and ts + __import__("datetime").timedelta(seconds=tf_sec) > now:
-            continue  # still forming -> rejected (closed candles only)
+            rejected_forming += 1       # still forming -> closed bars only
+            continue
         row = db.query(Candle).filter_by(symbol=symbol, tf=tf, ts=ts).first()
         if row is None:
             row = Candle(symbol=symbol, tf=tf, ts=ts, open=o, high=h, low=l, close=cl)
@@ -501,7 +526,19 @@ def upsert_candles(db: Session, symbol: str, tf: str, rows: list[dict], source: 
         if source:
             row.source = source
         stored += 1
-    return stored
+
+    if rejected_future:
+        # LOUD on purpose: this is the shifted-clock signature.
+        log.warning(
+            "candle ingest %s %s: REJECTED %s future-dated bar(s) (first at "
+            "%s, now %s) — the agent's broker-time offset is wrong. Pin "
+            "BB_BROKER_UTC_OFFSET on the reporter box; bars already stored "
+            "from a wrong offset need scripts/audit_candle_offsets.py.",
+            symbol, tf, rejected_future, first_future_ts, now)
+    return {"stored": stored, "rejected_future": rejected_future,
+            "rejected_forming": rejected_forming,
+            "rejected_malformed": rejected_bad,
+            "received": len(rows)}
 
 
 @router.post("/brain/candles")
@@ -515,9 +552,10 @@ async def brain_candles(request: Request, db: Session = Depends(get_db),
     candles = payload.get("candles", [])
     if not symbol or not tf or not isinstance(candles, list):
         raise HTTPException(422, "symbol, tf, candles[] required")
-    stored = upsert_candles(db, symbol, tf, candles, source=str(payload.get("source", "brain"))[:64])
+    rep = upsert_candles_report(db, symbol, tf, candles,
+                                source=str(payload.get("source", "brain"))[:64])
     db.commit()
-    return {"ok": True, "stored": stored}
+    return {"ok": True, **rep}
 
 
 @router.post("/brain/bias")

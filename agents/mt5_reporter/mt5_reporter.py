@@ -56,8 +56,15 @@ MT5_TERMINAL_PATH = os.environ.get("BB_MT5_PATH", "")  # optional terminal64.exe
 # (comma-separated MT5 names, e.g. "XAUUSD,XAGUSD,NAS100") so the platform's
 # charts and future backtester run on genuine terminal data.
 PUSH_CANDLES = os.environ.get("BB_PUSH_CANDLES", "0") == "1"
+# v1.4.0: 20s was not enough for 450-candle batches under backfill load —
+# several batches per symbol timed out. Not data loss (the upsert is
+# idempotent, a re-run fills them) but it turned one clean backfill into
+# several passes. One retry, because a timed-out POST may well have
+# succeeded server-side and re-sending the same bars is harmless.
+POST_TIMEOUT = int(os.environ.get("BB_POST_TIMEOUT", "60"))
+POST_RETRIES = int(os.environ.get("BB_POST_RETRIES", "1"))
 CANDLE_SYMBOLS = [s.strip() for s in os.environ.get("BB_CANDLE_SYMBOLS", "").split(",") if s.strip()]
-REPORTER_VERSION = "1.3.0"
+REPORTER_VERSION = "1.4.0"
 # ---------------------------------------------------------------------------
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
@@ -73,38 +80,166 @@ session_http.headers["Authorization"] = f"Bearer {API_KEY}"
 BROKER_OFFSET_S = 0
 
 
+# Symbols that trade 24/7. Their ticks are the only ones that can be
+# trusted to be FRESH at 3am on a Sunday or during the metals rollover
+# break — which is exactly when offset detection gets asked the question.
+ALWAYS_ON = ("BTCUSD", "ETHUSD", "LTCUSD", "XRPUSD", "SOLUSD")
+# A tick this far behind the newest tick on the box is STALE and is not
+# evidence of anything except its own market being closed.
+TICK_STALE_S = 120
+# How many independent symbols must agree before an offset is believed.
+MIN_AGREE = 2
+
+
+class OffsetUndetectable(RuntimeError):
+    """Raised instead of guessing. See detect_broker_offset."""
+
+
 def detect_broker_offset() -> int:
+    """Broker-server UTC offset, in seconds, or REFUSE.
+
+    THE 2026-08-20 INCIDENT, and why this function looks like this now.
+    The old version walked CANDLE_SYMBOLS in order, so XAUUSD was asked
+    first, and it accepted any tick whose delta from now was close to a
+    whole number of hours. During the 21:00-22:00 metals rollover break
+    gold's last tick was an hour old. One hour of staleness is
+    indistinguishable from one hour of offset IN A SINGLE TICK: the
+    function computed +2h, the truth was +3h, and every bar pushed for
+    the next 25 minutes was stamped an hour late. Because the unique key
+    is (symbol, tf, ts), those rows did not overwrite the correct ones —
+    they became a second parallel series, and on the fine timeframes
+    they silently overwrote real bars with other bars' prices.
+
+    Three rules now, each aimed at that failure:
+    1. ASK THE 24/7 MARKETS FIRST. Crypto ticks when metals do not.
+    2. STALENESS IS MEASURED, NOT ASSUMED. One tick cannot separate
+       offset from age — but several can. Any symbol whose last tick
+       trails the newest tick on the box by more than TICK_STALE_S is
+       excluded as stale, and said so in the log.
+    3. CONSENSUS OR NOTHING. At least MIN_AGREE fresh symbols must agree
+       on the same whole-hour offset, and at least one must be a 24/7
+       market. Otherwise this RAISES. Refusing to run beats poisoning
+       the database: a wrong offset is not a degraded backfill, it is a
+       corrupted one, and it took a purge tool to find.
+    """
     override = os.environ.get("BB_BROKER_UTC_OFFSET", "")
     if override != "":
-        return int(float(override)) * 3600
-    now = time.time()
-    for sym in (CANDLE_SYMBOLS or []) + ["BTCUSD", "ETHUSD"]:
+        offset = int(float(override)) * 3600
+        log.info("broker UTC offset PINNED by BB_BROKER_UTC_OFFSET: %+dh",
+                 offset // 3600)
+        return offset
+
+    # 24/7 markets first, then whatever else is configured.
+    candidates, seen = [], set()
+    for sym in list(ALWAYS_ON) + list(CANDLE_SYMBOLS or []):
+        if sym not in seen:
+            seen.add(sym)
+            candidates.append(sym)
+
+    ticks = {}
+    for sym in candidates:
         tick = mt5.symbol_info_tick(sym)
-        if not tick or not getattr(tick, "time", 0):
+        if tick and getattr(tick, "time", 0):
+            ticks[sym] = int(tick.time)
+    if not ticks:
+        raise OffsetUndetectable(
+            "no symbol returned a tick, so the broker clock cannot be read")
+
+    newest = max(ticks.values())
+    fresh, stale = {}, {}
+    for sym, t in ticks.items():
+        (fresh if newest - t <= TICK_STALE_S else stale)[sym] = t
+    for sym, t in sorted(stale.items()):
+        log.warning("offset detect: %s tick is %ds behind the newest tick "
+                    "on this box — STALE, excluded (this is the trap that "
+                    "produced a one-hour error on 2026-08-20)",
+                    sym, newest - t)
+
+    now = time.time()
+    votes = {}
+    for sym, t in fresh.items():
+        delta_h = (t - now) / 3600
+        if not (-1.0 <= delta_h <= 14.0):
+            log.warning("offset detect: %s implies %+.2fh — outside any real "
+                        "broker offset, ignored", sym, delta_h)
             continue
-        delta_h = (tick.time - now) / 3600
-        # A fresh tick sits within minutes of now, offset by a whole-ish hour.
-        if -0.25 <= delta_h <= 13 and abs(delta_h - round(delta_h)) < 0.25:
-            offset = round(delta_h)
-            log.info("broker UTC offset detected: %+dh (via %s)", offset, sym)
-            return offset * 3600
-    log.warning("broker UTC offset auto-detect failed (market closed?) — "
-                "set BB_BROKER_UTC_OFFSET=<hours>. Assuming 0.")
-    return 0
+        if abs(delta_h - round(delta_h)) > 0.25:
+            log.warning("offset detect: %s implies %+.2fh — not a whole hour, "
+                        "ignored", sym, delta_h)
+            continue
+        votes.setdefault(int(round(delta_h)), []).append(sym)
+
+    if not votes:
+        raise OffsetUndetectable(
+            "no fresh symbol produced a whole-hour offset "
+            f"(checked {len(ticks)}, {len(stale)} stale)")
+    best = max(votes, key=lambda k: len(votes[k]))
+    backers = votes[best]
+    if len(votes) > 1:
+        raise OffsetUndetectable(
+            "symbols DISAGREE about the broker offset: "
+            + "; ".join(f"{off:+d}h from {','.join(syms)}"
+                        for off, syms in sorted(votes.items()))
+            + " — refusing to pick one")
+    if len(backers) < MIN_AGREE:
+        raise OffsetUndetectable(
+            f"only {len(backers)} symbol ({backers[0]}) offered an offset; "
+            f"{MIN_AGREE} must agree before it is believed")
+    if not any(s in ALWAYS_ON for s in backers):
+        raise OffsetUndetectable(
+            f"offset {best:+d}h is backed only by markets that can close "
+            f"({','.join(backers)}); at least one 24/7 symbol must agree")
+    log.info("broker UTC offset detected: %+dh (agreed by %s)",
+             best, ", ".join(sorted(backers)))
+    return best * 3600
 
 
-def post(path: str, payload: dict) -> tuple[bool, float]:
-    start = time.monotonic()
+def resolve_broker_offset() -> int:
+    """detect_broker_offset, but turning a refusal into an actionable
+    exit instead of a traceback. Every caller stops here rather than
+    running with a guessed clock."""
     try:
-        resp = session_http.post(PLATFORM_URL + path, json=payload, timeout=20)
-        latency = (time.monotonic() - start) * 1000
-        if resp.status_code >= 300:
-            log.warning("%s -> %s %s", path, resp.status_code, resp.text[:200])
-            return False, latency
-        return True, latency
-    except requests.RequestException as exc:
-        log.warning("%s failed: %s", path, exc)
-        return False, (time.monotonic() - start) * 1000
+        return detect_broker_offset()
+    except OffsetUndetectable as exc:
+        raise SystemExit(
+            f"REFUSING TO RUN: {exc}.\n"
+            f"A wrong broker offset does not degrade the data, it corrupts "
+            f"it — bars get stamped on the wrong hour and, because the key "
+            f"is (symbol, tf, ts), they do not overwrite the correct rows.\n"
+            f"Fix: read the offset off the terminal (Market Watch clock vs "
+            f"your UTC clock) and pin it, e.g.  set BB_BROKER_UTC_OFFSET=3  "
+            f"then re-run.") from exc
+
+
+def post(path: str, payload: dict) -> tuple[bool, float, dict]:
+    """Returns (ok, latency_ms, body). The BODY matters: since platform
+    v4.41 the candle endpoint reports how many bars it actually stored
+    and how many it rejected, and the caller compares that against what
+    it sent. 'Pushed' used to mean 'handed to requests'."""
+    start = time.monotonic()
+    for attempt in range(POST_RETRIES + 1):
+        try:
+            resp = session_http.post(PLATFORM_URL + path, json=payload,
+                                     timeout=POST_TIMEOUT)
+            latency = (time.monotonic() - start) * 1000
+            if resp.status_code >= 300:
+                log.warning("%s -> %s %s", path, resp.status_code,
+                            resp.text[:200])
+                return False, latency, {}
+            try:
+                body = resp.json()
+            except ValueError:
+                body = {}
+            return True, latency, body if isinstance(body, dict) else {}
+        except requests.RequestException as exc:
+            if attempt < POST_RETRIES:
+                log.warning("%s failed (%s) — retry %s/%s",
+                            path, exc, attempt + 1, POST_RETRIES)
+                time.sleep(2 * (attempt + 1))
+                continue
+            log.warning("%s failed after %s attempt(s): %s",
+                        path, POST_RETRIES + 1, exc)
+            return False, (time.monotonic() - start) * 1000, {}
 
 
 def trading_session(ts: datetime) -> str:
@@ -128,7 +263,7 @@ def report_account(login: str) -> bool:
     info = mt5.account_info()
     if info is None:
         return False
-    ok, _ = post("/api/v1/heartbeat/account", {
+    ok, _, _body = post("/api/v1/heartbeat/account", {
         "account_login": login,
         "balance": info.balance,
         "equity": info.equity,
@@ -286,14 +421,35 @@ def _push_rates(symbol: str, tf_name: str, tf_const, count: int, start_pos: int 
          "v": float(r["tick_volume"]), "spread": float(r["spread"])}
         for r in rates
     ]
-    sent = 0
+    sent = stored = 0
+    rejected = {"future": 0, "forming": 0, "malformed": 0}
     for i in range(0, len(candles), 450):  # server caps 500/request
-        ok, _ = post("/api/v1/heartbeat/candles",
-                     {"symbol": symbol, "tf": tf_name, "candles": candles[i:i + 450],
-                      "source": source})
-        if ok:
-            sent += len(candles[i:i + 450])
-    return sent
+        batch = candles[i:i + 450]
+        ok, _, body = post("/api/v1/heartbeat/candles",
+                           {"symbol": symbol, "tf": tf_name,
+                            "candles": batch, "source": source})
+        if not ok:
+            continue
+        sent += len(batch)
+        stored += int(body.get("stored", len(batch)))
+        rejected["future"] += int(body.get("rejected_future", 0))
+        rejected["forming"] += int(body.get("rejected_forming", 0))
+        rejected["malformed"] += int(body.get("rejected_malformed", 0))
+    # v1.4.0: "pushed" must mean "stored". A silent gap between the two is
+    # how a one-hour clock error looked healthy in this very log file.
+    if stored != sent:
+        log.warning("PUSH %s %s: sent %s bars but the platform stored %s "
+                    "(rejected: %s future-dated, %s still forming, %s "
+                    "malformed)", symbol, tf_name, sent, stored,
+                    rejected["future"], rejected["forming"],
+                    rejected["malformed"])
+    if rejected["future"]:
+        log.error("PUSH %s %s: %s FUTURE-DATED bars rejected — this box's "
+                  "broker-time offset is WRONG. Stop, pin "
+                  "BB_BROKER_UTC_OFFSET, and audit what was already "
+                  "stored (scripts/audit_candle_offsets.py on the "
+                  "platform).", symbol, tf_name, rejected["future"])
+    return stored
 
 
 def report_candles(source: str = "") -> None:
@@ -319,7 +475,7 @@ def backfill(bars: int) -> None:
     if not mt5.initialize(**kwargs):
         raise SystemExit(f"MT5 initialize failed: {mt5.last_error()}")
     global BROKER_OFFSET_S
-    BROKER_OFFSET_S = detect_broker_offset()
+    BROKER_OFFSET_S = resolve_broker_offset()
     login = str(mt5.account_info().login)
     source = f"mt5:{login}"
     symbols = CANDLE_SYMBOLS or [s.name for s in (mt5.symbols_get() or []) if s.visible][:10]
@@ -348,7 +504,7 @@ def main() -> None:
     if not mt5.initialize(**kwargs):
         raise SystemExit(f"MT5 initialize failed: {mt5.last_error()} — is the terminal running?")
     global BROKER_OFFSET_S
-    BROKER_OFFSET_S = detect_broker_offset()
+    BROKER_OFFSET_S = resolve_broker_offset()
     login = str(mt5.account_info().login)
     source = f"mt5:{login}"
     log.info("attached to MT5 account %s; reporting to %s every %ss", login, PLATFORM_URL, INTERVAL)

@@ -1,0 +1,231 @@
+"""v4.41 Candle timestamp audit — the 2026-08-20 offset incident.
+
+A purge tool is only as safe as its refusals, so these tests weight
+false POSITIVES as heavily as misses:
+- it finds a planted one-hour-shifted series on 4h/1d (decisive);
+- it finds identical-OHLC twins one hour apart;
+- it does NOT accuse a clean series;
+- it does NOT call 1h/15m/1m off-grid rows proof, because a one-hour
+  shift lands back on those grids;
+- with no decisive evidence it returns direction UNKNOWN and purges NO
+  twins — refusing to guess which copy is the bad one;
+- purge deletes exactly the flagged ids and leaves the correct bars.
+"""
+from datetime import datetime, timezone
+
+from app.models.trading import Candle
+
+# A Friday well in the past, and a broker grid that is NOT UTC-aligned
+# (offset +3h, so the 4h grid sits on 01:00/05:00/... UTC) — the audit
+# must learn the grid from the data, never assume midnight.
+BASE = int(datetime(2026, 6, 5, 1, 0, tzinfo=timezone.utc).timestamp())
+HOUR = 3600
+
+
+def _at(epoch: int) -> datetime:
+    return datetime.fromtimestamp(epoch, tz=timezone.utc)
+
+
+def _add(db, symbol, tf, epoch, price, vol=100.0):
+    row = Candle(symbol=symbol, tf=tf, ts=_at(epoch), open=price,
+                 high=price + 1, low=price - 1, close=price + 0.5,
+                 volume=vol, source="test")
+    db.add(row)
+    return row
+
+
+def _series(db, symbol, tf, step, n=40, start=BASE):
+    """A clean series on a consistent, non-midnight grid."""
+    rows = [_add(db, symbol, tf, start + i * step, 4000.0 + i) for i in range(n)]
+    db.commit()
+    return rows
+
+
+def test_offgrid_shift_is_found_on_4h(client):
+    """The decisive case: a one-hour shift cannot land on a 4h boundary."""
+    from app.database import SessionLocal
+    from app.services.candle_audit import grid_check
+
+    db = SessionLocal()
+    try:
+        clean = _series(db, "AUD4H", "4h", 4 * HOUR, n=40)
+        # The corrupt run re-pushed the last 5 bars stamped one hour late.
+        bad = [_add(db, "AUD4H", "4h", int(r.ts.timestamp()) + HOUR,
+                    r.open) for r in clean[-5:]]
+        db.commit()
+        bad_ids = {r.id for r in bad}
+        g = grid_check(db, "AUD4H", "4h")
+    finally:
+        db.close()
+    assert g["state"] == "OFFGRID_FOUND" and g["decisive"] is True
+    assert {r["id"] for r in g["offgrid"]} == bad_ids
+    assert all(r["residue_delta_s"] == HOUR for r in g["offgrid"])
+
+
+def test_clean_series_is_not_accused(client):
+    from app.database import SessionLocal
+    from app.services.candle_audit import audit, grid_check
+
+    db = SessionLocal()
+    try:
+        _series(db, "AUDCLEAN", "4h", 4 * HOUR, n=40)
+        g = grid_check(db, "AUDCLEAN", "4h")
+        rep = audit(db, ["AUDCLEAN"], ["4h"])
+    finally:
+        db.close()
+    assert g["state"] == "CLEAN" and g["offgrid"] == []
+    assert rep["verdict"] == "NO PROVABLE CORRUPTION"
+    assert rep["provable_ids"] == []
+
+
+def test_one_hour_shift_on_1h_is_never_called_clean(client):
+    """A shift that lands back on the grid is invisible to this test, so
+    the audit must NOT report 'clean' — it reports not-decidable and
+    names re-backfill as the only certainty."""
+    from app.database import SessionLocal
+    from app.services.candle_audit import grid_check
+
+    db = SessionLocal()
+    try:
+        _series(db, "AUD1H", "1h", HOUR, n=40)
+        g = grid_check(db, "AUD1H", "1h")
+    finally:
+        db.close()
+    assert g["decisive"] is False
+    assert g["state"] == "NOT_DECIDABLE"
+    assert "OVERWRITES" in g["note"] and "re-backfill" in g["note"]
+
+
+def test_silent_overwrite_leaves_no_trace_and_is_admitted(client):
+    """THE WORST CASE, documented in a test so nobody re-discovers it in
+    production: on a contiguous 1h series the shifted bar lands on a
+    real timestamp and overwrites its prices. Row count unchanged, no
+    duplicate, nothing off-grid — the audit must find nothing AND must
+    not call the series clean."""
+    from app.database import SessionLocal
+    from app.services.candle_audit import audit
+
+    db = SessionLocal()
+    try:
+        clean = _series(db, "AUDOVER", "1h", HOUR, n=40)
+        before = len(clean)
+        # Bar 10's prices, written onto bar 11's timestamp — exactly what
+        # the upsert did with a one-hour-late stamp.
+        victim = db.query(Candle).filter(
+            Candle.symbol == "AUDOVER",
+            Candle.ts == _at(int(clean[10].ts.timestamp()) + HOUR)).one()
+        victim.open, victim.high = clean[10].open, clean[10].high
+        victim.low, victim.close = clean[10].low, clean[10].close
+        db.commit()
+        after = db.query(Candle).filter(Candle.symbol == "AUDOVER").count()
+        rep = audit(db, ["AUDOVER"], ["1h"])
+    finally:
+        db.close()
+    assert after == before, "an overwrite changes no row count — that is why it hides"
+    assert rep["provable_ids"] == []
+    assert all(g["state"] == "NOT_DECIDABLE" for g in rep["grids"])
+
+
+def test_twins_found_and_direction_measured_then_later_copy_purged(client):
+    """End to end on the real shape of the incident: 4h gives decisive
+    direction, and the twins on every timeframe are purged on the side
+    that evidence — not assumption — identifies."""
+    from app.database import SessionLocal
+    from app.services.candle_audit import audit, purge_ids
+
+    db = SessionLocal()
+    try:
+        clean4 = _series(db, "AUDMIX", "4h", 4 * HOUR, n=40)
+        bad4 = [_add(db, "AUDMIX", "4h", int(r.ts.timestamp()) + HOUR, r.open)
+                for r in clean4[-3:]]
+        # A 1h series WITH GAPS (a weekend, or where the good run's
+        # coverage ended) — the only place a 1h twin can exist, because
+        # on a contiguous series the shifted copy overwrites instead.
+        clean1 = [_add(db, "AUDMIX", "1h", BASE + i * HOUR, 4000.0 + i)
+                  for i in range(40) if i % 5 != 4]
+        db.commit()
+        bad1 = []
+        for r in [c for c in clean1 if (int(c.ts.timestamp()) - BASE)
+                  // HOUR % 5 == 3]:
+            dup = Candle(symbol="AUDMIX", tf="1h",
+                         ts=_at(int(r.ts.timestamp()) + HOUR),
+                         open=r.open, high=r.high, low=r.low, close=r.close,
+                         volume=r.volume, source="test")
+            db.add(dup)
+            bad1.append(dup)
+        db.commit()
+        assert bad1, "the gapped series must leave slots for twins"
+        bad_ids = {r.id for r in bad4} | {r.id for r in bad1}
+        good_ids = {r.id for r in clean4} | {r.id for r in clean1}
+
+        rep = audit(db, ["AUDMIX"], ["4h", "1h"])
+        assert rep["direction"]["direction"] == "LATE"
+        assert rep["verdict"] == "CORRUPTION FOUND"
+        # Every planted bad row is flagged; no good row is.
+        assert bad_ids <= set(rep["provable_ids"])
+        assert not (good_ids & set(rep["provable_ids"]))
+
+        deleted = purge_ids(db, rep["provable_ids"])
+        assert deleted == len(rep["provable_ids"])
+        after = audit(db, ["AUDMIX"], ["4h", "1h"])
+        assert after["verdict"] == "NO PROVABLE CORRUPTION"
+        # And the correct series survived intact.
+        left = {r.id for r in db.query(Candle).filter(
+            Candle.symbol == "AUDMIX").all()}
+        assert good_ids <= left and not (bad_ids & left)
+    finally:
+        db.close()
+
+
+def test_twins_are_never_purged_without_measured_direction(client):
+    """THE SAFETY TEST. Twins alone do not say which copy is wrong. With
+    no decisive off-grid evidence the audit must return UNKNOWN and
+    flag NOTHING — deleting the wrong half would destroy real data."""
+    from app.database import SessionLocal
+    from app.services.candle_audit import audit
+
+    db = SessionLocal()
+    try:
+        clean = [_add(db, "AUDNODIR", "1h", BASE + i * HOUR, 4000.0 + i)
+                 for i in range(40) if i % 5 != 4]
+        db.commit()
+        for r in [c for c in clean if (int(c.ts.timestamp()) - BASE)
+                  // HOUR % 5 == 3]:
+            db.add(Candle(symbol="AUDNODIR", tf="1h",
+                          ts=_at(int(r.ts.timestamp()) + HOUR),
+                          open=r.open, high=r.high, low=r.low,
+                          close=r.close, volume=r.volume, source="test"))
+        db.commit()
+        rep = audit(db, ["AUDNODIR"], ["1h"])   # 1h only: no decisive tf
+    finally:
+        db.close()
+    assert any(t["pairs"] for t in rep["twins"]), "twins should be reported"
+    assert rep["direction"]["direction"] == "UNKNOWN"
+    assert rep["twin_ids"] == [] and rep["provable_ids"] == []
+    assert rep["verdict"] == "NO PROVABLE CORRUPTION"
+    assert "must not be purged by assumption" in rep["direction"]["note"]
+
+
+def test_thin_series_is_unknown_not_accused(client):
+    """Under the row floor a 'dominant' residue is a coin flip."""
+    from app.database import SessionLocal
+    from app.services.candle_audit import grid_check
+
+    db = SessionLocal()
+    try:
+        _series(db, "AUDTHIN", "1d", 86400, n=5)
+        g = grid_check(db, "AUDTHIN", "1d")
+    finally:
+        db.close()
+    assert g["state"] == "UNKNOWN" and g["offgrid"] == []
+    assert "too few to call a grid" in g["note"]
+
+
+def test_purge_ids_refuses_to_pick_its_own_victims():
+    """Structural: the only delete in the module takes explicit ids."""
+    from pathlib import Path
+
+    src = (Path(__file__).resolve().parents[1] / "app" / "services"
+           / "candle_audit.py").read_text()
+    assert src.count(".delete(") == 1, "exactly one delete path"
+    assert "def purge_ids(db: Session, ids: list[int])" in src

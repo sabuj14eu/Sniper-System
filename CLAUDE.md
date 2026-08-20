@@ -63,6 +63,27 @@ STALE DATA MUST NEVER BECOME A VALID POSITIVE SIGNAL.
   direction. Every displayed number needs: source → timestamp → freshness
   → authority → meaning → expiry.
 
+## A CLOCK NEEDS TWO WITNESSES (locked 2026-08-21, after the incident)
+Corollary of the Freshness Law, aimed at INGESTED time rather than
+displayed time. On 2026-08-20 the reporter read ONE tick — gold's,
+during the metals rollover break — and inferred the broker offset from
+it. **A single tick cannot separate "the clock is +3h" from "this
+quote is an hour old": both look identical.** It concluded +2h, and
+every bar pushed for 25 minutes was stamped an hour late.
+- **Timestamps are inferred from ≥2 fresh, independent witnesses, at
+  least one of which trades 24/7**, or not inferred at all. Staleness
+  is measured by comparing witnesses to each other, never assumed.
+- **A wrong clock is not degraded data, it is corrupted data.** Because
+  the candle key is (symbol, tf, ts), a shifted bar does NOT overwrite
+  the correct one — it creates a second parallel series, and on fine
+  timeframes it silently overwrites a different bar's prices instead.
+  So the agent REFUSES to run rather than guess (never "assuming 0").
+- **A push is not "delivered" until the receiver says what it stored.**
+  The reporter logged "5000 candles pushed" while the platform silently
+  dropped rows; both ends now report and compare counts.
+See `agents/mt5_reporter.detect_broker_offset`,
+`webhooks.upsert_candles_report`, `services/candle_audit`.
+
 ## EVIDENCE AUTHORITY (locked 2026-08-20, both sides agreed)
 A number is not a conclusion. Two rules, earned the day the first real
 finding appeared:

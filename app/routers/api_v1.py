@@ -204,9 +204,12 @@ class CandleBatch(BaseModel):
 
 @router.post("/heartbeat/candles")
 def candle_ingest(batch: CandleBatch, db: Session = Depends(get_db), user: User = Depends(api_user_write)):
-    from app.routers.webhooks import upsert_candles
+    from app.routers.webhooks import upsert_candles_report
 
-    stored = upsert_candles(db, batch.symbol, batch.tf, batch.candles[:500],
-                            source=batch.source[:64])
+    # v4.41: the reply carries the REJECTION COUNTS, not just "ok". The
+    # agent compares them against what it sent and warns — that gap is
+    # what hid a one-hour clock error behind clean-looking logs.
+    rep = upsert_candles_report(db, batch.symbol, batch.tf,
+                                batch.candles[:500], source=batch.source[:64])
     db.commit()
-    return {"ok": True, "stored": stored}
+    return {"ok": True, **rep}

@@ -1,5 +1,55 @@
 # Changelog
 
+## 4.41 — The one-hour clock: audit, purge, and the fix at the source
+
+2026-08-20 23:50 UTC, found by the bot box. The reporter's
+`detect_broker_offset` read a STALE gold tick during the metals
+rollover break and concluded +2h; the true offset was +3h, confirmed on
+the same box 25 minutes later. Everything pushed in that window —
+XAUUSD, XAGUSD, BTCUSD and part of ETHUSD — is stamped an hour late.
+
+Why it is worse than a bad number: the candle key is (symbol, tf, ts),
+so shifted rows did NOT collide with the correct ones. Dedupe, the
+thing that makes re-running a backfill safe, quietly built a SECOND
+PARALLEL SERIES. And on 1m/15m/1h, where an hour is a whole number of
+bars, the shifted row landed on a real bar's timestamp and OVERWROTE
+its prices in place — no duplicate, no row-count change, no trace.
+
+Three pieces shipped:
+
+1. **`services/candle_audit` + `scripts/audit_candle_offsets.py`** —
+   triage for what is already stored. It claims only what the data can
+   prove: OFF-GRID rows (a one-hour shift cannot land on a 4h or 1d
+   boundary, whatever the broker offset — decisive), and SHIFTED TWINS
+   (the same bar twice, identical OHLC and volume, an hour apart). The
+   direction of the error is MEASURED from the off-grid evidence, and
+   with no decisive evidence the audit returns UNKNOWN and purges
+   NOTHING rather than guessing which copy to delete. It never selects
+   its own victims: `purge_ids()` takes ids the report produced. For
+   1m/15m/1h the verdict is never "clean" — it is NOT_DECIDABLE, with
+   re-backfill named as the only certainty.
+2. **Reporter v1.4.0 — the actual fix.** 24/7 symbols are asked FIRST;
+   staleness is measured by comparing witnesses to each other (any tick
+   trailing the newest by >120s is excluded and logged); at least two
+   fresh symbols, one of them 24/7, must AGREE on the same whole hour.
+   Otherwise it REFUSES to run and says how to pin the offset — the old
+   "Assuming 0" fallback is gone, and a structural test forbids its
+   return. Also: POST timeout 20s → 60s with one retry (450-candle
+   batches were timing out under backfill load, turning one clean pass
+   into several).
+3. **Both ends now count.** `upsert_candles_report()` returns
+   stored/rejected_future/rejected_forming/rejected_malformed, both
+   candle routes return them, the platform logs a warning naming the
+   clock bug on any future-dated batch, and the reporter compares SENT
+   against STORED and logs the gap. "5000 candles pushed" used to mean
+   "handed to requests" — a reporter with a one-hour error produced a
+   log file that looked perfect.
+
+No migration. Tests: `tests/test_candle_audit.py` (8),
+`tests/test_reporter_offset.py` (9, including a regression test that
+replays the incident's exact ticks — the old algorithm returns +2h from
+gold, verified). Suite: 443 passing.
+
 ## 4.40 — Agent downloads: the file, its hash, honest plain-text 404s
 
 Browser downloads onto the Windows box cost three round-trips in one
