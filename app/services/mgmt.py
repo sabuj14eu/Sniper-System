@@ -75,7 +75,11 @@ POSITION_STATES = ("ENTRY", "IN_PROFIT", "BREAKEVEN", "TP1", "TRAIL", "TP2",
 
 NY_STATES = ("WAIT", "WATCH", "BREAKOUT_DEVELOPING", "BREAKOUT_CONFIRMED",
              "FAILED_BREAKOUT", "RETEST", "CONTINUATION", "REVERSAL",
-             "HIGH_NEWS_RISK", "NO_TRADE")
+             "HIGH_NEWS_RISK", "NO_TRADE",
+             # v4.33: a state for "I could not compute a state". An absent
+             # panel is indistinguishable from a broken one — so the block
+             # always renders, and when it cannot decide it SAYS WHY.
+             "FAULT")
 
 VALID_MIN = 30                    # two 15m closes; then EXPIRED, enforced
 NY_OPEN_H, NY_CLOSE_H = 13, 21    # mirrors market_time.SESSIONS
@@ -290,6 +294,24 @@ def assess_position(db: Session, trade: Trade, now: datetime | None = None) -> d
 # ----------------------------------------------------------------- NY column
 
 def ny_state(db: Session, symbol: str, now: datetime | None = None) -> dict:
+    """Never raises, never returns nothing. Any failure becomes a FAULT
+    state carrying its reason, because the page must be able to render
+    something in every case (v4.33 — "render the reason, never the
+    absence")."""
+    now = now or utcnow()
+    try:
+        return _ny_state(db, symbol, now)
+    except Exception as exc:                     # noqa: BLE001 - state, not crash
+        log.exception("NY state failed for %s", symbol)
+        return {"symbol": symbol, "rule": NY_RULESET, "evidence": EVIDENCE,
+                "created_at": now,
+                "valid_until": now + timedelta(minutes=VALID_MIN),
+                "range_high": None, "range_low": None, "state": "FAULT",
+                "detail": f"could not compute a NY state: "
+                          f"{type(exc).__name__}: {str(exc)[:160]}"}
+
+
+def _ny_state(db: Session, symbol: str, now: datetime | None = None) -> dict:
     """The NY column: one deterministic state for the New York session,
     from closed 15m bars. The pre-NY range is the London morning
     (PRE_RANGE_BARS closed 15m bars before 13:00 UTC); states follow the
@@ -311,18 +333,32 @@ def ny_state(db: Session, symbol: str, now: datetime | None = None) -> dict:
         return {**base, "state": "HIGH_NEWS_RISK",
                 "detail": f"high-impact event within 30 minutes: "
                           f"{ev[0].title}"}
+    if now.hour >= NY_CLOSE_H:
+        return {**base, "state": "NO_TRADE",
+                "detail": f"NY closed at {NY_CLOSE_H:02d}:00 UTC — next "
+                          f"session opens {NY_OPEN_H:02d}:00 UTC"}
     if now.hour < NY_OPEN_H:
+        mins = (NY_OPEN_H - now.hour) * 60 - now.minute
         return {**base, "state": "WAIT",
-                "detail": f"NY opens {NY_OPEN_H:02d}:00 UTC"}
+                "detail": f"NY opens {NY_OPEN_H:02d}:00 UTC — in "
+                          f"{mins // 60}h {mins % 60:02d}m"}
 
     open_dt = now.replace(hour=NY_OPEN_H, minute=0, second=0, microsecond=0)
     rows = _closed_15m(db, symbol, n=PRE_RANGE_BARS + 40)
     pre = [c for c in rows if aware(c.ts) < open_dt][-PRE_RANGE_BARS:]
     session = [c for c in rows if aware(c.ts) >= open_dt]
+    if not rows:
+        # The exact line the bot box asked for: name the missing input.
+        return {**base, "state": "FAULT",
+                "detail": f"no stored 15m candles for {symbol} in the NY "
+                          f"window — the range cannot be measured, so no "
+                          f"state is claimed"}
     if len(pre) < PRE_RANGE_BARS:
         return {**base, "state": "WATCH",
-                "detail": f"only {len(pre)} of {PRE_RANGE_BARS} pre-NY bars "
-                          f"stored — range not measurable yet"}
+                "detail": f"only {len(pre)} of {PRE_RANGE_BARS} pre-NY 15m "
+                          f"bars stored (newest "
+                          f"{aware(rows[-1].ts):%H:%M} UTC) — range not "
+                          f"measurable yet"}
     hi = max(c.high for c in pre)
     lo = min(c.low for c in pre)
     base.update(range_high=hi, range_low=lo)
@@ -441,5 +477,9 @@ def panel(db: Session, symbol: str, now: datetime | None = None) -> dict:
         positions.append(msg)
     ny = ny_state(db, symbol, now=now)
     ny["expired"] = aware(ny["valid_until"]) < now
-    return {"positions": positions, "ny": ny,
-            "journal_n": db.query(DeskMessage).filter_by(symbol=symbol).count()}
+    try:
+        journal_n = db.query(DeskMessage).filter_by(symbol=symbol).count()
+    except Exception:                            # noqa: BLE001
+        log.exception("desk_messages count failed (table missing?)")
+        journal_n = 0
+    return {"positions": positions, "ny": ny, "journal_n": journal_n}

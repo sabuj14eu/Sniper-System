@@ -7,6 +7,11 @@ from app.config import get_settings
 templates = Jinja2Templates(directory=str(Path(__file__).parent / "templates"))
 templates.env.globals["settings"] = get_settings()
 templates.env.globals["app_name"] = "Brother Bot"
+# v4.33: the running build, on every page. "Is it deployed?" should be a
+# glance, not an investigation.
+from app.version import VERSION as _VERSION  # noqa: E402
+
+templates.env.globals["app_version"] = _VERSION
 
 
 def fmt_money(value, currency: str = "$") -> str:

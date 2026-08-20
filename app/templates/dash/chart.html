@@ -29,7 +29,7 @@
       {% for t in timeframes %}
       <a href="/chart?symbol={{ symbol }}&tf={{ t }}"
          class="px-2.5 py-1.5 rounded-lg text-xs font-mono {{ 'bg-brand text-slate-950 font-bold' if t == tf else 'bg-slate-900 text-slate-400 hover:text-white border border-slate-800' }}">
-        {{ {'1':'1m','5':'5m','15':'15m','30':'30m','60':'1h','240':'4h','1440':'1D'}[t] }}</a>
+        {{ {'1':'1m','5':'5m','15':'15m','30':'30m','60':'1h','240':'4h','1440':'1D'}.get(t, t) }}</a>
       {% endfor %}
     </div>
     <button class="bg-slate-800 hover:bg-slate-700 text-slate-200 rounded-lg px-3 py-1.5 text-sm">Go</button>
@@ -57,7 +57,7 @@
     <div class="flex flex-wrap gap-x-6 gap-y-2 text-sm">
       {% for l in levels.lines %}
       <div class="flex items-center gap-2 {{ 'opacity-50' if levels.stale }}">
-        <span class="inline-block w-6 h-0" style="border-top:2px {{ 'dashed' if l.kind == 'tp' or levels.stale else 'solid' }} {{ '#64748b' if levels.stale else {'entry':'#38bdf8','sl':'#f43f5e','tp':'#a78bfa'}[l.kind] }}"></span>
+        <span class="inline-block w-6 h-0" style="border-top:2px {{ 'dashed' if l.kind == 'tp' or levels.stale else 'solid' }} {{ '#64748b' if levels.stale else {'entry':'#38bdf8','sl':'#f43f5e','tp':'#a78bfa'}.get(l.kind, '#94a3b8') }}"></span>
         <span class="text-slate-400">{{ l.label }}{{ ' (expired)' if levels.stale }}</span>
         <span class="font-mono {{ 'text-slate-500' if levels.stale else 'text-white' }}">{{ '%.*f'|format(decimals, l.value) }}</span>
       </div>
@@ -90,6 +90,15 @@
   </div>
 </div>
 
+{% endif %}{# ← end of the bridge-dependent section (v4.33).
+
+   The panel and NY column below are OUTSIDE it on purpose. They read
+   stored candles and broker positions — nothing from the bridge — but
+   they used to sit inside this branch, so an unconfigured feed silently
+   deleted the whole NY block from the page. An absent panel is
+   indistinguishable from a broken one. Render the reason, never the
+   absence. #}
+
 {# ══════════ 🧭 POSITION MANAGEMENT PANEL (v4.29, bot box envelope spec).
    Every action shown here came from mgmt._envelope, which REFUSES to
    build one without why + invalidation — so this template cannot render
@@ -113,7 +122,7 @@
         <span class="font-mono text-slate-400 text-xs">#{{ p.position.ticket }}</span>
         <span class="font-semibold {{ 'text-emerald-400' if p.position.side == 'BUY' else 'text-rose-400' }}">{{ p.position.side }}</span>
         <span class="text-[10px] px-1.5 py-0.5 rounded font-semibold
-          {{ {'V7':'bg-sky-950 text-sky-300','V18':'bg-indigo-950 text-indigo-300','ORPHAN':'bg-amber-950 text-amber-300'}[p.position.origin] }}"
+          {{ {'V7':'bg-sky-950 text-sky-300','V18':'bg-indigo-950 text-indigo-300','ORPHAN':'bg-amber-950 text-amber-300'}.get(p.position.origin, 'bg-slate-800 text-slate-300') }}"
           title="{{ 'manual trade — a broker position with no signal behind it; first-class, not an error' if p.position.origin == 'ORPHAN' }}">{{ p.position.origin }}{{ ' · manual' if p.position.origin == 'ORPHAN' }}</span>
         <span class="text-xs text-slate-500">state</span>
         <span class="text-sm font-bold text-white">{{ p.state }}</span>
@@ -125,7 +134,7 @@
 
       {% if p.action and not p.expired %}
       <div class="mt-2 flex items-start gap-3">
-        <div class="text-lg font-bold {{ {'EXIT_WARNING':'text-rose-400','EXIT':'text-rose-400','PROTECT':'text-amber-300','MOVE_SL':'text-amber-300','TRAIL':'text-amber-300','TP1':'text-violet-300','HOLD':'text-slate-200'}[p.action] }}">{{ p.action }}</div>
+        <div class="text-lg font-bold {{ {'EXIT_WARNING':'text-rose-400','EXIT':'text-rose-400','PROTECT':'text-amber-300','MOVE_SL':'text-amber-300','TRAIL':'text-amber-300','TP1':'text-violet-300','HOLD':'text-slate-200'}.get(p.action, 'text-slate-200') }}">{{ p.action }}</div>
         <div class="flex-1">
           <ul class="text-xs text-slate-300 space-y-0.5">
             {% for w in p.why %}<li>· {{ w }}</li>{% endfor %}
@@ -178,7 +187,7 @@
           'BREAKOUT_DEVELOPING':'text-sky-300','RETEST':'text-sky-300',
           'FAILED_BREAKOUT':'text-amber-400','REVERSAL':'text-amber-400',
           'HIGH_NEWS_RISK':'text-rose-400','NO_TRADE':'text-slate-500',
-          'WAIT':'text-slate-400','WATCH':'text-slate-200'}[ny.state] }}">
+          'WAIT':'text-slate-400','WATCH':'text-slate-200','FAULT':'text-rose-400'}.get(ny.state, 'text-slate-300') }}">
       {{ ny.state }}
       {% if ny.expired %}<span class="text-[10px] px-1.5 py-0.5 rounded bg-slate-800 text-slate-400 font-semibold align-middle">EXPIRED</span>{% endif %}
     </div>
@@ -383,5 +392,4 @@
   setInterval(load, 15000);
 })();
 </script>
-{% endif %}
 {% endblock %}

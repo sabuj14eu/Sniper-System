@@ -1,5 +1,51 @@
 # Changelog
 
+## 4.33 — Render the reason, never the absence (and print the running build)
+
+The NY block did not appear at 13:08 UTC with the session live, and its
+absence was explained away as a timing artifact. The bot box was right to
+call that out: **an absent panel is indistinguishable from a broken one**
+— the UI version of the wire bug fixed one release ago.
+
+**One definite cause found and fixed.** The whole panel — position
+management AND the NY column — sat inside the template's
+`{% if configured %}` branch (`{% endif %}` was the last line of the
+file). Neither block needs the bridge; they read stored candles and
+broker positions. So an unconfigured or unprovisioned feed silently
+deleted the entire NY column from the page. Now closed before the panel,
+which renders unconditionally.
+
+**Honest limit:** that path requires the bridge to be unconfigured, and
+the screenshot an hour earlier showed it configured. The other live
+candidate is simply that v4.29 was not yet deployed. Which is why:
+
+- **The running build is now printed on every page** (`v4.33`, top right
+  of the clock bar). "Which commit is deployed?" was the opening line of
+  this round-trip; it is now a glance. Bumped in the same commit as the
+  release it names — the container has no `.git`, so a runtime SHA would
+  be a lie.
+
+**And the general fix, which matters more than either cause:**
+- `ny_state` **can no longer raise or return nothing.** Any failure
+  becomes a `FAULT` state carrying its reason — *"could not compute a NY
+  state: RuntimeError: …"* — exactly like the feed reader printing the
+  keys it actually got.
+- **No 15m candles now says so by name**: *"no stored 15m candles for
+  GOLD in the NY window — the range cannot be measured, so no state is
+  claimed."* That is the thirty-second version of this round-trip.
+- **WAIT carries a countdown** (`NY opens 13:00 UTC — in 3h 40m`) and the
+  pre-NY range, so dormant is a state with information in it, not a
+  blank.
+- **After 21:00 UTC says NO_TRADE.** The old code fell through and
+  re-reported the finished session as though it were live — a stale
+  breakout sitting on the evening screen, which the Freshness Law
+  forbids.
+- **Every Jinja `[key]` lookup on the page became `.get(key, default)`.**
+  An unknown key in a `[]` lookup raises `UndefinedError` and takes the
+  WHOLE page down — one new state name would have blanked everything.
+393 tests passing (6 new). No migration.
+
+
 ## 4.32 — The feed was never empty. I was reading the wrong key.
 
 Two curls from Contabo ended it. The bridge answers:

@@ -19,6 +19,15 @@ it got when it recognises none of them. A field-name mismatch is
 indistinguishable from "no data" unless the code is written to tell them
 apart.
 
+**Its twin, earned the same week: RENDER THE REASON, NEVER THE ABSENCE.**
+The NY block vanished instead of failing, and a missing panel reads as
+"nothing to report" rather than "I broke". Any block that can fail must
+render in every state — dormant with a countdown, active, or FAULT with
+the reason — and must never be nested inside an unrelated condition. Two
+concrete rules that follow: a read model may not raise (catch and return
+a named fault state), and a Jinja `[key]` lookup is banned in favour of
+`.get(key, default)`, because one unknown key takes the whole page down.
+
 
 **PLAT-SEC-1 — rotate the shared secrets that have been through a chat
 window.** Two now: the **v7 webhook secret** (pasted weeks ago, never

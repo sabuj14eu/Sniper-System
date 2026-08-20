@@ -367,3 +367,124 @@ def test_the_panel_renders_action_with_why_and_both_invalidations(client, user_c
     db = SessionLocal()
     _clean(db, "MGPAGE")
     db.close()
+
+
+# ══════════════ v4.33 — RENDER THE REASON, NEVER THE ABSENCE ══════════════
+#
+# The NY block did not appear at 13:08 UTC with the session live, and its
+# absence was explained away as a timing artifact. It was not: the whole
+# panel sat inside the template's `{% if configured %}` branch, so an
+# unconfigured bridge silently deleted a block that needs nothing from the
+# bridge. An absent panel is indistinguishable from a broken one — the UI
+# version of the wire bug fixed in v4.32.
+
+def _no_bridge(db):
+    from app.models.platform import SystemSetting
+    from app.services import bridge_config as bc
+
+    for name in (bc.SETTING_URL, bc.SETTING_KEY, bc.SETTING_META):
+        db.query(SystemSetting).filter_by(key=name).delete()
+    db.commit()
+
+
+def test_the_ny_block_renders_even_with_no_bridge_configured(user_client, client):
+    """The bug itself. The NY column reads stored candles and nothing
+    else; it must not vanish because a feed address is missing."""
+    from app.database import SessionLocal
+
+    db = SessionLocal()
+    _no_bridge(db)
+    db.close()
+
+    page = user_client.get("/chart?symbol=GOLD&tf=15")
+    assert page.status_code == 200
+    assert "NOT CONFIGURED" in page.text          # the chart says so, fairly
+    # …and the panel + NY block are STILL on the page.
+    assert "New York — GOLD" in page.text
+    assert "Position management — GOLD" in page.text
+    assert "ny-v1" in page.text
+
+
+def test_the_ny_block_names_its_fault_instead_of_disappearing(user_client, client, monkeypatch):
+    """If the engine cannot build a state at all, the block still renders
+    and SAYS WHY — the same contract as the feed reader printing the keys
+    it actually received."""
+    from app.services import mgmt
+
+    def boom(db, symbol, now):
+        raise RuntimeError("candle table unreachable")
+
+    monkeypatch.setattr(mgmt, "_ny_state", boom)
+    page = user_client.get("/chart?symbol=GOLD&tf=15")
+    assert page.status_code == 200
+    assert "FAULT" in page.text
+    assert "could not compute a NY state" in page.text
+    assert "candle table unreachable" in page.text
+
+
+def test_no_15m_candles_says_so_by_name(client):
+    """The thirty-second version of this round-trip: the block names the
+    missing input instead of rendering an empty or absent panel."""
+    from app.database import SessionLocal
+    from app.services.mgmt import ny_state
+    from datetime import timedelta as td
+
+    db = SessionLocal()
+    _clean(db, "NYNONE")
+    now = utcnow().replace(hour=15, minute=5, second=0, microsecond=0)
+    while now.weekday() != 1:
+        now -= td(days=1)
+    st = ny_state(db, "NYNONE", now=now)
+    assert st["state"] == "FAULT"
+    assert "no stored 15m candles for NYNONE" in st["detail"]
+    db.close()
+
+
+def test_the_wait_state_carries_a_countdown(client):
+    """Dormant before the session is a STATE with information in it, not
+    a blank: how long until NY opens."""
+    from datetime import timedelta as td
+
+    from app.database import SessionLocal
+    from app.services.mgmt import ny_state
+
+    db = SessionLocal()
+    _clean(db, "NYWAIT")
+    now = utcnow().replace(hour=9, minute=20, second=0, microsecond=0)
+    while now.weekday() != 1:
+        now -= td(days=1)
+    _mk_candles(db, "NYWAIT", now, n=20, first=100.0)
+    st = ny_state(db, "NYWAIT", now=now)
+    assert st["state"] == "WAIT" and "3h 40m" in st["detail"]
+    _clean(db, "NYWAIT")
+    db.close()
+
+
+def test_after_the_close_says_closed_not_a_stale_breakout(client):
+    """21:00–24:00 UTC used to fall through and re-report the finished
+    session as if it were live. FRESHNESS LAW: a closed session is a
+    state of its own."""
+    from datetime import timedelta as td
+
+    from app.database import SessionLocal
+    from app.services.mgmt import ny_state
+
+    db = SessionLocal()
+    _clean(db, "NYSHUT")
+    now = utcnow().replace(hour=22, minute=30, second=0, microsecond=0)
+    while now.weekday() != 1:
+        now -= td(days=1)
+    _mk_candles(db, "NYSHUT", now, n=20, first=100.0)
+    st = ny_state(db, "NYSHUT", now=now)
+    assert st["state"] == "NO_TRADE" and "NY closed at 21:00 UTC" in st["detail"]
+    _clean(db, "NYSHUT")
+    db.close()
+
+
+def test_the_running_build_is_printed_on_every_page(user_client):
+    """"Which commit is deployed?" should be a glance, not a round-trip."""
+    from app.version import VERSION
+
+    page = user_client.get("/chart?symbol=GOLD&tf=15")
+    assert f"v{VERSION}" in page.text
+    assert f"v{VERSION}" in user_client.get("/desk").text
