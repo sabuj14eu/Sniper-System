@@ -90,7 +90,8 @@
         {% if pos.next_level and pos.next_level.value is not none %}
         <tr><td class="text-slate-500">Next level</td>
           <td class="font-mono text-slate-200 text-right">{{ pos.next_level.value | px(symbol) }}
-            <span class="text-[9px] text-slate-500">{{ pos.next_level.label }}</span></td></tr>
+            <span class="text-[9px] text-slate-500">{{ pos.next_level.label }}
+              · {{ 'V7_FACT' if pos.next_level.source == 'V7_FACT' else 'DESK' }}</span></td></tr>
         {% endif %}
       </table>
       {% if mgmt.positions | length > 1 %}

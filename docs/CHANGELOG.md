@@ -1,5 +1,44 @@
 # Changelog
 
+## 4.36 — A passed limit is not a far one (the desk contradicted itself)
+
+Spotted on the live screen, on one card, at the same moment:
+
+```
+FAR · 4.32 ATR away · more than 3 ATR away — not a today setup
+TRIGGERED (position open)
+```
+
+Both true-sounding, mutually exclusive, printed inches apart. BUY LIMIT
+4472.83, price 4532.51, ATR 13.83.
+
+**Cause: `abs()` threw away the side.** For a limit the same magnitude
+means opposite things — 4 ATR *short of* the entry is "price may never
+reach it"; 4 ATR *beyond* it is "price already blew through, the limit
+filled or is stranded behind the market". "Not a today setup" is correct
+for the first and nonsense for the second.
+
+- `distance_note` now takes the order type and reports **PASSED** with
+  *"price has run 4.32 ATR BEYOND this entry — the limit is behind the
+  market, not ahead of it"*. Magnitude unchanged; the side is added.
+- Mirrored for SELL LIMIT, and side is ignored inside the AT ZONE band
+  where a tick either way means nothing.
+- The desk lane's `next_level` now carries its source (`V7_FACT` /
+  `DESK`) as `/chart` already did — provenance travels with the number
+  everywhere, or the rule is decorative.
+
+**And the check that stops this becoming a false alarm about the
+entry-distance evidence.** `LaneObservation.entry_dist_atr` is recorded
+when the candidate is CREATED, and every lane emits LIMIT orders only —
+so a limit's side is fixed by its direction and the buckets in
+`fill_rate_by_distance` pool one geometry, not two. **The evidence table
+is unaffected; that number stands.** A guard test now fails if a STOP
+order type is ever introduced, because at that moment the same distance
+would pool two different fill mechanisms and the bucketing would need the
+side as well.
+400 tests passing (2 new). No migration.
+
+
 ## 4.35 — NY lane as a visual peer, and the symbol picker /chart never had
 
 Two from the same review.

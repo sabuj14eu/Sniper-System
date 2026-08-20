@@ -58,16 +58,44 @@ NEAR_ATR = 1.0
 
 
 def distance_note(last: float | None, entry: float | None,
-                  atr_val: float | None) -> dict:
-    """How far price is from the entry, in ATR and percent. This is the
-    'nearest entry' answer: a limit 4 ATR away is not actionable today,
-    and saying so is more useful than printing the number alone."""
+                  atr_val: float | None, order_type: str = "") -> dict:
+    """How far price is from the entry, in ATR and percent — and, v4.36,
+    WHICH SIDE it is on.
+
+    Caught on the live desk: a BUY LIMIT at 4472.83 with price at 4532.51
+    rendered "FAR · 4.32 ATR away · more than 3 ATR away — not a today
+    setup" directly beside "TRIGGERED (position open)". Both statements
+    came from the same card and they contradict each other.
+
+    The cause is that `abs()` throws away the side. For a limit, the same
+    magnitude means opposite things: price 4 ATR SHORT of the entry has
+    not reached it and may never; price 4 ATR BEYOND it has already blown
+    through — the limit filled, or is now stranded behind the market.
+    "Not a today setup" is right for the first and nonsense for the
+    second.
+
+    NOTE for the evidence table: this is the LIVE display only.
+    `LaneObservation.entry_dist_atr` is measured at decision time, when a
+    limit's side is fixed by its direction, so `fill_rate_by_distance`
+    is unaffected by this and its buckets are not contaminated.
+    """
     if last is None or entry is None or not atr_val:
         return {"state": "UNKNOWN", "atr_away": None, "pct_away": None,
-                "note": "no price or ATR — distance unknown"}
+                "beyond": None, "note": "no price or ATR — distance unknown"}
     diff = abs(last - entry)
     a = round(diff / atr_val, 2)
     pct = round(diff / last * 100, 3) if last else None
+    ot = (order_type or "").upper()
+    # A limit sits on the far side of price by construction: BUY LIMIT
+    # below, SELL LIMIT above. Price on the OTHER side means it has been
+    # passed.
+    beyond = (("BUY" in ot and last > entry) or ("SELL" in ot and last < entry)) \
+        if "LIMIT" in ot else False
+    if beyond and a > AT_ZONE_ATR:
+        return {"state": "PASSED", "atr_away": a, "pct_away": pct,
+                "beyond": True,
+                "note": f"price has run {a} ATR BEYOND this entry — the "
+                        f"limit is behind the market, not ahead of it"}
     if a <= AT_ZONE_ATR:
         state, note = "AT ZONE", "price is sitting at the level right now"
     elif a <= NEAR_ATR:
@@ -76,7 +104,8 @@ def distance_note(last: float | None, entry: float | None,
         state, note = "APPROACHING", "1-3 ATR away — likely needs a pullback"
     else:
         state, note = "FAR", "more than 3 ATR away — not a today setup"
-    return {"state": state, "atr_away": a, "pct_away": pct, "note": note}
+    return {"state": state, "atr_away": a, "pct_away": pct,
+            "beyond": beyond, "note": note}
 
 
 def _rules(structure, r_high, r_low, atr_val, symbol):
@@ -153,7 +182,7 @@ def tf_candidate(db: Session, symbol: str, tf: str = SWING_TF,
             "why": f"{structure} pullback on {tf}: {order_type} at the "
                    f"{lookback}-bar structural level, SL {SL_ATR} ATR beyond "
                    f"it, TP at the opposite structural level",
-            "distance": distance_note(last, entry, atr_val)}
+            "distance": distance_note(last, entry, atr_val, order_type)}
 
 
 def setup_class_history(db: Session, structure: str, direction: str) -> dict:
@@ -358,12 +387,16 @@ def desk_view(db: Session, symbol: str, user_id: int | None = None) -> dict:
     levels = (ds["market"].get("levels") or {})
     last = ds["market"].get("last_close")
     if intraday.get("decision") in ("BUY", "SELL"):
-        intraday["distance"] = distance_note(last, intraday.get("entry"),
-                                             levels.get("atr"))
+        intraday["distance"] = distance_note(
+            last, intraday.get("entry"), levels.get("atr"),
+            order_type=intraday.get("order_type", ""))
     plan = ds["decision"]
     if plan.get("entry"):
-        plan = {**plan, "distance": distance_note(last, plan.get("entry"),
-                                                  levels.get("atr"))}
+        # The production plan is the card that showed "not a today setup"
+        # beside "TRIGGERED (position open)" — it needs the side most.
+        plan = {**plan, "distance": distance_note(
+            last, plan.get("entry"), levels.get("atr"),
+            order_type=plan.get("order_type", ""))}
     news = ds["news"]["risk"]
     bias = ds["market"].get("validated_bias")
 

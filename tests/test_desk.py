@@ -387,3 +387,61 @@ def test_the_shortlist_flags_a_plan_that_risks_more_than_it_targets(user_client)
     assert "p.rr1 < 1" in tpl                    # the condition, not a label
     assert "break even" in tpl                   # the arithmetic is explained
     assert user_client.get("/three-lane").status_code == 200
+
+
+def test_a_passed_limit_is_not_reported_as_far_away(client):
+    """v4.36, caught on the live desk: a BUY LIMIT at 4472.83 with price
+    at 4532.51 rendered
+
+        FAR · 4.32 ATR away · more than 3 ATR away — not a today setup
+
+    directly beside
+
+        TRIGGERED (position open)
+
+    Both from the same card, contradicting each other. `abs()` had thrown
+    away the SIDE, and for a limit the same magnitude means opposite
+    things: 4 ATR short of the entry is "may never reach it"; 4 ATR beyond
+    it is "already blown through".
+    """
+    from app.services.desk import distance_note
+
+    # The live case — price has run past a BUY LIMIT.
+    d = distance_note(4532.51, 4472.83, 13.8264, "BUY LIMIT")
+    assert d["state"] == "PASSED" and d["beyond"] is True
+    assert "BEYOND" in d["note"] and "not a today setup" not in d["note"]
+    assert d["atr_away"] == 4.32          # magnitude unchanged, side added
+
+    # The genuine far case — price has NOT reached the limit. Same
+    # magnitude, and here "not a today setup" is exactly right.
+    d = distance_note(4413.0, 4472.83, 13.8264, "BUY LIMIT")
+    assert d["state"] == "FAR" and d["beyond"] is False
+    assert "not a today setup" in d["note"]
+
+    # Mirror image for a SELL LIMIT: it sits ABOVE price, so price above
+    # it means passed, price below means not yet reached.
+    assert distance_note(4530.0, 4480.0, 13.8, "SELL LIMIT")["state"] == "FAR"
+    assert distance_note(4430.0, 4480.0, 13.8, "SELL LIMIT")["state"] == "PASSED"
+
+    # At the zone, side is irrelevant — a tick either way is still AT ZONE.
+    d = distance_note(4473.0, 4472.83, 13.8264, "BUY LIMIT")
+    assert d["state"] == "AT ZONE"
+
+
+def test_the_evidence_table_measures_distance_at_decision_time(client):
+    """The check that stops v4.36 from becoming a false alarm about the
+    entry-distance evidence. `LaneObservation.entry_dist_atr` is recorded
+    when the candidate is CREATED, where a limit's side is fixed by its
+    direction (all lanes emit LIMIT orders, never STOPs), so the buckets
+    in fill_rate_by_distance pool one geometry, not two."""
+    import re
+    from pathlib import Path
+
+    src = Path("app/services/autonomous.py").read_text()
+    assert re.search(r'order_type\s*=\s*"BUY LIMIT"', src)
+    assert re.search(r'order_type\s*=\s*"SELL LIMIT"', src)
+    assert 'order_type = "BUY STOP"' not in src, (
+        "a STOP order would put the entry on the OPPOSITE side of price "
+        "from a LIMIT at the same distance — entry_dist_atr would then "
+        "pool two different fill mechanisms in one bucket, and "
+        "fill_rate_by_distance would need the side too.")
