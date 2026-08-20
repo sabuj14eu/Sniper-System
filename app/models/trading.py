@@ -1050,3 +1050,65 @@ def _forbid_desk_message_edits(mapper, connection, target):
             "desk_messages is append-only: refusing to rewrite emitted "
             f"message fields {sorted(changed)} on row {target.id}. A newer "
             "judgement is a NEW row with `changed` naming what moved.")
+
+
+class Outlook(Base):
+    """🗺️ WEEKLY / MONTHLY OUTLOOK + SCENARIO MAP (v4.39 — Row 2 of the
+    measurement-layer spec, with both sides' sharpenings built in).
+
+    A human-authored thesis with MEASURABLE scenarios: a level, a side,
+    and what crossing it would MEAN. The platform renders it against
+    live price and says LOUDLY when it lapses. Two deliberate absences:
+
+    NO CONFIDENCE COLUMN EXISTS. "Confidence: High" is a probability
+    wearing an adjective, and if an AI writes the word the no-invented-
+    probabilities rule is bypassed by vocabulary. The ingest refuses the
+    key by name; what renders beside an outlook is COUNTED context —
+    timeframes agreeing, macro legs known/unknown — with the arithmetic
+    shown (the trend module's `context_counts`, wired in by the router).
+
+    NO UPDATE PATH EXISTS. Append-only under the same guard as
+    market_snapshots: a changed mind is a NEW row, and the old row stays
+    as what was believed at the time — that is what makes the outlooks
+    auditable against what actually happened (Phase 2 replay).
+
+    THE ENVELOPE IS MANDATORY: created_at, valid_until, source,
+    evidence. A weekly outlook written Monday must not read as current
+    on Friday — that is the stale NY breakout one horizon up, and the
+    most dangerous version, because a weekly view reads as slow-moving
+    and therefore still valid. EXPIRED renders loudly, never silently.
+
+    Scenario, not forecast: readings describe what a crossing would
+    mean. Nothing here predicts, decides, gates or executes.
+    """
+
+    __tablename__ = "outlooks"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    symbol: Mapped[str] = mapped_column(String(32), index=True)
+    horizon: Mapped[str] = mapped_column(String(8), index=True)  # weekly|monthly
+    thesis: Mapped[str] = mapped_column(Text, default="")
+    # [{"when": "above"|"below", "level": float, "reading": str}, ...]
+    scenarios: Mapped[list] = mapped_column(JSON, default=list)
+    source: Mapped[str] = mapped_column(String(48), default="")  # an author, never "AI"
+    rule: Mapped[str] = mapped_column(String(24), default="outlook-v1")
+    evidence: Mapped[str] = mapped_column(String(16), default="UNVALIDATED")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, index=True)
+    valid_until: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
+FROZEN_OUTLOOK_FIELDS = {
+    "symbol", "horizon", "thesis", "scenarios", "source", "rule",
+    "evidence", "valid_until",
+}
+
+
+@_sa_event.listens_for(Outlook, "before_update")
+def _forbid_outlook_edits(mapper, connection, target):
+    changed = [a.key for a in sa_inspect(target).attrs
+               if a.key in FROZEN_OUTLOOK_FIELDS and a.history.has_changes()]
+    if changed:
+        raise SnapshotImmutable(
+            "outlooks is append-only: refusing to rewrite fields "
+            f"{sorted(changed)} on row {target.id}. A changed mind is a "
+            "NEW outlook; the old one stays as what was believed then.")

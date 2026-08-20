@@ -150,6 +150,75 @@
     is a different number wearing the same label. The reporter backfill fills young feeds (DXY, US10Y, new pairs).</div>
 </div>
 
+{# ══ 🗺️ ROW 2 — WEEKLY / MONTHLY OUTLOOK + SCENARIO MAP (v4.39).
+
+   Human/bot-box AUTHORED, platform MEASURED. Three rules, visible in
+   the markup: (1) no confidence adjective exists anywhere — the grey
+   "counted context" line shows arithmetic instead; (2) EXPIRED is loud
+   and the lapsed outlook stays on screen saying so — a weekly view
+   written Monday must not read as current on Friday; (3) scenarios are
+   levels with meanings, marked active/inactive against the last CLOSED
+   price — never a forecast. Renders outside every data branch; absence
+   is a named state. ══ #}
+<div class="grid md:grid-cols-2 gap-4 mb-4">
+  {% for horizon in ('weekly', 'monthly') %}
+  {% set o = outlook.get(horizon, {}) %}
+  <div class="bg-slate-900 border {{ 'border-slate-800' if not o.get('expired') else 'border-rose-900/60' }} rounded-xl p-4">
+    <div class="flex flex-wrap items-center gap-2 mb-1">
+      <h3 class="font-semibold text-white">{{ '🗓️ Weekly outlook' if horizon == 'weekly' else '📅 Monthly outlook' }}</h3>
+      <span class="text-[10px] bg-amber-900/60 text-amber-300 rounded px-2 py-0.5">{{ o.get('evidence', 'UNVALIDATED') }}</span>
+      {% if o.get('expired') %}
+      <span class="text-xs font-bold bg-rose-950 text-rose-300 border border-rose-800 rounded px-2 py-0.5">EXPIRED</span>
+      {% endif %}
+    </div>
+    {% if outlook.get('fault') %}
+    <div class="text-[11px] text-rose-400">FAULT — {{ outlook.get('fault') }}</div>
+    {% elif not o.get('present') %}
+    <div class="text-[11px] text-slate-500">{{ o.get('note', 'no outlook') }} —
+      the bot box posts one to <span class="font-mono">/webhooks/brain/outlook</span>.</div>
+    {% else %}
+    <div class="text-[10px] text-slate-500 mb-2">
+      by <span class="text-slate-400">{{ o.get('source') }}</span>
+      · written {{ o.get('created_at').strftime('%d %b %H:%M') }} UTC ({{ o.get('age_h') }}h ago)
+      · valid until {{ o.get('valid_until').strftime('%d %b %H:%M') }} UTC
+      · <span class="font-mono">{{ o.get('rule') }}</span></div>
+    {% if o.get('expired') %}
+    <div class="text-[11px] text-rose-400 mb-2">{{ o.get('expired_note') }}</div>
+    {% endif %}
+    <div class="text-sm {{ 'text-slate-500' if o.get('expired') else 'text-slate-300' }} mb-2">{{ o.get('thesis') }}</div>
+    {% if o.get('scenarios') %}
+    <table class="data w-full text-xs">
+      {% for s in o.get('scenarios', []) %}
+      <tr class="{{ 'bg-slate-800/60' if s.get('active') and not o.get('expired') }}">
+        <td class="font-mono {{ 'text-white' if s.get('active') and not o.get('expired') else 'text-slate-500' }}">
+          {{ s.get('when') }} {{ s.get('level') | px(symbol) }}</td>
+        <td class="{{ 'text-slate-200' if s.get('active') and not o.get('expired') else 'text-slate-500' }}">
+          {{ s.get('reading') }}
+          {% if s.get('active') and not o.get('expired') %}<span class="text-[9px] text-slate-400">· now</span>{% endif %}
+          {% if s.get('active') is none %}<span class="text-[9px] text-slate-600">· unmeasured</span>{% endif %}</td>
+      </tr>
+      {% endfor %}
+    </table>
+    <div class="text-[10px] text-slate-600 mt-1">measured against {{ o.get('price_note') }}
+      {% if o.get('price') is not none %}(<span class="font-mono">{{ o.get('price') | px(symbol) }}</span>){% endif %}
+      — a scenario is what a level crossing would mean, never what will happen</div>
+    {% endif %}
+    {% endif %}
+    {# Counted context — the arithmetic that replaces "confidence".
+       No adjective is computed anywhere; the counts ARE the display. #}
+    {% if ctx_counts.get('fault') %}
+    <div class="text-[10px] text-rose-400/80 mt-2 border-t border-slate-800 pt-1">context counter FAULT — {{ ctx_counts.get('fault') }}</div>
+    {% else %}
+    <div class="text-[10px] text-slate-500 mt-2 border-t border-slate-800 pt-1 font-mono">
+      context (counted, not felt): {{ ctx_counts.get('tf_known', 0) }}/{{ ctx_counts.get('tf_total', 4) }} timeframes known{% if ctx_counts.get('tf_agree', 0) > 0 %},
+      {{ ctx_counts.get('tf_agree') }} agree {{ ctx_counts.get('tf_agree_dir') }}{% endif %}
+      · macro legs {{ ctx_counts.get('macro_known', 0) }}/{{ ctx_counts.get('macro_total', 2) }} known{% if ctx_counts.get('macro_known_legs') %}
+      ({{ ctx_counts.get('macro_known_legs') | join(', ') }}){% endif %}</div>
+    {% endif %}
+  </div>
+  {% endfor %}
+</div>
+
 {% if not v %}
 <div class="bg-slate-900 border border-dashed border-slate-700 rounded-xl p-6 text-sm text-slate-500">
   No candle data stored yet — the desk never invents levels.</div>

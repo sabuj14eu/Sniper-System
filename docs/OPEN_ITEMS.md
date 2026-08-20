@@ -37,6 +37,25 @@ own filled trades. See CLAUDE.md "EVIDENCE AUTHORITY".
   /execute routed through an analytics resolver. Read paths only).
 - ✅ **EMA200 + MTF trend context — PLATFORM, v4.38** (`trend_context`,
   trend-ctx-v1, /desk strip, context only, structurally un-gateable).
+- ✅ **Row 2: Weekly/Monthly Outlook + Scenario Map — PLATFORM, v4.39**
+  (`outlooks` table + `/webhooks/brain/outlook` + `outlook.board`).
+  Both approval sharpenings enforced structurally: no confidence
+  column exists and the ingest refuses `confidence`/`probability`/
+  `chance` BY NAME (counted context renders instead); every outlook
+  carries the envelope and EXPIRED renders loudly. Append-only.
+  Adopted the stricter validation bar as instructed: n≥20–30 AND a
+  validation split AND two populations AND out-of-sample before any
+  outlook-derived pattern is even a candidate for authority.
+- ⬜ **Item 11: macro transmission read model — PLATFORM, next organ.**
+  Event → T+1D/5D/20D legs (DXY, US10Y, asset) computed from stored
+  1d candles over the recorded `event_reactions`, each leg KNOWN or
+  UNKNOWN ("only 1 of 5 days elapsed" is a state, not a blank), so
+  sequences like "Aug 19 Treasury buyback doubling → yields ↓ →
+  DXY ↓ → gold/BTC ↑" become countable rows instead of a remembered
+  story. No schema change needed — read model over existing tables.
+  NOTE the amplifier lesson from the BTC leg: a short squeeze is not
+  the macro channel; the read model must record the move, never
+  attribute it.
 - ✅ Macro event reaction + optional-UNKNOWN US10Y leg — already live
   since v4.24–4.26 (`reaction`, EventReaction); needed alignment, not
   construction.

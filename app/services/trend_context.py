@@ -120,3 +120,30 @@ def mtf_context(db: Session, symbol: str) -> dict:
             "authority": "CONTEXT ONLY — describes the market, never "
                          "approves, rejects or colours a signal",
             "tfs": [ema200_context(db, symbol, tf) for tf in CONTEXT_TFS]}
+
+
+MACRO_LEGS = ("DXY", "US10Y")
+
+
+def context_counts(db: Session, symbol: str) -> dict:
+    """The arithmetic that replaces "confidence" (v4.39 sharpening, both
+    sides): Low/Medium/High is a probability wearing an adjective, so no
+    adjective is produced ANYWHERE — only counts a reader can check:
+    how many timeframes have a known trend label, how many of those
+    agree on a direction, and whether the macro legs are KNOWN or
+    UNKNOWN. The counts render beside every outlook; the reader does
+    the feeling."""
+    tfs = [ema200_context(db, symbol, tf) for tf in CONTEXT_TFS]
+    known = [t for t in tfs if t["label"] in ("UP", "DOWN", "MIXED")]
+    dirs = [t["label"] for t in known if t["label"] in ("UP", "DOWN")]
+    agree, agree_dir = 0, ""
+    for d in ("UP", "DOWN"):
+        if dirs.count(d) > agree:
+            agree, agree_dir = dirs.count(d), d
+    macro_known = [leg for leg in MACRO_LEGS
+                   if ema200_context(db, leg, "1h")["state"] == "OK"]
+    return {"rule": RULE,
+            "tf_known": len(known), "tf_total": len(tfs),
+            "tf_agree": agree, "tf_agree_dir": agree_dir,
+            "macro_known": len(macro_known), "macro_total": len(MACRO_LEGS),
+            "macro_known_legs": macro_known}

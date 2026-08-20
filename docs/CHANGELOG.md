@@ -1,5 +1,47 @@
 # Changelog
 
+## 4.39 — Row 2: Weekly/Monthly Outlook + Scenario Map
+
+The genuinely-new piece of the measurement layer (bot box triage:
+items 3/4/5/7/8/9 were built or already law; Row 2 and Treasury
+transmission are the real ask). Both approval sharpenings are the
+architecture, not decorations on it:
+
+- **No confidence adjective can exist.** The `outlooks` table has no
+  confidence column, and `/webhooks/brain/outlook` REFUSES the keys
+  `confidence`/`probability`/`chance` by name, top level and inside
+  scenarios, with the reason in the reply: a confidence label with no
+  arithmetic is a probability wearing an adjective. What renders
+  beside each outlook is COUNTED context (`context_counts`): N/4
+  timeframes known, M agree in which direction, macro legs known or
+  UNKNOWN. The counts are the display; the reader does the feeling.
+- **The envelope is mandatory and EXPIRED is loud.** Every outlook
+  carries created_at, valid_until (default weekly 168h / monthly
+  720h), source (an author — refused if empty) and evidence
+  (UNVALIDATED). A lapsed outlook stays on screen tagged EXPIRED with
+  "this described the market when it was written, not now" — the
+  stale-NY-breakout failure one horizon up, and the most dangerous
+  version, because a weekly view reads as slow-moving and therefore
+  still valid.
+
+Scenarios are a level, a side, and what crossing it would MEAN
+("above 4500 → bullish acceptance"); the platform's only addition is
+whether each condition is TRUE against the last CLOSED price — active
+marked "· now", unmeasurable without candles marked "unmeasured",
+never a forecast. Append-only under the market_snapshots guard: a
+changed mind is a NEW row; old outlooks stay auditable against what
+actually happened (Phase 2 replay). Unrecognised payload keys are
+NAMED in the reply (`ignored_keys`) — an accepted-but-ignored field is
+the day-one failure family.
+
+Migration: new table `outlooks` (auto-created on startup, like
+event_reactions in v4.24). Tests: `tests/test_outlook.py` (11).
+Suite: 424 passing.
+
+Deferred on purpose to the next organ: item 11's Treasury/macro
+transmission read model (event → 1D/5D/20D DXY/US10Y/asset legs from
+stored 1d candles) — recorded in OPEN_ITEMS.
+
 ## 4.38 — Trend context: EMA200 + MTF, measurement only
 
 First platform organ of the agreed measurement layer (spec locked

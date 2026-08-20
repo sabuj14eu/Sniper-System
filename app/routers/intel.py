@@ -839,7 +839,43 @@ def trade_desk(request: Request, symbol: str = "", brief_error: str = "",
         "mgmt": _desk_mgmt(db, symbol),
         # v4.38 — EMA200 + MTF trend, measurement only (trend-ctx-v1).
         "trend": _desk_trend(db, symbol),
+        # v4.39 — Row 2: weekly/monthly outlook + scenario map, with
+        # counted context beside it (the arithmetic, never an adjective).
+        "outlook": _desk_outlook(db, symbol),
+        "ctx_counts": _desk_ctx_counts(db, symbol),
     })
+
+
+def _desk_outlook(db: Session, symbol: str) -> dict:
+    """Outlook board for Row 2. Renders the reason, never the absence."""
+    from app.services.outlook import RULE
+
+    if not symbol:
+        return {"rule": RULE, "fault": "no symbol selected"}
+    try:
+        from app.services.outlook import board
+
+        return board(db, symbol)
+    except Exception as exc:                     # noqa: BLE001
+        log.exception("outlook board failed for %s", symbol)
+        return {"rule": RULE,
+                "fault": f"could not read the outlook board: "
+                         f"{type(exc).__name__}: {str(exc)[:140]}"}
+
+
+def _desk_ctx_counts(db: Session, symbol: str) -> dict:
+    """Counted context beside the outlooks. A broken counter is a named
+    fault — never a silently-missing number that reads as zero."""
+    if not symbol:
+        return {"fault": "no symbol selected"}
+    try:
+        from app.services.trend_context import context_counts
+
+        return context_counts(db, symbol)
+    except Exception as exc:                     # noqa: BLE001
+        log.exception("context counts failed for %s", symbol)
+        return {"fault": f"could not count context: "
+                         f"{type(exc).__name__}: {str(exc)[:140]}"}
 
 
 def _desk_trend(db: Session, symbol: str) -> dict:

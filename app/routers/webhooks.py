@@ -20,6 +20,7 @@ from app.models.trading import (
     DecisionEvent,
     EconomicEvent,
     MarketBias,
+    Outlook,
     Signal,
     SignalEvent,
 )
@@ -663,3 +664,106 @@ async def brain_news(request: Request, db: Session = Depends(get_db),
         stored += 1
     db.commit()
     return {"ok": True, "stored": stored}
+
+
+@router.post("/brain/outlook")
+async def brain_outlook(request: Request, db: Session = Depends(get_db),
+                        x_brain_secret: str | None = Header(None)):
+    """v4.39 — Row 2 ingest: a weekly or monthly outlook with its
+    scenario map. Human/bot-box AUTHORED; the platform only renders it
+    against measured price and expires it loudly.
+
+    Body: {"symbol": "GOLD", "horizon": "weekly"|"monthly",
+           "thesis": "...", "source": "bot box",
+           "scenarios": [{"when": "above"|"below", "level": 4500.0,
+                          "reading": "bullish acceptance"}, ...],
+           "valid_hours": 168?}  # default weekly 168h / monthly 720h
+
+    TWO REFUSALS ARE THE CONTRACT:
+    - "confidence"/"probability"/"chance" keys are REJECTED BY NAME,
+      anywhere in the payload. A confidence label with no arithmetic is
+      a probability wearing an adjective; the counted context rendered
+      beside the board is the only confidence this platform shows.
+    - Unrecognised keys are NAMED in the reply (`ignored_keys`), never
+      swallowed — an accepted-but-ignored field is how the macro feed
+      stayed dark for a week.
+    Append-only: every post is a NEW row; there is no update path.
+    """
+    _check_secret(x_brain_secret)
+    payload = await request.json()
+    if not isinstance(payload, dict):
+        raise HTTPException(400, "expected a JSON object")
+
+    from app.services.outlook import DEFAULT_VALID_H, HORIZONS
+
+    banned = {"confidence", "probability", "chance"}
+    hit = sorted(banned & {str(k).lower() for k in payload})
+    for s in payload.get("scenarios") or []:
+        if isinstance(s, dict):
+            hit += sorted(banned & {str(k).lower() for k in s})
+    if hit:
+        raise HTTPException(400, (
+            f"refusing field(s) {hit}: a confidence/probability label "
+            f"with no arithmetic behind it is a probability wearing an "
+            f"adjective. The desk computes counted context (timeframes "
+            f"agreeing, macro legs known/unknown) and shows the inputs — "
+            f"send levels and readings, not certainty."))
+
+    symbol = str(payload.get("symbol") or "").upper().strip()
+    horizon = str(payload.get("horizon") or "").lower().strip()
+    thesis = str(payload.get("thesis") or "").strip()
+    source = str(payload.get("source") or "").strip()
+    if not symbol:
+        raise HTTPException(400, "symbol is required")
+    if horizon not in HORIZONS:
+        raise HTTPException(400, f"horizon must be one of {list(HORIZONS)}, "
+                                 f"got {horizon!r}")
+    if not thesis:
+        raise HTTPException(400, "thesis is required — an outlook with no "
+                                 "thesis is a blank wearing an envelope")
+    if not source:
+        raise HTTPException(400, "source is required — every outlook names "
+                                 "its author (a person or the bot box)")
+
+    scenarios = payload.get("scenarios", [])
+    if not isinstance(scenarios, list):
+        raise HTTPException(400, "scenarios must be a list")
+    clean = []
+    for i, s in enumerate(scenarios):
+        if not isinstance(s, dict):
+            raise HTTPException(400, f"scenario[{i}] must be an object")
+        when = str(s.get("when") or "").lower()
+        reading = str(s.get("reading") or "").strip()
+        level = s.get("level")
+        if when not in ("above", "below"):
+            raise HTTPException(400, f"scenario[{i}].when must be 'above' "
+                                     f"or 'below', got {s.get('when')!r}")
+        if not isinstance(level, (int, float)) or isinstance(level, bool):
+            raise HTTPException(400, f"scenario[{i}].level must be a number, "
+                                     f"got {level!r}")
+        if not reading:
+            raise HTTPException(400, f"scenario[{i}].reading is required — "
+                                     f"a level with no meaning is noise")
+        clean.append({"when": when, "level": float(level), "reading": reading})
+
+    try:
+        valid_hours = int(payload.get("valid_hours") or DEFAULT_VALID_H[horizon])
+    except (TypeError, ValueError):
+        raise HTTPException(400, "valid_hours must be an integer")
+    valid_hours = max(1, min(valid_hours, 24 * 90))
+
+    known = {"symbol", "horizon", "thesis", "source", "scenarios",
+             "valid_hours"}
+    ignored = sorted(set(map(str, payload)) - known)
+
+    from datetime import timedelta as _td
+
+    row = Outlook(symbol=symbol, horizon=horizon, thesis=thesis[:4000],
+                  scenarios=clean, source=source[:48],
+                  valid_until=utcnow() + _td(hours=valid_hours))
+    db.add(row)
+    db.commit()
+    return {"ok": True, "id": row.id, "symbol": symbol, "horizon": horizon,
+            "scenarios": len(clean), "valid_until": row.valid_until.isoformat(),
+            "ignored_keys": ignored,
+            "note": "append-only: a changed mind is a new POST, not an edit"}
