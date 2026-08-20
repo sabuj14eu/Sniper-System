@@ -175,3 +175,55 @@ def test_reporter_never_assumes_zero_offset_anywhere():
     src = REPORTER_PATH.read_text()
     assert "Assuming 0" not in src
     assert "return 0" not in src.split("def detect_broker_offset")[1].split("def ")[0]
+
+
+def test_offset_change_under_a_running_process_stops_candle_pushes(reporter):
+    """The bot box's point, generalised: the offset was detected ONCE at
+    startup. A broker DST change moves it under a process that has been
+    running for months, with no restart involved. Re-validation must
+    STOP pushing rather than adopt the new clock silently."""
+    now = time.time()
+    live = {"BTCUSD": int(now + 3 * 3600), "ETHUSD": int(now + 3 * 3600)}
+    _ticks(reporter, live)
+    reporter.BROKER_OFFSET_S = reporter.detect_broker_offset()
+    reporter.verify_broker_offset()
+    assert reporter.CANDLE_PUSH_PAUSED == "", "a stable clock must not pause"
+
+    # Broker falls back an hour; both witnesses agree on the NEW offset.
+    _ticks(reporter, {"BTCUSD": int(now + 2 * 3600),
+                      "ETHUSD": int(now + 2 * 3600)})
+    reporter.verify_broker_offset()
+    assert reporter.CANDLE_PUSH_PAUSED, "a moved clock must halt candle pushes"
+    assert "CHANGED under a running process" in reporter.CANDLE_PUSH_PAUSED
+    assert "+2h" in reporter.CANDLE_PUSH_PAUSED
+
+    # And the pause is enforced where it matters: nothing is pushed.
+    pushed = []
+    reporter._push_rates = lambda *a, **k: pushed.append(a) or 0
+    reporter.PUSH_CANDLES = True
+    reporter.CANDLE_SYMBOLS = ["BTCUSD"]
+    reporter.report_candles("mt5:test")
+    assert pushed == [], "paused means paused"
+
+
+def test_failed_revalidation_does_not_halt_a_validated_clock(reporter):
+    """A quiet moment with no consensus is not evidence the clock moved.
+    The established offset stands; pushes continue."""
+    now = time.time()
+    _ticks(reporter, {"BTCUSD": int(now + 3 * 3600),
+                      "ETHUSD": int(now + 3 * 3600)})
+    reporter.BROKER_OFFSET_S = reporter.detect_broker_offset()
+    _ticks(reporter, {})                      # terminal goes quiet
+    reporter.verify_broker_offset()
+    assert reporter.CANDLE_PUSH_PAUSED == ""
+
+
+def test_pinned_offset_is_never_second_guessed(reporter, monkeypatch):
+    """A human pin outranks detection — including re-validation."""
+    monkeypatch.setenv("BB_BROKER_UTC_OFFSET", "3")
+    reporter.BROKER_OFFSET_S = 3 * 3600
+    now = time.time()
+    _ticks(reporter, {"BTCUSD": int(now + 2 * 3600),
+                      "ETHUSD": int(now + 2 * 3600)})
+    reporter.verify_broker_offset()
+    assert reporter.CANDLE_PUSH_PAUSED == ""

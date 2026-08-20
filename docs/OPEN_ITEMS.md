@@ -83,9 +83,20 @@ own filled trades. See CLAUDE.md "EVIDENCE AUTHORITY".
   3. re-audit and READ THE AMBIGUOUS COUNT. Bars shifted into a
      market-closed gap survive both steps and cannot be proven wrong;
      if that count is non-zero, say so rather than declaring victory.
-  Until step 3 reads clean, treat GOLD/SILVER/BTC/ETH 1m history as
-  suspect for MAE replay, and note the EMA200 context for those four
-  reads from possibly-shifted bars.
+  **SCOPE — corrected 2026-08-21 by the bot box, and the correction is
+  load-bearing.** The blast radius is ONE manual run, 23:50–00:12 UTC
+  on 20 Aug, on the order of 80k rows: XAUUSD (1m/15m/1h/4h — its 1d
+  push returned 0 bars and is therefore CLEAN), XAGUSD (all tfs),
+  BTCUSD (all tfs), ETHUSD (partial). **The historical series was
+  written with the CORRECT offset and must not be purged or
+  reconstructed.** Proof from production, independent of any tool:
+  GOLD's dailies are stamped 21:00 UTC and its 4h bars 13:00/17:00/
+  21:00 UTC — exactly the grid a correct +3 offset produces on a UTC+3
+  server; a +2 error would have put them at 22:00 and 14/18/22. The
+  15m max of 20:30 and 1h max of 19:00 at ~20:45 UTC agree. This is
+  the same dominant-residue logic `grid_check` uses, done by hand.
+  So: the EMA200/MTF/outlook pause applies to THOSE FOUR SYMBOLS AND
+  THAT WINDOW, not to the dataset, and not to the other 14 symbols.
 - 🔄 **Backfill RUNNING 2026-08-20 ~23:5x UTC** (18 symbols × 5 tfs,
   5000 bars each; XAUUSD/XAGUSD done in the pasted log). Shyam must
   still run `Restart-Service BrotherBotReporter` after "backfill

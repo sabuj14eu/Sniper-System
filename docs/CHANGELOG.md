@@ -45,10 +45,27 @@ Three pieces shipped:
    "handed to requests" — a reporter with a one-hour error produced a
    log file that looked perfect.
 
+Also in the reporter, from the bot box's follow-up: the offset used to
+be detected ONCE at startup and trusted forever. That bites twice — a
+restart landing inside a market break fixes a bad guess for the whole
+run, and, quieter, **the broker server observes DST**, so twice a year
+the offset moves under a process that has been running for months with
+no restart involved at all. `verify_broker_offset()` now re-checks
+every cycle and, if the answer CHANGED, STOPS pushing candles and says
+so loudly rather than adopting the new clock silently (heartbeats
+continue; a human pin outranks it; a failed re-check is not evidence
+the clock moved and does not halt anything).
+
+SCOPE, corrected by the bot box: this incident is ONE manual run
+(23:50–00:12 UTC, ~80k rows, XAUUSD/XAGUSD/BTCUSD/ETHUSD). The
+historical series was written with the correct offset — GOLD's
+dailies sit at 21:00 UTC and 4h at 13/17/21, the grid a correct +3
+produces — and is NOT to be purged or reconstructed.
+
 No migration. Tests: `tests/test_candle_audit.py` (8),
-`tests/test_reporter_offset.py` (9, including a regression test that
+`tests/test_reporter_offset.py` (12, including a regression test that
 replays the incident's exact ticks — the old algorithm returns +2h from
-gold, verified). Suite: 443 passing.
+gold, verified — and the DST-drift halt). Suite: 446 passing.
 
 ## 4.40 — Agent downloads: the file, its hash, honest plain-text 404s
 

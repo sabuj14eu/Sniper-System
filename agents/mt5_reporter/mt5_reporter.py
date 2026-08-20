@@ -194,6 +194,51 @@ def detect_broker_offset() -> int:
     return best * 3600
 
 
+# Set when a re-validation disagrees with the offset in use. Candle
+# pushes stop; heartbeats continue. Cleared only by a restart, on
+# purpose: a clock that moved under a running process needs a human to
+# look, not an agent that quietly re-stamps.
+CANDLE_PUSH_PAUSED = ""
+
+
+def verify_broker_offset() -> None:
+    """Re-check the clock every cycle. The offset used to be detected
+    ONCE at startup and trusted forever.
+
+    Two ways that bites, and the second is the quiet one:
+    - a restart that lands inside a market break fixes a bad guess in
+      place for the whole run (the bot box's point);
+    - the broker server observes DST. Twice a year the offset changes
+      under a process that has been running for months, and every bar
+      pushed after the change is stamped an hour wrong — the same
+      corruption as the incident, from a cause no restart is involved
+      in at all.
+
+    So: re-validate, and if the answer CHANGED, stop pushing candles
+    and say so loudly. Adopting the new offset silently would be the
+    same sin in the other direction — nobody would ever learn the
+    clock moved. A failed re-validation (quiet market, no consensus)
+    is NOT a reason to stop: the offset in use was established by
+    consensus and nothing has contradicted it."""
+    global CANDLE_PUSH_PAUSED
+    if CANDLE_PUSH_PAUSED or os.environ.get("BB_BROKER_UTC_OFFSET", ""):
+        return                      # already halted, or pinned by a human
+    try:
+        fresh = detect_broker_offset()
+    except OffsetUndetectable:
+        return                      # cannot re-check now; keep consensus
+    if fresh != BROKER_OFFSET_S:
+        CANDLE_PUSH_PAUSED = (
+            f"broker offset CHANGED under a running process: was "
+            f"{BROKER_OFFSET_S // 3600:+d}h, now reads {fresh // 3600:+d}h "
+            f"(broker DST change?). Candle pushes are STOPPED so nothing "
+            f"is stamped on a clock nobody confirmed. Heartbeats continue. "
+            f"Pin BB_BROKER_UTC_OFFSET={fresh // 3600} and restart once you "
+            f"have checked the terminal clock, then audit anything pushed "
+            f"since the change.")
+        log.error("%s", CANDLE_PUSH_PAUSED)
+
+
 def resolve_broker_offset() -> int:
     """detect_broker_offset, but turning a refusal into an actionable
     exit instead of a traceback. Every caller stops here rather than
@@ -457,6 +502,9 @@ def report_candles(source: str = "") -> None:
     upsert server-side). ~100 bars each cycle keeps feeds gap-free."""
     if not (PUSH_CANDLES and CANDLE_SYMBOLS):
         return
+    if CANDLE_PUSH_PAUSED:
+        log.error("candle push SKIPPED — %s", CANDLE_PUSH_PAUSED)
+        return
     for symbol in CANDLE_SYMBOLS:
         for tf_name, tf_const in CANDLE_TFS:
             if tf_const is None:
@@ -517,6 +565,7 @@ def main() -> None:
             report_vps(latency)
             report_open_positions(login)
             report_closed_trades(login)
+            verify_broker_offset()      # the clock can move under us
             report_candles(source)
             log.info("account heartbeat %s (%.0f ms)", "ok" if ok else "FAILED", latency)
         except Exception:
