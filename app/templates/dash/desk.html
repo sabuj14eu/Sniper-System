@@ -21,6 +21,93 @@
   <span class="text-xs text-slate-600">{{ symbols | length }} tracked markets · {{ now.strftime('%H:%M') }} UTC</span>
 </form>
 
+{# ══ 🗽 NY LANE (v4.34) — the fifth lane, and it lives OUTSIDE the
+   "no candle data" branch on purpose.
+
+   v4.29 built this engine but put it only on /chart: right engine, wrong
+   page. The desk is where the market is watched; /chart is where one
+   position is inspected.
+
+   It sits here, directly under the symbol picker, rather than as a fifth
+   column inside the lane grid — because that grid only exists when the
+   desk HAS candle data, and nesting this lane inside an unrelated
+   condition is the exact mistake v4.33 was about. It renders in every
+   state: dormant with a countdown, active, or FAULT with its reason. ══ #}
+{% set ny = mgmt.ny %}
+{% set pos = mgmt.positions[0] if mgmt.positions else None %}
+<div class="bg-slate-900 border border-amber-700/40 rounded-xl p-4 mb-4">
+  <div class="flex flex-wrap items-center gap-x-4 gap-y-2">
+    <div>
+      <div class="flex items-center gap-2">
+        <h3 class="font-semibold text-white">🗽 New York</h3>
+        <span class="text-[10px] bg-amber-900/60 text-amber-300 rounded px-2 py-0.5">UNVALIDATED</span>
+        <span class="text-[10px] text-slate-600 font-mono">{{ ny.rule }}</span>
+      </div>
+      <div class="text-xl font-bold mt-1
+        {{ {'BREAKOUT_CONFIRMED':'text-emerald-400','CONTINUATION':'text-emerald-400',
+            'BREAKOUT_DEVELOPING':'text-sky-300','RETEST':'text-sky-300',
+            'FAILED_BREAKOUT':'text-amber-400','REVERSAL':'text-amber-400',
+            'HIGH_NEWS_RISK':'text-rose-400','FAULT':'text-rose-400',
+            'NO_TRADE':'text-slate-500','WAIT':'text-slate-400',
+            'WATCH':'text-slate-200'}.get(ny.state, 'text-slate-300') }}">
+        {{ ny.state }}{% if ny.expired %} <span class="text-[10px] bg-slate-800 text-slate-400 rounded px-1 align-middle">EXPIRED</span>{% endif %}
+      </div>
+      <div class="text-xs text-slate-400">{{ ny.detail }}</div>
+      {% if ny.range_high is not none %}
+      <div class="text-[11px] text-slate-500 mt-1">Pre-NY range
+        <span class="font-mono text-slate-300">{{ ny.range_low | px(symbol) }}–{{ ny.range_high | px(symbol) }}</span></div>
+      {% endif %}
+    </div>
+
+    {# The management half. An action NEVER renders without its why and
+       its hard invalidation — the envelope refuses to build one
+       otherwise, so this markup cannot show an illegal message. #}
+    {% if pos %}
+    <div class="border-l border-slate-800 pl-4">
+      <div class="flex items-center gap-2">
+        <span class="text-[10px] text-slate-500 font-mono">#{{ pos.position.ticket }}</span>
+        <span class="text-[10px] px-1 rounded font-semibold
+          {{ {'V7':'bg-sky-950 text-sky-300','V18':'bg-indigo-950 text-indigo-300','ORPHAN':'bg-amber-950 text-amber-300'}.get(pos.position.origin, 'bg-slate-800 text-slate-300') }}">{{ pos.position.origin }}</span>
+        <span class="text-xs font-bold text-white">{{ pos.state }}</span>
+      </div>
+      {% if pos.action and not pos.expired %}
+      <div class="text-lg font-bold
+        {{ {'EXIT_WARNING':'text-rose-400','EXIT':'text-rose-400','PROTECT':'text-amber-300',
+            'MOVE_SL':'text-amber-300','TRAIL':'text-amber-300','TP1':'text-violet-300',
+            'HOLD':'text-slate-200'}.get(pos.action, 'text-slate-200') }}">{{ pos.action }}</div>
+      <div class="text-[11px] text-slate-400 max-w-md">{{ pos.why[0] }}</div>
+      {% endif %}
+    </div>
+    <div class="text-xs">
+      {% if pos.invalidation.hard is defined and pos.invalidation.hard is not none %}
+      <div><span class="text-slate-500">Invalidation</span>
+        <span class="font-mono text-rose-400 ml-1">{{ pos.invalidation.hard | px(symbol) }}</span>
+        <span class="text-[9px] text-slate-500">V7_FACT</span></div>
+      {% endif %}
+      {% if pos.invalidation.structural %}
+      <div><span class="text-slate-500">Structural</span>
+        <span class="font-mono text-amber-300 ml-1">{{ pos.invalidation.structural.value | px(symbol) }}</span>
+        <span class="text-[9px] text-slate-500">DESK</span></div>
+      {% endif %}
+      {% if pos.next_level and pos.next_level.value is not none %}
+      <div><span class="text-slate-500">Next level</span>
+        <span class="font-mono text-slate-200 ml-1">{{ pos.next_level.value | px(symbol) }}</span>
+        <span class="text-[9px] text-slate-500">{{ pos.next_level.label }}</span></div>
+      {% endif %}
+      {% if mgmt.positions | length > 1 %}
+      <div class="text-[10px] text-slate-600">+{{ mgmt.positions | length - 1 }} more open</div>
+      {% endif %}
+    </div>
+    {% else %}
+    <div class="border-l border-slate-800 pl-4 text-xs text-slate-500 max-w-sm">
+      No open position on {{ symbol }}. This lane judges live broker positions, manual ones included.</div>
+    {% endif %}
+
+    <a href="/chart?symbol={{ symbol }}&tf=15"
+       class="ml-auto text-xs text-brand hover:underline whitespace-nowrap">📈 Bar-by-bar on the chart →</a>
+  </div>
+</div>
+
 {% if not v %}
 <div class="bg-slate-900 border border-dashed border-slate-700 rounded-xl p-6 text-sm text-slate-500">
   No candle data stored yet — the desk never invents levels.</div>

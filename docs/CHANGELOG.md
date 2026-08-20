@@ -1,5 +1,41 @@
 # Changelog
 
+## 4.34 — The NY lane belongs on the Trade Desk. It was never there.
+
+v4.33 hardened the NY block against vanishing and I called that the fix.
+It was not. **The block was never on the Trade Desk at all** — the desk
+renders four lanes (Scalp / Intraday / Session / Swing) and the NY work
+went to `/chart`. Right engine, wrong page. Nothing was broken and
+nothing failed to deploy; I diagnosed a rendering fault where the real
+answer was "that page does not have this feature".
+
+The desk is where the market is watched; `/chart` is where one position
+is inspected. So the lane now lives on both.
+
+- **`/desk` gains the NY lane**: current NY state with its detail, the
+  live management state and action, hard invalidation (`V7_FACT`),
+  structural invalidation (`DESK_DERIVED`), next level, and a link
+  through to the bar-by-bar view on `/chart`.
+- **It sits directly under the symbol picker, OUTSIDE the "no candle
+  data" branch.** The four-lane grid only exists when the desk has
+  candles — putting the NY lane inside it would have nested it in an
+  unrelated condition, which is precisely the v4.33 mistake repeated. My
+  first attempt did exactly that and the new test caught it.
+- **All of v4.33's always-render discipline applies unchanged**: dormant
+  with a countdown, active, `NO_TRADE` after the close, `FAULT` with its
+  reason. If `panel()` raises, the desk still renders and the lane names
+  the exception — a crash in one lane cannot take the trading page down.
+- The action-with-why-and-invalidation rule is asserted on this page too.
+
+**Two mistakes of my own, recorded because they are the interesting
+part.** My "engine broken" test seeded no symbol, so the lane
+short-circuited and the test passed against a branch that never called
+the code under test. And I asserted `"FAULT" in page.text` — which is a
+substring of **DEFAULT** and matches almost any page. Both were caught by
+making the tests fail first for the right reason.
+397 tests passing (4 new). No migration.
+
+
 ## 4.33 — Render the reason, never the absence (and print the running build)
 
 The NY block did not appear at 13:08 UTC with the session live, and its

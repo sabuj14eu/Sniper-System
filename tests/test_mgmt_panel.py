@@ -488,3 +488,96 @@ def test_the_running_build_is_printed_on_every_page(user_client):
     page = user_client.get("/chart?symbol=GOLD&tf=15")
     assert f"v{VERSION}" in page.text
     assert f"v{VERSION}" in user_client.get("/desk").text
+
+
+# ═══════════ v4.34 — THE NY LANE BELONGS ON THE TRADE DESK ═══════════
+#
+# v4.33 hardened the NY block against vanishing and I called that the fix.
+# It was not: the block was never on the Trade Desk at all. Right engine,
+# wrong page — the desk renders four lanes (Scalp/Intraday/Session/Swing)
+# and the work order asks for NY as a FIFTH, beside them. That is where
+# the market is watched; /chart is where one position is inspected.
+#
+# A guard test for a page that fails by ABSENCE has to assert presence.
+
+def test_the_desk_renders_the_ny_lane_beside_the_four_horizons(user_client):
+    page = user_client.get("/desk")
+    assert page.status_code == 200
+    # the four that were always there…
+    for lane in ("Scalp", "Intraday", "Session", "Swing"):
+        assert lane in page.text, f"the {lane} lane vanished"
+    # …and the fifth, which is the whole point of this release.
+    assert "🗽 New York" in page.text
+    assert "ny-v1" in page.text
+    # with the link through to the bar-by-bar view
+    assert "/chart?symbol=" in page.text
+
+
+def test_the_desk_ny_lane_renders_in_every_state(user_client, monkeypatch):
+    """Dormant, active, and FAULT — the lane can never be the thing that
+    silently is not there."""
+    from app.routers import intel
+
+    for state, detail in (("WAIT", "NY opens 13:00 UTC — in 3h 40m"),
+                          ("BREAKOUT_CONFIRMED", "2 consecutive closes above"),
+                          ("NO_TRADE", "NY closed at 21:00 UTC"),
+                          ("FAULT", "no stored 15m candles for GOLD")):
+        monkeypatch.setattr(intel, "_desk_mgmt", lambda db, sym, _s=state, _d=detail: {
+            "positions": [], "journal_n": 0,
+            "ny": {"state": _s, "detail": _d, "rule": "ny-v1",
+                   "evidence": "UNVALIDATED", "range_high": None,
+                   "range_low": None, "expired": False}})
+        page = user_client.get("/desk")
+        assert page.status_code == 200
+        assert state in page.text and detail in page.text
+
+
+def test_the_desk_lane_survives_a_broken_engine(user_client, monkeypatch):
+    """If the panel blows up, the DESK still renders — and the lane names
+    the fault. A crash must not take the whole trading page down."""
+    from app.database import SessionLocal
+    from app.services import mgmt
+
+    # A symbol must exist or the lane short-circuits before ever calling
+    # panel() — the test would pass against the wrong branch.
+    db = SessionLocal()
+    _clean(db, "DESKBOOM")
+    _mk_candles(db, "DESKBOOM", utcnow(), n=20, first=100.0)
+    db.close()
+
+    def boom(db, symbol, now=None):
+        raise RuntimeError("panel exploded")
+
+    monkeypatch.setattr(mgmt, "panel", boom)
+    page = user_client.get("/desk?symbol=DESKBOOM")
+    assert page.status_code == 200
+    assert "🗽 New York" in page.text               # the lane is intact
+    assert "could not build the NY lane" in page.text
+    assert "panel exploded" in page.text            # the reason, named
+
+    db = SessionLocal()
+    _clean(db, "DESKBOOM")
+    db.close()
+
+
+def test_the_desk_lane_never_shows_an_action_without_its_why(user_client, monkeypatch):
+    """The envelope rule, asserted on THIS page too: the desk lane renders
+    an action only alongside its why and its hard invalidation."""
+    from app.routers import intel
+
+    monkeypatch.setattr(intel, "_desk_mgmt", lambda db, sym: {
+        "journal_n": 1, "positions": [{
+            "state": "WARNING", "action": "EXIT_WARNING",
+            "why": ["price has covered 60% of the distance to the stop"],
+            "invalidation": {"hard": 4407.29, "hard_source": "V7_FACT"},
+            "next_level": {"label": "TP1", "value": 4446.88, "source": "V7_FACT"},
+            "levels": {}, "expired": False,
+            "position": {"ticket": "9001", "symbol": "GOLD", "side": "BUY",
+                         "origin": "ORPHAN"}}],
+        "ny": {"state": "WATCH", "detail": "inside the pre-NY range",
+               "rule": "ny-v1", "evidence": "UNVALIDATED",
+               "range_high": None, "range_low": None, "expired": False}})
+    page = user_client.get("/desk").text
+    assert "EXIT_WARNING" in page
+    assert "covered 60% of the distance" in page      # the why travels with it
+    assert "V7_FACT" in page                          # and the invalidation

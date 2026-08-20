@@ -829,7 +829,38 @@ def trade_desk(request: Request, symbol: str = "", brief_error: str = "",
         "spread": spread_now(db, symbol) if symbol else None,
         "brief_error": brief_error[:300],
         "brief_last_fail": brief_last_failure(),
+        # v4.34 — the NY lane belongs HERE, beside the four horizons.
+        # v4.29 built it only on /chart: right engine, wrong page. The
+        # desk is where the market is watched; /chart is where one
+        # position is inspected.
+        "mgmt": _desk_mgmt(db, symbol),
     })
+
+
+def _desk_mgmt(db: Session, symbol: str) -> dict:
+    """NY state + the live management judgement for the desk lane.
+
+    Never raises and never returns nothing — v4.33's rule, carried onto
+    this page: a lane that vanishes reads as "nothing to report" when it
+    means "I broke"."""
+    if not symbol:
+        return {"positions": [], "journal_n": 0,
+                "ny": {"state": "FAULT", "detail": "no symbol selected",
+                       "rule": "ny-v1", "evidence": "UNVALIDATED",
+                       "range_high": None, "range_low": None,
+                       "expired": False}}
+    from app.services.mgmt import panel
+
+    try:
+        return panel(db, symbol)
+    except Exception as exc:                     # noqa: BLE001
+        log.exception("desk NY lane failed for %s", symbol)
+        return {"positions": [], "journal_n": 0,
+                "ny": {"state": "FAULT", "rule": "ny-v1",
+                       "evidence": "UNVALIDATED", "range_high": None,
+                       "range_low": None, "expired": False,
+                       "detail": f"could not build the NY lane: "
+                                 f"{type(exc).__name__}: {str(exc)[:140]}"}}
 
 
 @router.get("/v7")
