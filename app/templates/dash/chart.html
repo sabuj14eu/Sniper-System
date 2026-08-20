@@ -359,7 +359,11 @@
       .then(function (d) {
         setState(d);
         bars = (d.candles || []).map(function (c) {
-          return {ts: c.ts, o: +(c.o !== undefined ? c.o : c.open),
+          // The bridge sends time/open/high/low/close; the stored
+          // fallback sends ts/o/h/l/c. Read both — assuming one shape is
+          // what made a 180-bar reply render as EMPTY.
+          return {ts: (c.ts !== undefined ? c.ts : c.time),
+                  o: +(c.o !== undefined ? c.o : c.open),
                   h: +(c.h !== undefined ? c.h : c.high),
                   l: +(c.l !== undefined ? c.l : c.low),
                   c: +(c.c !== undefined ? c.c : c.close),

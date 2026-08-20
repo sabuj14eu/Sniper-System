@@ -92,6 +92,15 @@ def _now() -> datetime:
     return datetime.now(timezone.utc)
 
 
+def _row_time(row) -> object:
+    """A bar's timestamp under either name. The bridge sends `time`
+    (epoch seconds); the written spec said `ts`. Accept both rather than
+    betting on one."""
+    if not isinstance(row, dict):
+        return None
+    return row.get("ts", row.get("time"))
+
+
 def _as_utc(value) -> datetime | None:
     """The bridge normalizes times to UTC and may send epoch seconds or an
     ISO string. Anything else is treated as absent — an unparseable
@@ -191,9 +200,21 @@ def fetch_chart_candles(symbol: str, tf: str = "1", n: int = DEFAULT_N,
         return {**base, "state": "DOWN",
                 "error": f"bridge returned {type(body).__name__}, expected an object"}
 
+    # v4.32: the bridge names its array "rows" and its timestamps "time".
+    # The first build read "candles"/"ts" — the names from the written
+    # spec, not from the wire — so 180 perfectly good bars were discarded
+    # every call and the page reported EMPTY. Read BOTH, and if neither
+    # is present say which keys actually arrived, so the next rename is a
+    # named fault instead of an empty chart.
     rows = body.get("candles")
-    rows = rows if isinstance(rows, list) else []
-    last_ts = _as_utc((rows[-1] or {}).get("ts") if rows and isinstance(rows[-1], dict) else None)
+    if not isinstance(rows, list):
+        rows = body.get("rows")
+    if not isinstance(rows, list):
+        return {**base, "state": "DOWN",
+                "error": "bridge reply has no candle array — expected "
+                         f"'candles' or 'rows', got keys: "
+                         f"{sorted(body.keys())[:12]}"}
+    last_ts = _as_utc(_row_time(rows[-1]) if rows else None)
     age = int((_now() - last_ts).total_seconds()) if last_ts else None
     limit = max(STALE_FLOOR_S, TF_MINUTES[tf] * 60 * STALE_TF_MULTIPLE)
 

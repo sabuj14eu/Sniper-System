@@ -9,6 +9,17 @@ forgotten. Anything not in the repo does not exist.
 
 ## Platform (this repo)
 
+**A standing rule, earned on 2026-08-20: BUILD TO THE WIRE, NOT TO THE
+SPEC.** The chart reported EMPTY for a day because `bridge.py` read
+`candles`/`ts` (the names in the written spec) while the feed sends
+`rows`/`time`. 180 bars discarded per call, HTTP 200, no error. Nobody
+had ever looked at a raw reply. Before integrating ANY external feed:
+curl it once, read the actual keys, and make the parser say which keys
+it got when it recognises none of them. A field-name mismatch is
+indistinguishable from "no data" unless the code is written to tell them
+apart.
+
+
 **PLAT-SEC-1 — rotate the shared secrets that have been through a chat
 window.** Two now: the **v7 webhook secret** (pasted weeks ago, never
 rotated) and the **bridge key** for the live chart feed (issued

@@ -851,3 +851,91 @@ def test_a_fresh_plan_is_still_drawn_normally(user_client, client):
     db.query(Signal).filter_by(signal_id="CH-FRESH").delete()
     db.commit()
     db.close()
+
+
+# ------------------------------------------------- the wire, not the spec
+#
+# v4.32. The bridge's ACTUAL payload, copied from a live curl:
+#   {"ask":…,"bid":…,"closed_only":true,"count":180,"forming_last":false,
+#    "rows":[{"close":…,"high":…,"low":…,"open":…,"time":1787061600,…}]}
+# It says "rows"/"time"; the written spec said "candles"/"ts". The first
+# build read the spec, so 180 good bars were discarded on every call and
+# the page reported EMPTY — a feed that was working perfectly the whole
+# time. Build to the wire.
+
+def _wire_reply(rows, **extra):
+    """The bridge's real shape, not the documented one."""
+    class Resp:
+        status_code = 200
+
+        def raise_for_status(self):
+            pass
+
+        def json(self):
+            return {"ask": 4482.68, "bid": 4482.58, "count": len(rows),
+                    "closed_only": False, "forming_last": True,
+                    "rows": rows, **extra}
+
+    return Resp()
+
+
+def _wire_bars(n, newest_age_s, step_s=900):
+    import time as _t
+
+    end = int(_t.time()) - newest_age_s
+    return [{"open": 4390.0 + i, "high": 4406.5 + i, "low": 4391.1 + i,
+             "close": 4393.3 + i, "time": end - step_s * (n - 1 - i),
+             "volume": 18687} for i in range(n)]
+
+
+def test_the_bridges_actual_payload_shape_is_read(monkeypatch):
+    """rows/time/open — the names on the wire."""
+    from app.services import bridge
+
+    import httpx
+
+    rows = _wire_bars(180, newest_age_s=30)
+    monkeypatch.setattr(httpx, "get", lambda *a, **k: _wire_reply(rows))
+    out = bridge.fetch_chart_candles("GOLD", "15", 180, url=BOX, key="k")
+
+    assert out["state"] == "LIVE", out["error"]
+    assert len(out["candles"]) == 180
+    assert out["age_s"] is not None and out["age_s"] < 120
+    assert out["bid"] == 4482.58 and out["ask"] == 4482.68
+    assert out["forming_last"] is True
+    # Rows pass through verbatim — we read them, we do not reshape them.
+    assert out["candles"][0]["open"] == 4390.0
+
+
+def test_a_reply_with_no_recognised_array_names_the_keys_it_got(monkeypatch):
+    """The next rename must be a NAMED fault, not another silent EMPTY."""
+    from app.services import bridge
+
+    import httpx
+
+    class Resp:
+        status_code = 200
+
+        def raise_for_status(self):
+            pass
+
+        def json(self):
+            return {"ask": 1.0, "bid": 1.0, "bars_v2": [{"time": 1}]}
+
+    monkeypatch.setattr(httpx, "get", lambda *a, **k: Resp())
+    out = bridge.fetch_chart_candles("GOLD", "15", 10, url=BOX, key="k")
+    assert out["state"] == "DOWN"
+    assert "no candle array" in out["error"] and "bars_v2" in out["error"]
+
+
+def test_both_row_shapes_are_accepted(monkeypatch):
+    """The documented shape must keep working — the fix widens, never
+    swaps, so a bridge that later matches its own spec still renders."""
+    from app.services import bridge
+
+    import httpx
+
+    monkeypatch.setattr(httpx, "get", lambda *a, **k: _reply(
+        _bars(5, newest_age_s=20), forming_last=True))
+    out = bridge.fetch_chart_candles("GOLD", "15", 5, url=BOX, key="k")
+    assert out["state"] == "LIVE" and len(out["candles"]) == 5

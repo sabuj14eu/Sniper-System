@@ -120,7 +120,7 @@
     {% for c in feed.candles[-30:] %}
     <tr class="{{ 'bg-amber-950/20' if c.get('forming') }}">
       <td class="text-slate-600">{{ loop.index }}</td>
-      <td class="font-mono text-slate-400">{{ c.get('ts') }}</td>
+      <td class="font-mono text-slate-400">{{ c.get('ts', c.get('time')) }}</td>
       <td class="font-mono">{{ c.get('o', c.get('open')) }}</td>
       <td class="font-mono">{{ c.get('h', c.get('high')) }}</td>
       <td class="font-mono">{{ c.get('l', c.get('low')) }}</td>

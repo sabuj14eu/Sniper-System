@@ -1,5 +1,40 @@
 # Changelog
 
+## 4.32 — The feed was never empty. I was reading the wrong key.
+
+Two curls from Contabo ended it. The bridge answers:
+
+```
+{"ask":4482.68,"bid":4482.58,"closed_only":true,"count":180,
+ "forming_last":false,"rows":[{"close":…,"high":…,"low":…,"open":…,
+ "time":1787061600,"volume":18687}, …]}
+```
+
+It says **`rows`**. `bridge.py` read **`candles`**. It says **`time`**;
+we read **`ts`**. So 180 perfectly good bars were discarded on every
+single call and the page reported EMPTY — a feed that had been working
+the entire time, while I sent the user to check keys and firewalls.
+
+I built to the contract as it was *described* rather than to the payload
+on the wire, and never once looked at a raw reply. Instance eleven of the
+day's pattern and the most expensive: HTTP 200, no error, no exception,
+just a number silently read as zero.
+
+- `bridge.py` now reads `candles` OR `rows`, and `ts` OR `time`
+  (`_row_time`). Rows still pass through **verbatim** — we widened what
+  we can *read*, we did not reshape what the bridge sends.
+- The chart JS and the Live Bridge table read both key sets too.
+- **The next rename will be a named fault, not an empty chart**: a reply
+  with no recognised array now returns DOWN and *prints the keys it
+  actually received* (`no candle array — expected 'candles' or 'rows',
+  got keys: [...]`). That single line would have saved this whole day.
+- Three tests, built from the real curl output rather than the spec: the
+  wire shape parses to LIVE with 180 bars; an unrecognised array names
+  its keys; the documented shape still works (the fix widens, never
+  swaps).
+387 tests passing (3 new). No migration.
+
+
 ## 4.31 — An expired plan is not a current one (caught on the live screen)
 
 Reported from the live chart: *"sl, tp same like yesterday."* Correct, and
