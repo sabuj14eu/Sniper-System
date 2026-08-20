@@ -837,7 +837,27 @@ def trade_desk(request: Request, symbol: str = "", brief_error: str = "",
         # desk is where the market is watched; /chart is where one
         # position is inspected.
         "mgmt": _desk_mgmt(db, symbol),
+        # v4.38 — EMA200 + MTF trend, measurement only (trend-ctx-v1).
+        "trend": _desk_trend(db, symbol),
     })
+
+
+def _desk_trend(db: Session, symbol: str) -> dict:
+    """Trend context for the desk strip. Renders the reason, never the
+    absence: no symbol and a broken read model are both named states."""
+    from app.services.trend_context import RULE
+
+    if not symbol:
+        return {"rule": RULE, "tfs": [], "fault": "no symbol selected"}
+    try:
+        from app.services.trend_context import mtf_context
+
+        return mtf_context(db, symbol)
+    except Exception as exc:                     # noqa: BLE001
+        log.exception("trend context failed for %s", symbol)
+        return {"rule": RULE, "tfs": [],
+                "fault": f"could not read trend context: "
+                         f"{type(exc).__name__}: {str(exc)[:140]}"}
 
 
 def _desk_mgmt(db: Session, symbol: str) -> dict:

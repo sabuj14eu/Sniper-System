@@ -1,5 +1,36 @@
 # Changelog
 
+## 4.38 — Trend context: EMA200 + MTF, measurement only
+
+First platform organ of the agreed measurement layer (spec locked
+2026-08-20, both sides). `services/trend_context.py` (trend-ctx-v1)
+answers three descriptive questions per timeframe (15m/1h/4h/1d) from
+stored CLOSED candles: EMA200 value, price distance from it (%), and
+slope (rising/flat/falling over 5 bars, <0.05% of price = flat). A
+label (UP/DOWN/MIXED/UNKNOWN) summarises the pair. Rendered as a grey
+strip on /desk — **context only, never a gate**, and grey on purpose:
+context in verdict-green would be the Freshness Law violation dressed
+as a feature.
+
+Three refusals are the release, not the numbers:
+- **Insufficient history (the bot box catch, delivered before the
+  build).** EMA200 needs 200 closed bars PER timeframe. DXY has ~100
+  per tf, US10Y likewise, the new pairs the same — exactly the macro
+  legs this context exists for. Under 200 bars the state is UNKNOWN
+  with `insufficient history (n/200 bars)` and NOTHING is computed —
+  an EMA200 from 100 bars is a different number wearing the same
+  label. Fixable at the source: `python mt5_reporter.py backfill`.
+- **Stale keeps its numbers but loses its label.** Newest closed bar
+  older than 3× the timeframe → state STALE, values shown with their
+  age, trend label collapses to UNKNOWN.
+- **Context can never become a gate, structurally.** No write path in
+  the module and no import from app/services or app/models — routers
+  only. Both guards verified by planting real bypasses (red, then
+  reverted, then green).
+
+No migration — read model over the existing `candles` table.
+Tests: `tests/test_trend_context.py` (9). Suite: 413 passing.
+
 ## 4.37 — Is the far bucket measuring DISTANCE, or DIRECTION?
 
 The bot box's objection, raised before anything touches a live gate, and

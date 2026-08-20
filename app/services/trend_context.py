@@ -1,0 +1,122 @@
+"""📏 TREND CONTEXT — EMA200 + multi-timeframe trend, MEASUREMENT ONLY
+(v4.38, built to the two-sides spec of 2026-08-20).
+
+WHAT THIS IS. For each timeframe it answers three descriptive questions
+from our own stored CLOSED candles: where is EMA200, how far is price
+from it (%), and is the EMA rising, flat or falling. That is the whole
+job. The output is context a person (or a later evidence table) can
+read — it never approves, rejects, gates, freezes or flips anything,
+and no engine module is allowed to import this file (a test enforces
+it). EVIDENCE AUTHORITY applies before any of this may ever influence
+a decision: two independent populations, n over the floor.
+
+THE INSUFFICIENT-HISTORY LAW (bot box catch, 2026-08-20). EMA200 needs
+200 closed bars PER TIMEFRAME. The macro legs this context matters most
+for — DXY, US10Y, the young crypto/FX feeds — have ~100 bars per tf
+until the reporter backfill runs. An EMA200 computed from 100 bars is a
+DIFFERENT NUMBER wearing the same label, and it would quietly poison
+the alignment leg it is being built for. So under 200 bars the state is
+UNKNOWN with "insufficient history (n/200 bars)" and NOTHING is
+computed. The floor never lowers (Quant Lab law parity).
+
+FRESHNESS LAW. A trend read from bars that stopped arriving is not a
+current trend. When the newest closed bar is older than 3× the
+timeframe the state is STALE: the numbers are still shown with their
+age, but the trend label collapses to UNKNOWN so no consumer can read
+a stale slope as a live one.
+
+READ-ONLY, structurally: this module SELECTs and returns dicts. It
+writes nothing, imports no engine, and is imported only by routers.
+"""
+from __future__ import annotations
+
+from sqlalchemy.orm import Session
+
+from app.models.trading import Candle
+from app.models.user import utcnow
+from app.services.market_time import aware, closed_only
+
+RULE = "trend-ctx-v1"
+EMA_PERIOD = 200          # the floor; never lowered, never seeded short
+SLOPE_LOOKBACK = 5        # closed bars between the two EMA readings
+SLOPE_FLAT_PCT = 0.05     # |ΔEMA| under this % of price reads as flat
+# Fetch depth: extra bars beyond the seed converge the EMA toward its
+# true value (a 200-bar-exact EMA equals the SMA). More is better; the
+# floor is still the floor.
+FETCH_BARS = EMA_PERIOD * 3 + SLOPE_LOOKBACK
+CONTEXT_TFS = ("15m", "1h", "4h", "1d")
+_TF_MINUTES = {"15m": 15, "1h": 60, "4h": 240, "1d": 1440}
+
+
+def _ema_series(closes: list[float], period: int) -> list[float]:
+    """Standard EMA: SMA seed over the first `period` values, then the
+    recursion. Returns one reading per bar from the seed bar onward."""
+    seed = sum(closes[:period]) / period
+    k = 2.0 / (period + 1.0)
+    out = [seed]
+    for value in closes[period:]:
+        out.append(value * k + out[-1] * (1.0 - k))
+    return out
+
+
+def ema200_context(db: Session, symbol: str, tf: str) -> dict:
+    """One timeframe's context. Every key exists in every state so the
+    template can `.get()` without branching on shape."""
+    base = {"tf": tf, "state": "UNKNOWN", "reason": "", "bars": 0,
+            "ema200": None, "price": None, "dist_pct": None,
+            "slope": "unknown", "label": "UNKNOWN", "age_s": None}
+    if tf not in _TF_MINUTES:
+        return {**base, "reason": f"no context timeframe named {tf!r}"}
+
+    rows = (db.query(Candle)
+            .filter(Candle.symbol == symbol, Candle.tf == tf)
+            .order_by(Candle.ts.desc()).limit(FETCH_BARS + 2).all())
+    rows = closed_only(list(reversed(rows)), tf)
+    n = len(rows)
+    base["bars"] = n
+    if n < EMA_PERIOD:
+        return {**base,
+                "reason": f"insufficient history ({n}/{EMA_PERIOD} bars)"}
+
+    closes = [float(r.close) for r in rows]
+    series = _ema_series(closes, EMA_PERIOD)
+    ema_now, price = series[-1], closes[-1]
+    dist_pct = round((price - ema_now) / ema_now * 100.0, 2)
+
+    slope = "unknown"
+    if len(series) > SLOPE_LOOKBACK:
+        delta_pct = (series[-1] - series[-1 - SLOPE_LOOKBACK]) / price * 100.0
+        slope = ("flat" if abs(delta_pct) < SLOPE_FLAT_PCT
+                 else "rising" if delta_pct > 0 else "falling")
+
+    age_s = int((utcnow() - aware(rows[-1].ts)).total_seconds())
+    stale_after = max(3600, _TF_MINUTES[tf] * 60 * 3)
+    if age_s > stale_after:
+        # Values shown with their age; the LABEL is withheld — a stale
+        # slope must never be consumed as a live trend.
+        return {**base, "state": "STALE", "bars": n, "ema200": ema_now,
+                "price": price, "dist_pct": dist_pct, "slope": slope,
+                "label": "UNKNOWN", "age_s": age_s,
+                "reason": f"newest closed bar is {age_s // 3600}h old — "
+                          f"this described the market then, not now"}
+
+    if slope == "unknown":
+        label = "UNKNOWN"
+    elif price > ema_now and slope == "rising":
+        label = "UP"
+    elif price < ema_now and slope == "falling":
+        label = "DOWN"
+    else:
+        label = "MIXED"
+    return {**base, "state": "OK", "bars": n, "ema200": ema_now,
+            "price": price, "dist_pct": dist_pct, "slope": slope,
+            "label": label, "age_s": age_s}
+
+
+def mtf_context(db: Session, symbol: str) -> dict:
+    """All context timeframes for one symbol, plus the sentence that
+    travels with them everywhere they are shown."""
+    return {"rule": RULE, "symbol": symbol,
+            "authority": "CONTEXT ONLY — describes the market, never "
+                         "approves, rejects or colours a signal",
+            "tfs": [ema200_context(db, symbol, tf) for tf in CONTEXT_TFS]}

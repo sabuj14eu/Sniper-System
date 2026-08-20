@@ -28,6 +28,30 @@ One organ per week, whatever the evidence names loudest. In order:
 exists AND both populations agree — the platform's lane table and v7's
 own filled trades. See CLAUDE.md "EVIDENCE AUTHORITY".
 
+### Measurement layer (spec locked 2026-08-20, both sides) — status
+- ✅ **DXY/US10Y/US30Y front-contract resolver — BOT SIDE, done
+  2026-08-20** (bot box report: nearest non-expired contract by MT5's
+  own `expiration_time`, hourly cache, 404 "rolled and no successor"
+  when none, `_U6` suffix parsed only as fallback; two planted bugs
+  confirmed red first — epoch-expiry on missing `expiration_time`, and
+  /execute routed through an analytics resolver. Read paths only).
+- ✅ **EMA200 + MTF trend context — PLATFORM, v4.38** (`trend_context`,
+  trend-ctx-v1, /desk strip, context only, structurally un-gateable).
+- ✅ Macro event reaction + optional-UNKNOWN US10Y leg — already live
+  since v4.24–4.26 (`reaction`, EventReaction); needed alignment, not
+  construction.
+- ⬜ **SHYAM, next time on the Windows box: run the reporter backfill.**
+  The macro legs show `UNKNOWN — insufficient history (~100/200 bars)`
+  until it runs: DXY 464 rows, US10Y 474, XRP/LTC/GBPUSD ~400 (counts
+  2026-08-20). One run fixes every young feed AND lifts the MAE replay
+  ceiling. On the box:
+  `set BB_BACKFILL_BARS=5000` then `python mt5_reporter.py backfill`
+  (same env vars as the service; symbol_select is done per symbol
+  inside; server dedupes, so re-running is safe).
+- ⬜ Recording trend context INTO evidence rows (alignment leg #2,
+  beside birth bias) — future organ; the read model computes for any
+  timestamp from closed candles, so nothing is lost by waiting.
+
 ## What is NOT in this repo (checked 2026-08-20 — do not go looking)
 
 A summary in conversation listed several organs as platform-side. Two of
