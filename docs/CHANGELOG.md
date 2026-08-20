@@ -62,10 +62,30 @@ historical series was written with the correct offset — GOLD's
 dailies sit at 21:00 UTC and 4h at 13/17/21, the grid a correct +3
 produces — and is NOT to be purged or reconstructed.
 
-No migration. Tests: `tests/test_candle_audit.py` (8),
+**HOLD ON THE PURGE — the DST finding (bot box, 21 Aug), which is the
+most important thing in this release.** The broker is EET/EEST and MT5
+returns history in server wall-clock time, so a scalar offset applied
+to a 5000-bar backfill is an hour wrong for every bar of the opposite
+season *even when detection succeeds*. That breaks the grid test in
+both directions: a correct season-aware series has TWO daily grids
+(21:00 summer / 22:00 winter) so the modal test condemns the minority
+season, while a scalar-converted series flattens both onto one grid
+and looks immaculate while being half wrong. `season_check()` tests
+exactly this and outranks the grid, and the purge is now BLOCKED IN
+THE DATA — a blocked report returns an empty `provable_ids` with the
+ids parked in `candidate_ids`, so no caller can delete from it, and
+the CLI refuses with exit 2 unless `--dst-answered` is passed. Two
+bugs the new tests caught in my own code: the block originally lived
+only in the CLI, and the CLI checked "nothing provable" BEFORE the
+block, printing a reassuring "nothing to purge" over 30k unexamined
+candidates. Also reported now: off-grid rows broken down by `source`
+and by season, since a season-aware writer beside a scalar writer
+produces this exact picture with nothing corrupt at all.
+
+No migration. Tests: `tests/test_candle_audit.py` (14),
 `tests/test_reporter_offset.py` (12, including a regression test that
 replays the incident's exact ticks — the old algorithm returns +2h from
-gold, verified — and the DST-drift halt). Suite: 446 passing.
+gold, verified — and the DST-drift halt). Suite: 452 passing.
 
 ## 4.40 — Agent downloads: the file, its hash, honest plain-text 404s
 

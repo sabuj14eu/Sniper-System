@@ -81,8 +81,21 @@ every bar pushed for 25 minutes was stamped an hour late.
 - **A push is not "delivered" until the receiver says what it stored.**
   The reporter logged "5000 candles pushed" while the platform silently
   dropped rows; both ends now report and compare counts.
+- **A SCALAR OFFSET CANNOT CONVERT A MULTI-YEAR SERIES.** The broker
+  runs EET/EEST and MT5 returns history in server wall-clock, so the
+  seasonal hour is inside the data. Subtracting one number from a deep
+  backfill is wrong by an hour for every bar of the opposite season
+  even when detection succeeds. Convert PER BAR through the broker's
+  DST calendar, or store the raw server stamp plus its timezone and
+  convert at read time.
+- **INTERNAL CONSISTENCY IS NOT CORRECTNESS**, and this is the trap
+  that outranks the rest: a uniformly-wrong series passes every
+  self-consistency test, because the error is uniform. Checking the
+  MODE of a distribution is not checking the distribution. Before
+  deleting anything on grid evidence, ask what a CORRECT series would
+  look like — here it has TWO grids, so the tidy one is the suspect.
 See `agents/mt5_reporter.detect_broker_offset`,
-`webhooks.upsert_candles_report`, `services/candle_audit`.
+`webhooks.upsert_candles_report`, `services/candle_audit.season_check`.
 
 ## EVIDENCE AUTHORITY (locked 2026-08-20, both sides agreed)
 A number is not a conclusion. Two rules, earned the day the first real

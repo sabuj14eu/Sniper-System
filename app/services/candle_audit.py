@@ -56,6 +56,7 @@ from collections import Counter
 from sqlalchemy.orm import Session
 
 from app.models.trading import Candle
+from app.services.market_time import aware
 
 # One place, matching the ingest's own vocabulary.
 PERIOD_S = {"1m": 60, "5m": 300, "15m": 900, "30m": 1800,
@@ -69,7 +70,111 @@ MIN_ROWS_FOR_GRID = 20
 
 
 def _epoch(ts) -> int:
-    return int(ts.timestamp())
+    return int(aware(ts).timestamp())
+
+
+# ── DST: the assumption underneath every grid test in this module ──────
+# The broker runs EET/EEST — UTC+2 in winter, UTC+3 in summer — and MT5
+# returns HISTORICAL bars in server wall-clock time, which carries that
+# seasonal change. The reporter subtracts ONE scalar offset from every
+# bar of a deep backfill, so a 5000-bar run is an hour wrong for every
+# bar from the opposite season EVEN WHEN DETECTION SUCCEEDS.
+#
+# That cuts both ways, and both ways are dangerous:
+#   (a) A season-aware (CORRECT) series has TWO daily grids across the
+#       year — 21:00 UTC in summer, 22:00 in winter. The modal-grid test
+#       calls the minority season off-grid. Correct data looks corrupt,
+#       and purging it would destroy real history.
+#   (b) A scalar-converted (WRONG) series flattens both seasons onto ONE
+#       residue, because the same number is subtracted from both. It
+#       looks immaculate to a modal test while being an hour wrong for
+#       half the year. Internal consistency is not correctness.
+# So season_check() below is the test that actually matters, and until a
+# human reads it, purging is BLOCKED — see audit()["purge_block"].
+EU_DST_START_MONTH, EU_DST_END_MONTH = 3, 10   # last Sunday, 01:00 UTC
+TRANSITION_GUARD_S = 7200   # ignore bars within 2h of a switch
+
+
+def _last_sunday(year: int, month: int) -> int:
+    """Day-of-month of the last Sunday (EU DST switches then, 01:00 UTC)."""
+    import calendar
+
+    last = calendar.monthrange(year, month)[1]
+    # weekday(): Monday=0 … Sunday=6
+    return last - ((calendar.weekday(year, month, last) + 1) % 7)
+
+
+def is_summer(ts) -> bool | None:
+    """EEST (UTC+3) or EET (UTC+2)? None near a switch, where an hour of
+    uncertainty in the stamp makes the answer itself uncertain."""
+    from datetime import datetime, timezone
+
+    ts = aware(ts)          # SQLite hands back naive datetimes
+    y = ts.year
+    start = datetime(y, EU_DST_START_MONTH, _last_sunday(y, EU_DST_START_MONTH),
+                     1, tzinfo=timezone.utc)
+    end = datetime(y, EU_DST_END_MONTH, _last_sunday(y, EU_DST_END_MONTH),
+                   1, tzinfo=timezone.utc)
+    for edge in (start, end):
+        if abs((ts - edge).total_seconds()) <= TRANSITION_GUARD_S:
+            return None
+    return start <= ts < end
+
+
+def season_check(db: Session, symbol: str, tf: str) -> dict:
+    """Do summer and winter bars sit on DIFFERENT grids, as they must if
+    the seasonal hour was ever applied?
+
+    This is the inverse of the modal test, and it is decisive in the
+    direction that matters most: a multi-season series whose summer and
+    winter bars share ONE residue was written with a scalar offset, so
+    half of it is an hour wrong — and no off-grid row will ever reveal
+    that, because the error is uniform."""
+    period = PERIOD_S.get(tf, 0)
+    out = {"symbol": symbol, "tf": tf, "state": "UNKNOWN", "note": "",
+           "summer_residues": {}, "winter_residues": {}, "rows": 0}
+    if not period:
+        return {**out, "note": f"no period known for tf {tf!r}"}
+    rows = _rows(db, symbol, tf)
+    out["rows"] = len(rows)
+
+    summer, winter = Counter(), Counter()
+    for r in rows:
+        season = is_summer(r.ts)
+        if season is None:
+            continue
+        (summer if season else winter)[_epoch(r.ts) % period] += 1
+    out["summer_residues"] = dict(summer.most_common(4))
+    out["winter_residues"] = dict(winter.most_common(4))
+
+    if not summer or not winter:
+        return {**out, "state": "SINGLE_SEASON",
+                "note": "this series does not span both EET and EEST, so "
+                        "the seasonal question cannot be answered from it"}
+    s_dom = summer.most_common(1)[0][0]
+    w_dom = winter.most_common(1)[0][0]
+    delta = (w_dom - s_dom) % period
+    if delta == 0:
+        return {**out, "state": "SCALAR_SUSPECTED",
+                "note": (f"summer and winter bars share residue {s_dom}s. A "
+                         f"season-aware series cannot do that: the broker "
+                         f"clock moves an hour between them. This series was "
+                         f"written with a SCALAR offset, so roughly half of "
+                         f"it is an hour wrong — and it will look perfectly "
+                         f"clean to every grid test, including this "
+                         f"module's. Do NOT purge on grid evidence here")}
+    if delta in (3600, period - 3600):
+        return {**out, "state": "SEASON_AWARE",
+                "note": (f"summer residue {s_dom}s, winter {w_dom}s — one "
+                         f"hour apart, which is what CORRECT per-bar "
+                         f"conversion produces. The minority season will "
+                         f"look 'off-grid' to the modal test and must NOT "
+                         f"be deleted")}
+    return {**out, "state": "MIXED_GRIDS",
+            "note": (f"summer residue {s_dom}s, winter {w_dom}s differ by "
+                     f"{delta}s — neither 0 nor an hour. More than one "
+                     f"writer or more than one bad offset is present; "
+                     f"investigate before deleting anything")}
 
 
 def _rows(db: Session, symbol: str, tf: str) -> list[Candle]:
@@ -188,6 +293,7 @@ def audit(db: Session, symbols: list[str], tfs: list[str] | None = None,
     tfs = tfs or ["1m", "15m", "1h", "4h", "1d"]
     grids = [grid_check(db, s, tf) for s in symbols for tf in tfs]
     twins = [twin_check(db, s, tf, shift_s) for s in symbols for tf in tfs]
+    seasons = [season_check(db, s, tf) for s in symbols for tf in tfs]
     direction = shift_direction(grids)
 
     offgrid_ids = [r["id"] for g in grids if g["state"] == "OFFGRID_FOUND"
@@ -198,32 +304,87 @@ def audit(db: Session, symbols: list[str], tfs: list[str] | None = None,
     elif direction["direction"] == "EARLY":
         twin_ids = [p["earlier_id"] for t in twins for p in t["pairs"]]
 
-    provable = sorted(set(offgrid_ids) | set(twin_ids))
+    candidates = sorted(set(offgrid_ids) | set(twin_ids))
     # The id window the corrupt run occupied. Ids are monotonic with
     # insertion, so this brackets the run — but rows inside it are NOT
     # automatically corrupt (the live 60s cycle was inserting good bars
     # at the same time), which is exactly why nothing here purges by
     # window. It is reported so a human can size the orphan problem.
     window = {}
-    if provable:
-        lo, hi = min(provable), max(provable)
+    if candidates:
+        lo, hi = min(candidates), max(candidates)
         inside = (db.query(Candle).filter(Candle.id >= lo, Candle.id <= hi)
                   .count())
         window = {"first_id": lo, "last_id": hi, "rows_inside": inside,
-                  "flagged_inside": len(provable),
-                  "unflagged_inside": inside - len(provable),
+                  "flagged_inside": len(candidates),
+                  "unflagged_inside": inside - len(candidates),
                   "note": "rows in this id range that are NOT flagged are "
                           "ambiguous: some are good bars the live cycle "
                           "wrote during the bad run, some may be orphaned "
                           "shifted bars whose correct twin was never "
                           "stored. This tool refuses to guess between them "
                           "— re-backfill the affected symbol/tf instead."}
+    # Which writers produced the off-grid rows? A season-aware writer and
+    # a scalar writer in the same table produce exactly this picture with
+    # nothing corrupt at all, and `source` tells them apart for free.
+    offgrid_sources: Counter = Counter()
+    offgrid_seasons: Counter = Counter()
+    if offgrid_ids:
+        for row in (db.query(Candle)
+                    .filter(Candle.id.in_(sorted(set(offgrid_ids))[:5000]))
+                    .all()):
+            offgrid_sources[row.source or "(none)"] += 1
+            season = is_summer(row.ts)
+            offgrid_seasons["summer" if season else
+                            "winter" if season is False else
+                            "near-switch"] += 1
+
+    # THE PURGE GATE. Deleting rows on grid evidence is only defensible
+    # once the seasonal question has been answered for this dataset, and
+    # the answer lives in `seasons` above.
+    blocks = []
+    if direction["direction"] == "MIXED":
+        blocks.append("more than one bad offset is present (" +
+                      ", ".join(f"{d:+d}s" for d in direction["deltas"]) +
+                      ") — episodes must be separated before any deletion")
+    bad_seasons = [s for s in seasons
+                   if s["state"] in ("SCALAR_SUSPECTED", "SEASON_AWARE",
+                                     "MIXED_GRIDS")]
+    if bad_seasons:
+        blocks.append(
+            "the DST question is live here: " +
+            "; ".join(f"{s['symbol']} {s['tf']} {s['state']}"
+                      for s in bad_seasons[:6]) +
+            ". Under EET/EEST a correct series has TWO grids and a "
+            "scalar-converted one has a single wrong grid, so off-grid "
+            "is not proof of corruption until this is resolved")
+    if offgrid_seasons and len(offgrid_seasons) > 1:
+        blocks.append(
+            "off-grid rows span seasons (" +
+            ", ".join(f"{k}={v}" for k, v in offgrid_seasons.most_common()) +
+            ") — check whether they correlate with winter/summer before "
+            "deleting; correct other-season bars look exactly like this")
+
+    # THE BLOCK LIVES IN THE DATA, NOT IN THE CLI. If any question above
+    # is unanswered, `provable_ids` is EMPTY and the ids stay parked in
+    # `candidate_ids`. A report that says "blocked" while still handing
+    # out a delete list is an accident waiting for a tired operator.
+    provable = [] if blocks else candidates
+
     return {"symbols": symbols, "tfs": tfs, "shift_s": shift_s,
-            "grids": grids, "twins": twins, "direction": direction,
+            "grids": grids, "twins": twins, "seasons": seasons,
+            "direction": direction,
             "offgrid_ids": sorted(set(offgrid_ids)),
             "twin_ids": sorted(set(twin_ids)),
+            "offgrid_sources": dict(offgrid_sources.most_common()),
+            "offgrid_seasons": dict(offgrid_seasons.most_common()),
+            "candidate_ids": candidates,
             "provable_ids": provable, "id_window": window,
+            "purge_block": blocks,
             "verdict": ("CORRUPTION FOUND" if provable else
+                        f"BLOCKED — {len(candidates)} candidate row(s), none "
+                        f"safe to delete until the questions below are "
+                        f"answered" if blocks and candidates else
                         "NO PROVABLE CORRUPTION")}
 
 

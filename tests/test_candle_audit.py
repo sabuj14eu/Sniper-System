@@ -229,3 +229,159 @@ def test_purge_ids_refuses_to_pick_its_own_victims():
            / "candle_audit.py").read_text()
     assert src.count(".delete(") == 1, "exactly one delete path"
     assert "def purge_ids(db: Session, ids: list[int])" in src
+
+
+# ── DST: the assumption the whole grid test rests on (bot box, 21 Aug) ──
+# The broker is EET/EEST. MT5 returns history in server wall-clock, so a
+# CORRECT series has two daily grids across the year and a scalar-
+# converted one has a single wrong grid. Correct data can look corrupt;
+# corrupt data can look immaculate. These tests pin both directions.
+
+JAN = int(datetime(2026, 1, 5, 22, 0, tzinfo=timezone.utc).timestamp())
+# The scalar case: winter bars stamped at the SUMMER hour, because one
+# number was subtracted from both seasons. Same residue, hour wrong.
+JAN_SCALAR = int(datetime(2026, 1, 5, 21, 0, tzinfo=timezone.utc).timestamp())
+JUL = int(datetime(2026, 7, 6, 21, 0, tzinfo=timezone.utc).timestamp())
+DAY = 86400
+
+
+def test_scalar_conversion_is_caught_even_though_the_grid_looks_perfect(client):
+    """THE DANGEROUS CASE. Every daily bar at 21:00 UTC, winter and
+    summer alike — which is what subtracting one number from both
+    seasons produces. The modal grid test sees nothing wrong; the
+    seasonal test must call it out, because half of it is an hour off."""
+    from app.database import SessionLocal
+    from app.services.candle_audit import audit, grid_check, season_check
+
+    db = SessionLocal()
+    try:
+        for i in range(40):                       # winter, stamped 21:00
+            _add(db, "DSTSCALAR", "1d", JAN_SCALAR + i * DAY, 100.0 + i)
+        for i in range(40):                       # summer, stamped 21:00
+            _add(db, "DSTSCALAR", "1d", JUL + i * DAY, 200.0 + i)
+        db.commit()
+        g = grid_check(db, "DSTSCALAR", "1d")
+        sc = season_check(db, "DSTSCALAR", "1d")
+        rep = audit(db, ["DSTSCALAR"], ["1d"])
+    finally:
+        db.close()
+    assert g["state"] == "CLEAN", "the grid test is fooled — that is the point"
+    assert sc["state"] == "SCALAR_SUSPECTED"
+    assert "half of it is an hour wrong" in sc["note"]
+    # And a clean grid must not be reported as a clean dataset.
+    assert rep["purge_block"], "a live DST question must block the purge"
+
+
+def test_season_aware_series_is_recognised_not_condemned(client):
+    """The other direction: winter dailies an hour later than summer
+    ones is what CORRECT per-bar conversion looks like. The modal test
+    will call the minority season off-grid — the seasonal test must
+    stop anyone deleting it."""
+    from app.database import SessionLocal
+    from app.services.candle_audit import audit, season_check
+
+    db = SessionLocal()
+    try:
+        for i in range(40):                        # winter at 22:00 UTC
+            _add(db, "DSTAWARE", "1d", JAN + i * DAY, 100.0 + i)
+        for i in range(40):                        # summer at 21:00 UTC
+            _add(db, "DSTAWARE", "1d", JUL + i * DAY, 200.0 + i)
+        db.commit()
+        sc = season_check(db, "DSTAWARE", "1d")
+        rep = audit(db, ["DSTAWARE"], ["1d"])
+    finally:
+        db.close()
+    assert sc["state"] == "SEASON_AWARE"
+    assert "must NOT be deleted" in sc["note"]
+    assert rep["purge_block"]
+
+
+def test_single_season_series_admits_it_cannot_answer(client):
+    from app.database import SessionLocal
+    from app.services.candle_audit import season_check
+
+    db = SessionLocal()
+    try:
+        for i in range(30):
+            _add(db, "DSTONE", "1d", JUL + i * DAY, 100.0 + i)
+        db.commit()
+        sc = season_check(db, "DSTONE", "1d")
+    finally:
+        db.close()
+    assert sc["state"] == "SINGLE_SEASON"
+    assert "cannot be answered" in sc["note"]
+
+
+def test_dst_boundary_arithmetic():
+    """Last Sunday of March and October 2026, and the guard around the
+    switch where an hour of doubt makes the season itself doubtful."""
+    from app.services.candle_audit import _last_sunday, is_summer
+
+    assert _last_sunday(2026, 3) == 29 and _last_sunday(2026, 10) == 25
+    assert is_summer(datetime(2026, 7, 1, tzinfo=timezone.utc)) is True
+    assert is_summer(datetime(2026, 1, 1, tzinfo=timezone.utc)) is False
+    assert is_summer(datetime(2026, 11, 1, tzinfo=timezone.utc)) is False
+    # Within two hours of the switch: no answer, rather than a wrong one.
+    assert is_summer(datetime(2026, 3, 29, 1, 0, tzinfo=timezone.utc)) is None
+    assert is_summer(datetime(2026, 10, 25, 1, 30, tzinfo=timezone.utc)) is None
+
+
+def test_mixed_offsets_block_the_purge_entirely(client):
+    """Production shows GOLD dailies at 00:00 UTC (a +0 offset — the old
+    'Assuming 0' fallback) beside 4h rows at +3600 (a +2 offset). Two
+    episodes in one dataset: nothing may be deleted until they are
+    separated."""
+    from app.database import SessionLocal
+    from app.services.candle_audit import audit
+
+    db = SessionLocal()
+    try:
+        clean = _series(db, "TWOBAD", "4h", 4 * HOUR, n=40)
+        _add(db, "TWOBAD", "4h", int(clean[-1].ts.timestamp()) + HOUR, 1.0)
+        _add(db, "TWOBAD", "4h", int(clean[-2].ts.timestamp()) + 2 * HOUR, 2.0)
+        db.commit()
+        rep = audit(db, ["TWOBAD"], ["4h"])
+    finally:
+        db.close()
+    assert rep["direction"]["direction"] == "MIXED"
+    assert rep["provable_ids"] == [], "MIXED must flag nothing as provable"
+    assert any("more than one bad offset" in b for b in rep["purge_block"])
+
+
+def test_cli_refuses_to_purge_while_a_question_is_open(client, monkeypatch,
+                                                       capsys):
+    """The gate must hold at the COMMAND, because that is what a tired
+    operator types at 2am. Blocked report + --purge --yes must delete
+    nothing and exit non-zero."""
+    import sys
+
+    from app.database import SessionLocal
+    from app.models.trading import Candle
+    from scripts import audit_candle_offsets as cli
+
+    db = SessionLocal()
+    try:
+        for i in range(40):                        # winter at 22:00 UTC
+            _add(db, "CLIGATE", "1d", JAN + i * DAY, 100.0 + i)
+        for i in range(40):                        # summer at 21:00 UTC
+            _add(db, "CLIGATE", "1d", JUL + i * DAY, 200.0 + i)
+        db.commit()
+        before = db.query(Candle).filter(Candle.symbol == "CLIGATE").count()
+    finally:
+        db.close()
+
+    monkeypatch.setattr(sys, "argv",
+                        ["audit", "--symbols", "CLIGATE", "--tfs", "1d",
+                         "--purge", "--yes"])
+    rc = cli.main()
+    out = capsys.readouterr().out
+    assert rc == 2, "a blocked purge must exit non-zero"
+    assert "REFUSING TO PURGE" in out and "PURGE BLOCKED" in out
+    assert "SEASON_AWARE" in out
+
+    db = SessionLocal()
+    try:
+        after = db.query(Candle).filter(Candle.symbol == "CLIGATE").count()
+    finally:
+        db.close()
+    assert after == before, "nothing may be deleted while a question is open"

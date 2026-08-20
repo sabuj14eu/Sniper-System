@@ -71,6 +71,11 @@ def main() -> int:
     ap.add_argument("--yes", action="store_true",
                     help="confirm the deletion; without it, --purge only "
                          "prints what it would delete")
+    ap.add_argument("--dst-answered", action="store_true",
+                    help="assert that the EET/EEST question below has been "
+                         "read and resolved for this dataset. Without it, "
+                         "purging is refused whenever the seasonal analysis "
+                         "says the grid test cannot be trusted.")
     args = ap.parse_args()
 
     db = SessionLocal()
@@ -113,6 +118,23 @@ def main() -> int:
         if not any(t["pairs"] for t in rep["twins"]):
             print("  none")
 
+        print("\n── SEASONS (EET/EEST) — the test that outranks the grid ──")
+        for sc in rep["seasons"]:
+            if sc["state"] in ("UNKNOWN",) and not sc["rows"]:
+                continue
+            print(f"  {sc['symbol']:<10} {sc['tf']:<4} {sc['state']:<17} "
+                  f"summer={sc['summer_residues']} winter={sc['winter_residues']}")
+            if sc["state"] in ("SCALAR_SUSPECTED", "SEASON_AWARE",
+                               "MIXED_GRIDS"):
+                print(f"      {sc['note']}")
+
+        if rep["offgrid_sources"]:
+            print("\n── WHO WROTE THE OFF-GRID ROWS ──")
+            for src, n in rep["offgrid_sources"].items():
+                print(f"  {src:<28} {n}")
+            print("  by season: " + ", ".join(
+                f"{k}={v}" for k, v in rep["offgrid_seasons"].items()))
+
         d = rep["direction"]
         print(f"\n── DIRECTION OF THE ERROR ── {d['direction']}\n   {d['note']}")
 
@@ -123,15 +145,32 @@ def main() -> int:
                   f"{w['flagged_inside']} provably bad, "
                   f"{w['unflagged_inside']} AMBIGUOUS.\n   {w['note']}")
 
-        print(f"\n── VERDICT ── {rep['verdict']}: "
-              f"{len(rep['provable_ids'])} row(s) provably mis-stamped "
+        print(f"\n── VERDICT ── {rep['verdict']}\n   "
+              f"{len(rep['candidate_ids'])} candidate row(s) "
               f"({len(rep['offgrid_ids'])} off-grid, "
-              f"{len(rep['twin_ids'])} shifted twins)")
+              f"{len(rep['twin_ids'])} shifted twins); "
+              f"{len(rep['provable_ids'])} safe to delete")
+
+        if rep["purge_block"]:
+            print("\n── PURGE BLOCKED ──")
+            for i, reason in enumerate(rep["purge_block"], 1):
+                print(f"  {i}. {reason}")
 
         if not args.purge:
             print("\nRead-only run. Add --purge --yes to delete the provable "
                   "rows above.")
             return 0
+        # ORDER MATTERS. The block is checked FIRST: with a blocked
+        # report `provable_ids` is empty by design, so testing that
+        # first printed a reassuring "nothing to purge" over thousands
+        # of unexamined candidates. Silence that reads as safety is the
+        # failure family this whole file exists to end.
+        if rep["purge_block"] and not args.dst_answered:
+            print("\nREFUSING TO PURGE. The reasons above are not warnings, "
+                  "they are unanswered questions, and every one of them can "
+                  "turn correct history into a deletion. Resolve them, then "
+                  "re-run with --dst-answered if you still want the purge.")
+            return 2
         if not rep["provable_ids"]:
             print("\nNothing provable to purge.")
             return 0

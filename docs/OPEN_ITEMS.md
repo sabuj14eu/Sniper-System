@@ -83,20 +83,43 @@ own filled trades. See CLAUDE.md "EVIDENCE AUTHORITY".
   3. re-audit and READ THE AMBIGUOUS COUNT. Bars shifted into a
      market-closed gap survive both steps and cannot be proven wrong;
      if that count is non-zero, say so rather than declaring victory.
-  **SCOPE — corrected 2026-08-21 by the bot box, and the correction is
-  load-bearing.** The blast radius is ONE manual run, 23:50–00:12 UTC
-  on 20 Aug, on the order of 80k rows: XAUUSD (1m/15m/1h/4h — its 1d
-  push returned 0 bars and is therefore CLEAN), XAGUSD (all tfs),
-  BTCUSD (all tfs), ETHUSD (partial). **The historical series was
-  written with the CORRECT offset and must not be purged or
-  reconstructed.** Proof from production, independent of any tool:
-  GOLD's dailies are stamped 21:00 UTC and its 4h bars 13:00/17:00/
-  21:00 UTC — exactly the grid a correct +3 offset produces on a UTC+3
-  server; a +2 error would have put them at 22:00 and 14/18/22. The
-  15m max of 20:30 and 1h max of 19:00 at ~20:45 UTC agree. This is
-  the same dominant-residue logic `grid_check` uses, done by hand.
+  **SCOPE — revised TWICE on 2026-08-21, and the second revision
+  retracts the first. Read both; the sequence is the lesson.**
+  - First revision (bot box): the blast radius is one manual run, four
+    symbols, and the history is clean — evidenced by GOLD's dailies at
+    21:00 UTC and 4h at 13/17/21, the grid a correct +3 produces.
+    I recorded that as proof. **It was the MODE, not the
+    distribution.** The audit then read every row and found 30,209
+    off-grid, with bar dates reaching back to 2007 and 2011 — the bad
+    run was 5000 bars DEEP, so it rewrote history in bar-time, not
+    just recent bars. Direction came back MIXED: GOLD's off-grid
+    dailies sit at 00:00 UTC (an offset of ZERO — the old "Assuming 0"
+    fallback firing) while its 4h rows sit +3600s (an offset of 2). At
+    least two bad episodes, not one.
+  - Second revision, and the reason NOTHING may be deleted yet: **the
+    broker is EET/EEST and MT5 returns history in server wall-clock,
+    so the seasonal hour is inside the data.** A scalar offset applied
+    to a deep backfill is wrong by an hour for every bar of the
+    opposite season EVEN WHEN DETECTION SUCCEEDS. That breaks the
+    grid test in both directions: a correct, season-aware series has
+    TWO daily grids (21:00 summer / 22:00 winter) and the modal test
+    calls the minority corrupt, while a scalar-converted series
+    flattens both onto one tidy grid and looks immaculate while being
+    an hour wrong for half the year. **Internal consistency is not
+    correctness.** So: confirm the DST question, purge only what
+    survives it, re-backfill the holes, re-audit. Better another day
+    than deleting a decade of silver dailies recorded in January.
+  - ⬜ **THE STRUCTURAL FIX, still unbuilt: per-bar conversion, not a
+    scalar.** Either convert each bar through the broker's DST
+    calendar (zoneinfo, e.g. Europe/Athens) or store the raw server
+    timestamp plus the broker timezone and convert at read time. A
+    single `BROKER_OFFSET_S` cannot be right for a multi-year series;
+    pinning it to 3 stops the drift but does not make winter bars
+    correct. This is a planned migration, not a midnight patch — new
+    data converted per-bar while old data is scalar would put two
+    grids in one table for a THIRD reason.
   So: the EMA200/MTF/outlook pause applies to THOSE FOUR SYMBOLS AND
-  THAT WINDOW, not to the dataset, and not to the other 14 symbols.
+  THAT WINDOW, but the DST finding is dataset-wide and unresolved.
 - 🔄 **Backfill RUNNING 2026-08-20 ~23:5x UTC** (18 symbols × 5 tfs,
   5000 bars each; XAUUSD/XAGUSD done in the pasted log). Shyam must
   still run `Restart-Service BrotherBotReporter` after "backfill
