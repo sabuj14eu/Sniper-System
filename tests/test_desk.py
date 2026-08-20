@@ -445,3 +445,119 @@ def test_the_evidence_table_measures_distance_at_decision_time(client):
         "from a LIMIT at the same distance — entry_dist_atr would then "
         "pool two different fill mechanisms in one bucket, and "
         "fill_rate_by_distance would need the side too.")
+
+
+def _obs(db, **kw):
+    from app.models.trading import LaneObservation
+    from app.models.user import utcnow
+
+    base = dict(symbol="DCONF", engine="auto-v1", tf="15m", lookback=40,
+                bar_ts=utcnow(), decision="BUY", order_type="BUY LIMIT",
+                entry=100.0, sl=99.0, tp1=102.0, structure="HH/HL",
+                atr=1.0, last_close=100.0, outcome="TP1",
+                evaluated_at=utcnow())
+    db.add(LaneObservation(**{**base, **kw}))
+
+
+def _clean_obs(db):
+    from app.models.trading import LaneObservation
+
+    db.query(LaneObservation).filter_by(symbol="DCONF").delete()
+    db.commit()
+
+
+def test_the_far_bucket_is_split_by_side_and_by_alignment(client):
+    """v4.37, the bot box's objection before any live gate moves: two
+    confounders sit inside the LIMIT population.
+
+    SIDE — a BUY LIMIT 3 ATR below needs the market to fall; a SELL LIMIT
+    3 ATR above needs it to rise. ALIGNMENT — their journal's oldest
+    finding is that counter-trend is the biggest loss driver, so if the
+    far bucket is mostly counter-trend then -0.19R measures DIRECTION and
+    a max-distance cap gates the wrong variable.
+
+    Here: far bucket loses overall, but every loser is against-bias and
+    the with-trend rows are positive. The verdict must name that."""
+    from app.database import SessionLocal
+    from app.services.desk import distance_confounders
+
+    db = SessionLocal()
+    _clean_obs(db)
+    # 25 against-bias losers beyond 3 ATR (SELL into a bullish bias)…
+    for _ in range(25):
+        _obs(db, entry_dist_atr=4.0, decision="SELL", order_type="SELL LIMIT",
+             bias="bullish", outcome="SL", outcome_r=-1.0)
+    # …and 25 with-trend winners at the same distance.
+    for _ in range(25):
+        _obs(db, entry_dist_atr=4.0, decision="BUY", bias="bullish",
+             outcome="TP1", outcome_r=0.8)
+    db.commit()
+
+    out = distance_confounders(db)
+    far = next(c for c in out["cuts"] if c["bucket"] == ">3 ATR")
+    assert far["all"]["n"] == 50
+    assert far["by_side"]["SELL"]["avg_r"] == -1.0
+    assert far["by_side"]["BUY"]["avg_r"] == 0.8
+    assert far["by_alignment"]["AGAINST-BIAS"]["n"] == 25
+    assert far["by_alignment"]["WITH-TREND"]["n"] == 25
+
+    # The whole point: the pooled number is negative, the with-trend cut
+    # is not, so the verdict must say direction — not distance.
+    assert out["verdict"] == "LIKELY COUNTER-TREND"
+    assert "gate the wrong variable" in out["note"]
+    _clean_obs(db)
+    db.close()
+
+
+def test_distance_survives_when_with_trend_also_loses(client):
+    """The other answer, which is equally worth having: if with-trend
+    candidates beyond 3 ATR still lose, the far-bucket result is not
+    counter-trend in disguise and distance is real."""
+    from app.database import SessionLocal
+    from app.services.desk import distance_confounders
+
+    db = SessionLocal()
+    _clean_obs(db)
+    for _ in range(25):
+        _obs(db, entry_dist_atr=4.0, decision="BUY", bias="bullish",
+             outcome="SL", outcome_r=-0.4)
+    db.commit()
+    out = distance_confounders(db)
+    assert out["verdict"] == "DISTANCE SURVIVES"
+    assert "not merely counter-trend in disguise" in out["note"]
+    _clean_obs(db)
+    db.close()
+
+
+def test_a_thin_split_refuses_to_conclude(client):
+    """Splitting three ways turns a thin sample into an invisible one.
+    Below the floor the answer is CANNOT SEPARATE — never a finding."""
+    from app.database import SessionLocal
+    from app.services.desk import SPLIT_FLOOR, distance_confounders
+
+    db = SessionLocal()
+    _clean_obs(db)
+    for _ in range(SPLIT_FLOOR - 1):
+        _obs(db, entry_dist_atr=4.0, decision="BUY", bias="bullish",
+             outcome="SL", outcome_r=-0.4)
+    db.commit()
+    out = distance_confounders(db)
+    assert out["verdict"] == "CANNOT SEPARATE"
+    assert "cannot be attributed to distance OR to direction" in out["note"]
+    _clean_obs(db)
+    db.close()
+
+
+def test_alignment_uses_the_bias_recorded_at_birth(client):
+    """Never a bias inferred later — the one that mattered is the one that
+    was true when the candidate was created, and it is already on the row."""
+    from app.services.desk import _alignment
+
+    assert _alignment("BUY", "bullish") == "WITH-TREND"
+    assert _alignment("SELL", "bullish") == "AGAINST-BIAS"
+    assert _alignment("SELL", "bearish") == "WITH-TREND"
+    assert _alignment("BUY", "bearish") == "AGAINST-BIAS"
+    # A stale or absent bias is UNKNOWN, never quietly counted as neutral
+    # agreement (FRESHNESS LAW).
+    for empty in ("", "UNKNOWN", "STALE", "neutral", None):
+        assert _alignment("BUY", empty) == "UNKNOWN"

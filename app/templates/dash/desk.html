@@ -478,4 +478,58 @@
   Stale candles produce no levels at all (Freshness Law), and nothing on this page places, modifies or closes an order.
 </div>
 {% endif %}
+
+{# ══ 📐 IS THE FAR BUCKET MEASURING DISTANCE, OR DIRECTION? (v4.37)
+
+   The bot box's objection before anything touches a live gate. Two
+   confounders sit inside the LIMIT population: SIDE (a BUY LIMIT 3 ATR
+   below needs the market to fall; a SELL LIMIT 3 ATR above needs it to
+   rise) and ALIGNMENT (their journal's oldest finding is that
+   counter-trend is the biggest loss driver, SELL bleed −406 R).
+
+   If the far bucket is mostly counter-trend, −0.19R at >3 ATR measures
+   DIRECTION, and a max-distance cap gates the wrong variable. ══ #}
+{% set dc = dist_cuts %}
+<div class="bg-slate-900 border border-slate-800 rounded-xl p-4 mb-4">
+  <div class="flex flex-wrap items-baseline justify-between gap-2 mb-1">
+    <h3 class="font-semibold text-white">📐 Entry distance — distance, or direction?</h3>
+    <span class="text-[10px] text-slate-600">{{ dc.engine }} · split floor n≥{{ dc.split_floor }}</span>
+  </div>
+  <div class="text-[11px] text-slate-500 mb-2">{{ dc.question }}</div>
+  <div class="text-base font-bold
+    {{ {'DISTANCE SURVIVES':'text-emerald-400','LIKELY COUNTER-TREND':'text-amber-400',
+        'CANNOT SEPARATE':'text-slate-300','NO DATA':'text-slate-500'}.get(dc.verdict, 'text-slate-300') }}">
+    {{ dc.verdict }}</div>
+  <div class="text-xs text-slate-400 mb-3 max-w-3xl">{{ dc.note }}</div>
+
+  <div class="overflow-x-auto">
+  <table class="data w-full text-xs">
+    <tr><th>Distance</th><th>All</th><th>BUY</th><th>SELL</th>
+      <th>With-trend</th><th>Against-bias</th><th>Bias unknown</th></tr>
+    {% for c in dc.cuts %}
+    <tr>
+      <td class="font-mono text-slate-300">{{ c.bucket }}</td>
+      {% for cell in [c['all'], c.by_side['BUY'], c.by_side['SELL'],
+                      c.by_alignment['WITH-TREND'], c.by_alignment['AGAINST-BIAS'],
+                      c.by_alignment['UNKNOWN']] %}
+      <td class="{{ 'text-slate-600' if cell.n < dc.split_floor else '' }}">
+        {% if cell.n %}
+        <span class="font-mono {{ 'text-rose-400' if cell.avg_r is not none and cell.avg_r < 0
+                                  else 'text-emerald-400' if cell.avg_r is not none else 'text-slate-500' }}">
+          {{ cell.avg_r if cell.avg_r is not none else '—' }}R</span>
+        <div class="text-[10px] text-slate-600">n={{ cell.n }} · fill {{ cell.fill_pct }}%</div>
+        {% else %}<span class="text-slate-700">—</span>{% endif %}
+      </td>
+      {% endfor %}
+    </tr>
+    {% endfor %}
+  </table>
+  </div>
+  <div class="text-[11px] text-slate-600 mt-2 max-w-3xl">
+    Cells below n={{ dc.split_floor }} are greyed — splitting a sample three ways is how a thin sample becomes an
+    invisible one, and the Evidence Law's floor applies to every cut, not just the pooled row. Alignment uses the
+    bias recorded AT BIRTH on each candidate, never one inferred later.
+  </div>
+</div>
+
 {% endblock %}

@@ -1,5 +1,44 @@
 # Changelog
 
+## 4.37 — Is the far bucket measuring DISTANCE, or DIRECTION?
+
+The bot box's objection, raised before anything touches a live gate, and
+the right one. My v4.36 contamination check cleared the *mechanism*
+confound (LIMIT-only, side fixed by direction at creation). It missed a
+second confound sitting **inside** the LIMIT population:
+
+1. **Side.** A BUY LIMIT 3 ATR below price needs the market to FALL 3
+   ATR; a SELL LIMIT 3 ATR above needs it to RISE 3 ATR. Same mechanism,
+   very different probabilities the moment there is any drift — and the
+   GOLD lanes were throwing SELL limits into a bullish bias all afternoon.
+2. **Alignment.** Their journal's oldest documented finding is that
+   counter-trend entries are the single biggest loss driver (SELL bleed
+   −406 R). **If the far bucket is mostly counter-trend, then −0.19R at
+   >3 ATR measures counter-trend, not distance** — and a Location-Gate
+   max-distance cap would gate the wrong variable, leaving the real one
+   untouched while appearing to work.
+
+`distance_confounders()` cuts the same buckets three ways — pooled, by
+side, by alignment — and states the question on the page: *does the far
+bucket's loss survive inside the with-trend rows?*
+
+- **DISTANCE SURVIVES** — with-trend beyond 3 ATR still loses, so the
+  result is not counter-trend in disguise.
+- **LIKELY COUNTER-TREND** — with-trend is fine and against-bias carries
+  the loss; the cap would gate the wrong variable.
+- **CANNOT SEPARATE** — the with-trend cell is under n=20. Splitting a
+  sample three ways is how a thin sample becomes an invisible one, so
+  every cell carries its own n and verdict, thin cells are greyed on the
+  page, and the headline refuses to conclude rather than guessing which
+  variable it is looking at.
+
+Alignment uses the bias **recorded at birth** on each observation, never
+one inferred later. Nothing is flipped, nothing is gated: this reports.
+All three verdicts are pinned by test, including the refusal.
+404 tests passing (4 new). No migration — every field this needs
+(`decision`, `bias`, `entry_dist_atr`, `outcome_r`) was already recorded.
+
+
 ## 4.36 — A passed limit is not a far one (the desk contradicted itself)
 
 Spotted on the live screen, on one card, at the same moment:

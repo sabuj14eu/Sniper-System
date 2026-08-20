@@ -808,7 +808,8 @@ def trade_desk(request: Request, symbol: str = "", brief_error: str = "",
     from app.services.brief import latest as latest_brief
     from app.services.collector import coverage as phase1_coverage
     from app.services.collector import current_spread as spread_now
-    from app.services.desk import desk_view, fill_rate_by_distance, tracked_symbols
+    from app.services.desk import (desk_view, distance_confounders,
+                                   fill_rate_by_distance, tracked_symbols)
     from app.services.market_memory import memory_stats
 
     symbols = tracked_symbols(db)
@@ -821,6 +822,8 @@ def trade_desk(request: Request, symbol: str = "", brief_error: str = "",
         "user": user, "active": "desk", "symbols": symbols,
         "symbol": symbol, "v": view, "now": utcnow(),
         "dist_stats": fill_rate_by_distance(db),
+        # v4.37 — is the far bucket measuring DISTANCE or DIRECTION?
+        "dist_cuts": distance_confounders(db),
         "phase1": phase1_coverage(db),
         "brief": latest_brief(db, symbol) if symbol else None,
         "memory": memory_stats(db),

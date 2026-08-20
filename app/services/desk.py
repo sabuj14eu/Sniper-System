@@ -297,8 +297,125 @@ def validity(c: dict, *, news: str | None = None, bias: str | None = None,
     return {"verdict": verdict, "checks": checks, "warnings": warnings}
 
 
+# Splitting a sample three ways turns a thin sample into an invisible
+# one. A cut below this floor is reported as CANNOT SEPARATE, never as a
+# finding (Evidence Law: n<20 is luck).
+SPLIT_FLOOR = 20
+
 DIST_BUCKETS = [(0.0, 0.5, "≤0.5 ATR"), (0.5, 1.0, "0.5-1"), (1.0, 1.5, "1-1.5"),
                 (1.5, 3.0, "1.5-3"), (3.0, 999.0, ">3 ATR")]
+
+
+def _alignment(decision: str, bias: str) -> str:
+    """WITH-TREND / AGAINST-BIAS / UNKNOWN, from the bias recorded AT BIRTH.
+
+    Never inferred from anything later — the bias that mattered is the one
+    that was true when the candidate was created, and it is already
+    written on the row (write-once).
+    """
+    b = (bias or "").strip().lower()
+    if b in ("", "unknown", "stale", "invalid", "neutral"):
+        return "UNKNOWN"
+    bull = "bull" in b
+    bear = "bear" in b
+    if not (bull or bear):
+        return "UNKNOWN"
+    if (decision == "BUY" and bull) or (decision == "SELL" and bear):
+        return "WITH-TREND"
+    return "AGAINST-BIAS"
+
+
+def distance_confounders(db: Session, engine: str | None = None) -> dict:
+    """Is the far bucket measuring DISTANCE, or something else? (v4.37)
+
+    The bot box's objection, and it is the right one to raise before any
+    live gate moves. `fill_rate_by_distance` says >3 ATR fills 34% and
+    pays -0.19R. But two confounders sit inside the LIMIT population:
+
+    1. **SIDE.** A BUY LIMIT 3 ATR below price needs the market to FALL
+       3 ATR; a SELL LIMIT 3 ATR above needs it to RISE 3 ATR. Same
+       mechanism, different probabilities the moment there is any drift.
+    2. **ALIGNMENT.** Their journal's oldest documented finding is that
+       counter-trend entries are the biggest single loss driver (SELL
+       bleed -406 R). If the far bucket is mostly counter-trend, then
+       -0.19R at >3 ATR may be measuring COUNTER-TREND, not distance —
+       and a max-distance cap would gate the wrong variable, leaving the
+       real one untouched while appearing to work.
+
+    So this cuts the same buckets three ways: pooled, by side, and by
+    alignment. The question it exists to answer, stated plainly on the
+    page: **does the far bucket's loss survive inside the WITH-TREND
+    rows?** If it does, distance is real. If it collapses, we have
+    re-derived a rule that already exists.
+
+    Every cell carries its own n and verdict. A cell under the Evidence
+    Law's floor is labelled, never read as a finding — splitting a sample
+    three ways is exactly how a thin sample becomes an invisible one.
+    """
+    from app.models.trading import LaneObservation
+    from app.services.stats import sample_verdict
+
+    q = (db.query(LaneObservation)
+         .filter(LaneObservation.decision != "WAIT",
+                 LaneObservation.evaluated_at.isnot(None),
+                 LaneObservation.entry_dist_atr.isnot(None)))
+    if engine:
+        q = q.filter(LaneObservation.engine == engine)
+    rows = q.all()
+
+    def cell(subset: list) -> dict:
+        filled = [r for r in subset if r.outcome in ("TP1", "SL", "TIMEOUT")]
+        rs = [r.outcome_r for r in subset if r.outcome_r is not None]
+        return {"n": len(subset), "filled": len(filled),
+                "fill_pct": round(len(filled) / len(subset) * 100)
+                            if subset else None,
+                "avg_r": round(sum(rs) / len(rs), 3) if rs else None,
+                "verdict": sample_verdict(len(subset))}
+
+    cuts = []
+    for lo, hi, label in DIST_BUCKETS:
+        got = [r for r in rows if lo <= r.entry_dist_atr < hi]
+        cuts.append({
+            "bucket": label,
+            "all": cell(got),
+            "by_side": {side: cell([r for r in got if r.decision == side])
+                        for side in ("BUY", "SELL")},
+            "by_alignment": {
+                name: cell([r for r in got
+                            if _alignment(r.decision, r.bias) == name])
+                for name in ("WITH-TREND", "AGAINST-BIAS", "UNKNOWN")},
+        })
+
+    # The headline comparison, computed rather than left to the eye.
+    far = next((c for c in cuts if c["bucket"] == ">3 ATR"), None)
+    verdict, note = "NO DATA", "no resolved candidates beyond 3 ATR yet"
+    if far and far["all"]["n"]:
+        pooled = far["all"]["avg_r"]
+        wt = far["by_alignment"]["WITH-TREND"]
+        ab = far["by_alignment"]["AGAINST-BIAS"]
+        if wt["n"] < SPLIT_FLOOR:
+            verdict = "CANNOT SEPARATE"
+            note = (f"only {wt['n']} with-trend candidates beyond 3 ATR "
+                    f"(need {SPLIT_FLOOR}). The pooled {pooled}R cannot be "
+                    f"attributed to distance OR to direction yet — and "
+                    f"guessing which is exactly what this cut exists to "
+                    f"prevent.")
+        elif wt["avg_r"] is not None and wt["avg_r"] < 0:
+            verdict = "DISTANCE SURVIVES"
+            note = (f"with-trend candidates beyond 3 ATR still lose "
+                    f"({wt['avg_r']}R over n={wt['n']}), so the far-bucket "
+                    f"result is not merely counter-trend in disguise.")
+        else:
+            verdict = "LIKELY COUNTER-TREND"
+            note = (f"with-trend beyond 3 ATR pays {wt['avg_r']}R over "
+                    f"n={wt['n']} while against-bias pays "
+                    f"{ab['avg_r']}R over n={ab['n']} — the far-bucket loss "
+                    f"looks like DIRECTION, not distance. A max-distance "
+                    f"cap would gate the wrong variable.")
+    return {"cuts": cuts, "verdict": verdict, "note": note,
+            "split_floor": SPLIT_FLOOR, "engine": engine or "all engines",
+            "question": "does the far bucket's loss survive inside the "
+                        "with-trend rows?"}
 
 
 def fill_rate_by_distance(db: Session, engine: str | None = None) -> list[dict]:
