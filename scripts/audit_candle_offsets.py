@@ -102,6 +102,12 @@ def main() -> int:
                     help="path to the pg_dump taken BEFORE the wipe. It is "
                          "checked for size and for actually mentioning the "
                          "symbol — keep it until the re-audit reads clean.")
+    ap.add_argument("--wipe-rebuilt", action="store_true",
+                    help="wipe a series even though it already shows the "
+                         "two-grid seasonal shape of a fresh rebuild. "
+                         "Without this, such a series is refused — a "
+                         "re-pasted wipe command deleted 7,483 freshly "
+                         "rebuilt rows on 2026-08-21.")
     ap.add_argument("--accept-depth-shortfall", action="store_true",
                     help="proceed when MT5 serves fewer bars than the table "
                          "holds ONLY because the difference is provably "
@@ -184,7 +190,8 @@ def main() -> int:
                     res = wipe_series(
                         db, sym, tf, dry_run=not args.yes,
                         dump_path=args.dump_file,
-                        accept_shortfall=args.accept_depth_shortfall)
+                        accept_shortfall=args.accept_depth_shortfall,
+                        force_rebuilt=args.wipe_rebuilt)
                     head = f"  {sym:<10} {tf:<4} {res['rows']:>7} rows"
                     if res["blocked"]:
                         rc = 2

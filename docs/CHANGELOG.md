@@ -1,5 +1,40 @@
 # Changelog
 
+## 4.47 — The audit learns to read correct data
+
+**THE REBUILD WORKS.** GOLD 1d, wiped and refilled through the per-bar
+writer, came back `SEASON_AWARE: summer={75600: 4436} winter={79200:
+3047}` — two grids, one hour apart, the shape this database had never
+once contained. The systemic scalar flaw is fixed end to end on
+production data.
+
+The pilot also exposed two things, both fixed:
+
+- **The audit itself was scalar-minded.** The modal grid test flagged
+  all 3,047 CORRECT winter bars as "off-grid" — exactly the false
+  positive predicted in v4.41's analysis, now observed live.
+  `grid_check` is season-aware: when each season's dominant residue
+  covers ≥90% of that season and the two differ by exactly the DST
+  hour, every bar is checked against ITS OWN season's grid. A correct
+  series reads CLEAN; a stray off BOTH grids is provable (and
+  purgeable — the post-rebuild cleanup path); a scalar series still
+  gets the modal test, and the 90% floor blocks the masquerade where
+  shifted copies out-vote a real seasonal grid. `SEASON_AWARE` stopped
+  being a purge blocker — the protection is structural now, which a
+  test pins by planting the exact production shape. Also: on 1m–1h the
+  seasonal hour is a whole number of bars, so `season_check` there says
+  NOT_DECIDABLE_TF instead of accusing every fine timeframe of being
+  scalar forever.
+- **The re-pasted command.** The wipe command, re-run from shell
+  history minutes after the rebuild, deleted the 7,483 fresh rows —
+  both original proofs (dump, depth) were still valid, so the gate let
+  it through. New guard: a series showing the two-grid shape with
+  nothing off-grid and no twins looks freshly rebuilt, and wiping it
+  now refuses without `--wipe-rebuilt`. Recovery cost: one repeat
+  backfill; MT5 is authoritative and re-serves everything.
+
+Tests: `tests/test_candle_audit.py` (24). Suite: 465 passing.
+
 ## 4.46 — The terminal answers the DST question itself
 
 Full probe results, and every series is recoverable — no TOO_SHALLOW

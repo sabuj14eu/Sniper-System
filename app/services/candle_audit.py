@@ -136,6 +136,18 @@ def season_check(db: Session, symbol: str, tf: str) -> dict:
            "summer_residues": {}, "winter_residues": {}, "rows": 0}
     if not period:
         return {**out, "note": f"no period known for tf {tf!r}"}
+    if 3600 % period == 0:
+        # v4.47 (found the moment the first series was rebuilt): on 1m..1h
+        # the seasonal hour is a whole number of bars, so a CORRECT
+        # per-bar series and a scalar one share a single residue — this
+        # test cannot tell them apart here, and calling that
+        # SCALAR_SUSPECTED would block every fine timeframe forever.
+        return {**out, "state": "NOT_DECIDABLE_TF",
+                "note": (f"a one-hour seasonal change is a whole number of "
+                         f"{tf} bars, so scalar and per-bar conversion "
+                         f"produce the same residue — this test cannot "
+                         f"distinguish them on this timeframe; the 4h/1d "
+                         f"verdicts for this symbol are the evidence")}
     rows = _rows(db, symbol, tf)
     out["rows"] = len(rows)
 
@@ -168,9 +180,9 @@ def season_check(db: Session, symbol: str, tf: str) -> dict:
         return {**out, "state": "SEASON_AWARE",
                 "note": (f"summer residue {s_dom}s, winter {w_dom}s — one "
                          f"hour apart, which is what CORRECT per-bar "
-                         f"conversion produces. The minority season will "
-                         f"look 'off-grid' to the modal test and must NOT "
-                         f"be deleted")}
+                         f"conversion produces. The grid test checks each "
+                         f"season against its own grid, so these winter "
+                         f"bars are ON grid, not anomalies")}
     return {**out, "state": "MIXED_GRIDS",
             "note": (f"summer residue {s_dom}s, winter {w_dom}s differ by "
                      f"{delta}s — neither 0 nor an hour. More than one "
@@ -199,10 +211,69 @@ def grid_check(db: Session, symbol: str, tf: str) -> dict:
         return {**out, "note": f"only {len(rows)} rows — too few to call a "
                                f"grid; not accusing the minority"}
 
+    out["decisive"] = (DEFAULT_SHIFT_S % period) != 0
+
+    # v4.47 — THE GRID TEST IS SEASON-AWARE NOW, because correct data has
+    # TWO grids. The first rebuilt series (GOLD 1d, 2026-08-21) came back
+    # perfect — summer 75600s, winter 79200s — and the old modal test
+    # flagged all 3,047 correct winter bars as "off-grid". A series
+    # qualifies for two-grid mode only when each season's dominant
+    # residue covers >=90% of that season AND the two differ by exactly
+    # the DST hour; a scalar series (same residue both seasons) and the
+    # corrupted mixtures fall back to the modal test unchanged. The 90%
+    # floor blocks the masquerade where a large shifted-winter population
+    # out-votes the real winter grid.
+    by_season = {"summer": [], "winter": [], None: []}
+    _KEY = {True: "summer", False: "winter", None: None}
+    for r in rows:
+        by_season[_KEY[is_summer(r.ts)]].append(r)
+    seasonal_dom = None
+    if (out["decisive"] and by_season["summer"] and by_season["winter"]):
+        doms = {}
+        for name in ("summer", "winter"):
+            c = Counter(_epoch(r.ts) % period for r in by_season[name])
+            res, n = c.most_common(1)[0]
+            doms[name] = res if n / len(by_season[name]) >= 0.9 else None
+        if (doms["summer"] is not None and doms["winter"] is not None
+                and (doms["winter"] - doms["summer"]) % period
+                in (3600, period - 3600)):
+            seasonal_dom = doms
+
+    if seasonal_dom:
+        out["dominant_residue"] = seasonal_dom
+        offgrid = []
+        for name in ("summer", "winter"):
+            offgrid += [r for r in by_season[name]
+                        if _epoch(r.ts) % period != seasonal_dom[name]]
+        # Near a DST switch the season is uncertain: either grid is fine.
+        both = set(seasonal_dom.values())
+        offgrid += [r for r in by_season[None]
+                    if _epoch(r.ts) % period not in both]
+        offgrid.sort(key=lambda r: r.id)
+        out["offgrid"] = [
+            {"id": r.id, "ts": r.ts,
+             "residue_delta_s": (_epoch(r.ts) % period)
+             - seasonal_dom[_KEY[is_summer(r.ts)] or "summer"]}
+            for r in offgrid]
+        n_ok = len(rows) - len(offgrid)
+        if not offgrid:
+            out["state"] = "CLEAN"
+            out["note"] = (f"all {len(rows)} bars sit on their season's own "
+                           f"grid (summer {seasonal_dom['summer']}s, winter "
+                           f"{seasonal_dom['winter']}s) — the two-grid "
+                           f"shape correct per-bar conversion produces")
+        else:
+            out["state"] = "OFFGRID_FOUND"
+            out["note"] = (f"{len(offgrid)} of {len(rows)} bars sit off BOTH "
+                           f"seasonal grids (summer {seasonal_dom['summer']}s"
+                           f", winter {seasonal_dom['winter']}s) that the "
+                           f"other {n_ok} keep — provably mis-stamped even "
+                           f"in a season-aware series")
+        return out
+
     residues = Counter(_epoch(r.ts) % period for r in rows)
     dominant, dom_n = residues.most_common(1)[0]
     out["dominant_residue"] = dominant
-    out["decisive"] = (DEFAULT_SHIFT_S % period) != 0
     offgrid = [r for r in rows if _epoch(r.ts) % period != dominant]
     out["offgrid"] = [{"id": r.id, "ts": r.ts,
                        "residue_delta_s": (_epoch(r.ts) % period) - dominant}
@@ -421,9 +492,11 @@ def audit(db: Session, symbols: list[str], tfs: list[str] | None = None,
         blocks.append("more than one bad offset is present (" +
                       ", ".join(f"{d:+d}s" for d in direction["deltas"]) +
                       ") — episodes must be separated before any deletion")
+    # SEASON_AWARE stopped being a blocker in v4.47: the grid test now
+    # checks each season against its own grid, so an off-grid row in a
+    # season-aware series is off BOTH grids and genuinely provable.
     bad_seasons = [s for s in seasons
-                   if s["state"] in ("SCALAR_SUSPECTED", "SEASON_AWARE",
-                                     "MIXED_GRIDS")]
+                   if s["state"] in ("SCALAR_SUSPECTED", "MIXED_GRIDS")]
     if bad_seasons:
         blocks.append(
             "the DST question is live here: " +
@@ -607,7 +680,8 @@ def _dump_covers(dump_path: str, symbol: str) -> tuple[bool, str]:
 
 
 def wipe_series(db: Session, symbol: str, tf: str, dry_run: bool = True,
-                dump_path: str = "", accept_shortfall: bool = False) -> dict:
+                dump_path: str = "", accept_shortfall: bool = False,
+                force_rebuilt: bool = False) -> dict:
     """Delete one symbol+timeframe ENTIRELY, so a corrected run can
     rewrite it from scratch.
 
@@ -636,6 +710,26 @@ def wipe_series(db: Session, symbol: str, tf: str, dry_run: bool = True,
     depth = depth_status(db, symbol, tf)
     dump_ok, dump_note = _dump_covers(dump_path, symbol)
     blocks = []
+    # THE RE-PASTED COMMAND GUARD (v4.47, added the day it happened): on
+    # 2026-08-21 the wipe command was run a second time from shell
+    # history, minutes after the rebuild, and deleted 7,483 freshly
+    # corrected rows. A series showing the two-grid seasonal shape with
+    # nothing off-grid and no twins looks exactly like a series that was
+    # JUST rebuilt with the fixed writer — wiping it again is almost
+    # always an accident, so it needs its own explicit flag.
+    if not force_rebuilt:
+        sc = season_check(db, symbol, tf)
+        g = grid_check(db, symbol, tf)
+        tw = twin_check(db, symbol, tf)
+        if (sc["state"] == "SEASON_AWARE" and g["state"] == "CLEAN"
+                and not tw["pairs"]):
+            blocks.append(
+                "LOOKS FRESHLY REBUILT — this series already shows two "
+                "seasonal grids with nothing off-grid and no twins, which "
+                "is what the corrected writer produces. Wiping it again is "
+                "usually a re-pasted command (it deleted 7,483 fresh GOLD "
+                "1d rows on 2026-08-21). Pass --wipe-rebuilt if you truly "
+                "mean to wipe it anyway")
     if not dump_ok:
         blocks.append(f"NO VERIFIED BACKUP — {dump_note}")
     # The override is NARROW on purpose: it clears the one case where the

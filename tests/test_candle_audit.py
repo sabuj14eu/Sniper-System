@@ -284,12 +284,15 @@ def test_scalar_conversion_is_caught_even_though_the_grid_looks_perfect(client):
 
 
 def test_season_aware_series_is_recognised_not_condemned(client):
-    """The other direction: winter dailies an hour later than summer
-    ones is what CORRECT per-bar conversion looks like. The modal test
-    will call the minority season off-grid — the seasonal test must
-    stop anyone deleting it."""
+    """Winter dailies an hour later than summer ones is what CORRECT
+    per-bar conversion looks like. v4.47 upgraded the protection from a
+    block to STRUCTURE: the grid test checks each season against its
+    own grid, so the winter bars are simply ON grid — never flagged,
+    nothing to block, and the whole series reads clean. (The first
+    production rebuild exposed the old behaviour: all 3,047 correct
+    winter bars flagged as off-grid.)"""
     from app.database import SessionLocal
-    from app.services.candle_audit import audit, season_check
+    from app.services.candle_audit import audit, grid_check, season_check
 
     db = SessionLocal()
     try:
@@ -299,12 +302,64 @@ def test_season_aware_series_is_recognised_not_condemned(client):
             _add(db, "DSTAWARE", "1d", JUL + i * DAY, 200.0 + i)
         db.commit()
         sc = season_check(db, "DSTAWARE", "1d")
+        g = grid_check(db, "DSTAWARE", "1d")
         rep = audit(db, ["DSTAWARE"], ["1d"])
     finally:
         db.close()
     assert sc["state"] == "SEASON_AWARE"
-    assert "must NOT be deleted" in sc["note"]
-    assert rep["purge_block"]
+    assert "ON grid, not anomalies" in sc["note"]
+    assert g["state"] == "CLEAN" and g["offgrid"] == []
+    assert "season's own grid" in g["note"]
+    assert rep["verdict"] == "NO PROVABLE CORRUPTION"
+    assert rep["purge_block"] == []
+
+
+def test_offgrid_in_a_season_aware_series_is_provable(client):
+    """The payoff of the two-grid test: a stray bar off BOTH seasonal
+    grids in an otherwise-correct series is now provable and purgeable —
+    the post-rebuild cleanup path."""
+    from app.database import SessionLocal
+    from app.services.candle_audit import audit
+
+    db = SessionLocal()
+    try:
+        for i in range(40):
+            _add(db, "DSTSTRAY", "1d", JAN + i * DAY, 100.0 + i)
+        for i in range(40):
+            _add(db, "DSTSTRAY", "1d", JUL + i * DAY, 200.0 + i)
+        stray = _add(db, "DSTSTRAY", "1d", JUL + 45 * DAY + 2 * HOUR, 9.0)
+        db.commit()
+        stray_id = stray.id
+        rep = audit(db, ["DSTSTRAY"], ["1d"])
+    finally:
+        db.close()
+    assert rep["offgrid_ids"] == [stray_id]
+    assert rep["purge_block"] == []
+    assert rep["provable_ids"] == [stray_id]
+
+
+def test_scalar_masquerade_does_not_reach_two_grid_mode(client):
+    """A scalar series whose shifted-winter copies nearly out-vote the
+    real winter grid must NOT be read as season-aware — the 90%%
+    dominance floor keeps it in modal mode where the copies are flagged."""
+    from app.database import SessionLocal
+    from app.services.candle_audit import grid_check
+
+    db = SessionLocal()
+    try:
+        for i in range(40):                        # scalar winter at 21:00
+            _add(db, "DSTMASQ", "1d", JAN_SCALAR + i * DAY, 100.0 + i)
+        for i in range(40):                        # summer at 21:00
+            _add(db, "DSTMASQ", "1d", JUL + i * DAY, 200.0 + i)
+        for i in range(30):                        # shifted winter copies
+            _add(db, "DSTMASQ", "1d", JAN_SCALAR + i * DAY + HOUR, 100.0 + i)
+        db.commit()
+        g = grid_check(db, "DSTMASQ", "1d")
+    finally:
+        db.close()
+    assert g["state"] == "OFFGRID_FOUND"
+    assert isinstance(g["dominant_residue"], int), "modal mode, not seasonal"
+    assert len(g["offgrid"]) == 30
 
 
 def test_single_season_series_admits_it_cannot_answer(client):
@@ -372,10 +427,17 @@ def test_cli_refuses_to_purge_while_a_question_is_open(client, monkeypatch,
 
     db = SessionLocal()
     try:
-        for i in range(40):                        # winter at 22:00 UTC
-            _add(db, "CLIGATE", "1d", JAN + i * DAY, 100.0 + i)
+        # A SCALAR series (both seasons on one grid) with planted
+        # off-grid copies: candidates exist and the DST question is
+        # live, so the purge must refuse. (v4.47: a SEASON_AWARE series
+        # no longer blocks — it reads clean structurally — so the gate
+        # is exercised on the case that still needs it.)
+        for i in range(40):                        # winter at 21:00 UTC
+            _add(db, "CLIGATE", "1d", JAN_SCALAR + i * DAY, 100.0 + i)
         for i in range(40):                        # summer at 21:00 UTC
             _add(db, "CLIGATE", "1d", JUL + i * DAY, 200.0 + i)
+        for i in range(5):                         # shifted copies
+            _add(db, "CLIGATE", "1d", JUL + i * DAY + HOUR, 200.0 + i)
         db.commit()
         before = db.query(Candle).filter(Candle.symbol == "CLIGATE").count()
     finally:
@@ -388,7 +450,7 @@ def test_cli_refuses_to_purge_while_a_question_is_open(client, monkeypatch,
     out = capsys.readouterr().out
     assert rc == 2, "a blocked purge must exit non-zero"
     assert "REFUSING TO PURGE" in out and "PURGE BLOCKED" in out
-    assert "SEASON_AWARE" in out
+    assert "SCALAR_SUSPECTED" in out
 
     db = SessionLocal()
     try:
@@ -718,3 +780,44 @@ def test_exact_depth_match_is_independent_evidence(client):
     assert inexact["state"] == "SHORTFALL_IS_FLAGGED"
     assert inexact["exact_match"] is False
     assert "independent confirmation" not in inexact["note"]
+
+
+def test_wipe_refuses_a_freshly_rebuilt_series(client, tmp_path):
+    """REPLAY OF 2026-08-21 13:0x. The wipe command was re-run from
+    shell history minutes after the rebuild and deleted 7,483 freshly
+    corrected rows. A series showing the two-grid seasonal shape with
+    nothing off-grid and no twins must refuse a wipe unless
+    --wipe-rebuilt is passed explicitly."""
+    import pytest
+
+    from app.database import SessionLocal
+    from app.models.trading import Candle, FeedDepthProbe
+    from app.services.candle_audit import wipe_series
+
+    db = SessionLocal()
+    try:
+        for i in range(40):                        # winter at 22:00 UTC
+            _add(db, "REPASTE", "1d", JAN + i * DAY, 100.0 + i)
+        for i in range(40):                        # summer at 21:00 UTC
+            _add(db, "REPASTE", "1d", JUL + i * DAY, 200.0 + i)
+        db.add(FeedDepthProbe(symbol="REPASTE", tf="1d", requested=20000,
+                              returned=100, source="mt5:test"))
+        db.commit()
+        dump = tmp_path / "d.sql"
+        dump.write_text("COPY candles\nREPASTE\t1d\n" + "x" * 9000)
+
+        # Both original proofs in hand — and it still refuses.
+        res = wipe_series(db, "REPASTE", "1d", dump_path=str(dump))
+        assert any("LOOKS FRESHLY REBUILT" in b for b in res["blocked"])
+        with pytest.raises(PermissionError):
+            wipe_series(db, "REPASTE", "1d", dry_run=False,
+                        dump_path=str(dump))
+        assert db.query(Candle).filter(
+            Candle.symbol == "REPASTE").count() == 80
+
+        # The explicit flag is the only way through.
+        ok = wipe_series(db, "REPASTE", "1d", dry_run=False,
+                         dump_path=str(dump), force_rebuilt=True)
+        assert ok["deleted"] == 80
+    finally:
+        db.close()
