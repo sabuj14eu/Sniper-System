@@ -1,5 +1,26 @@
 # Changelog
 
+## 4.51 — Reporter v1.6.0: a 502 is as transient as a timeout
+
+A deploy restarted the app container mid-backfill. Nginx answered 502
+for about fifteen seconds and the reporter discarded every batch
+instantly: **30,750 bars of a 60,000-bar run lost** (`XAGUSD 1m: 29250
+candles pushed`). Socket timeouts were already retried; an HTTP error
+was not, so the identical transient failure had two opposite outcomes
+depending on which layer produced it.
+
+`post()` now retries 429/500/502/503/504 with 2s/4s/8s backoff — long
+enough to span a container restart — and default `BB_POST_RETRIES`
+rises 1 → 3. **4xx is deliberately never retried**: a bad key or a
+malformed payload will be just as bad the second time, and retrying it
+only delays an honest failure. Both behaviours are pinned by tests.
+
+Operational note recorded with it: do not deploy the app while a
+backfill is running. The upsert is idempotent so nothing is lost
+permanently, but a re-run costs half an hour.
+
+Tests: `tests/test_reporter_offset.py` (17). Suite: 470 passing.
+
 ## 4.50 — One refusal must not abort the sweep
 
 A `--yes` wipe over SILVER and BTC deleted SILVER's 1m/15m/1h/4h, hit

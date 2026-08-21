@@ -279,3 +279,60 @@ def _expected_offset(reporter) -> int:
     off = reporter.BROKER_TZ.utcoffset(
         datetime.now(timezone.utc).replace(tzinfo=None))
     return int(off.total_seconds())
+
+
+# ── v1.6.0: transient HTTP errors are retried like timeouts ────────────
+
+def test_a_502_is_retried_not_discarded(reporter, monkeypatch):
+    """OBSERVED 2026-08-21 17:13. A deploy restarted the app container
+    mid-backfill; nginx answered 502 for ~15 seconds and the reporter
+    dropped every batch instantly — 30,750 bars of a 60,000-bar run
+    lost. Timeouts were already retried; a gateway error is just as
+    transient and must be too."""
+    calls = []
+
+    class _Resp:
+        def __init__(self, code):
+            self.status_code = code
+            self.text = "boom"
+
+        def json(self):
+            return {"ok": True, "stored": 7}
+
+    class _Session:
+        headers = {}
+
+        def post(self, *a, **k):
+            calls.append(1)
+            return _Resp(502 if len(calls) < 3 else 200)
+
+    monkeypatch.setattr(reporter, "session_http", _Session())
+    monkeypatch.setattr(reporter.time, "sleep", lambda *_: None)
+
+    ok, _ms, body = reporter.post("/api/v1/heartbeat/candles", {})
+    assert ok is True and body["stored"] == 7
+    assert len(calls) == 3, "two 502s should be retried, the third succeeds"
+
+
+def test_a_401_is_not_retried(reporter, monkeypatch):
+    """A bad key will be just as bad the second time — retrying a 4xx
+    only delays an honest failure."""
+    calls = []
+
+    class _Resp:
+        status_code = 401
+        text = "Bad key"
+
+    class _Session:
+        headers = {}
+
+        def post(self, *a, **k):
+            calls.append(1)
+            return _Resp()
+
+    monkeypatch.setattr(reporter, "session_http", _Session())
+    monkeypatch.setattr(reporter.time, "sleep", lambda *_: None)
+
+    ok, _ms, body = reporter.post("/api/v1/heartbeat/candles", {})
+    assert ok is False and body == {}
+    assert len(calls) == 1, "a 4xx must fail immediately"

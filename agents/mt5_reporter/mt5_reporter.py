@@ -62,9 +62,18 @@ PUSH_CANDLES = os.environ.get("BB_PUSH_CANDLES", "0") == "1"
 # several passes. One retry, because a timed-out POST may well have
 # succeeded server-side and re-sending the same bars is harmless.
 POST_TIMEOUT = int(os.environ.get("BB_POST_TIMEOUT", "60"))
-POST_RETRIES = int(os.environ.get("BB_POST_RETRIES", "1"))
+POST_RETRIES = int(os.environ.get("BB_POST_RETRIES", "3"))
+# v1.6.0 — statuses worth trying again. A 502/503/504 is the proxy
+# saying "nothing is listening right now", which on 2026-08-21 meant
+# the app container was mid-restart during a deploy: ~15 seconds of
+# gateway errors cost 30,750 bars of a 60,000-bar backfill. That is
+# every bit as transient as a socket timeout, which was already
+# retried, so the two are treated alike. 4xx is NOT retried — a bad
+# key or a malformed payload will be just as bad the second time.
+# Backoff 2s/4s/8s spans a container restart.
+RETRY_STATUSES = (429, 500, 502, 503, 504)
 CANDLE_SYMBOLS = [s.strip() for s in os.environ.get("BB_CANDLE_SYMBOLS", "").split(",") if s.strip()]
-REPORTER_VERSION = "1.5.0"
+REPORTER_VERSION = "1.6.0"
 # ---------------------------------------------------------------------------
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
@@ -330,6 +339,13 @@ def post(path: str, payload: dict) -> tuple[bool, float, dict]:
                                      timeout=POST_TIMEOUT)
             latency = (time.monotonic() - start) * 1000
             if resp.status_code >= 300:
+                retryable = resp.status_code in RETRY_STATUSES
+                if retryable and attempt < POST_RETRIES:
+                    log.warning("%s -> %s (transient) — retry %s/%s",
+                                path, resp.status_code, attempt + 1,
+                                POST_RETRIES)
+                    time.sleep(2 * (2 ** attempt))
+                    continue
                 log.warning("%s -> %s %s", path, resp.status_code,
                             resp.text[:200])
                 return False, latency, {}
@@ -342,7 +358,7 @@ def post(path: str, payload: dict) -> tuple[bool, float, dict]:
             if attempt < POST_RETRIES:
                 log.warning("%s failed (%s) — retry %s/%s",
                             path, exc, attempt + 1, POST_RETRIES)
-                time.sleep(2 * (attempt + 1))
+                time.sleep(2 * (2 ** attempt))
                 continue
             log.warning("%s failed after %s attempt(s): %s",
                         path, POST_RETRIES + 1, exc)
