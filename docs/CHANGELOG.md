@@ -1,5 +1,24 @@
 # Changelog
 
+## 4.55 — spread-only pushes can no longer refresh the bias clock
+
+Preparation for the bot box's periodic spread sampler (spec now in
+OPEN_ITEMS, built only if Shyam wants it). The `/webhooks/brain/bias`
+ingest stamped `updated_at` on EVERY post; a spread-only item with no
+`as_of` would therefore have dressed a days-old bias as fresh — the
+exact lie the Freshness Law exists to prevent. Now the bias clock
+moves only when a post carries bias content (trend / trend_strength /
+confidence / council fields / risk_level / as_of); a pure
+{symbol, spread, spread_points, spread_source, spread_at} item updates
+the spread and ITS OWN clock, nothing else.
+
+Ledger updated after verifying the bot session's report in the repos:
+BOT-P0-2 done brain-side (`6063676`, FALLBACK_ID acceptance watch on
+/funnel is now the platform's), entry_dist_atr in v7 telemetry
+(`89185a3`, second population clock started), mirror-close patch
+committed (`64d17f9`, awaiting the box paste), `post_outlook.py`
+verified against this ingest's exact contract. Suite: 497 passing.
+
 ## 4.54 — /chart levels update live; open tabs stop sitting stale
 
 Found by Shyam watching the live page: entry/SL/TP on /chart never

@@ -628,7 +628,18 @@ async def brain_bias(request: Request, db: Session = Depends(get_db),
         # not when it was posted. The bias push re-posts within 7 days with
         # the true decision timestamp in `as_of` — using post time here
         # would dress a 5-day-old bias as fresh.
-        bias.updated_at = parse_event_ts(item.get("as_of")) or utcnow()
+        # v4.55 — SPREAD-ONLY PUSHES MUST NOT REFRESH THE BIAS CLOCK. The
+        # periodic spread sampler (OPEN_ITEMS spec for the bot box) posts
+        # {symbol, spread, spread_points, spread_source, spread_at} with
+        # no bias content; stamping updated_at from such a post would
+        # dress a days-old bias as fresh — the exact lie the Freshness
+        # Law exists to prevent. Only a post carrying bias content moves
+        # the bias clock.
+        _bias_content = {"trend", "trend_strength", "confidence",
+                         "council_decision", "council_as_of", "risk_level",
+                         "as_of"}
+        if _bias_content & set(map(str, item)):
+            bias.updated_at = parse_event_ts(item.get("as_of")) or utcnow()
         # v4.8 SPREAD AT DECISION TIME (bot box, mt5_tick_at_decision).
         # Stored with its OWN timestamp: a spread is meaningful for
         # minutes, so consumers judge its age themselves rather than

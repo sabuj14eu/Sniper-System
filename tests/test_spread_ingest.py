@@ -120,3 +120,38 @@ def test_the_coverage_panel_reports_which_spread_state_we_are_in(client):
     assert "never" in gap["note"]              # never guessed / back-filled
     assert ("recorded on" in gap["note"]) == bool(gap["ok"])
     db.close()
+
+
+def test_a_spread_only_push_never_refreshes_the_bias_clock(client):
+    """v4.55 — the periodic-sampler guard. A post carrying ONLY spread
+    fields updates the spread and ITS clock but must not move
+    `updated_at`: stamping the bias clock from a spread sample would
+    dress a days-old bias as fresh — the exact Freshness Law lie. A
+    post carrying bias content still refreshes it."""
+    from app.database import SessionLocal
+    from app.models.trading import MarketBias
+
+    _post_bias(client, "SPRDONLY")             # establish the bias row
+    db = SessionLocal()
+    before = db.query(MarketBias).filter_by(symbol="SPRDONLY").one()
+    bias_clock = before.updated_at
+    db.close()
+
+    # Spread-only item, exactly per the OPEN_ITEMS sampler spec.
+    r = client.post("/webhooks/brain/bias", headers=H, json=[{
+        "symbol": "SPRDONLY", "spread": 0.5, "spread_points": 50,
+        "spread_source": "mt5_tick_sampler",
+        "spread_at": "2026-08-22T09:00:00Z"}])
+    assert r.status_code == 200, r.text
+
+    db = SessionLocal()
+    after = db.query(MarketBias).filter_by(symbol="SPRDONLY").one()
+    assert after.spread == 0.5                  # the sample landed…
+    assert after.updated_at == bias_clock       # …the bias clock did not move
+    db.close()
+
+    _post_bias(client, "SPRDONLY")              # real bias content…
+    db = SessionLocal()
+    again = db.query(MarketBias).filter_by(symbol="SPRDONLY").one()
+    assert again.updated_at != bias_clock       # …still moves the clock
+    db.close()

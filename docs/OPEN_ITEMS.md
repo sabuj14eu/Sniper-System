@@ -64,26 +64,55 @@ touched). **ALL 12 SHIPPED as v4.52** — proof:
 ### WHO OWES WHAT (2026-08-21)
 - **Shyam:** delete the USOIL alert in TradingView (30s). Secret
   rotations at the finish line (PLAT-SEC-1, four secrets now).
-- **Bot box:** Friday grade verdict (today, and unaffected by the
-  candle work — it reads `learning/trades.jsonl`, broker fills, not
-  candles); `entry_dist_atr` into v7 telemetry (deliberate session
-  only, touches the live bot file); BOT-P0-2 canonical signal_id;
+- **Bot box:** Friday grade verdict (unaffected by the candle work —
+  it reads `learning/trades.jsonl`, broker fills, not candles);
   send `sniper_executor.py` with the **sha256 of the bytes as sent** —
   the platform serves that digest, not a hash of its stored copy.
-- **Bot box, asked 2026-08-21 (platform can only be as fresh as the
-  mirror):**
-  (1) post weekly/monthly outlooks to `/webhooks/brain/outlook`
-  (symbol, horizon, thesis, scenarios[{when,level,reading}], source,
-  valid_h) — the v4.53 chips read ABSENT, correctly, until one exists;
-  never send `confidence`/`probability`/`chance`, refused by name;
-  (2) post signal STATUS transitions promptly (approved → executed →
-  closed) — /chart draws entry/SL/TP from the newest live-status
-  signal, so a close that never arrives keeps levels drawn until the
-  12h TTL, whatever the browser does;
-  (3) spread sample cadence: the desk read "spread STALE, last sample
-  17m old (limit 10m)" — a push at least every 10m while markets are
-  open would stop rows recording UNKNOWN between decisions (their
-  sampler, their call; UNKNOWN stays the honest fallback).
+  Still pending 2026-08-22: nssm's UTF-16 console output broke the
+  first hash attempt; a registry-based command is with Shyam.
+  /downloads keeps 404ing honestly until a hash-verified copy lands.
+- ✅ **BOT-P0-2 canonical signal_id — BOT SIDE DONE** (brain commit
+  `6063676`, verified in brother-brain-v2: Pine's id adopted verbatim,
+  minting only as fallback, `signal_id_source` stamped append-only).
+  **ACCEPTANCE WATCH, platform:** the FALLBACK_ID share on /funnel
+  falls toward zero after the brain deploy. If it has not fallen
+  within a few trading days of 2026-08-22, that is a FINDING — say so.
+- ✅ **entry_dist_atr into v7 telemetry — BOT SIDE DONE** (v7 commit
+  `89185a3`, verified: append-only schema field, captured VERBATIM
+  from Pine v18.12 on opens AND rejects, never computed bot-side;
+  deployed to the box 2026-08-22 01:27 per the bot session).
+  Forward-only: the n>=20–30 per bucket clock started at deploy. This
+  is the SECOND population for the >3 ATR question; the platform's
+  lane table stays a hypothesis generator, and nothing gates until
+  both populations agree, with-trend cell rules intact.
+- ⏳ **Trade closes into the mirror** — root cause found bot-side: the
+  deployed bot.py never called `mirror_v7_close` (patch committed as
+  v7 `64d17f9`, anchor-safe splice; **awaiting Shyam running the
+  patch_mirror_close paste on the box**). Until then /chart retires
+  levels only via the 12h TTL; the v4.54 30s re-poll and the TTL stay
+  as backstops afterwards too.
+- ⏳ **Outlook posts** — bot box built `post_outlook.py` (verified on
+  their branch: posts to `/webhooks/brain/outlook` with symbol,
+  horizon, thesis, source, scenarios when:level:reading, valid_hours —
+  matches this ingest's contract exactly, banned words refused
+  locally too). ABSENT chips remain correct until real posts arrive.
+- 📋 **SPEC FOR THE BOT BOX — periodic spread sampler (build only if
+  Shyam wants it; UNKNOWN stays the honest fallback meanwhile).**
+  POST `/webhooks/brain/bias` (existing route, existing secret
+  header), one item or a list, each item EXACTLY:
+      {"symbol": "<canonical, e.g. GOLD>",
+       "spread": <price units, float>,
+       "spread_points": <broker points, float, optional>,
+       "spread_source": "mt5_tick_sampler",
+       "spread_at": "<UTC ISO8601 of the SAMPLE moment>"}
+  Cadence: at least every 10 minutes per open symbol
+  (SPREAD_MAX_AGE_MIN=10 is the platform's staleness gate); skip
+  closed markets rather than posting a stale tick. `spread_at` is the
+  sample time, never the post time. Send NO other keys: as of v4.55
+  the ingest refreshes the BIAS clock only when a post carries bias
+  content (trend/strength/confidence/council/risk/as_of), so a
+  spread-only post can never dress an old bias as fresh — that guard
+  is deployed platform-side and is what makes this sampler safe.
 - **Platform (me):** the evidence-integrity order above; serve the
   executor once it arrives. *Already done and needing no further
   work: BTC wipe+refill, faster candle ingest (60s timeout + retries
