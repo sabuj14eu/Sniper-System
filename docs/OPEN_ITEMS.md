@@ -1,5 +1,68 @@
 # OPEN ITEMS — written down so they don't stay "later" forever
 
+## ⚡ START HERE (new session, 2026-08-21 22:00 UTC)
+
+Read CLAUDE.md first, then this file. Current state in six lines:
+
+- **Platform v4.51**, 470 tests passing, branch
+  `claude/brother-bot-trading-platform-58o7gr`. Reporter **v1.6.0**
+  live on the Windows box, validated against Europe/Athens.
+- **THE TIMESTAMP INCIDENT IS REPAIRED**, pending one verification
+  command (below). All four affected symbols wiped and rebuilt through
+  per-bar DST conversion; the final backfill pushed 399,404 candles at
+  2026-08-21 21:45 UTC.
+- **VERIFY FIRST, before trusting any candle-derived number:**
+  `cd /srv/brotherbot && docker compose exec app python -m
+  scripts.audit_candle_offsets --symbols GOLD,SILVER,BTC,ETH`
+  Expected: no OFF-GRID, no TWINS, `SEASON_AWARE` on every 4h/1d,
+  `NO PROVABLE CORRUPTION`, no purge blocks. **If it does not read
+  that way, the repair is not finished — do not start new work.**
+- Backup `/srv/brotherbot/backups/candles-2026-08-21.sql` (37 MB) is
+  the undo. **Delete it only after the audit above reads clean.**
+- **Next platform work: the 12-item evidence-integrity order** (see
+  "EVIDENCE INTEGRITY ORDER" below). Start at items 2 and 3, with the
+  contamination count first.
+- **Nothing about the trading logic changed today and nothing may.**
+  Location-Gate freeze stands; see EVIDENCE AUTHORITY in CLAUDE.md.
+
+### EVIDENCE INTEGRITY ORDER (12 items, received 2026-08-21)
+Scope: evidence transparency, NOT strategy. Items 9 and 12 are already
+satisfied by today's work (`candle_audit` + the ceremony; no rule was
+touched). Remaining, in order:
+1. ⬜ **Contamination count FIRST, and per trend-split.** The
+   load-bearing figure is `>3 ATR WITH-TREND −0.643R, n=368`, not the
+   pooled 827 — it is the one that would retire a Pine rule. Count
+   contaminated observations **per bucket AND per trend-split**
+   (lane observations whose `entry_dist_atr` was computed from
+   candles between 2026-08-20 23:50 and the rebuild, on
+   GOLD/SILVER/BTC/ETH). **If the with-trend cell drops below n=20
+   clean, the verdict is CANNOT SEPARATE** — never a re-derivation
+   from the survivors.
+2. ⬜ Item 2 — expectancy denominator stated explicitly; candidates /
+   filled / no-fill / resolved / pending / wins / losses separated so
+   no-fills can never be mixed into a filled-trade expectancy.
+3. ⬜ Item 3 — every distance observation stores snapshot_id, snapshot
+   ts, symbol, tf, entry, reference price, ATR tf/value/bar, distance
+   in price and in ATR, and the page reproduces the arithmetic.
+4. ⬜ Items 4–8, 10, 11 — snapshot identity per section, bucket labels
+   (`>3 ATR`, never `3 ATR`), sample-strength labels, the frozen
+   `round_snapshot_id` proof, closed-candle test, consistency tests.
+
+### WHO OWES WHAT (2026-08-21)
+- **Shyam:** delete the USOIL alert in TradingView (30s). Secret
+  rotations at the finish line (PLAT-SEC-1, four secrets now).
+- **Bot box:** Friday grade verdict (today, and unaffected by the
+  candle work — it reads `learning/trades.jsonl`, broker fills, not
+  candles); `entry_dist_atr` into v7 telemetry (deliberate session
+  only, touches the live bot file); BOT-P0-2 canonical signal_id;
+  send `sniper_executor.py` with the **sha256 of the bytes as sent** —
+  the platform serves that digest, not a hash of its stored copy.
+- **Platform (me):** the evidence-integrity order above; serve the
+  executor once it arrives. *Already done and needing no further
+  work: BTC wipe+refill, faster candle ingest (60s timeout + retries
+  on timeouts AND 5xx), NY lane as a visual peer of the four desk
+  lanes (v4.35).*
+
 Last reviewed 2026-08-17. Phase 1 is complete **as engineering** on both
 sides (see `V7_SELF_DEPENDENCE_PLAN.md` §3 and its status ledger). Nothing
 below blocks the Phase-1 dataset; all of it is real.
