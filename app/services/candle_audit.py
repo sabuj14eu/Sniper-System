@@ -55,7 +55,8 @@ from collections import Counter
 
 from sqlalchemy.orm import Session
 
-from app.models.trading import Candle
+from app.models.trading import Candle, FeedDepthProbe
+from app.models.user import utcnow
 from app.services.market_time import aware
 
 # One place, matching the ingest's own vocabulary.
@@ -342,11 +343,14 @@ def rebuild_forecast(db: Session, symbols: list[str], tfs: list[str]) -> list:
                     f"shifted copies. A rebuild overwrites the winter ones "
                     f"and leaves the summer ones behind, so deleting by "
                     f"residue before or after would hit real bars")
+            depth = depth_status(db, symbol, tf)
+            if not depth["safe"]:
+                notes.append(f"DEPTH {depth['state']}: {depth['note']}")
             out.append({"symbol": symbol, "tf": tf,
                         "expected": {"summer": exp["summer"],
                                      "winter": exp["winter"]},
                         "observed": {"summer": obs_s, "winter": obs_w},
-                        "notes": notes})
+                        "depth": depth, "notes": notes})
     return out
 
 
@@ -460,7 +464,103 @@ def audit(db: Session, symbols: list[str], tfs: list[str] | None = None,
                         "NO PROVABLE CORRUPTION")}
 
 
-def wipe_series(db: Session, symbol: str, tf: str, dry_run: bool = True) -> dict:
+# A probe older than this is not evidence about today's terminal — the
+# Max-bars setting may have changed, or the history may have rolled off.
+DEPTH_PROBE_MAX_AGE_H = 24
+# A dump smaller than this is not a dump of thousands of candle rows.
+MIN_DUMP_BYTES = 4096
+# How much of the dump to scan looking for the symbol, in bytes.
+DUMP_SCAN_BYTES = 64 * 1024 * 1024
+
+
+def depth_status(db: Session, symbol: str, tf: str) -> dict:
+    """Can MT5 give back at least what the table holds?
+
+    THE ONE FAILURE WITH NO UNDO. A wrong timestamp can be recomputed; a
+    deleted bar the terminal will not serve again is gone. We already
+    know the ceiling is real — XAUUSD 1d answered 0 bars with
+    `Terminal: Call failed` at a 5000-bar request — while the table
+    holds 11,375 SILVER dailies and 8,960 BTC dailies going back to
+    2011. The platform cannot ask MetaTrader anything, so this reads
+    the agent's recorded probe and refuses on absence exactly as it
+    refuses on a bad answer."""
+    rows = (db.query(Candle)
+            .filter(Candle.symbol == symbol, Candle.tf == tf).count())
+    probe = (db.query(FeedDepthProbe)
+             .filter(FeedDepthProbe.symbol == symbol, FeedDepthProbe.tf == tf)
+             .order_by(FeedDepthProbe.created_at.desc()).first())
+    base = {"symbol": symbol, "tf": tf, "stored_rows": rows,
+            "probe": None, "state": "NO_PROBE", "safe": False,
+            "note": (f"no depth probe recorded for {symbol} {tf}. The "
+                     f"platform cannot ask MT5 how far back it will serve, "
+                     f"so it cannot know whether these {rows} rows are "
+                     f"recoverable. Run  python mt5_reporter.py depth  on "
+                     f"the Windows box first.")}
+    if probe is None:
+        return base
+
+    age_h = (utcnow() - aware(probe.created_at)).total_seconds() / 3600
+    info = {"requested": probe.requested, "returned": probe.returned,
+            "oldest_ts": aware(probe.oldest_ts) if probe.oldest_ts else None,
+            "age_h": round(age_h, 1), "error": probe.error,
+            "source": probe.source}
+    if age_h > DEPTH_PROBE_MAX_AGE_H:
+        return {**base, "probe": info, "state": "PROBE_STALE",
+                "note": (f"the only depth probe for {symbol} {tf} is "
+                         f"{age_h:.0f}h old. Max-bars can be changed and "
+                         f"history rolls off, so a stale probe is not "
+                         f"evidence about today's terminal — re-run it")}
+    if probe.error:
+        return {**base, "probe": info, "state": "PROBE_ERROR",
+                "note": f"the probe itself failed: {probe.error}"}
+    if probe.returned < rows:
+        return {**base, "probe": info, "state": "TOO_SHALLOW",
+                "note": (f"MT5 returned {probe.returned} bars but the table "
+                         f"holds {rows}. Wiping would destroy "
+                         f"{rows - probe.returned} bar(s) the terminal will "
+                         f"NOT give back — permanently, with no fix. Raise "
+                         f"Tools > Options > Charts > Max bars in chart, "
+                         f"re-run the probe, and only proceed once this "
+                         f"reads DEEP_ENOUGH")}
+    return {**base, "probe": info, "state": "DEEP_ENOUGH", "safe": True,
+            "note": (f"MT5 served {probe.returned} bars {age_h:.0f}h ago "
+                     f"against {rows} stored — the rebuild can replace what "
+                     f"a wipe removes")}
+
+
+def _dump_covers(dump_path: str, symbol: str) -> tuple[bool, str]:
+    """Is there a real backup, and does it actually mention this symbol?
+    'A file exists' is not a backup; this is the cheap version of
+    checking that the right thing was dumped."""
+    import os
+
+    if not dump_path:
+        return False, ("no dump path given. Take a pg_dump of these rows "
+                       "FIRST and keep it until the re-audit reads clean")
+    if not os.path.isfile(dump_path):
+        return False, f"dump file not found: {dump_path}"
+    size = os.path.getsize(dump_path)
+    if size < MIN_DUMP_BYTES:
+        return False, (f"dump file is only {size} bytes — that is not a dump "
+                       f"of thousands of candle rows")
+    needle = symbol.encode()
+    scanned = 0
+    with open(dump_path, "rb") as fh:
+        while scanned < DUMP_SCAN_BYTES:
+            chunk = fh.read(1 << 20)
+            if not chunk:
+                break
+            if needle in chunk:
+                return True, f"{dump_path} ({size} bytes) mentions {symbol}"
+            scanned += len(chunk)
+            fh.seek(-min(len(needle), len(chunk)), 1)   # spans chunk edges
+    return False, (f"{dump_path} exists but {symbol} does not appear in the "
+                   f"first {min(scanned, DUMP_SCAN_BYTES)} bytes — is this "
+                   f"the dump of the right table?")
+
+
+def wipe_series(db: Session, symbol: str, tf: str, dry_run: bool = True,
+                dump_path: str = "") -> dict:
     """Delete one symbol+timeframe ENTIRELY, so a corrected run can
     rewrite it from scratch.
 
@@ -481,13 +581,33 @@ def wipe_series(db: Session, symbol: str, tf: str, dry_run: bool = True) -> dict
                          "— there is no sweep-everything mode")
     q = db.query(Candle).filter(Candle.symbol == symbol, Candle.tf == tf)
     n = q.count()
+
+    # TWO PROOFS BEFORE ANY DELETION, both demanded by the bot box and
+    # both about the same thing: a deleted bar MT5 will not re-serve is
+    # gone for good. Blockers are computed even for a dry run, so the
+    # dry run tells you whether the real one would be allowed.
+    depth = depth_status(db, symbol, tf)
+    dump_ok, dump_note = _dump_covers(dump_path, symbol)
+    blocks = []
+    if not dump_ok:
+        blocks.append(f"NO VERIFIED BACKUP — {dump_note}")
+    if not depth["safe"]:
+        blocks.append(f"DEPTH NOT PROVEN ({depth['state']}) — {depth['note']}")
+
+    out = {"symbol": symbol, "tf": tf, "rows": n, "deleted": 0,
+           "dry_run": dry_run, "depth": depth, "dump_note": dump_note,
+           "blocked": blocks}
+    if blocks:
+        if dry_run:
+            return out
+        raise PermissionError(
+            "refusing to wipe " + f"{symbol} {tf} ({n} rows): "
+            + " | ".join(blocks))
     if dry_run:
-        return {"symbol": symbol, "tf": tf, "rows": n, "deleted": 0,
-                "dry_run": True}
+        return out
     q.delete(synchronize_session=False)
     db.commit()
-    return {"symbol": symbol, "tf": tf, "rows": n, "deleted": n,
-            "dry_run": False}
+    return {**out, "deleted": n}
 
 
 def purge_ids(db: Session, ids: list[int]) -> int:

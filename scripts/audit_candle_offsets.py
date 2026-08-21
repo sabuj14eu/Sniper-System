@@ -13,7 +13,15 @@ USAGE — on the platform host (Contabo), inside the app container:
   docker compose exec app python -m scripts.audit_candle_offsets \
       --symbols GOLD,SILVER,BTCUSD,ETHUSD
 
-  # 2. Purge only what the audit could PROVE, after reading the report.
+  # 2. Prove MT5 can give back what a wipe removes (run this on the
+  #    WINDOWS box first, it is the only machine that can ask MT5):
+  #        python mt5_reporter.py depth
+  #    Then dump, then wipe one series at a time:
+  #        pg_dump ... -t candles > /srv/backups/candles-GOLD.sql
+  #        docker compose exec app python -m scripts.audit_candle_offsets \
+  #            --symbols GOLD --tfs 4h --wipe --dump-file /path/dump.sql --yes
+  #
+  # 3. Purge only what the audit could PROVE, after reading the report.
   docker compose exec app python -m scripts.audit_candle_offsets \
       --symbols GOLD,SILVER,BTCUSD,ETHUSD --purge --yes
 
@@ -28,22 +36,29 @@ that symbol/timeframe from MT5, which is authoritative.
 
 THE FULL REMEDY, IN THIS ORDER — and the order matters:
 
-  1. RE-BACKFILL FIRST, at least as deep as the bad run went, with the
-     offset pinned (BB_BROKER_UTC_OFFSET). This repairs more than it
-     looks: on 1m/15m/1h a shifted bar sits on a timestamp that is
-     itself a valid bar slot, so a correct run OVERWRITES it with the
-     right prices. Most of the damage disappears without anyone
-     deleting anything.
-  2. THEN run this audit and purge. What re-backfilling cannot fix is
-     the rows on timestamps that are not valid slots at all — the
-     off-grid 4h/1d phantoms — because no correct bar will ever be
-     written on top of them. Those are exactly what this tool proves
-     and removes.
-  3. RE-AUDIT to confirm, and read the AMBIGUOUS count. A residue can
-     survive both steps: bars shifted into a market-closed gap, where
-     no real bar exists to overwrite them and no grid rule condemns
-     them. If that count is not zero, say so out loud rather than
-     calling the data clean.
+  0. DEPTH PROBE on the Windows box (`python mt5_reporter.py depth`).
+     Nothing may be deleted until MT5 has PROVEN it will serve back at
+     least what the table holds. The terminal's Max-bars ceiling is
+     real and we have hit it. A deleted bar the terminal will not
+     re-serve is the one failure in this whole incident with no fix.
+  1. PG_DUMP the affected rows and keep the file until the re-audit
+     reads clean. The wipe checks that the dump exists, is a plausible
+     size, and actually mentions the symbol.
+  2. DEPLOY the corrected writer (reporter v1.5.0, per-bar DST), then
+     WIPE each affected symbol/timeframe, then re-backfill. Wiping
+     first is what makes the rebuild produce ONE population: per-bar
+     conversion moves winter bars to a different timestamp, so
+     rebuilding on top of scalar rows would leave corrected bars, old
+     scalar bars and shifted copies interleaved with no rule to
+     separate them.
+  3. THEN purge whatever the audit can still prove, and RE-AUDIT. Read
+     the AMBIGUOUS count out loud: bars shifted into a market-closed
+     gap survive everything and cannot be proven wrong. If that count
+     is not zero, say so rather than calling the data clean.
+
+  (An earlier version of this file said "re-backfill first, then
+  purge, with the offset pinned". That is SUPERSEDED: pinning a scalar
+  stops the drift but does not make winter bars correct.)
 """
 from __future__ import annotations
 
@@ -52,7 +67,8 @@ import sys
 
 from app.database import SessionLocal
 from app.models.trading import Candle
-from app.services.candle_audit import DEFAULT_SHIFT_S, audit, purge_ids
+from app.services.candle_audit import (DEFAULT_SHIFT_S, audit, purge_ids,
+                                       wipe_series)
 
 
 def _fmt(ts) -> str:
@@ -71,6 +87,16 @@ def main() -> int:
     ap.add_argument("--yes", action="store_true",
                     help="confirm the deletion; without it, --purge only "
                          "prints what it would delete")
+    ap.add_argument("--wipe", action="store_true",
+                    help="delete the named symbol/timeframe ENTIRELY so a "
+                         "corrected run can rebuild it. Requires "
+                         "--dump-file and a fresh depth probe proving MT5 "
+                         "will serve at least what is stored; refuses "
+                         "otherwise. Dry-run unless --yes.")
+    ap.add_argument("--dump-file", default="",
+                    help="path to the pg_dump taken BEFORE the wipe. It is "
+                         "checked for size and for actually mentioning the "
+                         "symbol — keep it until the re-audit reads clean.")
     ap.add_argument("--dst-answered", action="store_true",
                     help="assert that the EET/EEST question below has been "
                          "read and resolved for this dataset. Without it, "
@@ -136,6 +162,29 @@ def main() -> int:
                 print(f"  {src:<28} {n}")
             print("  by season: " + ", ".join(
                 f"{k}={v}" for k, v in rep["offgrid_seasons"].items()))
+
+        if args.wipe:
+            if not args.symbols.strip():
+                print("--wipe needs an explicit --symbols list.")
+                return 2
+            rc = 0
+            for sym in symbols:
+                for tf in tfs:
+                    res = wipe_series(db, sym, tf, dry_run=not args.yes,
+                                      dump_path=args.dump_file)
+                    head = f"  {sym:<10} {tf:<4} {res['rows']:>7} rows"
+                    if res["blocked"]:
+                        rc = 2
+                        print(f"{head}  REFUSED")
+                        for b in res["blocked"]:
+                            print(f"      {b}")
+                    elif res["dry_run"]:
+                        print(f"{head}  would delete (both proofs in hand; "
+                              f"add --yes)")
+                    else:
+                        print(f"{head}  DELETED {res['deleted']}")
+            print("\nBackup: " + (args.dump_file or "none given"))
+            return rc
 
         print("\n── WHAT A CORRECTED REBUILD WOULD DO ──")
         for f in rep["rebuild_forecast"]:

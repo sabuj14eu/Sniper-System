@@ -11,7 +11,7 @@ false POSITIVES as heavily as misses:
   twins — refusing to guess which copy is the bad one;
 - purge deletes exactly the flagged ids and leaves the correct bars.
 """
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 from app.models.trading import Candle
 
@@ -398,38 +398,114 @@ def test_cli_refuses_to_purge_while_a_question_is_open(client, monkeypatch,
     assert after == before, "nothing may be deleted while a question is open"
 
 
-def test_wipe_series_is_scoped_and_refuses_a_blank_target(client):
-    """The rebuild primitive. Explicit symbol AND timeframe, dry-run by
-    default, and no sweep-everything path to typo into."""
+def test_wipe_refuses_without_a_backup_and_without_proven_depth(
+        client, tmp_path):
+    """THE NO-UNDO GATE (bot box, 21 Aug). A wrong timestamp can be
+    recomputed; a bar MT5 will not re-serve is gone forever. So a wipe
+    needs two proofs — a dump that actually mentions the symbol, and a
+    recent probe showing the terminal serves at least what the table
+    holds. Every refusal below is one Shyam could otherwise hit at 2am.
+    """
     import pytest
 
     from app.database import SessionLocal
-    from app.models.trading import Candle
+    from app.models.trading import Candle, FeedDepthProbe
+    from app.models.user import utcnow
     from app.services.candle_audit import wipe_series
 
     db = SessionLocal()
     try:
+        _series(db, "WIPEME", "1d", DAY, n=30, start=JUL)
         _series(db, "WIPEME", "4h", 4 * HOUR, n=30)
-        _series(db, "WIPEME", "1h", HOUR, n=30)
-        _series(db, "KEEPME", "4h", 4 * HOUR, n=30)
+        _series(db, "KEEPME", "1d", DAY, n=30, start=JUL)
 
+        # No sweep-everything path to typo into.
         with pytest.raises(ValueError):
-            wipe_series(db, "", "4h")
+            wipe_series(db, "", "1d")
         with pytest.raises(ValueError):
             wipe_series(db, "WIPEME", "")
 
-        dry = wipe_series(db, "WIPEME", "4h")
-        assert dry["rows"] == 30 and dry["deleted"] == 0 and dry["dry_run"]
+        # Nothing proven at all: dry run REPORTS the blockers…
+        dry = wipe_series(db, "WIPEME", "1d")
+        assert dry["deleted"] == 0 and len(dry["blocked"]) == 2
+        assert any("NO VERIFIED BACKUP" in b for b in dry["blocked"])
+        assert any("DEPTH NOT PROVEN" in b for b in dry["blocked"])
+        # …and the real thing REFUSES rather than reporting.
+        with pytest.raises(PermissionError):
+            wipe_series(db, "WIPEME", "1d", dry_run=False)
+        assert db.query(Candle).filter(Candle.symbol == "WIPEME",
+                                       Candle.tf == "1d").count() == 30
+
+        # A file is not a backup: too small, then wrong table.
+        tiny = tmp_path / "tiny.sql"
+        tiny.write_text("COPY candles ...")
+        assert any("not a dump" in b for b in
+                   wipe_series(db, "WIPEME", "1d",
+                               dump_path=str(tiny))["blocked"])
+        wrong = tmp_path / "wrong.sql"
+        wrong.write_text("KEEPME\n" + "x" * 9000)
+        assert any("does not appear" in b for b in
+                   wipe_series(db, "WIPEME", "1d",
+                               dump_path=str(wrong))["blocked"])
+
+        good_dump = tmp_path / "candles.sql"
+        good_dump.write_text("COPY candles ...\nWIPEME\t1d\t...\n"
+                             + "x" * 9000)
+
+        # A probe that is too SHALLOW is the whole point: 12 < 30 rows.
+        db.add(FeedDepthProbe(symbol="WIPEME", tf="1d", requested=20000,
+                              returned=12, source="mt5:test"))
+        db.commit()
+        blocked = wipe_series(db, "WIPEME", "1d",
+                              dump_path=str(good_dump))["blocked"]
+        assert len(blocked) == 1 and "TOO_SHALLOW" in blocked[0]
+        assert "18 bar(s) the terminal will NOT give back" in blocked[0]
+
+        # A probe deep enough but STALE is not evidence about today's
+        # terminal. Its own symbol, because depth_status reads the NEWEST
+        # probe — as it should, a fresh shallow reading outranks an old
+        # deep one.
+        _series(db, "WIPESTALE", "1d", DAY, n=30, start=JUL)
+        db.add(FeedDepthProbe(symbol="WIPESTALE", tf="1d", requested=20000,
+                              returned=5000, source="mt5:test",
+                              created_at=utcnow() - timedelta(days=3)))
+        db.commit()
+        stale_dump = tmp_path / "stale.sql"
+        stale_dump.write_text("COPY candles ...\nWIPESTALE\t1d\n"
+                              + "x" * 9000)
+        blocked = wipe_series(db, "WIPESTALE", "1d",
+                              dump_path=str(stale_dump))["blocked"]
+        assert len(blocked) == 1 and "PROBE_STALE" in blocked[0]
+
+        # Both proofs in hand: it finally runs, and stays scoped.
+        db.add(FeedDepthProbe(symbol="WIPEME", tf="1d", requested=20000,
+                              returned=5000, source="mt5:test"))
+        db.commit()
+        ok = wipe_series(db, "WIPEME", "1d", dry_run=False,
+                         dump_path=str(good_dump))
+        assert ok["deleted"] == 30 and ok["blocked"] == []
+        assert db.query(Candle).filter(Candle.symbol == "WIPEME",
+                                       Candle.tf == "1d").count() == 0
+        # The other timeframe and the other symbol are untouched.
         assert db.query(Candle).filter(Candle.symbol == "WIPEME",
                                        Candle.tf == "4h").count() == 30
-
-        real = wipe_series(db, "WIPEME", "4h", dry_run=False)
-        assert real["deleted"] == 30
-        assert db.query(Candle).filter(Candle.symbol == "WIPEME",
-                                       Candle.tf == "4h").count() == 0
-        # Scoped: the other timeframe and the other symbol are untouched.
-        assert db.query(Candle).filter(Candle.symbol == "WIPEME",
-                                       Candle.tf == "1h").count() == 30
         assert db.query(Candle).filter(Candle.symbol == "KEEPME").count() == 30
     finally:
         db.close()
+
+
+def test_depth_probe_absence_is_a_refusal_not_a_default(client):
+    """No probe must never read as 'fine' — the platform cannot ask MT5
+    anything, and silence is the least safe thing to assume."""
+    from app.database import SessionLocal
+    from app.services.candle_audit import depth_status
+
+    db = SessionLocal()
+    try:
+        _series(db, "NOPROBE", "1d", DAY, n=25, start=JUL)
+        st = depth_status(db, "NOPROBE", "1d")
+    finally:
+        db.close()
+    assert st["state"] == "NO_PROBE" and st["safe"] is False
+    assert st["stored_rows"] == 25
+    assert "mt5_reporter.py depth" in st["note"]

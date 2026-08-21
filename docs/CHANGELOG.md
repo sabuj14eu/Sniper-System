@@ -1,5 +1,42 @@
 # Changelog
 
+## 4.43 — The wipe cannot run without a backup and a proven floor
+
+The bot box named the one failure in this incident with no undo: MT5's
+history depth is capped by the terminal's Max-bars setting, and we have
+already hit it — XAUUSD 1d answered 0 bars with `Terminal: Call failed`
+at a 5000-bar request. The table holds 11,375 SILVER dailies, 8,960 BTC
+dailies back to 2011, 7,684 GOLD. Wiping a series MT5 will only serve
+5,000 of destroys the remainder permanently. A wrong timestamp can be
+recomputed; a bar the terminal will not give back is gone.
+
+So `wipe_series` now refuses unless BOTH proofs are in hand:
+
+- **A verified backup.** `--dump-file` must exist, be a plausible size,
+  and actually CONTAIN the symbol — scanned for, not taken on trust,
+  because "a file exists" is not a backup of the right table.
+- **A proven floor.** New `feed_depth_probes` table (append-only) plus
+  `POST /webhooks/brain/feed-depth`, fed by a new reporter command,
+  `python mt5_reporter.py depth`. The platform cannot ask MetaTrader
+  anything, so absence of a probe is a REFUSAL, never a default. States:
+  NO_PROBE / PROBE_STALE (>24h — Max-bars can change and history rolls
+  off) / PROBE_ERROR / TOO_SHALLOW (with the exact shortfall: "wiping
+  would destroy 18 bars the terminal will NOT give back") / DEEP_ENOUGH.
+
+Blockers are computed on dry runs too, so a dry run answers "would the
+real one be allowed?"; the real call raises rather than reporting.
+`rebuild_forecast()` now prints the depth verdict beside where the
+corrected bars will land, which is where the bot box asked for it.
+
+Also fixed: the script docstring still carried the superseded
+"re-backfill first, then purge, offset pinned" remedy, contradicting
+the order agreed a version ago. A stale instruction beside a correct
+one is how the wrong one gets followed at 2am — it is struck through
+and replaced with the real sequence, depth probe first.
+
+Migration: new table `feed_depth_probes` (auto-created on startup).
+Tests: `tests/test_candle_audit.py` (17). Suite: 457 passing.
+
 ## 4.42 — Per-bar DST conversion; the scalar is gone
 
 The production audit answered the question and confirmed the bot box's

@@ -114,8 +114,16 @@ own filled trades. See CLAUDE.md "EVIDENCE AUTHORITY".
     conversion moves winter bars to a different timestamp, so running
     it against the existing scalar table adds a THIRD population.
   - ⬜ **THE REBUILD, in this order and no other** (Priority 3):
-    deploy reporter v1.5.0 → `wipe_series` each affected symbol/tf →
-    deep re-backfill from MT5 → purge whatever survives → re-audit.
+    **(0) depth probe on Windows — `python mt5_reporter.py depth` —
+    and (1) pg_dump kept until the re-audit reads clean**, both now
+    ENFORCED: `wipe_series` refuses without a dump that mentions the
+    symbol and a probe under 24h old proving MT5 serves at least what
+    is stored. Then deploy reporter v1.5.0 → wipe each affected
+    symbol/tf → deep re-backfill → purge whatever survives → re-audit.
+    ⚠️ Depth is NOT assumed to be fine: SILVER holds 11,375 dailies and
+    BTC 8,960 back to 2011, while a 5000-bar request has already failed
+    outright on XAUUSD 1d. Raising Tools > Options > Charts > Max bars
+    may lift the ceiling — the probe VERIFIES it, nobody assumes it.
     Affected: GOLD, SILVER, BTC, ETH on 4h/1d (30,209 provable rows,
     ~15% of those four symbols). The other 14 symbols were untouched
     by the corruption events, though every deep backfill everywhere

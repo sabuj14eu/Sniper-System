@@ -1112,3 +1112,53 @@ def _forbid_outlook_edits(mapper, connection, target):
             "outlooks is append-only: refusing to rewrite fields "
             f"{sorted(changed)} on row {target.id}. A changed mind is a "
             "NEW outlook; the old one stays as what was believed then.")
+
+
+class FeedDepthProbe(Base):
+    """📏 HOW DEEP CAN MT5 ACTUALLY GO? (v4.43)
+
+    Recorded because the platform cannot ask: MetaTrader lives on the
+    Windows box, and the terminal's Max-bars-in-chart setting is the
+    real ceiling — we already hit it when XAUUSD 1d answered 0 bars
+    with `Terminal: Call failed` on a 5000-bar request.
+
+    THIS ROW GATES A DELETION. Before `candle_audit.wipe_series` may
+    remove a series so it can be rebuilt, a probe must prove MT5 will
+    return AT LEAST as many bars as the table currently holds. SILVER
+    has 11,375 stored dailies; if the terminal serves 5,000, wiping
+    would destroy six thousand bars of history permanently — and unlike
+    a wrong timestamp, that has no fix. A measurement, not an
+    assumption: raising Max bars may lift the ceiling, and this is how
+    we verify it rather than believing it.
+    """
+
+    __tablename__ = "feed_depth_probes"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    symbol: Mapped[str] = mapped_column(String(32), index=True)
+    tf: Mapped[str] = mapped_column(String(8), index=True)
+    requested: Mapped[int] = mapped_column(Integer, default=0)
+    returned: Mapped[int] = mapped_column(Integer, default=0)
+    oldest_ts: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    newest_ts: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    error: Mapped[str] = mapped_column(String(200), default="")
+    source: Mapped[str] = mapped_column(String(64), default="")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, index=True)
+
+
+FROZEN_DEPTH_PROBE_FIELDS = {
+    "symbol", "tf", "requested", "returned", "oldest_ts", "newest_ts",
+    "error", "source",
+}
+
+
+@_sa_event.listens_for(FeedDepthProbe, "before_update")
+def _forbid_depth_probe_edits(mapper, connection, target):
+    changed = [a.key for a in sa_inspect(target).attrs
+               if a.key in FROZEN_DEPTH_PROBE_FIELDS and a.history.has_changes()]
+    if changed:
+        raise SnapshotImmutable(
+            "feed_depth_probes is append-only: refusing to rewrite "
+            f"{sorted(changed)} on row {target.id}. A probe gates a "
+            "deletion — editing one after the fact would let a wipe be "
+            "justified by a measurement that never happened.")

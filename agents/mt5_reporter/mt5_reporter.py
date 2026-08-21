@@ -603,11 +603,70 @@ def backfill(bars: int) -> None:
     log.info("backfill complete: %s candles. Check /admin/data for feed status.", total)
 
 
+def probe_depth(bars: int) -> None:
+    """Ask MT5 how far back it will ACTUALLY serve, per symbol and
+    timeframe, and report it to the platform.
+
+    Run:  python mt5_reporter.py depth
+
+    THIS GATES A DELETION. The platform holds 11,375 SILVER dailies and
+    8,960 BTC dailies going back to 2011; MT5's Max-bars-in-chart
+    setting is the real ceiling and we have already hit it (XAUUSD 1d
+    answered 0 bars with `Terminal: Call failed` at 5000). If a rebuild
+    wipes a series the terminal cannot re-serve, that history is gone
+    permanently — unlike a wrong timestamp, it has no fix. So the
+    platform refuses to wipe anything until this measurement says the
+    bars are recoverable. Raising Max bars may lift the ceiling; this
+    is how it gets VERIFIED rather than assumed."""
+    kwargs = {"path": MT5_TERMINAL_PATH} if MT5_TERMINAL_PATH else {}
+    if not mt5.initialize(**kwargs):
+        raise SystemExit(f"MT5 initialize failed: {mt5.last_error()}")
+    symbols = CANDLE_SYMBOLS or [s.name for s in (mt5.symbols_get() or [])
+                                 if s.visible][:10]
+    log.info("depth probe: asking for %s bars x %s x %s", bars, symbols,
+             [t for t, _ in CANDLE_TFS])
+    probes = []
+    for symbol in symbols:
+        if not mt5.symbol_select(symbol, True):
+            log.warning("depth %s: symbol_select failed", symbol)
+            probes.append({"symbol": symbol, "tf": "*", "requested": bars,
+                           "returned": 0,
+                           "error": "symbol not known to this terminal"})
+            continue
+        for tf_name, tf_const in CANDLE_TFS:
+            if tf_const is None:
+                continue
+            rates = mt5.copy_rates_from_pos(symbol, tf_const, 1, bars)
+            n = 0 if rates is None else len(rates)
+            entry = {"symbol": symbol, "tf": tf_name, "requested": bars,
+                     "returned": n, "error": ""}
+            if n:
+                entry["oldest_ts"] = server_epoch_to_utc(rates[0]["time"])
+                entry["newest_ts"] = server_epoch_to_utc(rates[-1]["time"])
+                log.info("depth %s %s: %s bars, oldest %s", symbol, tf_name, n,
+                         entry["oldest_ts"])
+            else:
+                entry["error"] = f"0 bars (last_error={mt5.last_error()})"
+                log.warning("depth %s %s: %s — the terminal will NOT serve "
+                            "this depth; raise Tools > Options > Charts > "
+                            "Max bars in chart", symbol, tf_name,
+                            entry["error"])
+            probes.append(entry)
+    login = str(mt5.account_info().login)
+    ok, _, body = post("/webhooks/brain/feed-depth",
+                       {"source": f"mt5:{login}", "probes": probes})
+    log.info("depth probe reported: %s (%s)", "ok" if ok else "FAILED",
+             body.get("stored", 0))
+
+
 def main() -> None:
     import sys
 
     if not API_KEY:
         raise SystemExit("Set BB_API_KEY (create one in the platform: Dashboard -> API)")
+    if len(sys.argv) > 1 and sys.argv[1] == "depth":
+        probe_depth(int(os.environ.get("BB_DEPTH_PROBE_BARS", "20000")))
+        return
     if len(sys.argv) > 1 and sys.argv[1] == "backfill":
         backfill(int(os.environ.get("BB_BACKFILL_BARS", "5000")))
         return
