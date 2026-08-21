@@ -4,9 +4,12 @@
 
 Read CLAUDE.md first, then this file. Current state in six lines:
 
-- **Platform v4.51**, 470 tests passing, branch
+- **Platform v4.53 in the repo**, 494 tests passing, branch
   `claude/brother-bot-trading-platform-58o7gr`. Reporter **v1.6.0**
   live on the Windows box, validated against Europe/Athens.
+  ⚠️ v4.52 DEPLOYED but its chip read v4.51 (the commit forgot the
+  bump — caught by Shyam reading the live page). Fixed in the 4.52
+  postscript commit; after the next deploy the chip reads 4.53.
 - **THE TIMESTAMP INCIDENT IS REPAIRED**, pending one verification
   command (below). All four affected symbols wiped and rebuilt through
   per-bar DST conversion; the final backfill pushed 399,404 candles at
@@ -38,8 +41,11 @@ touched). **ALL 12 SHIPPED as v4.52** — proof:
    `contamination_report`, rendered on /desk with the `>3 ATR
    WITH-TREND` cell highlighted as load-bearing; CANNOT SEPARATE when
    its CLEAN count is under n=20, counts only, never a re-derivation
-   from survivors. ⚠️ The PRODUCTION numbers exist only where the
-   production DB is: deploy v4.52, open /desk, read the verdict there.
+   from survivors. ✅ VERDICT READ on the live /desk 2026-08-21 22:47
+   UTC: **CLEAN SAMPLE SUFFICIENT** — 492 of 599 with-trend
+   observations beyond 3 ATR born outside the incident window. The
+   number now exists outside a plan. Re-examination on clean rows
+   stays a deliberate human act; the page imposes nothing.
 2. ✅ Denominator explicit — `distance_funnel` separates candidates /
    filled / no-fill / resolved / pending / wins / losses; the formula
    prints verbatim on the page; a no-fill flood provably cannot move
@@ -116,6 +122,14 @@ own filled trades. See CLAUDE.md "EVIDENCE AUTHORITY".
   Adopted the stricter validation bar as instructed: n≥20–30 AND a
   validation split AND two populations AND out-of-sample before any
   outlook-derived pattern is even a candidate for authority.
+- ✅ **Outlook scorecard + desk chips + ABSENT law — PLATFORM, v4.53**
+  (`outlook.scorecard`, outlook-score-v1 + chips at the top of /desk +
+  `state`/`gap_note` on the board). Expired outlooks graded against
+  the CLOSED 1d candles of their own window, each leg KNOWN or
+  UNKNOWN with its reason; a window under 60% stored refuses the
+  negative. An expired outlook with no successor renders as a GAP,
+  never as the standing opinion. Proof: `tests/test_outlook_scorecard.py`
+  (8 tests, suite 494). Confidence-by-name refusal untouched.
 - ⬜ **Item 11: macro transmission read model — PLATFORM, next organ.**
   Event → T+1D/5D/20D legs (DXY, US10Y, asset) computed from stored
   1d candles over the recorded `event_reactions`, each leg KNOWN or
