@@ -201,10 +201,15 @@ a named fault state), and a Jinja `[key]` lookup is banned in favour of
 
 
 **PLAT-SEC-1 — rotate the shared secrets that have been through a chat
-window.** Two now: the **v7 webhook secret** (pasted weeks ago, never
-rotated) and the **bridge key** for the live chart feed (issued
+window.** THREE now: the **v7 webhook secret** (pasted weeks ago, never
+rotated), the **bridge key** for the live chart feed (issued
 2026-08-19, delivered through chat with the last two characters withheld
-and completed by hand on the server). Neither value is in this repo, in a
+and completed by hand on the server), and the **MT5 reporter API key**
+`bb_…` (pasted in full on 2026-08-21 while sharing the reporter's env
+block — the whole point of loading it from the registry was that nobody
+should have to handle it). That key carries heartbeat-write permission,
+so a rotation is a dashboard action: create a new key, put it in the
+service env via `nssm edit`, restart, then revoke the old one. Neither value is in this repo, in a
 log, or on a page — the bridge key is scrubbed from every error string by
 `app/services/bridge.py` and asserted by test. Status: **deferred by
 explicit user decision** — the standing instruction is that security,
