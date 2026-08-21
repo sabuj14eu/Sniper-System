@@ -875,3 +875,42 @@ def test_losing_the_upsert_race_does_not_kill_the_batch(client, monkeypatch):
                                           tf="15m").count() == 3
     finally:
         db.close()
+
+
+def test_a_probe_that_returns_its_full_request_is_censored_not_shallow(client):
+    """OBSERVED 2026-08-21. Probes asked for 20,000 and got exactly
+    20,000 while tables held 20,171 — and the gate announced
+    'wiping would destroy 171 legitimate bars'. False: nobody had asked
+    MT5 for more than 20,000. A full-request return proves only 'at
+    least N', so the honest state is CENSORED with instructions, never
+    a loss claim. The distinction matters: TOO_SHALLOW says the history
+    does not exist, CENSORED says we did not look far enough."""
+    from app.database import SessionLocal
+    from app.models.trading import FeedDepthProbe
+    from app.services.candle_audit import depth_status
+
+    db = SessionLocal()
+    try:
+        _series(db, "CENSOR", "1d", DAY, n=50, start=JUL)
+        db.add(FeedDepthProbe(symbol="CENSOR", tf="1d", requested=40,
+                              returned=40, source="mt5:test"))
+        db.commit()
+        censored = depth_status(db, "CENSOR", "1d")
+
+        # Same shortfall, but the probe asked for MORE than it got: the
+        # terminal really is the limit, and that claim stands.
+        _series(db, "GENUINE", "1d", DAY, n=50, start=JUL)
+        db.add(FeedDepthProbe(symbol="GENUINE", tf="1d", requested=20000,
+                              returned=40, source="mt5:test"))
+        db.commit()
+        genuine = depth_status(db, "GENUINE", "1d")
+    finally:
+        db.close()
+
+    assert censored["state"] == "PROBE_CENSORED" and censored["safe"] is False
+    assert "measured our own ceiling" in censored["note"]
+    assert "BB_DEPTH_PROBE_BARS above 50" in censored["note"]
+    assert "destroy" not in censored["note"], "must not claim data loss"
+
+    assert genuine["state"] == "TOO_SHALLOW"
+    assert "legitimate bar(s)" in genuine["note"]

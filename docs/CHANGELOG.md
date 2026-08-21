@@ -1,5 +1,30 @@
 # Changelog
 
+## 4.49 — A censored probe measures the request, not the terminal
+
+**GOLD AND ETH ARE REBUILT AND CLEAN** — all four of their 4h/1d series
+read SEASON_AWARE with exactly two grids (4h summer 3600s / winter
+7200s; 1d 75600s / 79200s) and no off-grid rows or twins. The
+per-bar writer is proven across two full symbols.
+
+SILVER and BTC were re-backfilled WITHOUT the wipe, so their 4h now
+holds three residues — the new correct winter grid at 7200s beside
+4,082 surviving old scalar winter rows at 3600s. Exactly the
+three-population mixture the wipe-first order exists to prevent, and
+visible immediately in the seasonal breakdown.
+
+The bug this release fixes: probes asked MT5 for 20,000 bars and got
+exactly 20,000 while the tables held 20,171 — and the gate announced
+"wiping would destroy 171 legitimate bars." **False.** Nobody had asked
+MT5 for more than 20,000; a probe returning its full request proves
+only "at least N". New state `PROBE_CENSORED` says the probe measured
+our own ceiling and names the fix (raise `BB_DEPTH_PROBE_BARS` above
+the stored count). The distinction is the point: TOO_SHALLOW says the
+history does not exist, CENSORED says we did not look far enough — and
+only the first is a reason to fear a wipe.
+
+Tests: `tests/test_candle_audit.py` (26). Suite: 467 passing.
+
 ## 4.48 — The upsert survives losing a race
 
 Observed live at 14:42 during the BTC rebuild: the live 60s cycle and

@@ -586,6 +586,25 @@ def depth_status(db: Session, symbol: str, tf: str) -> dict:
     if probe.error:
         return {**base, "probe": info, "state": "PROBE_ERROR",
                 "note": f"the probe itself failed: {probe.error}"}
+    if probe.returned < rows and probe.requested and \
+            probe.returned >= probe.requested:
+        # v4.49 — A CENSORED PROBE MEASURES THE REQUEST, NOT THE TERMINAL.
+        # Observed 2026-08-21: probes asked for 20,000 and got exactly
+        # 20,000 while the table held 20,171, and the gate cried
+        # TOO_SHALLOW — "wiping would destroy 171 bars" — when the real
+        # answer was "nobody asked MT5 for more than 20,000". A probe
+        # that returns its full request proves only "at least N". Saying
+        # a series is unrecoverable on that basis is exactly the kind of
+        # confident wrong number this whole module exists to prevent.
+        return {**base, "probe": info, "state": "PROBE_CENSORED",
+                "shortfall": rows - probe.returned,
+                "note": (f"the probe asked for {probe.requested} bars and "
+                         f"got exactly {probe.returned} — it hit the REQUEST "
+                         f"limit, so it measured our own ceiling, not the "
+                         f"terminal's. The table holds {rows}. Nothing is "
+                         f"proven either way: re-run the probe with "
+                         f"BB_DEPTH_PROBE_BARS above {rows} and read it "
+                         f"again")}
     if probe.returned < rows:
         # A shortfall is not automatically a loss. The table also holds
         # rows we intend to DELETE, and MT5 was never going to return
