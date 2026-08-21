@@ -187,6 +187,11 @@ def research_view(ds: dict) -> dict:
         "events_next_12h": ds["news"]["events_next_12h"],
         "freshness": {k: ds["freshness"][k] for k in ("candles", "bias", "news")},
     }
+    # v4.52 (order item 8): the round's immutable snapshot id, stamped on
+    # the blind context too, so a stored round can PROVE its three lanes
+    # referenced one snapshot (see evidence_integrity.round_snapshot_proof).
+    # A hash of market state reveals no decision — the blind protocol holds.
+    ctx["snapshot_fingerprint"] = ds.get("fingerprint")
     ctx["context_fingerprint"] = hashlib.sha256(
         json.dumps(ctx, sort_keys=True, default=str).encode()).hexdigest()[:16]
     return ctx

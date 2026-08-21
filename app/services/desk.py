@@ -175,7 +175,14 @@ def tf_candidate(db: Session, symbol: str, tf: str = SWING_TF,
     if not rr1 or rr1 < MIN_RR:
         return {**common, "decision": "WAIT", "reasons": ["RR_TOO_LOW"],
                 "rr1": rr1}
+    # v4.52 (order item 3): distance at decision time, from THIS lane's
+    # own close and ATR — numerator and denominator from one snapshot by
+    # construction (all three numbers come from the same `rows`). The
+    # auto-v1 lane has stored this since v3.21; the tf lanes now match.
+    entry_dist_atr = (round(abs(last - entry) / atr_val, 2)
+                      if last is not None and atr_val else None)
     return {**common, "decision": direction, "order_type": order_type,
+            "entry_dist_atr": entry_dist_atr,
             "entry": px_round(entry, symbol), "sl": px_round(sl, symbol),
             "tp1": px_round(tp1, symbol), "tp2": px_round(tp2, symbol),
             "rr1": rr1, "rr2": round(abs(tp2 - entry) / risk, 2) if risk else None,
@@ -302,8 +309,11 @@ def validity(c: dict, *, news: str | None = None, bias: str | None = None,
 # finding (Evidence Law: n<20 is luck).
 SPLIT_FLOOR = 20
 
-DIST_BUCKETS = [(0.0, 0.5, "≤0.5 ATR"), (0.5, 1.0, "0.5-1"), (1.0, 1.5, "1-1.5"),
-                (1.5, 3.0, "1.5-3"), (3.0, 999.0, ">3 ATR")]
+# v4.52 (order item 5): every label carries its unit and its bounds —
+# the far bucket is ">3 ATR", never a bare "3 ATR" that reads as a value.
+DIST_BUCKETS = [(0.0, 0.5, "≤0.5 ATR"), (0.5, 1.0, "0.5–1 ATR"),
+                (1.0, 1.5, "1–1.5 ATR"), (1.5, 3.0, "1.5–3 ATR"),
+                (3.0, 999.0, ">3 ATR")]
 
 
 def _alignment(decision: str, bias: str) -> str:
@@ -364,13 +374,18 @@ def distance_confounders(db: Session, engine: str | None = None) -> dict:
     rows = q.all()
 
     def cell(subset: list) -> dict:
+        from app.services.evidence_integrity import sample_strength
+
         filled = [r for r in subset if r.outcome in ("TP1", "SL", "TIMEOUT")]
         rs = [r.outcome_r for r in subset if r.outcome_r is not None]
         return {"n": len(subset), "filled": len(filled),
                 "fill_pct": round(len(filled) / len(subset) * 100)
                             if subset else None,
                 "avg_r": round(sum(rs) / len(rs), 3) if rs else None,
-                "verdict": sample_verdict(len(subset))}
+                "verdict": sample_verdict(len(subset)),
+                # informational display label only (order item 6) — the
+                # Evidence-Law verdict above stays the deciding one
+                "strength": sample_strength(len(subset))}
 
     cuts = []
     for lo, hi, label in DIST_BUCKETS:

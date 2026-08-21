@@ -130,6 +130,33 @@ def observe(db: Session, symbol: str, horizon: dict, shared: dict | None = None)
     if spread is None:
         spread = ctx["spread"] if "spread" in ctx else current_spread(db, symbol)["spread"]
     now = utcnow()
+    # v4.52 (order item 3): the distance must reproduce from the row
+    # alone. Every factor of |entry − reference| / ATR is written down
+    # WITH its snapshot identity — all values come from the one candidate
+    # dict `c`, which was computed from one set of closed bars, so the
+    # numerator and the ATR cannot come from different snapshots.
+    provenance = None
+    if c.get("entry") is not None:
+        _entry, _ref, _atr = c.get("entry"), c.get("last_close"), c.get("atr")
+        provenance = {
+            # the shared DecisionSnapshot fingerprint when one existed;
+            # otherwise a deterministic id naming the exact closed bar the
+            # whole computation anchored to — never an empty identity
+            "snapshot_id": str(ctx.get("fingerprint")
+                               or c.get("snapshot_fingerprint")
+                               or f"bar:{symbol}:{c.get('tf', tf)}:"
+                                  f"{bar_ts.isoformat()}"),
+            "snapshot_ts": str(c.get("ts") or now.isoformat()),
+            "symbol": symbol, "tf": c.get("tf", tf),
+            "entry": _entry, "reference_price": _ref,
+            "atr_tf": c.get("tf", tf), "atr_value": _atr,
+            "atr_bar_ts": bar_ts.isoformat(),
+            "distance_price": (round(abs(_entry - _ref), 6)
+                               if _entry is not None and _ref is not None
+                               else None),
+            "distance_atr": c.get("entry_dist_atr"),
+            "formula": "|entry - reference_price| / ATR(tf) = distance_ATR",
+        }
     db.add(LaneObservation(
         symbol=symbol, engine=engine, tf=c.get("tf", tf),
         lookback=int(c.get("lookback") or horizon["lookback"]),
@@ -149,7 +176,8 @@ def observe(db: Session, symbol: str, horizon: dict, shared: dict | None = None)
                  "age_min": c.get("age_min"), "bars": c.get("bars"),
                  "recent_high": c.get("recent_high"),
                  "recent_low": c.get("recent_low"),
-                 "vwap_dist_atr": c.get("vwap_dist_atr")},
+                 "vwap_dist_atr": c.get("vwap_dist_atr"),
+                 "distance_provenance": provenance},
         ruleset=RULESET,
         # A WAIT has no trade to resolve — it is complete at birth.
         outcome="PENDING" if c.get("entry") else "WAIT",

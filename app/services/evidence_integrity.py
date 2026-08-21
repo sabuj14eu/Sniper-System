@@ -1,0 +1,340 @@
+"""🔬 Evidence integrity — the 12-item transparency order (v4.52).
+
+Scope, fixed by the order that created this file: EVIDENCE TRANSPARENCY,
+NOT STRATEGY. Nothing in here proposes, imposes or moves a trading gate;
+every function is a read model over stored rows, and the page that renders
+them says "evidence only" in as many words. The >3 ATR negative expectancy
+stays an OBSERVATION until clean, correctly-timestamped, independently
+resolved evidence justifies more.
+
+Three jobs live here:
+
+1. CONTAMINATION COUNT (order item 1) — the timestamp incident
+   (2026-08-20 23:50 UTC → the rebuild) put wrong-stamped candles under
+   GOLD/SILVER/BTC/ETH. Every lane observation BORN in that window on
+   those symbols computed its `entry_dist_atr` (and its levels) from
+   candles that may have been an hour wrong. This counts them per
+   distance bucket AND per trend-split, because the load-bearing figure
+   is `>3 ATR WITH-TREND`, not the pooled bucket. If the with-trend cell
+   drops below the Evidence-Law floor once contaminated rows are set
+   aside, the verdict is CANNOT SEPARATE — never a re-derivation from
+   the survivors (a filtered sample is a different experiment).
+
+2. EXPECTANCY FUNNEL (order item 2) — candidates / filled / no-fill /
+   resolved / pending are separated explicitly and the denominator is
+   stated as a formula string on the page, so a no-fill candidate can
+   never silently sit inside a filled-trade expectancy.
+
+3. CONSISTENCY (order items 3 + 11) — every stored distance must
+   reproduce from its own row: |entry − reference_price| / ATR, both
+   factors from the SAME snapshot. `distance_consistency` recomputes
+   every row and reports mismatches loudly; `round_snapshot_proof`
+   verifies that the three lanes of every recorded round reference one
+   immutable snapshot fingerprint.
+"""
+from __future__ import annotations
+
+from datetime import datetime, timezone
+
+from sqlalchemy.orm import Session
+
+from app.models.trading import LaneObservation
+from app.services.desk import DIST_BUCKETS, SPLIT_FLOOR, _alignment
+
+# ---------------------------------------------------------------- item 2
+
+# The exact denominator, stated once and rendered verbatim on the page.
+# TP1 / SL / TIMEOUT are the only outcomes that carry a scored R:
+# TP1 = +reward R, SL = −1 R, TIMEOUT = mark-to-market R at horizon end.
+# NO-FILL, PENDING, NO_DATA and INVALIDATED rows carry no R and are in
+# neither the numerator nor the denominator.
+EXPECTANCY_FORMULA = (
+    "Expectancy R = Σ outcome_r over RESOLVED FILLED trades ÷ count of "
+    "RESOLVED FILLED trades — where RESOLVED FILLED means outcome in "
+    "(TP1, SL, TIMEOUT) with a scored R. NO-FILL candidates, PENDING "
+    "(censored) rows, NO_DATA and INVALIDATED are excluded from both the "
+    "numerator and the denominator."
+)
+
+# Order item 6 — sample-strength display labels. INFORMATIONAL ONLY:
+# nothing reads these to gate, rank or decide, and the Evidence-Law
+# verdicts (INSUFFICIENT DATA / LOW SAMPLE / MODERATE SAMPLE) keep their
+# own thresholds unchanged beside them.
+def sample_strength(n: int) -> str:
+    if n < 50:
+        return "SMALL SAMPLE"
+    if n < 200:
+        return "DEVELOPING SAMPLE"
+    return "MEASURED SAMPLE"
+
+
+FILLED_OUTCOMES = ("TP1", "SL", "TIMEOUT")
+
+
+def _read_model(fn):
+    """RENDER THE REASON, NEVER THE ABSENCE (standing rule, 2026-08-20):
+    a read model may not raise — a page section that can fail must render
+    FAULT with its reason, never vanish and never take the page down."""
+    from functools import wraps
+
+    @wraps(fn)
+    def guarded(*args, **kwargs):
+        try:
+            return fn(*args, **kwargs)
+        except Exception as exc:            # named fault state, never a 500
+            return {"state": "FAULT", "fault": f"{fn.__name__} failed",
+                    "error": str(exc)[:300]}
+    return guarded
+
+
+def _bucket_label(dist: float) -> str | None:
+    for lo, hi, label in DIST_BUCKETS:
+        if lo <= dist < hi:
+            return label
+    return None
+
+
+@_read_model
+def distance_funnel(db: Session, engine: str | None = None) -> dict:
+    """Order item 2 — the full per-bucket funnel with the denominator
+    stated. Unlike `desk.fill_rate_by_distance` (kept unchanged for its
+    callers), this includes PENDING rows so censoring is visible instead
+    of silently absent."""
+    q = (db.query(LaneObservation)
+         .filter(LaneObservation.decision != "WAIT",
+                 LaneObservation.entry_dist_atr.isnot(None)))
+    if engine:
+        q = q.filter(LaneObservation.engine == engine)
+    rows = q.all()
+    buckets = []
+    for lo, hi, label in DIST_BUCKETS:
+        got = [r for r in rows if lo <= r.entry_dist_atr < hi]
+        filled = [r for r in got if r.outcome in FILLED_OUTCOMES]
+        resolved = [r for r in filled if r.outcome_r is not None]
+        rs = [r.outcome_r for r in resolved]
+        no_fill = sum(1 for r in got if r.outcome == "NO-FILL")
+        decided = len(filled) + no_fill        # rows whose fill question closed
+        buckets.append({
+            "label": label,
+            "candidates": len(got),
+            "filled": len(filled),
+            "no_fill": no_fill,
+            "resolved": len(resolved),
+            "pending": sum(1 for r in got if r.outcome == "PENDING"),
+            "no_data": sum(1 for r in got if r.outcome == "NO_DATA"),
+            "invalidated": sum(1 for r in got if r.outcome == "INVALIDATED"),
+            "wins": sum(1 for r in rs if r > 0),
+            "losses": sum(1 for r in rs if r < 0),
+            "flat": sum(1 for r in rs if r == 0),
+            "fill_pct": round(len(filled) / decided * 100, 1) if decided else None,
+            "expectancy_r": round(sum(rs) / len(rs), 3) if rs else None,
+            "strength": sample_strength(len(resolved)),
+        })
+    return {"buckets": buckets, "formula": EXPECTANCY_FORMULA,
+            "engine": engine or "all engines",
+            "note": ("fill rate uses DECIDED rows only (filled + no-fill); "
+                     "PENDING rows are censored, counted, and in no rate")}
+
+
+# ---------------------------------------------------------------- item 1
+
+# THE TIMESTAMP INCIDENT window. The reporter began pushing wrong-stamped
+# bars at 2026-08-20 23:50 UTC; the wipe+rebuild's final backfill landed
+# 2026-08-21 21:45 UTC (399,404 candles). A lane observation BORN inside
+# that window on an affected symbol computed its levels and its
+# entry_dist_atr from candles that may have carried the bad hour — its
+# stored distance cannot be trusted and cannot be recomputed (the candles
+# it read no longer exist in that form).
+CONTAMINATION_START = datetime(2026, 8, 20, 23, 50, tzinfo=timezone.utc)
+CONTAMINATION_END = datetime(2026, 8, 21, 21, 45, tzinfo=timezone.utc)
+# Canonical names plus raw broker names, defensively — ingest
+# canonicalizes, but a count that silently missed a raw-named row would
+# understate contamination, which is the one direction this must not err.
+CONTAMINATED_SYMBOLS = {"GOLD", "XAUUSD", "SILVER", "XAGUSD",
+                        "BTC", "BTCUSD", "ETH", "ETHUSD"}
+
+SPLITS = ("ALL", "BUY", "SELL", "WITH-TREND", "AGAINST-BIAS", "UNKNOWN")
+
+
+def _aware(ts: datetime) -> datetime:
+    return ts if ts.tzinfo else ts.replace(tzinfo=timezone.utc)
+
+
+def is_contaminated(obs: LaneObservation) -> bool:
+    if obs.symbol not in CONTAMINATED_SYMBOLS or obs.created_at is None:
+        return False
+    return CONTAMINATION_START <= _aware(obs.created_at) <= CONTAMINATION_END
+
+
+@_read_model
+def contamination_report(db: Session, engine: str | None = None) -> dict:
+    """Order item 1 — contaminated observations per bucket AND per
+    trend-split, counted before anything else is concluded.
+
+    Counts only. This deliberately does NOT re-derive expectancy from the
+    clean survivors: filtering the sample after seeing the pooled result
+    is a different experiment, and the honest verdict when the deciding
+    cell thins below the Evidence-Law floor is CANNOT SEPARATE."""
+    q = (db.query(LaneObservation)
+         .filter(LaneObservation.decision != "WAIT",
+                 LaneObservation.entry_dist_atr.isnot(None)))
+    if engine:
+        q = q.filter(LaneObservation.engine == engine)
+    rows = q.all()
+
+    def splits_of(r: LaneObservation) -> tuple[str, ...]:
+        return ("ALL", r.decision, _alignment(r.decision, r.bias))
+
+    table = []
+    for lo, hi, label in DIST_BUCKETS:
+        got = [r for r in rows if lo <= r.entry_dist_atr < hi]
+        cells = {}
+        for split in SPLITS:
+            sub = [r for r in got if split in splits_of(r)]
+            dirty = sum(1 for r in sub if is_contaminated(r))
+            cells[split] = {"total": len(sub), "contaminated": dirty,
+                            "clean": len(sub) - dirty}
+        table.append({"bucket": label, "cells": cells})
+
+    # The load-bearing cell: >3 ATR WITH-TREND (−0.643R, n=368 is the
+    # figure that would retire a Pine rule — the pooled 827 is not).
+    far = next((b for b in table if b["bucket"] == ">3 ATR"), None)
+    wt = far["cells"]["WITH-TREND"] if far else {"total": 0,
+                                                "contaminated": 0, "clean": 0}
+    if wt["total"] == 0:
+        verdict = "NO DATA"
+        note = "no resolved with-trend candidates beyond 3 ATR are stored here"
+    elif wt["clean"] < SPLIT_FLOOR:
+        verdict = "CANNOT SEPARATE"
+        note = (f"only {wt['clean']} CLEAN with-trend observations beyond "
+                f"3 ATR (need {SPLIT_FLOOR}). The −0.643R finding cannot be "
+                f"separated from the timestamp incident, and no verdict is "
+                f"re-derived from the survivors — a filtered sample is a "
+                f"different experiment.")
+    else:
+        verdict = "CLEAN SAMPLE SUFFICIENT"
+        note = (f"{wt['clean']} of {wt['total']} with-trend observations "
+                f"beyond 3 ATR were born outside the incident window on "
+                f"unaffected data. The finding may be re-examined on clean "
+                f"rows — by a human, deliberately; this page still imposes "
+                f"nothing.")
+
+    # Secondary axis, reported so it is not forgotten: rows whose OUTCOME
+    # was scored while the window's candles were dirty. The order asked
+    # for birth contamination; resolution contamination is counted here
+    # once rather than silently ignored.
+    resolved_dirty = sum(
+        1 for r in rows
+        if r.symbol in CONTAMINATED_SYMBOLS and r.evaluated_at is not None
+        and CONTAMINATION_START <= _aware(r.evaluated_at) <= CONTAMINATION_END)
+
+    dirty_total = sum(1 for r in rows if is_contaminated(r))
+    return {"window": {"start": CONTAMINATION_START.isoformat(),
+                       "end": CONTAMINATION_END.isoformat()},
+            "symbols": sorted(CONTAMINATED_SYMBOLS),
+            "table": table, "splits": list(SPLITS),
+            "contaminated_total": dirty_total, "total": len(rows),
+            "resolved_in_window": resolved_dirty,
+            "load_bearing_cell": {"bucket": ">3 ATR", "split": "WITH-TREND",
+                                  **wt},
+            "split_floor": SPLIT_FLOOR,
+            "verdict": verdict, "note": note, "engine": engine or "all engines"}
+
+
+# ----------------------------------------------------------- items 3 + 11
+
+# |entry − reference| is computed BEFORE px rounding while the stored
+# entry/last_close are rounded for display, and the stored distance is
+# rounded to 2 dp — so exact equality is not the test. 0.05 ATR absorbs
+# both roundings while still catching what the check exists to catch: a
+# numerator from one snapshot divided by an ATR from another.
+DIST_TOLERANCE_ATR = 0.05
+
+
+def recompute_distance(entry: float | None, reference: float | None,
+                       atr_value: float | None) -> float | None:
+    """The displayed formula, as one reusable function:
+    |entry − reference_price| / ATR(timeframe) = distance_ATR."""
+    if entry is None or reference is None or not atr_value:
+        return None
+    return round(abs(entry - reference) / atr_value, 2)
+
+
+@_read_model
+def distance_consistency(db: Session, engine: str | None = None) -> dict:
+    """Order item 11 — recompute every stored distance from its own row
+    and report every row where the arithmetic does not reproduce. The
+    page renders this loudly: a table with mismatches in it is showing
+    contradictory numbers and must say so, not average over it."""
+    q = (db.query(LaneObservation)
+         .filter(LaneObservation.decision != "WAIT",
+                 LaneObservation.entry_dist_atr.isnot(None)))
+    if engine:
+        q = q.filter(LaneObservation.engine == engine)
+    rows = q.all()
+    checked = unverifiable = 0
+    mismatches = []
+    for r in rows:
+        expect = recompute_distance(r.entry, r.last_close, r.atr)
+        if expect is None:
+            unverifiable += 1        # counted, never hidden inside "ok"
+            continue
+        checked += 1
+        if abs(expect - r.entry_dist_atr) > DIST_TOLERANCE_ATR:
+            mismatches.append({
+                "id": r.id, "symbol": r.symbol, "engine": r.engine,
+                "tf": r.tf, "bar_ts": _aware(r.bar_ts).isoformat(),
+                "stored": r.entry_dist_atr, "recomputed": expect,
+                "entry": r.entry, "reference": r.last_close, "atr": r.atr})
+    return {"checked": checked, "unverifiable": unverifiable,
+            "mismatches": mismatches, "ok": not mismatches,
+            "tolerance_atr": DIST_TOLERANCE_ATR,
+            "formula": "|entry − reference_price| / ATR(timeframe) = distance_ATR",
+            "engine": engine or "all engines"}
+
+
+# ---------------------------------------------------------------- item 8
+
+def round_snapshot_proof(records: list) -> dict:
+    """Order item 8 — prove, per recorded round, that Pine, the Bot and
+    the AI referenced ONE immutable snapshot.
+
+    The chain, all from write-once stored JSON:
+      pine  = bot_call.snapshot_fingerprint   (the production plan's ds)
+      bot   = auto_call.snapshot_fingerprint  (the autonomous lane's ds)
+      ai    = context.snapshot_fingerprint    (the blind projection's ds,
+              recorded from v4.52) — and ai_call.context_fingerprint must
+              equal the record's context_fingerprint, proving the AI
+              answered THIS context and not a later one.
+    A round from before v4.52 has no context.snapshot_fingerprint; it is
+    labelled NOT RECORDED for the AI leg rather than assumed to match —
+    history is reported, never repaired."""
+    out = []
+    for r in records:
+        pine_fp = (r.bot_call or {}).get("snapshot_fingerprint")
+        bot_fp = (r.auto_call or {}).get("snapshot_fingerprint")
+        ctx_fp = (r.context or {}).get("snapshot_fingerprint")
+        ai_ctx = (r.ai_call or {}).get("context_fingerprint")
+        ai_answered_this_ctx = (ai_ctx is None or
+                                ai_ctx == r.context_fingerprint)
+        legs = [fp for fp in (pine_fp, bot_fp, ctx_fp) if fp]
+        if not legs:
+            verdict, note = "NOT RECORDED", "round predates snapshot stamping"
+        elif len(set(legs)) > 1 or not ai_answered_this_ctx:
+            verdict = "MISMATCH"
+            note = (f"pine={pine_fp} bot={bot_fp} ai_ctx={ctx_fp} — the "
+                    f"lanes of this round did NOT share one snapshot")
+        elif ctx_fp is None:
+            verdict = "MATCH (2 of 3 recorded)"
+            note = ("pine and bot share one snapshot; the AI context's "
+                    "snapshot id was not recorded before v4.52")
+        else:
+            verdict, note = "MATCH", "all three lanes reference one snapshot"
+        out.append({"id": r.id, "symbol": r.symbol,
+                    "round_snapshot_id": legs[0] if legs else None,
+                    "pine": pine_fp, "bot": bot_fp, "ai_context": ctx_fp,
+                    "ai_answered_recorded_context": ai_answered_this_ctx,
+                    "verdict": verdict, "note": note})
+    mismatched = [p for p in out if p["verdict"] == "MISMATCH"]
+    return {"rounds": out, "ok": not mismatched,
+            "mismatches": len(mismatched), "n": len(out)}

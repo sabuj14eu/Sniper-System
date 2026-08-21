@@ -19,34 +19,41 @@ Read CLAUDE.md first, then this file. Current state in six lines:
   that way, the repair is not finished — do not start new work.**
 - Backup `/srv/brotherbot/backups/candles-2026-08-21.sql` (37 MB) is
   the undo. **Delete it only after the audit above reads clean.**
-- **Next platform work: the 12-item evidence-integrity order** (see
-  "EVIDENCE INTEGRITY ORDER" below). Start at items 2 and 3, with the
-  contamination count first.
+- **The 12-item evidence-integrity order SHIPPED as v4.52** (see
+  "EVIDENCE INTEGRITY ORDER" below — all items ✅, 486 tests). The
+  contamination VERDICT renders on /desk against the production DB
+  after deploy; read it there, after the audit above reads clean.
+- **Still owed by the platform:** serve `sniper_executor.py` the moment
+  the bot box sends it (with the sha256 of the bytes AS SENT).
 - **Nothing about the trading logic changed today and nothing may.**
   Location-Gate freeze stands; see EVIDENCE AUTHORITY in CLAUDE.md.
 
 ### EVIDENCE INTEGRITY ORDER (12 items, received 2026-08-21)
 Scope: evidence transparency, NOT strategy. Items 9 and 12 are already
 satisfied by today's work (`candle_audit` + the ceremony; no rule was
-touched). Remaining, in order:
-1. ⬜ **Contamination count FIRST, and per trend-split.** The
-   load-bearing figure is `>3 ATR WITH-TREND −0.643R, n=368`, not the
-   pooled 827 — it is the one that would retire a Pine rule. Count
-   contaminated observations **per bucket AND per trend-split**
-   (lane observations whose `entry_dist_atr` was computed from
-   candles between 2026-08-20 23:50 and the rebuild, on
-   GOLD/SILVER/BTC/ETH). **If the with-trend cell drops below n=20
-   clean, the verdict is CANNOT SEPARATE** — never a re-derivation
-   from the survivors.
-2. ⬜ Item 2 — expectancy denominator stated explicitly; candidates /
-   filled / no-fill / resolved / pending / wins / losses separated so
-   no-fills can never be mixed into a filled-trade expectancy.
-3. ⬜ Item 3 — every distance observation stores snapshot_id, snapshot
-   ts, symbol, tf, entry, reference price, ATR tf/value/bar, distance
-   in price and in ATR, and the page reproduces the arithmetic.
-4. ⬜ Items 4–8, 10, 11 — snapshot identity per section, bucket labels
-   (`>3 ATR`, never `3 ATR`), sample-strength labels, the frozen
-   `round_snapshot_id` proof, closed-candle test, consistency tests.
+touched). **ALL 12 SHIPPED as v4.52** — proof:
+`app/services/evidence_integrity.py` + `tests/test_evidence_integrity.py`
+(16 tests, suite 486) + docs/CHANGELOG.md 4.52. Item status:
+1. ✅ **Contamination count, per bucket AND per trend-split** —
+   `contamination_report`, rendered on /desk with the `>3 ATR
+   WITH-TREND` cell highlighted as load-bearing; CANNOT SEPARATE when
+   its CLEAN count is under n=20, counts only, never a re-derivation
+   from survivors. ⚠️ The PRODUCTION numbers exist only where the
+   production DB is: deploy v4.52, open /desk, read the verdict there.
+2. ✅ Denominator explicit — `distance_funnel` separates candidates /
+   filled / no-fill / resolved / pending / wins / losses; the formula
+   prints verbatim on the page; a no-fill flood provably cannot move
+   expectancy (regression test).
+3. ✅ `distance_provenance` stored at birth on every observation (all
+   factors from one candidate dict — numerator and ATR cannot come
+   from different snapshots); tf lanes now stamp `entry_dist_atr`.
+4. ✅ Items 4–8, 10, 11 — snapshot identity chips per /desk section,
+   bucket labels with units/bounds, sample-strength labels
+   (informational only), with-trend split preserved, the per-round
+   `round_snapshot_id` proof table on /three-lane, forming-candle
+   exclusion + arithmetic consistency pinned by test, and the /desk
+   self-check that renders RED with the offending rows on any
+   contradiction.
 
 ### WHO OWES WHAT (2026-08-21)
 - **Shyam:** delete the USOIL alert in TradingView (30s). Secret

@@ -316,5 +316,39 @@
 </table>
 </div>
 <p class="text-xs text-slate-600 mb-4">RULES OF THIS TABLE (locked): the Entry/SL/TP shown are ALWAYS the validated production plan's levels — never the Bot's or AI's. Bot/AI agreement is recorded evidence for YOUR manual decision, never a gate, never a vote, never an auto-order. 3/3 with green rows is the strongest evidence tier; ⚠ marks an actively opposing lane. Prove it on demo first; the head-to-head sample decides who deserves influence, not this table's colors.</p>
-<p class="text-xs text-slate-600">All three lanes of one round share one snapshot fingerprint — same instant, same truth, honest race. Nothing on this page executes; you place orders manually in MT5.</p>
+{# ══ 🧾 ROUND SNAPSHOT PROOF (v4.52, order item 8) — "the lanes share one
+   frozen snapshot" is VERIFIED per stored round, not asserted. A Pine
+   decision from one market state is never compared against an AI
+   decision generated from a later one; live prices elsewhere on this
+   page never replace the frozen round snapshot. ══ #}
+{% set sp = snapshot_proof %}
+<div class="bg-slate-900 border border-slate-800 rounded-xl p-4 mb-4">
+  <div class="flex flex-wrap items-baseline justify-between gap-2 mb-1">
+    <h3 class="font-semibold text-white">🧾 Round snapshot proof</h3>
+    <span class="text-[10px] {{ 'text-emerald-400' if sp.get('ok') else 'text-rose-400' }}">
+      {{ sp.get('n', 0) }} recorded rounds checked ·
+      {{ 'all consistent' if sp.get('ok') else (sp.get('mismatches') ~ ' MISMATCH — the comparison is broken for those rounds') }}</span>
+  </div>
+  <p class="text-[11px] text-slate-500 mb-2 max-w-4xl">Each recorded round stores the three lanes' snapshot ids
+    write-once. MATCH = Pine, Bot and the AI's blind context all carry ONE
+    <span class="font-mono">round_snapshot_id</span> — same frozen instant, honest race. Rounds from before
+    v4.52 did not stamp the AI context's snapshot id and read <i>2 of 3 recorded</i> — reported as history,
+    never repaired.</p>
+  <table class="data w-full text-xs">
+    <tr><th>Round</th><th>Asset</th><th>round_snapshot_id</th><th>Pine</th><th>Bot</th><th>AI context</th><th>Verdict</th></tr>
+    {% for p in sp.get('rounds', [])[:10] %}
+    <tr>
+      <td class="text-slate-500">#{{ p.get('id') }}</td>
+      <td class="font-semibold">{{ p.get('symbol') }}</td>
+      <td class="font-mono text-slate-300">{{ (p.get('round_snapshot_id') or '—')[:8] }}</td>
+      <td class="font-mono text-slate-500">{{ (p.get('pine') or '—')[:8] }}</td>
+      <td class="font-mono text-slate-500">{{ (p.get('bot') or '—')[:8] }}</td>
+      <td class="font-mono text-slate-500">{{ (p.get('ai_context') or '—')[:8] }}</td>
+      <td class="{{ 'text-emerald-400' if p.get('verdict', '').startswith('MATCH') else 'text-rose-400' if p.get('verdict') == 'MISMATCH' else 'text-slate-500' }}">
+        {{ p.get('verdict') }}</td>
+    </tr>
+    {% else %}<tr><td colspan="7" class="text-center text-slate-500 py-4">No recorded rounds yet.</td></tr>{% endfor %}
+  </table>
+</div>
+<p class="text-xs text-slate-600">All three lanes of one round share one snapshot fingerprint — proven per round in the table above, not assumed. Nothing on this page executes; you place orders manually in MT5.</p>
 {% endblock %}

@@ -259,7 +259,14 @@
     {% else %}<b class="text-amber-400">{{ spread.state if spread else 'UNKNOWN' }}</b>
       <span class="text-[10px] text-slate-600">{{ spread.note if spread and spread.note }}</span>{% endif %}</span>
   <span class="text-slate-400">bias <b>{{ v.freshness.bias }}</b></span>
-  <span class="text-[10px] text-slate-600 font-mono">snapshot {{ v.fingerprint[:8] }}</span>
+  {# v4.52 (order item 4): every section says WHICH snapshot it shows.
+     This header is the live one; the evidence tables further down are
+     HISTORICAL AGGREGATES over per-candidate snapshots and say so — the
+     same symbol may legitimately show different prices in different
+     sections, and the labels are what keep that from reading as a bug. #}
+  <span class="text-[10px] bg-emerald-900/50 text-emerald-300 rounded px-1.5 py-0.5 font-semibold">CURRENT LIVE MARKET</span>
+  <span class="text-[10px] text-slate-500 font-mono">Snapshot: {{ v.fingerprint[:8] }} ·
+    As of: {{ v.snapshot.get('meta', {}).get('ts', '—') }} UTC</span>
 </div>
 
 {% macro levels_card(title, subtitle, c, colour, executable) %}
@@ -329,6 +336,13 @@
 <div class="mb-4">
   {{ levels_card('🟦 Production plan', 'planner.build_plan — confirmed brain signal only, the ONLY executable levels',
                  v.plan, 'border-emerald-700/50', true) }}
+  <div class="text-[10px] text-slate-500 mt-1">
+    <span class="bg-indigo-900/50 text-indigo-300 rounded px-1.5 py-0.5 font-semibold">PRODUCTION PLAN SNAPSHOT</span>
+    <span class="font-mono">Snapshot: {{ v.fingerprint[:8] }} · As of: {{ v.snapshot.get('meta', {}).get('ts', '—') }} UTC</span>
+    {% if v.plan.get('lifecycle') and 'EXPIRED' in (v.plan.get('lifecycle') or '') %}
+    <span class="bg-slate-800 text-amber-300 rounded px-1.5 py-0.5 font-semibold">EXPIRED HISTORICAL SIGNAL</span>
+    {% endif %}
+  </div>
 </div>
 
 <div class="grid xl:grid-cols-4 md:grid-cols-2 gap-4 mb-4">
@@ -338,7 +352,8 @@
     <h3 class="font-semibold text-white">{{ lane.label }}</h3>
     <span class="text-[10px] bg-sky-900/60 text-sky-300 rounded px-2 py-0.5">PAPER</span>
   </div>
-  <div class="text-[11px] text-slate-500 mb-2">{{ lane.about }}</div>
+  <div class="text-[11px] text-slate-500 mb-2">{{ lane.about }}
+    <span class="text-[9px] bg-sky-950 text-sky-400 rounded px-1 py-0.5 font-semibold align-middle">FROZEN RESEARCH SNAPSHOT</span></div>
   {% set c = lane.c %}
   {% if c.get('entry') %}
   <div class="text-base font-bold {{ 'text-emerald-400' if c.decision == 'BUY' else 'text-rose-400' }}">{{ c.order_type }}</div>
@@ -552,27 +567,135 @@
 </div>
 {% endif %}
 
+{# ══ 🔬 EVIDENCE INTEGRITY (v4.52) — the 12-item order. Everything from
+   here down is a HISTORICAL AGGREGATE over stored per-candidate
+   snapshots: it is NOT this page's live snapshot, and the same symbol
+   may legitimately print different prices here than in the live header
+   above. Evidence only — no trading rule reads any of it. ══ #}
+
+{# — item 11: the arithmetic self-check renders FIRST and LOUDLY.
+     A table below a failed check would be showing contradictory
+     numbers; the page must say so rather than average over it. #}
+{% if consistency.get('state') == 'FAULT' %}
+<div class="bg-rose-950/60 border border-rose-700 rounded-xl p-3 mb-4 text-sm text-rose-300">
+  🚨 <b>EVIDENCE SELF-CHECK FAILED TO RUN</b> — {{ consistency.get('fault') }}: {{ consistency.get('error') }}.
+  Treat every distance number below as UNVERIFIED until this reads green.
+</div>
+{% elif not consistency.get('ok') %}
+<div class="bg-rose-950/60 border border-rose-700 rounded-xl p-3 mb-4 text-sm">
+  <b class="text-rose-300">🚨 {{ consistency.mismatches | length }} DISTANCE ROW(S) DO NOT REPRODUCE</b>
+  <span class="text-slate-400">— stored distance vs <span class="font-mono">{{ consistency.get('formula') }}</span>
+    disagrees beyond ±{{ consistency.get('tolerance_atr') }} ATR. These rows are contradictory and the tables
+    below include them; nothing is silently repaired.</span>
+  <table class="data w-full text-xs mt-2">
+    <tr><th>id</th><th>symbol</th><th>engine</th><th>stored</th><th>recomputed</th><th>entry</th><th>reference</th><th>ATR</th></tr>
+    {% for m in consistency.mismatches[:20] %}
+    <tr class="text-rose-200 font-mono"><td>{{ m.get('id') }}</td><td>{{ m.get('symbol') }}</td><td>{{ m.get('engine') }}</td>
+      <td>{{ m.get('stored') }}</td><td>{{ m.get('recomputed') }}</td>
+      <td>{{ m.get('entry') }}</td><td>{{ m.get('reference') }}</td><td>{{ m.get('atr') }}</td></tr>
+    {% endfor %}
+  </table>
+</div>
+{% else %}
+<div class="bg-slate-900 border border-emerald-900/60 rounded-xl px-4 py-2 mb-4 text-[11px] text-slate-500">
+  ✓ <b class="text-emerald-400">EVIDENCE SELF-CHECK PASSED</b> — every stored distance reproduces from its own
+  row: <span class="font-mono text-slate-400">{{ consistency.get('formula') }}</span>
+  ({{ consistency.get('checked') }} rows checked, ±{{ consistency.get('tolerance_atr') }} ATR tolerance,
+  {{ consistency.get('unverifiable') }} rows lack a stored factor and are counted, not hidden).
+</div>
+{% endif %}
+
+{# — item 1: THE CONTAMINATION COUNT, before any conclusion is read. #}
+{% if contamination.get('state') == 'FAULT' %}
+<div class="bg-rose-950/60 border border-rose-700 rounded-xl p-3 mb-4 text-sm text-rose-300">
+  🚨 <b>CONTAMINATION COUNT FAILED TO RUN</b> — {{ contamination.get('fault') }}: {{ contamination.get('error') }}</div>
+{% else %}
+<div class="bg-slate-900 border border-amber-800/50 rounded-xl p-4 mb-4">
+  <div class="flex flex-wrap items-baseline justify-between gap-2 mb-1">
+    <h3 class="font-semibold text-white">🧪 Timestamp-incident contamination — counted per bucket AND per trend-split</h3>
+    <span class="text-[10px] text-slate-600 font-mono">{{ contamination.get('engine') }} ·
+      window {{ contamination.window.start }} → {{ contamination.window.end }}</span>
+  </div>
+  <p class="text-[11px] text-slate-500 mb-2 max-w-4xl">
+    Observations born in the incident window on {{ contamination.symbols | join('/') }} computed their levels
+    and <span class="font-mono">entry_dist_atr</span> from candles that may have carried the wrong hour.
+    They are COUNTED here, not deleted and not repaired — and no expectancy is re-derived from the clean
+    survivors, because a sample filtered after seeing the pooled result is a different experiment.</p>
+  <div class="text-base font-bold
+    {{ {'CANNOT SEPARATE':'text-amber-300','CLEAN SAMPLE SUFFICIENT':'text-emerald-400',
+        'NO DATA':'text-slate-500'}.get(contamination.get('verdict'), 'text-slate-300') }}">
+    {{ contamination.get('verdict') }}</div>
+  <div class="text-xs text-slate-400 mb-3 max-w-3xl">{{ contamination.get('note') }}</div>
+  <div class="overflow-x-auto">
+  <table class="data w-full text-xs">
+    <tr><th>Distance</th>{% for s in contamination.get('splits', []) %}<th>{{ s }}</th>{% endfor %}</tr>
+    {% for row in contamination.get('table', []) %}
+    <tr>
+      <td class="font-mono text-slate-300">{{ row.bucket }}</td>
+      {% for s in contamination.get('splits', []) %}
+      {% set cc = row.cells.get(s, {}) %}
+      <td class="{{ 'bg-amber-950/40' if row.bucket == '>3 ATR' and s == 'WITH-TREND' }}">
+        <span class="font-mono {{ 'text-amber-300' if cc.get('contaminated') else 'text-slate-300' }}">{{ cc.get('contaminated', 0) }}</span>
+        <span class="text-slate-600">/ {{ cc.get('total', 0) }}</span>
+        <div class="text-[10px] text-slate-600">clean {{ cc.get('clean', 0) }}</div>
+      </td>
+      {% endfor %}
+    </tr>
+    {% endfor %}
+  </table>
+  </div>
+  <div class="text-[11px] text-slate-600 mt-2 max-w-4xl">
+    Cells show <b class="text-amber-300">contaminated</b> / total, with the clean remainder under each. The
+    highlighted cell is the load-bearing one: <span class="font-mono">&gt;3 ATR WITH-TREND</span> — the figure
+    that would ever justify retiring a rule, and the one that must survive on clean rows first.
+    {{ contamination.get('resolved_in_window', 0) }} row(s) additionally had their OUTCOME scored inside the
+    window (a separate contamination axis, counted here so it is not forgotten).
+    <b>Evidence only — no distance threshold has been imposed.</b>
+  </div>
+</div>
+{% endif %}
+
+{# — item 2: the funnel, with the denominator stated in full. #}
+{% if funnel.get('state') == 'FAULT' %}
+<div class="bg-rose-950/60 border border-rose-700 rounded-xl p-3 mb-4 text-sm text-rose-300">
+  🚨 <b>DISTANCE FUNNEL FAILED TO RUN</b> — {{ funnel.get('fault') }}: {{ funnel.get('error') }}</div>
+{% else %}
 <div class="bg-slate-900 border border-slate-800 rounded-xl p-4 mb-4">
   <h3 class="font-semibold text-white mb-1">📏 Does a distant limit actually fill — and does it pay?</h3>
   <p class="text-xs text-slate-500 mb-2">The open question about far entries, answered with our own records
     instead of a guessed cutoff. Every candidate stores the distance it was born at; these are the outcomes
-    per bucket. <b>No threshold has been imposed</b> — when this table has a sample, it will say where the
-    edge dies, and that number will be evidence, not opinion.</p>
+    per bucket, with candidates / filled / no-fill / resolved / pending separated so a no-fill can never sit
+    inside a filled-trade expectancy. <b>Evidence only — no distance threshold has been imposed.</b></p>
+  <div class="overflow-x-auto">
   <table class="data w-full text-xs">
-    <tr><th>Entry distance</th><th>Candidates</th><th>Filled</th><th>Fill rate</th><th>No-fill</th><th>Expectancy</th><th>Engines</th><th>Sample</th></tr>
-    {% for b in dist_stats %}
+    <tr><th>Entry distance</th><th>Candidates</th><th>Filled</th><th>No-fill</th><th>Pending<br>(censored)</th>
+      <th>Resolved</th><th>Wins</th><th>Losses</th><th>Fill rate</th><th>Expectancy R</th><th>Sample</th></tr>
+    {% for b in funnel.get('buckets', []) %}
     <tr>
-      <td class="text-slate-300">{{ b.label }}</td>
-      <td>{{ b.n }}</td><td>{{ b.filled }}</td>
+      <td class="font-mono text-slate-300">{{ b.label }}</td>
+      <td>{{ b.candidates }}</td><td>{{ b.filled }}</td><td>{{ b.no_fill }}</td>
+      <td class="text-slate-500">{{ b.pending }}</td>
+      <td>{{ b.resolved }}</td>
+      <td class="text-emerald-400">{{ b.wins }}</td><td class="text-rose-400">{{ b.losses }}</td>
       <td>{{ b.fill_pct ~ '%' if b.fill_pct is not none else '—' }}</td>
-      <td>{{ b.no_fill }}</td>
-      <td class="{{ 'text-emerald-400' if b.expectancy and b.expectancy > 0 else 'text-rose-400' if b.expectancy else '' }}">
-        {{ '%+.2f' % b.expectancy ~ 'R' if b.expectancy is not none else '—' }}</td>
-      <td class="text-amber-400">{{ b.verdict or 'ok' }}</td>
+      <td class="font-mono {{ 'text-emerald-400' if b.expectancy_r and b.expectancy_r > 0 else 'text-rose-400' if b.expectancy_r else '' }}">
+        {{ '%+.3f' % b.expectancy_r ~ 'R' if b.expectancy_r is not none else '—' }}</td>
+      <td class="text-[10px] text-slate-500">n={{ b.resolved }} · {{ b.strength }}</td>
     </tr>
     {% endfor %}
   </table>
+  </div>
+  <div class="text-[11px] text-slate-500 mt-2 max-w-4xl">
+    <b class="text-slate-300">Denominator, exactly:</b>
+    <span class="font-mono text-slate-400">{{ funnel.get('formula') }}</span><br>
+    {{ funnel.get('note') }}
+    NO_DATA / INVALIDATED rows per bucket:
+    {% for b in funnel.get('buckets', []) %}{{ b.label }} {{ b.no_data }}/{{ b.invalidated }}{{ ' · ' if not loop.last }}{% endfor %}.
+    Sample-strength labels (SMALL &lt;50 · DEVELOPING 50–199 · MEASURED ≥200) are informational only and
+    alter no decision; the Evidence-Law verdicts keep their own thresholds.
+  </div>
 </div>
+{% endif %}
 
 <div class="bg-slate-900 border border-slate-800 rounded-xl p-4 text-xs text-slate-500">
   <b class="text-slate-300">How to read this desk.</b>
@@ -603,9 +726,12 @@
 <div class="bg-slate-900 border border-slate-800 rounded-xl p-4 mb-4">
   <div class="flex flex-wrap items-baseline justify-between gap-2 mb-1">
     <h3 class="font-semibold text-white">📐 Entry distance — distance, or direction?</h3>
-    <span class="text-[10px] text-slate-600">{{ dc.engine }} · split floor n≥{{ dc.split_floor }}</span>
+    <span class="text-[10px] text-slate-600">
+      <span class="bg-slate-800 text-slate-400 rounded px-1.5 py-0.5 font-semibold">HISTORICAL AGGREGATE</span>
+      {{ dc.engine }} · split floor n≥{{ dc.split_floor }}</span>
   </div>
-  <div class="text-[11px] text-slate-500 mb-2">{{ dc.question }}</div>
+  <div class="text-[11px] text-slate-500 mb-2">{{ dc.question }}
+    <b class="text-slate-400">Evidence only — no distance threshold has been imposed.</b></div>
   <div class="text-base font-bold
     {{ {'DISTANCE SURVIVES':'text-emerald-400','LIKELY COUNTER-TREND':'text-amber-400',
         'CANNOT SEPARATE':'text-slate-300','NO DATA':'text-slate-500'}.get(dc.verdict, 'text-slate-300') }}">
@@ -627,7 +753,8 @@
         <span class="font-mono {{ 'text-rose-400' if cell.avg_r is not none and cell.avg_r < 0
                                   else 'text-emerald-400' if cell.avg_r is not none else 'text-slate-500' }}">
           {{ cell.avg_r if cell.avg_r is not none else '—' }}R</span>
-        <div class="text-[10px] text-slate-600">n={{ cell.n }} · fill {{ cell.fill_pct }}%</div>
+        <div class="text-[10px] text-slate-600">n={{ cell.n }} · fill {{ cell.fill_pct }}%
+          · {{ cell.get('strength', '') }}</div>
         {% else %}<span class="text-slate-700">—</span>{% endif %}
       </td>
       {% endfor %}

@@ -683,8 +683,13 @@ def three_lane(request: Request, db: Session = Depends(get_db),
             "hist_key": hist_key,
         })
 
+    from app.services.evidence_integrity import round_snapshot_proof
+
     return templates.TemplateResponse(request, "dash/three_lane.html", {
         "user": user, "active": "three_lane", "pine": pine, "auto": auto,
+        # v4.52 (order item 8): per-round PROOF that Pine/Bot/AI reference
+        # one immutable snapshot — verified from stored JSON, not asserted.
+        "snapshot_proof": round_snapshot_proof(records[:50]),
         "auto_waits": auto_waits, "ai_lane": ai_lane,
         "pine_blocked": pine_blocked,
         "asset_lanes": asset_lanes,
@@ -818,10 +823,20 @@ def trade_desk(request: Request, symbol: str = "", brief_error: str = "",
     if symbol not in symbols:
         symbol = "GOLD" if "GOLD" in symbols else (symbols[0] if symbols else "")
     view = desk_view(db, symbol, user_id=user.id) if symbol else None
+    from app.services.evidence_integrity import (contamination_report,
+                                                 distance_consistency,
+                                                 distance_funnel)
+
     return templates.TemplateResponse(request, "dash/desk.html", {
         "user": user, "active": "desk", "symbols": symbols,
         "symbol": symbol, "v": view, "now": utcnow(),
         "dist_stats": fill_rate_by_distance(db),
+        # v4.52 — the 12-item evidence-integrity order: explicit funnel +
+        # denominator (item 2), contamination count (item 1), and the
+        # loud arithmetic self-check (item 11).
+        "funnel": distance_funnel(db),
+        "contamination": contamination_report(db),
+        "consistency": distance_consistency(db),
         # v4.37 — is the far bucket measuring DISTANCE or DIRECTION?
         "dist_cuts": distance_confounders(db),
         "phase1": phase1_coverage(db),

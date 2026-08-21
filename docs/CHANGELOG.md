@@ -1,5 +1,66 @@
 # Changelog
 
+## 4.52 — The 12-item evidence-integrity order (transparency, not strategy)
+
+The order's scope, kept to the letter: **no trading rule changed** — no
+distance gate, no SL/TP/structure/bias change, no Pine change, no council
+change, and both distance pages say "Evidence only — no distance
+threshold has been imposed" in as many words. What shipped:
+
+- **Item 1 — contamination count, FIRST and per trend-split.**
+  `evidence_integrity.contamination_report` counts lane observations born
+  inside the timestamp-incident window (2026-08-20 23:50 → 2026-08-21
+  21:45 UTC) on GOLD/SILVER/BTC/ETH, per distance bucket AND per
+  side/alignment split, with the `>3 ATR WITH-TREND` cell highlighted as
+  the load-bearing one. If its CLEAN count sits under the Evidence-Law
+  floor the verdict is **CANNOT SEPARATE** — counts only, never an
+  expectancy re-derived from survivors. Renders on /desk; nothing is
+  deleted or repaired.
+- **Item 2 — the denominator, verbatim.** `distance_funnel` separates
+  candidates / filled / no-fill / pending(censored) / resolved / wins /
+  losses per bucket and prints the formula on the page: Expectancy R =
+  Σ outcome_r over RESOLVED FILLED trades ÷ their count (TP1/SL/TIMEOUT
+  with a scored R; NO-FILL and PENDING in neither side). Pinned by a
+  no-fill-flood regression test.
+- **Item 3 — reproducible distance.** Every observation now stores
+  `distance_provenance` at birth (snapshot id, snapshot ts, symbol, tf,
+  entry, reference price, ATR tf/value/bar, distance in price and ATR,
+  the formula) — all factors from ONE candidate dict, so the numerator
+  and the ATR cannot come from different snapshots. The tf lanes
+  (scalp/session/swing) now stamp `entry_dist_atr` like auto-v1 has
+  since v3.21.
+- **Item 4 — snapshot identity per section.** /desk sections carry
+  CURRENT LIVE MARKET / FROZEN RESEARCH SNAPSHOT / PRODUCTION PLAN
+  SNAPSHOT / HISTORICAL AGGREGATE chips with `Snapshot:` and `As of:`,
+  so two GOLD prices from two instants can no longer read as one.
+- **Item 5 — bucket labels** all carry unit and bounds (`0.5–1 ATR`,
+  `>3 ATR` — never a bare `3 ATR`).
+- **Item 6 — sample-strength labels** (SMALL <50 · DEVELOPING 50–199 ·
+  MEASURED ≥200), informational only, beside the untouched Evidence-Law
+  verdicts.
+- **Item 7 — the with-trend split stays** (v4.37 confounder table,
+  unchanged logic, now with strength labels).
+- **Item 8 — round snapshot PROOF.** `research_view` stamps the ds
+  fingerprint into the blind context, and /three-lane's new "Round
+  snapshot proof" table verifies per stored round that Pine, Bot and the
+  AI context share ONE `round_snapshot_id` (plus that the AI answered
+  the recorded context). Pre-4.52 rounds read "2 of 3 recorded" —
+  history reported, never repaired.
+- **Items 10–11 — proofs as tests.** `tests/test_evidence_integrity.py`
+  (16 tests): distance reproduction within ±0.05 ATR, bucket boundaries,
+  fill/no-fill/resolved/pending classification, expectancy denominator,
+  provenance fields, tf/ATR matching, forming-candle exclusion at the
+  collector, round proof, and FAULT-not-raise for every new read model.
+  `distance_consistency` renders FIRST on /desk and renders RED with the
+  offending rows when any stored distance fails to reproduce.
+- Items 9 and 12 were already satisfied by the candle audit ceremony and
+  by this change touching no rule.
+
+No schema change (provenance rides the append-only `context` JSON; the
+round id rides the stored context JSON). No migration needed.
+
+Tests: `tests/test_evidence_integrity.py` (16). Suite: 486 passing.
+
 ## 4.51 — Reporter v1.6.0: a 502 is as transient as a timeout
 
 A deploy restarted the app container mid-backfill. Nginx answered 502
