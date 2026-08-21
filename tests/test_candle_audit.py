@@ -914,3 +914,53 @@ def test_a_probe_that_returns_its_full_request_is_censored_not_shallow(client):
 
     assert genuine["state"] == "TOO_SHALLOW"
     assert "legitimate bar(s)" in genuine["note"]
+
+
+def test_one_refusal_does_not_abort_the_whole_sweep(client, tmp_path,
+                                                    monkeypatch, capsys):
+    """REPLAY OF 2026-08-21 17:00. A --yes sweep wiped four SILVER
+    timeframes, hit the freshly-rebuilt guard on the fifth, raised, and
+    left BTC ENTIRELY UNTOUCHED — a half-done rebuild that read like a
+    finished command. The refusal was right; aborting the loop was not.
+    The sweep must continue, report REFUSED, and exit non-zero."""
+    import sys
+
+    from app.database import SessionLocal
+    from app.models.trading import Candle, FeedDepthProbe
+    from scripts import audit_candle_offsets as cli
+
+    db = SessionLocal()
+    try:
+        # SWEEPA 1d: freshly-rebuilt shape -> will be refused.
+        for i in range(40):
+            _add(db, "SWEEPA", "1d", JAN + i * DAY, 100.0 + i)
+        for i in range(40):
+            _add(db, "SWEEPA", "1d", JUL + i * DAY, 200.0 + i)
+        # SWEEPB 1d: ordinary scalar series -> must still be wiped.
+        _series(db, "SWEEPB", "1d", DAY, n=30, start=JUL)
+        for sym in ("SWEEPA", "SWEEPB"):
+            db.add(FeedDepthProbe(symbol=sym, tf="1d", requested=99999,
+                                  returned=9000, source="mt5:test"))
+        db.commit()
+    finally:
+        db.close()
+
+    dump = tmp_path / "sweep.sql"
+    dump.write_text("COPY candles\nSWEEPA\t1d\nSWEEPB\t1d\n" + "x" * 9000)
+    monkeypatch.setattr(sys, "argv",
+                        ["audit", "--symbols", "SWEEPA,SWEEPB", "--tfs", "1d",
+                         "--wipe", "--yes", "--dump-file", str(dump)])
+    rc = cli.main()
+    out = capsys.readouterr().out
+
+    assert rc == 2, "a refused series must still fail the exit code"
+    assert "REFUSED" in out and "LOOKS FRESHLY REBUILT" in out
+    assert "re-read this list before assuming" in out
+
+    db = SessionLocal()
+    try:
+        # The protected one survived; the one AFTER it was still done.
+        assert db.query(Candle).filter_by(symbol="SWEEPA").count() == 80
+        assert db.query(Candle).filter_by(symbol="SWEEPB").count() == 0
+    finally:
+        db.close()

@@ -1,5 +1,19 @@
 # Changelog
 
+## 4.50 — One refusal must not abort the sweep
+
+A `--yes` wipe over SILVER and BTC deleted SILVER's 1m/15m/1h/4h, hit
+the freshly-rebuilt guard on SILVER 1d, raised PermissionError, and
+left **BTC entirely untouched**. The refusal was correct — SILVER 1d
+had already been rebuilt and was clean — but aborting the loop turned
+a half-done rebuild into something that read like a completed command.
+The dry run already reported and continued; the real run now matches
+it: REFUSED is printed per series, the sweep carries on, the exit code
+is 2, and the tail says "re-read this list before assuming the rebuild
+is complete."
+
+Tests: `tests/test_candle_audit.py` (27). Suite: 468 passing.
+
 ## 4.49 — A censored probe measures the request, not the terminal
 
 **GOLD AND ETH ARE REBUILT AND CLEAN** — all four of their 4h/1d series

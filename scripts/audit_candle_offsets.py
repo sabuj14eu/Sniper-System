@@ -187,11 +187,24 @@ def main() -> int:
             rc = 0
             for sym in symbols:
                 for tf in tfs:
-                    res = wipe_series(
-                        db, sym, tf, dry_run=not args.yes,
-                        dump_path=args.dump_file,
-                        accept_shortfall=args.accept_depth_shortfall,
-                        force_rebuilt=args.wipe_rebuilt)
+                    # v4.50 — ONE REFUSAL MUST NOT ABORT THE SWEEP. On
+                    # 2026-08-21 a --yes run wiped SILVER's four
+                    # timeframes, hit the freshly-rebuilt guard on
+                    # SILVER 1d, raised, and left BTC entirely
+                    # untouched — a half-done rebuild that LOOKED like
+                    # a completed command. The dry run already reports
+                    # and continues; the real run now matches it.
+                    try:
+                        res = wipe_series(
+                            db, sym, tf, dry_run=not args.yes,
+                            dump_path=args.dump_file,
+                            accept_shortfall=args.accept_depth_shortfall,
+                            force_rebuilt=args.wipe_rebuilt)
+                    except PermissionError as exc:
+                        rc = 2
+                        print(f"  {sym:<10} {tf:<4} {'':>7}       REFUSED")
+                        print(f"      {exc}")
+                        continue
                     head = f"  {sym:<10} {tf:<4} {res['rows']:>7} rows"
                     if res["blocked"]:
                         rc = 2
@@ -204,6 +217,10 @@ def main() -> int:
                     else:
                         print(f"{head}  DELETED {res['deleted']}")
             print("\nBackup: " + (args.dump_file or "none given"))
+            if rc:
+                print("Some series were REFUSED (see above). The sweep "
+                      "continued past them — re-read this list before "
+                      "assuming the rebuild is complete.")
             return rc
 
         print("\n── WHAT A CORRECTED REBUILD WOULD DO ──")
