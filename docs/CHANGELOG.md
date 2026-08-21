@@ -1,5 +1,36 @@
 # Changelog
 
+## 4.53 — Weekly/Monthly outlook: scorecard, desk chips, ABSENT law
+
+Three read models over the existing `outlooks` table — no schema
+change, no signal path, no change to the confidence-by-name refusal on
+ingest, and nothing here predicts, decides or gates:
+
+- **Outlook scorecard** (`outlook.scorecard`, outlook-score-v1). When
+  an outlook expires, its scenario map is graded against the stored
+  CLOSED 1d candles of its OWN window: each leg leaves **TRIGGERED /
+  NOT TRIGGERED (KNOWN)** or **UNKNOWN** with its reason — never
+  blank. NOT TRIGGERED is a claim about every day of the window, so a
+  window under 60% stored (COVERAGE_FLOOR, just below the ~0.71 of a
+  5-day trading week) refuses the negative and stays UNKNOWN. Forming
+  dailies never grade (`closed_only`). Renders on /desk under the
+  outlook row; a verdict says whether a level crossed, never whether
+  the thesis was wise. SELECTs only — the read model writes nothing.
+- **Outlook chips on /desk** — the desk is the main page, so the
+  standing weekly/monthly state is now visible at the top: ACTIVE
+  (with hours to expiry), EXPIRED (loud, rose, bold), or ABSENT —
+  each linking down to the outlook row.
+- **ABSENT, never carried forward.** The board reads the newest row
+  per horizon, so an expired render proves no successor exists; the
+  card and chip now say so in as many words ("no successor posted —
+  the current view is a GAP, not this lapsed opinion"). A lapsed
+  outlook still renders — greyed, EXPIRED, aged — but never as the
+  house view.
+
+New `tests/test_outlook_scorecard.py`; the grader and the chips follow
+FAULT-not-raise (a broken read model renders its exception, never a
+missing panel).
+
 ## 4.52 postscript — the version chip said 4.51
 
 The 4.52 commit shipped every panel but forgot to bump

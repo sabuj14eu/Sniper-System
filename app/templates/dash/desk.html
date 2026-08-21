@@ -21,6 +21,34 @@
   <span class="text-xs text-slate-600">{{ symbols | length }} tracked markets · {{ now.strftime('%H:%M') }} UTC</span>
 </form>
 
+{# ══ 🗺️ OUTLOOK CHIPS (v4.53) — the desk is the main page, so the
+   standing weekly/monthly view (or its ABSENCE) is visible at the top
+   without scrolling to Row 2. ABSENT, NEVER CARRIED FORWARD: an
+   expired outlook with no successor is a GAP and renders as the loud
+   state — never as the last opinion still standing. ══ #}
+{% if symbol %}
+<div class="flex flex-wrap items-center gap-2 mb-4 text-[11px]">
+  {% if outlook.get('fault') %}
+  <span class="px-2 py-0.5 rounded border border-rose-800 bg-rose-950 text-rose-300 font-semibold">outlook chips FAULT — {{ outlook.get('fault') }}</span>
+  {% else %}
+  {% for horizon in ('weekly', 'monthly') %}
+  {% set o = outlook.get(horizon, {}) %}
+  {% set icon = '🗓️' if horizon == 'weekly' else '📅' %}
+  {% if o.get('state') == 'ACTIVE' %}
+  <a href="#outlook-row" class="px-2 py-0.5 rounded border border-emerald-800/60 bg-emerald-950/60 text-emerald-300">
+    {{ icon }} {{ horizon }} outlook ACTIVE · expires in {{ o.get('expires_in_h') }}h</a>
+  {% elif o.get('state') == 'EXPIRED' %}
+  <a href="#outlook-row" class="px-2 py-0.5 rounded border border-rose-700 bg-rose-950 text-rose-300 font-bold">
+    {{ icon }} {{ horizon }} outlook EXPIRED — GAP, no successor</a>
+  {% else %}
+  <a href="#outlook-row" class="px-2 py-0.5 rounded border border-slate-700 bg-slate-900 text-slate-500">
+    {{ icon }} {{ horizon }} outlook ABSENT — none recorded</a>
+  {% endif %}
+  {% endfor %}
+  {% endif %}
+</div>
+{% endif %}
+
 {# ══ 🗽 NY LANE — the fifth lane. VISUAL PEER, INDEPENDENT RENDER (v4.35).
 
    Same card styling as the four horizons and sitting immediately above
@@ -160,7 +188,7 @@
    levels with meanings, marked active/inactive against the last CLOSED
    price — never a forecast. Renders outside every data branch; absence
    is a named state. ══ #}
-<div class="grid md:grid-cols-2 gap-4 mb-4">
+<div id="outlook-row" class="grid md:grid-cols-2 gap-4 mb-4">
   {% for horizon in ('weekly', 'monthly') %}
   {% set o = outlook.get(horizon, {}) %}
   <div class="bg-slate-900 border {{ 'border-slate-800' if not o.get('expired') else 'border-rose-900/60' }} rounded-xl p-4">
@@ -184,6 +212,9 @@
       · <span class="font-mono">{{ o.get('rule') }}</span></div>
     {% if o.get('expired') %}
     <div class="text-[11px] text-rose-400 mb-2">{{ o.get('expired_note') }}</div>
+    {# v4.53 — ABSENT, never carried forward: the newest row lapsed and
+       nothing replaced it, so the standing state is a GAP. #}
+    <div class="text-[11px] font-semibold text-rose-300 mb-2">⛔ {{ o.get('gap_note') }}</div>
     {% endif %}
     <div class="text-sm {{ 'text-slate-500' if o.get('expired') else 'text-slate-300' }} mb-2">{{ o.get('thesis') }}</div>
     {% if o.get('scenarios') %}
@@ -217,6 +248,48 @@
     {% endif %}
   </div>
   {% endfor %}
+</div>
+
+{# ══ 📋 OUTLOOK SCORECARD (v4.53) — expired outlooks graded against the
+   CLOSED 1d candles of their OWN window, so the board accumulates a
+   measured record instead of a remembered one. Each leg leaves KNOWN
+   or UNKNOWN with its reason — never blank. A verdict says whether a
+   level crossed, never whether the thesis was wise. ══ #}
+<div class="bg-slate-900 border border-slate-800 rounded-xl p-4 mb-4">
+  <div class="flex flex-wrap items-center gap-2 mb-1">
+    <h3 class="font-semibold text-white">📋 Outlook scorecard</h3>
+    <span class="text-[10px] bg-slate-800 text-slate-400 rounded px-2 py-0.5 font-mono">{{ outlook_score.get('rule') }}</span>
+    <span class="text-[10px] bg-amber-900/60 text-amber-300 rounded px-2 py-0.5">HISTORICAL AGGREGATE</span>
+  </div>
+  {% if outlook_score.get('fault') %}
+  <div class="text-[11px] text-rose-400">FAULT — {{ outlook_score.get('fault') }}</div>
+  {% elif outlook_score.get('n', 0) == 0 %}
+  <div class="text-[11px] text-slate-500">{{ outlook_score.get('note', 'no expired outlooks to grade yet') }}</div>
+  {% else %}
+  {% for g in outlook_score.get('graded', []) %}
+  <div class="{{ 'mb-3 border-b border-slate-800 pb-3' if not loop.last else 'mb-2' }}">
+    <div class="text-[11px] text-slate-400">
+      <b class="text-slate-300">{{ g.get('horizon') }}</b> by {{ g.get('source') }}
+      · {{ g.get('created_at').strftime('%d %b') }} → {{ g.get('valid_until').strftime('%d %b %Y') }} UTC
+      · {{ g.get('days_stored') }} of ~{{ g.get('window_days') }} days stored
+      · legs {{ g.get('legs_known') }} KNOWN / {{ g.get('legs_unknown') }} UNKNOWN</div>
+    <div class="text-[11px] text-slate-500 italic mb-1">{{ g.get('thesis') }}</div>
+    <table class="data w-full text-xs">
+      {% for leg in g.get('legs', []) %}
+      <tr>
+        <td class="font-mono text-slate-400">{{ leg.get('when') }} {{ leg.get('level') | px(symbol) }}</td>
+        <td class="{{ {'TRIGGERED':'text-emerald-400 font-semibold','NOT TRIGGERED':'text-slate-300','UNKNOWN':'text-amber-400 font-semibold'}.get(leg.get('verdict'), 'text-slate-400') }}">{{ leg.get('verdict') }}</td>
+        <td class="text-slate-500">{{ leg.get('reading') }}</td>
+        <td class="text-[10px] text-slate-600">{{ leg.get('reason') }}</td>
+      </tr>
+      {% endfor %}
+    </table>
+  </div>
+  {% endfor %}
+  <div class="text-[10px] text-slate-600">graded against CLOSED 1d candles of each outlook's own window
+    (<span class="font-mono">{{ outlook_score.get('rule') }}</span>) — UNKNOWN legs stay UNKNOWN, nothing is back-filled,
+    and no leg is ever blank.</div>
+  {% endif %}
 </div>
 
 {% if not v %}

@@ -55,7 +55,7 @@ def last_closed_price(db: Session, symbol: str) -> tuple[float | None, str]:
 def _render(row: Outlook | None, horizon: str, price: float | None,
             price_note: str, now) -> dict:
     if row is None:
-        return {"present": False, "horizon": horizon,
+        return {"present": False, "horizon": horizon, "state": "ABSENT",
                 "note": f"no {horizon} outlook recorded — the desk never "
                         f"invents one"}
     valid_until = aware(row.valid_until)
@@ -76,9 +76,105 @@ def _render(row: Outlook | None, horizon: str, price: float | None,
         "created_at": aware(row.created_at), "valid_until": valid_until,
         "age_h": int((now - aware(row.created_at)).total_seconds() // 3600),
         "expired": expired,
+        # ABSENT, NEVER CARRIED FORWARD (v4.53). The board reads the
+        # NEWEST row per horizon, so an expired render means no
+        # successor exists — the standing state is a GAP, and the chip
+        # and card must say so instead of letting the lapsed thesis
+        # read as the house view.
+        "state": "EXPIRED" if expired else "ACTIVE",
+        "expires_in_h": (None if expired else
+                         int((valid_until - now).total_seconds() // 3600)),
         "expired_note": (f"lapsed {lapsed_h}h ago — this described the "
                          f"market when it was written, not now") if expired else "",
+        "gap_note": (f"no successor posted — the current {horizon} view "
+                     f"is a GAP, not this lapsed opinion") if expired else "",
         "scenarios": scenarios, "price": price, "price_note": price_note,
+    }
+
+
+SCORE_RULE = "outlook-score-v1"
+# A NOT-TRIGGERED verdict is a claim about EVERY day of the window, so
+# it needs the window actually stored. Calendar coverage of a 5-day
+# trading week is ~0.71; the floor sits just under it to survive a
+# holiday without letting a half-stored window prove a negative.
+COVERAGE_FLOOR = 0.6
+_SCORE_LIMIT = 12  # newest expired outlooks graded per symbol
+
+
+def _grade_leg(s: dict, candles: list, window_days: int) -> dict:
+    """One scenario leg against the CLOSED 1d candles of its own
+    window. Every leg leaves labelled KNOWN or UNKNOWN — never blank:
+    a leg that cannot be graded says why, in words, on the page."""
+    level, when = s.get("level"), s.get("when")
+    leg = {"when": when, "level": level, "reading": s.get("reading", "")}
+    if when not in ("above", "below") or not isinstance(level, (int, float)):
+        return {**leg, "known": False, "verdict": "UNKNOWN",
+                "reason": "malformed scenario leg — no side or no level"}
+    if not candles:
+        return {**leg, "known": False, "verdict": "UNKNOWN",
+                "reason": "no closed 1d candles stored inside the "
+                          "outlook window"}
+    for c in candles:
+        close = float(c.close)
+        if (close > level) if when == "above" else (close < level):
+            return {**leg, "known": True, "verdict": "TRIGGERED",
+                    "at": aware(c.ts), "close": close,
+                    "reason": f"1d close {close:g} crossed {when} "
+                              f"{level:g}"}
+    coverage = len(candles) / max(1, window_days)
+    if coverage < COVERAGE_FLOOR:
+        return {**leg, "known": False, "verdict": "UNKNOWN",
+                "reason": f"only {len(candles)} of ~{window_days} days "
+                          f"stored — absence of a crossing cannot be "
+                          f"proven from a gapped series"}
+    return {**leg, "known": True, "verdict": "NOT TRIGGERED",
+            "reason": f"no 1d close crossed {when} {level:g} in "
+                      f"{len(candles)} stored days"}
+
+
+def scorecard(db: Session, symbol: str) -> dict:
+    """📋 OUTLOOK SCORECARD (v4.53) — when an outlook expires, its
+    scenario map is graded against the stored CLOSED 1d candles of its
+    OWN window, so outlooks accumulate a measured record instead of a
+    remembered one.
+
+    Laws inherited, enforced here: CLOSED candles only (a forming daily
+    never grades a thesis); each leg is KNOWN or UNKNOWN with its
+    reason, never blank; grading is a SELECT — nothing is written,
+    nothing re-derived, and a verdict on a scenario is a statement
+    about a level crossing, never about whether the thesis was wise."""
+    now = utcnow()
+    rows = (db.query(Outlook)
+            .filter(Outlook.symbol == symbol, Outlook.valid_until < now)
+            .order_by(Outlook.valid_until.desc(), Outlook.id.desc())
+            .limit(_SCORE_LIMIT).all())
+    graded = []
+    for row in rows:
+        start, end = aware(row.created_at), aware(row.valid_until)
+        window_days = max(1, int((end - start).total_seconds() // 86400))
+        candles = (db.query(Candle)
+                   .filter(Candle.symbol == symbol, Candle.tf == "1d",
+                           Candle.ts >= start, Candle.ts <= end)
+                   .order_by(Candle.ts.asc()).all())
+        candles = closed_only(candles, "1d", now)
+        legs = [_grade_leg(s, candles, window_days)
+                for s in (row.scenarios or [])]
+        graded.append({
+            "horizon": row.horizon, "source": row.source,
+            "thesis": row.thesis, "created_at": start, "valid_until": end,
+            "window_days": window_days, "days_stored": len(candles),
+            "legs": legs,
+            "legs_known": sum(1 for x in legs if x["known"]),
+            "legs_unknown": sum(1 for x in legs if not x["known"]),
+            "legs_triggered": sum(1 for x in legs
+                                  if x["verdict"] == "TRIGGERED"),
+        })
+    return {
+        "rule": SCORE_RULE, "symbol": symbol, "n": len(graded),
+        "graded": graded,
+        "note": ("" if graded else
+                 "no expired outlooks to grade yet — the record accrues "
+                 "as envelopes lapse"),
     }
 
 

@@ -857,6 +857,9 @@ def trade_desk(request: Request, symbol: str = "", brief_error: str = "",
         # v4.39 — Row 2: weekly/monthly outlook + scenario map, with
         # counted context beside it (the arithmetic, never an adjective).
         "outlook": _desk_outlook(db, symbol),
+        # v4.53 — expired outlooks graded against their own window's
+        # closed 1d candles: a measured record, not a remembered one.
+        "outlook_score": _desk_outlook_score(db, symbol),
         "ctx_counts": _desk_ctx_counts(db, symbol),
     })
 
@@ -875,6 +878,25 @@ def _desk_outlook(db: Session, symbol: str) -> dict:
         log.exception("outlook board failed for %s", symbol)
         return {"rule": RULE,
                 "fault": f"could not read the outlook board: "
+                         f"{type(exc).__name__}: {str(exc)[:140]}"}
+
+
+def _desk_outlook_score(db: Session, symbol: str) -> dict:
+    """Outlook scorecard (v4.53). A broken grader is a named FAULT —
+    never a panel that silently vanishes."""
+    from app.services.outlook import SCORE_RULE
+
+    if not symbol:
+        return {"rule": SCORE_RULE, "n": 0, "graded": [],
+                "fault": "no symbol selected"}
+    try:
+        from app.services.outlook import scorecard
+
+        return scorecard(db, symbol)
+    except Exception as exc:                     # noqa: BLE001
+        log.exception("outlook scorecard failed for %s", symbol)
+        return {"rule": SCORE_RULE, "n": 0, "graded": [],
+                "fault": f"could not grade expired outlooks: "
                          f"{type(exc).__name__}: {str(exc)[:140]}"}
 
 
