@@ -580,7 +580,12 @@ def _dump_covers(dump_path: str, symbol: str) -> tuple[bool, str]:
         return False, ("no dump path given. Take a pg_dump of these rows "
                        "FIRST and keep it until the re-audit reads clean")
     if not os.path.isfile(dump_path):
-        return False, f"dump file not found: {dump_path}"
+        return False, (
+            f"dump file not found: {dump_path}. NOTE this code runs INSIDE "
+            f"the app container — a path that exists on the host is not "
+            f"visible here unless it is mounted. docker-compose mounts the "
+            f"repo's ./backups directory at /backups (read-only), so write "
+            f"the dump there and pass --dump-file /backups/<name>.sql")
     size = os.path.getsize(dump_path)
     if size < MIN_DUMP_BYTES:
         return False, (f"dump file is only {size} bytes — that is not a dump "

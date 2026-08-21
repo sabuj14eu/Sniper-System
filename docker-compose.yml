@@ -5,6 +5,13 @@ services:
     env_file: .env
     environment:
       BB_DATABASE_URL: postgresql+psycopg://brotherbot:${POSTGRES_PASSWORD}@db/brotherbot
+    volumes:
+      # READ-ONLY, and only for the wipe gate: candle_audit.wipe_series
+      # refuses to delete a series unless it can SEE the pg_dump that
+      # backs it up. The db service already writes here; the app has to
+      # be able to read the same file or the gate blocks every wipe on a
+      # backup that does in fact exist (2026-08-21).
+      - ./backups:/backups:ro
     depends_on:
       db:
         condition: service_healthy

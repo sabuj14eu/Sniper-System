@@ -16,10 +16,15 @@ USAGE — on the platform host (Contabo), inside the app container:
   # 2. Prove MT5 can give back what a wipe removes (run this on the
   #    WINDOWS box first, it is the only machine that can ask MT5):
   #        python mt5_reporter.py depth
-  #    Then dump, then wipe one series at a time:
-  #        pg_dump ... -t candles > /srv/backups/candles-GOLD.sql
+  #    Then dump, then wipe one series at a time. NOTE THE PATH: this
+  #    script runs INSIDE the app container, so the dump must be
+  #    somewhere the container can see. docker-compose mounts the repo's
+  #    ./backups directory read-only at /backups for exactly this:
+  #        docker compose exec -T db pg_dump -U brotherbot -d brotherbot \
+  #            -t candles > ./backups/candles-$(date +%F).sql
   #        docker compose exec app python -m scripts.audit_candle_offsets \
-  #            --symbols GOLD --tfs 4h --wipe --dump-file /path/dump.sql --yes
+  #            --symbols GOLD --tfs 4h --wipe \
+  #            --dump-file /backups/candles-$(date +%F).sql --yes
   #
   # 3. Purge only what the audit could PROVE, after reading the report.
   docker compose exec app python -m scripts.audit_candle_offsets \
