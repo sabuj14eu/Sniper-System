@@ -653,7 +653,7 @@ def probe_depth(bars: int) -> None:
                             entry["error"])
             probes.append(entry)
     login = str(mt5.account_info().login)
-    ok, _, body = post("/webhooks/brain/feed-depth",
+    ok, _, body = post("/api/v1/heartbeat/feed-depth",
                        {"source": f"mt5:{login}", "probes": probes})
     log.info("depth probe reported: %s (%s)", "ok" if ok else "FAILED",
              body.get("stored", 0))

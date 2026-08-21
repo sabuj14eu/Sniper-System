@@ -20,7 +20,6 @@ from app.models.trading import (
     Candle,
     DecisionEvent,
     EconomicEvent,
-    FeedDepthProbe,
     MarketBias,
     Outlook,
     Signal,
@@ -806,49 +805,3 @@ async def brain_outlook(request: Request, db: Session = Depends(get_db),
             "scenarios": len(clean), "valid_until": row.valid_until.isoformat(),
             "ignored_keys": ignored,
             "note": "append-only: a changed mind is a new POST, not an edit"}
-
-
-@router.post("/brain/feed-depth")
-async def brain_feed_depth(request: Request, db: Session = Depends(get_db),
-                           x_brain_secret: str | None = Header(None)):
-    """v4.43 — the MT5 agent reports how deep its terminal can actually
-    serve, per symbol and timeframe. This MEASUREMENT gates the wipe
-    that precedes a rebuild: the platform cannot query MetaTrader, so
-    without this row it must refuse to delete history it cannot prove
-    is recoverable.
-
-    Body: {"source": "mt5:<login>", "probes": [{"symbol": "XAUUSD",
-           "tf": "1d", "requested": 20000, "returned": 5000,
-           "oldest_ts": 1234567890, "newest_ts": 1234567890,
-           "error": ""}, ...]}
-    Symbols are canonicalised on the way in, so the probe for XAUUSD
-    gates GOLD — the name the table uses.
-    """
-    _check_secret(x_brain_secret)
-    payload = await request.json()
-    if not isinstance(payload, dict):
-        raise HTTPException(400, "expected a JSON object")
-    probes = payload.get("probes")
-    if not isinstance(probes, list) or not probes:
-        raise HTTPException(400, "probes[] required")
-    source = str(payload.get("source") or "")[:64]
-
-    stored = []
-    for i, p in enumerate(probes):
-        if not isinstance(p, dict):
-            raise HTTPException(400, f"probes[{i}] must be an object")
-        symbol = canonical_symbol(str(p.get("symbol") or ""))
-        tf = str(p.get("tf") or "").lower()
-        if not symbol or not tf:
-            raise HTTPException(400, f"probes[{i}] needs symbol and tf")
-        row = FeedDepthProbe(
-            symbol=symbol, tf=tf,
-            requested=int(p.get("requested") or 0),
-            returned=int(p.get("returned") or 0),
-            oldest_ts=parse_event_ts(p.get("oldest_ts")),
-            newest_ts=parse_event_ts(p.get("newest_ts")),
-            error=str(p.get("error") or "")[:200], source=source)
-        db.add(row)
-        stored.append({"symbol": symbol, "tf": tf, "returned": row.returned})
-    db.commit()
-    return {"ok": True, "stored": len(stored), "probes": stored}

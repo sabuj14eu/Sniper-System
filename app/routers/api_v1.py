@@ -202,6 +202,59 @@ class CandleBatch(BaseModel):
     source: str = ""  # data provenance, e.g. "mt5:52834417"
 
 
+class DepthProbe(BaseModel):
+    """One symbol/timeframe answer from `mt5_reporter.py depth`."""
+
+    symbol: str
+    tf: str
+    requested: int = 0
+    returned: int = 0
+    oldest_ts: float | None = None
+    newest_ts: float | None = None
+    error: str = ""
+
+
+class DepthBatch(BaseModel):
+    probes: list[DepthProbe]
+    source: str = ""
+
+
+@router.post("/heartbeat/feed-depth")
+def feed_depth_ingest(batch: DepthBatch, db: Session = Depends(get_db),
+                      user: User = Depends(api_user_write)):
+    """v4.44 — how deep MT5 will ACTUALLY serve, per symbol/timeframe.
+
+    THIS GATES A DELETION (`candle_audit.wipe_series`): the platform
+    cannot ask MetaTrader anything, so without these rows it refuses to
+    wipe history it cannot prove is recoverable.
+
+    v4.43 put this on `/webhooks/brain/*`, which authenticates with
+    X-Brain-Secret — a header the reporter does not send, because it
+    authenticates with its API key like every other heartbeat. The
+    probe's POST 401'd and the audit went on reporting NO_PROBE. Same
+    family as always: the endpoint existed, the caller was refused, and
+    the only symptom was an absence somewhere else. It lives on the
+    agent's own surface now.
+    """
+    from app.models.trading import FeedDepthProbe
+    from app.routers.webhooks import canonical_symbol, parse_event_ts
+
+    stored = []
+    for p in batch.probes:
+        symbol = canonical_symbol(p.symbol)
+        tf = p.tf.lower()
+        if not symbol or not tf:
+            continue
+        db.add(FeedDepthProbe(
+            symbol=symbol, tf=tf, requested=p.requested, returned=p.returned,
+            oldest_ts=parse_event_ts(p.oldest_ts),
+            newest_ts=parse_event_ts(p.newest_ts),
+            error=p.error[:200], source=batch.source[:64]))
+        stored.append({"symbol": symbol, "tf": tf, "returned": p.returned})
+    db.commit()
+    return {"ok": True, "stored": len(stored), "probes": stored}
+
+
 @router.post("/heartbeat/candles")
 def candle_ingest(batch: CandleBatch, db: Session = Depends(get_db), user: User = Depends(api_user_write)):
     from app.routers.webhooks import upsert_candles_report

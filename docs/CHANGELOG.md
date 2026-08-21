@@ -1,5 +1,33 @@
 # Changelog
 
+## 4.44 — The depth probe was knocking on the wrong door
+
+Found by running it. v4.43 put `/webhooks/brain/feed-depth` on the
+brain surface, which authenticates with `X-Brain-Secret` — a header the
+MT5 reporter does not send, because it authenticates with its API key
+like every other heartbeat. The probe ran, measured correctly, POSTed,
+and got 401. The only symptom was the audit still saying `NO_PROBE`:
+**the endpoint existed, the caller was refused, and the evidence of the
+failure appeared somewhere else entirely.**
+
+Moved to `/api/v1/heartbeat/feed-depth` (Bearer API key, same door as
+the candle heartbeat), and the wrong-surface twin is deleted rather
+than left as a second half-working entrance. The regression test uses
+the SAME credential the agent uses and asserts the probe actually moves
+the wipe gate from NO_PROBE to DEEP_ENOUGH; a second test pins that
+`XAUUSD` is canonicalised to `GOLD` on the way in, since a probe filed
+under the broker's raw name would gate nothing at all.
+
+Also fixed: the rebuild forecast rendered a missing residue as
+`Nones` (a None with an `s` glued on).
+
+First real depth numbers, from the partial run: XAUUSD 1m, 15m and 1h
+each returned the full **20,000 bars requested** — comfortably above
+the largest stored series (BTC 4h, 15,176). 4h and 1d still to come.
+
+Migration: none beyond v4.43's `feed_depth_probes`.
+Tests: `tests/test_candle_audit.py` (18). Suite: 459 passing.
+
 ## 4.43 — The wipe cannot run without a backup and a proven floor
 
 The bot box named the one failure in this incident with no undo: MT5's

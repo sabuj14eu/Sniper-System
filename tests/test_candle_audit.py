@@ -509,3 +509,81 @@ def test_depth_probe_absence_is_a_refusal_not_a_default(client):
     assert st["state"] == "NO_PROBE" and st["safe"] is False
     assert st["stored_rows"] == 25
     assert "mt5_reporter.py depth" in st["note"]
+
+
+def test_depth_probe_lands_on_the_door_the_reporter_actually_knocks_on(
+        client, user_client):
+    """v4.44 REGRESSION. v4.43 put this endpoint on /webhooks/brain/*,
+    which authenticates with X-Brain-Secret — a header the reporter does
+    not send, because it authenticates with its API key like every other
+    heartbeat. The probe's POST 401'd and the audit went on reporting
+    NO_PROBE: the endpoint existed, the caller was refused, and the only
+    symptom was an absence somewhere else.
+
+    So the test uses the SAME credential the agent uses, and checks the
+    probe actually changes the wipe gate from NO_PROBE to DEEP_ENOUGH.
+    """
+    from app.database import SessionLocal
+    from app.services.candle_audit import depth_status
+
+    db = SessionLocal()
+    try:
+        _series(db, "DEPTHOK", "1d", DAY, n=25, start=JUL)
+    finally:
+        db.close()
+
+    r = user_client.post("/api-access/keys/new",
+                         data={"label": "depth", "permissions": "write"},
+                         follow_redirects=False)
+    key = r.headers["location"].split("new_key=")[1]
+
+    resp = user_client.post(
+        "/api/v1/heartbeat/feed-depth",
+        headers={"Authorization": f"Bearer {key}"},
+        json={"source": "mt5:test", "probes": [
+            {"symbol": "DEPTHOK", "tf": "1d", "requested": 20000,
+             "returned": 9000, "oldest_ts": 1180000000,
+             "newest_ts": 1780000000, "error": ""}]})
+    assert resp.status_code == 200, resp.text
+    assert resp.json()["stored"] == 1
+
+    db = SessionLocal()
+    try:
+        st = depth_status(db, "DEPTHOK", "1d")
+    finally:
+        db.close()
+    assert st["state"] == "DEEP_ENOUGH" and st["safe"] is True
+    assert st["probe"]["returned"] == 9000
+
+    # And the wrong door is GONE — behaviourally, not by reading the
+    # routing table: one surface, not two half-working ones.
+    gone = client.post("/webhooks/brain/feed-depth",
+                       headers={"X-Brain-Secret": "test-brain-secret"},
+                       json={"source": "x", "probes": []})
+    assert gone.status_code == 404
+
+
+def test_depth_probe_canonicalises_the_broker_name(client, user_client):
+    """The agent probes XAUUSD; the table stores GOLD. If the probe were
+    filed under the raw name it would gate nothing at all."""
+    from app.database import SessionLocal
+    from app.services.candle_audit import depth_status
+
+    r = user_client.post("/api-access/keys/new",
+                         data={"label": "depth2", "permissions": "write"},
+                         follow_redirects=False)
+    key = r.headers["location"].split("new_key=")[1]
+    resp = user_client.post(
+        "/api/v1/heartbeat/feed-depth",
+        headers={"Authorization": f"Bearer {key}"},
+        json={"source": "mt5:test", "probes": [
+            {"symbol": "XAUUSD", "tf": "4h", "requested": 20000,
+             "returned": 20000}]})
+    assert resp.status_code == 200
+    assert resp.json()["probes"][0]["symbol"] == "GOLD"
+
+    db = SessionLocal()
+    try:
+        assert depth_status(db, "GOLD", "4h")["probe"]["returned"] == 20000
+    finally:
+        db.close()

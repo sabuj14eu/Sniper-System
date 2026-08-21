@@ -190,11 +190,14 @@ def main() -> int:
         for f in rep["rebuild_forecast"]:
             if not f["notes"]:
                 continue
+            def _res(v):
+                return "none" if v is None else f"{v}s"
+
             print(f"  {f['symbol']:<10} {f['tf']:<4} correct residues: "
-                  f"summer {f['expected']['summer']}s / winter "
-                  f"{f['expected']['winter']}s   (observed: summer "
-                  f"{f['observed']['summer']}s / winter "
-                  f"{f['observed']['winter']}s)")
+                  f"summer {_res(f['expected']['summer'])} / winter "
+                  f"{_res(f['expected']['winter'])}   (observed: summer "
+                  f"{_res(f['observed']['summer'])} / winter "
+                  f"{_res(f['observed']['winter'])})")
             for n in f["notes"]:
                 print(f"      {n}")
 
