@@ -97,6 +97,12 @@ def main() -> int:
                     help="path to the pg_dump taken BEFORE the wipe. It is "
                          "checked for size and for actually mentioning the "
                          "symbol — keep it until the re-audit reads clean.")
+    ap.add_argument("--accept-depth-shortfall", action="store_true",
+                    help="proceed when MT5 serves fewer bars than the table "
+                         "holds ONLY because the difference is provably "
+                         "off-grid rows being deleted anyway (state "
+                         "SHORTFALL_IS_FLAGGED). Does nothing for "
+                         "TOO_SHALLOW, where real bars would be lost.")
     ap.add_argument("--dst-answered", action="store_true",
                     help="assert that the EET/EEST question below has been "
                          "read and resolved for this dataset. Without it, "
@@ -170,8 +176,10 @@ def main() -> int:
             rc = 0
             for sym in symbols:
                 for tf in tfs:
-                    res = wipe_series(db, sym, tf, dry_run=not args.yes,
-                                      dump_path=args.dump_file)
+                    res = wipe_series(
+                        db, sym, tf, dry_run=not args.yes,
+                        dump_path=args.dump_file,
+                        accept_shortfall=args.accept_depth_shortfall)
                     head = f"  {sym:<10} {tf:<4} {res['rows']:>7} rows"
                     if res["blocked"]:
                         rc = 2

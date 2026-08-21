@@ -514,14 +514,41 @@ def depth_status(db: Session, symbol: str, tf: str) -> dict:
         return {**base, "probe": info, "state": "PROBE_ERROR",
                 "note": f"the probe itself failed: {probe.error}"}
     if probe.returned < rows:
-        return {**base, "probe": info, "state": "TOO_SHALLOW",
+        # A shortfall is not automatically a loss. The table also holds
+        # rows we intend to DELETE, and MT5 was never going to return
+        # those. GOLD 1d, measured 2026-08-21: 7,684 stored, 201 off-grid,
+        # 7,483 served — 7684 − 201 = 7483 EXACTLY. Every legitimate bar
+        # is recoverable and the entire gap is the corruption. So say
+        # that, rather than refusing with a number that looks like data
+        # loss when it is the opposite.
+        shortfall = rows - probe.returned
+        grid = grid_check(db, symbol, tf)
+        flagged = len(grid["offgrid"]) if grid["decisive"] else 0
+        out = {**base, "probe": info, "shortfall": shortfall,
+               "flagged_rows": flagged, "legit_rows": rows - flagged}
+        if flagged and shortfall <= flagged:
+            return {**out, "state": "SHORTFALL_IS_FLAGGED",
+                    "note": (f"MT5 returned {probe.returned} bars against "
+                             f"{rows} stored — short by {shortfall}. But "
+                             f"{flagged} of the stored rows are provably "
+                             f"off-grid, so the legitimate count is "
+                             f"{rows - flagged} and the terminal covers it. "
+                             f"The gap IS the corruption, not lost history. "
+                             f"Still refused by default; pass "
+                             f"accept_shortfall / --accept-depth-shortfall "
+                             f"once a human has read this line")}
+        return {**out, "state": "TOO_SHALLOW",
                 "note": (f"MT5 returned {probe.returned} bars but the table "
-                         f"holds {rows}. Wiping would destroy "
-                         f"{rows - probe.returned} bar(s) the terminal will "
-                         f"NOT give back — permanently, with no fix. Raise "
-                         f"Tools > Options > Charts > Max bars in chart, "
-                         f"re-run the probe, and only proceed once this "
-                         f"reads DEEP_ENOUGH")}
+                         f"holds {rows}, of which only {flagged} are provably "
+                         f"bad. Wiping would destroy at least "
+                         f"{shortfall - flagged} legitimate bar(s) the "
+                         f"terminal will NOT give back — permanently, with "
+                         f"no fix. If the probe hit the terminal's ceiling, "
+                         f"raise Tools > Options > Charts > Max bars in "
+                         f"chart and re-probe; if the oldest bar it returned "
+                         f"is simply where this symbol's history begins, "
+                         f"then the missing bars do not exist at the broker "
+                         f"and a wipe cannot be undone")}
     return {**base, "probe": info, "state": "DEEP_ENOUGH", "safe": True,
             "note": (f"MT5 served {probe.returned} bars {age_h:.0f}h ago "
                      f"against {rows} stored — the rebuild can replace what "
@@ -560,7 +587,7 @@ def _dump_covers(dump_path: str, symbol: str) -> tuple[bool, str]:
 
 
 def wipe_series(db: Session, symbol: str, tf: str, dry_run: bool = True,
-                dump_path: str = "") -> dict:
+                dump_path: str = "", accept_shortfall: bool = False) -> dict:
     """Delete one symbol+timeframe ENTIRELY, so a corrected run can
     rewrite it from scratch.
 
@@ -591,7 +618,12 @@ def wipe_series(db: Session, symbol: str, tf: str, dry_run: bool = True,
     blocks = []
     if not dump_ok:
         blocks.append(f"NO VERIFIED BACKUP — {dump_note}")
-    if not depth["safe"]:
+    # The override is NARROW on purpose: it clears the one case where the
+    # arithmetic shows the shortfall is entirely rows we are deleting. It
+    # is not a way past TOO_SHALLOW, where real bars would be lost.
+    depth_ok = depth["safe"] or (
+        accept_shortfall and depth["state"] == "SHORTFALL_IS_FLAGGED")
+    if not depth_ok:
         blocks.append(f"DEPTH NOT PROVEN ({depth['state']}) — {depth['note']}")
 
     out = {"symbol": symbol, "tf": tf, "rows": n, "deleted": 0,

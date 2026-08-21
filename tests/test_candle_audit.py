@@ -459,7 +459,9 @@ def test_wipe_refuses_without_a_backup_and_without_proven_depth(
         blocked = wipe_series(db, "WIPEME", "1d",
                               dump_path=str(good_dump))["blocked"]
         assert len(blocked) == 1 and "TOO_SHALLOW" in blocked[0]
-        assert "18 bar(s) the terminal will NOT give back" in blocked[0]
+        # The message names how many LEGITIMATE bars are at risk, not the
+        # raw shortfall — rows we intend to delete are not a loss.
+        assert "at least 18 legitimate bar(s)" in blocked[0]
 
         # A probe deep enough but STALE is not evidence about today's
         # terminal. Its own symbol, because depth_status reads the NEWEST
@@ -585,5 +587,88 @@ def test_depth_probe_canonicalises_the_broker_name(client, user_client):
     db = SessionLocal()
     try:
         assert depth_status(db, "GOLD", "4h")["probe"]["returned"] == 20000
+    finally:
+        db.close()
+
+
+def test_shortfall_that_is_entirely_corruption_is_named_not_feared(
+        client, tmp_path):
+    """MEASURED ON PRODUCTION, 2026-08-21. GOLD 1d: 7,684 stored, 201
+    off-grid, MT5 serves 7,483 — and 7684 − 201 = 7483 exactly. Every
+    legitimate bar is recoverable and the entire gap IS the corruption.
+    Reporting that as 'would destroy 201 bars' would be the opposite of
+    the truth, so the state says so — while still refusing until a human
+    passes the narrow override."""
+    from app.database import SessionLocal
+    from app.models.trading import Candle, FeedDepthProbe
+    from app.services.candle_audit import depth_status, wipe_series
+
+    db = SessionLocal()
+    try:
+        clean = _series(db, "SHORTOK", "1d", DAY, n=40, start=JUL)
+        # 5 provably off-grid rows, exactly like the incident's phantoms.
+        for r in clean[:5]:
+            _add(db, "SHORTOK", "1d", int(r.ts.timestamp()) + HOUR, 9.0)
+        db.commit()
+        # 45 stored, 5 flagged, MT5 serves the 40 legitimate ones.
+        db.add(FeedDepthProbe(symbol="SHORTOK", tf="1d", requested=20000,
+                              returned=40, source="mt5:test"))
+        db.commit()
+        st = depth_status(db, "SHORTOK", "1d")
+        assert st["stored_rows"] == 45 and st["flagged_rows"] == 5
+        assert st["shortfall"] == 5 and st["legit_rows"] == 40
+        assert st["state"] == "SHORTFALL_IS_FLAGGED" and st["safe"] is False
+        assert "The gap IS the corruption" in st["note"]
+
+        dump = tmp_path / "d.sql"
+        dump.write_text("COPY candles\nSHORTOK\t1d\n" + "x" * 9000)
+        # Refused by default…
+        assert wipe_series(db, "SHORTOK", "1d",
+                           dump_path=str(dump))["blocked"]
+        # …and allowed by the narrow override.
+        ok = wipe_series(db, "SHORTOK", "1d", dry_run=False,
+                         dump_path=str(dump), accept_shortfall=True)
+        assert ok["blocked"] == [] and ok["deleted"] == 45
+        assert db.query(Candle).filter(Candle.symbol == "SHORTOK").count() == 0
+    finally:
+        db.close()
+
+
+def test_the_override_cannot_rescue_a_real_shortfall(client, tmp_path):
+    """THE LINE THAT MATTERS. If the missing bars are NOT accounted for
+    by flagged rows, they are real history the terminal will not give
+    back — and accept_shortfall must do nothing at all."""
+    from app.database import SessionLocal
+    from app.models.trading import Candle, FeedDepthProbe
+    from app.services.candle_audit import depth_status, wipe_series
+
+    db = SessionLocal()
+    try:
+        clean = _series(db, "SHORTBAD", "1d", DAY, n=40, start=JUL)
+        for r in clean[:2]:
+            _add(db, "SHORTBAD", "1d", int(r.ts.timestamp()) + HOUR, 9.0)
+        db.commit()
+        # 42 stored, 2 flagged, MT5 serves only 30: ten real bars at risk.
+        db.add(FeedDepthProbe(symbol="SHORTBAD", tf="1d", requested=20000,
+                              returned=30, source="mt5:test"))
+        db.commit()
+        st = depth_status(db, "SHORTBAD", "1d")
+        assert st["state"] == "TOO_SHALLOW"
+        assert "at least 10 legitimate bar(s)" in st["note"]
+
+        dump = tmp_path / "d2.sql"
+        dump.write_text("COPY candles\nSHORTBAD\t1d\n" + "x" * 9000)
+        blocked = wipe_series(db, "SHORTBAD", "1d", dump_path=str(dump),
+                              accept_shortfall=True)["blocked"]
+        assert blocked and "TOO_SHALLOW" in blocked[0], (
+            "the override must be narrow: it clears a shortfall that is "
+            "provably corruption, never one that is real history")
+        import pytest
+
+        with pytest.raises(PermissionError):
+            wipe_series(db, "SHORTBAD", "1d", dry_run=False,
+                        dump_path=str(dump), accept_shortfall=True)
+        assert db.query(Candle).filter(
+            Candle.symbol == "SHORTBAD").count() == 42
     finally:
         db.close()

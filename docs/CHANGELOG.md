@@ -1,5 +1,39 @@
 # Changelog
 
+## 4.45 — A shortfall that IS the corruption
+
+The depth probe ran and produced the deciding number. GOLD 1d: the
+table holds **7,684** rows, **201** are provably off-grid, and MT5
+serves **7,483** — and 7684 − 201 = 7483 **exactly**. Every legitimate
+daily bar back to 1998 is recoverable and the entire gap is the
+corruption itself. Reporting that as "wiping would destroy 201 bars"
+would have been the precise opposite of the truth, and it would have
+stopped a rebuild that is completely safe.
+
+So `depth_status` now does the subtraction: it reports `shortfall`,
+`flagged_rows` and `legit_rows`, and distinguishes
+
+- **SHORTFALL_IS_FLAGGED** — the gap is covered by rows being deleted
+  anyway. Still refused by default; a human may clear it with
+  `accept_shortfall` / `--accept-depth-shortfall` after reading the
+  arithmetic.
+- **TOO_SHALLOW** — real history is at risk, and the message now names
+  how many LEGITIMATE bars would be lost rather than the raw gap. The
+  override does nothing here, which a test pins explicitly: it clears a
+  shortfall that is provably corruption, never one that is real data.
+
+The TOO_SHALLOW text also distinguishes the two causes, because they
+need different decisions: a probe that hit the terminal's Max-bars
+ceiling can be re-run after raising it, while a probe whose oldest bar
+is simply where the symbol's history begins means the missing bars do
+not exist at the broker at all.
+
+Probe results, XAUUSD: 1m/15m/1h/4h all returned the full 20,000
+requested (4h reaching back to 2002-08-28), 1d returned 7,483 from
+1998-04-21. 4h is comfortably DEEP_ENOUGH against 15,158 stored.
+
+Tests: `tests/test_candle_audit.py` (20). Suite: 461 passing.
+
 ## 4.44 — The depth probe was knocking on the wrong door
 
 Found by running it. v4.43 put `/webhooks/brain/feed-depth` on the
