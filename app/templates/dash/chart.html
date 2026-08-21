@@ -393,6 +393,45 @@
   window.addEventListener('resize', draw);
   load();
   setInterval(load, 15000);
+
+  // v4.54 — LEVELS LIVE TOO. Candles refreshed every 15s but LINES was
+  // baked at page load: a new signal, a status change or the 12h TTL
+  // crossing never reached an open tab (/chart/levels.json existed
+  // since v4.27 and nothing called it). The server template stays the
+  // ONLY renderer of the levels panel — patching its markup from JS
+  // would be a second renderer that drifts — so when the fetched
+  // payload differs from what this page was built with, reload once.
+  // The fingerprint excludes age_h on purpose: it changes every
+  // request and would turn the poll into a reload loop.
+  function levelsFp(o) {
+    return JSON.stringify({has: !!o.has, id: o.signal_id || '',
+                           st: o.status || '', stale: !!o.stale,
+                           lines: o.lines || []});
+  }
+  var LEVELS_FP = levelsFp({{ levels|tojson }});
+  function busyTyping() {
+    var t = (document.activeElement || {}).tagName || '';
+    return /INPUT|SELECT|TEXTAREA/.test(t);
+  }
+  setInterval(function () {
+    fetch('/chart/levels.json?symbol=' + encodeURIComponent(SYM))
+      .then(function (r) { return r.json(); })
+      .then(function (d) {
+        if (levelsFp(d) !== LEVELS_FP && !document.hidden && !busyTyping()) {
+          location.reload();
+        }
+      })
+      .catch(function () { /* transport down: candles poll names it */ });
+  }, 30000);
+
+  // The management panel and the NY column are server-rendered
+  // snapshots ("refreshes on the next sweep" — but only a new render
+  // reads the sweep). A tab left open must not show an hours-old
+  // judgement as current: reload every 5 minutes while visible, never
+  // mid-input.
+  setInterval(function () {
+    if (!document.hidden && !busyTyping()) location.reload();
+  }, 300000);
 })();
 </script>
 {% endblock %}

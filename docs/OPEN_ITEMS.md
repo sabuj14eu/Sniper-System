@@ -70,6 +70,20 @@ touched). **ALL 12 SHIPPED as v4.52** — proof:
   only, touches the live bot file); BOT-P0-2 canonical signal_id;
   send `sniper_executor.py` with the **sha256 of the bytes as sent** —
   the platform serves that digest, not a hash of its stored copy.
+- **Bot box, asked 2026-08-21 (platform can only be as fresh as the
+  mirror):**
+  (1) post weekly/monthly outlooks to `/webhooks/brain/outlook`
+  (symbol, horizon, thesis, scenarios[{when,level,reading}], source,
+  valid_h) — the v4.53 chips read ABSENT, correctly, until one exists;
+  never send `confidence`/`probability`/`chance`, refused by name;
+  (2) post signal STATUS transitions promptly (approved → executed →
+  closed) — /chart draws entry/SL/TP from the newest live-status
+  signal, so a close that never arrives keeps levels drawn until the
+  12h TTL, whatever the browser does;
+  (3) spread sample cadence: the desk read "spread STALE, last sample
+  17m old (limit 10m)" — a push at least every 10m while markets are
+  open would stop rows recording UNKNOWN between decisions (their
+  sampler, their call; UNKNOWN stays the honest fallback).
 - **Platform (me):** the evidence-integrity order above; serve the
   executor once it arrives. *Already done and needing no further
   work: BTC wipe+refill, faster candle ingest (60s timeout + retries

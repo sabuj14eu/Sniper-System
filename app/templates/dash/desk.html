@@ -842,4 +842,15 @@
   </div>
 </div>
 
+<script>
+// v4.54 — the desk renders a snapshot as of page load; every panel
+// already names its own As-of, but a tab left open all session still
+// READS as live while being hours old. Reload every 5 minutes while
+// the tab is visible, never while the user is mid-input (the asset
+// picker or the brief form must not lose a half-typed value).
+setInterval(function () {
+  var t = (document.activeElement || {}).tagName || '';
+  if (!document.hidden && !/INPUT|SELECT|TEXTAREA/.test(t)) location.reload();
+}, 300000);
+</script>
 {% endblock %}

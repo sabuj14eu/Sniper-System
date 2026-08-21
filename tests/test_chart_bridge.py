@@ -973,3 +973,28 @@ def test_the_symbol_picker_offers_the_tracked_list_on_both_pages(user_client, cl
     db.query(Candle).filter(Candle.symbol == "PICKME").delete()
     db.commit()
     db.close()
+
+
+def test_the_chart_page_polls_levels_not_just_candles(user_client):
+    """v4.54 — the page refreshed candles every 15s while LINES was
+    baked at page load: /chart/levels.json existed since v4.27 and
+    nothing called it, so a new signal, a status change or the 12h TTL
+    crossing never reached an open tab. The page must poll the levels
+    route and reload on a REAL change (the fingerprint, not age_h —
+    age changes every request and would loop)."""
+    page = user_client.get("/chart?symbol=GOLD").text
+    assert "/chart/levels.json" in page
+    assert "levelsFp" in page
+    assert "location.reload" in page
+
+
+def test_open_tabs_do_not_sit_stale_forever(user_client):
+    """v4.54 — server-rendered panels (mgmt, NY, the whole desk) are
+    snapshots as of page load; a tab left open must re-render on a
+    timer, guarded so it never fires mid-input or in a hidden tab."""
+    chart = user_client.get("/chart?symbol=GOLD").text
+    assert chart.count("location.reload") >= 2   # levels change + 5m sweep
+    desk = user_client.get("/desk").text
+    assert "location.reload" in desk
+    assert "document.hidden" in desk             # visibility-guarded
+    assert "INPUT|SELECT|TEXTAREA" in desk       # input-guarded

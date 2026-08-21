@@ -1,5 +1,30 @@
 # Changelog
 
+## 4.54 — /chart levels update live; open tabs stop sitting stale
+
+Found by Shyam watching the live page: entry/SL/TP on /chart never
+moved. Root cause: the candles polled every 15s but `LINES`/`STALE`
+were baked into the page at render time — `/chart/levels.json` existed
+since v4.27 and **nothing called it** — so a new signal, a status
+change (pending→approved→executed→closed) or the 12h TTL crossing
+never reached an open tab.
+
+- /chart now polls `/chart/levels.json` every 30s and reloads the page
+  when the payload REALLY changed (fingerprint of has/signal_id/status/
+  stale/lines — deliberately excluding `age_h`, which changes every
+  request and would loop). The server template stays the only renderer
+  of the levels panel; no second renderer in JS to drift.
+- /chart and /desk reload every 5 minutes while the tab is visible —
+  the mgmt panel, NY column and every desk panel are server-rendered
+  snapshots, and "refreshes on the next sweep" was only true if
+  someone pressed F5. Guarded: never in a hidden tab, never while an
+  input/select/textarea has focus.
+- No data path changed: the freshness law's STALE/UNKNOWN labels are
+  behavior, not bugs — this release only makes the browser re-ask.
+
+Proofs in `tests/test_chart_bridge.py` (page polls levels; reload is
+change-fingerprinted and guarded). Suite: 496 passing.
+
 ## 4.53 — Weekly/Monthly outlook: scorecard, desk chips, ABSENT law
 
 Three read models over the existing `outlooks` table — no schema
