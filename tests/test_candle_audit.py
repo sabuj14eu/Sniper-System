@@ -821,3 +821,57 @@ def test_wipe_refuses_a_freshly_rebuilt_series(client, tmp_path):
         assert ok["deleted"] == 80
     finally:
         db.close()
+
+
+def test_losing_the_upsert_race_does_not_kill_the_batch(client, monkeypatch):
+    """OBSERVED LIVE 2026-08-21 14:42. The live 60s cycle and a deep
+    backfill upserted the same bar concurrently; both SELECTed nothing,
+    both INSERTed, and the loser's unique-violation crashed the whole
+    450-candle batch as a 500. The race is simulated by making the
+    lookup miss once while the row exists — the recovery path must
+    update the winner's row and keep the batch alive."""
+    import time as _time
+
+    from app.database import SessionLocal
+    from app.models.trading import Candle
+    from app.routers import webhooks as wh
+
+    base = int(_time.time()) // 900 * 900 - 900 * 50
+    bars = [{"ts": base + i * 900, "o": 1.0, "h": 2.0, "l": 0.5,
+             "c": 1.5, "v": 10} for i in range(3)]
+
+    db = SessionLocal()
+    try:
+        # The "winner" already inserted bar 0 with different prices.
+        wh.upsert_candles_report(db, "RACE", "15m", [dict(bars[0], c=9.9)],
+                                 source="winner")
+        db.commit()
+
+        real = wh._find_candle
+        missed = {"n": 0}
+
+        def lying_lookup(dbs, symbol, tf, ts):
+            # Miss exactly once, on the contested bar — the race.
+            if missed["n"] == 0 and int(ts.timestamp()) == base:
+                missed["n"] += 1
+                return None
+            return real(dbs, symbol, tf, ts)
+
+        monkeypatch.setattr(wh, "_find_candle", lying_lookup)
+        rep = wh.upsert_candles_report(db, "RACE", "15m", bars,
+                                       source="backfill")
+        db.commit()
+    finally:
+        db.close()
+
+    assert rep["stored"] == 3, "the batch must survive the lost race"
+    db = SessionLocal()
+    try:
+        row = db.query(Candle).filter_by(symbol="RACE", tf="15m").order_by(
+            Candle.ts.asc()).first()
+        assert row.close == 1.5 and row.source == "backfill", (
+            "the loser's values must land on the winner's row")
+        assert db.query(Candle).filter_by(symbol="RACE",
+                                          tf="15m").count() == 3
+    finally:
+        db.close()

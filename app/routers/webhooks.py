@@ -121,6 +121,13 @@ log = logging.getLogger(__name__)
 router = APIRouter(prefix="/webhooks", tags=["webhooks"])
 
 
+def _find_candle(db: Session, symbol: str, tf: str, ts):
+    """Lookup extracted so the race-recovery path below is testable: the
+    test simulates losing the race by making this miss once while the
+    row exists."""
+    return db.query(Candle).filter_by(symbol=symbol, tf=tf, ts=ts).first()
+
+
 def _check_secret(secret: str | None) -> None:
     expected = get_settings().brain_webhook_secret
     if not secret or not hmac.compare_digest(secret, expected):
@@ -515,16 +522,39 @@ def upsert_candles_report(db: Session, symbol: str, tf: str, rows: list[dict],
         if tf_sec and ts + __import__("datetime").timedelta(seconds=tf_sec) > now:
             rejected_forming += 1       # still forming -> closed bars only
             continue
-        row = db.query(Candle).filter_by(symbol=symbol, tf=tf, ts=ts).first()
-        if row is None:
-            row = Candle(symbol=symbol, tf=tf, ts=ts, open=o, high=h, low=l, close=cl)
-            db.add(row)
-        else:
+        # v4.48 — the upsert must survive LOSING A RACE. During the
+        # 2026-08-21 rebuild the live 60s cycle and a deep backfill were
+        # upserting the same bars concurrently: both SELECTed nothing,
+        # both INSERTed, and the loser's unique-constraint violation
+        # crashed the ENTIRE 450-candle batch as a 500 (observed live:
+        # BTCUSD 15m, exactly 450 bars short). Each row now writes inside
+        # a savepoint; on IntegrityError the winner's row is fetched and
+        # updated instead. Same values either way — losing this race is
+        # harmless, and it must look harmless.
+        from sqlalchemy.exc import IntegrityError
+
+        def _apply(row):
             row.open, row.high, row.low, row.close = o, h, l, cl
-        row.volume = float(c.get("v", c.get("volume", 0)) or 0)
-        row.spread = float(c["spread"]) if c.get("spread") is not None else row.spread
-        if source:
-            row.source = source
+            row.volume = float(c.get("v", c.get("volume", 0)) or 0)
+            row.spread = (float(c["spread"]) if c.get("spread") is not None
+                          else row.spread)
+            if source:
+                row.source = source
+
+        try:
+            with db.begin_nested():
+                row = _find_candle(db, symbol, tf, ts)
+                if row is None:
+                    row = Candle(symbol=symbol, tf=tf, ts=ts,
+                                 open=o, high=h, low=l, close=cl)
+                    db.add(row)
+                _apply(row)
+        except IntegrityError:
+            row = _find_candle(db, symbol, tf, ts)
+            if row is None:                      # pragma: no cover
+                rejected_bad += 1
+                continue
+            _apply(row)
         stored += 1
 
     if rejected_future:

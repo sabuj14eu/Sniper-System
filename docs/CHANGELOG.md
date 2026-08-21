@@ -1,5 +1,21 @@
 # Changelog
 
+## 4.48 — The upsert survives losing a race
+
+Observed live at 14:42 during the BTC rebuild: the live 60s cycle and
+the deep backfill upserted the same bars concurrently. Both SELECTed
+nothing, both INSERTed, and the loser's unique-constraint violation
+crashed the ENTIRE 450-candle batch as a 500 — `BTCUSD 15m: 19550
+pushed` against 20000, exactly one batch short. Losing this race is
+harmless (both sides carry the same bar), so it must LOOK harmless:
+each row now writes inside a savepoint, and on IntegrityError the
+winner's row is fetched and updated instead. The lookup is extracted
+(`_find_candle`) so the test can simulate losing the race
+deterministically. Dropped batches from earlier runs are healed by
+re-running the backfill — the upsert is idempotent.
+
+Tests: `tests/test_candle_audit.py` (25). Suite: 466 passing.
+
 ## 4.47 — The audit learns to read correct data
 
 **THE REBUILD WORKS.** GOLD 1d, wiped and refilled through the per-bar
