@@ -527,16 +527,31 @@ def depth_status(db: Session, symbol: str, tf: str) -> dict:
         out = {**base, "probe": info, "shortfall": shortfall,
                "flagged_rows": flagged, "legit_rows": rows - flagged}
         if flagged and shortfall <= flagged:
+            # THE INDEPENDENT WITNESS. If the flagged rows were legitimate
+            # other-season bars, the true series would be `rows` long and
+            # the terminal would serve about that many. When it serves
+            # EXACTLY rows-flagged, the broker does not have them because
+            # they were never bars — and that is MT5 answering the DST
+            # question without any grid reasoning at all. Measured on all
+            # four 1d series on 2026-08-21: exact, to the row.
+            exact = probe.returned == (rows - flagged)
+            extra = (". The terminal's own count matches the legitimate "
+                     "rows EXACTLY, which is independent confirmation — "
+                     "not a grid argument — that the flagged rows are "
+                     "surplus rather than other-season history"
+                     if exact else "")
             return {**out, "state": "SHORTFALL_IS_FLAGGED",
+                    "exact_match": exact,
                     "note": (f"MT5 returned {probe.returned} bars against "
                              f"{rows} stored — short by {shortfall}. But "
                              f"{flagged} of the stored rows are provably "
                              f"off-grid, so the legitimate count is "
                              f"{rows - flagged} and the terminal covers it. "
-                             f"The gap IS the corruption, not lost history. "
-                             f"Still refused by default; pass "
-                             f"accept_shortfall / --accept-depth-shortfall "
-                             f"once a human has read this line")}
+                             f"The gap IS the corruption, not lost "
+                             f"history{extra}. Still refused by default; "
+                             f"pass accept_shortfall / "
+                             f"--accept-depth-shortfall once a human has "
+                             f"read this line")}
         return {**out, "state": "TOO_SHALLOW",
                 "note": (f"MT5 returned {probe.returned} bars but the table "
                          f"holds {rows}, of which only {flagged} are provably "

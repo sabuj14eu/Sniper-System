@@ -672,3 +672,49 @@ def test_the_override_cannot_rescue_a_real_shortfall(client, tmp_path):
             Candle.symbol == "SHORTBAD").count() == 42
     finally:
         db.close()
+
+
+def test_exact_depth_match_is_independent_evidence(client):
+    """MEASURED ON ALL FOUR 1d SERIES, 2026-08-21. If the flagged rows
+    were legitimate other-season bars, MT5 would serve about `stored`.
+    It served exactly `stored - flagged` every time. That is the broker
+    itself confirming the rows are surplus — no grid argument involved —
+    and it is the evidence that answers 'off-grid rows span seasons'."""
+    from app.database import SessionLocal
+    from app.models.trading import FeedDepthProbe
+    from app.services.candle_audit import depth_status
+
+    db = SessionLocal()
+    try:
+        clean = _series(db, "EXACTM", "1d", DAY, n=40, start=JUL)
+        for r in clean[:6]:
+            _add(db, "EXACTM", "1d", int(r.ts.timestamp()) + HOUR, 9.0)
+        db.commit()
+        db.add(FeedDepthProbe(symbol="EXACTM", tf="1d", requested=20000,
+                              returned=40, source="mt5:test"))   # == 46 - 6
+        db.commit()
+        exact = depth_status(db, "EXACTM", "1d")
+
+        # Covered but NOT exact: 46 stored, 6 flagged, legit 40, MT5
+        # serves 42 — inside the flagged gap, so still safe, but the
+        # counts do not line up to the row.
+        near = _series(db, "NEAREXACT", "1d", DAY, n=40, start=JUL)
+        for r in near[:6]:
+            _add(db, "NEAREXACT", "1d", int(r.ts.timestamp()) + HOUR, 9.0)
+        db.commit()
+        db.add(FeedDepthProbe(symbol="NEAREXACT", tf="1d", requested=20000,
+                              returned=42, source="mt5:test"))
+        db.commit()
+        inexact = depth_status(db, "NEAREXACT", "1d")
+    finally:
+        db.close()
+
+    assert exact["state"] == "SHORTFALL_IS_FLAGGED"
+    assert exact["exact_match"] is True
+    assert "independent confirmation" in exact["note"]
+
+    # Covered, but NOT exact: still safe to proceed, and the stronger
+    # claim is withheld rather than stretched to fit.
+    assert inexact["state"] == "SHORTFALL_IS_FLAGGED"
+    assert inexact["exact_match"] is False
+    assert "independent confirmation" not in inexact["note"]

@@ -113,6 +113,14 @@ own filled trades. See CLAUDE.md "EVIDENCE AUTHORITY".
     back. DO NOT deploy it before the wipe+rebuild below: per-bar
     conversion moves winter bars to a different timestamp, so running
     it against the existing scalar table adds a THIRD population.
+  - ✅ **DEPTH PROVEN 2026-08-21.** Every affected series is
+    recoverable; nothing reads TOO_SHALLOW. Four 1d series match
+    EXACTLY (stored − flagged == what MT5 serves: GOLD 7483, SILVER
+    6274, BTC 4655, ETH 3265), which independently confirms the
+    off-grid rows are surplus rather than other-season history — the
+    terminal answering purge-block #3 without a grid argument. GOLD 1d
+    history starts 1998-04-21, so its shortfall is "that is all there
+    is", not a Max-bars ceiling: no terminal setting needs changing.
   - ⬜ **THE REBUILD, in this order and no other** (Priority 3):
     **(0) depth probe on Windows — `python mt5_reporter.py depth` —
     and (1) pg_dump kept until the re-audit reads clean**, both now

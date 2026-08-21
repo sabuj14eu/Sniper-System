@@ -1,5 +1,35 @@
 # Changelog
 
+## 4.46 — The terminal answers the DST question itself
+
+Full probe results, and every series is recoverable — no TOO_SHALLOW
+anywhere. All 1m/15m/1h and GOLD/SILVER/BTC 4h read DEEP_ENOUGH. The
+five SHORTFALL_IS_FLAGGED lines are all covered, and four of them are
+covered EXACTLY:
+
+| series    | stored | flagged | legit | MT5 serves |
+|-----------|--------|---------|-------|------------|
+| GOLD 1d   |  7,684 |     201 | 7,483 |      7,483 |
+| SILVER 1d | 11,375 |   5,101 | 6,274 |      6,274 |
+| BTC 1d    |  8,960 |   4,305 | 4,655 |      4,655 |
+| ETH 1d    |  3,465 |     200 | 3,265 |      3,265 |
+
+That exactness is evidence in its own right, and it is INDEPENDENT of
+every grid argument this module makes. If the flagged rows were
+legitimate other-season bars, the true series would be `stored` long
+and the terminal would serve about that many. It serves exactly
+`stored − flagged`, matching the dominant-grid count to the row, on all
+four. **The broker does not have those bars because they were never
+bars** — which is MT5 answering purge-block #3 ("off-grid rows span
+seasons; correct other-season bars look exactly like this") without any
+reasoning from us at all.
+
+`depth_status` records it as `exact_match` and says so in the note. A
+shortfall that is merely *covered* stays covered — the stronger claim
+is withheld rather than stretched to fit, and a test pins both.
+
+Tests: `tests/test_candle_audit.py` (21). Suite: 462 passing.
+
 ## 4.45 — A shortfall that IS the corruption
 
 The depth probe ran and produced the deciding number. GOLD 1d: the
