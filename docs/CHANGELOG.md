@@ -1,5 +1,14 @@
 # Changelog
 
+## 4.52 postscript — the version chip said 4.51
+
+The 4.52 commit shipped every panel but forgot to bump
+`app/version.py`, so the deployed page showed the contamination table,
+the funnel and the self-check under a chip reading v4.51 — the exact
+lie that file's docstring warns about ("a version that lies is worse
+than none"). Caught by Shyam reading the live page: v4.52 content,
+v4.51 label. This entry carries only the bump; no behaviour changed.
+
 ## 4.52 — The 12-item evidence-integrity order (transparency, not strategy)
 
 The order's scope, kept to the letter: **no trading rule changed** — no
