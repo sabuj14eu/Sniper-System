@@ -149,3 +149,45 @@ def test_news_cut_buckets_by_birth_state_unknown_never_low(client):
     assert far["cells"]["low"]["resolved"] >= 1
     assert far["cells"]["UNKNOWN"]["resolved"] >= 1
     assert "human decision" in cut["note"]
+
+
+def test_source_split_attributes_only_v7s_own_words(client, user_client):
+    """v4.58 — 'who is better' by source is a page-read: attribution
+    from the payload's system field, else the id prefix, else UNSTATED
+    (never invented); closed outcomes counted in account money with an
+    under-the-floor label."""
+    from app.database import SessionLocal
+    from app.models.trading import Signal, Trade
+    from app.models.user import User
+    from app.services.v7_view import source_split
+
+    db = SessionLocal()
+    try:
+        for sid in ("SS-BUY-SRCTEST1", "SC-BUY-SRCTEST2", "SRCTEST3"):
+            db.query(Signal).filter_by(signal_id=sid).delete()
+        s1 = Signal(signal_id="SS-BUY-SRCTEST1", system="v7",
+                    symbol="GOLD", direction="BUY", status="executed",
+                    raw_payload={"system": "SMART_SCALP"})
+        s2 = Signal(signal_id="SC-BUY-SRCTEST2", system="v7",
+                    symbol="GOLD", direction="BUY", status="approved",
+                    raw_payload={})                # attributed by id prefix
+        s3 = Signal(signal_id="SRCTEST3", system="v7", symbol="GOLD",
+                    direction="SELL", status="rejected", raw_payload={})
+        db.add_all([s1, s2, s3])
+        db.commit()
+        uid = db.query(User).first().id
+        db.add(Trade(user_id=uid, signal_id=s1.id, symbol="GOLD",
+                     direction="BUY", status="closed", profit=25.0))
+        db.commit()
+        out = source_split(db)
+    finally:
+        db.close()
+    by = {r["source"]: r for r in out["rows"]}
+    assert by["SMART_SCALP"]["closed"] == 1
+    assert by["SMART_SCALP"]["wins"] == 1 and by["SMART_SCALP"]["net_profit"] == 25.0
+    assert "under the floor" in by["SMART_SCALP"]["verdict"]   # n<20
+    assert "SESSION_CALLER (from id)" in by
+    assert by["UNSTATED"]["signals"] >= 1
+    page = user_client.get("/v7").text
+    assert "Decisions &amp; outcomes by source" in page or "Decisions & outcomes by source" in page
+    assert "no source is ranked" in page

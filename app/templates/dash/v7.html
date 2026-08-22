@@ -162,6 +162,43 @@ PLATFORM_SECRET=&lt;the platform's BB_BRAIN_WEBHOOK_SECRET&gt;</pre>
 </div>
 
 
+{# ══ 🧬 BY SOURCE (v4.58) — which signal source is better? Pine's
+   engines, the session caller, v7's own filters. Attribution uses v7's
+   own words (payload `system`, else id prefix); the platform invents
+   none. Outcomes are closed broker trades in ACCOUNT MONEY, not R —
+   v7's journal is the other population, and both must agree before any
+   source is trusted or retired. Counts, never a ranking, under n=20. ══ #}
+{% set src = v.get('sources', {}) %}
+<div class="bg-slate-900 border border-slate-800 rounded-xl p-4 mb-4">
+  <div class="flex flex-wrap items-center gap-2 mb-1">
+    <h3 class="font-semibold text-white">🧬 Decisions & outcomes by source</h3>
+    <span class="text-[10px] bg-amber-900/60 text-amber-300 rounded px-2 py-0.5">EVIDENCE ONLY — no source is ranked</span>
+  </div>
+  {% if not src.get('rows') %}
+  <div class="text-[11px] text-slate-500">No v7 signals stored yet — sources appear as the mirror receives them.</div>
+  {% else %}
+  <table class="data w-full text-xs mb-1">
+    <tr class="text-slate-500"><th class="text-left">Source (v7's own words)</th><th>Signals</th>
+      <th>Statuses</th><th>Closed</th><th>Wins</th><th>Losses</th><th>Net P/L (money)</th><th>Sample</th></tr>
+    {% for r in src.get('rows', []) %}
+    <tr>
+      <td class="font-mono text-slate-300">{{ r.source }}</td>
+      <td class="text-center">{{ r.signals }}</td>
+      <td class="text-[10px] text-slate-500">
+        {% for st, n in r.status.items() %}{{ st }} {{ n }}{{ ' · ' if not loop.last }}{% endfor %}</td>
+      <td class="text-center">{{ r.closed }}</td>
+      <td class="text-center text-emerald-400">{{ r.wins }}</td>
+      <td class="text-center text-rose-400">{{ r.losses }}</td>
+      <td class="text-center font-mono {{ 'text-rose-300' if r.net_profit < 0 else 'text-slate-200' }}">{{ r.net_profit }}</td>
+      <td class="text-[10px] text-amber-400/80">{{ r.verdict }}</td>
+    </tr>
+    {% endfor %}
+  </table>
+  {% endif %}
+  <div class="text-[10px] text-slate-600">{{ src.get('note') }}</div>
+</div>
+
+
 {# v4.16 RECONCILIATION — v7's OWN labels for "does the account match what
    I think I hold". Rendered verbatim; the platform judges no position, and
    a missing key is UNKNOWN, never "all clear". #}

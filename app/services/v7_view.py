@@ -306,6 +306,68 @@ def freshness_shadow_report(db: Session) -> dict:
                      "V7_FRESHNESS_GATE=enforce after reading this")}
 
 
+def source_split(db: Session) -> dict:
+    """v4.58 — v7 decisions and closed outcomes BY SOURCE, so "who is
+    better — Pine's engines, the session caller, v7's own filters" is a
+    page-read once the collection week produces outcomes.
+
+    Attribution uses v7's OWN words only: the payload's `system` field,
+    else the signal-id prefix (SS- = SMART_SCALP, SC- = session caller),
+    else UNSTATED — the platform invents no attribution. Outcomes are
+    closed broker trades in ACCOUNT MONEY, not R: R-multiples live in
+    v7's own journal, which is the other population. Counts only; no
+    source is ranked until n>=20 closed per source, and even then two
+    populations must agree before anything moves."""
+    sigs = db.query(Signal).filter(Signal.system == "v7").all()
+
+    def source_of(sig: Signal) -> str:
+        rp = sig.raw_payload or {}
+        s = str(rp.get("system") or rp.get("pine_system") or "").strip()
+        if s:
+            return s.upper()[:24]
+        sid = (sig.signal_id or "")
+        if sid.startswith(("SS-", "v7-SS-")):
+            return "SMART_SCALP (from id)"
+        if sid.startswith(("SC-", "v7-SC-")):
+            return "SESSION_CALLER (from id)"
+        return "UNSTATED"
+
+    src_by_sig_id = {s.id: source_of(s) for s in sigs}
+    groups: dict[str, dict] = {}
+    for s in sigs:
+        g = groups.setdefault(src_by_sig_id[s.id], {
+            "signals": 0, "status": {}, "closed": 0, "wins": 0,
+            "losses": 0, "net_profit": 0.0})
+        g["signals"] += 1
+        st = (s.status or "?")
+        g["status"][st] = g["status"].get(st, 0) + 1
+    if src_by_sig_id:
+        closed = (db.query(Trade)
+                  .filter(Trade.signal_id.in_(list(src_by_sig_id)),
+                          Trade.status == "closed").all())
+        for t in closed:
+            g = groups[src_by_sig_id[t.signal_id]]
+            g["closed"] += 1
+            net = (t.profit or 0.0) + (t.commission or 0.0) + (t.swap or 0.0)
+            g["net_profit"] = round(g["net_profit"] + net, 2)
+            if net > 0:
+                g["wins"] += 1
+            elif net < 0:
+                g["losses"] += 1
+    rows = [{"source": k, **v,
+             "verdict": ("" if v["closed"] >= 20 else
+                         f"n={v['closed']} closed — under the floor, "
+                         f"comparison decides nothing")}
+            for k, v in groups.items()]
+    rows.sort(key=lambda r: -r["signals"])
+    return {"rows": rows, "n_signals": len(sigs),
+            "note": ("sources are v7's own words (payload `system`, else "
+                     "the id prefix); outcomes are closed broker trades in "
+                     "account money, not R — v7's journal is the other "
+                     "population and both must agree before any source is "
+                     "trusted or retired")}
+
+
 def desk(db: Session, user_id: int | None = None) -> dict:
     syms = symbols(db)
     st = status(db)
@@ -316,5 +378,9 @@ def desk(db: Session, user_id: int | None = None) -> dict:
             "recon": reconciliation(st), "evidence": evidence(db),
             # v4.57 — stage-2 shadow evidence, so enforce is a page-read
             "freshness_shadow": freshness_shadow_report(db),
+            # v4.58 — decisions/outcomes by source (Pine engine, session
+            # caller, unstated), so "who is better" is a page-read once
+            # the collection week produces closed outcomes
+            "sources": source_split(db),
             "note": "Every value on this page was emitted by v7. The platform "
                     "computes nothing here and can send nothing back."}

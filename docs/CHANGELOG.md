@@ -1,5 +1,18 @@
 # Changelog
 
+## 4.58 — v7 decisions & outcomes by source
+
+New /v7 card "🧬 Decisions & outcomes by source": every v7 signal
+attributed by v7's OWN words (payload `system` field, else the id
+prefix — SS- SMART_SCALP, SC- session caller — else UNSTATED, never
+invented), with status counts and closed broker outcomes (wins /
+losses / net P/L in account money, not R). Under n=20 closed per
+source the label says the comparison decides nothing; and both
+populations (this mirror + v7's own journal) must agree before any
+source is trusted or retired. Evidence only — no source is ranked,
+nothing gates, and v7's actual signal path is unchanged: Pine alerts
+through v7's own filter chain; the session caller stays paper.
+
 ## 4.57 — autonomy-phase UI: freshness state, shadow evidence, news cut
 
 The 2026-08-22 work order (bot session, Shyam approved), platform half.
