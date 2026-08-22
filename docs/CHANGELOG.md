@@ -1,5 +1,40 @@
 # Changelog
 
+## 4.57 — autonomy-phase UI: freshness state, shadow evidence, news cut
+
+The 2026-08-22 work order (bot session, Shyam approved), platform half.
+No trading logic, gates, Pine, SL/TP, council or risk rules touched:
+
+- **⛔ DECISION BLOCKED — DATA FRESHNESS** — the third explicit state
+  on the production card and every lane card, rendered when the desk's
+  reference has materially moved since evaluation. Display only: the
+  stored verdicts, levels and observations are untouched; the banner
+  says a NEW evaluation decides — never "refresh and auto-trade".
+- **⚠️ REFERENCE MOVED — REFRESH REQUIRED** (`desk.reference_drift`,
+  ref-drift-v1): compares the snapshot's reference close against the
+  newest stored bar (forming included — display may, statistics never)
+  in ATR(15m). Threshold is OPERATIONAL and configurable
+  (`BB_REFRESH_DRIFT_ATR`, default 1.0) — a freshness setting, not a
+  trading rule, and no evidence about any distance's profitability.
+  Records snapshot price, current price, Δ, Δ%, drift in ATR, snapshot
+  ts, latest-bar ts and the reason. A 🔄 REFRESHED chip (sessionStorage,
+  presentation only) says when the reference was regenerated after a
+  material move. Snapshots stay immutable; nothing is rewritten.
+- **🕒 Freshness gate shadow evidence** on /v7
+  (`v7_view.freshness_shadow_report`): counts v7 decision events tagged
+  `freshness_shadow` (the bot's shadow gate) by symbol, all-time and
+  48h, with the latest reasons — so the enforce decision is made from a
+  page, not a grep. Counts only; n<20 says COLLECTING.
+- **📰 News-state × distance cut** (`evidence_integrity.news_cut`):
+  resolved-filled expectancy per bucket per news state at birth
+  (low/medium/high/UNKNOWN — missing is UNKNOWN, never assumed low),
+  same pattern as the with-trend split. This is the platform-lane half
+  of "should news-time trading be unblocked"; the news gate itself
+  moves only on a human decision after BOTH populations are cut.
+- ICT feature layer (FVG → OB → CISD → RB → Opening Gap) recorded in
+  OPEN_ITEMS as QUEUED — dark, one per week, only after the collection
+  week, per V7_AUTONOMY_PLAN.md. Not built in this release.
+
 ## 4.56 — the final distance audit + NY refresh identity
 
 Shyam's pre-decision audit, answered in read models — evidence only, no

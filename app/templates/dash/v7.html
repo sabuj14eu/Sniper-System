@@ -125,6 +125,42 @@ PLATFORM_SECRET=&lt;the platform's BB_BRAIN_WEBHOOK_SECRET&gt;</pre>
 </div>
 {% endif %}
 
+{# ══ 🕒 FRESHNESS GATE — SHADOW EVIDENCE (v4.57, autonomy plan stage 2).
+   The bot's freshness gate runs in shadow: it blocks NOTHING, and every
+   decision it WOULD have blocked arrives tagged freshness_shadow. This
+   card counts them so the enforce decision is a page-read, not a grep.
+   Counts only — whether blocking would have been RIGHT needs the
+   outcomes of the trades that went ahead anyway. ══ #}
+{% set fs = v.get('freshness_shadow', {}) %}
+<div class="bg-slate-900 border border-slate-800 rounded-xl p-4 mb-4">
+  <div class="flex flex-wrap items-center gap-2 mb-1">
+    <h3 class="font-semibold text-white">🕒 Freshness gate — shadow would-have-blocked</h3>
+    <span class="text-[10px] bg-amber-900/60 text-amber-300 rounded px-2 py-0.5">SHADOW — blocks nothing</span>
+    <span class="text-[10px] bg-slate-800 text-slate-400 rounded px-2 py-0.5 font-mono">{{ fs.get('state', '?') }}</span>
+  </div>
+  {% if fs.get('fault') %}
+  <div class="text-[11px] text-rose-400">FAULT — {{ fs.get('fault') }}</div>
+  {% elif fs.get('total', 0) == 0 %}
+  <div class="text-[11px] text-slate-500">No freshness_shadow rows received yet — the shadow gate deployed
+    2026-08-22; counts accrue as v7 decisions flow. ABSENT here is a state, not a blank.</div>
+  {% else %}
+  <div class="text-sm text-slate-300 mb-1">
+    <b class="font-mono">{{ fs.get('total') }}</b> would-have-blocked all-time ·
+    <b class="font-mono">{{ fs.get('recent') }}</b> in the last {{ fs.get('lookback_h') }}h</div>
+  <div class="text-[11px] text-slate-500 mb-2">by symbol:
+    {% for s in fs.get('by_symbol', [])[:10] %}<span class="font-mono text-slate-400">{{ s.symbol }} {{ s.n }}</span>{{ ' · ' if not loop.last }}{% endfor %}</div>
+  <table class="data w-full text-xs mb-2">
+    {% for r in fs.get('latest', []) %}
+    <tr><td class="font-mono text-slate-400">{{ r.at.strftime('%d %b %H:%M') }}</td>
+      <td class="text-slate-300">{{ r.symbol }} {{ r.direction }}</td>
+      <td class="text-slate-500">{{ r.reason }}</td></tr>
+    {% endfor %}
+  </table>
+  <div class="text-[11px] font-semibold {{ 'text-emerald-400' if fs.get('total', 0) >= fs.get('floor', 20) else 'text-amber-400' }}">{{ fs.get('verdict') }}</div>
+  {% endif %}
+  <div class="text-[10px] text-slate-600 mt-1">{{ fs.get('note') }}</div>
+</div>
+
 
 {# v4.16 RECONCILIATION — v7's OWN labels for "does the account match what
    I think I hold". Rendered verbatim; the platform judges no position, and

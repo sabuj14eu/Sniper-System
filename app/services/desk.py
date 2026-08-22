@@ -561,7 +561,66 @@ def desk_view(db: Session, symbol: str, user_id: int | None = None) -> dict:
             "lanes": lanes,
             "last_close": last, "atr": levels.get("atr"),
             "freshness": {k: ds["freshness"][k]["state"] for k in ds["freshness"]},
-            "news": news, "bias": bias, "fingerprint": ds.get("fingerprint")}
+            "news": news, "bias": bias, "fingerprint": ds.get("fingerprint"),
+            # v4.57 — data-refresh safeguard: has price materially moved
+            # away from the reference this snapshot was computed on?
+            "drift": reference_drift(db, symbol, last, levels.get("atr"))}
+
+
+# v4.57 — OPERATIONAL FRESHNESS THRESHOLD, NOT A TRADING RULE. This number
+# decides when the page WARNS that its structural reference predates the
+# current move; it approves nothing, blocks nothing, and touches no
+# BUY/SELL/WAIT, level, SL or TP. Configurable so the operator can tune
+# how nervous the banner is without anyone mistaking it for evidence
+# that any distance is profitable. Env: BB_REFRESH_DRIFT_ATR.
+def _drift_threshold() -> float:
+    import os
+
+    try:
+        return float(os.getenv("BB_REFRESH_DRIFT_ATR", "1.0"))
+    except ValueError:
+        return 1.0
+
+
+def reference_drift(db: Session, symbol: str, ref_price: float | None,
+                    atr_val: float | None) -> dict:
+    """v4.57 — did the market materially leave the price this desk view
+    was computed against? Display-only (a forming bar may DISPLAY, never
+    count): compares the snapshot's reference close with the newest
+    stored bar of the finest feed, forming included, in units of
+    ATR(15m). Every field the warning shows is recorded here; the old
+    snapshot row itself is append-only and is never rewritten."""
+    threshold = _drift_threshold()
+    base = {"rule": "ref-drift-v1", "threshold_atr": threshold,
+            "snapshot_price": ref_price}
+    if ref_price is None:
+        return {**base, "state": "UNKNOWN",
+                "reason": "no reference price in this snapshot"}
+    newest = (db.query(Candle)
+              .filter(Candle.symbol == symbol,
+                      Candle.tf.in_(("1m", "5m", "15m")))
+              .order_by(Candle.ts.desc()).first())
+    if newest is None:
+        return {**base, "state": "UNKNOWN",
+                "reason": "no fine-timeframe bars stored"}
+    if not atr_val:
+        return {**base, "state": "UNKNOWN",
+                "reason": "no ATR(15m) to scale the move — UNKNOWN, "
+                          "never guessed"}
+    cur = float(newest.close)
+    delta = cur - float(ref_price)
+    drift_atr = abs(delta) / float(atr_val)
+    moved = drift_atr >= threshold
+    return {**base, "state": "MOVED" if moved else "OK",
+            "current_price": cur, "delta": round(delta, 5),
+            "delta_pct": round(delta / float(ref_price) * 100, 3),
+            "drift_atr": round(drift_atr, 2),
+            "latest_bar_ts": aware(newest.ts), "latest_bar_tf": newest.tf,
+            "reason": (f"price moved {drift_atr:.2f} ATR(15m) since this "
+                       f"reference was computed — operational threshold "
+                       f"{threshold} ATR (BB_REFRESH_DRIFT_ATR), not a "
+                       f"trading rule" if moved
+                       else f"within {threshold} ATR of the reference")}
 
 
 def tracked_symbols(db: Session) -> list[str]:

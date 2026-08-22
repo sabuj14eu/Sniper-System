@@ -475,3 +475,38 @@ def far_bucket_cuts(db: Session) -> dict:
             "split_floor": SPLIT_FLOOR,
             "note": ("evidence only — cells under the floor say so and "
                      "decide nothing; no planner reads this")}
+
+
+NEWS_STATES = ("low", "medium", "high", "UNKNOWN")
+
+
+@_read_model
+def news_cut(db: Session) -> dict:
+    """v4.57 — news-state at birth as a cut on the distance/expectancy
+    table, exactly like the with-trend split. Answers "should news-time
+    trading be unblocked" with data instead of feeling — and the grades
+    lesson (ANTI-predictive) says the answer may surprise, which is
+    precisely why it is measured before anyone touches the news gate.
+    Missing news state is UNKNOWN, never assumed low (Freshness Law)."""
+    q = (db.query(LaneObservation)
+         .filter(LaneObservation.decision != "WAIT",
+                 LaneObservation.entry_dist_atr.isnot(None)))
+    rows = q.all()
+
+    def news_of(r: LaneObservation) -> str:
+        s = (r.news or "").strip().lower()
+        return s if s in ("low", "medium", "high") else "UNKNOWN"
+
+    table = []
+    for lo, hi, label in DIST_BUCKETS:
+        got = [r for r in rows if lo <= r.entry_dist_atr < hi]
+        table.append({"bucket": label,
+                      "cells": {ns: _far_cell([r for r in got
+                                               if news_of(r) == ns])
+                                for ns in NEWS_STATES}})
+    return {"table": table, "states": list(NEWS_STATES),
+            "formula": EXPECTANCY_FORMULA, "split_floor": SPLIT_FLOOR,
+            "note": ("evidence only — the news gate is a live risk rule "
+                     "and moves only on a human decision after BOTH "
+                     "populations are cut this way; cells under the floor "
+                     "decide nothing")}

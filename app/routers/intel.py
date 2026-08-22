@@ -829,7 +829,8 @@ def trade_desk(request: Request, symbol: str = "", brief_error: str = "",
                                                  distance_consistency,
                                                  distance_funnel,
                                                  far_bucket_arithmetic,
-                                                 far_bucket_cuts)
+                                                 far_bucket_cuts,
+                                                 news_cut)
 
     return templates.TemplateResponse(request, "dash/desk.html", {
         "user": user, "active": "desk", "symbols": symbols,
@@ -846,6 +847,8 @@ def trade_desk(request: Request, symbol: str = "", brief_error: str = "",
         # engine/symbol cuts, and the population glossary. Evidence only.
         "far_math": far_bucket_arithmetic(db),
         "far_cuts": far_bucket_cuts(db),
+        # v4.57 — news-state at birth as a cut, like the with-trend split
+        "news_cut": news_cut(db),
         "populations": POPULATIONS,
         "populations_note": POPULATIONS_NOTE,
         # v4.37 — is the far bucket measuring DISTANCE or DIRECTION?

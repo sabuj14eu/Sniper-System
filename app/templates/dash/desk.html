@@ -357,6 +357,53 @@
     As of: {{ v.snapshot.get('meta', {}).get('ts', '—') }} UTC</span>
 </div>
 
+{# ══ ⚠️ REFERENCE DRIFT (v4.57) — data-refresh safeguard, NOT a gate.
+   Compares the snapshot's reference close with the newest stored bar
+   (forming included — display may, statistics never) in ATR(15m). The
+   threshold is OPERATIONAL (BB_REFRESH_DRIFT_ATR, default 1.0): it
+   warns that the structural reference predates the current move; it
+   changes no BUY/SELL/WAIT, no level, no SL/TP, and is not evidence
+   any distance is profitable. Old snapshots stay immutable rows. ══ #}
+{% set drift = v.get('drift', {}) %}
+{% if drift.get('state') == 'MOVED' %}
+<div class="bg-rose-950/60 border border-rose-700 rounded-xl p-3 mb-3 text-sm">
+  <b class="text-rose-300">⚠️ REFERENCE MOVED — REFRESH REQUIRED</b>
+  <span class="text-slate-300">— {{ drift.get('reason') }}</span>
+  <div class="text-[11px] text-slate-400 font-mono mt-1">
+    snapshot price {{ drift.get('snapshot_price') | px(symbol) }} → current {{ drift.get('current_price') | px(symbol) }}
+    · Δ {{ drift.get('delta') }} ({{ drift.get('delta_pct') }}%) = {{ drift.get('drift_atr') }} ATR(15m)
+    · snapshot as of {{ v.snapshot.get('meta', {}).get('ts', '—') }} UTC
+    · latest stored bar {{ drift.get('latest_bar_ts').strftime('%H:%M') if drift.get('latest_bar_ts') else '?' }} UTC ({{ drift.get('latest_bar_tf') }})</div>
+  <div class="text-[11px] text-slate-500 mt-1">The structural reference below was calculated before this move and
+    should be regenerated (the page reloads itself; this banner clears when the reference is current).
+    Operational freshness threshold {{ drift.get('threshold_atr') }} ATR — not a trading rule, and no trade is created or blocked by it.</div>
+</div>
+{% elif drift.get('state') == 'OK' %}
+<div id="ref-drift-ok" class="text-[10px] text-slate-600 mb-3 font-mono"
+     data-ref="{{ drift.get('snapshot_price') }}" data-atr="{{ v.atr or '' }}" data-thresh="{{ drift.get('threshold_atr') }}">
+  reference drift {{ drift.get('drift_atr') }} ATR · {{ drift.get('reason') }}</div>
+<script>
+// v4.57 — 🔄 REFRESHED chip: if the previous render of this symbol used a
+// materially different reference, say the reference was regenerated.
+// Presentation only; sessionStorage, this tab only.
+(function () {
+  try {
+    var el = document.getElementById('ref-drift-ok');
+    var key = 'bb-ref-' + {{ symbol | tojson }};
+    var cur = parseFloat(el.dataset.ref), atr = parseFloat(el.dataset.atr),
+        th = parseFloat(el.dataset.thresh), prev = parseFloat(sessionStorage.getItem(key));
+    if (isFinite(prev) && isFinite(cur) && isFinite(atr) && atr > 0 &&
+        Math.abs(cur - prev) / atr >= th) {
+      el.innerHTML = '🔄 REFRESHED · reference price ' + prev + ' → ' + cur +
+                     ' · reason: material price movement (previous reference left behind)';
+      el.className = 'text-[11px] text-sky-300 mb-3 font-mono';
+    }
+    sessionStorage.setItem(key, String(cur));
+  } catch (e) { /* storage unavailable: chip simply absent */ }
+})();
+</script>
+{% endif %}
+
 {% macro levels_card(title, subtitle, c, colour, executable) %}
 <div class="bg-slate-900 border {{ colour }} rounded-xl p-4">
   <div class="flex items-center justify-between mb-1">
@@ -365,6 +412,16 @@
       {{ 'PRODUCTION' if executable else 'PAPER — research' }}</span>
   </div>
   <div class="text-xs text-slate-500 mb-2">{{ subtitle }}</div>
+  {# v4.57 — the third explicit state (V7 autonomy plan, stage 2): a
+     stale reference never renders as READY. Display only — the stored
+     verdict, the levels and the recorded observation are untouched; a
+     NEW evaluation decides, never "refresh and auto-trade". #}
+  {% if v.get('drift', {}).get('state') == 'MOVED' %}
+  <div class="bg-rose-950/50 border border-rose-800 rounded-lg px-2 py-1 mb-2 text-[11px]">
+    <b class="text-rose-300">⛔ DECISION BLOCKED — DATA FRESHNESS</b>
+    <span class="text-slate-400">— this evaluation predates the current move
+      ({{ v.drift.get('drift_atr') }} ATR); levels below are history, not a current plan.</span></div>
+  {% endif %}
   {% if c and c.get('entry') %}
   <div class="text-lg font-bold {{ 'text-emerald-400' if 'BUY' in (c.get('order_type') or c.get('decision') or '') else 'text-rose-400' }}">
     {{ c.get('order_type') or c.get('decision') }}</div>
@@ -442,6 +499,11 @@
   </div>
   <div class="text-[11px] text-slate-500 mb-2">{{ lane.about }}
     <span class="text-[9px] bg-sky-950 text-sky-400 rounded px-1 py-0.5 font-semibold align-middle">FROZEN RESEARCH SNAPSHOT</span></div>
+  {% if v.get('drift', {}).get('state') == 'MOVED' %}
+  <div class="bg-rose-950/50 border border-rose-800 rounded-lg px-2 py-1 mb-2 text-[11px]">
+    <b class="text-rose-300">⛔ DECISION BLOCKED — DATA FRESHNESS</b>
+    <span class="text-slate-400">— reference moved {{ v.drift.get('drift_atr') }} ATR since evaluation.</span></div>
+  {% endif %}
   {% set c = lane.c %}
   {% if c.get('entry') %}
   <div class="text-base font-bold {{ 'text-emerald-400' if c.decision == 'BUY' else 'text-rose-400' }}">{{ c.order_type }}</div>
@@ -871,6 +933,36 @@
   </div>
   <div class="text-[10px] text-slate-600 mt-2">{{ far_cuts.get('note') }} — a cell under n={{ far_cuts.get('split_floor', 20) }}
     is labelled and decides nothing: a split sample is a smaller sample.</div>
+  {% endif %}
+
+  {# ---- v4.57: news-state at birth as a cut, like the with-trend split.
+     Answers "should news-time trading be unblocked" with data — in BOTH
+     populations, eventually; this is the platform lane's half. ---- #}
+  {% if news_cut.get('fault') %}
+  <div class="text-[11px] text-rose-400 mt-3">FAULT — {{ news_cut.get('fault') }}: {{ news_cut.get('error') }}</div>
+  {% else %}
+  <div class="text-[11px] text-slate-400 mt-4 mb-1">📰 News-state at birth × distance — resolved-filled expectancy
+    (missing news state is UNKNOWN, never assumed low)</div>
+  <div class="overflow-x-auto"><table class="data w-full text-xs">
+    <tr class="text-slate-500"><th class="text-left">Distance</th>
+      {% for ns in news_cut.get('states', []) %}<th>{{ ns }}</th>{% endfor %}</tr>
+    {% for row in news_cut.get('table', []) %}
+    <tr>
+      <td class="text-slate-300">{{ row.bucket }}</td>
+      {% for ns in news_cut.get('states', []) %}
+      {% set c = row.cells.get(ns, {}) %}
+      <td class="text-center text-[11px]">
+        {% if c.get('resolved') %}
+        <span class="font-mono {{ 'text-rose-300' if c.get('expectancy_r', 0) and c.expectancy_r < 0 else 'text-slate-200' }}">
+          {{ '%+.3f' % c.expectancy_r ~ 'R' if c.get('expectancy_r') is not none else '—' }}</span>
+        <span class="text-slate-500">n={{ c.resolved }}</span>
+        {% if c.get('verdict') %}<span class="text-[9px] text-amber-400/80">{{ c.verdict }}</span>{% endif %}
+        {% else %}<span class="text-slate-600">no resolved rows</span>{% endif %}</td>
+      {% endfor %}
+    </tr>
+    {% endfor %}
+  </table></div>
+  <div class="text-[10px] text-slate-600 mt-1">{{ news_cut.get('note') }}</div>
   {% endif %}
 </div>
 

@@ -265,6 +265,47 @@ def evidence(db: Session) -> dict:
                      "as sent, never recomputed or re-thresholded here")}
 
 
+def freshness_shadow_report(db: Session) -> dict:
+    """v4.57 — the SHADOW evidence for the freshness gate (V7 autonomy
+    plan, stage 2). The bot's `filters/freshness_gate.py` runs in shadow:
+    it blocks nothing, but every decision it WOULD have blocked arrives
+    tagged `freshness_shadow`. This counts those rows so the enforce
+    decision is made from a page, not a grep. Counts only: a
+    would-have-blocked row is not evidence the block was right — that
+    needs the outcomes of the trades that went ahead anyway."""
+    try:
+        rows = (db.query(DecisionEvent)
+                .filter(DecisionEvent.system == "v7",
+                        DecisionEvent.reason.contains("freshness_shadow"))
+                .order_by(DecisionEvent.created_at.desc()).all())
+    except Exception as exc:                     # noqa: BLE001
+        return {"state": "FAULT",
+                "fault": f"could not read shadow rows: "
+                         f"{type(exc).__name__}: {str(exc)[:140]}"}
+    cutoff = utcnow() - timedelta(hours=LOOKBACK_H)
+    recent = [r for r in rows if aware(r.created_at) >= cutoff]
+    by_symbol: dict[str, int] = {}
+    for r in rows:
+        by_symbol[r.symbol] = by_symbol.get(r.symbol, 0) + 1
+    n = len(rows)
+    return {"state": "COLLECTING" if n else "NO ROWS YET",
+            "total": n, "recent": len(recent), "lookback_h": LOOKBACK_H,
+            "by_symbol": sorted(({"symbol": s, "n": c}
+                                 for s, c in by_symbol.items()),
+                                key=lambda x: -x["n"]),
+            "latest": [{"symbol": r.symbol, "direction": r.direction,
+                        "reason": (r.reason or "")[:160],
+                        "at": aware(r.created_at)} for r in rows[:8]],
+            "floor": 20,
+            "verdict": ("ENFORCE DECISION POSSIBLE — read the reasons and "
+                        "decide deliberately" if n >= 20 else
+                        f"COLLECTING — {n} of 20 shadow rows before the "
+                        f"enforce conversation even starts (n<20 is luck)"),
+            "note": ("would-have-blocked counts from the bot's shadow "
+                     "gate; the gate blocks nothing until a human sets "
+                     "V7_FRESHNESS_GATE=enforce after reading this")}
+
+
 def desk(db: Session, user_id: int | None = None) -> dict:
     syms = symbols(db)
     st = status(db)
@@ -273,5 +314,7 @@ def desk(db: Session, user_id: int | None = None) -> dict:
             "gates": gate_distribution(db)[:12], "lookback_h": LOOKBACK_H,
             "heartbeat_s": HEARTBEAT_EVERY_S,
             "recon": reconciliation(st), "evidence": evidence(db),
+            # v4.57 — stage-2 shadow evidence, so enforce is a page-read
+            "freshness_shadow": freshness_shadow_report(db),
             "note": "Every value on this page was emitted by v7. The platform "
                     "computes nothing here and can send nothing back."}

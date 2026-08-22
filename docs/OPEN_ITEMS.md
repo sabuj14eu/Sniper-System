@@ -173,6 +173,14 @@ own filled trades. See CLAUDE.md "EVIDENCE AUTHORITY".
   negative. An expired outlook with no successor renders as a GAP,
   never as the standing opinion. Proof: `tests/test_outlook_scorecard.py`
   (8 tests, suite 494). Confidence-by-name refusal untouched.
+- 📋 **ICT FEATURE LAYER — PLATFORM, dark, QUEUED (work order
+  2026-08-22; per V7_AUTONOMY_PLAN.md builds start only AFTER the
+  collection week, one per week, in this order):** 1. FVG → 2. Order
+  Block → 3. CISD → 4. Rejection Block → 5. Opening Gap. Each computed
+  from stored CLOSED candles as columns on lane observations exactly
+  like `entry_dist_atr` — evidence only, no gate, no Pine change, no
+  council change; n>=20 per cell with the with-trend split before any
+  of them is even a finding.
 - ⬜ **Item 11: macro transmission read model — PLATFORM, next organ.**
   Event → T+1D/5D/20D legs (DXY, US10Y, asset) computed from stored
   1d candles over the recorded `event_reactions`, each leg KNOWN or
