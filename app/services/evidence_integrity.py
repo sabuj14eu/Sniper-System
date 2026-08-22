@@ -40,6 +40,7 @@ from sqlalchemy.orm import Session
 
 from app.models.trading import LaneObservation
 from app.services.desk import DIST_BUCKETS, SPLIT_FLOOR, _alignment
+from app.services.stats import sample_verdict
 
 # ---------------------------------------------------------------- item 2
 
@@ -129,6 +130,12 @@ def distance_funnel(db: Session, engine: str | None = None) -> dict:
             "fill_pct": round(len(filled) / decided * 100, 1) if decided else None,
             "expectancy_r": round(sum(rs) / len(rs), 3) if rs else None,
             "strength": sample_strength(len(resolved)),
+            # v4.56 — contamination status OF THE EXPECTANCY POPULATION
+            # (resolved filled), counted per bucket. The contamination
+            # table counts candidates; this counts the rows the R figure
+            # actually divides over. Counted, never repaired.
+            "resolved_contaminated": sum(1 for r in resolved
+                                         if is_contaminated(r)),
         })
     return {"buckets": buckets, "formula": EXPECTANCY_FORMULA,
             "engine": engine or "all engines",
@@ -338,3 +345,133 @@ def round_snapshot_proof(records: list) -> dict:
     mismatched = [p for p in out if p["verdict"] == "MISMATCH"]
     return {"rounds": out, "ok": not mismatched,
             "mismatches": len(mismatched), "n": len(out)}
+
+
+# ------------------------------------------------- v4.56 — the final audit
+
+# One vocabulary, stated once and rendered beside the tables, because the
+# contamination table and the expectancy figures COUNT DIFFERENT THINGS
+# and that difference was (rightly) challenged: 612 observations vs an
+# n=418 expectancy are not a contradiction — they are two populations,
+# and the page must say which is which.
+POPULATIONS = [
+    {"name": "OBSERVATION",
+     "definition": "one lane verdict recorded at one closed bar — WAITs "
+                   "included, so the dataset has no survivorship bias.",
+     "used_by": "Phase-1 coverage counts"},
+    {"name": "CANDIDATE",
+     "definition": "an observation whose verdict was BUY or SELL with a "
+                   "stored entry_dist_atr — a limit was actually proposed. "
+                   "WAITs are excluded.",
+     "used_by": "contamination table (total/contaminated/clean) and the "
+                "funnel's 'candidates' column"},
+    {"name": "FILLED",
+     "definition": "a candidate whose entry traded within its horizon "
+                   "(outcome TP1, SL or TIMEOUT). NO-FILL, INVALIDATED, "
+                   "NO_DATA and PENDING are candidates that never became "
+                   "trades.",
+     "used_by": "the funnel's 'filled' column and the fill rate"},
+    {"name": "RESOLVED FILLED",
+     "definition": "a filled candidate with a scored R. THE ONLY "
+                   "POPULATION ANY EXPECTANCY USES: Expectancy R = "
+                   "Σ outcome_r ÷ count, over these rows alone.",
+     "used_by": "every R figure on this page — funnel, confounder cells, "
+                "and the per-engine / per-symbol cuts below"},
+]
+
+POPULATIONS_NOTE = (
+    "Why the totals differ: the contamination table counts CANDIDATES; "
+    "every −R figure counts RESOLVED FILLED trades. A candidate that "
+    "never filled, is still pending, or was invalidated appears in the "
+    "first population and not the second. Same market, two denominators, "
+    "each printed where it is used.")
+
+_FAR_LO = 3.0  # the >3 ATR bucket's lower bound, from DIST_BUCKETS
+
+
+def _far_rows(db: Session, engine: str | None = None):
+    q = (db.query(LaneObservation)
+         .filter(LaneObservation.decision != "WAIT",
+                 LaneObservation.entry_dist_atr.isnot(None),
+                 LaneObservation.entry_dist_atr >= _FAR_LO))
+    if engine:
+        q = q.filter(LaneObservation.engine == engine)
+    return q.all()
+
+
+def _far_cell(sub: list) -> dict:
+    """The full arithmetic for one cut of the >3 ATR bucket. Counts and
+    one division, shown rather than summarized. Contamination is COUNTED
+    on the resolved population — no clean-row expectancy is derived here
+    or anywhere (a sample filtered after seeing the pooled result is a
+    different experiment)."""
+    res = [r for r in sub
+           if r.outcome in FILLED_OUTCOMES and r.outcome_r is not None]
+    rs = [r.outcome_r for r in res]
+    dirty = sum(1 for r in res if is_contaminated(r))
+    return {
+        "candidates": len(sub),
+        "resolved": len(res),
+        "tp1": sum(1 for r in res if r.outcome == "TP1"),
+        "sl": sum(1 for r in res if r.outcome == "SL"),
+        "timeout": sum(1 for r in res if r.outcome == "TIMEOUT"),
+        "wins": sum(1 for x in rs if x > 0),
+        "losses": sum(1 for x in rs if x < 0),
+        "flat": sum(1 for x in rs if x == 0),
+        "sum_r": round(sum(rs), 3) if rs else None,
+        "expectancy_r": round(sum(rs) / len(rs), 3) if rs else None,
+        "contaminated": dirty,
+        "clean": len(res) - dirty,
+        "verdict": sample_verdict(len(res)),
+        "strength": sample_strength(len(res)),
+    }
+
+
+@_read_model
+def far_bucket_arithmetic(db: Session, engine: str | None = None) -> dict:
+    """Audit item 5/7 — the exact resolved-filled calculation behind every
+    >3 ATR figure, per split, with the contamination status OF THAT
+    population. ΣR and the division are printed so the reader can redo
+    the arithmetic from the page."""
+    rows = _far_rows(db, engine)
+
+    def of_split(split: str) -> list:
+        if split == "ALL":
+            return rows
+        if split in ("BUY", "SELL"):
+            return [r for r in rows if r.decision == split]
+        return [r for r in rows if _alignment(r.decision, r.bias) == split]
+
+    cells = {s: _far_cell(of_split(s))
+             for s in ("ALL", "BUY", "SELL", "WITH-TREND", "AGAINST-BIAS")}
+    return {"bucket": ">3 ATR", "formula": EXPECTANCY_FORMULA,
+            "cells": cells, "engine": engine or "all engines",
+            "note": ("contamination is counted on the resolved population; "
+                     "no expectancy is re-derived from clean survivors — "
+                     "evidence only, no threshold imposed")}
+
+
+@_read_model
+def far_bucket_cuts(db: Session) -> dict:
+    """Audit item 6 — does the >3 ATR result survive by ENGINE and by
+    SYMBOL? Each cell carries its own n, verdict and contamination count;
+    a cell under the Evidence-Law floor is labelled, never read as a
+    finding — splitting a sample is how a thin sample becomes an
+    invisible one."""
+    rows = _far_rows(db)
+
+    def group(key):
+        keys = sorted({key(r) for r in rows})
+        out = []
+        for k in keys:
+            sub = [r for r in rows if key(r) == k]
+            out.append({"key": k, **_far_cell(sub)})
+        out.sort(key=lambda c: -(c["resolved"] or 0))
+        return out
+
+    return {"bucket": ">3 ATR",
+            "by_engine": group(lambda r: r.engine),
+            "by_symbol": group(lambda r: r.symbol),
+            "split_floor": SPLIT_FLOOR,
+            "note": ("evidence only — cells under the floor say so and "
+                     "decide nothing; no planner reads this")}

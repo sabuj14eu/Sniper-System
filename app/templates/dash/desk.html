@@ -65,8 +65,17 @@
     <h3 class="font-semibold text-white">🗽 New York</h3>
     <span class="text-[10px] bg-amber-900/60 text-amber-300 rounded px-2 py-0.5">UNVALIDATED</span>
   </div>
-  <div class="text-[11px] text-slate-500 mb-2">Session state from closed 15m bars ·
+  <div class="text-[11px] text-slate-500 mb-1">Session state from closed 15m bars ·
     <span class="font-mono">{{ ny.rule }}</span> · judged live, never journaled as advice</div>
+  {# v4.56 — refresh identity: the state is recomputed on every render,
+     and now the card PROVES it — when this evaluation ran and which
+     closed 15m bar it saw. A reader can tell current from stale at a
+     glance instead of trusting the panel's word. #}
+  <div class="text-[10px] text-slate-600 mb-2 font-mono">
+    🟢 CURRENT SESSION STATE · as of {{ ny.as_of.strftime('%H:%M:%S') if ny.get('as_of') else '?' }} UTC ·
+    {% if ny.get('last_closed_bar_ts') %}latest closed 15m bar {{ ny.last_closed_bar_ts.strftime('%H:%M') }} UTC
+      ({{ ny.last_closed_bar_age_min }}m since close{% if ny.last_closed_bar_age_min is not none and ny.last_closed_bar_age_min > 30 %} — <span class="text-amber-400 font-semibold">DATA STALE, judged on old bars</span>{% endif %})
+    {% else %}<span class="text-amber-400">no closed 15m bars stored</span>{% endif %}</div>
 
   <div class="flex flex-wrap gap-x-6 gap-y-2">
     <div>
@@ -90,7 +99,13 @@
        its hard invalidation — the envelope refuses to build one
        otherwise, so this markup cannot show an illegal message. #}
     {% if pos %}
-    <div class="flex-1 min-w-[12rem]">
+    <div class="flex-1 min-w-[12rem] border-l border-slate-800 pl-4">
+      {# v4.56 — a position judgement is NOT the session state. This
+         half judges one open broker position (recomputed fresh each
+         render too), but rendered unlabelled inside the NY card it
+         read as the market condition — an old TP1 event wearing the
+         session's hat. Named, so it cannot. #}
+      <div class="text-[9px] uppercase tracking-wider text-amber-500/90 mb-1">📜 position event — an open position's judgement, NOT the session state</div>
       <div class="flex items-center gap-2">
         <span class="text-[10px] text-slate-500 font-mono">#{{ pos.position.ticket }}</span>
         <span class="text-[10px] px-1 rounded font-semibold
@@ -766,9 +781,98 @@
     {% for b in funnel.get('buckets', []) %}{{ b.label }} {{ b.no_data }}/{{ b.invalidated }}{{ ' · ' if not loop.last }}{% endfor %}.
     Sample-strength labels (SMALL &lt;50 · DEVELOPING 50–199 · MEASURED ≥200) are informational only and
     alter no decision; the Evidence-Law verdicts keep their own thresholds.
+    Of each bucket's RESOLVED rows, born in the incident window:
+    {% for b in funnel.get('buckets', []) %}{{ b.label }} {{ b.get('resolved_contaminated', 0) }}/{{ b.resolved }}{{ ' · ' if not loop.last }}{% endfor %}
+    — counted, never repaired, and no clean-row expectancy is derived.
   </div>
 </div>
 {% endif %}
+
+{# ══ 🔬 >3 ATR UNDER THE MICROSCOPE (v4.56) — the final evidence audit
+   before a distance rule is even DESIGNED. Three tables and a glossary:
+   the exact resolved-filled arithmetic per split (redo the division
+   from the page), the engine and symbol cuts (does the result
+   survive?), and the population vocabulary (why 612 observations and
+   an n=418 expectancy are two populations, not a contradiction).
+   Evidence only — no threshold imposed, no planner reads this. ══ #}
+<div class="bg-slate-900 border border-slate-800 rounded-xl p-4 mb-4">
+  <div class="flex flex-wrap items-center gap-2 mb-1">
+    <h3 class="font-semibold text-white">🔬 &gt;3 ATR under the microscope</h3>
+    <span class="text-[10px] bg-slate-800 text-slate-400 rounded px-2 py-0.5">HISTORICAL AGGREGATE</span>
+    <span class="text-[10px] bg-amber-900/60 text-amber-300 rounded px-2 py-0.5">EVIDENCE ONLY — imposes nothing</span>
+  </div>
+
+  {# ---- the populations, so the numbers cannot be misread ---- #}
+  <div class="text-[11px] text-slate-500 mb-2 max-w-4xl">
+    {% for p in populations %}
+    <div><b class="text-slate-300">{{ p.name }}</b> — {{ p.definition }}
+      <span class="text-slate-600">(used by: {{ p.used_by }})</span></div>
+    {% endfor %}
+    <div class="mt-1 text-slate-400">{{ populations_note }}</div>
+  </div>
+
+  {% if far_math.get('fault') %}
+  <div class="text-[11px] text-rose-400">FAULT — {{ far_math.get('fault') }}: {{ far_math.get('error') }}</div>
+  {% else %}
+  <div class="text-[11px] text-slate-400 mb-1">The exact arithmetic, per split —
+    <span class="font-mono text-slate-500">{{ far_math.get('formula') }}</span></div>
+  <div class="overflow-x-auto"><table class="data w-full text-xs mb-2">
+    <tr class="text-slate-500"><th class="text-left">Split</th><th>Candidates</th><th>Resolved</th>
+      <th>TP1</th><th>SL</th><th>TIMEOUT</th><th>Wins</th><th>Losses</th>
+      <th>Σ outcome R</th><th>Expectancy</th><th>Born in incident window</th><th>Sample</th></tr>
+    {% for split in ('ALL', 'BUY', 'SELL', 'WITH-TREND', 'AGAINST-BIAS') %}
+    {% set c = far_math.get('cells', {}).get(split, {}) %}
+    <tr class="{{ 'bg-slate-800/40' if split == 'WITH-TREND' }}">
+      <td class="font-semibold {{ 'text-white' if split == 'WITH-TREND' else 'text-slate-300' }}">{{ split }}</td>
+      <td class="text-center">{{ c.get('candidates', 0) }}</td>
+      <td class="text-center font-semibold text-slate-200">{{ c.get('resolved', 0) }}</td>
+      <td class="text-center">{{ c.get('tp1', 0) }}</td>
+      <td class="text-center">{{ c.get('sl', 0) }}</td>
+      <td class="text-center">{{ c.get('timeout', 0) }}</td>
+      <td class="text-center text-emerald-400">{{ c.get('wins', 0) }}</td>
+      <td class="text-center text-rose-400">{{ c.get('losses', 0) }}</td>
+      <td class="text-center font-mono">{{ c.get('sum_r') if c.get('sum_r') is not none else '—' }}</td>
+      <td class="text-center font-mono {{ 'text-rose-300' if c.get('expectancy_r', 0) and c.get('expectancy_r') < 0 else 'text-slate-200' }}">
+        {{ '%+.3f' % c.expectancy_r ~ 'R' if c.get('expectancy_r') is not none else '—' }}
+        {% if c.get('sum_r') is not none and c.get('resolved') %}<span class="text-[9px] text-slate-500">= {{ c.sum_r }} ÷ {{ c.resolved }}</span>{% endif %}</td>
+      <td class="text-center text-[10px]">{{ c.get('contaminated', 0) }} of {{ c.get('resolved', 0) }}
+        <span class="text-slate-600">(clean {{ c.get('clean', 0) }})</span></td>
+      <td class="text-[10px] text-slate-500">{{ c.get('verdict') or c.get('strength') }}</td>
+    </tr>
+    {% endfor %}
+  </table></div>
+  <div class="text-[10px] text-slate-600 mb-3">{{ far_math.get('note') }}</div>
+  {% endif %}
+
+  {% if far_cuts.get('fault') %}
+  <div class="text-[11px] text-rose-400">FAULT — {{ far_cuts.get('fault') }}: {{ far_cuts.get('error') }}</div>
+  {% else %}
+  <div class="grid md:grid-cols-2 gap-4">
+    {% for title, cuts in (('By engine', far_cuts.get('by_engine', [])), ('By symbol', far_cuts.get('by_symbol', []))) %}
+    <div>
+      <div class="text-[11px] text-slate-400 mb-1">{{ title }} — &gt;3 ATR, resolved-filled only</div>
+      <div class="overflow-x-auto"><table class="data w-full text-xs">
+        <tr class="text-slate-500"><th class="text-left">{{ title.split(' ')[1] | capitalize }}</th>
+          <th>Candidates</th><th>Resolved</th><th>Expectancy</th><th>Incident-born</th><th>Sample</th></tr>
+        {% for c in cuts %}
+        <tr>
+          <td class="font-mono text-slate-300">{{ c.key }}</td>
+          <td class="text-center">{{ c.candidates }}</td>
+          <td class="text-center">{{ c.resolved }}</td>
+          <td class="text-center font-mono {{ 'text-rose-300' if c.expectancy_r is not none and c.expectancy_r < 0 else 'text-slate-200' }}">
+            {{ '%+.3f' % c.expectancy_r ~ 'R' if c.expectancy_r is not none else '—' }}</td>
+          <td class="text-center text-[10px]">{{ c.contaminated }}/{{ c.resolved }}</td>
+          <td class="text-[10px] text-slate-500">{{ c.verdict or c.strength }}</td>
+        </tr>
+        {% endfor %}
+      </table></div>
+    </div>
+    {% endfor %}
+  </div>
+  <div class="text-[10px] text-slate-600 mt-2">{{ far_cuts.get('note') }} — a cell under n={{ far_cuts.get('split_floor', 20) }}
+    is labelled and decides nothing: a split sample is a smaller sample.</div>
+  {% endif %}
+</div>
 
 <div class="bg-slate-900 border border-slate-800 rounded-xl p-4 text-xs text-slate-500">
   <b class="text-slate-300">How to read this desk.</b>

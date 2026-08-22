@@ -823,9 +823,13 @@ def trade_desk(request: Request, symbol: str = "", brief_error: str = "",
     if symbol not in symbols:
         symbol = "GOLD" if "GOLD" in symbols else (symbols[0] if symbols else "")
     view = desk_view(db, symbol, user_id=user.id) if symbol else None
-    from app.services.evidence_integrity import (contamination_report,
+    from app.services.evidence_integrity import (POPULATIONS,
+                                                 POPULATIONS_NOTE,
+                                                 contamination_report,
                                                  distance_consistency,
-                                                 distance_funnel)
+                                                 distance_funnel,
+                                                 far_bucket_arithmetic,
+                                                 far_bucket_cuts)
 
     return templates.TemplateResponse(request, "dash/desk.html", {
         "user": user, "active": "desk", "symbols": symbols,
@@ -837,6 +841,13 @@ def trade_desk(request: Request, symbol: str = "", brief_error: str = "",
         "funnel": distance_funnel(db),
         "contamination": contamination_report(db),
         "consistency": distance_consistency(db),
+        # v4.56 — the final evidence audit before any distance rule is
+        # even designed: the exact >3 ATR arithmetic per split, the
+        # engine/symbol cuts, and the population glossary. Evidence only.
+        "far_math": far_bucket_arithmetic(db),
+        "far_cuts": far_bucket_cuts(db),
+        "populations": POPULATIONS,
+        "populations_note": POPULATIONS_NOTE,
         # v4.37 — is the far bucket measuring DISTANCE or DIRECTION?
         "dist_cuts": distance_confounders(db),
         "phase1": phase1_coverage(db),

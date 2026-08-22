@@ -1,5 +1,38 @@
 # Changelog
 
+## 4.56 — the final distance audit + NY refresh identity
+
+Shyam's pre-decision audit, answered in read models — evidence only, no
+trading rule touched, no threshold imposed, no planner reads any of it:
+
+- **🔬 >3 ATR under the microscope** on /desk: the EXACT resolved-filled
+  arithmetic per split (candidates, resolved, TP1/SL/TIMEOUT, wins,
+  losses, ΣR, and the division ΣR ÷ n printed so the reader can redo
+  it), each split's contamination counted ON the expectancy population;
+  plus by-engine and by-symbol cuts of the far bucket, every cell with
+  its own n and sample label, thin cells labelled not concluded.
+- **Population glossary** rendered beside the tables: OBSERVATION →
+  CANDIDATE → FILLED → RESOLVED FILLED, with which table uses which —
+  because "612 total" (candidates, contamination table) and "n=418"
+  (resolved filled, expectancy) are two populations, not a
+  contradiction, and the page now says so.
+- The funnel now also prints, per bucket, how many of its RESOLVED rows
+  were born in the incident window — counted, never repaired, and no
+  clean-row expectancy is derived anywhere.
+- **NY refresh identity**: `ny_state` (already recomputed from closed
+  15m bars on EVERY render — nothing was cached) now proves it on the
+  card: as-of time, the latest closed 15m bar it saw, minutes since
+  that bar closed, and a DATA STALE flag past 30m. The position half of
+  the desk's NY card is labelled "position event — NOT the session
+  state", so an open position's TP1 judgement can no longer wear the
+  session's hat. No new threshold invented: the state's staleness is
+  bounded by bar close (≤15m) + the v4.54 5-minute page refresh.
+- Bucket labels audited: no bare "3 ATR" bucket exists in code — every
+  bucket label carries `>` (the reported one was markdown eating the
+  `>` in a paste).
+
+New tests/test_far_bucket_audit.py (5). Suite: 502 passing.
+
 ## 4.55 — spread-only pushes can no longer refresh the bias clock
 
 Preparation for the bot box's periodic spread sampler (spec now in

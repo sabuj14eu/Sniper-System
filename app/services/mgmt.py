@@ -306,6 +306,8 @@ def ny_state(db: Session, symbol: str, now: datetime | None = None) -> dict:
         return {"symbol": symbol, "rule": NY_RULESET, "evidence": EVIDENCE,
                 "created_at": now,
                 "valid_until": now + timedelta(minutes=VALID_MIN),
+                "as_of": now, "last_closed_bar_ts": None,
+                "last_closed_bar_age_min": None,
                 "range_high": None, "range_low": None, "state": "FAULT",
                 "detail": f"could not compute a NY state: "
                           f"{type(exc).__name__}: {str(exc)[:160]}"}
@@ -317,8 +319,19 @@ def _ny_state(db: Session, symbol: str, now: datetime | None = None) -> dict:
     (PRE_RANGE_BARS closed 15m bars before 13:00 UTC); states follow the
     spec's vocabulary and every claim names the bars it came from."""
     now = now or utcnow()
+    # v4.56 — REFRESH IDENTITY. The state is recomputed from closed bars
+    # on every render (nothing here is cached), but the page could not
+    # PROVE that: it now carries when this evaluation ran and which
+    # closed 15m bar it saw, so a reader can tell current from stale at
+    # a glance instead of trusting the panel's word.
+    last = _closed_15m(db, symbol, n=1)
+    last_ts = aware(last[-1].ts) if last else None
     base = {"symbol": symbol, "rule": NY_RULESET, "evidence": EVIDENCE,
             "created_at": now, "valid_until": now + timedelta(minutes=VALID_MIN),
+            "as_of": now, "last_closed_bar_ts": last_ts,
+            "last_closed_bar_age_min": (
+                int((now - (last_ts + timedelta(minutes=15))).total_seconds()
+                    // 60) if last_ts else None),
             "range_high": None, "range_low": None, "detail": ""}
     ms = market_status(symbol, now)
     if not ms["open"]:
