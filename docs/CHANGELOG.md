@@ -1,5 +1,35 @@
 # Changelog
 
+## 4.64 — conditional confirmation: the condition that makes a level valid
+
+The final layer of the living bot chart. The bot no longer just shows
+a level — it shows the CONDITION that makes the level valid, in one
+fixed vocabulary, machine-readable first and rendered second. Nothing
+invented: every confirmation restates a deterministic fact the lane
+already carries (the candidate is a pullback LIMIT at a structural
+level whose stated life rule is "a 15m close beyond SL before the fill
+kills the setup — it does not wait").
+
+- **Stage machine**: ⚪ NO SETUP → 🟡 DEVELOPING → 🟢 READY (price AT
+  the entry zone, ≤0.25 ATR) → 🔵 ACTIVE (a real broker position — the
+  mgmt action takes over, NEXT names the level) → 🟠 INVALIDATED (the
+  last 15m close crossed SL: expected/actual shown, levels leave the
+  active layer immediately). Derived entirely from existing facts.
+- **Machine-readable confirmation** ({type, tf, trigger_price,
+  invalidation_price, required_event, secondary_condition, status})
+  rendered as fixed human language with ⏳ WAITING / ✓ CONFIRMED /
+  ✗ FAILED, plus PRICE ABOVE ENTRY / PRICE BELOW ENTRY / INSIDE ZONE.
+  WAIT states carry their own typed conditions (structure
+  confirmation, news window, data freshness) mapped from the lane's
+  own reasons — never generic text.
+- **The condition sits next to the levels**: a CONFIRMATION line under
+  the canvas concludes with the same ACTION the panel and the WHY
+  block name — one deterministic state, one sentence, everywhere.
+- Vocabulary is constants in code (stages, statuses, actions) so the
+  bot speaks the same words every time and the user can learn them.
+- Unchanged: PAPER law, production-plan authority, no trading rule
+  touched, Pine optional, expired signals stay HIST.
+
 ## 4.63 — 🤖 LIVE BOT STATE on /chart: a state, not a signal museum
 
 Shyam's UX order: "a signal is an event; a live bot state is a

@@ -49,6 +49,13 @@
 <div class="bg-slate-900 border border-slate-800 rounded-xl p-3">
   <canvas id="ch" class="w-full block" style="height:460px"></canvas>
   <div id="ch-err" class="hidden mt-2 text-xs font-mono text-rose-300 bg-slate-950 border border-slate-800 rounded-lg px-3 py-2"></div>
+  {# v4.64 — the condition lives NEXT TO the levels it validates. #}
+  {% if not bot.get('fault') and bot.get('confirmation', {}).get('text') %}
+  <div class="mt-2 text-[11px] text-slate-400"><span class="text-slate-500 font-semibold">CONFIRMATION:</span>
+    {{ bot.confirmation.text }}
+    <span class="font-semibold {{ {'CONFIRMED':'text-emerald-400','WAITING':'text-amber-300','FAILED':'text-rose-400'}.get(bot.confirmation.get('status'), 'text-slate-500') }}">
+      → {{ bot.get('action') }}</span></div>
+  {% endif %}
 </div>
 
 {# ══ 🤖 LIVE BOT STATE (v4.63) — what the bot thinks NOW. This is the
@@ -67,6 +74,17 @@
   {% if bot.get('fault') %}
   <div class="text-[11px] text-rose-400">FAULT — {{ bot.get('fault') }}</div>
   {% else %}
+  {# v4.64 — the stage headline: one fixed vocabulary the user can
+     learn. NO SETUP / DEVELOPING / READY / ACTIVE / INVALIDATED. #}
+  <div class="text-xl font-bold mb-2
+    {{ {'NO SETUP':'text-slate-500','DEVELOPING':'text-amber-300',
+        'READY':'text-emerald-400','ACTIVE':'text-sky-400',
+        'INVALIDATED':'text-orange-400'}.get(bot.get('stage'), 'text-slate-300') }}">
+    {{ {'NO SETUP':'⚪','DEVELOPING':'🟡','READY':'🟢',
+        'ACTIVE':'🔵','INVALIDATED':'🟠'}.get(bot.get('stage'), '•') }}
+    {{ bot.get('setup') }}
+    {% if bot.get('next') %}<span class="text-xs text-slate-400 font-normal align-middle">· NEXT: {{ bot.get('next') }}</span>{% endif %}
+  </div>
   <div class="grid md:grid-cols-3 gap-3">
     <div>
       <table class="data w-full text-xs">
@@ -78,6 +96,24 @@
         <tr><td class="text-slate-500">FRESHNESS</td><td class="text-[10px] font-mono">
           {% for k, s in bot.get('freshness', {}).items() %}<span class="{{ 'text-emerald-400' if s == 'LIVE' else 'text-amber-400' }}">{{ k }} {{ s }}</span>{{ ' · ' if not loop.last }}{% endfor %}</td></tr>
       </table>
+      {# ── v4.64 CONFIRMATION — the condition that makes the level
+         valid, from the machine-readable struct, never improvised. ── #}
+      {% set cf = bot.get('confirmation', {}) %}
+      <div class="mt-2 border-t border-slate-800 pt-1">
+        <div class="text-[10px] uppercase tracking-wider text-slate-500">confirmation
+          <span class="font-semibold {{ {'CONFIRMED':'text-emerald-400','WAITING':'text-amber-300','FAILED':'text-rose-400','NOT CONFIRMED':'text-slate-400'}.get(cf.get('status'), 'text-slate-500') }}">
+            {{ {'CONFIRMED':'✓ CONFIRMED','WAITING':'⏳ WAITING','FAILED':'✗ FAILED'}.get(cf.get('status'), cf.get('status', '—')) }}</span>
+          {% if cf.get('type') and cf.get('type') != 'NONE' %}<span class="text-[9px] text-slate-600 font-mono">{{ cf.get('type') }}{% if cf.get('tf') %} · {{ cf.get('tf') }}{% endif %}</span>{% endif %}</div>
+        <div class="text-[11px] {{ 'text-rose-300' if cf.get('status') == 'FAILED' else 'text-slate-300' }} mt-0.5">{{ cf.get('text') }}</div>
+        {% if cf.get('relation') %}
+        <div class="text-[10px] font-mono text-slate-500 mt-0.5">{{ cf.get('relation') }}
+          {% if bot.get('last_close') is not none %}· price now {{ bot.get('last_close') | px(symbol) }}{% endif %}
+          {% if cf.get('trigger_price') %}· entry {{ cf.get('trigger_price') | px(symbol) }}{% endif %}</div>
+        {% endif %}
+        {% if cf.get('expected') %}
+        <div class="text-[10px] font-mono text-slate-500 mt-0.5">expected: {{ cf.get('expected') }} · actual: {{ cf.get('actual') }}</div>
+        {% endif %}
+      </div>
       {# Pine/brain beside the bot — optional context, never a prerequisite #}
       <div class="text-[11px] mt-2 border-t border-slate-800 pt-1">
         <span class="text-slate-500">SIGNAL (Pine/brain):</span>
@@ -115,6 +151,9 @@
       <div class="text-[11px]"><span class="{{ 'text-emerald-500' if chk.ok else 'text-rose-400' if chk.ok is false else 'text-slate-500' }}">{{ '✓' if chk.ok else '✗' if chk.ok is false else '•' }}</span>
         <span class="text-slate-400">{{ chk.label }}:</span> <span class="text-slate-500">{{ chk.detail }}</span></div>
       {% endfor %}
+      {# v4.64 — WHY concludes with the SAME action the confirmation
+         names: one deterministic state, one sentence, twice. #}
+      <div class="text-[11px] font-semibold text-slate-300 mt-1">→ {{ bot.get('action') }}</div>
       {% endif %}
     </div>
     <div>

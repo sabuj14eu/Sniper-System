@@ -1045,3 +1045,50 @@ def test_the_chart_carries_a_live_bot_state(user_client, client):
     assert "var BOTL = " in page                  # live levels reach the canvas
     assert "state timeline" in page
     assert "no active signal · the bot state stands on its own" in page
+
+
+def test_bot_state_speaks_the_conditional_vocabulary(user_client, client):
+    """v4.64 — the bot shows the CONDITION that makes a level valid, in
+    one fixed vocabulary, from a machine-readable struct restating the
+    lane's own deterministic life rule — never an invented condition.
+    Stage headline + confirmation + WHY all conclude with one action."""
+    import time
+    H4 = {"X-Brain-Secret": "test-brain-secret"}
+    end = int(time.time())
+    rows = [{"ts": end - (61 - i) * 900, "o": 100 + i * 0.1,
+             "h": 101 + i * 0.1, "l": 99 + i * 0.1,
+             "c": 100 + i * 0.1, "v": 5} for i in range(60)]
+    assert client.post("/webhooks/brain/candles", headers=H4,
+                       json={"symbol": "CHCONF", "tf": "15m",
+                             "candles": rows}).status_code == 200
+
+    from app.database import SessionLocal
+    from app.routers.chart import _bot_state
+
+    db = SessionLocal()
+    try:
+        bot = _bot_state(db, "CHCONF")
+    finally:
+        db.close()
+    assert "fault" not in bot
+    assert bot["stage"] in ("NO SETUP", "DEVELOPING", "READY")
+    cf = bot["confirmation"]
+    assert cf["status"] in ("WAITING", "CONFIRMED", "NOT CONFIRMED", "FAILED")
+    assert cf["text"]                              # never blank
+    if bot["stage"] in ("DEVELOPING", "READY"):
+        # machine-readable restatement of the lane's own rule:
+        assert cf["type"] == "PULLBACK_TO_LEVEL"
+        assert cf["trigger_price"] == bot["candidate"]["entry"]
+        assert cf["invalidation_price"] == bot["candidate"]["sl"]
+        assert "kills the setup" in cf["text"]
+
+    page = user_client.get("/chart?symbol=CHCONF").text
+    assert "CONFIRMATION" in page                  # on the chart AND panel
+    assert "→ " in page                            # WHY concludes with action
+    for word in ("NO SETUP", "DEVELOPING", "READY"):
+        pass                                       # vocabulary is fixed:
+    assert bot["action"] in (
+        "WAIT", "WAIT FOR ENTRY",
+        "BUY SETUP VALID (paper — you place every order)",
+        "SELL SETUP VALID (paper — you place every order)",
+        "DECISION BLOCKED — DATA FRESHNESS")

@@ -158,7 +158,92 @@ def chart_levels(symbol: str = Query(...), db: Session = Depends(get_db),
     return JSONResponse(_levels(db, (symbol or "").strip().upper()))
 
 
-def _bot_state(db: Session, sym: str) -> dict:
+# v4.64 — ONE VOCABULARY, fixed, so the user can learn the bot's
+# language. Stages, confirmation statuses and actions come only from
+# these constants; the wording never improvises.
+STAGES = ("NO SETUP", "DEVELOPING", "READY", "ACTIVE", "INVALIDATED")
+ACT_WAIT = "WAIT"
+ACT_WAIT_ENTRY = "WAIT FOR ENTRY"
+ACT_VALID = "{d} SETUP VALID (paper — you place every order)"
+ACT_MANAGE = "MANAGE POSITION"
+ACT_INVALID = "EXIT / INVALIDATED"
+ACT_BLOCKED = "DECISION BLOCKED — DATA FRESHNESS"
+
+
+def _confirmation(c: dict, last: float | None, sym: str) -> dict:
+    """v4.64 — the condition that makes the level valid, machine-readable
+    first, rendered second. NEVER invented: every field restates a
+    deterministic fact the lane already carries — the candidate is a
+    pullback LIMIT at a structural level, and its stated life rule is
+    'if a 15m candle closes beyond SL before the fill, the plan is dead,
+    not waiting'. That IS the confirmation; this struct just says it in
+    one fixed vocabulary."""
+    from app.services.precision import px
+
+    d, entry, sl = c["decision"], c["entry"], c["sl"]
+    beyond = "below" if d == "BUY" else "above"
+    invalidated = (last is not None and
+                   (last <= sl if d == "BUY" else last >= sl))
+    if invalidated:
+        return {"type": "PULLBACK_TO_LEVEL", "tf": "15m",
+                "trigger_price": entry, "invalidation_price": sl,
+                "required_event": "RETURN_TO_ENTRY",
+                "secondary_condition": "NO_CLOSE_BEYOND_SL_BEFORE_FILL",
+                "status": "FAILED", "stage": "INVALIDATED",
+                "expected": f"no 15m close {beyond} {px(sl, sym)}",
+                "actual": f"last 15m close {px(last, sym)} — {beyond} SL",
+                "text": (f"CONFIRMATION FAILED — expected no 15m close "
+                         f"{beyond} {px(sl, sym)}; the last close is "
+                         f"{px(last, sym)}. The structure that justified "
+                         f"this entry is broken: no trade, levels move "
+                         f"to history.")}
+    at_zone = (c.get("distance") or {}).get("state") == "AT ZONE"
+    rel = ("INSIDE ZONE" if at_zone else
+           ("PRICE ABOVE ENTRY" if last is not None and last > entry
+            else "PRICE BELOW ENTRY" if last is not None else "UNMEASURED"))
+    if at_zone:
+        return {"type": "PULLBACK_TO_LEVEL", "tf": "15m",
+                "trigger_price": entry, "invalidation_price": sl,
+                "required_event": "RETURN_TO_ENTRY",
+                "secondary_condition": "NO_CLOSE_BEYOND_SL_BEFORE_FILL",
+                "status": "CONFIRMED", "stage": "READY", "relation": rel,
+                "text": (f"price is AT the entry zone. {d} setup valid "
+                         f"while no 15m candle closes {beyond} "
+                         f"{px(sl, sym)} — a close {beyond} SL kills the "
+                         f"setup, it does not wait.")}
+    dist = (c.get("distance") or {})
+    return {"type": "PULLBACK_TO_LEVEL", "tf": "15m",
+            "trigger_price": entry, "invalidation_price": sl,
+            "required_event": "RETURN_TO_ENTRY",
+            "secondary_condition": "NO_CLOSE_BEYOND_SL_BEFORE_FILL",
+            "status": "WAITING", "stage": "DEVELOPING", "relation": rel,
+            "text": (f"{d} only if: price returns to {px(entry, sym)} "
+                     f"(now {dist.get('atr_away', '?')} ATR away, "
+                     f"{rel.lower()}) AND no 15m candle closes {beyond} "
+                     f"{px(sl, sym)} before the fill — a close {beyond} "
+                     f"SL kills the setup, it does not wait.")}
+
+
+_WAIT_CONF = {
+    "STRUCTURE_MIXED": {
+        "type": "STRUCTURE_CONFIRMATION", "status": "NOT CONFIRMED",
+        "text": ("wait for structure confirmation — 15m must print HH/HL "
+                 "(for a BUY) or LH/LL (for a SELL); mixed structure "
+                 "builds nothing.")},
+    "NEWS_HIGH": {
+        "type": "NEWS_WINDOW", "status": "NOT CONFIRMED",
+        "text": "wait for the high-impact news window to pass."},
+    "DATA_STALE": {
+        "type": "DATA_FRESHNESS", "status": "NOT CONFIRMED",
+        "text": "wait for fresh closed candles — stale data builds nothing."},
+    "NO_LEVELS": {
+        "type": "DATA_FRESHNESS", "status": "NOT CONFIRMED",
+        "text": "no stored structural levels yet — nothing to anchor an "
+                "entry to."},
+}
+
+
+def _bot_state(db: Session, sym: str, mgmt: dict | None = None) -> dict:
     """🤖 LIVE BOT STATE for the chart (v4.63). Not a new engine: this is
     the desk's own intraday candidate (auto-v1 — the /three-lane recorded
     one), recomputed from closed bars on every render, exactly as /desk
@@ -185,16 +270,44 @@ def _bot_state(db: Session, sym: str) -> dict:
                  if "Intraday" in (l.get("label") or "")), None) or {}
     c = lane.get("c") or {}
     confirmed = c.get("decision") in ("BUY", "SELL") and c.get("entry")
-    if confirmed:
-        setup = f"{c['decision']} CONFIRMED (PAPER)"
-    elif c.get("reasons"):
-        setup = "WAIT — " + " · ".join(str(r) for r in c["reasons"])[:80]
-    else:
-        setup = "NO SETUP"
     blocked = (v.get("drift") or {}).get("state") == "MOVED"
-    action = ("DECISION BLOCKED — DATA FRESHNESS" if blocked else
-              "WAIT FOR ENTRY (limit — you place it, never this page)"
-              if confirmed else "WAIT")
+    last = v.get("last_close")
+
+    # v4.64 — the stage machine + confirmation, all from existing facts:
+    # ACTIVE beats everything (a real position exists), then the
+    # candidate's own life rule, then the WAIT reasons. One vocabulary.
+    pos = (mgmt or {}).get("positions") or []
+    if pos:
+        p = pos[0]
+        stage, setup = "ACTIVE", f"{p['position'].get('side', '?')} ACTIVE"
+        conf = {"type": "POSITION", "status": "CONFIRMED",
+                "text": "a real broker position exists — management "
+                        "rules apply, entry conditions no longer do."}
+        action = (p.get("action") or ACT_MANAGE) if not p.get("expired") \
+            else ACT_MANAGE
+        nxt = (p.get("next_level") or {}).get("label", "")
+    elif confirmed:
+        conf = _confirmation(c, last, sym)
+        stage = conf.pop("stage")
+        setup = f"{c['decision']} {stage}"
+        if stage == "INVALIDATED":
+            action, c = ACT_INVALID, {}          # levels go to history NOW
+        elif blocked:
+            action = ACT_BLOCKED
+        elif stage == "READY":
+            action = ACT_VALID.format(d=c["decision"])
+        else:
+            action = ACT_WAIT_ENTRY
+        nxt = ""
+    else:
+        stage, setup = "NO SETUP", "NO SETUP"
+        reason = next((str(r) for r in (c.get("reasons") or [])), "")
+        conf = _WAIT_CONF.get(reason, {
+            "type": "NONE", "status": "NOT CONFIRMED",
+            "text": ("no actionable structure — " + reason.lower()
+                     if reason else "no actionable structure.")})
+        action = ACT_BLOCKED if blocked else ACT_WAIT
+        nxt = ""
     timeline = [{"t": aware(o.bar_ts).strftime("%H:%M"),
                  "d": o.decision or "WAIT"}
                 for o in (db.query(LaneObservation)
@@ -206,9 +319,11 @@ def _bot_state(db: Session, sym: str) -> dict:
             "news": v.get("news") or "UNKNOWN",
             "freshness": v.get("freshness") or {},
             "drift": v.get("drift") or {},
-            "candidate": c if confirmed else {},
+            "candidate": c if (confirmed and stage != "INVALIDATED") else {},
             "validity": lane.get("validity") or {},
             "setup": setup, "action": action, "blocked": blocked,
+            "stage": stage, "confirmation": conf, "next": nxt,
+            "last_close": last,
             "as_of": utcnow(), "timeline": timeline}
 
 
@@ -250,6 +365,10 @@ def chart_page(request: Request, symbol: str = "GOLD", tf: str = "15",
                   if l.get("value") is not None]
     except Exception:                            # noqa: BLE001
         ladder = []                              # named on the page below
+    # v4.29 — the management panel + NY column, built to the bot box
+    # envelope spec. Computed FIRST (v4.64) so the bot state can enter
+    # the ACTIVE stage when a real position exists.
+    mgmt = panel(db, sym)
     return templates.TemplateResponse(request, "dash/chart.html", {
         "user": user, "active": "chart", "now": utcnow(),
         "symbol": sym, "tf": tf, "timeframes": ALLOWED_TF,
@@ -260,15 +379,12 @@ def chart_page(request: Request, symbol: str = "GOLD", tf: str = "15",
         "symbols": tracked_symbols(db),
         "configured": bool(creds["url"]), "levels": _levels(db, sym),
         "ladder": ladder,
-        # v4.63 — the LIVE bot state (desk intraday candidate) beside
-        # the historical signal, so the chart reads as what the bot
-        # thinks NOW, never as a signal museum.
-        "bot": _bot_state(db, sym),
+        # v4.63/64 — the LIVE bot state (desk intraday candidate) with
+        # its stage machine and confirmation, beside the historical
+        # signal — what the bot thinks NOW, never a signal museum.
+        "bot": _bot_state(db, sym, mgmt),
         "decimals": px_decimals(sym),
-        # v4.29 — the management panel + NY column, built to the bot box
-        # envelope spec. Actions come only from mgmt._envelope, which
-        # refuses to build one without why + invalidation.
-        "mgmt": panel(db, sym),
+        "mgmt": mgmt,
     })
 
 
