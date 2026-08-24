@@ -1,5 +1,19 @@
 # Changelog
 
+## 4.62 — the structural ladder rides the chart
+
+Shyam's Aug-25 hand-drawn chart had today's levels while /chart showed
+only an expired signal's: the page was CORRECT to grey the 103h-old
+plan (a stale signal is not a current opportunity), but with no live
+signal it drew price on a blank map while the desk knew the levels.
+The desk's structural level ladder (one level engine, one truth — the
+same `brief.level_ladder` behind /desk and the brief) now renders on
+/chart as thin dotted grey context lines with their names, under the
+signal lines and the price. Context only — never a plan, never a
+forecast; a legend says so, absence is named, and levels beyond the
+visible range stay on the desk's ladder table. Signal-level behavior
+(TTL, expiry greying, 30s re-poll) is unchanged.
+
 ## 4.61 — the 17 DXY rows: the check's arithmetic, not the data
 
 Closed jointly with the bot side. They proved the DXY candle feed clean

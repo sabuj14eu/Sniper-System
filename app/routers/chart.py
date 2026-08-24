@@ -181,6 +181,21 @@ def chart_page(request: Request, symbol: str = "GOLD", tf: str = "15",
     creds = resolve(db)
     sym = (symbol or "GOLD").strip().upper()
     tf = tf if tf in ALLOWED_TF else "15"
+    # v4.62 — the structural level ladder ON the chart. Shyam's Aug-25
+    # hand chart had today's levels while /chart showed only an expired
+    # signal's: with no live signal the page drew price on a blank map.
+    # Same engine as the desk/brief (one level engine, one truth), drawn
+    # as thin dotted context lines — never a plan, never a forecast.
+    ladder = []
+    try:
+        from app.services.brief import level_ladder
+
+        ladder = [{"value": float(l["value"]),
+                   "label": str(l.get("name", "lvl"))[:18]}
+                  for l in level_ladder(db, sym)
+                  if l.get("value") is not None]
+    except Exception:                            # noqa: BLE001
+        ladder = []                              # named on the page below
     return templates.TemplateResponse(request, "dash/chart.html", {
         "user": user, "active": "chart", "now": utcnow(),
         "symbol": sym, "tf": tf, "timeframes": ALLOWED_TF,
@@ -190,6 +205,7 @@ def chart_page(request: Request, symbol: str = "GOLD", tf: str = "15",
         # <select> would lock those out.
         "symbols": tracked_symbols(db),
         "configured": bool(creds["url"]), "levels": _levels(db, sym),
+        "ladder": ladder,
         "decimals": px_decimals(sym),
         # v4.29 — the management panel + NY column, built to the bot box
         # envelope spec. Actions come only from mgmt._envelope, which

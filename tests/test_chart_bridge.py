@@ -998,3 +998,25 @@ def test_open_tabs_do_not_sit_stale_forever(user_client):
     assert "location.reload" in desk
     assert "document.hidden" in desk             # visibility-guarded
     assert "INPUT|SELECT|TEXTAREA" in desk       # input-guarded
+
+
+def test_the_chart_draws_the_structural_ladder(user_client, client):
+    """v4.62 — with no live signal the chart drew price on a blank map
+    while the desk knew the levels. The ladder (one level engine, one
+    truth) now rides the page as thin dotted context lines, and its
+    absence is named, never blank."""
+    import time
+    H2 = {"X-Brain-Secret": "test-brain-secret"}
+    end = int(time.time())
+    rows = [{"ts": end - (61 - i) * 900, "o": 100 + i * 0.1,
+             "h": 101 + i * 0.1, "l": 99 + i * 0.1,
+             "c": 100 + i * 0.1, "v": 5} for i in range(60)]
+    assert client.post("/webhooks/brain/candles", headers=H2,
+                       json={"symbol": "CHLAD", "tf": "15m",
+                             "candles": rows}).status_code == 200
+    page = user_client.get("/chart?symbol=CHLAD").text
+    assert "var LADDER = [" in page
+    assert "structural level ladder" in page
+    # a symbol with no candles names the absence instead of guessing
+    page2 = user_client.get("/chart?symbol=CHNOLAD").text
+    assert "no structural ladder" in page2

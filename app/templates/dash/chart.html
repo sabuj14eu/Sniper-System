@@ -79,6 +79,16 @@
     {% else %}
     <div class="text-sm text-slate-500">{{ levels.note }}</div>
     {% endif %}
+    {# v4.62 — the ladder legend, OUTSIDE the signal branch: it matters
+       most exactly when no live signal exists and the map would
+       otherwise be blank. A thin dotted line is never a plan; absence
+       is named too. #}
+    <div class="text-[11px] text-slate-500 mt-2 border-t border-slate-800 pt-2">
+      {% if ladder %}▫ thin dotted lines: the desk's <b>structural level ladder</b>
+      ({{ ladder | length }} level(s), same engine as /desk and the brief) — context only,
+      never a plan; levels beyond the visible range are on the desk's ladder table.
+      {% else %}no structural ladder for this symbol — the level engine needs stored candles;
+      nothing is drawn from guesswork.{% endif %}</div>
   </div>
 
   <div class="bg-slate-900 border border-slate-800 rounded-xl p-4">
@@ -210,6 +220,9 @@
 (function () {
   var SYM = {{ symbol|tojson }}, TF = {{ tf|tojson }}, DP = {{ decimals }};
   var LINES = {{ levels.lines|tojson }};
+  // v4.62 — the desk's structural level ladder (one level engine, one
+  // truth). Thin dotted context lines: never a plan, never a forecast.
+  var LADDER = {{ ladder|tojson }};
   var STALE = {{ (levels.stale or false)|tojson }};
   // An expired plan's levels are drawn GREY, never in their live colours:
   // the eye reads colour before it reads text, and a red SL line says
@@ -260,6 +273,11 @@
       if (Math.abs(l.value - mid) <= limit) {
         lo = Math.min(lo, l.value); hi = Math.max(hi, l.value);
       } else { off.push(l); }
+    });
+    LADDER.forEach(function (l) {
+      if (Math.abs(l.value - mid) <= limit) {
+        lo = Math.min(lo, l.value); hi = Math.max(hi, l.value);
+      }
     });
     var pad = (hi - lo) * 0.06 || 1;
     lo -= pad; hi += pad;
@@ -317,6 +335,21 @@
       ctx.fillStyle = '#020617';
       ctx.fillText(label, padL + plotW + 6, py);
     }
+
+    // Structural ladder first (thin, dotted, grey) so signal lines and
+    // price draw over it — context under plan, never the reverse.
+    ctx.font = '10px ui-monospace, monospace';
+    LADDER.forEach(function (l) {
+      if (Math.abs(l.value - mid) > limit) return;  // full list on /desk
+      var py = Math.round(y(l.value)) + 0.5;
+      ctx.save();
+      ctx.strokeStyle = '#334155'; ctx.lineWidth = 1; ctx.setLineDash([2, 4]);
+      ctx.beginPath(); ctx.moveTo(padL, py); ctx.lineTo(padL + plotW, py); ctx.stroke();
+      ctx.restore();
+      ctx.fillStyle = '#64748b'; ctx.textAlign = 'left';
+      ctx.fillText(l.label + ' ' + fmt(l.value), padL + 6, py - 5);
+    });
+    ctx.font = '11px ui-monospace, monospace';
 
     LINES.forEach(function (l) {
       if (off.indexOf(l) !== -1) return;
