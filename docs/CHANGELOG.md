@@ -1,5 +1,20 @@
 # Changelog
 
+## 4.60 — market-clock staleness + AI budget window reset
+
+- **Weekend hours no longer age a closed market** (Shyam's catch:
+  SILVER 1d read "STALE — 84h old" on Monday morning, when 48 of those
+  hours were the closed weekend). `trend_context` now measures bar age
+  on the MARKET clock: Sat/Sun seconds are excluded for non-24/7
+  symbols; crypto still ages on the wall clock. A FALSE stale teaches
+  the reader to ignore the label that matters.
+- **🔄 Reset AI budget window** — a button beside the brief, shown when
+  the narrative is BUDGET_STOPPED. It appends a BUDGET_RESET row to the
+  AI ledger with its actor (explicit decision, written down — Iron Rule
+  3) and restarts the spend-accounting window from that row. The cap
+  itself does not change, no history is deleted, and only the narrative
+  lane is affected — no trading feature ever depended on this budget.
+
 ## 4.59 — outlook identity: canonicalized at the door, asserted at render
 
 The weekly-identity path traced end to end after the "other pages show

@@ -32,9 +32,33 @@ from __future__ import annotations
 
 from sqlalchemy.orm import Session
 
+from datetime import timedelta
+
 from app.models.trading import Candle
 from app.models.user import utcnow
-from app.services.market_time import aware, closed_only
+from app.services.market_time import aware, closed_only, trades_weekend
+
+
+def _market_age_s(symbol: str, bar_ts, now) -> int:
+    """Age on the MARKET clock (v4.60). A 1d bar whose newest close was
+    Friday reads 84 wall-hours old on Monday morning — but 48 of those
+    hours the market was CLOSED and could not have printed a bar, so a
+    weekend must not age a non-24/7 symbol into a false STALE. Weekend
+    (Sat/Sun) seconds inside the interval are excluded; crypto ages on
+    the wall clock, because its market never closed. A FALSE stale is
+    as corrosive as a hidden one: it teaches the reader to ignore the
+    label that matters."""
+    age = (now - bar_ts).total_seconds()
+    if trades_weekend(symbol):
+        return int(age)
+    weekend, cur = 0.0, bar_ts
+    while cur < now:
+        nxt = min(now, (cur + timedelta(days=1)).replace(
+            hour=0, minute=0, second=0, microsecond=0))
+        if cur.weekday() >= 5:                   # Sat=5, Sun=6
+            weekend += (nxt - cur).total_seconds()
+        cur = nxt
+    return int(age - weekend)
 
 RULE = "trend-ctx-v1"
 EMA_PERIOD = 200          # the floor; never lowered, never seeded short
@@ -89,7 +113,7 @@ def ema200_context(db: Session, symbol: str, tf: str) -> dict:
         slope = ("flat" if abs(delta_pct) < SLOPE_FLAT_PCT
                  else "rising" if delta_pct > 0 else "falling")
 
-    age_s = int((utcnow() - aware(rows[-1].ts)).total_seconds())
+    age_s = _market_age_s(symbol, aware(rows[-1].ts), utcnow())
     stale_after = max(3600, _TF_MINUTES[tf] * 60 * 3)
     if age_s > stale_after:
         # Values shown with their age; the LABEL is withheld — a stale
@@ -97,8 +121,9 @@ def ema200_context(db: Session, symbol: str, tf: str) -> dict:
         return {**base, "state": "STALE", "bars": n, "ema200": ema_now,
                 "price": price, "dist_pct": dist_pct, "slope": slope,
                 "label": "UNKNOWN", "age_s": age_s,
-                "reason": f"newest closed bar is {age_s // 3600}h old — "
-                          f"this described the market then, not now"}
+                "reason": f"newest closed bar is {age_s // 3600}h old on "
+                          f"the market clock — this described the market "
+                          f"then, not now"}
 
     if slope == "unknown":
         label = "UNKNOWN"

@@ -866,6 +866,9 @@ def trade_desk(request: Request, symbol: str = "", brief_error: str = "",
         # desk is where the market is watched; /chart is where one
         # position is inspected.
         "mgmt": _desk_mgmt(db, symbol),
+        # v4.60 — the budget card beside the brief, so a BUDGET_STOPPED
+        # narrative comes with the reset button instead of a grep.
+        "ai_budget": _desk_ai_budget(db),
         # v4.38 — EMA200 + MTF trend, measurement only (trend-ctx-v1).
         "trend": _desk_trend(db, symbol),
         # v4.39 — Row 2: weekly/monthly outlook + scenario map, with
@@ -892,6 +895,19 @@ def _desk_outlook(db: Session, symbol: str) -> dict:
         log.exception("outlook board failed for %s", symbol)
         return {"rule": RULE,
                 "fault": f"could not read the outlook board: "
+                         f"{type(exc).__name__}: {str(exc)[:140]}"}
+
+
+def _desk_ai_budget(db: Session) -> dict:
+    """AI budget state for the desk (v4.60). FAULT-not-raise."""
+    try:
+        from app.services.ai_ledger import budget_state
+
+        return budget_state(db)
+    except Exception as exc:                     # noqa: BLE001
+        log.exception("ai budget state failed")
+        return {"over": False,
+                "fault": f"could not read the AI budget: "
                          f"{type(exc).__name__}: {str(exc)[:140]}"}
 
 
@@ -1103,3 +1119,20 @@ def desk_brief_refresh(symbol: str = Form(""), db: Session = Depends(get_db),
 def _brief_kind() -> str:
     return {"ASIA": "DAILY", "LONDON": "LONDON",
             "NEW YORK": "NEWYORK"}.get(current_session(utcnow()), "DAILY")
+
+
+@router.post("/desk/ai-budget-reset")
+def desk_ai_budget_reset(symbol: str = Form(""), db: Session = Depends(get_db),
+                         user: User = Depends(current_user)):
+    """v4.60 — explicit human reset of the AI budget ACCOUNTING WINDOW.
+    The cap does not change, no history is deleted: a BUDGET_RESET row
+    is appended to the ledger with its actor, and spend counting
+    restarts from it. Touches nothing but the AI narrative lane — the
+    deterministic pipeline never depended on the budget."""
+    from fastapi.responses import RedirectResponse
+
+    from app.services.ai_ledger import reset_budget
+
+    reset_budget(db, actor=f"user #{user.id}")
+    return RedirectResponse(f"/desk?symbol={(symbol or '').upper()}",
+                            status_code=303)

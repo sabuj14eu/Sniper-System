@@ -65,10 +65,39 @@ def _record(lane: str, symbol: str, model: str, prompt_version: str,
         db.close()
 
 
-def spend_since(db: Session, days: int = WINDOW_DAYS) -> dict:
-    """What THIS platform has spent, by lane. Counts successful calls only
-    — a refused or failed call costs nothing."""
+def _window_start(db: Session, days: int):
+    """v4.60 — the accounting window opens at (now − days) OR at the
+    newest BUDGET_RESET marker, whichever is later. A reset is an
+    explicit, audited human decision recorded as its own ledger row —
+    the history is never deleted, the window just stops counting it."""
     since = utcnow() - timedelta(days=days)
+    last_reset = (db.query(func.max(AICall.created_at))
+                  .filter(AICall.status == "BUDGET_RESET").scalar())
+    if last_reset is not None:
+        from app.services.market_time import aware
+        if aware(last_reset) > since:
+            since = aware(last_reset)
+    return since
+
+
+def reset_budget(db: Session, actor: str) -> dict:
+    """Explicit human reset of the budget ACCOUNTING WINDOW (v4.60,
+    Shyam's ask: 'if AI cap limit then I can reset'). The cap itself
+    does not change and no history is deleted — a BUDGET_RESET row is
+    appended with its actor, and spend counting restarts from it. Iron
+    Rule 3: an explicit decision, written down with who made it."""
+    db.add(AICall(lane="budget", status="BUDGET_RESET",
+                  error=f"budget window reset by {actor}"[:300]))
+    db.commit()
+    return budget_state(db)
+
+
+def spend_since(db: Session, days: int = WINDOW_DAYS) -> dict:
+    """What THIS platform has spent, by lane, since the accounting
+    window opened (7 days back, or the newest human BUDGET_RESET).
+    Counts successful calls only — a refused or failed call costs
+    nothing."""
+    since = _window_start(db, days)
     rows = (db.query(AICall.lane, func.count(AICall.id),
                      func.coalesce(func.sum(AICall.tokens_in), 0),
                      func.coalesce(func.sum(AICall.tokens_out), 0),
@@ -89,11 +118,12 @@ def budget_state(db: Session) -> dict:
     s = get_settings()
     spent = spend_since(db)
     cap = s.ai_weekly_budget_usd or 0.0
+    since = _window_start(db, WINDOW_DAYS)
     blocked = (db.query(func.count(AICall.id))
-               .filter(AICall.created_at >= utcnow() - timedelta(days=WINDOW_DAYS),
+               .filter(AICall.created_at >= since,
                        AICall.status == "BUDGET_STOPPED").scalar() or 0)
     failed = (db.query(func.count(AICall.id))
-              .filter(AICall.created_at >= utcnow() - timedelta(days=WINDOW_DAYS),
+              .filter(AICall.created_at >= since,
                       AICall.status == "ERROR").scalar() or 0)
     return {**spent, "cap": cap, "capped": bool(cap),
             "remaining": round(cap - spent["usd"], 4) if cap else None,

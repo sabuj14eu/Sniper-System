@@ -555,6 +555,21 @@
       <button class="text-xs bg-slate-800 hover:bg-slate-700 text-white rounded px-2 py-1">Generate / refresh</button>
     </form>
   </div>
+  {# v4.60 — the budget reset lives WHERE the refusal shows. Resets the
+     ACCOUNTING WINDOW only: the cap stays, history stays, and the reset
+     itself is a ledger row with its actor. Narrative lane only — no
+     trading feature ever depended on this budget. #}
+  {% if ai_budget.get('over') %}
+  <form method="post" action="/desk/ai-budget-reset" class="flex flex-wrap items-center gap-2 mb-2">
+    <input type="hidden" name="symbol" value="{{ v.symbol }}">
+    <button class="text-xs bg-amber-800 hover:bg-amber-700 text-white rounded px-2 py-1 font-semibold">🔄 Reset AI budget window</button>
+    <span class="text-[10px] text-slate-500">AI narrative paused: spent ${{ ai_budget.get('usd') }} of the
+      ${{ ai_budget.get('cap') }} weekly cap ({{ ai_budget.get('blocked_calls', 0) }} call(s) refused).
+      Resetting restarts the accounting window — the cap itself stays and the reset is written to the ledger with your user id.</span>
+  </form>
+  {% elif ai_budget.get('fault') %}
+  <div class="text-[10px] text-rose-400/80 mb-2">AI budget FAULT — {{ ai_budget.get('fault') }}</div>
+  {% endif %}
   {% if brief_error %}
   <div class="text-xs text-rose-300 bg-rose-500/10 border border-rose-600/40 rounded px-2 py-1 mb-2">
     ✗ Generation FAILED — nothing was written and no API call was billed for the brief:
