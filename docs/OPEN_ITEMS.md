@@ -181,6 +181,16 @@ own filled trades. See CLAUDE.md "EVIDENCE AUTHORITY".
   like `entry_dist_atr` — evidence only, no gate, no Pine change, no
   council change; n>=20 per cell with the with-trend split before any
   of them is even a finding.
+- ⬜ **17 DXY distance rows do not reproduce (self-check, 2026-08-22).**
+  The platform-wide arithmetic check flags 17 rows (DXY family) whose
+  stored entry_dist_atr disagrees with |entry − reference| / ATR beyond
+  ±0.05. They are COUNTED in every table, never repaired (the law).
+  Root cause likely sits in the DXY feed history (young feed, front-
+  contract resolver, or pre-provenance rows) — needs the bot session,
+  which owns the bridge/reporter, to compare the rows' stored
+  provenance against the feed. The /desk self-check panel prints the
+  rows; DXY is macro context, not traded, so no expectancy that could
+  move a rule is contaminated by them.
 - ⬜ **Item 11: macro transmission read model — PLATFORM, next organ.**
   Event → T+1D/5D/20D legs (DXY, US10Y, asset) computed from stored
   1d candles over the recorded `event_reactions`, each leg KNOWN or
