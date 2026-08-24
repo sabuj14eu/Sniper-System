@@ -149,7 +149,11 @@ def scorecard(db: Session, symbol: str) -> dict:
             .order_by(Outlook.valid_until.desc(), Outlook.id.desc())
             .limit(_SCORE_LIMIT).all())
     graded = []
+    mismatched = 0
     for row in rows:
+        if row.symbol != symbol:                 # v4.59 — same assertion
+            mismatched += 1
+            continue
         start, end = aware(row.created_at), aware(row.valid_until)
         window_days = max(1, int((end - start).total_seconds() // 86400))
         candles = (db.query(Candle)
@@ -171,11 +175,21 @@ def scorecard(db: Session, symbol: str) -> dict:
         })
     return {
         "rule": SCORE_RULE, "symbol": symbol, "n": len(graded),
-        "graded": graded,
+        "graded": graded, "identity_mismatches": mismatched,
         "note": ("" if graded else
                  "no expired outlooks to grade yet — the record accrues "
                  "as envelopes lapse"),
     }
+
+
+def _latest(db: Session, symbol: str, horizon: str) -> Outlook | None:
+    """The ONE lookup the board uses — scoped by BOTH symbol and horizon,
+    no fallback to 'latest available', no cache. Kept as its own function
+    so the identity assertion below has a single throat to test."""
+    return (db.query(Outlook)
+            .filter(Outlook.symbol == symbol, Outlook.horizon == horizon)
+            .order_by(Outlook.created_at.desc(), Outlook.id.desc())
+            .first())
 
 
 def board(db: Session, symbol: str) -> dict:
@@ -186,9 +200,20 @@ def board(db: Session, symbol: str) -> dict:
     price, price_note = last_closed_price(db, symbol)
     out = {"rule": RULE, "symbol": symbol}
     for horizon in HORIZONS:
-        row = (db.query(Outlook)
-               .filter(Outlook.symbol == symbol, Outlook.horizon == horizon)
-               .order_by(Outlook.created_at.desc(), Outlook.id.desc())
-               .first())
+        row = _latest(db, symbol, horizon)
+        # v4.59 — IDENTITY ASSERTION, fail closed. The query is
+        # symbol-scoped, so a mismatch should be impossible — which is
+        # exactly why it is asserted: the day an alias, a cache or a
+        # refactor breaks that, the page must show the refusal, never
+        # another asset's outlook. DXY is a context input, never a
+        # fallback.
+        if row is not None and row.symbol != symbol:
+            out[horizon] = {
+                "present": False, "horizon": horizon, "state": "MISMATCH",
+                "note": (f"OUTLOOK IDENTITY MISMATCH — asked for {symbol}, "
+                         f"storage returned {row.symbol} (outlook id "
+                         f"{row.id}); refusing to display another asset's "
+                         f"outlook")}
+            continue
         out[horizon] = _render(row, horizon, price, price_note, now)
     return out

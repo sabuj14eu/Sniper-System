@@ -1,5 +1,33 @@
 # Changelog
 
+## 4.59 — outlook identity: canonicalized at the door, asserted at render
+
+The weekly-identity path traced end to end after the "other pages show
+DXY content" report. Findings and fixes (v7 trading path untouched):
+
+- **Lookup verified correct**: `outlook._latest` is scoped by BOTH
+  symbol and horizon; no fallback to "latest available", no cache, and
+  DXY is never a fallback. `post_outlook.py` sends `--symbol` verbatim.
+- **Real gap fixed — the outlook ingest was the ONLY ingest that did
+  not canonicalize symbols** (bias/candles/signals all do). An alias
+  (XAUUSD vs GOLD) would have split one asset into two identities:
+  stored under one name, queried under another, page reads ABSENT while
+  the row exists. Now canonicalized at the door.
+- **Identity assertion, fail closed**: board and scorecard now assert
+  `requested_symbol == returned_outlook.symbol`; on violation the card
+  renders 🚨 OUTLOOK IDENTITY MISMATCH (with the offending row id) and
+  the other asset's content never leaks to the page.
+- **The "DXY-derived content" on non-DXY pages is the counted-context
+  line** (macro legs DXY/US10Y beside every outlook card, by design) —
+  now labelled "CONTEXT INPUTS … never the outlook itself".
+- **Distance self-check labelled PLATFORM-WIDE**: the 17 non-reproducing
+  rows are one global integrity check rendered on every asset page —
+  the symbol column says whose each row is; they were never the
+  selected asset's rows on every page.
+- `scripts/outlook_audit.py`: per-symbol dump of stored outlook_id /
+  symbol / type / timestamps plus exactly which row each desk page
+  uses, with the identity assertion applied.
+
 ## 4.58 — v7 decisions & outcomes by source
 
 New /v7 card "🧬 Decisions & outcomes by source": every v7 signal

@@ -788,7 +788,12 @@ async def brain_outlook(request: Request, db: Session = Depends(get_db),
             f"agreeing, macro legs known/unknown) and shows the inputs — "
             f"send levels and readings, not certainty."))
 
-    symbol = str(payload.get("symbol") or "").upper().strip()
+    # v4.59 — canonicalize like every other ingest (bias, candles,
+    # signals already do). Without this, XAUUSD and GOLD would be two
+    # outlook identities: the poster's alias stores under one name, the
+    # desk queries another, and the page reads ABSENT while the row
+    # exists. One symbol, one identity, at the door.
+    symbol = canonical_symbol(str(payload.get("symbol") or ""))
     horizon = str(payload.get("horizon") or "").lower().strip()
     thesis = str(payload.get("thesis") or "").strip()
     source = str(payload.get("source") or "").strip()

@@ -216,6 +216,10 @@
     </div>
     {% if outlook.get('fault') %}
     <div class="text-[11px] text-rose-400">FAULT — {{ outlook.get('fault') }}</div>
+    {% elif o.get('state') == 'MISMATCH' %}
+    {# v4.59 — fail closed: never render another asset's outlook. #}
+    <div class="text-[11px] font-bold text-rose-300 bg-rose-950/60 border border-rose-800 rounded px-2 py-1">
+      🚨 {{ o.get('note') }}</div>
     {% elif not o.get('present') %}
     <div class="text-[11px] text-slate-500">{{ o.get('note', 'no outlook') }} —
       the bot box posts one to <span class="font-mono">/webhooks/brain/outlook</span>.</div>
@@ -259,7 +263,8 @@
       context (counted, not felt): {{ ctx_counts.get('tf_known', 0) }}/{{ ctx_counts.get('tf_total', 4) }} timeframes known{% if ctx_counts.get('tf_agree', 0) > 0 %},
       {{ ctx_counts.get('tf_agree') }} agree {{ ctx_counts.get('tf_agree_dir') }}{% endif %}
       · macro legs {{ ctx_counts.get('macro_known', 0) }}/{{ ctx_counts.get('macro_total', 2) }} known{% if ctx_counts.get('macro_known_legs') %}
-      ({{ ctx_counts.get('macro_known_legs') | join(', ') }}){% endif %}</div>
+      ({{ ctx_counts.get('macro_known_legs') | join(', ') }}){% endif %}
+      <span class="text-slate-600">— DXY/US10Y are CONTEXT INPUTS beside this asset's outlook, never the outlook itself</span></div>
     {% endif %}
   </div>
   {% endfor %}
@@ -734,9 +739,12 @@
 {% elif not consistency.get('ok') %}
 <div class="bg-rose-950/60 border border-rose-700 rounded-xl p-3 mb-4 text-sm">
   <b class="text-rose-300">🚨 {{ consistency.mismatches | length }} DISTANCE ROW(S) DO NOT REPRODUCE</b>
+  <span class="text-[10px] bg-slate-800 text-slate-300 rounded px-1.5 py-0.5 font-semibold align-middle">PLATFORM-WIDE CHECK</span>
   <span class="text-slate-400">— stored distance vs <span class="font-mono">{{ consistency.get('formula') }}</span>
     disagrees beyond ±{{ consistency.get('tolerance_atr') }} ATR. These rows are contradictory and the tables
-    below include them; nothing is silently repaired.</span>
+    below include them; nothing is silently repaired.
+    This check runs over EVERY symbol's rows, so the rows listed may belong to other assets than the one
+    selected — the symbol column says whose each row is.</span>
   <table class="data w-full text-xs mt-2">
     <tr><th>id</th><th>symbol</th><th>engine</th><th>stored</th><th>recomputed</th><th>entry</th><th>reference</th><th>ATR</th></tr>
     {% for m in consistency.mismatches[:20] %}
