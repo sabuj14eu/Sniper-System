@@ -442,3 +442,51 @@ def test_read_models_fault_instead_of_raising():
 
     out = distance_funnel(ExplodingDB())
     assert out.get("state") == "FAULT" and "boom" in out.get("error", "")
+
+
+def test_tolerance_knows_the_symbols_tick(client):
+    """v4.61 — the 17-DXY-row lesson. Stored prices are px-rounded; on a
+    symbol whose ATR is a few ticks (DXY: tick 0.01, ATR ~0.03), one
+    tick of rounding is ~0.3 ATR — six times the fixed ±0.05. A row
+    inside its symbol's one-tick bound is counted and named, never
+    listed as a contradiction; a row beyond even that bound still
+    fails loudly. The bot side proved the candle feed clean — the
+    CHECK's arithmetic was the bug, and this pins the fix."""
+    from app.database import SessionLocal
+    from app.models.trading import LaneObservation
+    from app.models.user import utcnow
+    from app.services.evidence_integrity import distance_consistency
+    from datetime import timedelta
+
+    db = SessionLocal()
+    try:
+        db.query(LaneObservation).filter_by(lookback=79).delete()
+        now = utcnow()
+        # the real row 14628's shape: stored 0.77 from unrounded prices,
+        # recomputed 0.62 from the rounded ones — inside one tick (0.31 ATR)
+        db.add(LaneObservation(
+            symbol="DXY", engine="scalp-v1", tf="15m", lookback=79,
+            bar_ts=now, created_at=now, decision="BUY",
+            entry=98.80, sl=98.7, tp1=99.0, last_close=98.78,
+            atr=0.03236, entry_dist_atr=0.77, outcome="PENDING"))
+        # a TRUE contradiction: stored 3.0 vs recomputed 0.62 on the
+        # same prices — far beyond any rounding bound
+        db.add(LaneObservation(
+            symbol="DXY", engine="scalp-v1", tf="15m", lookback=79,
+            bar_ts=now - timedelta(minutes=15), created_at=now,
+            decision="BUY", entry=98.80, sl=98.7, tp1=99.0,
+            last_close=98.78, atr=0.03236, entry_dist_atr=3.0,
+            outcome="PENDING"))
+        db.commit()
+        out = distance_consistency(db)
+    finally:
+        db.close()
+    ids = {m["id"] for m in out["mismatches"]}
+    dxy_rows = [m for m in out["mismatches"]
+                if m["symbol"] == "DXY" and m["stored"] == 3.0]
+    assert dxy_rows, "the true contradiction must still fail loudly"
+    assert not any(m["symbol"] == "DXY" and m["stored"] == 0.77
+                   for m in out["mismatches"]), \
+        "a within-one-tick row must not be listed as a contradiction"
+    assert out["within_rounding"] >= 1           # counted and named
+    assert "tick" in out["tolerance_note"]

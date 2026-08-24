@@ -279,7 +279,7 @@ def distance_consistency(db: Session, engine: str | None = None) -> dict:
     if engine:
         q = q.filter(LaneObservation.engine == engine)
     rows = q.all()
-    checked = unverifiable = 0
+    checked = unverifiable = within_rounding = 0
     mismatches = []
     for r in rows:
         expect = recompute_distance(r.entry, r.last_close, r.atr)
@@ -287,15 +287,37 @@ def distance_consistency(db: Session, engine: str | None = None) -> dict:
             unverifiable += 1        # counted, never hidden inside "ok"
             continue
         checked += 1
-        if abs(expect - r.entry_dist_atr) > DIST_TOLERANCE_ATR:
+        delta = abs(expect - r.entry_dist_atr)
+        # v4.61 — THE TOLERANCE MUST KNOW THE SYMBOL'S TICK. The stored
+        # entry and reference are px-rounded; the fixed ±0.05 ATR was
+        # blind to that, and on a symbol whose ATR is only a few ticks
+        # (DXY: tick 0.01, ATR ≈ 0.03) one tick of rounding is ~0.3 ATR
+        # — six times the tolerance. That flagged 17 DXY rows whose
+        # candle feed the bot side proved clean (single source, no
+        # twins): the CHECK's arithmetic was wrong, not the data. A row
+        # within one tick of stored-price rounding is counted separately
+        # and named, never listed as a contradiction; a row beyond even
+        # the rounding bound still fails loudly.
+        from app.services.precision import px_decimals
+        tick = 10.0 ** -px_decimals(r.symbol, r.entry)
+        row_tol = max(DIST_TOLERANCE_ATR, tick / r.atr if r.atr else 0)
+        if delta > row_tol:
             mismatches.append({
                 "id": r.id, "symbol": r.symbol, "engine": r.engine,
                 "tf": r.tf, "bar_ts": _aware(r.bar_ts).isoformat(),
                 "stored": r.entry_dist_atr, "recomputed": expect,
-                "entry": r.entry, "reference": r.last_close, "atr": r.atr})
+                "entry": r.entry, "reference": r.last_close, "atr": r.atr,
+                "tolerance_atr": round(row_tol, 3)})
+        elif delta > DIST_TOLERANCE_ATR:
+            within_rounding += 1
     return {"checked": checked, "unverifiable": unverifiable,
             "mismatches": mismatches, "ok": not mismatches,
+            "within_rounding": within_rounding,
             "tolerance_atr": DIST_TOLERANCE_ATR,
+            "tolerance_note": ("per-row tolerance is max(±0.05 ATR, one "
+                               "price tick ÷ ATR) — stored prices are "
+                               "px-rounded, and on a low-ATR symbol one "
+                               "tick of rounding exceeds 0.05 ATR"),
             "formula": "|entry − reference_price| / ATR(timeframe) = distance_ATR",
             "engine": engine or "all engines"}
 

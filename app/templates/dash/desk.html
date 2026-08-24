@@ -774,7 +774,9 @@
   ✓ <b class="text-emerald-400">EVIDENCE SELF-CHECK PASSED</b> — every stored distance reproduces from its own
   row: <span class="font-mono text-slate-400">{{ consistency.get('formula') }}</span>
   ({{ consistency.get('checked') }} rows checked, ±{{ consistency.get('tolerance_atr') }} ATR tolerance,
-  {{ consistency.get('unverifiable') }} rows lack a stored factor and are counted, not hidden).
+  {{ consistency.get('unverifiable') }} rows lack a stored factor and are counted, not hidden{% if consistency.get('within_rounding') %},
+  {{ consistency.get('within_rounding') }} row(s) beyond ±{{ consistency.get('tolerance_atr') }} but within their
+  symbol's one-tick price rounding — {{ consistency.get('tolerance_note') }}{% endif %}).
 </div>
 {% endif %}
 

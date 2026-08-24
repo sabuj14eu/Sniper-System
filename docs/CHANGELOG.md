@@ -1,5 +1,25 @@
 # Changelog
 
+## 4.61 — the 17 DXY rows: the check's arithmetic, not the data
+
+Closed jointly with the bot side. They proved the DXY candle feed clean
+(single source mt5:52834417, no parallel series, no twins); the number
+never came from candles — the "17 rows" are LANE_OBSERVATIONS flagged
+by `distance_consistency`, and the root cause was the check itself:
+stored entry/reference are px-rounded, and on a symbol whose ATR is a
+few ticks (DXY: tick 0.01, ATR ≈ 0.03) one tick of rounding is ~0.3
+ATR — six times the fixed ±0.05 tolerance. Every one of the 17 deltas
+(0.06–0.20 ATR) sits inside the one-tick bound.
+
+The tolerance is now precision-aware: max(±0.05 ATR, one price tick ÷
+ATR) per row. Rows inside the rounding bound are counted and named on
+the page ("beyond ±0.05 but within one-tick rounding"), never listed
+as contradictions; rows beyond even that still fail loudly, and a
+regression test pins both directions. Nothing in the data was
+repaired. Ledger: mirror-close marked DEPLOYED (bot side confirmed,
+verify on the next real close); DXY 1d feed watch added (newest daily
+Aug 20 — flag as stalled if not advanced by Tue 2026-08-25).
+
 ## 4.60 — market-clock staleness + AI budget window reset
 
 - **Weekend hours no longer age a closed market** (Shyam's catch:

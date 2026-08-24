@@ -85,12 +85,12 @@ touched). **ALL 12 SHIPPED as v4.52** — proof:
   is the SECOND population for the >3 ATR question; the platform's
   lane table stays a hypothesis generator, and nothing gates until
   both populations agree, with-trend cell rules intact.
-- ⏳ **Trade closes into the mirror** — root cause found bot-side: the
-  deployed bot.py never called `mirror_v7_close` (patch committed as
-  v7 `64d17f9`, anchor-safe splice; **awaiting Shyam running the
-  patch_mirror_close paste on the box**). Until then /chart retires
-  levels only via the 12h TTL; the v4.54 30s re-poll and the TTL stay
-  as backstops afterwards too.
+- ✅ **Trade closes into the mirror — DEPLOYED** (bot side confirmed
+  2026-08-24: bot.py calls `mirror_v7_close`, service restarted
+  `active`). Closes now reach the platform in real time; the 12h TTL
+  and the 30s re-poll are backstops again, not the mechanism.
+  VERIFY: watch the next real close drop its levels off /chart within
+  a minute, not at the TTL.
 - ⏳ **Outlook posts** — bot box built `post_outlook.py` (verified on
   their branch: posts to `/webhooks/brain/outlook` with symbol,
   horizon, thesis, source, scenarios when:level:reading, valid_hours —
@@ -181,16 +181,23 @@ own filled trades. See CLAUDE.md "EVIDENCE AUTHORITY".
   like `entry_dist_atr` — evidence only, no gate, no Pine change, no
   council change; n>=20 per cell with the with-trend split before any
   of them is even a finding.
-- ⬜ **17 DXY distance rows do not reproduce (self-check, 2026-08-22).**
-  The platform-wide arithmetic check flags 17 rows (DXY family) whose
-  stored entry_dist_atr disagrees with |entry − reference| / ATR beyond
-  ±0.05. They are COUNTED in every table, never repaired (the law).
-  Root cause likely sits in the DXY feed history (young feed, front-
-  contract resolver, or pre-provenance rows) — needs the bot session,
-  which owns the bridge/reporter, to compare the rows' stored
-  provenance against the feed. The /desk self-check panel prints the
-  rows; DXY is macro context, not traded, so no expectancy that could
-  move a rule is contaminated by them.
+- ✅ **17 DXY distance rows — RESOLVED (2026-08-24, both sides).**
+  Bot side proved the candle feed clean (single source mt5:52834417,
+  no parallel series, no twins). Platform side identified the query:
+  `evidence_integrity.distance_consistency` over LANE_OBSERVATIONS
+  (not candles — the ids were lane row ids), and the root cause was
+  the CHECK's arithmetic, not the data: stored entry/reference are
+  px-rounded, and on DXY one tick (0.01) is ~0.3 of its ATR (~0.03) —
+  six times the fixed ±0.05 tolerance. All 17 deltas (0.06–0.20 ATR)
+  sit inside the one-tick rounding bound. v4.61 makes the tolerance
+  precision-aware: max(±0.05 ATR, one tick ÷ ATR) per row; rows inside
+  the rounding bound are counted and named, never listed as
+  contradictions; rows beyond it still fail loudly. Nothing repaired.
+- ⬜ **DXY 1d feed watch (bot side finding, 2026-08-24):** newest DXY
+  daily bar is 2026-08-20 while finer tfs are current. Likely just the
+  reporter restart week; tonight's close should print it. **If the DXY
+  1d series has not advanced past Aug 20 by Tuesday 2026-08-25, flag
+  it to the bot session as a stalled series.**
 - ⬜ **Item 11: macro transmission read model — PLATFORM, next organ.**
   Event → T+1D/5D/20D legs (DXY, US10Y, asset) computed from stored
   1d candles over the recorded `event_reactions`, each leg KNOWN or
