@@ -158,6 +158,60 @@ def chart_levels(symbol: str = Query(...), db: Session = Depends(get_db),
     return JSONResponse(_levels(db, (symbol or "").strip().upper()))
 
 
+def _bot_state(db: Session, sym: str) -> dict:
+    """🤖 LIVE BOT STATE for the chart (v4.63). Not a new engine: this is
+    the desk's own intraday candidate (auto-v1 — the /three-lane recorded
+    one), recomputed from closed bars on every render, exactly as /desk
+    shows it. Three separate fields, never blended, because BUY the bias,
+    BUY the setup and BUY the action are three different claims:
+      BIAS   — the validated market bias (context, not permission);
+      SETUP  — NO SETUP / WAIT (with reasons) / CONFIRMED (PAPER);
+      ACTION — WAIT / WAIT FOR ENTRY / DECISION BLOCKED — DATA FRESHNESS.
+    PAPER is law here: the 🟦 production plan stays the ONLY executable
+    levels; this panel is the research engine thinking out loud, and the
+    timeline is its recorded per-bar verdicts (lane observations), not a
+    story. Pine/brain signals are optional context beside it — their
+    absence never makes the bot look dead. FAULT-not-raise."""
+    from app.models.trading import LaneObservation
+
+    try:
+        from app.services.desk import desk_view
+
+        v = desk_view(db, sym)
+    except Exception as exc:                     # noqa: BLE001
+        return {"fault": f"could not compute the bot state: "
+                         f"{type(exc).__name__}: {str(exc)[:140]}"}
+    lane = next((l for l in v.get("lanes", [])
+                 if "Intraday" in (l.get("label") or "")), None) or {}
+    c = lane.get("c") or {}
+    confirmed = c.get("decision") in ("BUY", "SELL") and c.get("entry")
+    if confirmed:
+        setup = f"{c['decision']} CONFIRMED (PAPER)"
+    elif c.get("reasons"):
+        setup = "WAIT — " + " · ".join(str(r) for r in c["reasons"])[:80]
+    else:
+        setup = "NO SETUP"
+    blocked = (v.get("drift") or {}).get("state") == "MOVED"
+    action = ("DECISION BLOCKED — DATA FRESHNESS" if blocked else
+              "WAIT FOR ENTRY (limit — you place it, never this page)"
+              if confirmed else "WAIT")
+    timeline = [{"t": aware(o.bar_ts).strftime("%H:%M"),
+                 "d": o.decision or "WAIT"}
+                for o in (db.query(LaneObservation)
+                          .filter_by(symbol=sym, engine="auto-v1")
+                          .order_by(LaneObservation.bar_ts.desc())
+                          .limit(8).all())]
+    return {"bias": v.get("bias") or "UNKNOWN",
+            "structure": c.get("structure") or "UNKNOWN",
+            "news": v.get("news") or "UNKNOWN",
+            "freshness": v.get("freshness") or {},
+            "drift": v.get("drift") or {},
+            "candidate": c if confirmed else {},
+            "validity": lane.get("validity") or {},
+            "setup": setup, "action": action, "blocked": blocked,
+            "as_of": utcnow(), "timeline": timeline}
+
+
 @router.get("/chart")
 def chart_page(request: Request, symbol: str = "GOLD", tf: str = "15",
                db: Session = Depends(get_db),
@@ -206,6 +260,10 @@ def chart_page(request: Request, symbol: str = "GOLD", tf: str = "15",
         "symbols": tracked_symbols(db),
         "configured": bool(creds["url"]), "levels": _levels(db, sym),
         "ladder": ladder,
+        # v4.63 — the LIVE bot state (desk intraday candidate) beside
+        # the historical signal, so the chart reads as what the bot
+        # thinks NOW, never as a signal museum.
+        "bot": _bot_state(db, sym),
         "decimals": px_decimals(sym),
         # v4.29 — the management panel + NY column, built to the bot box
         # envelope spec. Actions come only from mgmt._envelope, which

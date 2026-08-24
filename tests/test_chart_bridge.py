@@ -1020,3 +1020,28 @@ def test_the_chart_draws_the_structural_ladder(user_client, client):
     # a symbol with no candles names the absence instead of guessing
     page2 = user_client.get("/chart?symbol=CHNOLAD").text
     assert "no structural ladder" in page2
+
+
+def test_the_chart_carries_a_live_bot_state(user_client, client):
+    """v4.63 — a signal is an event; a bot state is a continuously
+    changing interpretation. The chart renders the desk's intraday
+    candidate as the LIVE state (BIAS / SETUP / ACTION separated,
+    PAPER-labelled), a per-bar verdict timeline from the lane
+    observations, and Pine/brain as optional context whose absence
+    never makes the bot look dead."""
+    import time
+    H3 = {"X-Brain-Secret": "test-brain-secret"}
+    end = int(time.time())
+    rows = [{"ts": end - (61 - i) * 900, "o": 100 + i * 0.1,
+             "h": 101 + i * 0.1, "l": 99 + i * 0.1,
+             "c": 100 + i * 0.1, "v": 5} for i in range(60)]
+    assert client.post("/webhooks/brain/candles", headers=H3,
+                       json={"symbol": "CHBOT", "tf": "15m",
+                             "candles": rows}).status_code == 200
+    page = user_client.get("/chart?symbol=CHBOT").text
+    assert "BOT STATE — LIVE" in page
+    assert "PAPER — research, never executable" in page
+    assert "BIAS" in page and "SETUP" in page and "ACTION" in page
+    assert "var BOTL = " in page                  # live levels reach the canvas
+    assert "state timeline" in page
+    assert "no active signal · the bot state stands on its own" in page

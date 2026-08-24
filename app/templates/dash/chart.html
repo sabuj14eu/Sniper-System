@@ -51,6 +51,92 @@
   <div id="ch-err" class="hidden mt-2 text-xs font-mono text-rose-300 bg-slate-950 border border-slate-800 rounded-lg px-3 py-2"></div>
 </div>
 
+{# ══ 🤖 LIVE BOT STATE (v4.63) — what the bot thinks NOW. This is the
+   desk's own intraday candidate recomputed every render (and every 5m
+   auto-refresh), NOT the last signal: a signal is an event, a bot state
+   is a continuously changing interpretation. BIAS / SETUP / ACTION are
+   three separate fields because "BUY" alone cannot say which one it
+   means. PAPER stays law: the production plan is the only executable
+   levels. Pine/brain absence never makes the bot look dead. ══ #}
+<div class="mt-3 bg-slate-900 border border-teal-700/40 rounded-xl p-4">
+  <div class="flex flex-wrap items-center gap-2 mb-2">
+    <h3 class="font-semibold text-white">🤖 BOT STATE — LIVE</h3>
+    <span class="text-[10px] bg-sky-900/60 text-sky-300 rounded px-2 py-0.5">PAPER — research, never executable</span>
+    <span class="text-[10px] text-slate-500 font-mono">recomputed {{ bot.get('as_of').strftime('%H:%M:%S') if bot.get('as_of') else '?' }} UTC · auto-v1 · closed bars only</span>
+  </div>
+  {% if bot.get('fault') %}
+  <div class="text-[11px] text-rose-400">FAULT — {{ bot.get('fault') }}</div>
+  {% else %}
+  <div class="grid md:grid-cols-3 gap-3">
+    <div>
+      <table class="data w-full text-xs">
+        <tr><td class="text-slate-500">BIAS</td><td class="font-semibold {{ 'text-emerald-400' if 'bull' in (bot.get('bias')|lower) else 'text-rose-400' if 'bear' in (bot.get('bias')|lower) else 'text-slate-400' }}">{{ bot.get('bias') }}</td></tr>
+        <tr><td class="text-slate-500">STRUCTURE</td><td class="text-slate-300 font-mono">{{ bot.get('structure') }}</td></tr>
+        <tr><td class="text-slate-500">SETUP</td><td class="{{ 'text-emerald-400 font-semibold' if 'CONFIRMED' in bot.get('setup', '') else 'text-slate-400' }}">{{ bot.get('setup') }}</td></tr>
+        <tr><td class="text-slate-500">ACTION</td><td class="font-semibold {{ 'text-rose-300' if bot.get('blocked') else 'text-amber-300' }}">{{ bot.get('action') }}</td></tr>
+        <tr><td class="text-slate-500">NEWS</td><td class="text-slate-400">{{ bot.get('news') }}</td></tr>
+        <tr><td class="text-slate-500">FRESHNESS</td><td class="text-[10px] font-mono">
+          {% for k, s in bot.get('freshness', {}).items() %}<span class="{{ 'text-emerald-400' if s == 'LIVE' else 'text-amber-400' }}">{{ k }} {{ s }}</span>{{ ' · ' if not loop.last }}{% endfor %}</td></tr>
+      </table>
+      {# Pine/brain beside the bot — optional context, never a prerequisite #}
+      <div class="text-[11px] mt-2 border-t border-slate-800 pt-1">
+        <span class="text-slate-500">SIGNAL (Pine/brain):</span>
+        {% if levels.has and not levels.stale %}
+        <span class="font-semibold text-slate-300">{{ levels.direction }}</span>
+        {% if bot.get('candidate', {}).get('decision') == levels.direction %}
+        <span class="text-emerald-400 font-semibold">🟢 CONFLUENCE</span>
+        {% elif bot.get('candidate', {}).get('decision') in ('BUY', 'SELL') %}
+        <span class="text-amber-400 font-semibold">⚠ CONFLICT — two engines, two views; neither overrides the other</span>
+        {% endif %}
+        {% else %}<span class="text-slate-500">— no active signal · the bot state stands on its own</span>{% endif %}</div>
+    </div>
+    <div>
+      {% set bc = bot.get('candidate', {}) %}
+      {% if bc.get('entry') %}
+      <div class="text-base font-bold {{ 'text-emerald-400' if bc.decision == 'BUY' else 'text-rose-400' }}">{{ bc.get('order_type') or bc.decision }} <span class="text-[10px] text-sky-400 align-middle">PAPER</span></div>
+      <table class="data w-full text-xs mt-1">
+        <tr><td class="text-slate-500">Entry</td><td class="font-mono text-white text-right">{{ bc.entry | px(symbol) }}</td></tr>
+        <tr><td class="text-slate-500">SL</td><td class="font-mono text-rose-400 text-right">{{ bc.sl | px(symbol) }}</td></tr>
+        <tr><td class="text-slate-500">TP1</td><td class="font-mono text-emerald-400 text-right">{{ bc.tp1 | px(symbol) }}</td></tr>
+        {% if bc.get('tp2') %}<tr><td class="text-slate-500">TP2</td><td class="font-mono text-emerald-500 text-right">{{ bc.tp2 | px(symbol) }}</td></tr>{% endif %}
+        {% if bc.get('rr1') %}<tr><td class="text-slate-500">R:R</td><td class="text-right">1:{{ bc.rr1 }}</td></tr>{% endif %}
+      </table>
+      <div class="text-[10px] text-slate-600 mt-1">solid teal lines on the chart — entry at the structural level,
+        TP at the opposite structural level, SL 1 ATR beyond (the lanes' disclosed rule)</div>
+      {% else %}
+      <div class="text-sm text-slate-500 mt-1">⚪ no current bot levels — a WAIT with its reason beats an old
+        BUY wearing today's date. Levels are never manufactured to fill this box.</div>
+      {% endif %}
+      {# WHY — deterministic factors, never invented thought #}
+      {% set val = bot.get('validity', {}) %}
+      {% if val.get('checks') %}
+      <div class="text-[10px] uppercase tracking-wider text-slate-500 mt-2">why</div>
+      {% for chk in val.checks[:6] %}
+      <div class="text-[11px]"><span class="{{ 'text-emerald-500' if chk.ok else 'text-rose-400' if chk.ok is false else 'text-slate-500' }}">{{ '✓' if chk.ok else '✗' if chk.ok is false else '•' }}</span>
+        <span class="text-slate-400">{{ chk.label }}:</span> <span class="text-slate-500">{{ chk.detail }}</span></div>
+      {% endfor %}
+      {% endif %}
+    </div>
+    <div>
+      <div class="text-[10px] uppercase tracking-wider text-slate-500 mb-1">state timeline — recorded per closed 15m bar</div>
+      {% if bot.get('timeline') %}
+      <table class="data w-full text-xs">
+        {% for t in bot.timeline %}
+        <tr><td class="font-mono text-slate-500">{{ t.t }}</td>
+          <td class="font-semibold {{ 'text-emerald-400' if t.d == 'BUY' else 'text-rose-400' if t.d == 'SELL' else 'text-slate-500' }}">{{ t.d }}</td></tr>
+        {% endfor %}
+      </table>
+      <div class="text-[10px] text-slate-600 mt-1">these are the lane observations — the same rows the evidence
+        pages score; the timeline IS the journal, not a story about it</div>
+      {% else %}
+      <div class="text-[11px] text-slate-500">no recorded verdicts yet for this symbol — the timeline accrues
+        as the collector sweeps closed bars</div>
+      {% endif %}
+    </div>
+  </div>
+  {% endif %}
+</div>
+
 {# ---- The levels, in words as well as lines. A line with no provenance
    is indistinguishable from an opinion. ---- #}
 <div class="mt-3 grid md:grid-cols-3 gap-3">
@@ -223,6 +309,17 @@
   // v4.62 — the desk's structural level ladder (one level engine, one
   // truth). Thin dotted context lines: never a plan, never a forecast.
   var LADDER = {{ ladder|tojson }};
+  // v4.63 — the LIVE bot candidate's levels (PAPER). These belong to
+  // the CURRENT state and move with it; the old signal's lines are
+  // history and draw heavily dimmed underneath.
+  {% set bc = bot.get('candidate', {}) if not bot.get('fault') else {} %}
+  var BOTL = {{ ([
+      {'value': bc.entry, 'label': 'B·Entry', 'kind': 'entry'},
+      {'value': bc.sl, 'label': 'B·SL', 'kind': 'sl'},
+      {'value': bc.tp1, 'label': 'B·TP1', 'kind': 'tp'},
+      {'value': bc.tp2, 'label': 'B·TP2', 'kind': 'tp'},
+    ] | selectattr('value') | list if bc.get('entry') else []) | tojson }};
+  var BOTC = {entry: '#2dd4bf', sl: '#fb923c', tp: '#4ade80'};
   var STALE = {{ (levels.stale or false)|tojson }};
   // An expired plan's levels are drawn GREY, never in their live colours:
   // the eye reads colour before it reads text, and a red SL line says
@@ -275,6 +372,11 @@
       } else { off.push(l); }
     });
     LADDER.forEach(function (l) {
+      if (Math.abs(l.value - mid) <= limit) {
+        lo = Math.min(lo, l.value); hi = Math.max(hi, l.value);
+      }
+    });
+    BOTL.forEach(function (l) {
       if (Math.abs(l.value - mid) <= limit) {
         lo = Math.min(lo, l.value); hi = Math.max(hi, l.value);
       }
@@ -351,11 +453,20 @@
     });
     ctx.font = '11px ui-monospace, monospace';
 
+    // v4.63 — an expired signal is HISTORY: heavily dimmed, drawn under
+    // everything, so it can never dominate a live chart again.
+    if (STALE) ctx.globalAlpha = 0.35;
     LINES.forEach(function (l) {
       if (off.indexOf(l) !== -1) return;
       hline(l.value, COLORS[l.kind],
-            l.label + (STALE ? '*' : '') + ' ' + fmt(l.value),
+            l.label + (STALE ? ' HIST' : '') + ' ' + fmt(l.value),
             STALE || l.kind === 'tp');
+    });
+    ctx.globalAlpha = 1;
+    // the LIVE bot candidate (PAPER) — solid, bright, the current state
+    BOTL.forEach(function (l) {
+      if (Math.abs(l.value - mid) > limit) return;
+      hline(l.value, BOTC[l.kind], l.label + ' ' + fmt(l.value), false);
     });
     // current price last, so it is never hidden under a level
     if (lastBar) hline(lastBar.c, '#94a3b8', fmt(lastBar.c), false);

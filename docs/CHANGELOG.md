@@ -1,5 +1,34 @@
 # Changelog
 
+## 4.63 — 🤖 LIVE BOT STATE on /chart: a state, not a signal museum
+
+Shyam's UX order: "a signal is an event; a live bot state is a
+continuously changing market interpretation — build the chart around
+the second one." Built WITHOUT a new engine: the state IS the desk's
+intraday candidate (auto-v1), recomputed from closed bars on every
+render and every 5-minute refresh.
+
+- **BOT STATE panel** on /chart: BIAS / STRUCTURE / SETUP / ACTION as
+  SEPARATE fields ("BUY" alone cannot say which claim it makes), the
+  candidate's entry/SL/TP1/TP2 when confirmed, the deterministic WHY
+  checks (never invented thought), per-lane freshness, and the drift
+  block state as the ACTION when the reference moved.
+- **State timeline**: the last 8 recorded lane observations per closed
+  15m bar — the timeline IS the journal the evidence pages score, not
+  a story about it.
+- **Live levels on the canvas**: the current candidate draws solid
+  (teal/orange/green, B·-prefixed) and moves when the state moves; an
+  EXPIRED signal draws at 35% opacity labelled HIST — history can
+  never dominate the live chart again.
+- **Pine/brain optional**: shown beside the bot with 🟢 CONFLUENCE / ⚠
+  CONFLICT when both exist; "no active signal — the bot state stands
+  on its own" when not. Pine absence never makes the bot look dead.
+- PAPER stays law: the panel is labelled "research, never executable";
+  the 🟦 production plan remains the only executable levels, and no
+  trading rule changed — the lanes' disclosed rule (entry at the
+  structural level, TP at the opposite structural level, SL 1 ATR
+  beyond) is unchanged.
+
 ## 4.62 — the structural ladder rides the chart
 
 Shyam's Aug-25 hand-drawn chart had today's levels while /chart showed
