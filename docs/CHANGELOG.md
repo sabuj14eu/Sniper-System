@@ -1,5 +1,32 @@
 # Changelog
 
+## 4.70 — "if dead then how live candle work?"
+
+Shyam read a radar row saying **bias STALE 4d** next to **LIVE HH/HL**
+and asked the obvious question. Both were true — they are two
+independent sources — but the row never said so: the explanation lived
+in a column tooltip, and a reason nobody hovers is a reason nobody
+reads.
+
+- The radar and watchlist now carry the two-source explanation ON the
+  page: BRAIN BIAS is the v18 council's pushed opinion (INVALID past 24
+  market-clock hours, shown STALE with its age, Zone goes STALE with
+  it); LIVE MARKET is structure this platform computes from its OWN
+  stored closed candles. "The brain stopped speaking about that symbol,
+  the market did not." Neither number is repaired to agree.
+- Each cell also names its own source inline: *brain silent 4d —
+  candles unaffected* / *our candles*.
+- **The radar chip is now a CELL, not an entry verdict.** It was
+  rendering ALLOW/BLOCK — but those answer "should I take THIS setup",
+  and a radar row has no setup: SILVER showed a green ALLOW while
+  already holding an open position, the same contradiction v4.67
+  removed from /chart. The column now reads POSITIVE / NEGATIVE /
+  UNKNOWN with its EV and n — a measurement, honest on its own.
+
+Bot-side note recorded: the brain's bias push covers most symbols but
+SILVER (4d) and US100 (6d) have gone silent while their candles stay
+live — a coverage gap, not a platform fault.
+
 ## 4.69 — born live, or replayed? (provenance before verdicts)
 
 Shyam's two screenshots, 23 minutes apart, showed **+5,954 lane

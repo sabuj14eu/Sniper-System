@@ -165,8 +165,7 @@ def radar_rows(db: Session, symbols: list[str], user_id: int | None = None) -> l
     # Explains, gates nothing; UNKNOWN stays UNKNOWN with its n.
     try:
         from app.models.trading import LaneObservation
-        from app.services.adaptive_profile import (adaptive_decision,
-                                                   profile_verdict)
+        from app.services.adaptive_profile import profile_verdict
 
         obs = (db.query(LaneObservation)
                .filter(LaneObservation.symbol.in_(symbols),
@@ -178,14 +177,17 @@ def radar_rows(db: Session, symbols: list[str], user_id: int | None = None) -> l
         for r in rows:
             ctx = {"side": "UNKNOWN", "aligned": "UNKNOWN",
                    "session": ses, "dist": "UNKNOWN", "news": "UNKNOWN"}
-            v = profile_verdict(by_sym.get(r["symbol"], []), ctx)
-            r["adaptive"] = {"verdict": v,
-                             "decision": adaptive_decision(v, True)}
+            # v4.70 — the radar shows the CELL, never an entry verdict.
+            # ALLOW/CAUTION/BLOCK answer "should I take THIS setup", and
+            # the radar has no setup context: it was rendering ALLOW for
+            # a symbol that already held an open position — the same
+            # contradiction v4.67 removed from /chart. The cell is a
+            # measurement and is honest on its own.
+            r["adaptive"] = {"verdict": profile_verdict(
+                by_sym.get(r["symbol"], []), ctx)}
     except Exception:                            # noqa: BLE001
         for r in rows:
-            r.setdefault("adaptive", {"verdict": {"cell": "UNKNOWN", "n": 0},
-                                      "decision": {"state": "WAIT",
-                                                   "why": "profile FAULT"}})
+            r.setdefault("adaptive", {"verdict": {"cell": "UNKNOWN", "n": 0}})
     rows.sort(key=lambda r: (not r["dead"], r["market"]["fresh"],
                              r["score"] or 0), reverse=True)
     return rows

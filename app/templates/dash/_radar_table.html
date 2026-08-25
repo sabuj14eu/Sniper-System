@@ -1,4 +1,18 @@
 {% from "_macros.html" import badge, status_badge %}
+{# v4.70 — TWO STREAMS, SAID OUT LOUD. "Brain bias STALE 4d" beside
+   "LIVE HH/HL" reads as a contradiction until you know they are
+   different sources: the brain's pushed opinion vs this platform's own
+   candles. It was true before and explained only in a header tooltip —
+   a reason nobody hovers is a reason nobody reads. #}
+<div class="text-[11px] text-slate-500 mb-2 max-w-4xl">
+  <b class="text-slate-400">Two independent sources per row.</b>
+  <span class="text-amber-400/90">BRAIN BIAS</span> is the v18 council's pushed opinion — older than 24 market-clock
+  hours it is INVALID (Freshness Law), shown as STALE with its age, and the Zone goes STALE with it.
+  <span class="text-emerald-400/90">LIVE MARKET</span> is structure this platform computes from its OWN stored closed
+  candles. A row can honestly read <span class="font-mono">bias STALE 4d</span> +
+  <span class="font-mono">candles LIVE</span>: the brain stopped speaking about that symbol, the market did not.
+  Neither number is repaired to agree with the other.
+</div>
 <div class="bg-slate-900 border border-slate-800 rounded-xl overflow-x-auto">
 <table class="data w-full">
 <tr><th>Market</th>
@@ -9,12 +23,13 @@
     <th title="Brain Truth — latest decision lifecycle">Decision</th>
     <th>Age</th>
     <th title="Execution Truth — your MT5 position">Position</th>
-    <th title="v4.65 Adaptive Decision (SHADOW) — the symbol × current-session cell from the platform lane population; explains, gates nothing; UNKNOWN stays UNKNOWN with its n">Adaptive</th></tr>
+    <th title="v4.70 — the symbol × current-session CELL from the platform lane population (SHADOW, gates nothing). Not an entry verdict: ALLOW/BLOCK need a setup, and a radar row has none. UNKNOWN stays UNKNOWN with its n">Cell</th></tr>
 {% for r in rows if not r.get('dead') %}
 <tr class="cursor-pointer" onclick="location='/asset/{{ r.symbol }}'">
   <td class="font-bold text-white">{{ r.symbol }}
     {% if r.bias_raw %}<span class="text-[10px] {{ 'text-amber-500' if r.stale_h else 'text-slate-600' }}" title="bias data age">· {{ r.bias_raw.updated_at|age }}</span>{% endif %}</td>
   <td>{% if r.stale_h %}<span title="Freshness Law: bias older than 24 market-clock hours is INVALID — not neutral, not a zone">{{ badge('STALE ' ~ (r.stale_h / 24) | round | int ~ 'd', 'yellow') }}</span>
+      <div class="text-[9px] text-slate-600">brain silent {{ (r.stale_h / 24) | round | int }}d — candles unaffected</div>
       {% elif r.bias %}{{ badge(r.bias.trend|upper, 'green' if r.bias.trend=='bullish' else 'red' if r.bias.trend=='bearish' else 'slate') }}{% else %}—{% endif %}</td>
   <td class="text-xs">{{ r.regime }}</td>
   <td>{% if r.score is not none %}
@@ -26,6 +41,7 @@
   <td>{% if r.market.fresh %}
       <span class="text-xs text-emerald-400">LIVE</span>
       <span class="text-xs text-slate-400">{{ r.market.structure or 'MIXED' }}</span>
+      <span class="text-[9px] text-slate-600">our candles</span>
       {% if r.market.vwap_dist_atr is not none %}<span class="text-[10px] text-slate-600">· VWAP {{ r.market.vwap_dist_atr }} ATR</span>{% endif %}
       {% else %}<span class="text-xs text-amber-500" title="no closed candle within the staleness window">NO DATA{% if r.market.age_min %} · {{ r.market.age_min }}m{% endif %}</span>{% endif %}</td>
   <td>{{ badge(r.zone, 'green' if r.zone=='BUY ZONE' else 'red' if r.zone=='SELL ZONE' else 'slate') }}</td>
@@ -37,10 +53,10 @@
   <td class="text-xs text-slate-500">{{ r.signal.created_at|age if r.signal else '—' }}</td>
   <td>{% if r.position %}{{ badge('OPEN', 'blue') }}{% else %}<span class="text-slate-600 text-xs">—</span>{% endif %}</td>
   <td class="text-[10px]">
-    {% set ad = r.get('adaptive', {}) %}{% set av = ad.get('verdict', {}) %}
+    {% set av = r.get('adaptive', {}).get('verdict', {}) %}
     {% if av.get('cell') == 'UNKNOWN' %}<span class="text-slate-500">UNKNOWN n={{ av.get('n', 0) }}</span>
-    {% else %}<span class="font-semibold {{ {'ALLOW':'text-emerald-400','CAUTION':'text-amber-300','WAIT':'text-slate-400','BLOCK':'text-rose-400'}.get(ad.get('decision', {}).get('state'), 'text-slate-400') }}"
-      title="{{ ad.get('decision', {}).get('why') }} — SHADOW, gates nothing">{{ ad.get('decision', {}).get('state') }}</span>
+    {% else %}<span class="font-semibold {{ 'text-emerald-400' if av.cell == 'POSITIVE CELL' else 'text-rose-400' }}"
+      title="{{ av.get('condition') }} — a MEASURED CELL, shadow, gates nothing. ALLOW/BLOCK are entry verdicts and need a setup; this row has none.">{{ 'POSITIVE' if av.cell == 'POSITIVE CELL' else 'NEGATIVE' }}</span>
     <span class="text-slate-600">{{ '%+.2f' % av.expectancy_r }}R n={{ av.n }}</span>{% endif %}</td>
 </tr>
 {% else %}

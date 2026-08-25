@@ -123,8 +123,28 @@ def test_radar_separates_dead_feeds_and_carries_the_chip(client, user_client):
     page = user_client.get("/radar").text
     assert "dead feeds" in page and "RDDEAD" in page
     assert "limbo is not a state" in page
-    assert "Adaptive" in page                      # the chip column
-    assert "SHADOW, gates nothing" in page or "gates nothing" in page
+    assert "Cell" in page                          # v4.70: a cell, not a verdict
+    assert "gates nothing" in page
+    # ALLOW/BLOCK are ENTRY verdicts and need a setup; a radar row has
+    # none. Assert the DATA CONTRACT rather than scraping markup (the
+    # Zone column legitimately prints WAIT): the radar carries a cell
+    # and no entry decision at all.
+    from app.database import SessionLocal
+    from app.routers.workspace import radar_rows
+
+    db2 = SessionLocal()
+    try:
+        rr = radar_rows(db2, ["RDLIVE"])
+    finally:
+        db2.close()
+    assert rr and "adaptive" in rr[0]
+    assert "decision" not in rr[0]["adaptive"], \
+        "the radar must not carry an entry verdict — it has no setup"
+    assert rr[0]["adaptive"]["verdict"]["cell"] in (
+        "POSITIVE CELL", "NEGATIVE CELL", "UNKNOWN")
+    # and the two streams are explained ON the page, not in a tooltip
+    assert "Two independent sources per row" in page
+    assert "the brain stopped speaking about that symbol, the market did not" in page
 
 
 def test_mfe_mae_report_counts_the_two_management_populations(client):
