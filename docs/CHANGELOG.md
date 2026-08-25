@@ -1,5 +1,44 @@
 # Changelog
 
+## 4.71 — naming the silence
+
+Shyam: *"till now market rader not update sir silver and usa100"* — sent
+with a paste in which the v4.70 wording is visibly working (`brain silent
+4d — candles unaffected` beside `LIVE HH/HL our candles`). So the display
+question is closed and a different one is open: **the v18 bias push has
+stopped covering SILVER (4d) and US100 (6d).** That is not repairable
+here, and must not be repaired here — past `BIAS_MAX_AGE_H` the bias is
+INVALID, and holding it STALE is the Freshness Law doing its job.
+
+What ships is the ability to state it as evidence instead of a
+screenshot:
+
+- **`scripts/bias_coverage.py` (read-only).** One line per symbol with
+  the two clocks side by side — bias age, council age, spread age
+  (each keeps its own timestamp) and this platform's own candle age and
+  structure. Then it names every symbol the brain has gone silent on
+  with its market-clock age, and prints the relay paste for the brain
+  session. It repairs nothing and refreshes nothing.
+- The paste carries the refusal with the ask: **do not backfill an old
+  opinion with a new timestamp.** A fresh clock on a 4-day-old view is
+  the one lie the Freshness Law cannot catch, because it only measures
+  the clock it is given. Post what the council holds now, or stay silent.
+- **`BOT-BIAS-1` recorded in docs/OPEN_ITEMS.md**, both in WHO OWES WHAT
+  and in full under Bot box — including the first thing to check on
+  their side: since v4.55 a spread-only post refreshes the SPREAD clock
+  and not the BIAS clock, so a symbol present in the spread sampler but
+  absent from the bias push looks *exactly* like this.
+
+No behaviour changed, no schema changed, nothing was gated or ungated.
+536 tests.
+
+*Postscript, and it is the reusable part:* the first version of the new
+test deleted the GOLD and SILVER bias rows in its teardown and broke
+`test_scanner::test_preset_and_observations`, which needs the rows its
+neighbours create. It now borrows those rows and puts them back exactly
+as it found them. A test that deletes what it did not create is a test
+that breaks whichever suite runs after it.
+
 ## 4.70 — "if dead then how live candle work?"
 
 Shyam read a radar row saying **bias STALE 4d** next to **LIVE HH/HL**

@@ -113,6 +113,19 @@ touched). **ALL 12 SHIPPED as v4.52** — proof:
   content (trend/strength/confidence/council/risk/as_of), so a
   spread-only post can never dress an old bias as fresh — that guard
   is deployed platform-side and is what makes this sampler safe.
+- 🚨 **BOT-BIAS-1 — the v18 bias push has stopped covering SILVER and
+  US100** (reported by Shyam from the live radar, 2026-08-25: SILVER
+  silent 4 days, US100 6 days, while BOTH symbols' candles stay LIVE
+  here). Nothing to repair platform-side — the ingest is up and
+  accepting, and the Freshness Law is doing exactly its job by holding
+  them STALE. The ask is on the bot box: does the push still include
+  those two symbols? **Do not backfill an old opinion with a new
+  timestamp** — post what the council holds now, or stay silent. A
+  refreshed clock on an old view is the one outcome worse than silence.
+  Evidence command (platform side, read-only):
+  `cd /srv/brotherbot && docker compose exec app python -m
+  scripts.bias_coverage` — prints both clocks per symbol and the relay
+  paste. Full entry under "Bot box" below.
 - **Platform (me):** the evidence-integrity order above; serve the
   executor once it arrives. *Already done and needing no further
   work: BTC wipe+refill, faster candle ingest (60s timeout + retries
@@ -544,6 +557,40 @@ catch a genuine Pine duplicate.
 - Measurable finish line: when the brain adopts Pine's id, the share of
   `FALLBACK_ID` groups should fall toward zero. That column is the
   acceptance test — no new instrumentation needed.
+
+**BOT-BIAS-1 — bias push coverage gap: SILVER (4d) and US100 (6d),
+opened 2026-08-25.** Shyam's report was "market radar not update sir
+silver and usa100". The radar was NOT wrong: v4.70 already prints
+`brain silent Nd — candles unaffected` beside `LIVE HH/HL our candles`,
+which is the honest reading of two independent sources. The residue is a
+real coverage gap on the pushing side.
+- **What the platform sees:** a `market_bias` row for each symbol whose
+  `updated_at` has not moved for 4 and 6 market-clock days. Past
+  `BIAS_MAX_AGE_H` the row is INVALID, not neutral, so Zone reads STALE
+  and Regime reads STALE. That is the Freshness Law working, not a bug.
+- **What is unaffected:** this platform's own 15m candles for both
+  symbols are current, so structure, ATR, VWAP distance, the lane
+  observations and the Autonomous Bot keep running on live data. A
+  silent brain never makes live candles look dead here, and a live
+  candle never refreshes a brain opinion.
+- **Why it is not the spread guard.** Since v4.55 the bias ingest moves
+  the BIAS clock only when a post carries bias content
+  (trend/strength/confidence/council/risk/as_of). If the bot box is
+  posting spread-only heartbeats for these symbols, the row exists and
+  the spread is current while the bias stays honestly old — which is
+  precisely the intended behaviour, and would look exactly like this.
+  **First thing to check on their side: are SILVER and US100 in the
+  bias push list at all, or only in the spread sampler's?**
+- **The refusal that comes with the ask:** do not re-stamp an old bias
+  to clear the badge. STALE is information; a fresh timestamp on a
+  4-day-old view is a lie the Freshness Law cannot catch, because it
+  only measures the clock it is given.
+- **Evidence, not screenshots:** `python -m scripts.bias_coverage`
+  (v4.71, read-only) prints every bias row with bias age, council age,
+  spread age and candle age side by side, names the silent symbols with
+  their market-clock ages, and emits the relay paste. Run it before and
+  after the bot box's fix — the finish line is those two symbols
+  dropping out of the silent list on their own, from a real push.
 
 ## Pine provenance (recorded 2026-08-17, from the bot box's audit)
 
