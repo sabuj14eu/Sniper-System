@@ -175,3 +175,47 @@ def test_ny_card_carries_refresh_identity_and_separation(client, user_client):
     # the position half is labelled as an event, never the session state
     src = open("app/templates/dash/desk.html").read()
     assert "NOT the session state" in src
+
+
+def test_birth_provenance_separates_replayed_rows(client):
+    """v4.69 — 5,954 observations appeared in 23 minutes of wall clock
+    and the >3 ATR verdict flipped sign in the same window. A row
+    written long after its bar re-judged that bar with today's code and
+    today's context: a different experiment. It is named, never pooled
+    silently."""
+    from datetime import timedelta as _td
+    from app.database import SessionLocal
+    from app.models.trading import LaneObservation
+    from app.services.evidence_integrity import birth_provenance
+
+    db = SessionLocal()
+    try:
+        db.query(LaneObservation).filter_by(lookback=83).delete()
+        now = utcnow()
+
+        def row(lag_min, r, i=[0]):
+            i[0] += 15
+            bar = now - _td(minutes=i[0] + lag_min)
+            return LaneObservation(
+                symbol="BIRTHS", engine="auto-v1", tf="15m", lookback=83,
+                bar_ts=bar, created_at=bar + _td(minutes=lag_min),
+                decision="BUY", bias="bullish", entry=100.0, sl=90.0,
+                tp1=115.0, last_close=140.0, atr=10.0, entry_dist_atr=4.0,
+                outcome="TP1" if r > 0 else "SL", outcome_r=r,
+                evaluated_at=now)
+        for _ in range(25):
+            db.add(row(15, -1.0))            # live-born, losing
+        for _ in range(25):
+            db.add(row(60 * 36, 2.0))        # replayed 36h later, winning
+        db.commit()
+        out = birth_provenance(db)
+    finally:
+        db.close()
+    by = {b["bucket"]: b for b in out["buckets"]}
+    assert by["LIVE"]["resolved"] >= 25
+    assert by["REPLAYED"]["resolved"] >= 25
+    # the two populations disagree, and the page shows them apart
+    assert by["LIVE"]["far_expectancy_r"] < 0
+    assert by["REPLAYED"]["far_expectancy_r"] > 0
+    assert "MIXED POPULATION" in out["verdict"]
+    assert "two experiments" in out["note"]

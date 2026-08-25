@@ -587,3 +587,98 @@ def mfe_mae_report(db: Session, engine: str | None = None) -> dict:
                  "harness question (managed vs entry-only, same rows, "
                  "no hindsight), never a casual division here."),
     }
+
+
+# ------------------------------------------------- v4.69 birth provenance
+
+# A row's LAG is created_at − bar_ts: how long after the bar it describes
+# the row was actually written. A live-born row is written within a bar
+# or two of its own close. A row written 35 hours after its bar was
+# REPLAYED — the engine re-judged an old bar with today's code and, worse,
+# with TODAY's context (bias, news and spread are read at write time, not
+# reconstructed as of the bar). That is a different population wearing the
+# same table, and it must never be silently pooled with live rows.
+BIRTH_BUCKETS = (("LIVE", 0, 90),            # within ~6 x 15m bars
+                 ("LATE", 90, 24 * 60),      # same day, but not at the bar
+                 ("REPLAYED", 24 * 60, None))
+
+
+@_read_model
+def birth_provenance(db: Session, engine: str | None = None) -> dict:
+    """v4.69 — WAS THIS ROW BORN LIVE, OR REPLAYED LATER?
+
+    Caught by Shyam's own two screenshots: 5,954 observations appeared in
+    23 minutes of wall clock (auto-v1 alone gained 35.7 hours of 15m bars
+    per symbol), and in the same window the >3 ATR verdict flipped sign
+    from DISTANCE SURVIVES to LIKELY COUNTER-TREND. `observe()` writes
+    ONE row per symbol/engine per newly closed bar and is idempotent, so
+    the normal path cannot produce that. Something replayed history.
+
+    This splits every resolved row by its BIRTH LAG and reports the
+    expectancy of each bucket separately, so the question "did the
+    finding change because the market spoke, or because rows were
+    replayed?" is answered by looking, not by arguing. Counts and one
+    division per bucket — no bucket is repaired, deleted or preferred.
+    """
+    q = (db.query(LaneObservation)
+         .filter(LaneObservation.decision != "WAIT",
+                 LaneObservation.entry_dist_atr.isnot(None)))
+    if engine:
+        q = q.filter(LaneObservation.engine == engine)
+    rows = q.all()
+
+    def lag_min(r) -> float | None:
+        if r.created_at is None or r.bar_ts is None:
+            return None
+        return (_aware(r.created_at) - _aware(r.bar_ts)).total_seconds() / 60
+
+    out, unknown = [], 0
+    far = []
+    for name, lo, hi in BIRTH_BUCKETS:
+        sub = []
+        for r in rows:
+            lg = lag_min(r)
+            if lg is None:
+                continue
+            if lg >= lo and (hi is None or lg < hi):
+                sub.append(r)
+        res = [r for r in sub
+               if r.outcome in FILLED_OUTCOMES and r.outcome_r is not None]
+        rs = [r.outcome_r for r in res]
+        # the load-bearing cut, per birth bucket
+        f = [r for r in res if r.entry_dist_atr >= 3.0]
+        frs = [r.outcome_r for r in f]
+        out.append({
+            "bucket": name, "candidates": len(sub), "resolved": len(res),
+            "expectancy_r": round(sum(rs) / len(rs), 3) if rs else None,
+            "far_resolved": len(f),
+            "far_expectancy_r": round(sum(frs) / len(frs), 3) if frs else None,
+            "strength": sample_strength(len(res)),
+        })
+        if name == "REPLAYED":
+            far = f
+    unknown = sum(1 for r in rows if lag_min(r) is None)
+    replayed = next((b for b in out if b["bucket"] == "REPLAYED"), {})
+    live = next((b for b in out if b["bucket"] == "LIVE"), {})
+    share = (replayed.get("resolved", 0)
+             / max(1, sum(b["resolved"] for b in out)))
+    if replayed.get("resolved", 0) == 0:
+        verdict = "ALL LIVE-BORN"
+        note = ("every resolved row was written within a day of the bar it "
+                "describes — one population.")
+    elif share >= 0.2:
+        verdict = "MIXED POPULATION — READ SEPARATELY"
+        note = (f"{replayed['resolved']} of "
+                f"{sum(b['resolved'] for b in out)} resolved rows "
+                f"({share:.0%}) were REPLAYED more than a day after their "
+                f"bar. A replayed row re-judged an old bar with today's "
+                f"code and today's context; pooling it with live rows "
+                f"mixes two experiments. Compare the columns before "
+                f"reading any verdict as a change in the market.")
+    else:
+        verdict = "MOSTLY LIVE-BORN"
+        note = (f"{replayed.get('resolved', 0)} replayed rows "
+                f"({share:.0%}) — named, not pooled silently.")
+    return {"rule": "birth-provenance-v1", "buckets": out,
+            "unknown_lag": unknown, "verdict": verdict, "note": note,
+            "engine": engine or "all engines"}

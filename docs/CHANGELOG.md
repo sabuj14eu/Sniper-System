@@ -1,5 +1,34 @@
 # Changelog
 
+## 4.69 — born live, or replayed? (provenance before verdicts)
+
+Shyam's two screenshots, 23 minutes apart, showed **+5,954 lane
+observations** — auto-v1 alone gained 2,571 rows over 18 symbols, which
+is **35.7 hours of 15m bars per symbol in 23 minutes of wall clock**.
+`observe()` writes ONE row per symbol/engine per newly closed bar and is
+idempotent (unique on symbol+engine+bar_ts), so the live path cannot
+produce that: something REPLAYED history into the table.
+
+In the same window the far-bucket verdict flipped sign — pooled >3 ATR
+−0.096R → +0.163R, with-trend −0.430R → +0.097R, and the engine's own
+verdict went DISTANCE SURVIVES → LIKELY COUNTER-TREND.
+
+**A sign flip that coincides with thousands of rows of unknown
+provenance is not a finding; it is a provenance question.** So the page
+now answers it by looking:
+
+- `birth_provenance` splits every candidate by BIRTH LAG (created_at −
+  bar_ts): **LIVE** (within ~6 bars of its own close), **LATE** (same
+  day), **REPLAYED** (more than a day after the bar) — with each
+  bucket's expectancy AND its >3 ATR expectancy side by side.
+- It renders FIRST in the evidence section, before any verdict, and
+  says MIXED POPULATION — READ SEPARATELY when replayed rows are ≥20%
+  of the resolved set.
+- Nothing is deleted, repaired or preferred. A replayed row re-judged
+  an old bar with today's code and today's context (bias, news and
+  spread are read at write time, not reconstructed as of the bar) —
+  that is a different experiment wearing the same table.
+
 ## 4.68 — persistent position facts (the ETH state-machine order)
 
 Shyam's ETH case, §1–§6. The root cause behind all of them: position

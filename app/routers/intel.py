@@ -830,6 +830,7 @@ def trade_desk(request: Request, symbol: str = "", brief_error: str = "",
                                                  distance_funnel,
                                                  far_bucket_arithmetic,
                                                  far_bucket_cuts,
+                                                 birth_provenance,
                                                  mfe_mae_report,
                                                  news_cut)
 
@@ -854,6 +855,10 @@ def trade_desk(request: Request, symbol: str = "", brief_error: str = "",
         # material for any future management rule. Counts, never a
         # counterfactual expectancy (that is the harness's job).
         "mgmt_evidence": mfe_mae_report(db),
+        # v4.69 — were these rows born live at their bar, or replayed
+        # later? A replayed row re-judged an old bar with today's code
+        # and today's context: a different experiment, named not pooled.
+        "births": birth_provenance(db),
         "populations": POPULATIONS,
         "populations_note": POPULATIONS_NOTE,
         # v4.37 — is the far bucket measuring DISTANCE or DIRECTION?

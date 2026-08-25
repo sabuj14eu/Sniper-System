@@ -886,6 +886,45 @@
 </div>
 {% endif %}
 
+{# ══ 🧬 BIRTH PROVENANCE (v4.69) — renders BEFORE any verdict, because
+   a number's meaning depends on which experiment produced it. A row
+   written 35 hours after its bar re-judged that bar with today's code
+   and today's context; pooling it with live-born rows mixes two
+   experiments. Counted and separated, never deleted. ══ #}
+<div class="bg-slate-900 border {{ 'border-amber-700/60' if 'MIXED' in births.get('verdict', '') else 'border-slate-800' }} rounded-xl p-4 mb-4">
+  <div class="flex flex-wrap items-center gap-2 mb-1">
+    <h3 class="font-semibold text-white">🧬 Born live, or replayed?</h3>
+    <span class="text-[10px] bg-slate-800 text-slate-400 rounded px-2 py-0.5 font-mono">{{ births.get('rule') }}</span>
+    <span class="text-[11px] font-bold {{ 'text-amber-300' if 'MIXED' in births.get('verdict', '') else 'text-emerald-400' }}">{{ births.get('verdict') }}</span>
+  </div>
+  {% if births.get('fault') %}
+  <div class="text-[11px] text-rose-400">FAULT — {{ births.get('fault') }}: {{ births.get('error') }}</div>
+  {% else %}
+  <div class="overflow-x-auto"><table class="data w-full text-xs">
+    <tr class="text-slate-500"><th class="text-left">Birth lag (written − bar)</th><th>Candidates</th><th>Resolved</th>
+      <th>Expectancy</th><th>&gt;3 ATR resolved</th><th>&gt;3 ATR expectancy</th><th>Sample</th></tr>
+    {% for b in births.get('buckets', []) %}
+    <tr>
+      <td class="text-slate-300">{{ b.bucket }}
+        <span class="text-[10px] text-slate-600">{{ {'LIVE':'within ~6 bars of its own close','LATE':'same day, not at the bar','REPLAYED':'more than a day after the bar'}.get(b.bucket, '') }}</span></td>
+      <td class="text-center">{{ b.candidates }}</td>
+      <td class="text-center">{{ b.resolved }}</td>
+      <td class="text-center font-mono {{ 'text-rose-300' if b.expectancy_r is not none and b.expectancy_r < 0 else 'text-slate-200' }}">
+        {{ '%+.3f' % b.expectancy_r ~ 'R' if b.expectancy_r is not none else '—' }}</td>
+      <td class="text-center">{{ b.far_resolved }}</td>
+      <td class="text-center font-mono {{ 'text-rose-300' if b.far_expectancy_r is not none and b.far_expectancy_r < 0 else 'text-slate-200' }}">
+        {{ '%+.3f' % b.far_expectancy_r ~ 'R' if b.far_expectancy_r is not none else '—' }}</td>
+      <td class="text-[10px] text-slate-500">{{ b.strength }}</td>
+    </tr>
+    {% endfor %}
+  </table></div>
+  <div class="text-[11px] text-slate-400 mt-2 max-w-4xl">{{ births.get('note') }}</div>
+  {% if births.get('unknown_lag') %}
+  <div class="text-[10px] text-slate-600">{{ births.get('unknown_lag') }} row(s) carry no usable timestamp pair — counted here, hidden nowhere.</div>
+  {% endif %}
+  {% endif %}
+</div>
+
 {# ══ 🔬 >3 ATR UNDER THE MICROSCOPE (v4.56) — the final evidence audit
    before a distance rule is even DESIGNED. Three tables and a glossary:
    the exact resolved-filled arithmetic per split (redo the division
