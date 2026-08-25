@@ -145,6 +145,102 @@ def _tp1_traded_at(db: Session, trade: Trade, direction: str,
     return aware(now or utcnow()) if hit else None
 
 
+POSITION_EVENTS = ("ENTRY_FILLED", "BREAKEVEN_ELIGIBLE",
+                   "TP1_REACHED", "TP2_REACHED")
+
+
+def position_events(db: Session, trade: Trade, direction: str, entry: float,
+                    sl: float | None, tp1: float | None, tp2: float | None,
+                    now: datetime | None = None,
+                    price: float | None = None) -> dict:
+    """v4.68 — PERSISTENT POSITION FACTS. An event that has happened
+    cannot un-happen because price later retraced.
+
+    DERIVED, NOT STORED: every event is recomputed from the CLOSED bars
+    since this position opened, so it is reproducible by anyone replaying
+    the same bars — stronger than a mutable events table, and immune to
+    a missed sweep. No future information: only bars at or before `now`.
+
+    Caught on ETH: TP1 traded at 05:45, was journaled as reached, and the
+    card still advertised "NEXT: TP1" after price retraced — the position
+    facts were being re-derived from the CURRENT price every render.
+    """
+    risk = abs(entry - sl) if sl is not None else None
+    out = {"ENTRY_FILLED": aware(trade.open_time) if trade.open_time else None,
+           "BREAKEVEN_ELIGIBLE": None, "TP1_REACHED": None,
+           "TP2_REACHED": None, "max_r": None, "min_r": None}
+    rows = []
+    if trade.open_time is not None:
+        rows = closed_only(
+            db.query(Candle)
+            .filter(Candle.symbol == trade.symbol, Candle.tf == "15m",
+                    Candle.ts >= aware(trade.open_time))
+            .order_by(Candle.ts.asc()).all(), "15m", now)
+    buy = direction == "BUY"
+    for c in rows:
+        best = (c.high - entry) if buy else (entry - c.high)
+        worst = (c.low - entry) if buy else (entry - c.low)
+        if not buy:
+            best, worst = (entry - c.low), (entry - c.high)
+        if risk:
+            r_best, r_worst = best / risk, worst / risk
+            out["max_r"] = r_best if out["max_r"] is None else max(out["max_r"], r_best)
+            out["min_r"] = r_worst if out["min_r"] is None else min(out["min_r"], r_worst)
+            if out["BREAKEVEN_ELIGIBLE"] is None and r_best >= 1.0:
+                out["BREAKEVEN_ELIGIBLE"] = aware(c.ts)
+        for key, lvl in (("TP1_REACHED", tp1), ("TP2_REACHED", tp2)):
+            if lvl is None or out[key] is not None:
+                continue
+            if (c.high >= lvl) if buy else (c.low <= lvl):
+                out[key] = aware(c.ts)
+    # The live judged price counts too, for the first minutes of a
+    # position's life before any bar has closed since it opened.
+    if price is not None:
+        if risk:
+            r_now = (price - entry) / risk if buy else (entry - price) / risk
+            out["max_r"] = r_now if out["max_r"] is None else max(out["max_r"], r_now)
+            out["min_r"] = r_now if out["min_r"] is None else min(out["min_r"], r_now)
+            if out["BREAKEVEN_ELIGIBLE"] is None and r_now >= 1.0:
+                out["BREAKEVEN_ELIGIBLE"] = aware(now or utcnow())
+        for key, lvl in (("TP1_REACHED", tp1), ("TP2_REACHED", tp2)):
+            if lvl is not None and out[key] is None and (
+                    (price >= lvl) if buy else (price <= lvl)):
+                out[key] = aware(now or utcnow())
+    out["achieved"] = tuple(k.split("_")[0] for k in
+                            ("TP1_REACHED", "TP2_REACHED") if out[k])
+    return out
+
+
+def shadow_sl_candidate(direction: str, entry: float, sl: float | None,
+                        events: dict) -> dict | None:
+    """v4.68 — the CONCRETE hypothetical the research phase needs
+    (spec §4): PROTECT with no number is not replayable.
+
+    Rule BREAKEVEN_AFTER_1R: once the position has been a full R in
+    profit and the stop still sits on the losing side of entry, the
+    candidate stop is ENTRY. SHADOW ONLY — this desk has no path to the
+    broker in any phase, and the candidate is checked against the
+    never-widen law before it is even printed: a candidate that would
+    move the stop further from price is refused, not shown.
+    """
+    if sl is None or not events.get("BREAKEVEN_ELIGIBLE"):
+        return None
+    buy = direction == "BUY"
+    if (sl >= entry) if buy else (sl <= entry):
+        return None                       # already at/beyond breakeven
+    candidate = entry
+    # HARD SAFETY RULE (spec §2): BUY new_SL >= old_SL, SELL new_SL <= old_SL.
+    if (candidate < sl) if buy else (candidate > sl):
+        return None                       # would widen risk — refused
+    return {"rule": "BREAKEVEN_AFTER_1R", "old_sl": sl,
+            "candidate_sl": candidate, "direction": direction,
+            "eligible_at": events["BREAKEVEN_ELIGIBLE"].isoformat(),
+            "max_r_seen": round(events["max_r"], 2) if events.get("max_r") is not None else None,
+            "status": "SHADOW ONLY — NOT SENT TO BROKER",
+            "why": "the position has been a full R in profit and the stop "
+                   "still sits on the losing side of entry"}
+
+
 def _price_now(db: Session, symbol: str) -> tuple[float | None, datetime | None, float | None]:
     """Close of the last CLOSED 15m bar, its time, and the 15m ATR.
     Judgements come from closed bars only; the live forming bar belongs to
@@ -199,12 +295,20 @@ def _structural_invalidation(db: Session, symbol: str, direction: str,
 
 
 def _next_level(db: Session, symbol: str, direction: str, price: float,
-                levels: dict) -> dict | None:
+                levels: dict, achieved: tuple = ()) -> dict | None:
     """Nearest meaningful level ahead of price in the trade's direction:
-    signal levels first (they are facts), then the ladder."""
+    signal levels first (they are facts), then the ladder.
+
+    v4.68 — AN ACHIEVED LEVEL IS NEVER "NEXT". After a retracement TP1
+    sits ahead of price again, and the card advertised it as the next
+    target although the position had already traded through it. `price`
+    is an observation, not a level, and never competes either.
+    """
     buy = direction == "BUY"
     named = [(k.upper(), v) for k, v in levels.items()
-             if v is not None and (v > price if buy else v < price)]
+             if v is not None and k.upper() not in achieved
+             and k.upper() != "PRICE"
+             and (v > price if buy else v < price)]
     if named:
         lbl, val = min(named, key=lambda kv: abs(kv[1] - price))
         return {"label": lbl, "value": val, "source": "V7_FACT"}
@@ -282,8 +386,20 @@ def assess_position(db: Session, trade: Trade, now: datetime | None = None) -> d
                                               entry, sl)
             if struct:
                 inv["structural"] = struct
+        # v4.68 — position EVENTS and the SHADOW candidate ride inside the
+        # existing `levels` JSON: append-only by contract (new keys pass
+        # through), no schema change, and the journal replay sees exactly
+        # what the page saw.
+        lv = dict(levels)
+        try:
+            lv["events"] = {k: (v.isoformat() if hasattr(v, "isoformat") else v)
+                            for k, v in ev.items()}
+            if shadow:
+                lv["shadow_action"] = shadow
+        except NameError:                        # early-return paths
+            pass
         return _envelope(state=state, action=action, why=why,
-                         invalidation=inv, next_level=nxt, levels=levels,
+                         invalidation=inv, next_level=nxt, levels=lv,
                          position=position, changed=None, rule=rule, now=now)
 
     if price is None:
@@ -300,7 +416,13 @@ def assess_position(db: Session, trade: Trade, now: datetime | None = None) -> d
     r = None
     if risk:
         r = (price - entry) / risk if buy else (entry - price) / risk
-    nxt = _next_level(db, trade.symbol, direction, price, levels)
+    # v4.68 — PERSISTENT POSITION FACTS first, then the rules read them.
+    # Lifecycle follows what HAS HAPPENED since the position opened, not
+    # where price happens to sit this minute.
+    ev = position_events(db, trade, direction, entry, sl, tp1, tp2, now, price)
+    nxt = _next_level(db, trade.symbol, direction, price, levels,
+                      achieved=ev["achieved"])
+    shadow = shadow_sl_candidate(direction, entry, sl, ev)
     dp = f"{price_at:%H:%M} UTC closed bar" if price_at else "closed bar"
 
     # -- rule mgmt-v1.EXIT_WARNING: most of the way to the stop ----------
@@ -311,7 +433,7 @@ def assess_position(db: Session, trade: Trade, now: datetime | None = None) -> d
                     "the hard invalidation is close; deciding before it "
                     "trades is the whole point of watching"], nxt)
     # -- rule mgmt-v1.TP1: first level traded ----------------------------
-    tp1_at = _tp1_traded_at(db, trade, direction, tp1, now, price)
+    tp1_at = ev["TP1_REACHED"]
     if tp1_at is not None:
         return env("TP1", "TP1",
                    [f"TP1 {tp1} traded at {tp1_at:%d %b %H:%M} UTC — LATCHED: "
@@ -322,21 +444,32 @@ def assess_position(db: Session, trade: Trade, now: datetime | None = None) -> d
                    if tp2 is not None else nxt)
     # -- rule mgmt-v1.PROTECT: one full R in profit, stop still at risk --
     if r is not None and r >= 1.0 and ((sl < entry) if buy else (sl > entry)):
-        return env("IN_PROFIT", "PROTECT",
-                   [f"price {price} is {r:.1f}R in profit ({dp})",
-                    f"the stop still sits {abs(entry - sl)} away on the "
-                    f"losing side of entry",
-                    "SUGGESTION ONLY: a human's hand moves the stop — this "
-                    "desk has no path to the broker"], nxt)
+        why = [f"price {price} is {r:.1f}R in profit ({dp})",
+               f"the stop still sits {abs(entry - sl)} away on the "
+               f"losing side of entry"]
+        if shadow:
+            why.append(f"SHADOW CANDIDATE ({shadow['rule']}): move SL "
+                       f"{shadow['old_sl']} → {shadow['candidate_sl']} — "
+                       f"{shadow['status']}")
+        why.append("SUGGESTION ONLY: a human's hand moves the stop — this "
+                   "desk has no path to the broker")
+        return env("IN_PROFIT", "PROTECT", why, nxt)
     # -- rule mgmt-v1.BREAKEVEN: stop already moved to entry -------------
     if risk and abs(sl - entry) <= risk * 0.1:
         return env("BREAKEVEN", "HOLD",
                    [f"stop is at entry — the position is free ({dp})",
                     "thesis intact until the hard invalidation trades"], nxt)
     # -- rule mgmt-v1.HOLD: nothing triggered ----------------------------
-    return env("IN_PROFIT" if (r or 0) > 0.25 else "ENTRY", "HOLD",
+    # MONOTONIC LIFECYCLE (spec §3): a position that HAS been in profit
+    # does not walk back to ENTRY because price dipped. The stage reads
+    # the best excursion since open (a persistent fact); the current R
+    # is still stated in the why, so nothing is hidden.
+    been_in_profit = (ev.get("max_r") or 0) > 0.25
+    return env("IN_PROFIT" if been_in_profit else "ENTRY", "HOLD",
                [f"price {price}, {'%.1fR' % r if r is not None else 'R unknown'} "
                 f"({dp})",
+                f"best excursion since open: {ev['max_r']:.1f}R"
+                if ev.get("max_r") is not None else "excursion unknown",
                 "no management trigger has fired; the thesis stands until "
                 "the invalidation trades"], nxt)
 

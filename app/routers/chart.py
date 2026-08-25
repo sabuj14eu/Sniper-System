@@ -286,6 +286,10 @@ def _bot_state(db: Session, sym: str, mgmt: dict | None = None) -> dict:
         action = (p.get("action") or ACT_MANAGE) if not p.get("expired") \
             else ACT_MANAGE
         nxt = (p.get("next_level") or {}).get("label", "")
+        # v4.68 — persistent position facts ride onto the card, so an
+        # ACHIEVED level can never be advertised as the next target.
+        events = ((p.get("levels") or {}).get("events") or {})
+        shadow_action = (p.get("levels") or {}).get("shadow_action")
     elif confirmed:
         conf = _confirmation(c, last, sym)
         stage = conf.pop("stage")
@@ -298,7 +302,7 @@ def _bot_state(db: Session, sym: str, mgmt: dict | None = None) -> dict:
             action = ACT_VALID.format(d=c["decision"])
         else:
             action = ACT_WAIT_ENTRY
-        nxt = ""
+        nxt, events, shadow_action = "", {}, None
     else:
         stage, setup = "NO SETUP", "NO SETUP"
         reason = next((str(r) for r in (c.get("reasons") or [])), "")
@@ -307,7 +311,7 @@ def _bot_state(db: Session, sym: str, mgmt: dict | None = None) -> dict:
             "text": ("no actionable structure — " + reason.lower()
                      if reason else "no actionable structure.")})
         action = ACT_BLOCKED if blocked else ACT_WAIT
-        nxt = ""
+        nxt, events, shadow_action = "", {}, None
     timeline = [{"t": aware(o.bar_ts).strftime("%H:%M"),
                  "d": o.decision or "WAIT"}
                 for o in (db.query(LaneObservation)
@@ -323,6 +327,7 @@ def _bot_state(db: Session, sym: str, mgmt: dict | None = None) -> dict:
             "validity": lane.get("validity") or {},
             "setup": setup, "action": action, "blocked": blocked,
             "stage": stage, "confirmation": conf, "next": nxt,
+            "events": events, "shadow_action": shadow_action,
             "last_close": last,
             "as_of": utcnow(), "timeline": timeline}
 

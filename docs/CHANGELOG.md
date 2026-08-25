@@ -1,5 +1,42 @@
 # Changelog
 
+## 4.68 — persistent position facts (the ETH state-machine order)
+
+Shyam's ETH case, §1–§6. The root cause behind all of them: position
+facts were being RE-DERIVED from the current price on every render, so
+anything that had happened could un-happen when price retraced.
+
+- **`position_events` — persistent, DERIVED position facts.**
+  ENTRY_FILLED / BREAKEVEN_ELIGIBLE / TP1_REACHED / TP2_REACHED, plus
+  best and worst excursion, recomputed from the CLOSED bars since the
+  position opened. Derived rather than stored on purpose: reproducible
+  by anyone replaying the same bars, immune to a missed sweep, and no
+  schema change. No future information.
+- **§1 An ACHIEVED level is never "NEXT".** `_next_level` now excludes
+  achieved levels (and never treats the judged price as a level). ETH
+  showed "NEXT: TP1" after TP1 traded at 05:45 and price retraced. The
+  card now reads TP1 ✓ ACHIEVED with its bar time.
+- **§3 The lifecycle cannot regress.** The HOLD stage reads the BEST
+  excursion since open, not where price sits this minute, so
+  IN_PROFIT → ENTRY → IN_PROFIT is impossible for one continuously
+  open position. Current R is still stated in the why; nothing hidden.
+- **§4/§5 PROTECT carries a concrete, replayable candidate.**
+  `shadow_sl_candidate` (rule BREAKEVEN_AFTER_1R) computes old SL →
+  candidate SL with the R that made it eligible, checked against the
+  never-widen law BEFORE it is printed — a candidate that would move
+  the stop further from price is refused, not shown. Labelled SHADOW
+  ONLY — NOT SENT TO BROKER, and journaled with the message.
+- **§2 Historical plan vs position facts** stay separate, as before:
+  the expired v18 plan renders HIST at 35% opacity while management
+  reads the broker's own entry/stop and these events.
+- **§7 The replay** (rules A–F vs entry-only) stays bot-box stage 6,
+  harness first — but the shadow candidate is now a concrete number
+  with a rule name, so there is something exact to replay.
+- **Weekly outlook**: the ABSENT card now names the exact
+  `post_outlook` command for THAT symbol and horizon. One post per
+  symbol per horizon is the design — a view about GOLD is not a view
+  about SILVER — and the thesis stays the author's own words.
+
 ## 4.67 — four contradictions the live USDJPY page exposed
 
 Shyam read the live page and asked "this all ok?". It was not: four

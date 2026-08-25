@@ -267,3 +267,122 @@ def test_tp1_latches_and_the_journal_stops_flapping(client):
     assert msg["state"] == "TP1" and msg["action"] == "TP1"
     assert "LATCHED" in " ".join(msg["why"])
     assert msg["levels"].get("price") is not None     # delta is computable
+
+
+def _eth_case(db, retrace_to=2470.0):
+    """Shyam's ETH shape: entry, a big excursion THROUGH TP1, then a
+    retracement back below it while the position stays open."""
+    from datetime import timedelta as _td
+    from app.models.trading import Candle, Trade
+    from app.models.user import User
+
+    uid = db.query(User).first().id
+    now = utcnow()
+    opened = now - _td(hours=6)
+    entry, sl, tp1 = 2428.37, 2417.63, 2505.40
+    prices = [2430.0, 2460.0, 2510.0, 2495.0, retrace_to]   # bar 2 tags TP1
+    for i, px in enumerate(prices):
+        db.add(Candle(symbol="ETHCASE", tf="15m",
+                      ts=opened + _td(minutes=15 * i),
+                      open=px, high=px + 1.0, low=px - 1.0, close=px))
+    t = Trade(user_id=uid, symbol="ETHCASE", direction="BUY", status="open",
+              ticket="ETH1", entry_price=entry, sl=sl, tp=tp1,
+              open_time=opened)
+    db.add(t)
+    db.commit()
+    return t, now
+
+
+def test_eth_case_tp1_persists_and_next_is_never_an_achieved_level(client):
+    """v4.68 §1/§6 — TP1 traded, then price retraced below it. TP1 must
+    stay ACHIEVED and must never be advertised as the NEXT target."""
+    from app.database import SessionLocal
+    from app.models.trading import Candle, Trade
+    from app.models.user import User
+    from app.services.mgmt import assess_position, position_events
+
+    db = SessionLocal()
+    try:
+        t, now = _eth_case(db)
+        msg = assess_position(db, t, now=now)
+        ev = position_events(db, t, "BUY", t.entry_price, t.sl, t.tp, None,
+                             now, 2470.0)
+        db.delete(t)
+        db.query(Candle).filter_by(symbol="ETHCASE").delete()
+        db.commit()
+    finally:
+        db.close()
+    assert ev["TP1_REACHED"] is not None          # persistent, not live
+    assert "TP1" in ev["achieved"]
+    assert msg["state"] == "TP1"                  # survives the retrace
+    nxt = msg.get("next_level") or {}
+    assert nxt.get("label") != "TP1", "an achieved level is never NEXT"
+
+
+def test_lifecycle_never_regresses_to_entry_after_profit(client):
+    """v4.68 §3 — IN_PROFIT → ENTRY → IN_PROFIT is invalid for one
+    continuously open position. The stage reads the best excursion since
+    open (a persistent fact), so it cannot walk backwards."""
+    from app.database import SessionLocal
+    from app.models.trading import Candle, Trade
+    from app.models.user import User
+    from app.services.mgmt import assess_position
+
+    db = SessionLocal()
+    try:
+        # excursion to +0.9R (never reaches TP1), then back to entry
+        t, now = _eth_case(db, retrace_to=2428.5)
+        db.query(Candle).filter_by(symbol="ETHCASE").delete()
+        from datetime import timedelta as _td
+        opened = t.open_time
+        for i, px in enumerate([2430.0, 2436.0, 2428.5]):   # +0.9R then flat
+            db.add(Candle(symbol="ETHCASE", tf="15m",
+                          ts=opened + _td(minutes=15 * i),
+                          open=px, high=px + 0.2, low=px - 0.2, close=px))
+        db.commit()
+        msg = assess_position(db, t, now=now)
+        db.delete(t)
+        db.query(Candle).filter_by(symbol="ETHCASE").delete()
+        db.commit()
+    finally:
+        db.close()
+    assert msg["state"] == "IN_PROFIT"    # not ENTRY: it HAS been in profit
+    assert any("best excursion" in w for w in msg["why"])
+
+
+def test_shadow_action_is_concrete_and_never_widens_risk(client):
+    """v4.68 §4/§5 — PROTECT must carry the hypothetical it means, and
+    the never-widen law is checked before the candidate is even shown."""
+    from app.services.mgmt import shadow_sl_candidate
+
+    ev = {"BREAKEVEN_ELIGIBLE": utcnow(), "max_r": 1.2}
+    sh = shadow_sl_candidate("BUY", 2428.37, 2417.63, ev)
+    assert sh["rule"] == "BREAKEVEN_AFTER_1R"
+    assert sh["old_sl"] == 2417.63 and sh["candidate_sl"] == 2428.37
+    assert sh["candidate_sl"] > sh["old_sl"]          # tightened, never wider
+    assert "NOT SENT TO BROKER" in sh["status"]
+    # a stop already at/beyond breakeven produces no candidate
+    assert shadow_sl_candidate("BUY", 2428.37, 2430.0, ev) is None
+    # and no eligibility, no candidate
+    assert shadow_sl_candidate("BUY", 2428.37, 2417.63,
+                               {"BREAKEVEN_ELIGIBLE": None}) is None
+
+
+def test_absent_outlook_card_names_the_command_that_fills_it(client, user_client):
+    from datetime import timedelta as _td
+    from app.database import SessionLocal
+    from app.models.trading import Candle
+
+    db = SessionLocal()
+    try:
+        now = utcnow()
+        for i in range(20):
+            db.add(Candle(symbol="OLCMD", tf="15m",
+                          ts=now - _td(minutes=15 * (21 - i)),
+                          open=10, high=10.1, low=9.9, close=10))
+        db.commit()
+    finally:
+        db.close()
+    page = user_client.get("/desk?symbol=OLCMD").text
+    assert "post_outlook --symbol OLCMD --horizon weekly" in page
+    assert "post_outlook --symbol OLCMD --horizon monthly" in page

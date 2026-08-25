@@ -151,6 +151,30 @@
     {{ bot.get('setup') }}
     {% if bot.get('next') %}<span class="text-xs text-slate-400 font-normal align-middle">· NEXT: {{ bot.get('next') }}</span>{% endif %}
   </div>
+  {# v4.68 — PERSISTENT POSITION FACTS (spec §1/§6). An event that has
+     happened cannot un-happen because price retraced, so an achieved
+     level is shown ACHIEVED and never advertised as the next target. #}
+  {% set ev = bot.get('events') or {} %}
+  {% if ev.get('ENTRY_FILLED') %}
+  <div class="text-[11px] mb-2 flex flex-wrap gap-x-3">
+    <span class="text-slate-500">position events:</span>
+    <span class="text-slate-400">ENTRY_FILLED {{ ev.ENTRY_FILLED[11:16] }}</span>
+    {% if ev.get('BREAKEVEN_ELIGIBLE') %}<span class="text-amber-300">BREAKEVEN_ELIGIBLE ✓ {{ ev.BREAKEVEN_ELIGIBLE[11:16] }}</span>{% endif %}
+    {% if ev.get('TP1_REACHED') %}<span class="text-emerald-400 font-semibold">TP1 ✓ ACHIEVED {{ ev.TP1_REACHED[11:16] }}</span>{% endif %}
+    {% if ev.get('TP2_REACHED') %}<span class="text-emerald-400 font-semibold">TP2 ✓ ACHIEVED {{ ev.TP2_REACHED[11:16] }}</span>{% endif %}
+    {% if ev.get('max_r') is not none %}<span class="text-slate-500">best {{ '%.1fR' % ev.max_r }}{% if ev.get('min_r') is not none %} · worst {{ '%.1fR' % ev.min_r }}{% endif %}</span>{% endif %}
+  </div>
+  {% endif %}
+  {% set sh = bot.get('shadow_action') %}
+  {% if sh %}
+  <div class="text-[11px] bg-slate-950/60 border border-amber-800/50 rounded px-2 py-1 mb-2">
+    <b class="text-amber-300">SHADOW ACTION — {{ sh.rule }}</b>
+    <span class="font-mono text-slate-300">MOVE SL {{ sh.old_sl | px(symbol) }} → {{ sh.candidate_sl | px(symbol) }}</span>
+    <span class="text-slate-500">· {{ sh.why }}</span>
+    <div class="text-[10px] text-rose-300/90 font-semibold">{{ sh.status }} — the desk has no path to the broker in any phase;
+      a candidate that would widen risk is refused before it is printed.</div>
+  </div>
+  {% endif %}
   <div class="grid md:grid-cols-3 gap-3">
     <div>
       <table class="data w-full text-xs">

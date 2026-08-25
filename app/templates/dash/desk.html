@@ -223,6 +223,17 @@
     {% elif not o.get('present') %}
     <div class="text-[11px] text-slate-500">{{ o.get('note', 'no outlook') }} —
       the bot box posts one to <span class="font-mono">/webhooks/brain/outlook</span>.</div>
+    {# v4.68 — ABSENT is correct, but it should also be ACTIONABLE. An
+       outlook is a VIEW ABOUT THIS MARKET: GOLD's thesis is not SILVER's,
+       so one post per symbol per horizon is the design, not a gap. The
+       card names the exact command that fills it — the thesis and the
+       levels must be the author's own words, which is why no page and no
+       AI writes them. #}
+    <div class="text-[10px] text-slate-600 mt-1 font-mono break-all">
+      bot box: python3 -m post_outlook --symbol {{ symbol }} --horizon {{ horizon }}
+      --source "&lt;author&gt;" --thesis "&lt;your view of {{ symbol }}&gt;"
+      --scenario "above:&lt;level&gt;:&lt;what it would mean&gt;"
+      --scenario "below:&lt;level&gt;:&lt;what it would mean&gt;"</div>
     {% else %}
     <div class="text-[10px] text-slate-500 mb-2">
       by <span class="text-slate-400">{{ o.get('source') }}</span>
