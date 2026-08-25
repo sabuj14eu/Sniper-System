@@ -106,6 +106,45 @@ def _closed_15m(db: Session, symbol: str, n: int = 60,
     return closed_only(list(reversed(rows)), "15m", now)[-n:]
 
 
+def _tp1_traded_at(db: Session, trade: Trade, direction: str,
+                   tp1: float | None, now: datetime | None = None,
+                   price: float | None = None):
+    """v4.67 — HAS TP1 EVER TRADED SINCE THIS POSITION OPENED? A LATCH,
+    not a live comparison.
+
+    "TP1 has traded" is a claim about HISTORY: once a closed bar has
+    printed through the level, that fact is permanent for the life of
+    the position. Testing the CURRENT price instead made the state
+    oscillate TP1 -> IN_PROFIT -> TP1 every time price crossed back,
+    re-announcing the same event as new. Caught on the live journal for
+    USDJPY #1852904759 (25 Aug): ten messages describing ONE event, and
+    a management-evidence population polluted with its own noise. This
+    is the spec's "never trail from noise" applied to state itself.
+
+    Closed bars only, from the position's own OPEN TIME — a level that
+    traded before this position existed is not a fact about it. No future
+    information: the bar that latched it is named on the message.
+
+    The live judged price is checked too, for the first minutes of a
+    position's life when no bar has closed since it opened yet. After
+    that the bar evidence takes over and the latch is permanent.
+    """
+    if tp1 is None:
+        return None
+    hit = (price is not None
+           and ((price >= tp1) if direction == "BUY" else (price <= tp1)))
+    if trade.open_time is None:
+        return aware(now or utcnow()) if hit else None
+    rows = (db.query(Candle)
+            .filter(Candle.symbol == trade.symbol, Candle.tf == "15m",
+                    Candle.ts >= aware(trade.open_time))
+            .order_by(Candle.ts.asc()).all())
+    for c in closed_only(rows, "15m", now):
+        if (c.high >= tp1) if direction == "BUY" else (c.low <= tp1):
+            return aware(c.ts)
+    return aware(now or utcnow()) if hit else None
+
+
 def _price_now(db: Session, symbol: str) -> tuple[float | None, datetime | None, float | None]:
     """Close of the last CLOSED 15m bar, its time, and the 15m ATR.
     Judgements come from closed bars only; the live forming bar belongs to
@@ -225,7 +264,10 @@ def assess_position(db: Session, trade: Trade, now: datetime | None = None) -> d
     entry, sl = trade.entry_price, trade.sl
     tp1 = sig.tp1 if sig and sig.tp1 is not None else trade.tp
     tp2 = sig.tp2 if sig else None
-    levels = {"entry": entry, "sl": sl, "tp1": tp1, "tp2": tp2}
+    # v4.67 — the judged price rides with the message so the next
+    # message can state what MOVED, instead of a hardcoded None.
+    levels = {"entry": entry, "sl": sl, "tp1": tp1, "tp2": tp2,
+              "price": price}
     position = {"ticket": trade.ticket, "symbol": trade.symbol,
                 "side": direction, "origin": origin,
                 "signal_id": sig.signal_id if sig else None}
@@ -269,9 +311,11 @@ def assess_position(db: Session, trade: Trade, now: datetime | None = None) -> d
                     "the hard invalidation is close; deciding before it "
                     "trades is the whole point of watching"], nxt)
     # -- rule mgmt-v1.TP1: first level traded ----------------------------
-    if tp1 is not None and (price >= tp1 if buy else price <= tp1):
+    tp1_at = _tp1_traded_at(db, trade, direction, tp1, now, price)
+    if tp1_at is not None:
         return env("TP1", "TP1",
-                   [f"TP1 {tp1} has traded ({dp})",
+                   [f"TP1 {tp1} traded at {tp1_at:%d %b %H:%M} UTC — LATCHED: "
+                    f"a level that has traded cannot un-trade",
                     "a level was reached — what happens next is a decision, "
                     "not an automation"],
                    {"label": "TP2", "value": tp2, "source": "V7_FACT"}
@@ -453,9 +497,15 @@ def emit(db: Session, now: datetime | None = None) -> int:
             continue
         changed = None
         if last:
+            prev_px = (last.levels or {}).get("price")
+            cur_px = (msg["levels"] or {}).get("price")
             changed = {"from": {"state": last.state, "action": last.action},
-                       "price_delta": None,
                        "reason": "state or action moved since the last message"}
+            # An UNKNOWN delta is omitted, never rendered as "None" —
+            # pre-v4.67 messages stored no price, and a null wearing a
+            # field name reads like a measurement that came out empty.
+            if isinstance(prev_px, (int, float)) and isinstance(cur_px, (int, float)):
+                changed["price_delta"] = round(cur_px - prev_px, 5)
         db.add(DeskMessage(
             ticket=trade.ticket or str(trade.id), symbol=trade.symbol,
             origin=msg["position"]["origin"], state=msg["state"],

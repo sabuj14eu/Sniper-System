@@ -1,5 +1,40 @@
 # Changelog
 
+## 4.67 — four contradictions the live USDJPY page exposed
+
+Shyam read the live page and asked "this all ok?". It was not: four
+things on one screen disagreed with themselves. All four are fixed and
+pinned by regression tests. No trading rule changed.
+
+- **An UNKNOWN side became AGAINST-BIAS.** `_alignment` returned
+  AGAINST-BIAS for any decision that was not literally "BUY" — so a
+  context with no side at all (a symbol with an open position and no
+  live candidate) produced a cell keyed `aligned=AGAINST-BIAS`, and the
+  card reported a conditional profile for a dimension it never knew.
+  "Not BUY" is not the same claim as "SELL": an unknown side is now
+  UNKNOWN alignment. Existing tables pass BUY/SELL only, so their cells
+  are unchanged; this closes the door for every other caller.
+- **A green ALLOW above "entry conditions no longer apply."** The
+  adaptive card rendered an ENTRY verdict while a broker position was
+  open, directly above its own sentence saying the entry question was
+  closed. With a position open the decision now reads
+  **🔵 N/A — POSITION OPEN**; the cell stays as context.
+- **TP1 un-traded itself.** The TP1 rule compared the CURRENT price to
+  the level, so every time price crossed back the state fell to
+  IN_PROFIT and then re-announced "TP1 has traded" as a new event: the
+  live journal held ten messages describing ONE event (USDJPY
+  #1852904759). "TP1 has traded" is a claim about HISTORY — it is now
+  LATCHED from the closed bars since the position opened (the latching
+  bar is named on the message), with the live price checked only for
+  the first minutes of a position's life, before any bar has closed.
+  This is the management spec's "never trail from noise" applied to
+  state itself, and it stops the management-evidence population being
+  polluted by its own noise.
+- **`price_delta: None` on every journal row** — a placeholder that was
+  never computed. The judged price now rides with each message, the
+  delta is computed from the previous one, and an unknown delta is
+  OMITTED rather than rendered as a null wearing a field name.
+
 ## 4.66 — adaptive management: the platform's honest share
 
 Shyam's Adaptive Trade Management spec, routed by ownership. The laws

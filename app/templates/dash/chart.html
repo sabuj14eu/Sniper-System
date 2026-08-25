@@ -280,8 +280,9 @@
     <div>
       <div class="text-[10px] uppercase tracking-wider text-slate-500">adaptive decision (shadow)</div>
       <div class="text-lg font-bold
-        {{ {'ALLOW':'text-emerald-400','CAUTION':'text-amber-300','WAIT':'text-slate-400','BLOCK':'text-rose-400'}.get(dc.get('state'), 'text-slate-400') }}">
-        {{ {'ALLOW':'🟢','CAUTION':'🟡','WAIT':'⚪','BLOCK':'🔴'}.get(dc.get('state'), '⚪') }} {{ dc.get('state') }}</div>
+        {{ {'ALLOW':'text-emerald-400','CAUTION':'text-amber-300','WAIT':'text-slate-400','BLOCK':'text-rose-400','N/A':'text-sky-300'}.get(dc.get('state'), 'text-slate-400') }}">
+        {{ {'ALLOW':'🟢','CAUTION':'🟡','WAIT':'⚪','BLOCK':'🔴','N/A':'🔵'}.get(dc.get('state'), '⚪') }}
+        {{ 'N/A — POSITION OPEN' if dc.get('state') == 'N/A' else dc.get('state') }}</div>
       <div class="text-[11px] text-slate-500">{{ dc.get('why') }}</div>
       <div class="text-[10px] uppercase tracking-wider text-slate-500 mt-2">confirmation</div>
       <div class="text-[11px] text-slate-400">{{ bot.get('confirmation', {}).get('text', '—') }}</div>

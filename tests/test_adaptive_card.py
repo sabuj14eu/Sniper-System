@@ -194,3 +194,76 @@ def test_chart_shows_management_journal_and_desk_shows_seed(client, user_client)
     assert "Management evidence seed" in desk
     assert "died with profit on the table" in desk
     assert "a harness question" in desk or "harness" in desk
+
+
+def test_unknown_side_is_unknown_alignment_never_against_bias(client):
+    """v4.67 — caught on the live USDJPY card, which reported a cell
+    keyed `aligned=AGAINST-BIAS` for a context whose side was never
+    known: "not BUY" is not the same claim as "SELL"."""
+    from app.services.adaptive_profile import context_of
+    from app.services.desk import _alignment
+
+    for side in (None, "", "UNKNOWN", "WAIT"):
+        assert _alignment(side, "bullish") == "UNKNOWN"
+    assert _alignment("BUY", "bullish") == "WITH-TREND"
+    assert _alignment("SELL", "bullish") == "AGAINST-BIAS"
+    # and the live context inherits the honesty
+    ctx = context_of({"decision": None, "bias": "bullish"})
+    assert ctx["side"] == "UNKNOWN" and ctx["aligned"] == "UNKNOWN"
+
+
+def test_entry_verdict_is_not_applicable_while_a_position_is_open(client):
+    """v4.67 — the card rendered a green ALLOW directly above its own
+    sentence 'entry conditions no longer do [apply]'. ALLOW/CAUTION/
+    BLOCK are ENTRY verdicts; an open position closes that question."""
+    from app.services.adaptive_profile import adaptive_decision
+
+    pos = {"cell": "POSITIVE CELL", "expectancy_r": 0.3, "n": 68}
+    d = adaptive_decision(pos, True, position_open=True)
+    assert d["state"] == "N/A"
+    assert "entry question is closed" in d["why"]
+    # unchanged when no position exists
+    assert adaptive_decision(pos, True)["state"] == "ALLOW"
+
+
+def test_tp1_latches_and_the_journal_stops_flapping(client):
+    """v4.67 — 'TP1 has traded' is a claim about HISTORY. Testing the
+    CURRENT price made the state oscillate TP1 → IN_PROFIT → TP1 every
+    time price crossed back, re-announcing one event ten times (live
+    USDJPY #1852904759). Once latched, it stays latched."""
+    from datetime import timedelta as _td
+    from app.database import SessionLocal
+    from app.models.trading import Candle, Trade
+    from app.models.user import User
+    from app.services.mgmt import assess_position
+
+    db = SessionLocal()
+    try:
+        now = utcnow()
+        opened = now - _td(hours=3)
+        uid = db.query(User).first().id
+        # bars: price runs THROUGH tp1 (110), then falls back below it
+        for i in range(12):
+            px = 100.0 + (10.0 if i == 4 else 0.0)     # one bar tags 110
+            db.add(Candle(symbol="LATCH", tf="15m",
+                          ts=opened + _td(minutes=15 * i),
+                          open=px, high=px + 0.5, low=px - 0.5, close=px))
+        t = Trade(user_id=uid, symbol="LATCH", direction="BUY",
+                  status="open", ticket="LATCH1", entry_price=100.0,
+                  sl=95.0, tp=110.0, open_time=opened)
+        db.add(t)
+        db.commit()
+        msg = assess_position(db, t, now=now)
+        # leave no open position behind: the journal emitter walks EVERY
+        # open trade, so a test fixture left open silently changes another
+        # test's message count.
+        db.delete(t)
+        db.query(Candle).filter_by(symbol="LATCH").delete()
+        db.commit()
+    finally:
+        db.close()
+    # price is back at 100 — pre-v4.67 this returned ENTRY/IN_PROFIT and
+    # would flip back to TP1 on the next cross. Now it stays TP1.
+    assert msg["state"] == "TP1" and msg["action"] == "TP1"
+    assert "LATCHED" in " ".join(msg["why"])
+    assert msg["levels"].get("price") is not None     # delta is computable

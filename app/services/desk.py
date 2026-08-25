@@ -323,6 +323,15 @@ def _alignment(decision: str, bias: str) -> str:
     that was true when the candidate was created, and it is already
     written on the row (write-once).
     """
+    # v4.67 — AN UNKNOWN SIDE IS UNKNOWN ALIGNMENT. Without this, a row
+    # (or a live context) carrying no BUY/SELL silently fell through to
+    # AGAINST-BIAS, because "not BUY" is not the same claim as "SELL".
+    # Caught on the live USDJPY card, which reported a cell keyed
+    # `aligned=AGAINST-BIAS` for a context whose side was never known.
+    # The existing tables pass BUY/SELL only, so their cells are
+    # unchanged; this closes the door for every other caller.
+    if decision not in ("BUY", "SELL"):
+        return "UNKNOWN"
     b = (bias or "").strip().lower()
     if b in ("", "unknown", "stale", "invalid", "neutral"):
         return "UNKNOWN"

@@ -102,9 +102,20 @@ def profile_verdict(rows: list, ctx: dict) -> dict:
         dropped.append(nxt)
 
 
-def adaptive_decision(verdict: dict, setup_ready: bool) -> dict:
+def adaptive_decision(verdict: dict, setup_ready: bool,
+                      position_open: bool = False) -> dict:
     """The SHADOW decision, mapped deterministically from the cell —
     never from feeling. It gates nothing; the label says so."""
+    # v4.67 — THE ENTRY QUESTION IS CLOSED ONCE A POSITION EXISTS. The
+    # live card rendered a green ALLOW directly above its own sentence
+    # "a real broker position exists — entry conditions no longer do":
+    # two contradictory claims on one card. ALLOW/CAUTION/BLOCK are
+    # ENTRY verdicts; while a position is open the honest answer is
+    # that this verdict does not apply, and the cell stays as context.
+    if position_open:
+        return {"state": "N/A", "why": "a position is open — this is an "
+                                       "ENTRY verdict and the entry question "
+                                       "is closed; management rules apply"}
     if not setup_ready:
         return {"state": "WAIT", "why": "setup not ready — the cell only "
                                         "matters when there is a setup"}
@@ -141,7 +152,8 @@ def symbol_card(db: Session, symbol: str, bot: dict | None = None) -> dict:
         "news": bot.get("news")})
     verdict = profile_verdict(rows, ctx)
     ready = bot.get("stage") in ("DEVELOPING", "READY", "ACTIVE")
-    decision = adaptive_decision(verdict, ready)
+    decision = adaptive_decision(verdict, ready,
+                                 position_open=bot.get("stage") == "ACTIVE")
     # population TWO's early tally — mirrored v7 signals + closed money
     sigs = (db.query(Signal)
             .filter(Signal.system == "v7", Signal.symbol == symbol).all())
