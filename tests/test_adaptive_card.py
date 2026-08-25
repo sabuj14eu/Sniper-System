@@ -125,3 +125,72 @@ def test_radar_separates_dead_feeds_and_carries_the_chip(client, user_client):
     assert "limbo is not a state" in page
     assert "Adaptive" in page                      # the chip column
     assert "SHADOW, gates nothing" in page or "gates nothing" in page
+
+
+def test_mfe_mae_report_counts_the_two_management_populations(client):
+    """v4.66 §11 seed — counts only: SL rows that reached >=1R MFE first
+    (a breakeven rule's rows) and TP1 rows that survived <=-0.5R MAE (a
+    tighter stop's victims). No counterfactual expectancy anywhere."""
+    from datetime import timedelta
+    from app.database import SessionLocal
+    from app.models.trading import LaneObservation
+    from app.services.evidence_integrity import mfe_mae_report
+
+    db = SessionLocal()
+    try:
+        db.query(LaneObservation).filter_by(lookback=82).delete()
+        now = utcnow()
+
+        def row(outcome, r, mae, mfe, i=[0]):
+            i[0] += 15
+            return LaneObservation(
+                symbol="MGMTEV", engine="auto-v1", tf="15m", lookback=82,
+                bar_ts=now - timedelta(minutes=i[0]), created_at=now,
+                decision="BUY", bias="bullish", entry=100.0, sl=90.0,
+                tp1=115.0, last_close=101.0, atr=10.0, entry_dist_atr=0.1,
+                outcome=outcome, outcome_r=r, mae_r=mae, mfe_r=mfe,
+                evaluated_at=now)
+        db.add(row("SL", -1.0, -1.0, 1.4))      # died with profit on table
+        db.add(row("SL", -1.0, -1.0, 0.3))      # died without
+        db.add(row("TP1", 1.5, -0.8, 1.5))      # survived deep drawdown
+        db.add(row("TP1", 1.5, -0.1, 1.5))      # comfortable winner
+        db.commit()
+        out = mfe_mae_report(db)
+    finally:
+        db.close()
+    assert "fault" not in out
+    assert out["died_with_profit"] >= 1
+    assert out["survived_drawdown"] >= 1
+    assert "harness" in out["note"].lower()     # no casual expectancy
+    assert out["by_outcome"]["SL"]["avg_mfe_r"] is not None
+
+
+def test_chart_shows_management_journal_and_desk_shows_seed(client, user_client):
+    from datetime import timedelta as _td
+    from app.database import SessionLocal
+    from app.models.trading import Candle, DeskMessage
+
+    db = SessionLocal()
+    try:
+        now = utcnow()
+        for i in range(20):
+            db.add(Candle(symbol="MGJRN", tf="15m",
+                          ts=now - _td(minutes=15 * (21 - i)),
+                          open=10, high=10.1, low=9.9, close=10))
+        db.add(DeskMessage(ticket="777", symbol="MGJRN", origin="V7",
+                           state="IN_PROFIT", action="PROTECT",
+                           why=["price 1R beyond entry"],
+                           invalidation={"hard": 9.5},
+                           changed={"sl_suggestion": "9.5 -> 9.9"},
+                           valid_until=now + _td(minutes=30)))
+        db.commit()
+    finally:
+        db.close()
+    page = user_client.get("/chart?symbol=MGJRN").text
+    assert "Management journal" in page
+    assert "SUGGESTIONS — no path to MT5, ever" in page
+    assert "PROTECT" in page and "sl_suggestion" in page
+    desk = user_client.get("/desk?symbol=MGJRN").text
+    assert "Management evidence seed" in desk
+    assert "died with profit on the table" in desk
+    assert "a harness question" in desk or "harness" in desk

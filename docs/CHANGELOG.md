@@ -1,5 +1,31 @@
 # Changelog
 
+## 4.66 — adaptive management: the platform's honest share
+
+Shyam's Adaptive Trade Management spec, routed by ownership. The laws
+it states (SL may NEVER widen; setup-SL is not position-SL; trail only
+on closed-bar confirmed structure; no future information; shadow before
+enforce) are AFFIRMED — they restate mgmt-v1's and the autonomy plan's
+own rules. What the platform ships now:
+
+- **🧾 Management journal on /chart** (§17): the append-only
+  desk_messages rows rendered as a timeline — time, ticket, state,
+  action, WHY, and 🔄 what changed. Labelled "SUGGESTIONS — no path to
+  MT5, ever". This journal is the only route any management rule has
+  to being validated.
+- **Management evidence seed on /desk** (§11): MAE/MFE of every
+  resolved trade (recorded at resolution from closed bars — no future
+  information), with the two counts any rule would touch: DIED WITH
+  PROFIT ON THE TABLE (SL trades that reached ≥1R MFE first — the
+  breakeven rule's rows) and SURVIVED DEEP DRAWDOWN (TP1 trades that
+  went ≤ −0.5R first — the tighter stop's victims). COUNTS ONLY: the
+  managed-vs-entry-only expectancy comparison is a harness run, never
+  a casual division.
+- Ownership recorded in OPEN_ITEMS: any engine that MOVES a stop is
+  bot-box stage 6 — harness first, after the collection week, one
+  organ per week, shadow → review → explicit approval. Management
+  profiles (per-condition best action) come only after that.
+
 ## 4.65 — Adaptive Decision card (approved spec) + radar hygiene
 
 Platform half of ADAPTIVE_GATES_SPEC.md ("gates protect, they do not

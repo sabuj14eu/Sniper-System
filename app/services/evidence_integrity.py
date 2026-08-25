@@ -532,3 +532,58 @@ def news_cut(db: Session) -> dict:
                      "and moves only on a human decision after BOTH "
                      "populations are cut this way; cells under the floor "
                      "decide nothing")}
+
+
+@_read_model
+def mfe_mae_report(db: Session, engine: str | None = None) -> dict:
+    """v4.66 — the MEASUREMENT SEED for adaptive trade management
+    (Shyam's §11: 'do not assume management works — measure it').
+
+    Every resolved lane row already stores its maximum favourable and
+    adverse excursion (MAE/MFE, recorded at resolution from closed bars
+    only — no future information). This counts the two populations any
+    management rule would touch:
+
+      · DIED WITH PROFIT ON THE TABLE — SL rows whose MFE reached ≥1R
+        first: the rows a breakeven rule would have intercepted.
+      · SURVIVED DEEP DRAWDOWN — TP1 rows whose MAE went ≤ −0.5R: the
+        rows a tighter stop would have killed.
+
+    COUNTS ONLY. No counterfactual expectancy is derived here: replaying
+    a management rule against stored bars is the BACKTEST HARNESS'S job
+    (bot-side, stage 6, one organ per week) — a managed-vs-unmanaged
+    expectancy computed casually is hindsight wearing a lab coat."""
+    q = (db.query(LaneObservation)
+         .filter(LaneObservation.outcome.in_(FILLED_OUTCOMES),
+                 LaneObservation.outcome_r.isnot(None)))
+    if engine:
+        q = q.filter(LaneObservation.engine == engine)
+    rows = q.all()
+    by_outcome = {}
+    for oc in FILLED_OUTCOMES:
+        sub = [r for r in rows if r.outcome == oc]
+        with_exc = [r for r in sub
+                    if r.mae_r is not None and r.mfe_r is not None]
+        by_outcome[oc] = {
+            "n": len(sub), "with_excursions": len(with_exc),
+            "avg_mae_r": round(sum(r.mae_r for r in with_exc)
+                               / len(with_exc), 3) if with_exc else None,
+            "avg_mfe_r": round(sum(r.mfe_r for r in with_exc)
+                               / len(with_exc), 3) if with_exc else None,
+        }
+    sl_rows = [r for r in rows if r.outcome == "SL"
+               and r.mfe_r is not None]
+    tp_rows = [r for r in rows if r.outcome == "TP1"
+               and r.mae_r is not None]
+    return {
+        "rule": "mgmt-evidence-v1", "by_outcome": by_outcome,
+        "died_with_profit": sum(1 for r in sl_rows if r.mfe_r >= 1.0),
+        "died_with_profit_of": len(sl_rows),
+        "survived_drawdown": sum(1 for r in tp_rows if r.mae_r <= -0.5),
+        "survived_drawdown_of": len(tp_rows),
+        "engine": engine or "all engines",
+        "note": ("counts only — the raw material for any management rule. "
+                 "Whether a breakeven/trail rule ADDS expectancy is a "
+                 "harness question (managed vs entry-only, same rows, "
+                 "no hindsight), never a casual division here."),
+    }

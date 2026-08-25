@@ -198,6 +198,24 @@ own filled trades. See CLAUDE.md "EVIDENCE AUTHORITY".
   reporter restart week; tonight's close should print it. **If the DXY
   1d series has not advanced past Aug 20 by Tuesday 2026-08-25, flag
   it to the bot session as a stalled series.**
+- 📋 **ADAPTIVE TRADE MANAGEMENT — spec received 2026-08-25, routed:**
+  the never-widen law (BUY: new_SL >= old_SL; SELL: new_SL <= old_SL),
+  setup-SL vs position-SL separation, closed-bar-only trailing, no
+  future information, and shadow-before-enforce are all AFFIRMED — they
+  restate mgmt-v1's and the autonomy plan's own laws. Ownership split:
+  · PLATFORM (done, v4.66): management journal timeline on /chart
+    (desk_messages, §17); MAE/MFE management-evidence seed on /desk
+    (§11 counts: died-with-profit, survived-drawdown). mgmt-v1 keeps
+    suggesting and journaling; SL suggestions already only tighten.
+  · BOT BOX (stage 6, harness first, AFTER the collection week, one
+    organ per week): any engine that actually MOVES a stop — BE rule,
+    structure trail, dynamic TP beyond the current ladder. The
+    managed-vs-entry-only expectancy comparison is a HARNESS run over
+    stored bars (no hindsight), never a casual division; management
+    profiles (per-condition best action) come only after that, through
+    shadow → review → explicit approval, exactly like the entry gates.
+  · News-aware management uses the existing news regime card inputs;
+    the HIGH-news block stands unchanged.
 - ⬜ **Item 11: macro transmission read model — PLATFORM, next organ.**
   Event → T+1D/5D/20D legs (DXY, US10Y, asset) computed from stored
   1d candles over the recorded `event_reactions`, each leg KNOWN or

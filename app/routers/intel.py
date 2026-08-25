@@ -830,6 +830,7 @@ def trade_desk(request: Request, symbol: str = "", brief_error: str = "",
                                                  distance_funnel,
                                                  far_bucket_arithmetic,
                                                  far_bucket_cuts,
+                                                 mfe_mae_report,
                                                  news_cut)
 
     return templates.TemplateResponse(request, "dash/desk.html", {
@@ -849,6 +850,10 @@ def trade_desk(request: Request, symbol: str = "", brief_error: str = "",
         "far_cuts": far_bucket_cuts(db),
         # v4.57 — news-state at birth as a cut, like the with-trend split
         "news_cut": news_cut(db),
+        # v4.66 — the management-evidence seed: MAE/MFE counts, the raw
+        # material for any future management rule. Counts, never a
+        # counterfactual expectancy (that is the harness's job).
+        "mgmt_evidence": mfe_mae_report(db),
         "populations": POPULATIONS,
         "populations_note": POPULATIONS_NOTE,
         # v4.37 — is the far bucket measuring DISTANCE or DIRECTION?

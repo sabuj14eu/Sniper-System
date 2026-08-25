@@ -327,6 +327,25 @@ def _bot_state(db: Session, sym: str, mgmt: dict | None = None) -> dict:
             "as_of": utcnow(), "timeline": timeline}
 
 
+def _mgmt_journal(db: Session, sym: str) -> list[dict]:
+    """Last emitted management messages for this symbol — the timeline
+    that answers 'did the desk actually manage the trade intelligently'
+    rather than merely 'did SL or TP eventually hit'. Read-only over the
+    append-only journal; a broken read renders empty-with-reason via the
+    template's named absence."""
+    from app.models.trading import DeskMessage
+
+    try:
+        rows = (db.query(DeskMessage).filter(DeskMessage.symbol == sym)
+                .order_by(DeskMessage.id.desc()).limit(10).all())
+        return [{"t": aware(m.created_at).strftime("%d %b %H:%M"),
+                 "ticket": m.ticket, "state": m.state, "action": m.action,
+                 "why": (m.why or [""])[0],
+                 "changed": m.changed or {}} for m in rows]
+    except Exception:                            # noqa: BLE001
+        return []
+
+
 @router.get("/chart")
 def chart_page(request: Request, symbol: str = "GOLD", tf: str = "15",
                db: Session = Depends(get_db),
@@ -390,6 +409,10 @@ def chart_page(request: Request, symbol: str = "GOLD", tf: str = "15",
         "bot": bot,
         "adaptive": symbol_card(db, sym, bot),
         "news_regime": news_regime(db, sym),
+        # v4.66 — the management journal (§17): what the desk SAID about
+        # each position, bar by bar, from the append-only desk_messages
+        # rows it has journaled since v4.29. Suggestions only, replayable.
+        "mgmt_journal": _mgmt_journal(db, sym),
         "decimals": px_decimals(sym),
         "mgmt": mgmt,
     })

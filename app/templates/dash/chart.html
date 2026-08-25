@@ -412,6 +412,41 @@
   </div>
 </div>
 
+{# ══ 🧾 MANAGEMENT JOURNAL (v4.66, adaptive-management spec §17) — what
+   the desk SAID about each position, bar by bar, from the append-only
+   desk_messages journal (v4.29). This answers "did the desk manage the
+   trade intelligently", never merely "did SL or TP eventually hit".
+   Suggestions only — no row here ever reached MT5; a human's hand moves
+   every stop, and SL suggestions can only ever TIGHTEN (mgmt-v1 law:
+   more protective as a trade improves, never more reckless because it
+   is losing). ══ #}
+<div class="mt-3 bg-slate-900 border border-slate-800 rounded-xl p-4">
+  <div class="flex flex-wrap items-center gap-2 mb-1">
+    <h3 class="font-semibold text-white">🧾 Management journal — {{ symbol }}</h3>
+    <span class="text-[10px] bg-slate-800 text-slate-400 rounded px-2 py-0.5 font-mono">desk_messages · append-only</span>
+    <span class="text-[10px] bg-amber-900/60 text-amber-300 rounded px-2 py-0.5">SUGGESTIONS — no path to MT5, ever</span>
+  </div>
+  {% if mgmt_journal %}
+  <table class="data w-full text-xs">
+    {% for m in mgmt_journal %}
+    <tr>
+      <td class="font-mono text-slate-500">{{ m.t }}</td>
+      <td class="font-mono text-slate-500">#{{ m.ticket }}</td>
+      <td class="text-slate-300">{{ m.state }}</td>
+      <td class="font-semibold {{ {'EXIT_WARNING':'text-rose-400','EXIT':'text-rose-400','PROTECT':'text-amber-300','MOVE_SL':'text-amber-300','TRAIL':'text-amber-300','TP1':'text-violet-300','HOLD':'text-slate-200'}.get(m.action, 'text-slate-400') }}">{{ m.action or '—' }}</td>
+      <td class="text-slate-500">{{ m.why }}</td>
+      <td class="text-[10px] text-sky-400">{% if m.changed %}🔄 {% for k, val in m.changed.items() %}{{ k }}: {{ val }}{{ ' · ' if not loop.last }}{% endfor %}{% endif %}</td>
+    </tr>
+    {% endfor %}
+  </table>
+  <div class="text-[10px] text-slate-600 mt-1">every emitted judgement, with WHAT changed and WHY — this journal is
+    the only route any management rule has to being validated (replayed against outcomes, Phase 2).</div>
+  {% else %}
+  <div class="text-[11px] text-slate-500">no management messages journaled for {{ symbol }} yet — rows accrue
+    while a position is open and judged; an empty journal is a state, not a blank.</div>
+  {% endif %}
+</div>
+
 <script>
 (function () {
   var SYM = {{ symbol|tojson }}, TF = {{ tf|tojson }}, DP = {{ decimals }};

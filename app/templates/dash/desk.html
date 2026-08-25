@@ -989,6 +989,35 @@
   </table></div>
   <div class="text-[10px] text-slate-600 mt-1">{{ news_cut.get('note') }}</div>
   {% endif %}
+
+  {# ---- v4.66: the management-evidence seed (adaptive-management spec
+     §11) — MAE/MFE counts. COUNTS ONLY: whether a breakeven/trail rule
+     ADDS expectancy is a harness question, never a casual division. ---- #}
+  {% if mgmt_evidence.get('fault') %}
+  <div class="text-[11px] text-rose-400 mt-3">FAULT — {{ mgmt_evidence.get('fault') }}</div>
+  {% else %}
+  <div class="text-[11px] text-slate-400 mt-4 mb-1">🧾 Management evidence seed — excursions of resolved trades
+    <span class="text-[9px] bg-slate-800 text-slate-400 rounded px-1 py-0.5 font-mono">{{ mgmt_evidence.get('rule') }}</span></div>
+  <div class="overflow-x-auto"><table class="data w-full text-xs mb-1">
+    <tr class="text-slate-500"><th class="text-left">Outcome</th><th>n</th><th>with MAE/MFE</th><th>avg MAE</th><th>avg MFE</th></tr>
+    {% for oc in ('TP1', 'SL', 'TIMEOUT') %}
+    {% set c = mgmt_evidence.get('by_outcome', {}).get(oc, {}) %}
+    <tr><td class="text-slate-300">{{ oc }}</td>
+      <td class="text-center">{{ c.get('n', 0) }}</td>
+      <td class="text-center">{{ c.get('with_excursions', 0) }}</td>
+      <td class="text-center font-mono text-rose-300">{{ c.get('avg_mae_r') if c.get('avg_mae_r') is not none else '—' }}</td>
+      <td class="text-center font-mono text-emerald-400">{{ c.get('avg_mfe_r') if c.get('avg_mfe_r') is not none else '—' }}</td></tr>
+    {% endfor %}
+  </table></div>
+  <div class="text-[11px] text-slate-400">
+    💀→💰 <b class="text-slate-300">died with profit on the table:</b>
+    {{ mgmt_evidence.get('died_with_profit', 0) }} of {{ mgmt_evidence.get('died_with_profit_of', 0) }} SL trades reached ≥1R favourable excursion first
+    — the rows a breakeven rule would have intercepted.
+    · 🩸→💰 <b class="text-slate-300">survived deep drawdown:</b>
+    {{ mgmt_evidence.get('survived_drawdown', 0) }} of {{ mgmt_evidence.get('survived_drawdown_of', 0) }} TP1 trades went ≤ −0.5R first
+    — the rows a tighter stop would have killed.</div>
+  <div class="text-[10px] text-slate-600 mt-1">{{ mgmt_evidence.get('note') }}</div>
+  {% endif %}
 </div>
 
 <div class="bg-slate-900 border border-slate-800 rounded-xl p-4 text-xs text-slate-500">
