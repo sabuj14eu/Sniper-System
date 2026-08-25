@@ -58,6 +58,72 @@
   {% endif %}
 </div>
 
+{# ---- The levels, in words as well as lines. A line with no provenance
+   is indistinguishable from an opinion. ---- #}
+<div class="mt-3 grid md:grid-cols-3 gap-3">
+  <div class="md:col-span-2 bg-slate-900 border border-slate-800 rounded-xl p-4">
+    <div class="text-[10px] uppercase tracking-wider text-slate-500 mb-2">Levels on this chart</div>
+    {% if levels.has %}
+    <div class="flex flex-wrap gap-x-6 gap-y-2 text-sm">
+      {% for l in levels.lines %}
+      <div class="flex items-center gap-2 {{ 'opacity-50' if levels.stale }}">
+        <span class="inline-block w-6 h-0" style="border-top:2px {{ 'dashed' if l.kind == 'tp' or levels.stale else 'solid' }} {{ '#64748b' if levels.stale else {'entry':'#38bdf8','sl':'#f43f5e','tp':'#a78bfa'}.get(l.kind, '#94a3b8') }}"></span>
+        <span class="text-slate-400">{{ l.label }}{{ ' (expired)' if levels.stale }}</span>
+        <span class="font-mono {{ 'text-slate-500' if levels.stale else 'text-white' }}">{{ '%.*f'|format(decimals, l.value) }}</span>
+      </div>
+      {% endfor %}
+      <div class="flex items-center gap-2">
+        <span class="inline-block w-6 h-0" style="border-top:2px solid #64748b"></span>
+        <span class="text-slate-400">Price now</span>
+      </div>
+    </div>
+    <div class="text-[11px] text-slate-600 mt-3">
+      From <span class="font-mono">{{ levels.signal_id }}</span> · {{ levels.system }} · {{ levels.direction }} ·
+      {{ levels.status }}{% if levels.grade %} · grade {{ levels.grade }}{% endif %}{% if levels.rr %} · R:R {{ levels.rr }}{% endif %}
+      · sent {{ levels.at[:16].replace('T', ' ') }} UTC
+    </div>
+    <div class="text-[11px] mt-1 {{ 'text-rose-300 font-semibold' if levels.stale else 'text-amber-300/80' }}">{{ levels.note }}</div>
+    {% else %}
+    <div class="text-sm text-slate-500">{{ levels.note }}</div>
+    {% endif %}
+    {# v4.62 — the ladder legend, OUTSIDE the signal branch: it matters
+       most exactly when no live signal exists and the map would
+       otherwise be blank. A thin dotted line is never a plan; absence
+       is named too. #}
+    <div class="text-[11px] text-slate-500 mt-2 border-t border-slate-800 pt-2">
+      {% if ladder %}▫ thin dotted lines: the desk's <b>structural level ladder</b>
+      ({{ ladder | length }} level(s), same engine as /desk and the brief) — context only,
+      never a plan; levels beyond the visible range are on the desk's ladder table.
+      {% else %}no structural ladder for this symbol — the level engine needs stored candles;
+      nothing is drawn from guesswork.{% endif %}</div>
+  </div>
+
+  <div class="bg-slate-900 border border-slate-800 rounded-xl p-4">
+    <div class="text-[10px] uppercase tracking-wider text-slate-500 mb-2">Why this setup exists</div>
+    {% if levels.why %}
+    <div class="text-sm text-slate-300">{{ levels.why }}</div>
+    <div class="text-[11px] text-slate-600 mt-2">The brain's own words, verbatim.</div>
+    {% else %}
+    <div class="text-sm text-slate-500">No reason was sent with this signal.
+      <span class="text-slate-600">An action would not render without one — but this page renders no action.</span></div>
+    {% endif %}
+  </div>
+</div>
+
+{% endif %}{# ← end of the bridge-dependent section (v4.33).
+
+   The panel and NY column below are OUTSIDE it on purpose. They read
+   stored candles and broker positions — nothing from the bridge — but
+   they used to sit inside this branch, so an unconfigured feed silently
+   deleted the whole NY block from the page. An absent panel is
+   indistinguishable from a broken one. Render the reason, never the
+   absence. #}
+
+{# v4.65 — the BOT STATE and ADAPTIVE cards moved OUTSIDE the
+   bridge-dependent branch: they read stored data, not the live
+   feed, and a missing bridge must not delete them (the v4.33
+   lesson — an absent panel is indistinguishable from a broken
+   one). #}
 {# ══ 🤖 LIVE BOT STATE (v4.63) — what the bot thinks NOW. This is the
    desk's own intraday candidate recomputed every render (and every 5m
    auto-refresh), NOT the last signal: a signal is an event, a bot state
@@ -176,66 +242,71 @@
   {% endif %}
 </div>
 
-{# ---- The levels, in words as well as lines. A line with no provenance
-   is indistinguishable from an opinion. ---- #}
-<div class="mt-3 grid md:grid-cols-3 gap-3">
-  <div class="md:col-span-2 bg-slate-900 border border-slate-800 rounded-xl p-4">
-    <div class="text-[10px] uppercase tracking-wider text-slate-500 mb-2">Levels on this chart</div>
-    {% if levels.has %}
-    <div class="flex flex-wrap gap-x-6 gap-y-2 text-sm">
-      {% for l in levels.lines %}
-      <div class="flex items-center gap-2 {{ 'opacity-50' if levels.stale }}">
-        <span class="inline-block w-6 h-0" style="border-top:2px {{ 'dashed' if l.kind == 'tp' or levels.stale else 'solid' }} {{ '#64748b' if levels.stale else {'entry':'#38bdf8','sl':'#f43f5e','tp':'#a78bfa'}.get(l.kind, '#94a3b8') }}"></span>
-        <span class="text-slate-400">{{ l.label }}{{ ' (expired)' if levels.stale }}</span>
-        <span class="font-mono {{ 'text-slate-500' if levels.stale else 'text-white' }}">{{ '%.*f'|format(decimals, l.value) }}</span>
-      </div>
-      {% endfor %}
-      <div class="flex items-center gap-2">
-        <span class="inline-block w-6 h-0" style="border-top:2px solid #64748b"></span>
-        <span class="text-slate-400">Price now</span>
-      </div>
-    </div>
-    <div class="text-[11px] text-slate-600 mt-3">
-      From <span class="font-mono">{{ levels.signal_id }}</span> · {{ levels.system }} · {{ levels.direction }} ·
-      {{ levels.status }}{% if levels.grade %} · grade {{ levels.grade }}{% endif %}{% if levels.rr %} · R:R {{ levels.rr }}{% endif %}
-      · sent {{ levels.at[:16].replace('T', ' ') }} UTC
-    </div>
-    <div class="text-[11px] mt-1 {{ 'text-rose-300 font-semibold' if levels.stale else 'text-amber-300/80' }}">{{ levels.note }}</div>
-    {% else %}
-    <div class="text-sm text-slate-500">{{ levels.note }}</div>
-    {% endif %}
-    {# v4.62 — the ladder legend, OUTSIDE the signal branch: it matters
-       most exactly when no live signal exists and the map would
-       otherwise be blank. A thin dotted line is never a plan; absence
-       is named too. #}
-    <div class="text-[11px] text-slate-500 mt-2 border-t border-slate-800 pt-2">
-      {% if ladder %}▫ thin dotted lines: the desk's <b>structural level ladder</b>
-      ({{ ladder | length }} level(s), same engine as /desk and the brief) — context only,
-      never a plan; levels beyond the visible range are on the desk's ladder table.
-      {% else %}no structural ladder for this symbol — the level engine needs stored candles;
-      nothing is drawn from guesswork.{% endif %}</div>
+{# ══ 🧠 ADAPTIVE DECISION CARD (v4.65, approved spec) — cells explain,
+   nothing gates. SHADOW until enforcement passes the ceremony. UNKNOWN
+   renders as UNKNOWN with its n — never coloured as a verdict. ══ #}
+<div class="mt-3 bg-slate-900 border border-slate-800 rounded-xl p-4">
+  <div class="flex flex-wrap items-center gap-2 mb-2">
+    <h3 class="font-semibold text-white">🧠 Adaptive decision</h3>
+    <span class="text-[10px] bg-amber-900/60 text-amber-300 rounded px-2 py-0.5 font-semibold">SHADOW — explains, gates nothing</span>
+    <span class="text-[10px] text-slate-500 font-mono">{{ adaptive.get('rule') }}</span>
   </div>
-
-  <div class="bg-slate-900 border border-slate-800 rounded-xl p-4">
-    <div class="text-[10px] uppercase tracking-wider text-slate-500 mb-2">Why this setup exists</div>
-    {% if levels.why %}
-    <div class="text-sm text-slate-300">{{ levels.why }}</div>
-    <div class="text-[11px] text-slate-600 mt-2">The brain's own words, verbatim.</div>
-    {% else %}
-    <div class="text-sm text-slate-500">No reason was sent with this signal.
-      <span class="text-slate-600">An action would not render without one — but this page renders no action.</span></div>
-    {% endif %}
+  {% if adaptive.get('fault') %}
+  <div class="text-[11px] text-rose-400">FAULT — {{ adaptive.get('fault') }}: {{ adaptive.get('error') }}</div>
+  {% else %}
+  {% set ov = adaptive.get('overall', {}) %}
+  {% set vd = adaptive.get('verdict', {}) %}
+  {% set dc = adaptive.get('decision', {}) %}
+  <div class="grid md:grid-cols-3 gap-3 text-xs">
+    <div>
+      <div class="text-[10px] uppercase tracking-wider text-slate-500">overall asset profile</div>
+      {% if ov.get('n', 0) >= 20 %}
+      <div class="font-mono {{ 'text-rose-300' if ov.expectancy_r < 0 else 'text-emerald-400' }}">
+        {{ '%+.3f' % ov.expectancy_r }}R · n={{ ov.n }} · {{ ov.confidence }}</div>
+      {% else %}
+      <div class="text-slate-500">UNKNOWN · n={{ ov.get('n', 0) }} — under the floor, not a verdict</div>
+      {% endif %}
+      <div class="text-[10px] uppercase tracking-wider text-slate-500 mt-2">current conditional profile</div>
+      {% if vd.get('cell') == 'UNKNOWN' %}
+      <div class="text-slate-500">UNKNOWN · n={{ vd.get('n', 0) }} — {{ vd.get('condition') }}</div>
+      {% else %}
+      <div class="{{ 'text-emerald-400' if vd.cell == 'POSITIVE CELL' else 'text-rose-300' }} font-semibold">
+        {{ vd.cell }} · {{ '%+.3f' % vd.expectancy_r }}R · n={{ vd.n }}</div>
+      <div class="text-[10px] text-slate-500">at: {{ vd.get('condition') }}</div>
+      {% endif %}
+      {% if vd.get('dropped') %}<div class="text-[10px] text-slate-600">backoff dropped: {{ vd.dropped | join(' → ') }}</div>{% endif %}
+      <div class="text-[10px] text-slate-500 mt-1">CONFIDENCE: <b>{{ vd.get('confidence', 'UNKNOWN') }}</b></div>
+    </div>
+    <div>
+      <div class="text-[10px] uppercase tracking-wider text-slate-500">adaptive decision (shadow)</div>
+      <div class="text-lg font-bold
+        {{ {'ALLOW':'text-emerald-400','CAUTION':'text-amber-300','WAIT':'text-slate-400','BLOCK':'text-rose-400'}.get(dc.get('state'), 'text-slate-400') }}">
+        {{ {'ALLOW':'🟢','CAUTION':'🟡','WAIT':'⚪','BLOCK':'🔴'}.get(dc.get('state'), '⚪') }} {{ dc.get('state') }}</div>
+      <div class="text-[11px] text-slate-500">{{ dc.get('why') }}</div>
+      <div class="text-[10px] uppercase tracking-wider text-slate-500 mt-2">confirmation</div>
+      <div class="text-[11px] text-slate-400">{{ bot.get('confirmation', {}).get('text', '—') }}</div>
+      <div class="text-[10px] text-slate-600 mt-1">mirror (population two): {{ adaptive.get('mirror', {}).get('signals', 0) }} v7 signal(s),
+        {{ adaptive.get('mirror', {}).get('closed_trades', 0) }} closed — grade cells UNKNOWN until closes accumulate</div>
+    </div>
+    <div>
+      <div class="text-[10px] uppercase tracking-wider text-slate-500">news regime</div>
+      {% if news_regime.get('fault') %}
+      <div class="text-[11px] text-rose-400">FAULT — {{ news_regime.get('fault') }}</div>
+      {% else %}
+      <div class="font-bold
+        {{ {'NORMAL':'text-emerald-400','PRE-EVENT':'text-amber-300','EVENT':'text-orange-400','POST-NEWS':'text-sky-300'}.get(news_regime.get('regime'), 'text-slate-400') }}">
+        {{ {'NORMAL':'🟢','PRE-EVENT':'🟡','EVENT':'🟠','POST-NEWS':'🔵'}.get(news_regime.get('regime'), '•') }} {{ news_regime.get('regime') }}</div>
+      <div class="text-[11px] text-slate-500">{{ news_regime.get('detail') }}</div>
+      <div class="text-[10px] text-slate-600 mt-1">event profile: {{ news_regime.get('profile') }}</div>
+      <div class="text-[10px] text-slate-600 mt-1">{{ news_regime.get('note') }}</div>
+      {% endif %}
+    </div>
   </div>
+  <div class="text-[10px] text-slate-600 mt-2">{{ adaptive.get('note') }}</div>
+  {% endif %}
 </div>
 
-{% endif %}{# ← end of the bridge-dependent section (v4.33).
 
-   The panel and NY column below are OUTSIDE it on purpose. They read
-   stored candles and broker positions — nothing from the bridge — but
-   they used to sit inside this branch, so an unconfigured feed silently
-   deleted the whole NY block from the page. An absent panel is
-   indistinguishable from a broken one. Render the reason, never the
-   absence. #}
 
 {# ══════════ 🧭 POSITION MANAGEMENT PANEL (v4.29, bot box envelope spec).
    Every action shown here came from mgmt._envelope, which REFUSES to

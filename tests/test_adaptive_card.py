@@ -1,0 +1,127 @@
+"""v4.65 — Adaptive Decision card (approved spec), display-only.
+
+Proofs:
+- cell logic mirrors the bot's conditional_profile: n<20 is UNKNOWN
+  always; hierarchical backoff drops dims in the fixed order and names
+  what it dropped; Shyam's GOLD example answers per-cell, not pooled;
+- the SHADOW decision maps deterministically (ALLOW/CAUTION/WAIT/BLOCK)
+  and setup-not-ready always WAITs;
+- the card renders on /chart labelled SHADOW, with UNKNOWN rendered as
+  UNKNOWN with its n — never coloured as a verdict;
+- the radar separates dead feeds (NO DATA / 11d+ stale) into their own
+  strip and carries the shadow chip per living row.
+"""
+from datetime import timedelta
+
+from app.models.user import utcnow
+
+
+def _obs(symbol="ADPT", side="BUY", bias="bullish", session="NEW YORK",
+         dist=0.4, news="low", r=1.0, minutes=[0]):
+    from app.models.trading import LaneObservation
+
+    minutes[0] += 15
+    return LaneObservation(
+        symbol=symbol, engine="auto-v1", tf="15m", lookback=81,
+        bar_ts=utcnow() - timedelta(minutes=minutes[0]), created_at=utcnow(),
+        decision=side, bias=bias, session=session, news=news,
+        entry=100.0, sl=90.0, tp1=115.0, last_close=100 + dist * 10,
+        atr=10.0, entry_dist_atr=dist,
+        outcome="TP1" if r > 0 else "SL", outcome_r=r, evaluated_at=utcnow())
+
+
+def test_shyams_gold_example_cells_beat_the_pooled_label(client):
+    from app.services.adaptive_profile import (cell_stats, context_of,
+                                               profile_verdict)
+
+    good = [_obs(r=0.8) for _ in range(25)]           # NY aligned near, +
+    bad = [_obs(side="SELL", bias="bullish", session="ASIA", dist=4.0,
+                r=-1.0) for _ in range(30)]           # counter-trend far, −
+    rows = good + bad
+    assert cell_stats(rows)["expectancy_r"] < 0       # pooled says "bad"
+    ctx_good = context_of({"decision": "BUY", "bias": "bullish",
+                           "session": "NEW YORK", "entry_dist_atr": 0.4,
+                           "news": "low"})
+    v = profile_verdict(rows, ctx_good)
+    assert v["cell"] == "POSITIVE CELL" and v["n"] == 25
+    assert "session=NEW YORK" in v["condition"]
+    ctx_bad = context_of({"decision": "SELL", "bias": "bullish",
+                          "session": "ASIA", "entry_dist_atr": 4.0,
+                          "news": "low"})
+    v2 = profile_verdict(rows, ctx_bad)
+    assert v2["cell"] == "NEGATIVE CELL"
+
+
+def test_floor_and_backoff_are_honest(client):
+    from app.services.adaptive_profile import context_of, profile_verdict
+
+    rows = [_obs(r=1.0) for _ in range(21)]
+    # news dim mismatches (rows are low, ctx high) → backoff must DROP
+    # news, name it, and still answer from the remaining dims
+    ctx = context_of({"decision": "BUY", "bias": "bullish",
+                      "session": "NEW YORK", "entry_dist_atr": 0.4,
+                      "news": "high"})
+    v = profile_verdict(rows, ctx)
+    assert v["cell"] == "POSITIVE CELL" and "news" in v["dropped"]
+    # under the floor everywhere → UNKNOWN, never pretended
+    v2 = profile_verdict(rows[:5], ctx)
+    assert v2["cell"] == "UNKNOWN" and v2["confidence"] == "UNKNOWN"
+
+
+def test_shadow_decision_mapping(client):
+    from app.services.adaptive_profile import adaptive_decision
+
+    pos_big = {"cell": "POSITIVE CELL", "expectancy_r": 0.5, "n": 60}
+    neg_big = {"cell": "NEGATIVE CELL", "expectancy_r": -0.4, "n": 60}
+    neg_thin = {"cell": "NEGATIVE CELL", "expectancy_r": -0.4, "n": 25}
+    unk = {"cell": "UNKNOWN", "expectancy_r": None, "n": 3}
+    assert adaptive_decision(pos_big, True)["state"] == "ALLOW"
+    assert adaptive_decision(neg_big, True)["state"] == "BLOCK"
+    assert adaptive_decision(neg_thin, True)["state"] == "CAUTION"
+    assert adaptive_decision(unk, True)["state"] == "WAIT"
+    assert adaptive_decision(pos_big, False)["state"] == "WAIT"  # no setup
+
+
+def test_chart_renders_the_card_shadow_labelled(client, user_client):
+    import time
+    H = {"X-Brain-Secret": "test-brain-secret"}
+    end = int(time.time())
+    bars = [{"ts": end - (41 - i) * 900, "o": 100, "h": 101, "l": 99,
+             "c": 100, "v": 5} for i in range(40)]
+    assert client.post("/webhooks/brain/candles", headers=H,
+                       json={"symbol": "ADPTCH", "tf": "15m",
+                             "candles": bars}).status_code == 200
+    page = user_client.get("/chart?symbol=ADPTCH").text
+    assert "Adaptive decision" in page
+    assert "SHADOW — explains, gates nothing" in page
+    assert "overall asset profile" in page
+    assert "news regime" in page
+    assert "UNKNOWN" in page                       # honest empty cells
+
+
+def test_radar_separates_dead_feeds_and_carries_the_chip(client, user_client):
+    from app.database import SessionLocal
+    from app.models.trading import Candle, MarketBias
+
+    db = SessionLocal()
+    try:
+        db.query(MarketBias).filter(
+            MarketBias.symbol.in_(("RDLIVE", "RDDEAD"))).delete(
+            synchronize_session=False)
+        db.add(MarketBias(symbol="RDLIVE", trend="bullish",
+                          updated_at=utcnow()))
+        db.add(MarketBias(symbol="RDDEAD", trend="bullish",
+                          updated_at=utcnow() - timedelta(days=14)))
+        now = utcnow()
+        for i in range(30):
+            db.add(Candle(symbol="RDLIVE", tf="15m",
+                          ts=now - timedelta(minutes=15 * (31 - i)),
+                          open=100, high=101, low=99, close=100))
+        db.commit()
+    finally:
+        db.close()
+    page = user_client.get("/radar").text
+    assert "dead feeds" in page and "RDDEAD" in page
+    assert "limbo is not a state" in page
+    assert "Adaptive" in page                      # the chip column
+    assert "SHADOW, gates nothing" in page or "gates nothing" in page

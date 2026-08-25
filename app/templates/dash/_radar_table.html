@@ -8,8 +8,9 @@
     <th title="Market Truth — where price is, from bias">Zone</th>
     <th title="Brain Truth — latest decision lifecycle">Decision</th>
     <th>Age</th>
-    <th title="Execution Truth — your MT5 position">Position</th></tr>
-{% for r in rows %}
+    <th title="Execution Truth — your MT5 position">Position</th>
+    <th title="v4.65 Adaptive Decision (SHADOW) — the symbol × current-session cell from the platform lane population; explains, gates nothing; UNKNOWN stays UNKNOWN with its n">Adaptive</th></tr>
+{% for r in rows if not r.get('dead') %}
 <tr class="cursor-pointer" onclick="location='/asset/{{ r.symbol }}'">
   <td class="font-bold text-white">{{ r.symbol }}
     {% if r.bias_raw %}<span class="text-[10px] {{ 'text-amber-500' if r.stale_h else 'text-slate-600' }}" title="bias data age">· {{ r.bias_raw.updated_at|age }}</span>{% endif %}</td>
@@ -35,9 +36,33 @@
     {% else %}<span class="text-slate-600 text-xs">NONE</span>{% endif %}</td>
   <td class="text-xs text-slate-500">{{ r.signal.created_at|age if r.signal else '—' }}</td>
   <td>{% if r.position %}{{ badge('OPEN', 'blue') }}{% else %}<span class="text-slate-600 text-xs">—</span>{% endif %}</td>
+  <td class="text-[10px]">
+    {% set ad = r.get('adaptive', {}) %}{% set av = ad.get('verdict', {}) %}
+    {% if av.get('cell') == 'UNKNOWN' %}<span class="text-slate-500">UNKNOWN n={{ av.get('n', 0) }}</span>
+    {% else %}<span class="font-semibold {{ {'ALLOW':'text-emerald-400','CAUTION':'text-amber-300','WAIT':'text-slate-400','BLOCK':'text-rose-400'}.get(ad.get('decision', {}).get('state'), 'text-slate-400') }}"
+      title="{{ ad.get('decision', {}).get('why') }} — SHADOW, gates nothing">{{ ad.get('decision', {}).get('state') }}</span>
+    <span class="text-slate-600">{{ '%+.2f' % av.expectancy_r }}R n={{ av.n }}</span>{% endif %}</td>
 </tr>
 {% else %}
-<tr><td colspan="9" class="text-center text-slate-500 py-8">No market data yet — the brain hasn't posted bias updates.</td></tr>
+<tr><td colspan="10" class="text-center text-slate-500 py-8">No market data yet — the brain hasn't posted bias updates.</td></tr>
 {% endfor %}
 </table>
+{# ══ 💀 DEAD FEEDS (v4.65 radar hygiene) — NO DATA or 11d+ stale bias.
+   Still shown (the graveyard is never hidden), but in its own strip so
+   the living radar isn't buried under it. Limbo is not a state: delete
+   the alert or revive the feed. ══ #}
+{% set dead = rows | selectattr('dead') | list %}
+{% if dead %}
+<div class="mt-2 bg-slate-950/60 border border-slate-800 rounded-lg px-3 py-2">
+  <div class="text-[10px] uppercase tracking-wider text-slate-500 mb-1">💀 dead feeds — no data or 11d+ stale · delete the alert or revive the feed; limbo is not a state</div>
+  <div class="flex flex-wrap gap-x-4 gap-y-1 text-[11px]">
+    {% for r in dead %}
+    <a href="/asset/{{ r.symbol }}" class="text-slate-500 hover:text-slate-300">
+      {{ r.symbol }}
+      {% if r.stale_h %}<span class="text-slate-600">· stale {{ (r.stale_h / 24) | round | int }}d</span>{% endif %}
+      {% if not r.market.fresh and not r.market.structure %}<span class="text-slate-600">· NO DATA</span>{% endif %}</a>
+    {% endfor %}
+  </div>
+</div>
+{% endif %}
 </div>

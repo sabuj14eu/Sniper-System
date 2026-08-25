@@ -153,8 +153,41 @@ def radar_rows(db: Session, symbols: list[str], user_id: int | None = None) -> l
             "lifecycle": lifecycle,
             "conflict": conflict,
             "position": "OPEN" if sym in open_symbols else "",
+            # v4.65 RADAR HYGIENE — a feed with NO DATA, or a bias 11+
+            # days stale, is a GRAVEYARD row: still shown (never hidden),
+            # but in its own strip so the living radar isn't buried.
+            "dead": bool((stale_h or 0) >= 264
+                         or (not snap.get("candle_fresh")
+                             and not snap.get("structure"))),
         })
-    rows.sort(key=lambda r: (r["market"]["fresh"], r["score"] or 0), reverse=True)
+    # v4.65 — the Adaptive Decision chip (SHADOW), one bulk pass: the
+    # symbol × current-session cell from the platform lane population.
+    # Explains, gates nothing; UNKNOWN stays UNKNOWN with its n.
+    try:
+        from app.models.trading import LaneObservation
+        from app.services.adaptive_profile import (adaptive_decision,
+                                                   profile_verdict)
+
+        obs = (db.query(LaneObservation)
+               .filter(LaneObservation.symbol.in_(symbols),
+                       LaneObservation.decision != "WAIT").all())
+        by_sym: dict[str, list] = {}
+        for o in obs:
+            by_sym.setdefault(o.symbol, []).append(o)
+        ses = current_session()
+        for r in rows:
+            ctx = {"side": "UNKNOWN", "aligned": "UNKNOWN",
+                   "session": ses, "dist": "UNKNOWN", "news": "UNKNOWN"}
+            v = profile_verdict(by_sym.get(r["symbol"], []), ctx)
+            r["adaptive"] = {"verdict": v,
+                             "decision": adaptive_decision(v, True)}
+    except Exception:                            # noqa: BLE001
+        for r in rows:
+            r.setdefault("adaptive", {"verdict": {"cell": "UNKNOWN", "n": 0},
+                                      "decision": {"state": "WAIT",
+                                                   "why": "profile FAULT"}})
+    rows.sort(key=lambda r: (not r["dead"], r["market"]["fresh"],
+                             r["score"] or 0), reverse=True)
     return rows
 
 

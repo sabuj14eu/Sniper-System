@@ -1,5 +1,37 @@
 # Changelog
 
+## 4.65 — Adaptive Decision card (approved spec) + radar hygiene
+
+Platform half of ADAPTIVE_GATES_SPEC.md ("gates protect, they do not
+blind" — Shyam, APPROVED 2026-08-24). DISPLAY ONLY: every element is
+labelled SHADOW; nothing gates until the ceremony says so.
+
+- `adaptive_profile.py` — the platform twin of the bot's
+  conditional_profile: context_of with honest UNKNOWNs, cell_stats on
+  resolved-filled rows, profile_verdict with hierarchical backoff
+  (news → dist → session → side → aligned, dropped dims named),
+  FLOOR=20 — UNKNOWN below it always, never coloured as a verdict.
+  Population honesty on the card: cells come from the platform lane
+  population (hypothesis generator); mirrored v7 signals/closed trades
+  ride beside as population two's tally; grade cells live on the
+  mirror and stay UNKNOWN until closes accumulate.
+- /chart card: OVERALL ASSET PROFILE · CURRENT CONDITIONAL PROFILE
+  (cell + n + the named condition) · CONFIDENCE (MEASURED ≥200 /
+  DEVELOPING ≥50 / LUCK-ZONE ≥20) · CONFIRMATION (the bot state's own
+  line) · ADAPTIVE DECISION 🟢ALLOW/🟡CAUTION/⚪WAIT/🔴BLOCK — mapped
+  deterministically, setup-not-ready always WAITs.
+- News regime card: 🟢NORMAL/🟡PRE-EVENT/🟠EVENT/🔵POST-NEWS ("waiting
+  for post-news confirmation" instead of a bare block); EVENT ±30m
+  mirrors the existing HIGH_NEWS_RISK window, PRE/POST 120m are
+  operational display windows; the HIGH-news block stands unchanged.
+- Radar/watchlist: per-row Adaptive chip (symbol × current-session
+  cell, SHADOW) and 💀 DEAD FEEDS strip — NO DATA or 11d+ stale rows
+  separate below the living radar, never hidden ("limbo is not a
+  state: delete the alert or revive the feed").
+- The BOT STATE and ADAPTIVE cards moved OUTSIDE the bridge-dependent
+  branch — they read stored data, and a missing bridge must not delete
+  them (the v4.33 lesson, caught by the new tests).
+
 ## 4.64 — conditional confirmation: the condition that makes a level valid
 
 The final layer of the living bot chart. The bot no longer just shows

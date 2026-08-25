@@ -93,11 +93,17 @@ class RuleViolation(RuntimeError):
 
 # --------------------------------------------------------------- price truth
 
-def _closed_15m(db: Session, symbol: str, n: int = 60) -> list[Candle]:
+def _closed_15m(db: Session, symbol: str, n: int = 60,
+                now: datetime | None = None) -> list[Candle]:
+    # v4.65 — "closed" is judged against the CALLER'S clock, so a state
+    # function evaluated at a supplied `now` is a pure function of
+    # (db, symbol, now). Judging against the wall clock while the caller
+    # reasoned at another instant silently dropped bars — a latent bug
+    # that only surfaced when a test's reference Tuesday WAS today.
     rows = (db.query(Candle)
             .filter(Candle.symbol == symbol, Candle.tf == "15m")
             .order_by(Candle.ts.desc()).limit(n + 2).all())
-    return closed_only(list(reversed(rows)), "15m")[-n:]
+    return closed_only(list(reversed(rows)), "15m", now)[-n:]
 
 
 def _price_now(db: Session, symbol: str) -> tuple[float | None, datetime | None, float | None]:
@@ -324,7 +330,7 @@ def _ny_state(db: Session, symbol: str, now: datetime | None = None) -> dict:
     # PROVE that: it now carries when this evaluation ran and which
     # closed 15m bar it saw, so a reader can tell current from stale at
     # a glance instead of trusting the panel's word.
-    last = _closed_15m(db, symbol, n=1)
+    last = _closed_15m(db, symbol, n=1, now=now)
     last_ts = aware(last[-1].ts) if last else None
     base = {"symbol": symbol, "rule": NY_RULESET, "evidence": EVIDENCE,
             "created_at": now, "valid_until": now + timedelta(minutes=VALID_MIN),
@@ -357,7 +363,7 @@ def _ny_state(db: Session, symbol: str, now: datetime | None = None) -> dict:
                           f"{mins // 60}h {mins % 60:02d}m"}
 
     open_dt = now.replace(hour=NY_OPEN_H, minute=0, second=0, microsecond=0)
-    rows = _closed_15m(db, symbol, n=PRE_RANGE_BARS + 40)
+    rows = _closed_15m(db, symbol, n=PRE_RANGE_BARS + 40, now=now)
     pre = [c for c in rows if aware(c.ts) < open_dt][-PRE_RANGE_BARS:]
     session = [c for c in rows if aware(c.ts) >= open_dt]
     if not rows:

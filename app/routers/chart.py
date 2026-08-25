@@ -369,6 +369,11 @@ def chart_page(request: Request, symbol: str = "GOLD", tf: str = "15",
     # envelope spec. Computed FIRST (v4.64) so the bot state can enter
     # the ACTIVE stage when a real position exists.
     mgmt = panel(db, sym)
+    bot = _bot_state(db, sym, mgmt)
+    # v4.65 — the Adaptive Decision card (approved spec): cells explain,
+    # nothing gates; SHADOW until the ceremony says otherwise.
+    from app.services.adaptive_profile import news_regime, symbol_card
+
     return templates.TemplateResponse(request, "dash/chart.html", {
         "user": user, "active": "chart", "now": utcnow(),
         "symbol": sym, "tf": tf, "timeframes": ALLOWED_TF,
@@ -382,7 +387,9 @@ def chart_page(request: Request, symbol: str = "GOLD", tf: str = "15",
         # v4.63/64 — the LIVE bot state (desk intraday candidate) with
         # its stage machine and confirmation, beside the historical
         # signal — what the bot thinks NOW, never a signal museum.
-        "bot": _bot_state(db, sym, mgmt),
+        "bot": bot,
+        "adaptive": symbol_card(db, sym, bot),
+        "news_regime": news_regime(db, sym),
         "decimals": px_decimals(sym),
         "mgmt": mgmt,
     })
