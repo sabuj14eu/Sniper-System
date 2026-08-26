@@ -69,6 +69,10 @@ def in_tz(dt, tzname: str | None) -> str:
 
 
 templates.env.filters["age"] = fmt_age
+# v4.73: price formatting in templates — same px as everywhere else,
+# so a template can never round a level differently than the services.
+from app.services.precision import px as _px  # noqa: E402
+templates.env.filters["px"] = _px
 templates.env.filters["in_tz"] = in_tz
 
 

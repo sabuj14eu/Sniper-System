@@ -398,6 +398,16 @@ def chart_page(request: Request, symbol: str = "GOLD", tf: str = "15",
     # nothing gates; SHADOW until the ceremony says otherwise.
     from app.services.adaptive_profile import news_regime, symbol_card
 
+    # v4.73 — 🧠 MARKET MAP: the context-synthesis layer (17-section
+    # order). Derived context only; the TRADE DECISION inside it is
+    # single-sourced from `bot` above, never recomputed. FAULT-not-raise.
+    adaptive_card = symbol_card(db, sym, bot)
+    try:
+        from app.services.market_map import market_map
+
+        mmap = market_map(db, sym, bot, adaptive_card)
+    except Exception as exc:                     # noqa: BLE001
+        mmap = {"fault": f"{type(exc).__name__}: {str(exc)[:140]}"}
     return templates.TemplateResponse(request, "dash/chart.html", {
         "user": user, "active": "chart", "now": utcnow(),
         "symbol": sym, "tf": tf, "timeframes": ALLOWED_TF,
@@ -412,7 +422,8 @@ def chart_page(request: Request, symbol: str = "GOLD", tf: str = "15",
         # its stage machine and confirmation, beside the historical
         # signal — what the bot thinks NOW, never a signal museum.
         "bot": bot,
-        "adaptive": symbol_card(db, sym, bot),
+        "adaptive": adaptive_card,
+        "mmap": mmap,
         "news_regime": news_regime(db, sym),
         # v4.66 — the management journal (§17): what the desk SAID about
         # each position, bar by bar, from the append-only desk_messages

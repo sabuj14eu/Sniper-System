@@ -266,6 +266,90 @@
   {% endif %}
 </div>
 
+{# ══ 🧠 MARKET MAP (v4.73, 17-section order) — the context-synthesis
+   layer. MARKET VIEW and TRADE DECISION are two layers, never merged:
+   the map may read CAUTIOUS BEARISH while the decision honestly says
+   WAIT. Every level is engine-derived; every missing fact is UNKNOWN.
+   Nothing here gates, sizes or dispatches. ══ #}
+<div class="mt-3 bg-slate-900 border border-slate-800 rounded-xl p-4">
+  <div class="flex flex-wrap items-center gap-2 mb-2">
+    <h3 class="font-semibold text-white">🧠 Market map — live</h3>
+    <span class="text-[10px] bg-slate-800 text-slate-400 rounded px-2 py-0.5 font-semibold">DERIVED CONTEXT — the map explains, the desk decides</span>
+    <span class="text-[10px] text-slate-500 font-mono">{{ mmap.get('rule') }}</span>
+  </div>
+  {% if mmap.get('fault') %}
+  <div class="text-[11px] text-rose-400">FAULT — could not compute the market map: {{ mmap.fault }}</div>
+  {% else %}
+  {% set mv = mmap.get('view', {}) %}
+  {% set md = mmap.get('decision', {}) %}
+  {% set mev = mmap.get('event', {}) %}
+  {% set mpr = mmap.get('pressure', {}) %}
+  <div class="grid md:grid-cols-2 gap-3 text-xs mb-3">
+    <div class="bg-slate-950/60 rounded-lg p-3">
+      <div class="text-[10px] uppercase tracking-wider text-slate-500">market view — what the market is doing</div>
+      <div class="text-lg font-bold mt-1 {{ 'text-emerald-400' if 'BULLISH' in mv.get('view','') else 'text-rose-400' if 'BEARISH' in mv.get('view','') else 'text-slate-400' }}">
+        {{ '🟢' if 'BULLISH' in mv.get('view','') else '🔴' if 'BEARISH' in mv.get('view','') else '🟡' if mv.get('view')=='MIXED' else '⚪' }} {{ mv.get('view') }}</div>
+      <div class="text-[10px] text-slate-500 mt-1">{{ mv.get('why') }}</div>
+      <div class="text-[9px] text-slate-600 mt-1">a derived context state, NOT an automatic {{ 'SELL' if 'BEARISH' in mv.get('view','') else 'BUY' }}</div>
+    </div>
+    <div class="bg-slate-950/60 rounded-lg p-3">
+      <div class="text-[10px] uppercase tracking-wider text-slate-500">trade decision — is there a validated setup</div>
+      <div class="text-lg font-bold mt-1 text-white">{{ md.get('action') }}</div>
+      {% set blk = mmap.get('blocking') %}
+      {% if blk %}<div class="text-[10px] text-amber-400 mt-1">⏳ waiting on: <b>{{ blk.name }}</b> — {{ blk.why }}</div>
+      {% else %}<div class="text-[10px] text-emerald-500 mt-1">every requirement ✓</div>{% endif %}
+    </div>
+  </div>
+  <div class="grid md:grid-cols-3 gap-3 text-xs mb-3">
+    <div>
+      <div class="text-[10px] uppercase tracking-wider text-slate-500 mb-1">event phase</div>
+      {% if mev.get('event') %}
+      <div class="font-semibold {{ 'text-rose-400' if mev.phase in ('EVENT','INITIAL_MOVE') else 'text-amber-400' if mev.phase.startswith('WAIT') or mev.phase=='PRE_EVENT' else 'text-slate-300' }}">{{ mev.phase.replace('_', ' ') }}</div>
+      <div class="text-[10px] text-slate-500">{{ mev.event.title }} · {{ mev.get('playbook') }}</div>
+      {% else %}<div class="text-slate-500">no high-impact event in window</div>
+      <div class="text-[9px] text-slate-600">calendar via /webhooks/brain/news — empty stays UNKNOWN, never low risk</div>{% endif %}
+      <div class="text-[10px] text-slate-500 mt-1">{{ mev.get('detail') }}</div>
+    </div>
+    <div>
+      <div class="text-[10px] uppercase tracking-wider text-slate-500 mb-1">cross-asset pressure</div>
+      {% for i in mpr.get('inputs', []) %}
+      <div class="flex justify-between"><span class="text-slate-400">{{ i.symbol }}</span>
+        <span class="{{ 'text-emerald-400' if i.state=='BULLISH' else 'text-rose-400' if i.state=='BEARISH' else 'text-slate-500' }}">{{ i.state }}{% if i.get('effect') %} · {{ i.effect }}{% endif %}{% if i.state=='UNKNOWN' %} ({{ i.why }}){% endif %}</span></div>
+      {% else %}<div class="text-slate-600">no macro inputs mapped</div>{% endfor %}
+      <div class="mt-1 font-semibold {{ 'text-emerald-400' if mpr.get('verdict')=='SUPPORTIVE' else 'text-rose-400' if mpr.get('verdict')=='PRESSURING' else 'text-slate-400' }}">
+        {{ '🟢' if mpr.get('verdict')=='SUPPORTIVE' else '🔴' if mpr.get('verdict')=='PRESSURING' else '🟡' if mpr.get('verdict')=='MIXED' else '⚪' }} {{ mpr.get('verdict') }}</div>
+      <div class="text-[9px] text-slate-600">{{ mpr.get('note') }}</div>
+    </div>
+    <div>
+      <div class="text-[10px] uppercase tracking-wider text-slate-500 mb-1">requirements — which one prevents the trade</div>
+      {% for r in mmap.get('requirements', []) %}
+      <div class="flex gap-1.5 items-baseline"><span>{{ '✓' if r.ok else '✗' }}</span>
+        <span class="{{ 'text-slate-400' if r.ok else 'text-amber-400 font-semibold' }}" title="{{ r.why }}">{{ r.name }}</span></div>
+      {% endfor %}
+      <div class="text-[9px] text-slate-600 mt-1">hard requirements + context + evidence — never averaged into one score</div>
+    </div>
+  </div>
+  {% if mmap.get('scenarios') %}
+  <div class="text-[10px] uppercase tracking-wider text-slate-500 mb-1">scenarios — conditionals, not calls</div>
+  <div class="grid md:grid-cols-2 gap-2 text-xs mb-2">
+    {% for sc in mmap.scenarios %}
+    <div class="bg-slate-950/60 rounded-lg p-2.5 border-l-2 {{ 'border-emerald-600' if sc.side=='BUY' else 'border-rose-600' if sc.side=='SELL' else 'border-slate-600' }}">
+      <div class="font-semibold {{ 'text-emerald-400' if sc.side=='BUY' else 'text-rose-400' if sc.side=='SELL' else 'text-slate-300' }}">{{ sc.side }} <span class="text-[9px] text-slate-600 font-normal">· {{ sc.source }}</span></div>
+      <div class="text-slate-400 mt-1">IF: {{ sc.condition }}</div>
+      <div class="text-[10px] text-slate-500 mt-1">INVALIDATION: {{ sc.invalidation }}</div>
+      {% if sc.get('levels') %}<div class="text-[10px] text-slate-600 font-mono mt-1">{% for k, v in sc.levels.items() %}{{ k }} {{ v|px(symbol) }} {% endfor %}</div>{% endif %}
+    </div>
+    {% endfor %}
+  </div>
+  {% endif %}
+  <div class="flex items-center gap-2 text-xs bg-slate-950/60 rounded-lg px-3 py-2">
+    <span class="text-[10px] uppercase tracking-wider text-slate-500">next thing to watch</span>
+    <span class="text-slate-200 font-medium">👁 {{ mmap.get('next_watch') }}</span>
+  </div>
+  <div class="text-[9px] text-slate-600 mt-2">{{ mmap.get('note') }} · language generated from the fact pack by fixed templates — no AI in the loop, a missing fact renders as UNKNOWN</div>
+  {% endif %}
+</div>
+
 {# ══ 🧠 ADAPTIVE DECISION CARD (v4.65, approved spec) — cells explain,
    nothing gates. SHADOW until enforcement passes the ceremony. UNKNOWN
    renders as UNKNOWN with its n — never coloured as a verdict. ══ #}

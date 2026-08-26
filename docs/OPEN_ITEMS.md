@@ -558,6 +558,22 @@ catch a genuine Pine duplicate.
   `FALLBACK_ID` groups should fall toward zero. That column is the
   acceptance test — no new instrumentation needed.
 
+**BOT-NEWS-1 — the economic calendar feed is the fuel of the new
+MARKET MAP (opened 2026-08-26, with v4.73).** The platform now runs a
+deterministic event playbook (PCE/CPI/NFP/FOMC + MAJOR_EARNINGS such as
+Nvidia): PRE_EVENT → INITIAL_MOVE → WAIT_15M_STRUCTURE → WAIT_RETEST →
+NORMAL_EVALUATION, computed from posted events + closed 15m bars. It is
+fully built and fully idle, because `/webhooks/brain/news` has received
+nothing — on PCE day the calendar was empty (see v4.72). The ask to the
+bot box: post the high-impact calendar (title, impact, currency,
+event_time, affected_symbols), including scheduled MAJOR EARNINGS for
+US100 (title containing the company name or "EARNINGS" routes to the
+long pre-window playbook). Until then the map honestly shows "no
+high-impact event in window" and news risk stays UNKNOWN — the platform
+never invents an event. Behaviour changes on the v7/brain side (acting
+on event phases, size reduction on CAUTION cells) are THEIR work; this
+platform only mirrors and displays.
+
 **BOT-BIAS-1 — bias push coverage gap: SILVER (4d) and US100 (6d),
 opened 2026-08-25.** Shyam's report was "market radar not update sir
 silver and usa100". The radar was NOT wrong: v4.70 already prints

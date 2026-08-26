@@ -1,5 +1,68 @@
 # Changelog
 
+## 4.73 — the market speaks in conditionals (🧠 MARKET MAP)
+
+Shyam's 17-section order, in one line: stop making the user combine the
+boxes in his head, and stop being stupidly binary ("NEWS HIGH → BLOCK").
+The platform had every fact; what it lacked was the synthesis layer and
+the event playbook. Shipped, all deterministic:
+
+- **`app/services/market_map.py` (market-map-v1).** The context
+  synthesis: event phase machine, cross-asset pressure, market view,
+  requirements checklist, scenarios, next-thing-to-watch — assembled
+  into one card on /chart.
+- **§2/§13 Event playbooks as DATA.** `PLAYBOOKS` defines MACRO_RELEASE
+  (PCE/CPI/NFP/FOMC/…, 60m pre-window, 2-bar initial move, 6h regime)
+  and MAJOR_EARNINGS (Nvidia/…, 240m pre-window — §9 "don't chase a
+  pre-event breakout"). The state machine walks PRE_EVENT → EVENT →
+  INITIAL_MOVE → WAIT_15M_STRUCTURE → WAIT_RETEST →
+  NORMAL_EVALUATION from posted events + CLOSED 15m bars only, with
+  BREAK_INVALIDATED when a closed candle reclaims the broken level
+  ("the bearish scenario is cancelled" — §1 invalidation). The
+  reference range is the last pre-event closed bars — engine-derived,
+  never typed. **An event is a REGIME, not a permanent block.**
+- **§4/§5 Cross-asset pressure.** A per-asset input table (GOLD ←
+  DXY⁻/US10Y⁻, USDJPY ← DXY⁺/US10Y⁺, indices ← yields⁻, …) read
+  through `bias_freshness`: each input shows its own state and effect
+  (SUPPORTS/PRESSURES); a stale DXY is UNKNOWN with its age, never
+  guessed, and the verdict says how many inputs it stands on.
+- **§11 MARKET VIEW ≠ TRADE DECISION.** Two cards side by side. The
+  view (BULLISH/CAUTIOUS BEARISH/MIXED/UNKNOWN) is derived from bias +
+  structure + pressure with a fixed vocabulary and needs **two fresh
+  witnesses minimum** — else UNKNOWN. The decision is single-sourced
+  from the existing bot stage machine and is never recomputed here. The
+  map can say "cautious bearish" while the decision says WAIT — that is
+  the point.
+- **§3/§14 WHY NOT NOW.** An ordered hard-requirement checklist (DATA
+  FRESH → EVENT PHASE → STRUCTURE → SETUP → ENTRY CONDITION → ADAPTIVE
+  CELL) rendered ✓/✗, never averaged into one score; the FIRST failing
+  one is named as what the bot is waiting on.
+- **§6/§7 Scenarios as conditionals.** The desk candidate renders as
+  its IF/INVALIDATION scenario (levels from the engine); an event break
+  renders as "retest of L fails → continuation / reclaim of L cancels".
+  No scenario carries an invented TP: event scenarios name only the
+  measured break level.
+- **§12 NEXT THING TO WATCH** — from the phase machine's own next
+  condition, else the candidate's entry, else the position's next
+  level, else the honest "structure MIXED, no single level".
+- **§10 answered with ZERO LLM.** The fact pack becomes language
+  through fixed templates. Invention is not banned — it is impossible.
+  The card says so. (This also keeps the constitution's "no LLM in the
+  decision path, ever" intact.)
+- **§16 hard safety.** The map is derived context: it gates nothing,
+  sizes nothing, dispatches nothing, and every input passes the same
+  freshness gates as everywhere else. The TRADE DECISION column is a
+  read-through of the existing engine.
+
+Deferred honestly (recorded in OPEN_ITEMS): the earnings/news events
+themselves must be POSTED by the brain (`/webhooks/brain/news` is still
+empty — the phase machine shows "no high-impact event in window" until
+real events arrive), and any bot-box behaviour change (v7 acting on
+event phases, size reduction on CAUTION) is bot-side work this platform
+only mirrors.
+
+543 tests.
+
 ## 4.72 — a big news day the platform couldn't see
 
 Shyam pasted /macro at 13:05 UTC on a heavy news day: SILVER and US100 —

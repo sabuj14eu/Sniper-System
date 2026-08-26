@@ -1,0 +1,407 @@
+"""🧠 MARKET MAP — the context-synthesis layer (v4.73, Shyam's 17-section
+order: "the difference between a signal bot and a decision-support system").
+
+THE PROBLEM. The platform already had candles, structure, bias, news,
+macro rows, the adaptive profile and the desk candidate — as SEPARATE
+boxes. The user had to combine them in his head. On PCE day the honest
+output should have been "don't trade the first PCE candle; event →
+initial move → 15m structure → retest → trade" — an EVENT PLAYBOOK from
+known facts and deterministic rules, not an AI trade call.
+
+WHAT THIS IS AND IS NOT.
+- Everything here is DERIVED CONTEXT, never a decision. The TRADE
+  DECISION stays single-sourced from the desk candidate's stage machine
+  (chart._bot_state); this module never gates, sizes, or dispatches
+  (Iron Rule 1) and never bypasses freshness, risk, or evidence rules
+  (order §16).
+- §10 "AI role" is satisfied with ZERO LLM: the fact pack is rendered
+  into language by fixed templates below. Invention is not banned — it
+  is impossible. Any missing fact renders as UNKNOWN, never guessed.
+- Every level named here is engine-derived: the desk candidate's
+  entry/SL/TP, or a reference range computed from CLOSED 15m candles.
+  Nothing is typed in by hand and nothing is a forecast.
+
+FAULT-not-raise: the router wraps market_map(); a broken input names
+itself on the page instead of deleting the card.
+"""
+from __future__ import annotations
+
+from datetime import timedelta
+
+from sqlalchemy.orm import Session
+
+from app.models.trading import Candle, EconomicEvent, MarketBias
+from app.models.user import utcnow
+from app.services.market_time import aware
+from app.services.precision import px
+
+# ══ §13 EVENT PLAYBOOKS AS DATA ═══════════════════════════════════════
+# One shape, configurable windows. The playbook decides which evidence
+# the phase machine demands; nothing here is prose for an AI to improvise
+# around. Matching is by title keyword against the brain's posted events.
+PLAYBOOKS = {
+    "MACRO_RELEASE": {
+        "match": ("PCE", "CPI", "PPI", "NFP", "NONFARM", "PAYROLL", "FOMC",
+                  "RATE DECISION", "INTEREST RATE", "GDP", "PMI", "ISM",
+                  "RETAIL SALES", "JOBLESS", "UNEMPLOYMENT", "CONFIDENCE"),
+        "pre_min": 60,        # PRE_EVENT window before release
+        "initial_bars": 2,    # closed 15m bars that ARE the initial move
+        "regime_max_h": 6,    # after this, the event regime is over
+    },
+    "MAJOR_EARNINGS": {
+        "match": ("EARNINGS", "NVIDIA", "NVDA", "APPLE", "AAPL", "MICROSOFT",
+                  "MSFT", "AMAZON", "AMZN", "GOOGLE", "GOOGL", "META", "TSLA",
+                  "TESLA"),
+        "pre_min": 240,       # §9: don't chase a pre-event breakout
+        "initial_bars": 2,
+        "regime_max_h": 8,
+    },
+}
+_DEFAULT_PLAYBOOK = "MACRO_RELEASE"   # any other HIGH-impact event
+
+PHASES = ("PRE_EVENT", "EVENT", "INITIAL_MOVE", "WAIT_15M_STRUCTURE",
+          "WAIT_RETEST", "BREAK_INVALIDATED", "NORMAL_EVALUATION")
+
+
+def _playbook_for(title: str) -> str:
+    t = (title or "").upper()
+    for name, pb in PLAYBOOKS.items():
+        if any(k in t for k in pb["match"]):
+            return name
+    return _DEFAULT_PLAYBOOK
+
+
+def _closed_15m(db: Session, symbol: str, since=None, limit: int = 96):
+    q = (db.query(Candle).filter_by(symbol=symbol, tf="15m")
+         .order_by(Candle.ts.desc()).limit(limit))
+    rows = list(reversed(q.all()))
+    # closed = its full 15 minutes have elapsed (research uses CLOSED only)
+    now = utcnow()
+    rows = [c for c in rows if aware(c.ts) + timedelta(minutes=15) <= now]
+    if since is not None:
+        rows = [c for c in rows if aware(c.ts) >= since]
+    return rows
+
+
+# ══ §2 EVENT STATE MACHINE ════════════════════════════════════════════
+def event_phase(db: Session, symbol: str, now=None) -> dict:
+    """PRE_EVENT → EVENT → INITIAL_MOVE → WAIT_15M_STRUCTURE →
+    WAIT_RETEST → NORMAL_EVALUATION, from posted events + CLOSED 15m
+    bars only. An event is a REGIME, not a permanent block (§2, §16).
+
+    Returns {phase, event, playbook, detail, next_condition, ref, break}
+    — ref is the pre-event reference range {hi, lo} (engine-derived, the
+    only levels an event scenario may name), break is {side, level} once
+    a closed bar has closed outside it.
+    """
+    now = now or utcnow()
+    evs = (db.query(EconomicEvent)
+           .filter(EconomicEvent.impact == "high",
+                   EconomicEvent.event_time >= now - timedelta(hours=12),
+                   EconomicEvent.event_time <= now + timedelta(hours=8))
+           .order_by(EconomicEvent.event_time.asc()).all())
+    evs = [e for e in evs if symbol in (e.affected_symbols or [])]
+    if not evs:
+        return {"phase": "NORMAL_EVALUATION", "event": None,
+                "detail": "no high-impact event in window — normal rules",
+                "next_condition": None, "ref": None, "break": None}
+    # a LIVE regime (event already fired, still inside regime_max_h)
+    # outranks an upcoming one: you are living it.
+    live = [e for e in evs if aware(e.event_time) <= now]
+    ev = live[-1] if live else evs[0]
+    pb_name = _playbook_for(ev.title)
+    pb = PLAYBOOKS[pb_name]
+    et = aware(ev.event_time)
+    base = {"event": {"title": ev.title, "time": et.isoformat(),
+                      "currency": ev.currency},
+            "playbook": pb_name, "ref": None, "break": None}
+
+    if et > now:
+        mins = int((et - now).total_seconds() // 60)
+        if mins <= pb["pre_min"]:
+            return {**base, "phase": "PRE_EVENT",
+                    "detail": (f"{ev.title} in {mins}m — do not chase a "
+                               f"pre-event breakout; volatility regime "
+                               f"changes at release"),
+                    "next_condition": f"the release at {et.strftime('%H:%M')} UTC"}
+        return {"phase": "NORMAL_EVALUATION", "event": base["event"],
+                "playbook": pb_name,
+                "detail": f"{ev.title} at {et.strftime('%H:%M')} UTC is "
+                          f"outside the {pb['pre_min']}m pre-window",
+                "next_condition": None, "ref": None, "break": None}
+
+    if (now - et).total_seconds() > pb["regime_max_h"] * 3600:
+        return {"phase": "NORMAL_EVALUATION", "event": base["event"],
+                "playbook": pb_name,
+                "detail": f"{ev.title} regime expired "
+                          f"({pb['regime_max_h']}h) — normal rules",
+                "next_condition": None, "ref": None, "break": None}
+
+    # reference range = last closed 15m bar wholly BEFORE the event
+    pre = [c for c in _closed_15m(db, symbol, since=et - timedelta(hours=8))
+           if aware(c.ts) + timedelta(minutes=15) <= et]
+    post = [c for c in _closed_15m(db, symbol, since=et)]
+    if not pre:
+        return {**base, "phase": "EVENT",
+                "detail": f"{ev.title} fired — no pre-event closed 15m bar "
+                          f"stored, reference range UNKNOWN (never guessed)",
+                "next_condition": "stored closed 15m bars around the event"}
+    ref = {"hi": max(c.high for c in pre[-2:]), "lo": min(c.low for c in pre[-2:])}
+    base["ref"] = ref
+
+    if len(post) < pb["initial_bars"]:
+        return {**base, "phase": "INITIAL_MOVE" if post else "EVENT",
+                "detail": (f"{ev.title} fired — the first "
+                           f"{pb['initial_bars']} post-event 15m candles ARE "
+                           f"the initial move; it is not traded"),
+                "next_condition": (f"{pb['initial_bars'] - len(post)} more "
+                                   f"closed 15m bar(s), then a structure "
+                                   f"break of {px(ref['lo'], symbol)}–"
+                                   f"{px(ref['hi'], symbol)}")}
+
+    # structure break: first evaluable bar CLOSING outside the reference
+    brk = None
+    for i, c in enumerate(post[pb["initial_bars"]:], start=pb["initial_bars"]):
+        if c.close > ref["hi"]:
+            brk = {"side": "UP", "level": ref["hi"], "i": i}
+            break
+        if c.close < ref["lo"]:
+            brk = {"side": "DOWN", "level": ref["lo"], "i": i}
+            break
+    if brk is None:
+        return {**base, "phase": "WAIT_15M_STRUCTURE",
+                "detail": (f"initial move done — no closed 15m bar has "
+                           f"broken the pre-{ev.title} range yet"),
+                "next_condition": (f"a closed 15m candle beyond "
+                                   f"{px(ref['lo'], symbol)} (down) or "
+                                   f"{px(ref['hi'], symbol)} (up)")}
+    base["break"] = {"side": brk["side"], "level": brk["level"]}
+    lvl, side = brk["level"], brk["side"]
+    # retest: a LATER bar touching the broken level; its close decides
+    for c in post[brk["i"] + 1:]:
+        touched = c.high >= lvl if side == "DOWN" else c.low <= lvl
+        if not touched:
+            continue
+        held = c.close < lvl if side == "DOWN" else c.close > lvl
+        if held:
+            return {**base, "phase": "NORMAL_EVALUATION",
+                    "detail": (f"{ev.title} playbook complete: "
+                               f"{side.lower()}side break of "
+                               f"{px(lvl, symbol)} retested and the retest "
+                               f"FAILED (closed on the break side) — normal "
+                               f"setup rules + adaptive profile now apply"),
+                    "next_condition": None}
+        return {**base, "phase": "BREAK_INVALIDATED",
+                "detail": (f"price reclaimed the broken level "
+                           f"{px(lvl, symbol)} on a closed 15m candle — the "
+                           f"{'bearish' if side == 'DOWN' else 'bullish'} "
+                           f"scenario is cancelled, back to watching the "
+                           f"range"),
+                "next_condition": (f"a fresh closed 15m break of "
+                                   f"{px(ref['lo'], symbol)}–"
+                                   f"{px(ref['hi'], symbol)}")}
+    return {**base, "phase": "WAIT_RETEST",
+            "detail": (f"closed 15m {side.lower()}side break of "
+                       f"{px(lvl, symbol)} — first post-{ev.title} impulse "
+                       f"is not trusted; waiting for the retest"),
+            "next_condition": f"a retest of {px(lvl, symbol)}"}
+
+
+# ══ §4/§5 CROSS-ASSET CONTEXT ═════════════════════════════════════════
+# sign −1: the input rising PRESSURES the asset; +1: it SUPPORTS it.
+# Relationships are exposed as evidence — never a trade (§4).
+CROSS_INPUTS = {
+    "GOLD":   (("DXY", -1), ("US10Y", -1)),
+    "SILVER": (("DXY", -1), ("US10Y", -1)),
+    "EURUSD": (("DXY", -1),),
+    "USDJPY": (("DXY", +1), ("US10Y", +1)),
+    "US100":  (("US10Y", -1), ("DXY", -1)),
+    "US30":   (("US10Y", -1), ("DXY", -1)),
+    "USA500": (("US10Y", -1), ("DXY", -1)),
+    "BTC":    (("DXY", -1),),
+    "ETH":    (("DXY", -1),),
+    "USOIL":  (("DXY", -1),),
+}
+
+
+def cross_asset(db: Session, symbol: str) -> dict:
+    """Macro inputs as labelled evidence with per-input freshness.
+    Stale or missing input = UNKNOWN, shown as such (never guessed) and
+    the pooled verdict degrades honestly."""
+    from app.services.scanner import bias_freshness
+
+    inputs, score, known = [], 0, 0
+    for src, sign in CROSS_INPUTS.get(symbol, ()):
+        row = db.query(MarketBias).filter_by(symbol=src).first()
+        fresh, stale_h = bias_freshness(row, src)
+        if fresh is None:
+            inputs.append({"symbol": src, "state": "UNKNOWN",
+                           "why": (f"stale {round(stale_h / 24, 1)}d"
+                                   if stale_h else "no data")})
+            continue
+        if fresh.trend == "neutral":
+            inputs.append({"symbol": src, "state": "NEUTRAL", "why": "fresh"})
+            known += 1
+            continue
+        direction = 1 if fresh.trend == "bullish" else -1
+        score += direction * sign
+        known += 1
+        inputs.append({"symbol": src, "state": fresh.trend.upper(),
+                       "effect": "SUPPORTS" if direction * sign > 0
+                       else "PRESSURES", "why": "fresh"})
+    if not inputs:
+        verdict = "N/A"
+    elif known == 0:
+        verdict = "UNKNOWN"
+    elif score > 0:
+        verdict = "SUPPORTIVE"
+    elif score < 0:
+        verdict = "PRESSURING"
+    else:
+        verdict = "MIXED"
+    unknown = sum(1 for i in inputs if i["state"] == "UNKNOWN")
+    return {"inputs": inputs, "verdict": verdict,
+            "note": (f"{unknown} input(s) UNKNOWN — verdict from the "
+                     f"{known} fresh one(s) only" if unknown and known
+                     else "all inputs fresh" if inputs and not unknown
+                     else "no fresh macro input — UNKNOWN, not neutral"
+                     if inputs else "no macro inputs mapped for this asset")}
+
+
+# ══ §11 MARKET VIEW (derived context, never a decision) ═══════════════
+_VIEW_WORDS = {2: "BULLISH CONTEXT", 1: "CAUTIOUS BULLISH", 0: "MIXED",
+               -1: "CAUTIOUS BEARISH", -2: "BEARISH CONTEXT"}
+
+
+def _market_view(bias: str, structure: str, pressure: str) -> dict:
+    """Fixed vocabulary from three measured inputs. Two known inputs
+    minimum, else UNKNOWN — a view needs witnesses."""
+    votes, known = 0, 0
+    for val, up, down in ((bias, "BULLISH", "BEARISH"),
+                          (structure, "HH/HL", "LH/LL"),
+                          (pressure, "SUPPORTIVE", "PRESSURING")):
+        v = (val or "").upper()
+        if v == up:
+            votes += 1; known += 1
+        elif v == down:
+            votes -= 1; known += 1
+        elif v in ("MIXED", "NEUTRAL"):
+            known += 1
+    if known < 2:
+        return {"view": "UNKNOWN",
+                "why": "fewer than two fresh inputs — a view needs witnesses"}
+    step = max(-2, min(2, votes))
+    return {"view": _VIEW_WORDS[step],
+            "why": f"bias {bias or 'UNKNOWN'} · structure "
+                   f"{structure or 'UNKNOWN'} · cross-asset {pressure}"}
+
+
+# ══ §14 REQUIREMENTS — which one is preventing the trade ══════════════
+def _requirements(bot: dict, phase: dict, adaptive: dict) -> list[dict]:
+    """Ordered hard requirements, each ✓/✗/?. The FIRST failing one is
+    the why-not-now (§3). Nothing is averaged into a score (§14)."""
+    reqs = []
+    fr = (bot.get("freshness") or {})
+    stale = bot.get("blocked") or any(
+        str(v).upper() == "STALE" for v in fr.values())
+    reqs.append({"name": "DATA FRESH", "ok": not stale,
+                 "why": "stale data builds nothing" if stale else "fresh"})
+    ph = phase.get("phase")
+    ph_ok = ph in ("NORMAL_EVALUATION", "PRE_EVENT")
+    reqs.append({"name": "EVENT PHASE", "ok": ph_ok,
+                 "why": (phase.get("detail") if not ph_ok else
+                         ("pre-event caution — no chasing" if ph == "PRE_EVENT"
+                          else "no event regime active"))})
+    st = (bot.get("structure") or "UNKNOWN")
+    reqs.append({"name": "STRUCTURE", "ok": st in ("HH/HL", "LH/LL"),
+                 "why": f"15m structure {st} — mixed builds nothing"
+                 if st not in ("HH/HL", "LH/LL") else f"15m {st} confirmed"})
+    has_setup = bool(bot.get("candidate"))
+    reqs.append({"name": "SETUP", "ok": has_setup,
+                 "why": "the engine holds a candidate" if has_setup
+                 else "no candidate — nothing to confirm"})
+    conf = (bot.get("confirmation") or {})
+    reqs.append({"name": "ENTRY CONDITION",
+                 "ok": conf.get("status") == "CONFIRMED",
+                 "why": conf.get("text") or "no confirmation computed"})
+    cell = ((adaptive or {}).get("verdict") or {}).get("cell", "UNKNOWN")
+    reqs.append({"name": "ADAPTIVE CELL (evidence)",
+                 "ok": cell != "NEGATIVE CELL",
+                 "why": f"measured cell {cell} — shadow evidence, "
+                        f"shown never gating"})
+    return reqs
+
+
+# ══ §12 NEXT THING TO WATCH ═══════════════════════════════════════════
+def _next_watch(bot: dict, phase: dict, sym: str) -> str:
+    if phase.get("next_condition"):
+        return phase["next_condition"]
+    conf = bot.get("confirmation") or {}
+    if conf.get("status") == "WAITING" and conf.get("trigger_price"):
+        return f"return to entry {px(conf['trigger_price'], sym)}"
+    if bot.get("stage") == "ACTIVE" and bot.get("next"):
+        return f"next level {bot['next']}"
+    st = bot.get("structure") or "UNKNOWN"
+    if st == "MIXED":
+        return "a confirmed 15m swing — structure is MIXED, no single level"
+    return "the next closed 15m bar"
+
+
+# ══ THE MAP ═══════════════════════════════════════════════════════════
+def market_map(db: Session, sym: str, bot: dict, adaptive: dict) -> dict:
+    """Assemble the fact pack into one card. MARKET VIEW and TRADE
+    DECISION are two layers and never merged (§11): the view may read
+    CAUTIOUS BEARISH while the decision honestly says WAIT."""
+    phase = event_phase(db, sym)
+    pressure = cross_asset(db, sym)
+    view = _market_view(bot.get("bias"), bot.get("structure"),
+                        pressure["verdict"])
+    reqs = _requirements(bot, phase, adaptive)
+    blocking = next((r for r in reqs if not r["ok"]), None)
+
+    # §6/§7 scenarios — engine-derived levels ONLY. The desk candidate
+    # is a full scenario (entry/SL, invalidation rule); an event break
+    # is a conditional scenario (level + retest, no invented TP).
+    scenarios = []
+    c = bot.get("candidate") or {}
+    if c.get("decision") in ("BUY", "SELL"):
+        conf = bot.get("confirmation") or {}
+        scenarios.append({
+            "side": c["decision"], "source": "desk candidate (auto-v1)",
+            "condition": conf.get("text", ""),
+            "invalidation": (f"a 15m close "
+                             f"{'below' if c['decision'] == 'BUY' else 'above'} "
+                             f"{px(c['sl'], sym)} kills the setup, it does "
+                             f"not wait") if c.get("sl") else "engine SL",
+            "levels": {k: c.get(k) for k in ("entry", "sl", "tp") if c.get(k)}})
+    brk, ref = phase.get("break"), phase.get("ref")
+    if brk:
+        side = "SELL" if brk["side"] == "DOWN" else "BUY"
+        scenarios.append({
+            "side": side, "source": f"event playbook ({phase['playbook']})",
+            "condition": (f"retest of {px(brk['level'], sym)} fails on a "
+                          f"closed 15m candle → continuation scenario"),
+            "invalidation": (f"a closed 15m reclaim of {px(brk['level'], sym)} "
+                             f"cancels the scenario"),
+            "levels": {"break": brk["level"]}})
+    elif ref and phase["phase"] in ("INITIAL_MOVE", "WAIT_15M_STRUCTURE"):
+        scenarios.append({
+            "side": "EITHER", "source": f"event playbook ({phase['playbook']})",
+            "condition": (f"a closed 15m candle beyond "
+                          f"{px(ref['lo'], sym)} (SELL side) or "
+                          f"{px(ref['hi'], sym)} (BUY side), then its retest"),
+            "invalidation": "a reclaim of the broken level cancels that side",
+            "levels": dict(ref)})
+
+    return {"rule": "market-map-v1",
+            "view": view,                       # §11 layer 1
+            "decision": {"action": bot.get("action"),
+                         "stage": bot.get("stage")},   # §11 layer 2 (single-sourced)
+            "event": phase,                     # §2/§13
+            "pressure": pressure,               # §4/§5
+            "requirements": reqs,               # §14
+            "blocking": blocking,               # §3 why-not-now
+            "scenarios": scenarios,             # §6/§7
+            "next_watch": _next_watch(bot, phase, sym),  # §12
+            "note": ("derived context — the map explains, the desk decides; "
+                     "nothing here gates, sizes or dispatches")}
