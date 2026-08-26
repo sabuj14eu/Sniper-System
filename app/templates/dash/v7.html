@@ -379,6 +379,58 @@ PLATFORM_SECRET=&lt;the platform's BB_BRAIN_WEBHOOK_SECRET&gt;</pre>
   {% endif %}
 </div>
 
+{# ══ ⚖️ REJECTED vs TRADED — GOLD collection week (v4.79, DECISION LOG
+   in V7_AUTONOMY_PLAN.md). Friday's RE-GATE / KEEP ENABLED decision
+   reads from this table + v7's own journal, never from P/L feelings. ══ #}
+<div class="bg-slate-900 border border-slate-800 rounded-xl p-4 mb-6">
+  <div class="flex flex-wrap items-center gap-2 mb-2">
+    <h3 class="font-semibold text-white">⚖️ GOLD — rejected vs actually traded</h3>
+    <span class="text-[10px] bg-slate-800 text-slate-400 rounded px-2 py-0.5 font-mono">{{ rvt.get('rule') }}</span>
+    <span class="text-[10px] text-slate-500">collection window 24–29 Aug (DECISION LOG) · platform mirror population only</span>
+  </div>
+  {% if rvt.get('fault') %}
+  <div class="text-[11px] text-rose-400">FAULT — {{ rvt.fault }}</div>
+  {% else %}
+  {% set sm = rvt.summary %}
+  <div class="grid grid-cols-3 md:grid-cols-6 gap-3 text-center text-xs mb-2">
+    <div><div class="text-lg font-bold text-white">{{ sm.candidates }}</div><div class="text-slate-500">candidates</div></div>
+    <div><div class="text-lg font-bold text-rose-400">{{ sm.rejected }}</div><div class="text-slate-500">rejected</div></div>
+    <div><div class="text-lg font-bold text-emerald-400">{{ sm.traded }}</div><div class="text-slate-500">traded</div></div>
+    <div><div class="text-lg font-bold text-white">{{ sm.closed }}</div><div class="text-slate-500">closed</div></div>
+    <div><div class="text-lg font-bold text-white">{{ sm.win_rate if sm.win_rate is not none else '—' }}{% if sm.win_rate is not none %}%{% endif %}</div><div class="text-slate-500">WR (closed)</div></div>
+    <div><div class="text-lg font-bold {{ 'text-emerald-400' if sm.net_money > 0 else 'text-rose-400' if sm.net_money < 0 else 'text-white' }}">{{ sm.net_money }}</div><div class="text-slate-500">net (account money)</div></div>
+  </div>
+  {% if sm.floor_note %}<div class="text-[11px] text-amber-400 mb-2">⚖️ {{ sm.floor_note }}</div>{% endif %}
+  <div class="text-[10px] text-slate-500 mb-3">avg R:R (as sent) {{ sm.avg_rr if sm.avg_rr is not none else '—' }} · MAE/MFE: {{ sm.mae_mfe }}</div>
+  <div class="grid md:grid-cols-2 gap-4">
+    {% for dim, rows in rvt.cuts.items() %}
+    <div>
+      <div class="text-[10px] uppercase tracking-wider text-slate-500 mb-1">by {{ dim }}</div>
+      <table class="data w-full text-xs">
+        <tr><th>{{ dim }}</th><th>rejected</th><th>traded</th><th>closed</th><th>wins</th><th>money</th></tr>
+        {% for c in rows %}
+        <tr><td class="font-mono">{{ c.value }}</td><td class="text-rose-400">{{ c.rejected }}</td>
+          <td class="text-emerald-400">{{ c.traded }}</td><td>{{ c.closed }}</td><td>{{ c.wins }}</td>
+          <td class="{{ 'text-emerald-400' if c.money > 0 else 'text-rose-400' if c.money < 0 else 'text-slate-500' }}">{{ c.money }}</td></tr>
+        {% endfor %}
+      </table>
+    </div>
+    {% endfor %}
+  </div>
+  {% if rvt.reject_reasons %}
+  <div class="mt-3">
+    <div class="text-[10px] uppercase tracking-wider text-slate-500 mb-1">rejection reasons (v7's own words)</div>
+    <div class="flex flex-wrap gap-x-4 gap-y-1 text-[11px]">
+      {% for reason, n in rvt.reject_reasons %}
+      <span class="text-slate-400">{{ reason }} <b class="text-white">×{{ n }}</b></span>
+      {% endfor %}
+    </div>
+  </div>
+  {% endif %}
+  <div class="text-[10px] text-slate-600 mt-2">{{ rvt.note }}</div>
+  {% endif %}
+</div>
+
 <div class="text-[11px] text-slate-600">{{ v.note }} Iron Rule 1: the platform never executes.
   Iron Rule 5: a missing heartbeat is UNKNOWN, never healthy.</div>
 {% endblock %}

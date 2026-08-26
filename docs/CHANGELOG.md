@@ -1,5 +1,44 @@
 # Changelog
 
+## 4.79 — the bot session's build queue, items 1–3
+
+A coordinated work order from the bot session (their auto-weekly outlook
+cron starts posting Sunday 21:30 UTC; the calendar already flows).
+
+- **Queue 1 — OUTLOOK AUTHORSHIP IS LOUD.** Each outlook card now leads
+  with a source badge: 🤖 AUTO (source contains "auto", e.g. "bot box
+  auto-weekly-v1", sky) vs 👤 human (emerald) — a generated thesis can
+  never read as Shyam's own view. When the newest post superseded an
+  earlier author, that author stays visible: "supersedes shyam · 24 Aug
+  14:02 UTC" (append-only — nothing edited, the newest wins the board).
+- **Queue 2 — Adaptive card: the backoff LEVEL is always stated.** The
+  card already carried the named condition, dropped dimensions and the
+  SHADOW label (v4.65–v4.67); the gap was that "no dimensions dropped"
+  rendered as silence. Now: "backoff level: exact cell — no dimensions
+  dropped" vs "dropped news → dist to reach n≥20".
+- **Queue 3 — ⚖️ GOLD rejected vs actually traded, on /v7** (DECISION
+  LOG, V7_AUTONOMY_PLAN.md; specs read from the bot branch via
+  `git show`, never a checkout). Collection window 24–29 Aug. Summary
+  strip (candidates / rejected / traded / closed / WR / net account
+  money) + four cuts (grade, session, entry-distance bucket, structure)
+  with rejected and traded side by side per cell + v7's own rejection
+  reasons ranked. Money is account money — R multiples live in v7's
+  journal and the column SAYS so; MAE/MFE not mirrored → UNKNOWN.
+  Evidence Law printed on the card: under n≥20 closed, "this comparison
+  DECIDES NOTHING yet". Friday's RE-GATE / KEEP ENABLED reads from this
+  table plus v7's own journal — two populations, never P/L feelings.
+  Lives in its own module (`app/services/decision_log.py`), NOT in
+  v7_view: that mirror is guard-tested against computing any statistic
+  of its own, and the guard caught the first draft — the comparison
+  computes only over the platform's own observed population, so it gets
+  its own home rather than a loophole in the guard.
+- Queue 4 noted in OPEN_ITEMS: verify the outlook scorecard's
+  KNOWN/UNKNOWN legs when the first weekly envelopes lapse next week.
+- Their .gitignore lesson checked against this repo: nothing
+  code-adjacent is ignored here (uploads/ is data); lesson recorded.
+
+555 tests.
+
 ## 4.78 — "it was not error free maybe" (he was right, twice)
 
 Shyam read the three-lane page suspiciously and found what nobody else

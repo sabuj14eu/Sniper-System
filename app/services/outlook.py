@@ -215,5 +215,29 @@ def board(db: Session, symbol: str) -> dict:
                          f"{row.id}); refusing to display another asset's "
                          f"outlook")}
             continue
-        out[horizon] = _render(row, horizon, price, price_note, now)
+        rendered = _render(row, horizon, price, price_note, now)
+        # v4.79 (bot-session queue #1) — AUTHORSHIP IS A FACT ON THE
+        # CARD. Auto-weekly posts arrive with source "bot box
+        # auto-weekly-v1"; a viewer must never mistake a generated
+        # thesis for Shyam's own view, so the kind is derived here and
+        # rendered as a loud badge, and when the newest row superseded
+        # an earlier author, that author stays visible as history
+        # (append-only: nothing is edited, the newest simply wins the
+        # board).
+        if row is not None:
+            src = (row.source or "").strip()
+            rendered["source_kind"] = ("AUTO" if "auto" in src.lower()
+                                       else "HUMAN" if src else "UNKNOWN")
+            prev = (db.query(Outlook)
+                    .filter(Outlook.symbol == symbol,
+                            Outlook.horizon == horizon,
+                            Outlook.id != row.id)
+                    .order_by(Outlook.created_at.desc(), Outlook.id.desc())
+                    .first())
+            if prev is not None:
+                rendered["superseded"] = {
+                    "source": prev.source or "unknown",
+                    "created_at": aware(prev.created_at),
+                }
+        out[horizon] = rendered
     return out

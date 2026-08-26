@@ -428,7 +428,8 @@
         {{ vd.cell }} · {{ '%+.3f' % vd.expectancy_r }}R · n={{ vd.n }}</div>
       <div class="text-[10px] text-slate-500">at: {{ vd.get('condition') }}</div>
       {% endif %}
-      {% if vd.get('dropped') %}<div class="text-[10px] text-slate-600">backoff dropped: {{ vd.dropped | join(' → ') }}</div>{% endif %}
+      {% if vd.get('dropped') %}<div class="text-[10px] text-slate-600">backoff level: dropped {{ vd.dropped | join(' → ') }} to reach n≥20</div>
+      {% elif vd.get('cell') != 'UNKNOWN' %}<div class="text-[10px] text-slate-600">backoff level: exact cell — no dimensions dropped</div>{% endif %}
       <div class="text-[10px] text-slate-500 mt-1">CONFIDENCE: <b>{{ vd.get('confidence', 'UNKNOWN') }}</b></div>
     </div>
     <div>

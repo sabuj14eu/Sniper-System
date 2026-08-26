@@ -558,6 +558,17 @@ catch a genuine Pine duplicate.
   `FALLBACK_ID` groups should fall toward zero. That column is the
   acceptance test — no new instrumentation needed.
 
+**PLAT-OUTLOOK-1 — verify the outlook scorecard's first real grades
+(due week of 2026-08-31).** The bot box's auto-weekly cron (Sunday
+21:30 UTC, source "bot box auto-weekly-v1", up to 7 symbols) starts
+filling the board; the first weekly envelopes lapse next week and the
+scorecard (outlook-score-v1) begins grading real rows. Verify then:
+KNOWN legs score, UNKNOWN legs stay UNKNOWN (COVERAGE_FLOOR=0.6), no
+leg is invented for a scenario price never visited. Also: after Friday
+2026-08-29, the ⚖️ rejected-vs-traded card on /v7 feeds the GOLD
+RE-GATE / KEEP ENABLED review — platform mirror population beside v7's
+own journal, two populations as always.
+
 **BOT-NEWS-1 — PARTIALLY CLOSED 2026-08-26 (same day):** Shyam's
 live GOLD page showed Prelim GDP and Core PCE flowing through the
 playbook and the news regime — the brain IS posting the calendar

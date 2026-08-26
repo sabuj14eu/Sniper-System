@@ -1029,10 +1029,18 @@ def v7_desk(request: Request, db: Session = Depends(get_db),
     (Iron Rule 1). Deliberately NOT blended with the Trade Desk lanes —
     those are our engines competing against v7 in a measured experiment."""
     from app.services.v7_view import desk as v7_view_desk
+    from app.services.decision_log import rejected_vs_traded
 
+    # v4.79 (bot-session queue #3) — the DECISION LOG comparison for
+    # Friday 2026-08-29: GOLD rejected vs actually-traded. FAULT-not-raise.
+    try:
+        rvt = rejected_vs_traded(db, "GOLD")
+    except Exception as exc:                     # noqa: BLE001
+        rvt = {"fault": f"{type(exc).__name__}: {str(exc)[:140]}"}
     return templates.TemplateResponse(request, "dash/v7.html", {
         "user": user, "active": "v7_desk", "now": utcnow(),
         "v": v7_view_desk(db, user_id=user.id),
+        "rvt": rvt,
     })
 
 

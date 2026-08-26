@@ -235,6 +235,20 @@
       --scenario "above:&lt;level&gt;:&lt;what it would mean&gt;"
       --scenario "below:&lt;level&gt;:&lt;what it would mean&gt;"</div>
     {% else %}
+    {# v4.79 — authorship is loud: an auto-generated thesis must never
+       read as Shyam's own view. #}
+    <div class="mb-1">
+      {% if o.get('source_kind') == 'AUTO' %}
+      <span class="text-[11px] font-bold bg-sky-950 text-sky-300 border border-sky-800 rounded px-2 py-0.5">🤖 AUTO — {{ o.get('source') }}</span>
+      {% elif o.get('source_kind') == 'HUMAN' %}
+      <span class="text-[11px] font-bold bg-emerald-950 text-emerald-300 border border-emerald-800 rounded px-2 py-0.5">👤 {{ o.get('source') }}</span>
+      {% else %}
+      <span class="text-[11px] font-bold bg-slate-800 text-slate-400 rounded px-2 py-0.5">source unknown</span>
+      {% endif %}
+      {% if o.get('superseded') %}
+      <span class="text-[10px] text-slate-500 ml-1" title="append-only: nothing was edited — the newest post wins the board, the earlier author stays in history">supersedes {{ o.superseded.source }} · {{ o.superseded.created_at.strftime('%d %b %H:%M') }} UTC</span>
+      {% endif %}
+    </div>
     <div class="text-[10px] text-slate-500 mb-2">
       by <span class="text-slate-400">{{ o.get('source') }}</span>
       · written {{ o.get('created_at').strftime('%d %b %H:%M') }} UTC ({{ o.get('age_h') }}h ago)

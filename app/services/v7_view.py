@@ -384,3 +384,4 @@ def desk(db: Session, user_id: int | None = None) -> dict:
             "sources": source_split(db),
             "note": "Every value on this page was emitted by v7. The platform "
                     "computes nothing here and can send nothing back."}
+
