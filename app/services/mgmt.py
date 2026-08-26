@@ -135,13 +135,19 @@ def _tp1_traded_at(db: Session, trade: Trade, direction: str,
            and ((price >= tp1) if direction == "BUY" else (price <= tp1)))
     if trade.open_time is None:
         return aware(now or utcnow()) if hit else None
-    rows = (db.query(Candle.ts, Candle.high, Candle.low, Candle.close)
-            .filter(Candle.symbol == trade.symbol, Candle.tf == "15m",
-                    Candle.ts >= aware(trade.open_time))
-            .order_by(Candle.ts.asc()).all())
-    for c in closed_only(rows, "15m", now):
-        if (c.high >= tp1) if direction == "BUY" else (c.low <= tp1):
-            return aware(c.ts)
+    # v4.76 PERF — the latch is "first closed bar through the level":
+    # min(ts) under the same predicate, one indexed aggregate.
+    from sqlalchemy import func
+
+    cutoff = aware(now or utcnow()) - timedelta(minutes=15)
+    ts = (db.query(func.min(Candle.ts))
+          .filter(Candle.symbol == trade.symbol, Candle.tf == "15m",
+                  Candle.ts >= aware(trade.open_time), Candle.ts <= cutoff,
+                  (Candle.high >= tp1) if direction == "BUY"
+                  else (Candle.low <= tp1))
+          .scalar())
+    if ts is not None:
+        return aware(ts)
     return aware(now or utcnow()) if hit else None
 
 
@@ -169,30 +175,42 @@ def position_events(db: Session, trade: Trade, direction: str, entry: float,
     out = {"ENTRY_FILLED": aware(trade.open_time) if trade.open_time else None,
            "BREAKEVEN_ELIGIBLE": None, "TP1_REACHED": None,
            "TP2_REACHED": None, "max_r": None, "min_r": None}
-    rows = []
-    if trade.open_time is not None:
-        rows = closed_only(
-            db.query(Candle.ts, Candle.high, Candle.low, Candle.close)
-            .filter(Candle.symbol == trade.symbol, Candle.tf == "15m",
-                    Candle.ts >= aware(trade.open_time))
-            .order_by(Candle.ts.asc()).all(), "15m", now)
     buy = direction == "BUY"
-    for c in rows:
-        best = (c.high - entry) if buy else (entry - c.high)
-        worst = (c.low - entry) if buy else (entry - c.low)
-        if not buy:
-            best, worst = (entry - c.low), (entry - c.high)
-        if risk:
-            r_best, r_worst = best / risk, worst / risk
-            out["max_r"] = r_best if out["max_r"] is None else max(out["max_r"], r_best)
-            out["min_r"] = r_worst if out["min_r"] is None else min(out["min_r"], r_worst)
-            if out["BREAKEVEN_ELIGIBLE"] is None and r_best >= 1.0:
-                out["BREAKEVEN_ELIGIBLE"] = aware(c.ts)
-        for key, lvl in (("TP1_REACHED", tp1), ("TP2_REACHED", tp2)):
-            if lvl is None or out[key] is not None:
-                continue
-            if (c.high >= lvl) if buy else (c.low <= lvl):
-                out[key] = aware(c.ts)
+    if trade.open_time is not None:
+        # v4.76 PERF (measured: 451ms mgmt panel on an aging ETH
+        # position): every fact below is a monotone latch — a running
+        # extreme or a first-bar-where timestamp — so ONE indexed SQL
+        # aggregate replays the same closed bars the Python walk did.
+        # Same predicate (bar open + 15m <= now), same arithmetic:
+        # max_r = (max(high)−entry)/risk for a BUY, mirrored for a SELL;
+        # an event time = min(ts) among bars passing its level test.
+        from sqlalchemy import case, func
+
+        cutoff = aware(now or utcnow()) - timedelta(minutes=15)
+        touch = (lambda lvl: Candle.high >= lvl) if buy else                 (lambda lvl: Candle.low <= lvl)
+        be_lvl = (entry + risk if buy else entry - risk) if risk else None
+        cols = [func.max(Candle.high), func.min(Candle.low),
+                func.min(case((touch(be_lvl), Candle.ts))) if be_lvl is not None
+                else func.min(case((Candle.id < 0, Candle.ts))),
+                func.min(case((touch(tp1), Candle.ts))) if tp1 is not None
+                else func.min(case((Candle.id < 0, Candle.ts))),
+                func.min(case((touch(tp2), Candle.ts))) if tp2 is not None
+                else func.min(case((Candle.id < 0, Candle.ts)))]
+        hi, lo, be_ts, tp1_ts, tp2_ts = (
+            db.query(*cols)
+            .filter(Candle.symbol == trade.symbol, Candle.tf == "15m",
+                    Candle.ts >= aware(trade.open_time),
+                    Candle.ts <= cutoff).one())
+        if hi is not None:
+            if risk:
+                out["max_r"] = ((hi - entry) if buy else (entry - lo)) / risk
+                out["min_r"] = ((lo - entry) if buy else (entry - hi)) / risk
+                if be_ts is not None:
+                    out["BREAKEVEN_ELIGIBLE"] = aware(be_ts)
+            if tp1_ts is not None:
+                out["TP1_REACHED"] = aware(tp1_ts)
+            if tp2_ts is not None:
+                out["TP2_REACHED"] = aware(tp2_ts)
     # The live judged price counts too, for the first minutes of a
     # position's life before any bar has closed since it opened.
     if price is not None:

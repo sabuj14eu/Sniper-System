@@ -1,5 +1,37 @@
 # Changelog
 
+## 4.76 — the latches move into SQL (slow-page pass two)
+
+Shyam's second timing run confirmed pass one (adaptive symbol_card
+SILVER 246→38ms) and exposed two things:
+
+- **The mgmt panel was still the top cost on a symbol with an aging
+  open position** (ETH 451ms). Root cause left after v4.75: for every
+  open position, `position_events` and `_tp1_traded_at` still WALKED
+  every closed bar since the open in Python — O(position age), every
+  render. Every fact they derive is a monotone latch: a running extreme
+  (max_r/min_r) or a first-bar-where timestamp (TP1_REACHED,
+  BREAKEVEN_ELIGIBLE). Those are exactly SQL aggregates —
+  `max(high)`, `min(low)`, `min(ts) where <level test>` under the SAME
+  closed-bar predicate. One indexed aggregate row now replaces each
+  walk. The derived-not-stored contract is intact: the database replays
+  the same bars the loop did, and the entire latch test suite
+  (77 tests) passes unchanged.
+- **Single-shot timings on a shared VPS are noise.** SILVER's ladder
+  read 97ms then 237ms across two runs with zero code change touching
+  it. `page_timing` now runs every section 3×, reports the MIN (the
+  honest cost) with the worst run beside it when the spread is large,
+  subtracts the isolation call from the page estimate (the route
+  computes desk_view once, inside the bot state), and prints each open
+  position's age in bars so the mgmt line explains itself.
+
+What remains after this pass, by the numbers: desk_view + bot state
+(~130–280ms, the largest CONSTANT — does not grow with the tables) and
+the level ladder. Both get their own measured pass only if a repeat-run
+report still ranks them top.
+
+545 tests.
+
 ## 4.75 — bounded by measurement (the slow-page fix)
 
 Shyam ran `scripts.page_timing` on the box (896,009 candles, 25,092 lane
