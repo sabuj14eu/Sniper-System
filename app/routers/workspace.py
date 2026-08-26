@@ -169,7 +169,12 @@ def radar_rows(db: Session, symbols: list[str], user_id: int | None = None) -> l
         from app.models.trading import LaneObservation
         from app.services.adaptive_profile import profile_verdict
 
-        obs = (db.query(LaneObservation)
+        # v4.75 PERF — same column-row trim as symbol_card: the radar
+        # scans every non-WAIT observation for every symbol per render.
+        obs = (db.query(LaneObservation.symbol, LaneObservation.decision,
+                        LaneObservation.bias, LaneObservation.session,
+                        LaneObservation.entry_dist_atr, LaneObservation.news,
+                        LaneObservation.outcome, LaneObservation.outcome_r)
                .filter(LaneObservation.symbol.in_(symbols),
                        LaneObservation.decision != "WAIT").all())
         by_sym: dict[str, list] = {}

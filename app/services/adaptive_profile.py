@@ -139,7 +139,13 @@ def adaptive_decision(verdict: dict, setup_ready: bool,
 @_read_model
 def symbol_card(db: Session, symbol: str, bot: dict | None = None) -> dict:
     """The full Adaptive Decision card for one symbol."""
-    rows = (db.query(LaneObservation)
+    # v4.75 PERF: cells key on seven scalar fields; hydrating full ORM
+    # rows (three JSON columns each) cost ~250ms/render at 25k
+    # observations and grew daily. Column rows carry the same values.
+    rows = (db.query(LaneObservation.decision, LaneObservation.bias,
+                     LaneObservation.session, LaneObservation.entry_dist_atr,
+                     LaneObservation.news, LaneObservation.outcome,
+                     LaneObservation.outcome_r)
             .filter(LaneObservation.symbol == symbol,
                     LaneObservation.decision != "WAIT").all())
     overall = cell_stats(rows)
@@ -155,7 +161,7 @@ def symbol_card(db: Session, symbol: str, bot: dict | None = None) -> dict:
     decision = adaptive_decision(verdict, ready,
                                  position_open=bot.get("stage") == "ACTIVE")
     # population TWO's early tally — mirrored v7 signals + closed money
-    sigs = (db.query(Signal)
+    sigs = (db.query(Signal.id, Signal.raw_payload)
             .filter(Signal.system == "v7", Signal.symbol == symbol).all())
     closed = (db.query(Trade)
               .filter(Trade.signal_id.in_([s.id for s in sigs] or [0]),

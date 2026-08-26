@@ -1,5 +1,38 @@
 # Changelog
 
+## 4.75 — bounded by measurement (the slow-page fix)
+
+Shyam ran `scripts.page_timing` on the box (896,009 candles, 25,092 lane
+observations) and the evidence named the sections. Two of them scale
+with tables that grow every day — which is exactly what "getting slow
+everyday" feels like:
+
+- **mgmt panel, 275ms on symbols with an open position** (vs 35ms
+  without one). Cause: for every open position, TWO full ORM scans of
+  every 15m candle since the position opened (`_tp1_traded_at` and
+  `position_events`) — full Candle objects hydrated, twice per render,
+  growing with position age. The rules read four columns (ts, high,
+  low, close); the scans now select exactly those. Same rows, same
+  arithmetic, a fraction of the hydration.
+- **adaptive symbol_card, 110–246ms.** Cause: every non-WAIT lane
+  observation for the symbol hydrated as a full ORM row — each carrying
+  three JSON columns the cells never read. Cells key on seven scalar
+  fields; the query now selects only those. The radar's bulk version of
+  the same scan got the same trim, and the v7 mirror tally now fetches
+  only id + raw_payload.
+
+Deliberately NOT touched: `desk_view` (~140–180ms warm) is the largest
+constant cost but does not grow with the tables — its first-run 288ms
+in the measurement was cold imports. If the next timing run still shows
+it on top, it gets its own measured pass; nothing here is optimized on
+a guess.
+
+No behaviour change anywhere: column rows carry the same values through
+the same functions — the affected suites (adaptive card, mgmt panel,
+freshness UI, market map) pass unchanged.
+
+545 tests.
+
 ## 4.74 — the map corrected by its first live page
 
 Shyam pasted GOLD on v4.73 within hours of the deploy, and the paste

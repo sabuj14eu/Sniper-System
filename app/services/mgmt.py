@@ -135,7 +135,7 @@ def _tp1_traded_at(db: Session, trade: Trade, direction: str,
            and ((price >= tp1) if direction == "BUY" else (price <= tp1)))
     if trade.open_time is None:
         return aware(now or utcnow()) if hit else None
-    rows = (db.query(Candle)
+    rows = (db.query(Candle.ts, Candle.high, Candle.low, Candle.close)
             .filter(Candle.symbol == trade.symbol, Candle.tf == "15m",
                     Candle.ts >= aware(trade.open_time))
             .order_by(Candle.ts.asc()).all())
@@ -172,7 +172,7 @@ def position_events(db: Session, trade: Trade, direction: str, entry: float,
     rows = []
     if trade.open_time is not None:
         rows = closed_only(
-            db.query(Candle)
+            db.query(Candle.ts, Candle.high, Candle.low, Candle.close)
             .filter(Candle.symbol == trade.symbol, Candle.tf == "15m",
                     Candle.ts >= aware(trade.open_time))
             .order_by(Candle.ts.asc()).all(), "15m", now)
