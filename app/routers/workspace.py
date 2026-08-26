@@ -36,6 +36,8 @@ from app.templating import templates
 router = APIRouter(tags=["workspace"])
 
 MACRO_SYMBOLS = ["DXY", "US10Y", "OIL", "VIX"]
+# v4.72: past this, a calendar with only old rows is a dead feed (UNKNOWN).
+NEWS_FEED_MAX_AGE_H = 72
 
 
 def _page(request: Request, name: str, user: User, active: str, **ctx):
@@ -203,8 +205,19 @@ def next_high_impact(db: Session) -> EconomicEvent | None:
 
 def news_risk(db: Session) -> tuple[str, EconomicEvent | None]:
     """FRESHNESS LAW: a missing calendar is UNKNOWN risk, never LOW.
-    An empty feed proves nothing about the world."""
-    if db.query(EconomicEvent).count() == 0:
+    An empty feed proves nothing about the world.
+
+    v4.72: neither does a DEAD one. The empty-table guard alone let a
+    feed that stopped posting read LOW forever off its leftover rows —
+    on a big news day, with the calendar showing nothing, every page
+    said LOW. A calendar whose newest event_time is older than
+    NEWS_FEED_MAX_AGE_H with nothing upcoming is a dead feed: UNKNOWN,
+    never "no high-impact news scheduled"."""
+    newest = db.query(func.max(EconomicEvent.event_time)).scalar()
+    if newest is None:
+        return "UNKNOWN", None
+    newest = newest if newest.tzinfo else newest.replace(tzinfo=timezone.utc)
+    if (utcnow() - newest).total_seconds() > NEWS_FEED_MAX_AGE_H * 3600:
         return "UNKNOWN", None
     ev = next_high_impact(db)
     if ev:
@@ -301,11 +314,23 @@ def asset(symbol: str, request: Request, db: Session = Depends(get_db), user: Us
 
 @router.get("/macro")
 def macro(request: Request, db: Session = Depends(get_db), user: User = Depends(current_user)):
-    all_bias = db.query(MarketBias).all()
-    macro_rows = [b for b in all_bias if b.symbol in MACRO_SYMBOLS]
-    asset_rows = [b for b in all_bias if b.symbol not in MACRO_SYMBOLS]
-    directional = [b for b in all_bias if b.trend != "neutral"]
-    alignment = round(sum(b.confidence for b in directional) / len(directional)) if directional else 0
+    # v4.72: this was the last page reading MarketBias RAW. A 4-day-old
+    # SILVER row rendered "NEUTRAL 41%" as if current — the exact trap
+    # bias_freshness exists for. Every row now carries its verdict, and
+    # the alignment number pools FRESH rows only (a stale opinion must
+    # not vote).
+    from app.services.scanner import bias_freshness
+
+    all_bias = []
+    for b in db.query(MarketBias).all():
+        fresh, stale_h = bias_freshness(b, b.symbol)
+        all_bias.append({"symbol": b.symbol, "trend": b.trend,
+                         "confidence": b.confidence, "stale_h": stale_h})
+    macro_rows = [b for b in all_bias if b["symbol"] in MACRO_SYMBOLS]
+    asset_rows = [b for b in all_bias if b["symbol"] not in MACRO_SYMBOLS]
+    directional = [b for b in all_bias if b["trend"] != "neutral" and not b["stale_h"]]
+    stale_count = sum(1 for b in all_bias if b["stale_h"])
+    alignment = round(sum(b["confidence"] for b in directional) / len(directional)) if directional else 0
     events = (
         db.query(EconomicEvent).filter(EconomicEvent.event_time >= utcnow() - timedelta(hours=6))
         .order_by(EconomicEvent.event_time).limit(20).all()
@@ -318,7 +343,8 @@ def macro(request: Request, db: Session = Depends(get_db), user: User = Depends(
         event_rows.append({"e": e, "minutes": minutes if minutes > 0 else None})
     risk, next_ev = news_risk(db)
     return _page(request, "macro", user, "macro", macro_rows=macro_rows, asset_rows=asset_rows,
-                 alignment=alignment, events=event_rows, risk=risk, next_ev=next_ev)
+                 alignment=alignment, stale_count=stale_count,
+                 events=event_rows, risk=risk, next_ev=next_ev)
 
 
 # --- AI Council ------------------------------------------------------------

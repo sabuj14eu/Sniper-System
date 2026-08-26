@@ -12,6 +12,14 @@
 {% elif risk == 'ELEVATED' %}
 <div class="bg-amber-500/10 border border-amber-500/40 rounded-xl p-4 mb-6 text-amber-300 text-sm">
   ⚠️ Elevated news risk: {{ next_ev.title }} at {{ next_ev.event_time.strftime('%H:%M') }} UTC.</div>
+{% elif risk == 'UNKNOWN' %}
+{# v4.72 — Freshness Law: MISSING NEWS is UNKNOWN, never low. This page
+   used to show NO banner in exactly this state, which on a real news
+   day read as "nothing scheduled". Silence is not a risk level. #}
+<div class="bg-slate-800/60 border border-slate-600 rounded-xl p-4 mb-6 text-slate-300 text-sm">
+  ❓ <b>News risk UNKNOWN</b> — the economic calendar is empty or its feed has gone
+  quiet. That proves nothing about the world: today may well be a major news day.
+  Missing news ≠ low risk. The brain posts events to <code>/webhooks/brain/news</code>.</div>
 {% endif %}
 
 <div class="grid md:grid-cols-4 gap-3 mb-6">
@@ -19,8 +27,10 @@
   <div class="bg-slate-900 border border-slate-800 rounded-xl p-4">
     <div class="text-xs uppercase text-slate-500">{{ b.symbol }}</div>
     <div class="mt-2 flex items-center justify-between">
-      {{ badge(b.trend|upper, 'green' if b.trend=='bullish' else 'red' if b.trend=='bearish' else 'slate') }}
-      <span class="text-sm text-slate-500" title="— means the brain intentionally sent no confidence (no council ran)">{{ (b.confidence|round|int ~ '%') if b.confidence else '—' }}</span>
+      {% if b.stale_h %}<span title="Freshness Law: bias older than 24 market-clock hours is INVALID — this is the brain's LAST opinion, not a current one">{{ badge('STALE ' ~ (b.stale_h / 24) | round | int ~ 'd', 'yellow') }}</span>
+      <span class="text-sm text-slate-600">was {{ b.trend|upper }}</span>
+      {% else %}{{ badge(b.trend|upper, 'green' if b.trend=='bullish' else 'red' if b.trend=='bearish' else 'slate') }}
+      <span class="text-sm text-slate-500" title="— means the brain intentionally sent no confidence (no council ran)">{{ (b.confidence|round|int ~ '%') if b.confidence else '—' }}</span>{% endif %}
     </div>
   </div>
   {% else %}
@@ -35,6 +45,7 @@
     <div class="h-full {{ 'bg-emerald-500' if alignment>=70 else 'bg-amber-500' if alignment>=40 else 'bg-slate-600' }}" style="width:{{ alignment }}%"></div>
   </div>
   <div class="font-bold text-white">{{ alignment }}%</div>
+  {% if stale_count %}<div class="text-[10px] text-amber-500/80" title="Freshness Law: a stale opinion must not vote">{{ stale_count }} stale bias row(s) excluded</div>{% endif %}
 </div>
 
 <div class="grid lg:grid-cols-2 gap-6">
@@ -45,8 +56,10 @@
     <a href="/asset/{{ b.symbol }}" class="flex items-center justify-between p-3 hover:bg-slate-800/50">
       <span class="font-semibold">{{ b.symbol }}</span>
       <span class="flex items-center gap-3">
-        {{ badge(b.trend|upper, 'green' if b.trend=='bullish' else 'red' if b.trend=='bearish' else 'slate') }}
-        <span class="text-sm text-slate-500 w-10 text-right" title="— means the brain intentionally sent no confidence (no council ran)">{{ (b.confidence|round|int ~ '%') if b.confidence else '—' }}</span>
+        {% if b.stale_h %}<span title="Freshness Law: bias older than 24 market-clock hours is INVALID — this is the brain's LAST opinion, not a current one">{{ badge('STALE ' ~ (b.stale_h / 24) | round | int ~ 'd', 'yellow') }}</span>
+        <span class="text-sm text-slate-600 text-right">was {{ b.trend|upper }}</span>
+        {% else %}{{ badge(b.trend|upper, 'green' if b.trend=='bullish' else 'red' if b.trend=='bearish' else 'slate') }}
+        <span class="text-sm text-slate-500 w-10 text-right" title="— means the brain intentionally sent no confidence (no council ran)">{{ (b.confidence|round|int ~ '%') if b.confidence else '—' }}</span>{% endif %}
       </span>
     </a>
     {% else %}<div class="p-4 text-slate-500 text-sm">No bias data yet.</div>{% endfor %}

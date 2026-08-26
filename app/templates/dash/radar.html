@@ -8,7 +8,7 @@
   </div>
   <div class="flex gap-2 text-xs">
     {{ badge('SESSION: ' ~ session, 'blue') }}
-    {{ badge('NEWS RISK: ' ~ risk_level, 'red' if risk_level=='HIGH' else 'yellow' if risk_level=='ELEVATED' else 'green') }}
+    {{ badge('NEWS RISK: ' ~ risk_level, 'red' if risk_level=='HIGH' else 'yellow' if risk_level=='ELEVATED' else 'slate' if risk_level=='UNKNOWN' else 'green') }}
   </div>
 </div>
 {% include "dash/_radar_table.html" %}

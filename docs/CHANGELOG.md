@@ -1,5 +1,38 @@
 # Changelog
 
+## 4.72 — a big news day the platform couldn't see
+
+Shyam pasted /macro at 13:05 UTC on a heavy news day: SILVER and US100 —
+the same symbols the radar was showing as brain-silent for days —
+rendered **NEUTRAL 41% / 42%** with no age on them, and the economic
+calendar read "No events loaded" with **no risk banner anywhere**. Two
+gaps, one law, both fixed:
+
+- **/macro was the last page reading MarketBias RAW.** Every other
+  consumer goes through `bias_freshness`; this one didn't, so a 4-day-old
+  opinion rendered as a current one — the exact "16-day-old BULLISH 81 is
+  not a buy zone" trap the gate exists for. Now every card and asset row
+  carries the verdict: a stale row shows **STALE Nd · was BULLISH**
+  (the brain's LAST opinion, labelled as such), never a bare
+  current-looking badge. And the **Macro alignment number no longer lets
+  stale rows vote** — fresh directional rows only, with an "N stale bias
+  row(s) excluded" note when any were.
+- **A dead calendar read LOW.** `news_risk` guarded the EMPTY table
+  (UNKNOWN) but not a DEAD feed: a table with only old rows read LOW
+  forever off its leftovers, and the dashboard strip claimed "No
+  high-impact news scheduled" — a claim nobody could stand behind on a
+  day like today. Now a calendar whose newest `event_time` is older than
+  `NEWS_FEED_MAX_AGE_H` (72h) with nothing upcoming is UNKNOWN. The
+  /macro page shows a visible UNKNOWN banner ("missing news ≠ low
+  risk"), the dashboard strip says UNKNOWN instead of "nothing
+  scheduled", and the radar badge stops painting UNKNOWN **green**.
+
+The ask that remains is on the bot box and goes with BOT-BIAS-1: the
+brain posts events to `/webhooks/brain/news`, and nothing has arrived —
+on a real news day the honest platform can only say UNKNOWN louder.
+
+538 tests.
+
 ## 4.71 — naming the silence
 
 Shyam: *"till now market rader not update sir silver and usa100"* — sent

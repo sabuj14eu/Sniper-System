@@ -83,6 +83,7 @@
   <span class="text-xs uppercase tracking-widest text-slate-600">🧠 Main risk</span>
   <span class="{{ 'text-rose-400 font-bold' if risk_level=='HIGH' else 'text-amber-400' if risk_level=='ELEVATED' else 'text-slate-400' }}">
     {% if next_ev %}{{ next_ev.title }} · {{ next_ev.event_time.strftime('%a %H:%M') }} UTC ({{ risk_level }} news risk)
+    {% elif risk_level == 'UNKNOWN' %}News risk UNKNOWN — calendar empty or feed quiet; missing news ≠ low risk
     {% else %}No high-impact news scheduled{% endif %}</span>
   <span class="ml-auto text-xs text-slate-500">brain confidence {{ brain_conf }}%</span>
 </div>
