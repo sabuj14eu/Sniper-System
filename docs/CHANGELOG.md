@@ -1,5 +1,38 @@
 # Changelog
 
+## 4.78 — "it was not error free maybe" (he was right, twice)
+
+Shyam read the three-lane page suspiciously and found what nobody else
+had: SILVER and US30 both showing `LH/LL-SELL: n=14 · exp -1.00R` —
+byte-identical stats on two different symbols. Both findings fixed:
+
+- **The setup-class cell pools EVERY symbol and now says so.** The key
+  is structure×direction with no symbol in it — a deliberate pool
+  (samples are tiny), but rendered beside a specific symbol it read as
+  that symbol's own history. The cell is now labelled **(ALL symbols
+  pooled)** and carries **"this symbol alone: n=… · exp …R"** beside it
+  — A SPLIT SAMPLE IS A SMALLER SAMPLE, said on the page; when the
+  symbol's own cut is empty it says CANNOT SEPARATE, never a borrowed
+  number.
+- **A 17h-old AI round sat in "Live market opportunities" with bare
+  levels.** The AI lane (3x-daily paper rounds) had no age gate.
+  STALE SIGNAL ≠ current opportunity: a fresh AI row now shows its age;
+  past the 12h signal lifecycle the row renders EXPIRED with "levels
+  expired — a stale signal is not a current opportunity", and an
+  expired AI call no longer holds an otherwise-quiet asset on the board
+  at all (GOLD was on the board today only because of a 17h-old ASIA
+  round). The AI session-call history block below is unchanged — that
+  is where old rounds belong, with their outcomes PENDING.
+
+Also answered, not a bug: "trade desk never print weekly forecast
+except gold" — correct and by design. The platform NEVER invents an
+outlook; exactly one was ever posted (GOLD, via the bot box's
+post_outlook.py). The other symbols show ABSENT honestly until a thesis
+is posted for them — one command per symbol on the bot box, thesis
+text required.
+
+552 tests.
+
 ## 4.77 — the URGENT VIEW (two cards, big font, always fresh)
 
 Shyam, after reading Scenario A / Scenario B for the NY move: "when

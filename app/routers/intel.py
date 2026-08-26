@@ -673,14 +673,29 @@ def three_lane(request: Request, db: Session = Depends(get_db),
     for s in CORE_UNIVERSE:
         p, a = pine_by_sym.get(s), auto_by_sym.get(s)
         i_dir = ai_by_sym.get(s, "—")
-        if p is None and a is None and i_dir in ("—", "WAIT"):
-            continue                        # all-quiet assets stay out of the way
         hist_key = f"{a['structure']}-{a['decision']}" if a else None
+        ai_rec = next((r for r in ai_lane if r.symbol == s), None)
+        # v4.78 FRESHNESS LAW — "STALE SIGNAL is not a current
+        # opportunity": the latest AI round has no age gate (it is a
+        # 3x-daily paper round), so in a table titled LIVE it must carry
+        # its age, and past the 12h signal lifecycle it renders EXPIRED
+        # with levels as history. It also stops holding an otherwise
+        # all-quiet asset on the board.
+        ai_age_h = (round((utcnow() - aware(ai_rec.created_at))
+                          .total_seconds() / 3600, 1) if ai_rec else None)
+        ai_expired = bool(ai_age_h is not None and ai_age_h > 12)
+        if p is None and a is None and (i_dir in ("—", "WAIT") or ai_expired):
+            continue
+        hsym = (auto_hist.get(hist_key, {}).get("by_symbol", {}).get(s)
+                if hist_key else None)
         asset_lanes.append({
             "symbol": s, "pine": p, "auto": a, "ai": i_dir,
-            "ai_rec": next((r for r in ai_lane if r.symbol == s), None),
+            "ai_rec": ai_rec, "ai_age_h": ai_age_h, "ai_expired": ai_expired,
             "auto_hist": auto_hist.get(hist_key) if hist_key else None,
             "hist_key": hist_key,
+            "hist_sym": ({"scored": len(hsym),
+                          "expectancy": round(sum(hsym) / len(hsym), 2)}
+                         if hsym else None),
         })
 
     from app.services.evidence_integrity import round_snapshot_proof
@@ -788,10 +803,16 @@ def auto_setup_history(db: Session) -> dict:
         if a.get("decision") not in ("BUY", "SELL"):
             continue
         key = f"{a.get('structure')}-{a['decision']}"
-        h = hist.setdefault(key, {"n": 0, "rs": []})
+        h = hist.setdefault(key, {"n": 0, "rs": [], "by_symbol": {}})
         h["n"] += 1
         if r.auto_r is not None:
             h["rs"].append(r.auto_r)
+            # v4.78 — A SPLIT SAMPLE IS A SMALLER SAMPLE (constitution):
+            # the pooled cell was rendering beside a specific symbol and
+            # reading as that symbol's own history. Keep the pool (the
+            # samples are tiny), but carry the per-symbol cut so the page
+            # can say both numbers instead of implying one is the other.
+            h["by_symbol"].setdefault(r.symbol, []).append(r.auto_r)
     for key, h in hist.items():
         scored = len(h["rs"])
         h["expectancy"] = round(sum(h["rs"]) / scored, 2) if scored else None

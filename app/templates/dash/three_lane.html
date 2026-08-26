@@ -85,8 +85,17 @@
   <tr>
     <td>🟨 AI</td>
     {% set arec = al.ai_rec %}
-    {% if arec and arec.ai_call.entry %}
-    <td class="{{ 'text-emerald-400' if al.ai == 'BUY' else 'text-rose-400' }}">{{ al.ai }}</td>
+    {% if arec and arec.ai_call.entry and al.ai_expired %}
+    {# v4.78 FRESHNESS LAW — a stale AI round is history, not a live
+       opportunity: the decision stays visible with its age, the levels
+       do not render as a plan. #}
+    <td class="text-slate-500">{{ al.ai }} <span class="text-amber-500 text-[10px]">EXPIRED {{ al.ai_age_h|round|int }}h</span></td>
+    <td class="text-xs text-slate-600" colspan="2">levels expired — a stale signal is not a current opportunity</td>
+    <td></td>
+    <td class="text-xs text-slate-600">HISTORY</td>
+    {% elif arec and arec.ai_call.entry %}
+    <td class="{{ 'text-emerald-400' if al.ai == 'BUY' else 'text-rose-400' }}">{{ al.ai }}
+      <span class="text-[10px] text-slate-500">{{ al.ai_age_h }}h ago</span></td>
     <td class="font-mono text-xs">{{ arec.ai_call.entry | px(al.symbol) }}</td>
     <td class="font-mono text-xs">{{ arec.ai_call.sl | px(al.symbol) }}</td>
     <td class="font-mono text-xs">{{ arec.ai_call.tp1 | px(al.symbol) }}</td>
@@ -96,8 +105,9 @@
   </table>
   {% if al.auto %}
   <div class="text-xs text-slate-500 mt-2">🟩 score {{ al.auto.score }} · R:R 1:{{ al.auto.rr1 }} · {{ al.auto.structure }} · VWAP {{ al.auto.vwap_dist_atr }} ATR · {{ al.auto.freshness.candles }}
-    · historical setup class {{ al.hist_key }}:
+    · setup class {{ al.hist_key }} <span class="text-slate-600" title="v4.78 — this cell pools EVERY symbol's rounds; it looked like this symbol's own history and it is not (A SPLIT SAMPLE IS A SMALLER SAMPLE)">(ALL symbols pooled)</span>:
     {% if al.auto_hist and al.auto_hist.scored %}n={{ al.auto_hist.scored }} · exp {{ '%+.2f' % al.auto_hist.expectancy }}R {% if al.auto_hist.verdict %}<span class="text-amber-400">{{ al.auto_hist.verdict }}</span>{% endif %}
+    · this symbol alone: {% if al.hist_sym %}n={{ al.hist_sym.scored }} · exp {{ '%+.2f' % al.hist_sym.expectancy }}R{% else %}n=0 — <span class="text-amber-400">CANNOT SEPARATE</span>{% endif %}
     {% else %}<span class="text-amber-400">HISTORICAL EDGE: UNKNOWN — n={{ al.auto_hist.scored if al.auto_hist else 0 }}</span>{% endif %}
     <span class="text-slate-600">· R:R alone is never a rank — a 1:14 can be garbage</span></div>
   {% endif %}
