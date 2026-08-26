@@ -558,7 +558,14 @@ catch a genuine Pine duplicate.
   `FALLBACK_ID` groups should fall toward zero. That column is the
   acceptance test — no new instrumentation needed.
 
-**BOT-NEWS-1 — the economic calendar feed is the fuel of the new
+**BOT-NEWS-1 — PARTIALLY CLOSED 2026-08-26 (same day):** Shyam's
+live GOLD page showed Prelim GDP and Core PCE flowing through the
+playbook and the news regime — the brain IS posting the calendar
+now. Still open: scheduled MAJOR EARNINGS posts (Nvidia etc. for
+US100) have not appeared yet. Original entry kept below for the
+contract.
+
+**BOT-NEWS-1 (original) — the economic calendar feed is the fuel of the new
 MARKET MAP (opened 2026-08-26, with v4.73).** The platform now runs a
 deterministic event playbook (PCE/CPI/NFP/FOMC + MAJOR_EARNINGS such as
 Nvidia): PRE_EVENT → INITIAL_MOVE → WAIT_15M_STRUCTURE → WAIT_RETEST →

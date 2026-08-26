@@ -1,5 +1,44 @@
 # Changelog
 
+## 4.74 — the map corrected by its first live page
+
+Shyam pasted GOLD on v4.73 within hours of the deploy, and the paste
+caught three real contradictions in the new MARKET MAP — all fixed, all
+regression-tested against his exact sequence:
+
+- **A reclaim froze the machine.** The event walk stopped at the FIRST
+  break: after price reclaimed the broken level, BREAK_INVALIDATED stood
+  until the regime expired and a SECOND break could never be seen. The
+  walk is now a real state machine — a reclaim drops back to watching
+  the range and a later break re-enters WAIT_RETEST.
+- **A cancelled scenario was still offered.** The phase said "the
+  bearish scenario is cancelled" while the scenarios box still showed
+  "SELL — IF retest of 4623.82 fails". A break scenario now renders only
+  while the phase is actually WAIT_RETEST; BREAK_INVALIDATED shows the
+  either-side range scenario instead.
+- **A stale PLAN read as stale DATA.** "waiting on: DATA FRESH" while
+  candles/bias/news all said LIVE — the 39h-old expired mirrored signal
+  was tripping the gate. An expired plan is history (the levels panel
+  already labels it so); the DATA FRESH requirement now reads the data
+  feeds only.
+
+And the complaint that deserves evidence, not a guess — "this web page
+getting slow everyday": **`scripts/page_timing.py`** (read-only) times
+every section the /chart route computes against the PRODUCTION data,
+slowest first with its share, plus the row counts of the daily-growing
+tables (lane_observations, desk_messages, signals, candles). If the top
+section is stable across runs and grows with those counts, that is the
+query to bound — nothing gets optimized blind. (Known candidate, to be
+confirmed by measurement: the adaptive card loads every non-WAIT lane
+observation for the symbol on each render.)
+
+Also confirmed from the same paste, no platform work needed: the brain
+has STARTED posting the calendar — Prelim GDP and Core PCE flowed
+through the playbook and news regime live (BOT-NEWS-1 partially closed;
+earnings posts still pending).
+
+545 tests.
+
 ## 4.73 — the market speaks in conditionals (🧠 MARKET MAP)
 
 Shyam's 17-section order, in one line: stop making the user combine the

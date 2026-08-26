@@ -168,3 +168,69 @@ def test_chart_page_renders_the_map_with_view_and_decision_separate(user_client)
     assert "the map explains, the desk decides" in r.text
     # §10 stated on the card: no AI in the loop
     assert "no AI in the loop" in r.text
+
+
+def test_v474_a_reclaim_resumes_the_scan_and_a_second_break_is_seen(client):
+    """Shyam's live GOLD page: BREAK_INVALIDATED froze until regime
+    expiry, and the cancelled SELL scenario was still offered. Now a
+    reclaim drops back to watching the range, and a LATER break re-enters
+    WAIT_RETEST."""
+    from app.services.market_map import market_map
+
+    db = SessionLocal()
+    now = utcnow().replace(second=0, microsecond=0)
+    et = now - timedelta(hours=3)
+    try:
+        with _clean_events(db):
+            db.add(EconomicEvent(title="CPI m/m", impact="high",
+                                 currency="USD", affected_symbols=[SYM],
+                                 event_time=et))
+            db.commit()
+            for i in range(3, 0, -1):
+                _bar(db, et - timedelta(minutes=15 * i), 100, 101, 99, 100)
+            bars = [
+                (0, 100, 102, 98, 99.5),     # initial move 1
+                (15, 99.5, 100.5, 99.1, 100),  # initial move 2
+                (30, 100, 100.2, 98.0, 98.4),  # break DOWN of 99
+                (45, 98.4, 99.6, 98.2, 99.4),  # reclaim → invalidated
+            ]
+            for m, o, h, l, c in bars:
+                _bar(db, et + timedelta(minutes=m), o, h, l, c)
+            db.commit()
+            ph = event_phase(db, SYM, now=now)
+            assert ph["phase"] == "BREAK_INVALIDATED"
+            # a cancelled scenario is NOT offered: no break scenario, the
+            # range scenario stands instead
+            bot = {"bias": "bullish", "structure": "MIXED", "candidate": {},
+                   "confirmation": {}, "freshness": {}, "action": "WAIT",
+                   "stage": "NO SETUP"}
+            m = market_map(db, SYM, bot, {})
+            assert all("retest of" not in sc["condition"]
+                       for sc in m["scenarios"])
+            assert any(sc["side"] == "EITHER" for sc in m["scenarios"])
+            # a SECOND break (up through 101 this time) re-enters
+            # WAIT_RETEST — the machine did not stay frozen
+            _bar(db, et + timedelta(minutes=60), 99.4, 101.8, 99.3, 101.5)
+            db.commit()
+            ph = event_phase(db, SYM, now=now)
+            assert ph["phase"] == "WAIT_RETEST"
+            assert ph["break"] == {"side": "UP", "level": 101}
+    finally:
+        db.query(Candle).filter_by(symbol=SYM).delete()
+        db.commit()
+        db.close()
+
+
+def test_v474_a_stale_plan_is_history_not_stale_data():
+    from app.services.market_map import _requirements
+
+    bot = {"freshness": {"candles": "LIVE", "bias": "LIVE", "news": "LIVE",
+                         "plan": "STALE"},
+           "blocked": False, "structure": "MIXED", "candidate": {},
+           "confirmation": {}}
+    reqs = _requirements(bot, {"phase": "NORMAL_EVALUATION"}, {})
+    fresh = next(r for r in reqs if r["name"] == "DATA FRESH")
+    assert fresh["ok"], "an expired mirrored plan must not read as stale DATA"
+    bot["freshness"]["candles"] = "STALE"
+    reqs = _requirements(bot, {"phase": "NORMAL_EVALUATION"}, {})
+    assert not next(r for r in reqs if r["name"] == "DATA FRESH")["ok"]

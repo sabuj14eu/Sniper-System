@@ -159,47 +159,60 @@ def event_phase(db: Session, symbol: str, now=None) -> dict:
                                    f"break of {px(ref['lo'], symbol)}–"
                                    f"{px(ref['hi'], symbol)}")}
 
-    # structure break: first evaluable bar CLOSING outside the reference
-    brk = None
-    for i, c in enumerate(post[pb["initial_bars"]:], start=pb["initial_bars"]):
-        if c.close > ref["hi"]:
-            brk = {"side": "UP", "level": ref["hi"], "i": i}
-            break
-        if c.close < ref["lo"]:
-            brk = {"side": "DOWN", "level": ref["lo"], "i": i}
-            break
-    if brk is None:
+    # v4.74 — a REAL state machine walk, bar by bar. The first version
+    # stopped at the FIRST break and, after a reclaim, froze on
+    # BREAK_INVALIDATED until the regime expired — Shyam's live GOLD page
+    # showed exactly that: "scenario cancelled" with no way back into
+    # WAIT_RETEST when price broke again. A reclaim resumes the scan.
+    state, brk, invalidated = "WAIT_15M_STRUCTURE", None, None
+    for c in post[pb["initial_bars"]:]:
+        if state == "WAIT_15M_STRUCTURE":
+            if c.close > ref["hi"]:
+                brk, state = {"side": "UP", "level": ref["hi"]}, "WAIT_RETEST"
+            elif c.close < ref["lo"]:
+                brk, state = {"side": "DOWN", "level": ref["lo"]}, "WAIT_RETEST"
+            continue
+        if state == "WAIT_RETEST":
+            lvl, side = brk["level"], brk["side"]
+            touched = c.high >= lvl if side == "DOWN" else c.low <= lvl
+            if not touched:
+                continue
+            held = c.close < lvl if side == "DOWN" else c.close > lvl
+            if held:
+                state = "NORMAL_EVALUATION"
+                break
+            # reclaimed on the close: THIS scenario is dead — remember
+            # it, drop the break, resume scanning from the next bar
+            invalidated, brk = {**brk}, None
+            state = "WAIT_15M_STRUCTURE"
+    if state == "WAIT_15M_STRUCTURE":
+        if invalidated:
+            return {**base, "phase": "BREAK_INVALIDATED",
+                    "detail": (f"price reclaimed the broken level "
+                               f"{px(invalidated['level'], symbol)} on a "
+                               f"closed 15m candle — the "
+                               f"{'bearish' if invalidated['side'] == 'DOWN' else 'bullish'} "
+                               f"scenario is cancelled, back to watching "
+                               f"the range"),
+                    "next_condition": (f"a fresh closed 15m break of "
+                                       f"{px(ref['lo'], symbol)}–"
+                                       f"{px(ref['hi'], symbol)}")}
         return {**base, "phase": "WAIT_15M_STRUCTURE",
                 "detail": (f"initial move done — no closed 15m bar has "
                            f"broken the pre-{ev.title} range yet"),
                 "next_condition": (f"a closed 15m candle beyond "
                                    f"{px(ref['lo'], symbol)} (down) or "
                                    f"{px(ref['hi'], symbol)} (up)")}
-    base["break"] = {"side": brk["side"], "level": brk["level"]}
+    base["break"] = dict(brk)
     lvl, side = brk["level"], brk["side"]
-    # retest: a LATER bar touching the broken level; its close decides
-    for c in post[brk["i"] + 1:]:
-        touched = c.high >= lvl if side == "DOWN" else c.low <= lvl
-        if not touched:
-            continue
-        held = c.close < lvl if side == "DOWN" else c.close > lvl
-        if held:
-            return {**base, "phase": "NORMAL_EVALUATION",
-                    "detail": (f"{ev.title} playbook complete: "
-                               f"{side.lower()}side break of "
-                               f"{px(lvl, symbol)} retested and the retest "
-                               f"FAILED (closed on the break side) — normal "
-                               f"setup rules + adaptive profile now apply"),
-                    "next_condition": None}
-        return {**base, "phase": "BREAK_INVALIDATED",
-                "detail": (f"price reclaimed the broken level "
-                           f"{px(lvl, symbol)} on a closed 15m candle — the "
-                           f"{'bearish' if side == 'DOWN' else 'bullish'} "
-                           f"scenario is cancelled, back to watching the "
-                           f"range"),
-                "next_condition": (f"a fresh closed 15m break of "
-                                   f"{px(ref['lo'], symbol)}–"
-                                   f"{px(ref['hi'], symbol)}")}
+    if state == "NORMAL_EVALUATION":
+        return {**base, "phase": "NORMAL_EVALUATION",
+                "detail": (f"{ev.title} playbook complete: "
+                           f"{side.lower()}side break of "
+                           f"{px(lvl, symbol)} retested and the retest "
+                           f"FAILED (closed on the break side) — normal "
+                           f"setup rules + adaptive profile now apply"),
+                "next_condition": None}
     return {**base, "phase": "WAIT_RETEST",
             "detail": (f"closed 15m {side.lower()}side break of "
                        f"{px(lvl, symbol)} — first post-{ev.title} impulse "
@@ -302,8 +315,10 @@ def _requirements(bot: dict, phase: dict, adaptive: dict) -> list[dict]:
     the why-not-now (§3). Nothing is averaged into a score (§14)."""
     reqs = []
     fr = (bot.get("freshness") or {})
+    # "plan" is the mirrored signal's age — an EXPIRED plan is history
+    # (the levels panel already says so) and must not read as stale DATA.
     stale = bot.get("blocked") or any(
-        str(v).upper() == "STALE" for v in fr.values())
+        str(v).upper() == "STALE" for k, v in fr.items() if k != "plan")
     reqs.append({"name": "DATA FRESH", "ok": not stale,
                  "why": "stale data builds nothing" if stale else "fresh"})
     ph = phase.get("phase")
@@ -375,7 +390,7 @@ def market_map(db: Session, sym: str, bot: dict, adaptive: dict) -> dict:
                              f"not wait") if c.get("sl") else "engine SL",
             "levels": {k: c.get(k) for k in ("entry", "sl", "tp") if c.get(k)}})
     brk, ref = phase.get("break"), phase.get("ref")
-    if brk:
+    if brk and phase["phase"] == "WAIT_RETEST":
         side = "SELL" if brk["side"] == "DOWN" else "BUY"
         scenarios.append({
             "side": side, "source": f"event playbook ({phase['playbook']})",
@@ -384,7 +399,8 @@ def market_map(db: Session, sym: str, bot: dict, adaptive: dict) -> dict:
             "invalidation": (f"a closed 15m reclaim of {px(brk['level'], sym)} "
                              f"cancels the scenario"),
             "levels": {"break": brk["level"]}})
-    elif ref and phase["phase"] in ("INITIAL_MOVE", "WAIT_15M_STRUCTURE"):
+    elif ref and phase["phase"] in ("INITIAL_MOVE", "WAIT_15M_STRUCTURE",
+                                    "BREAK_INVALIDATED"):
         scenarios.append({
             "side": "EITHER", "source": f"event playbook ({phase['playbook']})",
             "condition": (f"a closed 15m candle beyond "
