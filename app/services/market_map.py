@@ -421,3 +421,89 @@ def market_map(db: Session, sym: str, bot: dict, adaptive: dict) -> dict:
             "next_watch": _next_watch(bot, phase, sym),  # §12
             "note": ("derived context — the map explains, the desk decides; "
                      "nothing here gates, sizes or dispatches")}
+
+
+# ══ v4.77 — THE URGENT VIEW (Shyam's two-card ask) ════════════════════
+# "When have time then all study; when need urgent then I see this 2
+# card." One card per side, big-font on /chart, ALWAYS derived fresh
+# from the same facts as everything below it — a card can never be an
+# old opinion wearing today's date. States, fixed vocabulary:
+#   VALID NOW        — the engine's candidate for this side is READY:
+#                      its entry/SL/TP render big, with the life rule.
+#   FORMING          — a candidate exists but price is not at the zone:
+#                      the remaining conditions render as the checklist.
+#   BECOMES VALID IF — no candidate: the measured path to one, each
+#                      condition ✓/✗ from live facts. No levels: entry/
+#                      SL/TP appear ONLY when the engine prints them.
+#   POSITION OPEN    — the entry question is closed; management rules.
+#   DATA STALE       — the card refuses (Freshness Law), never guesses.
+def side_cards(db: Session, sym: str, bot: dict, mmap: dict) -> dict:
+    """Both sides, always — the BUY card and the SELL card never
+    disappear, they change state. Deterministic; levels engine-only."""
+    out = {}
+    pos = bot.get("stage") == "ACTIVE"
+    stale = bot.get("blocked") or any(
+        str(v).upper() == "STALE" for k, v in (bot.get("freshness") or {}).items()
+        if k != "plan")
+    c = bot.get("candidate") or {}
+    conf = bot.get("confirmation") or {}
+    structure = (bot.get("structure") or "UNKNOWN").upper()
+    bias = (bot.get("bias") or "UNKNOWN").upper()
+    news = (bot.get("news") or "UNKNOWN").upper()
+    scen_by_side = {s.get("side"): s for s in (mmap.get("scenarios") or [])}
+
+    for side in ("BUY", "SELL"):
+        need_struct = "HH/HL" if side == "BUY" else "LH/LL"
+        against = "BEARISH" if side == "BUY" else "BULLISH"
+        if pos:
+            out[side] = {"state": "POSITION OPEN",
+                         "note": "a position is open — the entry question is "
+                                 "closed; management rules apply below"}
+            continue
+        if stale:
+            out[side] = {"state": "DATA STALE",
+                         "note": "stale data builds nothing — this card "
+                                 "refuses rather than guesses"}
+            continue
+        if c.get("decision") == side and c.get("entry"):
+            levels = {"entry": c.get("entry"), "sl": c.get("sl"),
+                      "tp1": c.get("tp1") or c.get("tp"), "tp2": c.get("tp2")}
+            if conf.get("status") == "CONFIRMED":
+                out[side] = {"state": "VALID NOW", "levels": levels,
+                             "life_rule": conf.get("text", ""),
+                             "source": "engine candidate (auto-v1) — paper; "
+                                       "you place every order"}
+            else:
+                out[side] = {"state": "FORMING", "levels": levels,
+                             "conditions": [
+                                 {"met": False,
+                                  "text": f"price returns to entry "
+                                          f"{px(c['entry'], sym)}"},
+                                 {"met": True,
+                                  "text": f"no 15m close beyond SL "
+                                          f"{px(c.get('sl'), sym)} before the "
+                                          f"fill (still true)"}],
+                             "source": "engine candidate (auto-v1)"}
+            continue
+        # no candidate for this side — the measured path to one
+        conds = [
+            {"met": structure == need_struct,
+             "text": f"15m structure prints {need_struct} "
+                     f"(now: {structure})"},
+            {"met": bias != against,
+             "text": (f"validated bias not against {side} "
+                      f"(now: {bias}"
+                      + (" — CONFLICT, the engine will not build this side "
+                         "until the bias flips or goes neutral)" if bias == against
+                         else ")"))},
+            {"met": news not in ("HIGH",),
+             "text": f"news window acceptable (now: {news})"},
+        ]
+        ev_sc = scen_by_side.get(side) or scen_by_side.get("EITHER")
+        if ev_sc:
+            conds.append({"met": False,
+                          "text": f"event playbook: {ev_sc['condition']}"})
+        out[side] = {"state": "BECOMES VALID IF", "conditions": conds,
+                     "then": "then the engine prints entry / SL / TP here — "
+                             "levels come from the engine, never invented"}
+    return out

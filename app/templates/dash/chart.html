@@ -39,6 +39,52 @@
   </form>
 </div>
 
+{# ══ ⚡ URGENT VIEW (v4.77, Shyam's two-card ask) — "when have time
+   then all study; when need urgent then I see this 2 card." Both cards
+   ALWAYS render, recomputed fresh from the same facts as the panels
+   below — never an old opinion wearing today's date. Levels appear
+   ONLY when the engine prints them. ══ #}
+{% if cards %}
+<div class="grid md:grid-cols-2 gap-3 mb-4">
+  {% for side in ('BUY', 'SELL') %}
+  {% set cd = cards.get(side, {}) %}
+  <div class="rounded-xl p-4 border-2 {{ 'border-emerald-600/70 bg-emerald-950/20' if side == 'BUY' else 'border-rose-600/70 bg-rose-950/20' }}">
+    <div class="flex items-center justify-between mb-1">
+      <span class="text-2xl font-black {{ 'text-emerald-400' if side == 'BUY' else 'text-rose-400' }}">{{ '🟢' if side == 'BUY' else '🔴' }} {{ side }}</span>
+      <span class="text-lg font-bold {{ 'text-emerald-300' if cd.get('state') == 'VALID NOW' else 'text-amber-400' if cd.get('state') in ('FORMING', 'BECOMES VALID IF') else 'text-slate-400' }}">{{ cd.get('state', '—') }}</span>
+    </div>
+    {% if cards.get('fault') %}<div class="text-xs text-rose-400">FAULT — {{ cards.fault }}</div>{% endif %}
+    {% if cd.get('state') == 'VALID NOW' %}
+      <div class="grid grid-cols-2 gap-x-4 text-xl font-mono font-bold text-white mt-2">
+        <div><span class="text-[10px] font-sans font-normal text-slate-500 block">ENTRY</span>{{ cd.levels.entry|px(symbol) }}</div>
+        <div><span class="text-[10px] font-sans font-normal text-slate-500 block">SL</span>{{ cd.levels.sl|px(symbol) }}</div>
+        {% if cd.levels.tp1 %}<div><span class="text-[10px] font-sans font-normal text-slate-500 block">TP1</span>{{ cd.levels.tp1|px(symbol) }}</div>{% endif %}
+        {% if cd.levels.tp2 %}<div><span class="text-[10px] font-sans font-normal text-slate-500 block">TP2</span>{{ cd.levels.tp2|px(symbol) }}</div>{% endif %}
+      </div>
+      <div class="text-[11px] text-slate-400 mt-2">💀 {{ cd.get('life_rule') }}</div>
+      <div class="text-[10px] text-slate-500 mt-1">{{ cd.get('source') }}</div>
+    {% elif cd.get('state') == 'FORMING' %}
+      <div class="grid grid-cols-2 gap-x-4 text-lg font-mono font-semibold text-slate-200 mt-1">
+        <div><span class="text-[10px] font-sans font-normal text-slate-500 block">ENTRY</span>{{ cd.levels.entry|px(symbol) }}</div>
+        <div><span class="text-[10px] font-sans font-normal text-slate-500 block">SL</span>{{ cd.levels.sl|px(symbol) }}</div>
+      </div>
+      {% for cn in cd.get('conditions', []) %}
+      <div class="text-sm mt-1 {{ 'text-slate-400' if cn.met else 'text-amber-300 font-semibold' }}">{{ '✓' if cn.met else '⏳' }} {{ cn.text }}</div>
+      {% endfor %}
+    {% elif cd.get('state') == 'BECOMES VALID IF' %}
+      {% for cn in cd.get('conditions', []) %}
+      <div class="text-sm mt-1 {{ 'text-slate-400' if cn.met else ('text-emerald-300' if side == 'BUY' else 'text-rose-300') }}">{{ '✓' if cn.met else '✗' }} {{ cn.text }}</div>
+      {% endfor %}
+      <div class="text-[11px] text-slate-500 mt-2">{{ cd.get('then') }}</div>
+    {% else %}
+      <div class="text-sm text-slate-400 mt-2">{{ cd.get('note', '—') }}</div>
+    {% endif %}
+    <div class="text-[9px] text-slate-600 mt-2">fresh at {{ now.strftime('%H:%M:%S') }} UTC · closed bars only · recomputed every load — never a stored opinion</div>
+  </div>
+  {% endfor %}
+</div>
+{% endif %}
+
 {% if not configured %}
 <div class="bg-slate-900 border border-dashed border-slate-700 rounded-xl p-6 text-sm text-slate-400">
   <span class="font-semibold text-white">NOT CONFIGURED</span> — no chart feed address. The bot box provisions it by

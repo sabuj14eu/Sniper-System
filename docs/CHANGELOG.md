@@ -1,5 +1,37 @@
 # Changelog
 
+## 4.77 — the URGENT VIEW (two cards, big font, always fresh)
+
+Shyam, after reading Scenario A / Scenario B for the NY move: "when
+have time then all study and when need urgent then i will see this 2
+card but this 2 card always fresh so no make confuse." Not a stupid
+ask — the missing piece of the 17-section order: the 5-second answer
+ON TOP, the study below.
+
+- **Two cards at the very top of /chart, one per side, big font.** They
+  never disappear — they change STATE, fixed vocabulary:
+  - **VALID NOW** — the engine's candidate for this side is confirmed
+    at the zone: its ENTRY / SL / TP render large, with the life rule
+    ("a 15m close beyond SL kills the setup").
+  - **FORMING** — a candidate exists, price not at the zone: levels +
+    the remaining conditions as a ⏳ checklist.
+  - **BECOMES VALID IF** — no candidate: the measured path, each
+    condition ✓/✗ from live facts (structure needed, bias conflict
+    named in plain words, news window, the event playbook's condition
+    for that side). **No levels on a path card** — entry/SL/TP appear
+    only when the engine prints them, never invented.
+  - **POSITION OPEN** — the entry question is closed on BOTH cards;
+    management rules apply below.
+  - **DATA STALE** — the card refuses rather than guesses (Freshness
+    Law; an expired plan alone does NOT trip it, per v4.74).
+- Every card carries its freshness stamp: "fresh at HH:MM:SS UTC ·
+  closed bars only · recomputed every load — never a stored opinion."
+- `side_cards()` in market_map.py — pure derivation from the SAME bot
+  state + market map facts as the panels below, so the urgent view and
+  the study view can never disagree.
+
+550 tests.
+
 ## 4.76 — the latches move into SQL (slow-page pass two)
 
 Shyam's second timing run confirmed pass one (adaptive symbol_card

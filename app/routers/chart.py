@@ -408,6 +408,14 @@ def chart_page(request: Request, symbol: str = "GOLD", tf: str = "15",
         mmap = market_map(db, sym, bot, adaptive_card)
     except Exception as exc:                     # noqa: BLE001
         mmap = {"fault": f"{type(exc).__name__}: {str(exc)[:140]}"}
+    # v4.77 — the URGENT VIEW: one BUY card, one SELL card, big font,
+    # always fresh from the same facts as everything below.
+    try:
+        from app.services.market_map import side_cards
+
+        cards = side_cards(db, sym, bot, mmap)
+    except Exception as exc:                     # noqa: BLE001
+        cards = {"fault": f"{type(exc).__name__}: {str(exc)[:140]}"}
     return templates.TemplateResponse(request, "dash/chart.html", {
         "user": user, "active": "chart", "now": utcnow(),
         "symbol": sym, "tf": tf, "timeframes": ALLOWED_TF,
@@ -424,6 +432,7 @@ def chart_page(request: Request, symbol: str = "GOLD", tf: str = "15",
         "bot": bot,
         "adaptive": adaptive_card,
         "mmap": mmap,
+        "cards": cards,
         "news_regime": news_regime(db, sym),
         # v4.66 — the management journal (§17): what the desk SAID about
         # each position, bar by bar, from the append-only desk_messages
