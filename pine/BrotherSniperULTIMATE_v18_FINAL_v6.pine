@@ -232,6 +232,7 @@ fcThreshold  = input.int(6,     "Bot score threshold",              minval=4, ma
 fcMinRR      = input.float(1.6, "Bot min R:R (v4 veto)", step=0.1,  minval=1.0, maxval=3.0, group=grpFC, tooltip="Minimum reward:risk to TP1 for a bot fire. Was HARDCODED at 1.8 — signals at 1.5-1.79 died silently. 1.6 default; the v7 bot applies its own MIN_RR after this anyway.")
 fcRequireDom = input.bool(true, "Require score > opposite side",    group=grpFC, tooltip="ON (old behaviour) = BUY fires only if Score BUY strictly beats Score SELL. OFF = on mixed days a side can fire on its own merits even if the other side scores equal.")
 fcMacroCap   = input.int(1,     "Max macro DEMOTION (points)",      minval=0, maxval=3, group=grpFC, tooltip="DXY + 10Y yield + oil adjust the score before grading. Promotion is untouched, but DEMOTION is capped at this many points (was uncapped, up to -3 — an invisible signal killer on DXY-trend days). 0 = macro can never demote.")
+fcFireAllGrades = input.bool(false, "Fire ALL grades to bot (data-collection week)", group=grpFC, tooltip="OFF (default) = only A+/A/B fire the webhook (normal). ON = C and D fire too, TIME-BOXED for a data-collection week: v7 (V7_TRUST_ALL_GRADES=true) trades them for the journal; the v18 brain pre-rejects C/D at $0 so no council API is spent and the v18 account is untouched. Grade is still sent in every payload. Turn OFF + redo the alert ceremony when the week ends.")
 fcAsiaScore  = input.bool(true, "Asia counts as active session (+1 score)", group=grpFC, tooltip="Gives the Asia session the same +1 confluence point London/NY get. Asia was never blocked — it just could not score enough. Turn OFF to return to London/NY-only scoring.")
 
 // v18.4g — FILL BUFFERS (your "structure TP 3943 but gold hit 3942 and came back" fix).
@@ -580,9 +581,14 @@ dxyM1Hs = request.security_lower_tf("TVC:DXY", "1", high)
 dxyM1Ls = request.security_lower_tf("TVC:DXY", "1", low)
 dxyM1Cs = request.security_lower_tf("TVC:DXY", "1", close)
 float dxyM1Pct = na
-if array.size(dxyM1Hs) > 0
+// Three separate lower_tf arrays can arrive with MISMATCHED lengths mid-
+// update (feed reconnects) — indexing the shorter ones with the longer
+// one's positions is an out-of-bounds runtime error that kills alerts.
+// Bound the loop by the SMALLEST of the three.
+dxyM1N = math.min(array.size(dxyM1Hs), math.min(array.size(dxyM1Ls), array.size(dxyM1Cs)))
+if dxyM1N > 0
     float _mx = 0.0
-    for _i = 0 to array.size(dxyM1Hs) - 1
+    for _i = 0 to dxyM1N - 1
         _c = array.get(dxyM1Cs, _i)
         _r = array.get(dxyM1Hs, _i) - array.get(dxyM1Ls, _i)
         if not na(_c) and _c > 0 and not na(_r) and _r / _c * 100 > _mx
@@ -1568,7 +1574,7 @@ _pbSt(e, d) => not pbEnable ? "OFF" : na(e) ? (d != "" ? "✝ " + d : "no setup"
 _pbStC(e, d) => not pbEnable ? color.gray : na(e) ? (d != "" ? color.orange : color.gray) : color.orange
 pbHd = '{"system":"BSv18","type":"PULLBACK","signal":"'
 v88T = ',"pine_ver":"18.12","payload_schema":2,"fired_at":' + str.tostring(timenow) + ',"trend_age":' + str.tostring(trendAge) + ',"trades_today":' + str.tostring(tradesToday) + ',"struct":"' + structState + '"'
-distIdeal = not na(pbBuyE) or not na(pbSellE) ? math.round(math.abs(close - (not na(pbBuyE) ? pbBuyE : pbSellE)) / atrValue * 100) / 100 : -1
+distIdeal = (not na(pbBuyE) or not na(pbSellE)) and atrValue > 0 ? math.round(math.abs(close - (not na(pbBuyE) ? pbBuyE : pbSellE)) / atrValue * 100) / 100 : -1
 pbCoolOK  = na(pbLastFire) or (bar_index - pbLastFire) >= pbCoolBars
 pbHtfAln  = (isUpTrend and h1Bull and h4Bull) or (isDownTrend and h1Bear and h4Bear)
 // v18.10 P0-4 [external review 07-30, verified] — close must be on the ENTRY
@@ -2289,8 +2295,9 @@ f_smartScalp() =>
     fireSell = baseGate and scoreOKsell and sellRisk > 0.0 and (not lgApplyChart or (locSellOK and lgSellCooldownOK))
 
     // ── BOT FIRE: STRICT GATING — A/A+/B grades AND R:R >= fcMinRR hit webhook ──
-    bGradeOK = bGrade == "A+" or bGrade == "A" or bGrade == "B"
-    sGradeOK = sGrade == "A+" or sGrade == "A" or sGrade == "B"
+    // fcFireAllGrades: data-collection week — C/D fire too (v7 journals them; brain pre-rejects at $0)
+    bGradeOK = fcFireAllGrades or bGrade == "A+" or bGrade == "A" or bGrade == "B"
+    sGradeOK = fcFireAllGrades or sGrade == "A+" or sGrade == "A" or sGrade == "B"
     fireBuyBot  = fireBuy  and v4b and bGradeOK and locBuyOK  and lgBuyCooldownOK and buyTrigOK
     fireSellBot = fireSell and v4s and sGradeOK and locSellOK and lgSellCooldownOK and sellTrigOK
 
@@ -2570,7 +2577,7 @@ if barstate.islast
     // — sub-1:1 ladder R:R now screams red; the TOO TIGHT row was already right.
     f_r3B(pend, 6, "R:R (ladder)", not na(pendRRS) ? "1:" + str.tostring(pendRRS,"#.#") + (pendRRS < 1 ? " ⚠" : "") : "──", not na(pendRRB) ? "1:" + str.tostring(pendRRB,"#.#") + (pendRRB < 1 ? " ⚠" : "") : "──", #ffffff, not na(pendRRS) and pendRRS < 1 ? color.red : #ffffff, not na(pendRRB) and pendRRB < 1 ? color.red : #ffffff)
     // v18.9 P1-C — distance also in ATR so every instrument reads the same scale
-    f_t3B(pend, 7, "Distance", not na(distSell) ? str.tostring(distSell) + " (" + str.tostring(distSell/atrValue, "#.#") + " ATR)" : "──", not na(distBuy) ? str.tostring(distBuy) + " (" + str.tostring(distBuy/atrValue, "#.#") + " ATR)" : "──", #ffffff, color.orange, color.orange)
+    f_t3B(pend, 7, "Distance", not na(distSell) and atrValue > 0 ? str.tostring(distSell) + " (" + str.tostring(distSell/atrValue, "#.#") + " ATR)" : "──", not na(distBuy) and atrValue > 0 ? str.tostring(distBuy) + " (" + str.tostring(distBuy/atrValue, "#.#") + " ATR)" : "──", #ffffff, color.orange, color.orange)
 
     // ── v18.6 — STOP ORDERS (breakout momentum triggers) ──
     f_b3B(pend, 8, "── STOP ORDERS ──", "▼ SELL STOP", "▲ BUY STOP", #ffaa00, color.red, color.lime, color.new(#1a1f3a, 30))
