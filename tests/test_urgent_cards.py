@@ -87,3 +87,38 @@ def test_chart_page_renders_the_two_cards(user_client):
     assert "never a stored opinion" in r.text
     for state_word in ("BUY", "SELL"):
         assert state_word in r.text
+
+
+def test_v480_stale_bias_is_a_named_condition_not_a_blanket_refusal():
+    """US100 live page: cards said DATA STALE while candles were LIVE —
+    the 7-day-silent bias tripped the blanket check and named nothing."""
+    bot = _bot(bias="UNKNOWN",
+               freshness={"candles": "LIVE", "bias": "STALE", "news": "LIVE"})
+    cards = side_cards(None, "US100", bot, {"scenarios": []})
+    # candles live -> the card does NOT refuse
+    assert cards["BUY"]["state"] == "BECOMES VALID IF"
+    cond = next(c for c in cards["BUY"]["conditions"] if "bias" in c["text"])
+    assert not cond["met"]
+    assert "brain silent" in cond["text"]
+    # candles stale -> full refusal, and the note names the feed
+    bot = _bot(freshness={"candles": "STALE"})
+    cards = side_cards(None, "US100", bot, {"scenarios": []})
+    assert cards["BUY"]["state"] == "DATA STALE"
+    assert "candles STALE" in cards["BUY"]["note"]
+
+
+def test_v480_ny_next_names_every_exit():
+    from app.services.mgmt import _ny_next
+
+    nxt = _ny_next("WATCH", 4601.15, 4580.50, 1, "GOLD")
+    assert len(nxt) == 3
+    assert any("above 4601.15" in b["if"] for b in nxt)
+    assert any("below 4580.50" in b["if"] for b in nxt)
+    assert any("range continues" in b["then"] for b in nxt)
+    nxt = _ny_next("BREAKOUT_CONFIRMED", 4601.15, 4580.50, -1, "GOLD")
+    assert any("RETEST" in b["then"] for b in nxt)
+    assert any("REVERSAL" in b["then"] for b in nxt)
+    # a down-break's edge is the LOW
+    assert any("4580.50" in b["if"] and "0.5 ATR" in b["if"] for b in nxt)
+    # no state without a range invents branches
+    assert _ny_next("WATCH", None, None, 1, "GOLD") == []

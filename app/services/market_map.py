@@ -442,9 +442,16 @@ def side_cards(db: Session, sym: str, bot: dict, mmap: dict) -> dict:
     disappear, they change state. Deterministic; levels engine-only."""
     out = {}
     pos = bot.get("stage") == "ACTIVE"
-    stale = bot.get("blocked") or any(
-        str(v).upper() == "STALE" for k, v in (bot.get("freshness") or {}).items()
-        if k != "plan")
+    # v4.80 (US100 live page): the card said DATA STALE while candles
+    # were LIVE — the 7-day-silent BIAS tripped the blanket check, and
+    # the note named nothing. Only stale CANDLES (or reference drift)
+    # refuse the whole card; a stale/missing bias becomes an unmet
+    # CONDITION on the path, named with what is actually wrong.
+    fresh_map = {k: str(v).upper()
+                 for k, v in (bot.get("freshness") or {}).items()}
+    stale_feeds = [k for k, v in fresh_map.items()
+                   if v == "STALE" and k != "plan"]
+    stale = bot.get("blocked") or fresh_map.get("candles") == "STALE"
     c = bot.get("candidate") or {}
     conf = bot.get("confirmation") or {}
     structure = (bot.get("structure") or "UNKNOWN").upper()
@@ -461,9 +468,11 @@ def side_cards(db: Session, sym: str, bot: dict, mmap: dict) -> dict:
                                  "closed; management rules apply below"}
             continue
         if stale:
+            broken = ("reference drift" if bot.get("blocked")
+                      else "candles STALE")
             out[side] = {"state": "DATA STALE",
-                         "note": "stale data builds nothing — this card "
-                                 "refuses rather than guesses"}
+                         "note": f"{broken} — stale data builds nothing; "
+                                 f"this card refuses rather than guesses"}
             continue
         if c.get("decision") == side and c.get("entry"):
             levels = {"entry": c.get("entry"), "sl": c.get("sl"),
@@ -490,12 +499,17 @@ def side_cards(db: Session, sym: str, bot: dict, mmap: dict) -> dict:
             {"met": structure == need_struct,
              "text": f"15m structure prints {need_struct} "
                      f"(now: {structure})"},
-            {"met": bias != against,
-             "text": (f"validated bias not against {side} "
-                      f"(now: {bias}"
+            {"met": bias not in (against, "UNKNOWN"),
+             "text": (f"validated bias not against {side} (now: {bias}"
                       + (" — CONFLICT, the engine will not build this side "
-                         "until the bias flips or goes neutral)" if bias == against
-                         else ")"))},
+                         "until the bias flips or goes neutral)"
+                         if bias == against
+                         else (" — no VALID bias: bias feed STALE, brain "
+                               "silent; a stale bias is INVALID, not "
+                               "neutral)" if "bias" in stale_feeds
+                               else " — no VALID bias recorded; the engine "
+                                    "builds nothing without it)")
+                         if bias == "UNKNOWN" else ")"))},
             {"met": news not in ("HIGH",),
              "text": f"news window acceptable (now: {news})"},
         ]

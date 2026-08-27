@@ -569,6 +569,17 @@ leg is invented for a scenario price never visited. Also: after Friday
 RE-GATE / KEEP ENABLED review — platform mirror population beside v7's
 own journal, two populations as always.
 
+**BOT-BRIDGE-1 — the live bridge rejects US100 (opened 2026-08-26).**
+`http://…:5001/candles?symbol=US100&tf=15&n=180&live=1` returns
+400 BAD REQUEST; every other symbol serves. The platform behaves as
+designed — /chart falls back to its own stored CLOSED candles, labelled
+"STORED (delayed)", and the error renders verbatim — so nothing to fix
+here. The ask to the bot box: is US100 missing from the bridge's symbol
+allow-list, or does the broker name it differently (USTEC)? Their own
+queue already carries "the USTEC/US30 probe before index trading" — this
+is likely the same root. Evidence: Shyam's live paste, 2026-08-26
+19:41 UTC.
+
 **BOT-NEWS-1 — PARTIALLY CLOSED 2026-08-26 (same day):** Shyam's
 live GOLD page showed Prelim GDP and Core PCE flowing through the
 playbook and the news regime — the brain IS posting the calendar

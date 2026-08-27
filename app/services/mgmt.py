@@ -56,6 +56,7 @@ from app.models.trading import Candle, DeskMessage, EconomicEvent, Signal, Trade
 from app.models.user import utcnow
 from app.services.market_time import aware, closed_only, market_status
 from app.services.scanner import atr
+from app.services.precision import px
 
 log = logging.getLogger("brotherbot.mgmt")
 
@@ -494,6 +495,49 @@ def assess_position(db: Session, trade: Trade, now: datetime | None = None) -> d
 
 # ----------------------------------------------------------------- NY column
 
+
+def _ny_next(state: str, hi, lo, direction: int, symbol: str) -> list[dict]:
+    """The state machine's OWN transition table, said out loud: each line
+    is IF <closed 15m event> → <the state this machine would enter>.
+    Deterministic, level-anchored, recomputed with the state every
+    closed bar. It never says which branch WILL happen — it names every
+    exit, because that is all closed bars can honestly promise."""
+    if hi is None or lo is None:
+        return []
+    h, l = px(hi, symbol), px(lo, symbol)
+    up = direction > 0
+    edge, other = (h, l) if up else (l, h)
+    word = "above" if up else "below"
+    back = "below" if up else "above"
+    table = {
+        "WATCH": [
+            {"if": f"a 15m closes above {h}", "then": "BREAKOUT_DEVELOPING up — a second close confirms"},
+            {"if": f"a 15m closes below {l}", "then": "BREAKOUT_DEVELOPING down — a second close confirms"},
+            {"if": "neither edge breaks", "then": f"range continues — expect rotation inside {l}–{h}"}],
+        "BREAKOUT_DEVELOPING": [
+            {"if": f"the next 15m closes {word} the range again", "then": f"BREAKOUT_CONFIRMED {'up' if up else 'down'}"},
+            {"if": "it closes back inside the range", "then": f"FAILED_BREAKOUT — a trap; trapped traders often fuel rotation toward {other}"}],
+        "BREAKOUT_CONFIRMED": [
+            {"if": f"closes keep holding {word} {edge}", "then": "continuation — the break is working"},
+            {"if": f"price returns to within 0.5 ATR of {edge}", "then": "RETEST — the decision point: hold = continuation, reclaim = the break is failing"},
+            {"if": f"a 15m closes through the OTHER edge {other}", "then": "REVERSAL — momentum flipped"}],
+        "RETEST": [
+            {"if": f"the retest holds and a 15m closes {word} {edge} again", "then": "CONTINUATION — the classic sequence completed"},
+            {"if": f"a 15m closes back {back} {edge}", "then": "the breakout is failing — back toward the range"}],
+        "CONTINUATION": [
+            {"if": f"closes stay {word} {edge}", "then": "the move keeps its trust"},
+            {"if": f"price returns to {edge}", "then": "the retest question reopens"}],
+        "FAILED_BREAKOUT": [
+            {"if": f"rotation reaches the other edge {other}", "then": "the trap played out — watch that edge's own break"},
+            {"if": "a fresh closed break of either edge", "then": "the breakout ladder restarts"}],
+        "REVERSAL": [
+            {"if": f"closes hold beyond {other}", "then": "the reversal is the new move — treat that edge as the reference"},
+            {"if": "price returns inside the range", "then": "back to WATCH — nobody won"}],
+        "HIGH_NEWS_RISK": [
+            {"if": "the event fires", "then": "event playbook: do not trade the first candle → wait for 15m structure → retest → then evaluate normally"}],
+    }
+    return table.get(state, [])
+
 def ny_state(db: Session, symbol: str, now: datetime | None = None) -> dict:
     """Never raises, never returns nothing. Any failure becomes a FAULT
     state carrying its reason, because the page must be able to render
@@ -544,6 +588,7 @@ def _ny_state(db: Session, symbol: str, now: datetime | None = None) -> dict:
           .all())
     ev = [e for e in ev if symbol in (e.affected_symbols or [])]
     if ev:
+        base["next"] = _ny_next("HIGH_NEWS_RISK", 1.0, 0.0, 1, symbol)
         return {**base, "state": "HIGH_NEWS_RISK",
                 "detail": f"high-impact event within 30 minutes: "
                           f"{ev[0].title}"}
@@ -623,7 +668,8 @@ def _ny_state(db: Session, symbol: str, now: datetime | None = None) -> dict:
                 state = "BREAKOUT_CONFIRMED"
                 detail = (f"{streak} consecutive closes "
                           f"{'above' if broken > 0 else 'below'} the range")
-    return {**base, "state": state, "detail": detail}
+    return {**base, "state": state, "detail": detail,
+            "next": _ny_next(state, hi, lo, confirmed or broken or 1, symbol)}
 
 
 # ------------------------------------------------------------------ journal

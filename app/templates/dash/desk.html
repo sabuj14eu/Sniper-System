@@ -89,6 +89,19 @@
         {{ ny.state }}{% if ny.expired %} <span class="text-[10px] bg-slate-800 text-slate-400 rounded px-1 align-middle">EXPIRED</span>{% endif %}
       </div>
       <div class="text-[11px] text-slate-400 max-w-xs">{{ ny.detail }}</div>
+    {% if ny.get('next') %}
+    <div class="mt-2 bg-slate-950/60 rounded-lg px-3 py-2">
+      <div class="text-[10px] uppercase tracking-wider text-slate-500 mb-1">⏭ what can happen next — updates every closed 15m bar</div>
+      {% for br in ny.next %}
+      <div class="text-[11px] mt-0.5"><span class="text-sky-300">IF</span>
+        <span class="text-slate-300">{{ br['if'] }}</span>
+        <span class="text-slate-600">→</span>
+        <span class="text-slate-400">{{ br.then }}</span></div>
+      {% endfor %}
+      <div class="text-[9px] text-slate-600 mt-1">every exit named, none predicted — closed bars cannot honestly promise more</div>
+    </div>
+    {% endif %}
+
       {% if ny.range_high is not none %}
       <div class="text-[11px] text-slate-500 mt-1">Pre-NY range
         <span class="font-mono text-slate-300">{{ ny.range_low | px(symbol) }}–{{ ny.range_high | px(symbol) }}</span></div>

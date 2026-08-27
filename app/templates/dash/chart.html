@@ -557,6 +557,21 @@
       {% if ny.expired %}<span class="text-[10px] px-1.5 py-0.5 rounded bg-slate-800 text-slate-400 font-semibold align-middle">EXPIRED</span>{% endif %}
     </div>
     <div class="text-xs text-slate-400 mt-1">{{ ny.detail }}</div>
+    {% if ny.get('next') %}
+    {# v4.80 — ⏭ the state machine's own transition table, said out
+       loud: where each closed 15m bar can take this state next.
+       Measured levels, no probabilities, recomputed every bar. #}
+    <div class="mt-2 bg-slate-950/60 rounded-lg px-3 py-2">
+      <div class="text-[10px] uppercase tracking-wider text-slate-500 mb-1">⏭ what can happen next — updates every closed 15m bar</div>
+      {% for br in ny.next %}
+      <div class="text-[11px] mt-0.5"><span class="text-sky-300">IF</span>
+        <span class="text-slate-300">{{ br['if'] }}</span>
+        <span class="text-slate-600">→</span>
+        <span class="text-slate-400">{{ br.then }}</span></div>
+      {% endfor %}
+      <div class="text-[9px] text-slate-600 mt-1">every exit named, none predicted — closed bars cannot honestly promise more</div>
+    </div>
+    {% endif %}
     {% if ny.range_high is not none %}
     <div class="mt-2 text-xs text-slate-500">Pre-NY range
       <span class="font-mono text-slate-300">{{ '%.*f'|format(decimals, ny.range_low) }}

@@ -1,5 +1,39 @@
 # Changelog
 
+## 4.80 — ⏭ what can happen next (the NY block earns its place)
+
+Shyam, on the NY column: "this information really not help me… make new
+block like every 15 min update what can do next step as like live."
+Right complaint: the state machine named where you ARE and never where
+each closed bar could take you.
+
+- **⏭ WHAT CAN HAPPEN NEXT**, on the NY block on /chart and /desk: the
+  state machine's OWN transition table said out loud. Every line is
+  IF <closed 15m event at a measured level> → <the state the machine
+  would enter>: WATCH names both edges and the range path;
+  BREAKOUT_CONFIRMED names continuation, the 0.5-ATR retest decision
+  point, and the reversal edge; RETEST names the completed sequence and
+  the failure path; FAILED_BREAKOUT names the trap rotation;
+  HIGH_NEWS_RISK names the event playbook chain. Recomputed with the
+  state every closed 15m bar — "one sec can understand what will going
+  to next". No probabilities and no forecast: every exit named, none
+  predicted, because closed bars cannot honestly promise more.
+- **Urgent cards: stale bias stopped being a blanket refusal.** The
+  live US100 page showed DATA STALE while candles were LIVE — the
+  7-day-silent bias tripped the check and the note named nothing. Now
+  only stale CANDLES (or reference drift) refuse the whole card, the
+  refusal names its feed, and a stale/missing bias renders as an unmet
+  path condition in plain words: "no VALID bias: bias feed STALE, brain
+  silent; a stale bias is INVALID, not neutral."
+- **BOT-BRIDGE-1 recorded:** the bot box bridge returns 400 for
+  US100 (`/candles?symbol=US100&…&live=1`) — the platform's fallback to
+  stored closed candles worked as designed, but the live feed gap is
+  theirs to fix (likely the bridge's symbol list or a broker alias like
+  USTEC). SILVER/US100 bias 7d silent remains BOT-BIAS-1, on Shyam's
+  own checklist as the TradingView alert-log check.
+
+557 tests.
+
 ## 4.79 — the bot session's build queue, items 1–3
 
 A coordinated work order from the bot session (their auto-weekly outlook

@@ -56,21 +56,21 @@ def test_rejected_vs_traded_counts_and_floor(client):
     db = SessionLocal()
     try:
         t0 = utcnow().replace(year=2026, month=8, day=25)
-        s1 = Signal(signal_id="rvt-1", system="v7", symbol="GOLD",
+        s1 = Signal(signal_id="rvt-1", system="v7", symbol="RVTX",
                     direction="BUY", grade="A", status="rejected",
                     reason="GradeGate", created_at=t0,
                     raw_payload={"entry_dist_atr": 0.5, "session": "asia"})
-        s2 = Signal(signal_id="rvt-2", system="v7", symbol="GOLD",
+        s2 = Signal(signal_id="rvt-2", system="v7", symbol="RVTX",
                     direction="BUY", grade="B", status="executed",
                     created_at=t0,
                     raw_payload={"entry_dist_atr": 2.5})
         db.add_all([s1, s2])
         db.flush()
-        db.add(Trade(user_id=1, signal_id=s2.id, symbol="GOLD",
+        db.add(Trade(user_id=1, signal_id=s2.id, symbol="RVTX",
                      direction="BUY", status="closed", profit=42.0,
                      open_time=t0, session="newyork"))
         db.commit()
-        r = rejected_vs_traded(db, "GOLD")
+        r = rejected_vs_traded(db, "RVTX")
         sm = r["summary"]
         assert sm["candidates"] == 2 and sm["rejected"] == 1
         assert sm["traded"] == 1 and sm["closed"] == 1 and sm["wins"] == 1
@@ -86,8 +86,7 @@ def test_rejected_vs_traded_counts_and_floor(client):
         # v7's own words for the gate
         assert ("GradeGate", 1) in r["reject_reasons"]
     finally:
-        db.query(Trade).filter(Trade.symbol == "GOLD",
-                               Trade.ticket == "").delete(
+        db.query(Trade).filter(Trade.symbol == "RVTX").delete(
             synchronize_session=False)
         db.query(Signal).filter(
             Signal.signal_id.in_(["rvt-1", "rvt-2"])).delete(
