@@ -1,8 +1,15 @@
 //@version=6
-indicator("Brother Sniper ASSET MAP v5.1 — opportunity radar + plan layer (display only)", overlay=true)
+indicator("Brother Sniper ASSET MAP v5.2 — radar + value-zone planner (display only)", overlay=true)
 
 // ╔══════════════════════════════════════════════════════════════════════════╗
-// ║  ASSET MAP v5.1 (2026-08-03) — v5 opportunity engine + the PLAN LAYER.   ║
+// ║  ASSET MAP v5.2 (2026-08-03) — audit round [external static audit,      ║
+// ║  triaged: 8 of 10 findings real]. READY now requires a REAL confirmed-   ║
+// ║  bar rejection trigger (never display-text again); H1 data confirmed     ║
+// ║  ([1]+lookahead_on, the v18.10 doctrine); BIAS is pure direction (VWAP   ║
+// ║  side + today% moved out of bias into confluence/Q); Q is confluence-    ║
+// ║  gated (2/4 setups sink); TP1 must be beyond the zone with >= 1R vs      ║
+// ║  invalidation; EXTENDED capped at Q30; stale feeds flagged ⚠ + Q25 cap;  ║
+// ║  DXY row shows the live intraday level against engine thresholds.        ║
 // ║  Decision chain per asset: WHAT (bias/regime) → HOW GOOD (Q, n/4) →      ║
 // ║  WHERE (value zone) → WHEN (trigger) → WHERE WRONG (invalidation) →      ║
 // ║  WHERE NEXT (TP1 = prev-day H/L only when on the correct side).          ║
@@ -54,6 +61,7 @@ inLonS  = not na(time(timeframe.period, "0800-1700", "Europe/London"))
 inNYS   = not na(time(timeframe.period, "0800-1700", "America/New_York"))
 offHrs  = not inAsiaS and not inLonS and not inNYS
 sessTxt = inNYS ? "NEW YORK" : inLonS ? "LONDON" : inAsiaS ? "ASIA" : "OFF-HRS"
+tfTxt = timeframe.isintraday ? "M" + timeframe.period : timeframe.period
 newDayNY = ta.change(dayofmonth(time, "America/New_York")) != 0
 
 // Macro dials (confirmed daily values — v18.10 P0-1 pattern)
@@ -64,14 +72,17 @@ dxyDn = not na(dxC) and dxC < dxE10 and dxE10 < dxE20
 yldUp = not na(ylC) and ylC > ylE10 and ylE10 > ylE20
 yldDn = not na(ylC) and ylC < ylE10 and ylE10 < ylE20
 dxyTxt = na(dxC) ? "DXY n/a" : "DXY " + (dxyUp ? "UP ↑" : dxyDn ? "DOWN ↓" : "FLAT")
+dxNow = request.security("TVC:DXY", timeframe.period, close, lookahead=barmerge.lookahead_off)
 yldTxt = na(ylC) ? "10Y n/a" : "10Y " + (yldUp ? "UP ↑" : yldDn ? "DOWN ↓" : "FLAT")
 
 // ── PER-ASSET ENGINE (var state is per CALL SITE — 8 deliberate call sites) ──
 f_asset(sym) =>
-    [cN, atrC, hl3, vol] = request.security(sym, timeframe.period, [close, ta.atr(14), hlc3, volume], lookahead=barmerge.lookahead_off)
+    [cN, atrC, hl3, vol, tB, loP, hiP, clP] = request.security(sym, timeframe.period, [close, ta.atr(14), hlc3, volume, time, low[1], high[1], close[1]], lookahead=barmerge.lookahead_off)
     [pdc, pdh, pdl] = request.security(sym, "D", [close[1], high[1], low[1]], lookahead=barmerge.lookahead_on)
-    [e20, e50, e200, cH, aH, aAvgH] = request.security(sym, "60", [ta.ema(close,20), ta.ema(close,50), ta.ema(close,200), close, ta.atr(14), ta.sma(ta.atr(14),50)], lookahead=barmerge.lookahead_off)
+    [e20, e50, e200, cH, aH, aAvgH] = request.security(sym, "60", [ta.ema(close,20)[1], ta.ema(close,50)[1], ta.ema(close,200)[1], close[1], ta.atr(14)[1], ta.sma(ta.atr(14),50)[1]], lookahead=barmerge.lookahead_on)
     ok  = not na(cN) and not na(e50)
+    // v5.2 audit #8 — freshness: last bar older than 2 chart bars (min 5m) = stale
+    fresh = ok and not na(tB) and (timenow - tB) <= math.max(2 * timeframe.in_seconds() * 1000, 300000)
     chg = ok and not na(pdc) and pdc > 0 ? (cN - pdc) / pdc * 100 : na
     bullStack = ok and e20 > e50 and cH > e20
     bearStack = ok and e20 < e50 and cH < e20
@@ -99,39 +110,54 @@ f_asset(sym) =>
     isCry = str.contains(S, "BTC") or str.contains(S, "ETH") or str.contains(S, "XRP") or str.contains(S, "SOL") or str.contains(S, "BNB")
     isEur = str.contains(S, "EUR")
     macroPt = isMet ? (dxyDn ? 15 : dxyUp ? -15 : 0) + (yldDn ? 10 : yldUp ? -10 : 0) : isJpy ? (dxyUp ? 15 : dxyDn ? -15 : 0) : isIdx ? (yldDn ? 10 : yldUp ? -10 : 0) : isCry ? (dxyDn ? 10 : dxyUp ? -10 : 0) : isEur ? (dxyDn ? 15 : dxyUp ? -15 : 0) : 0
-    net = (bullStack ? 25 : bearStack ? -25 : 0) + (e200Bull ? 10 : e200Bear ? -10 : 0) + (slopeUp ? 15 : slopeDn ? -15 : 0) + (vwapBull ? 15 : vwapBear ? -15 : 0) + (not na(chg) ? (chg > 0.15 ? 10 : chg < -0.15 ? -10 : 0) : 0) + macroPt
+    // v5.2 audit #5 — BIAS is pure DIRECTION (trend stack + 200EMA + slope +
+    // macro). VWAP side and today% moved out of bias: they act through the
+    // confluence count and Q instead. Normalized to ±100.
+    net = (bullStack ? 25 : bearStack ? -25 : 0) + (e200Bull ? 10 : e200Bear ? -10 : 0) + (slopeUp ? 15 : slopeDn ? -15 : 0) + macroPt
+    netPct = math.max(-100, math.min(100, math.round(net * 100.0 / 75)))
     hot  = ok and not na(aAvgH) and aAvgH > 0 and not na(aH) and aH > aAvgH * 1.3
     comp = ok and e50 > 0 and math.abs(e20 - e50) / e50 * 100 < 0.15
     regime = not ok ? "—" : hot and math.abs(nz(chg)) > 1.0 ? "BRK ⚡" : (bullStack or bearStack) and (slopeUp or slopeDn) ? "TREND" : comp and not hot ? "CHOP" : "RANGE"
     trendQ = not ok ? "—" : bullStack and slopeUp and e200Bull ? "STR BULL" : bullStack ? "BULL" : bearStack and slopeDn and e200Bear ? "STR BEAR" : bearStack ? "BEAR" : e200Bull and slopeUp ? "WK BULL" : e200Bear and slopeDn ? "WK BEAR" : "MIX"
-    dir = not ok ? "—" : net >= 40 ? "BUY" : net <= -40 ? "SELL" : "WAIT"
+    dir = not ok ? "—" : netPct >= 45 ? "BUY" : netPct <= -45 ? "SELL" : "WAIT"
     up = net >= 0
     conf = not ok ? 0 : (up ? (bullStack ? 1 : 0) + (slopeUp ? 1 : 0) + (vwapBull ? 1 : 0) + (macroPt > 0 ? 1 : 0) : (bearStack ? 1 : 0) + (slopeDn ? 1 : 0) + (vwapBear ? 1 : 0) + (macroPt < 0 ? 1 : 0))
     why = not ok ? "" : (bullStack ? "E▲" : bearStack ? "E▼" : "E·") + (slopeUp ? "S▲" : slopeDn ? "S▼" : "S·") + (vwapBull ? "V▲" : vwapBear ? "V▼" : "V·") + (macroPt > 0 ? "M▲" : macroPt < 0 ? "M▼" : "M·") + " " + str.tostring(conf) + "/4"
     dz = ok and not na(svwap) and not na(atrC) and atrC > 0 ? math.abs(cN - svwap) / atrC : na
     dp = ok and not na(svwap) and cN > 0 ? math.abs(cN - svwap) / cN * 100 : na
-    locSt = dir == "WAIT" or dir == "—" or na(dz) ? "WAIT" : dz <= 0.35 ? (conf >= 3 ? "READY" : "ZONE") : dz <= 1.0 ? "PREPARE" : dz <= 2.0 ? "FAR" : "EXT"
+    zHi = ok and not na(svwap) and not na(atrC) ? svwap + atrC * 0.35 : na
+    zLo = ok and not na(svwap) and not na(atrC) ? svwap - atrC * 0.35 : na
+    // v5.2 audit #1/#2 — REAL trigger, never display-text: the last CONFIRMED
+    // chart-TF bar wicked into the value zone AND closed on the direction's
+    // side of VWAP, and current price is holding beyond that close.
+    trig = ok and not na(zHi) and not na(clP) and not na(svwap) and (up ? loP <= zHi and clP >= svwap and cN >= clP : hiP >= zLo and clP <= svwap and cN <= clP)
+    locSt = dir == "WAIT" or dir == "—" or na(dz) ? "WAIT" : dz <= 0.35 ? (conf >= 3 and trig ? "READY" : "ZONE") : dz <= 1.0 ? "PREPARE" : dz <= 2.0 ? "FAR" : "EXT"
     locMul = locSt == "READY" ? 1.0 : locSt == "ZONE" ? 0.92 : locSt == "PREPARE" ? 0.8 : locSt == "FAR" ? 0.55 : locSt == "EXT" ? 0.4 : 0.3
     regMul = regime == "TREND" ? 1.0 : regime == "BRK ⚡" ? 0.95 : regime == "RANGE" ? 0.8 : regime == "CHOP" ? 0.6 : 0.5
-    qual = not ok ? -1 : math.round(math.min(100, math.abs(net)) * locMul * regMul * (offHrs ? 0.85 : 1.0))
-    bullPct = math.round(math.min(100, math.max(0, (net + 100) / 2)))
+    // v5.2 audit #4/#7/#8 — Q is confluence-gated; EXTENDED can never lead
+    // FOCUS (cap 30); a stale feed can never look tradeable (cap 25).
+    confMul = conf == 4 ? 1.0 : conf == 3 ? 0.8 : conf == 2 ? 0.45 : 0.15
+    qual = not ok ? -1 : math.round(math.abs(netPct) * confMul * locMul * regMul * (offHrs ? 0.85 : 1.0))
+    qual := locSt == "EXT" ? math.min(qual, 30) : qual
+    qual := ok and not fresh ? math.min(qual, 25) : qual
+    bullPct = math.round(math.min(100, math.max(0, (netPct + 100) / 2)))
     // PLAN levels — SAME engine, deterministic: value zone = VWAP ± 0.35 ATR,
     // invalidation = 1 ATR beyond VWAP against the direction, TP1 = prev-day
     // H/L only when it sits on the correct side (else no TP is shown).
-    zHi = ok and not na(svwap) and not na(atrC) ? svwap + atrC * 0.35 : na
-    zLo = ok and not na(svwap) and not na(atrC) ? svwap - atrC * 0.35 : na
     inv = ok and not na(svwap) and not na(atrC) ? (up ? svwap - atrC : svwap + atrC) : na
-    tp1 = not ok ? na : up ? (not na(pdh) and pdh > cN ? pdh : na) : (not na(pdl) and pdl < cN ? pdl : na)
-    [ok, cN, chg, dir, trendQ, regime, net, qual, bullPct, hot, dp, locSt, conf, why, zHi, zLo, inv, tp1]
+    // v5.2 audit #6 — TP1 must sit BEYOND the zone and give >= 1R against the
+    // invalidation distance (1 ATR); otherwise no TP is shown at all.
+    tp1 = not ok or na(atrC) or atrC <= 0 or na(svwap) ? na : up ? (not na(pdh) and not na(zHi) and pdh > zHi and (pdh - svwap) / atrC >= 1.0 ? pdh : na) : (not na(pdl) and not na(zLo) and pdl < zLo and (svwap - pdl) / atrC >= 1.0 ? pdl : na)
+    [ok, cN, chg, dir, trendQ, regime, netPct, qual, bullPct, hot, dp, locSt, conf, why, zHi, zLo, inv, tp1, fresh]
 
-[ok1, c1, g1, d1, q1, r1, t1, u1, b1, h1, p1, o1, f1, w1, zh1, zl1, iv1, te1] = f_asset(sym1)
-[ok2, c2, g2, d2, q2, r2, t2, u2, b2, h2, p2, o2, f2, w2, zh2, zl2, iv2, te2] = f_asset(sym2)
-[ok3, c3, g3, d3, q3, r3, t3, u3, b3, h3, p3, o3, f3, w3, zh3, zl3, iv3, te3] = f_asset(sym3)
-[ok4, c4, g4, d4, q4, r4, t4, u4, b4, h4, p4, o4, f4, w4, zh4, zl4, iv4, te4] = f_asset(sym4)
-[ok5, c5, g5, d5, q5, r5, t5, u5, b5, h5, p5, o5, f5, w5, zh5, zl5, iv5, te5] = f_asset(sym5)
-[ok6, c6, g6, d6, q6, r6, t6, u6, b6, h6, p6, o6, f6, w6, zh6, zl6, iv6, te6] = f_asset(sym6)
-[ok7, c7, g7, d7, q7, r7, t7, u7, b7, h7, p7, o7, f7, w7, zh7, zl7, iv7, te7] = f_asset(sym7)
-[ok8, c8, g8, d8, q8, r8, t8, u8, b8, h8, p8, o8, f8, w8, zh8, zl8, iv8, te8] = f_asset(sym8)
+[ok1, c1, g1, d1, q1, r1, t1, u1, b1, h1, p1, o1, f1, w1, zh1, zl1, iv1, te1, fr1] = f_asset(sym1)
+[ok2, c2, g2, d2, q2, r2, t2, u2, b2, h2, p2, o2, f2, w2, zh2, zl2, iv2, te2, fr2] = f_asset(sym2)
+[ok3, c3, g3, d3, q3, r3, t3, u3, b3, h3, p3, o3, f3, w3, zh3, zl3, iv3, te3, fr3] = f_asset(sym3)
+[ok4, c4, g4, d4, q4, r4, t4, u4, b4, h4, p4, o4, f4, w4, zh4, zl4, iv4, te4, fr4] = f_asset(sym4)
+[ok5, c5, g5, d5, q5, r5, t5, u5, b5, h5, p5, o5, f5, w5, zh5, zl5, iv5, te5, fr5] = f_asset(sym5)
+[ok6, c6, g6, d6, q6, r6, t6, u6, b6, h6, p6, o6, f6, w6, zh6, zl6, iv6, te6, fr6] = f_asset(sym6)
+[ok7, c7, g7, d7, q7, r7, t7, u7, b7, h7, p7, o7, f7, w7, zh7, zl7, iv7, te7, fr7] = f_asset(sym7)
+[ok8, c8, g8, d8, q8, r8, t8, u8, b8, h8, p8, o8, f8, w8, zh8, zl8, iv8, te8, fr8] = f_asset(sym8)
 
 f_name(s) =>
     parts = str.split(s, ":")
@@ -154,7 +180,7 @@ f_rankpos(i) =>
             p := k
     p
 
-f_dirOf(nv) => nv >= 40 ? "BUY" : nv <= -40 ? "SELL" : "WAIT"
+f_dirOf(nv) => nv >= 45 ? "BUY" : nv <= -45 ? "SELL" : "WAIT"
 f_pod(k) =>
     i = array.get(sIdx, k)
     (k == 0 ? "🥇" : k == 1 ? "🥈" : "🥉") + array.get(names, i) + " " + f_dirOf(array.get(nets, i)) + "·" + array.get(locs, i) + "·" + str.tostring(array.get(confs, i)) + "/4·" + str.tostring(math.max(0, array.get(quals, i)))
@@ -166,7 +192,7 @@ topLoc = array.get(locs, topI)
 topDir = f_dirOf(array.get(nets, topI))
 topZ   = str.tostring(array.get(zlos, topI), "#.##") + "–" + str.tostring(array.get(zhis, topI), "#.##")
 topInv = str.tostring(array.get(invs, topI), "#.##")
-nextTxt = topDir == "WAIT" ? "NEXT · WAIT — no high-quality setup" : "NEXT · " + array.get(names, topI) + " (" + topDir + ") · WAIT FOR " + topZ + " · TRIGGER rejection + M15 hold · INVALID strong M15 close " + (topDir == "BUY" ? "< " : "> ") + topInv + (offHrs ? " · 💤 exec waits for session" : "")
+nextTxt = topDir == "WAIT" ? "NEXT · WAIT — no high-quality setup" : "NEXT · " + array.get(names, topI) + " (" + topDir + ") · WAIT FOR " + topZ + (topLoc == "READY" ? " · TRIGGER ✔ rejection seen, holding" : " · TRIGGER rejection + " + tfTxt + " hold") + " · INVALID strong " + tfTxt + " close " + (topDir == "BUY" ? "< " : "> ") + topInv + (offHrs ? " · 💤 exec waits for session" : "")
 
 // PLAN text per asset — deterministic, baby-simple
 f_plan(dir, locSt, rg, zHi, zLo, inv, tp) =>
@@ -175,7 +201,7 @@ f_plan(dir, locSt, rg, zHi, zLo, inv, tp) =>
      dir == "WAIT" ? (rg == "CHOP" ? "NO TRADE · CHOP" : "WAIT · no clean setup") :
      na(zLo) ? "WAIT · warming up" :
      locSt == "EXT" ? "WAIT — do not chase · preferred: pullback to " + zTxt :
-     dir + " " + zTxt + " · rejection + M15 hold · invalid " + (dir == "BUY" ? "< " : "> ") + str.tostring(inv, "#.##") + (not na(tp) ? " · TP1 " + str.tostring(tp, "#.##") : " · TP1 —")
+     (locSt == "READY" ? "READY ✔ " : "") + dir + " " + zTxt + " · rejection + " + tfTxt + " hold · invalid " + (dir == "BUY" ? "< " : "> ") + str.tostring(inv, "#.##") + (not na(tp) ? " · TP1 " + str.tostring(tp, "#.##") : " · TP1 —")
 
 f_scc(p) => na(p) ? "—" : (p >= 0 ? "▲" : "▼") + str.tostring(p, "#.##") + "%"
 f_sccC(p) => na(p) ? color.gray : p >= 0 ? color.lime : color.red
@@ -213,7 +239,7 @@ f_sess(px) =>
 [a8, l8, n8] = f_sess(c8)
 
 // Main-table row (sorted position)
-f_row(tbl, rank, nm, ok, cN, chg, dir, tq, rg, bp, hot, dp, locSt, why, qual, aP, lP, nP) =>
+f_row(tbl, rank, nm, ok, cN, chg, dir, tq, rg, bp, hot, dp, locSt, why, qual, aP, lP, nP, frsh) =>
     rw = 2 + rank
     bg  = not ok ? color.new(color.gray, 80) : dir == "BUY" ? color.new(color.green, rank == 0 ? 55 : 82) : dir == "SELL" ? color.new(color.red, rank == 0 ? 55 : 82) : color.new(#1a1f3a, 40)
     dc  = dir == "BUY" ? color.lime : dir == "SELL" ? color.red : color.gray
@@ -221,7 +247,7 @@ f_row(tbl, rank, nm, ok, cN, chg, dir, tq, rg, bp, hot, dp, locSt, why, qual, aP
     lTxt = locSt == "READY" ? "🟢 READY" : locSt == "ZONE" ? "🔵 ZONE" : locSt == "PREPARE" ? "🟡 PREPARE" : locSt == "FAR" ? "far" : locSt == "EXT" ? "🟠 EXTENDED" : "⚪ WAIT"
     lBg  = locSt == "READY" ? color.new(color.green, 25) : locSt == "ZONE" ? color.new(color.blue, 40) : locSt == "PREPARE" ? color.new(color.yellow, 60) : locSt == "EXT" ? color.new(color.orange, 55) : bg
     lCl  = locSt == "READY" or locSt == "PREPARE" ? color.black : locSt == "ZONE" ? color.white : locSt == "EXT" ? color.black : color.gray
-    table.cell(tbl, 0, rw, medal + nm + (hot ? "🔥" : ""), text_color=rank == 0 ? color.aqua : color.white, text_size=sz, bgcolor=bg)
+    table.cell(tbl, 0, rw, medal + nm + (hot ? "🔥" : "") + (frsh ? "" : "⚠"), text_color=rank == 0 ? color.aqua : color.white, text_size=sz, bgcolor=bg)
     table.cell(tbl, 1, rw, ok ? str.tostring(cN, "#.##") : "n/a", text_color=color.yellow, text_size=sz, bgcolor=bg)
     table.cell(tbl, 2, rw, f_scc(chg), text_color=f_sccC(chg), text_size=sz, bgcolor=bg)
     table.cell(tbl, 3, rw, ok ? dir + " " + str.tostring(dir == "SELL" ? 100 - bp : bp) + "%" : "—", text_color=dc, text_size=sz, bgcolor=bg)
@@ -242,13 +268,13 @@ f_planRow(tbl, rank, nm, planTxt, locSt) =>
     table.cell(tbl, 0, rw, medal + nm, text_color=cl, text_size=szS, bgcolor=color.new(#101427, 20))
     table.cell(tbl, 1, rw, (offHrs ? "💤 " : "") + planTxt, text_color=cl, text_size=szS, bgcolor=color.new(#101427, 20))
 
-dxyPlan = na(dxC) ? "DXY n/a" : "DXY " + str.tostring(dxC, "#.##") + " · below " + str.tostring(math.min(dxE10, dxE20), "#.##") + " → metals tailwind · above " + str.tostring(math.max(dxE10, dxE20), "#.##") + " → metals pressure · between → neutral. MACRO WATCH — not a trade signal."
+dxyPlan = na(dxC) ? "DXY n/a" : "DXY now " + (na(dxNow) ? "n/a" : str.tostring(dxNow, "#.##")) + " (daily " + str.tostring(dxC, "#.##") + ") · below " + str.tostring(math.min(dxE10, dxE20), "#.##") + " → metals tailwind · above " + str.tostring(math.max(dxE10, dxE20), "#.##") + " → metals pressure · between → neutral. MACRO WATCH — not a trade signal."
 
 if barstate.islast
     var table t = na
     if na(t)
         t := table.new(f_pos(posS), 12, 23, border_color=color.new(#ffaa00, 60), border_width=1, bgcolor=color.new(#0a0e27, 5), frame_color=color.new(#ffaa00, 30), frame_width=2)
-        table.cell(t, 0, 0, "ASSET MAP v5.1", text_color=#ffaa00, text_size=sz, bgcolor=color.new(#1a1f3a, 0))
+        table.cell(t, 0, 0, "ASSET MAP v5.2", text_color=#ffaa00, text_size=sz, bgcolor=color.new(#1a1f3a, 0))
         table.merge_cells(t, 0, 0, 3, 0)
         table.merge_cells(t, 4, 0, 7, 0)
         table.merge_cells(t, 8, 0, 11, 0)
@@ -277,21 +303,21 @@ if barstate.islast
         table.merge_cells(t, 1, 20, 11, 20)
         table.cell(t, 0, 21, "MACRO", text_color=color.black, text_size=szS, bgcolor=color.new(color.silver, 40))
         table.merge_cells(t, 1, 21, 11, 21)
-        table.cell(t, 0, 22, "Rule: rows + plans SORTED by Q. A plan is WHERE to wait + WHEN to act + WHERE it's wrong — levels from the engine (VWAP zone ± ATR, TP1 = prev-day H/L on the correct side only), never invented. 🟠 EXTENDED = do not chase. Radar plans — v18 confirms, council decides. Positions live in the v7 bot, never here.", text_color=#888888, text_size=szS, bgcolor=color.new(#1a1f3a, 40))
+        table.cell(t, 0, 22, "Rule: rows + plans SORTED by Q. A plan is WHERE to wait + WHEN to act + WHERE it's wrong — levels from the engine (VWAP zone ± ATR, TP1 = prev-day H/L on the correct side only), never invented. 🟠 EXTENDED = do not chase. Radar plans — v18 confirms, council decides. Positions live in the v7 bot, never here. ⚠ after a name = stale feed (Q capped 25). READY requires a REAL confirmed rejection at the zone.", text_color=#888888, text_size=szS, bgcolor=color.new(#1a1f3a, 40))
         table.merge_cells(t, 0, 22, 11, 22)
     table.cell(t, 4, 0, dxyTxt + " · " + yldTxt, text_color=dxyDn ? color.lime : dxyUp ? color.red : color.orange, text_size=sz, bgcolor=color.new(#1a1f3a, 0))
     table.cell(t, 8, 0, offHrs ? "OFF-HRS · intel LIVE · exec WAIT" : sessTxt, text_color=color.white, text_size=szS, bgcolor=inNYS ? color.new(color.orange, 40) : inLonS ? color.new(color.blue, 40) : inAsiaS ? color.new(color.purple, 40) : color.new(color.gray, 60))
     table.cell(t, 9, 1, inAsiaS ? "ASIA ●" : "ASIA", text_color=inAsiaS ? color.black : #aaccff, text_size=szS, bgcolor=inAsiaS ? color.new(color.purple, 30) : color.new(#1a1f3a, 0))
     table.cell(t, 10, 1, inLonS ? "LON ●" : "LON", text_color=inLonS ? color.black : #aaccff, text_size=szS, bgcolor=inLonS ? color.new(color.blue, 30) : color.new(#1a1f3a, 0))
     table.cell(t, 11, 1, inNYS ? "NY ●" : "NY", text_color=inNYS ? color.black : #aaccff, text_size=szS, bgcolor=inNYS ? color.new(color.orange, 30) : color.new(#1a1f3a, 0))
-    f_row(t, f_rankpos(0), f_name(sym1), ok1, c1, g1, d1, q1, r1, b1, h1, p1, o1, w1, u1, a1, l1, n1)
-    f_row(t, f_rankpos(1), f_name(sym2), ok2, c2, g2, d2, q2, r2, b2, h2, p2, o2, w2, u2, a2, l2, n2)
-    f_row(t, f_rankpos(2), f_name(sym3), ok3, c3, g3, d3, q3, r3, b3, h3, p3, o3, w3, u3, a3, l3, n3)
-    f_row(t, f_rankpos(3), f_name(sym4), ok4, c4, g4, d4, q4, r4, b4, h4, p4, o4, w4, u4, a4, l4, n4)
-    f_row(t, f_rankpos(4), f_name(sym5), ok5, c5, g5, d5, q5, r5, b5, h5, p5, o5, w5, u5, a5, l5, n5)
-    f_row(t, f_rankpos(5), f_name(sym6), ok6, c6, g6, d6, q6, r6, b6, h6, p6, o6, w6, u6, a6, l6, n6)
-    f_row(t, f_rankpos(6), f_name(sym7), ok7, c7, g7, d7, q7, r7, b7, h7, p7, o7, w7, u7, a7, l7, n7)
-    f_row(t, f_rankpos(7), f_name(sym8), ok8, c8, g8, d8, q8, r8, b8, h8, p8, o8, w8, u8, a8, l8, n8)
+    f_row(t, f_rankpos(0), f_name(sym1), ok1, c1, g1, d1, q1, r1, b1, h1, p1, o1, w1, u1, a1, l1, n1, fr1)
+    f_row(t, f_rankpos(1), f_name(sym2), ok2, c2, g2, d2, q2, r2, b2, h2, p2, o2, w2, u2, a2, l2, n2, fr2)
+    f_row(t, f_rankpos(2), f_name(sym3), ok3, c3, g3, d3, q3, r3, b3, h3, p3, o3, w3, u3, a3, l3, n3, fr3)
+    f_row(t, f_rankpos(3), f_name(sym4), ok4, c4, g4, d4, q4, r4, b4, h4, p4, o4, w4, u4, a4, l4, n4, fr4)
+    f_row(t, f_rankpos(4), f_name(sym5), ok5, c5, g5, d5, q5, r5, b5, h5, p5, o5, w5, u5, a5, l5, n5, fr5)
+    f_row(t, f_rankpos(5), f_name(sym6), ok6, c6, g6, d6, q6, r6, b6, h6, p6, o6, w6, u6, a6, l6, n6, fr6)
+    f_row(t, f_rankpos(6), f_name(sym7), ok7, c7, g7, d7, q7, r7, b7, h7, p7, o7, w7, u7, a7, l7, n7, fr7)
+    f_row(t, f_rankpos(7), f_name(sym8), ok8, c8, g8, d8, q8, r8, b8, h8, p8, o8, w8, u8, a8, l8, n8, fr8)
     table.cell(t, 1, 10, podium, text_color=color.aqua, text_size=sz, bgcolor=color.new(color.teal, 60))
     table.cell(t, 1, 11, nextTxt, text_color=color.white, text_size=szS, bgcolor=color.new(color.aqua, 70))
     table.cell(t, 1, 12, "session: " + sessTxt + " · one deterministic plan per asset, best first" + (offHrs ? " · 💤 prepare now, execute in session" : ""), text_color=color.black, text_size=szS, bgcolor=color.new(color.yellow, 60))
