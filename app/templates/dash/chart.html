@@ -557,6 +557,9 @@
       {% if ny.expired %}<span class="text-[10px] px-1.5 py-0.5 rounded bg-slate-800 text-slate-400 font-semibold align-middle">EXPIRED</span>{% endif %}
     </div>
     <div class="text-xs text-slate-400 mt-1">{{ ny.detail }}</div>
+    {% if ny.get('meaning') %}
+    <div class="text-[11px] text-slate-500 italic mt-1">💬 {{ ny.meaning }}</div>
+    {% endif %}
     {% if ny.get('next') %}
     {# v4.80 — ⏭ the state machine's own transition table, said out
        loud: where each closed 15m bar can take this state next.
@@ -892,6 +895,18 @@
   setInterval(function () {
     if (!document.hidden && !busyTyping()) location.reload();
   }, 300000);
+
+  // v4.81 — Shyam: "not refresh 15 min". The 5-minute fallback above
+  // could leave a freshly CLOSED 15m bar unjudged on screen for up to
+  // 5 minutes. Reload ~60s after each quarter-hour too, so a new bar's
+  // judgement appears within a minute of the bar closing.
+  var Q = 15 * 60 * 1000;
+  var nextQuarter = Math.ceil(Date.now() / Q) * Q + 60000;
+  setInterval(function () {
+    if (Date.now() >= nextQuarter && !document.hidden && !busyTyping()) {
+      location.reload();
+    }
+  }, 20000);
 })();
 </script>
 {% endblock %}

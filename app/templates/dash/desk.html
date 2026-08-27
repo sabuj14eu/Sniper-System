@@ -89,6 +89,10 @@
         {{ ny.state }}{% if ny.expired %} <span class="text-[10px] bg-slate-800 text-slate-400 rounded px-1 align-middle">EXPIRED</span>{% endif %}
       </div>
       <div class="text-[11px] text-slate-400 max-w-xs">{{ ny.detail }}</div>
+    {% if ny.get('meaning') %}
+    <div class="text-[11px] text-slate-500 italic mt-1">💬 {{ ny.meaning }}</div>
+    {% endif %}
+
     {% if ny.get('next') %}
     <div class="mt-2 bg-slate-950/60 rounded-lg px-3 py-2">
       <div class="text-[10px] uppercase tracking-wider text-slate-500 mb-1">⏭ what can happen next — updates every closed 15m bar</div>
@@ -1179,5 +1183,15 @@ setInterval(function () {
   var t = (document.activeElement || {}).tagName || '';
   if (!document.hidden && !/INPUT|SELECT|TEXTAREA/.test(t)) location.reload();
 }, 300000);
+// v4.81 — reload ~60s after each quarter-hour, so a freshly closed 15m
+// bar's judgement is on screen within a minute of the bar closing.
+var Q = 15 * 60 * 1000;
+var nextQuarter = Math.ceil(Date.now() / Q) * Q + 60000;
+setInterval(function () {
+  var t = (document.activeElement || {}).tagName || '';
+  if (Date.now() >= nextQuarter && !document.hidden && !/INPUT|SELECT|TEXTAREA/.test(t)) {
+    location.reload();
+  }
+}, 20000);
 </script>
 {% endblock %}

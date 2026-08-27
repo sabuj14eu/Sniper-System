@@ -1,5 +1,30 @@
 # Changelog
 
+## 4.81 — the state teaches itself, and the page keeps bar time
+
+Two asks off Shyam's live US100/GOLD read of v4.80:
+
+- **"RETEST … can tell some more clear mean" — 💬 plain meaning under
+  every NY state.** A state name is jargon until the sentence under it
+  teaches the mechanic. Fixed text per state (`NY_MEANING`, one
+  vocabulary, never improvised): RETEST now reads *"Price broke OUT of
+  the range and is now coming BACK to touch the broken line. This touch
+  is the exam: if the line rejects price, the break was honest and the
+  move can continue. If price closes back through the line, the break
+  was a trap."* Same treatment for WATCH ("the morning range is the
+  battlefield"), FAILED_BREAKOUT ("whoever chased the poke is trapped"),
+  REVERSAL, CONTINUATION, BREAKOUT_*, HIGH_NEWS_RISK, WAIT, NO_TRADE.
+- **"Not refresh 15 min" — the reload now keeps bar time.** Both /chart
+  and /desk already reloaded every 5 minutes while visible, but that
+  clock was blind to bar closes: a freshly CLOSED 15m bar could sit
+  unjudged on screen for up to 5 minutes. Both pages now ALSO reload
+  ~60 seconds after each quarter-hour, so a new bar's judgement (NY
+  state, ⏭ next branches, bot state, urgent cards) is on screen within
+  a minute of the bar closing. Visibility- and typing-guarded like the
+  existing reloads; nothing reloads mid-input or in a background tab.
+
+559 tests.
+
 ## 4.80 — ⏭ what can happen next (the NY block earns its place)
 
 Shyam, on the NY column: "this information really not help me… make new

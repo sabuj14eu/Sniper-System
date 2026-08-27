@@ -496,6 +496,45 @@ def assess_position(db: Session, trade: Trade, now: datetime | None = None) -> d
 # ----------------------------------------------------------------- NY column
 
 
+
+# v4.81 — WHAT THE STATE MEANS, in plain words. Shyam on RETEST: "can
+# tell some more clear mean". A state name is jargon until the sentence
+# under it teaches the mechanic; fixed text, one per state, so the
+# vocabulary is learnable and never improvises.
+NY_MEANING = {
+    "WATCH": "The market has not chosen a side yet. The morning range is "
+             "the battlefield: above it buyers win, below it sellers win, "
+             "inside it nobody has won.",
+    "BREAKOUT_DEVELOPING": "One candle closed outside the range. One candle "
+             "can lie — a second close the same way is needed before the "
+             "break is believed.",
+    "BREAKOUT_CONFIRMED": "The range broke for real: consecutive closes "
+             "outside. The market picked a direction, and the broken line "
+             "switches roles — an old floor becomes the ceiling, an old "
+             "ceiling becomes the floor.",
+    "RETEST": "Price broke OUT of the range and is now coming BACK to touch "
+             "the broken line. This touch is the exam: if the line rejects "
+             "price (it bounces away in the breakout direction), the break "
+             "was honest and the move can continue. If price closes back "
+             "through the line, the break was a trap.",
+    "CONTINUATION": "The retest held and price pushed on in the breakout "
+             "direction — the classic sequence (break → retest → go) is "
+             "complete.",
+    "FAILED_BREAKOUT": "Price poked outside the range and was pushed "
+             "straight back inside. Whoever chased the poke is trapped; "
+             "their exits often fuel a move toward the other side of the "
+             "range.",
+    "REVERSAL": "The market broke one way, then closed through the OTHER "
+             "side. The first move was wrong-footed; momentum has flipped.",
+    "HIGH_NEWS_RISK": "A high-impact release is minutes away. Price around "
+             "news jumps and whipsaws — let the event print, then read the "
+             "structure it leaves behind.",
+    "WAIT": "The New York session has not opened yet — the pre-NY range is "
+             "still being built.",
+    "NO_TRADE": "This market is closed or outside its judged window — "
+             "there is nothing to read.",
+}
+
 def _ny_next(state: str, hi, lo, direction: int, symbol: str) -> list[dict]:
     """The state machine's OWN transition table, said out loud: each line
     is IF <closed 15m event> → <the state this machine would enter>.
@@ -545,7 +584,9 @@ def ny_state(db: Session, symbol: str, now: datetime | None = None) -> dict:
     absence")."""
     now = now or utcnow()
     try:
-        return _ny_state(db, symbol, now)
+        res = _ny_state(db, symbol, now)
+        res.setdefault("meaning", NY_MEANING.get(res.get("state")))
+        return res
     except Exception as exc:                     # noqa: BLE001 - state, not crash
         log.exception("NY state failed for %s", symbol)
         return {"symbol": symbol, "rule": NY_RULESET, "evidence": EVIDENCE,

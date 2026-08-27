@@ -218,7 +218,15 @@ def test_stale_bias_never_renders_as_zone(admin_client, client):
     # assertion a coin-flip rather than a check on the bias score.
     from tests.conftest import page_content
 
-    assert "81" not in page_content(page.text).split("Recent")[0]  # score hidden
+    # v4.81 postscript to the comment above: the VERSION CHIP is the
+    # other volatile "81" — the day the app version became 4.81 this
+    # assertion failed on its own footer. Strip the version too; the
+    # check is about the bias score, not about strings that happen to
+    # contain the digits.
+    from app.version import VERSION
+
+    content = page_content(page.text).split("Recent")[0].replace(VERSION, "")
+    assert "81" not in content  # score hidden
 
     db.delete(db.query(MarketBias).filter_by(symbol="STALEX").first())
     db.commit()

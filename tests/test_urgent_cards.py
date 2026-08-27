@@ -122,3 +122,28 @@ def test_v480_ny_next_names_every_exit():
     assert any("4580.50" in b["if"] and "0.5 ATR" in b["if"] for b in nxt)
     # no state without a range invents branches
     assert _ny_next("WATCH", None, None, 1, "GOLD") == []
+
+
+def test_v481_every_ny_state_carries_a_plain_meaning(client, user_client):
+    from app.services.mgmt import NY_MEANING, _ny_next, ny_state
+    from app.database import SessionLocal
+
+    # every state the machine can enter has a taught meaning
+    states = ("WATCH", "BREAKOUT_DEVELOPING", "BREAKOUT_CONFIRMED", "RETEST",
+              "CONTINUATION", "FAILED_BREAKOUT", "REVERSAL",
+              "HIGH_NEWS_RISK", "WAIT", "NO_TRADE")
+    for st in states:
+        assert st in NY_MEANING and len(NY_MEANING[st]) > 40
+    # RETEST answers Shyam's exact question: what does the touch MEAN
+    assert "exam" in NY_MEANING["RETEST"] and "trap" in NY_MEANING["RETEST"]
+    # the live read model attaches it
+    db = SessionLocal()
+    try:
+        res = ny_state(db, "GOLD")
+        assert res.get("meaning") == NY_MEANING.get(res["state"])
+    finally:
+        db.close()
+    # and both pages render the quarter-hour reload
+    for path in ("/chart?symbol=GOLD", "/desk?symbol=GOLD"):
+        page = user_client.get(path).text
+        assert "nextQuarter" in page
