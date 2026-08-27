@@ -1,23 +1,26 @@
 //@version=6
-indicator("Brother Sniper ASSET MAP v4 — radar (display only)", overlay=true)
+indicator("Brother Sniper ASSET MAP v5 — opportunity radar (display only)", overlay=true)
 
 // ╔══════════════════════════════════════════════════════════════════════════╗
-// ║  ASSET MAP v4 (2026-08-03) — THE RADAR. v18 is the sniper scope; the     ║
-// ║  council is trigger discipline. This panel PLANS and never shoots:       ║
-// ║  NO alerts, NO webhook, separate token budget (D12 rule), runs on its    ║
-// ║  own monitor. 26 request.security calls (limit 40).                      ║
-// ║  v4 layers: bull/bear strength %, trend QUALITY, merged ENTRY column     ║
-// ║  (distance to session-VWAP value zone + ZONE/PREPARE/far decision),      ║
-// ║  top-3 podium FOCUS row, group presets (Metals/Crypto/US Indices),       ║
-// ║  large font default.                                                     ║
-// ║  Refused: per-asset SL/TP here (a second risk-truth v18 would            ║
-// ║  contradict — SL/TP are born on the scope, not the radar); click-to-     ║
-// ║  expand (Pine tables have no click events); "ENTER NOW" wording (the     ║
-// ║  radar never commands — v18 confirms, the council decides).              ║
+// ║  ASSET MAP v5 (2026-08-03) — the OPPORTUNITY engine.                     ║
+// ║  v4 mixed two questions; v5 separates them [user + reviewer, verified   ║
+// ║  by the live XAG case: BUY 90% but 0.67% away ranked #3]:                ║
+// ║    Bull%  = "how directional is this market?"        (bias)             ║
+// ║    Q      = "does it deserve my attention NOW?"      (opportunity)      ║
+// ║  Q = |bias| × LOCATION × REGIME × SESSION. FOCUS ranks by Q, and the    ║
+// ║  ROWS THEMSELVES render sorted — best asset always on top.              ║
+// ║  Location states: 🟢READY (zone + confluence) · 🔵ZONE · 🟡PREPARE ·      ║
+// ║  far · 🟠EXTENDED (strong bias, poor entry — the anti-chase state).      ║
+// ║  OFF-HRS: intel stays LIVE, execution says WAIT (💤 in FOCUS).           ║
+// ║  NEXT row tells you what to wait for + the invalidation.                ║
+// ║  Radar doctrine unchanged: NO alerts, NO webhook, separate budget —      ║
+// ║  v18 confirms entries, the council decides. 26 securities (limit 40;    ║
+// ║  hard max ~12 assets per script — a 30-asset scan belongs to the        ║
+// ║  platform mirror, not Pine).                                            ║
 // ╚══════════════════════════════════════════════════════════════════════════╝
 
 grpA = "── Assets ──"
-preset = input.string("Custom", "Group preset", options=["Custom","Metals","Crypto","US Indices"], group=grpA, tooltip="Presets override the 8 symbol inputs below. Custom = your own list. Run several monitors by adding this indicator once per group.")
+preset = input.string("Custom", "Group preset", options=["Custom","Metals","Crypto","US Indices"], group=grpA, tooltip="Presets override the 8 symbol inputs. One instance per monitor per group.")
 sym1i = input.symbol("OANDA:XAUUSD",        "Asset 1 (Custom)", group=grpA)
 sym2i = input.symbol("OANDA:XAGUSD",        "Asset 2 (Custom)", group=grpA)
 sym3i = input.symbol("PURPLETRADING:US100", "Asset 3 (Custom)", group=grpA)
@@ -27,7 +30,8 @@ sym6i = input.symbol("BITSTAMP:ETHUSD",     "Asset 6 (Custom)", group=grpA)
 sym7i = input.symbol("OANDA:USDJPY",        "Asset 7 (Custom)", group=grpA)
 sym8i = input.symbol("OANDA:EURUSD",        "Asset 8 (Custom)", group=grpA)
 posS  = input.string("top_right", "Panel position", options=["top_right","top_center","top_left","middle_right","middle_left","bottom_right","bottom_center","bottom_left"], group=grpA)
-txtSz = input.string("large", "Text size", options=["small","normal","large","huge"], group=grpA, tooltip="Default LARGE for a dedicated monitor.")
+txtSz = input.string("large", "Text size", options=["small","normal","large","huge"], group=grpA)
+vwapAnchor = input.string("Session", "Value-zone VWAP anchor", options=["Session","Daily"], group=grpA, tooltip="Session (default): VWAP resets at every session open (Asia/London/NY) — the intraday value zone. Daily: resets once per NY calendar day.")
 
 f_sym(i, custom) =>
     preset == "Metals"     ? (i == 1 ? "OANDA:XAUUSD" : i == 2 ? "OANDA:XAGUSD" : i == 3 ? "OANDA:XPTUSD" : i == 4 ? "OANDA:XCUUSD" : i == 5 ? "TVC:DXY" : i == 6 ? "OANDA:USDJPY" : i == 7 ? "OANDA:EURUSD" : "BITSTAMP:BTCUSD") :
@@ -51,7 +55,9 @@ f_pos(s) => s == "top_left" ? position.top_left : s == "top_center" ? position.t
 inAsiaS = not na(time(timeframe.period, "0900-1800", "Asia/Tokyo"))
 inLonS  = not na(time(timeframe.period, "0800-1700", "Europe/London"))
 inNYS   = not na(time(timeframe.period, "0800-1700", "America/New_York"))
+offHrs  = not inAsiaS and not inLonS and not inNYS
 sessTxt = inNYS ? "NEW YORK" : inLonS ? "LONDON" : inAsiaS ? "ASIA" : "OFF-HRS"
+newDayNY = ta.change(dayofmonth(time, "America/New_York")) != 0
 
 // Macro dials (confirmed daily values — v18.10 P0-1 pattern)
 [dxC, dxE10, dxE20] = request.security("TVC:DXY",   "D", [close[1], ta.ema(close,10)[1], ta.ema(close,20)[1]], lookahead=barmerge.lookahead_on)
@@ -76,11 +82,11 @@ f_asset(sym) =>
     e200Bear  = ok and not na(e200) and cH < e200
     slopeUp   = ok and not na(e20[4]) and e20 > e20[4]
     slopeDn   = ok and not na(e20[4]) and e20 < e20[4]
-    // session-anchored VWAP (reset every session open; equal-weight fallback)
-    newSess = (inAsiaS and not inAsiaS[1]) or (inLonS and not inLonS[1]) or (inNYS and not inNYS[1])
+    // value-zone VWAP (anchor input: every session open, or NY daily)
+    resetV = vwapAnchor == "Daily" ? newDayNY : (inAsiaS and not inAsiaS[1]) or (inLonS and not inLonS[1]) or (inNYS and not inNYS[1])
     var float pv = 0.0
     var float vv = 0.0
-    if newSess
+    if resetV
         pv := 0.0
         vv := 0.0
     if not na(hl3)
@@ -90,7 +96,6 @@ f_asset(sym) =>
     svwap = vv > 0 ? pv / vv : na
     vwapBull = ok and not na(svwap) and cN > svwap
     vwapBear = ok and not na(svwap) and cN < svwap
-    // macro agreement by asset class
     S = str.upper(sym)
     isMet = str.contains(S, "XAU") or str.contains(S, "XAG") or str.contains(S, "XPT") or str.contains(S, "XCU") or str.contains(S, "GOLD") or str.contains(S, "SILVER")
     isJpy = str.contains(S, "JPY")
@@ -102,119 +107,157 @@ f_asset(sym) =>
     hot  = ok and not na(aAvgH) and aAvgH > 0 and not na(aH) and aH > aAvgH * 1.3
     comp = ok and e50 > 0 and math.abs(e20 - e50) / e50 * 100 < 0.15
     regime = not ok ? "—" : hot and math.abs(nz(chg)) > 1.0 ? "BRK ⚡" : (bullStack or bearStack) and (slopeUp or slopeDn) ? "TREND" : comp and not hot ? "CHOP" : "RANGE"
-    // trend QUALITY (Layer 3)
     trendQ = not ok ? "—" : bullStack and slopeUp and e200Bull ? "STR BULL" : bullStack ? "BULL" : bearStack and slopeDn and e200Bear ? "STR BEAR" : bearStack ? "BEAR" : e200Bull and slopeUp ? "WK BULL" : e200Bear and slopeDn ? "WK BEAR" : "MIX"
-    // ENTRY column (Layers 4+8+11): distance to the session-VWAP value zone
-    dz = ok and not na(svwap) and not na(atrC) and atrC > 0 ? math.abs(cN - svwap) / atrC : na
-    distPct = ok and not na(svwap) and cN > 0 ? math.abs(cN - svwap) / cN * 100 : na
-    bullPct = math.round(math.min(100, math.max(0, (net + 100) / 2)))
-    score = math.min(100, math.abs(net))
     dir = not ok ? "—" : net >= 40 ? "BUY" : net <= -40 ? "SELL" : "WAIT"
-    why = not ok ? "" : (bullStack ? "E▲" : bearStack ? "E▼" : "E·") + (slopeUp ? "S▲" : slopeDn ? "S▼" : "S·") + (vwapBull ? "V▲" : vwapBear ? "V▼" : "V·") + (macroPt > 0 ? "M▲" : macroPt < 0 ? "M▼" : "M·")
-    // per-session % moves (latch open, update inside, freeze at close)
+    // directional confluence n/4 (components agreeing with the CURRENT direction)
+    up = net >= 0
+    conf = not ok ? 0 : (up ? (bullStack ? 1 : 0) + (slopeUp ? 1 : 0) + (vwapBull ? 1 : 0) + (macroPt > 0 ? 1 : 0) : (bearStack ? 1 : 0) + (slopeDn ? 1 : 0) + (vwapBear ? 1 : 0) + (macroPt < 0 ? 1 : 0))
+    why = not ok ? "" : (bullStack ? "E▲" : bearStack ? "E▼" : "E·") + (slopeUp ? "S▲" : slopeDn ? "S▼" : "S·") + (vwapBull ? "V▲" : vwapBear ? "V▼" : "V·") + (macroPt > 0 ? "M▲" : macroPt < 0 ? "M▼" : "M·") + " " + str.tostring(conf) + "/4"
+    // LOCATION state (the anti-chase layer) + QUALITY (the opportunity score)
+    dz = ok and not na(svwap) and not na(atrC) and atrC > 0 ? math.abs(cN - svwap) / atrC : na
+    dp = ok and not na(svwap) and cN > 0 ? math.abs(cN - svwap) / cN * 100 : na
+    locSt = dir == "WAIT" or dir == "—" or na(dz) ? "WAIT" : dz <= 0.35 ? (conf >= 3 ? "READY" : "ZONE") : dz <= 1.0 ? "PREPARE" : dz <= 2.0 ? "FAR" : "EXT"
+    locMul = locSt == "READY" ? 1.0 : locSt == "ZONE" ? 0.92 : locSt == "PREPARE" ? 0.8 : locSt == "FAR" ? 0.55 : locSt == "EXT" ? 0.4 : 0.3
+    regMul = regime == "TREND" ? 1.0 : regime == "BRK ⚡" ? 0.95 : regime == "RANGE" ? 0.8 : regime == "CHOP" ? 0.6 : 0.5
+    qual = not ok ? -1 : math.round(math.min(100, math.abs(net)) * locMul * regMul * (offHrs ? 0.85 : 1.0))
+    bullPct = math.round(math.min(100, math.max(0, (net + 100) / 2)))
+    [ok, cN, chg, dir, trendQ, regime, net, qual, bullPct, hot, dp, locSt, conf, why]
+
+[ok1, c1, g1, d1, q1, r1, t1, u1, b1, h1, p1, o1, f1, w1] = f_asset(sym1)
+[ok2, c2, g2, d2, q2, r2, t2, u2, b2, h2, p2, o2, f2, w2] = f_asset(sym2)
+[ok3, c3, g3, d3, q3, r3, t3, u3, b3, h3, p3, o3, f3, w3] = f_asset(sym3)
+[ok4, c4, g4, d4, q4, r4, t4, u4, b4, h4, p4, o4, f4, w4] = f_asset(sym4)
+[ok5, c5, g5, d5, q5, r5, t5, u5, b5, h5, p5, o5, f5, w5] = f_asset(sym5)
+[ok6, c6, g6, d6, q6, r6, t6, u6, b6, h6, p6, o6, f6, w6] = f_asset(sym6)
+[ok7, c7, g7, d7, q7, r7, t7, u7, b7, h7, p7, o7, f7, w7] = f_asset(sym7)
+[ok8, c8, g8, d8, q8, r8, t8, u8, b8, h8, p8, o8, f8, w8] = f_asset(sym8)
+
+f_name(s) =>
+    parts = str.split(s, ":")
+    array.size(parts) > 1 ? array.get(parts, 1) : s
+
+// Rank by QUALITY (opportunity), not bias — rows render in this order
+quals = array.from(u1, u2, u3, u4, u5, u6, u7, u8)
+nets  = array.from(t1, t2, t3, t4, t5, t6, t7, t8)
+confs = array.from(f1, f2, f3, f4, f5, f6, f7, f8)
+locs  = array.from(o1, o2, o3, o4, o5, o6, o7, o8)
+regs  = array.from(r1, r2, r3, r4, r5, r6, r7, r8)
+names = array.from(f_name(sym1), f_name(sym2), f_name(sym3), f_name(sym4), f_name(sym5), f_name(sym6), f_name(sym7), f_name(sym8))
+sIdx  = array.sort_indices(quals, order.descending)
+f_rankpos(i) =>
+    int p = 0
+    for k = 0 to 7
+        if array.get(sIdx, k) == i
+            p := k
+    p
+
+f_dirOf(nv) => nv >= 40 ? "BUY" : nv <= -40 ? "SELL" : "WAIT"
+f_pod(k) =>
+    i = array.get(sIdx, k)
+    (k == 0 ? "🥇" : k == 1 ? "🥈" : "🥉") + array.get(names, i) + " " + f_dirOf(array.get(nets, i)) + "·" + array.get(locs, i) + "·" + str.tostring(array.get(confs, i)) + "/4·" + str.tostring(math.max(0, array.get(quals, i)))
+podium = (offHrs ? "💤 " : "") + f_pod(0) + "   " + f_pod(1) + "   " + f_pod(2)
+topI   = array.get(sIdx, 0)
+topLoc = array.get(locs, topI)
+topReg = array.get(regs, topI)
+topDir = f_dirOf(array.get(nets, topI))
+trigTxt = topLoc == "READY" or topLoc == "ZONE" ? "hold value + M15 retest of the VWAP zone" : topLoc == "PREPARE" ? "pullback into the VWAP zone — let it come" : topLoc == "FAR" or topLoc == "EXT" ? "return toward the VWAP zone — do NOT chase" : topReg == "BRK ⚡" ? "reclaim + retest of the broken level" : "no setup — patience"
+nextTxt = "NEXT · " + array.get(names, topI) + " (" + topDir + "): " + trigTxt + " · invalid = strong close beyond VWAP against the direction" + (offHrs ? " · 💤 execution: wait for session" : "")
+
+f_scc(p) => na(p) ? "—" : (p >= 0 ? "▲" : "▼") + str.tostring(p, "#.##") + "%"
+f_sccC(p) => na(p) ? color.gray : p >= 0 ? color.lime : color.red
+
+// Session % moves per asset (kept from v4, per call site) — light tracker
+f_sess(px) =>
     var float aO = na
     var float lO = na
     var float nO = na
     var float aP = na
     var float lP = na
     var float nP = na
-    if inAsiaS and not inAsiaS[1] and not na(cN)
-        aO := cN
+    if inAsiaS and not inAsiaS[1] and not na(px)
+        aO := px
         aP := na
-    if inLonS and not inLonS[1] and not na(cN)
-        lO := cN
+    if inLonS and not inLonS[1] and not na(px)
+        lO := px
         lP := na
-    if inNYS and not inNYS[1] and not na(cN)
-        nO := cN
+    if inNYS and not inNYS[1] and not na(px)
+        nO := px
         nP := na
-    if inAsiaS and not na(aO) and aO > 0 and not na(cN)
-        aP := (cN - aO) / aO * 100
-    if inLonS and not na(lO) and lO > 0 and not na(cN)
-        lP := (cN - lO) / lO * 100
-    if inNYS and not na(nO) and nO > 0 and not na(cN)
-        nP := (cN - nO) / nO * 100
-    [ok, cN, chg, dir, trendQ, regime, net, score, bullPct, hot, dz, distPct, why, aP, lP, nP]
+    if inAsiaS and not na(aO) and aO > 0 and not na(px)
+        aP := (px - aO) / aO * 100
+    if inLonS and not na(lO) and lO > 0 and not na(px)
+        lP := (px - lO) / lO * 100
+    if inNYS and not na(nO) and nO > 0 and not na(px)
+        nP := (px - nO) / nO * 100
+    [aP, lP, nP]
+[a1, l1, n1] = f_sess(c1)
+[a2, l2, n2] = f_sess(c2)
+[a3, l3, n3] = f_sess(c3)
+[a4, l4, n4] = f_sess(c4)
+[a5, l5, n5] = f_sess(c5)
+[a6, l6, n6] = f_sess(c6)
+[a7, l7, n7] = f_sess(c7)
+[a8, l8, n8] = f_sess(c8)
 
-[ok1, c1, g1, d1, q1, r1, t1, s1, b1, h1, z1, p1, w1, a1, l1, n1] = f_asset(sym1)
-[ok2, c2, g2, d2, q2, r2, t2, s2, b2, h2, z2, p2, w2, a2, l2, n2] = f_asset(sym2)
-[ok3, c3, g3, d3, q3, r3, t3, s3, b3, h3, z3, p3, w3, a3, l3, n3] = f_asset(sym3)
-[ok4, c4, g4, d4, q4, r4, t4, s4, b4, h4, z4, p4, w4, a4, l4, n4] = f_asset(sym4)
-[ok5, c5, g5, d5, q5, r5, t5, s5, b5, h5, z5, p5, w5, a5, l5, n5] = f_asset(sym5)
-[ok6, c6, g6, d6, q6, r6, t6, s6, b6, h6, z6, p6, w6, a6, l6, n6] = f_asset(sym6)
-[ok7, c7, g7, d7, q7, r7, t7, s7, b7, h7, z7, p7, w7, a7, l7, n7] = f_asset(sym7)
-[ok8, c8, g8, d8, q8, r8, t8, s8, b8, h8, z8, p8, w8, a8, l8, n8] = f_asset(sym8)
-
-f_name(s) =>
-    parts = str.split(s, ":")
-    array.size(parts) > 1 ? array.get(parts, 1) : s
-
-// Podium (Layer 9): rank by |net| — top 3 get 1./2./3., #1 gets ⭐ on its row
-absN  = array.from(ok1 ? math.abs(t1) : -1, ok2 ? math.abs(t2) : -1, ok3 ? math.abs(t3) : -1, ok4 ? math.abs(t4) : -1, ok5 ? math.abs(t5) : -1, ok6 ? math.abs(t6) : -1, ok7 ? math.abs(t7) : -1, ok8 ? math.abs(t8) : -1)
-nets  = array.from(t1, t2, t3, t4, t5, t6, t7, t8)
-names = array.from(f_name(sym1), f_name(sym2), f_name(sym3), f_name(sym4), f_name(sym5), f_name(sym6), f_name(sym7), f_name(sym8))
-sIdx  = array.sort_indices(absN, order.descending)
-bi    = array.get(sIdx, 0)
-f_pod(k) =>
-    i = array.get(sIdx, k)
-    nv = array.get(nets, i)
-    str.tostring(k + 1) + ". " + array.get(names, i) + " " + (nv >= 40 ? "BUY" : nv <= -40 ? "SELL" : "WAIT") + " " + str.tostring(math.min(100, math.abs(nv)))
-podium = f_pod(0) + "  ·  " + f_pod(1) + "  ·  " + f_pod(2)
-
-f_scc(p) => na(p) ? "—" : (p >= 0 ? "▲" : "▼") + str.tostring(p, "#.##") + "%"
-f_sccC(p) => na(p) ? color.gray : p >= 0 ? color.lime : color.red
-
-// Asset row — global scope (Pine forbids function defs in local blocks)
-f_row(tbl, rw, nm, ok, cN, chg, dir, tq, rg, sc, bp, hot, dz, dp, why, aP, lP, nP, best) =>
-    bg  = not ok ? color.new(color.gray, 80) : dir == "BUY" ? color.new(color.green, best ? 55 : 82) : dir == "SELL" ? color.new(color.red, best ? 55 : 82) : color.new(#1a1f3a, 40)
+// Row renderer — writes into the asset's RANK position (sorted display)
+f_row(tbl, rank, nm, ok, cN, chg, dir, tq, rg, bp, hot, dp, locSt, why, qual, aP, lP, nP) =>
+    rw = 2 + rank
+    bg  = not ok ? color.new(color.gray, 80) : dir == "BUY" ? color.new(color.green, rank == 0 ? 55 : 82) : dir == "SELL" ? color.new(color.red, rank == 0 ? 55 : 82) : color.new(#1a1f3a, 40)
     dc  = dir == "BUY" ? color.lime : dir == "SELL" ? color.red : color.gray
-    inZone = ok and not na(dz) and dz <= 0.35 and dir != "WAIT"
-    prep   = ok and not na(dz) and dz > 0.35 and dz <= 1.0 and dir != "WAIT"
-    eTxt = not ok or na(dp) ? "—" : dir == "WAIT" ? "—" : str.tostring(dp, "#.##") + "% " + (inZone ? "ZONE ✔" : prep ? "PREPARE" : "far")
-    eBg  = inZone ? color.new(color.green, 30) : prep ? color.new(color.yellow, 60) : bg
-    eCl  = inZone ? color.black : prep ? color.black : color.gray
-    table.cell(tbl, 0, rw, (best ? "⭐" : "") + nm + (hot ? "🔥" : "") + (inZone ? "🎯" : ""), text_color=best ? color.aqua : color.white, text_size=sz, bgcolor=bg)
+    medal = rank == 0 ? "🥇" : rank == 1 ? "🥈" : rank == 2 ? "🥉" : ""
+    lTxt = locSt == "READY" ? "🟢 READY" : locSt == "ZONE" ? "🔵 ZONE" : locSt == "PREPARE" ? "🟡 PREPARE" : locSt == "FAR" ? "far" : locSt == "EXT" ? "🟠 EXTENDED" : "⚪ WAIT"
+    lBg  = locSt == "READY" ? color.new(color.green, 25) : locSt == "ZONE" ? color.new(color.blue, 40) : locSt == "PREPARE" ? color.new(color.yellow, 60) : locSt == "EXT" ? color.new(color.orange, 55) : bg
+    lCl  = locSt == "READY" or locSt == "PREPARE" ? color.black : locSt == "ZONE" ? color.white : locSt == "EXT" ? color.black : color.gray
+    table.cell(tbl, 0, rw, medal + nm + (hot ? "🔥" : ""), text_color=rank == 0 ? color.aqua : color.white, text_size=sz, bgcolor=bg)
     table.cell(tbl, 1, rw, ok ? str.tostring(cN, "#.##") : "n/a", text_color=color.yellow, text_size=sz, bgcolor=bg)
     table.cell(tbl, 2, rw, f_scc(chg), text_color=f_sccC(chg), text_size=sz, bgcolor=bg)
     table.cell(tbl, 3, rw, ok ? dir + " " + str.tostring(dir == "SELL" ? 100 - bp : bp) + "%" : "—", text_color=dc, text_size=sz, bgcolor=bg)
     table.cell(tbl, 4, rw, tq, text_color=str.contains(tq, "BULL") ? color.lime : str.contains(tq, "BEAR") ? color.red : color.gray, text_size=sz, bgcolor=bg)
     table.cell(tbl, 5, rw, rg, text_color=rg == "TREND" ? color.lime : rg == "BRK ⚡" ? color.orange : rg == "CHOP" ? color.gray : color.yellow, text_size=sz, bgcolor=bg)
-    table.cell(tbl, 6, rw, eTxt, text_color=eCl, text_size=sz, bgcolor=eBg)
-    table.cell(tbl, 7, rw, why, text_color=#aaccff, text_size=szS, bgcolor=bg)
-    table.cell(tbl, 8, rw, f_scc(aP), text_color=f_sccC(aP), text_size=szS, bgcolor=bg)
-    table.cell(tbl, 9, rw, f_scc(lP), text_color=f_sccC(lP), text_size=szS, bgcolor=bg)
-    table.cell(tbl, 10, rw, f_scc(nP), text_color=f_sccC(nP), text_size=szS, bgcolor=bg)
+    table.cell(tbl, 6, rw, why, text_color=#aaccff, text_size=szS, bgcolor=bg)
+    table.cell(tbl, 7, rw, lTxt + (not na(dp) and locSt != "WAIT" ? " " + str.tostring(dp, "#.##") + "%" : ""), text_color=lCl, text_size=sz, bgcolor=lBg)
+    table.cell(tbl, 8, rw, ok ? str.tostring(math.max(0, qual)) : "—", text_color=qual >= 75 ? color.lime : qual >= 55 ? color.yellow : color.gray, text_size=sz, bgcolor=bg)
+    table.cell(tbl, 9, rw, f_scc(aP), text_color=f_sccC(aP), text_size=szS, bgcolor=bg)
+    table.cell(tbl, 10, rw, f_scc(lP), text_color=f_sccC(lP), text_size=szS, bgcolor=bg)
+    table.cell(tbl, 11, rw, f_scc(nP), text_color=f_sccC(nP), text_size=szS, bgcolor=bg)
 
 if barstate.islast
     var table t = na
     if na(t)
-        t := table.new(f_pos(posS), 11, 12, border_color=color.new(#ffaa00, 60), border_width=1, bgcolor=color.new(#0a0e27, 5), frame_color=color.new(#ffaa00, 30), frame_width=2)
-        table.cell(t, 0, 0, "ASSET MAP v4", text_color=#ffaa00, text_size=sz, bgcolor=color.new(#1a1f3a, 0))
+        t := table.new(f_pos(posS), 12, 14, border_color=color.new(#ffaa00, 60), border_width=1, bgcolor=color.new(#0a0e27, 5), frame_color=color.new(#ffaa00, 30), frame_width=2)
+        table.cell(t, 0, 0, "ASSET MAP v5", text_color=#ffaa00, text_size=sz, bgcolor=color.new(#1a1f3a, 0))
         table.merge_cells(t, 0, 0, 3, 0)
         table.merge_cells(t, 4, 0, 7, 0)
-        table.merge_cells(t, 8, 0, 10, 0)
+        table.merge_cells(t, 8, 0, 11, 0)
         table.cell(t, 0, 1, "Asset", text_color=#aaccff, text_size=szS, bgcolor=color.new(#1a1f3a, 0))
         table.cell(t, 1, 1, "Price", text_color=#aaccff, text_size=szS, bgcolor=color.new(#1a1f3a, 0))
         table.cell(t, 2, 1, "Today", text_color=#aaccff, text_size=szS, bgcolor=color.new(#1a1f3a, 0))
-        table.cell(t, 3, 1, "Signal·Bull%", text_color=#aaccff, text_size=szS, bgcolor=color.new(#1a1f3a, 0))
+        table.cell(t, 3, 1, "Bias %", text_color=#aaccff, text_size=szS, bgcolor=color.new(#1a1f3a, 0))
         table.cell(t, 4, 1, "Trend", text_color=#aaccff, text_size=szS, bgcolor=color.new(#1a1f3a, 0))
         table.cell(t, 5, 1, "Regime", text_color=#aaccff, text_size=szS, bgcolor=color.new(#1a1f3a, 0))
-        table.cell(t, 6, 1, "Entry (vs sVWAP)", text_color=#aaccff, text_size=szS, bgcolor=color.new(#1a1f3a, 0))
-        table.cell(t, 7, 1, "WHY E·S·V·M", text_color=#aaccff, text_size=szS, bgcolor=color.new(#1a1f3a, 0))
+        table.cell(t, 6, 1, "WHY E·S·V·M", text_color=#aaccff, text_size=szS, bgcolor=color.new(#1a1f3a, 0))
+        table.cell(t, 7, 1, "LOCATION", text_color=#aaccff, text_size=szS, bgcolor=color.new(#1a1f3a, 0))
+        table.cell(t, 8, 1, "Q", text_color=#aaccff, text_size=szS, bgcolor=color.new(#1a1f3a, 0))
         table.cell(t, 0, 10, "FOCUS", text_color=color.black, text_size=sz, bgcolor=color.new(color.teal, 20))
-        table.merge_cells(t, 1, 10, 10, 10)
-        table.cell(t, 0, 11, "Radar plans — it never shoots. 🟢 ZONE = price at session-VWAP value: open that v18 chart and let the scope + council decide. 🟡 PREPARE = approaching. E=EMA S=slope V=vwap M=macro.", text_color=#888888, text_size=szS, bgcolor=color.new(#1a1f3a, 40))
-        table.merge_cells(t, 0, 11, 10, 11)
+        table.merge_cells(t, 1, 10, 11, 10)
+        table.cell(t, 0, 11, "NEXT", text_color=color.black, text_size=sz, bgcolor=color.new(color.aqua, 30))
+        table.merge_cells(t, 1, 11, 11, 11)
+        table.cell(t, 0, 12, "Rule: rows are SORTED by Q (opportunity = bias × location × regime × session) — top row owns your eyes. Bias% alone is NOT a trade: 🟠 EXTENDED = strong bias, bad entry, do not chase. Radar plans — v18 confirms, council decides.", text_color=#888888, text_size=szS, bgcolor=color.new(#1a1f3a, 40))
+        table.merge_cells(t, 0, 12, 11, 12)
+        table.cell(t, 0, 13, "Q ≥75 strong · 55-74 workable · <55 low priority · 🟢READY zone+3/4 conf · 🔵ZONE at value · 🟡PREPARE approaching · 🟠EXTENDED anti-chase · 💤 off-hours = intel live, execution waits", text_color=#666666, text_size=szS, bgcolor=color.new(#1a1f3a, 40))
+        table.merge_cells(t, 0, 13, 11, 13)
     table.cell(t, 4, 0, dxyTxt + " · " + yldTxt, text_color=dxyDn ? color.lime : dxyUp ? color.red : color.orange, text_size=sz, bgcolor=color.new(#1a1f3a, 0))
-    table.cell(t, 8, 0, sessTxt, text_color=color.white, text_size=sz, bgcolor=inNYS ? color.new(color.orange, 40) : inLonS ? color.new(color.blue, 40) : inAsiaS ? color.new(color.purple, 40) : color.new(#1a1f3a, 0))
-    table.cell(t, 8, 1, "ASIA", text_color=inAsiaS ? color.black : #aaccff, text_size=szS, bgcolor=inAsiaS ? color.new(color.purple, 30) : color.new(#1a1f3a, 0))
-    table.cell(t, 9, 1, "LONDON", text_color=inLonS ? color.black : #aaccff, text_size=szS, bgcolor=inLonS ? color.new(color.blue, 30) : color.new(#1a1f3a, 0))
-    table.cell(t, 10, 1, "NY", text_color=inNYS ? color.black : #aaccff, text_size=szS, bgcolor=inNYS ? color.new(color.orange, 30) : color.new(#1a1f3a, 0))
-    f_row(t, 2, f_name(sym1), ok1, c1, g1, d1, q1, r1, s1, b1, h1, z1, p1, w1, a1, l1, n1, bi == 0)
-    f_row(t, 3, f_name(sym2), ok2, c2, g2, d2, q2, r2, s2, b2, h2, z2, p2, w2, a2, l2, n2, bi == 1)
-    f_row(t, 4, f_name(sym3), ok3, c3, g3, d3, q3, r3, s3, b3, h3, z3, p3, w3, a3, l3, n3, bi == 2)
-    f_row(t, 5, f_name(sym4), ok4, c4, g4, d4, q4, r4, s4, b4, h4, z4, p4, w4, a4, l4, n4, bi == 3)
-    f_row(t, 6, f_name(sym5), ok5, c5, g5, d5, q5, r5, s5, b5, h5, z5, p5, w5, a5, l5, n5, bi == 4)
-    f_row(t, 7, f_name(sym6), ok6, c6, g6, d6, q6, r6, s6, b6, h6, z6, p6, w6, a6, l6, n6, bi == 5)
-    f_row(t, 8, f_name(sym7), ok7, c7, g7, d7, q7, r7, s7, b7, h7, z7, p7, w7, a7, l7, n7, bi == 6)
-    f_row(t, 9, f_name(sym8), ok8, c8, g8, d8, q8, r8, s8, b8, h8, z8, p8, w8, a8, l8, n8, bi == 7)
+    table.cell(t, 8, 0, offHrs ? "OFF-HRS · intel LIVE · exec WAIT" : sessTxt, text_color=color.white, text_size=szS, bgcolor=inNYS ? color.new(color.orange, 40) : inLonS ? color.new(color.blue, 40) : inAsiaS ? color.new(color.purple, 40) : color.new(color.gray, 60))
+    table.cell(t, 9, 1, inAsiaS ? "ASIA ●" : "ASIA", text_color=inAsiaS ? color.black : #aaccff, text_size=szS, bgcolor=inAsiaS ? color.new(color.purple, 30) : color.new(#1a1f3a, 0))
+    table.cell(t, 10, 1, inLonS ? "LON ●" : "LON", text_color=inLonS ? color.black : #aaccff, text_size=szS, bgcolor=inLonS ? color.new(color.blue, 30) : color.new(#1a1f3a, 0))
+    table.cell(t, 11, 1, inNYS ? "NY ●" : "NY", text_color=inNYS ? color.black : #aaccff, text_size=szS, bgcolor=inNYS ? color.new(color.orange, 30) : color.new(#1a1f3a, 0))
+    f_row(t, f_rankpos(0), f_name(sym1), ok1, c1, g1, d1, q1, r1, b1, h1, p1, o1, w1, u1, a1, l1, n1)
+    f_row(t, f_rankpos(1), f_name(sym2), ok2, c2, g2, d2, q2, r2, b2, h2, p2, o2, w2, u2, a2, l2, n2)
+    f_row(t, f_rankpos(2), f_name(sym3), ok3, c3, g3, d3, q3, r3, b3, h3, p3, o3, w3, u3, a3, l3, n3)
+    f_row(t, f_rankpos(3), f_name(sym4), ok4, c4, g4, d4, q4, r4, b4, h4, p4, o4, w4, u4, a4, l4, n4)
+    f_row(t, f_rankpos(4), f_name(sym5), ok5, c5, g5, d5, q5, r5, b5, h5, p5, o5, w5, u5, a5, l5, n5)
+    f_row(t, f_rankpos(5), f_name(sym6), ok6, c6, g6, d6, q6, r6, b6, h6, p6, o6, w6, u6, a6, l6, n6)
+    f_row(t, f_rankpos(6), f_name(sym7), ok7, c7, g7, d7, q7, r7, b7, h7, p7, o7, w7, u7, a7, l7, n7)
+    f_row(t, f_rankpos(7), f_name(sym8), ok8, c8, g8, d8, q8, r8, b8, h8, p8, o8, w8, u8, a8, l8, n8)
     table.cell(t, 1, 10, podium, text_color=color.aqua, text_size=sz, bgcolor=color.new(color.teal, 60))
+    table.cell(t, 1, 11, nextTxt, text_color=color.white, text_size=szS, bgcolor=color.new(color.aqua, 70))
