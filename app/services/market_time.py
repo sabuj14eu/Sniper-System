@@ -108,8 +108,20 @@ def market_reference_time(symbol: str, now: datetime | None = None) -> datetime:
     on weekends a Friday-close candle is the freshest a closed market can
     offer, so non-crypto symbols compare against Friday ~22:00 UTC."""
     now = aware(now) if now else datetime.now(timezone.utc)
-    if trades_weekend(symbol) or now.weekday() < 5:
+    if trades_weekend(symbol):
         return now
-    days_back = now.weekday() - 4  # Sat=1, Sun=2
-    friday = (now - timedelta(days=days_back)).replace(hour=22, minute=0, second=0, microsecond=0)
-    return min(now, friday) if friday < now else friday
+    # v4.82 (bot-session perf order #6): the old test was weekday>=5,
+    # which missed BOTH edges of the weekend — Friday 22:00–24:00 aged
+    # every symbol against a running clock while no bar could arrive
+    # (the whole site began reading falsely stale two hours before
+    # Saturday), and Sunday AFTER the 22:00 reopen stayed frozen at
+    # Friday. Use the same closed predicate as market_status, and
+    # freeze exactly while closed.
+    wd, h = now.weekday(), now.hour
+    closed = (wd == 4 and h >= WEEK_CLOSE_H) or wd == 5 or (wd == 6 and h < WEEK_OPEN_H)
+    if not closed:
+        return now
+    days_back = wd - 4  # Fri=0, Sat=1, Sun=2
+    friday = (now - timedelta(days=days_back)).replace(
+        hour=WEEK_CLOSE_H, minute=0, second=0, microsecond=0)
+    return friday

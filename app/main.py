@@ -33,17 +33,46 @@ from app.routers import (
 )
 from app.templating import templates
 
-async def _sweeper_loop():
+def _run_sweep_once():
+    """One synchronous sweep on its own DB session — called via
+    asyncio.to_thread so the event loop keeps serving requests."""
     from app.services.sweeper import run_sweep
 
+    db = SessionLocal()
+    try:
+        run_sweep(db)
+    finally:
+        db.close()
+
+
+async def _sweeper_loop():
+    # v4.82 (bot-session perf order #2/#3). Two fixes in one:
+    # - run_sweep is SYNCHRONOUS and ran directly on the asyncio event
+    #   loop — while it swept (collector over every symbol × lane,
+    #   resolver, management emit, retention delete), EVERY request on
+    #   the site queued behind it. That is the measured symptom:
+    #   timeouts at 0.35% CPU. It now runs in a worker thread.
+    # - with uvicorn --workers N, every worker would start its own loop
+    #   and sweep in parallel. A non-blocking flock elects exactly one:
+    #   the winner sweeps for the life of the process, the others serve
+    #   requests only. If the winner dies, its lock dies with it and a
+    #   restart re-elects.
+    import fcntl
+
+    lock_file = open("/tmp/brotherbot-sweeper.lock", "a+")
+    try:
+        fcntl.flock(lock_file, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except OSError:
+        logging.getLogger("brotherbot.sweeper").info(
+            "another worker holds the sweeper lock — this worker serves "
+            "requests only")
+        return
+    logging.getLogger("brotherbot.sweeper").info(
+        "sweeper lock acquired — this worker runs the sweep loop")
     while True:
         await asyncio.sleep(60)
         try:
-            db = SessionLocal()
-            try:
-                run_sweep(db)
-            finally:
-                db.close()
+            await asyncio.to_thread(_run_sweep_once)
         except Exception:  # never let the watchdog die
             logging.getLogger("brotherbot.sweeper").exception("sweep failed")
 

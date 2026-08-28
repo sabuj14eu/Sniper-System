@@ -18,4 +18,7 @@ EXPOSE 8000
 HEALTHCHECK --interval=30s --timeout=5s --retries=3 \
   CMD python -c "import httpx; httpx.get('http://127.0.0.1:8000/readyz', timeout=4).raise_for_status()"
 
-CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--proxy-headers", "--forwarded-allow-ips", "*"]
+# v4.82 — DEPLOYMENT.md's own scaling note: multiple workers so one slow
+# request cannot queue the whole site. The sweeper elects a single worker
+# via flock (app/main.py), so N workers never sweep N times.
+CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--workers", "4", "--proxy-headers", "--forwarded-allow-ips", "*"]

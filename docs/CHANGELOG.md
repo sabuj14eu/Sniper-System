@@ -1,5 +1,52 @@
 # Changelog
 
+## 4.82 — the weekend perf order, and the chart stops wishing
+
+The bot session's measured diagnosis: timeouts at 0.35% CPU with 271GB
+DB NET OUT = **request queuing, not computation**. Their six items, in
+their order, plus Shyam's chart-honesty complaint:
+
+1. **Read models cached 60s.** All EIGHT /desk evidence read models
+   (funnel, contamination, consistency — the ordered three — plus
+   far-bucket arithmetic/cuts, news cut, MFE/MAE, birth provenance)
+   full-scanned lane_observations on every page view. `read_cache.
+   ttl_cache(60)`: per-process, keyed by args-after-db, bypassed under
+   pytest. The data they read changes at most once per sweep, so a 60s
+   cache shows nothing older than one sweep cycle.
+2. **uvicorn --workers 4** (DEPLOYMENT.md's own scaling note) — one
+   slow request stops blocking the site.
+3. **The sweeper can no longer block anything.** It was SYNCHRONOUS on
+   the asyncio event loop: while it swept, every request queued — the
+   whole measured symptom. Now `asyncio.to_thread`, and a non-blocking
+   flock elects exactly ONE sweeping worker across the 4 (the rest
+   serve requests only; a dead winner's lock dies with it).
+4. **Candle pulls audited: already bounded** (chart n≤MAX_N, snapshots
+   limit 121, mgmt scans are SQL aggregates since v4.76). No change.
+5. **No candles index added** — uq_candle(symbol,tf,ts) already is one,
+   as their order said.
+6. **The market clock froze on the wrong edges.** `market_reference_
+   time` tested weekday≥5: Friday 22:00–24:00 aged every non-crypto
+   symbol against a running wall clock while no bar could arrive (the
+   site began reading falsely stale two hours BEFORE Saturday — the
+   exact symptom reported), and Sunday after the 22:00 reopen stayed
+   frozen at Friday. It now uses market_status's own closed predicate:
+   frozen exactly while closed, running exactly while open.
+
+**"Your chart is big liar" — fixed.** A SELL candidate with entry 3 ATR
+above price drew SOLID BRIGHT lines that read as a live plan; the lane
+itself had already judged it unreachable ("PASSED — a limit that never
+fills is not a trade") but the paint ignored the verdict. Far
+candidates now draw DASHED with the distance in the label ("B·Entry
+4639.33 FAR 2.84 ATR — may never fill"). The eye reads paint before
+text; the paint now tells the truth.
+
+Deploy note: the Dockerfile CMD changed (workers) — this deploy needs
+`docker compose up -d --build app`, not a plain restart. Per-worker
+rate limiting is now 4× looser per process (interface isolated in
+ratelimit.py; Redis when it matters, per DEPLOYMENT.md).
+
+563 tests.
+
 ## 4.81 — the state teaches itself, and the page keeps bar time
 
 Two asks off Shyam's live US100/GOLD read of v4.80:

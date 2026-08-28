@@ -632,6 +632,15 @@
   // the CURRENT state and move with it; the old signal's lines are
   // history and draw heavily dimmed underneath.
   {% set bc = bot.get('candidate', {}) if not bot.get('fault') else {} %}
+  {# v4.82 — Shyam: "chart is big liar... real mt5 entry like this not
+     possible." A SELL limit 3 ATR above price is a WISH, not a plan,
+     and solid bright lines said plan. The lane's own reachability
+     verdict (distance state; PASSED = too far) now controls the paint:
+     far candidates draw dashed with the distance in the label. #}
+  {% set bdist = (bc.get('distance') or {}) %}
+  {% set unreachable = bdist.get('state') == 'PASSED' %}
+  var BOT_FAR = {{ unreachable | tojson }};
+  var BOT_FAR_TXT = {{ ((' FAR ' ~ bdist.get('atr_away') ~ ' ATR — may never fill') if unreachable else '') | tojson }};
   var BOTL = {{ ([
       {'value': bc.entry, 'label': 'B·Entry', 'kind': 'entry'},
       {'value': bc.sl, 'label': 'B·SL', 'kind': 'sl'},
@@ -782,10 +791,13 @@
             STALE || l.kind === 'tp');
     });
     ctx.globalAlpha = 1;
-    // the LIVE bot candidate (PAPER) — solid, bright, the current state
+    // the LIVE bot candidate (PAPER) — bright while REACHABLE; a far
+    // candidate draws dashed with its distance named (v4.82)
     BOTL.forEach(function (l) {
       if (Math.abs(l.value - mid) > limit) return;
-      hline(l.value, BOTC[l.kind], l.label + ' ' + fmt(l.value), false);
+      hline(l.value, BOTC[l.kind],
+            l.label + ' ' + fmt(l.value) + (l.kind === 'entry' ? BOT_FAR_TXT : ''),
+            BOT_FAR);
     });
     // current price last, so it is never hidden under a level
     if (lastBar) hline(lastBar.c, '#94a3b8', fmt(lastBar.c), false);

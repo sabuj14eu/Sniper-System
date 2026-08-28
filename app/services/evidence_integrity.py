@@ -39,6 +39,7 @@ from datetime import datetime, timezone
 from sqlalchemy.orm import Session
 
 from app.models.trading import LaneObservation
+from app.services.read_cache import ttl_cache
 from app.services.desk import DIST_BUCKETS, SPLIT_FLOOR, _alignment
 from app.services.stats import sample_verdict
 
@@ -96,6 +97,7 @@ def _bucket_label(dist: float) -> str | None:
 
 
 @_read_model
+@ttl_cache(60)
 def distance_funnel(db: Session, engine: str | None = None) -> dict:
     """Order item 2 — the full per-bucket funnel with the denominator
     stated. Unlike `desk.fill_rate_by_distance` (kept unchanged for its
@@ -174,6 +176,7 @@ def is_contaminated(obs: LaneObservation) -> bool:
 
 
 @_read_model
+@ttl_cache(60)
 def contamination_report(db: Session, engine: str | None = None) -> dict:
     """Order item 1 — contaminated observations per bucket AND per
     trend-split, counted before anything else is concluded.
@@ -268,6 +271,7 @@ def recompute_distance(entry: float | None, reference: float | None,
 
 
 @_read_model
+@ttl_cache(60)
 def distance_consistency(db: Session, engine: str | None = None) -> dict:
     """Order item 11 — recompute every stored distance from its own row
     and report every row where the arithmetic does not reproduce. The
@@ -450,6 +454,7 @@ def _far_cell(sub: list) -> dict:
 
 
 @_read_model
+@ttl_cache(60)
 def far_bucket_arithmetic(db: Session, engine: str | None = None) -> dict:
     """Audit item 5/7 — the exact resolved-filled calculation behind every
     >3 ATR figure, per split, with the contamination status OF THAT
@@ -474,6 +479,7 @@ def far_bucket_arithmetic(db: Session, engine: str | None = None) -> dict:
 
 
 @_read_model
+@ttl_cache(60)
 def far_bucket_cuts(db: Session) -> dict:
     """Audit item 6 — does the >3 ATR result survive by ENGINE and by
     SYMBOL? Each cell carries its own n, verdict and contamination count;
@@ -503,6 +509,7 @@ NEWS_STATES = ("low", "medium", "high", "UNKNOWN")
 
 
 @_read_model
+@ttl_cache(60)
 def news_cut(db: Session) -> dict:
     """v4.57 — news-state at birth as a cut on the distance/expectancy
     table, exactly like the with-trend split. Answers "should news-time
@@ -535,6 +542,7 @@ def news_cut(db: Session) -> dict:
 
 
 @_read_model
+@ttl_cache(60)
 def mfe_mae_report(db: Session, engine: str | None = None) -> dict:
     """v4.66 — the MEASUREMENT SEED for adaptive trade management
     (Shyam's §11: 'do not assume management works — measure it').
@@ -604,6 +612,7 @@ BIRTH_BUCKETS = (("LIVE", 0, 90),            # within ~6 x 15m bars
 
 
 @_read_model
+@ttl_cache(60)
 def birth_provenance(db: Session, engine: str | None = None) -> dict:
     """v4.69 — WAS THIS ROW BORN LIVE, OR REPLAYED LATER?
 

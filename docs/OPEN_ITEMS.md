@@ -569,6 +569,33 @@ leg is invented for a scenario price never visited. Also: after Friday
 RE-GATE / KEEP ENABLED review — platform mirror population beside v7's
 own journal, two populations as always.
 
+**THE ONE-TIME BOT-SIDE LIST (compiled 2026-08-28 at Shyam's request —
+"give me full list so one time update").** Everything the platform is
+waiting on from the bot box, oldest first; delete lines as they land:
+1. **Bias push coverage** — SILVER + US100 silent 7d+ (BOT-BIAS-1;
+   Shyam's own step: the TradingView alert-log check, active ≠ firing).
+2. **Bridge rejects US100 live candles** — 400 BAD REQUEST
+   (BOT-BRIDGE-1; symbol allow-list or USTEC alias).
+3. **Earnings events** — calendar posts flow (GDP/PCE seen) but no
+   MAJOR_EARNINGS rows yet (Nvidia → US100 playbook idle).
+4. **US10Y direction conflict** — the brain's bias push says BEARISH
+   while Pine's AssetPulse shows bullish (Shyam, 2026-08-28 21:34 UTC).
+   Two sensors disagreeing is a SOURCE question, not a display bug:
+   the platform shows the brain's push with its timestamp. Reconcile
+   at the source and say which is authoritative.
+5. **Executor hash** — the registry-based Get-FileHash command is still
+   with Shyam; /downloads keeps 404ing honestly until a verified copy
+   lands.
+6. **v4.82 perf order — DONE platform-side, measure after deploy:**
+   read models cached 60s, 4 uvicorn workers, sweeper off the event
+   loop behind a flock, market clock frozen exactly while closed.
+   Their ask ("measure a slow endpoint before and after") = run
+   `python -m scripts.page_timing GOLD SILVER ETH` after the deploy and
+   compare against the 2026-08-26 numbers in chat.
+7. **Friday agenda confirmed:** GOLD verdict (⚖️ /v7 card + their
+   journal), gate counterfactuals, Phase 1 formal close (their
+   coverage: 14,941 resolved vs target 200).
+
 **BOT-BRIDGE-1 — the live bridge rejects US100 (opened 2026-08-26).**
 `http://…:5001/candles?symbol=US100&tf=15&n=180&live=1` returns
 400 BAD REQUEST; every other symbol serves. The platform behaves as
