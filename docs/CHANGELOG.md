@@ -1,5 +1,48 @@
 # Changelog
 
+## 4.87 — the runner is classified, never parked (management addition)
+
+Shyam's addition, taken verbatim as the contract: TREND MOVE must NOT
+mean "hold indefinitely", and DISTANCE ALONE IS NEVER AN EXIT SIGNAL.
+
+- **The runner state machine.** A PROVEN runner (TP1 traded + ≥2R seen)
+  is no longer parked at the static TP1 state; every closed 15m bar
+  reclassifies it:
+  - 🟢 **TREND_CONTINUING** → action TRAIL_STRUCTURE — *"Structure
+    remains intact; runner protected behind structure."* Fresh
+    favorable extremes, 6-bar trail rides as the shadow candidate.
+  - 🟡 **TREND_WEAKENING** → PROTECT_TIGHT — *"Momentum/structure
+    weakening; protection tightened."* No new favorable extreme in the
+    last 3 closed bars; the shadow candidate switches to the tighter
+    3-bar trail.
+  - 🔴 **TREND_REVERSAL** → EXIT_RUNNER — *"Continuation invalidated;
+    runner exit condition confirmed."* The newest CLOSED bar closed
+    beyond the prior 6-bar structure against the trade.
+  - Extreme extension WITHOUT reversal: by contract, nothing keys on
+    distance — the CONTINUING card says so out loud.
+- **Every transition journals** through the existing emit() pipeline
+  with WHAT (state/action) / WHY (fixed explanation + the bar and level
+  that decided) / RULE / OLD STATE / NEW STATE / TIME — the
+  changed-record already carries all six.
+- **Vocabulary stays law:** TRAIL_STRUCTURE, PROTECT_TIGHT, EXIT_RUNNER
+  joined MGMT_ACTIONS and the three states joined POSITION_STATES —
+  the envelope guard caught the first draft's improvised strings and
+  refused to build them, which is that guard doing its job.
+- Iron rails restated because the contract restates them: closed bars
+  only, SL never widens, no future information, SHADOW first, no broker
+  action ever from this desk.
+
+On the BTC prophecy ("83K → 72K → 64K → 54K"): the honest HALF of that
+post is already this system's language — a conditional (IF the monthly
+close is below 83K THEN bearish structure holds) plus a level ladder.
+The dishonest half is the confident four-step path with no n, no
+invalidation, and no cost for being wrong. Our version of the same view
+is the SELL scenario card: condition, levels, invalidation, and WAIT
+until confirmed — the bot "understands" it exactly to the extent it can
+be stated as falsifiable conditions, and no further, on purpose.
+
+572 tests.
+
 ## 4.86 — the trend day gets a name, and the runner gets a rule
 
 Shyam's PCE lesson, verbatim: "sell start 5618 then tell first tp 5550

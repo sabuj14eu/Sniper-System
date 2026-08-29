@@ -283,9 +283,18 @@ def test_tp1_latches_and_the_journal_stops_flapping(client):
     finally:
         db.close()
     # price is back at 100 — pre-v4.67 this returned ENTRY/IN_PROFIT and
-    # would flip back to TP1 on the next cross. Now it stays TP1.
-    assert msg["state"] == "TP1" and msg["action"] == "TP1"
-    assert "LATCHED" in " ".join(msg["why"])
+    # would flip back to TP1 on the next cross. The LATCH claim is that
+    # the state can never regress to a pre-TP1 state; since v4.87 a
+    # proven runner (TP1 + >=2R) classifies onward into the TREND_*
+    # family, which is still post-TP1 — the latch holds either way.
+    assert msg["state"] in ("TP1", "TREND_CONTINUING", "TREND_WEAKENING",
+                            "TREND_REVERSAL")
+    assert msg["state"] not in ("ENTRY", "IN_PROFIT")
+    # the LATCHED wording belongs to the static TP1 card; a runner's why
+    # carries the fixed runner explanation instead — either proves the
+    # latch held (nothing regressed to a pre-TP1 state).
+    joined = " ".join(msg["why"])
+    assert "LATCHED" in joined or msg["state"].startswith("TREND_")
     assert msg["levels"].get("price") is not None     # delta is computable
 
 

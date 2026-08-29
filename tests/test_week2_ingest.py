@@ -217,3 +217,54 @@ def test_v486_trail_rule_fires_only_on_a_proven_runner_and_never_widens():
         db.query(Candle).filter_by(symbol=SYM).delete()
         db.commit()
         db.close()
+
+
+def test_v487_runner_classifier_walks_its_three_states():
+    """The management addition, walked bar by bar for a SELL runner:
+    fresh lows = CONTINUING; stalling = WEAKENING; a closed bar back
+    above the prior swing = REVERSAL. Distance from entry appears in
+    none of the conditions — by contract."""
+    from datetime import timedelta
+
+    from app.models.trading import Candle, Trade
+    from app.services.mgmt import RUNNER_EXPLAIN, _runner_state
+
+    db = SessionLocal()
+    SYM = "RNRX"
+    now = utcnow()
+    ev = {"TP1_REACHED": now, "max_r": 3.0}
+    trade = Trade(user_id=1, symbol=SYM, direction="SELL", status="open",
+                  entry_price=100.0, open_time=now - timedelta(hours=6))
+
+    def _bars(closes):
+        db.query(Candle).filter_by(symbol=SYM).delete()
+        t0 = now - timedelta(minutes=15 * (len(closes) + 1))
+        for i, c in enumerate(closes):
+            db.add(Candle(symbol=SYM, tf="15m",
+                          ts=t0 + timedelta(minutes=15 * i),
+                          open=c + 0.2, high=c + 0.5, low=c - 0.3, close=c))
+        db.commit()
+
+    try:
+        # ten falling closes: fresh lows -> CONTINUING
+        _bars([100 - i for i in range(10)])
+        r = _runner_state(db, trade, "SELL", ev, now)
+        assert r["state"] == "TREND_CONTINUING"
+        # falls then flat: no new low in last 3 -> WEAKENING
+        _bars([100, 98, 96, 94, 92, 90, 89, 89.2, 89.1, 89.3])
+        r = _runner_state(db, trade, "SELL", ev, now)
+        assert r["state"] == "TREND_WEAKENING"
+        # newest bar CLOSES above the prior 6-bar high -> REVERSAL
+        _bars([100, 98, 96, 94, 92, 90, 89, 88.5, 88.8, 95.0])
+        r = _runner_state(db, trade, "SELL", ev, now)
+        assert r["state"] == "TREND_REVERSAL"
+        # not a runner -> classifier stays silent
+        assert _runner_state(db, trade, "SELL",
+                             {"TP1_REACHED": None, "max_r": 5.0}, now) is None
+        # the fixed explanations exist for all three states
+        assert set(RUNNER_EXPLAIN) == {"TREND_CONTINUING", "TREND_WEAKENING",
+                                       "TREND_REVERSAL"}
+    finally:
+        db.query(Candle).filter_by(symbol=SYM).delete()
+        db.commit()
+        db.close()

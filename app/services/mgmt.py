@@ -67,12 +67,17 @@ EVIDENCE = "UNVALIDATED"          # every rule, until Phase 2 says otherwise
 # The management vocabulary. WAIT/BUY/SELL/REJECT are the ENTRY engine's
 # words (v7's) and must never appear here — asserted by test.
 MGMT_ACTIONS = ("HOLD", "PROTECT", "MOVE_SL", "TP1", "TRAIL",
-                "EXIT_WARNING", "EXIT")
+                "EXIT_WARNING", "EXIT",
+                # v4.87 runner vocabulary — fixed, like everything else:
+                # TRAIL_STRUCTURE (continuing), PROTECT_TIGHT (weakening),
+                # EXIT_RUNNER (structure reversal confirmed)
+                "TRAIL_STRUCTURE", "PROTECT_TIGHT", "EXIT_RUNNER")
 ENTRY_VERDICTS = ("WAIT", "BUY", "SELL", "REJECT")
 
 # Position lifecycle states (spec) + NO_STOP for the no-invalidation case.
 POSITION_STATES = ("ENTRY", "IN_PROFIT", "BREAKEVEN", "TP1", "TRAIL", "TP2",
-                   "CLOSED", "WARNING", "BREAKOUT_FAILURE", "EXIT", "NO_STOP")
+                   "CLOSED", "WARNING", "BREAKOUT_FAILURE", "EXIT", "NO_STOP",
+                   "TREND_CONTINUING", "TREND_WEAKENING", "TREND_REVERSAL")
 
 NY_STATES = ("WAIT", "WATCH", "BREAKOUT_DEVELOPING", "BREAKOUT_CONFIRMED",
              "FAILED_BREAKOUT", "RETEST", "CONTINUATION", "REVERSAL",
@@ -263,7 +268,8 @@ def shadow_sl_candidate(direction: str, entry: float, sl: float | None,
 
 def shadow_trail_candidate(db: Session, trade: Trade, direction: str,
                            entry: float, sl: float | None, ev: dict,
-                           now: datetime | None = None) -> dict | None:
+                           now: datetime | None = None,
+                           bars_n: int = 6) -> dict | None:
     """v4.86 — the RUNNER rule, SHADOW ONLY: Shyam's PCE day (SELL 5618,
     first TP 5550, the real move ran to 4445) is the case where a fixed
     first target throws away a trend day. Rule TRAIL_STRUCTURE_AFTER_TP1:
@@ -282,7 +288,7 @@ def shadow_trail_candidate(db: Session, trade: Trade, direction: str,
     if (ev.get("max_r") or 0) < 2.0:
         return None
     buy = direction == "BUY"
-    rows = _closed_15m(db, trade.symbol, n=6, now=now)
+    rows = _closed_15m(db, trade.symbol, n=bars_n, now=now)
     if len(rows) < 3:
         return None
     candidate = min(c.low for c in rows) if buy else max(c.high for c in rows)
@@ -297,6 +303,56 @@ def shadow_trail_candidate(db: Session, trade: Trade, direction: str,
             "why": "TP1 has traded and the position has seen 2R+ — a "
                    "runner; the structural trail is the measured "
                    "alternative to exiting at the first level"}
+
+
+
+# v4.87 — RUNNER CLASSIFICATION (Shyam's management addition, verbatim
+# contract): TREND MOVE must NOT mean "hold indefinitely", and distance
+# alone is NEVER an exit signal. Closed 15m bars only; fixed
+# explanations; every transition journaled by emit() with WHAT/WHY/
+# RULE/OLD STATE/NEW STATE/TIME (the existing changed-record). SHADOW
+# discipline unchanged: suggestions and journal rows, never orders.
+RUNNER_EXPLAIN = {
+    "TREND_CONTINUING": "Structure remains intact; runner protected "
+                        "behind structure.",
+    "TREND_WEAKENING": "Momentum/structure weakening; protection "
+                       "tightened.",
+    "TREND_REVERSAL": "Continuation invalidated; runner exit condition "
+                      "confirmed.",
+}
+
+
+def _runner_state(db: Session, trade: Trade, direction: str,
+                  ev: dict, now: datetime | None = None) -> dict | None:
+    """Classify a PROVEN runner (TP1 traded + >=2R seen) from closed
+    bars: the newest closed bar against the prior swing decides.
+    - TREND_REVERSAL: the newest closed bar CLOSES beyond the prior
+      6-bar opposite extreme (structure break against the trade);
+    - TREND_WEAKENING: no new favorable extreme in the last 3 closed
+      bars versus the prior window (the run has stalled);
+    - TREND_CONTINUING: otherwise.
+    Distance from entry appears NOWHERE here — by contract."""
+    if not ev.get("TP1_REACHED") or (ev.get("max_r") or 0) < 2.0:
+        return None
+    rows = _closed_15m(db, trade.symbol, n=10, now=now)
+    if len(rows) < 7:
+        return None
+    buy = direction == "BUY"
+    newest, prior = rows[-1], rows[-7:-1]
+    swing = min(c.low for c in prior) if buy else max(c.high for c in prior)
+    if (newest.close < swing) if buy else (newest.close > swing):
+        return {"state": "TREND_REVERSAL", "swing": swing,
+                "bar_ts": aware(newest.ts)}
+    recent3 = rows[-3:]
+    older = rows[-10:-3]
+    new_extreme = ((max(c.high for c in recent3) > max(c.high for c in older))
+                   if buy else
+                   (min(c.low for c in recent3) < min(c.low for c in older)))
+    if not new_extreme:
+        return {"state": "TREND_WEAKENING", "swing": swing,
+                "bar_ts": aware(newest.ts)}
+    return {"state": "TREND_CONTINUING", "swing": swing,
+            "bar_ts": aware(newest.ts)}
 
 
 def _price_now(db: Session, symbol: str) -> tuple[float | None, datetime | None, float | None]:
@@ -494,6 +550,34 @@ def assess_position(db: Session, trade: Trade, now: datetime | None = None) -> d
                     f"to the stop ({dp})",
                     "the hard invalidation is close; deciding before it "
                     "trades is the whole point of watching"], nxt)
+    # -- rule mgmt-v1.RUNNER (v4.87): a PROVEN runner is classified, not
+    # parked at "TP1" forever. Closed bars decide; distance never does.
+    runner = _runner_state(db, trade, direction, ev, now)
+    if runner is not None:
+        rs = runner["state"]
+        px_sw = runner["swing"]
+        if rs == "TREND_REVERSAL":
+            return env(rs, "EXIT_RUNNER",
+                       [RUNNER_EXPLAIN[rs],
+                        f"the {runner['bar_ts']:%H:%M} UTC closed bar closed "
+                        f"beyond the prior structure at {px_sw}",
+                        "distance alone is never an exit signal — structure "
+                        "ending the trend is; it just did"], nxt)
+        if rs == "TREND_WEAKENING":
+            shadow = (shadow_trail_candidate(db, trade, direction, entry, sl,
+                                             ev, now, bars_n=3) or shadow)
+            return env(rs, "PROTECT_TIGHT",
+                       [RUNNER_EXPLAIN[rs],
+                        f"no new favorable extreme in the last 3 closed bars; "
+                        f"prior structure at {px_sw}",
+                        "the tighter 3-bar trail is the shadow candidate — "
+                        "SHADOW ONLY, journaled, never sent"], nxt)
+        return env(rs, "TRAIL_STRUCTURE",
+                   [RUNNER_EXPLAIN[rs],
+                    f"prior structure at {px_sw}; the 6-bar trail rides "
+                    f"behind it as the shadow candidate",
+                    "distance from entry is not an exit signal — only a "
+                    "structure break ends a runner"], nxt)
     # -- rule mgmt-v1.TP1: first level traded ----------------------------
     tp1_at = ev["TP1_REACHED"]
     if tp1_at is not None:

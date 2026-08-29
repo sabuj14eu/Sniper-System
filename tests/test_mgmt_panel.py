@@ -169,13 +169,26 @@ def test_the_management_rules_fire_on_their_conditions(client):
     msg = assess_position(db, t, now=now)
     assert msg["action"] == "EXIT_WARNING" and msg["state"] == "WARNING"
 
-    # BUY from 98 with SL 97, TP1 99.5: price 100 has traded TP1.
-    t.sl = 97.0
+    # BUY from 98 with SL 96 (risk 2), TP1 99.5: TP1 traded, max_r=1.0 —
+    # NOT a proven runner, the static TP1 state still renders.
+    t.sl = 96.0
     t.entry_price = 98.0
     t.tp = 99.5
     db.commit()
     msg = assess_position(db, t, now=now)
     assert msg["action"] == "TP1" and msg["state"] == "TP1"
+
+    # v4.87 — with SL 97 (risk 1) the same path IS a proven runner
+    # (TP1 + >=2R): the runner classifier takes over from the static TP1
+    # parking state, per the management addition.
+    t.sl = 97.0
+    db.commit()
+    msg = assess_position(db, t, now=now)
+    assert msg["state"] in ("TREND_CONTINUING", "TREND_WEAKENING",
+                            "TREND_REVERSAL")
+    assert msg["action"] in ("TRAIL_STRUCTURE", "PROTECT_TIGHT",
+                             "EXIT_RUNNER")
+    assert msg["why"]
 
     # BUY from 99 with SL 98.5, no TP: r = 2.0 -> PROTECT (stop at risk).
     t.entry_price, t.sl, t.tp = 99.0, 98.5, None
