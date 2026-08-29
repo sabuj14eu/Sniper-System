@@ -141,6 +141,39 @@ def event_phase(db: Session, symbol: str, now=None) -> dict:
     pre = [c for c in _closed_15m(db, symbol, since=et - timedelta(hours=8))
            if aware(c.ts) + timedelta(minutes=15) <= et]
     post = [c for c in _closed_15m(db, symbol, since=et)]
+    # v4.86 — Shyam's PCE lesson (SELL 5618, first TP 5550, real move
+    # 4445): an event move's SIZE changes what the playbook honestly
+    # promises. Measured in ATR beyond the reference range, tiered with
+    # a FIXED vocabulary; the teach-line states the mechanic, never a
+    # probability.
+    if pre and post:
+        rng = [abs(c.high - c.low) for c in (pre + post)[-14:]]
+        _atr = sum(rng) / len(rng) if rng else None
+        ref_hi = max(c.high for c in pre[-2:])
+        ref_lo = min(c.low for c in pre[-2:])
+        up_ex = max((c.high - ref_hi) for c in post)
+        dn_ex = max((ref_lo - c.low) for c in post)
+        beyond = max(up_ex, dn_ex, 0.0)
+        if _atr and _atr > 0:
+            x = beyond / _atr
+            tier = ("CONTAINED" if x < 2 else
+                    "EXPANSION" if x < 4 else "TREND MOVE")
+            teach = {
+                "CONTAINED": "the move is inside normal range — the "
+                             "break→retest→go ladder applies as usual",
+                "EXPANSION": "price is running beyond the normal ladder — "
+                             "a retest may be shallow or late; chasing "
+                             "mid-run is the documented loss driver",
+                "TREND MOVE": "this size of move breaks the normal TP "
+                              "ladder: first-level targets are far behind "
+                              "price and retests may never come. Entries "
+                              "only exist at structure price RETURNS to; "
+                              "exits on a runner are a management question "
+                              "(see the shadow trail rule), never a feeling",
+            }[tier]
+            base["move"] = {"atr_beyond": round(x, 1), "tier": tier,
+                            "direction": "UP" if up_ex >= dn_ex else "DOWN",
+                            "teach": teach}
     if not pre:
         return {**base, "phase": "EVENT",
                 "detail": f"{ev.title} fired — no pre-event closed 15m bar "

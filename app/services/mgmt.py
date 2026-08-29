@@ -260,6 +260,45 @@ def shadow_sl_candidate(direction: str, entry: float, sl: float | None,
                    "still sits on the losing side of entry"}
 
 
+
+def shadow_trail_candidate(db: Session, trade: Trade, direction: str,
+                           entry: float, sl: float | None, ev: dict,
+                           now: datetime | None = None) -> dict | None:
+    """v4.86 — the RUNNER rule, SHADOW ONLY: Shyam's PCE day (SELL 5618,
+    first TP 5550, the real move ran to 4445) is the case where a fixed
+    first target throws away a trend day. Rule TRAIL_STRUCTURE_AFTER_TP1:
+    once TP1 HAS TRADED and the position has seen >=2R, the candidate
+    stop is the opposite extreme of the last 6 CLOSED 15m bars — a
+    structural trail, recomputed from closed bars only.
+
+    Same iron rails as every shadow rule: judged, journaled, NEVER sent
+    to a broker; a candidate that would widen risk is refused before it
+    is printed. Whether trailing beats the fixed ladder is exactly what
+    the journal exists to measure — this rule proposes, evidence
+    decides.
+    """
+    if sl is None or not ev.get("TP1_REACHED"):
+        return None
+    if (ev.get("max_r") or 0) < 2.0:
+        return None
+    buy = direction == "BUY"
+    rows = _closed_15m(db, trade.symbol, n=6, now=now)
+    if len(rows) < 3:
+        return None
+    candidate = min(c.low for c in rows) if buy else max(c.high for c in rows)
+    # HARD SAFETY (never-widen): BUY new_SL >= old_SL, SELL new_SL <= old_SL.
+    if (candidate <= sl) if buy else (candidate >= sl):
+        return None
+    return {"rule": "TRAIL_STRUCTURE_AFTER_TP1", "old_sl": sl,
+            "candidate_sl": candidate, "direction": direction,
+            "basis": f"opposite extreme of the last {len(rows)} closed 15m bars",
+            "max_r_seen": round(ev["max_r"], 2) if ev.get("max_r") is not None else None,
+            "status": "SHADOW ONLY — NOT SENT TO BROKER",
+            "why": "TP1 has traded and the position has seen 2R+ — a "
+                   "runner; the structural trail is the measured "
+                   "alternative to exiting at the first level"}
+
+
 def _price_now(db: Session, symbol: str) -> tuple[float | None, datetime | None, float | None]:
     """Close of the last CLOSED 15m bar, its time, and the 15m ATR.
     Judgements come from closed bars only; the live forming bar belongs to
@@ -441,7 +480,11 @@ def assess_position(db: Session, trade: Trade, now: datetime | None = None) -> d
     ev = position_events(db, trade, direction, entry, sl, tp1, tp2, now, price)
     nxt = _next_level(db, trade.symbol, direction, price, levels,
                       achieved=ev["achieved"])
-    shadow = shadow_sl_candidate(direction, entry, sl, ev)
+    # v4.86 — two shadow rules, staged: the structural TRAIL once a
+    # runner is proven (TP1 + 2R), else BREAKEVEN_AFTER_1R. Both refuse
+    # to widen; both are journal candidates, never orders.
+    shadow = (shadow_trail_candidate(db, trade, direction, entry, sl, ev, now)
+              or shadow_sl_candidate(direction, entry, sl, ev))
     dp = f"{price_at:%H:%M} UTC closed bar" if price_at else "closed bar"
 
     # -- rule mgmt-v1.EXIT_WARNING: most of the way to the stop ----------

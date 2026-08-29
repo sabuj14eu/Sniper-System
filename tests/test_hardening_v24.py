@@ -405,7 +405,10 @@ def test_bias_as_of_drives_staleness(client):
     stale_b = db.query(MarketBias).filter_by(symbol="ASOFX").first()
     fresh_b = db.query(MarketBias).filter_by(symbol="ASOFY").first()
     valid, stale_h = bias_freshness(stale_b, "ASOFX")
-    assert valid is None and stale_h and stale_h > 100    # 5d old = INVALID
+    # v4.86: the market clock freezes over the weekend (v4.82), so a
+    # wall-clock "5 days" reads fewer market-hours on Sat/Sun (as low as
+    # ~72h late Sunday). INVALID + multi-day is the law under test.
+    assert valid is None and stale_h and stale_h > 48     # 5d old = INVALID
     valid, stale_h = bias_freshness(fresh_b, "ASOFY")
     assert valid is not None and stale_h is None          # post-time fallback
     db.delete(stale_b)

@@ -137,3 +137,83 @@ def test_v485_full_week2_record_renders_verbatim(client):
     finally:
         _clean(db)
         db.close()
+
+
+def test_v486_event_move_tiers_and_teach_lines(client):
+    """The PCE lesson: SELL 5618, TP1 5550, real move 4445 — the map
+    must SAY what size of day it is, in fixed vocabulary."""
+    from datetime import timedelta
+
+    from app.models.trading import Candle, EconomicEvent
+    from app.services.market_map import event_phase
+    from tests.test_macro_freshness import _clean_events
+
+    db = SessionLocal()
+    now = utcnow().replace(second=0, microsecond=0)
+    et = now - timedelta(hours=2)
+    SYM = "EVMV"
+    try:
+        with _clean_events(db):
+            db.add(EconomicEvent(title="CPI", impact="high", currency="USD",
+                                 affected_symbols=[SYM], event_time=et))
+            for i in range(4, 0, -1):
+                db.add(Candle(symbol=SYM, tf="15m",
+                              ts=et - timedelta(minutes=15 * i),
+                              open=100, high=101, low=99, close=100))
+            # post-event: a huge one-way run (~10 ATR down)
+            px = 99.0
+            for i in range(4):
+                db.add(Candle(symbol=SYM, tf="15m",
+                              ts=et + timedelta(minutes=15 * i),
+                              open=px, high=px + 0.3, low=px - 5, close=px - 4.8))
+                px -= 4.8
+            db.commit()
+            ph = event_phase(db, SYM, now=now)
+            mv = ph.get("move")
+            assert mv and mv["tier"] == "TREND MOVE" and mv["direction"] == "DOWN"
+            assert "breaks the normal TP ladder" in mv["teach"]
+    finally:
+        db.query(Candle).filter_by(symbol=SYM).delete()
+        db.commit()
+        db.close()
+
+
+def test_v486_trail_rule_fires_only_on_a_proven_runner_and_never_widens():
+    from datetime import timedelta
+
+    from app.models.trading import Candle, Trade
+    from app.services.mgmt import shadow_trail_candidate
+
+    db = SessionLocal()
+    SYM = "TRLX"
+    now = utcnow()
+    try:
+        for i in range(8, 0, -1):
+            db.add(Candle(symbol=SYM, tf="15m",
+                          ts=now - timedelta(minutes=15 * (i + 1)),
+                          open=95 - i, high=95.5 - i, low=94.5 - i,
+                          close=95 - i))
+        db.commit()
+        trade = Trade(user_id=1, symbol=SYM, direction="SELL", status="open",
+                      entry_price=100.0, open_time=now - timedelta(hours=4))
+        ev = {"TP1_REACHED": now, "max_r": 3.1}
+        sh = shadow_trail_candidate(db, trade, "SELL", 100.0, 102.0, ev, now)
+        assert sh and sh["rule"] == "TRAIL_STRUCTURE_AFTER_TP1"
+        # SELL trail = highest high of the last closed bars, tighter than 102
+        assert sh["candidate_sl"] < 102.0
+        assert "SHADOW ONLY" in sh["status"]
+        # not a runner (max_r < 2) -> no candidate
+        assert shadow_trail_candidate(db, trade, "SELL", 100.0, 102.0,
+                                      {"TP1_REACHED": now, "max_r": 1.5},
+                                      now) is None
+        # TP1 never traded -> no candidate, whatever the excursion
+        assert shadow_trail_candidate(db, trade, "SELL", 100.0, 102.0,
+                                      {"TP1_REACHED": None, "max_r": 5.0},
+                                      now) is None
+        # never-widen: candidate above current SL for a SELL is refused
+        sh = shadow_trail_candidate(db, trade, "SELL", 100.0, 80.0, ev, now)
+        assert sh is None
+    finally:
+        db.query(Candle).filter_by(symbol=SYM).delete()
+        db.commit()
+        db.close()

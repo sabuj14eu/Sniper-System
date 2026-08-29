@@ -1,5 +1,41 @@
 # Changelog
 
+## 4.86 — the trend day gets a name, and the runner gets a rule
+
+Shyam's PCE lesson, verbatim: "sell start 5618 then tell first tp 5550
+then last show tp 4445 and it was real" — an event trend day breaks the
+normal TP ladder, and he could not tell when to exit (the runner
+question) or when to enter (the retest that never came). Two answers,
+both deterministic:
+
+- **Event move magnitude on the market map.** During an event regime
+  the move beyond the reference range is measured in ATR and tiered
+  with a FIXED vocabulary: CONTAINED (<2 ATR — the break→retest→go
+  ladder applies), EXPANSION (2–4 — retests may be shallow or late;
+  chasing mid-run is the documented loss driver), TREND MOVE (≥4 —
+  "this size of move breaks the normal TP ladder: first-level targets
+  are far behind price and retests may never come; entries only exist
+  at structure price RETURNS to"). A teach-line states the mechanic,
+  never a probability. Rendered in the event column with the tier
+  coloured by size.
+- **TRAIL_STRUCTURE_AFTER_TP1 — the runner's shadow rule.** Once TP1
+  HAS TRADED and the position has seen ≥2R, the candidate stop is the
+  opposite extreme of the last 6 closed 15m bars — a structural trail,
+  recomputed from closed bars. Same iron rails as BREAKEVEN_AFTER_1R:
+  SHADOW ONLY, journaled, never sent to a broker, and a candidate that
+  would widen risk is refused before it is printed. Staged with the
+  breakeven rule (trail wins once the runner is proven). Whether
+  trailing beats exiting at the first level is exactly what the journal
+  now accumulates evidence to decide — the rule proposes, evidence
+  decides, per the management ceremony.
+
+His ask "bot understand keyword also with news" is the bot side's
+news_semantic.py (already fetched in his paste) feeding their scenario
+engine; the platform's event playbook is already keyword-routed
+(PLAYBOOKS match tables) and displays whatever they post.
+
+571 tests.
+
 ## 4.85 — the scenario card learns the bot's full vocabulary
 
 The bot session's scenario poster went live and their first dry-run

@@ -387,6 +387,14 @@
       {% else %}<div class="text-slate-500">no high-impact event in window</div>
       <div class="text-[9px] text-slate-600">calendar via /webhooks/brain/news — empty stays UNKNOWN, never low risk</div>{% endif %}
       <div class="text-[10px] text-slate-500 mt-1">{{ mev.get('detail') }}</div>
+      {% set mv2 = mev.get('move') %}
+      {% if mv2 %}
+      <div class="mt-1 text-[11px]">
+        <span class="font-semibold {{ 'text-rose-300' if mv2.tier == 'TREND MOVE' else 'text-amber-300' if mv2.tier == 'EXPANSION' else 'text-slate-400' }}">{{ mv2.tier }}</span>
+        <span class="text-slate-400">— {{ mv2.atr_beyond }} ATR beyond the range, {{ mv2.direction }}</span>
+      </div>
+      <div class="text-[10px] text-slate-500 italic">💬 {{ mv2.teach }}</div>
+      {% endif %}
     </div>
     <div>
       <div class="text-[10px] uppercase tracking-wider text-slate-500 mb-1">cross-asset pressure</div>
