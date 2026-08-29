@@ -1,5 +1,33 @@
 # Changelog
 
+## 4.84 — Week-2 collection lands (scorecard + live scenario)
+
+The bot session ships Week-2 autonomy collection; the platform's half:
+
+- **📋 Daily scorecard on /readiness.** AUTONOMY_SCORECARD_<date>.md doc
+  artifacts render VERBATIM below the weekly report — by their explicit
+  instruction the platform colours nothing and counts nothing (the
+  report flags its own PINE-DEPENDENT line). Only feed freshness is
+  added: daily + one grace day, then ⛔ OVERDUE loudly.
+- **🎬 Live scenario ingest + card.** The endpoint they asked for:
+  `POST /webhooks/brain/scenario` (X-Brain-Secret, one item or a list):
+  `{"symbol", "state" (their words/emoji verbatim), "as_of" (UTC ISO of
+  the STATE CHANGE — required; a state without its own clock cannot
+  pass the Freshness Law), "detail"?, "scenario_id"?}` — stored
+  append-only (kind:"scenario"), symbol canonicalized, unknown keys
+  pass through. The /chart card renders the state's OWN words, ages it
+  on the MARKET clock (a weekend does not age a state — nothing can
+  change), and past 45 market-minutes shows it as "the LAST known
+  state, not the current one". The box is never scraped.
+- **§9/§10 accepted as PLAT-CF-1** (recorded in OPEN_ITEMS): the
+  missed-opportunity + gate-counterfactual classifier over WAIT lane
+  records (each carries level, distance, bar_ts for replay) is the
+  truth layer's next build — the same fixed resolve rules the filled
+  population uses, applied to the refused population, so "how many
+  blocked setups would have worked" becomes a table, not a feeling.
+
+568 tests.
+
 ## 4.83 — 🛫 the Readiness page (the weekly report gets a home)
 
 Shyam, on the bot session's AUTONOMY_READINESS verdict (🟡 SHADOW ONLY,

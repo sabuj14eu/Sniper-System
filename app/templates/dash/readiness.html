@@ -47,6 +47,28 @@
 </div>
 {% endif %}
 {% endif %}
+{# ══ 📋 DAILY SCORECARD (Week-2) — verbatim by explicit instruction:
+   the platform colours nothing and counts nothing here; the report
+   flags its own PINE-DEPENDENT line. Only feed freshness is added. ══ #}
+<div class="bg-slate-900 border border-slate-800 rounded-xl p-4 mt-4">
+  <div class="flex flex-wrap items-center gap-2 mb-2">
+    <h3 class="font-semibold text-white">📋 Daily autonomy scorecard</h3>
+    <span class="text-[10px] text-slate-500">rendered verbatim — uncounted, uncoloured; the report flags itself</span>
+  </div>
+  {% if not sc.present %}
+  <div class="text-sm text-slate-500">{{ sc.note }}</div>
+  {% else %}
+  {% if sc.overdue %}
+  <div class="bg-rose-500/10 border border-rose-500/50 rounded-lg px-3 py-2 mb-2 text-rose-300 text-sm font-semibold">⛔ {{ sc.overdue_note }}</div>
+  {% endif %}
+  <div class="text-[10px] text-slate-500 mb-2">{{ sc.current.title }} · pushed {{ sc.current.at.strftime('%Y-%m-%d %H:%M') }} UTC ({{ sc.age_d }}d ago)</div>
+  <pre class="text-[12px] text-slate-300 whitespace-pre-wrap bg-slate-950/60 rounded-lg p-4 overflow-x-auto max-h-[50vh] overflow-y-auto">{{ sc.current.text }}</pre>
+  {% if sc.history %}
+  <div class="text-[10px] text-slate-600 mt-2">previous: {% for h in sc.history %}{{ h.at.strftime('%d %b') }}{{ ' · ' if not loop.last }}{% endfor %}</div>
+  {% endif %}
+  {% endif %}
+</div>
+
 <div class="text-[11px] text-slate-600 mt-3">weekly cadence: a report older than 8 days renders OVERDUE loudly.
   The path to 🟢 belongs to the report; the ARM decision belongs to Shyam. rule <span class="font-mono">{{ r.rule }}</span></div>
 {% endblock %}

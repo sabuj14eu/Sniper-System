@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import hmac
 import logging
+from datetime import datetime
 
 from fastapi import APIRouter, Depends, Header, HTTPException, Request
 from sqlalchemy.orm import Session
@@ -743,6 +744,59 @@ async def brain_news(request: Request, db: Session = Depends(get_db),
         stored += 1
     db.commit()
     return {"ok": True, "stored": stored}
+
+
+@router.post("/brain/scenario")
+async def brain_scenario(request: Request, db: Session = Depends(get_db),
+                         x_brain_secret: str | None = Header(None)):
+    """v4.84 — LIVE SCENARIO STATE ingest (Week-2 autonomy collection).
+
+    The bot box's auto_live engine logs per-symbol scenario states
+    (⚪/🟡/🟢/🔴/⛔) to its own journal and POSTs each STATE CHANGE here
+    — the platform never scrapes the box. One item or a list:
+
+        {"symbol": "SILVER", "state": "🟢 ARMED",
+         "as_of": "<UTC ISO of the STATE CHANGE, never the post time>",
+         "detail": "retest held at 68.90", "scenario_id": "...?"}
+
+    Contract, same laws as every ingest:
+    - symbol canonicalized like everywhere else;
+    - `as_of` REQUIRED — a state without its own clock cannot pass the
+      Freshness Law, and the display refuses to age it off post time;
+    - the item is stored VERBATIM (append-only journal row, kind
+      "scenario"); unknown keys pass through and are never renamed;
+    - the platform renders the state's OWN words and emoji — it colours
+      nothing, judges nothing, and no code path here can reach a bot.
+    """
+    _check_secret(x_brain_secret)
+    payload = await request.json()
+    items = payload if isinstance(payload, list) else [payload]
+    stored, rejected = 0, []
+    for item in items:
+        if not isinstance(item, dict):
+            rejected.append({"item": str(item)[:60], "why": "not an object"})
+            continue
+        sym = canonical_symbol(str(item.get("symbol", "")))
+        state = str(item.get("state", "")).strip()
+        as_of_raw = item.get("as_of")
+        missing = [k for k, v in (("symbol", sym), ("state", state),
+                                  ("as_of", as_of_raw)) if not v]
+        if missing:
+            rejected.append({"symbol": sym or "?",
+                             "why": f"missing {', '.join(missing)}"})
+            continue
+        try:
+            as_of = datetime.fromisoformat(str(as_of_raw).replace("Z", "+00:00"))
+        except ValueError:
+            rejected.append({"symbol": sym, "why": f"bad as_of {as_of_raw!r}"})
+            continue
+        db.add(BrainArtifact(kind="scenario", system="v7",
+                             title=f"{sym} {state}"[:255],
+                             payload={**item, "symbol": sym},
+                             generated_at=as_of))
+        stored += 1
+    db.commit()
+    return {"stored": stored, "rejected": rejected}
 
 
 @router.post("/brain/outlook")

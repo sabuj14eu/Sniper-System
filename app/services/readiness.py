@@ -28,8 +28,11 @@ from app.models.trading import BrainArtifact
 from app.models.user import utcnow
 from app.services.market_time import aware
 
-OVERDUE_DAYS = 8   # weekly + one grace day
+OVERDUE_DAYS = 8         # weekly + one grace day
+SCORECARD_OVERDUE_D = 2  # daily + one grace day
+SCENARIO_MAX_AGE_MIN = 45  # a state older than this renders STALE
 _MATCH = re.compile(r"AUTONOMY[_ ]READINESS", re.I)
+_SCORE_MATCH = re.compile(r"AUTONOMY[_ ]SCORECARD", re.I)
 
 _STATUS_WORDS = ("PASS", "DEVELOPING", "NOT RUN", "FAIL", "UNKNOWN")
 
@@ -96,3 +99,71 @@ def board(db: Session) -> dict:
                              f"the weekly ceremony has been missed; an "
                              f"absent report is a fact, not a blank"
                              if age_d > OVERDUE_DAYS else None)}
+
+
+def scorecards(db: Session) -> dict:
+    """Week-2: the DAILY scorecard, rendered VERBATIM below the weekly
+    report. Per the bot session's explicit instruction: colour nothing,
+    count nothing — the report flags its own PINE-DEPENDENT line. The
+    platform adds only feed freshness: daily cadence + one grace day,
+    then OVERDUE said loudly."""
+    rows = (db.query(BrainArtifact).filter(BrainArtifact.kind == "doc")
+            .order_by(BrainArtifact.created_at.desc()).limit(300).all())
+    cards = []
+    for r in rows:
+        p = r.payload or {}
+        name = " ".join(str(p.get(k) or "") for k in ("title", "path", "doc_id"))
+        if not _SCORE_MATCH.search(name):
+            continue
+        cards.append({"row_id": r.id,
+                      "title": str(p.get("title") or p.get("path") or "scorecard")[:160],
+                      "at": aware(r.generated_at or r.created_at),
+                      "text": _text_of(p)})
+    if not cards:
+        return {"present": False,
+                "note": ("no daily scorecard pushed yet — the bot box posts "
+                         "AUTONOMY_SCORECARD_<date>.md as a doc artifact; "
+                         "rendered verbatim here, uncounted and uncoloured")}
+    age_d = (utcnow() - cards[0]["at"]).total_seconds() / 86400
+    return {"present": True, "current": cards[0], "history": cards[1:8],
+            "age_d": round(age_d, 1),
+            "overdue": age_d > SCORECARD_OVERDUE_D,
+            "overdue_note": (f"newest daily scorecard is {age_d:.1f} days old "
+                             f"— the daily push has stopped"
+                             if age_d > SCORECARD_OVERDUE_D else None)}
+
+
+def scenario_state(db: Session, symbol: str) -> dict:
+    """🎬 The bot's LIVE scenario state for one symbol — latest POSTED
+    state change (kind:"scenario"), rendered in ITS OWN words and emoji.
+    The platform colours nothing and judges nothing; it only ages the
+    state on the market clock and refuses to show a stale one as
+    current (Freshness Law)."""
+    from app.services.market_time import market_reference_time
+
+    row = (db.query(BrainArtifact)
+           .filter(BrainArtifact.kind == "scenario")
+           .filter(BrainArtifact.title.like(f"{symbol} %"))
+           .order_by(BrainArtifact.generated_at.desc(),
+                     BrainArtifact.id.desc())
+           .first())
+    if row is None:
+        return {"present": False,
+                "note": ("no scenario posts for this symbol yet — the bot "
+                         "box POSTs state changes to "
+                         "/webhooks/brain/scenario; never scraped")}
+    p = row.payload or {}
+    as_of = aware(row.generated_at)
+    age_min = (market_reference_time(symbol) - as_of).total_seconds() / 60
+    stale = age_min > SCENARIO_MAX_AGE_MIN
+    return {"present": True, "symbol": symbol,
+            "state": str(p.get("state", ""))[:80],
+            "detail": str(p.get("detail", ""))[:200],
+            "scenario_id": str(p.get("scenario_id", ""))[:64],
+            "as_of": as_of, "age_min": round(age_min),
+            "stale": stale,
+            "stale_note": (f"last state change {round(age_min)}m ago "
+                           f"(market clock) — older than "
+                           f"{SCENARIO_MAX_AGE_MIN}m, shown as the LAST "
+                           f"known state, not the current one"
+                           if stale else None)}

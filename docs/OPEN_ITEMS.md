@@ -569,6 +569,17 @@ leg is invented for a scenario price never visited. Also: after Friday
 RE-GATE / KEEP ENABLED review — platform mirror population beside v7's
 own journal, two populations as always.
 
+**PLAT-CF-1 — the counterfactual classifier (accepted 2026-08-30,
+Week-2 §9/§10, assigned to the platform's truth layer).** Over WAIT
+lane observations (each carries level, distance, bar_ts): replay every
+refused candidate through the SAME fixed resolve rules the filled
+population uses — would the limit have filled, and TP1 or SL first? —
+then cut by the gate that refused it. Output: per-gate counterfactual
+expectancy with n, CANNOT SEPARATE under the floor, labelled
+COUNTERFACTUAL everywhere (a replayed fill is not a fill). This is the
+"do gates protect or suffocate" headline number of the ADAPTIVE_GATES
+review. Build next platform release; harness-style offline first.
+
 **THE ONE-TIME BOT-SIDE LIST (compiled 2026-08-28 at Shyam's request —
 "give me full list so one time update").** Everything the platform is
 waiting on from the bot box, oldest first; delete lines as they land:

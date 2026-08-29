@@ -1050,10 +1050,12 @@ def readiness(request: Request, db: Session = Depends(get_db),
     """🛫 v4.83 — the weekly autonomy-readiness report as a page.
     Rendered verbatim from the pushed doc artifact; authors nothing."""
     from app.services.readiness import board as readiness_board
+    from app.services.readiness import scorecards
 
     return templates.TemplateResponse(request, "dash/readiness.html", {
         "user": user, "active": "readiness", "now": utcnow(),
         "r": readiness_board(db),
+        "sc": scorecards(db),
     })
 
 

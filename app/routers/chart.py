@@ -410,6 +410,15 @@ def chart_page(request: Request, symbol: str = "GOLD", tf: str = "15",
         mmap = {"fault": f"{type(exc).__name__}: {str(exc)[:140]}"}
     # v4.77 — the URGENT VIEW: one BUY card, one SELL card, big font,
     # always fresh from the same facts as everything below.
+    # v4.84 — 🎬 the bot's LIVE scenario state (Week-2), posted by the
+    # bot box on every state change; rendered in its own words.
+    try:
+        from app.services.readiness import scenario_state
+
+        scenario = scenario_state(db, sym)
+    except Exception as exc:                     # noqa: BLE001
+        scenario = {"present": False,
+                    "note": f"FAULT {type(exc).__name__}: {str(exc)[:100]}"}
     try:
         from app.services.market_map import side_cards
 
@@ -433,6 +442,7 @@ def chart_page(request: Request, symbol: str = "GOLD", tf: str = "15",
         "adaptive": adaptive_card,
         "mmap": mmap,
         "cards": cards,
+        "scenario": scenario,
         "news_regime": news_regime(db, sym),
         # v4.66 — the management journal (§17): what the desk SAID about
         # each position, bar by bar, from the append-only desk_messages

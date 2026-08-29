@@ -312,6 +312,26 @@
   {% endif %}
 </div>
 
+{# ══ 🎬 LIVE SCENARIO (v4.84, Week-2) — the bot box POSTs each state
+   change; the platform shows the state's OWN words and emoji, ages it
+   on the market clock, and refuses to show a stale one as current. ══ #}
+<div class="mt-3 bg-slate-900 border border-slate-800 rounded-xl p-4">
+  <div class="flex flex-wrap items-center gap-2">
+    <h3 class="font-semibold text-white">🎬 Live scenario — v7 auto_live</h3>
+    <span class="text-[10px] bg-slate-800 text-slate-400 rounded px-2 py-0.5">posted by the bot box on state change · never scraped · display only</span>
+  </div>
+  {% if not scenario.present %}
+  <div class="text-sm text-slate-500 mt-2">{{ scenario.note }}</div>
+  {% else %}
+  {% if scenario.stale %}
+  <div class="text-[11px] text-amber-400 mt-1">⏱ {{ scenario.stale_note }}</div>
+  {% endif %}
+  <div class="text-2xl font-bold text-white mt-1 {{ 'opacity-50' if scenario.stale }}">{{ scenario.state }}</div>
+  {% if scenario.detail %}<div class="text-xs text-slate-400 mt-1 {{ 'opacity-50' if scenario.stale }}">{{ scenario.detail }}</div>{% endif %}
+  <div class="text-[10px] text-slate-600 mt-1">state changed {{ scenario.as_of.strftime('%H:%M:%S') }} UTC · {{ scenario.age_min }}m ago (market clock){% if scenario.scenario_id %} · <span class="font-mono">{{ scenario.scenario_id }}</span>{% endif %}</div>
+  {% endif %}
+</div>
+
 {# ══ 🧠 MARKET MAP (v4.73, 17-section order) — the context-synthesis
    layer. MARKET VIEW and TRADE DECISION are two layers, never merged:
    the map may read CAUTIOUS BEARISH while the decision honestly says

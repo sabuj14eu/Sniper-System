@@ -1,0 +1,108 @@
+"""v4.84 — Week-2 autonomy collection, platform side.
+
+- daily AUTONOMY_SCORECARD docs render VERBATIM (uncounted, uncoloured
+  by explicit bot-session instruction), with feed-freshness only;
+- /webhooks/brain/scenario: state changes stored verbatim and
+  append-only, as_of REQUIRED (a state without its own clock cannot
+  pass the Freshness Law), symbol canonicalized like every ingest;
+- the 🎬 chart card shows the state's own words, ages on the market
+  clock, and refuses to show a stale state as current.
+"""
+from datetime import timedelta
+
+from app.database import SessionLocal
+from app.models.trading import BrainArtifact
+from app.models.user import utcnow
+
+H = {"X-Brain-Secret": "test-brain-secret"}
+
+
+def _clean(db):
+    db.query(BrainArtifact).filter(
+        BrainArtifact.kind == "scenario").delete(synchronize_session=False)
+    db.query(BrainArtifact).filter(
+        BrainArtifact.title.contains("AUTONOMY_SCORECARD")).delete(
+        synchronize_session=False)
+    db.commit()
+
+
+def test_scenario_ingest_contract(client):
+    db = SessionLocal()
+    try:
+        _clean(db)
+        as_of = utcnow().isoformat()
+        r = client.post("/webhooks/brain/scenario", headers=H, json=[
+            {"symbol": "XAGUSD", "state": "🟢 ARMED", "as_of": as_of,
+             "detail": "retest held", "extra_key": "passes through"},
+            {"symbol": "US30", "state": "🟡 WATCHING"},   # no as_of
+        ])
+        assert r.status_code == 200
+        body = r.json()
+        assert body["stored"] == 1
+        assert body["rejected"][0]["why"] == "missing as_of"
+        row = db.query(BrainArtifact).filter_by(kind="scenario").one()
+        assert row.payload["symbol"] == "SILVER"          # canonicalized
+        assert row.payload["extra_key"] == "passes through"  # verbatim
+        # unauthenticated is refused
+        assert client.post("/webhooks/brain/scenario", json=[]).status_code in (401, 403)
+    finally:
+        _clean(db)
+        db.close()
+
+
+def test_scenario_card_shows_own_words_and_refuses_stale_as_current(client, user_client):
+    from app.services.readiness import scenario_state
+
+    db = SessionLocal()
+    try:
+        _clean(db)
+        r = scenario_state(db, "SILVER")
+        assert not r["present"] and "never scraped" in r["note"]
+
+        fresh = utcnow().isoformat()
+        client.post("/webhooks/brain/scenario", headers=H, json={
+            "symbol": "SILVER", "state": "🔴 SELL SETUP VALID",
+            "as_of": fresh, "detail": "break + failed retest"})
+        r = scenario_state(db, "SILVER")
+        assert r["present"] and not r["stale"]
+        assert r["state"] == "🔴 SELL SETUP VALID"        # its OWN words
+
+        _clean(db)
+        # age against the MARKET clock, not the wall clock: on a weekend
+        # the reference freezes at Friday 22:00, so a wall-clock "3h ago"
+        # legitimately has zero market age (v4.82 law).
+        from app.services.market_time import market_reference_time
+
+        old = (market_reference_time("SILVER") - timedelta(hours=3)).isoformat()
+        client.post("/webhooks/brain/scenario", headers=H, json={
+            "symbol": "SILVER", "state": "🟢 ARMED", "as_of": old})
+        r = scenario_state(db, "SILVER")
+        assert r["stale"] and "LAST known state" in r["stale_note"]
+    finally:
+        _clean(db)
+        db.close()
+
+
+def test_daily_scorecard_renders_verbatim_uncounted(user_client):
+    db = SessionLocal()
+    try:
+        _clean(db)
+        text = ("AUTONOMY SCORECARD 2026-08-31\n"
+                "PINE-DEPENDENT: 0\nDRY-RUN DECISIONS: 14\n")
+        db.add(BrainArtifact(kind="doc", system="v7",
+                             title="AUTONOMY_SCORECARD_2026-08-31.md",
+                             payload={"title": "AUTONOMY_SCORECARD_2026-08-31.md",
+                                      "markdown": text}))
+        db.commit()
+        from app.services.readiness import scorecards
+
+        sc = scorecards(db)
+        assert sc["present"] and not sc["overdue"]
+        assert sc["current"]["text"] == text              # verbatim
+        assert "counts" not in sc["current"]              # uncounted
+        page = user_client.get("/readiness").text
+        assert "PINE-DEPENDENT: 0" in page
+        assert "uncounted, uncoloured" in page
+    finally:
+        _clean(db)
+        db.close()
