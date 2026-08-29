@@ -1,5 +1,39 @@
 # Changelog
 
+## 4.90 — the sensor version boundary (before Pine's calculation changes)
+
+Shyam: "Pine show calculation error so do you want something new or
+modification because i am going to update pine calculation."
+
+Answer, in the constitution's own terms: **no new Pine features** — Pine
+is the frozen sensor and intelligence belongs in the watching layer. But
+a CALCULATION change is not a feature, it is a **population boundary**:
+every statistic pooled across that moment compares two different
+instruments ("a sensor that keeps changing measures nothing"). That is
+survivable only if the boundary is VISIBLE — and today it is not, because
+the alert payload carries no version stamp (verified: no `pine_v` key
+anywhere in the 2,300-line indicator).
+
+- **ONE append-only ask to Pine**, free while the file is already open:
+  add `"pine_v":"18.13"` to each alert payload. APPEND-ONLY by the
+  letter — a new key, nothing renamed, nothing removed — and the ingest
+  already passes unknown keys through verbatim (asserted by a new test).
+- **`sensor_versions()` + the /desk banner.** Mirrored signals grouped
+  by their payload's `pine_v` with n and first/last seen. More than one
+  group renders **⚠️ MIXED SENSOR POPULATION** with the warning that
+  pooled statistics across the boundary compare two instruments.
+  Pre-change rows read **UNSTAMPED** and are NEVER back-filled — a
+  signal that did not say which calculation produced it cannot be told
+  later.
+
+This is the cheapest possible insurance: one string in Pine buys the
+evidence layer the ability to say "these 400 signals are the old
+calculation, these 60 are the new one" instead of silently averaging
+them — which is exactly the trap that made the >3 ATR verdict flip
+sign back in v4.69.
+
+581 tests.
+
 ## 4.89 — runner evidence collection + the visible rail (freeze honoured)
 
 The bot session accepted v4.88 as the SHADOW BASELINE and froze runner

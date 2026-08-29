@@ -853,7 +853,8 @@ def trade_desk(request: Request, symbol: str = "", brief_error: str = "",
                                                  far_bucket_cuts,
                                                  birth_provenance,
                                                  mfe_mae_report,
-                                                 news_cut)
+                                                 news_cut,
+                                                 sensor_versions)
 
     return templates.TemplateResponse(request, "dash/desk.html", {
         "user": user, "active": "desk", "symbols": symbols,
@@ -880,6 +881,8 @@ def trade_desk(request: Request, symbol: str = "", brief_error: str = "",
         # later? A replayed row re-judged an old bar with today's code
         # and today's context: a different experiment, named not pooled.
         "births": birth_provenance(db),
+        # v4.90 — is this evidence measured by ONE sensor or several?
+        "sensors": sensor_versions(db),
         "populations": POPULATIONS,
         "populations_note": POPULATIONS_NOTE,
         # v4.37 — is the far bucket measuring DISTANCE or DIRECTION?

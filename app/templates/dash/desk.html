@@ -220,6 +220,28 @@
    levels with meanings, marked active/inactive against the last CLOSED
    price — never a forecast. Renders outside every data branch; absence
    is a named state. ══ #}
+{# ══ 🔬 SENSOR VERSION BOUNDARY (v4.90) — Pine is the sensor; a
+   calculation change splits the evidence into two instruments. The
+   boundary is shown, never smoothed. ══ #}
+{% if sensors and sensors.get('versions') %}
+<div class="mb-4 rounded-xl p-3 border {{ 'border-amber-600/60 bg-amber-950/20' if sensors.mixed else 'border-slate-800 bg-slate-900' }}">
+  <div class="flex flex-wrap items-center gap-2">
+    <span class="text-sm font-semibold {{ 'text-amber-300' if sensors.mixed else 'text-slate-300' }}">
+      {{ '⚠️ MIXED SENSOR POPULATION' if sensors.mixed else '🔬 one sensor version' }}</span>
+    <span class="text-[10px] text-slate-500 font-mono">{{ sensors.rule }}</span>
+  </div>
+  <div class="flex flex-wrap gap-x-5 gap-y-1 text-[11px] mt-1">
+    {% for v in sensors.versions %}
+    <span class="{{ 'text-slate-500' if v.version == 'UNSTAMPED' else 'text-slate-300' }}">
+      <b class="font-mono">{{ v.version }}</b> · n={{ v.n }}
+      · {{ v.first.strftime('%d %b') }}–{{ v.last.strftime('%d %b') }}</span>
+    {% endfor %}
+  </div>
+  <div class="text-[10px] text-slate-500 mt-1">{{ sensors.note }}</div>
+  {% if sensors.mixed %}<div class="text-[10px] text-slate-600 mt-1">{{ sensors.ask }}</div>{% endif %}
+</div>
+{% endif %}
+
 <div id="outlook-row" class="grid md:grid-cols-2 gap-4 mb-4">
   {% for horizon in ('weekly', 'monthly') %}
   {% set o = outlook.get(horizon, {}) %}

@@ -569,6 +569,20 @@ leg is invented for a scenario price never visited. Also: after Friday
 RE-GATE / KEEP ENABLED review — platform mirror population beside v7's
 own journal, two populations as always.
 
+**PINE-CALC-1 — the sensor version stamp (opened 2026-08-31, before
+Shyam's Pine calculation fix).** Pine's alert payload carries NO version
+key, so a calculation change is invisible to every pooled statistic.
+ASK (append-only, one string): every alert payload gains
+`"pine_v":"<version>"`. The platform is ready — the ingest passes
+unknown keys through verbatim, `sensor_versions()` groups the mirrored
+population by that key, and /desk raises ⚠️ MIXED SENSOR POPULATION the
+moment two versions coexist. Pre-stamp rows read UNSTAMPED forever
+(never back-filled). ALSO REQUIRED at the change: the ALERT CEREMONY —
+delete and recreate EVERY TradingView alert ("Any alert() function
+call"); alerts freeze the script at creation time, so an un-recreated
+alert keeps firing the OLD calculation while the chart shows the new
+one. Filename never changes.
+
 **THE RUNNER FINAL GATE (recorded 2026-08-31, bot-session order,
 verbatim).** No broker-side stop movement until ALL of: ✓ replay
 comparison complete (🏃 /v7 card, n≥20) · ✓ management evidence

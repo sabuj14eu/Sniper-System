@@ -691,3 +691,56 @@ def birth_provenance(db: Session, engine: str | None = None) -> dict:
     return {"rule": "birth-provenance-v1", "buckets": out,
             "unknown_lag": unknown, "verdict": verdict, "note": note,
             "engine": engine or "all engines"}
+
+
+@ttl_cache(60)
+def sensor_versions(db: Session) -> dict:
+    """v4.90 — SENSOR VERSION BOUNDARY. Pine is the sensor; when its
+    CALCULATION changes, every statistic pooled across that moment mixes
+    two different instruments ("a sensor that keeps changing measures
+    nothing" — the constitution's own words). That is only unmanageable
+    if the boundary is INVISIBLE, so this read model makes it visible:
+    mirrored signals grouped by the `pine_v` key their payload carries,
+    with first/last seen timestamps.
+
+    Rows before the stamp exists group as UNSTAMPED — honest, never
+    guessed, and never back-filled: we cannot know which calculation
+    produced a signal that did not say.
+
+    Nothing here re-grades anything. It answers one question: is the
+    evidence on this page measured by ONE sensor or several?
+    """
+    from app.models.trading import Signal
+    from app.services.market_time import aware
+
+    rows = (db.query(Signal.created_at, Signal.raw_payload)
+            .filter(Signal.system.in_(("v18", "v7"))).all())
+    groups: dict[str, dict] = {}
+    for created_at, payload in rows:
+        v = str((payload or {}).get("pine_v")
+                or (payload or {}).get("pine_version") or "").strip()
+        key = v or "UNSTAMPED"
+        ts = aware(created_at)
+        g = groups.setdefault(key, {"n": 0, "first": ts, "last": ts})
+        g["n"] += 1
+        g["first"] = min(g["first"], ts)
+        g["last"] = max(g["last"], ts)
+    versions = [{"version": k, **v} for k, v in
+                sorted(groups.items(), key=lambda kv: kv[1]["first"])]
+    mixed = len([v for v in versions if v["version"] != "UNSTAMPED"]) > 1 or (
+        len(versions) > 1)
+    return {
+        "rule": "sensor-version-v1", "versions": versions,
+        "mixed": mixed,
+        "note": ("MIXED SENSOR POPULATION — signals on this page were "
+                 "produced by more than one Pine calculation. Pooled "
+                 "statistics across the boundary compare two different "
+                 "instruments; cut by version before concluding anything."
+                 if mixed else
+                 "one sensor version across the mirrored population"),
+        "ask": ("Pine appends \"pine_v\":\"<version>\" to every alert "
+                "payload (APPEND-ONLY: a new key, nothing renamed or "
+                "removed). Rows from before that stamp read UNSTAMPED and "
+                "are never back-filled — a signal that did not say which "
+                "calculation produced it cannot be told later."),
+    }
