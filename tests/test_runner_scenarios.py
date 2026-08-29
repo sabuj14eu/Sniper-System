@@ -1,0 +1,173 @@
+"""v4.88 — the five runner situations Shyam ordered tested, walked bar
+by bar as a SELL runner (entry 100, risk 1, TP1 long since traded).
+
+1. Huge event trend — stays alive and trails.
+2. Trend → 3-bar weakening → resumes — PROTECT_TIGHT must not choke it.
+3. TP1 → ≥2R → immediate reversal — exits correctly.
+4. Whipsaw around structure — no state churn, wicks never trigger.
+5. Normal non-event trend — identical behaviour with an empty calendar.
+"""
+from datetime import timedelta
+
+from app.database import SessionLocal
+from app.models.trading import Candle, EconomicEvent, Trade
+from app.models.user import utcnow
+from app.services.mgmt import _runner_state, shadow_trail_candidate
+
+SYM = "RNW"
+NOW = utcnow().replace(second=0, microsecond=0)
+EV = {"TP1_REACHED": NOW, "max_r": 3.0}
+
+
+def _trade():
+    return Trade(user_id=1, symbol=SYM, direction="SELL", status="open",
+                 entry_price=100.0, open_time=NOW - timedelta(hours=12))
+
+
+def _walk(db, bars, start_at=10):
+    """Store the full path, then classify at every step from `start_at`
+    bars onward — each step sees only the bars closed by its own now."""
+    db.query(Candle).filter_by(symbol=SYM).delete()
+    t0 = NOW - timedelta(minutes=15 * (len(bars) + 1))
+    for i, (o, h, l, c) in enumerate(bars):
+        db.add(Candle(symbol=SYM, tf="15m", ts=t0 + timedelta(minutes=15 * i),
+                      open=o, high=h, low=l, close=c))
+    db.commit()
+    trade = _trade()
+    states = []
+    for k in range(start_at, len(bars) + 1):
+        step_now = t0 + timedelta(minutes=15 * k) + timedelta(minutes=15)
+        r = _runner_state(db, trade, "SELL", EV, step_now)
+        trail = shadow_trail_candidate(db, trade, "SELL", 100.0, 102.0,
+                                       EV, step_now)
+        states.append((r["state"] if r else None,
+                       trail["candidate_sl"] if trail else None))
+    return states
+
+
+def _dn(c):        # a clean falling bar closing at c
+    return (c + 0.6, c + 0.9, c - 0.2, c)
+
+
+def _flat(c):      # a pause bar around c — holds ABOVE the prior low
+    return (c, c + 0.4, c - 0.1, c + 0.1)
+
+
+def test_1_huge_trend_stays_alive_and_the_trail_follows(client):
+    db = SessionLocal()
+    try:
+        bars = [_dn(100 - i * 1.5) for i in range(16)]   # relentless fall
+        states = _walk(db, bars)
+        assert all(s == "TREND_CONTINUING" for s, _ in states)
+        trails = [t for _, t in states if t is not None]
+        # the trail candidate only ever RATCHETS DOWN for a SELL —
+        # following the run, never widening back up
+        assert all(b <= a for a, b in zip(trails, trails[1:]))
+    finally:
+        db.query(Candle).filter_by(symbol=SYM).delete()
+        db.commit()
+        db.close()
+
+
+def test_2_pause_then_resume_protect_tight_does_not_choke_the_winner(client):
+    db = SessionLocal()
+    try:
+        fall = [_dn(100 - i * 1.5) for i in range(10)]    # to ~86.5
+        pause = [_flat(86.8), _flat(86.9), _flat(86.7)]   # 3-bar stall, no new low
+        resume = [_dn(85.0), _dn(83.5)]                   # fresh lows
+        states = _walk(db, fall + pause + resume, start_at=10)
+        seq = [s for s, _ in states]
+        # the stall is SEEN (weakening appears) …
+        assert "TREND_WEAKENING" in seq
+        # … the resume re-earns CONTINUING …
+        assert seq[-1] == "TREND_CONTINUING"
+        # … and at no point did the pause read as a reversal: the tight
+        # trail protected without choking the winner
+        assert "TREND_REVERSAL" not in seq
+        # during weakening the tight 3-bar trail sits ABOVE the pause —
+        # the resume runs away from it, not into it
+        tight = shadow_trail_candidate(
+            db, _trade(), "SELL", 100.0, 102.0, EV,
+            NOW, bars_n=3)
+        assert tight and tight["candidate_sl"] > 83.5
+    finally:
+        db.query(Candle).filter_by(symbol=SYM).delete()
+        db.commit()
+        db.close()
+
+
+def test_3_immediate_reversal_after_2r_exits(client):
+    db = SessionLocal()
+    try:
+        fall = [_dn(100 - i * 0.5) for i in range(9)]     # to ~96 (>2R hit)
+        # one decisive bar CLOSING above the prior 6-bar structure
+        spike = [(96.0, 100.2, 95.8, 99.8)]   # closes above prior swing
+        states = _walk(db, fall + spike, start_at=9)
+        assert states[-1][0] == "TREND_REVERSAL"
+        # and through the full envelope the action is EXIT_RUNNER
+        from app.services.mgmt import assess_position
+
+        uid = 1
+        t = Trade(user_id=uid, symbol=SYM, direction="SELL", status="open",
+                  ticket="RNW-3", entry_price=100.0, sl=102.0, tp=99.0,
+                  open_time=NOW - timedelta(hours=12))
+        db.add(t)
+        db.commit()
+        msg = assess_position(db, t, now=NOW + timedelta(minutes=30))
+        assert msg["state"] == "TREND_REVERSAL"
+        assert msg["action"] == "EXIT_RUNNER"
+        assert "invalidated" in " ".join(msg["why"]).lower()
+        db.delete(t)
+        db.commit()
+    finally:
+        db.query(Trade).filter_by(symbol=SYM).delete()
+        db.query(Candle).filter_by(symbol=SYM).delete()
+        db.commit()
+        db.close()
+
+
+def test_4_whipsaw_around_structure_does_not_churn_states(client):
+    db = SessionLocal()
+    try:
+        fall = [_dn(100 - i * 1.5) for i in range(10)]    # to ~86.5
+        # oscillation UNDER the prior swing: wicks poke up toward it,
+        # closes stay inside; no new lows either
+        whip = [(86.8, 88.2, 86.5, 86.8), (86.8, 88.4, 86.6, 86.7),
+                (86.7, 88.3, 86.5, 86.9), (86.9, 88.1, 86.6, 86.6),
+                (86.6, 88.2, 86.5, 86.8)]
+        states = _walk(db, fall + whip, start_at=11)
+        seq = [s for s, _ in states]
+        # wicks toward structure NEVER read as reversal (closes decide)
+        assert "TREND_REVERSAL" not in seq
+        # no churn: one CONTINUING→WEAKENING hand-off is a measured fact
+        # (the stall registering); flapping back and forth would be
+        # noise. Once WEAKENING begins it HOLDS through the whipsaw.
+        first_weak = seq.index("TREND_WEAKENING")
+        assert set(seq[first_weak:]) == {"TREND_WEAKENING"}, seq
+    finally:
+        db.query(Candle).filter_by(symbol=SYM).delete()
+        db.commit()
+        db.close()
+
+
+def test_5_normal_trend_without_any_event_behaves_identically(client):
+    from tests.test_macro_freshness import _clean_events
+
+    db = SessionLocal()
+    try:
+        with _clean_events(db):                 # calendar EMPTY
+            assert db.query(EconomicEvent).count() == 0
+            bars = [_dn(100 - i * 1.2) for i in range(14)]
+            states = _walk(db, bars)
+            assert all(s == "TREND_CONTINUING" for s, _ in states)
+        # the classifier reads bars and position facts only — an event
+        # feed is not among its inputs, so news presence/absence cannot
+        # change management behaviour (asserted at the source too)
+        import inspect
+
+        src = inspect.getsource(_runner_state)
+        assert "EconomicEvent" not in src and "news" not in src.lower()
+    finally:
+        db.query(Candle).filter_by(symbol=SYM).delete()
+        db.commit()
+        db.close()

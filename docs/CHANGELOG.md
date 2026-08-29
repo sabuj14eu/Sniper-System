@@ -1,5 +1,40 @@
 # Changelog
 
+## 4.88 — the five runner situations, walked bar by bar
+
+Shyam ordered five specific situations tested. All five now walk as
+deterministic bar-by-bar scenarios (`tests/test_runner_scenarios.py`),
+each step seeing only the bars closed by its own clock:
+
+1. **Huge event trend** — TREND_CONTINUING at every step, and the trail
+   candidate only ever ratchets in the trade's favour (asserted
+   monotone; a SELL trail never widens back up).
+2. **Trend → 3-bar stall → resume** — the stall registers as
+   TREND_WEAKENING with the tight 3-bar trail, the resume re-earns
+   TREND_CONTINUING, and at no point does the pause read as a reversal:
+   PROTECT_TIGHT protected without choking the winner (the tight trail
+   sits above the pause; the resume runs away from it).
+3. **TP1 → ≥2R → immediate reversal** — the decisive bar CLOSING beyond
+   the prior 6-bar structure flips to TREND_REVERSAL, and through the
+   full envelope the action is EXIT_RUNNER with "invalidated" in the
+   why.
+4. **Whipsaw around structure** — wicks poking at the broken swing
+   never trigger anything (closes decide); one CONTINUING→WEAKENING
+   hand-off is a measured fact, and once WEAKENING begins it HOLDS
+   through the whipsaw — no A→B→A churn.
+5. **Normal non-event trend** — identical behaviour with an empty
+   calendar, plus a source-level assertion: the classifier's inputs are
+   bars and position facts only; "news" and events appear nowhere in
+   it, so news presence can never change management behaviour.
+
+Honest note: the first drafts of scenarios 2–4 FAILED — my pause bars
+secretly printed new lows, my reversal spike did not clear the prior
+swing, and step 11 legitimately reads CONTINUING before a stall can
+register. The fixtures were wrong, not the machine — which is exactly
+what walking the arithmetic is for.
+
+577 tests.
+
 ## 4.87 — the runner is classified, never parked (management addition)
 
 Shyam's addition, taken verbatim as the contract: TREND MOVE must NOT
