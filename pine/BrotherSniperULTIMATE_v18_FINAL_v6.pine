@@ -1,9 +1,27 @@
 //@version=6
-indicator("Brother Sniper ULTIMATE v18 FINAL — bot-ready", overlay=true, max_labels_count=500, max_lines_count=500, max_boxes_count=300)
+indicator("Brother Sniper ULTIMATE v18 FINAL — bot-ready", overlay=true, max_labels_count=500, max_lines_count=500, max_boxes_count=300, dynamic_requests=true)
 
 // ╔══════════════════════════════════════════════════════════════════════════╗
-// ║         BROTHER SNIPER ULTIMATE v18.12 — FULL SMC SYSTEM              ║
+// ║         BROTHER SNIPER ULTIMATE v18.13 — FULL SMC SYSTEM              ║
 // ║  (filename unchanged for bot contract — BrotherSniperULTIMATE_v18_FINAL.pine)
+// ║                                                                       ║
+// ║  v18.13 — CALCULATION-ERROR HOTFIX (08-29):                           ║
+// ║  H1) Study death on heavy symbols [SILVER 3d / US100 5d silent]: the  ║
+// ║      v18.12 F3 squelch made THREE lower_tf requests (H/L/C arrays on  ║
+// ║      every bar of history) — on deep 24h symbols the study could      ║
+// ║      blow TradingView's memory/runtime budget → "calculation error"   ║
+// ║      → script STOPS on that symbol → panels vanish AND alert() is     ║
+// ║      never reached (an erroring script sends NOTHING — the silence    ║
+// ║      and the error are the same event, so are vanishing panels).      ║
+// ║      Fix: ONE lower_tf request computing range% at the source,        ║
+// ║      div-by-zero/na guarded, skipped entirely when squelch is OFF.    ║
+// ║  H2) Macro DXY: bare "DXY" → absolute "TVC:DXY" (bare tickers try     ║
+// ║      the chart's exchange first; a failed resolve kills the study).   ║
+// ║  H3) pine_ver → "18.13" (calc change = population boundary) and       ║
+// ║      `structure` ("HH/HL"/"LH/LL"/"MIXED", v7's vocabulary) APPENDED  ║
+// ║      to every payload. `struct` untouched. Contract: append-only.     ║
+// ║      Net compiled tokens NEGATIVE (2 securities + a loop removed).    ║
+// ║      Deploy = FULL ALERT CEREMONY (delete + recreate every alert).    ║
 // ║                                                                       ║
 // ║  v18.9 (Pine v6) — MIGRATION + GUARD REFINEMENT (07-19):              ║
 // ║  P1) //@version=6 — v6 twin compiled clean; validate 1 session side-  ║
@@ -577,23 +595,21 @@ aeSLFloor  = useAdaptive and (volHigh or inNewsWindow) ? aeSLFloorHi : aeSLFloor
 // 1m DXY intrabars inside each chart bar (plain request.security returned only
 // one intrabar per chart bar, so the chaos detector could miss the actual
 // spike minute). Worst single-minute range % across the bar is the detector.
-dxyM1Hs = request.security_lower_tf("TVC:DXY", "1", high)
-dxyM1Ls = request.security_lower_tf("TVC:DXY", "1", low)
-dxyM1Cs = request.security_lower_tf("TVC:DXY", "1", close)
+// v18.13 HOTFIX [CALC-ERROR-20260829]: THREE parallel lower_tf requests
+// (H/L/C arrays, every chart bar, whole history) tripled the intrabar
+// memory bill — on heavy 24h symbols (SILVER/US100, deepest 15m history)
+// the study intermittently exceeded TradingView's memory/runtime budget
+// -> "calculation error" -> the SCRIPT stops on that symbol -> every
+// panel vanishes AND alert() is never reached (SILVER 3d / US100 5d
+// silent — nothing was sent). ONE request now computes range% per 1m
+// bar AT THE SOURCE (na/0-guarded: never na, never div-by-zero, so the
+// three-array mismatch loop is gone too), and the request is SKIPPED
+// entirely when the squelch input is OFF. Net tokens NEGATIVE.
 float dxyM1Pct = na
-// Three separate lower_tf arrays can arrive with MISMATCHED lengths mid-
-// update (feed reconnects) — indexing the shorter ones with the longer
-// one's positions is an out-of-bounds runtime error that kills alerts.
-// Bound the loop by the SMALLEST of the three.
-dxyM1N = math.min(array.size(dxyM1Hs), math.min(array.size(dxyM1Ls), array.size(dxyM1Cs)))
-if dxyM1N > 0
-    float _mx = 0.0
-    for _i = 0 to dxyM1N - 1
-        _c = array.get(dxyM1Cs, _i)
-        _r = array.get(dxyM1Hs, _i) - array.get(dxyM1Ls, _i)
-        if not na(_c) and _c > 0 and not na(_r) and _r / _c * 100 > _mx
-            _mx := _r / _c * 100
-    dxyM1Pct := _mx
+if useDXYSquelch
+    dxyM1Rs = request.security_lower_tf("TVC:DXY", "1", nz(close) > 0 ? nz(high - low) / close * 100 : 0.0)
+    if array.size(dxyM1Rs) > 0
+        dxyM1Pct := array.max(dxyM1Rs)
 var int squelchUntil = 0
 dxyChaos  = useDXYSquelch and not na(dxyM1Pct) and dxyM1Pct >= dxySquelchPct
 if dxyChaos
@@ -719,7 +735,11 @@ if timeframe.isintraday and hour(time, "America/New_York") == 0 and minute(time,
 // Gold/Silver inverse correlation with DXY
 // DXY rising = metals bearish | DXY falling = metals bullish
 // v18.10 P0-1 — confirmed pattern for macro too (was: developing daily values)
-[dxyClose, dxyEma10, dxyEma20] = request.security("DXY", "D", [close[1], ta.ema(close,10)[1], ta.ema(close,20)[1]], lookahead=barmerge.lookahead_on)
+// v18.13 — "DXY" → "TVC:DXY": a bare ticker resolves against the CHART's
+// exchange first, and on feeds without a DXY listing the whole study dies
+// with a symbol-resolve calculation error. The squelch above already uses
+// the absolute TVC:DXY — the macro dial now reads the same instrument.
+[dxyClose, dxyEma10, dxyEma20] = request.security("TVC:DXY", "D", [close[1], ta.ema(close,10)[1], ta.ema(close,20)[1]], lookahead=barmerge.lookahead_on)
 dxyRising = not na(dxyClose) and dxyClose > dxyEma10 and dxyEma10 > dxyEma20
 dxyFalling= not na(dxyClose) and dxyClose < dxyEma10 and dxyEma10 < dxyEma20
 dxyTxt    = na(dxyClose) ? "N/A" : dxyRising ? "RISING ↑" : dxyFalling ? "FALLING ↓" : "NEUTRAL"
@@ -1573,7 +1593,13 @@ f_p2(x) => str.tostring(x, "#.##")
 _pbSt(e, d) => not pbEnable ? "OFF" : na(e) ? (d != "" ? "✝ " + d : "no setup") : "ARMED — waiting tap"
 _pbStC(e, d) => not pbEnable ? color.gray : na(e) ? (d != "" ? color.orange : color.gray) : color.orange
 pbHd = '{"system":"BSv18","type":"PULLBACK","signal":"'
-v88T = ',"pine_ver":"18.12","payload_schema":2,"fired_at":' + str.tostring(timenow) + ',"trend_age":' + str.tostring(trendAge) + ',"trades_today":' + str.tostring(tradesToday) + ',"struct":"' + structState + '"'
+// v18.13 — pine_ver bumped (a calculation change is a population boundary; the
+// evidence layer groups by THIS key — present since v18.8, never renamed).
+// `structure` APPENDED: the same three words v7's own structure reader emits
+// (HH/HL / LH/LL / MIXED), mapped from the v18.12 struct state machine, so the
+// two-population agreement test stops returning CANNOT SEPARATE on vocabulary.
+// `struct` (UP/DOWN/TRANSITION) stays untouched — append-only, by the letter.
+v88T = ',"pine_ver":"18.13","payload_schema":2,"fired_at":' + str.tostring(timenow) + ',"trend_age":' + str.tostring(trendAge) + ',"trades_today":' + str.tostring(tradesToday) + ',"struct":"' + structState + '","structure":"' + (structState == "UP" ? "HH/HL" : structState == "DOWN" ? "LH/LL" : "MIXED") + '"'
 distIdeal = (not na(pbBuyE) or not na(pbSellE)) and atrValue > 0 ? math.round(math.abs(close - (not na(pbBuyE) ? pbBuyE : pbSellE)) / atrValue * 100) / 100 : -1
 pbCoolOK  = na(pbLastFire) or (bar_index - pbLastFire) >= pbCoolBars
 pbHtfAln  = (isUpTrend and h1Bull and h4Bull) or (isDownTrend and h1Bear and h4Bear)
