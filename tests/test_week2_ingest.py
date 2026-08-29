@@ -106,3 +106,34 @@ def test_daily_scorecard_renders_verbatim_uncounted(user_client):
     finally:
         _clean(db)
         db.close()
+
+
+def test_v485_full_week2_record_renders_verbatim(client):
+    """The bot's real record (their dry-run sample) — every known field
+    shown in its own words, nothing manufactured for absent ones."""
+    from app.services.readiness import scenario_state
+
+    db = SessionLocal()
+    try:
+        _clean(db)
+        client.post("/webhooks/brain/scenario", headers=H, json={
+            "symbol": "GBPUSD", "state": "⛔ DATA FRESHNESS",
+            "as_of": utcnow().isoformat(),
+            "scenario_id": "SC2-GBPUSD-1787949000",
+            "pine_dependency": "NONE",
+            "event_phase": "UNKNOWN (event feed not wired into scenario v1)",
+            "macro_context": "UNKNOWN (never manufactured)",
+            "freshness": "STALE >3 bars", "bias": "UNKNOWN",
+            "missing_confirmation": [], "invalidation": None,
+            "next_thing_to_watch": "candle feed recovering",
+            "current_state": "DECISION BLOCKED — DATA FRESHNESS"})
+        r = scenario_state(db, "GBPUSD")
+        assert r["state"] == "⛔ DATA FRESHNESS"
+        assert r["extras"]["pine_dependency"] == "NONE"
+        assert r["extras"]["next_thing_to_watch"] == "candle feed recovering"
+        # empty list / None fields do NOT render as manufactured values
+        assert "invalidation" not in r["extras"]
+        assert r["missing_confirmation"] == []
+    finally:
+        _clean(db)
+        db.close()

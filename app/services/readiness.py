@@ -156,9 +156,20 @@ def scenario_state(db: Session, symbol: str) -> dict:
     as_of = aware(row.generated_at)
     age_min = (market_reference_time(symbol) - as_of).total_seconds() / 60
     stale = age_min > SCENARIO_MAX_AGE_MIN
+    # v4.85 — the bot's Week-2 record is richer than state+detail; the
+    # known fields render VERBATIM, each with its label. Anything the
+    # bot did not send simply does not render (never manufactured).
+    extras = {k: p.get(k) for k in
+              ("current_state", "bias", "freshness", "pine_dependency",
+               "event_phase", "macro_context", "invalidation",
+               "next_thing_to_watch")
+              if p.get(k) not in (None, "", [])}
+    missing = p.get("missing_confirmation") or []
     return {"present": True, "symbol": symbol,
             "state": str(p.get("state", ""))[:80],
             "detail": str(p.get("detail", ""))[:200],
+            "extras": extras,
+            "missing_confirmation": [str(m)[:120] for m in missing][:8],
             "scenario_id": str(p.get("scenario_id", ""))[:64],
             "as_of": as_of, "age_min": round(age_min),
             "stale": stale,

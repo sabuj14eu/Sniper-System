@@ -1,5 +1,23 @@
 # Changelog
 
+## 4.85 — the scenario card learns the bot's full vocabulary
+
+The bot session's scenario poster went live and their first dry-run
+records showed a richer record than state+detail: current_state, bias,
+freshness, pine_dependency, event_phase, macro_context, invalidation,
+next_thing_to_watch, missing_confirmation. The 🎬 card now renders
+every known field VERBATIM with its label — and a field the bot did not
+send simply does not render (never manufactured; their own "UNKNOWN
+(never manufactured)" strings display as sent, which is the point).
+
+Path confirmed to the bot session: `/webhooks/brain/scenario` exactly
+as they defaulted — no env change needed. Contract reminders that
+matter: X-Brain-Secret header required; `as_of` = last closed bar's
+close in ISO UTC (their choice, and the right one — the state's clock
+is the bar that produced it); POST on state change only.
+
+569 tests.
+
 ## 4.84 — Week-2 collection lands (scorecard + live scenario)
 
 The bot session ships Week-2 autonomy collection; the platform's half:
