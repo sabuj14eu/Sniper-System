@@ -41,12 +41,19 @@ def _clean_events(db):
 def test_stale_bias_renders_stale_on_macro_and_does_not_vote_in_alignment(user_client):
     db = SessionLocal()
     try:
-        with borrowed_bias(db, "SILVER", 24 * 4, trend="bullish"):
+        with borrowed_bias(db, "SILVER", 24 * 4, trend="bullish") as row:
             r = user_client.get("/macro")
             assert r.status_code == 200
             # the stale row says STALE with its age and its LAST opinion,
-            # never a bare current-looking badge
-            assert "STALE 4d" in r.text
+            # never a bare current-looking badge. The expected day count
+            # comes from the SAME market clock the page uses — on a
+            # weekend the clock freezes at Friday 22:00 (v4.82), so a
+            # wall-clock "4d" fixture honestly reads 3d on Saturday.
+            from app.services.scanner import bias_freshness
+
+            _, stale_h = bias_freshness(row, "SILVER")
+            assert stale_h and stale_h >= 24
+            assert f"STALE {round(stale_h / 24)}d" in r.text
             assert "was BULLISH" in r.text
             assert "stale bias row(s) excluded" in r.text
     finally:

@@ -1044,6 +1044,19 @@ def v7_desk(request: Request, db: Session = Depends(get_db),
     })
 
 
+@router.get("/readiness")
+def readiness(request: Request, db: Session = Depends(get_db),
+              user: User = Depends(current_user)):
+    """🛫 v4.83 — the weekly autonomy-readiness report as a page.
+    Rendered verbatim from the pushed doc artifact; authors nothing."""
+    from app.services.readiness import board as readiness_board
+
+    return templates.TemplateResponse(request, "dash/readiness.html", {
+        "user": user, "active": "readiness", "now": utcnow(),
+        "r": readiness_board(db),
+    })
+
+
 @router.get("/brain-docs")
 def brain_docs(request: Request, doc: str = "", db: Session = Depends(get_db),
                user: User = Depends(current_user)):

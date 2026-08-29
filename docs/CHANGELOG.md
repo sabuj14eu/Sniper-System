@@ -1,5 +1,33 @@
 # Changelog
 
+## 4.83 — 🛫 the Readiness page (the weekly report gets a home)
+
+Shyam, on the bot session's AUTONOMY_READINESS verdict (🟡 SHADOW ONLY,
+shadow already hunting SILVER/GBPUSD/US30 in dry-run): "can i have one
+new page with this report weekly."
+
+- **/readiness**, in the nav beside Brain Docs. Renders the newest
+  pushed report VERBATIM (plain text, no markup interpretation), with:
+  the VERDICT line lifted and coloured by the report's OWN emoji
+  (🟢/🟡/🔴 — never re-judged); a chip strip counting the report's own
+  words (PASS × 2 · DEVELOPING × 1 · NOT RUN × 1 — counts, never a
+  re-grade); every previous week kept below, append-only, each with its
+  own verdict tone.
+- **A missed week is loud.** Weekly cadence + one grace day: a report
+  older than 8 days renders ⛔ OVERDUE with its age — an absent report
+  is a fact, not a blank. No report at all renders the instruction for
+  filling it, never an invented one.
+- **The platform authors nothing and arms nothing.** The page states
+  it: the path to 🟢 belongs to the report; AUTO_LIVE_ARM stays a human
+  hand's decision.
+- Transport is the EXISTING doc-artifact push (`/webhooks/brain/
+  artifact`, kind:"doc") — the bot box's weekly cron adds one POST of
+  `docs/AUTONOMY_READINESS_<date>.md` (path containing
+  AUTONOMY_READINESS is the match key). One line for their Sunday cron;
+  recorded in OPEN_ITEMS.
+
+565 tests.
+
 ## 4.82 — the weekend perf order, and the chart stops wishing
 
 The bot session's measured diagnosis: timeouts at 0.35% CPU with 271GB

@@ -592,7 +592,12 @@ waiting on from the bot box, oldest first; delete lines as they land:
    Their ask ("measure a slow endpoint before and after") = run
    `python -m scripts.page_timing GOLD SILVER ETH` after the deploy and
    compare against the 2026-08-26 numbers in chat.
-7. **Friday agenda confirmed:** GOLD verdict (⚖️ /v7 card + their
+7. **Weekly readiness push (new, v4.83):** the /readiness page renders
+   whatever the bot box posts as a doc artifact whose path contains
+   AUTONOMY_READINESS (existing `/webhooks/brain/artifact`, kind
+   "doc", markdown in payload). Add one POST to the Sunday cron after
+   the report generates; the page goes ⛔ OVERDUE at 8 days on its own.
+8. **Friday agenda confirmed:** GOLD verdict (⚖️ /v7 card + their
    journal), gate counterfactuals, Phase 1 formal close (their
    coverage: 14,941 resolved vs target 200).
 
