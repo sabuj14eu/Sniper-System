@@ -700,12 +700,12 @@ def sensor_versions(db: Session) -> dict:
     two different instruments ("a sensor that keeps changing measures
     nothing" — the constitution's own words). That is only unmanageable
     if the boundary is INVISIBLE, so this read model makes it visible:
-    mirrored signals grouped by the `pine_v` key their payload carries,
-    with first/last seen timestamps.
+    mirrored signals grouped by the `pine_ver` key their payload carries
+    (present since v18.8), with first/last seen timestamps.
 
-    Rows before the stamp exists group as UNSTAMPED — honest, never
-    guessed, and never back-filled: we cannot know which calculation
-    produced a signal that did not say.
+    Only PRE-v18.8 rows group as UNSTAMPED — honest, never guessed, and
+    never back-filled: we cannot know which calculation produced a
+    signal that did not say.
 
     Nothing here re-grades anything. It answers one question: is the
     evidence on this page measured by ONE sensor or several?
@@ -717,7 +717,15 @@ def sensor_versions(db: Session) -> dict:
             .filter(Signal.system.in_(("v18", "v7"))).all())
     groups: dict[str, dict] = {}
     for created_at, payload in rows:
-        v = str((payload or {}).get("pine_v")
+        # v4.91 CORRECTION: the real key is `pine_ver` and it has been in
+        # every payload since v18.8 — v4.90 read `pine_v`/`pine_version`
+        # (neither exists) and would have called EVERY signal UNSTAMPED
+        # forever. The Pine session caught it; a case-sensitive grep for
+        # `pineVer`/`PINE_VER` had missed the lowercase key. Aliases are
+        # kept as fallbacks ONLY for reading, never asked for: two
+        # version keys would one day disagree.
+        v = str((payload or {}).get("pine_ver")
+                or (payload or {}).get("pine_v")
                 or (payload or {}).get("pine_version") or "").strip()
         key = v or "UNSTAMPED"
         ts = aware(created_at)
@@ -738,9 +746,10 @@ def sensor_versions(db: Session) -> dict:
                  "instruments; cut by version before concluding anything."
                  if mixed else
                  "one sensor version across the mirrored population"),
-        "ask": ("Pine appends \"pine_v\":\"<version>\" to every alert "
-                "payload (APPEND-ONLY: a new key, nothing renamed or "
-                "removed). Rows from before that stamp read UNSTAMPED and "
+        "ask": ("Grouped by Pine's OWN `pine_ver` key, present in every "
+                "payload since v18.8 — no new key was asked for and none "
+                "should be added: two version keys would one day "
+                "disagree. Only pre-v18.8 rows read UNSTAMPED, and they "
                 "are never back-filled — a signal that did not say which "
                 "calculation produced it cannot be told later."),
     }

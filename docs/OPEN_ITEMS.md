@@ -569,15 +569,26 @@ leg is invented for a scenario price never visited. Also: after Friday
 RE-GATE / KEEP ENABLED review — platform mirror population beside v7's
 own journal, two populations as always.
 
-**PINE-CALC-1 — the sensor version stamp (opened 2026-08-31, before
-Shyam's Pine calculation fix).** Pine's alert payload carries NO version
-key, so a calculation change is invisible to every pooled statistic.
-ASK (append-only, one string): every alert payload gains
-`"pine_v":"<version>"`. The platform is ready — the ingest passes
-unknown keys through verbatim, `sensor_versions()` groups the mirrored
-population by that key, and /desk raises ⚠️ MIXED SENSOR POPULATION the
-moment two versions coexist. Pre-stamp rows read UNSTAMPED forever
-(never back-filled). ALSO REQUIRED at the change: the ALERT CEREMONY —
+**PINE-CALC-1 — v18.13 calculation fix + the sensor boundary
+(2026-08-31; ASK CLOSED same day).** The version stamp already existed:
+`pine_ver`, in every payload since v18.8. My "no version key" claim was
+a case-sensitive grep miss, corrected by the Pine session; v4.91 keys on
+`pine_ver` and a new test reads the name from the indicator source so
+the mistake cannot recur. NO new key is to be added — two version keys
+would one day disagree.
+ROOT CAUSE (Pine session, 2026-08-31): ONE bug, not three — v18.12's
+three `request.security_lower_tf` calls for the DXY squelch blew
+TradingView's per-study memory limit on the heaviest 24h symbols; a
+stopped study draws nothing (the vanished panels) and never reaches
+`alert()` (SILVER 3d / US100 5d silent). v18.13 collapses them to one
+guarded request, fixes bare `"DXY"` → `"TVC:DXY"`, stamps
+`pine_ver:"18.13"` and appends `structure`. This CLOSES BOT-BIAS-1's
+silence symptom and BOT-BRIDGE-1's sibling — verify by watching SILVER
+and US100 resume posting after the ceremony.
+STILL OWED: the ALERT CEREMONY (delete + recreate EVERY alert — an old
+alert keeps running the OLD dying script, which is exactly how a symbol
+stays quiet for days while the chart looks fine), and if the ⚠ ever
+returns, capture the one-line red text BEFORE anything else. ALSO REQUIRED at the change: the ALERT CEREMONY —
 delete and recreate EVERY TradingView alert ("Any alert() function
 call"); alerts freeze the script at creation time, so an un-recreated
 alert keeps firing the OLD calculation while the chart shows the new

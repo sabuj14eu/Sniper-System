@@ -1,5 +1,37 @@
 # Changelog
 
+## 4.91 — correction: the key is `pine_ver`, and it always was
+
+The Pine session corrected v4.90 and was right. My claim "the payload
+carries no version stamp" came from a CASE-SENSITIVE grep for
+`pineVer`/`PINE_VER`/`script_version` that missed the lowercase
+`pine_ver` shipping in every payload since v18.8. v4.90 then read
+`pine_v`/`pine_version` — neither of which exists — so the /desk banner
+would have labelled EVERY signal UNSTAMPED forever: a wrong answer
+wearing the costume of a clean one.
+
+- `sensor_versions()` now keys on **`pine_ver`** (the real key, read
+  first), with the non-existent aliases kept only as read-fallbacks and
+  never asked for. Their refusal to add a second version key is right
+  and is recorded: two version keys would one day disagree.
+- **Only pre-v18.8 rows are UNSTAMPED** — not "everything before today".
+- **A CLOCK NEEDS TWO WITNESSES, applied to a field name.** New test
+  reads the key name out of the indicator SOURCE and asserts the read
+  model uses it, so a rename or a mistyped key fails loudly instead of
+  the page quietly showing UNSTAMPED. A field name asserted from memory
+  is exactly the single-witness mistake the constitution already bans
+  for timestamps.
+- No platform work is owed for v18.13 otherwise: `structure` is
+  appended to the payload and the mirror stores unknown keys verbatim
+  (Iron Rule 2), so it arrives with no change here. `pine_ver` moving
+  to "18.13" will simply raise the MIXED SENSOR banner with both
+  versions and their date ranges — which is the boundary doing its job.
+
+PINE-CALC-1 in OPEN_ITEMS updated: the ask is closed (no new key
+needed); what remains is the ceremony and the SILVER/US100 watch.
+
+582 tests.
+
 ## 4.90 — the sensor version boundary (before Pine's calculation changes)
 
 Shyam: "Pine show calculation error so do you want something new or
