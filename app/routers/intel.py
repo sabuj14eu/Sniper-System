@@ -1037,10 +1037,18 @@ def v7_desk(request: Request, db: Session = Depends(get_db),
         rvt = rejected_vs_traded(db, "GOLD")
     except Exception as exc:                     # noqa: BLE001
         rvt = {"fault": f"{type(exc).__name__}: {str(exc)[:140]}"}
+    # v4.89 — runner evidence collection (A: fixed ladder vs B: trail).
+    try:
+        from app.services.decision_log import runner_replay
+
+        rrep = runner_replay(db)
+    except Exception as exc:                     # noqa: BLE001
+        rrep = {"fault": f"{type(exc).__name__}: {str(exc)[:140]}"}
     return templates.TemplateResponse(request, "dash/v7.html", {
         "user": user, "active": "v7_desk", "now": utcnow(),
         "v": v7_view_desk(db, user_id=user.id),
         "rvt": rvt,
+        "rrep": rrep,
     })
 
 

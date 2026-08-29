@@ -1,5 +1,45 @@
 # Changelog
 
+## 4.89 — runner evidence collection + the visible rail (freeze honoured)
+
+The bot session accepted v4.88 as the SHADOW BASELINE and froze runner
+logic: "do not add more runner logic just for the sake of adding
+features. Next phase = EVIDENCE COLLECTION." Honoured — nothing in this
+release changes a single management rule. Two builds, both ordered:
+
+- **🏃 Runner replay on /v7 (`runner-replay-v1`, COUNTERFACTUAL).** For
+  every eligible closed real position (entry+SL+TP1, TP1 traded, ≥2R
+  seen), the closed bars replay through the SAME classifier the live
+  shadow uses, one bar at a time, no future information: the ten
+  ordered facts per trade (TP1 time, post-TP1 MFE/MAE, state durations,
+  reversal occurrence, trail candidates, hypothetical exit, runner R,
+  fixed-TP R) and the ordered report (additional R captured, R given
+  back, winners protected/killed, avg/median/max extension, drawdown
+  after TP1, profit left on table). The verdict line REFUSES the word
+  "better": under n=20 it says CANNOT SEPARATE; above it, numbers only —
+  "'better' is the ceremony's word, not this table's."
+- **🏃 RUNNER live card on /chart.** When a real position enters the
+  TREND family: 🔵 RUNNER ACTIVE / 🟡 RUNNER PROTECT / 🔴 RUNNER EXIT,
+  with TP1 ✓ · ≥2R ✓, the trend state, the action, the fixed why — and
+  the CRITICAL rail exactly as ordered: **BROKER STOP** and **SHADOW
+  CANDIDATE** as separate labelled numbers with their DIFFERENCE and
+  "🟡 PROTECTION COULD TIGHTEN", stamped SUGGESTION ONLY — the shadow
+  candidate can never be mistaken for the real stop.
+- The FINAL GATE recorded in OPEN_ITEMS: no broker-side stop movement
+  until replay comparison complete + management evidence sufficient +
+  no-widen invariant proven + state-machine invariant proven + real
+  shadow sample collected + explicit human approval. Until then:
+  SHADOW ONLY.
+
+The entry-brain + news-brain chain (NEWS → REGIME → SCENARIO →
+CONFIRMATION → ENTRY → MANAGEMENT → EXIT) is the agreed architecture to
+freeze toward — and most of its links already exist on this platform
+(playbook, market map, urgent cards, runner). What remains is wiring
+their sequence into one front-end state machine; that build waits, by
+the same discipline, for the current rules to finish collecting.
+
+579 tests.
+
 ## 4.88 — the five runner situations, walked bar by bar
 
 Shyam ordered five specific situations tested. All five now walk as

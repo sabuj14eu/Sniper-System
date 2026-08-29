@@ -569,6 +569,15 @@ leg is invented for a scenario price never visited. Also: after Friday
 RE-GATE / KEEP ENABLED review — platform mirror population beside v7's
 own journal, two populations as always.
 
+**THE RUNNER FINAL GATE (recorded 2026-08-31, bot-session order,
+verbatim).** No broker-side stop movement until ALL of: ✓ replay
+comparison complete (🏃 /v7 card, n≥20) · ✓ management evidence
+sufficient · ✓ no-widen invariant proven · ✓ state-machine invariant
+proven · ✓ real shadow sample collected · ✓ explicit human approval.
+Until then: SHADOW ONLY. The replay table never says "better" — the
+ceremony does. Runner logic is FROZEN at the v4.88 baseline; evidence
+collects.
+
 **PLAT-CF-1 — the counterfactual classifier (accepted 2026-08-30,
 Week-2 §9/§10, assigned to the platform's truth layer).** Over WAIT
 lane observations (each carries level, distance, bar_ts): replay every

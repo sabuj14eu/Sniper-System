@@ -431,6 +431,48 @@ PLATFORM_SECRET=&lt;the platform's BB_BRAIN_WEBHOOK_SECRET&gt;</pre>
   {% endif %}
 </div>
 
+{# ══ 🏃 RUNNER REPLAY (v4.89) — fixed TP ladder vs structure trail,
+   COUNTERFACTUAL, and this table never says "better": the ceremony
+   does, after replay + shadow sample + human approval. ══ #}
+<div class="bg-slate-900 border border-slate-800 rounded-xl p-4 mb-6">
+  <div class="flex flex-wrap items-center gap-2 mb-2">
+    <h3 class="font-semibold text-white">🏃 Runner replay — fixed ladder (A) vs structure trail (B)</h3>
+    <span class="text-[10px] bg-amber-900/60 text-amber-300 rounded px-2 py-0.5 font-semibold">{{ rrep.get('label', 'COUNTERFACTUAL') }}</span>
+    <span class="text-[10px] text-slate-500 font-mono">{{ rrep.get('rule') }}</span>
+  </div>
+  {% if rrep.get('fault') %}
+  <div class="text-[11px] text-rose-400">FAULT — {{ rrep.fault }}</div>
+  {% else %}
+  {% set rp = rrep.report %}
+  <div class="grid grid-cols-3 md:grid-cols-5 gap-3 text-center text-xs mb-2">
+    <div><div class="text-lg font-bold text-white">{{ rp.n }}</div><div class="text-slate-500">eligible runners</div></div>
+    <div><div class="text-lg font-bold {{ 'text-emerald-400' if rp.net_delta_r > 0 else 'text-rose-400' if rp.net_delta_r < 0 else 'text-white' }}">{{ '%+.2f' % rp.net_delta_r }}R</div><div class="text-slate-500">net Δ (B − A)</div></div>
+    <div><div class="text-lg font-bold text-emerald-400">{{ rp.winners_protected }}</div><div class="text-slate-500">protected (Δ≥0)</div></div>
+    <div><div class="text-lg font-bold text-rose-400">{{ rp.winners_killed }}</div><div class="text-slate-500">killed (Δ<0)</div></div>
+    <div><div class="text-lg font-bold text-white">{{ rp.r_given_back }}</div><div class="text-slate-500">R given back</div></div>
+  </div>
+  <div class="text-[11px] text-slate-500 mb-2">
+    additional R captured {{ rp.additional_r }} · extension avg {{ rp.avg_extension_r }} / median {{ rp.median_extension_r }} / max {{ rp.max_extension_r }}
+    · worst drawdown after TP1 {{ rp.worst_drawdown_after_tp1_r }}R · profit left on table {{ rp.profit_left_on_table_r }}R/trade
+    · skipped: {{ rp.skipped.no_levels }} no-levels, {{ rp.skipped.no_bars }} no-bars, {{ rp.skipped.not_eligible }} not-eligible</div>
+  <div class="text-[11px] font-semibold text-amber-300 mb-2">⚖️ {{ rrep.verdict }}</div>
+  {% if rrep.rows %}
+  <table class="data w-full text-xs">
+    <tr><th>ticket</th><th>sym</th><th>MFE/MAE after TP1</th><th>cont/weak bars</th><th>exit (hyp)</th><th>B runner R</th><th>A fixed R</th><th>Δ</th></tr>
+    {% for r in rrep.rows %}
+    <tr><td class="font-mono">{{ r.ticket }}</td><td>{{ r.symbol }}</td>
+      <td class="font-mono">{{ r.mfe_after_tp1_r }} / {{ r.mae_after_tp1_r }}</td>
+      <td>{{ r.dur_continuing }}/{{ r.dur_weakening }}{{ ' · REV' if r.reversal_seen }}</td>
+      <td class="text-[10px]">{{ r.hyp_exit_why }} @ {{ r.hyp_exit_px }}</td>
+      <td class="font-mono">{{ r.runner_r }}</td><td class="font-mono">{{ r.fixed_r }}</td>
+      <td class="font-mono {{ 'text-emerald-400' if r.delta_r > 0 else 'text-rose-400' if r.delta_r < 0 else '' }}">{{ '%+.2f' % r.delta_r }}</td></tr>
+    {% endfor %}
+  </table>
+  {% endif %}
+  <div class="text-[10px] text-slate-600 mt-2">{{ rrep.note }}</div>
+  {% endif %}
+</div>
+
 <div class="text-[11px] text-slate-600">{{ v.note }} Iron Rule 1: the platform never executes.
   Iron Rule 5: a missing heartbeat is UNKNOWN, never healthy.</div>
 {% endblock %}

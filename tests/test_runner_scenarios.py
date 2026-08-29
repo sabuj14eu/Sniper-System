@@ -171,3 +171,82 @@ def test_5_normal_trend_without_any_event_behaves_identically(client):
         db.query(Candle).filter_by(symbol=SYM).delete()
         db.commit()
         db.close()
+
+
+def test_v489_replay_compares_a_and_b_without_calling_either_better(client):
+    """One synthetic closed SELL runner: TP1 traded, ran to ~6R, then a
+    reversal bar. The replay must produce the ten ordered facts and a
+    verdict that refuses the word 'better' under the floor."""
+    from app.services.decision_log import runner_replay
+
+    db = SessionLocal()
+    try:
+        db.query(Candle).filter_by(symbol=SYM).delete()
+        db.query(Trade).filter_by(symbol=SYM).delete()
+        t0 = NOW - timedelta(hours=8)
+        closes = [100 - i * 0.8 for i in range(16)]      # SELL runner
+        closes += [96.5]                                  # reversal close
+        for i, c in enumerate(closes):
+            db.add(Candle(symbol=SYM, tf="15m",
+                          ts=t0 + timedelta(minutes=15 * i),
+                          open=c + 0.5, high=c + 0.8, low=c - 0.2, close=c))
+        t = Trade(user_id=1, symbol=SYM, direction="SELL", status="closed",
+                  ticket="RNW-RE", entry_price=100.0, sl=101.0, tp=99.0,
+                  exit_price=96.5, open_time=t0,
+                  close_time=t0 + timedelta(minutes=15 * len(closes)))
+        db.add(t)
+        db.commit()
+        rep = runner_replay(db, days=2)
+        assert rep["label"] == "COUNTERFACTUAL"
+        row = next(r for r in rep["rows"] if r["ticket"] == "RNW-RE")
+        # the ten ordered facts all present
+        for k in ("tp1_at", "mfe_after_tp1_r", "mae_after_tp1_r",
+                  "dur_continuing", "dur_weakening", "reversal_seen",
+                  "trail_candidates", "hyp_exit_px", "runner_r", "fixed_r"):
+            assert k in row, k
+        # B captured more than the 1R fixed ladder on this runner
+        assert row["fixed_r"] == 1.0
+        assert row["runner_r"] > row["fixed_r"]
+        # and the verdict refuses to conclude under the floor
+        assert "CANNOT SEPARATE" in rep["verdict"]
+        assert "better" not in rep["verdict"].split("CANNOT")[0]
+    finally:
+        db.query(Trade).filter_by(symbol=SYM).delete()
+        db.query(Candle).filter_by(symbol=SYM).delete()
+        db.commit()
+        db.close()
+
+
+def test_v489_runner_card_shows_broker_and_shadow_stops_apart(user_client, client):
+    """CRITICAL rail: the card must render BROKER STOP and SHADOW
+    CANDIDATE as separate labelled numbers with SUGGESTION ONLY."""
+    from tests.test_scanner import _post_candles
+
+    db = SessionLocal()
+    try:
+        db.query(Candle).filter_by(symbol=SYM).delete()
+        db.query(Trade).filter_by(symbol=SYM).delete()
+        # falling bars ending recently, so the classifier sees a live runner
+        t0 = NOW - timedelta(hours=4)
+        for i in range(14):
+            c = 100 - i * 1.0
+            db.add(Candle(symbol=SYM, tf="15m",
+                          ts=t0 + timedelta(minutes=15 * i),
+                          open=c + 0.5, high=c + 0.8, low=c - 0.2, close=c))
+        uid = db.execute(__import__("sqlalchemy").text(
+            "select id from users limit 1")).scalar()
+        t = Trade(user_id=uid, symbol=SYM, direction="SELL", status="open",
+                  ticket="RNW-CARD", entry_price=100.0, sl=102.0, tp=99.0,
+                  open_time=t0)
+        db.add(t)
+        db.commit()
+        page = user_client.get(f"/chart?symbol={SYM}").text
+        assert "RUNNER" in page
+        assert "BROKER STOP" in page and "SHADOW CANDIDATE" in page
+        assert "SUGGESTION ONLY" in page
+        assert "never the broker stop" in page
+    finally:
+        db.query(Trade).filter_by(symbol=SYM).delete()
+        db.query(Candle).filter_by(symbol=SYM).delete()
+        db.commit()
+        db.close()

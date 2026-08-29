@@ -211,6 +211,50 @@
     {% if ev.get('max_r') is not none %}<span class="text-slate-500">best {{ '%.1fR' % ev.max_r }}{% if ev.get('min_r') is not none %} · worst {{ '%.1fR' % ev.min_r }}{% endif %}</span>{% endif %}
   </div>
   {% endif %}
+  {# ══ 🏃 RUNNER CARD (v4.89, bot-session order) — human-readable state
+     with the CRITICAL rail: broker stop and shadow candidate side by
+     side, never conflated. SUGGESTION ONLY, always. ══ #}
+  {% if bot.get('stage') == 'ACTIVE' and mgmt.positions %}
+  {% set rp0 = mgmt.positions[0] %}
+  {% if rp0.state in ('TREND_CONTINUING', 'TREND_WEAKENING', 'TREND_REVERSAL') %}
+  {% set rsh = (rp0.levels or {}).get('shadow_action') %}
+  {% set rtone = {'TREND_CONTINUING': ('🔵 RUNNER ACTIVE', '🟢 CONTINUING', 'border-sky-600/60'),
+                  'TREND_WEAKENING': ('🟡 RUNNER PROTECT', '🟡 WEAKENING', 'border-amber-600/60'),
+                  'TREND_REVERSAL': ('🔴 RUNNER EXIT', '🔴 REVERSAL', 'border-rose-600/70')}[rp0.state] %}
+  <div class="mb-3 bg-slate-950/70 border-2 {{ rtone[2] }} rounded-xl p-4">
+    <div class="flex flex-wrap items-center justify-between gap-2">
+      <span class="text-xl font-black text-white">{{ rtone[0] }}</span>
+      <span class="text-[11px] text-slate-400">TP1 ✓ · ≥2R ✓ · closed 15m bars only</span>
+    </div>
+    <div class="grid md:grid-cols-2 gap-3 mt-2 text-sm">
+      <div>
+        <div><span class="text-[10px] uppercase tracking-wider text-slate-500">trend</span>
+          <span class="font-bold ml-2">{{ rtone[1] }}</span></div>
+        <div class="mt-1"><span class="text-[10px] uppercase tracking-wider text-slate-500">action</span>
+          <span class="font-semibold text-white ml-2">{{ rp0.action.replace('_', ' ') }}</span></div>
+        <div class="text-[11px] text-slate-400 mt-1">{% for w in rp0.why[:2] %}{{ w }}{{ ' ' }}{% endfor %}</div>
+      </div>
+      <div class="bg-slate-900 rounded-lg p-3">
+        {% set bsl = rp0.position.get('sl') if rp0.position else None %}
+        <div class="flex justify-between text-xs"><span class="text-slate-500">BROKER STOP</span>
+          <span class="font-mono font-bold text-white">{{ bsl | px(symbol) if bsl is not none else 'NONE ON BROKER' }}</span></div>
+        {% if rsh %}
+        <div class="flex justify-between text-xs mt-1"><span class="text-slate-500">SHADOW CANDIDATE</span>
+          <span class="font-mono font-bold text-amber-300">{{ rsh.candidate_sl | px(symbol) }}</span></div>
+        {% if bsl is not none %}
+        <div class="flex justify-between text-xs mt-1"><span class="text-slate-500">DIFFERENCE</span>
+          <span class="font-mono text-slate-300">{{ '%+.5g' % (rsh.candidate_sl - bsl) }}</span></div>
+        <div class="text-[11px] mt-1 text-amber-300 font-semibold">🟡 PROTECTION COULD TIGHTEN</div>
+        {% endif %}
+        {% else %}
+        <div class="text-[11px] text-slate-500 mt-1">no shadow candidate this bar — {{ 'the reversal card suggests exit, not a stop move' if rp0.state == 'TREND_REVERSAL' else 'candidate refused (would widen) or too few bars' }}</div>
+        {% endif %}
+        <div class="text-[10px] text-rose-300/90 font-semibold mt-1">SUGGESTION ONLY — the shadow candidate is never the broker stop; this desk has no path to MT5 in any phase.</div>
+      </div>
+    </div>
+  </div>
+  {% endif %}
+  {% endif %}
   {% set sh = bot.get('shadow_action') %}
   {% if sh %}
   <div class="text-[11px] bg-slate-950/60 border border-amber-800/50 rounded px-2 py-1 mb-2">
