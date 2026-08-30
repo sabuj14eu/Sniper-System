@@ -235,7 +235,12 @@
         <div class="text-[11px] text-slate-400 mt-1">{% for w in rp0.why[:2] %}{{ w }}{{ ' ' }}{% endfor %}</div>
       </div>
       <div class="bg-slate-900 rounded-lg p-3">
-        {% set bsl = rp0.position.get('sl') if rp0.position else None %}
+        {# v4.95 — caught on the FIRST live runner render (BTC): this read
+           position.sl, a key the envelope never carried, so the card
+           said NONE ON BROKER while the shadow line below printed the
+           real old_sl — one card, two opposite claims. The broker stop's
+           lawful home is invalidation.hard (V7_FACT). #}
+        {% set bsl = (rp0.invalidation or {}).get('hard') %}
         <div class="flex justify-between text-xs"><span class="text-slate-500">BROKER STOP</span>
           <span class="font-mono font-bold text-white">{{ bsl | px(symbol) if bsl is not none else 'NONE ON BROKER' }}</span></div>
         {% if rsh %}

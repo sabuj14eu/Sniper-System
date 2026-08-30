@@ -245,6 +245,13 @@ def test_v489_runner_card_shows_broker_and_shadow_stops_apart(user_client, clien
         assert "BROKER STOP" in page and "SHADOW CANDIDATE" in page
         assert "SUGGESTION ONLY" in page
         assert "never the broker stop" in page
+        # v4.95 — the trade HAS a stop (102.0): the card must show it,
+        # not "NONE ON BROKER" (the first live render read a key the
+        # envelope never carried and denied a stop that existed while
+        # the shadow line printed it — one card, two opposite claims)
+        assert "NONE ON BROKER" not in page
+        assert "102.0" in page          # the real broker stop rendered
+        assert "DIFFERENCE" in page     # and the comparison line with it
     finally:
         db.query(Trade).filter_by(symbol=SYM).delete()
         db.query(Candle).filter_by(symbol=SYM).delete()

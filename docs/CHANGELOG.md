@@ -1,5 +1,33 @@
 # Changelog
 
+## 4.95 — the runner card's first live render, corrected (pre-open check)
+
+Shyam ran the final pre-open read on /chart (BTC, weekend session) and
+the page mostly proved itself: the WEEKEND clock held FX/metals CLOSED
+while BTC ran LIVE; the urgent cards correctly closed the entry
+question over an open position; the runner card lit for the FIRST time
+on a real trade (TP1 ✓, ≥2R ✓ — best 26.9R on the 5-day BTC BUY),
+CONTINUING with the 6-bar trail at 77976.6 and the shadow action
+journaling MOVE SL 72380.2 → 77976.6, never-widen intact.
+
+One self-contradiction, caught exactly the way this system is meant to
+be read: **BROKER STOP said "NONE ON BROKER" while the shadow line two
+rows below printed the real old_sl 72380.2** — one card, two opposite
+claims. Cause: the card read `position.sl`, a key the management
+envelope never carried, so it would have denied EVERY broker stop
+forever. The broker stop's lawful home is `invalidation.hard`
+(V7_FACT); the card now reads it, the DIFFERENCE line renders with it,
+and the regression test asserts a real stop can never again print as
+NONE while the shadow action names it.
+
+Everything else on the paste verified correct, including the one that
+LOOKS wrong but is not: the levels panel shows the brain's 07:00 SELL
+plan while the position is a 5-day-old BUY — two different sources
+(the brain's latest plan vs the broker's open position), each labelled
+with its own provenance, exactly as designed.
+
+589 tests.
+
 ## 4.94 — the screen that contradicted itself (two v4.93 bugs)
 
 Shyam's live /admin/email showed a FILLED key box beside "⚠️ no key
