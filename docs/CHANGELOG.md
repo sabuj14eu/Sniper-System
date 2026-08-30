@@ -1,5 +1,30 @@
 # Changelog
 
+## 4.93 — email settings move into the admin panel (out of the terminal)
+
+The v4.92 fix left the CURE in the terminal: edit .env, type a secret at
+a shell prompt, restart. That first attempt ended with a live Brevo API
+key pasted into a chat window — the exact outcome Iron Rule 4 exists to
+prevent, and a workflow's fault before it is anyone's.
+
+- **/admin/email** — provider, From address, key, SMTP fields, in a form.
+  The key goes into a password field, is stored **encrypted** via the
+  existing `encrypt_secret` (Iron Rule 4), and is **never rendered
+  back**. Saving with the key field BLANK keeps the stored one — a form
+  that always renders blank must never wipe a working secret.
+- **Send test** button: a saved setting is not a delivered mail, so the
+  page proves it — SENT (check inbox and spam) or NOT SENT with the log
+  line named. Both outcomes audited.
+- `mailer.send_email()` reads the DB config FIRST, .env second — boxes
+  already configured by env keep working unchanged, and no redeploy is
+  needed to change providers ever again.
+- The page carries the three-click Brevo recipe including the step
+  everyone skips (verify the sender — the #1 cause of silent failure)
+  and the rule that a key seen in any chat, screenshot or ticket is
+  burned and must be regenerated.
+
+587 tests.
+
 ## 4.92 — the verification code that went nowhere (the BEMgers case)
 
 A real signup (b.e.m.beats@gmail.com) sat "active unverified" for days:

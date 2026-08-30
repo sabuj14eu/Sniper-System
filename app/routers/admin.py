@@ -209,6 +209,70 @@ def impersonate(uid: int, request: Request, db: Session = Depends(get_db), user:
 # --- brokers ---------------------------------------------------------------
 
 
+
+
+# --- Email delivery settings (v4.93) --------------------------------------
+# The BEMgers case ended with a live API key pasted into a chat window
+# because configuring mail required a terminal. It does not any more:
+# the key is typed into a password field, stored ENCRYPTED (Iron Rule 4),
+# never rendered back, and a Send-test button proves delivery on the spot.
+
+@router.get("/email")
+def email_page(request: Request, db: Session = Depends(get_db),
+               user: User = Depends(admin_user)):
+    from app.services.mailer import db_config
+
+    cfg = db_config()
+    return _page(request, "email", user, "email",
+                 cfg={"provider": cfg.get("provider", ""),
+                      "from": cfg.get("from", ""),
+                      "smtp_host": cfg.get("smtp_host", ""),
+                      "smtp_port": cfg.get("smtp_port", 587),
+                      "smtp_user": cfg.get("smtp_user", ""),
+                      "has_key": bool(cfg.get("api_key"))},
+                 msg=request.query_params.get("msg"),
+                 mail_health=_mail_health())
+
+
+@router.post("/email/save")
+def email_save(request: Request, provider: str = Form(""),
+               email_from: str = Form(""), api_key: str = Form(""),
+               smtp_host: str = Form(""), smtp_port: str = Form("587"),
+               smtp_user: str = Form(""),
+               db: Session = Depends(get_db), user: User = Depends(admin_user)):
+    from app.security import encrypt_secret
+
+    _set_setting(db, "email_provider", provider.strip())
+    _set_setting(db, "email_from", email_from.strip())
+    _set_setting(db, "email_smtp_host", smtp_host.strip())
+    _set_setting(db, "email_smtp_port", (smtp_port or "587").strip())
+    _set_setting(db, "email_smtp_user", smtp_user.strip())
+    # an empty key field means KEEP the stored one — never wipe a working
+    # secret because the form rendered it blank (it always renders blank)
+    if api_key.strip():
+        _set_setting(db, "email_api_key_enc", encrypt_secret(api_key.strip()))
+    audit(db, "admin_email_settings", f"provider={provider}",
+          actor=f"admin:{user.id}", request=request, commit=False)
+    db.commit()
+    return RedirectResponse("/admin/email?msg=Saved", status_code=302)
+
+
+@router.post("/email/test")
+def email_test(request: Request, to: str = Form(...),
+               db: Session = Depends(get_db), user: User = Depends(admin_user)):
+    from app.services.mailer import send_email
+
+    ok = send_email(to.strip(), "Brother Bot test email",
+                    "If you can read this, verification codes will arrive. "
+                    "Nothing else to do.")
+    msg = (f"SENT to {to.strip()} — check inbox and spam" if ok else
+           "NOT SENT — the provider refused or is unset. Check the logs "
+           "line for the exact reason: docker compose logs --tail=40 app")
+    audit(db, "admin_email_test", f"to={to.strip()} ok={ok}",
+          actor=f"admin:{user.id}", request=request)
+    return RedirectResponse(f"/admin/email?msg={msg}", status_code=302)
+
+
 @router.get("/brokers")
 def brokers_page(request: Request, db: Session = Depends(get_db), user: User = Depends(admin_user)):
     brokers = db.query(Broker).all()

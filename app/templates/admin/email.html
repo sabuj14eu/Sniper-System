@@ -1,0 +1,73 @@
+{% extends "admin/_base.html" %}
+{% block content %}
+{% if mail_health %}
+<div class="bg-rose-500/10 border border-rose-500/50 rounded-xl p-3 mb-4 text-rose-300 text-sm font-semibold">
+  📪 {{ mail_health.warn }}</div>
+{% endif %}
+{% if msg %}
+<div class="bg-slate-800 border border-slate-700 rounded-xl p-3 mb-4 text-sm text-slate-200">{{ msg }}</div>
+{% endif %}
+
+<h1 class="text-2xl font-bold text-white mb-1">📧 Email delivery</h1>
+<p class="text-sm text-slate-500 mb-5">Verification codes and notifications leave the platform through this
+  provider. The key is stored <b>encrypted</b> and is never shown again after saving — type it here, never in a
+  terminal and never in a chat window.</p>
+
+<div class="grid lg:grid-cols-2 gap-5">
+  <form method="post" action="/admin/email/save" class="bg-slate-900 border border-slate-800 rounded-xl p-5 space-y-3">
+    <h3 class="font-semibold text-white">Provider</h3>
+    <label class="block text-xs text-slate-400">Provider
+      <select name="provider" class="mt-1 w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white">
+        <option value="" {{ 'selected' if not cfg.provider }}>none — codes are DROPPED</option>
+        <option value="brevo" {{ 'selected' if cfg.provider == 'brevo' }}>Brevo (HTTP API — works when SMTP ports are blocked)</option>
+        <option value="smtp" {{ 'selected' if cfg.provider == 'smtp' }}>SMTP relay</option>
+      </select></label>
+
+    <label class="block text-xs text-slate-400">From address — must be a sender you VERIFIED at the provider
+      <input name="email_from" value="{{ cfg.from }}" placeholder="Brother Bot &lt;you@yourdomain.com&gt;"
+             class="mt-1 w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white"></label>
+
+    <label class="block text-xs text-slate-400">API key <span class="text-slate-600">(Brevo)</span> or SMTP password
+      <input type="password" name="api_key" autocomplete="new-password"
+             placeholder="{{ 'stored — leave blank to keep it' if cfg.has_key else 'paste the key here' }}"
+             class="mt-1 w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white font-mono"></label>
+    <div class="text-[11px] text-slate-500">{{ '🔐 a key is stored (encrypted). Leaving this blank keeps it.' if cfg.has_key else '⚠️ no key stored yet' }}</div>
+
+    <details class="text-xs text-slate-400">
+      <summary class="cursor-pointer">SMTP-only fields</summary>
+      <label class="block mt-2">Host<input name="smtp_host" value="{{ cfg.smtp_host }}"
+        class="mt-1 w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white"></label>
+      <label class="block mt-2">Port<input name="smtp_port" value="{{ cfg.smtp_port }}"
+        class="mt-1 w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white"></label>
+      <label class="block mt-2">Username<input name="smtp_user" value="{{ cfg.smtp_user }}"
+        class="mt-1 w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white"></label>
+    </details>
+
+    <button class="bg-brand text-slate-950 font-semibold rounded-lg px-4 py-2 text-sm">Save</button>
+  </form>
+
+  <div class="space-y-5">
+    <form method="post" action="/admin/email/test" class="bg-slate-900 border border-slate-800 rounded-xl p-5">
+      <h3 class="font-semibold text-white mb-1">Send a test — the only honest proof</h3>
+      <p class="text-xs text-slate-500 mb-3">A saved setting is not a delivered mail. This says SENT or NOT SENT,
+        and the reason is in the app log either way.</p>
+      <div class="flex gap-2">
+        <input name="to" type="email" required placeholder="your@email.com"
+               class="flex-1 bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white">
+        <button class="bg-slate-800 hover:bg-slate-700 rounded-lg px-4 py-2 text-sm text-white">Send test</button>
+      </div>
+    </form>
+
+    <div class="bg-slate-900 border border-slate-800 rounded-xl p-5 text-xs text-slate-400 space-y-2">
+      <h3 class="font-semibold text-white text-sm">Brevo in three clicks</h3>
+      <div>1. brevo.com → <b>SMTP &amp; API</b> → <b>API keys</b> → Generate. Choose <b>API key</b>, not MCP key.</div>
+      <div>2. <b>Senders, Domains &amp; IPs → Senders → Add a sender</b>, then click the link Brevo emails you.
+        An unverified sender is the #1 reason sends fail.</div>
+      <div>3. Paste the key on the left, put that same verified address in <b>From</b>, Save, then Send test.</div>
+      <div class="text-slate-600 pt-1 border-t border-slate-800">A key that has ever appeared in a chat, a
+        screenshot or a ticket is burned — delete it at the provider and generate a new one. This form is the
+        only place it should ever be typed.</div>
+    </div>
+  </div>
+</div>
+{% endblock %}
