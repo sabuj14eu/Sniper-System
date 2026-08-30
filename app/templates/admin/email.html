@@ -27,11 +27,21 @@
       <input name="email_from" value="{{ cfg.from }}" placeholder="Brother Bot &lt;you@yourdomain.com&gt;"
              class="mt-1 w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white"></label>
 
+    {# v4.94 — the field is type=text on purpose. As a password field a
+       browser autofilled it with dots while NO key was stored, so the
+       screen showed a filled box beside "no key stored yet" and Shyam
+       could not tell which was true. A secret you are pasting once is
+       better seen than guessed; it is never rendered BACK. #}
     <label class="block text-xs text-slate-400">API key <span class="text-slate-600">(Brevo)</span> or SMTP password
-      <input type="password" name="api_key" autocomplete="new-password"
-             placeholder="{{ 'stored — leave blank to keep it' if cfg.has_key else 'paste the key here' }}"
+      <input type="text" name="api_key" autocomplete="off" spellcheck="false"
+             data-lpignore="true" data-1p-ignore
+             placeholder="{{ 'leave blank to keep the stored key' if cfg.has_key else 'paste the key here, then press Save' }}"
              class="mt-1 w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white font-mono"></label>
-    <div class="text-[11px] text-slate-500">{{ '🔐 a key is stored (encrypted). Leaving this blank keeps it.' if cfg.has_key else '⚠️ no key stored yet' }}</div>
+    {% if cfg.has_key %}
+    <div class="text-[11px] text-emerald-400">🔐 key stored (encrypted){% if cfg.key_tail %}, ending <span class="font-mono">…{{ cfg.key_tail }}</span>{% endif %} — leaving the box blank keeps it.</div>
+    {% else %}
+    <div class="text-[11px] text-amber-400 font-semibold">⚠️ NO KEY STORED — mail will be dropped until you paste a key and press Save. (A filled-looking box can be your browser, not a stored key: this line is the truth.)</div>
+    {% endif %}
 
     <details class="text-xs text-slate-400">
       <summary class="cursor-pointer">SMTP-only fields</summary>

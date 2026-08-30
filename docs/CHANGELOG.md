@@ -1,5 +1,32 @@
 # Changelog
 
+## 4.94 — the screen that contradicted itself (two v4.93 bugs)
+
+Shyam's live /admin/email showed a FILLED key box beside "⚠️ no key
+stored yet", pressed Send test, and got NOT SENT. Both halves were my
+bugs, and the second is the worse kind — a page making two opposite
+claims at once, with no way to tell which was true:
+
+- **The key was never stored.** The field was `type=password`, so the
+  browser autofilled it with dots; the form posted an EMPTY key while
+  the screen looked full. It is now `type=text` with autofill/manager
+  hints off (a secret pasted once is better seen than guessed — it is
+  still never rendered BACK), the stored state prints a **non-secret
+  fingerprint** ("🔐 key stored, ending …abcd") so a real key is
+  provable, and saving a provider with no key anywhere now REFUSES
+  loudly instead of saving a config that silently drops mail.
+- **`_mail_health()` was blind to the DB config** — it read only .env,
+  so the 📪 banner and the resend message would have cried wolf forever
+  even after the form was used correctly. Both now read the same source
+  the mailer does, and both point at Admin → 📧 Email delivery instead
+  of at a .env line that no longer needs editing.
+- **Save now verifies the key with Brevo on the spot** (`GET /v3/account`)
+  and reports "key VERIFIED (account)" or Brevo's own rejection text. A
+  key that only proves itself at the next user signup is a key that
+  fails in front of a user.
+
+589 tests.
+
 ## 4.93 — email settings move into the admin panel (out of the terminal)
 
 The v4.92 fix left the CURE in the terminal: edit .env, type a secret at

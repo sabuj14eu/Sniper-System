@@ -70,7 +70,9 @@ def test_mail_health_warns_only_when_production_drops(monkeypatch):
     monkeypatch.setattr(type(s), "is_production", property(lambda self: True))
     monkeypatch.setattr(s, "email_provider", "console", raising=False)
     h = _mail_health()
-    assert h and "DROPPED" in h["warn"] and "BB_EMAIL_PROVIDER" in h["warn"]
+    # v4.94: the warning now points at the admin page, not at .env —
+    # the terminal is no longer the cure.
+    assert h and "DROPPED" in h["warn"] and "Email delivery" in h["warn"]
     monkeypatch.setattr(s, "email_provider", "brevo", raising=False)
     monkeypatch.setattr(s, "brevo_api_key", "k", raising=False)
     assert _mail_health() is None
@@ -102,7 +104,7 @@ def test_v493_key_stored_encrypted_never_rendered_and_blank_keeps_it(admin_clien
         # the page never renders the key back
         page = admin_client.get("/admin/email").text
         assert secret not in page
-        assert "a key is stored" in page
+        assert "key stored (encrypted)" in page
         # saving with a BLANK key keeps the stored one (never wipes it)
         admin_client.post("/admin/email/save", data={
             "provider": "brevo", "email_from": "Bot <a@b.c>", "api_key": ""},
@@ -150,6 +152,67 @@ def test_v493_db_config_overrides_env_and_test_button_reports_truth(admin_client
         r = admin_client.post("/admin/email/test", data={"to": "x@y.z"},
                               follow_redirects=False)
         assert "NOT" in r.headers["location"]
+    finally:
+        db.query(SystemSetting).filter(
+            SystemSetting.key.like("email_%")).delete(synchronize_session=False)
+        db.commit()
+        db.close()
+
+
+def test_v494_health_reads_db_config_and_page_proves_key_state(admin_client, monkeypatch):
+    """Two v4.93 bugs, from Shyam's live screen: the banner only read
+    .env (so it cried wolf after the form was used), and the password
+    field showed browser-autofilled dots beside 'no key stored yet' —
+    one screen making two opposite claims."""
+    from app.database import SessionLocal
+    from app.models.platform import SystemSetting
+    from app.routers.admin import _mail_health
+    from app.config import get_settings
+    from app.security import encrypt_secret
+
+    db = SessionLocal()
+    s = get_settings()
+    try:
+        db.query(SystemSetting).filter(
+            SystemSetting.key.like("email_%")).delete(synchronize_session=False)
+        db.commit()
+        monkeypatch.setattr(type(s), "is_production", property(lambda self: True))
+        monkeypatch.setattr(s, "email_provider", "console", raising=False)
+        assert _mail_health() is not None            # nothing configured
+        assert "Email delivery" in _mail_health()["warn"]   # points at the page
+
+        for k, v in (("email_provider", "brevo"),
+                     ("email_api_key_enc", encrypt_secret("K-abcd")),
+                     ("email_api_key_tail", "abcd")):
+            db.add(SystemSetting(key=k, value=v))
+        db.commit()
+        assert _mail_health() is None                # DB config counts now
+
+        page = admin_client.get("/admin/email").text
+        assert "key stored (encrypted)" in page
+        assert "…abcd" in page                       # provable, non-secret
+        assert "K-abcd" not in page                  # never the key itself
+    finally:
+        db.query(SystemSetting).filter(
+            SystemSetting.key.like("email_%")).delete(synchronize_session=False)
+        db.commit()
+        db.close()
+
+
+def test_v494_saving_a_provider_with_no_key_refuses_quietly_no_more(admin_client):
+    from app.database import SessionLocal
+    from app.models.platform import SystemSetting
+
+    db = SessionLocal()
+    try:
+        db.query(SystemSetting).filter(
+            SystemSetting.key.like("email_%")).delete(synchronize_session=False)
+        db.commit()
+        r = admin_client.post("/admin/email/save", data={
+            "provider": "brevo", "email_from": "a@b.c", "api_key": ""},
+            follow_redirects=False)
+        assert "NO%20KEY%20IS%20STORED" in r.headers["location"] or \
+               "NO KEY IS STORED" in r.headers["location"]
     finally:
         db.query(SystemSetting).filter(
             SystemSetting.key.like("email_%")).delete(synchronize_session=False)

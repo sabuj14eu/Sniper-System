@@ -79,18 +79,25 @@ def _mail_health() -> dict | None:
     log line; the signup page still says "code sent". Health endpoints
     lie — so the admin pages say it instead."""
     from app.config import get_settings
+    from app.services.mailer import db_config
 
     s = get_settings()
-    configured = ((s.email_provider == "smtp" and s.smtp_host)
+    # v4.94: this read ONLY .env, so once mail was configured through the
+    # admin form the banner kept crying wolf — a health check blind to
+    # half its own truth is worse than none.
+    cfg = db_config()
+    configured = ((cfg.get("provider") == "brevo" and cfg.get("api_key"))
+                  or (cfg.get("provider") == "smtp" and cfg.get("smtp_host"))
+                  or (s.email_provider == "smtp" and s.smtp_host)
                   or (s.email_provider == "brevo" and s.brevo_api_key))
     if configured or not s.is_production:
         return None
     return {"warn": ("NO EMAIL PROVIDER CONFIGURED — every verification "
                      "code is being DROPPED (users sign up and never get "
-                     "a mail). Set BB_EMAIL_PROVIDER=brevo + "
-                     "BB_BREVO_API_KEY (or smtp + BB_SMTP_*) in .env and "
-                     "restart. Until then use 'Mark email verified' on "
-                     "the user page.")}
+                     "a mail). Fix it in Admin → 📧 Email delivery: pick "
+                     "a provider, paste the key, Save, then Send test. "
+                     "Until then use 'Mark email verified' on the user "
+                     "page.")}
 
 @router.get("/users")
 def users_page(request: Request, q: str = "", page: int = 1, db: Session = Depends(get_db),
@@ -173,9 +180,10 @@ def user_action(
             raise HTTPException(400, "user has no email address")
         delivered = issue_otp(db, target.email, "verify_email", "email")
         msg = ("Verification code sent to " + target.email if delivered else
-               "EMAIL NOT DELIVERED — no mail provider is configured on "
-               "this box (BB_EMAIL_PROVIDER); the code was created but "
-               "went nowhere. Configure Brevo/SMTP or use Mark verified.")
+               "EMAIL NOT DELIVERED — the provider refused or is unset. "
+               "The code was created but went nowhere. Fix it in "
+               "Admin → 📧 Email delivery (Save, then Send test), or use "
+               "Mark email verified below.")
     elif action == "verify_email":
         target.email_verified = True
         msg = f"{target.email} marked verified by admin"
@@ -229,7 +237,8 @@ def email_page(request: Request, db: Session = Depends(get_db),
                       "smtp_host": cfg.get("smtp_host", ""),
                       "smtp_port": cfg.get("smtp_port", 587),
                       "smtp_user": cfg.get("smtp_user", ""),
-                      "has_key": bool(cfg.get("api_key"))},
+                      "has_key": bool(cfg.get("api_key")),
+                      "key_tail": _get_setting(db, "email_api_key_tail", "")},
                  msg=request.query_params.get("msg"),
                  mail_health=_mail_health())
 
@@ -251,10 +260,51 @@ def email_save(request: Request, provider: str = Form(""),
     # secret because the form rendered it blank (it always renders blank)
     if api_key.strip():
         _set_setting(db, "email_api_key_enc", encrypt_secret(api_key.strip()))
+        # v4.94: store a NON-SECRET fingerprint so the page can PROVE a
+        # key is stored (last 4 chars). Shyam's screen showed a filled
+        # password field — browser autofill — beside "no key stored":
+        # two claims, one screen, no way to tell which was true.
+        _set_setting(db, "email_api_key_tail", api_key.strip()[-4:])
     audit(db, "admin_email_settings", f"provider={provider}",
           actor=f"admin:{user.id}", request=request, commit=False)
     db.commit()
+
+    # A saved-but-unusable config is the failure this page exists to
+    # prevent, so the save itself checks and SAYS so.
+    from app.services.mailer import db_config
+
+    cfg = db_config()
+    if provider.strip() and not (cfg.get("api_key") or cfg.get("smtp_host")):
+        return RedirectResponse(
+            "/admin/email?msg=SAVED BUT NO KEY IS STORED — the key field "
+            "was empty when you pressed Save (a browser can fill the dots "
+            "without sending anything). Paste the key again and Save.",
+            status_code=302)
+    if cfg.get("provider") == "brevo" and cfg.get("api_key"):
+        ok, detail = _brevo_check(cfg["api_key"])
+        return RedirectResponse(
+            f"/admin/email?msg=Saved — key VERIFIED with Brevo ({detail})"
+            if ok else
+            f"/admin/email?msg=Saved, but Brevo REJECTED the key: {detail}",
+            status_code=302)
     return RedirectResponse("/admin/email?msg=Saved", status_code=302)
+
+
+def _brevo_check(api_key: str) -> tuple[bool, str]:
+    """v4.94 — ask Brevo whether the key is real, at save time. A key
+    that only proves itself on the first user signup is a key that
+    fails in front of a user."""
+    import httpx
+
+    try:
+        r = httpx.get("https://api.brevo.com/v3/account",
+                      headers={"api-key": api_key}, timeout=12)
+        if r.status_code == 200:
+            j = r.json()
+            return True, str(j.get("email") or j.get("companyName") or "account ok")[:60]
+        return False, f"HTTP {r.status_code} {r.text[:120]}"
+    except Exception as exc:                     # noqa: BLE001
+        return False, f"{type(exc).__name__}: {str(exc)[:100]}"
 
 
 @router.post("/email/test")
