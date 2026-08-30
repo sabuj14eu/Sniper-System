@@ -71,6 +71,27 @@ def admin_dashboard(request: Request, db: Session = Depends(get_db), user: User 
 # --- user management -------------------------------------------------------
 
 
+
+
+def _mail_health() -> dict | None:
+    """v4.92 — SILENT MAIL DROP made loud. In production with no provider
+    configured, send_email() drops every verification code with only a
+    log line; the signup page still says "code sent". Health endpoints
+    lie — so the admin pages say it instead."""
+    from app.config import get_settings
+
+    s = get_settings()
+    configured = ((s.email_provider == "smtp" and s.smtp_host)
+                  or (s.email_provider == "brevo" and s.brevo_api_key))
+    if configured or not s.is_production:
+        return None
+    return {"warn": ("NO EMAIL PROVIDER CONFIGURED — every verification "
+                     "code is being DROPPED (users sign up and never get "
+                     "a mail). Set BB_EMAIL_PROVIDER=brevo + "
+                     "BB_BREVO_API_KEY (or smtp + BB_SMTP_*) in .env and "
+                     "restart. Until then use 'Mark email verified' on "
+                     "the user page.")}
+
 @router.get("/users")
 def users_page(request: Request, q: str = "", page: int = 1, db: Session = Depends(get_db),
                user: User = Depends(admin_user)):
@@ -81,7 +102,8 @@ def users_page(request: Request, q: str = "", page: int = 1, db: Session = Depen
     total = query.count()
     rows = query.order_by(User.id.desc()).offset((page - 1) * 25).limit(25).all()
     return _page(request, "users", user, "users", rows=rows, q=q, page=page,
-                 pages=max(1, -(-total // 25)), total=total)
+                 pages=max(1, -(-total // 25)), total=total,
+                 mail_health=_mail_health())
 
 
 @router.get("/users/{uid}")
@@ -94,7 +116,8 @@ def user_detail(uid: int, request: Request, db: Session = Depends(get_db), user:
     logs = db.query(AuditLog).filter_by(user_id=uid).order_by(AuditLog.id.desc()).limit(30).all()
     plans = db.query(Plan).order_by(Plan.sort_order).all()
     return _page(request, "user_detail", user, "users", target=target, accounts=accounts,
-                 subs=subs, logs=logs, plans=plans, msg=request.query_params.get("msg"))
+                 subs=subs, logs=logs, plans=plans, msg=request.query_params.get("msg"),
+                 mail_health=_mail_health())
 
 
 @router.post("/users/{uid}/action")
@@ -138,6 +161,24 @@ def user_action(
                             expires_at=utcnow() + timedelta(days=30)))
     elif action == "kyc":
         target.kyc_status = value or "approved"
+    # v4.92 — the two remedies the BEMgers case was missing: an admin can
+    # re-send the code (and is TOLD whether it actually left the box), or
+    # verify the address by hand — audited like every action, and the
+    # manual path is the honest fallback while no mail provider is
+    # configured.
+    elif action == "resend_code":
+        from app.services.otp import issue_otp
+
+        if not target.email:
+            raise HTTPException(400, "user has no email address")
+        delivered = issue_otp(db, target.email, "verify_email", "email")
+        msg = ("Verification code sent to " + target.email if delivered else
+               "EMAIL NOT DELIVERED — no mail provider is configured on "
+               "this box (BB_EMAIL_PROVIDER); the code was created but "
+               "went nowhere. Configure Brevo/SMTP or use Mark verified.")
+    elif action == "verify_email":
+        target.email_verified = True
+        msg = f"{target.email} marked verified by admin"
     else:
         raise HTTPException(400, "Unknown action")
 

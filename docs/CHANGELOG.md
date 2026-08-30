@@ -1,5 +1,34 @@
 # Changelog
 
+## 4.92 — the verification code that went nowhere (the BEMgers case)
+
+A real signup (b.e.m.beats@gmail.com) sat "active unverified" for days:
+the box has NO email provider configured, and in production
+`send_email()` DROPS the mail with only a log line while the signup
+page says "code sent". Health endpoints lie; so did the signup flow.
+Three links in the chain, each now guarded:
+
+- **`issue_otp()` returns delivery truth.** The send result was being
+  discarded — the caller could not know the code went nowhere.
+- **Two admin remedies on the user page** (both audited): *Re-send
+  verification code*, whose result message says honestly whether the
+  mail LEFT THE BOX ("EMAIL NOT DELIVERED — no mail provider is
+  configured…") — and *Mark email verified (manual)*, the honest
+  fallback that unblocks a real user today.
+- **The drop is loud now**: in production with no provider, /admin/users
+  and every user detail page carry the 📪 banner naming the exact .env
+  fix. A dropped mail was invisible everywhere; now it is written where
+  the admin already looks.
+
+Config fix (the real cure, Shyam's hands): the mailer already supports
+Brevo (free ~300 mails/day, HTTP API — no SMTP port issues on a VPS).
+Create a key at brevo.com → SMTP & API → API keys, then add to
+/srv/brotherbot/.env: BB_EMAIL_PROVIDER=brevo and BB_BREVO_API_KEY=…
+and BB_EMAIL_FROM="Brother Bot <verified-sender@yourdomain>", restart
+app. Until then, Mark email verified unblocks BEMgers immediately.
+
+585 tests.
+
 ## 4.91 — correction: the key is `pine_ver`, and it always was
 
 The Pine session corrected v4.90 and was right. My claim "the payload

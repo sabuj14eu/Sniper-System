@@ -1,6 +1,11 @@
 {% extends "admin/_base.html" %}
 {% from "_macros.html" import badge, status_badge %}
 {% block content %}
+{% if mail_health %}
+<div class="bg-rose-500/10 border border-rose-500/50 rounded-xl p-3 mb-4 text-rose-300 text-sm font-semibold">
+  📪 {{ mail_health.warn }}</div>
+{% endif %}
+
 <a href="/admin/users" class="text-sm text-brand">← Users</a>
 <h1 class="text-2xl font-bold text-white mt-2 mb-1">{{ target.display_name }}
   {{ badge(target.role, 'yellow' if target.is_admin else 'slate') }}
@@ -19,7 +24,9 @@
       ('ban','Ban', True) if not target.is_banned else ('unban','Unban', False),
       ('reset_password','Reset password', False),
       ('reset_2fa','Reset 2FA', False),
-    ] %}
+      ('resend_code','Re-send verification code', False) if not target.is_verified else None,
+      ('verify_email','Mark email verified (manual)', False) if not target.email_verified and target.email else None,
+    ] | select %}
     <form method="post" action="/admin/users/{{ target.id }}/action">
       <input type="hidden" name="action" value="{{ action }}">
       <button class="w-full text-left text-sm px-3 py-2 rounded-lg {{ 'bg-rose-500/15 text-rose-400 hover:bg-rose-500/25' if danger else 'bg-slate-800 hover:bg-slate-700' }}">{{ label }}</button>

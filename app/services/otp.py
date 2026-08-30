@@ -35,9 +35,12 @@ def _send_sms(phone: str, message: str) -> None:
         print(f"[SMS→{phone}] {message}")
 
 
-def issue_otp(db: Session, destination: str, purpose: str, channel: str = "email") -> None:
+def issue_otp(db: Session, destination: str, purpose: str, channel: str = "email") -> bool:
     """destination is an email address (channel='email') or phone number
-    (channel='sms')."""
+    (channel='sms'). Returns whether DELIVERY was attempted successfully —
+    v4.92: the send result was silently discarded, so a production box
+    with no mail provider dropped every code while the signup page said
+    "code sent". A user (BEMgers) sat unverified for days because of it."""
     s = get_settings()
     code = generate_otp()
     db.add(
@@ -51,9 +54,9 @@ def issue_otp(db: Session, destination: str, purpose: str, channel: str = "email
     db.commit()
     text = f"Brother Bot verification code: {code}. Valid {s.otp_ttl_minutes} min. Never share it."
     if channel == "email":
-        send_email(destination, "Your Brother Bot verification code", text)
-    else:
-        _send_sms(destination, text)
+        return send_email(destination, "Your Brother Bot verification code", text)
+    _send_sms(destination, text)
+    return True
 
 
 def verify_otp(db: Session, destination: str, purpose: str, code: str) -> bool:

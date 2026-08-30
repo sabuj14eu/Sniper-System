@@ -1,6 +1,11 @@
 {% extends "admin/_base.html" %}
 {% from "_macros.html" import badge, pagination %}
 {% block content %}
+{% if mail_health %}
+<div class="bg-rose-500/10 border border-rose-500/50 rounded-xl p-3 mb-4 text-rose-300 text-sm font-semibold">
+  📪 {{ mail_health.warn }}</div>
+{% endif %}
+
 <h1 class="text-2xl font-bold text-white mb-6">Users <span class="text-sm text-slate-500 font-normal">({{ total }})</span></h1>
 <form class="mb-4 flex gap-2">
   <input name="q" value="{{ q }}" placeholder="Search phone / name / email"
