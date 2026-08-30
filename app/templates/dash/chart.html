@@ -78,6 +78,9 @@
       <div class="text-[11px] text-slate-500 mt-2">{{ cd.get('then') }}</div>
     {% else %}
       <div class="text-sm text-slate-400 mt-2">{{ cd.get('note', '—') }}</div>
+      {% if cd.get('brain_plan') %}
+      <div class="text-[11px] text-sky-300/90 mt-1">🧠 {{ cd.brain_plan }}</div>
+      {% endif %}
     {% endif %}
     <div class="text-[9px] text-slate-600 mt-2">fresh at {{ now.strftime('%H:%M:%S') }} UTC · closed bars only · recomputed every load — never a stored opinion</div>
   </div>
@@ -423,7 +426,8 @@
       <div class="text-[10px] uppercase tracking-wider text-slate-500">trade decision — is there a validated setup</div>
       <div class="text-lg font-bold mt-1 text-white">{{ md.get('action') }}</div>
       {% set blk = mmap.get('blocking') %}
-      {% if blk %}<div class="text-[10px] text-amber-400 mt-1">⏳ waiting on: <b>{{ blk.name }}</b> — {{ blk.why }}</div>
+      {% if md.get('note') %}<div class="text-[10px] text-sky-300/90 mt-1">{{ md.note }}</div>
+      {% elif blk %}<div class="text-[10px] text-amber-400 mt-1">⏳ waiting on: <b>{{ blk.name }}</b> — {{ blk.why }}</div>
       {% else %}<div class="text-[10px] text-emerald-500 mt-1">every requirement ✓</div>{% endif %}
     </div>
   </div>

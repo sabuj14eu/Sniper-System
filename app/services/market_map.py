@@ -350,10 +350,19 @@ def _requirements(bot: dict, phase: dict, adaptive: dict) -> list[dict]:
     fr = (bot.get("freshness") or {})
     # "plan" is the mirrored signal's age — an EXPIRED plan is history
     # (the levels panel already says so) and must not read as stale DATA.
-    stale = bot.get("blocked") or any(
-        str(v).upper() == "STALE" for k, v in fr.items() if k != "plan")
-    reqs.append({"name": "DATA FRESH", "ok": not stale,
-                 "why": "stale data builds nothing" if stale else "fresh"})
+    feeds_stale = any(str(v).upper() == "STALE"
+                      for k, v in fr.items() if k != "plan")
+    stale = bot.get("blocked") or feeds_stale
+    # v4.96 — name the REAL cause: Shyam's live BTC page said "waiting
+    # on: DATA FRESH — stale data builds nothing" while every feed read
+    # LIVE. The failing input was reference DRIFT (bot.blocked), wearing
+    # staleness's words. A requirement that misnames its cause sends the
+    # reader hunting the wrong feed.
+    why = ("reference drift — the desk reference moved since the plan; "
+           "the engine rebuilds before trusting levels" if bot.get("blocked")
+           and not feeds_stale else
+           "stale data builds nothing" if stale else "fresh")
+    reqs.append({"name": "DATA FRESH", "ok": not stale, "why": why})
     ph = phase.get("phase")
     ph_ok = ph in ("NORMAL_EVALUATION", "PRE_EVENT")
     reqs.append({"name": "EVENT PHASE", "ok": ph_ok,
@@ -406,6 +415,14 @@ def market_map(db: Session, sym: str, bot: dict, adaptive: dict) -> dict:
                         pressure["verdict"])
     reqs = _requirements(bot, phase, adaptive)
     blocking = next((r for r in reqs if not r["ok"]), None)
+    # v4.96 — a POSITION OPEN closes the entry question (v4.67 doctrine),
+    # so the map must not show a management action beside an ENTRY
+    # blocker ("TRAIL_STRUCTURE · waiting on: DATA FRESH" — two answers
+    # to two different questions on one line). The checklist stays
+    # visible as context for the NEXT entry; the why-not-now goes quiet.
+    position_open = bot.get("stage") == "ACTIVE"
+    if position_open:
+        blocking = None
 
     # §6/§7 scenarios — engine-derived levels ONLY. The desk candidate
     # is a full scenario (entry/SL, invalidation rule); an event break
@@ -445,7 +462,11 @@ def market_map(db: Session, sym: str, bot: dict, adaptive: dict) -> dict:
     return {"rule": "market-map-v1",
             "view": view,                       # §11 layer 1
             "decision": {"action": bot.get("action"),
-                         "stage": bot.get("stage")},   # §11 layer 2 (single-sourced)
+                         "stage": bot.get("stage"),
+                         "note": ("position open — the entry question is "
+                                  "closed; this is a MANAGEMENT action and "
+                                  "the checklist below is context for the "
+                                  "NEXT entry" if position_open else None)},
             "event": phase,                     # §2/§13
             "pressure": pressure,               # §4/§5
             "requirements": reqs,               # §14
@@ -496,9 +517,38 @@ def side_cards(db: Session, sym: str, bot: dict, mmap: dict) -> dict:
         need_struct = "HH/HL" if side == "BUY" else "LH/LL"
         against = "BEARISH" if side == "BUY" else "BULLISH"
         if pos:
-            out[side] = {"state": "POSITION OPEN",
-                         "note": "a position is open — the entry question is "
-                                 "closed; management rules apply below"}
+            card = {"state": "POSITION OPEN",
+                    "note": "a position is open — the entry question is "
+                            "closed; management rules apply below"}
+            # v4.96 — Shyam: "sell active … this card not shown". With a
+            # position open the entry question stays closed, but a FRESH
+            # approved brain plan on this side is still a fact worth one
+            # line — as CONTEXT (for a BUY position, a fresh SELL plan is
+            # exit-side information), never as an entry.
+            try:
+                from datetime import timedelta
+
+                from app.models.trading import Signal
+                from app.models.user import utcnow
+                from app.services.market_time import aware
+
+                sig = (db.query(Signal)
+                       .filter(Signal.symbol == sym,
+                               Signal.direction == side,
+                               Signal.status.in_(("pending", "approved",
+                                                  "executed")))
+                       .order_by(Signal.created_at.desc()).first())
+                if sig is not None and sig.created_at is not None:
+                    age_h = (utcnow() - aware(sig.created_at)).total_seconds() / 3600
+                    if age_h <= 12:              # the signal lifecycle law
+                        card["brain_plan"] = (
+                            f"the brain holds an APPROVED {side} plan "
+                            f"({sig.signal_id}, {age_h:.0f}h ago) — drawn on "
+                            f"the chart; with a position open it is context, "
+                            f"not an entry")
+            except Exception:                    # a note must never break a card
+                pass
+            out[side] = card
             continue
         if stale:
             broken = ("reference drift" if bot.get("blocked")

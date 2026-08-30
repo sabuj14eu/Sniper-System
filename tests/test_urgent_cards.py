@@ -147,3 +147,54 @@ def test_v481_every_ny_state_carries_a_plain_meaning(client, user_client):
     for path in ("/chart?symbol=GOLD", "/desk?symbol=GOLD"):
         page = user_client.get(path).text
         assert "nextQuarter" in page
+
+
+def test_v496_position_open_card_carries_fresh_brain_plan_as_context(client):
+    """Shyam on the live BTC page: 'sell active … this card not shown.'
+    Entry stays closed over a position — but a fresh approved brain plan
+    on that side is a fact worth one labelled CONTEXT line."""
+    from app.database import SessionLocal
+    from app.models.trading import Signal
+
+    db = SessionLocal()
+    try:
+        db.query(Signal).filter_by(signal_id="UC-SELL-1").delete()
+        db.add(Signal(signal_id="UC-SELL-1", system="v18", symbol="BTC",
+                      direction="SELL", status="approved",
+                      entry=78308.0, sl=78453.4, tp1=78184.7))
+        db.commit()
+        cards = side_cards(db, "BTC", _bot(stage="ACTIVE"), {"scenarios": []})
+        assert cards["SELL"]["state"] == "POSITION OPEN"
+        assert "APPROVED SELL plan" in cards["SELL"].get("brain_plan", "")
+        assert "context, not an entry" in cards["SELL"]["brain_plan"]
+        # the BUY side has no fresh BUY plan -> no invented note
+        assert "brain_plan" not in cards["BUY"]
+    finally:
+        db.query(Signal).filter_by(signal_id="UC-SELL-1").delete()
+        db.commit()
+        db.close()
+
+
+def test_v496_map_closes_entry_question_and_names_drift_honestly():
+    from app.services.market_map import _requirements, market_map
+
+    # drift (blocked) with LIVE feeds must say DRIFT, not "stale data"
+    bot = _bot(blocked=True,
+               freshness={"candles": "LIVE", "bias": "LIVE", "news": "LIVE"})
+    reqs = _requirements(bot, {"phase": "NORMAL_EVALUATION"}, {})
+    fresh = next(r for r in reqs if r["name"] == "DATA FRESH")
+    assert not fresh["ok"] and "reference drift" in fresh["why"]
+    assert "stale data" not in fresh["why"]
+
+    # position open: no entry blocker beside a management action
+    from app.database import SessionLocal
+
+    bot = _bot(stage="ACTIVE", structure="UNKNOWN", action="TRAIL_STRUCTURE",
+               blocked=True, freshness={"candles": "LIVE"})
+    db = SessionLocal()
+    try:
+        m = market_map(db, "BTC", bot, {})
+    finally:
+        db.close()
+    assert m["blocking"] is None
+    assert "entry question is" in (m["decision"]["note"] or "")

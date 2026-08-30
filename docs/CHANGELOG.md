@@ -1,5 +1,41 @@
 # Changelog
 
+## 4.96 — the open-position page answers both questions (pre-open, final)
+
+Shyam's second pre-open read of the live BTC page. His ask ("sell
+active … this card not shown — before it was show") is BY DESIGN half
+right: with a position open the entry question closes on both urgent
+cards (v4.77 law), but a FRESH approved brain plan on that side is
+still a fact — and the page was making the reader find it in the
+levels panel. Plus his paste exposed one real contradiction lower down.
+
+- **POSITION OPEN cards carry the brain's fresh plan as CONTEXT.** When
+  an approved/pending signal on that side is inside the 12h lifecycle,
+  the card adds one labelled line: "🧠 the brain holds an APPROVED SELL
+  plan (SC-SELL-…, 5h ago) — drawn on the chart; with a position open
+  it is context, not an entry." For a BUY position, a fresh SELL plan
+  is exit-side information — said as exactly that, never as an entry.
+- **The market map stops answering two questions on one line.** The
+  live page showed "trade decision: TRAIL_STRUCTURE · ⏳ waiting on:
+  DATA FRESH" — a MANAGEMENT action beside an ENTRY blocker. With a
+  position open the why-not-now now goes quiet and the decision block
+  says: "position open — the entry question is closed; the checklist
+  below is context for the NEXT entry."
+- **DATA FRESH names its real cause.** The page said "stale data builds
+  nothing" while every feed read LIVE — the failing input was reference
+  DRIFT (bot.blocked) wearing staleness's words. The requirement now
+  says "reference drift — the desk reference moved since the plan"
+  when that is the truth.
+
+Also verified correct on the same paste, no change: the runner journal
+showing REVERSAL → WEAKENING → CONTINUING across the night is the
+classifier being deliberately memoryless — it said EXIT_RUNNER at the
+reversal bar (journaled, suggestion only), nobody exited, structure
+resumed, and it honestly re-classified rather than sulking. The
+journal, not the card, is the record of what it said and when.
+
+591 tests.
+
 ## 4.95 — the runner card's first live render, corrected (pre-open check)
 
 Shyam ran the final pre-open read on /chart (BTC, weekend session) and
