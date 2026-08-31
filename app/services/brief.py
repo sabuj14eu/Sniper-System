@@ -284,7 +284,15 @@ def verify_narrative(text: str, facts: dict) -> dict:
     is what stops the narrator from quietly becoming an analyst."""
     allowed = allowed_numbers(facts)
     bad = []
-    for tok in re.findall(r"-?\d+(?:[.,]\d+)?", text or ""):
+    # v4.98 — digits GLUED TO LETTERS are identifiers, not claims:
+    # US10Y, EMA200, TP1, 15m, 4h. The old pattern pulled the 10 out of
+    # "US10Y" and rejected the whole brief for "using numbers not in the
+    # facts: 10" — so every narrative that named the 10-year yield was
+    # thrown away and the page silently fell back to the template. A
+    # guard that fires on the instrument's NAME does not protect the
+    # numbers; it just stops the sentence being written.
+    for tok in re.findall(r"(?<![A-Za-z0-9])-?\d+(?:[.,]\d+)?(?![A-Za-z0-9])",
+                          text or ""):
         try:
             val = round(float(tok.replace(",", "")), 6)
         except ValueError:

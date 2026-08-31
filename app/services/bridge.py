@@ -120,6 +120,22 @@ def _as_utc(value) -> datetime | None:
     return dt if dt.tzinfo else dt.replace(tzinfo=timezone.utc)
 
 
+# v4.98 — BROKER ALIASES, measured by the bot session: the bridge serves
+# USTEC and answers 400 for "US100" forever, because US100 is a DISPLAY
+# name only. The brain already resolves this caller-side; so do we. The
+# platform keeps its canonical name everywhere (storage, pages, stats)
+# and translates ONLY on the outbound request — one direction, one
+# place, so a broker's vocabulary can never leak into the evidence.
+BROKER_TICKER = {
+    "US100": "USTEC",
+}
+
+
+def broker_ticker(symbol: str) -> str:
+    return BROKER_TICKER.get((symbol or "").strip().upper(),
+                             (symbol or "").strip().upper())
+
+
 def validate(symbol: str, tf: str, n: int) -> tuple[str, str, int]:
     sym = (symbol or "").strip().upper()
     if not SYMBOL_RE.match(sym):
@@ -169,7 +185,8 @@ def fetch_chart_candles(symbol: str, tf: str = "1", n: int = DEFAULT_N,
     t0 = time.time()
     try:
         resp = httpx.get(f"{url}/candles", headers=headers,
-                         params={"symbol": sym, "tf": tf, "n": n, "live": 1},
+                         params={"symbol": broker_ticker(sym), "tf": tf,
+                                 "n": n, "live": 1},
                          timeout=TIMEOUT_S)
         resp.raise_for_status()
         body = resp.json()

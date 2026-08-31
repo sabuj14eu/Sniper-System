@@ -1,5 +1,37 @@
 # Changelog
 
+## 4.98 — the broker's vocabulary, and a guard that ate its own brief
+
+Two fixes off the live GOLD Trade Desk read — one relayed, one found in
+the paste.
+
+- **BOT-BRIDGE-1 CLOSED, correctly.** The bot session measured it: the
+  bridge serves **USTEC**; "US100" is a DISPLAY name and 400s forever.
+  Their instruction — resolve the alias caller-side, as the brain does —
+  is now `bridge.BROKER_TICKER`, applied on the OUTBOUND request ONLY.
+  The platform keeps US100 as its canonical name in storage, on every
+  page and in every statistic; a broker's vocabulary translates at the
+  wire and never leaks into the evidence. (Their other closure noted:
+  US100's silence was the Pine death alone — one bug, still one bug.)
+- **The Brief's fact-checker was rejecting the narrative for naming the
+  10-year yield.** The page said: *"AI narrative unavailable (REJECTED)
+  … rejected for using numbers not in the facts: 10."* That 10 came out
+  of **US10Y**. The pattern pulled digits out of identifiers — US10Y,
+  EMA200, TP1, 15m, 4h — so any narrative mentioning the 10-year was
+  thrown away and the brief silently fell back to the template. Digits
+  glued to letters are identifiers, not claims; the guard now ignores
+  them and still rejects a bare invented price (asserted both ways).
+  A guard that fires on an instrument's NAME protects nothing and costs
+  the page its voice.
+
+Everything else on the desk verified correct, including two that read
+oddly and are honest: the ⚡ Scalp lane showing HH/HL while /chart's
+15m reads UNKNOWN (different disclosed lookbacks — ~3h vs 40 bars), and
+the scorecard showing the SAME level triggered above AND below (price
+crossed it twice in the week; both legs are graded, neither is hidden).
+
+596 tests.
+
 ## 4.97 — three phrasings that disagreed with themselves (live GOLD read)
 
 Shyam's London-session GOLD page. The trading logic read correctly

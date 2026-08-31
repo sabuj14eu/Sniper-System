@@ -646,7 +646,17 @@ waiting on from the bot box, oldest first; delete lines as they land:
    journal), gate counterfactuals, Phase 1 formal close (their
    coverage: 14,941 resolved vs target 200).
 
-**BOT-BRIDGE-1 — the live bridge rejects US100 (opened 2026-08-26).**
+**BOT-BRIDGE-1 — CLOSED 2026-08-31, both sides.** Measured by the bot
+session: the bridge serves **USTEC**; `US100` is a display name only, so
+any caller asking for "US100" gets 400 forever — the brain already
+resolved it caller-side. Platform side fixed in v4.98
+(`bridge.BROKER_TICKER`, outbound request only; canonical US100 stays
+untouched in storage, pages and statistics). Their US30 feed probe
+passed in the same paste (data proven; order acceptance remains a
+separate probe — a served candle is never a fill). Original entry kept
+below for the reasoning.
+
+**BOT-BRIDGE-1 (original) — the live bridge rejects US100 (opened 2026-08-26).**
 `http://…:5001/candles?symbol=US100&tf=15&n=180&live=1` returns
 400 BAD REQUEST; every other symbol serves. The platform behaves as
 designed — /chart falls back to its own stored CLOSED candles, labelled
