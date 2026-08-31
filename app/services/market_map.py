@@ -370,9 +370,22 @@ def _requirements(bot: dict, phase: dict, adaptive: dict) -> list[dict]:
                          ("pre-event caution — no chasing" if ph == "PRE_EVENT"
                           else "no event regime active"))})
     st = (bot.get("structure") or "UNKNOWN")
+    # v4.97 — UNKNOWN is NOT MIXED. The live GOLD page read "15m
+    # structure UNKNOWN — mixed builds nothing", describing an
+    # UNMEASURED structure with the words of a MEASURED one. Same law as
+    # the bias: UNKNOWN means nothing was established, and a reader who
+    # thinks the market was measured and found mixed will wait for the
+    # wrong thing.
+    if st in ("HH/HL", "LH/LL"):
+        why = f"15m {st} confirmed"
+    elif st == "MIXED":
+        why = ("15m structure MEASURED and MIXED — neither HH/HL nor "
+               "LH/LL; mixed builds nothing")
+    else:
+        why = ("15m structure UNKNOWN — not enough confirmed swing points "
+               "to measure yet (this is NOT 'mixed': nothing was measured)")
     reqs.append({"name": "STRUCTURE", "ok": st in ("HH/HL", "LH/LL"),
-                 "why": f"15m structure {st} — mixed builds nothing"
-                 if st not in ("HH/HL", "LH/LL") else f"15m {st} confirmed"})
+                 "why": why})
     has_setup = bool(bot.get("candidate"))
     reqs.append({"name": "SETUP", "ok": has_setup,
                  "why": "the engine holds a candidate" if has_setup

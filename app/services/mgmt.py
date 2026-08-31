@@ -701,6 +701,15 @@ def _ny_next(state: str, hi, lo, direction: int, symbol: str) -> list[dict]:
             {"if": "price returns inside the range", "then": "back to WATCH — nobody won"}],
         "HIGH_NEWS_RISK": [
             {"if": "the event fires", "then": "event playbook: do not trade the first candle → wait for 15m structure → retest → then evaluate normally"}],
+        # v4.97 — WAIT is the pre-NY state: the block vanished exactly
+        # when Shyam was watching the clock for the open. The range is
+        # still being built, so the branches are about the OPEN itself.
+        "WAIT": [
+            {"if": "13:00 UTC arrives", "then": f"the pre-NY range freezes (forming now around {l}–{h}) and the session state becomes WATCH"},
+            {"if": "price is inside that range at the open", "then": "WATCH — neither side has won; the edges become the battlefield"},
+            {"if": "price is already beyond an edge at the open", "then": "the first closed 15m bar decides: a close outside starts BREAKOUT_DEVELOPING"}],
+        "NO_TRADE": [
+            {"if": "the market reopens", "then": "the pre-NY range rebuilds from closed bars; nothing is judged until then"}],
     }
     return table.get(state, [])
 
@@ -766,9 +775,17 @@ def _ny_state(db: Session, symbol: str, now: datetime | None = None) -> dict:
                           f"session opens {NY_OPEN_H:02d}:00 UTC"}
     if now.hour < NY_OPEN_H:
         mins = (NY_OPEN_H - now.hour) * 60 - now.minute
+        # v4.97 — the pre-NY range is still FORMING, so its edges are
+        # provisional; naming them is what makes "what happens next"
+        # answerable while the clock runs down.
+        pre_so_far = _closed_15m(db, symbol, n=PRE_RANGE_BARS, now=now)
+        p_hi = max((c.high for c in pre_so_far), default=None)
+        p_lo = min((c.low for c in pre_so_far), default=None)
         return {**base, "state": "WAIT",
                 "detail": f"NY opens {NY_OPEN_H:02d}:00 UTC — in "
-                          f"{mins // 60}h {mins % 60:02d}m"}
+                          f"{mins // 60}h {mins % 60:02d}m",
+                "range_high": p_hi, "range_low": p_lo,
+                "next": _ny_next("WAIT", p_hi, p_lo, 1, symbol)}
 
     open_dt = now.replace(hour=NY_OPEN_H, minute=0, second=0, microsecond=0)
     rows = _closed_15m(db, symbol, n=PRE_RANGE_BARS + 40, now=now)

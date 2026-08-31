@@ -1,5 +1,39 @@
 # Changelog
 
+## 4.97 — three phrasings that disagreed with themselves (live GOLD read)
+
+Shyam's London-session GOLD page. The trading logic read correctly
+throughout — bias BEARISH so the BUY card names the CONFLICT and the
+SELL card passes that check; both wait on structure; GOLD's cell is
+NEGATIVE (−0.062R, n=133) exactly as the constitution's "GOLD is the
+weakest asset" says. Three WORDINGS, though, each disagreeing with
+another part of the same page:
+
+- **"15m structure UNKNOWN — mixed builds nothing."** UNKNOWN is not
+  MIXED. One means nothing could be measured (too few confirmed swing
+  points); the other means it WAS measured and came out mixed. The
+  requirement now says which: *"UNKNOWN — not enough confirmed swing
+  points to measure yet (this is NOT 'mixed': nothing was measured)"*
+  vs *"MEASURED and MIXED"*. Same law as the bias: UNKNOWN ≠ a state.
+- **The ⏭ what-can-happen-next block vanished at exactly the wrong
+  moment** — the pre-NY WAIT state, when the user is watching the clock
+  for the open. WAIT now answers it, from the still-FORMING range:
+  "IF 13:00 UTC arrives → the pre-NY range freezes (forming now around
+  4440–4460) and the state becomes WATCH", plus the inside/outside
+  branches. The provisional edges are measured from stored closed bars,
+  never invented.
+- **"plan UNKNOWN" beside "EXPIRED PLAN — this signal is 156h old."**
+  One page, two words for one fact — and UNKNOWN claimed ignorance the
+  page did not have. It now reads **"plan NONE CURRENT · last EXPIRED
+  156h ago"**, so the strip and the levels panel say the same thing.
+
+Relay to the bot box (unchanged from the standing list): **US10Y bias
+is stale 2.9 days** — the cross-asset card honestly runs on DXY alone
+and says so ("1 input UNKNOWN — verdict from the 1 fresh one"), but the
+macro feed going quiet is the same coverage gap as BOT-BIAS-1.
+
+593 tests.
+
 ## 4.96 — the open-position page answers both questions (pre-open, final)
 
 Shyam's second pre-open read of the live BTC page. His ask ("sell

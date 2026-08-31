@@ -282,7 +282,13 @@
         <tr><td class="text-slate-500">ACTION</td><td class="font-semibold {{ 'text-rose-300' if bot.get('blocked') else 'text-amber-300' }}">{{ bot.get('action') }}</td></tr>
         <tr><td class="text-slate-500">NEWS</td><td class="text-slate-400">{{ bot.get('news') }}</td></tr>
         <tr><td class="text-slate-500">FRESHNESS</td><td class="text-[10px] font-mono">
-          {% for k, s in bot.get('freshness', {}).items() %}<span class="{{ 'text-emerald-400' if s == 'LIVE' else 'text-amber-400' }}">{{ k }} {{ s }}</span>{{ ' · ' if not loop.last }}{% endfor %}</td></tr>
+          {# v4.97 — "plan UNKNOWN" sat beside the levels panel's "EXPIRED
+             PLAN — 156h old": one page, two words for one fact. UNKNOWN
+             here means "no CURRENT plan", which the page KNOWS; and when
+             an expired one exists it is named, so the two panels agree. #}
+          {% for k, s in bot.get('freshness', {}).items() %}
+          {% if k == 'plan' and s == 'UNKNOWN' %}<span class="text-amber-400">plan NONE CURRENT{% if levels.get('stale') and levels.get('age_h') %} · last EXPIRED {{ levels.age_h|round|int }}h ago{% endif %}</span>
+          {% else %}<span class="{{ 'text-emerald-400' if s == 'LIVE' else 'text-amber-400' }}">{{ k }} {{ s }}</span>{% endif %}{{ ' · ' if not loop.last }}{% endfor %}</td></tr>
       </table>
       {# ── v4.64 CONFIRMATION — the condition that makes the level
          valid, from the machine-readable struct, never improvised. ── #}

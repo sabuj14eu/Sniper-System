@@ -257,3 +257,54 @@ def test_v489_runner_card_shows_broker_and_shadow_stops_apart(user_client, clien
         db.query(Candle).filter_by(symbol=SYM).delete()
         db.commit()
         db.close()
+
+
+def test_v497_unknown_structure_is_not_described_as_mixed():
+    """Live GOLD read: '15m structure UNKNOWN — mixed builds nothing'
+    described an UNMEASURED structure with a MEASURED one's words."""
+    from app.services.market_map import _requirements
+
+    base = {"freshness": {"candles": "LIVE"}, "blocked": False,
+            "candidate": {}, "confirmation": {}}
+    unk = _requirements({**base, "structure": "UNKNOWN"},
+                        {"phase": "NORMAL_EVALUATION"}, {})
+    why = next(r for r in unk if r["name"] == "STRUCTURE")["why"]
+    assert "UNKNOWN" in why and "NOT 'mixed'" in why
+    mixed = _requirements({**base, "structure": "MIXED"},
+                          {"phase": "NORMAL_EVALUATION"}, {})
+    why = next(r for r in mixed if r["name"] == "STRUCTURE")["why"]
+    assert "MEASURED and MIXED" in why
+    good = _requirements({**base, "structure": "HH/HL"},
+                         {"phase": "NORMAL_EVALUATION"}, {})
+    assert next(r for r in good if r["name"] == "STRUCTURE")["ok"]
+
+
+def test_v497_pre_ny_wait_still_answers_what_happens_next(client):
+    """The ⏭ block vanished in the ONE state where the user is watching
+    the clock for the open."""
+    from datetime import datetime, timedelta, timezone
+
+    from app.services.mgmt import ny_state
+
+    db = SessionLocal()
+    SYMW = "NYWX"
+    # 11:24 UTC on a Monday — pre-NY, exactly Shyam's paste
+    now = datetime(2026, 8, 31, 11, 24, tzinfo=timezone.utc)
+    try:
+        db.query(Candle).filter_by(symbol=SYMW).delete()
+        for i in range(10, 0, -1):
+            t = now - timedelta(minutes=15 * i)
+            db.add(Candle(symbol=SYMW, tf="15m", ts=t,
+                          open=4450, high=4460, low=4440, close=4455))
+        db.commit()
+        st = ny_state(db, SYMW, now=now)
+        assert st["state"] == "WAIT"
+        assert st.get("next"), "pre-NY WAIT must still say what comes next"
+        assert any("13:00 UTC arrives" in b["if"] for b in st["next"])
+        assert any("WATCH" in b["then"] for b in st["next"])
+        # the provisional edges are named, not invented
+        assert st["range_high"] == 4460 and st["range_low"] == 4440
+    finally:
+        db.query(Candle).filter_by(symbol=SYMW).delete()
+        db.commit()
+        db.close()
