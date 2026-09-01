@@ -17,7 +17,15 @@ indicator("Brother Sniper ULTIMATE v18 FINAL — bot-ready", overlay=true, max_l
 // ║      div-by-zero/na guarded, skipped entirely when squelch is OFF.    ║
 // ║  H2) Macro DXY: bare "DXY" → absolute "TVC:DXY" (bare tickers try     ║
 // ║      the chart's exchange first; a failed resolve kills the study).   ║
-// ║  H3) pine_ver → "18.13" (calc change = population boundary) and       ║
+// ║  H4) v18.13.1 — RE10018 CONFIRMED by the user's red text ("Invalid    ║
+// ║      index range … at #main(): the squelch line", dies at session     ║
+// ║      close→reopen in the same window, fresh window OK). The error     ║
+// ║      lives INSIDE TradingView's intrabar-array subsystem — cannot be  ║
+// ║      guarded from script code — so security_lower_tf is REMOVED:      ║
+// ║      plain request.security("TVC:DXY","1", ta.highest(range%, one     ║
+// ║      chart bar of minutes, cap 60)). Same spike-minute detector,      ║
+// ║      zero intrabar arrays, strictly lighter. pine_ver → "18.13.1".    ║
+// ║  H3) pine_ver bump (calc change = population boundary) and            ║
 // ║      `structure` ("HH/HL"/"LH/LL"/"MIXED", v7's vocabulary) APPENDED  ║
 // ║      to every payload. `struct` untouched. Contract: append-only.     ║
 // ║      Net compiled tokens NEGATIVE (2 securities + a loop removed).    ║
@@ -605,11 +613,21 @@ aeSLFloor  = useAdaptive and (volHigh or inNewsWindow) ? aeSLFloorHi : aeSLFloor
 // bar AT THE SOURCE (na/0-guarded: never na, never div-by-zero, so the
 // three-array mismatch loop is gone too), and the request is SKIPPED
 // entirely when the squelch input is OFF. Net tokens NEGATIVE.
+// v18.13.1 [RE10018 KILL — "Error on bar N: Invalid index range. The start
+// index cannot be greater than the end index. at #main()" on the squelch
+// line]: the error is thrown by the INTRABAR-ARRAY subsystem itself — when
+// the market closes and later reopens in the SAME chart window, the per-bar
+// 1m index range goes stale (start > end) and the whole study dies until a
+// fresh window rebuilds history. No guard in script code can reach that
+// internal slice, so security_lower_tf is REMOVED, not guarded: a plain
+// request.security on the 1m feed takes the worst 1m range% over a rolling
+// window of one chart bar's minutes (capped 60). Same detector meaning
+// (the spike minute can still not hide), ZERO intrabar arrays -> RE10018
+// has nothing left to throw from. Also strictly lighter.
+dxyWinM = math.max(1, math.min(60, timeframe.in_seconds(timeframe.period) / 60))
 float dxyM1Pct = na
 if useDXYSquelch
-    dxyM1Rs = request.security_lower_tf("TVC:DXY", "1", nz(close) > 0 ? nz(high - low) / close * 100 : 0.0)
-    if array.size(dxyM1Rs) > 0
-        dxyM1Pct := array.max(dxyM1Rs)
+    dxyM1Pct := request.security("TVC:DXY", "1", ta.highest(nz(close) > 0 ? nz(high - low) / close * 100 : 0.0, dxyWinM))
 var int squelchUntil = 0
 dxyChaos  = useDXYSquelch and not na(dxyM1Pct) and dxyM1Pct >= dxySquelchPct
 if dxyChaos
@@ -1599,7 +1617,7 @@ pbHd = '{"system":"BSv18","type":"PULLBACK","signal":"'
 // (HH/HL / LH/LL / MIXED), mapped from the v18.12 struct state machine, so the
 // two-population agreement test stops returning CANNOT SEPARATE on vocabulary.
 // `struct` (UP/DOWN/TRANSITION) stays untouched — append-only, by the letter.
-v88T = ',"pine_ver":"18.13","payload_schema":2,"fired_at":' + str.tostring(timenow) + ',"trend_age":' + str.tostring(trendAge) + ',"trades_today":' + str.tostring(tradesToday) + ',"struct":"' + structState + '","structure":"' + (structState == "UP" ? "HH/HL" : structState == "DOWN" ? "LH/LL" : "MIXED") + '"'
+v88T = ',"pine_ver":"18.13.1","payload_schema":2,"fired_at":' + str.tostring(timenow) + ',"trend_age":' + str.tostring(trendAge) + ',"trades_today":' + str.tostring(tradesToday) + ',"struct":"' + structState + '","structure":"' + (structState == "UP" ? "HH/HL" : structState == "DOWN" ? "LH/LL" : "MIXED") + '"'
 distIdeal = (not na(pbBuyE) or not na(pbSellE)) and atrValue > 0 ? math.round(math.abs(close - (not na(pbBuyE) ? pbBuyE : pbSellE)) / atrValue * 100) / 100 : -1
 pbCoolOK  = na(pbLastFire) or (bar_index - pbLastFire) >= pbCoolBars
 pbHtfAln  = (isUpTrend and h1Bull and h4Bull) or (isDownTrend and h1Bear and h4Bear)
