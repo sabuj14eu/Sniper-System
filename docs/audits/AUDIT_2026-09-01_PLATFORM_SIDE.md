@@ -188,3 +188,20 @@ floor and closed-candles-only verified enforced everywhere.)
 Each fix: own branch, regression test first (`pytest -q` green before every
 commit), CHANGELOG note per schema change, entry in docs/OPEN_ITEMS.md until
 verified live.
+
+---
+
+## MILESTONE ACCEPTANCE + FREEZE (locked 2026-09-02, explicit user decision)
+
+Complete only with recorded evidence of both chains — not "the page renders":
+1. watcher → incident auto-opened → investigation → root cause + fix +
+   tests written INTO the incident → visible in browser → human
+   APPROVE/REJECT → real recovery → RESOLVED → audit trail preserved.
+   INC-0001/2/3 (opened unattended 2026-09-02 21:57:32) ARE the acceptance
+   test — work them through the UI; do not stage a fake fault.
+2. live market data → source + timestamp + freshness → /brain-view →
+   honest state. STALE/UNKNOWN never becomes a direction.
+THEN 🧊 FREEZE: no new indicators, councils, autonomous trading logic, or
+features. The system runs and collects evidence. PLAT-HOLDOUT-1 is the one
+build item exempt (it enforces an existing law). FALLBACK_ID acceptance
+watch: PASSED — engineering board, fallback_id 0/29, 2026-09-02.
