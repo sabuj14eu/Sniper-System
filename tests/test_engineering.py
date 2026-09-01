@@ -252,3 +252,71 @@ def test_never_posted_is_not_reported_as_a_coverage_gap(client):
         db.query(MarketBias).filter_by(symbol="ENGNP").delete()
         db.commit()
         db.close()
+
+
+def test_never_reported_heartbeat_is_unknown_not_a_red_incident(client):
+    """v5.01, found on the live board: the first thing the watchers said
+    was a HIGH 'heartbeat stale' against a channel whose rows had never
+    reported at all. NEVER_POSTED is not LATE — and a monitor whose first
+    act is a false alarm teaches the reader to ignore the board."""
+    from app.models.trading import VPSStatus
+    from app.services.engineering import check_heartbeats
+
+    db = SessionLocal()
+    try:
+        db.query(VPSStatus).delete()
+        db.add(VPSStatus(user_id=1, updated_at=None))
+        db.add(VPSStatus(user_id=2, updated_at=None))
+        db.commit()
+        status, detail, specs = check_heartbeats(db)
+        assert status == "UNKNOWN"          # not RED, and never GREEN
+        assert specs == []                  # no incident is opened
+        assert "unwired, not healthy" in detail
+    finally:
+        db.query(VPSStatus).delete()
+        db.commit()
+        db.close()
+
+
+def test_a_genuinely_late_heartbeat_still_opens_its_incident(client):
+    """The fix must not blunt the check: one row reporting late is still
+    RED, and a never-reported row beside it is named separately rather
+    than counted as late."""
+    from app.models.trading import VPSStatus
+    from app.services.engineering import check_heartbeats
+
+    db = SessionLocal()
+    try:
+        db.query(VPSStatus).delete()
+        db.add(VPSStatus(user_id=1, updated_at=utcnow() - timedelta(hours=9)))
+        db.add(VPSStatus(user_id=2, updated_at=None))
+        db.commit()
+        status, detail, specs = check_heartbeats(db)
+        assert status == "RED" and len(specs) == 1
+        assert "user 1 9h" in specs[0]["evidence"]
+        assert "never posted is not late" in specs[0]["evidence"]
+        assert "user 2" not in detail.split("·")[0]   # not in the stale list
+    finally:
+        db.query(VPSStatus).delete()
+        db.commit()
+        db.close()
+
+
+def test_heartbeat_check_names_the_council_channel_too(client):
+    """Two independent liveness channels; either can be silent while the
+    other speaks, so both are read and both are named."""
+    from app.models.trading import VPSStatus
+    from app.services.engineering import check_heartbeats
+
+    db = SessionLocal()
+    try:
+        db.query(VPSStatus).delete()
+        db.add(VPSStatus(user_id=1, updated_at=utcnow()))
+        db.commit()
+        status, detail, _ = check_heartbeats(db)
+        assert status == "GREEN"
+        assert "council" in detail
+    finally:
+        db.query(VPSStatus).delete()
+        db.commit()
+        db.close()

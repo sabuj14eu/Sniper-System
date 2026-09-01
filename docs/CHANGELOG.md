@@ -1,5 +1,35 @@
 # Changelog
 
+## 5.01 — the board's own first false alarm
+
+v5.00's watchers ran unattended within a minute of deploy and opened
+three incidents. Two were real. The third was mine.
+
+`check_heartbeats` counted a row that had **never reported** as a LATE
+row, and raised HIGH "heartbeat stale" against it. That is the exact
+distinction the rest of this platform is built on — NEVER_POSTED is not
+STALE, and STALE is not a direction — enforced in `brain_view`, in
+`bias_coverage`, in the bias sentinel, and then broken in the one place
+whose whole job is to be trusted. **A monitor whose first act is a
+false alarm teaches its reader to ignore the board**, which costs more
+than the check was ever worth.
+
+Now three facts, three words. If nothing has EVER posted a VPS
+heartbeat the check returns **UNKNOWN — "the channel is unwired, not
+healthy"** and opens no incident: unwired is neither passing nor
+failing, and saying so is the honest answer. A row that genuinely
+stopped reporting is still RED, with never-reported rows named
+separately instead of padding the late list.
+
+It also reads a **second, independent liveness channel**: the council's
+`brain_status` artifact (30-minute cadence, `services/brain_status.py`).
+The two are not interchangeable — an executor's reporter can be silent
+while the council still posts, and vice versa — so both are read and
+both are named on every verdict, GREEN included.
+
+No migration. 621 tests.
+
+
 ## 5.00 — OBSERVABILITY MILESTONE: the engineering desk, and one page per symbol
 
 Two eyes, both deterministic. Nothing here decides a trade, and nothing

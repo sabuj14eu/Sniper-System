@@ -119,26 +119,61 @@ def check_bias_coverage(db: Session) -> tuple[str, str, list]:
 
 
 def check_heartbeats(db: Session) -> tuple[str, str, list]:
+    """Is anything reporting that it is alive?
+
+    Two independent channels, and they are NOT interchangeable: the
+    per-user VPS heartbeat (`/api/v1/vps/heartbeat`, written by an
+    executor's own reporter) and the council's `brain_status` artifact,
+    posted on its own cadence. Either one can be silent while the other
+    speaks, so both are read and both are named.
+
+    THE DISTINCTION THIS CHECK GOT WRONG FIRST TIME (v5.01): a row that
+    has NEVER reported is not a LATE row. Counting never-posted as
+    "stale" raised a HIGH incident against a channel that may simply
+    have no writer — and a monitor whose first act is a false alarm
+    teaches the reader to ignore the board. NEVER_POSTED, STALE and
+    LIVE are three different facts here exactly as they are everywhere
+    else on this platform.
+    """
     from app.models.trading import VPSStatus
+    from app.services.brain_status import latest_status
     from app.services.market_time import aware
 
     rows = db.query(VPSStatus).all()
-    if not rows:
-        return "UNKNOWN", "no heartbeat rows stored yet", []
-    late = []
+    late, never, live = [], [], 0
     for r in rows:
         if r.updated_at is None:
-            late.append("never reported")
+            never.append(f"user {r.user_id}")
             continue
         age = (utcnow() - aware(r.updated_at)).total_seconds() / 60
         if age > HEARTBEAT_STALE_MIN:
-            late.append(f"user {r.user_id} {age:.0f}m")
+            late.append(f"user {r.user_id} {age/60:.0f}h")
+        else:
+            live += 1
+
+    brain = latest_status(db)
+    brain_note = f"council {brain['state'].lower()}"
+    if brain.get("age_min") is not None:
+        brain_note += f" ({brain['age_min']}m old)"
+
+    # Nothing has EVER posted a VPS heartbeat: the channel is unwired, so
+    # this check is measuring nothing. UNKNOWN — which is neither healthy
+    # nor failing, and says so.
+    if not rows or (not late and not live and never):
+        return "UNKNOWN", (f"no VPS heartbeat has ever been posted "
+                           f"({len(never)} row(s) never reported) — the "
+                           f"channel is unwired, not healthy · {brain_note}"), []
+
     if late:
-        return "RED", f"stale: {', '.join(late[:6])}", [
+        tail = f" · {len(never)} never reported" if never else ""
+        return "RED", f"stale: {', '.join(late[:6])}{tail} · {brain_note}", [
             {"service": "executor", "symbol": "", "title": "heartbeat stale",
              "evidence": f"beyond {HEARTBEAT_STALE_MIN}m: {', '.join(late)}. "
-                         f"A stale heartbeat is UNKNOWN health, never healthy."}]
-    return "GREEN", f"{len(rows)} reporting", []
+                         f"A stale heartbeat is UNKNOWN health, never healthy. "
+                         f"Rows that have NEVER reported are excluded — never "
+                         f"posted is not late" + (f" ({', '.join(never)})."
+                                                  if never else ".")}]
+    return "GREEN", f"{live} reporting · {brain_note}", []
 
 
 def check_fallback_id(db: Session) -> tuple[str, str, list]:
