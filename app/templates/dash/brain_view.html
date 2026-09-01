@@ -1,0 +1,139 @@
+{% extends "dash/_base.html" %}
+{% from "_macros.html" import badge %}
+{% macro fresh(state) %}
+<span class="text-[10px] font-semibold {{ 'text-emerald-400' if state == 'LIVE' else 'text-amber-400' if state == 'STALE' else 'text-slate-500' }}">{{ state }}</span>
+{% endmacro %}
+{% block content %}
+<div class="flex flex-wrap items-end justify-between gap-3 mb-3">
+  <div>
+    <h1 class="text-2xl font-bold text-white">👁 Live Brain — {{ symbol }}</h1>
+    <p class="text-xs text-slate-500">Every value below is an existing read model shown beside its
+      <b>source → timestamp → freshness</b>. No thresholds, no gates, no advice — eyes only.</p>
+  </div>
+  <form method="get" class="flex gap-2">
+    <input name="symbol" value="{{ symbol }}" list="bv-syms"
+           class="bg-slate-950 border border-slate-700 rounded-lg px-3 py-1.5 text-sm text-white font-mono w-32">
+    <datalist id="bv-syms">{% for s in symbols %}<option value="{{ s }}">{% endfor %}</datalist>
+    <button class="bg-slate-800 hover:bg-slate-700 rounded-lg px-3 py-1.5 text-sm text-white">Go</button>
+  </form>
+</div>
+
+<div class="grid lg:grid-cols-2 gap-4">
+  {# ── PRICE ── #}
+  <div class="bg-slate-900 border border-slate-800 rounded-xl p-4">
+    <div class="flex items-center justify-between">
+      <h3 class="font-semibold text-white">Price &amp; structure</h3>{{ fresh(v.price.get('state')) }}</div>
+    {% if v.price.get('fault') %}<div class="text-[11px] text-rose-400">FAULT — {{ v.price.fault }}</div>
+    {% else %}
+    <div class="text-2xl font-mono font-bold text-white mt-1">{{ v.price.last_close | px(symbol) }}</div>
+    <div class="text-xs text-slate-400">structure <b>{{ v.price.structure or 'UNKNOWN' }}</b>
+      · ATR {{ v.price.atr }}</div>
+    <div class="text-[10px] text-slate-600 mt-1">{{ v.price.source }}
+      · last closed bar {{ v.price.age_min }}m ago</div>
+    {% endif %}
+  </div>
+
+  {# ── BIAS ── #}
+  <div class="bg-slate-900 border border-slate-800 rounded-xl p-4">
+    <div class="flex items-center justify-between">
+      <h3 class="font-semibold text-white">Validated bias</h3>{{ fresh(v.bias.get('state')) }}</div>
+    {% if v.bias.get('fault') %}<div class="text-[11px] text-rose-400">FAULT — {{ v.bias.fault }}</div>
+    {% elif v.bias.state == 'NEVER_POSTED' %}
+    <div class="text-lg font-bold text-slate-500 mt-1">NEVER POSTED</div>
+    <div class="text-[11px] text-slate-500">{{ v.bias.note }}</div>
+    {% else %}
+    <div class="text-lg font-bold mt-1 {{ 'text-slate-500' if v.bias.state == 'STALE' else 'text-emerald-400' if v.bias.trend == 'bullish' else 'text-rose-400' if v.bias.trend == 'bearish' else 'text-slate-300' }}">
+      {{ v.bias.trend|upper }}{% if v.bias.state == 'STALE' %} <span class="text-xs">(was)</span>{% endif %}</div>
+    <div class="text-xs text-slate-400">strength {{ v.bias.strength or '—' }} · council
+      {{ v.bias.council or '—' }}{% if v.bias.council_as_of %} <span class="text-[10px] text-slate-600">({{ v.bias.council_as_of|age }})</span>{% endif %}</div>
+    <div class="text-[10px] text-slate-600 mt-1">{{ v.bias.source }}
+      {% if v.bias.as_of %}· {{ v.bias.as_of|age }}{% endif %}
+      {% if v.bias.stale_h %}· stale {{ (v.bias.stale_h / 24)|round(1) }}d{% endif %}</div>
+    {% if v.bias.note %}<div class="text-[11px] text-amber-400 mt-1">{{ v.bias.note }}</div>{% endif %}
+    {% endif %}
+  </div>
+
+  {# ── TREND CONTEXT ── #}
+  <div class="bg-slate-900 border border-slate-800 rounded-xl p-4">
+    <h3 class="font-semibold text-white mb-1">Trend context <span class="text-[10px] text-slate-500">{{ v.trend.get('authority', '') }}</span></h3>
+    {% if v.trend.get('fault') %}<div class="text-[11px] text-rose-400">FAULT — {{ v.trend.fault }}</div>
+    {% else %}
+    <table class="data w-full text-xs">
+      {# rows are a LIST of per-timeframe dicts (trend-ctx-v1), each already
+         carrying its own state and reason — nothing is recomputed here. #}
+      {% for row in (v.trend.get('tfs') or []) %}
+      <tr><td class="font-mono text-slate-500">{{ row.get('tf') }}</td>
+        <td class="{{ 'text-emerald-400' if row.get('label') == 'UP' else 'text-rose-400' if row.get('label') == 'DOWN' else 'text-slate-500' }}">{{ row.get('label', 'UNKNOWN') }}</td>
+        <td class="text-slate-400 font-mono">{{ row.get('ema200')|round(2) if row.get('ema200') else '—' }}</td>
+        <td class="text-slate-600">{{ row.get('reason') or row.get('slope', '') }}</td></tr>
+      {% endfor %}
+    </table>
+    {% endif %}
+    <div class="text-[10px] text-slate-600 mt-1">context only — never a gate</div>
+  </div>
+
+  {# ── PLAN ── #}
+  <div class="bg-slate-900 border border-slate-800 rounded-xl p-4">
+    <div class="flex items-center justify-between">
+      <h3 class="font-semibold text-white">Latest brain plan</h3>{{ fresh(v.plan.get('state')) }}</div>
+    {% if v.plan.get('fault') %}<div class="text-[11px] text-rose-400">FAULT — {{ v.plan.fault }}</div>
+    {% elif v.plan.state == 'NEVER_POSTED' %}
+    <div class="text-sm text-slate-500 mt-1">{{ v.plan.note }}</div>
+    {% else %}
+    <div class="text-lg font-bold mt-1 {{ 'text-slate-500' if v.plan.state == 'STALE' else 'text-emerald-400' if v.plan.direction == 'BUY' else 'text-rose-400' }}">
+      {{ v.plan.direction }}{% if v.plan.grade %} · grade {{ v.plan.grade }}{% endif %}</div>
+    <div class="grid grid-cols-4 gap-2 text-xs font-mono mt-1 {{ 'opacity-50' if v.plan.state == 'STALE' }}">
+      <div><span class="text-[9px] text-slate-500 block">ENTRY</span>{{ v.plan.entry | px(symbol) }}</div>
+      <div><span class="text-[9px] text-slate-500 block">SL</span>{{ v.plan.sl | px(symbol) }}</div>
+      <div><span class="text-[9px] text-slate-500 block">TP1</span>{{ v.plan.tp1 | px(symbol) }}</div>
+      <div><span class="text-[9px] text-slate-500 block">TP2</span>{{ v.plan.tp2 | px(symbol) }}</div>
+    </div>
+    <div class="text-[10px] text-slate-600 mt-1">{{ v.plan.signal_id }} · {{ v.plan.source }}
+      · tf {{ v.plan.tf or 'UNKNOWN' }} · {{ v.plan.age_h }}h old (lifecycle {{ v.plan.ttl_h }}h)
+      {% if v.plan.fired_at %}· fired {{ v.plan.fired_at|age }}{% endif %}</div>
+    {% if v.plan.note %}<div class="text-[11px] text-amber-400 mt-1">{{ v.plan.note }}</div>{% endif %}
+    {% endif %}
+  </div>
+
+  {# ── POSITION ── #}
+  <div class="bg-slate-900 border border-slate-800 rounded-xl p-4">
+    <div class="flex items-center justify-between">
+      <h3 class="font-semibold text-white">Open position</h3>{{ fresh(v.position.get('state')) }}</div>
+    {% if v.position.get('fault') %}<div class="text-[11px] text-rose-400">FAULT — {{ v.position.fault }}</div>
+    {% elif v.position.state != 'OPEN' %}
+    <div class="text-sm text-slate-500 mt-1">{{ v.position.note }}</div>
+    {% else %}
+    <div class="text-lg font-bold text-white mt-1">{{ v.position.side }} · {{ v.position.lots }} lots</div>
+    <div class="grid grid-cols-4 gap-2 text-xs font-mono mt-1">
+      <div><span class="text-[9px] text-slate-500 block">ENTRY</span>{{ v.position.entry | px(symbol) }}</div>
+      <div><span class="text-[9px] text-slate-500 block">NOW</span>{{ v.position.price_now | px(symbol) }}</div>
+      <div><span class="text-[9px] text-slate-500 block">SL</span>{{ v.position.sl | px(symbol) }}</div>
+      <div><span class="text-[9px] text-slate-500 block">TP</span>{{ v.position.tp | px(symbol) }}</div>
+    </div>
+    <div class="text-[10px] text-slate-600 mt-1">#{{ v.position.ticket }} · {{ v.position.source }}
+      {% if v.position.to_tp is not none %}· {{ v.position.to_tp }} to TP{% endif %}</div>
+    {% endif %}
+  </div>
+
+  {# ── OUTLOOK ── #}
+  <div class="bg-slate-900 border border-slate-800 rounded-xl p-4">
+    <h3 class="font-semibold text-white mb-1">Outlook</h3>
+    {% if v.outlook.get('fault') %}<div class="text-[11px] text-rose-400">FAULT — {{ v.outlook.fault }}</div>
+    {% else %}
+    {% for horizon in ('weekly', 'monthly') %}
+    {% set o = v.outlook.get(horizon, {}) %}
+    <div class="text-xs mt-1">
+      <span class="text-slate-500">{{ horizon }}</span>
+      {% if o.get('present') %}
+      {{ badge('ACTIVE' if not o.get('expired') else 'EXPIRED', 'green' if not o.get('expired') else 'yellow') }}
+      <span class="text-slate-500">by {{ o.get('source') }}</span>
+      {% else %}<span class="text-slate-600">{{ o.get('state', 'ABSENT') }}</span>{% endif %}
+    </div>
+    {% endfor %}
+    {% endif %}
+  </div>
+</div>
+
+<div class="text-[11px] text-slate-600 mt-4">{{ v.note }} · session {{ v.session }} ·
+  rendered {{ v.as_of.strftime('%H:%M:%S') }} UTC · <span class="font-mono">{{ v.rule }}</span></div>
+{% endblock %}

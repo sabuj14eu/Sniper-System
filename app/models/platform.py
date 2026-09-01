@@ -167,3 +167,60 @@ class SystemSetting(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     key: Mapped[str] = mapped_column(String(64), unique=True)
     value: Mapped[str] = mapped_column(Text, default="")
+
+
+class Incident(Base):
+    """🛠 ENGINEERING INCIDENT (v5.00, observability milestone Part 1).
+
+    Opened by a deterministic WATCHER, never by a human guess and never
+    by AI. One incident per (check, service) while a fault persists —
+    the watcher updates it rather than opening a second — and the same
+    watcher RESOLVES it when the condition recovers, stamping when.
+
+    The bot-side agent fills root_cause / fix_ref / tests_summary through
+    an authenticated ingest route, so the UI shows what was found, what
+    changed and what the tests said. APPROVE/REJECT here flips STATUS
+    ONLY: this platform has no deploy path, no SSH and no call into the
+    boxes — the bot-side ceremony stays the only way code reaches
+    production (Iron Rule 1).
+    """
+
+    __tablename__ = "incidents"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    public_id: Mapped[str] = mapped_column(String(16), unique=True, index=True)
+    severity: Mapped[str] = mapped_column(String(8), default="MED")      # LOW|MED|HIGH
+    status: Mapped[str] = mapped_column(String(20), default="OPEN", index=True)
+    check_name: Mapped[str] = mapped_column(String(64), index=True)
+    service: Mapped[str] = mapped_column(String(32), default="", index=True)
+    symbol: Mapped[str] = mapped_column(String(32), default="")
+    tf: Mapped[str] = mapped_column(String(8), default="")
+    detected_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    title: Mapped[str] = mapped_column(String(255), default="")
+    evidence: Mapped[str] = mapped_column(Text, default="")
+    root_cause: Mapped[str] = mapped_column(Text, default="")
+    fix_ref: Mapped[str] = mapped_column(String(255), default="")
+    tests_summary: Mapped[str] = mapped_column(Text, default="")
+    approved_by: Mapped[str] = mapped_column(String(64), default="")
+    approved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    resolved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class EngineeringCheck(Base):
+    """The health board's rows. One per watcher; last run wins.
+
+    GREEN/AMBER/RED is the watcher's own deterministic verdict. A check
+    that has never run renders as such — never GREEN by default, because
+    a board that is green before it has looked is the health-endpoint lie
+    this system was built against (Iron Rule 5).
+    """
+
+    __tablename__ = "engineering_checks"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    name: Mapped[str] = mapped_column(String(64), unique=True, index=True)
+    status: Mapped[str] = mapped_column(String(8), default="UNKNOWN")     # GREEN|AMBER|RED|UNKNOWN
+    last_run_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    detail: Mapped[str] = mapped_column(Text, default="")
+    duration_ms: Mapped[int] = mapped_column(Integer, default=0)

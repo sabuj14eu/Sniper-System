@@ -323,6 +323,70 @@ def email_test(request: Request, to: str = Form(...),
     return RedirectResponse(f"/admin/email?msg={msg}", status_code=302)
 
 
+
+
+# --- 🛠 Engineering (v5.00, observability milestone Part 1) ---------------
+# Watchers open incidents; this page shows them and lets an admin APPROVE
+# or REJECT a proposed fix. The buttons flip STATUS ONLY and write an
+# audit row — there is no deploy path, no SSH and no call into the boxes
+# from this platform, in any phase (Iron Rule 1).
+
+@router.get("/engineering")
+def engineering_page(request: Request, inc: str = "",
+                     db: Session = Depends(get_db),
+                     user: User = Depends(admin_user)):
+    from app.models.platform import Incident
+    from app.services.engineering import board
+
+    detail = (db.query(Incident).filter_by(public_id=inc).first() if inc else None)
+    return _page(request, "engineering", user, "engineering",
+                 b=board(db), detail=detail,
+                 msg=request.query_params.get("msg"))
+
+
+@router.post("/engineering/run")
+def engineering_run(request: Request, db: Session = Depends(get_db),
+                    user: User = Depends(admin_user)):
+    from app.services.engineering import run_checks
+
+    out = run_checks(db)
+    reds = [k for k, v in out.items() if v["status"] == "RED"]
+    audit(db, "admin_engineering_run", f"{len(out)} checks, {len(reds)} RED",
+          actor=f"admin:{user.id}", request=request)
+    return RedirectResponse(
+        f"/admin/engineering?msg=Ran {len(out)} check(s) — "
+        f"{len(reds) or 'no'} RED", status_code=302)
+
+
+@router.post("/engineering/{public_id}/decide")
+def engineering_decide(public_id: str, request: Request,
+                       decision: str = Form(...), note: str = Form(""),
+                       db: Session = Depends(get_db),
+                       user: User = Depends(admin_user)):
+    from app.models.platform import Incident
+
+    row = db.query(Incident).filter_by(public_id=public_id).first()
+    if row is None:
+        raise HTTPException(404)
+    if decision not in ("APPROVED", "REJECTED", "INVESTIGATING", "RESOLVED"):
+        raise HTTPException(400, "unknown decision")
+    was = row.status
+    row.status = decision
+    row.updated_at = utcnow()
+    if decision == "APPROVED":
+        row.approved_by, row.approved_at = f"admin:{user.id}", utcnow()
+    if decision == "RESOLVED":
+        row.resolved_at = utcnow()
+    # the transition history lives in the audit log, append-only
+    audit(db, "incident_decision",
+          f"{public_id} {was} -> {decision}" + (f": {note[:200]}" if note else ""),
+          actor=f"admin:{user.id}", request=request, commit=False)
+    db.commit()
+    return RedirectResponse(
+        f"/admin/engineering?inc={public_id}&msg={public_id} {was} → {decision} "
+        f"(status only — this platform never deploys)", status_code=302)
+
+
 @router.get("/brokers")
 def brokers_page(request: Request, db: Session = Depends(get_db), user: User = Depends(admin_user)):
     brokers = db.query(Broker).all()

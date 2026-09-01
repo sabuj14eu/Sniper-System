@@ -1,0 +1,114 @@
+{% extends "admin/_base.html" %}
+{% block content %}
+{% if msg %}
+<div class="bg-slate-800 border border-slate-700 rounded-xl p-3 mb-4 text-sm text-slate-200">{{ msg }}</div>
+{% endif %}
+
+<div class="flex flex-wrap items-center justify-between gap-2 mb-1">
+  <h1 class="text-2xl font-bold text-white">🛠 Engineering</h1>
+  <form method="post" action="/admin/engineering/run">
+    <button class="bg-slate-800 hover:bg-slate-700 rounded-lg px-3 py-1.5 text-sm text-white">Run checks now</button>
+  </form>
+</div>
+<p class="text-sm text-slate-500 mb-4">Deterministic watchers over stored rows — no AI, no hidden thresholds.
+  Failing checks open incidents; recovery resolves them. <b class="text-slate-400">Approving a fix here flips its
+  status and writes an audit row — this platform has no deploy path, no SSH and no call into the boxes.</b></p>
+
+{# ══ HEALTH BOARD ══ #}
+<div class="bg-slate-900 border border-slate-800 rounded-xl p-4 mb-5">
+  <div class="text-[10px] uppercase tracking-wider text-slate-500 mb-2">health board · {{ b.rule }}</div>
+  <table class="data w-full text-xs">
+    <tr><th></th><th>check</th><th>detail</th><th>last run</th><th>ms</th></tr>
+    {% for c in b.checks %}
+    <tr>
+      <td>{{ {'GREEN':'🟢','AMBER':'🟡','RED':'🔴'}.get(c.status, '⚪') }}</td>
+      <td class="font-mono">{{ c.name }}</td>
+      <td class="text-slate-400">{{ c.detail }}</td>
+      <td class="text-slate-500">{% if c.last_run_at %}{{ c.last_run_at|age }}{% else %}<span class="text-amber-400">NEVER RUN</span>{% endif %}</td>
+      <td class="text-slate-600">{{ c.duration_ms }}</td>
+    </tr>
+    {% else %}
+    <tr><td colspan="5" class="text-slate-500 py-4">No check has run yet — press “Run checks now”.
+      An empty board is not a green one.</td></tr>
+    {% endfor %}
+  </table>
+  {% if b.missing %}
+  <div class="text-[11px] text-amber-400 mt-2">⚪ never executed: {{ b.missing|join(', ') }}</div>
+  {% endif %}
+  <div class="text-[10px] text-slate-600 mt-2">{{ b.note }}</div>
+</div>
+
+{# ══ OPEN INCIDENTS ══ #}
+<div class="bg-slate-900 border {{ 'border-rose-800/60' if b.open else 'border-slate-800' }} rounded-xl p-4 mb-5">
+  <div class="text-[10px] uppercase tracking-wider text-slate-500 mb-2">open incidents ({{ b.open|length }})</div>
+  {% if not b.open %}
+  <div class="text-sm text-slate-500">Nothing open. Watchers resolve an incident when the condition recovers,
+    stamping the recovery time — an incident is never closed by silence.</div>
+  {% else %}
+  <table class="data w-full text-xs">
+    <tr><th>id</th><th>sev</th><th>status</th><th>check</th><th>service</th><th>title</th><th>detected</th></tr>
+    {% for i in b.open %}
+    <tr class="cursor-pointer" onclick="location='/admin/engineering?inc={{ i.public_id }}'">
+      <td class="font-mono text-white">{{ i.public_id }}</td>
+      <td class="{{ 'text-rose-400 font-bold' if i.severity == 'HIGH' else 'text-amber-400' if i.severity == 'MED' else 'text-slate-400' }}">{{ i.severity }}</td>
+      <td>{{ i.status }}</td><td class="font-mono text-slate-500">{{ i.check_name }}</td>
+      <td>{{ i.service or '—' }}</td><td class="text-slate-300">{{ i.title }}</td>
+      <td class="text-slate-500">{{ i.detected_at|age }}</td>
+    </tr>
+    {% endfor %}
+  </table>
+  {% endif %}
+</div>
+
+{# ══ INCIDENT DETAIL ══ #}
+{% if detail %}
+<div class="bg-slate-900 border border-slate-700 rounded-xl p-4 mb-5">
+  <div class="flex flex-wrap items-center gap-2 mb-2">
+    <h3 class="font-semibold text-white">{{ detail.public_id }} · {{ detail.title }}</h3>
+    <span class="text-[10px] rounded px-2 py-0.5 {{ 'bg-rose-950 text-rose-300' if detail.severity == 'HIGH' else 'bg-amber-950 text-amber-300' }}">{{ detail.severity }}</span>
+    <span class="text-[10px] bg-slate-800 text-slate-300 rounded px-2 py-0.5">{{ detail.status }}</span>
+  </div>
+  <div class="text-[11px] text-slate-500 mb-2">check <span class="font-mono">{{ detail.check_name }}</span>
+    · service {{ detail.service or '—' }} · detected {{ detail.detected_at.strftime('%d %b %H:%M') }} UTC
+    {% if detail.resolved_at %} · resolved {{ detail.resolved_at.strftime('%d %b %H:%M') }} UTC{% endif %}
+    {% if detail.approved_by %} · approved by {{ detail.approved_by }}{% endif %}</div>
+
+  {% for label, value, empty in [
+      ('evidence (watcher)', detail.evidence, 'none recorded'),
+      ('root cause (bot side)', detail.root_cause, 'not reported yet — the agent posts it to /webhooks/brain/incident'),
+      ('fix ref', detail.fix_ref, 'none'),
+      ('tests', detail.tests_summary, 'not reported yet')] %}
+  <div class="mb-2">
+    <div class="text-[10px] uppercase tracking-wider text-slate-500">{{ label }}</div>
+    {% if value %}<pre class="text-[12px] text-slate-300 whitespace-pre-wrap bg-slate-950/60 rounded p-2 mt-1">{{ value }}</pre>
+    {% else %}<div class="text-[11px] text-slate-600 italic">{{ empty }}</div>{% endif %}
+  </div>
+  {% endfor %}
+
+  <form method="post" action="/admin/engineering/{{ detail.public_id }}/decide" class="mt-3 flex flex-wrap gap-2 items-center">
+    <input name="note" placeholder="note (optional, goes to the audit log)"
+           class="flex-1 min-w-[16rem] bg-slate-950 border border-slate-700 rounded-lg px-3 py-1.5 text-sm text-white">
+    <button name="decision" value="APPROVED" class="bg-emerald-600/20 text-emerald-300 border border-emerald-700 rounded-lg px-3 py-1.5 text-sm font-semibold">APPROVE</button>
+    <button name="decision" value="REJECTED" class="bg-rose-600/20 text-rose-300 border border-rose-800 rounded-lg px-3 py-1.5 text-sm font-semibold">REJECT</button>
+    <button name="decision" value="RESOLVED" class="bg-slate-800 text-slate-300 rounded-lg px-3 py-1.5 text-sm">Mark resolved</button>
+  </form>
+  <div class="text-[10px] text-slate-600 mt-2">These buttons change STATUS and write an audit row. They do not
+    deploy, restart, or contact any box — the bot-side ceremony stays the only way code reaches production.</div>
+</div>
+{% endif %}
+
+{# ══ RECENT ══ #}
+<div class="bg-slate-900 border border-slate-800 rounded-xl p-4">
+  <div class="text-[10px] uppercase tracking-wider text-slate-500 mb-2">recent incidents — append-only, nothing deleted</div>
+  <table class="data w-full text-xs">
+    {% for i in b.recent %}
+    <tr class="cursor-pointer" onclick="location='/admin/engineering?inc={{ i.public_id }}'">
+      <td class="font-mono">{{ i.public_id }}</td>
+      <td class="{{ 'text-emerald-400' if i.status == 'RESOLVED' else 'text-slate-400' }}">{{ i.status }}</td>
+      <td class="text-slate-500">{{ i.check_name }}</td><td class="text-slate-400">{{ i.title }}</td>
+      <td class="text-slate-600">{{ i.updated_at|age }}</td>
+    </tr>
+    {% else %}<tr><td class="text-slate-500 py-3">No incidents recorded yet.</td></tr>{% endfor %}
+  </table>
+</div>
+{% endblock %}

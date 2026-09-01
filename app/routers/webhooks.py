@@ -107,7 +107,15 @@ def parse_event_ts(value):
 
     try:
         if isinstance(value, (int, float)) and value > 1_000_000_000:
-            return _dt.fromtimestamp(float(value), tz=_tz.utc)
+            v = float(value)
+            # v5.00 (PLAT-MIRROR-1) — EPOCH MILLISECONDS. Pine/TradingView
+            # stamps in ms; every ms value is > 1e12, was read as SECONDS,
+            # overflowed the year range and came back None. A timestamp
+            # that silently becomes None is worse than one that is
+            # missing: the row still stores, wearing the ingest clock.
+            if v > 1e12:
+                v /= 1000.0
+            return _dt.fromtimestamp(v, tz=_tz.utc)
         if isinstance(value, str) and value:
             dt = _dt.fromisoformat(value.replace("Z", "+00:00"))
             return dt if dt.tzinfo else dt.replace(tzinfo=_tz.utc)
@@ -119,6 +127,28 @@ from app.services.market_time import TF_SECONDS
 from app.services.notify import format_signal_message, notify_user
 
 log = logging.getLogger(__name__)
+
+
+# v5.00 (PLAT-MIRROR-1) — ONE TIMEFRAME VOCABULARY. The mirror forwards
+# Pine's own label ("15", "15m", "60", "1H", "240", "D"); the platform
+# stores, groups and cuts by its own canonical set. Unrecognised values
+# pass through TRIMMED, never guessed into a neighbour — an unknown
+# timeframe is unknown, not "probably 15m".
+_TF_CANON = {
+    "1": "1m", "1m": "1m", "m1": "1m",
+    "5": "5m", "5m": "5m", "m5": "5m",
+    "15": "15m", "15m": "15m", "m15": "15m",
+    "30": "30m", "30m": "30m", "m30": "30m",
+    "60": "1h", "1h": "1h", "h1": "1h", "60m": "1h",
+    "240": "4h", "4h": "4h", "h4": "4h", "240m": "4h",
+    "1440": "1d", "1d": "1d", "d": "1d", "d1": "1d", "daily": "1d",
+}
+
+
+def normalize_tf(value) -> str:
+    raw = str(value or "").strip().lower()
+    return _TF_CANON.get(raw, raw[:16])
+
 
 # v4.99 — "no bias has EVER been posted for this symbol". A row created
 # by a spread-only push must not read as a fresh neutral opinion, so its
@@ -205,7 +235,14 @@ async def brain_signal(
     raw_symbol = payload.get("symbol", sig.symbol or "")
     symbol_missing = raw_symbol in (None, "", "None", "NONE", "null")
     sig.symbol = "" if symbol_missing else canonical_symbol(str(raw_symbol))
-    sig.tf = str(payload.get("tf", sig.tf or ""))
+    sig.tf = normalize_tf(payload.get("tf", sig.tf or ""))
+    # v5.00 — Pine's own fire time, now that the mirror forwards it. Kept
+    # BESIDE created_at (ingest time), never instead of it: one is when
+    # the sensor spoke, the other when we heard it, and the gap between
+    # them is exactly what birth_provenance measures.
+    _fired = parse_event_ts(payload.get("fired_at"))
+    if _fired is not None:
+        sig.fired_at = _fired
     sig.direction = str(payload.get("direction", payload.get("signal", sig.direction or ""))).upper()
     sig.entry, sig.sl = num("entry"), num("sl")
     sig.tp1 = num("tp1") if payload.get("tp1") is not None else num("tp")
@@ -354,7 +391,7 @@ async def brain_decision(request: Request, db: Session = Depends(get_db),
         db.add(DecisionEvent(
             system=normalize_system(str(item.get("system", "v7"))),
             symbol=symbol,
-            tf=str(item.get("tf", ""))[:16],
+            tf=normalize_tf(item.get("tf", "")),
             direction=str(item.get("direction", item.get("signal", "")))[:8].upper(),
             status=status,
             reason=str(item.get("reason", item.get("reject_reason", "")))[:2000],
@@ -788,6 +825,53 @@ async def brain_news(request: Request, db: Session = Depends(get_db),
         stored += 1
     db.commit()
     return {"ok": True, "stored": stored}
+
+
+@router.post("/brain/incident")
+async def brain_incident(request: Request, db: Session = Depends(get_db),
+                         x_brain_secret: str | None = Header(None)):
+    """v5.00 — the bot-side agent reports what it FOUND and what it
+    CHANGED on an incident this platform opened (observability milestone
+    Part 1 §4).
+
+    Body: {"public_id": "INC-0007",           # required, must exist
+           "root_cause": "...", "fix_ref": "branch or commit",
+           "tests_summary": "...", "status": "PATCH_PROPOSED"?}
+
+    It may move an incident to INVESTIGATING or PATCH_PROPOSED — the two
+    states that mean "work is happening". It may NOT approve, reject or
+    resolve: those are the human's buttons in the UI, and a fixer
+    marking its own fix approved is exactly the review this system
+    exists to keep.
+    """
+    _check_secret(x_brain_secret)
+    payload = await request.json()
+    if not isinstance(payload, dict):
+        raise HTTPException(400, "expected a JSON object")
+    from app.models.platform import Incident
+
+    pid = str(payload.get("public_id", "")).strip()
+    row = db.query(Incident).filter_by(public_id=pid).first()
+    if row is None:
+        raise HTTPException(404, f"no incident {pid!r}")
+    for field in ("root_cause", "fix_ref", "tests_summary"):
+        if payload.get(field) is not None:
+            setattr(row, field, str(payload[field])[:4000])
+    asked = str(payload.get("status", "")).strip().upper()
+    refused = None
+    if asked:
+        if asked in ("INVESTIGATING", "PATCH_PROPOSED"):
+            row.status = asked
+        else:
+            refused = (f"{asked} refused — an agent may report work "
+                       f"(INVESTIGATING / PATCH_PROPOSED); APPROVED, "
+                       f"REJECTED and RESOLVED are the human's buttons")
+    row.updated_at = utcnow()
+    db.add(WebhookLog(source="brain", endpoint="/webhooks/brain/incident",
+                      payload={"public_id": pid, "status": row.status}))
+    db.commit()
+    return {"ok": True, "public_id": pid, "status": row.status,
+            "refused": refused}
 
 
 @router.post("/brain/scenario")

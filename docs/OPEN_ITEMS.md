@@ -594,14 +594,16 @@ call"); alerts freeze the script at creation time, so an un-recreated
 alert keeps firing the OLD calculation while the chart shows the new
 one. Filename never changes.
 
-**PLAT-MIRROR-1 — pine_ver / tf / fired_at stripped in the brain's
-mirror (opened 2026-08-31, bot-session audit #4).** The platform sees
-every v18 signal as UNSTAMPED with tf="". PAIRED FIX by their own note:
-bot side forwards the fields, platform side normalizes on ingest. The
-platform half is NOT built yet on purpose — writing a normalizer for a
-payload that does not carry the fields would be coding against an
-unsigned contract. Ships the moment their forward lands; the sensor
-banner (v4.91) then splits v18.12 from v18.13 on its own.
+**PLAT-MIRROR-1 — ✅ CLOSED in v5.00 (2026-09-01).** Their mirror now
+forwards `pine_ver` / `payload_schema` / `fired_at` / `session` / `tf` /
+`score`, so the platform half shipped: `normalize_tf()` on both signal
+and decision ingest (`15`→`15m`, `60`→`1h`, `240`→`4h`, `1440`→`1d`),
+`parse_event_ts` accepting epoch MILLISECONDS as well as seconds and
+ISO, and a `signals.fired_at` column that keeps Pine's firing clock
+separate from ours. The sensor banner (v4.91) splits v18.12 from v18.13
+on its own from here. ⚠️ Needs the Postgres ALTER in CHANGELOG 5.00
+before the deploy — a missing column names itself in the plan panel
+rather than blanking the page, but it stays missing until run.
 
 **PLAT-HOLDOUT-1 — the Model Lab holdout re-arms on every retrain
 (opened 2026-08-31, bot-session audit #7).** Direct breach of QUANT LAB

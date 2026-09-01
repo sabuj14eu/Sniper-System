@@ -192,6 +192,32 @@ def run_sweep(db: Session) -> dict:
             result["lane_scored"] = n
     except Exception:
         log.exception("phase-1 collector failed")
+    # v5.00 — the engineering watchers (observability Part 1 §2). Every
+    # sweep is a minute; the checks are cheap read models and their own
+    # board records when each last ran, so a stalled watcher is visible
+    # rather than assumed healthy.
+    #
+    # ON ITS OWN SESSION, deliberately. run_checks commits (an incident
+    # must survive the sweep that found it), and the first version shared
+    # this one: a single UNIQUE violation inside a watcher rolled back the
+    # sweeper's transaction and every stage AFTER it — management journal,
+    # candle prune, event recorder, market brief — died with
+    # PendingRollbackError. A monitor may never take down the thing it
+    # monitors, so it gets its own transaction and cannot reach this one.
+    try:
+        from app.database import SessionLocal
+        from app.services.engineering import run_checks
+
+        edb = SessionLocal()
+        try:
+            res = run_checks(edb)
+            bad = [k for k, v in res.items() if v["status"] in ("RED", "AMBER")]
+            if bad:
+                result["engineering"] = ",".join(sorted(bad))
+        finally:
+            edb.close()
+    except Exception:
+        log.exception("engineering checks failed")
     # v4.29: judge every open position and journal what changed. The
     # desk_messages journal is the only route any management rule has to
     # Phase 2 validation — display without a journal is unauditable.

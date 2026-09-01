@@ -86,6 +86,10 @@ class Signal(Base):
     outcome: Mapped[str] = mapped_column(String(16), default="")  # win|loss|be|open|
     raw_payload: Mapped[dict] = mapped_column(JSON, default=dict)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, index=True)
+    # v5.00 (PLAT-MIRROR-1) — when the SENSOR fired, as forwarded by the
+    # mirror. created_at stays when the platform heard it; the two are
+    # different facts and neither is allowed to stand in for the other.
+    fired_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
     @property
     def pine_system(self) -> str:
@@ -462,6 +466,17 @@ class VPSStatus(Base):
     last_order_ok_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     last_order_fail_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     last_order_fail_reason: Mapped[str] = mapped_column(String(255), default="")
+    # v5.00 — BUILD IDENTITY (observability work order #1). Each service
+    # reports the commit it is RUNNING, read once at start. This is the
+    # only honest answer to "is production the code we think it is" — a
+    # repo HEAD proves what was pushed, never what is executing.
+    # APPEND-ONLY: absent stays absent, and an absent commit is UNKNOWN,
+    # never "matching".
+    git_commit: Mapped[str] = mapped_column(String(64), default="")
+    service_version: Mapped[str] = mapped_column(String(32), default="")
+    # v5.00 (#2/B6) — today's realised P&L percent, so the watchdog's
+    # daily-loss alert has a number to fire on. None = not reported.
+    pnl_pct_today: Mapped[float | None] = mapped_column(Float, nullable=True)
     updated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
 

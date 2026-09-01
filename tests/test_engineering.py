@@ -1,0 +1,254 @@
+"""v5.00 Part 1 — /admin/engineering: deterministic watchers, incident
+lifecycle, and the wall between "approve" and "deploy".
+
+The laws under test:
+- a check that has NEVER RUN is UNKNOWN, never GREEN (Iron Rule 5);
+- a failing check opens ONE incident per (check, service) and updates it
+  rather than opening a second;
+- recovery RESOLVES it and stamps when;
+- the bot-side agent may report work, and may NOT approve its own fix;
+- APPROVE/REJECT flip status and audit — there is no deploy path.
+"""
+from datetime import timedelta
+
+from app.database import SessionLocal
+from app.models.platform import EngineeringCheck, Incident
+from app.models.user import utcnow
+
+H = {"X-Brain-Secret": "test-brain-secret"}
+
+
+def _clean(db):
+    db.query(Incident).delete()
+    db.query(EngineeringCheck).delete()
+    db.commit()
+
+
+def test_never_run_is_unknown_never_green(client):
+    from app.services.engineering import CHECKS, board
+
+    db = SessionLocal()
+    try:
+        _clean(db)
+        b = board(db)
+        assert b["checks"] == []
+        # every declared watcher is reported as MISSING, not assumed fine
+        assert set(b["missing"]) == set(CHECKS)
+        assert "never run reads UNKNOWN, never GREEN" in b["note"]
+    finally:
+        _clean(db)
+        db.close()
+
+
+def test_incident_opens_once_updates_and_resolves_on_recovery():
+    from app.services.engineering import _open_or_update, _resolve_open
+
+    db = SessionLocal()
+    try:
+        _clean(db)
+        spec = {"service": "brain", "symbol": "", "title": "bias gap",
+                "evidence": "SILVER 6d"}
+        a = _open_or_update(db, "bias_coverage", "AMBER", spec)
+        db.commit()
+        first_id = a.public_id
+        assert first_id.startswith("INC-")
+        # a second failing run UPDATES, never opens a twin
+        b = _open_or_update(db, "bias_coverage", "RED",
+                            {**spec, "evidence": "SILVER 7d"})
+        db.commit()
+        assert b.public_id == first_id
+        assert b.severity == "HIGH" and "7d" in b.evidence
+        assert db.query(Incident).count() == 1
+        # recovery resolves and stamps the time
+        assert _resolve_open(db, "bias_coverage") == 1
+        db.commit()
+        row = db.query(Incident).one()
+        assert row.status == "RESOLVED" and row.resolved_at is not None
+        # a NEW fault after recovery opens a fresh incident, not a reopen
+        c = _open_or_update(db, "bias_coverage", "AMBER", spec)
+        db.commit()
+        assert c.public_id != first_id and db.query(Incident).count() == 2
+    finally:
+        _clean(db)
+        db.close()
+
+
+def test_run_checks_never_raises_and_records_the_board(client):
+    from app.services.engineering import CHECKS, run_checks
+
+    db = SessionLocal()
+    try:
+        _clean(db)
+        out = run_checks(db)
+        assert set(out) == set(CHECKS)
+        for name, res in out.items():
+            assert res["status"] in ("GREEN", "AMBER", "RED", "UNKNOWN"), name
+        rows = {c.name: c for c in db.query(EngineeringCheck).all()}
+        assert set(rows) == set(CHECKS)
+        assert all(r.last_run_at is not None for r in rows.values())
+    finally:
+        _clean(db)
+        db.close()
+
+
+def test_git_match_is_unknown_when_no_service_reports_a_commit(client):
+    from app.services.engineering import check_git_production_match
+
+    db = SessionLocal()
+    try:
+        status, detail, specs = check_git_production_match(db)
+        assert status in ("UNKNOWN", "GREEN", "AMBER")
+        if status == "UNKNOWN":
+            assert "never a match" in detail
+    finally:
+        db.close()
+
+
+def test_agent_reports_work_but_cannot_approve_its_own_fix(client):
+    db = SessionLocal()
+    try:
+        _clean(db)
+        db.add(Incident(public_id="INC-9001", check_name="candle_freshness",
+                        service="reporter", title="t", status="OPEN"))
+        db.commit()
+        r = client.post("/webhooks/brain/incident", headers=H, json={
+            "public_id": "INC-9001", "root_cause": "three security calls",
+            "fix_ref": "v18.13", "tests_summary": "12 passed",
+            "status": "PATCH_PROPOSED"})
+        assert r.status_code == 200 and r.json()["status"] == "PATCH_PROPOSED"
+        row = db.query(Incident).filter_by(public_id="INC-9001").one()
+        assert row.root_cause.startswith("three security")
+        assert row.fix_ref == "v18.13"
+
+        # it may NOT approve itself — the human's button stays the human's
+        r = client.post("/webhooks/brain/incident", headers=H, json={
+            "public_id": "INC-9001", "status": "APPROVED"})
+        assert "refused" in r.json()["refused"].lower() or r.json()["refused"]
+        db.expire_all()
+        assert db.query(Incident).filter_by(public_id="INC-9001").one().status \
+            == "PATCH_PROPOSED"
+        # unknown incident is a 404, never a silent create
+        assert client.post("/webhooks/brain/incident", headers=H,
+                           json={"public_id": "INC-0000"}).status_code == 404
+    finally:
+        _clean(db)
+        db.close()
+
+
+def test_approve_flips_status_audits_and_never_deploys(admin_client):
+    from app.models.user import AuditLog
+
+    db = SessionLocal()
+    try:
+        _clean(db)
+        db.add(Incident(public_id="INC-9002", check_name="heartbeats",
+                        service="executor", title="t", status="PATCH_PROPOSED"))
+        db.commit()
+        r = admin_client.post("/admin/engineering/INC-9002/decide",
+                              data={"decision": "APPROVED", "note": "read the diff"},
+                              follow_redirects=False)
+        assert r.status_code == 302
+        db.expire_all()
+        row = db.query(Incident).filter_by(public_id="INC-9002").one()
+        assert row.status == "APPROVED" and row.approved_at is not None
+        assert row.approved_by.startswith("admin:")
+        # the transition is in the append-only audit log
+        log = (db.query(AuditLog).filter(AuditLog.action == "incident_decision")
+               .order_by(AuditLog.id.desc()).first())
+        assert log and "INC-9002" in log.detail and "APPROVED" in log.detail
+        # the page states the wall in its own words
+        page = admin_client.get("/admin/engineering?inc=INC-9002").text
+        assert "no deploy path" in page or "never deploys" in page
+    finally:
+        _clean(db)
+        db.close()
+
+
+def test_two_incidents_in_one_pass_get_distinct_ids(client):
+    """The bug that took the sweeper down: the session is autoflush=False,
+    so a second incident opened in the SAME pass could not see the first
+    and was handed the same INC-nnnn. The UNIQUE violation rolled back the
+    sweeper's whole transaction — management journal, candle prune, event
+    recorder and market brief all died with PendingRollbackError behind it.
+    A monitor may never take down the thing it monitors."""
+    from app.services.engineering import _open_or_update
+
+    db = SessionLocal()
+    try:
+        _clean(db)
+        a = _open_or_update(db, "check_one", "RED",
+                            {"service": "brain", "title": "one"})
+        b = _open_or_update(db, "check_two", "AMBER",
+                            {"service": "reporter", "title": "two"})
+        assert a.public_id != b.public_id
+        db.commit()                              # the flush that used to fail
+        assert db.query(Incident).count() == 2
+    finally:
+        _clean(db)
+        db.close()
+
+
+def test_public_id_is_not_a_row_count(client):
+    """COUNT+1 collides the moment anything is deleted. The next id comes
+    from the highest that EXISTS, so a resolved-and-purged history can
+    never hand a live incident a used name."""
+    from app.services.engineering import _next_public_id
+
+    db = SessionLocal()
+    try:
+        _clean(db)
+        db.add(Incident(public_id="INC-0009", check_name="x", service="s",
+                        detected_at=utcnow(), status="OPEN"))
+        db.commit()
+        assert _next_public_id(db) == "INC-0010"
+    finally:
+        _clean(db)
+        db.close()
+
+
+def test_a_failing_watcher_cannot_poison_the_sweep(client, monkeypatch):
+    """run_checks gets its OWN session in the sweeper, and swallows even a
+    failure of its own commit — so the sweep that follows it is untouched."""
+    from app.services import engineering as eng
+    from app.services.sweeper import run_sweep
+
+    def _explode(db):
+        raise RuntimeError("watcher blew up")
+
+    monkeypatch.setitem(eng.CHECKS, "candle_freshness", _explode)
+    db = SessionLocal()
+    try:
+        _clean(db)
+        result = run_sweep(db)                   # must not raise
+        assert isinstance(result, dict)
+        # the sweeper's own session is still usable afterwards
+        assert db.query(Incident).count() >= 0
+    finally:
+        _clean(db)
+        db.close()
+
+
+def test_never_posted_is_not_reported_as_a_coverage_gap(client):
+    """A spread-only row has never carried an opinion. Calling that a
+    5-day silence sends the brain hunting for a push it never started."""
+    from app.models.trading import MarketBias
+    from app.routers.webhooks import NEVER_POSTED
+    from app.services.engineering import check_bias_coverage
+
+    db = SessionLocal()
+    try:
+        db.query(MarketBias).filter_by(symbol="ENGNP").delete()
+        db.add(MarketBias(symbol="ENGNP", trend="neutral", source="spread",
+                          updated_at=NEVER_POSTED))
+        db.commit()
+        status, detail, specs = check_bias_coverage(db)
+        # never named as a coverage GAP — that would send the brain hunting
+        evidence = " ".join(sp.get("evidence", "") for sp in specs)
+        assert "ENGNP" not in evidence
+        # but never silently dropped either: it is reported as its own fact,
+        # on whichever verdict the check lands on
+        assert "never posted" in detail and "ENGNP" in detail
+    finally:
+        db.query(MarketBias).filter_by(symbol="ENGNP").delete()
+        db.commit()
+        db.close()

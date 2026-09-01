@@ -1,0 +1,364 @@
+"""🛠 ENGINEERING WATCHERS (v5.00, observability milestone Part 1).
+
+Seven deterministic checks. NO AI anywhere in this file: every verdict
+is arithmetic over stored rows, so the same inputs give the same answer
+forever and a reviewer can re-derive any of them by hand.
+
+THE LAW THIS FILE EXISTS FOR (Iron Rule 5): health endpoints lie. A
+check that has never run is UNKNOWN, never GREEN — a board that reads
+green before it has looked is exactly the failure that let an executor
+serve 200s for six days while placing nothing.
+
+Each check returns (status, detail, incident_or_None):
+  GREEN  nothing to say
+  AMBER  degraded, worth an incident at LOW/MED
+  RED    broken, worth an incident at HIGH
+A failing check OPENS one incident per (check, service) or UPDATES the
+open one; recovery RESOLVES it and stamps the recovery time. Nothing
+here executes, deploys, or reaches a box.
+"""
+from __future__ import annotations
+
+import logging
+import time
+from datetime import timedelta
+
+from sqlalchemy.orm import Session
+
+from app.models.platform import EngineeringCheck, Incident
+from app.models.user import utcnow
+
+log = logging.getLogger("brotherbot.engineering")
+
+# Thresholds are named constants so a reviewer can see every number that
+# decides a colour, and change one without hunting through prose.
+CANDLE_STALE_MIN = 90          # 15m feed silent this long -> AMBER
+CANDLE_DEAD_MIN = 240          # ... this long -> RED
+BIAS_STALE_H = 24              # the Freshness Law's own bias window
+BIAS_DEAD_D = 5                # coverage gap worth an incident
+HEARTBEAT_STALE_MIN = 15
+FALLBACK_ID_MAX_PCT = 20.0     # share of joined-by-guess groups
+SIGNAL_ANOMALY_FACTOR = 0.25   # today vs the trailing 7-day mean
+CONTRACT_SAMPLE = 50           # last N mirrored payloads to type-check
+
+
+def _sev(status: str) -> str:
+    return {"RED": "HIGH", "AMBER": "MED"}.get(status, "LOW")
+
+
+# ── the checks ────────────────────────────────────────────────────────
+
+def check_candle_freshness(db: Session) -> tuple[str, str, list]:
+    """Per symbol: is the 15m feed still arriving, on the MARKET clock?"""
+    from app.models.trading import Candle
+    from app.services.market_time import market_reference_time
+    from sqlalchemy import func
+
+    rows = (db.query(Candle.symbol, func.max(Candle.ts))
+            .filter(Candle.tf == "15m").group_by(Candle.symbol).all())
+    stale, dead = [], []
+    for sym, newest in rows:
+        if newest is None:
+            continue
+        from app.services.market_time import aware
+
+        age = (market_reference_time(sym) - aware(newest)).total_seconds() / 60
+        if age > CANDLE_DEAD_MIN:
+            dead.append(f"{sym} {age/60:.0f}h")
+        elif age > CANDLE_STALE_MIN:
+            stale.append(f"{sym} {age:.0f}m")
+    if dead:
+        return "RED", f"no 15m candles: {', '.join(sorted(dead)[:8])}", [
+            {"service": "reporter", "symbol": "", "title": "candle feed dead",
+             "evidence": f"{len(dead)} symbol(s) beyond {CANDLE_DEAD_MIN}m on "
+                         f"the market clock: {', '.join(sorted(dead))}"}]
+    if stale:
+        return "AMBER", f"slow: {', '.join(sorted(stale)[:8])}", [
+            {"service": "reporter", "symbol": "", "title": "candle feed slow",
+             "evidence": f"{len(stale)} symbol(s) beyond {CANDLE_STALE_MIN}m: "
+                         f"{', '.join(sorted(stale))}"}]
+    return "GREEN", f"{len(rows)} symbol(s) current", []
+
+
+def check_bias_coverage(db: Session) -> tuple[str, str, list]:
+    """The bias_coverage logic as a check: which symbols has the brain
+    stopped speaking about? (SILVER/US100 lived here for a week.)"""
+    from datetime import timedelta as _td
+
+    from app.models.trading import MarketBias
+    from app.routers.webhooks import NEVER_POSTED
+    from app.services.market_time import aware
+    from app.services.scanner import bias_freshness
+
+    silent, never, invalid = [], [], 0
+    for row in db.query(MarketBias).all():
+        valid, stale_h = bias_freshness(row, row.symbol)
+        if valid is not None:
+            continue
+        invalid += 1
+        # NEVER_POSTED is not "silent for 20,000 days". A row created by a
+        # spread-only push has never carried an opinion; reporting it as a
+        # coverage GAP would send the brain looking for a push it stopped
+        # making, when it never started (v4.99's sentinel).
+        if row.updated_at is not None and aware(row.updated_at) <= NEVER_POSTED + _td(days=1):
+            never.append(row.symbol)
+        elif stale_h and stale_h > BIAS_DEAD_D * 24:
+            silent.append(f"{row.symbol} {stale_h/24:.0f}d")
+    # The never-posted list rides on EVERY verdict, not just the quiet
+    # one: it is the same fact whether or not some other symbol has also
+    # gone silent, and a fact that only appears on the GREEN branch is a
+    # fact nobody sees on the day it matters.
+    tail = (f" · never posted: {', '.join(sorted(never)[:8])}" if never else "")
+    if silent:
+        return "AMBER", f"brain silent on {', '.join(sorted(silent)[:8])}" + tail, [
+            {"service": "brain", "symbol": "", "title": "bias push coverage gap",
+             "evidence": f"{len(silent)} symbol(s) past {BIAS_DEAD_D}d: "
+                         f"{', '.join(sorted(silent))}. Candles unaffected — "
+                         f"this is a PUSH gap, not a data outage."}]
+    return "GREEN", f"{invalid} invalid, none past {BIAS_DEAD_D}d" + tail, []
+
+
+def check_heartbeats(db: Session) -> tuple[str, str, list]:
+    from app.models.trading import VPSStatus
+    from app.services.market_time import aware
+
+    rows = db.query(VPSStatus).all()
+    if not rows:
+        return "UNKNOWN", "no heartbeat rows stored yet", []
+    late = []
+    for r in rows:
+        if r.updated_at is None:
+            late.append("never reported")
+            continue
+        age = (utcnow() - aware(r.updated_at)).total_seconds() / 60
+        if age > HEARTBEAT_STALE_MIN:
+            late.append(f"user {r.user_id} {age:.0f}m")
+    if late:
+        return "RED", f"stale: {', '.join(late[:6])}", [
+            {"service": "executor", "symbol": "", "title": "heartbeat stale",
+             "evidence": f"beyond {HEARTBEAT_STALE_MIN}m: {', '.join(late)}. "
+                         f"A stale heartbeat is UNKNOWN health, never healthy."}]
+    return "GREEN", f"{len(rows)} reporting", []
+
+
+def check_fallback_id(db: Session) -> tuple[str, str, list]:
+    """FALLBACK_ID share should trend to zero now the brain adopts
+    Pine's id. If it does not, that is a FINDING, not a shrug."""
+    from app.models.trading import Signal
+
+    since = utcnow() - timedelta(days=3)
+    rows = (db.query(Signal.raw_payload)
+            .filter(Signal.created_at >= since,
+                    Signal.system == "v18").all())
+    n = len(rows)
+    if n < 10:
+        return "UNKNOWN", f"only {n} v18 signal(s) in 3d — under the floor", []
+    guessed = sum(1 for (p,) in rows if not (p or {}).get("pine_signal_id"))
+    pct = guessed / n * 100
+    if pct > FALLBACK_ID_MAX_PCT:
+        return "AMBER", f"{pct:.0f}% joined by guess ({guessed}/{n})", [
+            {"service": "brain", "symbol": "", "title": "FALLBACK_ID not falling",
+             "evidence": f"{guessed} of {n} v18 signals in 3 days carry no "
+                         f"pine_signal_id ({pct:.0f}%, ceiling "
+                         f"{FALLBACK_ID_MAX_PCT}%). The brain should adopt "
+                         f"Pine's id; this is the acceptance test for it."}]
+    return "GREEN", f"{pct:.0f}% fallback ({guessed}/{n})", []
+
+
+def check_signal_volume(db: Session) -> tuple[str, str, list]:
+    """Today's signal count against a trailing 7-day baseline. A feed
+    that stops is silent, not healthy — this is what catches it."""
+    from app.models.trading import Signal
+
+    now = utcnow()
+    today = db.query(Signal).filter(Signal.created_at >= now - timedelta(hours=24)).count()
+    prior = db.query(Signal).filter(Signal.created_at >= now - timedelta(days=8),
+                                    Signal.created_at < now - timedelta(days=1)).count()
+    if prior < 14:
+        return "UNKNOWN", f"baseline too thin ({prior} in 7d)", []
+    mean = prior / 7.0
+    if today < mean * SIGNAL_ANOMALY_FACTOR:
+        return "RED", f"{today} today vs {mean:.1f}/day baseline", [
+            {"service": "brain", "symbol": "", "title": "signal volume collapse",
+             "evidence": f"{today} signal(s) in 24h against a 7-day mean of "
+                         f"{mean:.1f}/day (floor {SIGNAL_ANOMALY_FACTOR:.0%}). "
+                         f"A silent feed reads identical to a quiet market — "
+                         f"this check is the difference."}]
+    return "GREEN", f"{today} today, baseline {mean:.1f}/day", []
+
+
+def check_git_production_match(db: Session) -> tuple[str, str, list]:
+    """Do the boxes run the code we think they run? Each service reports
+    the commit it is EXECUTING in its heartbeat; a repo HEAD proves only
+    what was pushed. Absent = UNKNOWN, never 'matching'."""
+    from app.models.trading import VPSStatus
+
+    rows = [r for r in db.query(VPSStatus).all() if (r.git_commit or "").strip()]
+    if not rows:
+        return "UNKNOWN", ("no service reports git_commit yet — an absent "
+                           "commit is UNKNOWN, never a match"), []
+    commits = {(r.git_commit or "")[:12] for r in rows}
+    detail = " · ".join(sorted(f"{(r.service_version or '?')}@{(r.git_commit or '')[:8]}"
+                               for r in rows))
+    if len(commits) > 1:
+        return "AMBER", f"services disagree: {detail}", [
+            {"service": "fleet", "symbol": "", "title": "services on different commits",
+             "evidence": f"{len(commits)} distinct commits reported: {detail}. "
+                         f"A half-deployed fleet is how one box keeps running "
+                         f"yesterday's logic while the chart shows today's."}]
+    return "GREEN", detail, []
+
+
+def check_payload_contract(db: Session) -> tuple[str, str, list]:
+    """Type-check the last N mirrored payloads against the append-only
+    contract. Never rejects anything — the mirror already stored them;
+    this only reports what arrived malformed."""
+    from app.models.trading import Signal
+
+    rows = (db.query(Signal.signal_id, Signal.raw_payload)
+            .order_by(Signal.created_at.desc()).limit(CONTRACT_SAMPLE).all())
+    if not rows:
+        return "UNKNOWN", "no mirrored signals yet", []
+    bad = []
+    for sid, p in rows:
+        p = p or {}
+        for key, kinds in (("symbol", str), ("direction", str),
+                           ("entry", (int, float)), ("sl", (int, float))):
+            v = p.get(key)
+            if v is None:
+                continue                      # absent is allowed; wrong TYPE is not
+            if isinstance(v, str) and kinds is not str:
+                try:
+                    float(v)
+                except ValueError:
+                    bad.append(f"{sid}:{key}={v!r}")
+            elif not isinstance(v, kinds) and not (kinds is str and isinstance(v, str)):
+                bad.append(f"{sid}:{key}={type(v).__name__}")
+    if bad:
+        return "AMBER", f"{len(bad)} field(s) off-contract", [
+            {"service": "brain", "symbol": "", "title": "payload contract drift",
+             "evidence": f"in the last {len(rows)} mirrored signals: "
+                         f"{', '.join(bad[:10])}"}]
+    return "GREEN", f"last {len(rows)} payloads well-formed", []
+
+
+CHECKS = {
+    "candle_freshness": check_candle_freshness,
+    "bias_coverage": check_bias_coverage,
+    "heartbeats": check_heartbeats,
+    "fallback_id": check_fallback_id,
+    "signal_volume": check_signal_volume,
+    "git_production_match": check_git_production_match,
+    "payload_contract": check_payload_contract,
+}
+
+
+# ── incident lifecycle ────────────────────────────────────────────────
+
+def _next_public_id(db: Session) -> str:
+    """The next free INC-nnnn.
+
+    Two traps, both hit in one run: the session is `autoflush=False`, so
+    rows added earlier in THIS pass are invisible to a query until they
+    are flushed — flush first or a second incident in the same sweep is
+    handed the same id and the UNIQUE constraint poisons the whole
+    transaction. And COUNT is not a sequence: once anything is deleted,
+    count+1 collides with a live id. Read the highest number that
+    exists and add one."""
+    db.flush()
+    top = 0
+    for (pid,) in db.query(Incident.public_id).all():
+        try:
+            top = max(top, int(str(pid).split("-")[-1]))
+        except ValueError:                       # a hand-typed id: skip it
+            continue
+    return f"INC-{top + 1:04d}"
+
+
+def _open_or_update(db: Session, check: str, status: str, spec: dict) -> Incident:
+    """One incident per (check, service) while the fault persists."""
+    row = (db.query(Incident)
+           .filter(Incident.check_name == check,
+                   Incident.service == spec.get("service", ""),
+                   Incident.status.notin_(("RESOLVED", "REJECTED")))
+           .first())
+    now = utcnow()
+    if row is None:
+        row = Incident(public_id=_next_public_id(db), check_name=check,
+                       service=spec.get("service", ""),
+                       symbol=spec.get("symbol", ""), tf=spec.get("tf", ""),
+                       detected_at=now, status="OPEN")
+        db.add(row)
+    row.severity = _sev(status)
+    row.title = spec.get("title", check)[:255]
+    row.evidence = spec.get("evidence", "")
+    row.updated_at = now
+    return row
+
+
+def _resolve_open(db: Session, check: str) -> int:
+    now = utcnow()
+    n = 0
+    for row in (db.query(Incident)
+                .filter(Incident.check_name == check,
+                        Incident.status.notin_(("RESOLVED", "REJECTED"))).all()):
+        row.status = "RESOLVED"
+        row.resolved_at = now
+        row.updated_at = now
+        n += 1
+    return n
+
+
+def run_checks(db: Session, only: str | None = None) -> dict:
+    """Run every watcher, record the board, open/resolve incidents.
+    Never raises: a check that fails is RED with its own error, because
+    a monitor that dies silently is worse than no monitor."""
+    out = {}
+    for name, fn in CHECKS.items():
+        if only and name != only:
+            continue
+        t0 = time.perf_counter()
+        try:
+            status, detail, specs = fn(db)
+        except Exception as exc:                 # noqa: BLE001
+            status, detail, specs = "RED", f"check raised {type(exc).__name__}: {exc}", []
+            log.exception("engineering check %s failed", name)
+        ms = int((time.perf_counter() - t0) * 1000)
+        row = db.query(EngineeringCheck).filter_by(name=name).first()
+        if row is None:
+            row = EngineeringCheck(name=name)
+            db.add(row)
+        row.status, row.detail = status, detail[:2000]
+        row.last_run_at, row.duration_ms = utcnow(), ms
+        if status in ("RED", "AMBER") and specs:
+            for spec in specs:
+                _open_or_update(db, name, status, spec)
+        elif status == "GREEN":
+            _resolve_open(db, name)
+        out[name] = {"status": status, "detail": detail, "ms": ms}
+    # "Never raises" has to include the write. A board that dies on its
+    # own commit leaves a poisoned session behind, which is how one
+    # watcher took the whole sweep down once already.
+    try:
+        db.commit()
+    except Exception:                            # noqa: BLE001
+        db.rollback()
+        log.exception("engineering board commit failed")
+    return out
+
+
+def board(db: Session) -> dict:
+    checks = db.query(EngineeringCheck).order_by(EngineeringCheck.name).all()
+    open_rows = (db.query(Incident)
+                 .filter(Incident.status.notin_(("RESOLVED", "REJECTED")))
+                 .order_by(Incident.detected_at.desc()).all())
+    recent = (db.query(Incident)
+              .order_by(Incident.updated_at.desc()).limit(25).all())
+    never_ran = [c.name for c in checks if c.last_run_at is None]
+    return {"rule": "engineering-v1", "checks": checks, "open": open_rows,
+            "recent": recent,
+            "missing": sorted(set(CHECKS) - {c.name for c in checks}),
+            "never_ran": never_ran,
+            "note": ("every verdict here is arithmetic over stored rows — no "
+                     "AI, no thresholds hidden in prose. A check that has "
+                     "never run reads UNKNOWN, never GREEN.")}

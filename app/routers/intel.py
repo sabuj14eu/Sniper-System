@@ -1070,6 +1070,34 @@ def readiness(request: Request, db: Session = Depends(get_db),
     })
 
 
+@router.get("/brain-view")
+def brain_view_page(request: Request, symbol: str = "GOLD",
+                    db: Session = Depends(get_db),
+                    user: User = Depends(current_user)):
+    """👁 v5.00 Part 2 — the Live Trading Brain, one symbol at a time.
+    Assembles EXISTING read models; computes no verdict of its own."""
+    from app.services.brain_view import brain_view
+    from app.services.desk import tracked_symbols
+    # The MTF context reader is imported HERE, in the display layer, and
+    # handed down: nothing under app/services may import trend_context
+    # (its own guard test), so context cannot become a gate in an engine.
+    from app.services.trend_context import mtf_context
+
+    symbols = tracked_symbols(db)
+    sym = (symbol or "GOLD").strip().upper()
+    # A symbol nobody tracks gets no page of its own: rendering one would
+    # print an entirely empty brain under a name the desk never heard of,
+    # which reads as "we know nothing about GOLD" rather than "there is no
+    # such symbol". Fall back, and never echo the unknown name back.
+    if sym not in symbols:
+        sym = "GOLD" if "GOLD" in symbols else (symbols[0] if symbols else "GOLD")
+    return templates.TemplateResponse(request, "dash/brain_view.html", {
+        "user": user, "active": "brain_view", "now": utcnow(),
+        "symbol": sym, "symbols": symbols,
+        "v": brain_view(db, sym, user_id=user.id, trend=mtf_context),
+    })
+
+
 @router.get("/brain-docs")
 def brain_docs(request: Request, doc: str = "", db: Session = Depends(get_db),
                user: User = Depends(current_user)):

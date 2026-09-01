@@ -107,6 +107,12 @@ class VPSHeartbeat(BaseModel):
     queue_length: int = 0
     symbols_synced: bool = False
     auto_reconnect: bool = True
+    # v5.00 observability work order #1/#2 — append-only, all optional:
+    # a box that does not send them stays UNKNOWN, never "matching".
+    git_commit: str = ""
+    service_version: str = ""
+    pnl_pct_today: float | None = None
+
 
 
 @router.post("/heartbeat/vps")

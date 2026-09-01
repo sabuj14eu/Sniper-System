@@ -1,5 +1,136 @@
 # Changelog
 
+## 5.00 — OBSERVABILITY MILESTONE: the engineering desk, and one page per symbol
+
+Two eyes, both deterministic. Nothing here decides a trade, and nothing
+here can deploy.
+
+### Part 1 — /admin/engineering (System 1: does the machine work?)
+
+Seven watchers, run by the sweeper every cycle and by a Run-checks
+button on demand. **Every one is arithmetic** — no model, no LLM, no
+judgement call; a check that cannot be computed says UNKNOWN and a
+check that has never run reads UNKNOWN, never GREEN (Iron Rule 5 read
+onto our own health board).
+
+- `candle_freshness` — newest CLOSED bar per tracked symbol against the
+  MARKET clock (90 min AMBER / 240 min RED), so a quiet weekend is not
+  an outage.
+- `bias_coverage` — per-symbol clocks on the v18 push; a symbol whose
+  bias has not moved in 5 days is RED. This is the watcher that would
+  have shouted about SILVER on day one instead of day six.
+- `heartbeats` — executor/reporter staleness (15 min), because a
+  service that stops beating stops trading in silence.
+- `fallback_id` — the share of recent signals arriving with a generated
+  id instead of Pine's own (>20% RED): a proxy for a mirror that is
+  dropping fields.
+- `signal_volume` — today's count against a 7-day baseline for the same
+  session; a collapse to a quarter of normal is a fault, not a quiet
+  market.
+- `git_production_match` — the commit the box reports against the
+  version this code names, so "is it deployed?" stops being an
+  investigation (the v4.33 lesson, now automated).
+- `payload_contract` — the last 50 mirrored payloads checked against
+  the APPEND-ONLY field list (Iron Rule 2). A removed field is caught
+  by a machine, on the day it happens.
+
+**Incidents are append-only in their history.** A failing check opens
+ONE incident per (check, service) and UPDATES it — a flapping check
+does not print a hundred twins. Recovery RESOLVES it and stamps when.
+A new fault after a recovery opens a FRESH incident: reopening would
+lose the fact that it came back.
+
+**The wall between approve and deploy is the point.** APPROVE / REJECT
+write an audit-logged decision and flip a status. That is all they do.
+There is no deploy path, no SSH, no call to any box, and no route on
+this platform that can move a stop or place an order — this page is a
+notebook, not a hand. The bot-side agent may POST to
+`/webhooks/brain/incident` to report work (INVESTIGATING,
+PATCH_PROPOSED, evidence, tests); it is REFUSED if it tries to set
+APPROVED, REJECTED or RESOLVED. **Nothing may approve its own fix.**
+
+### Part 2 — /brain-view (System 2: what does the desk KNOW?)
+
+One page per symbol that assembles read models which already exist and
+adds **no intelligence whatsoever**: price + structure, bias + council,
+MTF trend context, latest brain plan, open broker position, outlook
+board — each beside its own SOURCE → TIMESTAMP → FRESHNESS.
+
+The three honest absences stay three different words: **LIVE**,
+**STALE** (it exists and is too old to use), **NEVER_POSTED** (nobody
+ever sent one). Collapsing the last two is how a symbol nobody has ever
+pushed starts looking merely late. A stale bullish bias renders as
+STALE and prints "never a direction" — it does not render as bullish.
+
+A guard test (`test_no_new_intelligence_is_computed_here`) parses the
+module, blanks every string literal, and fails on verdict vocabulary or
+on any comparison that is not one of the two the module is documented
+to make. The page is free to EXPLAIN in prose what it refuses to
+compute; it is not free to compute it.
+
+Three bugs the new tests found before Shyam's screen did: the trend
+panel iterated a list as a dict (500 on any symbol with context), an
+untracked `?symbol=` rendered a wholly empty brain under a name the
+desk never heard of, and — the useful one — a dev DB missing
+`signals.fired_at` proved FAULT-not-raise works: the panel named its
+fault instead of blanking the page.
+
+### Three faults the watchers themselves shipped with
+
+All three were caught by the suite, not by Shyam's screen — which is the
+only reason they are a changelog paragraph instead of an incident.
+
+- **A monitor took down the thing it monitors.** `run_checks` ran on the
+  sweeper's OWN session and committed there. One UNIQUE violation inside
+  a watcher rolled back the sweep's transaction, and every stage behind
+  it — management journal, candle prune, event recorder, market brief —
+  died with `PendingRollbackError`. The watchers now get their own
+  session and cannot reach the sweep's, and `run_checks` swallows even a
+  failure of its own commit.
+- **The violation itself:** the session is `autoflush=False`, so a second
+  incident opened in the SAME pass could not see the first and was handed
+  the same `INC-nnnn`. `_next_public_id` now flushes, and reads the
+  highest id that EXISTS rather than `COUNT + 1` — a count is not a
+  sequence the moment anything is deleted.
+- **NEVER_POSTED reported as a 20,000-day silence.** A spread-only bias
+  row would have opened a "brain silent on SILVER" incident for a symbol
+  the brain never started pushing — sending the bot side hunting for a
+  regression that never existed. Never-posted symbols are now named as
+  their own fact, on every verdict the check returns.
+
+### PLAT-MIRROR-1 — CLOSED
+
+The brain's mirror now forwards `pine_ver` / `payload_schema` /
+`fired_at` / `session` / `tf` / `score`, so the platform half ships:
+`normalize_tf()` folds Pine's raw minute strings onto canonical names
+(`15`→`15m`, `60`→`1h`, `240`→`4h`, `1440`→`1d`) on both signal and
+decision ingest, and `parse_event_ts` accepts epoch **milliseconds**
+(anything over 1e12 is divided) alongside seconds and ISO strings.
+`Signal.fired_at` stores when Pine FIRED, next to `created_at` (when we
+saw it) — two clocks, never one. The sensor banner (v4.91) can now
+split v18.12 from v18.13 on its own.
+
+### ⚠️ MIGRATION REQUIRED (Postgres) — run before the app starts
+
+`create_all` makes the two NEW tables (`incidents`,
+`engineering_checks`) but never alters an existing one. The three new
+columns must be added by hand:
+
+```sql
+ALTER TABLE signals    ADD COLUMN IF NOT EXISTS fired_at        TIMESTAMPTZ;
+ALTER TABLE vps_status ADD COLUMN IF NOT EXISTS git_commit      VARCHAR(64)  DEFAULT '';
+ALTER TABLE vps_status ADD COLUMN IF NOT EXISTS service_version VARCHAR(32)  DEFAULT '';
+ALTER TABLE vps_status ADD COLUMN IF NOT EXISTS pnl_pct_today   DOUBLE PRECISION;
+```
+
+Skipping this does not blank a page — it prints
+`no such column: signals.fired_at` inside the plan panel, by design.
+Every new column is NULL/'' by default: no existing row changes
+meaning, and no reader treats an empty `fired_at` as a fresh one.
+
+618 tests.
+
+
 ## 4.99 — the bot session's audit, worst first (5 of 7 platform items)
 
 Each one verified in code before it was touched.
