@@ -123,8 +123,16 @@ ALTER TABLE vps_status ADD COLUMN IF NOT EXISTS service_version VARCHAR(32)  DEF
 ALTER TABLE vps_status ADD COLUMN IF NOT EXISTS pnl_pct_today   DOUBLE PRECISION;
 ```
 
-Skipping this does not blank a page — it prints
-`no such column: signals.fired_at` inside the plan panel, by design.
+**Run it BEFORE the new code starts, not after.** An earlier draft of
+this note said a missing column "does not blank a page — it prints the
+fault inside the plan panel". That is true only of `/brain-view`, whose
+FAULT-not-raise wrapper catches it. Everywhere else it is a site
+outage: SQLAlchemy selects every mapped column, so once the code knows
+about `signals.fired_at`, ANY query touching Signal or VPSStatus raises
+`UndefinedColumn` until the column exists — the desk, the dashboard and
+the heartbeat endpoint all 500 together, which reads as a blank screen.
+Code deployed ahead of this migration is DOWN, not degraded.
+
 Every new column is NULL/'' by default: no existing row changes
 meaning, and no reader treats an empty `fired_at` as a fresh one.
 
