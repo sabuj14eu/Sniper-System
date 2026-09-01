@@ -1,4 +1,5 @@
 import asyncio
+import hmac
 import logging
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -226,8 +227,30 @@ def readyz():
 
 
 @app.get("/metrics", response_class=PlainTextResponse)
-def metrics():
-    """Prometheus text exposition — scrape with prometheus/grafana."""
+def metrics(request: Request):
+    """Prometheus text exposition — scrape with prometheus/grafana.
+
+    v4.99 (#6) — this served user counts, account counts and ticket
+    counts to anyone who asked. Now: a scraper presents
+    BB_METRICS_TOKEN (Bearer header or ?token=), and when no token is
+    configured the endpoint is admin-session-only in production. Dev is
+    untouched so nothing local breaks.
+    """
+    from fastapi import HTTPException as _HTTP
+
+    s_ = get_settings()
+    token = getattr(s_, "metrics_token", "") or ""
+    if token:
+        got = (request.headers.get("authorization", "").removeprefix("Bearer ").strip()
+               or request.query_params.get("token", ""))
+        if not hmac.compare_digest(got, token):
+            raise _HTTP(401, "metrics token required")
+    elif s_.is_production:
+        from app.deps import optional_user
+
+        who = optional_user(request, SessionLocal())
+        if who is None or getattr(who, "role", "") not in ("admin", "superadmin"):
+            raise _HTTP(401, "metrics require BB_METRICS_TOKEN or an admin session")
     from datetime import timedelta
 
     from app.models.platform import Ticket, WebhookLog

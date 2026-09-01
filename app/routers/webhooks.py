@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import hmac
 import logging
-from datetime import datetime
+from datetime import datetime, timezone
 
 from fastapi import APIRouter, Depends, Header, HTTPException, Request
 from sqlalchemy.orm import Session
@@ -119,6 +119,11 @@ from app.services.market_time import TF_SECONDS
 from app.services.notify import format_signal_message, notify_user
 
 log = logging.getLogger(__name__)
+
+# v4.99 — "no bias has EVER been posted for this symbol". A row created
+# by a spread-only push must not read as a fresh neutral opinion, so its
+# bias clock starts here and every freshness gate calls it INVALID.
+NEVER_POSTED = datetime(1970, 1, 1, tzinfo=timezone.utc)
 router = APIRouter(prefix="/webhooks", tags=["webhooks"])
 
 
@@ -595,15 +600,48 @@ async def brain_bias(request: Request, db: Session = Depends(get_db),
     _check_secret(x_brain_secret)
     payload = await request.json()
     items = payload if isinstance(payload, list) else [payload]
+    stored, refused = 0, []
     for item in items:
+        # v4.99 (#1) — ONE BAD ITEM MUST NOT KILL THE BATCH. A malformed
+        # confidence raised inside the loop, so the whole request 500'd,
+        # nothing committed, and every OTHER symbol in that push was lost
+        # — the feed stalled on one typo. Bad items are now refused BY
+        # NAME in the reply; the good ones store.
+        if not isinstance(item, dict):
+            refused.append({"item": str(item)[:40], "why": "not an object"})
+            continue
         symbol = canonical_symbol(str(item.get("symbol", "")))
         if not symbol:
+            refused.append({"symbol": "?", "why": "missing symbol"})
             continue
+        # v4.99 (#2) — FRESHNESS LAW VIOLATION, reproduced live: a
+        # spread-only post for a NEW symbol created a row whose trend was
+        # the literal string "None" (str(bias.trend) on an unflushed
+        # row), which every zone reader treats as not-bullish and renders
+        # SELL ZONE / BEAR TREND — with a FRESH clock, for 24h. A post
+        # that carries no bias never states a direction, so none is
+        # stored: the row exists for its spread, its trend is neutral,
+        # and its bias clock starts at NEVER so every consumer reads
+        # INVALID rather than a fresh opinion nobody sent.
+        _bias_content = {"trend", "trend_strength", "confidence",
+                         "council_decision", "council_as_of", "risk_level",
+                         "as_of"}
+        has_bias = bool(_bias_content & set(map(str, item)))
         bias = db.query(MarketBias).filter_by(symbol=symbol).first()
         if bias is None:
-            bias = MarketBias(symbol=symbol)
+            bias = MarketBias(symbol=symbol, trend="neutral")
+            if not has_bias:
+                bias.updated_at = NEVER_POSTED
             db.add(bias)
-        bias.trend = str(item.get("trend", bias.trend))
+        raw_trend = item.get("trend")
+        if raw_trend is not None:
+            t = str(raw_trend).strip().lower()
+            if t in ("bullish", "bearish", "neutral"):
+                bias.trend = t
+            else:
+                refused.append({"symbol": symbol,
+                                "why": f"unknown trend {raw_trend!r} — "
+                                       f"kept the previous value"})
         # v3.11: trend_strength (0-100) is the market engine's own number,
         # recomputed at push time. Only overwrite confidence when the sender
         # actually supplies it — silently keeping an old confidence beside a
@@ -614,7 +652,13 @@ async def brain_bias(request: Request, db: Session = Depends(get_db),
             except (TypeError, ValueError):
                 pass
         if item.get("confidence") is not None:
-            bias.confidence = float(item.get("confidence") or 0)
+            try:
+                bias.confidence = float(item["confidence"])
+            except (TypeError, ValueError):
+                refused.append({"symbol": symbol,
+                                "why": f"bad confidence "
+                                       f"{item['confidence']!r} — kept the "
+                                       f"previous value"})
         elif bias.trend_strength is not None and not bias.confidence:
             bias.confidence = bias.trend_strength
         if item.get("source"):
@@ -636,10 +680,7 @@ async def brain_bias(request: Request, db: Session = Depends(get_db),
         # dress a days-old bias as fresh — the exact lie the Freshness
         # Law exists to prevent. Only a post carrying bias content moves
         # the bias clock.
-        _bias_content = {"trend", "trend_strength", "confidence",
-                         "council_decision", "council_as_of", "risk_level",
-                         "as_of"}
-        if _bias_content & set(map(str, item)):
+        if has_bias:
             bias.updated_at = parse_event_ts(item.get("as_of")) or utcnow()
         # v4.8 SPREAD AT DECISION TIME (bot box, mt5_tick_at_decision).
         # Stored with its OWN timestamp: a spread is meaningful for
@@ -659,8 +700,11 @@ async def brain_bias(request: Request, db: Session = Depends(get_db),
             bias.spread_source = str(item.get("spread_source", ""))[:32]
             bias.spread_at = (parse_event_ts(item.get("spread_at"))
                               or parse_event_ts(item.get("as_of")) or utcnow())
+        stored += 1
     db.commit()
-    return {"ok": True, "updated": len(items)}
+    # refusals are NAMED, never swallowed: a sender must be able to see
+    # which item it got wrong without reading our logs.
+    return {"ok": True, "updated": stored, "refused": refused}
 
 
 @router.post("/brain/news")

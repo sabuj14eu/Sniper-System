@@ -594,6 +594,31 @@ call"); alerts freeze the script at creation time, so an un-recreated
 alert keeps firing the OLD calculation while the chart shows the new
 one. Filename never changes.
 
+**PLAT-MIRROR-1 — pine_ver / tf / fired_at stripped in the brain's
+mirror (opened 2026-08-31, bot-session audit #4).** The platform sees
+every v18 signal as UNSTAMPED with tf="". PAIRED FIX by their own note:
+bot side forwards the fields, platform side normalizes on ingest. The
+platform half is NOT built yet on purpose — writing a normalizer for a
+payload that does not carry the fields would be coding against an
+unsigned contract. Ships the moment their forward lands; the sensor
+banner (v4.91) then splits v18.12 from v18.13 on its own.
+
+**PLAT-HOLDOUT-1 — the Model Lab holdout re-arms on every retrain
+(opened 2026-08-31, bot-session audit #7).** Direct breach of QUANT LAB
+LAW: "the newest 20% is the FINAL HOLDOUT, spent exactly once per
+experiment and never re-armed." The delicate part is defining what
+counts as a NEW experiment (a changed variant family? a new dataset
+window?) — so it ships alone, next release, with tests that prove a
+second spend is refused.
+
+**SHYAM'S TWO DECISIONS (relayed 2026-08-31, no rush — Friday is fine).**
+(a) PULLBACK through v7: the bot session recommends LEAVING it —
+auto_live IS the pullback engine and is already collecting in shadow;
+revisit Friday. (b) DD guard effectively OFF (99%): demo money, but bad
+measurement. Real limits require Shyam to NAME the numbers (their
+example: daily 5% / weekly 10% / total 20%); Iron Rule 3 means no risk
+number is invented on his behalf — it ships as HIS logged decision.
+
 **THE RUNNER FINAL GATE (recorded 2026-08-31, bot-session order,
 verbatim).** No broker-side stop movement until ALL of: ✓ replay
 comparison complete (🏃 /v7 card, n≥20) · ✓ management evidence

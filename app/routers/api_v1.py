@@ -162,7 +162,14 @@ def trade_report(tr: TradeReport, db: Session = Depends(get_db), user: User = De
     trade.exit_price, trade.sl, trade.tp = tr.exit_price, tr.sl, tr.tp
     trade.profit, trade.commission, trade.swap = tr.profit, tr.commission, tr.swap
     trade.session = tr.session
-    trade.signal_id = sig.id if sig else None
+    # v4.99 (#3) — ATTRIBUTION IS SET, NEVER CLEARED. The reporter
+    # heartbeat rarely carries signal_id, so this line wiped the
+    # trade→signal link on EVERY beat: the join that the funnel, the
+    # rejected-vs-traded comparison and the runner replay all read.
+    # A heartbeat that does not mention a signal is silent about
+    # attribution, not a denial of it.
+    if sig is not None:
+        trade.signal_id = sig.id
     if tr.status == "closed" and trade.status != "closed":
         trade.close_time = utcnow()
     trade.status = tr.status

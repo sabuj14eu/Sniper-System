@@ -29,6 +29,16 @@ from app.services.otp import issue_otp, verify_otp
 router = APIRouter(tags=["auth"])
 
 
+def safe_next(raw: str | None, fallback: str) -> str:
+    """Only same-site absolute PATHS survive. Rejects http(s):// targets,
+    protocol-relative //evil.com, and backslash tricks."""
+    nxt = (raw or "").strip()
+    if not nxt.startswith("/") or nxt.startswith("//") or nxt.startswith("/\\"):
+        return fallback
+    return nxt
+
+
+
 def _norm_phone(phone: str) -> str:
     p = phone.strip().replace(" ", "").replace("-", "")
     return p if p.startswith("+") else "+" + p
@@ -67,7 +77,13 @@ def _start_session(db: Session, request: Request, user: User) -> RedirectRespons
         # New traders land on the onboarding checklist until MT5 is connected.
         has_accounts = db.query(MT5Account).filter_by(user_id=user.id).count() > 0
         dest = "/dashboard" if has_accounts else "/welcome"
-    resp = RedirectResponse(request.query_params.get("next") or dest, status_code=302)
+    # v4.99 (#5) — OPEN REDIRECT. `next` came straight off the query
+    # string, so a crafted link could bounce a freshly authenticated user
+    # to any external site with the session already established. Only a
+    # local path is honoured; anything else falls back to the normal
+    # destination.
+    resp = RedirectResponse(safe_next(request.query_params.get("next"), dest),
+                            status_code=302)
     resp.set_cookie(
         SESSION_COOKIE,
         create_session_token(user.id, user.role, sid),

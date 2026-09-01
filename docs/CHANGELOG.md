@@ -1,5 +1,58 @@
 # Changelog
 
+## 4.99 — the bot session's audit, worst first (5 of 7 platform items)
+
+Each one verified in code before it was touched.
+
+- **#1 One malformed item 500'd the whole bias batch and stalled the
+  feed.** `float(confidence)` was unguarded inside the loop (the
+  neighbouring `trend_strength` was guarded — the asymmetry was the
+  tell). One typo in one symbol lost EVERY symbol in that push, with
+  nothing committed. Bad items are now refused BY NAME in the reply
+  (`{"refused": [{"symbol": …, "why": "bad confidence 'high'"}]}`),
+  non-dict items included, and the good ones store.
+- **#2 FRESHNESS LAW VIOLATION — reproduced live.** A spread-only post
+  for a NEW symbol ran `str(item.get("trend", bias.trend))` on an
+  unflushed row, storing the literal string **"None"** as trend — which
+  every zone reader treats as not-bullish and renders **SELL ZONE /
+  BEAR TREND**, on a FRESH clock, for 24h. A post that carries no bias
+  states no direction: the row is created `neutral`, its bias clock
+  starts at `NEVER_POSTED` so every gate reads INVALID, and the spread
+  (which has its own timestamp) still stores. Unknown trend words are
+  refused rather than written.
+- **#3 Every reporter heartbeat wiped trade→signal attribution.**
+  `trade.signal_id = sig.id if sig else None` — and the heartbeat rarely
+  carries a signal_id, so each beat cleared the join that the funnel,
+  the rejected-vs-traded comparison and the runner replay all read.
+  Attribution is now SET, never CLEARED: a heartbeat that does not
+  mention a signal is silent about attribution, not a denial of it.
+- **#5 Open redirect on login** — `next` went straight from the query
+  string into the post-auth redirect, so a crafted link could bounce a
+  freshly authenticated user off-site with the session established.
+  Only same-site absolute paths survive (`//evil.com`, `https://…` and
+  backslash tricks all fall back).
+- **#6 Unauthenticated /metrics** served user, account and ticket counts
+  to anyone. A scraper now presents `BB_METRICS_TOKEN` (Bearer or
+  `?token=`); with no token configured it is admin-session-only in
+  production, and dev is untouched so nothing local breaks.
+
+**Still open, and why (not deferred silently):**
+- **#4 pine_ver/tf/fired_at stripped by the brain's mirror** — a PAIRED
+  fix by their own note: the bot side forwards the fields, the platform
+  normalizes. Building the platform half against a payload that does
+  not yet carry them would be writing to a contract nobody signed; it
+  goes in the moment their side forwards. Recorded as PLAT-MIRROR-1.
+- **#7 Model Lab holdout re-arms on every retrain** — a direct QUANT LAB
+  LAW breach ("spent exactly once per experiment and never re-armed")
+  and the most delicate item here, since the fix decides what counts as
+  a NEW experiment. Next release, alone, with its own tests. Recorded
+  as PLAT-HOLDOUT-1.
+
+**The two decisions are Shyam's and stay his** — no risk number was
+invented here (Iron Rule 3). See the reply for both.
+
+601 tests.
+
 ## 4.98 — the broker's vocabulary, and a guard that ate its own brief
 
 Two fixes off the live GOLD Trade Desk read — one relayed, one found in

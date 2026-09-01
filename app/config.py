@@ -41,6 +41,9 @@ class Settings(BaseSettings):
     smtp_user: str = ""
     smtp_password: str = ""
     brevo_api_key: str = ""
+    # v4.99 — Prometheus scrape credential. Empty in dev; in production
+    # an empty value makes /metrics admin-session-only rather than open.
+    metrics_token: str = ""
 
     brain_webhook_secret: str = "dev-brain-secret"
 
