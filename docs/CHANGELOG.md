@@ -64,6 +64,11 @@ say so because nothing on the heartbeat named a commit.
 - Deploy note in `agents/mt5_reporter/README.md`. No schema change, no
   migration — the three fields already exist on `VPSHeartbeat` (v5.00).
 
+- `.gitattributes`: `agents/** text eol=lf`, so a Windows checkout ships the
+  same bytes the repo holds. Without it a default `core.autocrlf=true`
+  clone hands the box a CRLF copy (digest c09a5bc2…) and the measured match
+  reads AMBER against the shipped e4dcc04b… for no reason.
+
 Tests: `tests/test_reporter_identity.py` (6). Platform VERSION untouched;
 fold into the next release.
 
