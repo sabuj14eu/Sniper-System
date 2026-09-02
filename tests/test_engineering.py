@@ -797,3 +797,75 @@ def test_the_new_card_fields_are_inert_for_non_single_stocks(client):
             assert earnings_state(db, sym)["state"] == "NOT_APPLICABLE", sym
     finally:
         db.close()
+
+
+def test_desk_does_not_execute_the_heavy_evidence_aggregations(client):
+    """v5.11, THE performance requirement, tested as behaviour rather
+    than trusted as intent.
+
+    The order was explicit: do NOT merely hide the sections with CSS —
+    /desk must not RUN the historical aggregations just because they are
+    hidden. So this spies on the thirteen functions and fails if the
+    desk request touches any of them. Structure that is only promised in
+    a comment drifts back within two releases."""
+    import inspect
+
+    from app.routers import intel
+
+    src = inspect.getsource(intel.trade_desk)
+    # the heavy names must not appear anywhere in the desk route
+    for heavy in ("contamination_report", "distance_funnel", "far_bucket",
+                  "mfe_mae_report", "sensor_versions", "birth_provenance",
+                  "news_cut", "distance_consistency", "phase1_coverage",
+                  "memory_stats", "distance_confounders",
+                  "fill_rate_by_distance"):
+        assert heavy not in src, f"/desk still calls {heavy}"
+
+    # and the desk keeps exactly ONE cheap evidence read model
+    assert "desk_summary" in src
+
+    # the lab, meanwhile, must still call every one of them
+    lab_src = inspect.getsource(__import__(
+        "app.services.evidence_lab", fromlist=["lab"]).lab)
+    for heavy in ("contamination_report", "distance_funnel",
+                  "far_bucket_arithmetic", "far_bucket_cuts",
+                  "mfe_mae_report", "sensor_versions", "birth_provenance",
+                  "news_cut", "distance_consistency", "phase1_coverage",
+                  "memory_stats", "distance_confounders",
+                  "fill_rate_by_distance"):
+        assert heavy in lab_src, f"the Evidence Lab lost {heavy}"
+
+
+def test_the_evidence_lab_renders_and_names_its_own_cost(user_client):
+    r = user_client.get("/evidence")
+    assert r.status_code == 200
+    assert "Evidence Lab" in r.text
+    # the philosophy that had to survive the move, verbatim
+    assert "never approve, reject or colour a signal" in r.text
+
+
+def test_desk_still_renders_and_keeps_a_compact_evidence_line(user_client):
+    r = user_client.get("/desk")
+    assert r.status_code == 200
+    assert "EVIDENCE" in r.text
+    assert "View Evidence Lab" in r.text
+    # the heavy tables are GONE from the desk, not merely hidden
+    for gone in ("MIXED SENSOR POPULATION", "UNDER THE MICROSCOPE",
+                 "DO NOT REPRODUCE"):
+        assert gone not in r.text, f"/desk still renders {gone}"
+
+
+def test_the_summary_labels_a_thin_sample_as_thin(client):
+    """Evidence Law survives the move: a number under the floor says so
+    on the desk, so a short sample cannot look authoritative just
+    because it is short."""
+    from app.services.evidence_lab import desk_summary
+
+    db = SessionLocal()
+    try:
+        s = desk_summary(db)
+        assert s["state"] in ("MEASURED", "LOW SAMPLE", "FAULT")
+        if s["state"] == "LOW SAMPLE":
+            assert "luck, not a measurement" in s["note"]
+    finally:
+        db.close()

@@ -821,22 +821,48 @@ def auto_setup_history(db: Session) -> dict:
     return hist
 
 
+@router.get("/evidence")
+def evidence_lab(request: Request, db: Session = Depends(get_db),
+                 user: User = Depends(current_user)):
+    """🧪 Evidence Lab (v5.11) — "does this rule actually work?"
+
+    Everything that used to run on /desk, moved WHOLE. Same functions,
+    same denominators, same floors: a data-path change, never a
+    re-derivation. Each section is timed so a slow panel can be named
+    instead of the page being called slow.
+
+    NOT A GATE. Nothing here approves, rejects or colours a signal, and
+    no engine reads this route.
+    """
+    from app.services.evidence_lab import lab
+
+    return templates.TemplateResponse(request, "dash/evidence.html", {
+        "user": user, "active": "evidence", "now": utcnow(),
+        **lab(db)})
+
+
 @router.get("/desk")
 def trade_desk(request: Request, symbol: str = "", brief_error: str = "",
                db: Session = Depends(get_db),
                user: User = Depends(current_user)):
-    """🎛️ Trade Desk (v3.19) — pick ANY tracked asset and get its nearest
-    levels on demand: the validated production plan, the intraday paper
-    candidate and the swing paper candidate, each with how far price sits
-    from the entry. Research/command page: nothing here executes, and the
-    paper lanes are never production plans."""
+    """🎛️ Trade Desk (v5.11) — LIVE FIRST. Pick any tracked asset and get
+    its nearest levels on demand: the validated production plan, the paper
+    candidates, the lanes, the news regime and the management state.
+
+    v5.11 SPLIT: this route used to run THIRTEEN historical aggregations
+    on every request — contamination, funnels, the >3 ATR microscope,
+    MAE/MFE, sensor populations — whether or not the reader ever scrolled
+    to them. A page read while a market is moving must not summarise
+    47,000 observations before it can print the price, so the research
+    moved WHOLE to /evidence. Nothing was deleted and no number was
+    re-derived; only the data path changed. Research/command page:
+    nothing here executes, and the paper lanes are never production
+    plans."""
     from app.services.brief import last_failure as brief_last_failure
     from app.services.brief import latest as latest_brief
-    from app.services.collector import coverage as phase1_coverage
     from app.services.collector import current_spread as spread_now
-    from app.services.desk import (desk_view, distance_confounders,
-                                   fill_rate_by_distance, tracked_symbols)
-    from app.services.market_memory import memory_stats
+    from app.services.desk import desk_view, tracked_symbols
+    from app.services.evidence_lab import desk_summary
 
     symbols = tracked_symbols(db)
     if symbol:
@@ -844,52 +870,13 @@ def trade_desk(request: Request, symbol: str = "", brief_error: str = "",
     if symbol not in symbols:
         symbol = "GOLD" if "GOLD" in symbols else (symbols[0] if symbols else "")
     view = desk_view(db, symbol, user_id=user.id) if symbol else None
-    from app.services.evidence_integrity import (POPULATIONS,
-                                                 POPULATIONS_NOTE,
-                                                 contamination_report,
-                                                 distance_consistency,
-                                                 distance_funnel,
-                                                 far_bucket_arithmetic,
-                                                 far_bucket_cuts,
-                                                 birth_provenance,
-                                                 mfe_mae_report,
-                                                 news_cut,
-                                                 sensor_versions)
 
     return templates.TemplateResponse(request, "dash/desk.html", {
         "user": user, "active": "desk", "symbols": symbols,
         "symbol": symbol, "v": view, "now": utcnow(),
-        "dist_stats": fill_rate_by_distance(db),
-        # v4.52 — the 12-item evidence-integrity order: explicit funnel +
-        # denominator (item 2), contamination count (item 1), and the
-        # loud arithmetic self-check (item 11).
-        "funnel": distance_funnel(db),
-        "contamination": contamination_report(db),
-        "consistency": distance_consistency(db),
-        # v4.56 — the final evidence audit before any distance rule is
-        # even designed: the exact >3 ATR arithmetic per split, the
-        # engine/symbol cuts, and the population glossary. Evidence only.
-        "far_math": far_bucket_arithmetic(db),
-        "far_cuts": far_bucket_cuts(db),
-        # v4.57 — news-state at birth as a cut, like the with-trend split
-        "news_cut": news_cut(db),
-        # v4.66 — the management-evidence seed: MAE/MFE counts, the raw
-        # material for any future management rule. Counts, never a
-        # counterfactual expectancy (that is the harness's job).
-        "mgmt_evidence": mfe_mae_report(db),
-        # v4.69 — were these rows born live at their bar, or replayed
-        # later? A replayed row re-judged an old bar with today's code
-        # and today's context: a different experiment, named not pooled.
-        "births": birth_provenance(db),
-        # v4.90 — is this evidence measured by ONE sensor or several?
-        "sensors": sensor_versions(db),
-        "populations": POPULATIONS,
-        "populations_note": POPULATIONS_NOTE,
-        # v4.37 — is the far bucket measuring DISTANCE or DIRECTION?
-        "dist_cuts": distance_confounders(db),
-        "phase1": phase1_coverage(db),
+        # ONE cheap read model in place of thirteen aggregations.
+        "ev_summary": desk_summary(db),
         "brief": latest_brief(db, symbol) if symbol else None,
-        "memory": memory_stats(db),
         "mkt": market_status(symbol) if symbol else None,
         "open_symbols": [s for s in symbols if market_status(s)["open"]],
         "spread": spread_now(db, symbol) if symbol else None,

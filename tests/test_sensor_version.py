@@ -66,7 +66,7 @@ def test_mixed_versions_raise_the_boundary_and_unstamped_stays_unstamped(client,
         # never back-filled: the old row is not silently claimed by 18.13
         old = next(v for v in r["versions"] if v["version"] == "UNSTAMPED")
         assert old["n"] >= 1
-        page = user_client.get("/desk").text
+        page = user_client.get("/evidence").text   # v5.11: moved off /desk
         assert "MIXED SENSOR POPULATION" in page
     finally:
         _clean(db)

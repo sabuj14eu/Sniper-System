@@ -1,5 +1,56 @@
 # Changelog
 
+## 5.11 — the Trade Desk stopped being a research laboratory
+
+`/desk` had become half cockpit, half database report. It ran **thirteen
+historical aggregations on every request** — contamination counts, the
+distance funnel, the >3 ATR microscope, MAE/MFE, sensor populations,
+Phase-1 coverage — whether or not a reader ever scrolled to them. A page
+read while a market is moving must not summarise 47,000 observations
+before it can print the price.
+
+**The research moved WHOLE to `/evidence`.** Nothing was deleted,
+nothing re-derived, nothing re-bucketed: every section calls the same
+function it always called, so denominators, sample floors, UNKNOWN
+handling, contamination accounting, the resolved/filled definition,
+no-fill and pending censoring, birth provenance and Pine-version
+separation are byte-for-byte what they were. **This is a data PATH
+change** — moving evidence must never quietly re-derive it.
+
+The desk keeps one cheap line: `EVIDENCE · MEASURED · n=… ·
+expectancy +0.106R`, and a link. The Evidence Law rides with it — under
+20 filled it reads **LOW SAMPLE** and says "this is luck, not a
+measurement", so a thin sample cannot look authoritative on the fast
+page just because it is short.
+
+**Not hidden — not executed.** The order was explicit that CSS-hiding
+would leave the server doing the work anyway, so a test asserts the desk
+route's source contains none of the thirteen heavy names, and that the
+lab still contains all thirteen. Structure promised only in a comment
+drifts back within two releases.
+
+**Two things travelled by accident and came back.** The first cut sliced
+through the Daily Brief card, and the "How to read this desk" panel —
+which carries the desk's own two refusals, *the WHY block never says a
+trade is good* and *nothing on this page places, modifies or closes an
+order* — left with the evidence. A page that shows levels must say on
+itself that it cannot place them. Both restored, and the existing desk
+test caught it, which is why that test exists.
+
+**Still not a gate.** No planner, engine, council, risk path or executor
+reads the new page. These numbers describe the market; they never
+approve, reject or colour a signal — the sentence survived the move
+verbatim, and a test pins it.
+
+**Measurement is yours to take, not mine to claim.** This dev database
+is 819 KB and stale, so any latency figure from here would flatter the
+result. `scripts/page_split_timing.py` runs on the box, best-of-three,
+and prints the live path, the historical path, each section's cost and
+the share removed from the live request.
+
+No migration. 647 tests.
+
+
 ## 5.10 — v5.09 built the read models and rendered none of them
 
 Caught by Shyam asking whether anything had changed, one day before a

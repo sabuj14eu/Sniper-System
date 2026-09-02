@@ -148,7 +148,7 @@ def test_desk_renders_glossary_arithmetic_and_cuts(client, user_client):
         _candles(db)
     finally:
         db.close()
-    page = user_client.get(f"/desk?symbol={SYM}").text
+    page = user_client.get("/evidence").text   # v5.11: moved off /desk
     assert "under the microscope" in page
     assert "RESOLVED FILLED" in page               # glossary
     assert "two denominators" in page              # populations note
@@ -169,9 +169,12 @@ def test_ny_card_carries_refresh_identity_and_separation(client, user_client):
         db.close()
     # identity fields exist in every branch (state, fault, closed market)
     assert "as_of" in ny and "last_closed_bar_ts" in ny
-    page = user_client.get("/desk?symbol={}".format(SYM)).text
+    # v5.11 — the session state is LIVE and stayed on the desk; only the
+    # research moved. Both halves are asserted so neither can quietly go.
+    page = user_client.get("/desk").text
     assert "CURRENT SESSION STATE" in page
     assert "as of" in page
+    assert "View Evidence Lab" in page         # and the research is reachable
     # the position half is labelled as an event, never the session state
     src = open("app/templates/dash/desk.html").read()
     assert "NOT the session state" in src

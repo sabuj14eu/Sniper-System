@@ -414,13 +414,17 @@ def test_forming_candle_never_enters_lane_statistics(client):
 # ------------------------------------------------- the page fails loudly
 
 def test_desk_page_renders_integrity_sections(user_client):
-    r = user_client.get("/desk?symbol=GOLD")
+    # v5.11 — the split is now part of what this test guards: the
+    # research renders on /evidence, the live identity chips stay on
+    # /desk, and BOTH must still be there. A section that vanished in a
+    # refactor is indistinguishable from one that was never built.
+    r = user_client.get("/evidence")
     assert r.status_code == 200
     text = r.text
     assert "Evidence only — no distance threshold has been imposed" in text
     assert "EVIDENCE SELF-CHECK" in text
     assert "RESOLVED FILLED" in text          # the denominator, verbatim
-    assert "CURRENT LIVE MARKET" in text      # snapshot identity chips
+    assert "CURRENT LIVE MARKET" in user_client.get("/desk").text
     assert "&gt;3 ATR" in text or ">3 ATR" in text
 
 

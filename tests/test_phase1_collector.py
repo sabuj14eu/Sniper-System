@@ -246,7 +246,7 @@ def test_record_all_covers_every_lane_and_reports_progress(client):
 
 
 def test_desk_shows_phase1_progress(admin_client):
-    page = admin_client.get("/desk")
+    page = admin_client.get("/evidence")   # v5.11: moved off /desk
     assert page.status_code == 200
     for token in ("Phase 1", "collecting evidence", "Exit gate",
                   "lane-resolve-v1", "survivorship bias"):

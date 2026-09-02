@@ -210,7 +210,9 @@ def test_chart_shows_management_journal_and_desk_shows_seed(client, user_client)
     assert "Management journal" in page
     assert "SUGGESTIONS — no path to MT5, ever" in page
     assert "PROTECT" in page and "sl_suggestion" in page
-    desk = user_client.get("/desk?symbol=MGJRN").text
+    # v5.11: the MAE/MFE seed moved to the Evidence Lab with the rest of
+    # the research. Same numbers, same floors — a different page.
+    desk = user_client.get("/evidence").text
     assert "Management evidence seed" in desk
     assert "died with profit on the table" in desk
     assert "a harness question" in desk or "harness" in desk
