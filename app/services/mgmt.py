@@ -948,6 +948,13 @@ def panel(db: Session, symbol: str, now: datetime | None = None) -> dict:
         positions.append(msg)
     ny = ny_state(db, symbol, now=now)
     ny["expired"] = aware(ny["valid_until"]) < now
+    # v5.09/A2+A3 — the tier and the earnings absence ride INSIDE the ny
+    # envelope so they reach every page that already renders it, rather
+    # than every route having to remember to pass two more names. Both
+    # are NOT_APPLICABLE for anything that is not a single stock.
+    from app.services.market_time import earnings_state, liquidity_tier
+    ny["tier"] = liquidity_tier(symbol, now)
+    ny["earnings"] = earnings_state(db, symbol)
     try:
         journal_n = db.query(DeskMessage).filter_by(symbol=symbol).count()
     except Exception:                            # noqa: BLE001

@@ -652,10 +652,21 @@
           'FAILED_BREAKOUT':'text-amber-400','REVERSAL':'text-amber-400',
           'HIGH_NEWS_RISK':'text-rose-400','NO_TRADE':'text-slate-500',
           'WAIT':'text-slate-400','WATCH':'text-slate-200','FAULT':'text-rose-400'}.get(ny.state, 'text-slate-300') }}">
-      {{ ny.state }}
+      {{ ny.state }}{% if ny.side %} · <span class="{{ 'text-emerald-400' if ny.side == 'UP' else 'text-rose-400' }}">{{ ny.side }}</span>{% if ny.level is not none %}
+      <span class="text-[10px] text-slate-500 font-normal">({{ 'above' if ny.side == 'UP' else 'below' }} {{ '%.*f'|format(decimals, ny.level) }})</span>{% endif %}{% endif %}
       {% if ny.expired %}<span class="text-[10px] px-1.5 py-0.5 rounded bg-slate-800 text-slate-400 font-semibold align-middle">EXPIRED</span>{% endif %}
     </div>
     <div class="text-xs text-slate-400 mt-1">{{ ny.detail }}</div>
+    {# v5.09/A2 — the same state at 03:00 and at 15:00 is not the same fact. #}
+    {% if ny.tier and ny.tier.tier != 'NOT_APPLICABLE' %}
+    <div class="text-[10px] mt-1 {{ 'text-emerald-400' if tier.tier == 'REGULAR' else 'text-amber-400' }}">
+      {{ ny.tier.tier }} <span class="text-slate-500">· {{ ny.tier.note }}</span></div>
+    {% endif %}
+    {% if ny.earnings and ny.earnings.state == 'UNKNOWN' %}
+    <div class="text-[10px] text-amber-400 mt-1">EARNINGS DATE UNKNOWN <span class="text-slate-500">· {{ ny.earnings.note }}</span></div>
+    {% elif ny.earnings and ny.earnings.state == 'SCHEDULED' %}
+    <div class="text-[10px] text-amber-300 mt-1">EARNINGS {{ ny.earnings.note }}</div>
+    {% endif %}
     {% if ny.get('meaning') %}
     <div class="text-[11px] text-slate-500 italic mt-1">💬 {{ ny.meaning }}</div>
     {% endif %}

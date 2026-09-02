@@ -747,3 +747,53 @@ def test_nvda_cross_asset_puts_the_index_first(client):
     assert CROSS_INPUTS["NVDA"][0][0] == "US100"
     assert CROSS_INPUTS["NVDA"][1][0] == "DXY"
     assert len(CROSS_INPUTS["NVDA"]) == 2      # yields ride Pine's yield_dir
+
+
+def test_v5_did_not_change_any_rule_for_the_existing_assets(client):
+    """Shyam's question before a big news day: did this week's work
+    change how the OLD assets are treated? Asserted, not promised.
+
+    Everything v5.00-5.09 shipped is observability or display. The three
+    places where a change COULD have leaked into an existing symbol are
+    pinned here: the cross-asset map, the alias map, and the retirement
+    registry."""
+    from app.routers.webhooks import SYMBOL_ALIASES, canonical_symbol
+    from app.services.engineering import RETIRED_SYMBOLS
+    from app.services.market_map import CROSS_INPUTS
+
+    # 1. cross-asset inputs for every pre-existing symbol are untouched
+    assert CROSS_INPUTS["GOLD"] == (("DXY", -1), ("US10Y", -1))
+    assert CROSS_INPUTS["US100"] == (("US10Y", -1), ("DXY", -1))
+    assert CROSS_INPUTS["EURUSD"] == (("DXY", -1),)
+    assert CROSS_INPUTS["BTC"] == (("DXY", -1),)
+
+    # 2. every old name still canonicalizes exactly where it always did
+    for raw, want in (("XAUUSD", "GOLD"), ("XAGUSD", "SILVER"),
+                      ("NAS100", "US100"), ("USTEC", "US100"),
+                      ("USOIL", "OIL"), ("XRPUSD", "XRP"),
+                      ("BTCUSD", "BTC"), ("ETHUSD", "ETH"),
+                      ("DX", "DXY"), ("TNX", "US10Y"), ("GOLD", "GOLD")):
+        assert canonical_symbol(raw) == want, raw
+    # the NVDA entries are additions; nothing was repointed
+    assert SYMBOL_ALIASES["USOIL"] == "OIL"
+
+    # 3. only the instrument that actually ended is retired
+    assert set(RETIRED_SYMBOLS) == {"US10Y"}
+    for live in ("GOLD", "SILVER", "US100", "BTC", "EURUSD", "NVDA"):
+        from app.services.engineering import is_retired
+        assert is_retired(live) is None, live
+
+
+def test_the_new_card_fields_are_inert_for_non_single_stocks(client):
+    """The NVDA work must not alter what an old symbol's card says. The
+    tier and earnings ride inside the ny envelope for every symbol, so
+    this pins that they stay NOT_APPLICABLE — present, and silent."""
+    from app.services.market_time import earnings_state, liquidity_tier
+
+    db = SessionLocal()
+    try:
+        for sym in ("GOLD", "SILVER", "US100", "EURUSD", "BTC"):
+            assert liquidity_tier(sym)["tier"] == "NOT_APPLICABLE", sym
+            assert earnings_state(db, sym)["state"] == "NOT_APPLICABLE", sym
+    finally:
+        db.close()

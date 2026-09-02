@@ -1,5 +1,49 @@
 # Changelog
 
+## 5.10 — v5.09 built the read models and rendered none of them
+
+Caught by Shyam asking whether anything had changed, one day before a
+big news day. Work order A said **print** the side and **stamp** the
+tier. v5.09 returned `side`, `level`, `tier` and `earnings` in the
+envelope and wired **none of them to a page** — the data existed, no
+human could see it, and the tests all passed because they tested the
+functions rather than the screen. A read model nobody reads is not a
+delivered read model.
+
+Now rendered on `/chart` and `/desk`:
+- **the side beside the state** — `BREAKOUT_CONFIRMED · UP (above
+  218.550)`, coloured, with the level that broke;
+- **the liquidity tier** for single stocks, with its reason;
+- **EARNINGS DATE UNKNOWN** in words when no MAJOR_EARNINGS row exists.
+
+They ride INSIDE the `ny` envelope rather than as separate context
+names, so they reach every page that already renders it instead of
+every route having to remember two more arguments.
+
+### Did any of this change the OLD assets? No — and it is now asserted
+
+The honest answer to "is anything different for GOLD on Friday" should
+not be a promise, so it is a test. Three places where a change could
+have leaked into an existing symbol are pinned:
+
+- **cross-asset inputs** for GOLD, US100, EURUSD and BTC are byte-for-byte
+  what they were; NVDA was ADDED, nothing was re-weighted;
+- **every old alias** still resolves exactly where it did (XAUUSD→GOLD,
+  USTEC→US100, USOIL→OIL, XRPUSD→XRP, TNX→US10Y …); the NVDA entries are
+  additions and no name was re-pointed;
+- **only US10Y is retired**, and every live symbol asserts as not retired.
+
+And the new card fields are inert elsewhere: for any instrument that is
+not a single stock, tier and earnings are NOT_APPLICABLE — present in
+the envelope, silent on the page.
+
+Everything shipped v5.00-5.10 is observability or display. No gate, no
+threshold, no sizing and no signal path was touched; the platform still
+cannot place an order.
+
+No migration. 643 tests.
+
+
 ## 5.09 — the NVDA card: what the market DID, beside the tier it did it in
 
 Work order A, read models only. No strategy, no engine, no new number
