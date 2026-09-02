@@ -1,5 +1,28 @@
 # Changelog
 
+## agent-only (bot side, 2026-09-02) — mt5_reporter 1.7.0: the heartbeat carries its identity
+
+Answers v5.06's one-line ask, and the finding under it. The live row said
+`reporter-1.1.0` while this repo holds 1.6.0: the Windows box has run a
+reporter five versions behind — without the two-witness broker clock,
+without the per-bar DST conversion — and `git_production_match` could not
+say so because nothing on the heartbeat named a commit.
+
+- `/api/v1/heartbeat/vps` now carries `service_version`, `git_commit` and
+  `file_sha256`. The commit comes from the deploy step (`BB_GIT_COMMIT` or a
+  `DEPLOYED_COMMIT` sidecar), never from a guess: absent stays "" and the
+  board stays UNKNOWN, which is the truth. The sha256 of the running file is
+  the second witness no typed label can fake (extra key; older platforms
+  ignore it, this one may adopt it).
+- When `terminal_info()` is None the reporter now logs WHY it is about to
+  report `mt5_running=false` (the 5.06 "reporting but NOT TRADING" RED), so
+  the log explains the board instead of leaving a silent false.
+- Deploy note in `agents/mt5_reporter/README.md`. No schema change, no
+  migration — the three fields already exist on `VPSHeartbeat` (v5.00).
+
+Tests: `tests/test_reporter_identity.py` (6). Platform VERSION untouched;
+fold into the next release.
+
 ## 5.06 — a fresh heartbeat is not health
 
 The live `vps_status` rows answered INC-0003 and then handed over a
