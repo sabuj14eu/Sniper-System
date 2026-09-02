@@ -58,6 +58,48 @@ follow-up: the monthly outlook reads ABSENT because nobody wrote one
 (the desk never invents an opinion); the desk price trails the live tick
 because it reads only CLOSED bars, each stamped with its age.
 
+### NVDA PHASE 0 — BASELINE, WRITTEN DOWN (2026-09-02 ~17:00 UTC)
+
+Three independent shadow populations are collecting on NVDA and NOTHING
+can trade it. The decision in ~four weeks is Shyam's; this is the state
+it will be measured against, recorded now because a baseline remembered
+is a baseline invented.
+
+**Measured at the start:**
+- `candles` 15m under `NVDA`: **101 rows**. Under `NVDA.%`: **0**.
+- `lane_observations` for NVDA: **6**.
+- `market_bias` for NVDA: none yet — so `/radar` shows no NVDA row. That
+  is correct: the radar lists symbols from MarketBias, while `/desk`,
+  `/chart`, `/brain-view` and the paper-lane collector list symbols with
+  stored CANDLES. Two pages, two sources; an empty radar row is not a
+  missing feed.
+
+**The three populations, and the one key they share:**
+1. Pine alerts — `NASDAQ:NVDA` → `NVDA` (already canonical).
+2. Reporter candles — broker `NVDA.NAS-24` → `NVDA` (platform v5.08).
+3. v7 paper lanes — canonical name keys the record, broker name only on
+   the wire (brother_sniper_v7 `aa16bca`).
+All three join on `NVDA`. The Evidence Authority rule needs these
+populations independent AND comparable; a differing join key would have
+left them independent but incomparable, which reads as agreement failure
+rather than what it is.
+
+**Falsifiers — any of these is a finding, not a shrug:**
+- ANY row under `NVDA.%` in candles: the two-lineage split the v5.08
+  ordering exists to prevent. Report immediately; do NOT merge lineages
+  after the fact (v5.03 naming contract).
+- Lane observations stop growing while 15m candles keep arriving.
+- Trend context still reading "insufficient history" past ~200 closed
+  15m bars (~50 hours of market time, so ~3 trading days from 2026-09-02).
+
+**Evidence floors that govern the four-week read:** n<20 is luck, ~100 to
+judge, and CANNOT SEPARATE is a first-class outcome. Two populations
+agreeing is the standard; one alone is a note.
+
+**Still true until PLAT-EXPOSURE-1 ships:** NVDA and US100 count as TWO
+exposures on any page that sums risk, though Nvidia already drives the
+US100 earnings playbook. Not a bug — an unmade decision.
+
 ### BOT-SIDE RELAYS (measured 2026-09-01 by the engineering watchers)
 
 Numbers, not impressions — these came off the board's first run.
