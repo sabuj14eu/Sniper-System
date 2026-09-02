@@ -112,6 +112,9 @@ class VPSHeartbeat(BaseModel):
     git_commit: str = ""
     service_version: str = ""
     pnl_pct_today: float | None = None
+    # v5.07 — the sha256 of the reporter file the process is RUNNING.
+    # A commit is a label; a digest is a measurement.
+    file_sha256: str = ""
 
 
 

@@ -1,5 +1,50 @@
 # Changelog
 
+## 5.07 — a commit is a label, a digest is a measurement
+
+Row 4 had **five writers**: four orphan reporter processes from 8 August
+still holding 1.1.0 in memory (one detached from its terminal) plus the
+NSSM service. That is why its values flapped, and why `mt5_running` read
+false while candles kept arriving. The orphans are stopped and
+reporter 1.7.0 runs on the service.
+
+The bot side's suggestion, taken: `git_production_match` was comparing
+`git_commit` STRINGS. A commit string says what somebody believes was
+deployed — it can be stale, copied, or simply wrong, and **nothing on
+this side could ever check it**. It was a label wearing a verdict's
+clothes.
+
+The heartbeat now carries `file_sha256`, the digest of the reporter file
+the process is actually running, and the check compares it against the
+sha256 of `agents/mt5_reporter/mt5_reporter.py` **as this deployment
+ships it**. The container has no `.git`, so a commit still cannot be read
+at runtime (the v4.33 lesson) — but the file is in the image
+(`COPY agents ./agents`), and bytes are the thing the label was only ever
+standing in for. Four honest states:
+
+- **GREEN — MEASURED match**, with the digest printed.
+- **AMBER — running bytes differ from shipped**, both digests named. A
+  DIFFERENCE IS NOT A FAULT: the reporter may legitimately run from its
+  own sidecar repo at another commit, so the check reports the
+  difference and never says "wrong". A guard test asserts that word
+  never appears in the evidence.
+- **UNKNOWN — labels only, unverifiable**, when a commit is reported but
+  no digest: it now says out loud that nothing was measured, instead of
+  quietly implying it was.
+- **UNKNOWN — cannot measure**, if this deployment does not ship the file.
+
+### ⚠️ MIGRATION REQUIRED (Postgres) — run before the app starts
+
+```sql
+ALTER TABLE vps_status ADD COLUMN IF NOT EXISTS file_sha256 VARCHAR(64) DEFAULT '';
+```
+
+Same rule as 5.00, learned the same way: **code ahead of its migration is
+DOWN, not degraded.** Migrate, then restart.
+
+No new tables. 629 tests.
+
+
 ## 5.06 — a fresh heartbeat is not health
 
 The live `vps_status` rows answered INC-0003 and then handed over a

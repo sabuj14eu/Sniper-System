@@ -474,6 +474,11 @@ class VPSStatus(Base):
     # never "matching".
     git_commit: Mapped[str] = mapped_column(String(64), default="")
     service_version: Mapped[str] = mapped_column(String(32), default="")
+    # v5.07 — the DIGEST OF THE BYTES ACTUALLY RUNNING. A commit string is
+    # a LABEL: it says what someone believes was deployed. A sha256 of the
+    # file on disk is a MEASUREMENT, and it is the only one of the two that
+    # can be checked against anything.
+    file_sha256: Mapped[str] = mapped_column(String(64), default="")
     # v5.00 (#2/B6) — today's realised P&L percent, so the watchdog's
     # daily-loss alert has a number to fire on. None = not reported.
     pnl_pct_today: Mapped[float | None] = mapped_column(Float, nullable=True)

@@ -306,26 +306,79 @@ def check_signal_volume(db: Session) -> tuple[str, str, list]:
     return "GREEN", f"{today} today, baseline {mean:.1f}/day", []
 
 
+REPORTER_FILE = "agents/mt5_reporter/mt5_reporter.py"
+
+
+def shipped_sha256(path: str = REPORTER_FILE) -> str | None:
+    """sha256 of a file as THIS DEPLOYMENT ships it, or None if absent.
+
+    The container has no .git — a commit cannot be read at runtime (the
+    v4.33 lesson, in version.py). But the file itself is in the image
+    (`COPY agents ./agents`), so its bytes can be digested, and bytes are
+    the thing a label was only ever standing in for.
+    """
+    import hashlib
+    from pathlib import Path
+
+    root = Path(__file__).resolve().parents[2]
+    f = root / path
+    try:
+        return hashlib.sha256(f.read_bytes()).hexdigest()
+    except OSError:
+        return None
+
+
 def check_git_production_match(db: Session) -> tuple[str, str, list]:
-    """Do the boxes run the code we think they run? Each service reports
-    the commit it is EXECUTING in its heartbeat; a repo HEAD proves only
-    what was pushed. Absent = UNKNOWN, never 'matching'."""
+    """Do the boxes run the code we think they run?
+
+    v5.07 turns this from a LABEL into a MEASUREMENT. A `git_commit`
+    string says what somebody believes was deployed and can be stale,
+    copied or simply wrong; nothing on this side can check it. A
+    `file_sha256` of the running file can be compared against the bytes
+    this deployment ships, and that comparison either holds or does not.
+
+    A DIFFERENCE IS NOT A FAULT. The reporter may legitimately run from
+    its own sidecar repo at a different commit, so a mismatch is reported
+    as what it is — the running bytes differ from the bytes shipped here,
+    both digests named — and never as "wrong". Absent stays UNKNOWN.
+    """
     from app.models.trading import VPSStatus
 
-    rows = [r for r in db.query(VPSStatus).all() if (r.git_commit or "").strip()]
-    if not rows:
-        return "UNKNOWN", ("no service reports git_commit yet — an absent "
-                           "commit is UNKNOWN, never a match"), []
-    commits = {(r.git_commit or "")[:12] for r in rows}
-    detail = " · ".join(sorted(f"{(r.service_version or '?')}@{(r.git_commit or '')[:8]}"
-                               for r in rows))
-    if len(commits) > 1:
-        return "AMBER", f"services disagree: {detail}", [
-            {"service": "fleet", "symbol": "", "title": "services on different commits",
-             "evidence": f"{len(commits)} distinct commits reported: {detail}. "
-                         f"A half-deployed fleet is how one box keeps running "
-                         f"yesterday's logic while the chart shows today's."}]
-    return "GREEN", detail, []
+    rows = db.query(VPSStatus).all()
+    digests = {(r.file_sha256 or "").strip().lower() for r in rows
+               if (r.file_sha256 or "").strip()}
+    labels = " · ".join(sorted(
+        f"{(r.service_version or '?')}@{(r.git_commit or '')[:8]}"
+        for r in rows if (r.git_commit or "").strip()))
+
+    shipped = shipped_sha256()
+    if shipped is None:
+        return "UNKNOWN", (f"cannot measure: this deployment does not ship "
+                           f"{REPORTER_FILE}"), []
+    if not digests:
+        # Fall back to the LABEL, and say plainly that it is one.
+        if labels:
+            return "UNKNOWN", (f"labels only, unverifiable: {labels} · no "
+                               f"file_sha256 reported, so nothing is measured"), []
+        return "UNKNOWN", ("no service reports git_commit or file_sha256 yet "
+                           "— an absent commit is UNKNOWN, never a match"), []
+
+    matched = {d for d in digests if d == shipped}
+    differing = digests - matched
+    if differing:
+        return "AMBER", (f"running bytes differ from shipped: "
+                         f"{', '.join(sorted(d[:12] for d in differing))} vs "
+                         f"shipped {shipped[:12]}" + (f" · {labels}" if labels else "")), [
+            {"service": "fleet", "symbol": "", "title": "running bytes differ from shipped",
+             "evidence": f"reporter file_sha256 {', '.join(sorted(differing))} "
+                         f"against {REPORTER_FILE} shipped by this deployment "
+                         f"as {shipped}. This is a DIFFERENCE, not a verdict: "
+                         f"the reporter may run from its own sidecar repo at "
+                         f"another commit. Both digests are named so a human "
+                         f"can decide which is intended."}]
+    return "GREEN", (f"MEASURED match: {shipped[:12]} — the reporter is "
+                     f"running the bytes this deployment ships"
+                     + (f" · {labels}" if labels else "")), []
 
 
 def check_payload_contract(db: Session) -> tuple[str, str, list]:

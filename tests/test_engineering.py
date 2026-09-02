@@ -58,6 +58,7 @@ def _own_users(n: int):
                 synchronize_session=False)
             db.query(User).filter(User.id.in_(ids)).delete(
                 synchronize_session=False)
+        db.expunge_all()                          # the deleted rows' identities
         for row in snapshot:                      # put the board back
             db.add(VPSStatus(**row))
         db.commit()
@@ -139,17 +140,61 @@ def test_run_checks_never_raises_and_records_the_board(client):
         db.close()
 
 
-def test_git_match_is_unknown_when_no_service_reports_a_commit(client):
-    from app.services.engineering import check_git_production_match
+def test_git_match_is_a_measurement_not_a_label(client):
+    """v5.07. A git_commit string says what somebody BELIEVES was
+    deployed and nothing here can check it. A sha256 of the running file
+    can be compared against the bytes this deployment ships, and that
+    comparison either holds or does not."""
+    from app.models.trading import VPSStatus
+    from app.services.engineering import (REPORTER_FILE,
+                                          check_git_production_match,
+                                          shipped_sha256)
 
-    db = SessionLocal()
-    try:
+    shipped = shipped_sha256()
+    assert shipped and len(shipped) == 64, "the image must ship the reporter"
+
+    with _own_users(1) as (db, uids):
+        uid = uids[0]
+        # 1. nothing reported at all -> UNKNOWN, never a match
+        status, detail, _ = check_git_production_match(db)
+        assert status == "UNKNOWN" and "never a match" in detail
+
+        # 2. a COMMIT LABEL alone is still UNKNOWN, and says why
+        db.add(VPSStatus(user_id=uid, updated_at=utcnow(),
+                         git_commit="4df80fefd328",
+                         service_version="reporter-1.7.0"))
+        db.commit()
+        status, detail, _ = check_git_production_match(db)
+        assert status == "UNKNOWN"
+        assert "labels only, unverifiable" in detail
+        assert "nothing is measured" in detail
+
+        # 3. the digest of the bytes we ship -> MEASURED match
+        row = db.query(VPSStatus).filter_by(user_id=uid).one()
+        row.file_sha256 = shipped
+        db.commit()
         status, detail, specs = check_git_production_match(db)
-        assert status in ("UNKNOWN", "GREEN", "AMBER")
-        if status == "UNKNOWN":
-            assert "never a match" in detail
-    finally:
-        db.close()
+        assert status == "GREEN" and specs == []
+        assert "MEASURED match" in detail and shipped[:12] in detail
+
+        # 4. different bytes -> a DIFFERENCE, named, never called "wrong"
+        row.file_sha256 = "0" * 64
+        db.commit()
+        status, detail, specs = check_git_production_match(db)
+        assert status == "AMBER" and len(specs) == 1
+        ev = specs[0]["evidence"]
+        assert "DIFFERENCE, not a verdict" in ev
+        assert shipped in ev and "0" * 64 in ev      # both digests named
+        assert "wrong" not in ev.lower()
+        assert REPORTER_FILE in ev
+
+
+def test_an_unmeasurable_file_is_unknown_never_a_match(client):
+    """If this deployment does not ship the file, there is nothing to
+    compare against — and UNKNOWN is the honest answer, not GREEN."""
+    from app.services.engineering import shipped_sha256
+
+    assert shipped_sha256("agents/no_such_reporter.py") is None
 
 
 def test_agent_reports_work_but_cannot_approve_its_own_fix(client):
