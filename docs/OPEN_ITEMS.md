@@ -84,6 +84,37 @@ or deleting destroys stored history, so it stays a human decision made
 once and logged. No deadline; the current state costs nothing and hides
 nothing.
 
+### BIAS PUSH GAPS — ROOT-CAUSED BOT-SIDE, c378012 (2026-09-02)
+
+The recurrence named in platform v5.15 has a diagnosis, and it was TWO
+faults wearing one symptom — which is exactly why restarting never held:
+
+1. **XRP: structural.** It was journal-only, not in the core
+   candle-derived list, so it went silent whenever Pine did. Nothing was
+   broken; it was never wired to be continuous. **Fix:** XRPUSD joins
+   the core list.
+2. **SILVER and US100: a silent failure.** Both ARE in the core list;
+   their fresh read returned nothing — under 210 bars, or an invalid
+   EMA/ATR — **and logged no line at all.** An empty read that says
+   nothing is indistinguishable from a read nobody made, which is the
+   same class of fault as a health endpoint returning 200 while placing
+   nothing. **Fix:** every empty read now logs its reason, with a
+   per-cycle summary, so the next gap is diagnosed from the log instead
+   of from a stale Radar row.
+
+**Falsifiable prediction, recorded so it can be checked rather than
+assumed:** XRP refreshes on the next cycle; SILVER and US100 refresh
+once the bridge serves enough bars. **Finding if:** XRP is still STALE
+after a full cycle, or SILVER/US100 stay STALE and the log names no
+reason — the second fix exists precisely so a continued gap arrives with
+its cause attached. Baseline at the fix: XRP 1d, SILVER 2d, US100 5d.
+
+**Platform side: nothing to change, deliberately.** STALE is the honest
+display of a real fact, and the 1-to-5-day naming plus the 5-day
+incident threshold stand as shipped (confirmed by the bot side). The
+board will show the recovery on its own — a resolved incident with its
+recovery time, and OCCURRENCE #N if it returns again.
+
 ### ADDING AN ASSET TOUCHES THREE PLACES (learned 2026-09-02)
 
 NVDA arrived with a full Trade Desk and an EMPTY Daily Market Brief.
