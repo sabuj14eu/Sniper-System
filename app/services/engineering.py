@@ -172,61 +172,92 @@ def check_bias_coverage(db: Session) -> tuple[str, str, list]:
 
 
 def check_heartbeats(db: Session) -> tuple[str, str, list]:
-    """Is anything reporting that it is alive?
+    """Is anything reporting that it is alive, and is what it reports
+    actually health?
 
-    Two independent channels, and they are NOT interchangeable: the
-    per-user VPS heartbeat (`/api/v1/vps/heartbeat`, written by an
-    executor's own reporter) and the council's `brain_status` artifact,
-    posted on its own cadence. Either one can be silent while the other
-    speaks, so both are read and both are named.
+    Two independent channels: the per-user VPS heartbeat, written by an
+    executor's own reporter, and the council's `brain_status` artifact.
+    Either can be silent while the other speaks, so both are named.
 
-    THE DISTINCTION THIS CHECK GOT WRONG FIRST TIME (v5.01): a row that
-    has NEVER reported is not a LATE row. Counting never-posted as
-    "stale" raised a HIGH incident against a channel that may simply
-    have no writer — and a monitor whose first act is a false alarm
-    teaches the reader to ignore the board. NEVER_POSTED, STALE and
-    LIVE are three different facts here exactly as they are everywhere
-    else on this platform.
+    TWO DISTINCTIONS, EARNED SEPARATELY (v5.06, from the live rows):
+
+    1. SILENCE IS ONLY A FAULT WHERE A REPORT IS EXPECTED. The board
+       showed rows 1 and 2 frozen at 2026-07-25 — demo rows written once
+       and abandoned — beside row 4 reporting live. Treating every stored
+       row as an expected witness holds the board red forever on dead
+       records. Expectation is a FACT (does the user have an ACTIVE MT5
+       account?), never an inference from age: "silent long enough,
+       therefore not expected" would let a genuinely dead executor
+       silence itself by staying dead, which is the same trap as
+       inferring a delisting from silence.
+
+    2. A FRESH HEARTBEAT IS NOT HEALTH. Row 4 reports every minute with
+       `ea_running=true` and **`mt5_running=false`** — the reporter is
+       alive and the terminal that places the orders is not. Reading
+       only the timestamp calls that GREEN, which is Iron Rule 6 word
+       for word: an executor served 200s for six days while placing
+       nothing. What a live row REPORTS is checked, not just when.
     """
-    from app.models.trading import VPSStatus
+    from app.models.trading import MT5Account, VPSStatus
     from app.services.brain_status import latest_status
     from app.services.market_time import aware
 
+    expected = {a.user_id for a in
+                db.query(MT5Account).filter(MT5Account.status == "active").all()}
+
     rows = db.query(VPSStatus).all()
-    late, never, live = [], [], 0
+    late, never, unexpected, live, sick = [], [], [], 0, []
     for r in rows:
         if r.updated_at is None:
             never.append(f"user {r.user_id}")
             continue
         age = (utcnow() - aware(r.updated_at)).total_seconds() / 60
-        if age > HEARTBEAT_STALE_MIN:
+        if age <= HEARTBEAT_STALE_MIN:
+            live += 1
+            # It is reporting NOW, so it is an active reporter whatever
+            # the account table says — and what it reports is the point.
+            down = [n for n, ok in (("MT5", r.mt5_running),
+                                    ("EA", r.ea_running)) if not ok]
+            if down:
+                sick.append(f"user {r.user_id} {'+'.join(down)} NOT RUNNING "
+                            f"(heartbeat {age:.0f}m fresh)")
+        elif r.user_id in expected:
             late.append(f"user {r.user_id} {age/60:.0f}h")
         else:
-            live += 1
+            unexpected.append(f"user {r.user_id} {age/60:.0f}h")
 
     brain = latest_status(db)
-    brain_note = f"council {brain['state'].lower()}"
+    tail = f" · council {brain['state'].lower()}"
     if brain.get("age_min") is not None:
-        brain_note += f" ({brain['age_min']}m old)"
+        tail += f" ({brain['age_min']}m old)"
+    if never:
+        tail += f" · never posted: {', '.join(sorted(never)[:6])}"
+    if unexpected:
+        tail += (f" · no active account, silence expected: "
+                 f"{', '.join(sorted(unexpected)[:6])}")
 
-    # Nothing has EVER posted a VPS heartbeat: the channel is unwired, so
-    # this check is measuring nothing. UNKNOWN — which is neither healthy
-    # nor failing, and says so.
-    if not rows or (not late and not live and never):
-        return "UNKNOWN", (f"no VPS heartbeat has ever been posted "
-                           f"({len(never)} row(s) never reported) — the "
-                           f"channel is unwired, not healthy · {brain_note}"), []
-
+    # A live reporter whose terminal is down outranks a silent one: the
+    # first is a measured fact from the executor itself.
+    if sick:
+        return "RED", f"reporting but NOT TRADING: {'; '.join(sick[:4])}" + tail, [
+            {"service": "executor", "symbol": "", "title": "heartbeat fresh, executor down",
+             "evidence": f"{'; '.join(sick)}. The heartbeat is CURRENT — this "
+                         f"is not staleness, it is the executor reporting its "
+                         f"own terminal as down. A fresh heartbeat is not "
+                         f"health (Iron Rule 6): nothing can be placed while "
+                         f"MT5 is not running."}]
     if late:
-        tail = f" · {len(never)} never reported" if never else ""
-        return "RED", f"stale: {', '.join(late[:6])}{tail} · {brain_note}", [
+        return "RED", f"stale: {', '.join(late[:6])}" + tail, [
             {"service": "executor", "symbol": "", "title": "heartbeat stale",
-             "evidence": f"beyond {HEARTBEAT_STALE_MIN}m: {', '.join(late)}. "
-                         f"A stale heartbeat is UNKNOWN health, never healthy. "
-                         f"Rows that have NEVER reported are excluded — never "
-                         f"posted is not late" + (f" ({', '.join(never)})."
-                                                  if never else ".")}]
-    return "GREEN", f"{live} reporting · {brain_note}", []
+             "evidence": f"beyond {HEARTBEAT_STALE_MIN}m on accounts that are "
+                         f"ACTIVE and therefore expected to report: "
+                         f"{', '.join(late)}. A stale heartbeat is UNKNOWN "
+                         f"health, never healthy."}]
+    if not live:
+        return "UNKNOWN", ("no reporter is currently posting a VPS heartbeat "
+                           "— UNKNOWN, which is neither healthy nor failing"
+                           + tail), []
+    return "GREEN", f"{live} reporting, terminals up" + tail, []
 
 
 def check_fallback_id(db: Session) -> tuple[str, str, list]:

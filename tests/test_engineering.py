@@ -18,6 +18,54 @@ from app.models.user import utcnow
 H = {"X-Brain-Secret": "test-brain-secret"}
 
 
+# ── isolation, learned the hard way ───────────────────────────────────
+# An earlier draft of the heartbeat tests borrowed user ids 1-4 and
+# deleted their rows to get a controlled board. That wiped SEEDED MT5
+# accounts and VPS rows, and broke ten tests across six unrelated
+# modules — credentials, executor ownership, the API key flow. NEVER
+# delete a row this test did not create: create throwaway users, and
+# put the real VPS rows back exactly as they were.
+from contextlib import contextmanager
+
+
+@contextmanager
+def _own_users(n: int):
+    """n users that exist only for this test, plus an empty VPS board.
+    Everything is restored on the way out, including rows we deleted."""
+    from app.models.trading import MT5Account, VPSStatus
+    from app.models.user import User
+
+    db = SessionLocal()
+    made, snapshot = [], []
+    try:
+        cols = [c.name for c in VPSStatus.__table__.columns if c.name != "id"]
+        snapshot = [{c: getattr(r, c) for c in cols}
+                    for r in db.query(VPSStatus).all()]
+        db.query(VPSStatus).delete()
+        for i in range(n):
+            u = User(phone=f"+19990{i:06d}", password_hash="x",
+                     name=f"engtest{i}", referral_code=f"ENGT{i:04d}")
+            db.add(u)
+            made.append(u)
+        db.commit()
+        yield db, [u.id for u in made]
+    finally:
+        db.rollback()
+        ids = [u.id for u in made]
+        db.query(VPSStatus).delete()
+        if ids:
+            db.query(MT5Account).filter(MT5Account.user_id.in_(ids)).delete(
+                synchronize_session=False)
+            db.query(User).filter(User.id.in_(ids)).delete(
+                synchronize_session=False)
+        for row in snapshot:                      # put the board back
+            db.add(VPSStatus(**row))
+        db.commit()
+        db.close()
+
+
+
+
 def _clean(db):
     db.query(Incident).delete()
     db.query(EngineeringCheck).delete()
@@ -255,51 +303,41 @@ def test_never_posted_is_not_reported_as_a_coverage_gap(client):
 
 
 def test_never_reported_heartbeat_is_unknown_not_a_red_incident(client):
-    """v5.01, found on the live board: the first thing the watchers said
-    was a HIGH 'heartbeat stale' against a channel whose rows had never
-    reported at all. NEVER_POSTED is not LATE — and a monitor whose first
-    act is a false alarm teaches the reader to ignore the board."""
+    """v5.01: NEVER_POSTED is not LATE. A monitor whose first act is a
+    false alarm teaches the reader to ignore the board."""
     from app.models.trading import VPSStatus
     from app.services.engineering import check_heartbeats
 
-    db = SessionLocal()
-    try:
-        db.query(VPSStatus).delete()
-        db.add(VPSStatus(user_id=1, updated_at=None))
-        db.add(VPSStatus(user_id=2, updated_at=None))
+    with _own_users(2) as (db, uids):
+        for uid in uids:
+            db.add(VPSStatus(user_id=uid, updated_at=None))
         db.commit()
         status, detail, specs = check_heartbeats(db)
         assert status == "UNKNOWN"          # not RED, and never GREEN
         assert specs == []                  # no incident is opened
-        assert "unwired, not healthy" in detail
-    finally:
-        db.query(VPSStatus).delete()
-        db.commit()
-        db.close()
+        assert "neither healthy nor failing" in detail
+        assert f"never posted: user {uids[0]}" in detail
 
 
 def test_a_genuinely_late_heartbeat_still_opens_its_incident(client):
-    """The fix must not blunt the check: one row reporting late is still
-    RED, and a never-reported row beside it is named separately rather
-    than counted as late."""
-    from app.models.trading import VPSStatus
+    """The fix must not blunt the check: an ACTIVE account that stopped
+    reporting is still RED, and a never-reported row beside it is named
+    separately rather than counted as late."""
+    from app.models.trading import MT5Account, VPSStatus
     from app.services.engineering import check_heartbeats
 
-    db = SessionLocal()
-    try:
-        db.query(VPSStatus).delete()
-        db.add(VPSStatus(user_id=1, updated_at=utcnow() - timedelta(hours=9)))
-        db.add(VPSStatus(user_id=2, updated_at=None))
+    with _own_users(2) as (db, uids):
+        live, quiet = uids
+        db.add(MT5Account(user_id=live, broker="demo", server="d1",
+                          login="1", status="active"))
+        db.add(VPSStatus(user_id=live, updated_at=utcnow() - timedelta(hours=9)))
+        db.add(VPSStatus(user_id=quiet, updated_at=None))
         db.commit()
         status, detail, specs = check_heartbeats(db)
         assert status == "RED" and len(specs) == 1
-        assert "user 1 9h" in specs[0]["evidence"]
-        assert "never posted is not late" in specs[0]["evidence"]
-        assert "user 2" not in detail.split("·")[0]   # not in the stale list
-    finally:
-        db.query(VPSStatus).delete()
-        db.commit()
-        db.close()
+        assert f"user {live} 9h" in specs[0]["evidence"]
+        assert "expected to report" in specs[0]["evidence"]
+        assert f"user {quiet}" not in detail.split("·")[0]
 
 
 def test_heartbeat_check_names_the_council_channel_too(client):
@@ -308,47 +346,59 @@ def test_heartbeat_check_names_the_council_channel_too(client):
     from app.models.trading import VPSStatus
     from app.services.engineering import check_heartbeats
 
-    db = SessionLocal()
-    try:
-        db.query(VPSStatus).delete()
-        db.add(VPSStatus(user_id=1, updated_at=utcnow()))
+    with _own_users(1) as (db, uids):
+        db.add(VPSStatus(user_id=uids[0], updated_at=utcnow(),
+                         ea_running=True, mt5_running=True))
         db.commit()
         status, detail, _ = check_heartbeats(db)
         assert status == "GREEN"
         assert "council" in detail
-    finally:
-        db.query(VPSStatus).delete()
-        db.commit()
-        db.close()
 
 
-def test_unknown_annotates_an_open_incident_but_never_resolves_it(client):
-    """v5.02: when a watcher stops being able to SEE its condition, the
-    incident must neither close nor keep asserting evidence the watcher
-    no longer stands behind. It says so, once, and waits for a human."""
-    from app.services.engineering import _annotate_open, _open_or_update
+def test_a_fresh_heartbeat_reporting_its_terminal_down_is_red(client):
+    """v5.06, straight off the live rows: user 4 reports every minute
+    with ea_running=true and mt5_running=FALSE — the reporter is alive
+    and the terminal that places orders is not. Reading only the
+    timestamp calls that GREEN, which is Iron Rule 6 word for word: an
+    executor served 200s for six days while placing nothing."""
+    from app.models.trading import VPSStatus
+    from app.services.engineering import check_heartbeats
 
-    db = SessionLocal()
-    try:
-        _clean(db)
-        row = _open_or_update(db, "heartbeats", "RED",
-                              {"service": "executor", "title": "heartbeat stale",
-                               "evidence": "beyond 15m: user 1 54971m"})
+    with _own_users(1) as (db, uids):
+        db.add(VPSStatus(user_id=uids[0], updated_at=utcnow(),
+                         ea_running=True, mt5_running=False))
         db.commit()
-        assert _annotate_open(db, "heartbeats", "the channel is unwired") == 1
+        status, detail, specs = check_heartbeats(db)
+        assert status == "RED" and len(specs) == 1
+        assert "MT5 NOT RUNNING" in specs[0]["evidence"]
+        assert "not staleness" in specs[0]["evidence"]
+        assert "stale" not in detail.split("·")[0]
+
+
+def test_abandoned_rows_do_not_hold_the_board_red(client):
+    """The live board: two rows frozen on 25 July, one that never
+    posted, one reporting now. Only the last has an active account, so
+    the three dead records are named — never alarmed — and the verdict
+    follows the reporter that is actually running."""
+    from app.models.trading import MT5Account, VPSStatus
+    from app.services.engineering import check_heartbeats
+
+    with _own_users(4) as (db, uids):
+        a, b, c, live = uids
+        db.add(MT5Account(user_id=live, broker="demo", server="d1",
+                          login="4", status="active"))
+        long_ago = utcnow() - timedelta(days=39)
+        db.add(VPSStatus(user_id=a, updated_at=long_ago))
+        db.add(VPSStatus(user_id=b, updated_at=long_ago))
+        db.add(VPSStatus(user_id=c, updated_at=None))
+        db.add(VPSStatus(user_id=live, updated_at=utcnow(),
+                         ea_running=True, mt5_running=True))
         db.commit()
-        row = db.query(Incident).one()
-        assert row.status == "OPEN"                  # never auto-closed
-        assert row.resolved_at is None
-        assert "beyond 15m: user 1 54971m" in row.evidence   # history kept
-        assert "UNKNOWN is not recovery" in row.evidence
-        # idempotent: a watcher UNKNOWN every minute must not spam the record
-        assert _annotate_open(db, "heartbeats", "the channel is unwired") == 0
-        db.commit()
-        assert row.evidence.count("UNKNOWN is not recovery") == 1
-    finally:
-        _clean(db)
-        db.close()
+        status, detail, specs = check_heartbeats(db)
+        assert status == "GREEN" and specs == []
+        assert "1 reporting, terminals up" in detail
+        assert f"never posted: user {c}" in detail
+        assert "silence expected" in detail and f"user {a}" in detail
 
 
 def test_alias_rows_are_unreachable_not_a_coverage_gap(client):

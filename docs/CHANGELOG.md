@@ -1,5 +1,53 @@
 # Changelog
 
+## 5.06 — a fresh heartbeat is not health
+
+The live `vps_status` rows answered INC-0003 and then handed over a
+bigger finding than the one being investigated.
+
+```
+ 1 | 2026-07-25 17:51:22 | cpu 23   | ea t | mt5 t |                |
+ 2 | 2026-07-25 17:51:22 | cpu 23   | ea t | mt5 t |                |
+ 3 |                     | cpu 0    | ea f | mt5 f |                |
+ 4 | 2026-09-02 13:28:07 | cpu 56.4 | ea t | mt5 f | reporter-1.1.0 |
+```
+
+**Row 4 is the live reporter — and it says MT5 IS NOT RUNNING.** Fresh
+every minute, `ea_running=true`, `mt5_running=false`. The old check read
+the timestamp and nothing else, so it would have called that GREEN. That
+is Iron Rule 6 word for word: an executor served 200s for six days while
+placing nothing. What a live row REPORTS is now checked, not just when
+it last spoke, and a reporting-but-not-trading executor is RED with the
+distinction spelled out — this is not staleness.
+
+**Rows 1 and 2 are demo records written once on 25 July** (identical
+timestamps to the millisecond, identical cpu/ram) and row 3 never
+posted. Treating every stored row as an expected witness held the board
+red on dead records. Silence is now a fault only where a report is
+EXPECTED, and expectation is a fact — does the user have an ACTIVE MT5
+account — never an inference from age. "Silent long enough, therefore
+not expected" would let a genuinely dead executor silence itself by
+staying dead: the same trap as inferring a delisting from silence, and
+refused for the same reason. Unexpected and never-posted rows are still
+named on every verdict.
+
+**Also settled:** row 4's `git_commit` is empty, so
+`git_production_match` stays UNKNOWN by construction. The live reporter
+is `reporter-1.1.0`; one field on its heartbeat is all that check has
+ever needed.
+
+**And a test-hygiene lesson paid for a fourth time.** The first draft of
+these tests borrowed user ids 1-4 and deleted their rows to get a
+controlled board — which wiped SEEDED MT5 accounts and broke ten tests
+across six unrelated modules. Worse, the rewrite left the old versions
+duplicated at the end of the file, and Python takes the LAST definition,
+so the fix appeared not to work while the broken code was what actually
+ran. Tests now create throwaway users, restore the VPS board exactly as
+found, and never delete a row they did not create.
+
+No migration. 628 tests.
+
+
 ## 5.05 — a retired instrument is not a broken feed
 
 The bot side closed INC-0001 from the box: US10Y's feed did not break,
