@@ -54,6 +54,7 @@ from sqlalchemy.orm import Session
 
 from app.models.trading import Candle, DeskMessage, EconomicEvent, Signal, Trade
 from app.models.user import utcnow
+from app.services.bar_clock import bar_age
 from app.services.market_time import aware, closed_only, market_status
 from app.services.scanner import atr
 from app.services.precision import px
@@ -737,7 +738,7 @@ def ny_state(db: Session, symbol: str, now: datetime | None = None) -> dict:
                 "created_at": now,
                 "valid_until": now + timedelta(minutes=VALID_MIN),
                 "as_of": now, "last_closed_bar_ts": None,
-                "last_closed_bar_close_ts": None,
+                "last_closed_bar_close_ts": None, "bar_clock": None,
                 "last_closed_bar_age_min": None,
                 "range_high": None, "range_low": None, "state": "FAULT",
                 "side": None, "level": None,
@@ -769,6 +770,9 @@ def _ny_state(db: Session, symbol: str, now: datetime | None = None) -> dict:
             # two timestamps was ever shown. Show the span.
             "last_closed_bar_close_ts": (last_ts + timedelta(minutes=15)
                                          if last_ts else None),
+            # v5.17 — the shared phrasing, so this panel and every lane
+            # on the page describe the same bar with the same words.
+            "bar_clock": bar_age(last_ts, "15m", now) if last_ts else None,
             "last_closed_bar_age_min": (
                 int((now - (last_ts + timedelta(minutes=15))).total_seconds()
                     // 60) if last_ts else None),

@@ -26,11 +26,13 @@ its blunt string-match guard stays blunt).
 """
 from __future__ import annotations
 
+from datetime import timedelta
+
 from sqlalchemy.orm import Session
 
 from app.models.trading import Candle, Outlook
 from app.models.user import utcnow
-from app.services.market_time import aware, closed_only
+from app.services.market_time import TF_MINUTES, aware, closed_only
 
 RULE = "outlook-v1"
 HORIZONS = ("weekly", "monthly")
@@ -47,9 +49,51 @@ def last_closed_price(db: Session, symbol: str) -> tuple[float | None, str]:
                 .order_by(Candle.ts.desc()).limit(3).all())
         rows = closed_only(list(reversed(rows)), tf)
         if rows:
-            age_min = int((utcnow() - aware(rows[-1].ts)).total_seconds() // 60)
-            return float(rows[-1].close), f"last closed {tf} bar, {age_min}m old"
+            # v5.17 — one bar-age phrasing, both anchors (bar-clock-v1).
+            # This said "21m old" while the session panel said "6m since
+            # it CLOSED" about the same bar.
+            from app.services.bar_clock import bar_age
+
+            bc = bar_age(rows[-1].ts, tf, utcnow())
+            return float(rows[-1].close), f"last closed {tf} {bc['phrase']}"
     return None, "no closed candles stored for this symbol"
+
+
+def price_at(db: Session, symbol: str, when) -> dict:
+    """What was this symbol's last CLOSED price at time `when`? (v5.17)
+
+    The brief fix in v5.16 stamped a historical document with its age and
+    put its price beside the live one. Shyam asked for the same
+    discipline on every historical outlook, and he is right: an outlook
+    card quotes "last close 2528.54" inside a thesis written days ago,
+    beside a live price of 2382.97, with nothing saying the first number
+    is old.
+
+    There is no `price_at_writing` column and none is added: the outlook
+    table is append-only and a new column could not be filled for rows
+    already written without inventing the number. It does not need
+    inventing — it is MEASURABLE from this platform's own stored
+    candles, which is exactly how the scorecard already grades legs.
+    When no stored bar covers that moment the answer is UNKNOWN, never a
+    nearby bar quietly standing in for it.
+    """
+    out = {"price": None, "ts": None, "state": "UNKNOWN",
+           "note": "no stored closed bar at or before that time"}
+    if when is None:
+        return out
+    when = aware(when)
+    for tf in _PRICE_TFS:
+        dur = timedelta(minutes=TF_MINUTES.get(tf, 15))
+        row = (db.query(Candle)
+               .filter(Candle.symbol == symbol, Candle.tf == tf,
+                       Candle.ts <= when - dur)
+               .order_by(Candle.ts.desc()).first())
+        if row:
+            ts = aware(row.ts)
+            return {"price": float(row.close), "ts": ts, "state": "MEASURED",
+                    "note": f"last closed {tf} bar at or before that moment "
+                            f"({ts.strftime('%d %b %H:%M')} UTC)"}
+    return out
 
 
 def _render(row: Outlook | None, horizon: str, price: float | None,
@@ -70,7 +114,34 @@ def _render(row: Outlook | None, horizon: str, price: float | None,
         scenarios.append({"when": when, "level": level,
                           "reading": s.get("reading", ""), "active": active})
     lapsed_h = int((now - valid_until).total_seconds() // 3600)
+    # ── v5.17 — TWO STATES, BECAUSE THEY ARE TWO QUESTIONS ────────────
+    # The chip read "weekly outlook ACTIVE" while price sat BELOW the
+    # weekly range and the bear leg was already marked triggered. ACTIVE
+    # answers "is this outlook still inside its validity window?" — a
+    # CLOCK question. Whether a level has been crossed is a PRICE
+    # question, and one word cannot carry both: a reader sees ACTIVE and
+    # concludes the range is intact.
+    #
+    # `state` keeps its exact meaning and values (ACTIVE/EXPIRED/ABSENT)
+    # — append-only, every existing consumer unchanged. `condition` is
+    # the new, separate answer, and it stays UNKNOWN rather than
+    # guessing INTACT when there is no price to judge with: an unpriced
+    # leg proves nothing about the level.
+    live = [x for x in scenarios if x["active"]]
+    if price is None or all(x["active"] is None for x in scenarios):
+        condition, cond_note = "UNKNOWN", (
+            "no closed price to judge the levels against — the legs are "
+            "recorded, not graded")
+    elif live:
+        condition = "TRIGGERED"
+        cond_note = "; ".join(
+            f"{x['when']} {x['level']} has been crossed" for x in live)
+    else:
+        condition, cond_note = "INTACT", "no leg has been crossed"
     return {
+        "condition": condition, "condition_note": cond_note,
+        "legs_triggered": len(live),
+        "legs_total": len(scenarios),
         "present": True, "horizon": horizon, "thesis": row.thesis,
         "source": row.source, "evidence": row.evidence, "rule": row.rule,
         "created_at": aware(row.created_at), "valid_until": valid_until,
@@ -89,6 +160,11 @@ def _render(row: Outlook | None, horizon: str, price: float | None,
         "gap_note": (f"no successor posted — the current {horizon} view "
                      f"is a GAP, not this lapsed opinion") if expired else "",
         "scenarios": scenarios, "price": price, "price_note": price_note,
+        # v5.17 — filled in by the router, which has the db session. The
+        # card renders WRITTEN AT / PRICE AT WRITING / PRICE NOW / AGE,
+        # the same four facts the historical brief carries, so an old
+        # number can never be mistaken for a current one.
+        "price_at_writing": None,
     }
 
 
@@ -216,6 +292,11 @@ def board(db: Session, symbol: str) -> dict:
                          f"outlook")}
             continue
         rendered = _render(row, horizon, price, price_note, now)
+        # v5.17 — the fourth fact on a historical card: what price was
+        # when it was written. Measured from stored candles, never
+        # invented, UNKNOWN when no bar covers that moment.
+        if row is not None:
+            rendered["price_at_writing"] = price_at(db, symbol, row.created_at)
         # v4.79 (bot-session queue #1) — AUTHORSHIP IS A FACT ON THE
         # CARD. Auto-weekly posts arrive with source "bot box
         # auto-weekly-v1"; a viewer must never mistake a generated

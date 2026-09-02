@@ -1,5 +1,88 @@
 # Changelog
 
+## 5.17 — one clock, one reference price, and a word that meant its opposite
+
+Five findings off a live ETH desk at 22:21 UTC. Shyam stated two of them
+as laws — every freshness age from the same bar timestamp; every
+distance from the reference price it displays — and the other three were
+the desk arguing with itself in public.
+
+**1. Two anchors for one bar's age.** The session panel said the newest
+15m bar was "6m since it CLOSED"; the Scalp lane, in the same snapshot,
+said "last bar 21m old". A 15m bar opening at 22:00 closes at 22:15: 21
+minutes old from its open, 6 from its close. Both true, neither labelled.
+Freshness is a safety gate, so `bar-clock-v1` now computes it once and
+every consumer prints the same sentence — `bar 22:00–22:15 UTC · 21m
+since open · 6m since close`.
+
+**The gate basis did not move.** Every freshness threshold here
+(`STALE_BARS` × the timeframe) has always measured from the bar's OPEN,
+and still does. Switching to the close anchor would shift every window
+by a whole bar — a risk change wearing a tidy-up's clothes. What changed
+is that the anchor is now named on the page, and a test pins a bar that
+the open anchor calls STALE and the close anchor would have called
+fresh.
+
+**2. The lane divided by a price it never named.** The Swing card
+printed `|2569.10 − 2392.64| ÷ ATR(4h) 38.72 = 4.56` while the header
+read `last 2382.97`. Shyam's hand-check gives 4.81. Both are right: the
+lane divides by its own last closed **4h** bar, because the ATR beside
+it comes from those same 4h bars, and mixing a 15m price into a 4h ATR
+is two moments in one ratio.
+
+That arithmetic stays, and deliberately: `entry_dist_atr` is written to
+`LaneObservation` and feeds the fill-rate-by-distance buckets, so
+changing what it measures midway would split a measured population
+across two definitions and contaminate every bucket already stored
+(Evidence Law). What was missing was never the number — it was that
+nothing said which price it was. The reference price is now named with
+the bar it came from, **and** the same formula against the header's
+price is shown beside it, labelled. Both numbers, both explained; the
+lane's own remains the one recorded as evidence.
+
+**3. `PASSED` meant "passed by", read as "pass", and was backwards.**
+The check row said `✗ Entry reachable: PASSED · 4.56 ATR away` above
+`WATCH ONLY — not reachable now`.
+
+Worse than the word: the side test was inverted for its own stated
+purpose. **A BUY LIMIT sits BELOW the market and fills when price falls
+to it**, so price above a buy limit is the ordinary awaiting-a-pullback
+state of every candidate this desk generates — v4.36 flagged exactly
+that as "blown through". The same card said so itself: *"before the
+limit fills"* in the invalidation line, `PASSED` in the label. And
+because `PASSED` outranked everything past 0.25 ATR, `AT ZONE / NEAR /
+APPROACHING / FAR` — the vocabulary the desk legend documents — was
+effectively unreachable, which is why no screenshot ever showed it.
+
+The distance state is now only the disclosed distance vocabulary; which
+side price sits on is a separate `side` field in fill terms (`AWAITING`
+/ `THROUGH`); and the reachability row leads with its own verdict
+(`NOT REACHABLE · FAR · 4.81 ATR away`). **v4.36's real finding is kept
+and made honest**: price alone cannot tell whether an order at a level
+filled — that is a broker fact (V7_FACT), not an arithmetic one — so the
+caveat is stated instead of inferred. Display only: the decision and its
+reasons are fixed before distance is computed, and a test asserts it.
+
+**4. ACTIVE is a clock state, not a claim about the levels.** The chip
+read `weekly outlook ACTIVE` while price sat below the weekly range and
+the bear leg was already marked triggered. ACTIVE answers "is this
+outlook inside its validity window?"; whether a level has been crossed
+is a price question. `state` keeps its exact values; `condition`
+(`INTACT` / `TRIGGERED` / `UNKNOWN`) is the separate answer, and stays
+UNKNOWN rather than guessing INTACT when there is no price to judge with.
+
+**5. Historical outlooks get the historical brief's discipline.** An
+outlook thesis quotes a price from when it was written ("last close
+2528.54") beside a live 2382.97, with only the reader's memory to
+separate them. Every outlook card now carries **written at · price at
+writing · price now · age**, the same four facts v5.16 gave the brief.
+No column was added and no row back-filled: the price at writing is
+**measured** from stored candles — the way the scorecard already grades
+legs — and stays UNKNOWN when no bar covers that moment.
+
+No migration. 686 tests.
+
+
 ## 5.16 — four labels answering questions nobody could see
 
 Shyam read a live SILVER Trade Desk at 21:46 UTC and found four things

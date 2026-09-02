@@ -403,25 +403,50 @@ def test_a_passed_limit_is_not_reported_as_far_away(client):
     away the SIDE, and for a limit the same magnitude means opposite
     things: 4 ATR short of the entry is "may never reach it"; 4 ATR beyond
     it is "already blown through".
+
+    v5.17 REVISION. v4.36's protection was right and its mechanics were
+    backwards, so it fixed the symptom with an inverted test and a state
+    called PASSED that then swallowed the whole distance vocabulary.
+
+    A BUY LIMIT sits BELOW the market and fills when price falls TO it.
+    So price ABOVE a buy limit is the ORDINARY awaiting-a-pullback state
+    of every candidate this desk generates — v4.36 flagged exactly that
+    as "blown through", which is why every lane in every screenshot read
+    PASSED and why AT ZONE / NEAR / APPROACHING / FAR were unreachable
+    past 0.25 ATR. The lane's own invalidation text on the same card
+    ("...before the limit fills") contradicted the label beside it.
+
+    The real finding cannot be fixed by picking the other side either:
+    price alone CANNOT tell whether an order at a level filled. That is
+    a broker fact. So the caveat is stated rather than inferred.
     """
     from app.services.desk import distance_note
 
-    # The live case — price has run past a BUY LIMIT.
+    # v4.36's live case: BUY LIMIT below, price above. This is the
+    # ordinary pending case — and its note must NOT bare-assert "not a
+    # today setup" beside a possibly-open position.
     d = distance_note(4532.51, 4472.83, 13.8264, "BUY LIMIT")
-    assert d["state"] == "PASSED" and d["beyond"] is True
-    assert "BEYOND" in d["note"] and "not a today setup" not in d["note"]
-    assert d["atr_away"] == 4.32          # magnitude unchanged, side added
+    assert d["state"] == "FAR" and d["side"] == "AWAITING"
+    assert d["beyond"] is False
+    assert d["atr_away"] == 4.32          # magnitude unchanged
+    assert "broker fact this distance cannot see" in d["note"]
 
-    # The genuine far case — price has NOT reached the limit. Same
-    # magnitude, and here "not a today setup" is exactly right.
+    # Traded through: price has fallen BELOW the buy limit, so it would
+    # have filled.
     d = distance_note(4413.0, 4472.83, 13.8264, "BUY LIMIT")
-    assert d["state"] == "FAR" and d["beyond"] is False
-    assert "not a today setup" in d["note"]
+    assert d["state"] == "FAR" and d["side"] == "THROUGH"
+    assert d["beyond"] is True
+    assert "traded through" in d["side_note"]
 
-    # Mirror image for a SELL LIMIT: it sits ABOVE price, so price above
-    # it means passed, price below means not yet reached.
-    assert distance_note(4530.0, 4480.0, 13.8, "SELL LIMIT")["state"] == "FAR"
-    assert distance_note(4430.0, 4480.0, 13.8, "SELL LIMIT")["state"] == "PASSED"
+    # Mirror image for a SELL LIMIT: it sits ABOVE the market and fills
+    # when price rises to it.
+    assert distance_note(4430.0, 4480.0, 13.8, "SELL LIMIT")["side"] == "AWAITING"
+    assert distance_note(4530.0, 4480.0, 13.8, "SELL LIMIT")["side"] == "THROUGH"
+
+    # The distance vocabulary is reachable again on both sides — this is
+    # what PASSED was masking.
+    assert distance_note(2382.97, 2377.70, 8.2414, "BUY LIMIT")["state"] == "NEAR"
+    assert distance_note(2392.64, 2569.10, 38.72, "SELL LIMIT")["state"] == "FAR"
 
     # At the zone, side is irrelevant — a tick either way is still AT ZONE.
     d = distance_note(4473.0, 4472.83, 13.8264, "BUY LIMIT")

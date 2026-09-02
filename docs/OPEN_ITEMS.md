@@ -115,6 +115,65 @@ incident threshold stand as shipped (confirmed by the bot side). The
 board will show the recovery on its own — a resolved incident with its
 recovery time, and OCCURRENCE #N if it returns again.
 
+### THE INVERTED LIMIT, AND WHY IT SURVIVED 13 VERSIONS (v5.17, 2026-09-02)
+
+Worth keeping because of HOW it was found and how long it hid.
+
+`distance_note` decided whether a limit had been "passed" with:
+
+    beyond = ("BUY" in ot and last > entry) or ("SELL" in ot and last < entry)
+
+A BUY LIMIT sits BELOW the market and fills when price falls TO it. So
+that test flagged the ORDINARY awaiting-a-pullback state of every
+candidate this desk generates — and because `PASSED` outranked every
+distance past 0.25 ATR, it swallowed AT ZONE / NEAR / APPROACHING / FAR
+whole. **The documented vocabulary in the desk legend was effectively
+unreachable, and nobody noticed for thirteen versions**, because the
+legend and the labels were never read against each other.
+
+**The card contradicted itself in plain sight.** The invalidation line
+said *"before the limit fills"* — an unfilled limit — directly below a
+label saying price had blown through it. Two engines on one card,
+disagreeing, in every screenshot since v4.36.
+
+**Why the test did not catch it: the test was written from the same
+wrong model.** v4.36 shipped a genuine finding (a card saying "not a
+today setup" beside "TRIGGERED (position open)") and a test that
+encoded the author's inverted mechanics as the expected result. A test
+written from the same misunderstanding as the code cannot falsify it —
+it locks it in and makes it look proven. Watch for this whenever a test
+asserts a value rather than a property.
+
+**And the real finding underneath was unfixable as stated.** Price alone
+CANNOT tell whether an order at a level filled — that is a broker fact.
+v4.36 tried to infer it from which side price sat on; both sides are
+ambiguous. The caveat is now stated rather than guessed.
+
+**Watch-item.** The desk's own legend is a spec nothing tests against.
+An audit that renders each documented state at least once would have
+caught this in v4.36. Not built yet; noted because it is cheap and this
+is the second time a screen and its legend disagreed (v5.16 item 2 was
+the first).
+
+### ONE CLOCK, TWO ANCHORS (v5.17)
+
+Freshness ages were being measured from a bar's OPEN in the lanes and
+from its CLOSE in the session panel — 21m and 6m for the same bar, in
+the same snapshot. Both right, neither labelled.
+
+**The fix deliberately did NOT unify the threshold.** Every gate here
+has always compared against the open anchor; moving to the close anchor
+would widen every freshness window by one whole bar. That is a risk
+change, and risk changes are explicit human decisions (Iron Rule 7), not
+a side effect of tidying up a display. `bar-clock-v1` computes both,
+names which one the gate uses, and prints them together.
+
+**Residual, known:** the session panel judges against the wall clock and
+the lanes against `market_reference_time` (which freezes on weekends).
+They agree on every trading day and can differ over a weekend. The
+reference is carried in the bar-clock dict so it is explicit rather than
+silent. Worth unifying only with a measured reason to.
+
 ### FOUR LABELS THAT ANSWERED INVISIBLE QUESTIONS (v5.16, 2026-09-02)
 
 Shyam read one live SILVER desk and found four faults. Worth recording

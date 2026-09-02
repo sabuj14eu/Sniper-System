@@ -270,8 +270,11 @@ def test_the_feed_diagnosis_box_actually_renders(client, user_client):
     assert "🔌 FEED" in r.text
     assert "feed-diag-v1" in r.text
     assert "peer feeds current" in r.text
-    # The span fix renders too: open–close, and the age named from close.
-    assert "open–close;" in r.text and "since it CLOSED" in r.text
+    # The span fix renders too. v5.17 moved this phrasing into the
+    # shared bar clock so the session panel and every lane say it the
+    # same way; the fact it protects — both anchors named, never one
+    # bare number — is unchanged.
+    assert "since open" in r.text and "since close" in r.text
 
 
 def test_a_historical_brief_never_wears_a_present_tense_live_chip(client, user_client):

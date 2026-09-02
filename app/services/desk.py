@@ -26,6 +26,7 @@ from sqlalchemy.orm import Session
 from app.models.trading import Candle
 from app.models.user import utcnow
 from app.services.autonomous import MIN_RR, SL_ATR
+from app.services.bar_clock import bar_age
 from app.services.market_time import (TF_MINUTES, aware, closed_only,
                                       market_reference_time)
 from app.services.precision import px_round
@@ -81,21 +82,58 @@ def distance_note(last: float | None, entry: float | None,
     """
     if last is None or entry is None or not atr_val:
         return {"state": "UNKNOWN", "atr_away": None, "pct_away": None,
-                "beyond": None, "note": "no price or ATR — distance unknown"}
+                "beyond": None, "side": "UNKNOWN", "side_note": "",
+                "note": "no price or ATR — distance unknown"}
     diff = abs(last - entry)
     a = round(diff / atr_val, 2)
     pct = round(diff / last * 100, 3) if last else None
     ot = (order_type or "").upper()
-    # A limit sits on the far side of price by construction: BUY LIMIT
-    # below, SELL LIMIT above. Price on the OTHER side means it has been
-    # passed.
-    beyond = (("BUY" in ot and last > entry) or ("SELL" in ot and last < entry)) \
-        if "LIMIT" in ot else False
-    if beyond and a > AT_ZONE_ATR:
-        return {"state": "PASSED", "atr_away": a, "pct_away": pct,
-                "beyond": True,
-                "note": f"price has run {a} ATR BEYOND this entry — the "
-                        f"limit is behind the market, not ahead of it"}
+
+    # ── v5.17: PASSED STOPPED MEANING "PASS" — AND IT WAS BACKWARDS ──
+    #
+    # v4.36 added a state called PASSED for "the limit is behind the
+    # market". Two things were wrong with it and Shyam hit both.
+    #
+    # FIRST, the word. The check row rendered "✗ Entry reachable: PASSED
+    # · 4.56 ATR away" beside "WATCH ONLY — not reachable now". PASSED
+    # reads as a verdict of pass; it was meant as "passed BY". A word
+    # that means the opposite of what its row concludes cannot stay.
+    #
+    # SECOND, and worse, the side test was inverted for its own stated
+    # purpose. A BUY LIMIT sits BELOW the market by construction and
+    # fills when price falls TO it, so price ABOVE a buy limit is the
+    # NORMAL, still-pending state of every pullback setup this desk
+    # generates — not a limit "behind the market". The old test flagged
+    # exactly that normal case, which is why every lane in every paste
+    # said PASSED and why AT ZONE / NEAR / APPROACHING / FAR — the
+    # vocabulary the desk legend documents — was almost never reachable:
+    # PASSED swallowed everything past 0.25 ATR.
+    #
+    # The distance state is now ONLY the disclosed distance vocabulary.
+    # Which side price sits on is a SEPARATE field, because it answers a
+    # separate question, and it is stated in fill terms:
+    #   PENDING  — price is on the side the limit waits from
+    #   THROUGH  — price has traded past the level; it would have filled
+    # And the honest limit: from price alone this module CANNOT know
+    # whether a limit actually filled — that is a broker fact (V7_FACT),
+    # not an arithmetic one — so it no longer claims to.
+    side, side_note = "NOT_APPLICABLE", ""
+    if "LIMIT" in ot:
+        # Fill mechanics, stated once: a BUY LIMIT sits BELOW the market
+        # and fills when price falls TO it; a SELL LIMIT sits ABOVE and
+        # fills when price rises to it. So price BELOW a buy limit is
+        # the traded-through case, and price ABOVE it is the ordinary
+        # awaiting-a-pullback case every lane here generates. The lane's
+        # own invalidation text — "before the limit fills" — says the
+        # same thing, and used to sit on a card labelled PASSED.
+        through = (last < entry) if "BUY" in ot else (last > entry)
+        side = "THROUGH" if through else "AWAITING"
+        side_note = (
+            "price has traded through this level — the limit would have "
+            "filled" if through else
+            f"price is on the side this {ot.lower()} fills FROM — the "
+            f"level is still ahead of the market")
+
     if a <= AT_ZONE_ATR:
         state, note = "AT ZONE", "price is sitting at the level right now"
     elif a <= NEAR_ATR:
@@ -104,8 +142,22 @@ def distance_note(last: float | None, entry: float | None,
         state, note = "APPROACHING", "1-3 ATR away — likely needs a pullback"
     else:
         state, note = "FAR", "more than 3 ATR away — not a today setup"
+    # v4.36's protection, kept and made honest. That finding was a card
+    # reading "not a today setup" beside "TRIGGERED (position open)".
+    # The cause is real: this distance is measured to the ENTRY LEVEL
+    # and says nothing about whether an order at that level ever filled
+    # — which is a broker fact (V7_FACT), not an arithmetic one. v4.36
+    # tried to infer the fill from which side price was on; it cannot be
+    # inferred, so the caveat is stated instead of guessed.
+    if "LIMIT" in ot and state in ("APPROACHING", "FAR"):
+        note += (" — measured to the ENTRY LEVEL only; whether an order "
+                 "there already filled is a broker fact this distance "
+                 "cannot see")
     return {"state": state, "atr_away": a, "pct_away": pct,
-            "beyond": beyond, "note": note}
+            # `beyond` kept for append-only compatibility, now carrying
+            # the traded-through meaning rather than its inverse.
+            "beyond": side == "THROUGH",
+            "side": side, "side_note": side_note, "note": note}
 
 
 def _rules(structure, r_high, r_low, atr_val, symbol):
@@ -144,8 +196,14 @@ def tf_candidate(db: Session, symbol: str, tf: str = SWING_TF,
                         f"{MIN_BARS_TF} needed before structure is trustworthy"}
 
     last_bar = rows[-1]
-    age_min = int((market_reference_time(symbol, now)
-                   - aware(last_bar.ts)).total_seconds() // 60)
+    # v5.17 — ONE bar-age computation, both anchors, shared with every
+    # other consumer on the page (bar-clock-v1). `age_min` keeps its
+    # exact historical value and meaning — minutes since the bar's OPEN,
+    # on the market clock — so the freshness gate below is byte-for-byte
+    # the decision it always was.
+    _bc = bar_age(last_bar.ts, tf, market_reference_time(symbol, now),
+                  stale_bars=STALE_BARS)
+    age_min = _bc["gate_age_min"]
     fresh = age_min <= TF_MINUTES[tf] * STALE_BARS
     atr_val = atr(rows)
     structure = structure_state(rows)
@@ -164,7 +222,21 @@ def tf_candidate(db: Session, symbol: str, tf: str = SWING_TF,
     common = {**base, "structure": structure, "atr": round(atr_val, 5) if atr_val else None,
               "recent_high": r_high, "recent_low": r_low,
               "last_close": px_round(last, symbol), "bars": len(rows),
-              "age_min": age_min, "freshness": "LIVE" if fresh else "STALE"}
+              "age_min": age_min, "bar_clock": _bc,
+              # v5.17 — the lane's reference price, NAMED. The Swing
+              # lane divided by 2392.64 while the desk header read
+              # 2382.97, and printed the number with nothing saying what
+              # it was. It is this lane's own last CLOSED bar on its own
+              # timeframe, which is deliberate — numerator, denominator
+              # and ATR must come from one snapshot or the ratio is a
+              # blend of two moments — but "deliberate" is not the same
+              # as "obvious", so it now says so on the page.
+              "ref_price": px_round(last, symbol),
+              "ref_note": (f"this lane's own last CLOSED {tf} bar "
+                           f"({_bc['span']}) — the ATR below is from the "
+                           f"same bars, so the ratio comes from one "
+                           f"snapshot"),
+              "freshness": "LIVE" if fresh else "STALE"}
     if reasons:
         return {**common, "decision": "WAIT", "reasons": reasons}
 
@@ -242,13 +314,23 @@ def validity(c: dict, *, news: str | None = None, bias: str | None = None,
     # STALE_BARS rule every lane has always used.
     tf_lane = c.get("tf", "15m")
     tol = TF_MINUTES.get(tf_lane, 15) * STALE_BARS
+    # v5.17 — the ONE bar-age phrasing (bar-clock-v1). This row used to
+    # say "last bar 21m old" while the session panel above said "6m
+    # since it CLOSED" about the SAME bar: two anchors, no labels. Both
+    # anchors now, always, from one computation, with the one the gate
+    # actually uses named. The threshold itself is untouched.
+    bc = c.get("bar_clock") or {}
     checks.append({"ok": c.get("freshness") != "STALE",
                    "label": "Fresh data",
                    "detail": f"{tf_lane} candles {c.get('freshness', 'LIVE')}"
-                             + (f", last bar {c['age_min']}m old"
-                                if c.get("age_min") is not None else "")
+                             + (f" — {bc['phrase']}" if bc.get("phrase")
+                                and bc.get("open_ts") else
+                                (f", last bar {c['age_min']}m old"
+                                 if c.get("age_min") is not None else ""))
                              + f" — a {tf_lane} lane counts as LIVE while the last "
-                               f"CLOSED bar is under {tol}m old ({STALE_BARS} bars)"})
+                               f"CLOSED bar is under {tol}m SINCE ITS OPEN "
+                               f"({STALE_BARS} bars); that open anchor is the "
+                               f"gate basis on every page"})
     if news is not None:
         checks.append({"ok": news != "HIGH", "label": "News window",
                        "detail": f"symbol news {news}"
@@ -262,9 +344,17 @@ def validity(c: dict, *, news: str | None = None, bias: str | None = None,
     checks.append({"ok": bool(rr and rr >= MIN_RR), "label": "Risk:reward",
                    "detail": f"1:{rr} (minimum {MIN_RR}) — a ratio, NOT evidence of quality"})
     reachable = dist.get("state") in ("AT ZONE", "NEAR")
+    # v5.17 — the row says its own verdict first. It used to read
+    # "✗ Entry reachable: PASSED · 4.56 ATR away", where PASSED meant
+    # "passed BY" and read as "pass" — a word that contradicted the ✗
+    # beside it and the "WATCH ONLY" underneath it.
     checks.append({"ok": reachable, "label": "Entry reachable",
-                   "detail": f"{dist.get('state', 'UNKNOWN')}"
-                             + (f" · {dist['atr_away']} ATR away" if dist.get("atr_away") is not None else "")
+                   "detail": ("REACHABLE" if reachable else "NOT REACHABLE")
+                             + f" · {dist.get('state', 'UNKNOWN')}"
+                             + (f" · {dist['atr_away']} ATR away"
+                                if dist.get("atr_away") is not None else "")
+                             + (f" · limit {dist['side']}" if dist.get("side")
+                                not in (None, "NOT_APPLICABLE", "UNKNOWN") else "")
                              + " — a limit that never fills is not a trade"})
     h = history or {}
     measured = bool(h.get("n"))
@@ -516,6 +606,41 @@ def swing_candidate(db: Session, symbol: str) -> dict:
     return tf_candidate(db, symbol, SWING_TF, SWING_LOOKBACK, SWING_VERSION)
 
 
+def live_distance(cand: dict, live_price: float | None) -> dict:
+    """The SAME distance formula, run against the price in the desk
+    header instead of this lane's own closed bar (v5.17).
+
+    Shyam checked the Swing lane by hand: |2569.10 − 2382.97| ÷ 38.72 =
+    4.81 ATR, while the card printed 4.56. Both are right. The lane
+    divides by its own last closed 4h bar (2392.64) because the ATR
+    beside it comes from those same 4h bars — mixing a 15m price into a
+    4h ATR is two moments in one ratio.
+
+    The lane's own number STAYS the one that is computed and recorded:
+    `entry_dist_atr` is written to LaneObservation and feeds the
+    fill-rate-by-distance buckets, so changing what it measures midway
+    would split a measured population across two definitions and quietly
+    contaminate every bucket already stored (Evidence Law). What was
+    missing was never the arithmetic — it was that a reader could not
+    see which price the lane used, or what the header's price would give.
+    Both now appear, labelled, side by side.
+
+    Display only. Nothing reads this back.
+    """
+    out = {"atr_away": None, "differs": False, "price": live_price,
+           "price_note": "desk header, last closed 15m bar"}
+    entry, atr_val = cand.get("entry"), cand.get("atr")
+    ref = cand.get("last_close")
+    if live_price is None or entry is None or not atr_val:
+        return out
+    out["atr_away"] = round(abs(live_price - entry) / atr_val, 2)
+    # "Differs" only when the two prices are not the same bar — a 15m
+    # lane's own close IS the header price, so it never shows a second
+    # number saying the same thing twice.
+    out["differs"] = ref is not None and abs(float(ref) - float(live_price)) > 1e-9
+    return out
+
+
 def desk_view(db: Session, symbol: str, user_id: int | None = None) -> dict:
     """Everything the platform knows about ONE asset's levels right now:
     the production plan (authority), the intraday paper candidate, the
@@ -544,6 +669,7 @@ def desk_view(db: Session, symbol: str, user_id: int | None = None) -> dict:
     def _wrap(cand, label, about):
         hist = (setup_class_history(db, cand.get("structure"), cand["decision"])
                 if cand.get("decision") in ("BUY", "SELL") else None)
+        cand = {**cand, "live_distance": live_distance(cand, last)}
         return {"label": label, "about": about, "c": cand, "history": hist,
                 "invalidation": invalidation_level(cand),
                 "validity": validity(cand, news=news, bias=bias, history=hist)}
