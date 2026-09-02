@@ -27,8 +27,12 @@
     open slots <b class="font-mono">{{ st.open_slots if st.open_slots is not none else 'UNKNOWN' }}</b> ·
     bridge <b>{{ st.bridge if st.bridge is not none else 'UNKNOWN' }}</b>
     {% if st.record %}· record <b class="font-mono">{{ st.record }}</b>{% endif %}
-    {% if st.day_pnl is not none %}· day PnL <b class="font-mono">{{ st.day_pnl }}</b>{% endif %}
-    {% if st.week_pnl is not none %}· week PnL <b class="font-mono">{{ st.week_pnl }}</b>{% endif %}
+    {# v5.13 — money is ROUNDED AT THE DISPLAY BOUNDARY. These arrive from
+       the bot's payload as raw floats and rendered as 128.71000000000095;
+       the `money` filter already existed, this page simply never used it.
+       The stored value keeps its full precision — only the pixel changes. #}
+    {% if st.day_pnl is not none %}· day PnL <b class="font-mono">{{ st.day_pnl | money }}</b>{% endif %}
+    {% if st.week_pnl is not none %}· week PnL <b class="font-mono">{{ st.week_pnl | money }}</b>{% endif %}
   </div>
 </div>
 

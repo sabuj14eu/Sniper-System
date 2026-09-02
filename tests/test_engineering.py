@@ -909,3 +909,51 @@ def test_nvda_is_in_the_universe_the_brief_writer_iterates(client):
     for old in ("GOLD", "SILVER", "US100", "US30", "EURUSD", "USDJPY",
                 "BTC", "ETH"):
         assert old in CORE_UNIVERSE, old
+
+
+def test_money_is_rounded_at_the_display_boundary(client):
+    """v5.13, from a live screen: day PnL rendered as
+    128.71000000000095. The `money` filter already existed — the v7 page
+    simply never used it. Rounding happens at the PIXEL; the stored
+    value keeps its full precision."""
+    from app.templating import fmt_money
+
+    assert fmt_money(128.71000000000095) == "$128.71"
+    assert fmt_money(1234567.891) == "$1,234,567.89"
+    # the sign belongs to the amount, not to the currency symbol
+    assert fmt_money(-42.5) == "-$42.50"
+    # and an absent number is not zero
+    assert fmt_money(None) == "—"
+
+    src = open("app/templates/dash/v7.html").read()
+    assert "st.day_pnl | money" in src
+    assert "st.week_pnl | money" in src
+
+
+def test_the_service_map_describes_the_box_not_the_old_note(admin_client):
+    """v5.13. The map claimed the NSSM service was REMOVED on 2026-08-08
+    and must never be reinstalled. The box now runs the reporter AS that
+    service. A map that argues with the machine it describes is worse
+    than no map — but the old lesson is kept, dated, rather than erased."""
+    page = admin_client.get("/admin/services").text
+    assert "NSSM service BrotherBotReporter" in page
+    assert "INTENDED" in page
+    assert "52834417" in page
+    # the stale instruction is gone
+    assert "never reinstall" not in page
+    # the history is preserved, not deleted
+    assert "2026-08-08" in page
+
+
+def test_the_covered_login_is_named_never_alarmed(admin_client):
+    """One reporter serves both terminals by design, so 52901228 has had
+    no writer since 2026-08-27 and never will. Named, not red — and
+    recorded as a human fact, never inferred from how long it has been
+    quiet."""
+    from app.routers.admin import REPORTER_COVERAGE
+
+    assert REPORTER_COVERAGE["52901228"] == "52834417"
+    page = admin_client.get("/admin/services").text
+    assert "52901228" in page                      # still named
+    assert "NOT EXPECTED" in page                  # never alarmed
+    assert "no own reporter" in page

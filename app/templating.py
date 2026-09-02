@@ -15,8 +15,11 @@ templates.env.globals["app_version"] = _VERSION
 
 
 def fmt_money(value, currency: str = "$") -> str:
+    """Money, rounded AT THE DISPLAY BOUNDARY — the stored value keeps its
+    full precision, only the pixel is rounded. A negative reads -$42.50,
+    not $-42.50: the sign belongs to the amount, not to the symbol."""
     try:
-        return f"{currency}{value:,.2f}"
+        return f"-{currency}{abs(value):,.2f}" if value < 0 else f"{currency}{value:,.2f}"
     except (TypeError, ValueError):
         return "—"
 

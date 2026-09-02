@@ -1,5 +1,46 @@
 # Changelog
 
+## 5.13 — three from the live screens: a map arguing with its machine
+
+"We update one but get back two." All three were real, and none was a
+new bug — each was a fact that stopped being true while its display kept
+insisting.
+
+**The service map described an 8-August note, not the box.** It said the
+NSSM service was REMOVED and carried the instruction *"never reinstall;
+the Scheduled Task is the way"* — while the reporter now runs AS NSSM
+service `BrotherBotReporter`, attached to 52834417, and that is the
+intended launcher. **A map that argues with the machine it describes is
+worse than no map**, and this one gave an instruction that would have
+undone the working setup. Corrected from the box.
+
+The old lesson is **kept, dated, not erased**: 2026-08-08 recorded a
+real Session-0 failure at the time. Why it works now is not recorded,
+and I did not invent a reason — only that it is measured to.
+
+**52901228 is NOT EXPECTED, and still named.** One reporter serves both
+terminals by design, so that login has had no writer since 2026-08-27
+and never will. Reporting it red is a false alarm, and a board whose
+first row is a false alarm teaches the reader to skim. It is recorded as
+a HUMAN FACT with its cover (`REPORTER_COVERAGE`), never inferred from
+silence — *"quiet long enough, therefore not expected"* would let a
+genuinely dead reporter excuse itself by staying dead, which is the same
+trap refused for delisting in 5.05 and for heartbeats in 5.06.
+
+**Day PnL rendered `128.71000000000095`.** Money is now rounded at the
+DISPLAY boundary — the stored value keeps its full precision, only the
+pixel changes. The `money` filter already existed; the v7 page simply
+never used it. While there: a negative now reads `-$42.50` rather than
+`$-42.50`, because the sign belongs to the amount and not to the
+currency symbol.
+
+**One existing test had encoded the wrong fact.** `test_service_map_page`
+asserted the string "never reinstall" — it was guarding the stale note.
+Updated to follow the machine, and to assert the history survives.
+
+No migration. 652 tests.
+
+
 ## 5.12 — the box measured my "cheap" read model at 2,180 ms
 
 The v5.11 timing run on production data, and it caught the one thing the

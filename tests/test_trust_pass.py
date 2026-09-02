@@ -131,9 +131,15 @@ def test_service_map_page(admin_client):
     computed conflicts, design guarantees."""
     page = admin_client.get("/admin/services")
     assert page.status_code == 200
+    # v5.13 — "never reinstall" was replaced, not lost. That token
+    # encoded the 2026-08-08 note saying the NSSM service was removed for
+    # good; the box now runs the reporter AS that service, so the map was
+    # corrected from the machine and this test follows the machine too.
+    # The old lesson survives as dated history (2026-08-08 below).
     for token in ("Master Service Map", "sniper-bot.service (v7)", "v18 council brain",
                   "BrotherBotReporter", "NOT MONITORED", "never a fake green",
-                  "Design guarantees", "ONE WAY", "never reinstall"):
+                  "Design guarantees", "ONE WAY",
+                  "NSSM service BrotherBotReporter", "INTENDED", "2026-08-08"):
         assert token in page.text
     # The seeded duplicate 52901228 registration surfaces as a computed conflict.
     assert "registered 2" in page.text or "registrations of this login" in page.text

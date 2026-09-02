@@ -900,6 +900,14 @@ def data_health(request: Request, db: Session = Depends(get_db), user: User = De
 
 # --- service map -----------------------------------------------------------
 
+# v5.13 — WHICH MT5 LOGIN HAS NO REPORTER OF ITS OWN, and why. A recorded
+# human fact with its date and reason, never an inference from silence:
+# {login without a writer: the login whose reporter covers it}. An entry
+# missing its cover is ignored, so a half-written line cannot silence a
+# genuinely dead reporter.
+REPORTER_COVERAGE = {"52901228": "52834417"}
+
+
 
 @router.get("/services")
 def service_map(request: Request, db: Session = Depends(get_db), user: User = Depends(admin_user)):
@@ -1003,8 +1011,28 @@ def service_map(request: Request, db: Session = Depends(get_db), user: User = De
     vps_rows = []
     for login, info in sorted(by_login.items()):
         a = age_minutes(info["latest"])
+        # v5.13 — SILENCE IS ONLY A FAULT WHERE A REPORT IS EXPECTED. One
+        # reporter serves BOTH terminals by design, so the account it is
+        # not attached to has had no writer since 2026-08-27 and never
+        # will. Reporting that red is a false alarm, and a board whose
+        # first row is a false alarm teaches the reader to skim. The
+        # covered login is NAMED, never hidden — and this is a recorded
+        # human fact, not an inference from silence: "quiet long enough,
+        # therefore not expected" would let a genuinely dead reporter
+        # excuse itself by staying dead.
+        covered_by = REPORTER_COVERAGE.get(str(login))
+        if covered_by:
+            vps_rows.append(row(
+                f"MT5 {login} (no own reporter)", "shared (read-only)",
+                "covered by the reporter attached to " + covered_by,
+                "MT5 terminal", "NOT EXPECTED", "slate",
+                f"by design one reporter serves both terminals; this login has "
+                f"had no writer since 2026-08-27 and is not expected to. "
+                f"Liveness for it is whatever {covered_by} reports.",
+                action="keep — expect no heartbeat here"))
+            continue
         vps_rows.append(row(
-            f"BrotherBotReporter task → MT5 {login}", "shared (read-only)",
+            f"BrotherBotReporter service → MT5 {login}", "shared (read-only)",
             "heartbeats + closed-candle push; investor password recommended",
             "MT5 terminal, machine env vars",
             "UP" if a is not None and a < 5 else "STALE" if a is not None else "NEVER",
@@ -1012,10 +1040,24 @@ def service_map(request: Request, db: Session = Depends(get_db), user: User = De
             (f"heartbeat {a}m ago" if a is not None else "never reported")
             + (f" · {info['count']} registrations of this login" if info["count"] > 1 else ""),
             action="remove stale duplicate registration" if info["count"] > 1 else "keep"))
+    # v5.13 — CORRECTED FROM THE BOX, not from the note. The 2026-08-08
+    # entry said the NSSM service was REMOVED and must never be
+    # reinstalled because Session 0 cannot attach to desktop MT5. That is
+    # no longer what the machine does: the reporter runs as NSSM service
+    # BrotherBotReporter attached to 52834417, and that is the intended
+    # launcher. The old lesson is kept rather than erased — it was real
+    # once — but it is dated, and a map that argues with the machine it
+    # describes is worse than no map.
     vps_rows.append(row(
-        "NSSM service", "—", "(removed 2026-08-08)", "—", "REMOVED", "green",
-        "Session 0 cannot attach to desktop MT5 — never reinstall; the Scheduled Task is the way",
-        action="never reinstall"))
+        "NSSM service BrotherBotReporter", "bot side",
+        "the reporter's launcher — attached to MT5 52834417",
+        "MT5 terminal, machine env vars", "INTENDED", "green",
+        "confirmed on the box 2026-09-02 (reporter 1.7.0, PID 5336). "
+        "Supersedes the 2026-08-08 note that the service was removed and "
+        "the Scheduled Task was the way — that note described a real "
+        "Session-0 failure at the time; WHY it now works is not recorded "
+        "here, only that it is measured to.",
+        action="keep — this is the launcher"))
 
     # -- Conflict checks (computed from data, not assumed) ------------------
     conflicts = []
