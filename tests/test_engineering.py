@@ -320,3 +320,32 @@ def test_heartbeat_check_names_the_council_channel_too(client):
         db.query(VPSStatus).delete()
         db.commit()
         db.close()
+
+
+def test_unknown_annotates_an_open_incident_but_never_resolves_it(client):
+    """v5.02: when a watcher stops being able to SEE its condition, the
+    incident must neither close nor keep asserting evidence the watcher
+    no longer stands behind. It says so, once, and waits for a human."""
+    from app.services.engineering import _annotate_open, _open_or_update
+
+    db = SessionLocal()
+    try:
+        _clean(db)
+        row = _open_or_update(db, "heartbeats", "RED",
+                              {"service": "executor", "title": "heartbeat stale",
+                               "evidence": "beyond 15m: user 1 54971m"})
+        db.commit()
+        assert _annotate_open(db, "heartbeats", "the channel is unwired") == 1
+        db.commit()
+        row = db.query(Incident).one()
+        assert row.status == "OPEN"                  # never auto-closed
+        assert row.resolved_at is None
+        assert "beyond 15m: user 1 54971m" in row.evidence   # history kept
+        assert "UNKNOWN is not recovery" in row.evidence
+        # idempotent: a watcher UNKNOWN every minute must not spam the record
+        assert _annotate_open(db, "heartbeats", "the channel is unwired") == 0
+        db.commit()
+        assert row.evidence.count("UNKNOWN is not recovery") == 1
+    finally:
+        _clean(db)
+        db.close()

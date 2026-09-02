@@ -331,6 +331,35 @@ def _open_or_update(db: Session, check: str, status: str, spec: dict) -> Inciden
     return row
 
 
+def _annotate_open(db: Session, check: str, detail: str) -> int:
+    """A check that has gone UNKNOWN can no longer SEE its condition.
+
+    It must not resolve — UNKNOWN is not recovery, and auto-closing here
+    would claim a recovery nobody witnessed. But leaving the incident
+    frozen at evidence the watcher no longer stands behind is its own
+    lie: the board would still read "beyond 15m: user 1 54971m" while
+    the check now says the channel is unwired. So the record is brought
+    up to date and the status is left for a human, which is what the
+    REJECT button is for.
+    """
+    now = utcnow()
+    n = 0
+    for row in (db.query(Incident)
+                .filter(Incident.check_name == check,
+                        Incident.status.notin_(("RESOLVED", "REJECTED"))).all()):
+        stamp = now.strftime("%Y-%m-%d %H:%M UTC")
+        marker = "\n\n[watcher now UNKNOWN"
+        if marker not in row.evidence:
+            row.evidence = (f"{row.evidence}{marker} @ {stamp}] The check can "
+                            f"no longer observe this condition: {detail}. NOT "
+                            f"resolved — UNKNOWN is not recovery, and this "
+                            f"platform does not close an incident it did not "
+                            f"watch recover. A human decides.")[:8000]
+            row.updated_at = now
+            n += 1
+    return n
+
+
 def _resolve_open(db: Session, check: str) -> int:
     now = utcnow()
     n = 0
@@ -370,6 +399,8 @@ def run_checks(db: Session, only: str | None = None) -> dict:
                 _open_or_update(db, name, status, spec)
         elif status == "GREEN":
             _resolve_open(db, name)
+        elif status == "UNKNOWN":
+            _annotate_open(db, name, detail)
         out[name] = {"status": status, "detail": detail, "ms": ms}
     # "Never raises" has to include the write. A board that dies on its
     # own commit leaves a poisoned session behind, which is how one

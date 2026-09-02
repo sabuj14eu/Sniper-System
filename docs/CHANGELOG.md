@@ -1,5 +1,28 @@
 # Changelog
 
+## 5.02 — an incident may not keep asserting what its watcher can no longer see
+
+Found while preparing INC-0003's record for review, before the board
+was asked to justify an approval.
+
+`run_checks` resolved an incident on GREEN and did nothing on UNKNOWN.
+So the moment v5.01 turned `heartbeats` from RED into UNKNOWN, INC-0003
+would have sat open forever displaying *"beyond 15m: user 1 54971m"* —
+evidence its own watcher had stopped standing behind. An incident whose
+record outlives the observation that created it is the same failure as
+a stale bias rendering as a direction.
+
+UNKNOWN still does **not** resolve, and that is deliberate: UNKNOWN is
+not recovery, and this platform does not close an incident it did not
+watch recover. Instead the record is annotated once — the original
+evidence kept, a dated line appended saying the check can no longer
+observe the condition and why — and the status is left to a human,
+which is exactly what REJECT is for. The annotation is idempotent, so a
+watcher reporting UNKNOWN every minute cannot spam the record.
+
+No migration. 622 tests.
+
+
 ## 5.01 — the board's own first false alarm
 
 v5.00's watchers ran unattended within a minute of deploy and opened
