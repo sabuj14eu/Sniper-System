@@ -58,6 +58,32 @@ follow-up: the monthly outlook reads ABSENT because nobody wrote one
 (the desk never invents an opinion); the desk price trails the live tick
 because it reads only CLOSED bars, each stamped with its age.
 
+### C10 — US10Y IS THE YIELD. DECIDED ONCE, RECORDED (2026-09-02)
+
+Two different series have worn one name. Pine's `yield_dir` describes the
+US 10-year **YIELD**; the broker's UST10Y candles were the **T-NOTE
+PRICE**, and the two move INVERSELY. Averaging or comparing them under a
+single symbol would not be noisy — it would be backwards.
+
+**The decision: `US10Y` means the YIELD, permanently.** Any future
+note-PRICE series gets its own name (`UST10Y_PRICE` or similar) and its
+own row. This is append-only like every other naming decision: the
+meaning of an existing name is never re-pointed, because history stored
+under it was measured against the old meaning.
+
+Consistent with the two facts already recorded: the note-price feed is
+RETIRED (broker roll, no successor, v5.05), and the alias map still
+folds broker spellings of the yield onto `US10Y`. Nothing to migrate —
+the decision exists so the NEXT person to add a bond series does not
+quietly reuse the name.
+
+### C11 — DEAD ROWS USOIL / XRPUSD / USA500: SHYAM'S CALL, STILL OPEN
+
+The board names them UNREACHABLE (v5.03) and opens no incident. Merging
+or deleting destroys stored history, so it stays a human decision made
+once and logged. No deadline; the current state costs nothing and hides
+nothing.
+
 ### NVDA PHASE 0 — BASELINE, WRITTEN DOWN (2026-09-02 ~17:00 UTC)
 
 Three independent shadow populations are collecting on NVDA and NOTHING

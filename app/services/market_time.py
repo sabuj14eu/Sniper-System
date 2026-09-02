@@ -125,3 +125,120 @@ def market_reference_time(symbol: str, now: datetime | None = None) -> datetime:
     friday = (now - timedelta(days=days_back)).replace(
         hour=WEEK_CLOSE_H, minute=0, second=0, microsecond=0)
     return friday
+
+# ── SINGLE-STOCK LIQUIDITY TIERS (v5.09) ──────────────────────────────
+# A single-stock CFD does not have Asia/London/NY sessions — it has an
+# exchange that is open or closed, and hours either side where the CFD
+# still quotes on thin books. The SAME state at 03:00 UTC and at 15:00
+# UTC is not the same fact, so every single-stock state carries the tier
+# it was measured in.
+#
+# The window is computed in AMERICA/NEW_YORK, not as fixed UTC hours.
+# 09:30-16:00 local is 13:30-20:00 UTC in summer and 14:30-21:00 in
+# winter; a hardcoded UTC pair is silently wrong for four months a year,
+# and this system has already paid once for a clock that looked right.
+SINGLE_STOCKS = {"NVDA"}
+_US_EQUITY_TZ = "America/New_York"
+
+
+def is_single_stock(symbol: str) -> bool:
+    return (symbol or "").upper() in SINGLE_STOCKS
+
+
+def liquidity_tier(symbol: str, now: datetime | None = None) -> dict:
+    """REGULAR · PRE_MARKET · AFTER_MARKET · OVERNIGHT · WEEKEND.
+
+    Returns the same keys in every branch. For anything that is not a
+    single stock the tier is NOT_APPLICABLE — an FX pair has sessions,
+    not an exchange bell, and pretending otherwise would invent a fact.
+    """
+    from zoneinfo import ZoneInfo
+
+    now = aware(now) if now else datetime.now(timezone.utc)
+    base = {"symbol": symbol, "tier": "NOT_APPLICABLE", "as_of": now,
+            "note": "", "exchange_local": None}
+    if not is_single_stock(symbol):
+        return {**base, "note": ("not a single stock — this instrument has "
+                                 "trading sessions, not an exchange bell")}
+    local = now.astimezone(ZoneInfo(_US_EQUITY_TZ))
+    base["exchange_local"] = local
+    mins = local.hour * 60 + local.minute
+    if local.weekday() >= 5:
+        return {**base, "tier": "WEEKEND",
+                "note": "exchange closed all weekend — any quote is a CFD "
+                        "mark on the thinnest book of the week"}
+    if 9 * 60 + 30 <= mins < 16 * 60:
+        return {**base, "tier": "REGULAR",
+                "note": "exchange open (09:30-16:00 New York) — the only "
+                        "tier whose spread and volume are representative"}
+    if 4 * 60 <= mins < 9 * 60 + 30:
+        return {**base, "tier": "PRE_MARKET",
+                "note": "pre-market (04:00-09:30 New York) — thin book, "
+                        "gaps are normal and are not breakouts"}
+    if 16 * 60 <= mins < 20 * 60:
+        return {**base, "tier": "AFTER_MARKET",
+                "note": "after-hours (16:00-20:00 New York) — thin book; "
+                        "earnings move price here, not in the session"}
+    return {**base, "tier": "OVERNIGHT",
+            "note": "overnight — the exchange is shut and the CFD quotes "
+                    "against nothing; treat every level as untested"}
+
+def earnings_state(db, symbol: str) -> dict:
+    """v5.09/A3 — the next scheduled earnings for a single stock, or
+    UNKNOWN.
+
+    UNKNOWN IS NOT CLEAR SKIES. For a single stock the earnings date is
+    the single largest scheduled risk there is, and a card that simply
+    omits it reads as "nothing scheduled" — the same failure the news
+    gate was built to prevent (MISSING NEWS is UNKNOWN, never low risk).
+    So the absence is printed in words until the calendar carries a row.
+    """
+    from app.models.trading import EconomicEvent
+
+    now = datetime.now(timezone.utc)
+    base = {"symbol": symbol, "state": "NOT_APPLICABLE", "at": None,
+            "title": "", "note": ""}
+    if not is_single_stock(symbol):
+        return base
+    row = (db.query(EconomicEvent)
+           .filter(EconomicEvent.event_time >= now,
+                   EconomicEvent.impact == "high",
+                   EconomicEvent.title.ilike(f"%{symbol}%"))
+           .order_by(EconomicEvent.event_time.asc()).first())
+    if row is None:
+        return {**base, "state": "UNKNOWN",
+                "note": ("earnings date UNKNOWN — no MAJOR_EARNINGS row has "
+                         "been posted for this symbol. UNKNOWN is not clear "
+                         "skies: for a single stock this is the largest "
+                         "scheduled risk there is, and nobody has told this "
+                         "desk when it lands")}
+    return {**base, "state": "SCHEDULED", "at": row.event_time,
+            "title": row.title,
+            "note": f"scheduled {row.event_time:%Y-%m-%d %H:%M} UTC"}
+
+
+def spread_tier_note(symbol: str, spread_at) -> dict:
+    """v5.09/A5 — label a stored spread with the tier it was SAMPLED in.
+
+    A single number called "spread" is two different facts depending on
+    when it was taken: 0.02 in the regular session and 0.02 overnight
+    would be remarkable, and a card that shows one without its tier
+    invites the reader to compare them as if they were the same
+    measurement.
+
+    LIMITATION, stated rather than hidden: only the NEWEST sample is
+    stored (MarketBias.spread + spread_at), so this labels the one
+    reading that exists. Showing a regular-session and an after-hours
+    figure SIDE BY SIDE needs a spread history the platform does not
+    keep — that is a schema change, not a rendering change.
+    """
+    base = {"tier": "UNKNOWN", "at": spread_at, "note":
+            "no spread sample stored — UNKNOWN, not tight"}
+    if spread_at is None:
+        return base
+    t = liquidity_tier(symbol, aware(spread_at))
+    return {"tier": t["tier"], "at": spread_at,
+            "note": (f"sampled in {t['tier']} — {t['note']}"
+                     if t["tier"] != "NOT_APPLICABLE" else
+                     "sampled outside single-stock hours modelling")}
+

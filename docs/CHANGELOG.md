@@ -1,5 +1,63 @@
 # Changelog
 
+## 5.09 — the NVDA card: what the market DID, beside the tier it did it in
+
+Work order A, read models only. No strategy, no engine, no new number
+that was not already measured somewhere else.
+
+**A1 — the side is part of the state.** `BREAKOUT_CONFIRMED` alone made
+the reader hunt the detail string for a direction, and a state a reader
+has to decode is a state they will decode wrong. Sided states now carry
+`side` (UP/DOWN) and the `level` that broke — **never BUY/SELL**: this
+card judges what the market did; only an engine may say what to do about
+it. A guard test asserts neither word can appear. `side` is attached
+only where direction is MEASURED (a close beyond a named edge); WAIT,
+WATCH and NO_TRADE carry `None`, because a side there would be a
+forecast wearing a state's clothes. Every branch returns the same keys,
+including the FAULT wrapper — tested by forcing a fault, not by counting
+strings.
+
+**A2 — single-stock liquidity tiers, computed in New York.** REGULAR /
+PRE_MARKET / AFTER_MARKET / OVERNIGHT / WEEKEND. The same state at 03:00
+and at 15:00 is not the same fact. **The window is derived from
+America/New_York, not fixed UTC hours:** 09:30-16:00 local is 13:30-20:00
+UTC in summer and 14:30-21:00 in winter, so a hardcoded UTC pair is
+silently wrong for four months a year — and this system has already paid
+once for a clock that looked right. No Asia/London lanes were built: an
+FX pair has sessions, a stock has an exchange bell, and anything that is
+not a single stock reports NOT_APPLICABLE rather than pretending.
+
+**A3 — "earnings date UNKNOWN", in words.** For a single stock the
+earnings date is the largest scheduled risk there is, so an omitted date
+reads as "nothing scheduled" — exactly the failure the news gate exists
+to prevent (MISSING NEWS is UNKNOWN, never low risk). It stays UNKNOWN
+until the calendar carries a MAJOR_EARNINGS row, which the bot side owes.
+
+**A4 — cross-asset order: US100 first, DXY second.** A reader takes the
+first row as primary context, and Nvidia already drives the index's
+earnings playbook, so the index is the nearest thing to a second witness
+on the stock. Yields ride Pine's `yield_dir` and are not duplicated here.
+They remain TWO exposures wherever risk is summed until PLAT-EXPOSURE-1
+ships as a logged human decision.
+
+**A5 — a spread is labelled with the tier it was sampled in.** 0.02 in
+the regular session and 0.02 overnight are not the same measurement, and
+a bare number invites comparing them as if they were. **Limitation,
+stated rather than hidden:** only the newest sample is stored, so this
+labels the one reading that exists. Showing regular and after-hours
+figures SIDE BY SIDE needs a spread history the platform does not keep —
+a schema change, not a rendering change.
+
+**C10 — US10Y means the YIELD, permanently** (recorded in OPEN_ITEMS).
+Pine's `yield_dir` is the yield; the broker's UST10Y candles were the
+note PRICE, and they move inversely — one name over both would not be
+noisy, it would be backwards. Any future note-price series gets its own
+name. Append-only: the meaning of an existing name is never re-pointed,
+because history stored under it was measured against the old meaning.
+
+No migration. 641 tests.
+
+
 ## 5.08 — NVDA: the alias lands before the feed
 
 One line, and the ordering is the whole point.

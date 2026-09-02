@@ -623,3 +623,127 @@ def test_nvda_arrives_under_one_name_from_both_sides(client):
     assert canonical_symbol("XAUUSD") == "GOLD"
     assert canonical_symbol("USTEC") == "US100"
     assert canonical_symbol("USOIL") == "OIL"
+
+
+def test_ny_state_carries_the_side_and_the_level_it_broke(client):
+    """v5.09/A1. "BREAKOUT_CONFIRMED" alone makes the reader hunt the
+    detail string for a direction, and a state a reader has to decode is
+    a state they will decode wrong. UP/DOWN with the level that broke —
+    never BUY/SELL: the card judges what the market DID, engines decide
+    what to do about it."""
+    import inspect
+
+    from app.services import mgmt
+
+    # EVERY branch returns the same keys, so a template never guesses —
+    # tested by behaviour, not by counting strings. The FAULT wrapper is
+    # the branch most likely to be forgotten, so it is the one forced.
+    db = SessionLocal()
+    try:
+        def _boom(*a, **kw):
+            raise RuntimeError("forced")
+
+        real = mgmt._ny_state
+        mgmt._ny_state = _boom
+        try:
+            fault = mgmt.ny_state(db, "GOLD")
+        finally:
+            mgmt._ny_state = real
+        assert fault["state"] == "FAULT"
+        assert fault["side"] is None and fault["level"] is None
+    finally:
+        db.close()
+
+    # a side is only attached where direction is MEASURED, never to WAIT
+    assert "WAIT" not in mgmt._SIDED_STATES
+    assert "WATCH" not in mgmt._SIDED_STATES
+    assert "NO_TRADE" not in mgmt._SIDED_STATES
+    assert "BREAKOUT_CONFIRMED" in mgmt._SIDED_STATES
+
+    # and the vocabulary never becomes an instruction
+    body = inspect.getsource(mgmt._ny_state) + inspect.getsource(mgmt._ny_next)
+    for word in ('"BUY"', "'BUY'", '"SELL"', "'SELL'"):
+        assert word not in body, f"the NY card must not say {word}"
+
+    # the live call still returns the keys in a real (fault or not) state
+    db = SessionLocal()
+    try:
+        res = mgmt.ny_state(db, "GOLD")
+        assert "side" in res and "level" in res
+        if res["state"] not in mgmt._SIDED_STATES:
+            assert res["side"] is None
+    finally:
+        db.close()
+
+
+def test_single_stock_tiers_are_computed_in_new_york_not_utc(client):
+    """v5.09/A2. 09:30-16:00 New York is 13:30-20:00 UTC in summer and
+    14:30-21:00 in winter. A hardcoded UTC pair is silently wrong for
+    four months a year, and this system has already paid once for a
+    clock that looked right."""
+    from datetime import datetime, timezone
+
+    from app.services.market_time import liquidity_tier
+
+    def tier(month, day, hour):
+        return liquidity_tier("NVDA", datetime(2026, month, day, hour, 0,
+                                               tzinfo=timezone.utc))["tier"]
+
+    # 2026-09-02 is a Wednesday in EDT (UTC-4)
+    assert tier(9, 2, 15) == "REGULAR"        # 11:00 NY
+    assert tier(9, 2, 8) == "PRE_MARKET"      # 04:00 NY
+    assert tier(9, 2, 23) == "AFTER_MARKET"   # 19:00 NY
+    assert tier(9, 2, 2) == "OVERNIGHT"       # 22:00 NY (previous day)
+    # 2026-01-07 is a Wednesday in EST (UTC-5) — the DST trap
+    assert tier(1, 7, 15) == "REGULAR"        # 10:00 NY
+    assert tier(1, 7, 13, ) == "PRE_MARKET"   # 08:00 NY, REGULAR in summer
+    assert tier(1, 7, 20) == "REGULAR"        # 15:00 NY, AFTER in summer
+    # weekends, and instruments that have sessions rather than a bell
+    assert tier(9, 5, 15) == "WEEKEND"
+    assert liquidity_tier("GOLD")["tier"] == "NOT_APPLICABLE"
+    assert "sessions, not an exchange bell" in liquidity_tier("GOLD")["note"]
+
+
+def test_earnings_unknown_never_reads_as_clear_skies(client):
+    """v5.09/A3. For a single stock the earnings date is the largest
+    scheduled risk there is, and a card that omits it reads as "nothing
+    scheduled" — the failure the news gate exists to prevent."""
+    from app.services.market_time import earnings_state
+
+    db = SessionLocal()
+    try:
+        st = earnings_state(db, "NVDA")
+        assert st["state"] == "UNKNOWN" and st["at"] is None
+        assert "not clear skies" in st["note"]
+        # an instrument with no earnings at all says so differently
+        assert earnings_state(db, "GOLD")["state"] == "NOT_APPLICABLE"
+    finally:
+        db.close()
+
+
+def test_a_spread_is_labelled_with_the_tier_it_was_sampled_in(client):
+    """v5.09/A5. 0.02 in the regular session and 0.02 overnight are not
+    the same measurement; a bare number invites comparing them as if
+    they were."""
+    from datetime import datetime, timezone
+
+    from app.services.market_time import spread_tier_note
+
+    reg = spread_tier_note("NVDA", datetime(2026, 9, 2, 15, 46, tzinfo=timezone.utc))
+    assert reg["tier"] == "REGULAR"
+    night = spread_tier_note("NVDA", datetime(2026, 9, 2, 2, 0, tzinfo=timezone.utc))
+    assert night["tier"] == "OVERNIGHT"
+    # no sample is UNKNOWN, never "tight"
+    absent = spread_tier_note("NVDA", None)
+    assert absent["tier"] == "UNKNOWN" and "not tight" in absent["note"]
+
+
+def test_nvda_cross_asset_puts_the_index_first(client):
+    """v5.09/A4. A reader takes the first row as primary context, and
+    Nvidia already drives the index's earnings playbook — so US100 leads
+    and DXY follows. Still TWO exposures wherever risk is summed."""
+    from app.services.market_map import CROSS_INPUTS
+
+    assert CROSS_INPUTS["NVDA"][0][0] == "US100"
+    assert CROSS_INPUTS["NVDA"][1][0] == "DXY"
+    assert len(CROSS_INPUTS["NVDA"]) == 2      # yields ride Pine's yield_dir

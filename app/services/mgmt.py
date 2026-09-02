@@ -79,6 +79,14 @@ POSITION_STATES = ("ENTRY", "IN_PROFIT", "BREAKEVEN", "TP1", "TRAIL", "TP2",
                    "CLOSED", "WARNING", "BREAKOUT_FAILURE", "EXIT", "NO_STOP",
                    "TREND_CONTINUING", "TREND_WEAKENING", "TREND_REVERSAL")
 
+# States where a direction is a MEASURED fact rather than an opinion:
+# each one means price closed beyond a named edge, so the edge and the
+# side it broke are part of what happened. WAIT/WATCH/NO_TRADE carry no
+# side, and inventing one there would be a forecast wearing a state's
+# clothes.
+_SIDED_STATES = ("BREAKOUT_DEVELOPING", "BREAKOUT_CONFIRMED",
+                 "FAILED_BREAKOUT", "RETEST", "CONTINUATION", "REVERSAL")
+
 NY_STATES = ("WAIT", "WATCH", "BREAKOUT_DEVELOPING", "BREAKOUT_CONFIRMED",
              "FAILED_BREAKOUT", "RETEST", "CONTINUATION", "REVERSAL",
              "HIGH_NEWS_RISK", "NO_TRADE",
@@ -731,6 +739,7 @@ def ny_state(db: Session, symbol: str, now: datetime | None = None) -> dict:
                 "as_of": now, "last_closed_bar_ts": None,
                 "last_closed_bar_age_min": None,
                 "range_high": None, "range_low": None, "state": "FAULT",
+                "side": None, "level": None,
                 "detail": f"could not compute a NY state: "
                           f"{type(exc).__name__}: {str(exc)[:160]}"}
 
@@ -754,7 +763,8 @@ def _ny_state(db: Session, symbol: str, now: datetime | None = None) -> dict:
             "last_closed_bar_age_min": (
                 int((now - (last_ts + timedelta(minutes=15))).total_seconds()
                     // 60) if last_ts else None),
-            "range_high": None, "range_low": None, "detail": ""}
+            "range_high": None, "range_low": None, "detail": "",
+            "side": None, "level": None}
     ms = market_status(symbol, now)
     if not ms["open"]:
         return {**base, "state": "NO_TRADE", "detail": ms["why"]}
@@ -853,7 +863,17 @@ def _ny_state(db: Session, symbol: str, now: datetime | None = None) -> dict:
                 state = "BREAKOUT_CONFIRMED"
                 detail = (f"{streak} consecutive closes "
                           f"{'above' if broken > 0 else 'below'} the range")
+    # v5.09 — THE SIDE IS PART OF THE STATE. "BREAKOUT_CONFIRMED" alone
+    # forces the reader to hunt the detail string for the direction, and
+    # a state a reader has to decode is a state they will decode wrong.
+    # UP/DOWN with the level that broke, never BUY/SELL: this card judges
+    # what the market DID; only an engine may say what to do about it.
+    sign = confirmed or broken or 0
+    side = "UP" if sign > 0 else "DOWN" if sign < 0 else None
+    level = (hi if sign > 0 else lo if sign < 0 else None)
     return {**base, "state": state, "detail": detail,
+            "side": side if state in _SIDED_STATES else None,
+            "level": level if state in _SIDED_STATES else None,
             "next": _ny_next(state, hi, lo, confirmed or broken or 1, symbol)}
 
 

@@ -267,6 +267,13 @@ CROSS_INPUTS = {
     "BTC":    (("DXY", -1),),
     "ETH":    (("DXY", -1),),
     "USOIL":  (("DXY", -1),),
+    # v5.09/A4 — NVDA. US100 FIRST and deliberately: Nvidia is already
+    # the MAJOR_EARNINGS driver behind the index, so the index is the
+    # nearest thing to a second witness on the stock. Order matters here
+    # because a reader takes the first row as the primary context.
+    # (They are still counted as TWO exposures anywhere risk is summed,
+    # until PLAT-EXPOSURE-1 ships as a logged human decision.)
+    "NVDA":   (("US100", +1), ("DXY", -1)),
 }
 
 
