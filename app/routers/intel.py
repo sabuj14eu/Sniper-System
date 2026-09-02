@@ -12,7 +12,7 @@ from __future__ import annotations
 
 import logging
 from collections import defaultdict
-from datetime import timedelta
+from datetime import timedelta, timezone
 
 from fastapi import APIRouter, Depends, Form, Request
 from sqlalchemy.orm import Session
@@ -863,6 +863,8 @@ def trade_desk(request: Request, symbol: str = "", brief_error: str = "",
     from app.services.collector import current_spread as spread_now
     from app.services.desk import desk_view, tracked_symbols
     from app.services.evidence_lab import desk_summary
+    from app.services.feed_diag import feed_diagnosis
+    from app.services.news_lens import news_lens
 
     symbols = tracked_symbols(db)
     if symbol:
@@ -870,13 +872,18 @@ def trade_desk(request: Request, symbol: str = "", brief_error: str = "",
     if symbol not in symbols:
         symbol = "GOLD" if "GOLD" in symbols else (symbols[0] if symbols else "")
     view = desk_view(db, symbol, user_id=user.id) if symbol else None
+    brief_row = latest_brief(db, symbol) if symbol else None
 
     return templates.TemplateResponse(request, "dash/desk.html", {
         "user": user, "active": "desk", "symbols": symbols,
         "symbol": symbol, "v": view, "now": utcnow(),
         # ONE cheap read model in place of thirteen aggregations.
         "ev_summary": desk_summary(db),
-        "brief": latest_brief(db, symbol) if symbol else None,
+        "brief": brief_row,
+        # v5.16 — a brief's AGE, computed here because `generated_at`
+        # comes back naive from the DB and an aware/naive subtraction in
+        # a template is a 500 (v5.14 shipped exactly that shape).
+        "brief_age": _brief_age(brief_row),
         "mkt": market_status(symbol) if symbol else None,
         "open_symbols": [s for s in symbols if market_status(s)["open"]],
         "spread": spread_now(db, symbol) if symbol else None,
@@ -899,7 +906,43 @@ def trade_desk(request: Request, symbol: str = "", brief_error: str = "",
         # closed 1d candles: a measured record, not a remembered one.
         "outlook_score": _desk_outlook_score(db, symbol),
         "ctx_counts": _desk_ctx_counts(db, symbol),
+        # v5.16 — WHY the newest bar is old, decided against the cohort
+        # of every other tracked feed instead of left as "STALE".
+        "feed": feed_diagnosis(db, symbol) if symbol else None,
+        # v5.16 — three news dimensions, each carrying its question, so
+        # LOW here and HIGH there stop reading as a contradiction.
+        "news_lens": news_lens(db, symbol) if symbol else None,
     })
+
+
+def _brief_age(brief) -> dict:
+    """How old is this brief, and is it still speaking for NOW?
+
+    A brief is written once per asset per session block, so by design it
+    spends most of its life historical — the 13:00 NEWYORK brief is
+    still the newest one at 21:46. Age is therefore a normal fact about
+    a brief, not a defect, and the only bug was rendering a
+    written-at-13:00 state in the present tense.
+
+    The threshold is NOT invented here. A brief stops speaking for now
+    at exactly the moment the platform's own candle-freshness window
+    closes (STALE_BARS × the 15m bar) — past that, the "data LIVE" the
+    brief recorded can no longer be assumed to still hold, because the
+    desk would not call its own candles live either. Same law, one
+    number, no second truth system.
+    """
+    from app.services.market_time import TF_MINUTES
+    from app.services.scanner import STALE_BARS
+
+    limit = TF_MINUTES["15m"] * STALE_BARS
+    base = {"age_min": None, "historical": False, "limit_min": limit}
+    ts = getattr(brief, "generated_at", None)
+    if ts is None:
+        return base
+    ts = ts if ts.tzinfo else ts.replace(tzinfo=timezone.utc)
+    age = int((utcnow() - ts).total_seconds() // 60)
+    age = max(age, 0)
+    return {**base, "age_min": age, "historical": age > limit}
 
 
 def _desk_outlook(db: Session, symbol: str) -> dict:

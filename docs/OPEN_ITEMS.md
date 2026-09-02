@@ -115,6 +115,52 @@ incident threshold stand as shipped (confirmed by the bot side). The
 board will show the recovery on its own — a resolved incident with its
 recovery time, and OCCURRENCE #N if it returns again.
 
+### FOUR LABELS THAT ANSWERED INVISIBLE QUESTIONS (v5.16, 2026-09-02)
+
+Shyam read one live SILVER desk and found four faults. Worth recording
+because they were **one fault wearing four costumes**, and the shared
+shape is the thing to watch for next time:
+
+> a screen printing a TRUE value under a label that answers a DIFFERENT
+> question, with the question invisible.
+
+Not one of them was a wrong number. `news LOW` and `news risk HIGH` were
+both correct. `61m since close` and `bar 20:30` were both correct. The
+`data LIVE` chip on the 13:00 brief was correct **at 13:00**. In every
+case the reader had no way to know which question was being answered,
+and read the difference as the page contradicting itself.
+
+**The recurring smell: two facts sharing one word.** UNKNOWN meant both
+"no EMA200 exists" and "an EMA200 exists and its label is withheld".
+"news" meant three different measurements. STALE meant a broker break,
+a dead reporter, a closed market or a young feed. Whenever a vocabulary
+is doing two jobs, the screen will eventually look wrong while being
+right — and the reader who notices is doing the QA the tests are not.
+
+**What was NOT done, deliberately.** No threshold moved. `symbol_news`
+still carries exactly what the planner's NEWS gate has always read (a
+test pins it to `build_snapshot`), and the brief's historical cutoff
+reuses the existing candle-freshness window rather than inventing a
+number. A naming layer that quietly changes a decision is worse than
+the confusion it fixes.
+
+**Watch-item, feed diagnosis.** `feed-diag-v1` decides FEED_WIDE vs
+SYMBOL_ONLY from the cohort of tracked feeds. It refuses to infer
+retirement from silence, and `SYMBOL_ONLY` explicitly cannot separate a
+stopped feed from a broker session break — both look identical in
+stored candles. **Finding if:** a SYMBOL_ONLY ever turns out to have
+been a platform-wide stop (would mean the cohort or the 7-day peer
+window is wrong), or FEED_WIDE fires while peers are demonstrably
+current. The counts are on screen precisely so this can be checked
+rather than trusted.
+
+**Still open here:** the platform has no model of a broker's daily
+maintenance break — `market_status` knows weekends only. That is why
+the 21:00-ish metals gap can only be reported, not named. Adding one
+means asserting broker session hours the platform cannot verify, so it
+waits for measured evidence (a per-symbol histogram of when bars
+actually stop) rather than a hardcoded table.
+
 ### ADDING AN ASSET TOUCHES THREE PLACES (learned 2026-09-02)
 
 NVDA arrived with a full Trade Desk and an EMPTY Daily Market Brief.

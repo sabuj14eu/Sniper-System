@@ -67,6 +67,13 @@ ABSOLUTE RULES:
   given to you. Explain it; never change it, never argue with it.
 - If the facts contain no news, say the news feed is unavailable. Do not
   invent context.
+- NEWS HAS THREE DIMENSIONS and they are given to you by name in
+  `news_dimensions`, each with the question it answers. Whenever you
+  state a news level you MUST say which dimension it belongs to. Never
+  write "news risk is HIGH" on its own. They routinely differ — the
+  calendar can be quiet while a high-impact release already landed on
+  this symbol — and that is not a contradiction to reconcile, explain
+  away, or average into one word.
 - No advice, no order instructions, no risk or size suggestions.
 Write 3-5 short paragraphs of plain prose. No markdown, no headings, no
 bullet points, no numbers that are not in the facts."""
@@ -253,6 +260,23 @@ def _news_rows(db: Session, symbol: str) -> list[dict]:
     return out
 
 
+def _news_dimensions(db: Session, symbol: str) -> list[dict]:
+    """The three named news dimensions, or a fault note. Facts only —
+    the same read model the desk chip renders, so the Brief and the chip
+    can never again answer different questions in the same word."""
+    from app.services.news_lens import news_lens
+
+    lens = news_lens(db, symbol)
+    if lens.get("fault"):
+        return [{"dim": "UNAVAILABLE", "value": "UNKNOWN",
+                 "question": "could the news dimensions be measured?",
+                 "detail": lens["fault"]}]
+    return [{"dim": d["dim"], "value": d["value"], "scope": d["scope"],
+             "question": d["question"], "detail": d["detail"]}
+            for d in lens.get("dims", [])]
+
+
+
 # ------------------------------------------------------------- narration
 
 def allowed_numbers(facts: dict) -> set:
@@ -335,11 +359,22 @@ def deterministic_narrative(facts: dict) -> str:
     st = ", ".join(f"{s['tf']} {s['structure']}" for s in (f.get("structures") or []))
     atrs = ", ".join(f"{k} {v}" for k, v in (f.get("atr_map") or []))
     p.append(f"Structure by timeframe: {st or 'UNKNOWN'}. Validated bias "
-             f"{f.get('bias') or 'UNKNOWN'}. News risk {f.get('news_risk') or 'UNKNOWN'} "
-             f"— that label is {f.get('news_risk_scope', 'calendar-wide')}; the "
-             f"highest impact recorded for {sym} in this window is "
-             f"{f.get('symbol_news_max_impact', 'unknown')}."
+             f"{f.get('bias') or 'UNKNOWN'}."
              + (f" ATR: {atrs}." if atrs else " ATR unavailable."))
+
+    # v5.16 — news by dimension, each with its question. The old single
+    # sentence put a calendar-wide proximity label and a per-symbol
+    # impact class next to each other in one breath, which is how the
+    # desk came to read LOW while the brief read HIGH.
+    dims = f.get("news_dimensions") or []
+    if dims:
+        p.append("News, by dimension — these answer different questions and "
+                 "do not have to agree: "
+                 + "; ".join(f"{d['dim']} {d['value']} — scope "
+                             f"{d.get('scope', 'unstated')}, answering: "
+                             f"{d.get('question', '')}"
+                             for d in dims)
+                 + ".")
 
     above = [x for x in lv if x["distance_from_price"] is not None
              and x["distance_from_price"] > 0]
@@ -484,6 +519,17 @@ def build_brief(db: Session, symbol: str, kind: str = "DAILY",
             "high" if any(e["impact"] == "high" for e in news)
             else "medium" if any(e["impact"] == "medium" for e in news)
             else "low" if news else "none recorded"),
+        # v5.16 — the three dimensions by NAME, each carrying the
+        # question it answers. `news_risk` and `symbol_news_max_impact`
+        # above are unchanged (append-only), but they are two different
+        # measurements whose words collide: one is a proximity reading
+        # in HIGH/ELEVATED/LOW, the other an impact CLASS in
+        # high/medium/low that counts already-RELEASED events. Read
+        # side by side without their questions they look like the page
+        # contradicting itself. The narrator gets the questions too, so
+        # it can no longer write "news risk is HIGH" without saying
+        # high on WHICH dimension.
+        "news_dimensions": _news_dimensions(db, symbol),
         "data_state": data_state,
         "levels": _measure(ladder, price, atr_by_tf, symbol),
         "scenario_decided_by_engine": scen["current"],

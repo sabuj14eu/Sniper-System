@@ -737,6 +737,7 @@ def ny_state(db: Session, symbol: str, now: datetime | None = None) -> dict:
                 "created_at": now,
                 "valid_until": now + timedelta(minutes=VALID_MIN),
                 "as_of": now, "last_closed_bar_ts": None,
+                "last_closed_bar_close_ts": None,
                 "last_closed_bar_age_min": None,
                 "range_high": None, "range_low": None, "state": "FAULT",
                 "side": None, "level": None,
@@ -760,6 +761,14 @@ def _ny_state(db: Session, symbol: str, now: datetime | None = None) -> dict:
     base = {"symbol": symbol, "rule": NY_RULESET, "evidence": EVIDENCE,
             "created_at": now, "valid_until": now + timedelta(minutes=VALID_MIN),
             "as_of": now, "last_closed_bar_ts": last_ts,
+            # v5.16 — the bar's CLOSE, published beside its open. The
+            # panel read "latest closed 15m bar 20:30 UTC (61m since
+            # close)" at 21:46 and looked like broken arithmetic: 20:30
+            # is the bar's OPEN, it closed at 20:45, and 61m is measured
+            # from the close. Both numbers were right; only one of the
+            # two timestamps was ever shown. Show the span.
+            "last_closed_bar_close_ts": (last_ts + timedelta(minutes=15)
+                                         if last_ts else None),
             "last_closed_bar_age_min": (
                 int((now - (last_ts + timedelta(minutes=15))).total_seconds()
                     // 60) if last_ts else None),

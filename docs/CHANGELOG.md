@@ -1,5 +1,107 @@
 # Changelog
 
+## 5.16 — four labels answering questions nobody could see
+
+Shyam read a live SILVER Trade Desk at 21:46 UTC and found four things
+wrong with it. All four turned out to be the same species of fault: a
+screen printing a TRUE value under a label that answered a DIFFERENT
+question, with the question invisible. Nothing below was a wrong
+number. Every number was already right.
+
+He also asked whether this was SILVER's problem. **It was not.** All
+four live in code paths every asset renders, and a test now runs the
+new read models across several unrelated symbols to keep it that way.
+
+**1. "DATA STALE" named a symptom and stopped.** At 21:46 the newest
+closed 15m bar was 20:30, the market chip said OPEN, and the only
+diagnosis available was *"DATA STALE, judged on old bars"*. But STALE
+covers at least four different facts that call for opposite actions — a
+broker's nightly break is nothing, a dead reporter is an incident — and
+the panel could not tell them apart. It can now, because the evidence
+was already in the candle table: **is this symbol behind ALONE, or is
+the whole feed behind with it?** `feed-diag-v1` answers that from the
+cohort of every other tracked feed — `FEED_WIDE` (the platform stopped
+receiving, and here is which peers stopped in the same bar) versus
+`SYMBOL_ONLY` versus `MARKET_CLOSED` versus `NEVER_POSTED`. It **never
+concludes a symbol is retired, delisted or "not expected" from
+silence** — silence is the symptom under investigation, and a rule that
+read it as "nothing was due" would let a real outage suppress its own
+alarm. `SYMBOL_ONLY` is where the evidence runs out and it says so: a
+stopped feed and a broker session break look identical from candles, so
+the state names both and declares neither. `CANNOT_SEPARATE` is a real
+answer here, not a failure to try.
+
+**And the arithmetic that looked broken wasn't.** *"latest closed 15m
+bar 20:30 UTC (61m since close)"* at 21:46 — 20:30 is the bar's OPEN,
+it closed at 20:45, and 61m is measured from the close. Both numbers
+were always right; only one of the two timestamps was ever shown. The
+bar is now named by its span: `20:30–20:45 UTC (open–close; 61m since
+it CLOSED)`.
+
+**2. One UNKNOWN, two opposite causes.** *"15m EMA200 65.136 · flat ·
+UNKNOWN STALE"* declared the EMA200 unknown while printing it. Two
+different laws both end at that word: the insufficient-history law
+(under 200 closed bars, **no EMA200 is computed at all**) and the
+Freshness Law (a real EMA200 from 200+ bars whose **trend LABEL is
+withheld** because the bars are stale). The legend explained only the
+first, which is what made the second unreadable. `label_state` splits
+them — `NO_DATA` / `WITHHELD` / `TREND` — and the desk renders *"no
+EMA200"* against *"trend WITHHELD"*. `label` itself is unchanged:
+append-only, every existing consumer reads what it always did.
+
+**3. News was three questions wearing one word.** The chip row said
+`news LOW` while the Brief on the same screen said news risk was HIGH.
+**Both were true.** The platform has always measured three different
+things and called them all "news":
+
+| dimension | question | vocabulary |
+|---|---|---|
+| `calendar_risk` | how close is the next HIGH-impact event on ANY asset? | HIGH/ELEVATED/LOW/UNKNOWN |
+| `symbol_news` | does that event affect THIS symbol, and how close? | HIGH/ELEVATED/LOW/UNKNOWN |
+| `event_window` | strongest impact class recorded in ±24h for this symbol, **released events included** | HIGH/MEDIUM/LOW/NONE_RECORDED/UNKNOWN |
+
+A symbol can honestly read LOW on the second and HIGH on the third at
+the same instant — nothing high-impact is coming, and something
+high-impact already landed. That is not a contradiction; presenting the
+two without their questions was. `news-lens-v1` publishes all three by
+name with the question each answers, the desk prints them, and the
+Brief's narrator now receives them named and is forbidden from writing
+"news risk is HIGH" without saying high on WHICH dimension. **No
+threshold moved**: `symbol_news` carries the identical value the
+planner's NEWS gate has always gated on, and a test pins it to
+`build_snapshot`. A dead or empty calendar stays UNKNOWN on every
+dimension, never LOW.
+
+**4. A brief is a frozen snapshot and now says so.** One brief is
+written per asset per session block, so **by design a brief spends most
+of its life historical** — the 13:00 NEWYORK brief is still the newest
+one at 21:46. For those eight hours it wore an emerald `data LIVE`
+chip: a state true AT WRITING, rendered in the present tense, beside a
+price 1.5% behind the desk's own. Age is a fact about a brief, not a
+defect in it, so the header now carries it, `LIVE` becomes `LIVE AT
+WRITING`, and a `🕰 HISTORICAL BRIEF` band shows the brief's price and
+the desk's current price side by side — *"the difference is the market
+moving, not a disagreement between two engines."*
+
+**The threshold is not a new invented number.** A brief stops speaking
+for now at exactly the moment the platform's own candle-freshness
+window closes (`STALE_BARS × 15m`): past that, the desk would not call
+its own candles live either. Same law, one number, no second truth
+system. The age is computed **in the router**, because `generated_at`
+comes back naive from the database and an aware/naive subtraction in a
+template is a 500 — v5.14 shipped exactly that shape.
+
+**Both new template blocks are conditional, and both are RENDERED by
+tests, not grepped.** That is the v5.14 lesson: grepping the source
+proves the words were typed; only a render proves the branch executes.
+
+Nothing here approves, rejects or colours a signal. No engine reads
+`feed_diag`, and `news_lens` is a naming layer over measurements the
+platform already made.
+
+No migration. 671 tests.
+
+
 ## 5.15 — the blind window between the law and the board
 
 From Shyam's Radar: XRP STALE 1d, SILVER 2d, US100 5d, and the question

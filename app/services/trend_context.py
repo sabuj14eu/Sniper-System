@@ -25,6 +25,16 @@ timeframe the state is STALE: the numbers are still shown with their
 age, but the trend label collapses to UNKNOWN so no consumer can read
 a stale slope as a live one.
 
+ONE WORD, TWO CAUSES (v5.16). Both of the laws above end at the same
+word, and that word was doing two jobs. "15m EMA200 65.136 · flat ·
+UNKNOWN STALE" says the EMA200 is missing (the insufficient-history
+law) while printing the EMA200 (65.136), because here UNKNOWN meant the
+other thing — a real number whose LABEL is withheld. `label_state`
+splits them: NO_DATA (no EMA200 exists) versus WITHHELD (one exists and
+is deliberately not published) versus TREND. `label` itself is
+unchanged — append-only, every existing consumer reads what it always
+did.
+
 READ-ONLY, structurally: this module SELECTs and returns dicts. It
 writes nothing, imports no engine, and is imported only by routers.
 """
@@ -88,9 +98,22 @@ def ema200_context(db: Session, symbol: str, tf: str) -> dict:
     template can `.get()` without branching on shape."""
     base = {"tf": tf, "state": "UNKNOWN", "reason": "", "bars": 0,
             "ema200": None, "price": None, "dist_pct": None,
-            "slope": "unknown", "label": "UNKNOWN", "age_s": None}
+            "slope": "unknown", "label": "UNKNOWN",
+            # v5.16 — WHY the label is UNKNOWN, as a fact rather than a
+            # word the reader has to disambiguate. `label` keeps its
+            # existing values (append-only: context_counts and every
+            # other consumer read it unchanged); `label_state` says
+            # which of the three causes produced it:
+            #   TREND     — a real trend label (UP/DOWN/MIXED)
+            #   NO_DATA   — no EMA200 exists (under 200 closed bars)
+            #   WITHHELD  — an EMA200 exists but the bars are stale, so
+            #               the label is deliberately not published
+            # Shyam read "flat · UNKNOWN STALE" beside a printed EMA200
+            # of 65.136 and could not tell which. Two facts, two fields.
+            "label_state": "NO_DATA", "label_reason": "", "age_s": None}
     if tf not in _TF_MINUTES:
-        return {**base, "reason": f"no context timeframe named {tf!r}"}
+        return {**base, "label_reason": f"no context timeframe named {tf!r}",
+                "reason": f"no context timeframe named {tf!r}"}
 
     rows = (db.query(Candle)
             .filter(Candle.symbol == symbol, Candle.tf == tf)
@@ -99,7 +122,9 @@ def ema200_context(db: Session, symbol: str, tf: str) -> dict:
     n = len(rows)
     base["bars"] = n
     if n < EMA_PERIOD:
-        return {**base,
+        return {**base, "label_state": "NO_DATA",
+                "label_reason": f"no EMA200 exists yet — {n} of "
+                                f"{EMA_PERIOD} closed bars stored",
                 "reason": f"insufficient history ({n}/{EMA_PERIOD} bars)"}
 
     closes = [float(r.close) for r in rows]
@@ -120,7 +145,13 @@ def ema200_context(db: Session, symbol: str, tf: str) -> dict:
         # slope must never be consumed as a live trend.
         return {**base, "state": "STALE", "bars": n, "ema200": ema_now,
                 "price": price, "dist_pct": dist_pct, "slope": slope,
-                "label": "UNKNOWN", "age_s": age_s,
+                "label": "UNKNOWN", "label_state": "WITHHELD",
+                "label_reason": f"the EMA200 and slope below are real and "
+                                f"were computed from {n} closed bars — the "
+                                f"TREND LABEL is withheld because those "
+                                f"bars are stale, not because they are "
+                                f"missing",
+                "age_s": age_s,
                 "reason": f"newest closed bar is {age_s // 3600}h old on "
                           f"the market clock — this described the market "
                           f"then, not now"}
@@ -135,7 +166,12 @@ def ema200_context(db: Session, symbol: str, tf: str) -> dict:
         label = "MIXED"
     return {**base, "state": "OK", "bars": n, "ema200": ema_now,
             "price": price, "dist_pct": dist_pct, "slope": slope,
-            "label": label, "age_s": age_s}
+            "label": label,
+            "label_state": "TREND" if label != "UNKNOWN" else "WITHHELD",
+            "label_reason": ("" if label != "UNKNOWN" else
+                             "slope could not be measured over "
+                             f"{SLOPE_LOOKBACK} bars"),
+            "age_s": age_s}
 
 
 def mtf_context(db: Session, symbol: str) -> dict:

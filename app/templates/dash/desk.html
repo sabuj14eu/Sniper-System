@@ -71,11 +71,45 @@
      and now the card PROVES it — when this evaluation ran and which
      closed 15m bar it saw. A reader can tell current from stale at a
      glance instead of trusting the panel's word. #}
+  {# v5.16 — the bar is named by its SPAN. "latest closed 15m bar 20:30
+     (61m since close)" read as broken arithmetic; 20:30 is the OPEN,
+     20:45 the close, and the age is measured from the close. Both
+     numbers were always right and only one was ever shown. #}
   <div class="text-[10px] text-slate-600 mb-2 font-mono">
     🟢 CURRENT SESSION STATE · as of {{ ny.as_of.strftime('%H:%M:%S') if ny.get('as_of') else '?' }} UTC ·
-    {% if ny.get('last_closed_bar_ts') %}latest closed 15m bar {{ ny.last_closed_bar_ts.strftime('%H:%M') }} UTC
-      ({{ ny.last_closed_bar_age_min }}m since close{% if ny.last_closed_bar_age_min is not none and ny.last_closed_bar_age_min > 30 %} — <span class="text-amber-400 font-semibold">DATA STALE, judged on old bars</span>{% endif %})
+    {% if ny.get('last_closed_bar_ts') %}latest closed 15m bar
+      {{ ny.last_closed_bar_ts.strftime('%H:%M') }}–{{ ny.last_closed_bar_close_ts.strftime('%H:%M') if ny.get('last_closed_bar_close_ts') else '?' }} UTC
+      (open–close; {{ ny.last_closed_bar_age_min }}m since it CLOSED{% if ny.last_closed_bar_age_min is not none and ny.last_closed_bar_age_min > 30 %} — <span class="text-amber-400 font-semibold">judged on old bars</span>{% endif %})
     {% else %}<span class="text-amber-400">no closed 15m bars stored</span>{% endif %}</div>
+
+  {# v5.16 — WHY the newest bar is old. "DATA STALE" named the symptom
+     and stopped; a broker's nightly break and a dead reporter wore the
+     same two words and call for opposite actions. The cohort of every
+     other tracked 15m feed decides it, and CANNOT SEPARATE is a real
+     answer here, not a failure to try. #}
+  {% if feed and feed.state not in ('LIVE', 'MARKET_CLOSED') %}
+  {# Literal class strings, not interpolated fragments — the rest of this
+     file picks whole classes out of a dict for the same reason. #}
+  {% set fbox = {'FEED_WIDE':'bg-rose-500/10 border-rose-600/40',
+                 'FAULT':'bg-rose-500/10 border-rose-600/40',
+                 'SYMBOL_ONLY':'bg-amber-500/10 border-amber-600/40',
+                 'NEVER_POSTED':'bg-amber-500/10 border-amber-600/40'}.get(feed.state, 'bg-slate-800/40 border-slate-700') %}
+  {% set ftext = {'FEED_WIDE':'text-rose-300', 'FAULT':'text-rose-300',
+                  'SYMBOL_ONLY':'text-amber-300',
+                  'NEVER_POSTED':'text-amber-300'}.get(feed.state, 'text-slate-300') %}
+  <div class="text-[11px] {{ fbox }} border rounded px-2 py-1 mb-2">
+    <b class="{{ ftext }}">🔌 FEED {{ feed.state }}</b>
+    <span class="text-slate-400">— {{ feed.detail }}.</span>
+    {% if feed.note %}<div class="text-slate-500 mt-0.5">{{ feed.note }}</div>{% endif %}
+    <div class="text-[10px] text-slate-600 mt-0.5 font-mono">{{ feed.rule }} ·
+      {{ feed.peers_current }}/{{ feed.peers_total }} peer feeds current ·
+      behind after {{ feed.behind_after_min }}m
+      {% if feed.cohort_example %}· stopped with: {{ feed.cohort_example | join(', ') }}{% endif %}</div>
+  </div>
+  {% elif feed and feed.state == 'MARKET_CLOSED' %}
+  <div class="text-[11px] text-slate-500 mb-2">🔌 <b class="text-slate-400">FEED MARKET_CLOSED</b> —
+    {{ feed.detail }}. {{ feed.note }}</div>
+  {% endif %}
 
   <div class="flex flex-wrap gap-x-6 gap-y-2">
     <div>
@@ -188,17 +222,26 @@
   {% else %}
   <div class="flex flex-wrap gap-x-6 gap-y-1 text-[11px] font-mono">
     {% for t in trend.get('tfs', []) %}
+    {# v5.16 — the VALUE and the LABEL are two facts, so they get two
+       fields. "15m EMA200 65.136 · flat · UNKNOWN STALE" said the
+       EMA200 was missing while printing it: one word (UNKNOWN) was
+       carrying both "no number exists" and "a number exists but its
+       trend label is withheld". label_state names which. #}
     <div class="text-slate-400">
       <span class="text-slate-500 uppercase">{{ t.get('tf') }}</span>
-      {% if t.get('ema200') is none %}
-      <span class="text-slate-500">UNKNOWN — {{ t.get('reason') }}</span>
+      {% if t.get('label_state') == 'NO_DATA' %}
+      <span class="text-slate-500">no EMA200 — {{ t.get('reason') }}</span>
       {% else %}
       EMA200 <span class="text-slate-300">{{ t.get('ema200') | px(symbol) }}</span>
       · price <span class="text-slate-300">{{ '%+.2f' % t.get('dist_pct') }}%</span>
-      · {{ t.get('slope') }}
-      · <span class="text-slate-500">{{ t.get('label') }}</span>
+      · slope {{ t.get('slope') }}
+      · trend
+      {% if t.get('label_state') == 'TREND' %}<span class="text-slate-300">{{ t.get('label') }}</span>
+      {% else %}<span class="text-amber-400/80">WITHHELD</span>{% endif %}
       {% if t.get('state') == 'STALE' %}
-      <span class="text-amber-400/80">STALE — {{ t.get('reason') }}</span>
+      <div class="text-[10px] text-amber-400/70 pl-2">↳ STALE — {{ t.get('reason') }}</div>
+      {% elif t.get('label_state') == 'WITHHELD' and t.get('label_reason') %}
+      <div class="text-[10px] text-amber-400/70 pl-2">↳ {{ t.get('label_reason') }}</div>
       {% endif %}
       {% endif %}
     </div>
@@ -206,8 +249,14 @@
   </div>
   {% endif %}
   <div class="text-[10px] text-slate-600 mt-1">These numbers describe the market; they never approve, reject or
-    colour a signal. UNKNOWN means fewer than 200 closed bars on that timeframe — an EMA200 computed from less
-    is a different number wearing the same label. The reporter backfill fills young feeds (DXY, US10Y, new pairs).</div>
+    colour a signal. Two different absences, never one word:
+    <b class="text-slate-500">no EMA200</b> means fewer than 200 closed bars on that timeframe — an EMA200
+    computed from less is a different number wearing the same label, so none is computed at all (the reporter
+    backfill fills young feeds: DXY, US10Y, new pairs).
+    <b class="text-amber-400/80">trend WITHHELD</b> is the opposite case — the EMA200 and slope beside it are
+    real and were computed from 200+ closed bars, and only the trend LABEL is held back, because those bars are
+    stale on the market clock. A stale slope must never be read as a live trend, but the number it came from is
+    not missing and is shown with its age.</div>
 </div>
 
 {# ══ 🗺️ ROW 2 — WEEKLY / MONTHLY OUTLOOK + SCENARIO MAP (v4.39).
@@ -425,7 +474,18 @@
   <span class="text-slate-400">ATR(15m) <span class="font-mono">{{ v.atr | round(5) if v.atr else '—' }}</span>
     <span class="text-[10px] text-slate-600">— each lane below uses ITS OWN timeframe's ATR</span></span>
   <span class="text-slate-400">candles <b class="{{ 'text-emerald-400' if v.freshness.candles == 'LIVE' else 'text-amber-400' }}">{{ v.freshness.candles }}</b></span>
+  {# v5.16 — "news LOW" here beside "news risk HIGH" in the Brief was
+     two answers to two DIFFERENT questions, with neither question on
+     the screen. Three dimensions, each named, each carrying what it
+     was asked. Different words across them is the normal case. #}
+  {% if news_lens and news_lens.dims %}
+  <span class="text-slate-400">news
+    {% for d in news_lens.dims %}<span title="{{ d.question }} ({{ d.scope }})">{{ d.label }}
+      <b class="{{ 'text-amber-400' if d.alarming else 'text-slate-200' }}">{{ d.value }}</b></span>{{ ' · ' if not loop.last }}{% endfor %}
+    <span class="text-[10px] text-slate-600">— three questions, not three opinions</span></span>
+  {% else %}
   <span class="text-slate-400">news <b>{{ v.news }}</b></span>
+  {% endif %}
   {# v4.8: spread at decision time, from the bot box's live MT5 tick. An
      old sample is UNKNOWN, never shown as a tight spread. #}
   <span class="text-slate-400">spread
@@ -444,6 +504,33 @@
   <span class="text-[10px] text-slate-500 font-mono">Snapshot: {{ v.fingerprint[:8] }} ·
     As of: {{ v.snapshot.get('meta', {}).get('ts', '—') }} UTC</span>
 </div>
+
+{# v5.16 — the news dimensions, spelled out. A tooltip is not a label on
+   a screen someone reads aloud, and the whole fault here was that the
+   question was invisible. #}
+{% if news_lens and news_lens.dims %}
+<div class="bg-slate-900/60 border border-slate-800 rounded-xl px-4 py-2 mb-4">
+  <div class="text-[10px] uppercase tracking-wider text-slate-500 mb-1">📰 news — three dimensions
+    <span class="font-mono normal-case tracking-normal">{{ news_lens.rule }}</span>
+    {% if news_lens.disagree %}<span class="text-slate-600 normal-case tracking-normal">·
+      these do not have to agree, and today they do not — see the questions</span>{% endif %}</div>
+  {% if news_lens.fault %}
+  <div class="text-[11px] text-rose-400">FAULT — {{ news_lens.fault }}</div>
+  {% else %}
+  {% for d in news_lens.dims %}
+  <div class="text-[11px] mb-0.5">
+    <span class="font-mono {{ 'text-amber-400' if d.alarming else 'text-emerald-400' }}">{{ '%-14s' % d.value }}</span>
+    <b class="text-slate-300">{{ d.label }}</b>
+    <span class="text-slate-500">· {{ d.question }}</span>
+    <div class="text-[10px] text-slate-600 pl-2">↳ scope: {{ d.scope }} · {{ d.detail }}{% if d.note %} · {{ d.note }}{% endif %}</div>
+  </div>
+  {% endfor %}
+  <div class="text-[10px] text-slate-600 mt-1">A missing or dead calendar is UNKNOWN on every dimension, never
+    LOW — no rows proves nothing about the world. Only <b>symbol news</b> is a gate input; the other two are
+    context and have never blocked or approved anything.</div>
+  {% endif %}
+</div>
+{% endif %}
 
 {# ══ ⚠️ REFERENCE DRIFT (v4.57) — data-refresh safeguard, NOT a gate.
    Compares the snapshot's reference close with the newest stored bar
@@ -669,16 +756,44 @@
   <p class="text-sm text-slate-500">No brief generated for {{ v.symbol }} yet — one is written automatically
     per session block (daily at ASIA, then a LONDON and a NEW YORK update), or press refresh.</p>
   {% else %}
+  {# ══ v5.16 — A BRIEF IS A FROZEN SNAPSHOT, AND SAYS SO ══════════════
+     One brief is written per asset per session block, so by design a
+     brief spends most of its life historical: a NEWYORK brief written
+     at 13:00 is still the newest one at 21:46. It carried an emerald
+     "data LIVE" chip that whole time — a state true at WRITING,
+     rendered in the present tense — beside a price eight hours and 1.5%
+     behind the desk's own. Nothing here is recomputed; the labels now
+     say WHEN. This is the Freshness Law applied to a document rather
+     than a feed: age is a fact about the brief, not a defect in it. #}
+  {% set b_age = brief_age.get('age_min') or 0 %}
+  {% set b_hist = brief_age.get('historical') %}
   <div class="text-[11px] text-slate-500 mb-2">
-    {{ brief.kind }} · generated {{ brief.generated_at.strftime('%d %b %H:%M') }} UTC
+    {{ brief.kind }} · written {{ brief.generated_at.strftime('%d %b %H:%M') }} UTC
     {% set loc = brief.generated_at | in_tz(user.timezone if user else None) %}{% if loc %}/ {{ loc }} local{% endif %}
-    · data <b class="{{ 'text-emerald-400' if brief.data_state == 'LIVE' else 'text-amber-400' }}">{{ brief.data_state }}</b>
+    · <b class="{{ 'text-amber-400' if b_hist else 'text-slate-300' }}">{{ b_age // 60 }}h {{ '%02d' % (b_age % 60) }}m ago</b>
+    · data <b class="{{ 'text-emerald-400' if brief.data_state == 'LIVE' and not b_hist else 'text-amber-400' }}">{{ brief.data_state }}{% if b_hist %} AT WRITING{% endif %}</b>
     · snapshot <span class="font-mono">{{ brief.snapshot_fingerprint[:8] }}</span>
     · narrative <b>{{ brief.narrative_source }}</b>{% if brief.prompt_version %} ({{ brief.prompt_version }}){% endif %}
   </div>
+  {% if b_hist %}
+  <div class="text-xs bg-slate-800/60 border border-slate-600 rounded px-2 py-1 mb-2">
+    <b class="text-slate-300">🕰 HISTORICAL BRIEF — {{ b_age // 60 }}h {{ '%02d' % (b_age % 60) }}m old</b>
+    <span class="text-slate-400">— written in the {{ brief.session or brief.kind }} block and frozen since.
+      Every number below described the market at {{ brief.generated_at.strftime('%H:%M') }} UTC, including its
+      news reading and its "data {{ brief.data_state }}" state. It is not a reading of the market now.</span>
+    <div class="text-[11px] text-slate-500 mt-1">
+      brief price <span class="font-mono text-slate-300">{{ brief.price | px(v.symbol) if brief.price else '—' }}</span>
+      at {{ brief.generated_at.strftime('%H:%M') }} UTC
+      {% if brief.price and v.last_close %}· desk price now
+        <span class="font-mono text-white">{{ v.last_close | px(v.symbol) }}</span>
+        ({{ '%+.2f' % ((v.last_close - brief.price) / brief.price * 100) }}% since){% endif %}
+      — the difference is the market moving, not a disagreement between two engines.
+      A newer brief is written at the next session block, or press refresh.</div>
+  </div>
+  {% endif %}
   {% if brief.data_state != 'LIVE' %}
   <div class="text-xs text-amber-300 bg-amber-500/10 border border-amber-600/40 rounded px-2 py-1 mb-2">
-    ⚠ DATA STALE — BRIEF LIMITED. Old information is never silently substituted.</div>
+    ⚠ DATA STALE {{ 'AT WRITING' if b_hist else '' }} — BRIEF LIMITED. Old information is never silently substituted.</div>
   {% endif %}
 
   {% if brief.changed %}
