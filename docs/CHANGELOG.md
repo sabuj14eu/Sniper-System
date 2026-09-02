@@ -1,5 +1,56 @@
 # Changelog
 
+## 5.12 — the box measured my "cheap" read model at 2,180 ms
+
+The v5.11 timing run on production data, and it caught the one thing the
+refactor got wrong.
+
+```
+    127.9 ms  desk_view
+   2179.8 ms  desk_summary (the one evidence read)
+   2307.7 ms  DESK TOTAL
+```
+
+**`desk_summary` was the compact line I called "one cheap read model"
+and shipped uncached.** It calls `fill_rate_by_distance` — the same
+aggregation that costs 2,457 ms in the Lab. Thirteen aggregations came
+off the live path and one stayed, so /desk still paid 2.3 seconds and
+91% of the win was an accounting artefact of where the work was
+counted. **Cheap was an assumption; the measurement refuted it.**
+
+Now cached for 10 minutes — a pooled figure over thousands of historical
+rows does not change between two page loads a minute apart — and the
+**sweeper warms it every cycle**, so the reader who opens the desk first
+after a restart is not the one who pays the cold miss. That was exactly
+the reader the split was meant to protect. Expect /desk ≈ **130 ms**.
+
+## NVDA had a full desk and an empty brief
+
+Reported live. Not broken code: **`CORE_UNIVERSE` is a hardcoded
+eight-symbol list** and `brief.maybe_refresh` iterates only it, so a
+symbol absent there gets no brief however many candles it has. NVDA
+joins it.
+
+**Stated because it is not free:** each symbol in that list is one AI
+brief per session block, so this grew by ONE named asset rather than
+being pointed at every tracked symbol — a 2.4× brief spend is a budget
+decision, not a refactor.
+
+**And the general lesson is now written down** (OPEN_ITEMS): adding an
+asset touches THREE places — the alias map, this universe, and the
+reporter's symbol list. Everything else follows the candles on its own,
+because `/desk`, `/chart`, `/brain-view` and the lane collector all read
+`tracked_symbols`. `/radar` is the one exception; it waits on a brain
+bias push.
+
+**Bot learning is untouched by all of this.** The collector still writes
+lane observations every sweep from `tracked_symbols`; the evidence
+tables, floors and denominators are the same rows. Only the page that
+displays them moved.
+
+No migration. 649 tests.
+
+
 ## 5.11 — the Trade Desk stopped being a research laboratory
 
 `/desk` had become half cockpit, half database report. It ran **thirteen

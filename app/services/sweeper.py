@@ -192,6 +192,16 @@ def run_sweep(db: Session) -> dict:
             result["lane_scored"] = n
     except Exception:
         log.exception("phase-1 collector failed")
+    # v5.12 — warm the desk's evidence line. It is cached for 10 minutes
+    # but a cold miss costs 2.2 s, and the person paying it would be
+    # whoever opened the Trade Desk first after a restart — exactly the
+    # reader the split was meant to protect.
+    try:
+        from app.services.evidence_lab import desk_summary
+
+        desk_summary(db)
+    except Exception:
+        log.exception("desk evidence warm failed")
     # v5.00 — the engineering watchers (observability Part 1 §2). Every
     # sweep is a minute; the checks are cheap read models and their own
     # board records when each last ran, so a stalled watcher is visible

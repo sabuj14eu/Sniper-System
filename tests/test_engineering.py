@@ -869,3 +869,43 @@ def test_the_summary_labels_a_thin_sample_as_thin(client):
             assert "luck, not a measurement" in s["note"]
     finally:
         db.close()
+
+
+def test_the_desk_evidence_line_is_cached_and_warmed(client):
+    """v5.12, from the box's own timing. v5.11 called desk_summary "the
+    one cheap read model" and shipped it uncached; it measured 2,180 ms
+    on production data because it calls the same aggregation that costs
+    2,457 ms in the Lab. Thirteen came off the live path and one stayed.
+
+    Cheap was an assumption. The measurement refuted it, so this pins
+    both halves of the fix: the summary is cached, and the sweeper warms
+    it so no reader pays the cold miss."""
+    import inspect
+
+    from app.services import evidence_lab, sweeper
+
+    src = inspect.getsource(evidence_lab)
+    assert "@ttl_cache(" in src, "desk_summary must not run per request"
+    # the sweeper warms it, so the first reader after a restart is not
+    # the one who pays 2.2s
+    assert "desk_summary" in inspect.getsource(sweeper.run_sweep)
+
+
+def test_nvda_is_in_the_universe_the_brief_writer_iterates(client):
+    """v5.12, reported live: NVDA had a full desk and an empty brief.
+    Not broken code — a hardcoded list that did not grow when the asset
+    did. CORE_UNIVERSE is what brief.maybe_refresh walks, so a symbol
+    absent there gets no brief however many candles it has."""
+    import inspect
+
+    from app.routers.scanner_page import CORE_UNIVERSE
+    from app.services import brief
+
+    assert "NVDA" in CORE_UNIVERSE
+    # the writer really does iterate this list — pinned, so the coupling
+    # cannot be quietly broken and rediscovered on a live page
+    assert "CORE_UNIVERSE" in inspect.getsource(brief.maybe_refresh)
+    # and the old eight are untouched
+    for old in ("GOLD", "SILVER", "US100", "US30", "EURUSD", "USDJPY",
+                "BTC", "ETH"):
+        assert old in CORE_UNIVERSE, old

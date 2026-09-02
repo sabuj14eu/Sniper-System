@@ -84,6 +84,31 @@ or deleting destroys stored history, so it stays a human decision made
 once and logged. No deadline; the current state costs nothing and hides
 nothing.
 
+### ADDING AN ASSET TOUCHES THREE PLACES (learned 2026-09-02)
+
+NVDA arrived with a full Trade Desk and an EMPTY Daily Market Brief.
+Nothing was broken — a hardcoded list simply did not grow when the asset
+did. Written down so the next asset costs one checklist instead of one
+live discovery:
+
+1. **`SYMBOL_ALIASES`** (`app/routers/webhooks.py`) — the broker name
+   must fold onto the canonical one BEFORE the feed turns on, or the
+   instrument grows two lineages that may never be merged (v5.03).
+2. **`CORE_UNIVERSE`** (`app/routers/scanner_page.py`) — what the Daily
+   Market Brief writer iterates (`brief.maybe_refresh`) and what
+   `ai_analyst` builds plans and session views for. Absent here means no
+   brief, no matter how many candles exist. **Costs AI budget: one brief
+   per symbol per session block**, which is why it grows one named asset
+   at a time rather than pointing at every tracked symbol.
+3. **The reporter's symbol list** (bot side, Windows runtime config) —
+   without it there are no candles at all.
+
+Everything else follows the candles on its own: `/desk`, `/chart`,
+`/brain-view` and the paper-lane collector all read `tracked_symbols`,
+which is `SELECT DISTINCT symbol FROM candles`. `/radar` is the
+exception — it lists symbols from `MarketBias`, so it waits on a brain
+push.
+
 ### NVDA PHASE 0 — BASELINE, WRITTEN DOWN (2026-09-02 ~17:00 UTC)
 
 Three independent shadow populations are collecting on NVDA and NOTHING

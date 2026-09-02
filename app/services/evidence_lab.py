@@ -25,6 +25,8 @@ import time
 
 from sqlalchemy.orm import Session
 
+from app.services.read_cache import ttl_cache
+
 log = logging.getLogger("brotherbot.evidence_lab")
 
 
@@ -40,8 +42,21 @@ def _section(name: str, fn, *a, **kw):
     return out, int((time.perf_counter() - t) * 1000)
 
 
+@ttl_cache(600)
 def desk_summary(db: Session) -> dict:
     """The COMPACT line the Trade Desk keeps: state, n, expectancy.
+
+    CACHED FOR 10 MINUTES, and measured before it was: v5.11 called this
+    "the one cheap read model" and shipped it uncached. On the box it
+    took **2,180 ms** — it calls fill_rate_by_distance, which is the same
+    aggregation that costs 2,457 ms in the Lab. Thirteen aggregations
+    came off the live path and one stayed, so /desk still paid 2.3 s.
+    "Cheap" was an assumption, and the measurement refuted it.
+
+    A pooled evidence figure over thousands of historical rows does not
+    change between two page loads a minute apart, so recomputing it per
+    request buys nothing. The sweeper warms this cache every cycle, so a
+    reader should never pay for the cold miss either.
 
     Deliberately built from the funnel alone — one read model, not
     thirteen — because the desk needs to know THAT evidence exists and

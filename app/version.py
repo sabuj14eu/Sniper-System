@@ -10,4 +10,4 @@ CODE's identity, not git's: the container has no .git, so a SHA cannot
 be read at runtime, and a version that lies is worse than none.
 """
 
-VERSION = "5.11"
+VERSION = "5.12"

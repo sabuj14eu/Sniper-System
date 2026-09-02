@@ -22,7 +22,18 @@ from app.templating import templates
 
 router = APIRouter(tags=["scanner"])
 
-CORE_UNIVERSE = ["GOLD", "SILVER", "US100", "US30", "EURUSD", "USDJPY", "BTC", "ETH"]
+# v5.12 — NVDA joins. This list is what the Daily Market Brief writer
+# iterates (services/brief.maybe_refresh), so a symbol absent here gets
+# NO brief no matter how many candles it has — which is why NVDA showed
+# a full desk and an empty brief. A hardcoded universe is a SECOND place
+# that must be told about a new asset, after SYMBOL_ALIASES; both are
+# now named in OPEN_ITEMS so the third one is not discovered live.
+# COST, stated because it is not free: each symbol here is one AI brief
+# per session block. Nine symbols instead of eight is roughly +12% brief
+# spend, which is why this grew by ONE named asset rather than being
+# pointed at every tracked symbol.
+CORE_UNIVERSE = ["GOLD", "SILVER", "US100", "US30", "EURUSD", "USDJPY",
+                 "BTC", "ETH", "NVDA"]
 
 
 def _universe(db: Session) -> list[str]:
