@@ -1,30 +1,28 @@
 # OPEN ITEMS — written down so they don't stay "later" forever
 
-## ⚡ START HERE (new session, 2026-09-01 22:30 UTC)
+## ⚡ START HERE (new session, 2026-09-02 23:30 UTC)
 
-Read CLAUDE.md first, then this file. Current state in six lines:
+Read CLAUDE.md, then **docs/HANDOFF_PLATFORM_SESSION.md** (the state,
+the habits, and the paste-ready opening prompt for a new window), then
+this file. Current state in six lines:
 
-- **Platform v5.01 in the repo**, 621 tests passing, branch
-  `claude/brother-bot-trading-platform-58o7gr`, commit `b3e74fc`.
-  **v5.00 is DEPLOYED and live** (`/admin/engineering` renders on the
-  box); v5.01 pushed and awaiting a pull.
-- **The observability milestone shipped**: `/admin/engineering` (seven
-  deterministic watchers, incident lifecycle, approve/reject with NO
-  deploy path) and `/brain-view` (display only, one page per symbol).
-  PLAT-MIRROR-1 closed. See CHANGELOG 5.00 and 5.01.
-- **The v5.00 deploy taught one lesson worth keeping: code ahead of its
-  migration is DOWN, not degraded.** The ALTERs were run after the
-  container restarted; SQLAlchemy selects every mapped column, so every
-  page touching Signal or VPSStatus 500'd until the columns existed.
-  Migration BEFORE restart, always.
-- **The board's first unattended run opened three incidents**, and one
-  of them was the board's own bug (never-reported counted as late —
-  fixed in v5.01). Two were real and are relayed below.
-- **Still owed by the platform:** PLAT-HOLDOUT-1 (Model Lab holdout
-  re-arms on every retrain — a Quant Lab Law breach), and the startup
-  schema guard proposed after the v5.00 deploy.
-- **Nothing about the trading logic changed and nothing may.** The
-  Location-Gate freeze stands; see EVIDENCE AUTHORITY in CLAUDE.md.
+- **Platform v5.17 DEPLOYED and live**, 686 tests passing, branch
+  `claude/brother-bot-trading-platform-58o7gr`, commit `09743fb`.
+  No migration pending.
+- **Three days of screen-honesty fixes shipped** (v5.14–v5.17): every
+  one was a true value under a label answering a different question.
+  CHANGELOG 5.16 and 5.17 are the working description of how this
+  system fails.
+- **Seen and NOT acted on:** brain Telegram `FAIL-SOFT used (2/2 today)`
+  — the brain's own bounded policy, budget now spent for the UTC day,
+  cause is council API errors. Bot session's; the platform cannot see
+  fail-soft from the mirror payload (details in the handoff, §3).
+- **Still owed by the platform:** PLAT-HOLDOUT-1, the startup schema
+  guard, and a legend audit (render every documented desk state once).
+- **The bias-gap root cause is bot-side (c378012)**, with its falsifier
+  recorded below; the platform deliberately changed nothing.
+- **Nothing about the trading logic changed and nothing may.** Every
+  v5.16/5.17 rename kept its threshold; see EVIDENCE AUTHORITY.
 
 ### WATCH-ITEMS (opened 2026-09-02, observation only — no building)
 

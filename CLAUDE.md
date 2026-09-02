@@ -136,6 +136,16 @@ scalp/session/swing-v1, _resolve) never change in place — new behavior is
 a NEW versioned engine. No LLM in the decision path, ever. Read the plan
 before modifying the desk, lanes, lab, or any outcome recorder.
 
+## SESSION HANDOFF (read this second, before OPEN_ITEMS)
+**docs/HANDOFF_PLATFORM_SESSION.md** is the living handoff for the
+platform session: what this side owns and does not, how Shyam works
+and therefore how commands are written, the state at handoff, and the
+working laws learned between v5.00 and v5.17 that this file does not
+carry (never infer from silence; one word carrying two facts is the
+fault to hunt; a threshold is never moved as a side effect; render the
+branch, do not grep for the words). It ends with the paste-ready
+opening prompt for a new window. Update it at every handoff.
+
 ## OPEN ITEMS (read before declaring anything finished)
 **docs/OPEN_ITEMS.md** carries the deferred work of BOTH sides — the
 platform's un-rotated v7 webhook secret (deferred by explicit user
