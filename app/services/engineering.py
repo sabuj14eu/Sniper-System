@@ -129,7 +129,7 @@ def check_bias_coverage(db: Session) -> tuple[str, str, list]:
     from app.services.market_time import aware
     from app.services.scanner import bias_freshness
 
-    silent, never, unreachable, invalid = [], [], [], 0
+    silent, never, unreachable, invalid, quiet = [], [], [], 0, []
     for row in db.query(MarketBias).all():
         valid, stale_h = bias_freshness(row, row.symbol)
         if valid is not None:
@@ -154,11 +154,24 @@ def check_bias_coverage(db: Session) -> tuple[str, str, list]:
             never.append(row.symbol)
         elif stale_h and stale_h > BIAS_DEAD_D * 24:
             silent.append(f"{row.symbol} {stale_h/24:.0f}d")
+        elif stale_h and stale_h > BIAS_STALE_H:
+            # v5.15 — THE BLIND WINDOW. The Freshness Law invalidates a
+            # bias at 24h and the Radar shows it STALE from that moment,
+            # but this check only opened an incident past 5 days. Between
+            # the two the desk said INVALID while the board said GREEN —
+            # two pages disagreeing about whether the same silence
+            # matters. These are now NAMED (not alarmed: a symbol quiet
+            # for a day is a fact to see, not a fault to raise), so what
+            # the reader sees on the Radar is also on the board.
+            quiet.append(f"{row.symbol} {stale_h/24:.1f}d")
     # The never-posted list rides on EVERY verdict, not just the quiet
     # one: it is the same fact whether or not some other symbol has also
     # gone silent, and a fact that only appears on the GREEN branch is a
     # fact nobody sees on the day it matters.
     tail = (f" · never posted: {', '.join(sorted(never)[:8])}" if never else "")
+    if quiet:
+        tail += (f" · INVALID past the {BIAS_STALE_H}h Freshness Law window "
+                 f"(shown STALE on the Radar): {', '.join(sorted(quiet)[:8])}")
     if unreachable:
         tail += (f" · UNREACHABLE alias rows (frozen, cannot ever update): "
                  f"{', '.join(sorted(unreachable)[:8])}")
@@ -463,7 +476,25 @@ def _open_or_update(db: Session, check: str, status: str, spec: dict) -> Inciden
         db.add(row)
     row.severity = _sev(status)
     row.title = spec.get("title", check)[:255]
+    # v5.15 — A RECURRENCE IS NOT A NEW FAULT, and it is not the same one
+    # either. The table already knows: every recovery resolves an
+    # incident and the next fault opens a fresh one, so prior RESOLVED
+    # rows for this (check, service) are a count nobody was reading. A
+    # feed that goes quiet, recovers, and goes quiet again has a
+    # different cause than a feed that stopped once — and the reader
+    # cannot see that from a single open incident.
+    prior = (db.query(Incident)
+             .filter(Incident.check_name == check,
+                     Incident.service == spec.get("service", ""),
+                     Incident.status == "RESOLVED",
+                     Incident.id != row.id).count())
+    ordinal = prior + 1
     row.evidence = spec.get("evidence", "")
+    if prior:
+        row.evidence += (f" · OCCURRENCE #{ordinal} — this condition has "
+                         f"recovered and returned {prior} time(s) before. A "
+                         f"recurring gap has a different cause than a one-off; "
+                         f"fixing the symptom {prior} time(s) has not held.")
     row.updated_at = now
     return row
 

@@ -1009,3 +1009,69 @@ def test_the_chart_and_desk_render_for_a_SINGLE_STOCK(client, user_client):
             db.commit()
         finally:
             db.close()
+
+
+def test_the_blind_window_between_the_law_and_the_board(client):
+    """v5.15, from Shyam's Radar: XRP stale 1d and SILVER stale 2d showed
+    INVALID on the desk while the board said GREEN.
+
+    The Freshness Law invalidates a bias at 24h; this check only opened
+    an incident past 5 days. Between the two, two pages disagreed about
+    whether the same silence mattered. Symbols in that window are now
+    NAMED — not alarmed, because a symbol quiet for a day is a fact to
+    see, not a fault to raise."""
+    from app.models.trading import MarketBias
+    from app.services.engineering import BIAS_STALE_H, check_bias_coverage
+
+    db = SessionLocal()
+    syms = ("ENGQ1", "ENGQ2")
+    try:
+        for sym, days in zip(syms, (1.5, 3.0)):
+            db.query(MarketBias).filter_by(symbol=sym).delete()
+            db.add(MarketBias(symbol=sym, trend="bearish", source="council",
+                              updated_at=utcnow() - timedelta(days=days)))
+        db.commit()
+        status, detail, specs = check_bias_coverage(db)
+        # named on the board, with the law that makes them invalid
+        assert f"INVALID past the {BIAS_STALE_H}h Freshness Law window" in detail
+        assert "ENGQ1" in detail and "ENGQ2" in detail
+        # but NOT alarmed — a day of quiet is not an incident
+        evidence = " ".join(sp.get("evidence", "") for sp in specs)
+        assert "ENGQ1" not in evidence and "ENGQ2" not in evidence
+    finally:
+        for sym in syms:
+            db.query(MarketBias).filter_by(symbol=sym).delete()
+        db.commit()
+        db.close()
+
+
+def test_a_returning_fault_is_named_as_a_recurrence(client):
+    """A feed that goes quiet, recovers and goes quiet again has a
+    different cause than one that stopped once. The incidents table
+    already recorded it; nobody was reading it."""
+    from app.services.engineering import _open_or_update, _resolve_open
+
+    db = SessionLocal()
+    try:
+        _clean(db)
+        spec = {"service": "brain", "title": "bias push coverage gap",
+                "evidence": "SILVER 2d"}
+        first = _open_or_update(db, "bias_coverage", "AMBER", spec)
+        db.commit()
+        assert "OCCURRENCE" not in first.evidence      # a one-off says nothing
+        _resolve_open(db, "bias_coverage")
+        db.commit()
+
+        second = _open_or_update(db, "bias_coverage", "AMBER", spec)
+        db.commit()
+        assert "OCCURRENCE #2" in second.evidence
+        assert "has not held" in second.evidence
+
+        _resolve_open(db, "bias_coverage")
+        db.commit()
+        third = _open_or_update(db, "bias_coverage", "AMBER", spec)
+        db.commit()
+        assert "OCCURRENCE #3" in third.evidence
+    finally:
+        _clean(db)
+        db.close()

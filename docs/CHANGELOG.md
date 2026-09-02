@@ -1,5 +1,39 @@
 # Changelog
 
+## 5.15 — the blind window between the law and the board
+
+From Shyam's Radar: XRP STALE 1d, SILVER 2d, US100 5d, and the question
+"can this be fixed permanently?"
+
+**The honest answer to the Radar itself is no, and it must stay no.**
+The v18 council pushes bias; this platform mirrors it. Those rows read
+STALE because the brain stopped speaking, and repairing the display
+would be exactly the Freshness Law violation the law exists to prevent —
+a stale bias rendered as a direction. The Radar is already telling the
+truth: *"brain silent Nd — candles unaffected"*. The fix is bot-side.
+
+**But the question exposed a real platform inconsistency.** The
+Freshness Law invalidates a bias at **24 hours**; `check_bias_coverage`
+only opened an incident past **5 days**. In between, the desk said
+INVALID while the board said GREEN — two pages disagreeing about whether
+the same silence mattered, with XRP and SILVER sitting precisely in the
+gap. Those symbols are now **NAMED on the board** with the law that
+makes them invalid, and deliberately **not alarmed**: a symbol quiet for
+a day is a fact to see, not a fault to raise. The incident threshold
+stays at 5 days.
+
+**And a recurrence is now named as one.** SILVER and US100 went quiet,
+recovered, and went quiet again. The incidents table already recorded
+that — every recovery resolves an incident and the next fault opens a
+fresh one — but nobody was reading it. A returning fault now carries
+`OCCURRENCE #N — this condition has recovered and returned N times
+before; fixing the symptom N times has not held.` **A recurring gap has
+a different cause than a one-off**, and a reader cannot see that from a
+single open incident.
+
+No migration. 655 tests.
+
+
 ## 5.14 — a 500 on /chart?symbol=NVDA, and the test that should have caught it
 
 `jinja2.exceptions.UndefinedError: 'tier' is undefined`, chart.html:662.
