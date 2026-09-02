@@ -448,3 +448,64 @@ def test_incident_ingest_accepts_both_id_keys_and_says_so_when_neither(client):
         _clean(db)
     finally:
         db.close()
+
+
+def test_a_retired_instrument_is_named_not_alarmed(client):
+    """v5.05: US10Y's feed ended because the INSTRUMENT ended — a broker
+    roll with no successor. Left alone the watcher would hold that red
+    forever, and a permanently red board is a board nobody reads. It is
+    still NAMED on every verdict: retired is not hidden, it is a
+    different fact reported as itself."""
+    from app.models.trading import Candle
+    from app.services.engineering import check_candle_freshness
+
+    db = SessionLocal()
+    try:
+        db.query(Candle).filter(Candle.symbol.in_(("US10Y", "ENGDEAD"))).delete(
+            synchronize_session=False)
+        old = utcnow() - timedelta(days=6)
+        for sym in ("US10Y", "ENGDEAD"):
+            db.add(Candle(symbol=sym, tf="15m", ts=old, open=1.0, high=1.0,
+                          low=1.0, close=1.0, volume=1))
+        db.commit()
+        status, detail, specs = check_candle_freshness(db)
+        evidence = " ".join(sp.get("evidence", "") for sp in specs)
+        # the retired one raises nothing...
+        assert "US10Y" not in evidence
+        # ...but is still on the board, with its retirement date
+        assert "US10Y (retired 2026-08-27" in detail
+        # ...and a genuinely dead feed beside it still goes RED
+        assert status == "RED" and "ENGDEAD" in evidence
+    finally:
+        db.query(Candle).filter(Candle.symbol.in_(("US10Y", "ENGDEAD"))).delete(
+            synchronize_session=False)
+        db.commit()
+        db.close()
+
+
+def test_retirement_is_a_human_decision_and_fails_closed(client):
+    """The rule that makes the registry safe. Nothing may INFER
+    retirement from silence — that reasoning would let any real outage
+    suppress itself by lasting long enough — and a half-written entry
+    must not silence a live fault."""
+    import inspect
+
+    from app.services import engineering as eng
+
+    # no age or count anywhere near the retirement decision
+    src = inspect.getsource(eng.is_retired)
+    assert "days" not in src and "age" not in src
+
+    # fails closed on a malformed entry
+    eng.RETIRED_SYMBOLS["ENGTMP"] = ("", "no date given")
+    try:
+        assert eng.is_retired("ENGTMP") is None
+        eng.RETIRED_SYMBOLS["ENGTMP"] = ("2026-01-01", "")
+        assert eng.is_retired("ENGTMP") is None      # no reason = no retirement
+    finally:
+        eng.RETIRED_SYMBOLS.pop("ENGTMP", None)
+
+    # every real entry carries both a date and a reason
+    for sym, rec in eng.RETIRED_SYMBOLS.items():
+        assert eng.is_retired(sym) is not None, sym
+        assert len(rec[1]) > 40, f"{sym}: a retirement needs its evidence"

@@ -41,6 +41,40 @@ FALLBACK_ID_MAX_PCT = 20.0     # share of joined-by-guess groups
 SIGNAL_ANOMALY_FACTOR = 0.25   # today vs the trailing 7-day mean
 CONTRACT_SAMPLE = 50           # last N mirrored payloads to type-check
 
+# ── RETIRED INSTRUMENTS ───────────────────────────────────────────────
+# A symbol whose feed ended because the INSTRUMENT ended. Not a fault,
+# and never recoverable: a watcher left to itself would hold this red
+# forever, and a board that is permanently red is a board nobody reads.
+#
+# THE RULE THAT MAKES THIS SAFE: retirement is a HUMAN DECISION, never
+# an inference. Nothing here may conclude "silent for N days, therefore
+# delisted" — that reasoning would let any real outage suppress itself
+# by lasting long enough, which is the worst failure this file could
+# have. An entry is added by hand, dated, with the evidence that closed
+# it, and an entry missing its date or reason is IGNORED (fail closed:
+# a half-written retirement must not silence a live fault).
+#
+# Retired symbols are still NAMED on every verdict. Retired is not
+# hidden; it is a different fact, reported as itself.
+RETIRED_SYMBOLS = {
+    "US10Y": ("2026-08-27 20:58 UTC",
+              "broker contract roll with NO SUCCESSOR — no US 10-year "
+              "contract in either terminal's catalogue (confirmed on both "
+              "terminals 2026-09-02, bot session; 12,949 rows over 19 "
+              "months ended at that timestamp). Not a platform or reporter "
+              "code change: the platform's candle ingest was untouched "
+              "24-29 Aug."),
+}
+
+
+def is_retired(symbol: str) -> tuple[str, str] | None:
+    """The retirement record for a symbol, or None. Fails closed: an
+    entry missing its date or its reason does not retire anything."""
+    rec = RETIRED_SYMBOLS.get((symbol or "").upper())
+    if not rec or len(rec) != 2 or not all(str(x).strip() for x in rec):
+        return None
+    return rec
+
 
 def _sev(status: str) -> str:
     return {"RED": "HIGH", "AMBER": "MED"}.get(status, "LOW")
@@ -56,28 +90,33 @@ def check_candle_freshness(db: Session) -> tuple[str, str, list]:
 
     rows = (db.query(Candle.symbol, func.max(Candle.ts))
             .filter(Candle.tf == "15m").group_by(Candle.symbol).all())
-    stale, dead = [], []
+    stale, dead, retired = [], [], []
     for sym, newest in rows:
         if newest is None:
             continue
         from app.services.market_time import aware
 
+        rec = is_retired(sym)
+        if rec is not None:
+            retired.append(f"{sym} (retired {rec[0]})")
+            continue
         age = (market_reference_time(sym) - aware(newest)).total_seconds() / 60
         if age > CANDLE_DEAD_MIN:
             dead.append(f"{sym} {age/60:.0f}h")
         elif age > CANDLE_STALE_MIN:
             stale.append(f"{sym} {age:.0f}m")
+    tail = (f" · retired: {', '.join(sorted(retired))}" if retired else "")
     if dead:
-        return "RED", f"no 15m candles: {', '.join(sorted(dead)[:8])}", [
+        return "RED", f"no 15m candles: {', '.join(sorted(dead)[:8])}" + tail, [
             {"service": "reporter", "symbol": "", "title": "candle feed dead",
              "evidence": f"{len(dead)} symbol(s) beyond {CANDLE_DEAD_MIN}m on "
                          f"the market clock: {', '.join(sorted(dead))}"}]
     if stale:
-        return "AMBER", f"slow: {', '.join(sorted(stale)[:8])}", [
+        return "AMBER", f"slow: {', '.join(sorted(stale)[:8])}" + tail, [
             {"service": "reporter", "symbol": "", "title": "candle feed slow",
              "evidence": f"{len(stale)} symbol(s) beyond {CANDLE_STALE_MIN}m: "
                          f"{', '.join(sorted(stale))}"}]
-    return "GREEN", f"{len(rows)} symbol(s) current", []
+    return "GREEN", f"{len(rows) - len(retired)} symbol(s) current" + tail, []
 
 
 def check_bias_coverage(db: Session) -> tuple[str, str, list]:

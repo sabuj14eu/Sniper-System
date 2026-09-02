@@ -1,5 +1,40 @@
 # Changelog
 
+## 5.05 — a retired instrument is not a broken feed
+
+The bot side closed INC-0001 from the box: US10Y's feed did not break,
+the **instrument ended**. A broker contract roll with no successor —
+neither terminal's catalogue carries a US 10-year contract. 12,949 rows
+over 19 months, stopping 2026-08-27 20:58 UTC, and nothing on either
+side of the code did it.
+
+Left alone, `candle_freshness` would have held that RED **forever**. A
+permanently red board is a board nobody reads, so the third finding of
+this milestone would have quietly destroyed the value of the first two.
+
+`RETIRED_SYMBOLS` records the instrument with its date and the evidence
+that closed it. Retired symbols raise no incident and are **still named
+on every verdict** — retired is not hidden, it is a different fact
+reported as itself, exactly like NEVER_POSTED and UNREACHABLE.
+
+**The rule that makes this safe, and the reason it is a hand-written
+table:** retirement is a HUMAN DECISION, never an inference. Nothing
+here may conclude "silent for N days, therefore delisted" — that
+reasoning would let any real outage suppress itself by lasting long
+enough, which is the worst failure this file could have. A guard test
+asserts no age or count appears anywhere near the decision, and an entry
+missing its date or its reason retires nothing (fail closed: a
+half-written retirement must not silence a live fault).
+
+**Known limitation, stated rather than papered over:** the registry
+lives in `services/engineering.py` and only the watcher reads it. The
+macro panel will still show US10Y as UNKNOWN, which is correct but
+unexplained — UNKNOWN with a reason is better than UNKNOWN, and that is
+a later, wider change than this one should be.
+
+No migration. 627 tests.
+
+
 ## 5.04 — the 404 that named the symptom and hid the cause
 
 The bot side's authenticated POSTs 404'd for INC-0001 and INC-0002. The
