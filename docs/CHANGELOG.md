@@ -1,5 +1,40 @@
 # Changelog
 
+## 5.08 — NVDA: the alias lands before the feed
+
+One line, and the ordering is the whole point.
+
+Pine alerts arrive as `NASDAQ:NVDA` and already canonicalize to `NVDA`.
+The reporter will push candles under the BROKER name **`NVDA.NAS-24`**
+("NVIDIA Corp 24/5 CFD", digits 2, vol min/step 0.1, 1 lot = 1 share,
+trade_mode FULL, USD). Without the alias those are **two lineages for one
+instrument** — signals under one name, candles under another, neither
+able to see the other.
+
+The v5.03 naming contract refuses to merge lineages after the fact,
+because merging invents history that was never measured. So the alias
+ships BEFORE the reporter's symbol list changes: `NVDA.NAS-24`,
+`NVDA.NAS` and `NVDAUSD` all resolve to `NVDA`, and the test asserts
+both roads lead there on the day the feed turns on rather than after.
+Append-only, as every alias entry before it.
+
+Also merged: the bot side's `.gitattributes` pinning `agents/** text
+eol=lf`. A default Windows checkout rewrites LF to CRLF and turns a
+MEASURED match into AMBER for no reason — the digest comparison shipped
+in 5.07 only means something if both sides hold the same bytes.
+
+**Not built, and deliberately: NVDA and US100 as ONE exposure.** The
+measurement is right — Nvidia is already the MAJOR_EARNINGS driver
+behind US100, so summing them as independent risk would understate a
+correlated position. But coupling two symbols inside anything that sums
+risk is a risk-semantics change, and Iron Rule 3 says risk is never
+widened or narrowed silently. It ships as its own change, with its own
+tests, named as Shyam's decision. Recorded in OPEN_ITEMS as
+PLAT-EXPOSURE-1.
+
+No migration. 636 tests.
+
+
 ## 5.07 — a commit is a label, a digest is a measurement
 
 Row 4 had **five writers**: four orphan reporter processes from 8 August

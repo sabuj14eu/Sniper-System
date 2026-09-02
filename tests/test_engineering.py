@@ -604,3 +604,22 @@ def test_retirement_is_a_human_decision_and_fails_closed(client):
     for sym, rec in eng.RETIRED_SYMBOLS.items():
         assert eng.is_retired(sym) is not None, sym
         assert len(rec[1]) > 40, f"{sym}: a retirement needs its evidence"
+
+
+def test_nvda_arrives_under_one_name_from_both_sides(client):
+    """v5.08, ALIAS BEFORE FEED. Pine alerts arrive as NASDAQ:NVDA; the
+    reporter will push candles under the broker name NVDA.NAS-24. Without
+    the alias those are two lineages for one instrument, and the naming
+    contract refuses to merge lineages afterwards — merging would invent
+    history that was never measured. Both roads must lead to NVDA on the
+    day the feed turns on, not after."""
+    from app.routers.webhooks import canonical_symbol
+
+    for raw in ("NASDAQ:NVDA", "NVDA", "nvda",
+                "NVDA.NAS-24", "nvda.nas-24", "NVDA.NAS", "NVDAUSD"):
+        assert canonical_symbol(raw) == "NVDA", raw
+
+    # and the alias must not have disturbed its neighbours
+    assert canonical_symbol("XAUUSD") == "GOLD"
+    assert canonical_symbol("USTEC") == "US100"
+    assert canonical_symbol("USOIL") == "OIL"

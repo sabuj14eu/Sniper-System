@@ -71,6 +71,16 @@ SYMBOL_ALIASES = {
     # they would open fresh rows and split v7's history away from the BTC
     # and ETH the rest of the platform records. USTEC was already mapped.
     "ETHEREUM": "ETH", "BITCOIN": "BTC",
+    # v5.08 — NVDA, ALIAS BEFORE FEED (bot side, 2026-09-02). Pine alerts
+    # arrive as NASDAQ:NVDA and already canonicalize to NVDA; the reporter
+    # will push candles under the BROKER name "NVDA.NAS-24" ("NVIDIA Corp
+    # 24/5 CFD"). Without this line that is a SECOND LINEAGE for one
+    # instrument — signals under NVDA, candles under NVDA.NAS-24, neither
+    # able to see the other — and the v5.03 naming contract refuses to
+    # merge lineages after the fact, because merging invents history that
+    # was never measured. So the alias lands BEFORE the reporter's symbol
+    # list changes, which is the only ordering that costs nothing.
+    "NVDA.NAS-24": "NVDA", "NVDA.NAS": "NVDA", "NVDAUSD": "NVDA",
 }
 
 

@@ -651,6 +651,15 @@ on its own from here. ⚠️ Needs the Postgres ALTER in CHANGELOG 5.00
 before the deploy — a missing column names itself in the plan panel
 rather than blanking the page, but it stays missing until run.
 
+**PLAT-EXPOSURE-1 — NVDA and US100 are ONE exposure (opened 2026-09-02,
+bot-side measurement).** Nvidia is already the MAJOR_EARNINGS driver
+behind US100, so any page that SUMS risk across symbols currently treats
+a correlated pair as two independent positions and understates it. The
+measurement is not in doubt; the change is, because coupling symbols
+inside a risk sum is a risk-semantics change and Iron Rule 3 says risk
+is never widened or narrowed silently. Ships alone, with tests, as
+Shyam's logged decision — never as a quiet constant.
+
 **PLAT-HOLDOUT-1 — the Model Lab holdout re-arms on every retrain
 (opened 2026-08-31, bot-session audit #7).** Direct breach of QUANT LAB
 LAW: "the newest 20% is the FINAL HOLDOUT, spent exactly once per
