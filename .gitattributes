@@ -1,0 +1,5 @@
+# Files deployed by COPY to the Windows box must carry the same bytes the
+# repo ships: git_production_match compares sha256 of the running file to
+# the file at HEAD. A default Windows checkout (core.autocrlf=true) rewrites
+# LF to CRLF and turns a measured match into AMBER for no reason.
+agents/** text eol=lf
