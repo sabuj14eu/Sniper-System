@@ -29,6 +29,7 @@ Setup (on the Windows VPS that runs the MT5 terminal):
 """
 from __future__ import annotations
 
+import hashlib
 import logging
 import os
 import time
@@ -73,7 +74,8 @@ POST_RETRIES = int(os.environ.get("BB_POST_RETRIES", "3"))
 # Backoff 2s/4s/8s spans a container restart.
 RETRY_STATUSES = (429, 500, 502, 503, 504)
 CANDLE_SYMBOLS = [s.strip() for s in os.environ.get("BB_CANDLE_SYMBOLS", "").split(",") if s.strip()]
-REPORTER_VERSION = "1.6.0"
+REPORTER_VERSION = "1.7.0"
+SCRIPT_PATH = os.path.abspath(__file__)
 # ---------------------------------------------------------------------------
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
@@ -397,9 +399,54 @@ def report_account(login: str) -> bool:
     return ok
 
 
+# ── IDENTITY (v1.7.0) ───────────────────────────────────────────────────────
+# Platform v5.00+ runs a git_production_match check that reads git_commit
+# and service_version off this heartbeat. Until 2026-09-02 the live row
+# carried neither, so the check sat UNKNOWN by construction while the box
+# ran a reporter FIVE versions behind the repo (1.1.0 vs 1.6.0) and nobody
+# could see it. The commit comes from the deploy step, never from a guess:
+# env BB_GIT_COMMIT wins, else a DEPLOYED_COMMIT sidecar next to this file,
+# else "" — an absent commit is UNKNOWN on the board, which is the truth.
+# The sha256 of this file's own bytes travels alongside as a second witness
+# that no typed label can fake (append-only extra key; the platform may
+# adopt it, older platforms ignore it).
+def deployed_commit(script_dir: str | None = None) -> str:
+    env = os.environ.get("BB_GIT_COMMIT", "").strip()
+    if env:
+        return env[:40]
+    sidecar = os.path.join(script_dir or os.path.dirname(SCRIPT_PATH), "DEPLOYED_COMMIT")
+    try:
+        with open(sidecar, encoding="utf-8") as f:
+            parts = f.read().strip().split()
+        return parts[0][:40] if parts else ""
+    except OSError:
+        return ""
+
+
+def self_sha256(path: str | None = None) -> str:
+    try:
+        with open(path or SCRIPT_PATH, "rb") as f:
+            return hashlib.sha256(f.read()).hexdigest()
+    except OSError:
+        return ""
+
+
+def identity() -> dict:
+    return {"service_version": f"reporter-{REPORTER_VERSION}",
+            "git_commit": deployed_commit(),
+            "file_sha256": self_sha256()}
+
+
 def report_vps(latency_ms: float) -> None:
     term = mt5.terminal_info()
     version = mt5.version()
+    if term is None:
+        # v1.7.0: the board reads mt5_running=false as "reporting but NOT
+        # TRADING" (platform 5.06) and holds RED on it. Say WHY here, so the
+        # log explains the board instead of leaving a silent false.
+        log.warning("MT5 terminal_info() is None — reporting mt5_running=false; "
+                    "this process is not attached to a live terminal (BB_MT5_PATH=%s)",
+                    MT5_TERMINAL_PATH or "<default>")
     payload = {
         "latency_ms": round(latency_ms, 1),
         "internet_ok": bool(term and term.connected),
@@ -410,6 +457,7 @@ def report_vps(latency_ms: float) -> None:
         "queue_length": 0,
         "symbols_synced": True,
         "auto_reconnect": True,
+        **identity(),
     }
     if psutil:
         payload["cpu_pct"] = psutil.cpu_percent(interval=None)

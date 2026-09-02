@@ -38,6 +38,19 @@ a trading password.
    nssm set BrotherBotReporter AppEnvironmentExtra ^
        BB_PLATFORM_URL=https://app.yourdomain.com BB_API_KEY=bb_xxx
    nssm set BrotherBotReporter AppRestartDelay 5000
+   ```
+   **v1.7.0 — tell the board which commit this file came from.** Write the
+   sidecar next to the script at every deploy (the platform's
+   `git_production_match` check stays UNKNOWN without it, and an absent
+   commit is never guessed):
+   ```
+   git -C <platform checkout> rev-parse --short=12 HEAD     # on the box you copy FROM
+   Set-Content C:\brotherbot\DEPLOYED_COMMIT <that hash>     # on the Windows VPS
+   ```
+   (or `BB_GIT_COMMIT=<hash>` in the service environment). The heartbeat also
+   carries `file_sha256` of the running file, so a stale copy is visible even
+   when the label is right.
+   ```
    nssm start BrotherBotReporter
    ```
 
