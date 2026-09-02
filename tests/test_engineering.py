@@ -957,3 +957,55 @@ def test_the_covered_login_is_named_never_alarmed(admin_client):
     assert "52901228" in page                      # still named
     assert "NOT EXPECTED" in page                  # never alarmed
     assert "no own reporter" in page
+
+
+def test_the_chart_and_desk_render_for_a_SINGLE_STOCK(client, user_client):
+    """v5.14 — the coverage hole that put a 500 on a live page.
+
+    v5.09 added a chart block that renders ONLY for a single stock (the
+    liquidity tier), and one variable inside it kept an old name. Every
+    test passed because every test rendered GOLD, and GOLD returns
+    NOT_APPLICABLE so the block never executed. A branch that runs for
+    one symbol needs a test that uses THAT symbol — testing the function
+    is not testing the page.
+    """
+    from datetime import timedelta
+
+    from app.models.trading import Candle
+    from app.services.market_time import is_single_stock
+
+    assert is_single_stock("NVDA") and not is_single_stock("GOLD")
+
+    db = SessionLocal()
+    try:
+        db.query(Candle).filter_by(symbol="NVDA").delete()
+        now = utcnow().replace(second=0, microsecond=0)
+        for i in range(120):
+            db.add(Candle(symbol="NVDA", tf="15m",
+                          ts=now - timedelta(minutes=15 * (120 - i)),
+                          open=226.0, high=227.0, low=225.0,
+                          close=226.5, volume=1000))
+        db.commit()
+    finally:
+        db.close()
+
+    try:
+        for url in ("/chart?symbol=NVDA", "/desk?symbol=NVDA"):
+            r = user_client.get(url)
+            assert r.status_code == 200, f"{url} -> {r.status_code}"
+        # the single-stock block really did render, or this test proves
+        # nothing: one of the five tiers must be on the page
+        page = user_client.get("/chart?symbol=NVDA").text
+        assert any(t in page for t in ("REGULAR", "PRE_MARKET",
+                                       "AFTER_MARKET", "OVERNIGHT",
+                                       "WEEKEND"))
+        assert "EARNINGS DATE UNKNOWN" in page
+        # and a non-single-stock chart still renders with the block absent
+        assert user_client.get("/chart?symbol=GOLD").status_code == 200
+    finally:
+        db = SessionLocal()
+        try:
+            db.query(Candle).filter_by(symbol="NVDA").delete()
+            db.commit()
+        finally:
+            db.close()

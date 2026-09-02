@@ -1,5 +1,36 @@
 # Changelog
 
+## 5.14 — a 500 on /chart?symbol=NVDA, and the test that should have caught it
+
+`jinja2.exceptions.UndefinedError: 'tier' is undefined`, chart.html:662.
+
+v5.09 added a block that renders the liquidity tier, and when I moved
+those values inside the `ny` envelope I renamed every reference **except
+one**, buried in a class expression: `if tier.tier == 'REGULAR'`. Jinja
+raises on attribute access against an undefined name, so the page 500'd.
+
+**Why 652 tests missed it, which is the part worth keeping.** The block
+is guarded by `tier != 'NOT_APPLICABLE'` — and NOT_APPLICABLE is exactly
+what every non-single-stock returns. Every page test in this suite
+renders GOLD, so the block **never executed once**. I tested the
+functions (`liquidity_tier` across five tiers and both DST seasons) and
+never rendered the page they feed. **Testing the function is not testing
+the page**, and a branch that runs for one symbol needs a test that uses
+that symbol.
+
+The new test renders `/chart` and `/desk` for NVDA, asserts a real tier
+string appears — so it cannot pass vacuously if the block stops
+rendering — and checks GOLD still renders without it.
+
+**Shyam found this by opening the page.** That is twice in two releases
+that a live screen caught what the suite could not: v5.10 rendered
+nothing at all, and this rendered nothing but an error. Both were the
+same mistake in different clothes — building a read model and not
+looking at what it draws.
+
+No migration. 653 tests.
+
+
 ## 5.13 — three from the live screens: a map arguing with its machine
 
 "We update one but get back two." All three were real, and none was a

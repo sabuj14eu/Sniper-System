@@ -659,7 +659,7 @@
     <div class="text-xs text-slate-400 mt-1">{{ ny.detail }}</div>
     {# v5.09/A2 — the same state at 03:00 and at 15:00 is not the same fact. #}
     {% if ny.tier and ny.tier.tier != 'NOT_APPLICABLE' %}
-    <div class="text-[10px] mt-1 {{ 'text-emerald-400' if tier.tier == 'REGULAR' else 'text-amber-400' }}">
+    <div class="text-[10px] mt-1 {{ 'text-emerald-400' if ny.tier.tier == 'REGULAR' else 'text-amber-400' }}">
       {{ ny.tier.tier }} <span class="text-slate-500">· {{ ny.tier.note }}</span></div>
     {% endif %}
     {% if ny.earnings and ny.earnings.state == 'UNKNOWN' %}
