@@ -1,35 +1,81 @@
 # OPEN ITEMS — written down so they don't stay "later" forever
 
-## ⚡ START HERE (new session, 2026-08-21 22:00 UTC)
+## ⚡ START HERE (new session, 2026-09-01 22:30 UTC)
 
 Read CLAUDE.md first, then this file. Current state in six lines:
 
-- **Platform v4.53 in the repo**, 494 tests passing, branch
-  `claude/brother-bot-trading-platform-58o7gr`. Reporter **v1.6.0**
-  live on the Windows box, validated against Europe/Athens.
-  ⚠️ v4.52 DEPLOYED but its chip read v4.51 (the commit forgot the
-  bump — caught by Shyam reading the live page). Fixed in the 4.52
-  postscript commit; after the next deploy the chip reads 4.53.
-- **THE TIMESTAMP INCIDENT IS REPAIRED**, pending one verification
-  command (below). All four affected symbols wiped and rebuilt through
-  per-bar DST conversion; the final backfill pushed 399,404 candles at
-  2026-08-21 21:45 UTC.
-- **VERIFY FIRST, before trusting any candle-derived number:**
-  `cd /srv/brotherbot && docker compose exec app python -m
-  scripts.audit_candle_offsets --symbols GOLD,SILVER,BTC,ETH`
-  Expected: no OFF-GRID, no TWINS, `SEASON_AWARE` on every 4h/1d,
-  `NO PROVABLE CORRUPTION`, no purge blocks. **If it does not read
-  that way, the repair is not finished — do not start new work.**
-- Backup `/srv/brotherbot/backups/candles-2026-08-21.sql` (37 MB) is
-  the undo. **Delete it only after the audit above reads clean.**
-- **The 12-item evidence-integrity order SHIPPED as v4.52** (see
-  "EVIDENCE INTEGRITY ORDER" below — all items ✅, 486 tests). The
-  contamination VERDICT renders on /desk against the production DB
-  after deploy; read it there, after the audit above reads clean.
-- **Still owed by the platform:** serve `sniper_executor.py` the moment
-  the bot box sends it (with the sha256 of the bytes AS SENT).
-- **Nothing about the trading logic changed today and nothing may.**
+- **Platform v5.01 in the repo**, 621 tests passing, branch
+  `claude/brother-bot-trading-platform-58o7gr`, commit `b3e74fc`.
+  **v5.00 is DEPLOYED and live** (`/admin/engineering` renders on the
+  box); v5.01 pushed and awaiting a pull.
+- **The observability milestone shipped**: `/admin/engineering` (seven
+  deterministic watchers, incident lifecycle, approve/reject with NO
+  deploy path) and `/brain-view` (display only, one page per symbol).
+  PLAT-MIRROR-1 closed. See CHANGELOG 5.00 and 5.01.
+- **The v5.00 deploy taught one lesson worth keeping: code ahead of its
+  migration is DOWN, not degraded.** The ALTERs were run after the
+  container restarted; SQLAlchemy selects every mapped column, so every
+  page touching Signal or VPSStatus 500'd until the columns existed.
+  Migration BEFORE restart, always.
+- **The board's first unattended run opened three incidents**, and one
+  of them was the board's own bug (never-reported counted as late —
+  fixed in v5.01). Two were real and are relayed below.
+- **Still owed by the platform:** PLAT-HOLDOUT-1 (Model Lab holdout
+  re-arms on every retrain — a Quant Lab Law breach), and the startup
+  schema guard proposed after the v5.00 deploy.
+- **Nothing about the trading logic changed and nothing may.** The
   Location-Gate freeze stands; see EVIDENCE AUTHORITY in CLAUDE.md.
+
+### WATCH-ITEMS (opened 2026-09-02, observation only — no building)
+
+Three things to LOOK at, none urgent, none a fix. Each carries the
+condition that turns it into a finding, because a watch-item without a
+falsifier is just a worry.
+
+1. **Outlook scorecard grades after expiry — verified by design, not a
+   bug.** `scorecard()` filters `Outlook.valid_until < now` and passes
+   its candles through `closed_only(..., "1d")`, so an ACTIVE outlook is
+   never graded (marking your own exam halfway) and a forming daily
+   never grades a thesis. The current weekly (written 26 Aug) expires
+   2026-09-02 18:08 UTC. **Finding if:** it has not appeared in the
+   scorecard by the morning of 2026-09-03, after the window's last daily
+   candle has closed.
+2. **Auto-weekly successor at the 18:08 expiry.** The bot box's
+   auto-weekly should post a successor outlook. **Finding if:** the desk
+   shows a GAP instead — which is the honest display, and the signal to
+   nudge the bot box. Nothing on this side may invent a successor.
+3. **UNSTAMPED sensor count must stop growing.** `sensor_versions` reads
+   `pine_ver` out of the verbatim `raw_payload`, so no ingest change was
+   needed — the mirror forwarding it is the whole fix. Baseline at
+   2026-09-02: **439 unstamped · 17 v18.12 · 15 session_caller**, with
+   the unstamped window running to 02 Sep. **Finding if:** the unstamped
+   count keeps climbing this week — that means the mirror fix is not
+   live, and it is a bot-side relay, not a platform fix. **Pass if:** it
+   freezes at 439 and new rows arrive stamped 18.13.
+
+Not watch-items, because they are the design working and need no
+follow-up: the monthly outlook reads ABSENT because nobody wrote one
+(the desk never invents an opinion); the desk price trails the live tick
+because it reads only CLOSED bars, each stamped with its age.
+
+### BOT-SIDE RELAYS (measured 2026-09-01 by the engineering watchers)
+
+Numbers, not impressions — these came off the board's first run.
+
+- **US10Y candle feed dead 122h** (INC-0001). Every other tracked symbol
+  is current, so this is US10Y alone, not a feed outage.
+- **Bias push stopped: USA500 34d, USOIL 20d, XRPUSD 19d** (INC-0002).
+  Candles for these are unaffected — a PUSH gap, not a data outage.
+- **SILVER and US100 have RECOVERED** and no longer appear in the
+  coverage gap. The Pine v18.13 memory fix is confirmed working, by
+  measurement rather than by report.
+- **Git↔Production reads UNKNOWN** — no service reports `git_commit` in
+  its heartbeat yet. The column exists and is read; the boxes have to
+  start sending it before that check can ever say MATCH.
+- **VPS heartbeat rows are ~38 days old** and identical in age, which is
+  either a regression on ~26 July or a seeded row that never had a live
+  writer. Unresolved: check whether those rows carry real telemetry
+  (`cpu_pct`, `ea_version`) or defaults before treating it as a fault.
 
 ### EVIDENCE INTEGRITY ORDER (12 items, received 2026-08-21)
 Scope: evidence transparency, NOT strategy. Items 9 and 12 are already
