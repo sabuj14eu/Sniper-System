@@ -1,5 +1,37 @@
 # Changelog
 
+## 5.04 — the 404 that named the symptom and hid the cause
+
+The bot side's authenticated POSTs 404'd for INC-0001 and INC-0002. The
+ids were fine and the rebuild changed nothing: **they send
+`incident_id`, the route read only `public_id`.** The id arrived empty,
+the lookup ran on `''`, and the reply said `no incident ''` — an error
+that reported what happened and concealed why, which is exactly the
+failure this milestone exists to stop. It cost a round trip.
+
+Three changes, all to the contract's honesty:
+
+- **Both keys accepted.** `public_id` stays canonical; `incident_id`
+  works. Accepting a second key is an ADDITION, never a rename, so the
+  append-only contract holds. This is deliberately NOT the "silent alias
+  patch" refused for SYMBOL names one release ago: a request field has
+  no stored history, while a symbol alias fuses two data lineages into
+  one row. Different risk, different answer.
+- **A missing id is now 400, not 404.** A missing field is a bad
+  request; 404 means "no such incident" and should only fire when an id
+  was actually supplied. The 400 states the contract and lists the keys
+  it did receive, so the next caller fixes it without asking anyone.
+- **The 404 says ids are stable** — allocated once, never renumbered by
+  a rebuild — so nobody has to wonder whether a deploy moved them.
+
+Recorded for the record: **incident ids have never been renumbered.**
+`_next_public_id` allocates from the highest id that exists and no
+release renumbers; INC-0001/2/3 have meant the same three faults since
+21:57:32 on 1 Sep.
+
+No migration. 625 tests.
+
+
 ## 5.03 — INC-0002 was two findings wearing one incident
 
 The bot side asked for a NAMING CONTRACT decided once and recorded, not

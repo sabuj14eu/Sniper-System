@@ -850,10 +850,26 @@ async def brain_incident(request: Request, db: Session = Depends(get_db),
         raise HTTPException(400, "expected a JSON object")
     from app.models.platform import Incident
 
-    pid = str(payload.get("public_id", "")).strip()
+    # THE CONTRACT, and why it now accepts two names (v5.04). The bot
+    # side sends `incident_id`; this route read only `public_id`, so the
+    # id arrived empty and the lookup 404'd on '' — an error that named
+    # the symptom and hid the cause, and cost a round trip to diagnose.
+    # Accepting a second key is an ADDITION, never a rename, so the
+    # append-only contract holds. (This is not the "silent alias patch"
+    # refused for SYMBOL names: a request field has no stored history to
+    # merge, while a symbol alias fuses two data lineages into one row.)
+    pid = str(payload.get("public_id")
+              or payload.get("incident_id") or "").strip()
+    if not pid:
+        raise HTTPException(400, "missing incident id — send 'public_id' "
+                                 "(canonical) or 'incident_id', e.g. "
+                                 "'INC-0001'. Keys seen: "
+                                 + ", ".join(sorted(map(str, payload))[:12]))
     row = db.query(Incident).filter_by(public_id=pid).first()
     if row is None:
-        raise HTTPException(404, f"no incident {pid!r}")
+        raise HTTPException(404, f"no incident {pid!r} — ids are stable, "
+                                 f"allocated once and never renumbered by a "
+                                 f"rebuild; check the id, not the deploy")
     for field in ("root_cause", "fix_ref", "tests_summary"):
         if payload.get(field) is not None:
             setattr(row, field, str(payload[field])[:4000])

@@ -405,3 +405,46 @@ def test_a_canonical_name_going_quiet_is_still_a_coverage_gap(client):
         db.query(MarketBias).filter_by(symbol="USA500").delete()
         db.commit()
         db.close()
+
+
+def test_incident_ingest_accepts_both_id_keys_and_says_so_when_neither(client):
+    """v5.04, from a live round trip: the bot side sends `incident_id`,
+    the route read only `public_id`, so the id arrived empty and the
+    lookup 404'd on '' — an error naming the symptom and hiding the
+    cause. Accepting a second key is an ADDITION, never a rename."""
+    from app.services.engineering import _open_or_update
+
+    db = SessionLocal()
+    try:
+        _clean(db)
+        row = _open_or_update(db, "candle_freshness", "RED",
+                              {"service": "reporter", "title": "candle feed dead"})
+        db.commit()
+        pid = row.public_id
+    finally:
+        db.close()
+
+    # canonical key
+    r = client.post("/webhooks/brain/incident", headers=H,
+                    json={"public_id": pid, "root_cause": "a"})
+    assert r.status_code == 200 and r.json()["public_id"] == pid
+    # the bot side's key — same result, no rename
+    r = client.post("/webhooks/brain/incident", headers=H,
+                    json={"incident_id": pid, "root_cause": "b"})
+    assert r.status_code == 200 and r.json()["public_id"] == pid
+    # neither key: a MISSING FIELD is a bad request, not a missing
+    # resource, and the error states the contract instead of echoing ''
+    r = client.post("/webhooks/brain/incident", headers=H,
+                    json={"root_cause": "c"})
+    assert r.status_code == 400
+    assert "public_id" in r.json()["detail"] and "incident_id" in r.json()["detail"]
+    # a real id that does not exist still 404s, and says ids are stable
+    r = client.post("/webhooks/brain/incident", headers=H,
+                    json={"incident_id": "INC-9999"})
+    assert r.status_code == 404 and "never renumbered" in r.json()["detail"]
+
+    db = SessionLocal()
+    try:
+        _clean(db)
+    finally:
+        db.close()
