@@ -111,3 +111,10 @@ templates.env.globals["server_now_ms"] = _server_now_ms
 import os as _os  # noqa: E402
 
 templates.env.globals["session_shift_h"] = int(_os.environ.get("BB_SESSION_SHIFT_HOURS", "0"))
+
+
+# v5.18 — one read model for the brain's fail-soft keys, so every page
+# that shows a decision row prints the same words. See services/fail_soft.
+from app.services.fail_soft import fail_soft_of as _fail_soft_of  # noqa: E402
+
+templates.env.globals["fail_soft"] = _fail_soft_of

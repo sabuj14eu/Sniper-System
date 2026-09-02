@@ -1,5 +1,5 @@
 {% extends "dash/_base.html" %}
-{% from "_macros.html" import status_badge, pagination, council %}
+{% from "_macros.html" import status_badge, pagination, council, fail_soft_badge %}
 {% block content %}
 <h1 class="text-2xl font-bold text-white mb-6">Signal History <span class="text-sm text-slate-500 font-normal">({{ total }})</span></h1>
 <form class="flex gap-2 mb-4 text-sm">
@@ -24,7 +24,7 @@
   <td>{{ s.rr or '—' }}</td><td>{{ s.grade or '—' }}</td><td>{{ s.ai_score or '—' }}</td>
   <td>{{ council(s.council_votes) }}</td>
   <td>{{ (s.confidence|round|int ~ '%') if s.confidence else '—' }}</td>
-  <td>{{ status_badge(s.status) }}</td><td>{{ status_badge(s.outcome) if s.outcome else '—' }}</td>
+  <td>{{ status_badge(s.status) }} {{ fail_soft_badge(s, compact=True) }}</td><td>{{ status_badge(s.outcome) if s.outcome else '—' }}</td>
 </tr>
 {% else %}<tr><td colspan="15" class="text-center text-slate-500 py-8">No signals match.</td></tr>{% endfor %}
 </table>

@@ -21,6 +21,19 @@
 {{ badge(status or '—', tones.get(status, 'slate')) }}
 {%- endmacro %}
 
+{% macro fail_soft_badge(sig, compact=False) -%}
+{#- v5.18 — a decision the council never saw, named as one. Renders
+    NOTHING for fail_soft false or absent: absence is the normal case and
+    is never turned into a "council-verified" badge (no inference from
+    silence). Same read model on every page: services/fail_soft. -#}
+{%- set fs = fail_soft(sig) -%}
+{%- if fs.used -%}
+<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded border border-rose-700 bg-rose-950 text-rose-300 text-[10px] font-bold uppercase tracking-wide"
+      title="{{ fs.detail }}">⚠ {{ fs.label }}</span>
+{%- if not compact %}<div class="text-[10px] text-rose-400/80 mt-0.5">{{ fs.detail }}</div>{% endif -%}
+{%- endif -%}
+{%- endmacro %}
+
 {% macro council(votes) -%}
 {#- v18 sends council votes; v7 signals have gates instead — show — not 0/0 -#}
 {%- if votes and votes.get('total') -%}{{ votes.get('approve', '?') }}/{{ votes.get('total') }}{%- else -%}—{%- endif -%}

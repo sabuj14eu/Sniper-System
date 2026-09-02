@@ -664,6 +664,14 @@
   {% if c.get('why') %}<div class="text-xs text-slate-600 mt-2">{{ c.why }}</div>{% endif %}
   {% if c.get('reason') %}<div class="text-xs text-slate-600 mt-2">{{ c.reason }}</div>{% endif %}
   {% if c.get('lifecycle') %}<div class="text-xs text-slate-500 mt-1">{{ c.lifecycle }}</div>{% endif %}
+  {# v5.18 — the production plan says out loud when its approval bypassed
+     the council because the council API was down. #}
+  {% if c.get('fail_soft') and c.fail_soft.used %}
+  <div class="mt-1 text-[11px] bg-rose-950/60 border border-rose-800 rounded px-2 py-1">
+    <b class="text-rose-300">⚠ {{ c.fail_soft.label }}</b>
+    <div class="text-rose-400/80">{{ c.fail_soft.detail }}</div>
+  </div>
+  {% endif %}
   {% else %}
   <div class="text-sm text-amber-400 font-semibold">WAIT</div>
   <div class="text-xs text-slate-500 mt-1">

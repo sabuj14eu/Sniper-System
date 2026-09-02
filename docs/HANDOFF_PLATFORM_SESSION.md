@@ -1,7 +1,7 @@
 # HANDOFF — the platform session (written 2026-09-02, v5.17)
 
 This is for the NEXT Claude window. The previous one grew too heavy to
-continue. Read CLAUDE.md first (the laws), then this file (the state and
+continue. State below is as of v5.18. Read CLAUDE.md first (the laws), then this file (the state and
 the habits), then `docs/OPEN_ITEMS.md` (the debts). Do not start work
 until you have read all three.
 
@@ -77,20 +77,14 @@ traceback, the version chip on any page reads the new VERSION.
   fixing screens that were arguing with themselves. Read CHANGELOG
   5.16 and 5.17 in full — they are the best description of how this
   system fails and how to fix it.
-- **The latest thing seen and NOT acted on:** a Telegram line from the
-  v18 brain — `FAIL-SOFT used (2/2 today): A TVC:SILVER traded on Pine
-  trust because the council API failed`. That is the brain's own
-  bounded policy (brain `main.py`, audit P1-1, 07-31): when the council
-  API errors on an A/A+ signal, approve on Pine trust up to
-  `FAILSOFT_MAX_PER_DAY=2` per UTC day, then fail CLOSED. 2/2 means
-  the budget is spent for the day. The cause is council API failures
-  (AgentError: provider 429/500/529/wallet) — the brain's logs say
-  which. **The platform cannot see fail-soft**: the mirror payload
-  carries `status: approved` with council `0/0`, identical to a normal
-  grade-gate Pine-trust approval, and does not forward
-  `trace.agent_error_fallback`. It is the bot session's decision
-  whether to send it; the payload contract is append-only, so a new
-  key would pass straight through and could be rendered.
+- **FAIL-SOFT is now visible (v5.18).** The bot session added
+  `fail_soft` / `fail_soft_reason` / `fail_soft_count` to every mirrored
+  decision row; the platform reads them in `services/fail_soft` and
+  renders `TRADED WITHOUT COUNCIL, fail-soft n/2` on every decision
+  row, everywhere. The policy itself is the brain's (audit P1-1, 07-31:
+  approve on Pine trust when the council API errors on an A/A+, at most
+  `FAILSOFT_MAX_PER_DAY=2` per UTC day, then fail closed). Whether to
+  keep that bounded exception to Iron Rule 1 is Shyam's call.
 
 ## 4. PENDING — SHYAM'S, NO DEADLINE
 

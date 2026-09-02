@@ -6,17 +6,17 @@ Read CLAUDE.md, then **docs/HANDOFF_PLATFORM_SESSION.md** (the state,
 the habits, and the paste-ready opening prompt for a new window), then
 this file. Current state in six lines:
 
-- **Platform v5.17 DEPLOYED and live**, 686 tests passing, branch
-  `claude/brother-bot-trading-platform-58o7gr`, commit `09743fb`.
+- **Platform v5.18 ready to deploy**, 693 tests passing, branch
+  `claude/brother-bot-trading-platform-58o7gr` (v5.17 is live).
   No migration pending.
 - **Three days of screen-honesty fixes shipped** (v5.14–v5.17): every
   one was a true value under a label answering a different question.
   CHANGELOG 5.16 and 5.17 are the working description of how this
   system fails.
-- **Seen and NOT acted on:** brain Telegram `FAIL-SOFT used (2/2 today)`
-  — the brain's own bounded policy, budget now spent for the UTC day,
-  cause is council API errors. Bot session's; the platform cannot see
-  fail-soft from the mirror payload (details in the handoff, §3).
+- **FAIL-SOFT now visible (v5.18):** the mirror carries `fail_soft` keys
+  and every decision row renders `TRADED WITHOUT COUNCIL, fail-soft
+  n/2`. The policy is the brain's bounded exception to Iron Rule 1;
+  keeping it is Shyam's call, not either session's.
 - **Still owed by the platform:** PLAT-HOLDOUT-1, the startup schema
   guard, and a legend audit (render every documented desk state once).
 - **The bias-gap root cause is bot-side (c378012)**, with its falsifier

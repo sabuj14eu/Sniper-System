@@ -193,6 +193,14 @@ def build_plan(db: Session, symbol: str, now: datetime,
                     else "PENDING in MT5 ✓"
             else:
                 plan["lifecycle"] = "READY — not yet placed"
+        # v5.18 — an approval the council never saw is named on the only
+        # executable card. Same read model as every other page.
+        from app.services.fail_soft import fail_soft_of
+
+        fs = fail_soft_of(sig)
+        plan["fail_soft"] = fs
+        if fs["used"]:
+            plan["lifecycle"] = f"{plan.get('lifecycle', '')} · ⚠ {fs['label']}".strip(" ·")
         return plan
 
     if sig is not None and sig.status == "rejected":

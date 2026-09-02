@@ -1,10 +1,10 @@
 {% extends "dash/_base.html" %}
-{% from "_macros.html" import status_badge, council %}
+{% from "_macros.html" import status_badge, council, fail_soft_badge %}
 {% block content %}
 <a href="/signals" class="text-sm text-brand">← Signal history</a>
 <h1 class="text-2xl font-bold text-white mt-2 mb-6">
   <span class="{{ 'text-emerald-400' if sig.direction=='BUY' else 'text-rose-400' }}">{{ sig.direction }}</span>
-  {{ sig.symbol }} <span class="text-slate-500 text-base">{{ sig.signal_id }}</span> {{ status_badge(sig.status) }}
+  {{ sig.symbol }} <span class="text-slate-500 text-base">{{ sig.signal_id }}</span> {{ status_badge(sig.status) }} {{ fail_soft_badge(sig) }}
 </h1>
 <div class="grid lg:grid-cols-2 gap-6">
 <div class="bg-slate-900 border border-slate-800 rounded-xl p-5">

@@ -1,5 +1,5 @@
 {% extends "dash/_base.html" %}
-{% from "_macros.html" import badge, status_badge, stat, council %}
+{% from "_macros.html" import badge, status_badge, stat, council, fail_soft_badge %}
 {% block content %}
 <h1 class="text-2xl font-bold text-white mb-1">AI Council</h1>
 <p class="text-sm text-slate-500 mb-6">Every signal is judged by the council before anything can execute. Nothing bypasses it — ever.</p>
@@ -39,7 +39,7 @@
   <td class="{{ 'text-emerald-400' if s.direction=='BUY' else 'text-rose-400' }}">{{ s.direction }}</td>
   <td>{{ council(s.council_votes) }}</td>
   <td>{{ (s.confidence|round|int ~ '%') if s.confidence else '—' }}</td>
-  <td>{{ status_badge(s.status) }}</td>
+  <td>{{ status_badge(s.status) }} {{ fail_soft_badge(s, compact=True) }}</td>
   <td class="max-w-xs truncate text-xs" title="{{ s.reason }}">{{ s.reason }}</td>
 </tr>
 {% else %}<tr><td colspan="7" class="text-center text-slate-500 py-8">No council decisions yet.</td></tr>{% endfor %}

@@ -1,5 +1,5 @@
 {% extends "dash/_base.html" %}
-{% from "_macros.html" import badge %}
+{% from "_macros.html" import badge, fail_soft_badge %}
 {% block content %}
 <meta http-equiv="refresh" content="60">
 <div class="flex items-center justify-between mb-1">
@@ -94,6 +94,7 @@
     </div>
     {{ badge(s.status | upper, 'green' if s.status == 'approved' else 'red' if s.status in ('rejected', 'cancelled') else 'yellow') }}
   </div>
+  {% set _fs = fail_soft(s) %}{% if _fs.used %}<div class="mt-1">{{ fail_soft_badge(s) }}</div>{% endif %}
   <div class="flex items-center justify-between mt-2 text-xs text-slate-500">
     <span>{{ s.created_at | age }} ago</span>
     <a href="/signals/{{ s.id }}" class="text-brand">view signal →</a>

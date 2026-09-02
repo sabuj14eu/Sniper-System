@@ -1,5 +1,38 @@
 # Changelog
 
+## 5.18 — a decision the council never saw is named as one
+
+Yesterday's Telegram line — *FAIL-SOFT used (2/2 today): A TVC:SILVER
+traded on Pine trust because the council API failed* — was invisible on
+the platform. The mirror carried `status: approved`, council `0/0`,
+which is exactly what a routine grade-gate Pine-trust approval looks
+like. A trade that bypassed the council because the council was **down**
+was indistinguishable from one the council had chosen to wave through.
+
+The bot session now sends three append-only keys on every decision row:
+`fail_soft`, `fail_soft_reason`, `fail_soft_count`. The mirror payload
+is stored verbatim, so they were already on the rows; this release
+reads them in **one place** (`services/fail_soft`) and prints one
+sentence everywhere a decision row appears — the signals list, signal
+detail, the council page, the live trading cards, and the desk's
+production plan:
+
+> ⚠ TRADED WITHOUT COUNCIL, fail-soft 2/2 — approved on Pine trust
+> because the council API failed — agent failed: 529. The brain allows
+> 2 of these per UTC day, then fails closed.
+
+**Absent is normal, not proof.** `fail_soft: false` is the ordinary row
+by contract, and rows from before the mirror carried the key have none.
+Neither renders anything, and neither is turned into a "council-
+verified" badge — that would be inferring a fact from silence. The
+ceiling (2/day) mirrors the brain's `FAILSOFT_MAX_PER_DAY` default; if
+the payload ever carries `fail_soft_max`, that wins.
+
+Not a gate. The module imports nothing and a test asserts it.
+
+No migration. 693 tests.
+
+
 ## 5.17 — one clock, one reference price, and a word that meant its opposite
 
 Five findings off a live ETH desk at 22:21 UTC. Shyam stated two of them
