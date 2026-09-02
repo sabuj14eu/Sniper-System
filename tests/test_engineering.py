@@ -349,3 +349,59 @@ def test_unknown_annotates_an_open_incident_but_never_resolves_it(client):
     finally:
         _clean(db)
         db.close()
+
+
+def test_alias_rows_are_unreachable_not_a_coverage_gap(client):
+    """v5.03, from INC-0002: ingest canonicalizes every symbol, so a bias
+    row stored under an ALIAS name can never be written again — today's
+    USOIL push lands on OIL. Reporting it as a brain push gap sends the
+    bot side hunting for a push that is arriving correctly."""
+    from app.models.trading import MarketBias
+    from app.routers.webhooks import canonical_symbol
+    from app.services.engineering import check_bias_coverage
+
+    assert canonical_symbol("USOIL") == "OIL"      # the premise, asserted
+    assert canonical_symbol("XRPUSD") == "XRP"
+
+    db = SessionLocal()
+    try:
+        for sym in ("USOIL", "XRPUSD"):
+            db.query(MarketBias).filter_by(symbol=sym).delete()
+            db.add(MarketBias(symbol=sym, trend="bullish", source="legacy",
+                              updated_at=utcnow() - timedelta(days=20)))
+        db.commit()
+        status, detail, specs = check_bias_coverage(db)
+        evidence = " ".join(sp.get("evidence", "") for sp in specs)
+        # never named as a PUSH gap — that is the false alarm being fixed
+        assert "USOIL" not in evidence and "XRPUSD" not in evidence
+        # but named as what they are, with the name they resolve to
+        assert "UNREACHABLE" in detail
+        assert "USOIL→OIL" in detail and "XRPUSD→XRP" in detail
+    finally:
+        for sym in ("USOIL", "XRPUSD"):
+            db.query(MarketBias).filter_by(symbol=sym).delete()
+        db.commit()
+        db.close()
+
+
+def test_a_canonical_name_going_quiet_is_still_a_coverage_gap(client):
+    """The fix must not blunt the check: a row under its OWN canonical
+    name that stopped updating is a real push gap and still says so."""
+    from app.models.trading import MarketBias
+    from app.routers.webhooks import canonical_symbol
+    from app.services.engineering import check_bias_coverage
+
+    assert canonical_symbol("USA500") == "USA500"   # not an alias
+    db = SessionLocal()
+    try:
+        db.query(MarketBias).filter_by(symbol="USA500").delete()
+        db.add(MarketBias(symbol="USA500", trend="bullish", source="council",
+                          updated_at=utcnow() - timedelta(days=34)))
+        db.commit()
+        status, detail, specs = check_bias_coverage(db)
+        assert status == "AMBER"
+        assert "USA500" in " ".join(sp.get("evidence", "") for sp in specs)
+    finally:
+        db.query(MarketBias).filter_by(symbol="USA500").delete()
+        db.commit()
+        db.close()

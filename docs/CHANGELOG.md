@@ -1,5 +1,42 @@
 # Changelog
 
+## 5.03 — INC-0002 was two findings wearing one incident
+
+The bot side asked for a NAMING CONTRACT decided once and recorded, not
+a silent alias patch. Reading the code first shows the contract already
+exists, and that half of INC-0002 was my watcher's false alarm.
+
+`canonical_symbol()` maps **USOIL → OIL** and **XRPUSD → XRP** on every
+ingest path, bias included. So a bias row stored under `USOIL` can never
+be written again: today's USOIL push lands on `OIL`. Those rows are
+**frozen by construction** — pre-alias legacy storage — and reporting
+them as a "brain push coverage gap" sent the bot side hunting for a push
+that is arriving correctly under the canonical name.
+
+`check_bias_coverage` now separates the two:
+- **UNREACHABLE** — the row's name canonicalizes to a DIFFERENT name, so
+  ingest can never reach it. Named with what it resolves to
+  (`USOIL→OIL`), never counted as a gap, no incident opened.
+- **Coverage gap** — a row under its OWN canonical name that stopped
+  updating. `USA500` is not in the alias map, so its 34 days is a real
+  finding and still opens its incident.
+
+**The contract, for the record, because it was already decided:** the
+platform's canonical names are the contract, `SYMBOL_ALIASES` in
+`routers/webhooks.py` is where a name is agreed, and every entry there
+was added after a real incident (v3.13 macro tickers going dark, v4.12
+altcoins opening silent second rows, v4.13 v7's word-names killing XRP
+and LTC orders at MT5). Adding an alias is how the two sides agree on a
+name. It is APPEND-ONLY like every other contract here.
+
+**Not decided here, because it is not mine:** what happens to the dead
+rows. Merging or deleting them destroys stored history, so it is
+Shyam's call, made once and logged — the board will keep naming them as
+UNREACHABLE until then, which costs nothing and hides nothing.
+
+No migration. 624 tests.
+
+
 ## 5.02 — an incident may not keep asserting what its watcher can no longer see
 
 Found while preparing INC-0003's record for review, before the board

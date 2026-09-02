@@ -86,16 +86,27 @@ def check_bias_coverage(db: Session) -> tuple[str, str, list]:
     from datetime import timedelta as _td
 
     from app.models.trading import MarketBias
-    from app.routers.webhooks import NEVER_POSTED
+    from app.routers.webhooks import NEVER_POSTED, canonical_symbol
     from app.services.market_time import aware
     from app.services.scanner import bias_freshness
 
-    silent, never, invalid = [], [], 0
+    silent, never, unreachable, invalid = [], [], [], 0
     for row in db.query(MarketBias).all():
         valid, stale_h = bias_freshness(row, row.symbol)
         if valid is not None:
             continue
         invalid += 1
+        # UNREACHABLE, not silent (v5.03). Ingest canonicalizes every
+        # symbol, so a row stored under an ALIAS name — USOIL when the
+        # canonical name is OIL — can never be written again: today's
+        # push for USOIL lands on OIL. Such a row is frozen by
+        # construction, and calling it a "brain push gap" sends the bot
+        # side hunting for a push that is arriving correctly under the
+        # canonical name. Dead storage is not a coverage gap.
+        canon = canonical_symbol(row.symbol)
+        if canon != row.symbol:
+            unreachable.append(f"{row.symbol}→{canon}")
+            continue
         # NEVER_POSTED is not "silent for 20,000 days". A row created by a
         # spread-only push has never carried an opinion; reporting it as a
         # coverage GAP would send the brain looking for a push it stopped
@@ -109,6 +120,9 @@ def check_bias_coverage(db: Session) -> tuple[str, str, list]:
     # gone silent, and a fact that only appears on the GREEN branch is a
     # fact nobody sees on the day it matters.
     tail = (f" · never posted: {', '.join(sorted(never)[:8])}" if never else "")
+    if unreachable:
+        tail += (f" · UNREACHABLE alias rows (frozen, cannot ever update): "
+                 f"{', '.join(sorted(unreachable)[:8])}")
     if silent:
         return "AMBER", f"brain silent on {', '.join(sorted(silent)[:8])}" + tail, [
             {"service": "brain", "symbol": "", "title": "bias push coverage gap",
