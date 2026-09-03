@@ -65,3 +65,17 @@ def test_expired_plan_axis_labels_say_old_and_far_candidates_draw_dashed():
     # position lines are drawn AFTER the expired plan and the bot candidate
     assert src.index("POSL.forEach(function (l) {\n      if (off.indexOf(l)") > src.index("LINES.forEach(function (l) {\n      if (off.indexOf(l)")
     assert src.index("POSL.forEach(function (l) {\n      if (off.indexOf(l)") > src.index("BOTL.forEach(function (l) {\n      if (Math.abs")
+
+
+def test_zoom_and_pan_are_a_window_over_the_same_bars(user_client):
+    """v5.21 — display only. The window changes what is drawn, never
+    what is loaded, and NOW (last bar, levels) is outside the window."""
+    src = pathlib.Path("app/templates/dash/chart.html").read_text()
+    assert "function visible()" in src
+    assert "var lastBar = bars[bars.length - 1];   // NOW" in src
+    assert "vb.forEach(function (b, i) {" in src
+    assert "cv.addEventListener('wheel'" in src and "dblclick" in src
+    # the fetch is unchanged: same 180 bars, no new data path
+    assert "&n=180'" in src
+    r = user_client.get("/chart?symbol=GOLD")
+    assert r.status_code == 200

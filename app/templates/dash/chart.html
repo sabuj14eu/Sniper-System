@@ -821,6 +821,20 @@
 
   function fmt(v) { return v.toFixed(DP); }
 
+  // v5.21 — ZOOM AND PAN, display only. The loaded bars are the same
+  // 180 the page always fetched; the view is a window over them. Wheel
+  // zooms around the cursor, drag pans, double-click resets. The last
+  // bar's price line and every level are unaffected — they are facts
+  // about NOW, not about the window.
+  var VIEW = {n: null, end: null};       // null = all bars, right-aligned
+  var MIN_BARS = 20;
+  function visible() {
+    var total = bars.length;
+    if (!total) return {vb: [], start: 0};
+    var n = VIEW.n === null ? total : Math.max(MIN_BARS, Math.min(total, VIEW.n));
+    var end = VIEW.end === null ? total : Math.max(n, Math.min(total, VIEW.end));
+    return {vb: bars.slice(end - n, end), start: end - n};
+  }
   function draw() {
     var dpr = window.devicePixelRatio || 1;
     var W = cv.clientWidth, H = cv.clientHeight;
@@ -847,8 +861,9 @@
     var padR = 74, padB = 22, padT = 8, padL = 4;
     var plotW = W - padR - padL, plotH = H - padB - padT;
 
-    var lo = Math.min.apply(null, bars.map(function (b) { return b.l; }));
-    var hi = Math.max.apply(null, bars.map(function (b) { return b.h; }));
+    var view = visible(), vb = view.vb;
+    var lo = Math.min.apply(null, vb.map(function (b) { return b.l; }));
+    var hi = Math.max.apply(null, vb.map(function (b) { return b.h; }));
     var span = (hi - lo) || (hi * 0.001) || 1;
     // A level far outside the candle range would squash the candles into a
     // line. Include it only if it is close enough to stay readable;
@@ -891,8 +906,8 @@
     }
 
     // candles
-    var n = bars.length, cw = Math.max(1, plotW / n * 0.66), step = plotW / n;
-    bars.forEach(function (b, i) {
+    var n = vb.length, cw = Math.max(1, plotW / n * 0.66), step = plotW / n;
+    vb.forEach(function (b, i) {
       var cx = padL + step * (i + 0.5);
       var up = b.c >= b.o;
       var forming = !!b.forming;
@@ -910,10 +925,10 @@
     });
 
     // time axis: a few labels, enough to orient, not a ruler
-    var lastBar = bars[n - 1];
+    var lastBar = bars[bars.length - 1];   // NOW, whatever the window shows
     ctx.fillStyle = '#475569'; ctx.textAlign = 'center';
     [0, Math.floor(n / 2), n - 1].forEach(function (i) {
-      var b = bars[i]; if (!b || !b.ts) return;
+      var b = vb[i]; if (!b || !b.ts) return;
       var d = new Date(typeof b.ts === 'number' ? b.ts * 1000 : b.ts);
       var lbl = ('0' + d.getUTCHours()).slice(-2) + ':' + ('0' + d.getUTCMinutes()).slice(-2);
       ctx.fillText(lbl, padL + step * (i + 0.5), H - padB / 2);
@@ -982,6 +997,13 @@
     // current price last, so it is never hidden under a level
     if (lastBar) hline(lastBar.c, '#94a3b8', fmt(lastBar.c), false);
 
+    // the zoom window, named when it is not the whole set
+    if (VIEW.n !== null || VIEW.end !== null) {
+      ctx.textAlign = 'right'; ctx.fillStyle = '#64748b';
+      ctx.font = '10px ui-sans-serif, system-ui';
+      ctx.fillText('showing ' + n + ' of ' + bars.length + ' bars · wheel zoom · drag pan · double-click reset',
+                   padL + plotW - 4, padT + 12);
+    }
     // off-chart levels, named rather than silently dropped
     if (off.length) {
       ctx.textAlign = 'left'; ctx.fillStyle = '#64748b';
@@ -1046,6 +1068,37 @@
   }
 
   window.addEventListener('resize', draw);
+  // v5.21 — zoom/pan handlers. Display only; nothing here touches data.
+  cv.addEventListener('wheel', function (e) {
+    if (!bars.length) return;
+    e.preventDefault();
+    var v = visible(), n = v.vb.length, total = bars.length;
+    var factor = e.deltaY > 0 ? 1.2 : 1 / 1.2;
+    var newN = Math.round(Math.max(MIN_BARS, Math.min(total, n * factor)));
+    // keep the bar under the cursor where it is
+    var rect = cv.getBoundingClientRect();
+    var frac = Math.max(0, Math.min(1, (e.clientX - rect.left - 4) / Math.max(1, cv.clientWidth - 78)));
+    var anchor = v.start + frac * n;
+    var end = Math.round(anchor + (1 - frac) * newN);
+    VIEW.n = newN; VIEW.end = Math.max(newN, Math.min(total, end));
+    if (VIEW.n >= total) { VIEW.n = null; VIEW.end = null; }
+    draw();
+  }, {passive: false});
+  var drag = null;
+  cv.addEventListener('mousedown', function (e) {
+    var v = visible(); drag = {x: e.clientX, end: (VIEW.end === null ? bars.length : VIEW.end), n: v.vb.length};
+  });
+  window.addEventListener('mousemove', function (e) {
+    if (!drag || !bars.length) return;
+    var perBar = Math.max(1, cv.clientWidth - 78) / drag.n;
+    var shift = Math.round((e.clientX - drag.x) / perBar);
+    VIEW.n = drag.n;
+    VIEW.end = Math.max(drag.n, Math.min(bars.length, drag.end - shift));
+    draw();
+  });
+  window.addEventListener('mouseup', function () { drag = null; });
+  cv.addEventListener('dblclick', function () { VIEW.n = null; VIEW.end = null; draw(); });
+  cv.style.cursor = 'grab';
   load();
   setInterval(load, 15000);
 

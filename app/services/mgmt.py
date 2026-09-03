@@ -78,7 +78,14 @@ ENTRY_VERDICTS = ("WAIT", "BUY", "SELL", "REJECT")
 # Position lifecycle states (spec) + NO_STOP for the no-invalidation case.
 POSITION_STATES = ("ENTRY", "IN_PROFIT", "BREAKEVEN", "TP1", "TRAIL", "TP2",
                    "CLOSED", "WARNING", "BREAKOUT_FAILURE", "EXIT", "NO_STOP",
-                   "TREND_CONTINUING", "TREND_WEAKENING", "TREND_REVERSAL")
+                   "TREND_CONTINUING", "TREND_WEAKENING", "TREND_REVERSAL",
+                   # v5.21 — price has CLOSED beyond the broker stop. A stop
+                   # that did not fire is not a stop: either the broker
+                   # already closed this ticket and the platform was not
+                   # told (the row is stale), or the stop is not where the
+                   # row says. Both are ticket facts (Iron Rule 6), named
+                   # here, never guessed.
+                   "STOP_THROUGH")
 
 # States where a direction is a MEASURED fact rather than an opinion:
 # each one means price closed beyond a named edge, so the edge and the
@@ -552,6 +559,23 @@ def assess_position(db: Session, trade: Trade, now: datetime | None = None) -> d
               or shadow_sl_candidate(direction, entry, sl, ev))
     dp = f"{price_at:%H:%M} UTC closed bar" if price_at else "closed bar"
 
+    # -- rule mgmt-v1.STOP_THROUGH (v5.21): price is PAST the stop ------
+    # Shyam's ETH and GOLD pages both showed an orphan position with the
+    # closed price beyond its broker stop ("covered 395% of the distance
+    # to the stop") under EXIT_WARNING's text "the hard invalidation is
+    # close". It was not close; it had traded. At that point the row's
+    # claim to be open is the thing in question, not the trade.
+    if r is not None and r <= -1.0:
+        return env("STOP_THROUGH", "EXIT",
+                   [f"price {price} is {abs(r) - 1:.0%} of the risk BEYOND "
+                    f"the broker stop {sl} ({dp})",
+                    "a stop that did not fire is not a stop: either the "
+                    "broker already closed this ticket and the platform was "
+                    "not told (this row is stale), or the stop is not where "
+                    "the row says — verify the ticket in MT5; nothing here "
+                    "can",
+                    "if it is genuinely still open past its stop, EXIT is "
+                    "the rule's answer"], nxt)
     # -- rule mgmt-v1.EXIT_WARNING: most of the way to the stop ----------
     if r is not None and r <= -0.5:
         return env("WARNING", "EXIT_WARNING",

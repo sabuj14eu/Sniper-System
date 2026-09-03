@@ -1,5 +1,29 @@
 # Changelog
 
+## 5.21 — a stop that did not fire is not a stop; and the chart zooms
+
+**STOP_THROUGH.** The ETH page (and GOLD before it) showed an orphan
+position whose closed price sat BEYOND its broker stop — "covered 395%
+of the distance to the stop" — filed under EXIT_WARNING with the words
+*"the hard invalidation is close; deciding before it trades is the whole
+point of watching."* It was not close. It had traded. At that point the
+row's claim to be open is what is in question, not the trade.
+`mgmt-v1` now has a state for it, evaluated before EXIT_WARNING: price
+closed at or past the stop ⇒ `STOP_THROUGH`, action `EXIT` (no new
+action invented), with the honest reading: *either the broker already
+closed this ticket and the platform was not told (the row is stale), or
+the stop is not where the row says — verify the ticket in MT5; nothing
+here can.* Iron Rule 6, on the card.
+
+**Chart zoom and pan.** Wheel zooms around the cursor, drag pans,
+double-click resets, and the canvas names the window ("showing 60 of
+180 bars"). Display only: the same 180 bars are fetched, the view is a
+window over them, and NOW — the last bar's price line and every level —
+is drawn from the full set whatever the window shows.
+
+No migration. 714 tests.
+
+
 ## 5.20 — the picture obeys the same ordering as the caption
 
 Shyam, on the BTC chart one deploy after v5.19: *"but look chart

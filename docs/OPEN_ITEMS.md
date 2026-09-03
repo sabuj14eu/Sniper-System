@@ -6,8 +6,8 @@ Read CLAUDE.md, then **docs/HANDOFF_PLATFORM_SESSION.md** (the state,
 the habits, and the paste-ready opening prompt for a new window), then
 this file. Current state in six lines:
 
-- **Platform v5.20 ready to deploy**, 709 tests passing, branch
-  `claude/brother-bot-trading-platform-58o7gr` (v5.19 is live).
+- **Platform v5.21 ready to deploy**, 714 tests passing, branch
+  `claude/brother-bot-trading-platform-58o7gr` (v5.20 is live).
   No migration pending.
 - **Three days of screen-honesty fixes shipped** (v5.14–v5.17): every
   one was a true value under a label answering a different question.
