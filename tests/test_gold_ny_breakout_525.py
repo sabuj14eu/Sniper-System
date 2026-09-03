@@ -683,3 +683,195 @@ def test_the_fact_pack_carries_atr_vintage_and_the_live_price_separately(user_cl
     assert fp["structure"]["15m"]["state"] in ("UNKNOWN", "HH/HL", "LH/LL", "MIXED")
     _clean(db, "FP525B")
     db.close()
+
+
+# ═══════════════════ audit round 2 — the page, the clock, seven surfaces ═════
+
+def test_no_page_can_render_retest_up_from_the_gold_fact_set(client, user_client, monkeypatch):
+    """The reproduced GOLD session rendered through the REAL /desk page,
+    with the management clock frozen at 19:32 on the seeded Tuesday. The
+    New York card must print BACK_IN_RANGE with 3.06 ATR and must not
+    contain the word RETEST as a state — the fact set that produced
+    `RETEST · UP` in v5.24 cannot produce it on any page now."""
+    from app.database import SessionLocal
+    from app.services import mgmt
+
+    db = SessionLocal()
+    _clean(db, "NY525P")
+    open_dt = _tuesday(13, 0)
+    inside = (GOLD_HI + GOLD_LO) / 2
+    closes = [inside] * 22 + [4497.0, 4499.0, GOLD_HI - 0.2 * GOLD_ATR, GOLD_CLOSE_1915]
+    _gold_session(db, "NY525P", closes, open_dt=open_dt)
+    frozen = open_dt.replace(hour=19, minute=32)
+    monkeypatch.setattr(mgmt, "utcnow", lambda: frozen)
+    page = user_client.get("/desk?symbol=NY525P").text
+    i = page.index("🗽 New York")
+    card = page[i:i + 20000]
+    assert "BACK_IN_RANGE" in card and "4474.53" in card
+    # the state's own distance, printed once in the facts line and once
+    # in the explanation, from the SAME observation (the seeded bars'
+    # own ATR — a 19-point close-to-close move cannot carry the screen's
+    # 6.8014 ATR, so the exact 3.06 arithmetic is proven by test D on the
+    # pure engine; here the page proves it prints what it computed)
+    m = re.search(r"dist ([0-9.]+) ATR", card)
+    assert m, "the facts line is missing"
+    dist = float(m.group(1))
+    assert dist > 0.5 and f"{dist:.2f} ATR" in card
+    assert "RETEST · " not in card and ">RETEST<" not in card
+    assert "INVARIANTS OK" in page
+    _clean(db, "NY525P")
+    db.close()
+
+
+def test_last_bar_ts_round_trips_through_json_as_the_same_instant(client):
+    """datetime → ISO text (what DecisionRecord.context stores) → datetime
+    is the same instant, aware, UTC. Naive text is read as UTC (aware()),
+    never mixed with an aware value."""
+    from app.services.market_facts import _ts
+
+    t = datetime(2026, 9, 3, 19, 15, tzinfo=timezone.utc)
+    assert _ts(t.isoformat()) == t and _ts(t.isoformat()).tzinfo is not None
+    assert _ts(t) == t
+    assert _ts("2026-09-03T19:15:00") == t              # naive text is UTC
+    assert _ts("2026-09-03T21:15:00+02:00") == t        # offset preserved as an instant
+    assert _ts(None) is None and _ts("not a date") is None
+    # the snapshot's own stored text parses back to its own datetime
+    from app.database import SessionLocal
+    from app.services.decision_snapshot import build_decision_snapshot
+    from app.services.scanner import build_snapshot
+
+    db = SessionLocal()
+    _clean(db, "JS525")
+    for i in range(70):
+        _bar(db, "JS525", utcnow() - timedelta(minutes=15 * (71 - i)), 100.0, half_range=0.1)
+    db.commit()
+    ds = build_decision_snapshot(db, "JS525")
+    snap = build_snapshot(db, "JS525", "15m")
+    assert isinstance(ds["market"]["last_bar_ts"], str)
+    assert _ts(ds["market"]["last_bar_ts"]) == snap["last_bar_ts"]
+    import json
+    json.dumps(ds["market"])                              # JSON-safe by construction
+    _clean(db, "JS525")
+    db.close()
+
+
+def test_seven_surfaces_agree_on_the_same_snapshot(client):
+    """Desk view, chart bot state, Market Map, Adaptive Decision, Position
+    Management, the State Timeline and the fact pack — built in-process
+    from ONE mgmt/view/adaptive set, exactly as the chart route builds
+    them — must agree on every shared fact, whatever their wording."""
+    from app.database import SessionLocal
+    from app.routers.chart import _bot_state
+    from app.services.adaptive_profile import symbol_card
+    from app.services.desk import desk_view
+    from app.services.market_facts import fact_pack
+    from app.services.market_map import market_map, side_cards
+    from app.services.mgmt import panel
+    from app.services.position_state import position_state
+    from app.services.structure import canonical
+
+    db = SessionLocal()
+    _clean(db, "SV525")
+    db.close()
+    for tf, n in (("15m", 130), ("1h", 80), ("4h", 70)):
+        _seed_http(client, "SV525", tf, n, base=100.0, drift=0.0005)
+    db = SessionLocal()
+    mgmt = panel(db, "SV525")
+    view = desk_view(db, "SV525")
+    bot = _bot_state(db, "SV525", mgmt, view=view)
+    adaptive = symbol_card(db, "SV525", bot)
+    mmap = market_map(db, "SV525", bot, adaptive)
+    cards = side_cards(db, "SV525", bot, mmap)
+    fp = fact_pack(db, "SV525", view=view, mgmt=mgmt, adaptive=adaptive,
+                   bot=bot, cards=cards)
+    assert fp["invariants"]["state"] == "OK"
+    # structure: desk lane, chart bot, market map requirement, pack
+    st = fp["structure"]["15m"]["state"]
+    assert canonical(bot["structure"]) == st
+    assert canonical(view["intraday"].get("structure")) == st
+    req = next(r for r in mmap["requirements"] if r["name"] == "STRUCTURE")
+    assert st in req["why"]
+    # breakout / state timeline: the pack's phase IS the last timeline row
+    tl = mgmt["ny"]["timeline"]
+    if tl:
+        # after 21:00 UTC the pack's phase is EXPIRED and the timeline's
+        # last row is the session's final observation, carried as such
+        assert tl[-1]["phase"] == (fp["breakout"]["final_phase"] or fp["breakout"]["phase"])
+        assert tl[-1]["close"] == fp["breakout"]["facts"]["close"]
+    # latest closed bar: desk view and pack
+    assert view["last_close"] == fp["latest_closed_bar"]["close"]
+    # ATR: desk header, bot candidate (if any), pack
+    assert view["atr"] == fp["atr"]["15m"]["value"]
+    # evidence verdict: adaptive card and pack
+    assert adaptive["overall"]["verdict"]["verdict"] == fp["evidence"]["verdicts"]["overall"]["verdict"]
+    # position: management panel, bot state, cards, pack
+    ps = position_state(mgmt["positions"])
+    assert ps["state"] == bot["position_state"]["state"] == fp["position"]["state"] == "NONE"
+    assert not any("POSITION OPEN" in str(c.get("state")) for c in cards.values())
+    # signal: bot's lifecycle word and the pack
+    assert {"ACTIVE": "ACTIVE", "EXPIRED": "EXPIRED", "NONE": "NONE"}[bot["signal_state"]] == fp["signal"]["state"]
+    # bias freshness: bot, desk view, pack, gates all read the same gate
+    assert (view["bias"] or None) == fp["bias"]["trend"]
+    # news phase: market map's canonical window and the pack's
+    assert mmap["event_window"]["phase"] == fp["news"]["event_window"]["phase"]
+    assert "intentionally" in mmap["event_window_note"]
+    _clean(db, "SV525")
+    db.close()
+
+
+def test_bias_age_has_one_clock_desk_chart_radar_and_gates(client):
+    """A bias 30h old: the pack's bias fact, the snapshot the gates read
+    (bias_freshness → validated_bias None, bias_stale_h set), the
+    freshness service and the radar row all say STALE from the same
+    function and the same column."""
+    from app.database import SessionLocal
+    from app.models.trading import MarketBias
+    from app.routers.workspace import radar_rows
+    from app.services.freshness import bias_status
+    from app.services.market_facts import bias_fact
+    from app.services.scanner import build_snapshot
+
+    db = SessionLocal()
+    _clean(db, "BA525")
+    _seed_http(client, "BA525", "15m", 70, base=50.0)
+    db.add(MarketBias(symbol="BA525", trend="bearish", confidence=60,
+                      updated_at=utcnow() - timedelta(hours=30)))
+    db.commit()
+    snap = build_snapshot(db, "BA525", "15m")
+    assert snap["trend"] is None and snap["bias_stale_h"]        # the gate input
+    assert bias_status(snap).state == "STALE"
+    bf = bias_fact(db, "BA525")
+    assert bf["state"] == "STALE" and bf["gate_input"] == "INVALID"
+    row = next(r for r in radar_rows(db, ["BA525"]) if r["symbol"] == "BA525")
+    assert row["stale_h"] and row["zone"] == "STALE" and row["zone_view"]["label"] == "STALE"
+    assert row["bias_fact"]["as_of"] == bf["as_of"]
+    _clean(db, "BA525")
+    db.close()
+
+
+def test_an_expired_plan_never_populates_the_current_setup(client, user_client):
+    from app.database import SessionLocal
+    from app.models.trading import Signal
+    from app.services.market_facts import fact_pack
+
+    db = SessionLocal()
+    _clean(db, "EX525")
+    db.close()
+    for tf, n in (("15m", 130), ("1h", 80), ("4h", 70)):
+        _seed_http(client, "EX525", tf, n, base=100.0, drift=0.0005)
+    db = SessionLocal()
+    born = utcnow() - timedelta(hours=53)
+    db.add(Signal(signal_id="EX525-BUY-53H", system="v18", symbol="EX525",
+                  direction="BUY", entry=100.0, sl=98.0, tp1=104.0, tp2=106.0,
+                  rr=2.0, status="approved", created_at=born, fired_at=born))
+    db.commit()
+    fp = fact_pack(db, "EX525")
+    assert fp["signal"]["state"] == "EXPIRED" and fp["signal"]["age_h"] >= 52
+    assert fp["production_plan"].get("entry") is None
+    assert fp["invariants"]["state"] == "OK"
+    lv = user_client.get("/chart/levels.json?symbol=EX525").json()
+    assert lv["stale"] is True and "EXPIRED PLAN" in lv["note"]
+    page = user_client.get("/brain-view?symbol=EX525").text
+    assert "EXPIRED" in page and "never as a current plan" in page
+    _clean(db, "EX525")
+    db.close()

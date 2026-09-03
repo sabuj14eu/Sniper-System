@@ -159,6 +159,18 @@ fingerprint.
 
 No migration. Deploy line unchanged. 757 tests.
 
+**5.25.2 (audit round):** the Market Map now carries the canonical
+±30m event window beside its playbook window and names both as
+intentionally different; an invariant failure is logged as an ERROR on
+the box as well as printed; five more tests — the reproduced GOLD fact
+set rendered through the real /desk page cannot print RETEST as a state,
+`last_bar_ts` round-trips datetime → ISO → datetime as the same aware
+instant, seven surfaces (desk view, chart bot state, Market Map,
+Adaptive, Position Management, State Timeline, fact pack) built from one
+object set agree on every shared fact, bias age has one clock across
+desk / chart / radar / gates, an expired plan never reaches the current
+setup.
+
 **5.25.1 (same day, bot side d440187):** the brain now pushes ONE row per
 canonical symbol with the council opinion riding on the fresh row as
 `council_as_of` (the SILVER/US100 staleness was two rows per instrument,

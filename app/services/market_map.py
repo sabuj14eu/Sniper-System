@@ -483,7 +483,26 @@ def market_map(db: Session, sym: str, bot: dict, adaptive: dict) -> dict:
             "invalidation": "a reclaim of the broken level cancels that side",
             "levels": dict(ref)})
 
+    # v5.25 — item 14: the canonical ±30m EVENT window rides beside the
+    # playbook's own pre-window (60m macro / 240m earnings). They are
+    # intentionally different windows and both are named, so LOW here and
+    # HIGH there can never read as a contradiction.
+    try:
+        from app.services.event_window import event_window
+
+        canonical = event_window(db, sym)
+    except Exception as exc:                     # noqa: BLE001
+        canonical = {"phase": "UNKNOWN", "fault": f"{type(exc).__name__}"}
+    pb = PLAYBOOKS.get(phase.get("playbook") or _DEFAULT_PLAYBOOK, {})
     return {"rule": "market-map-v1",
+            "event_window": canonical,
+            "event_window_note": (f"two windows, both named: the playbook "
+                                  f"pre-window is {pb.get('pre_min', '?')}m "
+                                  f"before release (regime ≤{pb.get('regime_max_h', '?')}h) "
+                                  f"— intentionally wider than the desk's "
+                                  f"±{canonical.get('windows', {}).get('event_min', 30)}m "
+                                  f"EVENT window ({canonical.get('rule', 'event-window-v1')}: "
+                                  f"phase {canonical.get('phase', 'UNKNOWN')})"),
             "view": view,                       # §11 layer 1
             "decision": {"action": bot.get("action"),
                          "stage": bot.get("stage"),

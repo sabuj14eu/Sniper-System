@@ -28,7 +28,10 @@ THE INVARIANTS (each one is a sentence from Shyam's v5.25 order):
 """
 from __future__ import annotations
 
+import logging
 import os
+
+log = logging.getLogger("brotherbot.invariants")
 
 RULE = "invariants-v1"
 
@@ -144,7 +147,11 @@ def enforce(fp: dict) -> dict:
     """Attach the result to the pack; raise in strict mode."""
     failed = check_pack(fp)
     fp["invariants"] = {"rule": RULE, "state": "FAILED" if failed else "OK",
-                        "failed": failed, "strict": strict()}
-    if failed and strict():
-        raise InvariantError("; ".join(failed))
+                        "failed": failed, "strict": strict(), "checked": 11}
+    if failed:
+        # production: the page prints ⛔ INVARIANTS FAILED and the box log
+        # carries the same list, so a contradiction is never silent
+        log.error("INVARIANTS FAILED for %s: %s", fp.get("symbol"), failed)
+        if strict():
+            raise InvariantError("; ".join(failed))
     return fp
