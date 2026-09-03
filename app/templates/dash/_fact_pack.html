@@ -54,7 +54,7 @@
       {% set v15 = bf.get('atr_vintage_ts') or facts.get('atr', {}).get('15m', {}).get('vintage_ts') %}
       <span class="text-slate-600">· vintage {% if v15 %}{{ v15.strftime('%H:%M') }} UTC bar{% else %}UNKNOWN{% endif %}</span></div>
     <div><span class="text-slate-500">structure</span>
-      <span class="text-slate-200">{% for tf, st in facts.get('structure', {}).items() %}{{ tf }} {{ st.state }}{{ ' · ' if not loop.last }}{% endfor %}</span></div>
+      <span class="text-slate-200">{% for tf, st in facts.get('structure', {}).items() %}{{ tf }} {{ st.state }}{% if st.get('withheld') %} <span class="text-amber-400/80">(withheld: {{ st.withheld }}{% if st.get('lane_read') %}; lane read on those stale bars: {{ st.lane_read.state }}{% endif %})</span>{% endif %}{{ ' · ' if not loop.last }}{% endfor %}</span></div>
     <div><span class="text-slate-500">bias</span>
       <span class="{{ 'text-amber-400' if bias.get('state') == 'STALE' else 'text-slate-200' }}">{{ bias.get('label') }}</span></div>
     <div><span class="text-slate-500">event window</span>
@@ -91,6 +91,7 @@
   <div class="text-[10px] uppercase tracking-wider text-slate-500 mb-1">🕒 session state timeline — one deterministic observation per closed 15m bar ({{ ny.rule }}); a transition here is the facts crossing a rule, never a stored story</div>
   <table class="data w-full text-[11px]">
     <tr><th>bar</th><th>close</th><th>ATR(15m) · vintage</th><th>dist to edge</th><th>phase</th><th>explanation</th></tr>
+    {% if ny.timeline | length > 12 %}<tr><td colspan="6" class="text-[10px] text-slate-600">showing the last 12 of {{ ny.timeline | length }} closed bars this session</td></tr>{% endif %}
     {% for t in ny.timeline[-12:] %}
     <tr>
       <td class="font-mono text-slate-500">{{ t.t }}–{{ t.close_t }}</td>

@@ -155,6 +155,12 @@ def radar_rows(db: Session, symbols: list[str], user_id: int | None = None) -> l
             "market": {"structure": snap.get("structure"),
                        "fresh": bool(snap.get("candle_fresh")),
                        "age_min": snap.get("candle_age_min"),
+                       "count": snap.get("candle_count") or 0,
+                       # v5.25.3 — NO_DATA (no candles stored) and STALE
+                       # (candles stored, feed behind or broker break) are
+                       # two facts; "NO DATA" wore both on the Radar.
+                       "state": ("LIVE" if snap.get("candle_fresh") else
+                                 "STALE" if (snap.get("candle_count") or 0) else "NO_DATA"),
                        "vwap_dist_atr": snap.get("vwap_dist_atr")},
             "regime": regime_of(b) if not stale_h else "STALE",
             # v3.11: prefer the market engine's trend_strength — it is
@@ -175,9 +181,11 @@ def radar_rows(db: Session, symbols: list[str], user_id: int | None = None) -> l
             # v4.65 RADAR HYGIENE — a feed with NO DATA, or a bias 11+
             # days stale, is a GRAVEYARD row: still shown (never hidden),
             # but in its own strip so the living radar isn't buried.
+            # v5.25.3 — a STALE feed is not a dead one: the graveyard is
+            # for no candles at all or an 11d+ silent bias. GOLD, SILVER,
+            # US30, US100 sat in it during their daily broker break.
             "dead": bool((stale_h or 0) >= 264
-                         or (not snap.get("candle_fresh")
-                             and not snap.get("structure"))),
+                         or not (snap.get("candle_count") or 0)),
         })
     # v4.65 — the Adaptive Decision chip (SHADOW), one bulk pass: the
     # symbol × current-session cell from the platform lane population.

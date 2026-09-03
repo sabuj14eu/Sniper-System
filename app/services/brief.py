@@ -108,7 +108,8 @@ def _survey(db: Session, symbol: str, ds: dict) -> dict:
         if value is not None:
             out.append({"name": name, "value": float(value), "tf": tf,
                         "lookback": lb,
-                        "source": f"{tf} {lb}-bar" if lb else "today's session"})
+                        "source": f"{tf} {lb}-bar" if lb else
+                                  "UTC day so far (00:00 → latest closed 15m bar)"})
     for h in HORIZONS:
         try:
             c = tf_candidate(db, symbol, h["tf"], h["lookback"], h["engine"])

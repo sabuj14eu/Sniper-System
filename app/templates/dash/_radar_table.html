@@ -46,7 +46,9 @@
       <span class="text-xs text-slate-400">{{ r.market.structure or 'UNKNOWN' }}</span>
       <span class="text-[9px] text-slate-600">our candles</span>
       {% if r.market.vwap_dist_atr is not none %}<span class="text-[10px] text-slate-600">· VWAP {{ r.market.vwap_dist_atr }} ATR</span>{% endif %}
-      {% else %}<span class="text-xs text-amber-500" title="no closed candle within the staleness window">NO DATA{% if r.market.age_min %} · {{ r.market.age_min }}m{% endif %}</span>{% endif %}</td>
+      {% elif r.market.get('state') == 'STALE' %}<span class="text-xs text-amber-500" title="candles are stored but the newest closed bar is outside the staleness window — a feed behind or a broker session break; the feed diagnosis on /desk separates them when the peer cohort can">candles STALE · {{ r.market.age_min }}m since bar open</span>
+      <span class="text-[9px] text-slate-600">feed behind or broker break — not NO DATA</span>
+      {% else %}<span class="text-xs text-amber-500" title="no candles stored for this symbol at all">NO DATA — no candles stored</span>{% endif %}</td>
   <td>{# v5.25 — item 13 (option A): a directional zone needs directional 15m structure; MIXED/UNKNOWN reads WAIT with its reason #}
     {% set zv = r.get('zone_view') %}
     {% if zv %}<span title="{{ zv.why }}">{{ badge(zv.label, zv.tone) }}</span>
@@ -84,7 +86,7 @@
       {{ r.symbol }}
       {% if r.get('retired') %}<span class="text-slate-500" title="{{ r.retired[1] }}">· RETIRED {{ r.retired[0][:10] }}</span>
       {% elif r.stale_h %}<span class="text-slate-600">· stale {{ (r.stale_h / 24) | round | int }}d</span>{% endif %}
-      {% if not r.market.fresh and not r.market.structure %}<span class="text-slate-600">· NO DATA</span>{% endif %}</a>
+      {% if r.market.get('state') == 'NO_DATA' %}<span class="text-slate-600">· NO DATA — no candles stored</span>{% endif %}</a>
     {% endfor %}
   </div>
 </div>

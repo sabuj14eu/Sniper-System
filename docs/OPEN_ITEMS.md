@@ -50,6 +50,25 @@ this file. Current state in six lines:
 - **Nothing about the trading logic changed and nothing may.** Every
   v5.16/5.17 rename kept its threshold; see EVIDENCE AUTHORITY.
 
+### LANE NEWS GATE READS CALENDAR RISK, NOT SYMBOL NEWS (found 2026-09-03, v5.25.3)
+
+`desk_view` hands every paper lane `ds["news"]["risk"]` — the calendar-
+wide HIGH/ELEVATED/LOW (any asset) — and `autonomous_candidate` blocks
+on the same. The WHY row printed it as "symbol news"; v5.25.3 prints the
+true name. The planner's production gate reads `symbol_news`. Whether
+the lanes should read `symbol_news` too is a GATE CHANGE (fewer blocks
+= risk widening, Iron Rule 3) and is Shyam's decision, not a tidy-up.
+**Finding if:** a lane is blocked NEWS_HIGH on a release that does not
+map to its symbol — then this decision is due.
+
+### FEEDS AT THE DAILY BROKER BREAK (seen 2026-09-03 21:37 UTC)
+
+GOLD, SILVER, US30, US100, DXY stop printing around 21:00 UTC (17:00
+New York). Stored candles cannot separate the break from a stalled
+reporter and the feed diagnosis says so. **Finding if:** at 22:20 UTC
+GOLD's latest closed 15m bar is still 20:30 — a stuck reporter, bot side.
+**Pass if:** it reads 22:00 or later.
+
 ### WATCH-ITEMS (opened 2026-09-02, observation only — no building)
 
 Three things to LOOK at, none urgent, none a fix. Each carries the

@@ -875,3 +875,60 @@ def test_an_expired_plan_never_populates_the_current_setup(client, user_client):
     assert "EXPIRED" in page and "never as a current plan" in page
     _clean(db, "EX525")
     db.close()
+
+
+# ═══════════════════════ audit round 3 — the live GOLD page findings ═════
+
+def test_radar_stale_candles_are_not_no_data_and_not_dead(client):
+    """GOLD, SILVER, US30, US100 sat in the dead-feeds strip as NO DATA
+    during their daily broker break. Stored-but-stale candles are STALE
+    with their age; NO DATA is only for no candles at all."""
+    from app.database import SessionLocal
+    from app.models.trading import MarketBias
+    from app.routers.workspace import radar_rows
+
+    db = SessionLocal()
+    _clean(db, "RS525", "RN525")
+    _seed_http(client, "RS525", "15m", 70, base=50.0, minutes_back=90)   # feed 90m behind
+    db.add(MarketBias(symbol="RS525", trend="bullish", confidence=70, updated_at=utcnow()))
+    db.add(MarketBias(symbol="RN525", trend="bullish", confidence=70, updated_at=utcnow()))
+    db.commit()
+    rows = {r["symbol"]: r for r in radar_rows(db, ["RS525", "RN525"])}
+    assert rows["RS525"]["market"]["state"] == "STALE" and rows["RS525"]["dead"] is False
+    assert rows["RN525"]["market"]["state"] == "NO_DATA" and rows["RN525"]["dead"] is True
+    _clean(db, "RS525", "RN525")
+    db.close()
+
+
+def test_a_lane_cannot_be_fresher_than_its_symbols_finest_feed():
+    from app.services.desk import validity
+
+    c = {"decision": "BUY", "structure": "HH/HL", "rr1": 2.0, "tf": "1h",
+         "freshness": "LIVE", "feed_freshness": "STALE", "feed_age_min": 67,
+         "distance": {"state": "NEAR", "atr_away": 0.8}}
+    v = validity(c, news="LOW", bias="neutral", history=None)
+    row = next(ch for ch in v["checks"] if ch["label"] == "Fresh data")
+    assert row["ok"] is False and "symbol 15m feed STALE" in row["detail"]
+    assert v["verdict"] == "CONDITIONS NOT MET"
+    news = next(ch for ch in v["checks"] if ch["label"] == "News window")
+    assert "calendar risk" in news["detail"] and "symbol news" not in news["detail"]
+    ok = validity({**c, "feed_freshness": "LIVE"}, news="LOW", bias="neutral")
+    assert next(ch for ch in ok["checks"] if ch["label"] == "Fresh data")["ok"] is True
+
+
+def test_structure_withheld_on_stale_candles_is_named_beside_the_lane_read(client):
+    from app.database import SessionLocal
+    from app.services.market_facts import fact_pack
+
+    db = SessionLocal()
+    _clean(db, "SW525")
+    db.close()
+    _seed_http(client, "SW525", "15m", 130, base=100.0, drift=0.0005, minutes_back=90)
+    db = SessionLocal()
+    fp = fact_pack(db, "SW525")
+    st = fp["structure"]["15m"]
+    assert st["state"] == "UNKNOWN" and st["withheld"] == "candles STALE"
+    assert st["lane_read"]["state"] in ("HH/HL", "LH/LL", "MIXED", "UNKNOWN")
+    assert fp["invariants"]["state"] == "OK"
+    _clean(db, "SW525")
+    db.close()

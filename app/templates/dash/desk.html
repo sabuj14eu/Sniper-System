@@ -250,7 +250,7 @@
       <span class="text-slate-500">no EMA200 — {{ t.get('reason') }}</span>
       {% else %}
       EMA200 <span class="text-slate-300">{{ t.get('ema200') | px(symbol) }}</span>
-      · price <span class="text-slate-300">{{ '%+.2f' % t.get('dist_pct') }}%</span>
+      · price <span class="text-slate-300">{{ '%+.2f' % t.get('dist_pct') }}%</span>{% if t.get('bar_ts') %} <span class="text-slate-600" title="the closed bar this row's EMA200, price and slope were measured through — its own timeframe's bar, which can trail the 15m header">(bar {{ t.bar_ts.strftime('%H:%M') }} UTC · price {{ t.get('price') | px(symbol) }})</span>{% endif %}
       · slope {{ t.get('slope') }}
       · trend
       {% if t.get('label_state') == 'TREND' %}<span class="text-slate-300">{{ t.get('label') }}</span>
@@ -322,6 +322,12 @@
     <span class="text-slate-500">· expectancy</span>
     <span class="font-mono {{ 'text-emerald-400' if evv.get('tone') == 'good' else 'text-rose-400' if evv.get('tone') == 'bad' else 'text-slate-400' }}">{{ evv.get('icon', '') }} {{ '%+.3f'|format(ev_summary.expectancy_r) }}R · {{ evv.get('verdict', 'UNKNOWN') }}</span>
     {% if ev_summary.get('population') %}<span class="text-[10px] text-slate-600">· population: {{ ev_summary.population.name }} · {{ ev_summary.population.dimensions | join(', ') }} · {{ ev_summary.population.period }} · n={{ ev_summary.population.n }}</span>{% endif %}
+    {% endif %}
+    {% set aev = (facts or {}).get('evidence', {}).get('verdicts', {}).get('overall') if facts and not facts.get('fault') else none %}
+    {% if aev %}
+    <div class="text-xs mt-1"><span class="text-slate-500">THIS ASSET ({{ symbol }})</span>
+      <span class="font-mono {{ 'text-emerald-400' if aev.tone == 'good' else 'text-rose-400' if aev.tone == 'bad' else 'text-slate-400' }}">{{ aev.icon }} {{ '%+.3f'|format(aev.expectancy_r) if aev.expectancy_r is not none else '?' }}R · {{ aev.verdict }} · n={{ aev.n }}</span>
+      <span class="text-[10px] text-slate-600">· population: {{ symbol }} lane observations, asset-wide, all stored resolved rows — a different population from the pooled line above, and the one this desk is looking at</span></div>
     {% endif %}
     <div class="text-[10px] text-slate-600 mt-0.5">{{ ev_summary.note }}</div>
   </div>
@@ -691,7 +697,7 @@
   {% else %}
   <div class="text-sm text-amber-400 font-semibold">WAIT</div>
   <div class="text-xs text-slate-500 mt-1">
-    {% if c and c.get('reasons') %}blocked by: {{ c.reasons | join(' · ') }}
+    {% if c and c.get('reasons') %}blocked by: {{ c.reasons | join(' · ') }}{% if 'DATA_STALE' in c.reasons and c.get('structure') %} <span class="text-slate-600">(structure {{ c.structure }} was measured on STALE bars — the fact pack withholds it)</span>{% endif %}
     {% elif c and c.get('reason') %}{{ c.reason }}
     {% elif c and c.get('status') %}{{ c.status }}
     {% else %}no levels{% endif %}</div>

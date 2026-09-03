@@ -231,9 +231,18 @@ def fact_pack(db: Session, symbol: str, *, now: datetime | None = None,
                        "vintage_close_ts": _ts(c.get("atr_vintage_close_ts")),
                        "source": f"{c.get('engine')} lane ({c.get('bars')} bars)"}
     # structure facts, one vocabulary
+    cand_state = (view.get("freshness") or {}).get("candles")
     structure = {"15m": {"state": canonical(m.get("structure")), "bar_ts": lcb_ts,
                          "source": "decision snapshot (≈120 closed 15m bars)",
-                         "rule": "structure-v1"}}
+                         "rule": "structure-v1",
+                         # v5.25.3 — the snapshot WITHHOLDS structure when the
+                         # candles are stale (Freshness Law); that is a
+                         # different fact from "not enough swings", and the
+                         # scalp lane's read on the same stale bars is kept
+                         # beside it as lane_read so the two never look like
+                         # two classifiers.
+                         "withheld": ("candles STALE" if cand_state and cand_state != "LIVE"
+                                      and m.get("structure") is None else None)}}
     for tf, c in by_tf.items():
         st = canonical(c.get("structure"))
         entry = {"state": st, "bar_ts": _ts((c.get("bar_clock") or {}).get("open_ts")),

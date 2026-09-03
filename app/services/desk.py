@@ -332,9 +332,17 @@ def validity(c: dict, *, news: str | None = None, bias: str | None = None,
     # anchors now, always, from one computation, with the one the gate
     # actually uses named. The threshold itself is untouched.
     bc = c.get("bar_clock") or {}
-    checks.append({"ok": c.get("freshness") != "STALE",
+    feed = str(c.get("feed_freshness") or "LIVE").upper()
+    feed_bad = feed in ("STALE", "UNKNOWN")
+    checks.append({"ok": c.get("freshness") != "STALE" and not feed_bad,
                    "label": "Fresh data",
-                   "detail": f"{tf_lane} candles {c.get('freshness', 'LIVE')}"
+                   "detail": (f"symbol 15m feed {feed}"
+                              + (f" ({c.get('feed_age_min')}m since bar open)"
+                                 if c.get("feed_age_min") is not None else "")
+                              + f" — a {tf_lane} lane cannot be fresher than the "
+                                f"symbol's finest feed, whatever its own gate says; "
+                              if feed_bad else "")
+                             + f"{tf_lane} candles {c.get('freshness', 'LIVE')}"
                              + (f" — {bc['phrase']}" if bc.get("phrase")
                                 and bc.get("open_ts") else
                                 (f", last bar {c['age_min']}m old"
@@ -344,8 +352,13 @@ def validity(c: dict, *, news: str | None = None, bias: str | None = None,
                                f"({STALE_BARS} bars); that open anchor is the "
                                f"gate basis on every page"})
     if news is not None:
+        # v5.25.3 — the lane gate reads the CALENDAR-WIDE risk (any asset),
+        # not symbol_news; the row used to print "symbol news", which was
+        # the wrong question's name on the right number. The gate itself
+        # is unchanged (changing it is a decision, docs/OPEN_ITEMS.md).
         checks.append({"ok": news != "HIGH", "label": "News window",
-                       "detail": f"symbol news {news}"
+                       "detail": f"calendar risk {news} (lane gate input: "
+                                 f"calendar-wide, any asset)"
                                  + (" — HIGH blocks every lane" if news == "HIGH" else "")})
     if bias is not None:
         conflict = (bias == "bearish" and d == "BUY") or (bias == "bullish" and d == "SELL")
@@ -689,10 +702,19 @@ def desk_view(db: Session, symbol: str, user_id: int | None = None) -> dict:
     news = ds["news"]["risk"]
     bias = ds["market"].get("validated_bias")
 
+    feed_state = ds["freshness"]["candles"]["state"]
+    feed_age = ds["freshness"]["candles"].get("age_min")
+
     def _wrap(cand, label, about):
         hist = (setup_class_history(db, cand.get("structure"), cand["decision"])
                 if cand.get("decision") in ("BUY", "SELL") else None)
-        cand = {**cand, "live_distance": live_distance(cand, last)}
+        # v5.25.3 — a lane cannot be fresher than its symbol's finest feed
+        # (Shyam's audit #6): the 1h lane read LIVE by its own 180m gate
+        # while the 15m feed was 52m behind. The lane's own gate word is
+        # kept (recorded evidence); the symbol feed state rides beside it
+        # and the WHY row refuses on either.
+        cand = {**cand, "live_distance": live_distance(cand, last),
+                "feed_freshness": feed_state, "feed_age_min": feed_age}
         return {"label": label, "about": about, "c": cand, "history": hist,
                 "invalidation": invalidation_level(cand),
                 "validity": validity(cand, news=news, bias=bias, history=hist)}

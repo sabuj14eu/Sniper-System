@@ -159,6 +159,27 @@ fingerprint.
 
 No migration. Deploy line unchanged. 757 tests.
 
+**5.25.3 (the live GOLD page, 21:37 UTC):** Shyam's external audit of the
+first v5.25 render. The RETEST contradiction is closed on the live box:
+the timeline row opening 19:00 UTC reads close 4474.53 · ATR 6.80143 ·
+3.06 ATR · BACK_IN_RANGE. The remaining findings were all one species —
+a fact one block knew and another rendered without — and are closed
+here: (1) a lane cannot be fresher than its symbol's finest feed — every
+candidate carries `feed_freshness`, and the WHY row refuses on a STALE
+15m feed whatever the lane's own gate says (the lane gate word itself is
+unchanged, recorded evidence untouched); (2) the trend strip prints each
+row's bar vintage and the price it measured; (3) the fact pack names a
+WITHHELD 15m structure (candles STALE) beside the scalp lane's read on
+those stale bars, and the lane says its structure was measured on STALE
+bars; (4) the asset-level evidence verdict renders beside the pooled
+line, both populations named; (5) the lane news gate reads CALENDAR-WIDE
+risk and now says so — it never read symbol_news; changing the gate is
+a decision, logged in OPEN_ITEMS; (6) the session timeline says "last 12
+of N"; (7) session high/low names its window (UTC day so far); (8) the
+Radar separates candles STALE (feed behind or broker break) from NO DATA
+(no candles stored), and a stale feed is no longer a dead one; (9) the
+version chip reads 5.25.3.
+
 **5.25.2 (audit round):** the Market Map now carries the canonical
 ±30m event window beside its playbook window and names both as
 intentionally different; an invariant failure is logged as an ERROR on
