@@ -89,10 +89,19 @@ def profile_verdict(rows: list, ctx: dict) -> dict:
         st = cell_stats(sub)
         if st["n"] >= FLOOR:
             named = " · ".join(f"{d}={ctx[d]}" for d in dims) or "asset-wide"
-            return {"cell": "POSITIVE CELL" if st["expectancy_r"] > 0
-                    else "NEGATIVE CELL",
+            # v5.25 — the cell word is DERIVED from the one verdict
+            # function (services/verdict): > 0 POSITIVE, ≤ 0 NEGATIVE.
+            # ny 0.000R used to read POSITIVE here; 0 is not an edge.
+            from app.services.verdict import evidence_verdict
+
+            vd = evidence_verdict(st["expectancy_r"], st["n"], FLOOR)
+            return {"cell": f"{vd['verdict']} CELL",
                     **st, "condition": named, "dropped": dropped,
-                    "confidence": confidence(st["n"])}
+                    "confidence": confidence(st["n"]), "verdict": vd,
+                    "population": {"name": "platform lane observations",
+                                   "dimensions": dims and list(dims) or ["asset-wide"],
+                                   "period": "all stored resolved rows",
+                                   "n": st["n"], "expectancy_r": st["expectancy_r"]}}
         nxt = next((d for d in order if d in dims), None)
         if nxt is None:
             return {"cell": "UNKNOWN", **st,
@@ -169,9 +178,24 @@ def symbol_card(db: Session, symbol: str, bot: dict | None = None) -> dict:
                       Trade.status == "closed").count()) if sigs else 0
     grades = sorted({str((s.raw_payload or {}).get("grade") or "")
                      for s in sigs} - {""})
+    from app.services.verdict import evidence_verdict
+
+    overall_vd = evidence_verdict(overall["expectancy_r"], overall["n"], FLOOR)
     return {"rule": RULE, "symbol": symbol,
             "overall": {**overall, "confidence": confidence(overall["n"])
-                        if overall["n"] >= FLOOR else "UNKNOWN"},
+                        if overall["n"] >= FLOOR else "UNKNOWN",
+                        # v5.25 — the verdict beside the number, and the
+                        # population named, so "overall −0.094R n=725"
+                        # and "conditional +0.262R n=239" stop being two
+                        # unexplained numbers: one is every resolved
+                        # lane row for this asset, the other is the cell
+                        # matching the current context after backoff.
+                        "verdict": overall_vd,
+                        "population": {"name": "platform lane observations",
+                                       "dimensions": ["asset-wide"],
+                                       "period": "all stored resolved rows",
+                                       "n": overall["n"],
+                                       "expectancy_r": overall["expectancy_r"]}},
             "context": ctx, "verdict": verdict, "decision": decision,
             "shadow": True,
             "mirror": {"signals": len(sigs), "closed_trades": closed,
@@ -194,34 +218,41 @@ PREPOST_MIN = 120
 
 @_read_model
 def news_regime(db: Session, symbol: str) -> dict:
+    """v5.25 — the regime is READ from the canonical event window
+    (services/event_window) instead of a second query with its own
+    copy of the thresholds. Vocabulary kept (append-only); UNKNOWN added
+    for a dead calendar, which used to read NORMAL — an absent feed is
+    not a quiet one (Freshness Law)."""
+    from app.services.event_window import event_window
+
     now = utcnow()
-    evs = (db.query(EconomicEvent)
-           .filter(EconomicEvent.impact == "high",
-                   EconomicEvent.event_time >= now - timedelta(minutes=PREPOST_MIN),
-                   EconomicEvent.event_time <= now + timedelta(minutes=PREPOST_MIN))
-           .order_by(EconomicEvent.event_time.asc()).all())
-    evs = [e for e in evs if symbol in (e.affected_symbols or [])]
-    regime, detail = "NORMAL", "no high-impact event within the window"
-    for e in evs:
-        dt_min = (aware(e.event_time) - now).total_seconds() / 60
-        if abs(dt_min) <= EVENT_MIN:
-            regime = "EVENT"
-            detail = (f"{e.title} — a REGIME, not a dead zone; participate "
-                      f"only where the measured event profile is positive "
-                      f"(none measured yet)")
-            break
-        if 0 < dt_min <= PREPOST_MIN:
-            regime, detail = "PRE-EVENT", (f"{e.title} in {dt_min:.0f}m — "
-                                           f"tighter conditions, no chasing")
-        elif -PREPOST_MIN <= dt_min < 0 and regime == "NORMAL":
-            regime = "POST-NEWS"
-            detail = (f"{e.title} {-dt_min:.0f}m ago — waiting for "
-                      f"post-news confirmation: vol stabilization + first "
-                      f"structure + retest, then evaluate normally")
+    evw = event_window(db, symbol, now)
+    ph = evw.get("phase")
+    title = (evw.get("event") or {}).get("title", "")
+    dt_min = evw.get("minutes_to_event")
+    if ph == "UNKNOWN":
+        regime, detail = "UNKNOWN", (evw.get("detail") or
+                                     "calendar UNKNOWN — never read as NORMAL")
+    elif ph == "EVENT":
+        regime = "EVENT"
+        detail = (f"{title} — a REGIME, not a dead zone; participate "
+                  f"only where the measured event profile is positive "
+                  f"(none measured yet)")
+    elif ph == "PRE_EVENT":
+        regime, detail = "PRE-EVENT", (f"{title} in {dt_min:.0f}m — "
+                                       f"tighter conditions, no chasing")
+    elif ph == "POST_EVENT":
+        regime = "POST-NEWS"
+        detail = (f"{title} {-dt_min:.0f}m ago — waiting for "
+                  f"post-news confirmation: vol stabilization + first "
+                  f"structure + retest, then evaluate normally")
+    else:
+        regime, detail = "NORMAL", "no high-impact event within the window"
     hist = (db.query(EconomicEvent)
             .filter(EconomicEvent.impact == "high").count())
     return {"rule": "news-regime-v1", "regime": regime, "detail": detail,
             "recorded_high_events": hist,
+            "window": evw,
             "profile": "UNKNOWN — per asset × event-type profiles need "
                        "outcomes around events; they accrue, they are "
                        "never invented",

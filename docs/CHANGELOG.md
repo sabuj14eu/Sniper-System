@@ -1,5 +1,164 @@
 # Changelog
 
+## 5.25 — the state that survived because it had been true
+
+Shyam, on the v5.24 GOLD desk at ~20:12 UTC: `RETEST · UP · price back
+within 0.5 ATR of the broken edge 4495.33`, beside a latest closed 15m
+close of 4474.53 and an ATR(15m) of 6.8014. |4495.33 − 4474.53| / 6.8014
+= **3.06 ATR**. The displayed state could not be true of the displayed
+inputs. His order: *do not patch the sentence; fix the pipeline that
+produced it, and make every surface consume the same deterministic
+facts.* This release is that pass, item by item.
+
+### 🔴 P0 — the reproduced case, the root cause, the fix
+
+**Reproduced** in `tests/test_gold_ny_breakout_525.py::test_I…`: a
+session with the screen's exact range (4425.09–4495.33), two closes
+above (confirmed), a close 0.2 ATR back inside (RETEST), then the 19:15
+bar closing at 4474.53. Through ny-v1 that last bar changed nothing.
+
+**Root cause** (`mgmt._ny_state`, ny-v1): the walk SET `state = "RETEST"`
+when a close landed inside the range within 0.5 ATR of the edge, and no
+later branch ever cleared it. A close back inside the range by 3 ATR
+after a confirmed break matched no transition at all, so `state` kept
+the previous bar's word and the explanation was rebuilt from it. RETEST
+persisted because it had been true. Two smaller faults rode along: the
+legend promised CONTINUATION on one close beyond the edge after a
+retest while the code needed two; and HIGH_NEWS_RISK threw the whole
+walk away for the news word.
+
+**Code path changed:** the state machine now lives in
+`services/session_state.py` (**ny-v2**) and is a PURE function. Every
+closed session bar yields one OBSERVATION from an immutable fact pack —
+range, broken edge, direction, that bar's close, that bar's ATR(14) and
+its vintage, the distance in ATR — and the phase is a function of those
+facts plus an explicit session memory (which edge broke, confirmed?,
+retested?). The explanation is generated from the same observation the
+phase was decided from, so it cannot name a number the decision did
+not use. Published phases: `PRE_SESSION · NO_BREAKOUT · BREAKOUT_UP/DOWN
+(confirmed on the 2nd close, unchanged) · RETEST_UP/DOWN · CONTINUATION_UP/
+DOWN · BACK_IN_RANGE (new: a confirmed break whose retest FAILED — a
+close back inside by more than 0.5 ATR) · BREAKOUT_FAILED · EXPIRED
+(new: the session window is over; NO_TRADE had meant both "market
+closed" and "session over")`. The full transition table is in the
+module docstring and rides on the page as data. `mgmt.ny_state` keeps
+every envelope key (append-only) and adds `phase`, `facts`, `timeline`
+(one observation per closed bar — "recorded per closed 15m bar" is now
+true rather than asserted), `session_window`, `pre_range`,
+`news_overlay`. The retest decision is taken on the SAME 2-dp distance
+the page renders, so rendered == computed by construction. RETEST at
+0.50 is a retest; at 0.51 it is not.
+
+**Regression tests** A–I from the order, plus the invariant
+`RETEST → distance_atr ≤ 0.5` raising `InvariantError` under pytest.
+The 19:15 transition is asserted on the real engine from stored
+candles: RETEST at 19:17, BACK_IN_RANGE 3.06 ATR at 19:32.
+
+### 🔴 One Market Fact Pack (item 2) and the invariant checker (item 20)
+
+`services/market_facts.fact_pack` ASSEMBLES — never recomputes — the
+facts every surface shares: latest closed 15m bar, live price (labelled
+display-only), canonical session window, pre-NY range, breakout
+observation + timeline, ATR per timeframe WITH VINTAGE, structure per
+timeframe in one vocabulary, EMA200 facts + reconciliation, the bias
+fact, the event window + lens, evidence verdicts with their populations
+named, position state, signal lifecycle with R:R provenance, the
+production plan, the bot state, the level ladder, the zone. It
+fingerprints the shared truth and hands the pack to
+`services/invariants.enforce`, which RAISES under pytest /
+`BB_STRICT_INVARIANTS=1` and in production prints a red
+`⛔ INVARIANTS FAILED` strip naming each broken rule on the page. The
+Trade Desk, the chart and the Live Brain render the pack
+(`_fact_pack.html`); the Radar reads its bias fact and zone. A test
+renders one seeded symbol through all four and asserts one fingerprint.
+
+### 🟠 The rest of the order
+
+- **Session window defined once (7):** `services/session_window.py` —
+  UTC, [13:00, 21:00), a bar belongs to the window containing its OPEN;
+  the 13:00 bar is NY's first, the 12:45 bar is the last pre-NY bar; the
+  pre-NY range is the eight slots 11:00…12:45 and is NOT MEASURABLE when
+  a slot is missing (never gap-filled from Asia). `mgmt` reads its hours
+  from there; both templates print the definition from the service.
+  Boundary tests at 12:45 / 13:00 / 13:15.
+- **Evidence verdict from the number (3):** `services/verdict.py` is
+  the only producer of ✓/✗/?: `> 0 POSITIVE · ≤ 0 NEGATIVE · n < 20
+  UNKNOWN`, tested at +0.001 / 0 / −0.001. The Adaptive card, the desk's
+  "Measured history" row and the evidence pointer all derive icon,
+  colour and word from it (a 0.000R cell used to read POSITIVE; a
+  negative expectancy could wear the sample-exists tick). Both displayed
+  populations now say `population · dimensions · period · n ·
+  expectancy`.
+- **ATR vintage on every ATR-derived number (4):** lanes carry
+  `atr_tf / atr_vintage_ts / atr_vintage`; the level ladder rows carry
+  `atr_value` and `atr_vintage`; the decision snapshot carries
+  `last_bar_ts`; the NY facts carry the bar the ATR was measured
+  through, per bar (the walk uses the ATR that EXISTED at each bar).
+- **One structure vocabulary (5):** `services/structure.py` — UNKNOWN /
+  HH/HL / LH/LL / MIXED, the swing rule published, `scanner.structure_state`
+  delegates to it. `STRUCTURE_MIXED` now means MEASURED mixed only;
+  `STRUCTURE_UNKNOWN` (new reason code) means nothing measured. Two
+  templates rendered `None` as MIXED (`or 'MIXED'`) — fixed.
+- **Structure ↔ EMA200 reconciliation (6):** `services/structure_ema.py`
+  — one line per timeframe: ALIGNED / CONFLICTING / EMA MIXED / NO
+  DIRECTIONAL STRUCTURE / STRUCTURE INSUFFICIENT / EMA INSUFFICIENT / EMA
+  WITHHELD, with both bar timestamps, never forcing a verdict when either
+  side is UNKNOWN. `ema200_context` now carries `bar_ts`.
+- **One freshness source (8):** `market_facts.bias_fact` — the same gate
+  (`bias_freshness`, BIAS_MAX_AGE_H on the market clock) and the same
+  timestamp column for display and age; `gate_input` VALID / INVALID /
+  UNKNOWN. Radar labels say **which** age: `bias age: 2d`, `decision
+  age: 2d`, `bias STALE · bias age 3d`.
+- **Position vs plan (9), plan → outcome (10):** `position_state`
+  (v5.19) stays the only position source; `services/plan_history.py`
+  joins the expired plan → its Trade rows (signal_id) → the management
+  journal (ticket) → the final outcome, rendered under the OLD PLAN
+  levels as `PLAN: EXPIRED → POSITION: CLOSED → OUTCOME: STOP_THROUGH /
+  EXIT` with timestamps. Nothing is rewritten.
+- **Journal numeric hygiene (11):** STOP_THROUGH messages store
+  `levels.stop_through` = fill, initial stop, current broker stop,
+  current price + bar, risk distance, distance beyond, percentage,
+  formula, ticket — from exact stored values; the why line prints the
+  inputs; the chart journal shows them.
+- **R:R provenance (12):** `verdict.rr_provenance` recomputes from the
+  named entry/SL/TP and says whether the reported ratio agrees; the
+  chart prints it for the mirrored plan.
+- **No directional zone from MIXED (13, option A):** `market_facts.zone_view`
+  — a directional zone needs agreeing 15m structure; MIXED → `WAIT · NO
+  DIRECTIONAL ZONE`, UNKNOWN → `WAIT · STRUCTURE UNKNOWN`, stale bias →
+  STALE. The recorded `zone` (bias-only; conflict flag, scanner filter)
+  is untouched — the display is what changed, with the reason printed.
+- **One event window (14):** `services/event_window.py` — ±30m EVENT,
+  ±120m PRE/POST, 24h census; UNKNOWN on a dead calendar (never NONE,
+  never LOW). The NY HIGH_NEWS_RISK overlay and the Adaptive news
+  regime read it; the Market Map's playbook windows stay and are
+  labelled as intentionally different.
+- **Historical stays historical (15/16/17):** enforced as invariants —
+  expired plan never the production setup, NO_SETUP never carries
+  levels, position NONE never opens a directional card, the live price
+  is a labelled display fact that no state reads.
+- **Timeline (18):** the session timeline is the per-bar observation
+  list; the lane timeline is labelled as the collector's recorded
+  verdicts.
+
+### What did NOT change
+
+No threshold moved: 0.5 ATR retest, 2-close confirmation, BIAS_MAX_AGE_H,
+STALE_BARS, MIN_RR, SL_ATR, the structure gate, the news gate input
+(`symbol_news`). The frozen engines (auto-v1, scalp/session/swing-v1)
+were not edited; they gained append-only provenance keys. Nothing
+places, modifies or closes an order.
+
+### Verified on the GOLD snapshot
+
+The v5.24 numbers through ny-v2: `BACK_IN_RANGE · close 4474.53 is back
+inside the range, 3.06 ATR from the edge 4495.33 that broke UP (> 0.5
+ATR) — that breakout has failed its retest`, invariants OK. The same
+seeded snapshot through Desk / Chart / Live Brain / Radar: one
+fingerprint.
+
+No migration. Deploy line unchanged. 757 tests.
+
 ## 5.24 — the drift banner says when, not "reload"
 
 Shyam, 12:43 UTC, on a GOLD desk reading REFERENCE MOVED 2.53 ATR with

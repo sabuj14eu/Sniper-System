@@ -1,0 +1,107 @@
+{# ══ 📦 MARKET FACT PACK (v5.25) — the ONE set of facts this page and every
+   other page render from. Wording may differ between pages; the facts
+   below are the same object (services/market_facts), checked by
+   services/invariants. A red strip here is a contradiction the platform
+   caught BEFORE the reader had to. ══ #}
+{% macro fact_pack(facts, symbol) -%}
+{% if facts %}
+<div class="mb-4 rounded-xl border {{ 'border-rose-600/60 bg-rose-950/30' if facts.get('invariants', {}).get('state') != 'OK' else 'border-slate-800 bg-slate-900' }} p-3">
+  <div class="flex flex-wrap items-center gap-2 mb-1">
+    <span class="text-xs font-semibold text-slate-200">📦 Market Fact Pack — {{ symbol }}</span>
+    <span class="text-[10px] font-mono text-slate-500">{{ facts.get('rule') }} · fingerprint {{ facts.get('fingerprint') }}</span>
+    {% set inv = facts.get('invariants', {}) %}
+    {% if inv.get('state') == 'OK' %}
+    <span class="text-[10px] px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-400 font-semibold">INVARIANTS OK · {{ inv.get('checked', 11) }} rules</span>
+    {% else %}
+    <span class="text-[10px] px-2 py-0.5 rounded bg-rose-500/20 text-rose-300 font-bold">⛔ INVARIANTS {{ inv.get('state', 'FAILED') }}</span>
+    {% endif %}
+    <span class="text-[10px] text-slate-600">facts → deterministic state → explanation → UI · every page reads this object</span>
+  </div>
+  {% if facts.get('fault') %}
+  <div class="text-[11px] text-rose-300">FAULT — {{ facts.fault }}</div>
+  {% else %}
+  {% if inv.get('failed') %}
+  <ul class="text-[11px] text-rose-300 mb-2">
+    {% for f in inv.failed %}<li>⛔ {{ f }}</li>{% endfor %}
+  </ul>
+  {% endif %}
+  {% set lcb = facts.get('latest_closed_bar', {}) %}
+  {% set br = facts.get('breakout', {}) %}
+  {% set bf = br.get('facts') or {} %}
+  {% set win = facts.get('session_window') or {} %}
+  {% set rng = facts.get('pre_session_range') or {} %}
+  {% set bias = facts.get('bias', {}) %}
+  {% set evw = (facts.get('news') or {}).get('event_window') or {} %}
+  {% set pos = facts.get('position', {}) %}
+  {% set sig = facts.get('signal', {}) %}
+  {% set ev = facts.get('evidence', {}).get('verdicts', {}) %}
+  <div class="grid md:grid-cols-3 lg:grid-cols-4 gap-x-6 gap-y-1 text-[11px] font-mono">
+    <div><span class="text-slate-500">latest closed 15m</span>
+      <span class="text-slate-200">{% if lcb.get('open_ts') %}{{ lcb.open_ts.strftime('%H:%M') }}–{{ lcb.close_ts.strftime('%H:%M') }} UTC · close {{ lcb.close | px(symbol) }}{% else %}UNKNOWN{% endif %}</span>
+      <span class="text-slate-600">· candles {{ lcb.get('freshness') }}</span></div>
+    <div><span class="text-slate-500">live price</span>
+      <span class="text-slate-300">{{ facts.live_price.value | px(symbol) if facts.get('live_price', {}).get('value') is not none else 'UNKNOWN' }}</span>
+      <span class="text-slate-600">· display only, never state</span></div>
+    <div><span class="text-slate-500">session</span>
+      <span class="text-slate-200">{% if win %}{{ win.name }} {{ win.open_ts.strftime('%H:%M') }}–{{ win.close_ts.strftime('%H:%M') }} UTC · {{ win.phase }}{% else %}UNKNOWN{% endif %}</span></div>
+    <div><span class="text-slate-500">pre-NY range</span>
+      <span class="text-slate-200">{% if rng.get('high') is not none %}{{ rng.low | px(symbol) }}–{{ rng.high | px(symbol) }}{% if rng.get('bars') is not none %} · {{ rng.bars }}/{{ rng.expected }} bars{% endif %}{% else %}NOT MEASURABLE{% endif %}</span></div>
+    <div><span class="text-slate-500">breakout</span>
+      <span class="text-slate-200">{{ br.get('phase') or 'UNKNOWN' }}</span>
+      {% if bf.get('broken_edge') is not none %}<span class="text-slate-600">· edge {{ bf.broken_edge | px(symbol) }} · {{ bf.distance_atr if bf.get('distance_atr') is not none else '?' }} ATR away</span>{% endif %}</div>
+    <div><span class="text-slate-500">ATR(15m)</span>
+      <span class="text-slate-200">{{ bf.get('atr') if bf.get('atr') is not none else facts.get('atr', {}).get('15m', {}).get('value') }}</span>
+      {% set v15 = bf.get('atr_vintage_ts') or facts.get('atr', {}).get('15m', {}).get('vintage_ts') %}
+      <span class="text-slate-600">· vintage {% if v15 %}{{ v15.strftime('%H:%M') }} UTC bar{% else %}UNKNOWN{% endif %}</span></div>
+    <div><span class="text-slate-500">structure</span>
+      <span class="text-slate-200">{% for tf, st in facts.get('structure', {}).items() %}{{ tf }} {{ st.state }}{{ ' · ' if not loop.last }}{% endfor %}</span></div>
+    <div><span class="text-slate-500">bias</span>
+      <span class="{{ 'text-amber-400' if bias.get('state') == 'STALE' else 'text-slate-200' }}">{{ bias.get('label') }}</span></div>
+    <div><span class="text-slate-500">event window</span>
+      <span class="text-slate-200">{{ evw.get('phase', 'UNKNOWN') }}</span>
+      <span class="text-slate-600">· ±{{ evw.get('windows', {}).get('event_min', 30) }}m · calendar {{ evw.get('calendar_state', 'UNKNOWN') }}</span></div>
+    <div><span class="text-slate-500">evidence</span>
+      {% if ev.get('overall') %}<span class="{{ 'text-emerald-400' if ev.overall.tone == 'good' else 'text-rose-400' if ev.overall.tone == 'bad' else 'text-slate-400' }}">{{ ev.overall.icon }} {{ ev.overall.verdict }} {{ '%+.3f' % ev.overall.expectancy_r if ev.overall.expectancy_r is not none else '' }}R n={{ ev.overall.n }}</span>{% else %}<span class="text-slate-500">UNKNOWN</span>{% endif %}</div>
+    <div><span class="text-slate-500">position</span> <span class="text-slate-200">{{ pos.get('state', 'NONE') }}</span></div>
+    <div><span class="text-slate-500">signal</span> <span class="{{ 'text-amber-400' if sig.get('state') == 'EXPIRED' else 'text-slate-200' }}">{{ sig.get('state', 'NONE') }}</span>{% if sig.get('signal_id') %} <span class="text-slate-600">· {{ sig.signal_id }} · {{ sig.age_h }}h</span>{% endif %}</div>
+    <div><span class="text-slate-500">zone</span> <span class="text-slate-200">{{ facts.get('zone', {}).get('label') }}</span></div>
+  </div>
+  {# ── structure vs EMA200 reconciliation, one line per timeframe (item 6) ── #}
+  {% if facts.get('reconciliation') %}
+  <div class="mt-2 text-[11px] font-mono">
+    <span class="text-[10px] uppercase tracking-wider text-slate-500">structure ↔ EMA200 · {{ (facts.reconciliation.values() | list)[0].rule }} · explains, never replaces the classifier</span>
+    {% for tf, r in facts.reconciliation.items() %}
+    <div><span class="text-slate-500 uppercase">{{ tf }}</span>
+      <span class="text-slate-300">{{ r.structure }}</span>
+      {% if r.ema200 is not none %}· <span class="text-slate-400">{{ r.price_vs_ema }} {{ r.slope }} EMA200 {{ r.ema200 | px(symbol) }}</span>{% else %}· <span class="text-slate-500">no EMA200</span>{% endif %}
+      → <span class="{{ {'ALIGNED':'text-emerald-400','CONFLICTING':'text-rose-400'}.get(r.result, 'text-amber-300') }}">{{ r.result }}</span>
+      <span class="text-slate-600">— {{ r.why }}{% if r.structure_bar_ts and r.ema_bar_ts %} · structure bar {{ r.structure_bar_ts.strftime('%H:%M') }} / EMA bar {{ r.ema_bar_ts.strftime('%H:%M') }} UTC{% endif %}</span></div>
+    {% endfor %}
+  </div>
+  {% endif %}
+  {% endif %}
+</div>
+{% endif %}
+{%- endmacro %}
+
+{# ── the per-bar session timeline (item 18): recomputed, never narrated ── #}
+{% macro ny_timeline(ny, symbol) -%}
+{% if ny and ny.get('timeline') %}
+<div class="mt-2 bg-slate-950/60 rounded-lg px-3 py-2">
+  <div class="text-[10px] uppercase tracking-wider text-slate-500 mb-1">🕒 session state timeline — one deterministic observation per closed 15m bar ({{ ny.rule }}); a transition here is the facts crossing a rule, never a stored story</div>
+  <table class="data w-full text-[11px]">
+    <tr><th>bar</th><th>close</th><th>ATR(15m) · vintage</th><th>dist to edge</th><th>phase</th><th>explanation</th></tr>
+    {% for t in ny.timeline[-12:] %}
+    <tr>
+      <td class="font-mono text-slate-500">{{ t.t }}–{{ t.close_t }}</td>
+      <td class="font-mono text-slate-300">{{ t.close | px(symbol) }}</td>
+      <td class="font-mono text-slate-500">{{ t.atr if t.atr is not none else 'UNKNOWN' }} · {{ t.t }} bar</td>
+      <td class="font-mono text-slate-400">{{ t.distance_atr if t.distance_atr is not none else '—' }}{% if t.distance_atr is not none %} ATR{% endif %}</td>
+      <td class="font-semibold {{ {'RETEST':'text-sky-300','BREAKOUT_CONFIRMED':'text-emerald-400','CONTINUATION':'text-emerald-400','BACK_IN_RANGE':'text-amber-400','FAILED_BREAKOUT':'text-amber-400','BREAKOUT_DEVELOPING':'text-sky-300','REVERSAL':'text-amber-400'}.get(t.state, 'text-slate-300') }}">{{ t.phase }}</td>
+      <td class="text-slate-500">{{ t.explanation }}</td>
+    </tr>
+    {% endfor %}
+  </table>
+</div>
+{% endif %}
+{%- endmacro %}

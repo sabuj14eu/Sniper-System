@@ -1,5 +1,9 @@
 {% extends "dash/_base.html" %}
 {% block content %}
+{% from "dash/_fact_pack.html" import fact_pack, ny_timeline %}
+{# v5.25 — the fact pack renders ABOVE the bridge conditional: its
+   existence must not depend on a bridge being configured (v4.33). #}
+{{ fact_pack(facts, symbol) }}
 {# 📈 CHART (v4.27) — candles plus the levels that matter.
 
    Drawn on a plain canvas ON PURPOSE. The V7 plan forbids new
@@ -132,6 +136,25 @@
         <span class="text-slate-400">Price now</span>
       </div>
     </div>
+    {# v5.25 — item 10: the expired plan → its position → the journal →
+       the outcome, joined by signal_id and ticket. The plan stays
+       historical; the reader no longer has to find the close elsewhere. #}
+    {% if plan_history and plan_history.get('plan') %}
+    <div class="mt-2 text-[11px] border border-slate-800 rounded-lg px-2 py-1.5 bg-slate-950/40">
+      <div class="text-[10px] uppercase tracking-wider text-slate-500">📜 what became of this plan · {{ plan_history.rule }}</div>
+      <div class="font-mono text-slate-300">{{ plan_history.chain }}</div>
+      {% for ph in plan_history.positions %}
+      <div class="text-[10px] text-slate-500">ticket #{{ ph.ticket }} {{ ph.side }} · opened {{ ph.opened.strftime('%d %b %H:%M') if ph.opened else '?' }} UTC
+        {% if ph.closed %}· closed {{ ph.closed.strftime('%d %b %H:%M') }} UTC at {{ ph.exit | px(symbol) if ph.exit is not none else '?' }}{% endif %}
+        · journal {{ ph.journal_n }} row(s) · outcome <b class="text-slate-300">{{ ph.outcome }}{{ ' / ' ~ ph.outcome_action if ph.outcome_action }}</b>{% if ph.outcome_at %} at {{ ph.outcome_at.strftime('%d %b %H:%M') }} UTC{% endif %}</div>
+      {% endfor %}
+      <div class="text-[10px] text-slate-600">{{ plan_history.note }}</div>
+    </div>
+    {% endif %}
+    {% if facts and not facts.get('fault') and facts.get('signal', {}).get('rr') %}
+    {% set rrp = facts.signal.rr %}
+    <div class="mt-1 text-[10px] font-mono text-slate-600">R:R provenance ({{ rrp.rule }}): {{ rrp.note }} · source: {{ rrp.source }}</div>
+    {% endif %}
     {# v5.19 — the plan's stop and the broker's stop are two different
        facts (4377.12 vs 4377.69 on the GOLD page). When a position is
        open, the broker's stop is printed here, beside the plan's, with
@@ -552,8 +575,10 @@
     <div>
       <div class="text-[10px] uppercase tracking-wider text-slate-500">overall asset profile</div>
       {% if ov.get('n', 0) >= 20 %}
-      <div class="font-mono {{ 'text-rose-300' if ov.expectancy_r < 0 else 'text-emerald-400' }}">
-        {{ '%+.3f' % ov.expectancy_r }}R · n={{ ov.n }} · {{ ov.confidence }}</div>
+      {% set ovv = ov.get('verdict', {}) %}
+      <div class="font-mono {{ 'text-rose-300' if ovv.get('tone') == 'bad' else 'text-emerald-400' if ovv.get('tone') == 'good' else 'text-slate-400' }}">
+        {{ ovv.get('icon', '') }} {{ ovv.get('verdict', 'UNKNOWN') }} · {{ '%+.3f' % ov.expectancy_r }}R · n={{ ov.n }} · {{ ov.confidence }}</div>
+      {% if ov.get('population') %}<div class="text-[10px] text-slate-600">population: {{ ov.population.name }} · {{ ov.population.dimensions | join(' · ') }} · {{ ov.population.period }} · n={{ ov.population.n }} · {{ '%+.3f' % ov.population.expectancy_r if ov.population.expectancy_r is not none else '?' }}R</div>{% endif %}
       {% else %}
       <div class="text-slate-500">UNKNOWN · n={{ ov.get('n', 0) }} — under the floor, not a verdict</div>
       {% endif %}
@@ -561,9 +586,11 @@
       {% if vd.get('cell') == 'UNKNOWN' %}
       <div class="text-slate-500">UNKNOWN · n={{ vd.get('n', 0) }} — {{ vd.get('condition') }}</div>
       {% else %}
-      <div class="{{ 'text-emerald-400' if vd.cell == 'POSITIVE CELL' else 'text-rose-300' }} font-semibold">
-        {{ vd.cell }} · {{ '%+.3f' % vd.expectancy_r }}R · n={{ vd.n }}</div>
+      {% set vdv = vd.get('verdict', {}) %}
+      <div class="{{ 'text-emerald-400' if vdv.get('tone') == 'good' else 'text-rose-300' if vdv.get('tone') == 'bad' else 'text-slate-400' }} font-semibold">
+        {{ vdv.get('icon', '') }} {{ vd.cell }} · {{ '%+.3f' % vd.expectancy_r }}R · n={{ vd.n }}</div>
       <div class="text-[10px] text-slate-500">at: {{ vd.get('condition') }}</div>
+      {% if vd.get('population') %}<div class="text-[10px] text-slate-600">population: {{ vd.population.name }} · dimensions {{ vd.population.dimensions | join(' · ') }} · {{ vd.population.period }} · n={{ vd.population.n }} — a different cell than the overall line above, which is the whole asset</div>{% endif %}
       {% endif %}
       {% if vd.get('dropped') %}<div class="text-[10px] text-slate-600">backoff level: dropped {{ vd.dropped | join(' → ') }} to reach n≥20</div>
       {% elif vd.get('cell') != 'UNKNOWN' %}<div class="text-[10px] text-slate-600">backoff level: exact cell — no dimensions dropped</div>{% endif %}
@@ -681,7 +708,7 @@
   <div class="bg-slate-900 border border-slate-800 rounded-xl p-4">
     <div class="flex items-baseline justify-between mb-2">
       <div class="text-[10px] uppercase tracking-wider text-slate-500">New York — {{ symbol }}</div>
-      <div class="text-[10px] text-slate-600"><span class="font-mono">ny-v1</span> ·
+      <div class="text-[10px] text-slate-600"><span class="font-mono">{{ ny.rule }}</span> ·
         <span class="text-amber-400/80 font-semibold">UNVALIDATED</span></div>
     </div>
     <div class="text-xl font-bold
@@ -727,8 +754,14 @@
     <div class="mt-2 text-xs text-slate-500">Pre-NY range
       <span class="font-mono text-slate-300">{{ '%.*f'|format(decimals, ny.range_low) }}
         – {{ '%.*f'|format(decimals, ny.range_high) }}</span>
-      <span class="text-[10px] text-slate-600">(last {{ 8 }} closed 15m bars before 13:00 UTC)</span></div>
+      <span class="text-[10px] text-slate-600">({{ ny.session_window.pre_range_def if ny.get('session_window') else 'canonical pre-NY window' }} · {{ ny.session_window.rule if ny.get('session_window') else '' }})</span></div>
     {% endif %}
+    {% if ny.get('facts') %}
+    <div class="text-[10px] font-mono text-slate-600 mt-2">facts: bar {{ ny.facts.bar_open_ts.strftime('%H:%M') }}–{{ ny.facts.bar_close_ts.strftime('%H:%M') }} UTC · close {{ '%.*f'|format(decimals, ny.facts.close) }}
+      · edge {{ '%.*f'|format(decimals, ny.facts.broken_edge) if ny.facts.broken_edge is not none else '—' }} · dist {{ ny.facts.distance_atr if ny.facts.distance_atr is not none else '—' }} ATR
+      · ATR({{ ny.facts.atr_tf }}) {{ ny.facts.atr if ny.facts.atr is not none else 'UNKNOWN' }} · vintage {{ ny.facts.atr_vintage_ts.strftime('%H:%M') if ny.facts.atr_vintage_ts else '?' }} UTC bar · phase {{ ny.phase }}</div>
+    {% endif %}
+    {{ ny_timeline(ny, symbol) }}
     <div class="text-[11px] text-slate-600 mt-3">A state is a description of closed bars, not an instruction.
       Yesterday's breakout can never sit on today's screen: past its window it renders EXPIRED.</div>
   </div>
@@ -756,7 +789,7 @@
       <td class="font-mono text-slate-500">#{{ m.ticket }}</td>
       <td class="text-slate-300">{{ m.state }}</td>
       <td class="font-semibold {{ {'EXIT_WARNING':'text-rose-400','EXIT':'text-rose-400','PROTECT':'text-amber-300','MOVE_SL':'text-amber-300','TRAIL':'text-amber-300','TP1':'text-violet-300','HOLD':'text-slate-200'}.get(m.action, 'text-slate-400') }}">{{ m.action or '—' }}</td>
-      <td class="text-slate-500">{{ m.why }}</td>
+      <td class="text-slate-500">{{ m.why }}{% if m.get('inputs') %}<div class="text-[10px] font-mono text-slate-600">inputs: fill {{ m.inputs.fill_price }} · stop {{ m.inputs.current_broker_stop }} · price {{ m.inputs.current_price }} · risk {{ m.inputs.risk_distance }} · beyond {{ m.inputs.distance_beyond_stop }} → {{ m.inputs.pct_of_risk_beyond }}% · ticket {{ m.inputs.ticket }}</div>{% endif %}</td>
       <td class="text-[10px] text-sky-400">{% if m.changed %}🔄 {% for k, val in m.changed.items() %}{{ k }}: {{ val }}{{ ' · ' if not loop.last }}{% endfor %}{% endif %}</td>
     </tr>
     {% endfor %}

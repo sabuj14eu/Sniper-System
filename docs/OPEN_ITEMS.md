@@ -1,6 +1,27 @@
 # OPEN ITEMS — written down so they don't stay "later" forever
 
-## ⚡ START HERE (new session, 2026-09-02 23:30 UTC)
+## ⚡ START HERE (new session, 2026-09-03 — v5.25)
+
+**v5.25 is the correctness/hardening pass Shyam ordered on the v5.24
+GOLD desk** (RETEST · UP rendered 3.06 ATR from the edge). Branch
+`claude/gold-ny-breakout-correctness-ek8562`, no migration. CHANGELOG
+5.25 is the record. Two watch-items it opens:
+
+1. **Two 15m structure reads exist by design.** The intraday lane
+   classifies ≈120 closed 15m bars (decision snapshot); the scalp lane
+   classifies 240 (`tf_candidate`). Same classifier, same rule, more
+   bars — they agree unless one has fewer than two confirmed swings.
+   The fact pack records both (`structure.15m.lane_read`). **Finding
+   if:** they disagree on a live page — then the lookback must be
+   named on the lane, not unified (a frozen engine never changes in
+   place).
+2. **⛔ INVARIANTS FAILED on a live page.** The checker names the rule.
+   It is never a display bug: it is two producers disagreeing, and the
+   fix is at the producer. **Finding if:** the strip appears on any
+   page for more than one 15m bar (a one-bar appearance at a 15m close
+   can be the snapshot racing the NY walk — say so if seen, and it
+   becomes item 3).
+
 
 Read CLAUDE.md, then **docs/HANDOFF_PLATFORM_SESSION.md** (the state,
 the habits, and the paste-ready opening prompt for a new window), then

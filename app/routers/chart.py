@@ -230,6 +230,11 @@ _WAIT_CONF = {
         "text": ("wait for structure confirmation — 15m must print HH/HL "
                  "(for a BUY) or LH/LL (for a SELL); mixed structure "
                  "builds nothing.")},
+    "STRUCTURE_UNKNOWN": {
+        "type": "STRUCTURE_CONFIRMATION", "status": "NOT CONFIRMED",
+        "text": ("wait for structure to be MEASURED — not enough confirmed "
+                 "15m swing points yet; this is UNKNOWN, not mixed: nothing "
+                 "was measured.")},
     "NEWS_HIGH": {
         "type": "NEWS_WINDOW", "status": "NOT CONFIRMED",
         "text": "wait for the high-impact news window to pass."},
@@ -243,7 +248,8 @@ _WAIT_CONF = {
 }
 
 
-def _bot_state(db: Session, sym: str, mgmt: dict | None = None) -> dict:
+def _bot_state(db: Session, sym: str, mgmt: dict | None = None,
+               view: dict | None = None) -> dict:
     """🤖 LIVE BOT STATE for the chart (v4.63). Not a new engine: this is
     the desk's own intraday candidate (auto-v1 — the /three-lane recorded
     one), recomputed from closed bars on every render, exactly as /desk
@@ -262,7 +268,10 @@ def _bot_state(db: Session, sym: str, mgmt: dict | None = None) -> dict:
     try:
         from app.services.desk import desk_view
 
-        v = desk_view(db, sym)
+        # v5.25 — ONE desk_view per render: the router computes it once
+        # and hands the same object to the fact pack, so the chart's bot
+        # state and the pack's facts cannot come from two instants.
+        v = view if view is not None else desk_view(db, sym)
     except Exception as exc:                     # noqa: BLE001
         return {"fault": f"could not compute the bot state: "
                          f"{type(exc).__name__}: {str(exc)[:140]}"}
@@ -367,6 +376,22 @@ def _bot_state(db: Session, sym: str, mgmt: dict | None = None) -> dict:
             "as_of": utcnow(), "timeline": timeline}
 
 
+def _facts(db: Session, sym: str, **kw) -> dict:
+    """The fact pack, FAULT-not-raise in production; in strict mode
+    (tests, BB_STRICT_INVARIANTS=1) an invariant failure propagates so
+    a contradiction fails the build instead of rendering."""
+    from app.services.invariants import strict
+    from app.services.market_facts import fact_pack
+
+    try:
+        return fact_pack(db, sym, **kw)
+    except Exception as exc:                     # noqa: BLE001
+        if strict():
+            raise
+        return {"fault": f"{type(exc).__name__}: {str(exc)[:160]}",
+                "invariants": {"state": "FAULT", "failed": [str(exc)[:160]]}}
+
+
 def _position_lines(mgmt: dict | None, symbol: str) -> list[dict]:
     """The REAL position's lines for the chart canvas (v5.20).
 
@@ -425,6 +450,8 @@ def _mgmt_journal(db: Session, sym: str) -> list[dict]:
         return [{"t": aware(m.created_at).strftime("%d %b %H:%M"),
                  "ticket": m.ticket, "state": m.state, "action": m.action,
                  "why": (m.why or [""])[0],
+                 # v5.25 — the reproducible inputs behind a percentage
+                 "inputs": (m.levels or {}).get("stop_through"),
                  "changed": m.changed or {}} for m in rows]
     except Exception:                            # noqa: BLE001
         return []
@@ -472,7 +499,15 @@ def chart_page(request: Request, symbol: str = "GOLD", tf: str = "15",
     # envelope spec. Computed FIRST (v4.64) so the bot state can enter
     # the ACTIVE stage when a real position exists.
     mgmt = panel(db, sym)
-    bot = _bot_state(db, sym, mgmt)
+    # v5.25 — the desk view is computed ONCE here and shared by the bot
+    # state and the Market Fact Pack below (item 2: one fact set).
+    try:
+        from app.services.desk import desk_view
+
+        view = desk_view(db, sym)
+    except Exception:                            # noqa: BLE001
+        view = None
+    bot = _bot_state(db, sym, mgmt, view=view)
     # v4.65 — the Adaptive Decision card (approved spec): cells explain,
     # nothing gates; SHADOW until the ceremony says otherwise.
     from app.services.adaptive_profile import news_regime, symbol_card
@@ -504,7 +539,24 @@ def chart_page(request: Request, symbol: str = "GOLD", tf: str = "15",
         cards = side_cards(db, sym, bot, mmap)
     except Exception as exc:                     # noqa: BLE001
         cards = {"fault": f"{type(exc).__name__}: {str(exc)[:140]}"}
+    # v5.25 — 📦 THE MARKET FACT PACK: every shared fact on this page,
+    # assembled once from the producers above and checked for
+    # contradictions (services/invariants). The context reader is
+    # imported HERE, in the display layer, and handed down (its guard).
+    from app.services.trend_context import mtf_context
+
+    try:
+        trend = mtf_context(db, sym)
+    except Exception as exc:                     # noqa: BLE001
+        trend = {"fault": f"{type(exc).__name__}: {str(exc)[:120]}", "tfs": []}
+    facts = _facts(db, sym, view=view, mgmt=mgmt, trend=trend,
+                   adaptive=adaptive_card, bot=bot, cards=cards)
+    # v5.25 — item 10: the expired plan's own position and its outcome.
+    from app.services.plan_history import plan_outcome
+
     return templates.TemplateResponse(request, "dash/chart.html", {
+        "facts": facts, "trend": trend,
+        "plan_history": plan_outcome(db, sym),
         "user": user, "active": "chart", "now": utcnow(),
         "symbol": sym, "tf": tf, "timeframes": ALLOWED_TF,
         # v4.35: the symbol picker was a bare text box here while /desk

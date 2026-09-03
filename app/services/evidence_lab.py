@@ -87,8 +87,18 @@ def desk_summary(db: Session) -> dict:
             weighted += fn
     expectancy = round(tot_r / weighted, 3) if weighted else None
     state = "MEASURED" if weighted >= 20 else "LOW SAMPLE"
+    # v5.25 — the sample-size word (MEASURED) and the sign verdict
+    # (POSITIVE/NEGATIVE) are two facts; both ride, neither colours the
+    # other (services/verdict is the only producer of the second).
+    from app.services.verdict import evidence_verdict
+
     return {"state": state, "n": n, "filled": filled,
             "resolved": weighted, "expectancy_r": expectancy,
+            "verdict": evidence_verdict(expectancy, weighted),
+            "population": {"name": "all platform lanes, fill-rate buckets",
+                           "dimensions": ["pooled over every symbol and lane"],
+                           "period": "all stored resolved rows",
+                           "n": weighted, "expectancy_r": expectancy},
             "rule": "fill-rate-by-distance",
             "note": (f"pooled over {weighted} filled candidate(s); the full "
                      f"cuts, floors and contamination accounting live in the "

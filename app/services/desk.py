@@ -220,7 +220,11 @@ def tf_candidate(db: Session, symbol: str, tf: str = SWING_TF,
     if not atr_val:
         reasons.append("NO_ATR")
     if structure not in ("HH/HL", "LH/LL"):
-        reasons.append("STRUCTURE_MIXED")
+        # v5.25 — STRUCTURE_MIXED names a MEASURED mixed read; an
+        # unmeasured one is STRUCTURE_UNKNOWN. Same gate, two words.
+        from app.services.structure import reason_for
+
+        reasons.append(reason_for(structure))
     common = {**base, "structure": structure, "atr": round(atr_val, 5) if atr_val else None,
               "recent_high": r_high, "recent_low": r_low,
               "last_close": px_round(last, symbol), "bars": len(rows),
@@ -238,6 +242,12 @@ def tf_candidate(db: Session, symbol: str, tf: str = SWING_TF,
                            f"({_bc['span']}) — the ATR below is from the "
                            f"same bars, so the ratio comes from one "
                            f"snapshot"),
+              # v5.25 — ATR VINTAGE: the closed bar the ATR was measured
+              # through, named, so "4.96 ATR" can never be an old level
+              # re-divided by a newer ATR without the page saying so.
+              "atr_tf": tf, "atr_vintage_ts": _bc.get("open_ts"),
+              "atr_vintage_close_ts": _bc.get("close_ts"),
+              "atr_vintage": _bc.get("span"),
               "freshness": "LIVE" if fresh else "STALE"}
     if reasons:
         return {**common, "decision": "WAIT", "reasons": reasons}
@@ -360,13 +370,24 @@ def validity(c: dict, *, news: str | None = None, bias: str | None = None,
                              + " — a limit that never fills is not a trade"})
     h = history or {}
     measured = bool(h.get("n"))
-    checks.append({"ok": None if not measured else h["n"] >= 20,
+    # v5.25 — the ✓/✗ on this row is the EVIDENCE VERDICT (services/
+    # verdict), derived from the expectancy: a negative expectancy can
+    # never wear a tick. It used to mean "a sample exists", which is a
+    # different question (still printed, as the sample-size word). The
+    # lane verdict below never read this row as a hard check, so no
+    # decision moves.
+    from app.services.verdict import evidence_verdict
+
+    evd = evidence_verdict(h.get("expectancy"), h.get("n") or 0)
+    checks.append({"ok": evd["ok"] if measured else None,
                    "label": "Measured history",
+                   "verdict": evd,
                    "detail": (f"{h.get('key')}: n={h['n']}"
                               + (f" · expectancy {h['expectancy']:+}R"
                                  if h.get("expectancy") is not None else
                                  " · expectancy not scored yet")
-                              + f" · {h.get('verdict') or 'sample ok'}")
+                              + f" · {h.get('verdict') or 'sample ok'}"
+                              + f" · verdict {evd['verdict']} {evd['icon']} ({evd['why']})")
                    if measured else
                    f"{h.get('key', 'this setup class')}: n=0 — HISTORICAL EDGE UNKNOWN, "
                    "this platform has never scored this setup class yet"})
@@ -684,6 +705,20 @@ def desk_view(db: Session, symbol: str, user_id: int | None = None) -> dict:
     # numbers its own distance was computed from.
     intraday.setdefault("last_close", last)
     intraday.setdefault("atr", levels.get("atr"))
+    # v5.25 — the ATR vintage as a printed span, so no template ever has
+    # to format the snapshot's ISO text itself (that shape 500'd /desk
+    # whenever the intraday lane held a candidate).
+    try:
+        from datetime import datetime as _dt, timedelta as _td
+
+        _lb = ds["market"].get("last_bar_ts")
+        _lb = _dt.fromisoformat(_lb) if isinstance(_lb, str) else _lb
+        intraday.setdefault("atr_tf", "15m")
+        intraday.setdefault("atr_vintage_ts", _lb.isoformat() if _lb else None)
+        intraday.setdefault("atr_vintage", (f"{_lb:%H:%M}–{_lb + _td(minutes=15):%H:%M} UTC"
+                                            if _lb else None))
+    except (TypeError, ValueError):
+        intraday.setdefault("atr_vintage", None)
     lanes = [_wrap(intraday, "🟩 Intraday", "15m · 40-bar structure — the same "
                    "candidate /three-lane records")]
     for h in HORIZONS:

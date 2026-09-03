@@ -1,7 +1,7 @@
 # HANDOFF — the platform session (written 2026-09-02, v5.17)
 
 This is for the NEXT Claude window. The previous one grew too heavy to
-continue. State below is as of v5.24. Read CLAUDE.md first (the laws), then this file (the state and
+continue. State below is as of v5.25. Read CLAUDE.md first (the laws), then this file (the state and
 the habits), then `docs/OPEN_ITEMS.md` (the debts). Do not start work
 until you have read all three.
 
@@ -68,9 +68,20 @@ traceback, the version chip on any page reads the new VERSION.
 
 ## 3. THE STATE ON HANDOFF
 
-- **v5.24 ready; v5.23 live, migration applied 2026-09-03 10:35 UTC**
-  (8 twins removed, index present, ghost cleared). 723 tests. Nothing
-  pending.
+- **v5.25 ready (branch `claude/gold-ny-breakout-correctness-ek8562`);
+  v5.24 live.** The correctness/hardening pass on the v5.24 GOLD desk:
+  ny-v2 (`services/session_state`, a pure state machine over an
+  immutable per-bar fact pack — RETEST can no longer survive a bar
+  that is 3 ATR from the edge), the canonical session window
+  (`services/session_window`), one structure vocabulary
+  (`services/structure`), the evidence verdict (`services/verdict`),
+  one event window (`services/event_window`), the Market Fact Pack
+  (`services/market_facts`) rendered on Desk / Chart / Live Brain, and
+  the invariant checker (`services/invariants`) that RAISES under
+  pytest and prints ⛔ INVARIANTS FAILED in production. No migration,
+  no threshold moved. Read CHANGELOG 5.25 in full.
+- **v5.23 migration applied 2026-09-03 10:35 UTC** (8 twins removed,
+  index present, ghost cleared).
 - **v5.00–v5.17 in one breath:** the observability milestone
   (`/admin/engineering`, seven deterministic watchers, incident
   lifecycle), `/brain-view`, NVDA onboarded, the Trade Desk split into
@@ -189,6 +200,22 @@ daily break, whether a limit filled), it says CANNOT SEPARATE or
 `label`, `state`, `beyond`, `news`, `age_min` all kept their exact
 values; `label_state`, `condition`, `side`, `news_dims`, `bar_clock`
 were added beside them.
+
+**A state may only persist if its predicate still holds on the newest
+closed bar.** ny-v1 set RETEST when a bar earned it and no later bar
+could clear it; the explanation was rebuilt from the stale word. The
+shape to hunt: a walk that assigns `state = X` in one branch and has
+no branch for the bar that contradicts X. The fix is never a clearing
+branch — it is a pure function of (facts, explicit memory) evaluated
+on every bar, with the explanation generated from the same facts.
+Every state on this platform now carries its fact pack; a state without
+one is the next v5.24.
+
+**Rendered == computed, by construction.** Decide on the same rounded
+figure the page prints (the retest is judged on the 2-dp distance), and
+let the invariant checker prove the sentence carries the number. A
+template that recomputes a colour from a different field than the word
+beside it is the 0.000R-reads-POSITIVE fault.
 
 **Measure "cheap" on the box before believing it.** v5.12's "one cheap
 read model" was 2,180 ms on the box — the same aggregation as the Lab.

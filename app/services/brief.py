@@ -38,7 +38,7 @@ from __future__ import annotations
 
 import logging
 import re
-from datetime import timedelta
+from datetime import datetime, timedelta
 
 from sqlalchemy.orm import Session
 
@@ -90,10 +90,16 @@ def _survey(db: Session, symbol: str, ds: dict) -> dict:
 
     out: list[dict] = []
     atr_by_tf: dict = {}
+    atr_vintage: dict = {}          # v5.25 — tf → the closed bar's open ts
     structures: dict = {}
     m = ds.get("market") or {}
     lv = m.get("levels") or {}
     atr_by_tf["15m"] = lv.get("atr")
+    try:                                   # ISO text from the snapshot dict
+        atr_vintage["15m"] = (datetime.fromisoformat(m["last_bar_ts"])
+                              if m.get("last_bar_ts") else None)
+    except (TypeError, ValueError):
+        atr_vintage["15m"] = None
     structures["15m"] = m.get("structure") or "UNKNOWN"
     for name, value, tf, lb in (("recent high", lv.get("recent_high"), "15m", 40),
                                 ("recent low", lv.get("recent_low"), "15m", 40),
@@ -110,6 +116,7 @@ def _survey(db: Session, symbol: str, ds: dict) -> dict:
             continue
         if c.get("atr") is not None:
             atr_by_tf[h["tf"]] = c["atr"]
+            atr_vintage[h["tf"]] = c.get("atr_vintage_ts")
         if c.get("structure"):
             structures[h["tf"]] = c["structure"]
         for name, key in (("high", "recent_high"), ("low", "recent_low")):
@@ -124,7 +131,8 @@ def _survey(db: Session, symbol: str, ds: dict) -> dict:
             continue
         seen.add(key)
         uniq.append(lvl)
-    return {"ladder": uniq, "atr_by_tf": atr_by_tf, "structures": structures}
+    return {"ladder": uniq, "atr_by_tf": atr_by_tf, "structures": structures,
+            "atr_vintage": atr_vintage}
 
 
 def _levels(db: Session, symbol: str, ds: dict) -> list[dict]:
@@ -157,14 +165,25 @@ def level_type(lvl: dict, price: float | None) -> str:
 
 
 def _measure(ladder: list[dict], price: float | None, atr_by_tf: dict,
-             symbol: str) -> list[dict]:
+             symbol: str, atr_vintage: dict | None = None) -> list[dict]:
     """Publish each level with its distance — in price and in ATR of its
-    OWN timeframe, so 'far' means the same thing on GOLD and EURUSD."""
+    OWN timeframe, so 'far' means the same thing on GOLD and EURUSD.
+
+    v5.25 — every row carries the ATR VALUE and the ATR VINTAGE (the
+    closed bar the ATR was measured through), so "3.55 ATR" is auditable
+    against a named observation, never an old level over a newer ATR."""
     out = []
+    atr_vintage = atr_vintage or {}
     for lvl in ladder:
+        a_tf = lvl.get("tf") if atr_by_tf.get(lvl.get("tf")) else "15m"
         a = atr_by_tf.get(lvl.get("tf")) or atr_by_tf.get("15m")
+        vin = atr_vintage.get(a_tf)
         dist = None if price is None else round(lvl["value"] - price, 6)
         out.append({
+            "atr_value": a,
+            "atr_vintage_ts": vin.isoformat() if hasattr(vin, "isoformat") else vin,
+            "atr_vintage": (f"{vin:%H:%M} UTC bar" if hasattr(vin, "strftime") else
+                            "UNKNOWN"),
             "level_price": px_round(lvl["value"], symbol),
             "level_type": level_type(lvl, price),
             "name": lvl["name"],
@@ -531,7 +550,8 @@ def build_brief(db: Session, symbol: str, kind: str = "DAILY",
         # high on WHICH dimension.
         "news_dimensions": _news_dimensions(db, symbol),
         "data_state": data_state,
-        "levels": _measure(ladder, price, atr_by_tf, symbol),
+        "levels": _measure(ladder, price, atr_by_tf, symbol,
+                           survey.get("atr_vintage")),
         "scenario_decided_by_engine": scen["current"],
         "bull": scen["bull"], "bear": scen["bear"], "neutral": scen["neutral"],
         "news_events": news,

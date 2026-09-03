@@ -31,29 +31,33 @@
   <td>{% if r.get('retired') %}{# v5.22 — a human decision, dated, with its reason; never STALE Nd forever #}
       <span title="{{ r.retired[1] }}">{{ badge('RETIRED', 'slate') }}</span>
       <div class="text-[9px] text-slate-600">retired {{ r.retired[0][:10] }} — by decision, not by silence · history kept</div>
-      {% elif r.stale_h %}<span title="Freshness Law: bias older than 24 market-clock hours is INVALID — not neutral, not a zone">{{ badge('STALE ' ~ (r.stale_h / 24) | round | int ~ 'd', 'yellow') }}</span>
-      <div class="text-[9px] text-slate-600">brain silent {{ (r.stale_h / 24) | round | int }}d — candles unaffected</div>
+      {% elif r.stale_h %}<span title="Freshness Law: bias older than 24 market-clock hours is INVALID — not neutral, not a zone">{{ badge('bias STALE · bias age ' ~ (r.stale_h / 24) | round | int ~ 'd', 'yellow') }}</span>
+      <div class="text-[9px] text-slate-600">brain bias silent {{ (r.stale_h / 24) | round | int }}d — candles unaffected</div>
       {% elif r.bias %}{{ badge(r.bias.trend|upper, 'green' if r.bias.trend=='bullish' else 'red' if r.bias.trend=='bearish' else 'slate') }}{% else %}—{% endif %}</td>
   <td class="text-xs">{{ r.regime }}</td>
   <td>{% if r.score is not none %}
     <div class="flex items-center gap-2"><div class="w-16 h-1.5 bg-slate-800 rounded-full overflow-hidden">
       <div class="h-full {{ 'bg-emerald-500' if r.score>=70 else 'bg-amber-500' if r.score>=50 else 'bg-slate-600' }}" style="width:{{ r.score }}%"></div></div>
       <span class="font-semibold" title="source: {{ r.score_src }}{% if r.source %} ({{ r.source }}){% endif %}">{{ r.score }}</span></div>
-    {% if r.council %}<div class="text-[10px] text-slate-600" title="the council verdict keeps its OWN timestamp — a fresh trend never makes an old veto look new">council {{ r.council.decision[:18] }}{% if r.council.as_of %} · {{ r.council.as_of|age }}{% else %} · age unknown{% endif %}</div>{% endif %}
+    {% if r.council %}<div class="text-[10px] text-slate-600" title="the council verdict keeps its OWN timestamp — a fresh trend never makes an old veto look new">council {{ r.council.decision[:18] }}{% if r.council.as_of %} · decision age: {{ r.council.as_of|age }}{% else %} · decision age unknown{% endif %}</div>{% endif %}
     {% else %}—{% endif %}</td>
   <td>{% if r.market.fresh %}
       <span class="text-xs text-emerald-400">LIVE</span>
-      <span class="text-xs text-slate-400">{{ r.market.structure or 'MIXED' }}</span>
+      <span class="text-xs text-slate-400">{{ r.market.structure or 'UNKNOWN' }}</span>
       <span class="text-[9px] text-slate-600">our candles</span>
       {% if r.market.vwap_dist_atr is not none %}<span class="text-[10px] text-slate-600">· VWAP {{ r.market.vwap_dist_atr }} ATR</span>{% endif %}
       {% else %}<span class="text-xs text-amber-500" title="no closed candle within the staleness window">NO DATA{% if r.market.age_min %} · {{ r.market.age_min }}m{% endif %}</span>{% endif %}</td>
-  <td>{{ badge(r.zone, 'green' if r.zone=='BUY ZONE' else 'red' if r.zone=='SELL ZONE' else 'slate') }}</td>
+  <td>{# v5.25 — item 13 (option A): a directional zone needs directional 15m structure; MIXED/UNKNOWN reads WAIT with its reason #}
+    {% set zv = r.get('zone_view') %}
+    {% if zv %}<span title="{{ zv.why }}">{{ badge(zv.label, zv.tone) }}</span>
+    {% if not zv.directional and r.zone in ('BUY ZONE', 'SELL ZONE') %}<div class="text-[9px] text-slate-600">bias-only zone {{ r.zone }} — {{ zv.why }}</div>{% endif %}
+    {% else %}{{ badge(r.zone, 'green' if r.zone=='BUY ZONE' else 'red' if r.zone=='SELL ZONE' else 'slate') }}{% endif %}</td>
   <td>{% if r.signal %}
     <span class="{{ 'text-emerald-400' if r.signal.direction=='BUY' else 'text-rose-400' }} text-xs font-semibold">{{ r.signal.direction }}</span>
     {{ badge(r.lifecycle, 'green' if r.lifecycle in ('ACTIVE','EXECUTED') else 'red' if r.lifecycle=='REJECTED' else 'yellow' if r.lifecycle=='EXPIRED' else 'slate') }}
     {% if r.conflict %}<span title="Latest decision does not match the current market zone — decision may not be actionable now">⚠️</span>{% endif %}
     {% else %}<span class="text-slate-600 text-xs">NONE</span>{% endif %}</td>
-  <td class="text-xs text-slate-500">{{ r.signal.created_at|age if r.signal else '—' }}</td>
+  <td class="text-xs text-slate-500" title="decision age — when the platform mirrored the latest decision">{% if r.signal %}decision age: {{ r.signal.created_at|age }}{% else %}—{% endif %}</td>
   <td>{% if r.position %}{{ badge('OPEN', 'blue') }}{% else %}<span class="text-slate-600 text-xs">—</span>{% endif %}</td>
   <td class="text-[10px]">
     {% set av = r.get('adaptive', {}).get('verdict', {}) %}

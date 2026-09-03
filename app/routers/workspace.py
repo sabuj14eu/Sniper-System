@@ -136,9 +136,20 @@ def radar_rows(db: Session, symbols: list[str], user_id: int | None = None) -> l
         # carried on the row so the Radar can say it instead of STALE Nd
         # forever. Never inferred from the silence itself.
         from app.services.engineering import is_retired
+        from app.services.market_facts import bias_fact, zone_view
+        from app.services.structure import canonical
+
+        # v5.25 — the ONE bias fact (same gate, same timestamp column)
+        # and the structure-aware zone (item 13, option A): MIXED or
+        # UNKNOWN structure never renders a directional zone. `zone`
+        # keeps its bias-only value for the conflict flag (append-only).
+        bf = bias_fact(db, sym)
+        zv = zone_view(bf, snap.get("structure"))
 
         rows.append({
             "symbol": sym, "bias": b, "bias_raw": b_raw, "stale_h": stale_h,
+            "bias_fact": bf, "zone_view": zv,
+            "structure": canonical(snap.get("structure")),
             "retired": is_retired(sym),
             "signal": sig,
             "market": {"structure": snap.get("structure"),

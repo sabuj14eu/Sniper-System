@@ -336,7 +336,11 @@ def test_the_ny_column_walks_the_session_deterministically(client):
     db.commit()
     st = ny_state(db, "MGNY", now=now)
     assert st["state"] == "BREAKOUT_CONFIRMED"
-    assert st["evidence"] == "UNVALIDATED" and st["rule"] == "ny-v1"
+    # v5.25: the engine is ny-v2 — a changed rule set is a NEW versioned
+    # engine, never an in-place edit (V7 self-dependence plan). The
+    # assertion encoded the old version string, not a property.
+    assert st["evidence"] == "UNVALIDATED" and st["rule"] == "ny-v2"
+    assert st["phase"] == "BREAKOUT_UP" and st["facts"]["confirmed"] is True
 
     # One close beyond then back inside -> FAILED_BREAKOUT.
     db.query(Candle).filter(Candle.symbol == "MGNY",
@@ -415,7 +419,7 @@ def test_the_ny_block_renders_even_with_no_bridge_configured(user_client, client
     # …and the panel + NY block are STILL on the page.
     assert "New York — GOLD" in page.text
     assert "Position management — GOLD" in page.text
-    assert "ny-v1" in page.text
+    assert "ny-v2" in page.text      # v5.25: the engine version the page runs
 
 
 def test_the_ny_block_names_its_fault_instead_of_disappearing(user_client, client, monkeypatch):
@@ -476,7 +480,13 @@ def test_the_wait_state_carries_a_countdown(client):
 def test_after_the_close_says_closed_not_a_stale_breakout(client):
     """21:00–24:00 UTC used to fall through and re-report the finished
     session as if it were live. FRESHNESS LAW: a closed session is a
-    state of its own."""
+    state of its own.
+
+    v5.25: that state is now EXPIRED, not NO_TRADE. NO_TRADE also meant
+    "the market is closed (weekend)" — one word carrying two facts, the
+    fault the handoff tells us to hunt. The old assertion encoded the
+    shared word; the property (a finished session never re-reports as
+    live, and says when it closed) is unchanged and still asserted."""
     from datetime import timedelta as td
 
     from app.database import SessionLocal
@@ -489,7 +499,8 @@ def test_after_the_close_says_closed_not_a_stale_breakout(client):
         now -= td(days=1)
     _mk_candles(db, "NYSHUT", now, n=20, first=100.0)
     st = ny_state(db, "NYSHUT", now=now)
-    assert st["state"] == "NO_TRADE" and "NY closed at 21:00 UTC" in st["detail"]
+    assert st["state"] == "EXPIRED" and "NY closed at 21:00 UTC" in st["detail"]
+    assert st["phase"] == "EXPIRED"
     _clean(db, "NYSHUT")
     db.close()
 
@@ -521,7 +532,7 @@ def test_the_desk_renders_the_ny_lane_beside_the_four_horizons(user_client):
         assert lane in page.text, f"the {lane} lane vanished"
     # …and the fifth, which is the whole point of this release.
     assert "🗽 New York" in page.text
-    assert "ny-v1" in page.text
+    assert "ny-v2" in page.text      # v5.25: the engine version the page runs
     # with the link through to the bar-by-bar view
     assert "/chart?symbol=" in page.text
 
