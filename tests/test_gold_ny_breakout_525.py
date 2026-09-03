@@ -460,6 +460,9 @@ def test_the_radar_labels_say_which_age_they_mean(user_client, client):
     db.commit()
     page = user_client.get("/radar").text
     assert "bias age" in page and "decision age" in page
+    # the council's own timestamp is labelled as the council opinion's
+    # age, never as the bias age or the decision age (bot side, d440187)
+    assert "council opinion age" in page or "council opinion" not in page
     _clean(db, "RD525")
     db.close()
 

@@ -159,6 +159,13 @@ fingerprint.
 
 No migration. Deploy line unchanged. 757 tests.
 
+**5.25.1 (same day, bot side d440187):** the brain now pushes ONE row per
+canonical symbol with the council opinion riding on the fresh row as
+`council_as_of` (the SILVER/US100 staleness was two rows per instrument,
+the stale one landing last). The Radar's council line is labelled
+`council opinion age: Nd` — never the bias age, never the decision age.
+Ingest already stored `council_as_of`; nothing else changed.
+
 ## 5.24 — the drift banner says when, not "reload"
 
 Shyam, 12:43 UTC, on a GOLD desk reading REFERENCE MOVED 2.53 ATR with

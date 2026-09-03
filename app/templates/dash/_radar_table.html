@@ -39,7 +39,7 @@
     <div class="flex items-center gap-2"><div class="w-16 h-1.5 bg-slate-800 rounded-full overflow-hidden">
       <div class="h-full {{ 'bg-emerald-500' if r.score>=70 else 'bg-amber-500' if r.score>=50 else 'bg-slate-600' }}" style="width:{{ r.score }}%"></div></div>
       <span class="font-semibold" title="source: {{ r.score_src }}{% if r.source %} ({{ r.source }}){% endif %}">{{ r.score }}</span></div>
-    {% if r.council %}<div class="text-[10px] text-slate-600" title="the council verdict keeps its OWN timestamp — a fresh trend never makes an old veto look new">council {{ r.council.decision[:18] }}{% if r.council.as_of %} · decision age: {{ r.council.as_of|age }}{% else %} · decision age unknown{% endif %}</div>{% endif %}
+    {% if r.council %}<div class="text-[10px] text-slate-600" title="the council verdict keeps its OWN timestamp — a fresh trend never makes an old veto look new">{# v5.25.1 — bot side, d440187: the council's verdict now rides on the FRESH market row with its own council_as_of. Its age is the COUNCIL OPINION's age — never the bias age (the row's as_of) and never the decision age (the mirrored signal's, in the Decision column). #}council opinion {{ r.council.decision[:18] }}{% if r.council.as_of %} · council opinion age: {{ r.council.as_of|age }}{% else %} · council opinion age unknown{% endif %}</div>{% endif %}
     {% else %}—{% endif %}</td>
   <td>{% if r.market.fresh %}
       <span class="text-xs text-emerald-400">LIVE</span>
