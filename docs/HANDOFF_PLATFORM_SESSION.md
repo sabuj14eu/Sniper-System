@@ -1,7 +1,7 @@
 # HANDOFF — the platform session (written 2026-09-02, v5.17)
 
 This is for the NEXT Claude window. The previous one grew too heavy to
-continue. State below is as of v5.21. Read CLAUDE.md first (the laws), then this file (the state and
+continue. State below is as of v5.22. Read CLAUDE.md first (the laws), then this file (the state and
 the habits), then `docs/OPEN_ITEMS.md` (the debts). Do not start work
 until you have read all three.
 
@@ -68,7 +68,7 @@ traceback, the version chip on any page reads the new VERSION.
 
 ## 3. THE STATE ON HANDOFF
 
-- **v5.21 ready; v5.20 live.** 714 tests. No migration pending.
+- **v5.22 ready; v5.21 live.** 717 tests. No migration pending.
 - **v5.00–v5.17 in one breath:** the observability milestone
   (`/admin/engineering`, seven deterministic watchers, incident
   lifecycle), `/brain-view`, NVDA onboarded, the Trade Desk split into
@@ -88,8 +88,7 @@ traceback, the version chip on any page reads the new VERSION.
 ## 4. PENDING — SHYAM'S, NO DEADLINE
 
 Two MT5 clicks (GOLD #1900277473 close; SILVER orphan stop). INC-0001
-APPROVE/RESOLVE, INC-0003 RESOLVE on `/admin/engineering`. The dead-row
-call on USOIL/XRPUSD/USA500 (C11). DD-guard numbers. PLAT-EXPOSURE-1
+APPROVE/RESOLVE, INC-0003 RESOLVE on `/admin/engineering`. DD-guard numbers. PLAT-EXPOSURE-1
 (NVDA+US100 as one exposure).
 
 ## 5. PENDING — YOURS, WHEN ASKED

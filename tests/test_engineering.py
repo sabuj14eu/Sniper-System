@@ -778,7 +778,11 @@ def test_v5_did_not_change_any_rule_for_the_existing_assets(client):
     assert SYMBOL_ALIASES["USOIL"] == "OIL"
 
     # 3. only the instrument that actually ended is retired
-    assert set(RETIRED_SYMBOLS) == {"US10Y"}
+    # v5.22 — three rows retired by Shyam's explicit decision, 2026-09-03
+    # ("retire XRPUSD USA500 USOIL ... no writer, by decision"). This
+    # guard exists so a retirement can never slip in as a side effect;
+    # it is updated here, with the decision named, and nowhere else.
+    assert set(RETIRED_SYMBOLS) == {"US10Y", "XRPUSD", "USA500", "USOIL"}
     for live in ("GOLD", "SILVER", "US100", "BTC", "EURUSD", "NVDA"):
         from app.services.engineering import is_retired
         assert is_retired(live) is None, live

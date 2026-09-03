@@ -6,8 +6,8 @@ Read CLAUDE.md, then **docs/HANDOFF_PLATFORM_SESSION.md** (the state,
 the habits, and the paste-ready opening prompt for a new window), then
 this file. Current state in six lines:
 
-- **Platform v5.21 ready to deploy**, 714 tests passing, branch
-  `claude/brother-bot-trading-platform-58o7gr` (v5.20 is live).
+- **Platform v5.22 ready to deploy**, 717 tests passing, branch
+  `claude/brother-bot-trading-platform-58o7gr` (v5.21 is live).
   No migration pending.
 - **Three days of screen-honesty fixes shipped** (v5.14–v5.17): every
   one was a true value under a label answering a different question.
@@ -19,8 +19,10 @@ this file. Current state in six lines:
   keeping it is Shyam's call, not either session's.
 - **Still owed by the platform:** PLAT-HOLDOUT-1, the startup schema
   guard, and a legend audit (render every documented desk state once).
-- **The bias-gap root cause is bot-side (c378012)**, with its falsifier
-  recorded below; the platform deliberately changed nothing.
+- **Bias gaps CLOSED (2026-09-03 09:30 push):** SILVER and US100
+  refreshed once the bridge served enough bars, XRP was already LIVE —
+  the v5.15 prediction held. XRPUSD/USA500/USOIL RETIRED by Shyam's
+  decision (C11 done).
 - **Nothing about the trading logic changed and nothing may.** Every
   v5.16/5.17 rename kept its threshold; see EVIDENCE AUTHORITY.
 

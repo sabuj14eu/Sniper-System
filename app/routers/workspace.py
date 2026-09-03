@@ -132,8 +132,14 @@ def radar_rows(db: Session, symbols: list[str], user_id: int | None = None) -> l
         # candles are live and the Autonomous Bot is finding setups on
         # them. Both are shown, each labelled with its own source.
         snap = scanner_build_snapshot(db, sym, "15m")
+        # v5.22 — RETIRED is a human fact (engineering.RETIRED_SYMBOLS),
+        # carried on the row so the Radar can say it instead of STALE Nd
+        # forever. Never inferred from the silence itself.
+        from app.services.engineering import is_retired
+
         rows.append({
             "symbol": sym, "bias": b, "bias_raw": b_raw, "stale_h": stale_h,
+            "retired": is_retired(sym),
             "signal": sig,
             "market": {"structure": snap.get("structure"),
                        "fresh": bool(snap.get("candle_fresh")),
@@ -326,15 +332,19 @@ def macro(request: Request, db: Session = Depends(get_db), user: User = Depends(
     # not vote).
     from app.services.scanner import bias_freshness
 
+    from app.services.engineering import is_retired
+
     all_bias = []
     for b in db.query(MarketBias).all():
         fresh, stale_h = bias_freshness(b, b.symbol)
         all_bias.append({"symbol": b.symbol, "trend": b.trend,
-                         "confidence": b.confidence, "stale_h": stale_h})
+                         "confidence": b.confidence, "stale_h": stale_h,
+                         # v5.22 — a retired row is named, not counted stale
+                         "retired": is_retired(b.symbol)})
     macro_rows = [b for b in all_bias if b["symbol"] in MACRO_SYMBOLS]
     asset_rows = [b for b in all_bias if b["symbol"] not in MACRO_SYMBOLS]
     directional = [b for b in all_bias if b["trend"] != "neutral" and not b["stale_h"]]
-    stale_count = sum(1 for b in all_bias if b["stale_h"])
+    stale_count = sum(1 for b in all_bias if b["stale_h"] and not b["retired"])
     alignment = round(sum(b["confidence"] for b in directional) / len(directional)) if directional else 0
     events = (
         db.query(EconomicEvent).filter(EconomicEvent.event_time >= utcnow() - timedelta(hours=6))

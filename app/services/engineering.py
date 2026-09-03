@@ -57,6 +57,23 @@ CONTRACT_SAMPLE = 50           # last N mirrored payloads to type-check
 # Retired symbols are still NAMED on every verdict. Retired is not
 # hidden; it is a different fact, reported as itself.
 RETIRED_SYMBOLS = {
+    # v5.22 — three rows retired by Shyam's explicit decision, 2026-09-03,
+    # in his words. Retirement is a HUMAN fact recorded here, never a
+    # timer's inference: these were STALE for 21-35 days and the platform
+    # refused to conclude anything from that silence until told.
+    "XRPUSD": ("2026-09-03 09:30 UTC",
+               "pre-alias leftover now that XRP is live — the ingest "
+               "canonicalizes XRPUSD to XRP, so this row can never be "
+               "written again. No writer, by decision, 2026-09-03 (Shyam). "
+               "Nothing deleted; history stays."),
+    "USA500": ("2026-09-03 09:30 UTC",
+               "dead alert since 2026-08-01. No writer, by decision, "
+               "2026-09-03 (Shyam). Nothing deleted; history stays."),
+    "USOIL": ("2026-09-03 09:30 UTC",
+              "pre-alias name for OIL — the ingest canonicalizes USOIL to "
+              "OIL, so this row can never be written again. No writer, by "
+              "decision, 2026-09-03 (Shyam). Nothing deleted; history "
+              "stays."),
     "US10Y": ("2026-08-27 20:58 UTC",
               "broker contract roll with NO SUCCESSOR — no US 10-year "
               "contract in either terminal's catalogue (confirmed on both "

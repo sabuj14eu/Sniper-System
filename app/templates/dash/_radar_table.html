@@ -28,7 +28,10 @@
 <tr class="cursor-pointer" onclick="location='/asset/{{ r.symbol }}'">
   <td class="font-bold text-white">{{ r.symbol }}
     {% if r.bias_raw %}<span class="text-[10px] {{ 'text-amber-500' if r.stale_h else 'text-slate-600' }}" title="bias data age">· {{ r.bias_raw.updated_at|age }}</span>{% endif %}</td>
-  <td>{% if r.stale_h %}<span title="Freshness Law: bias older than 24 market-clock hours is INVALID — not neutral, not a zone">{{ badge('STALE ' ~ (r.stale_h / 24) | round | int ~ 'd', 'yellow') }}</span>
+  <td>{% if r.get('retired') %}{# v5.22 — a human decision, dated, with its reason; never STALE Nd forever #}
+      <span title="{{ r.retired[1] }}">{{ badge('RETIRED', 'slate') }}</span>
+      <div class="text-[9px] text-slate-600">retired {{ r.retired[0][:10] }} — by decision, not by silence · history kept</div>
+      {% elif r.stale_h %}<span title="Freshness Law: bias older than 24 market-clock hours is INVALID — not neutral, not a zone">{{ badge('STALE ' ~ (r.stale_h / 24) | round | int ~ 'd', 'yellow') }}</span>
       <div class="text-[9px] text-slate-600">brain silent {{ (r.stale_h / 24) | round | int }}d — candles unaffected</div>
       {% elif r.bias %}{{ badge(r.bias.trend|upper, 'green' if r.bias.trend=='bullish' else 'red' if r.bias.trend=='bearish' else 'slate') }}{% else %}—{% endif %}</td>
   <td class="text-xs">{{ r.regime }}</td>
@@ -70,12 +73,13 @@
 {% set dead = rows | selectattr('dead') | list %}
 {% if dead %}
 <div class="mt-2 bg-slate-950/60 border border-slate-800 rounded-lg px-3 py-2">
-  <div class="text-[10px] uppercase tracking-wider text-slate-500 mb-1">💀 dead feeds — no data or 11d+ stale · delete the alert or revive the feed; limbo is not a state</div>
+  <div class="text-[10px] uppercase tracking-wider text-slate-500 mb-1">💀 dead feeds — no data, 11d+ stale, or RETIRED by decision · delete the alert, revive the feed, or retire it by name; limbo is not a state</div>
   <div class="flex flex-wrap gap-x-4 gap-y-1 text-[11px]">
     {% for r in dead %}
     <a href="/asset/{{ r.symbol }}" class="text-slate-500 hover:text-slate-300">
       {{ r.symbol }}
-      {% if r.stale_h %}<span class="text-slate-600">· stale {{ (r.stale_h / 24) | round | int }}d</span>{% endif %}
+      {% if r.get('retired') %}<span class="text-slate-500" title="{{ r.retired[1] }}">· RETIRED {{ r.retired[0][:10] }}</span>
+      {% elif r.stale_h %}<span class="text-slate-600">· stale {{ (r.stale_h / 24) | round | int }}d</span>{% endif %}
       {% if not r.market.fresh and not r.market.structure %}<span class="text-slate-600">· NO DATA</span>{% endif %}</a>
     {% endfor %}
   </div>

@@ -1,5 +1,31 @@
 # Changelog
 
+## 5.22 — three rows retired, by decision, by name
+
+Shyam, 2026-09-03: *"retire XRPUSD USA500 USOIL — XRPUSD is a pre-alias
+leftover now that XRP is live; USA500 is a dead alert since 2026-08-01;
+USOIL is the pre-alias name for OIL. Reason: no writer, by decision."*
+
+Those three had read STALE 21d / 35d / 22d on the Radar and the Macro
+page for weeks, and the platform refused — three times — to conclude
+anything from that silence on its own. Now told, it records the fact:
+`RETIRED_SYMBOLS` carries each name with the date and Shyam's reason,
+and every place that used to print `STALE Nd` prints **RETIRED ·
+2026-09-03 · by decision** with the reason in the tooltip — the Radar
+row, the dead-feeds strip, and both Macro blocks. The Macro stale count
+no longer counts them. Nothing is deleted; history stays. The guard
+test that pins the retired set is updated with the decision named, so a
+retirement can never slip in as a side effect.
+
+**And the bias-gap prediction from v5.15 is now closed.** The brain's
+09:30 push log carried SILVER and US100 (`pushed=15 … updated: 15,
+refused: []`): they refreshed once the bridge served enough bars, as
+predicted. XRP had already gone LIVE. The US10Y push was switched off
+bot-side by env. No platform change was needed for any of it.
+
+No migration. 717 tests.
+
+
 ## 5.21 — a stop that did not fire is not a stop; and the chart zooms
 
 **STOP_THROUGH.** The ETH page (and GOLD before it) showed an orphan
