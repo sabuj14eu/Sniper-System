@@ -6,7 +6,7 @@ Read CLAUDE.md, then **docs/HANDOFF_PLATFORM_SESSION.md** (the state,
 the habits, and the paste-ready opening prompt for a new window), then
 this file. Current state in six lines:
 
-- **Platform v5.23 LIVE, migration APPLIED 2026-09-03 10:35 UTC:** 8 twin
+- **Platform v5.24 ready (v5.23 LIVE, migration APPLIED 2026-09-03 10:35 UTC):** 8 twin
   groups removed (facts in audit_log as `trade_twin_removed`, 0 refused),
   `uq_trade_ticket` created, `open_rows_for_ticket = 0`. The GOLD ghost
   (#1900277473) cleared on its own — Brain View reads `Open position

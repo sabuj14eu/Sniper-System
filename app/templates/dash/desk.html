@@ -587,16 +587,20 @@
 {% set drift = v.get('drift', {}) %}
 {% if drift.get('state') == 'MOVED' %}
 <div class="bg-rose-950/60 border border-rose-700 rounded-xl p-3 mb-3 text-sm">
-  <b class="text-rose-300">⚠️ REFERENCE MOVED — REFRESH REQUIRED</b>
+  <b class="text-rose-300">⚠️ REFERENCE MOVED — WAITING FOR THE NEXT 15m CLOSE</b>
   <span class="text-slate-300">— {{ drift.get('reason') }}</span>
   <div class="text-[11px] text-slate-400 font-mono mt-1">
     snapshot price {{ drift.get('snapshot_price') | px(symbol) }} → current {{ drift.get('current_price') | px(symbol) }}
     · Δ {{ drift.get('delta') }} ({{ drift.get('delta_pct') }}%) = {{ drift.get('drift_atr') }} ATR(15m)
     · snapshot as of {{ v.snapshot.get('meta', {}).get('ts', '—') }} UTC
     · latest stored bar {{ drift.get('latest_bar_ts').strftime('%H:%M') if drift.get('latest_bar_ts') else '?' }} UTC ({{ drift.get('latest_bar_tf') }})</div>
-  <div class="text-[11px] text-slate-500 mt-1">The structural reference below was calculated before this move and
-    should be regenerated (the page reloads itself; this banner clears when the reference is current).
-    Operational freshness threshold {{ drift.get('threshold_atr') }} ATR — not a trading rule, and no trade is created or blocked by it.</div>
+  {# v5.24 — say WHEN, not "reload". The reference is the last CLOSED 15m
+     bar; nothing but the next close can move it. #}
+  <div class="text-[11px] text-slate-500 mt-1">The structural reference below is the last <b>CLOSED 15m bar</b>, computed before this move.
+    {% if drift.get('clears_at') %}The next 15m bar closes at <b class="text-slate-300 font-mono">{{ drift.clears_at.strftime('%H:%M') }} UTC</b> — this banner cannot clear before then, however many times the page reloads; it clears then only if price has settled within {{ drift.get('threshold_atr') }} ATR of the new close.{% endif %}
+    {% if drift.get('event_in_window') %}<div class="mt-1 text-amber-300/90">📰 A calendar release sits inside this window:
+      <b>{{ drift.event_in_window.at }} UTC · {{ drift.event_in_window.title }}</b> ({{ drift.event_in_window.impact }}) — named because it is in the data, not asserted as the cause.</div>{% endif %}
+    <div class="mt-1">Operational freshness threshold {{ drift.get('threshold_atr') }} ATR (BB_REFRESH_DRIFT_ATR) — not a trading rule. No trade is created or blocked by it; every lane's own verdict below is unchanged by this banner.</div></div>
 </div>
 {% elif drift.get('state') == 'OK' %}
 <div id="ref-drift-ok" class="text-[10px] text-slate-600 mb-3 font-mono"
@@ -640,7 +644,7 @@
   <div class="bg-rose-950/50 border border-rose-800 rounded-lg px-2 py-1 mb-2 text-[11px]">
     <b class="text-rose-300">⛔ DECISION BLOCKED — DATA FRESHNESS</b>
     <span class="text-slate-400">— this evaluation predates the current move
-      ({{ v.drift.get('drift_atr') }} ATR); levels below are history, not a current plan.</span></div>
+      ({{ v.drift.get('drift_atr') }} ATR); levels below are history, not a current plan.{% if v.drift.get('clears_at') %} Re-evaluates at the {{ v.drift.clears_at.strftime('%H:%M') }} UTC close.{% endif %}</span></div>
   {% endif %}
   {% if c and c.get('entry') %}
   <div class="text-lg font-bold {{ 'text-emerald-400' if 'BUY' in (c.get('order_type') or c.get('decision') or '') else 'text-rose-400' }}">
@@ -730,7 +734,8 @@
   {% if v.get('drift', {}).get('state') == 'MOVED' %}
   <div class="bg-rose-950/50 border border-rose-800 rounded-lg px-2 py-1 mb-2 text-[11px]">
     <b class="text-rose-300">⛔ DECISION BLOCKED — DATA FRESHNESS</b>
-    <span class="text-slate-400">— reference moved {{ v.drift.get('drift_atr') }} ATR since evaluation.</span></div>
+    <span class="text-slate-400">— reference moved {{ v.drift.get('drift_atr') }} ATR since evaluation.{% if v.drift.get('clears_at') %} Re-evaluates at the {{ v.drift.clears_at.strftime('%H:%M') }} UTC close.{% endif %}
+      The lane's own verdict beside this is unchanged by the banner.</span></div>
   {% endif %}
   {% set c = lane.c %}
   {% if c.get('entry') %}

@@ -21,6 +21,8 @@ desk invents nothing, and a stale feed produces NO levels (Freshness Law).
 """
 from __future__ import annotations
 
+from datetime import timedelta
+
 from sqlalchemy.orm import Session
 
 from app.models.trading import Candle
@@ -727,7 +729,8 @@ def reference_drift(db: Session, symbol: str, ref_price: float | None,
     snapshot row itself is append-only and is never rewritten."""
     threshold = _drift_threshold()
     base = {"rule": "ref-drift-v1", "threshold_atr": threshold,
-            "snapshot_price": ref_price}
+            "snapshot_price": ref_price, "clears_at": None,
+            "event_in_window": None}
     if ref_price is None:
         return {**base, "state": "UNKNOWN",
                 "reason": "no reference price in this snapshot"}
@@ -746,11 +749,44 @@ def reference_drift(db: Session, symbol: str, ref_price: float | None,
     delta = cur - float(ref_price)
     drift_atr = abs(delta) / float(atr_val)
     moved = drift_atr >= threshold
+    # v5.24 — WHEN this clears, and WHAT sits inside the move. The banner
+    # said "the page reloads itself; this clears when the reference is
+    # current" — but the reference is the last CLOSED 15m bar, so no
+    # reload can clear it before the next 15m close. Shyam read a 2.53
+    # ATR move at 12:43 (a 20-point jump in the eleven minutes after
+    # 12:30) as "everything wrong today". It was a data release landing
+    # on a pre-release structure, and the desk refusing to plan on it
+    # for up to fifteen minutes. Both facts are now on the banner,
+    # measured: the next close time, and any calendar release inside
+    # the window — named, never asserted as the cause.
+    newest_ts = aware(newest.ts)
+    nxt = newest_ts + timedelta(minutes=15)
+    clears_at = nxt.replace(minute=(nxt.minute // 15) * 15, second=0, microsecond=0)
+    event = None
+    try:
+        from app.models.trading import EconomicEvent
+
+        # window: from 45 minutes before the newest bar up to NOW — a
+        # release the feed has not caught up to yet is still a fact.
+        win_lo = newest_ts - timedelta(minutes=45)
+        rows = (db.query(EconomicEvent)
+                .filter(EconomicEvent.event_time >= win_lo,
+                        EconomicEvent.event_time <= utcnow() + timedelta(minutes=1),
+                        EconomicEvent.impact.in_(("high", "medium")))
+                .order_by(EconomicEvent.event_time.desc()).all())
+        hit = next((e for e in rows
+                    if symbol in (e.affected_symbols or [])), None)
+        if hit is not None:
+            event = {"title": hit.title, "impact": hit.impact,
+                     "at": aware(hit.event_time).strftime("%H:%M")}
+    except Exception:                        # noqa: BLE001 — a note, never a crash
+        event = None
     return {**base, "state": "MOVED" if moved else "OK",
             "current_price": cur, "delta": round(delta, 5),
             "delta_pct": round(delta / float(ref_price) * 100, 3),
             "drift_atr": round(drift_atr, 2),
-            "latest_bar_ts": aware(newest.ts), "latest_bar_tf": newest.tf,
+            "clears_at": clears_at, "event_in_window": event,
+            "latest_bar_ts": newest_ts, "latest_bar_tf": newest.tf,
             "reason": (f"price moved {drift_atr:.2f} ATR(15m) since this "
                        f"reference was computed — operational threshold "
                        f"{threshold} ATR (BB_REFRESH_DRIFT_ATR), not a "

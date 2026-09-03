@@ -1,5 +1,34 @@
 # Changelog
 
+## 5.24 — the drift banner says when, not "reload"
+
+Shyam, 12:43 UTC, on a GOLD desk reading REFERENCE MOVED 2.53 ATR with
+every lane DECISION BLOCKED: *"why block this. Did you change trading
+logic?"*
+
+**No.** `reference_drift` dates from v4.57, and `git diff` from v5.15 to
+HEAD touches neither it, its threshold, `STRUCTURE_MIXED`, the lane
+rules, `MIN_RR`, `STALE_BARS` nor `SL_ATR`. What he saw was a 20-point
+move in the eleven minutes after 12:30 UTC — a data-release window —
+landing on a structural reference computed from the 12:15–12:30 bar,
+and the desk refusing to plan on pre-move structure until the next 15m
+close. The lanes' own verdicts were WAIT · STRUCTURE_MIXED regardless;
+the banner blocks nothing and never has.
+
+**But the banner lied about how it clears.** It said *"the page reloads
+itself; this banner clears when the reference is current."* The
+reference is the last CLOSED 15m bar; nothing but the next close can
+move it, and a reader reloading at 12:43 was being told to wait for
+something that could not happen before 12:45. It now says **when** —
+`the next 15m bar closes at 12:45 UTC — this banner cannot clear before
+then` — and, when the calendar has a high/medium-impact release for
+this symbol inside the window, **names it** (*"named because it is in
+the data, not asserted as the cause"*). The lane-level banners carry
+the re-evaluation time and say the lane's own verdict is unchanged.
+
+No migration. 723 tests.
+
+
 ## 5.23 — one broker ticket, one row
 
 **Root cause, measured by the bot side.** `trades` rows 155 and 156 were

@@ -68,7 +68,7 @@ def test_desk_renders_moved_banner_and_blocked_state(client, user_client):
     finally:
         db.close()
     page = user_client.get(f"/desk?symbol={SYM}").text
-    assert "REFERENCE MOVED — REFRESH REQUIRED" in page
+    assert "REFERENCE MOVED — WAITING FOR THE NEXT 15m CLOSE" in page   # v5.24 wording: when, not "reload"
     assert "DECISION BLOCKED — DATA FRESHNESS" in page
     assert "not a trading rule" in page
     assert "snapshot price" in page              # the recorded fields render
@@ -83,7 +83,7 @@ def test_quiet_market_shows_ok_not_banner(client, user_client):
     finally:
         db.close()
     page = user_client.get("/desk?symbol=FRSHCALM").text
-    assert "REFERENCE MOVED — REFRESH REQUIRED" not in page
+    assert "REFERENCE MOVED — WAITING FOR THE NEXT 15m CLOSE" not in page
     assert "reference drift" in page             # the OK line still shows
 
 
