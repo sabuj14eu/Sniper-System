@@ -1,5 +1,54 @@
 # Changelog
 
+## 5.23 — one broker ticket, one row
+
+**Root cause, measured by the bot side.** `trades` rows 155 and 156 were
+the same position (user 4, account 3, ticket 1900277473), created
+**70 ms apart**, both `open`. Five reporter processes were running on 1
+September; two posted the same open position at the same instant, and
+`POST /api/v1/heartbeat/trade`'s read-then-insert had nothing to collide
+with. The close from deal history updated 155. 156 was never touched
+again, and for two days the desk managed a ghost — EXIT_WARNING, then
+STOP_THROUGH — on a position the broker had closed at 4330.18. The
+concurrent writers were removed bot-side on 2 September (one reporter,
+PID 5336). This release closes the platform's half.
+
+**(1) Dedupe.** `trade-twins-v1` finds every group sharing (user,
+account, non-empty ticket), keeps the row that carries the close — the
+only one the broker's history ever touched — else the first written,
+and removes the rest **after writing every field of each removed row to
+`audit_log`** (action `trade_twin_removed`). A twin is not history; the
+removal is. Groups that disagree on symbol or direction are refused with
+the reason: a mismatch is a finding, not a cleanup. Dry-run by default.
+
+**(2) Uniqueness.** A **partial** unique index `uq_trade_ticket` on
+`trades (user_id, account_id, ticket) WHERE ticket <> ''` — partial
+because journal and manual rows carry a blank ticket and must not
+collide with each other. The heartbeat now flushes inside a try: a
+second concurrent insert collides and **adopts the winner's row**
+instead of minting a twin or failing the beat.
+
+After (1), the three ORPHAN management rows for 1900277473 resolve on
+their own: `mgmt.panel` reads `status = 'open'`, and there is no such
+row. If they do not, that is a separate finding — say so.
+
+### MIGRATION (order matters; the index cannot be created over twins)
+
+```
+cd /srv/brotherbot && docker compose exec app python -m scripts.dedupe_trade_twins
+```
+Read the DRY RUN: `removed` should list id 156 (kept_id 155) and any
+other twins; `refused` should be empty. Then:
+```
+cd /srv/brotherbot && docker compose exec app python -m scripts.dedupe_trade_twins --apply && docker compose exec -T db psql -U brotherbot -d brotherbot -c "CREATE UNIQUE INDEX IF NOT EXISTS uq_trade_ticket ON trades (user_id, account_id, ticket) WHERE ticket <> '';" -c "SELECT count(*) AS open_rows_for_ticket FROM trades WHERE ticket='1900277473' AND status='open';"
+```
+Correct output: `APPLIED: N twin group(s), N row(s) removed, 0 refused`,
+then `CREATE INDEX`, then `open_rows_for_ticket = 0`. `create_all` does
+not add indexes to an existing table, so the CREATE is not optional.
+
+721 tests.
+
+
 ## 5.22 — three rows retired, by decision, by name
 
 Shyam, 2026-09-03: *"retire XRPUSD USA500 USOIL — XRPUSD is a pre-alias

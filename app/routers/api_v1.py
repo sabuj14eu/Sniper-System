@@ -6,6 +6,7 @@ from __future__ import annotations
 
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.database import get_db
@@ -168,6 +169,22 @@ def trade_report(tr: TradeReport, db: Session = Depends(get_db), user: User = De
                       symbol=canonical_symbol(tr.symbol),
                       direction=tr.direction, lots=tr.lots, entry_price=tr.entry_price)
         db.add(trade)
+        # v5.23 — two writers 70 ms apart used to BOTH pass the read above
+        # and both insert (rows 155/156, the ghost GOLD position). The
+        # partial unique index uq_trade_ticket now makes the second insert
+        # collide; the loser adopts the winner's row instead of failing.
+        try:
+            db.flush()
+        except IntegrityError:
+            db.rollback()
+            trade = (db.query(Trade)
+                     .filter_by(user_id=user.id, account_id=acc.id, ticket=tr.ticket)
+                     .first())
+            if trade is None:                       # not the twin case
+                raise
+            acc = db.query(MT5Account).filter_by(id=acc.id).first()
+            sig = (db.query(Signal).filter_by(signal_id=tr.signal_id).first()
+                   if tr.signal_id else None)
     trade.exit_price, trade.sl, trade.tp = tr.exit_price, tr.sl, tr.tp
     trade.profit, trade.commission, trade.swap = tr.profit, tr.commission, tr.swap
     trade.session = tr.session

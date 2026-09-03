@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from datetime import datetime
 
-from sqlalchemy import JSON, Boolean, DateTime, Float, ForeignKey, Integer, String, Text, UniqueConstraint
+from sqlalchemy import Index, text, JSON, Boolean, DateTime, Float, ForeignKey, Integer, String, Text, UniqueConstraint
 from sqlalchemy import event as _sa_event
 from sqlalchemy import inspect as sa_inspect
 from sqlalchemy.orm import Mapped, mapped_column, relationship
@@ -336,6 +336,22 @@ class BrainArtifact(Base):
 
 class Trade(Base):
     __tablename__ = "trades"
+    # v5.23 — ONE ROW PER BROKER TICKET. Measured by the bot side: rows
+    # 155 and 156 were the same (user 4, account 3, ticket 1900277473),
+    # created 70 ms apart by two reporter processes, because the
+    # heartbeat's read-then-insert had no uniqueness to collide with.
+    # The close from history updated 155; 156 stayed "open" for two days
+    # and the desk managed a ghost. PARTIAL on purpose: journal and
+    # manual rows carry ticket "" and must not collide with each other.
+    # MIGRATION: run scripts/dedupe_trade_twins.py --apply FIRST, then
+    # CREATE UNIQUE INDEX uq_trade_ticket ON trades (user_id, account_id,
+    # ticket) WHERE ticket <> ''  (create_all does not add indexes to an
+    # existing table).
+    __table_args__ = (
+        Index("uq_trade_ticket", "user_id", "account_id", "ticket", unique=True,
+              postgresql_where=text("ticket <> ''"),
+              sqlite_where=text("ticket <> ''")),
+    )
 
     id: Mapped[int] = mapped_column(primary_key=True)
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)

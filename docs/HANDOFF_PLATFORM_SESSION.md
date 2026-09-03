@@ -1,7 +1,7 @@
 # HANDOFF — the platform session (written 2026-09-02, v5.17)
 
 This is for the NEXT Claude window. The previous one grew too heavy to
-continue. State below is as of v5.22. Read CLAUDE.md first (the laws), then this file (the state and
+continue. State below is as of v5.23. Read CLAUDE.md first (the laws), then this file (the state and
 the habits), then `docs/OPEN_ITEMS.md` (the debts). Do not start work
 until you have read all three.
 
@@ -68,7 +68,9 @@ traceback, the version chip on any page reads the new VERSION.
 
 ## 3. THE STATE ON HANDOFF
 
-- **v5.22 ready; v5.21 live.** 717 tests. No migration pending.
+- **v5.23 ready; v5.22 live.** 721 tests. **Migration pending**: dedupe
+  twin trade rows, then the partial unique index — CHANGELOG 5.23, in
+  that order.
 - **v5.00–v5.17 in one breath:** the observability milestone
   (`/admin/engineering`, seven deterministic watchers, incident
   lifecycle), `/brain-view`, NVDA onboarded, the Trade Desk split into
