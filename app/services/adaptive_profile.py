@@ -159,7 +159,8 @@ def symbol_card(db: Session, symbol: str, bot: dict | None = None) -> dict:
     verdict = profile_verdict(rows, ctx)
     ready = bot.get("stage") in ("DEVELOPING", "READY", "ACTIVE")
     decision = adaptive_decision(verdict, ready,
-                                 position_open=bot.get("stage") == "ACTIVE")
+                                 position_open=bool((bot.get("position_state") or {}).get(
+                                     "entry_closed", bot.get("stage") == "ACTIVE")))
     # population TWO's early tally — mirrored v7 signals + closed money
     sigs = (db.query(Signal.id, Signal.raw_payload)
             .filter(Signal.system == "v7", Signal.symbol == symbol).all())

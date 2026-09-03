@@ -440,7 +440,11 @@ def market_map(db: Session, sym: str, bot: dict, adaptive: dict) -> dict:
     # blocker ("TRAIL_STRUCTURE · waiting on: DATA FRESH" — two answers
     # to two different questions on one line). The checklist stays
     # visible as context for the NEXT entry; the why-not-now goes quiet.
-    position_open = bot.get("stage") == "ACTIVE"
+    # v5.19 — "any position" is the right question HERE (the entry is
+    # closed for the whole asset), read from the normalized state with
+    # the old boolean as fallback for callers that predate it.
+    position_open = bool((bot.get("position_state") or {}).get(
+        "entry_closed", bot.get("stage") == "ACTIVE"))
     if position_open:
         blocking = None
 
@@ -515,7 +519,22 @@ def side_cards(db: Session, sym: str, bot: dict, mmap: dict) -> dict:
     """Both sides, always — the BUY card and the SELL card never
     disappear, they change state. Deterministic; levels engine-only."""
     out = {}
-    pos = bot.get("stage") == "ACTIVE"
+    # v5.19 — THE LINE THAT LOST THE DIRECTION. This was
+    #     pos = bot.get("stage") == "ACTIVE"
+    # a boolean applied to BOTH sides of the loop below, so one real
+    # SELL position rendered "BUY — POSITION OPEN" beside "SELL —
+    # POSITION OPEN". The card now asks the normalized broker state
+    # which side is open; the other side says ENTRY CLOSED and why.
+    from app.services.position_state import card_for_side, position_state
+
+    ps = bot.get("position_state")
+    if ps is None:
+        # A caller that predates position_state. stage=="ACTIVE" still
+        # means a position exists (entry closed on both sides); its
+        # side is UNKNOWN here and is never guessed.
+        ps = (position_state([{"position": {"side": "?"}}])
+              if bot.get("stage") == "ACTIVE" else position_state(None))
+    pos = bool(ps.get("entry_closed"))
     # v4.80 (US100 live page): the card said DATA STALE while candles
     # were LIVE — the 7-day-silent BIAS tripped the blanket check, and
     # the note named nothing. Only stale CANDLES (or reference drift)
@@ -537,9 +556,8 @@ def side_cards(db: Session, sym: str, bot: dict, mmap: dict) -> dict:
         need_struct = "HH/HL" if side == "BUY" else "LH/LL"
         against = "BEARISH" if side == "BUY" else "BULLISH"
         if pos:
-            card = {"state": "POSITION OPEN",
-                    "note": "a position is open — the entry question is "
-                            "closed; management rules apply below"}
+            card = dict(card_for_side(side, ps) or {})
+            card.setdefault("state", "POSITION OPEN")
             # v4.96 — Shyam: "sell active … this card not shown". With a
             # position open the entry question stays closed, but a FRESH
             # approved brain plan on this side is still a fact worth one

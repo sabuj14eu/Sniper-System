@@ -1,5 +1,83 @@
 # Changelog
 
+## 5.19 — one SELL position opened both cards: the direction was lost at one line
+
+Shyam compared the GOLD and XRP chart pages at the same minute. GOLD had
+one real SELL position (#1900277473, orphan/manual). The page rendered
+**🟢 BUY — POSITION OPEN** and **🔴 SELL — POSITION OPEN**. The
+management panel three screens down knew the side perfectly well.
+
+**Where the direction was lost, exactly.** `app/services/market_map.py`,
+function `side_cards`:
+
+```python
+pos = bot.get("stage") == "ACTIVE"
+for side in ("BUY", "SELL"):
+    if pos:
+        card = {"state": "POSITION OPEN", ...}
+```
+
+A boolean, applied to both sides of a loop. Upstream, `chart._bot_state`
+had taken `mgmt["positions"][0]` and emitted `stage = "ACTIVE"` — a
+boolean wearing a string — and `setup = "SELL ACTIVE"`, which carried
+the side but only as display text. Two other consumers
+(`market_map()`, `adaptive_profile.symbol_card`) read the same boolean.
+Nothing downstream could recover the side because nothing upstream had
+kept it as a field, and `[0]` meant a second position was never counted.
+
+**The fix is a data model, not a sentence.** `position-state-v1`
+normalizes every open broker position — side, ticket, origin — into
+one state: `NONE / BUY_OPEN / SELL_OPEN / HEDGED / MULTI / SIDE_UNKNOWN`.
+Its only source is the broker's own `Trade` rows; it imports nothing
+and a test asserts it, so it can never infer a side from a signal, a
+plan, a bot state, a chart level or a journal. The card for the open
+side says `SELL — POSITION OPEN (ORPHAN · manual)`. The other side says
+`ENTRY CLOSED — SELL position open — BUY entry closed`, and why: a BUY
+there would be a hedge, which is a management decision, never an entry.
+Hedged prints `2 POSITIONS OPEN — BUY 1 / SELL 1` on both. A position
+with no reported side is `SIDE_UNKNOWN`, named as stale/mismatched data,
+never guessed.
+
+**Four independent fields on the bot state**, per the audit, so
+`SELL ACTIVE · NEXT: SL` beside `no active signal` and `EXPIRED PLAN`
+can no longer be misread as a new entry:
+
+| field | values | source |
+|---|---|---|
+| `entry_state` | NO_SETUP / WAIT / READY / CLOSED | the desk's closed-bar engine |
+| `position_state` | NONE / BUY_OPEN / SELL_OPEN / HEDGED / MULTI / SIDE_UNKNOWN | broker rows only |
+| `management_action` | the management engine's verdict, or NONE | mgmt-v1 |
+| `signal_state` | ACTIVE / EXPIRED / NONE | the brain plan's lifecycle |
+
+They render as one line under the headline, ending with the ordering
+the audit demanded: **broker position > management > entry signal >
+expired plan**. `stage` and `setup` keep their exact values for every
+existing consumer (append-only).
+
+**The other three audits, answered.**
+- *Live price cannot become a statistic.* The bridge candle exists only
+  in the page's JavaScript; the chart router constructs no `Candle` and
+  calls no `db.add`, and no statistical engine imports the router or
+  the bridge. A structural test pins all of it.
+- *The expired plan feeds nothing current.* `_bot_state` never touches
+  `Signal` (pinned by an `ast` test), and case F proves an expired SELL
+  plan with no position opens no card, sets no position and is never
+  the bot's candidate.
+- *Two stops, two names.* The levels list now reads `OLD PLAN SL
+  (expired) 4377.12` and, when a position exists, prints `CURRENT
+  BROKER STOP 4377.69 · #1900277473 · SELL · ORPHAN · V7_FACT — the OLD
+  PLAN SL above is the expired plan's stop, NOT this position's`.
+
+**Every case in the audit is a test**: A no position; B/C one BUY, one
+SELL; D/E manual (orphan by the platform's own origin rule, never
+guessed); F expired SELL plan + no position; G expired SELL plan +
+manual SELL (the GOLD page exactly); H hedged. Each case runs the
+invariant, and the page is rendered with a count that exactly one card
+says POSITION OPEN.
+
+No migration. 706 tests.
+
+
 ## 5.18 — a decision the council never saw is named as one
 
 Yesterday's Telegram line — *FAIL-SOFT used (2/2 today): A TVC:SILVER

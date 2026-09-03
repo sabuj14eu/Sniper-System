@@ -277,9 +277,21 @@ def _bot_state(db: Session, sym: str, mgmt: dict | None = None) -> dict:
     # ACTIVE beats everything (a real position exists), then the
     # candidate's own life rule, then the WAIT reasons. One vocabulary.
     pos = (mgmt or {}).get("positions") or []
+    # v5.19 — the DIRECTION survives. This used to read pos[0] and emit
+    # stage="ACTIVE" (a boolean wearing a string), which is how one real
+    # SELL position made BOTH the BUY and the SELL card say POSITION
+    # OPEN. Every open broker position is now normalized, side and all,
+    # into `position_state`, and `stage`/`setup` are kept unchanged for
+    # every existing consumer (append-only).
+    from app.services.position_state import position_state
+
+    ps = position_state(pos)
     if pos:
         p = pos[0]
-        stage, setup = "ACTIVE", f"{p['position'].get('side', '?')} ACTIVE"
+        stage = "ACTIVE"
+        setup = (f"{p['position'].get('side', '?')} ACTIVE"
+                 if ps["state"] in ("BUY_OPEN", "SELL_OPEN")
+                 else f"{ps['label']} · ACTIVE")
         conf = {"type": "POSITION", "status": "CONFIRMED",
                 "text": "a real broker position exists — management "
                         "rules apply, entry conditions no longer do."}
@@ -318,6 +330,26 @@ def _bot_state(db: Session, sym: str, mgmt: dict | None = None) -> dict:
                           .filter_by(symbol=sym, engine="auto-v1")
                           .order_by(LaneObservation.bar_ts.desc())
                           .limit(8).all())]
+    # v5.19 — FOUR INDEPENDENT FIELDS, never blended (Shyam's audit).
+    # "SELL ACTIVE · NEXT: SL" beside "no active signal" and "EXPIRED
+    # PLAN" was correct only if the reader already knew ACTIVE meant the
+    # POSITION, not an entry. Now each question has its own field:
+    #   entry_state        NO_SETUP / WAIT / READY / CLOSED (a position)
+    #   position_state     NONE / BUY_OPEN / SELL_OPEN / HEDGED / MULTI /
+    #                      SIDE_UNKNOWN — from the broker rows ONLY
+    #   management_action  the management engine's verdict, or NONE
+    #   signal_state       ACTIVE / EXPIRED / NONE — the brain plan's
+    #                      lifecycle, which can never override the above
+    fresh = {k: str(v).upper() for k, v in (v.get("freshness") or {}).items()}
+    signal_state = {"LIVE": "ACTIVE", "STALE": "EXPIRED"}.get(
+        fresh.get("plan", "UNKNOWN"), "NONE")
+    if ps["entry_closed"]:
+        entry_state = "CLOSED"
+        management_action = str(action or "NONE")
+    else:
+        entry_state = {"READY": "READY", "NO SETUP": "NO_SETUP"}.get(
+            stage, "WAIT")
+        management_action = "NONE"
     return {"bias": v.get("bias") or "UNKNOWN",
             "structure": c.get("structure") or "UNKNOWN",
             "news": v.get("news") or "UNKNOWN",
@@ -329,6 +361,9 @@ def _bot_state(db: Session, sym: str, mgmt: dict | None = None) -> dict:
             "stage": stage, "confirmation": conf, "next": nxt,
             "events": events, "shadow_action": shadow_action,
             "last_close": last,
+            "position_state": ps, "entry_state": entry_state,
+            "management_action": management_action,
+            "signal_state": signal_state,
             "as_of": utcnow(), "timeline": timeline}
 
 

@@ -57,8 +57,22 @@ def test_candidate_states_valid_now_and_forming():
 
 
 def test_position_open_and_stale_close_or_refuse_both_cards():
+    # v5.19 REVISION. This used to assert BOTH cards == "POSITION OPEN"
+    # for a bot that said only stage="ACTIVE" — a boolean with no side.
+    # That assertion WAS the bug Shyam found on the GOLD page (one real
+    # SELL, two open cards). The protection this test exists for — a
+    # position closes the entry question on both sides — still holds:
+    # a side-blind caller now gets SIDE UNKNOWN on both, named, never a
+    # guessed side; a sided caller opens exactly one card.
+    from app.services.position_state import position_state
+
     cards = side_cards(None, "GOLD", _bot(stage="ACTIVE"), {"scenarios": []})
-    assert cards["BUY"]["state"] == cards["SELL"]["state"] == "POSITION OPEN"
+    assert cards["BUY"]["state"] == cards["SELL"]["state"] == "POSITION OPEN — SIDE UNKNOWN"
+    sided = _bot(stage="ACTIVE")
+    sided["position_state"] = position_state([{"position": {"side": "SELL"}}])
+    cards = side_cards(None, "GOLD", sided, {"scenarios": []})
+    assert cards["SELL"]["state"] == "POSITION OPEN"
+    assert cards["BUY"]["state"] == "ENTRY CLOSED"      # never POSITION OPEN
     cards = side_cards(None, "GOLD",
                        _bot(freshness={"candles": "STALE"}), {"scenarios": []})
     assert cards["BUY"]["state"] == cards["SELL"]["state"] == "DATA STALE"
@@ -163,7 +177,13 @@ def test_v496_position_open_card_carries_fresh_brain_plan_as_context(client):
                       direction="SELL", status="approved",
                       entry=78308.0, sl=78453.4, tp1=78184.7))
         db.commit()
-        cards = side_cards(db, "BTC", _bot(stage="ACTIVE"), {"scenarios": []})
+        # v5.19 — the position now carries its side; a SELL position
+        # with a fresh SELL brain plan is the case v4.96 described.
+        from app.services.position_state import position_state
+
+        sided = _bot(stage="ACTIVE")
+        sided["position_state"] = position_state([{"position": {"side": "SELL"}}])
+        cards = side_cards(db, "BTC", sided, {"scenarios": []})
         assert cards["SELL"]["state"] == "POSITION OPEN"
         assert "APPROVED SELL plan" in cards["SELL"].get("brain_plan", "")
         assert "context, not an entry" in cards["SELL"]["brain_plan"]

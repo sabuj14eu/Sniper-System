@@ -51,8 +51,14 @@
   <div class="rounded-xl p-4 border-2 {{ 'border-emerald-600/70 bg-emerald-950/20' if side == 'BUY' else 'border-rose-600/70 bg-rose-950/20' }}">
     <div class="flex items-center justify-between mb-1">
       <span class="text-2xl font-black {{ 'text-emerald-400' if side == 'BUY' else 'text-rose-400' }}">{{ '🟢' if side == 'BUY' else '🔴' }} {{ side }}</span>
-      <span class="text-lg font-bold {{ 'text-emerald-300' if cd.get('state') == 'VALID NOW' else 'text-amber-400' if cd.get('state') in ('FORMING', 'BECOMES VALID IF') else 'text-slate-400' }}">{{ cd.get('state', '—') }}</span>
+      <span class="text-lg font-bold {{ 'text-emerald-300' if cd.get('state') == 'VALID NOW' else 'text-amber-400' if cd.get('state') in ('FORMING', 'BECOMES VALID IF') else 'text-sky-300' if cd.get('own') else 'text-slate-500' }}">{{ cd.get('state', '—') }}</span>
     </div>
+    {# v5.19 — a position card names ITS side and origin; the other side
+       says ENTRY CLOSED. One SELL position never prints POSITION OPEN on
+       the BUY card again (position-state-v1). #}
+    {% if cd.get('label') %}
+    <div class="text-sm font-semibold {{ 'text-sky-200' if cd.get('own') else 'text-slate-400' }} mb-1">{{ cd.label }}</div>
+    {% endif %}
     {% if cards.get('fault') %}<div class="text-xs text-rose-400">FAULT — {{ cards.fault }}</div>{% endif %}
     {% if cd.get('state') == 'VALID NOW' %}
       <div class="grid grid-cols-2 gap-x-4 text-xl font-mono font-bold text-white mt-2">
@@ -117,7 +123,7 @@
       {% for l in levels.lines %}
       <div class="flex items-center gap-2 {{ 'opacity-50' if levels.stale }}">
         <span class="inline-block w-6 h-0" style="border-top:2px {{ 'dashed' if l.kind == 'tp' or levels.stale else 'solid' }} {{ '#64748b' if levels.stale else {'entry':'#38bdf8','sl':'#f43f5e','tp':'#a78bfa'}.get(l.kind, '#94a3b8') }}"></span>
-        <span class="text-slate-400">{{ l.label }}{{ ' (expired)' if levels.stale }}</span>
+        <span class="text-slate-400">{{ 'OLD PLAN ' if levels.stale }}{{ l.label }}{{ ' (expired)' if levels.stale }}</span>
         <span class="font-mono {{ 'text-slate-500' if levels.stale else 'text-white' }}">{{ '%.*f'|format(decimals, l.value) }}</span>
       </div>
       {% endfor %}
@@ -126,6 +132,21 @@
         <span class="text-slate-400">Price now</span>
       </div>
     </div>
+    {# v5.19 — the plan's stop and the broker's stop are two different
+       facts (4377.12 vs 4377.69 on the GOLD page). When a position is
+       open, the broker's stop is printed here, beside the plan's, with
+       both named, so the expired plan's SL can never read as the stop
+       on the position. #}
+    {% if mgmt and mgmt.positions %}
+    {% for p in mgmt.positions %}
+    <div class="mt-2 text-sm flex flex-wrap items-center gap-x-3 bg-slate-950/60 rounded px-2 py-1">
+      <span class="text-[10px] uppercase tracking-wider text-sky-300 font-bold">current broker stop</span>
+      <span class="font-mono text-white">{{ '%.*f'|format(decimals, p.invalidation.hard) if p.get('invalidation') and p.invalidation.get('hard') is not none else 'NONE' }}</span>
+      <span class="text-slate-400">#{{ p.position.ticket }} · {{ p.position.side }} · {{ p.position.origin }} · {{ p.invalidation.hard_source if p.get('invalidation') else 'V7_FACT' }}</span>
+      {% if levels.stale %}<span class="text-[11px] text-amber-300/80">— the {{ 'OLD PLAN SL' }} above is the expired plan's stop, NOT this position's</span>{% endif %}
+    </div>
+    {% endfor %}
+    {% endif %}
     <div class="text-[11px] text-slate-600 mt-3">
       From <span class="font-mono">{{ levels.signal_id }}</span> · {{ levels.system }} · {{ levels.direction }} ·
       {{ levels.status }}{% if levels.grade %} · grade {{ levels.grade }}{% endif %}{% if levels.rr %} · R:R {{ levels.rr }}{% endif %}
@@ -200,6 +221,18 @@
     {{ bot.get('setup') }}
     {% if bot.get('next') %}<span class="text-xs text-slate-400 font-normal align-middle">· NEXT: {{ bot.get('next') }}</span>{% endif %}
   </div>
+  {# v5.19 — four questions, four fields, never blended. "SELL ACTIVE"
+     is the POSITION talking, not a new entry: this line makes that
+     impossible to misread after the brain plan has expired. #}
+  {% if bot.get('position_state') %}
+  <div class="text-[10px] font-mono text-slate-500 mt-1 flex flex-wrap gap-x-3">
+    <span>ENTRY <b class="text-slate-300">{{ bot.get('entry_state') }}</b></span>
+    <span>POSITION <b class="{{ 'text-sky-300' if bot.position_state.entry_closed else 'text-slate-300' }}">{{ bot.position_state.state }}</b>{% if bot.position_state.count > 1 %} ×{{ bot.position_state.count }}{% endif %}{% if bot.position_state.orphan %} · ORPHAN{% endif %}</span>
+    <span>MANAGEMENT <b class="text-slate-300">{{ bot.get('management_action') }}</b></span>
+    <span>SIGNAL <b class="{{ 'text-amber-400' if bot.get('signal_state') == 'EXPIRED' else 'text-slate-300' }}">{{ bot.get('signal_state') }}</b></span>
+    <span class="text-slate-600">· broker position &gt; management &gt; entry signal &gt; expired plan</span>
+  </div>
+  {% endif %}
   {# v4.68 — PERSISTENT POSITION FACTS (spec §1/§6). An event that has
      happened cannot un-happen because price retraced, so an achieved
      level is shown ACHIEVED and never advertised as the next target. #}

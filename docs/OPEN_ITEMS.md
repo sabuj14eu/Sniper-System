@@ -6,8 +6,8 @@ Read CLAUDE.md, then **docs/HANDOFF_PLATFORM_SESSION.md** (the state,
 the habits, and the paste-ready opening prompt for a new window), then
 this file. Current state in six lines:
 
-- **Platform v5.18 ready to deploy**, 693 tests passing, branch
-  `claude/brother-bot-trading-platform-58o7gr` (v5.17 is live).
+- **Platform v5.19 ready to deploy**, 706 tests passing, branch
+  `claude/brother-bot-trading-platform-58o7gr` (v5.18 is live).
   No migration pending.
 - **Three days of screen-honesty fixes shipped** (v5.14–v5.17): every
   one was a true value under a label answering a different question.
@@ -112,6 +112,30 @@ display of a real fact, and the 1-to-5-day naming plus the 5-day
 incident threshold stand as shipped (confirmed by the bot side). The
 board will show the recovery on its own — a resolved incident with its
 recovery time, and OCCURRENCE #N if it returns again.
+
+### A BOOLEAN WEARING A STRING (v5.19, 2026-09-03)
+
+`stage = "ACTIVE"` looked like a state. It was a boolean: "some position
+exists". The direction lived in `setup = "SELL ACTIVE"` — display text —
+so the next function did `pos = stage == "ACTIVE"` and gave BOTH the
+BUY and the SELL card the same POSITION OPEN. One real SELL, two open
+cards, for as long as v4.64 has existed.
+
+**The smell to hunt:** a field that can only be equal-compared to one
+value. If `x == "ACTIVE"` is the only thing anyone ever asks of `x`, it
+is a boolean, and whatever fact it was supposed to carry has already
+been dropped one function upstream. Look for the `[0]` next to it.
+
+**What was NOT done:** no side is inferred from a signal, a plan, a bot
+state, a level or a journal — the audit's forbidden list. A position
+without a broker-reported side renders SIDE_UNKNOWN, named, never
+guessed. `position_state` imports nothing so it cannot reach any of
+those sources; a test asserts it.
+
+**Legend audit, again.** This is the third screen-vs-legend disagreement
+in four days (v5.16 EMA, v5.17 PASSED, v5.19 POSITION OPEN). The
+watch-item stands: render every documented card state once. It is now
+the top platform debt.
 
 ### THE INVERTED LIMIT, AND WHY IT SURVIVED 13 VERSIONS (v5.17, 2026-09-02)
 

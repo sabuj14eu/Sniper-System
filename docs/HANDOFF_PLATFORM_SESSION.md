@@ -1,7 +1,7 @@
 # HANDOFF — the platform session (written 2026-09-02, v5.17)
 
 This is for the NEXT Claude window. The previous one grew too heavy to
-continue. State below is as of v5.18. Read CLAUDE.md first (the laws), then this file (the state and
+continue. State below is as of v5.19. Read CLAUDE.md first (the laws), then this file (the state and
 the habits), then `docs/OPEN_ITEMS.md` (the debts). Do not start work
 until you have read all three.
 
@@ -68,8 +68,7 @@ traceback, the version chip on any page reads the new VERSION.
 
 ## 3. THE STATE ON HANDOFF
 
-- **v5.17 deployed and live** (`09743fb`). 686 tests. No migration
-  pending. The reporter posts candles to it (seen in the deploy log).
+- **v5.19 ready; v5.18 live.** 706 tests. No migration pending.
 - **v5.00–v5.17 in one breath:** the observability milestone
   (`/admin/engineering`, seven deterministic watchers, incident
   lifecycle), `/brain-view`, NVDA onboarded, the Trade Desk split into
@@ -111,6 +110,12 @@ call on USOIL/XRPUSD/USA500 (C11). DD-guard numbers. PLAT-EXPOSURE-1
 
 CLAUDE.md carries the constitution. These are the working rules that
 were paid for between v5.00 and v5.17. They are not optional.
+
+**A field that is only ever compared to one value is a boolean, and
+the fact it was meant to carry is already gone.** `stage == "ACTIVE"`
+was how one SELL position opened both directional cards (v5.19). When
+you see that shape, look one function upstream for the `[0]` and the
+display string that still has the real value.
 
 **Never infer a fact from silence.** "Quiet long enough, therefore not
 expected / retired / delisted" would let a real outage suppress its own
