@@ -161,6 +161,11 @@
        otherwise be blank. A thin dotted line is never a plan; absence
        is named too. #}
     <div class="text-[11px] text-slate-500 mt-2 border-t border-slate-800 pt-2">
+      {% if position_lines %}<div class="mb-1">▬ <b class="text-sky-300">solid blue</b> POSITION ENTRY ·
+      <b class="text-rose-300">solid red</b> BROKER STOP (V7_FACT) ·
+      <b class="text-amber-300">dashed amber</b> SHADOW SL (suggestion, never sent) ·
+      dashed violet POSITION TP — the real position draws ABOVE the greyed OLD PLAN, and a stop
+      beyond the visible range is named at the top of the chart instead of left off it.</div>{% endif %}
       {% if ladder %}▫ thin dotted lines: the desk's <b>structural level ladder</b>
       ({{ ladder | length }} level(s), same engine as /desk and the brief) — context only,
       never a plan; levels beyond the visible range are on the desk's ladder table.
@@ -781,7 +786,11 @@
      verdict (distance state; PASSED = too far) now controls the paint:
      far candidates draw dashed with the distance in the label. #}
   {% set bdist = (bc.get('distance') or {}) %}
-  {% set unreachable = bdist.get('state') == 'PASSED' %}
+  {# v5.20 — v5.17 retired the PASSED state (it was inverted and swallowed
+     the distance vocabulary); this line still compared against it, so
+     every far candidate had drawn SOLID since. "Too far to fill" is now
+     the disclosed vocabulary itself: anything beyond NEAR. #}
+  {% set unreachable = bdist.get('state') in ('APPROACHING', 'FAR') %}
   var BOT_FAR = {{ unreachable | tojson }};
   var BOT_FAR_TXT = {{ ((' FAR ' ~ bdist.get('atr_away') ~ ' ATR — may never fill') if unreachable else '') | tojson }};
   var BOTL = {{ ([
@@ -791,6 +800,15 @@
       {'value': bc.tp2, 'label': 'B·TP2', 'kind': 'tp'},
     ] | selectattr('value') | list if bc.get('entry') else []) | tojson }};
   var BOTC = {entry: '#2dd4bf', sl: '#fb923c', tp: '#4ade80'};
+  // v5.20 — the REAL position's lines. After v5.19 the caption read
+  // "broker position > management > entry signal > expired plan" while
+  // the canvas drew ONLY the expired plan. The picture now obeys the same
+  // ordering: position lines draw last-but-price, in their own colours,
+  // and an off-chart broker stop is NAMED at the top rather than
+  // silently absent.
+  var POSL = {{ position_lines|tojson }};
+  var POSC = {pos_entry: '#38bdf8', pos_stop: '#f43f5e', pos_tp: '#a78bfa',
+              pos_shadow: '#fbbf24'};
   var STALE = {{ (levels.stale or false)|tojson }};
   // An expired plan's levels are drawn GREY, never in their live colours:
   // the eye reads colour before it reads text, and a red SL line says
@@ -851,6 +869,11 @@
       if (Math.abs(l.value - mid) <= limit) {
         lo = Math.min(lo, l.value); hi = Math.max(hi, l.value);
       }
+    });
+    POSL.forEach(function (l) {
+      if (Math.abs(l.value - mid) <= limit) {
+        lo = Math.min(lo, l.value); hi = Math.max(hi, l.value);
+      } else { off.push(l); }          // a far broker stop is named, never dropped
     });
     var pad = (hi - lo) * 0.06 || 1;
     lo -= pad; hi += pad;
@@ -929,8 +952,11 @@
     if (STALE) ctx.globalAlpha = 0.35;
     LINES.forEach(function (l) {
       if (off.indexOf(l) !== -1) return;
+      // v5.20 — "HIST" after the name read as a status; "OLD" before it
+      // reads as what it is. The axis label is the first thing the eye
+      // finds, so it carries the word, not only the legend below.
       hline(l.value, COLORS[l.kind],
-            l.label + (STALE ? ' HIST' : '') + ' ' + fmt(l.value),
+            (STALE ? 'OLD ' : '') + l.label + ' ' + fmt(l.value),
             STALE || l.kind === 'tp');
     });
     ctx.globalAlpha = 1;
@@ -941,6 +967,17 @@
       hline(l.value, BOTC[l.kind],
             l.label + ' ' + fmt(l.value) + (l.kind === 'entry' ? BOT_FAR_TXT : ''),
             BOT_FAR);
+    });
+    // v5.20 — the REAL position, above the plan and the paper candidate:
+    // entry and broker stop solid and 2px (they are facts about money at
+    // risk), the shadow candidate dashed (a suggestion, never sent), TP
+    // dashed like every TP (a level, not a forecast).
+    POSL.forEach(function (l) {
+      if (off.indexOf(l) !== -1) return;
+      var solid = (l.kind === 'pos_entry' || l.kind === 'pos_stop');
+      ctx.save(); ctx.lineWidth = solid ? 2 : 1;
+      hline(l.value, POSC[l.kind], l.label + ' ' + fmt(l.value), !solid);
+      ctx.restore();
     });
     // current price last, so it is never hidden under a level
     if (lastBar) hline(lastBar.c, '#94a3b8', fmt(lastBar.c), false);

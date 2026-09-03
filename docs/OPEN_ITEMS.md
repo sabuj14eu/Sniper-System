@@ -6,8 +6,8 @@ Read CLAUDE.md, then **docs/HANDOFF_PLATFORM_SESSION.md** (the state,
 the habits, and the paste-ready opening prompt for a new window), then
 this file. Current state in six lines:
 
-- **Platform v5.19 ready to deploy**, 706 tests passing, branch
-  `claude/brother-bot-trading-platform-58o7gr` (v5.18 is live).
+- **Platform v5.20 ready to deploy**, 709 tests passing, branch
+  `claude/brother-bot-trading-platform-58o7gr` (v5.19 is live).
   No migration pending.
 - **Three days of screen-honesty fixes shipped** (v5.14–v5.17): every
   one was a true value under a label answering a different question.
@@ -112,6 +112,19 @@ display of a real fact, and the 1-to-5-day naming plus the 5-day
 incident threshold stand as shipped (confirmed by the bot side). The
 board will show the recovery on its own — a resolved incident with its
 recovery time, and OCCURRENCE #N if it returns again.
+
+### A RENAME IS NOT DONE UNTIL EVERY READER IS FOUND (v5.20, 2026-09-03)
+
+v5.17 retired `PASSED` from `distance_note` and grepped Python for it.
+The chart TEMPLATE still compared `bdist.state == 'PASSED'` to decide
+whether a paper candidate draws dashed — so from v5.17 to v5.20 every
+far candidate drew as a solid bright line, the exact lie v4.82 fixed.
+Nobody noticed because the chart is rendered by a browser, not a test.
+
+**Rule:** when a vocabulary value is retired, grep templates AND
+JavaScript AND docs for the literal, not only `.py`. Better: a test that
+asserts the retired literal appears nowhere under `app/`. Added for
+PASSED; do it for the next one at retirement time, not discovery time.
 
 ### A BOOLEAN WEARING A STRING (v5.19, 2026-09-03)
 

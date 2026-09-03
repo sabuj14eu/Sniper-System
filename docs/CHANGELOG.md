@@ -1,5 +1,40 @@
 # Changelog
 
+## 5.20 — the picture obeys the same ordering as the caption
+
+Shyam, on the BTC chart one deploy after v5.19: *"but look chart
+picture."* The caption now read **broker position > management > entry
+signal > expired plan**. The canvas drew the expired SELL plan's four
+lines, with price labels on the axis, and **nothing** for the live BUY
+position: no entry, no broker stop, and no shadow candidate even
+though it sat at 77630 inside the visible range. A picture that shows
+only the expired plan says the opposite of the sentence beside it.
+
+**The real position now draws, above everything but price.** From the
+management panel's own facts, with sources named: `POSITION ENTRY
+#ticket SIDE` (solid blue, 2px), `BROKER STOP #ticket SIDE · V7_FACT`
+(solid red, 2px), `SHADOW SL #ticket · never sent` (dashed amber),
+`POSITION TP` (dashed violet, like every TP — a level, not a forecast).
+A stop beyond the visible range — BTC's 72380 was 7% below the bottom
+of the chart — is **named at the top of the canvas** instead of being
+left off it. A position with no stop draws no stop; nothing is
+invented.
+
+**The expired plan's axis labels now say `OLD SL`, `OLD Entry`.** The
+old `HIST` suffix read as a status; the eye finds the axis label before
+the legend, so the word goes there.
+
+**A regression of my own, caught in the same block.** v5.17 retired the
+inverted `PASSED` state; the chart's far-candidate paint still compared
+against it, so since v5.17 every far paper candidate had drawn as a
+solid bright line — precisely the "chart is big liar" v4.82 had fixed.
+It now keys on the disclosed vocabulary itself (`APPROACHING` / `FAR`
+draw dashed with the distance named). A test pins both the absence of
+`PASSED` and the presence of the new check.
+
+No migration. 709 tests.
+
+
 ## 5.19 — one SELL position opened both cards: the direction was lost at one line
 
 Shyam compared the GOLD and XRP chart pages at the same minute. GOLD had

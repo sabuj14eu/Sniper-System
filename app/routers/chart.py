@@ -367,6 +367,50 @@ def _bot_state(db: Session, sym: str, mgmt: dict | None = None) -> dict:
             "as_of": utcnow(), "timeline": timeline}
 
 
+def _position_lines(mgmt: dict | None, symbol: str) -> list[dict]:
+    """The REAL position's lines for the chart canvas (v5.20).
+
+    Shyam, on the BTC chart after v5.19: "but look chart picture." The
+    text said broker position > management > entry signal > expired
+    plan; the picture drew the expired SELL plan's four lines with
+    price labels on the axis and NOTHING for the live BUY position — no
+    entry, no broker stop, and no shadow candidate even though it sat
+    inside the visible range. A picture that shows only the expired
+    plan says the opposite of the caption beside it.
+
+    Every line here is a fact about an open broker position, with its
+    source named: entry and TP from the position row, the stop from the
+    hard invalidation (V7_FACT), the shadow candidate from the
+    management engine (SHADOW — never sent). Nothing is invented; a
+    position with no stop draws no stop.
+    """
+    out: list[dict] = []
+    for p in (mgmt or {}).get("positions") or []:
+        pos = p.get("position") or {}
+        lv = p.get("levels") or {}
+        inv = p.get("invalidation") or {}
+        side = str(pos.get("side") or "?").upper()
+        tk = str(pos.get("ticket") or "?")
+        tag = f"#{tk} {side}"
+        if lv.get("entry") is not None:
+            out.append({"value": float(lv["entry"]), "kind": "pos_entry",
+                        "label": f"POSITION ENTRY {tag}", "ticket": tk})
+        if inv.get("hard") is not None:
+            out.append({"value": float(inv["hard"]), "kind": "pos_stop",
+                        "label": f"BROKER STOP {tag} · "
+                                 f"{inv.get('hard_source', 'V7_FACT')}",
+                        "ticket": tk})
+        if lv.get("tp1") is not None:
+            out.append({"value": float(lv["tp1"]), "kind": "pos_tp",
+                        "label": f"POSITION TP {tag}", "ticket": tk})
+        sh = lv.get("shadow_action") or {}
+        if sh.get("candidate_sl") is not None:
+            out.append({"value": float(sh["candidate_sl"]), "kind": "pos_shadow",
+                        "label": f"SHADOW SL {tag} · never sent",
+                        "ticket": tk})
+    return out
+
+
 def _mgmt_journal(db: Session, sym: str) -> list[dict]:
     """Last emitted management messages for this symbol — the timeline
     that answers 'did the desk actually manage the trade intelligently'
@@ -470,6 +514,9 @@ def chart_page(request: Request, symbol: str = "GOLD", tf: str = "15",
         "symbols": tracked_symbols(db),
         "configured": bool(creds["url"]), "levels": _levels(db, sym),
         "ladder": ladder,
+        # v5.20 — the real position's lines, drawn ABOVE the expired
+        # plan: the picture must obey the same ordering as the caption.
+        "position_lines": _position_lines(mgmt, sym),
         # v4.63/64 — the LIVE bot state (desk intraday candidate) with
         # its stage machine and confirmation, beside the historical
         # signal — what the bot thinks NOW, never a signal museum.
