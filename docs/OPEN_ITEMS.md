@@ -6,9 +6,11 @@ Read CLAUDE.md, then **docs/HANDOFF_PLATFORM_SESSION.md** (the state,
 the habits, and the paste-ready opening prompt for a new window), then
 this file. Current state in six lines:
 
-- **Platform v5.23 ready to deploy — WITH A MIGRATION** (dedupe, then a
-  unique index; CHANGELOG 5.23), 721 tests, branch
-  `claude/brother-bot-trading-platform-58o7gr` (v5.22 is live).
+- **Platform v5.23 LIVE, migration APPLIED 2026-09-03 10:35 UTC:** 8 twin
+  groups removed (facts in audit_log as `trade_twin_removed`, 0 refused),
+  `uq_trade_ticket` created, `open_rows_for_ticket = 0`. The GOLD ghost
+  (#1900277473) cleared on its own — Brain View reads `Open position
+  NONE`. 721 tests, branch `claude/brother-bot-trading-platform-58o7gr`.
   No migration pending.
 - **Three days of screen-honesty fixes shipped** (v5.14–v5.17): every
   one was a true value under a label answering a different question.
@@ -115,6 +117,27 @@ display of a real fact, and the 1-to-5-day naming plus the 5-day
 incident threshold stand as shipped (confirmed by the bot side). The
 board will show the recovery on its own — a resolved incident with its
 recovery time, and OCCURRENCE #N if it returns again.
+
+### EIGHT TWINS, NOT ONE (v5.23 migration, 2026-09-03 10:35 UTC)
+
+The dry run found **8** twin groups, not the 1 the GOLD ghost had
+revealed. Same day, same cause — five reporters racing a read-then-
+insert — and seven of them had a close land on the right row by luck,
+so their twins never surfaced as a ghost. A fault that shows itself
+once has usually happened more; the count is in `audit_log`
+(`trade_twin_removed`, 8 rows, every field kept).
+
+**Refused: 0.** No group disagreed on symbol or direction, so nothing
+here was a mismatch dressed as a twin.
+
+**The partial index now makes this class impossible**, and the
+heartbeat adopts the winner's row on collision. The bot side removed
+the concurrent writers on 2 September; both halves are closed.
+
+**Watch-item:** `trades` still has no `updated_at`. "When was this row
+last touched" stayed unanswerable through the whole investigation.
+Cheap column, one migration; add it the next time `trades` is migrated
+for any other reason rather than as its own ceremony.
 
 ### A RENAME IS NOT DONE UNTIL EVERY READER IS FOUND (v5.20, 2026-09-03)
 

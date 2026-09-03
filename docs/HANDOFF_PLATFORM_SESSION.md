@@ -68,9 +68,8 @@ traceback, the version chip on any page reads the new VERSION.
 
 ## 3. THE STATE ON HANDOFF
 
-- **v5.23 ready; v5.22 live.** 721 tests. **Migration pending**: dedupe
-  twin trade rows, then the partial unique index — CHANGELOG 5.23, in
-  that order.
+- **v5.23 live, migration applied 2026-09-03 10:35 UTC** (8 twins
+  removed, index present, ghost cleared). 721 tests. Nothing pending.
 - **v5.00–v5.17 in one breath:** the observability milestone
   (`/admin/engineering`, seven deterministic watchers, incident
   lifecycle), `/brain-view`, NVDA onboarded, the Trade Desk split into
