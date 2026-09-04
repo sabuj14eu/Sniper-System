@@ -159,6 +159,17 @@ fingerprint.
 
 No migration. Deploy line unchanged. 757 tests.
 
+**5.25.4 (bot-side JOB3_ISOLATION report, §1–§3):** the v7 heartbeat's
+equity, peak balance, day and week PnL come from an EquityGuard that is
+fed a FABRICATED balance while the bridge is down (1000.0 on a 503, the
+configured ACCOUNT_BALANCE when unreachable). With `bridge_ok` false the
+desk now renders them UNKNOWN and says why; the bridge's own `msg` rides
+beside the red light so "mt5 disconnected" and a future "wrong account"
+read differently; the account is labelled MEASURED only when the
+heartbeat carries `account_login`, else CONFIGURED LABEL — not measured.
+Platform isolation itself had nothing to fix (uq_trade_ticket is keyed
+by user, account, ticket).
+
 **5.25.3 (the live GOLD page, 21:37 UTC):** Shyam's external audit of the
 first v5.25 render. The RETEST contradiction is closed on the live box:
 the timeline row opening 19:00 UTC reads close 4474.53 · ATR 6.80143 ·
