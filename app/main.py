@@ -119,6 +119,17 @@ async def lifespan(app: FastAPI):
             db.close()
     except Exception:
         logging.getLogger("brotherbot").exception("signal status repair failed")
+    # v5.26 — the schema guard runs AFTER create_all (init_db at import)
+    # so a missing TABLE is already created; what remains missing is a
+    # column or an index on an existing table, which create_all never
+    # adds. DOWN blocks every request through maintenance_gate below.
+    try:
+        from app.database import engine
+        from app.services.schema_guard import run_at_startup
+
+        run_at_startup(app, engine)
+    except Exception:
+        logging.getLogger("brotherbot.schema").exception("schema guard failed to run")
     task = asyncio.create_task(_sweeper_loop()) if settings.sweeper_enabled else None
     yield
     if task:
@@ -171,6 +182,14 @@ async def csrf_origin_check(request: Request, call_next):
 async def maintenance_gate(request: Request, call_next):
     """Super-admin maintenance mode: public + admin + webhooks stay reachable."""
     path = request.url.path
+    # v5.26 — a half-migrated schema outranks everything: every path but
+    # liveness, readiness and static assets answers 503 WITH THE REASON.
+    if not path.startswith(("/healthz", "/readyz", "/static")):
+        from app.services.schema_guard import blocks, down_page
+
+        down = blocks(request.app)
+        if down is not None:
+            return HTMLResponse(down_page(down), status_code=503)
     exempt = path.startswith(("/admin", "/login", "/logout", "/static", "/webhooks", "/api/"))
     if not exempt:
         from app.models.platform import SystemSetting
@@ -214,16 +233,28 @@ def healthz():
 
 
 @app.get("/readyz")
-def readyz():
-    """Readiness: proves the database answers, not just that we're running."""
+def readyz(request: Request):
+    """Readiness: proves the database answers, not just that we're running.
+    v5.26: and that it has the schema this code expects — a missing
+    column is 503 here, with the table.column and the ALTER to run."""
+    from fastapi.responses import JSONResponse
     from sqlalchemy import text
+
+    from app.services.schema_guard import DOWN, UNCHECKED
 
     db = SessionLocal()
     try:
         db.execute(text("SELECT 1"))
-        return {"ok": True, "db": True}
     finally:
         db.close()
+    schema = getattr(request.app.state, "schema", None) or {"state": UNCHECKED}
+    body = {"ok": schema.get("state") != DOWN, "db": True,
+            "schema": schema.get("state"),
+            "missing": (schema.get("missing_tables", [])
+                        + schema.get("missing_columns", [])),
+            "missing_indexes": schema.get("missing_indexes", []),
+            "ddl": schema.get("ddl", []), "mode": schema.get("mode", "down")}
+    return JSONResponse(body, status_code=503 if schema.get("state") == DOWN else 200)
 
 
 @app.get("/metrics", response_class=PlainTextResponse)

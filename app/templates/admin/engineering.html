@@ -14,6 +14,22 @@
   Failing checks open incidents; recovery resolves them. <b class="text-slate-400">Approving a fix here flips its
   status and writes an audit row — this platform has no deploy path, no SSH and no call into the boxes.</b></p>
 
+{# ══ SCHEMA GUARD (v5.26) — measured at startup against the models. ══ #}
+{% set sch = schema or {'state': 'UNCHECKED'} %}
+<div class="rounded-xl p-3 mb-4 text-xs border
+  {{ {'MATCH':'bg-slate-900 border-slate-800','DEGRADED':'bg-amber-500/10 border-amber-600/40',
+      'DOWN':'bg-rose-500/10 border-rose-600/40'}.get(sch.get('state'), 'bg-slate-900 border-slate-700') }}">
+  <b class="{{ {'MATCH':'text-emerald-300','DEGRADED':'text-amber-300','DOWN':'text-rose-300'}.get(sch.get('state'), 'text-slate-300') }}">🧱 SCHEMA {{ sch.get('state') }}</b>
+  <span class="text-slate-400">
+    {% if sch.get('state') == 'MATCH' %}— {{ sch.get('checked_tables') }} tables, {{ sch.get('checked_columns') }} columns match the models (measured at startup, not assumed).
+    {% elif sch.get('state') == 'DEGRADED' %}— every column exists; missing index(es) <span class="font-mono">{{ sch.get('missing_indexes') | join(', ') }}</span>: rows answer, a guarantee is absent. Run the CREATE below.
+    {% elif sch.get('state') == 'DOWN' %}— the database lacks <span class="font-mono">{{ (sch.get('missing_tables', []) + sch.get('missing_columns', [])) | join(', ') }}</span>. {{ 'Every request answers 503 until the migration runs.' if sch.get('mode') == 'down' else 'BB_SCHEMA_GUARD=warn: serving anyway, by explicit choice.' }}
+    {% else %}— not checked{% if sch.get('error') %}: {{ sch.get('error') }}{% endif %}. UNCHECKED is not MATCH.{% endif %}
+  </span>
+  {% if sch.get('ddl') %}<pre class="mt-1 text-[10px] text-slate-300 bg-slate-950 rounded p-2 overflow-x-auto">{{ sch.get('ddl') | join('\n') }}</pre>{% endif %}
+  <span class="font-mono text-slate-600">{{ sch.get('rule', 'schema-guard-v1') }}</span>
+</div>
+
 {# ══ HEALTH BOARD ══ #}
 <div class="bg-slate-900 border border-slate-800 rounded-xl p-4 mb-5">
   <div class="text-[10px] uppercase tracking-wider text-slate-500 mb-2">health board · {{ b.rule }}</div>

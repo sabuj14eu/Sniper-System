@@ -341,6 +341,9 @@ def engineering_page(request: Request, inc: str = "",
     detail = (db.query(Incident).filter_by(public_id=inc).first() if inc else None)
     return _page(request, "engineering", user, "engineering",
                  b=board(db), detail=detail,
+                 # v5.26 — the schema verdict from startup, on the board
+                 # where the other health facts live.
+                 schema=getattr(request.app.state, "schema", None),
                  msg=request.query_params.get("msg"))
 
 

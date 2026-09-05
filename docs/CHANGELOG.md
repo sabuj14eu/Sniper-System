@@ -1,5 +1,46 @@
 # Changelog
 
+## 5.26 — code ahead of its migration is DOWN, not degraded
+
+The startup schema guard from the handoff's Section 5.
+
+**What was wrong.** `create_all` creates missing TABLES and nothing
+else — it never adds a column to an existing table and never creates
+an index on one (v5.23's migration note said so). So a deploy that
+ships a model change without its ALTER starts cleanly, serves 200s,
+and fails on the first query that touches the new column: a 500 on one
+page, a blank panel on another, a brief writer whose "last failed"
+message only shows on /desk. A platform running a schema it does not
+have is the health-endpoint lie (Iron Rule 5) told by the platform
+about itself.
+
+**What it does now.** `services/schema_guard.py` compares every column
+and every named index in the models against the live database, once,
+at startup, after `create_all`:
+
+- a missing column or table is **DOWN**: `/readyz` answers 503 with the
+  `table.column` list and the exact `ALTER TABLE … ADD COLUMN …` to
+  run, and every other path but `/healthz` and `/static` answers the
+  same page — the reason, never the absence. `/healthz` stays 200: the
+  process IS up; the schema is what is not.
+- a missing index is **DEGRADED**, not DOWN: every row is there and
+  every query answers, only a guarantee (v5.23's uniqueness) is absent
+  — named, with the `CREATE … INDEX IF NOT EXISTS` to run.
+- the verdict sits on `/admin/engineering` above the health board,
+  with the DDL, and reads UNCHECKED (never MATCH) if the guard could
+  not run.
+
+`BB_SCHEMA_GUARD=warn` logs instead of blocking. It is an explicit
+choice written in the environment, never the default.
+
+Tests reproduce the v5.00 shape (`signals.fired_at` in code before its
+ALTER) by dropping the column on a fresh database, and v5.23's partial
+index by dropping it; the 503 is asserted on the desk, the login page,
+the admin, the API and a webhook, with liveness still 200.
+
+No migration. 742 tests.
+
+
 ## 5.25 — the legend is now a specimen sheet, and every state renders once
 
 The top platform debt, three days running. The desk's "How to read
