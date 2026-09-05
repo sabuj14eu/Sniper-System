@@ -1,9 +1,10 @@
-# HANDOFF — the platform session (written 2026-09-02, v5.17)
+# HANDOFF — the platform session (written 2026-09-02, v5.17; updated 2026-09-05, v5.30)
 
-This is for the NEXT Claude window. The previous one grew too heavy to
-continue. State below is as of v5.24. Read CLAUDE.md first (the laws), then this file (the state and
-the habits), then `docs/OPEN_ITEMS.md` (the debts). Do not start work
-until you have read all three.
+This is for the NEXT Claude window. State below is as of v5.30. Read
+CLAUDE.md first (the laws), then this file (the state and the habits),
+then `docs/OPEN_ITEMS.md` (the debts). Do not start work until you have
+read all three. **As of 2026-09-05 DEVELOPMENT IS STOPPED by Shyam's
+order and a 7-day shadow soak is running — see §3 and §5.**
 
 ---
 
@@ -11,8 +12,11 @@ until you have read all three.
 
 You own the **PLATFORM / UI side only**: this repository
 (`sabuj14eu/Sniper-System`, deployed at `/srv/brotherbot` on the Linux
-box, served at app.signalmesh.dev). Branch:
-`claude/brother-bot-trading-platform-58o7gr`.
+box, served at app.signalmesh.dev). Branch on the box:
+`claude/brother-bot-trading-platform-58o7gr`; v5.25–v5.30 were
+developed on `claude/platform-ui-handoff-work-4qgem9` (a linear
+continuation of it — the deploy line in §3 pulls that branch INTO the
+box's checkout; never `git checkout` on the box).
 
 **The bot and brain side is owned by ANOTHER session.** Do not touch
 `/home/shyam/brain-v2` or `/home/shyam/brother_sniper_v7`, and do not
@@ -68,9 +72,33 @@ traceback, the version chip on any page reads the new VERSION.
 
 ## 3. THE STATE ON HANDOFF
 
-- **v5.24 ready; v5.23 live, migration applied 2026-09-03 10:35 UTC**
-  (8 twins removed, index present, ghost cleared). 723 tests. Nothing
-  pending.
+- **v5.30 ready (branch `claude/platform-ui-handoff-work-4qgem9`);
+  v5.24 live.** 770 tests. Six releases on 2026-09-05, one organ each,
+  closing every Section-5 debt: v5.25 legend audit (`/desk/legend`),
+  v5.26 startup schema guard (`/readyz` says DOWN with the ALTER),
+  v5.27 PLAT-HOLDOUT-1 (holdout spent once per experiment), v5.28 B9
+  identity journal (eighth watcher `identity_flapping`), v5.29 A5
+  spread history (regular vs after-hours side by side), v5.30 the
+  7-day soak board (`/soak`, `scripts.soak_report`). Three new tables,
+  all created by `create_all`; one post-deploy script
+  (`scripts.backfill_holdout_spends`). CHANGELOG 5.25–5.30 are the
+  story.
+- **The deploy line for this state** (pulls the new branch into the
+  box's checkout without a checkout):
+
+  Linux box: vmi3221804
+  ```
+  cd /srv/brotherbot && git pull origin claude/platform-ui-handoff-work-4qgem9 && docker compose up -d --build app && sleep 20 && docker compose logs --tail 30 app
+  ```
+  Correct output: `SCHEMA MATCH — N tables, M columns match the models`
+  in the log, `Application startup complete`, the version chip reads
+  5.30. Then the holdout backfill (CHANGELOG 5.27) and Start on `/soak`.
+- **THE SOAK.** Seven days of shadow/demo evidence on `/soak`, one
+  `scripts.soak_report --record` a day. The next window's job is to
+  READ it with Shyam, not to build. Nothing about trading, execution or
+  risk logic changed in v5.25–v5.30 and nothing may during the soak.
+- **v5.24 and before:** v5.23 migration applied 2026-09-03 10:35 UTC
+  (8 twins removed, index present, ghost cleared).
 - **v5.00–v5.17 in one breath:** the observability milestone
   (`/admin/engineering`, seven deterministic watchers, incident
   lifecycle), `/brain-view`, NVDA onboarded, the Trade Desk split into
@@ -95,15 +123,20 @@ APPROVE/RESOLVE, INC-0003 RESOLVE on `/admin/engineering`. DD-guard numbers. PLA
 
 ## 5. PENDING — YOURS, WHEN ASKED
 
-- Identity journal (B9 — needs a new table and a migration).
-- Spread history (A5 — schema).
-- PLAT-HOLDOUT-1 (Model Lab holdout re-arms on retrain — a Quant Lab
-  Law breach; the one real debt).
-- Startup schema guard (code ahead of its migration is DOWN, not
-  degraded).
-- **A legend audit**: the desk legend documents states that nothing
-  tests. Render every documented state once. Would have caught the
-  v4.36 inverted-limit bug thirteen versions earlier.
+All five Section-5 debts CLOSED 2026-09-05 (v5.25–v5.29; proofs in
+OPEN_ITEMS "START HERE"). What remains is the soak, which is reading,
+not building:
+
+- Day 1 after the deploy: verify `/readyz` MATCH, `/desk/legend` PASS,
+  `/admin/engineering` shows SCHEMA MATCH and the identity journal with
+  one row per reporter, `/soak` RUNNING day 1 after Shyam presses Start.
+- Daily: `scripts.soak_report --record`; explain any OPEN item in
+  dimension 7 the day it appears (write it in OPEN_ITEMS).
+- Day 7+: the human review. Bring the seven snapshots; the board never
+  says GO and neither do you — you list what was found.
+- Deferred by explicit decision, unchanged: PLAT-SEC-1 (secrets rotate
+  before any real account), PLAT-EXPOSURE-1 (Shyam's logged number),
+  `trades.updated_at` (next time `trades` is migrated).
 
 ---
 
@@ -235,10 +268,13 @@ account registry. Including things that merely look like tokens.
 
 > You are continuing the PLATFORM session for the Brother Bot / Sniper
 > System. Repository `sabuj14eu/Sniper-System`, branch
-> `claude/brother-bot-trading-platform-58o7gr`, deployed at
-> `/srv/brotherbot` on Linux box vmi3221804. Before doing anything,
-> read `CLAUDE.md`, then `docs/HANDOFF_PLATFORM_SESSION.md`, then
-> `docs/OPEN_ITEMS.md`, then CHANGELOG entries 5.16 and 5.17. You own
+> `claude/platform-ui-handoff-work-4qgem9` (the box's checkout is
+> `claude/brother-bot-trading-platform-58o7gr`; the deploy line pulls
+> the new branch into it), deployed at `/srv/brotherbot` on Linux box
+> vmi3221804. DEVELOPMENT IS STOPPED: a 7-day shadow soak is running
+> and your job is to read `/soak` with me, not to build. Before doing
+> anything, read `CLAUDE.md`, then `docs/HANDOFF_PLATFORM_SESSION.md`,
+> then `docs/OPEN_ITEMS.md`, then CHANGELOG entries 5.25–5.30. You own
 > the platform/UI side only; the bot and brain side belongs to another
 > session — never touch or propose changes to `/home/shyam/brain-v2` or
 > `/home/shyam/brother_sniper_v7`. Never `git checkout` another branch

@@ -1,33 +1,66 @@
 # OPEN ITEMS — written down so they don't stay "later" forever
 
-## ⚡ START HERE (new session, 2026-09-02 23:30 UTC)
+## ⚡ START HERE (new session, 2026-09-05 20:30 UTC)
 
 Read CLAUDE.md, then **docs/HANDOFF_PLATFORM_SESSION.md** (the state,
 the habits, and the paste-ready opening prompt for a new window), then
 this file. Current state in six lines:
 
-- **Platform v5.24 ready (v5.23 LIVE, migration APPLIED 2026-09-03 10:35 UTC):** 8 twin
-  groups removed (facts in audit_log as `trade_twin_removed`, 0 refused),
-  `uq_trade_ticket` created, `open_rows_for_ticket = 0`. The GOLD ghost
-  (#1900277473) cleared on its own — Brain View reads `Open position
-  NONE`. 721 tests, branch `claude/brother-bot-trading-platform-58o7gr`.
-  No migration pending.
-- **Three days of screen-honesty fixes shipped** (v5.14–v5.17): every
-  one was a true value under a label answering a different question.
-  CHANGELOG 5.16 and 5.17 are the working description of how this
-  system fails.
-- **FAIL-SOFT now visible (v5.18):** the mirror carries `fail_soft` keys
-  and every decision row renders `TRADED WITHOUT COUNCIL, fail-soft
-  n/2`. The policy is the brain's bounded exception to Iron Rule 1;
-  keeping it is Shyam's call, not either session's.
-- **Still owed by the platform:** PLAT-HOLDOUT-1, the startup schema
-  guard, and a legend audit (render every documented desk state once).
-- **Bias gaps CLOSED (2026-09-03 09:30 push):** SILVER and US100
-  refreshed once the bridge served enough bars, XRP was already LIVE —
-  the v5.15 prediction held. XRPUSD/USA500/USOIL RETIRED by Shyam's
-  decision (C11 done).
-- **Nothing about the trading logic changed and nothing may.** Every
-  v5.16/5.17 rename kept its threshold; see EVIDENCE AUTHORITY.
+- **Platform v5.30 ready on branch `claude/platform-ui-handoff-work-4qgem9`
+  (v5.24 LIVE).** Six releases in one window, one organ each: v5.25 the
+  legend audit, v5.26 the startup schema guard, v5.27 PLAT-HOLDOUT-1,
+  v5.28 B9 identity journal, v5.29 A5 spread history, v5.30 the soak
+  board. 770 tests. Three NEW TABLES (`holdout_spends`,
+  `vps_identity_journal`, `spread_samples`) — all created by
+  `create_all` at startup, no ALTER; one script to run after the deploy
+  (`scripts.backfill_holdout_spends`).
+- **DEVELOPMENT IS STOPPED by Shyam's order.** The next seven days are a
+  shadow/demo SOAK: `/soak` collects the seven evidence dimensions;
+  `python -m scripts.soak_report --record` once a day is the evidence
+  file. The 7 days are evidence, not an approval; the final review is
+  human. Nothing about trading, execution or risk logic changed.
+- **Every Section-5 platform debt from the handoff is closed** (proof
+  below, each with its test file). The legend is now a specimen sheet
+  (`/desk/legend`) — the third screen-vs-legend disagreement in four
+  days cannot recur silently.
+- **Two tests assumed a weekday** and failed on a Saturday (feed
+  diagnosis MARKET_CLOSED; a 1.5-day bias inside its window on the
+  frozen market clock). Both now use 24/7 symbols; docstrings say so.
+- **A finding on the way (v5.29):** `spread_tier_note` (A5, v5.09) had
+  NO CALLER — "shipped" had meant "a function exists". It now reaches
+  the chip. Rule: a state nobody renders is a state nobody checks.
+- **Nothing about the trading logic changed and nothing may.**
+
+### SOAK WATCH-ITEMS (opened 2026-09-05 — observation only, no building)
+
+The soak is a measurement, so each item carries its falsifier.
+
+1. **The soak start is logged.** Shyam presses Start on `/soak` (admin)
+   once the v5.30 deploy is verified. **Finding if:** the board shows
+   RUNNING with no `soak_started` row in `audit_log`, or day N advances
+   without a start.
+2. **One snapshot a day.** `scripts.soak_report --record` daily.
+   **Finding if:** the review day arrives with fewer than 7 snapshots —
+   then the evidence is the page's live state only, and that is weaker.
+3. **Dimension 1 (agreement) should read CLEAN or CANNOT SEPARATE, never
+   FINDING.** An execution failure or an ORPHAN broker row inside the
+   window is a finding to explain BEFORE the review, not at it. Manual
+   MT5 clicks (the two pending ones) will appear as ORPHAN — write the
+   explanation down the day they happen.
+4. **Dimension 2 (identity) routing: one system, one account.**
+   **Finding if:** `routing_split` or `routing_shared` ever appears —
+   that is the dual-MT5 isolation contract broken, measured.
+5. **Dimension 5 (stops): `stop_widened` must never appear.** The runner
+   is FROZEN and every management message is advice. `stop_moved`
+   (tighter) needs a named hand; `stop_through` needs a ticket check.
+6. **The identity journal must stop at deploys.** After the v5.30
+   deploy each reporting user gets one journal row; the watcher reads
+   CHANGED once, then STABLE. **Finding if:** FLAPPING ever — two
+   writers, one row, the v5.23 cause returning.
+7. **The schema guard reads MATCH after the deploy.** `/readyz` 200 with
+   `"schema":"MATCH"`. **Finding if:** DEGRADED (an index missing —
+   run its CREATE) or DOWN (a column missing — the deploy shipped
+   ahead of a migration; run the ALTER it names).
 
 ### WATCH-ITEMS (opened 2026-09-02, observation only — no building)
 
@@ -171,10 +204,15 @@ without a broker-reported side renders SIDE_UNKNOWN, named, never
 guessed. `position_state` imports nothing so it cannot reach any of
 those sources; a test asserts it.
 
-**Legend audit, again.** This is the third screen-vs-legend disagreement
-in four days (v5.16 EMA, v5.17 PASSED, v5.19 POSITION OPEN). The
-watch-item stands: render every documented card state once. It is now
-the top platform debt.
+**Legend audit — ✅ CLOSED in v5.25 (2026-09-05).** This was the third
+screen-vs-legend disagreement in four days (v5.16 EMA, v5.17 PASSED,
+v5.19 POSITION OPEN). Every chip that carries a vocabulary is now a
+shared macro (`dash/_desk_macros.html`), `services/legend.py` registers
+23 vocabularies / 123 states with specimens produced by the real read
+models, `/desk/legend` renders every state once, and
+`tests/test_legend_audit_525.py` asserts reachability, render,
+template-literal completeness and retired-literal absence. Proof: the
+audit strip on `/desk/legend` reads PASS.
 
 ### THE INVERTED LIMIT, AND WHY IT SURVIVED 13 VERSIONS (v5.17, 2026-09-02)
 
@@ -210,11 +248,8 @@ CANNOT tell whether an order at a level filled — that is a broker fact.
 v4.36 tried to infer it from which side price sat on; both sides are
 ambiguous. The caveat is now stated rather than guessed.
 
-**Watch-item.** The desk's own legend is a spec nothing tests against.
-An audit that renders each documented state at least once would have
-caught this in v4.36. Not built yet; noted because it is cheap and this
-is the second time a screen and its legend disagreed (v5.16 item 2 was
-the first).
+**Watch-item — ✅ CLOSED in v5.25.** The desk's legend is now a rendered
+specimen sheet (`/desk/legend`); see the entry above.
 
 ### ONE CLOCK, TWO ANCHORS (v5.17)
 
@@ -950,13 +985,16 @@ inside a risk sum is a risk-semantics change and Iron Rule 3 says risk
 is never widened or narrowed silently. Ships alone, with tests, as
 Shyam's logged decision — never as a quiet constant.
 
-**PLAT-HOLDOUT-1 — the Model Lab holdout re-arms on every retrain
-(opened 2026-08-31, bot-session audit #7).** Direct breach of QUANT LAB
-LAW: "the newest 20% is the FINAL HOLDOUT, spent exactly once per
-experiment and never re-armed." The delicate part is defining what
-counts as a NEW experiment (a changed variant family? a new dataset
-window?) — so it ships alone, next release, with tests that prove a
-second spend is refused.
+**PLAT-HOLDOUT-1 — ✅ CLOSED in v5.27 (2026-09-05).** A NEW experiment
+is a different HYPOTHESIS — `(symbol, tf, horizon, engine version,
+feature set)` — never a different dataset window (that would re-arm
+daily). Training seals the test slice; `spend_holdout` is the one shot,
+recorded in `holdout_spends` with a UNIQUE key so the database refuses
+a second spend. Proof: `tests/test_holdout_once_527.py` (second spend
+refused, by another model too; different horizon allowed; pages render
+SEALED / SPENT / SPENT BY MODEL #N / LEGACY). **After the deploy:** run
+`scripts.backfill_holdout_spends` (dry run, then `--apply`) so the
+looks that already happened are recorded — see CHANGELOG 5.27.
 
 **SHYAM'S TWO DECISIONS (relayed 2026-08-31, no rush — Friday is fine).**
 (a) PULLBACK through v7: the bot session recommends LEAVING it —
