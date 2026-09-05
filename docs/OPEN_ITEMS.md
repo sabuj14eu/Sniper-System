@@ -32,6 +32,34 @@ this file. Current state in six lines:
   the chip. Rule: a state nobody renders is a state nobody checks.
 - **Nothing about the trading logic changed and nothing may.**
 
+### BOT-ATTRIB-1 — THE TRADE HEARTBEAT CARRIES NO signal_id (found by the first soak record, 2026-09-05)
+
+The first `soak_report --record` on v5.32: 12 approved decisions, 0
+broker rows joined to any of them, 7 broker rows joined to nothing.
+Every `trades` row in the window has `signal_id = NULL` — the MT5
+reporter posts positions from the terminal, which does not know the
+signal, and the executor's own trade report is not reaching
+`/api/v1/heartbeat/trade` with one. So brain ↔ executor agreement,
+envelope correctness and stop comparison — three of the seven soak
+questions — CANNOT BE MEASURED on this platform yet. The board says
+NOT MEASURED (v5.33), never guesses an attribution from symbol and
+direction (the v5.19 forbidden list).
+
+**The ask, bot side:** the trade heartbeat carries `signal_id` for
+every ticket the executor opened (the executor has it at order time;
+the reporter can read it from the position comment if the executor
+writes it there). Append-only field, already accepted by the platform
+(`TradeReport.signal_id`, attribution SET never CLEARED since v4.99).
+**Finding if:** after that lands, dimension 1 still reads NOT MEASURED
+— then it is a platform bug. **Not the same thing:** the magic
+20260530 identifies the SYSTEM, not the signal; it can route a row to
+v18 but cannot join it to a decision.
+
+**Seen on the same record, handed over:** no approved decision mirrored
+since 2026-09-01 15:00 UTC; INC-0004 signal volume collapse HIGH OPEN.
+A TradingView alert question (the ceremony?) or a mirror question —
+theirs, named here so the soak's day-1 silence is not read as CLEAN.
+
 ### BOX-WINDOW WATCH-ITEMS (v5.25–v5.25.4, branch `claude/gold-ny-breakout-correctness-ek8562`, merged 2026-09-05)
 
 The other window's correctness pass on the GOLD desk (ny-v2, the Market
@@ -66,11 +94,12 @@ The soak is a measurement, so each item carries its falsifier.
    with the delta against the previous record (v5.31). **Finding if:**
    the review day arrives with fewer than 7 records — the page warns —
    then the evidence is the live state only, and that is weaker.
-3. **Dimension 1 (agreement) should read CLEAN or CANNOT SEPARATE, never
-   FINDING.** An execution failure or an ORPHAN broker row inside the
-   window is a finding to explain BEFORE the review, not at it. Manual
-   MT5 clicks (the two pending ones) will appear as ORPHAN — write the
-   explanation down the day they happen.
+3. **Dimension 1 (agreement) reads NOT MEASURED until the trade
+   heartbeat carries `signal_id`** — see BOT-ATTRIB-1 below. Once it
+   does: CLEAN or CANNOT SEPARATE, never FINDING; an execution failure
+   or an ORPHAN broker row inside the window is a finding to explain
+   BEFORE the review. Manual MT5 clicks will appear as ORPHAN — write
+   the explanation down the day they happen.
 4. **Dimension 2 (identity) routing: one system, one account.**
    **Finding if:** `routing_split` or `routing_shared` ever appears —
    that is the dual-MT5 isolation contract broken, measured.

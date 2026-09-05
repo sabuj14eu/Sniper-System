@@ -20,9 +20,10 @@ def main(argv=None) -> int:
         print(as_text(b))
         if "--record" in argv:
             ident = b.get("identity", {})
+            commit = ident.get("git_commit") or ""
             print(f"\nsnapshot #{b.get('snapshot_id')} recorded to soak_snapshots — "
                   f"platform v{ident.get('app_version')} "
-                  f"{(ident.get('git_commit') or 'commit UNKNOWN')[:8]} · schema "
+                  f"{('commit ' + commit[:8]) if commit else 'commit UNKNOWN (no BB_GIT_COMMIT)'} · schema "
                   f"{ident.get('schema', {}).get('state')} · read it at /admin/soak-history")
     finally:
         db.close()

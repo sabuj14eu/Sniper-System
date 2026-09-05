@@ -154,10 +154,43 @@ def _executions(db, w):
                     SignalEvent.created_at <= w["until"]).all())
 
 
+ATTRIBUTION_OWE = ("no broker row in the window carries a signal_id: the MT5 reporter "
+                   "posts positions without one and the executor's report is not "
+                   "reaching /api/v1/heartbeat/trade with signal_id. Until the trade "
+                   "heartbeat carries signal_id (bot side — the executor knows it; the "
+                   "reporter can read the position comment), agreement, envelope and "
+                   "stop comparisons CANNOT BE MEASURED here — said, not hidden")
+
+
+def attribution(db: Session, w: dict) -> dict:
+    """The fact the join-based dimensions stand on: how many broker rows
+    in the window carry a signal_id at all. Zero of many is a structural
+    absence, not seven separate findings."""
+    trades = _trades(db, w)
+    attributed = [t for t in trades if t.signal_id]
+    return {"trades": len(trades), "attributed": len(attributed),
+            "absent": bool(trades) and not attributed}
+
+
 def dim_agreement(db: Session, w: dict) -> dict:
     """1. Did what the brain decided become what the executor did?"""
     sigs = _signals(db, w)
     trades = _trades(db, w)
+    attr = attribution(db, w)
+    if attr["absent"]:
+        # One structural fact, named once — never N orphan findings that
+        # are really the same absence wearing N tickets.
+        return _dim("agreement", "1 · brain ↔ executor agreement",
+                    "did every approved decision become exactly one broker action, and every "
+                    "broker action come from a decision?",
+                    "signals (mirror) · trades (heartbeat) · signal_events.mt5_execution",
+                    NOT_MEASURED, len(sigs),
+                    [{"kind": "attribution_absent", "ref": f"{attr['trades']} broker rows",
+                      "detail": ATTRIBUTION_OWE, "explained": False}],
+                    f"{len(sigs)} approved/executed decisions in window · {attr['trades']} broker "
+                    f"rows, 0 carrying a signal_id — the join this dimension needs does not exist yet",
+                    "a bot-side owe, recorded in OPEN_ITEMS; the platform cannot attribute a "
+                    "broker row to a decision by guessing symbol and direction")
     by_sig = {}
     for t in trades:
         if t.signal_id:
@@ -251,12 +284,21 @@ def dim_identity(db: Session, w: dict) -> dict:
         findings.append({"kind": "payload_contract", "ref": "payload_contract",
                          "detail": contract.detail[:200], "explained": False})
     n = len(trades)
+    attr = attribution(db, w)
     if findings:
         state = FINDING
+    elif attr["absent"] and not ij["rows"]:
+        state = NOT_MEASURED
     elif n or ij["rows"]:
         state = CLEAN
     else:
         state = UNKNOWN
+    if attr["absent"]:
+        findings.append({"kind": "attribution_absent", "ref": f"{attr['trades']} broker rows",
+                         "detail": "envelope and routing cannot be checked: " + ATTRIBUTION_OWE,
+                         "explained": False})
+        if state == CLEAN:
+            state = NOT_MEASURED
     detail = (f"{n} attributed broker rows checked for symbol/direction · routing "
               + (", ".join(f"{s}→{len(l)} account(s)" for s, l in routing.items()) or "none yet")
               + f" · identity journal {len(ij['rows'])} row(s), {len(ij['flapping'])} flapping"
@@ -377,16 +419,35 @@ def dim_stops(db: Session, w: dict) -> dict:
                              "explained": False})
     msgs = (db.query(DeskMessage)
             .filter(DeskMessage.created_at >= w["since"], DeskMessage.created_at <= w["until"]).all())
-    through = [m for m in msgs if m.state == "STOP_THROUGH"]
-    for m in through:
-        findings.append({"kind": "stop_through", "ref": f"ticket {m.ticket} {m.symbol}",
-                         "detail": "price closed beyond the broker stop while the row said open "
-                                   "— a stale row or a stop not where the row says (Iron Rule 6)",
+    # A STOP_THROUGH message is a finding only while the ROW IS STILL OPEN:
+    # a journal line about a ticket the broker has since closed is history,
+    # not an open stop. One finding per ticket, however many bars it held.
+    through_tickets = {m.ticket for m in msgs if m.state == "STOP_THROUGH"}
+    still_open = {t.ticket for t in db.query(Trade)
+                  .filter(Trade.status == "open", Trade.ticket.in_(list(through_tickets) or ["-"]))
+                  .all()}
+    through = sorted(through_tickets & still_open)
+    sym_of = {m.ticket: m.symbol for m in msgs}
+    for tk in through:
+        findings.append({"kind": "stop_through", "ref": f"ticket {tk} {sym_of.get(tk, '?')}",
+                         "detail": "price closed beyond the broker stop and the row is STILL "
+                                   "open — a stale row or a stop not where the row says; "
+                                   "verify the ticket in MT5 (Iron Rule 6)",
                          "explained": False})
-    state = FINDING if findings else (CLEAN if compared or msgs else UNKNOWN)
+    attr = attribution(db, w)
+    if findings:
+        state = FINDING
+    elif attr["absent"]:
+        state = NOT_MEASURED
+        findings.append({"kind": "attribution_absent", "ref": f"{attr['trades']} broker rows",
+                         "detail": "broker stops cannot be compared with their decision: " + ATTRIBUTION_OWE,
+                         "explained": False})
+    else:
+        state = CLEAN if compared or msgs else UNKNOWN
     detail = (f"{compared} broker stops compared with their decision · {len(msgs)} management "
               f"messages journaled UNVALIDATED, 0 executed by construction (no Desk→MT5 path)"
-              f" · {len(through)} STOP_THROUGH")
+              f" · {len(through)} STOP_THROUGH on rows still open "
+              f"({len(through_tickets) - len(through)} historical, rows since closed)")
     return _dim("stops", "5 · stop / modify behaviour",
                 "did any broker stop differ from its decision, widen, or fail to fire?",
                 "trades.sl ⋈ signals.sl · desk_messages (mgmt-v1, shadow only)",

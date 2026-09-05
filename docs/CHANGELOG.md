@@ -1,5 +1,57 @@
 # Changelog
 
+## 5.33 — the first live record: one absence is not seven findings
+
+Shyam ran `scripts.soak_report --record` on v5.32 within minutes of
+the deploy, and the first record taught the board three things.
+
+**1. Attribution is absent, structurally.** Dimension 1 listed 12
+approvals with 0 broker rows and 7 ORPHAN tickets, and dimension 5
+compared 0 stops. Every broker row in the window lacked a `signal_id`
+— the MT5 reporter posts positions without one, and the executor's
+own report is not reaching `/api/v1/heartbeat/trade` with it — so the
+join those dimensions stand on does not exist yet. Seven findings
+wearing seven tickets were ONE fact. Dimensions 1, 2 and 5 now read
+**NOT MEASURED** with that fact stated once and the bot-side owe named
+(the trade heartbeat must carry `signal_id`; the executor knows it and
+the reporter can read the position comment). Recorded in OPEN_ITEMS
+as an owe, not as a platform finding: the platform cannot attribute a
+broker row by guessing symbol and direction.
+
+**2. A stop-through is a finding only while the row is still open.**
+Eight STOP_THROUGH lines were journal history about tickets the broker
+closed weeks ago. The dimension now joins the management journal to
+`trades.status = 'open'`, one finding per ticket, and says how many
+were historical.
+
+**3. `commit U`.** The script truncated its own fallback text to eight
+characters. It now prints `commit UNKNOWN (no BB_GIT_COMMIT)`.
+
+**What the record also showed, correctly:** SCHEMA DEGRADED — three
+column-level indexes (`otp_codes.destination`,
+`session_candidates.artifact_id` UNIQUE, `strategies.hash`) declared
+after their tables were created and never added by `create_all`. The
+guard printed the three CREATEs; the paste is below. And INC-0004
+(signal volume collapse, HIGH, OPEN) plus INC-0002 (bias coverage,
+INVESTIGATING) are real and on the board — no approved decision has
+been mirrored since 1 Sep 15:00 UTC, which is a bot-side question.
+
+### MIGRATION (three indexes, Postgres)
+
+Check the unique one for duplicates first:
+```
+cd /srv/brotherbot && docker compose exec -T db psql -U brotherbot -d brotherbot -c "SELECT artifact_id, count(*) FROM session_candidates WHERE artifact_id IS NOT NULL GROUP BY artifact_id HAVING count(*) > 1;"
+```
+Correct output: `(0 rows)`. Then:
+```
+cd /srv/brotherbot && docker compose exec -T db psql -U brotherbot -d brotherbot -c "CREATE INDEX IF NOT EXISTS ix_otp_codes_destination ON otp_codes (destination);" -c "CREATE UNIQUE INDEX IF NOT EXISTS ix_session_candidates_artifact_id ON session_candidates (artifact_id);" -c "CREATE INDEX IF NOT EXISTS ix_strategies_hash ON strategies (hash);"
+```
+Correct output: `CREATE INDEX` three times. After the restart the log
+reads `SCHEMA MATCH`.
+
+824 tests.
+
+
 ## 5.32 — two windows, one tree: the merge, and why there are two entries called 5.25
 
 Two Claude windows worked from v5.24 at the same time without knowing

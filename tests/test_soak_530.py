@@ -282,3 +282,78 @@ def test_nothing_in_the_soak_can_reach_an_executor():
     names = {n.module for n in ast.walk(tree) if isinstance(n, ast.ImportFrom) and n.module}
     for banned in ("planner", "bridge", "autonomous", "mgmt", "notify", "requests", "httpx"):
         assert not any(banned in n for n in names), names
+
+
+# ── v5.33 — the first live record (2026-09-05) ────────────────────────
+
+def test_absent_attribution_is_one_structural_fact_not_n_findings(client, user_client):
+    """The first live record showed 12 approvals with 0 broker rows and 7
+    ORPHAN tickets. Every broker row in the window lacked a signal_id —
+    the MT5 reporter never sends one — so the join the dimension stands
+    on did not exist. That is NOT MEASURED, said once with the bot-side
+    owe, never seven findings wearing seven tickets."""
+    from datetime import datetime, timedelta, timezone
+
+    from app.database import SessionLocal
+    from app.models.trading import Trade
+    from app.services.soak import NOT_MEASURED, attribution, dim_agreement, dim_identity, dim_stops
+
+    since = datetime(2026, 7, 1, tzinfo=timezone.utc)
+    w = {"since": since, "until": since + timedelta(days=7)}
+    key = _key(user_client)
+    db = SessionLocal()
+    try:
+        # two unattributed rows inside a window nothing else touches
+        for tk in ("SOAK-NA1", "SOAK-NA2"):
+            db.add(Trade(user_id=1, symbol="SOAKNA", direction="BUY", status="closed",
+                         ticket=tk, entry_price=100.0, sl=99.0, tp=103.0,
+                         open_time=since + timedelta(days=1)))
+        db.commit()
+        a = attribution(db, w)
+        assert a["trades"] == 2 and a["attributed"] == 0 and a["absent"]
+        d = dim_agreement(db, w)
+        assert d["state"] == NOT_MEASURED
+        assert len(d["findings"]) == 1 and d["findings"][0]["kind"] == "attribution_absent"
+        assert "signal_id" in d["findings"][0]["detail"] and "bot side" in d["findings"][0]["detail"]
+        # identity and stops carry the same fact; other tests' rows (a
+        # flapping reporter, an open stop-through) may add REAL findings
+        # beside it, so the state is NOT MEASURED or FINDING, never CLEAN.
+        for dim in (dim_identity(db, w), dim_stops(db, w)):
+            assert dim["state"] in (NOT_MEASURED, "FINDING"), dim["state"]
+            assert any(f["kind"] == "attribution_absent" for f in dim["findings"])
+    finally:
+        db.close()
+
+
+def test_stop_through_counts_only_rows_still_open(client):
+    """Eight STOP_THROUGH lines on the first record were journal history
+    about tickets the broker had long closed. A stop-through is a finding
+    only while the row still says open."""
+    from datetime import datetime, timedelta, timezone
+
+    from app.database import SessionLocal
+    from app.models.trading import DeskMessage, Trade
+    from app.services.soak import dim_stops
+
+    now = datetime.now(timezone.utc)
+    w = {"since": now - timedelta(days=7), "until": now}
+    db = SessionLocal()
+    try:
+        db.add(Trade(user_id=1, symbol="SOAKST", direction="BUY", status="closed",
+                     ticket="SOAK-ST-CLOSED", entry_price=100.0, sl=99.0, open_time=now - timedelta(days=2)))
+        db.add(Trade(user_id=1, symbol="SOAKST", direction="BUY", status="open",
+                     ticket="SOAK-ST-OPEN", entry_price=100.0, sl=99.0, open_time=now - timedelta(days=2)))
+        for tk in ("SOAK-ST-CLOSED", "SOAK-ST-OPEN", "SOAK-ST-OPEN"):
+            db.add(DeskMessage(ticket=tk, symbol="SOAKST", origin="ORPHAN", state="STOP_THROUGH",
+                               action="EXIT", why=["fixture"], invalidation={}, levels={}, position={},
+                               source="desk", rule="mgmt-v1", evidence="UNVALIDATED",
+                               created_at=now - timedelta(hours=1), valid_until=now))
+        db.commit()
+        d = dim_stops(db, w)
+        refs = [f["ref"] for f in d["findings"] if f["kind"] == "stop_through"]
+        assert any("SOAK-ST-OPEN" in r for r in refs)
+        assert not any("SOAK-ST-CLOSED" in r for r in refs)
+        assert refs.count(next(r for r in refs if "SOAK-ST-OPEN" in r)) == 1
+        assert "historical, rows since closed" in d["detail"]
+    finally:
+        db.close()
