@@ -46,7 +46,7 @@ from datetime import datetime, timedelta, timezone
 
 from sqlalchemy.orm import Session
 
-from app.models.platform import EngineeringCheck, Incident, SystemSetting
+from app.models.platform import EngineeringCheck, Incident, SoakSnapshot, SystemSetting
 from app.models.trading import (DecisionEvent, DeskMessage, MT5Account, Signal,
                                 SignalEvent, Trade)
 from app.models.user import AuditLog, utcnow
@@ -465,33 +465,124 @@ def board(db: Session, now: datetime | None = None) -> dict:
                              "", "FAULT", 0, [], f"{type(exc).__name__}: {str(exc)[:160]}"))
     dims.append(dim_unexplained(dims))
     counts = Counter(d["state"] for d in dims)
-    snapshots = (db.query(AuditLog).filter(AuditLog.action == "soak_snapshot")
-                 .order_by(AuditLog.id.desc()).limit(50).all())
+    snapshots = (db.query(SoakSnapshot)
+                 .order_by(SoakSnapshot.id.desc()).limit(50).all())
     return {"rule": RULE, "window": w, "dims": dims, "counts": dict(counts),
             "summary": (f"{counts.get(CLEAN, 0)} CLEAN · {counts.get(FINDING, 0)} FINDING · "
                         f"{counts.get(CANNOT_SEPARATE, 0)} CANNOT SEPARATE · "
                         f"{counts.get(UNKNOWN, 0)} UNKNOWN · {counts.get('FAULT', 0)} FAULT"),
-            "snapshots": [{"at": _aware(s.created_at), "actor": s.actor} for s in snapshots],
+            "snapshots": [{"id": s.id, "at": _aware(s.recorded_at), "actor": s.actor,
+                           "day": s.soak_day} for s in snapshots],
             "law": ("the 7 days are evidence, not an approval — this page computes no "
                     "verdict about real money and has no button that could; the final "
                     "review is a human reading the findings")}
 
 
+def platform_identity(db: Session) -> dict:
+    """WHO produced this record: platform version + commit (a label —
+    read from BB_GIT_COMMIT or a DEPLOYED_COMMIT sidecar, "" when absent,
+    never guessed), the schema verdict (a measurement), every reporter's
+    current journaled identity, and the council's status state."""
+    import os
+    from pathlib import Path
+
+    from app.version import VERSION
+
+    commit = (os.environ.get("BB_GIT_COMMIT") or "").strip()
+    if not commit:
+        side = Path(__file__).resolve().parents[2] / "DEPLOYED_COMMIT"
+        try:
+            commit = side.read_text().split()[0] if side.exists() and side.read_text().split() else ""
+        except OSError:
+            commit = ""
+    try:
+        from app.database import engine
+        from app.services.schema_guard import check_schema
+
+        sch = check_schema(engine)
+        schema = {"state": sch["state"],
+                  "missing": sch["missing_tables"] + sch["missing_columns"] + sch["missing_indexes"]}
+    except Exception as exc:                     # noqa: BLE001
+        schema = {"state": "UNCHECKED", "error": f"{type(exc).__name__}: {str(exc)[:100]}"}
+    try:
+        from app.services.identity_journal import board as ij_board
+
+        reporters = [{"user_id": r["user_id"], "identity": r["current"], "state": r["state"]}
+                     for r in ij_board(db)["rows"]]
+    except Exception as exc:                     # noqa: BLE001
+        reporters = [{"fault": f"{type(exc).__name__}: {str(exc)[:100]}"}]
+    try:
+        from app.services.brain_status import latest_status
+
+        bs = latest_status(db)
+        council = {"state": bs.get("state"), "age_min": bs.get("age_min")}
+    except Exception as exc:                     # noqa: BLE001
+        council = {"state": "UNKNOWN", "fault": f"{type(exc).__name__}: {str(exc)[:100]}"}
+    return {"app_version": VERSION, "git_commit": commit or "",
+            "commit_note": "" if commit else "no BB_GIT_COMMIT / DEPLOYED_COMMIT — UNKNOWN, not guessed",
+            "schema": schema, "reporters": reporters, "council": council}
+
+
+def _serial(v):
+    return v.isoformat() if isinstance(v, datetime) else v
+
+
 def record_snapshot(db: Session, actor: str, now: datetime | None = None) -> dict:
-    """Append the whole board to audit_log so the evidence outlives the
-    page. One row per call, never edited."""
+    """Append ONE immutable record of the whole board to soak_snapshots,
+    with the identity of the system that produced it. Never edited; a
+    short audit_log line names the row for the actor trail."""
+    now = now or utcnow()
     b = board(db, now)
-    payload = {"rule": b["rule"], "window": {k: (v.isoformat() if isinstance(v, datetime) else v)
-                                             for k, v in b["window"].items()},
-               "summary": b["summary"],
-               "dims": [{"key": d["key"], "state": d["state"], "n": d["n"],
-                         "detail": d["detail"],
-                         "findings": [{k: v for k, v in f.items()} for f in d["findings"]]}
-                        for d in b["dims"]]}
+    ident = platform_identity(db)
+    w = b["window"]
+    row = SoakSnapshot(
+        recorded_at=now, actor=actor[:64], soak_state=w["state"],
+        soak_started_at=w.get("started_at"), soak_day=w.get("day"),
+        window_since=w.get("since"), window_until=w.get("until"),
+        app_version=ident["app_version"], git_commit=ident["git_commit"][:64],
+        schema_state=ident["schema"].get("state", ""), identity=ident,
+        summary=b["summary"][:255], counts=b["counts"], rule=b["rule"],
+        dims=[{"key": d["key"], "title": d["title"], "question": d["question"],
+               "state": d["state"], "n": d["n"], "detail": d["detail"], "note": d["note"],
+               "source": d["source"],
+               "findings": [{k: _serial(v) for k, v in f.items()} for f in d["findings"]]}
+              for d in b["dims"]])
+    db.add(row)
+    db.flush()
     db.add(AuditLog(actor=actor[:64], action="soak_snapshot",
-                    detail=json.dumps(payload, default=str)[:60000]))
+                    detail=f"soak snapshot #{row.id} recorded — {w['state']} day {w.get('day')} · "
+                           f"{b['summary']} · v{ident['app_version']}"))
     db.commit()
+    b["snapshot_id"] = row.id
+    b["identity"] = ident
     return b
+
+
+def history(db: Session, limit: int = 60) -> dict:
+    """Every record, newest first, each with its DELTA against the record
+    before it: dimensions whose state changed, findings that appeared,
+    findings that are gone. The records themselves are never touched."""
+    rows = db.query(SoakSnapshot).order_by(SoakSnapshot.id.desc()).limit(limit).all()
+    out = []
+    for i, r in enumerate(rows):
+        prev = rows[i + 1] if i + 1 < len(rows) else None
+        delta = {"state_changes": [], "new_findings": [], "gone_findings": [], "first": prev is None}
+        if prev is not None:
+            pd = {d["key"]: d for d in (prev.dims or [])}
+            for d in (r.dims or []):
+                q = pd.get(d["key"])
+                if q is not None and q.get("state") != d.get("state"):
+                    delta["state_changes"].append(f"{d['key']}: {q.get('state')} → {d.get('state')}")
+                mine = {(f.get("kind"), f.get("ref")) for f in d.get("findings", [])}
+                theirs = {(f.get("kind"), f.get("ref")) for f in (q or {}).get("findings", [])}
+                delta["new_findings"] += [f"{d['key']}: {k} {ref}" for k, ref in sorted(mine - theirs, key=str)]
+                delta["gone_findings"] += [f"{d['key']}: {k} {ref}" for k, ref in sorted(theirs - mine, key=str)]
+        out.append({"row": r, "delta": delta,
+                    "states": {d["key"]: d.get("state") for d in (r.dims or [])}})
+    days = sorted({r.soak_day for r in rows if r.soak_day})
+    return {"rule": RULE, "records": out, "n": len(rows), "days_covered": days,
+            "note": ("append-only: every record is the board as it was when recorded, "
+                     "with the system that produced it; nothing here can edit or delete one")}
 
 
 def as_text(b: dict) -> str:

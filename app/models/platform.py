@@ -207,6 +207,40 @@ class Incident(Base):
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
 
+class SoakSnapshot(Base):
+    """v5.31 — ONE IMMUTABLE RECORD of the soak board, per `--record`.
+
+    Shyam's architecture (2026-09-05): `/soak` is the live view;
+    `scripts.soak_report --record` creates a historical snapshot;
+    `/admin/soak-history` reads them. Each record carries when, which
+    soak period and day, every one of the seven questions with its
+    state and findings, and the identity of the system that produced it
+    (platform version + commit, schema verdict, reporter identities,
+    council state). APPEND-ONLY: no route updates or deletes a row, and
+    a test asserts none exists. Evidence that can be edited is not
+    evidence.
+    """
+
+    __tablename__ = "soak_snapshots"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    recorded_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, index=True)
+    actor: Mapped[str] = mapped_column(String(64), default="")
+    soak_state: Mapped[str] = mapped_column(String(16), default="")      # NOT_STARTED|RUNNING|COMPLETE
+    soak_started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    soak_day: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    window_since: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    window_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    app_version: Mapped[str] = mapped_column(String(16), default="")
+    git_commit: Mapped[str] = mapped_column(String(64), default="")
+    schema_state: Mapped[str] = mapped_column(String(16), default="")
+    identity: Mapped[dict] = mapped_column(JSON, default=dict)   # reporters, council, schema detail
+    summary: Mapped[str] = mapped_column(String(255), default="")
+    counts: Mapped[dict] = mapped_column(JSON, default=dict)
+    dims: Mapped[list] = mapped_column(JSON, default=list)       # the seven questions, verbatim
+    rule: Mapped[str] = mapped_column(String(24), default="soak-v1")
+
+
 class EngineeringCheck(Base):
     """The health board's rows. One per watcher; last run wins.
 

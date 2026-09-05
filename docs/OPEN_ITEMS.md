@@ -6,12 +6,13 @@ Read CLAUDE.md, then **docs/HANDOFF_PLATFORM_SESSION.md** (the state,
 the habits, and the paste-ready opening prompt for a new window), then
 this file. Current state in six lines:
 
-- **Platform v5.30 ready on branch `claude/platform-ui-handoff-work-4qgem9`
-  (v5.24 LIVE).** Six releases in one window, one organ each: v5.25 the
+- **Platform v5.31 ready on branch `claude/platform-ui-handoff-work-4qgem9`
+  (v5.24 LIVE).** Seven releases in one window, one organ each: v5.25 the
   legend audit, v5.26 the startup schema guard, v5.27 PLAT-HOLDOUT-1,
   v5.28 B9 identity journal, v5.29 A5 spread history, v5.30 the soak
-  board. 771 tests. Three NEW TABLES (`holdout_spends`,
-  `vps_identity_journal`, `spread_samples`) — all created by
+  board, v5.31 the soak history (Shyam's architecture). 772 tests. Four
+  NEW TABLES (`holdout_spends`, `vps_identity_journal`, `spread_samples`,
+  `soak_snapshots`) — all created by
   `create_all` at startup, no ALTER; one script to run after the deploy
   (`scripts.backfill_holdout_spends`).
 - **DEVELOPMENT IS STOPPED by Shyam's order.** The next seven days are a
@@ -39,9 +40,11 @@ The soak is a measurement, so each item carries its falsifier.
    once the v5.30 deploy is verified. **Finding if:** the board shows
    RUNNING with no `soak_started` row in `audit_log`, or day N advances
    without a start.
-2. **One snapshot a day.** `scripts.soak_report --record` daily.
-   **Finding if:** the review day arrives with fewer than 7 snapshots —
-   then the evidence is the page's live state only, and that is weaker.
+2. **One record a day.** `scripts.soak_report --record` daily writes one
+   immutable row to `soak_snapshots`; `/admin/soak-history` reads them
+   with the delta against the previous record (v5.31). **Finding if:**
+   the review day arrives with fewer than 7 records — the page warns —
+   then the evidence is the live state only, and that is weaker.
 3. **Dimension 1 (agreement) should read CLEAN or CANNOT SEPARATE, never
    FINDING.** An execution failure or an ORPHAN broker row inside the
    window is a finding to explain BEFORE the review, not at it. Manual

@@ -31,7 +31,7 @@
   <b class="text-slate-300">summary</b> <span class="font-mono text-slate-400">{{ b.summary }}</span>
   <span class="text-slate-600">· {{ b.snapshots | length }} snapshot(s) recorded
     {% if b.snapshots %}(last {{ b.snapshots[0].at.strftime('%d %b %H:%M') }} UTC by {{ b.snapshots[0].actor }}){% endif %}
-    — <span class="font-mono">python -m scripts.soak_report --record</span> appends one</span>
+    — <span class="font-mono">python -m scripts.soak_report --record</span> appends one{% if user and user.is_admin %} · <a href="/admin/soak-history" class="text-sky-400">history →</a>{% endif %}</span>
   <div class="text-[10px] text-slate-600 mt-1">CLEAN measured, nothing found · FINDING measured, listed by name · CANNOT SEPARATE the rows cannot tell two explanations apart ·
     UNKNOWN nothing to measure yet · NOT MEASURED no source on this platform. One word, one fact.</div>
 </div>

@@ -1,6 +1,6 @@
-# HANDOFF — the platform session (written 2026-09-02, v5.17; updated 2026-09-05, v5.30)
+# HANDOFF — the platform session (written 2026-09-02, v5.17; updated 2026-09-05, v5.31)
 
-This is for the NEXT Claude window. State below is as of v5.30. Read
+This is for the NEXT Claude window. State below is as of v5.31. Read
 CLAUDE.md first (the laws), then this file (the state and the habits),
 then `docs/OPEN_ITEMS.md` (the debts). Do not start work until you have
 read all three. **As of 2026-09-05 DEVELOPMENT IS STOPPED by Shyam's
@@ -72,16 +72,18 @@ traceback, the version chip on any page reads the new VERSION.
 
 ## 3. THE STATE ON HANDOFF
 
-- **v5.30 ready (branch `claude/platform-ui-handoff-work-4qgem9`);
-  v5.24 live.** 771 tests. Six releases on 2026-09-05, one organ each,
+- **v5.31 ready (branch `claude/platform-ui-handoff-work-4qgem9`);
+  v5.24 live.** 772 tests. Seven releases on 2026-09-05, one organ each,
   closing every Section-5 debt: v5.25 legend audit (`/desk/legend`),
   v5.26 startup schema guard (`/readyz` says DOWN with the ALTER),
   v5.27 PLAT-HOLDOUT-1 (holdout spent once per experiment), v5.28 B9
   identity journal (eighth watcher `identity_flapping`), v5.29 A5
   spread history (regular vs after-hours side by side), v5.30 the
-  7-day soak board (`/soak`, `scripts.soak_report`). Three new tables,
-  all created by `create_all`; one post-deploy script
-  (`scripts.backfill_holdout_spends`). CHANGELOG 5.25–5.30 are the
+  7-day soak board (`/soak`, `scripts.soak_report`), v5.31 the soak
+  history (`/admin/soak-history`, immutable `soak_snapshots` records —
+  Shyam's architecture: the page never runs the command). Four new
+  tables, all created by `create_all`; one post-deploy script
+  (`scripts.backfill_holdout_spends`). CHANGELOG 5.25–5.31 are the
   story.
 - **The deploy line for this state** (pulls the new branch into the
   box's checkout without a checkout):
@@ -92,9 +94,9 @@ traceback, the version chip on any page reads the new VERSION.
   ```
   Correct output: `SCHEMA MATCH — N tables, M columns match the models`
   in the log, `Application startup complete`, the version chip reads
-  5.30. Then the holdout backfill (CHANGELOG 5.27) and Start on `/soak`.
-- **THE SOAK.** Seven days of shadow/demo evidence on `/soak`, one
-  `scripts.soak_report --record` a day. The next window's job is to
+  5.31. Then the holdout backfill (CHANGELOG 5.27) and Start on `/soak`.
+- **THE SOAK.** Seven days of shadow/demo evidence on `/soak` (live), one
+  `scripts.soak_report --record` a day → `/admin/soak-history` (records). The next window's job is to
   READ it with Shyam, not to build. Nothing about trading, execution or
   risk logic changed in v5.25–v5.30 and nothing may during the soak.
 - **v5.24 and before:** v5.23 migration applied 2026-09-03 10:35 UTC
@@ -132,7 +134,7 @@ not building:
   one row per reporter, `/soak` RUNNING day 1 after Shyam presses Start.
 - Daily: `scripts.soak_report --record`; explain any OPEN item in
   dimension 7 the day it appears (write it in OPEN_ITEMS).
-- Day 7+: the human review. Bring the seven snapshots; the board never
+- Day 7+: the human review. Bring the seven records on `/admin/soak-history`; the board never
   says GO and neither do you — you list what was found.
 - Deferred by explicit decision, unchanged: PLAT-SEC-1 (secrets rotate
   before any real account), PLAT-EXPOSURE-1 (Shyam's logged number),
@@ -274,7 +276,7 @@ account registry. Including things that merely look like tokens.
 > vmi3221804. DEVELOPMENT IS STOPPED: a 7-day shadow soak is running
 > and your job is to read `/soak` with me, not to build. Before doing
 > anything, read `CLAUDE.md`, then `docs/HANDOFF_PLATFORM_SESSION.md`,
-> then `docs/OPEN_ITEMS.md`, then CHANGELOG entries 5.25–5.30. You own
+> then `docs/OPEN_ITEMS.md`, then CHANGELOG entries 5.25–5.31. You own
 > the platform/UI side only; the bot and brain side belongs to another
 > session — never touch or propose changes to `/home/shyam/brain-v2` or
 > `/home/shyam/brother_sniper_v7`. Never `git checkout` another branch

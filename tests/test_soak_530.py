@@ -201,25 +201,77 @@ def test_the_board_renders_every_dimension_and_never_says_go(client, user_client
     assert all("dimension" in f for f in unexplained["findings"])
 
 
-def test_the_script_prints_and_records_a_snapshot(client, capsys):
+def test_the_script_prints_and_records_an_immutable_snapshot(client, capsys):
+    """v5.31: --record writes ONE row to soak_snapshots (not a JSON blob
+    in audit_log) carrying the window, the seven questions with their
+    findings, and the identity of the system that produced it."""
     from app.database import SessionLocal
+    from app.models.platform import SoakSnapshot
     from app.models.user import AuditLog
+    from app.version import VERSION
     from scripts.soak_report import main
 
     assert main([]) == 0
     out = capsys.readouterr().out
     assert "7-DAY SHADOW SOAK" in out and "brain ↔ executor" in out and "OPEN]" in out
     db = SessionLocal()
-    before = db.query(AuditLog).filter_by(action="soak_snapshot").count()
+    before = db.query(SoakSnapshot).count()
     db.close()
     assert main(["--record"]) == 0
+    out = capsys.readouterr().out
+    assert "recorded to soak_snapshots" in out and "/admin/soak-history" in out
     db = SessionLocal()
     try:
-        rows = db.query(AuditLog).filter_by(action="soak_snapshot").order_by(AuditLog.id.desc()).all()
+        rows = db.query(SoakSnapshot).order_by(SoakSnapshot.id.desc()).all()
         assert len(rows) == before + 1
-        assert '"agreement"' in rows[0].detail and "SOAK-ORPHAN" in rows[0].detail
+        r = rows[0]
+        assert r.app_version == VERSION and r.schema_state == "MATCH"
+        assert r.soak_state in ("RUNNING", "NOT_STARTED", "COMPLETE")
+        assert [d["key"] for d in r.dims] == ["agreement", "identity", "rejects", "duplicates",
+                                             "stops", "freshness", "unexplained"]
+        assert any("SOAK-ORPHAN" in f["ref"] for d in r.dims for f in d["findings"])
+        assert "reporters" in r.identity and "council" in r.identity
+        assert r.identity["commit_note"] or r.git_commit          # UNKNOWN is said, never guessed
+        trail = db.query(AuditLog).filter_by(action="soak_snapshot").order_by(AuditLog.id.desc()).first()
+        assert f"#{r.id}" in trail.detail
     finally:
         db.close()
+
+
+def test_history_reads_records_with_a_delta_and_nothing_can_edit_them(client, admin_client, user_client):
+    from app.database import SessionLocal
+    from app.main import app
+    from app.models.platform import SoakSnapshot
+    from app.services.soak import history, record_snapshot
+
+    db = SessionLocal()
+    try:
+        first = db.query(SoakSnapshot).order_by(SoakSnapshot.id.desc()).first()
+        frozen = (first.summary, first.dims, first.recorded_at)
+        _signal(client, "SOAK-H1", "SOAKGOLD", "BUY")            # a new no-fill appears
+        record_snapshot(db, actor="test:history")
+        h = history(db)
+        assert h["n"] >= 2 and h["records"][0]["row"].id > first.id
+        newest = h["records"][0]
+        assert any("SOAK-H1" in x for x in newest["delta"]["new_findings"])
+        assert h["records"][-1]["delta"]["first"] is True
+        db.refresh(first)
+        assert (first.summary, first.dims, first.recorded_at) == frozen   # untouched
+    finally:
+        db.close()
+    # no route on the platform can update or delete a snapshot
+    for route in app.routes:
+        path = getattr(route, "path", "")
+        methods = getattr(route, "methods", set()) or set()
+        if "soak-history" in path or "soak_snapshot" in path:
+            assert methods <= {"GET", "HEAD"}, (path, methods)
+    # admin page renders; a plain user cannot read it
+    page = admin_client.get("/admin/soak-history")
+    assert page.status_code == 200
+    assert "Soak history" in page.text and "SOAK-H1" in page.text
+    assert "since the previous record" in page.text and "first record" in page.text
+    assert "append-only" in page.text and f"platform v" in page.text
+    assert user_client.get("/admin/soak-history").status_code in (302, 303, 403, 404)
 
 
 def test_nothing_in_the_soak_can_reach_an_executor():

@@ -1,5 +1,49 @@
 # Changelog
 
+## 5.31 — the soak evidence is a table, not a terminal
+
+Shyam's architecture change, made before the deploy: do not make the
+page responsible for running the command. `/soak` stays the LIVE board;
+`scripts.soak_report --record` creates ONE immutable record; a new
+admin page reads them. v5.30 had appended the board as JSON into
+`audit_log`, which is append-only but is a general log with no
+identity and no reader — terminal output with a longer memory.
+
+**`soak_snapshots`, append-only.** One row per `--record`: when, who
+ran it, the soak state and day, the window, the seven questions with
+every finding verbatim, the summary — and the IDENTITY of the system
+that produced it: platform version, commit (from `BB_GIT_COMMIT` or a
+`DEPLOYED_COMMIT` sidecar, "" and said so when absent — never
+guessed), the schema-guard verdict measured at that moment, every
+reporter's current journaled identity, and the council's status
+state. A record whose producer is unknown is a weaker record, so the
+producer is on it.
+
+**`/admin/soak-history`** lists the records newest first, each with
+its DELTA against the record before: dimensions whose state changed,
+findings that appeared, findings that are gone. It warns when the soak
+has more days than records. It has no button that writes — a test
+asserts no route on the platform can update or delete a snapshot, and
+that a recorded row is byte-identical after the next record.
+
+`/soak` links to the history for admins; the script prints the record
+id, version, commit and schema verdict when it records.
+
+### MIGRATION (new table only — no ALTER)
+
+`soak_snapshots` is created by `create_all` at startup. Verify with
+the first record:
+
+```
+cd /srv/brotherbot && docker compose exec app python -m scripts.soak_report --record
+```
+Correct output: the board as text, then `snapshot #1 recorded to
+soak_snapshots — platform v5.31 … · schema MATCH`, and `/admin/soak-history`
+shows record #1 marked "first record".
+
+772 tests.
+
+
 ## 5.30 — the 7-day shadow soak has an evidence board, and it computes no verdict
 
 Shyam's order after the platform work: stop development, run a 7-day
