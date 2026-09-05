@@ -156,7 +156,36 @@ def modellab_detail(model_id: int, request: Request, db: Session = Depends(get_d
         raise HTTPException(404)
     return templates.TemplateResponse(request, "dash/modellab_detail.html", {
         "user": user, "active": "modellab", "m": model,
+        # v5.27 — SEALED / SPENT / SPENT_BY_OTHER / LEGACY, with the row.
+        "holdout": modellab.holdout_state(db, model),
+        "msg": request.query_params.get("msg", ""),
+        "error": request.query_params.get("error", ""),
     })
+
+
+@router.post("/modellab/{model_id}/holdout")
+def modellab_holdout(model_id: int, request: Request, db: Session = Depends(get_db),
+                     user: User = Depends(current_user)):
+    """THE one shot per experiment (v5.27). Audit-logged with its actor;
+    refused with the reason when the experiment already spent it."""
+    from urllib.parse import quote
+
+    from app.services.audit import audit
+
+    model = db.get(MLModel, model_id)
+    if model is None or model.user_id != user.id:
+        raise HTTPException(404)
+    out = modellab.spend_holdout(db, model, actor=f"user:{user.id}")
+    if out.get("error"):
+        audit(db, "modellab_holdout_refused", f"model {model.id}: {out['error'][:200]}",
+              user_id=user.id, request=request)
+        return RedirectResponse(f"/modellab/{model.id}?error={quote(out['error'][:300])}",
+                                status_code=302)
+    audit(db, "modellab_holdout_spent",
+          f"model {model.id} experiment {out['result'].get('experiment_key')} "
+          f"acc {out['result'].get('accuracy')} base {out['result'].get('base_rate')}",
+          user_id=user.id, request=request)
+    return RedirectResponse(f"/modellab/{model.id}?msg=holdout+spent", status_code=302)
 
 
 # --- Research Brief (v2.1 automated research engine) ------------------------

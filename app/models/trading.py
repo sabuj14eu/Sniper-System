@@ -319,6 +319,37 @@ class MLModel(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, index=True)
 
 
+class HoldoutSpend(Base):
+    """v5.27 (PLAT-HOLDOUT-1) — THE ONE SHOT, AS A ROW.
+
+    QUANT LAB LAW: the newest slice is the FINAL HOLDOUT, spent exactly
+    once per experiment and never re-armed. Before this table the Model
+    Lab evaluated its test slice on EVERY training run, so a retrain was
+    a free second look — the breach the bot session's audit named (#7).
+
+    An EXPERIMENT is a hypothesis: (symbol, tf, horizon, engine version,
+    feature set). The dataset's date range is deliberately NOT part of
+    the key — if it were, every day's new bars would re-arm the holdout,
+    which is the loophole this row exists to close. UNIQUE on the key
+    makes a second spend impossible at the database, not by convention.
+    """
+
+    __tablename__ = "holdout_spends"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    experiment_key: Mapped[str] = mapped_column(String(32), unique=True, index=True)
+    user_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"), nullable=True, index=True)
+    model_id: Mapped[int | None] = mapped_column(ForeignKey("ml_models.id"), nullable=True, index=True)
+    symbol: Mapped[str] = mapped_column(String(32), index=True)
+    tf: Mapped[str] = mapped_column(String(8), default="15m")
+    horizon_bars: Mapped[int] = mapped_column(Integer, default=8)
+    engine_version: Mapped[str] = mapped_column(String(16), default="")
+    features_hash: Mapped[str] = mapped_column(String(16), default="")
+    actor: Mapped[str] = mapped_column(String(64), default="")
+    result: Mapped[dict] = mapped_column(JSON, default=dict)
+    spent_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, index=True)
+
+
 class BrainArtifact(Base):
     """Research artifacts pushed by the brain: scorecards, edge reports,
     backtest results, weekly reports. Stored verbatim, displayed read-only."""

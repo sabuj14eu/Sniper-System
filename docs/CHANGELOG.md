@@ -1,5 +1,73 @@
 # Changelog
 
+## 5.27 — the Model Lab holdout is spent once per experiment, and a new day is not a new experiment
+
+PLAT-HOLDOUT-1, the one real Quant Lab Law debt (bot-session audit #7,
+2026-08-31). "The newest slice is the FINAL HOLDOUT, spent exactly once
+per experiment and never re-armed" — and the Model Lab evaluated its
+test slice on EVERY training run. A retrain was a free second look, and
+a third, forever.
+
+**The delicate part was deciding what a NEW experiment is.** The
+answer: a different HYPOTHESIS — `(symbol, tf, horizon, engine version,
+feature set)`, hashed into `experiment_key`. The dataset's date range
+is deliberately NOT part of it: if it were, every day's new bars would
+re-arm the holdout, which is the loophole this release exists to close.
+
+**What changed.**
+- Training reports TRAIN and VALIDATION only. `metrics["test"]` is a
+  `SEALED` block carrying the slice's row count and nothing that could
+  be read as a score. A retrain of the same hypothesis is judged on
+  validation, and only on validation.
+- `spend_holdout` is the one shot: it evaluates the CURRENT dataset's
+  test slice with the model's stored weights (bars newer than training
+  are still unseen by it; the result says whether the dataset grew) and
+  writes a `holdout_spends` row. **UNIQUE on `experiment_key`** — a
+  second spend is refused by the database, not by convention, and the
+  polite refusal names the model and time that spent it. A concurrent
+  spend that slips past the read collides on the index and is refused
+  the same way.
+- The model page renders every state: `SEALED` with the button (one
+  confirm, audit-logged with the actor), `SPENT` with the metrics,
+  `SPENT BY MODEL #N` for any other model of the same experiment
+  ("judge this retrain on VALIDATION"), and `LEGACY` for rows trained
+  before this release. The registry's "Test acc" column is now
+  VALIDATION plus a HOLDOUT column. Calibration reads TEST only once
+  the holdout is spent; until then it reads VALIDATION and says so.
+
+**Looks that already happened are recorded, not erased.** Pre-v5.27
+models carry test metrics measured at training; a label cannot
+un-happen that look. `scripts/backfill_holdout_spends` inserts ONE
+spend row per experiment for the first legacy model that carried them,
+leaves every model row untouched, and is idempotent. Dry-run by
+default.
+
+**One old test changed, and says why.** `test_training_is_deterministic`
+asserted that training produced test-slice metrics — the assertion
+encoded the breach. It now asserts the slice is sealed.
+
+The research boundary is unchanged and pinned by an `ast` test: the
+module imports no planner, bridge, desk, mgmt or executor path.
+
+### MIGRATION (new table only — no ALTER)
+
+`holdout_spends` is created by `create_all` at startup; the v5.26
+schema guard reads MATCH once it exists. Then record the legacy looks:
+
+```
+cd /srv/brotherbot && docker compose exec app python -m scripts.backfill_holdout_spends
+```
+Read the DRY RUN, then:
+```
+cd /srv/brotherbot && docker compose exec app python -m scripts.backfill_holdout_spends --apply
+```
+Correct output: `APPLIED: N experiment(s) recorded as spent` (N may be
+0 if no model was ever trained on the box), then `/modellab` shows
+LEGACY rows with their experiment marked spent.
+
+750 tests.
+
+
 ## 5.26 — code ahead of its migration is DOWN, not degraded
 
 The startup schema guard from the handoff's Section 5.

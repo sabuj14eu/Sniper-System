@@ -4,11 +4,37 @@
 <h1 class="text-2xl font-bold text-white mt-2 mb-1">{{ m.name }}</h1>
 <p class="text-sm text-slate-500 mb-6">{{ m.symbol }} {{ m.tf }} · horizon +{{ m.horizon_bars }} bars · engine {{ m.engine_version }} · fingerprint <span class="font-mono">{{ m.dataset_fingerprint }}</span> · {{ m.metrics.get('range', ['?','?'])[0][:10] }} → {{ m.metrics.get('range', ['?','?'])[1][:10] }} · {{ m.metrics.get('embargo_note', '') }}</p>
 
+{% if msg %}<div class="bg-slate-800 border border-slate-700 rounded-xl p-3 mb-4 text-sm text-slate-200">{{ msg }}</div>{% endif %}
+{% if error %}<div class="bg-rose-950/60 border border-rose-800 rounded-xl p-3 mb-4 text-sm text-rose-300">✗ {{ error }}</div>{% endif %}
+
 <div class="grid md:grid-cols-3 gap-4 mb-8">
   {% for split in ('train', 'validation', 'test') %}
   {% set s = m.metrics.get(split, {}) %}
   <div class="bg-slate-900 border border-slate-800 rounded-xl p-5 {{ 'ring-1 ring-sky-700' if split == 'test' }}">
-    <h3 class="font-semibold text-white mb-2">{{ split | upper }} {% if split == 'test' %}<span class="text-xs text-sky-400">(the one that counts)</span>{% endif %}</h3>
+    <h3 class="font-semibold text-white mb-2">{{ split | upper }} {% if split == 'test' %}<span class="text-xs text-sky-400">(the one that counts — once)</span>{% endif %}</h3>
+    {# ══ v5.27 — THE HOLDOUT IS SPENT ONCE PER EXPERIMENT (PLAT-HOLDOUT-1).
+       Training never evaluates this slice; the button below does, exactly
+       once for (symbol · tf · horizon · features · engine), and the
+       database refuses a second spend. Every branch renders. ══ #}
+    {% if split == 'test' and holdout.state == 'SEALED' %}
+    <div class="text-sm text-slate-400 mb-2"><b class="text-slate-200">SEALED</b> — {{ s.get('n', '?') }} rows this model has never been scored on.
+      <div class="text-xs text-slate-500 mt-1">{{ holdout.note }}.</div></div>
+    <form method="post" action="/modellab/{{ m.id }}/holdout" onsubmit="return confirm('This spends the ONE holdout look for this experiment. Every retrain of the same hypothesis will be judged on validation from now on. Continue?')">
+      <button class="bg-sky-800 hover:bg-sky-700 text-white rounded-lg px-3 py-1.5 text-sm font-semibold">Spend the holdout — one shot per experiment</button>
+    </form>
+    <div class="text-[10px] text-slate-600 mt-2 font-mono">{{ holdout.rule }} · experiment {{ holdout.experiment_key[:12] }}</div>
+    {% elif split == 'test' and holdout.state == 'SPENT_BY_OTHER' %}
+    <div class="text-sm text-amber-300 mb-2"><b>SPENT BY MODEL #{{ holdout.spend.model_id }}</b>
+      <div class="text-xs text-slate-400 mt-1">{{ holdout.note }}.</div>
+      <div class="text-[10px] text-slate-600 mt-1 font-mono">spent {{ holdout.spend.spent_at.strftime('%d %b %Y %H:%M') }} UTC by {{ holdout.spend.actor or 'unknown' }} · {{ holdout.rule }}</div></div>
+    {% elif split == 'test' and holdout.state == 'LEGACY' %}
+    <div class="text-xs text-amber-300 mb-2"><b>LEGACY</b> — {{ holdout.note }}.</div>
+    {% endif %}
+    {% if split != 'test' or holdout.state in ('SPENT', 'LEGACY') %}
+    {% if split == 'test' and holdout.state == 'SPENT' %}
+    <div class="text-xs text-sky-300 mb-2"><b>SPENT</b> — {{ holdout.note }} · {{ s.get('note', '') }}
+      <span class="font-mono text-slate-500">· spent {{ s.get('spent_at', '')[:16] }} UTC</span></div>
+    {% endif %}
     <table class="w-full text-sm">
       <tr><td class="text-slate-500 py-1">Rows</td><td>{{ s.get('n', '—') }}</td></tr>
       <tr><td class="text-slate-500 py-1">Base rate</td><td>{{ s.get('base_rate', '—') }}%</td></tr>
@@ -16,16 +42,18 @@
       <tr><td class="text-slate-500 py-1">Edge vs base</td><td class="{{ 'text-emerald-400' if s.get('edge_vs_base', 0) > 0 else 'text-rose-400' }}">{{ s.get('edge_vs_base', '—') }}%</td></tr>
       <tr><td class="text-slate-500 py-1">Log loss</td><td>{{ s.get('log_loss', '—') }}</td></tr>
     </table>
+    {% endif %}
   </div>
   {% endfor %}
 </div>
 
 <div class="grid lg:grid-cols-2 gap-4 mb-8">
   <div class="bg-slate-900 border border-slate-800 rounded-xl p-5">
-    <h3 class="font-semibold text-white mb-2">Calibration (TEST) <span class="text-xs text-slate-500 font-normal">predicted vs what actually happened</span></h3>
+    {% set cal_split = 'test' if holdout.state in ('SPENT', 'LEGACY') else 'validation' %}
+    <h3 class="font-semibold text-white mb-2">Calibration ({{ cal_split | upper }}) <span class="text-xs text-slate-500 font-normal">predicted vs what actually happened{% if cal_split == 'validation' %} — the test slice is sealed{% endif %}</span></h3>
     <table class="data w-full text-sm">
     <tr><th>Predicted bucket</th><th>n</th><th>Avg predicted</th><th>Actual</th></tr>
-    {% for row in m.metrics.get('test', {}).get('calibration', []) %}
+    {% for row in m.metrics.get(cal_split, {}).get('calibration', []) %}
     <tr><td>{{ row.bucket }}</td><td>{{ row.n }}</td><td>{{ row.avg_predicted }}%</td>
       <td class="{{ 'text-emerald-400' if (row.actual - row.avg_predicted) | abs <= 10 else 'text-amber-400' }}">{{ row.actual }}%</td></tr>
     {% endfor %}
