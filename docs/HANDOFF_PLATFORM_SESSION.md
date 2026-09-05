@@ -73,7 +73,7 @@ traceback, the version chip on any page reads the new VERSION.
 ## 3. THE STATE ON HANDOFF
 
 - **v5.30 ready (branch `claude/platform-ui-handoff-work-4qgem9`);
-  v5.24 live.** 770 tests. Six releases on 2026-09-05, one organ each,
+  v5.24 live.** 771 tests. Six releases on 2026-09-05, one organ each,
   closing every Section-5 debt: v5.25 legend audit (`/desk/legend`),
   v5.26 startup schema guard (`/readyz` says DOWN with the ALTER),
   v5.27 PLAT-HOLDOUT-1 (holdout spent once per experiment), v5.28 B9

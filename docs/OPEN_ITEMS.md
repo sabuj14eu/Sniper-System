@@ -10,7 +10,7 @@ this file. Current state in six lines:
   (v5.24 LIVE).** Six releases in one window, one organ each: v5.25 the
   legend audit, v5.26 the startup schema guard, v5.27 PLAT-HOLDOUT-1,
   v5.28 B9 identity journal, v5.29 A5 spread history, v5.30 the soak
-  board. 770 tests. Three NEW TABLES (`holdout_spends`,
+  board. 771 tests. Three NEW TABLES (`holdout_spends`,
   `vps_identity_journal`, `spread_samples`) — all created by
   `create_all` at startup, no ALTER; one script to run after the deploy
   (`scripts.backfill_holdout_spends`).

@@ -140,12 +140,20 @@ def test_feed_states_are_reachable_through_fixtures(client, monkeypatch):
             # a Saturday for a 24/5 symbol
             feed_diagnosis(db, "LGGOLD", now=datetime(2026, 9, 5, 12, tzinfo=timezone.utc))["state"],
         }
-        # FEED_WIDE: every peer behind together
-        wide_now = now + timedelta(hours=6)
-        seen.add(feed_diagnosis(db, "LGALONEUSD", now=wide_now)["state"])
-        # CANNOT_SEPARATE: too few live peers — a far-future `now` drops
-        # every peer out of the 7-day lookback
-        seen.add(feed_diagnosis(db, "LGALONEUSD", now=now + timedelta(days=30))["state"])
+        # FEED_WIDE: every peer behind together. The cohort is the whole
+        # candle table, which in a full run holds every other test's
+        # current symbols, and the ingest rightly refuses future-dated
+        # bars — so the cohort READ is controlled here (as it is for
+        # FAULT below) and the decision logic runs for real.
+        behind = now - timedelta(hours=6)
+        monkeypatch.setattr(feed_diag, "_coverage", lambda db, tf: {
+            "LGWIDEALONEUSD": behind, "LGWIDE0USD": behind, "LGWIDE1USD": behind,
+            "LGWIDE2USD": behind, "LGWIDE3USD": behind})
+        seen.add(feed_diagnosis(db, "LGWIDEALONEUSD", now=now)["state"])
+        # CANNOT_SEPARATE: too few comparable peers, same controlled read
+        monkeypatch.setattr(feed_diag, "_coverage", lambda db, tf: {
+            "LGCSUSD": behind, "LGCS1USD": now - timedelta(minutes=17)})
+        seen.add(feed_diagnosis(db, "LGCSUSD", now=now)["state"])
         # FAULT: the coverage read itself dies
         monkeypatch.setattr(feed_diag, "_coverage",
                             lambda db, tf: (_ for _ in ()).throw(RuntimeError("boom")))

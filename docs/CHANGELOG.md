@@ -59,7 +59,7 @@ Vocabulary: CLEAN · FINDING · CANNOT SEPARATE · UNKNOWN · NOT MEASURED —
 one word, one fact. An `ast` test pins that the module imports no
 planner, bridge, mgmt, notify or HTTP path.
 
-No migration (`soak_started_at` is a `system_settings` row). 770 tests.
+No migration (`soak_started_at` is a `system_settings` row). 771 tests.
 
 
 ## 5.29 — regular and after-hours spreads, side by side

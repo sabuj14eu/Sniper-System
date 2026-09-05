@@ -142,14 +142,26 @@ def test_no_write_path_in_the_module():
 def test_no_engine_may_import_context():
     """Context can never quietly become a gate: nothing under
     app/services or app/models imports trend_context — routers (display)
-    are the only consumers."""
+    are the only consumers.
+
+    v5.25: checks IMPORTS with `ast`, not the word. The legend registry
+    (services/legend.py) NAMES the module in a display string — the
+    source column of the specimen sheet — without importing it, and a
+    word-grep called that an engine import. The property protected is
+    unchanged: no import, anywhere engine-side."""
+    import ast
+
     importers = []
     for folder in ("services", "models"):
         for py in (APP / folder).glob("*.py"):
             if py.name == "trend_context.py":
                 continue
-            if "trend_context" in py.read_text():
-                importers.append(f"{folder}/{py.name}")
+            tree = ast.parse(py.read_text())
+            for node in ast.walk(tree):
+                if isinstance(node, ast.ImportFrom) and node.module and "trend_context" in node.module:
+                    importers.append(f"{folder}/{py.name}")
+                elif isinstance(node, ast.Import) and any("trend_context" in a.name for a in node.names):
+                    importers.append(f"{folder}/{py.name}")
     assert not importers, f"engine-side import of trend_context: {importers}"
 
 
