@@ -263,9 +263,15 @@ def test_brief_age_is_computed_server_side_against_the_candle_law(client):
 # are conditional, so both get rendered on purpose.
 
 def test_the_feed_diagnosis_box_actually_renders(client, user_client):
-    """A conditional block no test enters is an untested block."""
-    _post_15m(client, "ZRENDER", bars=40, last_close_min_ago=600)
-    r = user_client.get("/desk?symbol=ZRENDER")
+    """A conditional block no test enters is an untested block.
+
+    v5.25: the symbol is a 24/7 one. With a 24/5 name this test assumed
+    a weekday — on a Saturday the diagnosis is honestly MARKET_CLOSED,
+    which renders a different (quieter) line, and the assertion below
+    failed on the calendar, not on the code. The assumption was the
+    test's mistake; the block it protects is unchanged."""
+    _post_15m(client, "ETHZRENDER", bars=40, last_close_min_ago=600)
+    r = user_client.get("/desk?symbol=ETHZRENDER")
     assert r.status_code == 200, r.text[:400]
     assert "🔌 FEED" in r.text
     assert "feed-diag-v1" in r.text

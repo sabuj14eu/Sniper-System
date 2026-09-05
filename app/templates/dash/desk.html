@@ -1,5 +1,8 @@
 {% extends "dash/_base.html" %}
 {% from "_macros.html" import badge %}
+{# v5.25 — every chip that carries a vocabulary is a shared macro, so the
+   legend page (/desk/legend) renders the SAME markup this page does. #}
+{% from "dash/_desk_macros.html" import distance_chip, why_block, lane_wait, feed_box, trend_tf, outlook_chip, spread_chip, leg_verdict, fail_soft_band, brief_age_band, drift_blocked, ny_state_chip, origin_chip, mgmt_action, news_dim %}
 {% block content %}
 {# 🎛️ TRADE DESK (v3.19) — ask ANY asset for its levels on demand. The
    production plan is the only validated one; the Bot lanes are PAPER
@@ -33,24 +36,7 @@
   {% else %}
   {% for horizon in ('weekly', 'monthly') %}
   {% set o = outlook.get(horizon, {}) %}
-  {% set icon = '🗓️' if horizon == 'weekly' else '📅' %}
-  {# v5.17 — ACTIVE is a CLOCK state (still inside its validity window).
-     It read as "the range is still intact" while price had already left
-     the weekly range and the bear leg was marked triggered. The chip now
-     carries both states, because they answer different questions. #}
-  {% if o.get('state') == 'ACTIVE' and o.get('condition') == 'TRIGGERED' %}
-  <a href="#outlook-row" class="px-2 py-0.5 rounded border border-amber-700 bg-amber-950/60 text-amber-300 font-semibold">
-    {{ icon }} {{ horizon }} outlook ACTIVE · {{ o.get('legs_triggered') }} LEG TRIGGERED — condition changed</a>
-  {% elif o.get('state') == 'ACTIVE' %}
-  <a href="#outlook-row" class="px-2 py-0.5 rounded border border-emerald-800/60 bg-emerald-950/60 text-emerald-300">
-    {{ icon }} {{ horizon }} outlook ACTIVE{% if o.get('condition') == 'INTACT' %} · levels INTACT{% elif o.get('condition') == 'UNKNOWN' %} · levels UNKNOWN{% endif %} · expires in {{ o.get('expires_in_h') }}h</a>
-  {% elif o.get('state') == 'EXPIRED' %}
-  <a href="#outlook-row" class="px-2 py-0.5 rounded border border-rose-700 bg-rose-950 text-rose-300 font-bold">
-    {{ icon }} {{ horizon }} outlook EXPIRED — GAP, no successor</a>
-  {% else %}
-  <a href="#outlook-row" class="px-2 py-0.5 rounded border border-slate-700 bg-slate-900 text-slate-500">
-    {{ icon }} {{ horizon }} outlook ABSENT — none recorded</a>
-  {% endif %}
+  {{ outlook_chip(horizon, o) }}
   {% endfor %}
   {% endif %}
 </div>
@@ -94,41 +80,11 @@
      same two words and call for opposite actions. The cohort of every
      other tracked 15m feed decides it, and CANNOT SEPARATE is a real
      answer here, not a failure to try. #}
-  {% if feed and feed.state not in ('LIVE', 'MARKET_CLOSED') %}
-  {# Literal class strings, not interpolated fragments — the rest of this
-     file picks whole classes out of a dict for the same reason. #}
-  {% set fbox = {'FEED_WIDE':'bg-rose-500/10 border-rose-600/40',
-                 'FAULT':'bg-rose-500/10 border-rose-600/40',
-                 'SYMBOL_ONLY':'bg-amber-500/10 border-amber-600/40',
-                 'NEVER_POSTED':'bg-amber-500/10 border-amber-600/40'}.get(feed.state, 'bg-slate-800/40 border-slate-700') %}
-  {% set ftext = {'FEED_WIDE':'text-rose-300', 'FAULT':'text-rose-300',
-                  'SYMBOL_ONLY':'text-amber-300',
-                  'NEVER_POSTED':'text-amber-300'}.get(feed.state, 'text-slate-300') %}
-  <div class="text-[11px] {{ fbox }} border rounded px-2 py-1 mb-2">
-    <b class="{{ ftext }}">🔌 FEED {{ feed.state }}</b>
-    <span class="text-slate-400">— {{ feed.detail }}.</span>
-    {% if feed.note %}<div class="text-slate-500 mt-0.5">{{ feed.note }}</div>{% endif %}
-    <div class="text-[10px] text-slate-600 mt-0.5 font-mono">{{ feed.rule }} ·
-      {{ feed.peers_current }}/{{ feed.peers_total }} peer feeds current ·
-      behind after {{ feed.behind_after_min }}m
-      {% if feed.cohort_example %}· stopped with: {{ feed.cohort_example | join(', ') }}{% endif %}</div>
-  </div>
-  {% elif feed and feed.state == 'MARKET_CLOSED' %}
-  <div class="text-[11px] text-slate-500 mb-2">🔌 <b class="text-slate-400">FEED MARKET_CLOSED</b> —
-    {{ feed.detail }}. {{ feed.note }}</div>
-  {% endif %}
+  {{ feed_box(feed) }}
 
   <div class="flex flex-wrap gap-x-6 gap-y-2">
     <div>
-      <div class="text-base font-bold
-        {{ {'BREAKOUT_CONFIRMED':'text-emerald-400','CONTINUATION':'text-emerald-400',
-            'BREAKOUT_DEVELOPING':'text-sky-300','RETEST':'text-sky-300',
-            'FAILED_BREAKOUT':'text-amber-400','REVERSAL':'text-amber-400',
-            'HIGH_NEWS_RISK':'text-rose-400','FAULT':'text-rose-400',
-            'NO_TRADE':'text-slate-500','WAIT':'text-slate-400',
-            'WATCH':'text-slate-200'}.get(ny.state, 'text-slate-300') }}">
-        {{ ny.state }}{% if ny.side %} · <span class="{{ 'text-emerald-400' if ny.side == 'UP' else 'text-rose-400' }}">{{ ny.side }}</span>{% endif %}{% if ny.expired %} <span class="text-[10px] bg-slate-800 text-slate-400 rounded px-1 align-middle">EXPIRED</span>{% endif %}
-      </div>
+      {{ ny_state_chip(ny) }}
       <div class="text-[11px] text-slate-400 max-w-xs">{{ ny.detail }}</div>
     {% if ny.get('meaning') %}
     <div class="text-[11px] text-slate-500 italic mt-1">💬 {{ ny.meaning }}</div>
@@ -166,15 +122,11 @@
       <div class="text-[9px] uppercase tracking-wider text-amber-500/90 mb-1">📜 position event — an open position's judgement, NOT the session state</div>
       <div class="flex items-center gap-2">
         <span class="text-[10px] text-slate-500 font-mono">#{{ pos.position.ticket }}</span>
-        <span class="text-[10px] px-1 rounded font-semibold
-          {{ {'V7':'bg-sky-950 text-sky-300','V18':'bg-indigo-950 text-indigo-300','ORPHAN':'bg-amber-950 text-amber-300'}.get(pos.position.origin, 'bg-slate-800 text-slate-300') }}">{{ pos.position.origin }}</span>
+        {{ origin_chip(pos.position.origin) }}
         <span class="text-xs font-bold text-white">{{ pos.state }}</span>
       </div>
       {% if pos.action and not pos.expired %}
-      <div class="text-base font-bold
-        {{ {'EXIT_WARNING':'text-rose-400','EXIT':'text-rose-400','PROTECT':'text-amber-300',
-            'MOVE_SL':'text-amber-300','TRAIL':'text-amber-300','TP1':'text-violet-300',
-            'HOLD':'text-slate-200'}.get(pos.action, 'text-slate-200') }}">{{ pos.action }}</div>
+      {{ mgmt_action(pos.action) }}
       <div class="text-[11px] text-slate-400">{{ pos.why[0] }}</div>
       {% endif %}
       <table class="data w-full mt-1 text-xs">
@@ -229,29 +181,7 @@
   {% else %}
   <div class="flex flex-wrap gap-x-6 gap-y-1 text-[11px] font-mono">
     {% for t in trend.get('tfs', []) %}
-    {# v5.16 — the VALUE and the LABEL are two facts, so they get two
-       fields. "15m EMA200 65.136 · flat · UNKNOWN STALE" said the
-       EMA200 was missing while printing it: one word (UNKNOWN) was
-       carrying both "no number exists" and "a number exists but its
-       trend label is withheld". label_state names which. #}
-    <div class="text-slate-400">
-      <span class="text-slate-500 uppercase">{{ t.get('tf') }}</span>
-      {% if t.get('label_state') == 'NO_DATA' %}
-      <span class="text-slate-500">no EMA200 — {{ t.get('reason') }}</span>
-      {% else %}
-      EMA200 <span class="text-slate-300">{{ t.get('ema200') | px(symbol) }}</span>
-      · price <span class="text-slate-300">{{ '%+.2f' % t.get('dist_pct') }}%</span>
-      · slope {{ t.get('slope') }}
-      · trend
-      {% if t.get('label_state') == 'TREND' %}<span class="text-slate-300">{{ t.get('label') }}</span>
-      {% else %}<span class="text-amber-400/80">WITHHELD</span>{% endif %}
-      {% if t.get('state') == 'STALE' %}
-      <div class="text-[10px] text-amber-400/70 pl-2">↳ STALE — {{ t.get('reason') }}</div>
-      {% elif t.get('label_state') == 'WITHHELD' and t.get('label_reason') %}
-      <div class="text-[10px] text-amber-400/70 pl-2">↳ {{ t.get('label_reason') }}</div>
-      {% endif %}
-      {% endif %}
-    </div>
+    {{ trend_tf(t, symbol) }}
     {% endfor %}
   </div>
   {% endif %}
@@ -300,6 +230,7 @@
   PLAUSIBLE, and only once the setup class has a measured sample. A big R:R produced by a distant entry is
   flagged as inflated, because the rule puts entry at one end of the range and TP at the other.
   Stale candles produce no levels at all (Freshness Law), and nothing on this page places, modifies or closes an order.
+  <a href="/desk/legend" class="text-sky-400 hover:text-sky-300">📖 Every state this desk can show, rendered once →</a>
 </div>
 {% if ev_summary %}
 <div class="mb-4 rounded-xl p-3 border border-slate-800 bg-slate-900 flex items-center justify-between gap-3 flex-wrap">
@@ -475,7 +406,7 @@
       {% for leg in g.get('legs', []) %}
       <tr>
         <td class="font-mono text-slate-400">{{ leg.get('when') }} {{ leg.get('level') | px(symbol) }}</td>
-        <td class="{{ {'TRIGGERED':'text-emerald-400 font-semibold','NOT TRIGGERED':'text-slate-300','UNKNOWN':'text-amber-400 font-semibold'}.get(leg.get('verdict'), 'text-slate-400') }}">{{ leg.get('verdict') }}</td>
+        <td>{{ leg_verdict(leg) }}</td>
         <td class="text-slate-500">{{ leg.get('reading') }}</td>
         <td class="text-[10px] text-slate-600">{{ leg.get('reason') }}</td>
       </tr>
@@ -533,12 +464,7 @@
   {% endif %}
   {# v4.8: spread at decision time, from the bot box's live MT5 tick. An
      old sample is UNKNOWN, never shown as a tight spread. #}
-  <span class="text-slate-400">spread
-    {% if spread and spread.state == 'LIVE' %}<b class="font-mono text-white">{{ spread.spread }}</b>
-      {% if spread.points %}<span class="text-[10px] text-slate-600">({{ spread.points }} pts)</span>{% endif %}
-      <span class="text-[10px] text-slate-600">{{ spread.age_min }}m old · {{ spread.source }}</span>
-    {% else %}<b class="text-amber-400">{{ spread.state if spread else 'UNKNOWN' }}</b>
-      <span class="text-[10px] text-slate-600">{{ spread.note if spread and spread.note }}</span>{% endif %}</span>
+  {{ spread_chip(spread) }}
   <span class="text-slate-400">bias <b>{{ v.freshness.bias }}</b></span>
   {# v4.52 (order item 4): every section says WHICH snapshot it shows.
      This header is the live one; the evidence tables further down are
@@ -563,12 +489,7 @@
   <div class="text-[11px] text-rose-400">FAULT — {{ news_lens.fault }}</div>
   {% else %}
   {% for d in news_lens.dims %}
-  <div class="text-[11px] mb-0.5">
-    <span class="font-mono {{ 'text-amber-400' if d.alarming else 'text-emerald-400' }}">{{ '%-14s' % d.value }}</span>
-    <b class="text-slate-300">{{ d.label }}</b>
-    <span class="text-slate-500">· {{ d.question }}</span>
-    <div class="text-[10px] text-slate-600 pl-2">↳ scope: {{ d.scope }} · {{ d.detail }}{% if d.note %} · {{ d.note }}{% endif %}</div>
-  </div>
+  {{ news_dim(d) }}
   {% endfor %}
   <div class="text-[10px] text-slate-600 mt-1">A missing or dead calendar is UNKNOWN on every dimension, never
     LOW — no rows proves nothing about the world. Only <b>symbol news</b> is a gate input; the other two are
@@ -659,9 +580,7 @@
   </table>
   {% if c.get('distance') %}
   <div class="mt-2 text-xs">
-    <span class="font-semibold {{ 'text-emerald-400' if c.distance.state == 'AT ZONE' else 'text-sky-300' if c.distance.state == 'NEAR' else 'text-slate-400' }}">
-      {{ c.distance.state }}</span>
-    {% if c.distance.atr_away is not none %}<span class="text-slate-500">· {{ c.distance.atr_away }} ATR away ({{ c.distance.pct_away }}%)</span>{% endif %}
+    {{ distance_chip(c.distance) }}
     <div class="text-slate-600">{{ c.distance.note }}</div>
   </div>
   {% endif %}
@@ -670,12 +589,7 @@
   {% if c.get('lifecycle') %}<div class="text-xs text-slate-500 mt-1">{{ c.lifecycle }}</div>{% endif %}
   {# v5.18 — the production plan says out loud when its approval bypassed
      the council because the council API was down. #}
-  {% if c.get('fail_soft') and c.fail_soft.used %}
-  <div class="mt-1 text-[11px] bg-rose-950/60 border border-rose-800 rounded px-2 py-1">
-    <b class="text-rose-300">⚠ {{ c.fail_soft.label }}</b>
-    <div class="text-rose-400/80">{{ c.fail_soft.detail }}</div>
-  </div>
-  {% endif %}
+  {{ fail_soft_band(c.get('fail_soft')) }}
   {% else %}
   <div class="text-sm text-amber-400 font-semibold">WAIT</div>
   <div class="text-xs text-slate-500 mt-1">
@@ -689,26 +603,7 @@
 </div>
 {% endmacro %}
 
-{% macro why_block(val) %}
-{% if val and val.checks %}
-<div class="border-t border-slate-800 mt-3 pt-2">
-  <div class="text-xs font-semibold mb-1 {{ 'text-emerald-400' if val.verdict.startswith('PLAUSIBLE')
-      else 'text-rose-400' if val.verdict.startswith('CONDITIONS') else 'text-amber-400' }}">
-    WHY: {{ val.verdict }}</div>
-  {% for chk in val.checks %}
-  <div class="text-[11px] leading-snug">
-    <span class="{{ 'text-emerald-500' if chk.ok else 'text-rose-400' if chk.ok is false else 'text-slate-500' }}">
-      {{ '✓' if chk.ok else '✗' if chk.ok is false else '•' }}</span>
-    <span class="text-slate-400">{{ chk.label }}:</span>
-    <span class="text-slate-500">{{ chk.detail }}</span>
-  </div>
-  {% endfor %}
-  {% for w in val.warnings %}
-  <div class="text-[11px] text-amber-400/90 mt-1">⚠ {{ w }}</div>
-  {% endfor %}
-</div>
-{% endif %}
-{% endmacro %}
+{# why_block lives in dash/_desk_macros.html (v5.25) #}
 
 <div class="mb-4">
   {{ levels_card('🟦 Production plan', 'planner.build_plan — confirmed brain signal only, the ONLY executable levels',
@@ -731,12 +626,7 @@
   </div>
   <div class="text-[11px] text-slate-500 mb-2">{{ lane.about }}
     <span class="text-[9px] bg-sky-950 text-sky-400 rounded px-1 py-0.5 font-semibold align-middle">FROZEN RESEARCH SNAPSHOT</span></div>
-  {% if v.get('drift', {}).get('state') == 'MOVED' %}
-  <div class="bg-rose-950/50 border border-rose-800 rounded-lg px-2 py-1 mb-2 text-[11px]">
-    <b class="text-rose-300">⛔ DECISION BLOCKED — DATA FRESHNESS</b>
-    <span class="text-slate-400">— reference moved {{ v.drift.get('drift_atr') }} ATR since evaluation.{% if v.drift.get('clears_at') %} Re-evaluates at the {{ v.drift.clears_at.strftime('%H:%M') }} UTC close.{% endif %}
-      The lane's own verdict beside this is unchanged by the banner.</span></div>
-  {% endif %}
+  {{ drift_blocked(v.get('drift')) }}
   {% set c = lane.c %}
   {% if c.get('entry') %}
   <div class="text-base font-bold {{ 'text-emerald-400' if c.decision == 'BUY' else 'text-rose-400' }}">{{ c.order_type }}</div>
@@ -749,10 +639,7 @@
   </table>
   {% if c.get('distance') %}
   <div class="mt-2 text-xs">
-    <span class="font-semibold {{ 'text-emerald-400' if c.distance.state == 'AT ZONE' else 'text-sky-300' if c.distance.state == 'NEAR' else 'text-slate-400' }}">{{ c.distance.state }}</span>
-    {% if c.distance.atr_away is not none %}<span class="text-slate-500">· {{ c.distance.atr_away }} ATR ({{ c.distance.pct_away }}%)</span>{% endif %}
-    {% if c.distance.get('side') not in (None, 'NOT_APPLICABLE', 'UNKNOWN') %}
-    <span class="text-[10px] {{ 'text-amber-400' if c.distance.side == 'THROUGH' else 'text-slate-500' }}">· limit {{ c.distance.side }}</span>{% endif %}
+    {{ distance_chip(c.distance, compact=True) }}
     {# v3.23: the two numbers the distance came from, so it can be checked by hand.
        v5.17: and WHICH price the middle number is. It read 2392.64 while the
        desk header read 2382.97, with nothing on screen saying the lane
@@ -776,11 +663,7 @@
   </div>
   {% endif %}
   {% else %}
-  <div class="text-sm text-amber-400 font-semibold">WAIT</div>
-  <div class="text-xs text-slate-500 mt-1">
-    {% if c.get('reasons') %}blocked by: {{ c.reasons | join(' · ') }}{% else %}no levels{% endif %}</div>
-  {% if c.get('note') %}<div class="text-[11px] text-slate-600 mt-1">{{ c.note }}</div>{% endif %}
-  <div class="text-[11px] text-slate-600 mt-1">Never manufactured to fill the box.</div>
+  {{ lane_wait(c) }}
   {% endif %}
   {% if lane.invalidation %}
   <div class="text-[11px] text-rose-400/80 mt-2">💀 Invalidation: {{ lane.invalidation.note }}</div>
@@ -853,22 +736,7 @@
     · snapshot <span class="font-mono">{{ brief.snapshot_fingerprint[:8] }}</span>
     · narrative <b>{{ brief.narrative_source }}</b>{% if brief.prompt_version %} ({{ brief.prompt_version }}){% endif %}
   </div>
-  {% if b_hist %}
-  <div class="text-xs bg-slate-800/60 border border-slate-600 rounded px-2 py-1 mb-2">
-    <b class="text-slate-300">🕰 HISTORICAL BRIEF — {{ b_age // 60 }}h {{ '%02d' % (b_age % 60) }}m old</b>
-    <span class="text-slate-400">— written in the {{ brief.session or brief.kind }} block and frozen since.
-      Every number below described the market at {{ brief.generated_at.strftime('%H:%M') }} UTC, including its
-      news reading and its "data {{ brief.data_state }}" state. It is not a reading of the market now.</span>
-    <div class="text-[11px] text-slate-500 mt-1">
-      brief price <span class="font-mono text-slate-300">{{ brief.price | px(v.symbol) if brief.price else '—' }}</span>
-      at {{ brief.generated_at.strftime('%H:%M') }} UTC
-      {% if brief.price and v.last_close %}· desk price now
-        <span class="font-mono text-white">{{ v.last_close | px(v.symbol) }}</span>
-        ({{ '%+.2f' % ((v.last_close - brief.price) / brief.price * 100) }}% since){% endif %}
-      — the difference is the market moving, not a disagreement between two engines.
-      A newer brief is written at the next session block, or press refresh.</div>
-  </div>
-  {% endif %}
+  {{ brief_age_band(brief_age, brief, v.last_close, v.symbol) }}
   {% if brief.data_state != 'LIVE' %}
   <div class="text-xs text-amber-300 bg-amber-500/10 border border-amber-600/40 rounded px-2 py-1 mb-2">
     ⚠ DATA STALE {{ 'AT WRITING' if b_hist else '' }} — BRIEF LIMITED. Old information is never silently substituted.</div>

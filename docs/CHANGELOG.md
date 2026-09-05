@@ -1,5 +1,70 @@
 # Changelog
 
+## 5.25 — the legend is now a specimen sheet, and every state renders once
+
+The top platform debt, three days running. The desk's "How to read
+this desk" block documented a vocabulary — AT ZONE · NEAR · APPROACHING
+· FAR — that from v4.36 to v5.17 the code could almost never produce,
+because an inverted side test swallowed everything past 0.25 ATR under
+a state called PASSED. Nobody noticed for thirteen versions because the
+legend was prose and nothing tested prose. Then v5.16 (EMA), v5.17
+(PASSED) and v5.19 (POSITION OPEN) were the same fault three more times
+in four days: a screen and its legend disagreeing.
+
+**What was wrong, structurally.** Every chip that carried a vocabulary
+was inline markup in `desk.html`, so there was no way to render a state
+without first manufacturing the market conditions that produce it — and
+a state nobody could render was a state nobody checked.
+
+**(1) The chips moved into `dash/_desk_macros.html`, once.** Distance,
+limit side, the WHY block, the lane WAIT block, the feed-diagnosis box,
+the trend line, the outlook chip, the spread chip, the scorecard leg,
+the NY state chip, the position origin, the management action, the news
+dimension, the fail-soft band, the historical-brief band and the
+DECISION BLOCKED band. `desk.html` calls them where its inline markup
+was; the rendered output is the same and the existing desk tests say so.
+
+**(2) `services/legend.py` is the registry.** Twenty-three vocabularies,
+123 states, each with the question it answers, the read model that
+produces it and a SPECIMEN — and wherever the read model is a pure
+function (`distance_note`, `validity`, `outlook._render`, `_grade_leg`,
+`position_state`, `fail_soft_of`, `bar_age`, `market_status`,
+`freshness.from_age`, `_brief_age`) the specimen is produced BY CALLING
+IT, so the registry cannot document a state the code cannot reach. That
+is the v4.36 test written as a property instead of a value: if AT ZONE
+were unreachable, its specimen would carry another state and the test
+would fail.
+
+**(3) `/desk/legend` renders every specimen** through the same macros
+the live desk uses, with the audit strip at the top: how many states,
+how many literals the desk templates compare against, whether every one
+of those is registered or explicitly listed as a non-state WITH its
+reason (`NOT_STATES`), and whether any retired literal survives anywhere
+under `app/` — templates and JavaScript included, the v5.20 lesson. The
+chart's own distance literals are checked as a subset of the registry,
+because that is exactly where PASSED hid for three versions.
+
+**(4) The tests render, they do not grep.** `test_legend_audit_525.py`:
+every pure specimen carries the state it documents; the DB-backed
+vocabularies (feed diagnosis, trend label_state, spread) are driven to
+EVERY state through fixtures with an explicit `now`; every registered
+state is on the rendered page; the lane-reason and management
+vocabularies equal the literals in their modules; the non-state
+allow-list cannot rot (an entry the templates no longer carry fails).
+
+**Two tests assumed a weekday.** `test_the_feed_diagnosis_box_actually_renders`
+and `test_the_blind_window_between_the_law_and_the_board` both used
+24/5 symbols; on a Saturday the market clock is honestly frozen, the
+first diagnosis is MARKET_CLOSED and the 1.5-day bias is still inside
+its window. Both failed on the calendar, not on the code, and both now
+use 24/7 symbols. The docstrings say so.
+
+Display only. No threshold moved, no engine reads the registry, and the
+legend page cannot place, modify or close anything.
+
+No migration. 735 tests.
+
+
 ## 5.24 — the drift banner says when, not "reload"
 
 Shyam, 12:43 UTC, on a GOLD desk reading REFERENCE MOVED 2.53 ATR with

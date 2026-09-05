@@ -1211,6 +1211,21 @@ def event_reaction_record(db: Session = Depends(get_db),
     return RedirectResponse("/event-reaction", status_code=303)
 
 
+@router.get("/desk/legend")
+def desk_legend(request: Request, db: Session = Depends(get_db),
+                user: User = Depends(current_user)):
+    """📖 THE DESK LEGEND, RENDERED (v5.25). Every state the Trade Desk
+    can show, once, through the SAME macros the live desk uses — so the
+    legend is a rendered spec instead of prose nothing tests. The audit
+    strip at the top says whether every literal the desk compares
+    against is documented here. Display only; no engine reads this."""
+    from app.services.legend import audit, registry
+
+    return templates.TemplateResponse(request, "dash/desk_legend.html", {
+        "user": user, "active": "desk", "now": utcnow(),
+        "legend_groups": registry(), "audit": audit(), "symbol": "GOLD"})
+
+
 @router.post("/desk/brief")
 def desk_brief_refresh(symbol: str = Form(""), db: Session = Depends(get_db),
                        user: User = Depends(current_user)):
