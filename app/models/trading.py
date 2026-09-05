@@ -532,6 +532,34 @@ class VPSStatus(Base):
     updated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
 
+class SpreadSample(Base):
+    """v5.29 (A5) — SPREAD HISTORY, one row per sample.
+
+    `market_bias.spread` holds only the NEWEST sample, so "0.02 in the
+    regular session" and "0.02 overnight" could never be shown side by
+    side — v5.09 labelled the one reading that existed with its tier and
+    said the rest needed a schema. This is that schema. Append-only;
+    UNIQUE on (symbol, spread_at) so a re-posted sample is one row. The
+    tier (single stocks) and the session (everything else) are stamped
+    AT THE SAMPLE MOMENT, from `spread_at`, never from the post time.
+    """
+
+    __tablename__ = "spread_samples"
+    __table_args__ = (
+        Index("uq_spread_sample", "symbol", "spread_at", unique=True),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    symbol: Mapped[str] = mapped_column(String(32), index=True)
+    spread: Mapped[float] = mapped_column(Float)
+    spread_points: Mapped[float | None] = mapped_column(Float, nullable=True)
+    spread_source: Mapped[str] = mapped_column(String(32), default="")
+    spread_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
+    tier: Mapped[str] = mapped_column(String(16), default="NOT_APPLICABLE")
+    session: Mapped[str] = mapped_column(String(12), default="")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
 class VPSIdentityJournal(Base):
     """v5.28 (B9) — APPEND-ONLY journal of WHO is writing a VPS row.
 

@@ -1,5 +1,46 @@
 # Changelog
 
+## 5.29 — regular and after-hours spreads, side by side
+
+A5 from the bot side's UI work order, closed. v5.09 labelled the one
+stored spread with the tier it was sampled in and stated the limit:
+only the newest sample is kept, so a regular-session figure and an
+overnight figure could never be shown together — "a schema change, not
+a rendering change". This is the schema.
+
+**`spread_samples`, append-only.** One row per sample, UNIQUE on
+`(symbol, spread_at)` so a re-posted sample is one row, written from
+the existing bias ingest beside the newest-sample columns (which keep
+their exact meaning). The tier (single stocks: REGULAR / PRE_MARKET /
+AFTER_MARKET / OVERNIGHT / WEEKEND, in New York time) and the session
+(everything else: ASIA / LONDON / NEW YORK / WEEKEND) are stamped AT
+THE SAMPLE MOMENT from `spread_at`, never from the post time.
+
+**`spread_history` reads a 7-day window per bucket** — count, median,
+min, max, newest — and never averages across buckets, because 0.02 at
+15:00 New York and 0.02 at 03:00 are not the same fact. With no
+samples the state is NO_HISTORY and UNKNOWN stays the honest fallback,
+never "tight". The desk prints the line under its header; the legend
+registers MEASURED and NO_HISTORY and renders both.
+
+**A finding on the way.** `spread_tier_note` — the A5 label v5.09
+shipped — had NO CALLER. The function existed; no page ever rendered
+it. The newest-sample read model now carries `tier` and `tier_note`
+(append-only keys), and the spread chip says "sampled in REGULAR".
+Written down because "shipped" meant "a function exists" once, and the
+legend audit's rule is that a state nobody renders is a state nobody
+checks.
+
+### MIGRATION (new table only — no ALTER)
+
+`spread_samples` is created by `create_all` at startup; the schema
+guard reads MATCH once it exists (its unique index is created with the
+table). Samples accumulate from the next sampler post; the history
+line reads NO_HISTORY until then, which is correct.
+
+762 tests.
+
+
 ## 5.28 — two writers, one row: identity flapping is measured, not inferred
 
 B9 from the bot side's UI work order (2026-09-02): "if a VPS row's

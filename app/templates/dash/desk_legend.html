@@ -1,5 +1,5 @@
 {% extends "dash/_base.html" %}
-{% from "dash/_desk_macros.html" import distance_chip, why_block, lane_wait, feed_box, trend_tf, outlook_chip, spread_chip, leg_verdict, fail_soft_band, brief_age_band, drift_blocked, ny_state_chip, origin_chip, mgmt_action, news_dim, position_card %}
+{% from "dash/_desk_macros.html" import distance_chip, why_block, lane_wait, feed_box, trend_tf, outlook_chip, spread_chip, leg_verdict, fail_soft_band, brief_age_band, drift_blocked, ny_state_chip, origin_chip, mgmt_action, news_dim, position_card, spread_history_line %}
 {% block content %}
 {# 📖 THE DESK LEGEND, RENDERED (v5.25). Every documented state, once,
    through the same macros /desk uses. A state that renders here and not
@@ -91,6 +91,8 @@
           {{ leg_verdict(sp) }} <span class="text-[10px] text-slate-600">{{ sp.get('reason') }}</span>
         {% elif g.render == 'spread' %}
           {{ spread_chip(sp) }}
+        {% elif g.render == 'spread_history' %}
+          {{ spread_history_line(sp) }}
         {% elif g.render == 'freshness' %}
           <span class="text-slate-400">candles <b class="{{ 'text-emerald-400' if sp.get('state') == 'LIVE' else 'text-amber-400' }}">{{ sp.get('state') }}</b></span>
           <span class="text-[10px] text-slate-600">{{ sp.get('detail') }}</span>

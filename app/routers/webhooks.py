@@ -747,6 +747,14 @@ async def brain_bias(request: Request, db: Session = Depends(get_db),
             bias.spread_source = str(item.get("spread_source", ""))[:32]
             bias.spread_at = (parse_event_ts(item.get("spread_at"))
                               or parse_event_ts(item.get("as_of")) or utcnow())
+            # v5.29 (A5) — the sample also goes to the append-only history,
+            # stamped with the tier/session AT THE SAMPLE MOMENT. The
+            # newest-sample columns above keep their exact meaning.
+            if bias.spread is not None:
+                from app.services.spread_history import record_sample
+
+                record_sample(db, bias.symbol, bias.spread, bias.spread_points,
+                              bias.spread_source, bias.spread_at)
         stored += 1
     db.commit()
     # refusals are NAMED, never swallowed: a sender must be able to see

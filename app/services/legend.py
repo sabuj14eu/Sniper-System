@@ -385,6 +385,26 @@ def _spread_specimens() -> list[dict]:
     ]
 
 
+def _spread_history_specimens() -> list[dict]:
+    at = datetime(2026, 9, 2, 15, 0, tzinfo=timezone.utc)
+    base = {"rule": "spread-history-v1", "symbol": "NVDA", "days": 7, "by": "tier"}
+    return [
+        {"value": "MEASURED",
+         "specimen": {**base, "state": "MEASURED", "n": 53,
+                      "buckets": [{"bucket": "REGULAR", "n": 41, "median": 0.02,
+                                   "min": 0.01, "max": 0.04, "newest": 0.02, "newest_at": at},
+                                  {"bucket": "AFTER_MARKET", "n": 12, "median": 0.05,
+                                   "min": 0.03, "max": 0.09, "newest": 0.05, "newest_at": at}],
+                      "note": "53 sample(s) in 7d, bucketed by New York liquidity tier AT THE SAMPLE MOMENT"},
+         "meaning": "samples exist in the window — regular and after-hours "
+                    "side by side, each bucket its own measurement"},
+        {"value": "NO_HISTORY",
+         "specimen": {**base, "state": "NO_HISTORY", "n": 0, "buckets": [],
+                      "note": "no spread samples stored in the window — UNKNOWN, not tight"},
+         "meaning": "no samples in the window — UNKNOWN stays the honest fallback"},
+    ]
+
+
 def _freshness_specimens() -> list[dict]:
     from app.services.freshness import from_age
 
@@ -676,6 +696,9 @@ def registry() -> list[dict]:
         ("spread", "Spread", "how wide was the spread at the last sample, and how old is that sample?",
          "collector.current_spread", "spread-v1", "spread", _spread_specimens,
          "an old sample is UNKNOWN, never a tight spread (SPREAD_MAX_AGE_MIN)."),
+        ("spread_history", "Spread history", "what did the spread read in each liquidity tier / session over the window?",
+         "spread_history.spread_history", "spread-history-v1", "spread_history", _spread_history_specimens,
+         "one row per sample, bucketed at the sample moment; the chip beside it is only the newest sample."),
         ("freshness", "Freshness (candles · bias)", "is this data stream inside its freshness window?",
          "freshness.from_age", "freshness-v1", "freshness", _freshness_specimens,
          "one vocabulary for every stream; STALE is INVALID for decisions, never neutral."),

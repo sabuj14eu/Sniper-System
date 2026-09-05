@@ -145,7 +145,7 @@
 <span class="text-slate-400">spread
   {% if spread and spread.get('state') == 'LIVE' %}<b class="font-mono text-white">{{ spread.get('spread') }}</b>
     {% if spread.get('points') %}<span class="text-[10px] text-slate-600">({{ spread.get('points') }} pts)</span>{% endif %}
-    <span class="text-[10px] text-slate-600">{{ spread.get('age_min') }}m old · {{ spread.get('source') }}</span>
+    <span class="text-[10px] text-slate-600">{{ spread.get('age_min') }}m old · {{ spread.get('source') }}{% if spread.get('tier') and spread.get('tier') != 'NOT_APPLICABLE' %} · sampled in {{ spread.get('tier') }}{% endif %}</span>
   {% else %}<b class="text-amber-400">{{ spread.get('state') if spread else 'UNKNOWN' }}</b>
     <span class="text-[10px] text-slate-600">{{ spread.get('note') if spread and spread.get('note') }}</span>{% endif %}</span>
 {%- endmacro %}
@@ -248,4 +248,15 @@
   <span class="text-slate-500">· {{ d.get('question') }}</span>
   <div class="text-[10px] text-slate-600 pl-2">↳ scope: {{ d.get('scope') }} · {{ d.get('detail') }}{% if d.get('note') %} · {{ d.get('note') }}{% endif %}</div>
 </div>
+{%- endmacro %}
+
+{#- Spread history (spread-history-v1): MEASURED (buckets side by side) /
+    NO_HISTORY (UNKNOWN stays the honest fallback) / FAULT. -#}
+{% macro spread_history_line(h) -%}
+<div class="text-[10px] text-slate-500 font-mono">📏 spread {{ h.get('days') }}d
+  {% if h.get('state') == 'MEASURED' %}by {{ h.get('by') }}:
+    {% for b in h.get('buckets', []) %}<span class="text-slate-300">{{ b.get('bucket') }}</span> {{ b.get('median') }} <span class="text-slate-600">(n={{ b.get('n') }}, {{ b.get('min') }}–{{ b.get('max') }})</span>{{ ' · ' if not loop.last }}{% endfor %}
+    <span class="text-slate-600">— each bucket its own measurement, never averaged across</span>
+  {% elif h.get('state') == 'FAULT' %}<span class="text-rose-400">FAULT — {{ h.get('note') }}</span>
+  {% else %}<span class="text-amber-400">NO_HISTORY</span> <span class="text-slate-600">— {{ h.get('note') }}</span>{% endif %}</div>
 {%- endmacro %}

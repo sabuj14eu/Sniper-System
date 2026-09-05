@@ -887,6 +887,8 @@ def trade_desk(request: Request, symbol: str = "", brief_error: str = "",
         "mkt": market_status(symbol) if symbol else None,
         "open_symbols": [s for s in symbols if market_status(s)["open"]],
         "spread": spread_now(db, symbol) if symbol else None,
+        # v5.29 (A5) — the sample history, bucketed at the sample moment.
+        "spread_hist": _desk_spread_hist(db, symbol),
         "brief_error": brief_error[:300],
         "brief_last_fail": brief_last_failure(),
         # v4.34 — the NY lane belongs HERE, beside the four horizons.
@@ -913,6 +915,20 @@ def trade_desk(request: Request, symbol: str = "", brief_error: str = "",
         # LOW here and HIGH there stop reading as a contradiction.
         "news_lens": news_lens(db, symbol) if symbol else None,
     })
+
+
+def _desk_spread_hist(db: Session, symbol: str) -> dict | None:
+    """FAULT-not-raise: a broken history read is a named state."""
+    if not symbol:
+        return None
+    try:
+        from app.services.spread_history import spread_history
+
+        return spread_history(db, symbol)
+    except Exception as exc:                     # noqa: BLE001
+        log.exception("spread history failed for %s", symbol)
+        return {"rule": "spread-history-v1", "days": 7, "state": "FAULT",
+                "note": f"{type(exc).__name__}: {str(exc)[:140]}"}
 
 
 def _brief_age(brief) -> dict:

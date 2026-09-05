@@ -89,8 +89,15 @@ def current_spread(db: Session, symbol: str) -> dict:
         return {"spread": None, "state": "STALE", "age_min": round(age_min, 1),
                 "note": f"last sample {round(age_min)}m old (limit "
                         f"{SPREAD_MAX_AGE_MIN}m) — recorded as UNKNOWN"}
+    # v5.29 (A5) — the tier the sample was taken in, beside the number.
+    # Built in v5.09 and never rendered: no page called spread_tier_note
+    # until now. Append-only keys; every existing reader is unchanged.
+    from app.services.market_time import spread_tier_note
+
+    tier = spread_tier_note(symbol, b.spread_at)
     return {"spread": b.spread, "points": b.spread_points, "state": "LIVE",
-            "age_min": round(age_min, 1), "source": b.spread_source or "unstated"}
+            "age_min": round(age_min, 1), "source": b.spread_source or "unstated",
+            "tier": tier["tier"], "tier_note": tier["note"]}
 
 
 def observe(db: Session, symbol: str, horizon: dict, shared: dict | None = None) -> int:

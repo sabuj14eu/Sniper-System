@@ -2,7 +2,7 @@
 {% from "_macros.html" import badge %}
 {# v5.25 — every chip that carries a vocabulary is a shared macro, so the
    legend page (/desk/legend) renders the SAME markup this page does. #}
-{% from "dash/_desk_macros.html" import distance_chip, why_block, lane_wait, feed_box, trend_tf, outlook_chip, spread_chip, leg_verdict, fail_soft_band, brief_age_band, drift_blocked, ny_state_chip, origin_chip, mgmt_action, news_dim %}
+{% from "dash/_desk_macros.html" import distance_chip, why_block, lane_wait, feed_box, trend_tf, outlook_chip, spread_chip, leg_verdict, fail_soft_band, brief_age_band, drift_blocked, ny_state_chip, origin_chip, mgmt_action, news_dim, spread_history_line %}
 {% block content %}
 {# 🎛️ TRADE DESK (v3.19) — ask ANY asset for its levels on demand. The
    production plan is the only validated one; the Bot lanes are PAPER
@@ -475,6 +475,11 @@
   <span class="text-[10px] text-slate-500 font-mono">Snapshot: {{ v.fingerprint[:8] }} ·
     As of: {{ v.snapshot.get('meta', {}).get('ts', '—') }} UTC</span>
 </div>
+{# v5.29 (A5) — regular and after-hours spreads SIDE BY SIDE, from the
+   append-only sample history; the chip above is the newest sample only. #}
+{% if spread_hist %}
+<div class="-mt-3 mb-4 px-4">{{ spread_history_line(spread_hist) }}</div>
+{% endif %}
 
 {# v5.16 — the news dimensions, spelled out. A tooltip is not a label on
    a screen someone reads aloud, and the whole fault here was that the
