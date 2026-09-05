@@ -532,6 +532,48 @@ class VPSStatus(Base):
     updated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
 
+class VPSIdentityJournal(Base):
+    """v5.28 (B9) — APPEND-ONLY journal of WHO is writing a VPS row.
+
+    `vps_status` is one mutable row per user, overwritten every beat. Two
+    reporters posting to the same row (the v5.23 twins were five of them)
+    look, from that row, like ONE reporter whose version keeps changing —
+    and "keeps changing" is unmeasurable from a row that only holds the
+    last value. The bot side asked (B9) for "identity flapping" to be
+    named as a fault of its own; the platform refused to infer it from a
+    single mutable row, and this table is the measurement instead.
+
+    One row per CHANGE of identity per user (service_version, ea_version,
+    git_commit, file_sha256, mt5_version), never one per beat. A→B is a
+    deploy. A→B→A inside a window is two writers, one row. Rows are
+    never updated or deleted.
+    """
+
+    __tablename__ = "vps_identity_journal"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    service_version: Mapped[str] = mapped_column(String(32), default="")
+    ea_version: Mapped[str] = mapped_column(String(32), default="")
+    git_commit: Mapped[str] = mapped_column(String(64), default="")
+    file_sha256: Mapped[str] = mapped_column(String(64), default="")
+    mt5_version: Mapped[str] = mapped_column(String(32), default="")
+    seen_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, index=True)
+
+    @property
+    def identity(self) -> tuple:
+        return (self.service_version, self.ea_version, self.git_commit,
+                self.file_sha256, self.mt5_version)
+
+    @property
+    def label(self) -> str:
+        """The shortest honest name for this identity."""
+        v = self.service_version or self.ea_version or "unversioned"
+        tail = (self.file_sha256[:8] if self.file_sha256 else
+                self.git_commit[:8] if self.git_commit else "no digest")
+        return f"{v} ({tail})"
+
+
 class MarketBias(Base):
     __tablename__ = "market_bias"
 

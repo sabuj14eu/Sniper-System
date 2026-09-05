@@ -128,6 +128,12 @@ def vps_heartbeat(hb: VPSHeartbeat, db: Session = Depends(get_db), user: User = 
     for field in VPSHeartbeat.model_fields:
         setattr(vps, field, getattr(hb, field))
     vps.updated_at = utcnow()
+    # v5.28 (B9) — the append-only identity journal: one row per CHANGE of
+    # (service_version, ea_version, git_commit, file_sha256, mt5_version),
+    # so "two writers, one row" becomes measurable instead of inferred.
+    from app.services.identity_journal import record
+
+    record(db, user.id, hb.model_dump(), vps.updated_at)
     db.commit()
     return {"ok": True}
 

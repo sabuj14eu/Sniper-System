@@ -344,7 +344,20 @@ def engineering_page(request: Request, inc: str = "",
                  # v5.26 — the schema verdict from startup, on the board
                  # where the other health facts live.
                  schema=getattr(request.app.state, "schema", None),
+                 # v5.28 (B9) — who has been writing each VPS row.
+                 identity=_identity_board(db),
                  msg=request.query_params.get("msg"))
+
+
+def _identity_board(db: Session) -> dict:
+    """FAULT-not-raise, like every other panel on this page."""
+    try:
+        from app.services.identity_journal import board
+
+        return board(db)
+    except Exception as exc:                     # noqa: BLE001
+        return {"rule": "identity-journal-v1", "rows": [], "flapping": [],
+                "changed": [], "fault": f"{type(exc).__name__}: {str(exc)[:140]}"}
 
 
 @router.post("/engineering/run")

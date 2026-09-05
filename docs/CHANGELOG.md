@@ -1,5 +1,52 @@
 # Changelog
 
+## 5.28 — two writers, one row: identity flapping is measured, not inferred
+
+B9 from the bot side's UI work order (2026-09-02): "if a VPS row's
+ea_version alternates between two values, name it as a fault of its
+own — two writers, one row." Refused then, with reason: `vps_status` is
+ONE mutable row per user, overwritten every beat, and a row that only
+holds its last writer cannot show alternation. Anything concluded from
+it would have been an inference, and that week had been spent removing
+inferences. This release is the measurement the refusal asked for.
+
+**`vps_identity_journal`, append-only.** One row per CHANGE of the
+identity a heartbeat carries — `service_version`, `ea_version`,
+`git_commit`, `file_sha256`, `mt5_version` — never one per beat: a year
+of steady beats is one row. Rows are never updated or deleted. Written
+from `/api/v1/heartbeat/vps` beside the mutable row it explains.
+
+**Four facts, named, never averaged.** `identity_journal.flapping`
+reads a 24h window: UNKNOWN (no journal rows — the journal starts at
+the first beat after this deploy, and before that nothing is known),
+STABLE (one identity held the window), CHANGED (it changed and did not
+come back — a deploy, GREEN with the change named), FLAPPING (an
+identity RETURNED after being replaced — two writers, one row).
+
+**The eighth watcher.** `identity_flapping` opens a RED incident titled
+"two writers, one row" with the sequence and its times as evidence,
+stating that it was measured from the journal and not inferred from
+`vps_status`. No rows anywhere is UNKNOWN, never GREEN. The
+engineering page carries the journal above the health board: per user,
+state, current identity, changes in the window, the sequence.
+
+This is the heartbeat-side view of the v5.23 twins' cause (five
+reporters on one row). It would have named that on day one.
+
+### MIGRATION (new table only — no ALTER)
+
+`vps_identity_journal` is created by `create_all` at startup; the
+schema guard reads MATCH once it exists. Verify after the first beat:
+
+```
+cd /srv/brotherbot && docker compose exec -T db psql -U brotherbot -d brotherbot -c "SELECT user_id, service_version, left(file_sha256, 8) AS digest, seen_at FROM vps_identity_journal ORDER BY id DESC LIMIT 5;"
+```
+Correct output: one row per reporting user within a minute of the
+deploy, and NO new rows while the identity holds.
+
+756 tests.
+
+
 ## 5.27 — the Model Lab holdout is spent once per experiment, and a new day is not a new experiment
 
 PLAT-HOLDOUT-1, the one real Quant Lab Law debt (bot-session audit #7,
