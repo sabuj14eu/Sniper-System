@@ -1,0 +1,232 @@
+"""v5.30 — the 7-day shadow soak evidence board.
+
+Seven questions measured from stored rows; every finding listed by
+name; no verdict about real money computed anywhere. These tests prove:
+starting is a logged human action (admin only, restart logged too); the
+window is a clock, not a guess; each dimension produces the state its
+fixture deserves (CLEAN / FINDING / CANNOT SEPARATE / UNKNOWN) with the
+finding named; the page renders every dimension; the script prints and
+--record appends a snapshot to audit_log; the word GO never appears as
+a verdict.
+"""
+from datetime import datetime, timedelta, timezone
+
+H = {"X-Brain-Secret": "test-brain-secret"}
+
+
+def _signal(client, sid, symbol, direction, status="approved", system="v18", sl=99.0):
+    r = client.post("/webhooks/brain/signal", headers=H, json={
+        "signal_id": sid, "system": system, "symbol": symbol, "direction": direction,
+        "entry": 100.0, "sl": sl, "tp1": 103.0, "status": status,
+        "council": {"approve": 6, "total": 6}, "reason": "soak fixture"})
+    assert r.status_code == 200, r.text
+
+
+def _key(user_client):
+    r = user_client.post("/api-access/keys/new", data={"label": "soak", "permissions": "write"},
+                         follow_redirects=False)
+    return r.headers["location"].split("new_key=")[1]
+
+
+def _trade(user_client, key, ticket, symbol, direction, signal_id=None, sl=99.0, ok=True):
+    r = user_client.post("/api/v1/heartbeat/trade", headers={"Authorization": f"Bearer {key}"},
+                         json={"account_login": "52901228", "ticket": ticket, "symbol": symbol,
+                               "direction": direction, "lots": 0.1, "entry_price": 100.2,
+                               "sl": sl, "tp": 103.0, "signal_id": signal_id,
+                               "execution_ok": ok, "execution_error": "" if ok else "requote"})
+    assert r.status_code == 200, r.text
+
+
+def test_the_window_is_a_clock_and_starting_is_logged(client, user_client, admin_client):
+    from app.database import SessionLocal
+    from app.models.user import AuditLog
+    from app.services.soak import soak_window, start_soak
+
+    db = SessionLocal()
+    try:
+        w = soak_window(db, now=datetime(2026, 9, 6, 12, tzinfo=timezone.utc))
+        if w["state"] != "NOT_STARTED":                  # another test may have started it
+            pass
+        else:
+            assert w["day"] is None and "TRAILING" in w["note"]
+    finally:
+        db.close()
+    # a non-admin cannot start it
+    assert user_client.post("/soak/start", follow_redirects=False).status_code == 403
+    r = admin_client.post("/soak/start", follow_redirects=False)
+    assert r.status_code == 302 and "soak+window+opened" in r.headers["location"]
+    db = SessionLocal()
+    try:
+        w = soak_window(db)
+        assert w["state"] == "RUNNING" and w["day"] == 1 and w["started_by"].startswith("admin:")
+        later = soak_window(db, now=w["started_at"] + timedelta(days=3, hours=2))
+        assert later["day"] == 4 and later["state"] == "RUNNING"
+        done = soak_window(db, now=w["started_at"] + timedelta(days=8))
+        assert done["state"] == "COMPLETE" and done["day"] == 7 and "human" in done["note"]
+        # restarting is allowed and logged with the previous start
+        start_soak(db, actor="admin:test")
+        acts = [a for a in db.query(AuditLog).filter(AuditLog.action.like("soak_%"))
+                .order_by(AuditLog.id.desc()).limit(3).all()]
+        assert acts[0].action == "soak_restarted" and "replaces the start" in acts[0].detail
+        assert any(a.action == "soak_started" for a in acts)
+    finally:
+        db.close()
+
+
+def test_agreement_names_fills_no_fills_failures_and_orphans(client, user_client):
+    from app.database import SessionLocal
+    from app.services.soak import CANNOT_SEPARATE, FINDING, dim_agreement, soak_window
+
+    key = _key(user_client)
+    _signal(client, "SOAK-A1", "SOAKGOLD", "BUY")
+    _trade(user_client, key, "SOAK-T1", "SOAKGOLD", "BUY", signal_id="SOAK-A1")
+    _signal(client, "SOAK-A2", "SOAKGOLD", "SELL")                       # approved, never filled
+    db = SessionLocal()
+    try:
+        d = dim_agreement(db, soak_window(db))
+        refs = {f["ref"] for f in d["findings"]}
+        assert any("SOAK-A2" in r for r in refs)
+        nf = next(f for f in d["findings"] if "SOAK-A2" in f["ref"])
+        assert nf["kind"] == "approved_no_fill" and nf["explained"] is None
+        assert d["state"] in (CANNOT_SEPARATE, FINDING)
+    finally:
+        db.close()
+    # an execution failure and an unattributed trade are FINDINGS
+    _signal(client, "SOAK-A3", "SOAKGOLD", "BUY")
+    _trade(user_client, key, "SOAK-T3", "SOAKGOLD", "BUY", signal_id="SOAK-A3", ok=False)
+    _trade(user_client, key, "SOAK-ORPHAN", "SOAKGOLD", "SELL")
+    db = SessionLocal()
+    try:
+        d = dim_agreement(db, soak_window(db))
+        kinds = {f["kind"] for f in d["findings"]}
+        assert {"execution_failed", "unattributed_trade"} <= kinds
+        assert any("SOAK-ORPHAN" in f["ref"] for f in d["findings"])
+        assert d["state"] == FINDING
+        assert "cannot separate" in d["note"] or d["note"] == ""
+    finally:
+        db.close()
+
+
+def test_identity_flags_envelope_and_routing_not_entry_price(client, user_client):
+    from app.database import SessionLocal
+    from app.services.soak import FINDING, dim_identity, soak_window
+
+    key = _key(user_client)
+    _signal(client, "SOAK-I1", "SOAKSILVER", "BUY")
+    _trade(user_client, key, "SOAK-TI1", "SOAKSILVER", "SELL", signal_id="SOAK-I1")   # wrong side
+    db = SessionLocal()
+    try:
+        d = dim_identity(db, soak_window(db))
+        assert d["state"] == FINDING
+        f = next(f for f in d["findings"] if f["kind"] == "envelope_direction")
+        assert "SOAK-TI1" in f["ref"] and "trade SELL vs decision BUY" in f["detail"]
+        assert not any(f["kind"].startswith("envelope_entry") for f in d["findings"])
+        assert "entry price is NOT compared" in d["note"]
+    finally:
+        db.close()
+
+
+def test_stops_name_widened_moved_and_stop_through(client, user_client):
+    from app.database import SessionLocal
+    from app.services.soak import FINDING, dim_stops, soak_window
+
+    key = _key(user_client)
+    _signal(client, "SOAK-S1", "SOAKETH", "BUY", sl=99.0)
+    _trade(user_client, key, "SOAK-TS1", "SOAKETH", "BUY", signal_id="SOAK-S1", sl=98.0)   # widened
+    _signal(client, "SOAK-S2", "SOAKETH", "BUY", sl=99.0)
+    _trade(user_client, key, "SOAK-TS2", "SOAKETH", "BUY", signal_id="SOAK-S2", sl=99.5)   # tightened
+    _signal(client, "SOAK-S3", "SOAKETH", "SELL", sl=101.0)
+    _trade(user_client, key, "SOAK-TS3", "SOAKETH", "SELL", signal_id="SOAK-S3", sl=101.0)  # same
+    db = SessionLocal()
+    try:
+        d = dim_stops(db, soak_window(db))
+        assert d["state"] == FINDING
+        by = {f["ref"]: f for f in d["findings"]}
+        w = next(f for r, f in by.items() if "SOAK-TS1" in r)
+        assert w["kind"] == "stop_widened" and "WIDENED" in w["detail"]
+        m = next(f for r, f in by.items() if "SOAK-TS2" in r)
+        assert m["kind"] == "stop_moved"
+        assert not any("SOAK-TS3" in r for r in by)
+        assert "0 executed by construction" in d["detail"]
+    finally:
+        db.close()
+
+
+def test_duplicates_and_rejects_count_what_worked_and_flag_what_did_not(client, user_client):
+    from app.database import SessionLocal
+    from app.models.trading import DecisionEvent
+    from app.services.soak import FINDING, dim_duplicates, dim_rejects, soak_window
+
+    _signal(client, "SOAK-R1", "SOAKGOLD", "BUY", status="rejected", system="v7")
+    # a duplicate decision row for one signal
+    db = SessionLocal()
+    try:
+        ev = db.query(DecisionEvent).filter_by(signal_ref="SOAK-R1").first()
+        db.add(DecisionEvent(system=ev.system, symbol=ev.symbol, direction=ev.direction,
+                             status=ev.status, reason=ev.reason, signal_ref="SOAK-R1",
+                             raw_payload={}))
+        db.commit()
+        w = soak_window(db)
+        dup = dim_duplicates(db, w)
+        assert dup["state"] == FINDING
+        assert any(f["kind"] == "duplicate_decision" and f["ref"] == "SOAK-R1" for f in dup["findings"])
+        rej = dim_rejects(db, w)
+        assert rej["n"] >= 1 and "v7" in rej["detail"] and "soak fixture" in rej["detail"]
+        assert "a refusal is not a finding" in rej["note"]
+    finally:
+        db.close()
+
+
+def test_the_board_renders_every_dimension_and_never_says_go(client, user_client):
+    from app.services.soak import board
+
+    r = user_client.get("/soak")
+    assert r.status_code == 200
+    body = r.text
+    for key in ("agreement", "identity", "rejects", "duplicates", "stops", "freshness", "unexplained"):
+        assert f'id="soak-{key}"' in body, key
+    assert "evidence, not an approval" in body
+    assert "SOAK-ORPHAN" in body and "stop_widened" in body
+    assert "GO" not in [w.strip(".,;:") for w in body.split()]     # never a verdict word
+    from app.database import SessionLocal
+
+    db = SessionLocal()
+    try:
+        b = board(db)
+    finally:
+        db.close()
+    assert [d["key"] for d in b["dims"]][-1] == "unexplained"
+    unexplained = b["dims"][-1]
+    assert unexplained["state"] == "FINDING" and unexplained["n"] >= 3
+    assert all("dimension" in f for f in unexplained["findings"])
+
+
+def test_the_script_prints_and_records_a_snapshot(client, capsys):
+    from app.database import SessionLocal
+    from app.models.user import AuditLog
+    from scripts.soak_report import main
+
+    assert main([]) == 0
+    out = capsys.readouterr().out
+    assert "7-DAY SHADOW SOAK" in out and "brain ↔ executor" in out and "OPEN]" in out
+    db = SessionLocal()
+    before = db.query(AuditLog).filter_by(action="soak_snapshot").count()
+    db.close()
+    assert main(["--record"]) == 0
+    db = SessionLocal()
+    try:
+        rows = db.query(AuditLog).filter_by(action="soak_snapshot").order_by(AuditLog.id.desc()).all()
+        assert len(rows) == before + 1
+        assert '"agreement"' in rows[0].detail and "SOAK-ORPHAN" in rows[0].detail
+    finally:
+        db.close()
+
+
+def test_nothing_in_the_soak_can_reach_an_executor():
+    import ast
+    from pathlib import Path
+
+    tree = ast.parse(Path("app/services/soak.py").read_text())
+    names = {n.module for n in ast.walk(tree) if isinstance(n, ast.ImportFrom) and n.module}
+    for banned in ("planner", "bridge", "autonomous", "mgmt", "notify", "requests", "httpx"):
+        assert not any(banned in n for n in names), names

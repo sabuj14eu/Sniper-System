@@ -1227,6 +1227,36 @@ def event_reaction_record(db: Session = Depends(get_db),
     return RedirectResponse("/event-reaction", status_code=303)
 
 
+@router.get("/soak")
+def soak_page(request: Request, db: Session = Depends(get_db),
+              user: User = Depends(current_user)):
+    """⏳ THE 7-DAY SHADOW SOAK (v5.30) — seven questions, measured from
+    stored rows, every finding listed by name. Computes no verdict about
+    real money and has no button that could."""
+    from app.services.soak import board
+
+    return templates.TemplateResponse(request, "dash/soak.html", {
+        "user": user, "active": "soak", "now": utcnow(), "b": board(db),
+        "msg": request.query_params.get("msg", "")})
+
+
+@router.post("/soak/start")
+def soak_start(request: Request, db: Session = Depends(get_db),
+               user: User = Depends(current_user)):
+    """A logged human action (admin): opens the 7-day window and writes
+    who did to audit_log. Restarting is allowed and logged too."""
+    from fastapi import HTTPException
+    from fastapi.responses import RedirectResponse
+
+    from app.services.soak import start_soak
+
+    if not user.is_admin:
+        raise HTTPException(403)
+    w = start_soak(db, actor=f"admin:{user.id}")
+    return RedirectResponse(f"/soak?msg=soak+window+opened+{w['started_at'].strftime('%d+%b+%H:%M')}+UTC",
+                            status_code=302)
+
+
 @router.get("/desk/legend")
 def desk_legend(request: Request, db: Session = Depends(get_db),
                 user: User = Depends(current_user)):

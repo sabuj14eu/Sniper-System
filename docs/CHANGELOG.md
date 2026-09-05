@@ -1,5 +1,67 @@
 # Changelog
 
+## 5.30 — the 7-day shadow soak has an evidence board, and it computes no verdict
+
+Shyam's order after the platform work: stop development, run a 7-day
+shadow/demo soak, collect evidence on seven questions, and then have a
+HUMAN read it — "the 7 days are evidence, not an automatic approval".
+This release is the board that collects, measured from rows the
+platform already stores. It has no button that could approve anything
+and the word for a real-money decision does not appear on it (a test
+checks).
+
+**Seven dimensions, one word each** (`services/soak.py`, `/soak`,
+`scripts/soak_report.py`):
+
+1. **brain ↔ executor agreement** — approved decisions with a broker
+   row, without one, execution failures the executor reported, broker
+   rows with no signal (ORPHAN, named). An approved decision with no
+   fill is **CANNOT SEPARATE**: a miss and an unreached limit look
+   identical in stored rows; only the executor's own log separates
+   them, and the board says so instead of guessing.
+2. **account identity / envelope** — symbol and direction of every
+   attributed broker row against its decision (entry price is NOT
+   compared: a fill differs from a decision by construction); routing
+   measured, never assumed — one signal system on two accounts, or two
+   systems on one account, is a finding; the v5.28 identity journal's
+   FLAPPING; the payload-contract watcher.
+3. **rejects and incidents** — refusals counted by system and reason
+   (the gates working, never a finding), incidents detected in the
+   window, execution failures, watchers that never ran.
+4. **duplicate / idempotency** — trade twins, the same signal executed
+   twice on one account, duplicate decision rows, FALLBACK_ID red;
+   re-deliveries merged by `pine_signal_id` are counted as the guard
+   working.
+5. **stop / modify** — every broker stop against its decision stop:
+   WIDENED (Iron Rule 3) is named separately from moved-tighter; the
+   platform names the difference without guessing the hand;
+   STOP_THROUGH from the management journal; the shadow message count
+   with "0 executed by construction".
+6. **freshness / data integrity** — the five relevant watchers' current
+   status and their incidents in the window; the reporter's two-witness
+   clock refusals are NOT MEASURED here and the board says so.
+7. **unexplained** — everything from 1–6 nobody has explained, in one
+   list. An item leaves it only when a human writes down why.
+
+**The window is a clock, not a guess.** Starting the soak is an admin
+action that writes `soak_started_at` and an `audit_log` row with the
+actor; restarting is allowed and logged with the previous start kept.
+Before the start the board shows the trailing 7 days and says
+"preview". Day N of 7 is arithmetic on the start; COMPLETE says "the
+review is human".
+
+**Evidence outlives the page.** `python -m scripts.soak_report --record`
+prints the board as text and appends the whole thing to `audit_log`
+(action `soak_snapshot`). One paste a day for seven days is the
+evidence file.
+
+Vocabulary: CLEAN · FINDING · CANNOT SEPARATE · UNKNOWN · NOT MEASURED —
+one word, one fact. An `ast` test pins that the module imports no
+planner, bridge, mgmt, notify or HTTP path.
+
+No migration (`soak_started_at` is a `system_settings` row). 770 tests.
+
+
 ## 5.29 — regular and after-hours spreads, side by side
 
 A5 from the bot side's UI work order, closed. v5.09 labelled the one

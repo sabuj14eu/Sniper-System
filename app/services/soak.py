@@ -1,0 +1,510 @@
+"""⏳ THE 7-DAY SHADOW SOAK — evidence board (v5.30).
+
+WHY THIS EXISTS. Shyam's order at the end of the platform work: stop
+development, run a 7-day shadow/demo soak, and collect evidence on
+seven questions before anyone talks about real money —
+
+  1. brain ↔ executor signal agreement
+  2. account identity / envelope correctness
+  3. rejects and incidents
+  4. duplicate / idempotency behaviour
+  5. stop / modify behaviour
+  6. freshness / data integrity
+  7. unexplained decision or execution mismatches
+
+— and then have a HUMAN read it. "The 7 days are evidence, not an
+automatic approval." This board is that evidence, measured from rows
+the platform already stores (the mirror, the trade heartbeats, the
+watchers, the journals). It computes NO verdict about real money and
+has no button that could: the strongest thing it says is which
+dimensions are CLEAN and which carry findings, with every finding
+listed so the review has something to read instead of a colour.
+
+THE VOCABULARY (one word, one fact — the v5.16 law):
+  CLEAN            measured, nothing found
+  FINDING          measured, something to explain — listed by name
+  CANNOT SEPARATE  measured, and the stored rows cannot tell two
+                   explanations apart (an approved limit with no fill is
+                   a miss OR a limit price never reached; only a broker
+                   fact separates them)
+  UNKNOWN          nothing to measure yet (no rows in the window)
+  NOT MEASURED     the platform has no source for this — said, not hidden
+
+STARTING THE SOAK IS A LOGGED HUMAN ACTION (`start_soak`): it writes
+the start to `system_settings` and a row to `audit_log` with the actor.
+Before that the board shows the trailing 7 days and says so. Snapshots
+(`record_snapshot`) append the whole board to `audit_log` so the
+evidence outlives the page.
+
+NOT A GATE. Nothing here approves, rejects, colours or routes anything.
+"""
+from __future__ import annotations
+
+import json
+from collections import Counter
+from datetime import datetime, timedelta, timezone
+
+from sqlalchemy.orm import Session
+
+from app.models.platform import EngineeringCheck, Incident, SystemSetting
+from app.models.trading import (DecisionEvent, DeskMessage, MT5Account, Signal,
+                                SignalEvent, Trade)
+from app.models.user import AuditLog, utcnow
+
+RULE = "soak-v1"
+SOAK_DAYS = 7
+CLEAN, FINDING, CANNOT_SEPARATE, UNKNOWN, NOT_MEASURED = (
+    "CLEAN", "FINDING", "CANNOT SEPARATE", "UNKNOWN", "NOT MEASURED")
+KEY_START, KEY_BY = "soak_started_at", "soak_started_by"
+APPROVED = ("approved", "executed")
+REJECTED = ("rejected", "blocked", "filtered", "skipped", "paused", "cancelled", "ignored")
+PRICE_TOL = 1e-6
+
+
+def _aware(ts):
+    return ts if ts is None or ts.tzinfo else ts.replace(tzinfo=timezone.utc)
+
+
+def _setting(db: Session, key: str) -> str:
+    row = db.query(SystemSetting).filter_by(key=key).first()
+    return (row.value or "") if row else ""
+
+
+def _set(db: Session, key: str, value: str) -> None:
+    row = db.query(SystemSetting).filter_by(key=key).first()
+    if row is None:
+        row = SystemSetting(key=key)
+        db.add(row)
+    row.value = value
+
+
+# ── the clock ─────────────────────────────────────────────────────────
+
+def soak_window(db: Session, now: datetime | None = None) -> dict:
+    """NOT_STARTED / RUNNING / COMPLETE, with the window every dimension
+    measures over. Before the start the trailing 7 days are shown, and
+    the state says so — a preview is not a soak."""
+    now = now or utcnow()
+    raw = _setting(db, KEY_START)
+    by = _setting(db, KEY_BY)
+    base = {"rule": RULE, "days": SOAK_DAYS, "now": now, "started_by": by}
+    if not raw:
+        return {**base, "state": "NOT_STARTED", "started_at": None, "day": None,
+                "ends_at": None, "since": now - timedelta(days=SOAK_DAYS), "until": now,
+                "note": ("the soak has not been started — showing the TRAILING "
+                         f"{SOAK_DAYS} days as a preview; press Start to open "
+                         "the window and log who did")}
+    try:
+        started = _aware(datetime.fromisoformat(raw))
+    except ValueError:
+        return {**base, "state": "NOT_STARTED", "started_at": None, "day": None,
+                "ends_at": None, "since": now - timedelta(days=SOAK_DAYS), "until": now,
+                "note": f"soak_started_at is unreadable ({raw!r}) — treated as not started"}
+    ends = started + timedelta(days=SOAK_DAYS)
+    elapsed_h = max(0.0, (now - started).total_seconds() / 3600)
+    day = min(SOAK_DAYS, int(elapsed_h // 24) + 1)
+    complete = now >= ends
+    return {**base, "state": "COMPLETE" if complete else "RUNNING",
+            "started_at": started, "ends_at": ends, "day": day,
+            "elapsed_h": round(elapsed_h, 1),
+            "since": started, "until": min(now, ends),
+            "note": (f"day {day} of {SOAK_DAYS} · started {started.strftime('%d %b %H:%M')} UTC"
+                     f" by {by or 'unknown'} · ends {ends.strftime('%d %b %H:%M')} UTC"
+                     + (" · WINDOW COMPLETE — the review is human" if complete else ""))}
+
+
+def start_soak(db: Session, actor: str, now: datetime | None = None) -> dict:
+    """An explicit human action, logged with its actor. Restarting is
+    allowed and is ALSO logged, with the previous start kept in the
+    audit row — a soak restarted quietly would be a soak nobody ran."""
+    now = now or utcnow()
+    prev = _setting(db, KEY_START)
+    _set(db, KEY_START, now.isoformat())
+    _set(db, KEY_BY, actor[:64])
+    db.add(AuditLog(actor=actor[:64], action="soak_restarted" if prev else "soak_started",
+                    detail=(f"7-day shadow soak window opened at {now.isoformat()}"
+                            + (f" — replaces the start at {prev}" if prev else ""))))
+    db.commit()
+    return soak_window(db, now)
+
+
+# ── dimensions ───────────────────────────────────────────────────────
+
+def _dim(key, title, question, source, state, n, findings, detail, note=""):
+    return {"key": key, "title": title, "question": question, "source": source,
+            "state": state, "n": n, "findings": findings, "detail": detail,
+            "note": note}
+
+
+def _signals(db, w):
+    return (db.query(Signal)
+            .filter(Signal.created_at >= w["since"], Signal.created_at <= w["until"],
+                    Signal.status.in_(APPROVED)).all())
+
+
+def _trades(db, w):
+    return (db.query(Trade)
+            .filter(Trade.open_time >= w["since"], Trade.open_time <= w["until"]).all())
+
+
+def _executions(db, w):
+    return (db.query(SignalEvent)
+            .filter(SignalEvent.stage == "mt5_execution",
+                    SignalEvent.created_at >= w["since"],
+                    SignalEvent.created_at <= w["until"]).all())
+
+
+def dim_agreement(db: Session, w: dict) -> dict:
+    """1. Did what the brain decided become what the executor did?"""
+    sigs = _signals(db, w)
+    trades = _trades(db, w)
+    by_sig = {}
+    for t in trades:
+        if t.signal_id:
+            by_sig.setdefault(t.signal_id, []).append(t)
+    fails = [e for e in _executions(db, w) if (e.payload or {}).get("ok") is False]
+    findings = []
+    filled, no_fill = 0, []
+    for s in sigs:
+        if s.id in by_sig:
+            filled += 1
+        else:
+            no_fill.append(s)
+    for e in fails:
+        findings.append({"kind": "execution_failed", "ref": f"signal row {e.signal_id}",
+                         "detail": e.detail[:200], "explained": False})
+    orphans = [t for t in trades if not t.signal_id]
+    for t in orphans:
+        findings.append({"kind": "unattributed_trade",
+                         "ref": f"ticket {t.ticket or t.id} {t.symbol} {t.direction}",
+                         "detail": "a broker position with no signal attribution — "
+                                   "manual, or an execution the mirror never explained; "
+                                   "the platform cannot tell which (ORPHAN, named)",
+                         "explained": False})
+    if fails or orphans:
+        state = FINDING
+    elif no_fill:
+        state = CANNOT_SEPARATE
+    elif sigs:
+        state = CLEAN
+    else:
+        state = UNKNOWN
+    detail = (f"{len(sigs)} approved/executed decisions in window · {filled} with a broker "
+              f"row · {len(no_fill)} without one · {len(fails)} execution failures reported"
+              f" · {len(orphans)} broker rows with no signal")
+    note = ("an approved decision with no broker row is EITHER a missed execution OR a "
+            "limit price never reached — stored rows cannot separate them; only the "
+            "executor's own log can" if no_fill else "")
+    return _dim("agreement", "1 · brain ↔ executor agreement",
+                "did every approved decision become exactly one broker action, and every "
+                "broker action come from a decision?",
+                "signals (mirror) · trades (heartbeat) · signal_events.mt5_execution",
+                state, len(sigs), findings + [
+                    {"kind": "approved_no_fill", "ref": f"{s.signal_id} {s.symbol} {s.direction}",
+                     "detail": f"approved at {_aware(s.created_at).strftime('%d %b %H:%M')} UTC, "
+                               f"no broker row — miss or unreached limit: CANNOT SEPARATE",
+                     "explained": None} for s in no_fill[:50]],
+                detail, note)
+
+
+def dim_identity(db: Session, w: dict) -> dict:
+    """2. Is each position on the account its system owns, with the
+    envelope the decision carried, from one writer per row?"""
+    from app.services.identity_journal import FLAPPING, UNKNOWN as IJ_UNKNOWN, board
+
+    findings = []
+    ij = board(db)
+    for r in ij["flapping"]:
+        findings.append({"kind": "identity_flapping", "ref": f"user {r['user_id']}",
+                         "detail": r["note"], "explained": False})
+    trades = [t for t in _trades(db, w) if t.signal_id]
+    sig_by_id = {s.id: s for s in db.query(Signal).filter(
+        Signal.id.in_([t.signal_id for t in trades] or [0])).all()}
+    acc_by_id = {a.id: a for a in db.query(MT5Account).all()}
+    routing: dict[str, set] = {}
+    for t in trades:
+        s = sig_by_id.get(t.signal_id)
+        if s is None:
+            continue
+        if s.symbol and t.symbol != s.symbol:
+            findings.append({"kind": "envelope_symbol", "ref": f"ticket {t.ticket or t.id}",
+                             "detail": f"trade {t.symbol} vs decision {s.symbol}", "explained": False})
+        if s.direction and t.direction != s.direction:
+            findings.append({"kind": "envelope_direction", "ref": f"ticket {t.ticket or t.id}",
+                             "detail": f"trade {t.direction} vs decision {s.direction}", "explained": False})
+        acc = acc_by_id.get(t.account_id)
+        login = acc.login if acc else "?"
+        routing.setdefault(s.system, set()).add(login)
+    for system, logins in routing.items():
+        if len(logins) > 1:
+            findings.append({"kind": "routing_split", "ref": system,
+                             "detail": f"{system} decisions filled on {len(logins)} accounts "
+                                       f"— one system, one account is the isolation contract",
+                             "explained": False})
+    shared = Counter(l for logins in routing.values() for l in logins)
+    for login, k in shared.items():
+        if k > 1:
+            findings.append({"kind": "routing_shared", "ref": f"account …{login[-4:]}",
+                             "detail": f"{k} systems filled on one account", "explained": False})
+    contract = db.query(EngineeringCheck).filter_by(name="payload_contract").first()
+    if contract is not None and contract.status in ("RED", "AMBER"):
+        findings.append({"kind": "payload_contract", "ref": "payload_contract",
+                         "detail": contract.detail[:200], "explained": False})
+    n = len(trades)
+    if findings:
+        state = FINDING
+    elif n or ij["rows"]:
+        state = CLEAN
+    else:
+        state = UNKNOWN
+    detail = (f"{n} attributed broker rows checked for symbol/direction · routing "
+              + (", ".join(f"{s}→{len(l)} account(s)" for s, l in routing.items()) or "none yet")
+              + f" · identity journal {len(ij['rows'])} row(s), {len(ij['flapping'])} flapping"
+              + (" · journal UNKNOWN (no rows yet)" if not ij["rows"] else ""))
+    return _dim("identity", "2 · account identity / envelope",
+                "is each broker position on the account its system owns, carrying the "
+                "symbol and direction the decision carried, written by one reporter?",
+                "trades ⋈ signals · mt5_accounts · vps_identity_journal · payload_contract",
+                state, n, findings, detail,
+                "entry price is NOT compared: a fill differs from a decision price by "
+                "construction; stops and targets are dimension 5")
+
+
+def dim_rejects(db: Session, w: dict) -> dict:
+    """3. What was refused, and what broke?"""
+    evs = (db.query(DecisionEvent)
+           .filter(DecisionEvent.created_at >= w["since"], DecisionEvent.created_at <= w["until"],
+                   DecisionEvent.status.in_(REJECTED)).all())
+    by_sys = Counter(e.system for e in evs)
+    reasons = Counter((e.system, (e.reason or "unstated")[:60]) for e in evs)
+    incs = (db.query(Incident)
+            .filter(Incident.detected_at >= w["since"], Incident.detected_at <= w["until"]).all())
+    open_high = [i for i in incs if i.severity == "HIGH"]
+    fails = [e for e in _executions(db, w) if (e.payload or {}).get("ok") is False]
+    findings = [{"kind": "incident", "ref": i.public_id,
+                 "detail": f"{i.severity} {i.status} {i.check_name}: {i.title}",
+                 "explained": i.status in ("RESOLVED", "REJECTED")} for i in incs]
+    findings += [{"kind": "execution_failed", "ref": f"signal row {e.signal_id}",
+                  "detail": e.detail[:200], "explained": False} for e in fails]
+    never_ran = db.query(EngineeringCheck).filter(EngineeringCheck.last_run_at.is_(None)).count()
+    ran = db.query(EngineeringCheck).filter(EngineeringCheck.last_run_at.isnot(None)).count()
+    if open_high or fails:
+        state = FINDING
+    elif ran == 0:
+        state = UNKNOWN
+    else:
+        state = CLEAN
+    top = "; ".join(f"{s} {r} ×{k}" for (s, r), k in reasons.most_common(5))
+    detail = (f"{len(evs)} refusals ({', '.join(f'{s} {k}' for s, k in by_sys.items()) or 'none'})"
+              f" · {len(incs)} incident(s) detected, {len(open_high)} HIGH · {len(fails)} "
+              f"execution failures · watchers run: {ran}, never run: {never_ran}"
+              + (f" · top reasons: {top}" if top else ""))
+    return _dim("rejects", "3 · rejects and incidents",
+                "what did the gates refuse, why, and what did the watchers catch?",
+                "decision_events · incidents · signal_events.mt5_execution · engineering_checks",
+                state, len(evs), findings, detail,
+                "a refusal is not a finding — it is the gates working, counted; a HIGH "
+                "incident or an execution failure is")
+
+
+def dim_duplicates(db: Session, w: dict) -> dict:
+    """4. Did anything happen twice that should have happened once?"""
+    from app.services.trade_twins import find_twins
+
+    findings = []
+    twins = find_twins(db)
+    for group in twins:
+        findings.append({"kind": "trade_twins", "ref": f"ticket {group[0].ticket}",
+                         "detail": f"{len(group)} rows for one broker ticket", "explained": False})
+    trades = [t for t in _trades(db, w) if t.signal_id]
+    per = Counter((t.signal_id, t.account_id) for t in trades)
+    for (sid, acc), k in per.items():
+        if k > 1:
+            findings.append({"kind": "double_execution", "ref": f"signal row {sid}",
+                             "detail": f"{k} broker tickets for one signal on one account",
+                             "explained": False})
+    devs = (db.query(DecisionEvent)
+            .filter(DecisionEvent.created_at >= w["since"], DecisionEvent.created_at <= w["until"],
+                    DecisionEvent.signal_ref != "").all())
+    dup_dec = Counter((d.signal_ref, d.status) for d in devs)
+    for (ref, st), k in dup_dec.items():
+        if k > 1:
+            findings.append({"kind": "duplicate_decision", "ref": ref,
+                             "detail": f"{k} decision rows say {st} for one signal",
+                             "explained": False})
+    merged = (db.query(SignalEvent)
+              .filter(SignalEvent.stage == "duplicate_ingest",
+                      SignalEvent.created_at >= w["since"],
+                      SignalEvent.created_at <= w["until"]).count())
+    fb = db.query(EngineeringCheck).filter_by(name="fallback_id").first()
+    if fb is not None and fb.status == "RED":
+        findings.append({"kind": "fallback_id", "ref": "fallback_id",
+                         "detail": fb.detail[:200], "explained": False})
+    n = len(trades) + len(devs)
+    state = FINDING if findings else (CLEAN if n or merged else UNKNOWN)
+    detail = (f"{len(twins)} twin group(s) · {sum(1 for k in per.values() if k > 1)} double "
+              f"executions · {sum(1 for k in dup_dec.values() if k > 1)} duplicate decision rows"
+              f" · {merged} re-deliveries merged by pine_signal_id (idempotency working)")
+    return _dim("duplicates", "4 · duplicate / idempotency",
+                "did any signal, decision or ticket get recorded or executed twice?",
+                "trades (uq_trade_ticket) · decision_events · signal_events.duplicate_ingest · fallback_id",
+                state, n, findings, detail,
+                "a merged re-delivery is the idempotency guard WORKING and is counted, "
+                "not flagged")
+
+
+def dim_stops(db: Session, w: dict) -> dict:
+    """5. Did any stop or target move, and did anything trade through?"""
+    findings = []
+    trades = [t for t in _trades(db, w) if t.signal_id]
+    sig_by_id = {s.id: s for s in db.query(Signal).filter(
+        Signal.id.in_([t.signal_id for t in trades] or [0])).all()}
+    compared = 0
+    for t in trades:
+        s = sig_by_id.get(t.signal_id)
+        if s is None or s.sl is None or t.sl is None:
+            continue
+        compared += 1
+        if abs(float(t.sl) - float(s.sl)) > PRICE_TOL * max(1.0, abs(float(s.sl))):
+            widened = ((t.direction == "BUY" and float(t.sl) < float(s.sl)) or
+                       (t.direction == "SELL" and float(t.sl) > float(s.sl)))
+            findings.append({"kind": "stop_widened" if widened else "stop_moved",
+                             "ref": f"ticket {t.ticket or t.id} {t.symbol}",
+                             "detail": f"broker stop {t.sl} vs decision stop {s.sl} — "
+                                       + ("WIDENED (Iron Rule 3)" if widened else
+                                          "moved (tighter or breakeven); the platform cannot "
+                                          "say who moved it"),
+                             "explained": False})
+    msgs = (db.query(DeskMessage)
+            .filter(DeskMessage.created_at >= w["since"], DeskMessage.created_at <= w["until"]).all())
+    through = [m for m in msgs if m.state == "STOP_THROUGH"]
+    for m in through:
+        findings.append({"kind": "stop_through", "ref": f"ticket {m.ticket} {m.symbol}",
+                         "detail": "price closed beyond the broker stop while the row said open "
+                                   "— a stale row or a stop not where the row says (Iron Rule 6)",
+                         "explained": False})
+    state = FINDING if findings else (CLEAN if compared or msgs else UNKNOWN)
+    detail = (f"{compared} broker stops compared with their decision · {len(msgs)} management "
+              f"messages journaled UNVALIDATED, 0 executed by construction (no Desk→MT5 path)"
+              f" · {len(through)} STOP_THROUGH")
+    return _dim("stops", "5 · stop / modify behaviour",
+                "did any broker stop differ from its decision, widen, or fail to fire?",
+                "trades.sl ⋈ signals.sl · desk_messages (mgmt-v1, shadow only)",
+                state, compared, findings, detail,
+                "the runner is FROZEN at the v4.88 baseline and every management message is "
+                "advice; a moved stop here was moved by a bot or a hand, and the platform "
+                "names the difference without guessing the hand")
+
+
+def dim_freshness(db: Session, w: dict) -> dict:
+    """6. Was the data the decisions read current and whole?"""
+    names = ("candle_freshness", "bias_coverage", "heartbeats", "git_production_match",
+             "identity_flapping")
+    checks = {c.name: c for c in db.query(EngineeringCheck).filter(EngineeringCheck.name.in_(names)).all()}
+    findings = []
+    red_now = [c for c in checks.values() if c.status == "RED"]
+    for c in red_now:
+        findings.append({"kind": "check_red", "ref": c.name, "detail": c.detail[:200],
+                         "explained": False})
+    incs = (db.query(Incident)
+            .filter(Incident.detected_at >= w["since"], Incident.detected_at <= w["until"],
+                    Incident.check_name.in_(names)).all())
+    for i in incs:
+        if i.status not in ("RESOLVED", "REJECTED"):
+            continue
+        findings.append({"kind": "incident_resolved", "ref": i.public_id,
+                         "detail": f"{i.check_name}: {i.title} (resolved "
+                                   f"{_aware(i.resolved_at).strftime('%d %b %H:%M') if i.resolved_at else '?'} UTC)",
+                         "explained": True})
+    ran = [c for c in checks.values() if c.last_run_at is not None]
+    if red_now:
+        state = FINDING
+    elif not ran:
+        state = UNKNOWN
+    else:
+        state = CLEAN
+    detail = " · ".join(f"{n} {checks[n].status if n in checks else 'NEVER RUN'}" for n in names)
+    return _dim("freshness", "6 · freshness / data integrity",
+                "were candles, bias, heartbeats and the running build current and whole "
+                "while decisions were being made?",
+                "engineering_checks · incidents (candle_freshness, bias_coverage, heartbeats, "
+                "git_production_match, identity_flapping)",
+                state, len(ran), findings, detail,
+                "the broker clock's two-witness refusals live in the reporter's own log "
+                "(bot side) — NOT MEASURED here; a Freshness Law gate that held is invisible "
+                "by design")
+
+
+def dim_unexplained(dims: list[dict]) -> dict:
+    """7. Everything from 1-6 that nobody has explained yet, in one list."""
+    items = []
+    for d in dims:
+        for f in d["findings"]:
+            if f.get("explained") is False or f.get("explained") is None:
+                items.append({**f, "dimension": d["key"]})
+    n = len(items)
+    state = CLEAN if n == 0 else FINDING
+    return _dim("unexplained", "7 · unexplained mismatches",
+                "what is still unexplained after the six dimensions above?",
+                "dimensions 1-6", state, n, items,
+                f"{n} item(s) without an explanation" if n else "nothing unexplained in the window",
+                "an item leaves this list only when a human writes down why it happened — "
+                "the platform never explains a mismatch away")
+
+
+def board(db: Session, now: datetime | None = None) -> dict:
+    """The whole board. Every dimension is FAULT-not-raise."""
+    now = now or utcnow()
+    w = soak_window(db, now)
+    dims = []
+    for fn in (dim_agreement, dim_identity, dim_rejects, dim_duplicates, dim_stops, dim_freshness):
+        try:
+            dims.append(fn(db, w))
+        except Exception as exc:                 # noqa: BLE001 — a row, never a blank
+            dims.append(_dim(fn.__name__.replace("dim_", ""), fn.__name__, "",
+                             "", "FAULT", 0, [], f"{type(exc).__name__}: {str(exc)[:160]}"))
+    dims.append(dim_unexplained(dims))
+    counts = Counter(d["state"] for d in dims)
+    snapshots = (db.query(AuditLog).filter(AuditLog.action == "soak_snapshot")
+                 .order_by(AuditLog.id.desc()).limit(50).all())
+    return {"rule": RULE, "window": w, "dims": dims, "counts": dict(counts),
+            "summary": (f"{counts.get(CLEAN, 0)} CLEAN · {counts.get(FINDING, 0)} FINDING · "
+                        f"{counts.get(CANNOT_SEPARATE, 0)} CANNOT SEPARATE · "
+                        f"{counts.get(UNKNOWN, 0)} UNKNOWN · {counts.get('FAULT', 0)} FAULT"),
+            "snapshots": [{"at": _aware(s.created_at), "actor": s.actor} for s in snapshots],
+            "law": ("the 7 days are evidence, not an approval — this page computes no "
+                    "verdict about real money and has no button that could; the final "
+                    "review is a human reading the findings")}
+
+
+def record_snapshot(db: Session, actor: str, now: datetime | None = None) -> dict:
+    """Append the whole board to audit_log so the evidence outlives the
+    page. One row per call, never edited."""
+    b = board(db, now)
+    payload = {"rule": b["rule"], "window": {k: (v.isoformat() if isinstance(v, datetime) else v)
+                                             for k, v in b["window"].items()},
+               "summary": b["summary"],
+               "dims": [{"key": d["key"], "state": d["state"], "n": d["n"],
+                         "detail": d["detail"],
+                         "findings": [{k: v for k, v in f.items()} for f in d["findings"]]}
+                        for d in b["dims"]]}
+    db.add(AuditLog(actor=actor[:64], action="soak_snapshot",
+                    detail=json.dumps(payload, default=str)[:60000]))
+    db.commit()
+    return b
+
+
+def as_text(b: dict) -> str:
+    """The board as terminal text — the same facts, for the paste."""
+    w = b["window"]
+    lines = [f"7-DAY SHADOW SOAK · {b['rule']} · {w['state']} · {w['note']}",
+             f"summary: {b['summary']}", ""]
+    for d in b["dims"]:
+        lines.append(f"[{d['state']}] {d['title']} — {d['detail']}")
+        for f in d["findings"][:20]:
+            tag = "explained" if f.get("explained") else ("?" if f.get("explained") is None else "OPEN")
+            lines.append(f"    - {f.get('kind')} {f.get('ref')}: {f.get('detail')} [{tag}]")
+        if d.get("note"):
+            lines.append(f"    note: {d['note']}")
+    lines += ["", b["law"]]
+    return "\n".join(lines)
