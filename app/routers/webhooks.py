@@ -281,6 +281,12 @@ async def brain_signal(
 
     db.add(WebhookLog(source="brain", endpoint="/webhooks/brain/signal", payload=payload))
     db.flush()
+    # v5.34 — if this mirror row names the executor's ticket, it is a
+    # mapping too (same append-only contract as /brain/decision).
+    if payload.get("ticket") and payload.get("executor_account"):
+        from app.services.attribution import ingest_decision
+
+        ingest_decision(db, {**payload, "signal_id": sig.signal_id})
 
     if symbol_missing and "symbol" in payload:
         # Visible, not silent — same rule as an unknown status. Whether
@@ -398,6 +404,12 @@ async def brain_decision(request: Request, db: Session = Depends(get_db),
             score = float(score) if score is not None else None
         except (TypeError, ValueError):
             score = None
+        # v5.34 — the brain's mirror carries ticket + executor_account from
+        # the executor's reply (None until dispatched). The mapping is the
+        # join for v18 broker rows; nothing here reads symbol or direction.
+        from app.services.attribution import ingest_decision
+
+        ingest_decision(db, item)
         db.add(DecisionEvent(
             system=normalize_system(str(item.get("system", "v7"))),
             symbol=symbol,
@@ -440,8 +452,15 @@ async def brain_artifact(request: Request, db: Session = Depends(get_db),
         system=str(payload.get("system", ""))[:16],
         payload=payload, generated_at=generated_at,
     ))
+    attributed = 0
+    if kind == "v7_heartbeat":
+        # v5.34 — every open slot's (comment, signal_id) is a mapping; the
+        # reporter's rows with that comment join to the decision.
+        from app.services.attribution import ingest_v7_heartbeat
+
+        attributed = ingest_v7_heartbeat(db, payload)
     db.commit()
-    return {"ok": True, "kind": kind}
+    return {"ok": True, "kind": kind, "attributed": attributed}
 
 
 @router.post("/brain/bridge-config")

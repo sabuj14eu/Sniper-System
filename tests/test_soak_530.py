@@ -314,7 +314,7 @@ def test_absent_attribution_is_one_structural_fact_not_n_findings(client, user_c
         d = dim_agreement(db, w)
         assert d["state"] == NOT_MEASURED
         assert len(d["findings"]) == 1 and d["findings"][0]["kind"] == "attribution_absent"
-        assert "signal_id" in d["findings"][0]["detail"] and "bot side" in d["findings"][0]["detail"]
+        assert "attribution-v1" in d["findings"][0]["detail"] and "reporter 1.8.0" in d["findings"][0]["detail"]
         # identity and stops carry the same fact; other tests' rows (a
         # flapping reporter, an open stop-through) may add REAL findings
         # beside it, so the state is NOT MEASURED or FINDING, never CLEAN.

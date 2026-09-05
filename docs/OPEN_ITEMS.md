@@ -45,20 +45,38 @@ questions — CANNOT BE MEASURED on this platform yet. The board says
 NOT MEASURED (v5.33), never guesses an attribution from symbol and
 direction (the v5.19 forbidden list).
 
-**The ask, bot side:** the trade heartbeat carries `signal_id` for
-every ticket the executor opened (the executor has it at order time;
-the reporter can read it from the position comment if the executor
-writes it there). Append-only field, already accepted by the platform
-(`TradeReport.signal_id`, attribution SET never CLEARED since v4.99).
-**Finding if:** after that lands, dimension 1 still reads NOT MEASURED
-— then it is a platform bug. **Not the same thing:** the magic
-20260530 identifies the SYSTEM, not the signal; it can route a row to
-v18 but cannot join it to a decision.
+**Bot side answered the same day (v7 66bc480, brain b86c0ba):** the
+v18 executor never posted to the trade heartbeat, so the ask was
+reframed as a MAPPING, append-only — v7 slots carry `signal_id` +
+`comment` (the BS_<md5-8> on the MT5 position); the brain's decision
+mirror carries `ticket` + `executor_account`. **Platform half shipped
+as v5.34 (attribution-v1)**: reporter 1.8.0 forwards the comment,
+`signal_attributions` stores the mapping, the join closes whichever
+side arrives second, never by symbol or direction.
 
-**Seen on the same record, handed over:** no approved decision mirrored
-since 2026-09-01 15:00 UTC; INC-0004 signal volume collapse HIGH OPEN.
-A TradingView alert question (the ceremony?) or a mirror question —
-theirs, named here so the soak's day-1 silence is not read as CLEAN.
+**Still owed, three deploys, then the finding line:** reporter 1.8.0
+on the Windows box; v7 66bc480 (`patch_v7_bot_attribution.py`); brain
+b86c0ba (`git pull --ff-only` + restart). **Finding if:** all three are
+live, comments arrive (`/soak` dimension 1 says "reporter 1.8.0 live"),
+and dimension 1 still reads NOT MEASURED — then it is a platform bug.
+**Not the same thing:** the magic 20260530 identifies the SYSTEM, not
+the signal.
+
+**INC-0004, what the brain journal shows (Shyam's paste, 2026-09-05):**
+from 29 Aug 16:30 UTC the council's weekly AI budget was exhausted
+($10.33 / $10.00) — every v18 signal after that was REJECTED fail-closed,
+except the two-per-day fail-soft approvals on A grades (30 Aug 09:00
+and 15:30, 1 Sep 09:00 — those are the `TRADED WITHOUT COUNCIL` rows
+the platform shows, and the "approved with no broker row" items in
+the first soak record). From 31 Aug the Researcher and Scout agents
+also failed to parse their model replies ("Expecting value: line 1
+column 1"), i.e. the AI endpoint returned something that was not JSON.
+So the approvals did not stop because signals stopped: the council
+could not run. **Not yet in the paste:** the per-day signal/approved/
+dispatched counts and the nginx Pine-arrival counts — without those
+the Pine side is UNKNOWN, not cleared. Whether to raise the brain's
+weekly budget is Shyam's decision (bot-side setting); the platform's
+own $10 narrative budget is a separate cap and is not involved.
 
 ### BOX-WINDOW WATCH-ITEMS (v5.25–v5.25.4, branch `claude/gold-ny-breakout-correctness-ek8562`, merged 2026-09-05)
 

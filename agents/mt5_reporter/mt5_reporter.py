@@ -74,7 +74,7 @@ POST_RETRIES = int(os.environ.get("BB_POST_RETRIES", "3"))
 # Backoff 2s/4s/8s spans a container restart.
 RETRY_STATUSES = (429, 500, 502, 503, 504)
 CANDLE_SYMBOLS = [s.strip() for s in os.environ.get("BB_CANDLE_SYMBOLS", "").split(",") if s.strip()]
-REPORTER_VERSION = "1.7.0"
+REPORTER_VERSION = "1.8.0"
 SCRIPT_PATH = os.path.abspath(__file__)
 # ---------------------------------------------------------------------------
 
@@ -481,6 +481,11 @@ def report_open_positions(login: str) -> None:
             "profit": pos.profit,
             "swap": pos.swap,
             "session": trading_session(datetime.fromtimestamp(server_epoch_to_utc(pos.time), tz=timezone.utc)),
+            # 1.8.0 — the position comment, verbatim. v7 stamps BS_<md5-8>
+            # on its orders and lists the same string beside signal_id in
+            # its heartbeat, so the platform can join this row to the
+            # decision without this agent knowing anything about signals.
+            "comment": getattr(pos, "comment", "") or "",
         })
     for order in mt5.orders_get() or []:
         post("/api/v1/heartbeat/trade", {
@@ -508,7 +513,10 @@ def report_closed_trades(login: str) -> None:
         p = positions.setdefault(d.position_id, {
             "symbol": d.symbol, "in": None, "out": None,
             "profit": 0.0, "commission": 0.0, "swap": 0.0, "volume": 0.0,
+            "comment": "",
         })
+        if d.entry == mt5.DEAL_ENTRY_IN and not p["comment"]:
+            p["comment"] = getattr(d, "comment", "") or ""
         p["profit"] += d.profit
         p["commission"] += d.commission
         p["swap"] += d.swap
@@ -535,6 +543,7 @@ def report_closed_trades(login: str) -> None:
             "commission": round(p["commission"], 2),
             "swap": round(p["swap"], 2),
             "session": trading_session(opened),
+            "comment": p["comment"],
         })
 
 

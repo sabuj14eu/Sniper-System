@@ -154,12 +154,14 @@ def _executions(db, w):
                     SignalEvent.created_at <= w["until"]).all())
 
 
-ATTRIBUTION_OWE = ("no broker row in the window carries a signal_id: the MT5 reporter "
-                   "posts positions without one and the executor's report is not "
-                   "reaching /api/v1/heartbeat/trade with signal_id. Until the trade "
-                   "heartbeat carries signal_id (bot side — the executor knows it; the "
-                   "reporter can read the position comment), agreement, envelope and "
-                   "stop comparisons CANNOT BE MEASURED here — said, not hidden")
+ATTRIBUTION_OWE = ("no broker row in the window is attributed to a decision. The join "
+                   "is attribution-v1 (v5.34): v7 rows by the MT5 position comment ↔ "
+                   "v7_heartbeat.open_slots.<slot>.comment/signal_id, v18 rows by "
+                   "(executor_account, ticket) from the brain's decision mirror. It needs "
+                   "reporter 1.8.0 on the Windows box (sends the comment), v7 66bc480 and "
+                   "brain b86c0ba deployed (send the mapping). Until those three are live, "
+                   "agreement, envelope and stop comparisons CANNOT BE MEASURED here — "
+                   "said, not hidden")
 
 
 def attribution(db: Session, w: dict) -> dict:
@@ -168,7 +170,9 @@ def attribution(db: Session, w: dict) -> dict:
     absence, not seven separate findings."""
     trades = _trades(db, w)
     attributed = [t for t in trades if t.signal_id]
+    with_comment = sum(1 for t in trades if getattr(t, "comment", ""))
     return {"trades": len(trades), "attributed": len(attributed),
+            "with_comment": with_comment,
             "absent": bool(trades) and not attributed}
 
 
@@ -188,7 +192,9 @@ def dim_agreement(db: Session, w: dict) -> dict:
                     [{"kind": "attribution_absent", "ref": f"{attr['trades']} broker rows",
                       "detail": ATTRIBUTION_OWE, "explained": False}],
                     f"{len(sigs)} approved/executed decisions in window · {attr['trades']} broker "
-                    f"rows, 0 carrying a signal_id — the join this dimension needs does not exist yet",
+                    f"rows, 0 attributed · {attr['with_comment']} carry a position comment "
+                    f"(reporter 1.8.0 {'live' if attr['with_comment'] else 'not yet seen'}) — "
+                    f"the join this dimension needs does not exist yet",
                     "a bot-side owe, recorded in OPEN_ITEMS; the platform cannot attribute a "
                     "broker row to a decision by guessing symbol and direction")
     by_sig = {}

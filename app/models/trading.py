@@ -408,6 +408,12 @@ class Trade(Base):
     notes: Mapped[str] = mapped_column(Text, default="")
     emotion: Mapped[str] = mapped_column(String(32), default="")
     screenshot_url: Mapped[str] = mapped_column(String(500), default="")
+    # v5.34 (attribution-v1) — the broker position COMMENT, verbatim, as
+    # the reporter read it off MT5 ("BS_<md5-8>" on v7 positions). It is
+    # the key that joins a reporter row to v7's own slot → signal_id.
+    # SET when a report carries one, never cleared. MIGRATION:
+    # ALTER TABLE trades ADD COLUMN comment VARCHAR(64) DEFAULT '';
+    comment: Mapped[str] = mapped_column(String(64), default="")
 
     account = relationship("MT5Account", back_populates="trades")
 
@@ -558,6 +564,33 @@ class SpreadSample(Base):
     tier: Mapped[str] = mapped_column(String(16), default="NOT_APPLICABLE")
     session: Mapped[str] = mapped_column(String(12), default="")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class SignalAttribution(Base):
+    """v5.34 (attribution-v1, BOT-ATTRIB-1) — the MAPPING the bot side ships,
+    append-only, so a reporter row can be joined to the decision that
+    caused it without anyone guessing from symbol and direction.
+
+    Two sources, two keys:
+      v7_comment  — v7's heartbeat lists every open slot with `signal_id`
+                    and `comment` (the BS_<md5-8> string on the MT5
+                    position). key = comment.
+      v18_ticket  — the brain's decision mirror carries `ticket` and
+                    `executor_account` from the executor's reply. key =
+                    "<executor_account>:<ticket>".
+    UNIQUE on (source, key): a key that arrives with a DIFFERENT signal_id
+    later is a conflict, recorded as an event, never an overwrite.
+    """
+
+    __tablename__ = "signal_attributions"
+    __table_args__ = (Index("uq_signal_attribution", "source", "key", unique=True),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    source: Mapped[str] = mapped_column(String(16), index=True)
+    key: Mapped[str] = mapped_column(String(96), index=True)
+    signal_id: Mapped[str] = mapped_column(String(64), index=True)
+    account_login: Mapped[str] = mapped_column(String(32), default="")
+    seen_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, index=True)
 
 
 class VPSIdentityJournal(Base):

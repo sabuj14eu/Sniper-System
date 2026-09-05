@@ -99,7 +99,8 @@ def test_vps_heartbeat_carries_identity(reporter, monkeypatch):
     monkeypatch.setattr(reporter, "post", lambda path, payload: sent.update({path: payload}) or (True, 1.0, {}))
     reporter.report_vps(12.3)
     p = sent["/api/v1/heartbeat/vps"]
-    assert p["service_version"] == p["ea_version"] == "reporter-1.7.0"
+    assert p["service_version"] == p["ea_version"] == f"reporter-{reporter.REPORTER_VERSION}"
+    assert reporter.REPORTER_VERSION == "1.8.0"          # v5.34: the comment rides on trades
     assert "git_commit" in p and p["git_commit"] == reporter.deployed_commit()
     assert len(p["file_sha256"]) == 64
     assert p["mt5_running"] is True and p["internet_ok"] is True

@@ -1,5 +1,60 @@
 # Changelog
 
+## 5.34 — attribution-v1: a broker row is joined to its decision by the mapping, never by a guess
+
+BOT-ATTRIB-1, platform half. The bot side measured first and shipped
+the MAPPING, append-only, on both arms (v7 66bc480: every open slot in
+`v7_heartbeat` carries `signal_id` and `comment`, the `BS_<md5-8>`
+string on the MT5 position; brain b86c0ba: the decision mirror carries
+`ticket` and `executor_account` from the executor's reply, None until
+dispatched). The v18 executor has never posted to
+`/api/v1/heartbeat/trade` and was never going to, so "the executor's
+report is not reaching it" in v5.33 was the wrong sentence; this is the
+right join.
+
+**Three pieces, nothing renamed.**
+- **Reporter 1.8.0** sends the position `comment`, verbatim, on open
+  positions and on closed deals (from the entry deal). The agent knows
+  nothing about signals; it forwards a string it already sees.
+  `TradeReport.comment` is an optional append-only field; `trades.comment`
+  stores it, SET never cleared.
+- **`signal_attributions`**, append-only, UNIQUE on `(source, key)`:
+  `v7_comment` keyed by the comment, `v18_ticket` keyed by
+  `"<executor_account>:<ticket>"`. A known key arriving with a
+  DIFFERENT signal_id is a conflict event on the signal's timeline,
+  never an overwrite.
+- **The join closes whichever side arrives second.** `resolve_trade`
+  runs at every trade heartbeat (v18 by account:ticket, then v7 by
+  comment); `resolve_pending` runs at every heartbeat slot and every
+  mirrored decision that names a ticket. Every attribution writes an
+  `attributed` event naming its source. A row whose key matches nothing
+  stays unattributed, and the soak says so — an `ast` test pins that
+  the module never reads `symbol` or `direction`.
+
+The soak's NOT MEASURED note now names the three deploys the join
+needs (reporter 1.8.0 on the Windows box, v7 66bc480, brain b86c0ba)
+and says whether comments have started arriving.
+
+**Expected drift, not an alarm:** `git_production_match` reads AMBER
+against the shipped reporter digest until the Windows box runs 1.8.0
+(the v4.29 rule).
+
+### MIGRATION (one ALTER, then a new table via create_all)
+
+The guard will read DOWN until the column exists, so the ALTER runs
+BEFORE the restart:
+```
+cd /srv/brotherbot && docker compose exec -T db psql -U brotherbot -d brotherbot -c "ALTER TABLE trades ADD COLUMN IF NOT EXISTS comment VARCHAR(64) DEFAULT '';"
+```
+Correct output: `ALTER TABLE`. `signal_attributions` is created by
+`create_all` at the restart; the log then reads `SCHEMA MATCH`.
+
+830 tests.
+
+Reporter on the Windows box: redeploy `agents/mt5_reporter/mt5_reporter.py`
+(1.8.0) per its README; the identity journal will record the change
+as CHANGED once, then STABLE.
+
 ## 5.33 — the first live record: one absence is not seven findings
 
 Shyam ran `scripts.soak_report --record` on v5.32 within minutes of
