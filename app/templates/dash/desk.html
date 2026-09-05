@@ -4,6 +4,7 @@
    legend page (/desk/legend) renders the SAME markup this page does. #}
 {% from "dash/_desk_macros.html" import distance_chip, why_block, lane_wait, feed_box, trend_tf, outlook_chip, spread_chip, leg_verdict, fail_soft_band, brief_age_band, drift_blocked, ny_state_chip, origin_chip, mgmt_action, news_dim, spread_history_line %}
 {% block content %}
+{% from "dash/_fact_pack.html" import fact_pack, ny_timeline %}
 {# 🎛️ TRADE DESK (v3.19) — ask ANY asset for its levels on demand. The
    production plan is the only validated one; the Bot lanes are PAPER
    research on both horizons. Nothing here executes. #}
@@ -50,6 +51,7 @@
    visibility must not depend on data it does not need — a lane that
    disappears with the candle table is the v4.33 mistake wearing a
    different hat. Peer in appearance, independent in existence. ══ #}
+{{ fact_pack(facts, symbol) }}
 {% set ny = mgmt.ny %}
 {% set pos = mgmt.positions[0] if mgmt.positions else None %}
 <div class="grid xl:grid-cols-4 md:grid-cols-2 gap-4 mb-4">
@@ -105,8 +107,16 @@
 
       {% if ny.range_high is not none %}
       <div class="text-[11px] text-slate-500 mt-1">Pre-NY range
-        <span class="font-mono text-slate-300">{{ ny.range_low | px(symbol) }}–{{ ny.range_high | px(symbol) }}</span></div>
+        <span class="font-mono text-slate-300">{{ ny.range_low | px(symbol) }}–{{ ny.range_high | px(symbol) }}</span>
+        {% if ny.get('session_window') %}<span class="text-[10px] text-slate-600">({{ ny.session_window.pre_range_def }} · {{ ny.session_window.boundary }} · {{ ny.session_window.rule }})</span>{% endif %}</div>
       {% endif %}
+      {# v5.25 — the fact pack the state was decided from, verbatim #}
+      {% if ny.get('facts') %}
+      <div class="text-[10px] font-mono text-slate-600 mt-1">facts: bar {{ ny.facts.bar_open_ts.strftime('%H:%M') }}–{{ ny.facts.bar_close_ts.strftime('%H:%M') }} UTC · close {{ ny.facts.close | px(symbol) }}
+        · edge {{ ny.facts.broken_edge | px(symbol) if ny.facts.broken_edge is not none else '—' }} · dist {{ ny.facts.distance_atr if ny.facts.distance_atr is not none else '—' }} ATR
+        · ATR({{ ny.facts.atr_tf }}) {{ ny.facts.atr if ny.facts.atr is not none else 'UNKNOWN' }} · ATR vintage {{ ny.facts.atr_vintage_ts.strftime('%H:%M') if ny.facts.atr_vintage_ts else '?' }} UTC bar ({{ ny.facts.atr_bars }} bars) · retest ≤ {{ ny.facts.retest_atr }} ATR · phase {{ ny.phase }}</div>
+      {% endif %}
+      {{ ny_timeline(ny, symbol) }}
     </div>
 
     {# The management half. An action NEVER renders without its why and
@@ -239,8 +249,16 @@
     <b class="{{ 'text-emerald-400' if ev_summary.state == 'MEASURED' else 'text-amber-400' }}">{{ ev_summary.state }}</b>
     <span class="text-slate-500">· n={{ ev_summary.n }}</span>
     {% if ev_summary.expectancy_r is not none %}
+    {% set evv = ev_summary.get('verdict', {}) %}
     <span class="text-slate-500">· expectancy</span>
-    <span class="font-mono {{ 'text-emerald-400' if ev_summary.expectancy_r > 0 else 'text-rose-400' }}">{{ '%+.3f'|format(ev_summary.expectancy_r) }}R</span>
+    <span class="font-mono {{ 'text-emerald-400' if evv.get('tone') == 'good' else 'text-rose-400' if evv.get('tone') == 'bad' else 'text-slate-400' }}">{{ evv.get('icon', '') }} {{ '%+.3f'|format(ev_summary.expectancy_r) }}R · {{ evv.get('verdict', 'UNKNOWN') }}</span>
+    {% if ev_summary.get('population') %}<span class="text-[10px] text-slate-600">· population: {{ ev_summary.population.name }} · {{ ev_summary.population.dimensions | join(', ') }} · {{ ev_summary.population.period }} · n={{ ev_summary.population.n }}</span>{% endif %}
+    {% endif %}
+    {% set aev = (facts or {}).get('evidence', {}).get('verdicts', {}).get('overall') if facts and not facts.get('fault') else none %}
+    {% if aev %}
+    <div class="text-xs mt-1"><span class="text-slate-500">THIS ASSET ({{ symbol }})</span>
+      <span class="font-mono {{ 'text-emerald-400' if aev.tone == 'good' else 'text-rose-400' if aev.tone == 'bad' else 'text-slate-400' }}">{{ aev.icon }} {{ '%+.3f'|format(aev.expectancy_r) if aev.expectancy_r is not none else '?' }}R · {{ aev.verdict }} · n={{ aev.n }}</span>
+      <span class="text-[10px] text-slate-600">· population: {{ symbol }} lane observations, asset-wide, all stored resolved rows — a different population from the pooled line above, and the one this desk is looking at</span></div>
     {% endif %}
     <div class="text-[10px] text-slate-600 mt-0.5">{{ ev_summary.note }}</div>
   </div>
@@ -598,7 +616,7 @@
   {% else %}
   <div class="text-sm text-amber-400 font-semibold">WAIT</div>
   <div class="text-xs text-slate-500 mt-1">
-    {% if c and c.get('reasons') %}blocked by: {{ c.reasons | join(' · ') }}
+    {% if c and c.get('reasons') %}blocked by: {{ c.reasons | join(' · ') }}{% if 'DATA_STALE' in c.reasons and c.get('structure') %} <span class="text-slate-600">(structure {{ c.structure }} was measured on STALE bars — the fact pack withholds it)</span>{% endif %}
     {% elif c and c.get('reason') %}{{ c.reason }}
     {% elif c and c.get('status') %}{{ c.status }}
     {% else %}no levels{% endif %}</div>
@@ -649,7 +667,8 @@
        v5.17: and WHICH price the middle number is. It read 2392.64 while the
        desk header read 2382.97, with nothing on screen saying the lane
        divides by its OWN closed bar on its OWN timeframe. #}
-    <div class="text-[10px] text-slate-600 font-mono">|{{ c.entry | px(v.symbol) }} − {{ c.last_close | px(v.symbol) }}| ÷ ATR({{ c.tf }}) {{ c.atr | round(2) }} = {{ c.distance.atr_away }}</div>
+    <div class="text-[10px] text-slate-600 font-mono">|{{ c.entry | px(v.symbol) }} − {{ c.last_close | px(v.symbol) }}| ÷ ATR({{ c.tf }}) {{ c.atr | round(2) }} = {{ c.distance.atr_away }}
+      · ATR vintage {{ c.atr_vintage or 'UNKNOWN' }}</div>
     {% if c.get('ref_note') %}
     <div class="text-[10px] text-slate-600">↳ reference price {{ c.last_close | px(v.symbol) }} = {{ c.ref_note }}</div>
     {% endif %}
@@ -813,7 +832,7 @@
         <td class="text-slate-500">{{ l.source }}</td>
         <td class="font-mono text-slate-400">{{ l.distance_from_price if l.distance_from_price is not none else '—' }}</td>
         <td class="font-mono text-slate-300">{{ l.distance_in_atr if l.distance_in_atr is not none else 'UNKNOWN' }}
-          <span class="text-[10px] text-slate-600">ATR({{ l.atr_timeframe }})</span></td></tr>
+          <span class="text-[10px] text-slate-600">ATR({{ l.atr_timeframe }}){% if l.get('atr_value') is not none %} {{ l.atr_value }} · vintage {{ l.get('atr_vintage', 'UNKNOWN') }}{% else %} · vintage not recorded (brief predates v5.25){% endif %}</span></td></tr>
       {% endfor %}
     </table>
   </div>

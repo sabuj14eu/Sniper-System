@@ -116,6 +116,12 @@ def build_decision_snapshot(db: Session, symbol: str, user_id: int | None = None
                       "news": news_status(db).as_dict(),
                       "plan": plan_status(sig_age_h).as_dict()},
         "market": {"last_close": snap.get("last_close"), "atr": levels.get("atr"),
+                   # v5.25 — ATR vintage (append-only): the closed 15m bar
+                   # the ATR/structure above were measured through.
+                   # ISO text, not a datetime: this dict is journaled into a
+                   # JSON column (DecisionRecord.context) verbatim.
+                   "last_bar_ts": (snap["last_bar_ts"].isoformat()
+                                   if snap.get("last_bar_ts") else None),
                    "vwap_dist_atr": snap.get("vwap_dist_atr"),
                    "structure": snap.get("structure"),
                    "volume_ratio": snap.get("volume_ratio"),

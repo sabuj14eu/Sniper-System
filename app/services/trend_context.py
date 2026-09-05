@@ -110,7 +110,11 @@ def ema200_context(db: Session, symbol: str, tf: str) -> dict:
             #               the label is deliberately not published
             # Shyam read "flat · UNKNOWN STALE" beside a printed EMA200
             # of 65.136 and could not tell which. Two facts, two fields.
-            "label_state": "NO_DATA", "label_reason": "", "age_s": None}
+            "label_state": "NO_DATA", "label_reason": "", "age_s": None,
+            # v5.25 — the closed bar this reading was measured through,
+            # so a structure read and an EMA read can prove they came
+            # from the same closed-bar snapshot.
+            "bar_ts": None}
     if tf not in _TF_MINUTES:
         return {**base, "label_reason": f"no context timeframe named {tf!r}",
                 "reason": f"no context timeframe named {tf!r}"}
@@ -128,6 +132,7 @@ def ema200_context(db: Session, symbol: str, tf: str) -> dict:
                 "reason": f"insufficient history ({n}/{EMA_PERIOD} bars)"}
 
     closes = [float(r.close) for r in rows]
+    base["bar_ts"] = aware(rows[-1].ts)
     series = _ema_series(closes, EMA_PERIOD)
     ema_now, price = series[-1], closes[-1]
     dist_pct = round((price - ema_now) / ema_now * 100.0, 2)

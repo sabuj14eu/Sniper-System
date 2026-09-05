@@ -262,16 +262,21 @@ def test_brief_age_is_computed_server_side_against_the_candle_law(client):
 # typed; only a render proves the branch executes. Both new blocks below
 # are conditional, so both get rendered on purpose.
 
-def test_the_feed_diagnosis_box_actually_renders(client, user_client):
+def test_the_feed_diagnosis_box_actually_renders(client, user_client, monkeypatch):
     """A conditional block no test enters is an untested block.
 
-    v5.25: the symbol is a 24/7 one. With a 24/5 name this test assumed
-    a weekday — on a Saturday the diagnosis is honestly MARKET_CLOSED,
-    which renders a different (quieter) line, and the assertion below
-    failed on the calendar, not on the code. The assumption was the
-    test's mistake; the block it protects is unchanged."""
-    _post_15m(client, "ETHZRENDER", bars=40, last_close_min_ago=600)
-    r = user_client.get("/desk?symbol=ETHZRENDER")
+    v5.25.4: this test is about the SYMBOL_ONLY/FEED_WIDE box, but on a
+    weekend the diagnosis is honestly MARKET_CLOSED (a different, plainer
+    line) and the box is not entered — it failed at Fri 22:37 UTC after
+    passing all day. The market clock is pinned open here so the test
+    asserts the branch it names, whatever day it runs on."""
+    from app.services import feed_diag
+
+    monkeypatch.setattr(feed_diag, "market_status",
+                        lambda symbol, now=None: {"open": True, "kind": "24/5",
+                                                  "why": "pinned open for this test"})
+    _post_15m(client, "ZRENDER", bars=40, last_close_min_ago=600)
+    r = user_client.get("/desk?symbol=ZRENDER")
     assert r.status_code == 200, r.text[:400]
     assert "🔌 FEED" in r.text
     assert "feed-diag-v1" in r.text

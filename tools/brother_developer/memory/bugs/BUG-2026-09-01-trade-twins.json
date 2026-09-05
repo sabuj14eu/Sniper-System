@@ -1,0 +1,8 @@
+{"id": "BUG-2026-09-01-trade-twins", "date": "2026-09-01", "repo": "Sniper-System",
+ "commit": "7fa7330", "risk": "P0", "status": "resolved",
+ "problem": "one broker ticket stored as two open rows (155/156); the desk managed a ghost for two days",
+ "root_cause": "five reporter processes racing a read-then-insert heartbeat with no uniqueness on (user, account, ticket)",
+ "solution": "partial unique index uq_trade_ticket; heartbeat adopts the winner's row on collision; twins removed into audit_log",
+ "tests": ["tests/test_trade_twins_523.py"],
+ "files": ["app/routers/api_v1.py", "app/models/trading.py", "scripts/dedupe_trade_twins.py"],
+ "do_not_reintroduce": "any read-then-insert on a broker identity without a unique constraint"}

@@ -103,7 +103,7 @@
   <span class="text-slate-500">no EMA200 — {{ t.get('reason') }}</span>
   {% else %}
   EMA200 <span class="text-slate-300">{{ t.get('ema200') | px(symbol) }}</span>
-  · price <span class="text-slate-300">{{ '%+.2f' % (t.get('dist_pct') or 0) }}%</span>
+  · price <span class="text-slate-300">{{ '%+.2f' % (t.get('dist_pct') or 0) }}%</span>{% if t.get('bar_ts') %} <span class="text-slate-600" title="the closed bar this row's EMA200, price and slope were measured through — its own timeframe's bar, which can trail the 15m header">(bar {{ t.bar_ts.strftime('%H:%M') }} UTC · price {{ t.get('price') | px(symbol) }})</span>{% endif %}
   · slope {{ t.get('slope') }}
   · trend
   {% if t.get('label_state') == 'TREND' %}<span class="text-slate-300">{{ t.get('label') }}</span>

@@ -1,6 +1,6 @@
-# HANDOFF — the platform session (written 2026-09-02, v5.17; updated 2026-09-05, v5.31)
+# HANDOFF — the platform session (written 2026-09-02, v5.17; updated 2026-09-05, v5.32)
 
-This is for the NEXT Claude window. State below is as of v5.31. Read
+This is for the NEXT Claude window. State below is as of v5.32 (the merge of two windows — see CHANGELOG 5.32). Read
 CLAUDE.md first (the laws), then this file (the state and the habits),
 then `docs/OPEN_ITEMS.md` (the debts). Do not start work until you have
 read all three. **As of 2026-09-05 DEVELOPMENT IS STOPPED by Shyam's
@@ -72,8 +72,8 @@ traceback, the version chip on any page reads the new VERSION.
 
 ## 3. THE STATE ON HANDOFF
 
-- **v5.31 ready (branch `claude/platform-ui-handoff-work-4qgem9`);
-  v5.24 live.** 772 tests. Seven releases on 2026-09-05, one organ each,
+- **v5.32 ready (branch `claude/platform-ui-handoff-work-4qgem9`);
+  v5.25.4 live on the box.** 822 tests. Seven releases on 2026-09-05, one organ each,
   closing every Section-5 debt: v5.25 legend audit (`/desk/legend`),
   v5.26 startup schema guard (`/readyz` says DOWN with the ALTER),
   v5.27 PLAT-HOLDOUT-1 (holdout spent once per experiment), v5.28 B9
@@ -94,13 +94,25 @@ traceback, the version chip on any page reads the new VERSION.
   ```
   Correct output: `SCHEMA MATCH — N tables, M columns match the models`
   in the log, `Application startup complete`, the version chip reads
-  5.31. Then the holdout backfill (CHANGELOG 5.27) and Start on `/soak`.
+  5.32. Then the holdout backfill (CHANGELOG 5.27) and Start on `/soak`.
 - **THE SOAK.** Seven days of shadow/demo evidence on `/soak` (live), one
   `scripts.soak_report --record` a day → `/admin/soak-history` (records). The next window's job is to
   READ it with Shyam, not to build. Nothing about trading, execution or
   risk logic changed in v5.25–v5.30 and nothing may during the soak.
 - **v5.24 and before:** v5.23 migration applied 2026-09-03 10:35 UTC
   (8 twins removed, index present, ghost cleared).
+- **The box window's v5.25–v5.25.4 (branch
+  `claude/gold-ny-breakout-correctness-ek8562`), merged into this state as v5.32.** The correctness/hardening pass on the v5.24 GOLD desk:
+  ny-v2 (`services/session_state`, a pure state machine over an
+  immutable per-bar fact pack — RETEST can no longer survive a bar
+  that is 3 ATR from the edge), the canonical session window
+  (`services/session_window`), one structure vocabulary
+  (`services/structure`), the evidence verdict (`services/verdict`),
+  one event window (`services/event_window`), the Market Fact Pack
+  (`services/market_facts`) rendered on Desk / Chart / Live Brain, and
+  the invariant checker (`services/invariants`) that RAISES under
+  pytest and prints ⛔ INVARIANTS FAILED in production. No migration,
+  no threshold moved. Read CHANGELOG 5.25 in full.
 - **v5.00–v5.17 in one breath:** the observability milestone
   (`/admin/engineering`, seven deterministic watchers, incident
   lifecycle), `/brain-view`, NVDA onboarded, the Trade Desk split into
@@ -225,6 +237,22 @@ daily break, whether a limit filled), it says CANNOT SEPARATE or
 values; `label_state`, `condition`, `side`, `news_dims`, `bar_clock`
 were added beside them.
 
+**A state may only persist if its predicate still holds on the newest
+closed bar.** ny-v1 set RETEST when a bar earned it and no later bar
+could clear it; the explanation was rebuilt from the stale word. The
+shape to hunt: a walk that assigns `state = X` in one branch and has
+no branch for the bar that contradicts X. The fix is never a clearing
+branch — it is a pure function of (facts, explicit memory) evaluated
+on every bar, with the explanation generated from the same facts.
+Every state on this platform now carries its fact pack; a state without
+one is the next v5.24.
+
+**Rendered == computed, by construction.** Decide on the same rounded
+figure the page prints (the retest is judged on the 2-dp distance), and
+let the invariant checker prove the sentence carries the number. A
+template that recomputes a colour from a different field than the word
+beside it is the 0.000R-reads-POSITIVE fault.
+
 **Measure "cheap" on the box before believing it.** v5.12's "one cheap
 read model" was 2,180 ms on the box — the same aggregation as the Lab.
 Cache once for everyone, not once per symbol (`feed_diag._coverage`).
@@ -276,7 +304,8 @@ account registry. Including things that merely look like tokens.
 > vmi3221804. DEVELOPMENT IS STOPPED: a 7-day shadow soak is running
 > and your job is to read `/soak` with me, not to build. Before doing
 > anything, read `CLAUDE.md`, then `docs/HANDOFF_PLATFORM_SESSION.md`,
-> then `docs/OPEN_ITEMS.md`, then CHANGELOG entries 5.25–5.31. You own
+> then `docs/OPEN_ITEMS.md`, then CHANGELOG entries 5.25–5.32 (two windows both numbered
+> from 5.25; 5.32 explains). You own
 > the platform/UI side only; the bot and brain side belongs to another
 > session — never touch or propose changes to `/home/shyam/brain-v2` or
 > `/home/shyam/brother_sniper_v7`. Never `git checkout` another branch

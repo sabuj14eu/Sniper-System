@@ -167,8 +167,11 @@ LANE_REASONS = {
                   "produce no levels at all (Freshness Law)",
     "NO_ATR": "no ATR could be computed — distance and stops would be "
               "unscaled, so nothing is planned",
-    "STRUCTURE_MIXED": "the structure is neither HH/HL nor LH/LL — no "
-                       "pullback direction is disclosed",
+    "STRUCTURE_MIXED": "a MEASURED mixed read — swings compared and neither "
+                       "HH/HL nor LH/LL; no pullback direction is disclosed",
+    "STRUCTURE_UNKNOWN": "the structure could not be measured (too few "
+                         "confirmed swings) — UNKNOWN is never MIXED and never "
+                         "a direction (structure-v1, box window v5.25)",
     "RR_TOO_LOW": "the disclosed levels give less than the minimum R:R",
     "NEWS_HIGH": "symbol news is HIGH — HIGH blocks every lane",
     "NO_LEVELS": "the shared snapshot carries no structural levels",

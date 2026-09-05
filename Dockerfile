@@ -10,6 +10,8 @@ RUN pip install --no-cache-dir -r requirements.txt
 COPY app ./app
 COPY scripts ./scripts
 COPY agents ./agents
+# v5.25.3 — Brother Developer Phase 1 (read-only intelligence) rides in the image
+COPY tools ./tools
 
 RUN useradd -m brotherbot && chown -R brotherbot /srv/brotherbot
 USER brotherbot

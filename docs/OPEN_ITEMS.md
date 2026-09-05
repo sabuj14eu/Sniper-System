@@ -32,6 +32,27 @@ this file. Current state in six lines:
   the chip. Rule: a state nobody renders is a state nobody checks.
 - **Nothing about the trading logic changed and nothing may.**
 
+### BOX-WINDOW WATCH-ITEMS (v5.25–v5.25.4, branch `claude/gold-ny-breakout-correctness-ek8562`, merged 2026-09-05)
+
+The other window's correctness pass on the GOLD desk (ny-v2, the Market
+Fact Pack, the invariant checker — CHANGELOG "5.25 — the state that
+survived because it had been true"). Its two watch-items, kept verbatim:
+
+1. **Two 15m structure reads exist by design.** The intraday lane
+   classifies ≈120 closed 15m bars (decision snapshot); the scalp lane
+   classifies 240 (`tf_candidate`). Same classifier, same rule, more
+   bars — they agree unless one has fewer than two confirmed swings.
+   The fact pack records both (`structure.15m.lane_read`). **Finding
+   if:** they disagree on a live page — then the lookback must be
+   named on the lane, not unified (a frozen engine never changes in
+   place).
+2. **⛔ INVARIANTS FAILED on a live page.** The checker names the rule.
+   It is never a display bug: it is two producers disagreeing, and the
+   fix is at the producer. **Finding if:** the strip appears on any
+   page for more than one 15m bar (a one-bar appearance at a 15m close
+   can be the snapshot racing the NY walk — say so if seen, and it
+   becomes item 3).
+
 ### SOAK WATCH-ITEMS (opened 2026-09-05 — observation only, no building)
 
 The soak is a measurement, so each item carries its falsifier.
@@ -64,6 +85,41 @@ The soak is a measurement, so each item carries its falsifier.
    `"schema":"MATCH"`. **Finding if:** DEGRADED (an index missing —
    run its CREATE) or DOWN (a column missing — the deploy shipped
    ahead of a migration; run the ALTER it names).
+
+### ACCOUNT FACTS FROM THE BOT SIDE (2026-09-05, JOB3_ISOLATION §12)
+
+- v18 account 52901228 is DEMO — measured from the terminal window title.
+  v7 account 52834417 demo/real is UNKNOWN until `trade_mode` lands in
+  the v7 heartbeat; the desk keeps CONFIGURED LABEL for v7 until then.
+- v18 positions carry magic 20260530, not the documented 180000. The
+  platform filters and labels NOTHING by magic (grep of app/, scripts/,
+  agents/ on 2026-09-05: no hit), so nothing changes; if a future view
+  ever reads a magic, it is 20260530 and a CONFIGURED value until the
+  reporter measures it.
+- Still owed by the bot side: `account_login` + `trade_mode` in both
+  heartbeats. **Finding if:** a heartbeat arrives with them and the /v7
+  account chip still reads CONFIGURED LABEL — then it is a platform bug.
+- GO/NO-GO (bot-side closure report, unchanged by these facts): dual demo
+  GO with conditions, shadow GO, real money NO-GO with ten P0 open.
+
+### LANE NEWS GATE READS CALENDAR RISK, NOT SYMBOL NEWS (found 2026-09-03, v5.25.3)
+
+`desk_view` hands every paper lane `ds["news"]["risk"]` — the calendar-
+wide HIGH/ELEVATED/LOW (any asset) — and `autonomous_candidate` blocks
+on the same. The WHY row printed it as "symbol news"; v5.25.3 prints the
+true name. The planner's production gate reads `symbol_news`. Whether
+the lanes should read `symbol_news` too is a GATE CHANGE (fewer blocks
+= risk widening, Iron Rule 3) and is Shyam's decision, not a tidy-up.
+**Finding if:** a lane is blocked NEWS_HIGH on a release that does not
+map to its symbol — then this decision is due.
+
+### FEEDS AT THE DAILY BROKER BREAK (seen 2026-09-03 21:37 UTC)
+
+GOLD, SILVER, US30, US100, DXY stop printing around 21:00 UTC (17:00
+New York). Stored candles cannot separate the break from a stalled
+reporter and the feed diagnosis says so. **Finding if:** at 22:20 UTC
+GOLD's latest closed 15m bar is still 20:30 — a stuck reporter, bot side.
+**Pass if:** it reads 22:00 or later.
 
 ### WATCH-ITEMS (opened 2026-09-02, observation only — no building)
 

@@ -99,8 +99,13 @@ def test_lane_reason_vocabulary_matches_the_code():
 
     src = Path("app/services")
     text = (src / "desk.py").read_text() + (src / "autonomous.py").read_text()
+    from app.services.structure import REASON_MIXED, REASON_UNKNOWN
+
     emitted = set(re.findall(r'reasons\.append\("([A-Z_]+)"\)', text))
     emitted |= set(re.findall(r'"WAIT", "reasons": \["([A-Z_]+)"', text))
+    # v5.32 — the box window routes structure reasons through
+    # structure.reason_for, so its two codes are read from the module.
+    emitted |= {REASON_MIXED, REASON_UNKNOWN}
     assert emitted == set(LANE_REASONS), (emitted ^ set(LANE_REASONS))
 
 

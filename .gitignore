@@ -12,3 +12,5 @@ htmlcov/
 node_modules/
 uploads/
 .DS_Store
+tools/brother_developer/evidence/
+tools/brother_developer/ledger/

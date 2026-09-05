@@ -440,3 +440,34 @@ def test_setup_edge_rows_and_verdicts_pass_through_untouched(client, user_client
     db = SessionLocal()
     _fresh_evidence(db)
     db.close()
+
+
+def test_a_down_bridge_makes_the_guard_money_unknown_and_names_the_account_state(client):
+    """v5.25.4 — bot-side finding: EquityGuard money is fabricated while the
+    bridge is down; the desk shows UNKNOWN, surfaces the bridge's reason,
+    and calls the account a configured label until a login is measured."""
+    from app.database import SessionLocal
+    from app.models.trading import BrainArtifact
+    from app.models.user import utcnow
+    from app.services.v7_view import STATUS_KINDS, status
+
+    db = SessionLocal()
+    db.add(BrainArtifact(kind=list(STATUS_KINDS)[0], generated_at=utcnow(),
+                         payload={"bridge_ok": False, "msg": "mt5 disconnected",
+                                  "balance": 1000.0, "day_pnl": 12.5,
+                                  "week_pnl": 40.0, "peak_balance": 1000.0}))
+    db.commit()
+    st = status(db)
+    assert st["bridge"] == "DOWN" and st["bridge_down"] is True
+    assert st["money_state"] == "UNKNOWN"
+    assert st["equity"] is None and st["day_pnl"] is None and st["week_pnl"] is None
+    assert st["bridge_msg"] == "mt5 disconnected"
+    assert st["account"]["state"].startswith("CONFIGURED LABEL")
+    db.add(BrainArtifact(kind=list(STATUS_KINDS)[0], generated_at=utcnow(),
+                         payload={"bridge_ok": True, "balance": 5990.0,
+                                  "account_login": "52834417", "trade_mode": "demo"}))
+    db.commit()
+    st = status(db)
+    assert st["money_state"] == "MEASURED" and st["equity"] == 5990.0
+    assert st["account"]["state"] == "MEASURED" and st["account"]["login"] == "52834417"
+    db.close()
