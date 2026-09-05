@@ -50,6 +50,22 @@ this file. Current state in six lines:
 - **Nothing about the trading logic changed and nothing may.** Every
   v5.16/5.17 rename kept its threshold; see EVIDENCE AUTHORITY.
 
+### ACCOUNT FACTS FROM THE BOT SIDE (2026-09-05, JOB3_ISOLATION §12)
+
+- v18 account 52901228 is DEMO — measured from the terminal window title.
+  v7 account 52834417 demo/real is UNKNOWN until `trade_mode` lands in
+  the v7 heartbeat; the desk keeps CONFIGURED LABEL for v7 until then.
+- v18 positions carry magic 20260530, not the documented 180000. The
+  platform filters and labels NOTHING by magic (grep of app/, scripts/,
+  agents/ on 2026-09-05: no hit), so nothing changes; if a future view
+  ever reads a magic, it is 20260530 and a CONFIGURED value until the
+  reporter measures it.
+- Still owed by the bot side: `account_login` + `trade_mode` in both
+  heartbeats. **Finding if:** a heartbeat arrives with them and the /v7
+  account chip still reads CONFIGURED LABEL — then it is a platform bug.
+- GO/NO-GO (bot-side closure report, unchanged by these facts): dual demo
+  GO with conditions, shadow GO, real money NO-GO with ten P0 open.
+
 ### LANE NEWS GATE READS CALENDAR RISK, NOT SYMBOL NEWS (found 2026-09-03, v5.25.3)
 
 `desk_view` hands every paper lane `ds["news"]["risk"]` — the calendar-
