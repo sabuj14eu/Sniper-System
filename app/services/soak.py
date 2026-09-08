@@ -136,10 +136,26 @@ def _dim(key, title, question, source, state, n, findings, detail, note=""):
             "note": note}
 
 
+def _is_backfill(sig) -> bool:
+    return bool((sig.raw_payload or {}).get("backfill"))
+
+
 def _signals(db, w):
-    return (db.query(Signal)
+    """Approved decisions HEARD in the window. A backfilled row (the bot
+    side's reconstruction of the five lost journal days, `backfill: true`)
+    is heard now but was decided then: it is counted apart, never as a
+    fresh approval — see dim_agreement's detail line."""
+    rows = (db.query(Signal)
             .filter(Signal.created_at >= w["since"], Signal.created_at <= w["until"],
                     Signal.status.in_(APPROVED)).all())
+    return [r for r in rows if not _is_backfill(r)]
+
+
+def _backfilled(db, w):
+    rows = (db.query(Signal)
+            .filter(Signal.created_at >= w["since"], Signal.created_at <= w["until"],
+                    Signal.status.in_(APPROVED)).all())
+    return [r for r in rows if _is_backfill(r)]
 
 
 def _trades(db, w):
@@ -181,6 +197,10 @@ def dim_agreement(db: Session, w: dict) -> dict:
     sigs = _signals(db, w)
     trades = _trades(db, w)
     attr = attribution(db, w)
+    back = _backfilled(db, w)
+    back_note = (f" · {len(back)} backfilled decision(s) heard in the window but decided "
+                 f"earlier (reconstruction, `backfill: true`) — counted apart, never as "
+                 f"fresh approvals" if back else "")
     if attr["absent"]:
         # One structural fact, named once — never N orphan findings that
         # are really the same absence wearing N tickets.
@@ -194,7 +214,7 @@ def dim_agreement(db: Session, w: dict) -> dict:
                     f"{len(sigs)} approved/executed decisions in window · {attr['trades']} broker "
                     f"rows, 0 attributed · {attr['with_comment']} carry a position comment "
                     f"(reporter 1.8.0 {'live' if attr['with_comment'] else 'not yet seen'}) — "
-                    f"the join this dimension needs does not exist yet",
+                    f"the join this dimension needs does not exist yet" + back_note,
                     "a bot-side owe, recorded in OPEN_ITEMS; the platform cannot attribute a "
                     "broker row to a decision by guessing symbol and direction")
     by_sig = {}
@@ -230,7 +250,7 @@ def dim_agreement(db: Session, w: dict) -> dict:
         state = UNKNOWN
     detail = (f"{len(sigs)} approved/executed decisions in window · {filled} with a broker "
               f"row · {len(no_fill)} without one · {len(fails)} execution failures reported"
-              f" · {len(orphans)} broker rows with no signal")
+              f" · {len(orphans)} broker rows with no signal" + back_note)
     note = ("an approved decision with no broker row is EITHER a missed execution OR a "
             "limit price never reached — stored rows cannot separate them; only the "
             "executor's own log can" if no_fill else "")

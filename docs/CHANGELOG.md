@@ -1,5 +1,37 @@
 # Changelog
 
+## 5.35 — a reconstructed decision is heard now and was decided then
+
+The bot side's closure (relayed 2026-09-06) names five days of
+decisions, 2026-09-01 13:11Z to about 2026-09-06 01:30Z, missing from
+the journal and from the platform, and promises their reconstruction.
+A reconstruction arrives as mirror posts with `backfill: true` and the
+original `ts` — and would have landed on the soak board as five days
+of fresh approvals on the day it arrived, because the board counts
+what it HEARD in the window.
+
+**Now counted apart.** A backfilled approval is excluded from the
+window's approval count and reported on its own line: "N backfilled
+decision(s) heard in the window but decided earlier (reconstruction)
+— counted apart, never as fresh approvals". It never becomes an
+"approved with no broker row" finding. The decision row's `created_at`
+already takes the original `ts` on backfill (v4.18); this closes the
+same gap on the soak board.
+
+The closure's verdicts and its four real-money NO-GO reasons are
+recorded in OPEN_ITEMS as the state the soak is measured against.
+None of the four is the platform's to remove.
+
+**One more calendar-dependent test, the box window's.** `_tuesday()`
+picked TODAY on a Tuesday morning, so the seeded 13:00–19:15 session sat
+in the future, `closed_only` refused its bars, and the invariant checker
+rightly failed the page. A Tuesday now counts only once its 20:00 UTC has
+passed. Passed Saturday evening, failed Tuesday morning; the code was
+never wrong.
+
+No migration. 831 tests.
+
+
 ## 5.34 — attribution-v1: a broker row is joined to its decision by the mapping, never by a guess
 
 BOT-ATTRIB-1, platform half. The bot side measured first and shipped

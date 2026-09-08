@@ -44,9 +44,17 @@ GOLD_ATR = 6.8014
 # ----------------------------------------------------------------- helpers
 
 def _tuesday(hour: int, minute: int) -> datetime:
+    """The most recent Tuesday whose NY session has already CLOSED on the
+    real clock. v5.35: on a Tuesday MORNING this used to pick today, so
+    the seeded 13:00–19:15 bars sat in the future, `closed_only` refused
+    them, and the invariant checker (rightly) failed the page — a
+    calendar failure, not a code one. A Tuesday counts only once its
+    20:00 UTC has passed."""
     now = utcnow().replace(hour=hour, minute=minute, second=0, microsecond=0)
     while now.weekday() != 1:
         now -= timedelta(days=1)
+    if now.replace(hour=20, minute=0) > utcnow():
+        now -= timedelta(days=7)
     return now
 
 

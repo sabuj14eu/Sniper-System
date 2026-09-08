@@ -32,6 +32,36 @@ this file. Current state in six lines:
   the chip. Rule: a state nobody renders is a state nobody checks.
 - **Nothing about the trading logic changed and nothing may.**
 
+### BOT-SIDE CLOSURE, RELAYED 2026-09-06 (the verdicts the soak is measured against)
+
+Heads: v7 66bc480 · brain 513a690 · developer d6a358b, remotes match,
+all three repos clean. P0: 11 of 11 resolved on the boxes with a box
+witness each (ISO-10 PASS: BTCUSD SELL verified 2026-09-05T23:00:09Z,
+envelope signed over account_id, checked by the executor against its
+asserted login; D6 PASS: marker present, backup stamped 012929, service
+active, heartbeat measured — all four v7 slots empty, so `signal_id` +
+`comment` appear on the NEXT v7 fill).
+
+**Verdicts, final for that queue:** DUAL-SHADOW GO · DUAL-DEMO GO,
+unconditional · REAL-MONEY tiny test **NO-GO**, four reasons, none of
+them the platform's to remove: (1) ISO-19 widened the stop on 7 of 12
+replayed rows and has no soak yet — the Evidence Law wants ≥20 shadow
+rows and a human read of each (dimension 5 measures this once
+attribution lands: `stop_widened` must never appear); (2) ISO-06, -11,
+-15 are proposals, not deployed; (3) the v7 checkout carries patched
+files ahead of its git HEAD; (4) **five days of decisions,
+2026-09-01 13:11Z → ~2026-09-06 01:30Z, are missing from the journal
+AND the platform** (the gap behind INC-0004 as seen from here).
+
+**What the platform does with (4):** the reconstruction must arrive as
+mirror posts with `backfill: true` and the ORIGINAL `ts`; the ingest
+already stamps the decision row's `created_at` from `ts` on backfill,
+and the soak board (v5.35) counts backfilled rows APART — "heard in the
+window, decided earlier" — never as fresh approvals on the day they
+land. UNKNOWN count 1 stays UNKNOWN until INC-0004's first post-deploy
+journal row exists; no Pine alert has fired since the 01:30Z restart,
+and the platform does not infer why.
+
 ### BOT-ATTRIB-1 — THE TRADE HEARTBEAT CARRIES NO signal_id (found by the first soak record, 2026-09-05)
 
 The first `soak_report --record` on v5.32: 12 approved decisions, 0

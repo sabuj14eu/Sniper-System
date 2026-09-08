@@ -357,3 +357,32 @@ def test_stop_through_counts_only_rows_still_open(client):
         assert "historical, rows since closed" in d["detail"]
     finally:
         db.close()
+
+
+def test_a_backfilled_decision_is_counted_apart_never_as_a_fresh_approval(client):
+    """The bot side will reconstruct five lost journal days as mirror
+    posts with `backfill: true`. They are HEARD now and were decided
+    then; the window must say so instead of showing five days of new
+    approvals on the day they arrive."""
+    from datetime import datetime, timedelta, timezone
+
+    from app.database import SessionLocal
+    from app.services.soak import _backfilled, _signals, dim_agreement
+
+    r = client.post("/webhooks/brain/signal", headers=H, json={
+        "signal_id": "SOAK-BF1", "system": "v18", "symbol": "SOAKBF", "direction": "BUY",
+        "entry": 100.0, "sl": 99.0, "tp1": 103.0, "status": "approved",
+        "council": {"approve": 6, "total": 6}, "backfill": True,
+        "ts": (datetime.now(timezone.utc) - timedelta(days=4)).isoformat()})
+    assert r.status_code == 200
+    now = datetime.now(timezone.utc)
+    w = {"since": now - timedelta(hours=1), "until": now}
+    db = SessionLocal()
+    try:
+        assert "SOAK-BF1" in {s.signal_id for s in _backfilled(db, w)}
+        assert "SOAK-BF1" not in {s.signal_id for s in _signals(db, w)}
+        d = dim_agreement(db, w)
+        assert "backfilled decision(s) heard in the window" in d["detail"]
+        assert not any("SOAK-BF1" in f["ref"] for f in d["findings"])
+    finally:
+        db.close()
