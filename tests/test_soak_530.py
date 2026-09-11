@@ -386,3 +386,48 @@ def test_a_backfilled_decision_is_counted_apart_never_as_a_fresh_approval(client
         assert not any("SOAK-BF1" in f["ref"] for f in d["findings"])
     finally:
         db.close()
+
+
+def test_the_executors_word_is_one_witness_never_rounded_to_clean_or_cannot_separate(client):
+    """11 Sep: SC-SELL-20260911070007 was a market fill on 52901228, ticket
+    1925764907, closed via TP. The board said CANNOT SEPARATE and the
+    platform session said "neither filled" — an inference from an absent
+    broker row, on an account that has no reporter. Since 6 Sep the
+    mirror carries the executor's ticket and status. One witness is its
+    own fact: not CLEAN (no broker row), not CANNOT SEPARATE (the ticket
+    separates miss from unreached limit)."""
+    from datetime import datetime, timedelta, timezone
+
+    from app.database import SessionLocal
+    from app.services.soak import ONE_WITNESS, dim_agreement
+
+    _signal(client, "SOAK-W1", "SOAKWIT", "SELL")
+    r = client.post("/webhooks/brain/decision", headers=H, json={
+        "system": "v18", "symbol": "SOAKWIT", "direction": "SELL", "status": "executed",
+        "signal_id": "SOAK-W1", "ticket": "1925764907", "executor_account": "52901228",
+        "executor_status": "filled"})
+    assert r.status_code == 200
+    _signal(client, "SOAK-W2", "SOAKWIT", "BUY")
+    r = client.post("/webhooks/brain/decision", headers=H, json={
+        "system": "v18", "symbol": "SOAKWIT", "direction": "BUY", "status": "approved",
+        "signal_id": "SOAK-W2", "ticket": None, "executor_account": None,
+        "executor_status": "rejected", "executor_reason": "LIMIT invalidation"})
+    assert r.status_code == 200
+    now = datetime.now(timezone.utc) + timedelta(seconds=1)      # after the posts
+    w = {"since": now - timedelta(hours=1), "until": now}
+    db = SessionLocal()
+    try:
+        d = dim_agreement(db, w)
+        by = {f["ref"]: f for f in d["findings"]}
+        att = next(f for r_, f in by.items() if "SOAK-W1" in r_)
+        assert att["kind"] == "executor_attested" and att["explained"] is None
+        assert "1925764907" in att["detail"] and "…1228" in att["detail"] and "One witness" in att["detail"]
+        ref = next(f for r_, f in by.items() if "SOAK-W2" in r_)
+        assert ref["kind"] == "executor_refused" and ref["explained"] is True
+        assert "LIMIT invalidation" in ref["detail"]
+        # no plain no-fill items from these two, so the state is the
+        # witness word unless another test's rows outrank it
+        assert d["state"] in (ONE_WITNESS, "CANNOT SEPARATE", "FINDING")
+        assert "executor-attested with no broker row" in d["detail"]
+    finally:
+        db.close()

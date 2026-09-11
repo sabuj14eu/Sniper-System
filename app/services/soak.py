@@ -55,6 +55,12 @@ RULE = "soak-v1"
 SOAK_DAYS = 7
 CLEAN, FINDING, CANNOT_SEPARATE, UNKNOWN, NOT_MEASURED = (
     "CLEAN", "FINDING", "CANNOT SEPARATE", "UNKNOWN", "NOT MEASURED")
+# v5.36 — the executor's own word that it filled, with no broker-side
+# row to confirm it (no reporter on that account). One witness is not
+# two (the two-witness law), and it is not CANNOT SEPARATE either: the
+# executor's ticket separates "miss" from "unreached limit" perfectly
+# well. It is its own fact.
+ONE_WITNESS = "ONE WITNESS"
 KEY_START, KEY_BY = "soak_started_at", "soak_started_by"
 APPROVED = ("approved", "executed")
 REJECTED = ("rejected", "blocked", "filtered", "skipped", "paused", "cancelled", "ignored")
@@ -192,6 +198,29 @@ def attribution(db: Session, w: dict) -> dict:
             "absent": bool(trades) and not attributed}
 
 
+def _executor_word(db: Session, sig) -> dict:
+    """What the brain's mirror says the EXECUTOR did with this decision
+    (since 6 Sep: `ticket`, `executor_account`; since 11 Sep:
+    `executor_status`, `executor_reason`). Read from the signal row's own
+    payload first, then the newest decision row for the same id. Empty
+    values stay empty — nothing here is inferred."""
+    out = {"ticket": "", "account": "", "status": "", "reason": ""}
+    sources = [sig.raw_payload or {}]
+    ev = (db.query(DecisionEvent).filter(DecisionEvent.signal_ref == sig.signal_id)
+          .order_by(DecisionEvent.id.desc()).first())
+    if ev is not None:
+        sources.append(ev.raw_payload or {})
+    for p in sources:
+        for key, field in (("ticket", "ticket"), ("executor_account", "account"),
+                           ("executor_status", "status"), ("executor_reason", "reason")):
+            if not out[field] and p.get(key) not in (None, "", False):
+                out[field] = str(p.get(key))[:120]
+    return out
+
+
+_REFUSAL_WORDS = ("reject", "refus", "block", "skip", "cancel", "fail", "error")
+
+
 def dim_agreement(db: Session, w: dict) -> dict:
     """1. Did what the brain decided become what the executor did?"""
     sigs = _signals(db, w)
@@ -223,12 +252,37 @@ def dim_agreement(db: Session, w: dict) -> dict:
             by_sig.setdefault(t.signal_id, []).append(t)
     fails = [e for e in _executions(db, w) if (e.payload or {}).get("ok") is False]
     findings = []
-    filled, no_fill = 0, []
+    filled, no_fill, attested, refused = 0, [], [], []
     for s in sigs:
         if s.id in by_sig:
             filled += 1
+            continue
+        word = _executor_word(db, s)
+        if word["ticket"]:
+            attested.append((s, word))
+        elif word["status"] and any(x in word["status"].lower() for x in _REFUSAL_WORDS):
+            refused.append((s, word))
         else:
             no_fill.append(s)
+    for s, word in attested:
+        findings.append({"kind": "executor_attested",
+                         "ref": f"{s.signal_id} {s.symbol} {s.direction}",
+                         "detail": (f"the executor attests a fill — ticket {word['ticket']}"
+                                    + (f" on account …{word['account'][-4:]}" if word['account'] else "")
+                                    + (f", status {word['status']}" if word['status'] else "")
+                                    + " — and no broker-side row exists: no reporter runs on "
+                                      "that terminal. One witness, not two; a second needs a "
+                                      "reporter on that account (its own platform user and API "
+                                      "key, or the identity journal reads two writers) or the "
+                                      "executor's /outcomes feed, labelled as the executor's word"),
+                         "explained": None})
+    for s, word in refused:
+        findings.append({"kind": "executor_refused",
+                         "ref": f"{s.signal_id} {s.symbol} {s.direction}",
+                         "detail": f"the council approved and the executor {word['status']}"
+                                   + (f": {word['reason']}" if word['reason'] else
+                                      " — no reason text; the mirror names the agent that refused"),
+                         "explained": True})
     for e in fails:
         findings.append({"kind": "execution_failed", "ref": f"signal row {e.signal_id}",
                          "detail": e.detail[:200], "explained": False})
@@ -244,16 +298,22 @@ def dim_agreement(db: Session, w: dict) -> dict:
         state = FINDING
     elif no_fill:
         state = CANNOT_SEPARATE
+    elif attested:
+        state = ONE_WITNESS
     elif sigs:
         state = CLEAN
     else:
         state = UNKNOWN
     detail = (f"{len(sigs)} approved/executed decisions in window · {filled} with a broker "
-              f"row · {len(no_fill)} without one · {len(fails)} execution failures reported"
-              f" · {len(orphans)} broker rows with no signal" + back_note)
-    note = ("an approved decision with no broker row is EITHER a missed execution OR a "
-            "limit price never reached — stored rows cannot separate them; only the "
-            "executor's own log can" if no_fill else "")
+              f"row · {len(attested)} executor-attested with no broker row · {len(refused)} "
+              f"executor-refused · {len(no_fill)} with no executor word at all · {len(fails)} "
+              f"execution failures reported · {len(orphans)} broker rows with no signal" + back_note)
+    note = ("an approved decision with NO executor word and no broker row is EITHER a missed "
+            "execution OR a limit price never reached — stored rows cannot separate them"
+            if no_fill else
+            "the executor's word is one witness; a broker-side row is the second, and the "
+            "v18 account has no reporter — ONE WITNESS is said, never rounded up to CLEAN"
+            if attested else "")
     return _dim("agreement", "1 · brain ↔ executor agreement",
                 "did every approved decision become exactly one broker action, and every "
                 "broker action come from a decision?",

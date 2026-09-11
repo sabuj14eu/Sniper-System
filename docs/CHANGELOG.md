@@ -1,5 +1,44 @@
 # Changelog
 
+## 5.36 — one witness is its own fact, and "neither filled" was an inference
+
+The bot side corrected the platform session on 11 Sep, and the
+correction was right. Day 2's two v18 approvals (SILVER 07:00, BTC
+12:15) read on the board as "approved, no broker row — CANNOT SEPARATE",
+and the session said "neither filled". Both were MARKET fills on
+52901228 — tickets 1925764907 (+5.98 via TP) and 1926475930 (−29.78 via
+SL) — closed the same day. "Neither filled" was inferred from an absent
+broker row on an account that has no reporter, which is the exact move
+this platform refuses everywhere else. Written here so it is not made
+twice.
+
+**What the board can say now.** Since 6 Sep the decision mirror carries
+the executor's `ticket` and `executor_account`; since 11 Sep also
+`executor_status` and `executor_reason`. Dimension 1 reads that word
+per approval, from the signal row's own payload and the newest decision
+row for the same id, and names three different facts instead of one:
+
+- **executor_attested** — the executor says it filled, ticket N on
+  account …1228, and no broker-side row exists because no reporter
+  runs on that terminal. The dimension's state is **ONE WITNESS**: not
+  CLEAN (no broker row), not CANNOT SEPARATE (the ticket separates a
+  miss from an unreached limit perfectly well). One witness is never
+  rounded up to two.
+- **executor_refused** — the council approved and the executor refused,
+  with its reason (or, when the text is empty, the mirror's note that it
+  names the agent). Explained; it leaves the unexplained list.
+- **approved_no_fill** — no executor word at all and no broker row:
+  still CANNOT SEPARATE, as before.
+
+**A second witness for 52901228** is a bot-side decision, recorded in
+OPEN_ITEMS: a reporter on that terminal under its own platform user
+and API key (or the identity journal reads two writers on one row), or
+the executor's `/outcomes` feed, which the platform would label as the
+executor's word.
+
+No migration. 832 tests.
+
+
 ## 5.35 — a reconstructed decision is heard now and was decided then
 
 The bot side's closure (relayed 2026-09-06) names five days of

@@ -32,18 +32,18 @@
   <span class="text-slate-600">· {{ b.snapshots | length }} snapshot(s) recorded
     {% if b.snapshots %}(last {{ b.snapshots[0].at.strftime('%d %b %H:%M') }} UTC by {{ b.snapshots[0].actor }}){% endif %}
     — <span class="font-mono">python -m scripts.soak_report --record</span> appends one{% if user and user.is_admin %} · <a href="/admin/soak-history" class="text-sky-400">history →</a>{% endif %}</span>
-  <div class="text-[10px] text-slate-600 mt-1">CLEAN measured, nothing found · FINDING measured, listed by name · CANNOT SEPARATE the rows cannot tell two explanations apart ·
+  <div class="text-[10px] text-slate-600 mt-1">CLEAN measured, nothing found · FINDING measured, listed by name · CANNOT SEPARATE the rows cannot tell two explanations apart · ONE WITNESS the executor's own word, no broker-side row to confirm it ·
     UNKNOWN nothing to measure yet · NOT MEASURED no source on this platform. One word, one fact.</div>
 </div>
 
 {% for d in b.dims %}
 <div class="bg-slate-900 border rounded-xl p-4 mb-3
-  {{ {'CLEAN':'border-emerald-800/50','FINDING':'border-rose-800','CANNOT SEPARATE':'border-amber-700/60','FAULT':'border-rose-800'}.get(d.state, 'border-slate-800') }}"
+  {{ {'CLEAN':'border-emerald-800/50','FINDING':'border-rose-800','CANNOT SEPARATE':'border-amber-700/60','ONE WITNESS':'border-sky-800/60','FAULT':'border-rose-800'}.get(d.state, 'border-slate-800') }}"
   id="soak-{{ d.key }}" data-soak-state="{{ d.state }}">
   <div class="flex flex-wrap items-center gap-2 mb-1">
     <h3 class="font-semibold text-white">{{ d.title }}</h3>
     <span class="text-xs font-bold px-2 py-0.5 rounded
-      {{ {'CLEAN':'bg-emerald-950 text-emerald-300','FINDING':'bg-rose-950 text-rose-300','CANNOT SEPARATE':'bg-amber-950 text-amber-300',
+      {{ {'CLEAN':'bg-emerald-950 text-emerald-300','FINDING':'bg-rose-950 text-rose-300','CANNOT SEPARATE':'bg-amber-950 text-amber-300','ONE WITNESS':'bg-sky-950 text-sky-300',
           'UNKNOWN':'bg-slate-800 text-slate-400','NOT MEASURED':'bg-slate-800 text-slate-500','FAULT':'bg-rose-950 text-rose-300'}.get(d.state, 'bg-slate-800 text-slate-400') }}">{{ d.state }}</span>
     <span class="text-[10px] text-slate-500">n={{ d.n }}</span>
     <span class="text-[10px] text-slate-600 font-mono">{{ d.source }}</span>
@@ -59,7 +59,7 @@
       <td class="font-mono text-slate-400">{{ f.get('ref') }}</td>
       <td class="text-slate-400">{{ f.get('detail') }}</td>
       <td class="{{ 'text-emerald-400' if f.get('explained') else 'text-amber-400' if f.get('explained') is none else 'text-rose-300' }}">
-        {{ 'yes' if f.get('explained') else 'CANNOT SEPARATE' if f.get('explained') is none else 'OPEN' }}</td>
+        {{ 'yes' if f.get('explained') else ('ONE WITNESS' if f.get('kind') == 'executor_attested' else 'CANNOT SEPARATE') if f.get('explained') is none else 'OPEN' }}</td>
     </tr>
     {% endfor %}
     {% if d.findings | length > 60 %}<tr><td colspan="4" class="text-slate-500">+{{ d.findings | length - 60 }} more — see scripts.soak_report</td></tr>{% endif %}

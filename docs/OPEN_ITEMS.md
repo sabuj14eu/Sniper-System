@@ -62,6 +62,40 @@ land. UNKNOWN count 1 stays UNKNOWN until INC-0004's first post-deploy
 journal row exists; no Pine alert has fired since the 01:30Z restart,
 and the platform does not infer why.
 
+### THE v18 ACCOUNT HAS NO BROKER WITNESS (found 2026-09-11, by the bot side's correction)
+
+The platform session read day-2's two unfilled-looking v18 approvals as
+"neither filled". Both were market fills on 52901228 (SILVER ticket
+1925764907, +5.98 via TP; BTCUSD 1926475930, −29.78 via SL), closed the
+same day. The error was an inference from an ABSENT broker row on an
+account that has NO REPORTER — the one move this platform refuses
+everywhere else. Written down so it is not made twice.
+
+**v5.36:** the board reads the executor's own word from the mirror
+(`ticket`, `executor_account`, and from 11 Sep `executor_status`,
+`executor_reason`) and names the state **ONE WITNESS** — not CLEAN (no
+broker-side row), not CANNOT SEPARATE (the ticket separates a miss from
+an unreached limit). An executor refusal with its reason is explained.
+
+**A second witness for 52901228 needs one of two things, both bot-side
+decisions:** (a) a reporter on that terminal — under its OWN platform
+user and API key, or the identity journal will read two writers on one
+row (the v5.23 shape); (b) the executor's `/outcomes` feed (ticket,
+outcome, pnl_net, exit_reason, closed_at), which the platform would
+ingest and label as the executor's word, never as the broker's. The
+reporter is the broker-side witness; `/outcomes` is a richer executor
+witness. Either is append-only on arrival.
+
+**Bot-side queue, relayed 2026-09-11:** INC-0004 CLOSED (journal writer
+fault since 1 Sep 13:11Z, fixed 6 Sep, 67 rows since — the platform's
+signal_volume watcher resolves its incident on its own when the count
+recovers). Open there: ISO-15/-11/-06 gates, journal reconstruction
+1–6 Sep, the `closed_at` clock question (three stamps on ticket
+1925764907 that cannot share one clock — a two-witness question, not
+a finding), bias_coverage, v7 checkout convergence. Six v18 fills in two
+days prove the chain Pine → council → envelope → executor → broker →
+outcome; dual-demo GO stands; real money NO-GO stands.
+
 ### BOT-ATTRIB-1 — THE TRADE HEARTBEAT CARRIES NO signal_id (found by the first soak record, 2026-09-05)
 
 The first `soak_report --record` on v5.32: 12 approved decisions, 0
