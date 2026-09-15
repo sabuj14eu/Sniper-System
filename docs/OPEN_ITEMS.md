@@ -62,6 +62,42 @@ land. UNKNOWN count 1 stays UNKNOWN until INC-0004's first post-deploy
 journal row exists; no Pine alert has fired since the 01:30Z restart,
 and the platform does not infer why.
 
+### RECORD #8 (15 Sep 22:09Z) — three readings, one ruler fault, one blind spot
+
+- **The second witness is in.** Dimension 1: 12 of 16 approved decisions
+  carry a broker row and the v18 "executor-attested, no broker row" line
+  is gone — the 52901228 reporter under user 14 did that. The five
+  orphans remain v7 fills on 52834417 (V7ATTR01, bot side).
+- **Ruler fault (fixed v5.44):** 103 "duplicate outcomes" were the
+  agreed exec_update re-posts. Counted apart now.
+- **Twin rows are STORED history.** Dimension 5 lists 20 tickets with a
+  broker row under BOTH user 4 and user 14 — the INC-0013 window (closed
+  on both sides). Rows written then do not vanish when the writer stops;
+  they stay twins until deduped, and dedupe across users is a decision
+  (which row is the account's true owner: user 14 for 52901228). Queued:
+  a `dedupe_trade_twins --across-users` mode with audit, after the soak.
+  **Falsifier that the writer really stopped:** `trades.updated_at` on
+  user 4's copy of a 52901228 ticket stops advancing; user 14's keeps
+  advancing. The paste in the reply reads exactly that.
+- **identity_flapping user 4 stays RED for 24 h after the last flap**
+  by construction (the watcher reads a 24 h window); INC-0013 on the
+  platform resolves itself when it clears. The label read the same
+  three times (reporter-1.8.0 d861507a) because the field that
+  alternated is not in the label — mt5_version or git_commit; the same
+  paste prints the tuple.
+- **exec_sl arrives on CLOSE only.** The EURUSD stop finding still reads
+  "the executor sent no exec_sl" because the position is open. Ask (bot
+  side, append-only): send exec_sl/exec_tp on the `executed` decision
+  row at PLACEMENT too, so open positions compare like with like.
+- **BLIND SPOT, recorded not changed:** the market clock has no daily
+  break table. At 22:00–22:20 UTC gold, silver, US100, US30, OIL and
+  DXY read "stopped" together; the feed diagnosis correctly says it
+  cannot separate a break from a stopped feed. A per-class break table
+  (metals ~20:55–22:05 UTC, indices/oil 21:00–22:00, CME 21:00–22:00,
+  broker EEST) is a threshold change — after the soak, one organ.
+  **Falsifier:** the same five symbols "stopped" at 22:05 UTC on five
+  consecutive weekdays and current again by 22:30 = a break, not a feed.
+
 ### CLOSED BY THE BOT SIDE, 15 Sep evening (relayed by Shyam)
 
 - **USA500 is OUT of the bias core set** (decision 3 made). bias_coverage

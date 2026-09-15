@@ -478,6 +478,12 @@ def dim_duplicates(db: Session, w: dict) -> dict:
     # WITNESS row, not a second decision. Counted apart.
     outcomes = [d for d in devs if (d.raw_payload or {}).get("kind") == "executor_outcome"]
     devs = [d for d in devs if (d.raw_payload or {}).get("kind") != "executor_outcome"]
+    # v5.44 — a row flagged exec_update is the executor's placed levels
+    # re-posted for a close stored before they existed (v5.42 contract:
+    # stored as a NEW row, never an overwrite). It is an UPDATE by design,
+    # counted apart; the 103 "duplicates" of record #8 were these.
+    updates = [d for d in outcomes if (d.raw_payload or {}).get("exec_update")]
+    outcomes = [d for d in outcomes if not (d.raw_payload or {}).get("exec_update")]
     dup_out = Counter((d.signal_ref, (d.raw_payload or {}).get("ticket")) for d in outcomes)
     for (ref, tk), k in dup_out.items():
         if k > 1:
@@ -509,6 +515,7 @@ def dim_duplicates(db: Session, w: dict) -> dict:
     detail = (f"{len(twins)} twin group(s) · {sum(1 for k in per.values() if k > 1)} double "
               f"executions · {sum(1 for k in dup_dec.values() if k > 1)} duplicate decision rows"
               f" · {len(outcomes)} executor-outcome rows ({sum(1 for k in dup_out.values() if k > 1)} duplicated)"
+              f" · {len(updates)} exec_update rows (placed levels re-posted — updates by contract, never duplicates)"
               f" · {merged} re-deliveries merged by pine_signal_id (idempotency working)")
     return _dim("duplicates", "4 · duplicate / idempotency",
                 "did any signal, decision or ticket get recorded or executed twice?",

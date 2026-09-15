@@ -1,3 +1,24 @@
+## 5.44 — record #8: the re-posted levels were counted as duplicates; decision_id lands
+
+- **exec_update rows are counted apart.** The bot side re-posted the 222
+  earlier closes with `exec_update: true` as agreed; dimension 4 read
+  103 of them as duplicate outcomes because it grouped by (signal,
+  ticket) without looking at the flag. They are updates by contract
+  (v5.42: a new row, never an overwrite). Counted apart, named in the
+  detail line, never a finding.
+- **decision_id is an identity.** v7 rows now carry `decision_id`
+  (16 hex of sha256 over login:signal_id:status:msg:ts, computed once
+  per record). The same record re-posted keeps its id → one row; a
+  second evaluation carries a new ts and a new id → two rows, and
+  dimension 4 names the finding, as agreed with the bot side.
+
+Recorded, not changed (OPEN_ITEMS): the market clock does not know the
+broker's daily breaks, so at 22:00–22:20 UTC the feed diagnosis calls
+gold, silver, the indices, oil and DXY "stopped" together every weekday
+— honestly labelled CANNOT SEPARATE, but a blind spot with a falsifier.
+
+Tests: `tests/test_two_witnesses_542.py` (+2). No ALTER.
+
 ## 5.43 — a news state the bots may ASK: CLEAR / BLOCK / UNKNOWN, fail closed
 
 Shyam: "can you set news". The gate itself is v7's (NEWS01, three-state

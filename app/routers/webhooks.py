@@ -408,6 +408,13 @@ def decision_identity(item: dict) -> tuple | None:
     if item.get("backfill"):
         status = str(item.get("status", item.get("reject_status", item.get("action", "")))).lower()
         return (sid, status, str(item.get("ts") or item.get("timestamp") or ""))
+    # v5.44 — v7 rows carry decision_id (16 hex of sha256 over
+    # login:signal_id:status:msg:ts, computed once per record). The same
+    # record re-posted keeps its id → ONE row. A second evaluation carries
+    # a new ts, so a new id → two rows, and dimension 4 names the finding.
+    did = str(item.get("decision_id") or "")
+    if did:
+        return (sid, "decision", str(item.get("system") or ""), did)
     return None
 
 

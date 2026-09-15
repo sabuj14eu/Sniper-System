@@ -185,3 +185,43 @@ def test_hit_check_places_the_close_and_reads_ladder_vs_print_as_agree(client):
         assert row["close_at"] == "BETWEEN"
     finally:
         db.close()
+
+
+# ---- v5.44 ----
+
+def test_exec_update_rows_are_counted_apart_never_as_duplicate_outcomes(client):
+    from app.database import SessionLocal
+    from app.services.soak import dim_duplicates, soak_window
+
+    _signal(client, "TW-UPD2", "TWXRP", "BUY", sl=99.0)
+    base = {"kind": "executor_outcome", "signal_id": "TW-UPD2", "system": "v18", "symbol": "TWXRP",
+            "direction": "BUY", "status": "executed", "executor_status": "closed", "ticket": "555010",
+            "executor_account": "52901228", "outcome": "SL", "ts": "2026-09-15T11:00:00Z"}
+    assert client.post("/webhooks/brain/decision", headers=H, json=base).json()["stored"] == 1
+    upd = {**base, "exec_update": True, "exec_sl": 98.6, "exec_tp": 103.2}
+    assert client.post("/webhooks/brain/decision", headers=H, json=upd).json()["stored"] == 1
+    db = SessionLocal()
+    try:
+        d = dim_duplicates(db, soak_window(db))
+        assert not any(f["kind"] == "duplicate_outcome" and "555010" in f["ref"] for f in d["findings"])
+        assert "exec_update rows (placed levels re-posted" in d["detail"]
+    finally:
+        db.close()
+
+
+def test_a_v7_decision_id_makes_a_re_post_one_row_and_a_new_evaluation_two(client):
+    from app.database import SessionLocal
+    from app.models.trading import DecisionEvent
+
+    row = {"signal_id": "TW-DID", "system": "v7", "symbol": "TWGOLD", "direction": "SELL",
+           "status": "ignored", "reason": "grade D below threshold", "ts": "2026-09-15T09:00:00Z",
+           "decision_id": "a1b2c3d4e5f60718"}
+    assert client.post("/webhooks/brain/decision", headers=H, json=row).json()["stored"] == 1
+    assert client.post("/webhooks/brain/decision", headers=H, json=row).json()["skipped"] == 1   # same record
+    again = {**row, "ts": "2026-09-15T09:00:11Z", "decision_id": "0918f6e5d4c3b2a1"}          # evaluated again
+    assert client.post("/webhooks/brain/decision", headers=H, json=again).json()["stored"] == 1
+    db = SessionLocal()
+    try:
+        assert db.query(DecisionEvent).filter_by(signal_ref="TW-DID").count() == 2
+    finally:
+        db.close()
