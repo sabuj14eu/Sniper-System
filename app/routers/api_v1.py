@@ -208,6 +208,7 @@ def trade_report(tr: TradeReport, db: Session = Depends(get_db), user: User = De
     if tr.status == "closed" and trade.status != "closed":
         trade.close_time = utcnow()
     trade.status = tr.status
+    trade.updated_at = utcnow()                 # v5.37 — last touched, measured
     # v5.34 — the comment is SET when reported, never cleared; then the
     # mapping the bot side ships (v18 by account:ticket, v7 by comment)
     # is tried, and a row whose key matches nothing stays unattributed.

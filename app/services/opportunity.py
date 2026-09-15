@@ -21,7 +21,7 @@ WR/PF/expectancy/net-R consumer must count opportunities, not rows.
 """
 from __future__ import annotations
 
-from app.services.fingerprint import pine_id
+from app.services.fingerprint import pine_key
 from app.services.market_time import aware
 
 WINDOW_MIN = 30          # fallback join window for the two arms
@@ -53,7 +53,7 @@ def group_signals(signals: list) -> list[dict]:
     same symbol + direction + matching entry within WINDOW_MIN minutes."""
     opps: list[dict] = []
     for s in sorted(signals, key=lambda x: (aware(x.created_at), x.id)):
-        pid = pine_id(s)
+        pid = pine_key(s)          # v5.37 — prefix-tolerant
         home = None
         if pid:                                       # authoritative join key
             home = next((o for o in reversed(opps)

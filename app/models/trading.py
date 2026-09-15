@@ -404,6 +404,10 @@ class Trade(Base):
     session: Mapped[str] = mapped_column(String(16), default="")  # asia|london|newyork|weekend
     open_time: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, index=True)
     close_time: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    # v5.37 — "when was this row last touched", unanswerable through the
+    # whole v5.23 twin investigation. Set on every heartbeat write.
+    # MIGRATION: ALTER TABLE trades ADD COLUMN updated_at TIMESTAMPTZ;
+    updated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     # Journal fields
     notes: Mapped[str] = mapped_column(Text, default="")
     emotion: Mapped[str] = mapped_column(String(32), default="")

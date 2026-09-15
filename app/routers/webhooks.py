@@ -218,9 +218,14 @@ async def brain_signal(
                       .filter(Signal.symbol == sym,
                               Signal.created_at >= utcnow() - _td(hours=48))
                       .order_by(Signal.created_at.desc()).limit(200).all())
+            # v5.37 — the v7 arm keys some ids as EXCHANGE:SYMBOL:PINE_ID;
+            # compare the bare id so a prefixed re-delivery is still the
+            # same Pine signal (join/dedupe only; the payload stays verbatim).
+            from app.services.fingerprint import pine_key
+
             sig = next((c for c in recent
-                        if str((c.raw_payload or {}).get("pine_signal_id") or "")
-                        == str(pid) and normalize_system(c.system) == arm), None)
+                        if pine_key((c.raw_payload or {}).get("pine_signal_id"))
+                        == pine_key(pid) and normalize_system(c.system) == arm), None)
             if sig is not None:
                 duplicate_of = signal_id      # the re-minted id, for the audit trail
                 signal_id = sig.signal_id     # keep the first-seen identity
@@ -243,7 +248,11 @@ async def brain_signal(
     # whole backfill — but it is recorded as EMPTY and flagged, never
     # invented and never disguised as a market called NONE.
     raw_symbol = payload.get("symbol", sig.symbol or "")
-    symbol_missing = raw_symbol in (None, "", "None", "NONE", "null")
+    # v5.37 — "UNKNOWN" joins the missing set: the 1–6 Sep reconstruction
+    # posts rows whose witnesses name no instrument, and a market called
+    # UNKNOWN would be the v4.20 "NONE" market again.
+    symbol_missing = (raw_symbol in (None, "", "None", "NONE", "null")
+                      or str(raw_symbol).strip().upper() == "UNKNOWN")
     sig.symbol = "" if symbol_missing else canonical_symbol(str(raw_symbol))
     sig.tf = normalize_tf(payload.get("tf", sig.tf or ""))
     # v5.00 — Pine's own fire time, now that the mirror forwards it. Kept

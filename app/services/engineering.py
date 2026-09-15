@@ -320,9 +320,15 @@ def check_signal_volume(db: Session) -> tuple[str, str, list]:
     from app.models.trading import Signal
 
     now = utcnow()
-    today = db.query(Signal).filter(Signal.created_at >= now - timedelta(hours=24)).count()
-    prior = db.query(Signal).filter(Signal.created_at >= now - timedelta(days=8),
-                                    Signal.created_at < now - timedelta(days=1)).count()
+    # v5.37 — a reconstruction row (backfill: true) is HEARD now and was
+    # decided days ago; counting it here would let 26 replayed rows mask
+    # a real collapse on the day they arrive, or fatten the baseline.
+    def _live(rows):
+        return sum(1 for r in rows if not (r.raw_payload or {}).get("backfill"))
+
+    today = _live(db.query(Signal).filter(Signal.created_at >= now - timedelta(hours=24)).all())
+    prior = _live(db.query(Signal).filter(Signal.created_at >= now - timedelta(days=8),
+                                          Signal.created_at < now - timedelta(days=1)).all())
     if prior < 14:
         return "UNKNOWN", f"baseline too thin ({prior} in 7d)", []
     mean = prior / 7.0

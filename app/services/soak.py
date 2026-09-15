@@ -204,7 +204,8 @@ def _executor_word(db: Session, sig) -> dict:
     `executor_status`, `executor_reason`). Read from the signal row's own
     payload first, then the newest decision row for the same id. Empty
     values stay empty — nothing here is inferred."""
-    out = {"ticket": "", "account": "", "status": "", "reason": ""}
+    out = {"ticket": "", "account": "", "status": "", "reason": "",
+           "outcome": "", "pnl_net": "", "exit_reason": "", "closed_at": ""}
     sources = [sig.raw_payload or {}]
     ev = (db.query(DecisionEvent).filter(DecisionEvent.signal_ref == sig.signal_id)
           .order_by(DecisionEvent.id.desc()).first())
@@ -212,7 +213,9 @@ def _executor_word(db: Session, sig) -> dict:
         sources.append(ev.raw_payload or {})
     for p in sources:
         for key, field in (("ticket", "ticket"), ("executor_account", "account"),
-                           ("executor_status", "status"), ("executor_reason", "reason")):
+                           ("executor_status", "status"), ("executor_reason", "reason"),
+                           ("outcome", "outcome"), ("pnl_net", "pnl_net"),
+                           ("exit_reason", "exit_reason"), ("closed_at", "closed_at")):
             if not out[field] and p.get(key) not in (None, "", False):
                 out[field] = str(p.get(key))[:120]
     return out
@@ -270,6 +273,11 @@ def dim_agreement(db: Session, w: dict) -> dict:
                          "detail": (f"the executor attests a fill — ticket {word['ticket']}"
                                     + (f" on account …{word['account'][-4:]}" if word['account'] else "")
                                     + (f", status {word['status']}" if word['status'] else "")
+                                    + (f"; outcome {word['outcome']}" if word['outcome'] else "")
+                                    + (f", pnl_net {word['pnl_net']}" if word['pnl_net'] else "")
+                                    + (f", exit {word['exit_reason']}" if word['exit_reason'] else "")
+                                    + (f", closed_at {word['closed_at']} (as sent — clock unverified)"
+                                       if word['closed_at'] else "")
                                     + " — and no broker-side row exists: no reporter runs on "
                                       "that terminal. One witness, not two; a second needs a "
                                       "reporter on that account (its own platform user and API "
@@ -403,8 +411,13 @@ def dim_rejects(db: Session, w: dict) -> dict:
     evs = (db.query(DecisionEvent)
            .filter(DecisionEvent.created_at >= w["since"], DecisionEvent.created_at <= w["until"],
                    DecisionEvent.status.in_(REJECTED)).all())
-    by_sys = Counter(e.system for e in evs)
-    reasons = Counter((e.system, (e.reason or "unstated")[:60]) for e in evs)
+    # v5.37 — a council that could not run is a COST fact, not a market
+    # signal: "weekly AI budget exhausted" refusals are counted apart from
+    # the gates' refusals and never read as the market being bad.
+    cost = [e for e in evs if "budget" in (e.reason or "").lower()]
+    gated = [e for e in evs if e not in cost]
+    by_sys = Counter(e.system for e in gated)
+    reasons = Counter((e.system, (e.reason or "unstated")[:60]) for e in gated)
     incs = (db.query(Incident)
             .filter(Incident.detected_at >= w["since"], Incident.detected_at <= w["until"]).all())
     open_high = [i for i in incs if i.severity == "HIGH"]
@@ -423,7 +436,8 @@ def dim_rejects(db: Session, w: dict) -> dict:
     else:
         state = CLEAN
     top = "; ".join(f"{s} {r} ×{k}" for (s, r), k in reasons.most_common(5))
-    detail = (f"{len(evs)} refusals ({', '.join(f'{s} {k}' for s, k in by_sys.items()) or 'none'})"
+    detail = (f"{len(gated)} gate refusals ({', '.join(f'{s} {k}' for s, k in by_sys.items()) or 'none'})"
+              f" · {len(cost)} cost refusals (council could not run: AI budget) — a cost fact, not a market signal"
               f" · {len(incs)} incident(s) detected, {len(open_high)} HIGH · {len(fails)} "
               f"execution failures · watchers run: {ran}, never run: {never_ran}"
               + (f" · top reasons: {top}" if top else ""))

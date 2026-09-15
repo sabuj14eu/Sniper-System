@@ -1,5 +1,56 @@
 # Changelog
 
+## 5.37 — the platform note of 15 Sep: nine asks, four in code, five answered
+
+The bot side wrote `PLATFORM_NOTE_2026-09-15.md` listing what the
+platform now receives and what it is asked to do. Each ask, answered:
+
+1. **Symbol-less reconstruction rows — YES, post them.** "UNKNOWN" joins
+   the ingest's missing set: the row is stored with an EMPTY symbol and a
+   `symbol_missing` event, exactly like v4.20's "NONE" rule. A market
+   called UNKNOWN cannot appear on any page.
+2. **A second reporter on the v18 terminal — YES, wanted.** Under its own
+   platform user and API key (the identity journal is per user). Shyam's
+   action; recorded in OPEN_ITEMS.
+3. **Join v18 by (executor_account, ticket), v7 by comment** — built in
+   v5.34; nothing to join for v18 until (2) exists, and the board says
+   ONE WITNESS meanwhile (v5.36). The executor's outcome now rides on
+   that finding: outcome, pnl_net, exit_reason, and `closed_at` printed
+   as sent with "clock unverified" beside it.
+4. **Close INC-0004 with the written cause** — the RESOLVE form on
+   `/admin/engineering` takes a note that goes to the audit log; the
+   cause is "journal writer fault since 1 Sep 13:11Z, fixed 6 Sep". The
+   watcher itself now IGNORES reconstruction rows, so 26 replayed rows
+   can neither mask a real collapse on the day they land nor fatten the
+   baseline.
+5. **Store closed_at verbatim, trust no clock** — raw_payload is verbatim
+   by contract; the board labels it "as sent — clock unverified".
+6. **Tolerate the v7 `EXCHANGE:SYMBOL:PINE_ID` prefix** — `pine_key()`
+   takes the last colon-segment for JOIN and DEDUPE only: a prefixed
+   re-delivery merges into the same row, and the funnel groups both arms'
+   verdicts on one Pine signal as one opportunity. The verbatim id stays
+   in the payload and in the content fingerprint, untouched.
+7. **Run bias_coverage and hand over the symbol** — the paste is in the
+   reply; the output goes to the bot side.
+8. **"Weekly AI budget exhausted" is a cost fact, not a market signal** —
+   dimension 3 counts budget refusals apart from gate refusals and says
+   so; they never enter the gate-reason histogram.
+9. **No broker row is expected for 52901228, and P1 deploys are not
+   readiness** — both already the board's reading; real money stays
+   NO-GO on the bot side's four reasons.
+
+**And the ride v5.34 missed:** `trades.updated_at`, the column the whole
+v5.23 twin investigation wanted ("when was this row last touched"), set
+on every heartbeat write.
+
+### MIGRATION (one ALTER before the restart)
+```
+cd /srv/brotherbot && docker compose exec -T db psql -U brotherbot -d brotherbot -c "ALTER TABLE trades ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ;"
+```
+Correct output: `ALTER TABLE`. The guard reads DOWN until it runs.
+
+838 tests.
+
 ## 5.36 — one witness is its own fact, and "neither filled" was an inference
 
 The bot side corrected the platform session on 11 Sep, and the

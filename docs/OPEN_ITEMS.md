@@ -62,6 +62,25 @@ land. UNKNOWN count 1 stays UNKNOWN until INC-0004's first post-deploy
 journal row exists; no Pine alert has fired since the 01:30Z restart,
 and the platform does not infer why.
 
+### PLATFORM NOTE 2026-09-15 — ANSWERED (v5.37); what is still open from it
+
+Answers are in CHANGELOG 5.37. Still open, by owner:
+- **Shyam:** create the second platform user + write API key for a
+  reporter on the v18 terminal (52901228); RESOLVE INC-0004 on
+  `/admin/engineering` with the note "journal writer fault since 1 Sep
+  13:11Z, fixed 6 Sep"; run `python -m scripts.bias_coverage` and hand
+  the silent symbol to the bot side.
+- **Bot side:** post the held symbol-less reconstruction rows (answer:
+  YES, `symbol` may be "UNKNOWN" or empty — stored EMPTY, flagged, never
+  a market); run reporter 1.8.0 on the v18 terminal once the key exists.
+- **Platform:** nothing. Development stays stopped; the soak runs to
+  17 Sep 15:47 UTC. PLAT-CF-1 (counterfactual classifier) and the ICT
+  feature layer stay QUEUED behind the soak by the same order — named
+  here so "stopped" is not read as "forgotten".
+- **Not built, on purpose:** any page that reads the v7 checkout's git
+  state, the ISO gates, or the closed_at clock — those are bot-side
+  facts the platform receives, never measures.
+
 ### THE v18 ACCOUNT HAS NO BROKER WITNESS (found 2026-09-11, by the bot side's correction)
 
 The platform session read day-2's two unfilled-looking v18 approvals as
