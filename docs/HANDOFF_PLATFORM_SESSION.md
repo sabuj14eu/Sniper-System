@@ -1,6 +1,6 @@
-# HANDOFF — the platform session (written 2026-09-02, v5.17; updated 2026-09-05, v5.32)
+# HANDOFF — the platform session (written 2026-09-02, v5.17; updated 2026-09-05, v5.32; updated 2026-09-15, v5.44)
 
-This is for the NEXT Claude window. State below is as of v5.32 (the merge of two windows — see CHANGELOG 5.32). Read
+This is for the NEXT Claude window. State below is as of v5.44 (2026-09-15 night; CHANGELOG 5.33–5.44 are the soak's own story). Read
 CLAUDE.md first (the laws), then this file (the state and the habits),
 then `docs/OPEN_ITEMS.md` (the debts). Do not start work until you have
 read all three. **As of 2026-09-05 DEVELOPMENT IS STOPPED by Shyam's
@@ -72,6 +72,50 @@ traceback, the version chip on any page reads the new VERSION.
 
 ## 3. THE STATE ON HANDOFF
 
+- **v5.44 on the branch, v5.43 live on the box (v5.44 deploy line
+  handed over, output not yet pasted).** 860 tests. The soak is on day
+  6 of 7 (started 10 Sep 15:47 UTC, ends 17 Sep 15:47 UTC); eight
+  records on `/admin/soak-history`. Twelve releases between 5.33 and
+  5.44, every one a cause the soak found, none a trading change:
+  attribution-v1 (v5.34, join by ticket or comment, never by symbol),
+  ONE WITNESS as its own state (v5.36), idempotent decision ingest and
+  the dedupe script (v5.38, run on the box: 9 groups, 18 rows), the
+  hit check `scripts.signal_hit_check` (v5.39–v5.40: did the printed
+  levels hit — two witnesses, then three, bars-not-wall-clock, CANNOT
+  SEPARATE on same-bar), PLAT01 (v5.41: a stale UNIQUE index is code
+  ahead of its migration — the guard sees the class, `/register` says
+  the reason, `backfill_v7_settings` wrote 4 rows), the bot side's
+  ruler corrections (v5.42: duplicates by system, broker stop vs
+  exec_sl, one ticket under two users is a twin), the news state feed
+  (v5.43: `GET /api/v1/news/state`, CLEAR/BLOCK/UNKNOWN, fail closed,
+  `/desk/news-state`), and exec_update rows counted apart plus the
+  decision_id identity (v5.44). No ALTER since v5.37's
+  `trades.updated_at`.
+- **The deploy line for this state** (fast-forward into the box's
+  checkout, never a checkout; build without cache when a route was added):
+
+  Linux box: vmi3221804
+  ```
+  cd /srv/brotherbot && git fetch origin claude/platform-ui-handoff-work-4qgem9 && git merge --ff-only origin/claude/platform-ui-handoff-work-4qgem9 && docker compose up -d --build app && sleep 20 && curl -s localhost:8000/readyz
+  ```
+  Correct output ends with `Fast-forward`, a restart, `{"ready":true,...}`.
+  When the guard has a new class, preflight first: `docker compose build
+  app && docker compose run --rm --no-deps app python -c "…check_schema…"`
+  (CHANGELOG 5.41 has the exact line) and restart only on MATCH/DEGRADED.
+- **The bot side at close of 15 Sep:** brain 0f8f49d, v7 b510d81,
+  developer 51c8e4e, all clean; nothing deployed on a box tonight; real
+  money NO-GO by their four reasons. Their after-soak deploy list, in
+  order, each one paste and one restart at Shyam's gate: (1) brain pull
+  + restart → exec levels at PLACEMENT (`exec_sl`, `exec_tp`,
+  `exec_entry_req`, `exec_lots`, `exec_order_type`, `exec_levels_source`
+  on the executed row); (2) v7 pull + restart → `broker_comment` and
+  `decision_id` live together; (3) EXEC02 evidence on the executor's
+  error path (10016), then EXEC01 (USOIL→XTIUSD) only if Shyam says v18
+  trades OIL; (4) `position_ticket` append; (5) NEWS01 three-state gate
+  on v7 reading its own fetch AND `/api/v1/news/state`; (6) `UST10Y_U6`
+  out of the reporter list.
+- **Historical bullets below are kept as written on 2026-09-05.**
+
 - **v5.32 ready (branch `claude/platform-ui-handoff-work-4qgem9`);
   v5.25.4 live on the box.** 822 tests. Seven releases on 2026-09-05, one organ each,
   closing every Section-5 debt: v5.25 legend audit (`/desk/legend`),
@@ -131,26 +175,43 @@ traceback, the version chip on any page reads the new VERSION.
 
 ## 4. PENDING — SHYAM'S, NO DEADLINE
 
-Two MT5 clicks (GOLD #1900277473 close; SILVER orphan stop). INC-0001
-APPROVE/RESOLVE, INC-0003 RESOLVE on `/admin/engineering`. DD-guard numbers. PLAT-EXPOSURE-1
-(NVDA+US100 as one exposure).
+Five decisions, each logged when made (OPEN_ITEMS "RECORD #7"): the
+weekly AI budget ($10 ≈ 25 council runs; 13 refusals in 7 days);
+whether v18 trades OIL at all; DXY's roll to Z6 (done by the bot side;
+the canonical series carries a basis gap at the roll); WIN01 (a second
+executor launcher as a scheduled task — one launcher); the across-users
+dedupe of the twenty twin tickets written during INC-0013 (user 14 owns
+52901228). Older, unchanged: INC-0001 APPROVE/RESOLVE, INC-0003 RESOLVE,
+DD-guard numbers, PLAT-EXPOSURE-1, PLAT-SEC-1 (a WRITE key went through
+chat on 15 Sep and is being rotated — confirm the old one shows REVOKED).
+The Fed-day global stop is his, offered by the bot side; the platform's
+news feed shows the BLOCK windows once the hourly calendar post lands.
 
 ## 5. PENDING — YOURS, WHEN ASKED
 
-All five Section-5 debts CLOSED 2026-09-05 (v5.25–v5.29; proofs in
-OPEN_ITEMS "START HERE"). What remains is the soak, which is reading,
-not building:
+The soak is reading, not building; every release since v5.33 was a
+cause the soak found, and that is the only kind allowed until 17 Sep
+15:47 UTC. After the human review, in this order, one organ each:
 
-- Day 1 after the deploy: verify `/readyz` MATCH, `/desk/legend` PASS,
-  `/admin/engineering` shows SCHEMA MATCH and the identity journal with
-  one row per reporter, `/soak` RUNNING day 1 after Shyam presses Start.
-- Daily: `scripts.soak_report --record`; explain any OPEN item in
-  dimension 7 the day it appears (write it in OPEN_ITEMS).
-- Day 7+: the human review. Bring the seven records on `/admin/soak-history`; the board never
-  says GO and neither do you — you list what was found.
-- Deferred by explicit decision, unchanged: PLAT-SEC-1 (secrets rotate
-  before any real account), PLAT-EXPOSURE-1 (Shyam's logged number),
-  `trades.updated_at` (next time `trades` is migrated).
+- **Read record #9 (the last)** with Shyam. The board never says GO
+  and neither do you. The three items a real-money review reads first:
+  EXEC02 (three council approvals refused by the broker, 10016),
+  V7ATTR01 (five v7 fills on 52834417 with no comment join), and the
+  twin rows of INC-0013.
+- **The hit check learns `exec_order_type`** once the brain restart puts
+  placement fields on the executed row: a MARKET order fills at the
+  first bar, so limit semantics (NO-FILL) never apply to it, and the
+  "which families enter at market" question answers itself per row.
+- **`dedupe_trade_twins --across-users`** with every removed row in
+  audit_log, only after Shyam's decision names the owner per account.
+- **A per-class daily-break table for the market clock** (metals
+  ~20:55–22:05 UTC, indices/oil 21:00–22:00, CME 21:00–22:00, broker
+  EEST): the feed diagnosis at 22:05 UTC calls five symbols "stopped"
+  every weekday. A threshold change — its falsifier is in OPEN_ITEMS.
+- **`BB_GIT_COMMIT`** in the compose environment so records stop saying
+  "commit UNKNOWN" (a label; the version is the identity).
+- Deferred by explicit decision, unchanged: PLAT-SEC-1, PLAT-EXPOSURE-1,
+  PLAT-CF-1, the ICT feature layer.
 
 ---
 
@@ -262,6 +323,36 @@ account registry. Including things that merely look like tokens.
 
 ---
 
+### Learned 2026-09-06 → 2026-09-15 (the soak window)
+
+- **A number pattern is not a finding.** Four broker tickets sat 2–60
+  numbers from four mirror tickets and the session called the join key
+  broken. They were the other account's fills of the same alerts. An
+  inference from proximity goes on record as an inference, and the
+  probe decides.
+- **Name a hypothesis as one, and hand over the command that reads the
+  truth before the command that changes anything.** PLAT01: the session
+  said "users.phone NOT NULL" from the code path; `\d bot_settings`
+  said a stale unique index. The log command went first, and that is
+  the only reason the wrong ALTER was never run.
+- **Gate the push on the suite's exit code, never on its last line.**
+  `pytest | tail -1 && git push` pushed seven failures once; the exit
+  code of the pipeline was tail's. Run the suite to a file, read `$?`.
+- **Rows written during an incident outlive the incident.** INC-0013
+  closed on both sides and the twenty twin tickets are still twins;
+  the finding names them until a logged dedupe removes them.
+- **A stale UNIQUE index is code ahead of its migration**, the same
+  class as a missing column: a write the model allows and the database
+  refuses. Compare by column set, never by name — production's stray
+  carried the model's own index name.
+- **An update by contract is a new row, never an overwrite, and never a
+  duplicate.** `exec_update`, `backfill`, `decision_id`: each carries an
+  identity so a re-post is one row and a re-evaluation is two.
+- **Two witnesses, compared, never merged.** Candles vs executor vs
+  broker on the hit check; broker stop vs exec_sl vs print on the board;
+  the platform's calendar vs v7's fetch on news. AGREE / DISAGREE / ONE
+  WITNESS / CANNOT SEPARATE / NOT MEASURED are the only words.
+
 ## 7. HOW THIS SESSION THINKS — the habits, in order
 
 1. **Findings first, then code.** Trace the paste in code. Say what is
@@ -301,11 +392,13 @@ account registry. Including things that merely look like tokens.
 > `claude/platform-ui-handoff-work-4qgem9` (the box's checkout is
 > `claude/brother-bot-trading-platform-58o7gr`; the deploy line pulls
 > the new branch into it), deployed at `/srv/brotherbot` on Linux box
-> vmi3221804. DEVELOPMENT IS STOPPED: a 7-day shadow soak is running
-> and your job is to read `/soak` with me, not to build. Before doing
+> vmi3221804. DEVELOPMENT IS STOPPED: the 7-day shadow soak ends 17 Sep
+> 15:47 UTC; your job is to read `/admin/soak-history` with me, and the
+> only building allowed is a cause the soak found (CHANGELOG 5.33–5.44
+> show what that looks like). Before doing
 > anything, read `CLAUDE.md`, then `docs/HANDOFF_PLATFORM_SESSION.md`,
-> then `docs/OPEN_ITEMS.md`, then CHANGELOG entries 5.25–5.32 (two windows both numbered
-> from 5.25; 5.32 explains). You own
+> then `docs/OPEN_ITEMS.md`, then CHANGELOG entries 5.33–5.44 (the soak's own
+> story; 5.32 explains the two windows before it). You own
 > the platform/UI side only; the bot and brain side belongs to another
 > session — never touch or propose changes to `/home/shyam/brain-v2` or
 > `/home/shyam/brother_sniper_v7`. Never `git checkout` another branch
