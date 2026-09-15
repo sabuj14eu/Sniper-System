@@ -114,7 +114,7 @@ def test_a_thin_weekend_horizon_is_open_not_timeout_and_same_bar_cannot_separate
 
 def test_the_broker_row_joined_by_attribution_is_a_witness_of_its_own(client):
     from app.database import SessionLocal
-    from app.models.trading import Signal, Trade
+    from app.models.trading import MT5Account, Signal, Trade
     from app.models.user import User
 
     _post(client, "HIT-BROKER", "HITBRK", "BUY", 100.0, 99.0, 102.0)
@@ -123,10 +123,13 @@ def test_the_broker_row_joined_by_attribution_is_a_witness_of_its_own(client):
     db = SessionLocal()
     try:
         uid = db.query(User).filter_by(phone="+10000000001").first().id
+        acc = db.query(MT5Account).filter_by(user_id=uid).first()   # dashboards read trade.account
         for sid, profit in (("HIT-BROKER", 4.0), ("v7-HIT-NOLEVELS", -3.0)):
             sig = db.query(Signal).filter_by(signal_id=sid).first()
-            db.add(Trade(user_id=uid, signal_id=sig.id, ticket=f"T{sig.id}", symbol="HITBRK",
-                         direction="BUY", status="closed", profit=profit, commission=-0.5))
+            db.add(Trade(user_id=uid, account_id=acc.id, signal_id=sig.id, ticket=f"T{sig.id}",
+                         symbol="HITBRK", direction="BUY", status="closed", profit=profit,
+                         commission=-0.5, entry_price=100.0, exit_price=102.0,
+                         open_time=T0, close_time=T0 + timedelta(hours=1)))   # a closed row has a close time
         db.commit()
     finally:
         db.close()

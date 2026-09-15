@@ -80,17 +80,24 @@ def broker_word(db, sig: Signal) -> dict:
     """The reporter's trade row joined to this print by attribution-v1
     (`Trade.signal_id` is SET only by ticket or comment, never by symbol).
     WIN / LOSS by the broker's own net (profit+commission+swap) on a CLOSED
-    row; OPEN while open; '' when no row is joined. Never inferred."""
-    t = (db.query(Trade).filter(Trade.signal_id == sig.id)
-         .order_by(Trade.id.asc()).first())
-    if t is None:
-        return {"ticket": "", "login": "", "state": "", "net": None}
-    login = t.account.login if t.account else ""
-    if t.status != "closed":
-        return {"ticket": t.ticket, "login": login, "state": "OPEN", "net": None}
-    net = round((t.profit or 0.0) + (t.commission or 0.0) + (t.swap or 0.0), 2)
-    return {"ticket": t.ticket, "login": login,
-            "state": "WIN" if net > 0 else "LOSS" if net < 0 else "FLAT", "net": net}
+    row; OPEN while open; '' when no row is joined. A joined row on ANOTHER
+    symbol is a conflict (a stale FK after a deletion, or a wrong mapping)
+    — refused as a witness and named in the note. Never inferred."""
+    none = {"ticket": "", "login": "", "state": "", "net": None}
+    conflicts = []
+    for t in db.query(Trade).filter(Trade.signal_id == sig.id).order_by(Trade.id.asc()).all():
+        if t.symbol and sig.symbol and t.symbol != sig.symbol:
+            conflicts.append(f"trade {t.ticket} joined to this print is on {t.symbol}, not {sig.symbol}")
+            continue
+        login = t.account.login if t.account else ""
+        if t.status != "closed":
+            return {"ticket": t.ticket, "login": login, "state": "OPEN", "net": None}
+        net = round((t.profit or 0.0) + (t.commission or 0.0) + (t.swap or 0.0), 2)
+        return {"ticket": t.ticket, "login": login,
+                "state": "WIN" if net > 0 else "LOSS" if net < 0 else "FLAT", "net": net}
+    if conflicts:
+        return {**none, "conflict": "; ".join(conflicts)}
+    return none
 
 
 def same_bar(direction: str, entry: float, sl: float, tp1: float, rows: list) -> bool:
@@ -145,7 +152,8 @@ def check_signal(db, sig: Signal, now: datetime, horizon_h: int) -> dict:
            "broker_ticket": broker["ticket"], "broker_login": broker["login"],
            "broker_state": broker["state"], "broker_net": broker["net"],
            "witness2": witness2, "witness2_who": witness2_who,
-           "brain_outcome": sig.outcome or "", "r": None, "note": ""}
+           "brain_outcome": sig.outcome or "", "r": None,
+           "note": broker.get("conflict", "")}
     if not (sig.direction in ("BUY", "SELL") and sig.entry and sig.sl and sig.tp1):
         out.update(candle_outcome="NO_LEVELS", verdict=NOT_MEASURED,
                    note=("no entry/SL/TP1 on the print — nothing to replay; the broker column "
