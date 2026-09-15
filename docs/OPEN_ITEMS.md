@@ -95,6 +95,34 @@ Answers are in CHANGELOG 5.37. Still open, by owner:
   is a finding to read (ticket vs printed level), never a merge; if it
   shows NOT MEASURED for a symbol the reporter covers, the candle feed
   has a gap and `candle_audit` is the next check.
+- **FIRST HIT-CHECK RUN, 2026-09-15 16:13Z (14 days, 113 prints, candle
+  witness only — a NOTE by the Evidence Law, never a gate):**
+  - **SS (session-call) prints bleed:** 5 TP1 vs 26 SL over 31 decided
+    (16% win, −16.0 R net). SS BUY is 1 of 19. SC: 15/7 (68%, +4.8 R,
+    but 7 NO-FILL). PB: 16/13 (55%, +1.4 R). Crypto carries the loss:
+    BTC 3/11, ETH 4/11. This is the sensor's own hit-rate on its printed
+    levels — the council's filter is a separate fact.
+  - **The council's filter points the right way:** approved prints 15/11
+    (58%, +1.7 R), rejected 21/35 (38%, −11.6 R). But every SS approval
+    that decided lost (0 of 5). n<20 per cell — CANNOT SEPARATE which SS
+    trait the council should see; the two-population rule (Evidence
+    Authority) needs v7's own filled trades to say the same thing.
+  - **Executor levels are not printed levels (question, bot side):** the
+    validated ladder (1.5×ATR stop, session TP 1.0/1.8 ATR) means the
+    executor may close at levels the print never named. A DISAGREE row
+    can be ladder-vs-print, not a fault. Ask: append `exec_sl`, `exec_tp`
+    to the executor-outcome row (append-only) so the check compares like
+    with like.
+  - **Which families enter at MARKET?** SS-SELL US30 7 Sep 10:15: printed
+    entry never touched, executor holds a TP ticket. Limit semantics on a
+    market family will always read NO-FILL. Bot side to state the entry
+    type per family; the platform will not infer it.
+  - **OIL has no candle feed** (4 prints NOT MEASURED). Reporter symbol
+    coverage is a bot-side fact; `bias_coverage` and `candle_audit` are
+    the checks.
+  **Falsifier for the SS finding:** the next 14-day run with n≥20 SS
+  decided rows shows win% within 10 points of 16%; if it shows ≥40%, the
+  first fortnight was the regime, not the family.
 - **Platform otherwise:** nothing. Development stays stopped; the soak
   runs to 17 Sep 15:47 UTC. PLAT-CF-1 (counterfactual classifier) and the ICT
   feature layer stay QUEUED behind the soak by the same order — named

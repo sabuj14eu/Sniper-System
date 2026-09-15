@@ -95,3 +95,45 @@ def test_open_inside_horizon_and_rejected_prints_only_with_all(client):
         assert _row(rep_all, "HIT-REJ")["status"] == "rejected"
     finally:
         db.close()
+
+
+# ---- v5.40: bars not wall-clock, same-bar is CANNOT SEPARATE, the broker is a witness ----
+
+def test_a_thin_weekend_horizon_is_open_not_timeout_and_same_bar_cannot_separate(client):
+    _post(client, "HIT-FRIDAY", "HITFRI", "SELL", 30.0, 31.0, 28.0)
+    _bars("HITFRI", [(29.9, 30.2), (29.5, 30.1)])                       # two bars, then the weekend
+    _post(client, "HIT-SAMEBAR", "HITSAME", "BUY", 100.0, 99.0, 102.0)
+    _bars("HITSAME", [(99.95, 100.3), (98.5, 102.5)])                    # fill, then one bar spans both
+    rep, text = _run()                                                   # now = T0+72h: wall-clock horizon long gone
+    fri, same = _row(rep, "HIT-FRIDAY"), _row(rep, "HIT-SAMEBAR")
+    assert fri["candle_outcome"] == "OPEN" and fri["verdict"] == "OPEN" and fri["bars"] == 2
+    assert same["candle_outcome"] == "SL" and same["verdict"] == "CANNOT SEPARATE"
+    assert "cannot order" in same["note"]
+    assert "CANNOT SEPARATE 1" in text
+
+
+def test_the_broker_row_joined_by_attribution_is_a_witness_of_its_own(client):
+    from app.database import SessionLocal
+    from app.models.trading import Signal, Trade
+    from app.models.user import User
+
+    _post(client, "HIT-BROKER", "HITBRK", "BUY", 100.0, 99.0, 102.0)
+    _bars("HITBRK", [(99.9, 100.5), (100.8, 102.3)])
+    _post(client, "v7-HIT-NOLEVELS", "HITBRK", "BUY", 100.0, 0, 0, status="closed")
+    db = SessionLocal()
+    try:
+        uid = db.query(User).filter_by(phone="+10000000001").first().id
+        for sid, profit in (("HIT-BROKER", 4.0), ("v7-HIT-NOLEVELS", -3.0)):
+            sig = db.query(Signal).filter_by(signal_id=sid).first()
+            db.add(Trade(user_id=uid, signal_id=sig.id, ticket=f"T{sig.id}", symbol="HITBRK",
+                         direction="BUY", status="closed", profit=profit, commission=-0.5))
+        db.commit()
+    finally:
+        db.close()
+    rep, text = _run(include_all=True)
+    brk, nolev = _row(rep, "HIT-BROKER"), _row(rep, "v7-HIT-NOLEVELS")
+    assert brk["broker_state"] == "WIN" and brk["broker_net"] == 3.5
+    assert brk["witness2"] == "TP" and brk["witness2_who"] == "broker" and brk["verdict"] == "AGREE"
+    assert nolev["candle_outcome"] == "NO_LEVELS" and nolev["broker_state"] == "LOSS"
+    assert "only witness" in nolev["note"]
+    assert "v7" in rep["cells"] and "WIN +3.50" in text

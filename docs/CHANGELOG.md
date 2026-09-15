@@ -1,3 +1,37 @@
+## 5.40 — the first hit-check run on the box: two faults in the ruler, one finding in the sensor
+
+Shyam ran `scripts.signal_hit_check --days 14 --all` (113 prints). The
+ruler had two faults, fixed here; the finding it exposed is recorded in
+OPEN_ITEMS, not acted on (Evidence Law: a note, not a gate).
+
+**Faults in the ruler**
+- **The horizon was wall-clock.** A Friday 19:15 print "timed out" with
+  five bars because 48 hours of the weekend hold no bars; two of the five
+  DISAGREE rows were this. The horizon is now **192 closed 15m bars**;
+  a window with fewer bars is OPEN, never TIMEOUT. A fresh print with
+  no closed bar yet reads OPEN, not NO_DATA; NO_DATA is reserved for no
+  bars 48h after the print (OIL: the reporter carries no OIL feed).
+- **Same-bar SL and TP1 was reported as SL.** The lab's SL-first rule is
+  a convention for a bar that touched both, not an observation. Such a
+  row is now **CANNOT SEPARATE**, with the convention's answer and the
+  other witness's answer both in the note. The GOLD row of 8 Sep 15:15
+  (candles SL, executor TP) is the case to re-read this way.
+
+**A third witness.** The reporter's own trade row, joined by
+attribution-v1 (ticket or comment, never symbol/direction), now stands
+in a `broker` column: WIN / LOSS / FLAT by the broker's net on a closed
+row, OPEN while open. When the executor has not spoken, the broker's
+word is the second witness and the row says which one spoke. The
+thirteen v7 close rows carry no printed levels (entry only) and read
+NO_LEVELS; with the reporter on 52834417 their broker column is their
+witness.
+
+**Family × cut cells.** win% over decided rows (TP1+SL), net R, split by
+family (SS / SC / PB / v7), by council status (approved / rejected) and
+by side, every cell labelled by the Evidence Law.
+
+Tests: `tests/test_signal_hit_539.py` (+2). No ALTER.
+
 ## 5.39 — did the printed levels really get hit? two witnesses, side by side
 
 Shyam asked: "check bot print signal really hit". The platform could not
