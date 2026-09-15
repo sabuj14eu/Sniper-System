@@ -205,7 +205,10 @@ def _executor_word(db: Session, sig) -> dict:
     payload first, then the newest decision row for the same id. Empty
     values stay empty — nothing here is inferred."""
     out = {"ticket": "", "account": "", "status": "", "reason": "",
-           "outcome": "", "pnl_net": "", "exit_reason": "", "closed_at": ""}
+           "outcome": "", "pnl_net": "", "exit_reason": "", "closed_at": "",
+           # v5.42 — the executor's PLACED levels and the close receipt
+           # (append-only fields, live on the mirror since 15 Sep 19:17Z)
+           "exec_sl": "", "exec_tp": "", "close_price": "", "deal_ticket": ""}
     sources = [sig.raw_payload or {}]
     ev = (db.query(DecisionEvent).filter(DecisionEvent.signal_ref == sig.signal_id)
           .order_by(DecisionEvent.id.desc()).first())
@@ -215,7 +218,9 @@ def _executor_word(db: Session, sig) -> dict:
         for key, field in (("ticket", "ticket"), ("executor_account", "account"),
                            ("executor_status", "status"), ("executor_reason", "reason"),
                            ("outcome", "outcome"), ("pnl_net", "pnl_net"),
-                           ("exit_reason", "exit_reason"), ("closed_at", "closed_at")):
+                           ("exit_reason", "exit_reason"), ("closed_at", "closed_at"),
+                           ("exec_sl", "exec_sl"), ("exec_tp", "exec_tp"),
+                           ("close_price", "close_price"), ("deal_ticket", "deal_ticket")):
             if not out[field] and p.get(key) not in (None, "", False):
                 out[field] = str(p.get(key))[:120]
     return out
@@ -481,11 +486,15 @@ def dim_duplicates(db: Session, w: dict) -> dict:
                                        f"re-posted and the ingest stored twice (pre-v5.38 rows: "
                                        f"run scripts.dedupe_decision_twins)",
                              "explained": False})
-    dup_dec = Counter((d.signal_ref, d.status) for d in devs)
-    for (ref, st), k in dup_dec.items():
+    # v5.42 — keyed by SYSTEM too: v7's verdict and v18's verdict on the
+    # same Pine id are two arms speaking, never a duplicate (the SS-SELL
+    # "twice" of 15 Sep was one BSv7 row + one BSv18 row).
+    dup_dec = Counter((d.signal_ref, d.system or "?", d.status) for d in devs)
+    for (ref, system, st), k in dup_dec.items():
         if k > 1:
-            findings.append({"kind": "duplicate_decision", "ref": ref,
-                             "detail": f"{k} decision rows say {st} for one signal",
+            findings.append({"kind": "duplicate_decision", "ref": f"{ref} ({system})",
+                             "detail": f"{k} {system} decision rows say {st} for one signal — "
+                                       f"the same alert evaluated {k} times on one arm",
                              "explained": False})
     merged = (db.query(SignalEvent)
               .filter(SignalEvent.stage == "duplicate_ingest",
@@ -516,17 +525,46 @@ def dim_stops(db: Session, w: dict) -> dict:
     sig_by_id = {s.id: s for s in db.query(Signal).filter(
         Signal.id.in_([t.signal_id for t in trades] or [0])).all()}
     compared = 0
+    # v5.42 — ONE row per ticket. Two broker rows for one ticket under two
+    # users is the v5.23 twin shape (two writers on one terminal); it is
+    # named once as what it is, never as two stop findings.
+    by_ticket: dict[str, list] = {}
     for t in trades:
+        by_ticket.setdefault(t.ticket or f"row{t.id}", []).append(t)
+    for tk, rows in by_ticket.items():
+        users = sorted({r.user_id for r in rows})
+        if len(rows) > 1 and len(users) > 1:
+            findings.append({"kind": "trade_twin_across_users", "ref": f"ticket {tk} {rows[0].symbol}",
+                             "detail": f"{len(rows)} broker rows for one ticket under users "
+                                       f"{users} — two writers on one terminal (the v5.23 shape); "
+                                       f"one reporter per terminal, each with BB_MT5_PATH set",
+                             "explained": False})
+        t = rows[0]
         s = sig_by_id.get(t.signal_id)
-        if s is None or s.sl is None or t.sl is None:
+        if s is None or t.sl is None:
             continue
+        # v5.42 — the reference is the EXECUTOR's placed stop when the mirror
+        # carries it (exec_sl, live since 15 Sep 19:17Z): v18 stops are
+        # computed with an ATR pad and never equal Pine's print, so broker
+        # vs print disagrees by design. Broker vs exec_sl is the comparison;
+        # broker vs print only when the executor sent nothing, and it says so.
+        word = _executor_word(db, s)
+        try:
+            ref_sl = float(word["exec_sl"]) if word["exec_sl"] else None
+        except ValueError:
+            ref_sl = None
+        ref_name = "executor stop (exec_sl)"
+        if ref_sl is None:
+            if s.sl is None:
+                continue
+            ref_sl, ref_name = float(s.sl), "printed stop (the executor sent no exec_sl — print, not placement)"
         compared += 1
-        if abs(float(t.sl) - float(s.sl)) > PRICE_TOL * max(1.0, abs(float(s.sl))):
-            widened = ((t.direction == "BUY" and float(t.sl) < float(s.sl)) or
-                       (t.direction == "SELL" and float(t.sl) > float(s.sl)))
+        if abs(float(t.sl) - ref_sl) > PRICE_TOL * max(1.0, abs(ref_sl)):
+            widened = ((t.direction == "BUY" and float(t.sl) < ref_sl) or
+                       (t.direction == "SELL" and float(t.sl) > ref_sl))
             findings.append({"kind": "stop_widened" if widened else "stop_moved",
                              "ref": f"ticket {t.ticket or t.id} {t.symbol}",
-                             "detail": f"broker stop {t.sl} vs decision stop {s.sl} — "
+                             "detail": f"broker stop {t.sl} vs {ref_name} {ref_sl} — "
                                        + ("WIDENED (Iron Rule 3)" if widened else
                                           "moved (tighter or breakeven); the platform cannot "
                                           "say who moved it"),

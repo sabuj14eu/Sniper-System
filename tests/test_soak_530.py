@@ -169,7 +169,8 @@ def test_duplicates_and_rejects_count_what_worked_and_flag_what_did_not(client, 
         w = soak_window(db)
         dup = dim_duplicates(db, w)
         assert dup["state"] == FINDING
-        assert any(f["kind"] == "duplicate_decision" and f["ref"] == "SOAK-R1" for f in dup["findings"])
+        assert any(f["kind"] == "duplicate_decision" and f["ref"].startswith("SOAK-R1 (")
+                   for f in dup["findings"])                       # v5.42: ref carries the arm
         rej = dim_rejects(db, w)
         assert rej["n"] >= 1 and "v7" in rej["detail"] and "soak fixture" in rej["detail"]
         assert "a refusal is not a finding" in rej["note"]

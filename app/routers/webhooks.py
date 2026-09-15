@@ -400,7 +400,11 @@ def decision_identity(item: dict) -> tuple | None:
     if not sid:
         return None
     if str(item.get("kind") or "") == "executor_outcome":
-        return (sid, "executor_outcome", str(item.get("ticket") or ""))
+        # v5.42 — a re-post flagged exec_update (the executor's placed levels
+        # for a close stored before 15 Sep 19:17Z) is a NEW row, never an
+        # overwrite: readers take the newest, history keeps the first.
+        kind = "executor_outcome_update" if item.get("exec_update") else "executor_outcome"
+        return (sid, kind, str(item.get("ticket") or ""))
     if item.get("backfill"):
         status = str(item.get("status", item.get("reject_status", item.get("action", "")))).lower()
         return (sid, status, str(item.get("ts") or item.get("timestamp") or ""))

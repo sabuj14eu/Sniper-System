@@ -62,6 +62,45 @@ land. UNKNOWN count 1 stays UNKNOWN until INC-0004's first post-deploy
 journal row exists; no Pine alert has fired since the 01:30Z restart,
 and the platform does not infer why.
 
+### RECORD #7 ANSWERED BY THE BOT SIDE (15 Sep, developer bea512a) — what each side still owes
+
+**On record, platform:** the four "orphan" tickets (1927883080,
+1927939375, 1928081485, 1934136045) were read here as a join-key
+mismatch from ticket proximity. The probe: no such deals on 52901228;
+they are v7 fills on 52834417 of the same Pine alerts. An inference
+from a number pattern is not a finding. The real question is
+**V7ATTR01: why the v7 comment join missed them** — Shyam's paste
+(trade rows with user, account, comment) decides whether the rows carry
+no BS_ comment or the heartbeat never carried the mapping (a position
+closed before the next beat is never mapped: propose the mapping is
+posted at PLACEMENT, not only while open).
+
+**Shyam's decisions, each logged when made:** (1) BRAIN_AI_WEEKLY_BUDGET_USD
+— $10/week buys ~25 council runs at $0.39; 13 refusals in 7 days;
+(2) does v18 trade OIL at all (executor symbol map has no oil entry,
+v7 refuses OIL by design); (3) USA500: remove from the core bias set or
+accept AMBER; (4) DXY roll U6→Z6 in the reporter (U6 last bar 11 Sep
+23:45; Z6 live) — **the canonical DXY series carries a basis gap at the
+roll; any analysis spanning 15 Sep must know**; (5) WIN01: the scheduled
+task BrotherV18Executor beside the SniperExecutorV18 service — one
+launcher.
+
+**Bot side, after the soak, by their own ordering:** EXEC02 (10016
+invalid stops ×3: the error path drops the sent stops — evidence first,
+then normalise-and-refuse); EXEC01 (USOIL→XTIUSD map entry, if decision
+2 says yes); decision_id on v7 rows; position_ticket append for the
+re-open exception; NEWS01 three-state gate (CLEAR / BLOCK / UNKNOWN,
+UNKNOWN blocks) — proposal, not applied; the 222 pre-19:17Z closes
+re-posted with `exec_update: true` (platform answer: yes, re-post; the
+ingest stores each as a new row).
+
+**Two writers on 52901228, still to be seen:** the bot side says brain
+mirror + reporter, by design. But only the reporter endpoint creates a
+broker row, and ticket 1934667536 has TWO. Either the first user's
+reporter is attached to the 52901228 terminal (`BB_MT5_PATH` empty →
+the package picks a terminal), or a second instance posts under the
+first key. The same paste names the users.
+
 ### PLAT01 — /register 500: A STALE UNIQUE INDEX (found by the bot side, 2026-09-15)
 
 `ix_bot_settings_user_id` (unique, one-row-per-user era) survived the

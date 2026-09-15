@@ -117,6 +117,32 @@ def same_bar(direction: str, entry: float, sl: float, tp1: float, rows: list) ->
     return False
 
 
+def _num(v):
+    try:
+        return float(v) if v not in ("", None) else None
+    except (TypeError, ValueError):
+        return None
+
+
+def close_placement(direction: str, entry, sl, tp1, close) -> str:
+    """Where the executor's close_price sits against the PRINTED levels:
+    AT_TP1 / AT_SL (within 10% of the risk), BETWEEN, BEYOND_TP, BEYOND_SL,
+    '' when any number is missing. A reading, never a verdict."""
+    if close is None or not (direction in ("BUY", "SELL") and entry and sl and tp1):
+        return ""
+    risk = abs(float(entry) - float(sl))
+    if risk <= 0:
+        return ""
+    tol = 0.1 * risk
+    if abs(close - float(tp1)) <= tol:
+        return "AT_TP1"
+    if abs(close - float(sl)) <= tol:
+        return "AT_SL"
+    beyond_tp = close > float(tp1) if direction == "BUY" else close < float(tp1)
+    beyond_sl = close < float(sl) if direction == "BUY" else close > float(sl)
+    return "BEYOND_TP" if beyond_tp else "BEYOND_SL" if beyond_sl else "BETWEEN"
+
+
 def compare(candle_outcome: str, exec_end: str, exec_ticket: str) -> str:
     if candle_outcome in ("NO_DATA", "INVALIDATED"):
         return NOT_MEASURED
@@ -139,6 +165,7 @@ def check_signal(db, sig: Signal, now: datetime, horizon_h: int) -> dict:
     word = _executor_word(db, sig)
     broker = broker_word(db, sig)
     exec_end = executor_end(word)
+    xsl, xtp, xclose = _num(word["exec_sl"]), _num(word["exec_tp"]), _num(word["close_price"])
     # the second witness: the executor's word first; the broker's closed
     # row when the executor has not spoken (each named for what it is)
     witness2 = exec_end or _END_WORD.get(broker["state"], "")
@@ -149,6 +176,9 @@ def check_signal(db, sig: Signal, now: datetime, horizon_h: int) -> dict:
            "max_bars": max_bars, "sources": sources, "backfill": _is_backfill(sig),
            "exec_ticket": word["ticket"], "exec_account": word["account"],
            "exec_status": word["status"], "exec_end": exec_end,
+           "exec_sl": xsl, "exec_tp": xtp, "close_price": xclose,
+           "close_at": close_placement(sig.direction, sig.entry, sig.sl, sig.tp1, xclose),
+           "exec_candle_outcome": "",
            "broker_ticket": broker["ticket"], "broker_login": broker["login"],
            "broker_state": broker["state"], "broker_net": broker["net"],
            "witness2": witness2, "witness2_who": witness2_who,
@@ -170,6 +200,11 @@ def check_signal(db, sig: Signal, now: datetime, horizon_h: int) -> dict:
         return out
     res = resolve_detailed(sig.direction, sig.entry, sig.sl, sig.tp1, rows)
     outcome = res["outcome"]
+    if xsl and xtp:
+        # v5.42 — like with like: the executor's PLACED levels replayed too,
+        # so a DISAGREE can be read as ladder-vs-print rather than a fault.
+        xres = resolve_detailed(sig.direction, sig.entry, xsl, xtp, rows)
+        out["exec_candle_outcome"] = xres["outcome"]
     if outcome == "TIMEOUT" and not exhausted:
         outcome = "OPEN"                       # horizon counted in bars, still running
     if outcome == "NO-FILL" and not exhausted and not out["exec_ticket"]:
@@ -193,6 +228,12 @@ def check_signal(db, sig: Signal, now: datetime, horizon_h: int) -> dict:
         out["verdict"] = ONE_WITNESS
     else:
         out["verdict"] = compare(outcome, witness2, out["exec_ticket"])
+        if (out["verdict"] == DISAGREE and out["exec_candle_outcome"]
+                and compare(out["exec_candle_outcome"], witness2, out["exec_ticket"]) == AGREE):
+            out["verdict"] = AGREE
+            out["note"] = (f"printed levels say {outcome}, the executor's placed levels "
+                           f"(exec_sl {xsl}, exec_tp {xtp}) replay to {out['exec_candle_outcome']} "
+                           f"and the {witness2_who} says {witness2}: ladder vs print, not a fault")
     return out
 
 
@@ -251,6 +292,10 @@ def run(db, now: datetime | None = None, days: int | None = None,
                                          "n≥20 — judge nothing before ~100")}
 
 
+def _n9(v) -> str:
+    return "·" if v is None else f"{v:.5g}"
+
+
 def _broker_txt(r: dict) -> str:
     if not r["broker_state"]:
         return "·"
@@ -278,7 +323,7 @@ def as_text(rep: dict) -> str:
          ""]
     hdr = (f"{'signal_id':<28} {'sym':<8} {'dir':<4} {'status':<9} {'entry':>10} {'sl':>10} "
            f"{'tp1':>10} {'bars':>4} {'candles':<9} {'r':>6} {'exec':<5} {'ticket':<11} "
-           f"{'broker':<14} {'verdict':<15}")
+           f"{'xsl':>9} {'xtp':>9} {'close@':<9} {'broker':<14} {'verdict':<15}")
     L.append(hdr)
     for r in rep["rows"]:
         r_txt = "" if r["r"] is None else f"{r['r']:+.2f}"
@@ -286,7 +331,9 @@ def as_text(rep: dict) -> str:
                  f"{r['status'][:9]:<9} {r['entry'] or 0:>10.5g} {r['sl'] or 0:>10.5g} "
                  f"{r['tp1'] or 0:>10.5g} {r['bars']:>4} {r['candle_outcome']:<9} "
                  f"{r_txt:>6} {r['exec_end'] or '·':<5} "
-                 f"{r['exec_ticket'][:11] or '·':<11} {_broker_txt(r):<14} {r['verdict']:<15}"
+                 f"{r['exec_ticket'][:11] or '·':<11} "
+                 f"{_n9(r['exec_sl']):>9} {_n9(r['exec_tp']):>9} {r['close_at'] or '·':<9} "
+                 f"{_broker_txt(r):<14} {r['verdict']:<15}"
                  + (" backfill" if r["backfill"] else "") + (f"  ← {r['note']}" if r["note"] else ""))
     L += ["", f"n={rep['n']} ({rep['evidence']})",
           "candles: " + " · ".join(f"{k} {v}" for k, v in sorted(rep["by_outcome"].items())),

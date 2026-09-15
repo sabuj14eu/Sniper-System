@@ -1,3 +1,46 @@
+## 5.42 — the bot side's answers change four rulers; the platform's own inference goes on record
+
+The bot side answered every record-#7 item from code and a probe on the
+52901228 terminal (brother-developer bea512a). Four of the answers were
+about the platform's rulers, not their data:
+
+- **Two arms are not a duplicate.** The "SS-SELL posted twice" was one
+  BSv7 row and one BSv18 row of the same Pine id. Dimension 4 now keys
+  duplicate decisions by (signal, SYSTEM, status); the ref names the
+  arm. The SS-BUY case stays a finding: v7 evaluated one alert twice
+  from two deliveries 11 s apart.
+- **v18 stops are computed, never Pine's print.** `compute_sltp` pads the
+  stop by ATR, so "broker stop vs printed stop" disagrees by design on
+  every v18 fill. Dimension 5 now compares the broker stop with the
+  executor's PLACED stop (`exec_sl`, live on the mirror since 15 Sep
+  19:17Z) and falls back to the print only when the executor sent
+  nothing — and says which reference it used.
+- **One ticket under two users is a twin, named once.** The EURUSD stop
+  finding printed twice because two broker rows carried the ticket under
+  two users. That is the v5.23 shape (two writers on one terminal);
+  dimension 5 names it `trade_twin_across_users` once instead of two
+  stop findings. The reporter attaches to whichever terminal the
+  MetaTrader5 package finds when `BB_MT5_PATH` is empty — one reporter
+  per terminal, each with its path set.
+- **A re-posted close with `exec_update: true` is a NEW row.** The 222
+  closes stored before the exec fields existed can be re-posted; the
+  ingest gives such a row its own identity, stores it once, never
+  overwrites the first, and readers take the newest.
+
+**The hit check** now shows `exec_sl`, `exec_tp` and where `close_price`
+sits against the printed levels (AT_TP1 / AT_SL / BETWEEN / BEYOND), and
+replays the executor's own levels beside the print. A row whose printed
+levels say SL while the executor's levels replay to TP1 and the executor
+says TP reads AGREE with "ladder vs print, not a fault" — like with like.
+
+**On record.** The platform session read four orphan broker tickets as
+"the join key is wrong" because they sat 2–60 numbers from mirror
+tickets. The probe shows they are 52834417 (v7) fills of the same Pine
+alerts on the broker's shared sequence; the v18 join is fine. The open
+question is why the v7 COMMENT join missed them (V7ATTR01, bot side).
+
+Tests: `tests/test_two_witnesses_542.py` (5). No ALTER.
+
 ## 5.41 — PLAT01: a stale UNIQUE index is code ahead of its migration
 
 Production `/register` returned 500 for every new user. The bot side
