@@ -1,3 +1,32 @@
+## 5.39 — did the printed levels really get hit? two witnesses, side by side
+
+Shyam asked: "check bot print signal really hit". The platform could not
+answer. `Signal.outcome` fills only when the brain posts it — the bot
+box's open P0, journal outcomes never filled — and the frozen candle
+resolver (`collector.resolve_detailed`) served lane observations only.
+Nothing replayed Pine's own printed entry / SL / TP1 over the broker
+feed the platform already stores.
+
+- **`scripts.signal_hit_check`** (read-only, no schema, no page): for
+  every signal heard in the soak window (or `--days N`), replays the
+  printed levels over the platform's CLOSED 15m candles from the print
+  time, 48h horizon (`--horizon-h`), with the lab's frozen rules (entry
+  must be TOUCHED, same-bar SL-first, R units, no costs). Beside it, the
+  EXECUTOR's word from the mirror (ticket, outcome, exit_reason). The
+  two are COMPARED, never merged: AGREE · DISAGREE · ONE WITNESS (the
+  executor has not spoken, or has no reporter — 52901228) · NOT
+  MEASURED (no candles; absence is never a fill) · OPEN (horizon still
+  running). A ticket beside NO-FILL is named for what it is: a market
+  fill away from the printed level, or a level the candles do not carry —
+  read the ticket. Counts by outcome, by verdict and by Pine family
+  (SC / PB / …), with the Evidence Law label (n<20 is luck).
+- Default is approved/executed prints; `--all` includes rejected ones,
+  because the sensor fired either way and its hit-rate is the sensor's
+  fact, not the council's.
+
+Research evidence only — it gates nothing and no path from it reaches an
+order. Tests: `tests/test_signal_hit_539.py`. No ALTER.
+
 ## 5.38 — a re-posted outcome or reconstruction row is ONE row
 
 The bot side's note asked the platform to "dedupe the 9 duplicated

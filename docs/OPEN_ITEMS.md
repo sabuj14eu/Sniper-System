@@ -86,6 +86,15 @@ Answers are in CHANGELOG 5.37. Still open, by owner:
   though the cron kept posting. The bias twins XRPUSD→XRP / USOIL→OIL
   are NOT touched: canonicalised at ingest since v5.22, old rows
   RETIRED — deleting stored history is C11, Shyam's call.
+- **Platform (v5.39, Shyam's ask "check bot print signal really
+  hit"):** `scripts.signal_hit_check` replays every print's entry/SL/TP1
+  over the platform's closed 15m candles and sets the executor's word
+  beside it — AGREE / DISAGREE / ONE WITNESS / NOT MEASURED / OPEN.
+  **Falsifier:** on the box, a print the executor closed at TP whose
+  candles say TP1 reads AGREE; if the run shows DISAGREE rows, each one
+  is a finding to read (ticket vs printed level), never a merge; if it
+  shows NOT MEASURED for a symbol the reporter covers, the candle feed
+  has a gap and `candle_audit` is the next check.
 - **Platform otherwise:** nothing. Development stays stopped; the soak
   runs to 17 Sep 15:47 UTC. PLAT-CF-1 (counterfactual classifier) and the ICT
   feature layer stay QUEUED behind the soak by the same order — named
