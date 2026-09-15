@@ -905,6 +905,11 @@ async def brain_news(request: Request, db: Session = Depends(get_db),
             event_time=event_time,
         ))
         stored += 1
+    # v5.43 — the FETCH clock: news_state reads when the calendar last
+    # posted, not only when its events are; a feed that stops posting
+    # reads UNKNOWN after FEED_MAX_AGE_H even while its rows look fresh.
+    db.add(WebhookLog(source="brain", endpoint="/webhooks/brain/news",
+                      payload={"batch": len(items), "stored": stored}))
     db.commit()
     return {"ok": True, "stored": stored}
 

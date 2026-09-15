@@ -1,3 +1,37 @@
+## 5.43 — a news state the bots may ASK: CLEAR / BLOCK / UNKNOWN, fail closed
+
+Shyam: "can you set news". The gate itself is v7's (NEWS01, three-state
+proposal, not applied) and stays theirs. What the platform can be is a
+SECOND CALENDAR WITNESS: a deterministic, read-only reading the bots
+may ask, one that is allowed to say UNKNOWN. No LLM anywhere near it.
+
+- **`services/news_state.py`** — per symbol: CLEAR (fresh calendar, no
+  HIGH event mapped to the symbol inside the window), BLOCK (a HIGH
+  event mapped to the symbol within 30 min either side, 45 min for USD,
+  EUR, GBP, JPY, CHF events — released events count, post-release
+  minutes are as violent), UNKNOWN (calendar empty, no post ever
+  logged, or the last post older than 3 h). UNKNOWN blocks exactly like
+  BLOCK. Every reading carries source, timestamp, freshness, authority,
+  meaning and a 5-minute expiry (Freshness Law) — a reading older than
+  its expiry is not a reading, the bot re-asks.
+- **`GET /api/v1/news/state?symbols=GOLD,SILVER`** — readable with an
+  API key or the brain secret; nothing writes. Symbols canonicalise
+  (XAUUSD → GOLD).
+- **`/desk/news-state`** — the same reading rendered with its provenance
+  strip, so "the bot was told CLEAR" is a screen, not a log grep.
+- **The calendar post is now logged** (`/webhooks/brain/news` writes a
+  WebhookLog): the FETCH clock. Before this, a feed that stopped posting
+  could read fresh forever off rows dated in the future.
+
+Consumption is the bot side's decision, after the soak: their gate reads
+this as one witness beside its own fetch — CLEAR only when both say
+CLEAR, BLOCK if either says BLOCK, UNKNOWN if either says UNKNOWN. Two
+calendars agreeing is the standard; this one is a witness, not the judge.
+The platform gates nothing on it: the planner's NEWS gate keeps reading
+`news_lens.symbol_news` unchanged.
+
+Tests: `tests/test_news_state_543.py`. No ALTER.
+
 ## 5.42 — the bot side's answers change four rulers; the platform's own inference goes on record
 
 The bot side answered every record-#7 item from code and a probe on the

@@ -1351,3 +1351,15 @@ def desk_ai_budget_reset(symbol: str = Form(""), db: Session = Depends(get_db),
     reset_budget(db, actor=f"user #{user.id}")
     return RedirectResponse(f"/desk?symbol={(symbol or '').upper()}",
                             status_code=303)
+
+
+@router.get("/desk/news-state")
+def desk_news_state(request: Request, db: Session = Depends(get_db),
+                    user: User = Depends(current_user)):
+    """📰 NEWS STATE (v5.43) — the same reading the bots can ask at
+    GET /api/v1/news/state, rendered per symbol with its provenance.
+    Display only; the platform gates nothing on it."""
+    from app.services.news_state import board
+
+    return templates.TemplateResponse(request, "dash/news_state.html", {
+        "user": user, "active": "desk", "now": utcnow(), "b": board(db)})

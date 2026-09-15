@@ -62,6 +62,34 @@ land. UNKNOWN count 1 stays UNKNOWN until INC-0004's first post-deploy
 journal row exists; no Pine alert has fired since the 01:30Z restart,
 and the platform does not infer why.
 
+### CLOSED BY THE BOT SIDE, 15 Sep evening (relayed by Shyam)
+
+- **USA500 is OUT of the bias core set** (decision 3 made). bias_coverage
+  AMBER on it is retired with it.
+- **US10Y retirement stands**: this broker lists no 10-year future;
+  UST10Y_U6 leaves the reporter list (their after-soak item 6).
+- **The two writers on 52901228 were INC-0013 on the bot side, fixed.**
+  The platform's `trade_twin_across_users` finding (v5.42) is the
+  watcher that says whether it recurs.
+- **Both reporters heartbeat**: 52834417 ONLINE under user 1, 52901228
+  ONLINE under user 2 (Shyam's browser witness). The v18 side of the
+  soak board reads two witnesses from the next record.
+- **A WRITE key went through chat** and is being revoked and replaced
+  (Shyam, on the API access page: revoke, new WRITE key, hand over
+  through the key file, never chat). Rule 4 of the constitution holds
+  because it was acted on the same evening.
+
+### NEWS — WHAT EXISTS NOW AND WHOSE MOVE IT IS (v5.43)
+
+The platform serves `GET /api/v1/news/state` (CLEAR / BLOCK / UNKNOWN,
+fail closed, 5-min expiry) and renders it at `/desk/news-state`. It is a
+witness. **The gate is v7's (NEWS01):** their three-state fix, reading
+their own fetch AND this feed, CLEAR only when both agree. After the
+soak, their item 5. **Falsifier for the feed:** stop the bot-side
+calendar poster for 3 h and every symbol on `/desk/news-state` must read
+UNKNOWN with "dead feed" in the reason; resume it and the states come
+back within one post.
+
 ### RECORD #7 ANSWERED BY THE BOT SIDE (15 Sep, developer bea512a) — what each side still owes
 
 **On record, platform:** the four "orphan" tickets (1927883080,

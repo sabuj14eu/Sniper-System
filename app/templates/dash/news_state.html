@@ -1,0 +1,39 @@
+{% extends "dash/_base.html" %}
+{% block content %}
+{# 📰 NEWS STATE (v5.43). CLEAR / BLOCK / UNKNOWN per symbol — the reading
+   the bots may ask at /api/v1/news/state. A sensor; nothing here gates. #}
+{% set cal = b.calendar %}
+<h1 class="text-2xl font-bold text-white mb-1">📰 News state — what a bot may ask</h1>
+<p class="text-sm text-slate-500 mb-3">Three states from the platform's calendar, deterministic and fail-closed.
+  <b class="text-slate-300">{{ b.authority }}.</b></p>
+
+<div class="rounded-xl p-4 mb-4 border {{ 'bg-rose-500/10 border-rose-700/60' if cal.last_post_at is none or cal.age_min > cal.max_age_min else 'bg-slate-900 border-slate-700' }}">
+  <div class="text-xs text-slate-400">source → timestamp → freshness → authority → meaning → expiry</div>
+  <div class="text-sm text-slate-200 mt-1">
+    <b>calendar</b> · source {{ cal.source }} ·
+    last post {% if cal.last_post_at %}{{ cal.last_post_at.strftime('%d %b %H:%M') }} UTC ({{ cal.age_min }} min ago, max {{ cal.max_age_min }}){% else %}<span class="text-rose-300">never logged</span>{% endif %}
+    · {{ cal.events_24h_ahead }} event(s) in the next 24h, {{ cal.high_24h_ahead }} HIGH · {{ cal.rows_total }} rows stored
+  </div>
+  <div class="text-[11px] text-slate-500 mt-1">{{ b.window_rule }} · a reading expires {{ b.rows[0].expires_min if b.rows else 5 }} min after as_of — the bot re-asks · UNKNOWN blocks exactly like BLOCK</div>
+</div>
+
+<div class="text-xs text-slate-400 mb-2">{{ b.counts.CLEAR }} CLEAR · {{ b.counts.BLOCK }} BLOCK · {{ b.counts.UNKNOWN }} UNKNOWN · as of {{ b.as_of.strftime('%H:%M:%S') }} UTC</div>
+<div class="overflow-x-auto bg-slate-900 border border-slate-800 rounded-xl">
+<table class="w-full text-sm">
+  <thead class="text-[11px] uppercase text-slate-500"><tr>
+    <th class="text-left p-2">symbol</th><th class="text-left p-2">state</th><th class="text-left p-2">why</th><th class="text-left p-2">next HIGH mapped</th></tr></thead>
+  <tbody>
+  {% for r in b.rows %}
+  <tr class="border-t border-slate-800">
+    <td class="p-2 font-mono text-slate-200">{{ r.symbol }}</td>
+    <td class="p-2"><span class="px-2 py-0.5 rounded text-xs font-bold
+      {{ {'CLEAR':'bg-emerald-500/15 text-emerald-300','BLOCK':'bg-rose-500/15 text-rose-300'}.get(r.state, 'bg-amber-500/15 text-amber-300') }}">{{ r.state }}</span></td>
+    <td class="p-2 text-slate-300 text-xs">{{ r.reason }}</td>
+    <td class="p-2 text-xs text-slate-400">{% set n = r.event or r.next_high %}{% if n %}{{ n.title[:50] }} · {{ n.currency }} · {{ n.event_time.strftime('%d %b %H:%M') }} UTC · {{ n.minutes_to }} min · window {{ n.window_min }}{% else %}·{% endif %}</td>
+  </tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+<p class="text-[11px] text-slate-500 mt-3">For a bot: <code class="text-slate-300">GET /api/v1/news/state?symbols=GOLD,SILVER</code> with an API key or the brain secret. Two calendars agreeing is the standard — this one is a witness, not the judge.</p>
+{% endblock %}

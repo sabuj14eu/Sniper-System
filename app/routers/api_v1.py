@@ -4,13 +4,16 @@ endpoints for the user's own executor/VPS agent. NO endpoint here can
 place, modify, or dispatch a trade or signal (Iron Rule 1)."""
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends, HTTPException
+import hmac
+
+from fastapi import APIRouter, Depends, Header, HTTPException, Request
 from pydantic import BaseModel, Field
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.database import get_db
-from app.deps import api_user, api_user_write
+from app.config import get_settings
+from app.deps import api_key_auth, api_user, api_user_write
 from app.models.trading import MT5Account, Signal, Trade, VPSStatus
 from app.models.user import User, utcnow
 from app.services import analytics
@@ -317,3 +320,32 @@ def candle_ingest(batch: CandleBatch, db: Session = Depends(get_db), user: User 
                                 batch.candles[:500], source=batch.source[:64])
     db.commit()
     return {"ok": True, **rep}
+
+
+# --- news state: a fact feed the bots may ask (v5.43) ----------------------
+
+
+def api_or_brain(request: Request, db: Session = Depends(get_db),
+                 x_brain_secret: str | None = Header(None)) -> str:
+    """The bots hold the brain secret, reporters hold API keys; either may
+    READ the news state. Nothing here writes."""
+    expected = get_settings().brain_webhook_secret
+    if x_brain_secret and expected and hmac.compare_digest(x_brain_secret, expected):
+        return "brain"
+    user, _key = api_key_auth(request, db)
+    return f"api_key:{user.id}"
+
+
+@router.get("/news/state")
+def news_state_feed(symbols: str = "", db: Session = Depends(get_db),
+                    who: str = Depends(api_or_brain)):
+    """CLEAR / BLOCK / UNKNOWN per symbol with the event, the window rule,
+    the calendar's fetch age and an expiry. A sensor the bot's gate may
+    read to be MORE cautious; it dispatches nothing and gates nothing
+    on the platform. UNKNOWN is a state, never an error."""
+    from app.services.news_state import as_json, board
+
+    from app.routers.webhooks import canonical_symbol
+
+    syms = [canonical_symbol(s.strip()) for s in symbols.split(",") if s.strip()] or None
+    return as_json(board(db, syms))
