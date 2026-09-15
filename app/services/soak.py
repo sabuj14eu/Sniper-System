@@ -468,6 +468,19 @@ def dim_duplicates(db: Session, w: dict) -> dict:
     devs = (db.query(DecisionEvent)
             .filter(DecisionEvent.created_at >= w["since"], DecisionEvent.created_at <= w["until"],
                     DecisionEvent.signal_ref != "").all())
+    # v5.38 — an executor-outcome row (kind executor_outcome, status
+    # "executed") sits beside the decision that dispatched it; it is a
+    # WITNESS row, not a second decision. Counted apart.
+    outcomes = [d for d in devs if (d.raw_payload or {}).get("kind") == "executor_outcome"]
+    devs = [d for d in devs if (d.raw_payload or {}).get("kind") != "executor_outcome"]
+    dup_out = Counter((d.signal_ref, (d.raw_payload or {}).get("ticket")) for d in outcomes)
+    for (ref, tk), k in dup_out.items():
+        if k > 1:
+            findings.append({"kind": "duplicate_outcome", "ref": f"{ref} ticket {tk}",
+                             "detail": f"{k} executor-outcome rows for one ticket — the cron "
+                                       f"re-posted and the ingest stored twice (pre-v5.38 rows: "
+                                       f"run scripts.dedupe_decision_twins)",
+                             "explained": False})
     dup_dec = Counter((d.signal_ref, d.status) for d in devs)
     for (ref, st), k in dup_dec.items():
         if k > 1:
@@ -486,6 +499,7 @@ def dim_duplicates(db: Session, w: dict) -> dict:
     state = FINDING if findings else (CLEAN if n or merged else UNKNOWN)
     detail = (f"{len(twins)} twin group(s) · {sum(1 for k in per.values() if k > 1)} double "
               f"executions · {sum(1 for k in dup_dec.values() if k > 1)} duplicate decision rows"
+              f" · {len(outcomes)} executor-outcome rows ({sum(1 for k in dup_out.values() if k > 1)} duplicated)"
               f" · {merged} re-deliveries merged by pine_signal_id (idempotency working)")
     return _dim("duplicates", "4 · duplicate / idempotency",
                 "did any signal, decision or ticket get recorded or executed twice?",

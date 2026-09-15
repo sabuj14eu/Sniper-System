@@ -1,3 +1,43 @@
+## 5.38 — a re-posted outcome or reconstruction row is ONE row
+
+The bot side's note asked the platform to "dedupe the 9 duplicated
+UNKNOWN backfill rows by signal_id where `backfill` is true". The nine
+were a symptom; the cause was the ingest. `/webhooks/brain/decision`
+appended one row per post, and two senders re-post BY DESIGN: the
+executor-outcome cron (every 10 minutes, the same tickets, `kind:
+executor_outcome`) and the 1–6 Sep reconstruction (replayable,
+`backfill: true`). A store that counts a re-post as a new decision would
+have grown a twin every ten minutes for as long as the cron ran, and
+dimension 4 of the soak would have called them duplicate decisions.
+
+- **Idempotent ingest for rows that carry an identity.**
+  `decision_identity()` in `webhooks.py`: an executor_outcome row is
+  `(signal_id, "executor_outcome", ticket)`; a backfill row is
+  `(signal_id, status, ts)`. A row whose identity is already stored is
+  SKIPPED, and the response now says so — `{"ok": true, "stored": n,
+  "skipped": m}`; the webhook log carries the same two numbers (a push
+  is not delivered until the receiver says what it stored). Live gate
+  decisions carry NO identity and stay append-only: a gate that said
+  rejected twice said it twice, and that is a fact the board must see.
+- **Dimension 4 counts executor-outcome rows APART** from decisions.
+  An outcome row sits beside the decision that dispatched it; it is a
+  witness row, not a second decision. Two outcome rows for one ticket
+  are the new `duplicate_outcome` finding, named for what they are.
+- **`scripts.dedupe_decision_twins`** cleans what was stored before
+  this release: groups rows by identity, keeps the FIRST heard (lowest
+  id), writes every field of each removed row to `audit_log`
+  (`decision_twin_removed`, the v5.23 twin pattern) and only then
+  deletes. Dry-run by default; `--apply` writes. Rows without an
+  identity are never touched.
+- **The bias twins (XRPUSD→XRP, USOIL→OIL) are NOT in this script.**
+  Both spellings are canonicalised at ingest since v5.22 and the old
+  rows are RETIRED by Shyam's decision; merging or deleting stored
+  history is C11 in OPEN_ITEMS — his call, made once and logged.
+
+Tests: `tests/test_decision_twins_538.py` (a re-posted outcome is one
+row; a replayed backfill row is one row; a live decision posted twice is
+two rows; the script keeps the first and audits the rest). No ALTER.
+
 # Changelog
 
 ## 5.37 — the platform note of 15 Sep: nine asks, four in code, five answered

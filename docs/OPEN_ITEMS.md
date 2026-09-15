@@ -73,8 +73,21 @@ Answers are in CHANGELOG 5.37. Still open, by owner:
 - **Bot side:** post the held symbol-less reconstruction rows (answer:
   YES, `symbol` may be "UNKNOWN" or empty — stored EMPTY, flagged, never
   a market); run reporter 1.8.0 on the v18 terminal once the key exists.
-- **Platform:** nothing. Development stays stopped; the soak runs to
-  17 Sep 15:47 UTC. PLAT-CF-1 (counterfactual classifier) and the ICT
+- **Platform (v5.38, the one exception, because the cause was the
+  ingest):** the "9 duplicated UNKNOWN backfill rows" were a symptom —
+  `/webhooks/brain/decision` appended one row per post while two
+  senders re-post by design (executor-outcome cron every 10 minutes;
+  replayable reconstruction). The ingest is now idempotent for rows that
+  carry an identity (outcome: signal_id+ticket; backfill:
+  signal_id+status+ts), and `scripts.dedupe_decision_twins` cleans the
+  pre-v5.38 rows with every removed row's fields in audit_log first.
+  **Falsifier:** after `--apply`, a second dry run prints 0 groups, and
+  the next day's record shows "0 duplicated" executor-outcome rows even
+  though the cron kept posting. The bias twins XRPUSD→XRP / USOIL→OIL
+  are NOT touched: canonicalised at ingest since v5.22, old rows
+  RETIRED — deleting stored history is C11, Shyam's call.
+- **Platform otherwise:** nothing. Development stays stopped; the soak
+  runs to 17 Sep 15:47 UTC. PLAT-CF-1 (counterfactual classifier) and the ICT
   feature layer stay QUEUED behind the soak by the same order — named
   here so "stopped" is not read as "forgotten".
 - **Not built, on purpose:** any page that reads the v7 checkout's git

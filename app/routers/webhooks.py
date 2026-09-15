@@ -388,6 +388,33 @@ DECISION_STATUSES = {"accepted", "executed", "rejected", "blocked", "filtered",
                      "skipped", "paused", "ignored", "approved", "cancelled", "ok"}
 
 
+def decision_identity(item: dict) -> tuple | None:
+    """v5.38 — the identity of a decision row that may be RE-POSTED: the
+    executor-outcome cron re-sends every 10 minutes and a reconstruction
+    can be replayed. Rows without an identity (live gate decisions) stay
+    append-only as before — a gate that says rejected twice said it twice.
+      executor_outcome → (signal_id, "executor_outcome", ticket)
+      backfill row     → (signal_id, status, ts)
+    """
+    sid = str(item.get("signal_id") or "")
+    if not sid:
+        return None
+    if str(item.get("kind") or "") == "executor_outcome":
+        return (sid, "executor_outcome", str(item.get("ticket") or ""))
+    if item.get("backfill"):
+        status = str(item.get("status", item.get("reject_status", item.get("action", "")))).lower()
+        return (sid, status, str(item.get("ts") or item.get("timestamp") or ""))
+    return None
+
+
+def _decision_seen(db: Session, ident: tuple) -> bool:
+    sid = ident[0]
+    for row in db.query(DecisionEvent).filter(DecisionEvent.signal_ref == sid).all():
+        if decision_identity(row.raw_payload or {}) == ident:
+            return True
+    return False
+
+
 @router.post("/brain/decision")
 async def brain_decision(request: Request, db: Session = Depends(get_db),
                          x_brain_secret: str | None = Header(None)):
@@ -397,13 +424,18 @@ async def brain_decision(request: Request, db: Session = Depends(get_db),
     _check_secret(x_brain_secret)
     payload = await request.json()
     items = payload if isinstance(payload, list) else [payload]
-    stored = 0
+    stored, skipped = 0, 0
     for item in items:
         if not isinstance(item, dict):
             continue
         symbol = canonical_symbol(str(item.get("symbol", "")))
         status = str(item.get("status", item.get("reject_status", item.get("action", "")))).lower()
         if not symbol or status not in DECISION_STATUSES:
+            continue
+        # v5.38 — a re-posted outcome or reconstruction row is ONE row.
+        ident = decision_identity(item)
+        if ident is not None and _decision_seen(db, ident):
+            skipped += 1
             continue
         if status == "ok":
             status = "accepted"
@@ -436,9 +468,9 @@ async def brain_decision(request: Request, db: Session = Depends(get_db),
         ))
         stored += 1
     db.add(WebhookLog(source="brain", endpoint="/webhooks/brain/decision",
-                      payload={"batch": len(items), "stored": stored}))
+                      payload={"batch": len(items), "stored": stored, "skipped": skipped}))
     db.commit()
-    return {"ok": True, "stored": stored}
+    return {"ok": True, "stored": stored, "skipped": skipped}
 
 
 @router.post("/brain/artifact")
