@@ -1,3 +1,43 @@
+## 5.41 — PLAT01: a stale UNIQUE index is code ahead of its migration
+
+Production `/register` returned 500 for every new user. The bot side
+found it with a read-only `\d bot_settings`: the per-bot migration
+(release 2.x, "Per-bot settings") dropped a CONSTRAINT named
+`bot_settings_user_id_key`, but what the database had was a unique INDEX,
+`ix_bot_settings_user_id`, from the days of one row per user. The DROP
+was a no-op, the index survived, and two things failed silently for
+weeks: the migration's own INSERT that copies each v18 row as a v7 row,
+and every registration since (which provisions v18 + v7 rows). The
+platform session's first hypothesis (users.phone NOT NULL) was wrong and
+is on record in OPEN_ITEMS; the log, not the guess, decided.
+
+Shyam fixed production on 2026-09-15 (backup, DROP INDEX, non-unique
+replacement, `uq_bot_settings_user_bot` kept). Three organs so it cannot
+recur unseen:
+
+- **The schema guard sees a stray UNIQUE index** — any unique index or
+  constraint the database enforces that the models do not declare,
+  compared by COLUMN SET (production's stray carried the model's own
+  index name). It is DOWN, not degraded: a write the code will make and
+  the database will refuse. The DDL names the DROP.
+- **`/register` says what happened instead of a 500** — an IntegrityError
+  on the commit rolls back, logs the constraint, and renders the form
+  with the reason and "nothing was created".
+- **`scripts.backfill_v7_settings`** writes the v7 row for every user
+  that lacks one, through the ORM so every default applies. Dry-run by
+  default; `--apply` writes; idempotent; never touches a v18 row.
+
+### MIGRATION (already run by Shyam on production, kept here as the ceremony)
+```
+cd /srv/brotherbot && docker compose exec -T db psql -U brotherbot -d brotherbot -c "SELECT bot, COUNT(*) FROM bot_settings GROUP BY bot;" -c "DROP INDEX IF EXISTS ix_bot_settings_user_id;" -c "CREATE INDEX IF NOT EXISTS ix_bot_settings_user_id ON bot_settings (user_id);" -c "\d bot_settings"
+```
+The model's non-unique index is NAMED `ix_bot_settings_user_id`; a
+replacement under another name (`_nonuniq`) leaves the guard DEGRADED
+with that CREATE as its DDL. Then the backfill: dry run, read, `--apply`.
+
+Tests: `tests/test_plat01_541.py` (stray index DOWN with the DROP; the
+form's error; the backfill). 850 tests.
+
 ## 5.40 — the first hit-check run on the box: two faults in the ruler, one finding in the sensor
 
 Shyam ran `scripts.signal_hit_check --days 14 --all` (113 prints). The

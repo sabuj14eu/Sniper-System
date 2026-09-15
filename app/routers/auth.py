@@ -4,10 +4,12 @@ account recovery via emailed code. Consent to terms + risk disclaimer is
 recorded (compliance)."""
 from __future__ import annotations
 
+import logging
 import secrets
 
 from fastapi import APIRouter, Depends, Form, Request
 from fastapi.responses import RedirectResponse
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.database import get_db
@@ -25,6 +27,8 @@ from app.services import ratelimit
 from app.services.audit import audit, client_meta
 from app.services.billing import generate_referral_code
 from app.services.otp import issue_otp, verify_otp
+
+log = logging.getLogger(__name__)
 
 router = APIRouter(tags=["auth"])
 
@@ -177,7 +181,19 @@ def register(
         db.add(ConsentLog(user_id=user.id, document=doc, ip=meta["ip"]))
     audit(db, "register", f"email={email or '-'} phone={phone or '-'}",
           user_id=user.id, request=request, commit=False)
-    db.commit()
+    try:
+        db.commit()
+    except IntegrityError as exc:
+        # v5.41 (PLAT01) — the database refused a row the model allows (a
+        # stale unique index). A 500 tells the person nothing and the admin
+        # less; the log names the constraint, the page says what happened.
+        db.rollback()
+        log.error("register refused by a database constraint: %s", str(exc.orig)[:300])
+        return _render(request, "register", ref=referral_code,
+                       error="Your account could not be saved: the database refused it "
+                             "(a schema constraint — the platform log names it, and the "
+                             "schema guard on /admin/engineering shows the fix). Nothing "
+                             "was created; please tell the administrator.")
 
     dest = _send_verification(db, user)
     return RedirectResponse(f"/verify?dest={dest}", status_code=302)

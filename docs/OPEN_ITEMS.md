@@ -62,6 +62,27 @@ land. UNKNOWN count 1 stays UNKNOWN until INC-0004's first post-deploy
 journal row exists; no Pine alert has fired since the 01:30Z restart,
 and the platform does not infer why.
 
+### PLAT01 — /register 500: A STALE UNIQUE INDEX (found by the bot side, 2026-09-15)
+
+`ix_bot_settings_user_id` (unique, one-row-per-user era) survived the
+per-bot migration whose DROP named a constraint. Every registration and
+the migration's own v7 backfill INSERT were refused. Shyam dropped it on
+production with a table backup; v5.41 makes the guard see the class,
+the form say the reason, and a script write the missing v7 rows.
+
+**On record:** the platform session's first hypothesis was `users.phone
+NOT NULL`, reasoned from the code path and the guard's blind spot — a
+guess dressed as a diagnosis. The log and `\d bot_settings` decided.
+Rule kept: name the hypothesis as one, and hand over the command that
+reads the truth before the command that changes anything.
+
+**Still open:** counts per bot BEFORE the drop (Shyam pastes them); if
+v7 < v18, run `scripts.backfill_v7_settings` (dry run, then `--apply`)
+and paste `after:`. **Falsifier:** after the apply, the two counts are
+equal and `/admin/engineering` reads SCHEMA MATCH (if it reads DEGRADED
+naming `ix_bot_settings_user_id`, the replacement index was created
+under another name — run the CREATE the guard prints).
+
 ### PLATFORM NOTE 2026-09-15 — ANSWERED (v5.37); what is still open from it
 
 Answers are in CHANGELOG 5.37. Still open, by owner:

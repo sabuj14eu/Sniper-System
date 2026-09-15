@@ -31,7 +31,7 @@ from __future__ import annotations
 
 import logging
 
-from sqlalchemy import inspect
+from sqlalchemy import UniqueConstraint, inspect
 
 RULE = "schema-guard-v1"
 MATCH, DEGRADED, DOWN, UNCHECKED = "MATCH", "DEGRADED", "DOWN", "UNCHECKED"
@@ -46,13 +46,56 @@ def _ddl_type(col, dialect) -> str:
         return str(col.type)
 
 
+def _model_unique_sets(table) -> set[tuple]:
+    """Every column set the MODEL declares unique: primary key, unique
+    constraints, unique indexes, `unique=True` columns."""
+    sets = {tuple(sorted(c.name for c in table.primary_key.columns))}
+    for con in table.constraints:
+        if isinstance(con, UniqueConstraint):
+            sets.add(tuple(sorted(c.name for c in con.columns)))
+    for idx in table.indexes:
+        if idx.unique:
+            sets.add(tuple(sorted(c.name for c in idx.columns)))
+    for col in table.columns:
+        if col.unique:
+            sets.add((col.name,))
+    return sets
+
+
+def _stray_unique(insp, table) -> list[dict]:
+    """UNIQUE indexes/constraints the database enforces that the model does
+    not declare, by column set. Partial (WHERE) indexes are the model's own
+    v5.23 shape and are matched by name instead."""
+    declared = _model_unique_sets(table)
+    found = []
+    try:
+        db_idx = [{"name": i.get("name"), "cols": i.get("column_names") or [],
+                   "unique": bool(i.get("unique")), "kind": "index"}
+                  for i in insp.get_indexes(table.name)]
+        db_idx += [{"name": u.get("name"), "cols": u.get("column_names") or [],
+                    "unique": True, "kind": "constraint"}
+                   for u in insp.get_unique_constraints(table.name)]
+    except Exception:                            # noqa: BLE001 — some dialects lack one
+        return found
+    for i in db_idx:
+        if not i["unique"] or not i["name"]:
+            continue                             # by column set, never by name: production's
+                                                 # stray carried the model's own index name
+        if str(i["name"]).startswith("sqlite_autoindex"):
+            continue
+        cols = tuple(sorted(c for c in i["cols"] if c))
+        if cols and cols not in declared:
+            found.append({"name": i["name"], "cols": ", ".join(cols), "kind": i["kind"]})
+    return found
+
+
 def check_schema(engine) -> dict:
     """Never raises. Every branch returns the same keys."""
     from app.database import Base
     from app import models  # noqa: F401 — metadata must be complete
 
     out = {"rule": RULE, "state": UNCHECKED, "missing_tables": [],
-           "missing_columns": [], "missing_indexes": [], "ddl": [],
+           "missing_columns": [], "missing_indexes": [], "stray_unique": [], "ddl": [],
            "checked_tables": 0, "checked_columns": 0, "error": ""}
     try:
         insp = inspect(engine)
@@ -79,6 +122,18 @@ def check_schema(engine) -> dict:
                 have_idx |= {u.get("name") for u in insp.get_unique_constraints(table.name)}
             except Exception:                    # noqa: BLE001 — some dialects lack one
                 have_idx = set()
+            # v5.41 (PLAT01) — a UNIQUE index the models do NOT declare is
+            # not "extra", it is a write the code will make and the database
+            # will refuse: /register 500'd for every new user because
+            # ix_bot_settings_user_id (unique, from before per-bot rows)
+            # survived the migration whose DROP named a constraint instead.
+            # Compared by COLUMN SET, never by name.
+            for stray in _stray_unique(insp, table):
+                out["stray_unique"].append(f"{table.name}.{stray['name']} ({stray['cols']})")
+                out["ddl"].append(
+                    f"ALTER TABLE {table.name} DROP CONSTRAINT IF EXISTS {stray['name']};"
+                    if stray["kind"] == "constraint" else
+                    f"DROP INDEX IF EXISTS {stray['name']};")
             for idx in table.indexes:
                 if not idx.name or idx.name in have_idx:
                     continue
@@ -94,7 +149,7 @@ def check_schema(engine) -> dict:
         out["error"] = f"{type(exc).__name__}: {str(exc)[:200]}"
         out["state"] = UNCHECKED
         return out
-    if out["missing_columns"] or out["missing_tables"]:
+    if out["missing_columns"] or out["missing_tables"] or out["stray_unique"]:
         out["state"] = DOWN
     elif out["missing_indexes"]:
         out["state"] = DEGRADED
