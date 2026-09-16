@@ -62,6 +62,31 @@ land. UNKNOWN count 1 stays UNKNOWN until INC-0004's first post-deploy
 journal row exists; no Pine alert has fired since the 01:30Z restart,
 and the platform does not infer why.
 
+### 16 SEP — MID-SOAK DEPLOYS ON THE BOT SIDE, AND A NEW COUPLING (v5.45)
+
+At Shyam's gate the bot side deployed on day 7: brain 0f8f49d (exec
+levels at placement on the executed row), v7 e349749 (`broker_comment`
+and `decision_id` on every decision and heartbeat slot), and NEWS01
+live (v7 asks `/api/v1/news/state` on every alert; UNKNOWN blocks).
+Two consequences for the review:
+
+- **Day 7 measures a different v7 than days 1–6.** The sensor changed
+  inside the measurement (CLAUDE.md: a sensor that keeps changing
+  measures nothing). Record #9's v7 refusals include GATE-NEWS rows
+  that no earlier day could contain. The human review reads day 7 as
+  the first day of the new gate, not as the seventh of the old one.
+- **The platform is on v7's live path as a witness.** Its availability
+  is now a trading fact: an app restart is ~20 s of News UNKNOWN on
+  every v7 alert (fail closed, by design); a calendar older than 180
+  min blocks every v7 entry. `news_feed_age` (v5.45) alarms at 90 and
+  180 min. **Rule:** deploys avoid the minute around a session open;
+  the deploy line's `sleep 20` is that window.
+  **Falsifier:** stop the brain's push_news.py for two hours →
+  `/admin/engineering` shows news_feed_age AMBER at 90 min, RED with
+  INC-nnnn at 180 min, and v7's journal shows News UNKNOWN refusals from
+  the same minute; resume → GREEN and the incident RESOLVED on the next
+  post.
+
 ### RECORD #8 (15 Sep 22:09Z) — three readings, one ruler fault, one blind spot
 
 - **The second witness is in.** Dimension 1: 12 of 16 approved decisions

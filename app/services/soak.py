@@ -619,7 +619,7 @@ def dim_stops(db: Session, w: dict) -> dict:
 def dim_freshness(db: Session, w: dict) -> dict:
     """6. Was the data the decisions read current and whole?"""
     names = ("candle_freshness", "bias_coverage", "heartbeats", "git_production_match",
-             "identity_flapping")
+             "identity_flapping", "news_feed_age")
     checks = {c.name: c for c in db.query(EngineeringCheck).filter(EngineeringCheck.name.in_(names)).all()}
     findings = []
     red_now = [c for c in checks.values() if c.status == "RED"]
@@ -648,7 +648,7 @@ def dim_freshness(db: Session, w: dict) -> dict:
                 "were candles, bias, heartbeats and the running build current and whole "
                 "while decisions were being made?",
                 "engineering_checks · incidents (candle_freshness, bias_coverage, heartbeats, "
-                "git_production_match, identity_flapping)",
+                "git_production_match, identity_flapping, news_feed_age)",
                 state, len(ran), findings, detail,
                 "the broker clock's two-witness refusals live in the reporter's own log "
                 "(bot side) — NOT MEASURED here; a Freshness Law gate that held is invisible "

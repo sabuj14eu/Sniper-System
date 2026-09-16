@@ -486,8 +486,47 @@ def check_identity_flapping(db: Session) -> tuple[str, str, list]:
                      + f" ({b['window_h']}h window)"), []
 
 
+def check_news_feed_age(db: Session) -> tuple[str, str, list]:
+    """v5.45 — is the calendar the bots ASK still being posted?
+
+    Since 2026-09-16 v7's NEWS01 gate reads `GET /api/v1/news/state` on
+    every alert and blocks every entry when this platform answers
+    UNKNOWN — which it does, by the Freshness Law, once the calendar's
+    last post is older than FEED_MAX_AGE_H (180 min). A dead calendar
+    here is therefore a visible cost on the bot side, and the bot side
+    asked for the alarm. AMBER after one missed hourly post (90 min) so
+    the alarm precedes the cost; RED at the cost itself; UNKNOWN when no
+    post has ever been logged (the log line exists since v5.43).
+    """
+    from app.services.news_state import FEED_MAX_AGE_H, calendar_facts
+
+    cal = calendar_facts(db, utcnow())
+    if cal["last_post_at"] is None:
+        return "UNKNOWN", ("no calendar post logged yet — the fetch clock starts at the first "
+                           "post after v5.43; until then every symbol reads UNKNOWN and every v7 "
+                           "entry is blocked as News UNKNOWN"), []
+    age = cal["age_min"]
+    limit = FEED_MAX_AGE_H * 60
+    if age > limit:
+        return "RED", (f"calendar last posted {age} min ago (limit {limit}) — every symbol reads "
+                       f"UNKNOWN and EVERY v7 entry is blocked as News UNKNOWN until the brain's "
+                       f"hourly push_news.py posts again"), [
+            {"service": "brain", "symbol": "",
+             "title": "calendar dead — every v7 entry blocks as News UNKNOWN",
+             "evidence": (f"newest POST /webhooks/brain/news is {age} min old; the news_state feed "
+                          f"answers UNKNOWN past {limit} min by the Freshness Law, and v7's NEWS01 "
+                          f"gate (live 16 Sep) blocks on UNKNOWN. Measured from the webhook log, "
+                          f"not inferred from event dates.")}]
+    if age > 90:
+        return "AMBER", (f"calendar last posted {age} min ago — one hourly post missed; at {limit} "
+                         f"min every v7 entry blocks"), []
+    return "GREEN", (f"calendar posted {age} min ago · {cal['high_24h_ahead']} HIGH event(s) in the "
+                     f"next 24h · v7 asks this feed on every alert"), []
+
+
 CHECKS = {
     "candle_freshness": check_candle_freshness,
+    "news_feed_age": check_news_feed_age,
     "bias_coverage": check_bias_coverage,
     "heartbeats": check_heartbeats,
     "fallback_id": check_fallback_id,

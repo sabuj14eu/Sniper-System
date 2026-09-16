@@ -1,3 +1,25 @@
+## 5.45 — the calendar the bots ask is watched, because its silence now costs them
+
+On 2026-09-16 the bot side went live, at Shyam's gate, with v7's NEWS01
+gate reading `GET /api/v1/news/state` on every alert. UNKNOWN from this
+platform blocks every v7 entry, and the platform answers UNKNOWN once
+the calendar's last post is older than 180 min (Freshness Law). A dead
+calendar here is now a visible cost there, and they asked for the alarm.
+
+- **Watcher `news_feed_age`** (ninth, on `/admin/engineering` and in the
+  soak's dimension 6): GREEN under 90 min since the last calendar post,
+  AMBER after one missed hourly post so the alarm precedes the cost,
+  RED past 180 min with a HIGH incident titled for what it costs —
+  "calendar dead — every v7 entry blocks as News UNKNOWN" — and UNKNOWN
+  before any post is logged. Measured from the webhook log, never
+  inferred from event dates. Resolves itself on the next post.
+
+Recorded (OPEN_ITEMS): the platform is now ON v7's live path as a
+witness. A restart of this app is ~20 s of News UNKNOWN on every v7
+alert, by design; deploys avoid the minute around a session open.
+
+Tests: `tests/test_news_feed_watch_545.py`. No ALTER.
+
 ## 5.44 — record #8: the re-posted levels were counted as duplicates; decision_id lands
 
 - **exec_update rows are counted apart.** The bot side re-posted the 222
