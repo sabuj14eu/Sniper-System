@@ -15,7 +15,10 @@ this file. Current state in six lines:
   `soak_snapshots`) — all created by
   `create_all` at startup, no ALTER; one script to run after the deploy
   (`scripts.backfill_holdout_spends`).
-- **DEVELOPMENT IS STOPPED by Shyam's order.** The next seven days are a
+- **THE SOAK IS COMPLETE (record #10, 17 Sep 15:47 UTC).** The reading
+  is `docs/SOAK_REVIEW_2026-09-17.md`; the verdict is human; the bot
+  side's REAL MONEY NO-GO stands. Platform v5.47.
+- **(as written 5 Sep) DEVELOPMENT IS STOPPED by Shyam's order.** The next seven days are a
   shadow/demo SOAK: `/soak` collects the seven evidence dimensions;
   `python -m scripts.soak_report --record` once a day is the evidence
   file. The 7 days are evidence, not an approval; the final review is

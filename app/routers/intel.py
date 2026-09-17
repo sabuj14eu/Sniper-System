@@ -1363,3 +1363,13 @@ def desk_news_state(request: Request, db: Session = Depends(get_db),
 
     return templates.TemplateResponse(request, "dash/news_state.html", {
         "user": user, "active": "desk", "now": utcnow(), "b": board(db)})
+
+
+@router.get("/desk/macro")
+def desk_macro(request: Request, db: Session = Depends(get_db),
+               user: User = Depends(current_user)):
+    """📊 MACRO SCORECARD (v5.47). Display only; nothing reads it."""
+    from app.services.macro_scorecard import board
+
+    return templates.TemplateResponse(request, "dash/macro_scorecard.html", {
+        "user": user, "active": "desk", "now": utcnow(), "b": board(db)})

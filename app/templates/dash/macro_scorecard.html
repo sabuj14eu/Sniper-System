@@ -1,0 +1,46 @@
+{% extends "dash/_base.html" %}
+{% block content %}
+{# 📊 MACRO SCORECARD (v5.47) — key USD data, latest vs previous, with a fixed
+   disclosed direction rule. Display only; no engine reads it. #}
+{% set cal = b.calendar %}
+<h1 class="text-2xl font-bold text-white mb-1">📊 Macro scorecard — key USD data, from the stored calendar</h1>
+<p class="text-sm text-slate-500 mb-3">{{ b.direction_rule }} <b class="text-slate-300">{{ b.authority }}.</b></p>
+<div class="bg-slate-900 border border-slate-700 rounded-xl p-3 mb-4 text-xs text-slate-300">
+  source → timestamp → freshness → authority → meaning → expiry ·
+  calendar last post {% if cal.last_post_at %}{{ cal.last_post_at.strftime('%d %b %H:%M') }} UTC ({{ cal.age_min }} min ago){% else %}<span class="text-rose-300">never logged</span>{% endif %}
+  · {{ b.usd_rows }} USD rows in the last {{ b.lookback_days }} days · as of {{ b.as_of.strftime('%d %b %H:%M') }} UTC · {{ b.rule }}
+  · a row is the NEWEST release of its indicator; "previous" is the feed's previous figure for that release
+</div>
+{% for c in b.categories %}
+<div class="bg-slate-900 border border-slate-800 rounded-xl mb-3 overflow-hidden">
+  <div class="flex items-center justify-between px-3 py-2 bg-slate-800/70">
+    <b class="text-white">{{ c.name }}</b>
+    <span class="px-2 py-0.5 rounded text-xs font-bold
+      {{ {'USD Bullish':'bg-emerald-500/15 text-emerald-300','USD Bearish':'bg-rose-500/15 text-rose-300','USD Neutral':'bg-slate-500/20 text-slate-200'}.get(c.verdict, 'bg-amber-500/15 text-amber-300') }}">
+      Verdict: {{ c.verdict }}{% if c.n %} · {{ c.bullish }}↑ {{ c.bearish }}↓ of n={{ c.n }}{% endif %}</span>
+  </div>
+  <table class="w-full text-sm">
+    <thead class="text-[11px] uppercase text-slate-500"><tr>
+      <th class="text-left p-2">indicator</th><th class="text-left p-2">released</th><th class="text-right p-2">latest</th>
+      <th class="text-right p-2">previous</th><th class="text-right p-2">expected</th><th class="text-left p-2">vs previous</th><th class="text-left p-2">vs expected</th></tr></thead>
+    <tbody>
+    {% for r in c.rows %}
+    <tr class="border-t border-slate-800">
+      <td class="p-2 text-slate-200" title="{{ r.title }}">{{ r.label }} <span class="text-[10px] text-slate-600">{{ '↑ USD+' if r.higher_is_usd_bullish else '↓ USD+' }}</span></td>
+      <td class="p-2 text-xs text-slate-400">{{ r.period.strftime('%d %b %H:%M') }}</td>
+      <td class="p-2 text-right font-mono text-slate-100">{{ r.actual or '·' }}</td>
+      <td class="p-2 text-right font-mono text-slate-400">{{ r.previous or '·' }}</td>
+      <td class="p-2 text-right font-mono text-slate-400">{{ r.expected or '·' }}</td>
+      {% for v in (r.vs_previous, r.vs_expected) %}
+      <td class="p-2 text-xs font-semibold {{ {'USD Bullish':'text-emerald-300','USD Bearish':'text-rose-300','USD Neutral':'text-slate-300'}.get(v, 'text-amber-300') }}">{{ v }}</td>
+      {% endfor %}
+    </tr>
+    {% endfor %}
+    {% if not c.rows %}<tr><td colspan="7" class="p-2 text-xs text-amber-300">no USD release of these indicators in the stored calendar for the last {{ b.lookback_days }} days — UNKNOWN, never neutral</td></tr>{% endif %}
+    </tbody>
+  </table>
+  {% if c.missing and c.rows %}<div class="px-3 py-1 text-[10px] text-slate-600">not in the window: {{ c.missing|join(', ') }}</div>{% endif %}
+</div>
+{% endfor %}
+<p class="text-[11px] text-slate-500 mt-3">For a reader: <code class="text-slate-300">GET /api/v1/macro/scorecard</code> with an API key or the brain secret. v7 and v18 do not consult this page; macro belongs in the evidence tables before it may ever gate.</p>
+{% endblock %}

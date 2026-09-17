@@ -72,8 +72,10 @@ traceback, the version chip on any page reads the new VERSION.
 
 ## 3. THE STATE ON HANDOFF
 
-- **v5.44 on the branch, v5.43 live on the box (v5.44 deploy line
-  handed over, output not yet pasted).** 860 tests. The soak is on day
+- **SOAK COMPLETE 17 Sep 15:47 UTC (record #10); reading in
+  `docs/SOAK_REVIEW_2026-09-17.md`. v5.47 on the branch (v5.45 news alarm,
+  v5.46 market mirror cherry-pick, v5.47 macro scorecard + review).**
+- **(as of 15 Sep) v5.44 on the branch, v5.43 live on the box.** 860 tests. The soak is on day
   6 of 7 (started 10 Sep 15:47 UTC, ends 17 Sep 15:47 UTC); eight
   records on `/admin/soak-history`. Twelve releases between 5.33 and
   5.44, every one a cause the soak found, none a trading change:

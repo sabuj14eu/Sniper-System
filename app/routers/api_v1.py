@@ -607,3 +607,12 @@ def outlook_board(symbol: str, db: Session = Depends(get_db),
     if not symbol:
         raise HTTPException(400, "symbol is required")
     return {**_market_meta(symbol), "outlook": board(db, symbol)}
+
+
+@router.get("/macro/scorecard")
+def macro_scorecard_feed(db: Session = Depends(get_db), who: str = Depends(api_or_brain)):
+    """v5.47 — key USD data, latest vs previous vs expected, with the fixed
+    direction rule disclosed. A display/fact feed; no engine reads it."""
+    from app.services.macro_scorecard import as_json, board
+
+    return as_json(board(db))

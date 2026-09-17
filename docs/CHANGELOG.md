@@ -1,3 +1,26 @@
+## 5.47 — the soak is COMPLETE: the review reading, and the macro scorecard
+
+- **`docs/SOAK_REVIEW_2026-09-17.md`** — the platform session's reading
+  of the ten records for the human review: the week per dimension, the
+  three read-first items (EXEC02, V7ATTR01, the INC-0013 twins), what
+  was proved and what could not be separated, open items by owner. It
+  computes no verdict; the bot side's REAL MONEY NO-GO stands.
+- **Macro scorecard** (`/desk/macro`, `GET /api/v1/macro/scorecard`) —
+  Shyam showed a "key data ahead of the Fed" sheet and asked whether the
+  bot should know more news. The platform already stores every USD
+  release the brain posts, with expected / previous / actual. This
+  renders them the way the sheet does: per category, latest vs previous
+  vs expected, USD Bullish / Bearish / Neutral by a FIXED, disclosed
+  direction rule per indicator (higher payrolls, CPI, ISM are USD+;
+  lower unemployment, claims are USD+), UNKNOWN when not released, a
+  category verdict that counts and says n, provenance and calendar age
+  on every row. **A display and a read-only fact feed. v7 and v18 do
+  not consult it**: macro narrative belongs in the evidence tables
+  before it may gate anything (V7 plan, Model Lab law).
+
+Tests: `tests/test_macro_scorecard_547.py`. No ALTER. Routes added →
+build without cache.
+
 ## 5.46 — the market mirror, cherry-picked: four read-only GETs for a read-only key
 
 The AI Helper window wrote commit 572e0c3 on `claude/epic-euler-4k1gl1`,
