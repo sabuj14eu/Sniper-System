@@ -62,6 +62,27 @@ land. UNKNOWN count 1 stays UNKNOWN until INC-0004's first post-deploy
 journal row exists; no Pine alert has fired since the 01:30Z restart,
 and the platform does not infer why.
 
+### 17 SEP — THE AI HELPER JOINS AS A READER (v5.46)
+
+A fourth window reads the platform with a READ-ONLY key: the market
+mirror (v5.46) plus the older `/me /portfolio /stats /trades /signals`.
+Its rules, as stated by the bot side and accepted here: it never places
+or routes anything; nothing on the bot side is touched; the key is
+read-only (a key with no permissions reads the mirror, by test).
+- **Key hygiene:** a first command would have written the key into shell
+  history; the key from that attempt is BURNED — Shyam creates a new one
+  on the API access page and enters it with `read -rs`. Rule 4 stands.
+- **One calendar writer.** The AI Helper's ForexFactory connector is ITS
+  source; the platform's calendar stays the brain's hourly post. If a
+  second writer ever posts to `/webhooks/brain/news`, `news_feed_age`
+  will read fresh for the wrong reason — that is the falsifier: the
+  webhook log's `batch` sizes and cadence stay the brain's (hourly).
+- **Load:** `/market/snapshot` and `/market/desk` run the desk engines
+  per call. A reader polling them every few seconds is a cost on the
+  same box that answers v7's news gate. Watch `/admin/engineering`
+  latency after it connects; a per-key rate limit is one organ if
+  needed.
+
 ### 16 SEP — MID-SOAK DEPLOYS ON THE BOT SIDE, AND A NEW COUPLING (v5.45)
 
 At Shyam's gate the bot side deployed on day 7: brain 0f8f49d (exec

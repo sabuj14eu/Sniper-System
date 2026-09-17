@@ -1,3 +1,40 @@
+## 5.46 — the market mirror, cherry-picked: four read-only GETs for a read-only key
+
+The AI Helper window wrote commit 572e0c3 on `claude/epic-euler-4k1gl1`,
+cut from v5.24. Merging that branch would have downgraded the platform
+and collided in `api_v1.py`, where both branches added endpoints. The
+commit is cherry-picked onto v5.45 instead; the one conflict was two
+pure additions (the v5.43 news feed and the mirror) and both are kept.
+
+What it adds, unchanged from the author's commit, read in full first:
+
+- **`GET /api/v1/market/candles`**, **`/market/snapshot`**,
+  **`/market/desk`**, **`/outlook`** — each calls the service the
+  dashboard already calls (`closed_only`, `build_decision_snapshot`,
+  `brief.level_ladder`, `desk_view`, `outlook.board`) and computes
+  nothing new, so a reader and the page cannot disagree about one
+  instant. Read-only twice: GET, and the `api_user` dependency (a key
+  with no permissions at all reads it; the test proves that).
+- **Nothing invented:** quote state is always UNAVAILABLE with bid and
+  ask present and null (this platform has never stored a tick); no
+  candles is `count 0, age_min null`, never a fresh-looking empty list;
+  an unknown timeframe is a 400 that names the known ones; every
+  timestamp leaves with `+00:00` (SQLite hands back naive datetimes and
+  a bare ISO string is read as local time — the clock incident in
+  miniature). The desk lanes travel with their PAPER RESEARCH label;
+  the snapshot carries a `methodology` block naming swing 3 and a
+  simple-mean ATR as the platform's, not Pine's.
+
+Constitution check before the pick: no path from these routes reaches
+an order, a signal or an executor; no threshold moved; no LLM anywhere
+in a decision path (the AI Helper is a READER of this platform, never a
+writer — its ForexFactory feed is its own, the platform's calendar
+stays the brain's hourly post, one writer). The only edit to the
+author's code is the docstring's version label (it said v5.25).
+
+Tests: `tests/test_api_market_mirror.py` (61, the author's). No ALTER.
+Routes were added, so the deploy builds without cache.
+
 ## 5.45 — the calendar the bots ask is watched, because its silence now costs them
 
 On 2026-09-16 the bot side went live, at Shyam's gate, with v7's NEWS01
