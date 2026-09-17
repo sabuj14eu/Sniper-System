@@ -1,7 +1,30 @@
 """REST API v1 — API-key authenticated (Authorization: Bearer bb_...).
 Read endpoints for account/portfolio/trades/signals; heartbeat write
 endpoints for the user's own executor/VPS agent. NO endpoint here can
-place, modify, or dispatch a trade or signal (Iron Rule 1)."""
+place, modify, or dispatch a trade or signal (Iron Rule 1).
+
+v5.25 — the MARKET MIRROR (four GETs under /market plus /outlook).
+
+These exist because AI Helper needed to read what this platform already
+knows, and could not: `/chart/candles.json` and `/chart/levels.json`
+authenticate with a browser session, so an API key could not read a single
+candle. That is all they fix — a missing door, not a missing calculation.
+
+Three properties, each deliberate:
+
+* **They compute nothing new.** Every one calls a service the dashboard
+  already calls on every page load, so a reader and the dashboard can never
+  disagree about the same instant. A second computation here would be a
+  second truth.
+* **They are read-only twice over.** GET, and `api_user` — which is the
+  read scope; `api_user_write` is the one that demands the write
+  permission, so this is least privilege by construction.
+* **They never invent.** No bid, no ask, no tick: this platform has never
+  stored one, so the quote block says UNAVAILABLE and says why. A stale
+  feed yields the same refusal the desk gives (Freshness Law) rather than
+  a level with a warning beside it.
+
+They add no authority. Nothing here decides, dispatches or routes."""
 from __future__ import annotations
 
 from fastapi import APIRouter, Depends, HTTPException
@@ -11,11 +34,76 @@ from sqlalchemy.orm import Session
 
 from app.database import get_db
 from app.deps import api_user, api_user_write
-from app.models.trading import MT5Account, Signal, Trade, VPSStatus
+from app.models.trading import Candle, MT5Account, Signal, Trade, VPSStatus
 from app.models.user import User, utcnow
 from app.services import analytics
 
 router = APIRouter(prefix="/api/v1", tags=["api"])
+
+# The market mirror's own constants. Bounds, not policy: the calculations
+# and the thresholds all live in the services these endpoints call.
+MAX_CANDLES = 1000
+DEFAULT_CANDLES = 300
+
+# Where every price in this mirror comes from. Named on every response
+# because AI Helper mirrors Pine's METHOD while reading the platform's
+# DATA, and Pine reads TradingView — so the same arithmetic on two feeds
+# can differ slightly, and a reader has to be able to tell which it holds.
+PRICE_SOURCE = "MT5 via mt5_reporter (broker feed), stored as closed candles"
+
+# US10Y is two different numbers depending on who is speaking. Pine reads
+# TVC:US10Y, a YIELD PERCENTAGE. This platform's US10Y is a DATED FUTURES
+# CONTRACT price (UST10Y_U6 today). They move in opposite directions and
+# share a name, so the mirror always says which one it is handing over.
+_INSTRUMENT_KIND = {
+    "US10Y": {
+        "kind": "futures_price",
+        "note": ("this platform's US10Y is a DATED FUTURES CONTRACT price, "
+                 "not the 10-year yield percentage. Pine's TVC:US10Y is the "
+                 "yield. They move oppositely — never label this a yield"),
+    },
+}
+
+
+def _instrument_kind(symbol: str) -> dict:
+    return _INSTRUMENT_KIND.get(symbol.upper(), {"kind": "price", "note": ""})
+
+
+def _quote_block() -> dict:
+    """The quote side, stated as absent rather than omitted.
+
+    This platform stores per-bar `spread` and has never stored a bid, an
+    ask or a tick. Leaving the keys out would let a consumer read the
+    absence as "not reported this time"; saying UNAVAILABLE says it is
+    never reported, which is a different and more useful fact.
+    """
+    return {
+        "state": "UNAVAILABLE",
+        "bid": None,
+        "ask": None,
+        "note": ("no bid/ask/tick exists anywhere in this system — the "
+                 "authoritative price is the last CLOSED bar's close with "
+                 "its age. Per-bar spread is on each candle"),
+    }
+
+
+def _market_meta(symbol: str) -> dict:
+    """What every market response carries, whatever else it carries."""
+    from app.services.market_time import SESSIONS, current_session
+
+    return {
+        "symbol": symbol,
+        "as_of": utcnow().isoformat(),
+        "price_source": PRICE_SOURCE,
+        "instrument": _instrument_kind(symbol),
+        "quote": _quote_block(),
+        "session": {
+            "now": current_session(),
+            "convention": "fixed UTC hours, no DST adjustment",
+            "windows": [{"name": n, "from_h": a, "to_h": b} for n, a, b in SESSIONS],
+        },
+        "read_only": True,
+    }
 
 
 @router.get("/me")
@@ -299,3 +387,172 @@ def candle_ingest(batch: CandleBatch, db: Session = Depends(get_db), user: User 
                                 batch.candles[:500], source=batch.source[:64])
     db.commit()
     return {"ok": True, **rep}
+
+
+# ─────────────────────────────────────────────────────────────────────────
+# MARKET MIRROR — four read-only GETs. See the module docstring.
+# ─────────────────────────────────────────────────────────────────────────
+
+
+@router.get("/market/candles")
+def market_candles(symbol: str, tf: str = "15m", n: int = DEFAULT_CANDLES,
+                   db: Session = Depends(get_db), user: User = Depends(api_user)):
+    """Closed candles for one symbol and timeframe, oldest first.
+
+    CLOSED only: a forming bar is not a fact yet, and every engine in this
+    platform reads `closed_only`. A consumer that got the forming bar would
+    compute a different structure from the same request one minute later.
+    """
+    from app.services.bar_clock import bar_age
+    from app.services.market_time import (TF_MINUTES, aware, closed_only,
+                                          market_reference_time)
+    from app.services.scanner import STALE_BARS
+
+    symbol = (symbol or "").strip().upper()
+    tf = (tf or "").strip().lower()
+    if not symbol:
+        raise HTTPException(400, "symbol is required")
+    if tf not in TF_MINUTES:
+        # Named rather than silently empty: an unknown timeframe returning
+        # [] is indistinguishable from "this symbol has no history", and the
+        # two have completely different fixes.
+        raise HTTPException(400, f"unknown timeframe '{tf}'; known: "
+                                 f"{','.join(sorted(TF_MINUTES))}")
+    n = max(1, min(int(n), MAX_CANDLES))
+
+    rows = (db.query(Candle)
+            .filter(Candle.symbol == symbol, Candle.tf == tf)
+            .order_by(Candle.ts.desc()).limit(n + 2).all())
+    rows.reverse()
+    rows = closed_only(rows, tf)[-n:]
+
+    meta = _market_meta(symbol)
+    if not rows:
+        # Explicit absence. "No rows" is a real answer and must not look
+        # like an empty success.
+        return {**meta, "tf": tf, "count": 0, "candles": [],
+                "freshness": {"state": "UNKNOWN", "age_min": None,
+                              "limit_min": TF_MINUTES[tf] * STALE_BARS,
+                              "note": f"no closed {tf} candles stored for {symbol}"}}
+
+    last = rows[-1]
+    clock = bar_age(last.ts, tf, market_reference_time(symbol, utcnow()),
+                    stale_bars=STALE_BARS)
+    return {
+        **meta,
+        "tf": tf,
+        "count": len(rows),
+        "freshness": {
+            "state": "LIVE" if clock["fresh"] else "STALE",
+            "age_min": clock["gate_age_min"],
+            "limit_min": clock["limit_min"],
+            "rule": clock["rule"],
+            "basis": clock["gate_basis"],
+            "newest_bar": clock["span"],
+            "note": "" if clock["fresh"] else
+                    "closed candles too old on the market clock — treat as no data",
+        },
+        "candles": [
+            # `aware()` before `isoformat()`, always. The column is
+            # timezone-aware in PostgreSQL but SQLite hands back a naive
+            # datetime, and an ISO string with no offset is read as LOCAL
+            # time by every consumer that parses it. That is the clock
+            # incident's lesson in miniature: a shifted bar is not degraded
+            # data, it is a second parallel series. Every stamp leaves here
+            # with its +00:00 on it.
+            {"ts": aware(c.ts).isoformat(), "open": c.open, "high": c.high,
+             "low": c.low, "close": c.close,
+             # MT5 tick volume, not traded volume. Named so nobody reads it
+             # as size.
+             "tick_volume": c.volume, "spread": c.spread, "source": c.source}
+            for c in rows
+        ],
+    }
+
+
+@router.get("/market/snapshot")
+def market_snapshot(symbol: str, db: Session = Depends(get_db),
+                    user: User = Depends(api_user)):
+    """The canonical decision snapshot, plus the level ladder behind it.
+
+    `build_decision_snapshot` is described in its own file as ONE market
+    read shared by every consumer, *"so two lanes can never disagree about
+    the same instant"*. This hands that same object out unchanged; the
+    ladder comes from `brief`, which calls itself the one level engine.
+    Neither is recomputed here.
+    """
+    from app.services.brief import level_ladder
+    from app.services.decision_snapshot import build_decision_snapshot
+
+    symbol = (symbol or "").strip().upper()
+    if not symbol:
+        raise HTTPException(400, "symbol is required")
+
+    ds = build_decision_snapshot(db, symbol, user_id=user.id)
+    try:
+        ladder = level_ladder(db, symbol)
+    except Exception:
+        # A ladder that cannot be built is reported as absent, not as an
+        # empty ladder — an empty list reads as "no levels near price".
+        ladder = None
+    return {
+        **_market_meta(symbol),
+        "snapshot": ds,
+        "levels": {
+            "state": "OK" if ladder else "UNKNOWN",
+            "ladder": ladder or [],
+            "engine": "brief.level_ladder (the platform's one level engine)",
+            "note": "" if ladder else "the level ladder could not be built",
+        },
+        "methodology": {
+            "swing": "platform scanner swing=3 (Pine uses 5 — see "
+                     "AIHELPER docs/METHODOLOGY_MAPPING.md row C1)",
+            "atr": "platform scanner.atr = 14-period SIMPLE mean "
+                   "(Pine uses Wilder/RMA — row C2)",
+            "note": "these are the PLATFORM's values. A consumer mirroring "
+                    "Pine must not relabel them as Pine's.",
+        },
+    }
+
+
+@router.get("/market/desk")
+def market_desk(symbol: str, db: Session = Depends(get_db),
+                user: User = Depends(api_user)):
+    """The Trade Desk's lanes for one symbol, exactly as the page shows them.
+
+    PAPER RESEARCH, and it stays labelled as such here: these lanes never
+    become READY and never reach an executor. Handing them to a reader does
+    not change that, and the label travels with them so it cannot be lost.
+    """
+    from app.services.desk import desk_view
+
+    symbol = (symbol or "").strip().upper()
+    if not symbol:
+        raise HTTPException(400, "symbol is required")
+    return {
+        **_market_meta(symbol),
+        "desk": desk_view(db, symbol, user_id=user.id),
+        "authority": {
+            "lanes": "PAPER RESEARCH — never READY, never sent to an executor",
+            "production_plan": "the `plan` key is the validated planner output",
+            "consumer_note": "a reader may explain these; it may not act on them",
+        },
+    }
+
+
+@router.get("/outlook")
+def outlook_board(symbol: str, db: Session = Depends(get_db),
+                  user: User = Depends(api_user)):
+    """The posted weekly and monthly outlook for one symbol (AIH-6).
+
+    `outlook.board` renders both horizons against ONE measured price so the
+    two can never disagree about "now", and it refuses outright — rather
+    than falling back to another asset — if storage hands back a different
+    symbol than was asked for.
+    """
+    from app.services.outlook import board
+
+    symbol = (symbol or "").strip().upper()
+    if not symbol:
+        raise HTTPException(400, "symbol is required")
+    return {**_market_meta(symbol), "outlook": board(db, symbol)}
