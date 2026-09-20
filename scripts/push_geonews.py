@@ -94,14 +94,24 @@ def fetch(name: str, url: str) -> tuple[list[dict], str]:
     return out, ""
 
 
+# This script ships INSIDE the platform's own image (Dockerfile COPYs
+# scripts/), so when nothing says otherwise it posts to the app beside it.
+# The brain-side calendar push needs PLATFORM_WEBHOOK_URL because it runs on
+# a different box; this one does not, and demanding it would make the cron
+# line carry an address for a service running in the same container.
+DEFAULT_TARGET = "http://localhost:8000"
+
+
 def main() -> int:
-    target = os.environ.get("PLATFORM_WEBHOOK_URL", "").strip()
+    target = os.environ.get("PLATFORM_WEBHOOK_URL", "").strip() or DEFAULT_TARGET
     secret = os.environ.get("BB_BRAIN_WEBHOOK_SECRET", "").strip()
-    if not target or not secret:
-        print("REFUSED: PLATFORM_WEBHOOK_URL / BB_BRAIN_WEBHOOK_SECRET unset",
-              file=sys.stderr)
+    if not secret:
+        # The secret has no safe default. Without it the post is rejected,
+        # and guessing one would be worse than stopping.
+        print("REFUSED: BB_BRAIN_WEBHOOK_SECRET unset", file=sys.stderr)
         return 2
     base = target.split("/webhooks/")[0].rstrip("/")
+    print(f"posting to {base}")
 
     items, report, ok_feeds = [], [], 0
     for name, url in feeds():

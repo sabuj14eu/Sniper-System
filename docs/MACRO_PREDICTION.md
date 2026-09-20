@@ -211,11 +211,24 @@ geopolitical one has no other home. The figure is rendered directly beneath.
 
 ## Turning it on
 
+**Docker deployment** (what this box runs — `systemctl is-active brotherbot`
+reads `inactive`, `docker compose ps` shows `brotherbot-app-1` up):
+
 ```
-*/15 * * * * cd /srv/brotherbot && .venv/bin/python scripts/push_geonews.py >> /var/log/geonews.log 2>&1
+*/15 * * * * cd /srv/brotherbot && docker compose exec -T app python scripts/push_geonews.py >> $HOME/geonews.log 2>&1
 ```
 
-Needs `PLATFORM_WEBHOOK_URL` and `BB_BRAIN_WEBHOOK_SECRET` in the environment.
+**Host venv deployment** (systemd):
+
+```
+*/15 * * * * cd /srv/brotherbot && .venv/bin/python scripts/push_geonews.py >> $HOME/geonews.log 2>&1
+```
+
+`BB_BRAIN_WEBHOOK_SECRET` comes from `.env`, which compose already loads into
+the container. `PLATFORM_WEBHOOK_URL` is optional: running inside the
+platform's own image it defaults to `http://localhost:8000`, the app beside
+it. Log to `$HOME` rather than `/var/log`, which a non-root crontab cannot
+write.
 
 ## What has NOT been verified
 

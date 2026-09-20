@@ -55,8 +55,10 @@ Tests: `tests/test_geo_news_550.py` (28). **SCHEMA: one new table,
 `geo_events` — `create_all` on restart, no ALTER.** New route and a new
 script → build without cache.
 
-**To turn it on**, add to cron on the box:
-`*/15 * * * * cd /srv/brotherbot && .venv/bin/python scripts/push_geonews.py >> /var/log/geonews.log 2>&1`
+**To turn it on**, add to cron on the box. This deployment is docker, so the
+script runs inside the app container (it ships there — the Dockerfile copies
+`scripts/`) and posts to the app beside it:
+`*/15 * * * * cd /srv/brotherbot && docker compose exec -T app python scripts/push_geonews.py >> $HOME/geonews.log 2>&1`
 Until it runs the desk says the feed has never posted, which is the honest
 state and not a fault.
 
