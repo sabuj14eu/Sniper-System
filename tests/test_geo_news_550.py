@@ -247,3 +247,63 @@ class TestTheDeskShowsIt:
         assert "HEADLINE" in page.text and "CONFLICT" in page.text
         db.query(Candle).filter(Candle.source == "t550c").delete(synchronize_session=False)
         db.commit()
+
+
+class TestTheRuleTablesAgreeWithEachOther:
+    """Found on the box, 2026-09-20, and this is the class-level fix.
+
+    BTC shipped with a stated risk convention and appeared in no category's
+    symbol list, so no headline could ever reach it — the desk showed BTC
+    the calendar and nothing else, and the convention sat there looking like
+    coverage. **A dead entry in a rules table is worse than a missing one**,
+    because a missing one is visibly missing.
+    """
+
+    def test_every_asset_with_a_convention_can_actually_receive_one(self):
+        named = {s for _c, _sev, syms, _p in gn.CATEGORIES for s in syms}
+        stranded = sorted(set(gn.RISK_OFF_BIAS) - named)
+        assert stranded == [], (
+            f"{stranded} have a stated risk convention but appear in no "
+            "category, so a geopolitical headline can never attach to them"
+        )
+
+    def test_every_asset_a_category_names_has_a_stated_convention(self):
+        """The other direction: a category that maps to an asset with no
+        convention would attach a headline and then say UNKNOWN about it,
+        which is a row that costs attention and carries nothing."""
+        named = {s for _c, _sev, syms, _p in gn.CATEGORIES for s in syms}
+        assert sorted(named - set(gn.RISK_OFF_BIAS)) == []
+
+    def test_btc_gets_a_conflict_headline(self, db):
+        _add(db, REAL["iran_alert"])
+        row = gn.for_symbol(db, "BTC")
+        assert row is not None, "the exact gap the box found"
+        assert gn.bias_for("BTC", gn.RISK_OFF)[0] == "BEARISH"
+
+
+class TestTheShippedFeedListIsOneThatAnswered:
+    def test_no_default_feed_is_one_the_box_proved_dead(self):
+        """Reuters' agency feed answered 404 and the rsshub AP mirror 403 on
+        the only machine that has ever run this. A default that fails there
+        is not a default — it is a line in a log the operator learns to
+        ignore, which is how a real failure later goes unread.
+        """
+        urls = " ".join(u for _n, u in gn.DEFAULT_FEEDS)
+        assert "reutersagency.com" not in urls
+        assert "rsshub.app" not in urls
+
+    def test_the_defaults_are_the_two_that_returned_headlines(self):
+        names = {n for n, _u in gn.DEFAULT_FEEDS}
+        assert names == {"Al Jazeera", "BBC World"}
+
+    def test_an_operator_can_still_add_their_own(self, monkeypatch):
+        monkeypatch.setenv("BB_GEO_FEEDS", "Mine|https://example.test/rss.xml")
+        assert gn.feeds() == [("Mine", "https://example.test/rss.xml")]
+
+    def test_a_malformed_override_falls_back_rather_than_emptying_the_list(
+        self, monkeypatch
+    ):
+        """An unparseable override must not silently leave the fetcher with
+        nothing to read — that is a quiet feed again, by configuration."""
+        monkeypatch.setenv("BB_GEO_FEEDS", "no-pipe-here")
+        assert gn.feeds() == gn.DEFAULT_FEEDS

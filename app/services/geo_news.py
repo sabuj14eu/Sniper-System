@@ -63,9 +63,14 @@ RISK_OFF, RISK_ON, UNCLEAR = "RISK_OFF", "RISK_ON", "UNCLEAR"
 # whole list with BB_GEO_FEEDS as "name|url,name|url". These defaults are
 # wire-format RSS endpoints; whether a given one answers from a given box is
 # an operational fact the fetcher reports, never something this file assumes.
+# VERIFIED FROM THE BOX on 2026-09-20: these two answered and returned 49
+# headlines between them. Two more shipped in the first draft and are gone —
+# Reuters' agency feed returned HTTP 404 and the rsshub AP mirror HTTP 403 —
+# because a default that fails on the only machine that has ever run it is
+# not a default, it is a line in a log the operator has to learn to ignore.
+# Add your own with BB_GEO_FEEDS; the fetcher names every feed and its error
+# on every run, so a new one proves itself in one line.
 DEFAULT_FEEDS: list[tuple[str, str]] = [
-    ("Reuters World", "https://www.reutersagency.com/feed/?best-topics=political-general&post_type=best"),
-    ("AP Top News", "https://rsshub.app/apnews/topics/apf-topnews"),
     ("Al Jazeera", "https://www.aljazeera.com/xml/rss/all.xml"),
     ("BBC World", "https://feeds.bbci.co.uk/news/world/rss.xml"),
 ]
@@ -91,7 +96,7 @@ def feeds() -> list[tuple[str, str]]:
 # touches — gold and oil for conflict, indices for risk. An asset absent
 # from every list gets no headline from this feed rather than a vague one.
 CATEGORIES: list[tuple[str, str, list[str], list[str]]] = [
-    ("CONFLICT", HIGH, ["GOLD", "SILVER", "OIL", "US100", "US30"], [
+    ("CONFLICT", HIGH, ["GOLD", "SILVER", "OIL", "US100", "US30", "BTC"], [
         r"\bwar\b", r"\bstrike[sd]?\b", r"\bair ?strike", r"\bmissile", r"\bdrone attack",
         r"\binvasion\b", r"\binvade", r"\battack(s|ed)?\b", r"\bbomb(ing|ed)?\b",
         r"\bmilitary (action|operation|alert)", r"\bretaliat", r"\bescalat",
@@ -111,7 +116,7 @@ CATEGORIES: list[tuple[str, str, list[str], list[str]]] = [
         r"\brefiner(y|ies)\b", r"\bpipeline\b", r"\bstrait of hormuz\b",
         r"\bopec\b", r"\bcrude\b", r"\benergy infrastructure\b",
     ]),
-    ("SANCTIONS", MEDIUM, ["GOLD", "OIL", "US100"], [
+    ("SANCTIONS", MEDIUM, ["GOLD", "OIL", "US100", "BTC"], [
         r"\bsanction", r"\bembargo\b", r"\bexport controls?\b", r"\btariff",
         r"\btrade war\b",
     ]),
@@ -149,6 +154,11 @@ RISK_OFF_BIAS: dict[str, dict[str, str]] = {
     "BTC": {"RISK_OFF": "BEARISH", "RISK_ON": "BULLISH"},
     "EURUSD": {"RISK_OFF": "BEARISH", "RISK_ON": "BULLISH"},
 }
+# EVERY symbol here must appear in at least one category above, or its
+# convention is unreachable: BTC shipped in this table and in no category, so
+# a conflict headline could never attach to it and the desk showed BTC only
+# the calendar. A dead entry in a rules table is worse than a missing one —
+# it reads as coverage. A test asserts the two tables agree.
 CONVENTION_NOTE = ("a STATED convention (conflict lifts gold, oil and the safe "
                    "havens; risk assets fall), asserted by geo_news.py and not "
                    "validated on this system's own data")
