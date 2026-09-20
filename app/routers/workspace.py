@@ -136,14 +136,31 @@ def radar_rows(db: Session, symbols: list[str], user_id: int | None = None) -> l
         # carried on the row so the Radar can say it instead of STALE Nd
         # forever. Never inferred from the silence itself.
         from app.services.engineering import is_retired
+        from app.services.market_facts import bias_fact, zone_view
+        from app.services.structure import canonical
+
+        # v5.25 — the ONE bias fact (same gate, same timestamp column)
+        # and the structure-aware zone (item 13, option A): MIXED or
+        # UNKNOWN structure never renders a directional zone. `zone`
+        # keeps its bias-only value for the conflict flag (append-only).
+        bf = bias_fact(db, sym)
+        zv = zone_view(bf, snap.get("structure"))
 
         rows.append({
             "symbol": sym, "bias": b, "bias_raw": b_raw, "stale_h": stale_h,
+            "bias_fact": bf, "zone_view": zv,
+            "structure": canonical(snap.get("structure")),
             "retired": is_retired(sym),
             "signal": sig,
             "market": {"structure": snap.get("structure"),
                        "fresh": bool(snap.get("candle_fresh")),
                        "age_min": snap.get("candle_age_min"),
+                       "count": snap.get("candle_count") or 0,
+                       # v5.25.3 — NO_DATA (no candles stored) and STALE
+                       # (candles stored, feed behind or broker break) are
+                       # two facts; "NO DATA" wore both on the Radar.
+                       "state": ("LIVE" if snap.get("candle_fresh") else
+                                 "STALE" if (snap.get("candle_count") or 0) else "NO_DATA"),
                        "vwap_dist_atr": snap.get("vwap_dist_atr")},
             "regime": regime_of(b) if not stale_h else "STALE",
             # v3.11: prefer the market engine's trend_strength — it is
@@ -164,9 +181,11 @@ def radar_rows(db: Session, symbols: list[str], user_id: int | None = None) -> l
             # v4.65 RADAR HYGIENE — a feed with NO DATA, or a bias 11+
             # days stale, is a GRAVEYARD row: still shown (never hidden),
             # but in its own strip so the living radar isn't buried.
+            # v5.25.3 — a STALE feed is not a dead one: the graveyard is
+            # for no candles at all or an 11d+ silent bias. GOLD, SILVER,
+            # US30, US100 sat in it during their daily broker break.
             "dead": bool((stale_h or 0) >= 264
-                         or (not snap.get("candle_fresh")
-                             and not snap.get("structure"))),
+                         or not (snap.get("candle_count") or 0)),
         })
     # v4.65 — the Adaptive Decision chip (SHADOW), one bulk pass: the
     # symbol × current-session cell from the platform lane population.
@@ -357,9 +376,25 @@ def macro(request: Request, db: Session = Depends(get_db), user: User = Depends(
         minutes = int((ts - now).total_seconds() // 60)
         event_rows.append({"e": e, "minutes": minutes if minutes > 0 else None})
     risk, next_ev = news_risk(db)
+    # v5.48 — the macro scorecard moved here, onto Macro & News, where a
+    # reader already comes for exactly this question. /desk/macro redirects.
+    # Reads are display-only; `record` writes at most one call per horizon
+    # and `score_due` only fills outcomes whose window has already closed.
+    from app.services import macro_scorecard as ms
+
+    b = ms.board(db)
+    try:
+        ms.score_due(db)
+        ms.record(db)
+    except Exception:
+        # A page must render even if the recorder cannot write. The board
+        # above is the display; the prediction is evidence-keeping, and a
+        # failure to keep evidence must never blank the page that shows it.
+        db.rollback()
     return _page(request, "macro", user, "macro", macro_rows=macro_rows, asset_rows=asset_rows,
                  alignment=alignment, stale_count=stale_count,
-                 events=event_rows, risk=risk, next_ev=next_ev)
+                 events=event_rows, risk=risk, next_ev=next_ev,
+                 b=b, call=ms.predict(b), accuracy=ms.accuracy(db))
 
 
 # --- AI Council ------------------------------------------------------------

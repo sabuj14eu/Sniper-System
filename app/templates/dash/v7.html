@@ -25,7 +25,9 @@
     {% if st.age_s is not none %}heartbeat {{ st.age_s }}s ago (cadence {{ v.heartbeat_s }}s) · {% endif %}
     equity <b class="font-mono">{{ st.equity if st.equity is not none else 'UNKNOWN' }}</b> ·
     open slots <b class="font-mono">{{ st.open_slots if st.open_slots is not none else 'UNKNOWN' }}</b> ·
-    bridge <b>{{ st.bridge if st.bridge is not none else 'UNKNOWN' }}</b>
+    bridge <b class="{{ 'text-rose-400' if st.get('bridge_down') }}">{{ st.bridge if st.bridge is not none else 'UNKNOWN' }}</b>{% if st.get('bridge_msg') %} <span class="text-rose-300">— bridge says: {{ st.bridge_msg }}</span>{% endif %}
+    {% if st.get('bridge_down') %}<span class="text-amber-400">· equity / peak / day PnL / week PnL UNKNOWN — the EquityGuard behind them is fed a fallback balance while the bridge is down; those are not numbers and v7 is not graded on them</span>{% endif %}
+    {% if st.get('account') %}· account <b class="font-mono">{{ st.account.login or 'UNKNOWN' }}</b>{% if st.account.trade_mode %} <span class="text-slate-400">{{ st.account.trade_mode }}</span>{% endif %} <span class="text-[10px] {{ 'text-emerald-400' if st.account.state == 'MEASURED' else 'text-amber-400' }}">{{ st.account.state }}</span>{% endif %}
     {% if st.record %}· record <b class="font-mono">{{ st.record }}</b>{% endif %}
     {# v5.13 — money is ROUNDED AT THE DISPLAY BOUNDARY. These arrive from
        the bot's payload as raw floats and rendered as 128.71000000000095;

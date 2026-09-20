@@ -1,0 +1,362 @@
+"""v5.39 — did the levels Pine PRINTED really get hit? Two witnesses, side
+by side, never one inferred from the other.
+
+WHY. Shyam asked "check bot print signal really hit". The platform had no
+answer: `Signal.outcome` fills only when the brain posts it (the bot box's
+P0 — journal outcomes never filled), and the frozen candle resolver
+(`collector.resolve_detailed`) served lane observations only. This script
+replays every signal's printed entry / SL / TP1 over the platform's own
+CLOSED 15m candles (the reporter's feed, broker witness) and prints that
+next to the EXECUTOR's word from the mirror (ticket, executor_status,
+outcome, exit_reason). The two are compared, never merged:
+
+  AGREE          both witnesses name the same end (TP1↔TP/win, SL↔SL/loss)
+  DISAGREE       both spoke and named different ends — a FINDING to read
+  ONE WITNESS    the candles spoke; the executor has not (no outcome yet,
+                 or no reporter on that account — 52901228)
+  NOT MEASURED   no closed 15m candles after the print, so the platform
+                 cannot say — never "no fill"
+  OPEN           inside the horizon, neither level touched yet
+  CANNOT SEPARATE  SL and TP1 were both inside ONE 15m bar — this feed
+                 cannot say which came first (v5.40)
+
+v5.40, after the first run on the box: the horizon is counted in CLOSED
+BARS (192 × 15m = 48 trading hours), not wall-clock — a Friday-evening
+print used to "time out" with two bars on a closed market. And a THIRD
+witness: the reporter's own trade row, joined by attribution-v1 (ticket
+or comment, never symbol/direction), so a v7 close row without printed
+levels is still measured by what the broker closed.
+
+Candle verdicts are the lab's frozen rules: the entry must be TOUCHED
+(limit semantics — a MARKET fill that ran away from the printed entry
+reads NO-FILL here and the executor's ticket beside it says so; that pair
+is exactly the disagreement worth reading), same-bar SL-first, R units,
+no costs. Research evidence only: nothing here reaches an order.
+
+Linux box: cd /srv/brotherbot && docker compose exec app python -m scripts.signal_hit_check
+          … --days 14 --horizon-h 48 --all  (rejected prints too — the sensor fired either way)
+"""
+from __future__ import annotations
+
+import sys
+from collections import Counter
+from datetime import datetime, timedelta, timezone
+
+from app.database import SessionLocal
+from app.models.trading import Candle, Signal, Trade
+from app.services.collector import resolve_detailed
+from app.services.market_time import aware, closed_only
+from app.services.soak import _executor_word, _is_backfill, soak_window
+
+FEED_TF = "15m"
+DEFAULT_HORIZON_H = 48
+BARS_PER_H = 4                                   # 15m bars
+CANNOT_SEPARATE = "CANNOT SEPARATE"
+LOW_SAMPLE_N = 20            # Evidence Law: n<20 is luck, say so
+AGREE, DISAGREE, ONE_WITNESS, NOT_MEASURED = "AGREE", "DISAGREE", "ONE WITNESS", "NOT MEASURED"
+_TP_WORDS = ("tp", "take_profit", "takeprofit", "win", "tp1", "tp2", "profit")
+_SL_WORDS = ("sl", "stop_loss", "stoploss", "loss", "stopped")
+_END_WORD = {"TP": "TP", "SL": "SL", "WIN": "TP", "LOSS": "SL"}
+
+
+def _now():
+    return datetime.now(timezone.utc)
+
+
+def executor_end(word: dict) -> str:
+    """The executor's own end, folded to TP / SL / '' — never guessed."""
+    for key in ("outcome", "exit_reason"):
+        v = str(word.get(key) or "").strip().lower()
+        if not v:
+            continue
+        if v in _TP_WORDS or v.startswith("tp"):
+            return "TP"
+        if v in _SL_WORDS or v.startswith("sl"):
+            return "SL"
+    return ""
+
+
+def broker_word(db, sig: Signal) -> dict:
+    """The reporter's trade row joined to this print by attribution-v1
+    (`Trade.signal_id` is SET only by ticket or comment, never by symbol).
+    WIN / LOSS by the broker's own net (profit+commission+swap) on a CLOSED
+    row; OPEN while open; '' when no row is joined. A joined row on ANOTHER
+    symbol is a conflict (a stale FK after a deletion, or a wrong mapping)
+    — refused as a witness and named in the note. Never inferred."""
+    none = {"ticket": "", "login": "", "state": "", "net": None}
+    conflicts = []
+    for t in db.query(Trade).filter(Trade.signal_id == sig.id).order_by(Trade.id.asc()).all():
+        if t.symbol and sig.symbol and t.symbol != sig.symbol:
+            conflicts.append(f"trade {t.ticket} joined to this print is on {t.symbol}, not {sig.symbol}")
+            continue
+        login = t.account.login if t.account else ""
+        if t.status != "closed":
+            return {"ticket": t.ticket, "login": login, "state": "OPEN", "net": None}
+        net = round((t.profit or 0.0) + (t.commission or 0.0) + (t.swap or 0.0), 2)
+        return {"ticket": t.ticket, "login": login,
+                "state": "WIN" if net > 0 else "LOSS" if net < 0 else "FLAT", "net": net}
+    if conflicts:
+        return {**none, "conflict": "; ".join(conflicts)}
+    return none
+
+
+def same_bar(direction: str, entry: float, sl: float, tp1: float, rows: list) -> bool:
+    """True when the FIRST bar after the fill that touched a level touched
+    BOTH. 15m bars carry no order inside them; the lab's SL-first rule is
+    a convention, not an observation, and the verdict must say so."""
+    filled = False
+    for c in rows:
+        if not filled:
+            filled = c.low <= entry if direction == "BUY" else c.high >= entry
+            if not filled:
+                continue
+        hit_sl = c.low <= sl if direction == "BUY" else c.high >= sl
+        hit_tp = c.high >= tp1 if direction == "BUY" else c.low <= tp1
+        if hit_sl or hit_tp:
+            return hit_sl and hit_tp
+    return False
+
+
+def _num(v):
+    try:
+        return float(v) if v not in ("", None) else None
+    except (TypeError, ValueError):
+        return None
+
+
+def close_placement(direction: str, entry, sl, tp1, close) -> str:
+    """Where the executor's close_price sits against the PRINTED levels:
+    AT_TP1 / AT_SL (within 10% of the risk), BETWEEN, BEYOND_TP, BEYOND_SL,
+    '' when any number is missing. A reading, never a verdict."""
+    if close is None or not (direction in ("BUY", "SELL") and entry and sl and tp1):
+        return ""
+    risk = abs(float(entry) - float(sl))
+    if risk <= 0:
+        return ""
+    tol = 0.1 * risk
+    if abs(close - float(tp1)) <= tol:
+        return "AT_TP1"
+    if abs(close - float(sl)) <= tol:
+        return "AT_SL"
+    beyond_tp = close > float(tp1) if direction == "BUY" else close < float(tp1)
+    beyond_sl = close < float(sl) if direction == "BUY" else close > float(sl)
+    return "BEYOND_TP" if beyond_tp else "BEYOND_SL" if beyond_sl else "BETWEEN"
+
+
+def compare(candle_outcome: str, exec_end: str, exec_ticket: str) -> str:
+    if candle_outcome in ("NO_DATA", "INVALIDATED"):
+        return NOT_MEASURED
+    if not exec_end:
+        return ONE_WITNESS
+    if (candle_outcome, exec_end) in (("TP1", "TP"), ("SL", "SL")):
+        return AGREE
+    return DISAGREE
+
+
+def check_signal(db, sig: Signal, now: datetime, horizon_h: int) -> dict:
+    start = aware(sig.fired_at or sig.created_at)
+    max_bars = horizon_h * BARS_PER_H
+    rows = closed_only(
+        db.query(Candle).filter(Candle.symbol == sig.symbol, Candle.tf == FEED_TF,
+                                Candle.ts > start)
+        .order_by(Candle.ts.asc()).limit(max_bars).all(), FEED_TF, now)
+    exhausted = len(rows) >= max_bars
+    sources = sorted({r.source or "?" for r in rows})
+    word = _executor_word(db, sig)
+    broker = broker_word(db, sig)
+    exec_end = executor_end(word)
+    xsl, xtp, xclose = _num(word["exec_sl"]), _num(word["exec_tp"]), _num(word["close_price"])
+    # the second witness: the executor's word first; the broker's closed
+    # row when the executor has not spoken (each named for what it is)
+    witness2 = exec_end or _END_WORD.get(broker["state"], "")
+    witness2_who = "executor" if exec_end else ("broker" if witness2 else "")
+    out = {"signal_id": sig.signal_id, "system": sig.system, "symbol": sig.symbol,
+           "direction": sig.direction, "status": sig.status, "printed_at": start,
+           "entry": sig.entry, "sl": sig.sl, "tp1": sig.tp1, "bars": len(rows),
+           "max_bars": max_bars, "sources": sources, "backfill": _is_backfill(sig),
+           "exec_ticket": word["ticket"], "exec_account": word["account"],
+           "exec_status": word["status"], "exec_end": exec_end,
+           "exec_sl": xsl, "exec_tp": xtp, "close_price": xclose,
+           "close_at": close_placement(sig.direction, sig.entry, sig.sl, sig.tp1, xclose),
+           "exec_candle_outcome": "",
+           "broker_ticket": broker["ticket"], "broker_login": broker["login"],
+           "broker_state": broker["state"], "broker_net": broker["net"],
+           "witness2": witness2, "witness2_who": witness2_who,
+           "brain_outcome": sig.outcome or "", "r": None,
+           "note": broker.get("conflict", "")}
+    if not (sig.direction in ("BUY", "SELL") and sig.entry and sig.sl and sig.tp1):
+        out.update(candle_outcome="NO_LEVELS", verdict=NOT_MEASURED,
+                   note=("no entry/SL/TP1 on the print — nothing to replay; the broker column "
+                         "is this row's only witness" if broker["state"] else
+                         "no entry/SL/TP1 on the print — nothing to replay"))
+        return out
+    if not rows:
+        if now < start + timedelta(hours=horizon_h):
+            out.update(candle_outcome="OPEN", verdict="OPEN",
+                       note="no closed bar yet (fresh print, or the market is closed)")
+        else:
+            out.update(candle_outcome="NO_DATA", verdict=NOT_MEASURED,
+                       note=f"no closed {FEED_TF} candles for {sig.symbol} in {horizon_h}h after the print")
+        return out
+    res = resolve_detailed(sig.direction, sig.entry, sig.sl, sig.tp1, rows)
+    outcome = res["outcome"]
+    if xsl and xtp:
+        # v5.42 — like with like: the executor's PLACED levels replayed too,
+        # so a DISAGREE can be read as ladder-vs-print rather than a fault.
+        xres = resolve_detailed(sig.direction, sig.entry, xsl, xtp, rows)
+        out["exec_candle_outcome"] = xres["outcome"]
+    if outcome == "TIMEOUT" and not exhausted:
+        outcome = "OPEN"                       # horizon counted in bars, still running
+    if outcome == "NO-FILL" and not exhausted and not out["exec_ticket"]:
+        outcome = "OPEN"                       # the entry may still be touched
+    out.update(candle_outcome=outcome, r=res["r"], mae_r=res["mae_r"], mfe_r=res["mfe_r"],
+               time_to_fill_min=res["time_to_fill_min"])
+    if outcome in ("TP1", "SL") and same_bar(sig.direction, sig.entry, sig.sl, sig.tp1, rows):
+        out.update(candle_outcome=outcome, verdict=CANNOT_SEPARATE,
+                   note=(f"SL and TP1 both inside one {FEED_TF} bar — the feed cannot order them; "
+                         f"the lab's SL-first convention says {outcome}"
+                         + (f", the {witness2_who} says {witness2}" if witness2 else "")))
+        return out
+    if outcome == "OPEN":
+        out["verdict"] = "OPEN"
+    elif outcome == "NO-FILL" and (out["exec_ticket"] or broker["ticket"]):
+        out["verdict"] = DISAGREE
+        out["note"] = ("printed entry never touched on closed bars, yet a ticket exists — a market "
+                       "fill away from the printed level, or a level the candles do not carry; "
+                       "read the ticket")
+    elif outcome in ("NO-FILL", "TIMEOUT") and not witness2:
+        out["verdict"] = ONE_WITNESS
+    else:
+        out["verdict"] = compare(outcome, witness2, out["exec_ticket"])
+        if (out["verdict"] == DISAGREE and out["exec_candle_outcome"]
+                and compare(out["exec_candle_outcome"], witness2, out["exec_ticket"]) == AGREE):
+            out["verdict"] = AGREE
+            out["note"] = (f"printed levels say {outcome}, the executor's placed levels "
+                           f"(exec_sl {xsl}, exec_tp {xtp}) replay to {out['exec_candle_outcome']} "
+                           f"and the {witness2_who} says {witness2}: ladder vs print, not a fault")
+    return out
+
+
+def _cell(rows: list) -> dict:
+    tp = [r["r"] for r in rows if r["candle_outcome"] == "TP1" and r["r"] is not None]
+    sl = [r for r in rows if r["candle_outcome"] == "SL"]
+    decided = len(tp) + len(sl)
+    return {"n": len(rows), "decided": decided, "tp1": len(tp), "sl": len(sl),
+            "win_pct": round(100 * len(tp) / decided) if decided else None,
+            "net_r": round(sum(tp) - len(sl), 2),
+            "law": "n<20 is luck" if decided < LOW_SAMPLE_N else "n≥20; judge ~100"}
+
+
+def family_of(r: dict) -> str:
+    sid = r["signal_id"]
+    if sid.startswith("v7-"):
+        return "v7"
+    return sid.split("-")[0] if "-" in sid else r["system"]
+
+
+def run(db, now: datetime | None = None, days: int | None = None,
+        horizon_h: int = DEFAULT_HORIZON_H, include_all: bool = False) -> dict:
+    now = now or _now()
+    if days:
+        since, until, period = now - timedelta(days=days), now, f"trailing {days} days"
+    else:
+        w = soak_window(db, now)
+        since, until, period = w["since"], w["until"], f"soak window ({w['state']})"
+    q = (db.query(Signal)
+         .filter(Signal.created_at >= since, Signal.created_at <= until)
+         .order_by(Signal.created_at.asc()))
+    sigs = q.all()
+    if not include_all:
+        sigs = [s for s in sigs if s.status in ("approved", "executed", "closed")]
+    rows = [check_signal(db, s, now, horizon_h) for s in sigs]
+    by_outcome = Counter(r["candle_outcome"] for r in rows)
+    by_verdict = Counter(r["verdict"] for r in rows)
+    fams = sorted({family_of(r) for r in rows})
+    cells = {}
+    for f in fams:
+        fr = [r for r in rows if family_of(r) == f]
+        cells[f] = {"all": _cell(fr),
+                    "approved": _cell([r for r in fr if r["status"] in ("approved", "executed", "closed")]),
+                    "rejected": _cell([r for r in fr if r["status"] == "rejected"]),
+                    "BUY": _cell([r for r in fr if r["direction"] == "BUY"]),
+                    "SELL": _cell([r for r in fr if r["direction"] == "SELL"])}
+    cells["ALL"] = {"all": _cell(rows),
+                    "approved": _cell([r for r in rows if r["status"] in ("approved", "executed", "closed")]),
+                    "rejected": _cell([r for r in rows if r["status"] == "rejected"]),
+                    "BUY": _cell([r for r in rows if r["direction"] == "BUY"]),
+                    "SELL": _cell([r for r in rows if r["direction"] == "SELL"])}
+    return {"now": now, "since": since, "until": until, "period": period, "horizon_h": horizon_h,
+            "feed_tf": FEED_TF, "include_all": include_all, "rows": rows,
+            "by_outcome": dict(by_outcome), "by_verdict": dict(by_verdict), "cells": cells,
+            "n": len(rows), "evidence": ("n<20 is luck" if len(rows) < LOW_SAMPLE_N else
+                                         "n≥20 — judge nothing before ~100")}
+
+
+def _n9(v) -> str:
+    return "·" if v is None else f"{v:.5g}"
+
+
+def _broker_txt(r: dict) -> str:
+    if not r["broker_state"]:
+        return "·"
+    net = "" if r["broker_net"] is None else f" {r['broker_net']:+.2f}"
+    return f"{r['broker_state']}{net}"[:14]
+
+
+def _cells_txt(cells: dict) -> list[str]:
+    L = [f"{'family':<8} {'cut':<9} {'n':>3} {'dec':>4} {'TP1':>4} {'SL':>4} {'win%':>5} {'netR':>7}  law"]
+    for fam, cuts in cells.items():
+        for cut, c in cuts.items():
+            if c["n"] == 0:
+                continue
+            L.append(f"{fam:<8} {cut:<9} {c['n']:>3} {c['decided']:>4} {c['tp1']:>4} {c['sl']:>4} "
+                     f"{'' if c['win_pct'] is None else c['win_pct']:>5} {c['net_r']:>+7.2f}  {c['law']}")
+    return L
+
+
+def as_text(rep: dict) -> str:
+    L = [f"SIGNAL HIT CHECK — {rep['period']} · {rep['since']:%Y-%m-%d %H:%M}Z → "
+         f"{rep['until']:%Y-%m-%d %H:%M}Z · feed {rep['feed_tf']} closed bars · horizon "
+         f"{rep['horizon_h']}h · {'all prints' if rep['include_all'] else 'approved/executed prints only'}",
+         "witnesses: candles (reporter feed, printed levels replayed) | executor (mirror) | broker "
+         "(reporter trade row joined by attribution-v1). Compared, never merged.",
+         ""]
+    hdr = (f"{'signal_id':<28} {'sym':<8} {'dir':<4} {'status':<9} {'entry':>10} {'sl':>10} "
+           f"{'tp1':>10} {'bars':>4} {'candles':<9} {'r':>6} {'exec':<5} {'ticket':<11} "
+           f"{'xsl':>9} {'xtp':>9} {'close@':<9} {'broker':<14} {'verdict':<15}")
+    L.append(hdr)
+    for r in rep["rows"]:
+        r_txt = "" if r["r"] is None else f"{r['r']:+.2f}"
+        L.append(f"{r['signal_id'][:28]:<28} {r['symbol'][:8]:<8} {r['direction'] or '':<4} "
+                 f"{r['status'][:9]:<9} {r['entry'] or 0:>10.5g} {r['sl'] or 0:>10.5g} "
+                 f"{r['tp1'] or 0:>10.5g} {r['bars']:>4} {r['candle_outcome']:<9} "
+                 f"{r_txt:>6} {r['exec_end'] or '·':<5} "
+                 f"{r['exec_ticket'][:11] or '·':<11} "
+                 f"{_n9(r['exec_sl']):>9} {_n9(r['exec_tp']):>9} {r['close_at'] or '·':<9} "
+                 f"{_broker_txt(r):<14} {r['verdict']:<15}"
+                 + (" backfill" if r["backfill"] else "") + (f"  ← {r['note']}" if r["note"] else ""))
+    L += ["", f"n={rep['n']} ({rep['evidence']})",
+          "candles: " + " · ".join(f"{k} {v}" for k, v in sorted(rep["by_outcome"].items())),
+          "verdict: " + " · ".join(f"{k} {v}" for k, v in sorted(rep["by_verdict"].items())),
+          "", "BY FAMILY × CUT (candle witness; win% over decided TP1+SL rows; netR = ΣTP1 R − SL count):",
+          *_cells_txt(rep["cells"]),
+          "", "NO-FILL = printed entry never touched on closed bars (limit semantics); OPEN = horizon "
+          "still running; NOT MEASURED = no candles, and absence is never a fill. This is research "
+          "evidence — it gates nothing."]
+    return "\n".join(L)
+
+
+def main(argv=None) -> int:
+    argv = sys.argv[1:] if argv is None else argv
+    days = int(argv[argv.index("--days") + 1]) if "--days" in argv else None
+    horizon = int(argv[argv.index("--horizon-h") + 1]) if "--horizon-h" in argv else DEFAULT_HORIZON_H
+    db = SessionLocal()
+    try:
+        print(as_text(run(db, days=days, horizon_h=horizon, include_all="--all" in argv)))
+    finally:
+        db.close()
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

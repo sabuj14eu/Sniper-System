@@ -1,0 +1,8 @@
+{"id": "BUG-2026-08-20-scalar-offset", "date": "2026-08-20", "repo": "Sniper-System",
+ "commit": "5260ce9", "risk": "P2", "status": "resolved",
+ "problem": "reporter inferred broker offset from ONE gold tick during the metals break; ~30,209 rows mis-stamped",
+ "root_cause": "a single tick cannot separate a clock offset from a stale quote; a scalar offset cannot convert a DST series",
+ "solution": "two fresh independent witnesses (one 24/7) or refuse; per-bar DST conversion; both ends report stored counts",
+ "tests": ["tests/test_reporter_offset.py", "tests/test_candle_audit.py"],
+ "files": ["agents/mt5_reporter/mt5_reporter.py", "app/services/candle_audit.py"],
+ "do_not_reintroduce": "any timestamp inferred from one witness; any scalar offset applied to a multi-season series"}

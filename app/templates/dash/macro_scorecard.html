@@ -1,0 +1,9 @@
+{% extends "dash/_base.html" %}
+{% block content %}
+{# v5.48 — the board lives on /macro now (Macro & News). This page is kept so
+   an old link still renders the same partial rather than 404ing; the route
+   itself redirects. #}
+<h1 class="text-2xl font-bold text-white mb-1">📊 Macro scorecard — key USD data, from the stored calendar</h1>
+<p class="text-sm text-slate-500 mb-3">{{ b.direction_rule }} <b class="text-slate-300">{{ b.authority }}.</b></p>
+{% include "dash/_macro_scorecard.html" %}
+{% endblock %}

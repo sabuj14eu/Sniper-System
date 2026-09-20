@@ -1,0 +1,81 @@
+{% extends "admin/_base.html" %}
+{% block content %}
+{# ⏳ SOAK HISTORY (v5.31). /soak is the live board; scripts.soak_report
+   --record writes ONE immutable record here; this page reads them. No
+   button on this page writes anything — evidence that can be edited from
+   a page is not evidence. #}
+<h1 class="text-2xl font-bold text-white mb-1">⏳ Soak history — the evidence records</h1>
+<p class="text-sm text-slate-500 mb-3">Each record is the 7-day soak board exactly as it was when
+  <span class="font-mono">python -m scripts.soak_report --record</span> ran, with the identity of the system that
+  produced it. Append-only. The live board is <a href="/soak" class="text-brand">/soak</a>; this page never runs the
+  command and never edits a record. {{ h.note }}.</p>
+
+<div class="bg-slate-900 border border-slate-800 rounded-xl p-3 mb-4 text-xs">
+  <b class="text-slate-300">{{ h.n }} record(s)</b>
+  <span class="text-slate-400">· soak {{ w.state }}{% if w.day %} · day {{ w.day }} of {{ w.days }}{% endif %}
+    · days with a record: {{ h.days_covered | join(', ') if h.days_covered else 'none' }}</span>
+  <span class="font-mono text-slate-600">· {{ h.rule }}</span>
+  {% if w.state == 'RUNNING' and (h.days_covered | length) < w.day %}
+  <div class="text-amber-400 mt-1">⚠ fewer records than soak days — a day without a record is a day whose evidence is only the live page.</div>
+  {% endif %}
+</div>
+
+{% if not h.records %}
+<div class="bg-slate-900 border border-dashed border-slate-700 rounded-xl p-6 text-sm text-slate-500">
+  No records yet. Linux box: <span class="font-mono">cd /srv/brotherbot &amp;&amp; docker compose exec app python -m scripts.soak_report --record</span></div>
+{% endif %}
+
+{% for rec in h.records %}
+{% set r = rec.row %}
+<div class="bg-slate-900 border border-slate-800 rounded-xl p-4 mb-3" id="soak-rec-{{ r.id }}">
+  <div class="flex flex-wrap items-center gap-2 mb-1">
+    <b class="text-white">#{{ r.id }}</b>
+    <span class="text-slate-300">{{ r.recorded_at.strftime('%a %d %b %Y %H:%M') }} UTC</span>
+    <span class="text-xs px-2 py-0.5 rounded {{ {'RUNNING':'bg-sky-950 text-sky-300','COMPLETE':'bg-emerald-950 text-emerald-300'}.get(r.soak_state, 'bg-slate-800 text-slate-400') }}">
+      soak {{ r.soak_state }}{% if r.soak_day %} · day {{ r.soak_day }}{% endif %}</span>
+    <span class="text-[10px] text-slate-500">by {{ r.actor }}</span>
+    {% if rec.delta.first %}<span class="text-[10px] text-slate-500">· first record</span>{% endif %}
+  </div>
+  <div class="text-[10px] text-slate-500 font-mono mb-2">
+    window {{ r.window_since.strftime('%d %b %H:%M') if r.window_since else '?' }} → {{ r.window_until.strftime('%d %b %H:%M') if r.window_until else '?' }} UTC
+    {% if r.soak_started_at %}· started {{ r.soak_started_at.strftime('%d %b %H:%M') }} UTC{% endif %}
+    · platform v{{ r.app_version }} {{ r.git_commit[:8] if r.git_commit else '(commit UNKNOWN)' }}
+    · schema {{ r.schema_state }}
+    · council {{ (r.identity.get('council') or {}).get('state', '?') }}
+    · reporters {% for rp in r.identity.get('reporters', []) %}{% if rp.get('identity') %}user {{ rp.user_id }} {{ rp.identity }} ({{ rp.state }}){{ '; ' if not loop.last }}{% endif %}{% else %}none journaled{% endfor %}
+  </div>
+  <div class="text-xs text-slate-300 mb-2 font-mono">{{ r.summary }}</div>
+  <div class="flex flex-wrap gap-1 mb-2">
+    {% for key, st in rec.states.items() %}
+    <span class="text-[10px] px-1.5 py-0.5 rounded font-semibold
+      {{ {'CLEAN':'bg-emerald-950 text-emerald-300','FINDING':'bg-rose-950 text-rose-300','CANNOT SEPARATE':'bg-amber-950 text-amber-300',
+          'UNKNOWN':'bg-slate-800 text-slate-400','NOT MEASURED':'bg-slate-800 text-slate-500','FAULT':'bg-rose-950 text-rose-300'}.get(st, 'bg-slate-800 text-slate-400') }}">{{ key }} {{ st }}</span>
+    {% endfor %}
+  </div>
+  {% if not rec.delta.first %}
+  <div class="text-[11px] mb-2">
+    <b class="text-slate-400">since the previous record:</b>
+    {% if rec.delta.state_changes %}<span class="text-sky-300">{{ rec.delta.state_changes | join(' · ') }}</span>{% endif %}
+    {% if rec.delta.new_findings %}<span class="text-rose-300">· new: {{ rec.delta.new_findings | join(' · ') }}</span>{% endif %}
+    {% if rec.delta.gone_findings %}<span class="text-emerald-300">· gone: {{ rec.delta.gone_findings | join(' · ') }}</span>{% endif %}
+    {% if not rec.delta.state_changes and not rec.delta.new_findings and not rec.delta.gone_findings %}<span class="text-slate-500">no change</span>{% endif %}
+  </div>
+  {% endif %}
+  <details class="text-xs">
+    <summary class="cursor-pointer text-slate-400">the seven questions, as recorded</summary>
+    {% for d in r.dims %}
+    <div class="mt-2 border-t border-slate-800 pt-2">
+      <b class="text-slate-200">{{ d.title }}</b>
+      <span class="font-semibold {{ {'CLEAN':'text-emerald-300','FINDING':'text-rose-300','CANNOT SEPARATE':'text-amber-300'}.get(d.state, 'text-slate-400') }}">{{ d.state }}</span>
+      <span class="text-slate-500">n={{ d.n }}</span>
+      <div class="text-slate-400">{{ d.detail }}</div>
+      {% for f in d.findings %}
+      <div class="text-[11px] text-slate-500 pl-3">- {{ f.kind }} {{ f.ref }}: {{ f.detail }}
+        <span class="{{ 'text-emerald-400' if f.explained else 'text-amber-400' if f.explained is none else 'text-rose-300' }}">[{{ 'explained' if f.explained else 'CANNOT SEPARATE' if f.explained is none else 'OPEN' }}]</span></div>
+      {% endfor %}
+    </div>
+    {% endfor %}
+  </details>
+</div>
+{% endfor %}
+{% endblock %}

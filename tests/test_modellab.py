@@ -63,6 +63,11 @@ def test_dataset_chronological_isolation_with_embargo(client):
 
 
 def test_training_is_deterministic(client):
+    """v5.27: this test used to assert that TRAINING produced test-slice
+    metrics — which is exactly the holdout re-arm PLAT-HOLDOUT-1 removed.
+    The assertion encoded the breach, so it changed: training reports
+    train and validation; the test slice is SEALED (its row count only)
+    until spend_holdout, once per experiment."""
     from app.database import SessionLocal
     from app.models.trading import MLModel
     from app.services.modellab import train_model
@@ -74,13 +79,17 @@ def test_training_is_deterministic(client):
     assert isinstance(m1, MLModel) and isinstance(m2, MLModel)
     assert m1.dataset_fingerprint == m2.dataset_fingerprint
     assert m1.weights == m2.weights                # same data -> identical weights
-    assert m1.metrics["test"] == m2.metrics["test"]
+    assert m1.metrics["validation"] == m2.metrics["validation"]
     # Metrics sit next to the base rate — never accuracy alone.
-    for split in ("train", "validation", "test"):
+    for split in ("train", "validation"):
         s = m1.metrics[split]
         assert "base_rate" in s and "edge_vs_base" in s and "calibration" in s
+    # The holdout is sealed: a row count and nothing that could be read
+    # as a score.
+    assert m1.metrics["test"]["state"] == "SEALED" and m1.metrics["test"]["n"] > 0
+    assert "accuracy" not in m1.metrics["test"]
     # Calibration rows are real counts.
-    assert sum(r["n"] for r in m1.metrics["test"]["calibration"]) == m1.metrics["test"]["n"]
+    assert sum(r["n"] for r in m1.metrics["validation"]["calibration"]) == m1.metrics["validation"]["n"]
     # Drift block covers every feature.
     assert set(m1.drift.keys()) == set(m1.features)
     db.close()

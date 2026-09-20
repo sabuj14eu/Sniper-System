@@ -1,0 +1,141 @@
+{% extends "dash/_base.html" %}
+{% from "dash/_desk_macros.html" import distance_chip, why_block, lane_wait, feed_box, trend_tf, outlook_chip, spread_chip, leg_verdict, fail_soft_band, brief_age_band, drift_blocked, ny_state_chip, origin_chip, mgmt_action, news_dim, position_card, spread_history_line %}
+{% block content %}
+{# 📖 THE DESK LEGEND, RENDERED (v5.25). Every documented state, once,
+   through the same macros /desk uses. A state that renders here and not
+   on the desk is impossible by construction; a state the desk can show
+   that is not registered here is caught by the audit strip and by test.
+   Display only — nothing here decides, places, modifies or closes. #}
+<a href="/desk" class="text-sm text-brand">← Trade Desk</a>
+<h1 class="text-2xl font-bold text-white mt-2 mb-1">📖 Every state this desk can show, rendered once</h1>
+<p class="text-sm text-slate-500 mb-4">The Trade Desk's legend used to be prose that nothing tested. The inverted-limit bug of v4.36 hid for
+  thirteen versions because the words the legend documented (AT ZONE · NEAR · APPROACHING · FAR) were never rendered
+  against the code that was supposed to produce them. This page is the legend as a <b>specimen sheet</b>: each state
+  below is produced by the real read model where that model is a pure function, and drawn by the exact macro the
+  live desk draws it with. Each row names the question the state answers, because most faults here were a right
+  value under a label answering a different question.</p>
+
+<div class="bg-slate-900 border {{ 'border-emerald-800/60' if audit.ok else 'border-rose-800' }} rounded-xl p-3 mb-5 text-xs">
+  <b class="{{ 'text-emerald-300' if audit.ok else 'text-rose-300' }}">🔍 LEGEND AUDIT {{ 'PASS' if audit.ok else 'FINDING' }}</b>
+  <span class="text-slate-400">· {{ audit.groups }} vocabularies · {{ audit.states }} states registered ·
+    {{ audit.compared | length }} literals compared in {{ audit.scanned | join(' + ') }}
+    · chart distance literals {{ audit.chart_distance | join(', ') }} {{ '⊆ registry' if audit.chart_distance_ok else 'NOT IN REGISTRY' }}</span>
+  <span class="font-mono text-slate-600">· {{ audit.rule }}</span>
+  {% if audit.unregistered %}
+  <div class="text-rose-300 mt-1">the desk compares against literals this legend does not document:
+    <span class="font-mono">{{ audit.unregistered | join(', ') }}</span> — register them or list them as non-states, with the reason.</div>
+  {% endif %}
+  {% if audit.retired_hits %}
+  <div class="text-rose-300 mt-1">retired literal still present: <span class="font-mono">{{ audit.retired_hits | join('; ') }}</span></div>
+  {% else %}
+  <div class="text-slate-600 mt-1">retired literals ({{ audit.retired | join(', ') }}) appear nowhere under app/ — a rename is not done until every reader is found (v5.20).</div>
+  {% endif %}
+</div>
+
+{% for g in legend_groups %}
+<div class="bg-slate-900 border border-slate-800 rounded-xl p-4 mb-4" id="legend-{{ g.key }}">
+  <div class="flex flex-wrap items-center gap-2 mb-1">
+    <h3 class="font-semibold text-white">{{ g.title }}</h3>
+    <span class="text-[10px] bg-slate-800 text-slate-400 rounded px-2 py-0.5 font-mono">{{ g.rule }}</span>
+    <span class="text-[10px] text-slate-600 font-mono">{{ g.source }}</span>
+    <span class="text-[10px] text-slate-500">· {{ g.states | length }} states</span>
+  </div>
+  <div class="text-[11px] text-slate-400 mb-1"><b class="text-slate-300">Question:</b> {{ g.question }}</div>
+  <div class="text-[11px] text-slate-500 mb-3">{{ g.note }}</div>
+  {% if g.fault %}
+  <div class="text-[11px] text-rose-400">FAULT — this vocabulary's specimens could not be built: {{ g.fault }}</div>
+  {% else %}
+  <table class="data w-full text-xs">
+    <tr><th class="w-1/3">rendered</th><th>state</th><th>meaning</th></tr>
+    {% for st in g.states %}
+    {% set sp = st.specimen %}
+    <tr>
+      <td class="align-top" data-legend-state="{{ st.value }}">
+        {% if g.render == 'distance' %}
+          {{ distance_chip(sp) }}<div class="text-slate-600">{{ sp.get('note') }}</div>
+        {% elif g.render == 'distance_compact' %}
+          {{ distance_chip(sp, compact=True) }}<div class="text-[10px] text-slate-600">{{ sp.get('side_note') }}</div>
+        {% elif g.render == 'why' %}
+          {{ why_block(sp) }}
+          {% if not sp.get('checks') %}<div class="text-xs text-slate-500">WHY: {{ sp.get('verdict') }} — no checks; the WHY block does not render</div>{% endif %}
+        {% elif g.render == 'lane_wait' %}
+          {{ lane_wait(sp) }}
+        {% elif g.render == 'feed' %}
+          {{ feed_box(sp) }}
+          {% if sp.get('state') == 'LIVE' %}<span class="text-slate-600">(nothing renders — a live feed needs no diagnosis)</span>{% endif %}
+        {% elif g.render == 'trend' %}
+          <div class="flex flex-wrap gap-x-6 gap-y-1 text-[11px] font-mono">{{ trend_tf(sp, symbol) }}</div>
+        {% elif g.render == 'outlook' %}
+          <div class="text-[11px]">{{ outlook_chip('weekly', sp) }}</div>
+          {% if sp.get('condition') in ('TRIGGERED', 'UNKNOWN') %}
+          <div class="text-[10px] {{ 'text-amber-300' if sp.get('condition') == 'TRIGGERED' else 'text-slate-500' }} mt-1">⚑ {{ sp.get('condition_note') }}</div>
+          {% elif sp.get('state') == 'EXPIRED' %}
+          <div class="text-[10px] text-rose-300 mt-1">⛔ {{ sp.get('gap_note') }}</div>
+          {% elif sp.get('state') == 'MISMATCH' %}
+          <div class="text-[10px] text-rose-300 mt-1">🚨 {{ sp.get('note') }}</div>
+          {% endif %}
+        {% elif g.render == 'paw' %}
+          <span class="text-[10px] text-slate-500">price at writing
+            {% if sp.get('state') == 'MEASURED' %}<span class="font-mono text-slate-300">{{ sp.get('price') | px(symbol) }}</span>
+              <span class="text-slate-600">({{ sp.get('note') }})</span>
+            {% else %}<span class="text-slate-500">UNKNOWN — {{ sp.get('note', 'not measured') }}</span>{% endif %}</span>
+        {% elif g.render == 'source_kind' %}
+          {% if sp.get('source_kind') == 'AUTO' %}
+          <span class="text-[11px] font-bold bg-sky-950 text-sky-300 border border-sky-800 rounded px-2 py-0.5">🤖 AUTO — {{ sp.get('source') }}</span>
+          {% elif sp.get('source_kind') == 'HUMAN' %}
+          <span class="text-[11px] font-bold bg-emerald-950 text-emerald-300 border border-emerald-800 rounded px-2 py-0.5">👤 {{ sp.get('source') }}</span>
+          {% else %}
+          <span class="text-[11px] font-bold bg-slate-800 text-slate-400 rounded px-2 py-0.5">source unknown</span>
+          {% endif %}
+        {% elif g.render == 'leg' %}
+          {{ leg_verdict(sp) }} <span class="text-[10px] text-slate-600">{{ sp.get('reason') }}</span>
+        {% elif g.render == 'spread' %}
+          {{ spread_chip(sp) }}
+        {% elif g.render == 'spread_history' %}
+          {{ spread_history_line(sp) }}
+        {% elif g.render == 'freshness' %}
+          <span class="text-slate-400">candles <b class="{{ 'text-emerald-400' if sp.get('state') == 'LIVE' else 'text-amber-400' }}">{{ sp.get('state') }}</b></span>
+          <span class="text-[10px] text-slate-600">{{ sp.get('detail') }}</span>
+        {% elif g.render == 'market' %}
+          <span class="text-[10px] align-middle rounded px-1.5 py-0.5 {{ 'bg-emerald-900/60 text-emerald-300' if sp.get('open') else 'bg-amber-900/60 text-amber-300' }}">
+            {{ 'OPEN · ' + sp.get('kind') if sp.get('open') else 'CLOSED' }}</span>
+          <span class="text-[10px] text-slate-600">{{ sp.get('why') }}</span>
+        {% elif g.render == 'drift' %}
+          {{ drift_blocked(sp) }}
+          <div class="text-[10px] text-slate-600 font-mono">reference drift {{ sp.get('drift_atr') if sp.get('drift_atr') is not none else '—' }} ATR · {{ sp.get('reason') }}</div>
+        {% elif g.render == 'ny' %}
+          {{ ny_state_chip(sp) }}
+        {% elif g.render == 'position' %}
+          {{ position_card(sp) }}
+          {% if not sp %}<span class="text-slate-600">(no card — entry logic applies)</span>{% endif %}
+        {% elif g.render == 'pos_state' %}
+          <span class="text-xs font-bold text-white">{{ sp.get('state') }}</span>
+        {% elif g.render == 'action' %}
+          {{ mgmt_action(sp) }}
+        {% elif g.render == 'origin' %}
+          {{ origin_chip(sp) }}
+        {% elif g.render == 'fail_soft' %}
+          {{ fail_soft_band(sp) }}
+          {% if not sp.get('used') %}<span class="text-slate-600">(nothing renders — absence is the normal case)</span>{% endif %}
+        {% elif g.render == 'brief' %}
+          {{ brief_age_band(sp.get('age'), sp.get('brief'), 4000.0, symbol) }}
+          {% if not sp.get('age', {}).get('historical') %}<span class="text-slate-600">data <b class="text-emerald-400">LIVE</b> — no band; the brief speaks for now</span>{% endif %}
+        {% elif g.render == 'bar_clock' %}
+          <span class="font-mono text-[11px] text-slate-400">{{ sp.get('phrase') }}</span>
+          <div class="text-[10px] text-slate-600">gate basis {{ sp.get('gate_basis') }} · fresh {{ sp.get('fresh') }} · limit {{ sp.get('limit_min') }}m</div>
+        {% elif g.render == 'news' %}
+          {{ news_dim(sp) }}
+        {% endif %}
+      </td>
+      <td class="align-top font-mono text-slate-300">{{ st.value }}</td>
+      <td class="align-top text-slate-500">{{ st.meaning }}</td>
+    </tr>
+    {% endfor %}
+  </table>
+  {% endif %}
+</div>
+{% endfor %}
+<div class="text-[11px] text-slate-600 mt-2">Read models: <span class="font-mono">app/services/legend.py</span> ·
+  macros: <span class="font-mono">app/templates/dash/_desk_macros.html</span> · proof:
+  <span class="font-mono">tests/test_legend_audit_525.py</span>. Nothing on this page places, modifies or closes an order.</div>
+{% endblock %}

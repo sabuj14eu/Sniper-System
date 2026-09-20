@@ -1,33 +1,478 @@
 # OPEN ITEMS — written down so they don't stay "later" forever
 
-## ⚡ START HERE (new session, 2026-09-02 23:30 UTC)
+## ⚡ START HERE (new session, 2026-09-05 20:30 UTC)
 
 Read CLAUDE.md, then **docs/HANDOFF_PLATFORM_SESSION.md** (the state,
 the habits, and the paste-ready opening prompt for a new window), then
 this file. Current state in six lines:
 
-- **Platform v5.24 ready (v5.23 LIVE, migration APPLIED 2026-09-03 10:35 UTC):** 8 twin
-  groups removed (facts in audit_log as `trade_twin_removed`, 0 refused),
-  `uq_trade_ticket` created, `open_rows_for_ticket = 0`. The GOLD ghost
-  (#1900277473) cleared on its own — Brain View reads `Open position
-  NONE`. 721 tests, branch `claude/brother-bot-trading-platform-58o7gr`.
-  No migration pending.
-- **Three days of screen-honesty fixes shipped** (v5.14–v5.17): every
-  one was a true value under a label answering a different question.
-  CHANGELOG 5.16 and 5.17 are the working description of how this
-  system fails.
-- **FAIL-SOFT now visible (v5.18):** the mirror carries `fail_soft` keys
-  and every decision row renders `TRADED WITHOUT COUNCIL, fail-soft
-  n/2`. The policy is the brain's bounded exception to Iron Rule 1;
-  keeping it is Shyam's call, not either session's.
-- **Still owed by the platform:** PLAT-HOLDOUT-1, the startup schema
-  guard, and a legend audit (render every documented desk state once).
-- **Bias gaps CLOSED (2026-09-03 09:30 push):** SILVER and US100
-  refreshed once the bridge served enough bars, XRP was already LIVE —
-  the v5.15 prediction held. XRPUSD/USA500/USOIL RETIRED by Shyam's
-  decision (C11 done).
-- **Nothing about the trading logic changed and nothing may.** Every
-  v5.16/5.17 rename kept its threshold; see EVIDENCE AUTHORITY.
+- **Platform v5.31 ready on branch `claude/platform-ui-handoff-work-4qgem9`
+  (v5.24 LIVE).** Seven releases in one window, one organ each: v5.25 the
+  legend audit, v5.26 the startup schema guard, v5.27 PLAT-HOLDOUT-1,
+  v5.28 B9 identity journal, v5.29 A5 spread history, v5.30 the soak
+  board, v5.31 the soak history (Shyam's architecture). 772 tests. Four
+  NEW TABLES (`holdout_spends`, `vps_identity_journal`, `spread_samples`,
+  `soak_snapshots`) — all created by
+  `create_all` at startup, no ALTER; one script to run after the deploy
+  (`scripts.backfill_holdout_spends`).
+- **THE SOAK IS COMPLETE (record #10, 17 Sep 15:47 UTC).** The reading
+  is `docs/SOAK_REVIEW_2026-09-17.md`; the verdict is human; the bot
+  side's REAL MONEY NO-GO stands. Platform v5.47.
+- **(as written 5 Sep) DEVELOPMENT IS STOPPED by Shyam's order.** The next seven days are a
+  shadow/demo SOAK: `/soak` collects the seven evidence dimensions;
+  `python -m scripts.soak_report --record` once a day is the evidence
+  file. The 7 days are evidence, not an approval; the final review is
+  human. Nothing about trading, execution or risk logic changed.
+- **Every Section-5 platform debt from the handoff is closed** (proof
+  below, each with its test file). The legend is now a specimen sheet
+  (`/desk/legend`) — the third screen-vs-legend disagreement in four
+  days cannot recur silently.
+- **Two tests assumed a weekday** and failed on a Saturday (feed
+  diagnosis MARKET_CLOSED; a 1.5-day bias inside its window on the
+  frozen market clock). Both now use 24/7 symbols; docstrings say so.
+- **A finding on the way (v5.29):** `spread_tier_note` (A5, v5.09) had
+  NO CALLER — "shipped" had meant "a function exists". It now reaches
+  the chip. Rule: a state nobody renders is a state nobody checks.
+- **Nothing about the trading logic changed and nothing may.**
+
+### BOT-SIDE CLOSURE, RELAYED 2026-09-06 (the verdicts the soak is measured against)
+
+Heads: v7 66bc480 · brain 513a690 · developer d6a358b, remotes match,
+all three repos clean. P0: 11 of 11 resolved on the boxes with a box
+witness each (ISO-10 PASS: BTCUSD SELL verified 2026-09-05T23:00:09Z,
+envelope signed over account_id, checked by the executor against its
+asserted login; D6 PASS: marker present, backup stamped 012929, service
+active, heartbeat measured — all four v7 slots empty, so `signal_id` +
+`comment` appear on the NEXT v7 fill).
+
+**Verdicts, final for that queue:** DUAL-SHADOW GO · DUAL-DEMO GO,
+unconditional · REAL-MONEY tiny test **NO-GO**, four reasons, none of
+them the platform's to remove: (1) ISO-19 widened the stop on 7 of 12
+replayed rows and has no soak yet — the Evidence Law wants ≥20 shadow
+rows and a human read of each (dimension 5 measures this once
+attribution lands: `stop_widened` must never appear); (2) ISO-06, -11,
+-15 are proposals, not deployed; (3) the v7 checkout carries patched
+files ahead of its git HEAD; (4) **five days of decisions,
+2026-09-01 13:11Z → ~2026-09-06 01:30Z, are missing from the journal
+AND the platform** (the gap behind INC-0004 as seen from here).
+
+**What the platform does with (4):** the reconstruction must arrive as
+mirror posts with `backfill: true` and the ORIGINAL `ts`; the ingest
+already stamps the decision row's `created_at` from `ts` on backfill,
+and the soak board (v5.35) counts backfilled rows APART — "heard in the
+window, decided earlier" — never as fresh approvals on the day they
+land. UNKNOWN count 1 stays UNKNOWN until INC-0004's first post-deploy
+journal row exists; no Pine alert has fired since the 01:30Z restart,
+and the platform does not infer why.
+
+### 17 SEP — THE AI HELPER JOINS AS A READER (v5.46)
+
+A fourth window reads the platform with a READ-ONLY key: the market
+mirror (v5.46) plus the older `/me /portfolio /stats /trades /signals`.
+Its rules, as stated by the bot side and accepted here: it never places
+or routes anything; nothing on the bot side is touched; the key is
+read-only (a key with no permissions reads the mirror, by test).
+- **Key hygiene:** a first command would have written the key into shell
+  history; the key from that attempt is BURNED — Shyam creates a new one
+  on the API access page and enters it with `read -rs`. Rule 4 stands.
+- **One calendar writer.** The AI Helper's ForexFactory connector is ITS
+  source; the platform's calendar stays the brain's hourly post. If a
+  second writer ever posts to `/webhooks/brain/news`, `news_feed_age`
+  will read fresh for the wrong reason — that is the falsifier: the
+  webhook log's `batch` sizes and cadence stay the brain's (hourly).
+- **Load:** `/market/snapshot` and `/market/desk` run the desk engines
+  per call. A reader polling them every few seconds is a cost on the
+  same box that answers v7's news gate. Watch `/admin/engineering`
+  latency after it connects; a per-key rate limit is one organ if
+  needed.
+
+### 16 SEP — MID-SOAK DEPLOYS ON THE BOT SIDE, AND A NEW COUPLING (v5.45)
+
+At Shyam's gate the bot side deployed on day 7: brain 0f8f49d (exec
+levels at placement on the executed row), v7 e349749 (`broker_comment`
+and `decision_id` on every decision and heartbeat slot), and NEWS01
+live (v7 asks `/api/v1/news/state` on every alert; UNKNOWN blocks).
+Two consequences for the review:
+
+- **Day 7 measures a different v7 than days 1–6.** The sensor changed
+  inside the measurement (CLAUDE.md: a sensor that keeps changing
+  measures nothing). Record #9's v7 refusals include GATE-NEWS rows
+  that no earlier day could contain. The human review reads day 7 as
+  the first day of the new gate, not as the seventh of the old one.
+- **The platform is on v7's live path as a witness.** Its availability
+  is now a trading fact: an app restart is ~20 s of News UNKNOWN on
+  every v7 alert (fail closed, by design); a calendar older than 180
+  min blocks every v7 entry. `news_feed_age` (v5.45) alarms at 90 and
+  180 min. **Rule:** deploys avoid the minute around a session open;
+  the deploy line's `sleep 20` is that window.
+  **Falsifier:** stop the brain's push_news.py for two hours →
+  `/admin/engineering` shows news_feed_age AMBER at 90 min, RED with
+  INC-nnnn at 180 min, and v7's journal shows News UNKNOWN refusals from
+  the same minute; resume → GREEN and the incident RESOLVED on the next
+  post.
+
+### RECORD #8 (15 Sep 22:09Z) — three readings, one ruler fault, one blind spot
+
+- **The second witness is in.** Dimension 1: 12 of 16 approved decisions
+  carry a broker row and the v18 "executor-attested, no broker row" line
+  is gone — the 52901228 reporter under user 14 did that. The five
+  orphans remain v7 fills on 52834417 (V7ATTR01, bot side).
+- **Ruler fault (fixed v5.44):** 103 "duplicate outcomes" were the
+  agreed exec_update re-posts. Counted apart now.
+- **Twin rows are STORED history.** Dimension 5 lists 20 tickets with a
+  broker row under BOTH user 4 and user 14 — the INC-0013 window (closed
+  on both sides). Rows written then do not vanish when the writer stops;
+  they stay twins until deduped, and dedupe across users is a decision
+  (which row is the account's true owner: user 14 for 52901228). Queued:
+  a `dedupe_trade_twins --across-users` mode with audit, after the soak.
+  **Falsifier that the writer really stopped:** `trades.updated_at` on
+  user 4's copy of a 52901228 ticket stops advancing; user 14's keeps
+  advancing. The paste in the reply reads exactly that.
+- **identity_flapping user 4 stays RED for 24 h after the last flap**
+  by construction (the watcher reads a 24 h window); INC-0013 on the
+  platform resolves itself when it clears. The label read the same
+  three times (reporter-1.8.0 d861507a) because the field that
+  alternated is not in the label — mt5_version or git_commit; the same
+  paste prints the tuple.
+- **exec_sl arrives on CLOSE only.** The EURUSD stop finding still reads
+  "the executor sent no exec_sl" because the position is open. Ask (bot
+  side, append-only): send exec_sl/exec_tp on the `executed` decision
+  row at PLACEMENT too, so open positions compare like with like.
+- **BLIND SPOT, recorded not changed:** the market clock has no daily
+  break table. At 22:00–22:20 UTC gold, silver, US100, US30, OIL and
+  DXY read "stopped" together; the feed diagnosis correctly says it
+  cannot separate a break from a stopped feed. A per-class break table
+  (metals ~20:55–22:05 UTC, indices/oil 21:00–22:00, CME 21:00–22:00,
+  broker EEST) is a threshold change — after the soak, one organ.
+  **Falsifier:** the same five symbols "stopped" at 22:05 UTC on five
+  consecutive weekdays and current again by 22:30 = a break, not a feed.
+
+### CLOSED BY THE BOT SIDE, 15 Sep evening (relayed by Shyam)
+
+- **USA500 is OUT of the bias core set** (decision 3 made). bias_coverage
+  AMBER on it is retired with it.
+- **US10Y retirement stands**: this broker lists no 10-year future;
+  UST10Y_U6 leaves the reporter list (their after-soak item 6).
+- **The two writers on 52901228 were INC-0013 on the bot side, fixed.**
+  The platform's `trade_twin_across_users` finding (v5.42) is the
+  watcher that says whether it recurs.
+- **Both reporters heartbeat**: 52834417 ONLINE under user 1, 52901228
+  ONLINE under user 2 (Shyam's browser witness). The v18 side of the
+  soak board reads two witnesses from the next record.
+- **A WRITE key went through chat** and is being revoked and replaced
+  (Shyam, on the API access page: revoke, new WRITE key, hand over
+  through the key file, never chat). Rule 4 of the constitution holds
+  because it was acted on the same evening.
+
+### NEWS — WHAT EXISTS NOW AND WHOSE MOVE IT IS (v5.43)
+
+The platform serves `GET /api/v1/news/state` (CLEAR / BLOCK / UNKNOWN,
+fail closed, 5-min expiry) and renders it at `/desk/news-state`. It is a
+witness. **The gate is v7's (NEWS01):** their three-state fix, reading
+their own fetch AND this feed, CLEAR only when both agree. After the
+soak, their item 5. **Falsifier for the feed:** stop the bot-side
+calendar poster for 3 h and every symbol on `/desk/news-state` must read
+UNKNOWN with "dead feed" in the reason; resume it and the states come
+back within one post.
+
+### RECORD #7 ANSWERED BY THE BOT SIDE (15 Sep, developer bea512a) — what each side still owes
+
+**On record, platform:** the four "orphan" tickets (1927883080,
+1927939375, 1928081485, 1934136045) were read here as a join-key
+mismatch from ticket proximity. The probe: no such deals on 52901228;
+they are v7 fills on 52834417 of the same Pine alerts. An inference
+from a number pattern is not a finding. The real question is
+**V7ATTR01: why the v7 comment join missed them** — Shyam's paste
+(trade rows with user, account, comment) decides whether the rows carry
+no BS_ comment or the heartbeat never carried the mapping (a position
+closed before the next beat is never mapped: propose the mapping is
+posted at PLACEMENT, not only while open).
+
+**Shyam's decisions, each logged when made:** (1) BRAIN_AI_WEEKLY_BUDGET_USD
+— $10/week buys ~25 council runs at $0.39; 13 refusals in 7 days;
+(2) does v18 trade OIL at all (executor symbol map has no oil entry,
+v7 refuses OIL by design); (3) USA500: remove from the core bias set or
+accept AMBER; (4) DXY roll U6→Z6 in the reporter (U6 last bar 11 Sep
+23:45; Z6 live) — **the canonical DXY series carries a basis gap at the
+roll; any analysis spanning 15 Sep must know**; (5) WIN01: the scheduled
+task BrotherV18Executor beside the SniperExecutorV18 service — one
+launcher.
+
+**Bot side, after the soak, by their own ordering:** EXEC02 (10016
+invalid stops ×3: the error path drops the sent stops — evidence first,
+then normalise-and-refuse); EXEC01 (USOIL→XTIUSD map entry, if decision
+2 says yes); decision_id on v7 rows; position_ticket append for the
+re-open exception; NEWS01 three-state gate (CLEAR / BLOCK / UNKNOWN,
+UNKNOWN blocks) — proposal, not applied; the 222 pre-19:17Z closes
+re-posted with `exec_update: true` (platform answer: yes, re-post; the
+ingest stores each as a new row).
+
+**Two writers on 52901228, still to be seen:** the bot side says brain
+mirror + reporter, by design. But only the reporter endpoint creates a
+broker row, and ticket 1934667536 has TWO. Either the first user's
+reporter is attached to the 52901228 terminal (`BB_MT5_PATH` empty →
+the package picks a terminal), or a second instance posts under the
+first key. The same paste names the users.
+
+### PLAT01 — /register 500: A STALE UNIQUE INDEX (found by the bot side, 2026-09-15)
+
+`ix_bot_settings_user_id` (unique, one-row-per-user era) survived the
+per-bot migration whose DROP named a constraint. Every registration and
+the migration's own v7 backfill INSERT were refused. Shyam dropped it on
+production with a table backup; v5.41 makes the guard see the class,
+the form say the reason, and a script write the missing v7 rows.
+
+**On record:** the platform session's first hypothesis was `users.phone
+NOT NULL`, reasoned from the code path and the guard's blind spot — a
+guess dressed as a diagnosis. The log and `\d bot_settings` decided.
+Rule kept: name the hypothesis as one, and hand over the command that
+reads the truth before the command that changes anything.
+
+**Still open:** counts per bot BEFORE the drop (Shyam pastes them); if
+v7 < v18, run `scripts.backfill_v7_settings` (dry run, then `--apply`)
+and paste `after:`. **Falsifier:** after the apply, the two counts are
+equal and `/admin/engineering` reads SCHEMA MATCH (if it reads DEGRADED
+naming `ix_bot_settings_user_id`, the replacement index was created
+under another name — run the CREATE the guard prints).
+
+### PLATFORM NOTE 2026-09-15 — ANSWERED (v5.37); what is still open from it
+
+Answers are in CHANGELOG 5.37. Still open, by owner:
+- **Shyam:** create the second platform user + write API key for a
+  reporter on the v18 terminal (52901228); RESOLVE INC-0004 on
+  `/admin/engineering` with the note "journal writer fault since 1 Sep
+  13:11Z, fixed 6 Sep"; run `python -m scripts.bias_coverage` and hand
+  the silent symbol to the bot side.
+- **Bot side:** post the held symbol-less reconstruction rows (answer:
+  YES, `symbol` may be "UNKNOWN" or empty — stored EMPTY, flagged, never
+  a market); run reporter 1.8.0 on the v18 terminal once the key exists.
+- **Platform (v5.38, the one exception, because the cause was the
+  ingest):** the "9 duplicated UNKNOWN backfill rows" were a symptom —
+  `/webhooks/brain/decision` appended one row per post while two
+  senders re-post by design (executor-outcome cron every 10 minutes;
+  replayable reconstruction). The ingest is now idempotent for rows that
+  carry an identity (outcome: signal_id+ticket; backfill:
+  signal_id+status+ts), and `scripts.dedupe_decision_twins` cleans the
+  pre-v5.38 rows with every removed row's fields in audit_log first.
+  **Falsifier:** after `--apply`, a second dry run prints 0 groups, and
+  the next day's record shows "0 duplicated" executor-outcome rows even
+  though the cron kept posting. The bias twins XRPUSD→XRP / USOIL→OIL
+  are NOT touched: canonicalised at ingest since v5.22, old rows
+  RETIRED — deleting stored history is C11, Shyam's call.
+- **Platform (v5.39, Shyam's ask "check bot print signal really
+  hit"):** `scripts.signal_hit_check` replays every print's entry/SL/TP1
+  over the platform's closed 15m candles and sets the executor's word
+  beside it — AGREE / DISAGREE / ONE WITNESS / NOT MEASURED / OPEN.
+  **Falsifier:** on the box, a print the executor closed at TP whose
+  candles say TP1 reads AGREE; if the run shows DISAGREE rows, each one
+  is a finding to read (ticket vs printed level), never a merge; if it
+  shows NOT MEASURED for a symbol the reporter covers, the candle feed
+  has a gap and `candle_audit` is the next check.
+- **FIRST HIT-CHECK RUN, 2026-09-15 16:13Z (14 days, 113 prints, candle
+  witness only — a NOTE by the Evidence Law, never a gate):**
+  - **SS (session-call) prints bleed:** 5 TP1 vs 26 SL over 31 decided
+    (16% win, −16.0 R net). SS BUY is 1 of 19. SC: 15/7 (68%, +4.8 R,
+    but 7 NO-FILL). PB: 16/13 (55%, +1.4 R). Crypto carries the loss:
+    BTC 3/11, ETH 4/11. This is the sensor's own hit-rate on its printed
+    levels — the council's filter is a separate fact.
+  - **The council's filter points the right way:** approved prints 15/11
+    (58%, +1.7 R), rejected 21/35 (38%, −11.6 R). But every SS approval
+    that decided lost (0 of 5). n<20 per cell — CANNOT SEPARATE which SS
+    trait the council should see; the two-population rule (Evidence
+    Authority) needs v7's own filled trades to say the same thing.
+  - **Executor levels are not printed levels (question, bot side):** the
+    validated ladder (1.5×ATR stop, session TP 1.0/1.8 ATR) means the
+    executor may close at levels the print never named. A DISAGREE row
+    can be ladder-vs-print, not a fault. Ask: append `exec_sl`, `exec_tp`
+    to the executor-outcome row (append-only) so the check compares like
+    with like.
+  - **Which families enter at MARKET?** SS-SELL US30 7 Sep 10:15: printed
+    entry never touched, executor holds a TP ticket. Limit semantics on a
+    market family will always read NO-FILL. Bot side to state the entry
+    type per family; the platform will not infer it.
+  - **OIL has no candle feed** (4 prints NOT MEASURED). Reporter symbol
+    coverage is a bot-side fact; `bias_coverage` and `candle_audit` are
+    the checks.
+  **Falsifier for the SS finding:** the next 14-day run with n≥20 SS
+  decided rows shows win% within 10 points of 16%; if it shows ≥40%, the
+  first fortnight was the regime, not the family.
+- **Platform otherwise:** nothing. Development stays stopped; the soak
+  runs to 17 Sep 15:47 UTC. PLAT-CF-1 (counterfactual classifier) and the ICT
+  feature layer stay QUEUED behind the soak by the same order — named
+  here so "stopped" is not read as "forgotten".
+- **Not built, on purpose:** any page that reads the v7 checkout's git
+  state, the ISO gates, or the closed_at clock — those are bot-side
+  facts the platform receives, never measures.
+
+### THE v18 ACCOUNT HAS NO BROKER WITNESS (found 2026-09-11, by the bot side's correction)
+
+The platform session read day-2's two unfilled-looking v18 approvals as
+"neither filled". Both were market fills on 52901228 (SILVER ticket
+1925764907, +5.98 via TP; BTCUSD 1926475930, −29.78 via SL), closed the
+same day. The error was an inference from an ABSENT broker row on an
+account that has NO REPORTER — the one move this platform refuses
+everywhere else. Written down so it is not made twice.
+
+**v5.36:** the board reads the executor's own word from the mirror
+(`ticket`, `executor_account`, and from 11 Sep `executor_status`,
+`executor_reason`) and names the state **ONE WITNESS** — not CLEAN (no
+broker-side row), not CANNOT SEPARATE (the ticket separates a miss from
+an unreached limit). An executor refusal with its reason is explained.
+
+**A second witness for 52901228 needs one of two things, both bot-side
+decisions:** (a) a reporter on that terminal — under its OWN platform
+user and API key, or the identity journal will read two writers on one
+row (the v5.23 shape); (b) the executor's `/outcomes` feed (ticket,
+outcome, pnl_net, exit_reason, closed_at), which the platform would
+ingest and label as the executor's word, never as the broker's. The
+reporter is the broker-side witness; `/outcomes` is a richer executor
+witness. Either is append-only on arrival.
+
+**Bot-side queue, relayed 2026-09-11:** INC-0004 CLOSED (journal writer
+fault since 1 Sep 13:11Z, fixed 6 Sep, 67 rows since — the platform's
+signal_volume watcher resolves its incident on its own when the count
+recovers). Open there: ISO-15/-11/-06 gates, journal reconstruction
+1–6 Sep, the `closed_at` clock question (three stamps on ticket
+1925764907 that cannot share one clock — a two-witness question, not
+a finding), bias_coverage, v7 checkout convergence. Six v18 fills in two
+days prove the chain Pine → council → envelope → executor → broker →
+outcome; dual-demo GO stands; real money NO-GO stands.
+
+### BOT-ATTRIB-1 — THE TRADE HEARTBEAT CARRIES NO signal_id (found by the first soak record, 2026-09-05)
+
+The first `soak_report --record` on v5.32: 12 approved decisions, 0
+broker rows joined to any of them, 7 broker rows joined to nothing.
+Every `trades` row in the window has `signal_id = NULL` — the MT5
+reporter posts positions from the terminal, which does not know the
+signal, and the executor's own trade report is not reaching
+`/api/v1/heartbeat/trade` with one. So brain ↔ executor agreement,
+envelope correctness and stop comparison — three of the seven soak
+questions — CANNOT BE MEASURED on this platform yet. The board says
+NOT MEASURED (v5.33), never guesses an attribution from symbol and
+direction (the v5.19 forbidden list).
+
+**Bot side answered the same day (v7 66bc480, brain b86c0ba):** the
+v18 executor never posted to the trade heartbeat, so the ask was
+reframed as a MAPPING, append-only — v7 slots carry `signal_id` +
+`comment` (the BS_<md5-8> on the MT5 position); the brain's decision
+mirror carries `ticket` + `executor_account`. **Platform half shipped
+as v5.34 (attribution-v1)**: reporter 1.8.0 forwards the comment,
+`signal_attributions` stores the mapping, the join closes whichever
+side arrives second, never by symbol or direction.
+
+**Still owed, three deploys, then the finding line:** reporter 1.8.0
+on the Windows box; v7 66bc480 (`patch_v7_bot_attribution.py`); brain
+b86c0ba (`git pull --ff-only` + restart). **Finding if:** all three are
+live, comments arrive (`/soak` dimension 1 says "reporter 1.8.0 live"),
+and dimension 1 still reads NOT MEASURED — then it is a platform bug.
+**Not the same thing:** the magic 20260530 identifies the SYSTEM, not
+the signal.
+
+**INC-0004, what the brain journal shows (Shyam's paste, 2026-09-05):**
+from 29 Aug 16:30 UTC the council's weekly AI budget was exhausted
+($10.33 / $10.00) — every v18 signal after that was REJECTED fail-closed,
+except the two-per-day fail-soft approvals on A grades (30 Aug 09:00
+and 15:30, 1 Sep 09:00 — those are the `TRADED WITHOUT COUNCIL` rows
+the platform shows, and the "approved with no broker row" items in
+the first soak record). From 31 Aug the Researcher and Scout agents
+also failed to parse their model replies ("Expecting value: line 1
+column 1"), i.e. the AI endpoint returned something that was not JSON.
+So the approvals did not stop because signals stopped: the council
+could not run. **Not yet in the paste:** the per-day signal/approved/
+dispatched counts and the nginx Pine-arrival counts — without those
+the Pine side is UNKNOWN, not cleared. Whether to raise the brain's
+weekly budget is Shyam's decision (bot-side setting); the platform's
+own $10 narrative budget is a separate cap and is not involved.
+
+### BOX-WINDOW WATCH-ITEMS (v5.25–v5.25.4, branch `claude/gold-ny-breakout-correctness-ek8562`, merged 2026-09-05)
+
+The other window's correctness pass on the GOLD desk (ny-v2, the Market
+Fact Pack, the invariant checker — CHANGELOG "5.25 — the state that
+survived because it had been true"). Its two watch-items, kept verbatim:
+
+1. **Two 15m structure reads exist by design.** The intraday lane
+   classifies ≈120 closed 15m bars (decision snapshot); the scalp lane
+   classifies 240 (`tf_candidate`). Same classifier, same rule, more
+   bars — they agree unless one has fewer than two confirmed swings.
+   The fact pack records both (`structure.15m.lane_read`). **Finding
+   if:** they disagree on a live page — then the lookback must be
+   named on the lane, not unified (a frozen engine never changes in
+   place).
+2. **⛔ INVARIANTS FAILED on a live page.** The checker names the rule.
+   It is never a display bug: it is two producers disagreeing, and the
+   fix is at the producer. **Finding if:** the strip appears on any
+   page for more than one 15m bar (a one-bar appearance at a 15m close
+   can be the snapshot racing the NY walk — say so if seen, and it
+   becomes item 3).
+
+### SOAK WATCH-ITEMS (opened 2026-09-05 — observation only, no building)
+
+The soak is a measurement, so each item carries its falsifier.
+
+1. **The soak start is logged.** Shyam presses Start on `/soak` (admin)
+   once the v5.30 deploy is verified. **Finding if:** the board shows
+   RUNNING with no `soak_started` row in `audit_log`, or day N advances
+   without a start.
+2. **One record a day.** `scripts.soak_report --record` daily writes one
+   immutable row to `soak_snapshots`; `/admin/soak-history` reads them
+   with the delta against the previous record (v5.31). **Finding if:**
+   the review day arrives with fewer than 7 records — the page warns —
+   then the evidence is the live state only, and that is weaker.
+3. **Dimension 1 (agreement) reads NOT MEASURED until the trade
+   heartbeat carries `signal_id`** — see BOT-ATTRIB-1 below. Once it
+   does: CLEAN or CANNOT SEPARATE, never FINDING; an execution failure
+   or an ORPHAN broker row inside the window is a finding to explain
+   BEFORE the review. Manual MT5 clicks will appear as ORPHAN — write
+   the explanation down the day they happen.
+4. **Dimension 2 (identity) routing: one system, one account.**
+   **Finding if:** `routing_split` or `routing_shared` ever appears —
+   that is the dual-MT5 isolation contract broken, measured.
+5. **Dimension 5 (stops): `stop_widened` must never appear.** The runner
+   is FROZEN and every management message is advice. `stop_moved`
+   (tighter) needs a named hand; `stop_through` needs a ticket check.
+6. **The identity journal must stop at deploys.** After the v5.30
+   deploy each reporting user gets one journal row; the watcher reads
+   CHANGED once, then STABLE. **Finding if:** FLAPPING ever — two
+   writers, one row, the v5.23 cause returning.
+7. **The schema guard reads MATCH after the deploy.** `/readyz` 200 with
+   `"schema":"MATCH"`. **Finding if:** DEGRADED (an index missing —
+   run its CREATE) or DOWN (a column missing — the deploy shipped
+   ahead of a migration; run the ALTER it names).
+
+### ACCOUNT FACTS FROM THE BOT SIDE (2026-09-05, JOB3_ISOLATION §12)
+
+- v18 account 52901228 is DEMO — measured from the terminal window title.
+  v7 account 52834417 demo/real is UNKNOWN until `trade_mode` lands in
+  the v7 heartbeat; the desk keeps CONFIGURED LABEL for v7 until then.
+- v18 positions carry magic 20260530, not the documented 180000. The
+  platform filters and labels NOTHING by magic (grep of app/, scripts/,
+  agents/ on 2026-09-05: no hit), so nothing changes; if a future view
+  ever reads a magic, it is 20260530 and a CONFIGURED value until the
+  reporter measures it.
+- Still owed by the bot side: `account_login` + `trade_mode` in both
+  heartbeats. **Finding if:** a heartbeat arrives with them and the /v7
+  account chip still reads CONFIGURED LABEL — then it is a platform bug.
+- GO/NO-GO (bot-side closure report, unchanged by these facts): dual demo
+  GO with conditions, shadow GO, real money NO-GO with ten P0 open.
+
+### LANE NEWS GATE READS CALENDAR RISK, NOT SYMBOL NEWS (found 2026-09-03, v5.25.3)
+
+`desk_view` hands every paper lane `ds["news"]["risk"]` — the calendar-
+wide HIGH/ELEVATED/LOW (any asset) — and `autonomous_candidate` blocks
+on the same. The WHY row printed it as "symbol news"; v5.25.3 prints the
+true name. The planner's production gate reads `symbol_news`. Whether
+the lanes should read `symbol_news` too is a GATE CHANGE (fewer blocks
+= risk widening, Iron Rule 3) and is Shyam's decision, not a tidy-up.
+**Finding if:** a lane is blocked NEWS_HIGH on a release that does not
+map to its symbol — then this decision is due.
+
+### FEEDS AT THE DAILY BROKER BREAK (seen 2026-09-03 21:37 UTC)
+
+GOLD, SILVER, US30, US100, DXY stop printing around 21:00 UTC (17:00
+New York). Stored candles cannot separate the break from a stalled
+reporter and the feed diagnosis says so. **Finding if:** at 22:20 UTC
+GOLD's latest closed 15m bar is still 20:30 — a stuck reporter, bot side.
+**Pass if:** it reads 22:00 or later.
 
 ### WATCH-ITEMS (opened 2026-09-02, observation only — no building)
 
@@ -171,10 +616,15 @@ without a broker-reported side renders SIDE_UNKNOWN, named, never
 guessed. `position_state` imports nothing so it cannot reach any of
 those sources; a test asserts it.
 
-**Legend audit, again.** This is the third screen-vs-legend disagreement
-in four days (v5.16 EMA, v5.17 PASSED, v5.19 POSITION OPEN). The
-watch-item stands: render every documented card state once. It is now
-the top platform debt.
+**Legend audit — ✅ CLOSED in v5.25 (2026-09-05).** This was the third
+screen-vs-legend disagreement in four days (v5.16 EMA, v5.17 PASSED,
+v5.19 POSITION OPEN). Every chip that carries a vocabulary is now a
+shared macro (`dash/_desk_macros.html`), `services/legend.py` registers
+23 vocabularies / 123 states with specimens produced by the real read
+models, `/desk/legend` renders every state once, and
+`tests/test_legend_audit_525.py` asserts reachability, render,
+template-literal completeness and retired-literal absence. Proof: the
+audit strip on `/desk/legend` reads PASS.
 
 ### THE INVERTED LIMIT, AND WHY IT SURVIVED 13 VERSIONS (v5.17, 2026-09-02)
 
@@ -210,11 +660,8 @@ CANNOT tell whether an order at a level filled — that is a broker fact.
 v4.36 tried to infer it from which side price sat on; both sides are
 ambiguous. The caveat is now stated rather than guessed.
 
-**Watch-item.** The desk's own legend is a spec nothing tests against.
-An audit that renders each documented state at least once would have
-caught this in v4.36. Not built yet; noted because it is cheap and this
-is the second time a screen and its legend disagreed (v5.16 item 2 was
-the first).
+**Watch-item — ✅ CLOSED in v5.25.** The desk's legend is now a rendered
+specimen sheet (`/desk/legend`); see the entry above.
 
 ### ONE CLOCK, TWO ANCHORS (v5.17)
 
@@ -950,13 +1397,16 @@ inside a risk sum is a risk-semantics change and Iron Rule 3 says risk
 is never widened or narrowed silently. Ships alone, with tests, as
 Shyam's logged decision — never as a quiet constant.
 
-**PLAT-HOLDOUT-1 — the Model Lab holdout re-arms on every retrain
-(opened 2026-08-31, bot-session audit #7).** Direct breach of QUANT LAB
-LAW: "the newest 20% is the FINAL HOLDOUT, spent exactly once per
-experiment and never re-armed." The delicate part is defining what
-counts as a NEW experiment (a changed variant family? a new dataset
-window?) — so it ships alone, next release, with tests that prove a
-second spend is refused.
+**PLAT-HOLDOUT-1 — ✅ CLOSED in v5.27 (2026-09-05).** A NEW experiment
+is a different HYPOTHESIS — `(symbol, tf, horizon, engine version,
+feature set)` — never a different dataset window (that would re-arm
+daily). Training seals the test slice; `spend_holdout` is the one shot,
+recorded in `holdout_spends` with a UNIQUE key so the database refuses
+a second spend. Proof: `tests/test_holdout_once_527.py` (second spend
+refused, by another model too; different horizon allowed; pages render
+SEALED / SPENT / SPENT BY MODEL #N / LEGACY). **After the deploy:** run
+`scripts.backfill_holdout_spends` (dry run, then `--apply`) so the
+looks that already happened are recorded — see CHANGELOG 5.27.
 
 **SHYAM'S TWO DECISIONS (relayed 2026-08-31, no rush — Friday is fine).**
 (a) PULLBACK through v7: the bot session recommends LEAVING it —

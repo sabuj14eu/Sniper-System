@@ -320,9 +320,15 @@ def check_signal_volume(db: Session) -> tuple[str, str, list]:
     from app.models.trading import Signal
 
     now = utcnow()
-    today = db.query(Signal).filter(Signal.created_at >= now - timedelta(hours=24)).count()
-    prior = db.query(Signal).filter(Signal.created_at >= now - timedelta(days=8),
-                                    Signal.created_at < now - timedelta(days=1)).count()
+    # v5.37 — a reconstruction row (backfill: true) is HEARD now and was
+    # decided days ago; counting it here would let 26 replayed rows mask
+    # a real collapse on the day they arrive, or fatten the baseline.
+    def _live(rows):
+        return sum(1 for r in rows if not (r.raw_payload or {}).get("backfill"))
+
+    today = _live(db.query(Signal).filter(Signal.created_at >= now - timedelta(hours=24)).all())
+    prior = _live(db.query(Signal).filter(Signal.created_at >= now - timedelta(days=8),
+                                          Signal.created_at < now - timedelta(days=1)).all())
     if prior < 14:
         return "UNKNOWN", f"baseline too thin ({prior} in 7d)", []
     mean = prior / 7.0
@@ -444,14 +450,90 @@ def check_payload_contract(db: Session) -> tuple[str, str, list]:
     return "GREEN", f"last {len(rows)} payloads well-formed", []
 
 
+def check_identity_flapping(db: Session) -> tuple[str, str, list]:
+    """v5.28 (B9) — is more than one writer posting to one VPS row?
+
+    Read from the append-only identity journal, never from the mutable
+    `vps_status` row: a row that only holds its last writer cannot show
+    alternation, so anything concluded from it would be an inference.
+    FLAPPING (an identity returned after being replaced inside the
+    window) is RED — two writers, one row, the v5.23 twins' cause seen
+    from the heartbeat side. CHANGED is a deploy and is GREEN with the
+    change named. No journal rows anywhere is UNKNOWN, never GREEN.
+    """
+    from app.services.identity_journal import CHANGED, FLAPPING, board
+
+    b = board(db)
+    if not b["rows"]:
+        return "UNKNOWN", ("no identity journal rows yet — the journal starts "
+                           "at the first heartbeat after v5.28; nothing is "
+                           "known about the writers until then"), []
+    specs = []
+    for r in b["flapping"]:
+        specs.append({"service": "executor", "symbol": "",
+                      "title": "two writers, one row",
+                      "evidence": f"user {r['user_id']}: {r['note']}. Measured "
+                                  f"from the append-only identity journal "
+                                  f"({r['rule']}), not inferred from the "
+                                  f"mutable vps_status row."})
+    if specs:
+        return "RED", (f"identity FLAPPING on {len(specs)} row(s): "
+                       + "; ".join(f"user {r['user_id']} {r['current']}" for r in b["flapping"])), specs
+    changed = "; ".join(f"user {r['user_id']}: {r['note']}" for r in b["changed"])
+    steady = len(b["rows"]) - len(b["changed"])
+    return "GREEN", (f"{steady} row(s) stable"
+                     + (f" · deploy seen — {changed}" if changed else "")
+                     + f" ({b['window_h']}h window)"), []
+
+
+def check_news_feed_age(db: Session) -> tuple[str, str, list]:
+    """v5.45 — is the calendar the bots ASK still being posted?
+
+    Since 2026-09-16 v7's NEWS01 gate reads `GET /api/v1/news/state` on
+    every alert and blocks every entry when this platform answers
+    UNKNOWN — which it does, by the Freshness Law, once the calendar's
+    last post is older than FEED_MAX_AGE_H (180 min). A dead calendar
+    here is therefore a visible cost on the bot side, and the bot side
+    asked for the alarm. AMBER after one missed hourly post (90 min) so
+    the alarm precedes the cost; RED at the cost itself; UNKNOWN when no
+    post has ever been logged (the log line exists since v5.43).
+    """
+    from app.services.news_state import FEED_MAX_AGE_H, calendar_facts
+
+    cal = calendar_facts(db, utcnow())
+    if cal["last_post_at"] is None:
+        return "UNKNOWN", ("no calendar post logged yet — the fetch clock starts at the first "
+                           "post after v5.43; until then every symbol reads UNKNOWN and every v7 "
+                           "entry is blocked as News UNKNOWN"), []
+    age = cal["age_min"]
+    limit = FEED_MAX_AGE_H * 60
+    if age > limit:
+        return "RED", (f"calendar last posted {age} min ago (limit {limit}) — every symbol reads "
+                       f"UNKNOWN and EVERY v7 entry is blocked as News UNKNOWN until the brain's "
+                       f"hourly push_news.py posts again"), [
+            {"service": "brain", "symbol": "",
+             "title": "calendar dead — every v7 entry blocks as News UNKNOWN",
+             "evidence": (f"newest POST /webhooks/brain/news is {age} min old; the news_state feed "
+                          f"answers UNKNOWN past {limit} min by the Freshness Law, and v7's NEWS01 "
+                          f"gate (live 16 Sep) blocks on UNKNOWN. Measured from the webhook log, "
+                          f"not inferred from event dates.")}]
+    if age > 90:
+        return "AMBER", (f"calendar last posted {age} min ago — one hourly post missed; at {limit} "
+                         f"min every v7 entry blocks"), []
+    return "GREEN", (f"calendar posted {age} min ago · {cal['high_24h_ahead']} HIGH event(s) in the "
+                     f"next 24h · v7 asks this feed on every alert"), []
+
+
 CHECKS = {
     "candle_freshness": check_candle_freshness,
+    "news_feed_age": check_news_feed_age,
     "bias_coverage": check_bias_coverage,
     "heartbeats": check_heartbeats,
     "fallback_id": check_fallback_id,
     "signal_volume": check_signal_volume,
     "git_production_match": check_git_production_match,
     "payload_contract": check_payload_contract,
+    "identity_flapping": check_identity_flapping,
 }
 
 

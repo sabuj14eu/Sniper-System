@@ -1,0 +1,75 @@
+{% extends "dash/_base.html" %}
+{% block content %}
+{# ⏳ THE 7-DAY SHADOW SOAK (v5.30). Seven questions, measured from stored
+   rows; every finding listed by name. No verdict about real money is
+   computed here and no button could produce one. #}
+{% set w = b.window %}
+<h1 class="text-2xl font-bold text-white mb-1">⏳ 7-day shadow soak — evidence board</h1>
+<p class="text-sm text-slate-500 mb-3">Development stopped; the demo runs; this page collects what happened, measured from the mirror,
+  the broker heartbeats, the watchers and the journals. <b class="text-slate-300">{{ b.law }}.</b></p>
+{% if msg %}<div class="bg-slate-800 border border-slate-700 rounded-xl p-3 mb-4 text-sm text-slate-200">{{ msg }}</div>{% endif %}
+
+<div class="rounded-xl p-4 mb-4 border
+  {{ {'RUNNING':'bg-sky-500/10 border-sky-700/60','COMPLETE':'bg-emerald-500/10 border-emerald-700/60'}.get(w.state, 'bg-slate-900 border-slate-700') }}">
+  <div class="flex flex-wrap items-center justify-between gap-3">
+    <div>
+      <b class="{{ {'RUNNING':'text-sky-300','COMPLETE':'text-emerald-300'}.get(w.state, 'text-amber-300') }}">SOAK {{ w.state }}</b>
+      {% if w.day %}<span class="text-white font-bold text-lg ml-2">day {{ w.day }} of {{ w.days }}</span>{% endif %}
+      <div class="text-xs text-slate-400 mt-1">{{ w.note }}</div>
+      <div class="text-[10px] text-slate-600 font-mono mt-1">window {{ w.since.strftime('%d %b %H:%M') }} → {{ w.until.strftime('%d %b %H:%M') }} UTC · {{ b.rule }}</div>
+    </div>
+    {% if user and user.is_admin %}
+    <form method="post" action="/soak/start" onsubmit="return confirm('{{ 'This RESTARTS the soak window — the previous start is kept in the audit log. Continue?' if w.state != 'NOT_STARTED' else 'Open the 7-day soak window now? This is logged with your user id.' }}')">
+      <button class="{{ 'bg-slate-800 hover:bg-slate-700' if w.state != 'NOT_STARTED' else 'bg-sky-800 hover:bg-sky-700' }} text-white rounded-lg px-3 py-1.5 text-sm font-semibold">
+        {{ 'Restart the window (logged)' if w.state != 'NOT_STARTED' else 'Start the 7-day soak (logged)' }}</button>
+    </form>
+    {% endif %}
+  </div>
+</div>
+
+<div class="bg-slate-900 border border-slate-800 rounded-xl p-3 mb-4 text-xs">
+  <b class="text-slate-300">summary</b> <span class="font-mono text-slate-400">{{ b.summary }}</span>
+  <span class="text-slate-600">· {{ b.snapshots | length }} snapshot(s) recorded
+    {% if b.snapshots %}(last {{ b.snapshots[0].at.strftime('%d %b %H:%M') }} UTC by {{ b.snapshots[0].actor }}){% endif %}
+    — <span class="font-mono">python -m scripts.soak_report --record</span> appends one{% if user and user.is_admin %} · <a href="/admin/soak-history" class="text-sky-400">history →</a>{% endif %}</span>
+  <div class="text-[10px] text-slate-600 mt-1">CLEAN measured, nothing found · FINDING measured, listed by name · CANNOT SEPARATE the rows cannot tell two explanations apart · ONE WITNESS the executor's own word, no broker-side row to confirm it ·
+    UNKNOWN nothing to measure yet · NOT MEASURED no source on this platform. One word, one fact.</div>
+</div>
+
+{% for d in b.dims %}
+<div class="bg-slate-900 border rounded-xl p-4 mb-3
+  {{ {'CLEAN':'border-emerald-800/50','FINDING':'border-rose-800','CANNOT SEPARATE':'border-amber-700/60','ONE WITNESS':'border-sky-800/60','FAULT':'border-rose-800'}.get(d.state, 'border-slate-800') }}"
+  id="soak-{{ d.key }}" data-soak-state="{{ d.state }}">
+  <div class="flex flex-wrap items-center gap-2 mb-1">
+    <h3 class="font-semibold text-white">{{ d.title }}</h3>
+    <span class="text-xs font-bold px-2 py-0.5 rounded
+      {{ {'CLEAN':'bg-emerald-950 text-emerald-300','FINDING':'bg-rose-950 text-rose-300','CANNOT SEPARATE':'bg-amber-950 text-amber-300','ONE WITNESS':'bg-sky-950 text-sky-300',
+          'UNKNOWN':'bg-slate-800 text-slate-400','NOT MEASURED':'bg-slate-800 text-slate-500','FAULT':'bg-rose-950 text-rose-300'}.get(d.state, 'bg-slate-800 text-slate-400') }}">{{ d.state }}</span>
+    <span class="text-[10px] text-slate-500">n={{ d.n }}</span>
+    <span class="text-[10px] text-slate-600 font-mono">{{ d.source }}</span>
+  </div>
+  <div class="text-[11px] text-slate-400 mb-1"><b class="text-slate-300">Question:</b> {{ d.question }}</div>
+  <div class="text-xs text-slate-300 mb-1">{{ d.detail }}</div>
+  {% if d.findings %}
+  <table class="data w-full text-xs mt-2">
+    <tr><th>kind</th><th>ref</th><th>detail</th><th>explained</th></tr>
+    {% for f in d.findings[:60] %}
+    <tr>
+      <td class="font-mono text-slate-300">{{ f.get('kind') }}{% if f.get('dimension') %} <span class="text-slate-600">· {{ f.dimension }}</span>{% endif %}</td>
+      <td class="font-mono text-slate-400">{{ f.get('ref') }}</td>
+      <td class="text-slate-400">{{ f.get('detail') }}</td>
+      <td class="{{ 'text-emerald-400' if f.get('explained') else 'text-amber-400' if f.get('explained') is none else 'text-rose-300' }}">
+        {{ 'yes' if f.get('explained') else ('ONE WITNESS' if f.get('kind') == 'executor_attested' else 'CANNOT SEPARATE') if f.get('explained') is none else 'OPEN' }}</td>
+    </tr>
+    {% endfor %}
+    {% if d.findings | length > 60 %}<tr><td colspan="4" class="text-slate-500">+{{ d.findings | length - 60 }} more — see scripts.soak_report</td></tr>{% endif %}
+  </table>
+  {% endif %}
+  {% if d.note %}<div class="text-[10px] text-slate-600 mt-1">{{ d.note }}</div>{% endif %}
+</div>
+{% endfor %}
+
+<div class="text-[11px] text-slate-600 mt-3">What this board does NOT do: it computes no real-money verdict, it does not weigh findings, and it cannot mark one explained —
+  explanations are written by a human in the review. Read model: <span class="font-mono">app/services/soak.py</span> · paste:
+  <span class="font-mono">cd /srv/brotherbot &amp;&amp; docker compose exec app python -m scripts.soak_report --record</span>.</div>
+{% endblock %}

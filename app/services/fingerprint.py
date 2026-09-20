@@ -17,10 +17,24 @@ import hashlib
 
 
 def pine_id(sig) -> str | None:
-    """The bot-supplied join key, if the payload carries one."""
+    """The bot-supplied join key, if the payload carries one — VERBATIM.
+    Part of the content fingerprint, so it never normalizes."""
     raw = sig.raw_payload or {}
     v = raw.get("pine_signal_id")
     return str(v) if v not in (None, "") else None
+
+
+def pine_key(value) -> str | None:
+    """v5.37 — the SAME Pine id as both arms spell it. The v7 arm keys
+    some ids as EXCHANGE:SYMBOL:PINE_ID; the brain keys the bare id. One
+    Pine signal, two spellings, one key: the last ':'-segment. Used for
+    joining and dedupe only — the verbatim value stays in the payload
+    and in the content fingerprint."""
+    if hasattr(value, "raw_payload"):
+        value = pine_id(value)
+    if value in (None, ""):
+        return None
+    return str(value).split(":")[-1].strip() or None
 
 
 def fingerprint(sig) -> str:
@@ -69,9 +83,9 @@ def pair_signals(signals: list) -> list[dict]:
     groups: dict[str, dict] = {}
     order: list[str] = []
     for s in signals:                    # newest-first input preserved
-        key = pine_id(s) or f"solo-{s.id}"
+        key = pine_key(s) or f"solo-{s.id}"
         if key not in groups:
-            groups[key] = {"pine_id": pine_id(s), "v18": None, "v7": None, "members": []}
+            groups[key] = {"pine_id": pine_key(s), "v18": None, "v7": None, "members": []}
             order.append(key)
         g = groups[key]
         g["members"].append(s)

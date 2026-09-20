@@ -319,6 +319,37 @@ class MLModel(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, index=True)
 
 
+class HoldoutSpend(Base):
+    """v5.27 (PLAT-HOLDOUT-1) — THE ONE SHOT, AS A ROW.
+
+    QUANT LAB LAW: the newest slice is the FINAL HOLDOUT, spent exactly
+    once per experiment and never re-armed. Before this table the Model
+    Lab evaluated its test slice on EVERY training run, so a retrain was
+    a free second look — the breach the bot session's audit named (#7).
+
+    An EXPERIMENT is a hypothesis: (symbol, tf, horizon, engine version,
+    feature set). The dataset's date range is deliberately NOT part of
+    the key — if it were, every day's new bars would re-arm the holdout,
+    which is the loophole this row exists to close. UNIQUE on the key
+    makes a second spend impossible at the database, not by convention.
+    """
+
+    __tablename__ = "holdout_spends"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    experiment_key: Mapped[str] = mapped_column(String(32), unique=True, index=True)
+    user_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"), nullable=True, index=True)
+    model_id: Mapped[int | None] = mapped_column(ForeignKey("ml_models.id"), nullable=True, index=True)
+    symbol: Mapped[str] = mapped_column(String(32), index=True)
+    tf: Mapped[str] = mapped_column(String(8), default="15m")
+    horizon_bars: Mapped[int] = mapped_column(Integer, default=8)
+    engine_version: Mapped[str] = mapped_column(String(16), default="")
+    features_hash: Mapped[str] = mapped_column(String(16), default="")
+    actor: Mapped[str] = mapped_column(String(64), default="")
+    result: Mapped[dict] = mapped_column(JSON, default=dict)
+    spent_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, index=True)
+
+
 class BrainArtifact(Base):
     """Research artifacts pushed by the brain: scorecards, edge reports,
     backtest results, weekly reports. Stored verbatim, displayed read-only."""
@@ -373,10 +404,20 @@ class Trade(Base):
     session: Mapped[str] = mapped_column(String(16), default="")  # asia|london|newyork|weekend
     open_time: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, index=True)
     close_time: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    # v5.37 — "when was this row last touched", unanswerable through the
+    # whole v5.23 twin investigation. Set on every heartbeat write.
+    # MIGRATION: ALTER TABLE trades ADD COLUMN updated_at TIMESTAMPTZ;
+    updated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     # Journal fields
     notes: Mapped[str] = mapped_column(Text, default="")
     emotion: Mapped[str] = mapped_column(String(32), default="")
     screenshot_url: Mapped[str] = mapped_column(String(500), default="")
+    # v5.34 (attribution-v1) — the broker position COMMENT, verbatim, as
+    # the reporter read it off MT5 ("BS_<md5-8>" on v7 positions). It is
+    # the key that joins a reporter row to v7's own slot → signal_id.
+    # SET when a report carries one, never cleared. MIGRATION:
+    # ALTER TABLE trades ADD COLUMN comment VARCHAR(64) DEFAULT '';
+    comment: Mapped[str] = mapped_column(String(64), default="")
 
     account = relationship("MT5Account", back_populates="trades")
 
@@ -499,6 +540,103 @@ class VPSStatus(Base):
     # daily-loss alert has a number to fire on. None = not reported.
     pnl_pct_today: Mapped[float | None] = mapped_column(Float, nullable=True)
     updated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class SpreadSample(Base):
+    """v5.29 (A5) — SPREAD HISTORY, one row per sample.
+
+    `market_bias.spread` holds only the NEWEST sample, so "0.02 in the
+    regular session" and "0.02 overnight" could never be shown side by
+    side — v5.09 labelled the one reading that existed with its tier and
+    said the rest needed a schema. This is that schema. Append-only;
+    UNIQUE on (symbol, spread_at) so a re-posted sample is one row. The
+    tier (single stocks) and the session (everything else) are stamped
+    AT THE SAMPLE MOMENT, from `spread_at`, never from the post time.
+    """
+
+    __tablename__ = "spread_samples"
+    __table_args__ = (
+        Index("uq_spread_sample", "symbol", "spread_at", unique=True),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    symbol: Mapped[str] = mapped_column(String(32), index=True)
+    spread: Mapped[float] = mapped_column(Float)
+    spread_points: Mapped[float | None] = mapped_column(Float, nullable=True)
+    spread_source: Mapped[str] = mapped_column(String(32), default="")
+    spread_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
+    tier: Mapped[str] = mapped_column(String(16), default="NOT_APPLICABLE")
+    session: Mapped[str] = mapped_column(String(12), default="")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class SignalAttribution(Base):
+    """v5.34 (attribution-v1, BOT-ATTRIB-1) — the MAPPING the bot side ships,
+    append-only, so a reporter row can be joined to the decision that
+    caused it without anyone guessing from symbol and direction.
+
+    Two sources, two keys:
+      v7_comment  — v7's heartbeat lists every open slot with `signal_id`
+                    and `comment` (the BS_<md5-8> string on the MT5
+                    position). key = comment.
+      v18_ticket  — the brain's decision mirror carries `ticket` and
+                    `executor_account` from the executor's reply. key =
+                    "<executor_account>:<ticket>".
+    UNIQUE on (source, key): a key that arrives with a DIFFERENT signal_id
+    later is a conflict, recorded as an event, never an overwrite.
+    """
+
+    __tablename__ = "signal_attributions"
+    __table_args__ = (Index("uq_signal_attribution", "source", "key", unique=True),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    source: Mapped[str] = mapped_column(String(16), index=True)
+    key: Mapped[str] = mapped_column(String(96), index=True)
+    signal_id: Mapped[str] = mapped_column(String(64), index=True)
+    account_login: Mapped[str] = mapped_column(String(32), default="")
+    seen_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, index=True)
+
+
+class VPSIdentityJournal(Base):
+    """v5.28 (B9) — APPEND-ONLY journal of WHO is writing a VPS row.
+
+    `vps_status` is one mutable row per user, overwritten every beat. Two
+    reporters posting to the same row (the v5.23 twins were five of them)
+    look, from that row, like ONE reporter whose version keeps changing —
+    and "keeps changing" is unmeasurable from a row that only holds the
+    last value. The bot side asked (B9) for "identity flapping" to be
+    named as a fault of its own; the platform refused to infer it from a
+    single mutable row, and this table is the measurement instead.
+
+    One row per CHANGE of identity per user (service_version, ea_version,
+    git_commit, file_sha256, mt5_version), never one per beat. A→B is a
+    deploy. A→B→A inside a window is two writers, one row. Rows are
+    never updated or deleted.
+    """
+
+    __tablename__ = "vps_identity_journal"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    service_version: Mapped[str] = mapped_column(String(32), default="")
+    ea_version: Mapped[str] = mapped_column(String(32), default="")
+    git_commit: Mapped[str] = mapped_column(String(64), default="")
+    file_sha256: Mapped[str] = mapped_column(String(64), default="")
+    mt5_version: Mapped[str] = mapped_column(String(32), default="")
+    seen_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, index=True)
+
+    @property
+    def identity(self) -> tuple:
+        return (self.service_version, self.ea_version, self.git_commit,
+                self.file_sha256, self.mt5_version)
+
+    @property
+    def label(self) -> str:
+        """The shortest honest name for this identity."""
+        v = self.service_version or self.ea_version or "unversioned"
+        tail = (self.file_sha256[:8] if self.file_sha256 else
+                self.git_commit[:8] if self.git_commit else "no digest")
+        return f"{v} ({tail})"
 
 
 class MarketBias(Base):
@@ -1198,3 +1336,110 @@ def _forbid_depth_probe_edits(mapper, connection, target):
             f"{sorted(changed)} on row {target.id}. A probe gates a "
             "deletion — editing one after the fact would let a wipe be "
             "justified by a measurement that never happened.")
+
+
+class MacroPrediction(Base):
+    """🔮 MACRO PREDICTION — a dated, falsifiable call, recorded BEFORE its
+    horizon closes and scored afterwards from stored candles (v5.48).
+
+    WHY A TABLE AND NOT A LINE ON A PAGE. A prediction that is only ever
+    displayed is an opinion: it is re-read after the fact, remembered when
+    it was right, and forgotten when it was not. This system already has a
+    word for that — a number without its sample is not a conclusion. So the
+    call is written down at the moment it is made, with the inputs it was
+    made from, and scored later by a rule fixed in advance. Being wrong has
+    to be as visible as being right, or the accuracy figure means nothing.
+
+    IT DECIDES NOTHING. No engine reads it, no gate consults it, it reaches
+    no executor, and it may not become a filter until the Evidence Law is
+    satisfied out of sample (n>=20 is the floor at which the question stops
+    being noise; ~100 to judge). It is display and evidence, exactly like
+    EventReaction, and it is written by the same discipline.
+
+    UNKNOWN IS A FIRST-CLASS OUTCOME, at both ends. A call made on too few
+    categories is UNKNOWN rather than a coin-flip dressed as a forecast,
+    and a call that cannot be scored because DXY has no stored candle is
+    UNKNOWN rather than scored against an inferred price. Neither counts
+    toward accuracy. Refusing to score is not a gap in the record; it IS
+    the record.
+
+    IMMUTABLE INPUTS. `direction`, `confidence`, `inputs` and `made_at` are
+    written once. Only the outcome fields fill in later — history is never
+    rewritten when the answer arrives, which is the same contract
+    DecisionRecord holds.
+    """
+
+    __tablename__ = "macro_predictions"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    rule: Mapped[str] = mapped_column(String(32), default="", index=True)
+    made_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
+    resolves_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
+
+    # The call. USD_UP | USD_DOWN | NEUTRAL | UNKNOWN.
+    direction: Mapped[str] = mapped_column(String(16), default="UNKNOWN", index=True)
+    # Evidence COMPLETENESS, never certainty: the share of categories that
+    # carried a released figure. A confident-sounding number from two
+    # categories is the failure this field exists to prevent.
+    confidence: Mapped[float] = mapped_column(Float, default=0.0)
+    basis: Mapped[str] = mapped_column(String(255), default="")
+    # The board as it stood, so the call can be re-derived and audited.
+    inputs: Mapped[dict] = mapped_column(JSON, default=dict)
+
+    # Scored later, from stored candles only.
+    outcome: Mapped[str] = mapped_column(String(16), default="PENDING", index=True)
+    outcome_note: Mapped[str] = mapped_column(String(255), default="")
+    ref_price: Mapped[float | None] = mapped_column(Float, nullable=True)
+    settle_price: Mapped[float | None] = mapped_column(Float, nullable=True)
+    scored_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class GeoEvent(Base):
+    """🌍 GEOPOLITICAL HEADLINE — the news the economic calendar cannot carry.
+
+    WHY THIS EXISTS. On 2026-09-20 Shyam pasted a wall of breaking news —
+    an Iranian alert, a cancelled Camp David trip, State Department
+    warnings — and asked why none of it reached the desk. It could not:
+    the only feed behind the desk was `ff_calendar_thisweek.json`, which
+    carries scheduled economic releases and nothing else. A war is not a
+    data release. So a calm headline line on the most dangerous day of the
+    year was, structurally, the best that page could do.
+
+    WHAT IT IS AND IS NOT. A stored copy of a headline from a fixed,
+    operator-configured list of publishers, with a deterministic
+    keyword classification and a STATED convention for which markets it
+    touches and which way. It is display and evidence. No engine reads
+    it, it gates nothing, it reaches no executor, and it may not become a
+    filter until the Evidence Law is satisfied out of sample.
+
+    ITS AUTHORITY IS LOWER THAN A NUMBER'S, AND SAYS SO. A released
+    economic figure compared against its own previous is ARITHMETIC. A
+    headline matched on keywords is an INFERENCE — it cannot read a
+    sentence, only spot a word, and "Israel and Iran agree ceasefire"
+    contains the same word as "Israel strikes Iran". So where both exist
+    for one asset the calendar's figure wins, and this row is rendered
+    saying which kind of claim it is. Objective findings may veto;
+    inferences may not.
+
+    DEDUPED BY URL. Three publishers covering one event are three rows;
+    the same publisher re-posting is one. Counting a story twice would
+    make one event look like a pattern.
+    """
+
+    __tablename__ = "geo_events"
+    __table_args__ = (UniqueConstraint("url", name="uq_geo_url"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    headline: Mapped[str] = mapped_column(String(300))
+    source: Mapped[str] = mapped_column(String(64), index=True)
+    url: Mapped[str] = mapped_column(String(500))
+    published_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
+    fetched_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
+
+    # Deterministic classification, from the rules in services/geo_news.py.
+    category: Mapped[str] = mapped_column(String(24), default="OTHER", index=True)
+    severity: Mapped[str] = mapped_column(String(16), default="LOW", index=True)
+    affected_symbols: Mapped[list] = mapped_column(JSON, default=list)
+    # WHY those symbols and that severity — the matched words, recorded so
+    # the mapping is auditable rather than trusted.
+    mapping_note: Mapped[str] = mapped_column(String(300), default="")

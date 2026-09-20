@@ -65,7 +65,11 @@ def autonomous_candidate(ds: dict) -> dict:
         tp1, tp2 = r_low, r_low - atr
         order_type = "SELL LIMIT"
     else:
-        return {**base, "decision": "WAIT", "reasons": ["STRUCTURE_MIXED"]}
+        # v5.25 — MIXED (measured) and UNKNOWN (unmeasured) are two facts;
+        # the reason code now says which. The gate itself is unchanged.
+        from app.services.structure import reason_for
+
+        return {**base, "decision": "WAIT", "reasons": [reason_for(structure)]}
     bias = m.get("validated_bias")
     if bias and ((direction == "BUY" and bias == "bearish")
                  or (direction == "SELL" and bias == "bullish")):
@@ -91,6 +95,8 @@ def autonomous_candidate(ds: dict) -> dict:
         "score": m.get("tradeability"),
         "entry_dist_atr": entry_dist_atr,
         "structure": structure, "atr": atr,
+        # v5.25 — ATR vintage rides with every ATR-derived level
+        "atr_tf": "15m", "atr_vintage_ts": m.get("last_bar_ts"),
         "vwap_dist_atr": m.get("vwap_dist_atr"),
         "news": ds["news"]["risk"],
         "freshness": {k: ds["freshness"][k]["state"] for k in ds["freshness"]},

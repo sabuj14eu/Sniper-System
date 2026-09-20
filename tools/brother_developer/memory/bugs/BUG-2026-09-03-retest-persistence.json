@@ -1,0 +1,8 @@
+{"id": "BUG-2026-09-03-retest-persistence", "date": "2026-09-03", "repo": "Sniper-System",
+ "commit": "297554c", "risk": "P1", "status": "resolved",
+ "problem": "GOLD desk rendered RETEST · UP while the latest closed 15m close was 3.06 ATR from the broken edge",
+ "root_cause": "ny-v1 set state=RETEST on one bar and had no branch for a later bar that contradicted it; the explanation was rebuilt from the stale word",
+ "solution": "ny-v2 (services/session_state): pure function over an immutable per-bar fact pack; RETEST re-evaluated every bar; BACK_IN_RANGE + EXPIRED phases; explanation generated from the same observation",
+ "tests": ["tests/test_gold_ny_breakout_525.py"],
+ "files": ["app/services/mgmt.py", "app/services/session_state.py"],
+ "do_not_reintroduce": "a state that persists without its predicate holding on the newest closed bar"}

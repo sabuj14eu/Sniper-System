@@ -93,25 +93,15 @@ def compression(candles: list[Candle], lookback: int = 20) -> float | None:
 
 
 def structure_state(candles: list[Candle], swing: int = 3) -> str | None:
-    """HH/HL vs LH/LL from the last two confirmed swing highs and lows."""
-    if len(candles) < swing * 2 + 5:
-        return None
-    highs, lows = [], []
-    for i in range(swing, len(candles) - swing):
-        window = candles[i - swing:i + swing + 1]
-        if candles[i].high == max(c.high for c in window):
-            highs.append(candles[i].high)
-        if candles[i].low == min(c.low for c in window):
-            lows.append(candles[i].low)
-    if len(highs) < 2 or len(lows) < 2:
-        return None
-    hh, hl = highs[-1] > highs[-2], lows[-1] > lows[-2]
-    lh, ll = highs[-1] < highs[-2], lows[-1] < lows[-2]
-    if hh and hl:
-        return "HH/HL"
-    if lh and ll:
-        return "LH/LL"
-    return "MIXED"
+    """HH/HL vs LH/LL from the last two confirmed swing highs and lows.
+
+    v5.25 — delegates to THE classifier (services/structure.classify), so
+    every page reads one vocabulary. The contract is unchanged: None means
+    UNKNOWN (nothing measured); the strings are the canonical four."""
+    from app.services.structure import UNKNOWN, classify
+
+    st = classify(candles, swing)["state"]
+    return None if st == UNKNOWN else st
 
 
 def _aware(ts: datetime) -> datetime:
@@ -209,6 +199,9 @@ def build_snapshot(db: Session, symbol: str, tf: str = "15m", user_id: int | Non
         "candle_age_min": candle_age_min,
         "candle_count": len(candles),
         "last_close": last_close,  # last CLOSED bar — outcome tracking baseline
+        # v5.25 — the bar every candle-derived number below was measured
+        # through (open ts); the ATR vintage every consumer carries.
+        "last_bar_ts": _aware(candles[-1].ts) if candles else None,
         "tf": tf,
         "rsi": rsi([c.close for c in candles]) if candle_fresh else None,
         "atr": a,

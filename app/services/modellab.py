@@ -16,13 +16,24 @@ Honesty rules, enforced in code:
 - Drift compares recent feature means against TRAIN means in train-σ units.
 - Metrics always sit next to the base rate — accuracy above coin-flip is
   the only accuracy that counts.
+- v5.27 (PLAT-HOLDOUT-1): THE TEST SLICE IS SEALED AT TRAINING. Training
+  reports train and validation only; the holdout is spent through
+  `spend_holdout`, exactly once per EXPERIMENT (symbol, tf, horizon,
+  engine version, feature set — never the dataset's date range, or every
+  new day would re-arm it), recorded in `holdout_spends` with a UNIQUE
+  key so a second spend is refused by the database. A retrain of the
+  same experiment is judged on validation, and only on validation. A
+  NEW experiment is a different hypothesis, not a different day.
 """
 from __future__ import annotations
 
 import hashlib
 import math
 
-from app.models.trading import Candle, MLModel
+from sqlalchemy.exc import IntegrityError
+
+from app.models.trading import Candle, HoldoutSpend, MLModel
+from app.models.user import utcnow
 from app.services import backtest
 from app.services.market_time import closed_only
 
@@ -90,7 +101,9 @@ def _standardize(X, mean=None, std=None):
         n = len(X)
         mean = [sum(r[j] for r in X) / n for j in range(k)]
         std = [max(1e-9, (sum((r[j] - mean[j]) ** 2 for r in X) / n) ** 0.5) for j in range(k)]
-    Z = [[(r[j] - mean[j]) / std[j] for j in range(k)] for r in X]
+    # v5.27 — a stored std is rounded to 6 decimals, so a constant
+    # feature's 1e-9 floor comes back as 0.0 at spend time. Same floor.
+    Z = [[(r[j] - mean[j]) / max(std[j], 1e-9) for j in range(k)] for r in X]
     return Z, mean, std
 
 
@@ -144,6 +157,32 @@ def _evaluate(Z, y, w, b) -> dict:
             "log_loss": round(ll, 4), "calibration": calibration}
 
 
+SEALED, SPENT, SPENT_BY_OTHER, LEGACY = "SEALED", "SPENT", "SPENT_BY_OTHER", "LEGACY"
+HOLDOUT_RULE = "holdout-once-v1"
+
+
+def features_hash(features=None) -> str:
+    return hashlib.sha256(",".join(features or FEATURES).encode()).hexdigest()[:16]
+
+
+def experiment_key(symbol: str, tf: str, horizon_bars: int,
+                   engine_version: str | None = None, features=None) -> str:
+    """The hypothesis, hashed. The dataset range is NOT in here on
+    purpose — see HoldoutSpend."""
+    ev = engine_version or backtest.ENGINE_VERSION
+    return hashlib.sha256(
+        f"{symbol.upper()}|{tf}|{int(horizon_bars)}|{ev}|{features_hash(features)}"
+        .encode()).hexdigest()[:32]
+
+
+def sealed_block(n_rows: int, key: str) -> dict:
+    """What `metrics["test"]` carries until the holdout is spent."""
+    return {"state": SEALED, "n": n_rows, "experiment_key": key,
+            "note": ("the newest slice is SEALED — spent exactly once per "
+                     "experiment through 'Spend the holdout', never at "
+                     "training (Quant Lab Law)")}
+
+
 def train_model(db, user_id: int, name: str, symbol: str, tf: str,
                 horizon_bars: int = 8) -> MLModel | dict:
     ds = build_dataset(db, symbol, tf, horizon_bars)
@@ -155,12 +194,16 @@ def train_model(db, user_id: int, name: str, symbol: str, tf: str,
     X_te, y_te = ds["X"][e:f], ds["y"][e:f]
     Z_tr, mean, std = _standardize(X_tr)
     Z_va, _, _ = _standardize(X_va, mean, std)
-    Z_te, _, _ = _standardize(X_te, mean, std)
     w, bias = _train_logistic(Z_tr, y_tr)
 
+    # v5.27 — the test slice is NOT evaluated here. Its rows are counted
+    # so the page can say how big the sealed holdout is, and nothing
+    # else about it is known until spend_holdout runs, once.
+    key = experiment_key(symbol, tf, horizon_bars)
     metrics = {"train": _evaluate(Z_tr, y_tr, w, bias),
                "validation": _evaluate(Z_va, y_va, w, bias),
-               "test": _evaluate(Z_te, y_te, w, bias),
+               "test": sealed_block(len(X_te), key),
+               "experiment_key": key, "holdout_rule": HOLDOUT_RULE,
                "embargo_bars": ds["embargo"], "embargo_note": EMBARGO_NOTE,
                "range": ds["range"]}
 
@@ -183,3 +226,91 @@ def train_model(db, user_id: int, name: str, symbol: str, tf: str,
     db.add(model)
     db.commit()
     return model
+
+
+def holdout_state(db, model: MLModel) -> dict:
+    """SEALED / SPENT / SPENT_BY_OTHER / LEGACY for one model, with the
+    spend row that decides it. Never raises."""
+    key = (model.metrics or {}).get("experiment_key") or experiment_key(
+        model.symbol, model.tf, model.horizon_bars, model.engine_version or None,
+        model.features or None)
+    spend = db.query(HoldoutSpend).filter_by(experiment_key=key).first()
+    test = (model.metrics or {}).get("test") or {}
+    if spend is not None and spend.model_id == model.id:
+        state = SPENT
+    elif spend is not None:
+        state = SPENT_BY_OTHER
+    elif test.get("state") == SEALED:
+        state = SEALED
+    elif "n" in test and "state" not in test:
+        # trained under pre-v5.27 code: the test slice WAS evaluated at
+        # training. That look happened; it is not un-happened by a label.
+        state = LEGACY
+    else:
+        state = SEALED
+    return {"rule": HOLDOUT_RULE, "state": state, "experiment_key": key,
+            "spend": spend, "can_spend": spend is None and state != LEGACY,
+            "note": {
+                SEALED: "the test slice has never been looked at for this experiment",
+                SPENT: "this model spent the experiment's one holdout look",
+                SPENT_BY_OTHER: (f"the holdout was spent by model #{spend.model_id} on "
+                                 f"{spend.spent_at.strftime('%d %b %Y %H:%M') if spend and spend.spent_at else '?'} UTC — "
+                                 f"this experiment cannot spend it again; judge this "
+                                 f"retrain on VALIDATION. A new experiment is a new "
+                                 f"hypothesis (symbol, tf, horizon, feature set or "
+                                 f"engine version), not a new day") if spend else "",
+                LEGACY: ("evaluated at training under pre-v5.27 code — that look "
+                         "happened; run scripts/backfill_holdout_spends to record it "
+                         "as the experiment's spend"),
+            }[state]}
+
+
+def spend_holdout(db, model: MLModel, actor: str = "") -> dict:
+    """THE one shot per experiment. Refuses if any model of the same
+    experiment has spent it; the UNIQUE key refuses a race the read
+    missed. Evaluates the CURRENT dataset's test slice with THIS model's
+    weights — bars newer than training are still unseen by it, and the
+    result names whether the dataset grew."""
+    st = holdout_state(db, model)
+    if not st["can_spend"]:
+        return {"error": f"holdout already spent for this experiment — {st['note']}",
+                "state": st["state"], "spend_id": st["spend"].id if st["spend"] else None}
+    ds = build_dataset(db, model.symbol, model.tf, model.horizon_bars)
+    if not ds.get("ok"):
+        return {"error": f"cannot rebuild the dataset: {ds.get('error')}",
+                "state": st["state"]}
+    (e, f) = ds["splits"]["test"]
+    X_te, y_te = ds["X"][e:f], ds["y"][e:f]
+    if not X_te:
+        return {"error": "the test slice is empty", "state": st["state"]}
+    w = model.weights or {}
+    Z_te, _, _ = _standardize(X_te, w.get("mean"), w.get("std"))
+    evaluation = _evaluate(Z_te, y_te, w.get("w", []), float(w.get("b", 0.0)))
+    grew = ds["fingerprint"] != model.dataset_fingerprint
+    result = {**evaluation, "state": SPENT, "experiment_key": st["experiment_key"],
+              "trained_on": model.dataset_fingerprint, "spent_on": ds["fingerprint"],
+              "dataset_grew": grew,
+              "note": ("the holdout is the newest slice AS OF THE SPEND; the dataset "
+                       "grew since training, so it holds bars this model never saw"
+                       if grew else "the same dataset the model was trained on")}
+    spend = HoldoutSpend(experiment_key=st["experiment_key"], user_id=model.user_id,
+                         model_id=model.id, symbol=model.symbol, tf=model.tf,
+                         horizon_bars=model.horizon_bars,
+                         engine_version=model.engine_version,
+                         features_hash=features_hash(model.features or None),
+                         actor=actor[:64], result=result, spent_at=utcnow())
+    db.add(spend)
+    try:
+        db.flush()
+    except IntegrityError:
+        db.rollback()
+        other = db.query(HoldoutSpend).filter_by(experiment_key=st["experiment_key"]).first()
+        return {"error": "holdout already spent for this experiment (concurrent spend) — "
+                         f"by model #{other.model_id if other else '?'}",
+                "state": SPENT_BY_OTHER, "spend_id": other.id if other else None}
+    metrics = dict(model.metrics or {})
+    metrics["test"] = {**result, "spend_id": spend.id,
+                       "spent_at": spend.spent_at.isoformat()}
+    model.metrics = metrics
+    db.commit()
+    return {"ok": True, "state": SPENT, "spend_id": spend.id, "result": result}

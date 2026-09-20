@@ -864,7 +864,7 @@ def trade_desk(request: Request, symbol: str = "", brief_error: str = "",
     from app.services.desk import desk_view, tracked_symbols
     from app.services.evidence_lab import desk_summary
     from app.services.feed_diag import feed_diagnosis
-    from app.services.news_lens import news_lens
+    from app.services.news_lens import headline_for, news_lens
 
     symbols = tracked_symbols(db)
     if symbol:
@@ -873,10 +873,16 @@ def trade_desk(request: Request, symbol: str = "", brief_error: str = "",
         symbol = "GOLD" if "GOLD" in symbols else (symbols[0] if symbols else "")
     view = desk_view(db, symbol, user_id=user.id) if symbol else None
     brief_row = latest_brief(db, symbol) if symbol else None
+    mgmt = _desk_mgmt(db, symbol)
+    trend = _desk_trend(db, symbol)
+    # v5.25 — 📦 the Market Fact Pack: assembled from the SAME view/mgmt/
+    # trend objects this page renders, then checked for contradictions.
+    facts = _desk_facts(db, symbol, view, mgmt, trend) if symbol and view else None
 
     return templates.TemplateResponse(request, "dash/desk.html", {
         "user": user, "active": "desk", "symbols": symbols,
         "symbol": symbol, "v": view, "now": utcnow(),
+        "facts": facts,
         # ONE cheap read model in place of thirteen aggregations.
         "ev_summary": desk_summary(db),
         "brief": brief_row,
@@ -887,18 +893,20 @@ def trade_desk(request: Request, symbol: str = "", brief_error: str = "",
         "mkt": market_status(symbol) if symbol else None,
         "open_symbols": [s for s in symbols if market_status(s)["open"]],
         "spread": spread_now(db, symbol) if symbol else None,
+        # v5.29 (A5) — the sample history, bucketed at the sample moment.
+        "spread_hist": _desk_spread_hist(db, symbol),
         "brief_error": brief_error[:300],
         "brief_last_fail": brief_last_failure(),
         # v4.34 — the NY lane belongs HERE, beside the four horizons.
         # v4.29 built it only on /chart: right engine, wrong page. The
         # desk is where the market is watched; /chart is where one
         # position is inspected.
-        "mgmt": _desk_mgmt(db, symbol),
+        "mgmt": mgmt,
         # v4.60 — the budget card beside the brief, so a BUDGET_STOPPED
         # narrative comes with the reset button instead of a grep.
         "ai_budget": _desk_ai_budget(db),
         # v4.38 — EMA200 + MTF trend, measurement only (trend-ctx-v1).
-        "trend": _desk_trend(db, symbol),
+        "trend": trend,
         # v4.39 — Row 2: weekly/monthly outlook + scenario map, with
         # counted context beside it (the arithmetic, never an adjective).
         "outlook": _desk_outlook(db, symbol),
@@ -912,7 +920,41 @@ def trade_desk(request: Request, symbol: str = "", brief_error: str = "",
         # v5.16 — three news dimensions, each carrying its question, so
         # LOW here and HIGH there stop reading as a contradiction.
         "news_lens": news_lens(db, symbol) if symbol else None,
+        # v5.49 — one headline for THIS asset, beside its name. Per-symbol by
+        # construction: no fallback to a global event, because a fallback is
+        # how one headline ends up printed beside all twenty markets.
+        "headline": headline_for(db, symbol) if symbol else None,
     })
+
+
+def _desk_spread_hist(db: Session, symbol: str) -> dict | None:
+    """FAULT-not-raise: a broken history read is a named state."""
+    if not symbol:
+        return None
+    try:
+        from app.services.spread_history import spread_history
+
+        return spread_history(db, symbol)
+    except Exception as exc:                     # noqa: BLE001
+        log.exception("spread history failed for %s", symbol)
+        return {"rule": "spread-history-v1", "days": 7, "state": "FAULT",
+                "note": f"{type(exc).__name__}: {str(exc)[:140]}"}
+
+
+def _desk_facts(db: Session, symbol: str, view, mgmt, trend) -> dict:
+    """FAULT-not-raise in production; strict under test."""
+    from app.services.invariants import strict
+    from app.services.market_facts import fact_pack
+
+    try:
+        return fact_pack(db, symbol, view=view, mgmt=mgmt, trend=trend,
+                         user_id=None)
+    except Exception as exc:                     # noqa: BLE001
+        if strict():
+            raise
+        log.exception("fact pack failed for %s", symbol)
+        return {"fault": f"{type(exc).__name__}: {str(exc)[:160]}",
+                "invariants": {"state": "FAULT", "failed": [str(exc)[:160]]}}
 
 
 def _brief_age(brief) -> dict:
@@ -1036,7 +1078,7 @@ def _desk_mgmt(db: Session, symbol: str) -> dict:
     if not symbol:
         return {"positions": [], "journal_n": 0,
                 "ny": {"state": "FAULT", "detail": "no symbol selected",
-                       "rule": "ny-v1", "evidence": "UNVALIDATED",
+                       "rule": "ny-v2", "evidence": "UNVALIDATED",
                        "range_high": None, "range_low": None,
                        "expired": False}}
     from app.services.mgmt import panel
@@ -1046,7 +1088,7 @@ def _desk_mgmt(db: Session, symbol: str) -> dict:
     except Exception as exc:                     # noqa: BLE001
         log.exception("desk NY lane failed for %s", symbol)
         return {"positions": [], "journal_n": 0,
-                "ny": {"state": "FAULT", "rule": "ny-v1",
+                "ny": {"state": "FAULT", "rule": "ny-v2",
                        "evidence": "UNVALIDATED", "range_high": None,
                        "range_low": None, "expired": False,
                        "detail": f"could not build the NY lane: "
@@ -1121,7 +1163,16 @@ def brain_view_page(request: Request, symbol: str = "GOLD",
     # such symbol". Fall back, and never echo the unknown name back.
     if sym not in symbols:
         sym = "GOLD" if "GOLD" in symbols else (symbols[0] if symbols else "GOLD")
+    # v5.25 — the SAME fact pack the desk and the chart render (item 21):
+    # this page is eyes-only, so it shows the pack rather than a fourth
+    # reading of the same candles.
+    try:
+        trend = mtf_context(db, sym)
+    except Exception as exc:                     # noqa: BLE001
+        trend = {"fault": f"{type(exc).__name__}: {str(exc)[:120]}", "tfs": []}
+    facts = _desk_facts(db, sym, None, None, trend) if symbols else None
     return templates.TemplateResponse(request, "dash/brain_view.html", {
+        "facts": facts,
         "user": user, "active": "brain_view", "now": utcnow(),
         "symbol": sym, "symbols": symbols,
         "v": brain_view(db, sym, user_id=user.id, trend=mtf_context),
@@ -1211,6 +1262,51 @@ def event_reaction_record(db: Session = Depends(get_db),
     return RedirectResponse("/event-reaction", status_code=303)
 
 
+@router.get("/soak")
+def soak_page(request: Request, db: Session = Depends(get_db),
+              user: User = Depends(current_user)):
+    """⏳ THE 7-DAY SHADOW SOAK (v5.30) — seven questions, measured from
+    stored rows, every finding listed by name. Computes no verdict about
+    real money and has no button that could."""
+    from app.services.soak import board
+
+    return templates.TemplateResponse(request, "dash/soak.html", {
+        "user": user, "active": "soak", "now": utcnow(), "b": board(db),
+        "msg": request.query_params.get("msg", "")})
+
+
+@router.post("/soak/start")
+def soak_start(request: Request, db: Session = Depends(get_db),
+               user: User = Depends(current_user)):
+    """A logged human action (admin): opens the 7-day window and writes
+    who did to audit_log. Restarting is allowed and logged too."""
+    from fastapi import HTTPException
+    from fastapi.responses import RedirectResponse
+
+    from app.services.soak import start_soak
+
+    if not user.is_admin:
+        raise HTTPException(403)
+    w = start_soak(db, actor=f"admin:{user.id}")
+    return RedirectResponse(f"/soak?msg=soak+window+opened+{w['started_at'].strftime('%d+%b+%H:%M')}+UTC",
+                            status_code=302)
+
+
+@router.get("/desk/legend")
+def desk_legend(request: Request, db: Session = Depends(get_db),
+                user: User = Depends(current_user)):
+    """📖 THE DESK LEGEND, RENDERED (v5.25). Every state the Trade Desk
+    can show, once, through the SAME macros the live desk uses — so the
+    legend is a rendered spec instead of prose nothing tests. The audit
+    strip at the top says whether every literal the desk compares
+    against is documented here. Display only; no engine reads this."""
+    from app.services.legend import audit, registry
+
+    return templates.TemplateResponse(request, "dash/desk_legend.html", {
+        "user": user, "active": "desk", "now": utcnow(),
+        "legend_groups": registry(), "audit": audit(), "symbol": "GOLD"})
+
+
 @router.post("/desk/brief")
 def desk_brief_refresh(symbol: str = Form(""), db: Session = Depends(get_db),
                        user: User = Depends(current_user)):
@@ -1259,3 +1355,28 @@ def desk_ai_budget_reset(symbol: str = Form(""), db: Session = Depends(get_db),
     reset_budget(db, actor=f"user #{user.id}")
     return RedirectResponse(f"/desk?symbol={(symbol or '').upper()}",
                             status_code=303)
+
+
+@router.get("/desk/news-state")
+def desk_news_state(request: Request, db: Session = Depends(get_db),
+                    user: User = Depends(current_user)):
+    """📰 NEWS STATE (v5.43) — the same reading the bots can ask at
+    GET /api/v1/news/state, rendered per symbol with its provenance.
+    Display only; the platform gates nothing on it."""
+    from app.services.news_state import board
+
+    return templates.TemplateResponse(request, "dash/news_state.html", {
+        "user": user, "active": "desk", "now": utcnow(), "b": board(db)})
+
+
+@router.get("/desk/macro")
+def desk_macro(user: User = Depends(current_user)):
+    """📊 MACRO SCORECARD — moved to /macro (Macro & News) in v5.48.
+
+    A redirect rather than a deletion: this URL is in the nav history, in
+    the owner's browser and in at least one handoff document, and a 404 is
+    a worse answer than the page they wanted.
+    """
+    from fastapi.responses import RedirectResponse
+
+    return RedirectResponse("/macro", status_code=308)

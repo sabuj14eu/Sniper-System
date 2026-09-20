@@ -1,4 +1,1331 @@
+## 5.51 — the forecast row: a board at 0% coverage still knows something
+
+**Shyam's live board read `Coverage 0% — 0 released · 0 scheduled · 27 no
+figure · 2 not in window`, and every one of those 27 rows was printing a
+`previous` and an `expected`.** The scorecard was honest about what it did
+not have and silent about what it did. 27 stored consensus figures is not
+nothing; refusing to say what they imply is not caution, it is withholding.
+
+- **`expected_implies` per row** — the SAME fixed `direction()` rule, applied
+  to `expected` vs `previous` instead of `actual` vs `previous`. It needs no
+  `actual`, which is why it works on this box today. An absent `expected` is
+  **UNKNOWN, never NEUTRAL**: "no consensus published" and "consensus equals
+  previous" are different facts and must not print the same word.
+- **A 🔮 forecast row per category**, with its own `forecast`, `forecast_n`,
+  `forecast_bullish`, `forecast_bearish`. It is **counted separately and
+  never enters `verdict`**, which stays a statement about releases. The day
+  the actuals start arriving, the two must not be readable as one number —
+  a result and a forecast merged into one word is a claim nobody can check.
+- **Labelled on the page as "consensus vs previous, not a result"**, because
+  a direction in a results table is read as a result unless it says otherwise.
+
+No schema change — both fields are computed from rows already stored.
+
+**Tests.** `test_the_forecast_never_leaks_into_the_results_verdict` builds the
+case that separates them: a figure that ROSE (USD bearish) against a forecast
+that it would FALL (USD bullish), and asserts the two verdicts disagree.
+`test_forecast_row_spans_the_table_exactly` counts header cells against the
+summary row's `colspan` — the first version of that row sat one column short
+and put the verdict under `vs expected`, looking entirely plausible; a summary
+row is positioned by arithmetic nobody re-checks, so a test re-checks it.
+
+## 5.50 — the news the calendar cannot carry
+
+**Shyam pasted an Iranian "Code 100" alert, State Department warnings and a
+cancelled Camp David trip, and asked why the desk knew nothing.** It could
+not. The only feed behind the desk was `ff_calendar_thisweek.json`, which
+carries scheduled economic releases. **A war is not a data release**, so on
+the most dangerous day of the year the headline line was structurally blind —
+and looked calm while being blind, which is worse than showing nothing.
+
+- **`GeoEvent` + `app/services/geo_news.py`** — a second, clearly separate
+  feed. Publishers, keywords, categories, severities and market conventions
+  are all **tables at the top of the file**; adding one is an edit there and a
+  test, never a change to the classifier.
+- **`POST /webhooks/brain/geonews`** (brain secret) and
+  **`scripts/push_geonews.py`**, run from cron like the calendar push. It
+  follows no link and fetches no article body — headline, source, URL, time.
+  A run where every feed failed **exits non-zero**, because a silent fetcher
+  makes a dead feed look exactly like a quiet world.
+- **On the desk**, beside the asset, with `kind` on every line: **FIGURE**
+  (arithmetic, a released number vs its own previous) or **HEADLINE**
+  (inference, a keyword match). Both are carried; severity decides which is
+  shown.
+
+**Three things the tests decided, not the design:**
+
+1. The first classifier read *"Iran issues Code 100, its highest armed forces
+   alert"* — the headline that prompted the whole feature — as **OTHER**,
+   because the patterns said "military alert" and the world said "armed forces
+   alert". Every pattern added since comes from a headline Shyam actually
+   pasted.
+2. **A tie goes to the HEADLINE.** The first rule was `geo > calendar`, and a
+   HIGH scheduled release hid a HIGH war headline — the exact blindness this
+   arm ends. Not a preference for the weaker claim: the calendar item already
+   appears in three other places on the desk, and the geopolitical one has no
+   other home. The figure is carried directly beneath it.
+3. `"Flooding near a refinery"` is **not** a low-severity disaster — "refinery"
+   is ENERGY and "evacuation" escalates. The rules were right and the test was
+   wrong.
+
+**Its authority is lower than a number's, and it says so on every render.** A
+keyword match cannot read a sentence, only spot a word, and *"Iran and Israel
+agree ceasefire"* shares its vocabulary with *"Israel strikes Iran"* — hence a
+de-escalation list that flips the direction without changing the category. The
+market conventions (conflict lifts gold and oil, risk assets fall) are
+**stated and labelled as stated**, not measured on this system's data.
+
+An unclassifiable headline attaches to **no** market rather than to all of
+them, and a feed that has never run reads **UNKNOWN — "silence here is not a
+quiet world"**, never calm.
+
+**It gates nothing.** No engine reads it, it reaches no executor, v7 and v18
+do not consult it.
+
+Tests: `tests/test_geo_news_550.py` (28). **SCHEMA: one new table,
+`geo_events` — `create_all` on restart, no ALTER.** New route and a new
+script → build without cache.
+
+**To turn it on**, add to cron on the box. This deployment is docker, so the
+script runs inside the app container (it ships there — the Dockerfile copies
+`scripts/`) and posts to the app beside it:
+`*/15 * * * * cd /srv/brotherbot && docker compose exec -T app python scripts/push_geonews.py >> $HOME/geonews.log 2>&1`
+Until it runs the desk says the feed has never posted, which is the honest
+state and not a fault.
+
+## 5.48 — the macro board moved to /macro, says WHY a cell is empty, and makes one dated call
+
+**Shyam: "bring this macro page under /macro news, make this full table with
+live data because it show most unknown, add one prediction and keep record how
+prediction works."**
+
+- **Moved.** The scorecard now renders on **`/macro`** (Macro & News), under
+  the news it is about. `/desk/macro` **308-redirects** rather than 404ing —
+  the URL is in the nav history, a browser and at least one handoff.
+
+- **"Mostly UNKNOWN" was two causes, and only one was ours.**
+
+  **Ours, fixed:** the board filtered `event_time <= now`, so it could only
+  ever show the PAST — and an indicator with no past release simply vanished
+  into a footnote. With a `ff_calendar_thisweek.json` feed, early in the week
+  almost nothing had released and most of the table was *absent*, which reads
+  as broken. Every indicator now always gets a row carrying its own **STATE**,
+  and the window looks ±(45 days back, 9 days ahead) so this week's scheduled
+  releases show as `SCHEDULED` with their date.
+
+  **Not ours, and not inventable:** a monthly indicator releases once a month
+  and a one-week feed cannot contain 45 days of them. The store fills as the
+  weeks accumulate, provided the hourly post keeps running. No display change
+  conjures a release that was never posted.
+
+  So the fix is that the reader is now told **which kind of absence** it is —
+  `RELEASED` · `SCHEDULED` · `NO_FIGURE` · `NOT_IN_WINDOW` — because "not
+  released yet", "released with no figure" and "never posted to us" have three
+  different fixes and one word for all three is what made the board
+  unreadable. A **coverage** line says what share is carrying a real figure.
+  **No cell is ever filled by inference; UNKNOWN stays UNKNOWN.**
+
+- **One dated, falsifiable call** (`macro-prediction-v1`): the USD direction
+  over 7 days, from the board, by a rule fixed in code and printed on the
+  page. Each CATEGORY votes once — not each row, or five housing prints would
+  outvote one payrolls print. Under three voting categories it answers
+  **UNKNOWN, not NEUTRAL**: neutral is a reading, UNKNOWN is the absence of
+  one. Confidence is **evidence completeness, never certainty** — it moves
+  only with coverage, and a unanimous board reports the same confidence as a
+  split one.
+
+  It is **recorded before its horizon closes** (`macro_predictions`) and
+  scored after, against **DXY's own stored daily candles**. No candle →
+  `UNSCORABLE`, never a guess. A move inside ±0.15% → `FLAT`, because scoring
+  noise as a hit is how an accuracy figure becomes a lie. A non-directional
+  call is never scored. Misses are listed beside hits, and the hit rate is
+  shown with its n and the label **"n<20 is luck, not a result."**
+
+  **It decides nothing.** No engine reads it, it gates nothing, it reaches no
+  executor. `docs/MACRO_PREDICTION.md` records the rule in full, why 0.33 was
+  chosen over 0.34 (a clean 2-1 majority fell just under and the rule could
+  only ever speak on a unanimous board), the three refusals built into
+  scoring, and the four conditions that would have to hold before this could
+  ever gate anything.
+
+Tests: `tests/test_macro_prediction_548.py` (27). **SCHEMA: one new table,
+`macro_predictions` — `create_all` creates it on restart, no ALTER and no
+manual step.** Routes changed → build without cache.
+
+Known, pre-existing, untouched: `test_screen_honesty_516.py::
+test_no_ema200_and_withheld_trend_are_different_states` fails on this branch
+and fails identically with these changes stashed.
+
+## 5.47 — the soak is COMPLETE: the review reading, and the macro scorecard
+
+- **`docs/SOAK_REVIEW_2026-09-17.md`** — the platform session's reading
+  of the ten records for the human review: the week per dimension, the
+  three read-first items (EXEC02, V7ATTR01, the INC-0013 twins), what
+  was proved and what could not be separated, open items by owner. It
+  computes no verdict; the bot side's REAL MONEY NO-GO stands.
+- **Macro scorecard** (`/desk/macro`, `GET /api/v1/macro/scorecard`) —
+  Shyam showed a "key data ahead of the Fed" sheet and asked whether the
+  bot should know more news. The platform already stores every USD
+  release the brain posts, with expected / previous / actual. This
+  renders them the way the sheet does: per category, latest vs previous
+  vs expected, USD Bullish / Bearish / Neutral by a FIXED, disclosed
+  direction rule per indicator (higher payrolls, CPI, ISM are USD+;
+  lower unemployment, claims are USD+), UNKNOWN when not released, a
+  category verdict that counts and says n, provenance and calendar age
+  on every row. **A display and a read-only fact feed. v7 and v18 do
+  not consult it**: macro narrative belongs in the evidence tables
+  before it may gate anything (V7 plan, Model Lab law).
+
+Tests: `tests/test_macro_scorecard_547.py`. No ALTER. Routes added →
+build without cache.
+
+## 5.46 — the market mirror, cherry-picked: four read-only GETs for a read-only key
+
+The AI Helper window wrote commit 572e0c3 on `claude/epic-euler-4k1gl1`,
+cut from v5.24. Merging that branch would have downgraded the platform
+and collided in `api_v1.py`, where both branches added endpoints. The
+commit is cherry-picked onto v5.45 instead; the one conflict was two
+pure additions (the v5.43 news feed and the mirror) and both are kept.
+
+What it adds, unchanged from the author's commit, read in full first:
+
+- **`GET /api/v1/market/candles`**, **`/market/snapshot`**,
+  **`/market/desk`**, **`/outlook`** — each calls the service the
+  dashboard already calls (`closed_only`, `build_decision_snapshot`,
+  `brief.level_ladder`, `desk_view`, `outlook.board`) and computes
+  nothing new, so a reader and the page cannot disagree about one
+  instant. Read-only twice: GET, and the `api_user` dependency (a key
+  with no permissions at all reads it; the test proves that).
+- **Nothing invented:** quote state is always UNAVAILABLE with bid and
+  ask present and null (this platform has never stored a tick); no
+  candles is `count 0, age_min null`, never a fresh-looking empty list;
+  an unknown timeframe is a 400 that names the known ones; every
+  timestamp leaves with `+00:00` (SQLite hands back naive datetimes and
+  a bare ISO string is read as local time — the clock incident in
+  miniature). The desk lanes travel with their PAPER RESEARCH label;
+  the snapshot carries a `methodology` block naming swing 3 and a
+  simple-mean ATR as the platform's, not Pine's.
+
+Constitution check before the pick: no path from these routes reaches
+an order, a signal or an executor; no threshold moved; no LLM anywhere
+in a decision path (the AI Helper is a READER of this platform, never a
+writer — its ForexFactory feed is its own, the platform's calendar
+stays the brain's hourly post, one writer). The only edit to the
+author's code is the docstring's version label (it said v5.25).
+
+Tests: `tests/test_api_market_mirror.py` (61, the author's). No ALTER.
+Routes were added, so the deploy builds without cache.
+
+## 5.45 — the calendar the bots ask is watched, because its silence now costs them
+
+On 2026-09-16 the bot side went live, at Shyam's gate, with v7's NEWS01
+gate reading `GET /api/v1/news/state` on every alert. UNKNOWN from this
+platform blocks every v7 entry, and the platform answers UNKNOWN once
+the calendar's last post is older than 180 min (Freshness Law). A dead
+calendar here is now a visible cost there, and they asked for the alarm.
+
+- **Watcher `news_feed_age`** (ninth, on `/admin/engineering` and in the
+  soak's dimension 6): GREEN under 90 min since the last calendar post,
+  AMBER after one missed hourly post so the alarm precedes the cost,
+  RED past 180 min with a HIGH incident titled for what it costs —
+  "calendar dead — every v7 entry blocks as News UNKNOWN" — and UNKNOWN
+  before any post is logged. Measured from the webhook log, never
+  inferred from event dates. Resolves itself on the next post.
+
+Recorded (OPEN_ITEMS): the platform is now ON v7's live path as a
+witness. A restart of this app is ~20 s of News UNKNOWN on every v7
+alert, by design; deploys avoid the minute around a session open.
+
+Tests: `tests/test_news_feed_watch_545.py`. No ALTER.
+
+## 5.44 — record #8: the re-posted levels were counted as duplicates; decision_id lands
+
+- **exec_update rows are counted apart.** The bot side re-posted the 222
+  earlier closes with `exec_update: true` as agreed; dimension 4 read
+  103 of them as duplicate outcomes because it grouped by (signal,
+  ticket) without looking at the flag. They are updates by contract
+  (v5.42: a new row, never an overwrite). Counted apart, named in the
+  detail line, never a finding.
+- **decision_id is an identity.** v7 rows now carry `decision_id`
+  (16 hex of sha256 over login:signal_id:status:msg:ts, computed once
+  per record). The same record re-posted keeps its id → one row; a
+  second evaluation carries a new ts and a new id → two rows, and
+  dimension 4 names the finding, as agreed with the bot side.
+
+Recorded, not changed (OPEN_ITEMS): the market clock does not know the
+broker's daily breaks, so at 22:00–22:20 UTC the feed diagnosis calls
+gold, silver, the indices, oil and DXY "stopped" together every weekday
+— honestly labelled CANNOT SEPARATE, but a blind spot with a falsifier.
+
+Tests: `tests/test_two_witnesses_542.py` (+2). No ALTER.
+
+## 5.43 — a news state the bots may ASK: CLEAR / BLOCK / UNKNOWN, fail closed
+
+Shyam: "can you set news". The gate itself is v7's (NEWS01, three-state
+proposal, not applied) and stays theirs. What the platform can be is a
+SECOND CALENDAR WITNESS: a deterministic, read-only reading the bots
+may ask, one that is allowed to say UNKNOWN. No LLM anywhere near it.
+
+- **`services/news_state.py`** — per symbol: CLEAR (fresh calendar, no
+  HIGH event mapped to the symbol inside the window), BLOCK (a HIGH
+  event mapped to the symbol within 30 min either side, 45 min for USD,
+  EUR, GBP, JPY, CHF events — released events count, post-release
+  minutes are as violent), UNKNOWN (calendar empty, no post ever
+  logged, or the last post older than 3 h). UNKNOWN blocks exactly like
+  BLOCK. Every reading carries source, timestamp, freshness, authority,
+  meaning and a 5-minute expiry (Freshness Law) — a reading older than
+  its expiry is not a reading, the bot re-asks.
+- **`GET /api/v1/news/state?symbols=GOLD,SILVER`** — readable with an
+  API key or the brain secret; nothing writes. Symbols canonicalise
+  (XAUUSD → GOLD).
+- **`/desk/news-state`** — the same reading rendered with its provenance
+  strip, so "the bot was told CLEAR" is a screen, not a log grep.
+- **The calendar post is now logged** (`/webhooks/brain/news` writes a
+  WebhookLog): the FETCH clock. Before this, a feed that stopped posting
+  could read fresh forever off rows dated in the future.
+
+Consumption is the bot side's decision, after the soak: their gate reads
+this as one witness beside its own fetch — CLEAR only when both say
+CLEAR, BLOCK if either says BLOCK, UNKNOWN if either says UNKNOWN. Two
+calendars agreeing is the standard; this one is a witness, not the judge.
+The platform gates nothing on it: the planner's NEWS gate keeps reading
+`news_lens.symbol_news` unchanged.
+
+Tests: `tests/test_news_state_543.py`. No ALTER.
+
+## 5.42 — the bot side's answers change four rulers; the platform's own inference goes on record
+
+The bot side answered every record-#7 item from code and a probe on the
+52901228 terminal (brother-developer bea512a). Four of the answers were
+about the platform's rulers, not their data:
+
+- **Two arms are not a duplicate.** The "SS-SELL posted twice" was one
+  BSv7 row and one BSv18 row of the same Pine id. Dimension 4 now keys
+  duplicate decisions by (signal, SYSTEM, status); the ref names the
+  arm. The SS-BUY case stays a finding: v7 evaluated one alert twice
+  from two deliveries 11 s apart.
+- **v18 stops are computed, never Pine's print.** `compute_sltp` pads the
+  stop by ATR, so "broker stop vs printed stop" disagrees by design on
+  every v18 fill. Dimension 5 now compares the broker stop with the
+  executor's PLACED stop (`exec_sl`, live on the mirror since 15 Sep
+  19:17Z) and falls back to the print only when the executor sent
+  nothing — and says which reference it used.
+- **One ticket under two users is a twin, named once.** The EURUSD stop
+  finding printed twice because two broker rows carried the ticket under
+  two users. That is the v5.23 shape (two writers on one terminal);
+  dimension 5 names it `trade_twin_across_users` once instead of two
+  stop findings. The reporter attaches to whichever terminal the
+  MetaTrader5 package finds when `BB_MT5_PATH` is empty — one reporter
+  per terminal, each with its path set.
+- **A re-posted close with `exec_update: true` is a NEW row.** The 222
+  closes stored before the exec fields existed can be re-posted; the
+  ingest gives such a row its own identity, stores it once, never
+  overwrites the first, and readers take the newest.
+
+**The hit check** now shows `exec_sl`, `exec_tp` and where `close_price`
+sits against the printed levels (AT_TP1 / AT_SL / BETWEEN / BEYOND), and
+replays the executor's own levels beside the print. A row whose printed
+levels say SL while the executor's levels replay to TP1 and the executor
+says TP reads AGREE with "ladder vs print, not a fault" — like with like.
+
+**On record.** The platform session read four orphan broker tickets as
+"the join key is wrong" because they sat 2–60 numbers from mirror
+tickets. The probe shows they are 52834417 (v7) fills of the same Pine
+alerts on the broker's shared sequence; the v18 join is fine. The open
+question is why the v7 COMMENT join missed them (V7ATTR01, bot side).
+
+Tests: `tests/test_two_witnesses_542.py` (5). No ALTER.
+
+## 5.41 — PLAT01: a stale UNIQUE index is code ahead of its migration
+
+Production `/register` returned 500 for every new user. The bot side
+found it with a read-only `\d bot_settings`: the per-bot migration
+(release 2.x, "Per-bot settings") dropped a CONSTRAINT named
+`bot_settings_user_id_key`, but what the database had was a unique INDEX,
+`ix_bot_settings_user_id`, from the days of one row per user. The DROP
+was a no-op, the index survived, and two things failed silently for
+weeks: the migration's own INSERT that copies each v18 row as a v7 row,
+and every registration since (which provisions v18 + v7 rows). The
+platform session's first hypothesis (users.phone NOT NULL) was wrong and
+is on record in OPEN_ITEMS; the log, not the guess, decided.
+
+Shyam fixed production on 2026-09-15 (backup, DROP INDEX, non-unique
+replacement, `uq_bot_settings_user_bot` kept). Three organs so it cannot
+recur unseen:
+
+- **The schema guard sees a stray UNIQUE index** — any unique index or
+  constraint the database enforces that the models do not declare,
+  compared by COLUMN SET (production's stray carried the model's own
+  index name). It is DOWN, not degraded: a write the code will make and
+  the database will refuse. The DDL names the DROP.
+- **`/register` says what happened instead of a 500** — an IntegrityError
+  on the commit rolls back, logs the constraint, and renders the form
+  with the reason and "nothing was created".
+- **`scripts.backfill_v7_settings`** writes the v7 row for every user
+  that lacks one, through the ORM so every default applies. Dry-run by
+  default; `--apply` writes; idempotent; never touches a v18 row.
+
+### MIGRATION (already run by Shyam on production, kept here as the ceremony)
+```
+cd /srv/brotherbot && docker compose exec -T db psql -U brotherbot -d brotherbot -c "SELECT bot, COUNT(*) FROM bot_settings GROUP BY bot;" -c "DROP INDEX IF EXISTS ix_bot_settings_user_id;" -c "CREATE INDEX IF NOT EXISTS ix_bot_settings_user_id ON bot_settings (user_id);" -c "\d bot_settings"
+```
+The model's non-unique index is NAMED `ix_bot_settings_user_id`; a
+replacement under another name (`_nonuniq`) leaves the guard DEGRADED
+with that CREATE as its DDL. Then the backfill: dry run, read, `--apply`.
+
+Tests: `tests/test_plat01_541.py` (stray index DOWN with the DROP; the
+form's error; the backfill). 850 tests.
+
+## 5.40 — the first hit-check run on the box: two faults in the ruler, one finding in the sensor
+
+Shyam ran `scripts.signal_hit_check --days 14 --all` (113 prints). The
+ruler had two faults, fixed here; the finding it exposed is recorded in
+OPEN_ITEMS, not acted on (Evidence Law: a note, not a gate).
+
+**Faults in the ruler**
+- **The horizon was wall-clock.** A Friday 19:15 print "timed out" with
+  five bars because 48 hours of the weekend hold no bars; two of the five
+  DISAGREE rows were this. The horizon is now **192 closed 15m bars**;
+  a window with fewer bars is OPEN, never TIMEOUT. A fresh print with
+  no closed bar yet reads OPEN, not NO_DATA; NO_DATA is reserved for no
+  bars 48h after the print (OIL: the reporter carries no OIL feed).
+- **Same-bar SL and TP1 was reported as SL.** The lab's SL-first rule is
+  a convention for a bar that touched both, not an observation. Such a
+  row is now **CANNOT SEPARATE**, with the convention's answer and the
+  other witness's answer both in the note. The GOLD row of 8 Sep 15:15
+  (candles SL, executor TP) is the case to re-read this way.
+
+**A third witness.** The reporter's own trade row, joined by
+attribution-v1 (ticket or comment, never symbol/direction), now stands
+in a `broker` column: WIN / LOSS / FLAT by the broker's net on a closed
+row, OPEN while open. When the executor has not spoken, the broker's
+word is the second witness and the row says which one spoke. The
+thirteen v7 close rows carry no printed levels (entry only) and read
+NO_LEVELS; with the reporter on 52834417 their broker column is their
+witness.
+
+**Family × cut cells.** win% over decided rows (TP1+SL), net R, split by
+family (SS / SC / PB / v7), by council status (approved / rejected) and
+by side, every cell labelled by the Evidence Law.
+
+Tests: `tests/test_signal_hit_539.py` (+2). No ALTER.
+
+## 5.39 — did the printed levels really get hit? two witnesses, side by side
+
+Shyam asked: "check bot print signal really hit". The platform could not
+answer. `Signal.outcome` fills only when the brain posts it — the bot
+box's open P0, journal outcomes never filled — and the frozen candle
+resolver (`collector.resolve_detailed`) served lane observations only.
+Nothing replayed Pine's own printed entry / SL / TP1 over the broker
+feed the platform already stores.
+
+- **`scripts.signal_hit_check`** (read-only, no schema, no page): for
+  every signal heard in the soak window (or `--days N`), replays the
+  printed levels over the platform's CLOSED 15m candles from the print
+  time, 48h horizon (`--horizon-h`), with the lab's frozen rules (entry
+  must be TOUCHED, same-bar SL-first, R units, no costs). Beside it, the
+  EXECUTOR's word from the mirror (ticket, outcome, exit_reason). The
+  two are COMPARED, never merged: AGREE · DISAGREE · ONE WITNESS (the
+  executor has not spoken, or has no reporter — 52901228) · NOT
+  MEASURED (no candles; absence is never a fill) · OPEN (horizon still
+  running). A ticket beside NO-FILL is named for what it is: a market
+  fill away from the printed level, or a level the candles do not carry —
+  read the ticket. Counts by outcome, by verdict and by Pine family
+  (SC / PB / …), with the Evidence Law label (n<20 is luck).
+- Default is approved/executed prints; `--all` includes rejected ones,
+  because the sensor fired either way and its hit-rate is the sensor's
+  fact, not the council's.
+
+Research evidence only — it gates nothing and no path from it reaches an
+order. Tests: `tests/test_signal_hit_539.py`. No ALTER.
+
+## 5.38 — a re-posted outcome or reconstruction row is ONE row
+
+The bot side's note asked the platform to "dedupe the 9 duplicated
+UNKNOWN backfill rows by signal_id where `backfill` is true". The nine
+were a symptom; the cause was the ingest. `/webhooks/brain/decision`
+appended one row per post, and two senders re-post BY DESIGN: the
+executor-outcome cron (every 10 minutes, the same tickets, `kind:
+executor_outcome`) and the 1–6 Sep reconstruction (replayable,
+`backfill: true`). A store that counts a re-post as a new decision would
+have grown a twin every ten minutes for as long as the cron ran, and
+dimension 4 of the soak would have called them duplicate decisions.
+
+- **Idempotent ingest for rows that carry an identity.**
+  `decision_identity()` in `webhooks.py`: an executor_outcome row is
+  `(signal_id, "executor_outcome", ticket)`; a backfill row is
+  `(signal_id, status, ts)`. A row whose identity is already stored is
+  SKIPPED, and the response now says so — `{"ok": true, "stored": n,
+  "skipped": m}`; the webhook log carries the same two numbers (a push
+  is not delivered until the receiver says what it stored). Live gate
+  decisions carry NO identity and stay append-only: a gate that said
+  rejected twice said it twice, and that is a fact the board must see.
+- **Dimension 4 counts executor-outcome rows APART** from decisions.
+  An outcome row sits beside the decision that dispatched it; it is a
+  witness row, not a second decision. Two outcome rows for one ticket
+  are the new `duplicate_outcome` finding, named for what they are.
+- **`scripts.dedupe_decision_twins`** cleans what was stored before
+  this release: groups rows by identity, keeps the FIRST heard (lowest
+  id), writes every field of each removed row to `audit_log`
+  (`decision_twin_removed`, the v5.23 twin pattern) and only then
+  deletes. Dry-run by default; `--apply` writes. Rows without an
+  identity are never touched.
+- **The bias twins (XRPUSD→XRP, USOIL→OIL) are NOT in this script.**
+  Both spellings are canonicalised at ingest since v5.22 and the old
+  rows are RETIRED by Shyam's decision; merging or deleting stored
+  history is C11 in OPEN_ITEMS — his call, made once and logged.
+
+Tests: `tests/test_decision_twins_538.py` (a re-posted outcome is one
+row; a replayed backfill row is one row; a live decision posted twice is
+two rows; the script keeps the first and audits the rest). No ALTER.
+
 # Changelog
+
+## 5.37 — the platform note of 15 Sep: nine asks, four in code, five answered
+
+The bot side wrote `PLATFORM_NOTE_2026-09-15.md` listing what the
+platform now receives and what it is asked to do. Each ask, answered:
+
+1. **Symbol-less reconstruction rows — YES, post them.** "UNKNOWN" joins
+   the ingest's missing set: the row is stored with an EMPTY symbol and a
+   `symbol_missing` event, exactly like v4.20's "NONE" rule. A market
+   called UNKNOWN cannot appear on any page.
+2. **A second reporter on the v18 terminal — YES, wanted.** Under its own
+   platform user and API key (the identity journal is per user). Shyam's
+   action; recorded in OPEN_ITEMS.
+3. **Join v18 by (executor_account, ticket), v7 by comment** — built in
+   v5.34; nothing to join for v18 until (2) exists, and the board says
+   ONE WITNESS meanwhile (v5.36). The executor's outcome now rides on
+   that finding: outcome, pnl_net, exit_reason, and `closed_at` printed
+   as sent with "clock unverified" beside it.
+4. **Close INC-0004 with the written cause** — the RESOLVE form on
+   `/admin/engineering` takes a note that goes to the audit log; the
+   cause is "journal writer fault since 1 Sep 13:11Z, fixed 6 Sep". The
+   watcher itself now IGNORES reconstruction rows, so 26 replayed rows
+   can neither mask a real collapse on the day they land nor fatten the
+   baseline.
+5. **Store closed_at verbatim, trust no clock** — raw_payload is verbatim
+   by contract; the board labels it "as sent — clock unverified".
+6. **Tolerate the v7 `EXCHANGE:SYMBOL:PINE_ID` prefix** — `pine_key()`
+   takes the last colon-segment for JOIN and DEDUPE only: a prefixed
+   re-delivery merges into the same row, and the funnel groups both arms'
+   verdicts on one Pine signal as one opportunity. The verbatim id stays
+   in the payload and in the content fingerprint, untouched.
+7. **Run bias_coverage and hand over the symbol** — the paste is in the
+   reply; the output goes to the bot side.
+8. **"Weekly AI budget exhausted" is a cost fact, not a market signal** —
+   dimension 3 counts budget refusals apart from gate refusals and says
+   so; they never enter the gate-reason histogram.
+9. **No broker row is expected for 52901228, and P1 deploys are not
+   readiness** — both already the board's reading; real money stays
+   NO-GO on the bot side's four reasons.
+
+**And the ride v5.34 missed:** `trades.updated_at`, the column the whole
+v5.23 twin investigation wanted ("when was this row last touched"), set
+on every heartbeat write.
+
+### MIGRATION (one ALTER before the restart)
+```
+cd /srv/brotherbot && docker compose exec -T db psql -U brotherbot -d brotherbot -c "ALTER TABLE trades ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ;"
+```
+Correct output: `ALTER TABLE`. The guard reads DOWN until it runs.
+
+838 tests.
+
+## 5.36 — one witness is its own fact, and "neither filled" was an inference
+
+The bot side corrected the platform session on 11 Sep, and the
+correction was right. Day 2's two v18 approvals (SILVER 07:00, BTC
+12:15) read on the board as "approved, no broker row — CANNOT SEPARATE",
+and the session said "neither filled". Both were MARKET fills on
+52901228 — tickets 1925764907 (+5.98 via TP) and 1926475930 (−29.78 via
+SL) — closed the same day. "Neither filled" was inferred from an absent
+broker row on an account that has no reporter, which is the exact move
+this platform refuses everywhere else. Written here so it is not made
+twice.
+
+**What the board can say now.** Since 6 Sep the decision mirror carries
+the executor's `ticket` and `executor_account`; since 11 Sep also
+`executor_status` and `executor_reason`. Dimension 1 reads that word
+per approval, from the signal row's own payload and the newest decision
+row for the same id, and names three different facts instead of one:
+
+- **executor_attested** — the executor says it filled, ticket N on
+  account …1228, and no broker-side row exists because no reporter
+  runs on that terminal. The dimension's state is **ONE WITNESS**: not
+  CLEAN (no broker row), not CANNOT SEPARATE (the ticket separates a
+  miss from an unreached limit perfectly well). One witness is never
+  rounded up to two.
+- **executor_refused** — the council approved and the executor refused,
+  with its reason (or, when the text is empty, the mirror's note that it
+  names the agent). Explained; it leaves the unexplained list.
+- **approved_no_fill** — no executor word at all and no broker row:
+  still CANNOT SEPARATE, as before.
+
+**A second witness for 52901228** is a bot-side decision, recorded in
+OPEN_ITEMS: a reporter on that terminal under its own platform user
+and API key (or the identity journal reads two writers on one row), or
+the executor's `/outcomes` feed, which the platform would label as the
+executor's word.
+
+No migration. 832 tests.
+
+
+## 5.35 — a reconstructed decision is heard now and was decided then
+
+The bot side's closure (relayed 2026-09-06) names five days of
+decisions, 2026-09-01 13:11Z to about 2026-09-06 01:30Z, missing from
+the journal and from the platform, and promises their reconstruction.
+A reconstruction arrives as mirror posts with `backfill: true` and the
+original `ts` — and would have landed on the soak board as five days
+of fresh approvals on the day it arrived, because the board counts
+what it HEARD in the window.
+
+**Now counted apart.** A backfilled approval is excluded from the
+window's approval count and reported on its own line: "N backfilled
+decision(s) heard in the window but decided earlier (reconstruction)
+— counted apart, never as fresh approvals". It never becomes an
+"approved with no broker row" finding. The decision row's `created_at`
+already takes the original `ts` on backfill (v4.18); this closes the
+same gap on the soak board.
+
+The closure's verdicts and its four real-money NO-GO reasons are
+recorded in OPEN_ITEMS as the state the soak is measured against.
+None of the four is the platform's to remove.
+
+**One more calendar-dependent test, the box window's.** `_tuesday()`
+picked TODAY on a Tuesday morning, so the seeded 13:00–19:15 session sat
+in the future, `closed_only` refused its bars, and the invariant checker
+rightly failed the page. A Tuesday now counts only once its 20:00 UTC has
+passed. Passed Saturday evening, failed Tuesday morning; the code was
+never wrong.
+
+No migration. 831 tests.
+
+
+## 5.34 — attribution-v1: a broker row is joined to its decision by the mapping, never by a guess
+
+BOT-ATTRIB-1, platform half. The bot side measured first and shipped
+the MAPPING, append-only, on both arms (v7 66bc480: every open slot in
+`v7_heartbeat` carries `signal_id` and `comment`, the `BS_<md5-8>`
+string on the MT5 position; brain b86c0ba: the decision mirror carries
+`ticket` and `executor_account` from the executor's reply, None until
+dispatched). The v18 executor has never posted to
+`/api/v1/heartbeat/trade` and was never going to, so "the executor's
+report is not reaching it" in v5.33 was the wrong sentence; this is the
+right join.
+
+**Three pieces, nothing renamed.**
+- **Reporter 1.8.0** sends the position `comment`, verbatim, on open
+  positions and on closed deals (from the entry deal). The agent knows
+  nothing about signals; it forwards a string it already sees.
+  `TradeReport.comment` is an optional append-only field; `trades.comment`
+  stores it, SET never cleared.
+- **`signal_attributions`**, append-only, UNIQUE on `(source, key)`:
+  `v7_comment` keyed by the comment, `v18_ticket` keyed by
+  `"<executor_account>:<ticket>"`. A known key arriving with a
+  DIFFERENT signal_id is a conflict event on the signal's timeline,
+  never an overwrite.
+- **The join closes whichever side arrives second.** `resolve_trade`
+  runs at every trade heartbeat (v18 by account:ticket, then v7 by
+  comment); `resolve_pending` runs at every heartbeat slot and every
+  mirrored decision that names a ticket. Every attribution writes an
+  `attributed` event naming its source. A row whose key matches nothing
+  stays unattributed, and the soak says so — an `ast` test pins that
+  the module never reads `symbol` or `direction`.
+
+The soak's NOT MEASURED note now names the three deploys the join
+needs (reporter 1.8.0 on the Windows box, v7 66bc480, brain b86c0ba)
+and says whether comments have started arriving.
+
+**Expected drift, not an alarm:** `git_production_match` reads AMBER
+against the shipped reporter digest until the Windows box runs 1.8.0
+(the v4.29 rule).
+
+### MIGRATION (one ALTER, then a new table via create_all)
+
+The guard will read DOWN until the column exists, so the ALTER runs
+BEFORE the restart:
+```
+cd /srv/brotherbot && docker compose exec -T db psql -U brotherbot -d brotherbot -c "ALTER TABLE trades ADD COLUMN IF NOT EXISTS comment VARCHAR(64) DEFAULT '';"
+```
+Correct output: `ALTER TABLE`. `signal_attributions` is created by
+`create_all` at the restart; the log then reads `SCHEMA MATCH`.
+
+830 tests.
+
+Reporter on the Windows box: redeploy `agents/mt5_reporter/mt5_reporter.py`
+(1.8.0) per its README; the identity journal will record the change
+as CHANGED once, then STABLE.
+
+## 5.33 — the first live record: one absence is not seven findings
+
+Shyam ran `scripts.soak_report --record` on v5.32 within minutes of
+the deploy, and the first record taught the board three things.
+
+**1. Attribution is absent, structurally.** Dimension 1 listed 12
+approvals with 0 broker rows and 7 ORPHAN tickets, and dimension 5
+compared 0 stops. Every broker row in the window lacked a `signal_id`
+— the MT5 reporter posts positions without one, and the executor's
+own report is not reaching `/api/v1/heartbeat/trade` with it — so the
+join those dimensions stand on does not exist yet. Seven findings
+wearing seven tickets were ONE fact. Dimensions 1, 2 and 5 now read
+**NOT MEASURED** with that fact stated once and the bot-side owe named
+(the trade heartbeat must carry `signal_id`; the executor knows it and
+the reporter can read the position comment). Recorded in OPEN_ITEMS
+as an owe, not as a platform finding: the platform cannot attribute a
+broker row by guessing symbol and direction.
+
+**2. A stop-through is a finding only while the row is still open.**
+Eight STOP_THROUGH lines were journal history about tickets the broker
+closed weeks ago. The dimension now joins the management journal to
+`trades.status = 'open'`, one finding per ticket, and says how many
+were historical.
+
+**3. `commit U`.** The script truncated its own fallback text to eight
+characters. It now prints `commit UNKNOWN (no BB_GIT_COMMIT)`.
+
+**What the record also showed, correctly:** SCHEMA DEGRADED — three
+column-level indexes (`otp_codes.destination`,
+`session_candidates.artifact_id` UNIQUE, `strategies.hash`) declared
+after their tables were created and never added by `create_all`. The
+guard printed the three CREATEs; the paste is below. And INC-0004
+(signal volume collapse, HIGH, OPEN) plus INC-0002 (bias coverage,
+INVESTIGATING) are real and on the board — no approved decision has
+been mirrored since 1 Sep 15:00 UTC, which is a bot-side question.
+
+### MIGRATION (three indexes, Postgres)
+
+Check the unique one for duplicates first:
+```
+cd /srv/brotherbot && docker compose exec -T db psql -U brotherbot -d brotherbot -c "SELECT artifact_id, count(*) FROM session_candidates WHERE artifact_id IS NOT NULL GROUP BY artifact_id HAVING count(*) > 1;"
+```
+Correct output: `(0 rows)`. Then:
+```
+cd /srv/brotherbot && docker compose exec -T db psql -U brotherbot -d brotherbot -c "CREATE INDEX IF NOT EXISTS ix_otp_codes_destination ON otp_codes (destination);" -c "CREATE UNIQUE INDEX IF NOT EXISTS ix_session_candidates_artifact_id ON session_candidates (artifact_id);" -c "CREATE INDEX IF NOT EXISTS ix_strategies_hash ON strategies (hash);"
+```
+Correct output: `CREATE INDEX` three times. After the restart the log
+reads `SCHEMA MATCH`.
+
+824 tests.
+
+
+## 5.32 — two windows, one tree: the merge, and why there are two entries called 5.25
+
+Two Claude windows worked from v5.24 at the same time without knowing
+it. The box window (branch `claude/gold-ny-breakout-correctness-ek8562`,
+deployed on the Linux box as **v5.25 → v5.25.4**) did the GOLD-desk
+correctness pass: ny-v2, the Market Fact Pack, the invariant checker,
+Brother Developer Phase 1. The platform window (branch
+`claude/platform-ui-handoff-work-4qgem9`, **v5.25 → v5.31**) closed
+every Section-5 debt and built the soak board. Both numbered their
+first release 5.25. Neither number is renamed here: the code comments,
+test names and commit messages of both windows carry their own tags,
+and a renumbered history would be a history that lies about what was
+typed when. Below this entry the platform window's 5.25–5.31 come
+first, then the box window's 5.25 (with its .1–.4 rounds), then 5.24.
+
+**Conflicts resolved, each named:**
+- `app/routers/intel.py` — both desk helpers kept (`_desk_spread_hist`
+  and `_desk_facts`).
+- `app/templates/dash/desk.html` — the trend line stays the shared
+  macro (v5.25 legend audit); the box window's per-row bar timestamp
+  and price moved INTO `trend_tf` in `_desk_macros.html`, so the
+  legend renders it too.
+- `tests/test_screen_honesty_516.py` — the box window's fix (pin the
+  market clock open) replaces the platform window's (a 24/7 symbol);
+  same finding, found the same Saturday, either fix is right.
+- `app/version.py` — 5.32.
+- docs — both START HERE blocks kept; the box window's two watch-items
+  stand under their own heading in OPEN_ITEMS.
+
+No migration beyond those the entries below already carry (four new
+tables via `create_all`, one backfill script).
+
+Three more tests in the box window's GOLD file used 24/5 symbols and
+failed on the same Saturday for the same reason (the frozen market
+clock); they now use 24/7 symbols, with the note in the file.
+
+822 tests.
+
+
+## 5.31 — the soak evidence is a table, not a terminal
+
+Shyam's architecture change, made before the deploy: do not make the
+page responsible for running the command. `/soak` stays the LIVE board;
+`scripts.soak_report --record` creates ONE immutable record; a new
+admin page reads them. v5.30 had appended the board as JSON into
+`audit_log`, which is append-only but is a general log with no
+identity and no reader — terminal output with a longer memory.
+
+**`soak_snapshots`, append-only.** One row per `--record`: when, who
+ran it, the soak state and day, the window, the seven questions with
+every finding verbatim, the summary — and the IDENTITY of the system
+that produced it: platform version, commit (from `BB_GIT_COMMIT` or a
+`DEPLOYED_COMMIT` sidecar, "" and said so when absent — never
+guessed), the schema-guard verdict measured at that moment, every
+reporter's current journaled identity, and the council's status
+state. A record whose producer is unknown is a weaker record, so the
+producer is on it.
+
+**`/admin/soak-history`** lists the records newest first, each with
+its DELTA against the record before: dimensions whose state changed,
+findings that appeared, findings that are gone. It warns when the soak
+has more days than records. It has no button that writes — a test
+asserts no route on the platform can update or delete a snapshot, and
+that a recorded row is byte-identical after the next record.
+
+`/soak` links to the history for admins; the script prints the record
+id, version, commit and schema verdict when it records.
+
+### MIGRATION (new table only — no ALTER)
+
+`soak_snapshots` is created by `create_all` at startup. Verify with
+the first record:
+
+```
+cd /srv/brotherbot && docker compose exec app python -m scripts.soak_report --record
+```
+Correct output: the board as text, then `snapshot #1 recorded to
+soak_snapshots — platform v5.31 … · schema MATCH`, and `/admin/soak-history`
+shows record #1 marked "first record".
+
+772 tests.
+
+
+## 5.30 — the 7-day shadow soak has an evidence board, and it computes no verdict
+
+Shyam's order after the platform work: stop development, run a 7-day
+shadow/demo soak, collect evidence on seven questions, and then have a
+HUMAN read it — "the 7 days are evidence, not an automatic approval".
+This release is the board that collects, measured from rows the
+platform already stores. It has no button that could approve anything
+and the word for a real-money decision does not appear on it (a test
+checks).
+
+**Seven dimensions, one word each** (`services/soak.py`, `/soak`,
+`scripts/soak_report.py`):
+
+1. **brain ↔ executor agreement** — approved decisions with a broker
+   row, without one, execution failures the executor reported, broker
+   rows with no signal (ORPHAN, named). An approved decision with no
+   fill is **CANNOT SEPARATE**: a miss and an unreached limit look
+   identical in stored rows; only the executor's own log separates
+   them, and the board says so instead of guessing.
+2. **account identity / envelope** — symbol and direction of every
+   attributed broker row against its decision (entry price is NOT
+   compared: a fill differs from a decision by construction); routing
+   measured, never assumed — one signal system on two accounts, or two
+   systems on one account, is a finding; the v5.28 identity journal's
+   FLAPPING; the payload-contract watcher.
+3. **rejects and incidents** — refusals counted by system and reason
+   (the gates working, never a finding), incidents detected in the
+   window, execution failures, watchers that never ran.
+4. **duplicate / idempotency** — trade twins, the same signal executed
+   twice on one account, duplicate decision rows, FALLBACK_ID red;
+   re-deliveries merged by `pine_signal_id` are counted as the guard
+   working.
+5. **stop / modify** — every broker stop against its decision stop:
+   WIDENED (Iron Rule 3) is named separately from moved-tighter; the
+   platform names the difference without guessing the hand;
+   STOP_THROUGH from the management journal; the shadow message count
+   with "0 executed by construction".
+6. **freshness / data integrity** — the five relevant watchers' current
+   status and their incidents in the window; the reporter's two-witness
+   clock refusals are NOT MEASURED here and the board says so.
+7. **unexplained** — everything from 1–6 nobody has explained, in one
+   list. An item leaves it only when a human writes down why.
+
+**The window is a clock, not a guess.** Starting the soak is an admin
+action that writes `soak_started_at` and an `audit_log` row with the
+actor; restarting is allowed and logged with the previous start kept.
+Before the start the board shows the trailing 7 days and says
+"preview". Day N of 7 is arithmetic on the start; COMPLETE says "the
+review is human".
+
+**Evidence outlives the page.** `python -m scripts.soak_report --record`
+prints the board as text and appends the whole thing to `audit_log`
+(action `soak_snapshot`). One paste a day for seven days is the
+evidence file.
+
+Vocabulary: CLEAN · FINDING · CANNOT SEPARATE · UNKNOWN · NOT MEASURED —
+one word, one fact. An `ast` test pins that the module imports no
+planner, bridge, mgmt, notify or HTTP path.
+
+No migration (`soak_started_at` is a `system_settings` row). 771 tests.
+
+
+## 5.29 — regular and after-hours spreads, side by side
+
+A5 from the bot side's UI work order, closed. v5.09 labelled the one
+stored spread with the tier it was sampled in and stated the limit:
+only the newest sample is kept, so a regular-session figure and an
+overnight figure could never be shown together — "a schema change, not
+a rendering change". This is the schema.
+
+**`spread_samples`, append-only.** One row per sample, UNIQUE on
+`(symbol, spread_at)` so a re-posted sample is one row, written from
+the existing bias ingest beside the newest-sample columns (which keep
+their exact meaning). The tier (single stocks: REGULAR / PRE_MARKET /
+AFTER_MARKET / OVERNIGHT / WEEKEND, in New York time) and the session
+(everything else: ASIA / LONDON / NEW YORK / WEEKEND) are stamped AT
+THE SAMPLE MOMENT from `spread_at`, never from the post time.
+
+**`spread_history` reads a 7-day window per bucket** — count, median,
+min, max, newest — and never averages across buckets, because 0.02 at
+15:00 New York and 0.02 at 03:00 are not the same fact. With no
+samples the state is NO_HISTORY and UNKNOWN stays the honest fallback,
+never "tight". The desk prints the line under its header; the legend
+registers MEASURED and NO_HISTORY and renders both.
+
+**A finding on the way.** `spread_tier_note` — the A5 label v5.09
+shipped — had NO CALLER. The function existed; no page ever rendered
+it. The newest-sample read model now carries `tier` and `tier_note`
+(append-only keys), and the spread chip says "sampled in REGULAR".
+Written down because "shipped" meant "a function exists" once, and the
+legend audit's rule is that a state nobody renders is a state nobody
+checks.
+
+### MIGRATION (new table only — no ALTER)
+
+`spread_samples` is created by `create_all` at startup; the schema
+guard reads MATCH once it exists (its unique index is created with the
+table). Samples accumulate from the next sampler post; the history
+line reads NO_HISTORY until then, which is correct.
+
+762 tests.
+
+
+## 5.28 — two writers, one row: identity flapping is measured, not inferred
+
+B9 from the bot side's UI work order (2026-09-02): "if a VPS row's
+ea_version alternates between two values, name it as a fault of its
+own — two writers, one row." Refused then, with reason: `vps_status` is
+ONE mutable row per user, overwritten every beat, and a row that only
+holds its last writer cannot show alternation. Anything concluded from
+it would have been an inference, and that week had been spent removing
+inferences. This release is the measurement the refusal asked for.
+
+**`vps_identity_journal`, append-only.** One row per CHANGE of the
+identity a heartbeat carries — `service_version`, `ea_version`,
+`git_commit`, `file_sha256`, `mt5_version` — never one per beat: a year
+of steady beats is one row. Rows are never updated or deleted. Written
+from `/api/v1/heartbeat/vps` beside the mutable row it explains.
+
+**Four facts, named, never averaged.** `identity_journal.flapping`
+reads a 24h window: UNKNOWN (no journal rows — the journal starts at
+the first beat after this deploy, and before that nothing is known),
+STABLE (one identity held the window), CHANGED (it changed and did not
+come back — a deploy, GREEN with the change named), FLAPPING (an
+identity RETURNED after being replaced — two writers, one row).
+
+**The eighth watcher.** `identity_flapping` opens a RED incident titled
+"two writers, one row" with the sequence and its times as evidence,
+stating that it was measured from the journal and not inferred from
+`vps_status`. No rows anywhere is UNKNOWN, never GREEN. The
+engineering page carries the journal above the health board: per user,
+state, current identity, changes in the window, the sequence.
+
+This is the heartbeat-side view of the v5.23 twins' cause (five
+reporters on one row). It would have named that on day one.
+
+### MIGRATION (new table only — no ALTER)
+
+`vps_identity_journal` is created by `create_all` at startup; the
+schema guard reads MATCH once it exists. Verify after the first beat:
+
+```
+cd /srv/brotherbot && docker compose exec -T db psql -U brotherbot -d brotherbot -c "SELECT user_id, service_version, left(file_sha256, 8) AS digest, seen_at FROM vps_identity_journal ORDER BY id DESC LIMIT 5;"
+```
+Correct output: one row per reporting user within a minute of the
+deploy, and NO new rows while the identity holds.
+
+756 tests.
+
+
+## 5.27 — the Model Lab holdout is spent once per experiment, and a new day is not a new experiment
+
+PLAT-HOLDOUT-1, the one real Quant Lab Law debt (bot-session audit #7,
+2026-08-31). "The newest slice is the FINAL HOLDOUT, spent exactly once
+per experiment and never re-armed" — and the Model Lab evaluated its
+test slice on EVERY training run. A retrain was a free second look, and
+a third, forever.
+
+**The delicate part was deciding what a NEW experiment is.** The
+answer: a different HYPOTHESIS — `(symbol, tf, horizon, engine version,
+feature set)`, hashed into `experiment_key`. The dataset's date range
+is deliberately NOT part of it: if it were, every day's new bars would
+re-arm the holdout, which is the loophole this release exists to close.
+
+**What changed.**
+- Training reports TRAIN and VALIDATION only. `metrics["test"]` is a
+  `SEALED` block carrying the slice's row count and nothing that could
+  be read as a score. A retrain of the same hypothesis is judged on
+  validation, and only on validation.
+- `spend_holdout` is the one shot: it evaluates the CURRENT dataset's
+  test slice with the model's stored weights (bars newer than training
+  are still unseen by it; the result says whether the dataset grew) and
+  writes a `holdout_spends` row. **UNIQUE on `experiment_key`** — a
+  second spend is refused by the database, not by convention, and the
+  polite refusal names the model and time that spent it. A concurrent
+  spend that slips past the read collides on the index and is refused
+  the same way.
+- The model page renders every state: `SEALED` with the button (one
+  confirm, audit-logged with the actor), `SPENT` with the metrics,
+  `SPENT BY MODEL #N` for any other model of the same experiment
+  ("judge this retrain on VALIDATION"), and `LEGACY` for rows trained
+  before this release. The registry's "Test acc" column is now
+  VALIDATION plus a HOLDOUT column. Calibration reads TEST only once
+  the holdout is spent; until then it reads VALIDATION and says so.
+
+**Looks that already happened are recorded, not erased.** Pre-v5.27
+models carry test metrics measured at training; a label cannot
+un-happen that look. `scripts/backfill_holdout_spends` inserts ONE
+spend row per experiment for the first legacy model that carried them,
+leaves every model row untouched, and is idempotent. Dry-run by
+default.
+
+**One old test changed, and says why.** `test_training_is_deterministic`
+asserted that training produced test-slice metrics — the assertion
+encoded the breach. It now asserts the slice is sealed.
+
+The research boundary is unchanged and pinned by an `ast` test: the
+module imports no planner, bridge, desk, mgmt or executor path.
+
+### MIGRATION (new table only — no ALTER)
+
+`holdout_spends` is created by `create_all` at startup; the v5.26
+schema guard reads MATCH once it exists. Then record the legacy looks:
+
+```
+cd /srv/brotherbot && docker compose exec app python -m scripts.backfill_holdout_spends
+```
+Read the DRY RUN, then:
+```
+cd /srv/brotherbot && docker compose exec app python -m scripts.backfill_holdout_spends --apply
+```
+Correct output: `APPLIED: N experiment(s) recorded as spent` (N may be
+0 if no model was ever trained on the box), then `/modellab` shows
+LEGACY rows with their experiment marked spent.
+
+750 tests.
+
+
+## 5.26 — code ahead of its migration is DOWN, not degraded
+
+The startup schema guard from the handoff's Section 5.
+
+**What was wrong.** `create_all` creates missing TABLES and nothing
+else — it never adds a column to an existing table and never creates
+an index on one (v5.23's migration note said so). So a deploy that
+ships a model change without its ALTER starts cleanly, serves 200s,
+and fails on the first query that touches the new column: a 500 on one
+page, a blank panel on another, a brief writer whose "last failed"
+message only shows on /desk. A platform running a schema it does not
+have is the health-endpoint lie (Iron Rule 5) told by the platform
+about itself.
+
+**What it does now.** `services/schema_guard.py` compares every column
+and every named index in the models against the live database, once,
+at startup, after `create_all`:
+
+- a missing column or table is **DOWN**: `/readyz` answers 503 with the
+  `table.column` list and the exact `ALTER TABLE … ADD COLUMN …` to
+  run, and every other path but `/healthz` and `/static` answers the
+  same page — the reason, never the absence. `/healthz` stays 200: the
+  process IS up; the schema is what is not.
+- a missing index is **DEGRADED**, not DOWN: every row is there and
+  every query answers, only a guarantee (v5.23's uniqueness) is absent
+  — named, with the `CREATE … INDEX IF NOT EXISTS` to run.
+- the verdict sits on `/admin/engineering` above the health board,
+  with the DDL, and reads UNCHECKED (never MATCH) if the guard could
+  not run.
+
+`BB_SCHEMA_GUARD=warn` logs instead of blocking. It is an explicit
+choice written in the environment, never the default.
+
+Tests reproduce the v5.00 shape (`signals.fired_at` in code before its
+ALTER) by dropping the column on a fresh database, and v5.23's partial
+index by dropping it; the 503 is asserted on the desk, the login page,
+the admin, the API and a webhook, with liveness still 200.
+
+No migration. 742 tests.
+
+
+## 5.25 — the legend is now a specimen sheet, and every state renders once
+
+The top platform debt, three days running. The desk's "How to read
+this desk" block documented a vocabulary — AT ZONE · NEAR · APPROACHING
+· FAR — that from v4.36 to v5.17 the code could almost never produce,
+because an inverted side test swallowed everything past 0.25 ATR under
+a state called PASSED. Nobody noticed for thirteen versions because the
+legend was prose and nothing tested prose. Then v5.16 (EMA), v5.17
+(PASSED) and v5.19 (POSITION OPEN) were the same fault three more times
+in four days: a screen and its legend disagreeing.
+
+**What was wrong, structurally.** Every chip that carried a vocabulary
+was inline markup in `desk.html`, so there was no way to render a state
+without first manufacturing the market conditions that produce it — and
+a state nobody could render was a state nobody checked.
+
+**(1) The chips moved into `dash/_desk_macros.html`, once.** Distance,
+limit side, the WHY block, the lane WAIT block, the feed-diagnosis box,
+the trend line, the outlook chip, the spread chip, the scorecard leg,
+the NY state chip, the position origin, the management action, the news
+dimension, the fail-soft band, the historical-brief band and the
+DECISION BLOCKED band. `desk.html` calls them where its inline markup
+was; the rendered output is the same and the existing desk tests say so.
+
+**(2) `services/legend.py` is the registry.** Twenty-three vocabularies,
+123 states, each with the question it answers, the read model that
+produces it and a SPECIMEN — and wherever the read model is a pure
+function (`distance_note`, `validity`, `outlook._render`, `_grade_leg`,
+`position_state`, `fail_soft_of`, `bar_age`, `market_status`,
+`freshness.from_age`, `_brief_age`) the specimen is produced BY CALLING
+IT, so the registry cannot document a state the code cannot reach. That
+is the v4.36 test written as a property instead of a value: if AT ZONE
+were unreachable, its specimen would carry another state and the test
+would fail.
+
+**(3) `/desk/legend` renders every specimen** through the same macros
+the live desk uses, with the audit strip at the top: how many states,
+how many literals the desk templates compare against, whether every one
+of those is registered or explicitly listed as a non-state WITH its
+reason (`NOT_STATES`), and whether any retired literal survives anywhere
+under `app/` — templates and JavaScript included, the v5.20 lesson. The
+chart's own distance literals are checked as a subset of the registry,
+because that is exactly where PASSED hid for three versions.
+
+**(4) The tests render, they do not grep.** `test_legend_audit_525.py`:
+every pure specimen carries the state it documents; the DB-backed
+vocabularies (feed diagnosis, trend label_state, spread) are driven to
+EVERY state through fixtures with an explicit `now`; every registered
+state is on the rendered page; the lane-reason and management
+vocabularies equal the literals in their modules; the non-state
+allow-list cannot rot (an entry the templates no longer carry fails).
+
+**Two tests assumed a weekday.** `test_the_feed_diagnosis_box_actually_renders`
+and `test_the_blind_window_between_the_law_and_the_board` both used
+24/5 symbols; on a Saturday the market clock is honestly frozen, the
+first diagnosis is MARKET_CLOSED and the 1.5-day bias is still inside
+its window. Both failed on the calendar, not on the code, and both now
+use 24/7 symbols. The docstrings say so.
+
+Display only. No threshold moved, no engine reads the registry, and the
+legend page cannot place, modify or close anything.
+
+No migration. 735 tests.
+
+
+## 5.25 — the state that survived because it had been true
+
+Shyam, on the v5.24 GOLD desk at ~20:12 UTC: `RETEST · UP · price back
+within 0.5 ATR of the broken edge 4495.33`, beside a latest closed 15m
+close of 4474.53 and an ATR(15m) of 6.8014. |4495.33 − 4474.53| / 6.8014
+= **3.06 ATR**. The displayed state could not be true of the displayed
+inputs. His order: *do not patch the sentence; fix the pipeline that
+produced it, and make every surface consume the same deterministic
+facts.* This release is that pass, item by item.
+
+### 🔴 P0 — the reproduced case, the root cause, the fix
+
+**Reproduced** in `tests/test_gold_ny_breakout_525.py::test_I…`: a
+session with the screen's exact range (4425.09–4495.33), two closes
+above (confirmed), a close 0.2 ATR back inside (RETEST), then the 19:15
+bar closing at 4474.53. Through ny-v1 that last bar changed nothing.
+
+**Root cause** (`mgmt._ny_state`, ny-v1): the walk SET `state = "RETEST"`
+when a close landed inside the range within 0.5 ATR of the edge, and no
+later branch ever cleared it. A close back inside the range by 3 ATR
+after a confirmed break matched no transition at all, so `state` kept
+the previous bar's word and the explanation was rebuilt from it. RETEST
+persisted because it had been true. Two smaller faults rode along: the
+legend promised CONTINUATION on one close beyond the edge after a
+retest while the code needed two; and HIGH_NEWS_RISK threw the whole
+walk away for the news word.
+
+**Code path changed:** the state machine now lives in
+`services/session_state.py` (**ny-v2**) and is a PURE function. Every
+closed session bar yields one OBSERVATION from an immutable fact pack —
+range, broken edge, direction, that bar's close, that bar's ATR(14) and
+its vintage, the distance in ATR — and the phase is a function of those
+facts plus an explicit session memory (which edge broke, confirmed?,
+retested?). The explanation is generated from the same observation the
+phase was decided from, so it cannot name a number the decision did
+not use. Published phases: `PRE_SESSION · NO_BREAKOUT · BREAKOUT_UP/DOWN
+(confirmed on the 2nd close, unchanged) · RETEST_UP/DOWN · CONTINUATION_UP/
+DOWN · BACK_IN_RANGE (new: a confirmed break whose retest FAILED — a
+close back inside by more than 0.5 ATR) · BREAKOUT_FAILED · EXPIRED
+(new: the session window is over; NO_TRADE had meant both "market
+closed" and "session over")`. The full transition table is in the
+module docstring and rides on the page as data. `mgmt.ny_state` keeps
+every envelope key (append-only) and adds `phase`, `facts`, `timeline`
+(one observation per closed bar — "recorded per closed 15m bar" is now
+true rather than asserted), `session_window`, `pre_range`,
+`news_overlay`. The retest decision is taken on the SAME 2-dp distance
+the page renders, so rendered == computed by construction. RETEST at
+0.50 is a retest; at 0.51 it is not.
+
+**Regression tests** A–I from the order, plus the invariant
+`RETEST → distance_atr ≤ 0.5` raising `InvariantError` under pytest.
+The 19:15 transition is asserted on the real engine from stored
+candles: RETEST at 19:17, BACK_IN_RANGE 3.06 ATR at 19:32.
+
+### 🔴 One Market Fact Pack (item 2) and the invariant checker (item 20)
+
+`services/market_facts.fact_pack` ASSEMBLES — never recomputes — the
+facts every surface shares: latest closed 15m bar, live price (labelled
+display-only), canonical session window, pre-NY range, breakout
+observation + timeline, ATR per timeframe WITH VINTAGE, structure per
+timeframe in one vocabulary, EMA200 facts + reconciliation, the bias
+fact, the event window + lens, evidence verdicts with their populations
+named, position state, signal lifecycle with R:R provenance, the
+production plan, the bot state, the level ladder, the zone. It
+fingerprints the shared truth and hands the pack to
+`services/invariants.enforce`, which RAISES under pytest /
+`BB_STRICT_INVARIANTS=1` and in production prints a red
+`⛔ INVARIANTS FAILED` strip naming each broken rule on the page. The
+Trade Desk, the chart and the Live Brain render the pack
+(`_fact_pack.html`); the Radar reads its bias fact and zone. A test
+renders one seeded symbol through all four and asserts one fingerprint.
+
+### 🟠 The rest of the order
+
+- **Session window defined once (7):** `services/session_window.py` —
+  UTC, [13:00, 21:00), a bar belongs to the window containing its OPEN;
+  the 13:00 bar is NY's first, the 12:45 bar is the last pre-NY bar; the
+  pre-NY range is the eight slots 11:00…12:45 and is NOT MEASURABLE when
+  a slot is missing (never gap-filled from Asia). `mgmt` reads its hours
+  from there; both templates print the definition from the service.
+  Boundary tests at 12:45 / 13:00 / 13:15.
+- **Evidence verdict from the number (3):** `services/verdict.py` is
+  the only producer of ✓/✗/?: `> 0 POSITIVE · ≤ 0 NEGATIVE · n < 20
+  UNKNOWN`, tested at +0.001 / 0 / −0.001. The Adaptive card, the desk's
+  "Measured history" row and the evidence pointer all derive icon,
+  colour and word from it (a 0.000R cell used to read POSITIVE; a
+  negative expectancy could wear the sample-exists tick). Both displayed
+  populations now say `population · dimensions · period · n ·
+  expectancy`.
+- **ATR vintage on every ATR-derived number (4):** lanes carry
+  `atr_tf / atr_vintage_ts / atr_vintage`; the level ladder rows carry
+  `atr_value` and `atr_vintage`; the decision snapshot carries
+  `last_bar_ts`; the NY facts carry the bar the ATR was measured
+  through, per bar (the walk uses the ATR that EXISTED at each bar).
+- **One structure vocabulary (5):** `services/structure.py` — UNKNOWN /
+  HH/HL / LH/LL / MIXED, the swing rule published, `scanner.structure_state`
+  delegates to it. `STRUCTURE_MIXED` now means MEASURED mixed only;
+  `STRUCTURE_UNKNOWN` (new reason code) means nothing measured. Two
+  templates rendered `None` as MIXED (`or 'MIXED'`) — fixed.
+- **Structure ↔ EMA200 reconciliation (6):** `services/structure_ema.py`
+  — one line per timeframe: ALIGNED / CONFLICTING / EMA MIXED / NO
+  DIRECTIONAL STRUCTURE / STRUCTURE INSUFFICIENT / EMA INSUFFICIENT / EMA
+  WITHHELD, with both bar timestamps, never forcing a verdict when either
+  side is UNKNOWN. `ema200_context` now carries `bar_ts`.
+- **One freshness source (8):** `market_facts.bias_fact` — the same gate
+  (`bias_freshness`, BIAS_MAX_AGE_H on the market clock) and the same
+  timestamp column for display and age; `gate_input` VALID / INVALID /
+  UNKNOWN. Radar labels say **which** age: `bias age: 2d`, `decision
+  age: 2d`, `bias STALE · bias age 3d`.
+- **Position vs plan (9), plan → outcome (10):** `position_state`
+  (v5.19) stays the only position source; `services/plan_history.py`
+  joins the expired plan → its Trade rows (signal_id) → the management
+  journal (ticket) → the final outcome, rendered under the OLD PLAN
+  levels as `PLAN: EXPIRED → POSITION: CLOSED → OUTCOME: STOP_THROUGH /
+  EXIT` with timestamps. Nothing is rewritten.
+- **Journal numeric hygiene (11):** STOP_THROUGH messages store
+  `levels.stop_through` = fill, initial stop, current broker stop,
+  current price + bar, risk distance, distance beyond, percentage,
+  formula, ticket — from exact stored values; the why line prints the
+  inputs; the chart journal shows them.
+- **R:R provenance (12):** `verdict.rr_provenance` recomputes from the
+  named entry/SL/TP and says whether the reported ratio agrees; the
+  chart prints it for the mirrored plan.
+- **No directional zone from MIXED (13, option A):** `market_facts.zone_view`
+  — a directional zone needs agreeing 15m structure; MIXED → `WAIT · NO
+  DIRECTIONAL ZONE`, UNKNOWN → `WAIT · STRUCTURE UNKNOWN`, stale bias →
+  STALE. The recorded `zone` (bias-only; conflict flag, scanner filter)
+  is untouched — the display is what changed, with the reason printed.
+- **One event window (14):** `services/event_window.py` — ±30m EVENT,
+  ±120m PRE/POST, 24h census; UNKNOWN on a dead calendar (never NONE,
+  never LOW). The NY HIGH_NEWS_RISK overlay and the Adaptive news
+  regime read it; the Market Map's playbook windows stay and are
+  labelled as intentionally different.
+- **Historical stays historical (15/16/17):** enforced as invariants —
+  expired plan never the production setup, NO_SETUP never carries
+  levels, position NONE never opens a directional card, the live price
+  is a labelled display fact that no state reads.
+- **Timeline (18):** the session timeline is the per-bar observation
+  list; the lane timeline is labelled as the collector's recorded
+  verdicts.
+
+### What did NOT change
+
+No threshold moved: 0.5 ATR retest, 2-close confirmation, BIAS_MAX_AGE_H,
+STALE_BARS, MIN_RR, SL_ATR, the structure gate, the news gate input
+(`symbol_news`). The frozen engines (auto-v1, scalp/session/swing-v1)
+were not edited; they gained append-only provenance keys. Nothing
+places, modifies or closes an order.
+
+### Verified on the GOLD snapshot
+
+The v5.24 numbers through ny-v2: `BACK_IN_RANGE · close 4474.53 is back
+inside the range, 3.06 ATR from the edge 4495.33 that broke UP (> 0.5
+ATR) — that breakout has failed its retest`, invariants OK. The same
+seeded snapshot through Desk / Chart / Live Brain / Radar: one
+fingerprint.
+
+No migration. Deploy line unchanged. 757 tests.
+
+**5.25.4 (bot-side JOB3_ISOLATION report, §1–§3):** the v7 heartbeat's
+equity, peak balance, day and week PnL come from an EquityGuard that is
+fed a FABRICATED balance while the bridge is down (1000.0 on a 503, the
+configured ACCOUNT_BALANCE when unreachable). With `bridge_ok` false the
+desk now renders them UNKNOWN and says why; the bridge's own `msg` rides
+beside the red light so "mt5 disconnected" and a future "wrong account"
+read differently; the account is labelled MEASURED only when the
+heartbeat carries `account_login`, else CONFIGURED LABEL — not measured.
+Platform isolation itself had nothing to fix (uq_trade_ticket is keyed
+by user, account, ticket).
+
+**5.25.3 (the live GOLD page, 21:37 UTC):** Shyam's external audit of the
+first v5.25 render. The RETEST contradiction is closed on the live box:
+the timeline row opening 19:00 UTC reads close 4474.53 · ATR 6.80143 ·
+3.06 ATR · BACK_IN_RANGE. The remaining findings were all one species —
+a fact one block knew and another rendered without — and are closed
+here: (1) a lane cannot be fresher than its symbol's finest feed — every
+candidate carries `feed_freshness`, and the WHY row refuses on a STALE
+15m feed whatever the lane's own gate says (the lane gate word itself is
+unchanged, recorded evidence untouched); (2) the trend strip prints each
+row's bar vintage and the price it measured; (3) the fact pack names a
+WITHHELD 15m structure (candles STALE) beside the scalp lane's read on
+those stale bars, and the lane says its structure was measured on STALE
+bars; (4) the asset-level evidence verdict renders beside the pooled
+line, both populations named; (5) the lane news gate reads CALENDAR-WIDE
+risk and now says so — it never read symbol_news; changing the gate is
+a decision, logged in OPEN_ITEMS; (6) the session timeline says "last 12
+of N"; (7) session high/low names its window (UTC day so far); (8) the
+Radar separates candles STALE (feed behind or broker break) from NO DATA
+(no candles stored), and a stale feed is no longer a dead one; (9) the
+version chip reads 5.25.3.
+
+**5.25.2 (audit round):** the Market Map now carries the canonical
+±30m event window beside its playbook window and names both as
+intentionally different; an invariant failure is logged as an ERROR on
+the box as well as printed; five more tests — the reproduced GOLD fact
+set rendered through the real /desk page cannot print RETEST as a state,
+`last_bar_ts` round-trips datetime → ISO → datetime as the same aware
+instant, seven surfaces (desk view, chart bot state, Market Map,
+Adaptive, Position Management, State Timeline, fact pack) built from one
+object set agree on every shared fact, bias age has one clock across
+desk / chart / radar / gates, an expired plan never reaches the current
+setup.
+
+**5.25.1 (same day, bot side d440187):** the brain now pushes ONE row per
+canonical symbol with the council opinion riding on the fresh row as
+`council_as_of` (the SILVER/US100 staleness was two rows per instrument,
+the stale one landing last). The Radar's council line is labelled
+`council opinion age: Nd` — never the bias age, never the decision age.
+Ingest already stored `council_as_of`; nothing else changed.
 
 ## 5.24 — the drift banner says when, not "reload"
 

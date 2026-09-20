@@ -218,9 +218,14 @@ async def brain_signal(
                       .filter(Signal.symbol == sym,
                               Signal.created_at >= utcnow() - _td(hours=48))
                       .order_by(Signal.created_at.desc()).limit(200).all())
+            # v5.37 — the v7 arm keys some ids as EXCHANGE:SYMBOL:PINE_ID;
+            # compare the bare id so a prefixed re-delivery is still the
+            # same Pine signal (join/dedupe only; the payload stays verbatim).
+            from app.services.fingerprint import pine_key
+
             sig = next((c for c in recent
-                        if str((c.raw_payload or {}).get("pine_signal_id") or "")
-                        == str(pid) and normalize_system(c.system) == arm), None)
+                        if pine_key((c.raw_payload or {}).get("pine_signal_id"))
+                        == pine_key(pid) and normalize_system(c.system) == arm), None)
             if sig is not None:
                 duplicate_of = signal_id      # the re-minted id, for the audit trail
                 signal_id = sig.signal_id     # keep the first-seen identity
@@ -243,7 +248,11 @@ async def brain_signal(
     # whole backfill — but it is recorded as EMPTY and flagged, never
     # invented and never disguised as a market called NONE.
     raw_symbol = payload.get("symbol", sig.symbol or "")
-    symbol_missing = raw_symbol in (None, "", "None", "NONE", "null")
+    # v5.37 — "UNKNOWN" joins the missing set: the 1–6 Sep reconstruction
+    # posts rows whose witnesses name no instrument, and a market called
+    # UNKNOWN would be the v4.20 "NONE" market again.
+    symbol_missing = (raw_symbol in (None, "", "None", "NONE", "null")
+                      or str(raw_symbol).strip().upper() == "UNKNOWN")
     sig.symbol = "" if symbol_missing else canonical_symbol(str(raw_symbol))
     sig.tf = normalize_tf(payload.get("tf", sig.tf or ""))
     # v5.00 — Pine's own fire time, now that the mirror forwards it. Kept
@@ -281,6 +290,12 @@ async def brain_signal(
 
     db.add(WebhookLog(source="brain", endpoint="/webhooks/brain/signal", payload=payload))
     db.flush()
+    # v5.34 — if this mirror row names the executor's ticket, it is a
+    # mapping too (same append-only contract as /brain/decision).
+    if payload.get("ticket") and payload.get("executor_account"):
+        from app.services.attribution import ingest_decision
+
+        ingest_decision(db, {**payload, "signal_id": sig.signal_id})
 
     if symbol_missing and "symbol" in payload:
         # Visible, not silent — same rule as an unknown status. Whether
@@ -373,6 +388,44 @@ DECISION_STATUSES = {"accepted", "executed", "rejected", "blocked", "filtered",
                      "skipped", "paused", "ignored", "approved", "cancelled", "ok"}
 
 
+def decision_identity(item: dict) -> tuple | None:
+    """v5.38 — the identity of a decision row that may be RE-POSTED: the
+    executor-outcome cron re-sends every 10 minutes and a reconstruction
+    can be replayed. Rows without an identity (live gate decisions) stay
+    append-only as before — a gate that says rejected twice said it twice.
+      executor_outcome → (signal_id, "executor_outcome", ticket)
+      backfill row     → (signal_id, status, ts)
+    """
+    sid = str(item.get("signal_id") or "")
+    if not sid:
+        return None
+    if str(item.get("kind") or "") == "executor_outcome":
+        # v5.42 — a re-post flagged exec_update (the executor's placed levels
+        # for a close stored before 15 Sep 19:17Z) is a NEW row, never an
+        # overwrite: readers take the newest, history keeps the first.
+        kind = "executor_outcome_update" if item.get("exec_update") else "executor_outcome"
+        return (sid, kind, str(item.get("ticket") or ""))
+    if item.get("backfill"):
+        status = str(item.get("status", item.get("reject_status", item.get("action", "")))).lower()
+        return (sid, status, str(item.get("ts") or item.get("timestamp") or ""))
+    # v5.44 — v7 rows carry decision_id (16 hex of sha256 over
+    # login:signal_id:status:msg:ts, computed once per record). The same
+    # record re-posted keeps its id → ONE row. A second evaluation carries
+    # a new ts, so a new id → two rows, and dimension 4 names the finding.
+    did = str(item.get("decision_id") or "")
+    if did:
+        return (sid, "decision", str(item.get("system") or ""), did)
+    return None
+
+
+def _decision_seen(db: Session, ident: tuple) -> bool:
+    sid = ident[0]
+    for row in db.query(DecisionEvent).filter(DecisionEvent.signal_ref == sid).all():
+        if decision_identity(row.raw_payload or {}) == ident:
+            return True
+    return False
+
+
 @router.post("/brain/decision")
 async def brain_decision(request: Request, db: Session = Depends(get_db),
                          x_brain_secret: str | None = Header(None)):
@@ -382,13 +435,18 @@ async def brain_decision(request: Request, db: Session = Depends(get_db),
     _check_secret(x_brain_secret)
     payload = await request.json()
     items = payload if isinstance(payload, list) else [payload]
-    stored = 0
+    stored, skipped = 0, 0
     for item in items:
         if not isinstance(item, dict):
             continue
         symbol = canonical_symbol(str(item.get("symbol", "")))
         status = str(item.get("status", item.get("reject_status", item.get("action", "")))).lower()
         if not symbol or status not in DECISION_STATUSES:
+            continue
+        # v5.38 — a re-posted outcome or reconstruction row is ONE row.
+        ident = decision_identity(item)
+        if ident is not None and _decision_seen(db, ident):
+            skipped += 1
             continue
         if status == "ok":
             status = "accepted"
@@ -398,6 +456,12 @@ async def brain_decision(request: Request, db: Session = Depends(get_db),
             score = float(score) if score is not None else None
         except (TypeError, ValueError):
             score = None
+        # v5.34 — the brain's mirror carries ticket + executor_account from
+        # the executor's reply (None until dispatched). The mapping is the
+        # join for v18 broker rows; nothing here reads symbol or direction.
+        from app.services.attribution import ingest_decision
+
+        ingest_decision(db, item)
         db.add(DecisionEvent(
             system=normalize_system(str(item.get("system", "v7"))),
             symbol=symbol,
@@ -415,9 +479,9 @@ async def brain_decision(request: Request, db: Session = Depends(get_db),
         ))
         stored += 1
     db.add(WebhookLog(source="brain", endpoint="/webhooks/brain/decision",
-                      payload={"batch": len(items), "stored": stored}))
+                      payload={"batch": len(items), "stored": stored, "skipped": skipped}))
     db.commit()
-    return {"ok": True, "stored": stored}
+    return {"ok": True, "stored": stored, "skipped": skipped}
 
 
 @router.post("/brain/artifact")
@@ -440,8 +504,15 @@ async def brain_artifact(request: Request, db: Session = Depends(get_db),
         system=str(payload.get("system", ""))[:16],
         payload=payload, generated_at=generated_at,
     ))
+    attributed = 0
+    if kind == "v7_heartbeat":
+        # v5.34 — every open slot's (comment, signal_id) is a mapping; the
+        # reporter's rows with that comment join to the decision.
+        from app.services.attribution import ingest_v7_heartbeat
+
+        attributed = ingest_v7_heartbeat(db, payload)
     db.commit()
-    return {"ok": True, "kind": kind}
+    return {"ok": True, "kind": kind, "attributed": attributed}
 
 
 @router.post("/brain/bridge-config")
@@ -747,6 +818,14 @@ async def brain_bias(request: Request, db: Session = Depends(get_db),
             bias.spread_source = str(item.get("spread_source", ""))[:32]
             bias.spread_at = (parse_event_ts(item.get("spread_at"))
                               or parse_event_ts(item.get("as_of")) or utcnow())
+            # v5.29 (A5) — the sample also goes to the append-only history,
+            # stamped with the tier/session AT THE SAMPLE MOMENT. The
+            # newest-sample columns above keep their exact meaning.
+            if bias.spread is not None:
+                from app.services.spread_history import record_sample
+
+                record_sample(db, bias.symbol, bias.spread, bias.spread_points,
+                              bias.spread_source, bias.spread_at)
         stored += 1
     db.commit()
     # refusals are NAMED, never swallowed: a sender must be able to see
@@ -833,8 +912,39 @@ async def brain_news(request: Request, db: Session = Depends(get_db),
             event_time=event_time,
         ))
         stored += 1
+    # v5.43 — the FETCH clock: news_state reads when the calendar last
+    # posted, not only when its events are; a feed that stops posting
+    # reads UNKNOWN after FEED_MAX_AGE_H even while its rows look fresh.
+    db.add(WebhookLog(source="brain", endpoint="/webhooks/brain/news",
+                      payload={"batch": len(items), "stored": stored}))
     db.commit()
     return {"ok": True, "stored": stored}
+
+
+@router.post("/brain/geonews")
+async def brain_geonews(request: Request, db: Session = Depends(get_db),
+                        x_brain_secret: str | None = Header(None)):
+    """🌍 v5.50 — geopolitical headlines, the news the calendar cannot carry.
+
+    Body: {"items": [{"headline": "...", "source": "Reuters World",
+                      "url": "https://...", "published_at": "ISO8601"}]}
+
+    Posted by `scripts/push_geonews.py` from a fixed publisher list. Stored,
+    classified deterministically, deduped by URL. It gates nothing and
+    reaches no executor — display and evidence only.
+    """
+    _check_secret(x_brain_secret)
+    from app.services.geo_news import store
+
+    body = await request.json()
+    items = body.get("items") or body.get("events") or []
+    if not isinstance(items, list):
+        raise HTTPException(400, "items must be a list")
+    counts = store(db, items[:200])
+    db.add(WebhookLog(source="brain", endpoint="/webhooks/brain/geonews",
+                      payload={"batch": len(items), **counts}))
+    db.commit()
+    return {"ok": True, **counts}
 
 
 @router.post("/brain/incident")

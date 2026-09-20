@@ -14,6 +14,52 @@
   Failing checks open incidents; recovery resolves them. <b class="text-slate-400">Approving a fix here flips its
   status and writes an audit row — this platform has no deploy path, no SSH and no call into the boxes.</b></p>
 
+{# ══ SCHEMA GUARD (v5.26) — measured at startup against the models. ══ #}
+{% set sch = schema or {'state': 'UNCHECKED'} %}
+<div class="rounded-xl p-3 mb-4 text-xs border
+  {{ {'MATCH':'bg-slate-900 border-slate-800','DEGRADED':'bg-amber-500/10 border-amber-600/40',
+      'DOWN':'bg-rose-500/10 border-rose-600/40'}.get(sch.get('state'), 'bg-slate-900 border-slate-700') }}">
+  <b class="{{ {'MATCH':'text-emerald-300','DEGRADED':'text-amber-300','DOWN':'text-rose-300'}.get(sch.get('state'), 'text-slate-300') }}">🧱 SCHEMA {{ sch.get('state') }}</b>
+  <span class="text-slate-400">
+    {% if sch.get('state') == 'MATCH' %}— {{ sch.get('checked_tables') }} tables, {{ sch.get('checked_columns') }} columns match the models (measured at startup, not assumed).
+    {% elif sch.get('state') == 'DEGRADED' %}— every column exists; missing index(es) <span class="font-mono">{{ sch.get('missing_indexes') | join(', ') }}</span>: rows answer, a guarantee is absent. Run the CREATE below.
+    {% elif sch.get('state') == 'DOWN' %}— the database lacks <span class="font-mono">{{ (sch.get('missing_tables', []) + sch.get('missing_columns', [])) | join(', ') }}</span>. {{ 'Every request answers 503 until the migration runs.' if sch.get('mode') == 'down' else 'BB_SCHEMA_GUARD=warn: serving anyway, by explicit choice.' }}
+    {% else %}— not checked{% if sch.get('error') %}: {{ sch.get('error') }}{% endif %}. UNCHECKED is not MATCH.{% endif %}
+  </span>
+  {% if sch.get('ddl') %}<pre class="mt-1 text-[10px] text-slate-300 bg-slate-950 rounded p-2 overflow-x-auto">{{ sch.get('ddl') | join('\n') }}</pre>{% endif %}
+  <span class="font-mono text-slate-600">{{ sch.get('rule', 'schema-guard-v1') }}</span>
+</div>
+
+{# ══ IDENTITY JOURNAL (v5.28, B9) — who wrote each VPS row, over time.
+   Measured from an append-only journal (one row per identity CHANGE),
+   never inferred from the mutable vps_status row. ══ #}
+<div class="bg-slate-900 border {{ 'border-rose-800' if identity.flapping else 'border-slate-800' }} rounded-xl p-3 mb-4 text-xs">
+  <div class="flex flex-wrap items-center gap-2 mb-1">
+    <b class="text-slate-300">🪪 IDENTITY JOURNAL</b>
+    <span class="font-mono text-slate-600">{{ identity.rule }} · {{ identity.window_h }}h window</span>
+    {% if identity.flapping %}<span class="text-rose-300 font-bold">FLAPPING on {{ identity.flapping | length }} row(s) — two writers, one row</span>{% endif %}
+  </div>
+  {% if identity.get('fault') %}
+  <div class="text-rose-400">FAULT — {{ identity.fault }}</div>
+  {% elif not identity.rows %}
+  <div class="text-slate-500">no identity journal rows yet — the journal starts at the first VPS heartbeat after v5.28. UNKNOWN, not stable.</div>
+  {% else %}
+  <table class="data w-full text-xs">
+    <tr><th>user</th><th>state</th><th>current identity</th><th>changes</th><th>sequence in window</th></tr>
+    {% for r in identity.rows %}
+    <tr>
+      <td class="font-mono">{{ r.user_id }}</td>
+      <td class="font-semibold {{ {'FLAPPING':'text-rose-300','CHANGED':'text-sky-300','STABLE':'text-emerald-300'}.get(r.state, 'text-slate-400') }}">{{ r.state }}</td>
+      <td class="font-mono text-slate-300">{{ r.current or '—' }}</td>
+      <td class="text-slate-400">{{ r.transitions }}</td>
+      <td class="text-slate-500">{% for s in r.sequence %}{{ s.label }} <span class="text-slate-600">{{ s.seen_at.strftime('%d %b %H:%M') }}</span>{{ ' → ' if not loop.last }}{% endfor %}</td>
+    </tr>
+    {% endfor %}
+  </table>
+  {% endif %}
+  <div class="text-[10px] text-slate-600 mt-1">{{ identity.note if identity.get('note') else 'one row per identity change per user, never per beat' }} · UNKNOWN is never STABLE.</div>
+</div>
+
 {# ══ HEALTH BOARD ══ #}
 <div class="bg-slate-900 border border-slate-800 rounded-xl p-4 mb-5">
   <div class="text-[10px] uppercase tracking-wider text-slate-500 mb-2">health board · {{ b.rule }}</div>

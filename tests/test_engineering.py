@@ -1028,7 +1028,11 @@ def test_the_blind_window_between_the_law_and_the_board(client):
     from app.services.engineering import BIAS_STALE_H, check_bias_coverage
 
     db = SessionLocal()
-    syms = ("ENGQ1", "ENGQ2")
+    # v5.25: 24/7 symbols, so the MARKET clock this check measures on
+    # keeps running over a weekend. With 24/5 names the 1.5-day row was
+    # still inside the 24h window on a Saturday (the clock froze Friday
+    # 22:00) and the test failed on the calendar, not on the code.
+    syms = ("BTCENGQ1", "BTCENGQ2")
     try:
         for sym, days in zip(syms, (1.5, 3.0)):
             db.query(MarketBias).filter_by(symbol=sym).delete()
@@ -1038,10 +1042,10 @@ def test_the_blind_window_between_the_law_and_the_board(client):
         status, detail, specs = check_bias_coverage(db)
         # named on the board, with the law that makes them invalid
         assert f"INVALID past the {BIAS_STALE_H}h Freshness Law window" in detail
-        assert "ENGQ1" in detail and "ENGQ2" in detail
+        assert "BTCENGQ1" in detail and "BTCENGQ2" in detail
         # but NOT alarmed — a day of quiet is not an incident
         evidence = " ".join(sp.get("evidence", "") for sp in specs)
-        assert "ENGQ1" not in evidence and "ENGQ2" not in evidence
+        assert "BTCENGQ1" not in evidence and "BTCENGQ2" not in evidence
     finally:
         for sym in syms:
             db.query(MarketBias).filter_by(symbol=sym).delete()

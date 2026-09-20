@@ -3,7 +3,8 @@ Read endpoints for account/portfolio/trades/signals; heartbeat write
 endpoints for the user's own executor/VPS agent. NO endpoint here can
 place, modify, or dispatch a trade or signal (Iron Rule 1).
 
-v5.25 — the MARKET MIRROR (four GETs under /market plus /outlook).
+v5.46 — the MARKET MIRROR (four GETs under /market plus /outlook; written
+against v5.24 as commit 572e0c3 on claude/epic-euler-4k1gl1, cherry-picked here).
 
 These exist because AI Helper needed to read what this platform already
 knows, and could not: `/chart/candles.json` and `/chart/levels.json`
@@ -27,13 +28,16 @@ Three properties, each deliberate:
 They add no authority. Nothing here decides, dispatches or routes."""
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends, HTTPException
+import hmac
+
+from fastapi import APIRouter, Depends, Header, HTTPException, Request
 from pydantic import BaseModel, Field
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.database import get_db
-from app.deps import api_user, api_user_write
+from app.config import get_settings
+from app.deps import api_key_auth, api_user, api_user_write
 from app.models.trading import Candle, MT5Account, Signal, Trade, VPSStatus
 from app.models.user import User, utcnow
 from app.services import analytics
@@ -216,6 +220,12 @@ def vps_heartbeat(hb: VPSHeartbeat, db: Session = Depends(get_db), user: User = 
     for field in VPSHeartbeat.model_fields:
         setattr(vps, field, getattr(hb, field))
     vps.updated_at = utcnow()
+    # v5.28 (B9) — the append-only identity journal: one row per CHANGE of
+    # (service_version, ea_version, git_commit, file_sha256, mt5_version),
+    # so "two writers, one row" becomes measurable instead of inferred.
+    from app.services.identity_journal import record
+
+    record(db, user.id, hb.model_dump(), vps.updated_at)
     db.commit()
     return {"ok": True}
 
@@ -241,6 +251,9 @@ class TradeReport(BaseModel):
     execution_ok: bool = True
     execution_error: str = ""
     execution_latency_ms: float = 0.0
+    # v5.34 (attribution-v1) — the MT5 position comment, verbatim; the key
+    # that joins a reporter row to v7's slot → signal_id. Optional, append-only.
+    comment: str = ""
 
 
 @router.post("/heartbeat/trade")
@@ -287,6 +300,15 @@ def trade_report(tr: TradeReport, db: Session = Depends(get_db), user: User = De
     if tr.status == "closed" and trade.status != "closed":
         trade.close_time = utcnow()
     trade.status = tr.status
+    trade.updated_at = utcnow()                 # v5.37 — last touched, measured
+    # v5.34 — the comment is SET when reported, never cleared; then the
+    # mapping the bot side ships (v18 by account:ticket, v7 by comment)
+    # is tried, and a row whose key matches nothing stays unattributed.
+    if tr.comment:
+        trade.comment = tr.comment[:64]
+    from app.services.attribution import resolve_trade
+
+    resolve_trade(db, trade, acc.login)
 
     # Executor monitor: last order outcome + latency.
     vps = db.query(VPSStatus).filter_by(user_id=user.id).first()
@@ -387,6 +409,35 @@ def candle_ingest(batch: CandleBatch, db: Session = Depends(get_db), user: User 
                                 batch.candles[:500], source=batch.source[:64])
     db.commit()
     return {"ok": True, **rep}
+
+
+# --- news state: a fact feed the bots may ask (v5.43) ----------------------
+
+
+def api_or_brain(request: Request, db: Session = Depends(get_db),
+                 x_brain_secret: str | None = Header(None)) -> str:
+    """The bots hold the brain secret, reporters hold API keys; either may
+    READ the news state. Nothing here writes."""
+    expected = get_settings().brain_webhook_secret
+    if x_brain_secret and expected and hmac.compare_digest(x_brain_secret, expected):
+        return "brain"
+    user, _key = api_key_auth(request, db)
+    return f"api_key:{user.id}"
+
+
+@router.get("/news/state")
+def news_state_feed(symbols: str = "", db: Session = Depends(get_db),
+                    who: str = Depends(api_or_brain)):
+    """CLEAR / BLOCK / UNKNOWN per symbol with the event, the window rule,
+    the calendar's fetch age and an expiry. A sensor the bot's gate may
+    read to be MORE cautious; it dispatches nothing and gates nothing
+    on the platform. UNKNOWN is a state, never an error."""
+    from app.services.news_state import as_json, board
+
+    from app.routers.webhooks import canonical_symbol
+
+    syms = [canonical_symbol(s.strip()) for s in symbols.split(",") if s.strip()] or None
+    return as_json(board(db, syms))
 
 
 # ─────────────────────────────────────────────────────────────────────────
@@ -556,3 +607,12 @@ def outlook_board(symbol: str, db: Session = Depends(get_db),
     if not symbol:
         raise HTTPException(400, "symbol is required")
     return {**_market_meta(symbol), "outlook": board(db, symbol)}
+
+
+@router.get("/macro/scorecard")
+def macro_scorecard_feed(db: Session = Depends(get_db), who: str = Depends(api_or_brain)):
+    """v5.47 — key USD data, latest vs previous vs expected, with the fixed
+    direction rule disclosed. A display/fact feed; no engine reads it."""
+    from app.services.macro_scorecard import as_json, board
+
+    return as_json(board(db))

@@ -74,12 +74,35 @@ def status(db: Session) -> dict:
         slots = f"{len(held)}/{len(slots)}" + (" — " + " · ".join(held) if held else "")
     state = ("DOWN" if age > DOWN_AFTER_S else "STALE" if age > STALE_AFTER_S
              else "KILLED" if kill else "PAUSED" if paused else "LIVE")
+    # v5.25.4 — BOT-SIDE FINDING (JOB3_ISOLATION_2026-09-04 §1): the
+    # EquityGuard behind equity / peak_balance / day_pnl / week_pnl is fed
+    # by ICMarketsClient.get_balance(), which returns 1000.0 on a bridge
+    # 503 and the configured ACCOUNT_BALANCE when unreachable. So when the
+    # bridge is not OK those numbers are FABRICATED, and the desk shows
+    # them as UNKNOWN — never as money, never graded.
+    bridge_down = (p.get("bridge_ok") is False) or (str(bridge or "").upper() == "DOWN")
+    money_state = "UNKNOWN" if bridge_down else ("MEASURED" if equity is not None else "UNKNOWN")
+    day_pnl, week_pnl, peak = p.get("day_pnl"), p.get("week_pnl"), p.get("peak_balance")
+    if bridge_down:
+        equity, day_pnl, week_pnl, peak = None, None, None, None
+    # §3 — the bridge's own reason text beside the red light, so "mt5
+    # disconnected" and a future "wrong account" can be told apart.
+    bridge_msg = p.get("bridge_msg") or p.get("msg") or p.get("bridge_reason") or ""
+    # §2 — account IDENTITY is a measurement only when the heartbeat
+    # carries the login; until then it is a configured label, said so.
+    login = p.get("account_login") or p.get("account")
+    account = {"login": login, "trade_mode": p.get("trade_mode"),
+               "state": "MEASURED" if login else "CONFIGURED LABEL — not measured",
+               "note": ("heartbeat carries account_login" if login else
+                        "the heartbeat names no account login; which MT5 "
+                        "account this arm is on cannot be verified from here")}
     return {**blank, "payload": p, "at": ts, "age_s": age, "state": state,
             "paused": paused, "kill": kill, "equity": equity,
             "open_slots": slots,
-            "bridge": bridge,
-            "record": record, "day_pnl": p.get("day_pnl"),
-            "week_pnl": p.get("week_pnl"),
+            "bridge": bridge, "bridge_msg": bridge_msg, "bridge_down": bridge_down,
+            "money_state": money_state, "peak_balance": peak, "account": account,
+            "record": record, "day_pnl": day_pnl,
+            "week_pnl": week_pnl,
             "note": (f"last heartbeat {age}s ago (cadence {HEARTBEAT_EVERY_S}s) "
                      f"— treated as stale, not as running" if age > STALE_AFTER_S
                      else f"v7 reports PAUSED: {paused} — no trades now means "

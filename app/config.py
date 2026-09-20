@@ -14,6 +14,11 @@ class Settings(BaseSettings):
     base_url: str = "http://127.0.0.1:8000"
     env: str = "development"
     sweeper_enabled: bool = True
+    # v5.26 STARTUP SCHEMA GUARD. "down" (default): a model column the
+    # database lacks makes every request 503 with the ALTER to run — code
+    # ahead of its migration is DOWN, not degraded. "warn": log only. An
+    # explicit choice written in the environment, never the default.
+    schema_guard: str = "down"
     sentry_dsn: str = ""
 
     # Payment providers (empty = provider hidden; wallet stays the ledger).

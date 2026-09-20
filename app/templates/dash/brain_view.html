@@ -18,6 +18,8 @@
   </form>
 </div>
 
+{% from "dash/_fact_pack.html" import fact_pack %}
+{{ fact_pack(facts, symbol) }}
 <div class="grid lg:grid-cols-2 gap-4">
   {# ── PRICE ── #}
   <div class="bg-slate-900 border border-slate-800 rounded-xl p-4">

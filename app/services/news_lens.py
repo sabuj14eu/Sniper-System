@@ -146,3 +146,179 @@ def news_lens(db: Session, symbol: str, now: datetime | None = None) -> dict:
     values = {d["value"] for d in dims}
     return {**base, "dims": dims, "disagree": len(values) > 1,
             "calendar_risk": cal, "symbol_news": sym, "event_window": window}
+
+
+# ─────────────────────────────────────────────────────────────────────────
+# 📰 ASSET HEADLINE (v5.49) — one line, for THIS asset, beside its name.
+#
+# PER-SYMBOL BY CONSTRUCTION. It reads only events whose `affected_symbols`
+# contain the symbol, and when none does it says so. There is deliberately
+# NO fallback to "the next big event" — a fallback is exactly how the same
+# headline ends up printed beside all twenty markets, which tells a reader
+# nothing and looks like it tells them something.
+#
+# THE BIAS IS ARITHMETIC, NOT AN OPINION. Released actual vs previous gives
+# a USD direction by the scorecard's fixed per-indicator rule; the asset's
+# own stated convention (reaction.INVERSE_TO_DXY — a convention, versioned,
+# not a discovered fact) turns that into a bias for this asset. Not
+# released, not parseable, or no stated convention → UNKNOWN. Never a guess.
+#
+# WHAT IT CANNOT SEE, AND SAYS SO. The only feed behind this is the
+# economic calendar. Wars, strikes, emergency alerts and central-bank
+# surprises are not in it and will never appear here. A quiet headline is
+# therefore NOT a quiet world — the page says that in words, because the
+# day it matters is the day someone reads silence as calm.
+# ─────────────────────────────────────────────────────────────────────────
+
+HEADLINE_RULE = "asset-headline-v1"
+HEADLINE_WINDOW_H = 48
+FEED_SCOPE = ("economic calendar only — geopolitical and breaking news are "
+              "NOT in this feed and cannot appear here; silence here is not "
+              "a quiet world")
+
+
+def asset_headline(db: Session, symbol: str, now: datetime | None = None) -> dict:
+    """The one event that matters most for THIS symbol. Never raises."""
+    from app.services.macro_scorecard import (BEARISH, BULLISH, UNKNOWN,
+                                              _match, CATEGORIES, direction)
+
+    now = aware(now) if now else _utcnow()
+    out = {"rule": HEADLINE_RULE, "symbol": symbol, "as_of": now,
+           "present": False, "title": "", "impact": "", "when": None,
+           "minutes": None, "released": False, "usd": UNKNOWN,
+           "bias": UNKNOWN, "why": "", "scope": FEED_SCOPE, "fault": ""}
+    try:
+        rows = (db.query(EconomicEvent)
+                .filter(EconomicEvent.event_time >= now - timedelta(hours=HEADLINE_WINDOW_H),
+                        EconomicEvent.event_time <= now + timedelta(hours=HEADLINE_WINDOW_H))
+                .all())
+        mine = [e for e in rows if symbol in (e.affected_symbols or [])]
+        if not mine:
+            out["why"] = (f"no calendar event in ±{HEADLINE_WINDOW_H}h maps to {symbol}. "
+                          "Another asset's headline is not this asset's news, so none "
+                          "is shown")
+            return out
+        # Strongest first, then nearest to now — a HIGH four hours out beats
+        # a LOW ten minutes away, which is the order a desk actually cares about.
+        best = min(mine, key=lambda e: (-_IMPACT_RANK.get((e.impact or "").lower(), 0),
+                                        abs((aware(e.event_time) - now).total_seconds())))
+        ts = aware(best.event_time)
+        out.update({"present": True, "title": best.title[:120],
+                    "impact": (best.impact or "").upper() or "UNKNOWN",
+                    "when": ts, "minutes": round((ts - now).total_seconds() / 60),
+                    "released": best.actual not in (None, "")})
+
+        higher = None
+        for _cat, patterns in CATEGORIES:
+            hit = _match(best.title, patterns)
+            if hit:
+                higher = hit[1]
+                break
+        if not out["released"]:
+            out["why"] = ("not released yet — a scheduled event has no figure, "
+                          "so it carries no bias")
+            return out
+        if higher is None:
+            out["why"] = (f"released ({best.actual}), but this indicator has no stated "
+                          "direction rule, so its USD effect is UNKNOWN rather than guessed")
+            return out
+        usd = direction(best.actual, best.previous, higher)
+        out["usd"] = usd
+        if usd in (BULLISH, BEARISH):
+            from app.services.reaction import INVERSE_TO_DXY
+
+            if symbol in INVERSE_TO_DXY:
+                out["bias"] = "BEARISH" if usd == BULLISH else "BULLISH"
+                out["why"] = (f"{best.actual} vs {best.previous} previous → {usd}; "
+                              f"{symbol} is stated INVERSE to the dollar, so the bias "
+                              "flips. A stated convention, not a measured fact")
+            else:
+                out["bias"] = "BULLISH" if usd == BULLISH else "BEARISH"
+                out["why"] = (f"{best.actual} vs {best.previous} previous → {usd}; "
+                              f"{symbol} has no inverse convention, so it follows the dollar")
+        else:
+            out["why"] = (f"released ({best.actual} vs {best.previous} previous) but the "
+                          "comparison is not directional")
+        return out
+    except Exception as exc:                    # noqa: BLE001 — state, not crash
+        out["fault"] = f"{type(exc).__name__}: {str(exc)[:120]}"
+        return out
+
+
+def _calendar_headline(db: Session, symbol: str, now: datetime) -> dict:
+    """The calendar arm, kept as its own function so the geo arm can be
+    compared against it rather than bolted into it."""
+    return asset_headline(db, symbol, now)
+
+
+def headline_for(db: Session, symbol: str, now: datetime | None = None) -> dict:
+    """The one line beside the asset, across BOTH feeds.
+
+    WHICH ONE WINS, AND WHY IT IS NOT "THE CALENDAR ALWAYS". A released
+    figure is arithmetic and a headline is an inference, so the calendar
+    has the stronger CLAIM — but a HIGH geopolitical event is the more
+    important FACT, and the day this feature was asked for was a day when
+    the calendar had nothing and the world had everything. Ranking by
+    claim-strength would have reproduced exactly the blindness it was
+    built to fix.
+
+    So severity decides what is SHOWN, and `kind` says what kind of claim
+    the reader is looking at: FIGURE (arithmetic, from a release) or
+    HEADLINE (inference, from keywords). Both are listed when both exist,
+    so a loud headline never hides a released number.
+    """
+    from app.services import geo_news
+
+    now = aware(now) if now else _utcnow()
+    cal = _calendar_headline(db, symbol, now)
+    cal["kind"] = "FIGURE"
+    cal["authority"] = ("a released figure compared against its own previous — "
+                        "arithmetic, the stronger claim")
+
+    out = {"rule": HEADLINE_RULE, "symbol": symbol, "as_of": now,
+           "calendar": cal, "geo": None, "feed": None, "shown": cal}
+    try:
+        row = geo_news.for_symbol(db, symbol, now)
+        out["feed"] = geo_news.feed_state(db, now)
+        if row is not None:
+            bias, why = geo_news.bias_for(symbol, _geo_direction(row))
+            minutes = round((now - aware(row.published_at)).total_seconds() / 60)
+            out["geo"] = {
+                "kind": "HEADLINE", "present": True, "title": row.headline,
+                "impact": row.severity, "category": row.category,
+                "source": row.source, "url": row.url, "when": aware(row.published_at),
+                "minutes": -minutes, "released": True, "bias": bias,
+                "why": f"{row.mapping_note} · {why}",
+                "authority": ("a keyword match over a headline — an INFERENCE, "
+                              "weaker than a released figure; it cannot read a "
+                              "sentence, only spot a word"),
+                "scope": FEED_SCOPE,
+            }
+            # Severity decides what is shown; a HIGH headline outranks a
+            # MEDIUM print, because importance is not the same as certainty.
+            #
+            # A TIE GOES TO THE HEADLINE, and this was found by a test rather
+            # than reasoned in advance: with `>` a HIGH scheduled release hid
+            # a HIGH war headline, which is precisely the blindness this arm
+            # was built to end. The tie-break is not a preference for the
+            # weaker claim — it is that the calendar item already appears in
+            # three other places on this desk (the news dimensions, the event
+            # list, the macro board) while the geopolitical headline has no
+            # other home. On equal severity, show the one that is nowhere
+            # else, and carry the figure directly beneath it.
+            if _rank(row.severity) >= _rank(cal.get("impact")):
+                out["shown"] = out["geo"]
+    except Exception as exc:                    # noqa: BLE001 — state, not crash
+        out["feed"] = {"state": "UNKNOWN", "age_min": None,
+                       "note": f"geo feed unreadable: {type(exc).__name__}"}
+    return out
+
+
+def _geo_direction(row) -> str:
+    """RISK_OFF / RISK_ON, recovered from the stored note (the classifier
+    wrote it there) so the row stays the single source of its own verdict."""
+    return "RISK_ON" if "RISK_ON" in (row.mapping_note or "") else "RISK_OFF"
+
+
+def _rank(level) -> int:
+    return {"HIGH": 3, "MEDIUM": 2, "LOW": 1}.get(str(level or "").upper(), 0)

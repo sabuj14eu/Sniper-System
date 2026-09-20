@@ -1,0 +1,86 @@
+{# 📊 MACRO SCORECARD — shared partial (v5.48).
+   Every indicator gets a row, always, carrying its own STATE. An empty cell
+   says WHICH kind of absence it is: not released yet, released with no
+   figure, or never posted to us. Those have three different fixes, and one
+   word for all three is what made this board read as broken. #}
+{% set cal = b.calendar %}
+{% set cov = b.coverage %}
+<div class="bg-slate-900 border border-slate-700 rounded-xl p-3 mb-4 text-xs text-slate-300">
+  source → timestamp → freshness → authority → meaning → expiry ·
+  calendar last post {% if cal.last_post_at %}{{ cal.last_post_at.strftime('%d %b %H:%M') }} UTC ({{ cal.age_min }} min ago){% else %}<span class="text-rose-300">never logged</span>{% endif %}
+  · {{ b.usd_rows }} USD rows from −{{ b.lookback_days }}d to +{{ b.lookahead_days }}d
+  · as of {{ b.as_of.strftime('%d %b %H:%M') }} UTC · {{ b.rule }}
+  <div class="mt-2 pt-2 border-t border-slate-800">
+    <b class="text-slate-200">Coverage {{ cov.released_pct }}%</b> —
+    {{ cov.by_state.RELEASED }} released ·
+    {{ cov.by_state.SCHEDULED }} scheduled ·
+    {{ cov.by_state.NO_FIGURE }} no figure ·
+    {{ cov.by_state.NOT_IN_WINDOW }} not in window, of {{ cov.indicators }} indicators.
+    <span class="text-slate-500">{{ cov.note }}</span>
+  </div>
+</div>
+{% set state_style = {
+  'RELEASED':'bg-emerald-500/15 text-emerald-300',
+  'SCHEDULED':'bg-sky-500/15 text-sky-300',
+  'NO_FIGURE':'bg-amber-500/15 text-amber-300',
+  'NOT_IN_WINDOW':'bg-slate-700/40 text-slate-400'} %}
+{% set dir_style = {
+  'USD Bullish':'text-emerald-300','USD Bearish':'text-rose-300','USD Neutral':'text-slate-300'} %}
+{% for c in b.categories %}
+<div class="bg-slate-900 border border-slate-800 rounded-xl mb-3 overflow-hidden">
+  <div class="flex items-center justify-between px-3 py-2 bg-slate-800/70">
+    <b class="text-white">{{ c.name }}</b>
+    <span class="px-2 py-0.5 rounded text-xs font-bold
+      {{ {'USD Bullish':'bg-emerald-500/15 text-emerald-300','USD Bearish':'bg-rose-500/15 text-rose-300','USD Neutral':'bg-slate-500/20 text-slate-200'}.get(c.verdict, 'bg-amber-500/15 text-amber-300') }}">
+      Verdict: {{ c.verdict }}{% if c.n %} · {{ c.bullish }}↑ {{ c.bearish }}↓ of n={{ c.n }}{% endif %}</span>
+  </div>
+  <table class="w-full text-sm">
+    <thead class="text-[11px] uppercase text-slate-500"><tr>
+      <th class="text-left p-2">indicator</th><th class="text-left p-2">when</th>
+      <th class="text-right p-2">latest</th><th class="text-right p-2">previous</th>
+      <th class="text-right p-2">expected</th><th class="text-left p-2">vs previous</th>
+      <th class="text-left p-2">vs expected</th>
+      <th class="text-left p-2" title="What the consensus implies if the release lands exactly at forecast. Computable from expected and previous alone — it needs no actual. A FORECAST, never a result.">if&nbsp;forecast&nbsp;holds</th>
+      <th class="text-left p-2">state</th></tr></thead>
+    <tbody>
+    {% for r in c.rows %}
+    <tr class="border-t border-slate-800 {{ 'opacity-60' if r.state == 'NOT_IN_WINDOW' }}">
+      <td class="p-2 text-slate-200" title="{{ r.title or r.label }}">{{ r.label }}
+        <span class="text-[10px] text-slate-600">{{ '↑ USD+' if r.higher_is_usd_bullish else '↓ USD+' }}</span></td>
+      <td class="p-2 text-xs text-slate-400">
+        {% if r.period %}{{ r.period.strftime('%d %b %H:%M') }}{% else %}—{% endif %}
+        {% if r.next_at and not r.released %}<span class="text-sky-400"> (due)</span>{% endif %}</td>
+      <td class="p-2 text-right font-mono text-slate-100">{{ r.actual or '·' }}</td>
+      <td class="p-2 text-right font-mono text-slate-400">{{ r.previous or '·' }}</td>
+      <td class="p-2 text-right font-mono text-slate-400">{{ r.expected or '·' }}</td>
+      {% for v in (r.vs_previous, r.vs_expected) %}
+      <td class="p-2 text-xs font-semibold {{ dir_style.get(v, 'text-amber-300') }}">{{ v }}</td>
+      {% endfor %}
+      <td class="p-2 text-xs italic {{ dir_style.get(r.expected_implies, 'text-slate-600') }}">{{ r.expected_implies }}</td>
+      <td class="p-2"><span class="px-1.5 py-0.5 rounded text-[10px] font-bold {{ state_style[r.state] }}"
+            title="{{ r.state_note }}">{{ r.state }}</span></td>
+    </tr>
+    {% endfor %}
+    {# ── 🔮 THE FORECAST ROW (v5.51) ──────────────────────────────────
+       What this category implies IF its releases land at consensus. It is
+       computed from `expected` vs `previous`, which the feed carries even
+       for rows whose `actual` never arrived — so a board at 0% coverage
+       still has something true to say. It is NEVER folded into the verdict
+       above: that one is a statement about what happened, this one about
+       what is forecast, and one number for both would be a claim nobody
+       could check. ── #}
+    <tr class="border-t-2 border-slate-700 bg-slate-800/40">
+      <td class="p-2 text-xs font-bold text-slate-300" colspan="7">
+        🔮 If the forecasts hold
+        <span class="font-normal text-slate-500">— consensus vs previous, not a result</span></td>
+      <td class="p-2 text-xs font-bold {{ dir_style.get(c.forecast, 'text-amber-300') }}">
+        {{ c.forecast }}</td>
+      <td class="p-2 text-[10px] text-slate-500">
+        {% if c.forecast_n %}{{ c.forecast_bullish }}↑ {{ c.forecast_bearish }}↓ n={{ c.forecast_n }}
+        {% else %}no forecast stored{% endif %}</td>
+    </tr>
+    </tbody>
+  </table>
+</div>
+{% endfor %}
+<p class="text-[11px] text-slate-500 mt-3">For a reader: <code class="text-slate-300">GET /api/v1/macro/scorecard</code> with an API key or the brain secret. v7 and v18 do not consult this page; macro belongs in the evidence tables before it may ever gate.</p>

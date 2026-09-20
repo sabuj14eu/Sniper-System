@@ -88,4 +88,71 @@
   </div>
 </div>
 </div>
+
+{# ── 🔮 THE CALL (v5.48) ────────────────────────────────────────────────
+   Dated, falsifiable, recorded before its horizon closes and scored after.
+   It decides nothing: no engine reads it and it reaches no executor. #}
+{% set dircolor = {'USD_UP':'bg-emerald-500/15 text-emerald-300 border-emerald-500/40',
+                   'USD_DOWN':'bg-rose-500/15 text-rose-300 border-rose-500/40',
+                   'NEUTRAL':'bg-slate-500/15 text-slate-200 border-slate-600',
+                   'UNKNOWN':'bg-amber-500/15 text-amber-300 border-amber-500/40'} %}
+<h2 class="text-xl font-bold text-white mt-8 mb-1">🔮 USD call — {{ call.horizon_days }}-day horizon</h2>
+<p class="text-sm text-slate-500 mb-3">
+  Derived from the scorecard below by a fixed rule. <b class="text-slate-300">It decides nothing</b> —
+  no engine reads it, it gates nothing, it reaches no executor. Recorded when made and scored
+  afterwards against DXY's own stored candles, so being wrong is as visible as being right.</p>
+<div class="grid md:grid-cols-3 gap-3 mb-6">
+  <div class="rounded-xl border p-4 {{ dircolor.get(call.direction, dircolor.UNKNOWN) }}">
+    <div class="text-xs uppercase opacity-70">the call</div>
+    <div class="text-3xl font-bold mt-1">{{ call.direction }}</div>
+    <div class="text-xs mt-2 opacity-80">
+      {% if call.score is not none %}score {{ '%+.2f'|format(call.score) }} ·
+      {{ call.bullish }}↑ {{ call.bearish }}↓ of {{ call.voting }} voting{% else %}no direction taken{% endif %}</div>
+  </div>
+  <div class="bg-slate-900 border border-slate-800 rounded-xl p-4">
+    <div class="text-xs uppercase text-slate-500">evidence completeness</div>
+    <div class="text-3xl font-bold text-white mt-1">{{ (call.confidence * 100)|round|int }}%</div>
+    <div class="text-xs text-slate-500 mt-2">the share of categories carrying a released figure.
+      <b class="text-slate-400">Not certainty</b> — this number never rises because the rule felt surer.</div>
+  </div>
+  <div class="bg-slate-900 border border-slate-800 rounded-xl p-4">
+    <div class="text-xs uppercase text-slate-500">track record</div>
+    {% if accuracy.hit_rate is not none %}
+    <div class="text-3xl font-bold text-white mt-1">{{ accuracy.hit_rate }}%
+      <span class="text-sm text-slate-500">of n={{ accuracy.n }}</span></div>
+    {% else %}<div class="text-3xl font-bold text-slate-500 mt-1">—</div>{% endif %}
+    <div class="text-xs mt-2 {{ 'text-amber-300' if accuracy.n < accuracy.evidence_floor else 'text-slate-500' }}">
+      {{ accuracy.verdict }}</div>
+    <div class="text-[10px] text-slate-600 mt-1">
+      {{ accuracy.pending }} pending · {{ accuracy.flat }} flat · {{ accuracy.unscorable }} unscorable</div>
+  </div>
+</div>
+<div class="bg-slate-900 border border-slate-800 rounded-xl p-3 mb-6 text-xs text-slate-400">
+  <b class="text-slate-300">How it is made:</b> {{ call.basis }}.
+  <span class="text-slate-500">Each CATEGORY votes once, not each indicator, so whichever
+  category the feed happens to carry most of cannot decide the answer. Fewer than three voting
+  categories is UNKNOWN, not NEUTRAL — an absent reading is not a flat one.</span>
+  {% if accuracy.rows %}
+  <details class="mt-2"><summary class="cursor-pointer text-slate-300">the last {{ accuracy.rows|length }} calls</summary>
+    <table class="w-full mt-2">
+      <thead class="text-[10px] uppercase text-slate-600"><tr>
+        <th class="text-left p-1">made</th><th class="text-left p-1">call</th>
+        <th class="text-left p-1">outcome</th><th class="text-left p-1">note</th></tr></thead>
+      <tbody>
+      {% for r in accuracy.rows %}
+      <tr class="border-t border-slate-800">
+        <td class="p-1 text-slate-400">{{ r.made_at.strftime('%d %b %H:%M') }}</td>
+        <td class="p-1 text-slate-200">{{ r.direction }}</td>
+        <td class="p-1 font-semibold {{ {'HIT':'text-emerald-300','MISS':'text-rose-300'}.get(r.outcome,'text-slate-400') }}">{{ r.outcome }}</td>
+        <td class="p-1 text-slate-500">{{ r.outcome_note or '—' }}</td>
+      </tr>
+      {% endfor %}
+      </tbody></table>
+  </details>{% endif %}
+</div>
+
+{# ── 📊 THE SCORECARD (moved here from /desk/macro in v5.48) ───────────── #}
+<h2 class="text-xl font-bold text-white mt-8 mb-1">📊 Macro scorecard — key USD data</h2>
+<p class="text-sm text-slate-500 mb-3">{{ b.direction_rule }} <b class="text-slate-300">{{ b.authority }}.</b></p>
+{% include "dash/_macro_scorecard.html" %}
 {% endblock %}

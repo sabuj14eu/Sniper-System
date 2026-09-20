@@ -62,7 +62,9 @@ from app.services.precision import px
 log = logging.getLogger("brotherbot.mgmt")
 
 RULESET = "mgmt-v1"
-NY_RULESET = "ny-v1"
+# v5.25 — ny-v2: the state is a function of an immutable per-bar fact
+# pack (services/session_state), never of the previous bar's word.
+NY_RULESET = "ny-v2"
 EVIDENCE = "UNVALIDATED"          # every rule, until Phase 2 says otherwise
 
 # The management vocabulary. WAIT/BUY/SELL/REJECT are the ENTRY engine's
@@ -101,11 +103,21 @@ NY_STATES = ("WAIT", "WATCH", "BREAKOUT_DEVELOPING", "BREAKOUT_CONFIRMED",
              # v4.33: a state for "I could not compute a state". An absent
              # panel is indistinguishable from a broken one — so the block
              # always renders, and when it cannot decide it SAYS WHY.
-             "FAULT")
+             "FAULT",
+             # v5.25 (ny-v2) — two states ny-v1 could not express:
+             #   BACK_IN_RANGE  a confirmed break whose retest FAILED — a
+             #                  close back inside by more than 0.5 ATR.
+             #                  ny-v1 had no branch for this bar, which is
+             #                  exactly how RETEST survived at 3.06 ATR.
+             #   EXPIRED        the session window is over. NO_TRADE meant
+             #                  both "market closed" and "session over" —
+             #                  one word, two facts.
+             "BACK_IN_RANGE", "EXPIRED")
 
 VALID_MIN = 30                    # two 15m closes; then EXPIRED, enforced
-NY_OPEN_H, NY_CLOSE_H = 13, 21    # mirrors market_time.SESSIONS
-PRE_RANGE_BARS = 8                # London morning: 8 x 15m before NY open
+# v5.25 — ONE definition of the window (services/session_window). These
+# names are kept for every existing reader; their values come from there.
+from app.services.session_window import NY_CLOSE_H, NY_OPEN_H, PRE_RANGE_BARS  # noqa: E402
 
 
 class RuleViolation(RuntimeError):
@@ -566,9 +578,25 @@ def assess_position(db: Session, trade: Trade, now: datetime | None = None) -> d
     # close". It was not close; it had traded. At that point the row's
     # claim to be open is the thing in question, not the trade.
     if r is not None and r <= -1.0:
+        # v5.25 — NUMERIC HYGIENE (item 11): the percentage is
+        # reproducible from named inputs on the same row, computed from
+        # the exact stored values (never from rounded display strings).
+        beyond = (sl - price) if buy else (price - sl)
+        levels["stop_through"] = {
+            "ticket": trade.ticket, "fill_price": entry,
+            "initial_stop": sl, "current_broker_stop": sl,
+            "current_price": price, "price_bar_ts": (price_at.isoformat()
+                                                    if price_at else None),
+            "risk_distance": round(risk, 6),
+            "distance_beyond_stop": round(beyond, 6),
+            "pct_of_risk_beyond": round((abs(r) - 1) * 100, 1),
+            "formula": "distance_beyond_stop ÷ risk_distance × 100"}
         return env("STOP_THROUGH", "EXIT",
                    [f"price {price} is {abs(r) - 1:.0%} of the risk BEYOND "
                     f"the broker stop {sl} ({dp})",
+                    f"inputs: fill {entry} · stop {sl} · price {price} · "
+                    f"risk {risk:.5g} · beyond {beyond:.5g} → "
+                    f"{beyond / risk * 100:.1f}% (ticket {trade.ticket or 'none'})",
                     "a stop that did not fire is not a stop: either the "
                     "broker already closed this ticket and the platform was "
                     "not told (this row is stale), or the stop is not where "
@@ -693,6 +721,14 @@ NY_MEANING = {
              "still being built.",
     "NO_TRADE": "This market is closed or outside its judged window — "
              "there is nothing to read.",
+    "BACK_IN_RANGE": "The range broke for real, price came back — and kept "
+             "coming: it closed back inside the range by more than half an "
+             "ATR. The retest failed; the breakout has been rejected and "
+             "the edge that broke is no longer a reference. A new break "
+             "needs two closes again.",
+    "EXPIRED": "The New York session is over. The last state is kept as "
+             "history — it describes what the session did, never what the "
+             "market is doing now.",
 }
 
 def _ny_next(state: str, hi, lo, direction: int, symbol: str) -> list[dict]:
@@ -722,10 +758,18 @@ def _ny_next(state: str, hi, lo, direction: int, symbol: str) -> list[dict]:
             {"if": f"a 15m closes through the OTHER edge {other}", "then": "REVERSAL — momentum flipped"}],
         "RETEST": [
             {"if": f"the retest holds and a 15m closes {word} {edge} again", "then": "CONTINUATION — the classic sequence completed"},
-            {"if": f"a 15m closes back {back} {edge}", "then": "the breakout is failing — back toward the range"}],
+            {"if": f"a 15m closes within 0.5 ATR of {edge} again", "then": "RETEST — re-evaluated on that bar, never remembered from this one"},
+            {"if": f"a 15m closes more than 0.5 ATR back inside the range", "then": "BACK_IN_RANGE — the retest failed, the breakout is rejected"}],
+        "BACK_IN_RANGE": [
+            {"if": f"a 15m closes above {h}", "then": "BREAKOUT_DEVELOPING up — the ladder restarts, two closes confirm"},
+            {"if": f"a 15m closes below {l}", "then": "BREAKOUT_DEVELOPING down — the ladder restarts, two closes confirm"},
+            {"if": "closes stay inside the range", "then": f"BACK_IN_RANGE holds — rotation inside {l}–{h}"}],
+        "EXPIRED": [
+            {"if": f"{NY_OPEN_H:02d}:00 UTC arrives tomorrow", "then": "a new pre-NY range is measured; nothing from this session carries over"}],
         "CONTINUATION": [
             {"if": f"closes stay {word} {edge}", "then": "the move keeps its trust"},
-            {"if": f"price returns to {edge}", "then": "the retest question reopens"}],
+            {"if": f"a 15m closes back within 0.5 ATR of {edge}", "then": "RETEST — the retest question reopens"},
+            {"if": f"a 15m closes more than 0.5 ATR back inside the range", "then": "BACK_IN_RANGE — the move is rejected"}],
         "FAILED_BREAKOUT": [
             {"if": f"rotation reaches the other edge {other}", "then": "the trap played out — watch that edge's own break"},
             {"if": "a fresh closed break of either edge", "then": "the breakout ladder restarts"}],
@@ -765,153 +809,151 @@ def ny_state(db: Session, symbol: str, now: datetime | None = None) -> dict:
                 "last_closed_bar_close_ts": None, "bar_clock": None,
                 "last_closed_bar_age_min": None,
                 "range_high": None, "range_low": None, "state": "FAULT",
-                "side": None, "level": None,
+                "side": None, "level": None, "phase": "FAULT",
+                "facts": None, "timeline": [], "session_window": None,
                 "detail": f"could not compute a NY state: "
                           f"{type(exc).__name__}: {str(exc)[:160]}"}
 
 
 def _ny_state(db: Session, symbol: str, now: datetime | None = None) -> dict:
     """The NY column: one deterministic state for the New York session,
-    from closed 15m bars. The pre-NY range is the London morning
-    (PRE_RANGE_BARS closed 15m bars before 13:00 UTC); states follow the
-    spec's vocabulary and every claim names the bars it came from."""
+    from closed 15m bars, judged by ny-v2 (services/session_state) over
+    the canonical window (services/session_window).
+
+    v5.25 — RECOMPUTED FROM AN IMMUTABLE FACT PACK ON EVERY CLOSED BAR.
+    ny-v1 carried `state` forward through the walk and only some bars
+    could change it; a close 3 ATR back inside the range after a retest
+    changed nothing, so RETEST survived. Every bar now yields its own
+    observation (range, edge, close, ATR + vintage, distance, phase,
+    explanation) and the envelope below is rendered from the LAST one.
+    The whole per-bar timeline rides along, so "recorded per closed 15m
+    bar" is true rather than asserted."""
+    from app.services.event_window import event_window
+    from app.services.session_state import (atr_series, check_all,
+                                            display_state, walk)
+    from app.services.session_window import (ny_window, pre_range,
+                                             session_bars)
+
     now = now or utcnow()
-    # v4.56 — REFRESH IDENTITY. The state is recomputed from closed bars
-    # on every render (nothing here is cached), but the page could not
-    # PROVE that: it now carries when this evaluation ran and which
-    # closed 15m bar it saw, so a reader can tell current from stale at
-    # a glance instead of trusting the panel's word.
+    win = ny_window(now)
     last = _closed_15m(db, symbol, n=1, now=now)
     last_ts = aware(last[-1].ts) if last else None
     base = {"symbol": symbol, "rule": NY_RULESET, "evidence": EVIDENCE,
             "created_at": now, "valid_until": now + timedelta(minutes=VALID_MIN),
             "as_of": now, "last_closed_bar_ts": last_ts,
-            # v5.16 — the bar's CLOSE, published beside its open. The
-            # panel read "latest closed 15m bar 20:30 UTC (61m since
-            # close)" at 21:46 and looked like broken arithmetic: 20:30
-            # is the bar's OPEN, it closed at 20:45, and 61m is measured
-            # from the close. Both numbers were right; only one of the
-            # two timestamps was ever shown. Show the span.
             "last_closed_bar_close_ts": (last_ts + timedelta(minutes=15)
                                          if last_ts else None),
-            # v5.17 — the shared phrasing, so this panel and every lane
-            # on the page describe the same bar with the same words.
             "bar_clock": bar_age(last_ts, "15m", now) if last_ts else None,
             "last_closed_bar_age_min": (
                 int((now - (last_ts + timedelta(minutes=15))).total_seconds()
                     // 60) if last_ts else None),
             "range_high": None, "range_low": None, "detail": "",
-            "side": None, "level": None}
+            "side": None, "level": None,
+            # v5.25 — the canonical facts every page reads from here
+            "phase": None, "facts": None, "timeline": [],
+            "session_window": win, "pre_range": None,
+            "news_overlay": None, "invariant_failures": []}
     ms = market_status(symbol, now)
     if not ms["open"]:
-        return {**base, "state": "NO_TRADE", "detail": ms["why"]}
-    ev = (db.query(EconomicEvent)
-          .filter(EconomicEvent.impact == "high",
-                  EconomicEvent.event_time >= now - timedelta(minutes=30),
-                  EconomicEvent.event_time <= now + timedelta(minutes=30))
-          .all())
-    ev = [e for e in ev if symbol in (e.affected_symbols or [])]
-    if ev:
-        base["next"] = _ny_next("HIGH_NEWS_RISK", 1.0, 0.0, 1, symbol)
-        return {**base, "state": "HIGH_NEWS_RISK",
-                "detail": f"high-impact event within 30 minutes: "
-                          f"{ev[0].title}"}
-    if now.hour >= NY_CLOSE_H:
-        return {**base, "state": "NO_TRADE",
-                "detail": f"NY closed at {NY_CLOSE_H:02d}:00 UTC — next "
-                          f"session opens {NY_OPEN_H:02d}:00 UTC"}
-    if now.hour < NY_OPEN_H:
-        mins = (NY_OPEN_H - now.hour) * 60 - now.minute
-        # v4.97 — the pre-NY range is still FORMING, so its edges are
-        # provisional; naming them is what makes "what happens next"
-        # answerable while the clock runs down.
+        return {**base, "state": "NO_TRADE", "phase": "NO_TRADE",
+                "detail": ms["why"]}
+
+    # the canonical event window (item 14) — the SAME ±30m every page reads
+    evw = event_window(db, symbol, now)
+    base["news_overlay"] = evw
+
+    if win["phase"] == "PRE":
+        mins = int((win["open_ts"] - now).total_seconds() // 60)
         pre_so_far = _closed_15m(db, symbol, n=PRE_RANGE_BARS, now=now)
         p_hi = max((c.high for c in pre_so_far), default=None)
         p_lo = min((c.low for c in pre_so_far), default=None)
-        return {**base, "state": "WAIT",
-                "detail": f"NY opens {NY_OPEN_H:02d}:00 UTC — in "
+        return {**base, "state": "WAIT", "phase": "PRE_SESSION",
+                "detail": f"NY opens {win['open_ts']:%H:%M} UTC — in "
                           f"{mins // 60}h {mins % 60:02d}m",
                 "range_high": p_hi, "range_low": p_lo,
                 "next": _ny_next("WAIT", p_hi, p_lo, 1, symbol)}
 
-    open_dt = now.replace(hour=NY_OPEN_H, minute=0, second=0, microsecond=0)
-    rows = _closed_15m(db, symbol, n=PRE_RANGE_BARS + 40, now=now)
-    pre = [c for c in rows if aware(c.ts) < open_dt][-PRE_RANGE_BARS:]
-    session = [c for c in rows if aware(c.ts) >= open_dt]
+    rows = _closed_15m(db, symbol, n=PRE_RANGE_BARS + 40 + 20, now=now)
     if not rows:
-        # The exact line the bot box asked for: name the missing input.
-        return {**base, "state": "FAULT",
+        return {**base, "state": "FAULT", "phase": "FAULT",
                 "detail": f"no stored 15m candles for {symbol} in the NY "
                           f"window — the range cannot be measured, so no "
                           f"state is claimed"}
-    if len(pre) < PRE_RANGE_BARS:
-        return {**base, "state": "WATCH",
-                "detail": f"only {len(pre)} of {PRE_RANGE_BARS} pre-NY 15m "
-                          f"bars stored (newest "
-                          f"{aware(rows[-1].ts):%H:%M} UTC) — range not "
-                          f"measurable yet"}
-    hi = max(c.high for c in pre)
-    lo = min(c.low for c in pre)
+    pr = pre_range(rows, win)
+    base["pre_range"] = pr
+    if not pr["complete"]:
+        state = "EXPIRED" if win["phase"] == "POST" else "WATCH"
+        text = (f"only {pr['bars']} of {PRE_RANGE_BARS} pre-NY 15m bars stored "
+                f"({pr['definition']}; newest stored {aware(rows[-1].ts):%H:%M} "
+                f"UTC) — range not measurable")
+        if state == "EXPIRED":
+            text = (f"NY closed at {win['close_ts']:%H:%M} UTC — {text} — "
+                    f"next session opens {win['open_ts']:%H:%M} UTC")
+        return {**base, "state": state, "phase": "EXPIRED" if state == "EXPIRED" else "NO_BREAKOUT",
+                "detail": text}
+    hi, lo = pr["high"], pr["low"]
     base.update(range_high=hi, range_low=lo)
-    a = atr(rows) or 0
 
-    # Walk the session bar by bar; the LAST transition wins.
-    state, detail = "WATCH", f"inside the pre-NY range {lo}–{hi}"
-    broken = 0          # +1 above, -1 below
-    confirmed = 0
-    streak = 0
-    retested = False
-    for c in session:
-        side = 1 if c.close > hi else -1 if c.close < lo else 0
-        if side and side == broken:
-            streak += 1
-        elif side:
-            if confirmed and side == -confirmed:
-                state = "REVERSAL"
-                detail = (f"confirmed break {'above' if confirmed > 0 else 'below'} "
-                          f"then a close beyond the OTHER edge at {c.close}")
-                confirmed, broken, streak = side, side, 1
-                continue
-            broken, streak = side, 1
-        else:
-            if streak and not confirmed:
-                state = "FAILED_BREAKOUT"
-                detail = (f"closed beyond {'high' if broken > 0 else 'low'} "
-                          f"then back inside at {c.close}")
-                broken, streak = 0, 0
-                continue
-            if confirmed:
-                edge = hi if confirmed > 0 else lo
-                if a and abs(c.close - edge) <= a * 0.5:
-                    retested, state = True, "RETEST"
-                    detail = f"price back within 0.5 ATR of the broken edge {edge}"
-            broken, streak = 0, 0
-            continue
-        if streak == 1 and not confirmed:
-            state = "BREAKOUT_DEVELOPING"
-            detail = (f"one close {'above' if broken > 0 else 'below'} the "
-                      f"range at {c.close}")
-        elif streak >= 2:
-            if confirmed and retested:
-                state = "CONTINUATION"
-                detail = "retest held and price closed beyond the edge again"
-            else:
-                confirmed = broken
-                state = "BREAKOUT_CONFIRMED"
-                detail = (f"{streak} consecutive closes "
-                          f"{'above' if broken > 0 else 'below'} the range")
-    # v5.09 — THE SIDE IS PART OF THE STATE. "BREAKOUT_CONFIRMED" alone
-    # forces the reader to hunt the detail string for the direction, and
-    # a state a reader has to decode is a state they will decode wrong.
-    # UP/DOWN with the level that broke, never BUY/SELL: this card judges
-    # what the market DID; only an engine may say what to do about it.
-    sign = confirmed or broken or 0
-    side = "UP" if sign > 0 else "DOWN" if sign < 0 else None
-    level = (hi if sign > 0 else lo if sign < 0 else None)
-    return {**base, "state": state, "detail": detail,
-            "side": side if state in _SIDED_STATES else None,
-            "level": level if state in _SIDED_STATES else None,
-            "next": _ny_next(state, hi, lo, confirmed or broken or 1, symbol)}
+    # per-bar ATR: the ATR that EXISTED at each bar, never a newer one
+    series = atr_series(rows)
+    idx = {aware(c.ts): i for i, c in enumerate(rows)}
+    sess = session_bars(rows, win)
+    bars = []
+    for c in sess:
+        i = idx[aware(c.ts)]
+        a, nbars = series[i]
+        bars.append({"ts": aware(c.ts), "close": float(c.close), "atr": a,
+                     "atr_vintage_ts": aware(c.ts), "atr_bars": nbars})
+    observations = walk(hi, lo, bars)
+    failures = check_all(observations)
+    if failures:
+        log.error("ny-v2 invariant failures for %s: %s", symbol, failures)
+    timeline = [{"t": o["bar_open_ts"].strftime("%H:%M"),
+                 "close_t": o["bar_close_ts"].strftime("%H:%M"),
+                 "phase": o["phase"], "state": display_state(o)[0],
+                 "side": o["side"], "close": o["close"],
+                 "distance_atr": o["distance_atr"], "atr": o["atr"],
+                 "explanation": o["explanation"]} for o in observations]
+
+    if win["phase"] == "POST":
+        final = observations[-1] if observations else None
+        fstate = display_state(final)[0] if final else "WATCH"
+        return {**base, "state": "EXPIRED", "phase": "EXPIRED",
+                "final_phase": final["phase"] if final else "NO_BREAKOUT",
+                "final_state": fstate, "facts": final, "timeline": timeline,
+                "level": final["broken_edge"] if final else None,
+                "detail": (f"NY closed at {win['close_ts']:%H:%M} UTC — final "
+                           f"state was {fstate}"
+                           + (f" · {final['explanation']}" if final else "")
+                           + f" · next session opens {win['open_ts']:%H:%M} UTC"),
+                "next": _ny_next("EXPIRED", hi, lo, 1, symbol),
+                "invariant_failures": failures}
+
+    if not observations:
+        return {**base, "state": "WATCH", "phase": "NO_BREAKOUT",
+                "detail": f"inside the pre-NY range {lo}–{hi} — no closed NY "
+                          f"bar yet",
+                "timeline": [], "next": _ny_next("WATCH", hi, lo, 1, symbol),
+                "invariant_failures": failures}
+    o = observations[-1]
+    state, side = display_state(o)
+    sign = 1 if o["breakout_direction"] == "UP" else -1 if o["breakout_direction"] == "DOWN" else 1
+    out = {**base, "state": state, "phase": o["phase"], "detail": o["explanation"],
+           "side": side, "level": o["broken_edge"],
+           "facts": o, "timeline": timeline,
+           "next": _ny_next(state, hi, lo, sign, symbol),
+           "invariant_failures": failures}
+    # HIGH_NEWS_RISK is an OVERLAY on the structural state, from the
+    # canonical ±EVENT_MIN window: the breakout facts stay intact
+    # underneath, so the page never loses the range while a release
+    # prints (ny-v1 threw the whole walk away for the news word).
+    if evw.get("in_event_window"):
+        out.update(state="HIGH_NEWS_RISK",
+                   detail=f"high-impact event within {evw['windows']['event_min']} "
+                          f"minutes: {evw['event']['title']} — structural "
+                          f"phase {o['phase']} underneath: {o['explanation']}",
+                   next=_ny_next("HIGH_NEWS_RISK", hi, lo, 1, symbol))
+    return out
 
 
 # ------------------------------------------------------------------ journal

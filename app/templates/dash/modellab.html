@@ -24,20 +24,29 @@
 <h3 class="font-semibold text-white mb-3">Model registry</h3>
 <div class="bg-slate-900 border border-slate-800 rounded-xl overflow-x-auto">
 <table class="data w-full">
-<tr><th>#</th><th>Name</th><th>Market</th><th>Horizon</th><th>Test acc</th><th>Base rate</th><th>Edge vs base</th><th>Fingerprint</th><th>When (UTC)</th></tr>
+<tr><th>#</th><th>Name</th><th>Market</th><th>Horizon</th><th>Validation acc</th><th>Base rate</th><th>Edge vs base</th><th>Holdout</th><th>Fingerprint</th><th>When (UTC)</th></tr>
 {% for m in models %}
+{% set va = m.metrics.get('validation', {}) %}
 {% set te = m.metrics.get('test', {}) %}
 <tr>
   <td>{{ m.id }}</td>
   <td><a href="/modellab/{{ m.id }}" class="text-brand font-semibold">{{ m.name }}</a></td>
   <td>{{ m.symbol }} {{ m.tf }}</td><td>+{{ m.horizon_bars }} bars</td>
-  <td>{{ te.get('accuracy', '—') }}%</td><td>{{ te.get('base_rate', '—') }}%</td>
-  <td class="{{ 'text-emerald-400' if te.get('edge_vs_base', 0) > 0 else 'text-rose-400' }}">{{ te.get('edge_vs_base', '—') }}%</td>
+  <td>{{ va.get('accuracy', '—') }}%</td><td>{{ va.get('base_rate', '—') }}%</td>
+  <td class="{{ 'text-emerald-400' if va.get('edge_vs_base', 0) > 0 else 'text-rose-400' }}">{{ va.get('edge_vs_base', '—') }}%</td>
+  {# v5.27 — the holdout column says SEALED until the one shot is spent. #}
+  <td class="text-xs">
+    {% if te.get('state') == 'SPENT' %}<span class="text-sky-300 font-semibold">SPENT</span> · acc {{ te.get('accuracy') }}% / base {{ te.get('base_rate') }}%
+    {% elif te.get('state') == 'SEALED' %}<span class="text-slate-400 font-semibold">SEALED</span> · {{ te.get('n') }} rows
+    {% elif te.get('n') is defined %}<span class="text-amber-400 font-semibold">LEGACY</span> · evaluated at training (pre-v5.27)
+    {% else %}—{% endif %}
+  </td>
   <td class="font-mono text-xs">{{ m.dataset_fingerprint }}</td>
   <td class="text-xs text-slate-500">{{ m.created_at.strftime('%m-%d %H:%M') }}</td>
 </tr>
-{% else %}<tr><td colspan="9" class="text-center text-slate-500 py-8">No models yet.</td></tr>{% endfor %}
+{% else %}<tr><td colspan="10" class="text-center text-slate-500 py-8">No models yet.</td></tr>{% endfor %}
 </table>
 </div>
-<p class="text-xs text-slate-600 mt-2">Judge on TEST (never train), and only the edge vs base rate — 55% accuracy on a 54% base rate is 1%, not 55%.</p>
+<p class="text-xs text-slate-600 mt-2">Judge a retrain on VALIDATION (never train), and only the edge vs base rate — 55% accuracy on a 54% base rate is 1%, not 55%.
+  The TEST slice is the FINAL HOLDOUT: <b>spent exactly once per experiment</b> (symbol · timeframe · horizon · feature set · engine version) from the model's page, and never re-armed by retraining — a new day is not a new experiment (Quant Lab Law, v5.27).</p>
 {% endblock %}

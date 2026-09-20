@@ -70,7 +70,7 @@ def build_session_view(db: Session, symbol: str, snap: dict | None = None) -> di
     if snap.get("candle_fresh") and atr:
         up1, up2 = recent_high, px_round(recent_high + atr, symbol)
         dn1, dn2 = recent_low, px_round(recent_low - atr, symbol)
-        struct = snap.get("structure") or "MIXED"
+        struct = snap.get("structure") or "UNKNOWN"  # v5.25: None is UNKNOWN, never MIXED
         view["scenarios"] = {
             "bull": f"Holding above {dn1} keeps the upside path open toward {up1}; "
                     f"acceptance above {up1} extends the move toward {up2}.",
