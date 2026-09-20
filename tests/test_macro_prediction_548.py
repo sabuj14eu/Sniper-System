@@ -35,7 +35,13 @@ def db(client):
     s.query(MacroPrediction).delete()
     s.query(EconomicEvent).filter(EconomicEvent.title.like("T548%")).delete(
         synchronize_session=False)
-    s.query(Candle).filter(Candle.symbol == "DXY", Candle.source == "t548").delete(
+    # EVERY t548 candle, not only DXY's. The first version of this line
+    # named the symbol, so the GOLD candle seeded to make the desk track a
+    # symbol leaked into the session database — and test_milestone2, which
+    # counts GOLD rows after ingesting XAUUSD, failed on a row this file
+    # left behind. A cleanup keyed on the marker cannot miss a symbol the
+    # way one keyed on the symbol can.
+    s.query(Candle).filter(Candle.source == "t548").delete(
         synchronize_session=False)
     s.commit()
     s.close()
