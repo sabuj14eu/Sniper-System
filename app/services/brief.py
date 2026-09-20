@@ -65,8 +65,17 @@ ABSOLUTE RULES:
   and never assert an outcome ("gold will rise").
 - The scenario has ALREADY been decided by a deterministic engine and is
   given to you. Explain it; never change it, never argue with it.
-- If the facts contain no news, say the news feed is unavailable. Do not
-  invent context.
+- TWO FEEDS, AND THEIR ABSENCES ARE DIFFERENT FACTS. `news_events` is
+  the economic calendar; `geo_events` is the geopolitical feed. An empty
+  list means that feed had nothing in the window. A feed is UNAVAILABLE
+  only when its state says so (`geo_feed_state`), and saying "the news
+  feed is unavailable" when it simply had nothing to report is a claim
+  about our plumbing that the facts do not support. Say which feed, and
+  say which of the two it is. Do not invent context for either.
+- A GEOPOLITICAL EVENT CARRIES NO DIRECTION. It is a keyword match over
+  a headline. You may explain the channel by which it could matter; you
+  may never conclude a side from it, and `direction` on every one of
+  them is UNKNOWN by design, not by omission.
 - NEWS HAS THREE DIMENSIONS and they are given to you by name in
   `news_dimensions`, each with the question it answers. Whenever you
   state a news level you MUST say which dimension it belongs to. Never
@@ -277,6 +286,52 @@ def _news_rows(db: Session, symbol: str) -> list[dict]:
                     "previous": getattr(e, "previous", None),
                     "actual": getattr(e, "actual", None),
                     "mapping": getattr(e, "mapping_note", "")})
+    return out
+
+
+def _geo_rows(db: Session, symbol: str) -> dict:
+    """The geopolitical arm, for a Brief that could not see it (v5.62).
+
+    `_news_rows` reads `EconomicEvent` and nothing else, so the Brief has
+    been structurally blind to the geopolitical feed since that feed was
+    built. It printed **"NEWS DATA UNAVAILABLE"** for BTC on a day the
+    news page held ten events for BTC — and "unavailable" says a feed is
+    broken, which is a different fact from "the calendar had nothing in
+    this window". That is the failure the geopolitical arm was created to
+    end, reappearing one page over.
+
+    ONE PIPELINE. This calls `news_facts`, the same read model the desk
+    and /news use. It does not classify anything itself: a second parser
+    here would be a second answer, and the two would drift.
+
+    THE EVENTS CARRY NO DIRECTION. They arrive with `impact_class`,
+    freshness and evidence, and their direction is UNKNOWN exactly as it
+    is everywhere else. The prose may explain a channel; it may not
+    conclude a side.
+    """
+    out = {"events": [], "feed": "UNKNOWN", "covered": None, "note": ""}
+    try:
+        from app.services.news_facts import for_symbol
+
+        f = for_symbol(db, symbol, limit=4)
+        out["feed"] = f["feed"]["state"]
+        out["covered"] = f["covered"]
+        out["note"] = f["coverage_note"]
+        out["events"] = [{
+            "headline": e["headline"], "event_type": e["event_type"],
+            "impact": e["impact_class"], "sources": e["sources"],
+            "published_at": e["published_at"].isoformat(),
+            "freshness": e["freshness"]["state"],
+            "age_min": e["freshness"]["age_min"],
+            "geography": e["geography"],
+            "event_confidence": e["event_confidence"],
+            "direction": e["for_symbol"]["direction"],
+            "authority": ("a keyword classification over a headline — an "
+                          "INFERENCE, weaker than a released figure, and it "
+                          "carries no direction"),
+        } for e in f["facts"]]
+    except Exception as exc:                     # noqa: BLE001 — state, not crash
+        out["note"] = f"geopolitical feed unreadable: {type(exc).__name__}"
     return out
 
 
@@ -518,6 +573,7 @@ def build_brief(db: Session, symbol: str, kind: str = "DAILY",
     atr_by_tf = {k: v for k, v in survey["atr_by_tf"].items() if v is not None}
     scen = scenarios_for(price, ladder, atr, symbol)
     news = _news_rows(db, symbol)
+    geo = _geo_rows(db, symbol)
     facts = {
         "symbol": symbol, "price": price, "atr": atr,
         "atr_by_tf": atr_by_tf,
@@ -535,6 +591,16 @@ def build_brief(db: Session, symbol: str, kind: str = "DAILY",
         # page from reading as a contradiction when a EUR event sets
         # ELEVATED beside a list of low-impact GOLD rows.
         "news_risk_scope": "calendar-wide (next HIGH-impact event on any asset)",
+        # v5.62 — the SECOND feed, which this fact pack never had. A war
+        # is not a data release, so a Brief reading only the calendar
+        # reported "no news" on the days that mattered most.
+        "geo_events": geo["events"],
+        "geo_feed_state": geo["feed"],
+        "geo_covered": geo["covered"],
+        "geo_note": geo["note"],
+        "geo_scope": ("geopolitical headlines from a fixed publisher list, "
+                      "classified by keyword — an INFERENCE, weaker than a "
+                      "released figure, and carrying NO direction"),
         "symbol_news_max_impact": (
             "high" if any(e["impact"] == "high" for e in news)
             else "medium" if any(e["impact"] == "medium" for e in news)

@@ -1,3 +1,50 @@
+## 5.62 — the Brief could not see the geopolitical feed
+
+**No schema change.** New keys land in the existing `market_briefs.facts`
+JSON column; briefs written before this release simply lack them and
+render unchanged.
+
+    📰 Recorded events cited (0) — NEWS DATA UNAVAILABLE for this
+    asset/window; no narrative was invented to fill it.
+
+Printed for BTC on a day `/news` held **ten events for BTC**.
+
+### Two faults in one sentence
+
+1. **`_news_rows` reads `EconomicEvent` and nothing else.** The Brief has
+   been structurally blind to the geopolitical arm since that arm was
+   built. *A war is not a data release* — the sentence the whole feed
+   exists because of — reappearing one page over.
+2. **"UNAVAILABLE" says a feed is BROKEN.** "The calendar had nothing in
+   this ±24h window" says it answered and was empty. A reader acts
+   differently on each, and only one is a reason to distrust the page.
+
+### The fix
+
+- **`_geo_rows`** puts `geo_events`, `geo_feed_state`, `geo_covered` and
+  `geo_note` into the fact pack. It calls `news_facts` — the same read
+  model the desk and `/news` use — and classifies nothing itself: a
+  second parser here would be a second answer, and the two would drift.
+- **Every geopolitical event arrives with `direction: UNKNOWN`** and an
+  authority string saying a keyword match carries none. The prose may
+  explain a channel; it may not conclude a side.
+- **The line now counts both feeds** — `(2 calendar · 4 geopolitical)` —
+  and distinguishes three absences: the geo feed is not LIVE (UNKNOWN,
+  not quiet) · no headline can reach this asset at all (a gap in the
+  rules) · both feeds answered and had nothing (a reading, not a broken
+  feed).
+- **The prompt told the model to make this mistake.** It said *"If the
+  facts contain no news, say the news feed is unavailable."* It now names
+  the two feeds, says an empty list is not an outage, and forbids
+  concluding a side from a geopolitical match.
+
+### And the bug the tests caught
+
+`brief` in the template is the **MarketBrief row**, not a dict, so
+`brief.get('geo_events')` raised — and the fact pack lives in its `facts`
+JSON column. Every new read is defensive, with a test that stores a brief
+carrying none of the new keys and asserts the page still renders.
+
 ## 5.61 — one sentence, not two saying the same thing
 
 The bias card footer rendered as:
