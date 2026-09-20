@@ -856,9 +856,44 @@
   </div>
   {% endif %}
 
+  {# ── TWO FEEDS, TWO ABSENCES (v5.62) ────────────────────────────────
+     This line read "NEWS DATA UNAVAILABLE" for BTC on a day /news held
+     ten events for BTC. Two faults in one sentence: the Brief could only
+     see the economic calendar, and "unavailable" says a feed is BROKEN,
+     which is a different fact from "the calendar had nothing in this
+     ±24h window". A reader acts differently on each. ── #}
+  {# `brief` is the MarketBrief ROW; the fact pack is its `facts` JSON
+     column. Briefs written before v5.62 simply have no geo keys, so
+     every read is defensive — an older brief must render, not 500. #}
+  {% set bf = brief.facts or {} %}
+  {% set geo = bf.get('geo_events') or [] %}
+  {% set geo_feed = bf.get('geo_feed_state') or 'UNKNOWN' %}
   <div class="mt-3">
-    <div class="text-xs text-slate-500 mb-1">📰 Recorded events cited ({{ brief.news | length }})
-      {% if not brief.news %}<span class="text-amber-400">— NEWS DATA UNAVAILABLE for this asset/window; no narrative was invented to fill it.</span>{% endif %}</div>
+    <div class="text-xs text-slate-500 mb-1">📰 Recorded events cited
+      ({{ brief.news | length }} calendar · {{ geo | length }} geopolitical)
+      {% if not brief.news and not geo %}
+        {% if geo_feed != 'LIVE' %}
+        <span class="text-amber-400">— the geopolitical feed is
+          <b>{{ geo_feed }}</b> and the calendar had nothing in this window,
+          so this is UNKNOWN, not quiet. No narrative was invented to fill it.</span>
+        {% elif bf.get('geo_covered') is false %}
+        <span class="text-amber-400">— no geopolitical headline can reach this
+          asset at all, and the calendar had nothing in this window.
+          {{ bf.get('geo_note') }}</span>
+        {% else %}
+        <span class="text-slate-400">— both feeds answered and had nothing in
+          this asset's window. That is a reading, not a broken feed, and no
+          narrative was invented to fill it.</span>
+        {% endif %}
+      {% endif %}</div>
+
+    {% for g in geo[:4] %}
+    <div class="text-[11px] text-slate-500">🌍 {{ g.freshness }} ·
+      <b class="text-slate-400">{{ g.headline[:90] }}</b> ·
+      {{ g.impact }} / {{ g.event_type }} · {{ g.sources | join(', ') }}
+      <span class="text-slate-600">· direction {{ g.direction }} (a keyword
+        match carries none)</span></div>
+    {% endfor %}
     {% for n in brief.news[:6] %}
     <div class="text-[11px] text-slate-500">{{ n.when }} · {{ n.event_time[11:16] }} UTC ·
       <b class="text-slate-400">{{ n.title }}</b> · {{ n.impact }}
