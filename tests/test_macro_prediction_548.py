@@ -386,7 +386,16 @@ class TestAssetHeadlineIsPerAsset:
         assert page.status_code == 200
         assert "geopolitical" in page.text, "the scope line must always show"
         assert "T548 Core CPI m/m" in page.text
-        assert "bias BEARISH" in page.text
+        # v5.60 — the released figure is now the 📅 NEXT EVENT card. The
+        # reading is the same arithmetic; what changed is that it is
+        # labelled FIGURE BIAS rather than the bare "bias", and it sits
+        # beside the actual and previous so a reader can re-derive it.
+        # The bare label had to go: its other branch printed "bias
+        # UNKNOWN" next to an event that had not happened.
+        assert "📅 NEXT EVENT" in page.text
+        assert "FIGURE BIAS: <b>BEARISH</b>" in page.text
+        assert "FIGURE RESULT" in page.text
+        assert "0.4" in page.text and "0.2" in page.text
 
     def test_the_legend_documents_the_bias_vocabulary(self, user_client):
         """Every literal the desk branches on is documented, or the legend

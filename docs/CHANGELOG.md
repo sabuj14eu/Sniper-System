@@ -1,3 +1,113 @@
+## 5.60 — CURRENT BIAS: one word for the human, strict evidence beneath
+
+**No schema change.**
+
+### The complaint
+
+The desk was technically honest and practically useless:
+
+    BTC: covered
+    Latest: HIGH impact / direction UNKNOWN
+    No validated directional evidence
+    event confidence UNKNOWN · direction confidence UNKNOWN
+
+Four separate UNKNOWNs and no answer to the question a human arrives
+with. **Honesty that takes four lines to say "nothing" is a reporting
+failure even when every line is true.**
+
+So the answer is one word, and **the strictness moved underneath it
+rather than going away**.
+
+    🧭 CURRENT BIAS — BTC
+    UNKNOWN                                        [NOT VALIDATED]
+    No validated out-of-sample relationship between CONFLICT and BTC
+    direction (n=0).
+    📰 News: HIGH / CONFLICT   📊 Direction confidence: UNKNOWN
+    📈 Evidence: n=0 (INSUFFICIENT)   🏷️ Convention: BEARISH
+
+### Five states, and the four absences are different facts
+
+    BULLISH · BEARISH   validated out-of-sample evidence supports a side
+    NEUTRAL             evidence exists and establishes NO edge
+    UNKNOWN             the absence of a measurement
+    EVENT_PENDING       the absence of an EVENT
+
+**NEUTRAL is a measurement that came back flat. UNKNOWN is the absence of
+a measurement. EVENT_PENDING is the absence of an event** — the system
+did not try and fail, there is nothing yet to try on. Collapsing them is
+exactly what put `bias UNKNOWN` beside a speech due in nineteen hours.
+
+### Only validated evidence sets the state
+
+Not the geopolitical keyword conventions; not the dollar-inverse
+convention behind a figure reading. Both are still **shown**, on their
+own row, labelled:
+
+    🏷️ Convention: BEARISH — asserted, not measured; not the current bias
+
+If a convention could set the state, this module would be the keyword
+classifier again in a nicer font — the exact failure v5.57 and v5.58 were
+built to end. A test asserts the convention is carried AND is not the
+state, in the same assertion.
+
+### The Evidence Law, enforced rather than described
+
+n<20 INSUFFICIENT (no direction, however clean) · 20-99 EMERGING · 100+
+JUDGEABLE. A validated entry under the floor yields UNKNOWN and names the
+floor it missed, and **its confidence is dropped too** — a confidence
+must not survive a sample that cannot support it.
+
+The BULLISH and BEARISH paths are tested with a patched gate, because a
+branch that has never run is a branch nobody can trust on the day it
+first matters:
+
+    🧭 CURRENT BIAS — OIL
+    BEARISH                                            [VALIDATED]
+    Validated evidence: CONFLICT event type → OIL downside.
+    n=87 clears the floor of 20 but is under ~100 — emerging, not settled.
+
+`VALIDATED_DIRECTIONS` itself is still `{}` in production, and a test in
+another file keeps it that way.
+
+### 📅 NEXT EVENT is its own card
+
+    📅 NEXT EVENT
+    FOMC Member Goolsbee Speaks        [LOW]        19h 01m
+    EVENT PENDING
+    No released outcome yet. No event-derived bias is available — the
+    system has not tried and failed, there is nothing yet to read.
+
+Released, it shows the arithmetic first and the reading second, so a
+reader can re-derive it: `FIGURE RESULT — actual 4.1% · previous 4.2% ·
+change -0.1` then `FIGURE BIAS: BULLISH`, or UNKNOWN with the reason when
+the indicator has no stated rule. The countdown is `19h 01m`, not `1141m`.
+
+**Kept apart from the bias card on purpose.** CURRENT BIAS is what the
+evidence supports now; NEXT EVENT is what is scheduled and has not
+happened. Mixing them is how a pending speech became a verdict.
+
+### The old asset-headline card was removed
+
+Superseded, not deleted — NEXT EVENT renders the same calendar event and
+NEWS CONTEXT the geopolitical side. It had to **go** rather than sit
+beside them: its last line read `bias UNKNOWN` next to an unhappened
+event, and leaving both on the page would have put the correct answer and
+the misleading one side by side, with the misleading one shorter.
+
+Two things it carried moved rather than vanishing: the **scope line**
+(every displayed number needs its authority) and the **specific**
+not-covered reason — v5.56's own rule is that a refusal is only honest if
+it names what cancels out, and the compact rewrite had replaced
+"risk-off bids both the dollar and the yen" with a generic sentence.
+
+### A test that guarded prose
+
+`test_no_second_news_parser_exists_in_the_desk` banned the word "keyword"
+in the desk block — and then the scope line legitimately used it. The
+block may DESCRIBE the pipeline; it may not reference the classifier's
+functions or fields. That is the difference between prose and a second
+parser, and the first version of the assertion could not tell them apart.
+
 ## 5.59 — six defects one live page found
 
 **No schema change.**

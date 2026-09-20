@@ -203,8 +203,13 @@ def test_no_second_news_parser_exists_in_the_desk():
             assert node.module != "app.services.geo_news", \
                 "intel.py imports the classifier — one pipeline only"
 
+    # The block may DESCRIBE the pipeline (its scope line says the
+    # classification is by keyword, which a reader needs). What it may not
+    # do is reference the classifier's functions or its internal fields —
+    # that is the difference between prose and a second parser, and the
+    # first version of this assertion could not tell them apart.
     desk = pathlib.Path("app/templates/dash/_news_facts.html").read_text()
-    for banned in ("classify", "matched", "keyword"):
+    for banned in ("classify(", "geo_news.", "CATEGORIES", "matched"):
         assert banned not in desk, f"the desk block references {banned!r}"
 
 

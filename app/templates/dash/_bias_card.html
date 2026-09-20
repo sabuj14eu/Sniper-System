@@ -1,0 +1,101 @@
+{# ══ 🧭 CURRENT BIAS + 📅 NEXT EVENT (v5.60) ════════════════════════════
+   WHAT THIS REPLACED. Four lines of separate UNKNOWNs and no answer to
+   the question a human arrives with. Honesty that takes four lines to
+   say "nothing" is a reporting failure even when every line is true.
+
+   TWO CARDS, NEVER ONE. CURRENT BIAS is what the evidence supports NOW;
+   NEXT EVENT is what is scheduled and has not happened. Mixing them is
+   how a speech due in nineteen hours came to read "bias UNKNOWN", which
+   says the system tried to determine a direction and failed. It did not
+   try — there is nothing yet to read.
+
+   THE CONVENTION IS SHOWN AND NEVER PROMOTED. It appears on its own row,
+   labelled `Convention:`, and the state above it is set only by
+   validated out-of-sample evidence. If a convention could set the state
+   this would be the keyword classifier again in a nicer font. ══ #}
+{% if bias or next_event %}
+{% set state_style = {'BULLISH':'text-emerald-300 border-emerald-500/40 bg-emerald-500/10',
+                      'BEARISH':'text-rose-300 border-rose-500/40 bg-rose-500/10',
+                      'NEUTRAL':'text-slate-300 border-slate-600/40 bg-slate-700/20',
+                      'UNKNOWN':'text-amber-200 border-amber-500/30 bg-amber-500/5',
+                      'EVENT_PENDING':'text-sky-200 border-sky-500/30 bg-sky-500/5'} %}
+<div class="grid md:grid-cols-2 gap-3 mb-5">
+
+  {# ── 🧭 CURRENT BIAS ─────────────────────────────────────────────── #}
+  {% if bias %}
+  <div class="rounded-xl border p-3 {{ state_style.get(bias.state, state_style['UNKNOWN']) }}">
+    <div class="flex items-baseline gap-2">
+      <span class="text-xs font-bold tracking-wide opacity-80">🧭 CURRENT BIAS</span>
+      <span class="text-xs font-bold">{{ bias.symbol }}</span>
+      {% if bias.validated %}
+      <span class="ml-auto text-[10px] px-1.5 py-0.5 rounded bg-emerald-900/60 text-emerald-300 font-bold"
+        title="{{ bias.evidence_tier }} — n={{ bias.evidence_n }}">VALIDATED</span>
+      {% else %}
+      <span class="ml-auto text-[10px] px-1.5 py-0.5 rounded bg-slate-800 text-slate-400 font-bold"
+        title="only validated out-of-sample evidence can set this state">NOT VALIDATED</span>
+      {% endif %}
+    </div>
+
+    <div class="text-2xl font-bold mt-1 leading-none">{{ bias.state }}</div>
+    <div class="text-[10px] opacity-70 mt-0.5">{{ bias.means }}</div>
+    <div class="text-[11px] mt-2 opacity-90">{{ bias.reason }}</div>
+
+    <div class="text-[10px] opacity-70 mt-2 space-y-0.5">
+      {% if bias.event_type %}
+      <div>📰 News: <b>{{ bias.impact }}</b> / {{ bias.event_type }}</div>{% endif %}
+      <div>📊 Direction confidence: <b>{{ bias.direction_confidence }}</b>
+        · Event confidence: <b>{{ bias.event_confidence }}</b></div>
+      <div>📈 Evidence: <b>n={{ bias.evidence_n }}</b> ({{ bias.evidence_tier }})</div>
+      {% if bias.convention %}
+      {# LABELLED, INERT, AND NEVER THE STATE ABOVE. #}
+      <div class="text-slate-500">🏷️ Convention: <b>{{ bias.convention }}</b>
+        <span class="opacity-80">— asserted, not measured; not the current bias</span></div>
+      {% endif %}
+      {% if bias.fault %}<div class="text-amber-300">⚠️ {{ bias.fault }}</div>{% endif %}
+    </div>
+    <div class="text-[10px] opacity-60 mt-2 border-t border-current/10 pt-1">
+      News is context only. {{ bias.authority }}</div>
+  </div>
+  {% endif %}
+
+  {# ── 📅 NEXT EVENT ───────────────────────────────────────────────── #}
+  {% if next_event %}
+  <div class="rounded-xl border p-3 {{ state_style.get(next_event.state, state_style['UNKNOWN']) }}">
+    <div class="flex items-baseline gap-2">
+      <span class="text-xs font-bold tracking-wide opacity-80">📅 NEXT EVENT</span>
+      {% if next_event.present %}
+      <span class="text-[10px] px-1.5 py-0.5 rounded bg-slate-800/70 text-slate-300 font-bold">{{ next_event.impact }}</span>
+      {% endif %}
+      {% if next_event.countdown %}
+      <span class="ml-auto text-xs font-mono font-bold">{{ next_event.countdown }}</span>
+      {% endif %}
+    </div>
+
+    {% if next_event.present %}
+    <div class="text-sm font-semibold mt-1">{{ next_event.title }}</div>
+    <div class="text-lg font-bold mt-1 leading-none">
+      {{ 'EVENT PENDING' if next_event.state == 'EVENT_PENDING' else next_event.state }}</div>
+
+    {% if next_event.released %}
+    <div class="text-[11px] mt-2 opacity-90">
+      <b>FIGURE RESULT</b> — actual <b>{{ next_event.actual or '·' }}</b>
+      · previous <b>{{ next_event.previous or '·' }}</b>
+      {% if next_event.change %}· change <b>{{ next_event.change }}</b>{% endif %}
+    </div>
+    <div class="text-[11px] mt-1">FIGURE BIAS: <b>{{ next_event.figure_bias }}</b></div>
+    {% else %}
+    <div class="text-[11px] mt-2 opacity-90">{{ next_event.reason }}</div>
+    {% endif %}
+    {% else %}
+    <div class="text-lg font-bold mt-1 leading-none">{{ next_event.state }}</div>
+    <div class="text-[11px] mt-2 opacity-90">{{ next_event.reason }}</div>
+    {% endif %}
+
+    {% if next_event.released and next_event.reason %}
+    <div class="text-[10px] opacity-70 mt-2">{{ next_event.reason }}</div>{% endif %}
+    <div class="text-[10px] opacity-60 mt-2 border-t border-current/10 pt-1">
+      A scheduled event is not a verdict. Nothing here is executable.</div>
+  </div>
+  {% endif %}
+</div>
+{% endif %}
