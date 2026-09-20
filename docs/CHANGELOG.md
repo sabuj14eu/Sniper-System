@@ -1,3 +1,35 @@
+## 5.65 — three display faults the live page showed
+
+**No schema change.**
+
+### A badge about a thesis that does not exist
+
+The monthly card read:
+
+    EVIDENCE NOT RECORDED
+    NO MONTHLY OUTLOOK RECORDED
+
+A statement about the evaluation of something that was never written.
+**This is the same fault v5.64 fixed one layer up** — evidence is a
+PROPERTY OF A THESIS, so with no thesis there is nothing to report, not
+an absence to report. The badge now renders only when an outlook exists.
+
+### The same counts three times on one screen
+
+The SYSTEM lane at the top of the monthly card carries the timeframe and
+macro counts, with "agreement is not validation" beside them. The card
+then printed them again three inches lower. Repetition is not more
+honesty — it is how a reader stops reading a line that matters. The
+duplicate is gone from the monthly card and kept on the weekly one,
+which has no SYSTEM lane above it.
+
+### A sentence that ran into the next one
+
+    ...it says nobody has published a view. — the bot box posts one to
+    /webhooks/brain/outlook.
+
+A dash after a full stop, left over from the v5.64 edit.
+
 ## 5.64 — the UNVALIDATED default, and two monthly lanes kept apart
 
 **SCHEMA: one column default changed, plus a one-line backfill.**

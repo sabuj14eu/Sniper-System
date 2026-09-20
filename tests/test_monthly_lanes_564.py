@@ -307,6 +307,66 @@ def test_a_broken_input_is_a_fault_not_a_crash(db, monkeypatch):
 
 # ── 4. THE DESK SHOWS THREE FACTS, NEVER ONE ───────────────────────────
 
+def test_an_absent_outlook_shows_no_evidence_badge_at_all(db, user_client):
+    """v5.65 — the card read "EVIDENCE NOT RECORDED" directly above "NO
+    MONTHLY OUTLOOK RECORDED": a statement about the evaluation of a
+    thesis that does not exist.
+
+    The same fault v5.64 fixed one layer up. Evidence is a PROPERTY OF A
+    THESIS — with no thesis there is nothing to report, not an absence
+    to report.
+    """
+    from app.database import SessionLocal
+    from app.models.trading import Candle
+
+    s = SessionLocal()
+    try:
+        now = datetime.now(timezone.utc).replace(second=0, microsecond=0)
+        for i in range(3):
+            s.add(Candle(symbol="XRP", tf="1h", ts=now - timedelta(hours=i + 1),
+                         open=2.0, high=2.1, low=1.9, close=2.05,
+                         volume=1, source="t565"))
+        s.commit()
+        page = user_client.get("/desk?symbol=XRP").text
+        assert "NO MONTHLY OUTLOOK RECORDED" in page
+        # The badge belongs to a thesis. There is none.
+        block = page[page.index("AUTHORED / HUMAN"):]
+        block = block[:block.index("</div>", block.index("NO MONTHLY OUTLOOK"))]
+        assert "EVIDENCE NOT RECORDED" not in block
+    finally:
+        s.query(Candle).filter(Candle.source == "t565").delete(
+            synchronize_session=False)
+        s.commit()
+        s.close()
+
+
+def test_the_counts_appear_once_on_the_monthly_card(db, user_client):
+    """The SYSTEM lane at the top of the card already carries them. The
+    same numbers three times on one screen is how a reader stops reading
+    a line that matters."""
+    from app.database import SessionLocal
+    from app.models.trading import Candle
+
+    s = SessionLocal()
+    try:
+        now = datetime.now(timezone.utc).replace(second=0, microsecond=0)
+        for i in range(3):
+            s.add(Candle(symbol="XRP", tf="1h", ts=now - timedelta(hours=i + 1),
+                         open=2.0, high=2.1, low=1.9, close=2.05,
+                         volume=1, source="t565b"))
+        s.commit()
+        page = user_client.get("/desk?symbol=XRP").text
+        # Once, on the weekly card, which has no SYSTEM lane above it.
+        assert page.count("context (counted, not felt)") == 1
+        # ...and the SYSTEM lane still carries its own.
+        assert "timeframes known" in page and "agreement is not validation" in page
+    finally:
+        s.query(Candle).filter(Candle.source == "t565b").delete(
+            synchronize_session=False)
+        s.commit()
+        s.close()
+
+
 def test_the_desk_shows_both_lanes_apart(db, user_client):
     from app.database import SessionLocal
     from app.models.trading import Candle
