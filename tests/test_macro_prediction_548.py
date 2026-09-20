@@ -278,3 +278,113 @@ class TestThePageAndTheMove:
 
     def test_the_page_says_confidence_is_not_certainty(self, user_client):
         assert "Not certainty" in user_client.get("/macro").text
+
+
+class TestAssetHeadlineIsPerAsset:
+    """v5.49 — one headline beside the asset, and never another asset's.
+
+    The failure mode this exists to prevent is a fallback: "show the next
+    big event" prints the same line beside all twenty markets, which tells
+    a reader nothing while looking like it tells them something.
+    """
+
+    def _ev(self, db, title, when, symbols, impact="high", actual=None, previous=None):
+        db.add(EconomicEvent(title=title, impact=impact, currency="USD",
+                             affected_symbols=symbols, event_time=when,
+                             actual=actual, previous=previous))
+        db.commit()
+
+    def test_two_assets_never_share_one_headline(self, db):
+        """The requirement, stated directly: no same news across asset types.
+
+        Asserted as a difference rather than as an absence, because the
+        seeded database already carries events of its own — and a test that
+        assumed an empty calendar would pass for the wrong reason.
+        """
+        from app.services.news_lens import asset_headline
+
+        self._ev(db, "T548 GOLD-only Core CPI m/m", _now() - timedelta(minutes=30),
+                 ["GOLD"], actual="0.4", previous="0.2")
+        gold = asset_headline(db, "GOLD")
+        other = asset_headline(db, "US100")
+        assert gold["title"] != other["title"], "one headline printed beside two assets"
+        assert "GOLD-only" in gold["title"]
+        assert "GOLD-only" not in (other["title"] or "")
+
+    def test_a_symbol_nothing_maps_to_gets_no_headline_at_all(self, db):
+        from app.services.news_lens import asset_headline
+
+        h = asset_headline(db, "ZZZNOTHING")
+        assert h["present"] is False and h["bias"] == "UNKNOWN"
+        assert "not this asset's news" in h["why"]
+
+    def test_the_mapped_symbol_gets_it(self, db):
+        from app.services.news_lens import asset_headline
+
+        self._ev(db, "T548 Core CPI m/m", _now() - timedelta(minutes=30), ["GOLD"],
+                 actual="0.4", previous="0.2")
+        h = asset_headline(db, "GOLD")
+        assert h["present"] and "Core CPI" in h["title"]
+
+    def test_an_inverse_asset_flips_the_dollars_direction(self, db):
+        """A stated convention, not a measured fact — and the row says so."""
+        from app.services.news_lens import asset_headline
+
+        self._ev(db, "T548 Core CPI m/m", _now() - timedelta(minutes=30), ["GOLD"],
+                 actual="0.4", previous="0.2")
+        h = asset_headline(db, "GOLD")
+        assert h["usd"] == "USD Bullish" and h["bias"] == "BEARISH"
+        assert "INVERSE" in h["why"]
+
+    def test_a_scheduled_release_carries_no_bias(self, db):
+        from app.services.news_lens import asset_headline
+
+        self._ev(db, "T548 Core CPI m/m", _now() + timedelta(hours=2), ["GOLD"])
+        h = asset_headline(db, "GOLD")
+        assert h["present"] and h["released"] is False
+        assert h["bias"] == "UNKNOWN" and "not released yet" in h["why"]
+
+    def test_high_impact_outranks_merely_nearer(self, db):
+        """A HIGH four hours out beats a LOW ten minutes away — the order a
+        desk actually cares about."""
+        from app.services.news_lens import asset_headline
+
+        self._ev(db, "T548 Core CPI m/m", _now() + timedelta(hours=4), ["GOLD"])
+        self._ev(db, "T548 Housing Starts", _now() + timedelta(minutes=10), ["GOLD"],
+                 impact="low")
+        assert "Core CPI" in asset_headline(db, "GOLD")["title"]
+
+    def test_it_says_what_it_cannot_see(self, db):
+        """The feed is the economic calendar. A war is not in it, and the day
+        that matters is the day someone reads silence as calm."""
+        from app.services.news_lens import asset_headline
+
+        assert "geopolitical" in asset_headline(db, "GOLD")["scope"]
+
+    def test_it_never_raises(self, db):
+        from app.services.news_lens import asset_headline
+
+        assert asset_headline(db, "NOSUCHSYMBOL")["present"] is False
+
+    def test_the_desk_renders_it_once_a_symbol_is_tracked(self, db, user_client):
+        """The desk tracks a symbol only when candles exist for it — with an
+        empty store there is no asset to headline, and the block correctly
+        renders nothing. So the fixture makes one tracked.
+        """
+        db.add(Candle(symbol="GOLD", tf="15m", ts=_now() - timedelta(minutes=30),
+                      open=4200, high=4205, low=4195, close=4201, volume=1,
+                      source="t548"))
+        self._ev(db, "T548 Core CPI m/m", _now() - timedelta(minutes=30), ["GOLD"],
+                 actual="0.4", previous="0.2")
+        page = user_client.get("/desk?symbol=GOLD")
+        assert page.status_code == 200
+        assert "geopolitical" in page.text, "the scope line must always show"
+        assert "T548 Core CPI m/m" in page.text
+        assert "bias BEARISH" in page.text
+
+    def test_the_legend_documents_the_bias_vocabulary(self, user_client):
+        """Every literal the desk branches on is documented, or the legend
+        audit fails — which is how this vocabulary got caught on the way in."""
+        page = user_client.get("/desk/legend")
+        assert "Asset headline bias" in page.text
+        assert "LEGEND AUDIT PASS" in page.text

@@ -146,3 +146,100 @@ def news_lens(db: Session, symbol: str, now: datetime | None = None) -> dict:
     values = {d["value"] for d in dims}
     return {**base, "dims": dims, "disagree": len(values) > 1,
             "calendar_risk": cal, "symbol_news": sym, "event_window": window}
+
+
+# ─────────────────────────────────────────────────────────────────────────
+# 📰 ASSET HEADLINE (v5.49) — one line, for THIS asset, beside its name.
+#
+# PER-SYMBOL BY CONSTRUCTION. It reads only events whose `affected_symbols`
+# contain the symbol, and when none does it says so. There is deliberately
+# NO fallback to "the next big event" — a fallback is exactly how the same
+# headline ends up printed beside all twenty markets, which tells a reader
+# nothing and looks like it tells them something.
+#
+# THE BIAS IS ARITHMETIC, NOT AN OPINION. Released actual vs previous gives
+# a USD direction by the scorecard's fixed per-indicator rule; the asset's
+# own stated convention (reaction.INVERSE_TO_DXY — a convention, versioned,
+# not a discovered fact) turns that into a bias for this asset. Not
+# released, not parseable, or no stated convention → UNKNOWN. Never a guess.
+#
+# WHAT IT CANNOT SEE, AND SAYS SO. The only feed behind this is the
+# economic calendar. Wars, strikes, emergency alerts and central-bank
+# surprises are not in it and will never appear here. A quiet headline is
+# therefore NOT a quiet world — the page says that in words, because the
+# day it matters is the day someone reads silence as calm.
+# ─────────────────────────────────────────────────────────────────────────
+
+HEADLINE_RULE = "asset-headline-v1"
+HEADLINE_WINDOW_H = 48
+FEED_SCOPE = ("economic calendar only — geopolitical and breaking news are "
+              "NOT in this feed and cannot appear here; silence here is not "
+              "a quiet world")
+
+
+def asset_headline(db: Session, symbol: str, now: datetime | None = None) -> dict:
+    """The one event that matters most for THIS symbol. Never raises."""
+    from app.services.macro_scorecard import (BEARISH, BULLISH, UNKNOWN,
+                                              _match, CATEGORIES, direction)
+
+    now = aware(now) if now else _utcnow()
+    out = {"rule": HEADLINE_RULE, "symbol": symbol, "as_of": now,
+           "present": False, "title": "", "impact": "", "when": None,
+           "minutes": None, "released": False, "usd": UNKNOWN,
+           "bias": UNKNOWN, "why": "", "scope": FEED_SCOPE, "fault": ""}
+    try:
+        rows = (db.query(EconomicEvent)
+                .filter(EconomicEvent.event_time >= now - timedelta(hours=HEADLINE_WINDOW_H),
+                        EconomicEvent.event_time <= now + timedelta(hours=HEADLINE_WINDOW_H))
+                .all())
+        mine = [e for e in rows if symbol in (e.affected_symbols or [])]
+        if not mine:
+            out["why"] = (f"no calendar event in ±{HEADLINE_WINDOW_H}h maps to {symbol}. "
+                          "Another asset's headline is not this asset's news, so none "
+                          "is shown")
+            return out
+        # Strongest first, then nearest to now — a HIGH four hours out beats
+        # a LOW ten minutes away, which is the order a desk actually cares about.
+        best = min(mine, key=lambda e: (-_IMPACT_RANK.get((e.impact or "").lower(), 0),
+                                        abs((aware(e.event_time) - now).total_seconds())))
+        ts = aware(best.event_time)
+        out.update({"present": True, "title": best.title[:120],
+                    "impact": (best.impact or "").upper() or "UNKNOWN",
+                    "when": ts, "minutes": round((ts - now).total_seconds() / 60),
+                    "released": best.actual not in (None, "")})
+
+        higher = None
+        for _cat, patterns in CATEGORIES:
+            hit = _match(best.title, patterns)
+            if hit:
+                higher = hit[1]
+                break
+        if not out["released"]:
+            out["why"] = ("not released yet — a scheduled event has no figure, "
+                          "so it carries no bias")
+            return out
+        if higher is None:
+            out["why"] = (f"released ({best.actual}), but this indicator has no stated "
+                          "direction rule, so its USD effect is UNKNOWN rather than guessed")
+            return out
+        usd = direction(best.actual, best.previous, higher)
+        out["usd"] = usd
+        if usd in (BULLISH, BEARISH):
+            from app.services.reaction import INVERSE_TO_DXY
+
+            if symbol in INVERSE_TO_DXY:
+                out["bias"] = "BEARISH" if usd == BULLISH else "BULLISH"
+                out["why"] = (f"{best.actual} vs {best.previous} previous → {usd}; "
+                              f"{symbol} is stated INVERSE to the dollar, so the bias "
+                              "flips. A stated convention, not a measured fact")
+            else:
+                out["bias"] = "BULLISH" if usd == BULLISH else "BEARISH"
+                out["why"] = (f"{best.actual} vs {best.previous} previous → {usd}; "
+                              f"{symbol} has no inverse convention, so it follows the dollar")
+        else:
+            out["why"] = (f"released ({best.actual} vs {best.previous} previous) but the "
+                          "comparison is not directional")
+        return out
+    except Exception as exc:                    # noqa: BLE001 — state, not crash
+        out["fault"] = f"{type(exc).__name__}: {str(exc)[:120]}"
+        return out

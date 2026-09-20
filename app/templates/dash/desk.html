@@ -25,6 +25,34 @@
   <span class="text-xs text-slate-600">{{ symbols | length }} tracked markets · {{ now.strftime('%H:%M') }} UTC</span>
 </form>
 
+{# ══ 📰 ASSET HEADLINE (v5.49) — one line, for THIS asset only. Never
+   borrowed from another market: when nothing maps to this symbol it says
+   so, because a fallback headline beside every asset tells a reader
+   nothing while looking like it tells them something. ══ #}
+{% if headline %}
+{% set bcolor = {'BULLISH':'text-emerald-300 border-emerald-500/40 bg-emerald-500/10',
+                 'BEARISH':'text-rose-300 border-rose-500/40 bg-rose-500/10'} %}
+<div class="rounded-xl border p-3 mb-5 text-sm
+     {{ bcolor.get(headline.bias, 'text-amber-200 border-amber-500/30 bg-amber-500/5') }}">
+  <div class="flex flex-wrap items-center gap-2">
+    <b>{{ symbol }}</b>
+    {% if headline.present %}
+      <span class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-slate-800 text-slate-300">{{ headline.impact }}</span>
+      <span class="text-slate-100">{{ headline.title }}</span>
+      <span class="text-xs text-slate-400">
+        {% if headline.minutes is not none and headline.minutes > 0 %}in {{ headline.minutes }}m
+        {% elif headline.minutes is not none %}{{ -headline.minutes }}m ago{% endif %}</span>
+      <span class="ml-auto font-bold">bias {{ headline.bias }}</span>
+    {% else %}
+      <span class="text-slate-300">no headline for this asset</span>
+      <span class="ml-auto font-bold">bias UNKNOWN</span>
+    {% endif %}
+  </div>
+  <div class="text-xs mt-1 opacity-80">{{ headline.why }}</div>
+  <div class="text-[10px] text-slate-500 mt-1">{{ headline.scope }}</div>
+</div>
+{% endif %}
+
 {# ══ 🗺️ OUTLOOK CHIPS (v4.53) — the desk is the main page, so the
    standing weekly/monthly view (or its ABSENCE) is visible at the top
    without scrolling to Row 2. ABSENT, NEVER CARRIED FORWARD: an

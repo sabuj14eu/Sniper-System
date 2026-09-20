@@ -864,7 +864,7 @@ def trade_desk(request: Request, symbol: str = "", brief_error: str = "",
     from app.services.desk import desk_view, tracked_symbols
     from app.services.evidence_lab import desk_summary
     from app.services.feed_diag import feed_diagnosis
-    from app.services.news_lens import news_lens
+    from app.services.news_lens import asset_headline, news_lens
 
     symbols = tracked_symbols(db)
     if symbol:
@@ -920,6 +920,10 @@ def trade_desk(request: Request, symbol: str = "", brief_error: str = "",
         # v5.16 — three news dimensions, each carrying its question, so
         # LOW here and HIGH there stop reading as a contradiction.
         "news_lens": news_lens(db, symbol) if symbol else None,
+        # v5.49 — one headline for THIS asset, beside its name. Per-symbol by
+        # construction: no fallback to a global event, because a fallback is
+        # how one headline ends up printed beside all twenty markets.
+        "headline": asset_headline(db, symbol) if symbol else None,
     })
 
 

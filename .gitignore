@@ -14,3 +14,8 @@ uploads/
 .DS_Store
 tools/brother_developer/evidence/
 tools/brother_developer/ledger/
+
+# Test database artifacts (pytest creates and deletes these; a journal
+# file left behind by an interrupted run is not source).
+test_brotherbot.db
+test_brotherbot.db-journal

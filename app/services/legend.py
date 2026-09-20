@@ -231,6 +231,44 @@ def _feed_specimens() -> list[dict]:
             for v, d, m, x in rows]
 
 
+def _headline_bias_specimens() -> list[dict]:
+    """v5.49 — the asset headline's bias vocabulary.
+
+    Three states and two of them are absences, which is the point: a
+    scheduled release and an unmapped symbol are not the same silence, and
+    neither is a flat market.
+    """
+    base = {"rule": "asset-headline-v1", "symbol": "GOLD", "present": True,
+            "title": "Core CPI m/m", "impact": "HIGH", "minutes": -35,
+            "released": True, "usd": "USD Bullish", "bias": "BEARISH",
+            "why": "0.4 vs 0.2 previous → USD Bullish; GOLD is stated INVERSE "
+                   "to the dollar, so the bias flips"}
+    return [
+        {"value": "BEARISH", "specimen": base,
+         "meaning": "the released figure moved the dollar's way and this asset "
+                    "is stated INVERSE to the dollar, so its bias flips. A "
+                    "stated convention (reaction.INVERSE_TO_DXY), not a "
+                    "measured fact"},
+        {"value": "BULLISH",
+         "specimen": {**base, "usd": "USD Bearish", "bias": "BULLISH",
+                      "why": "0.1 vs 0.3 previous → USD Bearish; GOLD is stated "
+                             "INVERSE to the dollar, so the bias flips"},
+         "meaning": "the mirror image — the dollar weakened on the release and "
+                    "this asset is inverse to it"},
+        {"value": "UNKNOWN",
+         "specimen": {**base, "released": False, "minutes": 95,
+                      "usd": "UNKNOWN", "bias": "UNKNOWN",
+                      "why": "not released yet — a scheduled event has no "
+                             "figure, so it carries no bias"},
+         "meaning": "no bias is taken. Three different reasons reach it and "
+                    "each says which: not released yet, no stated direction "
+                    "rule for that indicator, or no event maps to this symbol "
+                    "at all. NEVER shown because the market looks calm — the "
+                    "feed is the economic calendar only, and geopolitical news "
+                    "cannot appear here at all"},
+    ]
+
+
 def _trend_specimens() -> list[dict]:
     base = {"tf": "15m", "state": "OK", "reason": "", "bars": 260,
             "ema200": 4012.3, "price": 4030.1, "dist_pct": 0.44,
@@ -681,6 +719,11 @@ def registry() -> list[dict]:
         ("feed", "Feed diagnosis", "is this symbol behind ALONE, or is the whole feed behind with it?",
          "feed_diag.feed_diagnosis", "feed-diag-v1", "feed", _feed_specimens,
          "decided from the cohort of every other tracked feed; never concludes retired or not-expected from silence."),
+        ("headline_bias", "Asset headline bias", "what does this asset's own headline imply for it?",
+         "news_lens.asset_headline", "asset-headline-v1", "headline_bias", _headline_bias_specimens,
+         "per-symbol by construction — no fallback to a global event, because a fallback prints the "
+         "same headline beside all twenty markets. Economic calendar only: geopolitical news is not "
+         "in the feed and silence here is not a quiet world."),
         ("trend", "Trend context label_state", "does a trend label exist, and if not, why not?",
          "trend_context.ema200_context", "trend-ctx-v1", "trend", _trend_specimens,
          "two different absences, never one word: no EMA200 (under 200 bars) vs trend WITHHELD (stale bars)."),
