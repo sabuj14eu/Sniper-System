@@ -276,7 +276,16 @@ def headline_for(db: Session, symbol: str, now: datetime | None = None) -> dict:
                         "arithmetic, the stronger claim")
 
     out = {"rule": HEADLINE_RULE, "symbol": symbol, "as_of": now,
-           "calendar": cal, "geo": None, "feed": None, "shown": cal}
+           "calendar": cal, "geo": None, "feed": None, "shown": cal,
+           # ABSENCE IS NOT ZERO. False means no geopolitical headline can
+           # reach this asset at all — not that none arrived today. The
+           # template must be able to tell those apart, or an asset this
+           # feed is structurally blind to looks permanently calm.
+           "geo_covers": geo_news.covers(symbol),
+           "geo_gap_reason": geo_news.NO_CONVENTION_REASON.get(
+               symbol, "no category in geo_news.py lists this symbol, so no "
+                       "geopolitical headline can reach it — this is a gap in "
+                       "the rules, not a quiet day")}
     try:
         row = geo_news.for_symbol(db, symbol, now)
         out["feed"] = geo_news.feed_state(db, now)
