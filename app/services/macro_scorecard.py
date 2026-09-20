@@ -211,6 +211,19 @@ def board(db: Session, now: datetime | None = None,
                                 if state == RELEASED else UNKNOWN),
                 "vs_expected": (direction(e.actual, e.expected, higher)
                                 if state == RELEASED else UNKNOWN),
+                # v5.51 — THE FORWARD ROW. What the consensus implies if the
+                # release lands exactly at forecast. Computable from
+                # `expected` and `previous` alone, which the feed carries
+                # even for rows whose `actual` never arrived — and on this
+                # box that is every row. A board at 0% coverage still holds
+                # 27 forecasts, and showing nothing while holding them is a
+                # worse answer than showing what they imply.
+                #
+                # IT IS NOT A RESULT. It says what WOULD follow, not what
+                # did; it is counted separately and never enters the
+                # category verdict, which stays a statement about releases.
+                "expected_implies": (direction(e.expected, e.previous, higher)
+                                     if e else UNKNOWN),
                 "next_at": aware(pending[label].event_time) if label in pending else None,
                 "source": ("calendar feed (brain hourly post), stored verbatim"
                            if e else "no stored row for this indicator"),
@@ -219,10 +232,20 @@ def board(db: Session, now: datetime | None = None,
         known = [r["vs_previous"] for r in ordered if r["vs_previous"] in (BULLISH, BEARISH)]
         bull, bear = known.count(BULLISH), known.count(BEARISH)
         verdict = (UNKNOWN if not known else BULLISH if bull > bear else BEARISH if bear > bull else NEUTRAL)
+        # The forward verdict, from forecasts rather than results. Same
+        # counting rule, kept in its own fields so the two can never be read
+        # as one number.
+        fwd = [r["expected_implies"] for r in ordered
+               if r["expected_implies"] in (BULLISH, BEARISH)]
+        f_bull, f_bear = fwd.count(BULLISH), fwd.count(BEARISH)
+        forecast = (UNKNOWN if not fwd else BULLISH if f_bull > f_bear
+                    else BEARISH if f_bear > f_bull else NEUTRAL)
         counts = {s: sum(1 for r in ordered if r["state"] == s)
                   for s in (RELEASED, SCHEDULED, NO_FIGURE, NOT_IN_WINDOW)}
         cats.append({"name": cat_name, "rows": ordered, "verdict": verdict,
                      "n": len(known), "bullish": bull, "bearish": bear,
+                     "forecast": forecast, "forecast_n": len(fwd),
+                     "forecast_bullish": f_bull, "forecast_bearish": f_bear,
                      "states": counts,
                      "missing": [r["label"] for r in ordered if r["state"] == NOT_IN_WINDOW]})
     return {"rule": RULE, "as_of": now, "lookback_days": lookback_days,

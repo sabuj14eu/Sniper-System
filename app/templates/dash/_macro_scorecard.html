@@ -39,7 +39,9 @@
       <th class="text-left p-2">indicator</th><th class="text-left p-2">when</th>
       <th class="text-right p-2">latest</th><th class="text-right p-2">previous</th>
       <th class="text-right p-2">expected</th><th class="text-left p-2">vs previous</th>
-      <th class="text-left p-2">vs expected</th><th class="text-left p-2">state</th></tr></thead>
+      <th class="text-left p-2">vs expected</th>
+      <th class="text-left p-2" title="What the consensus implies if the release lands exactly at forecast. Computable from expected and previous alone — it needs no actual. A FORECAST, never a result.">if&nbsp;forecast&nbsp;holds</th>
+      <th class="text-left p-2">state</th></tr></thead>
     <tbody>
     {% for r in c.rows %}
     <tr class="border-t border-slate-800 {{ 'opacity-60' if r.state == 'NOT_IN_WINDOW' }}">
@@ -54,10 +56,29 @@
       {% for v in (r.vs_previous, r.vs_expected) %}
       <td class="p-2 text-xs font-semibold {{ dir_style.get(v, 'text-amber-300') }}">{{ v }}</td>
       {% endfor %}
+      <td class="p-2 text-xs italic {{ dir_style.get(r.expected_implies, 'text-slate-600') }}">{{ r.expected_implies }}</td>
       <td class="p-2"><span class="px-1.5 py-0.5 rounded text-[10px] font-bold {{ state_style[r.state] }}"
             title="{{ r.state_note }}">{{ r.state }}</span></td>
     </tr>
     {% endfor %}
+    {# ── 🔮 THE FORECAST ROW (v5.51) ──────────────────────────────────
+       What this category implies IF its releases land at consensus. It is
+       computed from `expected` vs `previous`, which the feed carries even
+       for rows whose `actual` never arrived — so a board at 0% coverage
+       still has something true to say. It is NEVER folded into the verdict
+       above: that one is a statement about what happened, this one about
+       what is forecast, and one number for both would be a claim nobody
+       could check. ── #}
+    <tr class="border-t-2 border-slate-700 bg-slate-800/40">
+      <td class="p-2 text-xs font-bold text-slate-300" colspan="7">
+        🔮 If the forecasts hold
+        <span class="font-normal text-slate-500">— consensus vs previous, not a result</span></td>
+      <td class="p-2 text-xs font-bold {{ dir_style.get(c.forecast, 'text-amber-300') }}">
+        {{ c.forecast }}</td>
+      <td class="p-2 text-[10px] text-slate-500">
+        {% if c.forecast_n %}{{ c.forecast_bullish }}↑ {{ c.forecast_bearish }}↓ n={{ c.forecast_n }}
+        {% else %}no forecast stored{% endif %}</td>
+    </tr>
     </tbody>
   </table>
 </div>

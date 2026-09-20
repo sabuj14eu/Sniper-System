@@ -1,3 +1,34 @@
+## 5.51 — the forecast row: a board at 0% coverage still knows something
+
+**Shyam's live board read `Coverage 0% — 0 released · 0 scheduled · 27 no
+figure · 2 not in window`, and every one of those 27 rows was printing a
+`previous` and an `expected`.** The scorecard was honest about what it did
+not have and silent about what it did. 27 stored consensus figures is not
+nothing; refusing to say what they imply is not caution, it is withholding.
+
+- **`expected_implies` per row** — the SAME fixed `direction()` rule, applied
+  to `expected` vs `previous` instead of `actual` vs `previous`. It needs no
+  `actual`, which is why it works on this box today. An absent `expected` is
+  **UNKNOWN, never NEUTRAL**: "no consensus published" and "consensus equals
+  previous" are different facts and must not print the same word.
+- **A 🔮 forecast row per category**, with its own `forecast`, `forecast_n`,
+  `forecast_bullish`, `forecast_bearish`. It is **counted separately and
+  never enters `verdict`**, which stays a statement about releases. The day
+  the actuals start arriving, the two must not be readable as one number —
+  a result and a forecast merged into one word is a claim nobody can check.
+- **Labelled on the page as "consensus vs previous, not a result"**, because
+  a direction in a results table is read as a result unless it says otherwise.
+
+No schema change — both fields are computed from rows already stored.
+
+**Tests.** `test_the_forecast_never_leaks_into_the_results_verdict` builds the
+case that separates them: a figure that ROSE (USD bearish) against a forecast
+that it would FALL (USD bullish), and asserts the two verdicts disagree.
+`test_forecast_row_spans_the_table_exactly` counts header cells against the
+summary row's `colspan` — the first version of that row sat one column short
+and put the verdict under `vs expected`, looking entirely plausible; a summary
+row is positioned by arithmetic nobody re-checks, so a test re-checks it.
+
 ## 5.50 — the news the calendar cannot carry
 
 **Shyam pasted an Iranian "Code 100" alert, State Department warnings and a
