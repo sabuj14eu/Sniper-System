@@ -1471,7 +1471,18 @@ class GeoEvent(Base):
     # jobs: spotting an event, rating it, mapping it to a market, and
     # calling a direction. Each is a separate claim with its own evidence
     # and its own right to be UNKNOWN, so each gets a field.
-    event_type: Mapped[str] = mapped_column(String(32), default="OTHER", index=True)
+    #
+    # EMPTY BY DEFAULT, NOT "OTHER". This is the third time a non-empty
+    # default has impersonated a classification in this table: `direction`
+    # defaulted to UNCLEAR (a verdict), and this one defaulted to OTHER (a
+    # type). Both read as answers. A row written before the column existed
+    # then rendered "HIGH OTHER" above the words "matched attack →
+    # CONFLICT/HIGH" — the display contradicting its own evidence,
+    # because `row.event_type or row.category` cannot fall through a
+    # truthy default. **A column default may not be a value the domain
+    # also uses to mean something.** Empty means "never written"; OTHER
+    # means "the classifier looked and found no rule".
+    event_type: Mapped[str] = mapped_column(String(32), default="", index=True)
     # Where, and who. Extracted from a disclosed table; [] when the
     # headline names nobody, which is a fact and not an empty default.
     geography: Mapped[list] = mapped_column(JSON, default=list)

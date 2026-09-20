@@ -1,3 +1,123 @@
+## 5.58 — a News page, and a Trade Desk that stopped being one
+
+**No schema change.** One column DEFAULT changed (`geo_events.event_type`),
+which needs no ALTER.
+
+### The complaint
+
+The Trade Desk was rendering the full geopolitical feed — several large
+cards of headlines, sources, reasons and conventions — on the page whose
+job is levels and the validated production plan. **A trading page that
+scrolls through news is a news page**, and the thing it was built to show
+ends up below the fold.
+
+    NEWS PAGE   collects · classifies · deduplicates · freshness-checks
+                → exposes structured facts
+    TRADE DESK  reads the SUMMARY: counts and states, no headline text
+    COUNCIL / PLANNER  decides whether news changes the decision
+    MT5         remains the only execution authority
+
+### `/news` — the evidence page, and the audit surface
+
+Every structured field, per event: headline · event_type · geography ·
+entities · sources · published/updated · freshness · impact_class ·
+affected assets with DIRECT/CONTEXT and a reason each · corroboration
+count · event confidence · market direction · direction confidence ·
+evidence · status · event_key. Asset filter across the eighteen symbols
+the feed can actually reach — **offering one it cannot would invite a
+reader to conclude "no news" from a structural blind spot.**
+
+It lists what it **withheld** as well as what it kept. A page that
+silently omits its suppressions cannot be audited, and the point of this
+separation is that tomorrow the system is easier to check.
+
+### The desk gets counts, and nothing to interpret
+
+    📰 NEWS CONTEXT   4 current · 1 historical withheld
+    GOLD: covered     Latest: HIGH impact / direction UNKNOWN
+    No validated directional evidence · event confidence HIGH ·
+    direction confidence UNKNOWN                      [View News →]
+
+**There is no headline text on that payload, deliberately, and a test
+asserts it.** Hand a page a headline and sooner or later something on
+that page will read it — and then there are two classifiers whose answers
+can differ. One pipeline, one answer, and a link to the working.
+
+`summary()` **never raises**: every failure becomes a named `fault` and
+renders as UNKNOWN. A desk that cannot draw its levels because a news
+feed is unreachable has been made *less* reliable by an advisory input.
+
+### Two confidences, never one
+
+"Confidence: HIGH" sitting beside a market is read as *"HIGH confidence
+this market rises"*. It never meant that — it means three independent
+publishers reported one refinery strike. Now:
+
+    EVENT CONFIDENCE    HIGH     that the event is real / corroborated
+    MARKET DIRECTION    UNKNOWN  stated convention would imply BULLISH
+    DIRECTION CONFIDENCE UNKNOWN validated out-of-sample: NO
+
+Direction confidence is **UNKNOWN, not LOW**. LOW would be a measurement
+on a weak sample; this is no sample at all, and LOW is the one that
+invites a reader to lean.
+
+### `HIGH OTHER` above `matched attack → CONFLICT/HIGH`
+
+Not a label bug. `geo_events.event_type` **defaulted to the string
+"OTHER"** — a value the domain also uses to mean *"the classifier looked
+and found no rule"* — so `event_type or category` could not fall through
+it and the type contradicted the evidence printed beneath it.
+
+**A column default may not be a value the domain also uses.** This is the
+third time in this table (`direction` defaulted to `UNCLEAR`, a verdict;
+`event_type` to `OTHER`, a type). The default is empty now, and
+`event_type_of()` prefers a real classification over a bare OTHER for the
+rows already on the box.
+
+### "attack" is not a military word
+
+`Shark attack closes beach in Queensland` and `Panic attacks: what the
+research actually shows` both scored **CONFLICT/HIGH**. Bare `attack`
+names a kind of act but not a military one, and every genuinely military
+use in this feed carries a qualifier.
+
+- Bare `attack` joins `WEAK_ALONE`; `drone attack`, `missile attack`,
+  `armed attack`, `attack on a refinery/port/convoy` are act-forms that
+  match alongside it and lift real events back out.
+- `NOT_MILITARY` **disqualifies the category outright** for unambiguous
+  idioms — shark, panic, heart, asthma. Leaving them in CONFLICT at
+  reduced severity would still attach them to gold and oil.
+- `ACT_EVIDENCE` (kills, injures, damages, destroys) proves an act
+  occurred and restores severity — *"Attack on Kyiv kills three"* was
+  reading as a subject mention. It lives **outside** `CATEGORIES` and can
+  never CREATE a category: **"Bus crash kills three" is not a conflict.**
+  Evidence that something happened is not evidence of what happened.
+
+| headline | before | after |
+|---|---|---|
+| Shark attack closes beach | CONFLICT HIGH | **OTHER LOW** |
+| Panic attacks: research | CONFLICT HIGH | **OTHER LOW** |
+| Attack on Kyiv kills three | CONFLICT MEDIUM | **CONFLICT HIGH** |
+| Bus crash kills three | — | OTHER LOW |
+| Drone attack damages refinery | CONFLICT HIGH | CONFLICT HIGH |
+| Code 100 alert | CONFLICT HIGH | CONFLICT HIGH |
+
+### Also found by tests
+
+- **Merged cards showed an arbitrary headline.** Three publishers filing
+  in the same minute left the displayed wording tied and unbroken, so the
+  card could differ between renders. Tie-break on source name.
+- **A non-`finally` cleanup turned one broken test into two.** A desk
+  test whose candle removal sat after its asserts leaked a GOLD row into
+  another file's count — the second time this exact cascade has happened.
+
+### Unchanged, and deliberately
+
+`VALIDATED_DIRECTIONS` is still `{}`. Direction is UNKNOWN everywhere,
+which is a **successful result and not a missing answer**. News reaches
+no executor, no planner and no council — asserted on the import graph
+and the call sites, never on the text of a file.
+
 ## 5.57 — the news engine: a keyword may not be a trading signal
 
 **SCHEMA CHANGE — the migration is at the end of this entry.**

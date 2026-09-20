@@ -324,11 +324,11 @@ def test_every_structured_field_the_contract_promises_is_present(db):
     f = for_symbol(db, "OIL")["facts"][0]
     for key in ("event_type", "headline", "source", "published_at", "updated_at",
                 "freshness", "geography", "entities", "affected_assets",
-                "impact_class", "confidence", "evidence", "status"):
+                "impact_class", "event_confidence", "evidence", "status"):
         assert key in f, key
     assert f["geography"] == ["Russia/Ukraine"]
     assert "Russia" in f["entities"]
-    assert f["confidence_means"].startswith("how sure we are THE EVENT")
+    assert f["event_confidence_means"].startswith("how sure we are THE EVENT")
 
 
 # ── 7. THE API / UI CONTRACT ───────────────────────────────────────────
@@ -382,13 +382,22 @@ def test_the_desk_renders_what_the_service_says(db, user_client):
 
         page = user_client.get("/desk?symbol=OIL")
         assert page.status_code == 200
-        assert "📰 NEWS" in page.text
-        assert top["headline"][:40] in page.text
+        # v5.58 — the desk shows the COMPACT summary; the headlines moved
+        # to /news. What must still agree is the impact and the direction.
+        assert "📰 NEWS CONTEXT" in page.text
         assert top["impact_class"] in page.text
-        assert "Market direction:" in page.text
-        assert "UNKNOWN" in page.text
+        assert "direction <b class=\"text-amber-300\">UNKNOWN" in page.text
+        assert "View News" in page.text
+        # No headline text on the desk: there is nothing for a second
+        # parser to read, which is the point of the contract.
+        assert top["headline"][:40] not in page.text
         # The exact string this release exists to make impossible.
         assert "bias BEARISH" not in page.text
+
+        # ...and the full evidence IS on the news page.
+        news = user_client.get("/news?symbol=OIL")
+        assert news.status_code == 200
+        assert top["headline"][:40] in news.text
     finally:
         s.query(Candle).filter(Candle.source == "t557").delete(
             synchronize_session=False)

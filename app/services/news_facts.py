@@ -104,9 +104,16 @@ def market_direction(event_type: str, symbol: str) -> dict:
     """
     found = VALIDATED_DIRECTIONS.get((event_type, symbol))
     if not found:
-        return {"direction": "UNKNOWN", "direction_why": DIRECTION_UNKNOWN_WHY,
+        return {"direction": "UNKNOWN",
+                # DIRECTION CONFIDENCE IS ITS OWN FIELD and it is UNKNOWN,
+                # not LOW. LOW would be a measurement on a weak sample;
+                # this is no sample at all. They are different states and
+                # LOW is the one that invites a reader to lean.
+                "direction_confidence": "UNKNOWN",
+                "direction_why": DIRECTION_UNKNOWN_WHY,
                 "evidence_n": 0, "validated": False}
     return {"direction": found["direction"],
+            "direction_confidence": found.get("confidence", "UNKNOWN"),
             "direction_why": found.get("source", ""),
             "evidence_n": found.get("n", 0), "validated": True}
 
@@ -156,21 +163,46 @@ def _implication(symbol: str, polarity: str) -> dict:
                    f"direction field."}
 
 
+def event_type_of(row: GeoEvent) -> str:
+    """The row's classification, from whichever field actually holds it.
+
+    A row written before v5.57 has `category` filled and `event_type`
+    carrying a column default. When that default was the string "OTHER"
+    the display read **"HIGH OTHER"** directly above **"matched attack →
+    CONFLICT/HIGH"** — the type contradicting the evidence printed beneath
+    it, because `event_type or category` cannot fall through a truthy
+    default.
+
+    The default is empty now, so the fall-through works. This function
+    exists anyway, and prefers `category` over a bare "OTHER", because the
+    rows already written on the box still carry the old default and a
+    reader must never be shown a type its own evidence disproves.
+    """
+    stored = (row.event_type or "").strip()
+    fallback = (row.category or "").strip()
+    if stored and stored != "OTHER":
+        return stored
+    if fallback and fallback != "OTHER":
+        return fallback             # the evidence names a type; trust it
+    return stored or fallback or "OTHER"
+
+
 def fact(row: GeoEvent, now: datetime, symbol: str | None = None) -> dict:
     """One stored headline as a structured, readable fact."""
     fresh = freshness(row.published_at, now)
+    etype = event_type_of(row)
     assets = list(row.asset_map or [])
     if not assets:
         # Rows written before v5.57 carry only a symbol list. Rebuild the
         # mapping from the classifier rather than showing bare symbols
         # with no reason, and SAY it was rebuilt.
-        assets = geo_news.map_assets(row.headline, row.event_type or row.category,
+        assets = geo_news.map_assets(row.headline, etype,
                                      list(row.affected_symbols or []))
     polarity = (row.direction or "").upper() or "UNCLEAR"
 
     out = {
         "rule": RULE,
-        "event_type": row.event_type or row.category or "OTHER",
+        "event_type": etype,
         "headline": row.headline,
         "source": row.source,
         "url": row.url,
@@ -182,9 +214,23 @@ def fact(row: GeoEvent, now: datetime, symbol: str | None = None) -> dict:
         "affected_assets": assets,
         "impact_class": row.severity or "LOW",
         "risk_polarity": polarity,
+        # ── TWO CONFIDENCES, NEVER ONE (v5.58) ─────────────────────
+        # A single field labelled "Confidence: HIGH" sitting near a market
+        # is read as "HIGH confidence this market rises". It never meant
+        # that. It means high confidence THE EVENT IS REAL — three
+        # independent publishers reported one refinery strike. The two
+        # are separate questions with separate evidence, and the second
+        # has none, so they get separate fields and neither can borrow
+        # the other's number.
+        "event_confidence": row.confidence or "UNKNOWN",
+        "event_confidence_means": (
+            "how sure we are THE EVENT HAPPENED — corroboration by "
+            "independent publishers raises it. It says NOTHING about any "
+            "price and must never be rendered as if it did."),
+        # Kept as an alias for one release so nothing reading the old key
+        # silently gets None. It is the EVENT's confidence, as it always
+        # was — the name was the problem, not the value.
         "confidence": row.confidence or "UNKNOWN",
-        "confidence_means": ("how sure we are THE EVENT HAPPENED — never how "
-                             "sure we are about a price"),
         "evidence": row.evidence or row.mapping_note or "",
         "status": row.status or "UNKNOWN",
         "sources": [row.source],
@@ -199,7 +245,7 @@ def fact(row: GeoEvent, now: datetime, symbol: str | None = None) -> dict:
             "relevance": mine["relevance"] if mine else "NONE",
             "reason": mine["reason"] if mine else
                       "this event does not map to this asset",
-            **market_direction(out["event_type"], symbol),
+            **market_direction(etype, symbol),
             **_implication(symbol, polarity),
         }
     return out
@@ -213,14 +259,24 @@ def _merge(facts: list[dict]) -> dict:
     keeps the EARLIEST publication (when it happened) and every source
     name, and raises confidence — never severity, never direction.
     """
-    facts = sorted(facts, key=lambda f: f["published_at"])
+    # DETERMINISTIC TIE-BREAK. Three publishers filed within the same
+    # minute, so sorting on the timestamp alone left the displayed
+    # headline arbitrary — the card could show a different one of the
+    # three on each render, and a test asserting a specific headline
+    # failed while the data was correct. Break on the source name.
+    facts = sorted(facts, key=lambda f: (f["published_at"], f["source"] or ""))
     head = dict(facts[0])
     sources = sorted({f["source"] for f in facts if f["source"]})
     head["sources"] = sources
+    # Every wording, so the page can show that the publishers agree on the
+    # event without a reader having to open three links.
+    head["headlines"] = [f["headline"] for f in facts]
     head["source_count"] = len(sources)
     if len(sources) > 1:
-        head["confidence"] = "HIGH" if head["confidence"] in ("MEDIUM", "HIGH") \
-            else head["confidence"]
+        raised = "HIGH" if head["event_confidence"] in ("MEDIUM", "HIGH") \
+            else head["event_confidence"]
+        head["event_confidence"] = raised
+        head["confidence"] = raised
         head["evidence"] = (f"{head['evidence']}; corroborated by "
                             f"{len(sources)} independent publishers "
                             f"({', '.join(sources)}) — which raises confidence "
@@ -280,6 +336,172 @@ def for_symbol(db: Session, symbol: str, now: datetime | None = None,
             "the normal case, not a missing answer."),
         "authority": geo_news.AUTHORITY,
     }
+
+
+def board(db: Session, symbol: str = "", now: datetime | None = None,
+          limit: int = 40) -> dict:
+    """Every structured fact, optionally filtered to one asset — /news.
+
+    `symbol` empty means ALL. Filtering to an asset uses the SAME asset
+    map the desk reads; it never widens coverage to fill a page. An asset
+    with nothing relevant gets `coverage: NONE`, which is a reading and
+    not a gap.
+
+    HISTORICAL ROWS ARE RETURNED SEPARATELY, not dropped. The desk hides
+    them; this page is the audit surface, and a page that silently omits
+    what it suppressed cannot be audited.
+    """
+    now = aware(now) if now else datetime.now(timezone.utc)
+    symbol = (symbol or "").upper()
+    rows = (db.query(GeoEvent)
+            .filter(GeoEvent.published_at >= now - timedelta(hours=HISTORY_WINDOW_H))
+            .order_by(GeoEvent.published_at.desc()).limit(400).all())
+    if symbol:
+        rows = [r for r in rows if symbol in (r.affected_symbols or [])]
+
+    facts = [fact(r, now, symbol or None) for r in rows]
+    historical = [f for f in facts if f["freshness"]["state"] == HISTORICAL]
+    live = [f for f in facts if f["freshness"]["state"] != HISTORICAL]
+
+    def _group(items):
+        g: dict[str, list[dict]] = {}
+        for f in items:
+            g.setdefault(f["event_key"] or f["url"], []).append(f)
+        merged = [_merge(v) for v in g.values()]
+        merged.sort(key=lambda f: (-_rank(f["impact_class"]),
+                                   -f["published_at"].timestamp()))
+        return merged
+
+    events = _group(live)
+    covered = geo_news.covers(symbol) if symbol else True
+    return {
+        "rule": RULE, "symbol": symbol, "as_of": now,
+        "assets": ASSET_FILTER,
+        "covered": covered,
+        "coverage": ("NOT_COVERED" if symbol and not covered
+                     else "NONE" if not events else "COVERED"),
+        "coverage_note": ("" if covered else geo_news.NO_CONVENTION_REASON.get(
+            symbol, "no category in geo_news.py lists this symbol, so no "
+                    "geopolitical headline can reach it — this is a gap in "
+                    "the rules, not a quiet day")),
+        "feed": geo_news.feed_state(db, now),
+        "events": events[:limit],
+        "withheld": _group(historical)[:limit],
+        "counts": {
+            "events": len(events),
+            "current": sum(1 for f in events if f["freshness"]["state"] == CURRENT),
+            "recent": sum(1 for f in events if f["freshness"]["state"] == RECENT),
+            "stale": sum(1 for f in events if f["freshness"]["state"] == STALE),
+            "withheld": len(_group(historical)),
+            "rows": len(rows),
+        },
+        "direction_policy": DIRECTION_UNKNOWN_WHY,
+        "severity_is_not_direction": (
+            "impact_class says how big the EVENT is; direction says which way "
+            "an instrument moves. A CRITICAL event with UNKNOWN direction is "
+            "the normal case, not a missing answer."),
+        "authority": geo_news.AUTHORITY,
+    }
+
+
+# The filter offered on /news. Every entry is a symbol the feed can
+# actually reach — offering one it cannot would invite a reader to
+# conclude "no news" from a structural blind spot.
+ASSET_FILTER = ["GOLD", "SILVER", "OIL", "US100", "US30", "NAS100", "NVDA",
+                "DXY", "US10Y", "EURUSD", "GBPUSD", "AUDUSD", "NZDUSD",
+                "BTC", "ETH", "LTC", "SOL", "XRP"]
+
+
+# ── THE TRADE DESK CONTRACT (v5.58) ────────────────────────────────────
+# The desk was rendering the full geopolitical feed: several large cards
+# of headlines, sources, reasons and conventions, on the page whose job
+# is levels and the production plan. A trading page that scrolls through
+# news is a news page, and the thing it was built to show goes below the
+# fold.
+#
+# So the desk gets THIS instead — counts and states, and **no headline
+# text to interpret**. That absence is deliberate: hand a page a headline
+# and sooner or later something on that page will read it, and then there
+# are two classifiers whose answers can differ. One pipeline, one answer,
+# and the desk links to the page that shows the working.
+SUMMARY_RULE = "news-summary-v1"
+
+
+def summary(db: Session, symbol: str, now: datetime | None = None) -> dict:
+    """The compact news context for one asset — what the desk renders.
+
+    NEVER RAISES. A desk that cannot draw its levels because a news feed
+    is unreachable has been made less reliable by an advisory input, and
+    an advisory input may not take a trading page down. Every failure
+    becomes a named state on the payload (`fault`), which the page shows
+    as UNKNOWN rather than as quiet.
+    """
+    now = aware(now) if now else datetime.now(timezone.utc)
+    blank = {
+        "rule": SUMMARY_RULE, "symbol": symbol, "as_of": now,
+        "news_coverage": "UNKNOWN", "event_count": 0,
+        "current_event_count": 0, "recent_event_count": 0,
+        "stale_event_count": 0, "historical_suppressed": 0,
+        "highest_impact": "UNKNOWN",
+        "affected_direct_assets": [], "affected_context_assets": [],
+        "direction": "UNKNOWN", "direction_confidence": "UNKNOWN",
+        "validated_direction": False,
+        "event_confidence": "UNKNOWN",
+        "feed_state": "UNKNOWN", "latest_headline_age_min": None,
+        "fault": "", "note": "",
+    }
+    try:
+        full = for_symbol(db, symbol, now=now, limit=50)
+    except Exception as exc:                     # noqa: BLE001 — state, not crash
+        blank["fault"] = f"news unavailable: {type(exc).__name__}"
+        blank["note"] = ("the news service did not answer, so this is UNKNOWN "
+                         "rather than quiet — the desk's levels are unaffected")
+        return blank
+
+    facts = full["facts"]
+    states = [f["freshness"]["state"] for f in facts]
+    direct, context = set(), set()
+    for f in facts:
+        for a in f["affected_assets"]:
+            (direct if a["relevance"] == DIRECT_REL else context).add(a["symbol"])
+
+    # COVERAGE IS THREE STATES, NOT TWO. "NONE" means the feed can see
+    # this asset and has nothing for it — a quiet day. "NOT_COVERED"
+    # means no headline could ever reach it — a gap in the rules. Reading
+    # those as one word is how a permanently blind asset looks calm.
+    coverage = ("NOT_COVERED" if not full["covered"]
+                else "NONE" if not facts
+                else "COVERED")
+
+    top = facts[0] if facts else None
+    return {
+        **blank,
+        "news_coverage": coverage,
+        "coverage_note": full["coverage_note"],
+        "event_count": len(facts),
+        "current_event_count": states.count(CURRENT),
+        "recent_event_count": states.count(RECENT),
+        "stale_event_count": states.count(STALE),
+        "historical_suppressed": full["historical_suppressed"],
+        "highest_impact": top["impact_class"] if top else "UNKNOWN",
+        "affected_direct_assets": sorted(direct),
+        "affected_context_assets": sorted(context),
+        # Straight from the gate. The desk does not compute a direction
+        # and has no way to: there is no headline on this payload.
+        "direction": top["for_symbol"]["direction"] if top else "UNKNOWN",
+        "direction_confidence": (top["for_symbol"]["direction_confidence"]
+                                 if top else "UNKNOWN"),
+        "validated_direction": bool(top and top["for_symbol"]["validated"]),
+        "event_confidence": top["event_confidence"] if top else "UNKNOWN",
+        "feed_state": full["feed"]["state"],
+        "latest_headline_age_min": top["freshness"]["age_min"] if top else None,
+        "direction_policy": full["direction_policy"],
+        "note": ("news is context only — it is not a trade instruction, and "
+                 "the validated production plan is the only executable one"),
+    }
+
+
+DIRECT_REL = "DIRECT"
 
 
 def _rank(level) -> int:

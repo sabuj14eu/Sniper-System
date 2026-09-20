@@ -147,6 +147,10 @@ CATEGORIES: list[tuple[str, str, list[str], list[str]]] = [
         r"\bdeploys? troops?\b", r"\bsend(s|ing)? troops?\b",
         r"\bnuclear (test|strike|weapon|warhead|site|facility|program)",
         r"\bterror (attack|strike|plot)\b",
+        r"\bmissile attack\b", r"\bair attack\b", r"\barmed attack\b",
+        r"\bcyber ?attack", r"\battack (kill|injur|wound|hit|damag|destro)",
+        r"\battack on (the )?(city|capital|base|port|airport|refiner|pipeline"
+        r"|ship|tanker|convoy|border|embassy|barracks|airfield)",
         r"\bannihilat", r"\bmajor (strike|escalation)\b",
     ]),
     ("ENERGY", HIGH, ["OIL", "GOLD"], [
@@ -207,7 +211,43 @@ ESCALATION = [r"\bescalat", r"\bhighest alert\b", r"\bcode 100\b", r"\bimminent\
 WEAK_ALONE = {
     r"\bwar\b", r"\btroops?\b", r"\bnuclear\b", r"\bterror",
     r"\bmilitary (action|operation|alert)", r"\barmed forces\b",
+    # v5.58 — BARE "attack" JOINS THEM. "Shark attack closes beach in
+    # Queensland" and "Panic attacks: what the research actually shows"
+    # both scored CONFLICT/HIGH: the word names a kind of act but not a
+    # MILITARY one, and every genuinely military use in this feed carries
+    # a qualifier — drone attack, missile attack, attack kills, attack on
+    # a refinery. Those are listed as act-forms in CATEGORIES and match
+    # alongside the bare noun, so real events are lifted straight back out.
+    r"\battack(s|ed)?\b",
 }
+
+# ── PROOF THAT SOMETHING HAPPENED, NOT PROOF OF WHAT ───────────────────
+# "Attack on Kyiv kills three" matched only the bare noun and came out
+# MEDIUM/UNCLEAR — read as a subject mention, when the casualty clause is
+# exactly the evidence that an act occurred.
+#
+# THESE ARE DELIBERATELY NOT IN `CATEGORIES`. A casualty word must never
+# CREATE a category — "Bus crash kills three" is not a conflict. It may
+# only LIFT a headline that some category already matched out of the
+# topic-only branch. Evidence that something happened is not evidence of
+# what happened, and the two jobs stay in different lists.
+ACT_EVIDENCE = [
+    r"\bkill(s|ed)?\b", r"\binjur\w+", r"\bwounded\b", r"\bcasualt",
+    r"\bdestroy(s|ed)?\b", r"\bdamag(e|es|ed)\b", r"\bhit\b",
+    r"\bseiz(e|ed|es)\b", r"\bcaptur(e|ed|es)\b", r"\bshot down\b",
+]
+
+# ── WORDS THAT MEAN IT IS NOT A CONFLICT AT ALL ────────────────────────
+# Narrower than WEAK_ALONE and stronger: a match here DISQUALIFIES the
+# category outright rather than weakening it, because "shark attack" is
+# not a low-confidence war — it is a different subject entirely, and
+# leaving it in CONFLICT at MEDIUM would still attach it to gold and oil.
+# Only unambiguous idioms belong here; anything debatable goes above.
+NOT_MILITARY = [
+    r"\bshark attack", r"\bpanic attack", r"\bheart attack",
+    r"\basthma attack", r"\banxiety attack", r"\bdog attack",
+    r"\bbear attack", r"\battack of (nerves|conscience)\b",
+]
 
 # ── RETROSPECTIVE: the conflict word is describing the PAST ──────────────
 # "Gaza's children return to classrooms after years of Israeli attacks"
@@ -591,9 +631,14 @@ def classify(headline: str) -> dict:
     Unmatched is not forced into a category: OTHER with no symbols, so an
     unclassifiable headline attaches to nothing rather than to everything.
     """
+    disqualified = _hits(headline, NOT_MILITARY)
     for category, severity, symbols, patterns in CATEGORIES:
         matched = _hits(headline, patterns)
         if not matched:
+            continue
+        if disqualified and category == "CONFLICT":
+            # An unambiguous non-military idiom. Not a weak conflict — a
+            # different subject, which must not reach gold and oil at all.
             continue
         easing = _hits(headline, DE_ESCALATION)
         rising = _hits(headline, ESCALATION)
@@ -606,7 +651,11 @@ def classify(headline: str) -> dict:
         # Did anything in this category's list report an ACT, or only name
         # a subject? Escalation words count as an act; so does any pattern
         # outside WEAK_ALONE.
-        strong = _hits(headline, [p for p in patterns if p not in WEAK_ALONE])
+        strong = (_hits(headline, [p for p in patterns if p not in WEAK_ALONE])
+                  # A casualty or damage clause proves an ACT occurred; it
+                  # cannot say which kind, which is why it lives outside
+                  # CATEGORIES and only ever lifts an existing match.
+                  or _hits(headline, ACT_EVIDENCE))
         # SYSTEMIC WORDING IS AN ACT, and this ordering is load-bearing.
         # "Nuclear detonation reported" matches CONFLICT only through the
         # bare noun `nuclear`, so the topic-only test called it a subject
