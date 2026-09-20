@@ -1394,6 +1394,75 @@ class MacroPrediction(Base):
     scored_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
 
+class ExternalReport(Base):
+    """🧭 AN EXTERNAL TECHNICAL VIEW — stored, dated, and inert (v5.63).
+
+    KOG is the first, and the table is named for the CLASS rather than
+    the publisher because a second one will arrive and a column called
+    `kog_bias` would have to be renamed on the day it did.
+
+    WHAT IT IS. Somebody else's published technical opinion, recorded
+    with when it was written, what horizon it was written for, and what
+    it said. That is all. It is not a measurement of this system's own
+    data, it has never been scored against a filled trade, and it has
+    exactly the authority of a magazine column that happens to be
+    timestamped.
+
+    WHAT IT IS NOT, AND THIS IS THE WHOLE POINT. It is not a signal. No
+    engine reads it. It cannot create a BUY or a SELL, cannot produce an
+    entry, a stop or a target, cannot modify the production plan, cannot
+    reach the council, the planner, the risk engine or MT5. Those are
+    tested, not asserted in prose.
+
+    ITS BIAS FIELD IS THE AUTHOR'S, NOT OURS. `stated_bias` records what
+    the report said. It is never rendered as the desk's bias, never fed
+    to `bias_card`, and never counted as evidence — the same rule that
+    keeps `geo_news`'s stated conventions out of CURRENT BIAS, applied
+    to a human author instead of a keyword table.
+
+    FRESHNESS IS RELATIVE TO ITS OWN HORIZON. A three-day-old intraday
+    call is STALE FOR INTRADAY; a three-day-old monthly one is still
+    STRUCTURAL. Judging both by a single 24-hour window would throw away
+    the useful one and keep neither honest — see `services/external.py`.
+
+    ONE ASSET, NEVER EXTRAPOLATED. A report about gold is a report about
+    gold. The `symbol` column is what it names, and nothing widens it.
+    """
+
+    __tablename__ = "external_reports"
+    __table_args__ = (UniqueConstraint("source", "external_id",
+                                       name="uq_external_source_id"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    # The publisher. "KOG" today; the column exists so the next one needs
+    # no migration.
+    source: Mapped[str] = mapped_column(String(32), default="KOG", index=True)
+    # The publisher's own id for the report, or a hash of its content.
+    # Dedup key: the same report ingested twice is one row.
+    external_id: Mapped[str] = mapped_column(String(128), default="")
+    title: Mapped[str] = mapped_column(String(300), default="")
+    url: Mapped[str] = mapped_column(String(500), default="")
+
+    symbol: Mapped[str] = mapped_column(String(32), default="", index=True)
+    # The horizon the author wrote FOR — this is what freshness is judged
+    # against, and getting it wrong is how a weekly view gets thrown away
+    # at 24 hours or a scalp gets carried for a week.
+    horizon: Mapped[str] = mapped_column(String(16), default="UNKNOWN", index=True)
+    # BULLISH / BEARISH / NEUTRAL / UNKNOWN — THE AUTHOR'S, not ours.
+    stated_bias: Mapped[str] = mapped_column(String(16), default="UNKNOWN")
+    # Levels the report names, each {price, kind, note}. Stored verbatim
+    # and rendered as the author's numbers — never merged into the
+    # platform's own ladder, where they would become indistinguishable
+    # from levels this system measured.
+    levels: Mapped[list] = mapped_column(JSON, default=list)
+    summary: Mapped[str] = mapped_column(String(1000), default="")
+
+    published_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
+    ingested_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    # Free-form provenance: who entered it, from where, how.
+    ingest_note: Mapped[str] = mapped_column(String(300), default="")
+
+
 class GeoEvent(Base):
     """🌍 GEOPOLITICAL HEADLINE — the news the economic calendar cannot carry.
 

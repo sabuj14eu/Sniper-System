@@ -1,0 +1,137 @@
+{% extends "dash/_base.html" %}
+{% block title %}External views — KOG{% endblock %}
+{% block content %}
+{# ══ 🧭 EXTERNAL VIEWS (v5.63) — preparation only ═══════════════════════
+   Somebody else's published technical opinion, recorded with its date and
+   horizon. The page exists so the data model and the freshness rule can be
+   reviewed tomorrow against real reports rather than against a description
+   of them. No ingest path is built: how reports reach this table is a
+   decision for that review, and a half-built fetcher is the kind of thing
+   that quietly becomes the design. ══ #}
+{% set fresh_style = {'FRESH':'text-emerald-300','AGING':'text-sky-300',
+                      'STALE_FOR_INTRADAY':'text-amber-400',
+                      'STRUCTURAL':'text-indigo-300','EXPIRED':'text-slate-600',
+                      'UNKNOWN':'text-amber-400'} %}
+{% set bias_style = {'BULLISH':'text-emerald-300','BEARISH':'text-rose-300',
+                     'NEUTRAL':'text-slate-300','UNKNOWN':'text-amber-300'} %}
+
+<div class="mb-4">
+  <h1 class="text-xl font-bold text-slate-100">🧭 External views — {{ ext.source }}</h1>
+  <p class="text-xs text-slate-400 mt-1">
+    An external author's published technical view, recorded with its date and
+    the horizon it was written for.
+    <b class="text-amber-300">EXTERNAL REFERENCE — NOT A SIGNAL.</b>
+    It has never been measured on this system's data, no engine reads it, and
+    it creates no entry, stop or target. The validated production plan on the
+    Trade Desk remains the only executable decision.
+  </p>
+  <p class="text-[11px] text-slate-500 mt-1">{{ ext.authority }}</p>
+</div>
+
+{# ── FRESHNESS IS RELATIVE TO THE HORIZON, EXPLAINED ONCE ──────────── #}
+<div class="rounded-xl border border-slate-800 bg-slate-900/40 p-3 mb-4 text-[11px] text-slate-400">
+  <b class="text-slate-300">Freshness is judged against the report's own horizon.</b>
+  A single 24-hour window would call a three-day-old weekly view dead and a
+  six-hour-old scalp alive, and both of those are wrong.
+  <span class="text-amber-400 font-semibold">STALE FOR INTRADAY is not EXPIRED</span> —
+  a two-day-old 4H call is not worthless, it is worthless <i>for an intraday
+  entry</i>, and saying which is the difference between information and a
+  binary nobody trusts.
+  <div class="mt-2 grid sm:grid-cols-5 gap-1 text-[10px]">
+    {% for s, d in [('FRESH','inside its own working window'),
+                    ('AGING','past that window, inside its horizon'),
+                    ('STALE_FOR_INTRADAY','too old to trade intraday, kept as context'),
+                    ('STRUCTURAL','an old view on a long horizon — still the view'),
+                    ('EXPIRED','past any use, including as context')] %}
+    <div><b class="{{ fresh_style[s] }}">{{ s.replace('_',' ') }}</b>
+      <div class="text-slate-600">{{ d }}</div></div>
+    {% endfor %}
+  </div>
+</div>
+
+<div class="flex flex-wrap gap-1 mb-4">
+  <a href="/external" class="px-2 py-1 rounded text-[11px] font-semibold
+     {{ 'bg-sky-500/25 text-sky-200' if not ext.symbol else 'bg-slate-800 text-slate-400 hover:text-slate-200' }}">ALL</a>
+  {% for a in ext.assets %}
+  <a href="/external?symbol={{ a }}" class="px-2 py-1 rounded text-[11px] font-semibold
+     {{ 'bg-sky-500/25 text-sky-200' if ext.symbol == a else 'bg-slate-800 text-slate-400 hover:text-slate-200' }}">{{ a }}</a>
+  {% endfor %}
+</div>
+
+{% if not ext.views and not ext.expired %}
+<div class="rounded-xl border border-slate-700 bg-slate-900/60 p-4 text-sm text-slate-300">
+  <b>{{ ext.source }} — NO COVERAGE{% if ext.symbol %} for {{ ext.symbol }}{% endif %}</b>
+  <div class="text-[11px] text-slate-500 mt-1">
+    {{ ext.source }} publishes on the assets it chooses, and no report is
+    recorded here{% if ext.symbol %} for {{ ext.symbol }}{% endif %}.
+    <b>This is not a neutral view and it is not a bias.</b>
+    A report about one asset is never extrapolated to another.
+  </div>
+  <div class="text-[11px] text-slate-600 mt-2">
+    No ingest path is built yet — this is data-model and UI preparation, for
+    review alongside News, market data, macro events and the production plan.
+  </div>
+</div>
+{% endif %}
+
+{% macro report_card(v, muted=False) %}
+<div class="rounded-xl border p-3 mb-3 {{ 'border-slate-800 bg-slate-900/30 opacity-70' if muted else 'border-slate-700 bg-slate-900/60' }}">
+  <div class="flex flex-wrap items-center gap-2">
+    <span class="text-xs font-bold text-slate-200">{{ v.symbol }}</span>
+    <span class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-slate-800 text-slate-300">{{ v.horizon }}</span>
+    <span class="text-sm font-bold {{ bias_style.get(v.stated_bias, 'text-amber-300') }}">{{ v.stated_bias }}</span>
+    <span class="text-[10px] text-slate-500">stated by {{ v.source }}</span>
+    <span class="ml-auto text-[10px] font-bold {{ fresh_style.get(v.freshness.state, 'text-slate-500') }}"
+      title="{{ v.freshness.note }}">{{ v.freshness.state.replace('_',' ') }}</span>
+  </div>
+
+  {% if v.title %}<div class="text-sm text-slate-100 mt-2">{{ v.title }}</div>{% endif %}
+  {% if v.summary %}<div class="text-[11px] text-slate-400 mt-1">{{ v.summary }}</div>{% endif %}
+
+  <div class="text-[11px] text-slate-400 mt-2">
+    published {{ v.published_at.strftime('%d %b %H:%M') }} UTC ·
+    <b>{{ v.freshness.age_days }}d</b> ({{ v.freshness.age_h }}h) old
+    {% if v.ingested_at %}· recorded {{ v.ingested_at.strftime('%d %b %H:%M') }}{% endif %}
+    {% if v.ingest_note %}· <span class="text-slate-600">{{ v.ingest_note }}</span>{% endif %}
+  </div>
+
+  {% if v.levels %}
+  <div class="text-[11px] mt-2">
+    <span class="text-slate-500">Author's levels:</span>
+    {% for l in v.levels %}
+    <span class="px-1 rounded text-[10px] bg-slate-800 text-slate-300"
+      title="{{ l.get('note','') }}">{{ l.get('price') }}{% if l.get('kind') %} {{ l.get('kind') }}{% endif %}</span>
+    {% endfor %}
+    <div class="text-[10px] text-slate-600 mt-1">{{ v.levels_means }}</div>
+  </div>
+  {% endif %}
+
+  <div class="text-[10px] text-slate-500 mt-2">{{ v.freshness.note }}</div>
+  <div class="text-[10px] text-slate-600 mt-1">{{ v.stated_bias_means }}</div>
+  {% if v.url %}
+  <div class="text-[10px] mt-1"><a href="{{ v.url }}" target="_blank" rel="noopener noreferrer"
+    class="text-slate-600 underline hover:text-slate-400">source link</a></div>
+  {% endif %}
+</div>
+{% endmacro %}
+
+{% for v in ext.views %}{{ report_card(v) }}{% endfor %}
+
+{% if ext.expired %}
+<div class="mt-6">
+  <h2 class="text-xs font-bold text-slate-400 mb-2">
+    🕳️ EXPIRED — {{ ext.expired | length }} report(s)</h2>
+  <p class="text-[11px] text-slate-500 mb-2">
+    Past any use on their own horizon. Shown here and never on the Trade Desk.
+    Listed rather than dropped: a suppression nobody can see is
+    indistinguishable from a publisher who went quiet.</p>
+  {% for v in ext.expired %}{{ report_card(v, muted=True) }}{% endfor %}
+</div>
+{% endif %}
+
+<div class="text-[10px] text-slate-600 mt-6 border-t border-slate-800 pt-3">
+  EXTERNAL REFERENCE — NOT A SIGNAL. Nothing on this page creates a BUY or a
+  SELL, an entry, a stop or a target; nothing here modifies the production
+  plan, reaches the council, the planner, the risk engine or MT5.
+</div>
+{% endblock %}

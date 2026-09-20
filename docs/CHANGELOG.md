@@ -1,3 +1,118 @@
+## 5.63 — KOG as an external reference, and the last red test explained
+
+**SCHEMA CHANGE: one new table.** Migration at the end.
+
+### The failing test was never a production bug
+
+`test_no_ema200_and_withheld_trend_are_different_states` has been red all
+session. The cause: it posts a bar **30 wall-hours** old and expects
+STALE. `ZOLD` is not a 24/7 symbol, so `_market_age_s` excludes weekend
+seconds — a Friday bar must not read STALE on Monday for hours the market
+could not have printed in. Thirty hours back **from a Sunday lands on
+Saturday**, so the whole interval is weekend, the market age is `0.0h`,
+and the bar is correctly not stale.
+
+**The production code was right every time.** The test hardcoded a
+wall-clock offset and assumed the market clock would agree, so it failed
+every weekend and passed every weekday. Ten days cannot be swallowed by
+one weekend on any day of the week. The suite is now fully green.
+
+### KOG — preparation only
+
+    🧭 KOG EXTERNAL VIEW
+    BULLISH  (stated by KOG)
+    4H · published 2.1d ago · STALE FOR INTRADAY
+    Key levels: 4180 support · 4240 resistance
+    EXTERNAL REFERENCE — NOT A SIGNAL
+
+**Freshness is judged against the report's own horizon**, which is the
+one idea in the module. A single 24-hour window would call a three-day-old
+weekly view dead and a six-hour-old scalp alive, and both of those are
+wrong.
+
+    FRESH · AGING · STALE_FOR_INTRADAY · STRUCTURAL · EXPIRED
+
+**STALE_FOR_INTRADAY is not EXPIRED**, and that distinction is why this
+is a table rather than an `age_h > 24` check. A two-day-old 4H call is not
+worthless — it is worthless *for an intraday entry*, and saying which is
+the difference between information and a binary nobody trusts. Only the
+intraday horizons can reach that state: a weekly view was never an
+intraday view, so answering that question of it would be answering a
+question nobody asked.
+
+An unrecorded horizon is **UNKNOWN, never guessed**. Defaulting to
+intraday would hide a structural view; defaulting to structural would
+keep a dead scalp. The guess decides whether the report is shown at all.
+
+### The bias in a report is the AUTHOR'S
+
+`stated_bias` is rendered as what the report said, labelled, and is never
+this system's bias. It does not reach `bias_card`, is not counted as
+evidence, and is not summed with anything — the same rule that keeps
+`geo_news`'s stated conventions out of CURRENT BIAS, applied to a human
+author instead of a keyword table. A test asserts a KOG BULLISH leaves
+CURRENT BIAS on UNKNOWN.
+
+The author's **levels** are shown as theirs and never merged into the
+platform's ladder, where they would become indistinguishable from levels
+this system measured.
+
+**No extrapolation.** A report about gold is a report about gold. An
+asset with no report reads `KOG — NO COVERAGE`, which is not a neutral
+view and is not a bias.
+
+### Not built, on purpose
+
+There is **no ingest path**. `store()` writes rows it is handed; nothing
+fetches. How reports reach the table is part of tomorrow's architecture
+review, and a half-built fetcher is the kind of thing that quietly
+becomes the design. A test parses the module and asserts it imports no
+network library and contains no URL literal.
+
+The table is named `external_reports`, not `kog_reports`, because a
+second publisher will arrive and a column called `kog_bias` would have to
+be renamed on the day it did.
+
+### Three test faults found while writing the tests
+
+- **A duplicate report produced two rows.** The id basis carried
+  microseconds; a publisher's timestamp is minute-granular at best, and
+  two copies of one view read as two authors agreeing. Rounded to the
+  minute.
+- **My "no fetcher" test grepped for `get(`** and matched
+  `aliases.get(text, text)` — the prose-grep fault this repo has now
+  caught four times. It parses the module instead.
+- **The dedup test passed or failed by where in the minute it ran.** At
+  :50, adding 20 seconds crosses into the next minute. Passing alone and
+  failing in the suite is the signature of a clock-dependent test.
+
+### Migration
+
+    CREATE TABLE IF NOT EXISTS external_reports (
+        id SERIAL PRIMARY KEY,
+        source VARCHAR(32) DEFAULT 'KOG',
+        external_id VARCHAR(128) DEFAULT '',
+        title VARCHAR(300) DEFAULT '',
+        url VARCHAR(500) DEFAULT '',
+        symbol VARCHAR(32) DEFAULT '',
+        horizon VARCHAR(16) DEFAULT 'UNKNOWN',
+        stated_bias VARCHAR(16) DEFAULT 'UNKNOWN',
+        levels JSON,
+        summary VARCHAR(1000) DEFAULT '',
+        published_at TIMESTAMPTZ NOT NULL,
+        ingested_at TIMESTAMPTZ,
+        ingest_note VARCHAR(300) DEFAULT '',
+        CONSTRAINT uq_external_source_id UNIQUE (source, external_id)
+    );
+    CREATE INDEX IF NOT EXISTS ix_external_reports_source ON external_reports (source);
+    CREATE INDEX IF NOT EXISTS ix_external_reports_symbol ON external_reports (symbol);
+    CREATE INDEX IF NOT EXISTS ix_external_reports_horizon ON external_reports (horizon);
+    CREATE INDEX IF NOT EXISTS ix_external_reports_published_at ON external_reports (published_at);
+
+`create_all` makes MISSING TABLES, so a restart creates this one and the
+migration above is the explicit form. The startup schema guard names
+anything missed.
+
 ## 5.62 — the Brief could not see the geopolitical feed
 
 **No schema change.** New keys land in the existing `market_briefs.facts`

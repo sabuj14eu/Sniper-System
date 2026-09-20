@@ -1,0 +1,67 @@
+{# ══ 🧭 KOG EXTERNAL VIEW — the compact desk card (v5.63) ═══════════════
+   PREPARATION ONLY. The data model, the freshness rule and the display
+   exist; how reports reach the table is tomorrow's architecture review.
+
+   IT IS DELIBERATELY UNLIKE THE BIAS CARD. `CURRENT BIAS` is this
+   system's own verdict and is coloured by it. This one shows SOMEBODY
+   ELSE'S opinion, so it is styled as a quotation — neutral border, the
+   bias labelled "stated", and a line saying it is not a signal. A reader
+   glancing at two coloured cards would average them, and one of the two
+   has never been measured against anything. ══ #}
+{% if external %}
+{% set fresh_style = {'FRESH':'text-emerald-300','AGING':'text-sky-300',
+                      'STALE_FOR_INTRADAY':'text-amber-400',
+                      'STRUCTURAL':'text-indigo-300','EXPIRED':'text-slate-600',
+                      'UNKNOWN':'text-amber-400'} %}
+{% set bias_style = {'BULLISH':'text-emerald-300','BEARISH':'text-rose-300',
+                     'NEUTRAL':'text-slate-300','UNKNOWN':'text-amber-300'} %}
+<div class="rounded-xl border border-slate-700 bg-slate-900/40 p-3 mb-5">
+  <div class="flex flex-wrap items-baseline gap-2">
+    <span class="text-xs font-bold tracking-wide text-slate-300">🧭 {{ external.source }} EXTERNAL VIEW</span>
+    <span class="text-[10px] text-slate-500">{{ external.symbol }}</span>
+    <a href="/external?symbol={{ external.symbol }}"
+       class="ml-auto text-[10px] px-2 py-0.5 rounded bg-slate-800 text-slate-300
+              hover:text-white hover:bg-slate-700 font-semibold">View reports →</a>
+  </div>
+
+  {% if external.fault %}
+  <div class="text-[11px] text-amber-300 mt-1">{{ external.fault }}</div>
+
+  {% elif external.coverage == 'NO_COVERAGE' %}
+  <div class="text-sm font-bold text-slate-400 mt-1">{{ external.source }} — NO COVERAGE</div>
+  <div class="text-[10px] text-slate-500 mt-1">{{ external.note }}</div>
+  {% if external.expired_suppressed %}
+  <div class="text-[10px] text-slate-600 mt-1">
+    {{ external.expired_suppressed }} expired report(s) held back — listed on the
+    reports page, never shown here as current.</div>
+  {% endif %}
+
+  {% else %}
+  {% set v = external.latest %}
+  <div class="text-lg font-bold mt-1 leading-none {{ bias_style.get(v.stated_bias, 'text-amber-300') }}">
+    {{ v.stated_bias }}
+    <span class="text-[10px] font-normal text-slate-500 align-middle">(stated by {{ external.source }})</span>
+  </div>
+  <div class="text-[11px] text-slate-400 mt-1">
+    <b>{{ v.horizon }}</b> · published {{ v.freshness.age_days }}d ago ·
+    <b class="{{ fresh_style.get(v.freshness.state, 'text-slate-400') }}">{{ v.freshness.state.replace('_', ' ') }}</b>
+  </div>
+  {% if v.levels %}
+  <div class="text-[11px] text-slate-400 mt-1">Key levels:
+    {% for l in v.levels[:5] %}
+    <span class="px-1 rounded text-[10px] bg-slate-800 text-slate-300"
+      title="{{ l.get('note', '') }}">{{ l.get('price') }}{% if l.get('kind') %} {{ l.get('kind') }}{% endif %}</span>
+    {% endfor %}
+  </div>
+  {% endif %}
+  <div class="text-[10px] text-slate-500 mt-1">{{ v.freshness.note }}</div>
+  {% endif %}
+
+  <div class="text-[10px] font-bold text-amber-300/80 mt-2 border-t border-slate-800 pt-1">
+    EXTERNAL REFERENCE — NOT A SIGNAL.
+    <span class="font-normal text-slate-500">Someone else's published opinion,
+      never measured on this system's data. It creates no entry, stop or target,
+      and the validated production plan remains the only executable one.</span>
+  </div>
+</div>
+{% endif %}

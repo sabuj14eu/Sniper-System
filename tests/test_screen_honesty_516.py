@@ -138,7 +138,19 @@ def test_no_ema200_and_withheld_trend_are_different_states(client):
     from app.services.trend_context import ema200_context
 
     _post_15m(client, "ZTHIN", bars=30, last_close_min_ago=1)      # < 200
-    _post_15m(client, "ZOLD", bars=260, last_close_min_ago=60 * 30)  # stale
+    # TEN DAYS, NOT THIRTY HOURS, AND THE REASON IS THE POINT OF THIS FILE.
+    #
+    # `ZOLD` is not a 24/7 symbol, so `_market_age_s` excludes weekend
+    # seconds — a Friday bar must not read STALE on Monday morning for
+    # hours the market could not have printed in. Thirty wall-hours back
+    # from a Sunday lands on SATURDAY, so the entire interval is weekend,
+    # the market age is 0.0h, and the bar is correctly NOT stale.
+    #
+    # The production code was right every time; the test hardcoded a
+    # wall-clock offset and assumed the market clock would agree with it,
+    # so it failed every weekend and passed every weekday. Ten days
+    # cannot be swallowed by one weekend on any day of the week.
+    _post_15m(client, "ZOLD", bars=260, last_close_min_ago=60 * 24 * 10)
     db = SessionLocal()
     try:
         thin = ema200_context(db, "ZTHIN", "15m")
