@@ -887,7 +887,7 @@ def trade_desk(request: Request, symbol: str = "", brief_error: str = "",
     from app.services.desk import desk_view, tracked_symbols
     from app.services.evidence_lab import desk_summary
     from app.services.feed_diag import feed_diagnosis
-    from app.services import news_facts
+    from app.services import bias_card, news_facts
     from app.services.news_lens import headline_for, news_lens
 
     symbols = tracked_symbols(db)
@@ -953,6 +953,12 @@ def trade_desk(request: Request, symbol: str = "", brief_error: str = "",
         # later something on that page will read it, and then there are
         # two classifiers whose answers can differ.
         "news": news_facts.summary(db, symbol) if symbol else None,
+        # v5.60 — the two cards, kept apart on purpose: CURRENT BIAS is
+        # what the evidence supports NOW, NEXT EVENT is what is scheduled
+        # and has not happened. Mixing them is how a speech due in
+        # nineteen hours came to read "bias UNKNOWN".
+        "bias": bias_card.current_bias(db, symbol) if symbol else None,
+        "next_event": bias_card.next_event(db, symbol) if symbol else None,
     })
 
 

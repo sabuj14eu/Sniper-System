@@ -22,9 +22,18 @@
     <span class="text-slate-500">{{ news.note }}</span>
 
     {% elif news.news_coverage == 'NOT_COVERED' %}
-    <span class="text-amber-300 font-semibold">{{ news.symbol }}: NOT COVERED</span>
-    <span class="text-slate-500">no geopolitical headline can reach this asset —
-      a gap in the rules, not a quiet day</span>
+    {# Worded exactly as /news words it. Two pages describing one state in
+       two phrasings is how a reader starts wondering whether they are two
+       states. #}
+    <span class="text-amber-300 font-semibold">🌍 DOES NOT COVER {{ news.symbol }}</span>
+    {# THE SPECIFIC REASON, not a generic sentence. v5.56's own rule: a
+       refusal is only honest if it names what cancels out — "no stated
+       convention" with no reason is indistinguishable from an oversight,
+       which is exactly what ETH and DXY looked like for two releases.
+       The compact rewrite dropped it; this puts it back. #}
+    <span class="text-slate-500">{{ news.coverage_note or
+      'no geopolitical headline can reach this asset — a gap in the rules,
+       not a quiet day' }}</span>
 
     {% elif news.news_coverage == 'NONE' %}
     <span class="text-slate-300">{{ news.symbol }}: covered</span>
@@ -59,8 +68,16 @@
     · directly involves {{ news.affected_direct_assets | join(', ') }}{% endif %}
   </div>
   {% endif %}
+  {# THE SCOPE LINE, AND IT ALWAYS SHOWS. Every displayed number needs
+     its authority (Freshness Law), and this block's authority is the
+     weakest on the page: a keyword classification over geopolitical
+     headlines from a fixed publisher list. It used to be carried by the
+     asset-headline card that v5.60 removed, so it had to move here
+     rather than disappear with it. #}
   <div class="text-[10px] text-slate-600 mt-1">
-    News is context only — not a trade instruction. Only the validated
-    production plan below is executable, and only in MT5.</div>
+    Scope: geopolitical headlines from a fixed publisher list, classified by
+    keyword — an INFERENCE, weaker than a released figure. News is context
+    only, not a trade instruction. Only the validated production plan below
+    is executable, and only in MT5.</div>
 </div>
 {% endif %}

@@ -25,67 +25,23 @@
   <span class="text-xs text-slate-600">{{ symbols | length }} tracked markets · {{ now.strftime('%H:%M') }} UTC</span>
 </form>
 
-{# ══ 📰 ASSET HEADLINE (v5.49 · geopolitical arm v5.50) — one line, for
-   THIS asset only, across BOTH feeds. Never borrowed from another market.
-   SEVERITY decides what is shown and `kind` says what KIND of claim it is:
-   FIGURE is arithmetic from a release, HEADLINE is an inference from
-   keywords. Ranking by claim-strength alone would have reproduced the
-   blindness this was built to fix — on the day it was asked for, the
-   calendar had nothing and the world had everything. ══ #}
-{# v5.57 — the card is the CALENDAR FIGURE only. The geopolitical half
-   moved WHOLE into the NEWS block below, because the two answer different
-   questions and this card could show only one of them at a time — which
-   meant a released number and a war headline competed for one line, and
-   whichever lost was invisible. Nothing was deleted. #}
-{% include "dash/_news_facts.html" %}
-{% if headline %}
-{% set shown = headline.calendar %}
-{% set bcolor = {'BULLISH':'text-emerald-300 border-emerald-500/40 bg-emerald-500/10',
-                 'BEARISH':'text-rose-300 border-rose-500/40 bg-rose-500/10'} %}
-<div class="rounded-xl border p-3 mb-5 text-sm
-     {{ bcolor.get(shown.bias, 'text-amber-200 border-amber-500/30 bg-amber-500/5') }}">
-  <div class="flex flex-wrap items-center gap-2">
-    <b>{{ symbol }}</b>
-    <span class="px-1.5 py-0.5 rounded text-[10px] font-bold
-      {{ 'bg-fuchsia-500/20 text-fuchsia-200' if shown.kind == 'HEADLINE' else 'bg-sky-500/20 text-sky-200' }}"
-      title="{{ shown.authority }}">{{ shown.kind }}</span>
-    {% if shown.present %}
-      <span class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-slate-800 text-slate-300">{{ shown.impact }}</span>
-      {% if shown.category %}<span class="text-[10px] text-slate-400">{{ shown.category }}</span>{% endif %}
-      <span class="text-slate-100">{{ shown.title }}</span>
-      <span class="text-xs text-slate-400">
-        {% if shown.minutes is not none and shown.minutes > 0 %}in {{ shown.minutes }}m
-        {% elif shown.minutes is not none %}{{ -shown.minutes }}m ago{% endif %}
-        {% if shown.source %} · {{ shown.source }}{% endif %}</span>
-      <span class="ml-auto font-bold">bias {{ shown.bias }}</span>
-    {% else %}
-      <span class="text-slate-300">no headline for this asset</span>
-      <span class="ml-auto font-bold">bias UNKNOWN</span>
-    {% endif %}
-  </div>
-  <div class="text-xs mt-1 opacity-80">{{ shown.why }}</div>
-  <div class="text-[10px] text-slate-500 mt-1">{{ shown.authority }}</div>
+{# ══ 📰 THE ASSET HEADLINE CARD WAS REMOVED HERE (v5.60) ═══════════════
+   It has been superseded, not deleted: `📅 NEXT EVENT` in
+   `_bias_card.html` renders the same calendar event, and `📰 NEWS
+   CONTEXT` renders the geopolitical side.
 
-  {# ── NOT COVERED ≠ NOTHING HAPPENING (v5.54) ────────────────────────
-     Shyam picked ETH and saw only a calendar line. Nothing on the page
-     said that no geopolitical headline COULD have appeared there — ETH
-     was in no category, so the feed was never able to answer for it.
-     "The feed was consulted and had nothing" and "the feed cannot see
-     this asset" are different facts, and only one of them is a quiet
-     day. Rendered before the staleness line because a feed that cannot
-     reach this asset is not made better by being fresh. ── #}
-  {% if not headline.geo_covers %}
-  <div class="text-[11px] text-amber-300 mt-2 pt-2 border-t border-slate-700/60">
-    🌍 geopolitical feed <b>DOES NOT COVER {{ symbol }}</b> —
-    <span class="text-slate-400">{{ headline.geo_gap_reason }}</span>
-  </div>
-  {% elif headline.feed and headline.feed.state != 'LIVE' %}
-  <div class="text-[11px] text-amber-300 mt-2 pt-2 border-t border-slate-700/60">
-    🌍 geopolitical feed {{ headline.feed.state }} — {{ headline.feed.note }}
-  </div>
-  {% endif %}
-</div>
-{% endif %}
+   WHY IT HAD TO GO RATHER THAN STAY BESIDE THEM. Its last line read
+   **"bias UNKNOWN"** next to a speech due in nineteen hours — which
+   tells a reader the system tried to determine a direction and failed.
+   It had not tried; there was no outcome to read. That is EVENT_PENDING,
+   and the new card says so. Leaving both on the page would have put the
+   correct answer and the misleading one side by side, and the misleading
+   one was the shorter sentence.
+
+   The geopolitical-coverage notice it carried (`DOES NOT COVER`) lives
+   on in the NEWS CONTEXT block, which is where a coverage gap belongs. ══ #}
+{% include "dash/_bias_card.html" %}
+{% include "dash/_news_facts.html" %}
 
 {# ══ 🗺️ OUTLOOK CHIPS (v4.53) — the desk is the main page, so the
    standing weekly/monthly view (or its ABSENCE) is visible at the top
