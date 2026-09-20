@@ -111,8 +111,8 @@ def current_bias(db: Session, symbol: str, now: datetime | None = None) -> dict:
         "evidence_n": 0, "evidence_tier": "INSUFFICIENT",
         "validated": False, "convention": "", "convention_note": "",
         "news_coverage": "UNKNOWN", "fault": "",
-        "authority": ("informational only — it is not a trade instruction, and "
-                      "the validated production plan is the only executable one"),
+        "authority": ("it is not a trade instruction, and the validated "
+                      "production plan is the only executable one"),
     }
     try:
         from app.services.news_facts import summary

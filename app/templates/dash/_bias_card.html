@@ -53,8 +53,12 @@
       {% endif %}
       {% if bias.fault %}<div class="text-amber-300">⚠️ {{ bias.fault }}</div>{% endif %}
     </div>
+    {# One sentence, not two saying the same thing. It rendered as
+       "News is context only. informational only — it is not a trade
+       instruction…", which reads like a sentence that lost its
+       beginning. The authority string already carries the claim. #}
     <div class="text-[10px] opacity-60 mt-2 border-t border-current/10 pt-1">
-      News is context only. {{ bias.authority }}</div>
+      News is context only — {{ bias.authority }}</div>
   </div>
   {% endif %}
 

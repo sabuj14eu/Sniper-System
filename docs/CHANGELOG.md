@@ -1,3 +1,17 @@
+## 5.61 — one sentence, not two saying the same thing
+
+The bias card footer rendered as:
+
+    News is context only. informational only — it is not a trade
+    instruction, and the validated production plan is the only
+    executable one
+
+Two claims of the same fact, the second reading like a sentence that lost
+its beginning. The authority string already carries the claim, so the
+literal prefix now joins it with a dash instead of restating it.
+
+No schema change, no behaviour change.
+
 ## 5.60 — CURRENT BIAS: one word for the human, strict evidence beneath
 
 **No schema change.**
