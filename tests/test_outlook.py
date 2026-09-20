@@ -62,7 +62,13 @@ def test_ingest_and_board_measure_scenarios_against_closed_price(client):
         db.close()
     w = b["weekly"]
     assert w["present"] and not w["expired"]
-    assert w["source"] == "bot box" and w["evidence"] == "UNVALIDATED"
+    # v5.64 — "UNVALIDATED" was a COLUMN DEFAULT that nothing ever wrote,
+    # so every outlook wore a badge claiming the system had evaluated the
+    # thesis and failed to validate it. It had never looked. NOT_RECORDED
+    # cannot be mistaken for a verdict; UNVALIDATED stays available for a
+    # real evaluation to write.
+    assert w["source"] == "bot box" and w["evidence"] == "NOT_RECORDED"
+    assert w["evidence_recorded"] is False
     # price 100: above 50 TRUE, above 9e9 FALSE, below 9e9 TRUE.
     assert [s["active"] for s in w["scenarios"]] == [True, False, True]
     assert w["price"] == 100.0

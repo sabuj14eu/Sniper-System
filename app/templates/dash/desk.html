@@ -289,9 +289,65 @@
   {% for horizon in ('weekly', 'monthly') %}
   {% set o = outlook.get(horizon, {}) %}
   <div class="bg-slate-900 border {{ 'border-slate-800' if not o.get('expired') else 'border-rose-900/60' }} rounded-xl p-4">
+    {# ── THE SYSTEM LANE, MONTHLY ONLY (v5.64) ──────────────────────
+       Three different facts that must never collapse into one label:
+       what the system KNOWS, what it has NOT validated, and whether a
+       human or the bot box authored a view. The lane below this one is
+       AUTHORED and carries its author's name; this one is a read model
+       over evidence and carries none, because nobody wrote it.
+
+       It is UNKNOWN and will stay UNKNOWN until a measured relationship
+       exists. "3 of 4 timeframes agree UP" is not that relationship, and
+       promoting it would be the inference this system refuses
+       everywhere else. No confidence adjective: `trend_context` refuses
+       HIGH/MEDIUM/LOW on principle and this inherits the refusal. ── #}
+    {% if horizon == 'monthly' %}
+    {% set sys = system_monthly or {} %}
+    <div class="rounded-lg border border-slate-800 bg-slate-950/50 p-3 mb-3">
+      <div class="flex flex-wrap items-baseline gap-2">
+        <span class="text-xs font-bold text-slate-300">📅 MONTHLY OUTLOOK</span>
+        <span class="text-[10px] px-1.5 py-0.5 rounded bg-sky-900/50 text-sky-300 font-bold">SYSTEM</span>
+        <span class="text-[10px] text-slate-500">evidence synthesis — deterministic</span>
+      </div>
+      <div class="text-xl font-bold text-amber-300 mt-1 leading-none">{{ sys.get('direction', 'UNKNOWN') }}</div>
+      <div class="text-[11px] text-slate-400 mt-1">{{ sys.get('reason') }}</div>
+      <div class="text-[11px] text-slate-500 mt-2 space-y-0.5">
+        <div>{{ sys.get('tf_known', 0) }}/{{ sys.get('tf_total', 0) }} timeframes known ·
+          {{ sys.get('tf_agree', 0) }}/{{ sys.get('tf_total', 0) }} currently agree
+          {{ sys.get('tf_agree_dir') or '—' }}
+          <span class="text-slate-600">(agreement is not validation)</span></div>
+        <div>Macro: {{ sys.get('macro_known', 0) }}/{{ sys.get('macro_total', 0) }} legs known
+          <span class="text-slate-600">— DXY/US10Y are CONTEXT INPUTS, never this asset's direction</span></div>
+        <div>Validated directional evidence: <b>{{ 'none' if not sys.get('validated_n') else sys.get('validated_n') }}</b>
+          · News direction: <b>{{ sys.get('news_direction', 'UNKNOWN') }}</b>
+          <span class="text-slate-600">(context only)</span></div>
+        <div class="text-slate-600">External views (KOG) are shown on their own card and are never folded in here.</div>
+        {% if sys.get('fault') %}<div class="text-amber-400">⚠ {{ sys.get('fault') }}</div>{% endif %}
+      </div>
+      <div class="text-[10px] text-slate-600 mt-2 border-t border-slate-800 pt-1">
+        {{ sys.get('authority') }}</div>
+    </div>
+    {% endif %}
+
     <div class="flex flex-wrap items-center gap-2 mb-1">
       <h3 class="font-semibold text-white">{{ '🗓️ Weekly outlook' if horizon == 'weekly' else '📅 Monthly outlook' }}</h3>
-      <span class="text-[10px] bg-amber-900/60 text-amber-300 rounded px-2 py-0.5">{{ o.get('evidence', 'UNVALIDATED') }}</span>
+      {% if horizon == 'monthly' %}
+      <span class="text-[10px] px-1.5 py-0.5 rounded bg-slate-800 text-slate-400 font-bold"
+        title="a thesis somebody wrote, with their name on it — never merged with the SYSTEM lane above">AUTHORED / HUMAN OR EXTERNAL VIEW</span>
+      {% endif %}
+      {# ── NOT_RECORDED IS NOT A VERDICT (v5.64) ──────────────────────
+         This read `{{ o.get('evidence', 'UNVALIDATED') }}` — a template
+         default inventing the same judgement the COLUMN default already
+         invented. Nothing has ever written that field, so every outlook
+         ever shown wore a badge saying the system had evaluated the
+         thesis and failed to validate it. It had not looked. ── #}
+      {% if o.get('evidence_recorded') %}
+      <span class="text-[10px] bg-amber-900/60 text-amber-300 rounded px-2 py-0.5"
+        title="an evaluation was recorded and this is its verdict">{{ o.get('evidence') }}</span>
+      {% else %}
+      <span class="text-[10px] bg-slate-800 text-slate-500 rounded px-2 py-0.5"
+        title="no evaluation has ever been recorded for this outlook. This is an ABSENCE, not a verdict — it does not mean the thesis was checked and failed.">EVIDENCE NOT RECORDED</span>
+      {% endif %}
       {% if o.get('expired') %}
       <span class="text-xs font-bold bg-rose-950 text-rose-300 border border-rose-800 rounded px-2 py-0.5">EXPIRED</span>
       {% endif %}
@@ -317,7 +373,11 @@
     <div class="text-[11px] font-bold text-rose-300 bg-rose-950/60 border border-rose-800 rounded px-2 py-1">
       🚨 {{ o.get('note') }}</div>
     {% elif not o.get('present') %}
-    <div class="text-[11px] text-slate-500">{{ o.get('note', 'no outlook') }} —
+    <div class="text-[11px] text-slate-500">
+      {% if horizon == 'monthly' %}<b class="text-slate-400">NO MONTHLY OUTLOOK RECORDED</b> —
+      no person and no bot has written one. This says nothing about the
+      market; it says nobody has published a view.
+      {% else %}{{ o.get('note', 'no outlook') }}{% endif %} —
       the bot box posts one to <span class="font-mono">/webhooks/brain/outlook</span>.</div>
     {# v4.68 — ABSENT is correct, but it should also be ACTIONABLE. An
        outlook is a VIEW ABOUT THIS MARKET: GOLD's thesis is not SILVER's,

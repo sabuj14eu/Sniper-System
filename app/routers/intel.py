@@ -977,6 +977,10 @@ def trade_desk(request: Request, symbol: str = "", brief_error: str = "",
         # later something on that page will read it, and then there are
         # two classifiers whose answers can differ.
         "news": news_facts.summary(db, symbol) if symbol else None,
+        # v5.64 — the SYSTEM monthly lane, built HERE because context is
+        # display-side only (see `_system_monthly`). Never merged with
+        # the AUTHORED lane in `outlook`.
+        "system_monthly": _system_monthly(db, symbol) if symbol else None,
         # v5.60 — the two cards, kept apart on purpose: CURRENT BIAS is
         # what the evidence supports NOW, NEXT EVENT is what is scheduled
         # and has not happened. Mixing them is how a speech due in
@@ -1064,6 +1068,93 @@ def _desk_outlook(db: Session, symbol: str) -> dict:
         return {"rule": RULE,
                 "fault": f"could not read the outlook board: "
                          f"{type(exc).__name__}: {str(exc)[:140]}"}
+
+
+def _system_monthly(db: Session, symbol: str, now=None) -> dict:
+    """📅 MONTHLY OUTLOOK — SYSTEM. Deterministic, and UNKNOWN today.
+
+    WHAT IT IS. A read model over evidence that already exists, computed
+    on each request. **It writes nothing and has no table**: the System
+    Outlook data model is tomorrow's architecture decision, and inventing
+    one now would make that decision for it.
+
+    WHY IT IS UNKNOWN, AND WHY THAT IS THE ANSWER RATHER THAN A GAP.
+    `news_facts.VALIDATED_DIRECTIONS` is empty, so no measured
+    out-of-sample relationship exists between any structure reading and a
+    monthly direction. Turning "3 of 4 timeframes agree UP" into MONTHLY
+    BULLISH would be exactly the inference this system refuses everywhere
+    else — agreement between indicators is not evidence about an outcome
+    until somebody has measured the two together.
+
+    NO CONFIDENCE ADJECTIVE. `trend_context.context_counts` refuses HIGH/MEDIUM/
+    LOW on principle — "a probability wearing an adjective" — and this
+    lane inherits that refusal rather than quietly reintroducing it one
+    card over. The reader gets counts they can check.
+
+    FOUR CONCEPTS, KEPT APART:
+      KNOWN      a timeframe has enough valid data to have a label
+      AGREEMENT  labels independently point the same way
+      VALIDATED  a measured relationship supports a direction (none)
+      CONTEXT    explains the environment; DXY and US10Y live here and
+                 are never the asset's direction
+
+    NOT A TRADING INSTRUCTION, and not the production plan. It describes
+    the broader evidence horizon; the plan describes the currently
+    validated executable setup, and the two may legitimately disagree.
+
+    IT LIVES IN THE ROUTER, not in `services/outlook.py`, because
+    `tests/test_trend_context.py` asserts that nothing under
+    app/services imports `trend_context`: "context can never quietly
+    become a gate; routers (display) are the only consumers." This is
+    display code and belongs on the display side of that line.
+    """
+    from app.services.market_time import aware
+    from app.services.outlook import RULE
+    from app.services.trend_context import context_counts
+
+    now = aware(now) if now else utcnow()
+    out = {
+        "rule": RULE, "lane": "SYSTEM", "horizon": "monthly",
+        "symbol": symbol, "as_of": now,
+        "direction": "UNKNOWN",
+        "reason": ("No validated monthly directional relationship is "
+                   "currently established."),
+        "validated": False, "validated_n": 0,
+        "tf_known": 0, "tf_total": 0, "tf_agree": 0, "tf_agree_dir": "",
+        "macro_known": 0, "macro_total": 0, "macro_known_legs": [],
+        "news_direction": "UNKNOWN", "news_coverage": "UNKNOWN",
+        "authority": ("an information display over evidence that already "
+                      "exists — it is not a trade instruction, and the "
+                      "validated production plan remains the only "
+                      "executable decision"),
+        "fault": "",
+    }
+    try:
+        out.update({k: v for k, v in context_counts(db, symbol).items()
+                    if k != "rule"})
+    except Exception as exc:                     # noqa: BLE001 — state, not crash
+        out["fault"] = f"context counts unavailable: {type(exc).__name__}"
+
+    # NEWS IS CONTEXT AND STAYS CONTEXT. Its direction is read and
+    # displayed; it cannot move `direction` above, which only a validated
+    # relationship may set.
+    try:
+        from app.services.news_facts import summary as news_summary
+
+        n = news_summary(db, symbol, now=now)
+        out["news_direction"] = n["direction"]
+        out["news_coverage"] = n["news_coverage"]
+    except Exception:                            # noqa: BLE001
+        pass
+
+    # The validated gate, read directly so the lane cannot drift from it.
+    try:
+        from app.services.news_facts import VALIDATED_DIRECTIONS
+
+        out["validated_n"] = len(VALIDATED_DIRECTIONS)
+    except Exception:                            # noqa: BLE001
+        pass
+    return out
 
 
 def _desk_ai_budget(db: Session) -> dict:
