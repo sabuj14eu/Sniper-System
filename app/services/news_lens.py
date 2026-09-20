@@ -306,7 +306,18 @@ def headline_for(db: Session, symbol: str, now: datetime | None = None) -> dict:
             # list, the macro board) while the geopolitical headline has no
             # other home. On equal severity, show the one that is nowhere
             # else, and carry the figure directly beneath it.
-            if _rank(row.severity) >= _rank(cal.get("impact")):
+            # ...but a headline that claims NO DIRECTION never displaces a
+            # released figure that does. Severity ranks importance; it does
+            # not make an unreadable line worth more than an arithmetic one.
+            # A geo row at bias UNKNOWN has nothing to say about this asset,
+            # so it is listed, never promoted over a figure.
+            speaks = bias != "UNKNOWN"
+            if speaks and _rank(row.severity) >= _rank(cal.get("impact")):
+                out["shown"] = out["geo"]
+            elif not speaks and not cal.get("present"):
+                # Nothing else to show: an unreadable headline still beats
+                # an empty line, because "we saw this and could not read it"
+                # is a fact and silence is not.
                 out["shown"] = out["geo"]
     except Exception as exc:                    # noqa: BLE001 — state, not crash
         out["feed"] = {"state": "UNKNOWN", "age_min": None,
@@ -315,8 +326,22 @@ def headline_for(db: Session, symbol: str, now: datetime | None = None) -> dict:
 
 
 def _geo_direction(row) -> str:
-    """RISK_OFF / RISK_ON, recovered from the stored note (the classifier
-    wrote it there) so the row stays the single source of its own verdict."""
+    """The classifier's verdict, READ FROM THE COLUMN that stores it.
+
+    It used to be recovered by searching `mapping_note` for the substring
+    "RISK_ON" — grepping the prose for the words rather than rendering the
+    branch. Two things were wrong with that. It could not represent a third
+    state, so UNCLEAR came back RISK_OFF: an unreadable headline resolved
+    to a confident side, which is the one outcome it must never produce.
+    And it read a human-facing sentence as a machine field, so rewording
+    the note would have silently changed the verdict.
+
+    Rows written before the column existed have no value; they fall back to
+    the old reading, ONCE, and are labelled by it rather than guessed at.
+    """
+    stored = (getattr(row, "direction", None) or "").strip().upper()
+    if stored in ("RISK_OFF", "RISK_ON", "UNCLEAR"):
+        return stored
     return "RISK_ON" if "RISK_ON" in (row.mapping_note or "") else "RISK_OFF"
 
 

@@ -143,6 +143,42 @@ DE_ESCALATION = [
 ESCALATION = [r"\bescalat", r"\bhighest alert\b", r"\bcode 100\b", r"\bimminent\b",
               r"\bmobiliz", r"\bstate of emergency\b", r"\bevacuat"]
 
+# ── RETROSPECTIVE: the conflict word is describing the PAST ──────────────
+# "Gaza's children return to classrooms after years of Israeli attacks"
+# matched `attacks`, scored CONFLICT/HIGH, and put a confident BEARISH on
+# BTC. The headline is about schools reopening. The conflict word sits in a
+# subordinate clause naming the background, and a keyword matcher cannot
+# see a clause — it was always going to read this as a live attack.
+#
+# THE FIX IS NOT A SECOND GUESS AT THE DIRECTION. This is not a
+# de-escalation story either: "after years of attacks" carries no claim
+# that anything has eased. What the presence of a retrospective marker
+# establishes is narrower and objective — **the matched word may not refer
+# to a current event, and this classifier cannot tell.** So the direction
+# becomes UNCLEAR, not RISK_ON, and the severity is capped, because an
+# event we cannot date is not an emergency.
+#
+# UNKNOWN ≠ any direction (Freshness Law). A headline the classifier cannot
+# read must not emerge as a confident bias on an asset; it stays on the
+# page, with its reason, saying that it could not be read.
+#
+# The list is deliberately NARROW. Every entry is a construction that puts
+# a noun in the past or in a frame of reference, not a mood word: broad
+# terms would suppress live news, and suppressing live news is the failure
+# this whole module was built to end. A miss here costs a labelled UNKNOWN;
+# over-matching costs the Code 100 headline.
+RETROSPECTIVE = [
+    r"\bafter (years|months|decades|weeks) of\b",
+    r"\b(years|months|decades) of\b",
+    r"\baftermath of\b", r"\banniversary of\b",
+    r"\bsince the (war|conflict|invasion|fighting) (began|started|ended)\b",
+    r"\blook(s|ing|ed)? back\b", r"\bin retrospect\b",
+    r"\brebuild(s|ing)?\b", r"\breconstruction\b",
+    r"\breturn(s|ing|ed)? to (class|school|normal|work)",
+    r"\bhistor(y|ical|ians)\b", r"\bdocumentar(y|ies)\b",
+    r"\bremember(s|ing|ed)?\b", r"\bcommemorat", r"\bmemorial\b",
+]
+
 # The STATED convention, per category, for a risk-off move. Not measured on
 # this system's data; asserted, labelled, and testable.
 RISK_OFF_BIAS: dict[str, dict[str, str]] = {
@@ -184,15 +220,26 @@ def classify(headline: str) -> dict:
             continue
         easing = _hits(headline, DE_ESCALATION)
         rising = _hits(headline, ESCALATION)
+        # Escalation and de-escalation words assert something about the
+        # PRESENT, so either of them settles the tense and outranks a
+        # retrospective marker: "ceasefire holds after years of war" is a
+        # ceasefire. Only when the headline makes no present-tense claim
+        # does the retrospective marker decide.
+        looking_back = [] if (easing or rising) else _hits(headline, RETROSPECTIVE)
         sev = severity
         if rising and sev != HIGH:
             sev = _SEV_ORDER[min(_SEV_ORDER.index(sev) + 1, 2)]
-        direction = RISK_ON if easing else RISK_OFF
+        if looking_back and sev == HIGH:
+            sev = MEDIUM        # it may not be current; it is not an emergency
+        direction = UNCLEAR if looking_back else RISK_ON if easing else RISK_OFF
         note = (f"matched {', '.join(sorted(set(matched))[:4])} → {category}/{sev}"
                 + (f"; de-escalation words {', '.join(sorted(set(easing))[:2])} → RISK_ON"
                    if easing else "")
                 + (f"; escalation words {', '.join(sorted(set(rising))[:2])}"
-                   if rising else ""))
+                   if rising else "")
+                + (f"; retrospective wording {', '.join(sorted(set(looking_back))[:2])}"
+                   " → the matched word may describe the PAST, so direction is "
+                   "UNCLEAR and severity is capped" if looking_back else ""))
         return {"category": category, "severity": sev, "direction": direction,
                 "symbols": list(symbols), "note": note[:300], "matched": matched}
     return {"category": "OTHER", "severity": LOW, "direction": UNCLEAR,
@@ -204,9 +251,21 @@ def bias_for(symbol: str, direction: str) -> tuple[str, str]:
     """(bias, why) for one asset under a risk direction. UNKNOWN if this
     asset has no stated convention — never guessed from a neighbour."""
     table = RISK_OFF_BIAS.get(symbol)
-    if not table or direction not in table:
+    # UNCLEAR and "no convention for this symbol" are different facts and
+    # must not print the same sentence. The first version returned the
+    # second message for both, which would have told a reader that BTC has
+    # no stated risk convention — it does; what was missing was the
+    # direction to look it up with.
+    if direction == UNCLEAR:
+        return "UNKNOWN", ("the headline's direction could not be read, so no "
+                           "convention applies — an unreadable headline is not "
+                           "a neutral one and is never resolved to a side")
+    if not table:
         return "UNKNOWN", (f"{symbol} has no stated risk convention, so a "
                            "geopolitical headline implies nothing for it here")
+    if direction not in table:
+        return "UNKNOWN", (f"{symbol} has a stated convention but not for "
+                           f"'{direction}', so nothing is claimed")
     return table[direction], f"{direction} → {table[direction]} for {symbol}; {CONVENTION_NOTE}"
 
 
@@ -235,6 +294,7 @@ def store(db: Session, items: list[dict], now: datetime | None = None) -> dict:
             headline=headline[:300], source=str(item.get("source") or "unknown")[:64],
             url=url[:500], published_at=pub, fetched_at=now,
             category=c["category"], severity=c["severity"],
+            direction=c["direction"],
             affected_symbols=c["symbols"], mapping_note=c["note"]))
         stored += 1
     db.commit()

@@ -5,9 +5,20 @@
     docker compose exec -T app python -c "import app; print(app.__version__)"
 
 and got `AttributeError: module 'app' has no attribute '__version__'`. The
-command came from AI Helper, where that law was learned; this platform had
-no marker at all. `main.py` carried a hardcoded "1.1.0" that had not moved
-in fifty releases.
+command came from AI Helper, where that law was learned.
+
+The first fix was wrong and is worth recording. I grepped `app/__init__.py`,
+`app/main.py` and `app/config.py`, found nothing, and concluded the platform
+had no version marker — then wrote one. It had had `app/version.py` since
+v4.33, rendered into every page as `app_version`. **Three files is not a
+search**, and the failure mode of that mistake is the one `version.py`
+itself warns about: two version strings, one of which is stale.
+
+So `app.__version__` is now an ALIAS of `app.version.VERSION`, and the real
+defect was never a missing marker — it was that nobody bumped the existing
+one. Releases 5.48 through 5.52 all shipped with it reading "5.47", which
+is how Shyam's desk showed v5.47 while running 5.52. `main.py` also carried
+its own hardcoded "1.1.0", unmoved in fifty releases.
 
 The law it serves: **a failed `--build` is silent afterwards.** The old
 container keeps running, and every symbol the new code added then raises an
@@ -43,19 +54,42 @@ def test_version_matches_the_newest_changelog_entry():
     )
 
 
-def test_the_app_reports_that_same_version():
-    """No second copy of the number.
+def test_there_is_exactly_one_version_string(client):
+    """Every name for the version resolves to the same one.
 
-    `main.py` held its own literal for fifty releases. Two places to update
-    means one of them is stale, and the stale one is whichever a human is
-    reading at the time.
+    `main.py` held its own literal for fifty releases, and v5.52 briefly
+    added a third in `app/__init__.py`. Two places to update means one of
+    them is stale, and the stale one is whichever a human is reading at
+    the time — which is exactly how a desk showed v5.47 while running 5.52.
     """
     import app
     from app.main import app as fastapi_app
+    from app.templating import templates
+    from app.version import VERSION
 
-    assert fastapi_app.version == app.__version__
+    del client  # depended on only so the app is imported by the fixture first
+
+    assert app.__version__ is VERSION, "app.__version__ must ALIAS app.version.VERSION"
+    assert fastapi_app.version == VERSION
+    assert templates.env.globals["app_version"] == VERSION, \
+        "the version rendered on every page must be the same string"
     assert "1.1.0" not in (ROOT / "app" / "main.py").read_text(), \
         "the hardcoded version literal is back in main.py"
+
+
+def test_the_version_on_the_page_is_the_version_that_shipped(user_client):
+    """The number a human reads aloud is the number under test.
+
+    This is the whole point of the file: Shyam read "v5.47" off the desk
+    and reported it, correctly, as wrong. A marker only answers "is it
+    deployed?" if what is rendered is what is asserted.
+    """
+    from app.version import VERSION
+
+    page = user_client.get("/desk")
+    assert page.status_code == 200
+    assert f"v{VERSION}" in page.text, \
+        f"the desk does not render v{VERSION} — it is rendering something else"
 
 
 def test_the_marker_is_importable_without_the_app_starting():

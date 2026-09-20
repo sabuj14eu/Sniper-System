@@ -22,6 +22,20 @@ def client():
     from app.main import app
     import scripts.seed as seed
 
+    # The schema used to be created only as a SIDE EFFECT of importing
+    # app.main, which calls init_db() at module level. That made fixture
+    # setup depend on IMPORT ORDER: any test that imported app.main first
+    # left this fixture deleting the file AFTER the schema was built, and
+    # the pool still holding a connection to the now-unlinked inode. The
+    # symptom was "attempt to write a readonly database" from the seeder —
+    # a message that points at permissions, which were never the problem.
+    # Dispose, then build explicitly. Both are idempotent, so this costs
+    # nothing and removes the ordering hazard rather than documenting it.
+    from app.database import engine, init_db
+
+    engine.dispose()
+    init_db()
+
     seed.main()
     with TestClient(app) as c:
         yield c
