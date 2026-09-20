@@ -864,6 +864,7 @@ def trade_desk(request: Request, symbol: str = "", brief_error: str = "",
     from app.services.desk import desk_view, tracked_symbols
     from app.services.evidence_lab import desk_summary
     from app.services.feed_diag import feed_diagnosis
+    from app.services import news_facts
     from app.services.news_lens import headline_for, news_lens
 
     symbols = tracked_symbols(db)
@@ -924,6 +925,8 @@ def trade_desk(request: Request, symbol: str = "", brief_error: str = "",
         # construction: no fallback to a global event, because a fallback is
         # how one headline ends up printed beside all twenty markets.
         "headline": headline_for(db, symbol) if symbol else None,
+        # v5.57 — structured news facts, the desk's own contract.
+        "news": news_facts.for_symbol(db, symbol) if symbol else None,
     })
 
 

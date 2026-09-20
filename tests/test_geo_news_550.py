@@ -245,7 +245,15 @@ class TestTheDeskShowsIt:
         page = user_client.get("/desk?symbol=GOLD")
         assert page.status_code == 200
         assert "CODE 100" in page.text
-        assert "HEADLINE" in page.text and "CONFLICT" in page.text
+        # v5.57 — the geopolitical half moved WHOLE out of the headline
+        # card and into the structured NEWS block, because one card could
+        # show a released figure OR a war headline and whichever lost was
+        # invisible. So the marker is no longer the word "HEADLINE" (the
+        # card's kind chip) but the block itself and the event type.
+        assert "📰 NEWS" in page.text and "CONFLICT" in page.text
+        # And the thing this whole redesign exists to prevent: a keyword
+        # match must never render as a market direction.
+        assert "Market direction:" in page.text
         db.query(Candle).filter(Candle.source == "t550c").delete(synchronize_session=False)
         db.commit()
 

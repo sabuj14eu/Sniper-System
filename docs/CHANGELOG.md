@@ -1,3 +1,167 @@
+## 5.57 — the news engine: a keyword may not be a trading signal
+
+**SCHEMA CHANGE — the migration is at the end of this entry.**
+
+### The defect
+
+    "attacked" → CONFLICT/HIGH → BTC BEARISH
+
+Four claims in one chain, and only the first had any evidence behind it.
+A keyword can support *"an event of this kind may have happened"*. It
+cannot support *"this instrument falls"* — and welding the two into one
+sentence let the weakest link inherit the strength of the first. That is
+how a story about schools reopening in Gaza reached a live desk as a
+bearish BTC bias, and how a feature about marriage customs moved oil.
+
+**So the chain is broken into four answers, each with its own right to be
+UNKNOWN:** what happened (`event_type`) · how big (`severity`) · which
+markets and how (`asset_map`) · which way it moves (`market_direction`).
+
+### Severity is not direction
+
+Two vocabularies, never mixed. `impact_class` is **LOW · MEDIUM · HIGH ·
+CRITICAL** and says how big the EVENT is. Direction is **BULLISH ·
+BEARISH · NEUTRAL · UNKNOWN** and says where an instrument goes. **A
+CRITICAL event with UNKNOWN direction is the normal case**, not a
+degraded one: a refinery burning is unambiguously a big event and still
+does not tell you where oil closes. The severity chip is never coloured
+by a direction, because a reader who sees red and thinks "sell" has been
+told something nobody knows.
+
+CRITICAL is reserved for events that change the state of the system
+rather than move it — a nuclear detonation, a closed Strait of Hormuz, a
+declared war. Escalation words lift LOW→MEDIUM→HIGH and **stop there**:
+if "escalates" could reach CRITICAL, the top of the scale would be
+reached by adjective inflation within a fortnight.
+
+### The direction gate, and why it is empty
+
+`news_facts.VALIDATED_DIRECTIONS` is empty, **and a test keeps it empty.**
+An entry is a claim that a measured, out-of-sample population supports a
+direction for one event type on one instrument. No geopolitical rule here
+has ever been scored against a filled trade, so by the Evidence Law
+(n>=20 to believe, ~100 to judge) the honest per-asset direction is
+UNKNOWN. The registry exists and the code path that reads it exists, with
+nothing in it: **an empty gate that is wired up is a promise the next
+person can keep; a comment saying "one day" is not.**
+
+The stated conventions are not deleted — they are demoted. They render as
+`implication`, labelled *"a convention, not a measurement"*, beside the
+UNKNOWN direction. The information stays; the authority does not.
+
+### Asset mapping is explicit, and every entry says why
+
+Two relevance classes, because they are two different claims. **DIRECT** —
+the event physically involves this market: a drone that hits a refinery
+is an oil supply event, which is not an opinion about sentiment.
+**CONTEXT** — a stated convention or sentiment link, weaker and labelled
+weaker. Every entry carries its own reason string, because *a list of
+symbols cannot say why any of them is in it* — which is exactly how a
+story about schools reached BTC.
+
+### Deduplication across publishers
+
+`url` dedups one publisher re-posting; it could never group three outlets
+on one strike, and **five copies of one fact read as five facts**. The
+first attempt keyed on an exact stem set and failed its first real test —
+Reuters' *"Drone attack damages Moscow oil refinery, Russian officials
+say"*, the BBC's *"Moscow oil refinery damaged in drone attack"* and Al
+Jazeera's *"Russian refinery near Moscow damaged by drone attack"*
+produced THREE rows.
+
+Measured on those headlines: same-event pairs score Jaccard **0.60-0.67**
+on word stems, different events **0.33 and below**. The threshold sits at
+0.5 with margin on both sides, and the margin is the reason to prefer it
+to a cleverer metric nobody can check.
+
+One veto: **the actors must not be named in a different order.** "Israel
+strikes Iran" and "Iran strikes Israel" share every word and score 1.0.
+Merging them would not lose an event — it would attribute one country's
+act to the other.
+
+Corroboration raises **confidence in the EVENT** and nothing else. Not
+severity (five outlets on one strike is still one strike) and never a
+direction (agreement about what happened is not evidence about a price).
+`confidence` is rendered with what it means attached: *in the event, not
+in a price*.
+
+### Freshness, and the two absences
+
+Four states measured from **publication**, not ingestion — a feed that
+fetched an old article five minutes ago has old news:
+**CURRENT** (<=1h) · **RECENT** (<=6h) · **STALE** (<=24h, shown but never
+as "now") · **HISTORICAL** (>24h, withheld). A future timestamp is
+`UNKNOWN`, not fresh: a broken clock is not news, and guessing fresh is
+the dangerous guess.
+
+Historical rows are **counted, not silently dropped** —
+`historical_suppressed` is on the payload and on the page, because a
+suppression nobody can see is indistinguishable from an empty feed.
+
+And the two absences stay apart: `covered: false` means **no headline can
+reach this asset at all** (a gap in the rules), which is not the same as
+an empty `facts` list (a quiet day), which is not the same as a STALE
+feed (UNKNOWN). Missing news is never LOW.
+
+### Two bugs found by the tests that were written for other things
+
+- **One key carrying two facts.** `market_direction` and `_implication`
+  both returned `why`, and both are spread into one dict — so the
+  convention's sentence silently **overwrote the explanation of why
+  direction is UNKNOWN**. The losing fact was the safeguard. Now
+  `direction_why` and `implication_why`.
+- **Rows added in one batch were invisible to their own dedup.** The
+  session is `autoflush=False`, so three publishers arriving in one fetch
+  — the normal case — deduped against nothing.
+
+### Files
+
+`app/services/news_facts.py` (new) · `app/services/geo_news.py` ·
+`app/models/trading.py` · `app/routers/api_v1.py` (`GET /api/v1/news/facts`)
+· `app/routers/intel.py` · `app/templates/dash/_news_facts.html` (new) ·
+`app/templates/dash/desk.html` · `scripts/reclassify_geonews.py` ·
+`tests/test_news_facts_557.py` (new, 24 tests).
+
+The desk card is now the **calendar figure only**; the geopolitical half
+moved whole into the NEWS block, because one card could show a released
+number OR a war headline and whichever lost was invisible.
+
+`scripts/reclassify_geonews.py` also stops answering a missing table with
+forty lines of SQLAlchemy internals — read at a shell, mid-deploy, by
+someone who then has to debug our traceback before they can run our
+instructions. It now verifies its own writes and exits non-zero if rows
+did not receive structured fields: **"the script completed" is not
+evidence.**
+
+### Safety boundary
+
+News is evidence. It places nothing, modifies nothing, bypasses no
+council or planner gate, and manufactures no entry, stop or target. A
+test asserts this on the **import graph and the call sites**, not on the
+text of the file — the first version grepped for the word "executor" and
+failed on its own docstring saying it reaches no executor.
+
+### Migration
+
+    ALTER TABLE geo_events ADD COLUMN IF NOT EXISTS event_type VARCHAR(32) DEFAULT 'OTHER';
+    ALTER TABLE geo_events ADD COLUMN IF NOT EXISTS geography JSON;
+    ALTER TABLE geo_events ADD COLUMN IF NOT EXISTS entities JSON;
+    ALTER TABLE geo_events ADD COLUMN IF NOT EXISTS status VARCHAR(16) DEFAULT 'UNKNOWN';
+    ALTER TABLE geo_events ADD COLUMN IF NOT EXISTS confidence VARCHAR(16) DEFAULT 'UNKNOWN';
+    ALTER TABLE geo_events ADD COLUMN IF NOT EXISTS evidence VARCHAR(500) DEFAULT '';
+    ALTER TABLE geo_events ADD COLUMN IF NOT EXISTS asset_map JSON;
+    ALTER TABLE geo_events ADD COLUMN IF NOT EXISTS event_key VARCHAR(64) DEFAULT '';
+    ALTER TABLE geo_events ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ;
+    CREATE INDEX IF NOT EXISTS ix_geo_events_event_type ON geo_events (event_type);
+    CREATE INDEX IF NOT EXISTS ix_geo_events_status ON geo_events (status);
+    CREATE INDEX IF NOT EXISTS ix_geo_events_event_key ON geo_events (event_key);
+
+Then **`python scripts/reclassify_geonews.py`**, which backfills every
+structured field on existing rows and reports what it wrote. The startup
+schema guard refuses to serve on a missed ALTER and names it, so a
+half-migrated platform says so on every page rather than 500-ing below
+the fold.
+
 ## 5.56 — the other ten markets
 
 `reclassify_geonews.py` printed the box's real list for the first time:

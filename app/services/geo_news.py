@@ -55,8 +55,29 @@ FRESH_H = 12
 # feed that looks quiet is the exact failure this module was built to fix.
 FEED_MAX_AGE_H = 6
 
-HIGH, MEDIUM, LOW = "HIGH", "MEDIUM", "LOW"
+# ── TWO VOCABULARIES, AND THEY ARE NOT THE SAME QUESTION (v5.57) ───────
+# SEVERITY answers "how big is this event". DIRECTION answers "which way
+# does an instrument move". A CRITICAL event can have UNKNOWN direction
+# and routinely does — that is not a degraded answer, it is the correct
+# one, and the desk showed BEARISH where it belonged because one scale
+# was doing both jobs.
+CRITICAL, HIGH, MEDIUM, LOW = "CRITICAL", "HIGH", "MEDIUM", "LOW"
+SEVERITY_SCALE = (LOW, MEDIUM, HIGH, CRITICAL)
+
+# The EVENT's risk polarity. Metadata about the world, never an
+# instruction about an instrument.
 RISK_OFF, RISK_ON, UNCLEAR = "RISK_OFF", "RISK_ON", "UNCLEAR"
+
+# The EVENT's life cycle, which is not the row's.
+NEW, ONGOING, RESOLVED, STATUS_UNKNOWN = "NEW", "ONGOING", "RESOLVED", "UNKNOWN"
+
+# How sure we are THE EVENT HAPPENED. Never how sure we are about a price.
+CONF_HIGH, CONF_MEDIUM, CONF_LOW, CONF_UNKNOWN = "HIGH", "MEDIUM", "LOW", "UNKNOWN"
+
+# How an asset relates to an event. DIRECT means the event physically
+# involves this market — a refinery is oil. CONTEXT means a conventional
+# or sentiment link, which is a weaker claim and is labelled as one.
+DIRECT, CONTEXT = "DIRECT", "CONTEXT"
 
 # ── PUBLISHERS ───────────────────────────────────────────────────────────
 # Operator-configured and fixed (Iron Rule: no arbitrary HTTP). Override the
@@ -297,7 +318,84 @@ CONVENTION_NOTE = ("a STATED convention (conflict lifts gold, oil and the safe "
                    "havens; risk assets fall), asserted by geo_news.py and not "
                    "validated on this system's own data")
 
-_SEV_ORDER = [LOW, MEDIUM, HIGH]
+# ── CRITICAL IS NOT "VERY HIGH" ────────────────────────────────────────
+# It is reserved for events that change the state of the system rather
+# than move it: a nuclear detonation, a closed Strait of Hormuz, a
+# declared war between states. Escalation words lift LOW to MEDIUM to
+# HIGH and STOP THERE — if "escalates" could reach CRITICAL, the top of
+# the scale would be reached by adjective inflation in a fortnight and
+# the level would mean nothing when it was needed.
+CRITICAL_EVENTS = [
+    r"\bnuclear (detonat|strike|attack|bomb)", r"\bnuclear weapon used\b",
+    r"\bstrait of hormuz (clos|block|shut)", r"\bcloses? the strait\b",
+    r"\bdeclare[sd]? war\b", r"\bfull[- ]scale invasion\b",
+    r"\bworld war\b", r"\bmartial law\b",
+]
+
+# ── GEOGRAPHY AND ENTITIES: extracted, never inferred ──────────────────
+# A table, like everything else here. A headline naming nobody gets [],
+# which is a fact ("the source did not say") and not an empty default.
+GEOGRAPHY = {
+    "Russia/Ukraine": [r"\brussia", r"\bukrain", r"\bmoscow\b", r"\bkyiv\b",
+                       r"\bkremlin\b", r"\bputin\b", r"\bzelensk"],
+    "Middle East": [r"\biran\b", r"\bisrael", r"\bgaza\b", r"\blebanon\b",
+                    r"\bhezbollah\b", r"\bhamas\b", r"\btehran\b",
+                    r"\byemen\b", r"\bhouthi", r"\bstrait of hormuz\b",
+                    r"\bred sea\b", r"\bsyria", r"\biraq"],
+    "Asia-Pacific": [r"\bchina\b", r"\btaiwan\b", r"\bbeijing\b",
+                     r"\bnorth korea\b", r"\bsouth china sea\b"],
+    "Europe": [r"\bnato\b", r"\beuropean union\b", r"\bbrussels\b",
+               r"\bgermany\b", r"\bfrance\b"],
+    "Americas": [r"\bwashington\b", r"\bwhite house\b", r"\bvenezuela\b",
+                 r"\bpentagon\b"],
+}
+ENTITIES = {
+    "Russia": [r"\brussia", r"\bmoscow\b", r"\bkremlin\b", r"\bputin\b"],
+    "Ukraine": [r"\bukrain", r"\bkyiv\b", r"\bzelensk"],
+    "Iran": [r"\biran\b", r"\btehran\b"],
+    "Israel": [r"\bisrael"],
+    "United States": [r"\bu\.?s\.?\b", r"\bamerica", r"\bwashington\b",
+                      r"\bpentagon\b", r"\bwhite house\b"],
+    "China": [r"\bchina\b", r"\bbeijing\b"],
+    "OPEC": [r"\bopec\b"],
+    "NATO": [r"\bnato\b"],
+    "Houthis": [r"\bhouthi"],
+    "Hezbollah": [r"\bhezbollah\b"],
+    "Hamas": [r"\bhamas\b"],
+}
+
+# ── STATUS: the life cycle of the EVENT, not of the row ────────────────
+RESOLVED_WORDS = [r"\bceasefire (agreed|holds|begins|takes effect)",
+                  r"\bwar ends\b", r"\bpeace (deal|agreement) signed\b",
+                  r"\bconflict ends\b", r"\bhostages? released\b",
+                  r"\bsanctions? lifted\b", r"\bembargo lifted\b"]
+ONGOING_WORDS = [r"\bcontinue", r"\benters? (its )?(second|third|fourth)\b",
+                 r"\bongoing\b", r"\bstill\b", r"\bpersist",
+                 r"\bfor a (second|third|fourth) day\b", r"\banother\b"]
+
+# ── DIRECT ASSET RELEVANCE: the event physically involves this market ──
+# This is the mapping the user asked to be made explicit. Every entry
+# carries the REASON it applies, and the reason is rendered — a symbol in
+# a list cannot say why it is there, which is how BTC ended up BEARISH on
+# a story about schools.
+DIRECT_RELEVANCE = [
+    (["OIL"], [r"\boil (field|facility|refiner|tanker|pipeline|supply|export|terminal)",
+               r"\brefiner(y|ies)\b", r"\bpipeline\b", r"\bstrait of hormuz\b",
+               r"\bcrude\b", r"\bopec\b", r"\benergy infrastructure\b",
+               r"\btanker\b"],
+     "the event physically involves oil infrastructure, shipping or supply"),
+    (["GOLD", "SILVER"], [r"\bgold (reserve|mine|import|export|ban)",
+                          r"\bbullion\b", r"\bcentral bank gold\b"],
+     "the event physically involves the metal itself, not sentiment"),
+    (["NVDA"], [r"\bchip", r"\bsemiconductor", r"\bexport controls?\b",
+                r"\btaiwan\b", r"\bnvidia\b"],
+     "the event physically involves semiconductors, export controls or Taiwan"),
+    (["DXY", "US10Y"], [r"\bfederal reserve\b", r"\bfomc\b",
+                        r"\btreasur(y|ies)\b", r"\bdebt ceiling\b"],
+     "the event physically involves US monetary policy or Treasury issuance"),
+]
+
+_SEV_ORDER = [LOW, MEDIUM, HIGH, CRITICAL]
 
 
 def _hits(text: str, patterns: list[str]) -> list[str]:
@@ -305,12 +403,193 @@ def _hits(text: str, patterns: list[str]) -> list[str]:
     return [m.group(0) for p in patterns for m in [re.search(p, low)] if m]
 
 
-def classify(headline: str) -> dict:
-    """Category, severity, direction and affected symbols — pure and fixed.
+def _label_hits(text: str, table: dict) -> list[str]:
+    """Which labels in a {label: [patterns]} table this text matches."""
+    return sorted(k for k, pats in table.items() if _hits(text, pats))
 
-    Unmatched is not forced into a category: it returns OTHER with no
-    symbols, so an unclassifiable headline attaches to nothing rather than
-    to everything.
+
+def _status(headline: str) -> tuple[str, str]:
+    """NEW / ONGOING / RESOLVED / UNKNOWN, with the words that decided it.
+
+    UNKNOWN is the default and is not a failure: most headlines do not say
+    whether the thing they describe is starting, continuing or over, and
+    guessing NEW would make every re-report of one strike look like a new
+    strike — which is exactly how one event becomes a pattern.
+    """
+    if resolved := _hits(headline, RESOLVED_WORDS):
+        return RESOLVED, f"resolution wording: {', '.join(sorted(set(resolved))[:2])}"
+    if ongoing := _hits(headline, ONGOING_WORDS):
+        return ONGOING, f"continuation wording: {', '.join(sorted(set(ongoing))[:2])}"
+    return STATUS_UNKNOWN, ("the headline does not say whether this is "
+                            "starting, continuing or over")
+
+
+def map_assets(headline: str, category: str, symbols: list[str]) -> list[dict]:
+    """Which markets this event touches, HOW, and WHY — one entry each.
+
+    Two relevance classes, because they are two different claims:
+
+    * **DIRECT** — the event physically involves this market. A drone that
+      hits a refinery is an oil supply event; that is not an opinion about
+      sentiment, it is what happened.
+    * **CONTEXT** — a conventional or sentiment link, asserted by this
+      file and never validated on our own data. Gold as a haven, BTC as a
+      risk proxy. Weaker, and labelled weaker.
+
+    Every entry carries its own reason string, because a list of symbols
+    cannot say why any of them is in it — which is how a story about
+    schools reopening reached BTC.
+    """
+    out: dict[str, dict] = {}
+    for targets, patterns, reason in DIRECT_RELEVANCE:
+        if matched := _hits(headline, patterns):
+            for sym in targets:
+                out[sym] = {"symbol": sym, "relevance": DIRECT, "reason": reason,
+                            "matched": sorted(set(matched))[:3]}
+    for sym in symbols:
+        if sym in out:
+            continue                    # a DIRECT link is never downgraded
+        out[sym] = {"symbol": sym, "relevance": CONTEXT,
+                    "reason": (f"{category} news is conventionally read as "
+                               f"context for {sym} — {CONVENTION_NOTE}"),
+                    "matched": []}
+    # DIRECT first: a reader scanning one line should meet the physical
+    # link before the conventional one.
+    return sorted(out.values(), key=lambda e: (e["relevance"] != DIRECT, e["symbol"]))
+
+
+# ── SAME EVENT, DIFFERENT SUB-EDITOR ───────────────────────────────────
+# The first version keyed on an exact stem set and failed its first real
+# test: Reuters' "Drone attack damages Moscow oil refinery, Russian
+# officials say", the BBC's "Moscow oil refinery damaged in drone attack"
+# and Al Jazeera's "Russian refinery near Moscow damaged by drone attack"
+# produced THREE rows. One event read as three, and a reader counting
+# rows would have seen a pattern.
+#
+# Measured on exactly those headlines: the same-event pairs score
+# Jaccard 0.60-0.67 on stems, and different events score 0.33 and below.
+# The threshold sits at 0.5 with margin on both sides, and the margin is
+# the reason to prefer this over a cleverer metric nobody can check.
+SAME_EVENT_JACCARD = 0.5
+DEDUP_WINDOW_H = 24     # beyond this, the same words are a second event
+
+
+def _signature(headline: str) -> tuple[frozenset, tuple]:
+    """(significant stems, actors in order of first mention)."""
+    low = (headline or "").lower()
+    stems = frozenset(_stem(w) for w in re.findall(r"[a-z0-9]+", low)
+                      if len(w) >= 3 and w not in _STOP)
+    seen, ordered = set(), []
+    for _, name in sorted((m.start(), name)
+                          for name, pats in ENTITIES.items()
+                          for p in pats
+                          for m in [re.search(p, low)] if m):
+        if name not in seen:
+            seen.add(name)
+            ordered.append(name)
+    return stems, tuple(ordered)
+
+
+def same_event(a: str, b: str) -> bool:
+    """Do two headlines describe ONE event?
+
+    Word overlap decides, with one veto: **the actors must not be named
+    in a different order.** "Israel strikes Iran" and "Iran strikes
+    Israel" share every word and score 1.0 — merging them would not lose
+    an event, it would attribute one country's act to the other. A
+    headline naming no actor cannot contradict one that does, so it may
+    still merge.
+    """
+    sa, aa = _signature(a)
+    sb, ab = _signature(b)
+    if not sa or not sb:
+        return False
+    if aa and ab and aa != ab:
+        return False
+    return len(sa & sb) / len(sa | sb) >= SAME_EVENT_JACCARD
+
+
+def event_key(headline: str) -> str:
+    """A stable key for ONE EVENT, across publishers.
+
+    `url` dedups one publisher re-posting. It cannot group Reuters, the
+    BBC and Al Jazeera covering one strike, and five copies of one fact
+    read as five facts — which would turn a single event into a pattern
+    and, with corroboration counted, into false confidence.
+
+    Two parts, and the second exists because the first is not enough.
+
+    1. The sorted set of significant word STEMS, so "damages" and
+       "damaged" key the same and a re-headline by another sub-editor
+       merges rather than doubling.
+    2. **The ORDER the actors are named in.** A sorted bag of words makes
+       "Israel strikes Iran" and "Iran strikes Israel" identical — the
+       same five words, opposite events. Merging those would be far worse
+       than showing two rows: it would attribute one country's act to the
+       other. So the actor sequence is part of the key.
+
+    Over-merging loses an event and can invert one; under-merging costs a
+    duplicate row. The bar is therefore set high on purpose.
+    """
+    low = (headline or "").lower()
+    stems = sorted({_stem(w) for w in re.findall(r"[a-z0-9]+", low)
+                    if len(w) >= 3 and w not in _STOP})
+    if len(stems) < 3:                  # too little to key on -> unique
+        return hashlib.sha256((headline or "").encode()).hexdigest()[:32]
+    actors = [name for _, name in sorted(
+        (m.start(), name)
+        for name, pats in ENTITIES.items()
+        for p in pats
+        for m in [re.search(p, low)] if m)]
+    seen, ordered = set(), []
+    for a in actors:                    # first mention wins, order kept
+        if a not in seen:
+            seen.add(a)
+            ordered.append(a)
+    basis = ">".join(ordered) + "|" + " ".join(stems)
+    return hashlib.sha256(basis.encode()).hexdigest()[:32]
+
+
+def _stem(word: str) -> str:
+    """Crude, deterministic suffix stripping. Not linguistics — just
+    enough that one sub-editor's "damages" and another's "damaged" do not
+    become two events."""
+    for suffix in ("ing", "ed", "es", "s"):
+        if word.endswith(suffix) and len(word) - len(suffix) >= 3:
+            return word[: -len(suffix)]
+    return word
+
+
+_STOP = {
+    "after", "with", "from", "that", "this", "than", "into", "over", "amid",
+    "says", "said", "will", "have", "been", "were", "their", "they", "when",
+    "what", "which", "while", "about", "more", "most", "some", "such", "also",
+    "報道", "reports", "report",
+}
+
+
+def classify(headline: str) -> dict:
+    """The structured fact for one headline — pure, fixed, and SPLIT.
+
+    v5.57 broke one chain into four separate claims, because
+    "attacked → CONFLICT/HIGH → BTC BEARISH" was doing four jobs at once
+    and only the first had any evidence behind it:
+
+    1. **Did something happen, and of what kind?**  `event_type`, with the
+       matched words. A keyword can support this claim.
+    2. **How big?**  `severity` — LOW/MEDIUM/HIGH/CRITICAL.
+    3. **Which markets does it touch, and how?**  `asset_map`, each entry
+       DIRECT or CONTEXT and carrying its own reason.
+    4. **Which way does an instrument move?**  NOT ANSWERED HERE, and not
+       answered by a keyword anywhere. See `news_facts.market_direction`,
+       which returns UNKNOWN until the Evidence Law is satisfied.
+
+    Severity and direction are different questions with different
+    vocabularies. A CRITICAL event with UNKNOWN direction is the normal
+    case, not a degraded one.
+
+    Unmatched is not forced into a category: OTHER with no symbols, so an
+    unclassifiable headline attaches to nothing rather than to everything.
     """
     for category, severity, symbols, patterns in CATEGORIES:
         matched = _hits(headline, patterns)
@@ -328,12 +607,27 @@ def classify(headline: str) -> dict:
         # a subject? Escalation words count as an act; so does any pattern
         # outside WEAK_ALONE.
         strong = _hits(headline, [p for p in patterns if p not in WEAK_ALONE])
-        topic_only = bool(matched) and not strong and not rising and not easing
+        # SYSTEMIC WORDING IS AN ACT, and this ordering is load-bearing.
+        # "Nuclear detonation reported" matches CONFLICT only through the
+        # bare noun `nuclear`, so the topic-only test called it a subject
+        # mention — and the row came out CRITICAL with LOW confidence and
+        # UNCLEAR direction, which is three fields disagreeing about one
+        # event. A phrase in CRITICAL_EVENTS reports something happening
+        # by definition, so it counts as strong evidence before the
+        # topic-only question is asked, not after.
+        systemic = _hits(headline, CRITICAL_EVENTS)
+        topic_only = (bool(matched) and not strong and not systemic
+                      and not rising and not easing)
         sev = severity
         if rising and sev != HIGH:
-            sev = _SEV_ORDER[min(_SEV_ORDER.index(sev) + 1, 2)]
+            # Escalation words lift one step and STOP AT HIGH. If
+            # "escalates" could reach CRITICAL the top of the scale would
+            # be reached by adjective inflation within a fortnight.
+            sev = _SEV_ORDER[min(_SEV_ORDER.index(sev) + 1, _SEV_ORDER.index(HIGH))]
         if (looking_back or topic_only) and sev == HIGH:
             sev = MEDIUM        # it may not be current; it is not an emergency
+        if systemic:
+            sev = CRITICAL      # a state change, not a big move
         direction = (UNCLEAR if (looking_back or topic_only)
                      else RISK_ON if easing else RISK_OFF)
         note = (f"matched {', '.join(sorted(set(matched))[:4])} → {category}/{sev}"
@@ -345,12 +639,40 @@ def classify(headline: str) -> dict:
                    " → the matched word may describe the PAST, so direction is "
                    "UNCLEAR and severity is capped" if looking_back else "")
                 + ("; the match NAMES A TOPIC and reports no act, so direction "
-                   "is UNCLEAR and severity is capped" if topic_only else ""))
-        return {"category": category, "severity": sev, "direction": direction,
-                "symbols": list(symbols), "note": note[:300], "matched": matched}
-    return {"category": "OTHER", "severity": LOW, "direction": UNCLEAR,
-            "symbols": [], "note": "no rule matched — attaches to no market, "
-                                   "rather than to all of them", "matched": []}
+                   "is UNCLEAR and severity is capped" if topic_only else "")
+                + (f"; SYSTEMIC wording {', '.join(sorted(set(systemic))[:2])}"
+                   " → CRITICAL" if systemic else ""))
+        status, status_why = _status(headline)
+        assets = map_assets(headline, category, list(symbols))
+        direct = [a["symbol"] for a in assets if a["relevance"] == DIRECT]
+        # CONFIDENCE IS ABOUT THE EVENT, NEVER ABOUT A PRICE. One
+        # publisher and an act-word is MEDIUM; corroboration raises it in
+        # `store`. A topic-only or retrospective match is LOW, because
+        # what is uncertain is whether an event was reported at all.
+        conf = (CONF_LOW if (topic_only or looking_back)
+                else CONF_MEDIUM)
+        evidence = (f"{category} reported by keyword match on "
+                    f"{', '.join(sorted(set(matched))[:3])}"
+                    + (f"; directly involves {', '.join(direct)}" if direct else "")
+                    + f"; {status_why}")
+        return {"category": category, "event_type": category, "severity": sev,
+                "direction": direction, "symbols": list(symbols),
+                "note": note[:300], "matched": matched,
+                "geography": _label_hits(headline, GEOGRAPHY),
+                "entities": _label_hits(headline, ENTITIES),
+                "status": status, "confidence": conf,
+                "evidence": evidence[:500], "asset_map": assets,
+                "event_key": event_key(headline)}
+    return {"category": "OTHER", "event_type": "OTHER", "severity": LOW,
+            "direction": UNCLEAR, "symbols": [],
+            "note": "no rule matched — attaches to no market, "
+                    "rather than to all of them", "matched": [],
+            "geography": _label_hits(headline, GEOGRAPHY),
+            "entities": _label_hits(headline, ENTITIES),
+            "status": STATUS_UNKNOWN, "confidence": CONF_UNKNOWN,
+            "evidence": "no rule in geo_news.py matched this headline, so no "
+                        "event type is claimed and no market is attached",
+            "asset_map": [], "event_key": event_key(headline)}
 
 
 def covers(symbol: str) -> bool:
@@ -425,19 +747,54 @@ def reclassify(db: Session, now: datetime | None = None) -> dict:
     pure, so running it twice changes nothing the second time.
     """
     now = aware(now) if now else datetime.now(timezone.utc)
-    changed = seen = 0
+    changed = seen = corroborated = 0
     for row in db.query(GeoEvent).all():
         seen += 1
         c = classify(row.headline)
-        before = (row.category, row.severity, row.direction, list(row.affected_symbols or []))
-        after = (c["category"], c["severity"], c["direction"], list(c["symbols"]))
+        before = (row.category, row.severity, row.direction,
+                  list(row.affected_symbols or []), row.event_type,
+                  list(row.geography or []), list(row.entities or []),
+                  row.status, row.evidence, list(row.asset_map or []),
+                  row.event_key)
+        after = (c["category"], c["severity"], c["direction"], list(c["symbols"]),
+                 c["event_type"], c["geography"], c["entities"], c["status"],
+                 c["evidence"], c["asset_map"], c["event_key"])
         if before == after:
             continue
-        (row.category, row.severity, row.direction,
-         row.affected_symbols, row.mapping_note) = (*after, c["note"])
+        (row.category, row.severity, row.direction, row.affected_symbols,
+         row.event_type, row.geography, row.entities, row.status,
+         row.evidence, row.asset_map, row.event_key) = after
+        row.mapping_note = c["note"]
+        row.updated_at = now
+        # Confidence is NOT recomputed from the headline alone: a row that
+        # was corroborated by a second publisher earned CONF_HIGH from an
+        # event that reclassification cannot see. Downgrading it here
+        # would quietly delete evidence. It is raised below instead.
+        if row.confidence in (None, "", CONF_UNKNOWN):
+            row.confidence = c["confidence"]
         changed += 1
+
+    # ── CORROBORATION PASS ─────────────────────────────────────────────
+    # `store` can only see the rows that existed when each headline
+    # arrived. A backfill sees the whole table at once, so it is the only
+    # place that can notice two publishers who reported one event before
+    # `event_key` existed. Raises confidence in the EVENT; touches no
+    # severity and no direction.
+    groups: dict[str, set] = {}
+    rows = db.query(GeoEvent).filter(GeoEvent.event_key != "").all()
+    for row in rows:
+        groups.setdefault(row.event_key, set()).add(row.source or "")
+    for row in rows:
+        if len(groups.get(row.event_key, ())) > 1 and row.confidence == CONF_MEDIUM:
+            row.confidence = CONF_HIGH
+            row.updated_at = now
+            corroborated += 1
+
     db.commit()
-    return {"rule": RULE, "as_of": now, "seen": seen, "changed": changed}
+    return {"rule": RULE, "as_of": now, "seen": seen, "changed": changed,
+            "corroborated": corroborated,
+            "events": len(groups), "rows_in_multi_source_events":
+                sum(1 for r in rows if len(groups.get(r.event_key, ())) > 1)}
 
 
 def bias_for(symbol: str, direction: str) -> tuple[str, str]:
@@ -467,7 +824,7 @@ def bias_for(symbol: str, direction: str) -> tuple[str, str]:
 def store(db: Session, items: list[dict], now: datetime | None = None) -> dict:
     """Upsert headlines. Returns counts — stored, duplicate, unclassified."""
     now = aware(now) if now else datetime.now(timezone.utc)
-    stored = dup = skipped = 0
+    stored = dup = skipped = corroborated = 0
     for item in items or []:
         headline = str(item.get("headline") or item.get("title") or "").strip()
         url = str(item.get("url") or "").strip()
@@ -485,15 +842,50 @@ def store(db: Session, items: list[dict], now: datetime | None = None) -> dict:
         except (TypeError, ValueError):
             pub = now
         c = classify(headline)
+        # ── CORROBORATION (v5.57) ──────────────────────────────────────
+        # Another publisher reporting the SAME event raises confidence in
+        # THE EVENT and nothing else. It does not raise severity — five
+        # outlets covering one strike is still one strike — and it never
+        # creates a direction, because agreement about what happened is
+        # not evidence about where a price goes.
+        # The key is a GROUP ID, not a fingerprint: the first member of an
+        # event names the group and later reports of it ADOPT that key, so
+        # display-time grouping is a cheap equality again.
+        recent = (db.query(GeoEvent)
+                  .filter(GeoEvent.published_at >= pub - timedelta(hours=DEDUP_WINDOW_H))
+                  .order_by(GeoEvent.published_at.desc()).limit(300).all())
+        sibling = next((r for r in recent if same_event(r.headline, headline)), None)
+        key = sibling.event_key if (sibling and sibling.event_key) else c["event_key"]
+        conf = c["confidence"]
+        if sibling is not None and (sibling.source or "") != str(item.get("source") or ""):
+            conf = CONF_HIGH if conf == CONF_MEDIUM else conf
+            corroborated += 1
+            # The earlier row learns it too: confidence is a property of
+            # the event, so the first report of a corroborated event is
+            # not less certain than the second.
+            if sibling.confidence == CONF_MEDIUM:
+                sibling.confidence = CONF_HIGH
+                sibling.updated_at = now
+
         db.add(GeoEvent(
             headline=headline[:300], source=str(item.get("source") or "unknown")[:64],
             url=url[:500], published_at=pub, fetched_at=now,
             category=c["category"], severity=c["severity"],
             direction=c["direction"],
-            affected_symbols=c["symbols"], mapping_note=c["note"]))
+            affected_symbols=c["symbols"], mapping_note=c["note"],
+            event_type=c["event_type"], geography=c["geography"],
+            entities=c["entities"], status=c["status"], confidence=conf,
+            evidence=c["evidence"], asset_map=c["asset_map"],
+            event_key=key, updated_at=now))
+        # FLUSH, because the session is autoflush=False. Without it the
+        # rows added earlier in THIS batch are invisible to the sibling
+        # query above, so three publishers arriving in one fetch — the
+        # normal case — dedup against nothing and produce three events.
+        db.flush()
         stored += 1
     db.commit()
-    return {"stored": stored, "duplicate": dup, "skipped": skipped}
+    return {"stored": stored, "duplicate": dup, "skipped": skipped,
+            "corroborated": corroborated}
 
 
 def feed_state(db: Session, now: datetime | None = None) -> dict:

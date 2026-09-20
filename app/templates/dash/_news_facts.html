@@ -1,0 +1,109 @@
+{# ══ 📰 NEWS FACTS (v5.57) — structured geopolitical evidence ═══════════
+   WHAT CHANGED AND WHY. This block used to be one line reading
+   "CONFLICT · HIGH · bias BEARISH". Three claims welded together, and
+   only the first had evidence: a keyword can suggest an event happened,
+   it cannot tell you where a price goes. So each claim is now rendered
+   on its own row with its own strength, and the DIRECTION row says
+   UNKNOWN — which is the honest answer until something is measured, not
+   a missing feature.
+
+   SEVERITY IS NOT DIRECTION. The coloured chip is how big the EVENT is.
+   It is never coloured by a market direction, because a reader who sees
+   red and thinks "sell" has been told something nobody knows. ══ #}
+{% if news %}
+{% set sev_style = {'CRITICAL':'bg-rose-500/25 text-rose-200 border-rose-500/50',
+                    'HIGH':'bg-orange-500/20 text-orange-200 border-orange-500/40',
+                    'MEDIUM':'bg-amber-500/15 text-amber-200 border-amber-500/30',
+                    'LOW':'bg-slate-700/40 text-slate-300 border-slate-600/40'} %}
+{% set fresh_style = {'CURRENT':'text-emerald-300','RECENT':'text-sky-300',
+                      'STALE':'text-amber-400','HISTORICAL':'text-slate-500',
+                      'UNKNOWN':'text-amber-400'} %}
+<div class="rounded-xl border border-slate-700 bg-slate-900/60 p-3 mb-5">
+  <div class="flex flex-wrap items-baseline gap-2 mb-2">
+    <span class="text-xs font-bold tracking-wide text-slate-300">📰 NEWS</span>
+    <span class="text-[10px] text-slate-500">geopolitical evidence for {{ news.symbol }} —
+      context, never a trade instruction</span>
+    {% if news.feed and news.feed.state != 'LIVE' %}
+    <span class="ml-auto text-[10px] font-bold text-amber-300">feed {{ news.feed.state }}</span>
+    {% endif %}
+  </div>
+
+  {% if not news.covered %}
+  <div class="text-[11px] text-amber-300">
+    🌍 the geopolitical feed <b>DOES NOT COVER {{ news.symbol }}</b> —
+    <span class="text-slate-400">{{ news.coverage_note }}</span>
+  </div>
+
+  {% elif not news.facts %}
+  {# NOT the same as "nothing is happening": say which it is. #}
+  <div class="text-[11px] text-slate-400">
+    {% if news.feed and news.feed.state != 'LIVE' %}
+      the feed is <b class="text-amber-300">{{ news.feed.state }}</b>, so this is
+      <b class="text-amber-300">UNKNOWN</b>, not quiet — {{ news.feed.note }}
+    {% else %}
+      the feed is answering and has <b>no current event</b> mapped to
+      {{ news.symbol }}. This is a reading, not an absence of one.
+    {% endif %}
+    {% if news.historical_suppressed %}
+    <span class="text-slate-500">· {{ news.historical_suppressed }} historical
+      item(s) withheld — older than {{ 24 }}h and never shown as current</span>
+    {% endif %}
+  </div>
+
+  {% else %}
+  {% for f in news.facts %}
+  {% set s = f.for_symbol %}
+  <div class="{{ 'border-t border-slate-800 pt-2 mt-2' if not loop.first }}">
+    <div class="flex flex-wrap items-center gap-2">
+      <span class="px-1.5 py-0.5 rounded border text-[10px] font-bold
+        {{ sev_style.get(f.impact_class, sev_style['LOW']) }}"
+        title="how big the EVENT is — this is NOT a market direction">{{ f.impact_class }}</span>
+      <span class="text-[10px] font-semibold text-fuchsia-200">{{ f.event_type }}</span>
+      {% if f.geography %}<span class="text-[10px] text-slate-400">{{ f.geography | join(' · ') }}</span>{% endif %}
+      {% if f.status and f.status != 'UNKNOWN' %}
+      <span class="text-[10px] text-slate-500">{{ f.status }}</span>{% endif %}
+      <span class="ml-auto text-[10px] {{ fresh_style.get(f.freshness.state, 'text-slate-500') }}"
+        title="{{ f.freshness.note }}">{{ f.freshness.state }}{% if f.freshness.age_min is not none %} · {{ f.freshness.age_min }}m ago{% endif %}</span>
+    </div>
+
+    <div class="text-sm text-slate-100 mt-1">{{ f.headline }}</div>
+
+    <div class="text-[11px] text-slate-400 mt-1">
+      Source: <b class="text-slate-300">{{ f.sources | join(', ') }}</b>
+      {% if f.source_count > 1 %}
+      <span class="text-emerald-300">· {{ f.source_count }} independent publishers</span>
+      {% endif %}
+      · Confidence <b class="text-slate-300">{{ f.confidence }}</b>
+      <span class="text-slate-600" title="{{ f.confidence_means }}">(in the event, not in a price)</span>
+    </div>
+
+    <div class="text-[11px] mt-1">
+      <span class="text-slate-500">Affected:</span>
+      {% for a in f.affected_assets[:6] %}
+      <span class="px-1 rounded text-[10px] {{ 'bg-sky-500/20 text-sky-200' if a.relevance == 'DIRECT' else 'bg-slate-800 text-slate-400' }}"
+        title="{{ a.reason }}">{{ a.symbol }} <span class="opacity-70">{{ a.relevance }}</span></span>
+      {% endfor %}
+    </div>
+
+    {# ── THE ROW THAT USED TO SAY "bias BEARISH" ────────────────────── #}
+    <div class="text-[11px] mt-1">
+      <span class="text-slate-500">Market direction:</span>
+      <b class="text-amber-300">{{ s.direction }}</b>
+      {% if s.implication and s.implication != 'UNKNOWN' %}
+      <span class="text-slate-500">· if the stated convention holds:
+        <i>{{ s.implication }}</i> — a convention, not a measurement</span>
+      {% endif %}
+    </div>
+    <div class="text-[10px] text-slate-500 mt-1">
+      <b class="text-slate-400">Why:</b> {{ f.evidence }}</div>
+    <div class="text-[10px] text-slate-600">{{ s.reason }}</div>
+  </div>
+  {% endfor %}
+
+  <div class="text-[10px] text-slate-600 mt-2 pt-2 border-t border-slate-800">
+    {{ news.severity_is_not_direction }}<br>
+    {{ news.direction_policy }}
+  </div>
+  {% endif %}
+</div>
+{% endif %}

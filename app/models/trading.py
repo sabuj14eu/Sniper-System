@@ -1454,9 +1454,43 @@ class GeoEvent(Base):
     # `geo_news.store`, which always sets it; a NULL therefore means the
     # row predates the column, and the reader says so rather than treating
     # a missing verdict as a reached one.
+    #
+    # IT IS THE EVENT'S RISK POLARITY, NEVER A TRADE DIRECTION (v5.57).
+    # RISK_OFF says the world got more dangerous, not that any instrument
+    # should be sold. The per-asset direction lives in `news_facts` and is
+    # UNKNOWN until the Evidence Law is satisfied out of sample.
     direction: Mapped[str | None] = mapped_column(
         String(16), nullable=True, default=None, index=True)
     affected_symbols: Mapped[list] = mapped_column(JSON, default=list)
     # WHY those symbols and that severity — the matched words, recorded so
     # the mapping is auditable rather than trusted.
     mapping_note: Mapped[str] = mapped_column(String(300), default="")
+
+    # ── STRUCTURED FIELDS (v5.57) ──────────────────────────────────────
+    # "attacked → CONFLICT/HIGH → BTC BEARISH" was one chain doing four
+    # jobs: spotting an event, rating it, mapping it to a market, and
+    # calling a direction. Each is a separate claim with its own evidence
+    # and its own right to be UNKNOWN, so each gets a field.
+    event_type: Mapped[str] = mapped_column(String(32), default="OTHER", index=True)
+    # Where, and who. Extracted from a disclosed table; [] when the
+    # headline names nobody, which is a fact and not an empty default.
+    geography: Mapped[list] = mapped_column(JSON, default=list)
+    entities: Mapped[list] = mapped_column(JSON, default=list)
+    # NEW / ONGOING / RESOLVED / UNKNOWN — the life-cycle of the EVENT,
+    # not of the row. A ceasefire RESOLVES a conflict; a second report of
+    # the same strike is ONGOING.
+    status: Mapped[str] = mapped_column(String(16), default="UNKNOWN", index=True)
+    # How sure we are THE EVENT HAPPENED — never how sure we are about a
+    # price. Corroboration by independent publishers raises it.
+    confidence: Mapped[str] = mapped_column(String(16), default="UNKNOWN")
+    # The sentence a human reads to decide whether to believe the row.
+    evidence: Mapped[str] = mapped_column(String(500), default="")
+    # Per-asset mapping, each entry carrying its OWN reason and relevance
+    # class (DIRECT / CONTEXT). A list of symbols cannot say why.
+    asset_map: Mapped[list] = mapped_column(JSON, default=list)
+    # Dedup ACROSS PUBLISHERS. `url` dedups one publisher re-posting; this
+    # groups five outlets covering one strike into one event, because five
+    # copies of one fact read as five facts.
+    event_key: Mapped[str] = mapped_column(String(64), default="", index=True)
+    updated_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True, default=None)
