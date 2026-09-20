@@ -52,7 +52,8 @@ def main() -> int:
         print(f"distinct events: {out['events']} "
               f"({out['rows_in_multi_source_events']} rows are one of several "
               f"publishers on one event)")
-        print(f"confidence raised by corroboration: {out['corroborated']}")
+        print(f"confidence backfilled: {out['confidence_filled']} · "
+              f"raised by corroboration: {out['corroborated']}")
 
         cov = coverage(db)
         print(f"coverage source: {cov['source']}")

@@ -101,8 +101,13 @@
 
   <div class="text-[11px] mt-2">
     <span class="text-slate-500">Affected assets:</span>
+    {# The selected asset is RINGED. Filtered to BTC, a row of nine
+       identical CONTEXT chips made the one the reader asked about the
+       hardest to find on the line. #}
     {% for a in f.affected_assets %}
-    <span class="px-1 rounded text-[10px] {{ 'bg-sky-500/20 text-sky-200' if a.relevance == 'DIRECT' else 'bg-slate-800 text-slate-400' }}"
+    <span class="px-1 rounded text-[10px]
+      {{ 'ring-1 ring-sky-400 ' if news.symbol and a.symbol == news.symbol }}
+      {{ 'bg-sky-500/20 text-sky-200' if a.relevance == 'DIRECT' else 'bg-slate-800 text-slate-400' }}"
       title="{{ a.reason }}">{{ a.symbol }} <span class="opacity-70">{{ a.relevance }}</span></span>
     {% endfor %}
     {% if not f.affected_assets %}<span class="text-slate-500">none — this event maps to no market</span>{% endif %}
@@ -139,8 +144,14 @@
     <b class="text-slate-400">Why:</b> {{ f.evidence }}</div>
   <div class="text-[10px] text-slate-600 mt-1">{{ s.direction_why }}</div>
   <div class="text-[10px] text-slate-700 mt-1">
-    event_key {{ f.event_key[:12] }}{% if f.source_count > 1 %} · {{ f.source_count }} rows merged{% endif %}
-    {% if f.url %} · <a href="{{ f.url }}" rel="noopener noreferrer" target="_blank"
+    {# A bare "event_key ·" with nothing after it is worse than no line:
+       it reads as a value that failed to load. Rows ingested before the
+       column existed have none until the next reclassify. #}
+    {% if f.event_key %}event_key {{ f.event_key[:12] }}
+    {%- else %}<span title="this row predates the dedup key and has not been
+      reclassified yet">no event_key — not yet reclassified</span>{% endif %}
+    {%- if f.source_count > 1 %} · {{ f.source_count }} rows merged{% endif %}
+    {%- if f.url %} · <a href="{{ f.url }}" rel="noopener noreferrer" target="_blank"
       class="underline hover:text-slate-500">source link</a>{% endif %}</div>
 </div>
 {% endmacro %}

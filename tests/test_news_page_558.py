@@ -578,3 +578,169 @@ def test_the_council_and_planner_remain_the_deciding_authority():
                 assert node.module not in news_modules, (
                     f"{name} imports {node.module} — the decision path must "
                     f"not read the news feed")
+
+
+# ── v5.59 — THE FAILURES THE LIVE PAGE FOUND ───────────────────────────
+# Shyam opened /news and got a 500, then pasted the whole BTC-filtered
+# page. Between them they produced six defects. Every one is below.
+
+
+def test_every_route_variant_renders(user_client):
+    """THE GAP THAT SHIPPED THE 500.
+
+    `/news` with no symbol is a whole route variant, and every test I
+    wrote used `?symbol=`. `fact()` only added `for_symbol` when a symbol
+    was given, so the ALL view rendered a fact with a missing key and
+    Jinja raised on the first event.
+
+    A fact's SHAPE must not depend on which page is asking — an optional
+    key is a key some caller will forget to guard, and the caller that
+    forgot was the first one a human opened.
+    """
+    from app.services.news_facts import ASSET_FILTER
+
+    assert user_client.get("/news").status_code == 200
+    for sym in ASSET_FILTER + ["USDJPY", "NOTASYMBOL"]:
+        assert user_client.get(f"/news?symbol={sym}").status_code == 200, sym
+
+
+def test_a_fact_has_the_same_shape_with_and_without_a_symbol(db):
+    from app.services.news_facts import fact
+    from app.models.trading import GeoEvent
+
+    now = datetime.now(timezone.utc)
+    row = GeoEvent(headline="Moscow attacked by more than 1,000 Ukrainian drones",
+                   source="Al Jazeera", url=f"https://{MARK}.test/shape",
+                   published_at=now, fetched_at=now, category="CONFLICT",
+                   severity="HIGH", direction="RISK_OFF",
+                   affected_symbols=["BTC"], mapping_note="x")
+    with_sym = fact(row, now, "BTC")
+    without = fact(row, now, None)
+    assert set(with_sym) == set(without), "the keys must not depend on the caller"
+    assert without["for_symbol"]["symbol"] is None
+    assert without["for_symbol"]["direction"] == "UNKNOWN"
+    assert without["for_symbol"]["relevance"] == "PER_ASSET"
+
+
+def test_confidence_is_backfilled_even_when_the_classification_is_unchanged(db):
+    """The desk read "event confidence UNKNOWN" on a story three
+    publishers had filed.
+
+    The backfill sat AFTER `if before == after: continue`, so a row whose
+    classification was already correct never received one — every row
+    reclassified by v5.57 kept UNKNOWN for ever. **A backfill that only
+    touches rows it also changes cannot fill a field that was never
+    written.**
+    """
+    from app.models.trading import GeoEvent
+    from app.services.geo_news import reclassify
+
+    _put(db, [MOSCOW[0]])
+    reclassify(db)                       # classification now settled
+    row = db.query(GeoEvent).filter(GeoEvent.url.contains(MARK)).first()
+    row.confidence = "UNKNOWN"           # ...but confidence was never set
+    db.commit()
+
+    out = reclassify(db)
+    assert out["confidence_filled"] >= 1
+    db.refresh(row)
+    assert row.confidence in ("LOW", "MEDIUM", "HIGH")
+
+    # And it is never recomputed downward: corroboration is evidence this
+    # pass cannot see, so lowering it would delete it.
+    row.confidence = "HIGH"
+    db.commit()
+    reclassify(db)
+    db.refresh(row)
+    assert row.confidence == "HIGH"
+
+
+@pytest.mark.parametrize("headline", [
+    "Trump escalates media fight after week of setbacks",
+    "Shark attack prompts rare kill order in Western Australia as victim named",
+    "Drone delivery service launches in Texas",
+    "Drone racing championship comes to Dubai",
+])
+def test_the_false_positives_the_live_page_showed(headline):
+    """Straight off Shyam's screen, plus the two the fix could have
+    created. None of these is a geopolitical event."""
+    from app.services.geo_news import classify
+
+    c = classify(headline)
+    assert c["event_type"] == "OTHER", headline
+    assert c["symbols"] == [], headline
+
+
+def test_an_escalation_word_cannot_create_a_conflict():
+    """"Trump escalates media fight" came back CONFLICT/HIGH off one
+    word. An escalation word says "more of something"; it does not say a
+    conflict EXISTS. It raises the severity of a conflict another pattern
+    established, and does nothing else."""
+    from app.services.geo_news import CATEGORIES, ESCALATION, classify
+
+    conflict_patterns = next(p for n, _, _, p in CATEGORIES if n == "CONFLICT")
+    assert r"\bescalat" not in conflict_patterns
+    assert r"\bescalat" in ESCALATION
+
+    # Real escalation headlines keep their category through their own words.
+    assert classify("Conflict escalates after months of strikes")["event_type"] == "CONFLICT"
+    assert classify("Strait of Hormuz traffic falls sharply amid Iran escalation "
+                    "concerns")["event_type"] == "ENERGY"
+
+
+def test_naming_a_war_is_not_reporting_one():
+    """"What are Iran's latest conditions to END ITS WAR with the US?" —
+    an explainer about terms for stopping one — was lifted to HIGH by the
+    act-form `war with`. The phrase names a war; it reports no act."""
+    from app.services.geo_news import CRITICAL, HIGH, classify
+
+    c = classify("What are Iran's latest conditions to end its war with the US?")
+    assert c["severity"] not in (HIGH, CRITICAL)
+    assert c["direction"] == "UNCLEAR"
+    # ...while the act-forms still work.
+    assert classify("Israel declares war on Iran")["severity"] in (HIGH, CRITICAL)
+    assert classify("Iran and Israel are at war")["severity"] in (HIGH, CRITICAL)
+
+
+@pytest.mark.parametrize("headline", [
+    "Moscow attacked by more than 1,000 Ukrainian drones",
+    "Largest attack on Moscow sees Ukraine fire hundreds of drones, mayor says",
+    "Houthis say they targeted Saudi capital with ballistic missiles",
+])
+def test_a_weapon_noun_is_physical_proof_an_act_occurred(headline):
+    """Making bare "attack" weak dropped a thousand-drone raid to MEDIUM.
+    A weapon is proof, exactly as a casualty is — and like casualties it
+    lives OUTSIDE the category lists, so "Drone delivery service launches"
+    can never become a conflict."""
+    from app.services.geo_news import CRITICAL, HIGH, classify
+
+    assert classify(headline)["severity"] in (HIGH, CRITICAL), headline
+    assert classify("Drone delivery service launches in Texas")["event_type"] == "OTHER"
+
+
+def test_an_explicit_age_is_retrospective():
+    """"the war heroes jailed 25 years ago" — the plainest retrospective
+    marker there is, and it was missing."""
+    from app.services.geo_news import HIGH, classify
+
+    c = classify("'I don't even know if my parents are alive' - the war heroes "
+                 "jailed 25 years ago")
+    assert c["severity"] != HIGH
+    assert c["direction"] == "UNCLEAR"
+
+
+def test_the_page_never_prints_a_label_with_no_value(db, user_client):
+    """A bare "event_key ·" with nothing after it reads as a value that
+    failed to load. Rows ingested before the column have none."""
+    from app.models.trading import GeoEvent
+
+    now = datetime.now(timezone.utc)
+    db.add(GeoEvent(headline="Moscow attacked by more than 1,000 Ukrainian drones",
+                    source="Al Jazeera", url=f"https://{MARK}.test/nokey",
+                    published_at=now, fetched_at=now, category="CONFLICT",
+                    severity="HIGH", direction="RISK_OFF",
+                    affected_symbols=["BTC"], mapping_note="x", event_key=""))
+    db.commit()
+    page = user_client.get("/news?symbol=BTC").text
+    assert "not yet reclassified" in page
+    assert "event_key </" not in page and "event_key <" not in page
