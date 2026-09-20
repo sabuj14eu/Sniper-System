@@ -99,7 +99,14 @@ def price_at(db: Session, symbol: str, when) -> dict:
 def _render(row: Outlook | None, horizon: str, price: float | None,
             price_note: str, now) -> dict:
     if row is None:
+        # An ABSENT outlook has no evidence field to report, and must not
+        # borrow one: the template used to fall back to the literal
+        # "UNVALIDATED" when the key was missing, so a horizon with NO
+        # OUTLOOK AT ALL displayed a verdict on a thesis that did not
+        # exist. Two defaults inventing the same judgement, one in the
+        # column and one in the template.
         return {"present": False, "horizon": horizon, "state": "ABSENT",
+                "evidence": "NOT_RECORDED", "evidence_recorded": False,
                 "note": f"no {horizon} outlook recorded — the desk never "
                         f"invents one"}
     valid_until = aware(row.valid_until)
@@ -144,6 +151,12 @@ def _render(row: Outlook | None, horizon: str, price: float | None,
         "legs_total": len(scenarios),
         "present": True, "horizon": horizon, "thesis": row.thesis,
         "source": row.source, "evidence": row.evidence, "rule": row.rule,
+        # WAS AN EVALUATION EVER RECORDED? False means nobody has judged
+        # this outlook — which is not the same as having judged it and
+        # found no validation, and the badge must not print the second
+        # when it means the first.
+        "evidence_recorded": (row.evidence or "").strip() not in
+                             ("", "NOT_RECORDED"),
         "created_at": aware(row.created_at), "valid_until": valid_until,
         "age_h": int((now - aware(row.created_at)).total_seconds() // 3600),
         "expired": expired,
@@ -274,6 +287,19 @@ def board(db: Session, symbol: str) -> dict:
     'now'."""
     now = utcnow()
     price, price_note = last_closed_price(db, symbol)
+    # ── TWO LANES, NEVER MERGED (v5.64) ────────────────────────────────
+    # Everything `board` returns is the AUTHORED lane: a thesis somebody
+    # wrote, with their name on it.
+    #
+    # THE SYSTEM LANE IS NOT BUILT HERE, and the reason is a law this
+    # file must not break: `tests/test_trend_context.py` asserts that
+    # NOTHING under app/services imports `trend_context` — "context can
+    # never quietly become a gate; routers (display) are the only
+    # consumers". The System lane is a read model over that context, so
+    # it lives in the router with the rest of the display code
+    # (`intel._system_monthly`). Putting it here would have made a
+    # service depend on context for the first time, which is exactly the
+    # door that law holds shut.
     out = {"rule": RULE, "symbol": symbol}
     for horizon in HORIZONS:
         row = _latest(db, symbol, horizon)

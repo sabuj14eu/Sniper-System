@@ -1,3 +1,94 @@
+## 5.64 — the UNVALIDATED default, and two monthly lanes kept apart
+
+**SCHEMA: one column default changed, plus a one-line backfill.**
+Migration at the end.
+
+### `UNVALIDATED` was never a judgement
+
+`Outlook.evidence` defaulted to the string **"UNVALIDATED"**, and
+**nothing has ever written it**: `/webhooks/brain/outlook` does not
+accept the field and no code path assigns it. So every outlook that has
+ever been displayed wore a badge saying the system had evaluated the
+thesis and failed to validate it. **It had never looked.**
+
+The template made the same mistake independently —
+`o.get('evidence', 'UNVALIDATED')` — so a horizon with **no outlook at
+all** also rendered a verdict, on a thesis that did not exist. Two
+defaults inventing the same judgement, one in the column and one in the
+markup.
+
+**A COLUMN DEFAULT MAY NOT BE A VALUE THE DOMAIN ALSO USES.** Fourth time
+in this schema: `GeoEvent.direction` → UNCLEAR (a verdict),
+`GeoEvent.event_type` → OTHER (a type), now this → UNVALIDATED (a
+judgement). `NOT_RECORDED` cannot be mistaken for one, because nothing in
+the domain means it.
+
+UNVALIDATED **keeps its meaning and stays available** — it is what a real
+evaluation writes when it finds no validation. What changed is that
+silence no longer speaks it. `evidence_recorded` distinguishes the two,
+and the badge reads `EVIDENCE NOT RECORDED` in grey with the reason on
+hover.
+
+A test found something worth knowing before anyone builds that
+evaluator: **`outlooks` is append-only** and the model refuses to rewrite
+the field — *"a changed mind is a NEW outlook; the old one stays as what
+was believed then."* A verdict can only ever be recorded at insert time.
+
+### Two monthly lanes, and they are not even built in the same place
+
+    📅 MONTHLY OUTLOOK  [SYSTEM]  evidence synthesis — deterministic
+    UNKNOWN
+    No validated monthly directional relationship is currently established.
+    4/4 timeframes known · 3/4 currently agree UP  (agreement is not validation)
+    Macro: 0/2 legs known — DXY/US10Y are CONTEXT INPUTS, never this asset's direction
+    Validated directional evidence: none · News direction: UNKNOWN (context only)
+    External views (KOG) are shown on their own card and are never folded in here.
+
+    📅 Monthly outlook  [AUTHORED / HUMAN OR EXTERNAL VIEW]
+    NO MONTHLY OUTLOOK RECORDED — no person and no bot has written one.
+    This says nothing about the market; it says nobody has published a view.
+
+Three facts that must never collapse into one label: what the system
+**knows**, what it has **not validated**, and whether anybody **authored**
+a view.
+
+**It is UNKNOWN and stays UNKNOWN.** `VALIDATED_DIRECTIONS` is empty, so
+no measured relationship exists between any structure reading and a
+monthly direction. "3 of 4 timeframes agree UP" is agreement between
+indicators — not evidence about an outcome until somebody has measured
+the two together. **No confidence adjective**: `trend_context` refuses
+HIGH/MEDIUM/LOW on principle ("a probability wearing an adjective") and
+this lane inherits the refusal rather than reintroducing it one card over.
+
+### The law this nearly broke
+
+The SYSTEM lane was first written into `services/outlook.py`, and a test
+caught it: **nothing under `app/services` may import `trend_context`** —
+*"context can never quietly become a gate; routers (display) are the only
+consumers."* The lane is a read model over that context, so it moved to
+`intel._system_monthly`, on the display side of the line. A service
+depending on context for the first time is exactly the door that law
+holds shut.
+
+### Unchanged, by scope
+
+`POST /webhooks/brain/outlook` is untouched — source, thesis, scenarios,
+provenance, `created_at`, `valid_until`, `price_at_writing`,
+`source_kind`, `superseded` all preserved, its refusals still refuse.
+**No new table. No automatic monthly producer. No synthesis engine.**
+The SYSTEM lane writes nothing and is computed per request; the System
+Outlook data model remains tomorrow's decision, and inventing one now
+would have made it.
+
+### Migration
+
+    UPDATE outlooks SET evidence = 'NOT_RECORDED' WHERE evidence = 'UNVALIDATED';
+
+Safe because **nothing has ever written the field** — every stored
+"UNVALIDATED" is the column default, not a recorded judgement. Run it
+with the deploy: until it runs, existing rows still render as though a
+verdict had been recorded.
+
 ## 5.63 — KOG as an external reference, and the last red test explained
 
 **SCHEMA CHANGE: one new table.** Migration at the end.

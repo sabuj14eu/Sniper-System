@@ -1266,7 +1266,24 @@ class Outlook(Base):
     scenarios: Mapped[list] = mapped_column(JSON, default=list)
     source: Mapped[str] = mapped_column(String(48), default="")  # an author, never "AI"
     rule: Mapped[str] = mapped_column(String(24), default="outlook-v1")
-    evidence: Mapped[str] = mapped_column(String(16), default="UNVALIDATED")
+    # ── NOT_RECORDED, NOT "UNVALIDATED" (v5.64) ────────────────────────
+    # This defaulted to "UNVALIDATED", and **nothing has ever written
+    # it**: the ingest at /webhooks/brain/outlook does not accept the
+    # field and no code path assigns it. So every outlook that has ever
+    # existed wore a badge reading UNVALIDATED — which a reader takes as
+    # "the system evaluated this thesis and could not validate it", when
+    # the truth is that no evaluation was ever attempted.
+    #
+    # A COLUMN DEFAULT MAY NOT BE A VALUE THE DOMAIN ALSO USES. This is
+    # the fourth time in this schema: `GeoEvent.direction` defaulted to
+    # UNCLEAR (a verdict), `GeoEvent.event_type` to OTHER (a type), and
+    # this to UNVALIDATED (a judgement). NOT_RECORDED cannot be mistaken
+    # for one, because nothing in the domain means it.
+    #
+    # UNVALIDATED keeps its meaning and stays available — it is what a
+    # real evaluation writes when it finds no validation. What changed
+    # is that silence no longer speaks it.
+    evidence: Mapped[str] = mapped_column(String(16), default="NOT_RECORDED")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, index=True)
     valid_until: Mapped[datetime] = mapped_column(DateTime(timezone=True))
 
