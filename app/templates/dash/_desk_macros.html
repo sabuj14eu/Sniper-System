@@ -134,8 +134,13 @@
 <a href="#outlook-row" class="px-2 py-0.5 rounded border border-rose-700 bg-rose-950 text-rose-300 font-bold">
   {{ icon }} {{ horizon }} outlook EXPIRED — GAP, no successor</a>
 {% else %}
+{# v5.66 — "monthly outlook ABSENT — none recorded" became AMBIGUOUS the
+   moment a SYSTEM lane appeared: the chip is about the AUTHORED lane,
+   but a reader scrolling down then meets a monthly SYSTEM card that
+   plainly exists and says UNKNOWN. One of the two looked wrong, and
+   neither was. The chip now names which lane it is talking about. #}
 <a href="#outlook-row" class="px-2 py-0.5 rounded border border-slate-700 bg-slate-900 text-slate-500">
-  {{ icon }} {{ horizon }} outlook ABSENT — none recorded</a>
+  {{ icon }} {{ 'authored ' if horizon == 'monthly' }}{{ horizon }} outlook ABSENT — nobody has written one</a>
 {% endif %}
 {%- endmacro %}
 
