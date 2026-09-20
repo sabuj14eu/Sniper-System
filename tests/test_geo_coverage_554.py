@@ -231,3 +231,83 @@ def test_reclassify_backfills_rows_frozen_at_ingest(client):
             synchronize_session=False)
         db.commit()
         db.close()
+
+
+# ── v5.56 — the twenty markets the box actually carries ──────────────────
+# `reclassify_geonews.py` printed the real list for the first time: ten
+# covered, ten not. Naming them is what made them fixable — a COUNT of
+# blind assets cannot be acted on, which is why the report prints names.
+BOX_SYMBOLS = [
+    "AUDUSD", "BTC", "DXY", "ETH", "EURUSD", "GBPUSD", "GOLD", "LTC",
+    "NVDA", "NZDUSD", "OIL", "SILVER", "SOL", "US10Y", "US100", "US30",
+    "USDCAD", "USDCHF", "USDJPY", "XRP",
+]
+
+
+def test_every_symbol_on_the_box_is_covered_or_states_why_not():
+    """The list is pinned because it came from the running platform.
+
+    Two earlier versions of this invariant checked a constant instead —
+    first the other rules table, then DEFAULT_SYMBOLS — and both agreed
+    with themselves while the desk carried symbols neither had heard of.
+    """
+    from app.services.geo_news import NO_CONVENTION_REASON, covers
+
+    for sym in BOX_SYMBOLS:
+        assert covers(sym) or sym in NO_CONVENTION_REASON, (
+            f"{sym} is on the box, reachable by no headline, and gives no "
+            f"reason — it will look calm forever")
+
+
+def test_the_alt_coins_and_nvda_mirror_their_peers():
+    """No new claim: LTC/SOL/XRP are risk assets like BTC, and NVDA is a
+    Nasdaq mega-cap like US100."""
+    from app.services.geo_news import bias_for
+
+    btc = bias_for("BTC", "RISK_OFF")[0]
+    for sym in ("LTC", "SOL", "XRP"):
+        assert bias_for(sym, "RISK_OFF")[0] == btc == "BEARISH", sym
+    assert bias_for("NVDA", "RISK_OFF")[0] == bias_for("US100", "RISK_OFF")[0]
+
+
+def test_the_risk_currencies_match_eurusd_and_stay_out_of_conflict():
+    from app.services.geo_news import CATEGORIES, bias_for
+
+    conflict = next(syms for name, _, syms, _ in CATEGORIES if name == "CONFLICT")
+    for sym in ("AUDUSD", "NZDUSD"):
+        assert bias_for(sym, "RISK_OFF")[0] == bias_for("EURUSD", "RISK_OFF")[0]
+        assert sym not in conflict, "the FX majors reach a war through MONETARY"
+
+
+def test_us10y_is_the_yield_and_the_sign_follows_from_that():
+    """docs/OPEN_ITEMS.md C10 (2026-09-02) decided this once: US10Y means
+    the YIELD, permanently — the broker's UST10Y candles were the T-NOTE
+    PRICE and the two were being read as one series.
+
+    Flight to quality bids the note, so the yield FALLS. If anyone ever
+    re-reads the name as a price this sign inverts, and an inverted bias
+    is not a degraded one — so the test states the premise, not just the
+    answer.
+    """
+    from app.services.geo_news import bias_for
+
+    assert bias_for("US10Y", "RISK_OFF")[0] == "BEARISH"
+    assert bias_for("US10Y", "RISK_ON")[0] == "BULLISH"
+    # It must move opposite to gold, which is the relationship that makes
+    # it a yield rather than a price (reaction.INVERSE_TO_Y10).
+    assert bias_for("GOLD", "RISK_OFF")[0] == "BULLISH"
+
+
+def test_the_three_refusals_each_name_two_opposing_legs():
+    """A refusal is only honest if it says what cancels out. "No
+    convention" with no reason is indistinguishable from an oversight —
+    which is exactly what ETH and DXY looked like."""
+    from app.services.geo_news import NO_CONVENTION_REASON, bias_for, covers
+
+    for sym, must_mention in (("USDJPY", "yen"), ("USDCHF", "franc"),
+                              ("USDCAD", "oil")):
+        assert not covers(sym), sym
+        reason = NO_CONVENTION_REASON[sym]
+        assert must_mention in reason, sym
+        assert bias_for(sym, "RISK_OFF")[0] == "UNKNOWN"
+        assert must_mention in bias_for(sym, "RISK_OFF")[1]
