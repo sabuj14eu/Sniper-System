@@ -144,3 +144,90 @@ def test_coverage_report_lists_both_sides():
     assert "ETH" in c["covered"] and "USDJPY" in c["not_covered"]
     # Every blind symbol carries a reason. A blank is how one gets forgotten.
     assert all(c["reasons"][s] for s in c["not_covered"])
+    assert "DEFAULT_SYMBOLS" in c["source"], "it must admit which list it used"
+
+
+def test_coverage_reads_the_symbols_the_desk_actually_offers(client):
+    """v5.55 — the invariant one level up.
+
+    v5.54 checked coverage against DEFAULT_SYMBOLS: eleven names in a
+    constant, while the desk was offering twenty, because
+    `desk.tracked_symbols` returns every symbol with stored candles. The
+    test meant to end blind assets was checking two thirds of the board,
+    and DXY stayed invisible until a human picked it.
+
+    A hardcoded universe cannot report a symbol nobody hardcoded.
+    """
+    from datetime import timedelta
+
+    from app.database import SessionLocal
+    from app.models.trading import DEFAULT_SYMBOLS, Candle
+    from app.services.geo_news import coverage
+
+    now = datetime.now(timezone.utc).replace(second=0, microsecond=0)
+    db = SessionLocal()
+    try:
+        # A symbol that is tracked (it has candles) and is in no constant.
+        assert "XAUEUR" not in DEFAULT_SYMBOLS
+        db.add(Candle(symbol="XAUEUR", tf="1h", ts=now - timedelta(hours=1),
+                      open=1.0, high=1.0, low=1.0, close=1.0, volume=1,
+                      source="t555"))
+        db.commit()
+
+        c = coverage(db)
+        assert "tracked_symbols" in c["source"]
+        assert "XAUEUR" in c["tracked"], "the live list is what must be checked"
+        assert "XAUEUR" in c["not_covered"], "and a blind one must be named"
+        assert c["reasons"]["XAUEUR"]
+    finally:
+        db.query(Candle).filter(Candle.source == "t555").delete(
+            synchronize_session=False)
+        db.commit()
+        db.close()
+
+
+def test_dxy_is_covered_and_points_the_right_way(client):
+    """Shyam: "DXY main for geopolitical is it sir". It is — and it was
+    missing. Risk-off bids the dollar, so DXY is BULLISH, the documented
+    inverse of EURUSD, which has been in this table pointing the other way
+    since v5.50."""
+    from app.services.geo_news import bias_for, covers
+
+    assert covers("DXY")
+    assert bias_for("DXY", "RISK_OFF")[0] == "BULLISH"
+    assert bias_for("DXY", "RISK_ON")[0] == "BEARISH"
+    assert bias_for("EURUSD", "RISK_OFF")[0] == "BEARISH", "they must disagree"
+
+
+def test_reclassify_backfills_rows_frozen_at_ingest(client):
+    """Adding a symbol to a category does nothing for headlines already
+    stored: `affected_symbols` is frozen at ingest. Without this, new
+    rules look undeployed until the next headline arrives."""
+    from app.database import SessionLocal
+    from app.models.trading import GeoEvent
+    from app.services.geo_news import reclassify
+
+    db = SessionLocal()
+    try:
+        db.add(GeoEvent(headline="Israel strikes Iranian nuclear facility",
+                        source="t555", url="https://example.test/t555-stale",
+                        published_at=datetime.now(timezone.utc),
+                        fetched_at=datetime.now(timezone.utc),
+                        category="OTHER", severity="LOW", direction=None,
+                        affected_symbols=[], mapping_note="stale"))
+        db.commit()
+
+        out = reclassify(db)
+        assert out["changed"] >= 1
+        row = db.query(GeoEvent).filter(
+            GeoEvent.url == "https://example.test/t555-stale").one()
+        assert row.category == "CONFLICT" and row.direction == "RISK_OFF"
+        assert "DXY" in row.affected_symbols
+
+        again = reclassify(db)          # pure classifier -> idempotent
+        assert again["changed"] == 0
+    finally:
+        db.query(GeoEvent).filter(GeoEvent.source == "t555").delete(
+            synchronize_session=False)
+        db.commit()
+        db.close()

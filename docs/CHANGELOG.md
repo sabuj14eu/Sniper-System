@@ -1,3 +1,63 @@
+## 5.55 — DXY, the list that was too short, and a topic word is not an event
+
+Three findings, all from Shyam reading one page.
+
+### "DXY main for geopolitical is it sir"
+
+It is, and it was invisible. The dollar index is the most geopolitically
+reactive instrument on this desk and no category listed it. Added to
+CONFLICT, SANCTIONS and MONETARY, with **RISK_OFF → BULLISH** — the
+documented inverse of EURUSD, which has sat in that table pointing the
+other way since v5.50.
+
+### The invariant was checking two thirds of the board
+
+v5.54 anchored coverage to `DEFAULT_SYMBOLS` — **eleven names in a
+constant, while the desk was offering twenty.** `desk.tracked_symbols`
+returns every symbol with stored candles, and the platform carries more
+than its core universe. So the test written to end blind assets could not
+see DXY at all, and a human found it the same way he found ETH.
+
+**This is the v5.54 mistake one level up.** That release fixed an
+invariant that compared two rule tables to each other; this one was still
+comparing rules to a *list of rules* instead of to what the platform
+actually does. A hardcoded universe cannot report a symbol nobody
+remembered to hardcode.
+
+- `coverage(db)` reads the live list and **names its source**. With no
+  session it falls back to the constant and says so — a report that
+  silently narrows its own scope is how this was missed the first time.
+- `reclassify()` and `scripts/reclassify_geonews.py`: `affected_symbols`,
+  `severity` and `direction` are frozen at INGEST, so adding a symbol to a
+  category does nothing for headlines already stored. Without it the new
+  rules look undeployed until the next headline arrives. Idempotent — the
+  classifier is pure.
+
+### "War and inflation redraw marriage terms in Iran" → BULLISH oil
+
+A social feature about marriage customs, matched on `war`, scored
+CONFLICT/HIGH. The Gaza fault again in a different shape: no retrospective
+marker, so the v5.53 branch could not help.
+
+**The distinction is objective, and it is not "what the sentence means" —
+it is which pattern matched.** Some of CONFLICT's words report an ACT
+(strike, missile, invasion, bombing); others merely name a SUBJECT (war,
+troops, nuclear, terror). A headline matching only subject words has
+reported no event, and **a bias is a claim about a move**, so there is
+nothing for the convention to apply to. Direction UNCLEAR, severity
+capped — the same verdict as the retrospective case and for the same
+reason: the classifier cannot tell whether anything happened.
+
+**The real events keep their words.** Every bare noun in `WEAK_ALONE` has
+its act-form listed in CATEGORIES — "declares war", "at war", "troops
+mass", "nuclear test", "terror attack" — which matches alongside the noun
+and lifts a genuine event straight back out of the branch. A test replays
+nine live headlines and asserts every one still scores HIGH/RISK_OFF.
+Blinding the feed to a war declaration to silence a marriage feature would
+be a far worse bargain than the one this fixes.
+
+No schema change.
+
 ## 5.54 — NOT COVERED is not NOTHING HAPPENING
 
 **Shyam picked ETH on the desk and got one calendar line** — a scheduled
