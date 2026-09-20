@@ -96,7 +96,14 @@ def feeds() -> list[tuple[str, str]]:
 # touches — gold and oil for conflict, indices for risk. An asset absent
 # from every list gets no headline from this feed rather than a vague one.
 CATEGORIES: list[tuple[str, str, list[str], list[str]]] = [
-    ("CONFLICT", HIGH, ["GOLD", "SILVER", "OIL", "US100", "US30", "BTC"], [
+    # ETH and NAS100 added in v5.54: ETH mirrors BTC (a risk asset) and
+    # NAS100 mirrors US100 (the same index under another broker's name).
+    # The FX majors stay OUT of this list, as they always were — a war
+    # headline reaches them through MONETARY, which is where EURUSD has
+    # always been. Widening CONFLICT to cover a gap in a different
+    # category would have changed a deliberate rule as a side effect.
+    ("CONFLICT", HIGH, ["GOLD", "SILVER", "OIL", "US100", "US30", "NAS100",
+                        "BTC", "ETH"], [
         r"\bwar\b", r"\bstrike[sd]?\b", r"\bair ?strike", r"\bmissile", r"\bdrone attack",
         r"\binvasion\b", r"\binvade", r"\battack(s|ed)?\b", r"\bbomb(ing|ed)?\b",
         r"\bmilitary (action|operation|alert)", r"\bretaliat", r"\bescalat",
@@ -116,11 +123,11 @@ CATEGORIES: list[tuple[str, str, list[str], list[str]]] = [
         r"\brefiner(y|ies)\b", r"\bpipeline\b", r"\bstrait of hormuz\b",
         r"\bopec\b", r"\bcrude\b", r"\benergy infrastructure\b",
     ]),
-    ("SANCTIONS", MEDIUM, ["GOLD", "OIL", "US100", "BTC"], [
+    ("SANCTIONS", MEDIUM, ["GOLD", "OIL", "US100", "NAS100", "BTC", "ETH"], [
         r"\bsanction", r"\bembargo\b", r"\bexport controls?\b", r"\btariff",
         r"\btrade war\b",
     ]),
-    ("MONETARY", MEDIUM, ["GOLD", "US100", "US30", "EURUSD"], [
+    ("MONETARY", MEDIUM, ["GOLD", "US100", "US30", "NAS100", "EURUSD", "GBPUSD"], [
         r"\bemergency (meeting|rate)", r"\bunscheduled\b.*\b(fed|ecb|boj)\b",
         r"\bintervention\b", r"\bcurrency intervention\b",
     ]),
@@ -187,8 +194,24 @@ RISK_OFF_BIAS: dict[str, dict[str, str]] = {
     "OIL": {"RISK_OFF": "BULLISH", "RISK_ON": "BEARISH"},
     "US100": {"RISK_OFF": "BEARISH", "RISK_ON": "BULLISH"},
     "US30": {"RISK_OFF": "BEARISH", "RISK_ON": "BULLISH"},
+    "NAS100": {"RISK_OFF": "BEARISH", "RISK_ON": "BULLISH"},
     "BTC": {"RISK_OFF": "BEARISH", "RISK_ON": "BULLISH"},
+    "ETH": {"RISK_OFF": "BEARISH", "RISK_ON": "BULLISH"},
     "EURUSD": {"RISK_OFF": "BEARISH", "RISK_ON": "BULLISH"},
+    "GBPUSD": {"RISK_OFF": "BEARISH", "RISK_ON": "BULLISH"},
+}
+
+# USDJPY IS ABSENT ON PURPOSE, and this is the honest half of the table.
+# Risk-off bids the dollar AND the yen — two safe havens on opposite sides
+# of one pair — so the convention that works for EURUSD and GBPUSD has no
+# defensible sign here. Every other entry above is a convention this file
+# is willing to assert; asserting one for USDJPY would be inventing a side
+# to avoid printing UNKNOWN, which is the failure mode this module spends
+# its whole docstring guarding against. `bias_for` already says "no stated
+# risk convention" and that sentence is exactly true.
+NO_CONVENTION_REASON = {
+    "USDJPY": ("risk-off bids both the dollar and the yen, so this pair has "
+               "no defensible sign — stated as UNKNOWN rather than guessed"),
 }
 # EVERY symbol here must appear in at least one category above, or its
 # convention is unreachable: BTC shipped in this table and in no category, so
@@ -247,6 +270,39 @@ def classify(headline: str) -> dict:
                                    "rather than to all of them", "matched": []}
 
 
+def covers(symbol: str) -> bool:
+    """Can a geopolitical headline reach this asset AT ALL?
+
+    ABSENCE IS NOT ZERO. A desk that shows "no headline for this asset"
+    says the feed was consulted and had nothing. For a symbol in no
+    category, the feed was never able to answer: no headline could have
+    reached it however loud the world got. Those are different facts and
+    the second one is a gap in this file, not a quiet day — the reader has
+    to be able to tell, or a permanently blind asset looks calm forever.
+
+    This is the same failure BTC had: it shipped with a convention and in
+    no category, so a war headline could never attach to it. That one was
+    caught by a test; this one was caught by Shyam picking ETH.
+    """
+    return any(symbol in symbols for _, _, symbols, _ in CATEGORIES)
+
+
+def coverage() -> dict:
+    """Every symbol the platform tracks, and whether this feed can see it.
+
+    Rendered on /admin/engineering and asserted in tests, so adding a
+    symbol to DEFAULT_SYMBOLS surfaces the question rather than silently
+    creating another blind asset.
+    """
+    from app.models.trading import DEFAULT_SYMBOLS
+
+    covered = sorted(x for x in DEFAULT_SYMBOLS if covers(x))
+    blind = [x for x in DEFAULT_SYMBOLS if not covers(x)]
+    return {"rule": RULE, "covered": covered, "not_covered": blind,
+            "reasons": {x: NO_CONVENTION_REASON.get(
+                x, "no category lists this symbol") for x in blind}}
+
+
 def bias_for(symbol: str, direction: str) -> tuple[str, str]:
     """(bias, why) for one asset under a risk direction. UNKNOWN if this
     asset has no stated convention — never guessed from a neighbour."""
@@ -261,7 +317,9 @@ def bias_for(symbol: str, direction: str) -> tuple[str, str]:
                            "convention applies — an unreadable headline is not "
                            "a neutral one and is never resolved to a side")
     if not table:
-        return "UNKNOWN", (f"{symbol} has no stated risk convention, so a "
+        why = NO_CONVENTION_REASON.get(symbol)
+        return "UNKNOWN", (f"{symbol}: {why}" if why else
+                           f"{symbol} has no stated risk convention, so a "
                            "geopolitical headline implies nothing for it here")
     if direction not in table:
         return "UNKNOWN", (f"{symbol} has a stated convention but not for "

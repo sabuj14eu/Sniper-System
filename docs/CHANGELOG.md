@@ -1,3 +1,42 @@
+## 5.54 — NOT COVERED is not NOTHING HAPPENING
+
+**Shyam picked ETH on the desk and got one calendar line** — a scheduled
+Goolsbee speech, bias UNKNOWN. Nothing on that page said a geopolitical
+headline *could not* have appeared there. ETH was in no category in
+`geo_news.CATEGORIES`, so however loud the world got, no headline could
+ever attach to it — and the desk rendered that exactly like a quiet day.
+
+**This is the BTC bug again.** BTC shipped in v5.50 with a stated
+convention and in no category, so a war headline could never reach it.
+That one was caught by a test. This one was caught by a human picking a
+symbol — which means the test was asserting the wrong thing: it checked
+that the two TABLES agreed with each other, and they did, while **four of
+the platform's eleven tracked symbols were invisible to the feed**
+(ETH, NAS100, GBPUSD, USDJPY).
+
+- **`covers(symbol)` and `coverage()`** — the two absences are now
+  different objects, because they are different facts: *the feed was
+  consulted and had nothing* is a quiet day; *the feed cannot see this
+  asset* is a gap in the rules. ABSENCE IS NOT ZERO.
+- **The desk says `🌍 geopolitical feed DOES NOT COVER USDJPY`** and names
+  the reason, instead of leaving a permanently blind asset looking calm.
+- **The invariant is now anchored to `DEFAULT_SYMBOLS`**, not to the other
+  table: every tracked symbol is covered, or it states why it is not.
+- **ETH mirrors BTC** (a risk asset); **NAS100 mirrors US100** (the same
+  index under another broker's name); **GBPUSD mirrors EURUSD**, joining
+  it in MONETARY. The FX majors stay out of CONFLICT, where they have
+  always been — widening a rule to close a gap somewhere else would have
+  changed a deliberate decision as a side effect, and a test that existed
+  to protect that decision caught the attempt.
+
+**USDJPY is uncovered on purpose and says so.** Risk-off bids the dollar
+AND the yen — two safe havens on opposite sides of one pair — so the
+convention that works for EURUSD has no defensible sign here. Inventing
+one to avoid printing UNKNOWN is the failure this module spends its whole
+docstring guarding against. `NO_CONVENTION_REASON` carries the sentence.
+
+No schema change.
+
 ## 5.53 — the conflict word that was describing the past, and one version string
 
 **SCHEMA CHANGE — see the migration note at the end of this entry.**
