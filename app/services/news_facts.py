@@ -238,6 +238,16 @@ def fact(row: GeoEvent, now: datetime, symbol: str | None = None) -> dict:
         "event_key": row.event_key or "",
         "authority": geo_news.AUTHORITY,
     }
+    # ── `for_symbol` IS ALWAYS PRESENT ─────────────────────────────────
+    # It used to be added only when a symbol was given, so the ALL view of
+    # /news — a whole route variant — rendered a fact with a missing key
+    # and the page 500'd on the first event. **A fact's SHAPE must not
+    # depend on which page is asking.** An optional key is a key some
+    # caller will forget to guard, and the caller that forgot was the one
+    # Shyam opened first.
+    #
+    # With no symbol there is no per-asset answer to give, and it says so
+    # rather than defaulting to something that reads like one.
     if symbol:
         mine = next((a for a in assets if a["symbol"] == symbol), None)
         out["for_symbol"] = {
@@ -247,6 +257,16 @@ def fact(row: GeoEvent, now: datetime, symbol: str | None = None) -> dict:
                       "this event does not map to this asset",
             **market_direction(etype, symbol),
             **_implication(symbol, polarity),
+        }
+    else:
+        out["for_symbol"] = {
+            "symbol": None, "relevance": "PER_ASSET",
+            "reason": ("no asset selected — relevance is per asset; pick one "
+                       "to see whether this event is DIRECT or CONTEXT for it"),
+            "direction": "UNKNOWN", "direction_confidence": "UNKNOWN",
+            "direction_why": DIRECTION_UNKNOWN_WHY, "evidence_n": 0,
+            "validated": False, "implication": "UNKNOWN",
+            "implication_why": ("no asset selected, so no convention applies"),
         }
     return out
 

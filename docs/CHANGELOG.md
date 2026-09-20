@@ -1,3 +1,83 @@
+## 5.59 — six defects one live page found
+
+**No schema change.**
+
+`/news` returned a 500 and Shyam pasted the BTC-filtered page. Between
+those two things came six defects, three of them mine from the release
+an hour earlier.
+
+### The 500: a fact that changed shape depending on who asked
+
+`/news` **with no symbol** is a whole route variant, and every test I
+wrote used `?symbol=`. `fact()` added `for_symbol` only when a symbol was
+given, so the ALL view rendered a fact with a missing key and Jinja
+raised on the first event.
+
+**A fact's SHAPE must not depend on which page is asking.** An optional
+key is a key some caller will forget to guard, and the caller that forgot
+was the first one a human opened. `for_symbol` is always present now;
+without a symbol it says `PER_ASSET` and UNKNOWN rather than defaulting
+to something that reads like an answer. A test walks **every** route
+variant — ALL, all eighteen filters, an uncovered symbol and a nonsense
+one.
+
+### "event confidence UNKNOWN" on a story three publishers filed
+
+The backfill sat **after** `if before == after: continue`, so a row whose
+classification was already correct never received one — every row
+reclassified by v5.57 kept `UNKNOWN` for ever. **A backfill that only
+touches rows it also changes cannot fill a field that was never
+written.** It runs before the short-circuit now, and still never
+recomputes downward: corroboration is evidence this pass cannot see.
+
+### Three false positives off the live page
+
+- **"Trump escalates media fight after week of setbacks" → CONFLICT/HIGH.**
+  `\bescalat` was a category TRIGGER. An escalation word says *"more of
+  something"*; it does not say a conflict exists. It belongs in
+  `ESCALATION`, raising the severity of a conflict another pattern
+  established, and nowhere else. Real escalation headlines keep their
+  category through their own words — the Hormuz one is now ENERGY by the
+  strait, which is a better answer than it had before.
+- **"What are Iran's latest conditions to end its war with the US?" →
+  CONFLICT/HIGH.** An explainer about terms for *stopping* one, lifted by
+  the act-form `war with`. The phrase names a war; it reports no act.
+  `at war` and `declares war` carry the act-forms without catching every
+  sentence that mentions a war's participants.
+- **"…the war heroes jailed 25 years ago".** An explicit age is the
+  plainest retrospective marker there is, and it was missing.
+
+### And the regression that fix created
+
+Making bare `attack` weak dropped **"Moscow attacked by more than 1,000
+Ukrainian drones"** to MEDIUM. A thousand drones is not a subject
+mention. **A weapon noun is physical proof an act occurred**, exactly as
+a casualty is — so drones, rockets, artillery, shelling, warplanes and
+ballistic missiles join `ACT_EVIDENCE`.
+
+Like casualties they live **outside** `CATEGORIES`, and that is the whole
+point: as a trigger, `\bdrones?\b` would make *"Drone delivery service
+launches in Texas"* a CONFLICT. Here it can only strengthen a headline
+some conflict pattern already matched. Both non-events are tested.
+
+| headline | before | after |
+|---|---|---|
+| Trump escalates media fight | CONFLICT HIGH | **OTHER** |
+| Iran's conditions to end its war | CONFLICT HIGH | **CONFLICT MEDIUM** |
+| war heroes jailed 25 years ago | CONFLICT MEDIUM | CONFLICT MEDIUM · retrospective |
+| Shark attack, kill order | CONFLICT HIGH | **OTHER** |
+| Moscow attacked by 1,000 drones | CONFLICT MEDIUM | **CONFLICT HIGH** |
+| Strait of Hormuz, Iran escalation | CONFLICT HIGH | **ENERGY HIGH** |
+| Drone delivery service launches | — | OTHER |
+
+### Two display faults
+
+- **The selected asset was invisible.** Filtered to BTC, a row of nine
+  identical CONTEXT chips made the one the reader asked about the hardest
+  to find on the line. It is ringed now.
+- **`event_key ·` with nothing after it** reads as a value that failed to
+  load. Rows ingested before the column say so instead.
+
 ## 5.58 — a News page, and a Trade Desk that stopped being one
 
 **No schema change.** One column DEFAULT changed (`geo_events.event_type`),

@@ -128,7 +128,17 @@ CATEGORIES: list[tuple[str, str, list[str], list[str]]] = [
                         "DXY", "US10Y"], [
         r"\bwar\b", r"\bstrike[sd]?\b", r"\bair ?strike", r"\bmissile", r"\bdrone attack",
         r"\binvasion\b", r"\binvade", r"\battack(s|ed)?\b", r"\bbomb(ing|ed)?\b",
-        r"\bmilitary (action|operation|alert)", r"\bretaliat", r"\bescalat",
+        r"\bmilitary (action|operation|alert)", r"\bretaliat",
+        # `\bescalat` USED TO BE HERE AND IS NOT ANY MORE (v5.59).
+        # "Trump escalates media fight after week of setbacks" came back
+        # CONFLICT/HIGH off that one word. An escalation word says "more
+        # of something"; it does not say a CONFLICT exists. It belongs in
+        # ESCALATION, where it raises the severity of a conflict another
+        # pattern already established, and nowhere else. Real escalation
+        # headlines keep their category through their own words: "Strait
+        # of Hormuz traffic falls amid Iran escalation" is ENERGY by the
+        # strait, "conflict escalates after months of strikes" is
+        # CONFLICT by the strike.
         r"\btroops?\b", r"\bwarship", r"\bnuclear\b", r"\bceasefire\b", r"\btruce\b",
         # Added after the first pass read the real headline that prompted
         # this feature — "Iran issues Code 100, its highest armed forces
@@ -142,7 +152,13 @@ CATEGORIES: list[tuple[str, str, list[str], list[str]]] = [
         # the noun, which is what lifts a real event back out of the
         # context-only branch below. Added with that branch, never before.
         r"\bdeclare[sd]? war\b", r"\bat war\b", r"\bwar break[s]? out\b",
-        r"\bgo(es|ing)? to war\b", r"\bwar with\b",
+        r"\bgo(es|ing)? to war\b",
+        # `\bwar with\b` was here and is gone (v5.59). It lifted "What
+        # are Iran's latest conditions to END ITS WAR with the US?" — an
+        # explainer about terms for stopping one — to HIGH. The phrase
+        # names a war; it does not report an act. "at war" and "declares
+        # war" carry the act-forms without catching every sentence that
+        # mentions a war's participants.
         r"\btroops? (mass|deploy|cross|enter|advance|withdraw)",
         r"\bdeploys? troops?\b", r"\bsend(s|ing)? troops?\b",
         r"\bnuclear (test|strike|weapon|warhead|site|facility|program)",
@@ -235,6 +251,17 @@ ACT_EVIDENCE = [
     r"\bkill(s|ed)?\b", r"\binjur\w+", r"\bwounded\b", r"\bcasualt",
     r"\bdestroy(s|ed)?\b", r"\bdamag(e|es|ed)\b", r"\bhit\b",
     r"\bseiz(e|ed|es)\b", r"\bcaptur(e|ed|es)\b", r"\bshot down\b",
+    # WEAPONS ARE PHYSICAL PROOF, and they belong here for the same
+    # reason casualties do. "Moscow attacked by more than 1,000 Ukrainian
+    # drones" matched only the bare noun `attacked` and came out MEDIUM —
+    # a thousand drones is not a subject mention.
+    #
+    # THEY ARE NOT IN `CATEGORIES`, and that is the whole point: as a
+    # category trigger `\bdrones?\b` would make "Drone delivery service
+    # launches" a CONFLICT. Here it can only strengthen a headline some
+    # conflict pattern already matched.
+    r"\bdrones?\b", r"\brockets?\b", r"\bartillery\b", r"\bshelling\b",
+    r"\bwarplane", r"\bfighter jet", r"\bballistic\b", r"\bgrenade",
 ]
 
 # ── WORDS THAT MEAN IT IS NOT A CONFLICT AT ALL ────────────────────────
@@ -275,6 +302,9 @@ NOT_MILITARY = [
 # over-matching costs the Code 100 headline.
 RETROSPECTIVE = [
     r"\bafter (years|months|decades|weeks) of\b",
+    # "the war heroes jailed 25 years ago" — an explicit age is the
+    # plainest retrospective marker there is, and it was missing.
+    r"\b\d+ (years?|months?|decades?) ago\b",
     r"\b(years|months|decades) of\b",
     r"\baftermath of\b", r"\banniversary of\b",
     r"\bsince the (war|conflict|invasion|fighting) (began|started|ended)\b",
@@ -796,7 +826,7 @@ def reclassify(db: Session, now: datetime | None = None) -> dict:
     pure, so running it twice changes nothing the second time.
     """
     now = aware(now) if now else datetime.now(timezone.utc)
-    changed = seen = corroborated = 0
+    changed = seen = corroborated = filled = 0
     for row in db.query(GeoEvent).all():
         seen += 1
         c = classify(row.headline)
@@ -808,6 +838,22 @@ def reclassify(db: Session, now: datetime | None = None) -> dict:
         after = (c["category"], c["severity"], c["direction"], list(c["symbols"]),
                  c["event_type"], c["geography"], c["entities"], c["status"],
                  c["evidence"], c["asset_map"], c["event_key"])
+        # CONFIDENCE IS BACKFILLED BEFORE THE SHORT-CIRCUIT, and that
+        # order is the whole fix. It sat after `continue`, so a row whose
+        # CLASSIFICATION was already correct never received one — every
+        # row reclassified by v5.57 kept confidence UNKNOWN for ever, and
+        # the desk read "event confidence UNKNOWN" on a story three
+        # publishers had filed. A backfill that only touches rows it also
+        # changes cannot fill a field that was never written.
+        #
+        # It is never recomputed DOWNWARD: a row corroborated by a second
+        # publisher earned CONF_HIGH from an event this pass cannot see,
+        # and lowering it would quietly delete evidence.
+        if row.confidence in (None, "", CONF_UNKNOWN):
+            row.confidence = c["confidence"]
+            row.updated_at = now
+            filled += 1
+
         if before == after:
             continue
         (row.category, row.severity, row.direction, row.affected_symbols,
@@ -815,12 +861,6 @@ def reclassify(db: Session, now: datetime | None = None) -> dict:
          row.evidence, row.asset_map, row.event_key) = after
         row.mapping_note = c["note"]
         row.updated_at = now
-        # Confidence is NOT recomputed from the headline alone: a row that
-        # was corroborated by a second publisher earned CONF_HIGH from an
-        # event that reclassification cannot see. Downgrading it here
-        # would quietly delete evidence. It is raised below instead.
-        if row.confidence in (None, "", CONF_UNKNOWN):
-            row.confidence = c["confidence"]
         changed += 1
 
     # ── CORROBORATION PASS ─────────────────────────────────────────────
@@ -841,7 +881,7 @@ def reclassify(db: Session, now: datetime | None = None) -> dict:
 
     db.commit()
     return {"rule": RULE, "as_of": now, "seen": seen, "changed": changed,
-            "corroborated": corroborated,
+            "confidence_filled": filled, "corroborated": corroborated,
             "events": len(groups), "rows_in_multi_source_events":
                 sum(1 for r in rows if len(groups.get(r.event_key, ())) > 1)}
 
