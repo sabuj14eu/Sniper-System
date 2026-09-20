@@ -171,7 +171,10 @@ def test_desk_renders_chips_scorecard_and_gap(client, user_client):
     page = user_client.get("/desk?symbol=OSPAGE").text
     # Chips at the top: EXPIRED is loud, ABSENT is named.
     assert "weekly outlook EXPIRED — GAP, no successor" in page
-    assert "monthly outlook ABSENT — none recorded" in page
+    # v5.66 — the chip names its lane. "monthly outlook ABSENT" was
+    # ambiguous once a monthly SYSTEM card existed that plainly does not
+    # absent itself: one of the two looked wrong, and neither was.
+    assert "authored monthly outlook ABSENT — nobody has written one" in page
     # The card names the gap in as many words.
     assert "not this lapsed opinion" in page
     # The scorecard renders with its rule and a graded verdict.

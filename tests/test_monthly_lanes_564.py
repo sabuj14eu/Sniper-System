@@ -367,6 +367,34 @@ def test_the_counts_appear_once_on_the_monthly_card(db, user_client):
         s.close()
 
 
+def test_the_chip_names_which_lane_it_means(db, user_client):
+    """v5.66 — "monthly outlook ABSENT — none recorded" became ambiguous
+    the moment a SYSTEM lane appeared. A reader meets that chip, scrolls
+    down, and finds a monthly SYSTEM card that plainly exists and says
+    UNKNOWN. One of the two looked wrong and neither was."""
+    from app.database import SessionLocal
+    from app.models.trading import Candle
+
+    s = SessionLocal()
+    try:
+        now = datetime.now(timezone.utc).replace(second=0, microsecond=0)
+        for i in range(3):
+            s.add(Candle(symbol="XRP", tf="1h", ts=now - timedelta(hours=i + 1),
+                         open=2.0, high=2.1, low=1.9, close=2.05,
+                         volume=1, source="t566"))
+        s.commit()
+        page = user_client.get("/desk?symbol=XRP").text
+        assert "authored monthly outlook ABSENT" in page
+        assert "monthly outlook ABSENT — none recorded" not in page
+        # ...and the SYSTEM lane, which is NOT absent, still renders.
+        assert "evidence synthesis — deterministic" in page
+    finally:
+        s.query(Candle).filter(Candle.source == "t566").delete(
+            synchronize_session=False)
+        s.commit()
+        s.close()
+
+
 def test_the_desk_shows_both_lanes_apart(db, user_client):
     from app.database import SessionLocal
     from app.models.trading import Candle

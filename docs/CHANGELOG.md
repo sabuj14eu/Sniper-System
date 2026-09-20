@@ -1,3 +1,22 @@
+## 5.66 — the chip names which lane it means
+
+**No schema change.**
+
+    🗓️ weekly outlook ACTIVE · levels INTACT · expires in 1h
+    📅 monthly outlook ABSENT — none recorded
+
+...directly above a monthly **SYSTEM** card that plainly exists and says
+UNKNOWN. The chip was always about the AUTHORED lane, and was unambiguous
+right up until a second lane appeared. A reader meets the chip, scrolls
+down, and one of the two looks wrong — neither is.
+
+`authored monthly outlook ABSENT — nobody has written one`.
+
+**The lesson is the one this week keeps repeating in different clothes:**
+splitting a concept into two means every sentence that referred to "the"
+concept now has to say which one. The card got the treatment when the
+lanes were built; the chip three inches above it did not.
+
 ## 5.65 — three display faults the live page showed
 
 **No schema change.**
