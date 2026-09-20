@@ -864,6 +864,30 @@ def news_page(request: Request, symbol: str = "",
     })
 
 
+@router.get("/external")
+def external_page(request: Request, symbol: str = "",
+                  db: Session = Depends(get_db),
+                  user: User = Depends(current_user)):
+    """🧭 External views — KOG and whatever follows it (v5.63).
+
+    PREPARATION ONLY. The data model, the horizon-relative freshness rule
+    and the display exist so tomorrow's architecture review can judge
+    them against real reports rather than a description of them. No
+    ingest path is built: how reports reach the table is part of that
+    review, and a half-built fetcher is the kind of thing that quietly
+    becomes the design.
+
+    Read-only. Nothing on it reaches an executor.
+    """
+    from app.services.external import board
+
+    return templates.TemplateResponse(request, "dash/external.html", {
+        "user": user, "active": "external",
+        "ext": board(db, (symbol or "").upper()),
+        "now": utcnow(),
+    })
+
+
 @router.get("/desk")
 def trade_desk(request: Request, symbol: str = "", brief_error: str = "",
                db: Session = Depends(get_db),
@@ -887,7 +911,7 @@ def trade_desk(request: Request, symbol: str = "", brief_error: str = "",
     from app.services.desk import desk_view, tracked_symbols
     from app.services.evidence_lab import desk_summary
     from app.services.feed_diag import feed_diagnosis
-    from app.services import bias_card, news_facts
+    from app.services import bias_card, external, news_facts
     from app.services.news_lens import headline_for, news_lens
 
     symbols = tracked_symbols(db)
@@ -958,6 +982,9 @@ def trade_desk(request: Request, symbol: str = "", brief_error: str = "",
         # and has not happened. Mixing them is how a speech due in
         # nineteen hours came to read "bias UNKNOWN".
         "bias": bias_card.current_bias(db, symbol) if symbol else None,
+        # v5.63 — an EXTERNAL author's view, displayed as a quotation and
+        # never as evidence. It reaches no engine.
+        "external": external.for_symbol(db, symbol) if symbol else None,
         "next_event": bias_card.next_event(db, symbol) if symbol else None,
     })
 
