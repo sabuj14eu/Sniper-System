@@ -1,3 +1,45 @@
+## 5.56 — the other ten markets
+
+`reclassify_geonews.py` printed the box's real list for the first time:
+**ten covered, ten not.** Naming them is what made them fixable — a count
+of blind assets cannot be acted on, which is why that report prints names
+rather than a number.
+
+**Covered now, each mirroring a peer already in the table — no new claim
+is made by any of them:**
+
+- **LTC, SOL, XRP** mirror BTC and ETH. Risk assets, same sign.
+- **NVDA** mirrors US100: a Nasdaq mega-cap, and in SANCTIONS as well,
+  because export controls are the most direct geopolitical channel it has.
+- **AUDUSD, NZDUSD** mirror EURUSD and GBPUSD — risk-off bids the dollar
+  against them. They join EURUSD in MONETARY and stay OUT of CONFLICT,
+  exactly as the FX majors always have.
+- **US10Y** is **the YIELD**, decided once and recorded in
+  `docs/OPEN_ITEMS.md` C10 (2026-09-02), after the broker's UST10Y candles
+  turned out to be the T-NOTE PRICE and the two were being read as one
+  series. Flight to quality bids the note, so the yield FALLS: risk-off is
+  BEARISH. The citation is in the code because the sign inverts if anyone
+  re-reads the name as a price, and **an inverted bias is not a degraded
+  one**. The test states the premise, not just the answer.
+
+**Three refusals, each naming the two legs that cancel:**
+
+- **USDJPY** — risk-off bids the dollar and the yen.
+- **USDCHF** — the franc is the other classic safe haven.
+- **USDCAD** — risk-off bids the dollar, but the conflict causing it lifts
+  oil, which bids the loonie. Neither leg reliably wins.
+
+A refusal is only honest if it says what cancels out. "No convention" with
+no reason is indistinguishable from an oversight — which is exactly what
+ETH and DXY looked like for two releases.
+
+The coverage invariant is now pinned to the twenty symbols the running
+platform reported. Two earlier versions checked a constant instead — first
+the other rules table (v5.54), then `DEFAULT_SYMBOLS` (v5.55) — and both
+agreed with themselves while the desk carried symbols neither had heard of.
+
+No schema change.
+
 ## 5.55 — DXY, the list that was too short, and a topic word is not an event
 
 Three findings, all from Shyam reading one page.

@@ -103,7 +103,8 @@ CATEGORIES: list[tuple[str, str, list[str], list[str]]] = [
     # always been. Widening CONFLICT to cover a gap in a different
     # category would have changed a deliberate rule as a side effect.
     ("CONFLICT", HIGH, ["GOLD", "SILVER", "OIL", "US100", "US30", "NAS100",
-                        "BTC", "ETH", "DXY"], [
+                        "NVDA", "BTC", "ETH", "LTC", "SOL", "XRP",
+                        "DXY", "US10Y"], [
         r"\bwar\b", r"\bstrike[sd]?\b", r"\bair ?strike", r"\bmissile", r"\bdrone attack",
         r"\binvasion\b", r"\binvade", r"\battack(s|ed)?\b", r"\bbomb(ing|ed)?\b",
         r"\bmilitary (action|operation|alert)", r"\bretaliat", r"\bescalat",
@@ -132,12 +133,13 @@ CATEGORIES: list[tuple[str, str, list[str], list[str]]] = [
         r"\brefiner(y|ies)\b", r"\bpipeline\b", r"\bstrait of hormuz\b",
         r"\bopec\b", r"\bcrude\b", r"\benergy infrastructure\b",
     ]),
-    ("SANCTIONS", MEDIUM, ["GOLD", "OIL", "US100", "NAS100", "BTC", "ETH", "DXY"], [
+    ("SANCTIONS", MEDIUM, ["GOLD", "OIL", "US100", "NAS100", "NVDA",
+                           "BTC", "ETH", "LTC", "SOL", "XRP", "DXY"], [
         r"\bsanction", r"\bembargo\b", r"\bexport controls?\b", r"\btariff",
         r"\btrade war\b",
     ]),
-    ("MONETARY", MEDIUM, ["GOLD", "US100", "US30", "NAS100", "EURUSD",
-                          "GBPUSD", "DXY"], [
+    ("MONETARY", MEDIUM, ["GOLD", "US100", "US30", "NAS100", "NVDA", "EURUSD",
+                          "GBPUSD", "AUDUSD", "NZDUSD", "DXY", "US10Y"], [
         r"\bemergency (meeting|rate)", r"\bunscheduled\b.*\b(fed|ecb|boj)\b",
         r"\bintervention\b", r"\bcurrency intervention\b",
     ]),
@@ -241,6 +243,30 @@ RISK_OFF_BIAS: dict[str, dict[str, str]] = {
     # is it sir"). It is the documented inverse of EURUSD, which has sat in
     # this table since v5.50 pointing the other way.
     "DXY": {"RISK_OFF": "BULLISH", "RISK_ON": "BEARISH"},
+
+    # ── v5.56, from the box's OWN list of twenty tracked markets ────────
+    # The alt-coins mirror BTC and ETH: risk assets, same sign, no new
+    # claim. NVDA mirrors US100 — it is a Nasdaq mega-cap, and export
+    # controls are the single most direct geopolitical channel it has,
+    # which is why it sits in SANCTIONS as well.
+    "LTC": {"RISK_OFF": "BEARISH", "RISK_ON": "BULLISH"},
+    "SOL": {"RISK_OFF": "BEARISH", "RISK_ON": "BULLISH"},
+    "XRP": {"RISK_OFF": "BEARISH", "RISK_ON": "BULLISH"},
+    "NVDA": {"RISK_OFF": "BEARISH", "RISK_ON": "BULLISH"},
+    # The commodity/risk currencies, the same sign as EURUSD and GBPUSD
+    # and for the same reason — risk-off bids the dollar against them.
+    # They join EURUSD in MONETARY and stay out of CONFLICT, exactly as
+    # the FX majors always have.
+    "AUDUSD": {"RISK_OFF": "BEARISH", "RISK_ON": "BULLISH"},
+    "NZDUSD": {"RISK_OFF": "BEARISH", "RISK_ON": "BULLISH"},
+    # US10Y IS THE YIELD, not a note price. That was decided once and
+    # recorded — docs/OPEN_ITEMS.md C10 (2026-09-02), after the broker's
+    # UST10Y candles turned out to be the T-NOTE PRICE and the two were
+    # being read as one series. Flight to quality bids the note, so the
+    # YIELD FALLS: risk-off is BEARISH here. Written with the citation
+    # because the sign inverts if anyone re-reads the name as a price,
+    # and an inverted bias is not a degraded one.
+    "US10Y": {"RISK_OFF": "BEARISH", "RISK_ON": "BULLISH"},
 }
 
 # USDJPY IS ABSENT ON PURPOSE, and this is the honest half of the table.
@@ -254,6 +280,13 @@ RISK_OFF_BIAS: dict[str, dict[str, str]] = {
 NO_CONVENTION_REASON = {
     "USDJPY": ("risk-off bids both the dollar and the yen, so this pair has "
                "no defensible sign — stated as UNKNOWN rather than guessed"),
+    "USDCHF": ("the franc is the other classic safe haven, so risk-off bids "
+               "both sides of this pair — no defensible sign, stated as "
+               "UNKNOWN rather than guessed"),
+    "USDCAD": ("risk-off bids the dollar, but the conflict that causes it "
+               "lifts oil, which bids the loonie — the two legs point "
+               "opposite ways and neither reliably wins, so no sign is "
+               "asserted"),
 }
 # EVERY symbol here must appear in at least one category above, or its
 # convention is unreachable: BTC shipped in this table and in no category, so
