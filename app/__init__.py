@@ -1,24 +1,28 @@
 """Brother Bot Platform.
 
-`__version__` exists for one reason: **a failed `docker compose up --build`
-leaves the OLD container running**, and every symbol added by the new code
-then raises an ImportError or an AttributeError that reads exactly like a
-bug in the code. It is not — it is yesterday's image.
+`__version__` is a RE-EXPORT of `app.version.VERSION`, which has been this
+platform's build identity since v4.33. It is not a second marker: v5.52
+added one here in the belief that none existed, having looked in three
+files and not in the fourth. Two version strings is the failure the older
+file already warned about — "a version that lies is worse than none" —
+so this one is an alias and a test asserts they are the same object.
 
-So the first command after any rebuild reads the version INSIDE the
-container, before anything that uses the new code:
+It exists under this name for one reason: the post-deploy check
 
     docker compose exec -T app python -c "import app; print(app.__version__)"
 
-One line, and it separates "the code is wrong" from "the code is not
-there", which have nothing to do with each other and nothing in common
-except how they look at a terminal.
+**A failed `docker compose up --build` leaves the OLD container running**,
+and every symbol the new code added then raises an ImportError or an
+AttributeError that reads exactly like a bug in the code. It is not — it
+is yesterday's image. Reading the version INSIDE the container, before
+anything that uses the new code, separates "the code is wrong" from "the
+code is not there", which have nothing in common except how they look at
+a terminal.
 
-It was missing until 5.52, and `main.py` carried a hardcoded "1.1.0" that
-had not moved in fifty releases — a version that never changes cannot
-answer the only question a version is asked here. A test keeps this string
-equal to the newest heading in docs/CHANGELOG.md, because a marker nobody
-updates is worse than none: it answers confidently and wrongly.
+Keep `import app` cheap: no settings, no database, no router. The check
+runs on a box where those are exactly what may be failing.
 """
 
-__version__ = "5.52"
+from app.version import VERSION as __version__
+
+__all__ = ["__version__"]

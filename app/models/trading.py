@@ -1439,6 +1439,23 @@ class GeoEvent(Base):
     # Deterministic classification, from the rules in services/geo_news.py.
     category: Mapped[str] = mapped_column(String(24), default="OTHER", index=True)
     severity: Mapped[str] = mapped_column(String(16), default="LOW", index=True)
+    # RISK_OFF / RISK_ON / UNCLEAR. A COLUMN because it was a verdict the
+    # reader recovered by searching `mapping_note` for the string "RISK_ON"
+    # — grepping prose for the words instead of rendering the branch, and
+    # structurally unable to represent a third state: UNCLEAR could not
+    # survive the round trip and came back RISK_OFF, which is the one
+    # outcome an unreadable headline must never produce.
+    #
+    # **NULL BY DEFAULT, AND DELIBERATELY SO.** The first version defaulted
+    # to "UNCLEAR", which made *no verdict was ever stored* and *the
+    # classifier read this and could not tell* the same word — one word
+    # carrying two facts, and the second is a real finding while the first
+    # is an absence. Every row this platform writes goes through
+    # `geo_news.store`, which always sets it; a NULL therefore means the
+    # row predates the column, and the reader says so rather than treating
+    # a missing verdict as a reached one.
+    direction: Mapped[str | None] = mapped_column(
+        String(16), nullable=True, default=None, index=True)
     affected_symbols: Mapped[list] = mapped_column(JSON, default=list)
     # WHY those symbols and that severity — the matched words, recorded so
     # the mapping is auditable rather than trusted.

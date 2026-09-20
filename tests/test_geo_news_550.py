@@ -52,6 +52,7 @@ def _add(db, headline, minutes_ago=10, url=None, source="t550"):
                     **{k: v for k, v in (
                         ("category", gn.classify(headline)["category"]),
                         ("severity", gn.classify(headline)["severity"]),
+                        ("direction", gn.classify(headline)["direction"]),
                         ("affected_symbols", gn.classify(headline)["symbols"]),
                         ("mapping_note", gn.classify(headline)["note"]))}))
     db.commit()

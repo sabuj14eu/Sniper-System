@@ -1,3 +1,102 @@
+## 5.53 — the conflict word that was describing the past, and one version string
+
+**SCHEMA CHANGE — see the migration note at the end of this entry.**
+
+### The headline
+
+Shyam's desk showed, beside BTC:
+
+> HEADLINE · HIGH · CONFLICT
+> *"Gaza's children return to classrooms after years of Israeli attacks"*
+> **bias BEARISH**
+
+The headline is about schools reopening. It matched `attacks` — a word
+sitting in a subordinate clause that names the background — and a keyword
+matcher cannot see a clause. `geo_news.py` had predicted this in its own
+docstring ("it cannot read a sentence, only spot a word") and printed the
+disclosure faithfully underneath. **A correct label on a wrong bias is
+still a wrong bias.**
+
+**The fix is not a second guess at the direction.** This is not a
+de-escalation story either: "after years of attacks" asserts nothing about
+anything easing, so flipping it to RISK_ON would be a second error with
+the same cause. What a retrospective marker establishes is narrower and
+objective — *the matched word may not refer to a current event, and this
+classifier cannot tell.*
+
+- **`RETROSPECTIVE`**, a new table beside the others. Direction becomes
+  **UNCLEAR**, and severity is capped below HIGH: an event we cannot date
+  is not an emergency. UNKNOWN ≠ any direction (Freshness Law).
+- **A present-tense claim outranks it.** Escalation and de-escalation words
+  assert something about *now*, so either settles the tense: "ceasefire
+  holds after years of war" is a ceasefire.
+- **The list is deliberately narrow.** A miss costs a labelled UNKNOWN;
+  over-matching costs the Code 100 headline. A test replays every live
+  headline this module was built for and asserts none of them match.
+- **`bias_for` no longer prints one sentence for two facts.** UNCLEAR
+  returned "BTC has no stated risk convention" — BTC has one; what was
+  missing was the direction to look it up with.
+
+### The verdict was stored as prose
+
+`news_lens._geo_direction` recovered the classifier's verdict by searching
+`mapping_note` for the substring `"RISK_ON"` — **grepping the words instead
+of rendering the branch**, the anti-pattern this repo already named. It
+could not represent a third state, so UNCLEAR round-tripped to RISK_OFF:
+an unreadable headline resolving to a confident side, the one outcome it
+must never produce. `GeoEvent.direction` is now a column. Rows written
+before it fall back to the old reading once, labelled, never guessed at.
+
+Also: **an UNKNOWN-bias headline never displaces a released figure.**
+Severity ranks importance; it does not make an unreadable line worth more
+than an arithmetic one.
+
+### The version string, corrected
+
+v5.52 added `app.__version__` "because the platform had no version marker".
+**It had one** — `app/version.py`, since v4.33, rendered on every page as
+`app_version`. I grepped three files and called it a search. The real
+defect was never a missing marker: **nobody bumped the existing one.**
+Releases 5.48 through 5.52 all shipped with it reading `5.47`, which is why
+Shyam's desk showed **v5.47 while running 5.52** — precisely the failure
+`version.py`'s own docstring warns about, committed by the five releases
+that came after it.
+
+- `app.__version__` is now an **alias** of `app.version.VERSION`. One
+  number, two names, never two numbers — a test asserts they are the same
+  object, and that the FastAPI app and the rendered page agree with it.
+- A test asserts the desk **renders** `v{VERSION}`. The number a human
+  reads aloud is the number under test; that is the entire point.
+- An instruction in a docstring is not a control. The version is tied to
+  the newest heading in this file, which a release cannot skip.
+
+### A fixture that depended on import order
+
+`tests/conftest.py` deleted the test database and then relied on
+`init_db()` running as a **side effect of importing `app.main`**. Any test
+that imported `app.main` first left the fixture deleting the file *after*
+the schema was built, with the pool still holding a connection to the
+unlinked inode. The symptom was `attempt to write a readonly database` from
+the seeder — a message that points at permissions, which were never the
+problem. It now disposes and builds explicitly; both are idempotent.
+
+### Migration
+
+One new column. The startup schema guard will refuse to serve and name it
+exactly, so a missed ALTER is DOWN and not a silent 500:
+
+    ALTER TABLE geo_events ADD COLUMN direction VARCHAR(16) DEFAULT 'UNCLEAR';
+    CREATE INDEX ix_geo_events_direction ON geo_events (direction);
+
+The column is **NULL by default, deliberately**. The first version defaulted
+it to `UNCLEAR`, which made *no verdict was ever stored* and *the classifier
+read this and could not tell* the same word — one word carrying two facts,
+and it broke within the hour: every row written by a helper that predated
+the column arrived as UNCLEAR, so a Code 100 alert was read as unreadable
+and dropped behind a calendar figure. Existing rows stay NULL and are read
+through the labelled fallback until their next classification, never
+re-guessed.
+
 ## 5.52 — a version marker, because a failed build is silent
 
 **Shyam ran the post-deploy version check and got
