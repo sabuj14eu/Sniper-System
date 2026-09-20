@@ -1,3 +1,36 @@
+## 5.52 — a version marker, because a failed build is silent
+
+**Shyam ran the post-deploy version check and got
+`AttributeError: module 'app' has no attribute '__version__'`.** That
+command was mine, carried over from AI Helper where the law was learned;
+this platform had no marker at all, and `main.py` carried a hardcoded
+`"1.1.0"` that had not moved in fifty releases.
+
+The law it serves is worth more than the line of code: **a failed
+`docker compose up --build` leaves the OLD container running.** Every
+symbol the new code added then raises an ImportError or AttributeError
+that reads exactly like a bug in the code. It is not — it is yesterday's
+image, and the two have nothing in common except how they look at a
+terminal. Reading the version INSIDE the container, before anything that
+uses the new code, separates them in one line.
+
+- **`app.__version__`** in `app/__init__.py`, with the reasoning beside it.
+- **`main.py` reads it** instead of holding its own literal. Two places to
+  update means one is stale, and the stale one is whichever a human is
+  reading at the time.
+- **A test ties it to the newest `## <version>` heading in this file** —
+  the one thing a release cannot skip. A marker nobody updates answers
+  confidently and wrongly, which is worse than not answering.
+- **A test asserts `import app` stays cheap** — no settings, no database,
+  no router import. The check runs on a box where something is already
+  broken, so it must not depend on the things that are failing.
+
+The post-deploy command, now that it works:
+
+    docker compose exec -T app python -c "import app; print(app.__version__)"
+
+No schema change.
+
 ## 5.51 — the forecast row: a board at 0% coverage still knows something
 
 **Shyam's live board read `Coverage 0% — 0 released · 0 scheduled · 27 no
