@@ -235,3 +235,75 @@ def test_the_retrospective_list_stays_narrow():
         "Oil refinery hit by drone attack",
     ]:
         assert not _hits(live, RETROSPECTIVE), f"over-matched: {live}"
+
+
+# ── v5.55 — A TOPIC WORD IS NOT AN EVENT ────────────────────────────────
+# "Postponing the future: War and inflation redraw marriage terms in Iran"
+# matched `war`, scored CONFLICT/HIGH and put BULLISH on oil. It is a
+# social feature about marriage customs. No retrospective marker, so the
+# v5.53 branch could not help; the fault is a different shape.
+#
+# The distinction is objective and it is not "what the sentence means" —
+# it is WHICH PATTERN MATCHED. Some of CONFLICT's words report an ACT
+# (strike, missile, invasion); others merely name a SUBJECT (war, troops,
+# nuclear, terror). A headline matching only subject words has reported no
+# event, and a bias is a claim about a move.
+
+
+def test_the_marriage_feature_no_longer_moves_oil():
+    from app.services.geo_news import HIGH, UNCLEAR, bias_for, classify
+
+    c = classify("Postponing the future: War and inflation redraw "
+                 "marriage terms in Iran")
+    assert c["category"] == "CONFLICT"
+    assert c["direction"] == UNCLEAR
+    assert c["severity"] != HIGH
+    assert "NAMES A TOPIC" in c["note"]
+    assert bias_for("OIL", c["direction"])[0] == "UNKNOWN"
+
+
+def test_every_act_form_keeps_its_severity_and_side():
+    """The trade this makes, stated as a test.
+
+    Blinding the feed to a war declaration in order to silence a marriage
+    feature would be a far worse bargain than the one it fixes. Each bare
+    noun in WEAK_ALONE has its act-form listed in CATEGORIES, so a real
+    event matches both and is lifted straight back out of the branch.
+    """
+    from app.services.geo_news import HIGH, RISK_OFF, classify
+
+    for live in [
+        "Israel declares war on Iran",
+        "Iran and Israel are at war",
+        "Russia deploys troops to the border",
+        "Russia sends troops across the border",
+        "Nuclear test detected in the region",
+        "Terror attack hits the capital",
+        "Iran issues Code 100, its highest armed forces alert",
+        "Israel strikes Iranian nuclear facility",
+        "Missile attack on oil tanker in Strait of Hormuz",
+    ]:
+        c = classify(live)
+        assert c["direction"] == RISK_OFF, live
+        assert c["severity"] == HIGH, live
+
+
+def test_a_bare_topic_word_alone_is_not_an_emergency():
+    from app.services.geo_news import UNCLEAR, classify
+
+    for topic in [
+        "The economics of war, explained",
+        "How nuclear power divides Europe",
+        "Troops: a photo essay",
+    ]:
+        assert classify(topic)["direction"] == UNCLEAR, topic
+
+
+def test_weak_alone_patterns_are_all_really_in_a_category():
+    """A pattern in WEAK_ALONE that no category lists would silently do
+    nothing — a rule that reads as coverage and is not, the same dead-entry
+    fault BTC had in v5.50."""
+    from app.services.geo_news import CATEGORIES, WEAK_ALONE
+
+    listed = {p for _, _, _, pats in CATEGORIES for p in pats}
+    assert not (WEAK_ALONE - listed), "WEAK_ALONE names a pattern no category uses"

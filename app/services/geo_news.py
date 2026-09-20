@@ -103,7 +103,7 @@ CATEGORIES: list[tuple[str, str, list[str], list[str]]] = [
     # always been. Widening CONFLICT to cover a gap in a different
     # category would have changed a deliberate rule as a side effect.
     ("CONFLICT", HIGH, ["GOLD", "SILVER", "OIL", "US100", "US30", "NAS100",
-                        "BTC", "ETH"], [
+                        "BTC", "ETH", "DXY"], [
         r"\bwar\b", r"\bstrike[sd]?\b", r"\bair ?strike", r"\bmissile", r"\bdrone attack",
         r"\binvasion\b", r"\binvade", r"\battack(s|ed)?\b", r"\bbomb(ing|ed)?\b",
         r"\bmilitary (action|operation|alert)", r"\bretaliat", r"\bescalat",
@@ -116,6 +116,15 @@ CATEGORIES: list[tuple[str, str, list[str], list[str]]] = [
         r"\barmed forces\b", r"\bcode 100\b", r"\bhighest[^.]{0,20}alert\b",
         r"\bsecurity alert", r"\bstate of emergency\b", r"\bmobiliz",
         r"\bhouthi", r"\bterror", r"\bproxy (force|group|militia)",
+        # ACT-FORMS of the bare nouns in WEAK_ALONE. They match ALONGSIDE
+        # the noun, which is what lifts a real event back out of the
+        # context-only branch below. Added with that branch, never before.
+        r"\bdeclare[sd]? war\b", r"\bat war\b", r"\bwar break[s]? out\b",
+        r"\bgo(es|ing)? to war\b", r"\bwar with\b",
+        r"\btroops? (mass|deploy|cross|enter|advance|withdraw)",
+        r"\bdeploys? troops?\b", r"\bsend(s|ing)? troops?\b",
+        r"\bnuclear (test|strike|weapon|warhead|site|facility|program)",
+        r"\bterror (attack|strike|plot)\b",
         r"\bannihilat", r"\bmajor (strike|escalation)\b",
     ]),
     ("ENERGY", HIGH, ["OIL", "GOLD"], [
@@ -123,11 +132,12 @@ CATEGORIES: list[tuple[str, str, list[str], list[str]]] = [
         r"\brefiner(y|ies)\b", r"\bpipeline\b", r"\bstrait of hormuz\b",
         r"\bopec\b", r"\bcrude\b", r"\benergy infrastructure\b",
     ]),
-    ("SANCTIONS", MEDIUM, ["GOLD", "OIL", "US100", "NAS100", "BTC", "ETH"], [
+    ("SANCTIONS", MEDIUM, ["GOLD", "OIL", "US100", "NAS100", "BTC", "ETH", "DXY"], [
         r"\bsanction", r"\bembargo\b", r"\bexport controls?\b", r"\btariff",
         r"\btrade war\b",
     ]),
-    ("MONETARY", MEDIUM, ["GOLD", "US100", "US30", "NAS100", "EURUSD", "GBPUSD"], [
+    ("MONETARY", MEDIUM, ["GOLD", "US100", "US30", "NAS100", "EURUSD",
+                          "GBPUSD", "DXY"], [
         r"\bemergency (meeting|rate)", r"\bunscheduled\b.*\b(fed|ecb|boj)\b",
         r"\bintervention\b", r"\bcurrency intervention\b",
     ]),
@@ -149,6 +159,32 @@ DE_ESCALATION = [
 # Escalation raises severity one step; these are the words that mean it.
 ESCALATION = [r"\bescalat", r"\bhighest alert\b", r"\bcode 100\b", r"\bimminent\b",
               r"\bmobiliz", r"\bstate of emergency\b", r"\bevacuat"]
+
+# ── CONTEXT WORDS: the conflict word NAMES A TOPIC, not an event ─────────
+# "Postponing the future: War and inflation redraw marriage terms in Iran"
+# matched `war`, scored CONFLICT/HIGH and put BULLISH on oil. It is a
+# social feature about marriage customs. No retrospective marker, so v5.53
+# could not help; the fault is a different shape.
+#
+# THE DISTINCTION IS OBJECTIVE AND IT IS NOT "WHAT THE SENTENCE MEANS".
+# It is WHICH PATTERN MATCHED. Some of CONFLICT's words report an ACT —
+# strike, missile, invasion, bombing. Others merely name a SUBJECT — war,
+# troops, nuclear, terror. A headline that matched only subject words has
+# reported no event, and **a bias is a claim about a move**, so there is
+# nothing for the convention to apply to. Direction UNCLEAR, severity
+# capped: the same verdict as the retrospective case and for the same
+# reason — the classifier cannot tell whether anything happened.
+#
+# SO THE REAL EVENTS KEEP THEIR WORDS. Every subject word below has its
+# act-form listed as a STRONG pattern in CATEGORIES ("declares war", "at
+# war", "troops mass", "nuclear test"), which matches alongside the bare
+# noun and takes the headline out of this branch. Blinding the feed to a
+# genuine war declaration to silence a marriage feature would be a much
+# worse trade than the one it fixes.
+WEAK_ALONE = {
+    r"\bwar\b", r"\btroops?\b", r"\bnuclear\b", r"\bterror",
+    r"\bmilitary (action|operation|alert)", r"\barmed forces\b",
+}
 
 # ── RETROSPECTIVE: the conflict word is describing the PAST ──────────────
 # "Gaza's children return to classrooms after years of Israeli attacks"
@@ -199,6 +235,12 @@ RISK_OFF_BIAS: dict[str, dict[str, str]] = {
     "ETH": {"RISK_OFF": "BEARISH", "RISK_ON": "BULLISH"},
     "EURUSD": {"RISK_OFF": "BEARISH", "RISK_ON": "BULLISH"},
     "GBPUSD": {"RISK_OFF": "BEARISH", "RISK_ON": "BULLISH"},
+    # DXY is the dollar itself, so it is the one instrument on this desk
+    # whose sign under risk-off is not really in dispute — and it was
+    # missing, which Shyam spotted immediately ("DXY main for geopolitical
+    # is it sir"). It is the documented inverse of EURUSD, which has sat in
+    # this table since v5.50 pointing the other way.
+    "DXY": {"RISK_OFF": "BULLISH", "RISK_ON": "BEARISH"},
 }
 
 # USDJPY IS ABSENT ON PURPOSE, and this is the honest half of the table.
@@ -249,12 +291,18 @@ def classify(headline: str) -> dict:
         # ceasefire. Only when the headline makes no present-tense claim
         # does the retrospective marker decide.
         looking_back = [] if (easing or rising) else _hits(headline, RETROSPECTIVE)
+        # Did anything in this category's list report an ACT, or only name
+        # a subject? Escalation words count as an act; so does any pattern
+        # outside WEAK_ALONE.
+        strong = _hits(headline, [p for p in patterns if p not in WEAK_ALONE])
+        topic_only = bool(matched) and not strong and not rising and not easing
         sev = severity
         if rising and sev != HIGH:
             sev = _SEV_ORDER[min(_SEV_ORDER.index(sev) + 1, 2)]
-        if looking_back and sev == HIGH:
+        if (looking_back or topic_only) and sev == HIGH:
             sev = MEDIUM        # it may not be current; it is not an emergency
-        direction = UNCLEAR if looking_back else RISK_ON if easing else RISK_OFF
+        direction = (UNCLEAR if (looking_back or topic_only)
+                     else RISK_ON if easing else RISK_OFF)
         note = (f"matched {', '.join(sorted(set(matched))[:4])} → {category}/{sev}"
                 + (f"; de-escalation words {', '.join(sorted(set(easing))[:2])} → RISK_ON"
                    if easing else "")
@@ -262,7 +310,9 @@ def classify(headline: str) -> dict:
                    if rising else "")
                 + (f"; retrospective wording {', '.join(sorted(set(looking_back))[:2])}"
                    " → the matched word may describe the PAST, so direction is "
-                   "UNCLEAR and severity is capped" if looking_back else ""))
+                   "UNCLEAR and severity is capped" if looking_back else "")
+                + ("; the match NAMES A TOPIC and reports no act, so direction "
+                   "is UNCLEAR and severity is capped" if topic_only else ""))
         return {"category": category, "severity": sev, "direction": direction,
                 "symbols": list(symbols), "note": note[:300], "matched": matched}
     return {"category": "OTHER", "severity": LOW, "direction": UNCLEAR,
@@ -287,20 +337,74 @@ def covers(symbol: str) -> bool:
     return any(symbol in symbols for _, _, symbols, _ in CATEGORIES)
 
 
-def coverage() -> dict:
-    """Every symbol the platform tracks, and whether this feed can see it.
+def coverage(db: Session | None = None) -> dict:
+    """Every symbol the DESK ACTUALLY OFFERS, and whether this feed sees it.
 
-    Rendered on /admin/engineering and asserted in tests, so adding a
-    symbol to DEFAULT_SYMBOLS surfaces the question rather than silently
-    creating another blind asset.
+    **THE LIST HAS TO COME FROM THE DATABASE.** v5.54 asserted coverage
+    against `DEFAULT_SYMBOLS`, eleven names in a constant — while the desk
+    was offering **twenty**, because `desk.tracked_symbols` returns every
+    symbol with stored candles and the platform carries more than its core
+    universe. So the test that was supposed to end blind assets was
+    checking two thirds of the board, and DXY — the dollar index, the most
+    geopolitically reactive instrument here — sat outside it until Shyam
+    picked it off the page.
+
+    That is the same mistake one level up from the one v5.54 fixed: the
+    invariant compared the rules against another list of rules instead of
+    against what the platform does. A hardcoded universe cannot report a
+    symbol nobody remembered to hardcode.
+
+    With no session it falls back to the constant and SAYS SO in `source`,
+    because a report that silently narrows its own scope is how this got
+    missed the first time.
     """
     from app.models.trading import DEFAULT_SYMBOLS
 
-    covered = sorted(x for x in DEFAULT_SYMBOLS if covers(x))
-    blind = [x for x in DEFAULT_SYMBOLS if not covers(x)]
-    return {"rule": RULE, "covered": covered, "not_covered": blind,
+    tracked, source = list(DEFAULT_SYMBOLS), "DEFAULT_SYMBOLS (no session given)"
+    if db is not None:
+        try:
+            from app.services.desk import tracked_symbols
+            live = tracked_symbols(db)
+            if live:
+                tracked, source = live, "desk.tracked_symbols (symbols with candles)"
+        except Exception as exc:                 # noqa: BLE001 — a state, never a crash
+            source = f"DEFAULT_SYMBOLS (live list unreadable: {type(exc).__name__})"
+
+    blind = [x for x in tracked if not covers(x)]
+    return {"rule": RULE, "source": source, "tracked": sorted(tracked),
+            "covered": sorted(x for x in tracked if covers(x)),
+            "not_covered": blind,
             "reasons": {x: NO_CONVENTION_REASON.get(
-                x, "no category lists this symbol") for x in blind}}
+                x, "no category in geo_news.py lists this symbol") for x in blind}}
+
+
+def reclassify(db: Session, now: datetime | None = None) -> dict:
+    """Re-run the classifier over stored rows.
+
+    `affected_symbols`, `severity` and `direction` are frozen at INGEST.
+    So adding ETH and DXY to a category does nothing for the headlines
+    already in the table — the desk would keep showing them blind until
+    new ones arrived, which on a quiet weekend could be a long time, and
+    would look exactly like the rules not having been deployed.
+
+    Rewrites only what the classifier produces; the headline, source, URL
+    and timestamps are never touched. It is idempotent: the classifier is
+    pure, so running it twice changes nothing the second time.
+    """
+    now = aware(now) if now else datetime.now(timezone.utc)
+    changed = seen = 0
+    for row in db.query(GeoEvent).all():
+        seen += 1
+        c = classify(row.headline)
+        before = (row.category, row.severity, row.direction, list(row.affected_symbols or []))
+        after = (c["category"], c["severity"], c["direction"], list(c["symbols"]))
+        if before == after:
+            continue
+        (row.category, row.severity, row.direction,
+         row.affected_symbols, row.mapping_note) = (*after, c["note"])
+        changed += 1
+    db.commit()
+    return {"rule": RULE, "as_of": now, "seen": seen, "changed": changed}
 
 
 def bias_for(symbol: str, direction: str) -> tuple[str, str]:
