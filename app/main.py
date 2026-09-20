@@ -8,6 +8,7 @@ from fastapi import FastAPI, Request
 from fastapi.responses import HTMLResponse, PlainTextResponse
 from fastapi.staticfiles import StaticFiles
 
+from app import __version__
 from app.config import get_settings
 from app.database import SessionLocal, init_db
 from app.deps import LoginRequired, login_redirect_handler
@@ -138,7 +139,7 @@ async def lifespan(app: FastAPI):
 
 app = FastAPI(
     title="Brother Bot Platform",
-    version="1.1.0",
+    version=__version__,
     docs_url="/api/docs" if not get_settings().is_production else None,
     lifespan=lifespan,
 )
