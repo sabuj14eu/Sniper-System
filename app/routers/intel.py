@@ -841,6 +841,29 @@ def evidence_lab(request: Request, db: Session = Depends(get_db),
         **lab(db)})
 
 
+@router.get("/news")
+def news_page(request: Request, symbol: str = "",
+              db: Session = Depends(get_db),
+              user: User = Depends(current_user)):
+    """📰 News — the geopolitical evidence page (v5.58).
+
+    All of this used to render on the Trade Desk, which pushed levels and
+    the production plan below the fold. A trading page that scrolls
+    through news is a news page, so the evidence moved here in full and
+    the desk kept a summary and a link.
+
+    It is also the AUDIT SURFACE: it lists what was suppressed as well as
+    what was kept. Read-only, and nothing on it can reach an executor.
+    """
+    from app.services.news_facts import board
+
+    return templates.TemplateResponse(request, "dash/news.html", {
+        "user": user, "active": "news",
+        "news": board(db, (symbol or "").upper()),
+        "now": utcnow(),
+    })
+
+
 @router.get("/desk")
 def trade_desk(request: Request, symbol: str = "", brief_error: str = "",
                db: Session = Depends(get_db),
@@ -925,8 +948,11 @@ def trade_desk(request: Request, symbol: str = "", brief_error: str = "",
         # construction: no fallback to a global event, because a fallback is
         # how one headline ends up printed beside all twenty markets.
         "headline": headline_for(db, symbol) if symbol else None,
-        # v5.57 — structured news facts, the desk's own contract.
-        "news": news_facts.for_symbol(db, symbol) if symbol else None,
+        # v5.58 — the COMPACT contract. The desk gets counts and states
+        # and no headline text: hand a page a headline and sooner or
+        # later something on that page will read it, and then there are
+        # two classifiers whose answers can differ.
+        "news": news_facts.summary(db, symbol) if symbol else None,
     })
 
 

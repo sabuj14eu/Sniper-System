@@ -1,0 +1,166 @@
+{% extends "dash/_base.html" %}
+{% block title %}News — geopolitical evidence{% endblock %}
+{% block content %}
+{# ══ 📰 NEWS — the geopolitical evidence page (v5.58) ═══════════════════
+   WHY THIS PAGE EXISTS. All of this was being rendered on the Trade Desk,
+   which pushed levels and the production plan below the fold. A trading
+   page that scrolls through news IS a news page. So the evidence lives
+   here, in full, and the desk gets counts and a link.
+
+   THIS IS THE AUDIT SURFACE. It shows what was suppressed as well as what
+   was kept, because a page that silently omits what it hid cannot be
+   audited — and the whole point of the separation is that tomorrow it is
+   easier to check, not easier to skim. ══ #}
+{% set sev_style = {'CRITICAL':'bg-rose-500/25 text-rose-200 border-rose-500/50',
+                    'HIGH':'bg-orange-500/20 text-orange-200 border-orange-500/40',
+                    'MEDIUM':'bg-amber-500/15 text-amber-200 border-amber-500/30',
+                    'LOW':'bg-slate-700/40 text-slate-300 border-slate-600/40'} %}
+{% set fresh_style = {'CURRENT':'text-emerald-300','RECENT':'text-sky-300',
+                      'STALE':'text-amber-400','HISTORICAL':'text-slate-500',
+                      'UNKNOWN':'text-amber-400'} %}
+
+<div class="mb-4">
+  <h1 class="text-xl font-bold text-slate-100">📰 News — geopolitical evidence</h1>
+  <p class="text-xs text-slate-400 mt-1">
+    Classified, deduplicated and freshness-checked geopolitical headlines.
+    <b class="text-amber-300">Evidence and context only.</b> Nothing here places,
+    modifies or routes an order, and no engine reads it — the validated
+    production plan on the Trade Desk remains the only executable decision.
+  </p>
+  <p class="text-[11px] text-slate-500 mt-1">{{ news.authority }}</p>
+</div>
+
+{# ── ASSET FILTER ──────────────────────────────────────────────────── #}
+<div class="flex flex-wrap gap-1 mb-4">
+  <a href="/news" class="px-2 py-1 rounded text-[11px] font-semibold
+     {{ 'bg-sky-500/25 text-sky-200' if not news.symbol else 'bg-slate-800 text-slate-400 hover:text-slate-200' }}">ALL</a>
+  {% for a in news.assets %}
+  <a href="/news?symbol={{ a }}" class="px-2 py-1 rounded text-[11px] font-semibold
+     {{ 'bg-sky-500/25 text-sky-200' if news.symbol == a else 'bg-slate-800 text-slate-400 hover:text-slate-200' }}">{{ a }}</a>
+  {% endfor %}
+</div>
+
+{# ── COUNTS AND FEED STATE ─────────────────────────────────────────── #}
+<div class="rounded-xl border border-slate-700 bg-slate-900/60 p-3 mb-4 text-xs">
+  <div class="flex flex-wrap items-center gap-3">
+    <span class="text-slate-300"><b>{{ news.counts.events }}</b> events
+      {% if news.symbol %}for <b class="text-sky-300">{{ news.symbol }}</b>{% else %}across all assets{% endif %}</span>
+    <span class="text-emerald-300">{{ news.counts.current }} CURRENT</span>
+    <span class="text-sky-300">{{ news.counts.recent }} RECENT</span>
+    <span class="text-amber-400">{{ news.counts.stale }} STALE</span>
+    <span class="text-slate-500">{{ news.counts.withheld }} HISTORICAL / WITHHELD</span>
+    <span class="ml-auto {{ 'text-emerald-300' if news.feed.state == 'LIVE' else 'text-amber-300' }}">
+      feed {{ news.feed.state }}{% if news.feed.age_min is not none %} · {{ news.feed.age_min }}m{% endif %}</span>
+  </div>
+  {% if news.feed.note %}<div class="text-[11px] text-amber-300 mt-1">{{ news.feed.note }}</div>{% endif %}
+</div>
+
+{% if news.coverage == 'NOT_COVERED' %}
+<div class="rounded-xl border border-amber-700 bg-amber-950/30 p-3 mb-4 text-xs text-amber-200">
+  🌍 <b>News coverage: NOT COVERED</b> — no geopolitical headline can reach
+  {{ news.symbol }} at all.
+  <div class="text-slate-400 mt-1">{{ news.coverage_note }}</div>
+  <div class="text-slate-500 mt-1">This is a gap in the rules, not a quiet day.
+    It is NOT the same as "no news today".</div>
+</div>
+{% elif news.coverage == 'NONE' %}
+<div class="rounded-xl border border-slate-700 bg-slate-900/60 p-3 mb-4 text-xs text-slate-300">
+  <b>News coverage: NONE</b> — the feed can see {{ news.symbol or 'these assets' }}
+  and currently has no event mapped to {{ 'it' if news.symbol else 'them' }}.
+  <span class="text-slate-500">This is a reading, not a fabricated conclusion,
+    and it implies nothing about direction.</span>
+</div>
+{% endif %}
+
+{# ── THE EVENTS ────────────────────────────────────────────────────── #}
+{% macro event_card(f, muted=False) %}
+{% set s = f.for_symbol %}
+<div class="rounded-xl border p-3 mb-3 {{ 'border-slate-800 bg-slate-900/30 opacity-70' if muted else 'border-slate-700 bg-slate-900/60' }}">
+  <div class="flex flex-wrap items-center gap-2">
+    <span class="px-1.5 py-0.5 rounded border text-[10px] font-bold {{ sev_style.get(f.impact_class, sev_style['LOW']) }}"
+      title="how big the EVENT is — this is NOT a market direction">{{ f.impact_class }}</span>
+    <span class="text-[11px] font-bold text-fuchsia-200">{{ f.event_type }}</span>
+    {% if f.geography %}<span class="text-[11px] text-slate-400">{{ f.geography | join(' · ') }}</span>{% endif %}
+    {% if f.entities %}<span class="text-[10px] text-slate-500">{{ f.entities | join(', ') }}</span>{% endif %}
+    <span class="px-1 rounded text-[10px] bg-slate-800 text-slate-400">{{ f.status }}</span>
+    <span class="ml-auto text-[10px] font-bold {{ fresh_style.get(f.freshness.state, 'text-slate-500') }}"
+      title="{{ f.freshness.note }}">{{ 'HISTORICAL / WITHHELD' if muted else f.freshness.state }}</span>
+  </div>
+
+  <div class="text-sm text-slate-100 mt-2">{{ f.headline }}</div>
+
+  <div class="text-[11px] text-slate-400 mt-1">
+    <b class="text-slate-300">{{ f.sources | join(', ') }}</b>
+    {% if f.source_count > 1 %}
+    <span class="text-emerald-300">· corroborated by {{ f.source_count }} independent publishers</span>
+    {% endif %}
+    · published {{ f.published_at.strftime('%d %b %H:%M') }} UTC
+    {% if f.freshness.age_min is not none %}({{ f.freshness.age_min }}m ago){% endif %}
+    {% if f.updated_at %}· updated {{ f.updated_at.strftime('%d %b %H:%M') }}{% endif %}
+  </div>
+
+  <div class="text-[11px] mt-2">
+    <span class="text-slate-500">Affected assets:</span>
+    {% for a in f.affected_assets %}
+    <span class="px-1 rounded text-[10px] {{ 'bg-sky-500/20 text-sky-200' if a.relevance == 'DIRECT' else 'bg-slate-800 text-slate-400' }}"
+      title="{{ a.reason }}">{{ a.symbol }} <span class="opacity-70">{{ a.relevance }}</span></span>
+    {% endfor %}
+    {% if not f.affected_assets %}<span class="text-slate-500">none — this event maps to no market</span>{% endif %}
+  </div>
+
+  {# ── THE TWO CONFIDENCES, SIDE BY SIDE AND NEVER MERGED ─────────────
+     "Confidence: HIGH" beside a market reads as "HIGH confidence this
+     market rises". It never meant that. Separating the rows is the
+     entire point of this block. ── #}
+  <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 mt-3 text-[11px]">
+    <div class="rounded border border-slate-800 bg-slate-950/40 p-2">
+      <div class="text-slate-500 text-[10px]">EVENT CONFIDENCE</div>
+      <div class="font-bold text-slate-200">{{ f.event_confidence }}</div>
+      <div class="text-[10px] text-slate-500">that the event is real / corroborated</div>
+    </div>
+    <div class="rounded border border-slate-800 bg-slate-950/40 p-2">
+      <div class="text-slate-500 text-[10px]">MARKET DIRECTION</div>
+      <div class="font-bold text-amber-300">{{ s.direction }}</div>
+      <div class="text-[10px] text-slate-500">
+        {% if s.implication and s.implication != 'UNKNOWN' %}
+        stated convention would imply <i>{{ s.implication }}</i> — a convention, not a measurement
+        {% else %}no convention applies{% endif %}</div>
+    </div>
+    <div class="rounded border border-slate-800 bg-slate-950/40 p-2">
+      <div class="text-slate-500 text-[10px]">DIRECTION CONFIDENCE</div>
+      <div class="font-bold text-amber-300">{{ s.direction_confidence }}</div>
+      <div class="text-[10px] text-slate-500">
+        validated out-of-sample: <b>{{ 'YES' if s.validated else 'NO' }}</b>
+        {% if not s.validated %} · n={{ s.evidence_n }}{% endif %}</div>
+    </div>
+  </div>
+
+  <div class="text-[10px] text-slate-500 mt-2">
+    <b class="text-slate-400">Why:</b> {{ f.evidence }}</div>
+  <div class="text-[10px] text-slate-600 mt-1">{{ s.direction_why }}</div>
+  <div class="text-[10px] text-slate-700 mt-1">
+    event_key {{ f.event_key[:12] }}{% if f.source_count > 1 %} · {{ f.source_count }} rows merged{% endif %}
+    {% if f.url %} · <a href="{{ f.url }}" rel="noopener noreferrer" target="_blank"
+      class="underline hover:text-slate-500">source link</a>{% endif %}</div>
+</div>
+{% endmacro %}
+
+{% for f in news.events %}{{ event_card(f) }}{% endfor %}
+
+{% if news.withheld %}
+<div class="mt-6">
+  <h2 class="text-xs font-bold text-slate-400 mb-2">
+    🕳️ HISTORICAL / WITHHELD — {{ news.withheld | length }} event(s)</h2>
+  <p class="text-[11px] text-slate-500 mb-2">
+    Older than 24h. Shown here and <b>never</b> on the Trade Desk, because a
+    historical brief that renders like current news is the failure this
+    ordering exists to prevent. Listed rather than dropped: a suppression
+    nobody can see is indistinguishable from an empty feed.</p>
+  {% for f in news.withheld %}{{ event_card(f, muted=True) }}{% endfor %}
+</div>
+{% endif %}
+
+<div class="text-[10px] text-slate-600 mt-6 border-t border-slate-800 pt-3">
+  {{ news.severity_is_not_direction }}<br>{{ news.direction_policy }}
+</div>
+{% endblock %}

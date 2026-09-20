@@ -238,24 +238,36 @@ class TestTheDeskShowsIt:
     def test_the_desk_renders_a_geopolitical_headline(self, db, user_client):
         from app.models.trading import Candle
 
-        db.add(Candle(symbol="GOLD", tf="15m", ts=_now() - timedelta(minutes=30),
-                      open=4200, high=4205, low=4195, close=4201, volume=1, source="t550c"))
-        db.commit()
-        _add(db, REAL["iran_alert"])
-        page = user_client.get("/desk?symbol=GOLD")
-        assert page.status_code == 200
-        assert "CODE 100" in page.text
-        # v5.57 — the geopolitical half moved WHOLE out of the headline
-        # card and into the structured NEWS block, because one card could
-        # show a released figure OR a war headline and whichever lost was
-        # invisible. So the marker is no longer the word "HEADLINE" (the
-        # card's kind chip) but the block itself and the event type.
-        assert "📰 NEWS" in page.text and "CONFLICT" in page.text
-        # And the thing this whole redesign exists to prevent: a keyword
-        # match must never render as a market direction.
-        assert "Market direction:" in page.text
-        db.query(Candle).filter(Candle.source == "t550c").delete(synchronize_session=False)
-        db.commit()
+        try:
+            db.add(Candle(symbol="GOLD", tf="15m", ts=_now() - timedelta(minutes=30),
+                          open=4200, high=4205, low=4195, close=4201,
+                          volume=1, source="t550c"))
+            db.commit()
+            _add(db, REAL["iran_alert"])
+
+            # v5.58 — the headline lives on /news now. The desk was
+            # rendering the full feed, which pushed levels and the
+            # production plan below the fold; it keeps a summary and a
+            # link. So the desk is asserted for the SUMMARY...
+            page = user_client.get("/desk?symbol=GOLD")
+            assert page.status_code == 200
+            assert "📰 NEWS CONTEXT" in page.text
+            assert "View News" in page.text
+            assert "CODE 100" not in page.text, \
+                "the desk must not carry headline text — one parser only"
+
+            # ...and the evidence page for the headline itself.
+            news = user_client.get("/news?symbol=GOLD")
+            assert news.status_code == 200
+            assert "CODE 100" in news.text and "CONFLICT" in news.text
+            assert "MARKET DIRECTION" in news.text
+        finally:
+            # UNCONDITIONAL. When this cleanup sat after the asserts, a
+            # failure here leaked a GOLD candle into another file's count
+            # and turned one broken test into two.
+            db.query(Candle).filter(Candle.source == "t550c").delete(
+                synchronize_session=False)
+            db.commit()
 
 
 class TestTheRuleTablesAgreeWithEachOther:
