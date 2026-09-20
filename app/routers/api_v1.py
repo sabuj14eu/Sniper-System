@@ -29,6 +29,7 @@ They add no authority. Nothing here decides, dispatches or routes."""
 from __future__ import annotations
 
 import hmac
+from datetime import datetime
 
 from fastapi import APIRouter, Depends, Header, HTTPException, Request
 from pydantic import BaseModel, Field
@@ -41,6 +42,7 @@ from app.deps import api_key_auth, api_user, api_user_write
 from app.models.trading import Candle, MT5Account, Signal, Trade, VPSStatus
 from app.models.user import User, utcnow
 from app.services import analytics
+from app.services.market_time import aware
 
 router = APIRouter(prefix="/api/v1", tags=["api"])
 
@@ -607,6 +609,52 @@ def outlook_board(symbol: str, db: Session = Depends(get_db),
     if not symbol:
         raise HTTPException(400, "symbol is required")
     return {**_market_meta(symbol), "outlook": board(db, symbol)}
+
+
+@router.get("/news/facts")
+def news_facts_feed(symbol: str, db: Session = Depends(get_db),
+                    who: str = Depends(api_or_brain)):
+    """v5.57 — structured geopolitical news facts for ONE asset.
+
+    THE CONTRACT, stated because a consumer will otherwise infer it:
+
+    * `impact_class` (LOW/MEDIUM/HIGH/CRITICAL) says how big the EVENT
+      is. It is NOT a market direction and must never be rendered as one.
+    * `for_symbol.direction` is the market direction and **is always
+      UNKNOWN today**, because no geopolitical rule here has been
+      validated out of sample (Evidence Law). A client that treats
+      UNKNOWN as neutral, or falls back to `implication`, is defeating
+      the only safeguard in this payload.
+    * `for_symbol.implication` is what the STATED convention would imply.
+      It is asserted, unvalidated, and labelled as such.
+    * `covered: false` means no headline can reach this asset AT ALL —
+      which is a gap in the rules, not a quiet day. It is not the same as
+      an empty `facts` list.
+
+    Read-only, and nothing downstream may act on it: this payload is
+    evidence for a human and for read models. It reaches no planner, no
+    council and no executor (Iron Rule 1).
+    """
+    from app.services.news_facts import for_symbol
+
+    out = for_symbol(db, (symbol or "").upper())
+    return _jsonable(out)
+
+
+def _jsonable(obj):
+    """Datetimes out as AWARE ISO strings, always.
+
+    An ISO timestamp with no offset is read as LOCAL time by the
+    receiver, and a series shifted by the reader's timezone is the clock
+    incident again: not degraded data, a second parallel series.
+    """
+    if isinstance(obj, dict):
+        return {k: _jsonable(v) for k, v in obj.items()}
+    if isinstance(obj, list):
+        return [_jsonable(v) for v in obj]
+    if isinstance(obj, datetime):
+        return aware(obj).isoformat()
+    return obj
 
 
 @router.get("/macro/scorecard")

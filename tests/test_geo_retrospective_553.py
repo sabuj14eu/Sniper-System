@@ -270,8 +270,12 @@ def test_every_act_form_keeps_its_severity_and_side():
     noun in WEAK_ALONE has its act-form listed in CATEGORIES, so a real
     event matches both and is lifted straight back out of the branch.
     """
-    from app.services.geo_news import HIGH, RISK_OFF, classify
+    from app.services.geo_news import CRITICAL, HIGH, RISK_OFF, classify
 
+    # v5.57 added CRITICAL above HIGH for events that change the state of
+    # the system rather than move it. A declared war is one, so these two
+    # moved up a step — the assertion is "at least HIGH", which is what
+    # this test was ever really about.
     for live in [
         "Israel declares war on Iran",
         "Iran and Israel are at war",
@@ -285,7 +289,7 @@ def test_every_act_form_keeps_its_severity_and_side():
     ]:
         c = classify(live)
         assert c["direction"] == RISK_OFF, live
-        assert c["severity"] == HIGH, live
+        assert c["severity"] in (HIGH, CRITICAL), live
 
 
 def test_a_bare_topic_word_alone_is_not_an_emergency():
