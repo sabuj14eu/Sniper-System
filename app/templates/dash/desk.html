@@ -25,31 +25,51 @@
   <span class="text-xs text-slate-600">{{ symbols | length }} tracked markets · {{ now.strftime('%H:%M') }} UTC</span>
 </form>
 
-{# ══ 📰 ASSET HEADLINE (v5.49) — one line, for THIS asset only. Never
-   borrowed from another market: when nothing maps to this symbol it says
-   so, because a fallback headline beside every asset tells a reader
-   nothing while looking like it tells them something. ══ #}
+{# ══ 📰 ASSET HEADLINE (v5.49 · geopolitical arm v5.50) — one line, for
+   THIS asset only, across BOTH feeds. Never borrowed from another market.
+   SEVERITY decides what is shown and `kind` says what KIND of claim it is:
+   FIGURE is arithmetic from a release, HEADLINE is an inference from
+   keywords. Ranking by claim-strength alone would have reproduced the
+   blindness this was built to fix — on the day it was asked for, the
+   calendar had nothing and the world had everything. ══ #}
 {% if headline %}
+{% set shown = headline.shown %}
 {% set bcolor = {'BULLISH':'text-emerald-300 border-emerald-500/40 bg-emerald-500/10',
                  'BEARISH':'text-rose-300 border-rose-500/40 bg-rose-500/10'} %}
 <div class="rounded-xl border p-3 mb-5 text-sm
-     {{ bcolor.get(headline.bias, 'text-amber-200 border-amber-500/30 bg-amber-500/5') }}">
+     {{ bcolor.get(shown.bias, 'text-amber-200 border-amber-500/30 bg-amber-500/5') }}">
   <div class="flex flex-wrap items-center gap-2">
     <b>{{ symbol }}</b>
-    {% if headline.present %}
-      <span class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-slate-800 text-slate-300">{{ headline.impact }}</span>
-      <span class="text-slate-100">{{ headline.title }}</span>
+    <span class="px-1.5 py-0.5 rounded text-[10px] font-bold
+      {{ 'bg-fuchsia-500/20 text-fuchsia-200' if shown.kind == 'HEADLINE' else 'bg-sky-500/20 text-sky-200' }}"
+      title="{{ shown.authority }}">{{ shown.kind }}</span>
+    {% if shown.present %}
+      <span class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-slate-800 text-slate-300">{{ shown.impact }}</span>
+      {% if shown.category %}<span class="text-[10px] text-slate-400">{{ shown.category }}</span>{% endif %}
+      <span class="text-slate-100">{{ shown.title }}</span>
       <span class="text-xs text-slate-400">
-        {% if headline.minutes is not none and headline.minutes > 0 %}in {{ headline.minutes }}m
-        {% elif headline.minutes is not none %}{{ -headline.minutes }}m ago{% endif %}</span>
-      <span class="ml-auto font-bold">bias {{ headline.bias }}</span>
+        {% if shown.minutes is not none and shown.minutes > 0 %}in {{ shown.minutes }}m
+        {% elif shown.minutes is not none %}{{ -shown.minutes }}m ago{% endif %}
+        {% if shown.source %} · {{ shown.source }}{% endif %}</span>
+      <span class="ml-auto font-bold">bias {{ shown.bias }}</span>
     {% else %}
       <span class="text-slate-300">no headline for this asset</span>
       <span class="ml-auto font-bold">bias UNKNOWN</span>
     {% endif %}
   </div>
-  <div class="text-xs mt-1 opacity-80">{{ headline.why }}</div>
-  <div class="text-[10px] text-slate-500 mt-1">{{ headline.scope }}</div>
+  <div class="text-xs mt-1 opacity-80">{{ shown.why }}</div>
+  <div class="text-[10px] text-slate-500 mt-1">{{ shown.authority }}</div>
+  {% if headline.geo and headline.calendar.present and shown.kind == 'HEADLINE' %}
+  <div class="text-[11px] text-slate-400 mt-2 pt-2 border-t border-slate-700/60">
+    also on the calendar: <b>{{ headline.calendar.title }}</b> —
+    bias {{ headline.calendar.bias }} <span class="text-slate-500">(a released figure; the stronger claim)</span>
+  </div>
+  {% endif %}
+  {% if headline.feed and headline.feed.state != 'LIVE' %}
+  <div class="text-[11px] text-amber-300 mt-2 pt-2 border-t border-slate-700/60">
+    🌍 geopolitical feed {{ headline.feed.state }} — {{ headline.feed.note }}
+  </div>
+  {% endif %}
 </div>
 {% endif %}
 

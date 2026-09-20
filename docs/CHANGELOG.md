@@ -1,3 +1,65 @@
+## 5.50 — the news the calendar cannot carry
+
+**Shyam pasted an Iranian "Code 100" alert, State Department warnings and a
+cancelled Camp David trip, and asked why the desk knew nothing.** It could
+not. The only feed behind the desk was `ff_calendar_thisweek.json`, which
+carries scheduled economic releases. **A war is not a data release**, so on
+the most dangerous day of the year the headline line was structurally blind —
+and looked calm while being blind, which is worse than showing nothing.
+
+- **`GeoEvent` + `app/services/geo_news.py`** — a second, clearly separate
+  feed. Publishers, keywords, categories, severities and market conventions
+  are all **tables at the top of the file**; adding one is an edit there and a
+  test, never a change to the classifier.
+- **`POST /webhooks/brain/geonews`** (brain secret) and
+  **`scripts/push_geonews.py`**, run from cron like the calendar push. It
+  follows no link and fetches no article body — headline, source, URL, time.
+  A run where every feed failed **exits non-zero**, because a silent fetcher
+  makes a dead feed look exactly like a quiet world.
+- **On the desk**, beside the asset, with `kind` on every line: **FIGURE**
+  (arithmetic, a released number vs its own previous) or **HEADLINE**
+  (inference, a keyword match). Both are carried; severity decides which is
+  shown.
+
+**Three things the tests decided, not the design:**
+
+1. The first classifier read *"Iran issues Code 100, its highest armed forces
+   alert"* — the headline that prompted the whole feature — as **OTHER**,
+   because the patterns said "military alert" and the world said "armed forces
+   alert". Every pattern added since comes from a headline Shyam actually
+   pasted.
+2. **A tie goes to the HEADLINE.** The first rule was `geo > calendar`, and a
+   HIGH scheduled release hid a HIGH war headline — the exact blindness this
+   arm ends. Not a preference for the weaker claim: the calendar item already
+   appears in three other places on the desk, and the geopolitical one has no
+   other home. The figure is carried directly beneath it.
+3. `"Flooding near a refinery"` is **not** a low-severity disaster — "refinery"
+   is ENERGY and "evacuation" escalates. The rules were right and the test was
+   wrong.
+
+**Its authority is lower than a number's, and it says so on every render.** A
+keyword match cannot read a sentence, only spot a word, and *"Iran and Israel
+agree ceasefire"* shares its vocabulary with *"Israel strikes Iran"* — hence a
+de-escalation list that flips the direction without changing the category. The
+market conventions (conflict lifts gold and oil, risk assets fall) are
+**stated and labelled as stated**, not measured on this system's data.
+
+An unclassifiable headline attaches to **no** market rather than to all of
+them, and a feed that has never run reads **UNKNOWN — "silence here is not a
+quiet world"**, never calm.
+
+**It gates nothing.** No engine reads it, it reaches no executor, v7 and v18
+do not consult it.
+
+Tests: `tests/test_geo_news_550.py` (28). **SCHEMA: one new table,
+`geo_events` — `create_all` on restart, no ALTER.** New route and a new
+script → build without cache.
+
+**To turn it on**, add to cron on the box:
+`*/15 * * * * cd /srv/brotherbot && .venv/bin/python scripts/push_geonews.py >> /var/log/geonews.log 2>&1`
+Until it runs the desk says the feed has never posted, which is the honest
+state and not a fault.
+
 ## 5.48 — the macro board moved to /macro, says WHY a cell is empty, and makes one dated call
 
 **Shyam: "bring this macro page under /macro news, make this full table with

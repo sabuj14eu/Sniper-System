@@ -149,3 +149,78 @@ If the rule changes, **bump `PREDICTION_RULE`** (`macro-prediction-v2`, …).
 `accuracy()` filters by rule, so old calls stay in the table with their own
 version and are not silently pooled with a rule that made them differently.
 A track record that mixes two rules measures neither.
+
+
+---
+
+# Appendix — the geopolitical feed (`geo-news-v1`, v5.50)
+
+`app/services/geo_news.py`. A **second feed**, deliberately separate from the
+economic calendar, because a war is not a data release and the calendar can
+never carry one.
+
+## Why it exists
+
+On 2026-09-20 the desk showed a calm headline line on a day of Iranian
+military alerts and US security warnings. Not a bug — the only feed behind it
+was `ff_calendar_thisweek.json`. **A page that can only be calm is worse than
+a page that says it cannot see.**
+
+## What it is allowed to claim
+
+| | |
+|---|---|
+| A released figure vs its own previous | **arithmetic** — `kind: FIGURE` |
+| A headline matched on keywords | **inference** — `kind: HEADLINE` |
+
+The inference is weaker and every render says so. A keyword match cannot read
+a sentence, only spot a word — which is why a **de-escalation vocabulary**
+flips the direction without changing the category: *"agree ceasefire"* and
+*"strikes"* are the same category and opposite trades.
+
+## The rules, all data
+
+- **Publishers**: `DEFAULT_FEEDS`, override with `BB_GEO_FEEDS` as
+  `name|url,name|url`. Fixed list — no arbitrary HTTP.
+- **Categories**: CONFLICT · ENERGY · SANCTIONS · MONETARY · DISASTER, each
+  with its severity and the markets it touches.
+- **Escalation** words raise severity one step; **de-escalation** words set
+  `RISK_ON`.
+- **`RISK_OFF_BIAS`** is the market convention: conflict lifts gold, silver
+  and oil; indices, BTC and EURUSD fall. **Stated, labelled as stated, and not
+  validated on this system's data.** An asset absent from the table gets
+  UNKNOWN — never a bias borrowed from a neighbour.
+
+## Refusals
+
+- Unclassifiable → **OTHER, no symbols.** Attaches to nothing rather than to
+  everything.
+- No stated convention for an asset → **UNKNOWN**.
+- Headline older than `FRESH_H` (12h) → not the current situation.
+- Feed silent past `FEED_MAX_AGE_H` (6h) → **STALE**, and a feed that never
+  ran → **UNKNOWN: "silence here is not a quiet world."**
+- Every feed failing → the fetcher **exits non-zero**.
+
+## Precedence, and the tie
+
+Severity decides what is shown. **A tie goes to the HEADLINE** — found by a
+test, not reasoned in advance: with `>` a HIGH release hid a HIGH war
+headline. The reason is not that the weaker claim deserves priority, but that
+the calendar item already appears in three other places on the desk while the
+geopolitical one has no other home. The figure is rendered directly beneath.
+
+## Turning it on
+
+```
+*/15 * * * * cd /srv/brotherbot && .venv/bin/python scripts/push_geonews.py >> /var/log/geonews.log 2>&1
+```
+
+Needs `PLATFORM_WEBHOOK_URL` and `BB_BRAIN_WEBHOOK_SECRET` in the environment.
+
+## What has NOT been verified
+
+**No feed URL in `DEFAULT_FEEDS` has been fetched from your box.** The
+publisher list is a starting point; RSS endpoints move and some now refuse
+non-browser clients. The fetcher names each feed and its error on every run —
+read the first cron log before trusting the list, and set `BB_GEO_FEEDS` to
+whatever actually answers.

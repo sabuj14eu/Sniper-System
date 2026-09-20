@@ -1392,3 +1392,54 @@ class MacroPrediction(Base):
     ref_price: Mapped[float | None] = mapped_column(Float, nullable=True)
     settle_price: Mapped[float | None] = mapped_column(Float, nullable=True)
     scored_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class GeoEvent(Base):
+    """🌍 GEOPOLITICAL HEADLINE — the news the economic calendar cannot carry.
+
+    WHY THIS EXISTS. On 2026-09-20 Shyam pasted a wall of breaking news —
+    an Iranian alert, a cancelled Camp David trip, State Department
+    warnings — and asked why none of it reached the desk. It could not:
+    the only feed behind the desk was `ff_calendar_thisweek.json`, which
+    carries scheduled economic releases and nothing else. A war is not a
+    data release. So a calm headline line on the most dangerous day of the
+    year was, structurally, the best that page could do.
+
+    WHAT IT IS AND IS NOT. A stored copy of a headline from a fixed,
+    operator-configured list of publishers, with a deterministic
+    keyword classification and a STATED convention for which markets it
+    touches and which way. It is display and evidence. No engine reads
+    it, it gates nothing, it reaches no executor, and it may not become a
+    filter until the Evidence Law is satisfied out of sample.
+
+    ITS AUTHORITY IS LOWER THAN A NUMBER'S, AND SAYS SO. A released
+    economic figure compared against its own previous is ARITHMETIC. A
+    headline matched on keywords is an INFERENCE — it cannot read a
+    sentence, only spot a word, and "Israel and Iran agree ceasefire"
+    contains the same word as "Israel strikes Iran". So where both exist
+    for one asset the calendar's figure wins, and this row is rendered
+    saying which kind of claim it is. Objective findings may veto;
+    inferences may not.
+
+    DEDUPED BY URL. Three publishers covering one event are three rows;
+    the same publisher re-posting is one. Counting a story twice would
+    make one event look like a pattern.
+    """
+
+    __tablename__ = "geo_events"
+    __table_args__ = (UniqueConstraint("url", name="uq_geo_url"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    headline: Mapped[str] = mapped_column(String(300))
+    source: Mapped[str] = mapped_column(String(64), index=True)
+    url: Mapped[str] = mapped_column(String(500))
+    published_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
+    fetched_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
+
+    # Deterministic classification, from the rules in services/geo_news.py.
+    category: Mapped[str] = mapped_column(String(24), default="OTHER", index=True)
+    severity: Mapped[str] = mapped_column(String(16), default="LOW", index=True)
+    affected_symbols: Mapped[list] = mapped_column(JSON, default=list)
+    # WHY those symbols and that severity — the matched words, recorded so
+    # the mapping is auditable rather than trusted.
+    mapping_note: Mapped[str] = mapped_column(String(300), default="")

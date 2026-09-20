@@ -921,6 +921,32 @@ async def brain_news(request: Request, db: Session = Depends(get_db),
     return {"ok": True, "stored": stored}
 
 
+@router.post("/brain/geonews")
+async def brain_geonews(request: Request, db: Session = Depends(get_db),
+                        x_brain_secret: str | None = Header(None)):
+    """🌍 v5.50 — geopolitical headlines, the news the calendar cannot carry.
+
+    Body: {"items": [{"headline": "...", "source": "Reuters World",
+                      "url": "https://...", "published_at": "ISO8601"}]}
+
+    Posted by `scripts/push_geonews.py` from a fixed publisher list. Stored,
+    classified deterministically, deduped by URL. It gates nothing and
+    reaches no executor — display and evidence only.
+    """
+    _check_secret(x_brain_secret)
+    from app.services.geo_news import store
+
+    body = await request.json()
+    items = body.get("items") or body.get("events") or []
+    if not isinstance(items, list):
+        raise HTTPException(400, "items must be a list")
+    counts = store(db, items[:200])
+    db.add(WebhookLog(source="brain", endpoint="/webhooks/brain/geonews",
+                      payload={"batch": len(items), **counts}))
+    db.commit()
+    return {"ok": True, **counts}
+
+
 @router.post("/brain/incident")
 async def brain_incident(request: Request, db: Session = Depends(get_db),
                          x_brain_secret: str | None = Header(None)):

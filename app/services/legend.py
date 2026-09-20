@@ -231,6 +231,35 @@ def _feed_specimens() -> list[dict]:
             for v, d, m, x in rows]
 
 
+def _headline_kind_specimens() -> list[dict]:
+    """v5.50 — WHICH KIND OF CLAIM the headline beside the asset is.
+
+    The distinction the geopolitical arm turns on. Severity decides what is
+    SHOWN, because importance is not the same as certainty — but the reader
+    must always be able to see which of the two they are looking at.
+    """
+    return [
+        {"value": "FIGURE",
+         "specimen": {"kind": "FIGURE", "title": "Core CPI m/m", "impact": "HIGH",
+                      "bias": "BEARISH", "authority": "a released figure compared "
+                      "against its own previous — arithmetic, the stronger claim"},
+         "meaning": "a released economic figure compared against its own previous "
+                    "by a fixed per-indicator rule. ARITHMETIC: the number either "
+                    "moved that way or it did not"},
+        {"value": "HEADLINE",
+         "specimen": {"kind": "HEADLINE", "title": "Iran issues Code 100, its "
+                      "highest armed forces alert", "impact": "HIGH",
+                      "category": "CONFLICT", "bias": "BULLISH",
+                      "authority": "a keyword match over a headline — an "
+                      "INFERENCE, weaker than a released figure"},
+         "meaning": "a geopolitical headline matched on keywords. An INFERENCE: it "
+                    "cannot read a sentence, only spot a word, and 'agree ceasefire' "
+                    "shares its words with 'strikes'. Shown above a lesser FIGURE "
+                    "when it is more severe, never because it is more certain — and "
+                    "the released number is then listed beneath it, not hidden"},
+    ]
+
+
 def _headline_bias_specimens() -> list[dict]:
     """v5.49 — the asset headline's bias vocabulary.
 
@@ -719,6 +748,10 @@ def registry() -> list[dict]:
         ("feed", "Feed diagnosis", "is this symbol behind ALONE, or is the whole feed behind with it?",
          "feed_diag.feed_diagnosis", "feed-diag-v1", "feed", _feed_specimens,
          "decided from the cohort of every other tracked feed; never concludes retired or not-expected from silence."),
+        ("headline_kind", "Asset headline claim kind", "is this line a released figure or a matched headline?",
+         "news_lens.headline_for", "asset-headline-v1", "headline_kind", _headline_kind_specimens,
+         "severity decides what is SHOWN because importance is not certainty; `kind` says which kind of "
+         "claim it is. A FIGURE is arithmetic; a HEADLINE is an inference over keywords."),
         ("headline_bias", "Asset headline bias", "what does this asset's own headline imply for it?",
          "news_lens.asset_headline", "asset-headline-v1", "headline_bias", _headline_bias_specimens,
          "per-symbol by construction — no fallback to a global event, because a fallback prints the "

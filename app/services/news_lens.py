@@ -243,3 +243,82 @@ def asset_headline(db: Session, symbol: str, now: datetime | None = None) -> dic
     except Exception as exc:                    # noqa: BLE001 — state, not crash
         out["fault"] = f"{type(exc).__name__}: {str(exc)[:120]}"
         return out
+
+
+def _calendar_headline(db: Session, symbol: str, now: datetime) -> dict:
+    """The calendar arm, kept as its own function so the geo arm can be
+    compared against it rather than bolted into it."""
+    return asset_headline(db, symbol, now)
+
+
+def headline_for(db: Session, symbol: str, now: datetime | None = None) -> dict:
+    """The one line beside the asset, across BOTH feeds.
+
+    WHICH ONE WINS, AND WHY IT IS NOT "THE CALENDAR ALWAYS". A released
+    figure is arithmetic and a headline is an inference, so the calendar
+    has the stronger CLAIM — but a HIGH geopolitical event is the more
+    important FACT, and the day this feature was asked for was a day when
+    the calendar had nothing and the world had everything. Ranking by
+    claim-strength would have reproduced exactly the blindness it was
+    built to fix.
+
+    So severity decides what is SHOWN, and `kind` says what kind of claim
+    the reader is looking at: FIGURE (arithmetic, from a release) or
+    HEADLINE (inference, from keywords). Both are listed when both exist,
+    so a loud headline never hides a released number.
+    """
+    from app.services import geo_news
+
+    now = aware(now) if now else _utcnow()
+    cal = _calendar_headline(db, symbol, now)
+    cal["kind"] = "FIGURE"
+    cal["authority"] = ("a released figure compared against its own previous — "
+                        "arithmetic, the stronger claim")
+
+    out = {"rule": HEADLINE_RULE, "symbol": symbol, "as_of": now,
+           "calendar": cal, "geo": None, "feed": None, "shown": cal}
+    try:
+        row = geo_news.for_symbol(db, symbol, now)
+        out["feed"] = geo_news.feed_state(db, now)
+        if row is not None:
+            bias, why = geo_news.bias_for(symbol, _geo_direction(row))
+            minutes = round((now - aware(row.published_at)).total_seconds() / 60)
+            out["geo"] = {
+                "kind": "HEADLINE", "present": True, "title": row.headline,
+                "impact": row.severity, "category": row.category,
+                "source": row.source, "url": row.url, "when": aware(row.published_at),
+                "minutes": -minutes, "released": True, "bias": bias,
+                "why": f"{row.mapping_note} · {why}",
+                "authority": ("a keyword match over a headline — an INFERENCE, "
+                              "weaker than a released figure; it cannot read a "
+                              "sentence, only spot a word"),
+                "scope": FEED_SCOPE,
+            }
+            # Severity decides what is shown; a HIGH headline outranks a
+            # MEDIUM print, because importance is not the same as certainty.
+            #
+            # A TIE GOES TO THE HEADLINE, and this was found by a test rather
+            # than reasoned in advance: with `>` a HIGH scheduled release hid
+            # a HIGH war headline, which is precisely the blindness this arm
+            # was built to end. The tie-break is not a preference for the
+            # weaker claim — it is that the calendar item already appears in
+            # three other places on this desk (the news dimensions, the event
+            # list, the macro board) while the geopolitical headline has no
+            # other home. On equal severity, show the one that is nowhere
+            # else, and carry the figure directly beneath it.
+            if _rank(row.severity) >= _rank(cal.get("impact")):
+                out["shown"] = out["geo"]
+    except Exception as exc:                    # noqa: BLE001 — state, not crash
+        out["feed"] = {"state": "UNKNOWN", "age_min": None,
+                       "note": f"geo feed unreadable: {type(exc).__name__}"}
+    return out
+
+
+def _geo_direction(row) -> str:
+    """RISK_OFF / RISK_ON, recovered from the stored note (the classifier
+    wrote it there) so the row stays the single source of its own verdict."""
+    return "RISK_ON" if "RISK_ON" in (row.mapping_note or "") else "RISK_OFF"
+
+
+def _rank(level) -> int:
+    return {"HIGH": 3, "MEDIUM": 2, "LOW": 1}.get(str(level or "").upper(), 0)
