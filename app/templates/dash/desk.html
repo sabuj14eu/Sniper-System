@@ -341,7 +341,14 @@
          invented. Nothing has ever written that field, so every outlook
          ever shown wore a badge saying the system had evaluated the
          thesis and failed to validate it. It had not looked. ── #}
-      {% if o.get('evidence_recorded') %}
+      {# NO BADGE AT ALL WHEN THERE IS NO OUTLOOK (v5.65). The card said
+         "EVIDENCE NOT RECORDED" above "NO MONTHLY OUTLOOK RECORDED" —
+         a statement about the evaluation of a thesis that does not
+         exist. It is the same fault v5.64 fixed one layer up: evidence
+         is a property of a thesis, so with no thesis there is nothing
+         to report, not an absence to report. #}
+      {% if not o.get('present') %}
+      {% elif o.get('evidence_recorded') %}
       <span class="text-[10px] bg-amber-900/60 text-amber-300 rounded px-2 py-0.5"
         title="an evaluation was recorded and this is its verdict">{{ o.get('evidence') }}</span>
       {% else %}
@@ -376,9 +383,11 @@
     <div class="text-[11px] text-slate-500">
       {% if horizon == 'monthly' %}<b class="text-slate-400">NO MONTHLY OUTLOOK RECORDED</b> —
       no person and no bot has written one. This says nothing about the
-      market; it says nobody has published a view.
-      {% else %}{{ o.get('note', 'no outlook') }}{% endif %} —
-      the bot box posts one to <span class="font-mono">/webhooks/brain/outlook</span>.</div>
+      market; it says nobody has published a view. The bot box posts one
+      to <span class="font-mono">/webhooks/brain/outlook</span>.
+      {% else %}{{ o.get('note', 'no outlook') }} —
+      the bot box posts one to <span class="font-mono">/webhooks/brain/outlook</span>.
+      {% endif %}</div>
     {# v4.68 — ABSENT is correct, but it should also be ACTIONABLE. An
        outlook is a VIEW ABOUT THIS MARKET: GOLD's thesis is not SILVER's,
        so one post per symbol per horizon is the design, not a gap. The
@@ -463,6 +472,13 @@
        No adjective is computed anywhere; the counts ARE the display. #}
     {% if ctx_counts.get('fault') %}
     <div class="text-[10px] text-rose-400/80 mt-2 border-t border-slate-800 pt-1">context counter FAULT — {{ ctx_counts.get('fault') }}</div>
+    {% elif horizon == 'monthly' %}
+    {# The SYSTEM lane at the top of this very card already carries these
+       counts, with "agreement is not validation" beside them. Printing
+       them again three inches lower is not more honesty, it is the same
+       numbers three times on one screen — and repetition is how a reader
+       stops reading a line that matters. Kept on the weekly card, which
+       has no SYSTEM lane above it. #}
     {% else %}
     <div class="text-[10px] text-slate-500 mt-2 border-t border-slate-800 pt-1 font-mono">
       context (counted, not felt): {{ ctx_counts.get('tf_known', 0) }}/{{ ctx_counts.get('tf_total', 4) }} timeframes known{% if ctx_counts.get('tf_agree', 0) > 0 %},
