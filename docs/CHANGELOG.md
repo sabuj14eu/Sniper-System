@@ -1,3 +1,66 @@
+## 5.48 — the macro board moved to /macro, says WHY a cell is empty, and makes one dated call
+
+**Shyam: "bring this macro page under /macro news, make this full table with
+live data because it show most unknown, add one prediction and keep record how
+prediction works."**
+
+- **Moved.** The scorecard now renders on **`/macro`** (Macro & News), under
+  the news it is about. `/desk/macro` **308-redirects** rather than 404ing —
+  the URL is in the nav history, a browser and at least one handoff.
+
+- **"Mostly UNKNOWN" was two causes, and only one was ours.**
+
+  **Ours, fixed:** the board filtered `event_time <= now`, so it could only
+  ever show the PAST — and an indicator with no past release simply vanished
+  into a footnote. With a `ff_calendar_thisweek.json` feed, early in the week
+  almost nothing had released and most of the table was *absent*, which reads
+  as broken. Every indicator now always gets a row carrying its own **STATE**,
+  and the window looks ±(45 days back, 9 days ahead) so this week's scheduled
+  releases show as `SCHEDULED` with their date.
+
+  **Not ours, and not inventable:** a monthly indicator releases once a month
+  and a one-week feed cannot contain 45 days of them. The store fills as the
+  weeks accumulate, provided the hourly post keeps running. No display change
+  conjures a release that was never posted.
+
+  So the fix is that the reader is now told **which kind of absence** it is —
+  `RELEASED` · `SCHEDULED` · `NO_FIGURE` · `NOT_IN_WINDOW` — because "not
+  released yet", "released with no figure" and "never posted to us" have three
+  different fixes and one word for all three is what made the board
+  unreadable. A **coverage** line says what share is carrying a real figure.
+  **No cell is ever filled by inference; UNKNOWN stays UNKNOWN.**
+
+- **One dated, falsifiable call** (`macro-prediction-v1`): the USD direction
+  over 7 days, from the board, by a rule fixed in code and printed on the
+  page. Each CATEGORY votes once — not each row, or five housing prints would
+  outvote one payrolls print. Under three voting categories it answers
+  **UNKNOWN, not NEUTRAL**: neutral is a reading, UNKNOWN is the absence of
+  one. Confidence is **evidence completeness, never certainty** — it moves
+  only with coverage, and a unanimous board reports the same confidence as a
+  split one.
+
+  It is **recorded before its horizon closes** (`macro_predictions`) and
+  scored after, against **DXY's own stored daily candles**. No candle →
+  `UNSCORABLE`, never a guess. A move inside ±0.15% → `FLAT`, because scoring
+  noise as a hit is how an accuracy figure becomes a lie. A non-directional
+  call is never scored. Misses are listed beside hits, and the hit rate is
+  shown with its n and the label **"n<20 is luck, not a result."**
+
+  **It decides nothing.** No engine reads it, it gates nothing, it reaches no
+  executor. `docs/MACRO_PREDICTION.md` records the rule in full, why 0.33 was
+  chosen over 0.34 (a clean 2-1 majority fell just under and the rule could
+  only ever speak on a unanimous board), the three refusals built into
+  scoring, and the four conditions that would have to hold before this could
+  ever gate anything.
+
+Tests: `tests/test_macro_prediction_548.py` (27). **SCHEMA: one new table,
+`macro_predictions` — `create_all` creates it on restart, no ALTER and no
+manual step.** Routes changed → build without cache.
+
+Known, pre-existing, untouched: `test_screen_honesty_516.py::
+test_no_ema200_and_withheld_trend_are_different_states` fails on this branch
+and fails identically with these changes stashed.
+
 ## 5.47 — the soak is COMPLETE: the review reading, and the macro scorecard
 
 - **`docs/SOAK_REVIEW_2026-09-17.md`** — the platform session's reading

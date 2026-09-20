@@ -22,6 +22,31 @@ NOT FOR THE LIVE PATH. Macro narrative is exactly the intelligence the
 V7 plan keeps OUT of the decision maker until the evidence tables show
 it predicts something out of sample (Model Lab law). The AI Helper may
 read it; the desk may show it; v7 and v18 do not consult it.
+
+v5.48 — WHY THE TABLE READ "MOSTLY UNKNOWN", AND WHAT ACTUALLY FIXED IT.
+Shyam reported the board as mostly UNKNOWN. Two causes, and only one of
+them was ours:
+
+1. OURS, AND FIXED HERE. The window was `event_time <= now`, so the
+   board could only ever show the PAST, and an indicator with no past
+   release in the window vanished into a footnote instead of getting a
+   row. The feed is `ff_calendar_thisweek.json` — THIS WEEK — so early
+   in the week almost nothing had released yet and most of the table was
+   simply absent. Every indicator now always gets a row carrying its own
+   STATE, and scheduled releases (this week, ahead of now) are shown as
+   SCHEDULED with their date. That is the table being full of what the
+   calendar actually holds, rather than full-looking.
+
+2. NOT OURS, AND NOT INVENTABLE. A monthly indicator releases once a
+   month; a one-week feed cannot contain 45 days of them. The store
+   fills as the weeks pass, provided the hourly post keeps running. No
+   display change can conjure a release that was never posted, and the
+   row says NOT_IN_WINDOW rather than implying the number is missing.
+
+A cell is never filled by inference. UNKNOWN stays UNKNOWN; what changed
+is that the reader is now told WHICH kind of absence it is, because
+"not released yet", "released with no figure" and "never posted to us"
+have three different fixes.
 """
 from __future__ import annotations
 
@@ -34,8 +59,27 @@ from app.models.trading import EconomicEvent
 from app.services.market_time import aware
 from app.services.news_state import calendar_facts
 
-RULE = "macro-scorecard-v1"
+RULE = "macro-scorecard-v2"
+
+# Why a cell is empty. The whole point of v5.48: "UNKNOWN" was one word
+# for four different situations, and they do not share a fix.
+RELEASED = "RELEASED"          # actual present — the comparison is real
+SCHEDULED = "SCHEDULED"        # in the calendar, ahead of now, not out yet
+NO_FIGURE = "NO_FIGURE"        # release time passed, feed carried no actual
+NOT_IN_WINDOW = "NOT_IN_WINDOW"  # no row at all for this indicator
+STATE_NOTE = {
+    RELEASED: "released; the figure is the feed's own",
+    SCHEDULED: "scheduled — not released yet. Not a missing number, a future one",
+    NO_FIGURE: "release time has passed and the feed carried no actual; "
+               "the hourly re-post is how it arrives",
+    NOT_IN_WINDOW: "no release of this indicator is stored for the window — "
+                   "monthly data and a one-week feed, not a fault",
+}
 LOOKBACK_DAYS = 45
+# The calendar the brain posts is ff_calendar_thisweek.json, so what lies
+# AHEAD is as real as what lies behind — and on a Monday it is most of what
+# there is. Showing only the past is what made the board look empty.
+LOOKAHEAD_DAYS = 9
 BULLISH, BEARISH, NEUTRAL, UNKNOWN = "USD Bullish", "USD Bearish", "USD Neutral", "UNKNOWN"
 AUTHORITY = ("display + read-only feed — a fixed direction rule over stored calendar rows; "
              "no engine reads this, it gates nothing, it predicts nothing")
@@ -114,44 +158,101 @@ def _match(title: str, patterns) -> tuple[str, bool] | None:
     return None
 
 
-def board(db: Session, now: datetime | None = None, lookback_days: int = LOOKBACK_DAYS) -> dict:
+def _row_state(e: EconomicEvent | None, now: datetime) -> str:
+    if e is None:
+        return NOT_IN_WINDOW
+    if e.actual not in (None, ""):
+        return RELEASED
+    return SCHEDULED if aware(e.event_time) > now else NO_FIGURE
+
+
+def board(db: Session, now: datetime | None = None,
+          lookback_days: int = LOOKBACK_DAYS,
+          lookahead_days: int = LOOKAHEAD_DAYS) -> dict:
     now = aware(now) if now else datetime.now(timezone.utc)
     since = now - timedelta(days=lookback_days)
+    until = now + timedelta(days=lookahead_days)
     rows = (db.query(EconomicEvent)
             .filter(EconomicEvent.currency == "USD",
-                    EconomicEvent.event_time >= since, EconomicEvent.event_time <= now)
+                    EconomicEvent.event_time >= since, EconomicEvent.event_time <= until)
             .order_by(EconomicEvent.event_time.desc()).all())
     cats = []
     for cat_name, patterns in CATEGORIES:
-        seen: dict[str, dict] = {}
-        for e in rows:                                   # newest first: first hit per label wins
+        # Newest RELEASED wins for the comparison; if an indicator has no
+        # released row we still want to show its next scheduled one rather
+        # than drop it, which is what used to empty the table.
+        released: dict[str, EconomicEvent] = {}
+        pending: dict[str, EconomicEvent] = {}
+        for e in rows:                                   # newest first
             hit = _match(e.title, patterns)
-            if hit is None or hit[0] in seen:
+            if hit is None:
                 continue
-            label, higher = hit
-            seen[label] = {
-                "label": label, "title": e.title, "period": aware(e.event_time),
-                "impact": e.impact, "actual": e.actual, "previous": e.previous,
-                "expected": e.expected, "higher_is_usd_bullish": higher,
-                "vs_previous": direction(e.actual, e.previous, higher),
-                "vs_expected": direction(e.actual, e.expected, higher),
-                "released": e.actual not in (None, ""),
-                "source": "calendar feed (brain hourly post), stored verbatim",
+            label = hit[0]
+            if e.actual not in (None, ""):
+                released.setdefault(label, e)
+            else:
+                # newest-first means the LAST pending seen is the soonest
+                pending[label] = e
+        ordered = []
+        for _pat, label, higher in patterns:
+            e = released.get(label) or pending.get(label)
+            state = _row_state(e, now)
+            row = {
+                "label": label, "state": state, "state_note": STATE_NOTE[state],
+                "higher_is_usd_bullish": higher,
+                "title": e.title if e else None,
+                "period": aware(e.event_time) if e else None,
+                "impact": e.impact if e else None,
+                "actual": e.actual if e else None,
+                "previous": e.previous if e else None,
+                "expected": e.expected if e else None,
+                "released": state == RELEASED,
+                "vs_previous": (direction(e.actual, e.previous, higher)
+                                if state == RELEASED else UNKNOWN),
+                "vs_expected": (direction(e.actual, e.expected, higher)
+                                if state == RELEASED else UNKNOWN),
+                "next_at": aware(pending[label].event_time) if label in pending else None,
+                "source": ("calendar feed (brain hourly post), stored verbatim"
+                           if e else "no stored row for this indicator"),
             }
-        ordered = [seen[l] for _, l, _ in patterns if l in seen]
+            ordered.append(row)
         known = [r["vs_previous"] for r in ordered if r["vs_previous"] in (BULLISH, BEARISH)]
         bull, bear = known.count(BULLISH), known.count(BEARISH)
         verdict = (UNKNOWN if not known else BULLISH if bull > bear else BEARISH if bear > bull else NEUTRAL)
+        counts = {s: sum(1 for r in ordered if r["state"] == s)
+                  for s in (RELEASED, SCHEDULED, NO_FIGURE, NOT_IN_WINDOW)}
         cats.append({"name": cat_name, "rows": ordered, "verdict": verdict,
                      "n": len(known), "bullish": bull, "bearish": bear,
-                     "missing": [l for _, l, _ in patterns if l not in seen]})
+                     "states": counts,
+                     "missing": [r["label"] for r in ordered if r["state"] == NOT_IN_WINDOW]})
     return {"rule": RULE, "as_of": now, "lookback_days": lookback_days,
+            "lookahead_days": lookahead_days,
             "calendar": calendar_facts(db, now), "categories": cats,
             "usd_rows": len(rows), "authority": AUTHORITY,
+            "coverage": _coverage(cats),
             "direction_rule": ("Bullish = the latest reading moved in the USD-positive direction "
                                "versus the previous one for THAT indicator (higher payrolls, CPI, "
                                "ISM …; lower unemployment, claims); Neutral = unchanged; UNKNOWN = "
                                "not released or not parseable. Counted, never weighted.")}
+
+
+def _coverage(cats: list[dict]) -> dict:
+    """How much of the board is actually carrying a figure.
+
+    The honest headline for a reader who sees a lot of UNKNOWN: this says
+    what share of the indicators have a released number, and names the
+    reason for the rest. A board that is 20% covered is not a broken page,
+    it is a thin calendar — and those need different responses.
+    """
+    rows = [r for c in cats for r in c["rows"]]
+    total = len(rows) or 1
+    by_state = {s: sum(1 for r in rows if r["state"] == s)
+                for s in (RELEASED, SCHEDULED, NO_FIGURE, NOT_IN_WINDOW)}
+    return {"indicators": len(rows), "by_state": by_state,
+            "released_pct": round(by_state[RELEASED] / total * 100),
+            "note": ("a monthly indicator releases once a month and the feed posts one "
+                     "week at a time, so a low percentage early in a cycle is expected; "
+                     "it fills as the weeks accumulate")}
 
 
 def as_json(b: dict) -> dict:
@@ -164,3 +265,194 @@ def as_json(b: dict) -> dict:
             return [conv(x) for x in v]
         return v
     return conv(b)
+
+
+# ─────────────────────────────────────────────────────────────────────────
+# 🔮 THE PREDICTION (v5.48)
+#
+# ONE call, from the board above, by a rule fixed here and disclosed on the
+# page. It is display and evidence. No engine reads it; it gates nothing; it
+# reaches no executor; and it may not become a filter until the Evidence Law
+# is satisfied out of sample.
+#
+# THE RULE, in full:
+#   1. Each CATEGORY votes once — not each indicator. Five released housing
+#      numbers should not outvote one payrolls print, and counting rows
+#      instead of categories would let whichever category the feed happens
+#      to carry most of decide the answer.
+#   2. A category votes only if it has a released comparison (n >= 1).
+#   3. score = (bullish categories − bearish categories) ÷ voting categories.
+#   4. |score| >= MIN_EDGE → USD_UP / USD_DOWN. Below it → NEUTRAL.
+#   5. Fewer than MIN_CATEGORIES voting → **UNKNOWN**. Not neutral: neutral
+#      is a reading, UNKNOWN is the absence of one, and a board with two
+#      categories in it cannot tell those apart.
+#
+# CONFIDENCE IS EVIDENCE COMPLETENESS, NOT CERTAINTY. It is the share of
+# categories that carried a figure. A number that rose because the rule felt
+# surer would be the thing this whole file exists not to do.
+#
+# WHY DXY, AND WHY IT MAY REFUSE TO SCORE. The call is about the dollar, so
+# it is scored against the dollar's own stored candles. If DXY is not in the
+# candle store the outcome is UNKNOWN with the reason recorded — never
+# scored against an inferred price, and never quietly dropped. A refusal to
+# score is part of the record.
+# ─────────────────────────────────────────────────────────────────────────
+
+PREDICTION_RULE = "macro-prediction-v1"
+HORIZON_DAYS = 7
+MIN_CATEGORIES = 3          # below this the board cannot support a direction
+# Roughly a two-to-one lean among the categories that voted. Checked against
+# the cases rather than chosen by feel: 2-1 of three scores 0.333 and fires;
+# 3-2 of five scores 0.200 and does not; 4-1 of five scores 0.600 and does.
+# At 0.34 — the first value tried — a clean 2-1 majority fell just under and
+# the rule could only ever speak on a clean sweep, which is a rule that says
+# NEUTRAL forever and looks careful while being useless.
+MIN_EDGE = 0.33
+DXY = "DXY"
+# How much DXY must move for the call to count as right. Smaller than this is
+# noise, and scoring noise as a hit is how an accuracy figure becomes a lie.
+FLAT_PCT = 0.15
+
+USD_UP, USD_DOWN, PRED_NEUTRAL, PRED_UNKNOWN = "USD_UP", "USD_DOWN", "NEUTRAL", "UNKNOWN"
+HIT, MISS, FLAT, UNSCORABLE, PENDING = "HIT", "MISS", "FLAT", "UNSCORABLE", "PENDING"
+EVIDENCE_FLOOR = 20         # n<20 is luck; ~100 to judge. Stated on the page.
+
+
+def predict(board_now: dict) -> dict:
+    """The call, derived from a board. Pure: reads nothing, writes nothing."""
+    voting = [c for c in board_now["categories"] if c["n"] >= 1]
+    total = len(board_now["categories"]) or 1
+    bull = sum(1 for c in voting if c["verdict"] == BULLISH)
+    bear = sum(1 for c in voting if c["verdict"] == BEARISH)
+    confidence = round(len(voting) / total, 3)
+
+    if len(voting) < MIN_CATEGORIES:
+        return {
+            "rule": PREDICTION_RULE, "direction": PRED_UNKNOWN,
+            "confidence": confidence, "horizon_days": HORIZON_DAYS,
+            "voting": len(voting), "bullish": bull, "bearish": bear, "score": None,
+            "basis": (f"only {len(voting)} of {total} categories carry a released "
+                      f"comparison; {MIN_CATEGORIES} are needed. UNKNOWN is the "
+                      "answer, not NEUTRAL — an absent reading is not a flat one"),
+        }
+    score = round((bull - bear) / len(voting), 3)
+    direction_ = (USD_UP if score >= MIN_EDGE else
+                  USD_DOWN if score <= -MIN_EDGE else PRED_NEUTRAL)
+    return {
+        "rule": PREDICTION_RULE, "direction": direction_,
+        "confidence": confidence, "horizon_days": HORIZON_DAYS,
+        "voting": len(voting), "bullish": bull, "bearish": bear, "score": score,
+        "basis": (f"{bull} bullish vs {bear} bearish of {len(voting)} voting categories "
+                  f"→ score {score:+.2f} against an edge of ±{MIN_EDGE}; confidence is "
+                  f"evidence completeness ({len(voting)}/{total} categories), not certainty"),
+    }
+
+
+def _dxy_close(db: Session, at: datetime) -> tuple[float | None, str]:
+    """DXY's last CLOSED daily bar at or before `at`. Never interpolated."""
+    from app.models.trading import Candle
+
+    row = (db.query(Candle)
+           .filter(Candle.symbol == DXY, Candle.tf == "1d", Candle.ts <= at)
+           .order_by(Candle.ts.desc()).first())
+    if row is None:
+        return None, f"no stored {DXY} 1d candle at or before {at:%d %b %Y}"
+    return row.close, f"{DXY} 1d close of {aware(row.ts):%d %b %Y}"
+
+
+def record(db: Session, now: datetime | None = None) -> dict | None:
+    """Write today's call, once per horizon. Returns the row's dict or None.
+
+    Once per horizon on purpose: a rule that re-predicts on every page load
+    would fill the table with the same call and make its accuracy a count of
+    page views.
+    """
+    from app.models.trading import MacroPrediction
+
+    now = aware(now) if now else datetime.now(timezone.utc)
+    recent = (db.query(MacroPrediction)
+              .filter(MacroPrediction.rule == PREDICTION_RULE,
+                      MacroPrediction.made_at > now - timedelta(days=HORIZON_DAYS))
+              .first())
+    if recent is not None:
+        return None
+    b = board(db, now)
+    call = predict(b)
+    ref, ref_note = _dxy_close(db, now)
+    row = MacroPrediction(
+        rule=PREDICTION_RULE, made_at=now,
+        resolves_at=now + timedelta(days=HORIZON_DAYS),
+        direction=call["direction"], confidence=call["confidence"],
+        basis=call["basis"][:255],
+        inputs={"score": call["score"], "voting": call["voting"],
+                "bullish": call["bullish"], "bearish": call["bearish"],
+                "coverage": b["coverage"], "ref_note": ref_note,
+                "categories": {c["name"]: {"verdict": c["verdict"], "n": c["n"]}
+                               for c in b["categories"]}},
+        outcome=PENDING, ref_price=ref)
+    db.add(row)
+    db.commit()
+    return {"id": row.id, "direction": row.direction, "made_at": row.made_at}
+
+
+def score_due(db: Session, now: datetime | None = None) -> int:
+    """Score every call whose horizon has closed. Returns how many."""
+    from app.models.trading import MacroPrediction
+
+    now = aware(now) if now else datetime.now(timezone.utc)
+    due = (db.query(MacroPrediction)
+           .filter(MacroPrediction.outcome == PENDING,
+                   MacroPrediction.resolves_at <= now).all())
+    for row in due:
+        settle, note = _dxy_close(db, aware(row.resolves_at))
+        ref = row.ref_price
+        if settle is None or ref in (None, 0):
+            # Refusing to score IS the record. Never against a guessed price.
+            row.outcome, row.outcome_note = UNSCORABLE, note[:255]
+        elif row.direction in (PRED_UNKNOWN, PRED_NEUTRAL):
+            row.outcome = UNSCORABLE
+            row.outcome_note = (f"the call was {row.direction}; a non-directional call "
+                                "has nothing to be right or wrong about")[:255]
+        else:
+            move = (settle - ref) / ref * 100
+            if abs(move) < FLAT_PCT:
+                row.outcome = FLAT
+                row.outcome_note = (f"{DXY} moved {move:+.2f}%, inside the ±{FLAT_PCT}% "
+                                    "noise band — neither hit nor miss")[:255]
+            else:
+                went_up = move > 0
+                called_up = row.direction == USD_UP
+                row.outcome = HIT if went_up == called_up else MISS
+                row.outcome_note = f"{DXY} moved {move:+.2f}% over the horizon · {note}"[:255]
+        row.settle_price = settle
+        row.scored_at = now
+    db.commit()
+    return len(due)
+
+
+def accuracy(db: Session, limit: int = 200) -> dict:
+    """The scoreboard, with its n and what its n is worth."""
+    from app.models.trading import MacroPrediction
+
+    rows = (db.query(MacroPrediction)
+            .filter(MacroPrediction.rule == PREDICTION_RULE)
+            .order_by(MacroPrediction.made_at.desc()).limit(limit).all())
+    scored = [r for r in rows if r.outcome in (HIT, MISS)]
+    hits = sum(1 for r in scored if r.outcome == HIT)
+    n = len(scored)
+    return {
+        "rule": PREDICTION_RULE, "n": n, "hits": hits, "misses": n - hits,
+        "hit_rate": round(hits / n * 100) if n else None,
+        "pending": sum(1 for r in rows if r.outcome == PENDING),
+        "unscorable": sum(1 for r in rows if r.outcome == UNSCORABLE),
+        "flat": sum(1 for r in rows if r.outcome == FLAT),
+        "evidence_floor": EVIDENCE_FLOOR,
+        # The label is not decoration. A hit rate over n=3 is a coin.
+        "verdict": ("NOT ENOUGH EVIDENCE — n<%d is luck, not a result" % EVIDENCE_FLOOR
+                    if n < EVIDENCE_FLOOR else
+                    "enough to look at; ~100 before it settles anything"),
+        "rows": [{"made_at": r.made_at, "direction": r.direction,
+                  "confidence": r.confidence, "outcome": r.outcome,
+                  "outcome_note": r.outcome_note, "resolves_at": r.resolves_at}
+                 for r in rows[:20]],
+    }

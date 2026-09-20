@@ -1366,10 +1366,13 @@ def desk_news_state(request: Request, db: Session = Depends(get_db),
 
 
 @router.get("/desk/macro")
-def desk_macro(request: Request, db: Session = Depends(get_db),
-               user: User = Depends(current_user)):
-    """📊 MACRO SCORECARD (v5.47). Display only; nothing reads it."""
-    from app.services.macro_scorecard import board
+def desk_macro(user: User = Depends(current_user)):
+    """📊 MACRO SCORECARD — moved to /macro (Macro & News) in v5.48.
 
-    return templates.TemplateResponse(request, "dash/macro_scorecard.html", {
-        "user": user, "active": "desk", "now": utcnow(), "b": board(db)})
+    A redirect rather than a deletion: this URL is in the nav history, in
+    the owner's browser and in at least one handoff document, and a 404 is
+    a worse answer than the page they wanted.
+    """
+    from fastapi.responses import RedirectResponse
+
+    return RedirectResponse("/macro", status_code=308)

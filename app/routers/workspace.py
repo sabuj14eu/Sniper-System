@@ -376,9 +376,25 @@ def macro(request: Request, db: Session = Depends(get_db), user: User = Depends(
         minutes = int((ts - now).total_seconds() // 60)
         event_rows.append({"e": e, "minutes": minutes if minutes > 0 else None})
     risk, next_ev = news_risk(db)
+    # v5.48 — the macro scorecard moved here, onto Macro & News, where a
+    # reader already comes for exactly this question. /desk/macro redirects.
+    # Reads are display-only; `record` writes at most one call per horizon
+    # and `score_due` only fills outcomes whose window has already closed.
+    from app.services import macro_scorecard as ms
+
+    b = ms.board(db)
+    try:
+        ms.score_due(db)
+        ms.record(db)
+    except Exception:
+        # A page must render even if the recorder cannot write. The board
+        # above is the display; the prediction is evidence-keeping, and a
+        # failure to keep evidence must never blank the page that shows it.
+        db.rollback()
     return _page(request, "macro", user, "macro", macro_rows=macro_rows, asset_rows=asset_rows,
                  alignment=alignment, stale_count=stale_count,
-                 events=event_rows, risk=risk, next_ev=next_ev)
+                 events=event_rows, risk=risk, next_ev=next_ev,
+                 b=b, call=ms.predict(b), accuracy=ms.accuracy(db))
 
 
 # --- AI Council ------------------------------------------------------------

@@ -1336,3 +1336,59 @@ def _forbid_depth_probe_edits(mapper, connection, target):
             f"{sorted(changed)} on row {target.id}. A probe gates a "
             "deletion — editing one after the fact would let a wipe be "
             "justified by a measurement that never happened.")
+
+
+class MacroPrediction(Base):
+    """🔮 MACRO PREDICTION — a dated, falsifiable call, recorded BEFORE its
+    horizon closes and scored afterwards from stored candles (v5.48).
+
+    WHY A TABLE AND NOT A LINE ON A PAGE. A prediction that is only ever
+    displayed is an opinion: it is re-read after the fact, remembered when
+    it was right, and forgotten when it was not. This system already has a
+    word for that — a number without its sample is not a conclusion. So the
+    call is written down at the moment it is made, with the inputs it was
+    made from, and scored later by a rule fixed in advance. Being wrong has
+    to be as visible as being right, or the accuracy figure means nothing.
+
+    IT DECIDES NOTHING. No engine reads it, no gate consults it, it reaches
+    no executor, and it may not become a filter until the Evidence Law is
+    satisfied out of sample (n>=20 is the floor at which the question stops
+    being noise; ~100 to judge). It is display and evidence, exactly like
+    EventReaction, and it is written by the same discipline.
+
+    UNKNOWN IS A FIRST-CLASS OUTCOME, at both ends. A call made on too few
+    categories is UNKNOWN rather than a coin-flip dressed as a forecast,
+    and a call that cannot be scored because DXY has no stored candle is
+    UNKNOWN rather than scored against an inferred price. Neither counts
+    toward accuracy. Refusing to score is not a gap in the record; it IS
+    the record.
+
+    IMMUTABLE INPUTS. `direction`, `confidence`, `inputs` and `made_at` are
+    written once. Only the outcome fields fill in later — history is never
+    rewritten when the answer arrives, which is the same contract
+    DecisionRecord holds.
+    """
+
+    __tablename__ = "macro_predictions"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    rule: Mapped[str] = mapped_column(String(32), default="", index=True)
+    made_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
+    resolves_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
+
+    # The call. USD_UP | USD_DOWN | NEUTRAL | UNKNOWN.
+    direction: Mapped[str] = mapped_column(String(16), default="UNKNOWN", index=True)
+    # Evidence COMPLETENESS, never certainty: the share of categories that
+    # carried a released figure. A confident-sounding number from two
+    # categories is the failure this field exists to prevent.
+    confidence: Mapped[float] = mapped_column(Float, default=0.0)
+    basis: Mapped[str] = mapped_column(String(255), default="")
+    # The board as it stood, so the call can be re-derived and audited.
+    inputs: Mapped[dict] = mapped_column(JSON, default=dict)
+
+    # Scored later, from stored candles only.
+    outcome: Mapped[str] = mapped_column(String(16), default="PENDING", index=True)
+    outcome_note: Mapped[str] = mapped_column(String(255), default="")
+    ref_price: Mapped[float | None] = mapped_column(Float, nullable=True)
+    settle_price: Mapped[float | None] = mapped_column(Float, nullable=True)
+    scored_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
