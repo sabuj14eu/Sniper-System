@@ -19,3 +19,4 @@ tools/brother_developer/ledger/
 # file left behind by an interrupted run is not source).
 test_brotherbot.db
 test_brotherbot.db-journal
+config/feed_state.yaml

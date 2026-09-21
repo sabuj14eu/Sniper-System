@@ -21,6 +21,7 @@ table, and only one of them is news.
 """
 from __future__ import annotations
 
+import os
 from datetime import datetime, timedelta, timezone
 from functools import lru_cache
 from pathlib import Path
@@ -28,7 +29,15 @@ from pathlib import Path
 import yaml
 
 RULE = "feed-registry-v1"
-CONFIG = Path(__file__).resolve().parents[2] / "config" / "crypto_feeds.yaml"
+_ROOT = Path(__file__).resolve().parents[2]
+CONFIG = _ROOT / "config" / "crypto_feeds.yaml"
+# ── CONFIGURATION IS WHAT WE INTEND; STATE IS WHAT A MACHINE FOUND ────
+# Verification outcomes are per-box runtime state and live here,
+# gitignored. The first version wrote them back into the TRACKED
+# candidate list, so the next `git merge` on the box would have
+# conflicted with its own verifier's output. They are different kinds of
+# fact and only one of them is anybody else's business.
+STATE = Path(os.environ.get("BB_FEED_STATE", _ROOT / "config" / "feed_state.yaml"))
 
 UNVERIFIED, OK = "UNVERIFIED", "OK"
 HTTP_ERROR, PARSE_ERROR = "HTTP_ERROR", "PARSE_ERROR"
@@ -54,9 +63,38 @@ def _raw() -> dict:
                 "feeds": [], "verify": {}}
 
 
+@lru_cache(maxsize=1)
+def _state() -> dict:
+    """{source: {verification_status, last_verified, failure_reason}}."""
+    try:
+        return (yaml.safe_load(STATE.read_text()) or {}).get("feeds") or {}
+    except FileNotFoundError:
+        return {}
+    except Exception:                            # noqa: BLE001 — state, not crash
+        return {}
+
+
+def state_fault() -> str:
+    if not STATE.exists():
+        return (f"no verification state at {STATE} — no feed has been "
+                f"verified on this machine yet. Run "
+                f"scripts/verify_feeds.py --write")
+    return ""
+
+
+def write_state(results: dict, now: datetime) -> None:
+    """Record what THIS machine found. Called only by the verifier."""
+    STATE.parent.mkdir(parents=True, exist_ok=True)
+    STATE.write_text(yaml.safe_dump(
+        {"written_at": now.isoformat(), "feeds": results},
+        sort_keys=False, width=100, allow_unicode=True))
+    reload()
+
+
 def reload() -> None:
-    """Drop the cache — used by the verifier after it writes."""
+    """Drop the caches — used by the verifier after it writes."""
     _raw.cache_clear()
+    _state.cache_clear()
 
 
 def thresholds() -> dict:
@@ -67,7 +105,22 @@ def thresholds() -> dict:
 
 
 def all_feeds() -> list[dict]:
-    return [dict(f) for f in (_raw().get("feeds") or [])]
+    """Candidates, each merged with whatever this machine found."""
+    st = _state()
+    out = []
+    for f in (_raw().get("feeds") or []):
+        row = dict(f)
+        found = st.get(row.get("source")) or {}
+        row["verification_status"] = found.get("verification_status", UNVERIFIED)
+        row["last_verified"] = found.get("last_verified")
+        row["failure_reason"] = found.get("failure_reason", "")
+        # A feed is never enabled by configuration. It is usable only
+        # because a run on THIS machine said so.
+        row["enabled"] = row["verification_status"] == OK and not row.get("disabled")
+        row["max_age_hours"] = int(row.get("max_age_hours")
+                                   or thresholds()["max_age_hours"])
+        out.append(row)
+    return out
 
 
 def _verification_age_days(feed: dict, now: datetime) -> float | None:
@@ -137,7 +190,7 @@ def health(now: datetime | None = None) -> dict:
                  "quiet market, and never NEUTRAL evidence."
                  if not usable else
                  f"{len(usable)} verified feed(s) may deliver crypto news"),
-        "fault": _raw().get("fault", ""),
+        "fault": _raw().get("fault", "") or state_fault(),
     }
 
 
