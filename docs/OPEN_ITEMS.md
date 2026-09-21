@@ -1,3 +1,28 @@
+## CRYPTO NEWS INTELLIGENCE — designed, not built (2026-09-21)
+
+Spec from Shyam; design written to **docs/CRYPTO_NEWS_INTELLIGENCE.md**.
+Implementation is Fable's, after the architecture review. Recorded here
+because an item deferred in conversation is an item forgotten.
+
+**Two findings that are gaps in what already exists, worth doing whatever
+the review decides about the rest:**
+
+- **LINK is invisible to this system.** Verified 2026-09-21: not in
+  `DEFAULT_SYMBOLS`, `geo_news.covers("LINK")` is False, and it carries no
+  `NO_CONVENTION_REASON` — so no headline can reach it and nothing says
+  so. This is the ETH bug (v5.54) and the DXY bug (v5.55) for a third
+  time. Cheapest item on the list.
+- **No source-tier model in this repo.** The spec requires tiers and
+  requires social posts to be UNVERIFIED / SENTIMENT ONLY. AI Helper
+  solved this shape in `config/trusted_sources.yaml` (tiers as data, a
+  test asserting the loader names no domain); the pattern should be
+  copied, not the file.
+
+**The decision that must be made first:** the spec's
+`POSITIVE/NEGATIVE/MIXED/NEUTRAL` is a direction wearing different
+clothes unless it is a THIRD field beside the existing `implication` and
+`direction`. See §1 of the design.
+
 # OPEN ITEMS — written down so they don't stay "later" forever
 
 ## ⚡ START HERE (new session, 2026-09-05 20:30 UTC)
