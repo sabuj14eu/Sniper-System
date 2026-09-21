@@ -1,0 +1,194 @@
+# ₿ CRYPTO FEED REGISTRY — candidates, and what was actually verified.
+#
+# ── EVERY FEED HERE STARTS DISABLED ───────────────────────────────────
+# `enabled: false` and `verification_status: UNVERIFIED` until
+# `scripts/verify_feeds.py` has run ON THE DEPLOYMENT BOX and written a
+# result back. A URL that works from a laptop and 404s from the server is
+# not a usable feed, and the session that wrote this file could not reach
+# a single one of these hosts — including the BBC feed that works in
+# production. That is the point: **only the box can verify the box.**
+#
+# Reuters is the standing example. It is TIER 3 in
+# `config/crypto_sources.yaml` and has no working route here: its RSS
+# returned 404 from the box on 2026-09-20. A tier rates a publisher when
+# an item arrives from it; a feed is where items come from. Reuters keeps
+# its tier and stays disabled until someone verifies a live route.
+#
+# ── WHAT THE FIELDS MEAN ──────────────────────────────────────────────
+# asset_scope / theme_scope   what the PUBLISHER covers, not what any
+#                             article is about. Asset relevance is the
+#                             classifier's job — a feed saying "crypto"
+#                             must never make an article LINK DIRECT.
+# verification_status         UNVERIFIED · OK · HTTP_ERROR · PARSE_ERROR
+#                             · EMPTY · STALE · NO_TIMESTAMPS
+# last_verified               UTC ISO, written by the verifier
+# failure_reason              the verifier's sentence, kept so nobody
+#                             re-adds a URL that has already been tried
+
+verify:
+  # A feed with no item newer than this is STALE, not merely quiet.
+  max_age_hours: 48
+  # Fewer than this many parseable items is EMPTY.
+  min_items: 3
+  timeout_seconds: 20
+
+feeds:
+
+  # ── TIER 1 · PRIMARY AND OFFICIAL ───────────────────────────────────
+  - source: "SEC Press Releases"
+    url: "https://www.sec.gov/news/pressreleases.rss"
+    tier: 1
+    asset_scope: [ALL_CRYPTO]
+    theme_scope: [REGULATION]
+    enabled: false
+    verification_status: UNVERIFIED
+    last_verified: null
+    failure_reason: ""
+
+  - source: "SEC Litigation"
+    url: "https://www.sec.gov/rss/litigation/litreleases.xml"
+    tier: 1
+    asset_scope: [ALL_CRYPTO]
+    theme_scope: [REGULATION]
+    enabled: false
+    verification_status: UNVERIFIED
+    last_verified: null
+    failure_reason: ""
+
+  - source: "CFTC Press Releases"
+    url: "https://www.cftc.gov/RSS/RSSGP/rssgp.xml"
+    tier: 1
+    asset_scope: [ALL_CRYPTO]
+    theme_scope: [REGULATION]
+    enabled: false
+    verification_status: UNVERIFIED
+    last_verified: null
+    failure_reason: ""
+
+  - source: "Federal Reserve Press"
+    url: "https://www.federalreserve.gov/feeds/press_all.xml"
+    tier: 1
+    asset_scope: [ALL_CRYPTO]
+    theme_scope: [MACRO]
+    enabled: false
+    verification_status: UNVERIFIED
+    last_verified: null
+    failure_reason: ""
+
+  # ── TIER 2 · PROTOCOL-OFFICIAL ──────────────────────────────────────
+  - source: "Ethereum Foundation Blog"
+    url: "https://blog.ethereum.org/en/feed.xml"
+    tier: 2
+    asset_scope: [ETH]
+    theme_scope: [ONCHAIN]
+    enabled: false
+    verification_status: UNVERIFIED
+    last_verified: null
+    failure_reason: ""
+
+  - source: "Chainlink Blog"
+    url: "https://blog.chain.link/rss/"
+    tier: 2
+    asset_scope: [LINK]
+    theme_scope: [TOKENIZATION_RWA, ONCHAIN]
+    enabled: false
+    verification_status: UNVERIFIED
+    last_verified: null
+    failure_reason: ""
+
+  - source: "Bitcoin Core"
+    url: "https://bitcoincore.org/en/rss.xml"
+    tier: 2
+    asset_scope: [BTC]
+    theme_scope: [ONCHAIN]
+    enabled: false
+    verification_status: UNVERIFIED
+    last_verified: null
+    failure_reason: ""
+
+  # ── TIER 3 · ESTABLISHED PRESS AND CRYPTO-NATIVE ────────────────────
+  - source: "CoinDesk"
+    url: "https://www.coindesk.com/arc/outboundfeeds/rss/"
+    tier: 3
+    asset_scope: [ALL_CRYPTO]
+    theme_scope: [REGULATION, ETF_INSTITUTIONAL, ONCHAIN, SECURITY_RISK]
+    enabled: false
+    verification_status: UNVERIFIED
+    last_verified: null
+    failure_reason: ""
+
+  - source: "The Block"
+    url: "https://www.theblock.co/rss.xml"
+    tier: 3
+    asset_scope: [ALL_CRYPTO]
+    theme_scope: [REGULATION, ETF_INSTITUTIONAL, SECURITY_RISK]
+    enabled: false
+    verification_status: UNVERIFIED
+    last_verified: null
+    failure_reason: ""
+
+  - source: "Cointelegraph"
+    url: "https://cointelegraph.com/rss"
+    tier: 3
+    asset_scope: [ALL_CRYPTO]
+    theme_scope: [REGULATION, ETF_INSTITUTIONAL, ONCHAIN]
+    enabled: false
+    verification_status: UNVERIFIED
+    last_verified: null
+    failure_reason: ""
+
+  - source: "Decrypt"
+    url: "https://decrypt.co/feed"
+    tier: 3
+    asset_scope: [ALL_CRYPTO]
+    theme_scope: [REGULATION, ONCHAIN]
+    enabled: false
+    verification_status: UNVERIFIED
+    last_verified: null
+    failure_reason: ""
+
+  # REUTERS: tier 3, no verified route. Its RSS 404'd from the box on
+  # 2026-09-20 and was removed. Left here DISABLED and named so nobody
+  # re-adds the same URL and re-learns it. Replace `url` only with a
+  # route verified from the box.
+  - source: "Reuters"
+    url: ""
+    tier: 3
+    asset_scope: [ALL_CRYPTO]
+    theme_scope: [REGULATION, MACRO]
+    enabled: false
+    verification_status: HTTP_ERROR
+    last_verified: "2026-09-20T00:00:00+00:00"
+    failure_reason: >
+      the previous RSS endpoint returned 404 from the deployment box and
+      was deliberately removed. Reuters keeps its TIER 3 rating; what is
+      missing is an ingestion route, and a tier does not provide one.
+
+  # ── TIER 5 · FORECAST AND SENTIMENT ─────────────────────────────────
+  # Represented as FORECAST, never as event evidence. A prediction market
+  # reports what people are BETTING will happen, which cannot corroborate
+  # that anything did.
+  - source: "Polymarket"
+    url: ""
+    tier: 5
+    kind: FORECAST
+    asset_scope: [ALL_CRYPTO]
+    theme_scope: [REGULATION, GEOPOLITICS]
+    enabled: false
+    verification_status: UNVERIFIED
+    last_verified: null
+    failure_reason: >
+      no public RSS endpoint is known. Polymarket exposes a REST API;
+      an adapter is a separate task and must land as FORECAST items,
+      never as reports.
+
+  - source: "Kalshi"
+    url: ""
+    tier: 5
+    kind: FORECAST
+    asset_scope: [ALL_CRYPTO]
+    theme_scope: [REGULATION, MACRO]
+    enabled: false
+    verification_status: UNVERIFIED
+    last_verified: null
+    failure_reason: "REST API only; adapter not built."

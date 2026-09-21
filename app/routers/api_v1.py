@@ -30,6 +30,7 @@ from __future__ import annotations
 
 import hmac
 from datetime import datetime
+from math import isfinite
 
 from fastapi import APIRouter, Depends, Header, HTTPException, Request
 from pydantic import BaseModel, Field
@@ -548,7 +549,7 @@ def market_snapshot(symbol: str, db: Session = Depends(get_db),
         # A ladder that cannot be built is reported as absent, not as an
         # empty ladder — an empty list reads as "no levels near price".
         ladder = None
-    return {
+    return _jsonable({
         **_market_meta(symbol),
         "snapshot": ds,
         "levels": {
@@ -565,7 +566,7 @@ def market_snapshot(symbol: str, db: Session = Depends(get_db),
             "note": "these are the PLATFORM's values. A consumer mirroring "
                     "Pine must not relabel them as Pine's.",
         },
-    }
+    })
 
 
 @router.get("/market/desk")
@@ -582,7 +583,7 @@ def market_desk(symbol: str, db: Session = Depends(get_db),
     symbol = (symbol or "").strip().upper()
     if not symbol:
         raise HTTPException(400, "symbol is required")
-    return {
+    return _jsonable({
         **_market_meta(symbol),
         "desk": desk_view(db, symbol, user_id=user.id),
         "authority": {
@@ -590,7 +591,7 @@ def market_desk(symbol: str, db: Session = Depends(get_db),
             "production_plan": "the `plan` key is the validated planner output",
             "consumer_note": "a reader may explain these; it may not act on them",
         },
-    }
+    })
 
 
 @router.get("/outlook")
@@ -654,6 +655,14 @@ def _jsonable(obj):
         return [_jsonable(v) for v in obj]
     if isinstance(obj, datetime):
         return aware(obj).isoformat()
+    # ── JSON HAS NO NaN ────────────────────────────────────────────────
+    # A non-finite float serialises to the literal `NaN`, which is not
+    # valid JSON: every strict client rejects the whole response, so one
+    # unguarded division costs the entire payload rather than one field.
+    # `None` is the honest replacement — it reads as UNKNOWN, which is
+    # what a value that could not be computed actually is.
+    if isinstance(obj, float) and not isfinite(obj):
+        return None
     return obj
 
 

@@ -1,3 +1,84 @@
+## 5.68 — crypto INGESTION: the route, and only what the box verified
+
+**No schema change.** Two new config files, a verifier, a fetcher.
+
+### Every feed ships disabled, and that is the whole design
+
+The session that wrote this registry **could not reach a single one of
+those hosts** — including the BBC feed that works in production. That is
+not an inconvenience, it is the proof of the rule: *a URL that answers
+from a laptop and 404s from the server is not a usable feed.* So 14
+candidates ship `enabled: false` / `UNVERIFIED`, and
+`scripts/verify_feeds.py`, run **on the box**, is the only thing that may
+enable one.
+
+    docker compose exec -T app python scripts/verify_feeds.py --write
+
+Six checks, each with its own failure name, because a single word would
+hide which it was and they have completely different fixes:
+
+    HTTP_ERROR · PARSE_ERROR · EMPTY · NO_TIMESTAMPS · STALE · OK
+
+A verification also **expires** after 30 days. An `OK` nobody has
+re-checked this month is a claim, and Iron Rule 5 is that health
+endpoints lie.
+
+### A tier is not a feed
+
+`crypto_sources.yaml` rates a publisher when an item arrives from it;
+`crypto_feeds.yaml` is where items come from. **Reuters keeps TIER 3 and
+has no route** — its RSS 404'd from the box on 2026-09-20. It sits in the
+registry disabled, with the reason recorded, so nobody re-adds the same
+URL and re-learns it.
+
+**Polymarket, Kalshi and Manifold** are registered as `kind: FORECAST` at
+tier 5. Neither has a public RSS endpoint, so both stay disabled and an
+adapter is a separate task — one that must land items as forecasts. A
+prediction market cannot report that an event *happened*; it reports what
+people are betting it *will*.
+
+### Feed health is visible, and NO COVERAGE is not NO NEWS
+
+    📡 crypto feeds: 0 healthy · 1 failed · 12 unverified — nothing can arrive
+
+With no verified feed the desk reads **NO COVERAGE** for BTC, ETH, LINK
+and LTC. It must never read `BTC: NEUTRAL`: a dead pipe and a quiet
+market produce the same empty table, and only one of them is about the
+world.
+
+**But "nothing can arrive" is only true while nothing has.** The first
+version let feed health win outright, so an asset with events already in
+the table read NO COVERAGE above a list of them — a claim the same
+payload disproved. Health now gates only the empty case; the counts still
+show, as a warning about what happens next rather than a denial of what
+already did.
+
+### The fetcher classifies nothing
+
+`push_cryptonews.py` posts headlines to the existing ingest and the one
+classifier decides everything downstream. A test reads its import graph:
+it may not import `geo_news` or `crypto_news`. That is the only reason a
+feed scoped `ALL_CRYPTO` can never make a Bitcoin-ETF article into
+`LINK DIRECT` — **the feed says what the publisher covers, never what an
+article is about.**
+
+A malformed item is skipped, not fatal: one bad entry must not cost the
+other twenty-four. A run where every feed failed exits non-zero, and a
+run with nothing verified refuses outright — *a fetcher that reports
+success on zero feeds is how a dead pipe becomes "no news"*.
+
+### A NaN was breaking the market mirror's JSON
+
+Found while running the suite: `/api/v1/market/snapshot` and
+`/market/desk` could emit a non-finite float, which serialises to the
+literal `NaN` — **not valid JSON**, so a strict client rejects the whole
+response and one unguarded division costs the entire payload. `_jsonable`
+now maps non-finite to `null`, which reads as UNKNOWN, which is what a
+value that could not be computed actually is.
+
+It failed in isolation before this release too; the new test files simply
+changed the ordering that had been masking it in the full suite.
+
 ## 5.67 — Crypto News Intelligence: BTC · ETH · LINK · LTC
 
 **SCHEMA CHANGE.** Migration at the end. Built as an extension of the
