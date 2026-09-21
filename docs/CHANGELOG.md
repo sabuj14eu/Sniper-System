@@ -1,3 +1,57 @@
+## 5.70 — what the first real verification run taught
+
+**No schema change.** Two faults, both found by running the verifier on
+the box for the first time. 5 of 14 feeds verified; four of the nine
+"failures" were not failures.
+
+### A wire quiet for two days is broken. A regulator quiet for five days is a Tuesday.
+
+    SEC Press Releases        STALE   105h
+    Federal Reserve Press     STALE    79h
+    Ethereum Foundation Blog  STALE   310h
+    Bitcoin Core              STALE  1698h
+
+Not one of those feeds is broken. **One 48-hour window was applied to
+publishers with completely different cadences** — a regulator publishes
+episodically, a protocol blog publishes on releases. It is the same fault
+`external.py` already solved for reports (*freshness is only meaningful
+relative to the horizon the publisher works on*), reappearing one layer
+down.
+
+`max_age_hours` is now per feed: 48h stays the news-wire default, 14 days
+for regulators, 90 for protocol blogs, 180 for Bitcoin Core. Tests replay
+all four at the exact ages the box measured, and one asserts CoinDesk at
+105h is **still** STALE — an override must not blunt the check it eases.
+
+### Configuration is what we intend; state is what a machine found
+
+The verifier wrote its results back into `config/crypto_feeds.yaml`,
+**which is tracked in git**. The box's own verifier output would have
+conflicted with the next `git merge`.
+
+Results moved to `config/feed_state.yaml`, gitignored and per machine.
+The candidate list now holds no `enabled`, no `verification_status` and
+no `last_verified`, and a test asserts it. **Nothing in configuration can
+enable a feed** — a feed is usable because a run on that machine said so.
+
+A third kind of fact came out of the split: `note` is permanent
+documentation about a candidate ("this URL 404'd, do not re-add it"), and
+is tracked. `failure_reason` is what this machine found last run, and is
+not.
+
+### Recorded from the run
+
+- **SEC Litigation** — HTTP 404. Kept as a candidate so every run
+  re-reports it rather than losing it silently.
+- **Chainlink Blog** — PARSE_ERROR at line 1, which usually means the
+  path serves HTML rather than a feed. **LINK has the fewest routes of
+  any asset here**, so this is the one worth chasing.
+
+### Verified and delivering
+
+CFTC · CoinDesk · The Block · Cointelegraph · Decrypt — 5 healthy,
+newest items between 0.0h and 8.8h old.
+
 ## 5.69 — config was not in the image, and the failure hid itself
 
 **No schema change.** One Dockerfile line, and the two laws it cost.

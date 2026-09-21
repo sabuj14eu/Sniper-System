@@ -95,7 +95,10 @@ def test_reuters_keeps_its_tier_and_has_no_route():
     reuters = next(f for f in all_feeds() if f["source"] == "Reuters")
     assert not reuters["enabled"]
     assert not str(reuters["url"] or "").strip()
-    assert "404" in reuters["failure_reason"]
+    # The 404 is recorded as a `note`, which is DOCUMENTATION about the
+    # candidate and belongs in tracked config. `failure_reason` is what
+    # this machine found on its last run and lives in per-machine state.
+    assert "404" in reuters["note"]
 
 
 def test_an_expired_verification_is_not_a_verification():
@@ -444,3 +447,136 @@ def test_the_fetcher_refuses_when_nothing_is_verified(monkeypatch, capsys):
     assert pc.main() == 2
     out = capsys.readouterr().out
     assert "NOT RUNNABLE" in out and "verify_feeds.py" in out
+
+
+# ── v5.70 — WHAT THE FIRST REAL VERIFICATION RUN TAUGHT ────────────────
+# Five of fourteen feeds verified from the box. Four of the nine failures
+# were not failures at all:
+#
+#   SEC Press Releases        STALE  105h
+#   Federal Reserve Press     STALE   79h
+#   Ethereum Foundation Blog  STALE  310h
+#   Bitcoin Core              STALE 1698h
+#
+# **A wire that goes quiet for two days is broken. A regulator that goes
+# quiet for five days is a Tuesday.** One 48h window was applied to
+# publishers with completely different cadences — the same fault
+# `external.py` already solved for reports, reappearing in the feed
+# layer.
+
+
+def test_cadence_is_per_publisher_not_one_number():
+    from app.services.feed_registry import all_feeds, thresholds
+
+    by = {f["source"]: f for f in all_feeds()}
+    wire_default = thresholds()["max_age_hours"]
+
+    # A news wire keeps the tight default: quiet for two days is broken.
+    assert by["CoinDesk"]["max_age_hours"] == wire_default
+    # Regulators publish episodically.
+    assert by["SEC Press Releases"]["max_age_hours"] >= 14 * 24
+    assert by["Federal Reserve Press"]["max_age_hours"] >= 14 * 24
+    # Protocol blogs publish on releases, not on a schedule.
+    assert by["Ethereum Foundation Blog"]["max_age_hours"] >= 30 * 24
+    assert by["Bitcoin Core"]["max_age_hours"] >= 90 * 24
+
+
+def test_the_four_real_observations_now_pass(fake_http):
+    """Replayed at the exact ages the box measured."""
+    import scripts.verify_feeds as vf
+    from app.services.feed_registry import all_feeds
+
+    by = {f["source"]: f for f in all_feeds()}
+    now = datetime.now(timezone.utc)
+    for source, observed_h in (("SEC Press Releases", 105),
+                               ("Federal Reserve Press", 79),
+                               ("Ethereum Foundation Blog", 310),
+                               ("Bitcoin Core", 1698)):
+        feed = dict(by[source])
+        feed["url"] = "https://example.test/f.xml"
+        fake_http(_rss(["a", "b", "c", "d"],
+                       when=now - timedelta(hours=observed_h)))
+        r = vf.check(feed, _th(), now)
+        assert r["status"] == "OK", f"{source} at {observed_h}h: {r['reason']}"
+
+
+def test_a_wire_going_quiet_is_still_stale(fake_http):
+    """The cadence override must not blunt the check it was easing."""
+    import scripts.verify_feeds as vf
+    from app.services.feed_registry import all_feeds
+
+    coindesk = dict(next(f for f in all_feeds() if f["source"] == "CoinDesk"))
+    coindesk["url"] = "https://example.test/f.xml"
+    now = datetime.now(timezone.utc)
+    fake_http(_rss(["a", "b", "c", "d"], when=now - timedelta(hours=105)))
+    assert vf.check(coindesk, _th(), now)["status"] == "STALE"
+
+
+# ── CONFIGURATION IS NOT STATE ─────────────────────────────────────────
+
+def test_the_candidate_list_holds_no_results():
+    """The verifier wrote its results into the TRACKED candidate list, so
+    the box's own output would have conflicted with the next `git merge`.
+    **Configuration is what we intend; state is what a machine found.**"""
+    import yaml
+    from app.services.feed_registry import CONFIG
+
+    doc = yaml.safe_load(CONFIG.read_text())
+    for f in doc["feeds"]:
+        for key in ("enabled", "verification_status", "last_verified"):
+            assert key not in f, f"{f['source']} carries {key} in tracked config"
+
+
+def test_the_state_file_is_gitignored():
+    import pathlib
+
+    from app.services.feed_registry import STATE
+
+    ignore = pathlib.Path(".gitignore").read_text()
+    assert STATE.name in ignore, "per-machine state must not be committed"
+
+
+def test_no_feed_is_enabled_by_configuration_alone():
+    """A feed is usable because a run on THIS machine said so, never
+    because a file said so."""
+    from app.services.feed_registry import all_feeds, usable_feeds
+
+    for f in all_feeds():
+        if f["enabled"]:
+            assert f["verification_status"] == "OK", f["source"]
+    assert usable_feeds() == []
+
+
+def test_state_survives_a_write_and_is_read_back(tmp_path, monkeypatch):
+    from app.services import feed_registry as reg
+
+    monkeypatch.setattr(reg, "STATE", tmp_path / "feed_state.yaml")
+    reg.reload()
+    try:
+        now = datetime.now(timezone.utc)
+        reg.write_state({"CoinDesk": {
+            "verification_status": "OK", "last_verified": now.isoformat(),
+            "failure_reason": ""}}, now)
+
+        by = {f["source"]: f for f in reg.all_feeds()}
+        assert by["CoinDesk"]["verification_status"] == "OK"
+        assert by["CoinDesk"]["enabled"] is True
+        assert [f["source"] for f in reg.usable_feeds(now)] == ["CoinDesk"]
+        # ...and everything else is still UNVERIFIED, not inherited.
+        assert by["The Block"]["verification_status"] == "UNVERIFIED"
+        assert by["The Block"]["enabled"] is False
+    finally:
+        reg.reload()
+
+
+def test_a_missing_state_file_says_what_to_run(monkeypatch, tmp_path):
+    from app.services import feed_registry as reg
+
+    monkeypatch.setattr(reg, "STATE", tmp_path / "absent.yaml")
+    reg.reload()
+    try:
+        h = reg.health()
+        assert h["coverage"] == "NO_COVERAGE"
+        assert "verify_feeds.py" in h["fault"]
+    finally:
+        reg.reload()

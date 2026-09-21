@@ -1,9 +1,16 @@
 # ₿ CRYPTO FEED REGISTRY — candidates, and what was actually verified.
 #
-# ── EVERY FEED HERE STARTS DISABLED ───────────────────────────────────
-# `enabled: false` and `verification_status: UNVERIFIED` until
-# `scripts/verify_feeds.py` has run ON THE DEPLOYMENT BOX and written a
-# result back. A URL that works from a laptop and 404s from the server is
+# ── THIS FILE IS THE CANDIDATE LIST. IT HOLDS NO RESULTS. ─────────────
+# Verification outcomes are RUNTIME STATE, per box, and live in
+# `config/feed_state.yaml`, which is gitignored. The first version wrote
+# them back into this file — which is tracked — so the next `git merge`
+# on the box would have conflicted with its own verifier's output.
+# **Configuration is what we intend; state is what a particular machine
+# found.** They belong in different files and only one of them is
+# anybody else's business.
+#
+# A feed is usable only when the state file records status OK from a run
+# newer than 30 days. Nothing here can enable a feed; A URL that works from a laptop and 404s from the server is
 # not a usable feed, and the session that wrote this file could not reach
 # a single one of these hosts — including the BBC feed that works in
 # production. That is the point: **only the box can verify the box.**
@@ -26,7 +33,16 @@
 #                             re-adds a URL that has already been tried
 
 verify:
-  # A feed with no item newer than this is STALE, not merely quiet.
+  # ── CADENCE IS PER PUBLISHER, AND THIS IS THE LESSON THE FIRST RUN
+  # TAUGHT. A single 48h window failed the SEC at 105h, the Fed at 79h,
+  # the Ethereum Foundation at 310h and Bitcoin Core at 1698h — and not
+  # one of those feeds is broken. **A wire that goes quiet for two days
+  # is broken; a regulator that goes quiet for five days is a Tuesday.**
+  #
+  # It is the same fault `external.py` already solved for reports:
+  # freshness is only meaningful relative to the horizon the publisher
+  # works on. `max_age_hours` below is the DEFAULT for a news wire; any
+  # feed may override it, and the episodic ones do.
   max_age_hours: 48
   # Fewer than this many parseable items is EMPTY.
   min_items: 3
@@ -37,74 +53,76 @@ feeds:
   # ── TIER 1 · PRIMARY AND OFFICIAL ───────────────────────────────────
   - source: "SEC Press Releases"
     url: "https://www.sec.gov/news/pressreleases.rss"
+    # a regulator publishes episodically — two weeks of silence is normal, not a fault
+    max_age_hours: 336
     tier: 1
     asset_scope: [ALL_CRYPTO]
     theme_scope: [REGULATION]
-    enabled: false
-    verification_status: UNVERIFIED
-    last_verified: null
-    failure_reason: ""
+
 
   - source: "SEC Litigation"
     url: "https://www.sec.gov/rss/litigation/litreleases.xml"
+    note: >
+      returned HTTP 404 from the box on 2026-09-21. Kept as a candidate
+      so each verifier run re-reports it rather than losing it silently;
+      replace the URL when a working litigation feed is found.
+    # episodic, as above
+    max_age_hours: 336
     tier: 1
     asset_scope: [ALL_CRYPTO]
     theme_scope: [REGULATION]
-    enabled: false
-    verification_status: UNVERIFIED
-    last_verified: null
-    failure_reason: ""
+
 
   - source: "CFTC Press Releases"
     url: "https://www.cftc.gov/RSS/RSSGP/rssgp.xml"
+    # episodic, as above
+    max_age_hours: 336
     tier: 1
     asset_scope: [ALL_CRYPTO]
     theme_scope: [REGULATION]
-    enabled: false
-    verification_status: UNVERIFIED
-    last_verified: null
-    failure_reason: ""
+
 
   - source: "Federal Reserve Press"
     url: "https://www.federalreserve.gov/feeds/press_all.xml"
+    # episodic, as above
+    max_age_hours: 336
     tier: 1
     asset_scope: [ALL_CRYPTO]
     theme_scope: [MACRO]
-    enabled: false
-    verification_status: UNVERIFIED
-    last_verified: null
-    failure_reason: ""
+
 
   # ── TIER 2 · PROTOCOL-OFFICIAL ──────────────────────────────────────
   - source: "Ethereum Foundation Blog"
     url: "https://blog.ethereum.org/en/feed.xml"
+    # a protocol blog publishes on releases, not on a schedule
+    max_age_hours: 2160
     tier: 2
     asset_scope: [ETH]
     theme_scope: [ONCHAIN]
-    enabled: false
-    verification_status: UNVERIFIED
-    last_verified: null
-    failure_reason: ""
+
 
   - source: "Chainlink Blog"
     url: "https://blog.chain.link/rss/"
+    note: >
+      PARSE_ERROR from the box on 2026-09-21 — the body is not
+      well-formed XML at line 1, which usually means the path serves HTML
+      rather than a feed. LINK is the asset with the fewest routes, so
+      this one matters: find the real feed URL and verify it from the box.
+    # protocol blog, as above
+    max_age_hours: 2160
     tier: 2
     asset_scope: [LINK]
     theme_scope: [TOKENIZATION_RWA, ONCHAIN]
-    enabled: false
-    verification_status: UNVERIFIED
-    last_verified: null
-    failure_reason: ""
+
 
   - source: "Bitcoin Core"
     url: "https://bitcoincore.org/en/rss.xml"
+    # Bitcoin Core releases are months apart; 1698h between posts is the normal state
+    max_age_hours: 4320
     tier: 2
     asset_scope: [BTC]
     theme_scope: [ONCHAIN]
-    enabled: false
-    verification_status: UNVERIFIED
-    last_verified: null
-    failure_reason: ""
+
 
   # ── TIER 3 · ESTABLISHED PRESS AND CRYPTO-NATIVE ────────────────────
   - source: "CoinDesk"
@@ -112,40 +130,28 @@ feeds:
     tier: 3
     asset_scope: [ALL_CRYPTO]
     theme_scope: [REGULATION, ETF_INSTITUTIONAL, ONCHAIN, SECURITY_RISK]
-    enabled: false
-    verification_status: UNVERIFIED
-    last_verified: null
-    failure_reason: ""
+
 
   - source: "The Block"
     url: "https://www.theblock.co/rss.xml"
     tier: 3
     asset_scope: [ALL_CRYPTO]
     theme_scope: [REGULATION, ETF_INSTITUTIONAL, SECURITY_RISK]
-    enabled: false
-    verification_status: UNVERIFIED
-    last_verified: null
-    failure_reason: ""
+
 
   - source: "Cointelegraph"
     url: "https://cointelegraph.com/rss"
     tier: 3
     asset_scope: [ALL_CRYPTO]
     theme_scope: [REGULATION, ETF_INSTITUTIONAL, ONCHAIN]
-    enabled: false
-    verification_status: UNVERIFIED
-    last_verified: null
-    failure_reason: ""
+
 
   - source: "Decrypt"
     url: "https://decrypt.co/feed"
     tier: 3
     asset_scope: [ALL_CRYPTO]
     theme_scope: [REGULATION, ONCHAIN]
-    enabled: false
-    verification_status: UNVERIFIED
-    last_verified: null
-    failure_reason: ""
+
 
   # REUTERS: tier 3, no verified route. Its RSS 404'd from the box on
   # 2026-09-20 and was removed. Left here DISABLED and named so nobody
@@ -153,16 +159,15 @@ feeds:
   # route verified from the box.
   - source: "Reuters"
     url: ""
+    note: >
+      the previous RSS endpoint returned HTTP 404 from the deployment box
+      on 2026-09-20 and was removed. Reuters keeps its TIER 3 rating in
+      crypto_sources.yaml; what is missing is an ingestion route, and a
+      tier does not provide one. Replace `url` only with a route verified
+      from the box.
     tier: 3
     asset_scope: [ALL_CRYPTO]
     theme_scope: [REGULATION, MACRO]
-    enabled: false
-    verification_status: HTTP_ERROR
-    last_verified: "2026-09-20T00:00:00+00:00"
-    failure_reason: >
-      the previous RSS endpoint returned 404 from the deployment box and
-      was deliberately removed. Reuters keeps its TIER 3 rating; what is
-      missing is an ingestion route, and a tier does not provide one.
 
   # ── TIER 5 · FORECAST AND SENTIMENT ─────────────────────────────────
   # Represented as FORECAST, never as event evidence. A prediction market
@@ -170,25 +175,20 @@ feeds:
   # that anything did.
   - source: "Polymarket"
     url: ""
+    note: >
+      no public RSS endpoint is known. Polymarket exposes a REST API; an
+      adapter is a separate task and must land items as FORECAST, never
+      as reports — a prediction market cannot say an event happened.
     tier: 5
     kind: FORECAST
     asset_scope: [ALL_CRYPTO]
     theme_scope: [REGULATION, GEOPOLITICS]
-    enabled: false
-    verification_status: UNVERIFIED
-    last_verified: null
-    failure_reason: >
-      no public RSS endpoint is known. Polymarket exposes a REST API;
-      an adapter is a separate task and must land as FORECAST items,
-      never as reports.
 
   - source: "Kalshi"
     url: ""
+    note: "REST API only; adapter not built. FORECAST when it is."
     tier: 5
     kind: FORECAST
     asset_scope: [ALL_CRYPTO]
     theme_scope: [REGULATION, MACRO]
-    enabled: false
-    verification_status: UNVERIFIED
-    last_verified: null
     failure_reason: "REST API only; adapter not built."

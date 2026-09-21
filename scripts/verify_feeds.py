@@ -60,6 +60,12 @@ def _parse_when(text: str):
 
 def check(feed: dict, th: dict, now: datetime) -> dict:
     url = str(feed.get("url") or "").strip()
+    # PER-FEED CADENCE. A wire quiet for two days is broken; a regulator
+    # quiet for five days is a Tuesday. The first run failed the SEC, the
+    # Fed, the Ethereum Foundation and Bitcoin Core on one shared 48h
+    # window, and not one of those feeds was broken.
+    th = dict(th)
+    th["max_age_hours"] = int(feed.get("max_age_hours") or th["max_age_hours"])
     out = {"source": feed["source"], "url": url, "items": 0,
            "newest_age_h": None, "status": reg.UNVERIFIED, "reason": ""}
     if not url:
@@ -178,25 +184,16 @@ def main() -> int:
         print("\n(report only — re-run with --write to record and enable)")
         return 0
 
-    text = reg.CONFIG.read_text()
-    import yaml
-    doc = yaml.safe_load(text)
-    by_source = {r["source"]: r for r in results}
-    for f in doc.get("feeds", []):
-        r = by_source.get(f.get("source"))
-        if not r:
-            continue
-        f["verification_status"] = r["status"]
-        f["last_verified"] = now.isoformat()
-        f["failure_reason"] = "" if r["status"] == reg.OK else r["reason"]
-        # ENABLED IS SET BY THE RESULT, both ways. A feed that used to
-        # pass and now fails is disabled here rather than left on to fail
-        # quietly every fifteen minutes.
-        f["enabled"] = r["status"] == reg.OK
-    reg.CONFIG.write_text(yaml.safe_dump(doc, sort_keys=False, width=100,
-                                         allow_unicode=True))
-    reg.reload()
-    print(f"\nrecorded in {reg.CONFIG}")
+    # WRITTEN TO THE STATE FILE, NOT THE CANDIDATE LIST. The candidate
+    # list is tracked in git; writing results into it meant the box's own
+    # verifier output would conflict with the next merge.
+    reg.write_state({r["source"]: {
+        "verification_status": r["status"],
+        "last_verified": now.isoformat(),
+        "failure_reason": "" if r["status"] == reg.OK else r["reason"],
+        "items": r["items"], "newest_age_h": r["newest_age_h"],
+    } for r in results}, now)
+    print(f"\nrecorded in {reg.STATE} (per-machine state, not tracked in git)")
     h = reg.health()
     print(f"feed health: {h['healthy']} healthy · {h['failed']} failed · "
           f"{h['unverified']} unverified · coverage {h['coverage']}")
