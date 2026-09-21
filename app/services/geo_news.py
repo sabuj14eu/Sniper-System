@@ -935,8 +935,18 @@ def reclassify(db: Session, now: datetime | None = None) -> dict:
     and timestamps are never touched. It is idempotent: the classifier is
     pure, so running it twice changes nothing the second time.
     """
+    from app.services.crypto_sources import (may_carry_evidence,
+                                             registry_fault, tier_for)
+
     now = aware(now) if now else datetime.now(timezone.utc)
-    changed = seen = corroborated = filled = 0
+    changed = seen = corroborated = filled = tiered = 0
+    # A BROKEN REGISTRY MUST NOT ERASE TIERS THAT ARE ALREADY RECORDED.
+    # `tier_for` answers None for every publisher when the YAML is
+    # missing from the image, and None is "we do not know who this is" —
+    # written over a recorded 5 it would quietly re-admit social posts to
+    # corroboration. So the backfill stands down entirely when the
+    # registry is faulted, rather than running with an empty one.
+    registry_ok = not registry_fault()
     for row in db.query(GeoEvent).all():
         seen += 1
         c = classify(row.headline)
@@ -965,6 +975,26 @@ def reclassify(db: Session, now: datetime | None = None) -> dict:
             row.updated_at = now
             filled += 1
 
+        # ── SOURCE TIER BACKFILL (v5.72) ───────────────────────────────
+        # Same fault as the confidence backfill above, found by the
+        # ingest audit: `source_tier` was written in `store()` and
+        # NOWHERE ELSE, so every row that predates v5.67 — 181 of them —
+        # reported tier `unknown` for ever, and the audit could not tell
+        # "this publisher is not in the registry" from "this row was
+        # written before tiers existed". A field only filled where it is
+        # also changed is a field that stays empty.
+        #
+        # Unlike confidence this IS recomputed: a tier is a pure lookup
+        # of the publisher, so adding a domain to the registry must reach
+        # the rows already stored. It is never written as None: an
+        # unlisted publisher stays unlisted, it is not demoted.
+        if registry_ok:
+            tier = tier_for(row.source or "", row.url or "")
+            if tier is not None and row.source_tier != tier:
+                row.source_tier = tier
+                row.updated_at = now
+                tiered += 1
+
         if before == after:
             continue
         (row.category, row.severity, row.direction, row.affected_symbols,
@@ -981,19 +1011,33 @@ def reclassify(db: Session, now: datetime | None = None) -> dict:
     # place that can notice two publishers who reported one event before
     # `event_key` existed. Raises confidence in the EVENT; touches no
     # severity and no direction.
+    #
+    # TIER 5 IS BARRED HERE TOO. `store()` has refused to let a social
+    # post corroborate anything since v5.67; this pass did not, because
+    # until the backfill above it could not see a tier at all. Two routes
+    # to one confidence value that disagree are one of them being wrong,
+    # and the loose one wins whenever a backfill runs.
     groups: dict[str, set] = {}
+    evidence_sources: dict[str, set] = {}
     rows = db.query(GeoEvent).filter(GeoEvent.event_key != "").all()
     for row in rows:
         groups.setdefault(row.event_key, set()).add(row.source or "")
+        bucket = evidence_sources.setdefault(row.event_key, set())
+        if may_carry_evidence(row.source_tier):
+            bucket.add(row.source or "")
     for row in rows:
-        if len(groups.get(row.event_key, ())) > 1 and row.confidence == CONF_MEDIUM:
+        if (len(evidence_sources.get(row.event_key, ())) > 1
+                and may_carry_evidence(row.source_tier)
+                and row.confidence == CONF_MEDIUM):
             row.confidence = CONF_HIGH
             row.updated_at = now
             corroborated += 1
 
     db.commit()
     return {"rule": RULE, "as_of": now, "seen": seen, "changed": changed,
-            "confidence_filled": filled, "corroborated": corroborated,
+            "confidence_filled": filled, "tiers_filled": tiered,
+            "registry": "OK" if registry_ok else registry_fault(),
+            "corroborated": corroborated,
             "events": len(groups), "rows_in_multi_source_events":
                 sum(1 for r in rows if len(groups.get(r.event_key, ())) > 1)}
 

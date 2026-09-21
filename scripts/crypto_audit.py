@@ -76,10 +76,23 @@ def main() -> int:
             print("    NONE — the feeds delivered, and no headline matched a "
                   "crypto rule. That is a classifier gap, not a feed gap.")
 
+        # "unlisted", NOT "unknown". Since v5.72 every row has been
+        # looked up — `reclassify` backfills the tier — so a NULL here
+        # means the registry does not carry this publisher, which is a
+        # finding you can act on (add the domain, or decide not to).
+        # It used to also mean "written before tiers existed", and one
+        # word covering both is the fault this repository keeps finding.
         tiers = Counter(r.source_tier for r in rows)
         print("  by source tier: " + " · ".join(
-            f"{'unknown' if t is None else t}={n}" for t, n in sorted(
+            f"{'unlisted' if t is None else t}={n}" for t, n in sorted(
                 tiers.items(), key=lambda kv: (kv[0] is None, kv[0]))))
+        unlisted = sorted({(r.source or "?") for r in rows
+                           if r.source_tier is None})
+        if unlisted:
+            # Named, never counted: a number cannot be acted on.
+            print("    unlisted publishers: " + ", ".join(unlisted[:12])
+                  + (f" (+{len(unlisted) - 12} more)"
+                     if len(unlisted) > 12 else ""))
 
         pol = Counter(r.evidence_polarity or "UNKNOWN" for r in rows)
         print("  evidence polarity: " + " · ".join(

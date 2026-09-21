@@ -54,6 +54,10 @@ def main() -> int:
               f"publishers on one event)")
         print(f"confidence backfilled: {out['confidence_filled']} · "
               f"raised by corroboration: {out['corroborated']}")
+        # A TIER THAT WAS NEVER WRITTEN READS AS "unlisted publisher",
+        # and those are different facts. v5.72 backfills it here.
+        print(f"source tiers backfilled: {out['tiers_filled']} · "
+              f"registry: {out['registry']}")
 
         cov = coverage(db)
         print(f"coverage source: {cov['source']}")
@@ -74,8 +78,16 @@ def main() -> int:
         typed = db.query(GeoEvent).filter(GeoEvent.event_type != "").count()
         keyed = db.query(GeoEvent).filter(GeoEvent.event_key != "").count()
         mapped = sum(1 for r in db.query(GeoEvent).all() if r.asset_map)
+        untiered = db.query(GeoEvent).filter(
+            GeoEvent.source_tier.is_(None)).count()
         print(f"VERIFY: {total} rows · {typed} with event_type · {keyed} with "
               f"event_key · {mapped} with an asset map")
+        # NOT A WARNING. An unlisted publisher legitimately has no tier
+        # (tier UNKNOWN is "we do not know who this is", never tier 5),
+        # so this number is reported and never judged here. It is only
+        # actionable next to the source names, which /news carries.
+        print(f"        {untiered} rows have no source tier — publishers not "
+              f"in config/crypto_sources.yaml (unlisted is not tier 5)")
         if total and (typed < total or keyed < total):
             print("WARNING: some rows did not receive structured fields — "
                   "re-run, and if it persists the classifier returned nothing "

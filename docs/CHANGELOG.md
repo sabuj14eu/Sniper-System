@@ -1,3 +1,60 @@
+## 5.72 — a field only filled where it is also changed stays empty
+
+**No schema change.** A backfill and a gate.
+
+    docker compose exec -T app python scripts/reclassify_geonews.py
+
+### The finding
+
+The v5.71 audit printed:
+
+    by source tier: 1=55 · 2=50 · 3=95 · unknown=181
+
+The 181 are every geopolitical row that arrived before v5.67. `source_tier`
+shipped in v5.67 and was written in **exactly one place**, `store()`, so no
+row that predates it ever received one — and `unknown` was the same word the
+registry uses for *"this publisher is not listed"*. Two different facts wearing
+one label:
+
+- *we have never looked up this publisher* (never written)
+- *we looked, and it is not in the registry* (looked up, absent)
+
+Only the second is actionable, and the audit could not tell them apart.
+
+**This is the v5.59 confidence fault repeated.** `reclassify()` short-circuits
+on `before == after`, and the classifier is pure, so a row whose classification
+was already right never reaches the write at all. A field only filled where it
+is also changed is a field that stays empty. The confidence backfill was moved
+*above* the short-circuit for exactly this reason; the tier was added later and
+below it.
+
+### The second half, which the first half made reachable
+
+`store()` has barred tier 5 from corroborating since v5.67 — five influencers
+repeating a claim are one unverified claim, not five sources. The **backfill's**
+corroboration pass did not, because until now it could not see a tier at all.
+Two routes to one confidence value that disagree are one of them being wrong,
+and the loose one wins whenever a maintenance script runs.
+
+### What changed
+
+- `reclassify()` backfills `source_tier` **before** the short-circuit. Unlike
+  confidence it *is* recomputed — a tier is a pure lookup of the publisher, so
+  adding a domain to the registry must reach the rows already stored.
+- It is never written as `None`: an unlisted publisher stays unlisted, never
+  demoted to make the audit tidy.
+- **A faulted registry stands down instead of running empty.** With the YAML
+  missing from the image `tier_for` answers `None` for everyone, and written
+  over a recorded `5` that would silently re-admit social posts to
+  corroboration — the safety gate switched off by a housekeeping pass. The
+  backfill skips entirely and reports why.
+- The backfill's corroboration pass now applies `may_carry_evidence` to both
+  the event's sources and the row being raised, so a social row cannot ride a
+  press event up.
+- The audit says **`unlisted`**, not `unknown`, and names the publishers.
+
+`tests/test_tier_backfill_572.py` — 8 tests, 6 of which fail against 5.71.
+
 ## 5.71 — the ingest audit: what arrived vs what a trader can see
 
 **No schema change.** One read-only script.
