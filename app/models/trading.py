@@ -12,7 +12,7 @@ from app.models.user import utcnow
 
 DEFAULT_SYMBOLS = [
     "GOLD", "SILVER", "US100", "US30", "NAS100",
-    "EURUSD", "GBPUSD", "USDJPY", "BTC", "ETH", "OIL",
+    "EURUSD", "GBPUSD", "USDJPY", "BTC", "ETH", "LINK", "OIL",
 ]
 
 
@@ -1523,7 +1523,13 @@ class GeoEvent(Base):
     fetched_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
 
     # Deterministic classification, from the rules in services/geo_news.py.
-    category: Mapped[str] = mapped_column(String(24), default="OTHER", index=True)
+    # EMPTY, NOT "OTHER" — the fifth instance of this fault, and it was
+    # found by the test written to stop the fourth. `category` is the
+    # legacy column `event_type_of` falls back to, so a default of OTHER
+    # impersonates a classification there exactly as it did on
+    # `event_type`. OTHER means "the classifier looked and found no
+    # rule"; empty means "never written".
+    category: Mapped[str] = mapped_column(String(24), default="", index=True)
     severity: Mapped[str] = mapped_column(String(16), default="LOW", index=True)
     # RISK_OFF / RISK_ON / UNCLEAR. A COLUMN because it was a verdict the
     # reader recovered by searching `mapping_note` for the string "RISK_ON"
@@ -1589,5 +1595,31 @@ class GeoEvent(Base):
     # groups five outlets covering one strike into one event, because five
     # copies of one fact read as five facts.
     event_key: Mapped[str] = mapped_column(String(64), default="", index=True)
+
+    # ── CRYPTO NEWS INTELLIGENCE (v5.67) ───────────────────────────────
+    # A SECOND DIMENSION, not a second category list. An event has ONE
+    # `event_type` and may carry several themes: a stablecoin bill is
+    # REGULATION by type and [REGULATION, STABLECOINS] by theme, and a
+    # reader filtering for stablecoin exposure needs the second.
+    themes: Mapped[list] = mapped_column(JSON, default=list)
+    # Whether the event is FAVOURABLE to the asset's fundamental case, as
+    # its category asserts. **IT IS NOT A MARKET DIRECTION**, and the two
+    # are separate columns for that reason: "an ETF inflow is positive
+    # evidence for BTC" is a defensible claim about the event; "therefore
+    # BTC rises" is not, and is not made here. Per-asset direction lives
+    # in `news_facts.market_direction` and stays UNKNOWN until the
+    # Evidence Law is satisfied.
+    #
+    # DEFAULT UNKNOWN, NEVER NEUTRAL. NEUTRAL is a reading; UNKNOWN is an
+    # absence. A default of NEUTRAL would report calm on every asset the
+    # classifier has never looked at — the fault this schema has now made
+    # four times (direction→UNCLEAR, event_type→OTHER, evidence→
+    # UNVALIDATED, and a template's own 'UNVALIDATED' fallback).
+    evidence_polarity: Mapped[str] = mapped_column(
+        String(16), default="UNKNOWN", index=True)
+    # 1 (primary/official) … 5 (social). NULL when the publisher is not
+    # in the registry — which is "we do not know who this is", not tier 5.
+    source_tier: Mapped[int | None] = mapped_column(
+        Integer, nullable=True, default=None, index=True)
     updated_at: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True), nullable=True, default=None)

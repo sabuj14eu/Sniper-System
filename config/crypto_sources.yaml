@@ -1,0 +1,129 @@
+# ₿ CRYPTO SOURCE TIERS — data, not code.
+#
+# A TIER SAYS WHO WROTE IT, NOT WHETHER IT IS TRUE. Tier 1 buys ordering
+# and provenance; it buys no shortcut past validation. A tier-1 item is
+# still `direction: UNKNOWN` until VALIDATED_DIRECTIONS says otherwise.
+#
+# Adding a publisher is an edit to THIS FILE and a test — never a change
+# to `app/services/crypto_sources.py`, which names no domain and is
+# asserted to name none.
+#
+# UNLISTED IS NOT TIER 5. A publisher absent from this file is tier
+# UNKNOWN: "we do not know who this is". Defaulting that to social would
+# silently bar every new wire service from contributing evidence, and
+# the first draft of the loader did exactly that by matching the stem
+# "t" (from t.me) inside the word "Times".
+
+evidence_tier_floor: 4      # tiers at or below this may carry evidence
+
+tiers:
+  1:
+    label: PRIMARY
+    about: >
+      Primary and official. The document itself, not a report of it —
+      a filing, a rule, a statement from the body that made it.
+    domains:
+      - sec.gov
+      - cftc.gov
+      - federalreserve.gov
+      - treasury.gov
+      - congress.gov
+      - whitehouse.gov
+      - bis.org
+      - imf.org
+      - esma.europa.eu
+      - fca.org.uk
+      - mas.gov.sg
+
+  2:
+    label: PROTOCOL_AND_ISSUER
+    about: >
+      Protocol-official, ETF issuer data, and verified on-chain
+      sources. Authoritative about their own domain and nothing else:
+      the Ethereum Foundation is tier 2 about Ethereum, not about the SEC.
+    domains:
+      - bitcoin.org
+      - bitcoincore.org
+      - ethereum.org
+      - blog.ethereum.org
+      - chain.link
+      - blog.chain.link
+      - litecoin.org
+      - litecoin-foundation.org
+      - blackrock.com
+      - grayscale.com
+      - fidelity.com
+      - ark-funds.com
+      - farside.co.uk
+      - glassnode.com
+      - dune.com
+      - etherscan.io
+      - mempool.space
+
+  3:
+    label: ESTABLISHED_PRESS
+    about: >
+      Major financial press and established crypto-native press. They
+      report primary sources; they are not primary sources.
+    domains:
+      - reuters.com
+      - bloomberg.com
+      - ft.com
+      - wsj.com
+      - cnbc.com
+      - bbc.co.uk
+      - bbc.com
+      - aljazeera.com
+      - apnews.com
+      - coindesk.com
+      - theblock.co
+      - cointelegraph.com
+      - dlnews.com
+      - blockworks.co
+      - decrypt.co
+
+  4:
+    label: SECONDARY
+    about: >
+      Aggregators, commentary and the general web. May carry evidence,
+      at the floor.
+    domains:
+      - yahoo.com
+      - msn.com
+      - coinmarketcap.com
+      - coingecko.com
+      - benzinga.com
+      - investing.com
+
+  5:
+    label: SOCIAL_AND_MARKET_SENTIMENT
+    about: >
+      Social media, influencers, unverified claims — and PREDICTION
+      MARKETS, which belong here for a different reason worth stating.
+
+      A prediction market cannot report that an event HAPPENED. It
+      reports what people are betting it WILL happen, which is a
+      forecast, not evidence of an occurrence. Polymarket at 70% is a
+      price, and a well-informed one — traders there have money at risk,
+      unlike an influencer — but no amount of conviction in a forecast
+      makes it a report. Treating it as one would let a crowd's
+      expectation corroborate an event nobody has witnessed.
+
+      Everything at this tier is collected and shown as SENTIMENT ONLY:
+      it cannot raise confidence in an event and cannot corroborate one.
+      Five influencers repeating a claim are one unverified claim, not
+      five sources.
+    domains:
+      - polymarket.com
+      - kalshi.com
+      - manifold.markets
+      - x.com
+      - twitter.com
+      - t.me
+      - telegram.org
+      - reddit.com
+      - discord.com
+      - medium.com
+      - substack.com
+      - youtube.com
+      - tiktok.com

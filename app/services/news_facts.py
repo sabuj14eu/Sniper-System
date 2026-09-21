@@ -54,7 +54,7 @@ from datetime import datetime, timedelta, timezone
 from sqlalchemy.orm import Session
 
 from app.models.trading import GeoEvent
-from app.services import geo_news
+from app.services import crypto_sources, geo_news
 from app.services.market_time import aware
 
 RULE = "news-facts-v1"
@@ -235,7 +235,28 @@ def fact(row: GeoEvent, now: datetime, symbol: str | None = None) -> dict:
         "status": row.status or "UNKNOWN",
         "sources": [row.source],
         "source_count": 1,
+        "verified_sources": ([] if crypto_sources.is_sentiment_only(row.source_tier)
+                             else [row.source]),
+        "sentiment_sources": ([row.source]
+                              if crypto_sources.is_sentiment_only(row.source_tier)
+                              else []),
+        "verified_source_count": (
+            0 if crypto_sources.is_sentiment_only(row.source_tier) else 1),
         "event_key": row.event_key or "",
+        # ── CRYPTO NEWS INTELLIGENCE (v5.67) ───────────────────────
+        "themes": list(row.themes or []),
+        # THE EVENT'S BEARING ON THE ASSET'S CASE. Never a market
+        # direction — `for_symbol.direction` is that, and it is gated.
+        # UNKNOWN by default, never NEUTRAL: NEUTRAL would say the
+        # evidence was assessed and found to have no bearing.
+        "evidence_polarity": row.evidence_polarity or "UNKNOWN",
+        "evidence_polarity_means": (
+            "whether the EVENT is favourable to this asset's fundamental "
+            "case. It is EVIDENCE, not a trading direction, and the word "
+            "evidence may not be dropped when it is rendered."),
+        "source_tier": row.source_tier,
+        "source_tier_label": crypto_sources.label_for(row.source_tier),
+        "sentiment_only": crypto_sources.is_sentiment_only(row.source_tier),
         "authority": geo_news.AUTHORITY,
     }
     # ── `for_symbol` IS ALWAYS PRESENT ─────────────────────────────────
@@ -255,12 +276,23 @@ def fact(row: GeoEvent, now: datetime, symbol: str | None = None) -> dict:
             "relevance": mine["relevance"] if mine else "NONE",
             "reason": mine["reason"] if mine else
                       "this event does not map to this asset",
+            # A MECHANISM IS MANDATORY FOR INDIRECT and absent otherwise.
+            # An INDIRECT with no mechanism is a politer CONTEXT.
+            "mechanism": (mine or {}).get("mechanism") or None,
+            # PER-ASSET. One event is POSITIVE evidence for the assets it
+            # names or reaches by a mechanism and UNKNOWN for the ones it
+            # only colours.
+            "evidence_polarity": ((mine or {}).get("evidence_polarity")
+                                  or "UNKNOWN"),
+            "evidence_polarity_why": (mine or {}).get("polarity_why", ""),
             **market_direction(etype, symbol),
             **_implication(symbol, polarity),
         }
     else:
         out["for_symbol"] = {
             "symbol": None, "relevance": "PER_ASSET",
+            "mechanism": None, "evidence_polarity": "UNKNOWN",
+            "evidence_polarity_why": "no asset selected",
             "reason": ("no asset selected — relevance is per asset; pick one "
                        "to see whether this event is DIRECT or CONTEXT for it"),
             "direction": "UNKNOWN", "direction_confidence": "UNKNOWN",
@@ -288,19 +320,40 @@ def _merge(facts: list[dict]) -> dict:
     head = dict(facts[0])
     sources = sorted({f["source"] for f in facts if f["source"]})
     head["sources"] = sources
+    # ── CORROBORATION IS TIER-AWARE (v5.67) ────────────────────────────
+    # Only sources that MAY CARRY EVIDENCE corroborate. Five influencers
+    # repeating a claim are one unverified claim, not five sources, and
+    # counting them would let a coordinated social push manufacture HIGH
+    # confidence in an event nobody reported.
+    #
+    # This was previously safe only by accident: a social item's
+    # confidence starts LOW, and the raise below only fires from MEDIUM.
+    # An accident is not a control.
+    verified = sorted({f["source"] for f in facts if f["source"]
+                       and not f.get("sentiment_only")})
+    head["verified_sources"] = verified
+    head["sentiment_sources"] = sorted(set(sources) - set(verified))
     # Every wording, so the page can show that the publishers agree on the
     # event without a reader having to open three links.
     head["headlines"] = [f["headline"] for f in facts]
     head["source_count"] = len(sources)
-    if len(sources) > 1:
+    if len(verified) > 1:
         raised = "HIGH" if head["event_confidence"] in ("MEDIUM", "HIGH") \
             else head["event_confidence"]
         head["event_confidence"] = raised
         head["confidence"] = raised
         head["evidence"] = (f"{head['evidence']}; corroborated by "
-                            f"{len(sources)} independent publishers "
-                            f"({', '.join(sources)}) — which raises confidence "
+                            f"{len(verified)} independent publishers "
+                            f"({', '.join(verified)}) — which raises confidence "
                             f"in the EVENT and implies nothing about direction")[:500]
+    elif head["sentiment_sources"]:
+        head["evidence"] = (f"{head['evidence']}; {len(head['sentiment_sources'])} "
+                            f"social repost(s) do NOT corroborate it — five "
+                            f"influencers repeating a claim are one unverified "
+                            f"claim, not five sources")[:500]
+    # What the reader is told the count MEANS. `source_count` counts every
+    # publisher that filed; only `verified_source_count` corroborates.
+    head["verified_source_count"] = len(verified)
     return head
 
 
@@ -467,6 +520,8 @@ def summary(db: Session, symbol: str, now: datetime | None = None) -> dict:
         "direction": "UNKNOWN", "direction_confidence": "UNKNOWN",
         "validated_direction": False,
         "event_confidence": "UNKNOWN",
+        "evidence_polarity": "UNKNOWN", "main_driver": "",
+        "themes": [], "sentiment_only_count": 0,
         "feed_state": "UNKNOWN", "latest_headline_age_min": None,
         "fault": "", "note": "",
     }
@@ -513,6 +568,14 @@ def summary(db: Session, symbol: str, now: datetime | None = None) -> dict:
                                  if top else "UNKNOWN"),
         "validated_direction": bool(top and top["for_symbol"]["validated"]),
         "event_confidence": top["event_confidence"] if top else "UNKNOWN",
+        # EVIDENCE, NOT DIRECTION. The desk renders this beside the word
+        # "evidence" and beside `direction`, which stays UNKNOWN.
+        "evidence_polarity": (top["for_symbol"]["evidence_polarity"]
+                              if top else "UNKNOWN"),
+        "main_driver": top["event_type"] if top else "",
+        "themes": sorted({t for f in facts for t in f.get("themes", [])}),
+        "sentiment_only_count": sum(1 for f in facts if f.get("sentiment_only")),
+        "verified_source_count": (top.get("verified_source_count", 0) if top else 0),
         "feed_state": full["feed"]["state"],
         "latest_headline_age_min": top["freshness"]["age_min"] if top else None,
         "direction_policy": full["direction_policy"],

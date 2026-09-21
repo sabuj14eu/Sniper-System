@@ -91,6 +91,20 @@ DIRECT, CONTEXT = "DIRECT", "CONTEXT"
 # not a default, it is a line in a log the operator has to learn to ignore.
 # Add your own with BB_GEO_FEEDS; the fetcher names every feed and its error
 # on every run, so a new one proves itself in one line.
+# ── A TIER IS NOT A FEED ───────────────────────────────────────────────
+# `config/crypto_sources.yaml` rates a publisher when an item arrives
+# FROM it. This list is where items come from. The two are different
+# questions and a source can be in one and not the other.
+#
+# REUTERS IS RATED TIER 3 AND IS NOT IN THIS LIST. Its RSS endpoint
+# returned 404 from the box on 2026-09-20 and was removed rather than
+# left to fail silently — a dead feed is indistinguishable from a quiet
+# world. It is recorded here so the next person does not re-add the same
+# URL and re-learn it. Reuters items still classify correctly at tier 3
+# when they arrive by another route; what is missing is the route.
+#
+# Adding a feed: verify it returns 200 FROM THE BOX first. A URL that
+# works from a laptop and 404s from the server is the same failure.
 DEFAULT_FEEDS: list[tuple[str, str]] = [
     ("Al Jazeera", "https://www.aljazeera.com/xml/rss/all.xml"),
     ("BBC World", "https://feeds.bbci.co.uk/news/world/rss.xml"),
@@ -124,7 +138,7 @@ CATEGORIES: list[tuple[str, str, list[str], list[str]]] = [
     # always been. Widening CONFLICT to cover a gap in a different
     # category would have changed a deliberate rule as a side effect.
     ("CONFLICT", HIGH, ["GOLD", "SILVER", "OIL", "US100", "US30", "NAS100",
-                        "NVDA", "BTC", "ETH", "LTC", "SOL", "XRP",
+                        "NVDA", "BTC", "ETH", "LTC", "LINK", "SOL", "XRP",
                         "DXY", "US10Y"], [
         r"\bwar\b", r"\bstrike[sd]?\b", r"\bair ?strike", r"\bmissile", r"\bdrone attack",
         r"\binvasion\b", r"\binvade", r"\battack(s|ed)?\b", r"\bbomb(ing|ed)?\b",
@@ -175,7 +189,7 @@ CATEGORIES: list[tuple[str, str, list[str], list[str]]] = [
         r"\bopec\b", r"\bcrude\b", r"\benergy infrastructure\b",
     ]),
     ("SANCTIONS", MEDIUM, ["GOLD", "OIL", "US100", "NAS100", "NVDA",
-                           "BTC", "ETH", "LTC", "SOL", "XRP", "DXY"], [
+                           "BTC", "ETH", "LTC", "LINK", "SOL", "XRP", "DXY"], [
         r"\bsanction", r"\bembargo\b", r"\bexport controls?\b", r"\btariff",
         r"\btrade war\b",
     ]),
@@ -341,6 +355,11 @@ RISK_OFF_BIAS: dict[str, dict[str, str]] = {
     # controls are the single most direct geopolitical channel it has,
     # which is why it sits in SANCTIONS as well.
     "LTC": {"RISK_OFF": "BEARISH", "RISK_ON": "BULLISH"},
+    # LINK is a risk asset like the rest of the alt-coins. Added in
+    # v5.67 with its own crypto categories: until then `covers("LINK")`
+    # was False and no headline could reach it — the ETH bug (v5.54) and
+    # the DXY bug (v5.55) for a third time.
+    "LINK": {"RISK_OFF": "BEARISH", "RISK_ON": "BULLISH"},
     "SOL": {"RISK_OFF": "BEARISH", "RISK_ON": "BULLISH"},
     "XRP": {"RISK_OFF": "BEARISH", "RISK_ON": "BULLISH"},
     "NVDA": {"RISK_OFF": "BEARISH", "RISK_ON": "BULLISH"},
@@ -465,6 +484,35 @@ DIRECT_RELEVANCE = [
      "the event physically involves US monetary policy or Treasury issuance"),
 ]
 
+# ── CRYPTO CATEGORIES JOIN THIS LIST (v5.67) ───────────────────────────
+# One classifier, one answer. The crypto tables live in
+# `crypto_news.py` — asset categories, themes, polarity and the INDIRECT
+# mechanisms — and are appended here rather than classified by a second
+# function. Two classifiers would be two answers for one headline, which
+# is the failure `news_facts` was built to end.
+#
+# THEY ARE APPENDED, NOT PREPENDED. `classify` returns on the first
+# category that matches, so order is precedence: a war headline that
+# also says "bitcoin" is still CONFLICT. The crypto rules resolve the
+# headlines the geopolitical ones do not claim.
+def _crypto_categories() -> list[tuple[str, str, list[str], list[str]]]:
+    from app.services.crypto_news import CRYPTO_CATEGORIES
+
+    return [(name, sev, list(direct) + list(context), pats)
+            for name, sev, direct, context, pats, _pol in CRYPTO_CATEGORIES]
+
+
+CATEGORIES.extend(_crypto_categories())
+
+# What each crypto category ASSERTS about polarity when nothing in the
+# headline flips it. Kept beside the categories it belongs to rather
+# than inside them, so the geopolitical tuples keep their shape.
+def _asserted_polarity() -> dict[str, str]:
+    from app.services.crypto_news import CRYPTO_CATEGORIES
+
+    return {name: pol for name, _s, _d, _c, _p, pol in CRYPTO_CATEGORIES}
+
+
 _SEV_ORDER = [LOW, MEDIUM, HIGH, CRITICAL]
 
 
@@ -511,6 +559,16 @@ def map_assets(headline: str, category: str, symbols: list[str]) -> list[dict]:
     schools reopening reached BTC.
     """
     out: dict[str, dict] = {}
+    # AN ASSET IN ITS OWN CATEGORY IS DIRECT. `DIRECT_RELEVANCE` only
+    # knows the geopolitical physical links (oil infrastructure, chips),
+    # so every crypto asset used to land CONTEXT — including the one its
+    # category was named after: a Chainlink CCIP headline filed LINK as
+    # "conventional context".
+    from app.services.crypto_news import CRYPTO_DIRECT, CRYPTO_DIRECT_REASON
+
+    for sym in CRYPTO_DIRECT.get(category, []):
+        out[sym] = {"symbol": sym, "relevance": DIRECT,
+                    "reason": CRYPTO_DIRECT_REASON, "matched": []}
     for targets, patterns, reason in DIRECT_RELEVANCE:
         if matched := _hits(headline, patterns):
             for sym in targets:
@@ -661,6 +719,8 @@ def classify(headline: str) -> dict:
     Unmatched is not forced into a category: OTHER with no symbols, so an
     unclassifiable headline attaches to nothing rather than to everything.
     """
+    from app.services.crypto_news import themes_for
+
     disqualified = _hits(headline, NOT_MILITARY)
     for category, severity, symbols, patterns in CATEGORIES:
         matched = _hits(headline, patterns)
@@ -723,7 +783,37 @@ def classify(headline: str) -> dict:
                    " → CRITICAL" if systemic else ""))
         status, status_why = _status(headline)
         assets = map_assets(headline, category, list(symbols))
+        # ── INDIRECT (v5.67) ───────────────────────────────────────────
+        # A NAMED MECHANISM connects the event to an asset it does not
+        # directly concern. Inserted after DIRECT/CONTEXT so an asset
+        # that already has a stronger relevance keeps it, and every
+        # entry carries its mechanism — an INDIRECT with no mechanism is
+        # a politer CONTEXT and the distinction dies the first time one
+        # ships empty.
+        from app.services.crypto_news import indirect_for, polarity
+
+        # Only DIRECT blocks an upgrade: INDIRECT names a causal path
+        # where CONTEXT only asserts a mood, so it replaces CONTEXT.
+        direct_syms = {a["symbol"] for a in assets if a["relevance"] == DIRECT}
+        promoted = indirect_for(headline, direct_syms)
+        promoted_syms = {a["symbol"] for a in promoted}
+        assets = [a for a in assets if a["symbol"] not in promoted_syms] + promoted
+        assets.sort(key=lambda e: ({"DIRECT": 0, "INDIRECT": 1}.get(
+            e["relevance"], 2), e["symbol"]))
         direct = [a["symbol"] for a in assets if a["relevance"] == DIRECT]
+        themes = themes_for(headline)
+        pol, pol_why = polarity(headline, _asserted_polarity().get(
+            category, "UNKNOWN"))
+        # PER-ASSET POLARITY. One event is POSITIVE evidence for the
+        # assets it names or reaches by a mechanism, and UNKNOWN for the
+        # ones it only colours: if we cannot say WHY an asset is
+        # relevant, we cannot say the event is favourable to it.
+        from app.services.crypto_news import polarity_for_asset
+
+        for entry in assets:
+            a_pol, a_why = polarity_for_asset(entry["relevance"], pol)
+            entry["evidence_polarity"] = a_pol
+            entry["polarity_why"] = a_why or pol_why
         # CONFIDENCE IS ABOUT THE EVENT, NEVER ABOUT A PRICE. One
         # publisher and an act-word is MEDIUM; corroboration raises it in
         # `store`. A topic-only or retrospective match is LOW, because
@@ -735,8 +825,23 @@ def classify(headline: str) -> dict:
                     + (f"; directly involves {', '.join(direct)}" if direct else "")
                     + f"; {status_why}")
         return {"category": category, "event_type": category, "severity": sev,
-                "direction": direction, "symbols": list(symbols),
+                "direction": direction,
+                # FROM THE ASSET MAP, NOT THE CATEGORY LIST. `symbols`
+                # becomes `affected_symbols`, which every reader filters
+                # on — so an asset reached by a MECHANISM was invisible:
+                # the SEC tokenisation ruling built a correct ETH
+                # INDIRECT entry and then returned no ETH, and /news for
+                # ETH showed nothing.
+                "symbols": [a["symbol"] for a in assets],
                 "note": note[:300], "matched": matched,
+                "themes": themes,
+                # THE EVENT'S BEARING ON THE ASSET'S CASE — never a
+                # market direction. `direction` above is the event's RISK
+                # POLARITY and `news_facts.market_direction` is the
+                # trading one, gated and UNKNOWN. Three fields, three
+                # questions, and the word EVIDENCE is load-bearing
+                # wherever this is rendered.
+                "evidence_polarity": pol, "polarity_why": pol_why,
                 "geography": _label_hits(headline, GEOGRAPHY),
                 "entities": _label_hits(headline, ENTITIES),
                 "status": status, "confidence": conf,
@@ -744,6 +849,11 @@ def classify(headline: str) -> dict:
                 "event_key": event_key(headline)}
     return {"category": "OTHER", "event_type": "OTHER", "severity": LOW,
             "direction": UNCLEAR, "symbols": [],
+            "themes": themes_for(headline), "evidence_polarity": "UNKNOWN",
+            "polarity_why": ("no rule matched, so no evidence was classified "
+                             "— UNKNOWN, never NEUTRAL, which would say the "
+                             "evidence was assessed and found to have no "
+                             "bearing"),
             "note": "no rule matched — attaches to no market, "
                     "rather than to all of them", "matched": [],
             "geography": _label_hits(headline, GEOGRAPHY),
@@ -834,10 +944,11 @@ def reclassify(db: Session, now: datetime | None = None) -> dict:
                   list(row.affected_symbols or []), row.event_type,
                   list(row.geography or []), list(row.entities or []),
                   row.status, row.evidence, list(row.asset_map or []),
-                  row.event_key)
+                  row.event_key, list(row.themes or []), row.evidence_polarity)
         after = (c["category"], c["severity"], c["direction"], list(c["symbols"]),
                  c["event_type"], c["geography"], c["entities"], c["status"],
-                 c["evidence"], c["asset_map"], c["event_key"])
+                 c["evidence"], c["asset_map"], c["event_key"],
+                 c["themes"], c["evidence_polarity"])
         # CONFIDENCE IS BACKFILLED BEFORE THE SHORT-CIRCUIT, and that
         # order is the whole fix. It sat after `continue`, so a row whose
         # CLASSIFICATION was already correct never received one — every
@@ -858,7 +969,8 @@ def reclassify(db: Session, now: datetime | None = None) -> dict:
             continue
         (row.category, row.severity, row.direction, row.affected_symbols,
          row.event_type, row.geography, row.entities, row.status,
-         row.evidence, row.asset_map, row.event_key) = after
+         row.evidence, row.asset_map, row.event_key,
+         row.themes, row.evidence_polarity) = after
         row.mapping_note = c["note"]
         row.updated_at = now
         changed += 1
@@ -946,7 +1058,24 @@ def store(db: Session, items: list[dict], now: datetime | None = None) -> dict:
         sibling = next((r for r in recent if same_event(r.headline, headline)), None)
         key = sibling.event_key if (sibling and sibling.event_key) else c["event_key"]
         conf = c["confidence"]
-        if sibling is not None and (sibling.source or "") != str(item.get("source") or ""):
+
+        # ── SOURCE TIER (v5.67) ────────────────────────────────────────
+        # A tier says who wrote it, not whether it is true. What it DOES
+        # decide is whether this item may contribute evidence at all:
+        # five influencers repeating a claim are one unverified claim,
+        # not five sources. Tier 5 is capped at LOW confidence and is
+        # barred from corroboration below.
+        from app.services.crypto_sources import (SENTIMENT_ONLY_NOTE,
+                                                 is_sentiment_only,
+                                                 may_carry_evidence, tier_for)
+
+        tier = tier_for(str(item.get("source") or ""), url)
+        if not may_carry_evidence(tier):
+            conf = CONF_LOW
+        if (sibling is not None
+                and (sibling.source or "") != str(item.get("source") or "")
+                and may_carry_evidence(tier)
+                and may_carry_evidence(getattr(sibling, "source_tier", None))):
             conf = CONF_HIGH if conf == CONF_MEDIUM else conf
             corroborated += 1
             # The earlier row learns it too: confidence is a property of
@@ -964,8 +1093,15 @@ def store(db: Session, items: list[dict], now: datetime | None = None) -> dict:
             affected_symbols=c["symbols"], mapping_note=c["note"],
             event_type=c["event_type"], geography=c["geography"],
             entities=c["entities"], status=c["status"], confidence=conf,
-            evidence=c["evidence"], asset_map=c["asset_map"],
-            event_key=key, updated_at=now))
+            asset_map=c["asset_map"],
+            event_key=key, updated_at=now,
+            themes=c["themes"], evidence_polarity=c["evidence_polarity"],
+            source_tier=tier,
+            # The sentiment-only caveat is written INTO the evidence
+            # string, so it travels with the row rather than depending on
+            # every reader remembering to check the tier.
+            evidence=((c["evidence"] + " · " + SENTIMENT_ONLY_NOTE)[:500]
+                      if is_sentiment_only(tier) else c["evidence"])))
         # FLUSH, because the session is autoflush=False. Without it the
         # rows added earlier in THIS batch are invisible to the sibling
         # query above, so three publishers arriving in one fetch — the
