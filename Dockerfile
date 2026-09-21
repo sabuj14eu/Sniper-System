@@ -7,6 +7,15 @@ WORKDIR /srv/brotherbot
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 
+# CONFIG IS CODE'S DATA AND MUST SHIP WITH IT. It was missing for one
+# release and the failure was silent in the worst way: `crypto_sources`
+# caught the read error, returned an empty registry, and every publisher
+# became tier UNKNOWN — so the rule barring social posts from
+# corroborating an event was simply OFF in production while every test
+# passed, because tests read the file from the repo.
+# `tests/test_config_ships_569.py` asserts every config path the code
+# reads is copied here.
+COPY config ./config
 COPY app ./app
 COPY scripts ./scripts
 COPY agents ./agents

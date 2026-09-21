@@ -45,8 +45,13 @@ VERIFICATION_MAX_AGE_DAYS = 30
 def _raw() -> dict:
     try:
         return yaml.safe_load(CONFIG.read_text()) or {}
+    except FileNotFoundError:
+        return {"fault": f"feed registry not found at {CONFIG} — it is "
+                         f"probably missing from the container image",
+                "feeds": [], "verify": {}}
     except Exception as exc:                     # noqa: BLE001 — state, not crash
-        return {"fault": f"{type(exc).__name__}", "feeds": [], "verify": {}}
+        return {"fault": f"feed registry unreadable: {type(exc).__name__}",
+                "feeds": [], "verify": {}}
 
 
 def reload() -> None:

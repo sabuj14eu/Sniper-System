@@ -39,11 +39,13 @@ def _registry() -> dict:
     """{domain: tier}, {tier: label}, floor. Cached; data, not code."""
     try:
         raw = yaml.safe_load(CONFIG.read_text()) or {}
-    except Exception:                            # noqa: BLE001 — state, not crash
-        # A missing or broken registry means every publisher is UNKNOWN,
-        # which is the safe direction: unknown may carry evidence as
-        # ordinary press, and nothing is silently promoted or demoted.
-        return {"domains": {}, "labels": {}, "floor": 4, "fault": "registry unreadable"}
+    except FileNotFoundError:
+        return {"domains": {}, "labels": {}, "floor": 4,
+                "fault": f"source-tier registry not found at {CONFIG} — it is "
+                         f"probably missing from the container image"}
+    except Exception as exc:                     # noqa: BLE001 — state, not crash
+        return {"domains": {}, "labels": {}, "floor": 4,
+                "fault": f"source-tier registry unreadable: {type(exc).__name__}"}
     domains, labels = {}, {}
     for tier, block in (raw.get("tiers") or {}).items():
         tier = int(tier)
@@ -79,12 +81,32 @@ def label_for(tier: int | None) -> str:
     return _registry()["labels"].get(tier, "UNKNOWN") if tier else "UNKNOWN"
 
 
+def registry_fault() -> str:
+    """Why the registry could not be read, or "" when it was."""
+    return _registry().get("fault", "")
+
+
 def may_carry_evidence(tier: int | None) -> bool:
     """May an item of this tier raise confidence or corroborate?
 
     Unknown tiers MAY: they are treated as ordinary press until the
     registry says otherwise.
+
+    **BUT A MISSING REGISTRY FAILS CLOSED.** This repository's rule is
+    that a quality gate fails open and a SAFETY gate fails closed, and
+    barring social posts from corroboration is a safety gate: it exists
+    to stop a coordinated social push manufacturing HIGH confidence in
+    an event nobody reported. With no registry every publisher reads
+    UNKNOWN, so failing open here would switch that protection off
+    entirely — which is exactly what happened when `config/` was left
+    out of the image, silently, for a release.
+
+    Nothing corroborates while the registry is unreadable. News still
+    displays; only the confidence RAISE is withheld, and the fault is
+    surfaced rather than swallowed.
     """
+    if registry_fault():
+        return False
     return tier is None or tier <= _registry()["floor"]
 
 
