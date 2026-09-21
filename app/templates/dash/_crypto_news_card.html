@@ -1,0 +1,92 @@
+{# ══ ₿ CRYPTO NEWS EVIDENCE — the compact desk card (v5.67) ════════════
+   THE ONE THING THIS CARD EXISTS TO PREVENT. A reader seeing
+
+       ETH  🟢 BULLISH
+
+   has been told the news system knows where price goes. It does not.
+   So the card shows TWO ROWS, always, and the second is never omitted:
+
+       NEWS EVIDENCE      🟢 POSITIVE   ← the event's bearing on the case
+       TRADING DIRECTION     UNKNOWN   ← gated; the desk's actual verdict
+
+   **The word EVIDENCE is load-bearing** and is printed beside the
+   colour every time. The dot encodes polarity, never direction, and a
+   red dot must not be reachable by a reader as "sell".
+
+   NO COVERAGE ≠ NO NEWS ≠ NEUTRAL. Three different facts, three
+   different lines: nothing can reach this asset · the feed looked and
+   had nothing · the evidence was read and has no sign. ══ #}
+{% if crypto_news %}
+{% set cn = crypto_news %}
+{% set pol_dot = {'POSITIVE':'🟢','NEGATIVE':'🔴','MIXED':'🟡','NEUTRAL':'⚪','UNKNOWN':'⚪'} %}
+{% set pol_style = {'POSITIVE':'text-emerald-300','NEGATIVE':'text-rose-300',
+                    'MIXED':'text-amber-300','NEUTRAL':'text-slate-300',
+                    'UNKNOWN':'text-slate-400'} %}
+<div class="rounded-xl border border-slate-700 bg-slate-900/50 p-3 mb-5">
+  <div class="flex flex-wrap items-baseline gap-2">
+    <span class="text-xs font-bold tracking-wide text-slate-300">₿ CRYPTO NEWS EVIDENCE</span>
+    <span class="text-[10px] text-slate-500">{{ cn.symbol }}</span>
+    <a href="/news?symbol={{ cn.symbol }}"
+       class="ml-auto text-[10px] px-2 py-0.5 rounded bg-slate-800 text-slate-300
+              hover:text-white hover:bg-slate-700 font-semibold">View News →</a>
+  </div>
+
+  {% if cn.fault %}
+  <div class="text-[11px] text-amber-300 mt-1">UNKNOWN — {{ cn.fault }}</div>
+
+  {% elif cn.news_coverage == 'NOT_COVERED' %}
+  <div class="text-sm font-bold text-amber-300 mt-1">NO COVERAGE</div>
+  <div class="text-[10px] text-slate-500">{{ cn.coverage_note }}</div>
+  <div class="text-[10px] text-slate-600 mt-1">A gap in the rules, not a quiet
+    market — and not neutral evidence.</div>
+
+  {% elif cn.news_coverage == 'NONE' %}
+  <div class="text-sm font-bold text-slate-400 mt-1">NO CLASSIFIED EVIDENCE</div>
+  <div class="text-[10px] text-slate-500">The feed can see {{ cn.symbol }} and has
+    no classified event for it. <b>This is not NEUTRAL</b> — nothing was assessed.</div>
+
+  {% else %}
+  {# ── ROW 1: EVIDENCE ─────────────────────────────────────────────── #}
+  <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 mt-2">
+    <div class="rounded border border-slate-800 bg-slate-950/40 p-2">
+      <div class="text-[10px] text-slate-500">NEWS EVIDENCE</div>
+      <div class="text-lg font-bold leading-none {{ pol_style.get(cn.evidence_polarity, 'text-slate-400') }}">
+        {{ pol_dot.get(cn.evidence_polarity, '⚪') }} {{ cn.evidence_polarity }}</div>
+      <div class="text-[10px] text-slate-500 mt-1">
+        the event's bearing on this asset's case — <b>evidence</b>, not a direction</div>
+    </div>
+    {# ── ROW 2: DIRECTION. NEVER OMITTED. ───────────────────────────── #}
+    <div class="rounded border border-slate-800 bg-slate-950/40 p-2">
+      <div class="text-[10px] text-slate-500">TRADING DIRECTION</div>
+      <div class="text-lg font-bold leading-none text-amber-300">{{ cn.direction }}</div>
+      <div class="text-[10px] text-slate-500 mt-1">
+        {% if cn.validated_direction %}validated out-of-sample
+        {% else %}no validated directional evidence{% endif %}</div>
+    </div>
+  </div>
+
+  <div class="text-[11px] text-slate-400 mt-2">
+    Main driver: <b class="text-slate-300">{{ cn.main_driver or '—' }}</b>
+    {%- if cn.themes %} · themes {{ cn.themes | join(', ') }}{% endif %}
+    {%- if cn.latest_headline_age_min is not none %}
+    · freshness <b>{{ cn.latest_headline_age_min }}m</b>{% endif %}
+  </div>
+  <div class="text-[10px] text-slate-500 mt-1">
+    {{ cn.current_event_count }} current
+    {%- if cn.recent_event_count %} · {{ cn.recent_event_count }} recent{% endif %}
+    {%- if cn.stale_event_count %} · <span class="text-amber-400">{{ cn.stale_event_count }} STALE</span>{% endif %}
+    {%- if cn.historical_suppressed %} · {{ cn.historical_suppressed }} historical withheld{% endif %}
+    · event confidence <b>{{ cn.event_confidence }}</b> (that the event is real)
+    {%- if cn.verified_source_count %} · {{ cn.verified_source_count }} verified source(s){% endif %}
+    {%- if cn.sentiment_only_count %}
+    · <span class="text-amber-400">{{ cn.sentiment_only_count }} SENTIMENT ONLY</span>
+      <span class="text-slate-600">(does not corroborate)</span>{% endif %}
+  </div>
+  {% endif %}
+
+  <div class="text-[10px] text-slate-600 mt-2 border-t border-slate-800 pt-1">
+    News is EVIDENCE and CONTEXT. It is not a trade instruction, it creates no
+    entry, stop or target, and the validated production plan is the only
+    executable decision.</div>
+</div>
+{% endif %}

@@ -912,6 +912,7 @@ def trade_desk(request: Request, symbol: str = "", brief_error: str = "",
     from app.services.evidence_lab import desk_summary
     from app.services.feed_diag import feed_diagnosis
     from app.services import bias_card, external, news_facts
+    from app.services.crypto_news import CRYPTO_SYMBOLS
     from app.services.news_lens import headline_for, news_lens
 
     symbols = tracked_symbols(db)
@@ -989,6 +990,11 @@ def trade_desk(request: Request, symbol: str = "", brief_error: str = "",
         # v5.63 — an EXTERNAL author's view, displayed as a quotation and
         # never as evidence. It reaches no engine.
         "external": external.for_symbol(db, symbol) if symbol else None,
+        # v5.67 — the crypto evidence card, shown only for the assets the
+        # crypto layer understands. It reads the SAME summary contract as
+        # the geopolitical block: one classifier, one answer.
+        "crypto_news": (news_facts.summary(db, symbol)
+                        if symbol in CRYPTO_SYMBOLS else None),
         "next_event": bias_card.next_event(db, symbol) if symbol else None,
     })
 

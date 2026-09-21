@@ -1,3 +1,112 @@
+## 5.67 — Crypto News Intelligence: BTC · ETH · LINK · LTC
+
+**SCHEMA CHANGE.** Migration at the end. Built as an extension of the
+v5.57–v5.60 News Facts architecture, not a parallel subsystem: one
+classifier, one answer.
+
+### The two invariants
+
+    NEWS EVIDENCE ≠ TRADING DIRECTION
+    UNKNOWN ≠ NEUTRAL
+
+`evidence_polarity` says whether an event is **favourable to an asset's
+case**. `direction` says which way the instrument moves and is gated by
+`VALIDATED_DIRECTIONS`, still `{}`. POSITIVE is a direction wearing
+different clothes unless the two are separate fields — so they are, and
+**the word EVIDENCE is load-bearing** wherever polarity is rendered.
+
+### Polarity is PER ASSET, which is the half that is easy to miss
+
+One SEC tokenisation ruling is POSITIVE evidence for ETH and LINK and
+**UNKNOWN for BTC**. The rule producing that is not a preference: *if we
+cannot name why an asset is relevant, we cannot say the event is
+favourable to it.* DIRECT and INDIRECT each carry a reason — a subject,
+or a mechanism. CONTEXT asserts only a mood, and a mood has no sign.
+
+    US100  DIRECT    the event is about this asset          POSITIVE
+    ETH    INDIRECT  public-blockchain settlement is the
+                     named venue                            POSITIVE
+    LINK   INDIRECT  tokenized securities require price and
+                     proof-of-reserve oracles               POSITIVE
+    BTC    CONTEXT   broad regulatory tone, no mechanism    UNKNOWN
+    → direction: UNKNOWN for every one of them
+
+### LINK was invisible, and is now first class
+
+Verified before building anything: `LINK` was not in `DEFAULT_SYMBOLS`,
+`covers("LINK")` was `False`, and no reason was recorded — no headline
+could reach it and nothing said so. The ETH bug (v5.54) and the DXY bug
+(v5.55) for a third time.
+
+**LINK is separated by construction, not by tuning.** It is a member of
+no broad crypto category, so a Bitcoin-ETF headline cannot reach it as
+DIRECT however the weights are later tuned. Its own categories —
+`LINK_CCIP`, `LINK_INSTITUTIONAL`, `LINK_ECONOMICS`,
+`LINK_ORACLE_ADOPTION` — are ordered specific-before-broad, because
+`classify` returns on the first match and a bare `\bchainlink\b` claimed
+everything until the reorder.
+
+**LTC joins too**, and differently: it IS in the broad categories (a
+market-structure bill reaches Litecoin as it reaches Bitcoin) but not in
+the BTC-specific ones, so a MicroStrategy purchase cannot arrive as LTC
+evidence.
+
+### INDIRECT, with a mandatory mechanism
+
+A third relevance class between DIRECT and CONTEXT. **An INDIRECT with no
+mechanism is a politer CONTEXT**, and the distinction dies the first time
+one ships empty — so a test enforces the string on the table itself, not
+just on output.
+
+### Source tiers are data
+
+`config/crypto_sources.yaml`; `crypto_sources.py` **names no domain** and
+a test asserts it. Tier 5 is capped at LOW confidence and **barred from
+corroboration**: five influencers repeating a claim are one unverified
+claim, not five sources. That was previously safe only by accident — a
+social item's confidence starts LOW and the raise only fires from MEDIUM.
+**An accident is not a control**, so `_merge` now counts verified sources
+explicitly.
+
+**A tier is not a feed.** Reuters is rated tier 3 and is *not* in
+`DEFAULT_FEEDS` — its RSS 404'd from the box on 2026-09-20. Recorded in
+the table so the next person does not re-add the same URL.
+
+**Prediction markets sit at tier 5 for a different reason**, stated in
+the config: a prediction market cannot report that an event HAPPENED. It
+reports what people are betting it WILL. Polymarket at 70% is a price,
+and a well-informed one — traders there have money at risk — but no
+amount of conviction in a forecast makes it a report.
+
+### The fifth instance of the default fault, found by the test written for the fourth
+
+`geo_events.category` still defaulted to `"OTHER"` — the legacy column
+`event_type_of` falls back to, so the default impersonated a
+classification there exactly as it had on `event_type`. Now empty, and
+`test_no_domain_value_is_used_as_an_accidental_default` walks every
+column of both tables so there is no sixth.
+
+### Two bugs the run found
+
+- **`affected_symbols` came from the category list, not the asset map**,
+  so an asset reached by a MECHANISM was invisible: the SEC ruling built
+  a correct ETH INDIRECT entry and then returned no ETH.
+- **The tier lookup matched the stem `t` (from `t.me`) inside "Nowhere
+  Times"**, so an unknown publisher came back TIER_SOCIAL and was barred
+  from carrying evidence — the failure pointing the wrong way, against
+  the function's own docstring. Whole words, stems of three or more.
+
+### Migration
+
+    ALTER TABLE geo_events ADD COLUMN IF NOT EXISTS themes JSON;
+    ALTER TABLE geo_events ADD COLUMN IF NOT EXISTS evidence_polarity VARCHAR(16) DEFAULT 'UNKNOWN';
+    ALTER TABLE geo_events ADD COLUMN IF NOT EXISTS source_tier INTEGER;
+    CREATE INDEX IF NOT EXISTS ix_geo_events_evidence_polarity ON geo_events (evidence_polarity);
+    CREATE INDEX IF NOT EXISTS ix_geo_events_source_tier ON geo_events (source_tier);
+
+Then **`python scripts/reclassify_geonews.py`** to backfill themes,
+polarity and the new asset maps on existing rows.
+
 ## 5.66 — the chip names which lane it means
 
 **No schema change.**
