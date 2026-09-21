@@ -1,3 +1,28 @@
+## 5.71 — the ingest audit: what arrived vs what a trader can see
+
+**No schema change.** One read-only script.
+
+    docker compose exec -T app python scripts/crypto_audit.py
+
+The verifier answers *did the route work*. The fetcher answers *did items
+arrive*. Neither answers the question that matters:
+
+**what did the classifier make of them, and which can a trader actually
+see?**
+
+Those are different numbers and the gap between them is the point. An
+item stored is not an item shown. An SEC release from four days ago is
+real, correctly ingested, and HISTORICAL — so it sits on `/news` and
+never on the desk until that publisher posts something newer. **A feed
+can be healthy and contribute nothing to today's desk, and that is not a
+fault in either of them.** The audit prints both columns so nobody has to
+infer which is happening.
+
+It also checks the invariant against real rows rather than asserting it:
+**no unclassified row may claim NEUTRAL.** UNKNOWN is the absence of a
+classification; NEUTRAL is a classification that found no bearing. The
+script exits non-zero if any row confuses them.
+
 ## 5.70 — what the first real verification run taught
 
 **No schema change.** Two faults, both found by running the verifier on
