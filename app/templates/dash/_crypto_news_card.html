@@ -37,8 +37,8 @@
   {% elif cn.news_coverage == 'NOT_COVERED' %}
   <div class="text-sm font-bold text-amber-300 mt-1">NO COVERAGE</div>
   <div class="text-[10px] text-slate-500">{{ cn.coverage_note }}</div>
-  <div class="text-[10px] text-slate-600 mt-1">A gap in the rules, not a quiet
-    market — and not neutral evidence.</div>
+  <div class="text-[10px] text-slate-600 mt-1">A broken pipe or a gap in the
+    rules — <b>not</b> a quiet market, and never neutral evidence.</div>
 
   {% elif cn.news_coverage == 'NONE' %}
   <div class="text-sm font-bold text-slate-400 mt-1">NO CLASSIFIED EVIDENCE</div>
@@ -81,6 +81,23 @@
     {%- if cn.sentiment_only_count %}
     · <span class="text-amber-400">{{ cn.sentiment_only_count }} SENTIMENT ONLY</span>
       <span class="text-slate-600">(does not corroborate)</span>{% endif %}
+  </div>
+  {% endif %}
+
+  {# ── FEED HEALTH IS ALWAYS VISIBLE ─────────────────────────────────
+     A dead pipe and a quiet market produce the same empty table, and
+     only one of them is about the world. The counts show on every
+     state, including the healthy one, so a reader never has to wonder
+     which they are looking at. ── #}
+  {% if cn.feed_health %}
+  {% set fh = cn.feed_health %}
+  <div class="text-[10px] mt-2 {{ 'text-amber-300' if fh.healthy == 0 else 'text-slate-500' }}">
+    📡 crypto feeds: <b>{{ fh.healthy }}</b> healthy · {{ fh.failed }} failed ·
+    {{ fh.unverified }} unverified{% if fh.stale_verification %} ·
+    {{ fh.stale_verification }} verification expired{% endif %}
+    {%- if fh.healthy == 0 %} — <b>nothing can arrive</b>{% endif %}
+    {%- if fh.failed_sources %}
+    <span class="text-slate-600">({{ fh.failed_sources[:3] | join('; ') }})</span>{% endif %}
   </div>
   {% endif %}
 

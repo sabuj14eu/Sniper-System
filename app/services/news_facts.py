@@ -523,7 +523,7 @@ def summary(db: Session, symbol: str, now: datetime | None = None) -> dict:
         "evidence_polarity": "UNKNOWN", "main_driver": "",
         "themes": [], "sentiment_only_count": 0,
         "feed_state": "UNKNOWN", "latest_headline_age_min": None,
-        "fault": "", "note": "",
+        "feed_health": None, "fault": "", "note": "",
     }
     try:
         full = for_symbol(db, symbol, now=now, limit=50)
@@ -544,7 +544,25 @@ def summary(db: Session, symbol: str, now: datetime | None = None) -> dict:
     # this asset and has nothing for it — a quiet day. "NOT_COVERED"
     # means no headline could ever reach it — a gap in the rules. Reading
     # those as one word is how a permanently blind asset looks calm.
-    coverage = ("NOT_COVERED" if not full["covered"]
+    # ── FEED HEALTH DECIDES BEFORE EMPTINESS DOES (v5.68) ──────────────
+    # A crypto asset with no items is NOT a quiet market when no crypto
+    # feed is verified and enabled — it is a pipe that cannot deliver.
+    # NO COVERAGE and NO NEWS are different states and only one of them
+    # is about the world.
+    from app.services import feed_registry
+    from app.services.crypto_news import CRYPTO_SYMBOLS
+
+    feed_health = feed_registry.health(now)
+    # "NOTHING CAN ARRIVE" IS ONLY TRUE WHILE NOTHING HAS. The first
+    # version let feed health win outright, so an asset with events
+    # sitting in the table read NO COVERAGE above a list of them — a
+    # claim the same payload disproved. If rows are here, something
+    # delivered them; the health counts still show, as a warning about
+    # what happens next rather than a denial of what already did.
+    crypto_blind = (symbol in CRYPTO_SYMBOLS
+                    and feed_health["coverage"] == "NO_COVERAGE"
+                    and not facts)
+    coverage = ("NOT_COVERED" if (not full["covered"] or crypto_blind)
                 else "NONE" if not facts
                 else "COVERED")
 
@@ -552,7 +570,9 @@ def summary(db: Session, symbol: str, now: datetime | None = None) -> dict:
     return {
         **blank,
         "news_coverage": coverage,
-        "coverage_note": full["coverage_note"],
+        "coverage_note": (feed_health["note"] if crypto_blind
+                          else full["coverage_note"]),
+        "feed_health": feed_health,
         "event_count": len(facts),
         "current_event_count": states.count(CURRENT),
         "recent_event_count": states.count(RECENT),

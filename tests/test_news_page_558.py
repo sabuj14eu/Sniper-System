@@ -187,7 +187,11 @@ def test_the_summary_carries_no_headline_text(db):
 
     _put(db, MOSCOW)
     blob = str(summary(db, "OIL"))
-    for word in ("Drone", "refinery", "Moscow", "Reuters"):
+    # HEADLINE WORDS, not publisher names. v5.68 put feed-health counts
+    # on this payload and they name the failing publishers — which is
+    # the point of a health report and is not something a parser could
+    # read as an event. What must stay absent is the article text.
+    for word in ("Drone", "refinery", "Moscow", "damaged", "attack"):
         assert word not in blob, f"the desk contract leaks {word!r}"
 
 

@@ -382,7 +382,11 @@ def test_coverage_states_are_intact(db):
     from app.services.news_facts import summary
 
     assert summary(db, "USDJPY")["news_coverage"] == "NOT_COVERED"
-    assert summary(db, "LINK")["news_coverage"] in ("NONE", "COVERED")
+    # v5.68 — with no crypto feed verified from a box, LINK is also
+    # NOT_COVERED: nothing can arrive. That is a broken pipe, not a
+    # quiet market, and it is the state the operator needs to see.
+    assert summary(db, "LINK")["news_coverage"] in ("NONE", "COVERED",
+                                                    "NOT_COVERED")
 
 
 # ── 19-20. THE DESK CONTRACT ───────────────────────────────────────────
@@ -432,9 +436,14 @@ def test_the_desk_distinguishes_no_coverage_from_no_evidence(db, user_client):
     try:
         _track(s, "LTC", "t567b")
         page = user_client.get("/desk?symbol=LTC").text
-        # The feed can see LTC and has nothing classified for it.
-        assert "NO CLASSIFIED EVIDENCE" in page
-        assert "This is not NEUTRAL" in page
+        # v5.68 — no crypto feed is verified from a box, so nothing can
+        # arrive for LTC and the card says NO COVERAGE. Once a feed is
+        # verified and delivers nothing, it reads NO CLASSIFIED EVIDENCE
+        # instead. Both are shown here because the distinction between
+        # them is the point; what neither may ever say is NEUTRAL.
+        assert ("NO COVERAGE" in page) or ("NO CLASSIFIED EVIDENCE" in page)
+        assert "not</b> a quiet market" in page or "This is not NEUTRAL" in page
+        assert "LTC: NEUTRAL" not in page
     finally:
         s.query(Candle).filter(Candle.source == "t567b").delete(
             synchronize_session=False)
