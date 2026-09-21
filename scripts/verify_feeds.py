@@ -150,7 +150,13 @@ def main() -> int:
     th = reg.thresholds()
     feeds = reg.all_feeds()
     if not feeds:
-        print("NOT RUNNABLE: the feed registry is empty or unreadable.")
+        # SAY WHICH. "empty or unreadable" covers a missing file, a
+        # broken file and an empty list, and they have different fixes.
+        fault = reg._raw().get("fault", "")
+        print(f"NOT RUNNABLE: {fault or 'the feed registry has no feeds in it'}")
+        if "container image" in fault:
+            print("  Rebuild so config/ ships with the code:")
+            print("    docker compose up -d --build app")
         return 2
 
     results = [check(f, th, now) for f in feeds]

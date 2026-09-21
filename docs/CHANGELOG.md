@@ -1,3 +1,46 @@
+## 5.69 — config was not in the image, and the failure hid itself
+
+**No schema change.** One Dockerfile line, and the two laws it cost.
+
+    NOT RUNNABLE: the feed registry is empty or unreadable
+
+`config/` was never copied into the container. Both YAML registries were
+absent from the image.
+
+### The visible half, and the invisible half
+
+The verifier said it could not read the feed registry — loud, correct,
+and only half the story.
+
+**`crypto_sources` caught its own read error, returned an empty registry,
+and every publisher became tier UNKNOWN.** `may_carry_evidence(None)`
+was True, so **the rule barring social posts from corroborating an event
+was simply OFF in production** — the protection v5.67 was built around,
+silently absent, while every test passed because tests read the file from
+the repo.
+
+### Two laws, both now enforced
+
+**EVERY CONFIG PATH THE CODE READS MUST BE COPIED INTO THE IMAGE.**
+`test_config_ships_569.py` parses the Dockerfile and checks each
+module's `CONFIG` against what it copies. A config file the code reads
+and the image lacks is a feature that works in every test and in no
+deployment.
+
+**A SAFETY GATE FAILS CLOSED.** This repository already had the rule —
+*a quality gate fails open, a safety gate fails closed* — and this is a
+safety gate: it exists to stop a coordinated social push manufacturing
+HIGH confidence in an event nobody reported. **Nothing corroborates while
+the registry is unreadable.** News still displays; only the confidence
+raise is withheld, and the fault is surfaced instead of swallowed.
+
+### And the error message says which
+
+"empty or unreadable" covered a missing file, a broken file and an empty
+list — three different fixes behind one sentence. `FileNotFoundError` now
+names the path and says it is probably missing from the image, and the
+verifier prints the rebuild command underneath it.
+
 ## 5.68 — crypto INGESTION: the route, and only what the box verified
 
 **No schema change.** Two new config files, a verifier, a fetcher.
