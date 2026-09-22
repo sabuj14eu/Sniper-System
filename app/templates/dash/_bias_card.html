@@ -42,7 +42,7 @@
 
     <div class="text-[10px] opacity-70 mt-2 space-y-0.5">
       {% if bias.event_type %}
-      <div>📰 News: <b>{{ bias.impact }}</b> / {{ bias.event_type }}</div>{% endif %}
+      <div>📰 News: <b>{{ bias.impact }}</b> / {{ bias.event_type }}{% if news %} · {{ news.current_event_count }} current · {{ news.stale_event_count }} stale{% if not news.current_event_count %} — the event named here is not current{% endif %}{% endif %}</div>{% endif %}
       <div>📊 Direction confidence: <b>{{ bias.direction_confidence }}</b>
         · Event confidence: <b>{{ bias.event_confidence }}</b></div>
       <div>📈 Evidence: <b>n={{ bias.evidence_n }}</b> ({{ bias.evidence_tier }})</div>

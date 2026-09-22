@@ -108,8 +108,14 @@ def current_news_state(db: Session, symbol: str, now: datetime | None = None) ->
         # macro: the calendar's own reading for this symbol
         ns = news_state(db, symbol, now)
         macro_active = ns["state"] == BLOCK or bool(ns.get("next_high") and (ns["next_high"].get("minutes_to") or 9999) <= 240)
-        if ns["state"] == UNKNOWN and not live:
-            out["macro"] = UNKNOWN
+        cal = ns.get("calendar") or {}
+        if ns["state"] == UNKNOWN:
+            # the calendar READING is UNKNOWN (post older than its limit, or
+            # never logged) — say so with the age, because the fact pack's
+            # "calendar LIVE" uses the events' clock and this uses the post's
+            age = cal.get("age_min")
+            out["macro"] = (f"UNKNOWN (calendar post {age} min old, limit {cal.get('max_age_min')})"
+                            if age is not None else "UNKNOWN (no calendar post logged)")
         else:
             out["macro"] = ACTIVE if macro_active else QUIET
         if macro_active:
@@ -127,10 +133,12 @@ def current_news_state(db: Session, symbol: str, now: datetime | None = None) ->
         out["affected"] = sorted(assets)
         out["transmission"] = sorted(chans)
         out["freshness_min"] = int(min(ages)) if ages else None
+        # nothing current is "—" (nothing to corroborate), never UNKNOWN:
+        # UNKNOWN is reserved for a feed that cannot say
         out["corroborated"] = ("YES" if any(v >= 2 for v in ver_counts) else
-                               "NO" if live else UNKNOWN)
+                               "NO" if live else (UNKNOWN if feed_dead else "—"))
         out["persistence"] = ("ONGOING" if any(types.count(t) >= 2 for t in set(types)) else
-                              "ONE-OFF" if live else UNKNOWN)
+                              "ONE-OFF" if live else (UNKNOWN if feed_dead else "—"))
         out["events"] = [{"event_type": f.get("event_type"), "impact": f.get("impact_class"),
                           "headline": str(f.get("headline") or "")[:90],
                           "age_min": (f.get("freshness") or {}).get("age_min"),

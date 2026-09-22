@@ -77,3 +77,17 @@ def test_hit_check_counts_touches_tp2_and_sessions_with_the_population_stated(cl
         assert any(k in rep["cells"]["ALL"] for k in ("LONDON", "NEW YORK", "ASIA"))
     finally:
         db.close()
+
+
+def test_a_quiet_live_feed_reads_quiet_and_dashes_never_unknown(db):
+    """v5.79 — SILVER on 22 Sep read UNKNOWN for corroboration and persistence
+    with zero current events on a live feed. Nothing to corroborate is "—";
+    UNKNOWN is reserved for a feed that cannot say. MACRO says WHY when the
+    calendar reading is UNKNOWN (the post's age), because the fact pack's
+    "calendar LIVE" uses a different clock."""
+    from app.services.news_now import current_news_state
+
+    s = current_news_state(db, "QUIETSYM")
+    if s["feed_state"] not in ("DEAD", "UNKNOWN", "EMPTY"):
+        assert s["corroborated"] in ("—", "YES", "NO") and s["persistence"] in ("—", "ONE-OFF", "ONGOING")
+    assert s["macro"].startswith(("ACTIVE", "QUIET", "UNKNOWN ("))

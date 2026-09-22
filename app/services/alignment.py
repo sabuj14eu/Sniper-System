@@ -174,8 +174,10 @@ def evidence_alignment(db: Session, symbol: str, now: datetime | None = None,
         d = BULLISH if label == "UP" else BEARISH if label == "DOWN" else NEUTRAL if label == "MIXED" else UNKNOWN
         sources.append(source(f"EMA200 {tf}", "ema", d, ok, f"{label} · {e.get('label_state')}",
                               (e.get("label_reason") or e.get("reason") or f"slope {e.get('slope')}")[:120],
-                              why_not="" if ok else (f"trend label {e.get('label_state')}" if e else
-                                                     "no EMA context in this read (router-supplied)")))
+                              why_not="" if ok else (
+                                  ("EMA MIXED — not directional (price vs a flat EMA200)" if label == "MIXED" else
+                                   f"trend {label} · label {e.get('label_state')}") if e else
+                                  "no EMA context in this read (router-supplied)")))
     except Exception as exc:                     # noqa: BLE001
         sources.append(source(f"EMA200 {tf}", "ema", UNKNOWN, False, "FAULT", str(exc)[:120]))
 

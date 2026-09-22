@@ -1,3 +1,33 @@
+## 5.79 — "the UI should be called unknown bot": the UNKNOWNs that were mine
+
+Shyam's SILVER page at v5.78, read against the code. The alignment was
+right (MIXED: plan and council bullish, 1h structure bearish, named).
+Four things said UNKNOWN or the wrong thing where the honest word
+exists:
+
+- **MACRO: UNKNOWN beside "calendar LIVE"** — two clocks on one page.
+  The fact pack judges the calendar by its events' dates (72 h); the
+  news state judges it by the last POST (180 min). Now the line says
+  why: `MACRO: UNKNOWN (calendar post 214 min old, limit 180)`. If that
+  appears, `news_feed_age` on `/admin/engineering` is the watcher and
+  the brain's hourly push is the cause.
+- **CORROBORATED: UNKNOWN · persistence UNKNOWN with zero current
+  events** — nothing to corroborate is "—"; UNKNOWN is reserved for a
+  feed that cannot say.
+- **EMA200 row "why: trend label TREND"** — now "EMA MIXED — not
+  directional (price vs a flat EMA200)".
+- **NEWS DIRECTION showing "News: HIGH / CONFLICT" while NEWS STATE
+  said QUIET** — the card's event was one of 6 STALE ones. It now says
+  "0 current · 6 stale — the event named here is not current".
+
+Left as they are, because they are true: news direction UNKNOWN (not
+proven, by law), macro pressure ABSENT (v7 rows arrive with P10), KOG
+NO COVERAGE (no report exists). And one for the bot side: the
+auto-weekly-v1 outlook last posted 26 Aug and the weekly view has been
+a GAP for 475 h.
+
+No ALTER. No new route.
+
 ## 5.78 — what is happening is not what is proven: two layers, never one word
 
 Shyam's correction: the desk's UNKNOWN answered "has SignalMesh PROVEN a
