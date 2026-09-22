@@ -65,6 +65,16 @@
     </tr>
     {{ rows(ss, bs) }}
   </table>
+  {% if p.htf %}
+  {# v5.91 — the higher-timeframe references the 12-bar window cannot see; measured, never entries #}
+  <div class="px-3 py-1.5 text-[10px] text-slate-400 border-t border-slate-800">
+    <b class="text-slate-300">HTF LEVELS</b>
+    {% for tf, r in p.htf.ranges.items() %} · {{ tf }}{% if r.bars > 1 %}·{{ r.bars }}{% else %} prior day{% endif %} {{ r.lo_txt }}–{{ r.hi_txt }}{% if r.pos is not none %} (price at {{ r.pos }}){% endif %}{% if r.structure %} {{ r.structure }}{% endif %}{% if r.fresh and r.fresh != 'LIVE' and r.fresh != 'closed' %} <span class="text-amber-400">{{ r.fresh }}</span>{% endif %}{% endfor %}
+    <div>nearest above: {% for a in p.htf.above %}{{ a.name }} {{ a.level }} ({{ a.atr_away }} ATR){% if not loop.last %}, {% endif %}{% else %}none stored{% endfor %}
+      · nearest below: {% for b in p.htf.below %}{{ b.name }} {{ b.level }} ({{ b.atr_away }} ATR){% if not loop.last %}, {% endif %}{% else %}none stored{% endfor %}
+      · {{ p.htf.note }}</div>
+  </div>
+  {% endif %}
   {% if p.behaviour %}{% set bh = p.behaviour %}
   {# v5.88 — the behaviour layer beside the structure: measured, named, its model DARK until evidence #}
   <table class="w-full text-[11px] border-t border-slate-700">

@@ -188,6 +188,56 @@ def annotate_exposure(p: dict, rows: list, heartbeat_min) -> dict:
     return p
 
 
+def htf_levels(db: Session, symbol: str, close: float, atr15: float | None) -> dict:
+    """v5.91 — the higher-timeframe structural references the scalp window
+    cannot see: the session lane's 1h range, the swing lane's 4h range and
+    the prior closed day's high/low, each from stored closed bars, with the
+    nearest level above and below price in 15m-ATR units. References for
+    the reader, never entries — an LLM's "daily supply block" is this row,
+    measured instead of asserted."""
+    from app.models.trading import Candle
+    from app.services.desk import HORIZONS, tf_candidate
+    from app.services.market_time import closed_only
+
+    levels: list[tuple[str, float]] = []
+    ranges = {}
+    for h in HORIZONS:
+        if h["key"] == LANE_KEY:
+            continue
+        try:
+            c = tf_candidate(db, symbol, h["tf"], h["lookback"], h["engine"])
+            if c.get("recent_high") is not None and c.get("recent_low") is not None:
+                ranges[h["tf"]] = {"hi": c["recent_high"], "lo": c["recent_low"], "bars": h["lookback"],
+                                   "fresh": c.get("freshness"), "structure": c.get("structure")}
+                levels += [(f"{h['tf']} high", float(c["recent_high"])), (f"{h['tf']} low", float(c["recent_low"]))]
+        except Exception:  # noqa: BLE001
+            continue
+    try:
+        days = (db.query(Candle).filter(Candle.symbol == symbol, Candle.tf == "1d")
+                .order_by(Candle.ts.desc()).limit(3).all())
+        days.reverse()
+        closed = closed_only(days, "1d")
+        if closed:
+            d = closed[-1]
+            ranges["1d"] = {"hi": float(d.high), "lo": float(d.low), "bars": 1, "fresh": "closed", "structure": None,
+                            "ts": d.ts}
+            levels += [("prior day high", float(d.high)), ("prior day low", float(d.low))]
+    except Exception:  # noqa: BLE001
+        pass
+    above = sorted([(n, v) for n, v in levels if v > close], key=lambda kv: kv[1])
+    below = sorted([(n, v) for n, v in levels if v < close], key=lambda kv: -kv[1])
+
+    def _d(v):
+        return round(abs(v - close) / atr15, 2) if atr15 else None
+
+    return {"ranges": {tf: {**r, "hi_txt": px(r["hi"], symbol), "lo_txt": px(r["lo"], symbol),
+                            "pos": (round((close - r["lo"]) / (r["hi"] - r["lo"]), 2) if r["hi"] > r["lo"] else None)}
+                       for tf, r in ranges.items()},
+            "above": [{"name": n, "level": px(v, symbol), "atr_away": _d(v)} for n, v in above[:2]],
+            "below": [{"name": n, "level": px(v, symbol), "atr_away": _d(v)} for n, v in below[:2]],
+            "note": "references from stored closed bars — not entries; the LIMIT rows above use the 12-bar window only"}
+
+
 def _balance(db: Session, user_id: int | None) -> float | None:
     from app.models.trading import MT5Account
 
@@ -234,6 +284,10 @@ def panels(db: Session, snapshots: dict, now: datetime | None = None, user_id: i
             base.update(p, ok=True, bars=c.get("bars"), lane_age_min=c.get("age_min"))
             exp = exposure or {}
             annotate_exposure(base, exp.get(sym) or [], exp.get("_heartbeat_min"))
+            try:
+                base["htf"] = htf_levels(db, sym, close, atr)
+            except Exception:  # noqa: BLE001
+                base["htf"] = None
             # v5.88 — the behaviour layer beside the structure line, per asset, with its own evidence
             try:
                 from app.services.combined_context import why_no_trade

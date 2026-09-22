@@ -1,3 +1,16 @@
+## 5.91 — HTF LEVELS on the panel: the references an LLM asserts, measured
+
+Shyam compared the panel with a Gemini and a GPT plan built on daily and
+H1 supply/demand levels. The honest gap: the 12-bar scalp window cannot
+see those levels, so the panel had nothing to say about 4383 or 4312.
+Now every panel carries an HTF LEVELS row from stored closed bars — the
+session lane's 1h·24 range, the swing lane's 4h·40 range (each with the
+price's position and its structure word) and the prior closed day's
+high/low — with the nearest level above and below price in 15m-ATR
+units. References for the reader, never entries: the LIMIT rows still
+use the 12-bar window only, and no level is asserted from a narrative.
+No schema change. Test: `test_htf_levels_are_measured_references_with_distances`.
+
 ## 5.90 — the gate says how old the bias is
 
 Shyam's 4350 paste: structure HH/HL, behaviour TRENDING (BULLISH), and

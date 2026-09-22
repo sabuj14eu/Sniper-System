@@ -114,3 +114,26 @@ def test_gate_names_the_bias_age():
                    bias="bearish", news="LOW", fresh=True, balance=5773.0, bias_age_h=10.9)
     assert p["buy"]["gate_fails"] == ["bias bearish (council 10.9h old, valid ≤ 24h)"]
     assert p["sell"]["gate_fails"] == ["against structure HH/HL"]
+
+
+def test_htf_levels_are_measured_references_with_distances(client):
+    """v5.91 — the 1h / 4h ranges and the prior closed day, nearest above and
+    below price in ATR15, from stored bars; nothing when nothing is stored."""
+    from datetime import datetime, timedelta, timezone
+    from app.database import SessionLocal
+    from app.models.trading import Candle
+
+    db = SessionLocal()
+    try:
+        r = sp.htf_levels(db, "HTFX", 100.0, 1.0)
+        assert r["above"] == [] and r["below"] == [] and r["ranges"] == {}
+        now = datetime.now(timezone.utc).replace(hour=0, minute=0, second=0, microsecond=0)
+        db.add(Candle(symbol="HTFX", tf="1d", ts=now - timedelta(days=2), open=100.0, high=104.0, low=97.0, close=101.0, volume=1, source="t591"))
+        db.add(Candle(symbol="HTFX", tf="1d", ts=now - timedelta(days=1), open=101.0, high=103.0, low=98.0, close=100.0, volume=1, source="t591"))
+        db.commit()
+        r = sp.htf_levels(db, "HTFX", 100.0, 1.0)
+        assert "1d" in r["ranges"] and r["ranges"]["1d"]["hi"] == 103.0 and r["ranges"]["1d"]["lo"] == 98.0
+        assert r["above"][0]["name"] == "prior day high" and r["above"][0]["atr_away"] == 3.0
+        assert r["below"][0]["name"] == "prior day low" and r["below"][0]["atr_away"] == 2.0
+    finally:
+        db.query(Candle).filter(Candle.symbol == "HTFX").delete(); db.commit(); db.close()
