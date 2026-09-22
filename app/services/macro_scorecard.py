@@ -96,7 +96,7 @@ CATEGORIES = [
         (r"non-?farm", "Non-Farm Payrolls", True),
         (r"unemployment rate", "Unemployment Rate", False),
         (r"average hourly earnings", "Avg Hourly Earnings MoM", True),
-        (r"jobless claims", "Initial Jobless Claims", False),
+        (r"jobless claims|unemployment claims", "Initial Jobless Claims", False),
         (r"\badp\b", "ADP Employment", True),
         (r"jolts", "JOLTS Job Openings", True),
     ]),
@@ -176,6 +176,27 @@ def board(db: Session, now: datetime | None = None,
             .filter(EconomicEvent.currency == "USD",
                     EconomicEvent.event_time >= since, EconomicEvent.event_time <= until)
             .order_by(EconomicEvent.event_time.desc()).all())
+    # v5.80 — WHY a figure is missing. The feed carries ONE WEEK and the
+    # actual arrives only through the hourly re-post, so a release that
+    # happened while the calendar post was down (INC-0014, the wiped
+    # crontab) can never be filled in later. That is MISSED, a different
+    # fact from "the feed carried no actual"; the page says which.
+    from app.models.platform import WebhookLog
+
+    posts = [aware(w.created_at) for w in db.query(WebhookLog)
+             .filter(WebhookLog.endpoint == "/webhooks/brain/news",
+                     WebhookLog.created_at >= since).all()]
+
+    def _why_no_figure(e: EconomicEvent) -> tuple[str, str]:
+        t = aware(e.event_time)
+        after = [p for p in posts if t <= p <= t + timedelta(days=7)]
+        if not after:
+            return ("MISSED", "no calendar post was logged in the 7 days after this release — the "
+                              "feed carries one week, so the figure can no longer arrive by itself "
+                              "(a historical re-post would fill it)")
+        return ("NO ACTUAL", f"the calendar posted {len(after)} time(s) after this release and carried "
+                             f"no actual for it")
+
     cats = []
     for cat_name, patterns in CATEGORIES:
         # Newest RELEASED wins for the comparison; if an indicator has no
@@ -197,8 +218,10 @@ def board(db: Session, now: datetime | None = None,
         for _pat, label, higher in patterns:
             e = released.get(label) or pending.get(label)
             state = _row_state(e, now)
+            why_kind, why = _why_no_figure(e) if state == NO_FIGURE else ("", "")
             row = {
                 "label": label, "state": state, "state_note": STATE_NOTE[state],
+                "why_kind": why_kind, "why": why,
                 "higher_is_usd_bullish": higher,
                 "title": e.title if e else None,
                 "period": aware(e.event_time) if e else None,
@@ -271,6 +294,7 @@ def _coverage(cats: list[dict]) -> dict:
     total = len(rows) or 1
     by_state = {s: sum(1 for r in rows if r["state"] == s)
                 for s in (RELEASED, SCHEDULED, NO_FIGURE, NOT_IN_WINDOW)}
+    by_state["MISSED"] = sum(1 for r in rows if r.get("why_kind") == "MISSED")
     return {"indicators": len(rows), "by_state": by_state,
             "released_pct": round(by_state[RELEASED] / total * 100),
             "note": ("a monthly indicator releases once a month and the feed posts one "

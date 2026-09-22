@@ -14,7 +14,7 @@
     <b class="text-slate-200">Coverage {{ cov.released_pct }}%</b> —
     {{ cov.by_state.RELEASED }} released ·
     {{ cov.by_state.SCHEDULED }} scheduled ·
-    {{ cov.by_state.NO_FIGURE }} no figure ·
+    {{ cov.by_state.NO_FIGURE }} no figure (of which {{ cov.by_state.MISSED }} MISSED while the calendar post was down) ·
     {{ cov.by_state.NOT_IN_WINDOW }} not in window, of {{ cov.indicators }} indicators.
     <span class="text-slate-500">{{ cov.note }}</span>
   </div>
@@ -58,7 +58,7 @@
       {% endfor %}
       <td class="p-2 text-xs italic {{ dir_style.get(r.expected_implies, 'text-slate-600') }}">{{ r.expected_implies }}</td>
       <td class="p-2"><span class="px-1.5 py-0.5 rounded text-[10px] font-bold {{ state_style[r.state] }}"
-            title="{{ r.state_note }}">{{ r.state }}</span></td>
+            title="{{ r.state_note }}">{{ r.state }}</span>{% if r.why_kind %} <span class="text-[10px] {{ 'text-rose-300' if r.why_kind == 'MISSED' else 'text-slate-400' }}" title="{{ r.why }}">{{ r.why_kind }}</span>{% endif %}</td>
     </tr>
     {% endfor %}
     {# ── 🔮 THE FORECAST ROW (v5.51) ──────────────────────────────────

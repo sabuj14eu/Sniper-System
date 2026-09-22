@@ -1,3 +1,20 @@
+## 5.80 — a missing figure says why: MISSED is not NO ACTUAL
+
+Shyam's `/macro` page: 27 of 29 indicators NO_FIGURE, every row carrying
+a forecast and a previous, none an actual, dates back to 14 Aug. The
+cause is on the bot box, INC-0014: the crontab was wiped, the hourly
+calendar re-post is how an actual arrives, and the feed carries one
+week — so a release that happened while the post was down can never be
+filled in by itself. The page now says that per row: **MISSED** (no
+calendar post logged in the 7 days after the release) apart from **NO
+ACTUAL** (the feed posted and carried none), with the MISSED count in
+the coverage line. A historical re-post would fill them: the ingest
+updates an existing row's actual on re-post (v2.9). One title alias:
+ForexFactory says "Unemployment Claims" where the table said "jobless
+claims" — the next event on the desk was invisible to the scorecard.
+
+No ALTER. No new route.
+
 ## 5.79 — "the UI should be called unknown bot": the UNKNOWNs that were mine
 
 Shyam's SILVER page at v5.78, read against the code. The alignment was
