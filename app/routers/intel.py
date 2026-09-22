@@ -990,6 +990,7 @@ def trade_desk(request: Request, symbol: str = "", brief_error: str = "",
         # v5.75 — build order 1: the alignment read model, fed the SAME fact
         # pack this render already built, so two cards cannot disagree.
         "alignment": (_desk_alignment(db, symbol, facts) if symbol else None),
+        "news_now": (_desk_news_now(db, symbol) if symbol else None),
         # v5.63 — an EXTERNAL author's view, displayed as a quotation and
         # never as evidence. It reaches no engine.
         "external": external.for_symbol(db, symbol) if symbol else None,
@@ -1570,3 +1571,12 @@ def hits_page(request: Request, days: int = 14, db: Session = Depends(get_db),
     return templates.TemplateResponse(request, "dash/hits.html", {
         "user": user, "active": "desk", "now": utcnow(),
         "rep": run(db, days=days, include_all=True)})
+
+
+def _desk_news_now(db, symbol):
+    from app.services.news_now import current_news_state
+
+    try:
+        return current_news_state(db, symbol)
+    except Exception as exc:                     # noqa: BLE001
+        return {"line": f"NEWS STATE: UNKNOWN — {str(exc)[:80]}", "state": "UNKNOWN", "authority": ""}

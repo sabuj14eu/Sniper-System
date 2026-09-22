@@ -1,3 +1,33 @@
+## 5.78 — what is happening is not what is proven: two layers, never one word
+
+Shyam's correction: the desk's UNKNOWN answered "has SignalMesh PROVEN a
+directional edge from this news?" and was read as "SignalMesh knows
+nothing about the news". Two questions, two layers.
+
+- **`services/news_now.py` — CURRENT NEWS STATE** (`news-now-v1`),
+  available now from collected evidence, composed over the one
+  classifier (`news_facts.board`) and the calendar reading: highest
+  impact, GEO / POLICY / MACRO active or quiet (or UNKNOWN when the feed
+  is dead), affected assets, transmission channels (a disclosed table
+  per event type: RISK, OIL, USD, RATES, INFLATION, TRADE, POLICY,
+  CRYPTO), freshness in minutes, corroboration (verified sources ≥ 2),
+  persistence (ONGOING when a type repeats), the top events, and beside
+  it DIRECTIONAL VALIDATION: NOT PROVEN until `VALIDATED_DIRECTIONS`
+  carries n ≥ 20. One line on the desk's NEWS CONTEXT block. Never a
+  direction, never an order.
+- **The alignment card carries both layers**: "current evidence — what
+  is happening" (the news line; the KOG view AS STATED with its horizon
+  and freshness, and KOG VALIDATED DIRECTIONAL VALUE: NOT VALIDATED)
+  above "validated predictive evidence — what counts". UNKNOWN in the
+  count means not proven, never not known.
+- **The hit check answers the completion audit**: entries touched, never
+  touched, SL, TP1, TP2 (replayed on its own), open, not measured — as
+  TOTALS with the POPULATION and period stated in words; cuts by family,
+  council status, side and session (London / New York / Asia by the
+  print's UTC time); on `/hits` and in `scripts.signal_hit_check` text.
+
+Tests: `tests/test_news_now_578.py`. No ALTER. No new route.
+
 ## 5.77 — the hit check as a page
 
 `/hits?days=14` renders `scripts.signal_hit_check` for a browser: the

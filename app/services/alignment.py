@@ -252,6 +252,24 @@ def evidence_alignment(db: Session, symbol: str, now: datetime | None = None,
     except Exception as exc:                     # noqa: BLE001
         sources.append(source("KOG external view", "external", UNKNOWN, False, "FAULT", str(exc)[:120]))
 
+    # v5.78 — TWO LAYERS, never one word. `current` says what is happening
+    # (collected evidence: the news state, the KOG view as stated);
+    # `sources[*].counted` says what has earned a count (validated,
+    # fresh, for this lane). UNKNOWN in the count means "not proven";
+    # it never means "nothing is known".
+    current = {"news": None, "kog": None}
+    try:
+        from app.services.news_now import current_news_state
+
+        current["news"] = current_news_state(db, symbol, now)
+    except Exception as exc:                     # noqa: BLE001
+        current["news"] = {"line": f"NEWS STATE: UNKNOWN — {str(exc)[:80]}", "state": UNKNOWN}
+    kog = next((x for x in sources if x["kind"] == "external"), None)
+    if kog is not None:
+        current["kog"] = ({"view": f"{kog['direction']} · {kog['state']}", "detail": kog["detail"],
+                           "validated": "NOT VALIDATED — an external view is never measured on this system's data"}
+                          if kog["state"] != "NO COVERAGE" else {"view": "NO COVERAGE", "detail": kog["detail"],
+                                                                 "validated": ""})
     result = combine(sources)
     return {"rule": RULE, "symbol": symbol, "as_of": now, "lane": lane, "tf": tf,
-            "sources": sources, "words": words, "authority": AUTHORITY, **result}
+            "sources": sources, "words": words, "current": current, "authority": AUTHORITY, **result}
