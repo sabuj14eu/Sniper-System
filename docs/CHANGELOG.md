@@ -1,3 +1,12 @@
+## 5.90 — the gate says how old the bias is
+
+Shyam's 4350 paste: structure HH/HL, behaviour TRENDING (BULLISH), and
+the BUY side still WATCH on "bias bearish" — a council word 10.9 h old.
+The gate now says so: `bias bearish (council 10.9h old, valid ≤ 24h)`, so
+the reader sees the age of the word that blocks a side, and the metals
+bias-window decision in OPEN_ITEMS has its number beside it. Displacement
+figures in the behaviour sentence are rounded. No schema change.
+
 ## 5.89 — the layer says what is FORMING, reads the fast feed, and one panel on both pages
 
 Shyam's paste at 15:xx: GOLD read TRANSITION while price went 4315 → 4350

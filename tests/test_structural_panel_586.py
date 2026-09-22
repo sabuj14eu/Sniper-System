@@ -107,3 +107,10 @@ def test_hierarchy_line_makes_at_zone_a_distance_not_a_signal(client):
             assert r["status"]["trade"] == "VALID" or r["status"]["reason"]
     finally:
         db.close()
+
+
+def test_gate_names_the_bias_age():
+    p = sp.compute("GOLD", hi=4352.99, lo=4322.59, atr=9.11, close=4350.96, structure="HH/HL",
+                   bias="bearish", news="LOW", fresh=True, balance=5773.0, bias_age_h=10.9)
+    assert p["buy"]["gate_fails"] == ["bias bearish (council 10.9h old, valid ≤ 24h)"]
+    assert p["sell"]["gate_fails"] == ["against structure HH/HL"]

@@ -53,7 +53,8 @@ LANE_KEY = "scalp"                                # 15m · 12-bar window · fast
 PANEL_RISK_PCT = 1.0                              # Pine "Risk Per Trade (%)" default; a setting, disclosed
 
 
-def _gate_word(side: str, structure: str | None, bias: str | None, news: str | None, fresh: bool) -> tuple[str, list[str]]:
+def _gate_word(side: str, structure: str | None, bias: str | None, news: str | None, fresh: bool,
+               bias_age_h: float | None = None) -> tuple[str, list[str]]:
     fails = []
     if not fresh:
         fails.append("candles not LIVE")
@@ -62,7 +63,7 @@ def _gate_word(side: str, structure: str | None, bias: str | None, news: str | N
     elif (side == "BUY" and structure != "HH/HL") or (side == "SELL" and structure != "LH/LL"):
         fails.append(f"against structure {structure}")
     if bias and ((side == "BUY" and bias == "bearish") or (side == "SELL" and bias == "bullish")):
-        fails.append(f"bias {bias}")
+        fails.append(f"bias {bias}" + (f" (council {bias_age_h:.1f}h old, valid ≤ 24h)" if bias_age_h is not None else ""))
     if news == "HIGH":
         fails.append("news HIGH")
     return ("VALID" if not fails else "WATCH"), fails
@@ -70,7 +71,7 @@ def _gate_word(side: str, structure: str | None, bias: str | None, news: str | N
 
 def compute(symbol: str, hi: float, lo: float, atr: float, close: float, *, structure: str | None,
             bias: str | None, news: str | None, fresh: bool, balance: float | None,
-            risk_pct: float = PANEL_RISK_PCT) -> dict:
+            risk_pct: float = PANEL_RISK_PCT, bias_age_h: float | None = None) -> dict:
     """Pure. Every number from the five inputs and the disclosed constants."""
     from app.services.desk import distance_note
 
@@ -105,7 +106,7 @@ def compute(symbol: str, hi: float, lo: float, atr: float, close: float, *, stru
         r_tp1 = round(abs(tp1 - entry) / risk, 2) if risk > 0.001 else None
         r_tp2 = round(abs(tp2 - entry) / risk, 2) if risk > 0.001 else None
         d = distance_note(close, entry, atr, ot)
-        word, fails = _gate_word(name, structure, bias, news, fresh)
+        word, fails = _gate_word(name, structure, bias, news, fresh, bias_age_h)
         if warn:
             word = "WATCH"
             fails = [warn.lower()] + fails
@@ -133,7 +134,7 @@ def compute(symbol: str, hi: float, lo: float, atr: float, close: float, *, stru
         ot = f"{name} STOP"
         beyond = close > trig if name == "BUY" else close < trig
         warn = "PRICE BEYOND TRIGGER" if beyond else ""
-        word, fails = _gate_word(name, structure, bias, news, fresh)
+        word, fails = _gate_word(name, structure, bias, news, fresh, bias_age_h)
         if warn:
             word, fails = "WATCH", [warn.lower()] + fails
         d = distance_note(close, trig, atr, ot)
@@ -225,9 +226,11 @@ def panels(db: Session, snapshots: dict, now: datetime | None = None, user_id: i
                 out.append(base)
                 continue
             fresh = (c.get("freshness") == "LIVE") and (ds is None or ds["freshness"]["candles"]["state"] == "LIVE")
+            bias_age_min = (ds["freshness"].get("bias") or {}).get("age_min") if ds else None
             p = compute(sym, hi, lo, atr, close, structure=c.get("structure"),
                         bias=(ds["market"].get("validated_bias") if ds else None),
-                        news=(ds["news"].get("risk") if ds else None), fresh=fresh, balance=balance)
+                        news=(ds["news"].get("risk") if ds else None), fresh=fresh, balance=balance,
+                        bias_age_h=(round(bias_age_min / 60, 1) if bias_age_min is not None else None))
             base.update(p, ok=True, bars=c.get("bars"), lane_age_min=c.get("age_min"))
             exp = exposure or {}
             annotate_exposure(base, exp.get(sym) or [], exp.get("_heartbeat_min"))

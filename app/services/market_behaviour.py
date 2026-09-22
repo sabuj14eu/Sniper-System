@@ -143,6 +143,8 @@ def compute(bars: list, now: datetime | None = None, *, structure: str | None = 
             i -= 1
         body4 = sum(_body(b) for b in last4) / 4
         d8, d20 = m.get("disp8"), m.get("disp20")
+        d8 = round(d8, 2) if d8 is not None else None
+        d20 = round(d20, 2) if d20 is not None else None
         c8 = float(bars[-9].close) if n >= 9 else last_c
         move_dir = "BULLISH" if last_c > c8 else "BEARISH" if last_c < c8 else None
         pos = m.get("close_pos_20")
@@ -209,7 +211,7 @@ def compute(bars: list, now: datetime | None = None, *, structure: str | None = 
         elif trending:
             state = TRENDING
             direction = "BULLISH" if structure == "HH/HL" else "BEARISH"
-            why = f"structure {structure} with {d20} ATR of 20-bar displacement and the close at the extreme"
+            why = f"structure {structure} with {round(d20, 2)} ATR of 20-bar displacement and the close at the extreme"
         elif session_changed:
             state, direction = TRANSITION, None
             why = f"session changed {prev_session} → {out['session']} within {TRANSITION_MIN} min — the new session's range is not formed"
