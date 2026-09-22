@@ -1,3 +1,10 @@
+## 5.95 — the current price on the panel header
+
+Shyam: "you should add here current price." The header showed the 15m
+close only, up to 30 minutes behind. It now leads with `now 4361.54 (1m ·
+2 min · −1.56 vs close)` from the newest closed sub-15m bar when one is
+stored, then the 15m close, ATR and feed state. No schema change.
+
 ## 5.94 — fuel policy is an ENERGY event; the diesel export ban was invisible
 
 Shyam asked whether the bot understood "Trump says US export ban on

@@ -348,6 +348,7 @@ def fast_read(db: Session, symbol: str, now: datetime | None = None, atr15: floa
         direct = bool(move_atr is not None and move_atr >= FAST_MOVE_ATR and agree >= FAST_AGREE)
         return {"state": "DIRECT MOVE IN PROGRESS" if direct else "QUIET", "direction": direction if direct else None,
                 "tf": tf, "bars": len(bars), "age_min": age, "move": round(move, 5), "move_atr": move_atr,
+                "last": last, "last_ts": aware(bars[-1].ts),
                 "agree": round(agree, 2),
                 "detail": (f"{tf} · last {FAST_WINDOW_MIN} min: {move:+.5g} ({move_atr} ATR15) · {ups}↑ {dns}↓ closes · "
                            f"{'DIRECT MOVE ' + direction if direct else 'below ' + str(FAST_MOVE_ATR) + ' ATR15 or mixed closes'}")}

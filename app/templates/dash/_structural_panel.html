@@ -41,7 +41,7 @@
   <div class="flex items-baseline justify-between px-3 py-2 bg-slate-800/60">
     <div><b class="text-white text-base">{{ p.symbol }}</b>
       <span class="text-[10px] text-slate-500 ml-1">{{ p.lane }}</span></div>
-    <div class="text-[10px] text-slate-500 text-right">{% if p.ok %}close {{ p.close_txt }} · ATR {{ p.atr_txt }} · {{ p.market_data }}{% if p.age_min is not none %} · {{ p.age_min | round(0) | int }}m{% endif %}{% else %}{{ p.market_data }}{% endif %}</div>
+    <div class="text-[10px] text-slate-500 text-right">{% if p.ok %}{% if p.now_price %}<b class="text-white text-xs">now {{ p.now_price.price }}</b> <span>({{ p.now_price.tf }} · {{ p.now_price.age_min }} min · {{ '%+g' % p.now_price.vs_close }} vs close)</span> · {% endif %}15m close {{ p.close_txt }} · ATR {{ p.atr_txt }} · {{ p.market_data }}{% if p.age_min is not none %} · {{ p.age_min | round(0) | int }}m{% endif %}{% else %}{{ p.market_data }}{% endif %}</div>
   </div>
   {% if p.ok %}
   {% if p.status %}

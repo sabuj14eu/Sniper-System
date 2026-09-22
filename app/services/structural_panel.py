@@ -328,6 +328,10 @@ def panels(db: Session, snapshots: dict, now: datetime | None = None, user_id: i
             # v5.92 — TWO WITNESSES: when the 1m feed is arriving and the 15m feed is stale for the
             # same asset, the 15m SERIES stopped — a reporter/ingest fault, not a market break.
             fast = (base.get("behaviour") or {}).get("fast") or {}
+            # v5.95 — the CURRENT price beside the 15m close: the newest closed sub-15m bar, with its age
+            base["now_price"] = ({"price": px(fast["last"], sym), "tf": fast.get("tf"), "age_min": fast.get("age_min"),
+                                  "vs_close": px_round(float(fast["last"]) - float(close), sym)}
+                                 if fast.get("last") is not None else None)
             base["feed_fault"] = None
             if base["market_data"] != "LIVE" and fast.get("state") in ("QUIET", "DIRECT MOVE IN PROGRESS") \
                     and fast.get("age_min") is not None and fast["age_min"] <= 5:

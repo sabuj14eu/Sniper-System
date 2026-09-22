@@ -276,6 +276,7 @@ def test_v589_forming_next_steps_fast_read_and_bias_split(client):
         f = mb.fast_read(db, "FASTX", now, atr15=10.0)
         assert f["state"] == "DIRECT MOVE IN PROGRESS" and f["direction"] == "BULLISH" and f["tf"] == "1m"
         assert f["move_atr"] >= 0.75 and f["agree"] == 1.0
+        assert f["last"] == 4314.0 and f["last_ts"] is not None       # v5.95: the current price rides on the read
         f = mb.fast_read(db, "FASTX", now + timedelta(hours=2), atr15=10.0)
         assert f["state"] == "STALE"
         ev = mb.evidence(db, "FASTX", "BREAKOUT")
