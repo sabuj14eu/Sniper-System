@@ -22,6 +22,16 @@ COPY agents ./agents
 # v5.25.3 — Brother Developer Phase 1 (read-only intelligence) rides in the image
 COPY tools ./tools
 
+# STATE IS NOT CONFIG AND MUST OUTLIVE THE IMAGE. Feed verification
+# results are what THIS MACHINE FOUND, and v5.68 wrote them to
+# `config/feed_state.yaml` — inside the container's writable layer,
+# which a rebuild throws away. Nine verified feeds became zero on the
+# next deploy, silently, and the platform correctly reported NO
+# COVERAGE for a pipe nobody had broken. The directory is created here
+# so the named volume in docker-compose.yml inherits its ownership;
+# a volume mounted over a path the image does not have comes up
+# root-owned and the app cannot write to it.
+RUN mkdir -p /srv/brotherbot/state
 RUN useradd -m brotherbot && chown -R brotherbot /srv/brotherbot
 USER brotherbot
 

@@ -51,6 +51,17 @@ def main() -> int:
               + (f"  ({'; '.join(health['failed_sources'][:4])})"
                  if health['failed_sources'] else ""))
         print(f"Coverage:  {health['coverage']}")
+        # THE CAUSE IS PRINTED UNCONDITIONALLY, AND FIRST AMONG THE
+        # THINGS THAT EXPLAIN A ZERO. `health()` has always carried
+        # `fault`; this script computed it and did not show it, so
+        # "Healthy: 0 · Failed: 0 · NO_COVERAGE" was read as a feed
+        # problem when it means NO FEED HAS EVER BEEN VERIFIED HERE —
+        # nothing failed, because nothing was tried. A diagnostic that
+        # is computed and withheld is a diagnostic that does not exist.
+        if health.get("fault"):
+            print(f"FAULT:     {health['fault']}")
+        elif health["coverage"] == "NO_COVERAGE":
+            print(f"           {health['note']}")
 
         print("\nLast item per asset:")
         for sym in CRYPTO_SYMBOLS:
