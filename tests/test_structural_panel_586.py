@@ -137,3 +137,34 @@ def test_htf_levels_are_measured_references_with_distances(client):
         assert r["below"][0]["name"] == "prior day low" and r["below"][0]["atr_away"] == 2.0
     finally:
         db.query(Candle).filter(Candle.symbol == "HTFX").delete(); db.commit(); db.close()
+
+
+def test_two_witnesses_name_a_stopped_15m_series(client):
+    """v5.92 — 15m STALE while 1m bars arrive is a feed fault, said on the panel."""
+    from datetime import datetime, timedelta, timezone
+    from app.database import SessionLocal
+    from app.models.trading import Candle
+
+    db = SessionLocal()
+    try:
+        now = datetime.now(timezone.utc).replace(second=0, microsecond=0)
+        t0 = now - timedelta(minutes=90)                       # 15m bars end 90 minutes ago
+        px = 100.0
+        for i in range(260):
+            ts = t0 - timedelta(minutes=15 * (260 - i))
+            db.add(Candle(symbol="SPLTX", tf="15m", ts=ts, open=px, high=px + 0.8, low=px - 0.8,
+                          close=px + (0.3 if i % 2 else -0.3), volume=1, source="t592"))
+            px += (0.3 if i % 2 else -0.3)
+        for i in range(14, 0, -1):                             # 1m bars still arriving
+            db.add(Candle(symbol="SPLTX", tf="1m", ts=now - timedelta(minutes=i + 1), open=px, high=px + 0.1,
+                          low=px - 0.1, close=px, volume=1, source="t592"))
+        db.commit()
+        ds = {"meta": {"symbol": "SPLTX"}, "freshness": {"candles": {"state": "STALE", "age_min": 90.0}, "bias": {}},
+              "market": {"structure": "MIXED", "validated_bias": None, "last_bar_ts": None}, "news": {"risk": "LOW"},
+              "fingerprint": "abc"}
+        p = sp.panels(db, {"SPLTX": ds}, now, symbols=["SPLTX"], exposure={"SPLTX": [], "_heartbeat_min": None})[0]
+        if p["ok"]:
+            assert p["feed_fault"] and p["feed_fault"].startswith("15m feed stale") and "1m bars arrive" in p["feed_fault"]
+            assert p["status"]["trade"] == "BLOCKED"
+    finally:
+        db.query(Candle).filter(Candle.symbol == "SPLTX").delete(); db.commit(); db.close()

@@ -1,3 +1,13 @@
+## 5.92 — two witnesses on the panel: a stopped 15m series is named as a fault
+
+Shyam's GOLD paste: 15m STALE 86 min while the LIVE 1m row read QUIET
+with a bar 2 minutes old. Two feeds for one asset disagreeing is not a
+market break — the 15m series stopped (reporter or ingest). The panel
+header now says `⚠ FEED FAULT — 15m feed stale (86 min) while 1m bars
+arrive (2 min) — the 15m series stopped … every level above is from the
+old series`, under the BLOCKED line. The constitution's clock rule,
+applied to display. No schema change.
+
 ## 5.91 — HTF LEVELS on the panel: the references an LLM asserts, measured
 
 Shyam compared the panel with a Gemini and a GPT plan built on daily and

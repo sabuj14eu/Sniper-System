@@ -1,3 +1,12 @@
+## FEED FAULT SEEN 2026-09-23 (bot side): GOLD/SILVER 15m stopped while 1m flowed
+
+The panel read 15m STALE 86 min and 1m QUIET 2 min old for both metals at
+once. The 15m push (or its ingest) stopped ~70 min before the paste while
+1m kept arriving. Bot side: check the reporter's 15m loop and the
+platform's candle report for that window. Platform: `⚠ FEED FAULT` now
+names it on the panel (v5.92). Falsifier: 15m age > 30 min while 1m age
+≤ 5 min on any tracked asset, outside a broker break.
+
 ## MARKET BEHAVIOUR LAYER (v5.88–5.89) — what is still open
 
 - **SHYAM'S DECISION — bias validity for metals.** The council bias is

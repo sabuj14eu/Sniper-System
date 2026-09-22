@@ -313,6 +313,15 @@ def panels(db: Session, snapshots: dict, now: datetime | None = None, user_id: i
                 base["behaviour"] = {"state": "UNKNOWN", "why": f"fault: {type(exc).__name__}", "evidence": {"status": "INSUFFICIENT", "n": 0},
                                      "model": "none", "model_rule": "", "volatility": "UNKNOWN", "session_regime": "", "checks": []}
                 base["why_no_trade"] = {"code": "UNKNOWN", "text": "NO TRADE — behaviour read failed"}
+            # v5.92 — TWO WITNESSES: when the 1m feed is arriving and the 15m feed is stale for the
+            # same asset, the 15m SERIES stopped — a reporter/ingest fault, not a market break.
+            fast = (base.get("behaviour") or {}).get("fast") or {}
+            base["feed_fault"] = None
+            if base["market_data"] != "LIVE" and fast.get("state") in ("QUIET", "DIRECT MOVE IN PROGRESS") \
+                    and fast.get("age_min") is not None and fast["age_min"] <= 5:
+                base["feed_fault"] = (f"15m feed stale ({int(base['age_min'] or 0)} min) while {fast.get('tf')} bars arrive "
+                                      f"({fast['age_min']} min) — the 15m series stopped: a reporter / ingest fault, not a market "
+                                      f"break; every level above is from the old series")
             # v5.89 — the hierarchy, explicit, so AT ZONE is never read as "sell now":
             # PROXIMITY (the nearest row's distance) · TRADE STATUS (VALID / BLOCKED) · BLOCK REASON
             rows_ = [("SELL LMT", base["sell"]), ("BUY LMT", base["buy"]),
