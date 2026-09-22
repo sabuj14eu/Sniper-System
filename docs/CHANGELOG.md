@@ -1,3 +1,52 @@
+## 5.88 — MARKET BEHAVIOUR: a second evidence layer beside structure, and WHY NO TRADE
+
+Shyam's architecture review (2026-09-22): "MIXED structure must not mean
+the market has no usable information, and it must not be converted into
+BUY/SELL to create trades." The honest audit answer first: before this
+release SignalMesh did NOT understand market behaviour beyond textbook
+structure. `market-state-v1` (v5.81) measured the VOLATILITY regime
+(percentiles, impulse, rejection, extending) and `scanner.regime_of` only
+restated the council bias as BULL/BEAR TREND or RANGE. Neither named a
+breakout, a sweep, compression or a direct move, and neither reached the
+combined context or any gate.
+
+- **`services/market_behaviour.py`** (`behaviour-v1`) — deterministic, no
+  LLM, from the same closed 15m bars: TRENDING · RANGE · BREAKOUT ·
+  EXPANSION · COMPRESSION · LIQUIDITY SWEEP · REVERSAL · MOMENTUM / DIRECT
+  MOVE · EVENT-DRIVEN · TRANSITION · UNKNOWN. Every state has a stated
+  measurement (prior-range persistence, sweep wick with close back inside,
+  consecutive closes × body ratio × displacement, market-state percentiles,
+  rejected impulse, coil, session change, event window from the calendar
+  and the geo feed) and a fixed priority. Direction is measured for the
+  moving states and against the swept/rejected side; RANGE, COMPRESSION,
+  TRANSITION and UNKNOWN have none. Every check is listed with HOLDS / no.
+- **Entry models named, all DARK**: pullback/retest · breakout continuation
+  · range rejection · liquidity sweep reversal · momentum continuation ·
+  compression → expansion · event/expansion (wait). Each names its panel
+  row and its rule; none is armed; the existing engines are untouched.
+- **Evidence per asset × behaviour** (`market_behaviour.evidence`): the
+  collector now tags every observation with the behaviour at decision
+  time (`LaneObservation.context.behaviour`, append-only JSON, no schema
+  change), so buckets are MEASURED from here on and never reconstructed.
+  INSUFFICIENT n<20 · DEVELOPING 20–99 · JUDGEABLE ≥100; VALIDATED only
+  when a second population agrees. Today every bucket reads INSUFFICIENT
+  n=0, which is the truth. GOLD never borrows SILVER's numbers.
+- **Combined context** counts a directional behaviour as a CURRENT
+  RESPONSE fact and carries the word in the label: `BEARISH / EXPANSION`,
+  `MIXED RANGE — NO EDGE`, `BEARISH BREAKOUT — WAIT FOR VALID ENTRY
+  CONDITION`, `MIXED / EXPANSION` when the move opposes the bias. Never
+  a BUY/SELL from MIXED structure.
+- **WHY NO TRADE**, five situations that used to read as one WAIT: STALE
+  DATA · EVENT RISK / MACRO PENDING · MT5 EXPOSURE CONFLICT · RANGE / NO
+  EDGE · <behaviour> BUT ENTRY NOT YET VALID · STRUCTURE MIXED · NO VALID
+  SETUP — on the desk card, on every panel, first in the scalp row.
+- **Panel rows** under STRUCTURE: MARKET BEHAVIOUR · VOLATILITY REGIME ·
+  SESSION REGIME · ENTRY MODEL → row · EVIDENCE STATUS (n, expectancy) ·
+  WHY NO TRADE. Telegram scalp adds Behaviour · model · evidence.
+- No schema change. Tests: `test_market_behaviour_588.py` — one synthetic
+  series per behaviour, the priority, the three label examples, the five
+  WHY NO TRADE classes, the calendar event window, the collector tag.
+
 ## 5.87 — the panel's review fixes: MT5 exposure per side, stop orders as full rows, R multiples
 
 A reviewer's three asks before calling the trade page production-ready.

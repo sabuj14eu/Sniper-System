@@ -162,7 +162,8 @@ def rows(db: Session, snapshots: dict, setups: list, exposure: dict | None = Non
         pick = select(sym, cands, atr)
         row["refusals"] = pick["refusals"]
         if not pick["valid"]:
-            row["reason"] = "NO VALID SCALP — " + " · ".join(pick["refusals"])
+            wnt = (row.get("combined") or {}).get("why_no_trade") or ""
+            row["reason"] = (wnt + " · " if wnt else "") + "NO VALID SCALP — " + " · ".join(pick["refusals"])
             out.append(row)
             continue
         s = pick["setup"]

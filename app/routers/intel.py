@@ -996,7 +996,7 @@ def trade_desk(request: Request, symbol: str = "", brief_error: str = "",
         # pack this render already built, so two cards cannot disagree.
         "alignment": (_desk_alignment(db, symbol, facts) if symbol else None),
         # v5.86 — the combined market context, composed from the same rows
-        "combined": (_desk_combined(db, symbol, facts) if symbol else None),
+        "combined": (_desk_combined(db, symbol, facts, view) if symbol else None),
         "news_now": (_desk_news_now(db, symbol) if symbol else None),
         "market_state": (_desk_market_state(db, symbol) if symbol else None),
         # v5.63 — an EXTERNAL author's view, displayed as a quotation and
@@ -1627,12 +1627,15 @@ def hits_page(request: Request, days: int = 14, db: Session = Depends(get_db),
         "rep": run(db, days=days, include_all=True)})
 
 
-def _desk_combined(db, symbol, facts):
+def _desk_combined(db, symbol, facts, view=None):
     from app.services.combined_context import combined_context, compact
 
     fp = facts if isinstance(facts, dict) and not facts.get("fault") else None
+    plan_ready = None
+    if isinstance(view, dict) and isinstance(view.get("plan"), dict):
+        plan_ready = view["plan"].get("status") == "READY"          # the planner's own word
     try:
-        c = combined_context(db, symbol, fp=fp)
+        c = combined_context(db, symbol, fp=fp, plan_ready=plan_ready)
         c["short"] = compact(c)
         return c
     except Exception as exc:                     # noqa: BLE001 — a card, never a blank page

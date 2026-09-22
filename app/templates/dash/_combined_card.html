@@ -19,6 +19,8 @@
     <div><span class="text-slate-500">OIL</span> <b class="text-white">{{ c.oil }}</b></div>
     <div><span class="text-slate-500">SESSION</span> <b class="text-white">{{ c.session }}</b></div>
     <div><span class="text-slate-500">MARKET STATE</span> <b class="text-white">{{ c.market_state }}</b></div>
+    <div><span class="text-slate-500">BEHAVIOUR</span> <b class="text-white">{{ c.behaviour }}</b> <span class="text-slate-600">{{ c.behaviour_dir }}</span></div>
+    <div><span class="text-slate-500">ENTRY MODEL</span> <b class="text-white">{{ c.model }}</b> <span class="text-slate-600">evidence {{ c.evidence }} n={{ c.evidence_n }}</span></div>
     <div><span class="text-slate-500">PRODUCTION PLAN</span> <b class="text-white">{{ c.plan }}</b></div>
     <div><span class="text-slate-500">MT5 EXPOSURE</span> <b class="text-white">{{ c.mt5 }}</b></div>
   </div>
@@ -36,6 +38,12 @@
     <div class="text-[10px] text-slate-500 mt-2">FACT = what happened / was measured · CONTEXT = what it conventionally affects (never counted) · VALIDATED EFFECT = this system's own out-of-sample evidence · CURRENT RESPONSE = what price is doing. Conventions not counted: {{ combined.conventions_not_counted | join(', ') or 'none directional' }}.</div>
   </details>
   <div class="text-sm text-slate-200 mt-3"><b>COMBINED CONCLUSION.</b> {{ combined.conclusion }}</div>
+  {% if combined.why_no_trade %}<div class="text-xs mt-1 {{ 'text-emerald-300' if combined.why_no_trade.code == 'VALID SETUP' else 'text-amber-200' }}"><b>{{ combined.why_no_trade.text }}</b></div>{% endif %}
+  {% if combined.behaviour and combined.behaviour.checks %}
+  <details class="mt-2 text-[11px] text-slate-500"><summary class="cursor-pointer">behaviour-v1 checks — every definition tested, in priority order</summary>
+    <table class="data w-full mt-1">{% for name, ok, detail in combined.behaviour.checks %}<tr><td>{{ name }}</td><td class="{{ 'text-emerald-400' if ok else 'text-slate-500' }}">{{ 'HOLDS' if ok else 'no' }}</td><td class="text-slate-400">{{ detail }}</td></tr>{% endfor %}</table>
+  </details>
+  {% endif %}
   <div class="text-[10px] text-slate-600 mt-1">{{ combined.authority }}</div>
 </div>
 {% endif %}

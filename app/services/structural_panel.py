@@ -231,6 +231,27 @@ def panels(db: Session, snapshots: dict, now: datetime | None = None, user_id: i
             base.update(p, ok=True, bars=c.get("bars"), lane_age_min=c.get("age_min"))
             exp = exposure or {}
             annotate_exposure(base, exp.get(sym) or [], exp.get("_heartbeat_min"))
+            # v5.88 — the behaviour layer beside the structure line, per asset, with its own evidence
+            try:
+                from app.services.combined_context import why_no_trade
+                from app.services.market_behaviour import behaviour as _behaviour, evidence as _evidence
+
+                b = _behaviour(db, sym, now, structure=c.get("structure"))
+                ev = _evidence(db, sym, b["state"])
+                valid = next((x["order_type"] for x in (base["sell"], base["buy"]) if x["gate"] == "VALID"), None)
+                base["behaviour"] = {"state": b["state"], "direction": b.get("direction"), "why": b.get("why"),
+                                     "volatility": b.get("volatility"), "session_regime": b.get("session_regime"),
+                                     "model": b.get("model"), "model_rule": b.get("model_rule"), "model_row": b.get("model_row"),
+                                     "evidence": ev, "checks": b.get("checks") or []}
+                base["why_no_trade"] = why_no_trade(
+                    fresh=fresh, news_risk=(ds["news"].get("risk") if ds else None),
+                    event_open=bool((b.get("event_window") or {}).get("open")),
+                    mt5_state=base["mt5"]["state"], behaviour=b["state"], structure=c.get("structure"),
+                    valid_setup=(f"{valid} (structural gate)" if valid else None))
+            except Exception as exc:  # noqa: BLE001
+                base["behaviour"] = {"state": "UNKNOWN", "why": f"fault: {type(exc).__name__}", "evidence": {"status": "INSUFFICIENT", "n": 0},
+                                     "model": "none", "model_rule": "", "volatility": "UNKNOWN", "session_regime": "", "checks": []}
+                base["why_no_trade"] = {"code": "UNKNOWN", "text": "NO TRADE — behaviour read failed"}
         except Exception as exc:  # noqa: BLE001 — a panel, never a blank page
             base["why"] = f"fault: {type(exc).__name__}: {str(exc)[:100]}"
         out.append(base)

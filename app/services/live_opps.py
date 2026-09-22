@@ -368,6 +368,7 @@ def _fmt_alert(s: dict) -> tuple[str, str]:
                  f"News: {(s.get('combined') or {}).get('news', 'UNKNOWN')} (calendar risk {s['news']})",
                  f"War: {(s.get('combined') or {}).get('war', 'UNKNOWN')}",
                  f"DXY: {(s.get('combined') or {}).get('dxy', 'UNKNOWN')} · US10Y: {(s.get('combined') or {}).get('us10y', 'UNKNOWN')}",
+                 f"Behaviour: {(s.get('combined') or {}).get('behaviour', 'UNKNOWN')} · model {(s.get('combined') or {}).get('model', 'none')} · evidence {(s.get('combined') or {}).get('evidence', 'INSUFFICIENT')} (n={(s.get('combined') or {}).get('evidence_n', 0)})",
                  f"Market state: {s.get('market_state') or 'UNKNOWN'}",
                  f"Scale: {(s.get('scalp_scale') or {}).get('why', '—')}", "",
                  f"MT5: {MT5_WORD.get(mt5['state'], mt5['state'])} — {mt5['note']}"]

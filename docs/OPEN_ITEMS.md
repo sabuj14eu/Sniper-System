@@ -1,3 +1,16 @@
+## MARKET BEHAVIOUR LAYER (v5.88) — what is still open
+
+- **Every entry model is DARK**: evidence per GOLD/SILVER × behaviour starts
+  at n=0 on deploy and grows one row per closed bar per lane. First honest
+  reading at n≥20 per cell (~a week of bars per behaviour, longer for the
+  rare ones); nothing arms before then, and VALIDATED needs v7's fills.
+  Falsifier: an EVIDENCE STATUS other than INSUFFICIENT with n<20.
+- **Thresholds are v1 constants** (2 closes for a break, 4 closes / 0.6
+  body / 1.5 ATR for momentum, p20/p30 for compression, ±45 min event
+  window, 30 min transition). They are disclosed on the card; a change is
+  behaviour-v2, never an edit in place.
+- **Duration ("since N bars") not measured** in v1.
+
 ## LIVE OPPORTUNITIES (v5.82–5.86, Shyam's work orders 2026-09-22) — what is still open
 
 - **Structural panel on real bars** (v5.86): the GOLD screenshot is

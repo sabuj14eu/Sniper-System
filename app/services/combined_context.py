@@ -67,9 +67,33 @@ def inp(name: str, layer: str, direction: str = UNKNOWN, state: str = UNKNOWN, d
             "counts": counts, "why_not": "" if counts else (why_not or f"{layer.lower()} — not counted")}
 
 
+def why_no_trade(*, fresh: bool, news_risk: str | None, event_open: bool, mt5_state: str,
+                 behaviour: str | None, structure: str | None, valid_setup: str | None) -> dict:
+    """v5.88 — five different situations that used to read as one WAIT.
+    Deterministic, first match, every input named."""
+    if valid_setup:
+        return {"code": "VALID SETUP", "text": f"VALID SETUP — {valid_setup}"}
+    if not fresh:
+        return {"code": "STALE DATA", "text": "NO TRADE — STALE DATA (candles not LIVE)"}
+    if news_risk == "HIGH" or event_open:
+        return {"code": "EVENT RISK", "text": "NO TRADE — EVENT RISK / MACRO PENDING"
+                + (" (calendar HIGH window)" if news_risk == "HIGH" else " (event window open)")}
+    if mt5_state in ("POSITION OPEN", "PENDING", "PENDING EXISTS", "OPPOSITE"):
+        return {"code": "MT5 EXPOSURE", "text": f"NO NEW TRADE — MT5 EXPOSURE CONFLICT ({mt5_state})"}
+    if behaviour in ("RANGE", "COMPRESSION"):
+        return {"code": "RANGE / NO EDGE", "text": f"NO TRADE — {behaviour} / NO EDGE (range rejection model DARK: evidence insufficient)"}
+    if behaviour in ("EXPANSION", "EVENT-DRIVEN", "BREAKOUT", "MOMENTUM / DIRECT MOVE", "LIQUIDITY SWEEP", "REVERSAL"):
+        return {"code": "ENTRY NOT VALID", "text": f"NO TRADE — {behaviour} BUT ENTRY NOT YET VALID (wait for the model's condition)"}
+    if structure not in ("HH/HL", "LH/LL"):
+        return {"code": "STRUCTURE MIXED", "text": f"NO TRADE — STRUCTURE {structure or 'UNKNOWN'} (behaviour {behaviour or 'UNKNOWN'} adds no direction)"}
+    return {"code": "NO VALID SETUP", "text": "NO TRADE — NO VALID SETUP FROM ANY SOURCE"}
+
+
 def combine(symbol: str, inputs: list[dict], plan: dict, news: dict, war: dict, macro: dict,
-            mt5: dict, session: str) -> dict:
-    """The pure rule. Every input stays in the output with its layer."""
+            mt5: dict, session: str, behaviour: dict | None = None) -> dict:
+    """The pure rule. Every input stays in the output with its layer.
+    `behaviour` (v5.88): {"state", "direction"} from behaviour-v1 — a
+    CURRENT RESPONSE fact when directional, and the word in the label."""
     counted = [i for i in inputs if i["counts"]]
     bull = [i["name"] for i in counted if i["direction"] == BULLISH]
     bear = [i["name"] for i in counted if i["direction"] == BEARISH]
@@ -98,7 +122,21 @@ def combine(symbol: str, inputs: list[dict], plan: dict, news: dict, war: dict, 
     else:
         state, direction = ALIGNED, (BULLISH if bull else BEARISH)
         why = f"{len(counted)} counted facts agree {direction}: {', '.join(bull or bear)}"
-    label = (f"{direction} / {state}" if state == ALIGNED else state) + qual
+    bh = (behaviour or {}).get("state") or None
+    if bh is None:
+        label = (f"{direction} / {state}" if state == ALIGNED else state) + qual
+    elif state == ALIGNED:
+        label = f"{direction} / {bh}" + qual
+        if bh == "BREAKOUT" and not plan_dir:
+            label = f"{direction} BREAKOUT — WAIT FOR VALID ENTRY CONDITION" + qual
+    elif state == CONFLICT:
+        label = f"CONFLICT / {bh}" + qual
+    elif bh in ("RANGE", "COMPRESSION"):
+        label = f"MIXED {bh} — NO EDGE" + qual
+    elif state == MIXED:
+        label = f"MIXED / {bh}" + qual
+    else:
+        label = f"UNKNOWN / {bh}" + qual
     conventions = [i["name"] for i in inputs if i["layer"] == "CONTEXT" and i["direction"] in DIRECTIONAL]
     not_counted = [f"{i['name']} ({i['why_not']})" for i in inputs if not i["counts"]]
 
@@ -118,6 +156,8 @@ def combine(symbol: str, inputs: list[dict], plan: dict, news: dict, war: dict, 
         parts.append("geopolitical risk is ACTIVE")
     parts.append(f"validated news direction is {news.get('validated_direction', UNKNOWN)}")
     parts.append(f"macro effect is {'validated' if macro.get('validated') else 'UNKNOWN'}")
+    if bh:
+        parts.insert(1 if st else 0, f"behaviour {bh}" + (f" ({(behaviour or {}).get('direction', '').lower()})" if (behaviour or {}).get("direction") else ""))
     plan_txt = (f"Production {plan['direction']} plan exists ({plan.get('order_type') or plan['status']})"
                 if plan_dir else f"no READY production plan ({plan.get('status') or 'NONE'})")
     conclusion = (f"{symbol} — COMBINED CONTEXT: {label}. " + ", ".join(parts) + f". {plan_txt}; "
@@ -126,7 +166,8 @@ def combine(symbol: str, inputs: list[dict], plan: dict, news: dict, war: dict, 
             "qualifier": qual.strip(), "why": why, "counted": [i["name"] for i in counted],
             "bullish": bull, "bearish": bear, "not_counted": not_counted, "conventions_not_counted": conventions,
             "unknown_effects": unknown_effects, "inputs": inputs, "plan": plan, "news": news, "war": war,
-            "macro": macro, "mt5": mt5, "session": session, "conclusion": conclusion, "authority": AUTHORITY}
+            "macro": macro, "mt5": mt5, "session": session, "conclusion": conclusion, "authority": AUTHORITY,
+            "behaviour": behaviour}
 
 
 # ------------------------------------------------------------ composer (reads existing read models only)
@@ -151,7 +192,8 @@ def _macro_market(db: Session, sym: str, now: datetime) -> dict:
 
 
 def combined_context(db: Session, symbol: str, now: datetime | None = None, ds: dict | None = None,
-                     fp: dict | None = None, exposure: dict | None = None, lane: str = "intraday") -> dict:
+                     fp: dict | None = None, exposure: dict | None = None, lane: str = "intraday",
+                     plan_ready: bool | None = None) -> dict:
     """Never raises. Composes alignment-v1, news-now-v1, the macro bias rows,
     market-state-v1, the calendar card and the MT5 heartbeat read into one
     combined context. Nothing is recomputed that already has a home."""
@@ -281,7 +323,47 @@ def combined_context(db: Session, symbol: str, now: datetime | None = None, ds: 
         inputs.append(inp("MT5 exposure", "FACT", UNKNOWN, mt5["state"], mt5["detail"], why_not="exposure, not a direction"))
     except Exception as exc:  # noqa: BLE001
         inputs.append(inp("MT5 exposure", "FACT", UNKNOWN, "FAULT", str(exc)[:120]))
-    out = combine(symbol, inputs, plan, news, war, macro, mt5, session)
+    bh = None
+    try:
+        # v5.88 — the second, independent layer: market behaviour from the same closed 15m bars
+        from app.services.market_behaviour import behaviour as _behaviour, evidence as _evidence
+
+        st15 = None
+        if ds is not None:
+            st15 = ds["market"].get("structure")
+        elif fp is not None:
+            st15 = ((fp.get("structure") or {}).get("15m") or {}).get("state")
+        b = _behaviour(db, symbol, now, structure=st15)
+        ev = _evidence(db, symbol, b["state"])
+        bh = {"state": b["state"], "direction": b.get("direction"), "why": b.get("why"), "model": b.get("model"),
+              "model_rule": b.get("model_rule"), "model_row": b.get("model_row"), "volatility": b.get("volatility"),
+              "session_regime": b.get("session_regime"), "event_window": b.get("event_window"),
+              "evidence": ev, "checks": b.get("checks"), "measures": b.get("measures")}
+        counts = b.get("direction") in DIRECTIONAL and b["state"] != UNKNOWN
+        inputs.append(inp("market behaviour", "RESPONSE", b.get("direction") or UNKNOWN, b["state"],
+                          (b.get("why") or "")[:160], counts=counts,
+                          why_not="" if counts else f"behaviour {b['state']} has no direction"))
+    except Exception as exc:  # noqa: BLE001
+        inputs.append(inp("market behaviour", "RESPONSE", UNKNOWN, "FAULT", str(exc)[:120]))
+    out = combine(symbol, inputs, plan, news, war, macro, mt5, session, behaviour=bh)
+    fresh = True
+    if ds is not None:
+        fresh = ds["freshness"]["candles"]["state"] == "LIVE"
+    # v5.88 fix (caught by the suite): "VALID SETUP" is the PLANNER's word (READY after its own
+    # gates), never the alignment row's "approved and fresh" — one word must not carry two facts.
+    ready = plan_ready if plan_ready is not None else (
+        ((ds.get("decision") or {}).get("status") == "READY") if ds is not None else None)
+    if ready:
+        valid = f"production {plan.get('direction') or ''} plan (planner READY)".replace("  ", " ")
+    elif ready is None and plan.get("status") == "READY":
+        valid = f"approved {plan.get('direction') or ''} signal — planner gates not read on this card".replace("  ", " ")
+    else:
+        valid = None
+    out["why_no_trade"] = why_no_trade(
+        fresh=fresh, news_risk=(ds["news"].get("risk") if ds else None),
+        event_open=bool((bh or {}).get("event_window", {}).get("open")) if bh else False,
+        mt5_state=mt5.get("state", UNKNOWN), behaviour=(bh or {}).get("state"),
+        structure=(ds["market"].get("structure") if ds else None), valid_setup=valid)
     out["as_of"] = now
     out["lane"] = lane
     return out
@@ -306,4 +388,10 @@ def compact(c: dict) -> dict:
             "war": c.get("war", {}).get("state", UNKNOWN),
             "dxy": g("DXY"), "us10y": g("US10Y"), "oil": g("OIL"),
             "session": c.get("session"), "plan": (c.get("plan") or {}).get("direction") or "NONE",
-            "mt5": (c.get("mt5") or {}).get("state", UNKNOWN), "market_state": g("market state", "state")}
+            "mt5": (c.get("mt5") or {}).get("state", UNKNOWN), "market_state": g("market state", "state"),
+            "behaviour": ((c.get("behaviour") or {}).get("state") or UNKNOWN),
+            "behaviour_dir": ((c.get("behaviour") or {}).get("direction") or "—"),
+            "model": ((c.get("behaviour") or {}).get("model") or "none"),
+            "evidence": (((c.get("behaviour") or {}).get("evidence") or {}).get("status") or "INSUFFICIENT"),
+            "evidence_n": (((c.get("behaviour") or {}).get("evidence") or {}).get("n") or 0),
+            "why_no_trade": ((c.get("why_no_trade") or {}).get("text") or "")}

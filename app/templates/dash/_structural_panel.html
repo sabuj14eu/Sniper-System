@@ -57,6 +57,24 @@
     </tr>
     {{ rows(ss, bs) }}
   </table>
+  {% if p.behaviour %}{% set bh = p.behaviour %}
+  {# v5.88 — the behaviour layer beside the structure: measured, named, its model DARK until evidence #}
+  <table class="w-full text-[11px] border-t border-slate-700">
+    <tr><td class="px-3 py-1 text-slate-500 w-36">STRUCTURE</td><td class="px-2 py-1 text-white">{{ p.structure or 'UNKNOWN' }}</td></tr>
+    <tr class="border-t border-slate-800"><td class="px-3 py-1 text-slate-500">MARKET BEHAVIOUR</td>
+      <td class="px-2 py-1"><b class="{{ 'text-emerald-300' if bh.direction == 'BULLISH' else 'text-rose-300' if bh.direction == 'BEARISH' else 'text-amber-300' }}">{{ bh.state }}{% if bh.direction %} ({{ bh.direction }}){% endif %}</b>
+        <div class="text-[10px] text-slate-500">{{ bh.why }}</div></td></tr>
+    <tr class="border-t border-slate-800"><td class="px-3 py-1 text-slate-500">VOLATILITY REGIME</td><td class="px-2 py-1 text-slate-200">{{ bh.volatility }}</td></tr>
+    <tr class="border-t border-slate-800"><td class="px-3 py-1 text-slate-500">SESSION REGIME</td><td class="px-2 py-1 text-slate-200">{{ bh.session_regime or '—' }}</td></tr>
+    <tr class="border-t border-slate-800"><td class="px-3 py-1 text-slate-500">ENTRY MODEL</td>
+      <td class="px-2 py-1 text-slate-200">{{ bh.model }}{% if bh.model_row %} → {{ bh.model_row }} row{% endif %}<div class="text-[10px] text-slate-500">{{ bh.model_rule }}</div></td></tr>
+    <tr class="border-t border-slate-800"><td class="px-3 py-1 text-slate-500">EVIDENCE STATUS</td>
+      <td class="px-2 py-1 {{ 'text-amber-300' if bh.evidence.status == 'INSUFFICIENT' else 'text-sky-300' }}"><b>{{ bh.evidence.status }}</b> · n={{ bh.evidence.n }}{% if bh.evidence.expectancy is not none %} · {{ '%+.2f' % bh.evidence.expectancy }}R{% endif %}
+        <div class="text-[10px] text-slate-500">{{ bh.evidence.note }} · {{ p.symbol }} only, never borrowed from another asset</div></td></tr>
+    <tr class="border-t border-slate-800"><td class="px-3 py-1 text-slate-500">WHY NO TRADE</td>
+      <td class="px-2 py-1 {{ 'text-emerald-300' if p.why_no_trade.code == 'VALID SETUP' else 'text-slate-200' }}">{{ p.why_no_trade.text }}</td></tr>
+  </table>
+  {% endif %}
   <div class="px-3 py-1.5 text-[10px] text-slate-500 border-t border-slate-800">
     <div><b class="{{ 'text-fuchsia-300' if p.mt5.state == 'POSITION OPEN' else 'text-amber-300' if p.mt5.state in ('PENDING', 'UNKNOWN') else 'text-slate-400' }}">MT5 {{ p.mt5.state }}</b> — {{ p.mt5.rows | join(' · ') }}</div>
     range {{ p.lo_txt }}–{{ p.hi_txt }} ({{ p.range_atr }} ATR) · structure {{ p.structure or 'UNKNOWN' }} · bias {{ p.bias or '—' }} · news {{ p.news or '—' }}

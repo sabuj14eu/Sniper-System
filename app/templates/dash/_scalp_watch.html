@@ -21,7 +21,7 @@
       <td><b>{{ r.icon }} {{ r.state }}</b></td>
       {# v5.86 — combined-context-v1, compact: state · news · macro · war (context, never a signal) #}
       <td class="text-[11px]">{% if r.combined %}<b class="{{ 'text-emerald-300' if r.combined.state == 'ALIGNED' else 'text-rose-300' if r.combined.state == 'CONFLICT' else 'text-amber-300' }}">{{ r.combined.label }}</b>
-        <div class="text-[10px] text-slate-500">news {{ r.combined.news }} · macro {{ r.combined.macro }} · war {{ r.combined.war }} · DXY {{ r.combined.dxy }}</div>{% else %}—{% endif %}</td>
+        <div class="text-[10px] text-slate-500">behaviour {{ r.combined.behaviour }} · model {{ r.combined.model }} · evidence {{ r.combined.evidence }} (n={{ r.combined.evidence_n }})<br>news {{ r.combined.news }} · macro {{ r.combined.macro }} · war {{ r.combined.war }} · DXY {{ r.combined.dxy }}</div>{% else %}—{% endif %}</td>
       <td class="text-[11px] {{ 'text-fuchsia-300' if r.mt5.state == 'POSITION OPEN' else 'text-amber-300' if r.mt5.state != 'NONE' else 'text-slate-400' }}"><b>{{ r.mt5_word }}</b>
         <div class="text-[10px] text-slate-500">{{ r.mt5.note }}</div></td>
       <td class="text-slate-400">{{ r.reason }} · market state {{ r.market_state or 'UNKNOWN' }} · news {{ r.setup.news }}</td>
@@ -33,7 +33,7 @@
       <td colspan="6" class="text-slate-400"><b class="text-slate-300">NO VALID SCALP</b>
         <div class="text-[10px] text-slate-500">{{ r.reason }}</div></td>
       <td class="text-[11px]">{% if r.combined %}<b class="{{ 'text-emerald-300' if r.combined.state == 'ALIGNED' else 'text-rose-300' if r.combined.state == 'CONFLICT' else 'text-amber-300' }}">{{ r.combined.label }}</b>
-        <div class="text-[10px] text-slate-500">news {{ r.combined.news }} · macro {{ r.combined.macro }} · war {{ r.combined.war }} · DXY {{ r.combined.dxy }}</div>{% else %}—{% endif %}</td>
+        <div class="text-[10px] text-slate-500">behaviour {{ r.combined.behaviour }} · model {{ r.combined.model }} · evidence {{ r.combined.evidence }} (n={{ r.combined.evidence_n }})<br>news {{ r.combined.news }} · macro {{ r.combined.macro }} · war {{ r.combined.war }} · DXY {{ r.combined.dxy }}</div>{% else %}—{% endif %}</td>
       <td class="text-[10px] text-slate-500">market state {{ r.market_state or 'UNKNOWN' }}</td>
       <td class="text-[10px] text-slate-500">{{ r.updated.strftime('%H:%M') }} UTC{% if r.snapshot %} · snapshot {{ r.snapshot }}{% endif %}</td>
     </tr>

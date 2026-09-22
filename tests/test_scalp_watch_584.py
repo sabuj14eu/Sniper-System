@@ -70,7 +70,8 @@ def test_rows_expose_the_setup_and_no_valid_scalp_and_the_scalp_message(client, 
     # the winner was appended to the board's setups so ONE reconcile alerts it
     assert len(b["setups"]) == n_before + 1 and b["setups"][-1]["source"] == "SCALP"
     # SILVER: nothing valid, and the row says it
-    assert not s["valid"] and s["reason"].startswith("NO VALID SCALP") and "SCALP: WAIT: NO_HISTORY" in s["reason"]
+    assert not s["valid"] and "NO VALID SCALP" in s["reason"] and "SCALP: WAIT: NO_HISTORY" in s["reason"]
+    assert "TRADE" in s["reason"].split(" · ")[0]           # v5.88: a WHY NO TRADE class leads the reason (its wording depends on live state)
     # the scalp message wording
     title, body = lo._fmt_alert(g["setup"])
     assert title == "⚡ SIGNALMESH — GOLD SCALP CHECK"
