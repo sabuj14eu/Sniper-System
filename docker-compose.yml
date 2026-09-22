@@ -5,7 +5,12 @@ services:
     env_file: .env
     environment:
       BB_DATABASE_URL: postgresql+psycopg://brotherbot:${POSTGRES_PASSWORD}@db/brotherbot
+      # WHAT A MACHINE FOUND, ON A VOLUME. Not under config/: that path
+      # is in the image and a rebuild resets it, which is how nine
+      # verified crypto feeds became NO_COVERAGE on a deploy (v5.73).
+      BB_FEED_STATE: /srv/brotherbot/state/feed_state.yaml
     volumes:
+      - feedstate:/srv/brotherbot/state
       # READ-ONLY, and only for the wipe gate: candle_audit.wipe_series
       # refuses to delete a series unless it can SEE the pg_dump that
       # backs it up. The db service already writes here; the app has to
@@ -50,6 +55,7 @@ services:
     depends_on: [app]
 
 volumes:
+  feedstate:
   pgdata:
   redisdata:
   caddydata:

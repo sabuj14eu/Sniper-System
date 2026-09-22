@@ -23,9 +23,17 @@ A single word like "failed" would have hidden which of those it was, and
 they have completely different fixes: a 404 needs a new URL, a STALE
 needs a different publisher, a NO_TIMESTAMPS needs a parser change.
 
-`--write` updates `config/crypto_feeds.yaml` in place: status, timestamp,
-reason, and `enabled: true` for feeds that passed. Without it the script
-only reports, which is the safe default for a first run.
+`--write` records status, timestamp, reason and enablement. Without it
+the script only reports, which is the safe default for a first run.
+
+IT WRITES STATE, NOT CONFIG, AND THE TWO LIVE APART. The candidate list
+in `config/crypto_feeds.yaml` is what we INTEND and is tracked in git;
+what this box FOUND goes to `BB_FEED_STATE`, on a docker volume, so a
+rebuild does not erase it. It did once: nine verified feeds silently
+became NO COVERAGE on the next deploy because the state file sat in the
+image's writable layer (v5.73). Run this after any deploy that reports
+NO_COVERAGE with nothing failed — that combination means no feed was
+ever tried here, not that any feed broke.
 """
 import argparse
 import json

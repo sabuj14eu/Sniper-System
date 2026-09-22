@@ -1,3 +1,68 @@
+## 5.73 — state must outlive the image that found it
+
+**No schema change. One compose change, so this deploy RECREATES the app
+container.**
+
+    cd /srv/brotherbot && git pull && docker compose up -d --build app
+    docker compose exec -T app python scripts/verify_feeds.py --write
+
+### The incident
+
+On 2026-09-21 nine of fourteen crypto feeds verified from the box and
+200 items were ingested. On 2026-09-22, after a deploy, the audit read:
+
+    Healthy:   0
+    Failed:    0
+    Coverage:  NO_COVERAGE
+
+**Nothing failed. Nothing was tried.** `BB_FEED_STATE` defaulted to
+`config/feed_state.yaml` — a path *inside the image* — so the verifier's
+results lived in the container's writable layer and `up -d --build` threw
+them away with the old container. **Every deploy silently reset the crypto
+feed layer to NO COVERAGE.**
+
+The platform behaved correctly throughout. NO_COVERAGE is not NEUTRAL and
+is not a quiet market; no fabricated news reached the desk, and the four
+crypto assets showed `evidence UNKNOWN · direction UNKNOWN`. The fault is
+that routine housekeeping broke the pipe and nothing said so.
+
+**CONFIGURATION IS WHAT WE INTEND; STATE IS WHAT A MACHINE FOUND.** v5.68
+took the git half of that sentence — state is gitignored, so a merge on the
+box cannot conflict with its own verifier's output — and missed the
+durability half. One sentence, two consequences, only one of them taken.
+
+### The second half: a zero that would not say why
+
+`Healthy: 0 · Failed: 0` is the *signature* of "never verified" and is
+indistinguishable from "every feed broke" — which have opposite fixes.
+`health()` has carried a `fault` string since v5.68 saying exactly which
+it was. `crypto_audit.py` computed it and never printed it. **A diagnostic
+that is computed and withheld is a diagnostic that does not exist** — the
+same shape as the AI Helper `_degraded` fault, where a cause was recorded
+only under a condition the owner's own configuration made unreachable.
+
+### What changed
+
+- `BB_FEED_STATE` points at `/srv/brotherbot/state/`, a **named docker
+  volume** (`feedstate`). The verifier's output now survives a rebuild.
+- The Dockerfile creates that directory **before** the `chown`. A named
+  volume mounted over a path the image lacks comes up root-owned, and this
+  container runs as `brotherbot` — the app would fail to write with a
+  permission error that looks nothing like the cause.
+- The audit prints `FAULT:` unconditionally under `Coverage:`.
+- `verify_feeds.py`'s docstring said it wrote `config/crypto_feeds.yaml`.
+  It has not since v5.68; it now says where state goes and why, and when
+  to re-run it.
+
+`tests/test_feed_state_persists_573.py` — 6 tests, 4 of which fail against
+5.72, and every compose assertion reads **parsed YAML**, never the text of
+the file.
+
+### After this deploy
+
+The state is already lost, so the volume starts empty. Re-run the verifier
+once; from then on it persists.
+
 ## 5.72 — a field only filled where it is also changed stays empty
 
 **No schema change.** A backfill and a gate.
