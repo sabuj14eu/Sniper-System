@@ -1573,12 +1573,16 @@ def live_page(request: Request, db: Session = Depends(get_db),
     is from the last closed price, and what to do (look, or nothing).
     Proximity, never a recommendation; the page never sends, never places."""
     from app.services.live_opps import build_board, history
+    from app.services.news_trace import trace
+    from app.services.scalp_watch import SCALP_SYMBOLS
 
     now = utcnow()
     return templates.TemplateResponse(request, "dash/live.html", {
         "user": user, "active": "live", "now": now,
         "live": build_board(db, now, user_id=user.id),
         "brain": brain_liveness(db),
+        # v5.84 — one real headline traced through every deterministic step, per scalp asset
+        "news_traces": [trace(db, s, now) for s in SCALP_SYMBOLS],
         "history": history(db)})
 
 

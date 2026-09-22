@@ -1,0 +1,31 @@
+{# v5.84 — 📰 NEWS PIPELINE (news-trace-v1): one real headline per scalp asset traced through every
+   deterministic step. Ingestion is not understanding; the verdict names where the chain stops. #}
+<div class="bg-slate-900 border border-slate-800 rounded-xl p-4 mb-6" id="news-pipeline">
+  <h3 class="text-lg font-bold text-white mb-1">📰 NEWS PIPELINE — GOLD / SILVER
+    <span class="text-xs text-slate-500 font-normal">· news-trace-v1 · one real headline, every step, no keyword pretending to be direction</span></h3>
+  <div class="grid md:grid-cols-2 gap-4">
+  {% for t in news_traces %}
+  <div class="rounded-lg border {{ 'border-emerald-700/40' if t.verified else 'border-rose-700/40' }} p-3">
+    <div class="flex items-baseline justify-between"><b class="text-white">{{ t.symbol }}</b>
+      <span class="text-[10px] text-slate-500">{{ t.as_of.strftime('%H:%M') }} UTC</span></div>
+    {% if t.headline %}
+    <div class="text-xs text-slate-300 mt-1">“{{ t.headline.text }}”</div>
+    <div class="text-[10px] text-slate-500">{{ t.headline.source }} · published {{ t.headline.published_at.strftime('%d %b %H:%M') }} UTC · geo_events #{{ t.headline.id }}</div>
+    {% endif %}
+    <table class="data w-full text-[11px] mt-2">
+      {% for s in t.steps %}
+      <tr><td class="font-mono text-slate-400 whitespace-nowrap">{{ s.step }}</td>
+        <td class="font-bold whitespace-nowrap {{ 'text-emerald-400' if s.status in ('OK', 'YES', 'CURRENT', 'RECENT') else 'text-rose-400' if s.status in ('NO', 'NOT VERIFIED') else 'text-amber-400' }}">{{ s.status }}</td>
+        <td class="text-slate-400">{{ s.detail }}</td></tr>
+      {% endfor %}
+    </table>
+    {% if t.claims %}
+    <div class="text-[10px] text-slate-500 mt-2">five claims, five answers — exists <b>{{ 'YES' if t.claims.exists else 'NO' }}</b> ·
+      relevant to {{ t.symbol }} <b>{{ 'YES' if t.claims.relevant else 'NO' }}</b> · same event as another headline <b>{{ 'YES' if t.claims.same_event else 'NO' }}</b> ·
+      corroborated by independent sources <b>{{ 'YES' if t.claims.corroborated else 'NO' }}</b> · validated direction <b>{{ 'YES' if t.claims.validated_direction else 'NO' }}</b></div>
+    {% endif %}
+    <div class="text-xs mt-2 font-semibold {{ 'text-emerald-300' if t.verified else 'text-rose-300' }}">{{ t.verdict }}</div>
+  </div>
+  {% endfor %}
+  </div>
+</div>

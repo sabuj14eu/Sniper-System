@@ -56,9 +56,11 @@ from app.services.precision import px
 
 log = logging.getLogger("brotherbot.live_opps")
 
-RULE = "live-opps-v2"   # v5.83: MT5 exposure on every row and in every message
-SOURCE_LABEL = {"PINE": "🟦 PRODUCTION PLAN", "BOT": "🟩 PAPER", "AI": "🟨 RESEARCH"}
-SOURCE_SHORT = {"PINE": "Pine PRODUCTION", "BOT": "Bot PAPER", "AI": "AI RESEARCH"}
+RULE = "live-opps-v2"   # v5.83: MT5 exposure on every row and in every message; v5.84 adds the scalp watch beside it
+SOURCE_LABEL = {"PINE": "🟦 PRODUCTION PLAN", "BOT": "🟩 PAPER", "AI": "🟨 RESEARCH",
+                "SCALP": "⚡ SCALP LANE (paper)"}          # v5.84: the desk's scalp-v1 lane, scalp watch only
+SOURCE_SHORT = {"PINE": "Pine PRODUCTION", "BOT": "Bot PAPER", "AI": "AI RESEARCH",
+                "SCALP": "Desk scalp lane PAPER"}
 STATE_RANK = {"FAR": 0, "APPROACHING": 1, "NEAR": 2, "AT ZONE": 3}
 STATE_ICON = {"FAR": "🔴", "APPROACHING": "🟡", "NEAR": "🟢", "AT ZONE": "⚡"}
 STATE_ACTION = {"FAR": "nothing to do", "APPROACHING": "watch",
@@ -313,9 +315,21 @@ def build_board(db: Session, now: datetime | None = None, user_id: int | None = 
     from app.routers.scanner_page import CORE_UNIVERSE
     from app.services.decision_snapshot import build_decision_snapshot
 
+    from app.services.scalp_watch import rows as scalp_rows
+
     symbols = symbols or CORE_UNIVERSE
     snaps = {s: build_decision_snapshot(db, s, user_id=user_id) for s in symbols}
-    return board(snaps, latest_ai_records(db, symbols), now, mt5_exposure(db, symbols, now))
+    exposure = mt5_exposure(db, symbols, now)
+    b = board(snaps, latest_ai_records(db, symbols), now, exposure)
+    # v5.84 — the GOLD/SILVER scalp watch reads the same snapshots; a desk
+    # scalp-lane winner is appended to the setups so ONE reconcile alerts it
+    try:
+        b["scalp"] = scalp_rows(db, snaps, b["setups"], exposure, now)
+    except Exception as exc:  # noqa: BLE001 — the watch never takes the board down
+        log.exception("scalp watch failed")
+        b["scalp"] = []
+        b["scalp_fault"] = f"{type(exc).__name__}: {str(exc)[:120]}"
+    return b
 
 
 # ------------------------------------------------------------ reconcile + telegram
@@ -337,6 +351,25 @@ def _fmt_alert(s: dict) -> tuple[str, str]:
         lines += ["", "No new order action required unless separately verified.",
                   f"Snapshot: {s['snapshot']}"]
         return title, "\n".join(lines)
+    if s["source"] == "SCALP":
+        # v5.84 — the scalp watch message, Shyam's wording
+        from app.services.scalp_watch import MT5_WORD
+
+        title = f"⚡ SIGNALMESH — {sym} SCALP CHECK"
+        lines = [f"{s['order_type']}",
+                 f"Entry: {s['entry_txt']}", f"SL: {s['sl_txt']}",
+                 f"TP: {s['tp1_txt']} / {s['tp2_txt']}",
+                 f"Distance: {s['atr_away']} ATR", f"State: {s['state']}", "",
+                 f"Structure: {s.get('lane_structure') or s['structure']} ({s.get('lane_tf', '15m')}, {s.get('engine', 'scalp-v1')})",
+                 f"Market state: {s.get('market_state') or 'UNKNOWN'}",
+                 f"News: {s['news']}",
+                 f"Scale: {(s.get('scalp_scale') or {}).get('why', '—')}", "",
+                 f"MT5: {MT5_WORD.get(mt5['state'], mt5['state'])} — {mt5['note']}"]
+        lines += [f"  {r}" for r in mt5["rows"]]
+        lines += ["", "Check Trade Desk before manually placing the order.",
+                  "NOT AN AUTOMATIC ORDER. Paper lane, not a production signal.",
+                  f"Snapshot: {s['snapshot']}"]
+        return title, "\n".join(lines)
     title = "⚡ SIGNALMESH — CHECK MT5"
     lines = [f"{sym} · {s['order_type']} · {s['state']}",
              f"{s['source_label']}",
@@ -351,6 +384,8 @@ def _fmt_alert(s: dict) -> tuple[str, str]:
     lines += [f"  {r}" for r in mt5["rows"]]
     if mt5["state"] in ("PENDING EXISTS", "OPPOSITE", "UNKNOWN"):
         lines.append("Verify before placing another order.")
+    if s.get("scalp_scale"):
+        lines.append(f"Scalp watch: {s['scalp_scale']['why']}")
     lines.append("")
     if s["source"] == "PINE":
         lines.append("Production plan — the only executable one. NOT an automatic order.")

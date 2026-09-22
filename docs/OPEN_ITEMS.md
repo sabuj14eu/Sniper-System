@@ -1,4 +1,14 @@
-## LIVE OPPORTUNITIES (v5.82, Shyam's work order 2026-09-22) — what is still open
+## LIVE OPPORTUNITIES (v5.82–5.84, Shyam's work orders 2026-09-22) — what is still open
+
+- **Scalp watch on real bars**: the desk scalp lane needs ≥60 closed 15m
+  bars per asset; on the box it has them. Falsifier: `/live` GOLD row
+  shows a SCALP-lane setup whose |TP1−entry| is outside $10–15, or a
+  SILVER row whose levels are not the lane's own.
+- **News understanding on the box**: `python -m scripts.news_trace GOLD`
+  must print VERIFIED with DIRECTION UNKNOWN for a real CONFLICT headline;
+  NOT VERIFIED names the step to fix. A VERIFIED chain with CORROBORATION
+  NO on a widely reported event means the publishers' tiers or the event
+  key are under-merging — a finding, not a pass.
 
 Built: `/live` + the board atop `/three-lane`, `live-opps-v1`, Telegram
 transition rule from the sweeper (the only sender). Open:

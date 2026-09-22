@@ -1,3 +1,44 @@
+## 5.84 — GOLD + SILVER SCALP WATCH, and a news pipeline that shows where understanding stops
+
+Shyam's work order (2026-09-22, after the first /live paste).
+
+- **🟨 SCALP WATCH** (`services/scalp_watch.py`, `scalp-watch-v1`) — a
+  second small table on `/live`, GOLD and SILVER only. One row per asset:
+  the currently valid short-horizon setup and its SOURCE, first valid of
+  🟦 PINE (production plan) → ⚡ the desk's own scalp lane (`tf_candidate`
+  15m · 12-bar structure · scalp-v1, with the desk's gates: candles LIVE,
+  news ≠ HIGH, no validated-bias conflict) → 🟩 BOT. AI never. Nothing is
+  combined or voted. The GOLD **$10–$15 practical target scale** is a
+  FILTER on the source's own TP1 (|TP1 − entry|), never a manufactured
+  level: a $29 production target is refused as "not a scalp", a $6 target
+  as "below the $10 practical scale — ATR makes it unrealistic". SILVER
+  runs on its own ATR/structure with no dollar band. **NO VALID SCALP** is
+  a row, with every source's own refusal. MT5 word on every valid row
+  (POSITION OPEN · PENDING ORDER EXISTS · MT5 EXPOSURE — VERIFY · NO
+  MATCHING EXPOSURE · MT5 UNKNOWN — VERIFY) from the same heartbeat read.
+  Market state (market-state-v1) shown for context.
+- **Telegram for scalps** through the ONE transition rule: a desk-lane
+  winner is appended to the board's setups, so `reconcile` alerts it
+  ("⚡ SIGNALMESH — GOLD SCALP CHECK": order, entry, SL, TP1/TP2, distance,
+  state, structure, market state, news, scale, MT5 line, NOT AN AUTOMATIC
+  ORDER). A PINE or BOT winner is alerted once by the board with a "Scalp
+  watch" line — never twice. No SMS.
+- **📰 NEWS PIPELINE** (`services/news_trace.py`, `news-trace-v1`) — one
+  real headline per scalp asset traced FETCH → STORE → DEDUP → PUBLISHER
+  → EVENT CLASS → GEOGRAPHY → ASSET MAP → EVENT IDENTITY → CORROBORATION →
+  FRESHNESS → IMPACT → DIRECTION → VALIDATED, reading the stored row and
+  the existing pure functions only. Verdict `NEWS UNDERSTANDING:
+  VERIFIED` only when every mechanical step holds; otherwise `NOT
+  VERIFIED — chain stops at STEP`, or `NO PULL YET`. The five claims
+  (exists · relevant · same event · corroborated · validated direction)
+  are answered separately; DIRECTION is UNKNOWN whatever the words say
+  (VALIDATED_DIRECTIONS is empty). On `/live` under the scalp table, and
+  `python -m scripts.news_trace GOLD` on the box.
+- AI SILVER ERROR: unchanged by decision — a malformed round stays ERROR
+  in the research journal, never reaches the board, never becomes a
+  scalp level, never becomes WAIT.
+- No schema change. Tests: `test_scalp_watch_584.py`, `test_news_trace_584.py`.
+
 ## 5.83 — Telegram knows the MT5 state, and the council's status is not the plan's gate
 
 Shyam, after the first /live paste: "Telegram should know about MT5 state."
