@@ -322,6 +322,7 @@ def build_board(db: Session, now: datetime | None = None, user_id: int | None = 
     exposure = mt5_exposure(db, symbols, now)
     b = board(snaps, latest_ai_records(db, symbols), now, exposure)
     b["_snapshots"] = snaps          # v5.86: the page builds its panels from the same build
+    b["_exposure"] = exposure        # v5.87: and the same MT5 read
     # v5.84 — the GOLD/SILVER scalp watch reads the same snapshots; a desk
     # scalp-lane winner is appended to the setups so ONE reconcile alerts it
     try:

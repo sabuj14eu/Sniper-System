@@ -102,30 +102,53 @@ def compute(symbol: str, hi: float, lo: float, atr: float, close: float, *, stru
         risk = abs(entry - sl)
         lots = round(risk_usd / risk, 2) if (risk_usd and risk > 0.001) else None
         rr = round(abs(tp2 - entry) / risk, 1) if risk > 0.001 else None
+        r_tp1 = round(abs(tp1 - entry) / risk, 2) if risk > 0.001 else None
+        r_tp2 = round(abs(tp2 - entry) / risk, 2) if risk > 0.001 else None
         d = distance_note(close, entry, atr, ot)
         word, fails = _gate_word(name, structure, bias, news, fresh)
         if warn:
             word = "WATCH"
             fails = [warn.lower()] + fails
-        return {"side": name, "order_type": ot, "entry": px_round(entry, symbol), "sl": px_round(sl, symbol),
+        return {"side": name, "symbol": symbol, "order_type": ot, "entry": px_round(entry, symbol), "sl": px_round(sl, symbol),
                 "tp1": px_round(tp1, symbol), "tp2": px_round(tp2, symbol),
                 "entry_txt": px(entry, symbol), "sl_txt": px(sl, symbol), "tp1_txt": px(tp1, symbol), "tp2_txt": px(tp2, symbol),
-                "lots": lots, "rr": rr, "risk": px_round(risk, symbol),
+                "lots": lots, "rr": rr, "r_tp1": r_tp1, "r_tp2": r_tp2, "risk": px_round(risk, symbol),
+                "direction": name, "mt5": None,
                 "distance": px_round(abs(close - entry), symbol), "distance_txt": px(abs(close - entry), symbol),
                 "atr_away": d["atr_away"], "dist_state": d["state"], "warn": warn,
                 "gate": word, "gate_fails": fails}
 
     sell, buy = side("SELL"), side("BUY")
-    buy_stop = hi + pip
-    sell_stop = lo - pip
-    stops = {
-        "BUY STOP": {"trigger": px_round(buy_stop, symbol), "trigger_txt": px(buy_stop, symbol),
-                     "sl_txt": px(buy_stop - ATR_SL_MULT * atr, symbol),
-                     "tp1_txt": px(buy_stop + STOP_TP1_ATR * atr, symbol), "tp2_txt": px(buy_stop + STOP_TP2_ATR * atr, symbol)},
-        "SELL STOP": {"trigger": px_round(sell_stop, symbol), "trigger_txt": px(sell_stop, symbol),
-                      "sl_txt": px(sell_stop + ATR_SL_MULT * atr, symbol),
-                      "tp1_txt": px(sell_stop - STOP_TP1_ATR * atr, symbol), "tp2_txt": px(sell_stop - STOP_TP2_ATR * atr, symbol)},
-    }
+
+    def stop(name: str) -> dict:
+        """v5.87 — a stop order is a full row like a limit: trigger, SL, TP1/TP2
+        with their R multiples, lots, ladder, distance, gate, armed state."""
+        sign = 1 if name == "BUY" else -1
+        trig = hi + pip if name == "BUY" else lo - pip
+        sl = trig - sign * ATR_SL_MULT * atr
+        tp1 = trig + sign * STOP_TP1_ATR * atr
+        tp2 = trig + sign * STOP_TP2_ATR * atr
+        risk = abs(trig - sl)
+        lots = round(risk_usd / risk, 2) if (risk_usd and risk > 0.001) else None
+        ot = f"{name} STOP"
+        beyond = close > trig if name == "BUY" else close < trig
+        warn = "PRICE BEYOND TRIGGER" if beyond else ""
+        word, fails = _gate_word(name, structure, bias, news, fresh)
+        if warn:
+            word, fails = "WATCH", [warn.lower()] + fails
+        d = distance_note(close, trig, atr, ot)
+        return {"side": name, "symbol": symbol, "order_type": ot, "direction": name,
+                "trigger": px_round(trig, symbol), "trigger_txt": px(trig, symbol),
+                "sl": px_round(sl, symbol), "sl_txt": px(sl, symbol),
+                "tp1": px_round(tp1, symbol), "tp1_txt": px(tp1, symbol),
+                "tp2": px_round(tp2, symbol), "tp2_txt": px(tp2, symbol),
+                "r_tp1": round(STOP_TP1_ATR / ATR_SL_MULT, 2), "r_tp2": round(STOP_TP2_ATR / ATR_SL_MULT, 2),
+                "lots": lots, "rr": round(STOP_TP2_ATR / ATR_SL_MULT, 1), "risk": px_round(risk, symbol),
+                "distance": px_round(abs(close - trig), symbol), "distance_txt": px(abs(close - trig), symbol),
+                "atr_away": d["atr_away"], "dist_state": d["state"], "warn": warn,
+                "gate": word, "gate_fails": fails, "mt5": None}
+
+    stops = {"BUY STOP": stop("BUY"), "SELL STOP": stop("SELL")}
     title = (f"⚠ FORMING {rng_atr}/{MIN_RANGE_ATR:.1f} ATR — stops live below" if forming else "STRUCTURAL PANEL")
     return {"rule": RULE, "symbol": symbol, "hi": px_round(hi, symbol), "lo": px_round(lo, symbol),
             "hi_txt": px(hi, symbol), "lo_txt": px(lo, symbol), "atr": px_round(atr, symbol), "atr_txt": px(atr, symbol),
@@ -136,6 +159,32 @@ def compute(symbol: str, hi: float, lo: float, atr: float, close: float, *, stru
             "lots_note": ("est · (balance × risk%) / |entry − SL| · Pine's $1-per-point-per-lot assumption — not a sizing instruction"
                           if risk_usd else "UNKNOWN — no account balance on record"),
             "structure": structure, "bias": bias, "news": news, "fresh": fresh}
+
+
+def annotate_exposure(p: dict, rows: list, heartbeat_min) -> dict:
+    """v5.87 — what MT5 already holds in this symbol, on the panel and per
+    side: the same read the live board uses (live_opps._annotate_mt5), so
+    a SELL side beside a BUY pending says OPPOSITE and the BUY side says
+    PENDING EXISTS, each with the existing entry. Absence under a stale
+    heartbeat is UNKNOWN."""
+    from app.services.live_opps import _annotate_mt5
+
+    sym = p["symbol"]
+    for key in ("sell", "buy"):
+        _annotate_mt5(p[key], rows, heartbeat_min)
+    for key in ("BUY STOP", "SELL STOP"):
+        _annotate_mt5(p["stops"][key], rows, heartbeat_min)
+    if rows:
+        p["mt5"] = {"state": "POSITION OPEN" if any(r["status"] == "open" for r in rows) else "PENDING",
+                    "rows": [f"{r['status'].upper()} {r['direction']} {px(r['entry'], sym)}"
+                             + (f" · {r['lots']} lots" if r.get("lots") else "") + f" · {r['account']}"
+                             + ("" if r["fresh"] else f" · heartbeat {r['heartbeat_min'] if r['heartbeat_min'] is not None else '?'} min old")
+                             for r in rows]}
+    elif heartbeat_min is not None and heartbeat_min <= 10:
+        p["mt5"] = {"state": "NONE", "rows": [f"no exposure in {sym} (heartbeat {heartbeat_min} min)"]}
+    else:
+        p["mt5"] = {"state": "UNKNOWN", "rows": [f"no fresh MT5 heartbeat ({heartbeat_min if heartbeat_min is not None else 'never'} min) — absence is not a fact"]}
+    return p
 
 
 def _balance(db: Session, user_id: int | None) -> float | None:
@@ -152,7 +201,7 @@ def _balance(db: Session, user_id: int | None) -> float | None:
 
 
 def panels(db: Session, snapshots: dict, now: datetime | None = None, user_id: int | None = None,
-           symbols: list[str] | None = None) -> list[dict]:
+           symbols: list[str] | None = None, exposure: dict | None = None) -> list[dict]:
     """One panel per symbol from the scalp lane's own structural read
     (tf_candidate: the same bars, ATR and window the desk shows)."""
     from app.services.desk import HORIZONS, tf_candidate
@@ -180,6 +229,8 @@ def panels(db: Session, snapshots: dict, now: datetime | None = None, user_id: i
                         bias=(ds["market"].get("validated_bias") if ds else None),
                         news=(ds["news"].get("risk") if ds else None), fresh=fresh, balance=balance)
             base.update(p, ok=True, bars=c.get("bars"), lane_age_min=c.get("age_min"))
+            exp = exposure or {}
+            annotate_exposure(base, exp.get(sym) or [], exp.get("_heartbeat_min"))
         except Exception as exc:  # noqa: BLE001 — a panel, never a blank page
             base["why"] = f"fault: {type(exc).__name__}: {str(exc)[:100]}"
         out.append(base)

@@ -1,6 +1,39 @@
-{# v5.86 — 📐 STRUCTURAL PANEL (structural-panel-v1): Pine's STRUCTURAL BRAIN box re-read by the
-   platform from its own closed candles. Both sides, stop orders, distance, lots (est), gate word.
+{# v5.86/5.87 — 📐 STRUCTURAL PANEL (structural-panel-v1): Pine's STRUCTURAL BRAIN box re-read by the
+   platform. Both limit sides, both stop orders as full rows, TP R-multiples, MT5 exposure per side.
    Mobile-first: one card per asset, three columns, no horizontal scroll. Expects `p`. #}
+{% macro mt5cell(x) %}
+  {% if x.mt5 %}<span class="{{ 'text-fuchsia-300 font-bold' if x.mt5.state == 'POSITION OPEN' else 'text-amber-300 font-bold' if x.mt5.state in ('PENDING EXISTS', 'OPPOSITE', 'UNKNOWN') else 'text-slate-400' }}">{{ x.mt5.state }}</span>
+  <div class="text-[9px] text-slate-500">{{ x.mt5.note }}</div>{% else %}—{% endif %}
+{% endmacro %}
+{% macro rows(l, r, ltxt, rtxt) %}
+    <tr class="border-t border-slate-800"><td class="px-3 py-1 text-slate-300 text-xs">{{ 'Trigger' if l.trigger_txt is defined else 'Entry' }}</td>
+      <td class="px-2 py-1 text-center font-mono text-rose-300">{{ l.trigger_txt if l.trigger_txt is defined else l.entry_txt }}</td>
+      <td class="px-2 py-1 text-center font-mono text-emerald-300">{{ r.trigger_txt if r.trigger_txt is defined else r.entry_txt }}</td></tr>
+    <tr class="border-t border-slate-800"><td class="px-3 py-1 text-slate-300 text-xs">Stop Loss</td>
+      <td class="px-2 py-1 text-center font-mono text-rose-300">{{ l.sl_txt }} <span class="text-[9px] text-slate-500">1R</span></td>
+      <td class="px-2 py-1 text-center font-mono text-emerald-300">{{ r.sl_txt }} <span class="text-[9px] text-slate-500">1R</span></td></tr>
+    <tr class="border-t border-slate-800"><td class="px-3 py-1 text-slate-300 text-xs">TP 1</td>
+      <td class="px-2 py-1 text-center font-mono text-rose-300">{{ l.tp1_txt }} <span class="text-[9px] text-slate-400">{{ l.r_tp1 }}R</span></td>
+      <td class="px-2 py-1 text-center font-mono text-emerald-300">{{ r.tp1_txt }} <span class="text-[9px] text-slate-400">{{ r.r_tp1 }}R</span></td></tr>
+    <tr class="border-t border-slate-800"><td class="px-3 py-1 text-slate-300 text-xs">TP 2</td>
+      <td class="px-2 py-1 text-center font-mono text-rose-300">{{ l.tp2_txt }} <span class="text-[9px] text-slate-400">{{ l.r_tp2 }}R</span></td>
+      <td class="px-2 py-1 text-center font-mono text-emerald-300">{{ r.tp2_txt }} <span class="text-[9px] text-slate-400">{{ r.r_tp2 }}R</span></td></tr>
+    <tr class="border-t border-slate-800"><td class="px-3 py-1 text-slate-300 text-xs">Lots (est)</td>
+      <td class="px-2 py-1 text-center font-mono text-yellow-300">{{ l.lots if l.lots is not none else '—' }}</td>
+      <td class="px-2 py-1 text-center font-mono text-yellow-300">{{ r.lots if r.lots is not none else '—' }}</td></tr>
+    <tr class="border-t border-slate-800"><td class="px-3 py-1 text-slate-300 text-xs">R:R (ladder)</td>
+      <td class="px-2 py-1 text-center font-mono {{ 'text-amber-300' if l.rr is not none and l.rr < 1 else 'text-slate-200' }}">1:{{ l.rr if l.rr is not none else '—' }}{% if l.rr is not none and l.rr < 1 %} ⚠{% endif %}</td>
+      <td class="px-2 py-1 text-center font-mono {{ 'text-amber-300' if r.rr is not none and r.rr < 1 else 'text-slate-200' }}">1:{{ r.rr if r.rr is not none else '—' }}{% if r.rr is not none and r.rr < 1 %} ⚠{% endif %}</td></tr>
+    <tr class="border-t border-slate-800"><td class="px-3 py-1 text-slate-300 text-xs">Distance</td>
+      <td class="px-2 py-1 text-center font-mono text-xs text-rose-200">{{ l.distance_txt }} ({{ l.atr_away }} ATR) · {{ l.dist_state }}</td>
+      <td class="px-2 py-1 text-center font-mono text-xs text-emerald-200">{{ r.distance_txt }} ({{ r.atr_away }} ATR) · {{ r.dist_state }}</td></tr>
+    <tr class="border-t border-slate-800"><td class="px-3 py-1 text-slate-300 text-xs">Gate</td>
+      <td class="px-2 py-1 text-center text-xs {{ 'text-emerald-300 font-bold' if l.gate == 'VALID' else 'text-slate-400' }}">{{ l.gate }}{% if l.gate_fails %}<div class="text-[9px] text-slate-500">{{ l.gate_fails | join(' · ') }}</div>{% endif %}</td>
+      <td class="px-2 py-1 text-center text-xs {{ 'text-emerald-300 font-bold' if r.gate == 'VALID' else 'text-slate-400' }}">{{ r.gate }}{% if r.gate_fails %}<div class="text-[9px] text-slate-500">{{ r.gate_fails | join(' · ') }}</div>{% endif %}</td></tr>
+    <tr class="border-t border-slate-800"><td class="px-3 py-1 text-slate-300 text-xs">MT5</td>
+      <td class="px-2 py-1 text-center text-[11px]">{{ mt5cell(l) }}</td>
+      <td class="px-2 py-1 text-center text-[11px]">{{ mt5cell(r) }}</td></tr>
+{% endmacro %}
 <div class="bg-slate-900 border {{ 'border-amber-500/40' if p.ok and p.forming else 'border-slate-700' }} rounded-xl overflow-hidden">
   <div class="flex items-baseline justify-between px-3 py-2 bg-slate-800/60">
     <div><b class="text-white text-base">{{ p.symbol }}</b>
@@ -15,48 +48,20 @@
       <td class="px-2 py-1.5 text-center font-bold {{ 'text-slate-500 bg-slate-800/40' if s.warn == 'RANGE BROKEN' else 'text-orange-300 bg-orange-500/10' if s.warn else 'text-rose-300 bg-rose-500/10' }}">▼ SELL LMT{% if s.warn %}<div class="text-[9px] font-normal">⚠ {{ s.warn }}</div>{% endif %}</td>
       <td class="px-2 py-1.5 text-center font-bold {{ 'text-slate-500 bg-slate-800/40' if b.warn == 'RANGE BROKEN' else 'text-orange-300 bg-orange-500/10' if b.warn else 'text-emerald-300 bg-emerald-500/10' }}">▲ BUY LMT{% if b.warn %}<div class="text-[9px] font-normal">⚠ {{ b.warn }}</div>{% endif %}</td>
     </tr>
-    {% for label, ks, kb in [('Entry','entry_txt','entry_txt'), ('Stop Loss','sl_txt','sl_txt'), ('TP 1','tp1_txt','tp1_txt'), ('TP 2','tp2_txt','tp2_txt')] %}
-    <tr class="border-t border-slate-800">
-      <td class="px-3 py-1 text-slate-300 text-xs">{{ label }}</td>
-      <td class="px-2 py-1 text-center font-mono text-rose-300">{{ s[ks] }}</td>
-      <td class="px-2 py-1 text-center font-mono text-emerald-300">{{ b[kb] }}</td>
+    {{ rows(s, b) }}
+    {% set ss = p.stops['SELL STOP'] %}{% set bs = p.stops['BUY STOP'] %}
+    <tr class="border-t border-amber-700/40 bg-amber-500/5 text-xs">
+      <td class="px-3 py-1.5 text-amber-300">— STOP ORDERS —<div class="text-[9px] text-slate-500 font-normal">breakout · stop 1.5 ATR · TP 1.0 / 1.8 ATR</div></td>
+      <td class="px-2 py-1.5 text-center font-bold {{ 'text-orange-300' if ss.warn else 'text-rose-300' }}">▼ SELL STOP{% if ss.warn %}<div class="text-[9px] font-normal">⚠ {{ ss.warn }}</div>{% endif %}</td>
+      <td class="px-2 py-1.5 text-center font-bold {{ 'text-orange-300' if bs.warn else 'text-emerald-300' }}">▲ BUY STOP{% if bs.warn %}<div class="text-[9px] font-normal">⚠ {{ bs.warn }}</div>{% endif %}</td>
     </tr>
-    {% endfor %}
-    <tr class="border-t border-slate-800">
-      <td class="px-3 py-1 text-slate-300 text-xs">Lots (est)</td>
-      <td class="px-2 py-1 text-center font-mono text-yellow-300">{{ s.lots if s.lots is not none else '—' }}</td>
-      <td class="px-2 py-1 text-center font-mono text-yellow-300">{{ b.lots if b.lots is not none else '—' }}</td>
-    </tr>
-    <tr class="border-t border-slate-800">
-      <td class="px-3 py-1 text-slate-300 text-xs">R:R (ladder)</td>
-      <td class="px-2 py-1 text-center font-mono {{ 'text-amber-300' if s.rr is not none and s.rr < 1 else 'text-slate-200' }}">1:{{ s.rr if s.rr is not none else '—' }}{% if s.rr is not none and s.rr < 1 %} ⚠{% endif %}</td>
-      <td class="px-2 py-1 text-center font-mono {{ 'text-amber-300' if b.rr is not none and b.rr < 1 else 'text-slate-200' }}">1:{{ b.rr if b.rr is not none else '—' }}{% if b.rr is not none and b.rr < 1 %} ⚠{% endif %}</td>
-    </tr>
-    <tr class="border-t border-slate-800">
-      <td class="px-3 py-1 text-slate-300 text-xs">Distance</td>
-      <td class="px-2 py-1 text-center font-mono text-xs text-rose-200">{{ s.distance_txt }} ({{ s.atr_away }} ATR) · {{ s.dist_state }}</td>
-      <td class="px-2 py-1 text-center font-mono text-xs text-emerald-200">{{ b.distance_txt }} ({{ b.atr_away }} ATR) · {{ b.dist_state }}</td>
-    </tr>
-    <tr class="border-t border-slate-800">
-      <td class="px-3 py-1 text-slate-300 text-xs">Gate</td>
-      <td class="px-2 py-1 text-center text-xs {{ 'text-emerald-300 font-bold' if s.gate == 'VALID' else 'text-slate-400' }}">{{ s.gate }}{% if s.gate_fails %}<div class="text-[9px] text-slate-500">{{ s.gate_fails | join(' · ') }}</div>{% endif %}</td>
-      <td class="px-2 py-1 text-center text-xs {{ 'text-emerald-300 font-bold' if b.gate == 'VALID' else 'text-slate-400' }}">{{ b.gate }}{% if b.gate_fails %}<div class="text-[9px] text-slate-500">{{ b.gate_fails | join(' · ') }}</div>{% endif %}</td>
-    </tr>
-    <tr class="border-t border-amber-700/40 bg-amber-500/5 text-[10px]">
-      <td class="px-3 py-1 text-amber-300">— STOP ORDERS —</td>
-      <td class="px-2 py-1 text-center text-rose-300">▼ SELL STOP</td>
-      <td class="px-2 py-1 text-center text-emerald-300">▲ BUY STOP</td>
-    </tr>
-    <tr>
-      <td class="px-3 py-1 text-slate-300 text-xs">Trigger</td>
-      <td class="px-2 py-1 text-center font-mono text-rose-300">{{ p.stops['SELL STOP'].trigger_txt }}<div class="text-[9px] text-slate-500">SL {{ p.stops['SELL STOP'].sl_txt }} · TP {{ p.stops['SELL STOP'].tp1_txt }} / {{ p.stops['SELL STOP'].tp2_txt }}</div></td>
-      <td class="px-2 py-1 text-center font-mono text-emerald-300">{{ p.stops['BUY STOP'].trigger_txt }}<div class="text-[9px] text-slate-500">SL {{ p.stops['BUY STOP'].sl_txt }} · TP {{ p.stops['BUY STOP'].tp1_txt }} / {{ p.stops['BUY STOP'].tp2_txt }}</div></td>
-    </tr>
+    {{ rows(ss, bs) }}
   </table>
   <div class="px-3 py-1.5 text-[10px] text-slate-500 border-t border-slate-800">
+    <div><b class="{{ 'text-fuchsia-300' if p.mt5.state == 'POSITION OPEN' else 'text-amber-300' if p.mt5.state in ('PENDING', 'UNKNOWN') else 'text-slate-400' }}">MT5 {{ p.mt5.state }}</b> — {{ p.mt5.rows | join(' · ') }}</div>
     range {{ p.lo_txt }}–{{ p.hi_txt }} ({{ p.range_atr }} ATR) · structure {{ p.structure or 'UNKNOWN' }} · bias {{ p.bias or '—' }} · news {{ p.news or '—' }}
-    {% if p.combined %} · <b class="{{ 'text-emerald-300' if p.combined.state == 'ALIGNED' else 'text-rose-300' if p.combined.state == 'CONFLICT' else 'text-amber-300' }}">context {{ p.combined.label }}</b> · war {{ p.combined.war }} · macro {{ p.combined.macro }} · MT5 {{ p.combined.mt5 }}{% endif %}
-    · lots {{ p.lots_note }} · snapshot {{ p.snapshot or '—' }}
+    {% if p.combined %} · <b class="{{ 'text-emerald-300' if p.combined.state == 'ALIGNED' else 'text-rose-300' if p.combined.state == 'CONFLICT' else 'text-amber-300' }}">context {{ p.combined.label }}</b> · war {{ p.combined.war }} · macro {{ p.combined.macro }}{% endif %}
+    · R = |entry − SL| · lots {{ p.lots_note }} · snapshot {{ p.snapshot or '—' }}
   </div>
   {% else %}
   <div class="px-3 py-3 text-xs text-slate-400">NO PANEL — {{ p.why }}</div>

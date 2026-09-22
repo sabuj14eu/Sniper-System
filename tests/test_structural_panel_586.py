@@ -19,6 +19,7 @@ def test_gold_panel_matches_the_pine_screenshot():
     assert abs(s["distance"] - 6.56) < 0.02 and abs(b["distance"] - 3.48) < 0.02
     assert s["atr_away"] == 0.63 and b["atr_away"] == 0.33
     assert abs(p["stops"]["SELL STOP"]["trigger"] - 4319.0) < 0.02 and abs(p["stops"]["BUY STOP"]["trigger"] - 4333.05) < 0.02
+    assert s["r_tp1"] == 0.23 and s["r_tp2"] == 0.58
     assert p["range_atr"] == 1.15 and not p["forming"] and p["title"] == "STRUCTURAL PANEL"
     # gates: LH/LL + bearish bias → SELL VALID, BUY WATCH with the reasons named
     assert s["gate"] == "VALID" and s["gate_fails"] == []
@@ -58,3 +59,36 @@ def test_trade_page_and_journal_split(user_client):
     assert 'href="/live/journal"' in r.text
     r = user_client.get("/live/journal")
     assert r.status_code == 200 and "Setup journal" in r.text and "NEWS PIPELINE" in r.text
+
+
+def test_r_multiples_stop_rows_and_mt5_per_side():
+    """v5.87 — TP1/TP2 carry their R multiple, stop orders are full rows,
+    MT5 exposure is stated per side from the same read the board uses."""
+    p = sp.compute("GOLD", hi=4344.20, lo=4314.96, atr=10.96, close=4326.83, structure="MIXED",
+                   bias="bearish", news="LOW", fresh=True, balance=5773.0)
+    s, b = p["sell"], p["buy"]
+    # Shyam's 22 Sep paste, reproduced: 4343.20 / 4361.19 / 4330.68 / 4316.06 · lots 3.21 · 1:1.5
+    assert abs(s["entry"] - 4343.20) < 0.02 and abs(s["sl"] - 4361.19) < 0.02 and abs(s["tp2"] - 4316.06) < 0.02
+    assert s["lots"] == 3.21 and s["rr"] == 1.5
+    assert s["r_tp1"] == 0.7 and s["r_tp2"] == 1.51 and b["r_tp1"] == 0.7 and b["r_tp2"] == 1.51
+    ss, bs = p["stops"]["SELL STOP"], p["stops"]["BUY STOP"]
+    assert abs(ss["trigger"] - 4313.96) < 0.02 and abs(bs["trigger"] - 4345.20) < 0.02
+    assert ss["r_tp1"] == 0.67 and ss["r_tp2"] == 1.2 and ss["rr"] == 1.2 and ss["lots"] == round(57.73 / (1.5 * 10.96), 2)
+    assert abs(bs["sl"] - (4345.20 - 16.44)) < 0.02 and abs(bs["tp1"] - (4345.20 + 10.96)) < 0.02
+    assert ss["warn"] == "" and bs["warn"] == "" and ss["gate"] == "WATCH" and "structure MIXED" in ss["gate_fails"]
+    # price beyond a trigger is named
+    p2 = sp.compute("GOLD", hi=4344.20, lo=4314.96, atr=10.96, close=4346.0, structure="HH/HL",
+                    bias=None, news="LOW", fresh=True, balance=5773.0)
+    assert p2["stops"]["BUY STOP"]["warn"] == "PRICE BEYOND TRIGGER" and p2["sell"]["warn"] == "RANGE BROKEN"
+    # MT5: a BUY pending at 4330.08 → SELL side OPPOSITE, BUY side PENDING EXISTS, panel PENDING with the row
+    rows = [{"account": "manual-demo", "status": "pending", "direction": "BUY", "entry": 4330.08, "lots": 0.1,
+             "ticket": "T9", "heartbeat_min": 2, "fresh": True}]
+    sp.annotate_exposure(p, rows, 2)
+    assert p["sell"]["mt5"]["state"] == "OPPOSITE" and "OPPOSITE BUY PENDING at 4330.08" in p["sell"]["mt5"]["note"]
+    assert p["buy"]["mt5"]["state"] == "PENDING EXISTS" and p["buy"]["mt5"]["existing_entry"] == 4330.08
+    assert p["stops"]["BUY STOP"]["mt5"]["state"] == "PENDING EXISTS" and p["stops"]["SELL STOP"]["mt5"]["state"] == "OPPOSITE"
+    assert p["mt5"]["state"] == "PENDING" and p["mt5"]["rows"] == ["PENDING BUY 4330.08 · 0.1 lots · manual-demo"]
+    sp.annotate_exposure(p, [], 40)
+    assert p["mt5"]["state"] == "UNKNOWN" and p["sell"]["mt5"]["state"] == "UNKNOWN"
+    sp.annotate_exposure(p, [], 3)
+    assert p["mt5"]["state"] == "NONE" and p["buy"]["mt5"]["state"] == "NONE"

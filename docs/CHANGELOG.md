@@ -1,3 +1,23 @@
+## 5.87 — the panel's review fixes: MT5 exposure per side, stop orders as full rows, R multiples
+
+A reviewer's three asks before calling the trade page production-ready.
+
+- **MT5 exposure detail** — the panel line says what MT5 holds (PENDING BUY
+  4330.08 · 0.1 lots · account) and every side and every stop order carries
+  its own MT5 word from the same read the live board uses: beside a BUY
+  pending, SELL LMT and SELL STOP read OPPOSITE, BUY LMT and BUY STOP read
+  PENDING EXISTS with the existing entry. Absence under a stale heartbeat
+  is UNKNOWN.
+- **Stop orders as full rows** — Trigger, Stop Loss, TP1, TP2, Lots (est),
+  R:R (ladder), Distance, Gate, MT5, exactly like the limit sides; a price
+  already beyond a trigger reads PRICE BEYOND TRIGGER. Ladder disclosed:
+  stop 1.5 ATR, TP 1.0 / 1.8 ATR (0.67R / 1.2R).
+- **R-multiple labels** on TP1 and TP2 for every order (R = |entry − SL|),
+  and 1R on the stop loss. Shyam's 22 Sep GOLD paste is reproduced in the
+  test (4343.20 / 4361.19 / 4330.68 / 4316.06 · lots 3.21 · 1:1.5 → TP1
+  0.70R, TP2 1.51R).
+- No schema change.
+
 ## 5.86 — the trade page: Pine's structural box re-read by the platform, and ONE combined market context
 
 Shyam, with two screenshots of his Pine STRUCTURAL BRAIN: "I really want

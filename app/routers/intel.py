@@ -1583,7 +1583,7 @@ def live_page(request: Request, db: Session = Depends(get_db),
     board = build_board(db, now, user_id=user.id)
     snaps = board.get("_snapshots") or {}
     order = SCALP_SYMBOLS + [s for s in snaps if s not in SCALP_SYMBOLS]
-    pnl = panels(db, snaps, now, user_id=user.id, symbols=order)
+    pnl = panels(db, snaps, now, user_id=user.id, symbols=order, exposure=board.get("_exposure"))
     for p in pnl:
         if p["symbol"] in SCALP_SYMBOLS:
             try:
