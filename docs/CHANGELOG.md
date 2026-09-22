@@ -1,3 +1,23 @@
+## 5.93 — which side, if any: SIDE VERDICTS and real lot sizes on the panel
+
+Shyam works a shift and cannot watch candles; he placed both sides of the
+GOLD panel on a real account at Pine's estimated lots. Two fixes.
+
+- **Lots (real)** — the row that matters on a real account: risk% of the
+  balance divided by (stop distance × contract value per point), GOLD 100
+  per 1.00 move per lot and SILVER 5000 (standard CFD contracts, VERIFY in
+  the MT5 symbol specification). 5.01 Pine-est lots on an 11.54 stop was a
+  ~$5,780 risk; the real row reads 0.05. Pine's estimate stays as a small
+  grey row. Symbols without a contract size on record say so.
+- **SIDE VERDICTS** — a two-cell strip under the header, per direction:
+  **AGAINST** (opposes the structure or the behaviour's direction — do not
+  place), **BLOCKED** (with the market but a gate fails: stale, news, bias
+  age, MT5 opposite/unknown, feed fault — wait), **ALREADY PLACED** (a
+  same-direction pending exists), **ALLOWED** (every gate passes — you
+  decide, size on the real row). Deterministic from the rows already on
+  the panel; nothing new is inferred.
+- No schema change.
+
 ## 5.92 — two witnesses on the panel: a stopped 15m series is named as a fault
 
 Shyam's GOLD paste: 15m STALE 86 min while the LIVE 1m row read QUIET

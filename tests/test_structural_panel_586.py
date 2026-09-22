@@ -168,3 +168,34 @@ def test_two_witnesses_name_a_stopped_15m_series(client):
             assert p["status"]["trade"] == "BLOCKED"
     finally:
         db.query(Candle).filter(Candle.symbol == "SPLTX").delete(); db.commit(); db.close()
+
+
+def test_real_lots_use_the_contract_size_and_side_verdicts_say_which_side():
+    """v5.93 — 5.01 Pine-est lots on GOLD would risk ~$5,780; the real row says 0.05."""
+    p = sp.compute("GOLD", hi=4371.20, lo=4348.83, atr=6.80, close=4364.39, structure="HH/HL",
+                   bias="bearish", news="LOW", fresh=True, balance=5773.0, bias_age_h=18.8)
+    assert p["sell"]["lots"] == 5.0 and p["sell"]["lots_real"] == 0.05 and p["buy"]["lots_real"] == 0.05
+    assert p["stops"]["BUY STOP"]["lots_real"] == 0.05
+    assert "100 per 1.00 move per lot" in p["lots_real_note"] and "VERIFY in MT5" in p["lots_real_note"]
+    q = sp.compute("US30", hi=45000.0, lo=44800.0, atr=80.0, close=44900.0, structure="MIXED",
+                   bias=None, news="LOW", fresh=True, balance=5773.0)
+    assert q["sell"]["lots_real"] is None and q["lots_real_note"].startswith("no contract size")
+
+
+def test_side_verdicts_against_blocked_allowed(client):
+    from app.database import SessionLocal
+
+    db = SessionLocal()
+    try:
+        ds = {"meta": {"symbol": "GOLD"}, "freshness": {"candles": {"state": "LIVE", "age_min": 5.0}, "bias": {"age_min": 1128}},
+              "market": {"structure": "HH/HL", "validated_bias": "bearish", "last_bar_ts": None}, "news": {"risk": "LOW"},
+              "fingerprint": "abc"}
+        p = sp.panels(db, {"GOLD": ds}, symbols=["GOLD"], exposure={"GOLD": [], "_heartbeat_min": 2})[0]
+        if p["ok"] and p.get("sides"):
+            s_, b_ = p["sides"]["SELL"], p["sides"]["BUY"]
+            assert s_["word"] in ("AGAINST", "BLOCKED", "ALLOWED", "ALREADY PLACED")
+            if p["structure"] == "HH/HL":
+                assert s_["word"] == "AGAINST" and "structure HH/HL" in s_["text"]
+                assert b_["word"] in ("BLOCKED", "ALLOWED") and (b_["word"] == "ALLOWED" or "bias" in b_["text"] or "MT5" in b_["text"])
+    finally:
+        db.close()

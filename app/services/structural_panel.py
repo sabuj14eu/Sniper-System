@@ -49,6 +49,9 @@ STOP_TP1_ATR, STOP_TP2_ATR = 1.0, 1.8   # validated v7 ladder (CLAUDE.md evidenc
 PIP_ZONE = {"GOLD": 1.0, "SILVER": 0.10, "EURUSD": 0.0010, "USDJPY": 0.10, "DXY": 0.10,
             "OIL": 0.10, "US30": 10.0}            # Pine's per-symbol buffers (lines 465-479)
 PIP_ZONE_DEFAULT = 0.15
+# v5.93 — value of a 1.00 price move per 1.0 lot, standard metal CFD contract sizes
+# (GOLD 100 oz, SILVER 5000 oz). Disclosed on the row; VERIFY in MT5's symbol specification.
+CONTRACT_VALUE_PER_POINT = {"GOLD": 100.0, "SILVER": 5000.0}
 LANE_KEY = "scalp"                                # 15m · 12-bar window · fastest decay
 PANEL_RISK_PCT = 1.0                              # Pine "Risk Per Trade (%)" default; a setting, disclosed
 
@@ -102,6 +105,8 @@ def compute(symbol: str, hi: float, lo: float, atr: float, close: float, *, stru
             ot = "BUY LIMIT"
         risk = abs(entry - sl)
         lots = round(risk_usd / risk, 2) if (risk_usd and risk > 0.001) else None
+        cv = CONTRACT_VALUE_PER_POINT.get(symbol)
+        lots_real = (max(0.01, int(risk_usd / (risk * cv) * 100) / 100) if (risk_usd and cv and risk > 0.001) else None)
         rr = round(abs(tp2 - entry) / risk, 1) if risk > 0.001 else None
         r_tp1 = round(abs(tp1 - entry) / risk, 2) if risk > 0.001 else None
         r_tp2 = round(abs(tp2 - entry) / risk, 2) if risk > 0.001 else None
@@ -113,7 +118,7 @@ def compute(symbol: str, hi: float, lo: float, atr: float, close: float, *, stru
         return {"side": name, "symbol": symbol, "order_type": ot, "entry": px_round(entry, symbol), "sl": px_round(sl, symbol),
                 "tp1": px_round(tp1, symbol), "tp2": px_round(tp2, symbol),
                 "entry_txt": px(entry, symbol), "sl_txt": px(sl, symbol), "tp1_txt": px(tp1, symbol), "tp2_txt": px(tp2, symbol),
-                "lots": lots, "rr": rr, "r_tp1": r_tp1, "r_tp2": r_tp2, "risk": px_round(risk, symbol),
+                "lots": lots, "lots_real": lots_real, "rr": rr, "r_tp1": r_tp1, "r_tp2": r_tp2, "risk": px_round(risk, symbol),
                 "direction": name, "mt5": None,
                 "distance": px_round(abs(close - entry), symbol), "distance_txt": px(abs(close - entry), symbol),
                 "atr_away": d["atr_away"], "dist_state": d["state"], "warn": warn,
@@ -131,6 +136,8 @@ def compute(symbol: str, hi: float, lo: float, atr: float, close: float, *, stru
         tp2 = trig + sign * STOP_TP2_ATR * atr
         risk = abs(trig - sl)
         lots = round(risk_usd / risk, 2) if (risk_usd and risk > 0.001) else None
+        cv = CONTRACT_VALUE_PER_POINT.get(symbol)
+        lots_real = (max(0.01, int(risk_usd / (risk * cv) * 100) / 100) if (risk_usd and cv and risk > 0.001) else None)
         ot = f"{name} STOP"
         beyond = close > trig if name == "BUY" else close < trig
         warn = "PRICE BEYOND TRIGGER" if beyond else ""
@@ -144,7 +151,7 @@ def compute(symbol: str, hi: float, lo: float, atr: float, close: float, *, stru
                 "tp1": px_round(tp1, symbol), "tp1_txt": px(tp1, symbol),
                 "tp2": px_round(tp2, symbol), "tp2_txt": px(tp2, symbol),
                 "r_tp1": round(STOP_TP1_ATR / ATR_SL_MULT, 2), "r_tp2": round(STOP_TP2_ATR / ATR_SL_MULT, 2),
-                "lots": lots, "rr": round(STOP_TP2_ATR / ATR_SL_MULT, 1), "risk": px_round(risk, symbol),
+                "lots": lots, "lots_real": lots_real, "rr": round(STOP_TP2_ATR / ATR_SL_MULT, 1), "risk": px_round(risk, symbol),
                 "distance": px_round(abs(close - trig), symbol), "distance_txt": px(abs(close - trig), symbol),
                 "atr_away": d["atr_away"], "dist_state": d["state"], "warn": warn,
                 "gate": word, "gate_fails": fails, "mt5": None}
@@ -159,6 +166,11 @@ def compute(symbol: str, hi: float, lo: float, atr: float, close: float, *, stru
             "risk_usd": round(risk_usd, 2) if risk_usd else None, "risk_pct": risk_pct, "balance": balance,
             "lots_note": ("est · (balance × risk%) / |entry − SL| · Pine's $1-per-point-per-lot assumption — not a sizing instruction"
                           if risk_usd else "UNKNOWN — no account balance on record"),
+            "contract_value": CONTRACT_VALUE_PER_POINT.get(symbol),
+            "lots_real_note": (f"real · {symbol} {CONTRACT_VALUE_PER_POINT[symbol]:.0f} per 1.00 move per lot assumed "
+                               f"(standard CFD contract) — VERIFY in MT5 symbol specification; risk {risk_usd:.2f} = "
+                               f"{risk_pct:g}% of balance" if (risk_usd and symbol in CONTRACT_VALUE_PER_POINT)
+                               else "no contract size on record for this symbol — use the est row with care"),
             "structure": structure, "bias": bias, "news": news, "fresh": fresh}
 
 
@@ -322,6 +334,38 @@ def panels(db: Session, snapshots: dict, now: datetime | None = None, user_id: i
                 base["feed_fault"] = (f"15m feed stale ({int(base['age_min'] or 0)} min) while {fast.get('tf')} bars arrive "
                                       f"({fast['age_min']} min) — the 15m series stopped: a reporter / ingest fault, not a market "
                                       f"break; every level above is from the old series")
+            # v5.93 — SIDE VERDICTS for a reader who cannot watch candles: per direction,
+            #   AGAINST  the side opposes the structure or the behaviour's direction — never place
+            #   BLOCKED  with the market, but a gate fails (stale, news, bias age, MT5) — reasons named
+            #   ALLOWED  every gate passes and MT5 holds nothing against it
+            bhv = base.get("behaviour") or {}
+            b_dir = bhv.get("direction")
+            struct = c.get("structure")
+            verdicts = {}
+            for side_name, row_ in (("BUY", base["buy"]), ("SELL", base["sell"])):
+                against = []
+                if struct in ("HH/HL", "LH/LL") and ((side_name == "BUY") != (struct == "HH/HL")):
+                    against.append(f"structure {struct}")
+                if b_dir in ("BULLISH", "BEARISH") and ((side_name == "BUY") != (b_dir == "BULLISH")):
+                    against.append(f"behaviour {bhv.get('state')} {b_dir}")
+                blocks = [f for f in row_["gate_fails"] if not f.startswith("against structure")]
+                mt5s = (row_.get("mt5") or {}).get("state")
+                if mt5s in ("OPPOSITE", "POSITION OPEN", "UNKNOWN"):
+                    blocks.append(f"MT5 {mt5s}")
+                if base.get("feed_fault"):
+                    blocks.append("feed fault")
+                if against:
+                    word = "AGAINST"
+                elif blocks:
+                    word = "BLOCKED"
+                elif mt5s == "PENDING EXISTS":
+                    word = "ALREADY PLACED"
+                else:
+                    word = "ALLOWED"
+                verdicts[side_name] = {"word": word, "against": against, "blocks": blocks,
+                                       "text": (", ".join(against) if against else ", ".join(blocks) if blocks else
+                                                ("a same-direction pending already exists" if word == "ALREADY PLACED" else "every gate passes"))}
+            base["sides"] = verdicts
             # v5.89 — the hierarchy, explicit, so AT ZONE is never read as "sell now":
             # PROXIMITY (the nearest row's distance) · TRADE STATUS (VALID / BLOCKED) · BLOCK REASON
             rows_ = [("SELL LMT", base["sell"]), ("BUY LMT", base["buy"]),

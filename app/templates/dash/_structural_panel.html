@@ -18,9 +18,12 @@
     <tr class="border-t border-slate-800"><td class="px-3 py-1 text-slate-300 text-xs">TP 2</td>
       <td class="px-2 py-1 text-center font-mono text-rose-300">{{ l.tp2_txt }} <span class="text-[9px] text-slate-400">{{ l.r_tp2 }}R</span></td>
       <td class="px-2 py-1 text-center font-mono text-emerald-300">{{ r.tp2_txt }} <span class="text-[9px] text-slate-400">{{ r.r_tp2 }}R</span></td></tr>
-    <tr class="border-t border-slate-800"><td class="px-3 py-1 text-slate-300 text-xs">Lots (est)</td>
-      <td class="px-2 py-1 text-center font-mono text-yellow-300">{{ l.lots if l.lots is not none else '—' }}</td>
-      <td class="px-2 py-1 text-center font-mono text-yellow-300">{{ r.lots if r.lots is not none else '—' }}</td></tr>
+    <tr class="border-t border-slate-800"><td class="px-3 py-1 text-slate-300 text-xs">Lots (real)</td>
+      <td class="px-2 py-1 text-center font-mono text-white font-bold">{{ l.lots_real if l.lots_real is not none else '—' }}</td>
+      <td class="px-2 py-1 text-center font-mono text-white font-bold">{{ r.lots_real if r.lots_real is not none else '—' }}</td></tr>
+    <tr class="border-t border-slate-800"><td class="px-3 py-1 text-slate-500 text-[10px]">Lots (Pine est)</td>
+      <td class="px-2 py-1 text-center font-mono text-[10px] text-slate-500">{{ l.lots if l.lots is not none else '—' }}</td>
+      <td class="px-2 py-1 text-center font-mono text-[10px] text-slate-500">{{ r.lots if r.lots is not none else '—' }}</td></tr>
     <tr class="border-t border-slate-800"><td class="px-3 py-1 text-slate-300 text-xs">R:R (ladder)</td>
       <td class="px-2 py-1 text-center font-mono {{ 'text-amber-300' if l.rr is not none and l.rr < 1 else 'text-slate-200' }}">1:{{ l.rr if l.rr is not none else '—' }}{% if l.rr is not none and l.rr < 1 %} ⚠{% endif %}</td>
       <td class="px-2 py-1 text-center font-mono {{ 'text-amber-300' if r.rr is not none and r.rr < 1 else 'text-slate-200' }}">1:{{ r.rr if r.rr is not none else '—' }}{% if r.rr is not none and r.rr < 1 %} ⚠{% endif %}</td></tr>
@@ -48,6 +51,17 @@
     · <span class="text-slate-500">TRADE STATUS:</span> <b class="{{ 'text-emerald-300' if p.status.trade == 'VALID' else 'text-rose-300' }}">{{ p.status.trade }}</b>
     {% if p.status.reason %}· <span class="text-slate-500">BLOCK REASON:</span> <b class="text-amber-200">{{ p.status.reason }}</b>{% endif %}
     {% if p.feed_fault %}<div class="text-rose-300 mt-0.5">⚠ FEED FAULT — {{ p.feed_fault }}</div>{% endif %}
+  </div>
+  {% endif %}
+  {% if p.sides %}
+  {# v5.93 — the two words a reader at work needs: which side, if any, may be placed #}
+  <div class="grid grid-cols-2 text-center text-sm border-b border-slate-700">
+    {% for side in ['SELL', 'BUY'] %}{% set v = p.sides[side] %}
+    <div class="px-2 py-2 {{ 'bg-emerald-500/15 text-emerald-200' if v.word == 'ALLOWED' else 'bg-slate-800/60 text-slate-500' if v.word == 'AGAINST' else 'bg-amber-500/10 text-amber-200' }}">
+      <b>{{ '▼ SELL' if side == 'SELL' else '▲ BUY' }}: {{ v.word }}</b>
+      <div class="text-[10px] {{ 'text-slate-500' if v.word == 'AGAINST' else 'text-slate-400' }}">{{ v.text }}{% if v.word == 'AGAINST' %} — do not place{% elif v.word == 'BLOCKED' %} — wait{% elif v.word == 'ALLOWED' %} — you decide, size on the real row{% endif %}</div>
+    </div>
+    {% endfor %}
   </div>
   {% endif %}
   {% set s = p.sell %}{% set b = p.buy %}
@@ -105,7 +119,7 @@
     <div><b class="{{ 'text-fuchsia-300' if p.mt5.state == 'POSITION OPEN' else 'text-amber-300' if p.mt5.state in ('PENDING', 'UNKNOWN') else 'text-slate-400' }}">MT5 {{ p.mt5.state }}</b> — {{ p.mt5.rows | join(' · ') }}</div>
     range {{ p.lo_txt }}–{{ p.hi_txt }} ({{ p.range_atr }} ATR) · structure {{ p.structure or 'UNKNOWN' }} · bias {{ p.bias or '—' }} · news {{ p.news or '—' }}
     {% if p.combined %} · <b class="{{ 'text-emerald-300' if p.combined.state == 'ALIGNED' else 'text-rose-300' if p.combined.state == 'CONFLICT' else 'text-amber-300' }}">context {{ p.combined.label }}</b> · war {{ p.combined.war }} · macro {{ p.combined.macro }}{% endif %}
-    · R = |entry − SL| · lots {{ p.lots_note }} · snapshot {{ p.snapshot or '—' }}
+    · R = |entry − SL| · lots {{ p.lots_real_note }} · Pine est: {{ p.lots_note }} · snapshot {{ p.snapshot or '—' }}
   </div>
   {% else %}
   <div class="px-3 py-3 text-xs text-slate-400">NO PANEL — {{ p.why }}</div>
