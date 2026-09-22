@@ -1,3 +1,20 @@
+## NEWS FEEDS ARE CRON JOBS TOO (2026-09-22, INC-0014's fourth and fifth victims)
+
+`scripts/push_geonews.py` (every 15 min) and `scripts/push_cryptonews.py`
+run from the same box crontab that INC-0014 wiped. That is why the desk
+read "0 current · 6 stale" through a weekend of Iran/US escalation: the
+headlines never arrived. The bot side's systemd fix names three jobs
+(outcome mirror, calendar, weekly outlook); **the two news pushes must be
+timers as well**, or the geopolitical and crypto feeds die with the next
+wipe. Falsifier: `/news` shows a CURRENT event within 15 min of a
+Reuters/BBC headline; `geo_news.feed_state` reads LIVE (limit 6 h).
+
+## REGIME AUDIT (read-only, 2026-09-22) — `docs/REGIME_AUDIT_2026-09-22.md`
+
+Inventory, composition, where it enters and must not, build order.
+Nothing built. Waits for Shyam's go on build 1 (`market_state.py`,
+percentile baselines, desk section, hit-check cut, no gate).
+
 ## EVIDENCE WORK ORDER (Shyam, 2026-09-22) — build order and state
 
 1. EVIDENCE ALIGNMENT read model + card — **DONE v5.75**.
