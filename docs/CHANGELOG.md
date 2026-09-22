@@ -1,3 +1,31 @@
+## 5.85 — the news verdict is split, so nothing is overclaimed
+
+Shyam's wording correction (2026-09-22): "NEWS UNDERSTANDING: VERIFIED"
+was too broad beside DIRECTION UNKNOWN · VALIDATED NO · n=0.
+
+- **`news_trace` status block**, seven separate fields, each with its
+  reason: NEWS PIPELINE (VERIFIED / NOT VERIFIED at STEP) · NEWS RELEVANCE
+  (VERIFIED — mapped as CONTEXT/DIRECT / NOT MAPPED) · NEWS DIRECTION
+  (UNKNOWN unless validated) · DIRECTION VALIDATION (YES/NO · n, with the
+  Evidence Law: n<20 insufficient to believe, ~100 to judge) ·
+  CORROBORATION (YES/NO · publishers) · IMPACT (severity / confidence,
+  never the asset's move) · ASSET EFFECT (UNKNOWN unless validated; a
+  stated convention in the asset map is context, not predictive
+  intelligence). The word "understanding" is gone from the verdict, the
+  card and the box script. The plain sentence under a verified chain
+  reads: "I know what happened (CONFLICT) and which assets may be
+  relevant (GOLD is mapped), but I do not yet have evidence proving the
+  market-direction effect." A headline containing war / Iran / Houthi
+  never becomes bullish or bearish anything.
+- **Order-type flip named** (live board journal): when the planner's
+  level lives on under a new order type (SELL LIMIT → SELL STOP because
+  price crossed the entry), the dead row says so — "a pending SELL LIMIT
+  there would have filled — see the new row" — instead of "levels moved".
+  Seen on the box at 15:01 on GOLD.
+- AI SILVER malformed-JSON behaviour unchanged: ERROR in the research
+  journal, never WAIT, never on the executable board, never a scalp level.
+- No schema change.
+
 ## 5.84 — GOLD + SILVER SCALP WATCH, and a news pipeline that shows where understanding stops
 
 Shyam's work order (2026-09-22, after the first /live paste).

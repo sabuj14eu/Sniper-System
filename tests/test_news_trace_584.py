@@ -45,8 +45,13 @@ def test_trace_verifies_the_mechanical_chain_and_never_a_direction(client):
         assert by["CORROBORATION"]["status"] == "YES" and "BBC" in by["CORROBORATION"]["detail"]
         assert by["FRESHNESS"]["status"] == "HISTORICAL"
         assert by["DIRECTION"]["status"] == "UNKNOWN" and by["VALIDATED"]["status"] == "NO"
-        assert t["verified"] and t["verdict"].startswith("NEWS UNDERSTANDING: VERIFIED")
-        assert "DIRECTION: UNKNOWN (validated: NO)" in t["verdict"]
+        assert t["verified"] and t["verdict"] == "NEWS PIPELINE: VERIFIED · NEWS DIRECTION: UNKNOWN · DIRECTION VALIDATION: NO · n=0"
+        st = dict((n, v) for n, v, _ in t["status"])
+        assert st["NEWS PIPELINE"] == "VERIFIED" and st["NEWS RELEVANCE"] == "VERIFIED"
+        assert st["NEWS DIRECTION"] == "UNKNOWN" and st["DIRECTION VALIDATION"] == "NO · n=0"
+        assert st["CORROBORATION"] == "YES" and st["ASSET EFFECT"] == "UNKNOWN" and st["IMPACT"].endswith("confidence")
+        assert "UNDERSTANDING" not in t["verdict"] and t["plain"].startswith("I know what happened (CONFLICT)")
+        assert "do not yet have evidence proving the market-direction effect" in t["plain"]
         assert t["claims"] == {"exists": True, "relevant": True, "same_event": True,
                                "corroborated": True, "validated_direction": False}
         # the same headline is NOT relevant to an asset it does not map — five claims are five things
@@ -54,7 +59,7 @@ def test_trace_verifies_the_mechanical_chain_and_never_a_direction(client):
         if "NVDA" not in (row.affected_symbols or []):
             assert not t2["verified"] and t2["stopped_at"] == "ASSET MAP"
         txt = news_trace.as_text(t)
-        assert "NEWS UNDERSTANDING: VERIFIED" in txt and "CORROBORATION" in txt
+        assert "NEWS PIPELINE — VERIFIED" in txt and "NEWS DIRECTION — UNKNOWN" in txt and "UNDERSTANDING" not in txt
     finally:
         db.query(GeoEvent).filter(GeoEvent.url.in_(urls)).delete(synchronize_session=False)
         db.commit()

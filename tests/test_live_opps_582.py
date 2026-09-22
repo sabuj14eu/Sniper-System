@@ -243,3 +243,24 @@ def test_mt5_exposure_rides_on_rows_and_messages(client):
         if acc is not None:
             db.query(MT5Account).filter_by(login="LOPP3ACC").delete()
         db.commit(); db.close()
+
+
+def test_order_type_flip_is_named_not_called_levels_moved(client, monkeypatch):
+    """v5.85 — a SELL LIMIT whose entry price crosses becomes the planner's
+    SELL STOP at the same level: the old key dies with the reason named."""
+    from app.database import SessionLocal
+    from app.models.platform import LiveOppState
+
+    monkeypatch.setattr(lo, "_fan_out", lambda db, title, body: 0)
+    db = SessionLocal()
+    try:
+        db.query(LiveOppState).filter(LiveOppState.symbol == "LOPP4").delete(); db.commit()
+        pine = {"status": "READY", "order_type": "SELL LIMIT", "entry": 105.0, "sl": 106.0, "tp1": 100.0, "reason": "ok"}
+        lo.reconcile(db, lo.board({"LOPP4": _ds("LOPP4", 104.5, decision=pine)}, {}, NOW), NOW)
+        pine2 = {**pine, "order_type": "SELL STOP"}
+        r = lo.reconcile(db, lo.board({"LOPP4": _ds("LOPP4", 105.5, decision=pine2)}, {}, NOW), NOW + timedelta(minutes=1))
+        assert r["deaths"] == 1 and r["new"] == 1
+        dead = db.query(LiveOppState).filter_by(symbol="LOPP4", alive=False).one()
+        assert dead.invalid_reason.startswith("order type changed SELL LIMIT → SELL STOP")
+    finally:
+        db.query(LiveOppState).filter(LiveOppState.symbol == "LOPP4").delete(); db.commit(); db.close()

@@ -471,8 +471,15 @@ def reconcile(db: Session, b: dict, now: datetime | None = None) -> dict:
     for row in db.query(LiveOppState).filter_by(alive=True).all():
         if row.key in seen_keys:
             continue
+        flipped = next((s for s in b["setups"] if s["symbol"] == row.symbol and s["source"] == row.source
+                        and s["entry"] == row.entry and s["order_type"] != row.order_type), None)
         if row.symbol in stale_by:
             reason = f"STALE — candles {stale_by[row.symbol]['state']}, no live opportunity"
+        elif flipped is not None:
+            # v5.85 — the same level lives on under a new order type: price crossed
+            # the entry, so a pending order placed as the old type would have filled
+            reason = (f"order type changed {row.order_type} → {flipped['order_type']}: price crossed the "
+                      f"entry level, a pending {row.order_type} there would have filled — see the new row")
         else:
             reason = why_by.get((row.symbol, row.source)) or "the source no longer produces this setup (levels moved)"
         row.alive, row.invalid_reason, row.last_seen = False, reason[:240], now

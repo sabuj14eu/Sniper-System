@@ -2,7 +2,7 @@
    deterministic step. Ingestion is not understanding; the verdict names where the chain stops. #}
 <div class="bg-slate-900 border border-slate-800 rounded-xl p-4 mb-6" id="news-pipeline">
   <h3 class="text-lg font-bold text-white mb-1">📰 NEWS PIPELINE — GOLD / SILVER
-    <span class="text-xs text-slate-500 font-normal">· news-trace-v1 · one real headline, every step, no keyword pretending to be direction</span></h3>
+    <span class="text-xs text-slate-500 font-normal">· news-trace-v1 · one real headline, every step — the pipeline can be VERIFIED while the direction stays UNKNOWN; no keyword pretending to be direction</span></h3>
   <div class="grid md:grid-cols-2 gap-4">
   {% for t in news_traces %}
   <div class="rounded-lg border {{ 'border-emerald-700/40' if t.verified else 'border-rose-700/40' }} p-3">
@@ -24,7 +24,15 @@
       relevant to {{ t.symbol }} <b>{{ 'YES' if t.claims.relevant else 'NO' }}</b> · same event as another headline <b>{{ 'YES' if t.claims.same_event else 'NO' }}</b> ·
       corroborated by independent sources <b>{{ 'YES' if t.claims.corroborated else 'NO' }}</b> · validated direction <b>{{ 'YES' if t.claims.validated_direction else 'NO' }}</b></div>
     {% endif %}
-    <div class="text-xs mt-2 font-semibold {{ 'text-emerald-300' if t.verified else 'text-rose-300' }}">{{ t.verdict }}</div>
+    {# v5.85 — the verdict is SPLIT: pipeline vs relevance vs direction vs validation; no "understanding" claimed #}
+    <table class="w-full text-[11px] mt-2">
+      {% for name, val, why in t.status or [] %}
+      <tr><td class="font-mono text-slate-400 whitespace-nowrap pr-2">{{ name }}</td>
+        <td class="font-bold whitespace-nowrap pr-2 {{ 'text-emerald-400' if val.startswith('VERIFIED') or val.startswith('YES') else 'text-amber-400' if val.startswith('UNKNOWN') or val.startswith('NO') else 'text-slate-200' }}">{{ val }}</td>
+        <td class="text-slate-500">{{ why }}</td></tr>
+      {% endfor %}
+    </table>
+    {% if t.plain %}<div class="text-xs mt-2 text-slate-300 italic">“{{ t.plain }}”</div>{% endif %}
   </div>
   {% endfor %}
   </div>

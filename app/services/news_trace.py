@@ -16,9 +16,11 @@ and separates the five claims that are five different things:
     4. independent sources CORROBORATE it (≥2 evidence-carrying publishers on one key)
     5. history VALIDATES a direction      (news_facts.VALIDATED_DIRECTIONS — empty today)
 
-The verdict is NEWS UNDERSTANDING: VERIFIED only when every MECHANICAL
-step holds for this headline; the direction is UNKNOWN unless validated,
-whatever words the headline contains. NOT VERIFIED names the step.
+The verdict is SPLIT (v5.85, Shyam): NEWS PIPELINE VERIFIED only when
+every MECHANICAL step holds; NEWS RELEVANCE from the asset map; NEWS
+DIRECTION UNKNOWN unless validated, whatever words the headline contains;
+DIRECTION VALIDATION with n under the Evidence Law. "Understanding" is
+never claimed. NOT VERIFIED names the step.
 Nothing here classifies anything new — it reads what the stored row and
 the existing pure functions already say, so it cannot disagree with them.
 """
@@ -168,21 +170,62 @@ def trace(db: Session, symbol: str, now: datetime | None = None, row: GeoEvent |
 
 
 def _finish(out: dict) -> dict:
+    """v5.85 (Shyam's wording correction): the verdict is SPLIT so the
+    mechanical pipeline can be VERIFIED while the direction stays
+    UNKNOWN. "Understanding" is never claimed: the asset-map convention
+    is a stated convention, not predictive intelligence."""
     by = {s["step"]: s for s in out["steps"]}
     stop = next((n for n in MECHANICAL if n in by and by[n]["status"] in STOP), None)
     missing = next((n for n in MECHANICAL if n not in by), None)
+    sym = out["symbol"]
     if stop:
         out["stopped_at"] = stop
-        out["verdict"] = f"NEWS UNDERSTANDING: NOT VERIFIED — chain stops at {stop}: {by[stop]['detail']}"
+        pipeline = f"NOT VERIFIED — chain stops at {stop}: {by[stop]['detail']}"
     elif missing:
         out["stopped_at"] = missing
-        out["verdict"] = f"NEWS UNDERSTANDING: NOT VERIFIED — {missing} not reached"
+        pipeline = f"NOT VERIFIED — {missing} not reached"
     else:
         out["verified"] = True
-        d = by.get("DIRECTION", {}).get("status", "UNKNOWN")
-        v = by.get("VALIDATED", {}).get("status", "NO")
-        out["verdict"] = (f"NEWS UNDERSTANDING: VERIFIED — every mechanical step holds for this headline · "
-                          f"DIRECTION: {d} (validated: {v})")
+        pipeline = "VERIFIED — mechanical processing of this headline is verified"
+    amap = by.get("ASSET MAP")
+    relevance = ("VERIFIED — mapped as " + amap["detail"].split(" — ")[0]
+                 if amap and amap["status"] == "OK" else
+                 ("NOT MAPPED — " + amap["detail"] if amap else "NOT REACHED"))
+    corr = by.get("CORROBORATION")
+    corr_txt = (f"{corr['status']} · {corr['detail'].split(' independent')[0]} publisher(s)"
+                if corr else "NOT REACHED")
+    imp = by.get("IMPACT")
+    imp_txt = imp["detail"].split(" · risk polarity")[0].replace("severity ", "").replace(" · event confidence ", " / ") + " confidence" if imp else "NOT REACHED"
+    val = by.get("VALIDATED")
+    n = 0
+    if val:
+        try:
+            n = int(val["detail"].split("n=")[1].split(" ")[0])
+        except (IndexError, ValueError):
+            n = 0
+    validated = bool(val and val["status"] == "YES")
+    law = ("n<20 insufficient to believe, ~100 to judge; until validated, direction remains UNKNOWN")
+    out["status"] = [
+        ("NEWS PIPELINE", "VERIFIED" if out["verified"] else "NOT VERIFIED", pipeline),
+        ("NEWS RELEVANCE", "VERIFIED" if amap and amap["status"] == "OK" else "NOT VERIFIED", relevance),
+        ("NEWS DIRECTION", by.get("DIRECTION", {}).get("status", "UNKNOWN"),
+         f"no validated evidence currently supports a directional {sym} conclusion from this event"
+         if not validated else by["DIRECTION"]["detail"]),
+        ("DIRECTION VALIDATION", f"{'YES' if validated else 'NO'} · n={n}", law),
+        ("CORROBORATION", corr["status"] if corr else "NOT REACHED", corr_txt),
+        ("IMPACT", imp_txt, "the event's size and the classifier's confidence — never the asset's move"),
+        ("ASSET EFFECT", "UNKNOWN" if not validated else by["DIRECTION"]["status"],
+         "a stated convention in the asset map is context, not predictive intelligence"),
+    ]
+    out["verdict"] = (f"NEWS PIPELINE: {out['status'][0][1]}"
+                      + ("" if out["verified"] else f" ({pipeline})")
+                      + f" · NEWS DIRECTION: {out['status'][2][1]} · DIRECTION VALIDATION: {out['status'][3][1]}")
+    if out["verified"]:
+        etype = (by.get("EVENT CLASS", {}).get("detail", "").split(" · ")[0]) or "event"
+        out["plain"] = (f"I know what happened ({etype}) and which assets may be relevant "
+                        f"({sym} is mapped), but I do not yet have evidence proving the market-direction effect.")
+    else:
+        out["plain"] = f"The mechanical chain is not complete for this headline ({out['stopped_at']}); nothing beyond it is claimed."
     return out
 
 
@@ -199,5 +242,9 @@ def as_text(t: dict) -> str:
         lines.append("five claims, five answers: "
                      f"exists {c['exists']} · relevant to {t['symbol']} {c['relevant']} · same event as another {c['same_event']} · "
                      f"corroborated {c['corroborated']} · validated direction {c['validated_direction']}")
+    for name, val, why in t.get("status") or []:
+        lines.append(f"{name} — {val}   ({why})")
     lines.append(t["verdict"])
+    if t.get("plain"):
+        lines.append(t["plain"])
     return "\n".join(lines)
