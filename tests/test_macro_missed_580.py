@@ -32,7 +32,7 @@ def test_missed_versus_no_actual_and_the_claims_alias():
         rs, cl = rows["Retail Sales MoM"], rows["Initial Jobless Claims"]
         assert rs["state"] == ms.NO_FIGURE and rs["why_kind"] == "MISSED" and "one week" in rs["why"]
         assert cl["state"] == ms.NO_FIGURE and cl["why_kind"] == "NO ACTUAL"          # the alias matched
-        assert b["coverage"]["by_state"]["MISSED"] == 1
+        assert b["coverage"]["missed"] == 1
         db.close()
     finally:
         eng.dispose()

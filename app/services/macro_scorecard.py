@@ -294,8 +294,8 @@ def _coverage(cats: list[dict]) -> dict:
     total = len(rows) or 1
     by_state = {s: sum(1 for r in rows if r["state"] == s)
                 for s in (RELEASED, SCHEDULED, NO_FIGURE, NOT_IN_WINDOW)}
-    by_state["MISSED"] = sum(1 for r in rows if r.get("why_kind") == "MISSED")
-    return {"indicators": len(rows), "by_state": by_state,
+    missed = sum(1 for r in rows if r.get("why_kind") == "MISSED")     # a WHY, not a fifth state
+    return {"missed": missed, "indicators": len(rows), "by_state": by_state,
             "released_pct": round(by_state[RELEASED] / total * 100),
             "note": ("a monthly indicator releases once a month and the feed posts one "
                      "week at a time, so a low percentage early in a cycle is expected; "

@@ -14,7 +14,7 @@
     <b class="text-slate-200">Coverage {{ cov.released_pct }}%</b> —
     {{ cov.by_state.RELEASED }} released ·
     {{ cov.by_state.SCHEDULED }} scheduled ·
-    {{ cov.by_state.NO_FIGURE }} no figure (of which {{ cov.by_state.MISSED }} MISSED while the calendar post was down) ·
+    {{ cov.by_state.NO_FIGURE }} no figure (of which {{ cov.missed }} MISSED while the calendar post was down) ·
     {{ cov.by_state.NOT_IN_WINDOW }} not in window, of {{ cov.indicators }} indicators.
     <span class="text-slate-500">{{ cov.note }}</span>
   </div>
