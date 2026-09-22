@@ -1,3 +1,18 @@
+## 5.94 — fuel policy is an ENERGY event; the diesel export ban was invisible
+
+Shyam asked whether the bot understood "Trump says US export ban on
+diesel fuel likely imminent". Run through the platform's own classifier
+it read OTHER — no event class, no market, invisible on every card. The
+ENERGY class now also matches refined-fuel and fuel-policy words (diesel,
+gasoline, petrol, jet fuel, heating oil, natural gas, LNG, fuel
+export/ban/crisis/shortage/price/supply, export ban/curb/limit, energy
+export/crisis/shortage/price, strategic petroleum reserve) and maps
+SILVER beside GOLD and OIL. As everywhere: the class names a CANDIDATE
+event, the asset map is a labelled convention (CONTEXT), corroboration
+is counted, and the direction for GOLD/SILVER stays UNKNOWN because
+nothing is validated. Stored headlines are re-tagged with the existing
+`reclassify` pass on the box. No schema change.
+
 ## 5.93 — which side, if any: SIDE VERDICTS and real lot sizes on the panel
 
 Shyam works a shift and cannot watch candles; he placed both sides of the

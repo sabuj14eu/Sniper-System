@@ -64,3 +64,21 @@ def test_trace_verifies_the_mechanical_chain_and_never_a_direction(client):
         db.query(GeoEvent).filter(GeoEvent.url.in_(urls)).delete(synchronize_session=False)
         db.commit()
         db.close()
+
+
+def test_v594_fuel_policy_is_an_energy_event_never_a_direction():
+    """Shyam's 2026-09-22 headline: 'Trump says US export ban on diesel fuel
+    likely imminent' read OTHER (no market). It is an ENERGY event — the
+    class names the candidate event, the asset map is a convention, and
+    the direction stays UNKNOWN."""
+    from app.services.geo_news import classify
+    from app.services.news_facts import market_direction
+
+    c = classify("BREAKING: Trump says US export ban on diesel fuel likely imminent")
+    assert c["category"] == "ENERGY" and c["severity"] == "HIGH"
+    assert {"GOLD", "SILVER", "OIL"} <= set(c["symbols"]) and "diesel" in c["matched"]
+    gold = next(a for a in c["asset_map"] if a["symbol"] == "GOLD")
+    assert gold["relevance"] == "CONTEXT"                       # a convention, labelled as one
+    assert market_direction("ENERGY", "GOLD")["direction"] == "UNKNOWN"
+    assert classify("Global diesel prices would skyrocket and trigger global fuel crises")["category"] == "ENERGY"
+    assert classify("Schools reopen after the holiday")["category"] == "OTHER"
