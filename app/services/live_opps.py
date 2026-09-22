@@ -321,6 +321,7 @@ def build_board(db: Session, now: datetime | None = None, user_id: int | None = 
     snaps = {s: build_decision_snapshot(db, s, user_id=user_id) for s in symbols}
     exposure = mt5_exposure(db, symbols, now)
     b = board(snaps, latest_ai_records(db, symbols), now, exposure)
+    b["_snapshots"] = snaps          # v5.86: the page builds its panels from the same build
     # v5.84 — the GOLD/SILVER scalp watch reads the same snapshots; a desk
     # scalp-lane winner is appended to the setups so ONE reconcile alerts it
     try:
@@ -360,14 +361,19 @@ def _fmt_alert(s: dict) -> tuple[str, str]:
                  f"Entry: {s['entry_txt']}", f"SL: {s['sl_txt']}",
                  f"TP: {s['tp1_txt']} / {s['tp2_txt']}",
                  f"Distance: {s['atr_away']} ATR", f"State: {s['state']}", "",
+                 f"Combined context: {(s.get('combined') or {}).get('label', 'UNKNOWN')}",
                  f"Structure: {s.get('lane_structure') or s['structure']} ({s.get('lane_tf', '15m')}, {s.get('engine', 'scalp-v1')})",
+                 f"Macro: {(s.get('combined') or {}).get('macro', 'UNKNOWN')} (effect {(s.get('combined') or {}).get('macro_effect', 'UNKNOWN')})",
+                 f"News: {(s.get('combined') or {}).get('news', 'UNKNOWN')} (calendar risk {s['news']})",
+                 f"War: {(s.get('combined') or {}).get('war', 'UNKNOWN')}",
+                 f"DXY: {(s.get('combined') or {}).get('dxy', 'UNKNOWN')} · US10Y: {(s.get('combined') or {}).get('us10y', 'UNKNOWN')}",
                  f"Market state: {s.get('market_state') or 'UNKNOWN'}",
-                 f"News: {s['news']}",
                  f"Scale: {(s.get('scalp_scale') or {}).get('why', '—')}", "",
                  f"MT5: {MT5_WORD.get(mt5['state'], mt5['state'])} — {mt5['note']}"]
         lines += [f"  {r}" for r in mt5["rows"]]
-        lines += ["", "Check Trade Desk before manually placing the order.",
-                  "NOT AN AUTOMATIC ORDER. Paper lane, not a production signal.",
+        lines += ["", "CHECK MT5 / VERIFY BEFORE PLACING.",
+                  "Check Trade Desk before manually placing the order.",
+                  "NOT AN AUTOMATIC ORDER. Paper lane, not a production signal. Context is not a signal.",
                   f"Snapshot: {s['snapshot']}"]
         return title, "\n".join(lines)
     title = "⚡ SIGNALMESH — CHECK MT5"

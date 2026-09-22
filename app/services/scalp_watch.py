@@ -144,6 +144,13 @@ def rows(db: Session, snapshots: dict, setups: list, exposure: dict | None = Non
             row["reason"] = f"STALE — candles {fr.get('state')}, no live scalp"
             out.append(row)
             continue
+        # v5.86 — the combined market context beside the row (context, never a gate)
+        try:
+            from app.services.combined_context import combined_context, compact
+
+            row["combined"] = compact(combined_context(db, sym, now, ds=ds, exposure=exposure))
+        except Exception:  # noqa: BLE001
+            row["combined"] = None
         by_src = {s["source"]: s for s in setups if s["symbol"] == sym}
         cands = {"PINE": (by_src.get("PINE"), None if "PINE" in by_src else "no READY production plan"),
                  "BOT": (by_src.get("BOT"), None if "BOT" in by_src else "no paper candidate")}
@@ -159,6 +166,8 @@ def rows(db: Session, snapshots: dict, setups: list, exposure: dict | None = Non
             out.append(row)
             continue
         s = pick["setup"]
+        s["combined"] = row["combined"]
+        s["market_state"] = row["market_state"]
         if s["source"] == "SCALP":
             # the desk lane is not on the live board yet: annotate MT5 like
             # every other setup and hand it to the board for reconcile

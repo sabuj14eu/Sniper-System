@@ -995,6 +995,8 @@ def trade_desk(request: Request, symbol: str = "", brief_error: str = "",
         # v5.75 — build order 1: the alignment read model, fed the SAME fact
         # pack this render already built, so two cards cannot disagree.
         "alignment": (_desk_alignment(db, symbol, facts) if symbol else None),
+        # v5.86 — the combined market context, composed from the same rows
+        "combined": (_desk_combined(db, symbol, facts) if symbol else None),
         "news_now": (_desk_news_now(db, symbol) if symbol else None),
         "market_state": (_desk_market_state(db, symbol) if symbol else None),
         # v5.63 — an EXTERNAL author's view, displayed as a quotation and
@@ -1568,20 +1570,45 @@ def _desk_alignment(db, symbol, facts):
 @router.get("/live")
 def live_page(request: Request, db: Session = Depends(get_db),
               user: User = Depends(current_user)):
-    """⚡ LIVE OPPORTUNITIES (v5.82) — the proximity board on its own page:
-    every currently valid setup from the three sources, how far its entry
-    is from the last closed price, and what to do (look, or nothing).
+    """⚡ LIVE (v5.82 board · v5.86 trade page) — Pine-style structural
+    panels for every tracked asset re-read every minute, the scalp watch
+    and the live-opportunity count. History lives on /live/journal.
     Proximity, never a recommendation; the page never sends, never places."""
+    from app.services.combined_context import combined_context, compact
+    from app.services.live_opps import build_board
+    from app.services.scalp_watch import SCALP_SYMBOLS
+    from app.services.structural_panel import panels
+
+    now = utcnow()
+    board = build_board(db, now, user_id=user.id)
+    snaps = board.get("_snapshots") or {}
+    order = SCALP_SYMBOLS + [s for s in snaps if s not in SCALP_SYMBOLS]
+    pnl = panels(db, snaps, now, user_id=user.id, symbols=order)
+    for p in pnl:
+        if p["symbol"] in SCALP_SYMBOLS:
+            try:
+                p["combined"] = compact(combined_context(db, p["symbol"], now, ds=snaps.get(p["symbol"])))
+            except Exception:  # noqa: BLE001
+                p["combined"] = None
+    return templates.TemplateResponse(request, "dash/live.html", {
+        "user": user, "active": "live", "now": now, "live": board,
+        "brain": brain_liveness(db), "panels": pnl})
+
+
+@router.get("/live/journal")
+def live_journal_page(request: Request, db: Session = Depends(get_db),
+                      user: User = Depends(current_user)):
+    """📜 (v5.86) history and diagnostics off the trade page: the full
+    board, the setup journal, the news pipeline traces."""
     from app.services.live_opps import build_board, history
     from app.services.news_trace import trace
     from app.services.scalp_watch import SCALP_SYMBOLS
 
     now = utcnow()
-    return templates.TemplateResponse(request, "dash/live.html", {
-        "user": user, "active": "live", "now": now,
+    return templates.TemplateResponse(request, "dash/live_journal.html", {
+        "user": user, "active": "live_journal", "now": now,
         "live": build_board(db, now, user_id=user.id),
         "brain": brain_liveness(db),
-        # v5.84 — one real headline traced through every deterministic step, per scalp asset
         "news_traces": [trace(db, s, now) for s in SCALP_SYMBOLS],
         "history": history(db)})
 
@@ -1598,6 +1625,18 @@ def hits_page(request: Request, days: int = 14, db: Session = Depends(get_db),
     return templates.TemplateResponse(request, "dash/hits.html", {
         "user": user, "active": "hits", "now": utcnow(),
         "rep": run(db, days=days, include_all=True)})
+
+
+def _desk_combined(db, symbol, facts):
+    from app.services.combined_context import combined_context, compact
+
+    fp = facts if isinstance(facts, dict) and not facts.get("fault") else None
+    try:
+        c = combined_context(db, symbol, fp=fp)
+        c["short"] = compact(c)
+        return c
+    except Exception as exc:                     # noqa: BLE001 — a card, never a blank page
+        return None
 
 
 def _desk_news_now(db, symbol):

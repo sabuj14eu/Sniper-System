@@ -1,3 +1,55 @@
+## 5.86 — the trade page: Pine's structural box re-read by the platform, and ONE combined market context
+
+Shyam, with two screenshots of his Pine STRUCTURAL BRAIN: "I really want
+something like this, not history, on this page. This page is for trade.
+Mobile friendly." And the work order for a deterministic COMBINED MARKET
+CONTEXT that combines structure + macro + news + war + production
+evidence into one auditable state — "not an AI trading brain".
+
+- **📐 STRUCTURAL PANEL** (`services/structural_panel.py`,
+  `structural-panel-v1`) — Pine's v18.6 pending box transcribed: both
+  sides of the lane's structural range as SELL LMT / BUY LMT with Entry,
+  Stop Loss (1.5 ATR + 0.05 buffer), TP1 (half range, 0.10 ATR pull-in),
+  TP2 (opposite edge), Lots (est: balance × risk% / |entry − SL|, Pine's
+  $1-per-point assumption, labelled EST), R:R (ladder), Distance (price
+  and ATR, desk vocabulary), Pine's own warnings (RANGE BROKEN · LIMIT
+  BELOW/ABOVE MKT · FORMING under 1 ATR), and the STOP ORDERS triggers
+  (edge ± pipZone) with the validated 1.5 / 1.0 / 1.8 ATR ladder. **Proven
+  against the GOLD screenshot to the cent** (hi 4332.05 · lo 4320.0 · ATR
+  10.44 reproduces every number on it). The platform adds one thing and
+  keeps it apart: a GATE word per side (VALID / WATCH with the failing
+  gate named) from the existing gates. Nothing here places or sends.
+- **/live is the trade page now**: the count line with compact chips, the
+  scalp watch, and one panel per tracked asset (GOLD, SILVER first),
+  re-read every minute from the same build the board uses. One card per
+  asset, three columns, no horizontal scroll — phone first.
+- **/live/journal** holds the history: the full board, the setup journal
+  and the news pipeline traces. Nav: ⚡ Live · 📜 Live Journal.
+- **🧭 COMBINED MARKET CONTEXT** (`services/combined_context.py`,
+  `combined-context-v1`) — one deterministic synthesis per asset from the
+  read models that already exist (alignment-v1 rows, news-now-v1, the
+  council's DXY / US10Y bias rows under the Freshness gate, the calendar
+  card, market-state-v1, the MT5 heartbeat read). Four layers never mixed:
+  FACT · CONTEXT (a stated convention — never counted) · VALIDATED EFFECT
+  (this system's own evidence; empty today) · CURRENT RESPONSE. The rule:
+  <2 counted facts → UNKNOWN; a READY plan opposed by a counted fact →
+  CONFLICT; both directions → MIXED; else ALIGNED, with the qualifier
+  "WITH UNKNOWN NEWS / WAR / MACRO EFFECT" whenever an active context is
+  unvalidated. So "war" never becomes BUY GOLD and a hot CPI never becomes
+  SELL GOLD; OIL is UNKNOWN because it is not tracked, not assumed. Shown
+  as a card on the desk (state, ten fields, the WHY table with every
+  input's layer, a plain COMBINED CONCLUSION), a compact column on the
+  scalp table, a line on every structural panel for GOLD/SILVER, and in
+  the scalp Telegram (Combined context · Structure · Macro · News · War ·
+  DXY · US10Y · MT5 · CHECK MT5 / VERIFY BEFORE PLACING).
+- **Audit**: `python -m scripts.combined_audit` prints thirteen cases
+  INPUTS → COMBINED STATE → REASON (normal · CPI · PCE · FOMC · NFP · war
+  headline · conflicting facts + macro · stale news · uncorroborated news ·
+  validated relationship · UNKNOWN relationship · CONFLICT · stale bias);
+  `tests/test_combined_context_586.py` asserts every one of them.
+- No schema change. Tests: `test_structural_panel_586.py`,
+  `test_combined_context_586.py`; the page tests moved to the split.
+
 ## 5.85 — the news verdict is split, so nothing is overclaimed
 
 Shyam's wording correction (2026-09-22): "NEWS UNDERSTANDING: VERIFIED"

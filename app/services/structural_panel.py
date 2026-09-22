@@ -1,0 +1,186 @@
+"""📐 STRUCTURAL PANEL (v5.86, Shyam 2026-09-22, rule `structural-panel-v1`).
+
+"This is my Pine. I want something like this — this page is for trade."
+The TradingView STRUCTURAL BRAIN box, re-read by the platform from its own
+closed candles, every minute, for every tracked asset: BOTH sides of the
+structural range as pending limit orders, the breakout stop orders, the
+distance from price, an estimated lot size, and the gate word per side.
+
+THE ARITHMETIC IS PINE'S, TRANSCRIBED AND DISCLOSED (v18.6 pending box):
+    range  hi / lo   = the lane's structural high / low (desk.tf_candidate:
+                       closed 15m bars, 12-bar window for the scalp lane)
+    FORMING          = (hi − lo) < MIN_RANGE_ATR × ATR  (Pine pendInvalid)
+    SELL LMT  entry  = hi − pipZone      SL = hi + ATR×1.5 (+0.05 ATR buffer)
+              TP1    = hi − 0.5×range (+0.10 ATR pull-in)   TP2 = lo (+0.10 ATR)
+    BUY LMT   entry  = lo + pipZone      SL = lo − ATR×1.5 (−0.05 ATR buffer)
+              TP1    = lo + 0.5×range (−0.10 ATR pull-in)   TP2 = hi (−0.10 ATR)
+    Lots (est)       = (balance × risk% / 100) / |entry − SL|   — Pine's
+                       estimate assumes $1 per price point per lot; labelled
+                       EST, never a sizing instruction
+    R:R (ladder)     = |TP2 − entry| / |entry − SL|, one decimal
+    STOP ORDERS      BUY STOP trigger = hi + pipZone · SELL STOP trigger = lo − pipZone
+                     (Pine v18.6 shows triggers only; the ATR ladder beside them
+                     is the validated v7 design: stop 1.5 ATR, TP 1.0 / 1.8 ATR)
+    RANGE BROKEN     close beyond the range edge · LIMIT BELOW/ABOVE MKT: price
+                     already past the limit entry (Pine's own two warnings)
+
+WHAT THE PLATFORM ADDS, AND KEEPS APART: a GATE WORD per side from the
+existing deterministic gates (candles LIVE, structure with the side, no
+validated-bias conflict, news ≠ HIGH) — VALID / WATCH with the failing
+gate named — and the desk's distance vocabulary. Pine stays the sensor;
+this is the platform's own read of the same idea beside it. Nothing here
+places, sizes or sends.
+"""
+from __future__ import annotations
+
+from datetime import datetime
+
+from sqlalchemy.orm import Session
+
+from app.models.user import utcnow
+from app.services.precision import px, px_round
+
+RULE = "structural-panel-v1"
+ATR_SL_MULT = 1.5          # Pine atrMult default — the validated 1.5×ATR stop
+TP_BUF_ATR = 0.10          # Pine tpBufAtr
+SL_BUF_ATR = 0.05          # Pine slBufAtr
+MIN_RANGE_ATR = 1.0        # Pine pendInvalid threshold
+STOP_TP1_ATR, STOP_TP2_ATR = 1.0, 1.8   # validated v7 ladder (CLAUDE.md evidence)
+PIP_ZONE = {"GOLD": 1.0, "SILVER": 0.10, "EURUSD": 0.0010, "USDJPY": 0.10, "DXY": 0.10,
+            "OIL": 0.10, "US30": 10.0}            # Pine's per-symbol buffers (lines 465-479)
+PIP_ZONE_DEFAULT = 0.15
+LANE_KEY = "scalp"                                # 15m · 12-bar window · fastest decay
+PANEL_RISK_PCT = 1.0                              # Pine "Risk Per Trade (%)" default; a setting, disclosed
+
+
+def _gate_word(side: str, structure: str | None, bias: str | None, news: str | None, fresh: bool) -> tuple[str, list[str]]:
+    fails = []
+    if not fresh:
+        fails.append("candles not LIVE")
+    if structure not in ("HH/HL", "LH/LL"):
+        fails.append(f"structure {structure or 'UNKNOWN'}")
+    elif (side == "BUY" and structure != "HH/HL") or (side == "SELL" and structure != "LH/LL"):
+        fails.append(f"against structure {structure}")
+    if bias and ((side == "BUY" and bias == "bearish") or (side == "SELL" and bias == "bullish")):
+        fails.append(f"bias {bias}")
+    if news == "HIGH":
+        fails.append("news HIGH")
+    return ("VALID" if not fails else "WATCH"), fails
+
+
+def compute(symbol: str, hi: float, lo: float, atr: float, close: float, *, structure: str | None,
+            bias: str | None, news: str | None, fresh: bool, balance: float | None,
+            risk_pct: float = PANEL_RISK_PCT) -> dict:
+    """Pure. Every number from the five inputs and the disclosed constants."""
+    from app.services.desk import distance_note
+
+    pip = PIP_ZONE.get(symbol, PIP_ZONE_DEFAULT)
+    rng = hi - lo
+    rng_atr = round(rng / atr, 2) if atr else None
+    forming = rng_atr is not None and rng_atr < MIN_RANGE_ATR
+    risk_usd = (balance * risk_pct / 100.0) if balance else None
+
+    def side(name: str) -> dict:
+        if name == "SELL":
+            entry = hi - pip
+            sl = hi + ATR_SL_MULT * atr + SL_BUF_ATR * atr
+            tp1 = hi - 0.5 * rng + TP_BUF_ATR * atr
+            tp2 = lo + TP_BUF_ATR * atr
+            broken = close > hi
+            at_mkt = close >= entry
+            warn = "RANGE BROKEN" if broken else ("LIMIT BELOW MKT" if at_mkt else "")
+            ot = "SELL LIMIT"
+        else:
+            entry = lo + pip
+            sl = lo - ATR_SL_MULT * atr - SL_BUF_ATR * atr
+            tp1 = lo + 0.5 * rng - TP_BUF_ATR * atr
+            tp2 = hi - TP_BUF_ATR * atr
+            broken = close < lo
+            at_mkt = close <= entry
+            warn = "RANGE BROKEN" if broken else ("LIMIT ABOVE MKT" if at_mkt else "")
+            ot = "BUY LIMIT"
+        risk = abs(entry - sl)
+        lots = round(risk_usd / risk, 2) if (risk_usd and risk > 0.001) else None
+        rr = round(abs(tp2 - entry) / risk, 1) if risk > 0.001 else None
+        d = distance_note(close, entry, atr, ot)
+        word, fails = _gate_word(name, structure, bias, news, fresh)
+        if warn:
+            word = "WATCH"
+            fails = [warn.lower()] + fails
+        return {"side": name, "order_type": ot, "entry": px_round(entry, symbol), "sl": px_round(sl, symbol),
+                "tp1": px_round(tp1, symbol), "tp2": px_round(tp2, symbol),
+                "entry_txt": px(entry, symbol), "sl_txt": px(sl, symbol), "tp1_txt": px(tp1, symbol), "tp2_txt": px(tp2, symbol),
+                "lots": lots, "rr": rr, "risk": px_round(risk, symbol),
+                "distance": px_round(abs(close - entry), symbol), "distance_txt": px(abs(close - entry), symbol),
+                "atr_away": d["atr_away"], "dist_state": d["state"], "warn": warn,
+                "gate": word, "gate_fails": fails}
+
+    sell, buy = side("SELL"), side("BUY")
+    buy_stop = hi + pip
+    sell_stop = lo - pip
+    stops = {
+        "BUY STOP": {"trigger": px_round(buy_stop, symbol), "trigger_txt": px(buy_stop, symbol),
+                     "sl_txt": px(buy_stop - ATR_SL_MULT * atr, symbol),
+                     "tp1_txt": px(buy_stop + STOP_TP1_ATR * atr, symbol), "tp2_txt": px(buy_stop + STOP_TP2_ATR * atr, symbol)},
+        "SELL STOP": {"trigger": px_round(sell_stop, symbol), "trigger_txt": px(sell_stop, symbol),
+                      "sl_txt": px(sell_stop + ATR_SL_MULT * atr, symbol),
+                      "tp1_txt": px(sell_stop - STOP_TP1_ATR * atr, symbol), "tp2_txt": px(sell_stop - STOP_TP2_ATR * atr, symbol)},
+    }
+    title = (f"⚠ FORMING {rng_atr}/{MIN_RANGE_ATR:.1f} ATR — stops live below" if forming else "STRUCTURAL PANEL")
+    return {"rule": RULE, "symbol": symbol, "hi": px_round(hi, symbol), "lo": px_round(lo, symbol),
+            "hi_txt": px(hi, symbol), "lo_txt": px(lo, symbol), "atr": px_round(atr, symbol), "atr_txt": px(atr, symbol),
+            "close": px_round(close, symbol), "close_txt": px(close, symbol),
+            "range_atr": rng_atr, "forming": forming, "title": title, "pip_zone": pip,
+            "sell": sell, "buy": buy, "stops": stops,
+            "risk_usd": round(risk_usd, 2) if risk_usd else None, "risk_pct": risk_pct, "balance": balance,
+            "lots_note": ("est · (balance × risk%) / |entry − SL| · Pine's $1-per-point-per-lot assumption — not a sizing instruction"
+                          if risk_usd else "UNKNOWN — no account balance on record"),
+            "structure": structure, "bias": bias, "news": news, "fresh": fresh}
+
+
+def _balance(db: Session, user_id: int | None) -> float | None:
+    from app.models.trading import MT5Account
+
+    q = db.query(MT5Account)
+    if user_id is not None:
+        q = q.filter(MT5Account.user_id == user_id)
+    accs = q.all()
+    if not accs:
+        return None
+    master = next((a for a in accs if a.is_master), None) or accs[0]
+    return float(master.balance or master.equity or 0) or None
+
+
+def panels(db: Session, snapshots: dict, now: datetime | None = None, user_id: int | None = None,
+           symbols: list[str] | None = None) -> list[dict]:
+    """One panel per symbol from the scalp lane's own structural read
+    (tf_candidate: the same bars, ATR and window the desk shows)."""
+    from app.services.desk import HORIZONS, tf_candidate
+
+    now = now or utcnow()
+    h = next(x for x in HORIZONS if x["key"] == LANE_KEY)
+    balance = _balance(db, user_id)
+    out = []
+    for sym in (symbols or list(snapshots)):
+        ds = snapshots.get(sym)
+        base = {"rule": RULE, "symbol": sym, "as_of": now, "lane": f"{h['tf']} · {h['lookback']}-bar structure · {h['engine']}",
+                "ok": False, "why": "", "snapshot": (ds.get("fingerprint") or "")[:8] if ds else None,
+                "candle_ts": ds["market"].get("last_bar_ts") if ds else None,
+                "age_min": (ds["freshness"]["candles"].get("age_min") if ds else None),
+                "market_data": (ds["freshness"]["candles"].get("state") if ds else "UNKNOWN")}
+        try:
+            c = tf_candidate(db, sym, h["tf"], h["lookback"], h["engine"])
+            hi, lo, atr, close = c.get("recent_high"), c.get("recent_low"), c.get("atr"), c.get("last_close")
+            if hi is None or lo is None or not atr or close is None:
+                base["why"] = f"no structural read — {', '.join(c.get('reasons') or [c.get('note') or 'no bars'])}"
+                out.append(base)
+                continue
+            fresh = (c.get("freshness") == "LIVE") and (ds is None or ds["freshness"]["candles"]["state"] == "LIVE")
+            p = compute(sym, hi, lo, atr, close, structure=c.get("structure"),
+                        bias=(ds["market"].get("validated_bias") if ds else None),
+                        news=(ds["news"].get("risk") if ds else None), fresh=fresh, balance=balance)
+            base.update(p, ok=True, bars=c.get("bars"), lane_age_min=c.get("age_min"))
+        except Exception as exc:  # noqa: BLE001 — a panel, never a blank page
+            base["why"] = f"fault: {type(exc).__name__}: {str(exc)[:100]}"
+        out.append(base)
+    return out

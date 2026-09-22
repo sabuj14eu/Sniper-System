@@ -1,4 +1,17 @@
-## LIVE OPPORTUNITIES (v5.82–5.84, Shyam's work orders 2026-09-22) — what is still open
+## LIVE OPPORTUNITIES (v5.82–5.86, Shyam's work orders 2026-09-22) — what is still open
+
+- **Structural panel on real bars** (v5.86): the GOLD screenshot is
+  reproduced from its own inputs; on the box the panel reads the scalp
+  lane's 12-bar window, which is NOT Pine's gate-zone/session-range source,
+  so the levels will differ from TradingView's box by construction. Shyam
+  decides whether to add a session-range source. Falsifier: a panel whose
+  SELL/BUY arithmetic differs from Pine's for the SAME hi/lo/ATR.
+- **Lots (est)** uses Pine's $1-per-point-per-lot assumption and the
+  master MT5 account balance with a 1 % setting; a contract-size table
+  would make it a real estimate. Until then the row says EST.
+- **Combined context**: OIL reads UNKNOWN (not tracked); every event effect
+  reads UNKNOWN because `VALIDATED_DIRECTIONS` is empty by design — the
+  first validated (event class, asset) pair is bot-side evidence work.
 
 - **Scalp watch on real bars**: the desk scalp lane needs ≥60 closed 15m
   bars per asset; on the box it has them. Falsifier: `/live` GOLD row

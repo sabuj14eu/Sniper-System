@@ -1,32 +1,22 @@
 {% extends "dash/_base.html" %}
 {% block content %}
 <meta http-equiv="refresh" content="60">
-<h1 class="text-2xl font-bold text-white mb-1">⚡ Live Opportunities</h1>
-<p class="text-sm text-slate-500 mb-4">One page instead of many: every currently valid setup from 🟦 Pine (production plan),
-  🟩 Bot (paper) and 🟨 AI (research), with how far its entry sits from the last closed price. A proximity state is
-  never a BUY/SELL approval — it says whether to go and look. Same snapshots as the Trade Desk and Three-Lane page;
-  refreshes every minute; refreshing never sends a Telegram. {{ now.strftime('%H:%M') }} UTC</p>
-{% include "dash/_live_opps.html" %}
-{% include "dash/_scalp_watch.html" %}
-{% include "dash/_news_pipeline.html" %}
-<div class="bg-slate-900 border border-slate-800 rounded-xl p-4 mb-6">
-  <h3 class="font-semibold text-white mb-1">📜 Setup journal <span class="text-xs text-slate-500 font-normal">— every setup the board has seen, alive or dead, and what Telegram was told</span></h3>
-  <table class="data w-full text-xs">
-    <tr><th>Asset</th><th>Source</th><th>Order</th><th class="text-right">Entry</th><th>State</th><th>Alerted</th><th>First seen</th><th>Last seen</th><th>Why it died</th></tr>
-    {% for h in history %}
-    <tr class="{{ '' if h.alive else 'text-slate-500' }}">
-      <td class="font-bold {{ 'text-white' if h.alive else '' }}">{{ h.symbol }}</td>
-      <td>{{ h.source }}</td><td>{{ h.order_type }}</td>
-      <td class="font-mono text-right">{{ h.entry | px(h.symbol) }}</td>
-      <td>{{ 'ALIVE · ' ~ h.state if h.alive else 'DEAD' }}</td>
-      <td>{{ h.last_alert_state or '—' }}{% if h.death_alerted_at %} · invalidation sent{% endif %}</td>
-      <td>{{ h.first_seen.strftime('%d %b %H:%M') if h.first_seen else '—' }}</td>
-      <td>{{ h.last_seen.strftime('%d %b %H:%M') if h.last_seen else '—' }}</td>
-      <td>{{ h.invalid_reason or '—' }}</td>
-    </tr>
-    {% else %}
-    <tr><td colspan="9" class="text-slate-500 py-2">No setup seen yet — the sweeper fills this within a minute of the first valid setup.</td></tr>
-    {% endfor %}
-  </table>
+{# v5.86 — THIS PAGE IS FOR TRADE. Pine-style structural panels re-read every minute; history lives on /live/journal. #}
+<div class="flex flex-wrap items-baseline justify-between gap-2 mb-2">
+  <h1 class="text-xl md:text-2xl font-bold text-white">⚡ Live — {{ now.strftime('%H:%M') }} UTC</h1>
+  <a href="/live/journal" class="text-xs text-slate-400 underline">📜 journal · news pipeline · full board →</a>
 </div>
+<div class="rounded-xl border {{ 'border-emerald-600/50' if live.count else 'border-slate-800' }} bg-slate-900 px-3 py-2 mb-3 text-sm">
+  <b class="text-white">⚡ LIVE OPPORTUNITIES: {{ live.count }}</b>
+  {% for s in live.live %}
+  <span class="inline-block ml-2 text-xs {{ 'text-emerald-300' if s.direction == 'BUY' else 'text-rose-300' }}">{{ s.icon }} {{ s.symbol }} {{ s.order_type }} @ {{ s.entry_txt }} · {{ s.atr_away }} ATR · {{ s.state }} · {{ s.source_label }} · MT5 {{ s.mt5.state }}</span>
+  {% else %}<span class="text-xs text-slate-500 ml-2">nothing within 3 ATR{% if live.stale %} · STALE: {{ live.stale | map(attribute='symbol') | join(', ') }}{% endif %}</span>{% endfor %}
+  {% if brain and brain.state != 'RUNNING' %}<span class="text-[10px] text-amber-300 ml-2">🧠 council status {{ brain.state }}{% if brain.age_min is not none %} {{ brain.age_min }}m{% endif %} — a feed, not a gate</span>{% endif %}
+</div>
+{% include "dash/_scalp_watch.html" %}
+<h3 class="font-semibold text-white mb-2 text-sm">📐 Structural panels <span class="text-[10px] text-slate-500 font-normal">· Pine's pending box, re-read from the platform's closed 15m bars · both sides shown, gate word says which is valid · you place every order in MT5</span></h3>
+<div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3 mb-4">
+  {% for p in panels %}{% include "dash/_structural_panel.html" %}{% endfor %}
+</div>
+<div class="text-[10px] text-slate-600">structural-panel-v1: entry = structural edge ∓ pipZone · SL 1.5 ATR + 0.05 · TP1 half range (0.10 ATR pull-in) · TP2 opposite edge · lots est = balance × {{ panels[0].risk_pct if panels else 1.0 }}% / |entry − SL| ($1 per point per lot, as Pine) · stop triggers = edges ± pipZone with the validated 1.5 / 1.0 / 1.8 ATR ladder. Refreshes every minute. No automatic order.</div>
 {% endblock %}

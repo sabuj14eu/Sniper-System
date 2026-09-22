@@ -81,5 +81,7 @@ def test_rows_expose_the_setup_and_no_valid_scalp_and_the_scalp_message(client, 
 
 def test_live_page_renders_scalp_watch_and_news_pipeline(user_client):
     r = user_client.get("/live")
+    assert r.status_code == 200 and "SCALP WATCH" in r.text
+    r = user_client.get("/live/journal")
     assert r.status_code == 200
-    assert "SCALP WATCH" in r.text and "NEWS PIPELINE" in r.text and "NEWS PIPELINE" in r.text and "NEWS DIRECTION" in r.text and "NEWS UNDERSTANDING" not in r.text
+    assert "NEWS PIPELINE" in r.text and "NEWS DIRECTION" in r.text and "NEWS UNDERSTANDING" not in r.text

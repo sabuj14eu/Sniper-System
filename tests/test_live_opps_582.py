@@ -161,7 +161,9 @@ def test_pages_render_the_board_and_never_send(user_client, monkeypatch):
     monkeypatch.setattr(lo, "_fan_out", _boom)
     for _ in range(2):
         r = user_client.get("/live")
-        assert r.status_code == 200 and "LIVE OPPORTUNITIES:" in r.text and "Setup journal" in r.text
+        assert r.status_code == 200 and "LIVE OPPORTUNITIES:" in r.text and "Structural panels" in r.text
+        r = user_client.get("/live/journal")
+        assert r.status_code == 200 and "Setup journal" in r.text
         r = user_client.get("/three-lane")
         assert r.status_code == 200 and "LIVE OPPORTUNITIES:" in r.text
     r = user_client.get("/hits")
