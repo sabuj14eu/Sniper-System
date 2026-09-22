@@ -1,3 +1,28 @@
+## 5.83 — Telegram knows the MT5 state, and the council's status is not the plan's gate
+
+Shyam, after the first /live paste: "Telegram should know about MT5 state."
+
+- **`live_opps.mt5_exposure`** — what MT5 already holds in each symbol,
+  platform-wide, from the reporter's heartbeat rows (the ticket is the
+  truth). Every board row carries an MT5 column and every message an MT5
+  block: **POSITION OPEN** (same direction open) · **PENDING EXISTS**
+  (same direction pending) · **OPPOSITE** (other side held) · **NONE**
+  (fresh heartbeat, no rows) · **UNKNOWN** (no heartbeat within 10 min —
+  absence of a ticket is not a fact). Rule `live-opps-v2`.
+- **🟣 SIGNALMESH — POSITION OPEN** is a message class of its own: when
+  the setup's direction is already open in MT5 the alert says the existing
+  entry, the setup's entry, and "no new order action required unless
+  separately verified" — never CHECK MT5. PENDING EXISTS / OPPOSITE /
+  UNKNOWN add "Verify before placing another order."
+- **Council status vs production plan**, said on the board: COUNCIL
+  STATUS STALE is the council's status FEED, not a gate on the rows; a
+  production setup passed its own gates (approved ≤12h, fresh candles,
+  news, bias), and a stale council means the MEASURED BIAS may be stale
+  and unused. Two facts, kept apart, so a current plan beside a stale
+  council reads as what it is.
+- Telegram settings page lists the ⚡ Live opportunity event toggle.
+- No schema change. Tests: `test_mt5_exposure_rides_on_rows_and_messages`.
+
 ## 5.82 — ⚡ LIVE OPPORTUNITIES: the proximity layer, and Telegram that says "come and look"
 
 Shyam's work order (2026-09-22): a page he can leave alone while working,

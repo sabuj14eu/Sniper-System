@@ -182,3 +182,64 @@ def test_sweeper_stage_builds_the_real_board_without_a_fault(client, monkeypatch
         assert {"new", "alerts", "deaths", "death_alerts", "seen", "count"} <= set(r)
     finally:
         db.close()
+
+
+def test_mt5_exposure_rides_on_rows_and_messages(client):
+    """v5.83 — the message knows the MT5 state: a same-direction open
+    position is a 🟣 POSITION OPEN message (no new order action); a
+    same-direction pending order or an opposite exposure is named with
+    'verify before placing another order'; no rows under a stale
+    heartbeat is UNKNOWN, never 'none'."""
+    from datetime import datetime as _dt
+    from app.database import SessionLocal
+    from app.models.trading import MT5Account, Trade
+    from app.models.user import User
+
+    db = SessionLocal()
+    acc = None
+    try:
+        uid = db.query(User).order_by(User.id).first().id
+        acc = MT5Account(user_id=uid, broker="demo", server="d1", login="LOPP3ACC",
+                         account_name="manual-demo", status="active",
+                         last_heartbeat_at=NOW - timedelta(minutes=2))
+        db.add(acc); db.flush()
+        db.add(Trade(user_id=uid, account_id=acc.id, symbol="LOPP3", direction="SELL", lots=0.1,
+                     entry_price=100.5, status="open", ticket="T1", open_time=NOW))
+        db.add(Trade(user_id=uid, account_id=acc.id, symbol="LOPP3", direction="BUY", lots=0.1,
+                     entry_price=98.0, status="pending", ticket="T2", open_time=NOW))
+        db.commit()
+        exp = lo.mt5_exposure(db, ["LOPP3"], NOW)
+        assert len(exp["LOPP3"]) == 2 and 0 <= exp["_heartbeat_min"] <= 2
+        pine = {"status": "READY", "order_type": "SELL LIMIT", "entry": 100.4, "sl": 101.4,
+                "tp1": 99.0, "tp2": 98.5, "lifecycle": "TRIGGERED (position open)", "reason": "confirmed"}
+        b = lo.board({"LOPP3": _ds("LOPP3", 100.0, decision=pine, r_low=98.0, r_high=103.0)}, {}, NOW, exp)
+        by = {s["source"]: s for s in b["setups"]}
+        # 🟦 SELL LIMIT with a SELL position already open → POSITION OPEN class
+        assert by["PINE"]["mt5"]["state"] == "POSITION OPEN" and by["PINE"]["mt5"]["existing_entry"] == 100.5
+        title, body = lo._fmt_alert(by["PINE"])
+        assert title == "🟣 SIGNALMESH — POSITION OPEN" and "Existing MT5 entry: 100.500" in body
+        assert "Production setup: 100.400" in body and "No new order action required unless separately verified" in body
+        assert "OPEN SELL 100.500 · 0.1 lots · manual-demo" in body
+        # 🟩 BUY LIMIT with a BUY pending already there → CHECK MT5 that says so
+        assert by["BOT"]["mt5"]["state"] == "PENDING EXISTS"
+        title, body = lo._fmt_alert(by["BOT"])
+        assert title == "⚡ SIGNALMESH — CHECK MT5" and "MT5: EXISTING BUY PENDING ORDER — existing entry 98.000" in body
+        assert "Verify before placing another order." in body
+        # only the opposite side held → OPPOSITE
+        db.query(Trade).filter_by(ticket="T2").delete(); db.commit()
+        b = lo.board({"LOPP3": _bot("LOPP3", 100.0)}, {}, NOW, lo.mt5_exposure(db, ["LOPP3"], NOW))
+        assert b["setups"][0]["mt5"]["state"] == "OPPOSITE" and "OPPOSITE SELL OPEN at 100.500" in b["setups"][0]["mt5"]["note"]
+        # nothing held, fresh heartbeat → NONE; stale heartbeat → UNKNOWN (absence is not a fact)
+        db.query(Trade).filter_by(ticket="T1").delete(); db.commit()
+        b = lo.board({"LOPP3": _bot("LOPP3", 100.0)}, {}, NOW, lo.mt5_exposure(db, ["LOPP3"], NOW))
+        assert b["setups"][0]["mt5"]["state"] == "NONE"
+        later = _dt.now(timezone.utc) + timedelta(hours=6)
+        b = lo.board({"LOPP3": _bot("LOPP3", 100.0)}, {}, later, lo.mt5_exposure(db, ["LOPP3"], later))
+        assert b["setups"][0]["mt5"]["state"] == "UNKNOWN" and "not a fact" in b["setups"][0]["mt5"]["note"]
+        # no exposure passed at all (pure board) → UNKNOWN, never NONE
+        assert lo.board({"LOPP3": _bot("LOPP3", 100.0)}, {}, NOW)["setups"][0]["mt5"]["state"] == "UNKNOWN"
+    finally:
+        db.query(Trade).filter(Trade.symbol == "LOPP3").delete()
+        if acc is not None:
+            db.query(MT5Account).filter_by(login="LOPP3ACC").delete()
+        db.commit(); db.close()

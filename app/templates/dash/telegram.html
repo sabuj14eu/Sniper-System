@@ -25,7 +25,8 @@
     {% set labels = {'buy':'✅ Buy','sell':'✅ Sell','pending':'Pending orders','close':'Close','partial_close':'Partial close',
                      'tp':'Take profit','sl':'Stop loss','daily_report':'Daily report','weekly_report':'Weekly report',
                      'monthly_report':'Monthly report','news_alert':'News alerts','system_alert':'System alerts',
-                     'subscription_reminder':'Subscription reminders'} %}
+                     'subscription_reminder':'Subscription reminders',
+                     'live_opportunity':'⚡ Live opportunity (NEAR / AT ZONE / invalidated)'} %}
     {% for key, label in labels.items() %}
       {{ toggle(key, tg.events.get(key, True) if tg else True, label) }}
     {% endfor %}

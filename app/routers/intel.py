@@ -699,13 +699,14 @@ def three_lane(request: Request, db: Session = Depends(get_db),
         })
 
     from app.services.evidence_integrity import round_snapshot_proof
-    from app.services.live_opps import board as live_board
+    from app.services.live_opps import board as live_board, mt5_exposure
 
     return templates.TemplateResponse(request, "dash/three_lane.html", {
         "user": user, "active": "three_lane", "pine": pine, "auto": auto,
         # v5.82 — ⚡ LIVE OPPORTUNITIES from the SAME snapshots as the lanes
         # below (one build, one truth); the render never sends an alert.
-        "live": live_board(snapshots, {r.symbol: r for r in ai_lane}, now),
+        "live": live_board(snapshots, {r.symbol: r for r in ai_lane}, now,
+                           mt5_exposure(db, list(snapshots), now)),
         # v4.52 (order item 8): per-round PROOF that Pine/Bot/AI reference
         # one immutable snapshot — verified from stored JSON, not asserted.
         "snapshot_proof": round_snapshot_proof(records[:50]),
@@ -1577,6 +1578,7 @@ def live_page(request: Request, db: Session = Depends(get_db),
     return templates.TemplateResponse(request, "dash/live.html", {
         "user": user, "active": "live", "now": now,
         "live": build_board(db, now, user_id=user.id),
+        "brain": brain_liveness(db),
         "history": history(db)})
 
 

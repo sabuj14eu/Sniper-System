@@ -14,11 +14,21 @@
     {{ live.thresholds.approaching }} ATR of the last closed price. NEAR is not BUY/SELL approval — it means
     "go and inspect". Levels come from the newest snapshot and disappear the moment the source stops
     producing them. You place every order in MT5 — nothing here ever will.</p>
+  {% if brain and brain.state != 'RUNNING' %}
+  {# v5.83 — two facts, kept apart: the council's STATUS FEED vs the production plan's own gates #}
+  <div class="text-xs mb-3 rounded-lg border border-amber-600/40 bg-amber-500/5 p-2">
+    <b class="text-amber-300">🧠 COUNCIL STATUS {{ brain.state }}{% if brain.age_min is not none %} — {{ brain.age_min }}m old{% endif %}</b>
+    <span class="text-slate-400">— that is the council's status FEED, not a gate on the rows below. A production
+      setup here passed its own gates (approved signal ≤ 12h, fresh candles, news, no bias conflict); a stale
+      council status does not invalidate it. What it does mean: the MEASURED BIAS may be STALE and unused, so
+      check the desk's alignment card before you act.</span>
+  </div>
+  {% endif %}
   {% if live.live %}
   <table class="data w-full text-xs">
     <tr><th>Asset</th><th>Source</th><th>Order</th><th class="text-right">Entry</th><th class="text-right">SL</th>
       <th class="text-right">TP1</th><th class="text-right">TP2</th><th class="text-right">Distance</th><th>State</th>
-      <th>Structure</th><th>News</th><th>Snapshot</th><th>Candle</th></tr>
+      <th>MT5</th><th>Structure</th><th>News</th><th>Snapshot</th><th>Candle</th></tr>
     {% for s in live.live %}
     <tr class="{{ 'bg-emerald-500/5' if s.state == 'AT ZONE' else '' }}">
       <td class="font-bold text-white">{{ s.symbol }}</td>
@@ -30,6 +40,10 @@
       <td class="font-mono text-right">{{ s.tp2_txt }}</td>
       <td class="font-mono text-right">{{ s.atr_away }} ATR</td>
       <td><b>{{ s.icon }} {{ s.state }}</b><div class="text-[10px] text-slate-500">{{ s.action }}</div></td>
+      {# v5.83 — what MT5 already holds (heartbeat truth); absence under a stale heartbeat is UNKNOWN #}
+      <td class="text-[11px] {{ 'text-fuchsia-300' if s.mt5.state == 'POSITION OPEN' else 'text-amber-300' if s.mt5.state in ('PENDING EXISTS', 'OPPOSITE', 'UNKNOWN') else 'text-slate-400' }}">
+        <b>{{ '🟣 ' if s.mt5.state == 'POSITION OPEN' else '' }}{{ s.mt5.state }}</b>
+        <div class="text-[10px] text-slate-500">{{ s.mt5.note }}</div></td>
       <td>{{ s.structure }}</td>
       <td class="{{ 'text-rose-400' if s.news == 'HIGH' else 'text-amber-400' if s.news == 'UNKNOWN' else '' }}">{{ s.news }}</td>
       <td class="font-mono text-slate-500">{{ s.snapshot }}</td>

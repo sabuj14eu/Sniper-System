@@ -56,7 +56,7 @@ from app.services.precision import px
 
 log = logging.getLogger("brotherbot.live_opps")
 
-RULE = "live-opps-v1"
+RULE = "live-opps-v2"   # v5.83: MT5 exposure on every row and in every message
 SOURCE_LABEL = {"PINE": "🟦 PRODUCTION PLAN", "BOT": "🟩 PAPER", "AI": "🟨 RESEARCH"}
 SOURCE_SHORT = {"PINE": "Pine PRODUCTION", "BOT": "Bot PAPER", "AI": "AI RESEARCH"}
 STATE_RANK = {"FAR": 0, "APPROACHING": 1, "NEAR": 2, "AT ZONE": 3}
@@ -193,13 +193,82 @@ def ai_setup(ds: dict, rec, now: datetime) -> tuple[dict | None, str | None]:
     return _finish(s, ds)
 
 
+# ------------------------------------------------------------ MT5 exposure (heartbeat truth)
+
+HEARTBEAT_FRESH_MIN = 10   # the sweeper's own offline rule (600 s)
+
+
+def mt5_exposure(db: Session, symbols: list[str], now: datetime | None = None) -> dict:
+    """What MT5 already holds in each symbol, platform-wide, from the
+    reporter's heartbeat rows (Iron Rule 5: the ticket is the truth, and
+    a stale heartbeat makes that truth UNKNOWN rather than "none").
+    symbol → list of {account, status, direction, entry, lots, ticket,
+    heartbeat_min, fresh}."""
+    from app.models.trading import MT5Account, Trade
+
+    now = now or utcnow()
+    accounts = {a.id: a for a in db.query(MT5Account).all()}
+    out: dict = {s: [] for s in symbols}
+    rows = (db.query(Trade).filter(Trade.symbol.in_(symbols),
+                                   Trade.status.in_(("open", "pending"))).all())
+    for t in rows:
+        a = accounts.get(t.account_id)
+        hb = (int((now - aware(a.last_heartbeat_at)).total_seconds() // 60)
+              if a is not None and a.last_heartbeat_at else None)
+        out.setdefault(t.symbol, []).append({
+            "account": (a.account_name or a.login) if a is not None else "?",
+            "status": t.status, "direction": t.direction, "entry": t.entry_price,
+            "lots": t.lots, "ticket": t.ticket, "heartbeat_min": hb,
+            "fresh": hb is not None and hb <= HEARTBEAT_FRESH_MIN})
+    # an account with no rows still tells us whether "none" is a fresh fact
+    hbs = [max(0, int((now - aware(a.last_heartbeat_at)).total_seconds() // 60))
+           for a in accounts.values() if a.last_heartbeat_at]
+    out["_heartbeat_min"] = min(hbs) if hbs else None
+    return out
+
+
+def _annotate_mt5(s: dict, exposure: list, heartbeat_min) -> None:
+    """Attach the MT5 state a person must know before placing another
+    order. States: POSITION OPEN (same direction open) · PENDING EXISTS
+    (same direction pending) · OPPOSITE (other direction held) · NONE ·
+    UNKNOWN (no fresh heartbeat — absence is not a fact)."""
+    sym, d = s["symbol"], s["direction"]
+    same_open = [e for e in exposure if e["direction"] == d and e["status"] == "open"]
+    same_pend = [e for e in exposure if e["direction"] == d and e["status"] == "pending"]
+    opposite = [e for e in exposure if e["direction"] != d]
+
+    def _line(e):
+        return (f"{e['status'].upper()} {e['direction']} {px(e['entry'], sym)}"
+                f"{' · ' + str(e['lots']) + ' lots' if e.get('lots') else ''} · {e['account']}"
+                + ("" if e["fresh"] else f" · heartbeat {e['heartbeat_min'] if e['heartbeat_min'] is not None else '?'} min old"))
+
+    if same_open:
+        state, note = "POSITION OPEN", f"EXISTING {d} POSITION OPEN — existing entry {px(same_open[0]['entry'], sym)}"
+    elif same_pend:
+        state, note = "PENDING EXISTS", f"EXISTING {d} PENDING ORDER — existing entry {px(same_pend[0]['entry'], sym)}"
+    elif opposite:
+        e = opposite[0]
+        state, note = "OPPOSITE", f"OPPOSITE {e['direction']} {e['status'].upper()} at {px(e['entry'], sym)}"
+    elif heartbeat_min is None or heartbeat_min > HEARTBEAT_FRESH_MIN:
+        state, note = "UNKNOWN", (f"no fresh MT5 heartbeat ({heartbeat_min if heartbeat_min is not None else 'never'} min) — "
+                                  "absence of a ticket is not a fact")
+    else:
+        state, note = "NONE", f"no {d} exposure in {sym} (heartbeat {heartbeat_min} min old)"
+    s["mt5"] = {"state": state, "note": note, "rows": [_line(e) for e in exposure],
+                "existing_entry": (same_open or same_pend or [{}])[0].get("entry")}
+
+
 # ------------------------------------------------------------ board
 
-def board(snapshots: dict, ai_recs: dict, now: datetime | None = None) -> dict:
+def board(snapshots: dict, ai_recs: dict, now: datetime | None = None,
+          exposure: dict | None = None) -> dict:
     """The live board from snapshots already built (ONE snapshot per asset,
     shared with every lane on the page). `ai_recs` maps symbol → latest
-    DecisionRecord. Pure: no DB, no side effects."""
+    DecisionRecord; `exposure` is mt5_exposure() (v5.83) so every row and
+    every message carries what MT5 already holds. Pure: no DB, no side
+    effects."""
     now = now or utcnow()
+    exposure = exposure or {}
     setups, invalid, stale = [], [], []
     for sym, ds in snapshots.items():
         fr = ds["freshness"]["candles"]
@@ -212,6 +281,7 @@ def board(snapshots: dict, ai_recs: dict, now: datetime | None = None) -> dict:
                            ("AI", lambda: ai_setup(ds, ai_recs.get(sym), now))):
             s, why = fn()
             if s is not None:
+                _annotate_mt5(s, exposure.get(sym) or [], exposure.get("_heartbeat_min"))
                 setups.append(s)
             elif why:
                 invalid.append({"symbol": sym, "source": source,
@@ -245,14 +315,30 @@ def build_board(db: Session, now: datetime | None = None, user_id: int | None = 
 
     symbols = symbols or CORE_UNIVERSE
     snaps = {s: build_decision_snapshot(db, s, user_id=user_id) for s in symbols}
-    return board(snaps, latest_ai_records(db, symbols), now)
+    return board(snaps, latest_ai_records(db, symbols), now, mt5_exposure(db, symbols, now))
 
 
 # ------------------------------------------------------------ reconcile + telegram
 
 def _fmt_alert(s: dict) -> tuple[str, str]:
+    """v5.83 — the message knows the MT5 state. A same-direction position
+    already open is a different message class (🟣 POSITION OPEN: no new
+    order action unless separately verified), never a CHECK MT5."""
+    mt5 = s.get("mt5") or {"state": "UNKNOWN", "note": "MT5 state not read", "rows": []}
+    sym = s["symbol"]
+    if mt5["state"] == "POSITION OPEN":
+        title = "🟣 SIGNALMESH — POSITION OPEN"
+        lines = [f"{sym} · {s['direction']}",
+                 f"{s['source_label']} · {s['state']} ({s['atr_away']} ATR)",
+                 f"Existing MT5 entry: {px(mt5['existing_entry'], sym)}",
+                 f"{'Production' if s['source'] == 'PINE' else 'Paper/research'} setup: {s['entry_txt']}",
+                 f"MT5: {mt5['note']}"]
+        lines += [f"  {r}" for r in mt5["rows"]]
+        lines += ["", "No new order action required unless separately verified.",
+                  f"Snapshot: {s['snapshot']}"]
+        return title, "\n".join(lines)
     title = "⚡ SIGNALMESH — CHECK MT5"
-    lines = [f"{s['symbol']} · {s['order_type']}",
+    lines = [f"{sym} · {s['order_type']} · {s['state']}",
              f"{s['source_label']}",
              f"Source: {s['source_short']}",
              f"State: {s['state']} ({s['action']})",
@@ -260,7 +346,12 @@ def _fmt_alert(s: dict) -> tuple[str, str]:
              f"TP1: {s['tp1_txt']}", f"TP2: {s['tp2_txt']}",
              f"Distance: {s['atr_away']} ATR",
              f"Structure: {s['structure']}", f"News: {s['news']}",
-             f"Snapshot: {s['snapshot']}", ""]
+             f"Snapshot: {s['snapshot']}", "",
+             f"MT5: {mt5['note']}"]
+    lines += [f"  {r}" for r in mt5["rows"]]
+    if mt5["state"] in ("PENDING EXISTS", "OPPOSITE", "UNKNOWN"):
+        lines.append("Verify before placing another order.")
+    lines.append("")
     if s["source"] == "PINE":
         lines.append("Production plan — the only executable one. NOT an automatic order.")
     else:
