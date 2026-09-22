@@ -987,6 +987,9 @@ def trade_desk(request: Request, symbol: str = "", brief_error: str = "",
         # and has not happened. Mixing them is how a speech due in
         # nineteen hours came to read "bias UNKNOWN".
         "bias": bias_card.current_bias(db, symbol) if symbol else None,
+        # v5.75 — build order 1: the alignment read model, fed the SAME fact
+        # pack this render already built, so two cards cannot disagree.
+        "alignment": (_desk_alignment(db, symbol, facts) if symbol else None),
         # v5.63 — an EXTERNAL author's view, displayed as a quotation and
         # never as evidence. It reaches no engine.
         "external": external.for_symbol(db, symbol) if symbol else None,
@@ -1539,3 +1542,17 @@ def desk_macro(user: User = Depends(current_user)):
     from fastapi.responses import RedirectResponse
 
     return RedirectResponse("/macro", status_code=308)
+
+
+def _desk_alignment(db, symbol, facts):
+    from app.services.alignment import evidence_alignment
+
+    fp = facts if isinstance(facts, dict) and not facts.get("fault") else None
+    try:
+        return evidence_alignment(db, symbol, fp=fp)
+    except Exception as exc:                     # noqa: BLE001 — a card, never a blank page
+        return {"rule": "alignment-v1", "symbol": symbol, "lane": "intraday", "tf": "1h",
+                "state": "UNKNOWN", "direction": "UNKNOWN", "reason": f"fault: {str(exc)[:120]}",
+                "sources": [], "words": {"measured_bias": "UNKNOWN", "news_direction": "UNKNOWN",
+                                         "current_plan": "UNKNOWN"},
+                "authority": "explains, never decides"}

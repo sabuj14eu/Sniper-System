@@ -1,3 +1,36 @@
+## 5.75 — EVIDENCE ALIGNMENT, and three words where there was one (work order 1 and 2)
+
+Shyam's corrected law (2026-09-22): no LLM in the live decision path;
+evidence organs may be as intelligent as deterministic code allows.
+Build order 1 and 2 of `EVIDENCE_ARCHITECTURE_WORK_ORDER_2026-09-22.md`.
+
+- **`services/alignment.py`** — a READ MODEL over sources that already
+  exist: the validated plan (the planner's own 12 h rule, read not
+  re-decided), the measured bias (v18 council push, valid on the market
+  clock), structure and EMA200 on the lane's timeframe, the validated
+  news direction, v7's `news_evidence` row (counts only when it says
+  `counts_for_alignment` and is under 12 h; its gate `mode` stays on the
+  row), and the KOG view (counts only when FRESH/AGING for the lane, or
+  STRUCTURAL for Swing). The rule: ALIGNED = every counted source
+  agrees and at least two count; MIXED = counted sources disagree, both
+  sides NAMED; UNKNOWN = fewer than two count. UNKNOWN is neither
+  agreement nor disagreement, and a source that cannot count is shown
+  with its reason, never dropped. No vote, no weight, no AI. A test over
+  the import graph keeps the planner and the decision snapshot out of
+  it and it out of them.
+- **Three words, never one.** The card formerly titled CURRENT BIAS
+  showed the NEWS-derived state and read UNKNOWN for every symbol
+  (no validated pairs exist yet) while the planner conflict-checked
+  against a different bias. It is now **📰 NEWS DIRECTION**; the
+  alignment card carries **MEASURED BIAS** (the council push) and
+  **CURRENT PLAN** (the planner's) beside it. The publisher's convention
+  stays labelled "asserted, not counted".
+- The card renders above the news cards on `/desk`, fed the SAME fact
+  pack the page already built, so two cards cannot disagree.
+
+Tests: `tests/test_alignment_575.py`; the v5.60 tests follow the rename.
+No ALTER. Routes unchanged.
+
 ## 5.74 — the three items the soak left on the platform's side
 
 The soak's own list, finished after the other windows' v5.48–v5.73:

@@ -293,7 +293,7 @@ def test_the_bias_card_can_never_contain_an_order(db, client, user_client):
         s.commit()
 
         page = user_client.get("/desk?symbol=OIL").text
-        card = page[page.index("🧭 CURRENT BIAS"):page.index("📰 NEWS CONTEXT")]
+        card = page[page.index("📰 NEWS DIRECTION"):page.index("📰 NEWS CONTEXT")]
         for forbidden in ("Entry", "SL:", "TP:", "lot", "BUY", "SELL"):
             assert forbidden not in card, forbidden
         assert "not a trade instruction" in card or "not executable" in card
@@ -393,7 +393,7 @@ def test_the_desk_renders_both_cards_apart(db, client, user_client):
         s.commit()
         page = user_client.get("/desk?symbol=OIL").text
 
-        assert "🧭 CURRENT BIAS" in page
+        assert "📰 NEWS DIRECTION" in page
         assert "📅 NEXT EVENT" in page
         assert "EVENT PENDING" in page
         assert "NOT VALIDATED" in page
@@ -401,7 +401,7 @@ def test_the_desk_renders_both_cards_apart(db, client, user_client):
         # The old, misleading line is gone.
         assert "bias UNKNOWN" not in page
         # And the two are separate elements, not one sentence.
-        assert page.index("🧭 CURRENT BIAS") < page.index("📅 NEXT EVENT")
+        assert page.index("📰 NEWS DIRECTION") < page.index("📅 NEXT EVENT")
     finally:
         s.query(Candle).filter(Candle.source == "t560c").delete(
             synchronize_session=False)

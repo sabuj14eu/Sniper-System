@@ -1,3 +1,14 @@
+## EVIDENCE WORK ORDER (Shyam, 2026-09-22) — build order and state
+
+1. EVIDENCE ALIGNMENT read model + card — **DONE v5.75**.
+2. CURRENT BIAS terminology split (NEWS DIRECTION · MEASURED BIAS · CURRENT PLAN) — **DONE v5.75**.
+3. KOG ingest `POST /webhooks/brain/external` + horizon binding — next; the card, storage, freshness-by-horizon and the lane binding in alignment exist; the door does not.
+4/5. Deterministic NEWS EVIDENCE ENGINE (GEO/POLICY/MACRO, transmission, persistence, corroboration) — after 3; `news_facts` + `geo_news.classify` are the base; the schema in the work order is the target.
+6. Connect news + KOG + market evidence to alignment — the READ side is in v5.75 (v7 `news_evidence` rows are read as sent); the platform's own engine output joins when 4/5 exist.
+7. Closed-trade dataset with every evidence state — v7 rows carry it; the platform joins outcomes (hit check + attribution) — after 3.
+8. Phase 2 analysis (n≥100 per cell, out of sample, two populations) — after the floor.
+**Falsifier for 1:** GOLD with a LIVE bearish council push and a fresh approved SELL reads ALIGNED BEARISH; post a fresh KOG 4H BULLISH report and it reads MIXED naming KOG against the plan and the bias; let the plan expire and it reads UNKNOWN with the plan shown as EXPIRED, never dropped.
+
 ## OLD LISTED JOB — CLOSED 2026-09-22 (v5.74)
 
 The three platform items the soak left open are done and tested: the
