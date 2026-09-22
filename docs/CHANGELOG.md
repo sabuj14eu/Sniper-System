@@ -1,3 +1,12 @@
+## 5.77 — the hit check as a page
+
+`/hits?days=14` renders `scripts.signal_hit_check` for a browser: the
+family × cut cells (win%, net R, the Evidence Law label) and one row per
+print with the three witnesses side by side. Shyam asked "how many SL,
+entry and TP hit — you have all this info": it was a script; now it is a
+screen. Research evidence; it gates nothing and sends nothing. No ALTER;
+a route was added → build without cache.
+
 ## 5.76 — the KOG door (work order 3)
 
 `POST /webhooks/brain/external` — the ingest the storage had waited for

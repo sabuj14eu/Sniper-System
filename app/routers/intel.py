@@ -1556,3 +1556,17 @@ def _desk_alignment(db, symbol, facts):
                 "sources": [], "words": {"measured_bias": "UNKNOWN", "news_direction": "UNKNOWN",
                                          "current_plan": "UNKNOWN"},
                 "authority": "explains, never decides"}
+
+
+@router.get("/hits")
+def hits_page(request: Request, days: int = 14, db: Session = Depends(get_db),
+              user: User = Depends(current_user)):
+    """🎯 HIT CHECK (v5.77) — scripts.signal_hit_check as a page: did the
+    printed entry, SL and TP1 really get hit, per print and per family.
+    Research evidence; it gates nothing and sends nothing."""
+    from scripts.signal_hit_check import run
+
+    days = max(1, min(int(days), 60))
+    return templates.TemplateResponse(request, "dash/hits.html", {
+        "user": user, "active": "desk", "now": utcnow(),
+        "rep": run(db, days=days, include_all=True)})
