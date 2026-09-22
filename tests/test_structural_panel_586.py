@@ -92,3 +92,18 @@ def test_r_multiples_stop_rows_and_mt5_per_side():
     assert p["mt5"]["state"] == "UNKNOWN" and p["sell"]["mt5"]["state"] == "UNKNOWN"
     sp.annotate_exposure(p, [], 3)
     assert p["mt5"]["state"] == "NONE" and p["buy"]["mt5"]["state"] == "NONE"
+
+
+def test_hierarchy_line_makes_at_zone_a_distance_not_a_signal(client):
+    """v5.89 — PROXIMITY · TRADE STATUS · BLOCK REASON on every panel."""
+    from app.database import SessionLocal
+    from app.services import structural_panel as sp2
+
+    db = SessionLocal()
+    try:
+        r = sp2.panels(db, {}, symbols=["GOLD"], exposure={"GOLD": [], "_heartbeat_min": None})[0]
+        if r["ok"]:
+            assert r["status"]["trade"] in ("VALID", "BLOCKED") and r["status"]["proximity"] in ("AT ZONE", "NEAR", "APPROACHING", "FAR", "UNKNOWN")
+            assert r["status"]["trade"] == "VALID" or r["status"]["reason"]
+    finally:
+        db.close()

@@ -239,10 +239,14 @@ def panels(db: Session, snapshots: dict, now: datetime | None = None, user_id: i
                 b = _behaviour(db, sym, now, structure=c.get("structure"))
                 ev = _evidence(db, sym, b["state"])
                 valid = next((x["order_type"] for x in (base["sell"], base["buy"]) if x["gate"] == "VALID"), None)
+                from app.services.market_behaviour import fast_read
+
                 base["behaviour"] = {"state": b["state"], "direction": b.get("direction"), "why": b.get("why"),
                                      "volatility": b.get("volatility"), "session_regime": b.get("session_regime"),
                                      "model": b.get("model"), "model_rule": b.get("model_rule"), "model_row": b.get("model_row"),
-                                     "evidence": ev, "checks": b.get("checks") or []}
+                                     "evidence": ev, "checks": b.get("checks") or [],
+                                     "forming": b.get("forming"), "next_steps": b.get("next_steps") or [],
+                                     "fast": fast_read(db, sym, now, atr15=atr)}
                 base["why_no_trade"] = why_no_trade(
                     fresh=fresh, news_risk=(ds["news"].get("risk") if ds else None),
                     event_open=bool((b.get("event_window") or {}).get("open")),
@@ -252,6 +256,16 @@ def panels(db: Session, snapshots: dict, now: datetime | None = None, user_id: i
                 base["behaviour"] = {"state": "UNKNOWN", "why": f"fault: {type(exc).__name__}", "evidence": {"status": "INSUFFICIENT", "n": 0},
                                      "model": "none", "model_rule": "", "volatility": "UNKNOWN", "session_regime": "", "checks": []}
                 base["why_no_trade"] = {"code": "UNKNOWN", "text": "NO TRADE — behaviour read failed"}
+            # v5.89 — the hierarchy, explicit, so AT ZONE is never read as "sell now":
+            # PROXIMITY (the nearest row's distance) · TRADE STATUS (VALID / BLOCKED) · BLOCK REASON
+            rows_ = [("SELL LMT", base["sell"]), ("BUY LMT", base["buy"]),
+                     ("SELL STOP", base["stops"]["SELL STOP"]), ("BUY STOP", base["stops"]["BUY STOP"])]
+            name, near = min(rows_, key=lambda kv: kv[1]["atr_away"] if kv[1]["atr_away"] is not None else 99)
+            code = base["why_no_trade"]["code"]
+            base["status"] = {"proximity": near["dist_state"], "proximity_row": name, "atr_away": near["atr_away"],
+                              "trade": "VALID" if code == "VALID SETUP" else "BLOCKED",
+                              "reason": ("" if code == "VALID SETUP" else
+                                         base["why_no_trade"]["text"].replace("NO NEW TRADE — ", "").replace("NO TRADE — ", ""))}
         except Exception as exc:  # noqa: BLE001 — a panel, never a blank page
             base["why"] = f"fault: {type(exc).__name__}: {str(exc)[:100]}"
         out.append(base)

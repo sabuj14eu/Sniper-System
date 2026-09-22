@@ -997,6 +997,8 @@ def trade_desk(request: Request, symbol: str = "", brief_error: str = "",
         "alignment": (_desk_alignment(db, symbol, facts) if symbol else None),
         # v5.86 — the combined market context, composed from the same rows
         "combined": (_desk_combined(db, symbol, facts, view) if symbol else None),
+        # v5.89 — the SAME structural panel component as /live, so the two pages show one set of numbers
+        "panel": (_desk_panel(db, symbol, view, user.id) if symbol and view else None),
         "news_now": (_desk_news_now(db, symbol) if symbol else None),
         "market_state": (_desk_market_state(db, symbol) if symbol else None),
         # v5.63 — an EXTERNAL author's view, displayed as a quotation and
@@ -1639,6 +1641,19 @@ def _desk_combined(db, symbol, facts, view=None):
         c["short"] = compact(c)
         return c
     except Exception as exc:                     # noqa: BLE001 — a card, never a blank page
+        return None
+
+
+def _desk_panel(db, symbol, view, user_id):
+    from app.services.live_opps import mt5_exposure
+    from app.services.structural_panel import panels
+
+    try:
+        ds = view.get("snapshot") if isinstance(view, dict) else None
+        now = utcnow()
+        return panels(db, {symbol: ds} if ds else {}, now, user_id=user_id, symbols=[symbol],
+                      exposure=mt5_exposure(db, [symbol], now))[0]
+    except Exception:                            # noqa: BLE001 — a card, never a blank page
         return None
 
 

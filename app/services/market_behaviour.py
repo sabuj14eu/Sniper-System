@@ -220,6 +220,26 @@ def compute(bars: list, now: datetime | None = None, *, structure: str | None = 
             state, direction = TRANSITION, None
             why = "none of the definitions holds — between regimes"
         out.update(state=state, direction=direction, why=why)
+        # v5.89 — WHAT WOULD CHANGE THE STATE: the next definitions, measured against their thresholds,
+        # so a reader sees a break or a direct move FORMING on the closed bars instead of a bare TRANSITION
+        m_up = round((prev_hi - last_c) / atr14, 2) if atr14 else None
+        m_dn = round((last_c - prev_lo) / atr14, 2) if atr14 else None
+        out["next_steps"] = [
+            f"BREAKOUT needs {BREAK_CLOSES} of the last 4 closes beyond the prior range {prev_lo:.5g}–{prev_hi:.5g}: "
+            f"{up_breaks}↑ / {dn_breaks}↓ so far · price {m_up} ATR below the high, {m_dn} ATR above the low",
+            f"MOMENTUM needs {MOMO_CLOSES} consecutive closes (run {run} {out['measures']['run_dir'] or ''}), bodies ≥ {MOMO_BODY:.0%} of range "
+            f"(now {body4:.0%}), 8-bar move ≥ {MOMO_DISP} ATR (now {d8})",
+            f"EXPANSION needs volatility HIGH/EXTREME with disp8 or range4 ≥ p{EXP_PCT:.0f} (now {out['volatility']}, "
+            f"p{m.get('disp8_pct')} / p{m.get('range4_pct')})",
+            f"COMPRESSION needs range4 ≤ p{COMP_R4_PCT:.0f} (now p{m.get('range4_pct')}), ATR14 < ATR100, rvol ≤ p{COMP_RVOL_PCT:.0f} (now p{m.get('rvol_pct')})",
+        ]
+        forming = None
+        if state not in (BREAKOUT, EVENT, MOMENTUM):
+            if up_breaks == 1 or dn_breaks == 1:
+                forming = f"BREAKOUT FORMING — 1 of {BREAK_CLOSES} closes {'above ' + format(prev_hi, '.5g') if up_breaks else 'below ' + format(prev_lo, '.5g')}"
+            elif run >= MOMO_CLOSES - 1 and body4 >= MOMO_BODY:
+                forming = f"DIRECT MOVE FORMING — {run} consecutive {out['measures']['run_dir']} closes with bodies {body4:.0%} of range"
+        out["forming"] = forming
         out["model"], out["model_rule"] = ENTRY_MODEL[state]
         out["model_row"] = MODEL_ROW.get(state)
         out["session_regime"] = (f"{out['session']} · session changed {prev_session} → {out['session']} ≤ {TRANSITION_MIN} min"
@@ -283,6 +303,56 @@ def behaviour(db: Session, symbol: str, now: datetime | None = None, structure: 
     return out
 
 
+# ------------------------------------------------------------ the fast read (sub-15m bars, when stored)
+
+FAST_TFS = ("1m", "5m")
+FAST_WINDOW_MIN = 15
+FAST_MOVE_ATR = 0.75        # of the 15m ATR, inside the window — a direct move in progress
+FAST_AGREE = 0.7            # share of fast closes in the move's direction
+
+
+def fast_read(db: Session, symbol: str, now: datetime | None = None, atr15: float | None = None) -> dict:
+    """v5.89 — what the last FAST_WINDOW_MIN minutes did, on the finest
+    stored sub-15m feed. The closed-bar behaviour is 15–30 min late by
+    construction (persistence needs closes); this says whether a direct
+    move is IN PROGRESS right now. It changes no state — it is shown as
+    `forming_fast`. No sub-15m feed stored → NO SUB-15M FEED, never quiet."""
+    from app.models.trading import Candle
+    from app.services.market_time import closed_only
+
+    now = aware(now) if now else datetime.now(timezone.utc)
+    for tf in FAST_TFS:
+        newest = (db.query(Candle).filter(Candle.symbol == symbol, Candle.tf == tf)
+                  .order_by(Candle.ts.desc()).first())
+        if newest is None:
+            continue                                   # this feed was never stored — try the next
+        rows = (db.query(Candle).filter(Candle.symbol == symbol, Candle.tf == tf,
+                                        Candle.ts >= now - timedelta(minutes=FAST_WINDOW_MIN + 15))
+                .order_by(Candle.ts.desc()).limit(60).all())
+        rows.reverse()
+        bars = [b for b in closed_only(rows, tf) if aware(b.ts) >= now - timedelta(minutes=FAST_WINDOW_MIN + (1 if tf == "1m" else 5))]
+        if not bars:
+            age = int((now - aware(newest.ts)).total_seconds() // 60)
+            return {"state": "STALE", "tf": tf, "age_min": age,
+                    "detail": f"{tf} feed stored but no closed bar in the last {FAST_WINDOW_MIN} min (newest {age} min old)"}
+        age = int((now - aware(bars[-1].ts)).total_seconds() // 60)
+        first, last = float(bars[0].open), float(bars[-1].close)
+        move = last - first
+        ups = sum(1 for i in range(1, len(bars)) if float(bars[i].close) > float(bars[i - 1].close))
+        dns = sum(1 for i in range(1, len(bars)) if float(bars[i].close) < float(bars[i - 1].close))
+        agree = (max(ups, dns) / (len(bars) - 1)) if len(bars) > 1 else 0.0
+        move_atr = round(abs(move) / atr15, 2) if atr15 else None
+        direction = "BULLISH" if move > 0 else "BEARISH" if move < 0 else None
+        direct = bool(move_atr is not None and move_atr >= FAST_MOVE_ATR and agree >= FAST_AGREE)
+        return {"state": "DIRECT MOVE IN PROGRESS" if direct else "QUIET", "direction": direction if direct else None,
+                "tf": tf, "bars": len(bars), "age_min": age, "move": round(move, 5), "move_atr": move_atr,
+                "agree": round(agree, 2),
+                "detail": (f"{tf} · last {FAST_WINDOW_MIN} min: {move:+.5g} ({move_atr} ATR15) · {ups}↑ {dns}↓ closes · "
+                           f"{'DIRECT MOVE ' + direction if direct else 'below ' + str(FAST_MOVE_ATR) + ' ATR15 or mixed closes'}")}
+    return {"state": "NO SUB-15M FEED", "tf": None,
+            "detail": "no 1m/5m candles stored for this asset — the reporter's BB_CANDLE_TFS does not include them"}
+
+
 # ------------------------------------------------------------ evidence per asset × behaviour
 
 def evidence(db: Session, symbol: str, state: str, engine: str | None = None, limit: int = 4000) -> dict:
@@ -303,9 +373,23 @@ def evidence(db: Session, symbol: str, state: str, engine: str | None = None, li
     rs = [r.outcome_r for r in rows if r.outcome_r is not None]
     n = len(rows)
     status = "INSUFFICIENT" if n < 20 else "DEVELOPING" if n < 100 else "JUDGEABLE"
+
+    def _cell(sub):
+        xs = [r.outcome_r for r in sub if r.outcome_r is not None]
+        return {"n": len(sub), "expectancy": round(sum(xs) / len(xs), 3) if xs else None,
+                "status": "INSUFFICIENT" if len(sub) < 20 else "DEVELOPING" if len(sub) < 100 else "JUDGEABLE"}
+
+    def _align(r):
+        b, d = (r.bias or "").lower(), (r.decision or "").upper()
+        if not b or b in ("neutral", "mixed"):
+            return "UNKNOWN"
+        return "WITH-BIAS" if ((b == "bullish" and d == "BUY") or (b == "bearish" and d == "SELL")) else "AGAINST-BIAS"
+
+    # v5.89 — the cut Shyam's complaint needs: do moves AGAINST the council bias pay in this behaviour?
+    by_alignment = {k: _cell([r for r in rows if _align(r) == k]) for k in ("WITH-BIAS", "AGAINST-BIAS", "UNKNOWN")}
     return {"symbol": symbol, "behaviour": state, "engine": engine or "all lanes", "n": n,
             "scored": len(rs), "expectancy": round(sum(rs) / len(rs), 3) if rs else None,
-            "status": status,
+            "status": status, "by_alignment": by_alignment,
             "note": (f"n={n} — insufficient (Evidence Law: n<20 is luck)" if status == "INSUFFICIENT" else
                      f"n={n} — developing (~100 to judge)" if status == "DEVELOPING" else
                      f"n={n} — enough to judge; VALIDATED only when v7's own fills agree"),

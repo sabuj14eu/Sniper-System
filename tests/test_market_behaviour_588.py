@@ -154,6 +154,9 @@ def test_why_no_trade_separates_five_situations():
     assert why_no_trade(**{**k, "mt5_state": "PENDING"})["code"] == "MT5 EXPOSURE"
     assert why_no_trade(**{**k, "fresh": False})["code"] == "STALE DATA"
     assert why_no_trade(**{**k, "valid_setup": "production SELL plan"})["code"] == "VALID SETUP"
+    # v5.89: exposure blocks BEFORE a valid setup is announced, and says the setup is blocked
+    r = why_no_trade(**{**k, "valid_setup": "BUY LIMIT (structural gate)", "mt5_state": "OPPOSITE"})
+    assert r["code"] == "MT5 EXPOSURE" and "BLOCKED until the exposure is verified" in r["text"]
 
 
 def test_combined_label_carries_the_behaviour_word():
@@ -231,3 +234,68 @@ def test_desk_and_live_show_the_behaviour_layer(client, user_client):
     assert r.status_code == 200 and "BEHAVIOUR" in r.text and "ENTRY MODEL" in r.text and "NO TRADE" in r.text
     r = user_client.get("/live")
     assert r.status_code == 200
+
+
+def test_v589_forming_next_steps_fast_read_and_bias_split(client):
+    """v5.89 — a bare TRANSITION now says what is FORMING and what would
+    change it; the fast read on a stored 1m feed says a direct move is in
+    progress, and says NO SUB-15M FEED when none is stored; the evidence
+    bucket carries the with-bias / against-bias split."""
+    from app.database import SessionLocal
+    from app.models.trading import Candle
+
+    # one close above the prior range = BREAKOUT FORMING, not BREAKOUT
+    bars = _bars(300)
+    prev_hi = max(b.high for b in bars[-24:-4])
+    bars[-1] = _bar(bars[-2].close, c=prev_hi + 3.0, hi=prev_hi + 3.5)
+    r = mb.compute(_retime(bars), NOW)
+    assert r["state"] != "BREAKOUT" and r["forming"].startswith("BREAKOUT FORMING — 1 of 2 closes above")
+    assert any(n.startswith("BREAKOUT needs 2") for n in r["next_steps"]) and any(n.startswith("MOMENTUM needs 4") for n in r["next_steps"])
+    # three consecutive strong closes = DIRECT MOVE FORMING
+    bars = _bars(300)
+    bars[-20] = _bar(bars[-21].close, c=bars[-21].close + 2, hi=bars[-21].close + 60)
+    bars[-4] = _bar(bars[-5].close, c=bars[-5].close - 1.0)         # a down close first, so the run is exactly three
+    c = bars[-4].close
+    for k in range(3):
+        bars[-3 + k] = _bar(c, c=c + 4.0, hi=c + 4.5, lo=c - 0.5)
+        c += 4.0
+    r = mb.compute(_retime(bars), NOW)
+    assert r["measures"]["run_closes"] == 3
+    assert r["forming"] and r["forming"].startswith("DIRECT MOVE FORMING — 3 consecutive UP closes")
+
+    db = SessionLocal()
+    try:
+        now = datetime.now(timezone.utc).replace(second=0, microsecond=0)
+        assert mb.fast_read(db, "FASTX", now, atr15=10.0)["state"] == "NO SUB-15M FEED"
+        px = 4300.0
+        for i in range(14, 0, -1):                                    # fourteen 1m closes, each +1: a direct move up
+            db.add(Candle(symbol="FASTX", tf="1m", ts=now - timedelta(minutes=i + 1), open=px, high=px + 1.2,
+                          low=px - 0.2, close=px + 1.0, volume=1, source="t589"))
+            px += 1.0
+        db.commit()
+        f = mb.fast_read(db, "FASTX", now, atr15=10.0)
+        assert f["state"] == "DIRECT MOVE IN PROGRESS" and f["direction"] == "BULLISH" and f["tf"] == "1m"
+        assert f["move_atr"] >= 0.75 and f["agree"] == 1.0
+        f = mb.fast_read(db, "FASTX", now + timedelta(hours=2), atr15=10.0)
+        assert f["state"] == "STALE"
+        ev = mb.evidence(db, "FASTX", "BREAKOUT")
+        assert ev["by_alignment"]["AGAINST-BIAS"]["n"] == 0 and ev["by_alignment"]["WITH-BIAS"]["status"] == "INSUFFICIENT"
+    finally:
+        db.query(Candle).filter(Candle.symbol == "FASTX").delete(); db.commit(); db.close()
+
+
+def test_desk_shows_the_same_panel_as_live(client, user_client):
+    from app.database import SessionLocal
+    from app.models.trading import Candle
+
+    db = SessionLocal()
+    try:
+        now = datetime.now(timezone.utc).replace(second=0, microsecond=0)
+        for i in range(3):
+            db.add(Candle(symbol="PNLX", tf="1h", ts=now - timedelta(hours=i + 1),
+                          open=100.0, high=101.0, low=99.0, close=100.5, volume=1, source="t589"))
+        db.commit()
+    finally:
+        db.close()
+    r = user_client.get("/desk?symbol=PNLX")
+    assert r.status_code == 200 and "STRUCTURAL PANEL" in r.text and "the same read as /live" in r.text

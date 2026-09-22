@@ -1,3 +1,43 @@
+## 5.89 — the layer says what is FORMING, reads the fast feed, and one panel on both pages
+
+Shyam's paste at 15:xx: GOLD read TRANSITION while price went 4315 → 4350
+without a pullback, and "we have two signals — one on /live, another on
+the desk".
+
+- **FORMING and WHAT WOULD CHANGE IT.** A closed-bar behaviour is late by
+  construction (a break needs two closes, a direct move four). The panel
+  now says `BREAKOUT FORMING — 1 of 2 closes above 4341.87` or `DIRECT
+  MOVE FORMING — 3 consecutive UP closes` the bar before the state flips,
+  and lists every definition against its threshold with the current
+  numbers (`BREAKOUT needs 2 … 0↑ / 0↓ so far · price 0.24 ATR below the
+  high`). A reader sees the market approaching a state instead of a bare
+  TRANSITION.
+- **LIVE 1m / 5m fast read** (`market_behaviour.fast_read`): on the finest
+  stored sub-15m feed, the last 15 minutes — move in 15m-ATR units, share
+  of closes in the move's direction — reads `DIRECT MOVE IN PROGRESS
+  (BULLISH)` at ≥ 0.75 ATR15 with ≥ 70 % agreeing closes, else QUIET; a
+  feed with no closed bar in the window is STALE; **no 1m/5m stored reads
+  NO SUB-15M FEED**, never quiet. It changes no state. The reporter's
+  `BB_CANDLE_TFS` decides whether 1m exists (bot-side registry config).
+- **One panel on both pages.** The desk now renders the SAME structural
+  panel component for the chosen asset, labelled: the panel is Pine's box
+  arithmetic (both sides, gate word) and is what you place; the lanes
+  below it are the platform's engines (one side, gated, journaled) and
+  are what the journal scores. Two instruments, one market, no second
+  set of numbers.
+- **Evidence split by alignment**: every asset × behaviour bucket now
+  carries WITH-BIAS / AGAINST-BIAS / UNKNOWN cells with their own n, so
+  the question in Shyam's complaint — do direct moves against the council
+  bias pay? — is answered by measurement when the cells reach the floor.
+- **The hierarchy, explicit** (Shyam, mid-deploy): a header line on every
+  panel — `PROXIMITY: AT ZONE (SELL LMT · 0.14 ATR) · TRADE STATUS: BLOCKED ·
+  BLOCK REASON: MT5 EXPOSURE CONFLICT (PENDING)` — so AT ZONE is read as
+  a distance, never as "sell now". MT5 exposure now blocks BEFORE a valid
+  setup is announced: "a valid setup exists but is BLOCKED until the
+  exposure is verified".
+- No schema change. Tests added to `test_market_behaviour_588.py` and
+  `test_structural_panel_586.py`.
+
 ## 5.88 — MARKET BEHAVIOUR: a second evidence layer beside structure, and WHY NO TRADE
 
 Shyam's architecture review (2026-09-22): "MIXED structure must not mean

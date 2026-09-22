@@ -41,6 +41,14 @@
     <div class="text-[10px] text-slate-500 text-right">{% if p.ok %}close {{ p.close_txt }} · ATR {{ p.atr_txt }} · {{ p.market_data }}{% if p.age_min is not none %} · {{ p.age_min | round(0) | int }}m{% endif %}{% else %}{{ p.market_data }}{% endif %}</div>
   </div>
   {% if p.ok %}
+  {% if p.status %}
+  {# v5.89 — the hierarchy line: proximity is a distance, never a signal #}
+  <div class="px-3 py-1.5 text-[11px] border-b border-slate-700 bg-slate-800/30">
+    <span class="text-slate-500">PROXIMITY:</span> <b class="text-slate-200">{{ p.status.proximity }}</b> <span class="text-slate-500">({{ p.status.proximity_row }} · {{ p.status.atr_away }} ATR)</span>
+    · <span class="text-slate-500">TRADE STATUS:</span> <b class="{{ 'text-emerald-300' if p.status.trade == 'VALID' else 'text-rose-300' }}">{{ p.status.trade }}</b>
+    {% if p.status.reason %}· <span class="text-slate-500">BLOCK REASON:</span> <b class="text-amber-200">{{ p.status.reason }}</b>{% endif %}
+  </div>
+  {% endif %}
   {% set s = p.sell %}{% set b = p.buy %}
   <table class="w-full text-sm">
     <tr class="text-xs">
@@ -64,13 +72,20 @@
     <tr class="border-t border-slate-800"><td class="px-3 py-1 text-slate-500">MARKET BEHAVIOUR</td>
       <td class="px-2 py-1"><b class="{{ 'text-emerald-300' if bh.direction == 'BULLISH' else 'text-rose-300' if bh.direction == 'BEARISH' else 'text-amber-300' }}">{{ bh.state }}{% if bh.direction %} ({{ bh.direction }}){% endif %}</b>
         <div class="text-[10px] text-slate-500">{{ bh.why }}</div></td></tr>
+    {% if bh.forming %}<tr class="border-t border-slate-800"><td class="px-3 py-1 text-slate-500">FORMING</td><td class="px-2 py-1 text-amber-200">{{ bh.forming }}</td></tr>{% endif %}
+    {% if bh.fast %}<tr class="border-t border-slate-800"><td class="px-3 py-1 text-slate-500">LIVE {{ bh.fast.tf or 'fast' }}</td>
+      <td class="px-2 py-1 {{ 'text-emerald-300 font-bold' if bh.fast.direction == 'BULLISH' else 'text-rose-300 font-bold' if bh.fast.direction == 'BEARISH' else 'text-slate-400' }}">{{ bh.fast.state }}{% if bh.fast.direction %} ({{ bh.fast.direction }}){% endif %}
+        <div class="text-[10px] text-slate-500 font-normal">{{ bh.fast.detail }}{% if bh.fast.age_min is not none %} · last bar {{ bh.fast.age_min }} min ago{% endif %} · in progress, not a state — the closed-bar read above is the record</div></td></tr>{% endif %}
     <tr class="border-t border-slate-800"><td class="px-3 py-1 text-slate-500">VOLATILITY REGIME</td><td class="px-2 py-1 text-slate-200">{{ bh.volatility }}</td></tr>
     <tr class="border-t border-slate-800"><td class="px-3 py-1 text-slate-500">SESSION REGIME</td><td class="px-2 py-1 text-slate-200">{{ bh.session_regime or '—' }}</td></tr>
     <tr class="border-t border-slate-800"><td class="px-3 py-1 text-slate-500">ENTRY MODEL</td>
       <td class="px-2 py-1 text-slate-200">{{ bh.model }}{% if bh.model_row %} → {{ bh.model_row }} row{% endif %}<div class="text-[10px] text-slate-500">{{ bh.model_rule }}</div></td></tr>
     <tr class="border-t border-slate-800"><td class="px-3 py-1 text-slate-500">EVIDENCE STATUS</td>
       <td class="px-2 py-1 {{ 'text-amber-300' if bh.evidence.status == 'INSUFFICIENT' else 'text-sky-300' }}"><b>{{ bh.evidence.status }}</b> · n={{ bh.evidence.n }}{% if bh.evidence.expectancy is not none %} · {{ '%+.2f' % bh.evidence.expectancy }}R{% endif %}
+        {% if bh.evidence.by_alignment %}<span class="text-[10px] text-slate-500">· with bias n={{ bh.evidence.by_alignment['WITH-BIAS'].n }} · against bias n={{ bh.evidence.by_alignment['AGAINST-BIAS'].n }}</span>{% endif %}
         <div class="text-[10px] text-slate-500">{{ bh.evidence.note }} · {{ p.symbol }} only, never borrowed from another asset</div></td></tr>
+    {% if bh.next_steps %}<tr class="border-t border-slate-800"><td class="px-3 py-1 text-slate-500">WHAT WOULD CHANGE IT</td>
+      <td class="px-2 py-1 text-[10px] text-slate-400">{% for n in bh.next_steps %}<div>{{ n }}</div>{% endfor %}</td></tr>{% endif %}
     <tr class="border-t border-slate-800"><td class="px-3 py-1 text-slate-500">WHY NO TRADE</td>
       <td class="px-2 py-1 {{ 'text-emerald-300' if p.why_no_trade.code == 'VALID SETUP' else 'text-slate-200' }}">{{ p.why_no_trade.text }}</td></tr>
   </table>

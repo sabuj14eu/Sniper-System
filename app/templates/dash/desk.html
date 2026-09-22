@@ -42,6 +42,13 @@
    on in the NEWS CONTEXT block, which is where a coverage gap belongs. ══ #}
 {% include "dash/_alignment_card.html" %}
 {% include "dash/_combined_card.html" %}
+{% if panel %}
+{# v5.89 — one panel component on both pages: what /live shows for this asset, here too, unchanged #}
+<div class="mb-4">
+  <div class="text-[11px] text-slate-500 mb-1">📐 STRUCTURAL PANEL — the same read as /live (Pine box arithmetic, both sides, gate word). The LANES below are the platform's own engines: one side, gated, journaled. Two instruments, one market — the panel is what you place, the lanes are what the journal scores.</div>
+  {% set p = panel %}{% include "dash/_structural_panel.html" %}
+</div>
+{% endif %}
 {% include "dash/_market_state_card.html" %}
 {% include "dash/_bias_card.html" %}
 {% include "dash/_crypto_news_card.html" %}

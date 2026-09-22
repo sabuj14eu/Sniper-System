@@ -1,4 +1,18 @@
-## MARKET BEHAVIOUR LAYER (v5.88) — what is still open
+## MARKET BEHAVIOUR LAYER (v5.88–5.89) — what is still open
+
+- **SHYAM'S DECISION — bias validity for metals.** The council bias is
+  VALID for 24 h on the market clock (`scanner.BIAS_MAX_AGE_H`). On
+  2026-09-22 a 10 h-old bearish bias gated every BUY side while gold ran
+  4315 → 4350 with no pullback. The evidence cells (WITH-BIAS /
+  AGAINST-BIAS per behaviour, v5.89) will answer whether that gate helps
+  in BREAKOUT / MOMENTUM; a shorter window for GOLD/SILVER is a threshold
+  move and therefore Shyam's decision, never a side effect. Falsifier: an
+  AGAINST-BIAS cell at n≥20 with positive expectancy in a moving
+  behaviour while the gate still refuses it.
+- **1m feed on the reporter** (bot side): `BB_CANDLE_TFS=1m,15m,1h,4h,1d`
+  in the registry config turns the LIVE 1m row from NO SUB-15M FEED into a
+  reading; the platform prunes 1m beyond 90 days. Until then the fast read
+  says so.
 
 - **Every entry model is DARK**: evidence per GOLD/SILVER × behaviour starts
   at n=0 on deploy and grows one row per closed bar per lane. First honest

@@ -71,15 +71,18 @@ def why_no_trade(*, fresh: bool, news_risk: str | None, event_open: bool, mt5_st
                  behaviour: str | None, structure: str | None, valid_setup: str | None) -> dict:
     """v5.88 — five different situations that used to read as one WAIT.
     Deterministic, first match, every input named."""
-    if valid_setup:
-        return {"code": "VALID SETUP", "text": f"VALID SETUP — {valid_setup}"}
     if not fresh:
         return {"code": "STALE DATA", "text": "NO TRADE — STALE DATA (candles not LIVE)"}
     if news_risk == "HIGH" or event_open:
         return {"code": "EVENT RISK", "text": "NO TRADE — EVENT RISK / MACRO PENDING"
                 + (" (calendar HIGH window)" if news_risk == "HIGH" else " (event window open)")}
     if mt5_state in ("POSITION OPEN", "PENDING", "PENDING EXISTS", "OPPOSITE"):
-        return {"code": "MT5 EXPOSURE", "text": f"NO NEW TRADE — MT5 EXPOSURE CONFLICT ({mt5_state})"}
+        # v5.89 — exposure blocks BEFORE a valid setup is announced: "if I already have an open or
+        # pending order, do not tell me to place another one"
+        return {"code": "MT5 EXPOSURE", "text": f"NO NEW TRADE — MT5 EXPOSURE CONFLICT ({mt5_state})"
+                + (f" — a valid setup exists ({valid_setup}) but is BLOCKED until the exposure is verified" if valid_setup else "")}
+    if valid_setup:
+        return {"code": "VALID SETUP", "text": f"VALID SETUP — {valid_setup}"}
     if behaviour in ("RANGE", "COMPRESSION"):
         return {"code": "RANGE / NO EDGE", "text": f"NO TRADE — {behaviour} / NO EDGE (range rejection model DARK: evidence insufficient)"}
     if behaviour in ("EXPANSION", "EVENT-DRIVEN", "BREAKOUT", "MOMENTUM / DIRECT MOVE", "LIQUIDITY SWEEP", "REVERSAL"):
