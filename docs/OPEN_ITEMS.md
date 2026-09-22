@@ -1,27 +1,44 @@
-## CRYPTO NEWS INTELLIGENCE — designed, not built (2026-09-21)
+## CRYPTO NEWS FEEDS — what is still dark (2026-09-22, v5.73 live)
 
-Spec from Shyam; design written to **docs/CRYPTO_NEWS_INTELLIGENCE.md**.
-Implementation is Fable's, after the architecture review. Recorded here
-because an item deferred in conversation is an item forgotten.
+The v5.67-v5.73 work is DONE and verified on the box: LINK is a first-class
+symbol, source tiers are data, `evidence_polarity` is a third field
+defaulting to UNKNOWN, ingestion verifies every route from production, and
+feed state survives a rebuild. Audit on 2026-09-22: `1=55 · 2=50 · 3=293`,
+no unlisted rows, `Coverage: COVERED`, 9 of 14 feeds healthy.
 
-**Two findings that are gaps in what already exists, worth doing whatever
-the review decides about the rest:**
+What remains open:
 
-- **LINK is invisible to this system.** Verified 2026-09-21: not in
-  `DEFAULT_SYMBOLS`, `geo_news.covers("LINK")` is False, and it carries no
-  `NO_CONVENTION_REASON` — so no headline can reach it and nothing says
-  so. This is the ETH bug (v5.54) and the DXY bug (v5.55) for a third
-  time. Cheapest item on the list.
-- **No source-tier model in this repo.** The spec requires tiers and
-  requires social posts to be UNVERIFIED / SENTIMENT ONLY. AI Helper
-  solved this shape in `config/trusted_sources.yaml` (tiers as data, a
-  test asserting the loader names no domain); the pattern should be
-  copied, not the file.
+- **LINK has no working dedicated feed.** `Chainlink Blog` is PARSE_ERROR —
+  the recorded route serves HTML, not XML. LINK is covered only by the
+  general crypto wires, so a Chainlink-specific story reaches it by luck.
+  Needs a real feed URL, **verified from the box before it enters the
+  registry**. No guessed URLs (v5.68 rule).
+- **SEC Litigation returns HTTP 404 from the box.** The SEC Press Releases
+  route works; the litigation route does not. Needs a replacement path.
+- **Reuters, Polymarket and Kalshi have no URL recorded at all.** They sit
+  in `config/crypto_feeds.yaml` as candidates with `verification_status`
+  saying exactly that — tracked deliberately, so the gap is visible rather
+  than absent. Polymarket and Kalshi are tier 5: they may be collected as
+  SENTIMENT ONLY and can never corroborate an event.
 
-**The decision that must be made first:** the spec's
-`POSITIVE/NEGATIVE/MIXED/NEUTRAL` is a direction wearing different
-clothes unless it is a THIRD field beside the existing `implication` and
-`direction`. See §1 of the design.
+- **UNEXPLAINED, worth one diagnostic before it is trusted:** on
+  2026-09-22 `push_cryptonews` reported `stored 5, duplicate 195` while
+  Cointelegraph's newest item was 0.5h old and The Block's 0.9h. Across
+  nine feeds and ~24 hours, five new items is low. Either the wires turned
+  over less than they look like they did, or `same_event` (Jaccard >= 0.5
+  on word stems) is matching too widely on short wire headlines. **A
+  dedup that over-matches deletes news silently and looks exactly like a
+  quiet market** — the shape this repository keeps finding. Check by
+  comparing a day of raw fetched items against stored rows before
+  concluding either way.
+
+- **The newest item on all four crypto assets is a geopolitical CONFLICT
+  headline**, not a crypto one (`UK to refuel Saudi jets...`, 198m old, on
+  BTC/ETH/LINK/LTC alike) while 20-27 crypto items sit HISTORICAL
+  WITHHELD. The evidence and direction both read UNKNOWN, so nothing is
+  being asserted and no rule is broken — but a crypto desk whose freshest
+  line is a Houthi story is showing the least useful true thing it has.
+  Probably downstream of the item above; look at them together.
 
 # OPEN ITEMS — written down so they don't stay "later" forever
 
