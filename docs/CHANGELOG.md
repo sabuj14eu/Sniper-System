@@ -1,3 +1,22 @@
+## 5.76 — the KOG door (work order 3)
+
+`POST /webhooks/brain/external` — the ingest the storage had waited for
+since v5.63. Body `{"source": "KOG", "items": [...]}` with the work
+order's record: instrument, the AUTHOR's `published_at` (never the
+ingest time; a future stamp reads UNKNOWN), `reported_at` if different,
+author, horizon, directional statement, title, summary, url, support and
+resistance. Author and reported_at ride in `ingest_note` (append-only,
+no ALTER). Missing timestamp or instrument → SKIPPED and counted; a
+re-post → duplicate. From there the existing chain applies: freshness
+against the report's own horizon, the `/external` page, the desk card,
+and the alignment counting it only when fresh FOR THE LANE (4H → the
+session lane; a WEEKLY report is Swing context, never an Intraday
+count). It creates no entry, stop or target and reaches no planner,
+council or executor.
+
+Tests: `tests/test_external_ingest_576.py`. No ALTER. A route was
+added → build without cache.
+
 ## 5.75 — EVIDENCE ALIGNMENT, and three words where there was one (work order 1 and 2)
 
 Shyam's corrected law (2026-09-22): no LLM in the live decision path;

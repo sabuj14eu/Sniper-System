@@ -2,7 +2,7 @@
 
 1. EVIDENCE ALIGNMENT read model + card — **DONE v5.75**.
 2. CURRENT BIAS terminology split (NEWS DIRECTION · MEASURED BIAS · CURRENT PLAN) — **DONE v5.75**.
-3. KOG ingest `POST /webhooks/brain/external` + horizon binding — next; the card, storage, freshness-by-horizon and the lane binding in alignment exist; the door does not.
+3. KOG ingest `POST /webhooks/brain/external` + horizon binding — **DONE v5.76**. Who posts is the bot side's or Shyam's script; the platform fetches nothing.
 4/5. Deterministic NEWS EVIDENCE ENGINE (GEO/POLICY/MACRO, transmission, persistence, corroboration) — after 3; `news_facts` + `geo_news.classify` are the base; the schema in the work order is the target.
 6. Connect news + KOG + market evidence to alignment — the READ side is in v5.75 (v7 `news_evidence` rows are read as sent); the platform's own engine output joins when 4/5 exist.
 7. Closed-trade dataset with every evidence state — v7 rows carry it; the platform joins outcomes (hit check + attribution) — after 3.

@@ -947,6 +947,64 @@ async def brain_geonews(request: Request, db: Session = Depends(get_db),
     return {"ok": True, **counts}
 
 
+@router.post("/brain/external")
+async def brain_external(request: Request, db: Session = Depends(get_db),
+                         x_brain_secret: str | None = Header(None)):
+    """🧭 v5.76 — external technical views (KOG first), the door the
+    storage had been waiting for since v5.63 (work order, build order 3).
+
+    Body: {"source": "KOG", "items": [{
+        "instrument" | "symbol": "GOLD",
+        "published_at": "ISO8601 — the AUTHOR's timestamp, never the ingest time",
+        "reported_at": "ISO8601, only if different from published_at",
+        "author": "…", "horizon": "4H | 1H | 15M | DAILY | WEEKLY | MONTHLY | INTRADAY",
+        "directional_statement" | "stated_bias": "BULLISH | BEARISH | NEUTRAL",
+        "title": "…", "summary": "…", "url": "…",
+        "levels" | "support" | "resistance": [{"price": 4180, "kind": "support", "note": "…"}]
+    }]}
+
+    EXTERNAL EVIDENCE, never an order: stored, dated, judged fresh
+    against its OWN horizon, shown on the desk and counted by the
+    alignment only when fresh for the lane. It creates no entry, stop or
+    target and reaches no planner, council or executor (tests over the
+    import graph). Author and reported_at ride in `ingest_note`
+    (append-only, no schema change). A report with no published_at or no
+    instrument is SKIPPED and counted, never guessed.
+    """
+    _check_secret(x_brain_secret)
+    from app.services.external import store
+
+    body = await request.json()
+    items = body.get("items") or body.get("reports") or []
+    if not isinstance(items, list):
+        raise HTTPException(400, "items must be a list")
+    source = str(body.get("source") or "KOG")[:32]
+    norm = []
+    for it in items[:100]:
+        if not isinstance(it, dict):
+            continue
+        levels = list(it.get("levels") or [])
+        for kind in ("support", "resistance"):
+            for lv in it.get(kind) or []:
+                levels.append({**lv, "kind": kind} if isinstance(lv, dict) else {"price": lv, "kind": kind})
+        note_bits = [f"author={it['author']}" for _ in [0] if it.get("author")]
+        if it.get("reported_at") and it.get("reported_at") != it.get("published_at"):
+            note_bits.append(f"reported_at={it['reported_at']}")
+        norm.append({
+            "symbol": canonical_symbol(str(it.get("instrument") or it.get("symbol") or "")),
+            "published_at": it.get("published_at"), "horizon": it.get("horizon"),
+            "stated_bias": it.get("directional_statement") or it.get("stated_bias"),
+            "title": it.get("title") or it.get("headline") or "", "summary": it.get("summary") or "",
+            "url": it.get("url") or "", "levels": levels, "external_id": it.get("external_id"),
+            "ingest_note": "; ".join(note_bits + ["status=EXTERNAL EVIDENCE"]),
+        })
+    counts = store(db, norm, source=source)
+    db.add(WebhookLog(source="brain", endpoint="/webhooks/brain/external",
+                      payload={"batch": len(items), "source": source, **counts}))
+    db.commit()
+    return {"ok": True, "source": source, **counts}
+
+
 @router.post("/brain/incident")
 async def brain_incident(request: Request, db: Session = Depends(get_db),
                          x_brain_secret: str | None = Header(None)):
