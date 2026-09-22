@@ -235,6 +235,11 @@ def _annotate_mt5(s: dict, exposure: list, heartbeat_min) -> None:
     (same direction pending) · OPPOSITE (other direction held) · NONE ·
     UNKNOWN (no fresh heartbeat — absence is not a fact)."""
     sym, d = s["symbol"], s["direction"]
+    # v5.96 — Iron Rule 5 on the exposure read: a row from a heartbeat older than the
+    # fresh window is a RECORD, not a fact. It can never say POSITION OPEN; it says UNKNOWN
+    # with its age, and still blocks (absence is not proven either).
+    stale_rows = [e for e in exposure if not e.get("fresh")]
+    exposure = [e for e in exposure if e.get("fresh")]
     same_open = [e for e in exposure if e["direction"] == d and e["status"] == "open"]
     same_pend = [e for e in exposure if e["direction"] == d and e["status"] == "pending"]
     opposite = [e for e in exposure if e["direction"] != d]
@@ -251,12 +256,16 @@ def _annotate_mt5(s: dict, exposure: list, heartbeat_min) -> None:
     elif opposite:
         e = opposite[0]
         state, note = "OPPOSITE", f"OPPOSITE {e['direction']} {e['status'].upper()} at {px(e['entry'], sym)}"
+    elif stale_rows:
+        oldest = max((e.get("heartbeat_min") or 0) for e in stale_rows)
+        state, note = "UNKNOWN", (f"{len(stale_rows)} exposure record(s) in {sym} from a heartbeat {oldest} min old — "
+                                  "a stale record is not a position; verify in MT5 before placing")
     elif heartbeat_min is None or heartbeat_min > HEARTBEAT_FRESH_MIN:
         state, note = "UNKNOWN", (f"no fresh MT5 heartbeat ({heartbeat_min if heartbeat_min is not None else 'never'} min) — "
                                   "absence of a ticket is not a fact")
     else:
         state, note = "NONE", f"no {d} exposure in {sym} (heartbeat {heartbeat_min} min old)"
-    s["mt5"] = {"state": state, "note": note, "rows": [_line(e) for e in exposure],
+    s["mt5"] = {"state": state, "note": note, "rows": [_line(e) for e in exposure + stale_rows],
                 "existing_entry": (same_open or same_pend or [{}])[0].get("entry")}
 
 

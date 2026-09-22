@@ -187,7 +187,15 @@ def annotate_exposure(p: dict, rows: list, heartbeat_min) -> dict:
         _annotate_mt5(p[key], rows, heartbeat_min)
     for key in ("BUY STOP", "SELL STOP"):
         _annotate_mt5(p["stops"][key], rows, heartbeat_min)
-    if rows:
+    fresh_rows = [r for r in rows if r.get("fresh")]
+    if rows and not fresh_rows:
+        oldest = max((r.get("heartbeat_min") or 0) for r in rows)
+        p["mt5"] = {"state": "UNKNOWN",
+                    "rows": [f"stale record ({oldest} min old heartbeat): " + f"{r['status'].upper()} {r['direction']} {px(r['entry'], sym)}"
+                             + (f" · {r['lots']} lots" if r.get("lots") else "") + f" · {r['account']}" for r in rows]
+                    + ["a stale record is not a position — verify in MT5"]}
+    elif rows:
+        rows = fresh_rows
         p["mt5"] = {"state": "POSITION OPEN" if any(r["status"] == "open" for r in rows) else "PENDING",
                     "rows": [f"{r['status'].upper()} {r['direction']} {px(r['entry'], sym)}"
                              + (f" · {r['lots']} lots" if r.get("lots") else "") + f" · {r['account']}"

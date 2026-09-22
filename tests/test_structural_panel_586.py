@@ -199,3 +199,16 @@ def test_side_verdicts_against_blocked_allowed(client):
                 assert b_["word"] in ("BLOCKED", "ALLOWED") and (b_["word"] == "ALLOWED" or "bias" in b_["text"] or "MT5" in b_["text"])
     finally:
         db.close()
+
+
+def test_stale_heartbeat_rows_are_records_not_positions():
+    """v5.96 — an EURUSD SELL from a heartbeat 7 days old read POSITION OPEN.
+    A stale record is UNKNOWN (still blocks), never a fact."""
+    p = sp.compute("GOLD", hi=4371.20, lo=4348.83, atr=6.80, close=4364.39, structure="HH/HL",
+                   bias=None, news="LOW", fresh=True, balance=5773.0)
+    rows = [{"account": "V18-AI", "status": "open", "direction": "SELL", "entry": 4300.0, "lots": 0.25,
+             "ticket": "T1", "heartbeat_min": 10165, "fresh": False}]
+    sp.annotate_exposure(p, rows, 0)
+    assert p["mt5"]["state"] == "UNKNOWN" and "stale record" in p["mt5"]["rows"][0]
+    assert p["sell"]["mt5"]["state"] == "UNKNOWN" and "stale record is not a position" in p["sell"]["mt5"]["note"]
+    assert p["buy"]["mt5"]["state"] == "UNKNOWN"

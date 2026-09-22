@@ -1,3 +1,11 @@
+## V18-AI ACCOUNT HEARTBEAT DEAD 7 DAYS (bot side, seen 2026-09-23)
+
+The V18-AI MT5 account's last heartbeat is 10,165 min old; its recorded
+exposures (EURUSD SELL 0.25 @ 1.15428, USDJPY BUY 0.22 @ 155.122, ETH
+BUY pending 2.11 lots @ 1918.76) are stale records the platform now reads
+as UNKNOWN (v5.96). Bot side: is that account closed, or is its reporter
+down? Falsifier: a heartbeat under 10 min from that account.
+
 ## FEED FAULT SEEN 2026-09-23 (bot side): GOLD/SILVER 15m stopped while 1m flowed
 
 The panel read 15m STALE 86 min and 1m QUIET 2 min old for both metals at

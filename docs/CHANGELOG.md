@@ -1,3 +1,14 @@
+## 5.96 — a stale exposure record is not a position
+
+Shyam's full /live paste: EURUSD, USDJPY and ETH read POSITION OPEN from
+the V18-AI account whose heartbeat was 10,165 minutes old (seven days).
+Iron Rule 5 applied to the exposure read: a row from a heartbeat older
+than the fresh window is a RECORD, not a fact. It now reads UNKNOWN with
+its age on the panel and on every side ("a stale record is not a
+position — verify in MT5"), still blocks, and never says POSITION OPEN.
+Relay to the bot side: the V18-AI account has not heartbeated for seven
+days; its three recorded exposures need a human eye. No schema change.
+
 ## 5.95 — the current price on the panel header
 
 Shyam: "you should add here current price." The header showed the 15m
