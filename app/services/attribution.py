@@ -168,11 +168,21 @@ def ingest_decision(db: Session, item: dict) -> int:
     """From one mirrored decision: ticket + executor_account → mapping;
     pending rows resolve. None until dispatched means nothing recorded."""
     ticket, acct, sid = item.get("ticket"), item.get("executor_account"), item.get("signal_id")
+    n = 0
+    # v5.74 (V7ATTR01, the platform's half) — since v7 e349749 every v7
+    # decision row carries `broker_comment` (BS_<md5-8>) at PLACEMENT. A
+    # position that closes before the next heartbeat was never mapped by
+    # the slot list; the decision row maps it the moment it is decided.
+    comment = item.get("broker_comment")
+    if comment and sid:
+        login = str(item.get("account_login") or item.get("account") or acct or "")
+        record(db, V7_COMMENT, str(comment), str(sid), login)
+        n += resolve_pending(db, V7_COMMENT, str(comment)[:96], login)
     if not ticket or not acct or not sid:
-        return 0
+        return n
     key = f"{acct}:{ticket}"
     record(db, V18_TICKET, key, str(sid), str(acct))
-    return resolve_pending(db, V18_TICKET, key, str(acct))
+    return n + resolve_pending(db, V18_TICKET, key, str(acct))
 
 
 def coverage(db: Session, since=None, until=None) -> dict:

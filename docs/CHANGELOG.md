@@ -1,3 +1,32 @@
+## 5.74 — the three items the soak left on the platform's side
+
+The soak's own list, finished after the other windows' v5.48–v5.73:
+
+- **One position, two decisions.** Record #9 disagreed with itself:
+  dimension 1 said ticket 1934667536 had no broker row while dimension
+  5 listed it twice. Shyam's paste: the row is joined to the 18:45
+  PB-SELL (signal 737) and the executor answered the 23:00 SC-SELL
+  (signal 739) with the SAME ticket, status "submitted". The second
+  approval placed nothing new. Dimension 1 now names it `ticket_shared`
+  with the owning decision, never "no broker row exists". Bot side: an
+  executor reply for an existing position must say EXISTING.
+- **V7ATTR01, the platform's half.** The US30 fill carried
+  `BS_771e08c4` and no mapping existed because mappings came only from
+  heartbeat slots, and a position that closes before the next beat is
+  never listed. Since v7 e349749 every v7 decision row carries
+  `broker_comment` at placement; the ingest now records it as a
+  v7_comment mapping and resolves pending rows, in either arrival order.
+- **A retired symbol is a fact, not a silence.** bias_coverage read
+  AMBER on USA500 (49 days silent) after Shyam retired it (3 Sep) and
+  took it out of the core set (15 Sep). Retired rows are named apart:
+  "RETIRED by decision (not silent)". One older test used USA500 as its
+  example of a name going quiet and now uses a synthetic one.
+
+Done by the other windows meanwhile, so not repeated here: the scorecard
+under `/macro` with STATE per row (5.48) and the forecast row (5.51).
+
+Tests: `tests/test_old_job_574.py`. No ALTER.
+
 ## 5.73 — state must outlive the image that found it
 
 **No schema change. One compose change, so this deploy RECREATES the app

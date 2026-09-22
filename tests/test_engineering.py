@@ -486,18 +486,21 @@ def test_a_canonical_name_going_quiet_is_still_a_coverage_gap(client):
     from app.routers.webhooks import canonical_symbol
     from app.services.engineering import check_bias_coverage
 
-    assert canonical_symbol("USA500") == "USA500"   # not an alias
+    # v5.74: USA500 was this test's example until it was RETIRED by decision
+    # (3 Sep) — a retired symbol is a fact, not a silence — so the example is
+    # now a synthetic canonical name that nobody has retired.
+    assert canonical_symbol("ZQUIET") == "ZQUIET"   # not an alias
     db = SessionLocal()
     try:
-        db.query(MarketBias).filter_by(symbol="USA500").delete()
-        db.add(MarketBias(symbol="USA500", trend="bullish", source="council",
+        db.query(MarketBias).filter_by(symbol="ZQUIET").delete()
+        db.add(MarketBias(symbol="ZQUIET", trend="bullish", source="council",
                           updated_at=utcnow() - timedelta(days=34)))
         db.commit()
         status, detail, specs = check_bias_coverage(db)
         assert status == "AMBER"
-        assert "USA500" in " ".join(sp.get("evidence", "") for sp in specs)
+        assert "ZQUIET" in " ".join(sp.get("evidence", "") for sp in specs)
     finally:
-        db.query(MarketBias).filter_by(symbol="USA500").delete()
+        db.query(MarketBias).filter_by(symbol="ZQUIET").delete()
         db.commit()
         db.close()
 

@@ -1,3 +1,16 @@
+## OLD LISTED JOB — CLOSED 2026-09-22 (v5.74)
+
+The three platform items the soak left open are done and tested: the
+shared-ticket finding (record #9's self-contradiction), the
+`broker_comment` mapping on v7 decision rows (V7ATTR01's platform half),
+and RETIRED-not-silent in bias_coverage. **Still bot-side:** the BTC
+orphan 1937493065 on 52901228 with an EMPTY comment (v18 fills carry
+`v18-pinetrust-A`): manual, or a placer that is not the executor; and an
+executor reply of "submitted" for a decision that reused an existing
+position (say EXISTING). **Falsifier for V7ATTR01:** the next v7 fill
+that closes inside one heartbeat interval still joins, because the
+decision row mapped it at placement.
+
 ## CRYPTO NEWS FEEDS — what is still dark (2026-09-22, v5.73 live)
 
 The v5.67-v5.73 work is DONE and verified on the box: LINK is a first-class
