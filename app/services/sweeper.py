@@ -142,6 +142,17 @@ def sweep_subscriptions(db: Session) -> int:
     return touched
 
 
+def _news_pull() -> str:
+    """v5.81 — the headline feeds, pulled by the app itself (INC-0014)."""
+    try:
+        from app.services.news_pull import maybe_pull
+
+        return maybe_pull()
+    except Exception as exc:                     # noqa: BLE001
+        log.warning("news pull scheduling fault: %s", exc)
+        return "fault"
+
+
 def run_sweep(db: Session) -> dict:
     from app.services.outcomes import compute_outcomes
 
@@ -306,4 +317,5 @@ def run_sweep(db: Session) -> dict:
         log.exception("candidate funnel failed")
     if any(result.values()):
         log.info("sweep: %s", result)
+    result["news_pull"] = _news_pull()
     return result

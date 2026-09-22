@@ -17,13 +17,13 @@
 </div>
 <div class="overflow-x-auto bg-slate-900 border border-slate-800 rounded-xl mb-4">
 <table class="w-full text-xs">
-  <thead class="text-[10px] uppercase text-slate-500"><tr><th class="text-left p-2">family</th><th class="text-left p-2">cut</th><th class="text-right p-2">n</th><th class="text-right p-2">touched</th><th class="text-right p-2">no-fill</th><th class="text-right p-2">decided</th><th class="text-right p-2">TP1</th><th class="text-right p-2">TP2</th><th class="text-right p-2">SL</th><th class="text-right p-2">win%</th><th class="text-right p-2">net R</th><th class="text-left p-2">law</th></tr></thead>
+  <thead class="text-[10px] uppercase text-slate-500"><tr><th class="text-left p-2">family</th><th class="text-left p-2">cut</th><th class="text-right p-2">n</th><th class="text-right p-2">touched</th><th class="text-right p-2">no-fill</th><th class="text-right p-2">decided</th><th class="text-right p-2">TP1</th><th class="text-right p-2">TP2</th><th class="text-right p-2">SL</th><th class="text-right p-2">late</th><th class="text-right p-2">win%</th><th class="text-right p-2">net R</th><th class="text-left p-2">law</th></tr></thead>
   <tbody>
   {% for fam, cuts in rep.cells.items() %}{% for cut, c in cuts.items() %}{% if c.n %}
   <tr class="border-t border-slate-800 {{ 'bg-slate-800/40' if cut == 'all' else '' }}">
     <td class="p-2 font-mono text-slate-200">{{ fam }}</td><td class="p-2 text-slate-400">{{ cut }}</td>
     <td class="p-2 text-right">{{ c.n }}</td><td class="p-2 text-right">{{ c.touched }}</td><td class="p-2 text-right">{{ c.never_touched }}</td><td class="p-2 text-right">{{ c.decided }}</td>
-    <td class="p-2 text-right text-emerald-300">{{ c.tp1 }}</td><td class="p-2 text-right text-emerald-300">{{ c.tp2 }}</td><td class="p-2 text-right text-rose-300">{{ c.sl }}</td>
+    <td class="p-2 text-right text-emerald-300">{{ c.tp1 }}</td><td class="p-2 text-right text-emerald-300">{{ c.tp2 }}</td><td class="p-2 text-right text-rose-300">{{ c.sl }}</td><td class="p-2 text-right">{{ c.late }}</td>
     <td class="p-2 text-right font-bold">{{ c.win_pct if c.win_pct is not none else '·' }}</td>
     <td class="p-2 text-right font-mono {{ 'text-emerald-300' if c.net_r > 0 else 'text-rose-300' if c.net_r < 0 else '' }}">{{ '%+.2f'|format(c.net_r) }}</td>
     <td class="p-2 text-[10px] text-slate-500">{{ c.law }}</td>
@@ -33,7 +33,7 @@
 </div>
 <div class="overflow-x-auto bg-slate-900 border border-slate-800 rounded-xl">
 <table class="w-full text-[11px]">
-  <thead class="text-[10px] uppercase text-slate-500"><tr><th class="text-left p-1">signal</th><th class="text-left p-1">sym</th><th class="text-left p-1">dir</th><th class="text-left p-1">status</th><th class="text-left p-1">session</th><th class="text-right p-1">entry</th><th class="text-right p-1">sl</th><th class="text-right p-1">tp1</th><th class="text-right p-1">bars</th><th class="text-left p-1">candles</th><th class="text-right p-1">R</th><th class="text-left p-1">exec</th><th class="text-left p-1">close@</th><th class="text-left p-1">broker</th><th class="text-left p-1">verdict</th></tr></thead>
+  <thead class="text-[10px] uppercase text-slate-500"><tr><th class="text-left p-1">signal</th><th class="text-left p-1">sym</th><th class="text-left p-1">dir</th><th class="text-left p-1">status</th><th class="text-left p-1">session</th><th class="text-right p-1">entry</th><th class="text-right p-1">sl</th><th class="text-right p-1">tp1</th><th class="text-right p-1">bars</th><th class="text-left p-1">candles</th><th class="text-right p-1">R</th><th class="text-left p-1">exec</th><th class="text-left p-1">close@</th><th class="text-left p-1">broker</th><th class="text-left p-1">verdict</th><th class="text-left p-1">state@print</th></tr></thead>
   <tbody>
   {% for r in rep.rows|reverse %}
   <tr class="border-t border-slate-800" title="{{ r.note }}">
@@ -45,6 +45,7 @@
     <td class="p-1 text-slate-400">{{ r.close_at or '·' }}</td>
     <td class="p-1 text-slate-400">{{ r.broker_state or '·' }}{% if r.broker_net is not none %} {{ '%+.2f'|format(r.broker_net) }}{% endif %}</td>
     <td class="p-1 font-bold {{ {'AGREE':'text-emerald-300','DISAGREE':'text-amber-300','CANNOT SEPARATE':'text-amber-300'}.get(r.verdict, 'text-slate-300') }}">{{ r.verdict }}</td>
+    <td class="p-1 {{ {'EXTREME':'text-rose-300','HIGH':'text-amber-300'}.get(r.market_state, 'text-slate-400') }}" title="{{ r.state_reason }} · {{ r.late_why }}">{{ r.market_state or '·' }}{% if r.late %} <b>LATE</b>{% endif %}</td>
   </tr>
   {% endfor %}
   </tbody>

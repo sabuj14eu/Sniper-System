@@ -4,16 +4,13 @@
 run from the same box crontab that INC-0014 wiped. That is why the desk
 read "0 current · 6 stale" through a weekend of Iran/US escalation: the
 headlines never arrived. The bot side's systemd fix names three jobs
-(outcome mirror, calendar, weekly outlook); **the two news pushes must be
-timers as well**, or the geopolitical and crypto feeds die with the next
-wipe. Falsifier: `/news` shows a CURRENT event within 15 min of a
+(outcome mirror, calendar, weekly outlook); the app now pulls both feeds itself every 15 min (v5.81, `news_pull`); the box timers are a second, redundant path. Falsifier: `/news` shows a CURRENT event within 15 min of a
 Reuters/BBC headline; `geo_news.feed_state` reads LIVE (limit 6 h).
 
 ## REGIME AUDIT (read-only, 2026-09-22) — `docs/REGIME_AUDIT_2026-09-22.md`
 
 Inventory, composition, where it enters and must not, build order.
-Nothing built. Waits for Shyam's go on build 1 (`market_state.py`,
-percentile baselines, desk section, hit-check cut, no gate).
+Build 1 DONE v5.81 (`market_state.py`, desk card, hit-check cut, LATE flag; no gate). Next: thirty days of cuts, then the reading (does LATE × PB lose? EXTREME × family?) with two populations before any bot-side proposal.
 
 ## EVIDENCE WORK ORDER (Shyam, 2026-09-22) — build order and state
 

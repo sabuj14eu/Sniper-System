@@ -251,6 +251,7 @@ def _cell(rows: list) -> dict:
             "never_touched": sum(1 for r in rows if r["candle_outcome"] == "NO-FILL"),
             "tp2": sum(1 for r in rows if r.get("tp2_hit")),
             "tp2_printed": sum(1 for r in rows if r.get("tp2")),
+            "late": sum(1 for r in rows if r.get("late")),
             "open": sum(1 for r in rows if r["candle_outcome"] == "OPEN"),
             "not_measured": sum(1 for r in rows if r["candle_outcome"] in ("NO_DATA", "NO_LEVELS")),
             "win_pct": round(100 * len(tp) / decided) if decided else None,
@@ -263,6 +264,18 @@ def family_of(r: dict) -> str:
     if sid.startswith("v7-"):
         return "v7"
     return sid.split("-")[0] if "-" in sid else r["system"]
+
+
+def _state_at(bars_sym: list, start: datetime, entry) -> tuple[str, dict, dict]:
+    """v5.81 — the market state on the closed bars BEFORE the print, and
+    whether the print was LATE (entry within 1 ATR of an impulse extreme
+    ≤ 8 bars old). A measurement on the print, so the evidence can be cut
+    by it; never a refusal."""
+    from app.services.market_state import BASELINE_BARS, compute, late_for_entry
+
+    before = [b for b in bars_sym if aware(b.ts) + timedelta(minutes=15) <= start][-BASELINE_BARS:]
+    st = compute(before, start, "15m")
+    return st["state"], st, late_for_entry(st, entry)
 
 
 def run(db, now: datetime | None = None, days: int | None = None,
@@ -280,6 +293,22 @@ def run(db, now: datetime | None = None, days: int | None = None,
     if not include_all:
         sigs = [s for s in sigs if s.status in ("approved", "executed", "closed")]
     rows = [check_signal(db, s, now, horizon_h) for s in sigs]
+    # v5.81 — one candle read per symbol for the state-at-print cut
+    bars_by_sym: dict[str, list] = {}
+    for r, s in zip(rows, sigs):
+        sym = s.symbol
+        if sym not in bars_by_sym:
+            from app.services.market_state import BASELINE_BARS
+
+            bars_by_sym[sym] = (db.query(Candle)
+                                .filter(Candle.symbol == sym, Candle.tf == "15m",
+                                        Candle.ts >= since - timedelta(days=60), Candle.ts <= until)
+                                .order_by(Candle.ts.asc()).all())
+        state, st, late = _state_at(bars_by_sym[sym], r["printed_at"], s.entry)
+        r["market_state"] = state
+        r["late"] = late.get("late")
+        r["late_why"] = late.get("why", "")
+        r["state_reason"] = st.get("reason", "")[:140]
     by_outcome = Counter(r["candle_outcome"] for r in rows)
     by_verdict = Counter(r["verdict"] for r in rows)
     fams = sorted({family_of(r) for r in rows})
@@ -291,8 +320,12 @@ def run(db, now: datetime | None = None, days: int | None = None,
                     "rejected": _cell([r for r in fr if r["status"] == "rejected"]),
                     "BUY": _cell([r for r in fr if r["direction"] == "BUY"]),
                     "SELL": _cell([r for r in fr if r["direction"] == "SELL"]),
-                    **{ses: _cell([r for r in fr if r["session"] == ses]) for ses in ("LONDON", "NEW YORK", "ASIA")}}
+                    **{ses: _cell([r for r in fr if r["session"] == ses]) for ses in ("LONDON", "NEW YORK", "ASIA")},
+                    **{f"state {st}": _cell([r for r in fr if r.get("market_state") == st]) for st in ("NORMAL", "HIGH", "EXTREME", "UNKNOWN")},
+                    "LATE": _cell([r for r in fr if r.get("late")])}
     cells["ALL"] = {"all": _cell(rows),
+                    **{f"state {st}": _cell([r for r in rows if r.get("market_state") == st]) for st in ("NORMAL", "HIGH", "EXTREME", "UNKNOWN")},
+                    "LATE": _cell([r for r in rows if r.get("late")]),
                     **{ses: _cell([r for r in rows if r["session"] == ses]) for ses in ("LONDON", "NEW YORK", "ASIA")},
                     "approved": _cell([r for r in rows if r["status"] in ("approved", "executed", "closed")]),
                     "rejected": _cell([r for r in rows if r["status"] == "rejected"]),
@@ -327,13 +360,13 @@ def _broker_txt(r: dict) -> str:
 
 
 def _cells_txt(cells: dict) -> list[str]:
-    L = [f"{'family':<8} {'cut':<9} {'n':>3} {'touch':>5} {'nofill':>6} {'dec':>4} {'TP1':>4} {'TP2':>4} {'SL':>4} {'win%':>5} {'netR':>7}  law"]
+    L = [f"{'family':<8} {'cut':<14} {'n':>3} {'touch':>5} {'nofill':>6} {'dec':>4} {'TP1':>4} {'TP2':>4} {'SL':>4} {'late':>4} {'win%':>5} {'netR':>7}  law"]
     for fam, cuts in cells.items():
         for cut, c in cuts.items():
             if c["n"] == 0:
                 continue
-            L.append(f"{fam:<8} {cut:<9} {c['n']:>3} {c['touched']:>5} {c['never_touched']:>6} {c['decided']:>4} "
-                     f"{c['tp1']:>4} {c['tp2']:>4} {c['sl']:>4} "
+            L.append(f"{fam:<8} {cut:<14} {c['n']:>3} {c['touched']:>5} {c['never_touched']:>6} {c['decided']:>4} "
+                     f"{c['tp1']:>4} {c['tp2']:>4} {c['sl']:>4} {c.get('late', 0):>4} "
                      f"{'' if c['win_pct'] is None else c['win_pct']:>5} {c['net_r']:>+7.2f}  {c['law']}")
     return L
 
@@ -357,7 +390,7 @@ def as_text(rep: dict) -> str:
                  f"{r_txt:>6} {r['exec_end'] or '·':<5} "
                  f"{r['exec_ticket'][:11] or '·':<11} "
                  f"{_n9(r['exec_sl']):>9} {_n9(r['exec_tp']):>9} {r['close_at'] or '·':<9} "
-                 f"{_broker_txt(r):<14} {r['verdict']:<15}"
+                 f"{_broker_txt(r):<14} {r['verdict']:<15} {r.get('market_state', '·'):<8}{' LATE' if r.get('late') else ''}"
                  + (" backfill" if r["backfill"] else "") + (f"  ← {r['note']}" if r["note"] else ""))
     t = rep["totals"]
     L += ["", f"TOTALS — printed levels {t['printed']} · entries touched {t['entry_touched']} · never touched "

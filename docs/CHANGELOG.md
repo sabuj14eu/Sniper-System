@@ -1,3 +1,39 @@
+## 5.81 — MARKET STATE measured by the platform, and the news feeds pulled by the app
+
+Shyam: "not only document — fix all those". Two fixes.
+
+- **`services/market_state.py`** (`market-state-v1`) — the regime audit's
+  build 1. On closed 15m bars against the asset's OWN trailing baseline
+  (up to 60 days): ATR14/ATR100 ratio, last and 4-bar range, realised
+  volatility (32-bar log returns), displacement over 8 and 20 bars in
+  ATR, level penetration over 20 bars, rejection after an impulse,
+  extending vs reverting — every number a PERCENTILE RANK of the
+  baseline, disclosed. NORMAL (all below p80) · HIGH (any ≥ p80, or
+  displacement ≥ p90) · EXTREME (range or displacement ≥ p97 with
+  penetration ≥ 3 or a rejection — an impulse, "not a fresh trend until
+  1h structure changes") · UNKNOWN (fewer than 200 bars, or stale on
+  the market clock — with the reason). A 📶 card on the desk. **Never a
+  gate, never a direction**: the planner is untouched; the state is a
+  reading and a CUT.
+- **The hit check is cut by it.** Every print carries the state on the
+  bars BEFORE it and a LATE flag (entry within 1 ATR of an impulse
+  extreme ≤ 8 bars old); cells `state NORMAL / HIGH / EXTREME / UNKNOWN`
+  and `LATE` per family, on `/hits` and in the script text. Shyam's
+  claim "a valid A/A+ after the move is late and vulnerable" is now
+  falsifiable on this platform: when the LATE × family cell passes the
+  floor, the evidence says whether it loses.
+- **`services/news_pull.py`** — the geopolitical and crypto feeds are
+  fetched by the app's own sweeper every 15 minutes, on a thread, using
+  the same fetchers and the same `geo_news.store` as the scripts (one
+  parser, one classifier), with a WebhookLog row per pull. INC-0014
+  wiped the box crontab and the desk read "0 current · 6 stale" through
+  a weekend of escalation; a wiped crontab can no longer silence the
+  news. The scripts still work; a duplicate delivery is a duplicate.
+  Off switch `BB_NEWS_PULL_IN_APP=false`.
+
+Tests: `tests/test_market_state_581.py`, `tests/test_news_pull_581.py`.
+No ALTER. No new route.
+
 ## 5.80 — a missing figure says why: MISSED is not NO ACTUAL
 
 Shyam's `/macro` page: 27 of 29 indicators NO_FIGURE, every row carrying

@@ -991,6 +991,7 @@ def trade_desk(request: Request, symbol: str = "", brief_error: str = "",
         # pack this render already built, so two cards cannot disagree.
         "alignment": (_desk_alignment(db, symbol, facts) if symbol else None),
         "news_now": (_desk_news_now(db, symbol) if symbol else None),
+        "market_state": (_desk_market_state(db, symbol) if symbol else None),
         # v5.63 — an EXTERNAL author's view, displayed as a quotation and
         # never as evidence. It reaches no engine.
         "external": external.for_symbol(db, symbol) if symbol else None,
@@ -1580,3 +1581,15 @@ def _desk_news_now(db, symbol):
         return current_news_state(db, symbol)
     except Exception as exc:                     # noqa: BLE001
         return {"line": f"NEWS STATE: UNKNOWN — {str(exc)[:80]}", "state": "UNKNOWN", "authority": ""}
+
+
+def _desk_market_state(db, symbol):
+    from app.services.market_state import market_state
+
+    try:
+        return market_state(db, symbol)
+    except Exception as exc:                     # noqa: BLE001
+        return {"rule": "market-state-v1", "symbol": symbol, "tf": "15m", "state": "UNKNOWN",
+                "reason": f"fault: {str(exc)[:100]}", "measures": {}, "baseline_bars": 0,
+                "impulse": None, "extending": None, "authority": "a measurement, never a gate",
+                "thresholds": {"p_high": 80, "p_disp": 90, "p_extreme": 97, "late_bars": 8, "late_atr": 1.0}}
