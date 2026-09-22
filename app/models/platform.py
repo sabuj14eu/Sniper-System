@@ -13,11 +13,13 @@ TELEGRAM_EVENTS = [
     "buy", "sell", "pending", "close", "partial_close", "tp", "sl",
     "daily_report", "weekly_report", "monthly_report",
     "news_alert", "system_alert", "subscription_reminder",
+    "live_opportunity",   # v5.82 — proximity alerts from the live board (append-only)
 ]
 
 NOTIFICATION_TYPES = [
     "trade_opened", "trade_closed", "sl_hit", "tp_hit", "margin_warning",
     "bot_offline", "server_restart", "subscription_expiry", "security", "system",
+    "live_opportunity",
 ]
 
 
@@ -258,3 +260,32 @@ class EngineeringCheck(Base):
     last_run_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     detail: Mapped[str] = mapped_column(Text, default="")
     duration_ms: Mapped[int] = mapped_column(Integer, default=0)
+
+
+class LiveOppState(Base):
+    """v5.82 — one row per SETUP the live board has seen (services/live_opps).
+    The key is (symbol, source, order type, entry) so a moved level is a new
+    setup. The row is the ONLY memory behind the Telegram transition rule:
+    a page render never writes here and never sends — only the sweeper
+    reconciles, so refreshing a page can never duplicate an alert."""
+    __tablename__ = "live_opp_states"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    key: Mapped[str] = mapped_column(String(160), unique=True, index=True)
+    symbol: Mapped[str] = mapped_column(String(32), index=True)
+    source: Mapped[str] = mapped_column(String(16))          # PINE | BOT | AI
+    order_type: Mapped[str] = mapped_column(String(16), default="")
+    entry: Mapped[float | None] = mapped_column(Float, nullable=True)
+    sl: Mapped[float | None] = mapped_column(Float, nullable=True)
+    tp1: Mapped[float | None] = mapped_column(Float, nullable=True)
+    tp2: Mapped[float | None] = mapped_column(Float, nullable=True)
+    state: Mapped[str] = mapped_column(String(16), default="")   # FAR|APPROACHING|NEAR|AT ZONE
+    alive: Mapped[bool] = mapped_column(Boolean, default=True, index=True)
+    first_seen: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    last_seen: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    last_alert_state: Mapped[str] = mapped_column(String(16), default="")
+    last_alert_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    death_alerted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    invalid_reason: Mapped[str] = mapped_column(String(240), default="")
+    fingerprint: Mapped[str] = mapped_column(String(32), default="")
+    transitions: Mapped[list] = mapped_column(JSON, default=list)

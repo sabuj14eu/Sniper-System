@@ -1,0 +1,30 @@
+{% extends "dash/_base.html" %}
+{% block content %}
+<meta http-equiv="refresh" content="60">
+<h1 class="text-2xl font-bold text-white mb-1">⚡ Live Opportunities</h1>
+<p class="text-sm text-slate-500 mb-4">One page instead of many: every currently valid setup from 🟦 Pine (production plan),
+  🟩 Bot (paper) and 🟨 AI (research), with how far its entry sits from the last closed price. A proximity state is
+  never a BUY/SELL approval — it says whether to go and look. Same snapshots as the Trade Desk and Three-Lane page;
+  refreshes every minute; refreshing never sends a Telegram. {{ now.strftime('%H:%M') }} UTC</p>
+{% include "dash/_live_opps.html" %}
+<div class="bg-slate-900 border border-slate-800 rounded-xl p-4 mb-6">
+  <h3 class="font-semibold text-white mb-1">📜 Setup journal <span class="text-xs text-slate-500 font-normal">— every setup the board has seen, alive or dead, and what Telegram was told</span></h3>
+  <table class="data w-full text-xs">
+    <tr><th>Asset</th><th>Source</th><th>Order</th><th class="text-right">Entry</th><th>State</th><th>Alerted</th><th>First seen</th><th>Last seen</th><th>Why it died</th></tr>
+    {% for h in history %}
+    <tr class="{{ '' if h.alive else 'text-slate-500' }}">
+      <td class="font-bold {{ 'text-white' if h.alive else '' }}">{{ h.symbol }}</td>
+      <td>{{ h.source }}</td><td>{{ h.order_type }}</td>
+      <td class="font-mono text-right">{{ h.entry | px(h.symbol) }}</td>
+      <td>{{ 'ALIVE · ' ~ h.state if h.alive else 'DEAD' }}</td>
+      <td>{{ h.last_alert_state or '—' }}{% if h.death_alerted_at %} · invalidation sent{% endif %}</td>
+      <td>{{ h.first_seen.strftime('%d %b %H:%M') if h.first_seen else '—' }}</td>
+      <td>{{ h.last_seen.strftime('%d %b %H:%M') if h.last_seen else '—' }}</td>
+      <td>{{ h.invalid_reason or '—' }}</td>
+    </tr>
+    {% else %}
+    <tr><td colspan="9" class="text-slate-500 py-2">No setup seen yet — the sweeper fills this within a minute of the first valid setup.</td></tr>
+    {% endfor %}
+  </table>
+</div>
+{% endblock %}

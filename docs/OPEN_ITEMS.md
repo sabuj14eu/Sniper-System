@@ -1,3 +1,20 @@
+## LIVE OPPORTUNITIES (v5.82, Shyam's work order 2026-09-22) — what is still open
+
+Built: `/live` + the board atop `/three-lane`, `live-opps-v1`, Telegram
+transition rule from the sweeper (the only sender). Open:
+- **Acceptance on the box**: one Telegram on a real APPROACHING→NEAR, the
+  same snapshot/levels on `/live` and `/desk`, ONE invalidation when it
+  dies, none on refresh. Falsifier: the setup journal on `/live` shows an
+  alert row with no matching Telegram, or two Telegrams for one key+state
+  within an hour, or a Telegram for a setup the page does not list.
+- **AI lane levels never refresh** (the round's own numbers). They stay
+  valid only ≤12h and while the recorded structure holds; a stronger
+  invalidation (e.g. the AI's own SL breached) is not measured yet.
+- **Telegram toggle**: the per-user `live_opportunity` event is ON by
+  default; the settings page lists it because TELEGRAM_EVENTS is
+  append-only. Shyam decides whether the second (reporter) user should
+  receive it.
+
 ## NEWS FEEDS ARE CRON JOBS TOO (2026-09-22, INC-0014's fourth and fifth victims)
 
 `scripts/push_geonews.py` (every 15 min) and `scripts/push_cryptonews.py`

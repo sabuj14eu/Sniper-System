@@ -318,4 +318,16 @@ def run_sweep(db: Session) -> dict:
     if any(result.values()):
         log.info("sweep: %s", result)
     result["news_pull"] = _news_pull()
+    # v5.82 — the live opportunity board: build from the newest snapshots,
+    # reconcile against the stored setup states, send the transition
+    # alerts. The ONLY place that writes live_opp_states or sends — a
+    # page render never does, so a refresh cannot duplicate an alert.
+    try:
+        from app.services.live_opps import sweep as _live_sweep
+
+        lr = _live_sweep(db)
+        if lr.get("alerts") or lr.get("death_alerts") or lr.get("fault"):
+            result["live_opps"] = lr
+    except Exception:
+        log.exception("live opportunities failed")
     return result

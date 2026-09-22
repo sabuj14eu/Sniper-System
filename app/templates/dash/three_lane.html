@@ -52,6 +52,7 @@
     {{ spend.note }}.</div>
 </div>
 {% endif %}
+{% include "dash/_live_opps.html" %}
 <h3 class="font-semibold text-white mb-2">🟢 Live market opportunities — by asset <span class="text-xs text-slate-500 font-normal">(disagreement at a glance; all-quiet assets hidden; R:R alone is never a rank — a 1:14 can be garbage)</span></h3>
 <div class="grid md:grid-cols-2 gap-4 mb-6">
 {% for al in asset_lanes %}

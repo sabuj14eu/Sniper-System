@@ -39,6 +39,7 @@ from app.models.platform import (  # noqa: F401
     Broker,
     CMSPost,
     FeatureFlag,
+    LiveOppState,
     Notification,
     NotificationPrefs,
     ServerNode,

@@ -699,9 +699,13 @@ def three_lane(request: Request, db: Session = Depends(get_db),
         })
 
     from app.services.evidence_integrity import round_snapshot_proof
+    from app.services.live_opps import board as live_board
 
     return templates.TemplateResponse(request, "dash/three_lane.html", {
         "user": user, "active": "three_lane", "pine": pine, "auto": auto,
+        # v5.82 — ⚡ LIVE OPPORTUNITIES from the SAME snapshots as the lanes
+        # below (one build, one truth); the render never sends an alert.
+        "live": live_board(snapshots, {r.symbol: r for r in ai_lane}, now),
         # v4.52 (order item 8): per-round PROOF that Pine/Bot/AI reference
         # one immutable snapshot — verified from stored JSON, not asserted.
         "snapshot_proof": round_snapshot_proof(records[:50]),
@@ -1560,6 +1564,22 @@ def _desk_alignment(db, symbol, facts):
                 "authority": "explains, never decides"}
 
 
+@router.get("/live")
+def live_page(request: Request, db: Session = Depends(get_db),
+              user: User = Depends(current_user)):
+    """⚡ LIVE OPPORTUNITIES (v5.82) — the proximity board on its own page:
+    every currently valid setup from the three sources, how far its entry
+    is from the last closed price, and what to do (look, or nothing).
+    Proximity, never a recommendation; the page never sends, never places."""
+    from app.services.live_opps import build_board, history
+
+    now = utcnow()
+    return templates.TemplateResponse(request, "dash/live.html", {
+        "user": user, "active": "live", "now": now,
+        "live": build_board(db, now, user_id=user.id),
+        "history": history(db)})
+
+
 @router.get("/hits")
 def hits_page(request: Request, days: int = 14, db: Session = Depends(get_db),
               user: User = Depends(current_user)):
@@ -1570,7 +1590,7 @@ def hits_page(request: Request, days: int = 14, db: Session = Depends(get_db),
 
     days = max(1, min(int(days), 60))
     return templates.TemplateResponse(request, "dash/hits.html", {
-        "user": user, "active": "desk", "now": utcnow(),
+        "user": user, "active": "hits", "now": utcnow(),
         "rep": run(db, days=days, include_all=True)})
 
 

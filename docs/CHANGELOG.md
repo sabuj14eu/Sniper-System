@@ -1,3 +1,47 @@
+## 5.82 — ⚡ LIVE OPPORTUNITIES: the proximity layer, and Telegram that says "come and look"
+
+Shyam's work order (2026-09-22): a page he can leave alone while working,
+that tells him when a CURRENTLY VALID setup is close enough to the market
+to prepare a pending order in MT5 — never a recommendation, never an order.
+
+- **`services/live_opps.py`** (`live-opps-v1`) — a read model over the
+  same DecisionSnapshot the Three-Lane page already builds (one build, one
+  truth). For every tracked asset it asks each source "do you have a valid
+  setup right now?" — 🟦 PINE is `planner.build_plan` verbatim (READY only),
+  🟩 BOT is `autonomous_candidate` verbatim, 🟨 AI is the latest recorded
+  round while it is ≤12h old and the structure it saw still holds — and
+  measures the entry's distance from the last closed price with the desk's
+  own `distance_note`, so the Trade Desk and this board can never disagree:
+  ⚡ AT ZONE ≤ 0.25 ATR · 🟢 NEAR ≤ 1 · 🟡 APPROACHING ≤ 3 · 🔴 FAR.
+  A level that price has traded THROUGH is not a pending setup and is
+  removed with the reason. A source that stops producing the setup (expired
+  plan, structure change, HIGH news, bias conflict, stale candles) removes
+  it — the board lists the source's own reason instead. STALE candles put
+  the asset under "STALE — NO LIVE OPPORTUNITY". No voting, no score across
+  sources, no substitution of Bot/AI levels for the production plan.
+- **`/live`** — the board on its own page, 60 s refresh, with the setup
+  journal (every setup seen, alive or dead, what Telegram was told). The
+  same board sits at the top of `/three-lane`. Nav: ⚡ Live Opportunities,
+  and 🎯 Hit Check (`/hits` had no link — "do not see hit button").
+- **Telegram transition rule** — `reconcile` runs from the sweeper and is
+  the ONLY writer of `live_opp_states` and the ONLY sender; a page render
+  never sends, so a refresh cannot duplicate an alert. Per setup key
+  (symbol · source · order type · entry): APPROACHING→NEAR alerts,
+  NEAR→AT ZONE alerts, AT ZONE→AT ZONE nothing, FAR→APPROACHING nothing;
+  after an alert only an escalation rings again within 60 min. A setup
+  that was alerted and then dies sends ONE "SETUP INVALIDATED" message
+  with the reason, so an old Telegram can never be mistaken for a live
+  one. Wording names the source class (🟦 PRODUCTION PLAN / 🟩 PAPER /
+  🟨 RESEARCH) and says NOT an automatic order on every message.
+- **Schema (migration note)**: new table `live_opp_states` — created by
+  `create_all` at restart (the guard reports a missing table and says so;
+  no ALTER). New Telegram event key `live_opportunity` (append-only; per-
+  user toggle defaults ON) and notification type `live_opportunity`.
+- Tests: `tests/test_live_opps_582.py` — states from the desk rule, levels
+  update or disappear, Pine separate from Bot, AI validity, the full
+  transition/cooldown/invalidation sequence, and both pages rendering
+  twice with sending forbidden.
+
 ## 5.81 — MARKET STATE measured by the platform, and the news feeds pulled by the app
 
 Shyam: "not only document — fix all those". Two fixes.
