@@ -1571,30 +1571,54 @@ def _desk_alignment(db, symbol, facts):
 
 @router.get("/live")
 def live_page(request: Request, db: Session = Depends(get_db),
-              user: User = Depends(current_user)):
+              user: User = Depends(current_user), focus: str = ""):
     """⚡ LIVE (v5.82 board · v5.86 trade page) — Pine-style structural
-    panels for every tracked asset re-read every minute, the scalp watch
-    and the live-opportunity count. History lives on /live/journal.
-    Proximity, never a recommendation; the page never sends, never places."""
+    panels re-read every minute, the scalp watch and the live-opportunity
+    count. History lives on /live/journal. Proximity, never a
+    recommendation; the page never sends, never places.
+
+    v5.97 — the board still reads EVERY tracked asset (the opportunity
+    count must not shrink), but the panels render for PANEL_CORE plus one
+    chosen asset (?focus=SYM) or all of them (?focus=all). The page prints
+    how long each stage took: a slow page is a fact to read, not to guess."""
+    import time
+
     from app.services.combined_context import combined_context, compact
     from app.services.live_opps import build_board
     from app.services.scalp_watch import SCALP_SYMBOLS
-    from app.services.structural_panel import panels
+    from app.services.structural_panel import PANEL_CORE, panels
 
     now = utcnow()
+    t0 = time.perf_counter()
     board = build_board(db, now, user_id=user.id)
+    t1 = time.perf_counter()
     snaps = board.get("_snapshots") or {}
-    order = SCALP_SYMBOLS + [s for s in snaps if s not in SCALP_SYMBOLS]
+    focus = (focus or "").strip().upper()
+    others = [s for s in snaps if s not in PANEL_CORE]
+    if focus == "ALL":
+        order = [s for s in PANEL_CORE if s in snaps] + others
+    else:
+        order = [s for s in PANEL_CORE if s in snaps] + ([focus] if focus in others else [])
     pnl = panels(db, snaps, now, user_id=user.id, symbols=order, exposure=board.get("_exposure"))
+    # the scalp watch already computed the combined context for GOLD/SILVER from this build — reuse it
+    scalp_combined = {r["symbol"]: r.get("combined") for r in (board.get("scalp") or [])}
     for p in pnl:
         if p["symbol"] in SCALP_SYMBOLS:
-            try:
-                p["combined"] = compact(combined_context(db, p["symbol"], now, ds=snaps.get(p["symbol"])))
-            except Exception:  # noqa: BLE001
-                p["combined"] = None
+            p["combined"] = scalp_combined.get(p["symbol"])
+            if p["combined"] is None:
+                try:
+                    p["combined"] = compact(combined_context(db, p["symbol"], now, ds=snaps.get(p["symbol"]),
+                                                             exposure=board.get("_exposure")))
+                except Exception:  # noqa: BLE001
+                    p["combined"] = None
+    t2 = time.perf_counter()
+    timing = {"board": round(t1 - t0, 2), "panels": round(t2 - t1, 2), "total": round(t2 - t0, 2)}
+    log.info("live page: board %.2fs panels %.2fs (%d panels, focus=%s) total %.2fs",
+             timing["board"], timing["panels"], len(pnl), focus or "-", timing["total"])
     return templates.TemplateResponse(request, "dash/live.html", {
         "user": user, "active": "live", "now": now, "live": board,
-        "brain": brain_liveness(db), "panels": pnl})
+        "brain": brain_liveness(db), "panels": pnl, "focus": focus,
+        "others": others, "timing": timing})
 
 
 @router.get("/live/journal")

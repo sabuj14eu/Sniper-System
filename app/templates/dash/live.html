@@ -14,9 +14,22 @@
   {% if brain and brain.state != 'RUNNING' %}<span class="text-[10px] text-amber-300 ml-2">🧠 council status {{ brain.state }}{% if brain.age_min is not none %} {{ brain.age_min }}m{% endif %} — a feed, not a gate</span>{% endif %}
 </div>
 {% include "dash/_scalp_watch.html" %}
-<h3 class="font-semibold text-white mb-2 text-sm">📐 Structural panels <span class="text-[10px] text-slate-500 font-normal">· Pine's pending box, re-read from the platform's closed 15m bars · both sides shown, gate word says which is valid · you place every order in MT5</span></h3>
-<div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3 mb-4">
-  {% for p in panels %}{% include "dash/_structural_panel.html" %}{% endfor %}
+<div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+  <h3 class="font-semibold text-white text-sm">📐 Structural panels <span class="text-[10px] text-slate-500 font-normal">· Pine's pending box, re-read from the platform's closed 15m bars · both sides shown, gate word says which is valid · you place every order in MT5</span></h3>
+  {# v5.97 — GOLD, SILVER, US100 always; one more on request; the board above still counts every asset #}
+  <form method="get" action="/live" class="flex items-center gap-1 text-xs" id="focus-form">
+    <label for="focus" class="text-slate-400">+ panel</label>
+    <select name="focus" id="focus" onchange="this.form.submit()" class="bg-slate-800 border border-slate-700 rounded px-2 py-1 text-slate-200">
+      <option value="" {% if not focus %}selected{% endif %}>— none —</option>
+      {% for s in others %}<option value="{{ s }}" {% if focus == s %}selected{% endif %}>{{ s }}</option>{% endfor %}
+      <option value="all" {% if focus == 'ALL' %}selected{% endif %}>all {{ others | length }} others (slower)</option>
+    </select>
+    <noscript><button class="border border-slate-700 rounded px-2 py-1 text-slate-300">show</button></noscript>
+  </form>
 </div>
-<div class="text-[10px] text-slate-600">structural-panel-v1: entry = structural edge ∓ pipZone · SL 1.5 ATR + 0.05 · TP1 half range (0.10 ATR pull-in) · TP2 opposite edge · lots est = balance × {{ panels[0].risk_pct if panels else 1.0 }}% / |entry − SL| ($1 per point per lot, as Pine) · stop triggers = edges ± pipZone with the validated 1.5 / 1.0 / 1.8 ATR ladder. Refreshes every minute. No automatic order.</div>
+<div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3 mb-4">
+  {% for p in panels %}<div id="panel-{{ p.symbol }}">{% include "dash/_structural_panel.html" %}</div>{% endfor %}
+</div>
+<div class="text-[10px] text-slate-600">structural-panel-v1: entry = structural edge ∓ pipZone · SL 1.5 ATR + 0.05 · TP1 half range (0.10 ATR pull-in) · TP2 opposite edge · lots est = balance × {{ panels[0].risk_pct if panels else 1.0 }}% / |entry − SL| ($1 per point per lot, as Pine) · stop triggers = edges ± pipZone with the validated 1.5 / 1.0 / 1.8 ATR ladder. Refreshes every minute. No automatic order.
+{% if timing %}<br>built in {{ timing.total }} s · board (all {{ live._snapshots | length }} assets) {{ timing.board }} s · {{ panels | length }} panels {{ timing.panels }} s — a slow number here is a fact to report, not a guess.{% endif %}</div>
 {% endblock %}

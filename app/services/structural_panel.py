@@ -54,6 +54,10 @@ PIP_ZONE_DEFAULT = 0.15
 CONTRACT_VALUE_PER_POINT = {"GOLD": 100.0, "SILVER": 5000.0}
 LANE_KEY = "scalp"                                # 15m · 12-bar window · fastest decay
 PANEL_RISK_PCT = 1.0                              # Pine "Risk Per Trade (%)" default; a setting, disclosed
+# v5.97 — the panels the trade page always renders (explicit user decision,
+# 2026-09-23: "gold, silver and usa100 keep how was"); every other tracked
+# asset renders on request (?focus=SYM) so a slow asset cannot time the page out.
+PANEL_CORE = ["GOLD", "SILVER", "US100"]
 
 
 def _gate_word(side: str, structure: str | None, bias: str | None, news: str | None, fresh: bool,

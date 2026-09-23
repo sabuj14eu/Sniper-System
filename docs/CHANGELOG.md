@@ -1,3 +1,36 @@
+## 5.97 — the trade page renders three panels always, the rest on request
+
+Shyam, 2026-09-23: "/live loading long time … maybe gold, silver and
+usa100 keep how was and rest 6 you maybe setup combo box because
+sometime time out page." Explicit user decision, done as asked:
+
+- `PANEL_CORE = GOLD, SILVER, US100` render on every load. A select box
+  adds ONE more asset (`?focus=US30`) or all of them (`?focus=all`,
+  labelled slower). The minute refresh keeps the choice in the URL.
+- The board above the panels (⚡ LIVE OPPORTUNITIES) still reads EVERY
+  tracked asset — the count never shrinks because a panel is hidden.
+- The page prints its own build time in the footer: total, the board
+  stage across all assets, the panel stage with the panel count — and
+  logs the same line (`live page: board … panels …`). The platform
+  session cannot time the box from here; a slow number on the screen is
+  a fact to report, not a guess. Ask for that line before assuming which
+  stage is slow.
+- The evidence read (`market_behaviour.evidence`) pulled up to 4,000
+  JSON-bearing observations per asset per render, for a number that
+  changes only when the collector evaluates a row. It is now cached on
+  the newest evaluated observation id — one indexed max(id) query
+  decides, exact, never a TTL. A row added or removed re-reads.
+- GOLD/SILVER combined context was computed twice per load (scalp watch
+  and page); the page reuses the scalp watch's read from the same build.
+
+Also from the same message, the pipeline sketch (LIVE MARKET → SAFETY
+GATES → MT5 STATE → STRUCTURE → HORIZON DISTANCE → BROKER ADJUSTMENT →
+NEWS → QUALITY GATES → PENDING PLAN → FILLED/CANCELLED/EXPIRED) is audited
+stage by stage in OPEN_ITEMS: every stage exists except the two that need
+XTB as a witness (bid/ask/spread; fill/cancel of the orders Shyam places),
+and NEWS keeps UNKNOWN beside LOW/NORMAL/HIGH by the Freshness Law.
+No schema change.
+
 ## 5.96 — a stale exposure record is not a position
 
 Shyam's full /live paste: EURUSD, USDJPY and ETH read POSITION OPEN from

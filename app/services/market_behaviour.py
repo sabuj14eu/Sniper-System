@@ -93,6 +93,7 @@ ENTRY_MODEL = {
 MODEL_ROW = {BREAKOUT: "STOP", MOMENTUM: "STOP", COMPRESSION: "STOP", TRENDING: "LIMIT", RANGE: "LIMIT",
              SWEEP: "LIMIT", REVERSAL: "LIMIT"}
 _CACHE: dict = {}
+_EV_CACHE: dict = {}     # v5.97 — evidence per (symbol, engine, state, newest evaluated id)
 
 
 def _body(b) -> float:
@@ -364,14 +365,25 @@ def evidence(db: Session, symbol: str, state: str, engine: str | None = None, li
     the Evidence Law: INSUFFICIENT n<20 · DEVELOPING 20–99 · JUDGEABLE
     ≥100. Never VALIDATED from the paper lane alone — that word needs a
     second population (v7 fills) to agree."""
+    from sqlalchemy import func
+
     from app.models.trading import LaneObservation
 
-    q = (db.query(LaneObservation).filter(LaneObservation.symbol == symbol,
-                                          LaneObservation.decision != "WAIT",
-                                          LaneObservation.evaluated_at.isnot(None))
-         .order_by(LaneObservation.id.desc()).limit(limit))
+    # v5.97 — the population is re-read only when it has GROWN: one indexed
+    # max(id) query decides, never a clock. Before this, every /live render
+    # pulled up to `limit` JSON rows per asset per minute for a number that
+    # changes only when the collector evaluates an observation.
+    base = db.query(LaneObservation).filter(LaneObservation.symbol == symbol,
+                                            LaneObservation.decision != "WAIT",
+                                            LaneObservation.evaluated_at.isnot(None))
     if engine:
-        q = q.filter(LaneObservation.engine == engine)
+        base = base.filter(LaneObservation.engine == engine)
+    newest = base.with_entities(func.max(LaneObservation.id)).scalar()
+    key = (symbol, engine, state, limit, newest)
+    hit = _EV_CACHE.get(key)
+    if hit is not None:
+        return hit
+    q = base.order_by(LaneObservation.id.desc()).limit(limit)
     rows = [r for r in q.all() if ((r.context or {}).get("behaviour") == state)]
     rs = [r.outcome_r for r in rows if r.outcome_r is not None]
     n = len(rows)
@@ -390,7 +402,7 @@ def evidence(db: Session, symbol: str, state: str, engine: str | None = None, li
 
     # v5.89 — the cut Shyam's complaint needs: do moves AGAINST the council bias pay in this behaviour?
     by_alignment = {k: _cell([r for r in rows if _align(r) == k]) for k in ("WITH-BIAS", "AGAINST-BIAS", "UNKNOWN")}
-    return {"symbol": symbol, "behaviour": state, "engine": engine or "all lanes", "n": n,
+    out = {"symbol": symbol, "behaviour": state, "engine": engine or "all lanes", "n": n,
             "scored": len(rs), "expectancy": round(sum(rs) / len(rs), 3) if rs else None,
             "status": status, "by_alignment": by_alignment,
             "note": (f"n={n} — insufficient (Evidence Law: n<20 is luck)" if status == "INSUFFICIENT" else
@@ -398,3 +410,7 @@ def evidence(db: Session, symbol: str, state: str, engine: str | None = None, li
                      f"n={n} — enough to judge; VALIDATED only when v7's own fills agree"),
             "tagged_since": "v5.88 — the collector tags every observation with the behaviour at decision time; "
                             "earlier rows carry no tag and are not guessed"}
+    _EV_CACHE[key] = out
+    if len(_EV_CACHE) > 128:
+        _EV_CACHE.pop(next(iter(_EV_CACHE)))
+    return out

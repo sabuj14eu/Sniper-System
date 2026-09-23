@@ -1,3 +1,42 @@
+## BRAIN BIAS SILENT 2 DAYS ON EVERY RADAR ROW (bot side, seen 2026-09-23)
+
+The Market Radar paste read `bias STALE · bias age 2d` for all ten rows at
+once (SILVER, US100, EURUSD, USDJPY, BTC, ETH, XRP, NVDA, GOLD, US30)
+while candles stayed LIVE. One symbol silent is the council's choice; all
+ten silent at the same age is the pusher stopped — the same box whose
+V18-AI heartbeat is seven days old (entry below). Platform consequence:
+every bias gate on /live reads "no valid bias" and the panels' side
+verdicts lean on structure alone, which is the honest fallback, not a
+fault. Falsifier: any radar row with bias age under 24 h.
+
+## XTB IS NOT A WITNESS YET (Shyam's pipeline sketch, 2026-09-23)
+
+Shyam's sketch: LIVE MARKET → SAFETY GATES (MT5 state: FRESH NONE →
+continue · FRESH POSITION/PENDING → CONFLICT_BLOCKED · STALE/UNKNOWN →
+BLOCK/VERIFY) → STRUCTURAL ANALYSIS → HORIZON DISTANCE (scalp ≤1.2 ATR,
+intraday ≤3 ATR, session, swing separate) → BROKER ADJUSTMENT (bid/ask/
+spread) → NEWS CONTEXT → QUALITY GATES → PENDING PLAN (ACTIVE/EXPIRED →
+FILLED/CANCELLED/EXPIRED). Audit against what is built:
+- BUILT: the snapshot (price/ATR/structure, MT5 exposure, calendar +
+  headlines, existing plan), the MT5 gate exactly as sketched (v5.86 +
+  v5.96, UNKNOWN blocks), structure, the desk horizons (scalp/intraday/
+  session/swing are separate engines, never pooled), the news words with
+  UNKNOWN kept beside LOW/NORMAL/HIGH (Freshness Law: missing news is
+  not low risk), the gate word, the live-opp lifecycle (LiveOppState:
+  alive/invalidated/expired with every transition journaled).
+- NOT BUILT, AND CANNOT BE FROM THIS SIDE: BROKER ADJUSTMENT and
+  FILLED/CANCELLED. Both need XTB to report — the real account is not an
+  MT5 account the reporter sees, so the platform has no bid/ask/spread
+  and never learns whether a placed order filled. The platform will not
+  guess either (a spread assumed is a spread wrong). Needs: an XTB
+  reporter (xAPI, read-only) pushing quotes + order events on the same
+  heartbeat contract as the MT5 reporter. Bot-side/agent work; Shyam's
+  call whether to build it. Falsifier: an XTB heartbeat row with a
+  spread on /live.
+- A THRESHOLD IS NEVER MOVED AS A SIDE EFFECT: the sketch's 1.2 ATR
+  scalp distance differs from the desk's current proximity words; if
+  Shyam wants 1.2 it is a stated decision with its own entry here.
+
 ## V18-AI ACCOUNT HEARTBEAT DEAD 7 DAYS (bot side, seen 2026-09-23)
 
 The V18-AI MT5 account's last heartbeat is 10,165 min old; its recorded
