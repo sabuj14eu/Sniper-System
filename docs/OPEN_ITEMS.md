@@ -9,33 +9,37 @@ every bias gate on /live reads "no valid bias" and the panels' side
 verdicts lean on structure alone, which is the honest fallback, not a
 fault. Falsifier: any radar row with bias age under 24 h.
 
-## XTB IS NOT A WITNESS YET (Shyam's pipeline sketch, 2026-09-23)
+## THE REAL ACCOUNT IS NOT A WITNESS YET — IC MARKETS EU, MT5 (2026-09-23)
 
-Shyam's sketch: LIVE MARKET → SAFETY GATES (MT5 state: FRESH NONE →
-continue · FRESH POSITION/PENDING → CONFLICT_BLOCKED · STALE/UNKNOWN →
-BLOCK/VERIFY) → STRUCTURAL ANALYSIS → HORIZON DISTANCE (scalp ≤1.2 ATR,
-intraday ≤3 ATR, session, swing separate) → BROKER ADJUSTMENT (bid/ask/
-spread) → NEWS CONTEXT → QUALITY GATES → PENDING PLAN (ACTIVE/EXPIRED →
-FILLED/CANCELLED/EXPIRED). Audit against what is built:
-- BUILT: the snapshot (price/ATR/structure, MT5 exposure, calendar +
-  headlines, existing plan), the MT5 gate exactly as sketched (v5.86 +
-  v5.96, UNKNOWN blocks), structure, the desk horizons (scalp/intraday/
-  session/swing are separate engines, never pooled), the news words with
-  UNKNOWN kept beside LOW/NORMAL/HIGH (Freshness Law: missing news is
-  not low risk), the gate word, the live-opp lifecycle (LiveOppState:
-  alive/invalidated/expired with every transition journaled).
-- NOT BUILT, AND CANNOT BE FROM THIS SIDE: BROKER ADJUSTMENT and
-  FILLED/CANCELLED. Both need XTB to report — the real account is not an
-  MT5 account the reporter sees, so the platform has no bid/ask/spread
-  and never learns whether a placed order filled. The platform will not
-  guess either (a spread assumed is a spread wrong). Needs: an XTB
-  reporter (xAPI, read-only) pushing quotes + order events on the same
-  heartbeat contract as the MT5 reporter. Bot-side/agent work; Shyam's
-  call whether to build it. Falsifier: an XTB heartbeat row with a
-  spread on /live.
-- A THRESHOLD IS NEVER MOVED AS A SIDE EFFECT: the sketch's 1.2 ATR
-  scalp distance differs from the desk's current proximity words; if
-  Shyam wants 1.2 it is a stated decision with its own entry here.
+Corrected by Shyam the same day: real money goes through **MT5 at IC
+Markets EU**, not XTB. That is better news than the first draft of this
+entry: the MT5 reporter (`agents/mt5_reporter`, read-only, investor
+login, never sends orders) already pushes open positions, pending
+orders, closed trades and spread on the platform's heartbeat contract.
+So Shyam's pipeline sketch (LIVE MARKET → SAFETY GATES → MT5 STATE →
+STRUCTURE → HORIZON DISTANCE → BROKER ADJUSTMENT → NEWS → QUALITY GATES →
+PENDING PLAN → FILLED/CANCELLED/EXPIRED) needs NO new platform stage:
+- BUILT: the snapshot, the MT5 gate exactly as sketched (FRESH NONE →
+  continue · FRESH POSITION/PENDING → blocked · STALE/UNKNOWN → verify,
+  v5.86 + v5.96), structure, the four separate horizons, news with
+  UNKNOWN kept beside LOW/NORMAL/HIGH (Freshness Law), the gate word,
+  the live-opp lifecycle with every transition journaled.
+- MISSING ONLY THE WITNESS: the IC Markets EU terminal is not running the
+  reporter, so the platform sees none of its exposure, spread or fills,
+  and every side verdict on /live describes the DEMO accounts only.
+  Steps (bot side / Shyam's Windows box): register the account in the
+  dashboard and issue its own API key; run the reporter against that
+  terminal with the investor (read-only) password; confirm a heartbeat
+  under 10 min on /accounts and a spread on the account's candles.
+  Falsifier: an IC Markets EU heartbeat row on /live with a spread.
+- **Lots (real) for index CFDs** stays blank until the contract sizes are
+  on record. The reporter can read `trade_contract_size` from the
+  terminal's symbol spec; it does not push it today. Until it does, or
+  Shyam states IC Markets EU's US100/US30 contract sizes as a decision,
+  the row refuses to guess.
+- A THRESHOLD IS NEVER MOVED AS A SIDE EFFECT: the sketch's 1.2 ATR scalp
+  distance differs from the desk's current proximity words; if Shyam
+  wants 1.2 it is a stated decision with its own entry here.
 
 ## V18-AI ACCOUNT HEARTBEAT DEAD 7 DAYS (bot side, seen 2026-09-23)
 
