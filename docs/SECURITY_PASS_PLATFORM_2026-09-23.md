@@ -108,6 +108,15 @@ G-6 backups — correct output: a dump younger than 24 h:
 cd /srv/brotherbot && ls -lt backups/ | head -3
 ```
 
+## Cross-side facts from the bot's paste (2026-09-23 21:51 UTC, judged in the bot's pass)
+
+Recorded here so the joint sign-off sees both halves on one page: v7 →
+bridge scheme **http**; brain → executor scheme **http**;
+`BRAIN_REQUIRE_SECRET` **empty**; nginx geo/allow lines 1; nginx
+`X-Webhook-Secret` lines **0**. These are the bot side's B-class
+findings; the platform's ingest is unaffected by them but the evidence
+tables it fills are only as trustworthy as the brain's own gate.
+
 ## Sign-off
 
 Not signed. Signature line for Shyam, to be completed only after B7 is

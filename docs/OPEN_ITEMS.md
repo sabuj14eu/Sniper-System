@@ -25,11 +25,15 @@ money ends the deferral.
 NOT SIGNED. One code finding fixed in v5.98 (Secure cookie). Six
 UNKNOWNs, each with its paste (§G). Sign-off covers both passes.
 
-**Brain bias silent / V18 heartbeat (bot side, cause found):** `push_bias.py`
-was in the crontab wiped by INC-0014; it is the V18 heartbeat too.
-Restored as a systemd timer tonight. Falsifier: bias age under 40 min on
-every radar row by the morning of 2026-09-24. The platform's V18-AI
-UNKNOWN reading (v5.96) stands until then.
+**Brain bias silent / V18 heartbeat (bot side) — timers restored 2026-09-23 21:51 UTC.**
+`push_bias.py` was in the crontab wiped by INC-0014. Four systemd timers
+now replace the crontab (bb-push-bias, bb-mirror-outcomes, bb-push-news,
+bb-weekly-outlook); first runs: bias pushed 13 symbols, platform
+`updated: 13`; outcomes posted 5, stored 5; news 80 events, stored 3.
+Falsifier still to read: bias age under 40 min on every radar row on the
+morning of 2026-09-24. Recorded by the bot's push: US10Y has no bridge
+alias and is left honestly stale — the DXY/US10Y line on the combined
+card reads UNKNOWN for US10Y by design, not by fault.
 
 **INC-0014 actor — platform session's answer:** this window did not paste
 a crontab. The transcript holds `crontab` only in the INC-0014 diagnosis
@@ -38,19 +42,25 @@ one `crontab -e` in this repo is DEPLOYMENT.md §7 (the platform box's
 own root backup job, vmi3221804, not shyam's account on the bot box).
 The 22 Sep 00:03 and 05:38 local replacements were not this side.
 
-**15m feed stop (item 5) — decides sender vs receiver:** the reporter log
-shows no 15m error since the 17th and its success lines carry no
-timeframe. Platform side reads its ingest per timeframe for 52834417 —
-paste in the 2026-09-23 reply (counts and newest bar per tf since 09-23
-00:00 UTC, plus every source seen). If 15m rows stop while 1m continues
-from the same source, the stop is at the sender; if the reporter's
-counts say sent and the platform's say not stored, the receiver.
+**15m feed stop (item 5) — RESOLVED as transient, 2026-09-23.** The
+platform's per-timeframe count for `mt5:52834417` since 00:00 UTC read
+15m flowing: 1,616 rows, newest bar 21:15Z (bot session, developer
+8769cfb). The afternoon's 86-minute 15m gap has no named cause; the
+`⚠ FEED FAULT` line on the panel stays as the watch and the FEED FAULT
+entry below keeps its falsifier.
 
 **Item 6 — accounts, precisely:** the platform never read 52834417 as
 dead; it heartbeats. The 7-day-old heartbeat was the OTHER account
 (V18-AI) and the "not reporting" line was the REAL IC Markets EU login,
 which has no account row yet. When that login exists: register it on
 `/accounts`, its own key, the 1.9.0 reporter with the investor password.
+
+**Reporter 1.9.0 ceremony (bot side, WINDOWS PASTE 3):** waits for the
+platform's confirmation that `/srv/brotherbot` runs v5.98 or later; the
+paste copies the file from the platform's live checkout and pins its
+hash at ee2b82002732 with the sidecar. Then two steps on Windows and
+both reporters restart. Falsifier: `file_sha256` on the VPS heartbeat
+equals the repo file's sha256 and `/accounts` shows `reporter-1.9.0`.
 
 **Item 7 — contract sizes: DECIDED, reporter field with a recorded fallback.**
 Table `instrument_specs` (v5.98). The 1.9.0 reporter pushes the
