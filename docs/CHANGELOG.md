@@ -1,3 +1,45 @@
+## 5.98 — a contract size is witnessed, never remembered; the platform security pass
+
+From the bot session's relay (brother-developer 7ffaa7f, 2026-09-23):
+the broker's own symbol specification, read from an ICMarketsEU-Demo
+terminal, says XAGUSD contract size **1000**. The platform's Lots (real)
+row carried SILVER **5000** from a constant in code — a five-times lot
+error waiting for the first real order. The rule that follows, enforced:
+
+- **Table `instrument_specs`** (`services/instrument_specs.py`, rule
+  `instrument-spec-v1`): one row per (canonical symbol, MT5 server) —
+  contract size, lot floor and step, digits, profit currency, and WHO
+  witnessed it WHEN. Two writers, both named in `source`: the MT5
+  reporter (1.9.0) pushes `symbol_info` for every candle symbol on the
+  account heartbeat (append-only optional key `specs` + `server`; an
+  older reporter sends neither and changes nothing); a human-relayed
+  probe is recorded by `python -m scripts.instrument_specs record` with
+  its source spelled out.
+- **Lots (real)** is sized from the row: risk ÷ (stop points × contract
+  size × USD per profit-currency unit), rounded DOWN to the broker's lot
+  step, refused below the minimum lot ("0.5 lot would risk 60.00" — the
+  minimum would risk MORE than the setting; refuse more, never less).
+  USDJPY converts at its own price and says so; any other non-USD profit
+  currency is refused, not guessed. A symbol with no row is NOT SIZED.
+  The note beside the row names the contract, the server, the witness
+  date and source, the lot floor/step and the risk budget.
+- The hard-coded contract map is gone; the panel takes `spec=`.
+- **Session cookie is `Secure`** by default (`BB_COOKIE_SECURE`, tests
+  set it false for http://testserver) — the platform security pass's
+  one code finding, fixed in the same commit.
+- **docs/SECURITY_PASS_PLATFORM_2026-09-23.md** — the platform-side
+  equivalent of the bot's pass, NOT SIGNED: verdicts PASS / FAIL /
+  UNKNOWN / NOT TESTED per item, with the box pastes that turn each
+  UNKNOWN into a verdict.
+- Reporter 1.9.0: `instrument_specs()` + `server` on the account
+  heartbeat; identity test pins the version.
+
+**Schema (migration note)**: new table `instrument_specs` — created by
+`create_all` at restart; the schema guard names it if missing. No
+column changes. Reporter upgrade on the Windows boxes is the bot side's
+ceremony (backup → replace file → restart → `file_sha256` on the VPS
+heartbeat matches the repo).
+
 ## 5.97 — the trade page renders three panels always, the rest on request
 
 Shyam, 2026-09-23: "/live loading long time … maybe gold, silver and

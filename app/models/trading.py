@@ -1623,3 +1623,30 @@ class GeoEvent(Base):
         Integer, nullable=True, default=None, index=True)
     updated_at: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True), nullable=True, default=None)
+
+
+class InstrumentSpec(Base):
+    """v5.98 — A CONTRACT SIZE IS WITNESSED, NEVER REMEMBERED. One row per
+    (canonical symbol, broker server): contract size, lot floor and step,
+    digits, profit currency — with WHO said so and WHEN. The MT5 reporter
+    pushes them from `symbol_info` on the account heartbeat (append-only
+    optional key); a human-relayed probe is recorded by
+    `scripts/instrument_specs.py` with its source spelled out. The trade
+    page's Lots (real) reads this table and refuses to size a symbol with
+    no row — a lot size from memory is the SILVER 5000-vs-1000 mistake."""
+
+    __tablename__ = "instrument_specs"
+    __table_args__ = (UniqueConstraint("symbol", "server", name="uq_instrument_spec"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    symbol: Mapped[str] = mapped_column(String(32), index=True)          # canonical (GOLD, US100 …)
+    broker_symbol: Mapped[str] = mapped_column(String(32), default="")   # as the terminal names it (XAUUSD, USTEC …)
+    server: Mapped[str] = mapped_column(String(120), default="")         # MT5 server, e.g. ICMarketsEU-Demo
+    contract_size: Mapped[float] = mapped_column(Float)
+    volume_min: Mapped[float | None] = mapped_column(Float, nullable=True)
+    volume_step: Mapped[float | None] = mapped_column(Float, nullable=True)
+    digits: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    quote_ccy: Mapped[str] = mapped_column(String(8), default="")        # profit currency, e.g. USD / JPY
+    source: Mapped[str] = mapped_column(String(160), default="")         # who witnessed it
+    witnessed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    recorded_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)

@@ -166,6 +166,17 @@ def signals(limit: int = 50, db: Session = Depends(get_db), user: User = Depends
 # --- executor/VPS agent write-backs (own data only) ------------------------
 
 
+class SpecItem(BaseModel):
+    """v5.98 — one `symbol_info` read from the terminal, as the broker names it."""
+
+    symbol: str
+    contract_size: float
+    volume_min: float | None = None
+    volume_step: float | None = None
+    digits: int | None = None
+    quote_ccy: str = ""
+
+
 class AccountHeartbeat(BaseModel):
     account_login: str
     balance: float = 0.0
@@ -173,6 +184,11 @@ class AccountHeartbeat(BaseModel):
     free_margin: float = 0.0
     floating_pnl: float = 0.0
     status: str = Field("active", pattern="^(active|inactive|error)$")
+    # v5.98 — append-only, optional: the terminal's server name and its
+    # instrument specifications. An older reporter sends neither and
+    # changes nothing.
+    server: str = ""
+    specs: list[SpecItem] | None = None
 
 
 @router.post("/heartbeat/account")
@@ -184,8 +200,22 @@ def account_heartbeat(hb: AccountHeartbeat, db: Session = Depends(get_db), user:
     acc.free_margin, acc.floating_pnl = hb.free_margin, hb.floating_pnl
     acc.status = hb.status
     acc.last_heartbeat_at = utcnow()
+    stored = 0
+    if hb.specs:
+        from app.routers.webhooks import canonical_symbol
+        from app.services.instrument_specs import upsert as spec_upsert
+
+        server = (hb.server or acc.server or "").strip()
+        for it in hb.specs[:64]:
+            if not it.contract_size or it.contract_size <= 0:
+                continue
+            spec_upsert(db, canonical_symbol(it.symbol), it.contract_size, server=server,
+                        broker_symbol=it.symbol, volume_min=it.volume_min, volume_step=it.volume_step,
+                        digits=it.digits, quote_ccy=it.quote_ccy,
+                        source=f"mt5:{hb.account_login} heartbeat ({server or 'server unnamed'})")
+            stored += 1
     db.commit()
-    return {"ok": True}
+    return {"ok": True, "specs_stored": stored}
 
 
 class VPSHeartbeat(BaseModel):

@@ -12,6 +12,7 @@ from fastapi.responses import RedirectResponse
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from app.config import get_settings
 from app.database import get_db
 from app.deps import SESSION_COOKIE, optional_user
 from app.models.platform import NotificationPrefs, TelegramSettings
@@ -93,6 +94,7 @@ def _start_session(db: Session, request: Request, user: User) -> RedirectRespons
         create_session_token(user.id, user.role, sid),
         httponly=True,
         samesite="lax",
+        secure=get_settings().cookie_secure,
         max_age=60 * 60 * 24 * 14,
     )
     return resp

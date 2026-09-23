@@ -38,6 +38,7 @@ from datetime import datetime
 from sqlalchemy.orm import Session
 
 from app.models.user import utcnow
+from app.services.instrument_specs import size_lots, specs_for
 from app.services.precision import px, px_round
 
 RULE = "structural-panel-v1"
@@ -51,13 +52,36 @@ PIP_ZONE = {"GOLD": 1.0, "SILVER": 0.10, "EURUSD": 0.0010, "USDJPY": 0.10, "DXY"
 PIP_ZONE_DEFAULT = 0.15
 # v5.93 — value of a 1.00 price move per 1.0 lot, standard metal CFD contract sizes
 # (GOLD 100 oz, SILVER 5000 oz). Disclosed on the row; VERIFY in MT5's symbol specification.
-CONTRACT_VALUE_PER_POINT = {"GOLD": 100.0, "SILVER": 5000.0}
+# v5.98 — CONTRACT SIZES ARE WITNESSED, NEVER REMEMBERED. The constant that
+# stood here (GOLD 100, SILVER 5000) was wrong for SILVER on the broker's
+# own specification (XAGUSD 1000 on ICMarketsEU-Demo, read by the bot
+# session 2026-09-23): a five-times lot error. Lots (real) now reads
+# `instrument_specs` (services/instrument_specs.py) and refuses a symbol
+# with no row.
 LANE_KEY = "scalp"                                # 15m · 12-bar window · fastest decay
 PANEL_RISK_PCT = 1.0                              # Pine "Risk Per Trade (%)" default; a setting, disclosed
 # v5.97 — the panels the trade page always renders (explicit user decision,
 # 2026-09-23: "gold, silver and usa100 keep how was"); every other tracked
 # asset renders on request (?focus=SYM) so a slow asset cannot time the page out.
 PANEL_CORE = ["GOLD", "SILVER", "US100"]
+
+
+def _lots_real_note(symbol: str, spec: dict | None, risk_usd: float | None, risk_pct: float, sized: dict) -> str:
+    """The Lots (real) provenance line: contract size, WHO witnessed it and
+    WHEN, the lot floor/step, the risk budget, and the refusal when the
+    budget cannot buy the minimum lot."""
+    if not risk_usd:
+        return "UNKNOWN — no account balance on record"
+    if not spec:
+        return "no contract size on record for this symbol — use the est row with care"
+    w = spec.get("witnessed_at")
+    wtxt = w.strftime("%Y-%m-%d") if hasattr(w, "strftime") else str(w or "?")
+    head = (f"real · contract {spec['contract_size']:g} {spec.get('quote_ccy') or ''} per lot on {spec.get('server') or 'server ?'} "
+            f"(witnessed {wtxt}, {spec.get('source') or 'source ?'}) · min {spec.get('volume_min') or '?'} step {spec.get('volume_step') or '?'} "
+            f"· risk {risk_usd:.2f} = {risk_pct:g}% of balance")
+    if sized.get("lots") is None:
+        return head + f" · NOT SIZED: {sized.get('why')}"
+    return head + f" · {sized.get('why')} · VERIFY in MT5 symbol specification before the first real order"
 
 
 def _gate_word(side: str, structure: str | None, bias: str | None, news: str | None, fresh: bool,
@@ -78,7 +102,8 @@ def _gate_word(side: str, structure: str | None, bias: str | None, news: str | N
 
 def compute(symbol: str, hi: float, lo: float, atr: float, close: float, *, structure: str | None,
             bias: str | None, news: str | None, fresh: bool, balance: float | None,
-            risk_pct: float = PANEL_RISK_PCT, bias_age_h: float | None = None) -> dict:
+            risk_pct: float = PANEL_RISK_PCT, bias_age_h: float | None = None,
+            spec: dict | None = None) -> dict:
     """Pure. Every number from the five inputs and the disclosed constants."""
     from app.services.desk import distance_note
 
@@ -109,8 +134,7 @@ def compute(symbol: str, hi: float, lo: float, atr: float, close: float, *, stru
             ot = "BUY LIMIT"
         risk = abs(entry - sl)
         lots = round(risk_usd / risk, 2) if (risk_usd and risk > 0.001) else None
-        cv = CONTRACT_VALUE_PER_POINT.get(symbol)
-        lots_real = (max(0.01, int(risk_usd / (risk * cv) * 100) / 100) if (risk_usd and cv and risk > 0.001) else None)
+        lots_real = size_lots(symbol, risk_usd, risk, spec, price=entry)["lots"]
         rr = round(abs(tp2 - entry) / risk, 1) if risk > 0.001 else None
         r_tp1 = round(abs(tp1 - entry) / risk, 2) if risk > 0.001 else None
         r_tp2 = round(abs(tp2 - entry) / risk, 2) if risk > 0.001 else None
@@ -140,8 +164,7 @@ def compute(symbol: str, hi: float, lo: float, atr: float, close: float, *, stru
         tp2 = trig + sign * STOP_TP2_ATR * atr
         risk = abs(trig - sl)
         lots = round(risk_usd / risk, 2) if (risk_usd and risk > 0.001) else None
-        cv = CONTRACT_VALUE_PER_POINT.get(symbol)
-        lots_real = (max(0.01, int(risk_usd / (risk * cv) * 100) / 100) if (risk_usd and cv and risk > 0.001) else None)
+        lots_real = size_lots(symbol, risk_usd, risk, spec, price=trig)["lots"]
         ot = f"{name} STOP"
         beyond = close > trig if name == "BUY" else close < trig
         warn = "PRICE BEYOND TRIGGER" if beyond else ""
@@ -170,11 +193,9 @@ def compute(symbol: str, hi: float, lo: float, atr: float, close: float, *, stru
             "risk_usd": round(risk_usd, 2) if risk_usd else None, "risk_pct": risk_pct, "balance": balance,
             "lots_note": ("est · (balance × risk%) / |entry − SL| · Pine's $1-per-point-per-lot assumption — not a sizing instruction"
                           if risk_usd else "UNKNOWN — no account balance on record"),
-            "contract_value": CONTRACT_VALUE_PER_POINT.get(symbol),
-            "lots_real_note": (f"real · {symbol} {CONTRACT_VALUE_PER_POINT[symbol]:.0f} per 1.00 move per lot assumed "
-                               f"(standard CFD contract) — VERIFY in MT5 symbol specification; risk {risk_usd:.2f} = "
-                               f"{risk_pct:g}% of balance" if (risk_usd and symbol in CONTRACT_VALUE_PER_POINT)
-                               else "no contract size on record for this symbol — use the est row with care"),
+            "contract_value": (spec or {}).get("contract_size"), "spec": spec,
+            "lots_real_note": _lots_real_note(symbol, spec, risk_usd, risk_pct,
+                                              size_lots(symbol, risk_usd, sell["risk"], spec, price=sell["entry"])),
             "structure": structure, "bias": bias, "news": news, "fresh": fresh}
 
 
@@ -262,7 +283,7 @@ def htf_levels(db: Session, symbol: str, close: float, atr15: float | None) -> d
             "note": "references from stored closed bars — not entries; the LIMIT rows above use the 12-bar window only"}
 
 
-def _balance(db: Session, user_id: int | None) -> float | None:
+def _master(db: Session, user_id: int | None):
     from app.models.trading import MT5Account
 
     q = db.query(MT5Account)
@@ -271,8 +292,12 @@ def _balance(db: Session, user_id: int | None) -> float | None:
     accs = q.all()
     if not accs:
         return None
-    master = next((a for a in accs if a.is_master), None) or accs[0]
-    return float(master.balance or master.equity or 0) or None
+    return next((a for a in accs if a.is_master), None) or accs[0]
+
+
+def _balance(db: Session, user_id: int | None) -> float | None:
+    m = _master(db, user_id)
+    return (float(m.balance or m.equity or 0) or None) if m is not None else None
 
 
 def panels(db: Session, snapshots: dict, now: datetime | None = None, user_id: int | None = None,
@@ -283,7 +308,13 @@ def panels(db: Session, snapshots: dict, now: datetime | None = None, user_id: i
 
     now = now or utcnow()
     h = next(x for x in HORIZONS if x["key"] == LANE_KEY)
-    balance = _balance(db, user_id)
+    master = _master(db, user_id)
+    balance = (float(master.balance or master.equity or 0) or None) if master is not None else None
+    # v5.98 — the witnessed contract sizes, the master account's server first
+    try:
+        specs = specs_for(db, list(symbols or snapshots), server=(master.server if master is not None else None))
+    except Exception:  # noqa: BLE001 — no spec is "not sized", never a blank page
+        specs = {}
     out = []
     for sym in (symbols or list(snapshots)):
         ds = snapshots.get(sym)
@@ -304,7 +335,8 @@ def panels(db: Session, snapshots: dict, now: datetime | None = None, user_id: i
             p = compute(sym, hi, lo, atr, close, structure=c.get("structure"),
                         bias=(ds["market"].get("validated_bias") if ds else None),
                         news=(ds["news"].get("risk") if ds else None), fresh=fresh, balance=balance,
-                        bias_age_h=(round(bias_age_min / 60, 1) if bias_age_min is not None else None))
+                        bias_age_h=(round(bias_age_min / 60, 1) if bias_age_min is not None else None),
+                        spec=specs.get(sym))
             base.update(p, ok=True, bars=c.get("bars"), lane_age_min=c.get("age_min"))
             exp = exposure or {}
             annotate_exposure(base, exp.get(sym) or [], exp.get("_heartbeat_min"))

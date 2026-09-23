@@ -74,7 +74,7 @@ POST_RETRIES = int(os.environ.get("BB_POST_RETRIES", "3"))
 # Backoff 2s/4s/8s spans a container restart.
 RETRY_STATUSES = (429, 500, 502, 503, 504)
 CANDLE_SYMBOLS = [s.strip() for s in os.environ.get("BB_CANDLE_SYMBOLS", "").split(",") if s.strip()]
-REPORTER_VERSION = "1.8.0"
+REPORTER_VERSION = "1.9.0"
 SCRIPT_PATH = os.path.abspath(__file__)
 # ---------------------------------------------------------------------------
 
@@ -384,6 +384,25 @@ def direction_of(order_type: int) -> str:
     return "BUY" if order_type % 2 == 0 else "SELL"
 
 
+def instrument_specs() -> list[dict]:
+    """v1.9.0 — the broker's OWN symbol specification for every candle
+    symbol: contract size, lot floor/step, digits, profit currency. Read
+    from the terminal, never typed. The platform sizes Lots (real) from
+    these and refuses to size a symbol it has not been told about."""
+    out = []
+    for sym in CANDLE_SYMBOLS:
+        try:
+            si = mt5.symbol_info(sym)
+            if si is None or not getattr(si, "trade_contract_size", 0):
+                continue
+            out.append({"symbol": sym, "contract_size": float(si.trade_contract_size),
+                        "volume_min": float(si.volume_min), "volume_step": float(si.volume_step),
+                        "digits": int(si.digits), "quote_ccy": str(getattr(si, "currency_profit", "") or "")})
+        except Exception as exc:  # noqa: BLE001 — a spec read never stops the heartbeat
+            log.warning("spec %s: %s", sym, exc)
+    return out
+
+
 def report_account(login: str) -> bool:
     info = mt5.account_info()
     if info is None:
@@ -395,6 +414,9 @@ def report_account(login: str) -> bool:
         "free_margin": info.margin_free,
         "floating_pnl": info.profit,
         "status": "active",
+        # v1.9.0 — append-only: the server name and the instrument specs
+        "server": str(getattr(info, "server", "") or ""),
+        "specs": instrument_specs(),
     })
     return ok
 

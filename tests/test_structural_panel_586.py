@@ -172,11 +172,14 @@ def test_two_witnesses_name_a_stopped_15m_series(client):
 
 def test_real_lots_use_the_contract_size_and_side_verdicts_say_which_side():
     """v5.93 — 5.01 Pine-est lots on GOLD would risk ~$5,780; the real row says 0.05."""
+    gold = {"contract_size": 100.0, "volume_min": 0.01, "volume_step": 0.01, "quote_ccy": "USD",
+            "server": "ICMarketsEU-Demo", "source": "test", "witnessed_at": None}
     p = sp.compute("GOLD", hi=4371.20, lo=4348.83, atr=6.80, close=4364.39, structure="HH/HL",
-                   bias="bearish", news="LOW", fresh=True, balance=5773.0, bias_age_h=18.8)
+                   bias="bearish", news="LOW", fresh=True, balance=5773.0, bias_age_h=18.8, spec=gold)
     assert p["sell"]["lots"] == 5.0 and p["sell"]["lots_real"] == 0.05 and p["buy"]["lots_real"] == 0.05
     assert p["stops"]["BUY STOP"]["lots_real"] == 0.05
-    assert "100 per 1.00 move per lot" in p["lots_real_note"] and "VERIFY in MT5" in p["lots_real_note"]
+    assert "contract 100" in p["lots_real_note"] and "VERIFY in MT5" in p["lots_real_note"]
+    # v5.98 — no witnessed spec → not sized, never a number from memory
     q = sp.compute("US30", hi=45000.0, lo=44800.0, atr=80.0, close=44900.0, structure="MIXED",
                    bias=None, news="LOW", fresh=True, balance=5773.0)
     assert q["sell"]["lots_real"] is None and q["lots_real_note"].startswith("no contract size")

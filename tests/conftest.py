@@ -7,6 +7,7 @@ os.environ["BB_DATABASE_URL"] = "sqlite:///./test_brotherbot.db"
 os.environ["BB_SECRET_KEY"] = "test-secret-key-for-pytest-only-0123456789"
 os.environ["BB_BRAIN_WEBHOOK_SECRET"] = "test-brain-secret"
 os.environ["BB_SWEEPER_ENABLED"] = "false"
+os.environ["BB_COOKIE_SECURE"] = "false"      # TestClient speaks http://testserver
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 

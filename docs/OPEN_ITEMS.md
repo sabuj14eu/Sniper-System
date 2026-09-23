@@ -1,62 +1,76 @@
-## BRAIN BIAS SILENT 2 DAYS ON EVERY RADAR ROW (bot side, seen 2026-09-23)
+## REAL-MONEY LEDGER — both sides, after the bot session's relay (2026-09-23)
 
-The Market Radar paste read `bias STALE · bias age 2d` for all ten rows at
-once (SILVER, US100, EURUSD, USDJPY, BTC, ETH, XRP, NVDA, GOLD, US30)
-while candles stayed LIVE. One symbol silent is the council's choice; all
-ten silent at the same age is the pusher stopped — the same box whose
-V18-AI heartbeat is seven days old (entry below). Platform consequence:
-every bias gate on /live reads "no valid bias" and the panels' side
-verdicts lean on structure alone, which is the honest fallback, not a
-fault. Falsifier: any radar row with bias age under 24 h.
+The bot side (brother-developer bc87aa5 / 7ffaa7f) answered the platform's
+real-money list item by item; the bot's part is in its repo and deploys
+tonight (v7 a91a95a, brain a6f351a). What remains, by owner:
 
-## THE REAL ACCOUNT IS NOT A WITNESS YET — IC MARKETS EU, MT5 (2026-09-23)
+**PLAT-SEC-1 — platform part (Shyam, on the dashboard; nothing typed in chat):**
+1. Two new WRITE reporter keys, one per reporter user: log in as each
+   reporter user → `/api-access` → new key, permissions *write*, label
+   the box it is for. The key is shown ONCE on that page; put it in the
+   Windows service env with the existing pastes (`nssm edit`), restart,
+   confirm a heartbeat under 10 min on `/accounts`, THEN revoke the old
+   key on the same page. Falsifier: `/accounts` shows a heartbeat after
+   the old key is revoked.
+2. Bridge key: the bot side re-posts `/webhooks/brain/bridge-config`
+   with the new value (v4.23); platform verifies `/live-bridge` reads
+   LIVE, not UNAUTHORIZED. Nothing to type on this side.
+3. v7 webhook secret: bot's runbook `docs/SECRETS_ROTATION_RUNBOOK_2026-09-23.md`;
+   platform side sets `BB_BRAIN_WEBHOOK_SECRET` in `.env`, restarts,
+   verifies one candle POST returns 200. Same minute, both boxes.
+Status: not started; deferred by explicit decision while DEMO. Real
+money ends the deferral.
 
-Corrected by Shyam the same day: real money goes through **MT5 at IC
-Markets EU**, not XTB. That is better news than the first draft of this
-entry: the MT5 reporter (`agents/mt5_reporter`, read-only, investor
-login, never sends orders) already pushes open positions, pending
-orders, closed trades and spread on the platform's heartbeat contract.
-So Shyam's pipeline sketch (LIVE MARKET → SAFETY GATES → MT5 STATE →
-STRUCTURE → HORIZON DISTANCE → BROKER ADJUSTMENT → NEWS → QUALITY GATES →
-PENDING PLAN → FILLED/CANCELLED/EXPIRED) needs NO new platform stage:
-- BUILT: the snapshot, the MT5 gate exactly as sketched (FRESH NONE →
-  continue · FRESH POSITION/PENDING → blocked · STALE/UNKNOWN → verify,
-  v5.86 + v5.96), structure, the four separate horizons, news with
-  UNKNOWN kept beside LOW/NORMAL/HIGH (Freshness Law), the gate word,
-  the live-opp lifecycle with every transition journaled.
-- MISSING ONLY THE WITNESS: the IC Markets EU terminal is not running the
-  reporter, so the platform sees none of its exposure, spread or fills,
-  and every side verdict on /live describes the DEMO accounts only.
-  Steps (bot side / Shyam's Windows box): register the account in the
-  dashboard and issue its own API key; run the reporter against that
-  terminal with the investor (read-only) password; confirm a heartbeat
-  under 10 min on /accounts and a spread on the account's candles.
-  Falsifier: an IC Markets EU heartbeat row on /live with a spread.
-- **Lots (real) for index CFDs** stays blank until the contract sizes are
-  on record. The reporter can read `trade_contract_size` from the
-  terminal's symbol spec; it does not push it today. Until it does, or
-  Shyam states IC Markets EU's US100/US30 contract sizes as a decision,
-  the row refuses to guess.
-- A THRESHOLD IS NEVER MOVED AS A SIDE EFFECT: the sketch's 1.2 ATR scalp
-  distance differs from the desk's current proximity words; if Shyam
-  wants 1.2 it is a stated decision with its own entry here.
+**Security pass — platform side:** `docs/SECURITY_PASS_PLATFORM_2026-09-23.md`,
+NOT SIGNED. One code finding fixed in v5.98 (Secure cookie). Six
+UNKNOWNs, each with its paste (§G). Sign-off covers both passes.
 
-## V18-AI ACCOUNT HEARTBEAT DEAD 7 DAYS (bot side, seen 2026-09-23)
+**Brain bias silent / V18 heartbeat (bot side, cause found):** `push_bias.py`
+was in the crontab wiped by INC-0014; it is the V18 heartbeat too.
+Restored as a systemd timer tonight. Falsifier: bias age under 40 min on
+every radar row by the morning of 2026-09-24. The platform's V18-AI
+UNKNOWN reading (v5.96) stands until then.
 
-The V18-AI MT5 account's last heartbeat is 10,165 min old; its recorded
-exposures (EURUSD SELL 0.25 @ 1.15428, USDJPY BUY 0.22 @ 155.122, ETH
-BUY pending 2.11 lots @ 1918.76) are stale records the platform now reads
-as UNKNOWN (v5.96). Bot side: is that account closed, or is its reporter
-down? Falsifier: a heartbeat under 10 min from that account.
+**INC-0014 actor — platform session's answer:** this window did not paste
+a crontab. The transcript holds `crontab` only in the INC-0014 diagnosis
+(2026-09-22 13:41 UTC) and in today's search for that very question; the
+one `crontab -e` in this repo is DEPLOYMENT.md §7 (the platform box's
+own root backup job, vmi3221804, not shyam's account on the bot box).
+The 22 Sep 00:03 and 05:38 local replacements were not this side.
+
+**15m feed stop (item 5) — decides sender vs receiver:** the reporter log
+shows no 15m error since the 17th and its success lines carry no
+timeframe. Platform side reads its ingest per timeframe for 52834417 —
+paste in the 2026-09-23 reply (counts and newest bar per tf since 09-23
+00:00 UTC, plus every source seen). If 15m rows stop while 1m continues
+from the same source, the stop is at the sender; if the reporter's
+counts say sent and the platform's say not stored, the receiver.
+
+**Item 6 — accounts, precisely:** the platform never read 52834417 as
+dead; it heartbeats. The 7-day-old heartbeat was the OTHER account
+(V18-AI) and the "not reporting" line was the REAL IC Markets EU login,
+which has no account row yet. When that login exists: register it on
+`/accounts`, its own key, the 1.9.0 reporter with the investor password.
+
+**Item 7 — contract sizes: DECIDED, reporter field with a recorded fallback.**
+Table `instrument_specs` (v5.98). The 1.9.0 reporter pushes the
+terminal's own `symbol_info` on every account heartbeat and overwrites
+the relayed rows with the terminal's reading. Until the reporter is
+upgraded, the relayed probe is recorded by the §G-5 paste with its
+source. Falsifier: `/live` Lots (real) on US30 reads a number with
+"witnessed" in its note.
+
+**Historical macro actuals:** not recoverable from the one-week calendar
+source (bot side confirmed). A history source is Shyam's decision; until
+then the macro page's scorecard starts on the day the timers came back.
 
 ## FEED FAULT SEEN 2026-09-23 (bot side): GOLD/SILVER 15m stopped while 1m flowed
 
 The panel read 15m STALE 86 min and 1m QUIET 2 min old for both metals at
-once. The 15m push (or its ingest) stopped ~70 min before the paste while
-1m kept arriving. Bot side: check the reporter's 15m loop and the
-platform's candle report for that window. Platform: `⚠ FEED FAULT` now
-names it on the panel (v5.92). Falsifier: 15m age > 30 min while 1m age
-≤ 5 min on any tracked asset, outside a broker break.
+once. See "15m feed stop (item 5)" above for the paste that decides which
+end stopped. Platform: `⚠ FEED FAULT` names it on the panel (v5.92).
+Falsifier: 15m age > 30 min while 1m age ≤ 5 min on any tracked asset,
+outside a broker break.
 
 ## MARKET BEHAVIOUR LAYER (v5.88–5.89) — what is still open
 
@@ -94,8 +108,10 @@ names it on the panel (v5.92). Falsifier: 15m age > 30 min while 1m age
   decides whether to add a session-range source. Falsifier: a panel whose
   SELL/BUY arithmetic differs from Pine's for the SAME hi/lo/ATR.
 - **Lots (est)** uses Pine's $1-per-point-per-lot assumption and the
-  master MT5 account balance with a 1 % setting; a contract-size table
-  would make it a real estimate. Until then the row says EST.
+  master MT5 account balance with a 1 % setting. **Lots (real) — DONE
+  v5.98**: sized from the witnessed `instrument_specs` table (reporter
+  1.9.0 or the recorded probe), rounded down to the lot step, refused
+  below the minimum lot or with no row.
 - **Combined context**: OIL reads UNKNOWN (not tracked); every event effect
   reads UNKNOWN because `VALIDATED_DIRECTIONS` is empty by design — the
   first validated (event class, asset) pair is bot-side evidence work.

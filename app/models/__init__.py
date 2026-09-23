@@ -14,6 +14,7 @@ from app.models.trading import (  # noqa: F401
     CopierLink,
     DecisionEvent,
     EconomicEvent,
+    InstrumentSpec,
     MarketBias,
     MT5Account,
     RiskLimits,

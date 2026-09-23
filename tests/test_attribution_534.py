@@ -154,7 +154,7 @@ def test_the_reporter_sends_the_position_comment(reporter, monkeypatch):
     monkeypatch.setattr(reporter, "server_epoch_to_utc", lambda t: t)
     reporter.report_open_positions("52834417")
     assert sent and sent[0][1]["comment"] == "BS_12345678"
-    assert reporter.REPORTER_VERSION == "1.8.0"
+    assert reporter.REPORTER_VERSION == "1.9.0"          # v5.98: specs ride on the account heartbeat
 
 
 def test_the_soak_measures_agreement_once_rows_are_attributed(client, user_client):
