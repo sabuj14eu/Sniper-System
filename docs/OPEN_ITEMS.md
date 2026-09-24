@@ -15,15 +15,36 @@ tonight (v7 a91a95a, brain a6f351a). What remains, by owner:
 2. Bridge key: the bot side re-posts `/webhooks/brain/bridge-config`
    with the new value (v4.23); platform verifies `/live-bridge` reads
    LIVE, not UNAUTHORIZED. Nothing to type on this side.
-3. ~~v7 webhook secret~~ **CLOSED 2026-09-24** — rotated by the bot's
-   runbook and witnessed end to end (brother-developer 0dcac87): the
-   bridge answered "position 1 not found" to a request carrying the value
-   from v7's env, so both boxes hold the new value and the old is dead on
-   both; no order touched. Platform witness: outlook posts accepted at
-   10:47 UTC the same day.
-Status: 1 of 3 secrets rotated. Bridge key and the two reporter keys
-remain (steps 1–2 above); the security pass's B7 stays FAIL until all
-three. Deferred by explicit decision while DEMO; real money ends it.
+3. v7 webhook secret — **REOPENED the same day, one word carried two
+   facts.** The bot side's witness ("the bridge answered *position 1 not
+   found* to a request carrying the value from v7's env, both boxes hold
+   the new value") describes the **v7 → Windows bridge key**. The value
+   THIS entry names is the one the bot box's posters send as
+   `X-Brain-Secret` and the platform reads as `BB_BRAIN_WEBHOOK_SECRET`.
+   Shyam did not edit the platform `.env` and ingest kept accepting posts
+   at 10:47 UTC — which is exactly what an UNROTATED shared value looks
+   like. So: UNKNOWN whether the runbook touched it. Two fingerprint
+   pastes settle it without printing a secret (first 12 hex of sha256):
+   - vmi3221804: `cd /srv/brotherbot && docker compose exec app python -c "import hashlib; from app.config import get_settings as g; print('platform brain-secret fp:', hashlib.sha256(g().brain_webhook_secret.encode()).hexdigest()[:12])"`
+   - bot box: the same sha256 over the value its posters send (the bot
+     session names the variable). Equal fingerprints = same value; the
+     bot's runbook log says whether that value is new. If it is the old
+     value: set the new one in `/srv/brotherbot/.env`, `docker compose
+     up -d app` (the app reads it at startup — item 9), set the same on
+     the bot box's posters, then one candle POST must return 200.
+Status: 0 of 3 platform-listed secrets confirmed rotated; the bridge
+key that the bot side DID rotate is the v7↔bridge key, which is the
+bot's own list. The security pass's B7 stays FAIL until all three.
+Deferred by explicit decision while DEMO; real money ends it.
+
+**RELAY (Shyam's items 6–8, 2026-09-24) — bot box only.** The platform
+has no relay: TradingView → brain.signalmesh.dev → nginx mirrors to v7;
+the platform receives read-only mirrors from the brain and nothing from
+TradingView. The A–F evidence (is the relay used, does TradingView still
+reach it, who hits it, restart cause, loopback, unit/boot persistence)
+is a bot-box paste the platform session has not seen and cannot judge;
+retire-or-guard is the bot session's call with Shyam. Recorded here so
+the item is not lost between windows.
 
 **WHO KOG IS — the one UNKNOWN both sides carry (2026-09-24).** No
 repository, document or page says who KOG is or where its views appear,
