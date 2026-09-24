@@ -96,12 +96,47 @@ def pick(panels: list[dict], max_cards: int = MAX_CARDS) -> dict:
                 continue
             entry_txt = row.get("entry_txt") or row.get("trigger_txt")
             cards.append({"rule": RULE, "symbol": sym, "side": side, "order_type": row.get("order_type"),
+                          "chain": chain(p, side, row_kind),
                           "entry": entry_txt, "sl": row.get("sl_txt"), "tp1": row.get("tp1_txt"), "tp2": row.get("tp2_txt"),
                           "lots": row.get("lots_real"), "atr_away": row.get("atr_away"),
                           "model": bhv.get("model"), "behaviour": state,
                           "evidence": f"n={ev.get('n', 0)} {ev.get('status', 'INSUFFICIENT')}"})
     cards.sort(key=lambda c: (c["atr_away"] if c["atr_away"] is not None else 99.0))
     return {"rule": RULE, "cards": cards[:max_cards], "dropped": cards[max_cards:], "refusals": refusals}
+
+
+def chain(p: dict, side: str, row_kind: str) -> dict:
+    """THE DECISION CHAIN, per card, from what actually gated it — and,
+    separately, the context that was READ AND NOT COUNTED. Shyam's
+    question (2026-09-24): "is the card produced after considering news,
+    DXY, yields, OIL, macro — or are they only displayed?" The honest
+    answer is on every card: the gate reads candles, structure, the
+    behaviour model, the council bias with its age, the calendar's news
+    RISK, candle freshness, MT5 exposure and the behaviour's own evidence
+    cell. DXY, US02Y/US10Y, OIL, headline direction and geopolitics are
+    context by the Freshness Law and Evidence Authority: nothing counts
+    until a (relationship, asset) pair is VALIDATED on this platform's own
+    outcomes, and that table is empty. UNKNOWN never flips a verdict."""
+    bhv = p.get("behaviour") or {}
+    ev = bhv.get("evidence") or {}
+    v = (p.get("sides") or {}).get(side) or {}
+    mt5 = ((p.get(side.lower()) or {}).get("mt5") or {}).get("state") or "NONE"
+    bias_age = p.get("bias_age_h")
+    counted = [f"candles {p.get('market_data', '?')} · 15m close {p.get('close_txt', '?')} · ATR {p.get('atr_txt', '?')}",
+               f"structure {p.get('structure') or '?'} (12-bar) → side {side} with structure",
+               f"behaviour {bhv.get('state')} → model {bhv.get('model')} → {row_kind} row",
+               f"council bias {p.get('bias') or 'none'}" + (f" ({bias_age}h old, valid ≤ 24h)" if bias_age is not None else ""),
+               f"calendar news risk {p.get('news') or 'UNKNOWN'} (HIGH blocks; an open event window blocks)",
+               f"MT5 exposure {mt5} (any position, opposite or unknown blocks)",
+               f"verdict {v.get('word')} — {v.get('text')}",
+               f"evidence {bhv.get('state')} cell n={ev.get('n', 0)} {ev.get('status', 'INSUFFICIENT')}" +
+               (f" {ev.get('expectancy')}R" if ev.get("expectancy") is not None else "") + " (n≥20 negative refuses)"]
+    c = p.get("combined") or {}
+    context = [f"DXY {c.get('dxy', 'not read')}", f"US10Y {c.get('us10y', 'not read')} (own 1d yield bars: no rule yet)",
+               f"US02Y not read", f"OIL {c.get('oil', 'not read')}", f"news direction {c.get('news', 'not read')}",
+               f"war/geopolitics {c.get('war', 'not read')}", f"macro event {c.get('macro', 'not read')} (effect {c.get('macro_effect', 'UNKNOWN')})",
+               "validated relationships: NONE on record — every effect UNKNOWN, nothing counted"]
+    return {"counted": counted, "context_not_counted": context}
 
 
 def message(session: str, picked: dict, now: datetime) -> tuple[str, str]:
@@ -116,7 +151,9 @@ def message(session: str, picked: dict, now: datetime) -> tuple[str, str]:
         lots = f"{c['lots']} lots" if c["lots"] is not None else "NOT SIZED — no contract size on record"
         body += ["", f"{i}. {c['symbol']} · {c['order_type']}",
                  f"   Entry {c['entry']} · SL {c['sl']}", f"   TP1 {c['tp1']} · TP2 {c['tp2']}",
-                 f"   {lots} · {c['atr_away']} ATR away · {c['model']} · evidence {c['evidence']}"]
+                 f"   {lots} · {c['atr_away']} ATR away · {c['model']} · evidence {c['evidence']}",
+                 "   chain: " + " → ".join(x.split(" (")[0] for x in c["chain"]["counted"][:7]),
+                 "   context, NOT counted: " + " · ".join(c["chain"]["context_not_counted"][:7])]
     body += ["", "Pending orders only. Cancel at session end or when the gate changes.",
              "NOT AN AUTOMATIC ORDER. Levels are the structural panel's; nothing here is validated edge."]
     return title, "\n".join(body)
@@ -153,9 +190,18 @@ def sweep_cards(db: Session, now: datetime | None = None, builder=None) -> dict:
             from app.services.live_opps import build_board
             from app.services.structural_panel import panels
 
+            from app.services.combined_context import combined_context, compact
+
             b = build_board(db_, now_)
             snaps = b.get("_snapshots") or {}
-            return panels(db_, snaps, now_, symbols=list(snaps), exposure=b.get("_exposure"))
+            pnl = panels(db_, snaps, now_, symbols=list(snaps), exposure=b.get("_exposure"))
+            for p in pnl:                      # the context each card names as NOT counted
+                try:
+                    p["combined"] = compact(combined_context(db_, p["symbol"], now_, ds=snaps.get(p["symbol"]),
+                                                             exposure=b.get("_exposure")))
+                except Exception:  # noqa: BLE001
+                    p["combined"] = None
+            return pnl
     pnl = builder(db, now)
     picked = pick(pnl)
     title, body = message(session, picked, now)

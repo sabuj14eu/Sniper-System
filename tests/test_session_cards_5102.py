@@ -34,7 +34,11 @@ def test_pick_uses_verdict_model_row_gate_and_ranks_nearest_first():
     for word in ("US30 SELL: BLOCKED", "EURUSD: behaviour TRANSITION", "BTC: TRENDING cell n=25 expectancy -0.4R — refused",
                  "ETH SELL SELL LIMIT: gate WATCH", "XRP SELL SELL LIMIT: gate VALID · RANGE BROKEN", "NVDA: no structural read"):
         assert word in joined, word
+    ch = r["cards"][0]["chain"]
+    assert any("structure" in x for x in ch["counted"]) and any("verdict ALLOWED" in x for x in ch["counted"])
+    assert any(x.startswith("DXY") for x in ch["context_not_counted"]) and any("validated relationships: NONE" in x for x in ch["context_not_counted"])
     t, b = sc.message("NEW YORK", r, datetime(2026, 9, 24, 12, 30, tzinfo=timezone.utc))
+    assert "chain: candles" in b and "context, NOT counted: DXY" in b
     assert t == "🎴 SIGNALMESH — NEW YORK CARDS" and "1. SILVER · SELL LIMIT" in b and "Entry 100.00 · SL 101.00" in b
     assert "NOT AN AUTOMATIC ORDER" in b
     t, b = sc.message("ASIA", sc.pick([]), datetime(2026, 9, 24, 0, 30, tzinfo=timezone.utc))

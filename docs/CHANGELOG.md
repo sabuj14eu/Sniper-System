@@ -1,3 +1,18 @@
+## 5.103 — every session card carries its decision chain
+
+Shyam, 2026-09-24: "is the card produced after considering news, DXY,
+yields, OIL, macro — or are they only displayed as context?" The honest
+answer, now printed on every card (Telegram and /live): COUNTED —
+candles and freshness, 12-bar structure, the behaviour state and its
+entry-model row, the council bias with its age, the calendar's news
+RISK and event window, MT5 exposure, the verdict, the behaviour's own
+evidence cell. CONTEXT, NOT COUNTED — DXY, US10Y (the council push; the
+own 1d yield bars have no rule yet), US02Y (not read), OIL, headline
+news direction, war/geopolitics, the macro event and its effect, and
+"validated relationships: NONE on record". Nothing enters the gate
+until a (relationship, asset) pair is validated on this platform's own
+outcomes; UNKNOWN never flips a verdict. No schema change.
+
 ## 5.102 — session cards: one to three pending orders per session, sent once
 
 Shyam, 2026-09-24: "set 2 or 3 cards, best asset, only NY then Asia then
