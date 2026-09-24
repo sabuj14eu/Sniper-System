@@ -15,11 +15,41 @@ tonight (v7 a91a95a, brain a6f351a). What remains, by owner:
 2. Bridge key: the bot side re-posts `/webhooks/brain/bridge-config`
    with the new value (v4.23); platform verifies `/live-bridge` reads
    LIVE, not UNAUTHORIZED. Nothing to type on this side.
-3. v7 webhook secret: bot's runbook `docs/SECRETS_ROTATION_RUNBOOK_2026-09-23.md`;
-   platform side sets `BB_BRAIN_WEBHOOK_SECRET` in `.env`, restarts,
-   verifies one candle POST returns 200. Same minute, both boxes.
-Status: not started; deferred by explicit decision while DEMO. Real
-money ends the deferral.
+3. ~~v7 webhook secret~~ **CLOSED 2026-09-24** — rotated by the bot's
+   runbook and witnessed end to end (brother-developer 0dcac87): the
+   bridge answered "position 1 not found" to a request carrying the value
+   from v7's env, so both boxes hold the new value and the old is dead on
+   both; no order touched. Platform witness: outlook posts accepted at
+   10:47 UTC the same day.
+Status: 1 of 3 secrets rotated. Bridge key and the two reporter keys
+remain (steps 1–2 above); the security pass's B7 stays FAIL until all
+three. Deferred by explicit decision while DEMO; real money ends it.
+
+**WHO KOG IS — the one UNKNOWN both sides carry (2026-09-24).** No
+repository, document or page says who KOG is or where its views appear,
+and the bot side rightly refuses to post an invented view. A web search
+by the platform session (UNCONFIRMED by Shyam) finds "Knights of Gold"
+(KOG): a TradingView top author for XAUUSD publishing a weekly "KOG
+Report" with daily bias and levels, distributed through a Telegram
+channel, X, and tradewithkog.com. If that is the KOG Shyam means:
+- Telegram text posts are a text feed → the bot side builds a reader
+  and a sixth timer; every row keeps the AUTHOR's published time, never
+  the ingest time (architecture review §12).
+- TradingView chart ideas are screenshots + prose → a person types each
+  view into the bot's poster (asset, published time, horizon, stated
+  bias, levels).
+Shyam decides which, and whether this is the right KOG at all.
+Falsifier: the first row on /external whose `source` is KOG and whose
+published_at is the author's own timestamp.
+
+**THE MONTHLY REPORT CARD — nothing to build, a date to wait for.** The
+outlook scorecard (`outlook.scorecard`, outlook-score-v1, v4.53) grades
+every outlook AFTER its valid_until against the stored closed 1d candles
+and shows the grade as chips on /desk. The seven monthly views stored
+2026-09-24 expire 2026-10-24; their grades appear on the morning of
+2026-10-25 and not before — a grade before expiry would be a forecast
+wearing a mark. Falsifier: a graded monthly chip on /desk before
+2026-10-25, or none by 2026-10-27.
 
 **Security pass — platform side:** `docs/SECURITY_PASS_PLATFORM_2026-09-23.md`,
 NOT SIGNED. One code finding fixed in v5.98 (Secure cookie). Six
@@ -1424,8 +1454,8 @@ a named fault state), and a Jinja `[key]` lookup is banned in favour of
 
 
 **PLAT-SEC-1 — rotate the shared secrets that have been through a chat
-window.** THREE now: the **v7 webhook secret** (pasted weeks ago, never
-rotated), the **bridge key** for the live chart feed (issued
+window.** THREE; one closed: the **v7 webhook secret** (pasted weeks ago;
+ROTATED AND WITNESSED 2026-09-24, see the ledger at the top), the **bridge key** for the live chart feed (issued
 2026-08-19, delivered through chat with the last two characters withheld
 and completed by hand on the server), and the **MT5 reporter API key**
 `bb_…` (pasted in full on 2026-08-21 while sharing the reporter's env

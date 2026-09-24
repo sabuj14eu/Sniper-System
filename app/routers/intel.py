@@ -875,12 +875,11 @@ def external_page(request: Request, symbol: str = "",
                   user: User = Depends(current_user)):
     """🧭 External views — KOG and whatever follows it (v5.63).
 
-    PREPARATION ONLY. The data model, the horizon-relative freshness rule
-    and the display exist so tomorrow's architecture review can judge
-    them against real reports rather than a description of them. No
-    ingest path is built: how reports reach the table is part of that
-    review, and a half-built fetcher is the kind of thing that quietly
-    becomes the design.
+    The data model, the horizon-relative freshness rule and the display
+    were built ahead of the source (v5.63); the ingest door followed
+    (v5.76, `POST /webhooks/brain/external`) and the bot box holds a
+    poster for it (2026-09-24). Still open: where the publisher's views
+    are read from. Nothing is posted until a real view is.
 
     Read-only. Nothing on it reaches an executor.
     """

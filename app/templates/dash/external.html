@@ -5,9 +5,9 @@
    Somebody else's published technical opinion, recorded with its date and
    horizon. The page exists so the data model and the freshness rule can be
    reviewed tomorrow against real reports rather than against a description
-   of them. No ingest path is built: how reports reach this table is a
-   decision for that review, and a half-built fetcher is the kind of thing
-   that quietly becomes the design. ══ #}
+   of them. The ingest door is POST /webhooks/brain/external (v5.76) and the
+   bot box holds a poster for it (2026-09-24); WHO KOG is and where its views
+   appear is the open question — nothing is posted until a real view is. ══ #}
 {% set fresh_style = {'FRESH':'text-emerald-300','AGING':'text-sky-300',
                       'STALE_FOR_INTRADAY':'text-amber-400',
                       'STRUCTURAL':'text-indigo-300','EXPIRED':'text-slate-600',
@@ -68,8 +68,10 @@
     A report about one asset is never extrapolated to another.
   </div>
   <div class="text-[11px] text-slate-600 mt-2">
-    No ingest path is built yet — this is data-model and UI preparation, for
-    review alongside News, market data, macro events and the production plan.
+    The ingest door exists (<code>POST /webhooks/brain/external</code>, v5.76) and the bot box holds a
+    poster for it (2026-09-24). Nothing has ever been posted: no invented view will light this card,
+    because every row here is treated as evidence. What is missing is the source itself — where
+    {{ ext.source }}'s views are read from — an open item, Shyam's answer.
   </div>
 </div>
 {% endif %}
