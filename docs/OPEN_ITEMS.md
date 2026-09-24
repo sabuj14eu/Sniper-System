@@ -4,6 +4,35 @@ The bot side (brother-developer bc87aa5 / 7ffaa7f) answered the platform's
 real-money list item by item; the bot's part is in its repo and deploys
 tonight (v7 a91a95a, brain a6f351a). What remains, by owner:
 
+**THE PASTES, 2026-09-24 (v5.99) — one per item, box vmi3221804, in this order.**
+Deploy first (readyz must read 5.99), then:
+```
+cd /srv/brotherbot && docker compose exec app python -m scripts.security_pass status
+```
+correct: every account heartbeat under 10 min; a reporter line reading `reporter-1.9.0`
+(if it still reads 1.8.0, WINDOWS PASTE 3 has not run — that is Shyam's Windows action);
+`default=False` twice.
+```
+cd /srv/brotherbot && docker compose exec app python -m scripts.security_pass g1 --fix
+```
+correct: two lines; any `STILL VALID=True` is rotated on the spot and the new password shown ONCE — store it.
+```
+cd /srv/brotherbot && docker compose exec app python -m scripts.security_pass keys issue
+```
+correct: one NEW WRITE KEY per reporter user, shown once. Put each in that box's reporter
+env (`nssm edit`), restart the reporter, wait for one heartbeat. Then:
+```
+cd /srv/brotherbot && docker compose exec app python -m scripts.security_pass keys revoke-old
+```
+correct: `revoked [...]` for each user; `old keys kept` means that reporter has not yet
+spoken on the new key — rerun after its next heartbeat. Then `status` again: the new key's
+`last used` under 10 min, the old prefix gone.
+```
+cd /srv/brotherbot && docker compose exec app python -m scripts.security_pass fingerprint
+```
+correct: 12 hex characters. The bot side prints the same sha256[:12] over the value its
+posters send; equal = same value, and the bot's runbook log says whether it is new.
+
 **PLAT-SEC-1 — platform part (Shyam, on the dashboard; nothing typed in chat):**
 1. Two new WRITE reporter keys, one per reporter user: log in as each
    reporter user → `/api-access` → new key, permissions *write*, label

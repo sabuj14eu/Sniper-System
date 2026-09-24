@@ -1,3 +1,27 @@
+## 5.99 — the security pass as one script on the box
+
+Shyam, 2026-09-24: finish every remaining item, mark DONE only after a
+real verification, nothing that needs a credential in chat. The platform
+session cannot reach the boxes, so every platform-side item became one
+paste with its verification built in: `scripts/security_pass.py`.
+- `status` — read-only: every MT5 account's heartbeat age, every
+  reporter's `service_version` and file sha (12 hex) and heartbeat age,
+  every active API key with its last use, the brain-secret fingerprint
+  (sha256[:12], never the value), whether the two dev defaults are live,
+  and the cookie flag. This is the line that says "reporter-1.9.0 is
+  running" or does not.
+- `g1` / `g1 --fix` — the seeded default passwords: read, and rotate
+  only those still at the default; the new password is printed once to
+  the operator's terminal and audited as `password_rotated`.
+- `fingerprint` — the platform half of B7's two-box comparison.
+- `keys issue` / `keys revoke-old` — a new WRITE key per user who holds
+  one (printed once), then the old write keys revoked ONLY where the
+  new key has been used in the last 15 minutes: no reporter is ever
+  cut off before it has spoken on its new key.
+Unchanged by explicit instruction: KOG architecture and protections
+(NO COVERAGE stands), monthly outlook grading, strategy, planner /
+council / executor boundaries. No schema change.
+
 ## 5.98 — a contract size is witnessed, never remembered; the platform security pass
 
 From the bot session's relay (brother-developer 7ffaa7f, 2026-09-23):
