@@ -934,6 +934,10 @@ def trade_desk(request: Request, symbol: str = "", brief_error: str = "",
     # v5.25 — 📦 the Market Fact Pack: assembled from the SAME view/mgmt/
     # trend objects this page renders, then checked for contradictions.
     facts = _desk_facts(db, symbol, view, mgmt, trend) if symbol and view else None
+    combined = _desk_combined(db, symbol, facts, view) if symbol else None
+    panel = _desk_panel(db, symbol, view, user.id) if symbol and view else None
+    if view:
+        _attach_lane_chains(db, symbol, view, combined, panel)
 
     return templates.TemplateResponse(request, "dash/desk.html", {
         "user": user, "active": "desk", "symbols": symbols,
@@ -998,9 +1002,9 @@ def trade_desk(request: Request, symbol: str = "", brief_error: str = "",
         # pack this render already built, so two cards cannot disagree.
         "alignment": (_desk_alignment(db, symbol, facts) if symbol else None),
         # v5.86 — the combined market context, composed from the same rows
-        "combined": (_desk_combined(db, symbol, facts, view) if symbol else None),
+        "combined": combined,
         # v5.89 — the SAME structural panel component as /live, so the two pages show one set of numbers
-        "panel": (_desk_panel(db, symbol, view, user.id) if symbol and view else None),
+        "panel": panel,
         "news_now": (_desk_news_now(db, symbol) if symbol else None),
         "market_state": (_desk_market_state(db, symbol) if symbol else None),
         # v5.63 — an EXTERNAL author's view, displayed as a quotation and
@@ -1659,6 +1663,35 @@ def hits_page(request: Request, days: int = 14, db: Session = Depends(get_db),
     return templates.TemplateResponse(request, "dash/hits.html", {
         "user": user, "active": "hits", "now": utcnow(),
         "rep": run(db, days=days, include_all=True)})
+
+
+def _attach_lane_chains(db, symbol, view, combined, panel) -> None:
+    """v5.104 — every desk lane carries its decision chain (decision-chain-v1):
+    what counted, quoted from the lane's own gates; what was read and not
+    counted, from the combined context. Never raises: a chain that cannot
+    be built is a FAULT line, not a blank."""
+    from app.services.combined_context import compact
+    from app.services.decision_chain import lane_chain
+    from app.services.market_behaviour import behaviour, evidence
+
+    try:
+        bhv = behaviour(db, symbol, utcnow())
+    except Exception as exc:  # noqa: BLE001
+        bhv = {"state": "UNKNOWN", "model": f"fault: {type(exc).__name__}"}
+    try:
+        cc = compact(combined) if combined and "inputs" in combined else (combined or None)
+    except Exception:  # noqa: BLE001
+        cc = None
+    mt5 = ((panel or {}).get("mt5") or {}).get("state") if isinstance(panel, dict) else None
+    for lane in view.get("lanes") or []:
+        try:
+            ev = evidence(db, symbol, bhv.get("state", "UNKNOWN"), engine=(lane.get("c") or {}).get("engine"))
+        except Exception:  # noqa: BLE001
+            ev = {}
+        try:
+            lane["chain"] = lane_chain(lane, view, bhv, ev, mt5, cc)
+        except Exception as exc:  # noqa: BLE001
+            lane["chain"] = {"rule": "decision-chain-v1", "counted": [f"FAULT: {type(exc).__name__}"], "not_counted": []}
 
 
 def _desk_combined(db, symbol, facts, view=None):

@@ -799,6 +799,17 @@
   <div class="text-[11px] text-rose-400/80 mt-2">💀 Invalidation: {{ lane.invalidation.note }}</div>
   {% endif %}
   {{ why_block(lane.validity) }}
+  {# v5.104 — DECISION CHAIN: what counted toward this lane's verdict, and what was only context #}
+  {% if lane.get('chain') %}
+  <details class="text-[10px] mt-2 border-t border-slate-800 pt-1">
+    <summary class="cursor-pointer text-slate-400 font-semibold">🔗 DECISION CHAIN — {{ lane.label }}</summary>
+    <div class="mt-1 text-emerald-300/80 font-semibold">COUNTED</div>
+    {% for x in lane.chain.counted %}<div class="text-slate-400">→ {{ x }}</div>{% endfor %}
+    <div class="mt-1 text-amber-300/80 font-semibold">NOT COUNTED — context only</div>
+    {% for x in lane.chain.not_counted %}<div class="text-slate-500">· {{ x }}</div>{% endfor %}
+    <div class="text-slate-600 mt-1">decision-chain-v1 · no voting between sources · an unvalidated input never creates, confirms or modifies a level or a verdict</div>
+  </details>
+  {% endif %}
 </div>
 {% endfor %}
 </div>

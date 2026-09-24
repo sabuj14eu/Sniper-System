@@ -1,3 +1,28 @@
+## 5.104 — every Trade Desk lane carries its DECISION CHAIN
+
+Shyam, 2026-09-24: "every desk lane must show exactly what counted toward
+its verdict and what was only context." `services/decision_chain.py`
+(rule `decision-chain-v1`) reads what each lane already computed and
+names it; the router attaches it to the four lanes (⚡ Scalp 15m,
+🟩 Intraday auto, 🕐 Session 1h, 🟪 Swing 4h); the desk renders it under
+each lane as a fold-out.
+- COUNTED, eight lines in gate order: candles/close/ATR with the feed
+  state · structure and the lane's decision · behaviour + entry model
+  (the 15m read shared by the asset, and whether its row is this lane's
+  pullback row — frozen engines, no change) · council bias + age ·
+  calendar news risk · MT5 exposure, stated honestly as NOT a gate in
+  the lanes (the structural panel's side verdicts carry it) · the
+  lane's verdict and gate with its own reasons and check count · the
+  lane ENGINE's own evidence cell for the current behaviour.
+- NOT COUNTED, seven lines: DXY · US10Y (council push) and US02Y (not
+  read) · OIL · headline direction · war/geopolitics · macro event and
+  effect · "validated relationships: NONE — UNKNOWN never flips a
+  verdict".
+- Nothing else changed: no gate added, no threshold moved, no engine, no
+  executor path, no new source. Test: the same lane with opposite
+  context yields identical structure and verdict lines, and the lane
+  dict is untouched. No schema change.
+
 ## 5.103 — every session card carries its decision chain
 
 Shyam, 2026-09-24: "is the card produced after considering news, DXY,
