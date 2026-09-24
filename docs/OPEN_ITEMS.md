@@ -55,10 +55,26 @@ dead; it heartbeats. The 7-day-old heartbeat was the OTHER account
 which has no account row yet. When that login exists: register it on
 `/accounts`, its own key, the 1.9.0 reporter with the investor password.
 
-**Reporter 1.9.0 ceremony (bot side, WINDOWS PASTE 3):** waits for the
-platform's confirmation that `/srv/brotherbot` runs v5.98 or later; the
-paste copies the file from the platform's live checkout and pins its
-hash at ee2b82002732 with the sidecar. Then two steps on Windows and
+**v5.98 DEPLOYED on vmi3221804, 2026-09-24 (witness, not a word):**
+`scripts/instrument_specs.py` and its table exist only from v5.98, and
+the record paste ran inside the container and stored nine rows on
+ICMarketsEU-Demo (GOLD 100, SILVER 1000, US30 1, US100 1, BTC 1, ETH 1,
+EURUSD 100000, USDJPY 100000 JPY, OIL 100 min 0.5). Item 7's fallback is
+in place; the 1.9.0 reporter overwrites it with the terminal's reading.
+
+**Monthly outlooks LIVE through the outlook door (bot side, 2026-09-24
+10:47 UTC):** seven rows stored (ids 17–23: GOLD, SILVER, BTC, ETH,
+USDJPY, US30, US100; EURUSD/XRP/NVDA not in the poster's set), valid
+until 2026-10-24, source `bot box auto-monthly-v1`; a fifth timer
+`bb-monthly-outlook` fires 2026-10-01 21:30 CEST. These posts are also
+the platform's witness that the brain→platform secret works on both
+sides after the bot's rotation (0 unauthorized lines in bot.log, last
+alert 2026-09-24 11:00:24).
+
+**Reporter 1.9.0 ceremony (bot side, WINDOWS PASTE 3):** the gate is
+open (v5.98 deployed, above); the paste copies the file from the
+platform's live checkout and pins its hash at ee2b82002732 with the
+sidecar. Then two steps on Windows and
 both reporters restart. Falsifier: `file_sha256` on the VPS heartbeat
 equals the repo file's sha256 and `/accounts` shows `reporter-1.9.0`.
 
