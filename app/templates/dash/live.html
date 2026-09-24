@@ -13,6 +13,28 @@
   {% else %}<span class="text-xs text-slate-500 ml-2">nothing within 3 ATR{% if live.stale %} · STALE: {{ live.stale | map(attribute='symbol') | join(', ') }}{% endif %}</span>{% endfor %}
   {% if brain and brain.state != 'RUNNING' %}<span class="text-[10px] text-amber-300 ml-2">🧠 council status {{ brain.state }}{% if brain.age_min is not none %} {{ brain.age_min }}m{% endif %} — a feed, not a gate</span>{% endif %}
 </div>
+{# v5.102 — SESSION CARDS: the session's 1–3 pending orders, entry/SL/TP1/TP2/asset only; read from the store, never computed here #}
+{% if cards %}
+<div class="rounded-xl border border-amber-500/40 bg-slate-900 px-3 py-2 mb-3">
+  {% for rec in cards %}
+  <div class="text-sm font-bold text-white">🎴 {{ rec.session }} CARDS <span class="text-[10px] font-normal text-slate-500">· {{ rec.at[11:16] }} UTC · pending orders only · cancel at session end</span></div>
+  {% if rec.cards %}
+  <div class="grid grid-cols-1 md:grid-cols-3 gap-2 mt-1 mb-2">
+    {% for c in rec.cards %}
+    <div class="rounded-lg border border-slate-700 bg-slate-950 p-2 text-sm">
+      <div class="font-bold {{ 'text-emerald-300' if c.side == 'BUY' else 'text-rose-300' }}">{{ c.symbol }} · {{ c.order_type }}</div>
+      <div class="font-mono text-white">Entry {{ c.entry }}</div>
+      <div class="font-mono text-slate-300">SL {{ c.sl }}</div>
+      <div class="font-mono text-slate-300">TP1 {{ c.tp1 }} · TP2 {{ c.tp2 }}</div>
+      <div class="text-[10px] text-slate-500">{{ c.lots if c.lots is not none else 'NOT SIZED' }} lots · {{ c.atr_away }} ATR · {{ c.model }} · {{ c.evidence }}</div>
+    </div>
+    {% endfor %}
+  </div>
+  {% else %}<div class="text-xs text-amber-300 mb-2">NO CARD — {{ rec.refusals[:3] | join(' · ') }}</div>{% endif %}
+  {% endfor %}
+  <div class="text-[10px] text-slate-600">session-cards-v1 · not an automatic order · the same levels as the panels below</div>
+</div>
+{% endif %}
 {% include "dash/_scalp_watch.html" %}
 <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
   <h3 class="font-semibold text-white text-sm">📐 Structural panels <span class="text-[10px] text-slate-500 font-normal">· Pine's pending box, re-read from the platform's closed 15m bars · both sides shown, gate word says which is valid · you place every order in MT5</span></h3>

@@ -1617,10 +1617,16 @@ def live_page(request: Request, db: Session = Depends(get_db),
     timing = {"board": round(t1 - t0, 2), "panels": round(t2 - t1, 2), "total": round(t2 - t0, 2)}
     log.info("live page: board %.2fs panels %.2fs (%d panels, focus=%s) total %.2fs",
              timing["board"], timing["panels"], len(pnl), focus or "-", timing["total"])
+    from app.services.session_cards import latest as _cards
+
+    try:
+        cards = _cards(db, now)
+    except Exception:  # noqa: BLE001
+        cards = []
     return templates.TemplateResponse(request, "dash/live.html", {
         "user": user, "active": "live", "now": now, "live": board,
         "brain": brain_liveness(db), "panels": pnl, "focus": focus,
-        "others": others, "timing": timing})
+        "others": others, "timing": timing, "cards": cards})
 
 
 @router.get("/live/journal")

@@ -330,4 +330,15 @@ def run_sweep(db: Session) -> dict:
             result["live_opps"] = lr
     except Exception:
         log.exception("live opportunities failed")
+    # v5.102 — the session cards: once per session per day, 30 min after the
+    # open on the exchange clock; the ONLY sender of that message.
+    try:
+        from app.services.session_cards import sweep_cards
+
+        cr = sweep_cards(db)
+        if cr.get("sent") or cr.get("fault"):
+            result["session_cards"] = cr
+    except Exception:
+        db.rollback()
+        log.exception("session cards failed")
     return result

@@ -4,6 +4,28 @@ The bot side (brother-developer bc87aa5 / 7ffaa7f) answered the platform's
 real-money list item by item; the bot's part is in its repo and deploys
 tonight (v7 a91a95a, brain a6f351a). What remains, by owner:
 
+**ROTATION AND YIELDS — DONE 2026-09-24 14:17 UTC (Shyam's paste 15):**
+- **Brain webhook secret ROTATED — B7 1 of 3.** New fingerprint
+  `341d37cc77a6` on the platform, brain and v7 `.env`; both services
+  active, health 200; the temp file shredded; the next bias push
+  answered `updated: 13` and the mirror ran without 401. Remaining for
+  B7: the chart-feed bridge key and the two reporter keys (issued,
+  waiting for the Windows env + `revoke-old`).
+- **Yields LIVE.** brain be5b9c1 fetched the Treasury year feed (183
+  dated rows, newest 2026-09-23), posted US02Y and US10Y: 15 bars each,
+  stored 15 each (two witnesses agree), newest 2026-09-23 = 4.85% /
+  5.11%; timer `bb-push-yields` daily 00:20 UTC. PLATFORM NEXT (Shyam's
+  rule to state): the combined card's US10Y leg still reads the council
+  push (STALE); reading direction from the platform's own 1d yield bars
+  needs a rule — proposed: 10-session change ≥ 5 bp → UP/DOWN, else
+  FLAT, context only. Not built until the threshold is his.
+- **Session cards BUILT v5.102** (Shyam's ask the same hour). The New
+  York STOP WATCH proposal is subsumed: the STOP row is a card whenever
+  the behaviour's model is breakout / momentum / compression.
+- **STILL SHYAM'S: the exposure switch** (per-account "counts for the
+  live exposure gate"). Until decided, a robot's demo order can withhold
+  a card, as it withheld the 4372 sell.
+
 **BOT SESSION'S REPORT, 2026-09-24 afternoon (v7 4743566, brain 9e682b1, developer 037a712) — recorded:**
 - **RELAY — CLOSED, RETIRED 12:02 2026-09-24.** Evidence: its handler
   checked nothing, nothing reached it in 14 days, nginx never logged a

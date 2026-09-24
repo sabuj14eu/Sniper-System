@@ -1,3 +1,31 @@
+## 5.102 — session cards: one to three pending orders per session, sent once
+
+Shyam, 2026-09-24: "set 2 or 3 cards, best asset, only NY then Asia then
+London, so I do not need to read history. I just set the order and work
+in the kebab. Only entry, SL, TP1, TP2 and the asset name."
+- `services/session_cards.py` (rule `session-cards-v1`). WHEN: once per
+  session per day, 30 minutes after the open on the exchange clock (New
+  York 14:30 Warsaw in summer, London 09:30, Asia 02:30) — the first
+  range has formed. WHICH ROW: the behaviour layer's own entry model
+  (`MODEL_ROW`): breakout / momentum / compression → the STOP row,
+  trending / range / sweep / reversal → the LIMIT row, anything else →
+  no card. WHICH SIDE: verdict ALLOWED (v5.93) and the row's gate VALID
+  with no warning. RANK: a behaviour cell at n ≥ 20 with negative
+  expectancy is refused; then nearest entry first; at most three.
+- Telegram "🎴 SIGNALMESH — {SESSION} CARDS": per card the asset, order
+  type, entry, SL, TP1, TP2, Lots (real) or NOT SIZED, distance, model,
+  evidence n. NO CARD is sent with the reasons — a missing card is a
+  reading, never a silence. Event key `session_cards` appended to
+  TELEGRAM_EVENTS and NOTIFICATION_TYPES (toggle on /telegram).
+- The sweeper is the only sender (idempotent on a `system_settings` key
+  per session and day); `/live` renders today's cards from that store
+  at the top of the page and never computes or sends.
+- Nothing is placed; the levels are the structural panel's. The card
+  inherits every panel gate, including the exposure gate — while the
+  robot's demo accounts count for exposure, a card can be withheld by a
+  robot's order (the exposure switch decision, OPEN_ITEMS).
+No schema change.
+
 ## 5.101 — sessions on the exchange clocks (session-clock-v2), the sensor's own clock
 
 Shyam, 2026-09-24 15:26 Warsaw: "NY open 14:00, so this time is not

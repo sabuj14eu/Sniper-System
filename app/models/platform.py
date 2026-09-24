@@ -14,12 +14,13 @@ TELEGRAM_EVENTS = [
     "daily_report", "weekly_report", "monthly_report",
     "news_alert", "system_alert", "subscription_reminder",
     "live_opportunity",   # v5.82 — proximity alerts from the live board (append-only)
+    "session_cards",      # v5.102 — the session's 1–3 pending-order cards (append-only)
 ]
 
 NOTIFICATION_TYPES = [
     "trade_opened", "trade_closed", "sl_hit", "tp_hit", "margin_warning",
     "bot_offline", "server_restart", "subscription_expiry", "security", "system",
-    "live_opportunity",
+    "live_opportunity", "session_cards",
 ]
 
 
