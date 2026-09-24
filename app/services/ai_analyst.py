@@ -477,14 +477,9 @@ MAX_AUTO_SYMBOLS = 3
 
 def _session_start(now) -> "datetime":
     """UTC start of the current session window today (weekend → None)."""
-    from app.services.market_time import SESSIONS
+    from app.services.market_time import session_start
 
-    if now.weekday() >= 5:
-        return None
-    for _name, start, end in SESSIONS:
-        if start <= now.hour < end:
-            return now.replace(hour=start, minute=0, second=0, microsecond=0)
-    return now.replace(hour=0, minute=0, second=0, microsecond=0)
+    return session_start(now)          # v5.101 — exchange clock, never a fixed UTC hour
 
 
 def maybe_auto_rounds(db: Session) -> int:

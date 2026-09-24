@@ -765,7 +765,7 @@ def _ny_next(state: str, hi, lo, direction: int, symbol: str) -> list[dict]:
             {"if": f"a 15m closes below {l}", "then": "BREAKOUT_DEVELOPING down — the ladder restarts, two closes confirm"},
             {"if": "closes stay inside the range", "then": f"BACK_IN_RANGE holds — rotation inside {l}–{h}"}],
         "EXPIRED": [
-            {"if": f"{NY_OPEN_H:02d}:00 UTC arrives tomorrow", "then": "a new pre-NY range is measured; nothing from this session carries over"}],
+            {"if": f"{NY_OPEN_H:02d}:00 New York time arrives tomorrow", "then": "a new pre-NY range is measured; nothing from this session carries over"}],
         "CONTINUATION": [
             {"if": f"closes stay {word} {edge}", "then": "the move keeps its trust"},
             {"if": f"a 15m closes back within 0.5 ATR of {edge}", "then": "RETEST — the retest question reopens"},

@@ -320,7 +320,9 @@ def test_the_ny_column_walks_the_session_deterministically(client):
     now = utcnow().replace(hour=15, minute=5, second=0, microsecond=0)
     while now.weekday() != 1:
         now -= td(days=1)
-    open_dt = now.replace(hour=13, minute=0)
+    from app.services.session_window import ny_window
+
+    open_dt = ny_window(now)["open_ts"]          # v5.101 — the exchange clock, not 13:00
 
     # London morning: flat range 99.9-100.1 (8 bars pre-open).
     _mk_candles(db, "MGNY", open_dt, n=12, first=100.0)
@@ -472,7 +474,10 @@ def test_the_wait_state_carries_a_countdown(client):
         now -= td(days=1)
     _mk_candles(db, "NYWAIT", now, n=20, first=100.0)
     st = ny_state(db, "NYWAIT", now=now)
-    assert st["state"] == "WAIT" and "3h 40m" in st["detail"]
+    from app.services.session_window import ny_window
+
+    left = int((ny_window(now)["open_ts"] - now).total_seconds() // 60)       # 2h 40m in summer, 3h 40m in winter
+    assert st["state"] == "WAIT" and f"{left // 60}h {left % 60:02d}m" in st["detail"]
     _clean(db, "NYWAIT")
     db.close()
 

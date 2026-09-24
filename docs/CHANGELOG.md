@@ -1,3 +1,33 @@
+## 5.101 — sessions on the exchange clocks (session-clock-v2), the sensor's own clock
+
+Shyam, 2026-09-24 15:26 Warsaw: "NY open 14:00, so this time is not
+right." He was right. The platform ran a FIXED UTC session table (New
+York 13:00–21:00) with no daylight saving, while Pine v18.12 — the
+frozen sensor — runs Asia 09:00–18:00 Asia/Tokyo, London 08:00–17:00
+Europe/London, New York 08:00–17:00 America/New_York with DST inside
+the clock. Two clocks disagreeing for half the year, the same bug class
+Pine's v18.5/v18.12 fixes closed. The page called New York "just
+opened" 86 minutes after it had, and every summer TRANSITION, NY state
+machine window and session tag was an hour late.
+- `market_time.SESSION_CLOCKS` mirrors Pine; `session_of` reads the
+  exchange clocks (later-opening session wins an overlap; the post-NY
+  gap keeps the legacy ASIA label; `BB_SESSION_SHIFT_HOURS` still
+  honoured). New `session_bounds(name, day)` and `session_start(now)`.
+- `session_window.ny_window` (rule → `session-window-v2`) derives the
+  window from the clock: 12:00–21:00 UTC in summer, 13:00–22:00 in
+  winter; the pre-NY range moves with it. `mgmt` prints "08:00 New York
+  time". `session_center.session_windows(day)` replaces the fixed tuple
+  for the playbook, session character and transitions; `ai_analyst`
+  session start reads the clock.
+- EVIDENCE DISCONTINUITY, disclosed: lane observations before
+  2026-09-24 carry session tags from the fixed table (summer rows an
+  hour late for New York); rows from now on carry
+  `context.session_rule = session-clock-v2`. Phase-2 cuts by session
+  must split on that key. Nothing historical is rewritten.
+- Tests: the clock in summer and winter at every boundary, the window
+  test rewritten for EDT with a winter case, the NY state-machine tests
+  made relative to the open. No schema change.
+
 ## 5.100 — OIL is tracked from the platform's own 4h bars (explicit decision)
 
 Shyam, 2026-09-24: "OIL tracking: YES. Use the existing 4H HH/HL / LH/LL

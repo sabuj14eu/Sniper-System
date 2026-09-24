@@ -58,6 +58,19 @@ def _tuesday(hour: int, minute: int) -> datetime:
     return now
 
 
+def _ny_open(dt):
+    """v5.101 — the New York open for dt's day from the exchange clock."""
+    from app.services.session_window import ny_window
+
+    return ny_window(dt)["open_ts"]
+
+
+def _ny_close(dt):
+    from app.services.session_window import ny_window
+
+    return ny_window(dt)["close_ts"]
+
+
 def _clean(db, *symbols):
     from app.models.trading import (Candle, DeskMessage, EconomicEvent,
                                     MarketBias, Signal, Trade)
@@ -202,7 +215,7 @@ def test_H_reloading_the_same_snapshot_is_identical(client):
     db = SessionLocal()
     _clean(db, "NY525H")
     now = _tuesday(19, 32)
-    open_dt = now.replace(hour=13, minute=0)
+    open_dt = _ny_open(now)
     inside = (GOLD_HI + GOLD_LO) / 2
     _gold_session(db, "NY525H", [inside] * 22 + [4497.0, 4499.0, 4494.0, GOLD_CLOSE_1915],
                   open_dt=open_dt)
@@ -227,21 +240,22 @@ def test_I_the_1915_closed_bar_changes_the_state(client):
 
     db = SessionLocal()
     _clean(db, "NY525I")
-    open_dt = _tuesday(13, 0)
+    open_dt = _ny_open(_tuesday(13, 0))
     inside = (GOLD_HI + GOLD_LO) / 2
     # 13:00 … 18:15 inside, 18:30 + 18:45 above (confirm), 19:00 retest
     # inside at 0.2 ATR, 19:15 the screen's close
     closes = [inside] * 22 + [4497.0, 4499.0, GOLD_HI - 0.2 * GOLD_ATR, GOLD_CLOSE_1915]
     _gold_session(db, "NY525I", closes, open_dt=open_dt)
 
-    before = ny_state(db, "NY525I", now=open_dt.replace(hour=19, minute=17))
+    # v5.101 — times are RELATIVE to the open (the 23rd bar opens at open+6h): 19:17/19:32 UTC when NY opens 13:00
+    before = ny_state(db, "NY525I", now=open_dt + timedelta(hours=6, minutes=17))
     assert before["state"] == "RETEST" and before["phase"] == "RETEST_UP"
-    assert before["facts"]["bar_open_ts"].strftime("%H:%M") == "19:00"
+    assert before["facts"]["bar_open_ts"] == open_dt + timedelta(hours=6)
     assert before["facts"]["distance_atr"] <= 0.5
 
-    after = ny_state(db, "NY525I", now=open_dt.replace(hour=19, minute=32))
+    after = ny_state(db, "NY525I", now=open_dt + timedelta(hours=6, minutes=32))
     f = after["facts"]
-    assert f["bar_open_ts"].strftime("%H:%M") == "19:15"          # the bar was processed
+    assert f["bar_open_ts"] == open_dt + timedelta(hours=6, minutes=15)          # the bar was processed
     assert f["close"] == GOLD_CLOSE_1915
     assert after["state"] == "BACK_IN_RANGE" and after["phase"] == "BACK_IN_RANGE"
     assert "RETEST" not in after["state"]
@@ -259,7 +273,7 @@ def test_I_the_1915_closed_bar_changes_the_state(client):
     assert [t["phase"] for t in tl[-4:]] == ["BREAKOUT_UP", "BREAKOUT_UP",
                                              "RETEST_UP", "BACK_IN_RANGE"]
     assert len(tl) == len(closes)
-    assert after["rule"] == "ny-v2" and after["session_window"]["rule"] == "session-window-v1"
+    assert after["rule"] == "ny-v2" and after["session_window"]["rule"] == "session-window-v2"
     _clean(db, "NY525I")
     db.close()
 
@@ -283,10 +297,10 @@ def test_expired_session_never_reports_as_today_active_state(client):
 
     db = SessionLocal()
     _clean(db, "NY525X")
-    open_dt = _tuesday(13, 0)
+    open_dt = _ny_open(_tuesday(13, 0))
     inside = (GOLD_HI + GOLD_LO) / 2
     _gold_session(db, "NY525X", [inside] * 30 + [4497.0, 4499.0], open_dt=open_dt)
-    st = ny_state(db, "NY525X", now=open_dt.replace(hour=21, minute=5))
+    st = ny_state(db, "NY525X", now=_ny_close(open_dt) + timedelta(minutes=5))
     assert st["state"] == "EXPIRED" and st["phase"] == "EXPIRED"
     assert st["final_phase"] == "BREAKOUT_UP" and "NY closed at 21:00 UTC" in st["detail"]
     assert st["side"] is None            # history carries no live side
@@ -306,31 +320,36 @@ def test_the_window_is_defined_once_and_the_boundary_bars_land_where_published()
                                              pre_range, pre_range_bars,
                                              session_bars)
 
+    # v5.101 — the window follows the New York clock: 3 Sep is EDT, so
+    # 08:00–17:00 New York is 12:00–21:00 UTC and the pre-range is 10:00–11:45
     now = datetime(2026, 9, 3, 15, 0, tzinfo=timezone.utc)
     win = ny_window(now)
-    assert win["open_ts"].strftime("%H:%M") == "13:00"
+    assert win["open_ts"].strftime("%H:%M") == "12:00"
     assert win["close_ts"].strftime("%H:%M") == "21:00"
-    assert win["pre_start_ts"].strftime("%H:%M") == "11:00"
-    assert win["tz"] == "UTC" and win["phase"] == "IN"
+    assert win["pre_start_ts"].strftime("%H:%M") == "10:00"
+    assert win["clock_rule"] == "session-clock-v2" and win["phase"] == "IN"
     d = now.replace(hour=0, minute=0)
-    b1245 = _B(d + timedelta(hours=12, minutes=45))
-    b1300 = _B(d + timedelta(hours=13))
-    b1315 = _B(d + timedelta(hours=13, minutes=15))
-    b1045 = _B(d + timedelta(hours=10, minutes=45))
-    bars = [b1045, b1245, b1300, b1315]
-    assert pre_range_bars(bars, win) == [b1245]           # 12:45 is pre-NY
-    assert session_bars(bars, win) == [b1300, b1315]      # 13:00 is NY's first bar
-    # eight slots exactly: 11:00 … 12:45
-    slots = [_B(d + timedelta(hours=11) + timedelta(minutes=15 * i)) for i in range(8)]
-    pr = pre_range(slots + [b1300, b1045], win)
+    b1145 = _B(d + timedelta(hours=11, minutes=45))
+    b1200 = _B(d + timedelta(hours=12))
+    b1215 = _B(d + timedelta(hours=12, minutes=15))
+    b0945 = _B(d + timedelta(hours=9, minutes=45))
+    bars = [b0945, b1145, b1200, b1215]
+    assert pre_range_bars(bars, win) == [b1145]           # 11:45 is pre-NY
+    assert session_bars(bars, win) == [b1200, b1215]      # 12:00 is NY's first bar
+    # eight slots exactly: 10:00 … 11:45
+    slots = [_B(d + timedelta(hours=10) + timedelta(minutes=15 * i)) for i in range(8)]
+    pr = pre_range(slots + [b1200, b0945], win)
     assert pr["bars"] == PRE_RANGE_BARS and pr["complete"] is True
-    assert pr["first_ts"].strftime("%H:%M") == "11:00"
-    assert pr["last_ts"].strftime("%H:%M") == "12:45"
-    # a missing slot is NOT MEASURABLE, never gap-filled from 10:45
-    pr2 = pre_range(slots[1:] + [b1045], win)
+    assert pr["first_ts"].strftime("%H:%M") == "10:00"
+    assert pr["last_ts"].strftime("%H:%M") == "11:45"
+    # a missing slot is NOT MEASURABLE, never gap-filled from 09:45
+    pr2 = pre_range(slots[1:] + [b0945], win)
     assert pr2["bars"] == 7 and pr2["complete"] is False
-    assert ny_window(now.replace(hour=12))["phase"] == "PRE"
+    assert ny_window(now.replace(hour=11))["phase"] == "PRE"
     assert ny_window(now.replace(hour=21))["phase"] == "POST"
+    # winter: 15 Jan is EST → 13:00–22:00 UTC, the legacy table's numbers only then
+    w = ny_window(datetime(2026, 1, 15, 15, 0, tzinfo=timezone.utc))
+    assert w["open_ts"].strftime("%H:%M") == "13:00" and w["close_ts"].strftime("%H:%M") == "22:00"
 
 
 def test_mgmt_reads_the_window_from_the_service_not_its_own_copy():
@@ -706,7 +725,7 @@ def test_no_page_can_render_retest_up_from_the_gold_fact_set(client, user_client
 
     db = SessionLocal()
     _clean(db, "NY525P")
-    open_dt = _tuesday(13, 0)
+    open_dt = _ny_open(_tuesday(13, 0))
     inside = (GOLD_HI + GOLD_LO) / 2
     closes = [inside] * 22 + [4497.0, 4499.0, GOLD_HI - 0.2 * GOLD_ATR, GOLD_CLOSE_1915]
     _gold_session(db, "NY525P", closes, open_dt=open_dt)

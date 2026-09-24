@@ -22,7 +22,7 @@ from app.deps import current_user
 from app.models.trading import Candle, EconomicEvent, Trade
 from app.models.user import User, utcnow
 from app.routers.scanner_page import CORE_UNIVERSE
-from app.routers.session_center import SESSION_WINDOWS, build_session_view
+from app.routers.session_center import build_session_view, session_windows
 from app.services.market_time import aware, closed_only, current_session, market_status, session_of
 from app.services.stats import fmt_edge, sample_verdict, trade_stats
 from app.templating import templates
@@ -64,15 +64,17 @@ def session_character(db: Session, symbols: list[str]) -> dict:
     """Typical per-session range % per symbol, computed from the last
     CHARACTER_LOOKBACK_D days of stored 15m candles. Computed history,
     never an invented 'expectation'; n (session-days) is always carried."""
-    out: dict[str, dict] = {name: {} for name, _, _ in SESSION_WINDOWS}
+    out: dict[str, dict] = {name: {} for name, _, _ in session_windows()}
     for sym in symbols:
         rows = _day_candles(db, sym, CHARACTER_LOOKBACK_D + 1)
         buckets: dict[tuple, list] = defaultdict(list)
+        wins_by_day: dict = {}
         for c in rows:
             ts = aware(c.ts)
             if ts.weekday() >= 5:
                 continue
-            for name, h0, h1 in SESSION_WINDOWS:
+            wins = wins_by_day.get(ts.date()) or wins_by_day.setdefault(ts.date(), session_windows(ts))
+            for name, h0, h1 in wins:                    # v5.101 — that day's exchange-clock hours
                 if h0 <= ts.hour < h1:
                     buckets[(name, ts.date())].append(c)
                     break
@@ -155,7 +157,8 @@ def playbook(request: Request, db: Session = Depends(get_db),
     stale_syms = [s for s, v in views.items() if not v["snap"].get("candle_fresh")]
 
     sessions = []
-    for win in SESSION_WINDOWS:
+    day_windows = session_windows(day0)
+    for win in day_windows:
         name, h0, h1 = win
         evs = (db.query(EconomicEvent)
                .filter(EconomicEvent.event_time >= day0 + timedelta(hours=h0),
@@ -184,7 +187,7 @@ def playbook(request: Request, db: Session = Depends(get_db),
 
     # Transitions that already happened today, most liquid markets first.
     transitions = []
-    for prev_win, new_win in zip(SESSION_WINDOWS, SESSION_WINDOWS[1:]):
+    for prev_win, new_win in zip(day_windows, day_windows[1:]):
         rows = [t for s in CORE_UNIVERSE if (t := build_transition(db, s, prev_win, new_win))]
         if rows:
             transitions.append({"from": prev_win[0], "to": new_win[0], "rows": rows})
@@ -209,7 +212,7 @@ def performance_matrix(request: Request, db: Session = Depends(get_db),
     labels. A cell is never called 'good' from a tiny sample."""
     closed = (db.query(Trade)
               .filter(Trade.user_id == user.id, Trade.status == "closed").all())
-    names = [w[0] for w in SESSION_WINDOWS]
+    names = [w[0] for w in session_windows()]
     by_symbol: dict[str, list] = defaultdict(list)
     for t in closed:
         by_symbol[t.symbol].append(t)
@@ -434,7 +437,7 @@ def analyst(request: Request, db: Session = Depends(get_db),
               .filter(Trade.user_id == user.id, Trade.status == "closed").all())
     session_edges = {name: fmt_edge(trade_stats(
         [t for t in closed if _norm_session(t) == name]))
-        for name in [w[0] for w in SESSION_WINDOWS]}
+        for name in [w[0] for w in session_windows()]}
     ev_rows = event_impact(db)[:8]
     n_records = db.query(DecisionRecord).count()
     bundle = {

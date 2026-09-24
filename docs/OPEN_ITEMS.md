@@ -4,6 +4,27 @@ The bot side (brother-developer bc87aa5 / 7ffaa7f) answered the platform's
 real-money list item by item; the bot's part is in its repo and deploys
 tonight (v7 a91a95a, brain a6f351a). What remains, by owner:
 
+**SESSION CLOCK — FIXED v5.101 (Shyam's finding, 2026-09-24).** The
+platform's sessions now run on the exchange clocks like Pine v18.12.
+Open for the bot side: v7 and the brain keep their own session
+definitions — if either uses a fixed UTC New York hour, it carries the
+same summer error; the evidence tables the two sides compare must agree
+on the clock. Falsifier: `/live` reads NEW YORK at 14:01 Warsaw in
+summer and 14:01 in winter alike, and a v7 decision row's session tag
+matches the platform's for the same timestamp.
+
+**THE 4372 BLOCK — the exposure gate read the robot's demo order.** The
+SELL at 4372 was BLOCKED by "OPPOSITE BUY PENDING 4330.08 · V7-6
+Agent", v7's paper order on demo 52834417. The platform can see only
+the demo accounts; Shyam's real IC Markets EU login is not registered,
+so his own exposure is always UNKNOWN to the page. Proposed (Shyam's
+decision, one word): a per-account switch "counts for the live exposure
+gate", default ON for every account; other accounts' orders shown as
+OTHER ACCOUNT, information only. Also proposed: a New York STOP WATCH
+Telegram (session NEW YORK, first range formed, price within 0.5 ATR of
+a VALID stop trigger, own account flat), one message per setup by the
+board's transition rule. Neither built until Shyam says yes.
+
 **MACRO LEGS — DECIDED 2026-09-24 (Shyam, in his words):**
 - OIL tracking YES — built v5.100 (`oil-structure-v1`, context only).
 - US02Y + US10Y poster YES — BOT SIDE: a daily poster on the Contabo box

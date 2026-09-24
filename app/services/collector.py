@@ -185,7 +185,8 @@ def observe(db: Session, symbol: str, horizon: dict, shared: dict | None = None)
                  "recent_low": c.get("recent_low"),
                  "vwap_dist_atr": c.get("vwap_dist_atr"),
                  "distance_provenance": provenance,
-                 "behaviour": ctx.get("behaviour"), "behaviour_dir": ctx.get("behaviour_dir")},
+                 "behaviour": ctx.get("behaviour"), "behaviour_dir": ctx.get("behaviour_dir"),
+                 "session_rule": "session-clock-v2"},        # v5.101 — rows before 2026-09-24 were fixed-UTC
         ruleset=RULESET,
         # A WAIT has no trade to resolve — it is complete at birth.
         outcome="PENDING" if c.get("entry") else "WAIT",

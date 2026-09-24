@@ -11,7 +11,10 @@ from __future__ import annotations
 import os
 from datetime import datetime, timedelta, timezone
 
-# UTC session boundaries (start hour inclusive → end hour exclusive).
+# LEGACY fixed-UTC table (v1 → v5.100). Kept ONLY as documentation of what
+# the evidence tables were tagged with before 2026-09-24; session_of() no
+# longer reads it. It matched the exchange clocks in winter and was one
+# hour late for New York all summer.
 SESSIONS = [
     ("ASIA", 0, 7),
     ("LONDON", 7, 13),
@@ -19,7 +22,44 @@ SESSIONS = [
     ("ASIA", 21, 24),
 ]
 
+# v5.101 — SESSIONS ON THE EXCHANGE CLOCKS (rule `session-clock-v2`),
+# mirroring the frozen sensor: Pine v18.12 F2 runs Asia 09:00–18:00
+# Asia/Tokyo, London 08:00–17:00 Europe/London, New York 08:00–17:00
+# America/New_York, DST inside the clock. The platform ran a fixed UTC
+# table, so the two clocks disagreed for half the year — Shyam caught it
+# at 15:26 Warsaw on 2026-09-24 ("NY open 14:00"): the page said New York
+# had just opened, an hour after it had. The later-opening session wins an
+# overlap (New York over London, London over Asia); the gap after the New
+# York close until Tokyo opens keeps the legacy label ASIA.
+SESSION_CLOCKS = [
+    ("NEW YORK", "America/New_York", 8, 17),
+    ("LONDON", "Europe/London", 8, 17),
+    ("ASIA", "Asia/Tokyo", 9, 18),
+]
+SESSION_RULE = "session-clock-v2"
+
 _SHIFT = int(os.environ.get("BB_SESSION_SHIFT_HOURS", "0"))
+
+
+def _zone(name: str):
+    from zoneinfo import ZoneInfo
+
+    return ZoneInfo(name)
+
+
+def session_bounds(name: str, day: datetime) -> tuple[datetime, datetime]:
+    """The UTC open/close of session `name` on the calendar date of `day`
+    (UTC date), from the exchange's own clock. Aware datetimes."""
+    day = aware(day)
+    for n, tz, h0, h1 in SESSION_CLOCKS:
+        if n == name:
+            z = _zone(tz)
+            local = day.astimezone(timezone.utc).replace(hour=12, minute=0, second=0, microsecond=0)
+            d = local.date()
+            o = datetime(d.year, d.month, d.day, h0, 0, tzinfo=z).astimezone(timezone.utc)
+            c = datetime(d.year, d.month, d.day, h1, 0, tzinfo=z).astimezone(timezone.utc)
+            return o + timedelta(hours=_SHIFT), c + timedelta(hours=_SHIFT)
+    raise KeyError(name)
 
 WEEKEND_247 = {"BTC", "ETH"}  # kept for compatibility — use trades_weekend()
 
@@ -89,14 +129,31 @@ def aware(ts: datetime) -> datetime:
 
 
 def session_of(ts: datetime) -> str:
-    ts = aware(ts)
+    """Which session `ts` falls in, on the exchange clocks (session-clock-v2)."""
+    ts = aware(ts) - timedelta(hours=_SHIFT)
     if ts.weekday() >= 5:
         return "WEEKEND"
-    hour = (ts.hour - _SHIFT) % 24
-    for name, start, end in SESSIONS:
-        if start <= hour < end:
+    for name, tz, h0, h1 in SESSION_CLOCKS:          # later-opening session wins the overlap
+        local = ts.astimezone(_zone(tz))
+        if h0 <= local.hour < h1:
             return name
     return "ASIA"
+
+
+def session_start(now: datetime) -> datetime | None:
+    """UTC start of the session instance `now` is in (weekend → None; the
+    post-New-York gap → the UTC midnight that opens the legacy ASIA label)."""
+    now = aware(now)
+    name = session_of(now)
+    if name == "WEEKEND":
+        return None
+    try:
+        o, c = session_bounds(name, now)
+    except KeyError:
+        return now.replace(hour=0, minute=0, second=0, microsecond=0)
+    if o <= now < c:
+        return o
+    return now.replace(hour=0, minute=0, second=0, microsecond=0)
 
 
 def current_session(now: datetime | None = None) -> str:
