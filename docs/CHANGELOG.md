@@ -1,3 +1,24 @@
+## 5.100 — OIL is tracked from the platform's own 4h bars (explicit decision)
+
+Shyam, 2026-09-24: "OIL tracking: YES. Use the existing 4H HH/HL / LH/LL
+structure read, same freshness gate, context-only until validated.
+US02Y + US10Y poster: YES (bot side, daily Treasury par yields through
+the candles door). Brent: NO for now. US20Y: NO for now."
+- The combined card's OIL leg read NOT TRACKED while WTI candles had
+  been stored since 15 Sep, because macro legs were read only from
+  council bias rows and no council row exists for OIL. `_oil_market`
+  (rule `oil-structure-v1`) now reuses the desk's swing read (4h ·
+  40-bar window, swing-v1): HH/HL → BULLISH, LH/LL → BEARISH, other →
+  MIXED; no bars → NOT TRACKED; newest bar past the lane's freshness →
+  STALE/UNKNOWN; no swings in the window → UNKNOWN, said so. No new
+  threshold, no new engine.
+- Still context: OIL is never counted toward alignment until its effect
+  is validated on this platform's own evidence (VALIDATED_DIRECTIONS is
+  empty). Tests: direction from a zigzag LH/LL fixture, STALE on aged
+  bars, never in `counted`.
+- Yields poster, Brent and the 20-year are recorded in OPEN_ITEMS with
+  the decisions as stated. No schema change.
+
 ## 5.99 — the security pass as one script on the box
 
 Shyam, 2026-09-24: finish every remaining item, mark DONE only after a

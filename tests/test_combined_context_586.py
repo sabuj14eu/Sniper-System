@@ -38,7 +38,7 @@ def test_composer_never_raises_and_keeps_layers(client):
         names = {i["name"] for i in c["inputs"]}
         assert {"DXY", "US10Y", "OIL", "MT5 exposure", "war / geopolitics", "macro event (calendar)"} <= names
         oil = next(i for i in c["inputs"] if i["name"] == "OIL")
-        assert oil["direction"] == "UNKNOWN" and oil["state"] == "NOT TRACKED"
+        assert oil["direction"] == "UNKNOWN" and oil["state"] == "NOT TRACKED"     # no OIL candles in the seed
         s = compact(c)
         assert s["oil"] == "UNKNOWN" and s["war"] in ("ACTIVE", "NONE", "UNKNOWN") and s["session"]
         assert "MARKET CONTEXT" not in c["label"]     # the label is the state, never a trade word
@@ -65,3 +65,38 @@ def test_desk_and_live_render_the_combined_context(client, user_client):
     assert "COMBINED STATE: UNKNOWN" in r.text          # a symbol with three bars can count nothing
     r = user_client.get("/live")
     assert r.status_code == 200 and "Combined context" in r.text
+
+
+def test_oil_direction_comes_from_own_4h_structure_context_only(client):
+    """v5.100 — OIL reads its direction from the platform's own closed 4h bars
+    (swing structure), fresh-gated, context never counted (explicit decision)."""
+    from datetime import datetime, timedelta, timezone
+
+    from app.database import SessionLocal
+    from app.models.trading import Candle
+    from app.services.combined_context import _oil_market, combined_context
+
+    db = SessionLocal()
+    try:
+        now = datetime.now(timezone.utc).replace(minute=0, second=0, microsecond=0)
+        # 80 closed 4h bars in 5-bar zigzag legs drifting down: each swing high and
+        # swing low below the last → LH/LL (a monotonic series has no swings at all)
+        rows = []
+        for j, i in enumerate(range(80, 0, -1)):
+            leg, k = divmod(j, 5)
+            base = 90.0 - j * 0.2 + (k * 0.5 if leg % 2 == 0 else (4 - k) * 0.5)
+            rows.append(Candle(symbol="OIL", tf="4h", ts=now - timedelta(hours=4 * i), open=base, high=base + 0.3,
+                               low=base - 0.3, close=base + 0.05, volume=1, source="test"))
+        db.add_all(rows); db.commit()
+        m = _oil_market(db, now)
+        assert m["state"] == "LIVE" and m["direction"] == "BEARISH" and "LH/LL" in m["detail"] and "oil-structure-v1" in m["detail"]
+        c = combined_context(db, "GOLD", now)
+        oil = next(i for i in c["inputs"] if i["name"] == "OIL")
+        assert oil["direction"] == "BEARISH" and oil["state"] == "LIVE" and "OIL" not in c["counted"]
+        # when the newest stored bar is days old the leg is STALE → UNKNOWN, never a direction
+        db.query(Candle).filter(Candle.symbol == "OIL", Candle.source == "test",
+                                Candle.ts > now - timedelta(hours=4 * 20)).delete(); db.commit()
+        m2 = _oil_market(db, now)
+        assert m2["state"] == "STALE" and m2["direction"] == "UNKNOWN"
+    finally:
+        db.query(Candle).filter(Candle.symbol == "OIL", Candle.source == "test").delete(); db.commit(); db.close()

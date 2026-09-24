@@ -4,6 +4,21 @@ The bot side (brother-developer bc87aa5 / 7ffaa7f) answered the platform's
 real-money list item by item; the bot's part is in its repo and deploys
 tonight (v7 a91a95a, brain a6f351a). What remains, by owner:
 
+**MACRO LEGS — DECIDED 2026-09-24 (Shyam, in his words):**
+- OIL tracking YES — built v5.100 (`oil-structure-v1`, context only).
+- US02Y + US10Y poster YES — BOT SIDE: a daily poster on the Contabo box
+  (same timer pattern as push_bias) sending the US Treasury daily par
+  yields, 2-year and 10-year only, as `US02Y` / `US10Y` at tf `1d`
+  through the existing candles door, `source` named, after publication.
+  Platform reads them as context on the combined card, never counted
+  until validated. Falsifier: a `1d` candle for US02Y with a Treasury
+  source on /market data, and the card's US10Y leg no longer STALE.
+- Brent NO for now. US20Y NO for now.
+Also witnessed in Shyam's GOLD panel the same day: Lots (real) note reads
+"witnessed 2026-09-24, mt5:52834417 heartbeat" — the 1.9.0 reporter has
+overwritten the relayed contract rows with the terminal's own reading.
+Item 7's falsifier is met.
+
 **RESULTS OF THE PASTES, 2026-09-24 (Shyam's terminal, v5.99 deployed):**
 - **Reporter 1.9.0 VERIFIED on both reporters** (users 4 and 14):
   `service_version reporter-1.9.0`, file sha `b4e30fb2af27` = sha256 of

@@ -194,6 +194,37 @@ def _macro_market(db: Session, sym: str, now: datetime) -> dict:
     return {"direction": d, "state": "LIVE", "detail": f"{sym} {t or '?'} · council push{f' {age_h:.1f}h ago' if age_h is not None else ''}"}
 
 
+OIL_RULE = "oil-structure-v1"
+
+
+def _oil_market(db: Session, now: datetime) -> dict:
+    """v5.100 — OIL direction from the platform's OWN closed 4h bars (explicit
+    user decision 2026-09-24): the desk's existing swing structure read
+    (4h · 40-bar window, swing-v1), HH/HL → BULLISH, LH/LL → BEARISH, else
+    MIXED, under the same candle freshness gate as every lane. No council
+    row exists for OIL, so before this the leg read NOT TRACKED while WTI
+    candles had been stored since 15 Sep. Context only — never counted
+    until the effect is validated on this platform's own evidence."""
+    from app.services.desk import SWING_LOOKBACK, SWING_TF, SWING_VERSION, tf_candidate
+
+    c = tf_candidate(db, "OIL", SWING_TF, SWING_LOOKBACK, SWING_VERSION)
+    if not c.get("bars"):
+        return {"direction": UNKNOWN, "state": "NOT TRACKED",
+                "detail": f"OIL: {c.get('note') or f'no {SWING_TF} candles stored'}"}
+    age = c.get("age_min")
+    if c.get("freshness") != "LIVE":
+        return {"direction": UNKNOWN, "state": "STALE",
+                "detail": f"OIL {SWING_TF} structure STALE{f' {age}m' if age is not None else ''} — not used"}
+    if not c.get("structure"):
+        return {"direction": UNKNOWN, "state": "LIVE",
+                "detail": f"OIL {SWING_TF}·{SWING_LOOKBACK} structure UNKNOWN — no swings measured in the window ({OIL_RULE})"}
+    st = str(c["structure"]).upper()
+    d = BULLISH if st == "HH/HL" else BEARISH if st == "LH/LL" else MIXED
+    return {"direction": d, "state": "LIVE",
+            "detail": f"OIL {SWING_TF}·{SWING_LOOKBACK} structure {st} · close {c.get('last_close')}"
+                      f"{f' · candle {age}m old' if age is not None else ''} · own closed bars ({OIL_RULE})"}
+
+
 def combined_context(db: Session, symbol: str, now: datetime | None = None, ds: dict | None = None,
                      fp: dict | None = None, exposure: dict | None = None, lane: str = "intraday",
                      plan_ready: bool | None = None) -> dict:
@@ -293,8 +324,7 @@ def combined_context(db: Session, symbol: str, now: datetime | None = None, ds: 
         inputs.append(inp("macro event (calendar)", "FACT", UNKNOWN, "FAULT", str(exc)[:120]))
     for msym in ("DXY", "US10Y", "OIL"):
         try:
-            m = _macro_market(db, msym, now) if msym != "OIL" else {"direction": UNKNOWN, "state": "NOT TRACKED",
-                                                                    "detail": "OIL is not tracked on this platform"}
+            m = _macro_market(db, msym, now) if msym != "OIL" else _oil_market(db, now)
             conv = CONVENTION.get(symbol, {}).get(msym, "")
             inputs.append(inp(msym, "CONTEXT", m["direction"], m["state"],
                               m["detail"] + (f" · convention: {conv}" if conv else ""),
