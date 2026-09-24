@@ -4,6 +4,43 @@ The bot side (brother-developer bc87aa5 / 7ffaa7f) answered the platform's
 real-money list item by item; the bot's part is in its repo and deploys
 tonight (v7 a91a95a, brain a6f351a). What remains, by owner:
 
+**RESULTS OF THE PASTES, 2026-09-24 (Shyam's terminal, v5.99 deployed):**
+- **Reporter 1.9.0 VERIFIED on both reporters** (users 4 and 14):
+  `service_version reporter-1.9.0`, file sha `b4e30fb2af27` = sha256 of
+  `agents/mt5_reporter/mt5_reporter.py` at ee2b820, heartbeat age 0.
+  WINDOWS PASTE 3 is done. The relayed instrument rows will now be
+  overwritten by the terminal's own `symbol_info` on each heartbeat.
+- **G-1 DONE**: superadmin already non-default; the seeded demo user
+  (+10000000001) was still `demo1234` and was rotated. **That new
+  password was then pasted into chat** (Iron Rule 4) — it is treated as
+  leaked and must be rotated again (paste below). Nothing else was
+  exposed: the two new keys were masked in the paste, and prefixes are
+  not secrets.
+- **Keys ISSUED** for +48739569250 (user 4, V7 reporter) and
+  +48739662121 (user 14, copy reporter); not yet used, so `revoke-old`
+  correctly kept the old keys. Next: put each key in its Windows
+  reporter env, restart, one heartbeat, then `revoke-old`. Also seen: an
+  unused WRITE key `bb_PKHO2cZa` ('copy', never used) on user 14 —
+  revoke-old will retire it with the rest.
+- **B7 platform half**: brain-secret fingerprint `ad22adff767e`,
+  not the dev default. Waiting for the bot side's fingerprint.
+- **secret_key not default · cookie_secure True.**
+- **FINDING — "V18-AI dead 7 days" was a DUPLICATE ROW, not a dead
+  reporter.** Login 52901228 is registered twice: `V18-AI` (heartbeat
+  12,401 min) and `copy` (heartbeat 0 min, user 14's reporter). The
+  reporter posts under user 14's key, so the other registration never
+  updates, and its three recorded exposures (EURUSD/USDJPY/ETH) are the
+  stale records v5.96 already reads as UNKNOWN. Shyam's decision:
+  delete the `V18-AI` row on /accounts (it is a registration, not a
+  broker account). Falsifier gone once one row per login remains.
+
+Rotate the leaked demo password again (shown once; do NOT paste the output anywhere):
+```
+cd /srv/brotherbot && docker compose exec app python -c "
+import secrets; from app.database import SessionLocal; from app.models.user import User; from app.security import hash_password
+db=SessionLocal(); u=db.query(User).filter_by(phone='+10000000001').first(); pw=secrets.token_urlsafe(12); u.password_hash=hash_password(pw); db.commit(); print('demo user rotated; new password (store it, never paste it):', pw)"
+```
+
 **THE PASTES, 2026-09-24 (v5.99) — one per item, box vmi3221804, in this order.**
 Deploy first (readyz must read 5.99), then:
 ```

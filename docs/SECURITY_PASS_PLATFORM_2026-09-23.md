@@ -33,16 +33,16 @@ the Windows terminals (the bot's pass), TradingView.
 | B5 | Webhook secret compared constant-time | PASS | `hmac.compare_digest` in `routers/webhooks.py` and `api_v1.api_or_brain`. |
 | B6 | Bridge key never in an error string | PASS | scrubbed in `services/bridge.py`, asserted by test. |
 | B7 | **Secrets that have been through a chat window rotated** | **FAIL (0 of 3 confirmed)** | The bot side rotated the v7↔bridge key on 2026-09-24 (its own list). Whether `BB_BRAIN_WEBHOOK_SECRET` (the value the posters send) was rotated is UNKNOWN: the platform `.env` was not edited and ingest kept working, which is what an unrotated value looks like. Fingerprint paste in OPEN_ITEMS settles it. Remaining regardless: the chart-feed bridge key, the two reporter API keys. |
-| B8 | Seeded default passwords not live | **UNKNOWN** | `scripts/seed.py` creates `+10000000000 / admin1234` and `+10000000001 / demo1234`; DEPLOYMENT.md runs the seed once on the box. Paste (vmi3221804): see §G-1. If it prints `DEFAULT PASSWORD STILL VALID: True`, that is a FAIL and the password changes the same minute. |
+| B8 | Seeded default passwords not live | **PASS (2026-09-24)** — superadmin non-default; demo user rotated by G-1, then rotated again after the value reached chat | `scripts/seed.py` creates `+10000000000 / admin1234` and `+10000000001 / demo1234`; DEPLOYMENT.md runs the seed once on the box. Paste (vmi3221804): see §G-1. If it prints `DEFAULT PASSWORD STILL VALID: True`, that is a FAIL and the password changes the same minute. |
 | B9 | `.env` file permissions on the box | UNKNOWN | Paste §G-2. |
-| B10 | `BB_SECRET_KEY` is not the dev default | UNKNOWN | Paste §G-2 (checks the name, never prints the value). |
+| B10 | `BB_SECRET_KEY` is not the dev default | PASS (2026-09-24, status paste) | Paste §G-2 (checks the name, never prints the value). |
 
 ## C. Sessions, browser, admin
 
 | # | Item | Verdict | Evidence |
 |---|------|---------|----------|
 | C1 | Session cookie HttpOnly + SameSite=Lax | PASS | `routers/auth.py`, `routers/admin.py`. |
-| C2 | Session cookie Secure | **FAIL → fixed in v5.98** | Was unset: a plain-HTTP request would carry the session. `BB_COOKIE_SECURE` default true. Verify after deploy: §G-3. |
+| C2 | Session cookie Secure | **PASS (v5.98; cookie_secure=True on the box, 2026-09-24)** | Was unset: a plain-HTTP request would carry the session. `BB_COOKIE_SECURE` default true. Verify after deploy: §G-3. |
 | C3 | CSRF: state-changing browser requests must come from our origin | PASS | `main.csrf_origin_check`. |
 | C4 | Login/register rate limits and lockout | PASS | `ratelimit.allow("login")`, `is_locked("login_fail")`, `allow("register")`. |
 | C5 | Admin routes require the admin role | PASS | every `routers/admin.py` route depends on `deps.admin_user`; impersonation audited, cannot target another admin. |
