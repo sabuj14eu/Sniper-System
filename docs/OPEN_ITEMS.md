@@ -4,6 +4,49 @@ The bot side (brother-developer bc87aa5 / 7ffaa7f) answered the platform's
 real-money list item by item; the bot's part is in its repo and deploys
 tonight (v7 a91a95a, brain a6f351a). What remains, by owner:
 
+**BOT SESSION'S REPORT, 2026-09-24 afternoon (v7 4743566, brain 9e682b1, developer 037a712) — recorded:**
+- **RELAY — CLOSED, RETIRED 12:02 2026-09-24.** Evidence: its handler
+  checked nothing, nothing reached it in 14 days, nginx never logged a
+  hit. Shyam's items 6–8 are done on the bot side.
+- **B7 — CONFIRMED UNROTATED.** Fingerprint `ad22adff767e` in
+  `/home/shyam/brain-v2/brain/.env`, `/home/shyam/brother_sniper_v7/.env`
+  and the platform: one value on three files, and the bot side states it
+  has never been rotated by any bot step. That is the value that went
+  through a chat window. Rotation is ONE coordinated paste on
+  vmi3221804 (all three services live on that box): the platform half
+  below writes a new value to a root-only file and into the platform
+  `.env`, restarts the app and prints the new fingerprint; the bot half
+  (bot session's runbook) copies the same file into the two bot `.env`s,
+  restarts brother-brain and sniper-bot, prints both fingerprints, then
+  shreds the file. Posts fail for the minute between the halves — run
+  them back to back. Verification: three equal NEW fingerprints and the
+  next bias push answering `updated: 13`.
+- **YIELDS POSTER — built, timer `bb-push-yields` daily 00:20 UTC, but
+  the dry run parsed no rows** ("source down or changed shape"). The
+  Treasury site is egress-blocked from BOTH sandboxes, so the feed's
+  live shape has no witness yet. The box can look: paste below. The
+  known export (UNVERIFIED from here): the daily-treasury-rates CSV with
+  a header of `Date`, `1 Mo` … `2 Yr` … `10 Yr` … `30 Yr`, dates
+  `MM/DD/YYYY`. Falsifier: the paste prints a header line containing
+  `2 Yr` and `10 Yr`; if not, the bot side reads what it does print.
+- **SESS01 — SAME CLOCK, DIFFERENT BOUNDARIES.** v7 uses cash-market
+  hours (London 08:00–16:30 London, New York 09:30–16:00 New York, an
+  `overlap` label); Pine and the platform use 08:00–17:00 both, New York
+  winning the overlap. Same timestamp, different label for 08:00–09:30
+  New York and the whole cash overlap. v7 trade records now carry Pine's
+  label beside v7's own (append-only). PLATFORM NEXT: the mirrored
+  signal and decision rows already store Pine's label (`Signal.session`,
+  decision ingest `session`), so the hit check can be cut by the Pine
+  label; re-cut SS BUY on it. If the cell still refuses → bench
+  confirmed on one definition; if not → CANNOT SEPARATE, bench reviewed,
+  never widened by default. Falsifier: a hit-check cut whose session
+  column names the Pine label as its source.
+- **Brain research clock:** the pullback backtests label sessions on
+  fixed hours (Asia <06:00, London <13:00, NY after) with no DST. The
+  constitution's "Asia is its BEST session (73.6% WR)" carries that
+  clock — research only, no live effect; re-cut on exchange clocks
+  before that line is quoted again.
+
 **SESSION CLOCK — FIXED v5.101 (Shyam's finding, 2026-09-24).** The
 platform's sessions now run on the exchange clocks like Pine v18.12.
 Open for the bot side: v7 and the brain keep their own session
