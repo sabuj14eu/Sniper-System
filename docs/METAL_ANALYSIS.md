@@ -66,7 +66,7 @@ table. Unknown keys pass through; fields are added, never renamed.
 1. Second MT5 terminal, **DEMO** login. Never the real account, never the
    executors' terminals.
 2. EA 1.6.0 compiled with F7 (0 errors). Charts: XAUUSD M1, XAGUSD M1.
-3. Inputs: `InpTelemetryUrl = https://status.signalmesh.dev/webhooks/metal/telemetry`,
+3. Inputs: `InpTelemetryUrl = https://app.signalmesh.dev/webhooks/metal/telemetry`,
    `InpSignalMeshSecret = <brain webhook secret>`, `InpAllowRealAccount = false`,
    `InpTelemetryDemoOnly = true` (default). Allow the URL in
    Tools → Options → Expert Advisors → WebRequest.

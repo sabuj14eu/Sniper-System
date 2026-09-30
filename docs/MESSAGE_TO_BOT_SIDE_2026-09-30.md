@@ -35,7 +35,7 @@ change code on the Contabo box.
    commit e10f695), F7 = 0 errors — MetaEditor was not available in the
    build box, so F7 is the one check not yet run.
 3. Charts XAUUSD M1 and XAGUSD M1, EA inputs:
-   `InpTelemetryUrl = https://status.signalmesh.dev/webhooks/metal/telemetry`,
+   `InpTelemetryUrl = https://app.signalmesh.dev/webhooks/metal/telemetry`,
    `InpSignalMeshSecret = <the brain webhook secret>`,
    `InpAllowRealAccount = false`. Allow the URL under Tools → Options →
    Expert Advisors → WebRequest. Algo Trading button OFF (pure witness).

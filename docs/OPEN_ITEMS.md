@@ -17,7 +17,7 @@ import graph). Deploy ceremony in CHANGELOG 5.105.
    F7 = 0 errors (F7 was NOT run here — no MetaEditor in the build box;
    the surrogate g++ compile and 140 whole-EA checks passed).
 3. On XAUUSD M1 and XAGUSD M1 charts: `InpTelemetryUrl =
-   https://status.signalmesh.dev/webhooks/metal/telemetry`,
+   https://app.signalmesh.dev/webhooks/metal/telemetry`,
    `InpSignalMeshSecret = <the brain webhook secret, fingerprint
    341d37cc77a6>`, `InpAllowRealAccount = false`, leave `InpJournalToFile`
    on, leave `InpSignalMeshUrl` EMPTY unless the journal mirror is wanted
@@ -33,6 +33,12 @@ dedicated `BB_METAL_WEBHOOK_SECRET` is one config field and one line in
 `_check_secret`'s caller — deferred, explicit decision needed: either a
 separate secret (recommended before the witness leaves DEMO) or accept
 the shared one for the DEMO experiment.
+
+**HOSTS, learned on deploy 2026-09-30:** the platform is `app.signalmesh.dev`
+(container `brotherbot-app-1`, published on `127.0.0.1:8100`); host port
+8000 is the v18 Command Center (`brother-dashboard.service`), and
+`status.signalmesh.dev` serves that dashboard. Any curl "to the platform"
+on the box goes to :8100, never :8000.
 
 **BOT SIDE — nothing required.** The witness talks to the platform only;
 nginx on the Contabo box does not mirror `/webhooks/metal/*` anywhere and
