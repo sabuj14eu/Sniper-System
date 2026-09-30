@@ -1,0 +1,318 @@
+"""🥇 METAL ANALYSIS — the NRTR Gold/Silver EA as a DATA WITNESS (v5.105,
+rule `metal-analysis-v1`).
+
+Shyam, 2026-09-30: "make one page to show the NRTR data, only metal, so I
+can see it from the app and next we can analyse … this data only for
+analysis, not another trade signal." This module is that page's read
+model and nothing else.
+
+WHAT IT IS. `NRTR_QML_MetalScalper.mq5` (the EA on a DEMO MT5 on the
+Windows box) POSTs one snapshot of what its own panel shows — candles
+with ages measured on ITS clock, the M15 context, the M5 regime and
+structure with the EA's own reason words, the M1 trigger and forecast,
+the banner verdict and gates, its plan rows, its account view and its
+record — to `POST /webhooks/metal/telemetry`. The platform stores the
+snapshot VERBATIM under its own receipt clock and this module reads the
+newest one back as rows of (label, value) for the page. Every value is
+the EA's OBSERVED state and is labelled so.
+
+WHAT IT IS NOT — the hard boundary, enforced by tests over the import
+graph and the source text, never promised here:
+  · not a signal: nothing here creates, confirms or modifies a trade
+    signal, a level, an entry, a stop or a target of the platform's own;
+  · not a gate: no lane, planner, council, slot, structural panel,
+    alignment, bias card or executor path imports this module, and this
+    module imports none of them;
+  · not a threshold: it holds no threshold of the platform's, moves none;
+  · not cross-asset: a GOLD snapshot says nothing about SILVER or
+    anything else, and no macro relationship is inferred from it.
+
+FRESHNESS (Freshness Law). Age is measured on the PLATFORM's clock from
+`received_at`; a snapshot older than 3 heartbeats (floor 180 s) is STALE.
+The EA also says whether ITS candles were fresh (`fresh`, `data_reason`)
+— when it says no, the page says STALE with the EA's reason even if the
+snapshot itself is seconds old. No snapshot at all is UNKNOWN, and every
+row then reads UNKNOWN: **a missing snapshot is never a neutral reading
+and never a direction.**
+
+TWO CLOCKS (a clock needs two witnesses). The EA sends `ts_server` (the
+broker clock) and `ts_gmt` (the PC's GMT clock). The platform compares
+`ts_gmt` to its own receipt time and shows the skew instead of inferring
+anything from one stamp; bar stamps are shown as the raw server stamps
+the EA sent, labelled "server", never converted. Candle ages arrive
+already computed on the EA's clock (`*_age_sec`), so no cross-clock
+subtraction happens here.
+
+DEMO. The witness must be a DEMO account. A snapshot that says
+`account_mode: real` is stored (the truth is never dropped) and the page
+carries a red flag saying the witness is wrong.
+"""
+from __future__ import annotations
+
+import json
+from datetime import datetime, timezone
+
+from sqlalchemy.orm import Session
+
+from app.models.trading import MetalTelemetry
+from app.services.market_time import aware
+
+RULE = "metal-analysis-v1"
+SOURCE = "NRTR_QML_MetalScalper"
+LABEL = "ANALYSIS ONLY — DEMO — NOT A TRADE SIGNAL"
+OBSERVED = "OBSERVED FROM DEMO EA"
+SYMBOLS = ("GOLD", "SILVER")
+
+FRESH, STALE, UNKNOWN = "FRESH", "STALE", "UNKNOWN"
+STALE_FACTOR = 3          # heartbeats
+STALE_FLOOR_SEC = 180
+SKEW_WARN_SEC = 120
+RETENTION_DAYS = 14       # heartbeats kept per symbol for later analysis; older rows pruned on ingest
+MAX_PAYLOAD_BYTES = 64_000
+
+_METAL_OF = {"GOLD": "GOLD", "SILVER": "SILVER", "XAU": "GOLD", "XAG": "SILVER"}
+
+
+def canonical_metal(payload: dict) -> str:
+    """GOLD | SILVER | '' — from the EA's own `metal` word first, else from
+    the broker symbol (XAUUSD.m, #XAGUSD, GOLD…). Never a guess: anything
+    else is '' and the door refuses it."""
+    m = str(payload.get("metal") or "").upper()
+    if m in ("GOLD", "SILVER"):
+        return m
+    s = str(payload.get("symbol") or "").upper()
+    for key, val in _METAL_OF.items():
+        if key in s:
+            return val
+    return ""
+
+
+def store(db: Session, payload: dict, received_at: datetime) -> dict:
+    """Store one snapshot VERBATIM and report what was stored (the receiver
+    says what it kept — a push is not delivered until it does). Raises
+    ValueError for a payload that is not analysis telemetry."""
+    if not isinstance(payload, dict):
+        raise ValueError("body must be a JSON object")
+    if str(payload.get("kind") or "") != "telemetry":
+        raise ValueError("kind must be 'telemetry' — this door stores analysis snapshots only")
+    if str(payload.get("mode") or "") != "ANALYSIS_ONLY":
+        raise ValueError("mode must be 'ANALYSIS_ONLY' — nothing else is accepted here")
+    symbol = canonical_metal(payload)
+    if not symbol:
+        raise ValueError("symbol must be a metal (GOLD / XAUUSD or SILVER / XAGUSD)")
+    if len(json.dumps(payload)) > MAX_PAYLOAD_BYTES:
+        raise ValueError("payload too large")
+    received_at = aware(received_at)
+    ts_gmt = _int(payload.get("ts_gmt"))
+    row = MetalTelemetry(
+        symbol=symbol, broker_symbol=str(payload.get("symbol") or "")[:32],
+        source=str(payload.get("source") or SOURCE)[:64], ea_version=str(payload.get("ea_version") or "")[:16],
+        account_mode=str(payload.get("account_mode") or "")[:8].lower(), mode="ANALYSIS_ONLY",
+        received_at=received_at, ts_server=_int(payload.get("ts_server")), ts_gmt=ts_gmt,
+        ea_fresh=(bool(payload["fresh"]) if isinstance(payload.get("fresh"), bool) else None),
+        payload=payload, rule=RULE,
+    )
+    db.add(row)
+    db.flush()
+    cutoff = received_at.timestamp() - RETENTION_DAYS * 86400
+    pruned = (db.query(MetalTelemetry)
+                .filter(MetalTelemetry.symbol == symbol,
+                        MetalTelemetry.received_at < datetime.fromtimestamp(cutoff, tz=timezone.utc))
+                .delete(synchronize_session=False))
+    skew = (int(received_at.timestamp()) - ts_gmt) if ts_gmt is not None else None
+    return {"stored": 1, "symbol": symbol, "received_at": received_at.isoformat(),
+            "account_mode": row.account_mode, "skew_sec": skew, "pruned": int(pruned or 0),
+            "mode": "ANALYSIS_ONLY", "label": LABEL}
+
+
+def latest_row(db: Session, symbol: str) -> MetalTelemetry | None:
+    return (db.query(MetalTelemetry).filter(MetalTelemetry.symbol == symbol.upper())
+              .order_by(MetalTelemetry.received_at.desc(), MetalTelemetry.id.desc()).first())
+
+
+def count_rows(db: Session, symbol: str) -> int:
+    return db.query(MetalTelemetry).filter(MetalTelemetry.symbol == symbol.upper()).count()
+
+
+# ── the view ──────────────────────────────────────────────────────────
+def _int(v):
+    try:
+        return int(v) if v is not None and v != "" else None
+    except (TypeError, ValueError):
+        return None
+
+
+def _sec(d, key, unit=""):
+    """A value for a row: UNKNOWN when the key is absent or null — never a
+    default direction, never zero for 'absent'. An EXPLICITLY empty value
+    (the EA said "" or []) is a fact — "none" — not silence."""
+    if not isinstance(d, dict) or key not in d or d[key] is None:
+        return UNKNOWN
+    v = d[key]
+    if v == "" or v == []:
+        return "none"
+    if isinstance(v, bool):
+        return "yes" if v else "no"
+    if isinstance(v, list):
+        return ", ".join(str(x) for x in v)
+    if isinstance(v, float):
+        v = f"{v:g}"
+    return f"{v}{unit}"
+
+
+def _server_stamp(epoch) -> str:
+    e = _int(epoch)
+    if e is None:
+        return UNKNOWN
+    return datetime.fromtimestamp(e, tz=timezone.utc).strftime("%Y-%m-%d %H:%M:%S") + " server"
+
+
+def _age_word(sec) -> str:
+    s = _int(sec)
+    if s is None:
+        return UNKNOWN
+    if s < 60:
+        return f"{s}s"
+    if s < 3600:
+        return f"{s // 60}m {s % 60}s"
+    return f"{s // 3600}h {(s % 3600) // 60}m"
+
+
+def _rows(pairs) -> list[dict]:
+    return [{"k": k, "v": v} for k, v in pairs]
+
+
+def quality(row: MetalTelemetry | None, now: datetime) -> dict:
+    """FRESH | STALE | UNKNOWN on the platform's clock, then the EA's own
+    word about its candles, then the clock skew between the two witnesses."""
+    if row is None:
+        return {"state": UNKNOWN, "age_sec": None, "age": UNKNOWN, "limit_sec": None,
+                "reason": "no telemetry received — nothing is known; UNKNOWN is not neutral",
+                "received_at": None, "ea_fresh": None, "ea_reason": "", "skew_sec": None, "notes": []}
+    p = row.payload or {}
+    age = int((aware(now) - aware(row.received_at)).total_seconds())
+    hb = _int(p.get("heartbeat_sec")) or 60
+    limit = max(STALE_FLOOR_SEC, STALE_FACTOR * hb)
+    notes: list[str] = []
+    state = FRESH if age <= limit else STALE
+    reason = (f"last snapshot {_age_word(age)} ago (limit {limit}s = {STALE_FACTOR} heartbeats of {hb}s)"
+              if state == FRESH else
+              f"last snapshot {_age_word(age)} ago, past the {limit}s limit — the EA or its terminal has gone quiet")
+    ea_reason = str(p.get("data_reason") or "")
+    if row.ea_fresh is False:
+        state = STALE
+        reason = f"the EA reports its candles are not fresh: {ea_reason or 'no reason given'}"
+    elif row.ea_fresh is None:
+        notes.append("the EA did not say whether its candles were fresh (no `fresh` key)")
+    skew = None
+    if row.ts_gmt is not None:
+        skew = int(aware(row.received_at).timestamp()) - int(row.ts_gmt)
+        if abs(skew) > SKEW_WARN_SEC:
+            notes.append(f"CLOCK SKEW {skew:+d}s between the EA's GMT clock and the platform's receipt clock — "
+                         "two witnesses disagree; ages below are the EA's own and are not corrected here")
+    else:
+        notes.append("the EA sent no GMT clock — only one clock witness; no offset is inferred")
+    if (row.account_mode or "") == "real":
+        notes.append("REAL ACCOUNT IS REPORTING — the witness for this page must be a DEMO account; "
+                     "nothing here becomes a signal either way")
+    elif (row.account_mode or "") != "demo":
+        notes.append("account mode not stated by the EA")
+    return {"state": state, "age_sec": age, "age": _age_word(age), "limit_sec": limit, "reason": reason,
+            "received_at": aware(row.received_at), "ea_fresh": row.ea_fresh, "ea_reason": ea_reason,
+            "skew_sec": skew, "notes": notes}
+
+
+def _plans(p: dict) -> list[dict]:
+    out = []
+    for pl in (p.get("plans") or [])[:12]:
+        if not isinstance(pl, dict):
+            continue
+        out.append({
+            "slot": _sec(pl, "slot"), "kind": _sec(pl, "kind"), "tf": _sec(pl, "tf"), "side": _sec(pl, "side"),
+            "order": _sec(pl, "order"), "status": _sec(pl, "status"), "entry": _sec(pl, "entry"), "sl": _sec(pl, "sl"),
+            "tp1": _sec(pl, "tp1"), "tp2": _sec(pl, "tp2"), "placed": _sec(pl, "placed"),
+            "made_at": _server_stamp(pl.get("made_at_server")), "signal_id": _sec(pl, "signal_id"),
+            "provenance": OBSERVED,
+        })
+    return out
+
+
+def view(row: MetalTelemetry | None, symbol: str, now: datetime) -> dict:
+    """The page's read model for one metal. Never raises on a malformed
+    payload: a missing section is UNKNOWN in every row."""
+    p = (row.payload if row is not None and isinstance(row.payload, dict) else {}) or {}
+    q = quality(row, now)
+    c, m15, m5, m1 = (p.get("candles") or {}), (p.get("m15") or {}), (p.get("m5") or {}), (p.get("m1") or {})
+    ob, sr, rd, ny, acc, rec = ((p.get("observed") or {}), (p.get("scalp_row") or {}), (p.get("radar") or {}),
+                                (p.get("ny") or {}), (p.get("account") or {}), (p.get("record") or {}))
+    sections = [
+        {"key": "m15", "title": "M15 CONTEXT", "note": "the EA's context read — shades its panel, feeds its forecast, never gates (its words)",
+         "rows": _rows([("context", _sec(m15, "context")), ("NRTR direction", _sec(m15, "nrtr_dir")),
+                        ("NRTR level", _sec(m15, "nrtr_level")), (f"EMA {_sec(m15, 'ema_slow_period')}", _sec(m15, "ema_slow")),
+                        ("close", _sec(m15, "close")), ("closed bar", _server_stamp(m15.get("closed_server"))),
+                        ("age (EA clock)", _age_word(c.get("m15_age_sec")))])},
+        {"key": "m5", "title": "M5 REGIME / STRUCTURE", "note": "BULL / BEAR / CHOP-UNKNOWN with the EA's own reason words",
+         "rows": _rows([("regime", _sec(m5, "regime")), ("structure", _sec(m5, "structure")),
+                        ("structure state", _sec(m5, "structure_state")), ("lookback", _sec(m5, "lookback", " bars each side")),
+                        ("NRTR direction", _sec(m5, "nrtr_dir")), ("NRTR level", _sec(m5, "nrtr_level")),
+                        ("reasons", _sec(m5, "reasons")), ("resistance above", _sec(m5, "res_above")),
+                        ("support below", _sec(m5, "sup_below")), ("close", _sec(m5, "close")),
+                        ("closed bar", _server_stamp(m5.get("closed_server"))), ("age (EA clock)", _age_word(c.get("m5_age_sec")))])},
+        {"key": "m1", "title": "M1 TRIGGER / FORECAST", "note": "the EA's trigger state and its next-bar arrow; a hit rate near 50% is a coin",
+         "rows": _rows([("NRTR direction", _sec(m1, "nrtr_dir")), ("NRTR level", _sec(m1, "nrtr_level")),
+                        ("trigger", _sec(m1, "trigger")), ("reasons", _sec(m1, "reasons")),
+                        ("forecast next bar", _sec(m1, "forecast_next")), ("forecast score", _sec(m1, "forecast_score")),
+                        ("forecast resolved / hits", f"{_sec(m1, 'forecast_resolved')} / {_sec(m1, 'forecast_hits')}"),
+                        ("forecast evidence", _sec(m1, "forecast_evidence")), (f"EMA {_sec(m1, 'ema_fast_period')}", _sec(m1, "ema_fast")),
+                        ("close", _sec(m1, "close")), ("closed bar", _server_stamp(m1.get("closed_server"))),
+                        ("age (EA clock)", _age_word(c.get("m1_age_sec")))])},
+        {"key": "candles", "title": "ATR / CANDLE STATE", "note": "closed candles only; ages measured by the EA on its own clock before they left the terminal",
+         "rows": _rows([("candle state", _sec(c, "state")), ("EA says fresh", "yes" if q["ea_fresh"] is True else ("no" if q["ea_fresh"] is False else UNKNOWN)),
+                        ("EA data reason", q["ea_reason"] or ("—" if q["ea_fresh"] else UNKNOWN)),
+                        (f"ATR{_sec(c, 'atr_period')} M5", _sec(c, "atr5")), ("ATR M1", _sec(c, "atr1")), ("ATR M15", _sec(c, "atr15")),
+                        ("bid / ask", f"{_sec(c, 'bid')} / {_sec(c, 'ask')}"), ("spread", _sec(c, "spread_pts", " pts")),
+                        ("M1 closed", _server_stamp(c.get("m1_closed_server"))), ("M5 closed", _server_stamp(c.get("m5_closed_server"))),
+                        ("M15 closed", _server_stamp(c.get("m15_closed_server")))])},
+        {"key": "observed", "title": "OBSERVED EA STATE", "note": _sec(ob, "label") if ob else "the EA's own banner and gates — not a SignalMesh recommendation",
+         "rows": _rows([("EA banner", _sec(ob, "verdict")), ("EA near", _sec(ob, "near") if ob.get("near") else "nothing near"),
+                        ("EA final state", _sec(ob, "final")), ("EA final reason", _sec(ob, "final_reason")),
+                        ("EA gate words", _sec(ob, "gate") if ob.get("gate") else ("none" if ob else UNKNOWN)),
+                        ("algo trading", _sec(ob, "algo_trading")), ("auto scalp / pending auto", f"{_sec(ob, 'auto_scalp')} / {_sec(ob, 'pending_auto')}"),
+                        ("allow real (EA input)", _sec(ob, "allow_real")),
+                        ("scalp row", f"{_sec(sr, 'side')} · entry {_sec(sr, 'entry')} · SL {_sec(sr, 'sl')} · TP {_sec(sr, 'tp')} · lot {_sec(sr, 'lot')} · {_sec(sr, 'state')}"),
+                        ("radar up", f"{_sec(rd.get('up'), 'state')} · score {_sec(rd.get('up'), 'score')} · {_sec(rd.get('up'), 'pressure')} · level {_sec(rd.get('up'), 'level')}"),
+                        ("radar down", f"{_sec(rd.get('down'), 'state')} · score {_sec(rd.get('down'), 'score')} · {_sec(rd.get('down'), 'pressure')} · level {_sec(rd.get('down'), 'level')}"),
+                        ("NY trap high / low side", f"{_sec(ny, 'high_side')} / {_sec(ny, 'low_side')}")])},
+        {"key": "status", "title": "DEMO EA / MT5 STATUS", "note": "what the EA sees of its own account — no identity, no credentials",
+         "rows": _rows([("account mode", (row.account_mode or UNKNOWN).upper() if row else UNKNOWN),
+                        ("EA version", (row.ea_version or UNKNOWN) if row else UNKNOWN), ("magic", _sec(p, "magic")),
+                        ("broker symbol", (row.broker_symbol or UNKNOWN) if row else UNKNOWN),
+                        ("EA server clock", _server_stamp(p.get("ts_server"))), ("EA GMT clock", _server_stamp(p.get("ts_gmt")).replace(" server", " GMT") if p.get("ts_gmt") is not None else UNKNOWN),
+                        ("server offset (EA)", _sec(p, "server_offset_sec", "s")), ("heartbeat", _sec(p, "heartbeat_sec", "s")),
+                        ("balance / floating / day P&L", f"{_sec(acc, 'balance')} / {_sec(acc, 'floating')} / {_sec(acc, 'day_pnl')}"),
+                        ("open / pending (EA's)", f"{_sec(acc, 'open_positions')} / {_sec(acc, 'pending_orders')}"),
+                        ("manual positions / orders", f"{_sec(acc, 'manual_positions')} / {_sec(acc, 'manual_orders')}"),
+                        ("trades today", _sec(acc, "trades_today")), ("risk % / money (EA input)", f"{_sec(acc, 'risk_pct')} / {_sec(acc, 'risk_money')}"),
+                        ("last trade", _sec(acc, "last_trade"))])},
+        {"key": "record", "title": "EA RECORD (its loaded history)", "note": "done / won / lost per engine, with the EA's own evidence label — a demo record, never validated here",
+         "rows": _rows([(k, f"{_sec(rec.get(k), 'done')} done · {_sec(rec.get(k), 'won')} won · {_sec(rec.get(k), 'lost')} lost · {_sec(rec.get(k), 'evidence')}")
+                        for k in ("scalp", "qml", "pullback", "ny_trap", "radar")])},
+    ]
+    return {
+        "rule": RULE, "label": LABEL, "observed": OBSERVED, "source": SOURCE, "symbol": symbol,
+        "broker_symbol": (row.broker_symbol if row else ""), "quality": q, "has_data": row is not None,
+        "received_at": (aware(row.received_at) if row else None), "sections": sections, "plans": _plans(p),
+        "raw_json": json.dumps(p, indent=1, sort_keys=True) if p else "",
+    }
+
+
+def board(db: Session, selected: str = "", now: datetime | None = None) -> dict:
+    now = aware(now) if now else datetime.now(timezone.utc)
+    selected = selected.upper() if selected.upper() in SYMBOLS else SYMBOLS[0]
+    views = {s: view(latest_row(db, s), s, now) for s in SYMBOLS}
+    return {"rule": RULE, "label": LABEL, "source": SOURCE, "symbols": list(SYMBOLS), "selected": selected,
+            "view": views[selected], "views": views,
+            "counts": {s: count_rows(db, s) for s in SYMBOLS}, "now": now,
+            "authority": ("a DEMO EA's own observed state, stored verbatim and displayed — it creates, confirms and "
+                          "modifies nothing: no signal, no level, no gate, no threshold; the lanes, council, planner "
+                          "and executor never read it")}

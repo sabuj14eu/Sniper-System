@@ -460,3 +460,24 @@ model DARK until n≥20 per asset × behaviour; XTB account not reported.
 layers need no LLM at run time. The AI research lane (BB_AI_API_KEY) can
 be left unset with zero effect on the trade page. A paused Claude
 subscription pauses only new building; the box keeps measuring.
+
+## 10. ADDENDUM — v5.105 (2026-09-30): the METAL ANALYSIS witness
+
+- `/metal` shows the NRTR Gold/Silver EA's own observed state, from a
+  DEMO MT5 on the Windows box, under `ANALYSIS ONLY — DEMO — NOT A TRADE
+  SIGNAL`. Door `POST /webhooks/metal/telemetry`; table `metal_telemetry`
+  (verbatim, append-only, 14-day retention per metal); read model
+  `services/metal_analysis` (rule `metal-analysis-v1`).
+- The boundary is a test, not a sentence: `tests/test_metal_analysis_5105.py`
+  sweeps `app/` for readers (allow-list: webhooks, intel, models/__init__,
+  the module), bans decider imports both ways, pins the module's constants,
+  and proves the strongest snapshot changes bias / alignment / lane chain
+  not at all. A new reader of the table is a deliberate test change.
+- Laws it applies: a missing snapshot is UNKNOWN in every row, never a
+  direction; the EA's own `fresh: false` beats a fresh receipt; two clocks
+  (EA GMT vs receipt) — skew said, never corrected; bar stamps stay raw
+  server stamps, labelled; a REAL-account witness is flagged, not hidden.
+- Not done, Shyam's: the DEMO terminal on the Windows box (OPEN_ITEMS),
+  F7 on the 1.6.0 EA, and the shared-vs-dedicated secret decision.
+- Real money: NO GO, and not the page's call (OPEN_ITEMS says what would
+  change it).

@@ -16,6 +16,7 @@ from app.models.trading import (  # noqa: F401
     EconomicEvent,
     InstrumentSpec,
     MarketBias,
+    MetalTelemetry,
     MT5Account,
     RiskLimits,
     SavedScan,

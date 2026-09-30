@@ -1,3 +1,61 @@
+## 5.105 — 🥇 METAL ANALYSIS: the NRTR Gold/Silver EA as a DEMO data witness
+
+Shyam, 2026-09-30: "make one new page to show the NRTR data, only metal,
+so I can see it from the app and next we can analyse … this data only
+for analysis, not another trade signal." Built as a read-only evidence
+surface, with the hard boundary enforced in tests rather than promised.
+- **Door:** `POST /webhooks/metal/telemetry` (X-Brain-Secret, the same
+  header the EA's journal already uses). Body: the EA's snapshot
+  (`system: NQ-EA, kind: telemetry, mode: ANALYSIS_ONLY`, symbol, metal,
+  account_mode, two clocks, candles with EA-clock ages, m15 / m5 / m1,
+  observed state, scalp row, radar, NY, plan rows, account view, record).
+  Stored VERBATIM under the platform's receipt clock; unknown keys pass
+  through; the receiver reports what it kept (symbol, account mode, clock
+  skew, rows pruned). A body whose mode is not ANALYSIS_ONLY, whose kind
+  is not telemetry or whose symbol is not a metal is refused (400), never
+  reinterpreted. Nothing touches `Signal`.
+- **Read model:** `services/metal_analysis.py` (rule `metal-analysis-v1`):
+  FRESH / STALE / UNKNOWN on the platform's clock (3 heartbeats, floor
+  180 s); the EA's own `fresh: false` makes it STALE with the EA's reason
+  even when the snapshot is seconds old; no snapshot = UNKNOWN in every
+  row — never a direction, never neutral. Two clock witnesses (EA GMT vs
+  receipt) — skew is said, never corrected; bar stamps stay raw server
+  stamps, labelled. A REAL-account snapshot is kept and flagged in red.
+- **Page:** `/metal` (nav: MARKETS → 🥇 Metal Analysis), tabs
+  [XAUUSD · GOLD] [XAGUSD · SILVER], the identity/quality block first
+  (SOURCE · MODE · SIGNAL · DATA · LAST UPDATE · AGE), then M15 CONTEXT ·
+  M5 REGIME / STRUCTURE · M1 TRIGGER / FORECAST · ATR / CANDLE STATE ·
+  OBSERVED EA STATE · DEMO EA / MT5 STATUS · EA RECORD · OBSERVED EA PLAN
+  (every row `OBSERVED FROM DEMO EA`) · RAW TELEMETRY fold-out. Every
+  page carries `ANALYSIS ONLY — DEMO — NOT A TRADE SIGNAL`.
+- **Boundary, tested (`tests/test_metal_analysis_5105.py`):** no decider
+  (desk, verdict, structural panel, live opps, decision chain, alignment,
+  bias card, combined context, session cards, behaviour, scalp watch,
+  sweeper, collector, bridge, planner, api_v1, trading, session center …)
+  imports the module or the table; the readers are an explicit allow-list
+  over the whole `app/` tree; the module imports no network or decider and
+  names no macro input; its constants are an explicit list (no threshold
+  of the platform's lives there); the strongest BULLISH snapshot changes
+  CURRENT BIAS, the alignment's sources and the lane chain not at all,
+  with opposite macro context on both sides; stale / missing / partial
+  snapshots stay STALE / UNKNOWN; the page renders with telemetry absent.
+- **Sender:** NRTR_QML_MetalScalper **1.6.0** (repo
+  `NRTR_BOSS_LearningPanel.mq5`): `InpTelemetryUrl`, `InpTelemetrySec`
+  (60), `InpTelemetryDemoOnly` (on: a REAL account never sends). Runs
+  after `NqTrade`, no queue, a failed POST is a Print. Deployment: a
+  separate DEMO MT5 on the Windows box, Algo Trading OFF — a witness.
+- **Migration note:** NEW TABLE `metal_telemetry` (id, symbol,
+  broker_symbol, source, ea_version, account_mode, mode, received_at,
+  ts_server, ts_gmt, ea_fresh, payload JSON, rule; indexes on symbol and
+  received_at). `init_db` creates it on restart; no ALTER on any existing
+  table. Deploy: backup → `docker compose up -d --build` → `/readyz` 200
+  → `curl -X POST …/webhooks/metal/telemetry` with the secret answers
+  `{"ok": true, "stored": 1, …}` → `/metal` shows DATA: FRESH.
+- **Real money: NO GO, and not this page's call.** There is no automatic
+  path from DEMO to REAL. The page exists so the evidence can be read;
+  the decision is a separate, human review after enough observations
+  (see OPEN_ITEMS).
+
 ## 5.104 — every Trade Desk lane carries its DECISION CHAIN
 
 Shyam, 2026-09-24: "every desk lane must show exactly what counted toward

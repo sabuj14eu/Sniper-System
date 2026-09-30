@@ -1,0 +1,125 @@
+{% extends "dash/_base.html" %}
+{% block title %}Metal Analysis — NRTR witness{% endblock %}
+{% block content %}
+{# ══ 🥇 METAL ANALYSIS (v5.105, metal-analysis-v1) ═══════════════════════
+   The NRTR Gold/Silver EA (a DEMO data witness on the Windows box) posts a
+   snapshot of its own panel; this page shows it. Every value is the EA's
+   OBSERVED state. Nothing here is a level, a gate, a threshold or a signal
+   of the platform's own, and no engine reads this data (tests over the
+   import graph). Telemetry absent → every row UNKNOWN, never a value. ══ #}
+{% set v = b.view %}
+{% set q = v.quality %}
+{% set q_style = {'FRESH':'bg-emerald-500/20 text-emerald-200 border-emerald-500/40',
+                  'STALE':'bg-amber-500/20 text-amber-200 border-amber-500/40',
+                  'UNKNOWN':'bg-slate-700/60 text-slate-200 border-slate-500/40'} %}
+
+<div class="mb-3">
+  <h1 class="text-xl font-bold text-slate-100">🥇 METAL ANALYSIS</h1>
+  <div class="text-[11px] text-slate-500">────────────────────────────────────</div>
+  <p class="text-xs text-slate-400 mt-1">
+    <b class="text-amber-300">{{ b.label }}.</b>
+    The NRTR Gold/Silver EA on a <b>DEMO</b> MT5 reports what its own panel shows; this page displays it so the
+    evidence can be read and, later, analysed. It is a read-only surface: {{ b.authority }}.
+  </p>
+</div>
+
+<div class="flex flex-wrap gap-1 mb-4">
+  {% for s in b.symbols %}
+  {% set vs = b.views[s] %}
+  <a href="/metal?symbol={{ s }}" class="px-3 py-1 rounded text-[11px] font-semibold
+     {{ 'bg-sky-500/25 text-sky-200' if b.selected == s else 'bg-slate-800 text-slate-400 hover:text-slate-200' }}">
+    [{{ 'XAUUSD' if s == 'GOLD' else 'XAGUSD' }} · {{ s }}]
+    <span class="ml-1 {{ 'text-emerald-300' if vs.quality.state == 'FRESH' else ('text-amber-300' if vs.quality.state == 'STALE' else 'text-slate-500') }}">{{ vs.quality.state }}</span>
+  </a>
+  {% endfor %}
+</div>
+
+{# ── identity + data quality, the first thing the eye lands on ─────── #}
+<div class="rounded-xl border p-3 mb-4 {{ q_style[q.state] }}">
+  <div class="grid sm:grid-cols-2 gap-x-6 gap-y-1 text-[12px] font-mono">
+    <div>SOURCE: <b>{{ v.source }}</b>{% if v.broker_symbol %} · {{ v.broker_symbol }}{% endif %} → {{ v.symbol }}</div>
+    <div>MODE: <b>ANALYSIS ONLY — DEMO</b></div>
+    <div>SIGNAL: <b>NOT A TRADE SIGNAL</b></div>
+    <div>RULE: {{ v.rule }} · snapshots kept: {{ b.counts[v.symbol] }}</div>
+    <div class="sm:col-span-2 mt-1 text-[14px]">DATA: <b>{{ q.state }}</b></div>
+    <div>LAST UPDATE: {% if q.received_at %}{{ q.received_at.strftime('%Y-%m-%d %H:%M:%S') }} UTC (platform receipt clock){% else %}never{% endif %}</div>
+    <div>AGE: {{ q.age }}{% if q.limit_sec %} · stale past {{ q.limit_sec }}s{% endif %}</div>
+    <div class="sm:col-span-2 text-[11px] opacity-90">{{ q.reason }}</div>
+    {% if q.skew_sec is not none %}<div class="sm:col-span-2 text-[11px] opacity-90">clock witnesses: EA GMT vs platform receipt = {{ '%+d' % q.skew_sec }}s{% if q.skew_sec|abs > 120 %} — <b>SKEW</b>{% endif %}</div>{% endif %}
+    {% for n in q.notes %}<div class="sm:col-span-2 text-[11px] {{ 'text-rose-300 font-semibold' if 'REAL ACCOUNT' in n or 'SKEW' in n else 'opacity-80' }}">⚠ {{ n }}</div>{% endfor %}
+  </div>
+</div>
+
+{% if not v.has_data %}
+<div class="rounded-xl border border-slate-700 bg-slate-900/60 p-4 text-sm text-slate-300 mb-4">
+  <b>NO TELEMETRY RECEIVED for {{ v.symbol }}.</b>
+  <div class="text-[11px] text-slate-500 mt-1">
+    Every row below reads UNKNOWN. UNKNOWN is not neutral, not a direction and not an absence of risk — it is the
+    honest word for "the witness has not spoken". The door is <code>POST /webhooks/metal/telemetry</code>
+    (X-Brain-Secret); the EA sends when <code>InpTelemetryUrl</code> is set on a DEMO account.
+  </div>
+</div>
+{% endif %}
+
+{# ── the sections, each a list of (label → value) read from the snapshot ── #}
+<div class="grid lg:grid-cols-2 gap-3">
+{% for sec in v.sections %}
+<div class="rounded-xl border border-slate-800 bg-slate-900/50 p-3">
+  <div class="flex items-baseline justify-between">
+    <h2 class="text-[12px] font-bold text-slate-200 tracking-wide">{{ sec.title }}</h2>
+    <span class="text-[10px] {{ 'text-emerald-400' if q.state == 'FRESH' else ('text-amber-400' if q.state == 'STALE' else 'text-slate-500') }}">{{ q.state }}</span>
+  </div>
+  <div class="text-[10px] text-slate-500 mb-2">{{ sec.note }}</div>
+  <table class="w-full text-[11px]">
+    {% for r in sec.rows %}
+    <tr class="border-t border-slate-800/60">
+      <td class="py-0.5 pr-2 text-slate-500 whitespace-nowrap align-top">{{ r.k }}</td>
+      <td class="py-0.5 font-mono {{ 'text-slate-500' if r.v == 'UNKNOWN' else 'text-slate-200' }}">{{ r.v }}</td>
+    </tr>
+    {% endfor %}
+  </table>
+</div>
+{% endfor %}
+</div>
+
+{# ── the EA's plan rows: observed, never ours ─────────────────────────── #}
+<div class="rounded-xl border border-slate-800 bg-slate-900/50 p-3 mt-3">
+  <h2 class="text-[12px] font-bold text-slate-200 tracking-wide">OBSERVED EA PLAN</h2>
+  <div class="text-[10px] text-slate-500 mb-2">
+    Entry / SL / TP are <b class="text-amber-300">{{ v.observed }}</b> — the EA's own limit, stop and market rows as its board shows them.
+    They are not SignalMesh levels, not recommendations, and the lanes never read them.
+  </div>
+  {% if v.plans %}
+  <div class="overflow-x-auto">
+  <table class="w-full text-[11px] font-mono">
+    <tr class="text-slate-500 text-left">
+      <th class="pr-2">slot</th><th class="pr-2">tf</th><th class="pr-2">side</th><th class="pr-2">order</th>
+      <th class="pr-2">status</th><th class="pr-2">entry</th><th class="pr-2">SL</th><th class="pr-2">TP1</th><th class="pr-2">TP2</th>
+      <th class="pr-2">placed</th><th class="pr-2">made</th><th>provenance</th>
+    </tr>
+    {% for pl in v.plans %}
+    <tr class="border-t border-slate-800/60 text-slate-300">
+      <td class="pr-2">{{ pl.slot }}</td><td class="pr-2">{{ pl.tf }}</td><td class="pr-2">{{ pl.side }}</td><td class="pr-2">{{ pl.order }}</td>
+      <td class="pr-2">{{ pl.status }}</td><td class="pr-2">{{ pl.entry }}</td><td class="pr-2">{{ pl.sl }}</td><td class="pr-2">{{ pl.tp1 }}</td><td class="pr-2">{{ pl.tp2 }}</td>
+      <td class="pr-2">{{ pl.placed }}</td><td class="pr-2 whitespace-nowrap">{{ pl.made_at }}</td><td class="text-amber-300/80">{{ pl.provenance }}</td>
+    </tr>
+    {% endfor %}
+  </table>
+  </div>
+  {% else %}
+  <div class="text-[11px] text-slate-500 font-mono">plan rows: UNKNOWN{% if v.has_data %} (the snapshot carried no plan rows){% endif %}</div>
+  {% endif %}
+</div>
+
+{# ── fold-out: the snapshot verbatim ──────────────────────────────────── #}
+<details class="rounded-xl border border-slate-800 bg-slate-950/60 p-3 mt-3 text-[10px]">
+  <summary class="cursor-pointer text-slate-400 font-semibold">RAW TELEMETRY — the snapshot as received, verbatim (append-only; unknown keys pass through)</summary>
+  {% if v.raw_json %}<pre class="mt-2 text-slate-400 whitespace-pre-wrap break-all">{{ v.raw_json }}</pre>
+  {% else %}<div class="mt-2 text-slate-500">UNKNOWN — no snapshot stored for {{ v.symbol }}</div>{% endif %}
+</details>
+
+<div class="text-[10px] text-slate-600 mt-3">
+  {{ v.rule }} · the witness must be a DEMO account · there is no automatic path from DEMO to REAL · a stale or
+  missing snapshot is never a valid reading · nothing on this page creates, confirms or modifies a level or a verdict
+</div>
+{% endblock %}

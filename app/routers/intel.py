@@ -895,6 +895,23 @@ def external_page(request: Request, symbol: str = "",
     })
 
 
+@router.get("/metal")
+def metal_page(request: Request, symbol: str = "",
+               db: Session = Depends(get_db),
+               user: User = Depends(current_user)):
+    """🥇 METAL ANALYSIS (v5.105) — the NRTR Gold/Silver EA's own observed
+    state, displayed. ANALYSIS ONLY — DEMO — NOT A TRADE SIGNAL. The page
+    reads `services/metal_analysis` and nothing else reads it: no lane,
+    council, planner, slot or executor. Renders with telemetry absent
+    (every row UNKNOWN) rather than inventing a value."""
+    from app.services.metal_analysis import board
+
+    return templates.TemplateResponse(request, "dash/metal.html", {
+        "user": user, "active": "metal",
+        "b": board(db, (symbol or "").upper(), utcnow()),
+    })
+
+
 @router.get("/desk")
 def trade_desk(request: Request, symbol: str = "", brief_error: str = "",
                db: Session = Depends(get_db),

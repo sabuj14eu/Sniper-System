@@ -1005,6 +1005,40 @@ async def brain_external(request: Request, db: Session = Depends(get_db),
     return {"ok": True, "source": source, **counts}
 
 
+@router.post("/metal/telemetry")
+async def metal_telemetry(request: Request, db: Session = Depends(get_db),
+                          x_brain_secret: str | None = Header(None)):
+    """🥇 v5.105 — the NRTR Gold/Silver EA's ANALYSIS ONLY heartbeat
+    (`NRTR_QML_MetalScalper` 1.6.0, a DEMO data witness on the Windows
+    box). Body: the EA's snapshot, `{"system":"NQ-EA","kind":"telemetry",
+    "mode":"ANALYSIS_ONLY","symbol":"XAUUSD","metal":"GOLD", …}` — stored
+    VERBATIM (append-only; unknown keys pass through) under the platform's
+    own receipt clock, and read back only by `services/metal_analysis`
+    for the /metal page.
+
+    NOT A SIGNAL DOOR: nothing here touches `Signal`, a lane, a plan, a
+    gate, a threshold or an executor, and a body whose `mode` is not
+    ANALYSIS_ONLY or whose `kind` is not telemetry is refused (400) rather
+    than reinterpreted. The receiver reports what it stored, so both ends
+    can compare (a push is not delivered until the receiver says so).
+    """
+    _check_secret(x_brain_secret)
+    from app.services.metal_analysis import store
+
+    body = await request.json()
+    if not isinstance(body, dict):
+        raise HTTPException(400, "body must be a JSON object")
+    try:
+        result = store(db, body, utcnow())
+    except ValueError as exc:
+        raise HTTPException(400, str(exc))
+    db.add(WebhookLog(source="nrtr-ea", endpoint="/webhooks/metal/telemetry",
+                      payload={"symbol": result["symbol"], "account_mode": result["account_mode"],
+                               "skew_sec": result["skew_sec"], "pruned": result["pruned"]}))
+    db.commit()
+    return {"ok": True, **result}
+
+
 @router.post("/brain/incident")
 async def brain_incident(request: Request, db: Session = Depends(get_db),
                          x_brain_secret: str | None = Header(None)):

@@ -1650,3 +1650,30 @@ class InstrumentSpec(Base):
     source: Mapped[str] = mapped_column(String(160), default="")         # who witnessed it
     witnessed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
     recorded_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class MetalTelemetry(Base):
+    """v5.105 — 🥇 METAL ANALYSIS: one heartbeat snapshot from the NRTR
+    Gold/Silver EA (`NRTR_QML_MetalScalper`, a DEMO data witness on the
+    Windows box). The payload is stored VERBATIM, append-only, under the
+    platform's own receipt clock; every field the page shows is read from
+    it and labelled OBSERVED. ANALYSIS ONLY — DEMO — NOT A TRADE SIGNAL:
+    no reader of this table is a planner, a council, a lane, a slot or an
+    executor (tests over the import graph), and nothing here is ever a
+    level, a gate or a threshold of the platform's own."""
+
+    __tablename__ = "metal_telemetry"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    symbol: Mapped[str] = mapped_column(String(32), index=True)          # canonical: GOLD | SILVER
+    broker_symbol: Mapped[str] = mapped_column(String(32), default="")   # as the terminal names it (XAUUSD …)
+    source: Mapped[str] = mapped_column(String(64), default="")          # NRTR_QML_MetalScalper
+    ea_version: Mapped[str] = mapped_column(String(16), default="")
+    account_mode: Mapped[str] = mapped_column(String(8), default="")     # demo | real (as the EA reports it)
+    mode: Mapped[str] = mapped_column(String(16), default="ANALYSIS_ONLY")
+    received_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, index=True)
+    ts_server: Mapped[int | None] = mapped_column(Integer, nullable=True)   # EA's broker clock, epoch seconds, raw
+    ts_gmt: Mapped[int | None] = mapped_column(Integer, nullable=True)      # EA's GMT clock, epoch seconds, raw
+    ea_fresh: Mapped[bool | None] = mapped_column(Boolean, nullable=True)   # the EA's own candle-freshness word
+    payload: Mapped[dict] = mapped_column(JSON, default=dict)               # verbatim, append-only
+    rule: Mapped[str] = mapped_column(String(24), default="metal-analysis-v1")

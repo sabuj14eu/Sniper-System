@@ -1,3 +1,54 @@
+## 🥇 METAL ANALYSIS — the NRTR DEMO witness (opened 2026-09-30, v5.105)
+
+**PLATFORM — BUILT v5.105:** door `POST /webhooks/metal/telemetry`, read
+model `services/metal_analysis`, page `/metal`, table `metal_telemetry`
+(new; created on restart), 9 tests over the boundary. Nothing on the
+lanes, council, planner, slots or executor changed (tests over the
+import graph). Deploy ceremony in CHANGELOG 5.105.
+
+**WINDOWS BOX — SHYAM'S, NOT DONE:** stand up the witness.
+1. A SECOND MT5 terminal logged into a **DEMO** account (never the real
+   XTB account, never the executor accounts 52901228 / 52834417 — those
+   are the bots' and the platform's Iron Rule 1 says nothing else may
+   touch an executor's terminal). Trading permission off if the broker
+   allows it; Algo Trading button OFF in any case.
+2. `NRTR_QML_MetalScalper.mq5` **1.6.0** (repo NRTR_BOSS_LearningPanel.mq5,
+   branch `claude/modest-meitner-8ma5qm`, commit e10f695) compiled with
+   F7 = 0 errors (F7 was NOT run here — no MetaEditor in the build box;
+   the surrogate g++ compile and 140 whole-EA checks passed).
+3. On XAUUSD M1 and XAGUSD M1 charts: `InpTelemetryUrl =
+   https://status.signalmesh.dev/webhooks/metal/telemetry`,
+   `InpSignalMeshSecret = <the brain webhook secret, fingerprint
+   341d37cc77a6>`, `InpAllowRealAccount = false`, leave `InpJournalToFile`
+   on, leave `InpSignalMeshUrl` EMPTY unless the journal mirror is wanted
+   too. Allow the URL under Tools → Options → Expert Advisors → WebRequest.
+4. Proof: Experts log prints `NQ telemetry: snapshot accepted by
+   SignalMesh (ANALYSIS ONLY)`; `/metal` shows DATA: FRESH with the
+   broker symbol; `webhook_logs` rows with endpoint
+   `/webhooks/metal/telemetry` and `source = nrtr-ea`.
+
+**THE SECRET IS SHARED, NOT NEW.** The EA authenticates with the brain
+webhook secret. That widens who holds it (a Windows terminal input). A
+dedicated `BB_METAL_WEBHOOK_SECRET` is one config field and one line in
+`_check_secret`'s caller — deferred, explicit decision needed: either a
+separate secret (recommended before the witness leaves DEMO) or accept
+the shared one for the DEMO experiment.
+
+**BOT SIDE — nothing required.** The witness talks to the platform only;
+nginx on the Contabo box does not mirror `/webhooks/metal/*` anywhere and
+must not. `docs/MESSAGE_TO_BOT_SIDE_2026-09-30.md` says so in their words.
+
+**REAL MONEY — NO GO, by construction.** The page shows the EA's own
+record with the EA's own evidence labels (`n<20 = luck`, `n<100 = early`);
+none of it is validated on this platform's data, none of it is out of
+sample, and a demo record is a hypothesis generator (Evidence Authority).
+The review that could change this is a separate, human one, after the
+witness has run long enough that the EA's own labels read `n>=100` per
+engine per metal AND the platform's own outcome tables agree (two
+independent populations). Until then the answer to "real money go or no
+go" is **NO GO**, and this page cannot say otherwise however green it
+looks. Delete this paragraph only with the review's proof.
+
 ## REAL-MONEY LEDGER — both sides, after the bot session's relay (2026-09-23)
 
 The bot side (brother-developer bc87aa5 / 7ffaa7f) answered the platform's
