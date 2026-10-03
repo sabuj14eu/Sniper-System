@@ -1,3 +1,37 @@
+## 5.112 — COT: the CFTC's own categories, both key spellings, the full record per week, the pull state from the database
+
+**No schema change.** Deploy: `cd /srv/brotherbot && git pull && docker compose up -d --build app` → `/readyz` reads 5.112.
+
+The first live pull (5.111, 2026-10-03) stored 156 weeks of COMEX gold and
+showed two faults on the page: producer/merchant read UNKNOWN, and PULL
+STATE read "no pull attempted yet" beside rows the pull had just stored.
+- **Producer/merchant was UNKNOWN because the CFTC spells those columns
+  without `_all`** (`prod_merc_positions_long`) while managed money carries it
+  (`m_money_positions_long_all`). Every category now has both spellings as
+  candidates; the first present wins; absent stays UNKNOWN, never invented.
+- **The CFTC's own categories are preserved, as named, from the verbatim
+  row:** Disaggregated — producer/merchant · swap dealers · managed money ·
+  other reportables · nonreportable; TFF — dealer/intermediary · asset
+  manager/institutional · leveraged funds · other reportables · nonreportable.
+  Each with long · short · NET = LONG − SHORT · CHANGE = net − previous net
+  (from our stored weeks). Nothing merged.
+- **The record per week is the one Shyam listed:** instrument / contract ·
+  report date · publication (scheduled: CFTC Friday 15:30 ET, labelled as
+  derived) · trader category · long · short · net · w/w net change · open
+  interest · historical percentile (speculative net over the stored weeks,
+  n first) · source dataset (id) · source URL · ingestion timestamp · report
+  age. On the page, per instrument: **DATA STATUS = FRESH REPORT · MARKET AGE
+  = N DAYS · SIGNAL STATUS = NONE · ALIGNMENT CONTRIBUTION = 0.** The card
+  line says the same, every time, and ends "descriptive only, never a
+  direction".
+- **PULL STATE is read from the pull record** (`webhook_logs`, endpoint
+  `/cot/pull`) rather than one worker's memory — the app runs several
+  workers, and the one that rendered the page was not the one that pulled.
+- **Tests:** categories from the verbatim row with the live spellings; the
+  absent category UNKNOWN; scheduled publication, ingestion, age; the three
+  statuses and the zero on the page and the line; the pull state surviving a
+  fresh worker.
+
 ## 5.111 — the COT pull explains itself and needs no hand: your dataset ids first, fallbacks, visible pull state, one-click pull
 
 **No schema change.** Deploy: `cd /srv/brotherbot && git pull && docker compose up -d --build app` → `/readyz` reads 5.111

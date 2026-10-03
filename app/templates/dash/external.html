@@ -59,13 +59,20 @@
       </div>
       <div class="text-[10px] text-slate-500">{{ i.freshness.note }}</div>
       {% if i.rows %}
+      {% set r0 = i.rows[0] %}
+      <div class="grid grid-cols-2 sm:grid-cols-4 gap-1 mt-1 text-[10px] font-mono">
+        <div class="rounded bg-black/30 p-1"><div class="text-slate-500">DATA STATUS</div><b class="{{ 'text-emerald-300' if i.freshness.state == 'FRESH' else 'text-amber-300' }}">{{ i.freshness.state }} REPORT</b></div>
+        <div class="rounded bg-black/30 p-1"><div class="text-slate-500">MARKET AGE</div><b class="text-slate-200">{{ r0.report_age_days }} DAYS</b></div>
+        <div class="rounded bg-black/30 p-1"><div class="text-slate-500">SIGNAL STATUS</div><b class="text-slate-200">NONE</b></div>
+        <div class="rounded bg-black/30 p-1"><div class="text-slate-500">ALIGNMENT CONTRIBUTION</div><b class="text-slate-200">0</b></div>
+      </div>
       <div class="text-[10px] text-slate-400 mt-1 font-mono">{{ i.line }}</div>
       <div class="overflow-x-auto mt-1">
       <table class="w-full text-[10px] font-mono">
-        <tr class="text-slate-500 text-left"><th class="pr-2">report date</th><th class="pr-2">trader category</th><th class="pr-2">long</th><th class="pr-2">short</th><th class="pr-2">net</th><th class="pr-2">change in net</th><th class="pr-2">OI</th><th class="pr-2">percentile</th><th>source</th></tr>
+        <tr class="text-slate-500 text-left"><th class="pr-2">report date</th><th class="pr-2">trader category (CFTC's)</th><th class="pr-2">long</th><th class="pr-2">short</th><th class="pr-2">net</th><th class="pr-2">w/w net change</th><th class="pr-2">OI</th><th class="pr-2">percentile (speculative net)</th><th class="pr-2">published (scheduled)</th><th class="pr-2">ingested</th><th>source</th></tr>
         {% for r in i.rows %}
         {% for c in r.categories %}
-        <tr class="border-t border-slate-800/60 text-slate-300 {{ 'opacity-70' if c.role == 'commercial' else '' }}">
+        <tr class="border-t border-slate-800/60 text-slate-300 {{ '' if c.name == r.spec_class else 'opacity-75' }}">
           <td class="pr-2 whitespace-nowrap">{% if loop.first %}{{ r.report_date.strftime('%Y-%m-%d') }}{% endif %}</td>
           <td class="pr-2 whitespace-nowrap">{{ c.name }}</td>
           <td class="pr-2">{{ '{:,}'.format(c.long) if c.long is not none else 'UNKNOWN' }}</td>
@@ -74,12 +81,15 @@
           <td class="pr-2">{{ '{:+,}'.format(c.net_change) if c.net_change is not none else '—' }}</td>
           <td class="pr-2">{% if loop.first %}{{ '{:,}'.format(r.open_interest) if r.open_interest is not none else 'UNKNOWN' }}{% endif %}</td>
           <td class="pr-2 whitespace-nowrap">{% if loop.first %}{{ r.spec_pct.label }}{% endif %}</td>
-          <td class="text-slate-500 whitespace-nowrap">{% if loop.first %}<a href="{{ r.source_url }}" target="_blank" rel="noopener noreferrer" class="underline">CFTC</a> · {{ r.ingest }}{% endif %}</td>
+          <td class="pr-2 whitespace-nowrap">{% if loop.first %}{{ r.published_at.strftime('%Y-%m-%d %H:%M') }} UTC{% endif %}</td>
+          <td class="pr-2 whitespace-nowrap">{% if loop.first %}{{ r.fetched_at.strftime('%Y-%m-%d %H:%M') if r.fetched_at else 'UNKNOWN' }} · {{ r.ingest }}{% endif %}</td>
+          <td class="text-slate-500 whitespace-nowrap">{% if loop.first %}<a href="{{ r.source_url }}" target="_blank" rel="noopener noreferrer" class="underline">{{ r.dataset }} {{ r.dataset_id }}</a>{% endif %}</td>
         </tr>
         {% endfor %}
         {% endfor %}
       </table>
       </div>
+      <div class="text-[9px] text-slate-600 mt-1">NET = LONG − SHORT · CHANGE = net − previous net (computed from our stored weeks) · percentile = where the speculative net sits among the stored weeks · {{ r0.published_note }} · a category with no CFTC figures stays UNKNOWN, never invented</div>
       <div class="text-[9px] text-slate-600 mt-1">{{ i.rows[0].market_name }} · contract {{ i.rows[0].contract_code }} · {{ i.rows[0].dataset }} report</div>
       {% else %}
       <div class="font-mono text-slate-500 mt-1">UNKNOWN — no report stored for {{ i.instrument }}</div>

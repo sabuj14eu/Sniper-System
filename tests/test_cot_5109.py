@@ -20,8 +20,8 @@ def _disagg(market, date, oi, mml, mms, pml, pms, code="088691"):
     return {"market_and_exchange_names": market, "report_date_as_yyyy_mm_dd": f"{date}T00:00:00.000",
             "cftc_contract_market_code": code, "open_interest_all": str(oi),
             "m_money_positions_long_all": str(mml), "m_money_positions_short_all": str(mms),
-            "prod_merc_positions_long_all": str(pml), "prod_merc_positions_short_all": str(pms),
-            "swap_positions_long_all": "1", "change_in_open_interest_all": "0"}
+            "prod_merc_positions_long": str(pml), "prod_merc_positions_short": str(pms),
+            "swap_positions_long_all": "1", "swap__positions_short_all": "2", "change_in_open_interest_all": "0"}
 
 
 def _tff(market, date, oi, lml, lms, aml, ams, code="133741"):
@@ -94,11 +94,18 @@ def test_the_pull_stores_append_only_computes_week_on_week_from_our_rows_and_rec
         assert freshness(h[0]["report_date"], now + timedelta(days=12))["state"] == "STALE"
         assert freshness(None, now)["state"] == "UNKNOWN"
         ln = line(db, "GOLD", now)
-        assert "COT GOLD as of 2026-09-30 (FRESH)" in ln and "managed money net +140,000 (+12,000 w/w, 100th percentile of 2 weeks — too few weeks to lean on)" in ln
-        assert "OI 450,000" in ln and "background evidence for the swing lane" in ln
-        assert h[0]["categories"][0]["name"] == "managed money" and h[0]["categories"][1]["net"] == -160000 and h[0]["categories"][1]["net_change"] == -6000
-        assert h[1]["spec_pct"]["label"] == "100th percentile of 1 weeks — too few weeks to lean on"
-        assert "DATA, not a direction" in ln and "BULLISH" not in ln and "BEARISH" not in ln
+        assert ln.startswith("COT GOLD as of 2026-09-30 · DATA STATUS FRESH REPORT · MARKET AGE ") and "SIGNAL STATUS NONE · alignment contribution 0" in ln
+        assert "managed money net +140,000 (w/w +12,000, 100th percentile of 2 weeks — too few weeks to lean on)" in ln
+        assert "producer/merchant net -160,000" in ln and "OI 450,000" in ln and "descriptive only, never a direction" in ln
+        # every CFTC category of the report, as named, from the verbatim row; absent ones UNKNOWN, never invented
+        cats = {c["name"]: c for c in h[0]["categories"]}
+        assert list(cats) == ["producer/merchant", "swap dealers", "managed money", "other reportables", "nonreportable"]
+        assert cats["producer/merchant"]["net"] == -160000 and cats["producer/merchant"]["net_change"] == -6000, "read from prod_merc_positions_long (no _all)"
+        assert cats["swap dealers"]["long"] == 1 and cats["swap dealers"]["short"] == 2 and cats["swap dealers"]["net"] == -1
+        assert cats["other reportables"]["long"] is None and cats["nonreportable"]["present"] is False
+        assert h[0]["published_at"].isoformat().startswith("2026-10-02T19:30") and h[0]["fetched_at"] is not None and h[0]["report_age_days"] >= 0
+        assert h[0]["dataset_id"] == "kh3c-gbw2" and h[1]["spec_pct"]["label"] == "100th percentile of 1 weeks — too few weeks to lean on"
+        assert "never a direction" in ln and "BULLISH" not in ln and "BEARISH" not in ln
         assert "UNKNOWN — no report stored" in line(db, "BTC", now) and "no CFTC contract tracked" in line(db, "EURUSD", now)
         b = board(db, "", now)
         assert [i["instrument"] for i in b["instruments"]] == ["GOLD", "SILVER", "BTC", "ETH"]
@@ -121,7 +128,8 @@ def test_the_external_page_and_the_alignment_card_show_positioning_as_numbers_on
         rows, _ = parse_rows("tff", [_tff("BITCOIN - CHICAGO MERCANTILE EXCHANGE", wk, 30000, 9000, 12000, 7000, 2000)])
         store(db, rows, now=now)
         a = evidence_alignment(db, "BTC", now=now, lane="swing")
-        assert a["current"]["cot"]["line"].startswith(f"COT BTC as of {wk} (FRESH): leveraged funds net -3,000")
+        assert a["current"]["cot"]["line"].startswith(f"COT BTC as of {wk} · DATA STATUS FRESH REPORT") and "leveraged funds net -3,000" in a["current"]["cot"]["line"]
+        assert "alignment contribution 0" in a["current"]["cot"]["line"]
         assert all(s["kind"] != "cot" for s in a["sources"]), "positioning is never a counted source"
         for lane in ("scalp", "intraday", "session"):
             a = evidence_alignment(db, "BTC", now=now, lane=lane)
@@ -134,8 +142,9 @@ def test_the_external_page_and_the_alignment_card_show_positioning_as_numbers_on
     page = user_client.get("/external?symbol=BTC").text
     t = page_content(page)
     assert "CFTC COMMITMENTS OF TRADERS" in t and "POSITIONING DATA — NOT A VIEW, NOT A DIRECTION" in t
-    assert "leveraged funds" in t and "-3,000" in t and "asset manager" in t and "percentile" in t and "Paste CFTC API rows" not in t
-    assert "trader category" in t and "change in net" in t
+    assert "leveraged funds" in t and "-3,000" in t and "asset manager/institutional" in t and "percentile" in t and "Paste CFTC API rows" not in t
+    assert "trader category (CFTC's)" in t and "w/w net change" in t and "DATA STATUS" in t and "SIGNAL STATUS" in t and "NONE" in t
+    assert "ALIGNMENT CONTRIBUTION" in t and "published (scheduled)" in t and "ingested" in t and "dealer/intermediary" in t
     # an admin pastes the API rows by hand (the build box cannot reach cftc.gov; the server may not either)
     body = {"dataset": "disagg", "rows_json": '[' + __import__("json").dumps(
         _disagg("SILVER - COMMODITY EXCHANGE INC.", wk, 150000, 60000, 20000, 10000, 70000, code="084691")) + ']'}
@@ -256,8 +265,14 @@ def test_the_pull_state_is_always_on_the_page_and_an_admin_can_pull_now(client, 
     from app.services import cot
 
     cot._state.update({"last_started": None, "last_finished": None, "running": False, "last_result": None})
+    from app.database import SessionLocal
+    from app.models.platform import WebhookLog
+
+    with SessionLocal() as db:                   # the state is read from the pull RECORD, not this worker's memory
+        db.query(WebhookLog).filter(WebhookLog.endpoint == "/cot/pull").delete(synchronize_session=False)
+        db.commit()
     page = user_client.get("/external").text
-    assert "PULL STATE: no pull attempted yet" in page and "dataset ids tried in order: disagg kh3c-gbw2 → 72hh-3qpy" in page
+    assert "PULL STATE: no pull recorded yet" in page and "dataset ids tried in order: disagg kh3c-gbw2 → 72hh-3qpy" in page
     assert "Pull from the CFTC now" not in page
     monkeypatch.setattr(cot, "fetch_dataset", lambda ds, **k: ([], f"{ds}: ConnectionError", [
         {"dataset": ds, "id": "kh3c-gbw2", "instrument": "GOLD", "attempt": "starts_with", "error": "ConnectionError"}]))
@@ -266,5 +281,7 @@ def test_the_pull_state_is_always_on_the_page_and_an_admin_can_pull_now(client, 
     page = admin_client.get("/external").text
     assert "Pull from the CFTC now" in page and "failed: disagg: disagg: ConnectionError" in page and "every attempt of the last pull" in page
     assert cot._state["last_result"]["trigger"].startswith("admin")
+    cot._state.update({"last_started": None, "last_finished": None, "running": False, "last_result": None})
+    assert "(admin" in user_client.get("/external").text, "another worker (fresh memory) still reads the same pull record from the database"
     assert user_client.post("/external/cot/pull", follow_redirects=False).status_code == 403
     cot._state.update({"last_started": None, "last_finished": None, "running": False, "last_result": None})

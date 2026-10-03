@@ -70,18 +70,36 @@ UNKNOWN = "UNKNOWN"
 # futures-only twins second. Whichever answers with rows is recorded in the pull state.
 DATASET_IDS = {"disagg": ("kh3c-gbw2", "72hh-3qpy"), "tff": ("gqe7-ih5q", "gpe5-46if")}
 SOCRATA = "https://publicreporting.cftc.gov/resource/{id}.json"
+def _keys(stem: str, side: str) -> tuple:
+    """The CFTC spells some columns with `_all` and some without (seen live
+    2026-10-03: `m_money_positions_long_all` answers, `prod_merc_positions_long_all`
+    does not). Both spellings are candidates; the first present wins."""
+    return (f"{stem}_positions_{side}_all", f"{stem}_positions_{side}", f"{stem}__positions_{side}_all", f"{stem}__positions_{side}")
+
+
+# the CFTC's OWN trader categories per report, preserved as named — never merged, never invented
+CATEGORIES = {
+    "disagg": (("producer/merchant", "prod_merc"), ("swap dealers", "swap"), ("managed money", "m_money"),
+               ("other reportables", "other_rept"), ("nonreportable", "nonrept")),
+    "tff": (("dealer/intermediary", "dealer"), ("asset manager/institutional", "asset_mgr"), ("leveraged funds", "lev_money"),
+            ("other reportables", "other_rept"), ("nonreportable", "nonrept")),
+}
 DATASETS = {
     "disagg": {"url": SOCRATA.format(id=DATASET_IDS["disagg"][0]),
                "spec_class": "managed money", "comm_class": "producer/merchant",
-               "spec_long": ("m_money_positions_long_all",), "spec_short": ("m_money_positions_short_all",),
-               "comm_long": ("prod_merc_positions_long_all",), "comm_short": ("prod_merc_positions_short_all",),
+               "spec_long": _keys("m_money", "long"), "spec_short": _keys("m_money", "short"),
+               "comm_long": _keys("prod_merc", "long"), "comm_short": _keys("prod_merc", "short"),
                "markets": {"GOLD": ("GOLD - COMMODITY EXCHANGE",), "SILVER": ("SILVER - COMMODITY EXCHANGE",)}},
     "tff": {"url": SOCRATA.format(id=DATASET_IDS["tff"][0]),
-            "spec_class": "leveraged funds", "comm_class": "asset manager",
-            "spec_long": ("lev_money_positions_long_all",), "spec_short": ("lev_money_positions_short_all",),
-            "comm_long": ("asset_mgr_positions_long_all",), "comm_short": ("asset_mgr_positions_short_all",),
+            "spec_class": "leveraged funds", "comm_class": "asset manager/institutional",
+            "spec_long": _keys("lev_money", "long"), "spec_short": _keys("lev_money", "short"),
+            "comm_long": _keys("asset_mgr", "long"), "comm_short": _keys("asset_mgr", "short"),
             "markets": {"BTC": ("BITCOIN - CHICAGO MERCANTILE",), "ETH": ("ETHER - CHICAGO MERCANTILE", "ETHER CASH SETTLED - CHICAGO MERCANTILE")}},
 }
+# the CFTC publishes at 15:30 Eastern on the Friday after the Tuesday report date (holiday weeks shift)
+PUBLISH_DAYS_AFTER = 3
+PUBLISH_HOUR_ET = 15
+PUBLISH_MINUTE_ET = 30
 _COMMON = {"market": ("market_and_exchange_names", "market_and_exchange_name"),
            "date": ("report_date_as_yyyy_mm_dd", "report_date"),
            "code": ("cftc_contract_market_code", "contract_market_code"),
@@ -335,20 +353,42 @@ def maybe_pull(now: datetime | None = None, run: bool = True) -> str:
     return "started"
 
 
-def status(now: datetime | None = None) -> dict:
+def last_pull(db: Session | None) -> dict | None:
+    """The newest pull RECORD (webhook_logs, endpoint /cot/pull): the truth
+    across every worker process. In-memory state is this worker's only."""
+    if db is None:
+        return _state["last_result"]
+    from app.models.platform import WebhookLog
+
+    row = (db.query(WebhookLog).filter(WebhookLog.endpoint == "/cot/pull")
+             .order_by(WebhookLog.id.desc()).first())
+    if row is None:
+        return _state["last_result"]
+    res = dict(row.payload or {})
+    res["recorded_at"] = aware(row.created_at)
+    return res
+
+
+def status(now: datetime | None = None, db: Session | None = None) -> dict:
     now = aware(now) if now else datetime.now(timezone.utc)
-    last = _state["last_started"]
+    res = last_pull(db)
+    last = None
+    if res:
+        try:
+            last = aware(datetime.fromisoformat(str(res.get("as_of")))) if isinstance(res.get("as_of"), str) else aware(res.get("as_of"))
+        except (TypeError, ValueError):
+            last = res.get("recorded_at")
     due = (last + timedelta(hours=CHECK_EVERY_H)) if last else now
-    return {"rule": RULE, "every_h": CHECK_EVERY_H, **_state, "next_due": due,
-            "ids": {k: list(v) for k, v in DATASET_IDS.items()},
-            "summary": _summary(_state["last_result"], last, now)}
+    return {"rule": RULE, "every_h": CHECK_EVERY_H, "running": _state["running"], "last_started": last,
+            "last_result": res, "next_due": due, "ids": {k: list(v) for k, v in DATASET_IDS.items()},
+            "summary": _summary(res, last, now)}
 
 
 def _summary(res, last, now) -> str:
-    if last is None:
-        return "no pull attempted yet since this app started — the sweeper starts one within a minute"
+    if last is None and not res:
+        return "no pull recorded yet — the sweeper starts one within a minute of the app starting"
     if _state["running"]:
-        return f"pull running (started {int((now - last).total_seconds())}s ago)"
+        return f"pull running in this worker (started {int((now - last).total_seconds()) if last else '?'}s ago)"
     if not res:
         return f"started {last.isoformat(timespec='minutes')}, no result recorded"
     if res.get("fault"):
@@ -399,6 +439,35 @@ def percentile(value, population: list) -> dict:
     return {"pct": pct, "n": n, "label": (f"{pct}th percentile of {n} weeks" + (" — too few weeks to lean on" if n < N_BELIEVE else ""))}
 
 
+def categories_of(dataset: str, raw: dict, prev_raw: dict | None) -> list[dict]:
+    """Every trader category the CFTC reports for this dataset, read from the
+    verbatim row: long, short, NET = LONG - SHORT, CHANGE = net - previous
+    net. A category whose keys are absent stays UNKNOWN (None); nothing is
+    invented, nothing is merged."""
+    out = []
+    for name, stem in CATEGORIES.get(dataset, ()):
+        lo, _ = _pick(raw or {}, _keys(stem, "long"))
+        sh, _ = _pick(raw or {}, _keys(stem, "short"))
+        plo, _ = _pick(prev_raw or {}, _keys(stem, "long"))
+        psh, _ = _pick(prev_raw or {}, _keys(stem, "short"))
+        lo, sh, plo, psh = _int(lo), _int(sh), _int(plo), _int(psh)
+        net, pnet = _net(lo, sh), _net(plo, psh)
+        out.append({"name": name, "stem": stem, "long": lo, "short": sh, "net": net, "net_change": _net(net, pnet),
+                    "present": lo is not None or sh is not None})
+    return out
+
+
+def scheduled_publication(report_date: datetime) -> datetime:
+    """The CFTC schedule: 15:30 Eastern on the Friday after the Tuesday. A
+    derived, labelled time — holiday weeks publish later, and the API carries
+    no publication stamp of its own."""
+    from zoneinfo import ZoneInfo
+
+    et = ZoneInfo("America/New_York")
+    d = (aware(report_date) + timedelta(days=PUBLISH_DAYS_AFTER)).astimezone(et)
+    return d.replace(hour=PUBLISH_HOUR_ET, minute=PUBLISH_MINUTE_ET, second=0, microsecond=0).astimezone(timezone.utc)
+
+
 def history(db: Session, instrument: str, weeks: int = WEEKS_SHOWN) -> list[dict]:
     """Newest first. Per week: open interest, each trader CATEGORY (speculative
     and commercial) with long / short / net / change in net, and the
@@ -415,13 +484,15 @@ def history(db: Session, instrument: str, weeks: int = WEEKS_SHOWN) -> list[dict
         pnet = _net(prev.spec_long, prev.spec_short) if prev else None
         cnet = _net(r.comm_long, r.comm_short)
         pcnet = _net(prev.comm_long, prev.comm_short) if prev else None
+        now_utc = datetime.now(timezone.utc)
         out.append({"report_date": aware(r.report_date), "open_interest": r.open_interest,
                     "oi_change": _net(r.open_interest, prev.open_interest) if prev else None,
-                    "categories": [
-                        {"name": r.spec_class, "role": "speculative", "long": r.spec_long, "short": r.spec_short, "net": net,
-                         "net_change": _net(net, pnet)},
-                        {"name": r.comm_class, "role": "commercial", "long": r.comm_long, "short": r.comm_short, "net": cnet,
-                         "net_change": _net(cnet, pcnet)}],
+                    "categories": categories_of(r.dataset, r.raw if isinstance(r.raw, dict) else {},
+                                                prev.raw if prev and isinstance(prev.raw, dict) else None),
+                    "published_at": scheduled_publication(r.report_date), "published_note": "scheduled: CFTC Friday 15:30 ET (holiday weeks later)",
+                    "fetched_at": aware(r.fetched_at) if r.fetched_at else None,
+                    "report_age_days": (now_utc - aware(r.report_date)).days,
+                    "dataset_id": (r.source_url.rsplit("/", 1)[-1].replace(".json", "") if r.source_url else ""),
                     "spec_long": r.spec_long, "spec_short": r.spec_short, "spec_net": net, "spec_net_change": _net(net, pnet),
                     "comm_long": r.comm_long, "comm_short": r.comm_short, "comm_net": cnet,
                     "spec_pct": percentile(net, nets[i:]) if i == 0 else percentile(net, nets[i:]),
@@ -438,9 +509,11 @@ def board(db: Session, symbol: str = "", now: datetime | None = None) -> dict:
         h = history(db, inst)
         per.append({"instrument": inst, "rows": h, "freshness": freshness(h[0]["report_date"] if h else None, now),
                     "line": line(db, inst, now)})
-    return {"rule": RULE, "source": SOURCE, "label": LABEL, "instruments": per, "status": status(now), "now": now,
-            "fields": ("instrument", "report date", "trader category", "long", "short", "net", "change in net",
-                       "percentile over stored weeks", "source"),
+    return {"rule": RULE, "source": SOURCE, "label": LABEL, "instruments": per, "status": status(now, db), "now": now,
+            "fields": ("instrument / contract", "report date", "publication (scheduled)", "trader category", "long", "short",
+                       "net", "week-on-week net change", "open interest", "historical percentile", "source dataset",
+                       "source URL", "ingestion timestamp", "report age"),
+            "alignment_contribution": 0,
             "authority": ("weekly positioning counts from the CFTC, shown as numbers with their week-on-week change; "
                           "no direction is read from them here, no engine reads them, and they count for nothing on "
                           "the alignment — context for a human, never a signal"),
@@ -459,6 +532,8 @@ def line(db: Session, instrument: str, now: datetime | None = None) -> str:
         return f"COT {inst}: UNKNOWN — no report stored (pull pending or failed)"
     r = h[0]
     fr = freshness(r["report_date"], now)
-    return (f"COT {inst} as of {r['report_date'].date()} ({fr['state']}): {r['spec_class']} net {_signed(r['spec_net'])} "
-            f"({_signed(r['spec_net_change'])} w/w, {r['spec_pct']['label']}) · {r['comm_class']} net {_signed(r['comm_net'])} · "
-            f"OI {_fmt(r['open_interest'])} ({_signed(r['oi_change'])} w/w) · background evidence for the swing lane; positioning is DATA, not a direction")
+    return (f"COT {inst} as of {r['report_date'].date()} · DATA STATUS {fr['state']} REPORT · MARKET AGE {r['report_age_days']} DAYS · "
+            f"SIGNAL STATUS NONE · alignment contribution 0 · {r['spec_class']} net {_signed(r['spec_net'])} "
+            f"(w/w {_signed(r['spec_net_change'])}, {r['spec_pct']['label']}) · {r['comm_class']} net {_signed(r['comm_net'])} · "
+            f"OI {_fmt(r['open_interest'])} (w/w {_signed(r['oi_change'])}) · NET = LONG - SHORT; CHANGE = net - previous net; "
+            f"the percentile is historical position context — descriptive only, never a direction")

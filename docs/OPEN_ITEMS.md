@@ -1,5 +1,11 @@
 ## 📊 COT POSITIONING (v5.109) and a FUTURE-STAMPED v7 ROW (2026-10-03)
 
+**COT — LIVE since 2026-10-03 (first pull: 156 weeks of COMEX gold, dataset
+kh3c-gbw2 answered).** Producer/merchant key spelling fixed in 5.112.
+Still to read on your side after 5.112: SILVER, BTC and ETH tabs show rows
+(the TFF names "BITCOIN - CHICAGO MERCANTILE EXCHANGE" / "ETHER …" are
+documented, unverified until the panel shows them — the names-seen
+diagnostic says if not). The original note follows.
 **COT — read the PULL STATE line after deploying 5.111** (`/external`, or
 press "Pull from the CFTC now" as admin). It names the dataset id that
 answered, HTTP status per attempt, rows fetched / matched / stored, and the
