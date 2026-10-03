@@ -468,34 +468,59 @@ def scheduled_publication(report_date: datetime) -> datetime:
     return d.replace(hour=PUBLISH_HOUR_ET, minute=PUBLISH_MINUTE_ET, second=0, microsecond=0).astimezone(timezone.utc)
 
 
+def _figure(r, column: str, keys: tuple):
+    """ONE READER FOR ONE FIGURE (v5.114). The verbatim API row is read
+    first, through every key spelling; the stored column is the fallback.
+    Why: the first live pull (5.111) stored producer/merchant columns as
+    NULL because of the key spelling, and the store is append-only, so the
+    5.112 re-pull marked those weeks duplicates and never filled them. The
+    table read the raw row and showed -21,263; the quick read and the
+    one-line card read the column and said UNKNOWN. Two readers of one fact
+    disagreed on one page. Now every figure comes through the same door
+    the table uses, and the column exists for the reader that has no raw."""
+    raw = r.raw if isinstance(getattr(r, "raw", None), dict) else {}
+    v = _int(_pick(raw, keys)[0])
+    return v if v is not None else getattr(r, column, None)
+
+
+def _figures(r, spec: dict) -> dict:
+    """The five figures of a stored week, all read the same way."""
+    if r is None:
+        return {"oi": None, "sl": None, "ss": None, "cl": None, "cs": None}
+    return {"oi": _figure(r, "open_interest", _COMMON["oi"]),
+            "sl": _figure(r, "spec_long", spec["spec_long"]), "ss": _figure(r, "spec_short", spec["spec_short"]),
+            "cl": _figure(r, "comm_long", spec["comm_long"]), "cs": _figure(r, "comm_short", spec["comm_short"])}
+
+
 def history(db: Session, instrument: str, weeks: int = WEEKS_SHOWN) -> list[dict]:
     """Newest first. Per week: open interest, each trader CATEGORY (speculative
     and commercial) with long / short / net / change in net, and the
     speculative net's percentile over the stored history. Changes are
     computed from OUR stored rows (two witnesses: the API's own change
-    column stays in `raw`, never trusted alone)."""
+    column stays in `raw`, never trusted alone). Every figure is read by
+    `_figure` — the same reader the category table uses (v5.114)."""
     rows = (db.query(CotReport).filter(CotReport.instrument == instrument.upper())
               .order_by(CotReport.report_date.desc()).limit(max(weeks + 1, PERCENTILE_WINDOW)).all())
-    nets = [_net(r.spec_long, r.spec_short) for r in rows[:PERCENTILE_WINDOW]]
+    figs = [_figures(r, DATASETS.get(r.dataset, DATASETS["disagg"])) for r in rows]
+    nets = [_net(f["sl"], f["ss"]) for f in figs[:PERCENTILE_WINDOW]]
     out = []
     for i, r in enumerate(rows[:weeks]):
         prev = rows[i + 1] if i + 1 < len(rows) else None
-        net = _net(r.spec_long, r.spec_short)
-        pnet = _net(prev.spec_long, prev.spec_short) if prev else None
-        cnet = _net(r.comm_long, r.comm_short)
-        pcnet = _net(prev.comm_long, prev.comm_short) if prev else None
+        f, pf = figs[i], (figs[i + 1] if prev else _figures(None, {}))
+        net, pnet = _net(f["sl"], f["ss"]), _net(pf["sl"], pf["ss"])
+        cnet = _net(f["cl"], f["cs"])
         now_utc = datetime.now(timezone.utc)
-        out.append({"report_date": aware(r.report_date), "open_interest": r.open_interest,
-                    "oi_change": _net(r.open_interest, prev.open_interest) if prev else None,
+        out.append({"report_date": aware(r.report_date), "open_interest": f["oi"],
+                    "oi_change": _net(f["oi"], pf["oi"]) if prev else None,
                     "categories": categories_of(r.dataset, r.raw if isinstance(r.raw, dict) else {},
                                                 prev.raw if prev and isinstance(prev.raw, dict) else None),
                     "published_at": scheduled_publication(r.report_date), "published_note": "scheduled: CFTC Friday 15:30 ET (holiday weeks later)",
                     "fetched_at": aware(r.fetched_at) if r.fetched_at else None,
                     "report_age_days": (now_utc - aware(r.report_date)).days,
                     "dataset_id": (r.source_url.rsplit("/", 1)[-1].replace(".json", "") if r.source_url else ""),
-                    "spec_long": r.spec_long, "spec_short": r.spec_short, "spec_net": net, "spec_net_change": _net(net, pnet),
-                    "comm_long": r.comm_long, "comm_short": r.comm_short, "comm_net": cnet,
-                    "spec_pct": percentile(net, nets[i:]) if i == 0 else percentile(net, nets[i:]),
+                    "spec_long": f["sl"], "spec_short": f["ss"], "spec_net": net, "spec_net_change": _net(net, pnet),
+                    "comm_long": f["cl"], "comm_short": f["cs"], "comm_net": cnet,
+                    "spec_pct": percentile(net, nets[i:]),
                     "spec_class": r.spec_class, "comm_class": r.comm_class, "market_name": r.market_name,
                     "contract_code": r.contract_code, "ingest": r.ingest, "source_url": r.source_url, "dataset": r.dataset})
     return out
@@ -509,6 +534,10 @@ def history(db: Session, instrument: str, weeks: int = WEEKS_SHOWN) -> list[dict
 # anything: a percentile above 90 is called EXTREME HIGH because 90 % of the
 # stored weeks were lower — that is arithmetic, not a forecast. No sentence
 # says bullish, bearish, risk-on, buy or sell; SIGNAL STATUS stays NONE.
+# v5.114 (Shyam's review): the "11.6x more longs than shorts" ratio left
+# the card — true arithmetic, but it reads more dramatic than the net and
+# the percentile it duplicates; HEDGERS names the measured side with its
+# number (NET SHORT -21,263), the same reader the table uses.
 BAND_EXTREME = 90          # percentile at or above: EXTREME HIGH (at or below 100 - this: EXTREME LOW)
 BAND_UPPER = 75            # at or above: UPPER (at or below 100 - this: LOWER); between: MID-RANGE
 STREAK_MIN_WEEKS = 2       # a direction of change is called a streak from this many consecutive weeks
@@ -547,6 +576,13 @@ def _streak(rows: list[dict]) -> dict:
     return {"word": word, "weeks": weeks, "total": total}
 
 
+def _side(net) -> str:
+    """The measured side of a net: NET LONG / NET SHORT / FLAT / UNKNOWN.
+    A position, never a view — NET SHORT is what the hedgers hold, not a
+    word about where price goes."""
+    return UNKNOWN if net is None else ("NET LONG" if net > 0 else ("NET SHORT" if net < 0 else "FLAT"))
+
+
 def quick_read(rows: list[dict], freshness_state: str) -> dict:
     """Four sentences for a human, from the stored numbers. Never a direction."""
     if not rows:
@@ -554,18 +590,17 @@ def quick_read(rows: list[dict], freshness_state: str) -> dict:
     r = rows[0]
     spec, comm = r["spec_class"], r["comm_class"]
     net, lo, sh = r["spec_net"], r["spec_long"], r["spec_short"]
-    side = UNKNOWN if net is None else ("NET LONG" if net > 0 else ("NET SHORT" if net < 0 else "FLAT"))
-    ratio = (f"{lo / sh:.1f}x more longs than shorts" if lo and sh else ("no shorts reported" if lo and sh == 0 else UNKNOWN))
+    side = _side(net)
     streak = _streak(rows)
     pct = r["spec_pct"]
     band = _band(pct["pct"], pct["n"])
     lines = [
-        f"POSITION: {spec} is {side} {_signed(net)} contracts ({_fmt(lo)} long vs {_fmt(sh)} short, {ratio}).",
+        f"POSITION: {spec} is {side} {_signed(net)} contracts ({_fmt(lo)} long vs {_fmt(sh)} short).",
         (f"TREND: {streak['word']}" + (f" for {streak['weeks']} weeks ({_signed(streak['total'])} over the streak)" if streak["weeks"] >= STREAK_MIN_WEEKS
                                        else (f" ({_signed(r['spec_net_change'])} week-on-week)" if r["spec_net_change"] is not None else " — first stored week, no change to show")) + "."),
         (f"CONTEXT: {band} — the net is at the {pct['pct']}th percentile of {pct['n']} stored weeks" + (
             f" (at or above the {BAND_EXTREME}th is EXTREME HIGH, at or below the {100 - BAND_EXTREME}th is EXTREME LOW — arithmetic on the stored distribution, not a forecast)." if pct["pct"] is not None else ".")),
-        f"HEDGERS: {comm} {('net ' + ('short' if r['comm_net'] < 0 else 'long') + ' ' + _signed(r['comm_net'])) if r['comm_net'] is not None else 'UNKNOWN'} · open interest {_fmt(r['open_interest'])} ({_signed(r['oi_change'])} w/w).",
+        f"HEDGERS: {comm} {_side(r['comm_net'])}{(' ' + _signed(r['comm_net'])) if r['comm_net'] is not None else ''} · open interest {_fmt(r['open_interest'])} ({_signed(r['oi_change'])} w/w).",
     ]
     return {"lines": lines, "bands": {"position": side, "trend": streak["word"], "context": band},
             "data_status": f"{freshness_state} REPORT", "market_age_days": r["report_age_days"],
@@ -609,6 +644,6 @@ def line(db: Session, instrument: str, now: datetime | None = None) -> str:
     return (f"COT {inst} as of {r['report_date'].date()} · DATA STATUS {fr['state']} REPORT · MARKET AGE {r['report_age_days']} DAYS · "
             f"QUICK READ {q.get('position', UNKNOWN)} · {q.get('trend', UNKNOWN)} · {q.get('context', UNKNOWN)} · "
             f"SIGNAL STATUS NONE · alignment contribution 0 · {r['spec_class']} net {_signed(r['spec_net'])} "
-            f"(w/w {_signed(r['spec_net_change'])}, {r['spec_pct']['label']}) · {r['comm_class']} net {_signed(r['comm_net'])} · "
+            f"(w/w {_signed(r['spec_net_change'])}, {r['spec_pct']['label']}) · {r['comm_class']} {_side(r['comm_net'])}{(' ' + _signed(r['comm_net'])) if r['comm_net'] is not None else ''} · "
             f"OI {_fmt(r['open_interest'])} (w/w {_signed(r['oi_change'])}) · NET = LONG - SHORT; CHANGE = net - previous net; "
             f"the percentile is historical position context — descriptive only, never a direction")

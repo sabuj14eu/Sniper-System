@@ -96,7 +96,7 @@ def test_the_pull_stores_append_only_computes_week_on_week_from_our_rows_and_rec
         ln = line(db, "GOLD", now)
         assert ln.startswith("COT GOLD as of 2026-09-30 · DATA STATUS FRESH REPORT · MARKET AGE ") and "SIGNAL STATUS NONE · alignment contribution 0" in ln
         assert "managed money net +140,000 (w/w +12,000, 100th percentile of 2 weeks — too few weeks to lean on)" in ln
-        assert "producer/merchant net -160,000" in ln and "OI 450,000" in ln and "descriptive only, never a direction" in ln
+        assert "producer/merchant NET SHORT -160,000" in ln and "OI 450,000" in ln and "descriptive only, never a direction" in ln
         # every CFTC category of the report, as named, from the verbatim row; absent ones UNKNOWN, never invented
         cats = {c["name"]: c for c in h[0]["categories"]}
         assert list(cats) == ["producer/merchant", "swap dealers", "managed money", "other reportables", "nonreportable"]
@@ -317,10 +317,11 @@ def test_the_quick_read_says_the_numbers_in_descriptive_words_and_never_a_direct
         b = board(db, "GOLD", now)
         q = b["instruments"][0]["quick"]
         assert q["bands"] == {"position": "NET LONG", "trend": "REDUCING", "context": "EXTREME LOW"}, q["bands"]
-        assert q["lines"][0].startswith("POSITION: managed money is NET LONG +110,000 contracts (120,000 long vs 10,000 short, 12.0x more longs than shorts)")
+        assert q["lines"][0].startswith("POSITION: managed money is NET LONG +110,000 contracts (120,000 long vs 10,000 short).")
+        assert "more longs than shorts" not in " ".join(q["lines"]), "v5.114: the ratio left the card — true, but louder than the net and the percentile"
         assert "TREND: REDUCING for 8 weeks (-8,000 over the streak)" in q["lines"][1]
         assert "CONTEXT: EXTREME LOW — the net is at the 4th percentile of 24 stored weeks" in q["lines"][2]
-        assert "HEDGERS: producer/merchant net short -21,000 · open interest 400,000 (-100 w/w)" in q["lines"][3]
+        assert "HEDGERS: producer/merchant NET SHORT -21,000 · open interest 400,000 (-100 w/w)" in q["lines"][3]
         assert q["signal_status"] == "NONE" and q["alignment_contribution"] == 0
         blob = " ".join(q["lines"] + list(q["bands"].values()) + [q["not"]]).lower()
         for word in ("bullish", "bearish", "risk-on", "risk on", " buy", " sell", "crowded"):
@@ -329,6 +330,55 @@ def test_the_quick_read_says_the_numbers_in_descriptive_words_and_never_a_direct
         assert quick_read([], "UNKNOWN")["lines"] == ["UNKNOWN — no report stored"]
         page = page_content(user_client.get("/external?symbol=GOLD").text)
         assert "QUICK READ" in page and "the one-line form" in page and "EXTREME LOW" in page
+    finally:
+        _wipe(db)
+        db.close()
+
+
+def test_the_quick_read_and_the_table_read_the_same_producer_merchant_figure(client):
+    """v5.114 — the live page after 5.112 showed `producer/merchant UNKNOWN`
+    on the quick read and the one-line card while the table two inches below
+    read -21,263 for the same week. The first pull (5.111) stored the
+    producer/merchant columns as NULL (key spelling), the store is
+    append-only, so the 5.112 re-pull filled nothing — and the table read
+    the verbatim raw row while the sentences read the column. One figure,
+    one reader: every figure now comes through the raw row first, with the
+    column as the fallback for a row that has no raw."""
+    from app.database import SessionLocal
+    from app.models.trading import CotReport
+    from app.services.cot import DATASETS, RULE, _figure, board, history, line
+
+    now = datetime.now(timezone.utc)
+    db = SessionLocal()
+    try:
+        _wipe(db)
+        for k in range(3):       # stored by 5.111: comm columns NULL, the raw row carries the no-`_all` spelling
+            d = now - timedelta(days=4 + 7 * k)
+            raw = _disagg("GOLD - COMMODITY EXCHANGE INC.", d.date().isoformat(), 406456 + 100 * k, 131711, 11393, 18200 - 481 * k, 39463)
+            db.add(CotReport(dataset="disagg", instrument="GOLD", market_name="GOLD - COMMODITY EXCHANGE INC.", contract_code="088691",
+                             report_date=d, open_interest=406456 + 100 * k, spec_long=131711, spec_short=11393,
+                             comm_long=None, comm_short=None, spec_class="managed money", comm_class="producer/merchant",
+                             source_url=DATASETS["disagg"]["url"], raw=raw, ingest="app pull", fetched_at=now, rule=RULE))
+        db.commit()
+        h = history(db, "GOLD")
+        assert h[0]["comm_long"] == 18200 and h[0]["comm_short"] == 39463 and h[0]["comm_net"] == -21263
+        table = {c["name"]: c["net"] for c in h[0]["categories"]}
+        assert table["producer/merchant"] == h[0]["comm_net"], "the sentence and the table are one reader now"
+        q = board(db, "GOLD", now)["instruments"][0]["quick"]
+        assert "HEDGERS: producer/merchant NET SHORT -21,263 · open interest 406,456 (-100 w/w)." in q["lines"][3], q["lines"][3]
+        assert "UNKNOWN" not in " ".join(q["lines"]), q["lines"]
+        assert "producer/merchant NET SHORT -21,263" in line(db, "GOLD", now)
+        assert "net UNKNOWN" not in line(db, "GOLD", now)
+        # the column is still the fallback for a row with no raw at all
+        r = db.query(CotReport).order_by(CotReport.report_date.desc()).first()
+        r.raw, r.comm_long, r.comm_short = {}, 100, 40
+        db.commit()
+        assert history(db, "GOLD")[0]["comm_net"] == 60
+        assert _figure(r, "comm_long", DATASETS["disagg"]["comm_long"]) == 100
+        # a NET SHORT hedger is a measured position, not a word about direction
+        blob = " ".join(q["lines"] + list(q["bands"].values())).lower()
+        for word in ("bullish", "bearish", "risk-on", " buy", " sell"):
+            assert word not in blob, word
     finally:
         _wipe(db)
         db.close()

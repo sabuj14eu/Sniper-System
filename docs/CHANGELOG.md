@@ -1,3 +1,37 @@
+## 5.114 — COT: one reader for one figure; the ratio leaves the card; HEDGERS names the measured side
+
+**No schema change.** Deploy: `cd /srv/brotherbot && git pull && docker compose up -d --build app` → `/readyz` reads 5.114.
+
+Shyam's review of the 5.113 gold card, 2026-10-03: the design is approved,
+the three labels (NET LONG · REDUCING · MID-RANGE) and the guardrail
+sentence stay. Two corrections:
+- **`producer/merchant UNKNOWN` on the quick read and the one-line card,
+  while the table on the same page read −21,263.** Root cause, not a wording
+  bug: the first live pull (5.111) stored the producer/merchant columns as
+  NULL (the key spelling fixed in 5.112), the store is append-only per week,
+  so the 5.112 re-pull counted those 156 weeks as duplicates and filled
+  nothing. The table reads the verbatim raw row (`categories_of`); the
+  sentences and `line()` read the column. Two readers of one fact — the
+  HANDOFF law ("one word carrying two facts is the fault to hunt"), seen
+  again. Every figure (OI, both speculative and both commercial legs) now
+  comes through `_figure`: the raw row first, through every key spelling,
+  the stored column as the fallback for a row with no raw. No re-pull and
+  no backfill needed; the page corrects itself on deploy.
+- **HEDGERS says the measured side with its number:** `producer/merchant
+  NET SHORT −21,263`. NET SHORT is what the hedgers hold — a position, never
+  a word about where price goes; the same `_side` vocabulary as POSITION.
+- **The `11.6x more longs than shorts` ratio left the POSITION sentence.**
+  True arithmetic (131,711 / 11,393), but it reads more dramatic than the
+  net and the percentile it duplicates. The sentence keeps the net and both
+  legs: `NET LONG +120,318 contracts (131,711 long vs 11,393 short)`.
+- Unchanged: QUICK READ `NET LONG · REDUCING · MID-RANGE`, SIGNAL STATUS
+  NONE, ALIGNMENT CONTRIBUTION 0, the closing sentence that none of the
+  words is bullish, bearish, risk-on, a buy or a sell.
+- **Tests:** rows stored with NULL commercial columns and a raw row in the
+  live spelling render `NET SHORT -21,263` on the sentence, the one-line
+  card and the table alike; the column still answers for a row with no
+  raw; the ratio phrase is absent; no direction word on the card.
+
 ## 5.113 — COT QUICK READ: the same numbers as four plain sentences, descriptive words only
 
 **No schema change.** Deploy: `cd /srv/brotherbot && git pull && docker compose up -d --build app` → `/readyz` reads 5.113.

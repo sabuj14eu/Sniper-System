@@ -1,7 +1,14 @@
 ## 📊 COT POSITIONING (v5.109) and a FUTURE-STAMPED v7 ROW (2026-10-03)
 
 **COT — LIVE since 2026-10-03 (first pull: 156 weeks of COMEX gold, dataset
-kh3c-gbw2 answered).** Producer/merchant key spelling fixed in 5.112.
+kh3c-gbw2 answered).** Producer/merchant key spelling fixed in 5.112;
+the quick read still said UNKNOWN for it because the 5.111 rows keep NULL
+columns and the store never rewrites a week — fixed at the reader in 5.114
+(every figure read from the raw row first). Design approved by Shyam
+2026-10-03 (NET LONG · REDUCING · MID-RANGE, SIGNAL NONE, contribution 0).
+Falsifier after 5.114: `/external?symbol=GOLD` HEDGERS line reads
+`producer/merchant NET SHORT -21,263` and no `UNKNOWN` beside a table row
+that has the number.
 Still to read on your side after 5.112: SILVER, BTC and ETH tabs show rows
 (the TFF names "BITCOIN - CHICAGO MERCANTILE EXCHANGE" / "ETHER …" are
 documented, unverified until the panel shows them — the names-seen
