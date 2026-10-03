@@ -1,8 +1,9 @@
 {% extends "dash/_base.html" %}
-{% block title %}Metal Analysis — NRTR witness{% endblock %}
+{% block title %}{{ b.title[2:] | trim }} — NRTR witness{% endblock %}
 {% block content %}
-{# ══ 🥇 METAL ANALYSIS (v5.105, metal-analysis-v1) ═══════════════════════
-   The NRTR Gold/Silver EA (a DEMO data witness on the Windows box) posts a
+{# ══ 🥇 METAL ANALYSIS (v5.105, metal-analysis-v1) · 🪙 CRYPTO ANALYSIS (v5.107, crypto-analysis-v1) ═══
+   ONE template for both boards: `b` carries title / path / door / tabs.
+   The NRTR EA (a DEMO data witness on the Windows box) posts a
    snapshot of its own panel; this page shows it. Every value is the EA's
    OBSERVED state. Nothing here is a level, a gate, a threshold or a signal
    of the platform's own, and no engine reads this data (tests over the
@@ -14,21 +15,22 @@
                   'UNKNOWN':'bg-slate-700/60 text-slate-200 border-slate-500/40'} %}
 
 <div class="mb-3">
-  <h1 class="text-xl font-bold text-slate-100">🥇 METAL ANALYSIS</h1>
+  <h1 class="text-xl font-bold text-slate-100">{{ b.title }}</h1>
   <div class="text-[11px] text-slate-500">────────────────────────────────────</div>
   <p class="text-xs text-slate-400 mt-1">
     <b class="text-amber-300">{{ b.label }}.</b>
-    The NRTR Gold/Silver EA on a <b>DEMO</b> MT5 reports what its own panel shows; this page displays it so the
+    {{ b.witness | safe }} reports what its own panel shows; this page displays it so the
     evidence can be read and, later, analysed. It is a read-only surface: {{ b.authority }}.
   </p>
 </div>
 
 <div class="flex flex-wrap gap-1 mb-4">
-  {% for s in b.symbols %}
+  {% for t in b.tabs %}
+  {% set s = t.symbol %}
   {% set vs = b.views[s] %}
-  <a href="/metal?symbol={{ s }}" class="px-3 py-1 rounded text-[11px] font-semibold
+  <a href="{{ b.path }}?symbol={{ s }}" class="px-3 py-1 rounded text-[11px] font-semibold
      {{ 'bg-sky-500/25 text-sky-200' if b.selected == s else 'bg-slate-800 text-slate-400 hover:text-slate-200' }}">
-    [{{ 'XAUUSD' if s == 'GOLD' else 'XAGUSD' }} · {{ s }}]
+    [{{ t.label }}]
     <span class="ml-1 {{ 'text-emerald-300' if vs.quality.state == 'FRESH' else ('text-amber-300' if vs.quality.state == 'STALE' else 'text-slate-500') }}">{{ vs.quality.state }}</span>
   </a>
   {% endfor %}
@@ -55,11 +57,45 @@
   <b>NO TELEMETRY RECEIVED for {{ v.symbol }}.</b>
   <div class="text-[11px] text-slate-500 mt-1">
     Every row below reads UNKNOWN. UNKNOWN is not neutral, not a direction and not an absence of risk — it is the
-    honest word for "the witness has not spoken". The door is <code>POST /webhooks/metal/telemetry</code>
+    honest word for "the witness has not spoken". The door is <code>POST {{ b.door }}</code>
     (X-Brain-Secret); the EA sends when <code>InpTelemetryUrl</code> is set on a DEMO account.
   </div>
 </div>
 {% endif %}
+
+{# ── SWING CARDS: every asset the EA reports, its own M15 swing plans (BUY / SELL, at most two) ── #}
+<div class="rounded-xl border border-amber-500/30 bg-slate-900/60 p-3 mb-4">
+  <div class="flex flex-wrap items-baseline justify-between gap-2">
+    <h2 class="text-[12px] font-bold text-amber-200 tracking-wide">EA SWING CARDS — every asset, the EA's own M15 swing plans</h2>
+    <span class="text-[10px] text-slate-500">{{ v.observed }} · not SignalMesh levels · compare by eye, never merged</span>
+  </div>
+  {% if b.swing_cards %}
+  <div class="grid sm:grid-cols-2 xl:grid-cols-3 gap-2 mt-2">
+    {% for c in b.swing_cards %}
+    <div class="rounded-lg border border-slate-800 bg-slate-950/60 p-2 text-[11px]">
+      <div class="flex items-baseline justify-between">
+        <a href="{{ '/crypto' if c.asset_class == 'crypto' else '/metal' }}?symbol={{ c.symbol }}" class="font-bold text-slate-100">{{ c.symbol }}<span class="text-slate-500 font-normal"> · {{ c.broker_symbol or '—' }} · {{ c.asset_class }}</span></a>
+        <span class="text-[10px] font-semibold {{ 'text-emerald-400' if c.quality.state == 'FRESH' else ('text-amber-400' if c.quality.state == 'STALE' else 'text-slate-500') }}">{{ c.quality.state }} · {{ c.quality.age }}</span>
+      </div>
+      <div class="text-[10px] text-slate-500">M15 {{ c.m15_context }} · M5 {{ c.m5_regime }} · vol {{ c.vol_regime }}</div>
+      {% if c.plans %}
+      {% for pl in c.plans %}
+      <div class="mt-1 font-mono {{ 'text-emerald-300' if pl.side == 'BUY' else 'text-rose-300' }}">
+        {{ pl.side }} {{ pl.order }} <span class="text-slate-400">{{ pl.slot }}</span> · entry {{ pl.entry }} · SL {{ pl.sl }} · TP1 {{ pl.tp1 }} · TP2 {{ pl.tp2 }}
+        <span class="text-slate-400">· {{ pl.status }}{% if pl.placed == 'yes' %} · order placed{% endif %}</span>
+      </div>
+      {% endfor %}
+      {% else %}
+      <div class="mt-1 font-mono text-slate-500">no swing plan armed{% if c.quality.state == 'UNKNOWN' %} — UNKNOWN{% endif %}</div>
+      {% endif %}
+      <div class="text-[9px] text-amber-300/70 mt-1">{{ c.provenance }}</div>
+    </div>
+    {% endfor %}
+  </div>
+  {% else %}
+  <div class="text-[11px] text-slate-500 font-mono mt-1">no asset has reported yet — UNKNOWN, not "no setup"</div>
+  {% endif %}
+</div>
 
 {# ── the sections, each a list of (label → value) read from the snapshot ── #}
 <div class="grid lg:grid-cols-2 gap-3">

@@ -249,7 +249,8 @@ DECIDERS = [
     "app/routers/planner.py", "app/routers/api_v1.py", "app/routers/trading.py", "app/routers/session_center.py",
     "app/routers/scanner_page.py", "app/routers/strategy_lab.py", "app/routers/factory_page.py",
 ]
-ALLOWED_READERS = {"app/routers/webhooks.py", "app/routers/intel.py", "app/models/__init__.py", "app/services/metal_analysis.py"}
+ALLOWED_READERS = {"app/routers/webhooks.py", "app/routers/intel.py", "app/models/__init__.py", "app/services/metal_analysis.py",
+                   "app/services/crypto_analysis.py"}   # v5.107: the crypto twin of the read model, same boundary (its own tests)
 
 
 def _imports_of(path: pathlib.Path) -> set[str]:
@@ -311,7 +312,8 @@ def test_the_module_holds_no_threshold_of_the_platform_and_infers_no_relationshi
 
     consts = {k for k, v in vars(m).items() if k.isupper() and not k.startswith("_")}
     assert consts == {"RULE", "SOURCE", "LABEL", "OBSERVED", "SYMBOLS", "FRESH", "STALE", "UNKNOWN",
-                      "STALE_FACTOR", "STALE_FLOOR_SEC", "SKEW_WARN_SEC", "RETENTION_DAYS", "MAX_PAYLOAD_BYTES"}, consts
+                      "STALE_FACTOR", "STALE_FLOOR_SEC", "SKEW_WARN_SEC", "RETENTION_DAYS", "MAX_PAYLOAD_BYTES",
+                      "SWING_SLOTS"}, consts   # v5.107: the two M15 swing slot names the swing cards pick (display, not a threshold)
     assert list(inspect.signature(m.view).parameters) == ["row", "symbol", "now"]
     assert list(inspect.signature(m.quality).parameters) == ["row", "now"]
     tree = ast.parse((ROOT / "app/services/metal_analysis.py").read_text())

@@ -100,6 +100,24 @@ def store(db: Session, payload: dict, received_at: datetime) -> dict:
     symbol = canonical_metal(payload)
     if not symbol:
         raise ValueError("symbol must be a metal (GOLD / XAUUSD or SILVER / XAGUSD)")
+    return store_row(db, payload, received_at, symbol, RULE)
+
+
+def check_envelope(payload: dict) -> None:
+    """The part of the door every asset class shares: a JSON object that
+    says it is ANALYSIS_ONLY telemetry, and nothing else."""
+    if not isinstance(payload, dict):
+        raise ValueError("body must be a JSON object")
+    if str(payload.get("kind") or "") != "telemetry":
+        raise ValueError("kind must be 'telemetry' — this door stores analysis snapshots only")
+    if str(payload.get("mode") or "") != "ANALYSIS_ONLY":
+        raise ValueError("mode must be 'ANALYSIS_ONLY' — nothing else is accepted here")
+
+
+def store_row(db: Session, payload: dict, received_at: datetime, symbol: str, rule: str) -> dict:
+    """Write one verbatim snapshot under `symbol` / `rule` (v5.107: shared
+    by the metal and the crypto doors; the symbol namespaces never meet)
+    and prune that symbol's rows past retention. Reports what it kept."""
     if len(json.dumps(payload)) > MAX_PAYLOAD_BYTES:
         raise ValueError("payload too large")
     received_at = aware(received_at)
@@ -110,7 +128,7 @@ def store(db: Session, payload: dict, received_at: datetime) -> dict:
         account_mode=str(payload.get("account_mode") or "")[:8].lower(), mode="ANALYSIS_ONLY",
         received_at=received_at, ts_server=_int(payload.get("ts_server")), ts_gmt=ts_gmt,
         ea_fresh=(bool(payload["fresh"]) if isinstance(payload.get("fresh"), bool) else None),
-        payload=payload, rule=RULE,
+        payload=payload, rule=rule,
     )
     db.add(row)
     db.flush()
@@ -122,7 +140,7 @@ def store(db: Session, payload: dict, received_at: datetime) -> dict:
     skew = (int(received_at.timestamp()) - ts_gmt) if ts_gmt is not None else None
     return {"stored": 1, "symbol": symbol, "received_at": received_at.isoformat(),
             "account_mode": row.account_mode, "skew_sec": skew, "pruned": int(pruned or 0),
-            "mode": "ANALYSIS_ONLY", "label": LABEL}
+            "mode": "ANALYSIS_ONLY", "label": LABEL, "rule": rule}
 
 
 def latest_row(db: Session, symbol: str) -> MetalTelemetry | None:
@@ -156,7 +174,7 @@ def _sec(d, key, unit=""):
     if isinstance(v, list):
         return ", ".join(str(x) for x in v)
     if isinstance(v, float):
-        v = f"{v:g}"
+        v = f"{v:.12g}"          # 12 significant digits: a BTC level keeps its cents (86624.07, not 86624.1)
     return f"{v}{unit}"
 
 
@@ -180,6 +198,32 @@ def _age_word(sec) -> str:
 
 def _rows(pairs) -> list[dict]:
     return [{"k": k, "v": v} for k, v in pairs]
+
+
+def _spike_dir(v) -> str:
+    d = _int(v)
+    if d is None:
+        return UNKNOWN
+    return "UP" if d > 0 else ("DOWN" if d < 0 else "none")
+
+
+def _pct(v) -> str:
+    try:
+        return UNKNOWN if v is None else f"{round(float(v) * 100)}%"
+    except (TypeError, ValueError):
+        return UNKNOWN
+
+
+def _exit_warning(p: dict) -> str:
+    """The EA flashes EXIT WARNING when a position sits in the direction of
+    a spike that has given half of itself back. The platform only repeats
+    the EA's banner word: it is the EA's warning, never the platform's."""
+    banner = str((p.get("observed") or {}).get("verdict") or "")
+    if "EXIT WARNING" in banner:
+        return "yes — " + banner
+    if "spike_dir" not in p:
+        return UNKNOWN
+    return "no"
 
 
 def quality(row: MetalTelemetry | None, now: datetime) -> dict:
@@ -273,6 +317,12 @@ def view(row: MetalTelemetry | None, symbol: str, now: datetime) -> dict:
                         ("bid / ask", f"{_sec(c, 'bid')} / {_sec(c, 'ask')}"), ("spread", _sec(c, "spread_pts", " pts")),
                         ("M1 closed", _server_stamp(c.get("m1_closed_server"))), ("M5 closed", _server_stamp(c.get("m5_closed_server"))),
                         ("M15 closed", _server_stamp(c.get("m15_closed_server")))])},
+        {"key": "volatility", "title": "VOLATILITY REGIME / SPIKE GUARD (EA 1.7+)",
+         "note": "the EA's own ATR(M5)-against-its-average class and its spike read; gates NEW entries on the EA only — UNKNOWN before EA 1.7",
+         "rows": _rows([("regime (EA)", _sec(p, "vol_regime")), ("ATR5 / its 24h average", _sec(p, "vol_ratio", "x")),
+                        ("spike direction", _spike_dir(p.get("spike_dir"))), ("spike size", _sec(p, "spike_atr", " ATR")),
+                        ("spike vs a normal hour", _sec(p, "spike_x", "x")), ("spike given back", _pct(p.get("spike_retrace"))),
+                        ("EA exit warning", _exit_warning(p))])},
         {"key": "observed", "title": "OBSERVED EA STATE", "note": _sec(ob, "label") if ob else "the EA's own banner and gates — not a SignalMesh recommendation",
          "rows": _rows([("EA banner", _sec(ob, "verdict")), ("EA near", _sec(ob, "near") if ob.get("near") else "nothing near"),
                         ("EA final state", _sec(ob, "final")), ("EA final reason", _sec(ob, "final_reason")),
@@ -306,6 +356,38 @@ def view(row: MetalTelemetry | None, symbol: str, now: datetime) -> dict:
     }
 
 
+SWING_SLOTS = ("QML M15", "PULLBACK M15")
+
+
+def swing_cards(db: Session, now: datetime, rules: tuple[str, ...] = ()) -> list[dict]:
+    """v5.107 — Shyam: "make one swing card for every asset, buy or sell or
+    2, with your live data, not SignalMesh data, so I will compare next."
+    One card per asset the EA reports (newest snapshot per symbol, every
+    rule unless narrowed), carrying ONLY the EA's own M15 swing plans —
+    the QML M15 and PULLBACK M15 slots, at most two, each BUY or SELL with
+    the EA's entry / SL / TP1 / TP2 / status — under the snapshot's
+    freshness. These are the EA's levels, OBSERVED FROM DEMO EA, never the
+    platform's: the lanes do not read them and this card does not read the
+    lanes, so the two can be compared by a human and never merged."""
+    q = db.query(MetalTelemetry)
+    if rules:
+        q = q.filter(MetalTelemetry.rule.in_(rules))
+    newest: dict[str, MetalTelemetry] = {}
+    for r in q.order_by(MetalTelemetry.received_at.desc(), MetalTelemetry.id.desc()).limit(5000).all():
+        newest.setdefault(r.symbol, r)
+    cards = []
+    for sym in sorted(newest):
+        row = newest[sym]
+        p = row.payload if isinstance(row.payload, dict) else {}
+        swings = [pl for pl in _plans(p) if pl["slot"] in SWING_SLOTS or pl["tf"] == "M15"][:2]
+        cards.append({"symbol": sym, "broker_symbol": row.broker_symbol or "", "rule": row.rule,
+                      "asset_class": "crypto" if row.rule == "crypto-analysis-v1" else "metal",
+                      "quality": quality(row, now), "plans": swings,
+                      "m15_context": _sec(p.get("m15") or {}, "context"), "m5_regime": _sec(p.get("m5") or {}, "regime"),
+                      "vol_regime": _sec(p, "vol_regime"), "provenance": OBSERVED})
+    return cards
+
+
 def board(db: Session, selected: str = "", now: datetime | None = None) -> dict:
     now = aware(now) if now else datetime.now(timezone.utc)
     selected = selected.upper() if selected.upper() in SYMBOLS else SYMBOLS[0]
@@ -313,6 +395,10 @@ def board(db: Session, selected: str = "", now: datetime | None = None) -> dict:
     return {"rule": RULE, "label": LABEL, "source": SOURCE, "symbols": list(SYMBOLS), "selected": selected,
             "view": views[selected], "views": views,
             "counts": {s: count_rows(db, s) for s in SYMBOLS}, "now": now,
+            "swing_cards": swing_cards(db, now),
+            "title": "🥇 METAL ANALYSIS", "path": "/metal", "door": "/webhooks/metal/telemetry",
+            "witness": "The NRTR Gold/Silver EA on a <b>DEMO</b> MT5",
+            "tabs": [{"symbol": s, "label": f"{'XAUUSD' if s == 'GOLD' else 'XAGUSD'} · {s}"} for s in SYMBOLS],
             "authority": ("a DEMO EA's own observed state, stored verbatim and displayed — it creates, confirms and "
                           "modifies nothing: no signal, no level, no gate, no threshold; the lanes, council, planner "
                           "and executor never read it")}

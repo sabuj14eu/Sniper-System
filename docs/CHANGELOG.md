@@ -1,3 +1,53 @@
+## 5.107 — 🪙 CRYPTO ANALYSIS: the NRTR crypto EA as a DEMO data witness, one tab per coin
+
+**No schema change.** Deploy: backup → `cd /srv/brotherbot && git pull && docker compose up -d --build app`
+→ `/readyz` 200 → `curl -X POST …/webhooks/crypto/telemetry` with the secret answers
+`{"ok": true, "stored": 1, "symbol": "BTC", …}` → `/crypto` shows DATA: FRESH on the BTC tab.
+
+Shyam, 2026-10-03, after the metal page went live: "you need to make another
+4 page for BTC, ETH, LTCUSD and any best altcoin". One page, every coin that
+reports as a tab, on the metal page's read model — same boundary, same tests.
+- **Door:** `POST /webhooks/crypto/telemetry` (X-Brain-Secret). Body: the
+  crypto twin's snapshot — the metal body plus `asset_class: crypto` and
+  `coin: BTC | ETH | LTC | ALT` (EA `NRTR_QML_CryptoScalper` 1.1.x). Stored
+  VERBATIM in `metal_telemetry` under a canonical coin ticker (the EA's own
+  `coin` word for the majors; for ALT the ticker spelled in the broker symbol:
+  `#XRPUSD.c` → XRP, `SOLUSDT` → SOL) with rule `crypto-analysis-v1`. The two
+  namespaces never meet: a GOLD body at the crypto door and a BTC body at the
+  metal door are both 400, never reinterpreted; fiat and metal tickers are an
+  explicit not-a-coin list. Nothing touches `Signal`.
+- **Read model:** `services/crypto_analysis.py` — `metal_analysis.view` with
+  one more section, **COIN PROFILE / BTC LEAD** (the class profile the EA
+  applies to itself and its BTC-lead reading, shown as the EA's word; UNKNOWN
+  on EA 1.1.2 which sent only `coin`). Freshness, the two clocks, the DEMO
+  flag and retention are the metal functions, untouched.
+- **Both boards:** a new section **VOLATILITY REGIME / SPIKE GUARD (EA 1.7+)**
+  — the EA's ATR(M5)-against-its-24h-average class (DEAD / NORMAL /
+  EXPANSION / EXTREME), the spike read (direction, size in ATR, x a normal
+  hour, share given back) and whether the EA's own banner is an EXIT WARNING.
+  UNKNOWN before EA 1.7 / 1.1. The platform repeats the EA's words and uses
+  none of them.
+- **Page:** `/crypto` (nav: MARKETS → 🪙 Crypto Analysis), tabs BTC · ETH ·
+  LTC always, then every altcoin that has reported; `dash/metal.html` is now
+  ONE template for both boards (`b.title / path / door / tabs`). An unknown
+  `?symbol=` falls back to BTC and is never echoed.
+- **Boundary, tested (`tests/test_crypto_analysis_5107.py`, 5 tests):** the
+  door stores under the ticker and each door refuses the other; the page
+  shows the EA's words with provenance and UNKNOWN for a silent coin; an old
+  EA reads UNKNOWN in the regime rows; no decider imports the module, its
+  readers are the allow-list, it names no macro input and no decider word;
+  the nav and this entry carry the page. The metal boundary test's reader
+  allow-list gains the one new reader, on purpose.
+- **Sender:** `NRTR_QML_CryptoScalper` **1.1.3** adds (append-only) the
+  profile and lead keys the COIN PROFILE section reads: `specialist`,
+  `prof_risk`, `prof_buf`, `prof_imp`, `prof_spread_atr`, `prof_radar`,
+  `lead_symbol`, `lead_dir`. On each crypto chart: `InpTelemetryUrl =
+  https://app.signalmesh.dev/webhooks/crypto/telemetry`; the journal stays
+  on `/webhooks/brain/signal`. The metal EA (1.7.2) is unchanged.
+- **Not done here:** a separate `BB_CRYPTO_WEBHOOK_SECRET` (the EA still
+  authenticates with the brain webhook secret — the open item from 5.105
+  covers both doors).
+
 ## 5.106 — the NQ-EA journal lands on the mirror; a performance read model
 
 **No schema change.** Deploy: `cd /srv/brotherbot && git pull && docker compose up -d --build app`.

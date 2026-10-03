@@ -86,3 +86,18 @@ hypothesis generator (Evidence Authority). There is no automatic path from
 DEMO to REAL. What a later human review would need: `n>=100` per engine per
 metal on the EA's side AND agreement from the platform's own outcome tables
 (two independent populations), read by a person. See `docs/OPEN_ITEMS.md`.
+
+
+## 🪙 The crypto board (v5.107, rule `crypto-analysis-v1`)
+
+The same witness pattern for `NRTR_QML_CryptoScalper` (the metal EA's derived
+twin): `POST /webhooks/crypto/telemetry` → the same `metal_telemetry` table
+under a canonical coin ticker (BTC, ETH, LTC, XRP, SOL …) → `services/crypto_analysis`
+(= `metal_analysis.view` + a COIN PROFILE / BTC LEAD section) → `/crypto`, one
+tab per coin. The metal and crypto namespaces never meet: each door refuses the
+other's asset class (400), and a coin's snapshot says nothing about any other
+coin — the EA's own BTC-lead reading is displayed as the EA's word and used by
+nothing on the platform. Both boards carry the EA 1.7 **VOLATILITY REGIME /
+SPIKE GUARD** rows (DEAD / NORMAL / EXPANSION / EXTREME, the spike read, and
+whether the EA's banner is an EXIT WARNING); the platform repeats, never gates.
+Tests: `tests/test_crypto_analysis_5107.py`.

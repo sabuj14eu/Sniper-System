@@ -912,6 +912,24 @@ def metal_page(request: Request, symbol: str = "",
     })
 
 
+@router.get("/crypto")
+def crypto_page(request: Request, symbol: str = "",
+                db: Session = Depends(get_db),
+                user: User = Depends(current_user)):
+    """🪙 CRYPTO ANALYSIS (v5.107) — the NRTR crypto EA's own observed
+    state, one tab per coin that reports (BTC / ETH / LTC always, every
+    altcoin that has spoken). ANALYSIS ONLY — DEMO — NOT A TRADE SIGNAL.
+    Reads `services/crypto_analysis` and nothing else reads it. Renders
+    with telemetry absent (every row UNKNOWN) rather than inventing a
+    value."""
+    from app.services.crypto_analysis import board
+
+    return templates.TemplateResponse(request, "dash/metal.html", {
+        "user": user, "active": "crypto",
+        "b": board(db, (symbol or "").upper(), utcnow()),
+    })
+
+
 @router.get("/desk")
 def trade_desk(request: Request, symbol: str = "", brief_error: str = "",
                db: Session = Depends(get_db),

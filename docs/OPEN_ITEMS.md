@@ -1,3 +1,28 @@
+## 🪙 CRYPTO ANALYSIS — the NRTR crypto witness (opened 2026-10-03, v5.107)
+
+**PLATFORM — BUILT v5.107:** door `POST /webhooks/crypto/telemetry`, read
+model `services/crypto_analysis` (on `metal_analysis`), page `/crypto`
+(tabs BTC · ETH · LTC + every altcoin that reports), rows for the EA 1.7
+volatility regime / spike guard on BOTH boards, 5 tests over the boundary.
+No schema change (same `metal_telemetry` table, rule `crypto-analysis-v1`).
+The v5.106 EA journal read model (`/api/v1/ea/performance`) rides along;
+its page (docs/EA_EVENTS.md brief) is still to build.
+
+**WINDOWS BOX — SHYAM'S:** on each crypto chart (BTCUSD, ETHUSD, LTCUSD,
+XRPUSD … M1/M5) `NRTR_QML_CryptoScalper` **1.1.3**: `InpTelemetryUrl =
+https://app.signalmesh.dev/webhooks/crypto/telemetry`, `InpSignalMeshUrl =
+https://app.signalmesh.dev/webhooks/brain/signal` (the journal),
+`InpSignalMeshSecret = <the brain webhook secret>`, the URL allowed under
+Tools → Options → Expert Advisors → WebRequest. Proof: `/crypto` shows
+DATA: FRESH on each coin's tab; `webhook_logs` rows with endpoint
+`/webhooks/crypto/telemetry`. ⚠ The telemetry URL must NOT be the journal
+URL: a snapshot posted to `/webhooks/brain/signal` is refused there
+(no `signal_id`) and nothing is stored.
+
+**DEFERRED (explicit):** a dedicated `BB_CRYPTO_WEBHOOK_SECRET` /
+`BB_METAL_WEBHOOK_SECRET` — both doors still use the brain webhook secret
+(see the 5.105 item below). The EA Performance page from the 5.106 brief.
+
 ## 🥇 METAL ANALYSIS — the NRTR DEMO witness (opened 2026-09-30, v5.105)
 
 **PLATFORM — BUILT v5.105:** door `POST /webhooks/metal/telemetry`, read
