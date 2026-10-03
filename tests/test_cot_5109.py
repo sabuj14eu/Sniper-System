@@ -157,6 +157,8 @@ def test_the_pull_cadence_is_twelve_hours_never_overlapping_and_has_an_off_switc
 
     cot._state.update({"last_started": None, "running": False})
     t0 = datetime(2026, 10, 3, 0, 0, tzinfo=timezone.utc)
+    assert cot.maybe_pull(t0, run=False) == "disabled", "the test environment keeps the thread off (conftest)"
+    monkeypatch.setattr(get_settings(), "cot_pull_in_app", True, raising=False)
     assert cot.maybe_pull(t0, run=False) == "started"
     assert cot.maybe_pull(t0 + timedelta(hours=6), run=False) == "skipped"
     assert cot.maybe_pull(t0 + timedelta(hours=13), run=False) == "started"
@@ -165,7 +167,6 @@ def test_the_pull_cadence_is_twelve_hours_never_overlapping_and_has_an_off_switc
     cot._state["running"] = False
     monkeypatch.setattr(get_settings(), "cot_pull_in_app", False, raising=False)
     assert cot.maybe_pull(t0 + timedelta(hours=48), run=False) == "disabled"
-    monkeypatch.setattr(get_settings(), "cot_pull_in_app", True, raising=False)
 
 
 def test_the_macro_pressure_row_reads_v7_rows_only_and_says_when_a_stamp_is_in_the_future(client):
@@ -211,3 +212,59 @@ def test_the_cot_module_names_no_decider_and_no_decider_imports_it():
     assert readers <= {"app/routers/intel.py", "app/services/alignment.py", "app/services/sweeper.py"}, readers
     log = (ROOT / "docs/CHANGELOG.md").read_text()
     assert "## 5.109" in log and "cot_reports" in log, "a new table ships with its migration note"
+
+
+def test_the_fetch_tries_the_given_dataset_ids_then_the_twins_and_records_every_attempt():
+    """v5.111 — Shyam's dataset ids first, the futures-only twins second;
+    starts_with → like → unfiltered with the names seen; a page that is
+    empty can then say exactly why."""
+    from app.services.cot import DATASET_IDS, fetch_dataset
+
+    calls = []
+
+    def fake_get(url, params):
+        calls.append((url, params.get("$where", "")))
+        if "kh3c-gbw2" in url:
+            return 404, "dataset not found"                       # the first id does not answer
+        if "72hh-3qpy" in url:
+            where = params.get("$where", "")
+            if "starts_with" in where:
+                return 400, "no such function starts_with"         # older SoQL
+            if "like" in where and "GOLD" in where:
+                return 200, [_disagg("GOLD - COMMODITY EXCHANGE INC.", "2026-09-30", 450000, 180000, 40000, 30000, 190000)]
+            if "like" in where and "SILVER" in where:
+                return 200, []                                     # a 200 with nothing: fall through to unfiltered
+            if not where:
+                return 200, [_disagg("SILVER - COMMODITY EXCHANGE INC.", "2026-09-30", 150000, 60000, 20000, 10000, 70000, code="084691"),
+                             _disagg("COPPER- #1 - COMMODITY EXCHANGE INC.", "2026-09-30", 1, 1, 1, 1, 1, code="085692")]
+        return 500, "unexpected"
+
+    rows, err, diags = fetch_dataset("disagg", get=fake_get)
+    assert DATASET_IDS["disagg"] == ("kh3c-gbw2", "72hh-3qpy")
+    assert [r["market_and_exchange_names"][:6] for r in rows] == ["GOLD -", "SILVER"] and err == ""
+    attempts = [(d["id"], d["instrument"], d["attempt"], d.get("http")) for d in diags]
+    assert ("kh3c-gbw2", "GOLD", "starts_with", 404) in attempts, "the first id's refusal is on record"
+    assert ("72hh-3qpy", "GOLD", "starts_with", 400) in attempts and ("72hh-3qpy", "GOLD", "like", 200) in attempts
+    unf = next(d for d in diags if d["id"] == "72hh-3qpy" and d["instrument"] == "SILVER" and d["attempt"] == "unfiltered")
+    assert unf["matched"] == 1 and unf["names_seen"] == ["SILVER - COMMODITY EXCHANGE INC."]
+    # a dead host: every attempt an error word, no exception, no rows
+    rows, err, diags = fetch_dataset("tff", get=lambda u, p: (_ for _ in ()).throw(ConnectionError()))
+    assert rows == [] and "BTC: ConnectionError" in err and all("error" in d for d in diags)
+
+
+def test_the_pull_state_is_always_on_the_page_and_an_admin_can_pull_now(client, user_client, admin_client, monkeypatch):
+    from app.services import cot
+
+    cot._state.update({"last_started": None, "last_finished": None, "running": False, "last_result": None})
+    page = user_client.get("/external").text
+    assert "PULL STATE: no pull attempted yet" in page and "dataset ids tried in order: disagg kh3c-gbw2 → 72hh-3qpy" in page
+    assert "Pull from the CFTC now" not in page
+    monkeypatch.setattr(cot, "fetch_dataset", lambda ds, **k: ([], f"{ds}: ConnectionError", [
+        {"dataset": ds, "id": "kh3c-gbw2", "instrument": "GOLD", "attempt": "starts_with", "error": "ConnectionError"}]))
+    r = admin_client.post("/external/cot/pull", follow_redirects=False)
+    assert r.status_code == 303 and "fetched%200" in r.headers["location"] and "ConnectionError" in r.headers["location"]
+    page = admin_client.get("/external").text
+    assert "Pull from the CFTC now" in page and "failed: disagg: disagg: ConnectionError" in page and "every attempt of the last pull" in page
+    assert cot._state["last_result"]["trigger"].startswith("admin")
+    assert user_client.post("/external/cot/pull", follow_redirects=False).status_code == 403
+    cot._state.update({"last_started": None, "last_finished": None, "running": False, "last_result": None})

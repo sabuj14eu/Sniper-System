@@ -34,9 +34,22 @@
     <a href="{{ cot.cftc_url }}" target="_blank" rel="noopener noreferrer" class="text-[10px] text-slate-500 underline">cftc.gov · published Fridays, positions as of Tuesday</a>
   </div>
   <div class="text-[10px] text-slate-500 mt-1">{{ cot.authority }}</div>
-  {% if cot.status.last_result and cot.status.last_result.failed %}
-  <div class="text-[10px] text-amber-300 mt-1">⚠ last pull: {{ cot.status.last_result.failed | join(' · ') }}{% if cot.status.last_result.notes %} · {{ cot.status.last_result.notes | join(' · ') }}{% endif %}</div>
-  {% endif %}
+  {# ── PULL STATE, always shown: an empty panel must say why it is empty ── #}
+  <div class="rounded-lg border border-slate-800 bg-slate-950/60 p-2 mt-2 text-[10px] font-mono">
+    <div class="{{ 'text-amber-300' if (cot.status.last_result and (cot.status.last_result.failed or cot.status.last_result.fault)) else 'text-slate-400' }}">
+      PULL STATE: {{ cot.status.summary }}</div>
+    <div class="text-slate-500 mt-0.5">automatic: the app's sweeper asks the CFTC every {{ cot.status.every_h }} h (next due {{ cot.status.next_due.strftime('%Y-%m-%d %H:%M') }} UTC) · dataset ids tried in order: disagg {{ cot.status.ids.disagg | join(' → ') }} · tff {{ cot.status.ids.tff | join(' → ') }}</div>
+    {% if msg and 'COT' in msg %}<div class="text-amber-200 mt-0.5">{{ msg }}</div>{% endif %}
+    {% if cot.status.last_result and cot.status.last_result.diagnostics %}
+    <details class="mt-1"><summary class="cursor-pointer text-slate-500">every attempt of the last pull ({{ cot.status.last_result.diagnostics | length }})</summary>
+      {% for d in cot.status.last_result.diagnostics %}<div class="text-slate-500">{{ d.dataset }} {{ d.id }} {{ d.instrument }} · {{ d.attempt }} · {% if d.http is defined %}HTTP {{ d.http }}{% endif %}{% if d.rows is defined %} · {{ d.rows }} rows{% endif %}{% if d.matched is defined %} · matched {{ d.matched }}{% endif %}{% if d.names_seen %} · names seen: {{ d.names_seen | join(' | ') }}{% endif %}{% if d.error %} · {{ d.error }}{% endif %}</div>{% endfor %}
+    </details>
+    {% endif %}
+    {% if user.is_admin %}
+    <form method="post" action="/external/cot/pull" class="mt-1"><button class="bg-slate-800 hover:bg-slate-700 rounded px-2 py-1 text-slate-100">Pull from the CFTC now</button>
+      <span class="text-slate-500">one click, same pull as the sweeper, result shown here</span></form>
+    {% endif %}
+  </div>
   <div class="grid lg:grid-cols-2 gap-2 mt-2">
     {% for i in cot.instruments %}
     <div class="rounded-lg border border-slate-800 bg-slate-950/60 p-2 text-[11px]">

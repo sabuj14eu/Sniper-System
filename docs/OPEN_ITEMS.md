@@ -1,13 +1,15 @@
 ## 📊 COT POSITIONING (v5.109) and a FUTURE-STAMPED v7 ROW (2026-10-03)
 
-**COT — verify the first live pull.** `/external` → the COT panel. If a
-figure reads UNKNOWN with a parser note naming keys, the CFTC API's field
-names differ from the documented ones: paste one API row into the admin
-form (or send it here) and the candidate-key list is extended — a one-line
-change, no schema. If the panel says every dataset failed, the server's
-egress cannot reach `publicreporting.cftc.gov`; the admin paste form is the
-fallback until it can. Falsifier: `webhook_logs` rows with endpoint
-`/cot/pull`, `stored > 0`, and the GOLD line on the alignment card.
+**COT — read the PULL STATE line after deploying 5.111** (`/external`, or
+press "Pull from the CFTC now" as admin). It names the dataset id that
+answered, HTTP status per attempt, rows fetched / matched / stored, and the
+market names seen when nothing matched. Three outcomes: (a) stored > 0 —
+done, the GOLD line appears on the swing-lane alignment card; (b) HTTP
+errors on every attempt — the server's egress cannot reach
+`publicreporting.cftc.gov` (allow the host; nothing to type); (c) rows
+fetched, none matched — paste the `names seen` line here and the market
+prefixes are corrected in one line. Falsifier: `webhook_logs` rows with
+endpoint `/cot/pull` and `stored > 0`.
 
 **A v7 DECISION ROW STAMPED IN THE FUTURE — BOT SIDE.** The ETH alignment
 card after 5.108 read `newest -3.0h ago`: the newest v7 `decision_events`

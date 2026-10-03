@@ -1,3 +1,32 @@
+## 5.111 — the COT pull explains itself and needs no hand: your dataset ids first, fallbacks, visible pull state, one-click pull
+
+**No schema change.** Deploy: `cd /srv/brotherbot && git pull && docker compose up -d --build app` → `/readyz` reads 5.111
+→ `/external` → the PULL STATE line (admins: the "Pull from the CFTC now" button) says what the CFTC answered.
+
+Shyam, after deploying 5.110 to an empty panel: "so I do not need anything to
+do … SignalMesh collects this information automatically. I do not want to put
+manually anything." The panel was empty and silent about why — the one thing
+an evidence surface must never be.
+- **Dataset ids:** Shyam's official endpoints first (`kh3c-gbw2` Disaggregated,
+  `gqe7-ih5q` TFF), the futures-only twins second (`72hh-3qpy`, `gpe5-46if`);
+  whichever answers with rows is used and recorded.
+- **Three query strategies per market, in order:** `starts_with` on the market
+  name → `upper(...) like` → the newest rows unfiltered, filtered here, with the
+  market names SEEN that contain the keyword written into the diagnostic — so a
+  naming mismatch reads as `no market named like 'GOLD - COMMODITY EXCHANGE'
+  among 3000 rows (seen: …)` instead of nothing.
+- **PULL STATE always on the page:** last pull (time, trigger), fetched /
+  matched / stored / duplicate, failures and parser notes, the next due time,
+  the ids in order, and a fold-out with every attempt (id, instrument,
+  strategy, HTTP status, rows, matched, names seen, error). An empty panel now
+  says why it is empty.
+- **One click for admins:** `POST /external/cot/pull` runs the same pull
+  synchronously and shows the result; the sweeper keeps doing it every 12 h.
+  The paste form stays as the last resort only.
+- **Tests:** the id fallback and strategy order with every attempt on record; a
+  dead host as words, never an exception; the pull state on the page and the
+  admin pull (403 for a user).
+
 ## 5.110 — KOG retired by decision; COT is the positioning page: category rows, percentile context, swing lane only
 
 **No schema change.** Deploy: `cd /srv/brotherbot && git pull && docker compose up -d --build app` → `/readyz` reads 5.110

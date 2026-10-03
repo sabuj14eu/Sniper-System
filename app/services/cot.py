@@ -66,13 +66,17 @@ WEEKS_SHOWN = 8
 UNKNOWN = "UNKNOWN"
 
 # the CFTC's public datasets (Socrata): disaggregated futures-only (metals), traders in financial futures (crypto)
+# Socrata dataset ids, in the order tried: Shyam's list first (2026-10-03), the
+# futures-only twins second. Whichever answers with rows is recorded in the pull state.
+DATASET_IDS = {"disagg": ("kh3c-gbw2", "72hh-3qpy"), "tff": ("gqe7-ih5q", "gpe5-46if")}
+SOCRATA = "https://publicreporting.cftc.gov/resource/{id}.json"
 DATASETS = {
-    "disagg": {"url": "https://publicreporting.cftc.gov/resource/72hh-3qpy.json",
+    "disagg": {"url": SOCRATA.format(id=DATASET_IDS["disagg"][0]),
                "spec_class": "managed money", "comm_class": "producer/merchant",
                "spec_long": ("m_money_positions_long_all",), "spec_short": ("m_money_positions_short_all",),
                "comm_long": ("prod_merc_positions_long_all",), "comm_short": ("prod_merc_positions_short_all",),
                "markets": {"GOLD": ("GOLD - COMMODITY EXCHANGE",), "SILVER": ("SILVER - COMMODITY EXCHANGE",)}},
-    "tff": {"url": "https://publicreporting.cftc.gov/resource/gpe5-46if.json",
+    "tff": {"url": SOCRATA.format(id=DATASET_IDS["tff"][0]),
             "spec_class": "leveraged funds", "comm_class": "asset manager",
             "spec_long": ("lev_money_positions_long_all",), "spec_short": ("lev_money_positions_short_all",),
             "comm_long": ("asset_mgr_positions_long_all",), "comm_short": ("asset_mgr_positions_short_all",),
@@ -145,32 +149,86 @@ def parse_rows(dataset: str, rows: list[dict]) -> tuple[list[dict], list[str]]:
     return out, notes
 
 
-def fetch_dataset(dataset: str, limit: int = HISTORY_WEEKS) -> tuple[list[dict], str]:
-    """The newest `limit` weeks of EACH tracked market in one dataset (one GET
-    per market, filtered server-side on the market name so the history goes
-    back years, not one week of two hundred markets). Hard timeout; an error
-    is a word, never an exception; one market failing does not hide another."""
+def _http_get(url: str, params: dict) -> tuple[int, object]:
+    """One GET; (status, json-or-text). Injectable for tests."""
     import httpx
 
+    r = httpx.get(url, params=params, timeout=FETCH_TIMEOUT_S, follow_redirects=True,
+                  headers={"user-agent": "signalmesh-cot/1.1", "accept": "application/json"})
+    try:
+        return r.status_code, r.json()
+    except ValueError:
+        return r.status_code, r.text[:200]
+
+
+def _keyword(inst: str) -> str:
+    return {"GOLD": "GOLD", "SILVER": "SILVER", "BTC": "BITCOIN", "ETH": "ETHER"}.get(inst, inst)
+
+
+def fetch_dataset(dataset: str, limit: int = HISTORY_WEEKS, get=None) -> tuple[list[dict], str, list[dict]]:
+    """Rows for the tracked markets of one dataset, with a DIAGNOSTIC per
+    attempt so an empty page can say why. Order of attempts, per dataset id:
+      1. `$where` with starts_with on the market name (server-side filter, years of history);
+      2. `$where` with upper(...) like (older SoQL);
+      3. no filter, the newest rows, filtered here — and the market names SEEN that contain
+         the keyword are recorded, so a naming mismatch is visible instead of silent.
+    An error is a word; one market failing never hides another."""
+    get = get or _http_get
     spec = DATASETS[dataset]
-    rows, errs = [], []
-    for inst, prefixes in spec["markets"].items():
-        where = " OR ".join(f"starts_with(market_and_exchange_names, '{p}')" for p in prefixes)
-        params = {"$limit": str(limit), "$order": "report_date_as_yyyy_mm_dd DESC", "$where": where}
-        try:
-            r = httpx.get(spec["url"], params=params, timeout=FETCH_TIMEOUT_S, follow_redirects=True,
-                          headers={"user-agent": "signalmesh-cot/1.0", "accept": "application/json"})
-            if r.status_code != 200:
-                errs.append(f"{inst}: HTTP {r.status_code}")
-                continue
-            data = r.json()
-            if not isinstance(data, list):
-                errs.append(f"{inst}: not a JSON list")
-                continue
-            rows.extend(data)
-        except Exception as exc:                 # noqa: BLE001
-            errs.append(f"{inst}: {type(exc).__name__}")
-    return rows, ("; ".join(errs) if errs and not rows else ("" if not errs else "; ".join(errs)))
+    diags: list[dict] = []
+    for ds_id in DATASET_IDS[dataset]:
+        url = SOCRATA.format(id=ds_id)
+        rows_all: list[dict] = []
+        errs: list[str] = []
+        for inst, prefixes in spec["markets"].items():
+            got = None
+            attempts = [
+                ("starts_with", " OR ".join(f"starts_with(market_and_exchange_names, '{p}')" for p in prefixes)),
+                ("like", " OR ".join(f"upper(market_and_exchange_names) like '{p}%'" for p in prefixes)),
+            ]
+            for name, where in attempts:
+                params = {"$limit": str(limit), "$order": "report_date_as_yyyy_mm_dd DESC", "$where": where}
+                try:
+                    status, data = get(url, params)
+                except Exception as exc:         # noqa: BLE001
+                    diags.append({"dataset": dataset, "id": ds_id, "instrument": inst, "attempt": name, "error": type(exc).__name__})
+                    errs.append(f"{inst}: {type(exc).__name__}")
+                    break                        # the host did not answer: the other strategy will not either
+                if status == 200 and isinstance(data, list):
+                    diags.append({"dataset": dataset, "id": ds_id, "instrument": inst, "attempt": name, "http": status, "rows": len(data)})
+                    if data:
+                        got = data
+                        break
+                    continue                     # 200 with no rows: try the next strategy
+                diags.append({"dataset": dataset, "id": ds_id, "instrument": inst, "attempt": name, "http": status,
+                              "error": (data if isinstance(data, str) else str(data))[:120]})
+            if got is None:
+                # last resort: the newest rows unfiltered, filtered here, with the names seen on record
+                params = {"$limit": "3000", "$order": "report_date_as_yyyy_mm_dd DESC"}
+                try:
+                    status, data = get(url, params)
+                except Exception as exc:         # noqa: BLE001
+                    status, data = 0, type(exc).__name__
+                if status == 200 and isinstance(data, list):
+                    kw = _keyword(inst)
+                    seen = sorted({str(r.get("market_and_exchange_names") or "") for r in data if kw in str(r.get("market_and_exchange_names") or "").upper()})[:8]
+                    mine = [r for r in data if instrument_of(dataset, str(r.get("market_and_exchange_names") or "")) == inst]
+                    diags.append({"dataset": dataset, "id": ds_id, "instrument": inst, "attempt": "unfiltered", "http": status,
+                                  "rows": len(data), "matched": len(mine), "names_seen": seen})
+                    if mine:
+                        got = mine
+                    else:
+                        errs.append(f"{inst}: no market named like {spec['markets'][inst][0]!r} among {len(data)} rows"
+                                    + (f" (seen: {'; '.join(seen)})" if seen else ""))
+                else:
+                    diags.append({"dataset": dataset, "id": ds_id, "instrument": inst, "attempt": "unfiltered", "http": status,
+                                  "error": str(data)[:120]})
+                    errs.append(f"{inst}: HTTP {status}" if status else f"{inst}: {data}")
+            if got:
+                rows_all.extend(got)
+        if rows_all:
+            return rows_all, ("; ".join(errs) if errs else ""), diags
+    return [], ("; ".join(errs) if errs else "no rows from any dataset id"), diags
 
 
 def store(db: Session, parsed: list[dict], ingest: str = "app pull", now: datetime | None = None) -> dict:
@@ -189,38 +247,53 @@ def store(db: Session, parsed: list[dict], ingest: str = "app pull", now: dateti
     return {"stored": stored, "duplicate": dup}
 
 
-def pull_all(db: Session, now: datetime | None = None, fetch=None) -> dict:
-    """One pull, synchronous; never raises. `fetch` is injectable for tests."""
+def pull_all(db: Session, now: datetime | None = None, fetch=None, trigger: str = "sweeper") -> dict:
+    """One pull, synchronous; never raises. `fetch` is injectable for tests.
+    The result carries every attempt's diagnostic, so the page can say
+    what was asked, what answered and what matched."""
     from app.models.platform import WebhookLog
 
     now = aware(now) if now else datetime.now(timezone.utc)
     fetch = fetch or fetch_dataset
-    out = {"rule": RULE, "as_of": now, "rows": 0, "stored": 0, "duplicate": 0, "failed": [], "notes": []}
+    _state["last_started"] = now                 # a direct (admin) pull is a pull: the state says so
+    out = {"rule": RULE, "as_of": now, "trigger": trigger, "raw_rows": 0, "rows": 0, "stored": 0, "duplicate": 0,
+           "failed": [], "notes": [], "diagnostics": []}
     try:
         for ds in DATASETS:
-            rows, err = fetch(ds)
+            got = fetch(ds)
+            rows, err, diags = (got if len(got) == 3 else (got[0], got[1], []))
+            out["diagnostics"] += diags
+            out["raw_rows"] += len(rows)
             if err:
                 out["failed"].append(f"{ds}: {err}")
+            if not rows:
                 continue
             parsed, notes = parse_rows(ds, rows)
             out["rows"] += len(parsed)
             out["notes"] += notes
+            if rows and not parsed:
+                out["notes"].append(f"{ds}: {len(rows)} rows fetched, none matched a tracked market name")
             res = store(db, parsed, now=now)
             out["stored"] += res["stored"]
             out["duplicate"] += res["duplicate"]
-        db.add(WebhookLog(source="app", endpoint="/cot/pull", payload={k: (v if k != "as_of" else v.isoformat()) for k, v in out.items()}))
+        out["finished_at"] = datetime.now(timezone.utc)
+        db.add(WebhookLog(source="app", endpoint="/cot/pull",
+                          payload={k: (v.isoformat() if isinstance(v, datetime) else v) for k, v in out.items()}))
         db.commit()
         if out["failed"] and not out["rows"]:
-            log.warning("cot pull: every dataset failed (%s) — a dead pipe, not a quiet market", out["failed"])
+            log.warning("cot pull: nothing stored (%s) — a dead pipe or a name mismatch, not a quiet market", out["failed"])
     except Exception as exc:                     # noqa: BLE001
         db.rollback()
         out["fault"] = f"{type(exc).__name__}: {str(exc)[:160]}"
+        out["finished_at"] = datetime.now(timezone.utc)
         log.warning("cot pull fault: %s", out["fault"])
+    _state["last_result"] = out
+    _state["last_finished"] = out.get("finished_at")
     return out
 
 
 _lock = threading.Lock()
-_state: dict = {"last_started": None, "running": False, "last_result": None}
+_state: dict = {"last_started": None, "last_finished": None, "running": False, "last_result": None}
 
 
 def newest_report_date(db: Session) -> datetime | None:
@@ -262,8 +335,31 @@ def maybe_pull(now: datetime | None = None, run: bool = True) -> str:
     return "started"
 
 
-def status() -> dict:
-    return {"rule": RULE, "every_h": CHECK_EVERY_H, **_state}
+def status(now: datetime | None = None) -> dict:
+    now = aware(now) if now else datetime.now(timezone.utc)
+    last = _state["last_started"]
+    due = (last + timedelta(hours=CHECK_EVERY_H)) if last else now
+    return {"rule": RULE, "every_h": CHECK_EVERY_H, **_state, "next_due": due,
+            "ids": {k: list(v) for k, v in DATASET_IDS.items()},
+            "summary": _summary(_state["last_result"], last, now)}
+
+
+def _summary(res, last, now) -> str:
+    if last is None:
+        return "no pull attempted yet since this app started — the sweeper starts one within a minute"
+    if _state["running"]:
+        return f"pull running (started {int((now - last).total_seconds())}s ago)"
+    if not res:
+        return f"started {last.isoformat(timespec='minutes')}, no result recorded"
+    if res.get("fault"):
+        return f"FAULT: {res['fault']}"
+    bits = [f"fetched {res.get('raw_rows', 0)} rows", f"matched {res.get('rows', 0)}", f"stored {res.get('stored', 0)}",
+            f"duplicate {res.get('duplicate', 0)}"]
+    if res.get("failed"):
+        bits.append("failed: " + " | ".join(res["failed"])[:400])
+    if res.get("notes"):
+        bits.append("notes: " + " | ".join(res["notes"])[:400])
+    return f"last pull {last.isoformat(timespec='minutes')} UTC ({res.get('trigger', '?')}): " + " · ".join(bits)
 
 
 # ── the view ──────────────────────────────────────────────────────────
@@ -342,7 +438,7 @@ def board(db: Session, symbol: str = "", now: datetime | None = None) -> dict:
         h = history(db, inst)
         per.append({"instrument": inst, "rows": h, "freshness": freshness(h[0]["report_date"] if h else None, now),
                     "line": line(db, inst, now)})
-    return {"rule": RULE, "source": SOURCE, "label": LABEL, "instruments": per, "status": status(), "now": now,
+    return {"rule": RULE, "source": SOURCE, "label": LABEL, "instruments": per, "status": status(now), "now": now,
             "fields": ("instrument", "report date", "trader category", "long", "short", "net", "change in net",
                        "percentile over stored weeks", "source"),
             "authority": ("weekly positioning counts from the CFTC, shown as numbers with their week-on-week change; "

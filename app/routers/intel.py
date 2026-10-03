@@ -897,6 +897,30 @@ def external_page(request: Request, symbol: str = "",
     })
 
 
+@router.post("/external/cot/pull")
+def external_cot_pull_now(db: Session = Depends(get_db), user: User = Depends(admin_user)):
+    """📊 v5.111 — pull the CFTC rows NOW, synchronously, and show the result
+    on the page. The sweeper does the same every 12 h; this exists so a
+    fresh deploy does not have to wait and a failure can be read at once.
+    Nothing is typed by hand; the parser and store are the pull's."""
+    from urllib.parse import quote
+
+    from fastapi.responses import RedirectResponse
+
+    from app.services.cot import pull_all
+
+    try:
+        res = pull_all(db, trigger=f"admin {user.id}")
+        msg = (f"COT pull: fetched {res['raw_rows']} · matched {res['rows']} · stored {res['stored']} · duplicate {res['duplicate']}"
+               + (" · failed: " + " | ".join(res["failed"]) if res["failed"] else "")
+               + (" · " + " | ".join(res["notes"]) if res["notes"] else "")
+               + (f" · FAULT {res['fault']}" if res.get("fault") else ""))[:900]
+    except Exception as exc:                     # noqa: BLE001
+        db.rollback()
+        msg = f"COT pull failed to run: {type(exc).__name__}"
+    return RedirectResponse(f"/external?msg={quote(msg)}", status_code=303)
+
+
 @router.post("/external/cot")
 def external_cot_paste(dataset: str = Form("disagg"), rows_json: str = Form(""),
                        db: Session = Depends(get_db), user: User = Depends(admin_user)):
