@@ -1,3 +1,27 @@
+## 📊 COT POSITIONING (v5.109) and a FUTURE-STAMPED v7 ROW (2026-10-03)
+
+**COT — verify the first live pull.** `/external` → the COT panel. If a
+figure reads UNKNOWN with a parser note naming keys, the CFTC API's field
+names differ from the documented ones: paste one API row into the admin
+form (or send it here) and the candidate-key list is extended — a one-line
+change, no schema. If the panel says every dataset failed, the server's
+egress cannot reach `publicreporting.cftc.gov`; the admin paste form is the
+fallback until it can. Falsifier: `webhook_logs` rows with endpoint
+`/cot/pull`, `stored > 0`, and the GOLD line on the alignment card.
+
+**A v7 DECISION ROW STAMPED IN THE FUTURE — BOT SIDE.** The ETH alignment
+card after 5.108 read `newest -3.0h ago`: the newest v7 `decision_events`
+row for ETH carries an `event_time` three hours ahead of the platform
+clock. v7's `v7_status._now()` stamps UTC, so the stamp most likely comes
+from a row whose `ts` is a broker-time (EET, UTC+3) value labelled as UTC
+— the same fault class as the 2026-08-20 incident. The card now says
+"stamped 3.0h IN THE FUTURE — a clock fault on the sender's stamp" instead
+of a negative age, and corrects nothing. Bot side: find which v7 (or
+mirror) path writes `ts` from the broker clock for ETH rows; platform:
+`select system, symbol, event_time, created_at from decision_events where
+event_time > created_at + interval '30 minutes' order by id desc limit 20`
+names every offender.
+
 ## 📏 THE THREE UNKNOWN ROWS on the alignment card (v5.108, 2026-10-03)
 
 Each now says why in numbers (CHANGELOG 5.108). What FILLS them, by owner:

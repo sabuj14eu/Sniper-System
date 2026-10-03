@@ -1411,6 +1411,42 @@ class MacroPrediction(Base):
     scored_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
 
+class CotReport(Base):
+    """📊 CFTC COMMITMENTS OF TRADERS — one weekly positioning row per
+    contract (v5.109). Shyam, 2026-10-03: the external page should carry
+    the COT report. POSITIONING IS DATA, NOT A VIEW: the row records how
+    many contracts each trader class held on the report date (Tuesday),
+    published by the CFTC on Friday. It states no direction. Any "net
+    long = bullish" reading is a convention that has never been measured
+    on this system's data, so it is rendered as the numbers and judged
+    by nobody here — the same law that keeps `stated_bias` and the
+    geopolitical conventions out of CURRENT BIAS. No engine reads it.
+    Append-only per (dataset, contract, report_date); the raw API row is
+    kept verbatim so a later reader can re-derive every figure."""
+
+    __tablename__ = "cot_reports"
+    __table_args__ = (UniqueConstraint("dataset", "contract_code", "report_date", name="uq_cot_contract_week"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    dataset: Mapped[str] = mapped_column(String(16), index=True)          # disagg | tff
+    instrument: Mapped[str] = mapped_column(String(16), index=True)       # GOLD | SILVER | BTC | ETH
+    market_name: Mapped[str] = mapped_column(String(120), default="")     # as the CFTC names it
+    contract_code: Mapped[str] = mapped_column(String(16), default="")
+    report_date: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)   # the Tuesday the positions are as of
+    open_interest: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    spec_long: Mapped[int | None] = mapped_column(Integer, nullable=True)      # managed money (disagg) / leveraged funds (tff)
+    spec_short: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    comm_long: Mapped[int | None] = mapped_column(Integer, nullable=True)      # producer/merchant (disagg) / asset manager (tff)
+    comm_short: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    spec_class: Mapped[str] = mapped_column(String(32), default="")           # the class name the numbers belong to
+    comm_class: Mapped[str] = mapped_column(String(32), default="")
+    source_url: Mapped[str] = mapped_column(String(300), default="")
+    ingest: Mapped[str] = mapped_column(String(32), default="app pull")       # app pull | typed by user <id>
+    fetched_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    raw: Mapped[dict] = mapped_column(JSON, default=dict)
+    rule: Mapped[str] = mapped_column(String(24), default="cot-v1")
+
+
 class ExternalReport(Base):
     """🧭 AN EXTERNAL TECHNICAL VIEW — stored, dated, and inert (v5.63).
 

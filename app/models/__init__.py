@@ -12,6 +12,7 @@ from app.models.trading import (  # noqa: F401
     BrainArtifact,
     Candle,
     CopierLink,
+    CotReport,
     DecisionEvent,
     EconomicEvent,
     InstrumentSpec,

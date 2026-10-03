@@ -93,7 +93,7 @@ def _news_evidence_scan(db: Session, symbol: str) -> dict:
     """v5.108 — the newest v7 row carrying `news_evidence`, plus what was
     scanned, so ABSENT can say WHICH absence: no v7 rows for the symbol
     at all, or rows that predate / lack the organ."""
-    rows = (db.query(DecisionEvent).filter(DecisionEvent.symbol == symbol)
+    rows = (db.query(DecisionEvent).filter(DecisionEvent.symbol == symbol, DecisionEvent.system == "v7")
             .order_by(DecisionEvent.id.desc()).limit(60).all())
     out = {"row": None, "scanned": len(rows), "newest_at": None}
     for r in rows:
@@ -226,10 +226,15 @@ def evidence_alignment(db: Session, symbol: str, now: datetime | None = None,
                 absent_why = f"no v7 decision rows for {symbol} at all — the bot has not spoken on this symbol"
             else:
                 age = ((now - scan["newest_at"]).total_seconds() / 3600) if scan["newest_at"] else None
-                absent_why = (f"{scan['scanned']} v7 rows scanned, newest {age:.1f}h ago, none carries news_evidence — "
-                              "the bot box runs a v7 without the organ, or its decisions predate it"
-                              if age is not None else
-                              f"{scan['scanned']} v7 rows scanned, none carries news_evidence")
+                if age is None:
+                    absent_why = f"{scan['scanned']} v7 rows scanned, none carries news_evidence"
+                elif age < -0.25:
+                    # a wrong clock is corrupted data (A CLOCK NEEDS TWO WITNESSES): said, never corrected
+                    absent_why = (f"{scan['scanned']} v7 rows scanned, newest stamped {-age:.1f}h IN THE FUTURE — a clock fault "
+                                  "on the sender's stamp, not a reading; none carries news_evidence")
+                else:
+                    absent_why = (f"{scan['scanned']} v7 rows scanned, newest {age:.1f}h ago, none carries news_evidence — "
+                                  "the bot box runs a v7 without the organ, or its decisions predate it")
             sources.append(source("macro pressure (v7 news-evidence-v1)", "macro", UNKNOWN, False, "ABSENT",
                                   "no v7 row carries news_evidence yet", why_not=absent_why))
         else:
@@ -288,13 +293,21 @@ def evidence_alignment(db: Session, symbol: str, now: datetime | None = None,
     # `sources[*].counted` says what has earned a count (validated,
     # fresh, for this lane). UNKNOWN in the count means "not proven";
     # it never means "nothing is known".
-    current = {"news": None, "kog": None}
+    current = {"news": None, "kog": None, "cot": None}
     try:
         from app.services.news_now import current_news_state
 
         current["news"] = current_news_state(db, symbol, now)
     except Exception as exc:                     # noqa: BLE001
         current["news"] = {"line": f"NEWS STATE: UNKNOWN — {str(exc)[:80]}", "state": UNKNOWN}
+    # v5.109 — CFTC positioning: numbers on the CURRENT layer, never a counted source
+    try:
+        from app.services.cot import INSTRUMENTS as _COT_INSTRUMENTS, line as _cot_line
+
+        if symbol in _COT_INSTRUMENTS:
+            current["cot"] = {"line": _cot_line(db, symbol, now)}
+    except Exception as exc:                     # noqa: BLE001
+        current["cot"] = {"line": f"COT: FAULT — {str(exc)[:80]}"}
     kog = next((x for x in sources if x["kind"] == "external"), None)
     if kog is not None:
         current["kog"] = ({"view": f"{kog['direction']} · {kog['state']}", "detail": kog["detail"],

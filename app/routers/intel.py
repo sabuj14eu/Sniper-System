@@ -886,13 +886,43 @@ def external_page(request: Request, symbol: str = "",
 
     Read-only. Nothing on it reaches an executor.
     """
+    from app.services.cot import board as cot_board
     from app.services.external import board
 
     return templates.TemplateResponse(request, "dash/external.html", {
         "user": user, "active": "external",
         "ext": board(db, (symbol or "").upper()),
+        "cot": cot_board(db, (symbol or "").upper(), utcnow()),
         "now": utcnow(), "msg": request.query_params.get("msg", ""),
     })
+
+
+@router.post("/external/cot")
+def external_cot_paste(dataset: str = Form("disagg"), rows_json: str = Form(""),
+                       db: Session = Depends(get_db), user: User = Depends(admin_user)):
+    """📊 v5.109 — paste CFTC API rows by hand (the JSON the public API
+    returns) when the app's own pull cannot reach cftc.gov. Same parser,
+    same store, append-only per week; `ingest` records who typed it.
+    POSITIONING DATA, never a view: nothing here reaches a plan or a gate."""
+    import json
+    from urllib.parse import quote
+
+    from fastapi.responses import RedirectResponse
+
+    from app.services.cot import DATASETS, parse_rows, store
+
+    ds = dataset if dataset in DATASETS else "disagg"
+    try:
+        rows = json.loads(rows_json or "[]")
+        if isinstance(rows, dict):
+            rows = [rows]
+        parsed, notes = parse_rows(ds, rows)
+        res = store(db, parsed, ingest=f"typed by user {user.id}")
+        msg = f"COT {ds}: parsed {len(parsed)} · stored {res['stored']} · duplicate {res['duplicate']}" +               (" · " + " | ".join(notes)[:300] if notes else "")
+    except Exception as exc:                     # noqa: BLE001
+        db.rollback()
+        msg = f"COT not stored: {type(exc).__name__}"
+    return RedirectResponse(f"/external?msg={quote(msg)}", status_code=303)
 
 
 @router.get("/metal")

@@ -1,3 +1,61 @@
+## 5.109 — 📊 CFTC Commitments of Traders on the external page: positioning as DATA, never a view
+
+**NEW TABLE `cot_reports`** (id, dataset, instrument, market_name, contract_code,
+report_date, open_interest, spec_long, spec_short, comm_long, comm_short,
+spec_class, comm_class, source_url, ingest, fetched_at, raw JSON, rule; unique
+(dataset, contract_code, report_date); indexes on dataset, instrument,
+report_date). `init_db` creates it on restart; no ALTER on any existing table.
+Deploy: backup → `git pull` → `docker compose up -d --build app` → `/readyz`
+reads 5.109 → `/external` shows the COT panel (UNKNOWN until the first pull or
+a pasted row).
+
+Shyam, 2026-10-03: "kog report should come from the COT Report (Commitment of
+Traders), published weekly by the CFTC … the Disaggregated Report … COMEX Gold
+or Silver." Built as DATA beside the external views, with the law that keeps
+every other external input out of CURRENT BIAS applied to it:
+- **Read model + pull:** `services/cot.py` (rule `cot-v1`). Two CFTC public
+  datasets (Socrata): the Disaggregated futures-only report for COMEX GOLD and
+  SILVER (managed money vs producer/merchant) and the Traders in Financial
+  Futures report for CME BITCOIN and ETHER (leveraged funds vs asset manager;
+  micro contracts excluded). Per week and contract: open interest, the
+  speculative and commercial long/short, the API row verbatim, the URL.
+  Week-on-week changes are computed from OUR stored rows, never read from
+  the API's change column alone. The sweeper asks every 12 h, never
+  overlapping, `cot_pull_in_app` is the off switch; every pull writes a
+  WebhookLog row (`/cot/pull`) with counts, failures and parser notes.
+- **Field names are the CFTC's as documented and UNVERIFIED from the build
+  box** (its network policy refuses cftc.gov). The parser reads each figure
+  from a candidate-key list and NAMES the keys it cannot find on the page and
+  in the pull log; a figure not found is UNKNOWN, never 0. The first live
+  pull on the server tells the truth about the names.
+- **Page:** `/external` carries a COT panel per instrument — freshness
+  (FRESH ≤ 10 days from the Tuesday; STALE = a Friday release was missed;
+  UNKNOWN = nothing stored), the last 8 weeks (as-of, OI, speculative net and
+  w/w, commercial net, ingest), the CFTC market and contract names, a link to
+  cftc.gov. Label on the panel: POSITIONING DATA — NOT A VIEW, NOT A DIRECTION.
+  Admin: paste the API's JSON rows by hand (same parser, same store,
+  `ingest = typed by user <id>`) for when the server cannot reach cftc.gov.
+- **Alignment card:** the CURRENT EVIDENCE block gains one line per tracked
+  instrument — `COT GOLD as of 2026-09-30 (FRESH): managed money net +140,000
+  (+12,000 w/w) · producer/merchant net -160,000 · OI 450,000 (+10,000 w/w) ·
+  positioning is DATA, not a direction`. It is never a counted source: "net
+  long = bullish" and "record long = reversal" are conventions nobody has
+  measured on this system's data (Evidence Law), so no direction word exists
+  in the module (tested).
+- **Also in this release:** the macro-pressure row's ABSENT scan reads v7 rows
+  only (a v18 row for the symbol is not "a v7 row scanned") and, when the
+  newest v7 stamp is ahead of the platform clock, says `stamped 3.0h IN THE
+  FUTURE — a clock fault on the sender's stamp`, never a negative age. Seen
+  live on the ETH card after 5.108 (`newest -3.0h ago`): a sender stamps in
+  broker time and calls it UTC — A CLOCK NEEDS TWO WITNESSES; recorded in
+  OPEN_ITEMS for the bot side.
+- **Tests** (`tests/test_cot_5109.py`, 6): parser (documented keys, contract
+  filter, missing keys named, None never 0); pull (append-only per week, w/w
+  from our rows, failures recorded, freshness, the line, the board); the page
+  and the card (numbers only, no direction word, admin paste, 403 for a user);
+  cadence and off switch; the v7-only scan and the future-stamp wording; the
+  module's boundary.
+
 ## 5.108 — the three rows that read UNKNOWN forever now say WHY, in numbers; a human can type an external view
 
 **No schema change.** Deploy: `cd /srv/brotherbot && git pull && docker compose up -d --build app` → `/readyz` reads 5.108.

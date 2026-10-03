@@ -58,6 +58,59 @@
   {% endfor %}
 </div>
 
+{# ── 📊 CFTC COMMITMENTS OF TRADERS — positioning as DATA (v5.109) ─────── #}
+<div class="rounded-xl border border-indigo-500/30 bg-slate-900/60 p-3 mb-4">
+  <div class="flex flex-wrap items-baseline justify-between gap-2">
+    <h2 class="text-[12px] font-bold text-indigo-200 tracking-wide">📊 CFTC COMMITMENTS OF TRADERS — {{ cot.label }}</h2>
+    <a href="{{ cot.cftc_url }}" target="_blank" rel="noopener noreferrer" class="text-[10px] text-slate-500 underline">cftc.gov · published Fridays, positions as of Tuesday</a>
+  </div>
+  <div class="text-[10px] text-slate-500 mt-1">{{ cot.authority }}</div>
+  {% if cot.status.last_result and cot.status.last_result.failed %}
+  <div class="text-[10px] text-amber-300 mt-1">⚠ last pull: {{ cot.status.last_result.failed | join(' · ') }}{% if cot.status.last_result.notes %} · {{ cot.status.last_result.notes | join(' · ') }}{% endif %}</div>
+  {% endif %}
+  <div class="grid lg:grid-cols-2 gap-2 mt-2">
+    {% for i in cot.instruments %}
+    <div class="rounded-lg border border-slate-800 bg-slate-950/60 p-2 text-[11px]">
+      <div class="flex items-baseline justify-between">
+        <b class="text-slate-100">{{ i.instrument }}</b>
+        <span class="text-[10px] font-semibold {{ 'text-emerald-400' if i.freshness.state == 'FRESH' else ('text-amber-400' if i.freshness.state == 'STALE' else 'text-slate-500') }}">{{ i.freshness.state }}</span>
+      </div>
+      <div class="text-[10px] text-slate-500">{{ i.freshness.note }}</div>
+      {% if i.rows %}
+      <div class="overflow-x-auto mt-1">
+      <table class="w-full text-[10px] font-mono">
+        <tr class="text-slate-500 text-left"><th class="pr-2">as of</th><th class="pr-2">OI</th><th class="pr-2">{{ i.rows[0].spec_class }} net</th><th class="pr-2">w/w</th><th class="pr-2">{{ i.rows[0].comm_class }} net</th><th>ingest</th></tr>
+        {% for r in i.rows %}
+        <tr class="border-t border-slate-800/60 text-slate-300">
+          <td class="pr-2 whitespace-nowrap">{{ r.report_date.strftime('%Y-%m-%d') }}</td>
+          <td class="pr-2">{{ '{:,}'.format(r.open_interest) if r.open_interest is not none else 'UNKNOWN' }}</td>
+          <td class="pr-2">{{ '{:+,}'.format(r.spec_net) if r.spec_net is not none else 'UNKNOWN' }}</td>
+          <td class="pr-2">{{ '{:+,}'.format(r.spec_net_change) if r.spec_net_change is not none else '—' }}</td>
+          <td class="pr-2">{{ '{:+,}'.format(r.comm_net) if r.comm_net is not none else 'UNKNOWN' }}</td>
+          <td class="text-slate-500">{{ r.ingest }}</td>
+        </tr>
+        {% endfor %}
+      </table>
+      </div>
+      <div class="text-[9px] text-slate-600 mt-1">{{ i.rows[0].market_name }} · contract {{ i.rows[0].contract_code }} · {{ i.rows[0].dataset }} report</div>
+      {% else %}
+      <div class="font-mono text-slate-500 mt-1">UNKNOWN — no report stored for {{ i.instrument }}</div>
+      {% endif %}
+    </div>
+    {% endfor %}
+  </div>
+  {% if user.is_admin %}
+  <details class="mt-2 text-[11px]">
+    <summary class="cursor-pointer text-slate-400">✍️ Paste CFTC API rows (admin) — the JSON list the public API returns; the same parser and store as the pull</summary>
+    <form method="post" action="/external/cot" class="mt-2 grid gap-2">
+      <label class="text-slate-500">dataset <select name="dataset" class="bg-slate-950 border border-slate-700 rounded px-2 py-1 text-slate-100"><option value="disagg">disagg (COMEX gold / silver)</option><option value="tff">tff (CME bitcoin / ether)</option></select></label>
+      <textarea name="rows_json" rows="5" placeholder='[{"market_and_exchange_names": "GOLD - COMMODITY EXCHANGE INC.", "report_date_as_yyyy_mm_dd": "2026-09-30T00:00:00.000", ...}]' class="w-full bg-slate-950 border border-slate-700 rounded px-2 py-1 text-slate-100 font-mono text-[10px]"></textarea>
+      <div><button class="bg-slate-800 hover:bg-slate-700 rounded px-3 py-1.5 text-slate-100">Store the rows</button></div>
+    </form>
+  </details>
+  {% endif %}
+</div>
+
 {% if not ext.views and not ext.expired %}
 <div class="rounded-xl border border-slate-700 bg-slate-900/60 p-4 text-sm text-slate-300">
   <b>{{ ext.source }} — NO COVERAGE{% if ext.symbol %} for {{ ext.symbol }}{% endif %}</b>

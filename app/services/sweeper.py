@@ -153,6 +153,17 @@ def _news_pull() -> str:
         return "fault"
 
 
+def _cot_pull() -> str:
+    """v5.109 — the CFTC Commitments of Traders rows (weekly), pulled by the app itself."""
+    try:
+        from app.services.cot import maybe_pull
+
+        return maybe_pull()
+    except Exception as exc:                     # noqa: BLE001
+        log.warning("cot pull scheduling fault: %s", exc)
+        return "fault"
+
+
 def run_sweep(db: Session) -> dict:
     from app.services.outcomes import compute_outcomes
 
@@ -318,6 +329,7 @@ def run_sweep(db: Session) -> dict:
     if any(result.values()):
         log.info("sweep: %s", result)
     result["news_pull"] = _news_pull()
+    result["cot_pull"] = _cot_pull()
     # v5.82 — the live opportunity board: build from the newest snapshots,
     # reconcile against the stored setup states, send the transition
     # alerts. The ONLY place that writes live_opp_states or sends — a
