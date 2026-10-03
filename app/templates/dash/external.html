@@ -66,7 +66,17 @@
         <div class="rounded bg-black/30 p-1"><div class="text-slate-500">SIGNAL STATUS</div><b class="text-slate-200">NONE</b></div>
         <div class="rounded bg-black/30 p-1"><div class="text-slate-500">ALIGNMENT CONTRIBUTION</div><b class="text-slate-200">0</b></div>
       </div>
-      <div class="text-[10px] text-slate-400 mt-1 font-mono">{{ i.line }}</div>
+      {# ── QUICK READ: four plain sentences, the same numbers, descriptive words only ── #}
+      <div class="rounded-lg border border-indigo-500/30 bg-indigo-950/20 p-2 mt-2">
+        <div class="flex flex-wrap items-baseline justify-between gap-2">
+          <b class="text-[11px] text-indigo-200">QUICK READ</b>
+          <span class="text-[10px] font-mono text-slate-300">{{ i.quick.bands.position }} · {{ i.quick.bands.trend }} · {{ i.quick.bands.context }}</span>
+        </div>
+        {% for l in i.quick.lines %}<div class="text-[11px] text-slate-200 mt-0.5">{{ l }}</div>{% endfor %}
+        <div class="text-[9px] text-slate-500 mt-1">{{ i.quick.not }}</div>
+      </div>
+      <details class="mt-1 text-[10px]"><summary class="cursor-pointer text-slate-500 font-mono">the one-line form (as the swing-lane card shows it)</summary>
+        <div class="text-slate-400 font-mono mt-0.5">{{ i.line }}</div></details>
       <div class="overflow-x-auto mt-1">
       <table class="w-full text-[10px] font-mono">
         <tr class="text-slate-500 text-left"><th class="pr-2">report date</th><th class="pr-2">trader category (CFTC's)</th><th class="pr-2">long</th><th class="pr-2">short</th><th class="pr-2">net</th><th class="pr-2">w/w net change</th><th class="pr-2">OI</th><th class="pr-2">percentile (speculative net)</th><th class="pr-2">published (scheduled)</th><th class="pr-2">ingested</th><th>source</th></tr>

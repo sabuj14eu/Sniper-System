@@ -1,3 +1,32 @@
+## 5.113 — COT QUICK READ: the same numbers as four plain sentences, descriptive words only
+
+**No schema change.** Deploy: `cd /srv/brotherbot && git pull && docker compose up -d --build app` → `/readyz` reads 5.113.
+
+Shyam, 2026-10-03, reading the first full gold table: "maybe need one card for
+human easy quick review from this data so do not need to read all small
+data." Built — with the vocabulary he fixed an hour earlier: no bullish,
+bearish, risk-on, buy or sell. Each sentence is a fact with its number and a
+band word that is arithmetic on the stored distribution:
+- **POSITION** — `managed money is NET LONG +120,318 contracts (131,711 long
+  vs 11,393 short, 11.6x more longs than shorts)`.
+- **TREND** — `REDUCING for 5 weeks (−24,429 over the streak)` / `BUILDING` /
+  `ADDED` or `TRIMMED THIS WEEK` / `STEADY`, from consecutive weeks of the net
+  moving the same way (a streak from 2 weeks).
+- **CONTEXT** — `MID-RANGE — the net is at the 38th percentile of 156 stored
+  weeks`; at or above the 90th is EXTREME HIGH, at or below the 10th EXTREME
+  LOW, 75 / 25 UPPER / LOWER; under 20 stored weeks the band is not stated.
+  The sentence says the band is arithmetic on the distribution, not a
+  forecast.
+- **HEDGERS** — `producer/merchant net short −21,263 · open interest 406,456
+  (−6,344 w/w)`.
+- The card ends with what the words are not; SIGNAL STATUS stays NONE and the
+  alignment contribution 0. The swing-lane card line carries the three band
+  words (`QUICK READ NET LONG · REDUCING · MID-RANGE`). The full table stays
+  below for the reader who wants every category.
+- **Tests:** the band boundaries and the too-few case, the streak arithmetic,
+  the four sentences on 24 seeded weeks, no direction word anywhere in the
+  card, the page carries it.
+
 ## 5.112 — COT: the CFTC's own categories, both key spellings, the full record per week, the pull state from the database
 
 **No schema change.** Deploy: `cd /srv/brotherbot && git pull && docker compose up -d --build app` → `/readyz` reads 5.112.

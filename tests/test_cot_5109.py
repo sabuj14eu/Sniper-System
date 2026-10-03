@@ -285,3 +285,50 @@ def test_the_pull_state_is_always_on_the_page_and_an_admin_can_pull_now(client, 
     assert "(admin" in user_client.get("/external").text, "another worker (fresh memory) still reads the same pull record from the database"
     assert user_client.post("/external/cot/pull", follow_redirects=False).status_code == 403
     cot._state.update({"last_started": None, "last_finished": None, "running": False, "last_result": None})
+
+
+def test_the_quick_read_says_the_numbers_in_descriptive_words_and_never_a_direction(client, user_client):
+    """v5.113 — Shyam's quick-review card: POSITION / TREND / CONTEXT / HEDGERS
+    as sentences with their numbers; band words are arithmetic on the stored
+    distribution; no bullish / bearish / risk-on / buy / sell anywhere."""
+    from app.database import SessionLocal
+    from app.services.cot import BAND_EXTREME, BAND_UPPER, N_BELIEVE, _band, _streak, board, parse_rows, quick_read, store
+
+    assert _band(95, 156) == "EXTREME HIGH" and _band(BAND_EXTREME, 156) == "EXTREME HIGH" and _band(100 - BAND_EXTREME, 156) == "EXTREME LOW"
+    assert _band(80, 156) == "UPPER" and _band(BAND_UPPER, 156) == "UPPER" and _band(20, 156) == "LOWER" and _band(38, 156) == "MID-RANGE"
+    assert _band(38, N_BELIEVE - 1).startswith("band not stated") and _band(None, 156) == "UNKNOWN"
+    rows = [{"spec_net_change": -7071}, {"spec_net_change": -5727}, {"spec_net_change": -1856}, {"spec_net_change": -1799},
+            {"spec_net_change": -7976}, {"spec_net_change": 3099}]
+    st = _streak(rows)
+    assert st == {"word": "REDUCING", "weeks": 5, "total": -24429}
+    assert _streak([{"spec_net_change": 3099}, {"spec_net_change": -10}])["word"] == "ADDED THIS WEEK"
+    assert _streak([{"spec_net_change": None}])["word"] == "UNKNOWN" and _streak([{"spec_net_change": 0}])["word"] == "STEADY"
+
+    now = datetime.now(timezone.utc)
+    db = SessionLocal()
+    try:
+        _wipe(db)
+        weeks = []
+        for k in range(24):          # 24 weeks: managed money net falls each week; the newest is the lowest
+            d = (now - timedelta(days=4 + 7 * k)).date().isoformat()
+            weeks.append(_disagg("GOLD - COMMODITY EXCHANGE INC.", d, 400000 + 100 * k, 120000 + 1000 * k, 10000, 18000, 39000))
+        parsed, _ = parse_rows("disagg", weeks)
+        store(db, parsed, now=now)
+        b = board(db, "GOLD", now)
+        q = b["instruments"][0]["quick"]
+        assert q["bands"] == {"position": "NET LONG", "trend": "REDUCING", "context": "EXTREME LOW"}, q["bands"]
+        assert q["lines"][0].startswith("POSITION: managed money is NET LONG +110,000 contracts (120,000 long vs 10,000 short, 12.0x more longs than shorts)")
+        assert "TREND: REDUCING for 8 weeks (-8,000 over the streak)" in q["lines"][1]
+        assert "CONTEXT: EXTREME LOW — the net is at the 4th percentile of 24 stored weeks" in q["lines"][2]
+        assert "HEDGERS: producer/merchant net short -21,000 · open interest 400,000 (-100 w/w)" in q["lines"][3]
+        assert q["signal_status"] == "NONE" and q["alignment_contribution"] == 0
+        blob = " ".join(q["lines"] + list(q["bands"].values()) + [q["not"]]).lower()
+        for word in ("bullish", "bearish", "risk-on", "risk on", " buy", " sell", "crowded"):
+            assert word not in blob.replace("none of them is bullish, bearish, risk-on, a buy or a sell", ""), word
+        assert "QUICK READ NET LONG · REDUCING · EXTREME LOW" in b["instruments"][0]["line"]
+        assert quick_read([], "UNKNOWN")["lines"] == ["UNKNOWN — no report stored"]
+    finally:
+        _wipe(db)
+        db.close()
+    page = page_content(user_client.get("/external?symbol=GOLD").text)
+    assert "QUICK READ" in page and "the one-line form" in page

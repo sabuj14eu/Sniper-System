@@ -501,14 +501,87 @@ def history(db: Session, instrument: str, weeks: int = WEEKS_SHOWN) -> list[dict
     return out
 
 
+# ── QUICK READ: the same numbers as four plain sentences (v5.113) ──────
+# Shyam, 2026-10-03: "maybe need one card for human easy quick review from
+# this data so do not need to read all small data." Each sentence is a FACT
+# with its number and a band word from a fixed DESCRIPTIVE vocabulary. The
+# bands are display conventions, stated here and never validated as
+# anything: a percentile above 90 is called EXTREME HIGH because 90 % of the
+# stored weeks were lower — that is arithmetic, not a forecast. No sentence
+# says bullish, bearish, risk-on, buy or sell; SIGNAL STATUS stays NONE.
+BAND_EXTREME = 90          # percentile at or above: EXTREME HIGH (at or below 100 - this: EXTREME LOW)
+BAND_UPPER = 75            # at or above: UPPER (at or below 100 - this: LOWER); between: MID-RANGE
+STREAK_MIN_WEEKS = 2       # a direction of change is called a streak from this many consecutive weeks
+
+
+def _band(pct: int | None, n: int) -> str:
+    if pct is None:
+        return UNKNOWN
+    if n < N_BELIEVE:
+        return f"band not stated — only {n} weeks stored"
+    if pct >= BAND_EXTREME:
+        return "EXTREME HIGH"
+    if pct <= 100 - BAND_EXTREME:
+        return "EXTREME LOW"
+    if pct >= BAND_UPPER:
+        return "UPPER"
+    if pct <= 100 - BAND_UPPER:
+        return "LOWER"
+    return "MID-RANGE"
+
+
+def _streak(rows: list[dict]) -> dict:
+    """Consecutive weeks of the speculative net moving the same way, newest
+    first, with the total change over the streak. Descriptive only."""
+    changes = [r["spec_net_change"] for r in rows]
+    if not changes or changes[0] is None or changes[0] == 0:
+        return {"word": "STEADY" if changes and changes[0] == 0 else UNKNOWN, "weeks": 0, "total": None}
+    sign = 1 if changes[0] > 0 else -1
+    weeks, total = 0, 0
+    for c in changes:
+        if c is None or c == 0 or (c > 0) != (sign > 0):
+            break
+        weeks += 1
+        total += c
+    word = ("BUILDING" if sign > 0 else "REDUCING") if weeks >= STREAK_MIN_WEEKS else ("ADDED THIS WEEK" if sign > 0 else "TRIMMED THIS WEEK")
+    return {"word": word, "weeks": weeks, "total": total}
+
+
+def quick_read(rows: list[dict], freshness_state: str) -> dict:
+    """Four sentences for a human, from the stored numbers. Never a direction."""
+    if not rows:
+        return {"lines": ["UNKNOWN — no report stored"], "bands": {}, "signal_status": "NONE", "alignment_contribution": 0}
+    r = rows[0]
+    spec, comm = r["spec_class"], r["comm_class"]
+    net, lo, sh = r["spec_net"], r["spec_long"], r["spec_short"]
+    side = UNKNOWN if net is None else ("NET LONG" if net > 0 else ("NET SHORT" if net < 0 else "FLAT"))
+    ratio = (f"{lo / sh:.1f}x more longs than shorts" if lo and sh else ("no shorts reported" if lo and sh == 0 else UNKNOWN))
+    streak = _streak(rows)
+    pct = r["spec_pct"]
+    band = _band(pct["pct"], pct["n"])
+    lines = [
+        f"POSITION: {spec} is {side} {_signed(net)} contracts ({_fmt(lo)} long vs {_fmt(sh)} short, {ratio}).",
+        (f"TREND: {streak['word']}" + (f" for {streak['weeks']} weeks ({_signed(streak['total'])} over the streak)" if streak["weeks"] >= STREAK_MIN_WEEKS
+                                       else (f" ({_signed(r['spec_net_change'])} week-on-week)" if r["spec_net_change"] is not None else " — first stored week, no change to show")) + "."),
+        (f"CONTEXT: {band} — the net is at the {pct['pct']}th percentile of {pct['n']} stored weeks" + (
+            f" (at or above the {BAND_EXTREME}th is EXTREME HIGH, at or below the {100 - BAND_EXTREME}th is EXTREME LOW — arithmetic on the stored distribution, not a forecast)." if pct["pct"] is not None else ".")),
+        f"HEDGERS: {comm} {('net ' + ('short' if r['comm_net'] < 0 else 'long') + ' ' + _signed(r['comm_net'])) if r['comm_net'] is not None else 'UNKNOWN'} · open interest {_fmt(r['open_interest'])} ({_signed(r['oi_change'])} w/w).",
+    ]
+    return {"lines": lines, "bands": {"position": side, "trend": streak["word"], "context": band},
+            "data_status": f"{freshness_state} REPORT", "market_age_days": r["report_age_days"],
+            "signal_status": "NONE", "alignment_contribution": 0,
+            "not": "these words describe the stored numbers; none of them is bullish, bearish, risk-on, a buy or a sell, and none reaches a lane, a gate or an order"}
+
+
 def board(db: Session, symbol: str = "", now: datetime | None = None) -> dict:
     now = aware(now) if now else datetime.now(timezone.utc)
     insts = [symbol.upper()] if symbol and symbol.upper() in INSTRUMENTS else list(INSTRUMENTS)
     per = []
     for inst in insts:
         h = history(db, inst)
-        per.append({"instrument": inst, "rows": h, "freshness": freshness(h[0]["report_date"] if h else None, now),
-                    "line": line(db, inst, now)})
+        fr = freshness(h[0]["report_date"] if h else None, now)
+        per.append({"instrument": inst, "rows": h, "freshness": fr, "line": line(db, inst, now),
+                    "quick": quick_read(h, fr["state"])})
     return {"rule": RULE, "source": SOURCE, "label": LABEL, "instruments": per, "status": status(now, db), "now": now,
             "fields": ("instrument / contract", "report date", "publication (scheduled)", "trader category", "long", "short",
                        "net", "week-on-week net change", "open interest", "historical percentile", "source dataset",
@@ -532,7 +605,9 @@ def line(db: Session, instrument: str, now: datetime | None = None) -> str:
         return f"COT {inst}: UNKNOWN — no report stored (pull pending or failed)"
     r = h[0]
     fr = freshness(r["report_date"], now)
+    q = quick_read(history(db, inst, weeks=WEEKS_SHOWN), fr["state"])["bands"]
     return (f"COT {inst} as of {r['report_date'].date()} · DATA STATUS {fr['state']} REPORT · MARKET AGE {r['report_age_days']} DAYS · "
+            f"QUICK READ {q.get('position', UNKNOWN)} · {q.get('trend', UNKNOWN)} · {q.get('context', UNKNOWN)} · "
             f"SIGNAL STATUS NONE · alignment contribution 0 · {r['spec_class']} net {_signed(r['spec_net'])} "
             f"(w/w {_signed(r['spec_net_change'])}, {r['spec_pct']['label']}) · {r['comm_class']} net {_signed(r['comm_net'])} · "
             f"OI {_fmt(r['open_interest'])} (w/w {_signed(r['oi_change'])}) · NET = LONG - SHORT; CHANGE = net - previous net; "
