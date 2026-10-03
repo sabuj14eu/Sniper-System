@@ -327,8 +327,8 @@ def test_the_quick_read_says_the_numbers_in_descriptive_words_and_never_a_direct
             assert word not in blob.replace("none of them is bullish, bearish, risk-on, a buy or a sell", ""), word
         assert "QUICK READ NET LONG · REDUCING · EXTREME LOW" in b["instruments"][0]["line"]
         assert quick_read([], "UNKNOWN")["lines"] == ["UNKNOWN — no report stored"]
+        page = page_content(user_client.get("/external?symbol=GOLD").text)
+        assert "QUICK READ" in page and "the one-line form" in page and "EXTREME LOW" in page
     finally:
         _wipe(db)
         db.close()
-    page = page_content(user_client.get("/external?symbol=GOLD").text)
-    assert "QUICK READ" in page and "the one-line form" in page
