@@ -163,6 +163,19 @@ def signals(limit: int = 50, db: Session = Depends(get_db), user: User = Depends
     ]
 
 
+@router.get("/ea/performance")
+def ea_performance(days: int = 30, symbol: str | None = None, db: Session = Depends(get_db),
+                   user: User = Depends(api_user)):
+    """v5.106 — the NQ-EA performance matrix (read-only). Per plan kind:
+    armed, placed, filled, win, loss, false_break, no_fill, running,
+    win_rate over closed fills, fill_rate, avg_rr, and the Evidence Law
+    label. Computed by app.services.ea_performance from the EA's own
+    journal events; nothing here re-derives an outcome from prices."""
+    from app.services.ea_performance import performance_matrix
+
+    return performance_matrix(db, days=max(1, min(days, 365)), symbol=symbol)
+
+
 # --- executor/VPS agent write-backs (own data only) ------------------------
 
 

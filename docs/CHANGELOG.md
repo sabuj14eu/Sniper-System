@@ -1,3 +1,28 @@
+## 5.106 — the NQ-EA journal lands on the mirror; a performance read model
+
+**No schema change.** Deploy: `cd /srv/brotherbot && git pull && docker compose up -d --build app`.
+
+The Gold/Silver EA (`NRTR_QML_MetalScalper`, repo `NRTR_BOSS_LearningPanel.mq5`)
+now journals every plan event — armed, placed, rejected, filled, tp1, sl,
+false_break, expired, cancelled, replaced, closed_by_ea, scalp_open — as one
+JSON object to `/webhooks/brain/signal` under `system: "NQ-EA"` with a stable
+`signal_id` per plan. Nothing changed on the ingest side: the endpoint already
+keeps the raw payload verbatim, dedupes by `signal_id` and writes the status
+timeline. The EA never says `approved`, so no Telegram fan-out is triggered.
+
+- `app/services/ea_performance.py` — the matrix: per plan kind (and per
+  symbol, per account mode) armed · placed · filled · win · loss · false
+  break · no fill · running · win % over closed fills · fill % · avg RR ·
+  Evidence Law label. Outcomes are the EA's own words, never re-derived from
+  prices; nothing ranks kinds.
+- `GET /api/v1/ea/performance?days=&symbol=` (API key, read scope).
+- `docs/EA_EVENTS.md` — the append-only field contract and the brief for
+  the EA Performance page (matrix, filters, per-plan drawer, session
+  heatmap, R curve, and what the page must never do).
+
+`tests/test_ea_performance_5106.py` — 4 tests: one row per plan with its
+timeline and no Telegram stage; the matrix counts by kind with the evidence
+label; the key is required; kind and label units.
 ## 5.105 — 🥇 METAL ANALYSIS: the NRTR Gold/Silver EA as a DEMO data witness
 
 Shyam, 2026-09-30: "make one new page to show the NRTR data, only metal,
