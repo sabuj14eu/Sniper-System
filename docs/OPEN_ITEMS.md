@@ -1,3 +1,24 @@
+## 📏 THE THREE UNKNOWN ROWS on the alignment card (v5.108, 2026-10-03)
+
+Each now says why in numbers (CHANGELOG 5.108). What FILLS them, by owner:
+1. **news direction (validated)** — PLATFORM, automatic: the EVENT REACTION
+   recorder needs stored 15m candles for the asset (and DXY) around past
+   high-impact events; the ledger on the card shows n per family and the
+   holdout cell. When one family's holdout alone reaches n>=20 with one
+   sign, a HUMAN adds the entry to `news_facts.VALIDATED_DIRECTIONS` with
+   the population named and changes its test. Nothing automatic. Crypto:
+   the recorder keys on `affected_symbols`; BTC rows appear only when the
+   calendar maps events to BTC.
+2. **macro pressure (v7 news-evidence-v1)** — BOT BOX: confirm the running
+   v7 carries `filters/news_evidence_v1.py` (repo commit a4b52b3+) and that
+   its `v7_decision` rows post `news_evidence`. Check on the box:
+   `grep -c news_evidence /home/shyam/brother_sniper_v7/logs/decisions.jsonl`
+   and the card's ABSENT wording (it now says whether rows exist at all).
+3. **KOG external view** — SHYAM: decide who KOG is (item below). Until a
+   feed exists, an admin can type a view at the foot of `/external`
+   (author's timestamp, provenance recorded). A typed view counts on the
+   alignment exactly like a posted one, when fresh for the lane.
+
 ## 🪙 CRYPTO ANALYSIS — the NRTR crypto witness (opened 2026-10-03, v5.107)
 
 **PLATFORM — BUILT v5.107:** door `POST /webhooks/crypto/telemetry`, read

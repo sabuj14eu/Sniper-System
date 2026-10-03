@@ -86,13 +86,24 @@ def _bias_dir(trend) -> str:
 
 
 def _news_evidence_row(db: Session, symbol: str) -> dict | None:
+    return _news_evidence_scan(db, symbol)["row"]
+
+
+def _news_evidence_scan(db: Session, symbol: str) -> dict:
+    """v5.108 — the newest v7 row carrying `news_evidence`, plus what was
+    scanned, so ABSENT can say WHICH absence: no v7 rows for the symbol
+    at all, or rows that predate / lack the organ."""
     rows = (db.query(DecisionEvent).filter(DecisionEvent.symbol == symbol)
             .order_by(DecisionEvent.id.desc()).limit(60).all())
+    out = {"row": None, "scanned": len(rows), "newest_at": None}
     for r in rows:
+        if out["newest_at"] is None:
+            out["newest_at"] = aware(r.event_time) if getattr(r, "event_time", None) else None
         ne = (r.raw_payload or {}).get("news_evidence")
         if isinstance(ne, dict):
-            return ne
-    return None
+            out["row"] = ne
+            break
+    return out
 
 
 def evidence_alignment(db: Session, symbol: str, now: datetime | None = None,
@@ -187,22 +198,40 @@ def evidence_alignment(db: Session, symbol: str, now: datetime | None = None,
 
         nb = current_bias(db, symbol, now)
         validated = bool(nb.get("validated")) and nb.get("state") in DIRECTIONAL
+        # v5.108 — the measured population behind the (still empty) registry, as numbers
+        try:
+            from app.services.direction_evidence import ledger as _ledger
+
+            led = _ledger(db, symbol, now)
+            measured = f" · measured n={led['n']} (floor {led['floor']})"
+            led_line = led["line"]
+        except Exception as exc:                 # noqa: BLE001
+            measured, led_line = " · ledger FAULT", f"ledger fault: {type(exc).__name__}"
         sources.append(source("news direction (validated)", "news",
                               nb.get("state") if validated else UNKNOWN, validated,
-                              f"{'VALIDATED' if validated else 'NOT VALIDATED'} · n={nb.get('evidence_n', 0)}",
+                              f"{'VALIDATED' if validated else 'NOT VALIDATED'} · n={nb.get('evidence_n', 0)}{measured}",
                               (f"convention {nb.get('convention')} — asserted, not counted; "
                                if nb.get("convention") else "") + str(nb.get("reason") or "")[:140],
-                              why_not="" if validated else "no validated out-of-sample direction"))
+                              why_not="" if validated else f"no validated out-of-sample direction — {led_line}"))
         words["news_direction"] = nb.get("state") if validated else UNKNOWN
     except Exception as exc:                     # noqa: BLE001
         sources.append(source("news direction (validated)", "news", UNKNOWN, False, "FAULT", str(exc)[:120]))
 
     # 6 · macro pressure — v7's news-evidence-v1 row, as sent (build order 6, read side)
     try:
-        ne = _news_evidence_row(db, symbol)
+        scan = _news_evidence_scan(db, symbol)
+        ne = scan["row"]
         if ne is None:
+            if scan["scanned"] == 0:
+                absent_why = f"no v7 decision rows for {symbol} at all — the bot has not spoken on this symbol"
+            else:
+                age = ((now - scan["newest_at"]).total_seconds() / 3600) if scan["newest_at"] else None
+                absent_why = (f"{scan['scanned']} v7 rows scanned, newest {age:.1f}h ago, none carries news_evidence — "
+                              "the bot box runs a v7 without the organ, or its decisions predate it"
+                              if age is not None else
+                              f"{scan['scanned']} v7 rows scanned, none carries news_evidence")
             sources.append(source("macro pressure (v7 news-evidence-v1)", "macro", UNKNOWN, False, "ABSENT",
-                                  "no v7 row carries news_evidence yet", why_not="no row"))
+                                  "no v7 row carries news_evidence yet", why_not=absent_why))
         else:
             try:
                 as_of = aware(datetime.fromisoformat(str(ne.get("as_of")).replace("Z", "+00:00")))

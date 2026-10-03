@@ -1,3 +1,48 @@
+## 5.108 — the three rows that read UNKNOWN forever now say WHY, in numbers; a human can type an external view
+
+**No schema change.** Deploy: `cd /srv/brotherbot && git pull && docker compose up -d --build app` → `/readyz` reads 5.108.
+
+Shyam, 2026-10-03, reading the BTC alignment card: "this 3 line all time
+unknown … so you need to update this 3 data." Findings first: all three were
+UNKNOWN for a reason the card did not state, and none of them can be filled
+by typing a direction. What changed is that each row now carries its reason
+as numbers, and the one row that is legitimately a human's to fill has a
+door for the human.
+- **news direction (validated)** — UNKNOWN because `VALIDATED_DIRECTIONS` is
+  empty on purpose (a test keeps it so until a measured out-of-sample
+  population exists). The instrument that measures that population already
+  runs: the EVENT REACTION recorder (`reaction-v1`). New read model
+  `services/direction_evidence.py` (rule `direction-ledger-v1`) COUNTS its
+  graded rows per event family for the asset, splits each family by time
+  into the first 80 % (search) and the newest 20 % (holdout, Quant Lab law),
+  and reports n against the floors (20 to believe, ~100 to judge). The row
+  now reads `NOT VALIDATED · n=0 · measured n=7 (floor 20)` with
+  `measured so far: n=7 graded reactions (CPI 7) … holdout cells: CPI 1`.
+  The ledger outputs no direction and never writes the registry; promotion
+  stays a human act, in code and in a test, with the population named.
+- **macro pressure (v7 news-evidence-v1)** — ABSENT now names WHICH absence:
+  `no v7 decision rows for BTC at all`, or `N v7 rows scanned, newest X h
+  ago, none carries news_evidence — the bot box runs a v7 without the organ,
+  or its decisions predate it`. The v7 repo carries the organ since
+  2026-09-22 (`filters/news_evidence_v1.py`, sent in `v7_decision.news_evidence`);
+  whether the BOX runs that build is the bot side's to confirm
+  (`grep -c news_evidence logs/decisions.jsonl` on the box).
+- **KOG external view** — NO COVERAGE because nobody posts: who KOG is stays
+  an open decision, and the platform fetches nothing. New `POST /external/post`
+  (admin only, a form at the foot of `/external`): a human types an author's
+  view — instrument, horizon, stated bias, the AUTHOR's published time, title,
+  summary, levels, link. Same store, same horizon-relative freshness, same
+  lane rule on the alignment; `ingest_note` records who typed it and when,
+  and that `published_at` is the author's timestamp as typed. No timestamp or
+  no instrument = skipped, never guessed; a re-post is a duplicate. EXTERNAL
+  EVIDENCE, never an order.
+- **Tests** (`tests/test_direction_ledger_5108.py`, 4): the ledger's counts,
+  split and floors with no direction field and the registry untouched; the
+  two alignment rows' wording on seeded rows and on a v7 row without the
+  organ; the admin poster (provenance, levels, counted for the right lane,
+  duplicate, skipped, 403 for a user, form only for admins); the module's
+  import boundary.
+
 ## 5.107 — 🪙 CRYPTO ANALYSIS: the NRTR crypto EA as a DEMO data witness, one tab per coin
 
 **No schema change.** Deploy: backup → `cd /srv/brotherbot && git pull && docker compose up -d --build app`
