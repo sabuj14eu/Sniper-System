@@ -324,13 +324,11 @@ def test_the_desk_card_shows_the_view_and_says_it_is_not_a_signal(db, user_clien
     try:
         _track(s, "GOLD", "t563")
         page = user_client.get("/desk?symbol=GOLD").text
-        assert "KOG EXTERNAL VIEW" in page
-        assert "BULLISH" in page
-        assert "4H" in page
-        assert "STALE FOR INTRADAY" in page
-        assert "EXTERNAL REFERENCE — NOT A SIGNAL" in page
-        assert "stated by KOG" in page
-        assert "View reports" in page
+        # v5.110 — retired by decision: a stored report no longer reaches the desk at all
+        assert "KOG EXTERNAL VIEW" not in page and "stated by KOG" not in page
+        # the record survives on /external, in the archive, labelled retired
+        arch = user_client.get("/external?symbol=GOLD").text
+        assert "RETIRED from the desk and the alignment" in arch and "stated by KOG" in arch
     finally:
         s.query(Candle).filter(Candle.source == "t563").delete(
             synchronize_session=False)
@@ -346,8 +344,7 @@ def test_the_desk_card_says_no_coverage_rather_than_nothing(db, user_client):
     try:
         _track(s, "BTC", "t563b")
         page = user_client.get("/desk?symbol=BTC").text
-        assert "KOG — NO COVERAGE" in page
-        assert "not a neutral view and it is not a bias" in page
+        assert "KOG — NO COVERAGE" not in page and "KOG EXTERNAL VIEW" not in page, "v5.110: no card, not even an empty one"
     finally:
         s.query(Candle).filter(Candle.source == "t563b").delete(
             synchronize_session=False)

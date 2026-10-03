@@ -38,10 +38,11 @@ Each now says why in numbers (CHANGELOG 5.108). What FILLS them, by owner:
    its `v7_decision` rows post `news_evidence`. Check on the box:
    `grep -c news_evidence /home/shyam/brother_sniper_v7/logs/decisions.jsonl`
    and the card's ABSENT wording (it now says whether rows exist at all).
-3. **KOG external view** — SHYAM: decide who KOG is (item below). Until a
-   feed exists, an admin can type a view at the foot of `/external`
-   (author's timestamp, provenance recorded). A typed view counts on the
-   alignment exactly like a posted one, when fresh for the lane.
+3. **KOG external view** — CLOSED 2026-10-03 by explicit decision (v5.110):
+   retired from the alignment, the desk and the page; an unclear external
+   opinion source is not evidence. Proof: CHANGELOG 5.110, the retirement
+   assertions in tests/test_alignment_575.py, test_external_ingest_576.py and
+   test_direction_ledger_5108.py. The table and door stay as a record.
 
 ## 🪙 CRYPTO ANALYSIS — the NRTR crypto witness (opened 2026-10-03, v5.107)
 
@@ -340,6 +341,9 @@ is a bot-box paste the platform session has not seen and cannot judge;
 retire-or-guard is the bot session's call with Shyam. Recorded here so
 the item is not lost between windows.
 
+**WHO KOG IS — CLOSED 2026-10-03 (v5.110), by decision, not by answer.** Shyam:
+"forget about kog it is not useful". Retired everywhere it counted; the
+record below is kept for history. Original text:
 **WHO KOG IS — the one UNKNOWN both sides carry (2026-09-24).** No
 repository, document or page says who KOG is or where its views appear,
 and the bot side rightly refuses to post an invented view. A web search
@@ -530,7 +534,7 @@ Build 1 DONE v5.81 (`market_state.py`, desk card, hit-check cut, LATE flag; no g
 
 1. EVIDENCE ALIGNMENT read model + card — **DONE v5.75**.
 2. CURRENT BIAS terminology split (NEWS DIRECTION · MEASURED BIAS · CURRENT PLAN) — **DONE v5.75**.
-3. KOG ingest `POST /webhooks/brain/external` + horizon binding — **DONE v5.76**. Who posts is the bot side's or Shyam's script; the platform fetches nothing.
+3. KOG ingest `POST /webhooks/brain/external` + horizon binding — **DONE v5.76**, then **RETIRED v5.110** (2026-10-03, explicit decision): the door and table remain as a record; nothing counts it. Positioning context comes from the CFTC COT instead (v5.109/5.110).
 4/5. Deterministic NEWS EVIDENCE ENGINE — **the read model is DONE v5.78** (`news_now`: category, affected, transmission, freshness, corroboration, persistence, directional validation apart). Still to build: the work order's per-event schema fields the feed does not carry yet (country_region, entities per event on the desk, source_tier line, first_seen/latest_update, RESOLVED persistence) and a `/news` rendering of the same line; the classifier stays `geo_news.classify`.
 6. Connect news + KOG + market evidence to alignment — **DONE v5.78**: two layers on the card (current evidence vs validated count); v7 `news_evidence` rows read as sent.
 7. Closed-trade dataset with every evidence state — v7 rows carry it; the platform joins outcomes (hit check + attribution) — after 3.

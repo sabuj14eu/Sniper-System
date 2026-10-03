@@ -37,11 +37,10 @@ def test_the_door_stores_dates_dedupes_and_skips_honestly(client, user_client):
         assert v["freshness"]["state"] == "FRESH" and "author=KOG desk" in v["ingest_note"]
         assert {"price": 4310, "kind": "resistance"} in v["levels"]
         assert "EXTERNAL EVIDENCE" in v["ingest_note"]
-        # counted for the SESSION lane (4H → session), shown-not-counted for intraday
-        by = {s["name"]: s for s in evidence_alignment(db, "KOGTEST", now=now, lane="session")["sources"]}
-        assert by["KOG external view"]["counted"] is True and by["KOG external view"]["direction"] == "BEARISH"
-        by = {s["name"]: s for s in evidence_alignment(db, "KOGTEST", now=now, lane="intraday")["sources"]}
-        assert by["KOG external view"]["counted"] is False and "wrong lane" in by["KOG external view"]["why_not"]
+        # v5.110 — stored as a record, counted for nothing: the alignment has no external row on any lane
+        for lane in ("session", "intraday", "swing", "scalp"):
+            by = {s["name"]: s for s in evidence_alignment(db, "KOGTEST", now=now, lane=lane)["sources"]}
+            assert "KOG external view" not in by and not any(s["kind"] == "external" for s in by.values()), lane
         page = user_client.get("/external?symbol=KOGTEST")
         assert page.status_code == 200 and "lower highs into 4300" in page.text
     finally:

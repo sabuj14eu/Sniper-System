@@ -25,7 +25,6 @@
     <div class="opacity-60 text-[9px] uppercase">current evidence — what is happening (never a direction)</div>
     {% if a.current.news %}<div class="font-mono text-[10px] mt-0.5">{{ a.current.news.line }}</div>{% endif %}
     {% if a.current.cot %}<div class="font-mono text-[10px] mt-0.5">{{ a.current.cot.line }}</div>{% endif %}
-    {% if a.current.kog %}<div class="mt-0.5">KOG EXTERNAL VIEW: <b>{{ a.current.kog.view }}</b>{% if a.current.kog.detail %} · {{ a.current.kog.detail }}{% endif %}{% if a.current.kog.validated %} · <span class="opacity-70">KOG VALIDATED DIRECTIONAL VALUE: {{ a.current.kog.validated }}</span>{% endif %}</div>{% endif %}
     <div class="opacity-60 text-[9px] uppercase mt-1">validated predictive evidence — what counts below; UNKNOWN there means not proven, never not known</div>
   </div>
   {% endif %}

@@ -1,5 +1,5 @@
 {% extends "dash/_base.html" %}
-{% block title %}External views — KOG{% endblock %}
+{% block title %}Positioning — CFTC COT{% endblock %}
 {% block content %}
 {# ══ 🧭 EXTERNAL VIEWS (v5.63) — preparation only ═══════════════════════
    Somebody else's published technical opinion, recorded with its date and
@@ -16,18 +16,79 @@
                      'NEUTRAL':'text-slate-300','UNKNOWN':'text-amber-300'} %}
 
 <div class="mb-4">
-  <h1 class="text-xl font-bold text-slate-100">🧭 External views — {{ ext.source }}</h1>
+  <h1 class="text-xl font-bold text-slate-100">📊 Positioning — CFTC Commitments of Traders</h1>
   <p class="text-xs text-slate-400 mt-1">
-    An external author's published technical view, recorded with its date and
-    the horizon it was written for.
-    <b class="text-amber-300">EXTERNAL REFERENCE — NOT A SIGNAL.</b>
-    It has never been measured on this system's data, no engine reads it, and
-    it creates no entry, stop or target. The validated production plan on the
-    Trade Desk remains the only executable decision.
+    Measured positioning, weekly, from the CFTC: who held how many contracts on the report date.
+    <b class="text-amber-300">POSITIONING EVIDENCE — NOT A TRADING SIGNAL.</b>
+    It is slow-moving background context for the swing lane, never an entry-timing input; no
+    direction is read from it here, no engine reads it, and it creates no entry, stop or target.
+    The validated production plan on the Trade Desk remains the only executable decision.
   </p>
-  <p class="text-[11px] text-slate-500 mt-1">{{ ext.authority }}</p>
+  <p class="text-[11px] text-slate-500 mt-1">COT → positioning context → the alignment's background layer. Never COT → BUY/SELL → order.</p>
 </div>
 
+{# ── 📊 CFTC COMMITMENTS OF TRADERS — positioning as DATA (v5.109) ─────── #}
+<div class="rounded-xl border border-indigo-500/30 bg-slate-900/60 p-3 mb-4">
+  <div class="flex flex-wrap items-baseline justify-between gap-2">
+    <h2 class="text-[12px] font-bold text-indigo-200 tracking-wide">📊 CFTC COMMITMENTS OF TRADERS — {{ cot.label }}</h2>
+    <a href="{{ cot.cftc_url }}" target="_blank" rel="noopener noreferrer" class="text-[10px] text-slate-500 underline">cftc.gov · published Fridays, positions as of Tuesday</a>
+  </div>
+  <div class="text-[10px] text-slate-500 mt-1">{{ cot.authority }}</div>
+  {% if cot.status.last_result and cot.status.last_result.failed %}
+  <div class="text-[10px] text-amber-300 mt-1">⚠ last pull: {{ cot.status.last_result.failed | join(' · ') }}{% if cot.status.last_result.notes %} · {{ cot.status.last_result.notes | join(' · ') }}{% endif %}</div>
+  {% endif %}
+  <div class="grid lg:grid-cols-2 gap-2 mt-2">
+    {% for i in cot.instruments %}
+    <div class="rounded-lg border border-slate-800 bg-slate-950/60 p-2 text-[11px]">
+      <div class="flex items-baseline justify-between">
+        <b class="text-slate-100">{{ i.instrument }}</b>
+        <span class="text-[10px] font-semibold {{ 'text-emerald-400' if i.freshness.state == 'FRESH' else ('text-amber-400' if i.freshness.state == 'STALE' else 'text-slate-500') }}">{{ i.freshness.state }}</span>
+      </div>
+      <div class="text-[10px] text-slate-500">{{ i.freshness.note }}</div>
+      {% if i.rows %}
+      <div class="text-[10px] text-slate-400 mt-1 font-mono">{{ i.line }}</div>
+      <div class="overflow-x-auto mt-1">
+      <table class="w-full text-[10px] font-mono">
+        <tr class="text-slate-500 text-left"><th class="pr-2">report date</th><th class="pr-2">trader category</th><th class="pr-2">long</th><th class="pr-2">short</th><th class="pr-2">net</th><th class="pr-2">change in net</th><th class="pr-2">OI</th><th class="pr-2">percentile</th><th>source</th></tr>
+        {% for r in i.rows %}
+        {% for c in r.categories %}
+        <tr class="border-t border-slate-800/60 text-slate-300 {{ 'opacity-70' if c.role == 'commercial' else '' }}">
+          <td class="pr-2 whitespace-nowrap">{% if loop.first %}{{ r.report_date.strftime('%Y-%m-%d') }}{% endif %}</td>
+          <td class="pr-2 whitespace-nowrap">{{ c.name }}</td>
+          <td class="pr-2">{{ '{:,}'.format(c.long) if c.long is not none else 'UNKNOWN' }}</td>
+          <td class="pr-2">{{ '{:,}'.format(c.short) if c.short is not none else 'UNKNOWN' }}</td>
+          <td class="pr-2">{{ '{:+,}'.format(c.net) if c.net is not none else 'UNKNOWN' }}</td>
+          <td class="pr-2">{{ '{:+,}'.format(c.net_change) if c.net_change is not none else '—' }}</td>
+          <td class="pr-2">{% if loop.first %}{{ '{:,}'.format(r.open_interest) if r.open_interest is not none else 'UNKNOWN' }}{% endif %}</td>
+          <td class="pr-2 whitespace-nowrap">{% if loop.first %}{{ r.spec_pct.label }}{% endif %}</td>
+          <td class="text-slate-500 whitespace-nowrap">{% if loop.first %}<a href="{{ r.source_url }}" target="_blank" rel="noopener noreferrer" class="underline">CFTC</a> · {{ r.ingest }}{% endif %}</td>
+        </tr>
+        {% endfor %}
+        {% endfor %}
+      </table>
+      </div>
+      <div class="text-[9px] text-slate-600 mt-1">{{ i.rows[0].market_name }} · contract {{ i.rows[0].contract_code }} · {{ i.rows[0].dataset }} report</div>
+      {% else %}
+      <div class="font-mono text-slate-500 mt-1">UNKNOWN — no report stored for {{ i.instrument }}</div>
+      {% endif %}
+    </div>
+    {% endfor %}
+  </div>
+  {% if user.is_admin %}
+  <details class="mt-2 text-[11px]">
+    <summary class="cursor-pointer text-slate-400">✍️ Paste CFTC API rows (admin) — the JSON list the public API returns; the same parser and store as the pull</summary>
+    <form method="post" action="/external/cot" class="mt-2 grid gap-2">
+      <label class="text-slate-500">dataset <select name="dataset" class="bg-slate-950 border border-slate-700 rounded px-2 py-1 text-slate-100"><option value="disagg">disagg (COMEX gold / silver)</option><option value="tff">tff (CME bitcoin / ether)</option></select></label>
+      <textarea name="rows_json" rows="5" placeholder='[{"market_and_exchange_names": "GOLD - COMMODITY EXCHANGE INC.", "report_date_as_yyyy_mm_dd": "2026-09-30T00:00:00.000", ...}]' class="w-full bg-slate-950 border border-slate-700 rounded px-2 py-1 text-slate-100 font-mono text-[10px]"></textarea>
+      <div><button class="bg-slate-800 hover:bg-slate-700 rounded px-3 py-1.5 text-slate-100">Store the rows</button></div>
+    </form>
+  </details>
+  {% endif %}
+</div>
+
+<details class="rounded-xl border border-slate-800 bg-slate-950/40 p-3 mt-4 text-[11px]">
+  <summary class="cursor-pointer text-slate-400 font-semibold">🗄 External views archive — RETIRED from the desk and the alignment on 2026-10-03 (explicit decision: an unclear external opinion source is not evidence). Kept as a record; counts for nothing.</summary>
+  <div class="mt-2">
 {# ── FRESHNESS IS RELATIVE TO THE HORIZON, EXPLAINED ONCE ──────────── #}
 <div class="rounded-xl border border-slate-800 bg-slate-900/40 p-3 mb-4 text-[11px] text-slate-400">
   <b class="text-slate-300">Freshness is judged against the report's own horizon.</b>
@@ -56,59 +117,6 @@
   <a href="/external?symbol={{ a }}" class="px-2 py-1 rounded text-[11px] font-semibold
      {{ 'bg-sky-500/25 text-sky-200' if ext.symbol == a else 'bg-slate-800 text-slate-400 hover:text-slate-200' }}">{{ a }}</a>
   {% endfor %}
-</div>
-
-{# ── 📊 CFTC COMMITMENTS OF TRADERS — positioning as DATA (v5.109) ─────── #}
-<div class="rounded-xl border border-indigo-500/30 bg-slate-900/60 p-3 mb-4">
-  <div class="flex flex-wrap items-baseline justify-between gap-2">
-    <h2 class="text-[12px] font-bold text-indigo-200 tracking-wide">📊 CFTC COMMITMENTS OF TRADERS — {{ cot.label }}</h2>
-    <a href="{{ cot.cftc_url }}" target="_blank" rel="noopener noreferrer" class="text-[10px] text-slate-500 underline">cftc.gov · published Fridays, positions as of Tuesday</a>
-  </div>
-  <div class="text-[10px] text-slate-500 mt-1">{{ cot.authority }}</div>
-  {% if cot.status.last_result and cot.status.last_result.failed %}
-  <div class="text-[10px] text-amber-300 mt-1">⚠ last pull: {{ cot.status.last_result.failed | join(' · ') }}{% if cot.status.last_result.notes %} · {{ cot.status.last_result.notes | join(' · ') }}{% endif %}</div>
-  {% endif %}
-  <div class="grid lg:grid-cols-2 gap-2 mt-2">
-    {% for i in cot.instruments %}
-    <div class="rounded-lg border border-slate-800 bg-slate-950/60 p-2 text-[11px]">
-      <div class="flex items-baseline justify-between">
-        <b class="text-slate-100">{{ i.instrument }}</b>
-        <span class="text-[10px] font-semibold {{ 'text-emerald-400' if i.freshness.state == 'FRESH' else ('text-amber-400' if i.freshness.state == 'STALE' else 'text-slate-500') }}">{{ i.freshness.state }}</span>
-      </div>
-      <div class="text-[10px] text-slate-500">{{ i.freshness.note }}</div>
-      {% if i.rows %}
-      <div class="overflow-x-auto mt-1">
-      <table class="w-full text-[10px] font-mono">
-        <tr class="text-slate-500 text-left"><th class="pr-2">as of</th><th class="pr-2">OI</th><th class="pr-2">{{ i.rows[0].spec_class }} net</th><th class="pr-2">w/w</th><th class="pr-2">{{ i.rows[0].comm_class }} net</th><th>ingest</th></tr>
-        {% for r in i.rows %}
-        <tr class="border-t border-slate-800/60 text-slate-300">
-          <td class="pr-2 whitespace-nowrap">{{ r.report_date.strftime('%Y-%m-%d') }}</td>
-          <td class="pr-2">{{ '{:,}'.format(r.open_interest) if r.open_interest is not none else 'UNKNOWN' }}</td>
-          <td class="pr-2">{{ '{:+,}'.format(r.spec_net) if r.spec_net is not none else 'UNKNOWN' }}</td>
-          <td class="pr-2">{{ '{:+,}'.format(r.spec_net_change) if r.spec_net_change is not none else '—' }}</td>
-          <td class="pr-2">{{ '{:+,}'.format(r.comm_net) if r.comm_net is not none else 'UNKNOWN' }}</td>
-          <td class="text-slate-500">{{ r.ingest }}</td>
-        </tr>
-        {% endfor %}
-      </table>
-      </div>
-      <div class="text-[9px] text-slate-600 mt-1">{{ i.rows[0].market_name }} · contract {{ i.rows[0].contract_code }} · {{ i.rows[0].dataset }} report</div>
-      {% else %}
-      <div class="font-mono text-slate-500 mt-1">UNKNOWN — no report stored for {{ i.instrument }}</div>
-      {% endif %}
-    </div>
-    {% endfor %}
-  </div>
-  {% if user.is_admin %}
-  <details class="mt-2 text-[11px]">
-    <summary class="cursor-pointer text-slate-400">✍️ Paste CFTC API rows (admin) — the JSON list the public API returns; the same parser and store as the pull</summary>
-    <form method="post" action="/external/cot" class="mt-2 grid gap-2">
-      <label class="text-slate-500">dataset <select name="dataset" class="bg-slate-950 border border-slate-700 rounded px-2 py-1 text-slate-100"><option value="disagg">disagg (COMEX gold / silver)</option><option value="tff">tff (CME bitcoin / ether)</option></select></label>
-      <textarea name="rows_json" rows="5" placeholder='[{"market_and_exchange_names": "GOLD - COMMODITY EXCHANGE INC.", "report_date_as_yyyy_mm_dd": "2026-09-30T00:00:00.000", ...}]' class="w-full bg-slate-950 border border-slate-700 rounded px-2 py-1 text-slate-100 font-mono text-[10px]"></textarea>
-      <div><button class="bg-slate-800 hover:bg-slate-700 rounded px-3 py-1.5 text-slate-100">Store the rows</button></div>
-    </form>
-  </details>
-  {% endif %}
 </div>
 
 {% if not ext.views and not ext.expired %}
@@ -184,32 +192,8 @@
 </div>
 {% endif %}
 
-{% if user.is_admin %}
-<details class="rounded-xl border border-slate-800 bg-slate-900/50 p-3 mt-6 text-[11px]" {% if msg %}open{% endif %}>
-  <summary class="cursor-pointer font-semibold text-slate-200">✍️ Type an external view (admin) — the author's own timestamp dates it; provenance records who typed it</summary>
-  {% if msg %}<div class="mt-2 text-amber-300 font-mono">{{ msg }}</div>{% endif %}
-  <form method="post" action="/external/post" class="grid sm:grid-cols-2 lg:grid-cols-4 gap-2 mt-2">
-    <label class="text-slate-500">source<input name="source" value="KOG" class="w-full bg-slate-950 border border-slate-700 rounded px-2 py-1 text-slate-100"></label>
-    <label class="text-slate-500">instrument (GOLD / BTC …)<input name="symbol" required class="w-full bg-slate-950 border border-slate-700 rounded px-2 py-1 text-slate-100 font-mono"></label>
-    <label class="text-slate-500">horizon<select name="horizon" class="w-full bg-slate-950 border border-slate-700 rounded px-2 py-1 text-slate-100">
-      {% for h in ('4H','1H','15M','DAILY','WEEKLY','MONTHLY','INTRADAY') %}<option>{{ h }}</option>{% endfor %}</select></label>
-    <label class="text-slate-500">stated bias<select name="stated_bias" class="w-full bg-slate-950 border border-slate-700 rounded px-2 py-1 text-slate-100">
-      {% for b in ('BULLISH','BEARISH','NEUTRAL','UNKNOWN') %}<option>{{ b }}</option>{% endfor %}</select></label>
-    <label class="text-slate-500">author's published time (UTC)<input name="published_at" type="datetime-local" required class="w-full bg-slate-950 border border-slate-700 rounded px-2 py-1 text-slate-100"></label>
-    <label class="text-slate-500">author<input name="author" class="w-full bg-slate-950 border border-slate-700 rounded px-2 py-1 text-slate-100"></label>
-    <label class="text-slate-500 sm:col-span-2">title<input name="title" required class="w-full bg-slate-950 border border-slate-700 rounded px-2 py-1 text-slate-100"></label>
-    <label class="text-slate-500 sm:col-span-2 lg:col-span-4">summary (the author's words)<input name="summary" class="w-full bg-slate-950 border border-slate-700 rounded px-2 py-1 text-slate-100"></label>
-    <label class="text-slate-500">support levels (comma)<input name="support" class="w-full bg-slate-950 border border-slate-700 rounded px-2 py-1 text-slate-100 font-mono"></label>
-    <label class="text-slate-500">resistance levels (comma)<input name="resistance" class="w-full bg-slate-950 border border-slate-700 rounded px-2 py-1 text-slate-100 font-mono"></label>
-    <label class="text-slate-500 sm:col-span-2">source link<input name="url" class="w-full bg-slate-950 border border-slate-700 rounded px-2 py-1 text-slate-100"></label>
-    <div class="sm:col-span-2 lg:col-span-4 flex items-center gap-3">
-      <button class="bg-slate-800 hover:bg-slate-700 rounded px-3 py-1.5 text-slate-100">Record the view</button>
-      <span class="text-[10px] text-slate-500">EXTERNAL EVIDENCE, never an order. It is counted by the alignment only when fresh for the lane, and it reaches no plan, level, gate or executor.</span>
-    </div>
-  </form>
+  </div>
 </details>
-{% endif %}
-
 <div class="text-[10px] text-slate-600 mt-6 border-t border-slate-800 pt-3">
   EXTERNAL REFERENCE — NOT A SIGNAL. Nothing on this page creates a BUY or a
   SELL, an entry, a stop or a target; nothing here modifies the production

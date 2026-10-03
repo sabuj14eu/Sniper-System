@@ -55,7 +55,7 @@ def test_alignment_reads_the_plan_and_the_measured_bias_and_names_disagreement(c
         assert by["validated plan"]["counted"] and by["measured bias"]["counted"]
         assert a["words"] == {"measured_bias": BEARISH, "news_direction": "UNKNOWN", "current_plan": "SELL VALID"}
         assert by["news direction (validated)"]["counted"] is False        # shown, not dropped
-        assert by["KOG external view"]["state"] == "NO COVERAGE"
+        assert "KOG external view" not in by, "v5.110: KOG retired from the card by explicit decision"
         assert by["macro pressure (v7 news-evidence-v1)"]["state"] == "ABSENT"
         # a newer approved BUY against the bearish measured bias → MIXED, both named
         r = client.post("/webhooks/brain/signal", headers=H, json={
@@ -100,18 +100,18 @@ def test_v7_news_evidence_row_counts_only_when_it_says_so_and_is_fresh(client):
         db.close()
 
 
-def test_kog_counts_only_when_fresh_for_the_lane():
-    from app.services.alignment import HORIZON_LANE
-
-    assert HORIZON_LANE["WEEKLY"] == "swing" and HORIZON_LANE["15M"] == "scalp" and HORIZON_LANE["4H"] == "session"
-    # the lane rule itself is exercised through combine() + the source flag; a STRUCTURAL
-    # weekly report is Swing context and never an Intraday count — asserted in the service text
+def test_kog_is_retired_from_the_alignment_by_decision():
+    """v5.110 — Shyam, 2026-10-03: an unclear external opinion source is not
+    evidence. The source is gone from the card; the service no longer reads
+    the external table at all (the lane map stays for the record)."""
     import inspect
 
     from app.services import alignment
+    from app.services.alignment import HORIZON_LANE
 
+    assert HORIZON_LANE["WEEKLY"] == "swing" and HORIZON_LANE["15M"] == "scalp" and HORIZON_LANE["4H"] == "session"
     src = inspect.getsource(alignment.evidence_alignment)
-    assert "fr == STRUCTURAL and lane == \"swing\"" in src
+    assert "for_symbol" not in src and "KOG external view" not in src.replace("(retired) KOG external view", "")
 
 
 def test_alignment_never_reaches_the_planner_or_execution_and_vice_versa():

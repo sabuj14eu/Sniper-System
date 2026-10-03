@@ -261,59 +261,34 @@ def evidence_alignment(db: Session, symbol: str, now: datetime | None = None,
     except Exception as exc:                     # noqa: BLE001
         sources.append(source("macro pressure (v7 news-evidence-v1)", "macro", UNKNOWN, False, "FAULT", str(exc)[:120]))
 
-    # 7 · KOG — external reference, counted only when fresh FOR THIS LANE
-    try:
-        from app.services.external import AGING, FRESH, STRUCTURAL, for_symbol
-
-        ex = for_symbol(db, symbol, now)
-        latest = ex.get("latest")
-        if not latest:
-            sources.append(source("KOG external view", "external", UNKNOWN, False, "NO COVERAGE",
-                                  "KOG publishes on the assets it chooses — no coverage is not a view",
-                                  why_not="no report"))
-        else:
-            fr = (latest.get("freshness") or {}).get("state", UNKNOWN)
-            horizon = str(latest.get("horizon") or UNKNOWN).upper()
-            h_lane = HORIZON_LANE.get(horizon)
-            lane_ok = h_lane == lane or (h_lane == "intraday" and lane == "session")
-            fresh_ok = fr in (FRESH, AGING) or (fr == STRUCTURAL and lane == "swing")
-            counts = lane_ok and fresh_ok
-            sources.append(source("KOG external view", "external",
-                                  str(latest.get("stated_bias") or UNKNOWN), counts,
-                                  f"{fr} · {horizon} → {h_lane or 'unknown lane'}",
-                                  str(latest.get("title") or "")[:100], latest.get("published_at"),
-                                  why_not=("" if counts else
-                                           f"{'wrong lane' if not lane_ok else fr} — a {horizon} report is "
-                                           f"{h_lane or 'unmapped'} context, this is the {lane} lane")))
-    except Exception as exc:                     # noqa: BLE001
-        sources.append(source("KOG external view", "external", UNKNOWN, False, "FAULT", str(exc)[:120]))
+    # 7 · (retired) KOG external view — Shyam, 2026-10-03: "remove/disable KOG coverage rather than
+    # trying to ingest an unclear external opinion source." The row is gone from the card; the
+    # external table and its door remain as a record and count for nothing (v5.110).
 
     # v5.78 — TWO LAYERS, never one word. `current` says what is happening
     # (collected evidence: the news state, the KOG view as stated);
     # `sources[*].counted` says what has earned a count (validated,
     # fresh, for this lane). UNKNOWN in the count means "not proven";
     # it never means "nothing is known".
-    current = {"news": None, "kog": None, "cot": None}
+    current = {"news": None, "cot": None}
     try:
         from app.services.news_now import current_news_state
 
         current["news"] = current_news_state(db, symbol, now)
     except Exception as exc:                     # noqa: BLE001
         current["news"] = {"line": f"NEWS STATE: UNKNOWN — {str(exc)[:80]}", "state": UNKNOWN}
-    # v5.109 — CFTC positioning: numbers on the CURRENT layer, never a counted source
+    # v5.109/v5.110 — CFTC positioning: numbers on the CURRENT layer, never a counted source, and
+    # BACKGROUND evidence only: weekly data belongs to the swing lane, not to 5M/15M entry timing
+    # (Shyam, 2026-10-03). On the faster lanes the absence is said, never left to silence.
     try:
         from app.services.cot import INSTRUMENTS as _COT_INSTRUMENTS, line as _cot_line
 
         if symbol in _COT_INSTRUMENTS:
-            current["cot"] = {"line": _cot_line(db, symbol, now)}
+            current["cot"] = ({"line": _cot_line(db, symbol, now), "lane": "swing"} if lane == "swing" else
+                              {"line": "COT positioning: weekly background evidence — read on the swing lane, not an entry-timing input",
+                               "lane": lane})
     except Exception as exc:                     # noqa: BLE001
-        current["cot"] = {"line": f"COT: FAULT — {str(exc)[:80]}"}
-    kog = next((x for x in sources if x["kind"] == "external"), None)
-    if kog is not None:
-        current["kog"] = ({"view": f"{kog['direction']} · {kog['state']}", "detail": kog["detail"],
-                           "validated": "NOT VALIDATED — an external view is never measured on this system's data"}
-                          if kog["state"] != "NO COVERAGE" else {"view": "NO COVERAGE", "detail": kog["detail"],
-                                                                 "validated": ""})
+        current["cot"] = {"line": f"COT: FAULT — {str(exc)[:80]}", "lane": lane}
     result = combine(sources)
     return {"rule": RULE, "symbol": symbol, "as_of": now, "lane": lane, "tf": tf,
             "sources": sources, "words": words, "current": current, "authority": AUTHORITY, **result}

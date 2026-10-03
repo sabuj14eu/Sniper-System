@@ -960,56 +960,6 @@ def crypto_page(request: Request, symbol: str = "",
     })
 
 
-@router.post("/external/post")
-def external_post(request: Request, source: str = Form("KOG"), symbol: str = Form(""), horizon: str = Form(""),
-                  stated_bias: str = Form("UNKNOWN"), published_at: str = Form(""), author: str = Form(""),
-                  title: str = Form(""), summary: str = Form(""), url: str = Form(""),
-                  support: str = Form(""), resistance: str = Form(""),
-                  db: Session = Depends(get_db), user: User = Depends(admin_user)):
-    """🧭 v5.108 — a human types an external author's published view
-    (the open item's second route: "a person types each view into the
-    poster"). Same store as the bot-side door, same freshness rule, same
-    display; provenance says WHO typed it and WHEN, and the author's own
-    timestamp is the one that dates the report. A view without the
-    author's timestamp or an instrument is skipped, never guessed.
-    EXTERNAL EVIDENCE, never an order: nothing here reaches a plan, a
-    level, a gate or an executor."""
-    from fastapi.responses import RedirectResponse
-
-    from app.services.external import store
-
-    def _levels(raw: str, kind: str) -> list[dict]:
-        out = []
-        for tok in (raw or "").replace(";", ",").split(","):
-            tok = tok.strip()
-            if not tok:
-                continue
-            try:
-                out.append({"price": float(tok), "kind": kind, "note": "author's, typed"})
-            except ValueError:
-                continue
-        return out
-
-    item = {"symbol": (symbol or "").strip().upper(), "horizon": horizon, "stated_bias": stated_bias,
-            "published_at": (published_at or "").strip(), "title": (title or "").strip()[:300],
-            "summary": (summary or "").strip()[:1000], "url": (url or "").strip()[:500],
-            "levels": _levels(support, "support") + _levels(resistance, "resistance"),
-            "ingest_note": (f"EXTERNAL EVIDENCE typed by user {user.id} at {utcnow().isoformat()}"
-                            + (f" · author={author.strip()[:60]}" if author.strip() else "")
-                            + " · published_at is the author's own timestamp as typed")}
-    try:
-        res = store(db, [item], source=(source or "KOG").strip()[:32] or "KOG")
-        msg = (f"stored {res['stored']} · duplicate {res['duplicate']} · skipped {res['skipped']}"
-               + (" (an instrument and the author's timestamp are required)" if res["skipped"] else ""))
-    except Exception as exc:                     # noqa: BLE001
-        db.rollback()
-        log.exception("manual external view post failed")
-        msg = f"not stored: {type(exc).__name__}"
-    from urllib.parse import quote
-
-    return RedirectResponse(f"/external?symbol={quote(item['symbol'])}&msg={quote(msg)}", status_code=303)
-
-
 @router.get("/desk")
 def trade_desk(request: Request, symbol: str = "", brief_error: str = "",
                db: Session = Depends(get_db),
@@ -1124,7 +1074,7 @@ def trade_desk(request: Request, symbol: str = "", brief_error: str = "",
         "market_state": (_desk_market_state(db, symbol) if symbol else None),
         # v5.63 — an EXTERNAL author's view, displayed as a quotation and
         # never as evidence. It reaches no engine.
-        "external": external.for_symbol(db, symbol) if symbol else None,
+        "external": None,   # v5.110 — KOG retired from the desk by explicit decision; the record stays on /external
         # v5.67 — the crypto evidence card, shown only for the assets the
         # crypto layer understands. It reads the SAME summary contract as
         # the geopolitical block: one classifier, one answer.

@@ -94,7 +94,10 @@ def test_the_pull_stores_append_only_computes_week_on_week_from_our_rows_and_rec
         assert freshness(h[0]["report_date"], now + timedelta(days=12))["state"] == "STALE"
         assert freshness(None, now)["state"] == "UNKNOWN"
         ln = line(db, "GOLD", now)
-        assert "COT GOLD as of 2026-09-30 (FRESH)" in ln and "managed money net +140,000 (+12,000 w/w)" in ln and "OI 450,000" in ln
+        assert "COT GOLD as of 2026-09-30 (FRESH)" in ln and "managed money net +140,000 (+12,000 w/w, 100th percentile of 2 weeks — too few weeks to lean on)" in ln
+        assert "OI 450,000" in ln and "background evidence for the swing lane" in ln
+        assert h[0]["categories"][0]["name"] == "managed money" and h[0]["categories"][1]["net"] == -160000 and h[0]["categories"][1]["net_change"] == -6000
+        assert h[1]["spec_pct"]["label"] == "100th percentile of 1 weeks — too few weeks to lean on"
         assert "DATA, not a direction" in ln and "BULLISH" not in ln and "BEARISH" not in ln
         assert "UNKNOWN — no report stored" in line(db, "BTC", now) and "no CFTC contract tracked" in line(db, "EURUSD", now)
         b = board(db, "", now)
@@ -117,17 +120,22 @@ def test_the_external_page_and_the_alignment_card_show_positioning_as_numbers_on
         _wipe(db)
         rows, _ = parse_rows("tff", [_tff("BITCOIN - CHICAGO MERCANTILE EXCHANGE", wk, 30000, 9000, 12000, 7000, 2000)])
         store(db, rows, now=now)
-        a = evidence_alignment(db, "BTC", now=now)
+        a = evidence_alignment(db, "BTC", now=now, lane="swing")
         assert a["current"]["cot"]["line"].startswith(f"COT BTC as of {wk} (FRESH): leveraged funds net -3,000")
         assert all(s["kind"] != "cot" for s in a["sources"]), "positioning is never a counted source"
-        a = evidence_alignment(db, "EURUSD", now=now)
+        for lane in ("scalp", "intraday", "session"):
+            a = evidence_alignment(db, "BTC", now=now, lane=lane)
+            assert "weekly background evidence" in a["current"]["cot"]["line"] and "-3,000" not in a["current"]["cot"]["line"], \
+                "weekly positioning never reaches the entry-timing lanes"
+        a = evidence_alignment(db, "EURUSD", now=now, lane="swing")
         assert a["current"]["cot"] is None, "no CFTC contract tracked: no line, no guess"
     finally:
         db.close()
     page = user_client.get("/external?symbol=BTC").text
     t = page_content(page)
     assert "CFTC COMMITMENTS OF TRADERS" in t and "POSITIONING DATA — NOT A VIEW, NOT A DIRECTION" in t
-    assert "leveraged funds net" in t and "-3,000" in t and "Paste CFTC API rows" not in t
+    assert "leveraged funds" in t and "-3,000" in t and "asset manager" in t and "percentile" in t and "Paste CFTC API rows" not in t
+    assert "trader category" in t and "change in net" in t
     # an admin pastes the API rows by hand (the build box cannot reach cftc.gov; the server may not either)
     body = {"dataset": "disagg", "rows_json": '[' + __import__("json").dumps(
         _disagg("SILVER - COMMODITY EXCHANGE INC.", wk, 150000, 60000, 20000, 10000, 70000, code="084691")) + ']'}

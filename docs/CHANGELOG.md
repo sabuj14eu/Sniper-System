@@ -1,3 +1,38 @@
+## 5.110 — KOG retired by decision; COT is the positioning page: category rows, percentile context, swing lane only
+
+**No schema change.** Deploy: `cd /srv/brotherbot && git pull && docker compose up -d --build app` → `/readyz` reads 5.110
+(5.109's `cot_reports` table is created on the same restart if this is the first deploy since).
+
+Shyam, 2026-10-03: "remove/disable KOG coverage rather than trying to ingest an
+unclear external opinion source … COT, keep it strictly as measured positioning
+evidence, not a trading signal … it should influence the macro/background lane,
+not your 5M/15M entry timing."
+- **KOG retired.** The "KOG external view" row is gone from the alignment card
+  and its CURRENT EVIDENCE block, the desk no longer renders the external card,
+  the typed-view door (`/external/post`, v5.108) is removed, and the nav entry
+  is now 📊 Positioning (COT). The `external_reports` table and the bot-side
+  door `/webhooks/brain/external` stay as a record (append-only contract) and
+  count for nothing; `/external` shows them in a collapsed archive labelled
+  RETIRED with the date and the reason. The "WHO KOG IS" open item is closed by
+  this decision.
+- **COT records what was asked for, per instrument and week:** report date ·
+  trader category (speculative: managed money / leveraged funds; commercial:
+  producer-merchant / asset manager) · long · short · net · change in net ·
+  open interest · the speculative net's **percentile over the stored weeks**
+  (n said first; under 20 weeks labelled "too few weeks to lean on") · source
+  link and ingest. The pull now asks the CFTC per tracked market with ~5 years
+  of history, so the percentile has a base after the first pull.
+- **Background lane only.** The COT line appears on the alignment card's
+  CURRENT EVIDENCE block for the **swing** lane; on scalp / intraday / session
+  the card says `COT positioning: weekly background evidence — read on the
+  swing lane, not an entry-timing input` rather than staying silent. It is
+  never a counted source and the module holds no direction word (tested).
+  COT → positioning context → background layer. Never COT → BUY/SELL → order.
+- **Tests:** the alignment, external-ingest and ledger tests now assert the
+  retirement (no external row on any lane, no desk card, the typed door gone);
+  `test_cot_5109` covers the categories, the percentile label, the swing-only
+  line and the page columns.
+
 ## 5.109 — 📊 CFTC Commitments of Traders on the external page: positioning as DATA, never a view
 
 **NEW TABLE `cot_reports`** (id, dataset, instrument, market_name, contract_code,

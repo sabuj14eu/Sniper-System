@@ -57,6 +57,9 @@ RULE = "cot-v1"
 SOURCE = "CFTC Commitments of Traders"
 LABEL = "POSITIONING DATA — NOT A VIEW, NOT A DIRECTION"
 FRESH_DAYS = 10            # a Tuesday older than this with no newer row: the Friday release was missed
+HISTORY_WEEKS = 260        # ~5 years per contract fetched for the percentile context
+PERCENTILE_WINDOW = 156    # the percentile is ranked over the last ~3 years of stored weeks
+N_BELIEVE = 20             # Evidence Law: a percentile over fewer weeks than this is labelled too few
 CHECK_EVERY_H = 12         # weekly data: the sweeper asks twice a day, the API is asked only when a newer week may exist
 FETCH_TIMEOUT_S = 20
 WEEKS_SHOWN = 8
@@ -142,24 +145,32 @@ def parse_rows(dataset: str, rows: list[dict]) -> tuple[list[dict], list[str]]:
     return out, notes
 
 
-def fetch_dataset(dataset: str, limit: int = 400) -> tuple[list[dict], str]:
-    """The newest rows of one dataset (every market; we filter after). One
-    GET with a hard timeout; an error is a word, never an exception."""
+def fetch_dataset(dataset: str, limit: int = HISTORY_WEEKS) -> tuple[list[dict], str]:
+    """The newest `limit` weeks of EACH tracked market in one dataset (one GET
+    per market, filtered server-side on the market name so the history goes
+    back years, not one week of two hundred markets). Hard timeout; an error
+    is a word, never an exception; one market failing does not hide another."""
     import httpx
 
     spec = DATASETS[dataset]
-    params = {"$limit": str(limit), "$order": "report_date_as_yyyy_mm_dd DESC"}
-    try:
-        r = httpx.get(spec["url"], params=params, timeout=FETCH_TIMEOUT_S, follow_redirects=True,
-                      headers={"user-agent": "signalmesh-cot/1.0", "accept": "application/json"})
-        if r.status_code != 200:
-            return [], f"HTTP {r.status_code}"
-        data = r.json()
-        if not isinstance(data, list):
-            return [], "not a JSON list"
-        return data, ""
-    except Exception as exc:                     # noqa: BLE001
-        return [], type(exc).__name__
+    rows, errs = [], []
+    for inst, prefixes in spec["markets"].items():
+        where = " OR ".join(f"starts_with(market_and_exchange_names, '{p}')" for p in prefixes)
+        params = {"$limit": str(limit), "$order": "report_date_as_yyyy_mm_dd DESC", "$where": where}
+        try:
+            r = httpx.get(spec["url"], params=params, timeout=FETCH_TIMEOUT_S, follow_redirects=True,
+                          headers={"user-agent": "signalmesh-cot/1.0", "accept": "application/json"})
+            if r.status_code != 200:
+                errs.append(f"{inst}: HTTP {r.status_code}")
+                continue
+            data = r.json()
+            if not isinstance(data, list):
+                errs.append(f"{inst}: not a JSON list")
+                continue
+            rows.extend(data)
+        except Exception as exc:                 # noqa: BLE001
+            errs.append(f"{inst}: {type(exc).__name__}")
+    return rows, ("; ".join(errs) if errs and not rows else ("" if not errs else "; ".join(errs)))
 
 
 def store(db: Session, parsed: list[dict], ingest: str = "app pull", now: datetime | None = None) -> dict:
@@ -275,22 +286,49 @@ def _signed(n) -> str:
     return UNKNOWN if n is None else f"{n:+,}"
 
 
+def _net(a, b):
+    return (a - b) if a is not None and b is not None else None
+
+
+def percentile(value, population: list) -> dict:
+    """Where `value` sits among the stored weeks: share of weeks at or below
+    it, with n said first (Evidence Law: under N_BELIEVE weeks it is labelled
+    too few). Context, never a threshold."""
+    pop = [v for v in population if v is not None]
+    n = len(pop)
+    if value is None or n == 0:
+        return {"pct": None, "n": n, "label": UNKNOWN}
+    at_or_below = sum(1 for v in pop if v <= value)
+    pct = round(100.0 * at_or_below / n)
+    return {"pct": pct, "n": n, "label": (f"{pct}th percentile of {n} weeks" + (" — too few weeks to lean on" if n < N_BELIEVE else ""))}
+
+
 def history(db: Session, instrument: str, weeks: int = WEEKS_SHOWN) -> list[dict]:
-    """Newest first, with week-on-week changes computed from OUR stored rows
-    (two witnesses: the API's own change column is kept in `raw`, never trusted alone)."""
+    """Newest first. Per week: open interest, each trader CATEGORY (speculative
+    and commercial) with long / short / net / change in net, and the
+    speculative net's percentile over the stored history. Changes are
+    computed from OUR stored rows (two witnesses: the API's own change
+    column stays in `raw`, never trusted alone)."""
     rows = (db.query(CotReport).filter(CotReport.instrument == instrument.upper())
-              .order_by(CotReport.report_date.desc()).limit(weeks + 1).all())
+              .order_by(CotReport.report_date.desc()).limit(max(weeks + 1, PERCENTILE_WINDOW)).all())
+    nets = [_net(r.spec_long, r.spec_short) for r in rows[:PERCENTILE_WINDOW]]
     out = []
     for i, r in enumerate(rows[:weeks]):
         prev = rows[i + 1] if i + 1 < len(rows) else None
-        net = (r.spec_long - r.spec_short) if r.spec_long is not None and r.spec_short is not None else None
-        pnet = (prev.spec_long - prev.spec_short) if prev and prev.spec_long is not None and prev.spec_short is not None else None
-        cnet = (r.comm_long - r.comm_short) if r.comm_long is not None and r.comm_short is not None else None
+        net = _net(r.spec_long, r.spec_short)
+        pnet = _net(prev.spec_long, prev.spec_short) if prev else None
+        cnet = _net(r.comm_long, r.comm_short)
+        pcnet = _net(prev.comm_long, prev.comm_short) if prev else None
         out.append({"report_date": aware(r.report_date), "open_interest": r.open_interest,
-                    "oi_change": (r.open_interest - prev.open_interest) if prev and r.open_interest is not None and prev.open_interest is not None else None,
-                    "spec_long": r.spec_long, "spec_short": r.spec_short, "spec_net": net,
-                    "spec_net_change": (net - pnet) if net is not None and pnet is not None else None,
+                    "oi_change": _net(r.open_interest, prev.open_interest) if prev else None,
+                    "categories": [
+                        {"name": r.spec_class, "role": "speculative", "long": r.spec_long, "short": r.spec_short, "net": net,
+                         "net_change": _net(net, pnet)},
+                        {"name": r.comm_class, "role": "commercial", "long": r.comm_long, "short": r.comm_short, "net": cnet,
+                         "net_change": _net(cnet, pcnet)}],
+                    "spec_long": r.spec_long, "spec_short": r.spec_short, "spec_net": net, "spec_net_change": _net(net, pnet),
                     "comm_long": r.comm_long, "comm_short": r.comm_short, "comm_net": cnet,
+                    "spec_pct": percentile(net, nets[i:]) if i == 0 else percentile(net, nets[i:]),
                     "spec_class": r.spec_class, "comm_class": r.comm_class, "market_name": r.market_name,
                     "contract_code": r.contract_code, "ingest": r.ingest, "source_url": r.source_url, "dataset": r.dataset})
     return out
@@ -305,6 +343,8 @@ def board(db: Session, symbol: str = "", now: datetime | None = None) -> dict:
         per.append({"instrument": inst, "rows": h, "freshness": freshness(h[0]["report_date"] if h else None, now),
                     "line": line(db, inst, now)})
     return {"rule": RULE, "source": SOURCE, "label": LABEL, "instruments": per, "status": status(), "now": now,
+            "fields": ("instrument", "report date", "trader category", "long", "short", "net", "change in net",
+                       "percentile over stored weeks", "source"),
             "authority": ("weekly positioning counts from the CFTC, shown as numbers with their week-on-week change; "
                           "no direction is read from them here, no engine reads them, and they count for nothing on "
                           "the alignment — context for a human, never a signal"),
@@ -324,5 +364,5 @@ def line(db: Session, instrument: str, now: datetime | None = None) -> str:
     r = h[0]
     fr = freshness(r["report_date"], now)
     return (f"COT {inst} as of {r['report_date'].date()} ({fr['state']}): {r['spec_class']} net {_signed(r['spec_net'])} "
-            f"({_signed(r['spec_net_change'])} w/w) · {r['comm_class']} net {_signed(r['comm_net'])} · OI {_fmt(r['open_interest'])} "
-            f"({_signed(r['oi_change'])} w/w) · positioning is DATA, not a direction")
+            f"({_signed(r['spec_net_change'])} w/w, {r['spec_pct']['label']}) · {r['comm_class']} net {_signed(r['comm_net'])} · "
+            f"OI {_fmt(r['open_interest'])} ({_signed(r['oi_change'])} w/w) · background evidence for the swing lane; positioning is DATA, not a direction")

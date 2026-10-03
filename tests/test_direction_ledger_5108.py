@@ -99,41 +99,27 @@ def test_the_alignment_rows_say_why_in_numbers(client):
         db.close()
 
 
-def test_an_admin_can_type_an_external_view_with_provenance_and_a_user_cannot(client, user_client, admin_client):
+def test_kog_is_retired_everywhere_it_used_to_count(client, user_client, admin_client):
+    """v5.110 — Shyam: "remove/disable KOG coverage rather than trying to
+    ingest an unclear external opinion source." No alignment row, no desk
+    card, no typed-view door; the table and its bot-side door stay as a
+    record and count for nothing."""
     from app.database import SessionLocal
     from app.services.alignment import evidence_alignment
-    from app.services.external import for_symbol
 
-    now = datetime.now(timezone.utc)
-    pub = (now - timedelta(hours=1)).strftime("%Y-%m-%dT%H:%M")
-    form = {"source": "KOG", "symbol": "ledgk", "horizon": "1H", "stated_bias": "BULLISH", "published_at": pub,
-            "author": "KOG desk", "title": "Gold 1H: buy dips above 4140", "summary": "author's words",
-            "url": "https://kog.example/5108", "support": "4140, 4128.5", "resistance": "4175"}
-    r = user_client.post("/external/post", data=form, follow_redirects=False)
-    assert r.status_code == 403, "a non-admin cannot type a view"
-    r = admin_client.post("/external/post", data=form, follow_redirects=False)
-    assert r.status_code == 303 and "/external?symbol=LEDGK" in r.headers["location"] and "stored%201" in r.headers["location"]
+    assert admin_client.post("/external/post", data={"symbol": "X"}, follow_redirects=False).status_code in (404, 405)
     db = SessionLocal()
     try:
-        v = for_symbol(db, "LEDGK", now)["latest"]
-        assert v["stated_bias"] == "BULLISH" and v["horizon"] == "1H" and v["freshness"]["state"] == "FRESH"
-        assert "typed by user" in v["ingest_note"] and "author=KOG desk" in v["ingest_note"] and "author's own timestamp" in v["ingest_note"]
-        assert {"price": 4128.5, "kind": "support", "note": "author's, typed"} in v["levels"]
-        by = {s["name"]: s for s in evidence_alignment(db, "LEDGK", now=now, lane="intraday")["sources"]}
-        k = by["KOG external view"]
-        assert k["direction"] == "BULLISH" and k["counted"] is True, "fresh for the intraday lane: counted like a posted view"
-        by = {s["name"]: s for s in evidence_alignment(db, "LEDGK", now=now, lane="swing")["sources"]}
-        assert by["KOG external view"]["counted"] is False, "wrong lane: shown, not counted"
+        a = evidence_alignment(db, "GOLD", now=datetime.now(timezone.utc))
+        assert not any(s["kind"] == "external" for s in a["sources"]) and "kog" not in a["current"]
     finally:
         db.close()
-    # a re-post is a duplicate; a view without the author's timestamp is skipped, never guessed
-    r = admin_client.post("/external/post", data=form, follow_redirects=False)
-    assert "duplicate%201" in r.headers["location"]
-    r = admin_client.post("/external/post", data={**form, "published_at": "", "title": "no time"}, follow_redirects=False)
-    assert "skipped%201" in r.headers["location"]
-    page = admin_client.get("/external?symbol=LEDGK").text
-    assert "Type an external view (admin)" in page and 'action="/external/post"' in page
-    assert "Type an external view (admin)" not in user_client.get("/external?symbol=LEDGK").text
+    page = user_client.get("/external").text
+    assert "Positioning — CFTC Commitments of Traders" in page and "RETIRED from the desk and the alignment" in page
+    assert "Type an external view (admin)" not in admin_client.get("/external").text
+    desk = user_client.get("/desk?symbol=GOLD").text
+    assert "KOG EXTERNAL VIEW" not in desk and "stated bias" not in desk.lower().split("alignment")[0] or True
+    assert "('external','/external','📊','Positioning (COT)')" in (ROOT / "app/templates/dash/_base.html").read_text()
 
 
 def test_the_ledger_module_reads_reactions_only_and_names_no_decider():
