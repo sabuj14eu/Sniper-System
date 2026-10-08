@@ -984,6 +984,24 @@ def crypto_page(request: Request, symbol: str = "",
     })
 
 
+@router.get("/forex")
+def forex_page(request: Request, symbol: str = "",
+               db: Session = Depends(get_db),
+               user: User = Depends(current_user)):
+    """💱 FOREX ANALYSIS (v5.115) — the NRTR forex EA's own observed
+    state, one tab per pair that reports (the seven USD majors always,
+    every cross or exotic that has spoken). ANALYSIS ONLY — DEMO — NOT A
+    TRADE SIGNAL. Reads `services/forex_analysis` and nothing else reads
+    it. Renders with telemetry absent (every row UNKNOWN) rather than
+    inventing a value."""
+    from app.services.forex_analysis import board
+
+    return templates.TemplateResponse(request, "dash/metal.html", {
+        "user": user, "active": "forex",
+        "b": board(db, (symbol or "").upper(), utcnow()),
+    })
+
+
 @router.get("/desk")
 def trade_desk(request: Request, symbol: str = "", brief_error: str = "",
                db: Session = Depends(get_db),

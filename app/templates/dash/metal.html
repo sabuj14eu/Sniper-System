@@ -1,8 +1,9 @@
 {% extends "dash/_base.html" %}
 {% block title %}{{ b.title[2:] | trim }} — NRTR witness{% endblock %}
 {% block content %}
-{# ══ 🥇 METAL ANALYSIS (v5.105, metal-analysis-v1) · 🪙 CRYPTO ANALYSIS (v5.107, crypto-analysis-v1) ═══
-   ONE template for both boards: `b` carries title / path / door / tabs.
+{# ══ 🥇 METAL ANALYSIS (v5.105, metal-analysis-v1) · 🪙 CRYPTO ANALYSIS (v5.107, crypto-analysis-v1)
+   · 💱 FOREX ANALYSIS (v5.115, forex-analysis-v1) ═══
+   ONE template for the three boards: `b` carries title / path / door / tabs.
    The NRTR EA (a DEMO data witness on the Windows box) posts a
    snapshot of its own panel; this page shows it. Every value is the EA's
    OBSERVED state. Nothing here is a level, a gate, a threshold or a signal
@@ -74,7 +75,7 @@
     {% for c in b.swing_cards %}
     <div class="rounded-lg border border-slate-800 bg-slate-950/60 p-2 text-[11px]">
       <div class="flex items-baseline justify-between">
-        <a href="{{ '/crypto' if c.asset_class == 'crypto' else '/metal' }}?symbol={{ c.symbol }}" class="font-bold text-slate-100">{{ c.symbol }}<span class="text-slate-500 font-normal"> · {{ c.broker_symbol or '—' }} · {{ c.asset_class }}</span></a>
+        <a href="{{ '/crypto' if c.asset_class == 'crypto' else ('/forex' if c.asset_class == 'forex' else '/metal') }}?symbol={{ c.symbol }}" class="font-bold text-slate-100">{{ c.symbol }}<span class="text-slate-500 font-normal"> · {{ c.broker_symbol or '—' }} · {{ c.asset_class }}</span></a>
         <span class="text-[10px] font-semibold {{ 'text-emerald-400' if c.quality.state == 'FRESH' else ('text-amber-400' if c.quality.state == 'STALE' else 'text-slate-500') }}">{{ c.quality.state }} · {{ c.quality.age }}</span>
       </div>
       <div class="text-[10px] text-slate-500">M15 {{ c.m15_context }} · M5 {{ c.m5_regime }} · vol {{ c.vol_regime }}</div>

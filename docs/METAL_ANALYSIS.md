@@ -101,3 +101,26 @@ nothing on the platform. Both boards carry the EA 1.7 **VOLATILITY REGIME /
 SPIKE GUARD** rows (DEAD / NORMAL / EXPANSION / EXTREME, the spike read, and
 whether the EA's banner is an EXIT WARNING); the platform repeats, never gates.
 Tests: `tests/test_crypto_analysis_5107.py`.
+
+
+## 💱 The forex board (v5.115, rule `forex-analysis-v1`)
+
+The same witness pattern for `NRTR_QML_ForexScalper` (the metal engine with
+a forex asset layer): `POST /webhooks/forex/telemetry` → the same
+`metal_telemetry` table under the canonical six-letter pair (EURUSD, GBPJPY …)
+→ `services/forex_analysis` (= `metal_analysis.view` + PAIR PROFILE + CURRENCY
+STRENGTH) → `/forex`, one tab per pair (the seven USD majors always). The three
+namespaces never meet: each door refuses the other two asset classes (400). The
+EA's currency-strength and witness readings are displayed as the EA's words and
+used by nothing on the platform. Tests: `tests/test_forex_analysis_5115.py`.
+
+## The EA asset layer on every board (v5.115)
+
+Metal 1.9.x, crypto 1.3.x and forex 1.0.x send the same layer, and the three
+boards show it as eight sections — CLOCK · H4 / H1 CONTEXT + STRUCTURE (BOS /
+CHoCH) · WITNESSES · MACRO VOTE · NEWS GUARD (MT5 calendar) · SESSION / WEEK ·
+SMART EXIT · PORTFOLIO — every row the EA's own word, UNKNOWN on an older EA.
+A witness the EA could not read is repeated as "votes nothing", a calendar that
+answered nothing as UNKNOWN; the platform fills neither. Nothing in the layer is
+a level, a gate or a threshold of the platform's: `_layer_sections` is display
+only, inside the same import-graph boundary as the rest of the module.

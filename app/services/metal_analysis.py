@@ -226,6 +226,129 @@ def _exit_warning(p: dict) -> str:
     return "no"
 
 
+# ── the EA's own ASSET LAYER (metal 1.9+, crypto 1.3+, forex 1.0+): its clock,
+#    the higher timeframes with their BOS / CHoCH, the witnesses it reads, its
+#    vote per direction, its news guard on the MT5 calendar, its session /
+#    week state, its smart exit and its portfolio view. Every row is the EA's
+#    OWN word repeated (UNKNOWN on an older EA that did not send the key);
+#    nothing here is read by anything but the page, and no number here is a
+#    level, a limit or a rule of the platform's. ──────────────────────────
+def _hhmm(minutes) -> str:
+    m = _int(minutes)
+    if m is None:
+        return UNKNOWN
+    m %= 1440
+    return f"{m // 60:02d}:{m % 60:02d} server"
+
+
+def _signed(v) -> str:
+    n = _int(v)
+    return UNKNOWN if n is None else f"{n:+d}"
+
+
+def _witness_word(d) -> str:
+    """One witness as the EA reports it. An empty symbol = the broker serves
+    no such instrument; an empty direction = NO DATA. Both vote nothing on
+    the EA, and the platform repeats that, never fills it."""
+    if not isinstance(d, dict) or "dir" not in d:
+        return UNKNOWN
+    sym, kind, dirw = str(d.get("symbol") or ""), str(d.get("kind") or ""), str(d.get("dir") or "")
+    if not sym:
+        return "none - the broker serves no such symbol (votes nothing on the EA)"
+    head = sym + (f" ({kind})" if kind else "")
+    return f"{head} · M15 NRTR {dirw}" if dirw else f"{head} · NO DATA (votes nothing on the EA)"
+
+
+def _tilt_word(v) -> str:
+    t = _int(v)
+    if t is None:
+        return UNKNOWN
+    return "BUY lean" if t > 0 else ("SELL lean" if t < 0 else "none")
+
+
+def _event_rows(news) -> list:
+    """The calendar events the EA carried (its own window, at most 12):
+    currency + name → server stamp · importance · top tier · impact word."""
+    evs = news.get("events") if isinstance(news, dict) else None
+    if not isinstance(evs, list):
+        return [("events (EA window)", UNKNOWN)]
+    if not evs:
+        return [("events (EA window)", "none in the EA's window")]
+    rows = []
+    for e in evs[:12]:
+        if not isinstance(e, dict):
+            continue
+        imp = _int(e.get("importance"))
+        impw = {3: "HIGH", 2: "MEDIUM", 1: "LOW", 0: "none"}.get(imp, UNKNOWN if imp is None else str(imp))
+        top = " · TOP TIER" if e.get("top_tier") is True else ""
+        impact = _int(e.get("impact"))
+        impactw = {1: "positive", -1: "negative", 0: "n/a or not released"}.get(impact, UNKNOWN)
+        rows.append((f"{_sec(e, 'ccy')} {_sec(e, 'name')}",
+                     f"{_server_stamp(e.get('time_server'))} · {impw}{top} · impact {impactw}"))
+    return rows or [("events (EA window)", "none readable")]
+
+
+def _layer_sections(p: dict) -> list[dict]:
+    htf, wit, vote, news = (p.get("htf") or {}), (p.get("witnesses") or {}), (p.get("macro") or {}), (p.get("news") or {})
+    ses, sx, pf = (p.get("session") or {}), (p.get("smart_exit") or {}), (p.get("portfolio") or {})
+    h4, h1 = ((htf.get("h4") or {}) if isinstance(htf, dict) else {}), ((htf.get("h1") or {}) if isinstance(htf, dict) else {})
+    order = ("dxy", "lead", "bond", "oil", "gold")
+    wkeys = ([k for k in order if k in wit] + [k for k in wit if k not in order]) if isinstance(wit, dict) else []
+    wrows = [(("BTC lead" if k == "lead" else k.upper()), _witness_word(wit.get(k))) for k in wkeys] or [("witnesses", UNKNOWN)]
+    ses_rows = [("session now (EA clock)", _sec(ses, "now"))]
+    if isinstance(ses, dict) and "home" in ses:
+        ses_rows += [("home session(s) of the pair", _sec(ses, "home")), ("home session open now", _sec(ses, "home_open")),
+                     ("home-only (EA input)", _sec(ses, "home_gated"))]
+    if isinstance(ses, dict) and "tilt" in ses:
+        ses_rows += [("session tilt (EA)", _tilt_word(ses.get("tilt"))), ("tilt enforced (EA input)", _sec(ses, "tilt_gated"))]
+    ses_rows += [("rollover window", _sec(ses, "rollover")), ("week edge (Friday close / week open)", _sec(ses, "week_edge")),
+                 ("week word", _sec(ses, "week_text")), ("day of week (server)", _sec(ses, "dow")), ("EA clock text", _sec(ses, "clock"))]
+    pf_rows = [("open across charts / max", f"{_sec(pf, 'positions')} / {_sec(pf, 'max')}")]
+    if isinstance(pf, dict) and "exposure" in pf:
+        pf_rows += [("same-currency exposure", _sec(pf, "exposure")), ("max per currency (EA input)", _sec(pf, "max_ccy_exposure"))]
+    return [
+        {"key": "clock", "title": "CLOCK (EA 1.9+ / 1.3+ / forex)",
+         "note": "the EA's own session clock: sessions defined where they live, converted with the broker's live GMT offset + DST — shown, never used here",
+         "rows": _rows([("clock mode", _sec(p, "clock")), ("broker offset vs GMT (EA)", _sec(p, "clock_offset_min", " min")),
+                        ("US DST / EU DST (EA)", f"{_sec(p, 'ny_dst')} / {_sec(p, 'eu_dst')}"),
+                        ("NY open / close", f"{_hhmm(p.get('ny_open_min'))} / {_hhmm(p.get('ny_close_min'))}"),
+                        ("London open", _hhmm(p.get("london_open_min"))), ("Asia open", _hhmm(p.get("asia_open_min"))),
+                        ("rollover", _hhmm(p.get("rollover_min")))])},
+        {"key": "htf", "title": "H4 / H1 CONTEXT + STRUCTURE (BOS / CHoCH)",
+         "note": "the EA's higher-timeframe read: EMA200 + NRTR context, confirmed structure and the latest break (BOS continues, CHoCH turns) — its words",
+         "rows": _rows([("H4 loaded", _sec(h4, "ok")), ("H4 context", _sec(h4, "context")), ("H4 structure", _sec(h4, "structure")),
+                        ("H4 last break", _sec(h4, "last_break")), ("H4 bars", _sec(h4, "bars")),
+                        ("H1 loaded", _sec(h1, "ok")), ("H1 context", _sec(h1, "context")), ("H1 structure", _sec(h1, "structure")),
+                        ("H1 last break", _sec(h1, "last_break")), ("H1 bars", _sec(h1, "bars")),
+                        ("M5 last break", _sec(htf, "m5_last_break"))])},
+        {"key": "witnesses", "title": "WITNESSES (EA reads)",
+         "note": "M15 NRTR direction of each witness the EA resolved at its broker; NO DATA votes nothing — nothing is invented on either side",
+         "rows": _rows(wrows)},
+        {"key": "vote", "title": "MACRO VOTE (EA)",
+         "note": "the EA's vote per direction from its witnesses, news read and H4 / H1; a vote against at the block level stops its own entries unless its own structure is A+ — the EA's rule, not the platform's",
+         "rows": _rows([("BUY vote", _signed(vote.get("buy_vote"))), ("BUY voters", _sec(vote, "buy_voters")),
+                        ("SELL vote", _signed(vote.get("sell_vote"))), ("SELL voters", _sec(vote, "sell_voters")),
+                        ("vote enforced (EA input)", _sec(vote, "gate")), ("block level (EA input)", _sec(vote, "block_level"))])},
+        {"key": "news", "title": "NEWS GUARD (MT5 calendar, EA)",
+         "note": "CLEAR / GUARD / UNKNOWN / OFF / N-A as the EA says it; UNKNOWN = the calendar answered nothing = the EA does not trade blind",
+         "rows": _rows([("state", _sec(news, "state")), ("EA news text", _sec(news, "text")), ("blocking now", _sec(news, "block")),
+                        ("calendar unknown", _sec(news, "unknown")), ("events cached", _sec(news, "events_cached")),
+                        ("calendar read at", _server_stamp(news.get("read_at_server")) if isinstance(news, dict) else UNKNOWN),
+                        ("window before / after", f"{_sec(news, 'before_min')} / {_sec(news, 'after_min')} min")] + _event_rows(news))},
+        {"key": "session", "title": "SESSION / WEEK (EA clock)",
+         "note": "where the EA thinks the day and the week are; the tilt is the operator's hypothesis, recorded so it can be judged on n >= 100, never assumed",
+         "rows": _rows(ses_rows)},
+        {"key": "smart_exit", "title": "SMART EXIT (EA management)",
+         "note": "the EA's own management rules: bank on a flip in profit, cut on a flip under water, bank on an M1 turn, lock the SL — its inputs and its last action",
+         "rows": _rows([("on", _sec(sx, "on")), ("flip: bank at (R)", _sec(sx, "flip_profit_r")), ("flip: cut under water", _sec(sx, "flip_cut_loss")),
+                        ("M1 turn: bank at (R)", _sec(sx, "m1_profit_r")), ("lock SL at (R) / to (R)", f"{_sec(sx, 'lock_at_r')} / {_sec(sx, 'lock_r')}"),
+                        ("last action", _sec(sx, "last"))])},
+        {"key": "portfolio", "title": "PORTFOLIO (EA, across its charts)",
+         "note": "what the EA counts of its own magic across every chart it runs on",
+         "rows": _rows(pf_rows)},
+    ]
+
+
 def quality(row: MetalTelemetry | None, now: datetime) -> dict:
     """FRESH | STALE | UNKNOWN on the platform's clock, then the EA's own
     word about its candles, then the clock skew between the two witnesses."""
@@ -323,6 +446,7 @@ def view(row: MetalTelemetry | None, symbol: str, now: datetime) -> dict:
                         ("spike direction", _spike_dir(p.get("spike_dir"))), ("spike size", _sec(p, "spike_atr", " ATR")),
                         ("spike vs a normal hour", _sec(p, "spike_x", "x")), ("spike given back", _pct(p.get("spike_retrace"))),
                         ("EA exit warning", _exit_warning(p))])},
+        *_layer_sections(p),
         {"key": "observed", "title": "OBSERVED EA STATE", "note": _sec(ob, "label") if ob else "the EA's own banner and gates — not a SignalMesh recommendation",
          "rows": _rows([("EA banner", _sec(ob, "verdict")), ("EA near", _sec(ob, "near") if ob.get("near") else "nothing near"),
                         ("EA final state", _sec(ob, "final")), ("EA final reason", _sec(ob, "final_reason")),
@@ -381,7 +505,7 @@ def swing_cards(db: Session, now: datetime, rules: tuple[str, ...] = ()) -> list
         p = row.payload if isinstance(row.payload, dict) else {}
         swings = [pl for pl in _plans(p) if pl["slot"] in SWING_SLOTS or pl["tf"] == "M15"][:2]
         cards.append({"symbol": sym, "broker_symbol": row.broker_symbol or "", "rule": row.rule,
-                      "asset_class": "crypto" if row.rule == "crypto-analysis-v1" else "metal",
+                      "asset_class": {"crypto-analysis-v1": "crypto", "forex-analysis-v1": "forex"}.get(row.rule, "metal"),
                       "quality": quality(row, now), "plans": swings,
                       "m15_context": _sec(p.get("m15") or {}, "context"), "m5_regime": _sec(p.get("m5") or {}, "regime"),
                       "vol_regime": _sec(p, "vol_regime"), "provenance": OBSERVED})

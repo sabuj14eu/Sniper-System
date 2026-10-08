@@ -1069,6 +1069,37 @@ async def crypto_telemetry(request: Request, db: Session = Depends(get_db),
     return {"ok": True, **result}
 
 
+@router.post("/forex/telemetry")
+async def forex_telemetry(request: Request, db: Session = Depends(get_db),
+                          x_brain_secret: str | None = Header(None)):
+    """💱 v5.115 — the NRTR forex EA's ANALYSIS ONLY heartbeat
+    (`NRTR_QML_ForexScalper`, the metal engine with a forex asset layer,
+    a DEMO data witness). The same snapshot as the metal door plus
+    `asset_class: forex`, `pair_class`, `base`, `quote` and `strength`;
+    stored VERBATIM under the canonical six-letter pair and rule
+    `forex-analysis-v1`, read back only by `services/forex_analysis` for
+    the /forex page. A metal, a coin or a body without `asset_class:
+    forex` is refused (400) — the three doors never reinterpret each
+    other's asset class. NOT A SIGNAL DOOR: nothing here touches
+    `Signal`, a lane, a plan, a gate, a threshold or an executor.
+    """
+    _check_secret(x_brain_secret)
+    from app.services.forex_analysis import store
+
+    body = await request.json()
+    if not isinstance(body, dict):
+        raise HTTPException(400, "body must be a JSON object")
+    try:
+        result = store(db, body, utcnow())
+    except ValueError as exc:
+        raise HTTPException(400, str(exc))
+    db.add(WebhookLog(source="nrtr-ea", endpoint="/webhooks/forex/telemetry",
+                      payload={"symbol": result["symbol"], "account_mode": result["account_mode"],
+                               "skew_sec": result["skew_sec"], "pruned": result["pruned"]}))
+    db.commit()
+    return {"ok": True, **result}
+
+
 @router.post("/brain/incident")
 async def brain_incident(request: Request, db: Session = Depends(get_db),
                          x_brain_secret: str | None = Header(None)):

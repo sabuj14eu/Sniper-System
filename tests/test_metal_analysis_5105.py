@@ -250,7 +250,8 @@ DECIDERS = [
     "app/routers/scanner_page.py", "app/routers/strategy_lab.py", "app/routers/factory_page.py",
 ]
 ALLOWED_READERS = {"app/routers/webhooks.py", "app/routers/intel.py", "app/models/__init__.py", "app/services/metal_analysis.py",
-                   "app/services/crypto_analysis.py"}   # v5.107: the crypto twin of the read model, same boundary (its own tests)
+                   "app/services/crypto_analysis.py",   # v5.107: the crypto twin of the read model, same boundary (its own tests)
+                   "app/services/forex_analysis.py"}    # v5.115: the forex twin, same boundary (its own tests)
 
 
 def _imports_of(path: pathlib.Path) -> set[str]:

@@ -1,3 +1,66 @@
+## 5.115 — 💱 FOREX ANALYSIS page + the EA asset layer on all three witness boards
+
+**No schema change** (the forex rows live in `metal_telemetry` under rule
+`forex-analysis-v1`, as the crypto rows do). Deploy: backup → `cd /srv/brotherbot
+&& git pull && docker compose up -d --build app` → `/readyz` reads 5.115 →
+`curl -X POST …/webhooks/forex/telemetry` with the secret answers
+`{"ok": true, "stored": 1, "symbol": "EURUSD", …}` → `/forex` shows DATA: FRESH
+on the EURUSD tab; `/metal` and `/crypto` show the new sections once the
+EAs run metal 1.9.x / crypto 1.3.x (UNKNOWN before that, never a value).
+
+Shyam, 2026-10-08: "you did not update forex, metal and crypto page". The
+three NRTR EAs grew an asset layer (metal 1.9.3, crypto 1.3.3, forex 1.0.4 —
+AUTO clock, H4 / H1 with BOS / CHoCH, witnesses, a macro vote, the MT5
+calendar news guard, session and week rules, smart exit, a portfolio cap)
+and a new forex EA posts to a door that did not exist. This release is the
+platform side, on the metal page's read model — same boundary, same tests.
+- **Door:** `POST /webhooks/forex/telemetry` (X-Brain-Secret). Body: the forex
+  EA's snapshot — the metal body plus `asset_class: forex`, `pair_class:
+  MAJOR | CROSS | EXOTIC`, `base`, `quote`, `pip`, the class profile and a
+  `strength` block (`NRTR_QML_ForexScalper` 1.0.x). Stored VERBATIM under the
+  canonical six-letter pair (the EA's own `base` + `quote` when both are ISO
+  currencies from an explicit list, else the pair spelled in the broker
+  symbol: `#GBPJPY.m` → GBPJPY, `EUR/GBP` → EURGBP) with rule
+  `forex-analysis-v1`. The three namespaces never meet: a GOLD or BTC body at
+  the forex door and a EURUSD body at the metal or crypto door are all 400,
+  never reinterpreted. Nothing touches `Signal`.
+- **Read model:** `services/forex_analysis.py` — `metal_analysis.view` with
+  two more sections: **PAIR PROFILE** (class, base / quote, pip, the profile
+  the EA applies to itself) and **CURRENCY STRENGTH** (each currency against
+  the basket in ATR units as the EA read it from its broker's USD majors, the
+  base − quote difference, the grade it votes with, the basket). The EA's
+  numbers, repeated; the platform ranks nothing by them and holds no bias.
+- **All three boards:** eight new sections, every row the EA's own word,
+  UNKNOWN on an EA that did not send the key: **CLOCK** (AUTO / MANUAL, the
+  broker offset and DST the EA found, its NY / London / Asia / rollover
+  minutes as server times), **H4 / H1 CONTEXT + STRUCTURE (BOS / CHoCH)**
+  (context, confirmed structure and the latest break per timeframe, plus the
+  M5 break), **WITNESSES** (DXY / bond / oil / gold / BTC lead with the M15
+  NRTR direction the EA read; an empty symbol or direction is repeated as
+  "votes nothing", never filled), **MACRO VOTE** (the EA's vote per direction
+  with its voter string, whether it enforces it and at what level), **NEWS
+  GUARD** (CLEAR / GUARD / UNKNOWN / OFF / N/A, the EA's text, the calendar
+  read time, the window, and up to 12 events with importance, top tier and
+  impact word), **SESSION / WEEK** (session now, home sessions and tilt where
+  the EA has them, rollover, week edge, day of week, the EA's clock text),
+  **SMART EXIT** (the EA's management inputs and its last action),
+  **PORTFOLIO** (positions across charts / max; same-currency exposure on
+  forex). Rows a class does not have (home session, tilt, exposure on a
+  metal) are absent, not UNKNOWN.
+- **Page:** `/forex` (nav: MARKETS → 💱 Forex Analysis), tabs for the seven
+  USD majors always, then every cross or exotic that has reported;
+  `dash/metal.html` is ONE template for the three boards. Swing cards link
+  each asset to its own board. An unknown `?symbol=` falls back to EURUSD and
+  is never echoed.
+- **Boundary, tested (`tests/test_forex_analysis_5115.py`, 6 tests):** the
+  door stores under the pair and the three doors refuse each other; the page
+  shows the EA's layer with provenance and UNKNOWN for a silent pair; the
+  metal and crypto boards carry the layer and an old EA reads UNKNOWN; swing
+  cards carry a pair with its board link; no decider imports the module, the
+  module imports no network and names no macro word; nav, changelog and
+  version. `metal_analysis` keeps its constant list (no new number: a
+  display section is not a threshold).
+
 ## 5.114 — COT: one reader for one figure; the ratio leaves the card; HEDGERS names the measured side
 
 **No schema change.** Deploy: `cd /srv/brotherbot && git pull && docker compose up -d --build app` → `/readyz` reads 5.114.

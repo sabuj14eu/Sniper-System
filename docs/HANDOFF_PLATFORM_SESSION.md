@@ -468,6 +468,11 @@ subscription pauses only new building; the box keeps measuring.
   SIGNAL`. Door `POST /webhooks/metal/telemetry`; table `metal_telemetry`
   (verbatim, append-only, 14-day retention per metal); read model
   `services/metal_analysis` (rule `metal-analysis-v1`).
+- v5.115: `/crypto` and `/forex` are the same read model under rules
+  `crypto-analysis-v1` / `forex-analysis-v1` (doors `/webhooks/crypto/telemetry`,
+  `/webhooks/forex/telemetry`), and all three boards show the EA asset layer
+  (clock, H4 / H1 + BOS / CHoCH, witnesses, vote, news guard, session, smart
+  exit, portfolio) as the EA's words — UNKNOWN before metal 1.9 / crypto 1.3.
 - The boundary is a test, not a sentence: `tests/test_metal_analysis_5105.py`
   sweeps `app/` for readers (allow-list: webhooks, intel, models/__init__,
   the module), bans decider imports both ways, pins the module's constants,
