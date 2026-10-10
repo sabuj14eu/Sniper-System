@@ -37,6 +37,26 @@ mirror) path writes `ts` from the broker clock for ETH rows; platform:
 event_time > created_at + interval '30 minutes' order by id desc limit 20`
 names every offender.
 
+
+## NRTR EAs → Windows VPS, real account (opened 2026-10-10, Shyam's decision)
+
+Shyam moves the three NRTR EAs (metal 1.9.4, crypto 1.3.4, forex 1.0.5)
+from his local computer to the Windows VPS on his own REAL account, after
+a home-internet outage left positions with only the broker SL. A third,
+separate MT5 terminal, separate data folder, not the executors' accounts
+(52901228 / 52834417), magic 180915-180917. Telemetry from the real
+account is stored and red-flagged by the platform (`InpTelemetryDemoOnly
+= false`, explicit decision). Ask and boundary written for the bot side
+in `docs/MESSAGE_TO_BOT_SIDE_2026-10-10.md`. Done when `/metal`, `/crypto`
+and `/forex` read FRESH from the VPS terminal with the REAL flag and the
+executors' ticket counts are unchanged.
+
+Waiting for Shyam's "go" on the EA side: SOFT STOP (disaster SL sized
+for the lot + a soft stop the smart exit manages) and the stop-out
+autopsy (MAE / MFE and would-TP-at-2.0/2.5/3.0-ATR per stopped trade).
+Evidence Law: no input change on the table of recommended wider stops
+until the autopsy has n >= 100.
+
 ## 📏 THE THREE UNKNOWN ROWS on the alignment card (v5.108, 2026-10-03)
 
 Each now says why in numbers (CHANGELOG 5.108). What FILLS them, by owner:
