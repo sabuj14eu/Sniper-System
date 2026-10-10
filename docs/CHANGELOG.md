@@ -1,3 +1,36 @@
+## 5.122 — the second population: v7's own journal replayed by the same rule, and the per-symbol agreement
+
+**No schema change.**
+
+    cd /srv/brotherbot && git pull --ff-only && docker compose build --no-cache app && docker compose up -d app
+
+The bot side answered ASK-ROUTE-3: close rows carry `exit_reason` in v7's
+own words (TP1 / SL / BE / MANUAL / UNVERIFIED / UNKNOWN), `exit_price`,
+`bars_held`, `bars_tf_min`, `partial_done`, `be_done` (after v7 PR 4), and
+`hand_over_trades.py --post` ships `learning/trades.jsonl` verbatim as
+artifact kind **`v7_trades_journal`** in receiver-confirmed batches. The
+A-versus-C table over that journal is the platform's to compute. Every
+route decides on 15m.
+
+- **`exit_replay.journal_rows`** merges the journal's open and close rows
+  by signal_id exactly as the bot's own loader does; a re-posted row's
+  latest copy wins; an open without a close is open, not a loss. Symbols
+  canonicalised (BITSTAMP:BTCUSD → BTC). The stop replayed is v7's
+  **installed** stop (`inst_sl`); A is v7's own exit price.
+- **`exit_replay.journal_report`** runs the same frozen rule (exit-replay-v1)
+  over those rows with the platform's candle store, cut by route and
+  symbol; v7's exit words are counted beside the replay's reasons, never
+  translated. States: NO JOURNAL (absent, not zero) · NO ROWS REPLAYED ·
+  MEASURED.
+- **`exit_replay.agreement`**: per symbol, the broker population against
+  the journal population — AGREE (both at the floor, same sign of delta),
+  DISAGREE (both at the floor, opposite signs), CANNOT SEPARATE (either
+  under n=20). No pooled verdict exists.
+- Desk block `#v7-exit-replay-journal` + `#v7-exit-agreement`; the script
+  prints both after the broker table.
+
+Tests: `tests/test_exit_replay_5122.py` (2).
+
 ## 5.121 — two findings from the first real read: a dead heartbeat is DOWN before it is "not reported"; the replay takes the ENTRY stop from the decision row and skips the seed
 
 **No schema change.**

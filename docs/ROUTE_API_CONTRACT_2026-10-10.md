@@ -55,7 +55,12 @@ Bot side: implemented and tested in the repos (v7 284 tests, brain 121 + 76), DA
 Not deployed. The UI side can build against this contract now using the field names above; the
 first live `route` values arrive after the v7 deploy of this branch.
 
-7. **ASK-ROUTE-3 — the second population for the exit replay (bot side, v7).** Platform v5.120
+7. **ASK-ROUTE-3 — ANSWERED by the bot side 2026-10-10 (v7 PR 4): (a) close rows carry `exit_reason`
+   TP1/SL/BE/MANUAL/UNVERIFIED/UNKNOWN, `exit_price`, `bars_held`, `bars_tf_min`, `partial_done`,
+   `be_done`; (b) the journal arrives verbatim as artifact kind `v7_trades_journal` in batches
+   (`hand_over_trades.py --post`), the A-vs-C table is the platform's (built, v5.122); (c) every route
+   decides on 15m, `tf` on the record. Original ask kept below.** The second population for the
+   exit replay (bot side, v7). Platform v5.120
    replays variant C (NRTR(14, 2.0) regime-flip close on 15m + 3-bar time stop) over the broker's
    closed trades, per arm / route / symbol (`services/exit_replay.py`, `scripts/exit_replay.py`).
    Evidence Authority needs v7's own population to agree before any exit rule moves. Asks, all

@@ -1,3 +1,15 @@
+## 2026-10-10 (16:00Z) — ASK-ROUTE-3 answered; the second population is built (v5.122)
+The bot side ships exit words and the journal hand-over (v7 PR 4, not merged at the time of
+writing: the v7 box printed "Already up to date" on main). Platform v5.122 reads artifact
+`v7_trades_journal`, replays v7's own closed trades by the same rule and compares per symbol
+(AGREE / DISAGREE / CANNOT SEPARATE). Sequence to the first honest exit number: merge v7 PR 4 →
+on the v7 box `git pull --ff-only origin main && sudo systemctl restart sniper-bot` →
+`python3 hand_over_trades.py` (dry run) → `python3 hand_over_trades.py --post` → on the platform
+`python -m scripts.exit_replay --days 90` reads both populations. Expect CANNOT SEPARATE on every
+symbol until both cells reach n=20; ETH and XRP start from zero on both sides.
+
+---
+
 ## 2026-10-10 (14:50Z) — FIRST READ OF 5.120 ON THE BOX: two findings, both plumbing
 - ~~v7 HEARTBEAT SILENT SINCE 2026-09-24~~ **CLOSED 2026-10-10 15:41Z.** Root cause: the
   platform's `BB_BRAIN_WEBHOOK_SECRET` changed in the late-September security pass and v7's
