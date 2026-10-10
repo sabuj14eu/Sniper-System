@@ -1,3 +1,35 @@
+## 5.124 — three words that contradicted their own page (LTC read, 2026-10-10 17:01 UTC)
+
+**No schema change.**
+
+    cd /srv/brotherbot && git pull --ff-only && docker compose build --no-cache app && docker compose up -d app
+
+Shyam pasted the LTC Trade Desk and asked whether the page works. It renders,
+and three of its words contradicted their own rows:
+
+- **TRADE STATUS: VALID beside "▼ SELL: AGAINST — do not place" and
+  "▲ BUY: AGAINST — do not place".** The headline came from the structural
+  gate alone; the side verdicts add the behaviour layer (a bearish liquidity
+  sweep against a HH/HL buy). `structural_panel.trade_status` now prints
+  VALID only when the gate passes AND at least one side is ALLOWED; else
+  BLOCKED with the sides' own reasons. One word, one fact.
+- **"signal ACTIVE · … · -1.5h".** A negative age is a stamp from the
+  future: the NQ-EA writes broker server time into `fired_at`. A clock the
+  platform disagrees with is a fault, not freshness (two-witness law).
+  `market_facts.signal_fact` now reads CLOCK AHEAD, ages the plan from
+  receipt, and shows how far ahead the sender's stamp is.
+- **"session NEW YORK 12:00–21:00 UTC · IN" on the fact pack and "SESSION
+  WEEKEND" on the same page.** Both true, by two clocks: the exchange-clock
+  session and the market regime. The fact pack now shows the regime beside
+  the session and says they are two clocks.
+
+Left as they are, said why: NEWS STATE: HIGH IMPACT with "0 current · 20
+stale" on the crypto card is two windows (news-now's live window versus the
+crypto card's "current"), both labelled on the page; the AI brief's weekly
+budget is spent (93 refused calls), a cap doing its job, not a fault.
+
+Tests: `tests/test_page_words_5124.py` (3).
+
 ## 5.123 — the first real read: one arm one name, and the v18 print is not the placed stop
 
 **No schema change.** Two reader corrections the first real output exposed.

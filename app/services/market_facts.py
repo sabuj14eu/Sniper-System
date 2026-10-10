@@ -37,7 +37,7 @@ from datetime import datetime, timedelta
 from sqlalchemy.orm import Session
 
 from app.models.user import utcnow
-from app.services.market_time import aware
+from app.services.market_time import current_session, aware
 
 log = logging.getLogger("brotherbot.market_facts")
 
@@ -160,8 +160,19 @@ def signal_fact(db: Session, symbol: str, now: datetime | None = None) -> dict:
                 "note": "no brain plan mirrored for this symbol"}
     born = aware(sig.fired_at or sig.created_at)
     age_h = (now - born).total_seconds() / 3600
+    # v5.124 — a fire time AHEAD of the platform clock is a clock fault on the
+    # sender (the NQ-EA stamps broker server time), never a fresh plan: the
+    # page read "signal ACTIVE · -1.5h". Age then comes from RECEIPT, the
+    # state names the fault, and the sender's stamp is shown as what it is.
+    clock_ahead_h = None
+    if age_h < -(5 / 60):
+        clock_ahead_h = round(-age_h, 1)
+        born = aware(sig.created_at)
+        age_h = (now - born).total_seconds() / 3600
     return {"rule": "signal-fact-v1",
-            "state": "EXPIRED" if age_h > SIGNAL_TTL_H else "ACTIVE",
+            "state": ("CLOCK AHEAD" if clock_ahead_h is not None else
+                      "EXPIRED" if age_h > SIGNAL_TTL_H else "ACTIVE"),
+            "clock_ahead_h": clock_ahead_h,
             "signal_id": sig.signal_id, "system": sig.system,
             "direction": sig.direction, "status": sig.status,
             "entry": sig.entry, "sl": sig.sl, "tp1": sig.tp1, "tp2": sig.tp2,
@@ -169,7 +180,11 @@ def signal_fact(db: Session, symbol: str, now: datetime | None = None) -> dict:
             "rr": rr_provenance(sig.entry, sig.sl, sig.tp1, sig.rr,
                                 source=f"{sig.system} payload: entry/sl/tp1 "
                                        f"as sent; rr as reported by the engine"),
-            "note": ("historical only — an expired plan never populates a "
+            "note": (f"the sender's fired_at is {clock_ahead_h}h AHEAD of the platform clock — a "
+                     "stamp from the future is a clock fault (two witnesses disagree), so the age "
+                     "shown is from receipt and the plan is not read as current"
+                     if clock_ahead_h is not None else
+                     "historical only — an expired plan never populates a "
                      "current entry, SL, TP or setup" if age_h > SIGNAL_TTL_H
                      else "inside its lifecycle")}
 
@@ -332,6 +347,11 @@ def fact_pack(db: Session, symbol: str, *, now: datetime | None = None,
         "rule": RULE, "symbol": symbol, "as_of": now,
         "latest_closed_bar": lcb, "live_price": live,
         "session_window": ny.get("session_window"),
+        # v5.124 — two clocks, two words: the exchange-clock session (NY IN at
+        # 17:01 UTC on a Saturday is true by the clock) and the market REGIME
+        # (WEEKEND), shown side by side so one page never says both as if they
+        # were one fact
+        "session_regime": current_session(now),
         "pre_session_range": ny.get("pre_range") or {
             "high": ny.get("range_high"), "low": ny.get("range_low")},
         "breakout": {"rule": ny.get("rule"), "phase": ny.get("phase"),
