@@ -71,3 +71,29 @@ boxes, logged in the audit trail by a human. No display may say GO.
 Bot side: implemented and tested in the repos (v7 284 tests, brain 121 + 76), DARK by default.
 Not deployed. The UI side can build against this contract now using the field names above; the
 first live `route` values arrive after the v7 deploy of this branch.
+
+## 5. ASK-ROUTE-3 (platform v5.119, exit replay's second population) — bot-side answer, 2026-10-10
+
+(a) **Close records now carry the exit in v7's own words.** On the close row v7 posts
+(`status=closed`, `outcome{...}`) and on the journal close row (`learning/trades.jsonl`,
+`_type=close`): `exit_reason` ∈ `TP1 · SL · BE · MANUAL · UNVERIFIED · UNKNOWN`, `exit_price`
+(= `close_price`, under its own name), `bars_held` (whole decision bars), `bars_tf_min` (the bar
+the clock follows), `partial_done`, `be_done`. Derivation, from what v7 measured only: the broker
+deal's close comment (`tp` → TP1; `sl`/`stop` → BE when v7 had moved the stop to breakeven, else
+SL; empty/manual/v7 → MANUAL), no deal found in `/history` → UNVERIFIED, anything else → UNKNOWN.
+**PARTIAL is not a final exit:** a partial close rides the row as `partial_done=true` beside the
+word for the remainder. Older rows lack the keys (absent = UNKNOWN). Not deployed yet.
+
+(b) **The journal is handed over verbatim, not replayed on the box.** The bridge serves only the
+last 120 bars, so v7 cannot run the replay honestly over its history; `hand_over_trades.py`
+posts `learning/trades.jsonl` in batches of 200 to `/webhooks/brain/artifact` as kind
+`v7_trades_journal` (`title`, `generated_at`, `batch`/`batches`, `rows_in_batch`, `rows_total`,
+`account`, `rows`). Dry run by default; `--post` sends; each batch is delivered only when the
+receiver answers `ok`. The A-versus-C table per symbol is the platform's to produce from those
+rows with its candle store. Run on the box by Shyam after the deploy.
+
+(c) **Decision bar per route: 15m everywhere today.** `pine_mirror` and `council_forward` decide
+on the Pine alert's bar (`tf` on the record; BSv18 alerts are 15m); `independent_bot` on
+auto-live-v1's `TF_MIN = 15`; the brain's session caller posts `tf = "15"`. The record's `tf`
+(and `bars_tf_min` on close rows) is the authority, never an assumption; if a route ever
+decides on another bar the field changes with it.
