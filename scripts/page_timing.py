@@ -65,6 +65,9 @@ def main(argv=None) -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--limit", type=float, default=90.0, help="seconds to allow a page before giving up on it")
     ap.add_argument("--only", default="", help="comma-separated path prefixes to time (default: every page)")
+    ap.add_argument("--profile", default="", help="ONE page path: render it once under cProfile and print the "
+                                                  "hottest app functions by cumulative time (where the seconds go)")
+    ap.add_argument("--top", type=int, default=30, help="rows to print with --profile")
     a = ap.parse_args(argv)
 
     from fastapi.testclient import TestClient
@@ -94,10 +97,20 @@ def main(argv=None) -> int:
 
     app.dependency_overrides[deps.current_user] = _as_admin
     app.dependency_overrides[deps.optional_user] = _as_admin
-    client = TestClient(app, raise_server_exceptions=False)       # no context manager: no lifespan, no sweeper
+    try:
+        client = TestClient(app, raise_server_exceptions=False)   # no context manager: no lifespan, no sweeper
+        if a.profile:
+            return _profile(client, a.profile, a.top, a.limit)
+        return _time_all(client, app, a)
+    finally:                                     # the override lives for this process' run only
+        app.dependency_overrides.pop(deps.current_user, None)
+        app.dependency_overrides.pop(deps.optional_user, None)
+
+
+def _time_all(client, app, a) -> int:
     todo = [p for p in pages(app) if not a.only or p.startswith(tuple(a.only.split(",")))]
     rows = []
-    print(f"timing {len(todo)} pages as user#{uid} · gateway cut {GATEWAY_S:.0f}s · per-page limit {a.limit:.0f}s", flush=True)
+    print(f"timing {len(todo)} pages as the admin user · gateway cut {GATEWAY_S:.0f}s · per-page limit {a.limit:.0f}s", flush=True)
     for path in todo:
         t = time.perf_counter()
         try:
@@ -108,8 +121,6 @@ def main(argv=None) -> int:
         secs = time.perf_counter() - t
         rows.append((secs, code, path))
         print(f"  {secs:7.1f}s  {code!s:>5}  {path}", flush=True)
-    app.dependency_overrides.pop(deps.current_user, None)
-    app.dependency_overrides.pop(deps.optional_user, None)
     rows.sort(reverse=True)
     print("\nSLOWEST FIRST")
     for secs, code, path in rows:
@@ -120,6 +131,37 @@ def main(argv=None) -> int:
         print(f"  {secs:7.1f}s  {code!s:>5}  {path}  {verdict}{bad}")
     worst = [r for r in rows if r[0] >= 20 or str(r[1]) != "200"]
     print(f"\n{len(worst)} page(s) need attention; {len(rows) - len(worst)} answer in under 20 s with 200.")
+    return 0
+
+
+def _profile(client, path: str, top: int, limit: float) -> int:
+    """Where do the seconds go? One render under cProfile; rows limited to
+    this repository's own files (app/, scripts/) so the SQL driver's noise
+    does not bury the service that asked for the rows. Read-only."""
+    import cProfile
+    import io
+    import pstats
+
+    pr = cProfile.Profile()
+    t = time.perf_counter()
+    pr.enable()
+    try:
+        r = client.get(path, timeout=limit)
+        code = r.status_code
+    except Exception as exc:                     # noqa: BLE001
+        code = type(exc).__name__
+    finally:
+        pr.disable()
+    secs = time.perf_counter() - t
+    print(f"{path} -> {code} in {secs:.1f}s · hottest repository functions by cumulative time:")
+    buf = io.StringIO()
+    st = pstats.Stats(pr, stream=buf).sort_stats("cumulative")
+    st.print_stats(r"(app|scripts)[/\\]", top)
+    for line in buf.getvalue().splitlines():
+        if "/app/" in line or "/scripts/" in line or line.strip().startswith(("ncalls", "Ordered")):
+            print("  " + line.replace("/home/user/Sniper-System/", "").replace("/app/app/", "app/"))
+    print("\nread it top-down: the first app row is the page; the first SERVICE row under it that holds most of"
+          " the seconds is the one to move off the request path (snapshot) or to query in one read instead of many.")
     return 0
 
 

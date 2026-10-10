@@ -596,6 +596,44 @@ def upsert_candles(db: Session, symbol: str, tf: str, rows: list[dict],
     return upsert_candles_report(db, symbol, tf, rows, source)["stored"]
 
 
+def _ts_key(ts) -> int:
+    from datetime import timezone as _tz
+
+    if ts.tzinfo is None:                        # sqlite hands naive UTC back
+        ts = ts.replace(tzinfo=_tz.utc)
+    return int(ts.timestamp())
+
+
+def _find_candles(db: Session, symbol: str, tf: str, ts_list: list) -> dict:
+    """v5.129 — ONE read for the whole batch (the per-row lookup cost a
+    500-bar push ~1500 round trips and 10 s on the box). Keyed by epoch
+    second so sqlite's naive stamps and Postgres' aware ones meet."""
+    out: dict = {}
+    for i in range(0, len(ts_list), 500):
+        chunk = ts_list[i:i + 500]
+        if not chunk:
+            continue
+        for row in (db.query(Candle).filter(Candle.symbol == symbol, Candle.tf == tf, Candle.ts.in_(chunk)).all()):
+            out[_ts_key(row.ts)] = row
+    return out
+
+
+def _apply_candle(row, o, h, l, cl, c: dict, source: str) -> bool:
+    """Write the bar's values onto the row; True when anything changed.
+    An identical re-push (the live cycle re-sends its recent closed bars
+    every minute) issues NO UPDATE — stored means present with these
+    values, and the quiet path is the common one."""
+    vol = float(c.get("v", c.get("volume", 0)) or 0)
+    spread = float(c["spread"]) if c.get("spread") is not None else row.spread
+    src = source if source else row.source
+    changed = (row.open, row.high, row.low, row.close, row.volume, row.spread, row.source) != (o, h, l, cl, vol, spread, src)
+    if changed:
+        row.open, row.high, row.low, row.close, row.volume, row.spread = o, h, l, cl, vol, spread
+        if source:
+            row.source = source
+    return changed
+
+
 def upsert_candles_report(db: Session, symbol: str, tf: str, rows: list[dict],
                           source: str = "") -> dict:
     """Idempotent candle upsert. Returns a REPORT, not just a count.
@@ -608,8 +646,18 @@ def upsert_candles_report(db: Session, symbol: str, tf: str, rows: list[dict],
     server-side. A future-dated batch is a clock bug at the agent and is
     the loudest of the three, because it is the signature of precisely
     the failure that put a shifted parallel series in this table.
+
+    v5.129 — the batch is read in ONE query and written only where new or
+    changed (page_timing's slow-page log caught the reporter's push at
+    10–11 s per 500 bars: a savepoint, a SELECT and a write per bar). The
+    v4.48 race recovery is kept: new rows go in under one savepoint, and
+    if a concurrent writer wins one of them the whole set falls back to
+    the per-row path, which updates the winner's row instead of crashing
+    the batch. Same values either way; the report is unchanged.
     """
-    from datetime import datetime as _dt, timezone as _tz
+    from datetime import datetime as _dt, timedelta as _td, timezone as _tz
+
+    from sqlalchemy.exc import IntegrityError
 
     symbol = canonical_symbol(symbol)
     stored = 0
@@ -618,13 +666,14 @@ def upsert_candles_report(db: Session, symbol: str, tf: str, rows: list[dict],
     # Integrity guard: a candle stamped in the future is a timezone bug at
     # the source (MT5 sends broker-server time). Refuse it — bad clocks must
     # be fixed at the agent (BB_BROKER_UTC_OFFSET), never stored.
-    max_ts = _dt.now(_tz.utc) + __import__("datetime").timedelta(minutes=3)
+    now = _dt.now(_tz.utc)
+    max_ts = now + _td(minutes=3)
     # Closed-bar guard: ts is the bar's OPEN time, so the bar is closed only
     # once ts + tf has passed. A forming bar is a repainting hazard — even if
     # an agent pushes it, the canonical store refuses it. Idempotent upserts
     # mean the same bar is accepted on the next push after it closes.
-    now = _dt.now(_tz.utc)
     tf_sec = TF_SECONDS.get(tf, 0)
+    parsed: dict = {}                            # ts-key -> (ts, o, h, l, cl, c); last word in a batch wins
     for c in rows:
         ts_raw = c.get("ts") or c.get("time")
         try:
@@ -643,43 +692,56 @@ def upsert_candles_report(db: Session, symbol: str, tf: str, rows: list[dict],
             if first_future_ts is None:
                 first_future_ts = ts
             continue
-        if tf_sec and ts + __import__("datetime").timedelta(seconds=tf_sec) > now:
+        if tf_sec and ts + _td(seconds=tf_sec) > now:
             rejected_forming += 1       # still forming -> closed bars only
             continue
-        # v4.48 — the upsert must survive LOSING A RACE. During the
-        # 2026-08-21 rebuild the live 60s cycle and a deep backfill were
-        # upserting the same bars concurrently: both SELECTed nothing,
-        # both INSERTed, and the loser's unique-constraint violation
-        # crashed the ENTIRE 450-candle batch as a 500 (observed live:
-        # BTCUSD 15m, exactly 450 bars short). Each row now writes inside
-        # a savepoint; on IntegrityError the winner's row is fetched and
-        # updated instead. Same values either way — losing this race is
-        # harmless, and it must look harmless.
-        from sqlalchemy.exc import IntegrityError
+        parsed[_ts_key(ts)] = (ts, o, h, l, cl, c)
 
-        def _apply(row):
-            row.open, row.high, row.low, row.close = o, h, l, cl
-            row.volume = float(c.get("v", c.get("volume", 0)) or 0)
-            row.spread = (float(c["spread"]) if c.get("spread") is not None
-                          else row.spread)
-            if source:
-                row.source = source
+    existing = _find_candles(db, symbol, tf, [v[0] for v in parsed.values()]) if parsed else {}
+    fresh = []
+    for key, (ts, o, h, l, cl, c) in parsed.items():
+        row = existing.get(key)
+        if row is not None:
+            _apply_candle(row, o, h, l, cl, c, source)
+            stored += 1
+        else:
+            fresh.append((ts, o, h, l, cl, c))
 
+    def _per_row(ts, o, h, l, cl, c) -> bool:
+        # the v4.48 path: one savepoint per bar; on losing the race, update the winner's row
         try:
             with db.begin_nested():
                 row = _find_candle(db, symbol, tf, ts)
                 if row is None:
-                    row = Candle(symbol=symbol, tf=tf, ts=ts,
-                                 open=o, high=h, low=l, close=cl)
+                    row = Candle(symbol=symbol, tf=tf, ts=ts, open=o, high=h, low=l, close=cl)
                     db.add(row)
-                _apply(row)
+                _apply_candle(row, o, h, l, cl, c, source)
         except IntegrityError:
             row = _find_candle(db, symbol, tf, ts)
             if row is None:                      # pragma: no cover
-                rejected_bad += 1
-                continue
-            _apply(row)
-        stored += 1
+                return False
+            _apply_candle(row, o, h, l, cl, c, source)
+        return True
+
+    if fresh:
+        try:
+            with db.begin_nested():
+                for ts, o, h, l, cl, c in fresh:
+                    row = Candle(symbol=symbol, tf=tf, ts=ts, open=o, high=h, low=l, close=cl)
+                    db.add(row)
+                    _apply_candle(row, o, h, l, cl, c, source)
+                db.flush()
+            stored += len(fresh)
+        except IntegrityError:
+            # a concurrent writer won at least one of these bars between our
+            # read and our write (the 2026-08-21 race): recover row by row
+            log.info("candle ingest %s %s: lost an insert race on a %d-bar set; recovering per row",
+                     symbol, tf, len(fresh))
+            for ts, o, h, l, cl, c in fresh:
+                if _per_row(ts, o, h, l, cl, c):
+                    stored += 1
+                else:
+                    rejected_bad += 1
 
     if rejected_future:
         # LOUD on purpose: this is the shifted-clock signature.
