@@ -1,3 +1,24 @@
+## 2026-10-10 (16:20Z) — FIRST REAL EXIT-REPLAY READ (5.121 on the box), what it says and does not
+`scripts.exit_replay --days 90`: replayed 126 of 206 · skipped price_scale_mismatch 9 (the seed),
+no_sl_tp 62, no_bars 7, no_warmup 2 · levels from broker_row 2, decision_print 81, decision_exec 43.
+- **Reader faults found and fixed in v5.123:** "BSv18" and "v18" printed as two arms (one
+  population, two spellings); 81 rows replayed against the printed stop, which on the v18 arm
+  is not the placed stop (ISO-19). The per-symbol v18 numbers printed by 5.121 are therefore
+  NOT a reading and are not carried here; re-run on 5.123.
+- **What stands regardless of those two faults:** the **v7 arm holds n=2** in 90 days on the
+  broker side (route UNKNOWN, both GOLD). The exit question on v7 is **NOT MEASURED** until
+  the journal population (5.122, after v7 PR 4) arrives. Nothing about v7's management can be
+  read from the broker rows today.
+- **A shape worth a human's eye, not a conclusion:** the v18 arm closed 103 trades in 90 days
+  with 57 wins and a negative sum in R. More wins than losses and a negative total means the
+  average winner is smaller than the average loser in R. That is the shape produced when
+  winners are cut (break-even moves, partials) and losers run to the stop. It is a hypothesis;
+  the exit words (TP1/SL/BE/MANUAL) per trade decide it, and those arrive with the journal for
+  v7 and would need the executor's own close words for v18 (ask, not yet made).
+- Verdict unchanged: no exit rule moves on one population, and no cell on v7 is at the floor.
+
+---
+
 ## 2026-10-10 (16:00Z) — ASK-ROUTE-3 answered; the second population is built (v5.122)
 The bot side ships exit words and the journal hand-over (v7 PR 4, not merged at the time of
 writing: the v7 box printed "Already up to date" on main). Platform v5.122 reads artifact

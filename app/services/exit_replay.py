@@ -107,13 +107,17 @@ def _arm_and_route(db: Session, trades: list[Trade]) -> dict:
         for sp in R.spellings(e.signal_ref):
             if e.status in R.TRADED or sp not in route_by_sid:
                 route_by_sid[sp] = r
+    from app.routers.webhooks import normalize_system
+
     out = {}
     for t in trades:
         s = sigs.get(t.signal_id) if t.signal_id else None
         if s is None:
             out[t.id] = ("UNATTRIBUTED", "")
             continue
-        arm = s.system or "?"
+        # v5.123 — one arm, one name: "BSv18" and "v18" were two cells for the
+        # same population until the label was normalised as the ingest does
+        arm = normalize_system(s.system or "") or "?"
         if arm == "v7":
             route = next((route_by_sid[sp] for sp in R.spellings(s.signal_id) if sp in route_by_sid),
                          R.UNKNOWN)
@@ -125,14 +129,20 @@ def _arm_and_route(db: Session, trades: list[Trade]) -> dict:
 
 # ── one trade ────────────────────────────────────────────────────────
 
-def entry_levels(t: Trade, sig: Signal | None) -> tuple:
+def entry_levels(t: Trade, sig: Signal | None, arm: str = "") -> tuple:
     """(sl, tp1, source). The broker row's own stop and target when the
     reporter sent them; else the DECISION row the trade is attributed to —
     the executor's placed levels (exec_sl / exec_tp, append-only since
     15 Sep) first, then the signal's printed levels. The decision row holds
     the ENTRY stop, which never moves; the broker row may hold a stop that
     was moved later, which is the wrong stop to replay. Never symbol or
-    direction; never a guess."""
+    direction; never a guess.
+
+    v5.123 — on the v18 arm the PRINTED stop is not the PLACED stop: the
+    council may widen it (ISO-19 review: 7 of 12 widened), and the first
+    real read replayed 81 rows against the print. A v18 row without
+    exec_sl/exec_tp returns no levels and is counted as such. v7 places the
+    stop its decision row prints, so the print stands there."""
     if t.sl and t.tp:
         return float(t.sl), float(t.tp), "broker_row"
     if sig is None:
@@ -145,10 +155,15 @@ def entry_levels(t: Trade, sig: Signal | None) -> tuple:
         except (TypeError, ValueError):
             return None
 
-    sl = num(rp.get("exec_sl")) or num(rp.get("sl")) or (float(sig.sl) if sig.sl else None)
-    tp = num(rp.get("exec_tp")) or num(rp.get("tp1")) or num(rp.get("tp")) or (float(sig.tp1) if sig.tp1 else None)
+    ex_sl, ex_tp = num(rp.get("exec_sl")), num(rp.get("exec_tp"))
+    if ex_sl and ex_tp:
+        return ex_sl, ex_tp, "decision_exec"
+    if arm == "v18":
+        return None, None, "v18_print_is_not_placed"
+    sl = ex_sl or num(rp.get("sl")) or (float(sig.sl) if sig.sl else None)
+    tp = ex_tp or num(rp.get("tp1")) or num(rp.get("tp")) or (float(sig.tp1) if sig.tp1 else None)
     if sl and tp:
-        return sl, tp, ("decision_exec" if num(rp.get("exec_sl")) else "decision_print")
+        return sl, tp, "decision_print"
     return None, None, ""
 
 
@@ -235,9 +250,10 @@ def report(db: Session, days: int = 60, tf: str = "15m", now: datetime | None = 
     sigs = {s.id: s for s in db.query(Signal).filter(Signal.id.in_(sig_ids)).all()} if sig_ids else {}
     rows, skipped, level_sources = [], Counter(), Counter()
     for t in trades:
-        sl, tp1, src = entry_levels(t, sigs.get(t.signal_id) if t.signal_id else None)
+        arm0, _ = tags[t.id]
+        sl, tp1, src = entry_levels(t, sigs.get(t.signal_id) if t.signal_id else None, arm0)
         if not sl or not tp1:
-            skipped["no_sl_tp_on_row_or_decision"] += 1
+            skipped["v18_no_exec_levels" if src == "v18_print_is_not_placed" else "no_sl_tp_on_row_or_decision"] += 1
             continue
         if t.exit_price in (None, 0):
             skipped["no_exit_price"] += 1

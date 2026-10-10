@@ -584,7 +584,8 @@ PLATFORM_SECRET=&lt;the platform's BB_BRAIN_WEBHOOK_SECRET&gt;</pre>
   {% else %}
   <div class="text-[11px] text-slate-400 mb-2">{{ xrep.note }}</div>
   <div class="text-[10px] text-slate-500 mb-2">replayed {{ xrep.n_replayed }} of {{ xrep.n_trades }} closed trades · skipped {% for k, n in xrep.skipped.items() %}{{ k }} {{ n }}{{ ' · ' if not loop.last }}{% else %}none{% endfor %} · levels from {% for k, n in xrep.get('levels_from', {}).items() %}{{ k }} {{ n }}{{ ' · ' if not loop.last }}{% else %}—{% endfor %}
-    {% if xrep.skipped.get('no_sl_tp_on_row_or_decision') %}<span class="text-amber-300">· {{ xrep.skipped.no_sl_tp_on_row_or_decision }} trade(s) carry no stop/target on the broker row or the decision row — the reporter does not send them and no attribution reaches a decision; nothing can be replayed for those (ASK-ROUTE-4)</span>{% endif %}</div>
+    {% if xrep.skipped.get('no_sl_tp_on_row_or_decision') %}<span class="text-amber-300">· {{ xrep.skipped.no_sl_tp_on_row_or_decision }} trade(s) carry no stop/target on the broker row or the decision row — the reporter does not send them and no attribution reaches a decision; nothing can be replayed for those (ASK-ROUTE-4)</span>{% endif %}
+    {% if xrep.skipped.get('v18_no_exec_levels') %}<span class="text-amber-300">· {{ xrep.skipped.v18_no_exec_levels }} v18 trade(s) carry only the PRINTED stop; the council may widen the placed stop (ISO-19), so the print is not replayed on that arm</span>{% endif %}</div>
   {% if not xrep.cells %}
   <div class="text-[11px] text-slate-500">No closed trade with levels, an exit price and {{ xrep.tf }} bars in the window — nothing replayed yet. The cells fill as v7 closes trades.</div>
   {% else %}

@@ -1,3 +1,30 @@
+## 5.123 — the first real read: one arm one name, and the v18 print is not the placed stop
+
+**No schema change.** Two reader corrections the first real output exposed.
+
+    cd /srv/brotherbot && git pull --ff-only && docker compose build --no-cache app && docker compose up -d app
+
+The first run of `scripts.exit_replay --days 90` on real rows (5.121,
+2026-10-10 16:20Z) replayed 126 of 206 closed trades. Two things in that
+output were the reader's fault, not the trades':
+
+- **"BSv18" and "v18" printed as two arms.** They are one population under
+  two label spellings; the arm is now normalised exactly as the ingest does
+  (`normalize_system`), so one arm has one name.
+- **81 rows were replayed against the PRINTED Pine stop.** On the council
+  arm the executor may widen the placed stop (ISO-19 review: 7 of 12
+  widened), so for v18 rows before `exec_sl` existed (15 Sep) the print is
+  the wrong stop: stop hits were over-counted and the R denominator wrong.
+  A v18 row without the executor's placed levels is now skipped and counted
+  (`v18_no_exec_levels`); v7 rows keep the print, because v7 places the
+  stop its decision row prints. The desk says how many were set aside.
+
+What the corrected read can and cannot say is in OPEN_ITEMS: the v7 cells
+hold two trades, so the exit question on v7 stays NOT MEASURED until the
+journal population arrives.
+
+Tests: `tests/test_exit_replay_5123.py` (2).
+
 ## 5.122 — the second population: v7's own journal replayed by the same rule, and the per-symbol agreement
 
 **No schema change.**
