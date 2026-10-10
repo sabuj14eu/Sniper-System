@@ -540,3 +540,41 @@ subscription pauses only new building; the box keeps measuring.
   F7 on the 1.6.0 EA, and the shared-vs-dedicated secret decision.
 - Real money: NO GO, and not the page's call (OPEN_ITEMS says what would
   change it).
+
+## 11. ADDENDUM — v5.130 (2026-10-10 night): A SLOW PAGE IS FOUND BY MEASURING WHERE THE DATA IS
+
+**State.** Box on 5.130. /evidence, /hits and the desk's evidence line are
+SNAPSHOTS (`app/services/snapshots.py`: computed off the request path by
+the sweeper, one shared row in `system_settings` under `snapshot:*`, one
+JSON shape, FAILED said with a 3-minute request backoff, no thread under
+pytest). The candle push is one read per batch. The desk is 8.8 s (was 29).
+Pine alerts valid to 8 Dec (renew by 1 Dec). v7 pushes 200 since today's
+secret fix. Council has approved nothing since 08 Oct. The soak shown is
+September's until Shyam restarts it.
+
+**The law this night taught, stated once.** Tests passed and the code read
+fine while /evidence answered 504 and /hits after it; the test database is
+small and the box's is not. So:
+- A page's speed is MEASURED ON THE BOX, with its data, as the user sees
+  it: `docker compose exec -T app python -m scripts.page_timing` (every
+  page, slowest first, the gateway's 60 s as the verdict) and
+  `--profile PATH` (one page under cProfile; the repository's own hottest
+  functions). Read the profile top-down and move the first service row
+  that holds most of the seconds; never move by guess.
+- The slow-page log (`SLOW PAGE Ns METHOD path`, anything over 10 s)
+  catches what the page list cannot — tonight it caught the reporter's
+  candle push, an API path no page list would time.
+- A heavy read model that changes once a sweep is a SNAPSHOT, never a
+  request. Its page carries "snapshot computed N min ago" (Freshness Law)
+  and says COMPUTING or FAILED, never a blank, never COMPUTING forever.
+- Four uvicorn workers are four processes: an in-process cache warms one
+  of them. Anything that must be warm for every reader lives in the
+  database row, not in the process.
+- A page that cannot say WHY it is empty is lying by silence: /macro's
+  calendar now names WEEKLY FEED SPENT vs PUSHER SILENT vs NEVER HEARD.
+
+**Pending (unchanged, in OPEN_ITEMS 21:20Z entry):** /admin/data 23 s
+unprofiled; the desk's remaining 8.8 s; the bot side's new readiness
+report; Shyam's soak restart click; ASK-ROUTE-4; TRUSTED_IPS; exit cells
+under 20.
+
