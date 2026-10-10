@@ -72,6 +72,13 @@ traceback, the version chip on any page reads the new VERSION.
 
 ## 3. THE STATE ON HANDOFF
 
+- **(2026-10-10, later) v5.118–v5.119:** the symbol cut inside
+  independent_bot with the engine's paper record (ETH/XRP = NO RECORD),
+  and EXIT REPLAY C (`services/exit_replay.py`, exit-replay-v1: NRTR
+  regime-flip close + 3-bar time stop replayed over closed broker trades,
+  per arm / route / symbol, never "better"). Shyam intends to close the
+  TradingView subscription: ROUTES A and B then end, ROUTE C and the
+  session caller remain — OPEN_ITEMS has the consequence list.
 - **(2026-10-10, later) v5.117: THE SENSOR WITNESS.** The TradingView
   alerts expired on 02 Oct and no Pine alert arrived for eight days while
   session-caller rows kept every page looking alive. `routes.sensors` now

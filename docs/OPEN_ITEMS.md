@@ -1,3 +1,21 @@
+## 2026-10-10 — EXIT REPLAY C built (v5.119); TradingView subscription to be closed
+- **Built:** `services/exit_replay.py` (exit-replay-v1): regime-flip + time-stop exits replayed
+  counterfactually over closed broker trades, per arm / route / symbol; `/v7` block
+  `#v7-exit-replay`; `scripts/exit_replay.py`. No bot behaviour changed. Open: ASK-ROUTE-3 (contract
+  §6.7) — v7's own journal is the second population; nothing moves on one population.
+- **Shyam, 2026-10-10: "i will close tradingview subscription next."** Consequences the platform
+  will show, not soften: ROUTE A (`pine_mirror`) and ROUTE B (`council_forward`, which starts from a
+  Pine alert) stop with it; the Pine sensor line reads SILENT then NEVER HEARD for new windows; only
+  ROUTE C (`independent_bot`, auto-live-v1) and the brain's session caller keep trading; candles,
+  news, bias and the metal EA do not depend on TradingView. Pine history stays comparable because
+  the sensor is frozen at 18.13.1. The alert-expiry countdown becomes moot and will read EXPIRED
+  after 2026-12-08 — record the closure date with `scripts/pine_alerts.py --expires <date>` so the
+  page says why. Rule 5.7's DEMO wording is unaffected (ROUTE B simply has no input).
+- **Box still on 5.115 (2026-10-10 14:20Z witness):** the fast-forward paste in the entry below has
+  not been run yet; nothing from 5.116–5.119 is live until it is.
+
+---
+
 ## 2026-10-10 — PINE SENSOR DEAD 02–10 OCT: TradingView alerts expired (ROOT CAUSE, closed)
 **Finding:** no Pine alert reached the brain between 2026-10-02 10:45Z (BTC SMART_SCALP,
 pine_ver 18.13.1, the last `fired_at` on the platform) and 2026-10-10. Witnesses: nginx access

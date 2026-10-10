@@ -1278,11 +1278,20 @@ def v7_desk(request: Request, db: Session = Depends(get_db),
         rrep = runner_replay(db)
     except Exception as exc:                     # noqa: BLE001
         rrep = {"fault": f"{type(exc).__name__}: {str(exc)[:140]}"}
+    # v5.119 — EXIT REPLAY C (regime flip + time stop), counterfactual,
+    # per arm / route / symbol. FAULT-not-raise.
+    try:
+        from app.services.exit_replay import report as exit_replay_report
+
+        xrep = exit_replay_report(db)
+    except Exception as exc:                     # noqa: BLE001
+        xrep = {"fault": f"{type(exc).__name__}: {str(exc)[:140]}"}
     return templates.TemplateResponse(request, "dash/v7.html", {
         "user": user, "active": "v7_desk", "now": utcnow(),
         "v": v7_view_desk(db, user_id=user.id),
         "rvt": rvt,
         "rrep": rrep,
+        "xrep": xrep,
     })
 
 

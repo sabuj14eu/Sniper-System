@@ -55,6 +55,18 @@ Bot side: implemented and tested in the repos (v7 284 tests, brain 121 + 76), DA
 Not deployed. The UI side can build against this contract now using the field names above; the
 first live `route` values arrive after the v7 deploy of this branch.
 
+7. **ASK-ROUTE-3 — the second population for the exit replay (bot side, v7).** Platform v5.119
+   replays variant C (NRTR(14, 2.0) regime-flip close on 15m + 3-bar time stop) over the broker's
+   closed trades, per arm / route / symbol (`services/exit_replay.py`, `scripts/exit_replay.py`).
+   Evidence Authority needs v7's own population to agree before any exit rule moves. Asks, all
+   append-only: (a) on the closed-trade record v7 posts (`kind=executor_outcome` / the attribution
+   close post), add `exit_reason` (v7's own word: TP1, SL, PARTIAL, BE, MANUAL, …), `bars_held` and
+   `exit_price` where missing, so A is read from v7's journal and not only from the reporter; (b) run
+   the same rule on `learning/trades.jsonl` on the box and post the per-symbol A-vs-C table (or hand
+   the file to the UI side) — the platform's module is importable and pure (`exit_replay.replay_trade`,
+   `nrtr_regimes`); (c) tell the UI side if v7's decision bar is not 15m for any route (the replay's
+   regime clock follows the decision bar). Nothing is asked of the bot's live management.
+
 ## 7. ROUTE C fields (bot side, 2026-10-10 later)
 
 | field | where | values |

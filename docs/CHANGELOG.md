@@ -1,3 +1,36 @@
+## 5.119 — EXIT REPLAY C: regime-flip close + time stop, counterfactual, per arm / route / symbol
+
+**No schema change.** One read model, one script, one desk block.
+
+    cd /srv/brotherbot && git pull && docker compose up -d --build app
+    docker compose exec -T app python -m scripts.exit_replay
+
+Shyam asked for better trade management, pointing at the NRTR metal EA
+(close on regime flip, close on a time stop). v7 does a partial at +1R and
+break-even, nothing else. Changing v7's exits by hand breaks the Evidence
+Law on both sides, so this is the evidence first: `services/exit_replay.py`
+(**exit-replay-v1**, frozen) replays the SAME closed broker trades bar by bar
+on closed 15m candles and prints what variant C WOULD have done beside what
+the broker actually did.
+
+- **The rule.** NRTR(ATR 14, k 2.0) on the trade's own 15m bars (the EA's M5
+  parameters moved to the bar v7 decides on and the store carries for every
+  symbol): exit at the close of the first bar after entry whose regime is
+  against the position; else after 3 closed bars (45 min, the EA's 45 × M1)
+  with neither SL nor TP1 touched. SL and TP1 are checked intrabar before the
+  close rules; both in one bar = **AMBIGUOUS**, counted apart, never summed.
+  Actual R comes from the broker's own exit price; no exit price = skipped
+  and counted.
+- **Populations.** Every trade cut by ARM (the signal's system; UNATTRIBUTED
+  when no join) and, for v7, by ROUTE (route-v1), then by symbol inside the
+  cell. Under n=20 the cell says "decides nothing". The page never prints
+  the word "better": v7's own journal is the second population (ASK-ROUTE-3).
+- **Pages.** `/v7` block `#v7-exit-replay` beside the ladder-vs-trail replay
+  (variant B); `python -m scripts.exit_replay [--days 90] [--tf 5m]` prints
+  the same table on the box.
+
+Tests: `tests/test_exit_replay_5119.py` (3).
+
 ## 5.118 — the symbol cut inside independent_bot, with the paper record the engine was earned on
 
 **No schema change.** Reader and page lines only.

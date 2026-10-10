@@ -570,6 +570,43 @@ PLATFORM_SECRET=&lt;the platform's BB_BRAIN_WEBHOOK_SECRET&gt;</pre>
   {% endif %}
 </div>
 
+{# ══ 🚪 EXIT REPLAY C (v5.119, exit-replay-v1) — regime-flip close + time
+   stop replayed over the same closed broker trades, beside what actually
+   happened. Counterfactual; per arm / route / symbol; never "better". ══ #}
+<div class="bg-slate-900 border border-slate-800 rounded-xl p-4 mb-4" id="v7-exit-replay">
+  <div class="flex flex-wrap items-center gap-2 mb-1">
+    <h3 class="font-semibold text-white">🚪 Exit replay C — regime flip + time stop vs what actually happened</h3>
+    <span class="text-[10px] bg-amber-900/60 text-amber-300 rounded px-2 py-0.5">COUNTERFACTUAL — a replayed exit is not an exit</span>
+    {% if xrep and not xrep.get('fault') %}<span class="text-[10px] text-slate-600 font-mono">{{ xrep.rule }} · last {{ xrep.days }}d · {{ xrep.tf }} · NRTR({{ xrep.params.atr }}, {{ xrep.params.k }}) · time stop {{ xrep.params.time_stop_bars }} bars</span>{% endif %}
+  </div>
+  {% if not xrep or xrep.get('fault') %}
+  <div class="text-xs text-rose-300">exit replay FAULT: {{ xrep.fault if xrep else 'no report' }}</div>
+  {% else %}
+  <div class="text-[11px] text-slate-400 mb-2">{{ xrep.note }}</div>
+  <div class="text-[10px] text-slate-500 mb-2">replayed {{ xrep.n_replayed }} of {{ xrep.n_trades }} closed trades · skipped {% for k, n in xrep.skipped.items() %}{{ k }} {{ n }}{{ ' · ' if not loop.last }}{% else %}none{% endfor %}</div>
+  {% if not xrep.cells %}
+  <div class="text-[11px] text-slate-500">No closed trade with levels, an exit price and {{ xrep.tf }} bars in the window — nothing replayed yet. The cells fill as v7 closes trades.</div>
+  {% else %}
+  <table class="data w-full text-xs mb-1">
+    <tr class="text-slate-500"><th class="text-left">Arm / route</th><th>n</th><th>ambiguous</th><th>A actual (R)</th><th>A wins</th><th>C replay (R)</th><th>C wins</th><th>delta (R)</th><th class="text-left">C exits</th><th class="text-left">Sample</th></tr>
+    {% for c in xrep.cells %}
+    <tr data-arm="{{ c.arm }}" data-route="{{ c.route }}">
+      <td class="font-mono text-slate-200">{{ c.arm }}{% if c.route %} / {{ c.route }}{% endif %}</td>
+      <td class="text-center">{{ c.n }}</td><td class="text-center text-amber-300">{{ c.ambiguous }}</td>
+      <td class="text-center font-mono">{{ '%+.2f' % c.actual_r }}</td><td class="text-center">{{ c.actual_wins }}</td>
+      <td class="text-center font-mono">{{ '%+.2f' % c.replay_r }}</td><td class="text-center">{{ c.replay_wins }}</td>
+      <td class="text-center font-mono {{ 'text-rose-300' if c.delta_r < 0 else 'text-slate-200' }}">{{ '%+.2f' % c.delta_r }}</td>
+      <td class="text-[10px] text-slate-500">{% for k, n in c.exits.items() %}{{ k }} {{ n }}{{ ' · ' if not loop.last }}{% endfor %}</td>
+      <td class="text-[10px] text-amber-400/80">{{ c.verdict }}</td>
+    </tr>
+    {% if c.by_symbol %}<tr><td colspan="10" class="text-[10px] text-slate-500 pl-4">by symbol: {% for s in c.by_symbol %}<span class="font-mono text-slate-400">{{ s.key }}</span> n={{ s.n }} A {{ '%+.2f' % s.actual_r }} · C {{ '%+.2f' % s.replay_r }} · Δ {{ '%+.2f' % s.delta_r }}{{ ' · ' if not loop.last }}{% endfor %}</td></tr>{% endif %}
+    {% endfor %}
+  </table>
+  {% endif %}
+  <div class="text-[10px] text-slate-600 mt-1">{{ xrep.law }}. Paste: <span class="font-mono">docker compose exec -T app python -m scripts.exit_replay</span>. The ladder-vs-trail replay above is variant B on the same trades.</div>
+  {% endif %}
+</div>
+
 <div class="text-[11px] text-slate-600">{{ v.note }} Iron Rule 1: the platform never executes.
   Iron Rule 5: a missing heartbeat is UNKNOWN, never healthy.</div>
 {% endblock %}
