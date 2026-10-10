@@ -842,15 +842,20 @@ def evidence_lab(request: Request, db: Session = Depends(get_db),
     NOT A GATE. Nothing here approves, rejects or colours a signal, and
     no engine reads this route.
     """
-    from app.services.evidence_lab import LAB_TTL_S, lab_cached
+    from app.services.evidence_lab import LAB_TTL_S, lab_cached, lab_status
 
     # v5.125 — served from the snapshot; a cold read says COMPUTING instead
-    # of timing out at the gateway (thirteen scans over 78k rows > 60 s)
+    # of timing out at the gateway (thirteen scans over 78k rows > 60 s).
+    # v5.126 — a compute that threw says FAILED with its error, never
+    # COMPUTING forever (a page that cannot be wrong is a page that lies).
     snap = lab_cached(db)
     if snap is None:
+        st = lab_status()
         return templates.TemplateResponse(request, "dash/evidence.html", {
             "user": user, "active": "evidence", "now": utcnow(),
-            "lab_state": "COMPUTING", "lab_ttl_s": LAB_TTL_S})
+            "lab_state": "FAILED" if st["state"] == "FAILED" else "COMPUTING",
+            "lab_error": st.get("error", ""), "lab_failed_ago_s": st.get("failed_ago_s"),
+            "lab_ttl_s": LAB_TTL_S})
     return templates.TemplateResponse(request, "dash/evidence.html", {
         "user": user, "active": "evidence", "now": utcnow(), "lab_ttl_s": LAB_TTL_S,
         **snap})

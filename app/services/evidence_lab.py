@@ -125,18 +125,36 @@ def _compute_lab_in_thread() -> None:
     from app.database import SessionLocal
 
     db = SessionLocal()
+    t0 = time.perf_counter()
     try:
         value = lab(db)
         with _LAB_LOCK:
             _LAB["value"], _LAB["at"], _LAB["error"] = value, time.time(), ""
+        log.info("evidence lab snapshot computed in %.1fs", time.perf_counter() - t0)
     except Exception as exc:                     # noqa: BLE001
         with _LAB_LOCK:
             _LAB["error"] = f"{type(exc).__name__}: {str(exc)[:160]}"
-        log.exception("evidence lab background compute failed")
+            _LAB["failed_at"] = time.time()
+        log.exception("evidence lab background compute failed after %.1fs", time.perf_counter() - t0)
     finally:
         db.close()
         with _LAB_LOCK:
             _LAB["running"] = False
+
+
+def lab_status() -> dict:
+    """What this worker's snapshot is doing, for the page that has none to
+    show: COMPUTING while a thread runs, FAILED with the error when the
+    last compute threw (never COMPUTING forever), COLD before either."""
+    with _LAB_LOCK:
+        running, error, at = _LAB["running"], _LAB["error"], _LAB["at"]
+        failed_at = _LAB.get("failed_at")
+    if at is not None:
+        return {"state": "FRESH", "error": ""}
+    if error and not running:
+        return {"state": "FAILED", "error": error,
+                "failed_ago_s": int(time.time() - failed_at) if failed_at else None}
+    return {"state": "COMPUTING" if running else "COLD", "error": ""}
 
 
 def lab_cached(db: Session, max_age_s: int = LAB_TTL_S) -> dict | None:

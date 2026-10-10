@@ -1,3 +1,28 @@
+## 5.126 — a failed lab compute says FAILED, never COMPUTING forever
+
+**No schema change.**
+
+    cd /srv/brotherbot && git pull --ff-only && docker compose build --no-cache app && docker compose up -d app
+
+Deploying 5.125 showed the COMPUTING page as designed, and reading it again
+showed the hole: had the background compute thrown, `_LAB["error"]` was set
+and the page would have said COMPUTING on every refresh, forever, with the
+truth only in the app log. A page that cannot be wrong is a page that lies.
+- `lab_status()` names what this worker's snapshot is doing: FRESH, COMPUTING
+  (a thread runs), FAILED (the last compute threw, no earlier snapshot), COLD.
+- `/evidence` renders FAILED with the error text and "N min ago" when the
+  status says so; COMPUTING only while something is computing.
+- The thread logs "snapshot computed in N s" (and the failure with its
+  duration) under `brotherbot.evidence_lab`, so the first question after a
+  deploy — how long does the lab take on this box — has an answer in
+  `docker compose logs app | grep "evidence lab"`.
+- Known and accepted for now: the app runs four uvicorn workers and each
+  holds its own snapshot; the sweeper warms one worker's, the other three
+  warm on their first cold read. In the first minutes after a restart two
+  refreshes can land on different workers and read COMPUTING then ready.
+  Sharing one snapshot across workers (store it in the DB) is the next step
+  if that proves confusing; it changes no number.
+
 ## 5.125 — the Evidence Lab is a snapshot, not a request; the sensor is a now-fact and an EA row is never Pine
 
 **No schema change.**
