@@ -1,3 +1,12 @@
+## 2026-10-10 (later) — bot side answered v5.115: `v7_forward` appended; three confirmations; ROUTE C engine named
+Brain mirror now appends `v7_forward` (brain#4). Confirmations and the ROUTE C fields
+(`engine`, `decision_id`, `candidate_ts`, heartbeat `independent_engines`) are in
+`docs/ROUTE_API_CONTRACT_2026-10-10.md`. Shyam's decision (bot-side OPEN_ITEMS, verbatim):
+DEMO trading on ROUTE B and ROUTE C without the shadow phase; real money NO-GO unchanged.
+Expect the first `independent_bot` rows from auto-live-v1 (SILVER/GBPUSD/US30) once
+`AUTO_LIVE_ARM=1` on the bot box, and few `council_forward` rows while the council rejects.
+
+---
 ## 2026-10-10 — ROUTE FIELDS ARRIVE FROM THE BOT SIDE (contract, nothing built here)
 The bot side ships `route` (`pine_mirror` | `council_forward` | `independent_bot`) and
 `council_decision_id` on v7 decision records, `source_gate` on the v7 heartbeat, and

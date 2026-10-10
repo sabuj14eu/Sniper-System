@@ -17,7 +17,24 @@ anything (platform Iron Rule 1).
 
 `POST /webhooks/brain/artifact` (kind `v7_heartbeat`): `source_gate` = `pine` · `council` ·
 `invalid` · `UNKNOWN` — the EFFECTIVE backend state read from the bot's environment. Also on
-the bot's `/health` as `source_gate`.
+the bot's `/health` as `source_gate`. **Added 2026-10-10 (same day):** `independent_engines`
+(list of registered ROUTE C engines, default `["auto-live-v1"]`; `"UNKNOWN"` if unreadable).
+
+ROUTE C rows (`route=independent_bot`) come from the existing engine `auto-live-v1`
+(`auto_live.py`, posts `system=AUTOLIVE`, `type=AUTO_PULLBACK`, `engine`, `pine_dependency=NONE`,
+`signal_id` `AL-<SIDE>-<SYMBOL>-<bar_ts>`, and since 2026-10-10 `route`, `decision_id`
+(16 hex, one per engine/symbol/side/bar) and `candidate_ts`). On the v7 decision record the id
+lands in `council_decision_id` as well (the field name is historical; for ROUTE C it is the
+candidate's own id, never a council's). Join ROUTE C fills on it. An `independent_bot` row
+whose `reason` starts `source gate: independent_bot refused:` is a refused candidate (engine
+not registered, stale bar, malformed id) and is the ROUTE C control sample.
+
+Confirmations given to the UI side on 2026-10-10 (their three questions): (1) yes — a gate
+refusal reaches `/webhooks/brain/decision` as `status=blocked` with `reason` starting exactly
+`source gate: `; (2) an INVALID approval under council mode carries `council_decision_id` only
+when the payload carried a `decision_id` at all (malformed ids are kept verbatim; a missing id
+stays absent) — that shape is intended, and the `reason` text names which; (3) yes — the gate
+word is trusted only inside the heartbeat's staleness window; outside it is UNKNOWN.
 
 Brain journal / mirror rows (`/webhooks/brain/decision` from the brain, `signal_raw.v7_forward`):
 `{mode: off|shadow|live, route: council_forward, forwarded: bool, would_forward: bool,
