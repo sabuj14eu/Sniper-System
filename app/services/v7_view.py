@@ -342,6 +342,24 @@ def source_split(db: Session) -> dict:
     source is ranked until n>=20 closed per source, and even then two
     populations must agree before anything moves."""
     sigs = db.query(Signal).filter(Signal.system == "v7").all()
+    # v5.115 — ROUTE IS THE FIRST CONFOUNDER (route-v1). Two doors into the
+    # same account are two populations; a source read across them is a
+    # pooled number. Route comes from v7's own decision rows (the traded
+    # row's word wins over a refused copy's); a signal no row names is
+    # UNKNOWN, never pine.
+    from app.services import routes as R
+
+    route_by_sid: dict[str, str] = {}
+    for e in (db.query(DecisionEvent.signal_ref, DecisionEvent.status, DecisionEvent.raw_payload)
+              .filter(DecisionEvent.system == "v7").all()):
+        r = R.route_of(e.raw_payload)
+        for sp in R.spellings(e.signal_ref):
+            if e.status in R.TRADED or sp not in route_by_sid:
+                route_by_sid[sp] = r
+
+    def route_of_sig(sig: Signal) -> str:
+        return next((route_by_sid[sp] for sp in R.spellings(sig.signal_id) if sp in route_by_sid),
+                    R.UNKNOWN)
 
     def source_of(sig: Signal) -> str:
         rp = sig.raw_payload or {}
@@ -355,8 +373,8 @@ def source_split(db: Session) -> dict:
             return "SESSION_CALLER (from id)"
         return "UNSTATED"
 
-    src_by_sig_id = {s.id: source_of(s) for s in sigs}
-    groups: dict[str, dict] = {}
+    src_by_sig_id = {s.id: (route_of_sig(s), source_of(s)) for s in sigs}
+    groups: dict[tuple, dict] = {}
     for s in sigs:
         g = groups.setdefault(src_by_sig_id[s.id], {
             "signals": 0, "status": {}, "closed": 0, "wins": 0,
@@ -377,18 +395,29 @@ def source_split(db: Session) -> dict:
                 g["wins"] += 1
             elif net < 0:
                 g["losses"] += 1
-    rows = [{"source": k, **v,
+    rows = [{"route": k[0], "source": k[1], **v,
              "verdict": ("" if v["closed"] >= 20 else
                          f"n={v['closed']} closed — under the floor, "
                          f"comparison decides nothing")}
             for k, v in groups.items()]
-    rows.sort(key=lambda r: -r["signals"])
+    order = {r: i for i, r in enumerate(R.ROUTES)}
+    rows.sort(key=lambda r: (order.get(r["route"], 9), r["route"], -r["signals"]))
     return {"rows": rows, "n_signals": len(sigs),
-            "note": ("sources are v7's own words (payload `system`, else "
-                     "the id prefix); outcomes are closed broker trades in "
-                     "account money, not R — v7's journal is the other "
-                     "population and both must agree before any source is "
-                     "trusted or retired")}
+            "note": ("cut by ROUTE first (route-v1: a signal no v7 decision row "
+                     "names is UNKNOWN, never pine), then by source — v7's own "
+                     "words (payload `system`, else the id prefix); outcomes are "
+                     "closed broker trades in account money, not R — v7's journal "
+                     "is the other population and both must agree before any "
+                     "source is trusted or retired; cells are never pooled across routes")}
+
+
+def _routes_board(db: Session) -> dict:
+    try:
+        from app.services import routes as R
+
+        return R.board(db)
+    except Exception as exc:                     # noqa: BLE001
+        return {"fault": f"{type(exc).__name__}: {str(exc)[:160]}"}
 
 
 def desk(db: Session, user_id: int | None = None) -> dict:
@@ -405,6 +434,10 @@ def desk(db: Session, user_id: int | None = None) -> dict:
             # caller, unstated), so "who is better" is a page-read once
             # the collection week produces closed outcomes
             "sources": source_split(db),
+            # v5.115 — three doors, three populations (route-v1): the gate from
+            # the heartbeat, n per route cell, the ROUTE B join as a number,
+            # the shadow counter. FAULT-not-raise: a reader error is a row.
+            "routes": _routes_board(db),
             "note": "Every value on this page was emitted by v7. The platform "
                     "computes nothing here and can send nothing back."}
 

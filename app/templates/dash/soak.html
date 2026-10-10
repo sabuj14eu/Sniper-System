@@ -36,6 +36,32 @@
     UNKNOWN nothing to measure yet · NOT MEASURED no source on this platform. One word, one fact.</div>
 </div>
 
+{# v5.115 — the per-route cells as a table (route-v1): n per cell, never
+   pooled; the gate word from the heartbeat; the ROUTE B join as a number. #}
+{% set rt = b.get('routes') or {} %}
+<div class="bg-slate-900 border border-slate-800 rounded-xl p-3 mb-4 text-xs" id="soak-routes-table">
+  <div class="flex flex-wrap items-center gap-2 mb-1">
+    <b class="text-slate-300">🚪 v7 by route — three populations, n per cell</b>
+    <span class="text-[10px] bg-amber-900/60 text-amber-300 rounded px-2 py-0.5">NEVER POOLED</span>
+    {% if rt.get('gate') %}<span class="text-slate-500">· trading route per heartbeat <b class="font-mono {{ 'text-emerald-300' if rt.gate.state == 'MEASURED' else 'text-amber-300' }}">{{ rt.gate.trading_route }}</b> <span class="text-[10px]">{{ rt.gate.state }}</span></span>{% endif %}
+  </div>
+  {% if rt.get('fault') %}<div class="text-rose-300">route reader FAULT: {{ rt.fault }}</div>
+  {% elif not rt.get('cells') or not rt.cells.rows %}
+  <div class="text-slate-500">no v7 decision in the window — every route cell UNKNOWN (route absent = UNKNOWN, never pine; nothing backfilled)</div>
+  {% else %}
+  <table class="data w-full text-xs">
+    <tr class="text-slate-500"><th class="text-left">route</th><th>decisions</th><th>traded</th><th>gate refusals (control)</th><th>duplicates</th><th>with decision_id</th><th>fills</th><th>closed</th><th>sample</th></tr>
+    {% for c in rt.cells.rows %}
+    <tr data-route="{{ c.route }}"><td class="font-mono {{ 'text-slate-500' if c.route == 'UNKNOWN' else 'text-slate-200' }}">{{ c.route }}</td>
+      <td class="text-center">{{ c.n }}</td><td class="text-center">{{ c.traded }}</td><td class="text-center">{{ c.gate_refusals }}</td>
+      <td class="text-center">{{ c.duplicates }}</td><td class="text-center">{{ c.with_decision_id }}</td><td class="text-center">{{ c.fills }}</td>
+      <td class="text-center">{{ c.closed }}</td><td class="text-[10px] text-amber-400/80">{{ c.floor }}</td></tr>
+    {% endfor %}
+  </table>
+  {% endif %}
+  {% if rt.get('join') %}<div class="text-[10px] text-slate-500 mt-1">ROUTE B join three-way <span class="font-mono text-slate-300">{{ rt.join.rate }}</span> · shadow would-forward <span class="font-mono text-slate-300">{{ rt.shadow.would_forward }}</span> ({{ rt.shadow.state }}) · live forwards {{ rt.shadow.forwarded }} · {{ rt.gate.note }}</div>{% endif %}
+</div>
+
 {% for d in b.dims %}
 <div class="bg-slate-900 border rounded-xl p-4 mb-3
   {{ {'CLEAN':'border-emerald-800/50','FINDING':'border-rose-800','CANNOT SEPARATE':'border-amber-700/60','ONE WITNESS':'border-sky-800/60','FAULT':'border-rose-800'}.get(d.state, 'border-slate-800') }}"

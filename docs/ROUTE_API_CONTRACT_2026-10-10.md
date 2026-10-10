@@ -54,3 +54,49 @@ boxes, logged in the audit trail by a human. No display may say GO.
 Bot side: implemented and tested in the repos (v7 284 tests, brain 121 + 76), DARK by default.
 Not deployed. The UI side can build against this contract now using the field names above; the
 first live `route` values arrive after the v7 deploy of this branch.
+
+## 5. Platform implementation status (UI side, v5.115, 2026-10-10)
+
+Built and tested on the platform, against the field names above, before the first live
+`route` value exists:
+
+| contract line | where | state |
+|---|---|---|
+| never pool; n per cell | `app/services/routes.cells` → soak table `#soak-routes-table`, v7 Desk `#v7-routes`, "by source" cut by route first | IMPLEMENTED · TESTED (`tests/test_routes_5115.py`) |
+| ROUTE B join on `council_decision_id`, shown as a number | `routes.route_b_join` → `three_way/n`, plus "forwards the brain posted that v7 never answered" | IMPLEMENTED · TESTED |
+| heartbeat `source_gate` is the authority, with its window | `routes.gate_state`: MEASURED · NOT REPORTED · STALE/DOWN · NO HEARTBEAT; only MEASURED names a trading route | IMPLEMENTED · TESTED |
+| shadow counters, "would have forwarded" | `routes.shadow` from `v7_forward.would_forward` | IMPLEMENTED · TESTED — reads NO ROWS until §6.1 |
+| refusals are evidence | `gate_refusals` per cell (reason starting `source gate: `), labelled the control sample | IMPLEMENTED · TESTED |
+| `route` absent = UNKNOWN, no backfill | `routes.route_of`; the UNKNOWN cell is its own row; soak dimension says "route absent on all N rows" | IMPLEMENTED · TESTED |
+| no button sets the flags; nothing says GO | the desk block has no form/button/input; tests assert the word GO is absent | IMPLEMENTED · TESTED |
+| soak board | dimension **7 · routes kept apart** (UNKNOWN → CLEAN / FINDING / CANNOT SEPARATE), findings `forward_without_id`, `forward_unmatched`, `forward_unanswered`, `two_routes_traded`, `gate_invalid_yet_traded` | IMPLEMENTED · TESTED |
+| lanes | the Trade Desk lanes read no v7 row today (no pooling exists to undo). Law recorded: any lane-vs-v7 comparison takes the v7 side **per route**, `route` before side and with-trend (`desk.distance_confounders` order) | DOCUMENTED, nothing to build until a lane page reads v7 fills |
+
+Deployment of v5.115 to the box: NOT DONE from this window (no box access). Until deployed, every
+route cell on app.signalmesh.dev is absent, not UNKNOWN.
+
+## 6. What the UI side needs from the bot side (asks, append-only, none urgent before deploy)
+
+1. **The brain's mirror must append `v7_forward`.** `brain/src/main.py` sets
+   `dispatch_result["v7_forward"]` and calls `mirror_decision(..., dispatch_outcome=dispatch_result)`,
+   but `platform_mirror.build_platform_payload` never reads it, so the platform receives no forward
+   record and the ROUTE B shadow population reads **NO ROWS** here. Ask: add
+   `"v7_forward": (dispatch_outcome or {}).get("v7_forward")` (absent stays absent) to the payload.
+   The platform reader already accepts the flat key and `signal_raw.v7_forward`.
+2. **Confirm the refused copy is journaled.** `bot.py` returns `{"status":"blocked","msg":"source gate: …","route":…}`
+   before the strategy filters; `webhook()` records every `blocked`/`skipped` result through
+   `record_decision`, so the refusal should reach `/webhooks/brain/decision` with `reason` starting
+   `source gate: `. The platform counts exactly that prefix. If the prefix ever changes, say so — the
+   control sample depends on it.
+3. **`council_decision_id` on the refused forward.** `build_decision` reads `p.get("_council_decision_id")
+   or p.get("decision_id")`; under `V7_SOURCE_GATE=pine` the gate sets `out["decision_id"]` from the
+   payload, so the refusal carries it — good. Under `council` with an INVALID approval the id may be
+   absent or malformed; the platform then files `forward_without_id` as an OPEN finding. If that is
+   the intended shape for an invalid approval, tell the UI side and it will label it "invalid
+   approval" instead of "missing join key".
+4. **Heartbeat `source_gate` cadence.** The gate word is trusted only inside the existing v7
+   heartbeat window (2 missed beats = STALE). No change asked; stated so nobody reads a 40-minute-old
+   `council` as current.
+5. **Fills.** v7 fills reach the platform from the MT5 reporter and join by comment (attribution-v1);
+   their route is taken from the traded v7 decision row. `TradeRecord.route` is v7's own journal and
+   is not posted here — no ask, just the stated join.

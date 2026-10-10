@@ -655,8 +655,49 @@ def dim_freshness(db: Session, w: dict) -> dict:
                 "by design")
 
 
+def dim_routes(db: Session, w: dict) -> dict:
+    """7. (v5.115, route-v1) Are v7's three doors measured as three
+    populations, and does the ROUTE B join close? Read model in
+    `app.services.routes`; this dimension only puts its words into the
+    soak vocabulary. UNKNOWN until a bot that carries the source gate has
+    posted a row — route absent is UNKNOWN, never pine, never backfilled."""
+    from app.services import routes as R
+
+    b = R.board(db, since=w["since"], until=w["until"])
+    rows, n = b["cells"]["rows"], b["cells"]["n_decisions"]
+    gate, sh, jn = b["gate"], b["shadow"], b["join"]
+    cells = " · ".join(f"{c['route']} n={c['n']} (traded {c['traded']} · gate refusals "
+                       f"{c['gate_refusals']} · fills {c['fills']})" for c in rows)
+    tail = (f" · ROUTE B shadow would-forward n={sh['would_forward']} · live forwards "
+            f"n={sh['forwarded']} · join {jn['rate']} three-way · gate {gate['mode']} ({gate['state']})")
+    note = ("never pooled: a v7 number across routes is not a population statistic; two "
+            "independent populations agreeing is the standard, one alone is a note; the gate "
+            "word comes from the heartbeat inside its window, not from any toggle")
+    if n == 0 and sh["rows"] == 0:
+        return _dim("routes", "7 · routes kept apart",
+                    "is each of v7's doors (pine_mirror · council_forward · independent_bot) its own population?",
+                    "route-v1 · v7_decision.route · heartbeat.source_gate · mirror v7_forward",
+                    UNKNOWN, 0, [], f"no v7 decision and no forward record in the window · gate {gate['mode']} ({gate['state']})", note)
+    known = [c for c in rows if c["route"] in R.ROUTES]
+    if not known and sh["rows"] == 0:
+        return _dim("routes", "7 · routes kept apart",
+                    "is each of v7's doors (pine_mirror · council_forward · independent_bot) its own population?",
+                    "route-v1 · v7_decision.route · heartbeat.source_gate · mirror v7_forward",
+                    UNKNOWN, n, [],
+                    f"route absent on all {n} v7 rows — the bot that posted them predates the source "
+                    f"gate; nothing is backfilled (absent = UNKNOWN, never pine) · gate {gate['mode']} ({gate['state']})",
+                    note)
+    f = b["findings"]
+    state = (FINDING if any(x["explained"] is False for x in f)
+             else CANNOT_SEPARATE if any(x["explained"] is None for x in f) else CLEAN)
+    return _dim("routes", "7 · routes kept apart",
+                "is each of v7's doors (pine_mirror · council_forward · independent_bot) its own population, and does the ROUTE B join close?",
+                "route-v1 · v7_decision.route · heartbeat.source_gate · mirror v7_forward",
+                state, n, f, cells + tail, note)
+
+
 def dim_unexplained(dims: list[dict]) -> dict:
-    """7. Everything from 1-6 that nobody has explained yet, in one list."""
+    """8. Everything from 1-7 that nobody has explained yet, in one list."""
     items = []
     for d in dims:
         for f in d["findings"]:
@@ -664,9 +705,9 @@ def dim_unexplained(dims: list[dict]) -> dict:
                 items.append({**f, "dimension": d["key"]})
     n = len(items)
     state = CLEAN if n == 0 else FINDING
-    return _dim("unexplained", "7 · unexplained mismatches",
-                "what is still unexplained after the six dimensions above?",
-                "dimensions 1-6", state, n, items,
+    return _dim("unexplained", "8 · unexplained mismatches",
+                "what is still unexplained after the seven dimensions above?",
+                "dimensions 1-7", state, n, items,
                 f"{n} item(s) without an explanation" if n else "nothing unexplained in the window",
                 "an item leaves this list only when a human writes down why it happened — "
                 "the platform never explains a mismatch away")
@@ -677,7 +718,8 @@ def board(db: Session, now: datetime | None = None) -> dict:
     now = now or utcnow()
     w = soak_window(db, now)
     dims = []
-    for fn in (dim_agreement, dim_identity, dim_rejects, dim_duplicates, dim_stops, dim_freshness):
+    for fn in (dim_agreement, dim_identity, dim_rejects, dim_duplicates, dim_stops, dim_freshness,
+               dim_routes):
         try:
             dims.append(fn(db, w))
         except Exception as exc:                 # noqa: BLE001 — a row, never a blank
@@ -687,7 +729,15 @@ def board(db: Session, now: datetime | None = None) -> dict:
     counts = Counter(d["state"] for d in dims)
     snapshots = (db.query(SoakSnapshot)
                  .order_by(SoakSnapshot.id.desc()).limit(50).all())
-    return {"rule": RULE, "window": w, "dims": dims, "counts": dict(counts),
+    # v5.115 — the per-route cells beside the dimension, so the page shows n
+    # per cell as a table and not only as a sentence. FAULT-not-raise.
+    try:
+        from app.services import routes as R
+
+        routes = R.board(db, since=w["since"], until=w["until"])
+    except Exception as exc:                     # noqa: BLE001
+        routes = {"fault": f"{type(exc).__name__}: {str(exc)[:160]}"}
+    return {"rule": RULE, "window": w, "dims": dims, "counts": dict(counts), "routes": routes,
             "summary": (f"{counts.get(CLEAN, 0)} CLEAN · {counts.get(FINDING, 0)} FINDING · "
                         f"{counts.get(CANNOT_SEPARATE, 0)} CANNOT SEPARATE · "
                         f"{counts.get(UNKNOWN, 0)} UNKNOWN · {counts.get('FAULT', 0)} FAULT"),
@@ -817,5 +867,15 @@ def as_text(b: dict) -> str:
             lines.append(f"    - {f.get('kind')} {f.get('ref')}: {f.get('detail')} [{tag}]")
         if d.get("note"):
             lines.append(f"    note: {d['note']}")
+    rt = b.get("routes") or {}
+    if rt.get("cells"):
+        lines.append("")
+        lines.append(f"ROUTES ({rt['rule']}) · gate {rt['gate']['mode']} ({rt['gate']['state']}) · "
+                     f"ROUTE B join {rt['join']['rate']} · shadow would-forward {rt['shadow']['would_forward']}")
+        for c in rt["cells"]["rows"]:
+            lines.append(f"    {c['route']}: n={c['n']} traded={c['traded']} gate_refusals={c['gate_refusals']} "
+                         f"duplicates={c['duplicates']} fills={c['fills']} closed={c['closed']}")
+        if not rt["cells"]["rows"]:
+            lines.append("    no v7 decision in the window — every cell UNKNOWN")
     lines += ["", b["law"]]
     return "\n".join(lines)

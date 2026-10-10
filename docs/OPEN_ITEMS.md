@@ -1,4 +1,4 @@
-## 2026-10-10 — ROUTE FIELDS ARRIVE FROM THE BOT SIDE (contract, nothing built here)
+## 2026-10-10 — ROUTE FIELDS ARRIVE FROM THE BOT SIDE (contract; read side built v5.115)
 The bot side ships `route` (`pine_mirror` | `council_forward` | `independent_bot`) and
 `council_decision_id` on v7 decision records, `source_gate` on the v7 heartbeat, and
 `signal_raw.v7_forward` on brain rows — all append-only, all pass through `raw_payload`
@@ -7,6 +7,28 @@ join on `council_decision_id`; heartbeat `source_gate` is the authority, a toggl
 `route` absent = UNKNOWN). Real money NO-GO stands (bot-side
 `RELEASE_REPORT_2026-10-10.md`). PLAT-SEC-1: the v7 webhook secret was pasted in chat again
 on 2026-10-10; rotation runbook is in that report §5.H.
+
+**Built on the platform (v5.115, this branch, not deployed):** `app/services/routes.py`
+(route-v1), soak dimension 7 · routes kept apart + the per-route table, v7 Desk block
+`#v7-routes`, "by source" cut by route first. Contract §5 has the line-by-line state; §6 has
+the asks to the bot side. Open here:
+
+- **ASK-ROUTE-1 (bot side, brain):** `platform_mirror.build_platform_payload` does not append
+  `v7_forward`, so the platform cannot see the ROUTE B shadow population (`would_forward`)
+  and the board reads NO ROWS for it. One append-only key closes it (contract §6.1). Proof
+  when done: a brain row on `/v7` with `v7_forward.mode=shadow` counted under
+  "would have forwarded".
+- **Rule 5.7 renegotiation (Shyam, in writing):** the bot side's
+  `COUNCIL_FORWARD_PROPOSAL_2026-10-10.md` §8 proposes new wording for
+  `docs/V7_SELF_DEPENDENCE_PLAN.md` rule 5.7 ("No LLM in the decision path"). The plan
+  lives in this repo and is **unchanged** until the written answer exists; the only edit
+  made is a dated pointer under rule 5.7 saying so. When accepted, the §8 text replaces the
+  rule and this entry says where the acceptance is recorded. Until then ROUTE B code stays
+  dark on both bots (their defaults).
+- **Deploy v5.115** (box, deploy line in CHANGELOG), then read `/soak` dimension 7: it must
+  say "route absent on all N rows … UNKNOWN" until the v7 gate branch is deployed, and name
+  `pine_mirror` cells after it. If it names `pine_mirror` BEFORE the v7 deploy, something
+  backfilled — a finding.
 
 ---
 

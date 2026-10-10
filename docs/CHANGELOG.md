@@ -1,3 +1,73 @@
+## 5.115 — routes are populations: v7's three doors apart, the ROUTE B join by decision_id, the gate from the heartbeat
+
+**No schema change.** One read model, one soak dimension, two page blocks.
+Numbered after the open v5.105–v5.114 stack (PRs 3–5) so no two releases
+ever share a number; nothing from that stack is in this one.
+
+    cd /srv/brotherbot && git pull && docker compose up -d --build app
+
+### Why
+
+On 2026-10-10 the bot side shipped, DARK, a source gate on v7
+(`V7_SOURCE_GATE=pine|council`, default pine) and a council forwarder on
+the brain (`V7_FORWARD_MODE=off|shadow|live`, default off). Account
+52834417 will trade through up to three measured routes, not only Pine:
+`pine_mirror` (ROUTE A, today), `council_forward` (ROUTE B, the same Pine
+alert repeated by the brain only after the council approved it) and
+`independent_bot` (ROUTE C, specified, no engine, refused by the gate).
+The contract for this side is `docs/ROUTE_API_CONTRACT_2026-10-10.md`:
+never pool routes; join ROUTE B on `council_decision_id`; the heartbeat's
+`source_gate` is the authority for which route is trading; route absent
+is UNKNOWN. Everything arrives through `raw_payload` already — this release
+is the READ side, so the populations are apart from the first row.
+
+### What ships
+
+- **`app/services/routes.py` (route-v1).** `route_of` (absent → UNKNOWN,
+  never pine; a wrong word is named), `gate_state` (the heartbeat's
+  `source_gate` inside the v7 staleness window: MEASURED · NOT REPORTED ·
+  STALE/DOWN · NO HEARTBEAT, everything but MEASURED reads UNKNOWN),
+  `cells` (v7 decisions and attributed fills per route: n, traded, gate
+  refusals as the control sample, duplicates, with decision_id, fills,
+  closed, net — no cross-route statistic exists in the dict),
+  `route_b_join` (v7 `council_decision_id` ↔ brain `v7_forward.decision_id`
+  ↔ the Pine alert by signal id, as numbers, plus forwards the brain posted
+  that v7 never answered), `shadow` (brain rows with `would_forward`, counted
+  as "would have forwarded", never as approvals), and `findings` in the soak
+  vocabulary (`forward_without_id` open; `forward_unmatched`,
+  `forward_unanswered`, `two_routes_traded` CANNOT SEPARATE).
+- **Soak dimension 7 · routes kept apart.** UNKNOWN until a bot that
+  carries the gate has posted a row (route absent on every row is said as
+  such, nothing backfilled); then CLEAN / FINDING / CANNOT SEPARATE from
+  the findings above. "unexplained" becomes dimension 8 and inherits the
+  open route findings. The board dict carries `routes` and the page shows
+  the per-route table (`#soak-routes-table`) above the dimensions; the
+  terminal paste prints the same cells.
+- **v7 Desk block "Routes — three doors, three populations"**
+  (`#v7-routes`): the trading route per the heartbeat with its state, n per
+  cell, the ROUTE B join as a number, the shadow counter, the findings. No
+  form, button or input in it. The "by source" table is now **cut by route
+  first**, then by source — a source read across two doors was a pooled
+  number.
+
+### What the brain's mirror does not send yet (asked, not assumed)
+
+`platform_mirror.build_platform_payload` does not append `v7_forward`,
+although `mirror_decision` is called with the dispatch outcome that
+carries it. Until the bot side appends that key (append-only), the ROUTE
+B shadow population reads **NO ROWS** here and the board says so rather
+than reading zero as "nothing approved". The reader already accepts the
+flat key and the journal-row shape (`signal_raw.v7_forward`).
+
+### Tests
+
+`tests/test_routes_5115.py` (6) pin: absent is UNKNOWN never pine; the
+gate is the heartbeat inside its window, stale reads UNKNOWN with the
+stale word kept; one cell per route with n and no pooled key; the ROUTE B
+join by decision_id and the shadow counter; the soak dimension, table and
+paste; the desk block with no control over the flags and never the word
+GO. `test_soak_530` pins the new dimension order.
+
 ## 5.73 — state must outlive the image that found it
 
 **No schema change. One compose change, so this deploy RECREATES the app

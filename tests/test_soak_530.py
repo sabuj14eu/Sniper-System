@@ -184,7 +184,8 @@ def test_the_board_renders_every_dimension_and_never_says_go(client, user_client
     r = user_client.get("/soak")
     assert r.status_code == 200
     body = r.text
-    for key in ("agreement", "identity", "rejects", "duplicates", "stops", "freshness", "unexplained"):
+    for key in ("agreement", "identity", "rejects", "duplicates", "stops", "freshness", "routes",
+                "unexplained"):
         assert f'id="soak-{key}"' in body, key
     assert "evidence, not an approval" in body
     assert "SOAK-ORPHAN" in body and "stop_widened" in body
@@ -229,7 +230,7 @@ def test_the_script_prints_and_records_an_immutable_snapshot(client, capsys):
         assert r.app_version == VERSION and r.schema_state == "MATCH"
         assert r.soak_state in ("RUNNING", "NOT_STARTED", "COMPLETE")
         assert [d["key"] for d in r.dims] == ["agreement", "identity", "rejects", "duplicates",
-                                             "stops", "freshness", "unexplained"]
+                                             "stops", "freshness", "routes", "unexplained"]
         assert any("SOAK-ORPHAN" in f["ref"] for d in r.dims for f in d["findings"])
         assert "reporters" in r.identity and "council" in r.identity
         assert r.identity["commit_note"] or r.git_commit          # UNKNOWN is said, never guessed

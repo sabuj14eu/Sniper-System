@@ -168,6 +168,79 @@ PLATFORM_SECRET=&lt;the platform's BB_BRAIN_WEBHOOK_SECRET&gt;</pre>
 </div>
 
 
+{# ══ 🚪 ROUTES (v5.115, route-v1) — three doors into one account, three
+   populations. The gate word is the heartbeat's, inside its window; n per
+   cell; the ROUTE B join is a number; shadow rows are "would have
+   forwarded". Nothing here sets a bot flag and nothing says GO. ══ #}
+{% set rt = v.get('routes', {}) %}
+<div class="bg-slate-900 border border-slate-800 rounded-xl p-4 mb-4" id="v7-routes">
+  <div class="flex flex-wrap items-center gap-2 mb-1">
+    <h3 class="font-semibold text-white">🚪 Routes — three doors, three populations</h3>
+    <span class="text-[10px] bg-amber-900/60 text-amber-300 rounded px-2 py-0.5">NEVER POOLED — n per cell</span>
+    {% if rt.get('rule') %}<span class="text-[10px] text-slate-600 font-mono">{{ rt.rule }} · last {{ ((rt.until - rt.since).total_seconds() // 3600) | int }}h</span>{% endif %}
+  </div>
+  {% if rt.get('fault') %}
+  <div class="text-xs text-rose-300">route reader FAULT: {{ rt.fault }}</div>
+  {% else %}
+  {% set g = rt.gate %}
+  <div class="text-xs mb-2">
+    <b class="text-slate-300">Which route is trading (authority: the heartbeat's <span class="font-mono">source_gate</span>):</b>
+    <b class="font-mono {{ 'text-emerald-300' if g.state == 'MEASURED' else 'text-amber-300' }}">{{ g.trading_route }}</b>
+    <span class="text-[10px] px-1.5 py-0.5 rounded {{ 'bg-emerald-950 text-emerald-300' if g.state == 'MEASURED' else 'bg-amber-950 text-amber-300' }}">{{ g.state }}</span>
+    <span class="text-slate-500">· gate <span class="font-mono">{{ g.mode }}</span>{% if g.reported and g.mode != g.reported %} (reported <span class="font-mono">{{ g.reported }}</span>){% endif %}{% if g.age_s is not none %} · heartbeat {{ g.age_s }}s ago, window {{ g.window_s }}s{% endif %}</span>
+    <div class="text-[10px] text-slate-600 mt-0.5">{{ g.note }}</div>
+  </div>
+  {% if not rt.cells.rows %}
+  <div class="text-[11px] text-slate-500 mb-2">No v7 decision in the window — every route cell is UNKNOWN. The first <span class="font-mono">route</span> values arrive after the v7 deploy of the source gate; rows from an older bot stay UNKNOWN and are never backfilled to pine.</div>
+  {% else %}
+  <table class="data w-full text-xs mb-1">
+    <tr class="text-slate-500"><th class="text-left">Route (v7's own word)</th><th>Decisions</th><th>Traded</th><th>Gate refusals</th><th>Duplicates</th><th>With decision_id</th><th>Fills</th><th>Closed</th><th>Net (money)</th><th>Sample</th></tr>
+    {% for c in rt.cells.rows %}
+    <tr data-route="{{ c.route }}">
+      <td class="font-mono {{ 'text-slate-500' if c.route == 'UNKNOWN' else 'text-slate-200' }}">{{ c.route }}</td>
+      <td class="text-center">{{ c.n }}</td>
+      <td class="text-center">{{ c.traded }}</td>
+      <td class="text-center {{ 'text-sky-300' if c.gate_refusals }}">{{ c.gate_refusals }}</td>
+      <td class="text-center">{{ c.duplicates }}</td>
+      <td class="text-center">{{ c.with_decision_id }}</td>
+      <td class="text-center">{{ c.fills }}</td>
+      <td class="text-center">{{ c.closed }}</td>
+      <td class="text-center font-mono {{ 'text-rose-300' if c.net < 0 else 'text-slate-200' }}">{{ c.net }}</td>
+      <td class="text-[10px] text-amber-400/80">{{ c.floor }}</td>
+    </tr>
+    {% endfor %}
+  </table>
+  <div class="text-[10px] text-slate-600 mb-2">{{ rt.cells.note }} · gate refusals are the CONTROL sample (the mirror refused under council mode, the forward refused under pine mode), not errors.</div>
+  {% endif %}
+  {% set j = rt.join %}{% set sh = rt.shadow %}
+  <div class="grid md:grid-cols-2 gap-3 text-xs">
+    <div class="bg-slate-950 border border-slate-800 rounded-lg p-2">
+      <b class="text-slate-300">ROUTE B join (by <span class="font-mono">council_decision_id</span>)</b>
+      <div class="font-mono text-slate-200 mt-1">three-way {{ j.rate }}</div>
+      <div class="text-[10px] text-slate-500">council_forward rows {{ j.n }} · with decision_id {{ j.with_decision_id }} · brain row matched {{ j.brain_matched }} · Pine alert matched {{ j.pine_matched }} · forwards the brain posted that v7 never answered {{ j.unanswered_forwards }}</div>
+      <div class="text-[10px] text-slate-600 mt-1">{{ j.note }}</div>
+    </div>
+    <div class="bg-slate-950 border border-slate-800 rounded-lg p-2">
+      <b class="text-slate-300">ROUTE B shadow — would have forwarded</b>
+      <span class="text-[10px] px-1.5 py-0.5 rounded bg-slate-800 text-slate-300">{{ sh.state }}</span>
+      <div class="font-mono text-slate-200 mt-1">would-forward {{ sh.would_forward }} · live posted {{ sh.forwarded }} · errors {{ sh.errors }}</div>
+      <div class="text-[10px] text-slate-500">brain rows with a forward record {{ sh.rows }}{% if sh.modes %} · modes {% for m, n in sh.modes.items() %}{{ m }} {{ n }}{{ ' · ' if not loop.last }}{% endfor %}{% endif %}{% if sh.responses %} · v7 answered {% for s, n in sh.responses.items() %}{{ s }}×{{ n }}{{ ' · ' if not loop.last }}{% endfor %}{% endif %} · floor {{ sh.floor }}</div>
+      <div class="text-[10px] text-slate-600 mt-1">{{ sh.note }}</div>
+    </div>
+  </div>
+  {% if rt.findings %}
+  <table class="data w-full text-xs mt-2">
+    <tr><th>kind</th><th>ref</th><th>detail</th><th>explained</th></tr>
+    {% for f in rt.findings[:30] %}
+    <tr><td class="font-mono text-slate-300">{{ f.kind }}</td><td class="font-mono text-slate-400">{{ f.ref }}</td><td class="text-slate-400">{{ f.detail }}</td>
+      <td class="{{ 'text-amber-400' if f.explained is none else 'text-rose-300' }}">{{ 'CANNOT SEPARATE' if f.explained is none else 'OPEN' }}</td></tr>
+    {% endfor %}
+  </table>
+  {% endif %}
+  <div class="text-[10px] text-slate-600 mt-2">{{ rt.law }}. Flags <span class="font-mono">V7_SOURCE_GATE</span> / <span class="font-mono">V7_FORWARD_MODE</span> are .env decisions on the boxes, written to their audit trail by a human — no control on this platform touches them.</div>
+  {% endif %}
+</div>
+
 {# ══ 🧬 BY SOURCE (v4.58) — which signal source is better? Pine's
    engines, the session caller, v7's own filters. Attribution uses v7's
    own words (payload `system`, else id prefix); the platform invents
@@ -177,17 +250,18 @@ PLATFORM_SECRET=&lt;the platform's BB_BRAIN_WEBHOOK_SECRET&gt;</pre>
 {% set src = v.get('sources', {}) %}
 <div class="bg-slate-900 border border-slate-800 rounded-xl p-4 mb-4">
   <div class="flex flex-wrap items-center gap-2 mb-1">
-    <h3 class="font-semibold text-white">🧬 Decisions & outcomes by source</h3>
+    <h3 class="font-semibold text-white">🧬 Decisions & outcomes by source — cut by route first</h3>
     <span class="text-[10px] bg-amber-900/60 text-amber-300 rounded px-2 py-0.5">EVIDENCE ONLY — no source is ranked</span>
   </div>
   {% if not src.get('rows') %}
   <div class="text-[11px] text-slate-500">No v7 signals stored yet — sources appear as the mirror receives them.</div>
   {% else %}
   <table class="data w-full text-xs mb-1">
-    <tr class="text-slate-500"><th class="text-left">Source (v7's own words)</th><th>Signals</th>
+    <tr class="text-slate-500"><th class="text-left">Route</th><th class="text-left">Source (v7's own words)</th><th>Signals</th>
       <th>Statuses</th><th>Closed</th><th>Wins</th><th>Losses</th><th>Net P/L (money)</th><th>Sample</th></tr>
     {% for r in src.get('rows', []) %}
     <tr>
+      <td class="font-mono {{ 'text-slate-500' if r.route == 'UNKNOWN' else 'text-slate-200' }}">{{ r.route }}</td>
       <td class="font-mono text-slate-300">{{ r.source }}</td>
       <td class="text-center">{{ r.signals }}</td>
       <td class="text-[10px] text-slate-500">

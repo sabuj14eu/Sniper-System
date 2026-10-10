@@ -72,6 +72,20 @@ traceback, the version chip on any page reads the new VERSION.
 
 ## 3. THE STATE ON HANDOFF
 
+- **(2026-10-10) v5.115 on the branch, not deployed: ROUTES ARE
+  POPULATIONS.** The bot side shipped a source gate on v7 and a council
+  forwarder on the brain (both DARK). Account 52834417 will trade through
+  `pine_mirror` / `council_forward` / `independent_bot`; the platform now
+  reads `route`, `council_decision_id`, heartbeat `source_gate` and the
+  brain's `v7_forward` from `raw_payload` — `app/services/routes.py`, soak
+  dimension 7, `#v7-routes` on the desk, "by source" cut by route first.
+  Laws learned: **route is the first confounder, before side and
+  with-trend**; **the gate word is the heartbeat's, inside its window**;
+  **route absent is UNKNOWN, never pine, never backfilled**; **a shadow
+  row is "would have forwarded", never an approval**. One ask is open to
+  the bot side (the mirror does not append `v7_forward` yet) and rule 5.7
+  of the plan awaits Shyam's written answer — both in OPEN_ITEMS
+  2026-10-10. Numbered 5.115 to clear the open v5.105–v5.114 stack.
 - **SOAK COMPLETE 17 Sep 15:47 UTC (record #10); reading in
   `docs/SOAK_REVIEW_2026-09-17.md`. v5.47 on the branch (v5.45 news alarm,
   v5.46 market mirror cherry-pick, v5.47 macro scorecard + review).**
