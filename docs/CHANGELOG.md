@@ -1,3 +1,36 @@
+## 5.125 — the Evidence Lab is a snapshot, not a request; the sensor is a now-fact and an EA row is never Pine
+
+**No schema change.**
+
+    cd /srv/brotherbot && git pull --ff-only && docker compose build --no-cache app && docker compose up -d app
+
+### `/evidence` answered 504 Gateway Time-out
+
+Thirteen full-scan aggregations over 78 570 lane observations ran on every
+request; the gateway cuts a request at 60 s. The numbers change at most once
+per sweep, so the lab is now computed OFF the request path: the sweeper kicks
+a recompute when the snapshot is older than 10 minutes, a cold read starts
+one in a thread and the page says COMPUTING instead of timing out, and every
+served page carries "snapshot computed N min ago" (Freshness Law: the age is
+printed, never hidden). Not one number changed; the data path did. Under
+pytest the lab computes inline.
+
+### The sensor line on the soak page read "HEARD (-553.8h ago · SOL NQ:SOLUSD…)"
+
+Two faults in v5.117's reader, both mine:
+- an EA row (`system NQ-EA`, with its own `fired_at`) counted as Pine. The
+  sensor is a row on one of the two Pine-fed arms (v18 / v7 by the ingest's
+  normaliser), never the metal/crypto EA, never the session caller;
+- "who spoke last" was aged against the soak WINDOW's end (17 Sep) instead
+  of now, so a row from October read as a negative age. The sensor and the
+  alert countdown are now-facts whatever window the board measures, and a
+  stamp ahead of the clock reads CLOCK AHEAD, never HEARD.
+
+With both fixed the sensor reads what is true: no Pine alert since
+2026-10-02 10:45Z; alerts recreated today, 59 days left.
+
+Tests: `tests/test_platform_5125.py` (3).
+
 ## 5.124 — three words that contradicted their own page (LTC read, 2026-10-10 17:01 UTC)
 
 **No schema change.**

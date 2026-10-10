@@ -224,6 +224,14 @@ def run_sweep(db: Session) -> dict:
         desk_summary(db)
     except Exception:
         log.exception("desk evidence warm failed")
+    # v5.125 — the whole lab, off the request path: kick a recompute when
+    # the snapshot is older than its TTL (never blocks the sweep)
+    try:
+        from app.services.evidence_lab import warm_lab
+
+        warm_lab()
+    except Exception:
+        log.exception("evidence lab warm failed")
     # v5.00 — the engineering watchers (observability Part 1 §2). Every
     # sweep is a minute; the checks are cheap read models and their own
     # board records when each last ran, so a stalled watcher is visible
