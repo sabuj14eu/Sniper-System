@@ -123,10 +123,40 @@ def _arm_and_route(db: Session, trades: list[Trade]) -> dict:
 
 # ── one trade ────────────────────────────────────────────────────────
 
-def replay_trade(t: Trade, bars: list, tf_min: int) -> dict | None:
+def entry_levels(t: Trade, sig: Signal | None) -> tuple:
+    """(sl, tp1, source). The broker row's own stop and target when the
+    reporter sent them; else the DECISION row the trade is attributed to —
+    the executor's placed levels (exec_sl / exec_tp, append-only since
+    15 Sep) first, then the signal's printed levels. The decision row holds
+    the ENTRY stop, which never moves; the broker row may hold a stop that
+    was moved later, which is the wrong stop to replay. Never symbol or
+    direction; never a guess."""
+    if t.sl and t.tp:
+        return float(t.sl), float(t.tp), "broker_row"
+    if sig is None:
+        return None, None, ""
+    rp = sig.raw_payload or {}
+
+    def num(v):
+        try:
+            return float(v) if v not in (None, "", 0, "0") else None
+        except (TypeError, ValueError):
+            return None
+
+    sl = num(rp.get("exec_sl")) or num(rp.get("sl")) or (float(sig.sl) if sig.sl else None)
+    tp = num(rp.get("exec_tp")) or num(rp.get("tp1")) or num(rp.get("tp")) or (float(sig.tp1) if sig.tp1 else None)
+    if sl and tp:
+        return sl, tp, ("decision_exec" if num(rp.get("exec_sl")) else "decision_print")
+    return None, None, ""
+
+
+def replay_trade(t: Trade, bars: list, tf_min: int, sl=None, tp1=None) -> dict | None:
     """bars: (ts, high, low, close) oldest first, including WARMUP before
-    the entry. Returns the row, or None with no exit price / levels."""
-    entry, sl, tp1 = t.entry_price, t.sl, t.tp
+    the entry. sl / tp1 default to the broker row's. Returns the row, a
+    {"skip": reason} dict, or None with no levels / exit price."""
+    entry = t.entry_price
+    sl = sl if sl is not None else t.sl
+    tp1 = tp1 if tp1 is not None else t.tp
     if not entry or not sl or not tp1 or t.exit_price in (None, 0):
         return None
     risk = abs(entry - sl)
@@ -141,6 +171,12 @@ def replay_trade(t: Trade, bars: list, tf_min: int) -> dict | None:
     first = next((i for i, b in enumerate(bars) if aware(b[0]) + timedelta(minutes=tf_min) > opened), None)
     if first is None or first < ATR_PERIOD:
         return {"skip": "no_warmup"}
+    # v5.121 — a trade whose entry is not on the bars' price scale (the seed's
+    # demo rows: BTC at 1007 against bars at 65 000) is not this market's
+    # trade; replaying it would be a number about nothing
+    ref = bars[first][3]
+    if not ref or not (0.5 * ref <= entry <= 2.0 * ref):
+        return {"skip": "price_scale_mismatch"}
     regimes = nrtr_regimes(bars)
     side = 1 if buy else -1
     end = aware(t.close_time) if t.close_time else None
@@ -193,8 +229,17 @@ def report(db: Session, days: int = 60, tf: str = "15m", now: datetime | None = 
               .filter(Trade.status == "closed", Trade.open_time >= since)
               .order_by(Trade.open_time.asc()).all())
     tags = _arm_and_route(db, trades)
-    rows, skipped = [], Counter()
+    sig_ids = [t.signal_id for t in trades if t.signal_id]
+    sigs = {s.id: s for s in db.query(Signal).filter(Signal.id.in_(sig_ids)).all()} if sig_ids else {}
+    rows, skipped, level_sources = [], Counter(), Counter()
     for t in trades:
+        sl, tp1, src = entry_levels(t, sigs.get(t.signal_id) if t.signal_id else None)
+        if not sl or not tp1:
+            skipped["no_sl_tp_on_row_or_decision"] += 1
+            continue
+        if t.exit_price in (None, 0):
+            skipped["no_exit_price"] += 1
+            continue
         start = aware(t.open_time) - timedelta(minutes=tf_min * WARMUP_BARS)
         stop = (aware(t.close_time) if t.close_time else now) + timedelta(minutes=tf_min)
         bars = (db.query(Candle.ts, Candle.high, Candle.low, Candle.close)
@@ -204,7 +249,7 @@ def report(db: Session, days: int = 60, tf: str = "15m", now: datetime | None = 
         if len(bars) < ATR_PERIOD + 2:
             skipped["no_bars"] += 1
             continue
-        row = replay_trade(t, bars, tf_min)
+        row = replay_trade(t, bars, tf_min, sl=sl, tp1=tp1)
         if row is None:
             skipped["no_levels_or_exit"] += 1
             continue
@@ -212,7 +257,8 @@ def report(db: Session, days: int = 60, tf: str = "15m", now: datetime | None = 
             skipped[row["skip"]] += 1
             continue
         arm, route = tags[t.id]
-        row.update({"arm": arm, "route": route})
+        row.update({"arm": arm, "route": route, "levels_from": src, "sl": sl, "tp1": tp1})
+        level_sources[src] += 1
         rows.append(row)
 
     def cell_of(key, items):
@@ -242,6 +288,7 @@ def report(db: Session, days: int = 60, tf: str = "15m", now: datetime | None = 
     return {"rule": RULE, "days": days, "tf": tf, "params": {"atr": ATR_PERIOD, "k": NRTR_K,
                                                               "time_stop_bars": TIME_STOP_BARS},
             "n_trades": len(trades), "n_replayed": len(rows), "skipped": dict(skipped),
+            "levels_from": dict(level_sources),
             "cells": cells, "rows": rows[-40:], "floor": FLOOR, "law": LAW,
             "note": ("variant C = close at the first closed bar whose NRTR(14, 2.0) regime is against the "
                      f"position, else after {TIME_STOP_BARS} bars with neither SL nor TP1 touched; A = what "
@@ -251,7 +298,8 @@ def report(db: Session, days: int = 60, tf: str = "15m", now: datetime | None = 
 
 def as_text(rep: dict) -> str:
     lines = [f"EXIT REPLAY C · {rep['rule']} · last {rep['days']}d · tf {rep['tf']} · "
-             f"replayed {rep['n_replayed']} of {rep['n_trades']} closed trades · skipped {rep['skipped']}",
+             f"replayed {rep['n_replayed']} of {rep['n_trades']} closed trades · skipped {rep['skipped']} · "
+             f"levels from {rep.get('levels_from', {})}",
              rep["note"], ""]
     for c in rep["cells"]:
         lines.append(f"[{c['arm']}{(' / ' + c['route']) if c['route'] else ''}] n={c['n']} ambiguous={c['ambiguous']} · "
