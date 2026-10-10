@@ -25,7 +25,7 @@ ROUTE C rows (`route=independent_bot`) come from the existing engine `auto-live-
 `signal_id` `AL-<SIDE>-<SYMBOL>-<bar_ts>`, and since 2026-10-10 `route`, `decision_id`
 (16 hex, one per engine/symbol/side/bar) and `candidate_ts`). On the v7 decision record the id
 lands in `council_decision_id` as well (the field name is historical; for ROUTE C it is the
-candidate's own id, never a council's). Join ROUTE C fills on it. An `independent_bot` row
+candidate's own id, never a council's). **ASK-ROUTE-2 (v5.116) done:** `independent_bot` rows now also carry `engine`, `candidate_ts` and `independent_decision_id` (same value as `council_decision_id`, under its own name). Join ROUTE C fills on it. An `independent_bot` row
 whose `reason` starts `source gate: independent_bot refused:` is a refused candidate (engine
 not registered, stale bar, malformed id) and is the ROUTE C control sample.
 
