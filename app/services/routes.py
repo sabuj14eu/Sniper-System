@@ -201,15 +201,21 @@ def gate_state(db: Session) -> dict:
     if st.get("at") is None:
         return {**base, "state": "NO HEARTBEAT",
                 "note": "v7 has posted no heartbeat — which route is trading is UNKNOWN"}
+    # v5.121 — staleness FIRST. A 16-day-old heartbeat without source_gate read
+    # "NOT REPORTED" and hid that the platform had not heard v7 at all since
+    # 24 Sep; silence outranks the shape of the last word.
+    if st["state"] in ("STALE", "DOWN"):
+        age_h = round((st.get("age_s") or 0) / 3600, 1)
+        return {**base, "state": st["state"],
+                "note": (f"the last heartbeat is {age_h}h old (window {STALE_AFTER_S}s)"
+                         + (f" and said source_gate={reported!r}" if reported else
+                            " and carries no source_gate")
+                         + " — the platform has not heard v7 since then; the trading route is "
+                           "UNKNOWN and the heartbeat push itself is the first thing to check")}
     if reported is None:
         return {**base, "state": "NOT REPORTED",
                 "note": ("the latest heartbeat carries no source_gate — the bot that posted it "
                          "predates the gate; the trading route is UNKNOWN, not pine")}
-    if st["state"] in ("STALE", "DOWN"):
-        return {**base, "state": st["state"],
-                "note": (f"the last heartbeat said source_gate={reported!r} but it is "
-                         f"{st.get('age_s')}s old (window {STALE_AFTER_S}s) — a stale word is "
-                         f"not the current word; the trading route is UNKNOWN")}
     mode = reported if reported in GATE_MODES else f"UNRECOGNISED ({reported[:16]})"
     trading = GATE_TRADES.get(mode, UNKNOWN)
     if mode == "invalid":

@@ -67,6 +67,18 @@ first live `route` values arrive after the v7 deploy of this branch.
    `nrtr_regimes`); (c) tell the UI side if v7's decision bar is not 15m for any route (the replay's
    regime clock follows the decision bar). Nothing is asked of the bot's live management.
 
+8. **ASK-ROUTE-4 — stop and target on the broker row (reporter, Windows box).** 195 of 206 closed
+   rows on the platform carry `sl=None, tp=None`. `POST /api/v1/heartbeat/trade` already has the
+   fields (`api_v1.py` stores them); the reporter does not fill them. Ask: send the position's SL
+   and TP at open and the final values at close, append-only. Until then the exit replay reads the
+   ENTRY stop from the attributed decision row (`exec_sl`/`exec_tp`, else `sl`/`tp1`), so coverage
+   equals attribution coverage.
+9. **ASK-ROUTE-5 — the v7 heartbeat push (v7 box).** The platform's newest `v7_heartbeat` is from
+   2026-09-24 14:04Z. Please read `logs/bot.log` for the platform push result and confirm
+   `PLATFORM_URL` / `PLATFORM_SECRET` against the platform's current `BB_BRAIN_WEBHOOK_SECRET`.
+   Every route field the contract names arrives through that push; the board is UNKNOWN until it
+   does.
+
 ## 7. ROUTE C fields (bot side, 2026-10-10 later)
 
 | field | where | values |

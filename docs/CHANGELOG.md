@@ -1,3 +1,39 @@
+## 5.121 — two findings from the first real read: a dead heartbeat is DOWN before it is "not reported"; the replay takes the ENTRY stop from the decision row and skips the seed
+
+**No schema change.**
+
+    cd /srv/brotherbot && git pull --ff-only && docker compose build --no-cache app && docker compose up -d app
+
+### The first read of 5.120 on the box (2026-10-10 14:50Z)
+
+- `scripts.exit_replay` replayed 11 of 206 closed trades. The 11 were the
+  seed's demo rows (tickets 90000xxx, BTC at 1007 against bars at 65 000);
+  the 195 real broker rows carry no `sl`/`tp` — the reporter does not send
+  them. The replay had no real input and did not say so clearly.
+- The soak's routes line read "gate UNKNOWN (NOT REPORTED)". The newest v7
+  heartbeat on the platform is from **2026-09-24**: the platform has not
+  heard v7 for 16 days, and `gate_state` reported the shape of the last
+  word before its age.
+
+### What changes
+
+- **`routes.gate_state`**: staleness FIRST. STALE/DOWN now precedes NOT
+  REPORTED, the note says the age in hours and that the heartbeat push is
+  the first thing to check.
+- **`exit_replay.entry_levels`**: the stop and target come from the broker
+  row when the reporter sent them, else from the DECISION row the trade is
+  attributed to — `exec_sl`/`exec_tp` (the executor's placed levels) first,
+  then the printed `sl`/`tp1`. The decision row holds the ENTRY stop, which
+  never moves; a broker row may hold a stop moved later, the wrong stop to
+  replay. Each row names `levels_from`; the report counts them.
+- **Skip reasons split**: `no_sl_tp_on_row_or_decision`, `no_exit_price`,
+  `no_bars`, `no_warmup`, and **`price_scale_mismatch`** — an entry outside
+  0.5×–2× of the first bar's close is not this market's trade (the seed) and
+  is never replayed. The desk says in amber how many real trades cannot be
+  replayed and why (ASK-ROUTE-4 to the reporter: send `sl` and `tp`).
+
+Tests: `tests/test_routes_5121.py` (3).
+
 > **Numbering note (2026-10-10).** 5.116–5.120 below were drafted as 5.115–5.119 on a GitHub
 > base that stood at v5.73 while the box already carried v5.74–v5.115 (55 commits merged on the
 > box and never pushed to the default branch). Renumbered at the merge; code comments and test

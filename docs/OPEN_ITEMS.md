@@ -1,3 +1,28 @@
+## 2026-10-10 (14:50Z) — FIRST READ OF 5.120 ON THE BOX: two findings, both plumbing
+- **v7 HEARTBEAT SILENT SINCE 2026-09-24 14:04Z on the platform.** Newest `v7_heartbeat` row
+  is 16 days old (keys: account_login, bridge_ok, open_slots, … — no source_gate, no
+  independent_engines, no git_commit). The box's own `/health` answers, so the bot runs; what
+  stopped is the PUSH to app.signalmesh.dev (PLATFORM_URL / PLATFORM_SECRET on the v7 box, a
+  secret rotated on one side only, or a 401 the bot swallows). Separate the two with the nginx
+  access log on the platform box: `sudo grep "brain/artifact" /var/log/nginx/access.log | grep -v " 200 " | tail -n 5`
+  (a 401/403 from 62.171.164.19 = the platform refuses; nothing at all = v7 does not send) and
+  on the v7 box `grep -i "platform\|V7-STATUS" logs/bot.log | tail -n 10`. **Everything on the
+  routes board stays UNKNOWN until this is fixed** — the gate word, the engines, the first
+  independent_bot row. v5.121 makes the page say DOWN with the age instead of "not reported".
+  Bot side owns the fix; platform owns saying it loudly.
+- **THE REPORTER SENDS NO STOP/TARGET: 195 of 206 closed broker rows have sl=tp=None.** The
+  only rows with levels were the seed's demo trades, which the exit replay then replayed against
+  real bars (BTC "1007" vs 65 000). v5.121 skips those as `price_scale_mismatch`, takes the entry
+  stop from the attributed DECISION row (`exec_sl`/`exec_tp`, else `sl`/`tp1`) and names the
+  source per row. **ASK-ROUTE-4 (reporter, Windows box):** send `sl` and `tp` on
+  `/api/v1/heartbeat/trade` at open AND the values at close; until then the replay covers only
+  attributed trades, and attribution coverage is the soak's dimension 1 number.
+- Verdict on the exit question today: **NOT MEASURED.** No real trade was replayed. The seed
+  numbers printed by 5.120 (v18 +3.0R vs −4.2R, v7 −1.4R vs +0.4R) are about nothing and are
+  withdrawn.
+
+---
+
 ## 2026-10-10 — EXIT REPLAY C built (v5.120); TradingView subscription to be closed
 - **Built:** `services/exit_replay.py` (exit-replay-v1): regime-flip + time-stop exits replayed
   counterfactually over closed broker trades, per arm / route / symbol; `/v7` block
