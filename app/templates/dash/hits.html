@@ -1,0 +1,55 @@
+{% extends "dash/_base.html" %}
+{% block content %}
+{# 🎯 HIT CHECK (v5.77) — did the printed levels really get hit? The
+   script scripts.signal_hit_check, rendered. Two witnesses, compared,
+   never merged. Research evidence; it gates nothing. #}
+<h1 class="text-2xl font-bold text-white mb-1">🎯 Hit check — did the printed entry, SL and TP1 really get hit?</h1>
+<p class="text-sm text-slate-500 mb-3">{{ rep.period }} · {{ rep.since.strftime('%d %b %H:%M') }} → {{ rep.until.strftime('%d %b %H:%M') }} UTC · feed {{ rep.feed_tf }} closed bars · horizon {{ rep.horizon_h }}h in bars · {{ 'all prints' if rep.include_all else 'approved prints' }} · n={{ rep.n }} ({{ rep.evidence }})</p>
+{% set t = rep.totals %}
+<div class="bg-slate-900 border border-emerald-700/50 rounded-xl p-3 mb-3 text-sm text-slate-100">
+  <b>TOTALS</b> · printed levels <b>{{ t.printed }}</b> · entries touched <b>{{ t.entry_touched }}</b> · never touched <b>{{ t.never_touched }}</b> · SL hit <b class="text-rose-300">{{ t.sl }}</b> · TP1 hit <b class="text-emerald-300">{{ t.tp1 }}</b> · TP2 hit <b class="text-emerald-300">{{ t.tp2 }}</b> (of {{ t.tp2_printed }} prints with a TP2) · still open {{ t.open }} · not measured {{ t.not_measured }}
+  <div class="text-[11px] text-slate-400 mt-1">POPULATION — {{ rep.population }}</div>
+</div>
+<div class="bg-slate-900 border border-slate-700 rounded-xl p-3 mb-4 text-xs text-slate-300">
+  witnesses: <b>candles</b> (reporter feed, printed levels replayed) · <b>executor</b> (mirror: outcome, placed levels, close) · <b>broker</b> (reporter trade row joined by attribution-v1). Compared, never merged.
+  AGREE · DISAGREE · ONE WITNESS · CANNOT SEPARATE · NOT MEASURED · OPEN. NO-FILL = printed entry never touched (limit semantics). A ticket beside NO-FILL is a market fill away from the print — read it.
+  <div class="mt-1 text-slate-500">candles: {% for k, v in rep.by_outcome.items()|sort %}{{ k }} {{ v }} · {% endfor %} verdict: {% for k, v in rep.by_verdict.items()|sort %}{{ k }} {{ v }} · {% endfor %}</div>
+</div>
+<div class="overflow-x-auto bg-slate-900 border border-slate-800 rounded-xl mb-4">
+<table class="w-full text-xs">
+  <thead class="text-[10px] uppercase text-slate-500"><tr><th class="text-left p-2">family</th><th class="text-left p-2">cut</th><th class="text-right p-2">n</th><th class="text-right p-2">touched</th><th class="text-right p-2">no-fill</th><th class="text-right p-2">decided</th><th class="text-right p-2">TP1</th><th class="text-right p-2">TP2</th><th class="text-right p-2">SL</th><th class="text-right p-2">late</th><th class="text-right p-2">win%</th><th class="text-right p-2">net R</th><th class="text-left p-2">law</th></tr></thead>
+  <tbody>
+  {% for fam, cuts in rep.cells.items() %}{% for cut, c in cuts.items() %}{% if c.n %}
+  <tr class="border-t border-slate-800 {{ 'bg-slate-800/40' if cut == 'all' else '' }}">
+    <td class="p-2 font-mono text-slate-200">{{ fam }}</td><td class="p-2 text-slate-400">{{ cut }}</td>
+    <td class="p-2 text-right">{{ c.n }}</td><td class="p-2 text-right">{{ c.touched }}</td><td class="p-2 text-right">{{ c.never_touched }}</td><td class="p-2 text-right">{{ c.decided }}</td>
+    <td class="p-2 text-right text-emerald-300">{{ c.tp1 }}</td><td class="p-2 text-right text-emerald-300">{{ c.tp2 }}</td><td class="p-2 text-right text-rose-300">{{ c.sl }}</td><td class="p-2 text-right">{{ c.late }}</td>
+    <td class="p-2 text-right font-bold">{{ c.win_pct if c.win_pct is not none else '·' }}</td>
+    <td class="p-2 text-right font-mono {{ 'text-emerald-300' if c.net_r > 0 else 'text-rose-300' if c.net_r < 0 else '' }}">{{ '%+.2f'|format(c.net_r) }}</td>
+    <td class="p-2 text-[10px] text-slate-500">{{ c.law }}</td>
+  </tr>{% endif %}{% endfor %}{% endfor %}
+  </tbody>
+</table>
+</div>
+<div class="overflow-x-auto bg-slate-900 border border-slate-800 rounded-xl">
+<table class="w-full text-[11px]">
+  <thead class="text-[10px] uppercase text-slate-500"><tr><th class="text-left p-1">signal</th><th class="text-left p-1">sym</th><th class="text-left p-1">dir</th><th class="text-left p-1">status</th><th class="text-left p-1">session</th><th class="text-right p-1">entry</th><th class="text-right p-1">sl</th><th class="text-right p-1">tp1</th><th class="text-right p-1">bars</th><th class="text-left p-1">candles</th><th class="text-right p-1">R</th><th class="text-left p-1">exec</th><th class="text-left p-1">close@</th><th class="text-left p-1">broker</th><th class="text-left p-1">verdict</th><th class="text-left p-1">state@print</th></tr></thead>
+  <tbody>
+  {% for r in rep.rows|reverse %}
+  <tr class="border-t border-slate-800" title="{{ r.note }}">
+    <td class="p-1 font-mono text-slate-300">{{ r.signal_id[:26] }}</td><td class="p-1">{{ r.symbol }}</td><td class="p-1">{{ r.direction }}</td><td class="p-1 text-slate-400">{{ r.status }}</td><td class="p-1 text-slate-500">{{ r.session }}</td>
+    <td class="p-1 text-right font-mono">{{ r.entry or '·' }}</td><td class="p-1 text-right font-mono">{{ r.sl or '·' }}</td><td class="p-1 text-right font-mono">{{ r.tp1 or '·' }}</td><td class="p-1 text-right">{{ r.bars }}</td>
+    <td class="p-1 font-bold {{ {'TP1':'text-emerald-300','SL':'text-rose-300'}.get(r.candle_outcome, 'text-slate-300') }}">{{ r.candle_outcome }}</td>
+    <td class="p-1 text-right font-mono">{{ '%+.2f'|format(r.r) if r.r is not none else '·' }}</td>
+    <td class="p-1">{{ r.exec_end or '·' }}{% if r.exec_ticket %} <span class="text-slate-500">{{ r.exec_ticket[:10] }}</span>{% endif %}</td>
+    <td class="p-1 text-slate-400">{{ r.close_at or '·' }}</td>
+    <td class="p-1 text-slate-400">{{ r.broker_state or '·' }}{% if r.broker_net is not none %} {{ '%+.2f'|format(r.broker_net) }}{% endif %}</td>
+    <td class="p-1 font-bold {{ {'AGREE':'text-emerald-300','DISAGREE':'text-amber-300','CANNOT SEPARATE':'text-amber-300'}.get(r.verdict, 'text-slate-300') }}">{{ r.verdict }}</td>
+    <td class="p-1 {{ {'EXTREME':'text-rose-300','HIGH':'text-amber-300'}.get(r.market_state, 'text-slate-400') }}" title="{{ r.state_reason }} · {{ r.late_why }}">{{ r.market_state or '·' }}{% if r.late %} <b>LATE</b>{% endif %}</td>
+  </tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+<p class="text-[11px] text-slate-500 mt-3">Research evidence — it gates nothing, the platform sends no signal to any bot, and no entry, stop or target changes because of a number here. A change to the TP/SL/entry geometry is a NEW versioned engine after a train/validate backtest, never an edit to a frozen one.</p>
+{% endblock %}

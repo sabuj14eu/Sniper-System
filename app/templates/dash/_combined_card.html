@@ -1,0 +1,49 @@
+{# v5.86 — 🧭 COMBINED MARKET CONTEXT (combined-context-v1). One deterministic synthesis; four layers
+   never mixed; a context, never a trade signal. Expects `combined`. #}
+{% if combined %}
+<div class="bg-slate-900 border {{ 'border-emerald-600/50' if combined.state == 'ALIGNED' else 'border-rose-600/50' if combined.state == 'CONFLICT' else 'border-slate-700' }} rounded-xl p-4 mb-4">
+  <div class="flex flex-wrap items-baseline justify-between gap-2">
+    <h3 class="font-semibold text-white">🧭 COMBINED MARKET CONTEXT <span class="text-xs text-slate-500 font-normal">{{ combined.symbol }} · {{ combined.lane }} lane · {{ combined.rule }}</span></h3>
+    <b class="text-lg {{ 'text-emerald-300' if combined.state == 'ALIGNED' else 'text-rose-300' if combined.state == 'CONFLICT' else 'text-amber-300' }}">COMBINED STATE: {{ combined.label }}</b>
+  </div>
+  <div class="text-xs text-slate-400 mt-1">{{ combined.why }}</div>
+  {% set c = combined.short %}
+  <div class="grid grid-cols-2 md:grid-cols-5 gap-x-4 gap-y-1 text-xs mt-3">
+    <div><span class="text-slate-500">STRUCTURE</span> <b class="text-white">{{ c.structure }}</b></div>
+    <div><span class="text-slate-500">MEASURED BIAS</span> <b class="text-white">{{ c.bias }}</b></div>
+    <div><span class="text-slate-500">MACRO</span> <b class="text-white">{{ c.macro }}</b> <span class="text-slate-600">effect {{ c.macro_effect }}</span></div>
+    <div><span class="text-slate-500">NEWS</span> <b class="text-white">{{ c.news }}</b> <span class="text-slate-600">polarity {{ c.news_polarity }}</span></div>
+    <div><span class="text-slate-500">WAR / GEOPOLITICS</span> <b class="text-white">{{ c.war }}</b></div>
+    <div><span class="text-slate-500">DXY</span> <b class="text-white">{{ c.dxy }}</b></div>
+    <div><span class="text-slate-500">US10Y</span> <b class="text-white">{{ c.us10y }}</b></div>
+    <div><span class="text-slate-500">OIL</span> <b class="text-white">{{ c.oil }}</b></div>
+    <div><span class="text-slate-500">SESSION</span> <b class="text-white">{{ c.session }}</b></div>
+    <div><span class="text-slate-500">MARKET STATE</span> <b class="text-white">{{ c.market_state }}</b></div>
+    <div><span class="text-slate-500">BEHAVIOUR</span> <b class="text-white">{{ c.behaviour }}</b> <span class="text-slate-600">{{ c.behaviour_dir }}</span></div>
+    <div><span class="text-slate-500">ENTRY MODEL</span> <b class="text-white">{{ c.model }}</b> <span class="text-slate-600">evidence {{ c.evidence }} n={{ c.evidence_n }}</span></div>
+    <div><span class="text-slate-500">PRODUCTION PLAN</span> <b class="text-white">{{ c.plan }}</b></div>
+    <div><span class="text-slate-500">MT5 EXPOSURE</span> <b class="text-white">{{ c.mt5 }}</b></div>
+  </div>
+  <details class="mt-3 text-xs"><summary class="cursor-pointer text-slate-300">WHY IS {{ combined.symbol }} {{ combined.label }}? — every input, its layer, counted or not</summary>
+    <table class="data w-full mt-2 text-[11px]">
+      <tr><th>input</th><th>layer</th><th>direction</th><th>state</th><th>counts?</th><th>detail</th></tr>
+      {% for i in combined.inputs %}
+      <tr><td class="whitespace-nowrap">{{ i.name }}</td>
+        <td class="{{ 'text-emerald-400' if i.layer == 'VALIDATED' else 'text-sky-300' if i.layer == 'FACT' else 'text-violet-300' if i.layer == 'RESPONSE' else 'text-amber-300' }}">{{ i.layer }}</td>
+        <td>{{ i.direction }}</td><td>{{ i.state }}</td>
+        <td>{{ 'counted' if i.counts else 'UNKNOWN' }}{% if not i.counts %}<div class="text-[10px] text-slate-500">{{ i.why_not }}</div>{% endif %}</td>
+        <td class="text-slate-400">{{ i.detail }}</td></tr>
+      {% endfor %}
+    </table>
+    <div class="text-[10px] text-slate-500 mt-2">FACT = what happened / was measured · CONTEXT = what it conventionally affects (never counted) · VALIDATED EFFECT = this system's own out-of-sample evidence · CURRENT RESPONSE = what price is doing. Conventions not counted: {{ combined.conventions_not_counted | join(', ') or 'none directional' }}.</div>
+  </details>
+  <div class="text-sm text-slate-200 mt-3"><b>COMBINED CONCLUSION.</b> {{ combined.conclusion }}</div>
+  {% if combined.why_no_trade %}<div class="text-xs mt-1 {{ 'text-emerald-300' if combined.why_no_trade.code == 'VALID SETUP' else 'text-amber-200' }}"><b>{{ combined.why_no_trade.text }}</b></div>{% endif %}
+  {% if combined.behaviour and combined.behaviour.checks %}
+  <details class="mt-2 text-[11px] text-slate-500"><summary class="cursor-pointer">behaviour-v1 checks — every definition tested, in priority order</summary>
+    <table class="data w-full mt-1">{% for name, ok, detail in combined.behaviour.checks %}<tr><td>{{ name }}</td><td class="{{ 'text-emerald-400' if ok else 'text-slate-500' }}">{{ 'HOLDS' if ok else 'no' }}</td><td class="text-slate-400">{{ detail }}</td></tr>{% endfor %}</table>
+  </details>
+  {% endif %}
+  <div class="text-[10px] text-slate-600 mt-1">{{ combined.authority }}</div>
+</div>
+{% endif %}

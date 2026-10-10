@@ -1,4 +1,4 @@
-## 2026-10-10 — EXIT REPLAY C built (v5.119); TradingView subscription to be closed
+## 2026-10-10 — EXIT REPLAY C built (v5.120); TradingView subscription to be closed
 - **Built:** `services/exit_replay.py` (exit-replay-v1): regime-flip + time-stop exits replayed
   counterfactually over closed broker trades, per arm / route / symbol; `/v7` block
   `#v7-exit-replay`; `scripts/exit_replay.py`. No bot behaviour changed. Open: ASK-ROUTE-3 (contract
@@ -11,8 +11,8 @@
   the sensor is frozen at 18.13.1. The alert-expiry countdown becomes moot and will read EXPIRED
   after 2026-12-08 — record the closure date with `scripts/pine_alerts.py --expires <date>` so the
   page says why. Rule 5.7's DEMO wording is unaffected (ROUTE B simply has no input).
-- **Box still on 5.115 (2026-10-10 14:20Z witness):** the fast-forward paste in the entry below has
-  not been run yet; nothing from 5.116–5.119 is live until it is.
+- **Box still on 5.116 (2026-10-10 14:20Z witness):** the fast-forward paste in the entry below has
+  not been run yet; nothing from 5.117–5.120 is live until it is.
 
 ---
 
@@ -28,15 +28,15 @@ TLS, not the gate. **Fix (Shyam, 2026-10-10):** every alert recreated, valid unt
 alert() function call", webhook `https://brain.signalmesh.dev/webhook/v18`; never save the Pine
 script in between). Record the date on the platform so it counts down:
 `docker compose exec -T app python -m scripts.pine_alerts --expires 2026-12-08 --actor shyam`.
-**Deploy note (2026-10-10, later):** the first `git pull && up -d --build` after v5.117 printed
+**Deploy note (2026-10-10, later):** the first `git pull && up -d --build` after v5.118 printed
 "Built 0.0s" and `python -m scripts.pine_alerts` was missing — the pull brought nothing, so the
 box's checkout is not on (or not up to date with) `claude/bold-johnson-woida3`. Fast-forward it:
 `git fetch origin claude/bold-johnson-woida3 && git pull --ff-only origin claude/bold-johnson-woida3`,
-rebuild, then `app.__version__` must read 5.118 before the record command.
-**ETHEREUM / RIPPLE:** v5.118 shows each independent_bot symbol with its paper record; those
+rebuild, then `app.__version__` must read 5.119 before the record command.
+**ETHEREUM / RIPPLE:** v5.119 shows each independent_bot symbol with its paper record; those
 two read NO RECORD by construction and are read from n = 0.
 **Why nobody saw it:** session-caller rows arrive under system v18 every session, so the mirror
-was fresh and every page looked alive. v5.117 adds the sensor witness (Pine HEARD/SILENT by
+was fresh and every page looked alive. v5.118 adds the sensor witness (Pine HEARD/SILENT by
 pine_ver/fired_at, the alert expiry countdown, `pine_silent` as a soak FINDING).
 **Shyam's stated direction, verbatim in substance:** the bot must be self-dependent; Pine is an
 additional helper. That is the V7 Self-Dependence plan's thesis; ROUTE C (auto-live-v1) is its
@@ -47,7 +47,7 @@ would stop the session caller too.
 
 ---
 
-## 2026-10-10 — ROUTE FIELDS ARRIVE FROM THE BOT SIDE (contract; read side built v5.115)
+## 2026-10-10 — ROUTE FIELDS ARRIVE FROM THE BOT SIDE (contract; read side built v5.116)
 The bot side ships `route` (`pine_mirror` | `council_forward` | `independent_bot`) and
 `council_decision_id` on v7 decision records, `source_gate` on the v7 heartbeat, and
 `signal_raw.v7_forward` on brain rows — all append-only, all pass through `raw_payload`
@@ -57,10 +57,10 @@ join on `council_decision_id`; heartbeat `source_gate` is the authority, a toggl
 `RELEASE_REPORT_2026-10-10.md`). PLAT-SEC-1: the v7 webhook secret was pasted in chat again
 on 2026-10-10; rotation runbook is in that report §5.H.
 
-**Built on the platform (v5.115, this branch, not deployed):** `app/services/routes.py`
+**Built on the platform (v5.116, this branch, not deployed):** `app/services/routes.py`
 (route-v1), soak dimension 7 · routes kept apart + the per-route table, v7 Desk block
 `#v7-routes`, "by source" cut by route first. Contract §5 has the line-by-line state; §6 has
-the asks to the bot side. **2026-10-10 (later), the bot side answered — v5.116:**
+the asks to the bot side. **2026-10-10 (later), the bot side answered — v5.117:**
 
 - ~~ASK-ROUTE-1~~ **DONE**: brain `cfe5737` appends `v7_forward` to the mirror payload, absent
   stays absent. Proof after the brain deploy: a brain row on `/v7` counted under "would have
@@ -112,12 +112,583 @@ What the platform must now show, and what is a finding if it does not:
   nothing. Before reading v7 silence as a gate fault, check the TradingView alerts (the
   alert ceremony after any Pine save). The platform's signal freshness pages should show
   the same silence; if they show Pine rows the brain did not, that is the finding.
-- **Deploy v5.115** (box, deploy line in CHANGELOG), then read `/soak` dimension 7: it must
+- **Deploy v5.116** (box, deploy line in CHANGELOG), then read `/soak` dimension 7: it must
   say "route absent on all N rows … UNKNOWN" until the v7 gate branch is deployed, and name
   `pine_mirror` cells after it. If it names `pine_mirror` BEFORE the v7 deploy, something
   backfilled — a finding.
 
 ---
+
+## 📊 COT POSITIONING (v5.109) and a FUTURE-STAMPED v7 ROW (2026-10-03)
+
+**COT — LIVE since 2026-10-03 (first pull: 156 weeks of COMEX gold, dataset
+kh3c-gbw2 answered).** Producer/merchant key spelling fixed in 5.112;
+the quick read still said UNKNOWN for it because the 5.111 rows keep NULL
+columns and the store never rewrites a week — fixed at the reader in 5.114
+(every figure read from the raw row first). Design approved by Shyam
+2026-10-03 (NET LONG · REDUCING · MID-RANGE, SIGNAL NONE, contribution 0).
+Falsifier after 5.114: `/external?symbol=GOLD` HEDGERS line reads
+`producer/merchant NET SHORT -21,263` and no `UNKNOWN` beside a table row
+that has the number.
+Still to read on your side after 5.112: SILVER, BTC and ETH tabs show rows
+(the TFF names "BITCOIN - CHICAGO MERCANTILE EXCHANGE" / "ETHER …" are
+documented, unverified until the panel shows them — the names-seen
+diagnostic says if not). The original note follows.
+**COT — read the PULL STATE line after deploying 5.111** (`/external`, or
+press "Pull from the CFTC now" as admin). It names the dataset id that
+answered, HTTP status per attempt, rows fetched / matched / stored, and the
+market names seen when nothing matched. Three outcomes: (a) stored > 0 —
+done, the GOLD line appears on the swing-lane alignment card; (b) HTTP
+errors on every attempt — the server's egress cannot reach
+`publicreporting.cftc.gov` (allow the host; nothing to type); (c) rows
+fetched, none matched — paste the `names seen` line here and the market
+prefixes are corrected in one line. Falsifier: `webhook_logs` rows with
+endpoint `/cot/pull` and `stored > 0`.
+
+**A v7 DECISION ROW STAMPED IN THE FUTURE — BOT SIDE.** The ETH alignment
+card after 5.108 read `newest -3.0h ago`: the newest v7 `decision_events`
+row for ETH carries an `event_time` three hours ahead of the platform
+clock. v7's `v7_status._now()` stamps UTC, so the stamp most likely comes
+from a row whose `ts` is a broker-time (EET, UTC+3) value labelled as UTC
+— the same fault class as the 2026-08-20 incident. The card now says
+"stamped 3.0h IN THE FUTURE — a clock fault on the sender's stamp" instead
+of a negative age, and corrects nothing. Bot side: find which v7 (or
+mirror) path writes `ts` from the broker clock for ETH rows; platform:
+`select system, symbol, event_time, created_at from decision_events where
+event_time > created_at + interval '30 minutes' order by id desc limit 20`
+names every offender.
+
+## 📏 THE THREE UNKNOWN ROWS on the alignment card (v5.108, 2026-10-03)
+
+Each now says why in numbers (CHANGELOG 5.108). What FILLS them, by owner:
+1. **news direction (validated)** — PLATFORM, automatic: the EVENT REACTION
+   recorder needs stored 15m candles for the asset (and DXY) around past
+   high-impact events; the ledger on the card shows n per family and the
+   holdout cell. When one family's holdout alone reaches n>=20 with one
+   sign, a HUMAN adds the entry to `news_facts.VALIDATED_DIRECTIONS` with
+   the population named and changes its test. Nothing automatic. Crypto:
+   the recorder keys on `affected_symbols`; BTC rows appear only when the
+   calendar maps events to BTC.
+2. **macro pressure (v7 news-evidence-v1)** — BOT BOX: confirm the running
+   v7 carries `filters/news_evidence_v1.py` (repo commit a4b52b3+) and that
+   its `v7_decision` rows post `news_evidence`. Check on the box:
+   `grep -c news_evidence /home/shyam/brother_sniper_v7/logs/decisions.jsonl`
+   and the card's ABSENT wording (it now says whether rows exist at all).
+3. **KOG external view** — CLOSED 2026-10-03 by explicit decision (v5.110):
+   retired from the alignment, the desk and the page; an unclear external
+   opinion source is not evidence. Proof: CHANGELOG 5.110, the retirement
+   assertions in tests/test_alignment_575.py, test_external_ingest_576.py and
+   test_direction_ledger_5108.py. The table and door stay as a record.
+
+## 🪙 CRYPTO ANALYSIS — the NRTR crypto witness (opened 2026-10-03, v5.107)
+
+**PLATFORM — BUILT v5.107:** door `POST /webhooks/crypto/telemetry`, read
+model `services/crypto_analysis` (on `metal_analysis`), page `/crypto`
+(tabs BTC · ETH · LTC + every altcoin that reports), rows for the EA 1.7
+volatility regime / spike guard on BOTH boards, 5 tests over the boundary.
+No schema change (same `metal_telemetry` table, rule `crypto-analysis-v1`).
+The v5.106 EA journal read model (`/api/v1/ea/performance`) rides along;
+its page (docs/EA_EVENTS.md brief) is still to build.
+
+**WINDOWS BOX — SHYAM'S:** on each crypto chart (BTCUSD, ETHUSD, LTCUSD,
+XRPUSD … M1/M5) `NRTR_QML_CryptoScalper` **1.1.3**: `InpTelemetryUrl =
+https://app.signalmesh.dev/webhooks/crypto/telemetry`, `InpSignalMeshUrl =
+https://app.signalmesh.dev/webhooks/brain/signal` (the journal),
+`InpSignalMeshSecret = <the brain webhook secret>`, the URL allowed under
+Tools → Options → Expert Advisors → WebRequest. Proof: `/crypto` shows
+DATA: FRESH on each coin's tab; `webhook_logs` rows with endpoint
+`/webhooks/crypto/telemetry`. ⚠ The telemetry URL must NOT be the journal
+URL: a snapshot posted to `/webhooks/brain/signal` is refused there
+(no `signal_id`) and nothing is stored.
+
+**DEFERRED (explicit):** a dedicated `BB_CRYPTO_WEBHOOK_SECRET` /
+`BB_METAL_WEBHOOK_SECRET` — both doors still use the brain webhook secret
+(see the 5.105 item below). The EA Performance page from the 5.106 brief.
+
+## 🥇 METAL ANALYSIS — the NRTR DEMO witness (opened 2026-09-30, v5.105)
+
+**PLATFORM — BUILT v5.105:** door `POST /webhooks/metal/telemetry`, read
+model `services/metal_analysis`, page `/metal`, table `metal_telemetry`
+(new; created on restart), 9 tests over the boundary. Nothing on the
+lanes, council, planner, slots or executor changed (tests over the
+import graph). Deploy ceremony in CHANGELOG 5.105.
+
+**WINDOWS BOX — SHYAM'S, NOT DONE:** stand up the witness.
+1. A SECOND MT5 terminal logged into a **DEMO** account (never the real
+   XTB account, never the executor accounts 52901228 / 52834417 — those
+   are the bots' and the platform's Iron Rule 1 says nothing else may
+   touch an executor's terminal). Trading permission off if the broker
+   allows it; Algo Trading button OFF in any case.
+2. `NRTR_QML_MetalScalper.mq5` **1.6.0** (repo NRTR_BOSS_LearningPanel.mq5,
+   branch `claude/modest-meitner-8ma5qm`, commit e10f695) compiled with
+   F7 = 0 errors (F7 was NOT run here — no MetaEditor in the build box;
+   the surrogate g++ compile and 140 whole-EA checks passed).
+3. On XAUUSD M1 and XAGUSD M1 charts: `InpTelemetryUrl =
+   https://app.signalmesh.dev/webhooks/metal/telemetry`,
+   `InpSignalMeshSecret = <the brain webhook secret, fingerprint
+   341d37cc77a6>`, `InpAllowRealAccount = false`, leave `InpJournalToFile`
+   on, leave `InpSignalMeshUrl` EMPTY unless the journal mirror is wanted
+   too. Allow the URL under Tools → Options → Expert Advisors → WebRequest.
+4. Proof: Experts log prints `NQ telemetry: snapshot accepted by
+   SignalMesh (ANALYSIS ONLY)`; `/metal` shows DATA: FRESH with the
+   broker symbol; `webhook_logs` rows with endpoint
+   `/webhooks/metal/telemetry` and `source = nrtr-ea`.
+
+**THE SECRET IS SHARED, NOT NEW.** The EA authenticates with the brain
+webhook secret. That widens who holds it (a Windows terminal input). A
+dedicated `BB_METAL_WEBHOOK_SECRET` is one config field and one line in
+`_check_secret`'s caller — deferred, explicit decision needed: either a
+separate secret (recommended before the witness leaves DEMO) or accept
+the shared one for the DEMO experiment.
+
+**HOSTS, learned on deploy 2026-09-30:** the platform is `app.signalmesh.dev`
+(container `brotherbot-app-1`, published on `127.0.0.1:8100`); host port
+8000 is the v18 Command Center (`brother-dashboard.service`), and
+`status.signalmesh.dev` serves that dashboard. Any curl "to the platform"
+on the box goes to :8100, never :8000.
+
+**BOT SIDE — nothing required.** The witness talks to the platform only;
+nginx on the Contabo box does not mirror `/webhooks/metal/*` anywhere and
+must not. `docs/MESSAGE_TO_BOT_SIDE_2026-09-30.md` says so in their words.
+
+**REAL MONEY — NO GO, by construction.** The page shows the EA's own
+record with the EA's own evidence labels (`n<20 = luck`, `n<100 = early`);
+none of it is validated on this platform's data, none of it is out of
+sample, and a demo record is a hypothesis generator (Evidence Authority).
+The review that could change this is a separate, human one, after the
+witness has run long enough that the EA's own labels read `n>=100` per
+engine per metal AND the platform's own outcome tables agree (two
+independent populations). Until then the answer to "real money go or no
+go" is **NO GO**, and this page cannot say otherwise however green it
+looks. Delete this paragraph only with the review's proof.
+
+## REAL-MONEY LEDGER — both sides, after the bot session's relay (2026-09-23)
+
+The bot side (brother-developer bc87aa5 / 7ffaa7f) answered the platform's
+real-money list item by item; the bot's part is in its repo and deploys
+tonight (v7 a91a95a, brain a6f351a). What remains, by owner:
+
+**ROTATION AND YIELDS — DONE 2026-09-24 14:17 UTC (Shyam's paste 15):**
+- **Brain webhook secret ROTATED — B7 1 of 3.** New fingerprint
+  `341d37cc77a6` on the platform, brain and v7 `.env`; both services
+  active, health 200; the temp file shredded; the next bias push
+  answered `updated: 13` and the mirror ran without 401. Remaining for
+  B7: the chart-feed bridge key and the two reporter keys (issued,
+  waiting for the Windows env + `revoke-old`).
+- **Yields LIVE.** brain be5b9c1 fetched the Treasury year feed (183
+  dated rows, newest 2026-09-23), posted US02Y and US10Y: 15 bars each,
+  stored 15 each (two witnesses agree), newest 2026-09-23 = 4.85% /
+  5.11%; timer `bb-push-yields` daily 00:20 UTC. PLATFORM NEXT (Shyam's
+  rule to state): the combined card's US10Y leg still reads the council
+  push (STALE); reading direction from the platform's own 1d yield bars
+  needs a rule — proposed: 10-session change ≥ 5 bp → UP/DOWN, else
+  FLAT, context only. Not built until the threshold is his.
+- **Session cards BUILT v5.102** (Shyam's ask the same hour). The New
+  York STOP WATCH proposal is subsumed: the STOP row is a card whenever
+  the behaviour's model is breakout / momentum / compression.
+- **STILL SHYAM'S: the exposure switch** (per-account "counts for the
+  live exposure gate"). Until decided, a robot's demo order can withhold
+  a card, as it withheld the 4372 sell.
+
+**BOT SESSION'S REPORT, 2026-09-24 afternoon (v7 4743566, brain 9e682b1, developer 037a712) — recorded:**
+- **RELAY — CLOSED, RETIRED 12:02 2026-09-24.** Evidence: its handler
+  checked nothing, nothing reached it in 14 days, nginx never logged a
+  hit. Shyam's items 6–8 are done on the bot side.
+- **B7 — CONFIRMED UNROTATED.** Fingerprint `ad22adff767e` in
+  `/home/shyam/brain-v2/brain/.env`, `/home/shyam/brother_sniper_v7/.env`
+  and the platform: one value on three files, and the bot side states it
+  has never been rotated by any bot step. That is the value that went
+  through a chat window. Rotation is ONE coordinated paste on
+  vmi3221804 (all three services live on that box): the platform half
+  below writes a new value to a root-only file and into the platform
+  `.env`, restarts the app and prints the new fingerprint; the bot half
+  (bot session's runbook) copies the same file into the two bot `.env`s,
+  restarts brother-brain and sniper-bot, prints both fingerprints, then
+  shreds the file. Posts fail for the minute between the halves — run
+  them back to back. Verification: three equal NEW fingerprints and the
+  next bias push answering `updated: 13`.
+- **YIELDS POSTER — built, timer `bb-push-yields` daily 00:20 UTC, but
+  the dry run parsed no rows** ("source down or changed shape"). The
+  Treasury site is egress-blocked from BOTH sandboxes, so the feed's
+  live shape has no witness yet. The box can look: paste below. The
+  known export (UNVERIFIED from here): the daily-treasury-rates CSV with
+  a header of `Date`, `1 Mo` … `2 Yr` … `10 Yr` … `30 Yr`, dates
+  `MM/DD/YYYY`. Falsifier: the paste prints a header line containing
+  `2 Yr` and `10 Yr`; if not, the bot side reads what it does print.
+- **SESS01 — SAME CLOCK, DIFFERENT BOUNDARIES.** v7 uses cash-market
+  hours (London 08:00–16:30 London, New York 09:30–16:00 New York, an
+  `overlap` label); Pine and the platform use 08:00–17:00 both, New York
+  winning the overlap. Same timestamp, different label for 08:00–09:30
+  New York and the whole cash overlap. v7 trade records now carry Pine's
+  label beside v7's own (append-only). PLATFORM NEXT: the mirrored
+  signal and decision rows already store Pine's label (`Signal.session`,
+  decision ingest `session`), so the hit check can be cut by the Pine
+  label; re-cut SS BUY on it. If the cell still refuses → bench
+  confirmed on one definition; if not → CANNOT SEPARATE, bench reviewed,
+  never widened by default. Falsifier: a hit-check cut whose session
+  column names the Pine label as its source.
+- **Brain research clock:** the pullback backtests label sessions on
+  fixed hours (Asia <06:00, London <13:00, NY after) with no DST. The
+  constitution's "Asia is its BEST session (73.6% WR)" carries that
+  clock — research only, no live effect; re-cut on exchange clocks
+  before that line is quoted again.
+
+**SESSION CLOCK — FIXED v5.101 (Shyam's finding, 2026-09-24).** The
+platform's sessions now run on the exchange clocks like Pine v18.12.
+Open for the bot side: v7 and the brain keep their own session
+definitions — if either uses a fixed UTC New York hour, it carries the
+same summer error; the evidence tables the two sides compare must agree
+on the clock. Falsifier: `/live` reads NEW YORK at 14:01 Warsaw in
+summer and 14:01 in winter alike, and a v7 decision row's session tag
+matches the platform's for the same timestamp.
+
+**THE 4372 BLOCK — the exposure gate read the robot's demo order.** The
+SELL at 4372 was BLOCKED by "OPPOSITE BUY PENDING 4330.08 · V7-6
+Agent", v7's paper order on demo 52834417. The platform can see only
+the demo accounts; Shyam's real IC Markets EU login is not registered,
+so his own exposure is always UNKNOWN to the page. Proposed (Shyam's
+decision, one word): a per-account switch "counts for the live exposure
+gate", default ON for every account; other accounts' orders shown as
+OTHER ACCOUNT, information only. Also proposed: a New York STOP WATCH
+Telegram (session NEW YORK, first range formed, price within 0.5 ATR of
+a VALID stop trigger, own account flat), one message per setup by the
+board's transition rule. Neither built until Shyam says yes.
+
+**MACRO LEGS — DECIDED 2026-09-24 (Shyam, in his words):**
+- OIL tracking YES — built v5.100 (`oil-structure-v1`, context only).
+- US02Y + US10Y poster YES — BOT SIDE: a daily poster on the Contabo box
+  (same timer pattern as push_bias) sending the US Treasury daily par
+  yields, 2-year and 10-year only, as `US02Y` / `US10Y` at tf `1d`
+  through the existing candles door, `source` named, after publication.
+  Platform reads them as context on the combined card, never counted
+  until validated. Falsifier: a `1d` candle for US02Y with a Treasury
+  source on /market data, and the card's US10Y leg no longer STALE.
+- Brent NO for now. US20Y NO for now.
+Also witnessed in Shyam's GOLD panel the same day: Lots (real) note reads
+"witnessed 2026-09-24, mt5:52834417 heartbeat" — the 1.9.0 reporter has
+overwritten the relayed contract rows with the terminal's own reading.
+Item 7's falsifier is met.
+
+**RESULTS OF THE PASTES, 2026-09-24 (Shyam's terminal, v5.99 deployed):**
+- **Reporter 1.9.0 VERIFIED on both reporters** (users 4 and 14):
+  `service_version reporter-1.9.0`, file sha `b4e30fb2af27` = sha256 of
+  `agents/mt5_reporter/mt5_reporter.py` at ee2b820, heartbeat age 0.
+  WINDOWS PASTE 3 is done. The relayed instrument rows will now be
+  overwritten by the terminal's own `symbol_info` on each heartbeat.
+- **G-1 DONE**: superadmin already non-default; the seeded demo user
+  (+10000000001) was still `demo1234` and was rotated. **That new
+  password was then pasted into chat** (Iron Rule 4) — it is treated as
+  leaked and must be rotated again (paste below). Nothing else was
+  exposed: the two new keys were masked in the paste, and prefixes are
+  not secrets.
+- **Keys ISSUED** for +48739569250 (user 4, V7 reporter) and
+  +48739662121 (user 14, copy reporter); not yet used, so `revoke-old`
+  correctly kept the old keys. Next: put each key in its Windows
+  reporter env, restart, one heartbeat, then `revoke-old`. Also seen: an
+  unused WRITE key `bb_PKHO2cZa` ('copy', never used) on user 14 —
+  revoke-old will retire it with the rest.
+- **B7 platform half**: brain-secret fingerprint `ad22adff767e`,
+  not the dev default. Waiting for the bot side's fingerprint.
+- **secret_key not default · cookie_secure True.**
+- **FINDING — "V18-AI dead 7 days" was a DUPLICATE ROW, not a dead
+  reporter.** Login 52901228 is registered twice: `V18-AI` (heartbeat
+  12,401 min) and `copy` (heartbeat 0 min, user 14's reporter). The
+  reporter posts under user 14's key, so the other registration never
+  updates, and its three recorded exposures (EURUSD/USDJPY/ETH) are the
+  stale records v5.96 already reads as UNKNOWN. Shyam's decision:
+  delete the `V18-AI` row on /accounts (it is a registration, not a
+  broker account). Falsifier gone once one row per login remains.
+
+Rotate the leaked demo password again (shown once; do NOT paste the output anywhere):
+```
+cd /srv/brotherbot && docker compose exec app python -c "
+import secrets; from app.database import SessionLocal; from app.models.user import User; from app.security import hash_password
+db=SessionLocal(); u=db.query(User).filter_by(phone='+10000000001').first(); pw=secrets.token_urlsafe(12); u.password_hash=hash_password(pw); db.commit(); print('demo user rotated; new password (store it, never paste it):', pw)"
+```
+
+**THE PASTES, 2026-09-24 (v5.99) — one per item, box vmi3221804, in this order.**
+Deploy first (readyz must read 5.99), then:
+```
+cd /srv/brotherbot && docker compose exec app python -m scripts.security_pass status
+```
+correct: every account heartbeat under 10 min; a reporter line reading `reporter-1.9.0`
+(if it still reads 1.8.0, WINDOWS PASTE 3 has not run — that is Shyam's Windows action);
+`default=False` twice.
+```
+cd /srv/brotherbot && docker compose exec app python -m scripts.security_pass g1 --fix
+```
+correct: two lines; any `STILL VALID=True` is rotated on the spot and the new password shown ONCE — store it.
+```
+cd /srv/brotherbot && docker compose exec app python -m scripts.security_pass keys issue
+```
+correct: one NEW WRITE KEY per reporter user, shown once. Put each in that box's reporter
+env (`nssm edit`), restart the reporter, wait for one heartbeat. Then:
+```
+cd /srv/brotherbot && docker compose exec app python -m scripts.security_pass keys revoke-old
+```
+correct: `revoked [...]` for each user; `old keys kept` means that reporter has not yet
+spoken on the new key — rerun after its next heartbeat. Then `status` again: the new key's
+`last used` under 10 min, the old prefix gone.
+```
+cd /srv/brotherbot && docker compose exec app python -m scripts.security_pass fingerprint
+```
+correct: 12 hex characters. The bot side prints the same sha256[:12] over the value its
+posters send; equal = same value, and the bot's runbook log says whether it is new.
+
+**PLAT-SEC-1 — platform part (Shyam, on the dashboard; nothing typed in chat):**
+1. Two new WRITE reporter keys, one per reporter user: log in as each
+   reporter user → `/api-access` → new key, permissions *write*, label
+   the box it is for. The key is shown ONCE on that page; put it in the
+   Windows service env with the existing pastes (`nssm edit`), restart,
+   confirm a heartbeat under 10 min on `/accounts`, THEN revoke the old
+   key on the same page. Falsifier: `/accounts` shows a heartbeat after
+   the old key is revoked.
+2. Bridge key: the bot side re-posts `/webhooks/brain/bridge-config`
+   with the new value (v4.23); platform verifies `/live-bridge` reads
+   LIVE, not UNAUTHORIZED. Nothing to type on this side.
+3. v7 webhook secret — **REOPENED the same day, one word carried two
+   facts.** The bot side's witness ("the bridge answered *position 1 not
+   found* to a request carrying the value from v7's env, both boxes hold
+   the new value") describes the **v7 → Windows bridge key**. The value
+   THIS entry names is the one the bot box's posters send as
+   `X-Brain-Secret` and the platform reads as `BB_BRAIN_WEBHOOK_SECRET`.
+   Shyam did not edit the platform `.env` and ingest kept accepting posts
+   at 10:47 UTC — which is exactly what an UNROTATED shared value looks
+   like. So: UNKNOWN whether the runbook touched it. Two fingerprint
+   pastes settle it without printing a secret (first 12 hex of sha256):
+   - vmi3221804: `cd /srv/brotherbot && docker compose exec app python -c "import hashlib; from app.config import get_settings as g; print('platform brain-secret fp:', hashlib.sha256(g().brain_webhook_secret.encode()).hexdigest()[:12])"`
+   - bot box: the same sha256 over the value its posters send (the bot
+     session names the variable). Equal fingerprints = same value; the
+     bot's runbook log says whether that value is new. If it is the old
+     value: set the new one in `/srv/brotherbot/.env`, `docker compose
+     up -d app` (the app reads it at startup — item 9), set the same on
+     the bot box's posters, then one candle POST must return 200.
+Status: 0 of 3 platform-listed secrets confirmed rotated; the bridge
+key that the bot side DID rotate is the v7↔bridge key, which is the
+bot's own list. The security pass's B7 stays FAIL until all three.
+Deferred by explicit decision while DEMO; real money ends it.
+
+**RELAY (Shyam's items 6–8, 2026-09-24) — bot box only.** The platform
+has no relay: TradingView → brain.signalmesh.dev → nginx mirrors to v7;
+the platform receives read-only mirrors from the brain and nothing from
+TradingView. The A–F evidence (is the relay used, does TradingView still
+reach it, who hits it, restart cause, loopback, unit/boot persistence)
+is a bot-box paste the platform session has not seen and cannot judge;
+retire-or-guard is the bot session's call with Shyam. Recorded here so
+the item is not lost between windows.
+
+**WHO KOG IS — CLOSED 2026-10-03 (v5.110), by decision, not by answer.** Shyam:
+"forget about kog it is not useful". Retired everywhere it counted; the
+record below is kept for history. Original text:
+**WHO KOG IS — the one UNKNOWN both sides carry (2026-09-24).** No
+repository, document or page says who KOG is or where its views appear,
+and the bot side rightly refuses to post an invented view. A web search
+by the platform session (UNCONFIRMED by Shyam) finds "Knights of Gold"
+(KOG): a TradingView top author for XAUUSD publishing a weekly "KOG
+Report" with daily bias and levels, distributed through a Telegram
+channel, X, and tradewithkog.com. If that is the KOG Shyam means:
+- Telegram text posts are a text feed → the bot side builds a reader
+  and a sixth timer; every row keeps the AUTHOR's published time, never
+  the ingest time (architecture review §12).
+- TradingView chart ideas are screenshots + prose → a person types each
+  view into the bot's poster (asset, published time, horizon, stated
+  bias, levels).
+Shyam decides which, and whether this is the right KOG at all.
+Falsifier: the first row on /external whose `source` is KOG and whose
+published_at is the author's own timestamp.
+
+**THE MONTHLY REPORT CARD — nothing to build, a date to wait for.** The
+outlook scorecard (`outlook.scorecard`, outlook-score-v1, v4.53) grades
+every outlook AFTER its valid_until against the stored closed 1d candles
+and shows the grade as chips on /desk. The seven monthly views stored
+2026-09-24 expire 2026-10-24; their grades appear on the morning of
+2026-10-25 and not before — a grade before expiry would be a forecast
+wearing a mark. Falsifier: a graded monthly chip on /desk before
+2026-10-25, or none by 2026-10-27.
+
+**Security pass — platform side:** `docs/SECURITY_PASS_PLATFORM_2026-09-23.md`,
+NOT SIGNED. One code finding fixed in v5.98 (Secure cookie). Six
+UNKNOWNs, each with its paste (§G). Sign-off covers both passes.
+
+**Brain bias silent / V18 heartbeat (bot side) — timers restored 2026-09-23 21:51 UTC.**
+`push_bias.py` was in the crontab wiped by INC-0014. Four systemd timers
+now replace the crontab (bb-push-bias, bb-mirror-outcomes, bb-push-news,
+bb-weekly-outlook); first runs: bias pushed 13 symbols, platform
+`updated: 13`; outcomes posted 5, stored 5; news 80 events, stored 3.
+Falsifier still to read: bias age under 40 min on every radar row on the
+morning of 2026-09-24. Recorded by the bot's push: US10Y has no bridge
+alias and is left honestly stale — the DXY/US10Y line on the combined
+card reads UNKNOWN for US10Y by design, not by fault.
+
+**INC-0014 actor — platform session's answer:** this window did not paste
+a crontab. The transcript holds `crontab` only in the INC-0014 diagnosis
+(2026-09-22 13:41 UTC) and in today's search for that very question; the
+one `crontab -e` in this repo is DEPLOYMENT.md §7 (the platform box's
+own root backup job, vmi3221804, not shyam's account on the bot box).
+The 22 Sep 00:03 and 05:38 local replacements were not this side.
+
+**15m feed stop (item 5) — RESOLVED as transient, 2026-09-23.** The
+platform's per-timeframe count for `mt5:52834417` since 00:00 UTC read
+15m flowing: 1,616 rows, newest bar 21:15Z (bot session, developer
+8769cfb). The afternoon's 86-minute 15m gap has no named cause; the
+`⚠ FEED FAULT` line on the panel stays as the watch and the FEED FAULT
+entry below keeps its falsifier.
+
+**Item 6 — accounts, precisely:** the platform never read 52834417 as
+dead; it heartbeats. The 7-day-old heartbeat was the OTHER account
+(V18-AI) and the "not reporting" line was the REAL IC Markets EU login,
+which has no account row yet. When that login exists: register it on
+`/accounts`, its own key, the 1.9.0 reporter with the investor password.
+
+**v5.98 DEPLOYED on vmi3221804, 2026-09-24 (witness, not a word):**
+`scripts/instrument_specs.py` and its table exist only from v5.98, and
+the record paste ran inside the container and stored nine rows on
+ICMarketsEU-Demo (GOLD 100, SILVER 1000, US30 1, US100 1, BTC 1, ETH 1,
+EURUSD 100000, USDJPY 100000 JPY, OIL 100 min 0.5). Item 7's fallback is
+in place; the 1.9.0 reporter overwrites it with the terminal's reading.
+
+**Monthly outlooks LIVE through the outlook door (bot side, 2026-09-24
+10:47 UTC):** seven rows stored (ids 17–23: GOLD, SILVER, BTC, ETH,
+USDJPY, US30, US100; EURUSD/XRP/NVDA not in the poster's set), valid
+until 2026-10-24, source `bot box auto-monthly-v1`; a fifth timer
+`bb-monthly-outlook` fires 2026-10-01 21:30 CEST. These posts are also
+the platform's witness that the brain→platform secret works on both
+sides after the bot's rotation (0 unauthorized lines in bot.log, last
+alert 2026-09-24 11:00:24).
+
+**Reporter 1.9.0 ceremony (bot side, WINDOWS PASTE 3):** the gate is
+open (v5.98 deployed, above); the paste copies the file from the
+platform's live checkout and pins its hash at ee2b82002732 with the
+sidecar. Then two steps on Windows and
+both reporters restart. Falsifier: `file_sha256` on the VPS heartbeat
+equals the repo file's sha256 and `/accounts` shows `reporter-1.9.0`.
+
+**Item 7 — contract sizes: DECIDED, reporter field with a recorded fallback.**
+Table `instrument_specs` (v5.98). The 1.9.0 reporter pushes the
+terminal's own `symbol_info` on every account heartbeat and overwrites
+the relayed rows with the terminal's reading. Until the reporter is
+upgraded, the relayed probe is recorded by the §G-5 paste with its
+source. Falsifier: `/live` Lots (real) on US30 reads a number with
+"witnessed" in its note.
+
+**Historical macro actuals:** not recoverable from the one-week calendar
+source (bot side confirmed). A history source is Shyam's decision; until
+then the macro page's scorecard starts on the day the timers came back.
+
+## FEED FAULT SEEN 2026-09-23 (bot side): GOLD/SILVER 15m stopped while 1m flowed
+
+The panel read 15m STALE 86 min and 1m QUIET 2 min old for both metals at
+once. See "15m feed stop (item 5)" above for the paste that decides which
+end stopped. Platform: `⚠ FEED FAULT` names it on the panel (v5.92).
+Falsifier: 15m age > 30 min while 1m age ≤ 5 min on any tracked asset,
+outside a broker break.
+
+## MARKET BEHAVIOUR LAYER (v5.88–5.89) — what is still open
+
+- **SHYAM'S DECISION — bias validity for metals.** The council bias is
+  VALID for 24 h on the market clock (`scanner.BIAS_MAX_AGE_H`). On
+  2026-09-22 a 10 h-old bearish bias gated every BUY side while gold ran
+  4315 → 4350 with no pullback. The evidence cells (WITH-BIAS /
+  AGAINST-BIAS per behaviour, v5.89) will answer whether that gate helps
+  in BREAKOUT / MOMENTUM; a shorter window for GOLD/SILVER is a threshold
+  move and therefore Shyam's decision, never a side effect. Falsifier: an
+  AGAINST-BIAS cell at n≥20 with positive expectancy in a moving
+  behaviour while the gate still refuses it.
+- **1m feed on the reporter** (bot side): `BB_CANDLE_TFS=1m,15m,1h,4h,1d`
+  in the registry config turns the LIVE 1m row from NO SUB-15M FEED into a
+  reading; the platform prunes 1m beyond 90 days. Until then the fast read
+  says so.
+
+- **Every entry model is DARK**: evidence per GOLD/SILVER × behaviour starts
+  at n=0 on deploy and grows one row per closed bar per lane. First honest
+  reading at n≥20 per cell (~a week of bars per behaviour, longer for the
+  rare ones); nothing arms before then, and VALIDATED needs v7's fills.
+  Falsifier: an EVIDENCE STATUS other than INSUFFICIENT with n<20.
+- **Thresholds are v1 constants** (2 closes for a break, 4 closes / 0.6
+  body / 1.5 ATR for momentum, p20/p30 for compression, ±45 min event
+  window, 30 min transition). They are disclosed on the card; a change is
+  behaviour-v2, never an edit in place.
+- **Duration ("since N bars") not measured** in v1.
+
+## LIVE OPPORTUNITIES (v5.82–5.86, Shyam's work orders 2026-09-22) — what is still open
+
+- **Structural panel on real bars** (v5.86): the GOLD screenshot is
+  reproduced from its own inputs; on the box the panel reads the scalp
+  lane's 12-bar window, which is NOT Pine's gate-zone/session-range source,
+  so the levels will differ from TradingView's box by construction. Shyam
+  decides whether to add a session-range source. Falsifier: a panel whose
+  SELL/BUY arithmetic differs from Pine's for the SAME hi/lo/ATR.
+- **Lots (est)** uses Pine's $1-per-point-per-lot assumption and the
+  master MT5 account balance with a 1 % setting. **Lots (real) — DONE
+  v5.98**: sized from the witnessed `instrument_specs` table (reporter
+  1.9.0 or the recorded probe), rounded down to the lot step, refused
+  below the minimum lot or with no row.
+- **Combined context**: OIL reads UNKNOWN (not tracked); every event effect
+  reads UNKNOWN because `VALIDATED_DIRECTIONS` is empty by design — the
+  first validated (event class, asset) pair is bot-side evidence work.
+
+- **Scalp watch on real bars**: the desk scalp lane needs ≥60 closed 15m
+  bars per asset; on the box it has them. Falsifier: `/live` GOLD row
+  shows a SCALP-lane setup whose |TP1−entry| is outside $10–15, or a
+  SILVER row whose levels are not the lane's own.
+- **News understanding on the box**: `python -m scripts.news_trace GOLD`
+  must print VERIFIED with DIRECTION UNKNOWN for a real CONFLICT headline;
+  NOT VERIFIED names the step to fix. A VERIFIED chain with CORROBORATION
+  NO on a widely reported event means the publishers' tiers or the event
+  key are under-merging — a finding, not a pass.
+
+Built: `/live` + the board atop `/three-lane`, `live-opps-v1`, Telegram
+transition rule from the sweeper (the only sender). Open:
+- **Acceptance on the box**: one Telegram on a real APPROACHING→NEAR, the
+  same snapshot/levels on `/live` and `/desk`, ONE invalidation when it
+  dies, none on refresh. Falsifier: the setup journal on `/live` shows an
+  alert row with no matching Telegram, or two Telegrams for one key+state
+  within an hour, or a Telegram for a setup the page does not list.
+- **AI lane levels never refresh** (the round's own numbers). They stay
+  valid only ≤12h and while the recorded structure holds; a stronger
+  invalidation (e.g. the AI's own SL breached) is not measured yet.
+- **Telegram toggle**: the per-user `live_opportunity` event is ON by
+  default; the settings page lists it because TELEGRAM_EVENTS is
+  append-only. Shyam decides whether the second (reporter) user should
+  receive it.
+
+## NEWS FEEDS ARE CRON JOBS TOO (2026-09-22, INC-0014's fourth and fifth victims)
+
+`scripts/push_geonews.py` (every 15 min) and `scripts/push_cryptonews.py`
+run from the same box crontab that INC-0014 wiped. That is why the desk
+read "0 current · 6 stale" through a weekend of Iran/US escalation: the
+headlines never arrived. The bot side's systemd fix names three jobs
+(outcome mirror, calendar, weekly outlook); the app now pulls both feeds itself every 15 min (v5.81, `news_pull`); the box timers are a second, redundant path. Falsifier: `/news` shows a CURRENT event within 15 min of a
+Reuters/BBC headline; `geo_news.feed_state` reads LIVE (limit 6 h).
+
+## REGIME AUDIT (read-only, 2026-09-22) — `docs/REGIME_AUDIT_2026-09-22.md`
+
+Inventory, composition, where it enters and must not, build order.
+Build 1 DONE v5.81 (`market_state.py`, desk card, hit-check cut, LATE flag; no gate). Next: thirty days of cuts, then the reading (does LATE × PB lose? EXTREME × family?) with two populations before any bot-side proposal.
+
+## EVIDENCE WORK ORDER (Shyam, 2026-09-22) — build order and state
+
+1. EVIDENCE ALIGNMENT read model + card — **DONE v5.75**.
+2. CURRENT BIAS terminology split (NEWS DIRECTION · MEASURED BIAS · CURRENT PLAN) — **DONE v5.75**.
+3. KOG ingest `POST /webhooks/brain/external` + horizon binding — **DONE v5.76**, then **RETIRED v5.110** (2026-10-03, explicit decision): the door and table remain as a record; nothing counts it. Positioning context comes from the CFTC COT instead (v5.109/5.110).
+4/5. Deterministic NEWS EVIDENCE ENGINE — **the read model is DONE v5.78** (`news_now`: category, affected, transmission, freshness, corroboration, persistence, directional validation apart). Still to build: the work order's per-event schema fields the feed does not carry yet (country_region, entities per event on the desk, source_tier line, first_seen/latest_update, RESOLVED persistence) and a `/news` rendering of the same line; the classifier stays `geo_news.classify`.
+6. Connect news + KOG + market evidence to alignment — **DONE v5.78**: two layers on the card (current evidence vs validated count); v7 `news_evidence` rows read as sent.
+7. Closed-trade dataset with every evidence state — v7 rows carry it; the platform joins outcomes (hit check + attribution) — after 3.
+8. Phase 2 analysis (n≥100 per cell, out of sample, two populations) — after the floor.
+**Falsifier for 1:** GOLD with a LIVE bearish council push and a fresh approved SELL reads ALIGNED BEARISH; post a fresh KOG 4H BULLISH report and it reads MIXED naming KOG against the plan and the bias; let the plan expire and it reads UNKNOWN with the plan shown as EXPIRED, never dropped.
+
+## OLD LISTED JOB — CLOSED 2026-09-22 (v5.74)
+
+The three platform items the soak left open are done and tested: the
+shared-ticket finding (record #9's self-contradiction), the
+`broker_comment` mapping on v7 decision rows (V7ATTR01's platform half),
+and RETIRED-not-silent in bias_coverage. **Still bot-side:** the BTC
+orphan 1937493065 on 52901228 with an EMPTY comment (v18 fills carry
+`v18-pinetrust-A`): manual, or a placer that is not the executor; and an
+executor reply of "submitted" for a decision that reused an existing
+position (say EXISTING). **Falsifier for V7ATTR01:** the next v7 fill
+that closes inside one heartbeat interval still joins, because the
+decision row mapped it at placement.
 
 ## CRYPTO NEWS FEEDS — what is still dark (2026-09-22, v5.73 live)
 
@@ -1338,8 +1909,8 @@ a named fault state), and a Jinja `[key]` lookup is banned in favour of
 
 
 **PLAT-SEC-1 — rotate the shared secrets that have been through a chat
-window.** THREE now: the **v7 webhook secret** (pasted weeks ago, never
-rotated), the **bridge key** for the live chart feed (issued
+window.** THREE; one closed: the **v7 webhook secret** (pasted weeks ago;
+ROTATED AND WITNESSED 2026-09-24, see the ledger at the top), the **bridge key** for the live chart feed (issued
 2026-08-19, delivered through chat with the last two characters withheld
 and completed by hand on the server), and the **MT5 reporter API key**
 `bb_…` (pasted in full on 2026-08-21 while sharing the reporter's env

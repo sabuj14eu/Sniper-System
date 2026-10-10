@@ -1,0 +1,61 @@
+{% extends "dash/_base.html" %}
+{% block content %}
+<meta http-equiv="refresh" content="60">
+{# v5.86 — THIS PAGE IS FOR TRADE. Pine-style structural panels re-read every minute; history lives on /live/journal. #}
+<div class="flex flex-wrap items-baseline justify-between gap-2 mb-2">
+  <h1 class="text-xl md:text-2xl font-bold text-white">⚡ Live — {{ now.strftime('%H:%M') }} UTC</h1>
+  <a href="/live/journal" class="text-xs text-slate-400 underline">📜 journal · news pipeline · full board →</a>
+</div>
+<div class="rounded-xl border {{ 'border-emerald-600/50' if live.count else 'border-slate-800' }} bg-slate-900 px-3 py-2 mb-3 text-sm">
+  <b class="text-white">⚡ LIVE OPPORTUNITIES: {{ live.count }}</b>
+  {% for s in live.live %}
+  <span class="inline-block ml-2 text-xs {{ 'text-emerald-300' if s.direction == 'BUY' else 'text-rose-300' }}">{{ s.icon }} {{ s.symbol }} {{ s.order_type }} @ {{ s.entry_txt }} · {{ s.atr_away }} ATR · {{ s.state }} · {{ s.source_label }} · MT5 {{ s.mt5.state }}</span>
+  {% else %}<span class="text-xs text-slate-500 ml-2">nothing within 3 ATR{% if live.stale %} · STALE: {{ live.stale | map(attribute='symbol') | join(', ') }}{% endif %}</span>{% endfor %}
+  {% if brain and brain.state != 'RUNNING' %}<span class="text-[10px] text-amber-300 ml-2">🧠 council status {{ brain.state }}{% if brain.age_min is not none %} {{ brain.age_min }}m{% endif %} — a feed, not a gate</span>{% endif %}
+</div>
+{# v5.102 — SESSION CARDS: the session's 1–3 pending orders, entry/SL/TP1/TP2/asset only; read from the store, never computed here #}
+{% if cards %}
+<div class="rounded-xl border border-amber-500/40 bg-slate-900 px-3 py-2 mb-3">
+  {% for rec in cards %}
+  <div class="text-sm font-bold text-white">🎴 {{ rec.session }} CARDS <span class="text-[10px] font-normal text-slate-500">· {{ rec.at[11:16] }} UTC · pending orders only · cancel at session end</span></div>
+  {% if rec.cards %}
+  <div class="grid grid-cols-1 md:grid-cols-3 gap-2 mt-1 mb-2">
+    {% for c in rec.cards %}
+    <div class="rounded-lg border border-slate-700 bg-slate-950 p-2 text-sm">
+      <div class="font-bold {{ 'text-emerald-300' if c.side == 'BUY' else 'text-rose-300' }}">{{ c.symbol }} · {{ c.order_type }}</div>
+      <div class="font-mono text-white">Entry {{ c.entry }}</div>
+      <div class="font-mono text-slate-300">SL {{ c.sl }}</div>
+      <div class="font-mono text-slate-300">TP1 {{ c.tp1 }} · TP2 {{ c.tp2 }}</div>
+      <div class="text-[10px] text-slate-500">{{ c.lots if c.lots is not none else 'NOT SIZED' }} lots · {{ c.atr_away }} ATR · {{ c.model }} · {{ c.evidence }}</div>
+      {% if c.chain %}<details class="text-[10px] text-slate-500 mt-1"><summary class="cursor-pointer">decision chain</summary>
+        <div class="mt-1 text-slate-400">COUNTED:</div>{% for x in c.chain.counted %}<div>→ {{ x }}</div>{% endfor %}
+        <div class="mt-1 text-amber-300/80">CONTEXT, NOT COUNTED:</div>{% for x in c.chain.context_not_counted %}<div>· {{ x }}</div>{% endfor %}
+      </details>{% endif %}
+    </div>
+    {% endfor %}
+  </div>
+  {% else %}<div class="text-xs text-amber-300 mb-2">NO CARD — {{ rec.refusals[:3] | join(' · ') }}</div>{% endif %}
+  {% endfor %}
+  <div class="text-[10px] text-slate-600">session-cards-v1 · not an automatic order · the same levels as the panels below</div>
+</div>
+{% endif %}
+{% include "dash/_scalp_watch.html" %}
+<div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+  <h3 class="font-semibold text-white text-sm">📐 Structural panels <span class="text-[10px] text-slate-500 font-normal">· Pine's pending box, re-read from the platform's closed 15m bars · both sides shown, gate word says which is valid · you place every order in MT5</span></h3>
+  {# v5.97 — GOLD, SILVER, US100 always; one more on request; the board above still counts every asset #}
+  <form method="get" action="/live" class="flex items-center gap-1 text-xs" id="focus-form">
+    <label for="focus" class="text-slate-400">+ panel</label>
+    <select name="focus" id="focus" onchange="this.form.submit()" class="bg-slate-800 border border-slate-700 rounded px-2 py-1 text-slate-200">
+      <option value="" {% if not focus %}selected{% endif %}>— none —</option>
+      {% for s in others %}<option value="{{ s }}" {% if focus == s %}selected{% endif %}>{{ s }}</option>{% endfor %}
+      <option value="all" {% if focus == 'ALL' %}selected{% endif %}>all {{ others | length }} others (slower)</option>
+    </select>
+    <noscript><button class="border border-slate-700 rounded px-2 py-1 text-slate-300">show</button></noscript>
+  </form>
+</div>
+<div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3 mb-4">
+  {% for p in panels %}<div id="panel-{{ p.symbol }}">{% include "dash/_structural_panel.html" %}</div>{% endfor %}
+</div>
+<div class="text-[10px] text-slate-600">structural-panel-v1: entry = structural edge ∓ pipZone · SL 1.5 ATR + 0.05 · TP1 half range (0.10 ATR pull-in) · TP2 opposite edge · lots est = balance × {{ panels[0].risk_pct if panels else 1.0 }}% / |entry − SL| ($1 per point per lot, as Pine) · stop triggers = edges ± pipZone with the validated 1.5 / 1.0 / 1.8 ATR ladder. Refreshes every minute. No automatic order.
+{% if timing %}<br>built in {{ timing.total }} s · board (all {{ live._snapshots | length }} assets) {{ timing.board }} s · {{ panels | length }} panels {{ timing.panels }} s — a slow number here is a fact to report, not a guess.{% endif %}</div>
+{% endblock %}

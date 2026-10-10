@@ -947,6 +947,159 @@ async def brain_geonews(request: Request, db: Session = Depends(get_db),
     return {"ok": True, **counts}
 
 
+@router.post("/brain/external")
+async def brain_external(request: Request, db: Session = Depends(get_db),
+                         x_brain_secret: str | None = Header(None)):
+    """🧭 v5.76 — external technical views (KOG first), the door the
+    storage had been waiting for since v5.63 (work order, build order 3).
+
+    Body: {"source": "KOG", "items": [{
+        "instrument" | "symbol": "GOLD",
+        "published_at": "ISO8601 — the AUTHOR's timestamp, never the ingest time",
+        "reported_at": "ISO8601, only if different from published_at",
+        "author": "…", "horizon": "4H | 1H | 15M | DAILY | WEEKLY | MONTHLY | INTRADAY",
+        "directional_statement" | "stated_bias": "BULLISH | BEARISH | NEUTRAL",
+        "title": "…", "summary": "…", "url": "…",
+        "levels" | "support" | "resistance": [{"price": 4180, "kind": "support", "note": "…"}]
+    }]}
+
+    EXTERNAL EVIDENCE, never an order: stored, dated, judged fresh
+    against its OWN horizon, shown on the desk and counted by the
+    alignment only when fresh for the lane. It creates no entry, stop or
+    target and reaches no planner, council or executor (tests over the
+    import graph). Author and reported_at ride in `ingest_note`
+    (append-only, no schema change). A report with no published_at or no
+    instrument is SKIPPED and counted, never guessed.
+    """
+    _check_secret(x_brain_secret)
+    from app.services.external import store
+
+    body = await request.json()
+    items = body.get("items") or body.get("reports") or []
+    if not isinstance(items, list):
+        raise HTTPException(400, "items must be a list")
+    source = str(body.get("source") or "KOG")[:32]
+    norm = []
+    for it in items[:100]:
+        if not isinstance(it, dict):
+            continue
+        levels = list(it.get("levels") or [])
+        for kind in ("support", "resistance"):
+            for lv in it.get(kind) or []:
+                levels.append({**lv, "kind": kind} if isinstance(lv, dict) else {"price": lv, "kind": kind})
+        note_bits = [f"author={it['author']}" for _ in [0] if it.get("author")]
+        if it.get("reported_at") and it.get("reported_at") != it.get("published_at"):
+            note_bits.append(f"reported_at={it['reported_at']}")
+        norm.append({
+            "symbol": canonical_symbol(str(it.get("instrument") or it.get("symbol") or "")),
+            "published_at": it.get("published_at"), "horizon": it.get("horizon"),
+            "stated_bias": it.get("directional_statement") or it.get("stated_bias"),
+            "title": it.get("title") or it.get("headline") or "", "summary": it.get("summary") or "",
+            "url": it.get("url") or "", "levels": levels, "external_id": it.get("external_id"),
+            "ingest_note": "; ".join(note_bits + ["status=EXTERNAL EVIDENCE"]),
+        })
+    counts = store(db, norm, source=source)
+    db.add(WebhookLog(source="brain", endpoint="/webhooks/brain/external",
+                      payload={"batch": len(items), "source": source, **counts}))
+    db.commit()
+    return {"ok": True, "source": source, **counts}
+
+
+@router.post("/metal/telemetry")
+async def metal_telemetry(request: Request, db: Session = Depends(get_db),
+                          x_brain_secret: str | None = Header(None)):
+    """🥇 v5.105 — the NRTR Gold/Silver EA's ANALYSIS ONLY heartbeat
+    (`NRTR_QML_MetalScalper` 1.6.0, a DEMO data witness on the Windows
+    box). Body: the EA's snapshot, `{"system":"NQ-EA","kind":"telemetry",
+    "mode":"ANALYSIS_ONLY","symbol":"XAUUSD","metal":"GOLD", …}` — stored
+    VERBATIM (append-only; unknown keys pass through) under the platform's
+    own receipt clock, and read back only by `services/metal_analysis`
+    for the /metal page.
+
+    NOT A SIGNAL DOOR: nothing here touches `Signal`, a lane, a plan, a
+    gate, a threshold or an executor, and a body whose `mode` is not
+    ANALYSIS_ONLY or whose `kind` is not telemetry is refused (400) rather
+    than reinterpreted. The receiver reports what it stored, so both ends
+    can compare (a push is not delivered until the receiver says so).
+    """
+    _check_secret(x_brain_secret)
+    from app.services.metal_analysis import store
+
+    body = await request.json()
+    if not isinstance(body, dict):
+        raise HTTPException(400, "body must be a JSON object")
+    try:
+        result = store(db, body, utcnow())
+    except ValueError as exc:
+        raise HTTPException(400, str(exc))
+    db.add(WebhookLog(source="nrtr-ea", endpoint="/webhooks/metal/telemetry",
+                      payload={"symbol": result["symbol"], "account_mode": result["account_mode"],
+                               "skew_sec": result["skew_sec"], "pruned": result["pruned"]}))
+    db.commit()
+    return {"ok": True, **result}
+
+
+@router.post("/crypto/telemetry")
+async def crypto_telemetry(request: Request, db: Session = Depends(get_db),
+                           x_brain_secret: str | None = Header(None)):
+    """🪙 v5.107 — the NRTR crypto EA's ANALYSIS ONLY heartbeat
+    (`NRTR_QML_CryptoScalper`, the metal EA's derived twin, a DEMO data
+    witness). The same snapshot as the metal door plus `asset_class:
+    crypto` and `coin`; stored VERBATIM under a canonical coin ticker and
+    rule `crypto-analysis-v1`, read back only by `services/crypto_analysis`
+    for the /crypto page. A metal, a forex pair or a body without
+    `asset_class: crypto` is refused (400) — the two doors never
+    reinterpret each other's asset class. NOT A SIGNAL DOOR: nothing here
+    touches `Signal`, a lane, a plan, a gate, a threshold or an executor.
+    """
+    _check_secret(x_brain_secret)
+    from app.services.crypto_analysis import store
+
+    body = await request.json()
+    if not isinstance(body, dict):
+        raise HTTPException(400, "body must be a JSON object")
+    try:
+        result = store(db, body, utcnow())
+    except ValueError as exc:
+        raise HTTPException(400, str(exc))
+    db.add(WebhookLog(source="nrtr-ea", endpoint="/webhooks/crypto/telemetry",
+                      payload={"symbol": result["symbol"], "account_mode": result["account_mode"],
+                               "skew_sec": result["skew_sec"], "pruned": result["pruned"]}))
+    db.commit()
+    return {"ok": True, **result}
+
+
+@router.post("/forex/telemetry")
+async def forex_telemetry(request: Request, db: Session = Depends(get_db),
+                          x_brain_secret: str | None = Header(None)):
+    """💱 v5.115 — the NRTR forex EA's ANALYSIS ONLY heartbeat
+    (`NRTR_QML_ForexScalper`, the metal engine with a forex asset layer,
+    a DEMO data witness). The same snapshot as the metal door plus
+    `asset_class: forex`, `pair_class`, `base`, `quote` and `strength`;
+    stored VERBATIM under the canonical six-letter pair and rule
+    `forex-analysis-v1`, read back only by `services/forex_analysis` for
+    the /forex page. A metal, a coin or a body without `asset_class:
+    forex` is refused (400) — the three doors never reinterpret each
+    other's asset class. NOT A SIGNAL DOOR: nothing here touches
+    `Signal`, a lane, a plan, a gate, a threshold or an executor.
+    """
+    _check_secret(x_brain_secret)
+    from app.services.forex_analysis import store
+
+    body = await request.json()
+    if not isinstance(body, dict):
+        raise HTTPException(400, "body must be a JSON object")
+    try:
+        result = store(db, body, utcnow())
+    except ValueError as exc:
+        raise HTTPException(400, str(exc))
+    db.add(WebhookLog(source="nrtr-ea", endpoint="/webhooks/forex/telemetry",
+                      payload={"symbol": result["symbol"], "account_mode": result["account_mode"],
+                               "skew_sec": result["skew_sec"], "pruned": result["pruned"]}))
+    db.commit()
+    return {"ok": True, **result}
+
+
 @router.post("/brain/incident")
 async def brain_incident(request: Request, db: Session = Depends(get_db),
                          x_brain_secret: str | None = Header(None)):

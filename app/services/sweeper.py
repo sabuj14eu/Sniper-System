@@ -142,6 +142,28 @@ def sweep_subscriptions(db: Session) -> int:
     return touched
 
 
+def _news_pull() -> str:
+    """v5.81 — the headline feeds, pulled by the app itself (INC-0014)."""
+    try:
+        from app.services.news_pull import maybe_pull
+
+        return maybe_pull()
+    except Exception as exc:                     # noqa: BLE001
+        log.warning("news pull scheduling fault: %s", exc)
+        return "fault"
+
+
+def _cot_pull() -> str:
+    """v5.109 — the CFTC Commitments of Traders rows (weekly), pulled by the app itself."""
+    try:
+        from app.services.cot import maybe_pull
+
+        return maybe_pull()
+    except Exception as exc:                     # noqa: BLE001
+        log.warning("cot pull scheduling fault: %s", exc)
+        return "fault"
+
+
 def run_sweep(db: Session) -> dict:
     from app.services.outcomes import compute_outcomes
 
@@ -306,4 +328,29 @@ def run_sweep(db: Session) -> dict:
         log.exception("candidate funnel failed")
     if any(result.values()):
         log.info("sweep: %s", result)
+    result["news_pull"] = _news_pull()
+    result["cot_pull"] = _cot_pull()
+    # v5.82 — the live opportunity board: build from the newest snapshots,
+    # reconcile against the stored setup states, send the transition
+    # alerts. The ONLY place that writes live_opp_states or sends — a
+    # page render never does, so a refresh cannot duplicate an alert.
+    try:
+        from app.services.live_opps import sweep as _live_sweep
+
+        lr = _live_sweep(db)
+        if lr.get("alerts") or lr.get("death_alerts") or lr.get("fault"):
+            result["live_opps"] = lr
+    except Exception:
+        log.exception("live opportunities failed")
+    # v5.102 — the session cards: once per session per day, 30 min after the
+    # open on the exchange clock; the ONLY sender of that message.
+    try:
+        from app.services.session_cards import sweep_cards
+
+        cr = sweep_cards(db)
+        if cr.get("sent") or cr.get("fault"):
+            result["session_cards"] = cr
+    except Exception:
+        db.rollback()
+        log.exception("session cards failed")
     return result

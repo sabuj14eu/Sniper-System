@@ -1,0 +1,48 @@
+{# v5.84 — 🟨 GOLD + SILVER SCALP WATCH (scalp-watch-v1). An attention tool: the currently
+   valid short-horizon setup and its source, never a combined signal. NO VALID SCALP is a row. #}
+<div class="bg-slate-900 border border-amber-600/40 rounded-xl p-4 mb-6" id="scalp-watch">
+  <div class="flex flex-wrap items-baseline justify-between gap-2 mb-1">
+    <h3 class="text-lg font-bold text-white">🟨 GOLD + SILVER — SCALP WATCH
+      <span class="text-xs text-slate-500 font-normal">· scalp-watch-v1 · one source per row, first valid of PINE → desk scalp lane → BOT · AI never</span></h3>
+    <span class="text-[11px] text-slate-500">GOLD target scale ${{ '%.0f' % 10 }}–${{ '%.0f' % 15 }} on the source's OWN TP1 (a filter, never a manufactured level) · SILVER on its own ATR/structure</span>
+  </div>
+  <div class="overflow-x-auto"><table class="data w-full text-xs">
+    <tr><th>Asset</th><th>Direction</th><th class="text-right">Entry</th><th class="text-right">SL</th><th class="text-right">TP</th>
+      <th class="text-right">Distance</th><th>State</th><th>Combined context</th><th>MT5</th><th>Reason</th><th>Updated</th></tr>
+    {% for r in live.scalp %}
+    {% if r.valid %}
+    <tr class="{{ 'bg-emerald-500/5' if r.state == 'AT ZONE' else '' }}">
+      <td class="font-bold text-white">{{ r.symbol }} <span class="text-[10px] text-slate-500">{{ r.setup.source_label }}</span></td>
+      <td class="{{ 'text-emerald-400' if r.setup.direction == 'BUY' else 'text-rose-400' }}">{{ r.setup.order_type }}</td>
+      <td class="font-mono text-right text-white">{{ r.setup.entry_txt }}</td>
+      <td class="font-mono text-right">{{ r.setup.sl_txt }}</td>
+      <td class="font-mono text-right">{{ r.setup.tp1_txt }} / {{ r.setup.tp2_txt }}</td>
+      <td class="font-mono text-right">{{ r.setup.atr_away }} ATR</td>
+      <td><b>{{ r.icon }} {{ r.state }}</b></td>
+      {# v5.86 — combined-context-v1, compact: state · news · macro · war (context, never a signal) #}
+      <td class="text-[11px]">{% if r.combined %}<b class="{{ 'text-emerald-300' if r.combined.state == 'ALIGNED' else 'text-rose-300' if r.combined.state == 'CONFLICT' else 'text-amber-300' }}">{{ r.combined.label }}</b>
+        <div class="text-[10px] text-slate-500">behaviour {{ r.combined.behaviour }} · model {{ r.combined.model }} · evidence {{ r.combined.evidence }} (n={{ r.combined.evidence_n }})<br>news {{ r.combined.news }} · macro {{ r.combined.macro }} · war {{ r.combined.war }} · DXY {{ r.combined.dxy }}</div>{% else %}—{% endif %}</td>
+      <td class="text-[11px] {{ 'text-fuchsia-300' if r.mt5.state == 'POSITION OPEN' else 'text-amber-300' if r.mt5.state != 'NONE' else 'text-slate-400' }}"><b>{{ r.mt5_word }}</b>
+        <div class="text-[10px] text-slate-500">{{ r.mt5.note }}</div></td>
+      <td class="text-slate-400">{{ r.reason }} · market state {{ r.market_state or 'UNKNOWN' }} · news {{ r.setup.news }}</td>
+      <td class="text-[10px] text-slate-500">{{ r.updated.strftime('%H:%M') }} UTC · snapshot {{ r.snapshot }} · candle {% if r.candle_ts %}{{ r.candle_ts[11:16] }}{% else %}—{% endif %} · age {{ r.age_min | round(0) | int if r.age_min is not none else '—' }} min</td>
+    </tr>
+    {% else %}
+    <tr>
+      <td class="font-bold text-white">{{ r.symbol }}</td>
+      <td colspan="6" class="text-slate-400"><b class="text-slate-300">NO VALID SCALP</b>
+        <div class="text-[10px] text-slate-500">{{ r.reason }}</div></td>
+      <td class="text-[11px]">{% if r.combined %}<b class="{{ 'text-emerald-300' if r.combined.state == 'ALIGNED' else 'text-rose-300' if r.combined.state == 'CONFLICT' else 'text-amber-300' }}">{{ r.combined.label }}</b>
+        <div class="text-[10px] text-slate-500">behaviour {{ r.combined.behaviour }} · model {{ r.combined.model }} · evidence {{ r.combined.evidence }} (n={{ r.combined.evidence_n }})<br>news {{ r.combined.news }} · macro {{ r.combined.macro }} · war {{ r.combined.war }} · DXY {{ r.combined.dxy }}</div>{% else %}—{% endif %}</td>
+      <td class="text-[10px] text-slate-500">market state {{ r.market_state or 'UNKNOWN' }}</td>
+      <td class="text-[10px] text-slate-500">{{ r.updated.strftime('%H:%M') }} UTC{% if r.snapshot %} · snapshot {{ r.snapshot }}{% endif %}</td>
+    </tr>
+    {% endif %}
+    {% else %}
+    <tr><td colspan="11" class="text-slate-500 py-2">{{ live.scalp_fault or 'scalp watch not built' }}</td></tr>
+    {% endfor %}
+  </table></div>
+  <div class="text-[11px] text-slate-600 mt-2">Telegram "⚡ SIGNALMESH — GOLD SCALP CHECK" when a valid scalp enters NEAR / AT ZONE, through the
+    same transition and cooldown rule as the board above (a PINE or BOT winner is alerted once, by the board, with a "Scalp watch" line).
+    MT5 exposure shown from the heartbeat. No SMS. No automatic order. You decide in MT5.</div>
+</div>

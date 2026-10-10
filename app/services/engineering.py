@@ -146,7 +146,7 @@ def check_bias_coverage(db: Session) -> tuple[str, str, list]:
     from app.services.market_time import aware
     from app.services.scanner import bias_freshness
 
-    silent, never, unreachable, invalid, quiet = [], [], [], 0, []
+    silent, never, unreachable, invalid, quiet, retired = [], [], [], 0, [], []
     for row in db.query(MarketBias).all():
         valid, stale_h = bias_freshness(row, row.symbol)
         if valid is not None:
@@ -169,6 +169,11 @@ def check_bias_coverage(db: Session) -> tuple[str, str, list]:
         # making, when it never started (v4.99's sentinel).
         if row.updated_at is not None and aware(row.updated_at) <= NEVER_POSTED + _td(days=1):
             never.append(row.symbol)
+        elif is_retired(row.symbol):
+            # v5.74 — RETIRED by a logged human decision (USA500, 3 Sep; out of
+            # the bias core set 15 Sep) is not "silent": silence is a fault,
+            # retirement is a fact. Named apart, never AMBER.
+            retired.append(f"{row.symbol} ({is_retired(row.symbol)[0][:10]})")
         elif stale_h and stale_h > BIAS_DEAD_D * 24:
             silent.append(f"{row.symbol} {stale_h/24:.0f}d")
         elif stale_h and stale_h > BIAS_STALE_H:
@@ -192,6 +197,8 @@ def check_bias_coverage(db: Session) -> tuple[str, str, list]:
     if unreachable:
         tail += (f" · UNREACHABLE alias rows (frozen, cannot ever update): "
                  f"{', '.join(sorted(unreachable)[:8])}")
+    if retired:
+        tail += f" · RETIRED by decision (not silent): {', '.join(sorted(retired)[:8])}"
     if silent:
         return "AMBER", f"brain silent on {', '.join(sorted(silent)[:8])}" + tail, [
             {"service": "brain", "symbol": "", "title": "bias push coverage gap",

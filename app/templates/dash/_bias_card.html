@@ -25,7 +25,7 @@
   {% if bias %}
   <div class="rounded-xl border p-3 {{ state_style.get(bias.state, state_style['UNKNOWN']) }}">
     <div class="flex items-baseline gap-2">
-      <span class="text-xs font-bold tracking-wide opacity-80">🧭 CURRENT BIAS</span>
+      <span class="text-xs font-bold tracking-wide opacity-80" title="v5.75: formerly titled CURRENT BIAS — this card is the NEWS-derived direction, validated evidence only; the measured bias and the current plan are separate words in the alignment card above">📰 NEWS DIRECTION</span>
       <span class="text-xs font-bold">{{ bias.symbol }}</span>
       {% if bias.validated %}
       <span class="ml-auto text-[10px] px-1.5 py-0.5 rounded bg-emerald-900/60 text-emerald-300 font-bold"
@@ -42,7 +42,7 @@
 
     <div class="text-[10px] opacity-70 mt-2 space-y-0.5">
       {% if bias.event_type %}
-      <div>📰 News: <b>{{ bias.impact }}</b> / {{ bias.event_type }}</div>{% endif %}
+      <div>📰 News: <b>{{ bias.impact }}</b> / {{ bias.event_type }}{% if news %} · {{ news.current_event_count }} current · {{ news.stale_event_count }} stale{% if not news.current_event_count %} — the event named here is not current{% endif %}{% endif %}</div>{% endif %}
       <div>📊 Direction confidence: <b>{{ bias.direction_confidence }}</b>
         · Event confidence: <b>{{ bias.event_confidence }}</b></div>
       <div>📈 Evidence: <b>n={{ bias.evidence_n }}</b> ({{ bias.evidence_tier }})</div>

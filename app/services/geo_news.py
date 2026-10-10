@@ -183,10 +183,17 @@ CATEGORIES: list[tuple[str, str, list[str], list[str]]] = [
         r"|ship|tanker|convoy|border|embassy|barracks|airfield)",
         r"\bannihilat", r"\bmajor (strike|escalation)\b",
     ]),
-    ("ENERGY", HIGH, ["OIL", "GOLD"], [
+    ("ENERGY", HIGH, ["OIL", "GOLD", "SILVER"], [
         r"\boil (field|facility|refiner|tanker|pipeline|supply|export)",
         r"\brefiner(y|ies)\b", r"\bpipeline\b", r"\bstrait of hormuz\b",
         r"\bopec\b", r"\bcrude\b", r"\benergy infrastructure\b",
+        # v5.94 — fuel policy: "US export ban on diesel" classified as OTHER and reached no
+        # market. A refined-fuel export ban is an energy event; the class names the CANDIDATE
+        # event, the asset map is a convention, the direction stays UNKNOWN as everywhere.
+        r"\bdiesel\b", r"\bgasoline\b", r"\bpetrol\b", r"\bjet fuel\b", r"\bheating oil\b",
+        r"\bnatural gas\b", r"\blng\b", r"\bfuel (export|ban|crisis|shortage|price|supply)",
+        r"\bexport ban\b", r"\bexport (curb|limit|restriction)s?\b", r"\benergy (export|crisis|shortage|price)",
+        r"\bfuel export", r"\bstrategic petroleum reserve\b",
     ]),
     ("SANCTIONS", MEDIUM, ["GOLD", "OIL", "US100", "NAS100", "NVDA",
                            "BTC", "ETH", "LTC", "LINK", "SOL", "XRP", "DXY"], [

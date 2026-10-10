@@ -153,7 +153,22 @@ def session_command(request: Request, db: Session = Depends(get_db),
 
 # --- Session Analysis + Decision Funnel (P1 close-out) ----------------------
 
-SESSION_WINDOWS = [("ASIA", 0, 7), ("LONDON", 7, 13), ("NEW YORK", 13, 21)]
+SESSION_NAMES = ["ASIA", "LONDON", "NEW YORK"]      # v5.101 — bounds come from market_time.session_bounds
+
+
+def session_windows(day=None) -> list[tuple[str, int, int]]:
+    """v5.101 — the day's session windows as UTC hours [h0, h1), from the
+    exchange clocks with the overlap rule (Asia ends when London opens,
+    London ends when New York opens). Replaces the fixed tuple that was
+    an hour late for New York all summer. Whole hours: every clock here
+    sits on a whole-hour UTC offset."""
+    from app.models.user import utcnow
+    from app.services.market_time import session_bounds
+
+    day = day or utcnow()
+    lo_o, _ = session_bounds("LONDON", day)
+    ny_o, ny_c = session_bounds("NEW YORK", day)
+    return [("ASIA", 0, lo_o.hour), ("LONDON", lo_o.hour, ny_o.hour), ("NEW YORK", ny_o.hour, ny_c.hour)]
 
 PLAN_CODES = [("stale market data", "DATA_STALE"), ("high-impact news", "NEWS_HIGH"),
               ("EXPIRED", "PLAN_EXPIRED"), ("conflict:", "BIAS_CONFLICT"),
@@ -283,10 +298,16 @@ def session_analysis(request: Request, db: Session = Depends(get_db),
     closed_trades = (db.query(Trade)
                      .filter(Trade.user_id == user.id, Trade.status == "closed").all())
     sessions = []
-    for name, h0, h1 in SESSION_WINDOWS:
+    from app.services.market_time import session_bounds
+
+    for name in SESSION_NAMES:
+        o, c = session_bounds(name, day0)
+        if name == "LONDON":                       # London ends when New York opens (overlap rule)
+            c = min(c, session_bounds("NEW YORK", day0)[0])
+        if name == "ASIA":                         # Asia ends when London opens
+            c = min(c, session_bounds("LONDON", day0)[0])
         evs = (db.query(EconomicEvent)
-               .filter(EconomicEvent.event_time >= day0 + timedelta(hours=h0),
-                       EconomicEvent.event_time < day0 + timedelta(hours=h1))
+               .filter(EconomicEvent.event_time >= o, EconomicEvent.event_time < c)
                .order_by(EconomicEvent.event_time).all())
         bucket = [s for s in decided if session_of(s.created_at) == name]
         wins = sum(1 for s in bucket if s.outcome == "win")

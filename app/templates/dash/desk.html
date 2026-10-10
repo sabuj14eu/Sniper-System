@@ -40,9 +40,18 @@
 
    The geopolitical-coverage notice it carried (`DOES NOT COVER`) lives
    on in the NEWS CONTEXT block, which is where a coverage gap belongs. ══ #}
+{% include "dash/_alignment_card.html" %}
+{% include "dash/_combined_card.html" %}
+{% if panel %}
+{# v5.89 — one panel component on both pages: what /live shows for this asset, here too, unchanged #}
+<div class="mb-4">
+  <div class="text-[11px] text-slate-500 mb-1">📐 STRUCTURAL PANEL — the same read as /live (Pine box arithmetic, both sides, gate word). The LANES below are the platform's own engines: one side, gated, journaled. Two instruments, one market — the panel is what you place, the lanes are what the journal scores.</div>
+  {% set p = panel %}{% include "dash/_structural_panel.html" %}
+</div>
+{% endif %}
+{% include "dash/_market_state_card.html" %}
 {% include "dash/_bias_card.html" %}
 {% include "dash/_crypto_news_card.html" %}
-{% include "dash/_external_card.html" %}
 {% include "dash/_news_facts.html" %}
 
 {# ══ 🗺️ OUTLOOK CHIPS (v4.53) — the desk is the main page, so the
@@ -789,6 +798,17 @@
   <div class="text-[11px] text-rose-400/80 mt-2">💀 Invalidation: {{ lane.invalidation.note }}</div>
   {% endif %}
   {{ why_block(lane.validity) }}
+  {# v5.104 — DECISION CHAIN: what counted toward this lane's verdict, and what was only context #}
+  {% if lane.get('chain') %}
+  <details class="text-[10px] mt-2 border-t border-slate-800 pt-1">
+    <summary class="cursor-pointer text-slate-400 font-semibold">🔗 DECISION CHAIN — {{ lane.label }}</summary>
+    <div class="mt-1 text-emerald-300/80 font-semibold">COUNTED</div>
+    {% for x in lane.chain.counted %}<div class="text-slate-400">→ {{ x }}</div>{% endfor %}
+    <div class="mt-1 text-amber-300/80 font-semibold">NOT COUNTED — context only</div>
+    {% for x in lane.chain.not_counted %}<div class="text-slate-500">· {{ x }}</div>{% endfor %}
+    <div class="text-slate-600 mt-1">decision-chain-v1 · no voting between sources · an unvalidated input never creates, confirms or modifies a level or a verdict</div>
+  </details>
+  {% endif %}
 </div>
 {% endfor %}
 </div>

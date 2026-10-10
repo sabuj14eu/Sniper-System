@@ -55,7 +55,7 @@ Bot side: implemented and tested in the repos (v7 284 tests, brain 121 + 76), DA
 Not deployed. The UI side can build against this contract now using the field names above; the
 first live `route` values arrive after the v7 deploy of this branch.
 
-7. **ASK-ROUTE-3 — the second population for the exit replay (bot side, v7).** Platform v5.119
+7. **ASK-ROUTE-3 — the second population for the exit replay (bot side, v7).** Platform v5.120
    replays variant C (NRTR(14, 2.0) regime-flip close on 15m + 3-bar time stop) over the broker's
    closed trades, per arm / route / symbol (`services/exit_replay.py`, `scripts/exit_replay.py`).
    Evidence Authority needs v7's own population to agree before any exit rule moves. Asks, all
@@ -83,7 +83,7 @@ UI rule: independent_bot is one population PER ENGINE; it is orthogonal to `sour
 in both modes), so a `pine_mirror` and an `independent_bot` fill in the same window is not a
 two-routes finding; `pine_mirror` + `council_forward` traded in one window still is.
 
-## 5. Platform implementation status (UI side, v5.115, 2026-10-10)
+## 5. Platform implementation status (UI side, v5.116, 2026-10-10)
 
 Built and tested on the platform, against the field names above, before the first live
 `route` value exists:
@@ -100,7 +100,7 @@ Built and tested on the platform, against the field names above, before the firs
 | soak board | dimension **7 · routes kept apart** (UNKNOWN → CLEAN / FINDING / CANNOT SEPARATE), findings `forward_without_id`, `forward_unmatched`, `forward_unanswered`, `two_routes_traded`, `gate_invalid_yet_traded` | IMPLEMENTED · TESTED |
 | lanes | the Trade Desk lanes read no v7 row today (no pooling exists to undo). Law recorded: any lane-vs-v7 comparison takes the v7 side **per route**, `route` before side and with-trend (`desk.distance_confounders` order) | DOCUMENTED, nothing to build until a lane page reads v7 fills |
 
-Deployment of v5.115 to the box: NOT DONE from this window (no box access). Until deployed, every
+Deployment of v5.116 to the box: NOT DONE from this window (no box access). Until deployed, every
 route cell on app.signalmesh.dev is absent, not UNKNOWN.
 
 ## 6. What the UI side needs from the bot side (asks, append-only, none urgent before deploy)
@@ -109,7 +109,7 @@ route cell on app.signalmesh.dev is absent, not UNKNOWN.
 `v7_forward` on the mirror payload, absent stays absent). 6.2 CONFIRMED (status `blocked`,
 reason starting exactly `source gate: `). 6.3 CONFIRMED as intended: a malformed id is kept
 verbatim, a missing one stays absent, the reason text says which — the platform now counts such
-rows as **refused invalid** and files no finding on them (v5.116). 6.4 CONFIRMED. 6.5 no ask.
+rows as **refused invalid** and files no finding on them (v5.117). 6.4 CONFIRMED. 6.5 no ask.
 6.6 DONE in v7 main `e017a2d` (deployed 2026-10-10): independent_bot records carry `engine`,
 `candidate_ts`, `independent_decision_id`.
 

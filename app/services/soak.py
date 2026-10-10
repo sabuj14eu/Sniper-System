@@ -273,6 +273,25 @@ def dim_agreement(db: Session, w: dict) -> dict:
         else:
             no_fill.append(s)
     for s, word in attested:
+        # v5.74 — record #9 disagreed with itself: dimension 1 said "no
+        # broker row" for a ticket dimension 5 listed twice. The broker row
+        # EXISTS and is joined to ANOTHER decision: the executor answered a
+        # second approval with an existing position's ticket. One position,
+        # two decisions — named for what it is, never as an absent row.
+        owner = (db.query(Trade).filter(Trade.ticket == str(word["ticket"]),
+                                        Trade.signal_id.isnot(None)).first())
+        if owner is not None and owner.signal_id != s.id:
+            other = db.get(Signal, owner.signal_id)
+            findings.append({"kind": "ticket_shared",
+                             "ref": f"{s.signal_id} {s.symbol} {s.direction}",
+                             "detail": (f"the executor answered this approval with ticket {word['ticket']}, "
+                                        f"which the broker row joins to "
+                                        f"{other.signal_id if other else f'signal row {owner.signal_id}'} "
+                                        f"(opened {owner.open_time:%d %b %H:%M} UTC) — one position, two "
+                                        f"decisions; the second placed nothing new. Bot side: the executor's "
+                                        f"reply must say EXISTING, not submitted"),
+                             "explained": False})
+            continue
         findings.append({"kind": "executor_attested",
                          "ref": f"{s.signal_id} {s.symbol} {s.direction}",
                          "detail": (f"the executor attests a fill — ticket {word['ticket']}"

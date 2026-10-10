@@ -1,0 +1,47 @@
+{# ⚠️ EVIDENCE ALIGNMENT (v5.75) — who agrees, who disagrees, who cannot say.
+   A read model; it explains, the planner decides. Three words, never one:
+   MEASURED BIAS · NEWS DIRECTION · CURRENT PLAN. #}
+{% if alignment %}
+{% set a = alignment %}
+{% set al_style = {'ALIGNED':'border-emerald-500/40 bg-emerald-500/10 text-emerald-200',
+                   'MIXED':'border-amber-500/40 bg-amber-500/10 text-amber-200',
+                   'UNKNOWN':'border-slate-700 bg-slate-900 text-slate-300'} %}
+{% set dir_style = {'BULLISH':'text-emerald-300','BEARISH':'text-rose-300','NEUTRAL':'text-slate-300'} %}
+<div class="rounded-xl border p-3 mb-3 {{ al_style.get(a.state, al_style['UNKNOWN']) }}">
+  <div class="flex items-baseline gap-2 flex-wrap">
+    <span class="text-xs font-bold tracking-wide opacity-80">⚠️ EVIDENCE ALIGNMENT</span>
+    <span class="text-xs font-bold">{{ a.symbol }}</span>
+    <span class="text-[10px] opacity-70">{{ a.lane }} lane · {{ a.tf }} · {{ a.rule }}</span>
+    <span class="ml-auto text-2xl font-bold leading-none">{{ a.state }}{% if a.state == 'ALIGNED' %} <span class="{{ dir_style.get(a.direction, '') }}">{{ a.direction }}</span>{% endif %}</span>
+  </div>
+  <div class="text-[11px] mt-1 opacity-90">{{ a.reason }}</div>
+  <div class="grid grid-cols-3 gap-2 mt-2 text-[11px]">
+    <div class="rounded-lg bg-black/20 p-2"><div class="opacity-60">MEASURED BIAS</div><b class="{{ dir_style.get(a.words.measured_bias, 'text-slate-400') }}">{{ a.words.measured_bias }}</b><div class="text-[9px] opacity-50">v18 council push, market clock</div></div>
+    <div class="rounded-lg bg-black/20 p-2"><div class="opacity-60">NEWS DIRECTION</div><b class="{{ dir_style.get(a.words.news_direction, 'text-slate-400') }}">{{ a.words.news_direction }}</b><div class="text-[9px] opacity-50">validated evidence only</div></div>
+    <div class="rounded-lg bg-black/20 p-2"><div class="opacity-60">CURRENT PLAN</div><b>{{ a.words.current_plan }}</b><div class="text-[9px] opacity-50">the only executable one (below)</div></div>
+  </div>
+  {% if a.current %}
+  <div class="mt-2 rounded-lg bg-black/25 p-2 text-[11px]">
+    <div class="opacity-60 text-[9px] uppercase">current evidence — what is happening (never a direction)</div>
+    {% if a.current.news %}<div class="font-mono text-[10px] mt-0.5">{{ a.current.news.line }}</div>{% endif %}
+    {% if a.current.cot %}<div class="font-mono text-[10px] mt-0.5">{{ a.current.cot.line }}</div>{% endif %}
+    <div class="opacity-60 text-[9px] uppercase mt-1">validated predictive evidence — what counts below; UNKNOWN there means not proven, never not known</div>
+  </div>
+  {% endif %}
+  <table class="w-full text-[11px] mt-2">
+    <thead class="text-[9px] uppercase opacity-60"><tr><th class="text-left">source</th><th class="text-left">direction</th><th class="text-left">counts?</th><th class="text-left">state</th><th class="text-left">why</th></tr></thead>
+    <tbody>
+    {% for s in a.sources %}
+    <tr class="border-t border-current/10">
+      <td class="py-0.5 pr-2">{{ s.name }}</td>
+      <td class="py-0.5 pr-2 font-bold {{ dir_style.get(s.direction, 'text-slate-400') }}">{{ s.direction }}</td>
+      <td class="py-0.5 pr-2">{{ 'counted' if s.counted else 'UNKNOWN' }}</td>
+      <td class="py-0.5 pr-2 opacity-80">{{ s.state }}</td>
+      <td class="py-0.5 opacity-70">{{ s.why_not or s.detail }}</td>
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  <div class="text-[10px] opacity-60 mt-2 border-t border-current/10 pt-1">Not a vote, not a weight, not an AI — {{ a.authority }}. UNKNOWN is neither agreement nor disagreement.</div>
+</div>
+{% endif %}

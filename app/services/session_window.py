@@ -39,30 +39,30 @@ from __future__ import annotations
 
 from datetime import datetime, timedelta
 
-from app.services.market_time import SESSIONS, _SHIFT, aware
+from app.services.market_time import SESSION_CLOCKS, SESSION_RULE, _SHIFT, aware, session_bounds
 
-RULE = "session-window-v1"
-TZ = "UTC"
+RULE = "session-window-v2"      # v5.101 — the window follows the exchange clock (session-clock-v2)
+TZ = "America/New_York → UTC"
 BAR_MIN = 15
 PRE_RANGE_BARS = 8
 
 
 def _ny_hours() -> tuple[int, int]:
-    for name, start, end in SESSIONS:
+    for name, _tz, start, end in SESSION_CLOCKS:
         if name == "NEW YORK":
             return start, end
-    raise RuntimeError("market_time.SESSIONS carries no NEW YORK row")
+    raise RuntimeError("market_time.SESSION_CLOCKS carries no NEW YORK row")
 
 
-NY_OPEN_H, NY_CLOSE_H = _ny_hours()
+NY_OPEN_H, NY_CLOSE_H = _ny_hours()          # New York LOCAL hours (08, 17); UTC moves with DST
 
 
 def ny_window(now: datetime) -> dict:
-    """The canonical New York window for the UTC day of `now`. Pure."""
+    """The canonical New York window for the UTC day of `now`, from the
+    exchange clock (08:00–17:00 America/New_York, so 12:00–21:00 UTC in
+    summer and 13:00–22:00 UTC in winter). Pure."""
     now = aware(now)
-    day = now.replace(hour=0, minute=0, second=0, microsecond=0)
-    open_ts = day + timedelta(hours=NY_OPEN_H + _SHIFT)
-    close_ts = day + timedelta(hours=NY_CLOSE_H + _SHIFT)
+    open_ts, close_ts = session_bounds("NEW YORK", now)
     pre_start = open_ts - timedelta(minutes=BAR_MIN * PRE_RANGE_BARS)
     if now < open_ts:
         phase = "PRE"
@@ -71,7 +71,7 @@ def ny_window(now: datetime) -> dict:
     else:
         phase = "POST"
     return {
-        "rule": RULE, "tz": TZ, "name": "NEW YORK",
+        "rule": RULE, "tz": TZ, "name": "NEW YORK", "clock_rule": SESSION_RULE,
         "open_ts": open_ts, "close_ts": close_ts,
         "pre_start_ts": pre_start, "pre_end_ts": open_ts,
         "bar_minutes": BAR_MIN, "pre_range_bars": PRE_RANGE_BARS,

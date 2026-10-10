@@ -1411,6 +1411,42 @@ class MacroPrediction(Base):
     scored_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
 
+class CotReport(Base):
+    """📊 CFTC COMMITMENTS OF TRADERS — one weekly positioning row per
+    contract (v5.109). Shyam, 2026-10-03: the external page should carry
+    the COT report. POSITIONING IS DATA, NOT A VIEW: the row records how
+    many contracts each trader class held on the report date (Tuesday),
+    published by the CFTC on Friday. It states no direction. Any "net
+    long = bullish" reading is a convention that has never been measured
+    on this system's data, so it is rendered as the numbers and judged
+    by nobody here — the same law that keeps `stated_bias` and the
+    geopolitical conventions out of CURRENT BIAS. No engine reads it.
+    Append-only per (dataset, contract, report_date); the raw API row is
+    kept verbatim so a later reader can re-derive every figure."""
+
+    __tablename__ = "cot_reports"
+    __table_args__ = (UniqueConstraint("dataset", "contract_code", "report_date", name="uq_cot_contract_week"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    dataset: Mapped[str] = mapped_column(String(16), index=True)          # disagg | tff
+    instrument: Mapped[str] = mapped_column(String(16), index=True)       # GOLD | SILVER | BTC | ETH
+    market_name: Mapped[str] = mapped_column(String(120), default="")     # as the CFTC names it
+    contract_code: Mapped[str] = mapped_column(String(16), default="")
+    report_date: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)   # the Tuesday the positions are as of
+    open_interest: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    spec_long: Mapped[int | None] = mapped_column(Integer, nullable=True)      # managed money (disagg) / leveraged funds (tff)
+    spec_short: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    comm_long: Mapped[int | None] = mapped_column(Integer, nullable=True)      # producer/merchant (disagg) / asset manager (tff)
+    comm_short: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    spec_class: Mapped[str] = mapped_column(String(32), default="")           # the class name the numbers belong to
+    comm_class: Mapped[str] = mapped_column(String(32), default="")
+    source_url: Mapped[str] = mapped_column(String(300), default="")
+    ingest: Mapped[str] = mapped_column(String(32), default="app pull")       # app pull | typed by user <id>
+    fetched_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    raw: Mapped[dict] = mapped_column(JSON, default=dict)
+    rule: Mapped[str] = mapped_column(String(24), default="cot-v1")
+
+
 class ExternalReport(Base):
     """🧭 AN EXTERNAL TECHNICAL VIEW — stored, dated, and inert (v5.63).
 
@@ -1623,3 +1659,57 @@ class GeoEvent(Base):
         Integer, nullable=True, default=None, index=True)
     updated_at: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True), nullable=True, default=None)
+
+
+class InstrumentSpec(Base):
+    """v5.98 — A CONTRACT SIZE IS WITNESSED, NEVER REMEMBERED. One row per
+    (canonical symbol, broker server): contract size, lot floor and step,
+    digits, profit currency — with WHO said so and WHEN. The MT5 reporter
+    pushes them from `symbol_info` on the account heartbeat (append-only
+    optional key); a human-relayed probe is recorded by
+    `scripts/instrument_specs.py` with its source spelled out. The trade
+    page's Lots (real) reads this table and refuses to size a symbol with
+    no row — a lot size from memory is the SILVER 5000-vs-1000 mistake."""
+
+    __tablename__ = "instrument_specs"
+    __table_args__ = (UniqueConstraint("symbol", "server", name="uq_instrument_spec"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    symbol: Mapped[str] = mapped_column(String(32), index=True)          # canonical (GOLD, US100 …)
+    broker_symbol: Mapped[str] = mapped_column(String(32), default="")   # as the terminal names it (XAUUSD, USTEC …)
+    server: Mapped[str] = mapped_column(String(120), default="")         # MT5 server, e.g. ICMarketsEU-Demo
+    contract_size: Mapped[float] = mapped_column(Float)
+    volume_min: Mapped[float | None] = mapped_column(Float, nullable=True)
+    volume_step: Mapped[float | None] = mapped_column(Float, nullable=True)
+    digits: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    quote_ccy: Mapped[str] = mapped_column(String(8), default="")        # profit currency, e.g. USD / JPY
+    source: Mapped[str] = mapped_column(String(160), default="")         # who witnessed it
+    witnessed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    recorded_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class MetalTelemetry(Base):
+    """v5.105 — 🥇 METAL ANALYSIS: one heartbeat snapshot from the NRTR
+    Gold/Silver EA (`NRTR_QML_MetalScalper`, a DEMO data witness on the
+    Windows box). The payload is stored VERBATIM, append-only, under the
+    platform's own receipt clock; every field the page shows is read from
+    it and labelled OBSERVED. ANALYSIS ONLY — DEMO — NOT A TRADE SIGNAL:
+    no reader of this table is a planner, a council, a lane, a slot or an
+    executor (tests over the import graph), and nothing here is ever a
+    level, a gate or a threshold of the platform's own."""
+
+    __tablename__ = "metal_telemetry"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    symbol: Mapped[str] = mapped_column(String(32), index=True)          # canonical: GOLD | SILVER
+    broker_symbol: Mapped[str] = mapped_column(String(32), default="")   # as the terminal names it (XAUUSD …)
+    source: Mapped[str] = mapped_column(String(64), default="")          # NRTR_QML_MetalScalper
+    ea_version: Mapped[str] = mapped_column(String(16), default="")
+    account_mode: Mapped[str] = mapped_column(String(8), default="")     # demo | real (as the EA reports it)
+    mode: Mapped[str] = mapped_column(String(16), default="ANALYSIS_ONLY")
+    received_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, index=True)
+    ts_server: Mapped[int | None] = mapped_column(Integer, nullable=True)   # EA's broker clock, epoch seconds, raw
+    ts_gmt: Mapped[int | None] = mapped_column(Integer, nullable=True)      # EA's GMT clock, epoch seconds, raw
+    ea_fresh: Mapped[bool | None] = mapped_column(Boolean, nullable=True)   # the EA's own candle-freshness word
+    payload: Mapped[dict] = mapped_column(JSON, default=dict)               # verbatim, append-only
+    rule: Mapped[str] = mapped_column(String(24), default="metal-analysis-v1")

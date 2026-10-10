@@ -163,7 +163,31 @@ def signals(limit: int = 50, db: Session = Depends(get_db), user: User = Depends
     ]
 
 
+@router.get("/ea/performance")
+def ea_performance(days: int = 30, symbol: str | None = None, db: Session = Depends(get_db),
+                   user: User = Depends(api_user)):
+    """v5.106 — the NQ-EA performance matrix (read-only). Per plan kind:
+    armed, placed, filled, win, loss, false_break, no_fill, running,
+    win_rate over closed fills, fill_rate, avg_rr, and the Evidence Law
+    label. Computed by app.services.ea_performance from the EA's own
+    journal events; nothing here re-derives an outcome from prices."""
+    from app.services.ea_performance import performance_matrix
+
+    return performance_matrix(db, days=max(1, min(days, 365)), symbol=symbol)
+
+
 # --- executor/VPS agent write-backs (own data only) ------------------------
+
+
+class SpecItem(BaseModel):
+    """v5.98 — one `symbol_info` read from the terminal, as the broker names it."""
+
+    symbol: str
+    contract_size: float
+    volume_min: float | None = None
+    volume_step: float | None = None
+    digits: int | None = None
+    quote_ccy: str = ""
 
 
 class AccountHeartbeat(BaseModel):
@@ -173,6 +197,11 @@ class AccountHeartbeat(BaseModel):
     free_margin: float = 0.0
     floating_pnl: float = 0.0
     status: str = Field("active", pattern="^(active|inactive|error)$")
+    # v5.98 — append-only, optional: the terminal's server name and its
+    # instrument specifications. An older reporter sends neither and
+    # changes nothing.
+    server: str = ""
+    specs: list[SpecItem] | None = None
 
 
 @router.post("/heartbeat/account")
@@ -184,8 +213,22 @@ def account_heartbeat(hb: AccountHeartbeat, db: Session = Depends(get_db), user:
     acc.free_margin, acc.floating_pnl = hb.free_margin, hb.floating_pnl
     acc.status = hb.status
     acc.last_heartbeat_at = utcnow()
+    stored = 0
+    if hb.specs:
+        from app.routers.webhooks import canonical_symbol
+        from app.services.instrument_specs import upsert as spec_upsert
+
+        server = (hb.server or acc.server or "").strip()
+        for it in hb.specs[:64]:
+            if not it.contract_size or it.contract_size <= 0:
+                continue
+            spec_upsert(db, canonical_symbol(it.symbol), it.contract_size, server=server,
+                        broker_symbol=it.symbol, volume_min=it.volume_min, volume_step=it.volume_step,
+                        digits=it.digits, quote_ccy=it.quote_ccy,
+                        source=f"mt5:{hb.account_login} heartbeat ({server or 'server unnamed'})")
+            stored += 1
     db.commit()
-    return {"ok": True}
+    return {"ok": True, "specs_stored": stored}
 
 
 class VPSHeartbeat(BaseModel):

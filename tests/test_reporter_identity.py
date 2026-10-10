@@ -100,7 +100,7 @@ def test_vps_heartbeat_carries_identity(reporter, monkeypatch):
     reporter.report_vps(12.3)
     p = sent["/api/v1/heartbeat/vps"]
     assert p["service_version"] == p["ea_version"] == f"reporter-{reporter.REPORTER_VERSION}"
-    assert reporter.REPORTER_VERSION == "1.8.0"          # v5.34: the comment rides on trades
+    assert reporter.REPORTER_VERSION == "1.9.0"          # v5.98: instrument specs ride on the account heartbeat
     assert "git_commit" in p and p["git_commit"] == reporter.deployed_commit()
     assert len(p["file_sha256"]) == 64
     assert p["mt5_running"] is True and p["internet_ok"] is True
@@ -118,3 +118,25 @@ def test_detached_terminal_reports_false_and_says_why(monkeypatch, caplog):
         assert any("terminal_info() is None" in r.getMessage() for r in caplog.records)
     finally:
         sys.modules.pop("_bb_reporter_identity", None)
+
+
+def test_account_heartbeat_carries_server_and_specs(reporter, monkeypatch):
+    """v5.98 / reporter 1.9.0 — the broker's own symbol specification rides
+    on the account heartbeat, read from the terminal, never typed."""
+    sent = {}
+    monkeypatch.setattr(reporter, "post", lambda path, payload: sent.update({path: payload}) or (True, 1.0, {}))
+    monkeypatch.setattr(reporter.mt5, "account_info",
+                        lambda: types.SimpleNamespace(balance=1000.0, equity=1000.0, margin_free=900.0, profit=0.0,
+                                                      server="ICMarketsEU-Demo"), raising=False)
+    specs = {"XAGUSD": types.SimpleNamespace(trade_contract_size=1000.0, volume_min=0.01, volume_step=0.01,
+                                             digits=3, currency_profit="USD"),
+             "USTEC": types.SimpleNamespace(trade_contract_size=1.0, volume_min=0.1, volume_step=0.1,
+                                            digits=1, currency_profit="USD")}
+    monkeypatch.setattr(reporter.mt5, "symbol_info", lambda s: specs.get(s), raising=False)
+    monkeypatch.setattr(reporter, "CANDLE_SYMBOLS", ["XAGUSD", "USTEC", "NOSUCH"])
+    assert reporter.report_account("52834417") is True
+    p = sent["/api/v1/heartbeat/account"]
+    assert p["server"] == "ICMarketsEU-Demo" and p["balance"] == 1000.0
+    assert [x["symbol"] for x in p["specs"]] == ["XAGUSD", "USTEC"]          # NOSUCH is skipped, not invented
+    assert p["specs"][0] == {"symbol": "XAGUSD", "contract_size": 1000.0, "volume_min": 0.01, "volume_step": 0.01,
+                             "digits": 3, "quote_ccy": "USD"}

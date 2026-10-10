@@ -210,7 +210,7 @@ def impersonate(uid: int, request: Request, db: Session = Depends(get_db), user:
     db.commit()
     resp = RedirectResponse("/dashboard", status_code=302)
     resp.set_cookie(SESSION_COOKIE, create_session_token(target.id, target.role, sid),
-                    httponly=True, samesite="lax", max_age=3600)
+                    httponly=True, samesite="lax", secure=get_settings().cookie_secure, max_age=3600)
     return resp
 
 

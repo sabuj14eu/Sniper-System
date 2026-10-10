@@ -467,3 +467,76 @@ account registry. Including things that merely look like tokens.
 > one thing seen and not acted on, and the three laws from the handoff
 > you consider most likely to be tested next. Then wait for my first
 > task.
+
+## 9. ADDENDUM — state at v5.95 (2026-09-22/23, written at the end of the LIVE-page session)
+
+Read this before anything above; sections 3–5 describe v5.44.
+
+**What exists now (all on the branch, all deployed to v5.95 on the box):**
+- `/live` is THE trade page: one Pine-style STRUCTURAL PANEL per tracked
+  asset (structural-panel-v1: Pine's v18.6 pending-box arithmetic transcribed
+  and proven to the cent), both limit sides and both stop orders as full
+  rows with R multiples, Lots (real) from contract size (GOLD 100 / SILVER
+  5000 per point per lot) beside Pine's $1-per-point estimate, MT5 exposure
+  per side, HTF LEVELS (1h·24, 4h·40, prior day), the behaviour block
+  (behaviour-v1: state · FORMING · LIVE 1m fast read · volatility · session
+  · entry model · evidence per asset × behaviour with bias split · WHAT
+  WOULD CHANGE IT · WHY NO TRADE), the hierarchy line (PROXIMITY · TRADE
+  STATUS · BLOCK REASON · FEED FAULT) and the SIDE VERDICTS strip
+  (AGAINST / BLOCKED / ALREADY PLACED / ALLOWED). `/live/journal` holds the
+  board, the setup journal and the news pipeline traces.
+- Read models: `live_opps` (board + Telegram transition rule, the ONLY
+  sender, from the sweeper), `scalp_watch` (GOLD/SILVER, $10–15 filter),
+  `combined_context` (FACT / CONTEXT / VALIDATED / RESPONSE never mixed;
+  ALIGNED / MIXED / CONFLICT / UNKNOWN; behaviour word in the label),
+  `market_behaviour`, `structural_panel`, `news_trace` (pipeline verdict
+  split: NEWS PIPELINE / RELEVANCE / DIRECTION / VALIDATION), `market_state`.
+- The collector tags every LaneObservation with the behaviour at decision
+  time (context JSON). Evidence cells start at n=0 on 2026-09-22.
+
+**Laws learned this session (add to §6):**
+- Two words for one fact is the fault to hunt — "VALID SETUP" (alignment:
+  approved+fresh) vs READY (planner) disagreed on SILVER; the planner's word
+  won. "Understanding" was removed from the news verdict for the same reason.
+- A proximity is never a signal: PROXIMITY · TRADE STATUS · BLOCK REASON.
+- MT5 exposure blocks BEFORE a valid setup is announced.
+- Lots: Pine's estimate is $1 per point per lot; on GOLD that was a 5-lot
+  ($5,780) and then a 1-lot ($915) real-money mistake. Lots (real) exists
+  because of it. The platform cannot see Shyam's XTB account.
+- Two witnesses on display: 15m STALE while 1m arrives = FEED FAULT, said.
+
+**Open, in OPEN_ITEMS:** metals bias validity window (Shyam's decision);
+1m feed enablement (done bot-side on 09-23, LIVE 1m row reads); the
+09-23 15m feed stop; behaviour thresholds are v1 constants; every entry
+model DARK until n≥20 per asset × behaviour; XTB account not reported.
+
+**Costs, said plainly at the end of the session:** the deterministic
+layers need no LLM at run time. The AI research lane (BB_AI_API_KEY) can
+be left unset with zero effect on the trade page. A paused Claude
+subscription pauses only new building; the box keeps measuring.
+
+## 10. ADDENDUM — v5.105 (2026-09-30): the METAL ANALYSIS witness
+
+- `/metal` shows the NRTR Gold/Silver EA's own observed state, from a
+  DEMO MT5 on the Windows box, under `ANALYSIS ONLY — DEMO — NOT A TRADE
+  SIGNAL`. Door `POST /webhooks/metal/telemetry`; table `metal_telemetry`
+  (verbatim, append-only, 14-day retention per metal); read model
+  `services/metal_analysis` (rule `metal-analysis-v1`).
+- v5.115: `/crypto` and `/forex` are the same read model under rules
+  `crypto-analysis-v1` / `forex-analysis-v1` (doors `/webhooks/crypto/telemetry`,
+  `/webhooks/forex/telemetry`), and all three boards show the EA asset layer
+  (clock, H4 / H1 + BOS / CHoCH, witnesses, vote, news guard, session, smart
+  exit, portfolio) as the EA's words — UNKNOWN before metal 1.9 / crypto 1.3.
+- The boundary is a test, not a sentence: `tests/test_metal_analysis_5105.py`
+  sweeps `app/` for readers (allow-list: webhooks, intel, models/__init__,
+  the module), bans decider imports both ways, pins the module's constants,
+  and proves the strongest snapshot changes bias / alignment / lane chain
+  not at all. A new reader of the table is a deliberate test change.
+- Laws it applies: a missing snapshot is UNKNOWN in every row, never a
+  direction; the EA's own `fresh: false` beats a fresh receipt; two clocks
+  (EA GMT vs receipt) — skew said, never corrected; bar stamps stay raw
+  server stamps, labelled; a REAL-account witness is flagged, not hidden.
+- Not done, Shyam's: the DEMO terminal on the Windows box (OPEN_ITEMS),
+  F7 on the 1.6.0 EA, and the shared-vs-dedicated secret decision.
+- Real money: NO GO, and not the page's call (OPEN_ITEMS says what would
+  change it).

@@ -18,11 +18,11 @@ from fastapi import APIRouter, Depends, Form, Request
 from sqlalchemy.orm import Session
 
 from app.database import get_db
-from app.deps import current_user
+from app.deps import admin_user, current_user
 from app.models.trading import Candle, EconomicEvent, Trade
 from app.models.user import User, utcnow
 from app.routers.scanner_page import CORE_UNIVERSE
-from app.routers.session_center import SESSION_WINDOWS, build_session_view
+from app.routers.session_center import build_session_view, session_windows
 from app.services.market_time import aware, closed_only, current_session, market_status, session_of
 from app.services.stats import fmt_edge, sample_verdict, trade_stats
 from app.templating import templates
@@ -64,15 +64,17 @@ def session_character(db: Session, symbols: list[str]) -> dict:
     """Typical per-session range % per symbol, computed from the last
     CHARACTER_LOOKBACK_D days of stored 15m candles. Computed history,
     never an invented 'expectation'; n (session-days) is always carried."""
-    out: dict[str, dict] = {name: {} for name, _, _ in SESSION_WINDOWS}
+    out: dict[str, dict] = {name: {} for name, _, _ in session_windows()}
     for sym in symbols:
         rows = _day_candles(db, sym, CHARACTER_LOOKBACK_D + 1)
         buckets: dict[tuple, list] = defaultdict(list)
+        wins_by_day: dict = {}
         for c in rows:
             ts = aware(c.ts)
             if ts.weekday() >= 5:
                 continue
-            for name, h0, h1 in SESSION_WINDOWS:
+            wins = wins_by_day.get(ts.date()) or wins_by_day.setdefault(ts.date(), session_windows(ts))
+            for name, h0, h1 in wins:                    # v5.101 — that day's exchange-clock hours
                 if h0 <= ts.hour < h1:
                     buckets[(name, ts.date())].append(c)
                     break
@@ -155,7 +157,8 @@ def playbook(request: Request, db: Session = Depends(get_db),
     stale_syms = [s for s, v in views.items() if not v["snap"].get("candle_fresh")]
 
     sessions = []
-    for win in SESSION_WINDOWS:
+    day_windows = session_windows(day0)
+    for win in day_windows:
         name, h0, h1 = win
         evs = (db.query(EconomicEvent)
                .filter(EconomicEvent.event_time >= day0 + timedelta(hours=h0),
@@ -184,7 +187,7 @@ def playbook(request: Request, db: Session = Depends(get_db),
 
     # Transitions that already happened today, most liquid markets first.
     transitions = []
-    for prev_win, new_win in zip(SESSION_WINDOWS, SESSION_WINDOWS[1:]):
+    for prev_win, new_win in zip(day_windows, day_windows[1:]):
         rows = [t for s in CORE_UNIVERSE if (t := build_transition(db, s, prev_win, new_win))]
         if rows:
             transitions.append({"from": prev_win[0], "to": new_win[0], "rows": rows})
@@ -209,7 +212,7 @@ def performance_matrix(request: Request, db: Session = Depends(get_db),
     labels. A cell is never called 'good' from a tiny sample."""
     closed = (db.query(Trade)
               .filter(Trade.user_id == user.id, Trade.status == "closed").all())
-    names = [w[0] for w in SESSION_WINDOWS]
+    names = [w[0] for w in session_windows()]
     by_symbol: dict[str, list] = defaultdict(list)
     for t in closed:
         by_symbol[t.symbol].append(t)
@@ -434,7 +437,7 @@ def analyst(request: Request, db: Session = Depends(get_db),
               .filter(Trade.user_id == user.id, Trade.status == "closed").all())
     session_edges = {name: fmt_edge(trade_stats(
         [t for t in closed if _norm_session(t) == name]))
-        for name in [w[0] for w in SESSION_WINDOWS]}
+        for name in [w[0] for w in session_windows()]}
     ev_rows = event_impact(db)[:8]
     n_records = db.query(DecisionRecord).count()
     bundle = {
@@ -699,9 +702,14 @@ def three_lane(request: Request, db: Session = Depends(get_db),
         })
 
     from app.services.evidence_integrity import round_snapshot_proof
+    from app.services.live_opps import board as live_board, mt5_exposure
 
     return templates.TemplateResponse(request, "dash/three_lane.html", {
         "user": user, "active": "three_lane", "pine": pine, "auto": auto,
+        # v5.82 — ⚡ LIVE OPPORTUNITIES from the SAME snapshots as the lanes
+        # below (one build, one truth); the render never sends an alert.
+        "live": live_board(snapshots, {r.symbol: r for r in ai_lane}, now,
+                           mt5_exposure(db, list(snapshots), now)),
         # v4.52 (order item 8): per-round PROOF that Pine/Bot/AI reference
         # one immutable snapshot — verified from stored JSON, not asserted.
         "snapshot_proof": round_snapshot_proof(records[:50]),
@@ -870,21 +878,127 @@ def external_page(request: Request, symbol: str = "",
                   user: User = Depends(current_user)):
     """🧭 External views — KOG and whatever follows it (v5.63).
 
-    PREPARATION ONLY. The data model, the horizon-relative freshness rule
-    and the display exist so tomorrow's architecture review can judge
-    them against real reports rather than a description of them. No
-    ingest path is built: how reports reach the table is part of that
-    review, and a half-built fetcher is the kind of thing that quietly
-    becomes the design.
+    The data model, the horizon-relative freshness rule and the display
+    were built ahead of the source (v5.63); the ingest door followed
+    (v5.76, `POST /webhooks/brain/external`) and the bot box holds a
+    poster for it (2026-09-24). Still open: where the publisher's views
+    are read from. Nothing is posted until a real view is.
 
     Read-only. Nothing on it reaches an executor.
     """
+    from app.services.cot import board as cot_board
     from app.services.external import board
 
     return templates.TemplateResponse(request, "dash/external.html", {
         "user": user, "active": "external",
         "ext": board(db, (symbol or "").upper()),
-        "now": utcnow(),
+        "cot": cot_board(db, (symbol or "").upper(), utcnow()),
+        "now": utcnow(), "msg": request.query_params.get("msg", ""),
+    })
+
+
+@router.post("/external/cot/pull")
+def external_cot_pull_now(db: Session = Depends(get_db), user: User = Depends(admin_user)):
+    """📊 v5.111 — pull the CFTC rows NOW, synchronously, and show the result
+    on the page. The sweeper does the same every 12 h; this exists so a
+    fresh deploy does not have to wait and a failure can be read at once.
+    Nothing is typed by hand; the parser and store are the pull's."""
+    from urllib.parse import quote
+
+    from fastapi.responses import RedirectResponse
+
+    from app.services.cot import pull_all
+
+    try:
+        res = pull_all(db, trigger=f"admin {user.id}")
+        msg = (f"COT pull: fetched {res['raw_rows']} · matched {res['rows']} · stored {res['stored']} · duplicate {res['duplicate']}"
+               + (" · failed: " + " | ".join(res["failed"]) if res["failed"] else "")
+               + (" · " + " | ".join(res["notes"]) if res["notes"] else "")
+               + (f" · FAULT {res['fault']}" if res.get("fault") else ""))[:900]
+    except Exception as exc:                     # noqa: BLE001
+        db.rollback()
+        msg = f"COT pull failed to run: {type(exc).__name__}"
+    return RedirectResponse(f"/external?msg={quote(msg)}", status_code=303)
+
+
+@router.post("/external/cot")
+def external_cot_paste(dataset: str = Form("disagg"), rows_json: str = Form(""),
+                       db: Session = Depends(get_db), user: User = Depends(admin_user)):
+    """📊 v5.109 — paste CFTC API rows by hand (the JSON the public API
+    returns) when the app's own pull cannot reach cftc.gov. Same parser,
+    same store, append-only per week; `ingest` records who typed it.
+    POSITIONING DATA, never a view: nothing here reaches a plan or a gate."""
+    import json
+    from urllib.parse import quote
+
+    from fastapi.responses import RedirectResponse
+
+    from app.services.cot import DATASETS, parse_rows, store
+
+    ds = dataset if dataset in DATASETS else "disagg"
+    try:
+        rows = json.loads(rows_json or "[]")
+        if isinstance(rows, dict):
+            rows = [rows]
+        parsed, notes = parse_rows(ds, rows)
+        res = store(db, parsed, ingest=f"typed by user {user.id}")
+        msg = f"COT {ds}: parsed {len(parsed)} · stored {res['stored']} · duplicate {res['duplicate']}" +               (" · " + " | ".join(notes)[:300] if notes else "")
+    except Exception as exc:                     # noqa: BLE001
+        db.rollback()
+        msg = f"COT not stored: {type(exc).__name__}"
+    return RedirectResponse(f"/external?msg={quote(msg)}", status_code=303)
+
+
+@router.get("/metal")
+def metal_page(request: Request, symbol: str = "",
+               db: Session = Depends(get_db),
+               user: User = Depends(current_user)):
+    """🥇 METAL ANALYSIS (v5.105) — the NRTR Gold/Silver EA's own observed
+    state, displayed. ANALYSIS ONLY — DEMO — NOT A TRADE SIGNAL. The page
+    reads `services/metal_analysis` and nothing else reads it: no lane,
+    council, planner, slot or executor. Renders with telemetry absent
+    (every row UNKNOWN) rather than inventing a value."""
+    from app.services.metal_analysis import board
+
+    return templates.TemplateResponse(request, "dash/metal.html", {
+        "user": user, "active": "metal",
+        "b": board(db, (symbol or "").upper(), utcnow()),
+    })
+
+
+@router.get("/crypto")
+def crypto_page(request: Request, symbol: str = "",
+                db: Session = Depends(get_db),
+                user: User = Depends(current_user)):
+    """🪙 CRYPTO ANALYSIS (v5.107) — the NRTR crypto EA's own observed
+    state, one tab per coin that reports (BTC / ETH / LTC always, every
+    altcoin that has spoken). ANALYSIS ONLY — DEMO — NOT A TRADE SIGNAL.
+    Reads `services/crypto_analysis` and nothing else reads it. Renders
+    with telemetry absent (every row UNKNOWN) rather than inventing a
+    value."""
+    from app.services.crypto_analysis import board
+
+    return templates.TemplateResponse(request, "dash/metal.html", {
+        "user": user, "active": "crypto",
+        "b": board(db, (symbol or "").upper(), utcnow()),
+    })
+
+
+@router.get("/forex")
+def forex_page(request: Request, symbol: str = "",
+               db: Session = Depends(get_db),
+               user: User = Depends(current_user)):
+    """💱 FOREX ANALYSIS (v5.115) — the NRTR forex EA's own observed
+    state, one tab per pair that reports (the seven USD majors always,
+    every cross or exotic that has spoken). ANALYSIS ONLY — DEMO — NOT A
+    TRADE SIGNAL. Reads `services/forex_analysis` and nothing else reads
+    it. Renders with telemetry absent (every row UNKNOWN) rather than
+    inventing a value."""
+    from app.services.forex_analysis import board
+
+    return templates.TemplateResponse(request, "dash/metal.html", {
+        "user": user, "active": "forex",
+        "b": board(db, (symbol or "").upper(), utcnow()),
     })
 
 
@@ -927,6 +1041,10 @@ def trade_desk(request: Request, symbol: str = "", brief_error: str = "",
     # v5.25 — 📦 the Market Fact Pack: assembled from the SAME view/mgmt/
     # trend objects this page renders, then checked for contradictions.
     facts = _desk_facts(db, symbol, view, mgmt, trend) if symbol and view else None
+    combined = _desk_combined(db, symbol, facts, view) if symbol else None
+    panel = _desk_panel(db, symbol, view, user.id) if symbol and view else None
+    if view:
+        _attach_lane_chains(db, symbol, view, combined, panel)
 
     return templates.TemplateResponse(request, "dash/desk.html", {
         "user": user, "active": "desk", "symbols": symbols,
@@ -987,9 +1105,18 @@ def trade_desk(request: Request, symbol: str = "", brief_error: str = "",
         # and has not happened. Mixing them is how a speech due in
         # nineteen hours came to read "bias UNKNOWN".
         "bias": bias_card.current_bias(db, symbol) if symbol else None,
+        # v5.75 — build order 1: the alignment read model, fed the SAME fact
+        # pack this render already built, so two cards cannot disagree.
+        "alignment": (_desk_alignment(db, symbol, facts) if symbol else None),
+        # v5.86 — the combined market context, composed from the same rows
+        "combined": combined,
+        # v5.89 — the SAME structural panel component as /live, so the two pages show one set of numbers
+        "panel": panel,
+        "news_now": (_desk_news_now(db, symbol) if symbol else None),
+        "market_state": (_desk_market_state(db, symbol) if symbol else None),
         # v5.63 — an EXTERNAL author's view, displayed as a quotation and
         # never as evidence. It reaches no engine.
-        "external": external.for_symbol(db, symbol) if symbol else None,
+        "external": None,   # v5.110 — KOG retired from the desk by explicit decision; the record stays on /external
         # v5.67 — the crypto evidence card, shown only for the assets the
         # crypto layer understands. It reads the SAME summary contract as
         # the geopolitical block: one classifier, one answer.
@@ -1548,3 +1675,185 @@ def desk_macro(user: User = Depends(current_user)):
     from fastapi.responses import RedirectResponse
 
     return RedirectResponse("/macro", status_code=308)
+
+
+def _desk_alignment(db, symbol, facts):
+    from app.services.alignment import evidence_alignment
+
+    fp = facts if isinstance(facts, dict) and not facts.get("fault") else None
+    try:
+        return evidence_alignment(db, symbol, fp=fp)
+    except Exception as exc:                     # noqa: BLE001 — a card, never a blank page
+        return {"rule": "alignment-v1", "symbol": symbol, "lane": "intraday", "tf": "1h",
+                "state": "UNKNOWN", "direction": "UNKNOWN", "reason": f"fault: {str(exc)[:120]}",
+                "sources": [], "words": {"measured_bias": "UNKNOWN", "news_direction": "UNKNOWN",
+                                         "current_plan": "UNKNOWN"},
+                "authority": "explains, never decides"}
+
+
+@router.get("/live")
+def live_page(request: Request, db: Session = Depends(get_db),
+              user: User = Depends(current_user), focus: str = ""):
+    """⚡ LIVE (v5.82 board · v5.86 trade page) — Pine-style structural
+    panels re-read every minute, the scalp watch and the live-opportunity
+    count. History lives on /live/journal. Proximity, never a
+    recommendation; the page never sends, never places.
+
+    v5.97 — the board still reads EVERY tracked asset (the opportunity
+    count must not shrink), but the panels render for PANEL_CORE plus one
+    chosen asset (?focus=SYM) or all of them (?focus=all). The page prints
+    how long each stage took: a slow page is a fact to read, not to guess."""
+    import time
+
+    from app.services.combined_context import combined_context, compact
+    from app.services.live_opps import build_board
+    from app.services.scalp_watch import SCALP_SYMBOLS
+    from app.services.structural_panel import PANEL_CORE, panels
+
+    now = utcnow()
+    t0 = time.perf_counter()
+    board = build_board(db, now, user_id=user.id)
+    t1 = time.perf_counter()
+    snaps = board.get("_snapshots") or {}
+    focus = (focus or "").strip().upper()
+    others = [s for s in snaps if s not in PANEL_CORE]
+    if focus == "ALL":
+        order = [s for s in PANEL_CORE if s in snaps] + others
+    else:
+        order = [s for s in PANEL_CORE if s in snaps] + ([focus] if focus in others else [])
+    pnl = panels(db, snaps, now, user_id=user.id, symbols=order, exposure=board.get("_exposure"))
+    # the scalp watch already computed the combined context for GOLD/SILVER from this build — reuse it
+    scalp_combined = {r["symbol"]: r.get("combined") for r in (board.get("scalp") or [])}
+    for p in pnl:
+        if p["symbol"] in SCALP_SYMBOLS:
+            p["combined"] = scalp_combined.get(p["symbol"])
+            if p["combined"] is None:
+                try:
+                    p["combined"] = compact(combined_context(db, p["symbol"], now, ds=snaps.get(p["symbol"]),
+                                                             exposure=board.get("_exposure")))
+                except Exception:  # noqa: BLE001
+                    p["combined"] = None
+    t2 = time.perf_counter()
+    timing = {"board": round(t1 - t0, 2), "panels": round(t2 - t1, 2), "total": round(t2 - t0, 2)}
+    log.info("live page: board %.2fs panels %.2fs (%d panels, focus=%s) total %.2fs",
+             timing["board"], timing["panels"], len(pnl), focus or "-", timing["total"])
+    from app.services.session_cards import latest as _cards
+
+    try:
+        cards = _cards(db, now)
+    except Exception:  # noqa: BLE001
+        cards = []
+    return templates.TemplateResponse(request, "dash/live.html", {
+        "user": user, "active": "live", "now": now, "live": board,
+        "brain": brain_liveness(db), "panels": pnl, "focus": focus,
+        "others": others, "timing": timing, "cards": cards})
+
+
+@router.get("/live/journal")
+def live_journal_page(request: Request, db: Session = Depends(get_db),
+                      user: User = Depends(current_user)):
+    """📜 (v5.86) history and diagnostics off the trade page: the full
+    board, the setup journal, the news pipeline traces."""
+    from app.services.live_opps import build_board, history
+    from app.services.news_trace import trace
+    from app.services.scalp_watch import SCALP_SYMBOLS
+
+    now = utcnow()
+    return templates.TemplateResponse(request, "dash/live_journal.html", {
+        "user": user, "active": "live_journal", "now": now,
+        "live": build_board(db, now, user_id=user.id),
+        "brain": brain_liveness(db),
+        "news_traces": [trace(db, s, now) for s in SCALP_SYMBOLS],
+        "history": history(db)})
+
+
+@router.get("/hits")
+def hits_page(request: Request, days: int = 14, db: Session = Depends(get_db),
+              user: User = Depends(current_user)):
+    """🎯 HIT CHECK (v5.77) — scripts.signal_hit_check as a page: did the
+    printed entry, SL and TP1 really get hit, per print and per family.
+    Research evidence; it gates nothing and sends nothing."""
+    from scripts.signal_hit_check import run
+
+    days = max(1, min(int(days), 60))
+    return templates.TemplateResponse(request, "dash/hits.html", {
+        "user": user, "active": "hits", "now": utcnow(),
+        "rep": run(db, days=days, include_all=True)})
+
+
+def _attach_lane_chains(db, symbol, view, combined, panel) -> None:
+    """v5.104 — every desk lane carries its decision chain (decision-chain-v1):
+    what counted, quoted from the lane's own gates; what was read and not
+    counted, from the combined context. Never raises: a chain that cannot
+    be built is a FAULT line, not a blank."""
+    from app.services.combined_context import compact
+    from app.services.decision_chain import lane_chain
+    from app.services.market_behaviour import behaviour, evidence
+
+    try:
+        bhv = behaviour(db, symbol, utcnow())
+    except Exception as exc:  # noqa: BLE001
+        bhv = {"state": "UNKNOWN", "model": f"fault: {type(exc).__name__}"}
+    try:
+        cc = compact(combined) if combined and "inputs" in combined else (combined or None)
+    except Exception:  # noqa: BLE001
+        cc = None
+    mt5 = ((panel or {}).get("mt5") or {}).get("state") if isinstance(panel, dict) else None
+    for lane in view.get("lanes") or []:
+        try:
+            ev = evidence(db, symbol, bhv.get("state", "UNKNOWN"), engine=(lane.get("c") or {}).get("engine"))
+        except Exception:  # noqa: BLE001
+            ev = {}
+        try:
+            lane["chain"] = lane_chain(lane, view, bhv, ev, mt5, cc)
+        except Exception as exc:  # noqa: BLE001
+            lane["chain"] = {"rule": "decision-chain-v1", "counted": [f"FAULT: {type(exc).__name__}"], "not_counted": []}
+
+
+def _desk_combined(db, symbol, facts, view=None):
+    from app.services.combined_context import combined_context, compact
+
+    fp = facts if isinstance(facts, dict) and not facts.get("fault") else None
+    plan_ready = None
+    if isinstance(view, dict) and isinstance(view.get("plan"), dict):
+        plan_ready = view["plan"].get("status") == "READY"          # the planner's own word
+    try:
+        c = combined_context(db, symbol, fp=fp, plan_ready=plan_ready)
+        c["short"] = compact(c)
+        return c
+    except Exception as exc:                     # noqa: BLE001 — a card, never a blank page
+        return None
+
+
+def _desk_panel(db, symbol, view, user_id):
+    from app.services.live_opps import mt5_exposure
+    from app.services.structural_panel import panels
+
+    try:
+        ds = view.get("snapshot") if isinstance(view, dict) else None
+        now = utcnow()
+        return panels(db, {symbol: ds} if ds else {}, now, user_id=user_id, symbols=[symbol],
+                      exposure=mt5_exposure(db, [symbol], now))[0]
+    except Exception:                            # noqa: BLE001 — a card, never a blank page
+        return None
+
+
+def _desk_news_now(db, symbol):
+    from app.services.news_now import current_news_state
+
+    try:
+        return current_news_state(db, symbol)
+    except Exception as exc:                     # noqa: BLE001
+        return {"line": f"NEWS STATE: UNKNOWN — {str(exc)[:80]}", "state": "UNKNOWN", "authority": ""}
+
+
+def _desk_market_state(db, symbol):
+    from app.services.market_state import market_state
+
+    try:
+        return market_state(db, symbol)
+    except Exception as exc:                     # noqa: BLE001
+        return {"rule": "market-state-v1", "symbol": symbol, "tf": "15m", "state": "UNKNOWN",
+                "reason": f"fault: {str(exc)[:100]}", "measures": {}, "baseline_bars": 0,
+                "impulse": None, "extending": None, "authority": "a measurement, never a gate",
+                "thresholds": {"p_high": 80, "p_disp": 90, "p_extreme": 97, "late_bars": 8, "late_atr": 1.0}}

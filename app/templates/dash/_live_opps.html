@@ -1,0 +1,81 @@
+{# v5.82 — ⚡ LIVE OPPORTUNITIES (live-opps-v1). Proximity of CURRENTLY VALID
+   setups to the last closed price. A proximity state is never a BUY/SELL
+   approval: it says "a valid setup is close enough to go and look".
+   Built from the same snapshots as the lanes; the render never sends. #}
+<div class="bg-slate-900 border {{ 'border-emerald-600/50' if live.count else 'border-slate-800' }} rounded-xl p-4 mb-6" id="live-opps">
+  <div class="flex flex-wrap items-baseline justify-between gap-2 mb-1">
+    <h2 class="text-xl font-bold text-white">⚡ LIVE OPPORTUNITIES: {{ live.count }}
+      <span class="text-xs text-slate-500 font-normal">— CHECK NOW · {{ live.rule }}</span></h2>
+    <span class="text-[11px] text-slate-500">updated {{ live.as_of.strftime('%H:%M') }} UTC ·
+      🔴 FAR nothing to do · 🟡 APPROACHING watch · 🟢 NEAR check MT5 / prepare · ⚡ AT ZONE check immediately</span>
+  </div>
+  <p class="text-xs text-slate-500 mb-3">A currently VALID setup (its own source's gates: fresh candles, structure,
+    bias, news gate, ≤12h plan, no traded-through level) whose entry is within
+    {{ live.thresholds.approaching }} ATR of the last closed price. NEAR is not BUY/SELL approval — it means
+    "go and inspect". Levels come from the newest snapshot and disappear the moment the source stops
+    producing them. You place every order in MT5 — nothing here ever will.</p>
+  {% if brain and brain.state != 'RUNNING' %}
+  {# v5.83 — two facts, kept apart: the council's STATUS FEED vs the production plan's own gates #}
+  <div class="text-xs mb-3 rounded-lg border border-amber-600/40 bg-amber-500/5 p-2">
+    <b class="text-amber-300">🧠 COUNCIL STATUS {{ brain.state }}{% if brain.age_min is not none %} — {{ brain.age_min }}m old{% endif %}</b>
+    <span class="text-slate-400">— that is the council's status FEED, not a gate on the rows below. A production
+      setup here passed its own gates (approved signal ≤ 12h, fresh candles, news, no bias conflict); a stale
+      council status does not invalidate it. What it does mean: the MEASURED BIAS may be STALE and unused, so
+      check the desk's alignment card before you act.</span>
+  </div>
+  {% endif %}
+  {% if live.live %}
+  <table class="data w-full text-xs">
+    <tr><th>Asset</th><th>Source</th><th>Order</th><th class="text-right">Entry</th><th class="text-right">SL</th>
+      <th class="text-right">TP1</th><th class="text-right">TP2</th><th class="text-right">Distance</th><th>State</th>
+      <th>MT5</th><th>Structure</th><th>News</th><th>Snapshot</th><th>Candle</th></tr>
+    {% for s in live.live %}
+    <tr class="{{ 'bg-emerald-500/5' if s.state == 'AT ZONE' else '' }}">
+      <td class="font-bold text-white">{{ s.symbol }}</td>
+      <td>{{ s.source_label }}{% if s.lifecycle %}<div class="text-[10px] text-slate-500">{{ s.lifecycle }}</div>{% endif %}</td>
+      <td class="{{ 'text-emerald-400' if s.direction == 'BUY' else 'text-rose-400' }}">{{ s.order_type }}</td>
+      <td class="font-mono text-right text-white">{{ s.entry_txt }}</td>
+      <td class="font-mono text-right">{{ s.sl_txt }}</td>
+      <td class="font-mono text-right">{{ s.tp1_txt }}</td>
+      <td class="font-mono text-right">{{ s.tp2_txt }}</td>
+      <td class="font-mono text-right">{{ s.atr_away }} ATR</td>
+      <td><b>{{ s.icon }} {{ s.state }}</b><div class="text-[10px] text-slate-500">{{ s.action }}</div></td>
+      {# v5.83 — what MT5 already holds (heartbeat truth); absence under a stale heartbeat is UNKNOWN #}
+      <td class="text-[11px] {{ 'text-fuchsia-300' if s.mt5.state == 'POSITION OPEN' else 'text-amber-300' if s.mt5.state in ('PENDING EXISTS', 'OPPOSITE', 'UNKNOWN') else 'text-slate-400' }}">
+        <b>{{ '🟣 ' if s.mt5.state == 'POSITION OPEN' else '' }}{{ s.mt5.state }}</b>
+        <div class="text-[10px] text-slate-500">{{ s.mt5.note }}</div></td>
+      <td>{{ s.structure }}</td>
+      <td class="{{ 'text-rose-400' if s.news == 'HIGH' else 'text-amber-400' if s.news == 'UNKNOWN' else '' }}">{{ s.news }}</td>
+      <td class="font-mono text-slate-500">{{ s.snapshot }}</td>
+      <td class="text-[10px] text-slate-500">market data {{ s.market_data }} · latest closed candle
+        {% if s.candle_ts %}{{ s.candle_ts[11:16] }} UTC{% else %}—{% endif %} · age {{ s.age_min | round(0) | int if s.age_min is not none else '—' }} min</td>
+    </tr>
+    {% endfor %}
+  </table>
+  {% else %}
+  <div class="text-sm text-slate-400 py-2">Nothing within {{ live.thresholds.approaching }} ATR right now.
+    {% if live.far %}{{ live.far | length }} valid setup(s) are FAR (🔴 nothing to do){% else %}No valid setup is FAR either{% endif %}.</div>
+  {% endif %}
+  {% if live.stale %}
+  <div class="mt-3 text-xs text-rose-300"><b>STALE — NO LIVE OPPORTUNITY:</b>
+    {% for st in live.stale %}{{ st.symbol }} (candles {{ st.state }}{% if st.age_min is not none %}, {{ st.age_min | round(0) | int }} min old, limit {{ st.limit_min | round(0) | int if st.limit_min else '?' }}{% endif %}){% if not loop.last %} · {% endif %}{% endfor %}
+    — an old snapshot is never shown as current.</div>
+  {% endif %}
+  {% if live.far %}
+  <details class="mt-2 text-xs text-slate-500"><summary class="cursor-pointer">🔴 FAR — valid but more than 3 ATR away ({{ live.far | length }})</summary>
+    <div class="mt-1">{% for s in live.far %}{{ s.symbol }} {{ s.source_label }} {{ s.order_type }} @ {{ s.entry_txt }} · {{ s.atr_away }} ATR{% if not loop.last %} · {% endif %}{% endfor %}</div>
+  </details>
+  {% endif %}
+  {% if live.invalid %}
+  <details class="mt-2 text-xs text-slate-500"><summary class="cursor-pointer">Why the other sources show nothing ({{ live.invalid | length }}) — each source's own words</summary>
+    <table class="data w-full mt-1"><tr><th>Asset</th><th>Source</th><th>Reason</th></tr>
+      {# the class labels (PRODUCTION PLAN / PAPER / RESEARCH) belong to LIVE rows only — a dead
+         setup is named by its source code so the page never reads as if research were live #}
+      {% for i in live.invalid %}<tr><td>{{ i.symbol }}</td><td>{{ i.source }}</td><td class="text-slate-400">{{ i.why }}</td></tr>{% endfor %}
+    </table>
+  </details>
+  {% endif %}
+  <div class="text-[11px] text-slate-600 mt-3">SignalMesh watches → Telegram alerts on APPROACHING→NEAR and NEAR→AT ZONE
+    (once per setup and state, one INVALIDATED message if an alerted setup dies) → you verify here → you place the MT5
+    pending order manually. No voting, no scoring across sources, no AI deciding, no automatic order, no MT5 connection.</div>
+</div>

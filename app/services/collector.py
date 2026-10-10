@@ -184,7 +184,9 @@ def observe(db: Session, symbol: str, horizon: dict, shared: dict | None = None)
                  "recent_high": c.get("recent_high"),
                  "recent_low": c.get("recent_low"),
                  "vwap_dist_atr": c.get("vwap_dist_atr"),
-                 "distance_provenance": provenance},
+                 "distance_provenance": provenance,
+                 "behaviour": ctx.get("behaviour"), "behaviour_dir": ctx.get("behaviour_dir"),
+                 "session_rule": "session-clock-v2"},        # v5.101 — rows before 2026-09-24 were fixed-UTC
         ruleset=RULESET,
         # A WAIT has no trade to resolve — it is complete at birth.
         outcome="PENDING" if c.get("entry") else "WAIT",
@@ -217,6 +219,17 @@ def record_all(db: Session) -> int:
                 "spread": current_spread(db, symbol)["spread"],
                 "macro": ds.get("macro") or {},
                 "fingerprint": ds.get("fingerprint")}}
+            # v5.88 — the behaviour at decision time rides on every observation
+            # (context JSON, append-only), so evidence per asset × behaviour is
+            # MEASURED from here on, never reconstructed later.
+            try:
+                from app.services.market_behaviour import behaviour as _behaviour
+
+                _b = _behaviour(db, symbol, structure=ds["market"].get("structure"))
+                shared["ctx"]["behaviour"] = _b["state"]
+                shared["ctx"]["behaviour_dir"] = _b.get("direction")
+            except Exception:
+                shared["ctx"]["behaviour"] = None
         except Exception:
             shared = None
         lanes = [{"tf": "15m", "lookback": 40, "engine": "auto-v1"}] + list(HORIZONS)

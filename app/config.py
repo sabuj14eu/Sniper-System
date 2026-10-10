@@ -10,10 +10,16 @@ class Settings(BaseSettings):
     # Comma-separated previous secret keys, kept so stored credentials and
     # sessions survive a key rotation (see docs/DEPLOYMENT.md).
     old_secret_keys: str = ""
+    # v5.98 (platform security pass) — the session cookie is Secure by default:
+    # never sent over plain HTTP. Tests set BB_COOKIE_SECURE=false; a box
+    # served without TLS would need the same, and should not exist.
+    cookie_secure: bool = True
     database_url: str = "sqlite:///./brotherbot.db"
     base_url: str = "http://127.0.0.1:8000"
     env: str = "development"
     sweeper_enabled: bool = True
+    news_pull_in_app: bool = True      # v5.81 — headline feeds fetched by the app's sweeper every 15 min
+    cot_pull_in_app: bool = True       # v5.109 — the CFTC Commitments of Traders rows, fetched by the sweeper (weekly data, checked every 12 h)
     # v5.26 STARTUP SCHEMA GUARD. "down" (default): a model column the
     # database lacks makes every request 503 with the ALTER to run — code
     # ahead of its migration is DOWN, not degraded. "warn": log only. An

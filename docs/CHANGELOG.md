@@ -1,4 +1,9 @@
-## 5.119 — EXIT REPLAY C: regime-flip close + time stop, counterfactual, per arm / route / symbol
+> **Numbering note (2026-10-10).** 5.116–5.120 below were drafted as 5.115–5.119 on a GitHub
+> base that stood at v5.73 while the box already carried v5.74–v5.115 (55 commits merged on the
+> box and never pushed to the default branch). Renumbered at the merge; code comments and test
+> file names keep the drafted numbers. The box's own v5.115 (FOREX ANALYSIS) is below, unchanged.
+
+## 5.120 — EXIT REPLAY C: regime-flip close + time stop, counterfactual, per arm / route / symbol
 
 **No schema change.** One read model, one script, one desk block.
 
@@ -31,7 +36,7 @@ the broker actually did.
 
 Tests: `tests/test_exit_replay_5119.py` (3).
 
-## 5.118 — the symbol cut inside independent_bot, with the paper record the engine was earned on
+## 5.119 — the symbol cut inside independent_bot, with the paper record the engine was earned on
 
 **No schema change.** Reader and page lines only.
 
@@ -52,7 +57,7 @@ evidence). The soak paste prints the same lines.
 
 Tests: `tests/test_routes_5118.py` (2).
 
-## 5.117 — the sensor witness: Pine silence is a finding, and the alert expiry counts down
+## 5.118 — the sensor witness: Pine silence is a finding, and the alert expiry counts down
 
 **No schema change.** One read model addition, one logged command, two page lines.
 
@@ -97,9 +102,9 @@ finding; the expiry command writes the setting with its actor and the states
 count down; both pages carry the line and the soak dimension turns FINDING on
 silence alone.
 
-## 5.116 — the bot side answered: ROUTE C has an engine, invalid approvals are the gate working, the mirror carries the forward
+## 5.117 — the bot side answered: ROUTE C has an engine, invalid approvals are the gate working, the mirror carries the forward
 
-**No schema change.** Reader and page changes only; the deploy line is 5.115's.
+**No schema change.** Reader and page changes only; the deploy line is 5.116's.
 
     cd /srv/brotherbot && git pull && docker compose up -d --build app
 
@@ -110,7 +115,7 @@ silence alone.
   read the flat key. The ROUTE B shadow population becomes visible after the
   brain deploy.
 - **An invalid approval refused by the gate keeps a malformed id verbatim and
-  a missing one absent — intended; the reason text says which.** v5.115 filed
+  a missing one absent — intended; the reason text says which.** v5.116 filed
   a `forward_without_id` OPEN finding on such rows. Wrong: that is the gate
   working. Now a council_forward row whose reason starts
   `source gate: council_forward refused:` without `V7_SOURCE_GATE=` is counted
@@ -148,7 +153,7 @@ counted, not filed; independent_bot is one cell per engine with UNSTATED for a
 record that names none; the heartbeat's engines reach the gate block; the
 soak paste and both pages carry the split columns.
 
-## 5.115 — routes are populations: v7's three doors apart, the ROUTE B join by decision_id, the gate from the heartbeat
+## 5.116 — routes are populations: v7's three doors apart, the ROUTE B join by decision_id, the gate from the heartbeat
 
 **No schema change.** One read model, one soak dimension, two page blocks.
 Numbered after the open v5.105–v5.114 stack (PRs 3–5) so no two releases
@@ -217,6 +222,1271 @@ stale word kept; one cell per route with n and no pooled key; the ROUTE B
 join by decision_id and the shadow counter; the soak dimension, table and
 paste; the desk block with no control over the flags and never the word
 GO. `test_soak_530` pins the new dimension order.
+
+## 5.115 — 💱 FOREX ANALYSIS page + the EA asset layer on all three witness boards
+
+**No schema change** (the forex rows live in `metal_telemetry` under rule
+`forex-analysis-v1`, as the crypto rows do). Deploy: backup → `cd /srv/brotherbot
+&& git pull && docker compose up -d --build app` → `/readyz` reads 5.115 →
+`curl -X POST …/webhooks/forex/telemetry` with the secret answers
+`{"ok": true, "stored": 1, "symbol": "EURUSD", …}` → `/forex` shows DATA: FRESH
+on the EURUSD tab; `/metal` and `/crypto` show the new sections once the
+EAs run metal 1.9.x / crypto 1.3.x (UNKNOWN before that, never a value).
+
+Shyam, 2026-10-08: "you did not update forex, metal and crypto page". The
+three NRTR EAs grew an asset layer (metal 1.9.3, crypto 1.3.3, forex 1.0.4 —
+AUTO clock, H4 / H1 with BOS / CHoCH, witnesses, a macro vote, the MT5
+calendar news guard, session and week rules, smart exit, a portfolio cap)
+and a new forex EA posts to a door that did not exist. This release is the
+platform side, on the metal page's read model — same boundary, same tests.
+- **Door:** `POST /webhooks/forex/telemetry` (X-Brain-Secret). Body: the forex
+  EA's snapshot — the metal body plus `asset_class: forex`, `pair_class:
+  MAJOR | CROSS | EXOTIC`, `base`, `quote`, `pip`, the class profile and a
+  `strength` block (`NRTR_QML_ForexScalper` 1.0.x). Stored VERBATIM under the
+  canonical six-letter pair (the EA's own `base` + `quote` when both are ISO
+  currencies from an explicit list, else the pair spelled in the broker
+  symbol: `#GBPJPY.m` → GBPJPY, `EUR/GBP` → EURGBP) with rule
+  `forex-analysis-v1`. The three namespaces never meet: a GOLD or BTC body at
+  the forex door and a EURUSD body at the metal or crypto door are all 400,
+  never reinterpreted. Nothing touches `Signal`.
+- **Read model:** `services/forex_analysis.py` — `metal_analysis.view` with
+  two more sections: **PAIR PROFILE** (class, base / quote, pip, the profile
+  the EA applies to itself) and **CURRENCY STRENGTH** (each currency against
+  the basket in ATR units as the EA read it from its broker's USD majors, the
+  base − quote difference, the grade it votes with, the basket). The EA's
+  numbers, repeated; the platform ranks nothing by them and holds no bias.
+- **All three boards:** eight new sections, every row the EA's own word,
+  UNKNOWN on an EA that did not send the key: **CLOCK** (AUTO / MANUAL, the
+  broker offset and DST the EA found, its NY / London / Asia / rollover
+  minutes as server times), **H4 / H1 CONTEXT + STRUCTURE (BOS / CHoCH)**
+  (context, confirmed structure and the latest break per timeframe, plus the
+  M5 break), **WITNESSES** (DXY / bond / oil / gold / BTC lead with the M15
+  NRTR direction the EA read; an empty symbol or direction is repeated as
+  "votes nothing", never filled), **MACRO VOTE** (the EA's vote per direction
+  with its voter string, whether it enforces it and at what level), **NEWS
+  GUARD** (CLEAR / GUARD / UNKNOWN / OFF / N/A, the EA's text, the calendar
+  read time, the window, and up to 12 events with importance, top tier and
+  impact word), **SESSION / WEEK** (session now, home sessions and tilt where
+  the EA has them, rollover, week edge, day of week, the EA's clock text),
+  **SMART EXIT** (the EA's management inputs and its last action),
+  **PORTFOLIO** (positions across charts / max; same-currency exposure on
+  forex). Rows a class does not have (home session, tilt, exposure on a
+  metal) are absent, not UNKNOWN.
+- **Page:** `/forex` (nav: MARKETS → 💱 Forex Analysis), tabs for the seven
+  USD majors always, then every cross or exotic that has reported;
+  `dash/metal.html` is ONE template for the three boards. Swing cards link
+  each asset to its own board. An unknown `?symbol=` falls back to EURUSD and
+  is never echoed.
+- **Boundary, tested (`tests/test_forex_analysis_5115.py`, 6 tests):** the
+  door stores under the pair and the three doors refuse each other; the page
+  shows the EA's layer with provenance and UNKNOWN for a silent pair; the
+  metal and crypto boards carry the layer and an old EA reads UNKNOWN; swing
+  cards carry a pair with its board link; no decider imports the module, the
+  module imports no network and names no macro word; nav, changelog and
+  version. `metal_analysis` keeps its constant list (no new number: a
+  display section is not a threshold).
+
+## 5.114 — COT: one reader for one figure; the ratio leaves the card; HEDGERS names the measured side
+
+**No schema change.** Deploy: `cd /srv/brotherbot && git pull && docker compose up -d --build app` → `/readyz` reads 5.114.
+
+Shyam's review of the 5.113 gold card, 2026-10-03: the design is approved,
+the three labels (NET LONG · REDUCING · MID-RANGE) and the guardrail
+sentence stay. Two corrections:
+- **`producer/merchant UNKNOWN` on the quick read and the one-line card,
+  while the table on the same page read −21,263.** Root cause, not a wording
+  bug: the first live pull (5.111) stored the producer/merchant columns as
+  NULL (the key spelling fixed in 5.112), the store is append-only per week,
+  so the 5.112 re-pull counted those 156 weeks as duplicates and filled
+  nothing. The table reads the verbatim raw row (`categories_of`); the
+  sentences and `line()` read the column. Two readers of one fact — the
+  HANDOFF law ("one word carrying two facts is the fault to hunt"), seen
+  again. Every figure (OI, both speculative and both commercial legs) now
+  comes through `_figure`: the raw row first, through every key spelling,
+  the stored column as the fallback for a row with no raw. No re-pull and
+  no backfill needed; the page corrects itself on deploy.
+- **HEDGERS says the measured side with its number:** `producer/merchant
+  NET SHORT −21,263`. NET SHORT is what the hedgers hold — a position, never
+  a word about where price goes; the same `_side` vocabulary as POSITION.
+- **The `11.6x more longs than shorts` ratio left the POSITION sentence.**
+  True arithmetic (131,711 / 11,393), but it reads more dramatic than the
+  net and the percentile it duplicates. The sentence keeps the net and both
+  legs: `NET LONG +120,318 contracts (131,711 long vs 11,393 short)`.
+- Unchanged: QUICK READ `NET LONG · REDUCING · MID-RANGE`, SIGNAL STATUS
+  NONE, ALIGNMENT CONTRIBUTION 0, the closing sentence that none of the
+  words is bullish, bearish, risk-on, a buy or a sell.
+- **Tests:** rows stored with NULL commercial columns and a raw row in the
+  live spelling render `NET SHORT -21,263` on the sentence, the one-line
+  card and the table alike; the column still answers for a row with no
+  raw; the ratio phrase is absent; no direction word on the card.
+
+## 5.113 — COT QUICK READ: the same numbers as four plain sentences, descriptive words only
+
+**No schema change.** Deploy: `cd /srv/brotherbot && git pull && docker compose up -d --build app` → `/readyz` reads 5.113.
+
+Shyam, 2026-10-03, reading the first full gold table: "maybe need one card for
+human easy quick review from this data so do not need to read all small
+data." Built — with the vocabulary he fixed an hour earlier: no bullish,
+bearish, risk-on, buy or sell. Each sentence is a fact with its number and a
+band word that is arithmetic on the stored distribution:
+- **POSITION** — `managed money is NET LONG +120,318 contracts (131,711 long
+  vs 11,393 short, 11.6x more longs than shorts)`.
+- **TREND** — `REDUCING for 5 weeks (−24,429 over the streak)` / `BUILDING` /
+  `ADDED` or `TRIMMED THIS WEEK` / `STEADY`, from consecutive weeks of the net
+  moving the same way (a streak from 2 weeks).
+- **CONTEXT** — `MID-RANGE — the net is at the 38th percentile of 156 stored
+  weeks`; at or above the 90th is EXTREME HIGH, at or below the 10th EXTREME
+  LOW, 75 / 25 UPPER / LOWER; under 20 stored weeks the band is not stated.
+  The sentence says the band is arithmetic on the distribution, not a
+  forecast.
+- **HEDGERS** — `producer/merchant net short −21,263 · open interest 406,456
+  (−6,344 w/w)`.
+- The card ends with what the words are not; SIGNAL STATUS stays NONE and the
+  alignment contribution 0. The swing-lane card line carries the three band
+  words (`QUICK READ NET LONG · REDUCING · MID-RANGE`). The full table stays
+  below for the reader who wants every category.
+- **Tests:** the band boundaries and the too-few case, the streak arithmetic,
+  the four sentences on 24 seeded weeks, no direction word anywhere in the
+  card, the page carries it.
+
+## 5.112 — COT: the CFTC's own categories, both key spellings, the full record per week, the pull state from the database
+
+**No schema change.** Deploy: `cd /srv/brotherbot && git pull && docker compose up -d --build app` → `/readyz` reads 5.112.
+
+The first live pull (5.111, 2026-10-03) stored 156 weeks of COMEX gold and
+showed two faults on the page: producer/merchant read UNKNOWN, and PULL
+STATE read "no pull attempted yet" beside rows the pull had just stored.
+- **Producer/merchant was UNKNOWN because the CFTC spells those columns
+  without `_all`** (`prod_merc_positions_long`) while managed money carries it
+  (`m_money_positions_long_all`). Every category now has both spellings as
+  candidates; the first present wins; absent stays UNKNOWN, never invented.
+- **The CFTC's own categories are preserved, as named, from the verbatim
+  row:** Disaggregated — producer/merchant · swap dealers · managed money ·
+  other reportables · nonreportable; TFF — dealer/intermediary · asset
+  manager/institutional · leveraged funds · other reportables · nonreportable.
+  Each with long · short · NET = LONG − SHORT · CHANGE = net − previous net
+  (from our stored weeks). Nothing merged.
+- **The record per week is the one Shyam listed:** instrument / contract ·
+  report date · publication (scheduled: CFTC Friday 15:30 ET, labelled as
+  derived) · trader category · long · short · net · w/w net change · open
+  interest · historical percentile (speculative net over the stored weeks,
+  n first) · source dataset (id) · source URL · ingestion timestamp · report
+  age. On the page, per instrument: **DATA STATUS = FRESH REPORT · MARKET AGE
+  = N DAYS · SIGNAL STATUS = NONE · ALIGNMENT CONTRIBUTION = 0.** The card
+  line says the same, every time, and ends "descriptive only, never a
+  direction".
+- **PULL STATE is read from the pull record** (`webhook_logs`, endpoint
+  `/cot/pull`) rather than one worker's memory — the app runs several
+  workers, and the one that rendered the page was not the one that pulled.
+- **Tests:** categories from the verbatim row with the live spellings; the
+  absent category UNKNOWN; scheduled publication, ingestion, age; the three
+  statuses and the zero on the page and the line; the pull state surviving a
+  fresh worker.
+
+## 5.111 — the COT pull explains itself and needs no hand: your dataset ids first, fallbacks, visible pull state, one-click pull
+
+**No schema change.** Deploy: `cd /srv/brotherbot && git pull && docker compose up -d --build app` → `/readyz` reads 5.111
+→ `/external` → the PULL STATE line (admins: the "Pull from the CFTC now" button) says what the CFTC answered.
+
+Shyam, after deploying 5.110 to an empty panel: "so I do not need anything to
+do … SignalMesh collects this information automatically. I do not want to put
+manually anything." The panel was empty and silent about why — the one thing
+an evidence surface must never be.
+- **Dataset ids:** Shyam's official endpoints first (`kh3c-gbw2` Disaggregated,
+  `gqe7-ih5q` TFF), the futures-only twins second (`72hh-3qpy`, `gpe5-46if`);
+  whichever answers with rows is used and recorded.
+- **Three query strategies per market, in order:** `starts_with` on the market
+  name → `upper(...) like` → the newest rows unfiltered, filtered here, with the
+  market names SEEN that contain the keyword written into the diagnostic — so a
+  naming mismatch reads as `no market named like 'GOLD - COMMODITY EXCHANGE'
+  among 3000 rows (seen: …)` instead of nothing.
+- **PULL STATE always on the page:** last pull (time, trigger), fetched /
+  matched / stored / duplicate, failures and parser notes, the next due time,
+  the ids in order, and a fold-out with every attempt (id, instrument,
+  strategy, HTTP status, rows, matched, names seen, error). An empty panel now
+  says why it is empty.
+- **One click for admins:** `POST /external/cot/pull` runs the same pull
+  synchronously and shows the result; the sweeper keeps doing it every 12 h.
+  The paste form stays as the last resort only.
+- **Tests:** the id fallback and strategy order with every attempt on record; a
+  dead host as words, never an exception; the pull state on the page and the
+  admin pull (403 for a user).
+
+## 5.110 — KOG retired by decision; COT is the positioning page: category rows, percentile context, swing lane only
+
+**No schema change.** Deploy: `cd /srv/brotherbot && git pull && docker compose up -d --build app` → `/readyz` reads 5.110
+(5.109's `cot_reports` table is created on the same restart if this is the first deploy since).
+
+Shyam, 2026-10-03: "remove/disable KOG coverage rather than trying to ingest an
+unclear external opinion source … COT, keep it strictly as measured positioning
+evidence, not a trading signal … it should influence the macro/background lane,
+not your 5M/15M entry timing."
+- **KOG retired.** The "KOG external view" row is gone from the alignment card
+  and its CURRENT EVIDENCE block, the desk no longer renders the external card,
+  the typed-view door (`/external/post`, v5.108) is removed, and the nav entry
+  is now 📊 Positioning (COT). The `external_reports` table and the bot-side
+  door `/webhooks/brain/external` stay as a record (append-only contract) and
+  count for nothing; `/external` shows them in a collapsed archive labelled
+  RETIRED with the date and the reason. The "WHO KOG IS" open item is closed by
+  this decision.
+- **COT records what was asked for, per instrument and week:** report date ·
+  trader category (speculative: managed money / leveraged funds; commercial:
+  producer-merchant / asset manager) · long · short · net · change in net ·
+  open interest · the speculative net's **percentile over the stored weeks**
+  (n said first; under 20 weeks labelled "too few weeks to lean on") · source
+  link and ingest. The pull now asks the CFTC per tracked market with ~5 years
+  of history, so the percentile has a base after the first pull.
+- **Background lane only.** The COT line appears on the alignment card's
+  CURRENT EVIDENCE block for the **swing** lane; on scalp / intraday / session
+  the card says `COT positioning: weekly background evidence — read on the
+  swing lane, not an entry-timing input` rather than staying silent. It is
+  never a counted source and the module holds no direction word (tested).
+  COT → positioning context → background layer. Never COT → BUY/SELL → order.
+- **Tests:** the alignment, external-ingest and ledger tests now assert the
+  retirement (no external row on any lane, no desk card, the typed door gone);
+  `test_cot_5109` covers the categories, the percentile label, the swing-only
+  line and the page columns.
+
+## 5.109 — 📊 CFTC Commitments of Traders on the external page: positioning as DATA, never a view
+
+**NEW TABLE `cot_reports`** (id, dataset, instrument, market_name, contract_code,
+report_date, open_interest, spec_long, spec_short, comm_long, comm_short,
+spec_class, comm_class, source_url, ingest, fetched_at, raw JSON, rule; unique
+(dataset, contract_code, report_date); indexes on dataset, instrument,
+report_date). `init_db` creates it on restart; no ALTER on any existing table.
+Deploy: backup → `git pull` → `docker compose up -d --build app` → `/readyz`
+reads 5.109 → `/external` shows the COT panel (UNKNOWN until the first pull or
+a pasted row).
+
+Shyam, 2026-10-03: "kog report should come from the COT Report (Commitment of
+Traders), published weekly by the CFTC … the Disaggregated Report … COMEX Gold
+or Silver." Built as DATA beside the external views, with the law that keeps
+every other external input out of CURRENT BIAS applied to it:
+- **Read model + pull:** `services/cot.py` (rule `cot-v1`). Two CFTC public
+  datasets (Socrata): the Disaggregated futures-only report for COMEX GOLD and
+  SILVER (managed money vs producer/merchant) and the Traders in Financial
+  Futures report for CME BITCOIN and ETHER (leveraged funds vs asset manager;
+  micro contracts excluded). Per week and contract: open interest, the
+  speculative and commercial long/short, the API row verbatim, the URL.
+  Week-on-week changes are computed from OUR stored rows, never read from
+  the API's change column alone. The sweeper asks every 12 h, never
+  overlapping, `cot_pull_in_app` is the off switch; every pull writes a
+  WebhookLog row (`/cot/pull`) with counts, failures and parser notes.
+- **Field names are the CFTC's as documented and UNVERIFIED from the build
+  box** (its network policy refuses cftc.gov). The parser reads each figure
+  from a candidate-key list and NAMES the keys it cannot find on the page and
+  in the pull log; a figure not found is UNKNOWN, never 0. The first live
+  pull on the server tells the truth about the names.
+- **Page:** `/external` carries a COT panel per instrument — freshness
+  (FRESH ≤ 10 days from the Tuesday; STALE = a Friday release was missed;
+  UNKNOWN = nothing stored), the last 8 weeks (as-of, OI, speculative net and
+  w/w, commercial net, ingest), the CFTC market and contract names, a link to
+  cftc.gov. Label on the panel: POSITIONING DATA — NOT A VIEW, NOT A DIRECTION.
+  Admin: paste the API's JSON rows by hand (same parser, same store,
+  `ingest = typed by user <id>`) for when the server cannot reach cftc.gov.
+- **Alignment card:** the CURRENT EVIDENCE block gains one line per tracked
+  instrument — `COT GOLD as of 2026-09-30 (FRESH): managed money net +140,000
+  (+12,000 w/w) · producer/merchant net -160,000 · OI 450,000 (+10,000 w/w) ·
+  positioning is DATA, not a direction`. It is never a counted source: "net
+  long = bullish" and "record long = reversal" are conventions nobody has
+  measured on this system's data (Evidence Law), so no direction word exists
+  in the module (tested).
+- **Also in this release:** the macro-pressure row's ABSENT scan reads v7 rows
+  only (a v18 row for the symbol is not "a v7 row scanned") and, when the
+  newest v7 stamp is ahead of the platform clock, says `stamped 3.0h IN THE
+  FUTURE — a clock fault on the sender's stamp`, never a negative age. Seen
+  live on the ETH card after 5.108 (`newest -3.0h ago`): a sender stamps in
+  broker time and calls it UTC — A CLOCK NEEDS TWO WITNESSES; recorded in
+  OPEN_ITEMS for the bot side.
+- **Tests** (`tests/test_cot_5109.py`, 6): parser (documented keys, contract
+  filter, missing keys named, None never 0); pull (append-only per week, w/w
+  from our rows, failures recorded, freshness, the line, the board); the page
+  and the card (numbers only, no direction word, admin paste, 403 for a user);
+  cadence and off switch; the v7-only scan and the future-stamp wording; the
+  module's boundary.
+
+## 5.108 — the three rows that read UNKNOWN forever now say WHY, in numbers; a human can type an external view
+
+**No schema change.** Deploy: `cd /srv/brotherbot && git pull && docker compose up -d --build app` → `/readyz` reads 5.108.
+
+Shyam, 2026-10-03, reading the BTC alignment card: "this 3 line all time
+unknown … so you need to update this 3 data." Findings first: all three were
+UNKNOWN for a reason the card did not state, and none of them can be filled
+by typing a direction. What changed is that each row now carries its reason
+as numbers, and the one row that is legitimately a human's to fill has a
+door for the human.
+- **news direction (validated)** — UNKNOWN because `VALIDATED_DIRECTIONS` is
+  empty on purpose (a test keeps it so until a measured out-of-sample
+  population exists). The instrument that measures that population already
+  runs: the EVENT REACTION recorder (`reaction-v1`). New read model
+  `services/direction_evidence.py` (rule `direction-ledger-v1`) COUNTS its
+  graded rows per event family for the asset, splits each family by time
+  into the first 80 % (search) and the newest 20 % (holdout, Quant Lab law),
+  and reports n against the floors (20 to believe, ~100 to judge). The row
+  now reads `NOT VALIDATED · n=0 · measured n=7 (floor 20)` with
+  `measured so far: n=7 graded reactions (CPI 7) … holdout cells: CPI 1`.
+  The ledger outputs no direction and never writes the registry; promotion
+  stays a human act, in code and in a test, with the population named.
+- **macro pressure (v7 news-evidence-v1)** — ABSENT now names WHICH absence:
+  `no v7 decision rows for BTC at all`, or `N v7 rows scanned, newest X h
+  ago, none carries news_evidence — the bot box runs a v7 without the organ,
+  or its decisions predate it`. The v7 repo carries the organ since
+  2026-09-22 (`filters/news_evidence_v1.py`, sent in `v7_decision.news_evidence`);
+  whether the BOX runs that build is the bot side's to confirm
+  (`grep -c news_evidence logs/decisions.jsonl` on the box).
+- **KOG external view** — NO COVERAGE because nobody posts: who KOG is stays
+  an open decision, and the platform fetches nothing. New `POST /external/post`
+  (admin only, a form at the foot of `/external`): a human types an author's
+  view — instrument, horizon, stated bias, the AUTHOR's published time, title,
+  summary, levels, link. Same store, same horizon-relative freshness, same
+  lane rule on the alignment; `ingest_note` records who typed it and when,
+  and that `published_at` is the author's timestamp as typed. No timestamp or
+  no instrument = skipped, never guessed; a re-post is a duplicate. EXTERNAL
+  EVIDENCE, never an order.
+- **Tests** (`tests/test_direction_ledger_5108.py`, 4): the ledger's counts,
+  split and floors with no direction field and the registry untouched; the
+  two alignment rows' wording on seeded rows and on a v7 row without the
+  organ; the admin poster (provenance, levels, counted for the right lane,
+  duplicate, skipped, 403 for a user, form only for admins); the module's
+  import boundary.
+
+## 5.107 — 🪙 CRYPTO ANALYSIS: the NRTR crypto EA as a DEMO data witness, one tab per coin
+
+**No schema change.** Deploy: backup → `cd /srv/brotherbot && git pull && docker compose up -d --build app`
+→ `/readyz` 200 → `curl -X POST …/webhooks/crypto/telemetry` with the secret answers
+`{"ok": true, "stored": 1, "symbol": "BTC", …}` → `/crypto` shows DATA: FRESH on the BTC tab.
+
+Shyam, 2026-10-03, after the metal page went live: "you need to make another
+4 page for BTC, ETH, LTCUSD and any best altcoin". One page, every coin that
+reports as a tab, on the metal page's read model — same boundary, same tests.
+- **Door:** `POST /webhooks/crypto/telemetry` (X-Brain-Secret). Body: the
+  crypto twin's snapshot — the metal body plus `asset_class: crypto` and
+  `coin: BTC | ETH | LTC | ALT` (EA `NRTR_QML_CryptoScalper` 1.1.x). Stored
+  VERBATIM in `metal_telemetry` under a canonical coin ticker (the EA's own
+  `coin` word for the majors; for ALT the ticker spelled in the broker symbol:
+  `#XRPUSD.c` → XRP, `SOLUSDT` → SOL) with rule `crypto-analysis-v1`. The two
+  namespaces never meet: a GOLD body at the crypto door and a BTC body at the
+  metal door are both 400, never reinterpreted; fiat and metal tickers are an
+  explicit not-a-coin list. Nothing touches `Signal`.
+- **Read model:** `services/crypto_analysis.py` — `metal_analysis.view` with
+  one more section, **COIN PROFILE / BTC LEAD** (the class profile the EA
+  applies to itself and its BTC-lead reading, shown as the EA's word; UNKNOWN
+  on EA 1.1.2 which sent only `coin`). Freshness, the two clocks, the DEMO
+  flag and retention are the metal functions, untouched.
+- **Both boards:** a new section **VOLATILITY REGIME / SPIKE GUARD (EA 1.7+)**
+  — the EA's ATR(M5)-against-its-24h-average class (DEAD / NORMAL /
+  EXPANSION / EXTREME), the spike read (direction, size in ATR, x a normal
+  hour, share given back) and whether the EA's own banner is an EXIT WARNING.
+  UNKNOWN before EA 1.7 / 1.1. The platform repeats the EA's words and uses
+  none of them.
+- **Page:** `/crypto` (nav: MARKETS → 🪙 Crypto Analysis), tabs BTC · ETH ·
+  LTC always, then every altcoin that has reported; `dash/metal.html` is now
+  ONE template for both boards (`b.title / path / door / tabs`). An unknown
+  `?symbol=` falls back to BTC and is never echoed.
+- **Boundary, tested (`tests/test_crypto_analysis_5107.py`, 5 tests):** the
+  door stores under the ticker and each door refuses the other; the page
+  shows the EA's words with provenance and UNKNOWN for a silent coin; an old
+  EA reads UNKNOWN in the regime rows; no decider imports the module, its
+  readers are the allow-list, it names no macro input and no decider word;
+  the nav and this entry carry the page. The metal boundary test's reader
+  allow-list gains the one new reader, on purpose.
+- **Sender:** `NRTR_QML_CryptoScalper` **1.1.3** adds (append-only) the
+  profile and lead keys the COIN PROFILE section reads: `specialist`,
+  `prof_risk`, `prof_buf`, `prof_imp`, `prof_spread_atr`, `prof_radar`,
+  `lead_symbol`, `lead_dir`. On each crypto chart: `InpTelemetryUrl =
+  https://app.signalmesh.dev/webhooks/crypto/telemetry`; the journal stays
+  on `/webhooks/brain/signal`. The metal EA (1.7.2) is unchanged.
+- **Not done here:** a separate `BB_CRYPTO_WEBHOOK_SECRET` (the EA still
+  authenticates with the brain webhook secret — the open item from 5.105
+  covers both doors).
+
+## 5.106 — the NQ-EA journal lands on the mirror; a performance read model
+
+**No schema change.** Deploy: `cd /srv/brotherbot && git pull && docker compose up -d --build app`.
+
+The Gold/Silver EA (`NRTR_QML_MetalScalper`, repo `NRTR_BOSS_LearningPanel.mq5`)
+now journals every plan event — armed, placed, rejected, filled, tp1, sl,
+false_break, expired, cancelled, replaced, closed_by_ea, scalp_open — as one
+JSON object to `/webhooks/brain/signal` under `system: "NQ-EA"` with a stable
+`signal_id` per plan. Nothing changed on the ingest side: the endpoint already
+keeps the raw payload verbatim, dedupes by `signal_id` and writes the status
+timeline. The EA never says `approved`, so no Telegram fan-out is triggered.
+
+- `app/services/ea_performance.py` — the matrix: per plan kind (and per
+  symbol, per account mode) armed · placed · filled · win · loss · false
+  break · no fill · running · win % over closed fills · fill % · avg RR ·
+  Evidence Law label. Outcomes are the EA's own words, never re-derived from
+  prices; nothing ranks kinds.
+- `GET /api/v1/ea/performance?days=&symbol=` (API key, read scope).
+- `docs/EA_EVENTS.md` — the append-only field contract and the brief for
+  the EA Performance page (matrix, filters, per-plan drawer, session
+  heatmap, R curve, and what the page must never do).
+
+`tests/test_ea_performance_5106.py` — 4 tests: one row per plan with its
+timeline and no Telegram stage; the matrix counts by kind with the evidence
+label; the key is required; kind and label units.
+## 5.105 — 🥇 METAL ANALYSIS: the NRTR Gold/Silver EA as a DEMO data witness
+
+Shyam, 2026-09-30: "make one new page to show the NRTR data, only metal,
+so I can see it from the app and next we can analyse … this data only
+for analysis, not another trade signal." Built as a read-only evidence
+surface, with the hard boundary enforced in tests rather than promised.
+- **Door:** `POST /webhooks/metal/telemetry` (X-Brain-Secret, the same
+  header the EA's journal already uses). Body: the EA's snapshot
+  (`system: NQ-EA, kind: telemetry, mode: ANALYSIS_ONLY`, symbol, metal,
+  account_mode, two clocks, candles with EA-clock ages, m15 / m5 / m1,
+  observed state, scalp row, radar, NY, plan rows, account view, record).
+  Stored VERBATIM under the platform's receipt clock; unknown keys pass
+  through; the receiver reports what it kept (symbol, account mode, clock
+  skew, rows pruned). A body whose mode is not ANALYSIS_ONLY, whose kind
+  is not telemetry or whose symbol is not a metal is refused (400), never
+  reinterpreted. Nothing touches `Signal`.
+- **Read model:** `services/metal_analysis.py` (rule `metal-analysis-v1`):
+  FRESH / STALE / UNKNOWN on the platform's clock (3 heartbeats, floor
+  180 s); the EA's own `fresh: false` makes it STALE with the EA's reason
+  even when the snapshot is seconds old; no snapshot = UNKNOWN in every
+  row — never a direction, never neutral. Two clock witnesses (EA GMT vs
+  receipt) — skew is said, never corrected; bar stamps stay raw server
+  stamps, labelled. A REAL-account snapshot is kept and flagged in red.
+- **Page:** `/metal` (nav: MARKETS → 🥇 Metal Analysis), tabs
+  [XAUUSD · GOLD] [XAGUSD · SILVER], the identity/quality block first
+  (SOURCE · MODE · SIGNAL · DATA · LAST UPDATE · AGE), then M15 CONTEXT ·
+  M5 REGIME / STRUCTURE · M1 TRIGGER / FORECAST · ATR / CANDLE STATE ·
+  OBSERVED EA STATE · DEMO EA / MT5 STATUS · EA RECORD · OBSERVED EA PLAN
+  (every row `OBSERVED FROM DEMO EA`) · RAW TELEMETRY fold-out. Every
+  page carries `ANALYSIS ONLY — DEMO — NOT A TRADE SIGNAL`.
+- **Boundary, tested (`tests/test_metal_analysis_5105.py`):** no decider
+  (desk, verdict, structural panel, live opps, decision chain, alignment,
+  bias card, combined context, session cards, behaviour, scalp watch,
+  sweeper, collector, bridge, planner, api_v1, trading, session center …)
+  imports the module or the table; the readers are an explicit allow-list
+  over the whole `app/` tree; the module imports no network or decider and
+  names no macro input; its constants are an explicit list (no threshold
+  of the platform's lives there); the strongest BULLISH snapshot changes
+  CURRENT BIAS, the alignment's sources and the lane chain not at all,
+  with opposite macro context on both sides; stale / missing / partial
+  snapshots stay STALE / UNKNOWN; the page renders with telemetry absent.
+- **Sender:** NRTR_QML_MetalScalper **1.6.0** (repo
+  `NRTR_BOSS_LearningPanel.mq5`): `InpTelemetryUrl`, `InpTelemetrySec`
+  (60), `InpTelemetryDemoOnly` (on: a REAL account never sends). Runs
+  after `NqTrade`, no queue, a failed POST is a Print. Deployment: a
+  separate DEMO MT5 on the Windows box, Algo Trading OFF — a witness.
+- **Migration note:** NEW TABLE `metal_telemetry` (id, symbol,
+  broker_symbol, source, ea_version, account_mode, mode, received_at,
+  ts_server, ts_gmt, ea_fresh, payload JSON, rule; indexes on symbol and
+  received_at). `init_db` creates it on restart; no ALTER on any existing
+  table. Deploy: backup → `docker compose up -d --build` → `/readyz` 200
+  → `curl -X POST …/webhooks/metal/telemetry` with the secret answers
+  `{"ok": true, "stored": 1, …}` → `/metal` shows DATA: FRESH.
+- **Real money: NO GO, and not this page's call.** There is no automatic
+  path from DEMO to REAL. The page exists so the evidence can be read;
+  the decision is a separate, human review after enough observations
+  (see OPEN_ITEMS).
+
+## 5.104 — every Trade Desk lane carries its DECISION CHAIN
+
+Shyam, 2026-09-24: "every desk lane must show exactly what counted toward
+its verdict and what was only context." `services/decision_chain.py`
+(rule `decision-chain-v1`) reads what each lane already computed and
+names it; the router attaches it to the four lanes (⚡ Scalp 15m,
+🟩 Intraday auto, 🕐 Session 1h, 🟪 Swing 4h); the desk renders it under
+each lane as a fold-out.
+- COUNTED, eight lines in gate order: candles/close/ATR with the feed
+  state · structure and the lane's decision · behaviour + entry model
+  (the 15m read shared by the asset, and whether its row is this lane's
+  pullback row — frozen engines, no change) · council bias + age ·
+  calendar news risk · MT5 exposure, stated honestly as NOT a gate in
+  the lanes (the structural panel's side verdicts carry it) · the
+  lane's verdict and gate with its own reasons and check count · the
+  lane ENGINE's own evidence cell for the current behaviour.
+- NOT COUNTED, seven lines: DXY · US10Y (council push) and US02Y (not
+  read) · OIL · headline direction · war/geopolitics · macro event and
+  effect · "validated relationships: NONE — UNKNOWN never flips a
+  verdict".
+- Nothing else changed: no gate added, no threshold moved, no engine, no
+  executor path, no new source. Test: the same lane with opposite
+  context yields identical structure and verdict lines, and the lane
+  dict is untouched. No schema change.
+
+## 5.103 — every session card carries its decision chain
+
+Shyam, 2026-09-24: "is the card produced after considering news, DXY,
+yields, OIL, macro — or are they only displayed as context?" The honest
+answer, now printed on every card (Telegram and /live): COUNTED —
+candles and freshness, 12-bar structure, the behaviour state and its
+entry-model row, the council bias with its age, the calendar's news
+RISK and event window, MT5 exposure, the verdict, the behaviour's own
+evidence cell. CONTEXT, NOT COUNTED — DXY, US10Y (the council push; the
+own 1d yield bars have no rule yet), US02Y (not read), OIL, headline
+news direction, war/geopolitics, the macro event and its effect, and
+"validated relationships: NONE on record". Nothing enters the gate
+until a (relationship, asset) pair is validated on this platform's own
+outcomes; UNKNOWN never flips a verdict. No schema change.
+
+## 5.102 — session cards: one to three pending orders per session, sent once
+
+Shyam, 2026-09-24: "set 2 or 3 cards, best asset, only NY then Asia then
+London, so I do not need to read history. I just set the order and work
+in the kebab. Only entry, SL, TP1, TP2 and the asset name."
+- `services/session_cards.py` (rule `session-cards-v1`). WHEN: once per
+  session per day, 30 minutes after the open on the exchange clock (New
+  York 14:30 Warsaw in summer, London 09:30, Asia 02:30) — the first
+  range has formed. WHICH ROW: the behaviour layer's own entry model
+  (`MODEL_ROW`): breakout / momentum / compression → the STOP row,
+  trending / range / sweep / reversal → the LIMIT row, anything else →
+  no card. WHICH SIDE: verdict ALLOWED (v5.93) and the row's gate VALID
+  with no warning. RANK: a behaviour cell at n ≥ 20 with negative
+  expectancy is refused; then nearest entry first; at most three.
+- Telegram "🎴 SIGNALMESH — {SESSION} CARDS": per card the asset, order
+  type, entry, SL, TP1, TP2, Lots (real) or NOT SIZED, distance, model,
+  evidence n. NO CARD is sent with the reasons — a missing card is a
+  reading, never a silence. Event key `session_cards` appended to
+  TELEGRAM_EVENTS and NOTIFICATION_TYPES (toggle on /telegram).
+- The sweeper is the only sender (idempotent on a `system_settings` key
+  per session and day); `/live` renders today's cards from that store
+  at the top of the page and never computes or sends.
+- Nothing is placed; the levels are the structural panel's. The card
+  inherits every panel gate, including the exposure gate — while the
+  robot's demo accounts count for exposure, a card can be withheld by a
+  robot's order (the exposure switch decision, OPEN_ITEMS).
+No schema change.
+
+## 5.101 — sessions on the exchange clocks (session-clock-v2), the sensor's own clock
+
+Shyam, 2026-09-24 15:26 Warsaw: "NY open 14:00, so this time is not
+right." He was right. The platform ran a FIXED UTC session table (New
+York 13:00–21:00) with no daylight saving, while Pine v18.12 — the
+frozen sensor — runs Asia 09:00–18:00 Asia/Tokyo, London 08:00–17:00
+Europe/London, New York 08:00–17:00 America/New_York with DST inside
+the clock. Two clocks disagreeing for half the year, the same bug class
+Pine's v18.5/v18.12 fixes closed. The page called New York "just
+opened" 86 minutes after it had, and every summer TRANSITION, NY state
+machine window and session tag was an hour late.
+- `market_time.SESSION_CLOCKS` mirrors Pine; `session_of` reads the
+  exchange clocks (later-opening session wins an overlap; the post-NY
+  gap keeps the legacy ASIA label; `BB_SESSION_SHIFT_HOURS` still
+  honoured). New `session_bounds(name, day)` and `session_start(now)`.
+- `session_window.ny_window` (rule → `session-window-v2`) derives the
+  window from the clock: 12:00–21:00 UTC in summer, 13:00–22:00 in
+  winter; the pre-NY range moves with it. `mgmt` prints "08:00 New York
+  time". `session_center.session_windows(day)` replaces the fixed tuple
+  for the playbook, session character and transitions; `ai_analyst`
+  session start reads the clock.
+- EVIDENCE DISCONTINUITY, disclosed: lane observations before
+  2026-09-24 carry session tags from the fixed table (summer rows an
+  hour late for New York); rows from now on carry
+  `context.session_rule = session-clock-v2`. Phase-2 cuts by session
+  must split on that key. Nothing historical is rewritten.
+- Tests: the clock in summer and winter at every boundary, the window
+  test rewritten for EDT with a winter case, the NY state-machine tests
+  made relative to the open. No schema change.
+
+## 5.100 — OIL is tracked from the platform's own 4h bars (explicit decision)
+
+Shyam, 2026-09-24: "OIL tracking: YES. Use the existing 4H HH/HL / LH/LL
+structure read, same freshness gate, context-only until validated.
+US02Y + US10Y poster: YES (bot side, daily Treasury par yields through
+the candles door). Brent: NO for now. US20Y: NO for now."
+- The combined card's OIL leg read NOT TRACKED while WTI candles had
+  been stored since 15 Sep, because macro legs were read only from
+  council bias rows and no council row exists for OIL. `_oil_market`
+  (rule `oil-structure-v1`) now reuses the desk's swing read (4h ·
+  40-bar window, swing-v1): HH/HL → BULLISH, LH/LL → BEARISH, other →
+  MIXED; no bars → NOT TRACKED; newest bar past the lane's freshness →
+  STALE/UNKNOWN; no swings in the window → UNKNOWN, said so. No new
+  threshold, no new engine.
+- Still context: OIL is never counted toward alignment until its effect
+  is validated on this platform's own evidence (VALIDATED_DIRECTIONS is
+  empty). Tests: direction from a zigzag LH/LL fixture, STALE on aged
+  bars, never in `counted`.
+- Yields poster, Brent and the 20-year are recorded in OPEN_ITEMS with
+  the decisions as stated. No schema change.
+
+## 5.99 — the security pass as one script on the box
+
+Shyam, 2026-09-24: finish every remaining item, mark DONE only after a
+real verification, nothing that needs a credential in chat. The platform
+session cannot reach the boxes, so every platform-side item became one
+paste with its verification built in: `scripts/security_pass.py`.
+- `status` — read-only: every MT5 account's heartbeat age, every
+  reporter's `service_version` and file sha (12 hex) and heartbeat age,
+  every active API key with its last use, the brain-secret fingerprint
+  (sha256[:12], never the value), whether the two dev defaults are live,
+  and the cookie flag. This is the line that says "reporter-1.9.0 is
+  running" or does not.
+- `g1` / `g1 --fix` — the seeded default passwords: read, and rotate
+  only those still at the default; the new password is printed once to
+  the operator's terminal and audited as `password_rotated`.
+- `fingerprint` — the platform half of B7's two-box comparison.
+- `keys issue` / `keys revoke-old` — a new WRITE key per user who holds
+  one (printed once), then the old write keys revoked ONLY where the
+  new key has been used in the last 15 minutes: no reporter is ever
+  cut off before it has spoken on its new key.
+Unchanged by explicit instruction: KOG architecture and protections
+(NO COVERAGE stands), monthly outlook grading, strategy, planner /
+council / executor boundaries. No schema change.
+
+## 5.98 — a contract size is witnessed, never remembered; the platform security pass
+
+From the bot session's relay (brother-developer 7ffaa7f, 2026-09-23):
+the broker's own symbol specification, read from an ICMarketsEU-Demo
+terminal, says XAGUSD contract size **1000**. The platform's Lots (real)
+row carried SILVER **5000** from a constant in code — a five-times lot
+error waiting for the first real order. The rule that follows, enforced:
+
+- **Table `instrument_specs`** (`services/instrument_specs.py`, rule
+  `instrument-spec-v1`): one row per (canonical symbol, MT5 server) —
+  contract size, lot floor and step, digits, profit currency, and WHO
+  witnessed it WHEN. Two writers, both named in `source`: the MT5
+  reporter (1.9.0) pushes `symbol_info` for every candle symbol on the
+  account heartbeat (append-only optional key `specs` + `server`; an
+  older reporter sends neither and changes nothing); a human-relayed
+  probe is recorded by `python -m scripts.instrument_specs record` with
+  its source spelled out.
+- **Lots (real)** is sized from the row: risk ÷ (stop points × contract
+  size × USD per profit-currency unit), rounded DOWN to the broker's lot
+  step, refused below the minimum lot ("0.5 lot would risk 60.00" — the
+  minimum would risk MORE than the setting; refuse more, never less).
+  USDJPY converts at its own price and says so; any other non-USD profit
+  currency is refused, not guessed. A symbol with no row is NOT SIZED.
+  The note beside the row names the contract, the server, the witness
+  date and source, the lot floor/step and the risk budget.
+- The hard-coded contract map is gone; the panel takes `spec=`.
+- **Session cookie is `Secure`** by default (`BB_COOKIE_SECURE`, tests
+  set it false for http://testserver) — the platform security pass's
+  one code finding, fixed in the same commit.
+- **docs/SECURITY_PASS_PLATFORM_2026-09-23.md** — the platform-side
+  equivalent of the bot's pass, NOT SIGNED: verdicts PASS / FAIL /
+  UNKNOWN / NOT TESTED per item, with the box pastes that turn each
+  UNKNOWN into a verdict.
+- Reporter 1.9.0: `instrument_specs()` + `server` on the account
+  heartbeat; identity test pins the version.
+
+**Schema (migration note)**: new table `instrument_specs` — created by
+`create_all` at restart; the schema guard names it if missing. No
+column changes. Reporter upgrade on the Windows boxes is the bot side's
+ceremony (backup → replace file → restart → `file_sha256` on the VPS
+heartbeat matches the repo).
+
+## 5.97 — the trade page renders three panels always, the rest on request
+
+Shyam, 2026-09-23: "/live loading long time … maybe gold, silver and
+usa100 keep how was and rest 6 you maybe setup combo box because
+sometime time out page." Explicit user decision, done as asked:
+
+- `PANEL_CORE = GOLD, SILVER, US100` render on every load. A select box
+  adds ONE more asset (`?focus=US30`) or all of them (`?focus=all`,
+  labelled slower). The minute refresh keeps the choice in the URL.
+- The board above the panels (⚡ LIVE OPPORTUNITIES) still reads EVERY
+  tracked asset — the count never shrinks because a panel is hidden.
+- The page prints its own build time in the footer: total, the board
+  stage across all assets, the panel stage with the panel count — and
+  logs the same line (`live page: board … panels …`). The platform
+  session cannot time the box from here; a slow number on the screen is
+  a fact to report, not a guess. Ask for that line before assuming which
+  stage is slow.
+- The evidence read (`market_behaviour.evidence`) pulled up to 4,000
+  JSON-bearing observations per asset per render, for a number that
+  changes only when the collector evaluates a row. It is now cached on
+  the newest evaluated observation id — one indexed max(id) query
+  decides, exact, never a TTL. A row added or removed re-reads.
+- GOLD/SILVER combined context was computed twice per load (scalp watch
+  and page); the page reuses the scalp watch's read from the same build.
+
+Also from the same message, the pipeline sketch (LIVE MARKET → SAFETY
+GATES → MT5 STATE → STRUCTURE → HORIZON DISTANCE → BROKER ADJUSTMENT →
+NEWS → QUALITY GATES → PENDING PLAN → FILLED/CANCELLED/EXPIRED) is audited
+stage by stage in OPEN_ITEMS: every stage exists except the two that need
+XTB as a witness (bid/ask/spread; fill/cancel of the orders Shyam places),
+and NEWS keeps UNKNOWN beside LOW/NORMAL/HIGH by the Freshness Law.
+No schema change.
+
+## 5.96 — a stale exposure record is not a position
+
+Shyam's full /live paste: EURUSD, USDJPY and ETH read POSITION OPEN from
+the V18-AI account whose heartbeat was 10,165 minutes old (seven days).
+Iron Rule 5 applied to the exposure read: a row from a heartbeat older
+than the fresh window is a RECORD, not a fact. It now reads UNKNOWN with
+its age on the panel and on every side ("a stale record is not a
+position — verify in MT5"), still blocks, and never says POSITION OPEN.
+Relay to the bot side: the V18-AI account has not heartbeated for seven
+days; its three recorded exposures need a human eye. No schema change.
+
+## 5.95 — the current price on the panel header
+
+Shyam: "you should add here current price." The header showed the 15m
+close only, up to 30 minutes behind. It now leads with `now 4361.54 (1m ·
+2 min · −1.56 vs close)` from the newest closed sub-15m bar when one is
+stored, then the 15m close, ATR and feed state. No schema change.
+
+## 5.94 — fuel policy is an ENERGY event; the diesel export ban was invisible
+
+Shyam asked whether the bot understood "Trump says US export ban on
+diesel fuel likely imminent". Run through the platform's own classifier
+it read OTHER — no event class, no market, invisible on every card. The
+ENERGY class now also matches refined-fuel and fuel-policy words (diesel,
+gasoline, petrol, jet fuel, heating oil, natural gas, LNG, fuel
+export/ban/crisis/shortage/price/supply, export ban/curb/limit, energy
+export/crisis/shortage/price, strategic petroleum reserve) and maps
+SILVER beside GOLD and OIL. As everywhere: the class names a CANDIDATE
+event, the asset map is a labelled convention (CONTEXT), corroboration
+is counted, and the direction for GOLD/SILVER stays UNKNOWN because
+nothing is validated. Stored headlines are re-tagged with the existing
+`reclassify` pass on the box. No schema change.
+
+## 5.93 — which side, if any: SIDE VERDICTS and real lot sizes on the panel
+
+Shyam works a shift and cannot watch candles; he placed both sides of the
+GOLD panel on a real account at Pine's estimated lots. Two fixes.
+
+- **Lots (real)** — the row that matters on a real account: risk% of the
+  balance divided by (stop distance × contract value per point), GOLD 100
+  per 1.00 move per lot and SILVER 5000 (standard CFD contracts, VERIFY in
+  the MT5 symbol specification). 5.01 Pine-est lots on an 11.54 stop was a
+  ~$5,780 risk; the real row reads 0.05. Pine's estimate stays as a small
+  grey row. Symbols without a contract size on record say so.
+- **SIDE VERDICTS** — a two-cell strip under the header, per direction:
+  **AGAINST** (opposes the structure or the behaviour's direction — do not
+  place), **BLOCKED** (with the market but a gate fails: stale, news, bias
+  age, MT5 opposite/unknown, feed fault — wait), **ALREADY PLACED** (a
+  same-direction pending exists), **ALLOWED** (every gate passes — you
+  decide, size on the real row). Deterministic from the rows already on
+  the panel; nothing new is inferred.
+- No schema change.
+
+## 5.92 — two witnesses on the panel: a stopped 15m series is named as a fault
+
+Shyam's GOLD paste: 15m STALE 86 min while the LIVE 1m row read QUIET
+with a bar 2 minutes old. Two feeds for one asset disagreeing is not a
+market break — the 15m series stopped (reporter or ingest). The panel
+header now says `⚠ FEED FAULT — 15m feed stale (86 min) while 1m bars
+arrive (2 min) — the 15m series stopped … every level above is from the
+old series`, under the BLOCKED line. The constitution's clock rule,
+applied to display. No schema change.
+
+## 5.91 — HTF LEVELS on the panel: the references an LLM asserts, measured
+
+Shyam compared the panel with a Gemini and a GPT plan built on daily and
+H1 supply/demand levels. The honest gap: the 12-bar scalp window cannot
+see those levels, so the panel had nothing to say about 4383 or 4312.
+Now every panel carries an HTF LEVELS row from stored closed bars — the
+session lane's 1h·24 range, the swing lane's 4h·40 range (each with the
+price's position and its structure word) and the prior closed day's
+high/low — with the nearest level above and below price in 15m-ATR
+units. References for the reader, never entries: the LIMIT rows still
+use the 12-bar window only, and no level is asserted from a narrative.
+No schema change. Test: `test_htf_levels_are_measured_references_with_distances`.
+
+## 5.90 — the gate says how old the bias is
+
+Shyam's 4350 paste: structure HH/HL, behaviour TRENDING (BULLISH), and
+the BUY side still WATCH on "bias bearish" — a council word 10.9 h old.
+The gate now says so: `bias bearish (council 10.9h old, valid ≤ 24h)`, so
+the reader sees the age of the word that blocks a side, and the metals
+bias-window decision in OPEN_ITEMS has its number beside it. Displacement
+figures in the behaviour sentence are rounded. No schema change.
+
+## 5.89 — the layer says what is FORMING, reads the fast feed, and one panel on both pages
+
+Shyam's paste at 15:xx: GOLD read TRANSITION while price went 4315 → 4350
+without a pullback, and "we have two signals — one on /live, another on
+the desk".
+
+- **FORMING and WHAT WOULD CHANGE IT.** A closed-bar behaviour is late by
+  construction (a break needs two closes, a direct move four). The panel
+  now says `BREAKOUT FORMING — 1 of 2 closes above 4341.87` or `DIRECT
+  MOVE FORMING — 3 consecutive UP closes` the bar before the state flips,
+  and lists every definition against its threshold with the current
+  numbers (`BREAKOUT needs 2 … 0↑ / 0↓ so far · price 0.24 ATR below the
+  high`). A reader sees the market approaching a state instead of a bare
+  TRANSITION.
+- **LIVE 1m / 5m fast read** (`market_behaviour.fast_read`): on the finest
+  stored sub-15m feed, the last 15 minutes — move in 15m-ATR units, share
+  of closes in the move's direction — reads `DIRECT MOVE IN PROGRESS
+  (BULLISH)` at ≥ 0.75 ATR15 with ≥ 70 % agreeing closes, else QUIET; a
+  feed with no closed bar in the window is STALE; **no 1m/5m stored reads
+  NO SUB-15M FEED**, never quiet. It changes no state. The reporter's
+  `BB_CANDLE_TFS` decides whether 1m exists (bot-side registry config).
+- **One panel on both pages.** The desk now renders the SAME structural
+  panel component for the chosen asset, labelled: the panel is Pine's box
+  arithmetic (both sides, gate word) and is what you place; the lanes
+  below it are the platform's engines (one side, gated, journaled) and
+  are what the journal scores. Two instruments, one market, no second
+  set of numbers.
+- **Evidence split by alignment**: every asset × behaviour bucket now
+  carries WITH-BIAS / AGAINST-BIAS / UNKNOWN cells with their own n, so
+  the question in Shyam's complaint — do direct moves against the council
+  bias pay? — is answered by measurement when the cells reach the floor.
+- **The hierarchy, explicit** (Shyam, mid-deploy): a header line on every
+  panel — `PROXIMITY: AT ZONE (SELL LMT · 0.14 ATR) · TRADE STATUS: BLOCKED ·
+  BLOCK REASON: MT5 EXPOSURE CONFLICT (PENDING)` — so AT ZONE is read as
+  a distance, never as "sell now". MT5 exposure now blocks BEFORE a valid
+  setup is announced: "a valid setup exists but is BLOCKED until the
+  exposure is verified".
+- No schema change. Tests added to `test_market_behaviour_588.py` and
+  `test_structural_panel_586.py`.
+
+## 5.88 — MARKET BEHAVIOUR: a second evidence layer beside structure, and WHY NO TRADE
+
+Shyam's architecture review (2026-09-22): "MIXED structure must not mean
+the market has no usable information, and it must not be converted into
+BUY/SELL to create trades." The honest audit answer first: before this
+release SignalMesh did NOT understand market behaviour beyond textbook
+structure. `market-state-v1` (v5.81) measured the VOLATILITY regime
+(percentiles, impulse, rejection, extending) and `scanner.regime_of` only
+restated the council bias as BULL/BEAR TREND or RANGE. Neither named a
+breakout, a sweep, compression or a direct move, and neither reached the
+combined context or any gate.
+
+- **`services/market_behaviour.py`** (`behaviour-v1`) — deterministic, no
+  LLM, from the same closed 15m bars: TRENDING · RANGE · BREAKOUT ·
+  EXPANSION · COMPRESSION · LIQUIDITY SWEEP · REVERSAL · MOMENTUM / DIRECT
+  MOVE · EVENT-DRIVEN · TRANSITION · UNKNOWN. Every state has a stated
+  measurement (prior-range persistence, sweep wick with close back inside,
+  consecutive closes × body ratio × displacement, market-state percentiles,
+  rejected impulse, coil, session change, event window from the calendar
+  and the geo feed) and a fixed priority. Direction is measured for the
+  moving states and against the swept/rejected side; RANGE, COMPRESSION,
+  TRANSITION and UNKNOWN have none. Every check is listed with HOLDS / no.
+- **Entry models named, all DARK**: pullback/retest · breakout continuation
+  · range rejection · liquidity sweep reversal · momentum continuation ·
+  compression → expansion · event/expansion (wait). Each names its panel
+  row and its rule; none is armed; the existing engines are untouched.
+- **Evidence per asset × behaviour** (`market_behaviour.evidence`): the
+  collector now tags every observation with the behaviour at decision
+  time (`LaneObservation.context.behaviour`, append-only JSON, no schema
+  change), so buckets are MEASURED from here on and never reconstructed.
+  INSUFFICIENT n<20 · DEVELOPING 20–99 · JUDGEABLE ≥100; VALIDATED only
+  when a second population agrees. Today every bucket reads INSUFFICIENT
+  n=0, which is the truth. GOLD never borrows SILVER's numbers.
+- **Combined context** counts a directional behaviour as a CURRENT
+  RESPONSE fact and carries the word in the label: `BEARISH / EXPANSION`,
+  `MIXED RANGE — NO EDGE`, `BEARISH BREAKOUT — WAIT FOR VALID ENTRY
+  CONDITION`, `MIXED / EXPANSION` when the move opposes the bias. Never
+  a BUY/SELL from MIXED structure.
+- **WHY NO TRADE**, five situations that used to read as one WAIT: STALE
+  DATA · EVENT RISK / MACRO PENDING · MT5 EXPOSURE CONFLICT · RANGE / NO
+  EDGE · <behaviour> BUT ENTRY NOT YET VALID · STRUCTURE MIXED · NO VALID
+  SETUP — on the desk card, on every panel, first in the scalp row.
+- **Panel rows** under STRUCTURE: MARKET BEHAVIOUR · VOLATILITY REGIME ·
+  SESSION REGIME · ENTRY MODEL → row · EVIDENCE STATUS (n, expectancy) ·
+  WHY NO TRADE. Telegram scalp adds Behaviour · model · evidence.
+- No schema change. Tests: `test_market_behaviour_588.py` — one synthetic
+  series per behaviour, the priority, the three label examples, the five
+  WHY NO TRADE classes, the calendar event window, the collector tag.
+
+## 5.87 — the panel's review fixes: MT5 exposure per side, stop orders as full rows, R multiples
+
+A reviewer's three asks before calling the trade page production-ready.
+
+- **MT5 exposure detail** — the panel line says what MT5 holds (PENDING BUY
+  4330.08 · 0.1 lots · account) and every side and every stop order carries
+  its own MT5 word from the same read the live board uses: beside a BUY
+  pending, SELL LMT and SELL STOP read OPPOSITE, BUY LMT and BUY STOP read
+  PENDING EXISTS with the existing entry. Absence under a stale heartbeat
+  is UNKNOWN.
+- **Stop orders as full rows** — Trigger, Stop Loss, TP1, TP2, Lots (est),
+  R:R (ladder), Distance, Gate, MT5, exactly like the limit sides; a price
+  already beyond a trigger reads PRICE BEYOND TRIGGER. Ladder disclosed:
+  stop 1.5 ATR, TP 1.0 / 1.8 ATR (0.67R / 1.2R).
+- **R-multiple labels** on TP1 and TP2 for every order (R = |entry − SL|),
+  and 1R on the stop loss. Shyam's 22 Sep GOLD paste is reproduced in the
+  test (4343.20 / 4361.19 / 4330.68 / 4316.06 · lots 3.21 · 1:1.5 → TP1
+  0.70R, TP2 1.51R).
+- No schema change.
+
+## 5.86 — the trade page: Pine's structural box re-read by the platform, and ONE combined market context
+
+Shyam, with two screenshots of his Pine STRUCTURAL BRAIN: "I really want
+something like this, not history, on this page. This page is for trade.
+Mobile friendly." And the work order for a deterministic COMBINED MARKET
+CONTEXT that combines structure + macro + news + war + production
+evidence into one auditable state — "not an AI trading brain".
+
+- **📐 STRUCTURAL PANEL** (`services/structural_panel.py`,
+  `structural-panel-v1`) — Pine's v18.6 pending box transcribed: both
+  sides of the lane's structural range as SELL LMT / BUY LMT with Entry,
+  Stop Loss (1.5 ATR + 0.05 buffer), TP1 (half range, 0.10 ATR pull-in),
+  TP2 (opposite edge), Lots (est: balance × risk% / |entry − SL|, Pine's
+  $1-per-point assumption, labelled EST), R:R (ladder), Distance (price
+  and ATR, desk vocabulary), Pine's own warnings (RANGE BROKEN · LIMIT
+  BELOW/ABOVE MKT · FORMING under 1 ATR), and the STOP ORDERS triggers
+  (edge ± pipZone) with the validated 1.5 / 1.0 / 1.8 ATR ladder. **Proven
+  against the GOLD screenshot to the cent** (hi 4332.05 · lo 4320.0 · ATR
+  10.44 reproduces every number on it). The platform adds one thing and
+  keeps it apart: a GATE word per side (VALID / WATCH with the failing
+  gate named) from the existing gates. Nothing here places or sends.
+- **/live is the trade page now**: the count line with compact chips, the
+  scalp watch, and one panel per tracked asset (GOLD, SILVER first),
+  re-read every minute from the same build the board uses. One card per
+  asset, three columns, no horizontal scroll — phone first.
+- **/live/journal** holds the history: the full board, the setup journal
+  and the news pipeline traces. Nav: ⚡ Live · 📜 Live Journal.
+- **🧭 COMBINED MARKET CONTEXT** (`services/combined_context.py`,
+  `combined-context-v1`) — one deterministic synthesis per asset from the
+  read models that already exist (alignment-v1 rows, news-now-v1, the
+  council's DXY / US10Y bias rows under the Freshness gate, the calendar
+  card, market-state-v1, the MT5 heartbeat read). Four layers never mixed:
+  FACT · CONTEXT (a stated convention — never counted) · VALIDATED EFFECT
+  (this system's own evidence; empty today) · CURRENT RESPONSE. The rule:
+  <2 counted facts → UNKNOWN; a READY plan opposed by a counted fact →
+  CONFLICT; both directions → MIXED; else ALIGNED, with the qualifier
+  "WITH UNKNOWN NEWS / WAR / MACRO EFFECT" whenever an active context is
+  unvalidated. So "war" never becomes BUY GOLD and a hot CPI never becomes
+  SELL GOLD; OIL is UNKNOWN because it is not tracked, not assumed. Shown
+  as a card on the desk (state, ten fields, the WHY table with every
+  input's layer, a plain COMBINED CONCLUSION), a compact column on the
+  scalp table, a line on every structural panel for GOLD/SILVER, and in
+  the scalp Telegram (Combined context · Structure · Macro · News · War ·
+  DXY · US10Y · MT5 · CHECK MT5 / VERIFY BEFORE PLACING).
+- **Audit**: `python -m scripts.combined_audit` prints thirteen cases
+  INPUTS → COMBINED STATE → REASON (normal · CPI · PCE · FOMC · NFP · war
+  headline · conflicting facts + macro · stale news · uncorroborated news ·
+  validated relationship · UNKNOWN relationship · CONFLICT · stale bias);
+  `tests/test_combined_context_586.py` asserts every one of them.
+- No schema change. Tests: `test_structural_panel_586.py`,
+  `test_combined_context_586.py`; the page tests moved to the split.
+
+## 5.85 — the news verdict is split, so nothing is overclaimed
+
+Shyam's wording correction (2026-09-22): "NEWS UNDERSTANDING: VERIFIED"
+was too broad beside DIRECTION UNKNOWN · VALIDATED NO · n=0.
+
+- **`news_trace` status block**, seven separate fields, each with its
+  reason: NEWS PIPELINE (VERIFIED / NOT VERIFIED at STEP) · NEWS RELEVANCE
+  (VERIFIED — mapped as CONTEXT/DIRECT / NOT MAPPED) · NEWS DIRECTION
+  (UNKNOWN unless validated) · DIRECTION VALIDATION (YES/NO · n, with the
+  Evidence Law: n<20 insufficient to believe, ~100 to judge) ·
+  CORROBORATION (YES/NO · publishers) · IMPACT (severity / confidence,
+  never the asset's move) · ASSET EFFECT (UNKNOWN unless validated; a
+  stated convention in the asset map is context, not predictive
+  intelligence). The word "understanding" is gone from the verdict, the
+  card and the box script. The plain sentence under a verified chain
+  reads: "I know what happened (CONFLICT) and which assets may be
+  relevant (GOLD is mapped), but I do not yet have evidence proving the
+  market-direction effect." A headline containing war / Iran / Houthi
+  never becomes bullish or bearish anything.
+- **Order-type flip named** (live board journal): when the planner's
+  level lives on under a new order type (SELL LIMIT → SELL STOP because
+  price crossed the entry), the dead row says so — "a pending SELL LIMIT
+  there would have filled — see the new row" — instead of "levels moved".
+  Seen on the box at 15:01 on GOLD.
+- AI SILVER malformed-JSON behaviour unchanged: ERROR in the research
+  journal, never WAIT, never on the executable board, never a scalp level.
+- No schema change.
+
+## 5.84 — GOLD + SILVER SCALP WATCH, and a news pipeline that shows where understanding stops
+
+Shyam's work order (2026-09-22, after the first /live paste).
+
+- **🟨 SCALP WATCH** (`services/scalp_watch.py`, `scalp-watch-v1`) — a
+  second small table on `/live`, GOLD and SILVER only. One row per asset:
+  the currently valid short-horizon setup and its SOURCE, first valid of
+  🟦 PINE (production plan) → ⚡ the desk's own scalp lane (`tf_candidate`
+  15m · 12-bar structure · scalp-v1, with the desk's gates: candles LIVE,
+  news ≠ HIGH, no validated-bias conflict) → 🟩 BOT. AI never. Nothing is
+  combined or voted. The GOLD **$10–$15 practical target scale** is a
+  FILTER on the source's own TP1 (|TP1 − entry|), never a manufactured
+  level: a $29 production target is refused as "not a scalp", a $6 target
+  as "below the $10 practical scale — ATR makes it unrealistic". SILVER
+  runs on its own ATR/structure with no dollar band. **NO VALID SCALP** is
+  a row, with every source's own refusal. MT5 word on every valid row
+  (POSITION OPEN · PENDING ORDER EXISTS · MT5 EXPOSURE — VERIFY · NO
+  MATCHING EXPOSURE · MT5 UNKNOWN — VERIFY) from the same heartbeat read.
+  Market state (market-state-v1) shown for context.
+- **Telegram for scalps** through the ONE transition rule: a desk-lane
+  winner is appended to the board's setups, so `reconcile` alerts it
+  ("⚡ SIGNALMESH — GOLD SCALP CHECK": order, entry, SL, TP1/TP2, distance,
+  state, structure, market state, news, scale, MT5 line, NOT AN AUTOMATIC
+  ORDER). A PINE or BOT winner is alerted once by the board with a "Scalp
+  watch" line — never twice. No SMS.
+- **📰 NEWS PIPELINE** (`services/news_trace.py`, `news-trace-v1`) — one
+  real headline per scalp asset traced FETCH → STORE → DEDUP → PUBLISHER
+  → EVENT CLASS → GEOGRAPHY → ASSET MAP → EVENT IDENTITY → CORROBORATION →
+  FRESHNESS → IMPACT → DIRECTION → VALIDATED, reading the stored row and
+  the existing pure functions only. Verdict `NEWS UNDERSTANDING:
+  VERIFIED` only when every mechanical step holds; otherwise `NOT
+  VERIFIED — chain stops at STEP`, or `NO PULL YET`. The five claims
+  (exists · relevant · same event · corroborated · validated direction)
+  are answered separately; DIRECTION is UNKNOWN whatever the words say
+  (VALIDATED_DIRECTIONS is empty). On `/live` under the scalp table, and
+  `python -m scripts.news_trace GOLD` on the box.
+- AI SILVER ERROR: unchanged by decision — a malformed round stays ERROR
+  in the research journal, never reaches the board, never becomes a
+  scalp level, never becomes WAIT.
+- No schema change. Tests: `test_scalp_watch_584.py`, `test_news_trace_584.py`.
+
+## 5.83 — Telegram knows the MT5 state, and the council's status is not the plan's gate
+
+Shyam, after the first /live paste: "Telegram should know about MT5 state."
+
+- **`live_opps.mt5_exposure`** — what MT5 already holds in each symbol,
+  platform-wide, from the reporter's heartbeat rows (the ticket is the
+  truth). Every board row carries an MT5 column and every message an MT5
+  block: **POSITION OPEN** (same direction open) · **PENDING EXISTS**
+  (same direction pending) · **OPPOSITE** (other side held) · **NONE**
+  (fresh heartbeat, no rows) · **UNKNOWN** (no heartbeat within 10 min —
+  absence of a ticket is not a fact). Rule `live-opps-v2`.
+- **🟣 SIGNALMESH — POSITION OPEN** is a message class of its own: when
+  the setup's direction is already open in MT5 the alert says the existing
+  entry, the setup's entry, and "no new order action required unless
+  separately verified" — never CHECK MT5. PENDING EXISTS / OPPOSITE /
+  UNKNOWN add "Verify before placing another order."
+- **Council status vs production plan**, said on the board: COUNCIL
+  STATUS STALE is the council's status FEED, not a gate on the rows; a
+  production setup passed its own gates (approved ≤12h, fresh candles,
+  news, bias), and a stale council means the MEASURED BIAS may be stale
+  and unused. Two facts, kept apart, so a current plan beside a stale
+  council reads as what it is.
+- Telegram settings page lists the ⚡ Live opportunity event toggle.
+- No schema change. Tests: `test_mt5_exposure_rides_on_rows_and_messages`.
+
+## 5.82 — ⚡ LIVE OPPORTUNITIES: the proximity layer, and Telegram that says "come and look"
+
+Shyam's work order (2026-09-22): a page he can leave alone while working,
+that tells him when a CURRENTLY VALID setup is close enough to the market
+to prepare a pending order in MT5 — never a recommendation, never an order.
+
+- **`services/live_opps.py`** (`live-opps-v1`) — a read model over the
+  same DecisionSnapshot the Three-Lane page already builds (one build, one
+  truth). For every tracked asset it asks each source "do you have a valid
+  setup right now?" — 🟦 PINE is `planner.build_plan` verbatim (READY only),
+  🟩 BOT is `autonomous_candidate` verbatim, 🟨 AI is the latest recorded
+  round while it is ≤12h old and the structure it saw still holds — and
+  measures the entry's distance from the last closed price with the desk's
+  own `distance_note`, so the Trade Desk and this board can never disagree:
+  ⚡ AT ZONE ≤ 0.25 ATR · 🟢 NEAR ≤ 1 · 🟡 APPROACHING ≤ 3 · 🔴 FAR.
+  A level that price has traded THROUGH is not a pending setup and is
+  removed with the reason. A source that stops producing the setup (expired
+  plan, structure change, HIGH news, bias conflict, stale candles) removes
+  it — the board lists the source's own reason instead. STALE candles put
+  the asset under "STALE — NO LIVE OPPORTUNITY". No voting, no score across
+  sources, no substitution of Bot/AI levels for the production plan.
+- **`/live`** — the board on its own page, 60 s refresh, with the setup
+  journal (every setup seen, alive or dead, what Telegram was told). The
+  same board sits at the top of `/three-lane`. Nav: ⚡ Live Opportunities,
+  and 🎯 Hit Check (`/hits` had no link — "do not see hit button").
+- **Telegram transition rule** — `reconcile` runs from the sweeper and is
+  the ONLY writer of `live_opp_states` and the ONLY sender; a page render
+  never sends, so a refresh cannot duplicate an alert. Per setup key
+  (symbol · source · order type · entry): APPROACHING→NEAR alerts,
+  NEAR→AT ZONE alerts, AT ZONE→AT ZONE nothing, FAR→APPROACHING nothing;
+  after an alert only an escalation rings again within 60 min. A setup
+  that was alerted and then dies sends ONE "SETUP INVALIDATED" message
+  with the reason, so an old Telegram can never be mistaken for a live
+  one. Wording names the source class (🟦 PRODUCTION PLAN / 🟩 PAPER /
+  🟨 RESEARCH) and says NOT an automatic order on every message.
+- **Schema (migration note)**: new table `live_opp_states` — created by
+  `create_all` at restart (the guard reports a missing table and says so;
+  no ALTER). New Telegram event key `live_opportunity` (append-only; per-
+  user toggle defaults ON) and notification type `live_opportunity`.
+- Tests: `tests/test_live_opps_582.py` — states from the desk rule, levels
+  update or disappear, Pine separate from Bot, AI validity, the full
+  transition/cooldown/invalidation sequence, and both pages rendering
+  twice with sending forbidden.
+
+## 5.81 — MARKET STATE measured by the platform, and the news feeds pulled by the app
+
+Shyam: "not only document — fix all those". Two fixes.
+
+- **`services/market_state.py`** (`market-state-v1`) — the regime audit's
+  build 1. On closed 15m bars against the asset's OWN trailing baseline
+  (up to 60 days): ATR14/ATR100 ratio, last and 4-bar range, realised
+  volatility (32-bar log returns), displacement over 8 and 20 bars in
+  ATR, level penetration over 20 bars, rejection after an impulse,
+  extending vs reverting — every number a PERCENTILE RANK of the
+  baseline, disclosed. NORMAL (all below p80) · HIGH (any ≥ p80, or
+  displacement ≥ p90) · EXTREME (range or displacement ≥ p97 with
+  penetration ≥ 3 or a rejection — an impulse, "not a fresh trend until
+  1h structure changes") · UNKNOWN (fewer than 200 bars, or stale on
+  the market clock — with the reason). A 📶 card on the desk. **Never a
+  gate, never a direction**: the planner is untouched; the state is a
+  reading and a CUT.
+- **The hit check is cut by it.** Every print carries the state on the
+  bars BEFORE it and a LATE flag (entry within 1 ATR of an impulse
+  extreme ≤ 8 bars old); cells `state NORMAL / HIGH / EXTREME / UNKNOWN`
+  and `LATE` per family, on `/hits` and in the script text. Shyam's
+  claim "a valid A/A+ after the move is late and vulnerable" is now
+  falsifiable on this platform: when the LATE × family cell passes the
+  floor, the evidence says whether it loses.
+- **`services/news_pull.py`** — the geopolitical and crypto feeds are
+  fetched by the app's own sweeper every 15 minutes, on a thread, using
+  the same fetchers and the same `geo_news.store` as the scripts (one
+  parser, one classifier), with a WebhookLog row per pull. INC-0014
+  wiped the box crontab and the desk read "0 current · 6 stale" through
+  a weekend of escalation; a wiped crontab can no longer silence the
+  news. The scripts still work; a duplicate delivery is a duplicate.
+  Off switch `BB_NEWS_PULL_IN_APP=false`.
+
+Tests: `tests/test_market_state_581.py`, `tests/test_news_pull_581.py`.
+No ALTER. No new route.
+
+## 5.80 — a missing figure says why: MISSED is not NO ACTUAL
+
+Shyam's `/macro` page: 27 of 29 indicators NO_FIGURE, every row carrying
+a forecast and a previous, none an actual, dates back to 14 Aug. The
+cause is on the bot box, INC-0014: the crontab was wiped, the hourly
+calendar re-post is how an actual arrives, and the feed carries one
+week — so a release that happened while the post was down can never be
+filled in by itself. The page now says that per row: **MISSED** (no
+calendar post logged in the 7 days after the release) apart from **NO
+ACTUAL** (the feed posted and carried none), with the MISSED count in
+the coverage line. A historical re-post would fill them: the ingest
+updates an existing row's actual on re-post (v2.9). One title alias:
+ForexFactory says "Unemployment Claims" where the table said "jobless
+claims" — the next event on the desk was invisible to the scorecard.
+
+No ALTER. No new route.
+
+## 5.79 — "the UI should be called unknown bot": the UNKNOWNs that were mine
+
+Shyam's SILVER page at v5.78, read against the code. The alignment was
+right (MIXED: plan and council bullish, 1h structure bearish, named).
+Four things said UNKNOWN or the wrong thing where the honest word
+exists:
+
+- **MACRO: UNKNOWN beside "calendar LIVE"** — two clocks on one page.
+  The fact pack judges the calendar by its events' dates (72 h); the
+  news state judges it by the last POST (180 min). Now the line says
+  why: `MACRO: UNKNOWN (calendar post 214 min old, limit 180)`. If that
+  appears, `news_feed_age` on `/admin/engineering` is the watcher and
+  the brain's hourly push is the cause.
+- **CORROBORATED: UNKNOWN · persistence UNKNOWN with zero current
+  events** — nothing to corroborate is "—"; UNKNOWN is reserved for a
+  feed that cannot say.
+- **EMA200 row "why: trend label TREND"** — now "EMA MIXED — not
+  directional (price vs a flat EMA200)".
+- **NEWS DIRECTION showing "News: HIGH / CONFLICT" while NEWS STATE
+  said QUIET** — the card's event was one of 6 STALE ones. It now says
+  "0 current · 6 stale — the event named here is not current".
+
+Left as they are, because they are true: news direction UNKNOWN (not
+proven, by law), macro pressure ABSENT (v7 rows arrive with P10), KOG
+NO COVERAGE (no report exists). And one for the bot side: the
+auto-weekly-v1 outlook last posted 26 Aug and the weekly view has been
+a GAP for 475 h.
+
+No ALTER. No new route.
+
+## 5.78 — what is happening is not what is proven: two layers, never one word
+
+Shyam's correction: the desk's UNKNOWN answered "has SignalMesh PROVEN a
+directional edge from this news?" and was read as "SignalMesh knows
+nothing about the news". Two questions, two layers.
+
+- **`services/news_now.py` — CURRENT NEWS STATE** (`news-now-v1`),
+  available now from collected evidence, composed over the one
+  classifier (`news_facts.board`) and the calendar reading: highest
+  impact, GEO / POLICY / MACRO active or quiet (or UNKNOWN when the feed
+  is dead), affected assets, transmission channels (a disclosed table
+  per event type: RISK, OIL, USD, RATES, INFLATION, TRADE, POLICY,
+  CRYPTO), freshness in minutes, corroboration (verified sources ≥ 2),
+  persistence (ONGOING when a type repeats), the top events, and beside
+  it DIRECTIONAL VALIDATION: NOT PROVEN until `VALIDATED_DIRECTIONS`
+  carries n ≥ 20. One line on the desk's NEWS CONTEXT block. Never a
+  direction, never an order.
+- **The alignment card carries both layers**: "current evidence — what
+  is happening" (the news line; the KOG view AS STATED with its horizon
+  and freshness, and KOG VALIDATED DIRECTIONAL VALUE: NOT VALIDATED)
+  above "validated predictive evidence — what counts". UNKNOWN in the
+  count means not proven, never not known.
+- **The hit check answers the completion audit**: entries touched, never
+  touched, SL, TP1, TP2 (replayed on its own), open, not measured — as
+  TOTALS with the POPULATION and period stated in words; cuts by family,
+  council status, side and session (London / New York / Asia by the
+  print's UTC time); on `/hits` and in `scripts.signal_hit_check` text.
+
+Tests: `tests/test_news_now_578.py`. No ALTER. No new route.
+
+## 5.77 — the hit check as a page
+
+`/hits?days=14` renders `scripts.signal_hit_check` for a browser: the
+family × cut cells (win%, net R, the Evidence Law label) and one row per
+print with the three witnesses side by side. Shyam asked "how many SL,
+entry and TP hit — you have all this info": it was a script; now it is a
+screen. Research evidence; it gates nothing and sends nothing. No ALTER;
+a route was added → build without cache.
+
+## 5.76 — the KOG door (work order 3)
+
+`POST /webhooks/brain/external` — the ingest the storage had waited for
+since v5.63. Body `{"source": "KOG", "items": [...]}` with the work
+order's record: instrument, the AUTHOR's `published_at` (never the
+ingest time; a future stamp reads UNKNOWN), `reported_at` if different,
+author, horizon, directional statement, title, summary, url, support and
+resistance. Author and reported_at ride in `ingest_note` (append-only,
+no ALTER). Missing timestamp or instrument → SKIPPED and counted; a
+re-post → duplicate. From there the existing chain applies: freshness
+against the report's own horizon, the `/external` page, the desk card,
+and the alignment counting it only when fresh FOR THE LANE (4H → the
+session lane; a WEEKLY report is Swing context, never an Intraday
+count). It creates no entry, stop or target and reaches no planner,
+council or executor.
+
+Tests: `tests/test_external_ingest_576.py`. No ALTER. A route was
+added → build without cache.
+
+## 5.75 — EVIDENCE ALIGNMENT, and three words where there was one (work order 1 and 2)
+
+Shyam's corrected law (2026-09-22): no LLM in the live decision path;
+evidence organs may be as intelligent as deterministic code allows.
+Build order 1 and 2 of `EVIDENCE_ARCHITECTURE_WORK_ORDER_2026-09-22.md`.
+
+- **`services/alignment.py`** — a READ MODEL over sources that already
+  exist: the validated plan (the planner's own 12 h rule, read not
+  re-decided), the measured bias (v18 council push, valid on the market
+  clock), structure and EMA200 on the lane's timeframe, the validated
+  news direction, v7's `news_evidence` row (counts only when it says
+  `counts_for_alignment` and is under 12 h; its gate `mode` stays on the
+  row), and the KOG view (counts only when FRESH/AGING for the lane, or
+  STRUCTURAL for Swing). The rule: ALIGNED = every counted source
+  agrees and at least two count; MIXED = counted sources disagree, both
+  sides NAMED; UNKNOWN = fewer than two count. UNKNOWN is neither
+  agreement nor disagreement, and a source that cannot count is shown
+  with its reason, never dropped. No vote, no weight, no AI. A test over
+  the import graph keeps the planner and the decision snapshot out of
+  it and it out of them.
+- **Three words, never one.** The card formerly titled CURRENT BIAS
+  showed the NEWS-derived state and read UNKNOWN for every symbol
+  (no validated pairs exist yet) while the planner conflict-checked
+  against a different bias. It is now **📰 NEWS DIRECTION**; the
+  alignment card carries **MEASURED BIAS** (the council push) and
+  **CURRENT PLAN** (the planner's) beside it. The publisher's convention
+  stays labelled "asserted, not counted".
+- The card renders above the news cards on `/desk`, fed the SAME fact
+  pack the page already built, so two cards cannot disagree.
+
+Tests: `tests/test_alignment_575.py`; the v5.60 tests follow the rename.
+No ALTER. Routes unchanged.
+
+## 5.74 — the three items the soak left on the platform's side
+
+The soak's own list, finished after the other windows' v5.48–v5.73:
+
+- **One position, two decisions.** Record #9 disagreed with itself:
+  dimension 1 said ticket 1934667536 had no broker row while dimension
+  5 listed it twice. Shyam's paste: the row is joined to the 18:45
+  PB-SELL (signal 737) and the executor answered the 23:00 SC-SELL
+  (signal 739) with the SAME ticket, status "submitted". The second
+  approval placed nothing new. Dimension 1 now names it `ticket_shared`
+  with the owning decision, never "no broker row exists". Bot side: an
+  executor reply for an existing position must say EXISTING.
+- **V7ATTR01, the platform's half.** The US30 fill carried
+  `BS_771e08c4` and no mapping existed because mappings came only from
+  heartbeat slots, and a position that closes before the next beat is
+  never listed. Since v7 e349749 every v7 decision row carries
+  `broker_comment` at placement; the ingest now records it as a
+  v7_comment mapping and resolves pending rows, in either arrival order.
+- **A retired symbol is a fact, not a silence.** bias_coverage read
+  AMBER on USA500 (49 days silent) after Shyam retired it (3 Sep) and
+  took it out of the core set (15 Sep). Retired rows are named apart:
+  "RETIRED by decision (not silent)". One older test used USA500 as its
+  example of a name going quiet and now uses a synthetic one.
+
+Done by the other windows meanwhile, so not repeated here: the scorecard
+under `/macro` with STATE per row (5.48) and the forecast row (5.51).
+
+Tests: `tests/test_old_job_574.py`. No ALTER.
 
 ## 5.73 — state must outlive the image that found it
 
