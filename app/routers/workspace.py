@@ -376,6 +376,31 @@ def macro(request: Request, db: Session = Depends(get_db), user: User = Depends(
         minutes = int((ts - now).total_seconds() // 60)
         event_rows.append({"e": e, "minutes": minutes if minutes > 0 else None})
     risk, next_ev = news_risk(db)
+    # v5.130 — an empty calendar must say WHY it is empty: the newest stored
+    # event and the last receipt on /webhooks/brain/news separate "the
+    # week's feed has run out" (Friday night; the brain re-posts
+    # ForexFactory's this-week file) from "the brain's push timer is dead".
+    from app.models.platform import WebhookLog
+
+    newest = db.query(EconomicEvent).order_by(EconomicEvent.event_time.desc()).first()
+    last_push = (db.query(WebhookLog).filter(WebhookLog.endpoint == "/webhooks/brain/news")
+                 .order_by(WebhookLog.id.desc()).first())
+
+    def _age_h(ts):
+        if ts is None:
+            return None
+        ts = ts if ts.tzinfo else ts.replace(tzinfo=timezone.utc)
+        return round((now - ts).total_seconds() / 3600, 1)
+
+    cal = {"newest_event_at": newest.event_time if newest else None,
+           "newest_event_age_h": _age_h(newest.event_time) if newest else None,
+           "last_push_at": last_push.created_at if last_push else None,
+           "last_push_age_h": _age_h(last_push.created_at) if last_push else None,
+           "last_push_status": last_push.status_code if last_push else None}
+    cal["word"] = ("NEVER HEARD" if last_push is None else
+                   "PUSHER SILENT" if (cal["last_push_age_h"] or 0) > 3 else
+                   "WEEKLY FEED SPENT" if not event_rows and newest is not None else
+                   "HEARD")
     # v5.48 — the macro scorecard moved here, onto Macro & News, where a
     # reader already comes for exactly this question. /desk/macro redirects.
     # Reads are display-only; `record` writes at most one call per horizon
@@ -393,7 +418,7 @@ def macro(request: Request, db: Session = Depends(get_db), user: User = Depends(
         db.rollback()
     return _page(request, "macro", user, "macro", macro_rows=macro_rows, asset_rows=asset_rows,
                  alignment=alignment, stale_count=stale_count,
-                 events=event_rows, risk=risk, next_ev=next_ev,
+                 events=event_rows, risk=risk, next_ev=next_ev, cal=cal,
                  b=b, call=ms.predict(b), accuracy=ms.accuracy(db))
 
 

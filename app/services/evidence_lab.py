@@ -42,21 +42,42 @@ def _section(name: str, fn, *a, **kw):
     return out, int((time.perf_counter() - t) * 1000)
 
 
-@ttl_cache(600)
+def _dist_rows(db: Session) -> tuple[list, dict]:
+    """The fill-rate-by-distance rows and a word on where they came from.
+
+    v5.130 — page_timing --profile on the box attributed 17 of the desk's
+    29 s to this one aggregation, recomputed by EVERY worker every ten
+    minutes on its cold miss (the ttl cache is per process; the sweeper
+    warms one of four). The lab snapshot already holds the identical rows
+    (section `dist_stats`), so the desk reads them from the shared
+    snapshot and computes nothing. Under pytest the lab is inline; the
+    rows come from the same function the lab section calls."""
+    import os
+
+    if "PYTEST_CURRENT_TEST" in os.environ:
+        from app.services.desk import fill_rate_by_distance
+
+        return fill_rate_by_distance(db), {"from": "inline", "age_s": 0}
+    snap = LAB.cached(db)
+    if snap is None:
+        st = LAB.status()
+        return [], {"from": "none", "age_s": None, "lab_state": st["state"], "error": st.get("error", "")}
+    stats = snap.get("dist_stats")
+    if isinstance(stats, dict) and stats.get("state") == "FAULT":
+        raise RuntimeError(stats.get("fault") or "dist_stats FAULT in the lab snapshot")
+    rows = stats if isinstance(stats, list) else ((stats or {}).get("rows") or [])
+    return rows, {"from": "snapshot", "age_s": snap.get("snap_age_s"), "lab_state": snap.get("snap_state")}
+
+
+@ttl_cache(60)
 def desk_summary(db: Session) -> dict:
     """The COMPACT line the Trade Desk keeps: state, n, expectancy.
 
-    CACHED FOR 10 MINUTES, and measured before it was: v5.11 called this
-    "the one cheap read model" and shipped it uncached. On the box it
-    took **2,180 ms** — it calls fill_rate_by_distance, which is the same
-    aggregation that costs 2,457 ms in the Lab. Thirteen aggregations
-    came off the live path and one stayed, so /desk still paid 2.3 s.
-    "Cheap" was an assumption, and the measurement refuted it.
-
-    A pooled evidence figure over thousands of historical rows does not
-    change between two page loads a minute apart, so recomputing it per
-    request buys nothing. The sweeper warms this cache every cycle, so a
-    reader should never pay for the cold miss either.
+    v5.12 cached this for 10 minutes after it measured 2,180 ms on the
+    box; v5.130 measured it again at 16–17 s and moved it onto the lab
+    SNAPSHOT (see _dist_rows): the desk now reads a shared, already
+    computed table and this cache only spares the JSON parse. Before a
+    snapshot exists the line says COMPUTING — never blocks, never guesses.
 
     Deliberately built from the funnel alone — one read model, not
     thirteen — because the desk needs to know THAT evidence exists and
@@ -64,19 +85,24 @@ def desk_summary(db: Session) -> dict:
     number under the floor still says so on the desk, so a thin sample
     can never look authoritative just because it is short.
     """
-    from app.services.desk import fill_rate_by_distance
-
     try:
-        stats = fill_rate_by_distance(db)
+        rows, src = _dist_rows(db)
     except Exception as exc:                     # noqa: BLE001
         log.exception("desk evidence summary failed")
         return {"state": "FAULT", "n": 0, "expectancy_r": None,
                 "note": f"{type(exc).__name__}: {str(exc)[:120]}"}
+    if src["from"] == "none":
+        word = "FAULT" if src.get("lab_state") == "FAILED" else "COMPUTING"
+        return {"state": word, "n": 0, "filled": 0, "resolved": 0, "expectancy_r": None,
+                "rule": "fill-rate-by-distance", "source": src,
+                "note": (f"the evidence snapshot's last compute failed: {src.get('error', '')[:120]}"
+                         if word == "FAULT" else
+                         "the evidence snapshot is being computed off the request path; "
+                         "this line fills within minutes and the Lab page shows its age")}
     # fill_rate_by_distance returns a LIST of distance buckets, each with
     # n / filled / expectancy. Expectancy is per FILLED candidate, so the
     # pooled figure weights by fills — never by n, which would let
     # thousands of never-filled limits dilute a real result toward zero.
-    rows = stats if isinstance(stats, list) else (stats.get("rows") or [])
     n = sum(int(r.get("n") or 0) for r in rows)
     filled = sum(int(r.get("filled") or 0) for r in rows)
     tot_r, weighted = 0.0, 0
@@ -92,6 +118,8 @@ def desk_summary(db: Session) -> dict:
     # other (services/verdict is the only producer of the second).
     from app.services.verdict import evidence_verdict
 
+    age = src.get("age_s")
+    age_words = (f" · snapshot {int(age) // 60} min old" if isinstance(age, (int, float)) and src["from"] == "snapshot" else "")
     return {"state": state, "n": n, "filled": filled,
             "resolved": weighted, "expectancy_r": expectancy,
             "verdict": evidence_verdict(expectancy, weighted),
@@ -99,13 +127,13 @@ def desk_summary(db: Session) -> dict:
                            "dimensions": ["pooled over every symbol and lane"],
                            "period": "all stored resolved rows",
                            "n": weighted, "expectancy_r": expectancy},
-            "rule": "fill-rate-by-distance",
+            "rule": "fill-rate-by-distance", "source": src,
             "note": (f"pooled over {weighted} filled candidate(s); the full "
                      f"cuts, floors and contamination accounting live in the "
-                     f"Evidence Lab — this line is a pointer, not a verdict"
+                     f"Evidence Lab — this line is a pointer, not a verdict{age_words}"
                      if weighted >= 20 else
                      f"only {weighted} filled — under the Evidence Law floor "
-                     f"of 20, this is luck, not a measurement")}
+                     f"of 20, this is luck, not a measurement{age_words}")}
 
 
 # v5.125 — THE LAB IS A SNAPSHOT, NOT A REQUEST. On 2026-10-10 /evidence

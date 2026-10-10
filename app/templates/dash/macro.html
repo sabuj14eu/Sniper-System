@@ -84,8 +84,13 @@
         {% if row.minutes is not none %} · in {{ (row.minutes // 60) ~ 'h ' if row.minutes >= 60 }}{{ row.minutes % 60 }}m{% endif %}
       </div>
     </div>
-    {% else %}<div class="p-4 text-slate-500 text-sm">No events loaded — the brain posts to <code>/webhooks/brain/news</code>.</div>{% endfor %}
+    {% else %}<div class="p-4 text-slate-500 text-sm" id="calendar-empty" data-calendar="{{ cal.word }}">No upcoming events (the list starts six hours ago) — <b class="text-slate-300">{{ cal.word }}</b>.
+      {% if cal.word == 'NEVER HEARD' %}The brain has never posted to <code>/webhooks/brain/news</code> on this database.
+      {% elif cal.word == 'PUSHER SILENT' %}The brain last posted {{ cal.last_push_age_h }}h ago (status {{ cal.last_push_status }}); its hourly <code>bb-push-news.timer</code> is the thing to check.
+      {% elif cal.word == 'WEEKLY FEED SPENT' %}The brain posted {{ cal.last_push_age_h }}h ago and its feed is ForexFactory's this-week file: the newest stored event was {{ cal.newest_event_at.strftime('%a %d %b %H:%M') }} UTC ({{ cal.newest_event_age_h }}h ago). Next week's events arrive with Sunday's feed.
+      {% else %}The brain posted {{ cal.last_push_age_h }}h ago.{% endif %}</div>{% endfor %}
   </div>
+  {% if events and cal.last_push_age_h is not none %}<div class="text-[11px] text-slate-500 mt-1" data-calendar="{{ cal.word }}">calendar last received from the brain {{ cal.last_push_age_h }}h ago · source ForexFactory this-week via <code>/webhooks/brain/news</code></div>{% endif %}
 </div>
 </div>
 

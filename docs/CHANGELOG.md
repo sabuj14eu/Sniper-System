@@ -1,3 +1,32 @@
+## 5.130 — the desk's evidence line reads the snapshot; the calendar says when it last heard the brain
+
+**No schema change.**
+
+    cd /srv/brotherbot && git pull --ff-only && docker compose build --no-cache app && docker compose up -d app
+    docker compose exec -T app python -m scripts.page_timing --profile /desk     # expect ~12 s, not 29
+
+`page_timing --profile /desk` on the box (5.129): 29 s, of which **17 s in
+`desk_summary` → `fill_rate_by_distance`** — the v5.12 ttl cache is per
+process, so each of four workers recomputed the pooled fill-rate table on
+its own cold miss every ten minutes, and the sweeper warmed only one. The
+lab snapshot already holds the identical rows (`dist_stats`).
+- `desk_summary` reads the shared snapshot and computes nothing on the
+  request path; before a snapshot exists the line says COMPUTING (never
+  blocks, never guesses); a FAULTed lab section is a FAULT line, never a
+  silent zero; the note carries the snapshot's age. The remaining ~12 s
+  are per-symbol reads (`market_behaviour.evidence` ×6, `market_state`
+  ATR over the full candle history ×4, `adaptive_profile.symbol_card`)
+  — next, by the same measurement.
+- The candle push: ten minutes of 5.129 and no `SLOW PAGE` line for
+  `/api/v1/heartbeat/candles` — the 10–11 s per batch is gone.
+- `/macro` "No events loaded": the calendar lists events from six hours
+  ago onward, and the brain's feed is ForexFactory's THIS-WEEK file, so a
+  Friday night is empty until Sunday's feed — or the brain's
+  `bb-push-news.timer` is dead; the page could not say which. It now
+  prints the newest stored event's time and the last `/webhooks/brain/news`
+  receipt, so the two read differently (Freshness Law: source → timestamp
+  → freshness, never a blank).
+
 ## 5.129 — the candle push is one read; page_timing can say where a page's seconds go
 
 **No schema change.**
