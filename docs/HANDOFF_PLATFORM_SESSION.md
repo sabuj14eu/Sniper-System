@@ -72,6 +72,15 @@ traceback, the version chip on any page reads the new VERSION.
 
 ## 3. THE STATE ON HANDOFF
 
+- **(2026-10-10, later) v5.117: THE SENSOR WITNESS.** The TradingView
+  alerts expired on 02 Oct and no Pine alert arrived for eight days while
+  session-caller rows kept every page looking alive. `routes.sensors` now
+  names who spoke last (Pine by `pine_ver`/`fired_at`, never by `system`;
+  the session caller; the independent engine), Pine SILENT after 48 h is a
+  soak FINDING, and the alert expiry a human records with
+  `scripts/pine_alerts.py` counts down (renewal due 2026-12-01 for the
+  2026-12-08 expiry). Law: **a row under system v18 is not a Pine alert
+  until its payload says so.**
 - **(2026-10-10) v5.115 on the branch, not deployed: ROUTES ARE
   POPULATIONS.** The bot side shipped a source gate on v7 and a council
   forwarder on the brain (both DARK). Account 52834417 will trade through

@@ -1,3 +1,48 @@
+## 5.117 — the sensor witness: Pine silence is a finding, and the alert expiry counts down
+
+**No schema change.** One read model addition, one logged command, two page lines.
+
+    cd /srv/brotherbot && git pull && docker compose up -d --build app
+    docker compose exec -T app python -m scripts.pine_alerts --expires 2026-12-08 --actor shyam
+
+### The incident
+
+On 2026-10-02 10:45Z the last Pine alert reached the brain. The TradingView
+alerts had a two-month lifetime and expired. For eight days no Pine alert
+arrived on any symbol, BTC included, while the session caller kept posting
+rows under system v18 every session, so every page looked alive and the
+soak dimension that watches freshness had nothing to say: the mirror WAS
+fresh. nginx on the Contabo box proved it on 2026-10-10: the only POSTs to
+`/webhook/v18` were the box's own. **A session-caller row is not a Pine
+alert**, and nothing on this platform knew the difference.
+
+### What ships
+
+- **`routes.sensors`** — who spoke last, three clocks: the Pine sensor (a
+  row whose payload carries Pine's own `pine_ver` or `fired_at`, never
+  inferred from `system`), the session caller (`origin` / `pine_ver` =
+  session_caller) and the independent engine (newest `independent_bot`
+  decision). Pine is HEARD / SILENT (48 h, covers a forex weekend; BTC alerts
+  run all week) / NEVER HEARD. SILENT is a soak FINDING (`pine_silent`) even
+  when the window holds no v7 row at all.
+- **`routes.alerts_expiry`** — the TradingView alert expiry a HUMAN recorded,
+  with the actor. `python -m scripts.pine_alerts --expires 2026-12-08
+  --actor shyam` writes `pine_alerts_expire_at` / `_set_by` / `_set_at` to
+  system_settings and a row to audit_log. VALID / EXPIRING (≤ 7 days, a
+  finding) / EXPIRED (a finding) / UNKNOWN when never recorded — the platform
+  cannot read TradingView and never guesses the date.
+- **Pages** — a "who spoke last" line in the v7 Desk Routes block
+  (`#v7-sensors`, red when the sensor is silent or the alerts are expiring)
+  and under the soak per-route table; the paste prints a SENSORS line.
+
+### Tests
+
+`tests/test_routes_5117.py` (4): a session-caller row is never the sensor; a
+Pine row makes HEARD and the same row three days later makes SILENT with the
+finding; the expiry command writes the setting with its actor and the states
+count down; both pages carry the line and the soak dimension turns FINDING on
+silence alone.
+
 ## 5.116 — the bot side answered: ROUTE C has an engine, invalid approvals are the gate working, the mirror carries the forward
 
 **No schema change.** Reader and page changes only; the deploy line is 5.115's.

@@ -54,6 +54,7 @@ from datetime import datetime, timedelta
 
 from sqlalchemy.orm import Session
 
+from app.models.platform import SystemSetting
 from app.models.trading import DecisionEvent, Signal, Trade
 from app.models.user import utcnow
 from app.services.fingerprint import pine_key
@@ -74,6 +75,15 @@ INVALID_APPROVAL = "source gate: council_forward refused:"
 INVALID_CANDIDATE = "source gate: independent_bot refused:"
 MODE_REFUSAL = "v7_source_gate="
 UNSTATED = "UNSTATED"
+# v5.117 — the sensor witness. On 2026-10-02 10:45Z the TradingView alerts
+# expired (two-month lifetime) and no Pine alert reached the brain for eight
+# days, while session-caller rows kept arriving under system v18 and every
+# page looked alive. Pine silence beyond this window is a FINDING, and the
+# alert expiry a human typed in (scripts/pine_alerts.py, logged) counts down.
+PINE_SILENT_AFTER_H = 48          # covers a forex weekend; BTC alerts run 24/7
+ALERTS_WARN_DAYS = 7
+KEY_ALERTS_EXPIRE, KEY_ALERTS_BY, KEY_ALERTS_AT = ("pine_alerts_expire_at", "pine_alerts_set_by",
+                                                   "pine_alerts_set_at")
 LOOKBACK_H = 48
 LAW = ("three routes, three populations (and one per engine inside independent_bot) — shown "
        "apart with n per cell, never pooled; "
@@ -436,6 +446,121 @@ def findings(gate: dict, cel: dict, join: dict, decisions: list[DecisionEvent], 
     return out
 
 
+def _is_pine(rp: dict) -> bool:
+    """A row the SENSOR produced: Pine's own version string (not the session
+    caller's label) or Pine's own fire time. Never inferred from `system`,
+    which the session caller also writes as BSv18."""
+    if str(rp.get("origin") or "").lower() == "session_caller":
+        return False
+    ver = str(rp.get("pine_ver") or "").strip().lower()
+    if ver and ver != "session_caller":
+        return True
+    return rp.get("fired_at") not in (None, "", 0)
+
+
+def _is_session_caller(rp: dict) -> bool:
+    return (str(rp.get("origin") or "").lower() == "session_caller"
+            or str(rp.get("pine_ver") or "").lower() == "session_caller")
+
+
+def alerts_expiry(db: Session, now: datetime | None = None) -> dict:
+    """The TradingView alert expiry a HUMAN recorded (scripts/pine_alerts.py
+    writes it with the actor to audit_log). Absent = UNKNOWN, said so: the
+    platform cannot read TradingView, so it never guesses the date."""
+    now = now or utcnow()
+    raw = db.query(SystemSetting).filter_by(key=KEY_ALERTS_EXPIRE).first()
+    by = db.query(SystemSetting).filter_by(key=KEY_ALERTS_BY).first()
+    at = db.query(SystemSetting).filter_by(key=KEY_ALERTS_AT).first()
+    out = {"expires_at": None, "days_left": None, "set_by": (by.value if by else ""),
+           "set_at": (at.value if at else ""), "state": UNKNOWN,
+           "note": ("no alert expiry recorded — TradingView alerts expire (two months on this "
+                    "plan); record the date with scripts/pine_alerts.py so this counts down")}
+    if raw is None or not raw.value:
+        return out
+    try:
+        exp = _aware(datetime.fromisoformat(raw.value))
+    except ValueError:
+        return {**out, "note": f"pine_alerts_expire_at is unreadable ({raw.value!r}) — UNKNOWN"}
+    days = (exp - now).total_seconds() / 86400
+    state = "EXPIRED" if days <= 0 else "EXPIRING" if days <= ALERTS_WARN_DAYS else "VALID"
+    return {**out, "expires_at": exp, "days_left": round(days, 1), "state": state,
+            "note": (f"TradingView alerts recorded as valid until {exp.date()} (set by "
+                     f"{out['set_by'] or 'unknown'}); "
+                     + ("EXPIRED — every Pine alert is dead until they are recreated"
+                        if state == "EXPIRED" else
+                        f"{days:.0f} day(s) left — recreate them before then (the alert ceremony)"
+                        if state == "EXPIRING" else f"{days:.0f} day(s) left"))}
+
+
+def sensors(db: Session, now: datetime | None = None) -> dict:
+    """WHO spoke last: the Pine sensor, the session caller, the independent
+    engine. Three clocks, never one. A v18 row is not a Pine alert until its
+    payload says so."""
+    now = now or utcnow()
+
+    def age_h(ts):
+        return None if ts is None else round((now - _aware(ts)).total_seconds() / 3600, 1)
+
+    pine = caller = None
+    for s in (db.query(Signal).order_by(Signal.created_at.desc()).limit(3000).all()):
+        rp = s.raw_payload or {}
+        if pine is None and _is_pine(rp):
+            pine = s
+        elif caller is None and _is_session_caller(rp):
+            caller = s
+        if pine is not None and caller is not None:
+            break
+    indep = (db.query(DecisionEvent).filter(DecisionEvent.system == "v7")
+             .order_by(DecisionEvent.id.desc()).limit(3000).all())
+    indep = next((e for e in indep if route_of(e.raw_payload) == ROUTE_INDEPENDENT), None)
+    p_age = age_h(pine.created_at) if pine is not None else None
+    p_state = ("NEVER HEARD" if pine is None else
+               "SILENT" if p_age > PINE_SILENT_AFTER_H else "HEARD")
+    return {
+        "pine": {"state": p_state, "at": _aware(pine.created_at) if pine else None, "age_h": p_age,
+                 "fired_at": _aware(pine.fired_at) if pine is not None and pine.fired_at else None,
+                 "signal_id": pine.signal_id if pine else "", "symbol": pine.symbol if pine else "",
+                 "pine_ver": str((pine.raw_payload or {}).get("pine_ver") or "") if pine else "",
+                 "silent_after_h": PINE_SILENT_AFTER_H,
+                 "note": ("the sensor has never spoken to this platform" if pine is None else
+                          f"last Pine alert {p_age}h ago — beyond {PINE_SILENT_AFTER_H}h the sensor is "
+                          "SILENT: check the TradingView alerts (expiry, a Pine save) before reading "
+                          "any bot silence as a gate fault" if p_state == "SILENT" else
+                          f"last Pine alert {p_age}h ago")},
+        "session_caller": {"at": _aware(caller.created_at) if caller else None,
+                           "age_h": age_h(caller.created_at) if caller else None,
+                           "signal_id": caller.signal_id if caller else ""},
+        "independent": {"at": _aware(indep.created_at) if indep else None,
+                        "age_h": age_h(indep.created_at) if indep else None,
+                        "engine": engine_of(indep.raw_payload) if indep else "",
+                        "status": indep.status if indep else ""},
+        "alerts": alerts_expiry(db, now),
+        "law": ("a session-caller row under system v18 is NOT a Pine alert; the sensor's own "
+                "clock is its pine_ver / fired_at, and silence on it is a finding, never a quiet "
+                "market"),
+    }
+
+
+def sensor_findings(sn: dict) -> list[dict]:
+    out = []
+    p, al = sn["pine"], sn["alerts"]
+    if p["state"] == "SILENT":
+        out.append({"kind": "pine_silent", "ref": p["signal_id"] or "pine",
+                    "detail": (f"no Pine alert for {p['age_h']}h (last {p['symbol']} {p['signal_id']}, "
+                               f"pine_ver {p['pine_ver'] or '?'}) — the sensor is silent; TradingView "
+                               "alerts expire and a Pine save stops them; the session caller's rows "
+                               "do not count"),
+                    "explained": False})
+    if al["state"] == "EXPIRED":
+        out.append({"kind": "alerts_expired", "ref": str(al["expires_at"].date()),
+                    "detail": f"the recorded TradingView alert expiry has passed ({al['note']})",
+                    "explained": False})
+    elif al["state"] == "EXPIRING":
+        out.append({"kind": "alerts_expiring", "ref": str(al["expires_at"].date()),
+                    "detail": al["note"], "explained": False})
+    return out
+
+
 def board(db: Session, since: datetime | None = None, until: datetime | None = None) -> dict:
     """The whole route picture for one window. FAULT-not-raise is the
     caller's job (soak.board wraps dimensions; the desk wraps this)."""
@@ -446,7 +571,8 @@ def board(db: Session, since: datetime | None = None, until: datetime | None = N
     gate = gate_state(db)
     cel = cells(db, since, until)
     join = route_b_join(decisions, fw, db, since, until)
+    sn = sensors(db, until)
     return {"rule": RULE, "since": since, "until": until, "gate": gate, "cells": cel,
-            "join": join, "shadow": shadow(fw),
-            "findings": findings(gate, cel, join, decisions, fw),
+            "join": join, "shadow": shadow(fw), "sensors": sn,
+            "findings": findings(gate, cel, join, decisions, fw) + sensor_findings(sn),
             "routes": ROUTES, "law": LAW}

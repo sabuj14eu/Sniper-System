@@ -1,3 +1,27 @@
+## 2026-10-10 — PINE SENSOR DEAD 02–10 OCT: TradingView alerts expired (ROOT CAUSE, closed)
+**Finding:** no Pine alert reached the brain between 2026-10-02 10:45Z (BTC SMART_SCALP,
+pine_ver 18.13.1, the last `fired_at` on the platform) and 2026-10-10. Witnesses: nginx access
+log on the Contabo box (only the box's own session-caller POSTs to `/webhook/v18`, user agent
+Python-urllib), the brain log (ingress guard saw the same three), v7's raw log (every row after
+02 Oct is `origin=session_caller`), the platform (`max(fired_at)` for v18 = 2026-10-02 10:45:19Z).
+**Root cause:** the TradingView alerts had a two-month lifetime and expired. Not the door, not
+TLS, not the gate. **Fix (Shyam, 2026-10-10):** every alert recreated, valid until
+**2026-12-08**. **Renewal due 2026-12-01** (the alert ceremony: delete + recreate all, "Any
+alert() function call", webhook `https://brain.signalmesh.dev/webhook/v18`; never save the Pine
+script in between). Record the date on the platform so it counts down:
+`docker compose exec -T app python -m scripts.pine_alerts --expires 2026-12-08 --actor shyam`.
+**Why nobody saw it:** session-caller rows arrive under system v18 every session, so the mirror
+was fresh and every page looked alive. v5.117 adds the sensor witness (Pine HEARD/SILENT by
+pine_ver/fired_at, the alert expiry countdown, `pine_silent` as a soak FINDING).
+**Shyam's stated direction, verbatim in substance:** the bot must be self-dependent; Pine is an
+additional helper. That is the V7 Self-Dependence plan's thesis; ROUTE C (auto-live-v1) is its
+first live engine, measured apart.
+**Bot side note:** the ingress guard in observe mode marks the box's own session caller
+(62.171.164.19) as `would_refuse`; flipping to enforce without `BRAIN_TRUSTED_CIDRS=62.171.164.19/32`
+would stop the session caller too.
+
+---
+
 ## 2026-10-10 — ROUTE FIELDS ARRIVE FROM THE BOT SIDE (contract; read side built v5.115)
 The bot side ships `route` (`pine_mirror` | `council_forward` | `independent_bot`) and
 `council_decision_id` on v7 decision records, `source_gate` on the v7 heartbeat, and

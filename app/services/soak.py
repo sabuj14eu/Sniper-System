@@ -669,11 +669,22 @@ def dim_routes(db: Session, w: dict) -> dict:
     cells = " · ".join(f"{c['route']}{(' [' + c['engine'] + ']') if c['engine'] else ''} n={c['n']} "
                        f"(traded {c['traded']} · refused by mode {c['mode_refusals']} · refused invalid "
                        f"{c['invalid_refusals']} · fills {c['fills']})" for c in rows)
+    sn = b["sensors"]
     tail = (f" · ROUTE B shadow would-forward n={sh['would_forward']} · live forwards "
-            f"n={sh['forwarded']} · join {jn['rate']} three-way · gate {gate['mode']} ({gate['state']})")
+            f"n={sh['forwarded']} · join {jn['rate']} three-way · gate {gate['mode']} ({gate['state']})"
+            f" · Pine sensor {sn['pine']['state']}"
+            + (f" ({sn['pine']['age_h']}h)" if sn['pine']['age_h'] is not None else "")
+            + f" · alerts {sn['alerts']['state']}"
+            + (f" ({sn['alerts']['days_left']}d)" if sn['alerts']['days_left'] is not None else ""))
     note = ("never pooled: a v7 number across routes is not a population statistic; two "
             "independent populations agreeing is the standard, one alone is a note; the gate "
             "word comes from the heartbeat inside its window, not from any toggle")
+    sensor_f = R.sensor_findings(b["sensors"])
+    if sensor_f and n == 0 and sh["rows"] == 0:
+        return _dim("routes", "7 · routes kept apart",
+                    "is each of v7's doors (pine_mirror · council_forward · independent_bot) its own population?",
+                    "route-v1 · v7_decision.route · heartbeat.source_gate · mirror v7_forward · pine_ver/fired_at",
+                    FINDING, 0, sensor_f, "no v7 decision in the window, and the SENSOR is silent" + tail, note)
     if n == 0 and sh["rows"] == 0:
         return _dim("routes", "7 · routes kept apart",
                     "is each of v7's doors (pine_mirror · council_forward · independent_bot) its own population?",
@@ -684,7 +695,7 @@ def dim_routes(db: Session, w: dict) -> dict:
         return _dim("routes", "7 · routes kept apart",
                     "is each of v7's doors (pine_mirror · council_forward · independent_bot) its own population?",
                     "route-v1 · v7_decision.route · heartbeat.source_gate · mirror v7_forward",
-                    UNKNOWN, n, [],
+                    FINDING if sensor_f else UNKNOWN, n, sensor_f,
                     f"route absent on all {n} v7 rows — the bot that posted them predates the source "
                     f"gate; nothing is backfilled (absent = UNKNOWN, never pine) · gate {gate['mode']} ({gate['state']})",
                     note)
@@ -873,6 +884,13 @@ def as_text(b: dict) -> str:
         lines.append("")
         lines.append(f"ROUTES ({rt['rule']}) · gate {rt['gate']['mode']} ({rt['gate']['state']}) · "
                      f"ROUTE B join {rt['join']['rate']} · shadow would-forward {rt['shadow']['would_forward']}")
+        sn = rt.get("sensors") or {}
+        if sn:
+            lines.append(f"SENSORS · Pine {sn['pine']['state']} age_h={sn['pine']['age_h']} "
+                         f"last={sn['pine']['symbol']} {sn['pine']['signal_id']} pine_ver={sn['pine']['pine_ver']} · "
+                         f"session_caller age_h={sn['session_caller']['age_h']} · "
+                         f"independent age_h={sn['independent']['age_h']} engine={sn['independent']['engine']} · "
+                         f"alerts {sn['alerts']['state']} days_left={sn['alerts']['days_left']}")
         for c in rt["cells"]["rows"]:
             lines.append(f"    {c['route']}{(' [' + c['engine'] + ']') if c.get('engine') else ''}: n={c['n']} "
                          f"traded={c['traded']} refused_by_mode={c['mode_refusals']} refused_invalid={c['invalid_refusals']} "

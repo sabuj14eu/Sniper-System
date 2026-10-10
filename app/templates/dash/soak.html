@@ -60,6 +60,7 @@
     {% endfor %}
   </table>
   {% endif %}
+  {% if rt.get('sensors') %}{% set sn = rt.sensors %}<div class="text-[11px] mt-1 {{ 'text-rose-300' if sn.pine.state != 'HEARD' else 'text-slate-400' }}">Pine sensor <b class="font-mono" data-pine-sensor="{{ sn.pine.state }}">{{ sn.pine.state }}</b>{% if sn.pine.age_h is not none %} ({{ sn.pine.age_h }}h ago · {{ sn.pine.symbol }} {{ sn.pine.signal_id }}){% endif %} · session caller {{ (sn.session_caller.age_h ~ 'h ago') if sn.session_caller.age_h is not none else 'never' }} · independent engine {{ (sn.independent.age_h ~ 'h ago') if sn.independent.age_h is not none else 'never' }} · TradingView alerts <b class="font-mono">{{ sn.alerts.state }}</b>{% if sn.alerts.days_left is not none %} ({{ sn.alerts.days_left }}d left){% endif %}</div>{% endif %}
   {% if rt.get('join') %}<div class="text-[10px] text-slate-500 mt-1">ROUTE B join three-way <span class="font-mono text-slate-300">{{ rt.join.rate }}</span> · shadow would-forward <span class="font-mono text-slate-300">{{ rt.shadow.would_forward }}</span> ({{ rt.shadow.state }}) · live forwards {{ rt.shadow.forwarded }} · {{ rt.gate.note }}</div>{% endif %}
 </div>
 

@@ -191,6 +191,15 @@ PLATFORM_SECRET=&lt;the platform's BB_BRAIN_WEBHOOK_SECRET&gt;</pre>
       · independent engines <span class="font-mono" data-independent-engines>{% if g.independent_engines is string %}{{ g.independent_engines }}{% elif g.independent_engines %}{{ g.independent_engines | join(', ') }}{% else %}none registered{% endif %}</span></span>
     <div class="text-[10px] text-slate-600 mt-0.5">{{ g.note }}</div>
   </div>
+  {% set sn = rt.sensors %}
+  <div class="text-xs mb-2 rounded-lg p-2 border {{ 'bg-rose-500/10 border-rose-700/60' if sn.pine.state != 'HEARD' or sn.alerts.state in ('EXPIRED','EXPIRING') else 'bg-slate-950 border-slate-800' }}" id="v7-sensors">
+    <b class="text-slate-300">Who spoke last (three clocks, never one):</b>
+    Pine sensor <b class="font-mono {{ 'text-emerald-300' if sn.pine.state == 'HEARD' else 'text-rose-300' }}" data-pine-sensor="{{ sn.pine.state }}">{{ sn.pine.state }}</b>{% if sn.pine.age_h is not none %} <span class="text-slate-500">{{ sn.pine.age_h }}h ago · {{ sn.pine.symbol }} {{ sn.pine.signal_id }} · pine_ver {{ sn.pine.pine_ver or '?' }}</span>{% endif %}
+    · session caller <span class="font-mono text-slate-400">{{ (sn.session_caller.age_h ~ 'h ago') if sn.session_caller.age_h is not none else 'never' }}</span>
+    · independent engine <span class="font-mono text-slate-400">{{ (sn.independent.age_h ~ 'h ago · ' ~ sn.independent.engine ~ ' · ' ~ sn.independent.status) if sn.independent.age_h is not none else 'never' }}</span>
+    · TradingView alerts <b class="font-mono {{ 'text-emerald-300' if sn.alerts.state == 'VALID' else 'text-rose-300' if sn.alerts.state in ('EXPIRED','EXPIRING') else 'text-amber-300' }}" data-alerts="{{ sn.alerts.state }}">{{ sn.alerts.state }}</b>{% if sn.alerts.days_left is not none %} <span class="text-slate-500">{{ sn.alerts.days_left }}d left (to {{ sn.alerts.expires_at.date() }}, set by {{ sn.alerts.set_by or '?' }})</span>{% endif %}
+    <div class="text-[10px] text-slate-600 mt-0.5">{{ sn.pine.note }} · {{ sn.alerts.note }} · {{ sn.law }}</div>
+  </div>
   {% if not rt.cells.rows %}
   <div class="text-[11px] text-slate-500 mb-2">No v7 decision in the window — every route cell is UNKNOWN. The first <span class="font-mono">route</span> values arrive after the v7 deploy of the source gate; rows from an older bot stay UNKNOWN and are never backfilled to pine.</div>
   {% else %}
