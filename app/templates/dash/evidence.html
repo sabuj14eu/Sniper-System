@@ -1,7 +1,14 @@
 {% extends "dash/_base.html" %}
 {% block content %}
-{% if lab_state == 'COMPUTING' %}
-<div class="bg-slate-900 border border-amber-700/60 rounded-xl p-5 mb-4" id="evidence-computing">
+{% if lab_state == 'FAILED' %}
+<div class="bg-slate-900 border border-rose-700/60 rounded-xl p-5 mb-4" id="evidence-failed" data-lab-state="FAILED">
+  <h1 class="text-xl font-bold text-white mb-1">🧪 Evidence Lab — FAILED</h1>
+  <p class="text-sm text-slate-400">The last snapshot compute threw{% if lab_failed_ago_s is not none %} {{ (lab_failed_ago_s // 60) }} min ago{% endif %} and there is no earlier snapshot to serve. This page does not say COMPUTING while nothing is computing.</p>
+  <pre class="text-xs text-rose-300 bg-slate-950 rounded p-2 mt-2 whitespace-pre-wrap">{{ lab_error }}</pre>
+  <p class="text-xs text-slate-500 mt-2">The next sweep retries within a minute; the full traceback is in the app log under <code>brotherbot.evidence_lab</code>. Nothing here is a gate; no engine reads it.</p>
+</div>
+{% elif lab_state == 'COMPUTING' %}
+<div class="bg-slate-900 border border-amber-700/60 rounded-xl p-5 mb-4" id="evidence-computing" data-lab-state="COMPUTING">
   <h1 class="text-xl font-bold text-white mb-1">🧪 Evidence Lab — COMPUTING</h1>
   <p class="text-sm text-slate-400">Thirteen historical aggregations over every stored lane observation are being computed off the request path.
     This page used to run them inline and the gateway cut it off after 60 seconds (v5.125). The first snapshot appears within a few minutes; after that the lab is served from a snapshot refreshed every {{ (lab_ttl_s // 60) }} minutes and stamped with its age.</p>
