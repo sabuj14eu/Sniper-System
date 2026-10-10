@@ -1,3 +1,36 @@
+## 2026-10-10 (21:20Z) — THE MEASURING NIGHT: 5.125 → 5.130, what was measured and what is still open
+
+Six releases in one evening, every one of them started by a page that
+lied or timed out, and every fix measured on the box afterwards.
+- **/evidence 504** → snapshot off the request path (5.125), FAILED said
+  (5.126), one snapshot for four workers in the database (5.127). Built in
+  121 724 ms on the box, served in milliseconds. `/hits` joined it (5.128).
+- **The reporter's candle push at 10–11 s per batch** (found by the slow-page
+  log, not by any page) → one read per batch (5.129). Ten minutes later: no
+  slow line. The reporter's own timeout no longer has a reason to fire.
+- **/desk 29 s → 8.8 s** (5.130): 17 s were `desk_summary` recomputing the
+  fill-rate table per worker; it now reads the lab snapshot. The 8.8 s left
+  are spread (combined_context 1.9 · lane chains 1.2 · template 1.1 ·
+  alignment 0.8 · market_state 0.7); no single row dominates. Next cut, if
+  wanted: `market_behaviour.evidence` is called six times per page.
+- **/admin/data 23 s** — measured, not yet profiled. Admin-only; next in line.
+- **The page list on the box (5.128)**: 115 pages, none over the 60 s cut,
+  110 under 20 s. `scripts/page_timing.py` and `--profile PATH` are the
+  instrument; the law is in HANDOFF §11.
+- **Economic calendar blank (Friday night)**: `bb-push-news.timer` on the
+  brain box is active (next 00:17 CEST); the this-week feed is spent. /macro
+  now says WEEKLY FEED SPENT / PUSHER SILENT / NEVER HEARD with the newest
+  event and the last receipt. Nothing to do.
+- **Readiness page 20 days old**: the bot repo holds one report
+  (2026-08-30); the Sunday cron re-posts it; v7's platform pushes were 401
+  from 24 Sep to today, hence "pushed 20 Sep". The bot session owes a new
+  `docs/AUTONOMY_READINESS_<date>.md`. Platform cannot invent one.
+- **Still Shyam's click**: "Restart the window (logged)" on /soak — the
+  window shown is September's; the council-gate era has no soak of its own.
+- **Unchanged from the afternoon**: exit evidence CANNOT SEPARATE until a
+  symbol cell reaches 20 fills; ASK-ROUTE-4; `0.0.0.0/0` in TRUSTED_IPS;
+  dead COT dataset id; NQ-EA stamps server time; real money NO-GO.
+
 ## 2026-10-10 (19:40Z) — the diagnostic read on 5.124: desk is today's; /evidence 504 fixed; soak window is September's
 - **v7 desk is today's:** heartbeat LIVE 45 s, gate `council` MEASURED, engines `auto-live-v1`.
   No v7 decision since 24 Sep is expected: the decision push was dead with the same 401 until
