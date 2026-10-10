@@ -842,11 +842,18 @@ def evidence_lab(request: Request, db: Session = Depends(get_db),
     NOT A GATE. Nothing here approves, rejects or colours a signal, and
     no engine reads this route.
     """
-    from app.services.evidence_lab import lab
+    from app.services.evidence_lab import LAB_TTL_S, lab_cached
 
+    # v5.125 — served from the snapshot; a cold read says COMPUTING instead
+    # of timing out at the gateway (thirteen scans over 78k rows > 60 s)
+    snap = lab_cached(db)
+    if snap is None:
+        return templates.TemplateResponse(request, "dash/evidence.html", {
+            "user": user, "active": "evidence", "now": utcnow(),
+            "lab_state": "COMPUTING", "lab_ttl_s": LAB_TTL_S})
     return templates.TemplateResponse(request, "dash/evidence.html", {
-        "user": user, "active": "evidence", "now": utcnow(),
-        **lab(db)})
+        "user": user, "active": "evidence", "now": utcnow(), "lab_ttl_s": LAB_TTL_S,
+        **snap})
 
 
 @router.get("/news")

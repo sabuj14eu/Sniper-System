@@ -516,11 +516,18 @@ def findings(gate: dict, cel: dict, join: dict, decisions: list[DecisionEvent], 
     return out
 
 
-def _is_pine(rp: dict) -> bool:
-    """A row the SENSOR produced: Pine's own version string (not the session
-    caller's label) or Pine's own fire time. Never inferred from `system`,
-    which the session caller also writes as BSv18."""
+def _is_pine(rp: dict, system: str = "") -> bool:
+    """A row the SENSOR produced: on one of the two Pine-fed arms (v18 / v7
+    by the ingest's own normaliser — the metal/crypto EA posts `system`
+    NQ-EA with a `fired_at` of its own and is NOT Pine), not the session
+    caller, and carrying Pine's own version string or fire time. v5.125:
+    the soak page read "Pine sensor HEARD · SOL NQ:SOLUSD…" from an EA row."""
+    from app.routers.webhooks import normalize_system
+
     if str(rp.get("origin") or "").lower() == "session_caller":
+        return False
+    arm = normalize_system(str(system or rp.get("system") or ""))
+    if arm not in ("v18", "v7"):
         return False
     ver = str(rp.get("pine_ver") or "").strip().lower()
     if ver and ver != "session_caller":
@@ -574,7 +581,7 @@ def sensors(db: Session, now: datetime | None = None) -> dict:
     pine = caller = None
     for s in (db.query(Signal).order_by(Signal.created_at.desc()).limit(3000).all()):
         rp = s.raw_payload or {}
-        if pine is None and _is_pine(rp):
+        if pine is None and _is_pine(rp, s.system):
             pine = s
         elif caller is None and _is_session_caller(rp):
             caller = s
@@ -584,7 +591,10 @@ def sensors(db: Session, now: datetime | None = None) -> dict:
              .order_by(DecisionEvent.id.desc()).limit(3000).all())
     indep = next((e for e in indep if route_of(e.raw_payload) == ROUTE_INDEPENDENT), None)
     p_age = age_h(pine.created_at) if pine is not None else None
+    # v5.125 — a negative age is a clock the platform disagrees with, never
+    # a fresh word (two-witness law): name it, do not read it as HEARD
     p_state = ("NEVER HEARD" if pine is None else
+               "CLOCK AHEAD" if p_age < -0.1 else
                "SILENT" if p_age > PINE_SILENT_AFTER_H else "HEARD")
     return {
         "pine": {"state": p_state, "at": _aware(pine.created_at) if pine else None, "age_h": p_age,
@@ -593,6 +603,8 @@ def sensors(db: Session, now: datetime | None = None) -> dict:
                  "pine_ver": str((pine.raw_payload or {}).get("pine_ver") or "") if pine else "",
                  "silent_after_h": PINE_SILENT_AFTER_H,
                  "note": ("the sensor has never spoken to this platform" if pine is None else
+                          f"the newest Pine row is stamped {-p_age}h AHEAD of this clock — a clock fault on "
+                          "the sender, not a fresh alert" if p_state == "CLOCK AHEAD" else
                           f"last Pine alert {p_age}h ago — beyond {PINE_SILENT_AFTER_H}h the sensor is "
                           "SILENT: check the TradingView alerts (expiry, a Pine save) before reading "
                           "any bot silence as a gate fault" if p_state == "SILENT" else
@@ -641,7 +653,10 @@ def board(db: Session, since: datetime | None = None, until: datetime | None = N
     gate = gate_state(db)
     cel = cells(db, since, until)
     join = route_b_join(decisions, fw, db, since, until)
-    sn = sensors(db, until)
+    # v5.125 — "who spoke last" is a NOW fact, whatever window the board
+    # measures: the completed September soak printed the sensor at -553h
+    # because it was aged against the window's end
+    sn = sensors(db)
     return {"rule": RULE, "since": since, "until": until, "gate": gate, "cells": cel,
             "join": join, "shadow": shadow(fw), "sensors": sn,
             "findings": findings(gate, cel, join, decisions, fw) + sensor_findings(sn),

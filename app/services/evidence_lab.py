@@ -108,6 +108,84 @@ def desk_summary(db: Session) -> dict:
                      f"of 20, this is luck, not a measurement")}
 
 
+# v5.125 — THE LAB IS A SNAPSHOT, NOT A REQUEST. On 2026-10-10 /evidence
+# answered 504 at the gateway: thirteen full-scan aggregations over 78 570
+# lane observations no longer fit in nginx's 60 s. The numbers change at
+# most once per sweep, so the lab is computed OFF the request path (the
+# sweeper warms it; a cold read starts the computation in a thread and the
+# page says COMPUTING with the previous snapshot's age) and served from a
+# 10-minute snapshot stamped with when it was computed. Freshness Law: the
+# age is printed, never hidden. Under pytest the lab computes inline.
+LAB_TTL_S = 600
+_LAB: dict = {"at": None, "value": None, "running": False, "error": ""}
+_LAB_LOCK = __import__("threading").Lock()
+
+
+def _compute_lab_in_thread() -> None:
+    from app.database import SessionLocal
+
+    db = SessionLocal()
+    try:
+        value = lab(db)
+        with _LAB_LOCK:
+            _LAB["value"], _LAB["at"], _LAB["error"] = value, time.time(), ""
+    except Exception as exc:                     # noqa: BLE001
+        with _LAB_LOCK:
+            _LAB["error"] = f"{type(exc).__name__}: {str(exc)[:160]}"
+        log.exception("evidence lab background compute failed")
+    finally:
+        db.close()
+        with _LAB_LOCK:
+            _LAB["running"] = False
+
+
+def lab_cached(db: Session, max_age_s: int = LAB_TTL_S) -> dict | None:
+    """The snapshot if fresh enough; else the previous snapshot while a
+    recompute runs in the background; None when there has never been one
+    (the page then says COMPUTING). Never blocks a request on the scans."""
+    import os
+    import threading
+
+    if "PYTEST_CURRENT_TEST" in os.environ:
+        value = lab(db)
+        return {**value, "lab_as_of": time.time(), "lab_age_s": 0, "lab_state": "FRESH"}
+    with _LAB_LOCK:
+        at, value, running = _LAB["at"], _LAB["value"], _LAB["running"]
+        age = (time.time() - at) if at else None
+        stale = age is None or age > max_age_s
+        if stale and not running:
+            _LAB["running"] = True
+            threading.Thread(target=_compute_lab_in_thread, name="evidence-lab", daemon=True).start()
+            running = True
+    if value is None:
+        return None
+    return {**value, "lab_as_of": at, "lab_age_s": int(age),
+            "lab_state": ("RECOMPUTING" if (stale and running) else "FRESH")}
+
+
+def warm_lab() -> str:
+    """Sweeper entry: kick a recompute when the snapshot is older than its
+    TTL. Returns a word for the sweep record; never blocks the sweep.
+    Under pytest no thread is started: the lab computes inline on read
+    (lab_cached), and a scanning thread on the shared sqlite test file
+    locks it against the next test's INSERT."""
+    import os
+
+    if "PYTEST_CURRENT_TEST" in os.environ:
+        return "inline"
+    with _LAB_LOCK:
+        at, running = _LAB["at"], _LAB["running"]
+        if running:
+            return "running"
+        if at and time.time() - at < LAB_TTL_S:
+            return "fresh"
+        _LAB["running"] = True
+    import threading
+
+    threading.Thread(target=_compute_lab_in_thread, name="evidence-lab", daemon=True).start()
+    return "started"
+
+
 def lab(db: Session) -> dict:
     """Every heavy section, each timed, none of them on the desk path."""
     from app.services.collector import coverage as phase1_coverage

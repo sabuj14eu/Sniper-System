@@ -99,22 +99,33 @@ def test_both_pages_name_who_spoke_last(client, user_client):
 
 def test_the_soak_dimension_turns_finding_on_silence_alone():
     """A window with no v7 row and no forward record used to be UNKNOWN;
-    with the sensor silent it is a FINDING — silence is the finding."""
+    with the sensor silent it is a FINDING — silence is the finding.
+    v5.125: the sensor is a NOW fact, so silence is made by ageing the
+    Pine-arm rows, never by moving the window."""
     from datetime import datetime, timezone
 
     from app.database import SessionLocal
+    from app.models.trading import Signal
+    from app.models.user import utcnow
+    from app.services import routes as R
     from app.services.soak import FINDING, as_text, board, dim_routes
 
     db = SessionLocal()
     try:
-        # a window far in the future holds no v7 row; the sensor's last word is then days old
+        txt = as_text(board(db))
+        assert "SENSORS · Pine HEARD" in txt and "alerts VALID" in txt
+        # age every Pine-arm row three days: the sensor falls SILENT now
+        for s in db.query(Signal).all():
+            if R._is_pine(s.raw_payload or {}, s.system) and (utcnow() - R._aware(s.created_at)).days < 2:
+                s.created_at = s.created_at - timedelta(days=3)
+                if s.fired_at:
+                    s.fired_at = s.fired_at - timedelta(days=3)
+        db.commit()
         far = datetime.now(timezone.utc) + timedelta(days=30)
-        w = {"since": far - timedelta(days=7), "until": far}
+        w = {"since": far - timedelta(days=7), "until": far}      # a window with no v7 row at all
         d = dim_routes(db, w)
         assert d["state"] == FINDING and d["n"] == 0
         assert any(f["kind"] == "pine_silent" for f in d["findings"])
         assert "SENSOR is silent" in d["detail"]
-        txt = as_text(board(db))
-        assert "SENSORS · Pine HEARD" in txt and "alerts VALID" in txt
     finally:
         db.close()

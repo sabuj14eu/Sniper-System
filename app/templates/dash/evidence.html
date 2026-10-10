@@ -1,5 +1,14 @@
 {% extends "dash/_base.html" %}
 {% block content %}
+{% if lab_state == 'COMPUTING' %}
+<div class="bg-slate-900 border border-amber-700/60 rounded-xl p-5 mb-4" id="evidence-computing">
+  <h1 class="text-xl font-bold text-white mb-1">🧪 Evidence Lab — COMPUTING</h1>
+  <p class="text-sm text-slate-400">Thirteen historical aggregations over every stored lane observation are being computed off the request path.
+    This page used to run them inline and the gateway cut it off after 60 seconds (v5.125). The first snapshot appears within a few minutes; after that the lab is served from a snapshot refreshed every {{ (lab_ttl_s // 60) }} minutes and stamped with its age.</p>
+  <p class="text-xs text-slate-500 mt-2">Refresh this page in a minute. Nothing here is a gate; no engine reads it.</p>
+</div>
+{% else %}
+{% if lab_as_of %}<div class="text-[11px] text-slate-500 mb-2" id="evidence-snapshot">snapshot computed {{ (lab_age_s // 60) }} min ago · state {{ lab_state }} · refreshed every {{ (lab_ttl_s // 60) }} min off the request path · a number here is at most that old, said, never hidden</div>{% endif %}
 {# 🧪 EVIDENCE LAB (v5.11) — everything that answers "does this rule
    actually work?", moved off the Trade Desk in one piece.
 
@@ -461,5 +470,5 @@
   </div>
 </div>
 
-
+{% endif %}
 {% endblock %}

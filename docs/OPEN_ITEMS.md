@@ -1,3 +1,24 @@
+## 2026-10-10 (19:40Z) — the diagnostic read on 5.124: desk is today's; /evidence 504 fixed; soak window is September's
+- **v7 desk is today's:** heartbeat LIVE 45 s, gate `council` MEASURED, engines `auto-live-v1`.
+  No v7 decision since 24 Sep is expected: the decision push was dead with the same 401 until
+  17:37Z, and no Pine alert or session call fired since. The 23:00Z session call is the first
+  row the desk will show under the new gate (as `source gate: pine_mirror refused`).
+- **COT works mechanically:** newest report 2026-10-06, pulled 17:33Z, 1040 rows all already
+  stored; tff dataset id `gqe7-ih5q` 404s and the fallback `gpe5-46if` answers (note for the
+  COT owner: drop the dead id). **Model Lab works mechanically:** 2 models, 379 experiments,
+  2 holdout spends. Neither touches a signal, by law; "improvement" is a bot-side rule change
+  after evidence, and no v7 cell is at the floor yet.
+- **`/evidence` 504:** thirteen full scans over 78 570 lane rows on every request exceeded the
+  gateway's 60 s. v5.125 serves a 10-minute snapshot computed off the request path.
+- **Soak board:** the window shown is the COMPLETED September soak (10–17 Sep, reviewed in
+  `docs/SOAK_REVIEW_2026-09-17.md`). It does not measure the route era. Shyam's click, logged:
+  "Restart the window" on `/soak` so the next 7 days measure the system as it is tonight
+  (council gate + independent engine + journal). Nothing restarts it silently.
+- **Reader faults found by this read, fixed in v5.125:** the sensor line counted an NQ-EA row
+  as Pine and aged it against the window's end (-553.8h). Pine is SILENT since 02 Oct.
+
+---
+
 ## 2026-10-10 (evening) — BOT SIDE REPORT RECORDED; the page review; what is open
 Bot side (verbatim in substance): 52834417 DEMO, unpaused, on `V7_SOURCE_GATE=council` plus
 auto-live-v1 on six symbols; the raw Pine mirror refused and journaled (the control sample);
