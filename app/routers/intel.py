@@ -1413,12 +1413,24 @@ def v7_desk(request: Request, db: Session = Depends(get_db),
         xrep = exit_replay_report(db)
     except Exception as exc:                     # noqa: BLE001
         xrep = {"fault": f"{type(exc).__name__}: {str(exc)[:140]}"}
+    # v5.122 — the SECOND population (v7's journal, ASK-ROUTE-3 b) and the
+    # per-symbol agreement. FAULT-not-raise.
+    try:
+        from app.services.exit_replay import agreement, journal_report
+
+        xjour = journal_report(db)
+        xagree = agreement(xrep, xjour) if not xrep.get("fault") else {"rows": [], "law": "", "floor": 20}
+    except Exception as exc:                     # noqa: BLE001
+        xjour = {"fault": f"{type(exc).__name__}: {str(exc)[:140]}"}
+        xagree = {"rows": [], "law": "", "floor": 20}
     return templates.TemplateResponse(request, "dash/v7.html", {
         "user": user, "active": "v7_desk", "now": utcnow(),
         "v": v7_view_desk(db, user_id=user.id),
         "rvt": rvt,
         "rrep": rrep,
         "xrep": xrep,
+        "xjour": xjour,
+        "xagree": xagree,
     })
 
 

@@ -11,7 +11,8 @@ import argparse
 import sys
 
 from app.database import SessionLocal
-from app.services.exit_replay import as_text, report
+from app.services.exit_replay import (agreement, agreement_as_text, as_text, journal_as_text,
+                                      journal_report, report)
 
 
 def main(argv=None) -> int:
@@ -21,7 +22,13 @@ def main(argv=None) -> int:
     a = ap.parse_args(sys.argv[1:] if argv is None else argv)
     db = SessionLocal()
     try:
-        print(as_text(report(db, days=a.days, tf=a.tf)))
+        rep = report(db, days=a.days, tf=a.tf)
+        jr = journal_report(db, days=a.days, tf=a.tf)
+        print(as_text(rep))
+        print()
+        print(journal_as_text(jr))
+        print()
+        print(agreement_as_text(agreement(rep, jr)))
     finally:
         db.close()
     return 0

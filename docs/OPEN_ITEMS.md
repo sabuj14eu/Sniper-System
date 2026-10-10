@@ -1,5 +1,45 @@
+## 2026-10-10 (16:20Z) — FIRST REAL EXIT-REPLAY READ (5.121 on the box), what it says and does not
+`scripts.exit_replay --days 90`: replayed 126 of 206 · skipped price_scale_mismatch 9 (the seed),
+no_sl_tp 62, no_bars 7, no_warmup 2 · levels from broker_row 2, decision_print 81, decision_exec 43.
+- **Reader faults found and fixed in v5.123:** "BSv18" and "v18" printed as two arms (one
+  population, two spellings); 81 rows replayed against the printed stop, which on the v18 arm
+  is not the placed stop (ISO-19). The per-symbol v18 numbers printed by 5.121 are therefore
+  NOT a reading and are not carried here; re-run on 5.123.
+- **What stands regardless of those two faults:** the **v7 arm holds n=2** in 90 days on the
+  broker side (route UNKNOWN, both GOLD). The exit question on v7 is **NOT MEASURED** until
+  the journal population (5.122, after v7 PR 4) arrives. Nothing about v7's management can be
+  read from the broker rows today.
+- **A shape worth a human's eye, not a conclusion:** the v18 arm closed 103 trades in 90 days
+  with 57 wins and a negative sum in R. More wins than losses and a negative total means the
+  average winner is smaller than the average loser in R. That is the shape produced when
+  winners are cut (break-even moves, partials) and losers run to the stop. It is a hypothesis;
+  the exit words (TP1/SL/BE/MANUAL) per trade decide it, and those arrive with the journal for
+  v7 and would need the executor's own close words for v18 (ask, not yet made).
+- Verdict unchanged: no exit rule moves on one population, and no cell on v7 is at the floor.
+
+---
+
+## 2026-10-10 (16:00Z) — ASK-ROUTE-3 answered; the second population is built (v5.122)
+The bot side ships exit words and the journal hand-over (v7 PR 4, not merged at the time of
+writing: the v7 box printed "Already up to date" on main). Platform v5.122 reads artifact
+`v7_trades_journal`, replays v7's own closed trades by the same rule and compares per symbol
+(AGREE / DISAGREE / CANNOT SEPARATE). Sequence to the first honest exit number: merge v7 PR 4 →
+on the v7 box `git pull --ff-only origin main && sudo systemctl restart sniper-bot` →
+`python3 hand_over_trades.py` (dry run) → `python3 hand_over_trades.py --post` → on the platform
+`python -m scripts.exit_replay --days 90` reads both populations. Expect CANNOT SEPARATE on every
+symbol until both cells reach n=20; ETH and XRP start from zero on both sides.
+
+---
+
 ## 2026-10-10 (14:50Z) — FIRST READ OF 5.120 ON THE BOX: two findings, both plumbing
-- **v7 HEARTBEAT SILENT SINCE 2026-09-24 14:04Z on the platform.** Newest `v7_heartbeat` row
+- ~~v7 HEARTBEAT SILENT SINCE 2026-09-24~~ **CLOSED 2026-10-10 15:41Z.** Root cause: the
+  platform's `BB_BRAIN_WEBHOOK_SECRET` changed in the late-September security pass and v7's
+  `PLATFORM_SECRET` kept the old value; nginx answered **401** to every v7 heartbeat for 16 days
+  and v7 logged nothing (a 401 is a response, not an exception). Fix: the secret copied file to
+  file on the box (never printed), `sniper-bot` restarted. Witness: `POST /webhooks/brain/artifact`
+  **200** at 17:37:14 and 17:41:15 +0200. Still owed by the bot side: log any non-2xx on the
+  platform push (ASK-ROUTE-5 note). Original finding kept below for the record.
+- **(was) v7 HEARTBEAT SILENT SINCE 2026-09-24 14:04Z on the platform.** Newest `v7_heartbeat` row
   is 16 days old (keys: account_login, bridge_ok, open_slots, … — no source_gate, no
   independent_engines, no git_commit). The box's own `/health` answers, so the bot runs; what
   stopped is the PUSH to app.signalmesh.dev (PLATFORM_URL / PLATFORM_SECRET on the v7 box, a

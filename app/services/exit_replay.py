@@ -43,7 +43,9 @@ from datetime import datetime, timedelta
 
 from sqlalchemy.orm import Session
 
-from app.models.trading import Candle, DecisionEvent, Signal, Trade
+from types import SimpleNamespace
+
+from app.models.trading import BrainArtifact, Candle, DecisionEvent, Signal, Trade
 from app.models.user import utcnow
 from app.services import routes as R
 from app.services.market_time import aware
@@ -105,13 +107,17 @@ def _arm_and_route(db: Session, trades: list[Trade]) -> dict:
         for sp in R.spellings(e.signal_ref):
             if e.status in R.TRADED or sp not in route_by_sid:
                 route_by_sid[sp] = r
+    from app.routers.webhooks import normalize_system
+
     out = {}
     for t in trades:
         s = sigs.get(t.signal_id) if t.signal_id else None
         if s is None:
             out[t.id] = ("UNATTRIBUTED", "")
             continue
-        arm = s.system or "?"
+        # v5.123 — one arm, one name: "BSv18" and "v18" were two cells for the
+        # same population until the label was normalised as the ingest does
+        arm = normalize_system(s.system or "") or "?"
         if arm == "v7":
             route = next((route_by_sid[sp] for sp in R.spellings(s.signal_id) if sp in route_by_sid),
                          R.UNKNOWN)
@@ -123,14 +129,20 @@ def _arm_and_route(db: Session, trades: list[Trade]) -> dict:
 
 # ── one trade ────────────────────────────────────────────────────────
 
-def entry_levels(t: Trade, sig: Signal | None) -> tuple:
+def entry_levels(t: Trade, sig: Signal | None, arm: str = "") -> tuple:
     """(sl, tp1, source). The broker row's own stop and target when the
     reporter sent them; else the DECISION row the trade is attributed to —
     the executor's placed levels (exec_sl / exec_tp, append-only since
     15 Sep) first, then the signal's printed levels. The decision row holds
     the ENTRY stop, which never moves; the broker row may hold a stop that
     was moved later, which is the wrong stop to replay. Never symbol or
-    direction; never a guess."""
+    direction; never a guess.
+
+    v5.123 — on the v18 arm the PRINTED stop is not the PLACED stop: the
+    council may widen it (ISO-19 review: 7 of 12 widened), and the first
+    real read replayed 81 rows against the print. A v18 row without
+    exec_sl/exec_tp returns no levels and is counted as such. v7 places the
+    stop its decision row prints, so the print stands there."""
     if t.sl and t.tp:
         return float(t.sl), float(t.tp), "broker_row"
     if sig is None:
@@ -143,10 +155,15 @@ def entry_levels(t: Trade, sig: Signal | None) -> tuple:
         except (TypeError, ValueError):
             return None
 
-    sl = num(rp.get("exec_sl")) or num(rp.get("sl")) or (float(sig.sl) if sig.sl else None)
-    tp = num(rp.get("exec_tp")) or num(rp.get("tp1")) or num(rp.get("tp")) or (float(sig.tp1) if sig.tp1 else None)
+    ex_sl, ex_tp = num(rp.get("exec_sl")), num(rp.get("exec_tp"))
+    if ex_sl and ex_tp:
+        return ex_sl, ex_tp, "decision_exec"
+    if arm == "v18":
+        return None, None, "v18_print_is_not_placed"
+    sl = ex_sl or num(rp.get("sl")) or (float(sig.sl) if sig.sl else None)
+    tp = ex_tp or num(rp.get("tp1")) or num(rp.get("tp")) or (float(sig.tp1) if sig.tp1 else None)
     if sl and tp:
-        return sl, tp, ("decision_exec" if num(rp.get("exec_sl")) else "decision_print")
+        return sl, tp, "decision_print"
     return None, None, ""
 
 
@@ -233,9 +250,10 @@ def report(db: Session, days: int = 60, tf: str = "15m", now: datetime | None = 
     sigs = {s.id: s for s in db.query(Signal).filter(Signal.id.in_(sig_ids)).all()} if sig_ids else {}
     rows, skipped, level_sources = [], Counter(), Counter()
     for t in trades:
-        sl, tp1, src = entry_levels(t, sigs.get(t.signal_id) if t.signal_id else None)
+        arm0, _ = tags[t.id]
+        sl, tp1, src = entry_levels(t, sigs.get(t.signal_id) if t.signal_id else None, arm0)
         if not sl or not tp1:
-            skipped["no_sl_tp_on_row_or_decision"] += 1
+            skipped["v18_no_exec_levels" if src == "v18_print_is_not_placed" else "no_sl_tp_on_row_or_decision"] += 1
             continue
         if t.exit_price in (None, 0):
             skipped["no_exit_price"] += 1
@@ -296,6 +314,166 @@ def report(db: Session, days: int = 60, tf: str = "15m", now: datetime | None = 
                      "in one bar) are counted apart and never summed")}
 
 
+# ── the SECOND population: v7's own journal (ASK-ROUTE-3 b) ──────────
+JOURNAL_KIND = "v7_trades_journal"
+EXIT_WORDS = ("TP1", "SL", "BE", "MANUAL", "UNVERIFIED", "UNKNOWN")
+
+
+def journal_rows(db: Session) -> dict:
+    """learning/trades.jsonl as the bot handed it over (artifact kind
+    v7_trades_journal, batches, rows verbatim). Open and close rows are
+    merged by signal_id exactly as the bot's own load_all does; a later
+    hand-over's copy of the same row wins (the file is append-only, so a
+    re-post repeats earlier rows). Nothing is inferred: a journal trade
+    without a close row is open, not a loss."""
+    from app.routers.webhooks import canonical_symbol, parse_event_ts
+
+    arts = (db.query(BrainArtifact).filter(BrainArtifact.kind == JOURNAL_KIND)
+            .order_by(BrainArtifact.created_at.asc(), BrainArtifact.id.asc()).all())
+    opens, closes, batches = {}, {}, 0
+    for a in arts:
+        p = a.payload or {}
+        rows = p.get("rows")
+        if not isinstance(rows, list):
+            continue
+        batches += 1
+        for r in rows:
+            if not isinstance(r, dict):
+                continue
+            sid = str(r.get("signal_id") or "")
+            if not sid:
+                continue
+            (opens if (r.get("_type") or "open") == "open" else closes)[sid] = r
+    trades, open_only = [], 0
+    for sid, op in opens.items():
+        cl = closes.get(sid)
+        if cl is None:
+            open_only += 1
+            continue
+        sl = op.get("inst_sl") or op.get("raw_sl")
+        exit_px = cl.get("exit_price") if cl.get("exit_price") not in (None, 0) else cl.get("close_price")
+        try:
+            t = SimpleNamespace(
+                ticket=str(op.get("order_id") or sid), signal_id=sid,
+                symbol=canonical_symbol(str(op.get("symbol") or "")),
+                direction=str(op.get("direction") or "").upper(),
+                entry_price=float(op.get("entry") or 0), sl=float(sl) if sl else None,
+                tp=float(op.get("tp")) if op.get("tp") else None,
+                exit_price=float(exit_px) if exit_px not in (None, "") else None,
+                open_time=parse_event_ts(op.get("timestamp_open")),
+                close_time=parse_event_ts(cl.get("timestamp_close")),
+                route=R.route_of(op), exit_reason=str(cl.get("exit_reason") or "UNSTATED"),
+                bars_held=cl.get("bars_held"), tf_min=int(cl.get("bars_tf_min") or op.get("tf") or 15),
+                be_done=cl.get("be_done"), partial_done=cl.get("partial_done"),
+                net_profit=cl.get("net_profit"))
+        except (TypeError, ValueError):
+            continue
+        if t.open_time is None:
+            continue
+        trades.append(t)
+    return {"batches": batches, "opens": len(opens), "closes": len(closes), "open_only": open_only,
+            "trades": trades, "latest_at": (aware(arts[-1].created_at) if arts else None)}
+
+
+def journal_report(db: Session, days: int = 60, tf: str = "15m", now: datetime | None = None) -> dict:
+    """Variant C over v7's OWN journal, the same rule, the same candle
+    store, cut by route and symbol; A is v7's own exit price. The exit
+    words v7 gave are counted beside the replay's, never translated."""
+    now = now or utcnow()
+    tf_min = TF_MINUTES.get(tf, 15)
+    jr = journal_rows(db)
+    since = now - timedelta(days=days)
+    rows, skipped = [], Counter()
+    for t in jr["trades"]:
+        if aware(t.open_time) < since:
+            skipped["before_window"] += 1
+            continue
+        if not t.sl or not t.tp:
+            skipped["no_sl_tp_on_journal_row"] += 1
+            continue
+        if t.exit_price in (None, 0):
+            skipped["no_exit_price"] += 1
+            continue
+        start = aware(t.open_time) - timedelta(minutes=tf_min * WARMUP_BARS)
+        stop = (aware(t.close_time) if t.close_time else now) + timedelta(minutes=tf_min)
+        bars = (db.query(Candle.ts, Candle.high, Candle.low, Candle.close)
+                .filter(Candle.symbol == t.symbol, Candle.tf == tf,
+                        Candle.ts >= start, Candle.ts <= stop)
+                .order_by(Candle.ts.asc()).all())
+        if len(bars) < ATR_PERIOD + 2:
+            skipped["no_bars"] += 1
+            continue
+        row = replay_trade(t, bars, tf_min, sl=t.sl, tp1=t.tp)
+        if row is None:
+            skipped["no_levels_or_exit"] += 1
+            continue
+        if "skip" in row:
+            skipped[row["skip"]] += 1
+            continue
+        row.update({"arm": "v7-journal", "route": t.route, "levels_from": "journal_inst_sl",
+                    "sl": t.sl, "tp1": t.tp, "v7_exit_word": t.exit_reason,
+                    "bars_held_v7": t.bars_held})
+        rows.append(row)
+
+    def cell_of(key, items):
+        clean = [r for r in items if r["replay_why"] != AMBIGUOUS]
+        n = len(clean)
+        act = round(sum(r["actual_r"] for r in clean), 2)
+        rep = round(sum(r["replay_r"] for r in clean), 2)
+        return {"key": key, "n": n, "ambiguous": len(items) - n, "actual_r": act, "replay_r": rep,
+                "delta_r": round(rep - act, 2),
+                "actual_wins": sum(1 for r in clean if r["actual_r"] > 0),
+                "replay_wins": sum(1 for r in clean if r["replay_r"] > 0),
+                "exits": dict(Counter(r["replay_why"] for r in items)),
+                "v7_words": dict(Counter(r["v7_exit_word"] for r in items)),
+                "verdict": (f"n={n} — under the Evidence Law floor ({FLOOR}); this cell decides nothing"
+                            if n < FLOOR else "numbers only; compare the sign with the broker population")}
+
+    cells = []
+    for route in sorted({r["route"] for r in rows}):
+        items = [r for r in rows if r["route"] == route]
+        c = cell_of(("v7-journal", route), items)
+        c["arm"], c["route"] = "v7-journal", route
+        c["by_symbol"] = [cell_of(sym, [r for r in items if r["symbol"] == sym])
+                          for sym in sorted({r["symbol"] for r in items})]
+        cells.append(c)
+    return {"rule": RULE, "days": days, "tf": tf, "source": JOURNAL_KIND,
+            "batches": jr["batches"], "journal_opens": jr["opens"], "journal_closes": jr["closes"],
+            "open_only": jr["open_only"], "latest_at": jr["latest_at"],
+            "n_trades": len(jr["trades"]), "n_replayed": len(rows), "skipped": dict(skipped),
+            "cells": cells, "rows": rows[-40:], "floor": FLOOR,
+            "state": ("NO JOURNAL" if jr["batches"] == 0 else "NO ROWS REPLAYED" if not rows else "MEASURED"),
+            "note": ("v7's own journal (learning/trades.jsonl, handed over verbatim as artifact "
+                     f"{JOURNAL_KIND}); the stop replayed is v7's installed stop (inst_sl), A is v7's own "
+                     "exit price; v7's exit words are counted beside the replay's reasons, never translated")}
+
+
+def agreement(broker: dict, journal: dict) -> dict:
+    """Two populations, one symbol at a time: AGREE when both cells are at
+    or above the floor and the sign of delta matches; DISAGREE when both
+    are at the floor and the signs differ; CANNOT SEPARATE otherwise. A
+    pooled verdict does not exist here."""
+    b = {s["key"]: s for c in broker.get("cells", []) if c.get("arm") == "v7" for s in c.get("by_symbol", [])}
+    j = {s["key"]: s for c in journal.get("cells", []) for s in c.get("by_symbol", [])}
+    out = []
+    for sym in sorted(set(b) | set(j)):
+        bs, js = b.get(sym), j.get(sym)
+        bn, jn = (bs["n"] if bs else 0), (js["n"] if js else 0)
+        if bn >= FLOOR and jn >= FLOOR:
+            same = (bs["delta_r"] >= 0) == (js["delta_r"] >= 0)
+            state = "AGREE" if same else "DISAGREE"
+        else:
+            state = "CANNOT SEPARATE"
+        out.append({"symbol": sym, "broker_n": bn, "broker_delta_r": bs["delta_r"] if bs else None,
+                    "journal_n": jn, "journal_delta_r": js["delta_r"] if js else None, "state": state,
+                    "why": ("both at the floor, same sign" if state == "AGREE" else
+                            "both at the floor, opposite signs" if state == "DISAGREE" else
+                            f"broker n={bn}, journal n={jn} — a cell under {FLOOR} cannot be compared")})
+    return {"rows": out, "floor": FLOOR,
+            "law": ("two independent populations agreeing is the standard; one alone is a note; "
+                    "no symbol here is pooled with another and no winner is named")}
+
+
 def as_text(rep: dict) -> str:
     lines = [f"EXIT REPLAY C · {rep['rule']} · last {rep['days']}d · tf {rep['tf']} · "
              f"replayed {rep['n_replayed']} of {rep['n_trades']} closed trades · skipped {rep['skipped']} · "
@@ -312,4 +490,30 @@ def as_text(rep: dict) -> str:
     if not rep["cells"]:
         lines.append("no closed trade with levels, an exit price and 15m bars in the window — nothing replayed")
     lines += ["", rep["law"]]
+    return "\n".join(lines)
+
+
+def journal_as_text(jr: dict) -> str:
+    lines = [f"EXIT REPLAY C · SECOND POPULATION (v7 journal) · {jr['state']} · batches {jr['batches']} · "
+             f"journal opens {jr['journal_opens']} closes {jr['journal_closes']} open-only {jr['open_only']} · "
+             f"replayed {jr['n_replayed']} of {jr['n_trades']} closed · skipped {jr['skipped']}"]
+    for c in jr["cells"]:
+        lines.append(f"[v7-journal / {c['route']}] n={c['n']} ambiguous={c['ambiguous']} · A v7 {c['actual_r']:+.2f}R · "
+                     f"C replay {c['replay_r']:+.2f}R · delta {c['delta_r']:+.2f}R · C exits {c['exits']} · "
+                     f"v7 words {c['v7_words']}")
+        lines.append(f"    verdict: {c['verdict']}")
+        for s in c["by_symbol"]:
+            lines.append(f"    {s['key']}: n={s['n']} A {s['actual_r']:+.2f}R · C {s['replay_r']:+.2f}R · "
+                         f"delta {s['delta_r']:+.2f}R · v7 words {s['v7_words']}")
+    return "\n".join(lines)
+
+
+def agreement_as_text(ag: dict) -> str:
+    lines = ["TWO POPULATIONS, per symbol:"]
+    for r in ag["rows"]:
+        lines.append(f"    {r['symbol']}: {r['state']} · broker n={r['broker_n']} delta={r['broker_delta_r']} · "
+                     f"journal n={r['journal_n']} delta={r['journal_delta_r']} · {r['why']}")
+    if not ag["rows"]:
+        lines.append("    nothing to compare yet")
+    lines.append(ag["law"])
     return "\n".join(lines)
