@@ -1,0 +1,20 @@
+{# v5.128 — one vocabulary for every snapshot page: COMPUTING / FAILED / the age line.
+   Freshness Law: a number on the page is at most as old as this line says. #}
+{% if not snap_ready %}
+  {% if snap_state == 'FAILED' %}
+  <div class="bg-slate-900 border border-rose-700/60 rounded-xl p-5 mb-4" id="snapshot-failed" data-snapshot-state="FAILED">
+    <h2 class="text-lg font-bold text-white mb-1">FAILED — the last snapshot compute threw{% if snap_failed_ago_s is not none %} {{ (snap_failed_ago_s // 60) }} min ago{% endif %}</h2>
+    <p class="text-sm text-slate-400">There is no earlier snapshot to serve. This page does not say COMPUTING while nothing is computing.</p>
+    <pre class="text-xs text-rose-300 bg-slate-950 rounded p-2 mt-2 whitespace-pre-wrap">{{ snap_error }}</pre>
+    <p class="text-xs text-slate-500 mt-2">The next sweep retries within a minute; the traceback is in the app log under <code>brotherbot.snapshots</code>. Nothing here is a gate; no engine reads it.</p>
+  </div>
+  {% else %}
+  <div class="bg-slate-900 border border-amber-700/60 rounded-xl p-5 mb-4" id="snapshot-computing" data-snapshot-state="COMPUTING">
+    <h2 class="text-lg font-bold text-white mb-1">COMPUTING</h2>
+    <p class="text-sm text-slate-400">This page is computed off the request path and served from a snapshot refreshed every {{ (snap_ttl_s // 60) }} minutes, shared by every worker. The first snapshot appears within a few minutes of a cold start; refresh in a minute.</p>
+    <p class="text-xs text-slate-500 mt-2">Nothing here is a gate; no engine reads it.</p>
+  </div>
+  {% endif %}
+{% else %}
+  <div class="text-[11px] text-slate-500 mb-2" id="snapshot-age" data-snapshot-state="{{ snap_state }}">snapshot computed {{ (snap_age_s // 60) }} min ago · state {{ snap_state }} · refreshed every {{ (snap_ttl_s // 60) }} min off the request path, one snapshot for every worker · a number here is at most that old, said, never hidden</div>
+{% endif %}

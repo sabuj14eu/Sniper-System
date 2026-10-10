@@ -1797,12 +1797,18 @@ def hits_page(request: Request, days: int = 14, db: Session = Depends(get_db),
     """🎯 HIT CHECK (v5.77) — scripts.signal_hit_check as a page: did the
     printed entry, SL and TP1 really get hit, per print and per family.
     Research evidence; it gates nothing and sends nothing."""
-    from scripts.signal_hit_check import run
+    from app.services import snapshots as S
+    from app.services.hits_snapshot import hits_snapshot
 
     days = max(1, min(int(days), 60))
+    # v5.128 — a snapshot, not a request: thousands of candle/trade reads per
+    # page used to pass the gateway's 60 s. The sweeper warms the 14-day
+    # default; another `days` computes once on first ask and is then served.
+    snap = hits_snapshot(days)
+    rep = snap.cached(db)
+    ctx = S.page_context(rep, snap.status(), snap.ttl_s)
     return templates.TemplateResponse(request, "dash/hits.html", {
-        "user": user, "active": "hits", "now": utcnow(),
-        "rep": run(db, days=days, include_all=True)})
+        "user": user, "active": "hits", "now": utcnow(), "days": days, "rep": rep, **ctx})
 
 
 def _attach_lane_chains(db, symbol, view, combined, panel) -> None:

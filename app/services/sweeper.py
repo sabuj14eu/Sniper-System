@@ -227,9 +227,11 @@ def run_sweep(db: Session) -> dict:
     # v5.125 — the whole lab, off the request path: kick a recompute when
     # the snapshot is older than its TTL (never blocks the sweep)
     try:
-        from app.services.evidence_lab import warm_lab
+        import app.services.hits_snapshot  # noqa: F401 — registers hits-14
+        from app.services import evidence_lab  # noqa: F401 — registers evidence-lab
+        from app.services.snapshots import warm_all
 
-        warm_lab(db)
+        warm_all(db)
     except Exception:
         log.exception("evidence lab warm failed")
     # v5.00 — the engineering watchers (observability Part 1 §2). Every

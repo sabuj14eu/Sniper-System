@@ -150,6 +150,26 @@ app.mount("/static", StaticFiles(directory=str(Path(__file__).parent / "static")
 app.add_exception_handler(LoginRequired, login_redirect_handler)
 
 
+SLOW_PAGE_S = 10.0
+
+
+@app.middleware("http")
+async def slow_page_witness(request: Request, call_next):
+    """v5.128 — a page that takes long is LOGGED with its path and seconds
+    (the gateway cuts at 60 s and says only 504). The log is the witness
+    that names the page; scripts/page_timing.py measures them all."""
+    import time as _t
+
+    t0 = _t.perf_counter()
+    response = await call_next(request)
+    secs = _t.perf_counter() - t0
+    if secs >= SLOW_PAGE_S:
+        logging.getLogger("brotherbot.slow_page").warning(
+            "SLOW PAGE %.1fs %s %s -> %s", secs, request.method, request.url.path, response.status_code)
+    response.headers.setdefault("X-Page-Ms", str(int(secs * 1000)))
+    return response
+
+
 @app.middleware("http")
 async def security_headers(request: Request, call_next):
     response = await call_next(request)

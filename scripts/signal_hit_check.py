@@ -338,6 +338,8 @@ def run(db, now: datetime | None = None, days: int | None = None,
                   f"(entry touched = fill, same-bar SL-first, no costs); TP2 replayed on its own; "
                   f"session = the print's UTC session (Asia 21–07, London 07–13, New York 13–21)")
     return {"now": now, "since": since, "until": until, "period": period, "horizon_h": horizon_h,
+            # v5.128 — the page is a JSON snapshot; the span is formatted here (append-only)
+            "since_label": since.strftime("%d %b %H:%M"), "until_label": until.strftime("%d %b %H:%M"),
             "feed_tf": FEED_TF, "include_all": include_all, "rows": rows,
             "totals": {"printed": tot["n"], "entry_touched": tot["touched"], "never_touched": tot["never_touched"],
                        "sl": tot["sl"], "tp1": tot["tp1"], "tp2": tot["tp2"], "tp2_printed": tot["tp2_printed"],

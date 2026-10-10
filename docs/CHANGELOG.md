@@ -1,3 +1,32 @@
+## 5.128 — snapshots are generic; /hits is one; every page is measured where the data is
+
+**No schema change** (snapshot rows live in `system_settings` under
+`snapshot:*`; the admin table hides them).
+
+    cd /srv/brotherbot && git pull --ff-only && docker compose build --no-cache app && docker compose up -d app
+    docker compose exec -T app python -m scripts.page_timing        # then: which pages are slow ON THIS BOX
+
+/evidence answered on 5.127 — built in 121 724 ms on the box (7 s here on a
+synthetic table of the same size: the box's database is ~17x slower per row
+read) and served in milliseconds. Then /hits read 504 for the same reason:
+three queries per signal over fourteen days of prints, on every request.
+- `app/services/snapshots.py` — the v5.125–5.127 machinery (off-request
+  compute, one shared row, one JSON shape, FAILED said, no thread under
+  pytest, sweeper warms, request computes only when cold or abandoned)
+  generalised into a `Snapshot` with a registry. The Evidence Lab delegates
+  to it, keeping its names; `/hits` joins it (`hits-14` warmed by the
+  sweeper; another `days` made on first ask). One banner partial
+  (`_snapshot_state.html`) gives every snapshot page the same words.
+- `scripts/page_timing.py` — the lesson of the week: a slow page is found by
+  MEASURING it where the data is, never by reading the code or passing the
+  tests (the test database is small). Runs in the app container, times every
+  dashboard GET page in-process as the super-admin (auth dependency
+  overridden for that process only; no sweeper; read-only) and prints them
+  slowest first with the gateway's 60 s cut as the verdict.
+- `slow_page_witness` middleware — any request over 10 s is logged with its
+  path and seconds under `brotherbot.slow_page` (the gateway says only 504),
+  and every response carries `X-Page-Ms`.
+
 ## 5.127 — one Evidence Lab snapshot for every worker, kept in the database
 
 **No schema change** (one new row in `system_settings`, key
