@@ -300,6 +300,25 @@ def _balance(db: Session, user_id: int | None) -> float | None:
     return (float(m.balance or m.equity or 0) or None) if m is not None else None
 
 
+def trade_status(code: str, why_text: str, verdicts: dict) -> dict:
+    """v5.124 — ONE word for the headline, consistent with the side verdicts.
+    The structural gate's VALID SETUP used to print TRADE STATUS: VALID while
+    both sides read AGAINST — do not place (LTC, 2026-10-10: HH/HL structure
+    says buy, a bearish liquidity sweep says against). A headline that
+    contradicts its own rows is two words for one fact. VALID only when the
+    gate passes AND at least one side is ALLOWED; otherwise BLOCKED, with
+    the sides' own reasons."""
+    allowed = [s for s, v in (verdicts or {}).items() if v.get("word") == "ALLOWED"]
+    if code == "VALID SETUP" and allowed:
+        return {"trade": "VALID", "reason": "", "allowed_sides": allowed}
+    if code == "VALID SETUP":
+        sides = "; ".join(f"{s} {v.get('word')}: {v.get('text')}" for s, v in (verdicts or {}).items())
+        return {"trade": "BLOCKED", "allowed_sides": [],
+                "reason": f"structural gate passes but no side is allowed — {sides}"}
+    return {"trade": "BLOCKED", "allowed_sides": [],
+            "reason": (why_text or "").replace("NO NEW TRADE — ", "").replace("NO TRADE — ", "")}
+
+
 def panels(db: Session, snapshots: dict, now: datetime | None = None, user_id: int | None = None,
            symbols: list[str] | None = None, exposure: dict | None = None) -> list[dict]:
     """One panel per symbol from the scalp lane's own structural read
@@ -421,9 +440,7 @@ def panels(db: Session, snapshots: dict, now: datetime | None = None, user_id: i
             name, near = min(rows_, key=lambda kv: kv[1]["atr_away"] if kv[1]["atr_away"] is not None else 99)
             code = base["why_no_trade"]["code"]
             base["status"] = {"proximity": near["dist_state"], "proximity_row": name, "atr_away": near["atr_away"],
-                              "trade": "VALID" if code == "VALID SETUP" else "BLOCKED",
-                              "reason": ("" if code == "VALID SETUP" else
-                                         base["why_no_trade"]["text"].replace("NO NEW TRADE — ", "").replace("NO TRADE — ", ""))}
+                              **trade_status(code, base["why_no_trade"]["text"], verdicts)}
         except Exception as exc:  # noqa: BLE001 — a panel, never a blank page
             base["why"] = f"fault: {type(exc).__name__}: {str(exc)[:100]}"
         out.append(base)

@@ -43,7 +43,8 @@
       <span class="text-slate-300">{{ facts.live_price.value | px(symbol) if facts.get('live_price', {}).get('value') is not none else 'UNKNOWN' }}</span>
       <span class="text-slate-600">· display only, never state</span></div>
     <div><span class="text-slate-500">session</span>
-      <span class="text-slate-200">{% if win %}{{ win.name }} {{ win.open_ts.strftime('%H:%M') }}–{{ win.close_ts.strftime('%H:%M') }} UTC · {{ win.phase }}{% else %}UNKNOWN{% endif %}</span></div>
+      <span class="text-slate-200">{% if win %}{{ win.name }} {{ win.open_ts.strftime('%H:%M') }}–{{ win.close_ts.strftime('%H:%M') }} UTC · {{ win.phase }}{% else %}UNKNOWN{% endif %}</span>
+      {% if facts.get('session_regime') %}<span class="text-slate-500" data-session-regime="{{ facts.session_regime }}">· regime {{ facts.session_regime }}{% if win and facts.session_regime == 'WEEKEND' %} (clock session, market regime — two clocks, not one){% endif %}</span>{% endif %}</div>
     <div><span class="text-slate-500">pre-NY range</span>
       <span class="text-slate-200">{% if rng.get('high') is not none %}{{ rng.low | px(symbol) }}–{{ rng.high | px(symbol) }}{% if rng.get('bars') is not none %} · {{ rng.bars }}/{{ rng.expected }} bars{% endif %}{% else %}NOT MEASURABLE{% endif %}</span></div>
     <div><span class="text-slate-500">breakout</span>
@@ -63,7 +64,7 @@
     <div><span class="text-slate-500">evidence</span>
       {% if ev.get('overall') %}<span class="{{ 'text-emerald-400' if ev.overall.tone == 'good' else 'text-rose-400' if ev.overall.tone == 'bad' else 'text-slate-400' }}">{{ ev.overall.icon }} {{ ev.overall.verdict }} {{ '%+.3f' % ev.overall.expectancy_r if ev.overall.expectancy_r is not none else '' }}R n={{ ev.overall.n }}</span>{% else %}<span class="text-slate-500">UNKNOWN</span>{% endif %}</div>
     <div><span class="text-slate-500">position</span> <span class="text-slate-200">{{ pos.get('state', 'NONE') }}</span></div>
-    <div><span class="text-slate-500">signal</span> <span class="{{ 'text-amber-400' if sig.get('state') == 'EXPIRED' else 'text-slate-200' }}">{{ sig.get('state', 'NONE') }}</span>{% if sig.get('signal_id') %} <span class="text-slate-600">· {{ sig.signal_id }} · {{ sig.age_h }}h</span>{% endif %}</div>
+    <div><span class="text-slate-500">signal</span> <span class="{{ 'text-amber-400' if sig.get('state') == 'EXPIRED' else 'text-rose-300' if sig.get('state') == 'CLOCK AHEAD' else 'text-slate-200' }}" data-signal-state="{{ sig.get('state', 'NONE') }}">{{ sig.get('state', 'NONE') }}</span>{% if sig.get('signal_id') %} <span class="text-slate-600">· {{ sig.signal_id }} · {{ sig.age_h }}h since receipt{% if sig.get('clock_ahead_h') %} · sender stamp {{ sig.clock_ahead_h }}h ahead{% endif %}</span>{% endif %}</div>
     <div><span class="text-slate-500">zone</span> <span class="text-slate-200">{{ facts.get('zone', {}).get('label') }}</span></div>
   </div>
   {# ── structure vs EMA200 reconciliation, one line per timeframe (item 6) ── #}

@@ -1,3 +1,23 @@
+## 2026-10-10 (evening) — BOT SIDE REPORT RECORDED; the page review; what is open
+Bot side (verbatim in substance): 52834417 DEMO, unpaused, on `V7_SOURCE_GATE=council` plus
+auto-live-v1 on six symbols; the raw Pine mirror refused and journaled (the control sample);
+brain main `9a3cc68` with `V7_FORWARD_MODE=live` and the rotated secret; the council has approved
+nothing since 08 Oct, so the first council trade waits on the council; journal delivered (471
+rows, 240 opens, 231 closes, 3/3 batches receiver-confirmed) → second population MEASURED, 77
+closes replayed, exit words UNSTATED until the first close after v7 main `25108f0`; every cell
+under 20 and signs disagree by symbol → **CANNOT SEPARATE, no exit rule moves**; v7 webhook
+secret rotated and verified (old refused, new 200) → **PLAT-SEC-1 v7 item CLOSED; bridge key and
+reporter key items stay**; `0.0.0.0/0` must leave TRUSTED_IPS before any real account (bot box).
+Platform expectation now: heartbeat `source_gate=council` within its window → `/v7` trading route
+`council_forward`; if it still reads `pine`, the v7 restart did not take (bot side).
+Page review (LTC, 17:01 UTC): three word collisions fixed in v5.124 (TRADE STATUS vs AGAINST;
+a future-stamped signal shown as "-1.5h"; NY IN vs WEEKEND); two left as they are and said why
+(news windows differ by card; the AI brief budget is spent by design).
+Shyam's open decisions, unchanged: TradingView keep/close + the `pine_alerts` date; real money
+NO-GO until acceptable demo results are shown and the decision written.
+
+---
+
 ## 2026-10-10 (16:20Z) — FIRST REAL EXIT-REPLAY READ (5.121 on the box), what it says and does not
 `scripts.exit_replay --days 90`: replayed 126 of 206 · skipped price_scale_mismatch 9 (the seed),
 no_sl_tp 62, no_bars 7, no_warmup 2 · levels from broker_row 2, decision_print 81, decision_exec 43.
