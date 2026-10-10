@@ -11,20 +11,37 @@ on 2026-10-10; rotation runbook is in that report §5.H.
 **Built on the platform (v5.115, this branch, not deployed):** `app/services/routes.py`
 (route-v1), soak dimension 7 · routes kept apart + the per-route table, v7 Desk block
 `#v7-routes`, "by source" cut by route first. Contract §5 has the line-by-line state; §6 has
-the asks to the bot side. Open here:
+the asks to the bot side. **2026-10-10 (later), the bot side answered — v5.116:**
 
-- **ASK-ROUTE-1 (bot side, brain):** `platform_mirror.build_platform_payload` does not append
-  `v7_forward`, so the platform cannot see the ROUTE B shadow population (`would_forward`)
-  and the board reads NO ROWS for it. One append-only key closes it (contract §6.1). Proof
-  when done: a brain row on `/v7` with `v7_forward.mode=shadow` counted under
-  "would have forwarded".
-- **Rule 5.7 renegotiation (Shyam, in writing):** the bot side's
-  `COUNCIL_FORWARD_PROPOSAL_2026-10-10.md` §8 proposes new wording for
-  `docs/V7_SELF_DEPENDENCE_PLAN.md` rule 5.7 ("No LLM in the decision path"). The plan
-  lives in this repo and is **unchanged** until the written answer exists; the only edit
-  made is a dated pointer under rule 5.7 saying so. When accepted, the §8 text replaces the
-  rule and this entry says where the acceptance is recorded. Until then ROUTE B code stays
-  dark on both bots (their defaults).
+- ~~ASK-ROUTE-1~~ **DONE**: brain `cfe5737` appends `v7_forward` to the mirror payload, absent
+  stays absent. Proof after the brain deploy: a brain row on `/v7` counted under "would have
+  forwarded" once `V7_FORWARD_MODE=shadow`. Confirmations recorded in contract §6 (refusal
+  prefix exact; invalid approvals keep a malformed id verbatim — now counted as "refused
+  invalid", never a finding; gate word trusted inside the window only).
+- **Rule 5.7 — ACCEPTED FOR DEMO.** The bot side's OPEN_ITEMS (v7 PR 3 head `0581410`)
+  records Shyam's words verbatim: "do not need more test, this is demo account. i want to
+  see v7 do trade if i show results acceptable then we will go real account", read as
+  acceptance of proposal §8 on DEMO and a waiver of the 20-row shadow phase on DEMO. The
+  plan now carries the §8 wording scoped to DEMO under rule 5.7 (dated, with the quote's
+  location); real money keeps the original sentence and its NO-GO reasons.
+- **ROUTE C exists: `auto-live-v1`** (`auto_live.py`, platform auto-v1 maths ported, net
+  earners only, dry-run until `AUTO_LIVE_ARM=1`; registered via `V7_INDEPENDENT_ENGINES`;
+  trades in BOTH gate modes). The platform cuts independent_bot BY ENGINE; the heartbeat's
+  `independent_engines` shows in the gate block. **Concern, stated not blocking:** the plan's
+  Phase 4 (Shadow) → Phase 5 (controlled deployment) order says no phase may be skipped;
+  arming auto-live-v1 on DEMO is a Phase 5 step on an engine whose live record on 52834417
+  is n=0. The waiver is Shyam's recorded decision; the platform's job is to show the
+  independent_bot cell with its n from the first fill, under the Evidence Law floor, so
+  "results acceptable" is read from a measured cell and never from a pooled account number.
+- **ASK-ROUTE-2 (bot side, v7):** append `engine`, `candidate_ts` and `independent_decision_id`
+  to the v7_decision record for ROUTE C rows (contract §6.6). Today the engine id travels
+  under `council_decision_id` and the engine name is not on the record, so the cell reads
+  engine UNSTATED. Proof: an independent_bot row on `/v7` with `data-engine="auto-live-v1"`.
+- **Journal fact from the bot side (08–10 Oct):** every council row is a rejection, every row
+  `origin=session_caller`, **no Pine alert row for 48h**. Council mode would have traded
+  nothing. Before reading v7 silence as a gate fault, check the TradingView alerts (the
+  alert ceremony after any Pine save). The platform's signal freshness pages should show
+  the same silence; if they show Pine rows the brain did not, that is the finding.
 - **Deploy v5.115** (box, deploy line in CHANGELOG), then read `/soak` dimension 7: it must
   say "route absent on all N rows … UNKNOWN" until the v7 gate branch is deployed, and name
   `pine_mirror` cells after it. If it names `pine_mirror` BEFORE the v7 deploy, something

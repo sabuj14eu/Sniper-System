@@ -55,6 +55,22 @@ Bot side: implemented and tested in the repos (v7 284 tests, brain 121 + 76), DA
 Not deployed. The UI side can build against this contract now using the field names above; the
 first live `route` values arrive after the v7 deploy of this branch.
 
+## 7. ROUTE C fields (bot side, 2026-10-10 later)
+
+| field | where | values |
+|---|---|---|
+| `route` | v7 payload and v7_decision record | `independent_bot` |
+| `engine` | v7 payload (record: asked, 6.6) | `auto-live-v1` today; registry `V7_INDEPENDENT_ENGINES` |
+| `decision_id` | v7 payload; record: under `council_decision_id` today | 16 hex of `engine:SYMBOL:SIDE:bar_ts` |
+| `candidate_ts` | v7 payload (record: asked) | epoch of the closed 15m bar that touched the level |
+| `pine_dependency` | v7 payload | `NONE` |
+| `independent_engines` | v7 heartbeat and `/health` | list of registered engines, e.g. `["auto-live-v1"]` |
+| refusal | v7_decision `status=blocked`, reason `source gate: independent_bot refused: …` | engine missing / not registered / pine_dependency / id / candidate stale or future |
+
+UI rule: independent_bot is one population PER ENGINE; it is orthogonal to `source_gate` (trades
+in both modes), so a `pine_mirror` and an `independent_bot` fill in the same window is not a
+two-routes finding; `pine_mirror` + `council_forward` traded in one window still is.
+
 ## 5. Platform implementation status (UI side, v5.115, 2026-10-10)
 
 Built and tested on the platform, against the field names above, before the first live
@@ -76,6 +92,23 @@ Deployment of v5.115 to the box: NOT DONE from this window (no box access). Unti
 route cell on app.signalmesh.dev is absent, not UNKNOWN.
 
 ## 6. What the UI side needs from the bot side (asks, append-only, none urgent before deploy)
+
+**Status 2026-10-10 (later), after the bot side's answer:** 6.1 DONE (brain `cfe5737`,
+`v7_forward` on the mirror payload, absent stays absent). 6.2 CONFIRMED (status `blocked`,
+reason starting exactly `source gate: `). 6.3 CONFIRMED as intended: a malformed id is kept
+verbatim, a missing one stays absent, the reason text says which — the platform now counts such
+rows as **refused invalid** and files no finding on them (v5.116). 6.4 CONFIRMED. 6.5 no ask.
+New ask below, 6.6.
+
+6. **ROUTE C record fields (ASK-ROUTE-2).** The v7 payload from `auto_live.py` carries `route`,
+   `engine`, `decision_id`, `candidate_ts`, `pine_dependency`; the v7_decision record the platform
+   receives (`core/v7_status.build_decision`) copies `route` and puts the gate's decision_id under
+   `council_decision_id` for ANY route, and copies neither `engine` nor `candidate_ts`. Ask: append
+   `engine`, `candidate_ts` and `independent_decision_id` (= the candidate id) to the record for
+   ROUTE C rows, append-only, so a council-named key never carries an engine id and the platform
+   can cut independent_bot by engine from the bot's own word. Until then the independent_bot cell
+   reads engine **UNSTATED** (never inferred from `system=AUTOLIVE`), and the reader takes
+   `independent_decision_id` first, then `council_decision_id`.
 
 1. **The brain's mirror must append `v7_forward`.** `brain/src/main.py` sets
    `dispatch_result["v7_forward"]` and calls `mirror_decision(..., dispatch_outcome=dispatch_result)`,

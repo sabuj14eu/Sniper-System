@@ -666,8 +666,9 @@ def dim_routes(db: Session, w: dict) -> dict:
     b = R.board(db, since=w["since"], until=w["until"])
     rows, n = b["cells"]["rows"], b["cells"]["n_decisions"]
     gate, sh, jn = b["gate"], b["shadow"], b["join"]
-    cells = " · ".join(f"{c['route']} n={c['n']} (traded {c['traded']} · gate refusals "
-                       f"{c['gate_refusals']} · fills {c['fills']})" for c in rows)
+    cells = " · ".join(f"{c['route']}{(' [' + c['engine'] + ']') if c['engine'] else ''} n={c['n']} "
+                       f"(traded {c['traded']} · refused by mode {c['mode_refusals']} · refused invalid "
+                       f"{c['invalid_refusals']} · fills {c['fills']})" for c in rows)
     tail = (f" · ROUTE B shadow would-forward n={sh['would_forward']} · live forwards "
             f"n={sh['forwarded']} · join {jn['rate']} three-way · gate {gate['mode']} ({gate['state']})")
     note = ("never pooled: a v7 number across routes is not a population statistic; two "
@@ -873,7 +874,8 @@ def as_text(b: dict) -> str:
         lines.append(f"ROUTES ({rt['rule']}) · gate {rt['gate']['mode']} ({rt['gate']['state']}) · "
                      f"ROUTE B join {rt['join']['rate']} · shadow would-forward {rt['shadow']['would_forward']}")
         for c in rt["cells"]["rows"]:
-            lines.append(f"    {c['route']}: n={c['n']} traded={c['traded']} gate_refusals={c['gate_refusals']} "
+            lines.append(f"    {c['route']}{(' [' + c['engine'] + ']') if c.get('engine') else ''}: n={c['n']} "
+                         f"traded={c['traded']} refused_by_mode={c['mode_refusals']} refused_invalid={c['invalid_refusals']} "
                          f"duplicates={c['duplicates']} fills={c['fills']} closed={c['closed']}")
         if not rt["cells"]["rows"]:
             lines.append("    no v7 decision in the window — every cell UNKNOWN")

@@ -67,8 +67,16 @@ GATE_TRADES = {"pine": ROUTE_PINE, "council": ROUTE_COUNCIL}
 TRADED = ("accepted", "executed", "approved")
 GATE_PREFIX = "source gate:"
 DUPLICATE_REASON = "duplicate decision_id"
+# v5.116 — the gate's own refusal texts (filters/source_gate.py, verbatim prefixes).
+# "<route> refused: V7_SOURCE_GATE=…" is the OTHER route refused by mode (the control
+# sample); every other "<route> refused: …" is a payload that failed validation.
+INVALID_APPROVAL = "source gate: council_forward refused:"
+INVALID_CANDIDATE = "source gate: independent_bot refused:"
+MODE_REFUSAL = "v7_source_gate="
+UNSTATED = "UNSTATED"
 LOOKBACK_H = 48
-LAW = ("three routes, three populations — shown apart with n per cell, never pooled; "
+LAW = ("three routes, three populations (and one per engine inside independent_bot) — shown "
+       "apart with n per cell, never pooled; "
        "the heartbeat's source_gate is the authority for which route is trading, a "
        "toggle is not; route absent is UNKNOWN, never pine; nothing on this page sets "
        "a bot flag and nothing here approves or releases anything")
@@ -84,6 +92,36 @@ def route_of(payload) -> str:
         return UNKNOWN
     s = str(v).strip().lower()
     return s if s in ROUTES else f"UNRECOGNISED ({str(v)[:24]})"
+
+
+def engine_of(payload) -> str:
+    """ROUTE C's engine as the record names it (`engine`); UNSTATED when the
+    record carries none — never inferred from `system`/`pine_system`."""
+    v = payload.get("engine") if isinstance(payload, dict) else None
+    return str(v).strip().lower()[:32] if v not in (None, "") else UNSTATED
+
+
+def candidate_id(payload) -> str:
+    """The id a ROUTE B/C record joins on: the brain's council_decision_id, or
+    ROUTE C's own candidate id. The bot writes the engine's id under the
+    council key today (asked to add `independent_decision_id`); both read."""
+    p = payload if isinstance(payload, dict) else {}
+    v = p.get("independent_decision_id") or p.get("council_decision_id")
+    return str(v).strip().lower() if v not in (None, "") else ""
+
+
+def _refusal_kind(reason: str) -> str:
+    """mode | invalid | duplicate | "" — what a gate refusal text says."""
+    r = (reason or "").strip().lower()
+    if r == DUPLICATE_REASON:
+        return "duplicate"
+    if not r.startswith(GATE_PREFIX):
+        return ""
+    if MODE_REFUSAL in r:
+        return "mode"
+    if r.startswith(INVALID_APPROVAL) or r.startswith(INVALID_CANDIDATE):
+        return "invalid"
+    return "mode"
 
 
 def forward_record(payload) -> dict | None:
@@ -130,10 +168,17 @@ def gate_state(db: Session) -> dict:
     from app.services.v7_view import STALE_AFTER_S, status as v7_status
 
     st = v7_status(db)
-    reported = (st.get("payload") or {}).get("source_gate")
+    hb = st.get("payload") or {}
+    reported = hb.get("source_gate")
     reported = str(reported).strip().lower() if reported not in (None, "") else None
+    # v5.116 — ROUTE C's registered engines, as the heartbeat names them. A list is
+    # the bot's word; absent is NOT REPORTED; the bot's own "UNKNOWN" stays UNKNOWN.
+    eng = hb.get("independent_engines")
+    engines = (sorted(str(e).lower() for e in eng) if isinstance(eng, list)
+               else "NOT REPORTED" if eng in (None, "") else str(eng))
     base = {"rule": RULE, "reported": reported, "age_s": st.get("age_s"), "at": st.get("at"),
-            "window_s": STALE_AFTER_S, "mode": UNKNOWN, "trading_route": UNKNOWN}
+            "window_s": STALE_AFTER_S, "mode": UNKNOWN, "trading_route": UNKNOWN,
+            "independent_engines": engines}
     if st.get("at") is None:
         return {**base, "state": "NO HEARTBEAT",
                 "note": "v7 has posted no heartbeat — which route is trading is UNKNOWN"}
@@ -154,8 +199,10 @@ def gate_state(db: Session) -> dict:
     elif trading == UNKNOWN:
         note = f"the bot reports source_gate={reported!r}, a word this reader does not know"
     else:
-        note = (f"the bot reports source_gate={mode} ({st.get('age_s')}s ago): the trading "
-                f"route is {trading}; the other routes are refused and journaled")
+        note = (f"the bot reports source_gate={mode} ({st.get('age_s')}s ago): the Pine-fed "
+                f"route trading is {trading}; the other Pine-fed route is refused and journaled; "
+                f"independent_bot is orthogonal to the mode and trades when its engine is "
+                f"registered ({engines if isinstance(engines, str) else ', '.join(engines) or 'none'})")
     return {**base, "state": "MEASURED", "mode": mode, "trading_route": trading, "note": note}
 
 
@@ -223,34 +270,39 @@ def cells(db: Session, since, until) -> dict:
     decisions = _v7_decisions(db, since, until)
     per: dict[str, dict] = {}
 
-    def cell(route):
-        return per.setdefault(route, {
-            "route": route, "n": 0, "statuses": Counter(), "traded": 0, "gate_refusals": 0,
+    def cell(route, engine=""):
+        # v5.116 — ROUTE C is cut BY ENGINE: two engines are two populations
+        # (a second registered engine must never pool with auto-live-v1).
+        return per.setdefault((route, engine), {
+            "route": route, "engine": engine, "n": 0, "statuses": Counter(), "traded": 0,
+            "gate_refusals": 0, "mode_refusals": 0, "invalid_refusals": 0,
             "duplicates": 0, "with_decision_id": 0, "symbols": set(),
             "fills": 0, "closed": 0, "net": 0.0})
 
-    route_by_sid: dict[str, str] = {}      # every spelling of a signal id → its route
+    route_by_sid: dict[str, tuple] = {}    # every spelling of a signal id → (route, engine)
     for e in decisions:
         p = e.raw_payload or {}
         r = route_of(p)
-        c = cell(r)
+        eng = engine_of(p) if r == ROUTE_INDEPENDENT else ""
+        c = cell(r, eng)
         c["n"] += 1
         c["statuses"][e.status or "?"] += 1
         c["symbols"].add(e.symbol)
-        reason = (e.reason or "").strip().lower()
+        kind = _refusal_kind(e.reason)
         if e.status in TRADED:
             c["traded"] += 1
-        if reason.startswith(GATE_PREFIX):
+        if kind in ("mode", "invalid"):
             c["gate_refusals"] += 1
-        if reason == DUPLICATE_REASON:
+            c["mode_refusals" if kind == "mode" else "invalid_refusals"] += 1
+        if kind == "duplicate":
             c["duplicates"] += 1
-        if p.get("council_decision_id"):
+        if candidate_id(p):
             c["with_decision_id"] += 1
         # a traded row's route names the fill's population; a refused
         # copy of the same alert does not overwrite it
         for sp in spellings(e.signal_ref):
             if e.status in TRADED or sp not in route_by_sid:
-                route_by_sid[sp] = r
+                route_by_sid[sp] = (r, eng)
     # fills: broker rows attributed (attribution-v1: ticket or comment,
     # never symbol/direction) to a signal v7 decided on
     trades = (db.query(Trade)
@@ -263,28 +315,32 @@ def cells(db: Session, since, until) -> dict:
         s = sig_rows.get(t.signal_id)
         if s is None:
             continue
-        r = next((route_by_sid[sp] for sp in spellings(s.signal_id) if sp in route_by_sid), None)
-        if r is None:
+        key = next((route_by_sid[sp] for sp in spellings(s.signal_id) if sp in route_by_sid), None)
+        if key is None:
             if s.system != "v7":
                 continue                     # a v18 fill is not v7's population
-            r = UNKNOWN
-        c = cell(r)
+            key = (UNKNOWN, "")
+        c = cell(*key)
         c["fills"] += 1
         n_fills += 1
         if t.status == "closed":
             c["closed"] += 1
             c["net"] = round(c["net"] + (t.profit or 0.0) + (t.commission or 0.0) + (t.swap or 0.0), 2)
     order = {r: i for i, r in enumerate(ROUTES)}
-    rows = sorted(per.values(), key=lambda c: (order.get(c["route"], 9), c["route"]))
+    rows = sorted(per.values(), key=lambda c: (order.get(c["route"], 9), c["route"], c["engine"]))
     for c in rows:
         c["statuses"] = dict(c["statuses"])
         c["symbols"] = ", ".join(sorted(x for x in c["symbols"] if x)[:8])
         c["floor"] = ("" if c["fills"] >= 20 else
                       f"n={c['fills']} fills — under the Evidence Law floor, this cell decides nothing")
     return {"rows": rows, "n_decisions": len(decisions), "n_fills": n_fills,
-            "note": ("one row per route the bot named; UNKNOWN is the bot that said nothing, never "
-                     "pine; fills join by ticket or comment (attribution-v1), route from the traded "
-                     "decision row; closed net is account money, not R")}
+            "note": ("one row per route the bot named, and per ENGINE inside independent_bot "
+                     "(UNSTATED = the record names none); UNKNOWN is the bot that said nothing, "
+                     "never pine; gate refusals split into BY MODE (the other Pine-fed route, the "
+                     "control sample) and INVALID (a payload that failed the gate's validation — "
+                     "the gate working, not an error); fills join by ticket or comment "
+                     "(attribution-v1), route from the traded decision row; closed net is account "
+                     "money, not R")}
 
 
 def route_b_join(decisions: list[DecisionEvent], fw: dict, db: Session, since, until) -> dict:
@@ -303,7 +359,7 @@ def route_b_join(decisions: list[DecisionEvent], fw: dict, db: Session, since, u
     with_id = brain_matched = pine_matched = three_way = 0
     seen_ids = set()
     for e in forwards:
-        did = str((e.raw_payload or {}).get("council_decision_id") or "").strip().lower()
+        did = candidate_id(e.raw_payload)
         if did:
             with_id += 1
             seen_ids.add(did)
@@ -338,11 +394,20 @@ def findings(gate: dict, cel: dict, join: dict, decisions: list[DecisionEvent], 
                         "explained": False})
         if r != ROUTE_COUNCIL:
             continue
-        did = str(p.get("council_decision_id") or "").strip().lower()
+        did = candidate_id(p)
+        kind = _refusal_kind(e.reason)
+        if kind == "invalid":
+            # the gate refused a forward whose approval failed validation and the
+            # reason text says why (confirmed intended, bot side 2026-10-10): a
+            # missing or malformed id on such a row is the gate working, and an
+            # id the brain never built cannot match a brain row. Counted in the
+            # cell as INVALID; not a finding.
+            continue
         if not did:
             out.append({"kind": "forward_without_id", "ref": e.signal_ref or f"#{e.id}",
-                        "detail": (f"council_forward row ({e.status}) carries no council_decision_id — "
-                                   "the ROUTE B join key is missing on the record"),
+                        "detail": (f"council_forward row ({e.status}) carries no council_decision_id "
+                                   "although the gate did not refuse it as invalid — the ROUTE B "
+                                   "join key is missing on the record"),
                         "explained": False})
         elif did not in by_id:
             out.append({"kind": "forward_unmatched", "ref": did,

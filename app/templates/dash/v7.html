@@ -187,20 +187,23 @@ PLATFORM_SECRET=&lt;the platform's BB_BRAIN_WEBHOOK_SECRET&gt;</pre>
     <b class="text-slate-300">Which route is trading (authority: the heartbeat's <span class="font-mono">source_gate</span>):</b>
     <b class="font-mono {{ 'text-emerald-300' if g.state == 'MEASURED' else 'text-amber-300' }}">{{ g.trading_route }}</b>
     <span class="text-[10px] px-1.5 py-0.5 rounded {{ 'bg-emerald-950 text-emerald-300' if g.state == 'MEASURED' else 'bg-amber-950 text-amber-300' }}">{{ g.state }}</span>
-    <span class="text-slate-500">· gate <span class="font-mono">{{ g.mode }}</span>{% if g.reported and g.mode != g.reported %} (reported <span class="font-mono">{{ g.reported }}</span>){% endif %}{% if g.age_s is not none %} · heartbeat {{ g.age_s }}s ago, window {{ g.window_s }}s{% endif %}</span>
+    <span class="text-slate-500">· gate <span class="font-mono">{{ g.mode }}</span>{% if g.reported and g.mode != g.reported %} (reported <span class="font-mono">{{ g.reported }}</span>){% endif %}{% if g.age_s is not none %} · heartbeat {{ g.age_s }}s ago, window {{ g.window_s }}s{% endif %}
+      · independent engines <span class="font-mono" data-independent-engines>{% if g.independent_engines is string %}{{ g.independent_engines }}{% elif g.independent_engines %}{{ g.independent_engines | join(', ') }}{% else %}none registered{% endif %}</span></span>
     <div class="text-[10px] text-slate-600 mt-0.5">{{ g.note }}</div>
   </div>
   {% if not rt.cells.rows %}
   <div class="text-[11px] text-slate-500 mb-2">No v7 decision in the window — every route cell is UNKNOWN. The first <span class="font-mono">route</span> values arrive after the v7 deploy of the source gate; rows from an older bot stay UNKNOWN and are never backfilled to pine.</div>
   {% else %}
   <table class="data w-full text-xs mb-1">
-    <tr class="text-slate-500"><th class="text-left">Route (v7's own word)</th><th>Decisions</th><th>Traded</th><th>Gate refusals</th><th>Duplicates</th><th>With decision_id</th><th>Fills</th><th>Closed</th><th>Net (money)</th><th>Sample</th></tr>
+    <tr class="text-slate-500"><th class="text-left">Route (v7's own word)</th><th class="text-left">Engine</th><th>Decisions</th><th>Traded</th><th>Refused by mode (control)</th><th>Refused invalid</th><th>Duplicates</th><th>With decision_id</th><th>Fills</th><th>Closed</th><th>Net (money)</th><th>Sample</th></tr>
     {% for c in rt.cells.rows %}
-    <tr data-route="{{ c.route }}">
+    <tr data-route="{{ c.route }}"{% if c.engine %} data-engine="{{ c.engine }}"{% endif %}>
       <td class="font-mono {{ 'text-slate-500' if c.route == 'UNKNOWN' else 'text-slate-200' }}">{{ c.route }}</td>
+      <td class="font-mono text-slate-400">{{ c.engine or '' }}</td>
       <td class="text-center">{{ c.n }}</td>
       <td class="text-center">{{ c.traded }}</td>
-      <td class="text-center {{ 'text-sky-300' if c.gate_refusals }}">{{ c.gate_refusals }}</td>
+      <td class="text-center {{ 'text-sky-300' if c.mode_refusals }}">{{ c.mode_refusals }}</td>
+      <td class="text-center {{ 'text-amber-300' if c.invalid_refusals }}">{{ c.invalid_refusals }}</td>
       <td class="text-center">{{ c.duplicates }}</td>
       <td class="text-center">{{ c.with_decision_id }}</td>
       <td class="text-center">{{ c.fills }}</td>
@@ -210,7 +213,7 @@ PLATFORM_SECRET=&lt;the platform's BB_BRAIN_WEBHOOK_SECRET&gt;</pre>
     </tr>
     {% endfor %}
   </table>
-  <div class="text-[10px] text-slate-600 mb-2">{{ rt.cells.note }} · gate refusals are the CONTROL sample (the mirror refused under council mode, the forward refused under pine mode), not errors.</div>
+  <div class="text-[10px] text-slate-600 mb-2">{{ rt.cells.note }}</div>
   {% endif %}
   {% set j = rt.join %}{% set sh = rt.shadow %}
   <div class="grid md:grid-cols-2 gap-3 text-xs">

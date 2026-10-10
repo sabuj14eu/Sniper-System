@@ -83,9 +83,12 @@ traceback, the version chip on any page reads the new VERSION.
   with-trend**; **the gate word is the heartbeat's, inside its window**;
   **route absent is UNKNOWN, never pine, never backfilled**; **a shadow
   row is "would have forwarded", never an approval**. One ask is open to
-  the bot side (the mirror does not append `v7_forward` yet) and rule 5.7
-  of the plan awaits Shyam's written answer — both in OPEN_ITEMS
-  2026-10-10. Numbered 5.115 to clear the open v5.105–v5.114 stack.
+  the bot side (ASK-ROUTE-2: `engine`, `candidate_ts`,
+  `independent_decision_id` on ROUTE C records) and rule 5.7 is ACCEPTED
+  FOR DEMO by Shyam's recorded words (v5.116) — both in OPEN_ITEMS
+  2026-10-10. ROUTE C is `auto-live-v1`, cut by engine; an invalid
+  approval the gate refused is counted, never filed. Numbered 5.115–5.116
+  to clear the open v5.105–v5.114 stack.
 - **SOAK COMPLETE 17 Sep 15:47 UTC (record #10); reading in
   `docs/SOAK_REVIEW_2026-09-17.md`. v5.47 on the branch (v5.45 news alarm,
   v5.46 market mirror cherry-pick, v5.47 macro scorecard + review).**

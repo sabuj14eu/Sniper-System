@@ -156,13 +156,16 @@ in 12 minutes, n=31, E −0.18R → **WAIT, even though the chart looks good.**
    exact joins), posted to the existing webhooks.
 7. **No LLM in the decision path.** The AI lane remains a measured research
    competitor with a versioned protocol.
-   *(2026-10-10 — a renegotiation of this rule is PROPOSED by the bot side,
-   `brother-developer/docs/COUNCIL_FORWARD_PROPOSAL_2026-10-10.md` §8: a
-   council verdict may REMOVE an opportunity from a route measured apart
-   (ROUTE B, `council_forward`), never add one, never reach ROUTE A or C.
-   The rule above is UNCHANGED until Shyam accepts, amends or refuses that
-   wording in writing; see `docs/OPEN_ITEMS.md` 2026-10-10. The platform
-   already shows the routes as separate populations, v5.115.)*
+   *(2026-10-10 — **ACCEPTED FOR DEMO**, Shyam, recorded verbatim in the
+   bot side's OPEN_ITEMS (brother_sniper_v7, "2026-10-10 (later)"): the
+   wording of `COUNCIL_FORWARD_PROPOSAL_2026-10-10.md` §8 applies on DEMO
+   accounts — "No LLM ever produces a trade decision, sizes a position or
+   sets a level. An LLM verdict may REMOVE an opportunity from a route that
+   is measured apart (ROUTE B, `council_forward`), never add one, and never
+   reach ROUTE A or ROUTE C." The 20-row shadow phase was waived on DEMO by
+   the same decision. For REAL money the sentence above stands unchanged
+   and real money keeps its own written decision and NO-GO reasons. The
+   platform shows the routes as separate populations, v5.115–v5.116.)*
 8. Coordinate bot-box changes through the user's brain-v2 session; this
    repo's audits live in `docs/audits/`.
 9. **Recorded market state is history — never rewritten** (v4.2 user

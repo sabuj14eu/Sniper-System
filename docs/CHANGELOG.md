@@ -1,3 +1,54 @@
+## 5.116 — the bot side answered: ROUTE C has an engine, invalid approvals are the gate working, the mirror carries the forward
+
+**No schema change.** Reader and page changes only; the deploy line is 5.115's.
+
+    cd /srv/brotherbot && git pull && docker compose up -d --build app
+
+### What the bot side said (2026-10-10, later), and what each line changed here
+
+- **The brain mirror now appends `v7_forward`** (brain `cfe5737`, absent stays
+  absent). ASK-ROUTE-1 is closed; nothing changed in the reader, which already
+  read the flat key. The ROUTE B shadow population becomes visible after the
+  brain deploy.
+- **An invalid approval refused by the gate keeps a malformed id verbatim and
+  a missing one absent — intended; the reason text says which.** v5.115 filed
+  a `forward_without_id` OPEN finding on such rows. Wrong: that is the gate
+  working. Now a council_forward row whose reason starts
+  `source gate: council_forward refused:` without `V7_SOURCE_GATE=` is counted
+  in the cell as **refused invalid** and is never a finding; the join
+  findings (`forward_without_id`, `forward_unmatched`) apply only to rows the
+  gate did not refuse as invalid. Refusals split into **by mode** (the other
+  Pine-fed route, the control sample) and **invalid** (a payload that failed
+  validation) on both the desk and the soak table.
+- **ROUTE C is `auto-live-v1`** (`auto_live.py`, 2026-08-30, dry-run until
+  `AUTO_LIVE_ARM=1`), registered through `V7_INDEPENDENT_ENGINES`, trading in
+  BOTH gate modes, its payload carrying `route`, `decision_id`
+  (engine:symbol:side:bar) and `candidate_ts`; the heartbeat carries
+  `independent_engines`. So **independent_bot is cut by engine**: one cell per
+  (route, engine), `UNSTATED` when the record names none (never inferred from
+  `system=AUTOLIVE`), and a second engine can never pool with the first. The
+  gate block shows the heartbeat's registered engines beside the mode, and
+  the mode note says independent_bot is orthogonal to pine|council.
+- **The candidate id.** v7 writes ROUTE C's engine id under the record key
+  `council_decision_id` (the gate's decision_id lands there for any route).
+  The reader takes `independent_decision_id` first, then that key, for the
+  per-cell count; the ROUTE B join still reads council_forward rows only.
+  ASK-ROUTE-2 asks the bot side to append `engine`, `candidate_ts` and
+  `independent_decision_id` to the v7_decision record so a council name
+  never carries an engine id.
+- **Rule 5.7.** The bot side recorded Shyam's words verbatim as ACCEPTED FOR
+  DEMO of proposal §8 and a waiver of the 20-row shadow phase on DEMO. The
+  plan now carries the §8 wording scoped to DEMO under rule 5.7, with the
+  quote and its location; real money keeps the original sentence and its
+  NO-GO.
+
+### Tests
+
+`tests/test_routes_5116.py` (4): an invalid approval refused by the gate is
+counted, not filed; independent_bot is one cell per engine with UNSTATED for a
+record that names none; the heartbeat's engines reach the gate block; the
+soak paste and both pages carry the split columns.
+
 ## 5.115 — routes are populations: v7's three doors apart, the ROUTE B join by decision_id, the gate from the heartbeat
 
 **No schema change.** One read model, one soak dimension, two page blocks.
