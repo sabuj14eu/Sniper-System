@@ -1,3 +1,15 @@
+## 2026-10-10 — ROUTE FIELDS ARRIVE FROM THE BOT SIDE (contract, nothing built here)
+The bot side ships `route` (`pine_mirror` | `council_forward` | `independent_bot`) and
+`council_decision_id` on v7 decision records, `source_gate` on the v7 heartbeat, and
+`signal_raw.v7_forward` on brain rows — all append-only, all pass through `raw_payload`
+today. Contract for this side: `docs/ROUTE_API_CONTRACT_2026-10-10.md` (never pool routes;
+join on `council_decision_id`; heartbeat `source_gate` is the authority, a toggle is not;
+`route` absent = UNKNOWN). Real money NO-GO stands (bot-side
+`RELEASE_REPORT_2026-10-10.md`). PLAT-SEC-1: the v7 webhook secret was pasted in chat again
+on 2026-10-10; rotation runbook is in that report §5.H.
+
+---
+
 ## CRYPTO NEWS FEEDS — what is still dark (2026-09-22, v5.73 live)
 
 The v5.67-v5.73 work is DONE and verified on the box: LINK is a first-class
