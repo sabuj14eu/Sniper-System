@@ -58,7 +58,7 @@
     {% for v in sensors.versions %}
     <span class="{{ 'text-slate-500' if v.version == 'UNSTAMPED' else 'text-slate-300' }}">
       <b class="font-mono">{{ v.version }}</b> · n={{ v.n }}
-      · {{ v.first.strftime('%d %b') }}–{{ v.last.strftime('%d %b') }}</span>
+      · {{ v.first_label }}–{{ v.last_label }}</span>
     {% endfor %}
   </div>
   <div class="text-[10px] text-slate-500 mt-1">{{ sensors.note }}</div>

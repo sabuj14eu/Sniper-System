@@ -733,8 +733,10 @@ def sensor_versions(db: Session) -> dict:
         g["n"] += 1
         g["first"] = min(g["first"], ts)
         g["last"] = max(g["last"], ts)
-    versions = [{"version": k, **v} for k, v in
-                sorted(groups.items(), key=lambda kv: kv[1]["first"])]
+    versions = [{"version": k, **v,
+                 # v5.127 — the snapshot is JSON in a shared row; the span is formatted here (append-only)
+                 "first_label": v["first"].strftime("%d %b"), "last_label": v["last"].strftime("%d %b")}
+                for k, v in sorted(groups.items(), key=lambda kv: kv[1]["first"])]
     mixed = len([v for v in versions if v["version"] != "UNSTAMPED"]) > 1 or (
         len(versions) > 1)
     return {

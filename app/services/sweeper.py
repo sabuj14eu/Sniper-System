@@ -229,7 +229,7 @@ def run_sweep(db: Session) -> dict:
     try:
         from app.services.evidence_lab import warm_lab
 
-        warm_lab()
+        warm_lab(db)
     except Exception:
         log.exception("evidence lab warm failed")
     # v5.00 — the engineering watchers (observability Part 1 §2). Every
