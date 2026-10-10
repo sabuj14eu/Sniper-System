@@ -55,7 +55,7 @@ from datetime import datetime, timedelta
 from sqlalchemy.orm import Session
 
 from app.models.platform import SystemSetting
-from app.models.trading import DecisionEvent, Signal, Trade
+from app.models.trading import DecisionEvent, LaneObservation, Signal, Trade
 from app.models.user import utcnow
 from app.services.fingerprint import pine_key
 
@@ -84,6 +84,15 @@ PINE_SILENT_AFTER_H = 48          # covers a forex weekend; BTC alerts run 24/7
 ALERTS_WARN_DAYS = 7
 KEY_ALERTS_EXPIRE, KEY_ALERTS_BY, KEY_ALERTS_AT = ("pine_alerts_expire_at", "pine_alerts_set_by",
                                                    "pine_alerts_set_at")
+# v5.118 — the paper book an independent engine was EARNED on. auto-live-v1 is
+# auto-v1's maths ported verbatim to the bot box (auto_live.py docstring), so
+# its record is the platform's own auto-v1 lane, per symbol. A symbol with no
+# resolved lane row has NO RECORD, and the cell says so — the engine trading
+# it on DEMO is a population starting at zero, never read against the earned
+# symbols' numbers. Gross R from the lane resolver, before the spread discount
+# the 2026-08-30 review applied; the discount is the review's, not this page's.
+PAPER_LANE_OF = {"auto-live-v1": "auto-v1"}
+PAPER_RESOLVED_EXCLUDED = ("PENDING", "NO_DATA")
 LOOKBACK_H = 48
 LAW = ("three routes, three populations (and one per engine inside independent_bot) — shown "
        "apart with n per cell, never pooled; "
@@ -287,7 +296,13 @@ def cells(db: Session, since, until) -> dict:
             "route": route, "engine": engine, "n": 0, "statuses": Counter(), "traded": 0,
             "gate_refusals": 0, "mode_refusals": 0, "invalid_refusals": 0,
             "duplicates": 0, "with_decision_id": 0, "symbols": set(),
-            "fills": 0, "closed": 0, "net": 0.0})
+            "fills": 0, "closed": 0, "net": 0.0, "by_symbol": {}})
+
+    def sym(c, symbol):
+        # v5.118 — the symbol cut inside the cell: a split sample is a smaller
+        # sample, and the cell that answers "does ETH earn" is this one
+        return c["by_symbol"].setdefault(symbol or "?", {
+            "symbol": symbol or "?", "n": 0, "traded": 0, "fills": 0, "closed": 0, "net": 0.0})
 
     route_by_sid: dict[str, tuple] = {}    # every spelling of a signal id → (route, engine)
     for e in decisions:
@@ -298,9 +313,12 @@ def cells(db: Session, since, until) -> dict:
         c["n"] += 1
         c["statuses"][e.status or "?"] += 1
         c["symbols"].add(e.symbol)
+        sc = sym(c, e.symbol)
+        sc["n"] += 1
         kind = _refusal_kind(e.reason)
         if e.status in TRADED:
             c["traded"] += 1
+            sc["traded"] += 1
         if kind in ("mode", "invalid"):
             c["gate_refusals"] += 1
             c["mode_refusals" if kind == "mode" else "invalid_refusals"] += 1
@@ -331,16 +349,27 @@ def cells(db: Session, since, until) -> dict:
                 continue                     # a v18 fill is not v7's population
             key = (UNKNOWN, "")
         c = cell(*key)
+        sc = sym(c, t.symbol or s.symbol)
         c["fills"] += 1
+        sc["fills"] += 1
         n_fills += 1
         if t.status == "closed":
+            net = (t.profit or 0.0) + (t.commission or 0.0) + (t.swap or 0.0)
             c["closed"] += 1
-            c["net"] = round(c["net"] + (t.profit or 0.0) + (t.commission or 0.0) + (t.swap or 0.0), 2)
+            c["net"] = round(c["net"] + net, 2)
+            sc["closed"] += 1
+            sc["net"] = round(sc["net"] + net, 2)
     order = {r: i for i, r in enumerate(ROUTES)}
     rows = sorted(per.values(), key=lambda c: (order.get(c["route"], 9), c["route"], c["engine"]))
     for c in rows:
         c["statuses"] = dict(c["statuses"])
         c["symbols"] = ", ".join(sorted(x for x in c["symbols"] if x)[:8])
+        syms = sorted(c["by_symbol"].values(), key=lambda r: (-r["fills"], -r["n"], r["symbol"]))
+        if c["route"] == ROUTE_INDEPENDENT:
+            rec = paper_record(db, c["engine"], [r["symbol"] for r in syms])
+            for r in syms:
+                r["paper"] = rec[r["symbol"]]
+        c["by_symbol"] = syms
         c["floor"] = ("" if c["fills"] >= 20 else
                       f"n={c['fills']} fills — under the Evidence Law floor, this cell decides nothing")
     return {"rows": rows, "n_decisions": len(decisions), "n_fills": n_fills,
@@ -351,6 +380,41 @@ def cells(db: Session, since, until) -> dict:
                      "the gate working, not an error); fills join by ticket or comment "
                      "(attribution-v1), route from the traded decision row; closed net is account "
                      "money, not R")}
+
+
+def paper_record(db: Session, engine: str, symbols: list[str]) -> dict:
+    """Per symbol, the resolved paper-lane record the engine was earned on:
+    n resolved candidates and their summed gross R. NO RECORD when the lane
+    never resolved a candidate on that symbol; UNMAPPED when the engine has
+    no known lane (a second engine arrives with its own evidence, not
+    auto-v1's)."""
+    lane = PAPER_LANE_OF.get((engine or "").lower())
+    out = {}
+    if not symbols:
+        return out
+    if lane is None:
+        return {s: {"lane": "", "n": 0, "net_r": None, "state": "UNMAPPED",
+                    "note": f"no paper lane is mapped to engine {engine or UNSTATED!r}"} for s in symbols}
+    rows = (db.query(LaneObservation.symbol, LaneObservation.outcome_r)
+            .filter(LaneObservation.engine == lane, LaneObservation.symbol.in_(symbols),
+                    LaneObservation.decision != "WAIT", LaneObservation.evaluated_at.isnot(None),
+                    LaneObservation.outcome.notin_(PAPER_RESOLVED_EXCLUDED)).all())
+    acc: dict[str, dict] = {s: {"n": 0, "r": 0.0} for s in symbols}
+    for s, r in rows:
+        a = acc.setdefault(s, {"n": 0, "r": 0.0})
+        a["n"] += 1
+        a["r"] += float(r or 0.0)
+    for s in symbols:
+        n, r = acc[s]["n"], round(acc[s]["r"], 2)
+        if n == 0:
+            out[s] = {"lane": lane, "n": 0, "net_r": None, "state": "NO RECORD",
+                      "note": f"{lane} never resolved a candidate on {s} — this symbol trades with no record"}
+        else:
+            out[s] = {"lane": lane, "n": n, "net_r": r,
+                      "state": "RECORD" if n >= 20 else "THIN",
+                      "note": (f"{lane} paper book: n={n} resolved, gross {r:+.2f}R"
+                               + ("" if n >= 20 else " — under the Evidence Law floor"))}
+    return out
 
 
 def route_b_join(decisions: list[DecisionEvent], fw: dict, db: Session, since, until) -> dict:

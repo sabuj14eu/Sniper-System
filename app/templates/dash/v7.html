@@ -220,9 +220,14 @@ PLATFORM_SECRET=&lt;the platform's BB_BRAIN_WEBHOOK_SECRET&gt;</pre>
       <td class="text-center font-mono {{ 'text-rose-300' if c.net < 0 else 'text-slate-200' }}">{{ c.net }}</td>
       <td class="text-[10px] text-amber-400/80">{{ c.floor }}</td>
     </tr>
+    {% if c.by_symbol %}
+    <tr data-route="{{ c.route }}" data-symbols="1"><td colspan="12" class="text-[10px] text-slate-500 pl-4">
+      by symbol: {% for r in c.by_symbol %}<span class="font-mono text-slate-400" data-symbol="{{ r.symbol }}">{{ r.symbol }}</span> n={{ r.n }} traded={{ r.traded }} fills={{ r.fills }} closed={{ r.closed }}{% if r.closed %} net={{ r.net }}{% endif %}{% if r.get('paper') %} · paper <b class="{{ 'text-rose-300' if r.paper.state in ('NO RECORD','UNMAPPED') else 'text-amber-300' if r.paper.state == 'THIN' else 'text-slate-300' }}" data-paper="{{ r.paper.state }}">{{ r.paper.state }}</b>{% if r.paper.n %} ({{ r.paper.lane }} n={{ r.paper.n }} {{ '%+.2f' % r.paper.net_r }}R gross){% endif %}{% endif %}{{ ' · ' if not loop.last }}{% endfor %}
+    </td></tr>
+    {% endif %}
     {% endfor %}
   </table>
-  <div class="text-[10px] text-slate-600 mb-2">{{ rt.cells.note }}</div>
+  <div class="text-[10px] text-slate-600 mb-2">{{ rt.cells.note }} · by-symbol cells inside independent_bot carry the engine's PAPER record (auto-live-v1 = the platform's auto-v1 lane, gross R before the spread discount); NO RECORD means the symbol trades with none and is read from n = 0.</div>
   {% endif %}
   {% set j = rt.join %}{% set sh = rt.shadow %}
   <div class="grid md:grid-cols-2 gap-3 text-xs">

@@ -1,3 +1,24 @@
+## 5.118 — the symbol cut inside independent_bot, with the paper record the engine was earned on
+
+**No schema change.** Reader and page lines only.
+
+    cd /srv/brotherbot && git pull && docker compose up -d --build app
+
+auto-live-v1 is armed on DEMO for SILVER, GBPUSD, US30, BITCOIN, ETHEREUM and
+RIPPLE. The engine was earned on the first four (the 2026-08-30 review of
+auto-v1's paper book); the last two were added by decision with no record.
+A cell that pools them answers nothing, so every route cell now carries a
+**by-symbol** line (n, traded, fills, closed, net), and inside independent_bot
+each symbol shows the **paper record** the engine was earned on: the
+platform's own auto-v1 lane (auto-live-v1 is that engine's maths ported
+verbatim), n resolved candidates and gross summed R before the review's spread
+discount. RECORD (n ≥ 20) · THIN (n < 20) · **NO RECORD** (the lane never
+resolved a candidate on the symbol — it trades from n = 0 and is never read
+against the earned symbols) · UNMAPPED (a second engine, which brings its own
+evidence). The soak paste prints the same lines.
+
+Tests: `tests/test_routes_5118.py` (2).
+
 ## 5.117 — the sensor witness: Pine silence is a finding, and the alert expiry counts down
 
 **No schema change.** One read model addition, one logged command, two page lines.

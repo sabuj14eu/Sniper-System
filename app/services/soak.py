@@ -895,6 +895,12 @@ def as_text(b: dict) -> str:
             lines.append(f"    {c['route']}{(' [' + c['engine'] + ']') if c.get('engine') else ''}: n={c['n']} "
                          f"traded={c['traded']} refused_by_mode={c['mode_refusals']} refused_invalid={c['invalid_refusals']} "
                          f"duplicates={c['duplicates']} fills={c['fills']} closed={c['closed']}")
+            if c.get("route") == "independent_bot":
+                for r in c.get("by_symbol") or []:
+                    pp = r.get("paper") or {}
+                    lines.append(f"        {r['symbol']}: n={r['n']} traded={r['traded']} fills={r['fills']} "
+                                 f"closed={r['closed']} · paper {pp.get('state', '?')}"
+                                 + (f" (n={pp['n']} {pp['net_r']:+.2f}R gross)" if pp.get('n') else ""))
         if not rt["cells"]["rows"]:
             lines.append("    no v7 decision in the window — every cell UNKNOWN")
     lines += ["", b["law"]]

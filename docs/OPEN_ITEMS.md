@@ -10,6 +10,13 @@ TLS, not the gate. **Fix (Shyam, 2026-10-10):** every alert recreated, valid unt
 alert() function call", webhook `https://brain.signalmesh.dev/webhook/v18`; never save the Pine
 script in between). Record the date on the platform so it counts down:
 `docker compose exec -T app python -m scripts.pine_alerts --expires 2026-12-08 --actor shyam`.
+**Deploy note (2026-10-10, later):** the first `git pull && up -d --build` after v5.117 printed
+"Built 0.0s" and `python -m scripts.pine_alerts` was missing — the pull brought nothing, so the
+box's checkout is not on (or not up to date with) `claude/bold-johnson-woida3`. Fast-forward it:
+`git fetch origin claude/bold-johnson-woida3 && git pull --ff-only origin claude/bold-johnson-woida3`,
+rebuild, then `app.__version__` must read 5.118 before the record command.
+**ETHEREUM / RIPPLE:** v5.118 shows each independent_bot symbol with its paper record; those
+two read NO RECORD by construction and are read from n = 0.
 **Why nobody saw it:** session-caller rows arrive under system v18 every session, so the mirror
 was fresh and every page looked alive. v5.117 adds the sensor witness (Pine HEARD/SILENT by
 pine_ver/fired_at, the alert expiry countdown, `pine_silent` as a soak FINDING).

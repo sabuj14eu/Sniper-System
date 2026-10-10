@@ -57,6 +57,9 @@
       <td class="text-center">{{ c.n }}</td><td class="text-center">{{ c.traded }}</td><td class="text-center">{{ c.mode_refusals }}</td><td class="text-center">{{ c.invalid_refusals }}</td>
       <td class="text-center">{{ c.duplicates }}</td><td class="text-center">{{ c.with_decision_id }}</td><td class="text-center">{{ c.fills }}</td>
       <td class="text-center">{{ c.closed }}</td><td class="text-[10px] text-amber-400/80">{{ c.floor }}</td></tr>
+    {% if c.by_symbol and c.route == 'independent_bot' %}
+    <tr data-route="{{ c.route }}" data-symbols="1"><td colspan="11" class="text-[10px] text-slate-500 pl-4">by symbol: {% for r in c.by_symbol %}<span class="font-mono" data-symbol="{{ r.symbol }}">{{ r.symbol }}</span> n={{ r.n }} fills={{ r.fills }}{% if r.get('paper') %} · paper <b data-paper="{{ r.paper.state }}">{{ r.paper.state }}</b>{% if r.paper.n %} ({{ r.paper.n }}, {{ '%+.2f' % r.paper.net_r }}R){% endif %}{% endif %}{{ ' · ' if not loop.last }}{% endfor %}</td></tr>
+    {% endif %}
     {% endfor %}
   </table>
   {% endif %}
