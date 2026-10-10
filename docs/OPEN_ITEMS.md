@@ -1,5 +1,12 @@
 ## 2026-10-10 (14:50Z) — FIRST READ OF 5.120 ON THE BOX: two findings, both plumbing
-- **v7 HEARTBEAT SILENT SINCE 2026-09-24 14:04Z on the platform.** Newest `v7_heartbeat` row
+- ~~v7 HEARTBEAT SILENT SINCE 2026-09-24~~ **CLOSED 2026-10-10 15:41Z.** Root cause: the
+  platform's `BB_BRAIN_WEBHOOK_SECRET` changed in the late-September security pass and v7's
+  `PLATFORM_SECRET` kept the old value; nginx answered **401** to every v7 heartbeat for 16 days
+  and v7 logged nothing (a 401 is a response, not an exception). Fix: the secret copied file to
+  file on the box (never printed), `sniper-bot` restarted. Witness: `POST /webhooks/brain/artifact`
+  **200** at 17:37:14 and 17:41:15 +0200. Still owed by the bot side: log any non-2xx on the
+  platform push (ASK-ROUTE-5 note). Original finding kept below for the record.
+- **(was) v7 HEARTBEAT SILENT SINCE 2026-09-24 14:04Z on the platform.** Newest `v7_heartbeat` row
   is 16 days old (keys: account_login, bridge_ok, open_slots, … — no source_gate, no
   independent_engines, no git_commit). The box's own `/health` answers, so the bot runs; what
   stopped is the PUSH to app.signalmesh.dev (PLATFORM_URL / PLATFORM_SECRET on the v7 box, a
