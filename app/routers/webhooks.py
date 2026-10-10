@@ -977,10 +977,18 @@ async def brain_news(request: Request, db: Session = Depends(get_db),
     # v5.43 — the FETCH clock: news_state reads when the calendar last
     # posted, not only when its events are; a feed that stops posting
     # reads UNKNOWN after FEED_MAX_AGE_H even while its rows look fresh.
-    db.add(WebhookLog(source="brain", endpoint="/webhooks/brain/news",
-                      payload={"batch": len(items), "stored": stored}))
+    # v5.131 — a pusher that re-posts a CACHED feed (ForexFactory answered
+    # 429) says so with `feed_fetched_at`; the receipt keeps it so the
+    # calendar clock is the FETCH, never the post (append-only envelope key).
+    receipt = {"batch": len(items), "stored": stored}
+    if isinstance(payload, dict) and payload.get("feed_fetched_at"):
+        receipt["feed_fetched_at"] = str(payload["feed_fetched_at"])[:40]
+        if payload.get("feed_source"):
+            receipt["feed_source"] = str(payload["feed_source"])[:40]
+    db.add(WebhookLog(source="brain", endpoint="/webhooks/brain/news", payload=receipt))
     db.commit()
-    return {"ok": True, "stored": stored}
+    return {"ok": True, "stored": stored, **({"feed_fetched_at": receipt["feed_fetched_at"]}
+                                             if "feed_fetched_at" in receipt else {})}
 
 
 @router.post("/brain/geonews")

@@ -1,3 +1,29 @@
+## 5.131 — the calendar clock is the FETCH: a cached re-post says `feed_fetched_at`
+
+**No schema change** (one optional, append-only key on the `/webhooks/brain/news`
+envelope; the receipt row keeps it).
+
+    cd /srv/brotherbot && git pull --ff-only && docker compose build --no-cache app && docker compose up -d app
+
+The soak's first finding after the restart: `news_feed_age RED — calendar
+last posted 380 min ago`, every symbol UNKNOWN, every v7 entry blocked.
+The brain's `bb-push-news.service` had failed every hour since 16:17 UTC;
+its own log said why: ForexFactory answers **429 Too Many Requests** — the
+one file is fetched by several processes on the one Contabo IP (the hourly
+pusher, the independent route's five-minute cron with no cache, the analyst
+eye). A hand run at 21:40 UTC posted 83 events and the gate reopened.
+- Bot-side fix (PRs on brother-brain-v2 and brother_sniper_v7): the pusher
+  caches the feed it fetched and, on 429, retries once and then re-posts the
+  cache if it is younger than 150 min, naming `feed_fetched_at` and
+  `feed_source: cache` in the envelope; the independent route reads that
+  cache first and fetches ForexFactory only when it is stale — one fetcher
+  per box.
+- Platform: the news receipt keeps `feed_fetched_at`; `calendar_facts` ages
+  the calendar from the FETCH stamp when it is older than the post, so a
+  cached re-post can never look fresher than the calendar it carries
+  (Freshness Law; the two-witness rule for ingested time). Without the key
+  nothing changes.
+
 ## 5.130 — the desk's evidence line reads the snapshot; the calendar says when it last heard the brain
 
 **No schema change.**

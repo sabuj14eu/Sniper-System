@@ -1,3 +1,34 @@
+## 2026-10-10 (22:10Z) — FOREXFACTORY 429: the calendar died at 16:17Z and every v7 entry blocked; one fetcher per box
+
+Found by the restarted soak within six minutes (dimension 6: `news_feed_age
+RED — calendar last posted 380 min ago`), not by any page. The brain's
+`bb-push-news.service` failed every :17 from 16:17Z; its own log said
+`FEED FETCH FAILED: 429 Too Many Requests` from nfs.faireconomy.media. Cause:
+several processes on the one Contabo IP fetch the one file — the hourly
+pusher, v7's `auto_live.py` cron every five minutes with NO cache (twelve
+hits an hour), the analyst eye. Cost: every symbol UNKNOWN by the Freshness
+Law, every v7 entry blocked as News UNKNOWN, and ROUTE C's own fetch read
+UNKNOWN too. A hand run at 21:40Z posted 83 events and reopened the gate.
+- **Platform v5.131** (this branch): the receipt keeps `feed_fetched_at`;
+  the calendar clock is the FETCH, never the post.
+- **Bot side, two PRs on branch `claude/bold-johnson-woida3`, THEIRS to
+  review, merge and deploy by their ceremony:**
+  brother-brain-v2 `push_news.py` — caches the fetched feed with its time,
+  retries once on failure, re-posts a cache younger than 150 min saying so
+  (`feed_fetched_at`, `feed_source=cache`), fails honestly past that;
+  brother_sniper_v7 `auto_live.py` — reads that cache first, ForexFactory
+  only when stale. No decision logic changes. Pre-existing in the brain
+  suite here: `tests/test_platform_mirror.py` (72.0 == 0.72) and the audit
+  fixtures needing the box's `src.*` — not touched, not mine.
+- **Until the brain PR is deployed**: the hourly unit will keep failing
+  whenever ForexFactory is limiting; the hand run
+  `cd /home/shyam/brain-v2/brain && python3 push_news.py` holds the
+  gate three hours. Check `/soak` dimension 6 or `/macro`'s calendar word.
+- My earlier reading "Friday night, weekly feed spent" was WRONG; the soak
+  corrected it within minutes of its restart. Recorded so it is not
+  repeated: an empty calendar is a receipt question before it is a feed
+  question.
+
 ## 2026-10-10 (21:20Z) — THE MEASURING NIGHT: 5.125 → 5.130, what was measured and what is still open
 
 Six releases in one evening, every one of them started by a page that

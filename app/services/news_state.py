@@ -63,6 +63,18 @@ def calendar_facts(db: Session, now: datetime) -> dict:
     last = (db.query(WebhookLog).filter(WebhookLog.endpoint == NEWS_ENDPOINT)
             .order_by(WebhookLog.id.desc()).first())
     last_at = aware(last.created_at) if last else None
+    # v5.131 — the clock is the FETCH: a receipt that names feed_fetched_at
+    # (the pusher re-posted a cached feed after a 429) is aged from that
+    # stamp, never from the post, so a cached re-post cannot look fresher
+    # than the calendar it carries.
+    fetched_at = None
+    if last and isinstance(last.payload, dict) and last.payload.get("feed_fetched_at"):
+        try:
+            fetched_at = aware(datetime.fromisoformat(str(last.payload["feed_fetched_at"]).replace("Z", "+00:00")))
+        except (TypeError, ValueError):
+            fetched_at = None
+    if fetched_at is not None and last_at is not None and fetched_at < last_at:
+        last_at = fetched_at
     age_min = round((now - last_at).total_seconds() / 60) if last_at else None
     ahead = (db.query(EconomicEvent)
              .filter(EconomicEvent.event_time >= now,
@@ -71,7 +83,8 @@ def calendar_facts(db: Session, now: datetime) -> dict:
     return {"last_post_at": last_at, "age_min": age_min, "max_age_min": FEED_MAX_AGE_H * 60,
             "events_24h_ahead": len(ahead),
             "high_24h_ahead": sum(1 for e in ahead if (e.impact or "").lower() == "high"),
-            "rows_total": total, "source": f"POST {NEWS_ENDPOINT} (bot-side hourly fetch)"}
+            "rows_total": total, "fetched_at": fetched_at,
+            "source": f"POST {NEWS_ENDPOINT} (bot-side hourly fetch)"}
 
 
 def _event_dict(e: EconomicEvent, now: datetime) -> dict:
