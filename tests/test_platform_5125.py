@@ -60,7 +60,6 @@ def test_who_spoke_last_is_a_now_fact_whatever_window_the_board_measures(client)
 
 def test_the_evidence_lab_is_served_from_a_snapshot(user_client, monkeypatch):
     import threading
-    import time
 
     from app.database import SessionLocal
     from app.services import evidence_lab as EL
@@ -75,14 +74,14 @@ def test_the_evidence_lab_is_served_from_a_snapshot(user_client, monkeypatch):
     db = SessionLocal()
     try:
         assert EL.lab_cached(db) is None
-        for _ in range(600):
-            t = [x for x in threading.enumerate() if x.name == "evidence-lab"]
-            if not t:
-                break
-            time.sleep(0.05)
+        for t in [x for x in threading.enumerate() if x.name == "evidence-lab"]:
+            t.join(timeout=120)                   # never leave a scanning thread behind for the next test
+            assert not t.is_alive()
         snap = EL.lab_cached(db)
         assert snap is not None and snap["lab_state"] == "FRESH" and snap["lab_age_s"] >= 0
         assert EL.warm_lab() == "fresh"
+        monkeypatch.setenv("PYTEST_CURRENT_TEST", "x")
+        assert EL.warm_lab() == "inline"         # the sweeper never starts a thread under pytest
     finally:
         db.close()
         with EL._LAB_LOCK:

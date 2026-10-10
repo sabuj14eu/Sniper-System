@@ -13,7 +13,12 @@ a recompute when the snapshot is older than 10 minutes, a cold read starts
 one in a thread and the page says COMPUTING instead of timing out, and every
 served page carries "snapshot computed N min ago" (Freshness Law: the age is
 printed, never hidden). Not one number changed; the data path did. Under
-pytest the lab computes inline.
+pytest the lab computes inline, and the sweeper entry (`warm_lab`) starts
+NO thread there: the first CI run of this release failed once with
+`database is locked` because a sweeper test had kicked the lab thread,
+which was still scanning the shared sqlite file when a later test
+inserted (the sibling run passed, which is the signature of a race, not
+of a logic fault).
 
 ### The sensor line on the soak page read "HEARD (-553.8h ago · SOL NQ:SOLUSD…)"
 

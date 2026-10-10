@@ -165,7 +165,14 @@ def lab_cached(db: Session, max_age_s: int = LAB_TTL_S) -> dict | None:
 
 def warm_lab() -> str:
     """Sweeper entry: kick a recompute when the snapshot is older than its
-    TTL. Returns a word for the sweep record; never blocks the sweep."""
+    TTL. Returns a word for the sweep record; never blocks the sweep.
+    Under pytest no thread is started: the lab computes inline on read
+    (lab_cached), and a scanning thread on the shared sqlite test file
+    locks it against the next test's INSERT."""
+    import os
+
+    if "PYTEST_CURRENT_TEST" in os.environ:
+        return "inline"
     with _LAB_LOCK:
         at, running = _LAB["at"], _LAB["running"]
         if running:
