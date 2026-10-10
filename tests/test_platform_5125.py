@@ -73,6 +73,10 @@ def test_the_evidence_lab_is_served_from_a_snapshot(user_client, monkeypatch):
         EL._LAB.update({"at": None, "value": None, "running": False, "error": ""})
     db = SessionLocal()
     try:
+        from app.models.platform import SystemSetting
+
+        db.query(SystemSetting).filter_by(key=EL.KEY_LAB_SNAPSHOT).delete(synchronize_session=False)   # v5.127: cold means no shared row either
+        db.commit()
         assert EL.lab_cached(db) is None
         for t in [x for x in threading.enumerate() if x.name == "evidence-lab"]:
             t.join(timeout=120)                   # never leave a scanning thread behind for the next test

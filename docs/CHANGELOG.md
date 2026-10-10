@@ -1,3 +1,35 @@
+## 5.127 — one Evidence Lab snapshot for every worker, kept in the database
+
+**No schema change** (one new row in `system_settings`, key
+`evidence_lab_snapshot`, a cache and not a setting; the admin settings table
+hides it).
+
+    cd /srv/brotherbot && git pull --ff-only && docker compose build --no-cache app && docker compose up -d app
+
+5.125 moved the lab off the request path; 5.126 said FAILED when it failed.
+Deploying both showed the page still reading COMPUTING on refresh after
+refresh, and the log showed no failure. The cause was the design, not a
+fault: the app runs four uvicorn workers, each held its own in-process
+snapshot, and each started its own compute only on ITS first cold request —
+so four refreshes could each land on a fresh cold worker. Measured here on a
+synthetic 78 570-row table the whole lab takes 7 s; on the box the request
+used to pass 60 s, so each worker needed a minute or more after its first
+visit, and the fifth refresh was the first that could show numbers.
+- The compute thread writes the snapshot to one settings row; every worker
+  adopts that row on a cold or stale read (throttled to one row read per
+  15 s per worker). One compute serves four workers.
+- A restart serves the previous snapshot at once, with its age printed —
+  Freshness Law kept: a number here is at most as old as it says.
+- Who computes: the sweeper, every sweep past the 10-minute TTL (it adopts a
+  fresh row instead of scanning again after a restart). A request computes
+  only when there is no snapshot anywhere, or the shared one is older than
+  twice the TTL (the sweeper is evidently not warming it). Between the TTL
+  and twice the TTL a request serves the row as STALE and waits for the
+  sweeper — four workers never run four scans for one page.
+- One shape everywhere: the in-process copy is round-tripped through JSON
+  exactly as the row is, so a template never meets a datetime on one path
+  and a string on the other (tested: only tuples become lists).
+
 ## 5.126 — a failed lab compute says FAILED, never COMPUTING forever
 
 **No schema change.**

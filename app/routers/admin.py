@@ -1131,7 +1131,9 @@ def service_map(request: Request, db: Session = Depends(get_db), user: User = De
 @router.get("/system")
 def system_page(request: Request, db: Session = Depends(get_db), user: User = Depends(superadmin_user)):
     flags = db.query(FeatureFlag).all()
-    settings_rows = db.query(SystemSetting).filter(~SystemSetting.key.like("ai_%")).all()
+    # v5.127 — the evidence-lab snapshot row is megabytes of JSON, a cache, not a setting
+    settings_rows = (db.query(SystemSetting).filter(~SystemSetting.key.like("ai_%"))
+                     .filter(SystemSetting.key != "evidence_lab_snapshot").all())
     maintenance = _get_setting(db, "maintenance_mode", "off")
     errors = db.query(WebhookLog).filter(WebhookLog.status_code >= 400).order_by(WebhookLog.id.desc()).limit(20).all()
     api_keys = db.query(ApiKey).filter_by(active=True).count()
