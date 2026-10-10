@@ -117,192 +117,52 @@ def desk_summary(db: Session) -> dict:
 # 10-minute snapshot stamped with when it was computed. Freshness Law: the
 # age is printed, never hidden. Under pytest the lab computes inline.
 LAB_TTL_S = 600
-LAB_DB_CHECK_S = 15          # how often a stale worker re-reads the shared row
+LAB_DB_CHECK_S = 15
 KEY_LAB_SNAPSHOT = "evidence_lab_snapshot"
-_LAB: dict = {"at": None, "value": None, "running": False, "error": "", "db_checked": 0.0}
-_LAB_LOCK = __import__("threading").Lock()
 
+from app.services import snapshots as _S      # noqa: E402 — v5.128: the generic store
 
-def _one_shape(value: dict) -> dict:
-    """The snapshot has ONE shape wherever it is read from: the JSON the
-    database row holds. The in-process copy is round-tripped the same way,
-    so a template never sees a datetime on one path and a string on the
-    other (tuples become lists; nothing else changes — tested)."""
-    import json
-
-    return json.loads(json.dumps(value, default=str))
+LAB = _S.register(_S.Snapshot("evidence-lab", lambda db: lab(db), ttl_s=LAB_TTL_S,
+                              key=KEY_LAB_SNAPSHOT, warm_in_sweep=True))
+_LAB = LAB.state                      # test hooks (v5.125–5.127 tests poke these)
+_LAB_LOCK = LAB.lock
+_one_shape = _S.one_shape
 
 
 def _store_snapshot(db: Session, value: dict, at: float) -> None:
-    """v5.127 — the snapshot is SHARED through one settings row: four
-    uvicorn workers serve the one compute the sweeper made, and a restart
-    serves the previous snapshot (its age printed) instead of going cold."""
-    import json
-
-    from app.models.platform import SystemSetting
-
-    payload = json.dumps({"at": at, "value": value}, default=str)
-    row = db.query(SystemSetting).filter_by(key=KEY_LAB_SNAPSHOT).first()
-    if row is None:
-        db.add(SystemSetting(key=KEY_LAB_SNAPSHOT, value=payload))
-    else:
-        row.value = payload
-    db.commit()
+    LAB.store(db, value, at)
 
 
 def _load_snapshot(db: Session) -> tuple[float, dict] | None:
-    import json
-
-    from app.models.platform import SystemSetting
-
-    row = db.query(SystemSetting).filter_by(key=KEY_LAB_SNAPSHOT).first()
-    if row is None or not row.value:
-        return None
-    try:
-        d = json.loads(row.value)
-        return float(d["at"]), dict(d["value"])
-    except Exception:                            # noqa: BLE001 — a bad row is a cold read, never a crash
-        log.warning("evidence lab snapshot row unreadable; treating as absent")
-        return None
-
-
-def _adopt_from_db(db: Session, now: float) -> None:
-    """When this worker's copy is missing or stale, take the shared row if
-    it is newer. Throttled: a stale worker asks the row at most every
-    LAB_DB_CHECK_S seconds, not on every request."""
-    with _LAB_LOCK:
-        if now - _LAB["db_checked"] < LAB_DB_CHECK_S:
-            return
-        _LAB["db_checked"] = now
-    got = _load_snapshot(db)
-    if got is None:
-        return
-    at, value = got
-    with _LAB_LOCK:
-        if _LAB["at"] is None or at > _LAB["at"]:
-            _LAB["value"], _LAB["at"], _LAB["error"] = value, at, ""
+    return LAB.load(db)
 
 
 def _compute_lab_in_thread() -> None:
-    from app.database import SessionLocal
-
-    db = SessionLocal()
-    t0 = time.perf_counter()
-    try:
-        value = _one_shape(lab(db))
-        at = time.time()
-        with _LAB_LOCK:
-            _LAB["value"], _LAB["at"], _LAB["error"] = value, at, ""
-        log.info("evidence lab snapshot computed in %.1fs", time.perf_counter() - t0)
-        try:
-            _store_snapshot(db, value, at)
-        except Exception:                        # noqa: BLE001 — this worker still serves; the others wait a sweep
-            db.rollback()
-            log.exception("evidence lab snapshot computed but not stored; other workers will not see it")
-    except Exception as exc:                     # noqa: BLE001
-        with _LAB_LOCK:
-            _LAB["error"] = f"{type(exc).__name__}: {str(exc)[:160]}"
-            _LAB["failed_at"] = time.time()
-        log.exception("evidence lab background compute failed after %.1fs", time.perf_counter() - t0)
-    finally:
-        db.close()
-        with _LAB_LOCK:
-            _LAB["running"] = False
+    LAB._compute_in_thread()
 
 
 def lab_status() -> dict:
-    """What this worker's snapshot is doing, for the page that has none to
-    show: COMPUTING while a thread runs, FAILED with the error when the
-    last compute threw (never COMPUTING forever), COLD before either."""
-    with _LAB_LOCK:
-        running, error, at = _LAB["running"], _LAB["error"], _LAB["at"]
-        failed_at = _LAB.get("failed_at")
-    if at is not None:
-        return {"state": "FRESH", "error": ""}
-    if error and not running:
-        return {"state": "FAILED", "error": error,
-                "failed_ago_s": int(time.time() - failed_at) if failed_at else None}
-    return {"state": "COMPUTING" if running else "COLD", "error": ""}
+    return LAB.status()
 
 
-def _start_thread() -> None:
-    import threading
-
-    threading.Thread(target=_compute_lab_in_thread, name="evidence-lab", daemon=True).start()
+def _lab_words(snap: dict | None) -> dict | None:
+    """The lab's own vocabulary (lab_as_of / lab_age_s / lab_state) over the
+    generic one, kept so the evidence template and its tests read as before."""
+    if snap is None:
+        return None
+    return {**snap, "lab_as_of": snap["snap_as_of"], "lab_age_s": snap["snap_age_s"], "lab_state": snap["snap_state"]}
 
 
 def lab_cached(db: Session, max_age_s: int = LAB_TTL_S) -> dict | None:
     """The snapshot if fresh enough; else the previous snapshot while a
-    recompute runs; None when there has never been one anywhere (the page
-    then says COMPUTING or FAILED). Never blocks a request on the scans.
-
-    Who computes: the sweeper worker, every sweep past the TTL. A request
-    starts a compute only when there is no snapshot anywhere (cold) or the
-    shared one is older than twice the TTL (the sweeper is evidently not
-    warming it) — so four workers never run four scans for one page."""
-    import os
-
-    if "PYTEST_CURRENT_TEST" in os.environ:
-        value = _one_shape(lab(db))
-        return {**value, "lab_as_of": time.time(), "lab_age_s": 0, "lab_state": "FRESH"}
-    now = time.time()
-    with _LAB_LOCK:
-        at = _LAB["at"]
-    if at is None or now - at > max_age_s:
-        _adopt_from_db(db, now)
-    with _LAB_LOCK:
-        at, value, running = _LAB["at"], _LAB["value"], _LAB["running"]
-        age = (now - at) if at else None
-        stale = age is None or age > max_age_s
-        if stale and not running and (value is None or age > 2 * max_age_s):
-            _LAB["running"] = True
-            _start_thread()
-            running = True
-    if value is None:
-        return None
-    return {**value, "lab_as_of": at, "lab_age_s": int(age),
-            "lab_state": ("FRESH" if not stale else ("RECOMPUTING" if running else "STALE"))}
+    recompute runs; None when there has never been one anywhere. See
+    app/services/snapshots.py for who computes and when."""
+    return _lab_words(LAB.cached(db, max_age_s))
 
 
 def warm_lab(db: Session | None = None) -> str:
-    """Sweeper entry: kick a recompute when the snapshot is older than its
-    TTL. Returns a word for the sweep record; never blocks the sweep.
-    Reads the shared row first, so a restarted sweeper adopts a fresh
-    snapshot instead of scanning again. Under pytest no thread is started:
-    the lab computes inline on read (lab_cached), and a scanning thread on
-    the shared sqlite test file locks it against the next test's INSERT."""
-    import os
-
-    if "PYTEST_CURRENT_TEST" in os.environ:
-        return "inline"
-    now = time.time()
-    with _LAB_LOCK:
-        at, running = _LAB["at"], _LAB["running"]
-    if running:
-        return "running"
-    if at and now - at < LAB_TTL_S:
-        return "fresh"
-    own = db is None
-    if own:
-        from app.database import SessionLocal
-
-        db = SessionLocal()
-    try:
-        with _LAB_LOCK:
-            _LAB["db_checked"] = 0.0             # the sweeper always asks the row
-        _adopt_from_db(db, now)
-    finally:
-        if own:
-            db.close()
-    with _LAB_LOCK:
-        at, running = _LAB["at"], _LAB["running"]
-        if running:
-            return "running"
-        if at and now - at < LAB_TTL_S:
-            return "adopted"
-        _LAB["running"] = True
-    _start_thread()
-    return "started"
+    """Sweeper entry (kept for callers and tests); warm_all covers it."""
+    return LAB.warm(db)
 
 
 def lab(db: Session) -> dict:

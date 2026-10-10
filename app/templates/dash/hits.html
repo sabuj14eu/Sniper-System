@@ -4,7 +4,9 @@
    script scripts.signal_hit_check, rendered. Two witnesses, compared,
    never merged. Research evidence; it gates nothing. #}
 <h1 class="text-2xl font-bold text-white mb-1">🎯 Hit check — did the printed entry, SL and TP1 really get hit?</h1>
-<p class="text-sm text-slate-500 mb-3">{{ rep.period }} · {{ rep.since.strftime('%d %b %H:%M') }} → {{ rep.until.strftime('%d %b %H:%M') }} UTC · feed {{ rep.feed_tf }} closed bars · horizon {{ rep.horizon_h }}h in bars · {{ 'all prints' if rep.include_all else 'approved prints' }} · n={{ rep.n }} ({{ rep.evidence }})</p>
+{% include "dash/_snapshot_state.html" %}
+{% if snap_ready %}
+<p class="text-sm text-slate-500 mb-3">{{ rep.period }} · {{ rep.since_label }} → {{ rep.until_label }} UTC · feed {{ rep.feed_tf }} closed bars · horizon {{ rep.horizon_h }}h in bars · {{ 'all prints' if rep.include_all else 'approved prints' }} · n={{ rep.n }} ({{ rep.evidence }})</p>
 {% set t = rep.totals %}
 <div class="bg-slate-900 border border-emerald-700/50 rounded-xl p-3 mb-3 text-sm text-slate-100">
   <b>TOTALS</b> · printed levels <b>{{ t.printed }}</b> · entries touched <b>{{ t.entry_touched }}</b> · never touched <b>{{ t.never_touched }}</b> · SL hit <b class="text-rose-300">{{ t.sl }}</b> · TP1 hit <b class="text-emerald-300">{{ t.tp1 }}</b> · TP2 hit <b class="text-emerald-300">{{ t.tp2 }}</b> (of {{ t.tp2_printed }} prints with a TP2) · still open {{ t.open }} · not measured {{ t.not_measured }}
@@ -52,4 +54,5 @@
 </table>
 </div>
 <p class="text-[11px] text-slate-500 mt-3">Research evidence — it gates nothing, the platform sends no signal to any bot, and no entry, stop or target changes because of a number here. A change to the TP/SL/entry geometry is a NEW versioned engine after a train/validate backtest, never an edit to a frozen one.</p>
+{% endif %}
 {% endblock %}

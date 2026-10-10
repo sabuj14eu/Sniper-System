@@ -1,114 +1,127 @@
-"""Per-section timing of the /chart page (v4.74).
+#!/usr/bin/env python3
+"""Page timing — measure every dashboard GET page IN-PROCESS against the
+real database, as a super-admin, and print the slow ones (v5.128).
 
-WHY. "This web page getting slow everyday sir" — a complaint that smells
-like a query scaling with a table that grows daily (lane observations,
-desk messages, mirrored signals all do). The rule of this repo is
-findings first: measure WHICH section is slow against the PRODUCTION
-data before optimizing anything. This times each component the chart
-route computes, in the same order, and prints milliseconds + the row
-counts of the growing tables so the trend is visible run over run.
+Why: /evidence and /hits read 504 Gateway Time-out on the box while every
+test passed, because the test database is small and the box's is not. A
+page that is slow is found by measuring it where the data is, never by
+reading the code. This script runs inside the app container:
 
-Read-only. Run it inside the app container:
-    python -m scripts.page_timing GOLD
-    python -m scripts.page_timing GOLD SILVER ETH
+    docker compose exec -T app python -m scripts.page_timing
+    docker compose exec -T app python -m scripts.page_timing --limit 30   # seconds per page, default 90
+
+READ-ONLY: GET pages only, no sweeper, no login (the auth dependency is
+overridden with the first super-admin row for this process alone). Prints
+one line per page: seconds, status, path — sorted slowest first — and a
+verdict per the gateway's 60 s cut. Exit code 0 always; the table is the
+finding.
 """
 from __future__ import annotations
 
+import argparse
+import os
 import sys
 import time
 
-from app.database import SessionLocal
+os.environ.setdefault("BB_SWEEPER_ENABLED", "false")
+os.environ.setdefault("BB_COT_PULL_IN_APP", "false")
+
+SKIP_PREFIXES = ("/api/", "/webhooks", "/static", "/healthz", "/readyz", "/login", "/logout",
+                 "/register", "/verify", "/reset", "/docs", "/redoc", "/openapi")
+EXTRA = ["/desk?symbol=GOLD", "/desk?symbol=LTC", "/desk?symbol=BTC", "/news?symbol=GOLD",
+         "/external?symbol=GOLD", "/hits?days=30", "/v7?days=30"]
+GATEWAY_S = 60.0
 
 
-REPEAT = 3   # single shots on a shared VPS are noise — SILVER's ladder
-             # read 97ms then 237ms across two runs with zero code change.
-             # The MIN of 3 is the honest cost; the spread is the noise.
+def _walk(routes):
+    """Newer FastAPI keeps included routers as wrappers whose full-path
+    routes are `effective_candidates`; older ones flatten into app.routes.
+    Walk both so every page is found, however it was mounted."""
+    for r in routes:
+        ec = getattr(r, "effective_candidates", None)
+        if ec is not None:
+            ec = ec() if callable(ec) else ec
+            yield from _walk(list(ec))
+            continue
+        sub = getattr(r, "routes", None)
+        if sub and not getattr(r, "path", None):
+            yield from _walk(sub)
+        else:
+            yield r
 
 
-def _timed(label, fn, out):
-    runs, note = [], ""
-    for _ in range(REPEAT):
-        t0 = time.perf_counter()
-        try:
-            fn()
-        except Exception as exc:  # noqa: BLE001 — a broken section still gets timed
-            note = f"  FAULT {type(exc).__name__}: {str(exc)[:80]}"
-        runs.append((time.perf_counter() - t0) * 1000)
-    out.append((label, min(runs), max(runs), note))
+def pages(app) -> list[str]:
+    out = []
+    for r in _walk(app.routes):
+        path = getattr(r, "path", "")
+        methods = getattr(r, "methods", None) or set()
+        if "GET" not in methods or "{" in path or path.startswith(SKIP_PREFIXES) or path == "/":
+            continue
+        out.append(path)
+    return sorted(set(out)) + EXTRA
 
 
-def main(symbols: list[str]) -> int:
+def main(argv=None) -> int:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--limit", type=float, default=90.0, help="seconds to allow a page before giving up on it")
+    ap.add_argument("--only", default="", help="comma-separated path prefixes to time (default: every page)")
+    a = ap.parse_args(argv)
+
+    from fastapi.testclient import TestClient
+
+    from app import deps
+    from app.database import SessionLocal
+    from app.main import app
+    from app.models.user import User
+
     db = SessionLocal()
     try:
-        from app.models.trading import Candle, DeskMessage, LaneObservation, Signal
-
-        print("growing tables (the daily-slower suspects):")
-        for model, name in ((LaneObservation, "lane_observations"),
-                            (DeskMessage, "desk_messages"),
-                            (Signal, "signals"), (Candle, "candles")):
-            print(f"  {name:20s} {db.query(model).count():>10,} rows")
-
-        for raw in symbols:
-            sym = raw.upper().strip()
-            out: list[tuple] = []
-            from app.routers.chart import _bot_state, _levels, _mgmt_journal
-            from app.services.adaptive_profile import news_regime, symbol_card
-            from app.services.brief import level_ladder
-            from app.services.desk import desk_view
-            from app.services.market_map import market_map
-            from app.services.mgmt import panel
-
-            _timed("desk_view (lanes)", lambda: desk_view(db, sym), out)
-            mgmt = {}
-            def _p():
-                nonlocal mgmt; mgmt = panel(db, sym)
-            _timed("mgmt panel", _p, out)
-            bot = {}
-            def _b():
-                nonlocal bot; bot = _bot_state(db, sym, mgmt)
-            _timed("bot state (2nd desk_view)", _b, out)
-            card = {}
-            def _c():
-                nonlocal card; card = symbol_card(db, sym, bot)
-            _timed("adaptive symbol_card", _c, out)
-            _timed("market_map", lambda: market_map(db, sym, bot, card), out)
-            _timed("news_regime", lambda: news_regime(db, sym), out)
-            _timed("levels (signal mirror)", lambda: _levels(db, sym), out)
-            _timed("level ladder", lambda: level_ladder(db, sym), out)
-            _timed("mgmt journal", lambda: _mgmt_journal(db, sym), out)
-
-            total = sum(ms for _, ms, _mx, _ in out)
-            # the isolation call is NOT page cost: the route computes
-            # desk_view once, inside the bot state.
-            page = total - next(ms for l, ms, _mx, _ in out
-                                if l.startswith("desk_view"))
-            print(f"\n=== /chart?symbol={sym} — min of {REPEAT} runs, "
-                  f"slowest first (page ≈ {page:.0f} ms; "
-                  f"+{total - page:.0f} ms isolation call) ===")
-            for label, ms, mx, note in sorted(out, key=lambda r: -r[1]):
-                share = (ms / total * 100) if total else 0
-                spread = f" (worst {mx:.0f})" if mx > ms * 1.5 else ""
-                print(f"  {ms:8.1f} ms  {share:4.0f}%  {label}{spread}{note}")
-            # mgmt cost scales with open positions × their age — say so
-            from app.models.trading import Trade
-            from app.services.market_time import aware as _aw
-            from app.models.user import utcnow as _now
-            for t in db.query(Trade).filter_by(status="open", symbol=sym).all():
-                age_h = ((_now() - _aw(t.open_time)).total_seconds() / 3600
-                         if t.open_time else None)
-                print(f"           open position {t.ticket or t.id}: "
-                      f"{age_h:.0f}h old — "
-                      f"~{int(age_h * 4) if age_h else '?'} bars since open"
-                      if age_h is not None else
-                      f"           open position {t.ticket or t.id}: no open_time")
-        print("\nRead it like this: the top line is the money. If it is the "
-              "same section every run and its ms grows with the table "
-              "counts above, that is the query to bound — nothing gets "
-              "optimized on a guess.")
+        admin = (db.query(User).filter(User.role == "superadmin").order_by(User.id.asc()).first()
+                 or db.query(User).filter(User.role == "admin").order_by(User.id.asc()).first())
+        if admin is None:
+            print("REFUSED: no admin user in this database — nothing to time pages as")
+            return 0
+        uid = admin.id
     finally:
         db.close()
+
+    def _as_admin():
+        d = SessionLocal()
+        try:
+            return d.get(User, uid)
+        finally:
+            d.close()
+
+    app.dependency_overrides[deps.current_user] = _as_admin
+    app.dependency_overrides[deps.optional_user] = _as_admin
+    client = TestClient(app, raise_server_exceptions=False)       # no context manager: no lifespan, no sweeper
+    todo = [p for p in pages(app) if not a.only or p.startswith(tuple(a.only.split(",")))]
+    rows = []
+    print(f"timing {len(todo)} pages as user#{uid} · gateway cut {GATEWAY_S:.0f}s · per-page limit {a.limit:.0f}s", flush=True)
+    for path in todo:
+        t = time.perf_counter()
+        try:
+            r = client.get(path, timeout=a.limit)
+            code = r.status_code
+        except Exception as exc:                 # noqa: BLE001 — a timeout IS the finding
+            code = f"{type(exc).__name__}"
+        secs = time.perf_counter() - t
+        rows.append((secs, code, path))
+        print(f"  {secs:7.1f}s  {code!s:>5}  {path}", flush=True)
+    app.dependency_overrides.pop(deps.current_user, None)
+    app.dependency_overrides.pop(deps.optional_user, None)
+    rows.sort(reverse=True)
+    print("\nSLOWEST FIRST")
+    for secs, code, path in rows:
+        verdict = ("504 AT THE GATEWAY" if secs >= GATEWAY_S else
+                   "AT RISK (>20s: four workers and one slow DB make this a 504)" if secs >= 20 else
+                   "slow" if secs >= 5 else "")
+        bad = "" if str(code) == "200" else f"  <- status {code}"
+        print(f"  {secs:7.1f}s  {code!s:>5}  {path}  {verdict}{bad}")
+    worst = [r for r in rows if r[0] >= 20 or str(r[1]) != "200"]
+    print(f"\n{len(worst)} page(s) need attention; {len(rows) - len(worst)} answer in under 20 s with 200.")
     return 0
 
 
 if __name__ == "__main__":
-    raise SystemExit(main(sys.argv[1:] or ["GOLD"]))
+    sys.exit(main())
