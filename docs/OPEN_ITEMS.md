@@ -33,10 +33,31 @@ the asks to the bot side. **2026-10-10 (later), the bot side answered — v5.116
   is n=0. The waiver is Shyam's recorded decision; the platform's job is to show the
   independent_bot cell with its n from the first fill, under the Evidence Law floor, so
   "results acceptable" is read from a measured cell and never from a pooled account number.
-- **ASK-ROUTE-2 (bot side, v7):** append `engine`, `candidate_ts` and `independent_decision_id`
-  to the v7_decision record for ROUTE C rows (contract §6.6). Today the engine id travels
-  under `council_decision_id` and the engine name is not on the record, so the cell reads
-  engine UNSTATED. Proof: an independent_bot row on `/v7` with `data-engine="auto-live-v1"`.
+- ~~ASK-ROUTE-2~~ **DONE** in v7 main `e017a2d` (`core/v7_status.build_decision` lines
+  179-182: `engine`, `candidate_ts`, `independent_decision_id` on independent_bot rows; the
+  engine id still also sits under `council_decision_id`, which the reader tolerates). Proof
+  owed: the first independent_bot row on `/v7` with `data-engine="auto-live-v1"`.
+
+**2026-10-10 (deployed) — v7 PR 3 merged and on the Contabo box; ROUTE C ARMED on DEMO.**
+Box witness read by Shyam from `/health`: `gate=pine engines=['auto-live-v1'] paused=False
+balance=MEASURED commit=e017a2d`. Bot side: `AUTO_LIVE_ARM=1`, symbols SILVER, GBPUSD, US30,
+BITCOIN, ETHEREUM, RIPPLE — **the last two by Shyam's decision with no engine record**
+(auto-live-v1 was earned on SILVER +1.303R, GBPUSD +1.168R, US30 +0.843R, BTC +0.133R; ETH
+and XRP have no paper-book row). Weekend symbols blocked by freshness until Sunday night.
+ROUTE B NOT armed: brain PR 4 unmerged, secret rotation (PLAT-SEC-1) still queued. 52834417
+trade mode measured DEMO from the bridge today. Pine silence confirmed by the bot side: no Pine
+alert row in the brain journal since 08 Oct.
+What the platform must now show, and what is a finding if it does not:
+- next v7 heartbeat → `/v7` Routes block: trading route `pine_mirror`, state MEASURED, engines
+  `auto-live-v1`; a NOT REPORTED there after the heartbeat is a finding (old bot still running).
+- first engine fire → an `independent_bot` row with `data-engine="auto-live-v1"`, under the
+  Evidence Law floor ("n=… fills — under the floor"); its symbol list names which of the six.
+  ETHEREUM / RIPPLE fills are a population with NO prior record — read them as n from zero,
+  never against the engine's earned numbers.
+- Pine silence: the platform's signals mirror must agree with the brain journal (no v18 Pine
+  row since 08 Oct). Read-only check from the box:
+  `docker compose exec -T app python - <<'PY'` … (paste in HANDOFF §5 / below). If the platform
+  holds Pine rows the brain never received, that is the finding to chase first.
 - **Journal fact from the bot side (08–10 Oct):** every council row is a rejection, every row
   `origin=session_caller`, **no Pine alert row for 48h**. Council mode would have traded
   nothing. Before reading v7 silence as a gate fault, check the TradingView alerts (the

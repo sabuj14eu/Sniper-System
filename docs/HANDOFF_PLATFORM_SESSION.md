@@ -208,6 +208,27 @@ news feed shows the BLOCK windows once the hourly calendar post lands.
 
 ## 5. PENDING — YOURS, WHEN ASKED
 
+- **(2026-10-10) Pine-silence cross-check paste** (read-only, the box). The bot side's
+  journal shows no Pine alert row since 08 Oct; the platform's mirror must agree:
+  ```
+  cd /srv/brotherbot && docker compose exec -T app python - <<'PY'
+  from sqlalchemy import func
+  from app.database import SessionLocal
+  from app.models.trading import Signal, DecisionEvent
+  db = SessionLocal()
+  print("signals by arm: system · rows · newest created_at · newest fired_at")
+  for s, n, c, f in db.query(Signal.system, func.count(Signal.id), func.max(Signal.created_at), func.max(Signal.fired_at)).group_by(Signal.system).all():
+      print(" ", s, n, c, f)
+  print("v7 decisions by route (last 48h): route · rows")
+  from datetime import datetime, timedelta, timezone
+  since = datetime.now(timezone.utc) - timedelta(hours=48)
+  from collections import Counter
+  print(" ", Counter((e.raw_payload or {}).get("route", "UNKNOWN") for e in db.query(DecisionEvent).filter(DecisionEvent.system == "v7", DecisionEvent.created_at >= since).all()))
+  PY
+  ```
+  A v18 row newer than 08 Oct that the brain journal lacks is the finding; none newer means
+  both sides agree the sensor is silent and the TradingView alerts are the place to look.
+
 The soak is reading, not building; every release since v5.33 was a
 cause the soak found, and that is the only kind allowed until 17 Sep
 15:47 UTC. After the human review, in this order, one organ each:

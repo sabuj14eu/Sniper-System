@@ -98,7 +98,8 @@ route cell on app.signalmesh.dev is absent, not UNKNOWN.
 reason starting exactly `source gate: `). 6.3 CONFIRMED as intended: a malformed id is kept
 verbatim, a missing one stays absent, the reason text says which — the platform now counts such
 rows as **refused invalid** and files no finding on them (v5.116). 6.4 CONFIRMED. 6.5 no ask.
-New ask below, 6.6.
+6.6 DONE in v7 main `e017a2d` (deployed 2026-10-10): independent_bot records carry `engine`,
+`candidate_ts`, `independent_decision_id`.
 
 6. **ROUTE C record fields (ASK-ROUTE-2).** The v7 payload from `auto_live.py` carries `route`,
    `engine`, `decision_id`, `candidate_ts`, `pine_dependency`; the v7_decision record the platform
