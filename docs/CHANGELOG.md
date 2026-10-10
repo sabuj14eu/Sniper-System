@@ -1,3 +1,30 @@
+## 5.129 — the candle push is one read; page_timing can say where a page's seconds go
+
+**No schema change.**
+
+    cd /srv/brotherbot && git pull --ff-only && docker compose build --no-cache app && docker compose up -d app
+    docker compose exec -T app python -m scripts.page_timing --profile /desk          # where do the 18 s go?
+    docker compose exec -T app python -m scripts.page_timing --profile "/admin/data"
+
+The first page_timing run on the box (5.128): no page over the 60 s cut;
+110 of 115 under 20 s; `/admin/data` 23 s, `/desk` 18 s, `/desk?symbol=BTC`
+14 s, `/live`, `/admin/services`, `/funnel` 6–7 s. The slow-page log found
+something the page list could not: the reporter's own candle push,
+`POST /api/v1/heartbeat/candles`, at 10–11 s per batch.
+- **Candle ingest** (`webhooks.upsert_candles_report`): a 500-bar batch
+  ran a savepoint, a SELECT and a write PER BAR — ~1500 round trips. Now
+  one SELECT for the batch, an UPDATE only where a value differs (the live
+  cycle re-sends its recent closed bars every minute: identical bars write
+  nothing), one savepoint for the new rows. The v4.48 race recovery is
+  kept: if a concurrent writer wins a bar between the read and the insert,
+  the set falls back to the per-row path and the loser's values land on
+  the winner's row (tested on the batch path). Report fields unchanged:
+  future / forming / malformed bars are counted exactly as before.
+- **`page_timing --profile PATH`**: renders one page under cProfile and
+  prints the repository's own hottest functions by cumulative time, so the
+  desk's 18 s are attributed to the service that spent them before anything
+  is moved. Measured, not guessed.
+
 ## 5.128 — snapshots are generic; /hits is one; every page is measured where the data is
 
 **No schema change** (snapshot rows live in `system_settings` under
