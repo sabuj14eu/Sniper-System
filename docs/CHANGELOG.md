@@ -1,3 +1,26 @@
+## 5.133 — route cells are cut by SENSOR: v7's `sensor_system` read, absent = UNKNOWN
+
+**No schema change.**
+
+    cd /srv/brotherbot && git pull --ff-only && docker compose build --no-cache app && docker compose up -d app
+
+The bot side answered contract §8's one ask within the hour: v7 decision
+rows and trade records carry `sensor_system` (BSv18 · BSmt5 · AUTOLIVE,
+values as the payload named itself; absent = UNKNOWN) from v7 main 7bd272c.
+The platform now READS it:
+- `routes.sensor_of(payload)` — the word as v7 wrote it, UNKNOWN when
+  absent, never inferred from the route (a pine_mirror row without the word
+  is not called Pine's).
+- `routes.cells` keys (route, engine, SENSOR): a BSmt5-born decision and a
+  BSv18-born one on the same route are two rows, two populations; fills
+  follow their decision's cell. /v7 and /soak tables grow a Sensor column
+  (`data-sensor`); the soak text appends `<BSmt5>` to a cell's line only
+  when the sensor is known, so the pasted shape for today's rows is unchanged.
+- Door status recorded in contract §8: open for BSmt5 from 164.68.126.105
+  (nginx has no address list on /webhook/, the brain's ingress guard lists
+  the VPS, v7 trusts and gates BSmt5 like BSv18); §8's field list accepted
+  as the contract; secret in the body so the door can be locked later.
+
 ## 5.132 — the MT5 sensor (BSmt5) is the third arm; its own witness, never pooled with Pine
 
 **No schema change.**

@@ -50,15 +50,16 @@
   <div class="text-slate-500">no v7 decision in the window — every route cell UNKNOWN (route absent = UNKNOWN, never pine; nothing backfilled)</div>
   {% else %}
   <table class="data w-full text-xs">
-    <tr class="text-slate-500"><th class="text-left">route</th><th class="text-left">engine</th><th>decisions</th><th>traded</th><th>refused by mode (control)</th><th>refused invalid</th><th>duplicates</th><th>with decision_id</th><th>fills</th><th>closed</th><th>sample</th></tr>
+    <tr class="text-slate-500"><th class="text-left">route</th><th class="text-left">engine</th><th class="text-left">sensor</th><th>decisions</th><th>traded</th><th>refused by mode (control)</th><th>refused invalid</th><th>duplicates</th><th>with decision_id</th><th>fills</th><th>closed</th><th>sample</th></tr>
     {% for c in rt.cells.rows %}
-    <tr data-route="{{ c.route }}"{% if c.engine %} data-engine="{{ c.engine }}"{% endif %}><td class="font-mono {{ 'text-slate-500' if c.route == 'UNKNOWN' else 'text-slate-200' }}">{{ c.route }}</td>
+    <tr data-route="{{ c.route }}"{% if c.engine %} data-engine="{{ c.engine }}"{% endif %} data-sensor="{{ c.sensor }}"><td class="font-mono {{ 'text-slate-500' if c.route == 'UNKNOWN' else 'text-slate-200' }}">{{ c.route }}</td>
       <td class="font-mono text-slate-400">{{ c.engine or '' }}</td>
+      <td class="font-mono {{ 'text-slate-500' if c.sensor == 'UNKNOWN' else 'text-slate-300' }}">{{ c.sensor }}</td>
       <td class="text-center">{{ c.n }}</td><td class="text-center">{{ c.traded }}</td><td class="text-center">{{ c.mode_refusals }}</td><td class="text-center">{{ c.invalid_refusals }}</td>
       <td class="text-center">{{ c.duplicates }}</td><td class="text-center">{{ c.with_decision_id }}</td><td class="text-center">{{ c.fills }}</td>
       <td class="text-center">{{ c.closed }}</td><td class="text-[10px] text-amber-400/80">{{ c.floor }}</td></tr>
     {% if c.by_symbol and c.route == 'independent_bot' %}
-    <tr data-route="{{ c.route }}" data-symbols="1"><td colspan="11" class="text-[10px] text-slate-500 pl-4">by symbol: {% for r in c.by_symbol %}<span class="font-mono" data-symbol="{{ r.symbol }}">{{ r.symbol }}</span> n={{ r.n }} fills={{ r.fills }}{% if r.get('paper') %} · paper <b data-paper="{{ r.paper.state }}">{{ r.paper.state }}</b>{% if r.paper.n %} ({{ r.paper.n }}, {{ '%+.2f' % r.paper.net_r }}R){% endif %}{% endif %}{{ ' · ' if not loop.last }}{% endfor %}</td></tr>
+    <tr data-route="{{ c.route }}" data-symbols="1"><td colspan="12" class="text-[10px] text-slate-500 pl-4">by symbol: {% for r in c.by_symbol %}<span class="font-mono" data-symbol="{{ r.symbol }}">{{ r.symbol }}</span> n={{ r.n }} fills={{ r.fills }}{% if r.get('paper') %} · paper <b data-paper="{{ r.paper.state }}">{{ r.paper.state }}</b>{% if r.paper.n %} ({{ r.paper.n }}, {{ '%+.2f' % r.paper.net_r }}R){% endif %}{% endif %}{{ ' · ' if not loop.last }}{% endfor %}</td></tr>
     {% endif %}
     {% endfor %}
   </table>

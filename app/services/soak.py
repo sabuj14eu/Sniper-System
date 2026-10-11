@@ -685,7 +685,8 @@ def dim_routes(db: Session, w: dict) -> dict:
     b = R.board(db, since=w["since"], until=w["until"])
     rows, n = b["cells"]["rows"], b["cells"]["n_decisions"]
     gate, sh, jn = b["gate"], b["shadow"], b["join"]
-    cells = " · ".join(f"{c['route']}{(' [' + c['engine'] + ']') if c['engine'] else ''} n={c['n']} "
+    cells = " · ".join(f"{c['route']}{(' [' + c['engine'] + ']') if c['engine'] else ''}"
+                       f"{(' <' + c['sensor'] + '>') if c.get('sensor') and c['sensor'] != 'UNKNOWN' else ''} n={c['n']} "
                        f"(traded {c['traded']} · refused by mode {c['mode_refusals']} · refused invalid "
                        f"{c['invalid_refusals']} · fills {c['fills']})" for c in rows)
     sn = b["sensors"]
@@ -914,7 +915,8 @@ def as_text(b: dict) -> str:
                          f"independent age_h={sn['independent']['age_h']} engine={sn['independent']['engine']} · "
                          f"alerts {sn['alerts']['state']} days_left={sn['alerts']['days_left']}")
         for c in rt["cells"]["rows"]:
-            lines.append(f"    {c['route']}{(' [' + c['engine'] + ']') if c.get('engine') else ''}: n={c['n']} "
+            lines.append(f"    {c['route']}{(' [' + c['engine'] + ']') if c.get('engine') else ''}"
+                         f"{(' <' + c['sensor'] + '>') if c.get('sensor') and c['sensor'] != 'UNKNOWN' else ''}: n={c['n']} "
                          f"traded={c['traded']} refused_by_mode={c['mode_refusals']} refused_invalid={c['invalid_refusals']} "
                          f"duplicates={c['duplicates']} fills={c['fills']} closed={c['closed']}")
             if c.get("route") == "independent_bot":
