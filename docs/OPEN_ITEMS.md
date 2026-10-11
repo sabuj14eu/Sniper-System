@@ -1,3 +1,25 @@
+## 2026-10-11 (00:20Z) — THE MT5 SENSOR (BSmt5) IS DECIDED; the platform's door is built (v5.132)
+
+Shyam's decision, relayed from the bot side: build the MT5 sensor into the
+brain's door as Pine's successor (`system=BSmt5`, `pine_ver=mt5-sensor-<v>`,
+`payload_schema=2`, one post per closed bar, frozen per version; MT5_sensor
+53081172 investor; bot side opens nginx/ingress for 164.68.126.105 and v7's
+trust list). Platform v5.132: `mt5` is the third arm; the MT5 sensor has its
+own witness line, its own silence and clock-ahead findings; the version
+table lists it as its own instrument. Contract §8 carries the field list the
+platform requires (TimeGMT ms in `fired_at`; `bar_ts`; deterministic
+`signal_id`; canonical `symbol` + `broker_symbol`; `origin=mt5_sensor`).
+- **Open, bot side:** v7 decision rows must carry `sensor_system` so route ×
+  sensor never pools (contract §8, the one ask back).
+- **Open, both:** the first post. NEVER HEARD is not a finding until then.
+- **Law restated:** Pine and the EA are two instruments until the same bars
+  give the same signals in both; results sit in two cells. "Same logic,
+  different performance" is the finding, not a surprise.
+- **EA expiry:** none by subscription; the only expiry is the demo account
+  53081172 (IC Markets closes an inactive demo) — a terminal logged in
+  daily keeps it alive. Recorded so the next silence is diagnosed in order:
+  terminal → keep-alive → account → door.
+
 ## 2026-10-10 (22:10Z) — FOREXFACTORY 429: the calendar died at 16:17Z and every v7 entry blocked; one fetcher per box
 
 Found by the restarted soak within six minutes (dimension 6: `news_feed_age

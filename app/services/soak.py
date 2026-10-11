@@ -693,6 +693,7 @@ def dim_routes(db: Session, w: dict) -> dict:
             f"n={sh['forwarded']} · join {jn['rate']} three-way · gate {gate['mode']} ({gate['state']})"
             f" · Pine sensor {sn['pine']['state']}"
             + (f" ({sn['pine']['age_h']}h)" if sn['pine']['age_h'] is not None else "")
+            + f" · MT5 sensor {sn.get('mt5', {}).get('state', 'NEVER HEARD')}"
             + f" · alerts {sn['alerts']['state']}"
             + (f" ({sn['alerts']['days_left']}d)" if sn['alerts']['days_left'] is not None else ""))
     note = ("never pooled: a v7 number across routes is not a population statistic; two "
@@ -907,6 +908,8 @@ def as_text(b: dict) -> str:
         if sn:
             lines.append(f"SENSORS · Pine {sn['pine']['state']} age_h={sn['pine']['age_h']} "
                          f"last={sn['pine']['symbol']} {sn['pine']['signal_id']} pine_ver={sn['pine']['pine_ver']} · "
+                         f"MT5 {sn.get('mt5', {}).get('state', 'NEVER HEARD')} age_h={sn.get('mt5', {}).get('age_h')} "
+                         f"ver={sn.get('mt5', {}).get('pine_ver', '')} · "
                          f"session_caller age_h={sn['session_caller']['age_h']} · "
                          f"independent age_h={sn['independent']['age_h']} engine={sn['independent']['engine']} · "
                          f"alerts {sn['alerts']['state']} days_left={sn['alerts']['days_left']}")

@@ -81,6 +81,8 @@ UNSTATED = "UNSTATED"
 # page looked alive. Pine silence beyond this window is a FINDING, and the
 # alert expiry a human typed in (scripts/pine_alerts.py, logged) counts down.
 PINE_SILENT_AFTER_H = 48          # covers a forex weekend; BTC alerts run 24/7
+MT5_SILENT_AFTER_H = 48           # v5.132 — the MT5 sensor (BSmt5) posts one row per closed bar on the
+                                  # same markets; the same weekend window applies
 ALERTS_WARN_DAYS = 7
 KEY_ALERTS_EXPIRE, KEY_ALERTS_BY, KEY_ALERTS_AT = ("pine_alerts_expire_at", "pine_alerts_set_by",
                                                    "pine_alerts_set_at")
@@ -578,14 +580,18 @@ def sensors(db: Session, now: datetime | None = None) -> dict:
     def age_h(ts):
         return None if ts is None else round((now - _aware(ts)).total_seconds() / 3600, 1)
 
-    pine = caller = None
+    from app.routers.webhooks import normalize_system
+
+    pine = caller = mt5 = None
     for s in (db.query(Signal).order_by(Signal.created_at.desc()).limit(3000).all()):
         rp = s.raw_payload or {}
-        if pine is None and _is_pine(rp, s.system):
+        if mt5 is None and normalize_system(s.system) == "mt5":
+            mt5 = s                               # v5.132 — the third sensor, its own clock
+        elif pine is None and _is_pine(rp, s.system):
             pine = s
         elif caller is None and _is_session_caller(rp):
             caller = s
-        if pine is not None and caller is not None:
+        if pine is not None and caller is not None and mt5 is not None:
             break
     indep = (db.query(DecisionEvent).filter(DecisionEvent.system == "v7")
              .order_by(DecisionEvent.id.desc()).limit(3000).all())
@@ -596,7 +602,27 @@ def sensors(db: Session, now: datetime | None = None) -> dict:
     p_state = ("NEVER HEARD" if pine is None else
                "CLOCK AHEAD" if p_age < -0.1 else
                "SILENT" if p_age > PINE_SILENT_AFTER_H else "HEARD")
+    m_age = age_h(mt5.created_at) if mt5 is not None else None
+    m_state = ("NEVER HEARD" if mt5 is None else
+               "CLOCK AHEAD" if m_age < -0.1 else
+               "SILENT" if m_age > MT5_SILENT_AFTER_H else "HEARD")
+    m_rp = (mt5.raw_payload or {}) if mt5 is not None else {}
     return {
+        "mt5": {"state": m_state, "at": _aware(mt5.created_at) if mt5 else None, "age_h": m_age,
+                "fired_at": _aware(mt5.fired_at) if mt5 is not None and mt5.fired_at else None,
+                "signal_id": mt5.signal_id if mt5 else "", "symbol": mt5.symbol if mt5 else "",
+                "pine_ver": str(m_rp.get("pine_ver") or ""), "account": str(m_rp.get("account") or ""),
+                "payload_schema": m_rp.get("payload_schema"), "silent_after_h": MT5_SILENT_AFTER_H,
+                "note": ("the MT5 sensor (BSmt5) has never posted to this platform — the door is open "
+                         "(contract §8, 2026-10-11); NEVER HEARD is not a finding until it has spoken once"
+                         if mt5 is None else
+                         f"the newest MT5-sensor row is stamped {-m_age}h AHEAD of this clock — TimeCurrent() "
+                         "(server time) in place of TimeGMT(); a clock fault, not a fresh row"
+                         if m_state == "CLOCK AHEAD" else
+                         f"last MT5-sensor row {m_age}h ago — beyond {MT5_SILENT_AFTER_H}h the sensor is SILENT: "
+                         "check the terminal, the keep-alive task and the demo account before reading any "
+                         "bot silence as a gate fault" if m_state == "SILENT" else
+                         f"last MT5-sensor row {m_age}h ago")},
         "pine": {"state": p_state, "at": _aware(pine.created_at) if pine else None, "age_h": p_age,
                  "fired_at": _aware(pine.fired_at) if pine is not None and pine.fired_at else None,
                  "signal_id": pine.signal_id if pine else "", "symbol": pine.symbol if pine else "",
@@ -619,7 +645,9 @@ def sensors(db: Session, now: datetime | None = None) -> dict:
         "alerts": alerts_expiry(db, now),
         "law": ("a session-caller row under system v18 is NOT a Pine alert; the sensor's own "
                 "clock is its pine_ver / fired_at, and silence on it is a finding, never a quiet "
-                "market"),
+                "market; the MT5 sensor (BSmt5) is a third sensor with its own clock and its own "
+                "population — Pine and the EA are two instruments until the same bars give the same "
+                "signals in both, so their results sit in two cells, never pooled"),
     }
 
 
@@ -633,6 +661,16 @@ def sensor_findings(sn: dict) -> list[dict]:
                                "alerts expire and a Pine save stops them; the session caller's rows "
                                "do not count"),
                     "explained": False})
+    m = sn.get("mt5") or {}
+    if m.get("state") == "SILENT":
+        out.append({"kind": "mt5_silent", "ref": m.get("signal_id") or "mt5",
+                    "detail": (f"no MT5-sensor row for {m['age_h']}h (last {m['symbol']} {m['signal_id']}, "
+                               f"pine_ver {m.get('pine_ver') or '?'}) — the sensor is silent; the terminal, "
+                               "its keep-alive task or the demo account is the thing to check"),
+                    "explained": False})
+    elif m.get("state") == "CLOCK AHEAD":
+        out.append({"kind": "mt5_clock_ahead", "ref": m.get("signal_id") or "mt5",
+                    "detail": m.get("note", ""), "explained": False})
     if al["state"] == "EXPIRED":
         out.append({"kind": "alerts_expired", "ref": str(al["expires_at"].date()),
                     "detail": f"the recorded TradingView alert expiry has passed ({al['note']})",

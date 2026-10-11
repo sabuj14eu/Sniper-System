@@ -714,7 +714,7 @@ def sensor_versions(db: Session) -> dict:
     from app.services.market_time import aware
 
     rows = (db.query(Signal.created_at, Signal.raw_payload)
-            .filter(Signal.system.in_(("v18", "v7"))).all())
+            .filter(Signal.system.in_(("v18", "v7", "mt5", "BSmt5"))).all())   # v5.132: the MT5 sensor is a version too
     groups: dict[str, dict] = {}
     for created_at, payload in rows:
         # v4.91 CORRECTION: the real key is `pine_ver` and it has been in

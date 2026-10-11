@@ -1,3 +1,26 @@
+## 5.132 — the MT5 sensor (BSmt5) is the third arm; its own witness, never pooled with Pine
+
+**No schema change.**
+
+    cd /srv/brotherbot && git pull --ff-only && docker compose build --no-cache app && docker compose up -d app
+
+Shyam's decision 2026-10-11: the MT5 sensor becomes Pine's successor on the
+brain's door, `system=BSmt5`, `pine_ver=mt5-sensor-<version>`,
+`payload_schema=2`, one post per closed bar, frozen per version. Built
+BEFORE the first post so the door never pools:
+- `normalize_system`: any spelling containing `mt5` → the arm `mt5`, checked
+  before v7/v18 so no spelling can fall into the v18 bucket.
+- `routes.sensors`: a third witness, "MT5 sensor" — NEVER HEARD until the
+  first row (not a finding), then HEARD / SILENT after 48 h (`mt5_silent`,
+  a soak finding) / CLOCK AHEAD on a future stamp (`mt5_clock_ahead`: the
+  NQ-EA's TimeCurrent() mistake named before it is repeated). Shown on /v7
+  and /soak beside Pine; the soak text carries it.
+- `sensor_versions`: `mt5-sensor-<version>` is an instrument of its own, so
+  MIXED SENSOR POPULATION is said whenever Pine and MT5 rows share a page.
+- `docs/ROUTE_API_CONTRACT_2026-10-10.md` §8: the decision verbatim, the
+  platform's field list (the answer to the bot side's ask), and the one ask
+  back: v7 decision rows carry `sensor_system` so route × sensor never pools.
+
 ## 5.131 — the calendar clock is the FETCH: a cached re-post says `feed_fetched_at`
 
 **No schema change** (one optional, append-only key on the `/webhooks/brain/news`
