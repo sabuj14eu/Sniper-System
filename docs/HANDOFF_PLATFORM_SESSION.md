@@ -578,3 +578,30 @@ unprofiled; the desk's remaining 8.8 s; the bot side's new readiness
 report; Shyam's soak restart click; ASK-ROUTE-4; TRUSTED_IPS; exit cells
 under 20.
 
+## 12. ADDENDUM — v5.133 (2026-10-11): THE MT5 SENSOR IS THE THIRD ARM, AND THE DOOR IS BUILT ON EVERY SIDE
+
+**State.** Box on 5.133. Three arms: v18 (Pine), v7, mt5 (the MT5 sensor,
+`system=BSmt5`, `pine_ver=mt5-sensor-<v>`, `payload_schema=2`; Shyam's
+decision 2026-10-11, contract §8). Route cells are (route, engine, sensor)
+from v7's `sensor_system` (BSv18 · BSmt5 · AUTOLIVE; absent = UNKNOWN,
+never inferred). The sensors line carries three clocks: Pine, MT5, the
+session caller, plus the independent engine and the alert expiry. The
+calendar clock is the FETCH (`feed_fetched_at`), one fetcher per box.
+Soak day 1 of 7 from 10 Oct 21:32Z. Real money NO-GO.
+
+**Laws added this window.**
+- Two instruments are two populations until the same bars give the same
+  signals in both; "same logic, different performance" is the finding.
+- A sensor's clock is `TimeGMT()`; a future stamp is CLOCK AHEAD, never
+  HEARD; the platform says it on the first row so the hundredth is right.
+- A new arm is named at the door (`normalize_system`), before its first
+  row; a witness that reads NEVER HEARD is not a finding until it has
+  spoken once.
+- A shared file beats a shared rate limit: one fetcher per box, whichever
+  process succeeds writes the cache, each asks the source at most hourly,
+  and a cached re-post says its fetch time so the reader ages it honestly.
+
+**Open on the first BSmt5 post** (OPEN_ITEMS 2026-10-11 21:00Z): read the
+sensors line, the route table's sensor column, the duplicates column and
+the sensor-version table, in that order.
+

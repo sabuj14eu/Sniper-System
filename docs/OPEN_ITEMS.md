@@ -1,3 +1,23 @@
+## 2026-10-11 (21:00Z) — DEPLOYED: platform 5.133, v7 PR 7 on the box; the MT5 door is built on every side
+
+State on the boxes, witnessed by Shyam's pulls: platform prints 5.133
+(5.131 fetch-clock, 5.132 third arm + MT5 witness, 5.133 route × sensor);
+v7 main carries sensor_system (7bd272c) and the calendar cache read (PR 6,
+PR 7); brain main carries the pusher cache + 429 fallback (PR 6). Nothing
+on the platform side is pending for the MT5 sensor.
+- **Waiting on the EA (MQL5 window):** the first BSmt5 post. On it, read in
+  this order: /v7 sensors line "MT5 sensor HEARD" (CLOCK AHEAD = TimeCurrent
+  instead of TimeGMT — fix before the second row); route table shows a
+  `BSmt5` sensor row (UNKNOWN = v7 did not write sensor_system on that row);
+  duplicates column 0 (a re-post of the same bar must merge, else signal_id
+  is not deterministic); sensor table MIXED SENSOR POPULATION (correct).
+- **Waiting on time:** the soak (day 1 of 7 from 10 Oct 21:32Z); the first
+  independent fill; exit cells reaching 20 per symbol; the first `feed
+  live` line in the brain's news_push.log after the 429 lifts.
+- **Unchanged:** real money NO-GO; TRUSTED_IPS 0.0.0.0/0; ASK-ROUTE-4; dead
+  COT dataset id; NQ-EA stamps server time; the 02 Oct vs 08 Oct "Pine
+  silence" date between the platform's sensor and the readiness report.
+
 ## 2026-10-11 (00:20Z) — THE MT5 SENSOR (BSmt5) IS DECIDED; the platform's door is built (v5.132)
 
 Shyam's decision, relayed from the bot side: build the MT5 sensor into the
