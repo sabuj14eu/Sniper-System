@@ -38,6 +38,21 @@ event_time > created_at + interval '30 minutes' order by id desc limit 20`
 names every offender.
 
 
+
+## The Pine twin's journal on the platform (opened 2026-10-11)
+
+`BrotherSniperULTIMATE_v18_MT5.mq5` (NRTR repo) journals to
+`/webhooks/brain/signal` under `system: BS-MT5` with the Pine's payload fields
+and the platform's status words (pending / executed / closed / cancelled) and
+outcomes (win / loss / be / open). The rows land on the signal pages today with
+no platform change. What is NOT built: a performance matrix for it like the
+NQ-EA one (`services/ea_performance.py` reads `NQ-EA` only; the twin's
+vocabulary is type SMART_SCALP / PULLBACK + outcome, not plan kinds). Build it
+only when the twin has n >= 20 closed fills to show, and keep it a separate
+population from v18 / v7 / NQ-EA (Evidence Authority). The label `BS-MT5`
+deliberately contains neither "18" nor "v7": `normalize_system` must never fold
+it into the brain streams - a test for that belongs with the matrix.
+
 ## NRTR EAs → Windows VPS, real account (opened 2026-10-10, Shyam's decision)
 
 Shyam moves the three NRTR EAs (metal 1.9.4, crypto 1.3.4, forex 1.0.5)
