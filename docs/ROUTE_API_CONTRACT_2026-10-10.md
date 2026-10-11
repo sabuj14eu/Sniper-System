@@ -163,3 +163,60 @@ rows as **refused invalid** and files no finding on them (v5.117). 6.4 CONFIRMED
 5. **Fills.** v7 fills reach the platform from the MT5 reporter and join by comment (attribution-v1);
    their route is taken from the traded v7 decision row. `TradeRecord.route` is v7's own journal and
    is not posted here — no ask, just the stated join.
+
+
+## 8. THE MT5 SENSOR (BSmt5) — Pine's successor on the brain's door (Shyam's decision 2026-10-11)
+
+**Decision, word for word (Shyam, 2026-10-11):** build the MT5 sensor into
+the brain's door as Pine's successor. Runs on C:\MT5_sensor (53081172,
+investor password, cannot trade). Payload = the Pine contract (system,
+signal, direction, signal_id, symbol, tf, entry, sl, tp, tp1, tp2, rr,
+grade, plus secret) with `system=BSmt5`, `pine_ver=mt5-sensor-<version>`,
+`payload_schema=2`, one post per closed bar, frozen per version. Bot side
+opens nginx and the ingress guard for 164.68.126.105, adds BSmt5 to v7's
+trust list, keeps it a separate population from v18 Pine rows. Start with
+the family v7 trades, SMART_SCALP 15m.
+
+**Platform status (v5.132, built before the first post):** `BSmt5` in any
+spelling normalises to the arm `mt5` — a THIRD arm beside `v18` and `v7`,
+never the v18 bucket. The sensors line on /v7 and /soak carries an "MT5
+sensor" witness with its own clock (NEVER HEARD until the first row, then
+HEARD / SILENT after 48 h / CLOCK AHEAD on a future stamp); silence after
+the first row is a soak finding (`mt5_silent`), a future stamp is
+`mt5_clock_ahead`. The sensor-version table lists `mt5-sensor-<version>`
+as its own instrument, so MIXED SENSOR POPULATION is said whenever Pine and
+MT5 rows share a page — by design, never pooled. Unknown keys pass through
+(append-only); nothing here dispatches.
+
+**The field list the platform needs on every post (the answer to "send me
+the field list you emit before the first post" — these are the platform's
+requirements; the emitter's list must cover them):**
+
+| key | requirement | why |
+|---|---|---|
+| `system` | `BSmt5` exactly, never `BSv18` | the arm; one word carries one fact |
+| `pine_ver` | `mt5-sensor-<semver>`; bump on EVERY logic change | the frozen-sensor law: a version that changes measures nothing |
+| `payload_schema` | `2` | lets a reader refuse a shape it does not know |
+| `signal_id` | deterministic: `MT5-<SYMBOL>-<tf>-<bar_ts>-<BUY\|SELL>` | a re-post of the same bar must dedupe (the platform merges by signal_id / pine_signal_id); a random id would double-count |
+| `fired_at` | epoch **milliseconds UTC** from `TimeGMT()` — never `TimeCurrent()` (server time, EET/EEST) | the two-witness clock law; the NQ-EA stamps server time and reads CLOCK AHEAD on every page |
+| `bar_ts` (new, append) | the CLOSED bar's open time, epoch ms UTC | joins the row to the candle it was born on; lets the platform catch the seasonal server-clock error per bar |
+| `symbol` | the platform's canonical name (GOLD, SILVER, US100, US30, GBPUSD, BTC, ETH, XRP …) | the funnel, lanes and exit replay key on it |
+| `broker_symbol` (new, append) | the raw MT5 symbol (XAUUSD, US100.cash …) | provenance; the platform never guesses the mapping |
+| `tf` | the Pine encoding: `"15"` for 15 m | same reader as Pine |
+| `signal` | the family name, `SMART_SCALP` first | the family cut |
+| `direction` | `BUY` / `SELL` | — |
+| `entry`, `sl`, `tp`, `tp1`, `tp2`, `rr`, `grade` | the Pine meanings, numbers as numbers | the exit replay reads the PRINTED stop on the v7 arm |
+| `account` | `53081172` | the sensor's identity line |
+| `origin` (new, append) | `mt5_sensor` | so no reader can mistake it for the session caller |
+| `secret` | in the body as Pine does | never logged, never echoed |
+
+**One ask back to the bot side (v7):** when v7 acts on a BSmt5 row, its
+decision row must carry `sensor_system: BSmt5` (and `BSv18` for Pine rows),
+so the platform can cut route × sensor. Today a v7 decision born from the
+MT5 sensor would read `pine_mirror` by mechanism and the two sensors would
+share a cell — exactly the pooling the decision forbids.
+
+**What the platform will say on the first post:** /v7 and /soak "MT5 sensor
+HEARD (0.0h ago · GOLD MT5-… · mt5-sensor-0.1)"; the funnel grows a third
+arm; the sensor table reads MIXED SENSOR POPULATION with the new version's
+first/last dates; nothing changes a gate.

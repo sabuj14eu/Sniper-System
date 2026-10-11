@@ -103,6 +103,12 @@ def normalize_system(system: str) -> str:
     Decision Lab filters and Data Health tiles match regardless of whether
     the sender says 'v7', 'BSv7', 'v18' or 'BSv18ULTIMATE'."""
     s = (system or "").lower()
+    # v5.132 — the MT5 sensor (BSmt5, Shyam's decision 2026-10-11) is the
+    # THIRD arm: Pine's successor on the brain's door, its own population,
+    # never pooled with v18 Pine rows. Checked first so no spelling of it
+    # can fall into the v18 bucket.
+    if "mt5" in s:
+        return "mt5"
     if "v7" in s:
         return "v7"
     if "18" in s:
