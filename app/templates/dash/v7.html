@@ -205,11 +205,12 @@ PLATFORM_SECRET=&lt;the platform's BB_BRAIN_WEBHOOK_SECRET&gt;</pre>
   <div class="text-[11px] text-slate-500 mb-2">No v7 decision in the window — every route cell is UNKNOWN. The first <span class="font-mono">route</span> values arrive after the v7 deploy of the source gate; rows from an older bot stay UNKNOWN and are never backfilled to pine.</div>
   {% else %}
   <table class="data w-full text-xs mb-1">
-    <tr class="text-slate-500"><th class="text-left">Route (v7's own word)</th><th class="text-left">Engine</th><th>Decisions</th><th>Traded</th><th>Refused by mode (control)</th><th>Refused invalid</th><th>Duplicates</th><th>With decision_id</th><th>Fills</th><th>Closed</th><th>Net (money)</th><th>Sample</th></tr>
+    <tr class="text-slate-500"><th class="text-left">Route (v7's own word)</th><th class="text-left">Engine</th><th class="text-left">Sensor (sensor_system)</th><th>Decisions</th><th>Traded</th><th>Refused by mode (control)</th><th>Refused invalid</th><th>Duplicates</th><th>With decision_id</th><th>Fills</th><th>Closed</th><th>Net (money)</th><th>Sample</th></tr>
     {% for c in rt.cells.rows %}
-    <tr data-route="{{ c.route }}"{% if c.engine %} data-engine="{{ c.engine }}"{% endif %}>
+    <tr data-route="{{ c.route }}"{% if c.engine %} data-engine="{{ c.engine }}"{% endif %} data-sensor="{{ c.sensor }}">
       <td class="font-mono {{ 'text-slate-500' if c.route == 'UNKNOWN' else 'text-slate-200' }}">{{ c.route }}</td>
       <td class="font-mono text-slate-400">{{ c.engine or '' }}</td>
+      <td class="font-mono {{ 'text-slate-500' if c.sensor == 'UNKNOWN' else 'text-slate-300' }}">{{ c.sensor }}</td>
       <td class="text-center">{{ c.n }}</td>
       <td class="text-center">{{ c.traded }}</td>
       <td class="text-center {{ 'text-sky-300' if c.mode_refusals }}">{{ c.mode_refusals }}</td>
@@ -222,7 +223,7 @@ PLATFORM_SECRET=&lt;the platform's BB_BRAIN_WEBHOOK_SECRET&gt;</pre>
       <td class="text-[10px] text-amber-400/80">{{ c.floor }}</td>
     </tr>
     {% if c.by_symbol %}
-    <tr data-route="{{ c.route }}" data-symbols="1"><td colspan="12" class="text-[10px] text-slate-500 pl-4">
+    <tr data-route="{{ c.route }}" data-symbols="1"><td colspan="13" class="text-[10px] text-slate-500 pl-4">
       by symbol: {% for r in c.by_symbol %}<span class="font-mono text-slate-400" data-symbol="{{ r.symbol }}">{{ r.symbol }}</span> n={{ r.n }} traded={{ r.traded }} fills={{ r.fills }} closed={{ r.closed }}{% if r.closed %} net={{ r.net }}{% endif %}{% if r.get('paper') %} · paper <b class="{{ 'text-rose-300' if r.paper.state in ('NO RECORD','UNMAPPED') else 'text-amber-300' if r.paper.state == 'THIN' else 'text-slate-300' }}" data-paper="{{ r.paper.state }}">{{ r.paper.state }}</b>{% if r.paper.n %} ({{ r.paper.lane }} n={{ r.paper.n }} {{ '%+.2f' % r.paper.net_r }}R gross){% endif %}{% endif %}{{ ' · ' if not loop.last }}{% endfor %}
     </td></tr>
     {% endif %}

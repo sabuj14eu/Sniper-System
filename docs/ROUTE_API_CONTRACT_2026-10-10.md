@@ -220,3 +220,17 @@ share a cell — exactly the pooling the decision forbids.
 HEARD (0.0h ago · GOLD MT5-… · mt5-sensor-0.1)"; the funnel grows a third
 arm; the sensor table reads MIXED SENSOR POPULATION with the new version's
 first/last dates; nothing changes a gate.
+
+
+**Status 2026-10-11 (bot side, relayed):** `sensor_system` is on v7 decision
+rows and trade records from v7 main 7bd272c (values as the payload named
+itself: BSv18, BSmt5, AUTOLIVE; absent = UNKNOWN). BSmt5 is trusted and
+gated like BSv18 in v7; the brain takes it on the council path unchanged.
+The door is OPEN for BSmt5 from 164.68.126.105 (nginx has no address list
+on /webhook/, the brain's ingress guard lists the VPS). The field list
+above is accepted as the contract: `fired_at` from TimeGMT(), `bar_ts` as
+the closed bar's open in UTC ms, `signal_id` MT5-<SYMBOL>-<tf>-<bar_ts>-<dir>,
+`origin=mt5_sensor`, `tf="15"`, secret in the body so the door can be locked
+later without a second change. The first post can go whenever the EA is
+ready. **Platform v5.133 reads `sensor_system`:** route cells are
+(route, engine, sensor); absent = UNKNOWN, never inferred.

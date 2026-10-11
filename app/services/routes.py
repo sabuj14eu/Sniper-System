@@ -290,18 +290,33 @@ def shadow(fw: dict) -> dict:
                      "said, not read as zero approvals")}
 
 
+SENSOR_UNKNOWN = "UNKNOWN"
+
+
+def sensor_of(p: dict) -> str:
+    """v5.133 — the SENSOR that fed a v7 decision, as v7 named it in
+    `sensor_system` (BSv18, BSmt5, AUTOLIVE — v7 main 7bd272c). Absent =
+    UNKNOWN, never inferred from the route: a pine_mirror row without the
+    word is not called Pine's. Pine and the MT5 sensor are two instruments;
+    their rows sit in two cells however they were routed."""
+    v = str((p or {}).get("sensor_system") or "").strip()
+    return v or SENSOR_UNKNOWN
+
+
 def cells(db: Session, since, until) -> dict:
-    """v7's decisions and fills in the window, BY ROUTE, n per cell. The
-    only keys that cross routes are labelled as counts of rows, never as
-    a population statistic."""
+    """v7's decisions and fills in the window, BY ROUTE × ENGINE × SENSOR,
+    n per cell. The only keys that cross cells are labelled as counts of
+    rows, never as a population statistic."""
     decisions = _v7_decisions(db, since, until)
     per: dict[str, dict] = {}
 
-    def cell(route, engine=""):
+    def cell(route, engine="", sensor=SENSOR_UNKNOWN):
         # v5.116 — ROUTE C is cut BY ENGINE: two engines are two populations
         # (a second registered engine must never pool with auto-live-v1).
-        return per.setdefault((route, engine), {
-            "route": route, "engine": engine, "n": 0, "statuses": Counter(), "traded": 0,
+        # v5.133 — and BY SENSOR: a BSmt5-born row never shares a cell with
+        # a BSv18-born one, whatever door it came through.
+        return per.setdefault((route, engine, sensor), {
+            "route": route, "engine": engine, "sensor": sensor, "n": 0, "statuses": Counter(), "traded": 0,
             "gate_refusals": 0, "mode_refusals": 0, "invalid_refusals": 0,
             "duplicates": 0, "with_decision_id": 0, "symbols": set(),
             "fills": 0, "closed": 0, "net": 0.0, "by_symbol": {}})
@@ -312,12 +327,13 @@ def cells(db: Session, since, until) -> dict:
         return c["by_symbol"].setdefault(symbol or "?", {
             "symbol": symbol or "?", "n": 0, "traded": 0, "fills": 0, "closed": 0, "net": 0.0})
 
-    route_by_sid: dict[str, tuple] = {}    # every spelling of a signal id → (route, engine)
+    route_by_sid: dict[str, tuple] = {}    # every spelling of a signal id → (route, engine, sensor)
     for e in decisions:
         p = e.raw_payload or {}
         r = route_of(p)
         eng = engine_of(p) if r == ROUTE_INDEPENDENT else ""
-        c = cell(r, eng)
+        sen = sensor_of(p)
+        c = cell(r, eng, sen)
         c["n"] += 1
         c["statuses"][e.status or "?"] += 1
         c["symbols"].add(e.symbol)
@@ -338,7 +354,7 @@ def cells(db: Session, since, until) -> dict:
         # copy of the same alert does not overwrite it
         for sp in spellings(e.signal_ref):
             if e.status in TRADED or sp not in route_by_sid:
-                route_by_sid[sp] = (r, eng)
+                route_by_sid[sp] = (r, eng, sen)
     # fills: broker rows attributed (attribution-v1: ticket or comment,
     # never symbol/direction) to a signal v7 decided on
     trades = (db.query(Trade)
@@ -355,7 +371,7 @@ def cells(db: Session, since, until) -> dict:
         if key is None:
             if s.system != "v7":
                 continue                     # a v18 fill is not v7's population
-            key = (UNKNOWN, "")
+            key = (UNKNOWN, "", SENSOR_UNKNOWN)
         c = cell(*key)
         sc = sym(c, t.symbol or s.symbol)
         c["fills"] += 1
@@ -368,7 +384,7 @@ def cells(db: Session, since, until) -> dict:
             sc["closed"] += 1
             sc["net"] = round(sc["net"] + net, 2)
     order = {r: i for i, r in enumerate(ROUTES)}
-    rows = sorted(per.values(), key=lambda c: (order.get(c["route"], 9), c["route"], c["engine"]))
+    rows = sorted(per.values(), key=lambda c: (order.get(c["route"], 9), c["route"], c["engine"], c["sensor"]))
     for c in rows:
         c["statuses"] = dict(c["statuses"])
         c["symbols"] = ", ".join(sorted(x for x in c["symbols"] if x)[:8])
@@ -381,8 +397,10 @@ def cells(db: Session, since, until) -> dict:
         c["floor"] = ("" if c["fills"] >= 20 else
                       f"n={c['fills']} fills — under the Evidence Law floor, this cell decides nothing")
     return {"rows": rows, "n_decisions": len(decisions), "n_fills": n_fills,
-            "note": ("one row per route the bot named, and per ENGINE inside independent_bot "
-                     "(UNSTATED = the record names none); UNKNOWN is the bot that said nothing, "
+            "note": ("one row per route the bot named, per ENGINE inside independent_bot "
+                     "(UNSTATED = the record names none), and per SENSOR the bot named in "
+                     "sensor_system (BSv18 · BSmt5 · AUTOLIVE; absent = UNKNOWN, never inferred "
+                     "from the route); UNKNOWN is the bot that said nothing, "
                      "never pine; gate refusals split into BY MODE (the other Pine-fed route, the "
                      "control sample) and INVALID (a payload that failed the gate's validation — "
                      "the gate working, not an error); fills join by ticket or comment "
