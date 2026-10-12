@@ -1,3 +1,20 @@
+## 5.134 — sensor versions are keyed by ARM: an MT5 row with pine_ver 18.12 is not Pine's 18.12
+
+**No schema change.**
+
+    cd /srv/brotherbot && git pull --ff-only && docker compose build --no-cache app && docker compose up -d app
+
+The first MT5-sensor row reached the platform on 2026-10-11 ~18:15Z
+(US30 PB-BUY-91565200) carrying `pine_ver 18.12` and a Pine-shaped id —
+not yet the §8 shape (`mt5-sensor-<version>`, `MT5-<SYMBOL>-…`). The route
+cells kept it apart (sensor_system), the sensors line named it, but the
+sensor-version table grouped by `pine_ver` alone and merged it into Pine's
+18.12 bucket: two instruments under one label, the exact pooling the
+decision forbids. Groups are now keyed (arm, version): Pine's labels are
+unchanged; an MT5 row reads `mt5 · 18.12`, and the table says MIXED.
+Asked of the EA (contract §8, unchanged): `pine_ver=mt5-sensor-<v>` and the
+deterministic `MT5-…` id before the second row.
+
 ## 5.133 — route cells are cut by SENSOR: v7's `sensor_system` read, absent = UNKNOWN
 
 **No schema change.**

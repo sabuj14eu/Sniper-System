@@ -713,10 +713,15 @@ def sensor_versions(db: Session) -> dict:
     from app.models.trading import Signal
     from app.services.market_time import aware
 
-    rows = (db.query(Signal.created_at, Signal.raw_payload)
+    rows = (db.query(Signal.created_at, Signal.raw_payload, Signal.system)
             .filter(Signal.system.in_(("v18", "v7", "mt5", "BSmt5"))).all())   # v5.132: the MT5 sensor is a version too
     groups: dict[str, dict] = {}
-    for created_at, payload in rows:
+    for created_at, payload, system in rows:
+        # v5.134 — the first MT5-sensor row on the box carried pine_ver
+        # "18.12" and merged into Pine's 18.12 bucket: two instruments, one
+        # label. The group key is (ARM, version); Pine's labels are unchanged
+        # and an MT5 row reads "mt5 · <version>", never Pine's word.
+        arm = "mt5" if "mt5" in str(system or "").lower() else "pine"
         # v4.91 CORRECTION: the real key is `pine_ver` and it has been in
         # every payload since v18.8 — v4.90 read `pine_v`/`pine_version`
         # (neither exists) and would have called EVERY signal UNSTAMPED
@@ -727,9 +732,9 @@ def sensor_versions(db: Session) -> dict:
         v = str((payload or {}).get("pine_ver")
                 or (payload or {}).get("pine_v")
                 or (payload or {}).get("pine_version") or "").strip()
-        key = v or "UNSTAMPED"
+        key = (v or "UNSTAMPED") if arm == "pine" else f"mt5 · {v or 'UNSTAMPED'}"
         ts = aware(created_at)
-        g = groups.setdefault(key, {"n": 0, "first": ts, "last": ts})
+        g = groups.setdefault(key, {"n": 0, "first": ts, "last": ts, "arm": arm})
         g["n"] += 1
         g["first"] = min(g["first"], ts)
         g["last"] = max(g["last"], ts)
