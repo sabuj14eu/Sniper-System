@@ -46,8 +46,18 @@ def test_bsmt5_is_its_own_arm_and_never_the_pine_sensor(client, user_client):
         assert "MT5 HEARD" in as_text(board(db))
         # the sensor-version table sees the third instrument (MIXED by design, never pooled)
         from app.services.evidence_integrity import sensor_versions
-        vers = {v["version"] for v in sensor_versions(db)["versions"]}
-        assert "mt5-sensor-0.1" in vers
+        vers = {v["version"]: v for v in sensor_versions(db)["versions"]}
+        assert "mt5 · mt5-sensor-0.1" in vers and vers["mt5 · mt5-sensor-0.1"]["arm"] == "mt5"
+        # v5.134 — the box's first MT5 row said pine_ver "18.12": it must NOT merge into Pine's 18.12 bucket
+        pine_1812 = vers.get("18.12", {}).get("n", 0)
+        r2 = client.post("/webhooks/brain/signal", headers=H, json={**body, "signal_id": "PB-BUY-91565200-MT5TEST",
+                                                                      "pine_ver": "18.12", "symbol": "US30"})
+        assert r2.status_code == 200
+        vers2 = {v["version"]: v for v in sensor_versions(db)["versions"]}
+        assert vers2["mt5 · 18.12"]["n"] >= 1 and vers2["mt5 · 18.12"]["arm"] == "mt5"
+        assert vers2.get("18.12", {}).get("n", 0) == pine_1812            # Pine's own bucket did not grow
+        db.query(Signal).filter(Signal.signal_id == "PB-BUY-91565200-MT5TEST").delete(synchronize_session=False)
+        db.commit()
         # silence on the third clock is its own finding; a future stamp is a clock fault, said as such
         later = R.sensors(db, now=utcnow() + timedelta(hours=R.MT5_SILENT_AFTER_H + 1))
         assert later["mt5"]["state"] == "SILENT" and any(f["kind"] == "mt5_silent" for f in R.sensor_findings(later))
