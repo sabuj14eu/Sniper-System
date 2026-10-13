@@ -716,3 +716,13 @@ def macro_scorecard_feed(db: Session = Depends(get_db), who: str = Depends(api_o
     from app.services.macro_scorecard import as_json, board
 
     return as_json(board(db))
+
+
+@router.get("/macro/engine")
+def macro_engine_feed(db: Session = Depends(get_db), who: str = Depends(api_or_brain)):
+    """v5.136 — MACRO ENGINE V1: components, asset contexts, the five
+    confidence layers and every contribution, from the shared snapshot
+    (COMPUTING when none exists yet). Read-only; reaches no executor."""
+    from app.services.macro_engine_snapshot import engine_context
+
+    return engine_context(db)

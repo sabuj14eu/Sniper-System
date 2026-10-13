@@ -1,8 +1,8 @@
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import date, datetime
 
-from sqlalchemy import Index, text, JSON, Boolean, DateTime, Float, ForeignKey, Integer, String, Text, UniqueConstraint
+from sqlalchemy import Index, text, JSON, Boolean, Date, DateTime, Float, ForeignKey, Integer, String, Text, UniqueConstraint
 from sqlalchemy import event as _sa_event
 from sqlalchemy import inspect as sa_inspect
 from sqlalchemy.orm import Mapped, mapped_column, relationship
@@ -1713,3 +1713,29 @@ class MetalTelemetry(Base):
     ea_fresh: Mapped[bool | None] = mapped_column(Boolean, nullable=True)   # the EA's own candle-freshness word
     payload: Mapped[dict] = mapped_column(JSON, default=dict)               # verbatim, append-only
     rule: Mapped[str] = mapped_column(String(24), default="metal-analysis-v1")
+
+
+class MacroObservation(Base):
+    """📚 ONE OFFICIAL OBSERVATION of a macro series (v5.136, macro-sources-v1).
+
+    `series` is the FRED id (PAYEMS, UNRATE, CPIAUCSL …), `period` the
+    observation date FRED stamps (the month, week or day the figure is
+    FOR), `value` as FRED publishes it (its own unit; `macro_sources.SERIES`
+    carries the transform to the calendar's quote). APPEND-ONLY: a later
+    fetch that shows a different value for the same period adds a row
+    with `revision_of` pointing at the one it supersedes — revision history
+    as seen HERE, dated by `first_seen_at`, never edited. `last_seen_at`
+    is the last fetch that confirmed this value (the source's freshness).
+    """
+
+    __tablename__ = "macro_observations"
+    __table_args__ = (Index("ix_macro_obs_series_period", "series", "period"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    series: Mapped[str] = mapped_column(String(32), index=True)
+    period: Mapped[date] = mapped_column(Date)
+    value: Mapped[float] = mapped_column(Float)
+    source: Mapped[str] = mapped_column(String(32), default="FRED")
+    first_seen_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    last_seen_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    revision_of: Mapped[int | None] = mapped_column(Integer, nullable=True)

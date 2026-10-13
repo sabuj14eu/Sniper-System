@@ -1,0 +1,117 @@
+{# 🏛 MACRO ENGINE V1 (v5.136) — the summary, then WHY: every score names
+   the contributions that made it and the ones that disagree. Five layers
+   kept apart: an 80/100 score is a weighted reading of the data, never an
+   80% probability. Analytical context only: no engine reads it, it gates
+   nothing, it reaches no executor. #}
+{% set E = engine %}
+<h2 class="text-xl font-bold text-white mt-8 mb-1">🏛 Macro Engine V1 — the economy in the Fed's analytical style</h2>
+<p class="text-sm text-slate-500 mb-3">Each indicator measured against its own history, its consensus and its previous reading; grouped into the questions the Fed asks; translated into a context for USD, Gold, Silver and US100 by printed weights. <b class="text-slate-300">{{ E.authority if E.snap_ready else 'analytical context only — read-only; no engine reads it, it gates nothing, it reaches no executor' }}.</b></p>
+
+{% if not E.snap_ready %}
+<div class="bg-slate-900 border border-dashed border-slate-700 rounded-xl p-4 mb-4 text-sm">
+  {% if E.snap_state == 'FAILED' %}<b class="text-rose-300">ENGINE FAILED</b> <span class="text-slate-400">{{ E.snap_error }}</span>
+  {% else %}<b class="text-amber-300">COMPUTING</b> <span class="text-slate-400">— the first snapshot is being built off the request path (sweeper, every {{ (E.snap_ttl_s // 60) }} min). Refresh in a minute.</span>{% endif %}
+</div>
+{% else %}
+{% set sc = {'SUPPORTIVE':'text-emerald-300','HEADWIND':'text-rose-300','BALANCED':'text-slate-200','UNKNOWN':'text-amber-300'} %}
+{% macro score_cell(v) -%}
+  {%- if v is none -%}<span class="text-amber-300">UNKNOWN</span>
+  {%- else -%}<span class="font-mono {{ 'text-emerald-300' if v > 15 else 'text-rose-300' if v < -15 else 'text-slate-200' }}">{{ '%+.0f'|format(v) }}</span><span class="text-slate-600">/100</span>{%- endif -%}
+{%- endmacro %}
+<div class="bg-slate-900 border border-slate-700 rounded-xl p-3 mb-3 text-xs text-slate-300">
+  snapshot computed {{ (E.snap_age_s // 60) }} min ago · as of {{ E.as_of[:16] }} UTC · {{ E.rule }} ·
+  calendar last post {% if E.sources.calendar.last_post_at %}{{ E.sources.calendar.age_min }} min ago{% else %}<span class="text-rose-300">never</span>{% endif %} ·
+  FRED {{ E.sources.fred.state }}{% if E.sources.fred.age_h is not none %} ({{ E.sources.fred.age_h }} h ago){% endif %} ·
+  feed actuals: <span class="{{ 'text-amber-300' if E.sources.feed_actuals.state == 'CARRIES NONE' else 'text-slate-200' }}" title="{{ E.sources.feed_actuals.note }}">{{ E.sources.feed_actuals.state }}</span>
+  <span class="text-slate-500" title="{{ E.sources.fred.note }}">· {{ E.sources.fred.note }}</span>
+</div>
+
+<div class="grid md:grid-cols-2 gap-3 mb-3">
+  <div class="bg-slate-900 border border-slate-800 rounded-xl p-3 text-sm" id="macro-engine-summary">
+    <div class="text-[11px] uppercase text-slate-500 mb-1">MACRO ENGINE V1 — summary</div>
+    <table class="w-full">
+      {% for key in ('inflation','labour','growth','fed') %}{% set c = E.components[key] %}
+      <tr><td class="py-0.5 text-slate-300">{{ c.name }}</td><td class="py-0.5 text-right">{{ score_cell(c.score) }}
+        <span class="text-[10px] text-slate-500">{{ c.state }} · {{ (c.completeness * 100)|round|int }}% of groups</span></td></tr>
+      {% endfor %}
+      {% set a = E.assets.USD %}
+      <tr class="border-t border-slate-800"><td class="py-0.5 text-slate-300">USD MACRO BIAS</td><td class="py-0.5 text-right"><b class="{{ sc[a.word] }}">{{ a.word }}</b> {{ score_cell(a.score) }}</td></tr>
+      <tr><td class="py-0.5 text-slate-300">REAL-YIELD CONFIRMATION</td><td class="py-0.5 text-right">
+        {% set y = E.components.yields %}{{ score_cell(y.score) }} <span class="text-[10px] text-slate-500">{{ E.confirmation.USD.state }} for USD</span></td></tr>
+      {% for asset in ('GOLD','SILVER','US100') %}{% set a = E.assets[asset] %}
+      <tr><td class="py-0.5 text-slate-300">{{ asset }} MACRO CONTEXT</td><td class="py-0.5 text-right"><b class="{{ sc[a.word] }}">{{ a.word }}</b> {{ score_cell(a.score) }}
+        <span class="text-[10px] text-slate-500">{{ E.confirmation[asset].state }}</span></td></tr>
+      {% endfor %}
+      <tr class="border-t border-slate-800"><td class="py-0.5 text-slate-300">DATA COMPLETENESS</td><td class="py-0.5 text-right font-mono">{{ E.layers.data_completeness.pct }}%
+        <span class="text-[10px] text-slate-500">{{ E.layers.data_completeness.with_actual }}/{{ E.layers.data_completeness.indicators }} with an actual · {{ E.layers.data_completeness.scoreable }} scoreable</span></td></tr>
+      <tr><td class="py-0.5 text-slate-300">HISTORICAL SAMPLE</td><td class="py-0.5 text-right font-mono">{{ E.layers.statistical_confidence.surprise_samples }} <span class="text-[10px] text-slate-500">stored surprises · {{ E.layers.statistical_confidence.track_record_n }} scored calls</span></td></tr>
+      <tr><td class="py-0.5 text-slate-300">PREDICTIVE VALIDATION</td><td class="py-0.5 text-right text-[11px]">
+        {% for asset, t in E.track_record.items() %}<span class="text-slate-400">{{ asset }}</span> <span class="{{ 'text-amber-300' if t.n < 20 else 'text-slate-200' }}">{{ t.status }}{% if t.hit_rate is not none %} {{ t.hit_rate }}% [{{ t.wilson.low }}–{{ t.wilson.high }}]{% endif %}</span>{% if not loop.last %} · {% endif %}{% endfor %}</td></tr>
+      <tr><td class="py-0.5 text-slate-300">CONFIDENCE</td><td class="py-0.5 text-right"><b class="{{ {'HIGHER':'text-emerald-300','MODERATE':'text-slate-200','LOW':'text-amber-300'}.get(E.confidence.word, 'text-amber-300') }}">{{ E.confidence.word }}</b>
+        <div class="text-[10px] text-slate-500">{{ E.confidence.why }}</div></td></tr>
+    </table>
+  </div>
+
+  <div class="bg-slate-900 border border-slate-800 rounded-xl p-3 text-sm">
+    <div class="text-[11px] uppercase text-slate-500 mb-1">why — the four asset contexts</div>
+    {% for asset in ('USD','GOLD','SILVER','US100') %}{% set a = E.assets[asset] %}
+    <div class="mb-2">
+      <b class="{{ sc[a.word] }}">{{ asset }} {{ a.word }}</b> {{ score_cell(a.score) }}
+      <span class="text-[10px] text-slate-500">completeness {{ (a.completeness * 100)|round|int }}% · {{ a.why }}</span>
+      <div class="text-xs text-slate-400 ml-2">
+        {% for d in a.drivers %}<span class="text-slate-300">{{ d.name }}</span> {{ '%+.0f'|format(d.score) }} × {{ d.weight }} → <span class="font-mono {{ 'text-emerald-300' if d.effect > 0 else 'text-rose-300' }}">{{ '%+.1f'|format(d.effect) }}</span>{{ ' (' ~ d.note ~ ')' if d.note }}{% if not loop.last %} · {% endif %}{% endfor %}
+        {% if a.conflicts %}<div class="text-amber-300/90">against: {% for d in a.conflicts %}{{ d.name }} {{ '%+.1f'|format(d.effect) }}{% if not loop.last %}, {% endif %}{% endfor %}</div>{% endif %}
+        {% set miss = a.rows | selectattr('effect', 'none') | list %}
+        {% if miss %}<div class="text-slate-600">unavailable: {% for d in miss %}{{ d.name }}{% if not loop.last %}, {% endif %}{% endfor %}</div>{% endif %}
+      </div>
+    </div>
+    {% endfor %}
+    <div class="text-[10px] text-slate-600">weights: {{ E.weights_source }}{% if E.context_weights %} · context weights applied: {% for k, v in E.context_weights.items() %}{{ k }} ×{{ v }}{% if not loop.last %}, {% endif %}{% endfor %}{% endif %}</div>
+  </div>
+</div>
+
+<details class="bg-slate-900 border border-slate-800 rounded-xl p-3 mb-3 text-sm">
+  <summary class="cursor-pointer text-slate-300">the ten components — contributions, conflicts, what is missing</summary>
+  <table class="w-full mt-2 text-xs">
+    <thead class="text-[10px] uppercase text-slate-600"><tr><th class="text-left p-1">component</th><th class="text-right p-1">score</th><th class="text-left p-1">contributions (group · weight · z-contribution)</th><th class="text-left p-1">missing</th></tr></thead>
+    <tbody>
+    {% for key, c in E.components.items() %}
+    <tr class="border-t border-slate-800 align-top">
+      <td class="p-1 text-slate-200">{{ c.name }}<div class="text-[10px] text-slate-500">{{ c.state }} · {{ c.why }}</div></td>
+      <td class="p-1 text-right">{{ score_cell(c.score) }}</td>
+      <td class="p-1 text-slate-400">
+        {% for k in c.contributions %}<div>{{ k.group if k.group is defined else k.label }} · w{{ k.weight }} · <span class="font-mono {{ 'text-emerald-300' if k.contribution > 0 else 'text-rose-300' if k.contribution < 0 else '' }}">{{ '%+.2f'|format(k.contribution) }}</span>{% if k.labels is defined %} <span class="text-slate-600">{{ k.labels|join(' + ') }}</span>{% endif %}{% if k.value is defined and k.value is not none %} <span class="text-slate-600">{{ k.value }}{{ k.unit }}{% if k.as_of %} as of {{ k.as_of }}{% endif %}</span>{% endif %}{% if k.note %} <span class="text-slate-600">({{ k.note }})</span>{% endif %}</div>{% endfor %}
+        {% if c.conflicts %}<div class="text-amber-300/90">disagree: {% for k in c.conflicts %}{{ k.group if k.group is defined else k.label }}{% if not loop.last %}, {% endif %}{% endfor %}</div>{% endif %}
+      </td>
+      <td class="p-1 text-slate-600">{% for m in c.missing %}{{ (m.labels|join('/')) if m.labels is defined else m.label }}{% if m.why is defined %} ({{ m.why }}){% endif %}{% if not loop.last %}; {% endif %}{% endfor %}</td>
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</details>
+
+<details class="bg-slate-900 border border-slate-800 rounded-xl p-3 mb-4 text-sm">
+  <summary class="cursor-pointer text-slate-300">every indicator — actual, previous, revision, consensus, surprise, trend, z, source, state</summary>
+  <table class="w-full mt-2 text-xs">
+    <thead class="text-[10px] uppercase text-slate-600"><tr>
+      <th class="text-left p-1">indicator</th><th class="text-right p-1">actual</th><th class="text-right p-1">previous</th><th class="text-right p-1">consensus</th>
+      <th class="text-right p-1">surprise z</th><th class="text-right p-1">z</th><th class="text-left p-1">trend</th><th class="text-left p-1">reading</th><th class="text-left p-1">source · state</th></tr></thead>
+    <tbody>
+    {% for f in E.indicators %}
+    <tr class="border-t border-slate-800 align-top {{ 'opacity-60' if f.actual is none }}">
+      <td class="p-1 text-slate-200">{{ f.label }} <span class="text-[10px] text-slate-600">{{ f.component }} · {{ f.kind }} · w{{ f.weight }}</span></td>
+      <td class="p-1 text-right font-mono text-slate-100">{% if f.actual is not none %}{{ f.actual }}{{ f.unit }}{% else %}·{% endif %}</td>
+      <td class="p-1 text-right font-mono text-slate-400">{% if f.previous is not none %}{{ f.previous }}{{ f.unit }}{% if f.revision %} <span class="text-amber-300" title="{{ f.revision_note }}">rev {{ '%+g'|format(f.revision) }}</span>{% endif %}{% else %}·{% endif %}</td>
+      <td class="p-1 text-right font-mono text-slate-400">{% if f.consensus is not none %}{{ f.consensus }}{{ f.unit }}{% else %}<span class="text-slate-600" title="{{ f.consensus_state }}">n/a</span>{% endif %}</td>
+      <td class="p-1 text-right font-mono" title="{{ f.surprise_scale }} (n={{ f.surprise_n }})">{% if f.surprise_z is not none %}{{ '%+.1f'|format(f.surprise_z) }}{% else %}·{% endif %}</td>
+      <td class="p-1 text-right font-mono {{ 'text-emerald-300' if f.contribution and f.contribution > 0.25 else 'text-rose-300' if f.contribution and f.contribution < -0.25 else 'text-slate-300' }}" title="{{ f.z_note }}">{% if f.z is not none %}{{ '%+.2f'|format(f.z) }}{% else %}·{% endif %}</td>
+      <td class="p-1 text-slate-400">{{ f.trend.word }}{% if f.trend.roc is not none %} <span class="text-slate-600">({{ '%+g'|format(f.trend.roc) }})</span>{% endif %}</td>
+      <td class="p-1 text-slate-400">{{ f.interpretation }}{% if f.implication %}<div class="text-slate-600">{{ f.implication }}</div>{% endif %}</td>
+      <td class="p-1 text-[10px]"><span class="text-slate-500">{{ f.actual_source or '—' }}</span><div class="font-bold {{ 'text-emerald-300' if f.state in ('RELEASED_WITH_ACTUAL','REVISED') else 'text-amber-300' }}">{{ f.state }}</div><span class="text-slate-600">{{ f.freshness }} · history n={{ f.history_n }} · quality {{ f.quality }}</span></td>
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  <p class="text-[10px] text-slate-500 mt-2">Formulas: flow series z = (latest − mean₃₆)/sd₃₆; stock series z on the 3-period change; surprise z = (actual − consensus)/sd of stored surprises (n≥6) else of the series' own changes; correlated indicators averaged in their group before weights 3/2/1; component = 33.3 × Σw·z/Σw over available groups; asset = Σw·component/Σ|w| over available components. Defaults, not validated — the validation row above measures them. <code class="text-slate-300">GET /api/v1/macro/engine</code>.</p>
+</details>
+{% endif %}

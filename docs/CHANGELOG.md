@@ -1,3 +1,77 @@
+## 5.136 — MACRO ENGINE V1: actuals have a source, every indicator is a distribution, four asset contexts explain themselves
+
+**Schema: one NEW table, `macro_observations` (created by `create_all` on
+restart; no ALTER).** `/readyz` must read `"schema":"MATCH"` after the restart.
+
+    cd /srv/brotherbot && git pull --ff-only && docker compose build --no-cache app && docker compose up -d app
+    docker compose exec -T app python -m scripts.macro_pull        # the first FRED pull, by hand (the sweeper repeats it every 6 h)
+
+### Why the scorecard read "0 released of 29" — the root cause
+The only calendar the platform receives is ForexFactory's this-week JSON,
+posted hourly by the brain. That file carries `forecast` and `previous`
+and NO `actual` — in 45 days and 219 USD rows not one arrived, and the
+brain's `build_events` maps a key the feed never sends. The v2.9 belief
+"the actual arrives via the hourly re-post" was never true of this feed;
+no parser, timestamp or identifier change could fill the column. The page
+now says so from the rows: `feed_carries_actuals` counts them and prints
+CARRIES NONE.
+
+### What ships
+- **`services/macro_sources.py`** (macro-sources-v1): the official series
+  behind each indicator on **FRED** (PAYEMS, UNRATE, CPIAUCSL, CPILFESL,
+  PCEPILFE, PPIFIS, RSAFS, HOUST, INDPRO, A191RL1Q225SBEA …) and the
+  financial-conditions series (DGS10, DFII10 real yield, T10YIE, DFF,
+  DFEDTARU, NFCI, DCOILWTICO, DTWEXBGS), fetched as public CSV, stored
+  APPEND-ONLY in `macro_observations` with `first_seen_at` / `last_seen_at`;
+  a changed value for the same period is a new row (`revision_of`) — the
+  revision history as seen here. ISM, NAHB, Conference Board and NAR
+  pending sales are proprietary: SOURCE_UNAVAILABLE by name. Pulled by the
+  sweeper every 6 h on its own thread (`BB_MACRO_PULL_IN_APP=false` to
+  stop); `scripts.macro_pull` runs one by hand; every pull writes a receipt
+  the page ages.
+- **The scorecard recovers actuals, labelled** (macro-scorecard-v3): a
+  past release without a figure reads FRED's value for its reference
+  period (transformed to the calendar's unit: payroll CHANGE in K, CPI
+  m/m or y/y per the title, claims in K …), else the NEXT release's
+  `previous` for the same indicator (lagged one cycle, said so). Never the
+  same row's previous or forecast. Each row carries `release_status` in
+  the §6 vocabulary: NOT_RELEASED · RELEASED_WITH_ACTUAL ·
+  RELEASED_NO_ACTUAL · SOURCE_UNAVAILABLE · REVISED · STALE · UNKNOWN
+  (PARSE_ERROR is the source receipt's word). Consensus has no free
+  history: the calendar's forecast is kept as it arrives, else
+  FORECAST_UNAVAILABLE.
+- **`services/macro_engine.py`** (macro-engine-v1): per indicator — latest,
+  previous and revision, consensus, surprise (standardised by the stored
+  surprise distribution when n≥6, else by the series' own sd, said which),
+  change, 3/12-period trend and rate of change, a z-score against its own
+  36-period distribution (flow series by level, stock series by 3-period
+  change), interpretation, implication, quality. Components: inflation,
+  labour, growth, consumer, activity (correlated measures averaged inside a
+  group before importance weights 3/2/1), fed policy pressure (core PCE y/y
+  minus the 2% objective, unemployment 3-month change, the 6-month target
+  path), USD (DXY 20/60-day momentum), yields (10y and REAL 10y change and
+  level), financial conditions (NFCI), energy (oil). Four asset contexts —
+  USD, GOLD, SILVER, US100 — from printed default weights (an admin
+  override lives in `system_settings` `macro_engine:weights`), context
+  weights ×1.5 for the binding mandate side, renormalised over AVAILABLE
+  components (partial is a result). Five layers kept apart: data
+  completeness, economic assessment, market confirmation (20-day move
+  agrees?), historical performance (the engine's own calls scored at 7
+  days, Wilson interval, PRELIMINARY under n=20), statistical confidence.
+  UNKNOWN is never contagious; a FAULT in one series names itself.
+- **Page and feed**: `/macro` carries the MACRO ENGINE V1 panel above the
+  scorecard — scores, assessments, drivers, conflicts, sources and ages;
+  `GET /api/v1/macro/engine`. A SNAPSHOT (`macro_engine_snapshot`, 10 min,
+  warmed by the sweeper), never a request.
+- **Safety unchanged**: nothing here dispatches, gates or reaches an
+  executor (tested); v7/v18 do not consult it.
+
+### Limitations, stated
+FRED vintages are "as first seen here", not ALFRED's — a revision that
+happened before the first pull is invisible. Consensus history accumulates
+from today. Geopolitical risk is NOT MEASURED (energy price is the proxy).
+Weights are defaults; the validation layer measures them and prints n.
+
 ## 5.135 — the board stops arguing with the market: feed clock, 1d weekends, index self-heal, soak days counted per soak
 
 **No schema change** (two plain indexes on `geo_events` are created BY the
