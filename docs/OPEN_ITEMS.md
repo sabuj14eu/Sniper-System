@@ -1,3 +1,49 @@
+## 2026-10-13 (22:50Z) — THE FOUR PASTED BOARDS: five platform faults fixed (v5.135), one real fault handed to the bot side
+
+Shyam pasted /admin/soak-history, /admin/engineering, /admin/data and
+/admin/services and asked for every alarm to be real. Traced in code
+(CHANGELOG 5.135): DXY "slow" was its nightly ICE pause measured on the FX
+weekend clock → the feed clock (`services/feed_clock.py`, learned from each
+symbol's own bars, two-witness rule, dead feeds fall back to the calendar);
+AUDUSD 1d "253 gaps (185 recent)" was every weekend of a daily series
+stamped at the broker's midnight → `backtest._weekend_closure`; SCHEMA
+DEGRADED on two plain geo_events indexes → the guard creates NON-unique
+indexes itself at startup (`schema_guard.heal_indexes`; UNIQUE stays a
+human's); "days with a record: 2, 6, 7" were September's records counted
+for October's soak → `history(started_at=…)`, and the sweeper now writes
+one record per soak day (`soak.maybe_record_daily`, actor `sweeper-daily`);
+the service map's "no writer since 2026-08-27" for 52901228 contradicted
+Data Health's 2-day-old heartbeat → WRITER SEEN, read from the rows.
+- **BOT SIDE (real, INC-0043, open 2 days):** a reporter registered to
+  platform user 14 posts a VPS heartbeat every minute with
+  `mt5_running=false` and has posted NO account heartbeat for 52901228
+  since ~11 Oct 17:xx (its last identity change, reporter-1.9.0 b4e30fb2).
+  Reporter 1.9.0 sends mt5_running=false exactly when `terminal_info()` is
+  None — the process is running and attached to no live terminal (its log
+  says `MT5 terminal_info() is None … BB_MT5_PATH=…`). On that VPS: is the
+  MT5 terminal for 52901228 running and logged in? Is BB_MT5_PATH pointing
+  at it? Restart the terminal, then the NSSM service; the platform clears
+  INC-0043 on the next heartbeat with mt5_running=true and /admin/data's
+  "MT5 52901228" tile reads 0m. If that reporter is NOT meant to exist
+  (one reporter serves both terminals by the 2026-09-02 record), stop its
+  service and say so — the platform then needs the user-14 registration
+  removed (a human decision: trades.account_id) and the record stands.
+- **BOT SIDE (optional, data):** BTC 1m/15m and AUDUSD 1m carry one
+  recent gap each — missing broker bars inside the reporter's re-send
+  window. `python mt5_reporter.py backfill` on the VPS (BB_BACKFILL_BARS
+  default 5000) refills any bar the broker still has; a gap that survives
+  it is the broker's, and the page is right to show it.
+- **Platform, after deploy:** /admin/engineering must read SCHEMA MATCH
+  "healed at startup: geo_events.ix_geo_events_source_tier,
+  geo_events.ix_geo_events_evidence_polarity"; candle_freshness GREEN "on
+  the feed clock" through DXY's 21:00–00:00 UTC pause (INC-0046 resolves
+  itself); /admin/data AUDUSD 1d READY; /admin/soak-history "this soak …
+  days with a record: 4" within one sweep of the restart (actor
+  sweeper-daily). A learned clock needs 14 days of bars: symbols younger
+  than that are named "on the calendar clock" and judged as before.
+- **Unchanged:** real money NO-GO; TRUSTED_IPS 0.0.0.0/0; ASK-ROUTE-4; the
+  first BSmt5 post in §8 shape; the 2 Oct vs 8 Oct Pine-silence date.
+
 ## 2026-10-11 (21:00Z) — DEPLOYED: platform 5.133, v7 PR 7 on the box; the MT5 door is built on every side
 
 State on the boxes, witnessed by Shyam's pulls: platform prints 5.133

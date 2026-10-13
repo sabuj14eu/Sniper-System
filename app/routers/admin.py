@@ -5,7 +5,7 @@ and super-admin tools (feature flags, system settings, maintenance mode)."""
 from __future__ import annotations
 
 import secrets
-from datetime import timedelta
+from datetime import datetime, timedelta, timezone
 
 from fastapi import APIRouter, Depends, Form, HTTPException, Request
 from fastapi.responses import RedirectResponse
@@ -358,8 +358,9 @@ def soak_history_page(request: Request, db: Session = Depends(get_db),
     update or delete a soak_snapshots row."""
     from app.services.soak import history, soak_window
 
+    w = soak_window(db)
     return _page(request, "soak_history", user, "soak_history",
-                 h=history(db), w=soak_window(db))
+                 h=history(db, started_at=w.get("started_at")), w=w)
 
 
 def _identity_board(db: Session) -> dict:
@@ -767,6 +768,7 @@ def data_health(request: Request, db: Session = Depends(get_db), user: User = De
     streams. Iron Rule 5 applied to data: stale rows, not green endpoints,
     are the truth — and 'alive' is never proof of 'producing'."""
     from app.models.trading import Candle, DecisionEvent, MT5Account
+    from app.services.feed_clock import open_age_minutes
     from app.services.market_time import TF_SECONDS, WEEKEND_247, market_reference_time
 
     from datetime import timezone as _tz
@@ -823,11 +825,18 @@ def data_health(request: Request, db: Session = Depends(get_db), user: User = De
         # Expected vs actual: candle age alone misleads (a 4h bar being 2h
         # old is normal). Compare against the market clock and show when the
         # next bar is due.
-        ref = market_reference_time(symbol, now)
         market_open = symbol in WEEKEND_247 or now.weekday() < 5
-        eff_age = age_minutes(None) if last_ts is None else int(
-            max(0, (ref - (last_ts if last_ts.tzinfo else last_ts.replace(
-                tzinfo=__import__("datetime").timezone.utc))).total_seconds()) // 60)
+        # v5.135 — the same feed clock the engineering check reads: silence
+        # is aged over the symbol's OPEN hour-of-week slots (learned from
+        # its own bars), so DXY's nightly pause is not DELAYED here while
+        # the board says current. Under two weeks of bars → calendar clock.
+        fclock = "calendar"
+        if last_ts is None:
+            eff_age = None
+        else:
+            eff_age, fclock = open_age_minutes(db, symbol, last_ts, now)
+            eff_age = int(eff_age)
+        clock_word = "feed clock" if fclock == "learned" else "market clock"
         if market_open:
             next_close_in = tf_sec // 60 - int(now.timestamp() // 60) % (tf_sec // 60)
         else:
@@ -835,13 +844,14 @@ def data_health(request: Request, db: Session = Depends(get_db), user: User = De
         if age is None:
             sched, sched_color, sched_why = "NO DATA", "red", "no candles ingested"
         elif eff_age <= tf_min * 2:
-            sched, sched_color, sched_why = "ON SCHEDULE", "green", "last close within 2 bars"
+            sched, sched_color = "ON SCHEDULE", "green"
+            sched_why = f"last close within 2 bars ({clock_word})"
         elif eff_age <= tf_min * 6:
             sched, sched_color = "DELAYED", "yellow"
-            sched_why = f"last close {eff_age}m ago vs {tf_min}m bar (market clock)"
+            sched_why = f"last close {eff_age}m of open time ago vs {tf_min}m bar ({clock_word})"
         else:
             sched, sched_color = "STALE", "red"
-            sched_why = f"no closed bar for {eff_age}m on the market clock"
+            sched_why = f"no closed bar for {eff_age}m of open time on the {clock_word}"
 
         integ = _feed_integrity(db, symbol, tf, count, last_ts)
         feeds.append({"symbol": symbol, "tf": tf, "count": count, "age": age,
@@ -935,6 +945,10 @@ def data_health(request: Request, db: Session = Depends(get_db), user: User = De
 # missing its cover is ignored, so a half-written line cannot silence a
 # genuinely dead reporter.
 REPORTER_COVERAGE = {"52901228": "52834417"}
+# v5.135 — the date the coverage record speaks from. A heartbeat AFTER it
+# contradicts the record; one before it is the history the record already
+# knew. Compared, never assumed.
+REPORTER_COVERAGE_SINCE = datetime(2026, 8, 27, tzinfo=timezone.utc)
 
 
 
@@ -1029,7 +1043,7 @@ def service_map(request: Request, db: Session = Depends(get_db), user: User = De
     # -- Windows VPS --------------------------------------------------------
     by_login: dict = {}
     for acc in db.query(MT5Account).all():
-        info = by_login.setdefault(acc.login, {"count": 0, "latest": None})
+        info = by_login.setdefault(acc.login, {"count": 0, "latest": None, "users": []})
         info["count"] += 1
         hb = acc.last_heartbeat_at
         if hb is not None:
@@ -1037,6 +1051,16 @@ def service_map(request: Request, db: Session = Depends(get_db), user: User = De
                 hb = hb.replace(tzinfo=_tz.utc)
             if info["latest"] is None or hb > info["latest"]:
                 info["latest"] = hb
+        info["users"].append((acc.user_id, age_minutes(hb), acc.status))
+
+    def _who(info) -> str:
+        """Every registration of a login, with the heartbeat each has seen —
+        so "delete the stale one" names a row instead of a guess."""
+        return ", ".join(
+            f"user {uid}: " + ("never heartbeated" if a is None else f"heartbeat {a}m ago")
+            + (f" [{st}]" if st and st != "active" else "")
+            for uid, a, st in sorted(info["users"]))
+
     vps_rows = []
     for login, info in sorted(by_login.items()):
         a = age_minutes(info["latest"])
@@ -1049,16 +1073,37 @@ def service_map(request: Request, db: Session = Depends(get_db), user: User = De
         # human fact, not an inference from silence: "quiet long enough,
         # therefore not expected" would let a genuinely dead reporter
         # excuse itself by staying dead.
+        #
+        # v5.135 — AND A RECORD THE DATA CONTRADICTS IS NOT REPEATED. On
+        # 2026-10-13 this row still read "no writer since 2026-08-27" while
+        # Data Health, one click away, showed the same login heartbeated
+        # two days earlier by a second registration. Two pages, one login,
+        # two truths. The recorded fact is kept and dated; when a heartbeat
+        # exists the row says WRITER SEEN with who and when, and the map
+        # stops asserting what the rows disprove.
         covered_by = REPORTER_COVERAGE.get(str(login))
-        if covered_by:
+        if covered_by and (info["latest"] is None or info["latest"] <= REPORTER_COVERAGE_SINCE):
             vps_rows.append(row(
                 f"MT5 {login} (no own reporter)", "shared (read-only)",
                 "covered by the reporter attached to " + covered_by,
                 "MT5 terminal", "NOT EXPECTED", "slate",
                 f"by design one reporter serves both terminals; this login has "
-                f"had no writer since 2026-08-27 and is not expected to. "
-                f"Liveness for it is whatever {covered_by} reports.",
+                f"had no writer since 2026-08-27 (recorded 2026-09-02) and none "
+                f"has been measured since. Liveness for it is whatever "
+                f"{covered_by} reports.",
                 action="keep — expect no heartbeat here"))
+            continue
+        if covered_by:
+            vps_rows.append(row(
+                f"MT5 {login} (recorded as covered by {covered_by})", "shared (read-only)",
+                "the record says no own reporter; the rows say a writer exists",
+                "MT5 terminal", "WRITER SEEN", "amber",
+                f"the record (2026-09-02) says this login has had no writer since "
+                f"2026-08-27, but it was heartbeated {a}m ago — {_who(info)}. A record "
+                f"the data contradicts is not repeated: either a second reporter was "
+                f"installed for this login or the shared reporter was pointed at it. "
+                f"Liveness here is measured from that heartbeat, not from the record.",
+                action="decide: re-record the coverage, or remove the registration that heartbeats nothing"))
             continue
         vps_rows.append(row(
             f"BrotherBotReporter service → MT5 {login}", "shared (read-only)",
@@ -1093,7 +1138,10 @@ def service_map(request: Request, db: Session = Depends(get_db), user: User = De
     for login, info in by_login.items():
         if info["count"] > 1:
             conflicts.append(f"MT5 login {login} is registered {info['count']}× on the platform "
-                             "— liveness already dedupes, but delete the stale registration.")
+                             f"({_who(info)}) — liveness already dedupes; the registration that "
+                             "has never heartbeated is the stale one. Deleting a registration "
+                             "orphans the trades filed under it (trades.account_id), so it is a "
+                             "human decision, never done from here.")
     # Multi-source feeds are ONE fact, not one warning per symbol/tf: both
     # reporters (one per MT5 account, same broker) have contributed bars.
     # Harmless — upserts are idempotent, provenance recorded — but worth one

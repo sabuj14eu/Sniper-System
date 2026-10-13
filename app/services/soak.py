@@ -51,6 +51,10 @@ from app.models.trading import (DecisionEvent, DeskMessage, MT5Account, Signal,
                                 SignalEvent, Trade)
 from app.models.user import AuditLog, utcnow
 
+import logging
+
+log = logging.getLogger("brotherbot.soak")
+
 RULE = "soak-v1"
 SOAK_DAYS = 7
 CLEAN, FINDING, CANNOT_SEPARATE, UNKNOWN, NOT_MEASURED = (
@@ -861,10 +865,52 @@ def record_snapshot(db: Session, actor: str, now: datetime | None = None) -> dic
     return b
 
 
-def history(db: Session, limit: int = 60) -> dict:
+DAILY_ACTOR = "sweeper-daily"
+
+
+def maybe_record_daily(db: Session, now: datetime | None = None) -> dict | None:
+    """v5.135 — ONE record per soak day, written by the sweeper on the first
+    sweep of each day of a RUNNING soak (and once more on completion, as
+    day 7), unless a record for that (start, day) already exists — a hand
+    `--record` the same day is kept and nothing is added.
+
+    WHY. The 2026-09 soak ended with records on days 2, 6 and 7 of seven;
+    the 2026-10 soak reached day 4 with none. "A day without a record is a
+    day whose evidence is only the live page" was true, and the warning
+    that said so did nothing about it. The v5.31 law stands unchanged: the
+    PAGE never runs the command and nothing can edit or delete a record.
+    The sweeper is not the page; it writes the same immutable row the
+    command writes, with its own actor name, so every record still says
+    who produced it. Never raises: a failed record is logged, and the day
+    is retried on the next sweep."""
+    now = now or utcnow()
+    w = soak_window(db, now)
+    if w["state"] == "NOT_STARTED" or not w.get("day"):
+        return None
+    day, started = w["day"], _aware(w["started_at"])
+    for r in db.query(SoakSnapshot).filter(SoakSnapshot.soak_day == day).all():
+        if r.soak_started_at is not None and _aware(r.soak_started_at) == started:
+            return None
+    try:
+        return record_snapshot(db, actor=DAILY_ACTOR, now=now)
+    except Exception:                            # noqa: BLE001 — a monitor never takes down the sweep
+        db.rollback()
+        log.exception("daily soak record failed (day %s)", day)
+        return None
+
+
+def history(db: Session, limit: int = 60, started_at: datetime | None = None) -> dict:
     """Every record, newest first, each with its DELTA against the record
     before it: dimensions whose state changed, findings that appeared,
-    findings that are gone. The records themselves are never touched."""
+    findings that are gone. The records themselves are never touched.
+
+    v5.135 — `days_covered` counts only the records of THE SOAK NOW RUNNING
+    (`started_at`, the window's own start). On 2026-10-13 the page read
+    "day 4 of 7 · days with a record: 2, 6, 7" — those days were
+    September's soak (started 10 Sep), shown as if they covered October's
+    (started 10 Oct), and the one true fact — that the running soak had
+    no record at all — was invisible. Earlier soaks' records stay listed;
+    they are counted apart."""
     rows = db.query(SoakSnapshot).order_by(SoakSnapshot.id.desc()).limit(limit).all()
     out = []
     for i, r in enumerate(rows):
@@ -882,8 +928,12 @@ def history(db: Session, limit: int = 60) -> dict:
                 delta["gone_findings"] += [f"{d['key']}: {k} {ref}" for k, ref in sorted(theirs - mine, key=str)]
         out.append({"row": r, "delta": delta,
                     "states": {d["key"]: d.get("state") for d in (r.dims or [])}})
-    days = sorted({r.soak_day for r in rows if r.soak_day})
+    mine = [r for r in rows
+            if started_at is not None and r.soak_started_at is not None
+            and _aware(r.soak_started_at) == _aware(started_at)]
+    days = sorted({r.soak_day for r in mine if r.soak_day})
     return {"rule": RULE, "records": out, "n": len(rows), "days_covered": days,
+            "n_this_soak": len(mine), "n_earlier": len(rows) - len(mine),
             "note": ("append-only: every record is the board as it was when recorded, "
                      "with the system that produced it; nothing here can edit or delete one")}
 

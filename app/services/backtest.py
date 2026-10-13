@@ -25,11 +25,11 @@ from __future__ import annotations
 import hashlib
 import json
 import random
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from statistics import pstdev
 
 from app.models.trading import Candle
-from app.services.market_time import WEEKEND_247, aware, session_of
+from app.services.market_time import aware, session_of
 
 ENGINE_VERSION = "2.1.0"
 MIN_CANDLES = 200
@@ -62,6 +62,44 @@ def quality_tier(count: int) -> dict:
     return {"tier": "STRONG", "color": "green", "note": "strong historical sample"}
 
 
+WEEKEND_MIN = 48 * 60   # Friday ~22:00 → Sunday ~22:00 UTC: the one closure every 24/5 market shares
+
+
+def _weekend_closure(prev, ts, delta_min: float, tf_min: int, symbol: str) -> bool:
+    """Is the hole between two consecutive bars the WEEKEND, not a gap?
+
+    The original test — prev on a Friday, next on a Sunday/Monday — is
+    right for every intraday bar and wrong for every DAILY bar: MT5 stamps
+    a 1d bar at the broker's midnight (EET/EEST), which the platform stores
+    in UTC, so "Friday's" daily bar is stamped Thursday 21:00/22:00 UTC and
+    "Monday's" is stamped Sunday. Every weekend of AUDUSD 1d therefore
+    counted as a gap: 253 gaps on 2026-10-13, 185 of them "recent", and a
+    complete four-year daily series read GAPS - LIMITED while its 15m
+    sibling read READY. Same bars, two verdicts.
+
+    v5.135: a hole is the weekend when it contains Saturday noon UTC and,
+    once the 48 h closure is taken out, what remains is under the same
+    1.5-bar tolerance every other hole is judged by. A missing Friday
+    daily bar (a 96 h hole) is still a gap; a missing bar beside the
+    weekend edge hides inside the tolerance exactly as it always did.
+    """
+    from app.services.market_time import trades_weekend
+
+    if trades_weekend(symbol):
+        return False
+    if prev.weekday() == 4 and ts.weekday() in (6, 0):
+        return True
+    if delta_min - WEEKEND_MIN > tf_min * 1.5:
+        return False
+    # the first Saturday 12:00 UTC after prev — does the hole span it?
+    days_ahead = (5 - prev.weekday()) % 7
+    saturday_noon = (prev + timedelta(days=days_ahead)).replace(
+        hour=12, minute=0, second=0, microsecond=0)
+    if saturday_noon <= prev:
+        saturday_noon += timedelta(days=7)
+    return prev < saturday_noon < ts
+
+
 def validate_candles(candles: list[Candle], tf: str, symbol: str) -> dict:
     """Data integrity report — shown before any backtest and on Data Health."""
     n = len(candles)
@@ -90,9 +128,7 @@ def validate_candles(candles: list[Candle], tf: str, symbol: str) -> dict:
             elif delta_min > tf_min * 1.5:
                 # Friday-close → Sunday/Monday-open is a market closure,
                 # not a data gap (crypto has no such closure).
-                weekend_closure = (symbol not in WEEKEND_247
-                                   and prev.weekday() == 4 and ts.weekday() in (6, 0))
-                if not weekend_closure:
+                if not _weekend_closure(prev, ts, delta_min, tf_min, symbol):
                     gaps += 1
                     gap_details.append({"after": prev.strftime("%Y-%m-%d %H:%M"),
                                         "missing_bars": int(delta_min // tf_min) - 1,

@@ -158,6 +158,63 @@ def check_schema(engine) -> dict:
     return out
 
 
+def heal_indexes(engine, result: dict) -> list[str]:
+    """v5.135 — the one migration that can never refuse data is run by the
+    platform itself: `CREATE INDEX IF NOT EXISTS` for every NON-unique index
+    the models declare and the database lacks.
+
+    WHY. `create_all` never adds an index to an existing table, so every
+    release that adds a plain index to a table that already exists leaves
+    the box DEGRADED until a human pastes the CREATE the guard printed.
+    geo_events did it on 2026-10-13 (two indexes, two sweeps of amber on
+    /admin/engineering). A plain index has no failure mode on data — it
+    cannot collide, cannot refuse a row, cannot widen anything — and the
+    guard already knows its exact DDL. Running it is the "migrate" step of
+    backup → migrate → restart → verify for the one class of change where
+    the migration is mechanical.
+
+    WHAT IS NEVER HEALED HERE: a UNIQUE index (duplicates make it fail —
+    the v5.23 twin story), a column, a table, a stray constraint. Those
+    stay DOWN/DEGRADED with their DDL, for a human and a backup.
+    Returns the names created; never raises (a failed heal is logged and
+    the guard's next read says DEGRADED exactly as before)."""
+    from sqlalchemy import text
+
+    from app.database import Base
+
+    missing = set(result.get("missing_indexes") or [])
+    attempted: list[str] = []
+    if not missing:
+        return []
+    for table in Base.metadata.sorted_tables:
+        for idx in table.indexes:
+            key = f"{table.name}.{idx.name}"
+            if key not in missing or idx.unique or not idx.name:
+                continue
+            # The guard's own DDL carries IF NOT EXISTS: four uvicorn workers
+            # start together and each runs this, so the statement must be
+            # one that a second runner can issue after the first.
+            ddl = next((d for d in result.get("ddl", [])
+                        if d.startswith(f"CREATE INDEX IF NOT EXISTS {idx.name} ")), None)
+            try:
+                with engine.begin() as conn:
+                    if ddl:
+                        conn.execute(text(ddl))
+                    else:
+                        idx.create(conn, checkfirst=True)
+                log.warning("SCHEMA HEALED — created missing index %s", key)
+            except Exception as exc:                 # noqa: BLE001 — a state, never a crash
+                # a sibling worker may have won the race; the re-check below decides
+                log.error("SCHEMA heal of %s: %s: %s — measured again below",
+                          key, type(exc).__name__, str(exc)[:200])
+            attempted.append(key)
+    if not attempted:
+        return []
+    after = check_schema(engine)                     # measured, never assumed
+    still = set(after.get("missing_indexes") or [])
+    return [k for k in attempted if k not in still]
+
+
 def run_at_startup(app, engine) -> dict:
     """Store the verdict on app.state and say it in the log, loudly when
     it matters. The middleware and /readyz read app.state.schema."""
@@ -165,7 +222,12 @@ def run_at_startup(app, engine) -> dict:
 
     result = check_schema(engine)
     mode = (getattr(get_settings(), "schema_guard", "down") or "down").lower()
+    healed: list[str] = []
+    if result["state"] == DEGRADED and mode != "off":
+        healed = heal_indexes(engine, result)
+        result = check_schema(engine)            # every worker converges on the measurement
     result["mode"] = mode
+    result["healed"] = healed
     app.state.schema = result
     if result["state"] == DOWN:
         log.critical("SCHEMA %s — code is ahead of its migration: missing %s. "
@@ -181,8 +243,9 @@ def run_at_startup(app, engine) -> dict:
         log.error("SCHEMA %s — the guard could not read the database: %s",
                   UNCHECKED, result["error"])
     else:
-        log.info("SCHEMA %s — %d tables, %d columns match the models",
-                 MATCH, result["checked_tables"], result["checked_columns"])
+        log.info("SCHEMA %s — %d tables, %d columns match the models%s",
+                 MATCH, result["checked_tables"], result["checked_columns"],
+                 f" (healed at startup: {', '.join(healed)})" if healed else "")
     return result
 
 

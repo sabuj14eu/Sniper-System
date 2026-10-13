@@ -21,8 +21,8 @@
       'DOWN':'bg-rose-500/10 border-rose-600/40'}.get(sch.get('state'), 'bg-slate-900 border-slate-700') }}">
   <b class="{{ {'MATCH':'text-emerald-300','DEGRADED':'text-amber-300','DOWN':'text-rose-300'}.get(sch.get('state'), 'text-slate-300') }}">🧱 SCHEMA {{ sch.get('state') }}</b>
   <span class="text-slate-400">
-    {% if sch.get('state') == 'MATCH' %}— {{ sch.get('checked_tables') }} tables, {{ sch.get('checked_columns') }} columns match the models (measured at startup, not assumed).
-    {% elif sch.get('state') == 'DEGRADED' %}— every column exists; missing index(es) <span class="font-mono">{{ sch.get('missing_indexes') | join(', ') }}</span>: rows answer, a guarantee is absent. Run the CREATE below.
+    {% if sch.get('state') == 'MATCH' %}— {{ sch.get('checked_tables') }} tables, {{ sch.get('checked_columns') }} columns match the models (measured at startup, not assumed).{% if sch.get('healed') %} Healed at startup: <span class="font-mono">{{ sch.get('healed') | join(', ') }}</span> — plain index(es) the models declare and the database lacked, created with CREATE INDEX IF NOT EXISTS and measured again.{% endif %}
+    {% elif sch.get('state') == 'DEGRADED' %}— every column exists; missing index(es) <span class="font-mono">{{ sch.get('missing_indexes') | join(', ') }}</span>: rows answer, a guarantee is absent. {% if sch.get('healed') %}Healed at startup: <span class="font-mono">{{ sch.get('healed') | join(', ') }}</span>; what remains is UNIQUE (it can refuse data) and is a human's to run — the CREATE below.{% else %}A plain index is created at startup; this one is UNIQUE or the heal failed (see the app log) — run the CREATE below.{% endif %}
     {% elif sch.get('state') == 'DOWN' %}— the database lacks <span class="font-mono">{{ (sch.get('missing_tables', []) + sch.get('missing_columns', [])) | join(', ') }}</span>. {{ 'Every request answers 503 until the migration runs.' if sch.get('mode') == 'down' else 'BB_SCHEMA_GUARD=warn: serving anyway, by explicit choice.' }}
     {% else %}— not checked{% if sch.get('error') %}: {{ sch.get('error') }}{% endif %}. UNCHECKED is not MATCH.{% endif %}
   </span>
