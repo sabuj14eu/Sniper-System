@@ -51,7 +51,7 @@ have three different fixes.
 from __future__ import annotations
 
 import re
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 
 from sqlalchemy.orm import Session
 
@@ -59,7 +59,7 @@ from app.models.trading import EconomicEvent
 from app.services.market_time import aware
 from app.services.news_state import calendar_facts
 
-RULE = "macro-scorecard-v2"
+RULE = "macro-scorecard-v3"
 
 # Why a cell is empty. The whole point of v5.48: "UNKNOWN" was one word
 # for four different situations, and they do not share a fix.
@@ -197,42 +197,118 @@ def board(db: Session, now: datetime | None = None,
         return ("NO ACTUAL", f"the calendar posted {len(after)} time(s) after this release and carried "
                              f"no actual for it")
 
+    # v5.136 — WHERE AN ACTUAL CAN COME FROM, in order, each labelled:
+    # (1) the feed's own `actual` (never seen on this feed — CARRIES NONE);
+    # (2) FRED, the official series behind the release, transformed to the
+    #     calendar's unit (services/macro_sources);
+    # (3) the NEXT release's `previous` for the same indicator — the feed
+    #     names there what THIS release printed, lagged one cycle. It is not
+    #     the same row's previous (that would be inventing a result).
+    from app.services import macro_sources as src
+
+    def _fred_actual(label: str, e: EconomicEvent) -> tuple[str | None, str, date | None]:
+        spec = src.SERIES.get(label) or {}
+        if not spec.get("fred"):
+            return None, spec.get("why", ""), None
+        try:
+            from app.services.macro_engine import derived_series, reference_period
+
+            hist = src.series_history(db, spec["fred"], limit=60)
+            series = derived_series([(o.period, o.value) for o in hist],
+                                    src.transform_for(e.title, spec), spec.get("scale", 1.0))
+            release = aware(e.event_time).date()
+            ref = reference_period(spec.get("freq", "M"), release)
+            usable = [(d, v) for d, v in series if d <= ref]
+            if not usable:
+                return None, f"FRED:{spec['fred']} holds no period ≤ {ref}", None
+            d, v = usable[-1]
+            return f"{v:g}{spec.get('unit', '')}", f"FRED:{spec['fred']} period {d}", d
+        except Exception as exc:                 # noqa: BLE001 — a missing table is a state
+            return None, f"FRED read failed: {type(exc).__name__}", None
+
     cats = []
     for cat_name, patterns in CATEGORIES:
         # Newest RELEASED wins for the comparison; if an indicator has no
         # released row we still want to show its next scheduled one rather
         # than drop it, which is what used to empty the table.
-        released: dict[str, EconomicEvent] = {}
-        pending: dict[str, EconomicEvent] = {}
+        # v5.136 — WHICH ROW IS "LATEST". The old rule kept the LAST pending
+        # row seen in a newest-first scan, i.e. the OLDEST row in the window:
+        # on 13 Oct the board showed 2 Sep releases as the latest. Now, per
+        # label: the newest PAST row whose figure is known (feed, FRED, or the
+        # next release's `previous`); else the newest past row as NO_FIGURE;
+        # else the soonest SCHEDULED row. `next_at` is the soonest future row.
+        past: dict[str, list[EconomicEvent]] = {}
+        future: dict[str, list[EconomicEvent]] = {}
         for e in rows:                                   # newest first
             hit = _match(e.title, patterns)
             if hit is None:
                 continue
-            label = hit[0]
-            if e.actual not in (None, ""):
-                released.setdefault(label, e)
-            else:
-                # newest-first means the LAST pending seen is the soonest
-                pending[label] = e
+            (past if aware(e.event_time) <= now else future).setdefault(hit[0], []).append(e)
+
+        def _resolve(label: str, cand: EconomicEvent, successor: EconomicEvent | None):
+            """(actual, source, period, note) for one past row, in source order."""
+            if cand.actual not in (None, ""):
+                return cand.actual, "calendar feed", aware(cand.event_time).date(), ""
+            v, note, period = _fred_actual(label, cand)
+            if v is not None:
+                return v, note, period, ""
+            if successor is not None and successor.previous not in (None, ""):
+                return (successor.previous,
+                        f"next release's 'previous' ({aware(successor.event_time):%d %b}), "
+                        f"lagged one cycle; may carry a revision",
+                        aware(cand.event_time).date(), "")
+            return None, None, None, note
+
         ordered = []
         for _pat, label, higher in patterns:
-            e = released.get(label) or pending.get(label)
-            state = _row_state(e, now)
+            e, actual, actual_source, actual_period, lag_note = None, None, None, None, ""
+            plist = past.get(label, [])
+            for i, cand in enumerate(plist):             # newest first; successor = the one before it
+                successor = plist[i - 1] if i > 0 else None
+                a, srcnote, period, note = _resolve(label, cand, successor)
+                if a is not None:
+                    e, actual, actual_source, actual_period = cand, a, srcnote, period
+                    break
+                if i == 0:
+                    lag_note = note or ""
+            if e is None:
+                e = plist[0] if plist else (future[label][-1] if future.get(label) else None)
+            recovered = actual if (e is not None and e.actual in (None, "")) else None
+            pending = {label: future[label][-1]} if future.get(label) else {}
+            state = _row_state(e, now) if actual is None else RELEASED
             why_kind, why = _why_no_figure(e) if state == NO_FIGURE else ("", "")
+            if state == NO_FIGURE and lag_note:
+                why += f" · {lag_note}"
+            # the §6 vocabulary beside the display state
+            spec = src.SERIES.get(label) or {}
+            if e is None:
+                release_status = src.UNKNOWN
+            elif state == SCHEDULED:
+                release_status = src.NOT_RELEASED
+            elif actual is not None:
+                release_status = src.RELEASED_WITH_ACTUAL
+            elif spec.get("fred") is None and label in src.SERIES:
+                release_status = src.SOURCE_UNAVAILABLE
+            else:
+                release_status = src.RELEASED_NO_ACTUAL
             row = {
                 "label": label, "state": state, "state_note": STATE_NOTE[state],
+                "release_status": release_status,
                 "why_kind": why_kind, "why": why,
                 "higher_is_usd_bullish": higher,
                 "title": e.title if e else None,
                 "period": aware(e.event_time) if e else None,
                 "impact": e.impact if e else None,
-                "actual": e.actual if e else None,
+                "actual": actual,
+                "actual_source": (actual_source if recovered is not None
+                                  else ("calendar feed" if actual is not None else None)),
+                "actual_period": actual_period,
                 "previous": e.previous if e else None,
                 "expected": e.expected if e else None,
                 "released": state == RELEASED,
-                "vs_previous": (direction(e.actual, e.previous, higher)
+                "vs_previous": (direction(actual, e.previous, higher)
                                 if state == RELEASED else UNKNOWN),
-                "vs_expected": (direction(e.actual, e.expected, higher)
+                "vs_expected": (direction(actual, e.expected, higher)
                                 if state == RELEASED else UNKNOWN),
                 # v5.51 — THE FORWARD ROW. What the consensus implies if the
                 # release lands exactly at forecast. Computable from
@@ -248,7 +324,8 @@ def board(db: Session, now: datetime | None = None,
                 "expected_implies": (direction(e.expected, e.previous, higher)
                                      if e else UNKNOWN),
                 "next_at": aware(pending[label].event_time) if label in pending else None,
-                "source": ("calendar feed (brain hourly post), stored verbatim"
+                "source": ((actual_source if recovered is not None
+                            else "calendar feed (brain hourly post), stored verbatim")
                            if e else "no stored row for this indicator"),
             }
             ordered.append(row)
@@ -275,6 +352,8 @@ def board(db: Session, now: datetime | None = None,
             "lookahead_days": lookahead_days,
             "calendar": calendar_facts(db, now), "categories": cats,
             "usd_rows": len(rows), "authority": AUTHORITY,
+            "feed_actuals": src.feed_carries_actuals(db),
+            "fred": src.last_receipt(db),
             "coverage": _coverage(cats),
             "direction_rule": ("Bullish = the latest reading moved in the USD-positive direction "
                                "versus the previous one for THAT indicator (higher payrolls, CPI, "

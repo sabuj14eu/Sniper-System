@@ -153,6 +153,17 @@ def _news_pull() -> str:
         return "fault"
 
 
+def _macro_pull() -> str:
+    """v5.136 — the official macro series behind the calendar (FRED), pulled by the app itself."""
+    try:
+        from app.services.macro_sources import maybe_pull
+
+        return maybe_pull()
+    except Exception as exc:                     # noqa: BLE001
+        log.warning("macro pull scheduling fault: %s", exc)
+        return "fault"
+
+
 def _cot_pull() -> str:
     """v5.109 — the CFTC Commitments of Traders rows (weekly), pulled by the app itself."""
     try:
@@ -228,6 +239,7 @@ def run_sweep(db: Session) -> dict:
     # the snapshot is older than its TTL (never blocks the sweep)
     try:
         import app.services.hits_snapshot  # noqa: F401 — registers hits-14
+        import app.services.macro_engine_snapshot  # noqa: F401 — registers macro-engine (v5.136)
         from app.services import evidence_lab  # noqa: F401 — registers evidence-lab
         from app.services.snapshots import warm_all
 
@@ -357,6 +369,7 @@ def run_sweep(db: Session) -> dict:
         log.info("sweep: %s", result)
     result["news_pull"] = _news_pull()
     result["cot_pull"] = _cot_pull()
+    result["macro_pull"] = _macro_pull()
     # v5.82 — the live opportunity board: build from the newest snapshots,
     # reconcile against the stored setup states, send the transition
     # alerts. The ONLY place that writes live_opp_states or sends — a

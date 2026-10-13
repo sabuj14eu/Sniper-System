@@ -416,10 +416,23 @@ def macro(request: Request, db: Session = Depends(get_db), user: User = Depends(
         # above is the display; the prediction is evidence-keeping, and a
         # failure to keep evidence must never blank the page that shows it.
         db.rollback()
+    # v5.136 — MACRO ENGINE V1, from the shared snapshot; its own calls are
+    # recorded once per horizon per asset and scored after it, exactly like
+    # the scorecard's USD call. A write failure never blanks the page.
+    from app.services import macro_engine as me
+    from app.services.macro_engine_snapshot import engine_context
+
+    engine = engine_context(db)
+    try:
+        me.score_due(db)
+        if engine.get("snap_ready"):
+            me.record_calls(db, engine)
+    except Exception:
+        db.rollback()
     return _page(request, "macro", user, "macro", macro_rows=macro_rows, asset_rows=asset_rows,
                  alignment=alignment, stale_count=stale_count,
                  events=event_rows, risk=risk, next_ev=next_ev, cal=cal,
-                 b=b, call=ms.predict(b), accuracy=ms.accuracy(db))
+                 b=b, call=ms.predict(b), accuracy=ms.accuracy(db), engine=engine)
 
 
 # --- AI Council ------------------------------------------------------------

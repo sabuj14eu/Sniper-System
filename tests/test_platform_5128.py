@@ -16,6 +16,7 @@ def _drop(db, key):
 def test_hits_is_a_shared_snapshot_with_the_one_vocabulary(user_client, client, monkeypatch):
     from app.database import SessionLocal
     from app.services import evidence_lab  # noqa: F401 — registers evidence-lab
+    from app.services import macro_engine_snapshot  # noqa: F401 — registers macro-engine (v5.136)
     from app.services import snapshots as S
     from app.services.hits_snapshot import HITS, hits_snapshot
 
@@ -24,7 +25,8 @@ def test_hits_is_a_shared_snapshot_with_the_one_vocabulary(user_client, client, 
     assert 'id="snapshot-age"' in page and "snapshot computed 0 min ago" in page and "→" in page
     assert hits_snapshot(14) is HITS and HITS.warm_in_sweep and not hits_snapshot(30).warm_in_sweep
     assert HITS in S.registered() and S.get("evidence-lab") is not None
-    assert S.warm_all() == {"evidence-lab": "inline", "hits-14": "inline"}      # hits-30 is not sweep-warmed
+    assert S.warm_all() == {"evidence-lab": "inline", "hits-14": "inline",
+                            "macro-engine": "inline"}      # hits-30 is not sweep-warmed; macro-engine is (v5.136)
     # outside pytest: cold everywhere -> COMPUTING page, thread started; a stored row -> served by a cold worker
     monkeypatch.delenv("PYTEST_CURRENT_TEST", raising=False)
     HITS.reset()

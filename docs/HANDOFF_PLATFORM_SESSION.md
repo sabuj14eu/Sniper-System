@@ -457,18 +457,18 @@ account registry. Including things that merely look like tokens.
 
 ---
 
-## 8. PASTE THIS AS THE FIRST MESSAGE OF THE NEW WINDOW (current as of v5.135, 2026-10-13)
+## 8. PASTE THIS AS THE FIRST MESSAGE OF THE NEW WINDOW (current as of v5.136, 2026-10-13)
 
 > You are continuing the PLATFORM session for the Brother Bot / Sniper
 > System — the UI side only. Repository `sabuj14eu/Sniper-System`; you
 > develop on branch `claude/bold-johnson-woida3` and open PRs against the
 > default branch `claude/brother-bot-trading-platform-58o7gr`, which is
 > the box's checkout at `/srv/brotherbot` on Linux box vmi3221804. The box
-> runs v5.135 (print it: `docker compose exec -T app python -c "import
+> runs v5.136 (print it: `docker compose exec -T app python -c "import
 > app; print(app.__version__)"`). Before anything else read, in this
 > order: `CLAUDE.md` (the laws), `docs/HANDOFF_PLATFORM_SESSION.md`
-> (§1–§3, then §11 and §12 — the two newest addenda), `docs/OPEN_ITEMS.md`
-> (the top three entries, dated 2026-10-13 and 2026-10-11), and CHANGELOG 5.125–5.135.
+> (§1–§3, then §11, §12 and §13 — the newest addenda), `docs/OPEN_ITEMS.md`
+> (the top four entries, dated 2026-10-13 and 2026-10-11), and CHANGELOG 5.125–5.136.
 > Three systems, three sessions: the platform (you), the brain and v7 bot
 > on the Contabo box (another session, "the bot side"; Shyam relays its
 > messages — never touch `/home/shyam/brain-v2` or
@@ -476,7 +476,7 @@ account registry. Including things that merely look like tokens.
 > any box), and the MQL5 window building the MT5 sensor (BSmt5, Pine's
 > successor; its contract is `docs/ROUTE_API_CONTRACT_2026-10-10.md` §8).
 > Standing workflow Shyam gave on 2026-10-10: do not ask whether to merge
-> — run `pytest -q` (the full suite, ~1494 tests), commit, push, open the
+> — run `pytest -q` (the full suite, ~1511 tests), commit, push, open the
 > PR, and when CI is green merge it yourself; then give him ONE deploy
 > line in exactly this shape: `cd /srv/brotherbot && git pull --ff-only
 > && docker compose build --no-cache app && docker compose up -d app &&
@@ -636,3 +636,38 @@ Soak day 1 of 7 from 10 Oct 21:32Z. Real money NO-GO.
 sensors line, the route table's sensor column, the duplicates column and
 the sensor-version table, in that order.
 
+
+## 13. ADDENDUM — v5.136 (2026-10-13 night): MACRO ENGINE V1 — THE FEED NEVER CARRIED AN ACTUAL
+
+**State.** Box on 5.135 (deploy line in CHANGELOG 5.135); 5.136 merged
+on the branch: one new table `macro_observations` (create_all),
+`services/macro_sources.py` (FRED, append-only, revisions as rows,
+receipts), `services/macro_engine.py` (indicator facts → components →
+four asset contexts → five layers), `macro_engine_snapshot.py` (10 min,
+sweeper-warmed), the panel on /macro, `GET /api/v1/macro/engine`,
+`scripts.macro_pull`, `BB_MACRO_PULL_IN_APP`. ~1511 tests.
+
+**Laws this release taught.**
+- **A column that is always empty is a source question before a parser
+  question.** 219 rows, 0 actuals, 45 days: the feed has no such field.
+  Say CARRIES NONE from the rows; do not hunt the parser.
+- **A recovered number names its source on the row** (`FRED:<id> period
+  <d>` · "next release's 'previous', lagged one cycle"); the same row's
+  previous or forecast is never promoted to an actual.
+- **"Latest" is the newest past row whose figure is KNOWN**, else the
+  newest past row, else the soonest scheduled one — the old scan kept
+  the oldest row in the window and the board showed 2 Sep on 13 Oct.
+- **Partial is a result.** Every component scores over the groups it
+  has and prints completeness; every asset renormalises over the
+  components it has; UNKNOWN is said per cell and is never contagious.
+- **Five layers, never one number**: completeness · assessment · market
+  confirmation · track record (n, Wilson) · statistical confidence. A
+  score is a weighted reading, never a probability; the page says so.
+- **A Fed-style read is a distribution, not a rule**: z against the
+  series' own 36 periods; correlated measures averaged inside a group
+  before importance weights; context weights only for the binding
+  mandate side, printed when applied.
+
+**Pending:** reactions v2 and the time-ordered validation (OPEN_ITEMS
+23:40Z); the first FRED pull on the box (network reachability unknown
+until pasted); the first BSmt5 post in §8 shape; INC-0043 (bot side).

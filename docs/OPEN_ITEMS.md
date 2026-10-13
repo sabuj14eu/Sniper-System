@@ -1,3 +1,39 @@
+## 2026-10-13 (23:40Z) — MACRO ENGINE V1 built (v5.136): the feed never carried an actual; FRED is the source now
+
+Shyam's work order: upgrade `macro-scorecard-v2` into a Fed-style
+engine, data-driven, partial-safe, read-only. Built as CHANGELOG 5.136
+(`services/macro_sources.py`, `services/macro_engine.py`,
+`macro_engine_snapshot.py`, one new table `macro_observations`, the panel on
+/macro, `GET /api/v1/macro/engine`). ROOT CAUSE of "0 released of 29":
+ForexFactory's this-week JSON has no `actual` field; the platform's "the
+re-post fills it" belief was never true of this feed. Measured on the
+page: `feed actuals: CARRIES NONE`.
+- **After deploy, in order:** (1) `/readyz` reads MATCH (new table created
+  by create_all); (2) the hand pull `python -m scripts.macro_pull` — expect
+  `macro sources: N/35 series OK`; a 0/35 means the box cannot reach
+  fred.stlouisfed.org (then: `curl -sI https://fred.stlouisfed.org/graph/fredgraph.csv?id=UNRATE`
+  from the box, and the network policy is the question, not the code);
+  (3) /macro: the engine panel's FRED clock, DATA COMPLETENESS above 0%,
+  the scorecard's rows carrying `FRED:<id>` sources; (4) /admin/engineering
+  stays MATCH. The engine's first calls record on the first /macro visit
+  after the snapshot is ready; they score 7 days later (PRELIMINARY until
+  n=20 per asset).
+- **Platform, next (v5.137):** reactions v2 — the 5/15/30/60/240-minute
+  legs with MFE/MAE, pre-release ATR and spread, DXY/yield/GOLD/SILVER/US100
+  per USD release, in its own table (append-only, idempotent, from closed
+  candles only); the time-ordered validation (train/test by date, spread
+  cost from the candles' own spread column) as a snapshot; both feed the
+  HISTORICAL PERFORMANCE layer. Not started: the user asked for it in
+  the same order and it is the next PR.
+- **Limitations, stated on the page:** FRED vintages are "as first seen
+  here" (ALFRED not used); consensus history accumulates from today
+  (FORECAST_UNAVAILABLE before); ISM/NAHB/CB/NAR actuals only via the next
+  release's `previous` (lagged, labelled); geopolitical risk NOT MEASURED
+  (oil is the proxy); weights are printed defaults, not validated.
+- **Bot side:** nothing needed for the engine. The calendar push stays
+  as is (forecast/previous are its value); the brain's `build_events`
+  "actual" mapping is harmless and may stay.
+
 ## 2026-10-13 (22:50Z) — THE FOUR PASTED BOARDS: five platform faults fixed (v5.135), one real fault handed to the bot side
 
 Shyam pasted /admin/soak-history, /admin/engineering, /admin/data and
