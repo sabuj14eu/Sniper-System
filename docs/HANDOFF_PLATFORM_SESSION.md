@@ -441,32 +441,47 @@ account registry. Including things that merely look like tokens.
 
 ---
 
-## 8. PASTE THIS AS THE FIRST MESSAGE OF THE NEW WINDOW
+## 8. PASTE THIS AS THE FIRST MESSAGE OF THE NEW WINDOW (current as of v5.134, 2026-10-13)
 
 > You are continuing the PLATFORM session for the Brother Bot / Sniper
-> System. Repository `sabuj14eu/Sniper-System`, branch
-> `claude/platform-ui-handoff-work-4qgem9` (the box's checkout is
-> `claude/brother-bot-trading-platform-58o7gr`; the deploy line pulls
-> the new branch into it), deployed at `/srv/brotherbot` on Linux box
-> vmi3221804. DEVELOPMENT IS STOPPED: the 7-day shadow soak ends 17 Sep
-> 15:47 UTC; your job is to read `/admin/soak-history` with me, and the
-> only building allowed is a cause the soak found (CHANGELOG 5.33–5.44
-> show what that looks like). Before doing
-> anything, read `CLAUDE.md`, then `docs/HANDOFF_PLATFORM_SESSION.md`,
-> then `docs/OPEN_ITEMS.md`, then CHANGELOG entries 5.33–5.44 (the soak's own
-> story; 5.32 explains the two windows before it). You own
-> the platform/UI side only; the bot and brain side belongs to another
-> session — never touch or propose changes to `/home/shyam/brain-v2` or
-> `/home/shyam/brother_sniper_v7`. Never `git checkout` another branch
-> on the box. Never activate live stop movement. Never open a PR unless
-> asked. I paste commands into a terminal: one paste per step, no
-> placeholders, every block starts with `cd /absolute/path &&`, name
-> the box above the block, tell me what correct output looks like. Run
-> `pytest -q` before every commit. Confirm you have read the three files
-> by telling me, in six lines, the current version, the test count, the
-> one thing seen and not acted on, and the three laws from the handoff
-> you consider most likely to be tested next. Then wait for my first
-> task.
+> System — the UI side only. Repository `sabuj14eu/Sniper-System`; you
+> develop on branch `claude/bold-johnson-woida3` and open PRs against the
+> default branch `claude/brother-bot-trading-platform-58o7gr`, which is
+> the box's checkout at `/srv/brotherbot` on Linux box vmi3221804. The box
+> runs v5.134 (print it: `docker compose exec -T app python -c "import
+> app; print(app.__version__)"`). Before anything else read, in this
+> order: `CLAUDE.md` (the laws), `docs/HANDOFF_PLATFORM_SESSION.md`
+> (§1–§3, then §11 and §12 — the two newest addenda), `docs/OPEN_ITEMS.md`
+> (the top three entries, dated 2026-10-11), and CHANGELOG 5.125–5.134.
+> Three systems, three sessions: the platform (you), the brain and v7 bot
+> on the Contabo box (another session, "the bot side"; Shyam relays its
+> messages — never touch `/home/shyam/brain-v2` or
+> `/home/shyam/brother_sniper_v7`, never `git checkout` another branch on
+> any box), and the MQL5 window building the MT5 sensor (BSmt5, Pine's
+> successor; its contract is `docs/ROUTE_API_CONTRACT_2026-10-10.md` §8).
+> Standing workflow Shyam gave on 2026-10-10: do not ask whether to merge
+> — run `pytest -q` (the full suite, ~1478 tests), commit, push, open the
+> PR, and when CI is green merge it yourself; then give him ONE deploy
+> line in exactly this shape: `cd /srv/brotherbot && git pull --ff-only
+> && docker compose build --no-cache app && docker compose up -d app &&
+> sleep 20 && docker compose exec -T app python -c "import app;
+> print(app.__version__)" && curl -s localhost:8000/readyz` and say what
+> it must print. He pastes commands into a terminal: one paste per step,
+> no placeholders, every block starts with `cd /absolute/path &&`, name
+> the box above the block. Do NOT arm scheduled check-ins or PR
+> subscriptions beyond the one CI wait — he asked for none because of
+> token cost; wait for CI in-turn with a bash sleep loop, then check once.
+> Measure before you move: a slow page is found with `docker compose exec
+> -T app python -m scripts.page_timing` (and `--profile PATH`) on the box,
+> never by passing tests on the small test database; a heavy read model is
+> a snapshot (`app/services/snapshots.py`), never a request. One word, one
+> fact; UNKNOWN is never PASS; two populations agreeing is the standard;
+> nothing on the platform dispatches, sets a bot flag, or says GO. Real
+> money is NO-GO. Confirm you have read the files by telling me, in six
+> lines: the version on the box, the test count, the three arms and the
+> three sensor clocks, the one item still waiting on the MQL5 window, and
+> the two laws from §11/§12 you consider most likely to be tested next.
+> Then wait for my first task.
 
 ## 9. ADDENDUM — state at v5.95 (2026-09-22/23, written at the end of the LIVE-page session)
 
