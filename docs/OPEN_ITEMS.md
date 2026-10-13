@@ -1,3 +1,23 @@
+## 2026-10-13 (23:35Z) — THE DEPLOY LINE'S READYZ WAS NEVER THE PLATFORM'S: host :8000 is another process
+
+Shyam's 5.135 deploy printed `5.135` from inside the container and then
+`{"ready":true,"database":"OK"}` from `curl -s localhost:8000/readyz` on
+the HOST. That shape does not exist in this codebase (v5.26's /readyz
+answers `ok · db · schema · missing · healed`). `docker-compose.yml`
+only EXPOSES 8000 to the compose network (Caddy → app:8000); nothing
+publishes it to the host. So whatever answers host :8000 is a process
+OUTSIDE compose — a stale uvicorn from an early bare-metal run, or
+something else — and every deploy line since v5.26 has been reading its
+"ready" as ours. Iron Rule 5, on our own deploy ceremony.
+- **Shyam, read-only, one paste:** `ss -ltnp | grep ':8000'` names the
+  listener (pid, user, bind address). If it binds 0.0.0.0 it is reachable
+  from outside; if it is an old platform process it serves old code with
+  whatever secrets it was started with. Decide with the bot side (the box
+  is shared) whether to stop it; the platform never kills a process.
+- **The deploy line is corrected** (HANDOFF §8, CHANGELOG 5.137): readiness
+  is read INSIDE the container with python's urllib, never from host :8000.
+- **Not done:** the host listener's identity (needs the paste).
+
 ## 2026-10-13 (23:40Z) — MACRO ENGINE V1 built (v5.136): the feed never carried an actual; FRED is the source now
 
 Shyam's work order: upgrade `macro-scorecard-v2` into a Fed-style
