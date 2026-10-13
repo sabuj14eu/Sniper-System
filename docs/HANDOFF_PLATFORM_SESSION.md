@@ -481,8 +481,11 @@ account registry. Including things that merely look like tokens.
 > line in exactly this shape: `cd /srv/brotherbot && git pull --ff-only
 > && docker compose build --no-cache app && docker compose up -d app &&
 > sleep 20 && docker compose exec -T app python -c "import app;
-> print(app.__version__)" && curl -s localhost:8000/readyz` and say what
-> it must print. He pastes commands into a terminal: one paste per step,
+> print(app.__version__)" && docker compose exec -T app python -c "import
+> urllib.request; print(urllib.request.urlopen('http://127.0.0.1:8000/readyz').read().decode())"`
+> and say what it must print (readiness is read INSIDE the container:
+> host :8000 is another process — OPEN_ITEMS 2026-10-13 23:35Z — and
+> `curl localhost:8000/readyz` on the host never answered for this app). He pastes commands into a terminal: one paste per step,
 > no placeholders, every block starts with `cd /absolute/path &&`, name
 > the box above the block. Do NOT arm scheduled check-ins or PR
 > subscriptions beyond the one CI wait — he asked for none because of
