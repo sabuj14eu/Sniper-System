@@ -274,6 +274,7 @@ def readyz(request: Request):
             "missing": (schema.get("missing_tables", [])
                         + schema.get("missing_columns", [])),
             "missing_indexes": schema.get("missing_indexes", []),
+            "healed": schema.get("healed", []),
             "ddl": schema.get("ddl", []), "mode": schema.get("mode", "down")}
     return JSONResponse(body, status_code=503 if schema.get("state") == DOWN else 200)
 

@@ -72,6 +72,22 @@ traceback, the version chip on any page reads the new VERSION.
 
 ## 3. THE STATE ON HANDOFF
 
+- **(2026-10-13) v5.135 — THE BOARD STOPS ARGUING WITH THE MARKET.** Four
+  admin pages pasted, every alarm traced: `services/feed_clock.py`
+  (feed-clock-v1: a symbol's trading week LEARNED from its own 15m bars,
+  silence aged over OPEN minutes; ≥14 days of bars or the calendar clock;
+  a dead feed learns nothing), `backtest._weekend_closure` (a daily bar's
+  weekend is a weekend even when stamped on the broker's midnight),
+  `schema_guard.heal_indexes` (plain indexes created at startup, UNIQUE
+  never), `soak.history(started_at)` + `soak.maybe_record_daily` (days
+  counted per soak; one record per soak day by the sweeper, actor
+  `sweeper-daily`), the service map's covered-login row read from the
+  rows (WRITER SEEN when a heartbeat postdates the record). Laws: **a
+  record the data contradicts is not repeated**; **a break is learned from
+  the symbol's own bars with two witnesses, never from a table of hours**;
+  **a plain index is the one migration that cannot refuse data**. Handed
+  to the bot side: INC-0043 (user 14's reporter attached to no terminal).
+  OPEN_ITEMS 2026-10-13 22:50Z.
 - **(2026-10-10, later) v5.118–v5.119:** the symbol cut inside
   independent_bot with the engine's paper record (ETH/XRP = NO RECORD),
   and EXIT REPLAY C (`services/exit_replay.py`, exit-replay-v1: NRTR
@@ -441,18 +457,18 @@ account registry. Including things that merely look like tokens.
 
 ---
 
-## 8. PASTE THIS AS THE FIRST MESSAGE OF THE NEW WINDOW (current as of v5.134, 2026-10-13)
+## 8. PASTE THIS AS THE FIRST MESSAGE OF THE NEW WINDOW (current as of v5.135, 2026-10-13)
 
 > You are continuing the PLATFORM session for the Brother Bot / Sniper
 > System — the UI side only. Repository `sabuj14eu/Sniper-System`; you
 > develop on branch `claude/bold-johnson-woida3` and open PRs against the
 > default branch `claude/brother-bot-trading-platform-58o7gr`, which is
 > the box's checkout at `/srv/brotherbot` on Linux box vmi3221804. The box
-> runs v5.134 (print it: `docker compose exec -T app python -c "import
+> runs v5.135 (print it: `docker compose exec -T app python -c "import
 > app; print(app.__version__)"`). Before anything else read, in this
 > order: `CLAUDE.md` (the laws), `docs/HANDOFF_PLATFORM_SESSION.md`
 > (§1–§3, then §11 and §12 — the two newest addenda), `docs/OPEN_ITEMS.md`
-> (the top three entries, dated 2026-10-11), and CHANGELOG 5.125–5.134.
+> (the top three entries, dated 2026-10-13 and 2026-10-11), and CHANGELOG 5.125–5.135.
 > Three systems, three sessions: the platform (you), the brain and v7 bot
 > on the Contabo box (another session, "the bot side"; Shyam relays its
 > messages — never touch `/home/shyam/brain-v2` or
@@ -460,7 +476,7 @@ account registry. Including things that merely look like tokens.
 > any box), and the MQL5 window building the MT5 sensor (BSmt5, Pine's
 > successor; its contract is `docs/ROUTE_API_CONTRACT_2026-10-10.md` §8).
 > Standing workflow Shyam gave on 2026-10-10: do not ask whether to merge
-> — run `pytest -q` (the full suite, ~1478 tests), commit, push, open the
+> — run `pytest -q` (the full suite, ~1494 tests), commit, push, open the
 > PR, and when CI is green merge it yourself; then give him ONE deploy
 > line in exactly this shape: `cd /srv/brotherbot && git pull --ff-only
 > && docker compose build --no-cache app && docker compose up -d app &&

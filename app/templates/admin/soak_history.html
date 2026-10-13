@@ -13,10 +13,11 @@
 <div class="bg-slate-900 border border-slate-800 rounded-xl p-3 mb-4 text-xs">
   <b class="text-slate-300">{{ h.n }} record(s)</b>
   <span class="text-slate-400">· soak {{ w.state }}{% if w.day %} · day {{ w.day }} of {{ w.days }}{% endif %}
-    · days with a record: {{ h.days_covered | join(', ') if h.days_covered else 'none' }}</span>
+    {% if w.started_at %}· this soak (started {{ w.started_at.strftime('%d %b %H:%M') }} UTC): {{ h.n_this_soak }} record(s), days with a record: {{ h.days_covered | join(', ') if h.days_covered else 'none' }}{% endif %}
+    {% if h.n_earlier %}· earlier soaks: {{ h.n_earlier }} record(s), counted apart{% endif %}</span>
   <span class="font-mono text-slate-600">· {{ h.rule }}</span>
   {% if w.state == 'RUNNING' and (h.days_covered | length) < w.day %}
-  <div class="text-amber-400 mt-1">⚠ fewer records than soak days — a day without a record is a day whose evidence is only the live page.</div>
+  <div class="text-amber-400 mt-1">⚠ fewer records than soak days for THIS soak — a day without a record is a day whose evidence is only the live page. Since v5.135 the sweeper writes one record per soak day (actor <span class="font-mono">sweeper-daily</span>); a day still missing here was a day the sweeper did not run.</div>
   {% endif %}
 </div>
 

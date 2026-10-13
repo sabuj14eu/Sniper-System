@@ -1,3 +1,75 @@
+## 5.135 — the board stops arguing with the market: feed clock, 1d weekends, index self-heal, soak days counted per soak
+
+**No schema change** (two plain indexes on `geo_events` are created BY the
+app at startup — see the self-heal below; nothing to paste).
+
+    cd /srv/brotherbot && git pull --ff-only && docker compose build --no-cache app && docker compose up -d app
+
+Shyam pasted four admin pages on 2026-10-13 and asked for every alarm on
+them to be real. Traced in code, five of the six were the platform arguing
+with the market or with itself; the sixth is the bot side's (below).
+
+- **`candle_freshness` reads the FEED CLOCK** (`services/feed_clock.py`,
+  feed-clock-v1). "slow: DXY 123m" and INC-0046 opened every evening at
+  the dollar index's nightly ICE pause (~21:00–00:00 UTC): the check aged
+  silence against `market_reference_time`, which knows the FX weekend and
+  no symbol's own break. Now a symbol's trading week is LEARNED from its
+  own 15m bars over 28 days — an hour-of-week slot it has never printed in
+  is a scheduled break — and silence is aged over OPEN minutes only. Two
+  witnesses: a clock is believed only with ≥14 days of bars; a feed dead
+  for the lookback learns nothing and is judged on the calendar, so a dead
+  feed cannot excuse itself (the feed_diag law holds, tested). The detail
+  names which clock judged each symbol. `/admin/data`'s Schedule column
+  reads the same clock, so the two pages agree.
+- **A daily bar's weekend is a weekend** (`backtest._weekend_closure`).
+  AUDUSD 1d read "253 gaps (185 recent) · GAPS - LIMITED" beside a READY
+  15m: MT5 stamps 1d bars at the broker's midnight, stored in UTC, so
+  "Friday's" bar is stamped Thursday and the Fri→Mon test never matched. A
+  hole is the weekend when it spans Saturday noon UTC and, with the 48 h
+  closure removed, fits the same 1.5-bar tolerance as any other hole; a
+  missing Friday (96 h) is still a gap. Crypto unchanged.
+- **The schema guard heals plain indexes** (`schema_guard.heal_indexes`).
+  `create_all` never adds an index to an existing table, so every release
+  that adds one left the box DEGRADED until a human pasted the CREATE
+  (geo_events, 2026-10-13). A NON-unique index has no failure mode on data;
+  at startup the guard runs `CREATE INDEX IF NOT EXISTS` for each one the
+  models declare and the database lacks, measures again, and the page and
+  `/readyz` say `healed: [...]`. UNIQUE indexes, columns, tables and stray
+  constraints are never touched — those can refuse data and stay a human's,
+  with a backup. `BB_SCHEMA_GUARD=off` disables the heal.
+- **Soak history counts days PER SOAK** (`soak.history(started_at=…)`).
+  "day 4 of 7 · days with a record: 2, 6, 7" were September's records
+  shown as October's; the running soak had none. Days with a record are
+  now the running soak's own; earlier soaks' records stay listed, counted
+  apart.
+- **One soak record per soak day, by the sweeper** (`soak.maybe_record_daily`,
+  actor `sweeper-daily`): the first sweep of each day of a RUNNING soak
+  writes the same immutable row `scripts.soak_report --record` writes,
+  unless that (start, day) already has one; completion writes day 7 once.
+  The page still never runs the command; nothing can edit or delete a
+  record. The September soak ended with three records of seven days; the
+  warning that said so did nothing about it.
+- **The service map stops repeating a record the rows disprove.** The row
+  for MT5 52901228 said "no writer since 2026-08-27" while Data Health
+  showed it heartbeated two days earlier by a second registration (user 14).
+  When a covered login HAS a heartbeat the row reads WRITER SEEN with every
+  registration and its heartbeat age; NOT EXPECTED only while none has
+  been measured. The duplicate-registration conflict names which user's
+  row has never heartbeated (the stale one) and says why deletion is a
+  human decision (trades.account_id).
+- **`heartbeats` names the terminal**: "user 14 (MT5 52901228) MT5 NOT
+  RUNNING" — the login(s) registered to the user ride on the line.
+
+**What the platform cannot fix, handed to the bot side (OPEN_ITEMS
+2026-10-13):** INC-0043 is real. A reporter registered to user 14 posts a
+VPS heartbeat every minute with `mt5_running=false` (reporter 1.9.0: its
+`terminal_info()` is None — the process is not attached to a live terminal)
+and has posted no account heartbeat for 52901228 since ~11 Oct 17:xx. The
+terminal it was attached to is down or the reporter re-attached to nothing.
+The recent 1m/15m gaps on BTC/AUDUSD are missing broker bars inside the
+reporter's re-send window; `python mt5_reporter.py backfill` on the VPS
+fills any the broker still has.
+
 ## 5.134 — sensor versions are keyed by ARM: an MT5 row with pine_ver 18.12 is not Pine's 18.12
 
 **No schema change.**

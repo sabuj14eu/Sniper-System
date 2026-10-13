@@ -260,6 +260,23 @@ def run_sweep(db: Session) -> dict:
             edb.close()
     except Exception:
         log.exception("engineering checks failed")
+    # v5.135 — one immutable soak record per soak day, by the sweeper, on
+    # its own session for the same reason as the watchers above: the
+    # board is computed over seven days of rows and its commit must never
+    # poison this transaction. The page still never runs the command.
+    try:
+        from app.database import SessionLocal as _SL
+        from app.services.soak import maybe_record_daily
+
+        sdb = _SL()
+        try:
+            rec = maybe_record_daily(sdb)
+            if rec:
+                result["soak_record"] = rec.get("snapshot_id")
+        finally:
+            sdb.close()
+    except Exception:
+        log.exception("daily soak record failed")
     # v4.29: judge every open position and journal what changed. The
     # desk_messages journal is the only route any management rule has to
     # Phase 2 validation — display without a journal is unauditable.

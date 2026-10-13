@@ -100,40 +100,56 @@ def _sev(status: str) -> str:
 # ── the checks ────────────────────────────────────────────────────────
 
 def check_candle_freshness(db: Session) -> tuple[str, str, list]:
-    """Per symbol: is the 15m feed still arriving, on the MARKET clock?"""
+    """Per symbol: is the 15m feed still arriving, on the symbol's OWN
+    clock?
+
+    v5.135 — silence is aged over OPEN minutes on the feed clock
+    (`services/feed_clock`): the hour-of-week slots in which the symbol
+    has printed bars over the last four weeks. DXY's nightly ICE pause
+    (~21:00-00:00 UTC) read "slow: DXY 123m" and opened an incident every
+    evening; on the feed clock those minutes are a scheduled break, not a
+    silence. A symbol with fewer than two weeks of bars is judged on the
+    calendar clock exactly as before, and the detail names which clock
+    judged it — a dead feed learns no clock and cannot excuse itself.
+    """
     from app.models.trading import Candle
-    from app.services.market_time import market_reference_time
+    from app.services.feed_clock import open_age_minutes
+    from app.services.market_time import aware
     from sqlalchemy import func
 
     rows = (db.query(Candle.symbol, func.max(Candle.ts))
             .filter(Candle.tf == "15m").group_by(Candle.symbol).all())
-    stale, dead, retired = [], [], []
+    stale, dead, retired, calendar = [], [], [], []
     for sym, newest in rows:
         if newest is None:
             continue
-        from app.services.market_time import aware
-
         rec = is_retired(sym)
         if rec is not None:
             retired.append(f"{sym} (retired {rec[0]})")
             continue
-        age = (market_reference_time(sym) - aware(newest)).total_seconds() / 60
+        age, clock = open_age_minutes(db, sym, aware(newest), cap=CANDLE_DEAD_MIN + 60)
+        if clock == "calendar":
+            calendar.append(sym)
         if age > CANDLE_DEAD_MIN:
             dead.append(f"{sym} {age/60:.0f}h")
         elif age > CANDLE_STALE_MIN:
             stale.append(f"{sym} {age:.0f}m")
     tail = (f" · retired: {', '.join(sorted(retired))}" if retired else "")
+    if calendar:
+        tail += (f" · on the calendar clock (under two weeks of bars): "
+                 f"{', '.join(sorted(calendar)[:8])}")
     if dead:
         return "RED", f"no 15m candles: {', '.join(sorted(dead)[:8])}" + tail, [
             {"service": "reporter", "symbol": "", "title": "candle feed dead",
-             "evidence": f"{len(dead)} symbol(s) beyond {CANDLE_DEAD_MIN}m on "
-                         f"the market clock: {', '.join(sorted(dead))}"}]
+             "evidence": f"{len(dead)} symbol(s) beyond {CANDLE_DEAD_MIN}m of OPEN "
+                         f"time on the feed clock: {', '.join(sorted(dead))}"}]
     if stale:
         return "AMBER", f"slow: {', '.join(sorted(stale)[:8])}" + tail, [
             {"service": "reporter", "symbol": "", "title": "candle feed slow",
-             "evidence": f"{len(stale)} symbol(s) beyond {CANDLE_STALE_MIN}m: "
-                         f"{', '.join(sorted(stale))}"}]
-    return "GREEN", f"{len(rows) - len(retired)} symbol(s) current" + tail, []
+             "evidence": f"{len(stale)} symbol(s) beyond {CANDLE_STALE_MIN}m of OPEN "
+                         f"time on the feed clock: {', '.join(sorted(stale))}"}]
+    return ("GREEN", f"{len(rows) - len(retired)} symbol(s) current on the feed clock "
+                     f"(scheduled breaks learned from each symbol's own bars)" + tail, [])
 
 
 def check_bias_coverage(db: Session) -> tuple[str, str, list]:
@@ -239,8 +255,15 @@ def check_heartbeats(db: Session) -> tuple[str, str, list]:
     from app.services.brain_status import latest_status
     from app.services.market_time import aware
 
-    expected = {a.user_id for a in
-                db.query(MT5Account).filter(MT5Account.status == "active").all()}
+    accounts = db.query(MT5Account).all()
+    expected = {a.user_id for a in accounts if a.status == "active"}
+    # v5.135 — a user number is a key, not a place: the reader who must act
+    # on "user 14 MT5 NOT RUNNING" needs the terminal it names. The logins
+    # registered to that user ride on the line (the heartbeat itself does
+    # not carry one; the account heartbeat does, per login).
+    logins: dict[int, list[str]] = {}
+    for a in accounts:
+        logins.setdefault(a.user_id, []).append(str(a.login))
 
     rows = db.query(VPSStatus).all()
     late, never, unexpected, live, sick = [], [], [], 0, []
@@ -256,7 +279,9 @@ def check_heartbeats(db: Session) -> tuple[str, str, list]:
             down = [n for n, ok in (("MT5", r.mt5_running),
                                     ("EA", r.ea_running)) if not ok]
             if down:
-                sick.append(f"user {r.user_id} {'+'.join(down)} NOT RUNNING "
+                where = (f" (MT5 {'/'.join(sorted(set(logins[r.user_id])))})"
+                         if logins.get(r.user_id) else " (no MT5 login registered)")
+                sick.append(f"user {r.user_id}{where} {'+'.join(down)} NOT RUNNING "
                             f"(heartbeat {age:.0f}m fresh)")
         elif r.user_id in expected:
             late.append(f"user {r.user_id} {age/60:.0f}h")

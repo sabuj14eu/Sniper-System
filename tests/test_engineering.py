@@ -957,13 +957,30 @@ def test_the_covered_login_is_named_never_alarmed(admin_client):
     no writer since 2026-08-27 and never will. Named, not red — and
     recorded as a human fact, never inferred from how long it has been
     quiet."""
+    from app.database import SessionLocal
+    from app.models.trading import MT5Account
     from app.routers.admin import REPORTER_COVERAGE
 
     assert REPORTER_COVERAGE["52901228"] == "52834417"
-    page = admin_client.get("/admin/services").text
-    assert "52901228" in page                      # still named
-    assert "NOT EXPECTED" in page                  # never alarmed
-    assert "no own reporter" in page
+    # the precondition the record states: no heartbeat measured on this
+    # login (the seed stamps one on the demo row; v5.135 reads it, so it
+    # is cleared here and put back)
+    db = SessionLocal()
+    rows = db.query(MT5Account).filter_by(login="52901228").all()
+    saved = [(r.id, r.last_heartbeat_at) for r in rows]
+    for r in rows:
+        r.last_heartbeat_at = None
+    db.commit()
+    try:
+        page = admin_client.get("/admin/services").text
+        assert "52901228" in page                      # still named
+        assert "NOT EXPECTED" in page                  # never alarmed
+        assert "no own reporter" in page
+    finally:
+        for rid, hb in saved:
+            db.get(MT5Account, rid).last_heartbeat_at = hb
+        db.commit()
+        db.close()
 
 
 def test_the_chart_and_desk_render_for_a_SINGLE_STOCK(client, user_client):
