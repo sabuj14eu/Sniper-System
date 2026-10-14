@@ -29,6 +29,20 @@ def test_an_executor_refusal_becomes_a_rejected_row_with_its_gate_and_code(clien
         v = symbol_view(db, "US30")
         assert v["stance"] == "NO TRADE" and v["last_gate"] == "EXECUTOR-UNAUTHORIZED"
         assert v["last_stage"] == "executor" and v["last_executor_http"] == 403 and v["last_bot_status"] == "error"
+        # v5.147 — a catch-all tag shows the reason's first clause beside it
+        r4 = client.post("/webhooks/brain/decision", headers=H, json={
+            "system": "v7", "symbol": "US30", "direction": "BUY", "status": "blocked",
+            "reason": "source gate: pine_mirror refused: V7_SOURCE_GATE=council", "gate": "GATE-EQUITY-GUARD",
+            "stance": "WAIT", "signal_id": "EXR-5145-4"})
+        assert r4.status_code == 200
+        e4 = db.query(DecisionEvent).filter(DecisionEvent.symbol == "US30").order_by(DecisionEvent.id.desc()).first()
+        assert gate_label(e4) == "GATE-EQUITY-GUARD — source gate"
+        r5 = client.post("/webhooks/brain/decision", headers=H, json={
+            "system": "v7", "symbol": "US30", "direction": "SELL", "status": "rejected",
+            "reason": "R:R 0.7 below minimum 1.0.", "gate": "GATE-RR", "signal_id": "EXR-5145-5"})
+        assert r5.status_code == 200
+        e5 = db.query(DecisionEvent).filter(DecisionEvent.symbol == "US30").order_by(DecisionEvent.id.desc()).first()
+        assert gate_label(e5) == "GATE-RR"                                  # a specific tag stands alone
         # an older row without the keys still labels by its reason
         r2 = client.post("/webhooks/brain/decision", headers=H, json={
             "system": "v7", "symbol": "US30", "direction": "SELL", "status": "rejected",
