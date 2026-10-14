@@ -21,7 +21,8 @@ def main(argv=None) -> int:
     try:
         res = record_all(db, lookback_days=days)
         print(f"reactions v2: {res['events']} releases in {days} days · {res['written']} new rows · "
-              f"{res['no_bars_or_open']} (event, asset) pairs without bars or still open")
+              f"{res['no_bars_or_open']} (event, asset) pairs without bars or still open · "
+              f"{res['pruned']} non-release rows pruned (speeches/testimonies/auctions)")
         s = summary(db)
         print(f"stored: {s['n']} rows over {s['events']} releases · validated surprises {s['validated']} · "
               f"overlapping {s['overlapping']} · full coverage {s['full_coverage']} · by tf {s['by_tf']}")

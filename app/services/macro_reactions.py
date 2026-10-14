@@ -64,7 +64,7 @@ from app.services.market_time import aware, closed_only, session_of
 
 log = logging.getLogger("brotherbot.macro_reactions")
 
-RULE = "macro-reactions-v2"
+RULE = "macro-reactions-v2"  # v5.140: speeches excluded; rows written under v5.139 are superseded by the script's --rebuild
 HORIZONS = (5, 15, 30, 60, 240)
 WINDOW_MIN = 240
 SETTLE_MIN = 10
@@ -95,7 +95,7 @@ FAMILIES: list[tuple[str, str]] = [
     (r"retail sales", "RETAIL"),
     (r"\bgdp\b", "GDP"),
     (r"\bism\b|\bpmi\b", "PMI"),
-    (r"fomc|federal funds rate|fed chair|fed interest rate", "FOMC"),
+    (r"fomc statement|fomc meeting minutes|federal funds rate|fed interest rate|fomc economic projections", "FOMC"),
 ]
 # the publisher's convention: for a HIGHER print, which way each asset "should" go
 CONVENTION_UP_FAMILIES = {"CPI", "CORE_CPI", "PCE", "CORE_PCE", "PPI", "NFP", "ADP", "WAGES",
@@ -104,8 +104,18 @@ CONVENTION_DOWN_FAMILIES = {"UNEMPLOYMENT", "CLAIMS"}      # a higher print is a
 ASSET_SIGN = {"DXY": +1, "US10Y": +1, "GOLD": -1, "SILVER": -1, "US100": -1}   # vs a USD-positive surprise
 
 
+NOT_A_RELEASE = re.compile(r"speaks|speech|testif|press conference|member |chair |governor |president |auction")
+
+
 def family_of(title: str | None) -> str | None:
+    """A FAMILY is a scheduled number with a consensus. A speech, a testimony,
+    a press conference or an auction is not one: v5.139's first backfill filed
+    292 'FOMC Member X Speaks' rows under FOMC and called 471 of 579 rows
+    overlapping. v5.140: FOMC is the statement, the rate decision and the
+    minutes; a speaker's row records nothing here."""
     t = (title or "").lower()
+    if NOT_A_RELEASE.search(t):
+        return None
     for pat, fam in FAMILIES:
         if re.search(pat, t):
             return fam
@@ -244,11 +254,28 @@ def _facts_for(db: Session, event: EconomicEvent, now: datetime) -> dict:
             "actual_source": f.get("actual_source") or ""}
 
 
+def prune_non_releases(db: Session) -> int:
+    """v5.140 — rows written for titles that are NOT releases (speeches,
+    testimonies, press conferences, auctions: v5.139 filed them under FOMC)
+    are removed: they were never observations of a surprise, and they made
+    every real release near them 'overlapping'. Immutability protects
+    measurements of releases; a row for a non-release is a population error,
+    and the count removed is printed by the script and logged here."""
+    rows = db.query(MacroReaction).filter(MacroReaction.ruleset == RULE).all()
+    doomed = [r.id for r in rows if family_of(r.event_title) is None]
+    if doomed:
+        db.query(MacroReaction).filter(MacroReaction.id.in_(doomed)).delete(synchronize_session=False)
+        db.commit()
+        log.warning("macro reactions: pruned %d row(s) for non-release titles", len(doomed))
+    return len(doomed)
+
+
 def record_all(db: Session, now: datetime | None = None, lookback_days: int = LOOKBACK_DAYS,
                assets=ASSETS, limit_events: int | None = None) -> dict:
     """Write every missing (event, asset) row whose window has closed.
     Idempotent; never edits. Returns counts by family and asset."""
     now = now or utcnow()
+    pruned = prune_non_releases(db)
     since = now - timedelta(days=lookback_days)
     events = (db.query(EconomicEvent)
               .filter(EconomicEvent.currency == "USD",
@@ -286,7 +313,7 @@ def record_all(db: Session, now: datetime | None = None, lookback_days: int = LO
     if written:
         db.commit()
     return {"rule": RULE, "events": len(events), "written": sum(written.values()),
-            "by_family": written, "by_asset": by_asset, "no_bars_or_open": skipped_window}
+            "by_family": written, "by_asset": by_asset, "no_bars_or_open": skipped_window, "pruned": pruned}
 
 
 def maybe_record(db: Session, now: datetime | None = None) -> dict | None:

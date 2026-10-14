@@ -1,3 +1,34 @@
+## 5.140 — what the two witnesses said: ADP is in persons, CPI y/y is NSA, "previous" is the exact prior period, a speech is not a release
+
+**No schema change.**
+
+    cd /srv/brotherbot && git pull --ff-only && docker compose build --no-cache app && docker compose up -d app && sleep 20 && docker compose exec -T app python -c "import app; print(app.__version__)" && docker compose exec -T app python -c "import urllib.request; print(urllib.request.urlopen('http://127.0.0.1:8000/readyz').read().decode())"
+    docker compose exec -T app python -m scripts.macro_pull && docker compose exec -T app python -m scripts.macro_verify
+    docker compose exec -T app python -m scripts.macro_reactions     # prunes the speech rows, re-reads the buckets
+
+The first verified run on the box (31/31 fresh; `macro_verify` 9 agree ·
+15 differ) and the first backfill (579 rows, 471 "overlapping") named four
+faults, all mine:
+- **ADP**: FRED's ADPMNUSNERSA is in PERSONS; scaled as thousands it read
+  "+36,000K". Scale 0.001. ForexFactory's new "ADP Weekly Employment
+  Change" matched the monthly label; it is its own label (no official
+  series → SOURCE_UNAVAILABLE by name).
+- **CPI y/y**: ForexFactory quotes the NOT seasonally adjusted series;
+  mine was SA (3.54 vs 3.4; core 2.79 vs 2.5). CPIAUCNS / CPILFENS (BLS
+  CUUR0000SA0 / CUUR0000SA0L1E) for the y/y labels; m/m stays SA.
+- **"Previous"**: the engine took the row before in the store; UMich on
+  FRED lags a month, so a September calendar met July. The previous
+  reading is the EXACT prior period (`prior_period`), else none; the
+  verifier compares the same way and says NOT COMPARABLE when the source
+  lags, and that GDP's calendar "previous" is a prior ESTIMATE of the same
+  quarter (not comparable to any vintage).
+- **Speeches**: "FOMC Member X Speaks" (292 rows), testimonies, press
+  conferences and auctions were filed under FOMC and made 471 of 579 rows
+  "overlapping". A family is a scheduled number with a consensus; FOMC is
+  the statement, the rate decision and the minutes. Rows written for
+  non-releases are pruned on the next record (counted, logged) — a row
+  for a non-release was never an observation.
+
 ## 5.139 — HISTORICAL EVIDENCE: economic-event reactions v2 (5/15/30/60/240 min, excursions, the ladder), the pipeline verifier, and why v7 rows carry no news_evidence
 
 **Schema: one NEW table, `macro_reactions` (created by `create_all` on restart; no ALTER).**

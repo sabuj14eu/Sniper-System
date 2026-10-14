@@ -225,10 +225,13 @@ def test_source_health_is_reported_apart_from_economics(client):
 
     db = SessionLocal()
     try:
+        from app.services.macro_sources import all_fred_ids
+
+        n_ids = len(all_fred_ids())
         h = source_health(db)
-        assert h["total"] == 31 and set(h["rows"][0]) >= {"series", "label", "state", "ok_at", "source", "error"}
+        assert h["total"] == n_ids >= 31 and set(h["rows"][0]) >= {"series", "label", "state", "ok_at", "source", "error"}
         b = board(db, now=datetime(2026, 10, 14, tzinfo=UTC) - FAR)
-        assert "health" in b["sources"] and b["sources"]["health"]["total"] == 31
+        assert "health" in b["sources"] and b["sources"]["health"]["total"] == n_ids
     finally:
         db.close()
 
