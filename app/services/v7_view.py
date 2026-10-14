@@ -19,7 +19,8 @@ found nothing" are different facts and must never render the same.
 """
 from __future__ import annotations
 
-from datetime import timedelta
+from datetime import datetime, timedelta
+
 
 from sqlalchemy.orm import Session
 
@@ -178,8 +179,18 @@ def gate_distribution(db: Session) -> list[dict]:
                    for r in out.values()), key=lambda r: -r["n"])
 
 
-def symbol_view(db: Session, symbol: str, user_id: int | None = None) -> dict:
-    """Everything v7 said about ONE market, plus the broker's own truth."""
+TRADE_STALE_AFTER_H = 24      # v5.149 — a live row no reporter has touched for a day is STALE, said so
+
+
+def symbol_view(db: Session, symbol: str, user_id: int | None = None, v7_flat_login: str | None = None) -> dict:
+    """Everything v7 said about ONE market, plus the broker's own truth.
+
+    v5.149 — `v7_flat_login`: when v7's heartbeat reconciliation says its
+    account is FLAT (bridge listed zero positions), every live row on that
+    login is CONTRADICTED by the bridge and said so; a row no reporter has
+    written for TRADE_STALE_AFTER_H is STALE. The rows are never edited:
+    the platform has no broker record of their close, so it says what it
+    knows (two witnesses disagree) and invents nothing."""
     evs = _events(db, symbol)
     sig = (db.query(Signal)
            .filter(Signal.system == "v7", Signal.symbol == symbol)
@@ -196,9 +207,28 @@ def symbol_view(db: Session, symbol: str, user_id: int | None = None) -> dict:
         from app.models.trading import MT5Account
 
         ids = {t.account_id for t in live if t.account_id}
+        acct_hb: dict[int, datetime | None] = {}
         if ids:
             for a in db.query(MT5Account).filter(MT5Account.id.in_(ids)).all():
                 live_login[a.id] = str(a.login or "")
+                acct_hb[a.id] = a.last_heartbeat_at
+    now = utcnow()
+    live_flags: dict[int, list[str]] = {}
+    for t in live:
+        flags = []
+        login = live_login.get(t.account_id or -1, "")
+        wrote = t.updated_at or t.open_time
+        age_h = round((now - aware(wrote)).total_seconds() / 3600, 1) if wrote else None
+        if v7_flat_login and login and login == str(v7_flat_login):
+            flags.append(f"CONTRADICTED by v7: its bridge lists no position on {login} (reconciliation FLAT)")
+        if age_h is not None and age_h > TRADE_STALE_AFTER_H:
+            flags.append(f"STALE: last reporter write {age_h:.0f}h ago")
+        hb = acct_hb.get(t.account_id or -1)
+        if hb is not None:
+            hb_age = round((now - aware(hb)).total_seconds() / 3600, 1)
+            if hb_age > TRADE_STALE_AFTER_H:
+                flags.append(f"account's reporter silent {hb_age:.0f}h")
+        live_flags[t.id] = flags
 
     last = evs[0] if evs else None
     lp = (last.raw_payload or {}) if last is not None else {}
@@ -217,6 +247,7 @@ def symbol_view(db: Session, symbol: str, user_id: int | None = None) -> dict:
         "pine_system": sig.pine_system if sig else "",
         "live_orders": live, "n_events": len(evs),
         "live_logins": {t.id: live_login.get(t.account_id or -1, "") for t in live},
+        "live_flags": live_flags,
         "note": ("" if evs else
                  f"v7 has posted nothing about this market in {LOOKBACK_H}h — "
                  f"UNKNOWN, not 'no setup'"),
@@ -483,11 +514,13 @@ def _routes_board(db: Session) -> dict:
 def desk(db: Session, user_id: int | None = None) -> dict:
     syms = symbols(db)
     st = status(db)
+    rc = reconciliation(st)
+    flat_login = (st.get("account") or {}).get("login") if rc.get("state") == "FLAT" else None
     return {"status": st, "symbols": syms,
-            "cards": [symbol_view(db, s, user_id) for s in syms],
+            "cards": [symbol_view(db, s, user_id, v7_flat_login=flat_login) for s in syms],
             "gates": gate_distribution(db)[:12], "lookback_h": LOOKBACK_H,
             "heartbeat_s": HEARTBEAT_EVERY_S,
-            "recon": reconciliation(st), "evidence": evidence(db),
+            "recon": rc, "evidence": evidence(db),
             # v4.57 — stage-2 shadow evidence, so enforce is a page-read
             "freshness_shadow": freshness_shadow_report(db),
             # v4.58 — decisions/outcomes by source (Pine engine, session

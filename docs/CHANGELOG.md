@@ -1,3 +1,25 @@
+## 5.149 — a live row the v7 bridge contradicts, or no reporter has touched for a day, says so
+
+**No schema change.** No Trade row is edited.
+
+    cd /srv/brotherbot && git pull --ff-only && docker compose build --no-cache app && docker compose up -d app && sleep 20 && docker compose exec -T app python -c "import app; print(app.__version__)" && docker compose exec -T app python -c "import urllib.request; print(urllib.request.urlopen('http://127.0.0.1:8000/readyz').read().decode())"
+
+Shyam's paste of 2026-10-14 ~17:55Z named the account behind each "broker
+truth" row: EURUSD, USDJPY and ETH on 52901228 (V18-AI, the v18
+executor), BTC on a SECOND registration of 52901228 under user 14 named
+"copy", and SILVER + GOLD pendings on 52834417 (v7) with tickets weeks
+old — while v7's own reconciliation reads FLAT.
+- `v7_view.symbol_view(…, v7_flat_login)`: when v7's reconciliation is
+  FLAT, every live row on v7's login is "CONTRADICTED by v7: its bridge
+  lists no position" (two witnesses disagree; the platform holds no
+  broker record of the close, so it says so and invents nothing); a row
+  no reporter has written for 24 h is "STALE: last reporter write Nh
+  ago"; an account whose reporter heartbeat is older than 24 h is named
+  "reporter silent". The reporter reports per ticket (`/api/v1/trade`),
+  so a cancel it never saw leaves a row pending forever — this is the
+  honest label for that.
+- Tests: `tests/test_v7_live_rows_5149.py` (1).
+
 ## 5.148 — absent is UNKNOWN, empty is FLAT; broker truth names whose broker; the sensor's own clock is checked
 
 **No schema change.**

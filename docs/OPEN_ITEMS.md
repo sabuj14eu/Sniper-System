@@ -1,3 +1,32 @@
+## 2026-10-14 (18:05Z) — whose rows the "broker truth" was: v18's, a duplicate account registration, and two stale v7 pendings
+
+Shyam's paste (6 open/pending Trade rows):
+- **52901228 "V18-AI" (user 4)**: EURUSD SELL 0.25 open, USDJPY BUY 0.22
+  open, ETH BUY 2.11 pending — the v18 executor's account. Real for that
+  arm; they belong under v18, and the v7 card now names the account on
+  each row (5.148) and flags nothing on them while their reporter is
+  fresh.
+- **52901228 "copy" (user 14)**: BTC BUY 0.02 pending — the SAME login
+  registered a second time under user 14. That is the INC-0043 identity
+  ("user 14 reporter attached to no terminal"): one broker account, two
+  platform accounts, so one reporter's rows land under a user nobody
+  reads. DECISION (Shyam): delete or retire the user-14 "copy"
+  registration, or say what it is for. The platform will not remove an
+  account on its own.
+- **52834417 "V7-6 Agent"**: SILVER SELL 0.03 pending (ticket
+  1861518825) and GOLD BUY 0.02 pending (1900808980), tickets weeks
+  older than the newest (1937…), while v7's reconciliation reads FLAT
+  with bridge OK. The reporter reports per ticket and never saw the
+  cancel, so the rows stayed pending. 5.149 labels them CONTRADICTED by
+  v7 and STALE. They are NOT edited: the platform has no broker record
+  of the close. Closing them is a human action after the broker's
+  history confirms it — read-only check on the bridge's /history is the
+  bot side's; the platform paste to then mark them is deferred until
+  that confirmation.
+- **Still open from today**: C4 decision (council-approved PULLBACKs on
+  v7); EA signal_id / placed-on-investor / TimeGMT (MQL5 window); which
+  door the EA should feed; NQ-EA account_mode read.
+
 ## 2026-10-14 (17:50Z) — bot side c134223: reconciliation flat, the forward was answered, gate words fixed, the EA's clock is UTC+3; ONE DECISION FOR SHYAM (C4)
 
 - **52834417 is FLAT, MEASURED** (heartbeat 17:30Z: `reconciliation: []`,
