@@ -1,3 +1,37 @@
+## 2026-10-14 (17:50Z) — bot side c134223: reconciliation flat, the forward was answered, gate words fixed, the EA's clock is UTC+3; ONE DECISION FOR SHYAM (C4)
+
+- **52834417 is FLAT, MEASURED** (heartbeat 17:30Z: `reconciliation: []`,
+  `bridge_ok: true`). The two open positions and three pendings the v7
+  page showed are NOT v7's: they are Trade rows from another account's
+  reporter or stale reporter records (the 14 Oct handoff names USDJPY and
+  EURUSD). Platform 5.148 reads empty-with-bridge-OK as FLAT and labels
+  each live-order row with its reporter account. Still to do on the
+  platform side: find which account/reporter wrote those rows —
+  read-only paste below.
+- **Council forward 9c5889dd3d176ab1 WAS answered**: HTTP 200, `ignored:
+  BSV18 non-trade type`. The approved signal was PB-SELL-20261013031500
+  on SILVER, a PULLBACK; v7 refuses every PULLBACK by the C4 decision of
+  1 Sep (v7 = scalp arm, auto-live = pullback engine). The row was
+  missing because v7's old choke point never recorded `ignored`; since
+  c134223 it is recorded as GATE-TYPE with the decision id.
+- **DECISION FOR SHYAM — C4**: the council's first APPROVE since 08 Oct
+  was a PULLBACK, and ROUTE B can only ever trade SMART_SCALP approvals
+  while C4 stands. Until C4 is changed, the brain will keep forwarding
+  pullbacks and v7 will keep refusing them, now visibly. If
+  council-approved pullbacks are to trade on v7, that is a change of
+  C4, written down first, then one line of bot-side code. The platform's
+  view, for the record: PULLBACK is the validated trigger (n=640, OOS PF
+  1.30–1.45) and auto-live-v1 holds its paper record; moving it to a
+  live arm is a new population under the five-phase plan (shadow before
+  live), not a toggle.
+- **Gate words** now GATE-SOURCE / GATE-TYPE / GATE-NOISE / GATE-IGNORED
+  (bot side). **MT5 EA clock**: `fired_at` and `ts` are TimeCurrent(),
+  UTC+3 — the platform says CLOCK AHEAD +3.0h on such rows (5.148); the
+  fix is TimeGMT() in the EA (MQL5 window).
+- Read-only paste — whose reporter rows are the "live orders"
+  (account login per open/pending Trade row):
+  `cd /srv/brotherbot && docker compose exec -T app python -c "from app.database import SessionLocal; from app.models.trading import Trade as T, MT5Account as A; db=SessionLocal(); rows=db.query(T).filter(T.status.in_(('open','pending'))).all(); acc={a.id:(a.login,a.account_name) for a in db.query(A).all()}; [print(r.id, r.user_id, r.symbol, r.direction, r.status, r.lots, r.ticket, acc.get(r.account_id), r.opened_at if hasattr(r,'opened_at') else '') for r in rows]"`
+
 ## 2026-10-14 (17:30Z) — MT5 SENSOR HEARD (first rows 16:20Z); the NQ-EA journal is posting again; v7's catch-all gate tag
 
 Shyam's pastes (/v7 page and the DB read) after setting the EA inputs.

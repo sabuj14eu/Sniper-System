@@ -1,3 +1,41 @@
+## 5.148 — absent is UNKNOWN, empty is FLAT; broker truth names whose broker; the sensor's own clock is checked
+
+**No schema change.**
+
+    cd /srv/brotherbot && git pull --ff-only && docker compose build --no-cache app && docker compose up -d app && sleep 20 && docker compose exec -T app python -c "import app; print(app.__version__)" && docker compose exec -T app python -c "import urllib.request; print(urllib.request.urlopen('http://127.0.0.1:8000/readyz').read().decode())"
+
+The bot side's message of 2026-10-14 ~17:40Z (v7 c134223), four points.
+- **Reconciliation** (`v7_view.reconciliation`): v7's heartbeat now
+  carries `reconciliation: []` with `bridge_ok: true` — the bridge listed
+  zero positions and v7 tracks zero. The platform read an empty list as
+  EMPTY ("nothing to compare"). Now: an ABSENT key is UNKNOWN (unchanged),
+  an EMPTY list with the bridge OK is FLAT · MEASURED, and an empty list
+  while the bridge is DOWN is UNKNOWN (it listed nothing because it could
+  not list).
+- **Broker truth names whose broker** (`symbol_view`, the v7 card): the
+  "live orders" under a market are the platform's Trade rows for the
+  user, written by whichever reporter posted them — the two open
+  positions on the 17:10Z page were not on 52834417. Each row now carries
+  its reporter account's login, and when v7's reconciliation says FLAT
+  the block says "not v7's" in so many words.
+- **Gate words**: v7 c134223 now tags source-gate refusals GATE-SOURCE and
+  ignored verdicts GATE-TYPE / GATE-NOISE / GATE-IGNORED, and records
+  `ignored` at the choke point. The 5.147 reason-beside-catch-all rule
+  stays for older rows.
+- **Council forward 9c5889dd3d176ab1 was answered**: HTTP 200, "ignored:
+  BSV18 non-trade type" — a SILVER PULLBACK refused by the C4 decision
+  (v7 is the scalp arm). The platform's "unanswered" was correct by its
+  definition (no v7 decision row existed) and the cause was v7's old
+  choke point. Nothing to change here; the decision about C4 is Shyam's
+  (OPEN_ITEMS).
+- **MT5 sensor clock** (`routes.sensors`): the twin EA writes `fired_at`
+  and `ts` from TimeCurrent() — broker server time, UTC+3. A sensor row
+  whose own stamp is more than ten minutes ahead of the platform's
+  receipt is CLOCK AHEAD with the offset in hours (the two-witness clock
+  law), and `mt5_clock_ahead` is a soak finding; HEARD age still comes
+  from receipt time.
+- Tests: `tests/test_v7_flat_and_clock_5148.py` (2).
+
 ## 5.147 — a catch-all gate tag shows its reason beside it
 
 **No schema change.**

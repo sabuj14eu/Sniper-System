@@ -101,9 +101,9 @@ PLATFORM_SECRET=&lt;the platform's BB_BRAIN_WEBHOOK_SECRET&gt;</pre>
 
   {% if c.live_orders %}
   <div class="border-t border-slate-800 mt-2 pt-2 text-xs">
-    <div class="text-slate-500">📌 broker truth — {{ c.live_orders | length }} live order(s)</div>
+    <div class="text-slate-500">📌 broker truth — {{ c.live_orders | length }} live order(s){% if v.recon.state == 'FLAT' %} <span class="text-amber-300">· not v7's: {{ v.status.account.login or "v7's account" }} is flat, measured — these rows are another account's reporter rows</span>{% endif %}</div>
     {% for t in c.live_orders %}
-    <div class="text-slate-400 font-mono">{{ t.direction }} {{ t.entry_price | px(c.symbol) }}
+    <div class="text-slate-400 font-mono">{% if c.live_logins.get(t.id) %}<span class="text-slate-600">acct {{ c.live_logins.get(t.id) }}</span> {% endif %}{{ t.direction }} {{ t.entry_price | px(c.symbol) }}
       {% if t.sl %}· SL {{ t.sl | px(c.symbol) }}{% endif %}
       {% if t.tp %}· TP {{ t.tp | px(c.symbol) }}{% endif %} · {{ t.status }}
       {% if t.lots %}<span class="text-slate-600">{{ t.lots }} lots</span>{% endif %}</div>
@@ -309,6 +309,8 @@ PLATFORM_SECRET=&lt;the platform's BB_BRAIN_WEBHOOK_SECRET&gt;</pre>
   {% if rc.state == 'UNKNOWN' %}
   <div class="text-xs text-amber-300 bg-amber-500/10 border border-amber-600/40 rounded px-2 py-1">
     ⚠ {{ rc.note }}</div>
+  {% elif rc.state == 'FLAT' %}
+  <p class="text-xs"><span class="rounded px-1.5 py-0.5 text-[10px] font-semibold bg-emerald-900/60 text-emerald-300">FLAT · MEASURED</span> <span class="text-slate-400">{{ rc.note }}</span></p>
   {% elif rc.state == 'EMPTY' %}
   <p class="text-xs text-slate-500">v7 sent a reconciliation with no rows — nothing to compare right now.</p>
   {% else %}

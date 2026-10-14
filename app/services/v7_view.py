@@ -185,10 +185,21 @@ def symbol_view(db: Session, symbol: str, user_id: int | None = None) -> dict:
            .filter(Signal.system == "v7", Signal.symbol == symbol)
            .order_by(Signal.created_at.desc()).first())
     live = []
+    live_login: dict[int, str] = {}
     if user_id is not None:
         live = (db.query(Trade)
                 .filter(Trade.user_id == user_id, Trade.symbol == symbol,
                         Trade.status.in_(("open", "pending"))).all())
+        # v5.148 — "broker truth" names WHOSE broker: the reporter's account
+        # login per row, so a position on the v18 executor's account (or a
+        # stale reporter row) is never read as v7's
+        from app.models.trading import MT5Account
+
+        ids = {t.account_id for t in live if t.account_id}
+        if ids:
+            for a in db.query(MT5Account).filter(MT5Account.id.in_(ids)).all():
+                live_login[a.id] = str(a.login or "")
+
     last = evs[0] if evs else None
     lp = (last.raw_payload or {}) if last is not None else {}
     return {
@@ -205,6 +216,7 @@ def symbol_view(db: Session, symbol: str, user_id: int | None = None) -> dict:
         "events": evs[:8], "signal": sig,
         "pine_system": sig.pine_system if sig else "",
         "live_orders": live, "n_events": len(evs),
+        "live_logins": {t.id: live_login.get(t.account_id or -1, "") for t in live},
         "note": ("" if evs else
                  f"v7 has posted nothing about this market in {LOOKBACK_H}h — "
                  f"UNKNOWN, not 'no setup'"),
@@ -237,6 +249,19 @@ def reconciliation(st: dict) -> dict:
                 "note": "v7 has not sent a reconciliation in its latest "
                         "heartbeat — the account's consistency is UNKNOWN, "
                         "which is NOT the same as all clear."}
+    if not rows:
+        # v5.148 — ABSENT is unknown; EMPTY is flat. An empty list with the
+        # bridge OK means the bridge listed zero positions and v7 tracks
+        # zero: the account is measured flat (bot side, v7 c134223). An empty
+        # list while the bridge is down is not a measurement.
+        login = ((st.get("account") or {}).get("login")) or "v7's account"
+        if st.get("bridge_down"):
+            return {"state": "UNKNOWN", "rows": [], "counts": {}, "attention": 0,
+                    "note": (f"v7 sent an empty reconciliation while its bridge is DOWN — the bridge listed "
+                             f"nothing because it could not list; {login} is UNKNOWN, not flat")}
+        return {"state": "FLAT", "rows": [], "counts": {}, "attention": 0,
+                "note": (f"{login} is FLAT, MEASURED — the bridge listed zero positions and v7 tracks zero; "
+                         "any open position shown elsewhere on this page is on another account's reporter rows")}
     out, counts = [], {}
     for r in rows:
         if not isinstance(r, dict):
