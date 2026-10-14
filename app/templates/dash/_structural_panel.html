@@ -60,6 +60,8 @@
     <div class="px-2 py-2 {{ 'bg-emerald-500/15 text-emerald-200' if v.word == 'ALLOWED' else 'bg-slate-800/60 text-slate-500' if v.word == 'AGAINST' else 'bg-amber-500/10 text-amber-200' }}">
       <b>{{ '▼ SELL' if side == 'SELL' else '▲ BUY' }}: {{ v.word }}</b>
       <div class="text-[10px] {{ 'text-slate-500' if v.word == 'AGAINST' else 'text-slate-400' }}">{{ v.text }}{% if v.word == 'AGAINST' %} — do not place{% elif v.word == 'BLOCKED' %} — wait{% elif v.word == 'ALLOWED' %} — you decide, size on the real row{% endif %}</div>
+      {% set g = (p.grades or {}).get(side) %}{% if g %}
+      <div class="text-[10px] mt-0.5" title="{{ g.why }}" data-grade="{{ g.grade }}">grade <b class="{{ {'A+':'text-emerald-300','A':'text-emerald-200','B':'text-amber-300','REJECT':'text-rose-300'}.get(g.grade, 'text-slate-400') }}">{{ g.grade }}</b> <span class="text-slate-500">({{ g.rule }}) · {{ g.why[:110] }}{% if g.inputs %} · net R TP1 {{ g.inputs.rr_tp1_net if g.inputs.rr_tp1_net is not none else '?' }} / TP2 {{ g.inputs.rr_tp2_net if g.inputs.rr_tp2_net is not none else '?' }} · spread {{ (g.inputs.spread_r * 100)|round(1) if g.inputs.spread_r is not none else '?' }}% of risk{% endif %}{% if g.sources %} · sources with {{ g.sources.agree|join('+') or '—' }} / against {{ g.sources.disagree|join('+') or '—' }} / silent {{ g.sources.silent|join('+') or '—' }}{% endif %}</span></div>{% endif %}
     </div>
     {% endfor %}
   </div>

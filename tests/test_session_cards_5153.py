@@ -98,12 +98,12 @@ def test_the_page_reads_the_life_of_every_card(client, user_client, monkeypatch)
         recs = sc.with_lifecycle(db, [rec], now=at + timedelta(hours=1))
         assert recs[0]["cards"][0]["life"]["state"] == "SL HIT" and recs[0]["life_summary"] == f"{SYM} SL HIT"
         assert recs[0]["all_closed"] is True
-        monkeypatch.setattr(sc, "latest", lambda db_, now_=None: [rec])
-        monkeypatch.setattr(sc, "with_lifecycle", lambda db_, r, now_=None: recs)   # the page reads the replayed record
-        page = user_client.get("/live").text
-        assert "NEW YORK CARDS" in page and f"{SYM} · BUY LIMIT" in page
-        assert "SL HIT" in page and "-1.00R" in page and "not a fill record" in page
-        assert "ATR at writing" in page
+        monkeypatch.setattr(sc, "current", lambda db_, now_=None: {"rule": sc.RULE, "active": "NEW YORK", "card": recs[0],
+                                                                   "due_at": None, "session_open": at.isoformat(),
+                                                                   "session_close": (at + timedelta(hours=8)).isoformat(), "earlier": []})
+        page = user_client.get("/live").text                         # v5.154: the open session's card, the state a small word
+        assert "NEW YORK QUICK-LOOK CARD" in page and f"{SYM} · BUY LIMIT" in page
+        assert "SL HIT" in page and "not a fill record" in page and "ATR at writing" in page
     finally:
         _clean(db)
         db.close()

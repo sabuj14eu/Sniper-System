@@ -1,3 +1,45 @@
+## 5.154 — three layers in code: setup grade (Layer B), Pine↔EA parity audit, explicit evidence sources, the session-scoped quick-look card
+
+**No schema change.**
+
+    cd /srv/brotherbot && git pull --ff-only && docker compose build --no-cache app && docker compose up -d app && sleep 20 && docker compose exec -T app python -c "import app; print(app.__version__)" && docker compose exec -T app python -c "import urllib.request; print(urllib.request.urlopen('http://127.0.0.1:8000/readyz').read().decode())"
+    docker compose exec -T app python -m scripts.source_parity --days=60
+
+Shyam's architecture order of 2026-10-14 (docs/ARCHITECTURE_DECISION_LAYERS_2026-10-14.md
+carries the proposal, the audit method, the fallback and the shadow plan). The platform's
+share, built:
+- **Layer B, `setup_grade` (setup-grade-v1)**: one vocabulary A+ / A / B / REJECT /
+  UNKNOWN with explicit testable rules, evaluated in the order UNKNOWN → mandatory →
+  A → A+. UNKNOWN is insufficient, stale or contradictory evidence and is never turned
+  into a grade or a REJECT; A+ needs the setup's own evidence cell at Evidence Law size
+  (n ≥ 100, expectancy > 0, Wilson low > 50 %) — agreement alone never makes an A+. Shown
+  under each side verdict on /live with the spread-adjusted R to TP1/TP2, the sources
+  with / against / silent, and the invalidation conditions. Thresholds are versioned
+  defaults printed on every result; a change is a new rule string, never fitted to the
+  final holdout. It is a reading for display and the shadow record — not a decision,
+  not a probability, not Pine's grade (Pine's stays on the row).
+- **Pine↔EA parity audit, `source_parity` (source-parity-v1)** + `scripts/source_parity.py`
+  + `GET /api/v1/sources/parity`: pairs the rows BOTH sensors posted per symbol /
+  timeframe / closed bar (Pine's bar open from its signal_id; the EA's `bar_ts` or the
+  bar that had just closed at `fired_at`, trying the EA's +3 h TimeCurrent skew), compares
+  direction, family, entry, SL, TP1, TP2, R:R, grade, score, version and feed symbol, and
+  classifies every mismatch A feed · B timing · C formula · D configuration · E expected ·
+  F unexplained. Verdict per symbol: VERIFIED (≥20 paired bars, no A/C/F) · UNVERIFIED ·
+  DIVERGENT · NOT COMPARABLE · NO DATA. A missing Pine alert is an unpaired line, never
+  a manufactured signal. Limits, printed: only what each sensor POSTED is visible; Pine's
+  bars and inputs and the EA's source are not; A cannot be separated from C without OHLC
+  from both sides (§3 of the architecture doc specifies that export).
+- **Explicit evidence sources, `evidence_sources`** + `GET /api/v1/sources/evidence` +
+  a table on /v7: per symbol, Pine alert RECEIVED / MISSING / SILENT / NEVER, EA18
+  AVAILABLE / SILENT / NEVER, v7 analysis, parity word, and the PRIMARY evidence word
+  (PINE · "EA18 (labelled EA18, parity …)" · V7 ANALYSIS · NONE). An EA18 signal is never
+  labelled Pine.
+- **Session quick-look card** (Shyam, 19:45Z): /live shows ONE block — the open session's
+  card once written, else the time it is due — and folds earlier sessions into one line.
+  A card is valid for its session only; the next session brings a new card. The 5.153
+  replay state stays as a small word, never the headline.
+- Tests: `tests/test_architecture_layers_5154.py` (6); 5153's page test reads `current`.
+
 ## 5.153 — a session card has a life: replayed against closed candles, it says PENDING / FILLED / TP / SL / EXPIRED / VOID / NO DATA
 
 **No schema change.**

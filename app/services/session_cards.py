@@ -344,3 +344,43 @@ def with_lifecycle(db: Session, records: list[dict], now: datetime | None = None
         rec["life_summary"] = " · ".join(f"{c['symbol']} {c['life']['state']}" for c in rec.get("cards") or []) or ""
         rec["all_closed"] = bool(states) and all(s not in ("PENDING", "FILLED · OPEN", "TP1 HIT · OPEN") for s in states)
     return records
+
+
+# ── v5.154 — a card is the SESSION's quick look, not a standing order ───
+# Shyam, 2026-10-14 19:45Z: "this card only valid session, not constant stay;
+# it should add a new card — NY, London, Asia quick-look; SL hit or TP hit
+# not important." So: the page shows ONE card block — the session that is
+# open now (its card once written, else the time its card is due), and the
+# earlier sessions of the day fold into one line. The replay state stays as
+# a small word (a card the market already passed through is not "pending"),
+# never the headline.
+def current(db: Session, now: datetime | None = None) -> dict:
+    from app.services.market_behaviour import TRANSITION_MIN
+    from app.services.market_time import session_of
+
+    now = aware(now or utcnow())
+    recs = with_lifecycle(db, latest(db, now), now)
+    by = {r["session"]: r for r in recs}
+    active = session_of(now)
+    if active not in SESSIONS_ORDER:
+        active = None
+    out = {"rule": RULE, "as_of": now.isoformat(), "active": active, "card": None, "due_at": None, "earlier": []}
+    if active:
+        o, c = session_bounds(active, now)
+        out["session_open"] = o.isoformat()
+        out["session_close"] = c.isoformat()
+        rec = by.get(active)
+        if rec is not None:
+            out["card"] = rec
+        else:
+            due = o + timedelta(minutes=TRANSITION_MIN)
+            out["due_at"] = due.isoformat()
+            out["due_note"] = (f"{active} card is written at {due:%H:%M} UTC (30 min after the exchange-clock open)"
+                               if now < due else f"{active} card is due since {due:%H:%M} UTC and has not been written — "
+                                                 "the sweeper's card stage has not run; nothing to place")
+    for r in recs:
+        if r["session"] != active:
+            out["earlier"].append({"session": r["session"], "at": r["at"], "n": len(r.get("cards") or []),
+                                   "summary": r.get("life_summary") or ("NO CARD" if not r.get("cards") else ""),
+                                   "refusals": (r.get("refusals") or [])[:3]})
+    return out

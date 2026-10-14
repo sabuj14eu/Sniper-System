@@ -1435,9 +1435,18 @@ def v7_desk(request: Request, db: Session = Depends(get_db),
     except Exception as exc:                     # noqa: BLE001
         xjour = {"fault": f"{type(exc).__name__}: {str(exc)[:140]}"}
         xagree = {"rows": [], "law": "", "floor": 20}
+    # v5.154 — the five explicit source states per symbol (Pine alert / EA18 /
+    # v7 analysis / parity / primary). FAULT-not-raise.
+    try:
+        from app.services.evidence_sources import report as evidence_report
+
+        evid = evidence_report(db)
+    except Exception as exc:                     # noqa: BLE001
+        evid = {"fault": f"{type(exc).__name__}: {str(exc)[:140]}", "symbols": {}}
     return templates.TemplateResponse(request, "dash/v7.html", {
         "user": user, "active": "v7_desk", "now": utcnow(),
         "v": v7_view_desk(db, user_id=user.id),
+        "evid": evid,
         "rvt": rvt,
         "rrep": rrep,
         "xrep": xrep,
@@ -1761,13 +1770,12 @@ def live_page(request: Request, db: Session = Depends(get_db),
     timing = {"board": round(t1 - t0, 2), "panels": round(t2 - t1, 2), "total": round(t2 - t0, 2)}
     log.info("live page: board %.2fs panels %.2fs (%d panels, focus=%s) total %.2fs",
              timing["board"], timing["panels"], len(pnl), focus or "-", timing["total"])
-    from app.services.session_cards import latest as _cards
-    from app.services.session_cards import with_lifecycle
+    from app.services.session_cards import current as _current_card
 
     try:
-        cards = with_lifecycle(db, _cards(db, now), now)      # v5.153 — a card says what became of it
+        cards = _current_card(db, now)                        # v5.154 — the open session's quick-look card only
     except Exception:  # noqa: BLE001
-        cards = []
+        cards = None
     return templates.TemplateResponse(request, "dash/live.html", {
         "user": user, "active": "live", "now": now, "live": board,
         "brain": brain_liveness(db), "panels": pnl, "focus": focus,
