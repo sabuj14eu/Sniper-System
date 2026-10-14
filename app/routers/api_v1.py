@@ -733,6 +733,28 @@ def macro_reactions_feed(asset: str = "GOLD", db: Session = Depends(get_db), who
     return as_json({"summary": summary(db), "analysis": analysis(db, a)})
 
 
+@router.get("/sources/parity")
+def sources_parity_feed(days: int = 60, db: Session = Depends(get_db), who: str = Depends(api_or_brain)):
+    """v5.154 — Pine V18 vs the MT5 EA per bar over stored rows, classified
+    A–F; read-only, changes nothing."""
+    from datetime import timedelta, timezone
+
+    from app.services.macro_engine import as_json
+    from app.services.source_parity import audit
+
+    return as_json(audit(db, since=datetime.now(timezone.utc) - timedelta(days=max(1, min(days, 400)))))
+
+
+@router.get("/sources/evidence")
+def sources_evidence_feed(db: Session = Depends(get_db), who: str = Depends(api_or_brain)):
+    """v5.154 — the five explicit source states per symbol (Pine alert /
+    EA18 / v7 analysis / parity / primary). Read-only."""
+    from app.services.evidence_sources import report
+    from app.services.macro_engine import as_json
+
+    return as_json(report(db))
+
+
 @router.get("/macro/engine")
 def macro_engine_feed(db: Session = Depends(get_db), who: str = Depends(api_or_brain)):
     """v5.136 — MACRO ENGINE V1: components, asset contexts, the five

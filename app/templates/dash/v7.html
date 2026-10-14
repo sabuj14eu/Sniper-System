@@ -203,6 +203,24 @@ PLATFORM_SECRET=&lt;the platform's BB_BRAIN_WEBHOOK_SECRET&gt;</pre>
     · TradingView alerts <b class="font-mono {{ 'text-emerald-300' if sn.alerts.state == 'VALID' else 'text-rose-300' if sn.alerts.state in ('EXPIRED','EXPIRING') else 'text-amber-300' }}" data-alerts="{{ sn.alerts.state }}">{{ sn.alerts.state }}</b>{% if sn.alerts.days_left is not none %} <span class="text-slate-500">{{ sn.alerts.days_left }}d left (to {{ sn.alerts.expires_at.date() }}, set by {{ sn.alerts.set_by or '?' }})</span>{% endif %}
     <div class="text-[10px] text-slate-600 mt-0.5">{{ sn.pine.note }} · {{ sn.alerts.note }} · {{ sn.law }}</div>
   </div>
+  {# v5.154 — EVIDENCE SOURCES: the five explicit states per symbol; a missing Pine alert is said, never manufactured #}
+  <div class="text-xs mb-2 rounded-lg p-2 border bg-slate-950 border-slate-800" id="evidence-sources">
+    <b class="text-slate-300">Evidence sources (explicit, per symbol):</b>
+    {% if evid.fault %}<span class="text-rose-300">FAULT {{ evid.fault }}</span>{% else %}
+    <table class="w-full text-[11px] mt-1"><tr class="text-slate-500"><th class="text-left">symbol</th><th class="text-left">Pine alert</th><th class="text-left">EA18</th><th class="text-left">v7 analysis</th><th class="text-left">parity Pine↔EA</th><th class="text-left">primary evidence</th></tr>
+    {% for sym, e in evid.symbols.items() %}
+    <tr data-evidence="{{ sym }}">
+      <td class="font-mono text-slate-200">{{ sym }}</td>
+      <td><b class="{{ 'text-emerald-300' if e.pine_alert.state == 'RECEIVED' else 'text-rose-300' if e.pine_alert.state == 'MISSING' else 'text-slate-500' }}">{{ e.pine_alert.state }}</b> <span class="text-slate-500" title="{{ e.pine_alert.why }}">{% if e.pine_alert.age_h is not none %}{{ e.pine_alert.age_h }}h · {{ e.pine_alert.version or '?' }}{% else %}{{ e.pine_alert.why[:60] }}{% endif %}</span></td>
+      <td><b class="{{ 'text-emerald-300' if e.ea18.state == 'AVAILABLE' else 'text-slate-500' }}">{{ e.ea18.state }}</b> <span class="text-slate-500" title="{{ e.ea18.note }}">{% if e.ea18.age_h is not none %}{{ e.ea18.age_h }}h · {{ e.ea18.version or '?' }}{% endif %}</span></td>
+      <td><b class="{{ 'text-emerald-300' if e.v7_analysis.state == 'AVAILABLE' else 'text-slate-500' }}">{{ e.v7_analysis.state }}</b> <span class="text-slate-500">{% if e.v7_analysis.age_h is not none %}{{ e.v7_analysis.age_h }}h · {{ e.v7_analysis.status }} · {{ e.v7_analysis.route }}{% endif %}</span></td>
+      <td><b class="{{ 'text-emerald-300' if e.parity.word == 'VERIFIED' else 'text-rose-300' if e.parity.word == 'DIVERGENT' else 'text-amber-300' }}">{{ e.parity.word }}</b> <span class="text-slate-500" title="{{ e.parity.why }}">paired {{ e.parity.paired }} · pine-only {{ e.parity.pine_only }} · mt5-only {{ e.parity.mt5_only }}{% if e.parity.classes %} · {{ e.parity.classes }}{% endif %}</span></td>
+      <td class="text-slate-200">{{ e.primary }}</td>
+    </tr>
+    {% endfor %}</table>
+    <div class="text-[10px] text-slate-600 mt-0.5">{{ evid.law }} · <code class="text-slate-400">python -m scripts.source_parity</code> prints the mismatch log with its class (A feed · B timing · C formula · D configuration · E expected · F unexplained)</div>
+    {% endif %}
+  </div>
   {% if not rt.cells.rows %}
   <div class="text-[11px] text-slate-500 mb-2">No v7 decision in the window — every route cell is UNKNOWN. The first <span class="font-mono">route</span> values arrive after the v7 deploy of the source gate; rows from an older bot stay UNKNOWN and are never backfilled to pine.</div>
   {% else %}

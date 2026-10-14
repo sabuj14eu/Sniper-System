@@ -13,23 +13,24 @@
   {% else %}<span class="text-xs text-slate-500 ml-2">nothing within 3 ATR{% if live.stale %} · STALE: {{ live.stale | map(attribute='symbol') | join(', ') }}{% endif %}</span>{% endfor %}
   {% if brain and brain.state != 'RUNNING' %}<span class="text-[10px] text-amber-300 ml-2">🧠 council status {{ brain.state }}{% if brain.age_min is not none %} {{ brain.age_min }}m{% endif %} — a feed, not a gate</span>{% endif %}
 </div>
-{# v5.102 — SESSION CARDS: the session's 1–3 pending orders, entry/SL/TP1/TP2/asset only; read from the store, never computed here #}
+{# v5.154 — SESSION QUICK-LOOK CARD: the open session's 1–3 pending orders (entry/SL/TP1/TP2/asset),
+   written once 30 min after the exchange-clock open and valid for that session only; the next session
+   brings a new card; earlier sessions fold into one line. Read from the store, never computed here. #}
 {% if cards %}
-<div class="rounded-xl border border-amber-500/40 bg-slate-900 px-3 py-2 mb-3">
-  {% for rec in cards %}
-  <div class="text-sm font-bold text-white">🎴 {{ rec.session }} CARDS <span class="text-[10px] font-normal text-slate-500">· written {{ rec.at[11:16] }} UTC · pending orders only · cancel at session end{% if rec.life_summary %} · <span class="{{ 'text-slate-400' if rec.all_closed else 'text-amber-300' }}">now: {{ rec.life_summary }}</span>{% endif %}</span></div>
+<div class="rounded-xl border border-amber-500/40 bg-slate-900 px-3 py-2 mb-3" id="session-card">
+  {% set rec = cards.card %}
+  {% if cards.active %}
+  <div class="text-sm font-bold text-white">🎴 {{ cards.active }} QUICK-LOOK CARD <span class="text-[10px] font-normal text-slate-500">· session {{ cards.session_open[11:16] }}–{{ cards.session_close[11:16] }} UTC{% if rec %} · written {{ rec.at[11:16] }} UTC{% endif %} · pending orders only · valid this session only, the next session brings a new card</span></div>
+  {% if rec %}
   {% if rec.cards %}
   <div class="grid grid-cols-1 md:grid-cols-3 gap-2 mt-1 mb-2">
     {% for c in rec.cards %}
     <div class="rounded-lg border border-slate-700 bg-slate-950 p-2 text-sm">
-      <div class="font-bold {{ 'text-emerald-300' if c.side == 'BUY' else 'text-rose-300' }}">{{ c.symbol }} · {{ c.order_type }}</div>
+      <div class="font-bold {{ 'text-emerald-300' if c.side == 'BUY' else 'text-rose-300' }}">{{ c.symbol }} · {{ c.order_type }}{% if c.life and c.life.state not in ('PENDING', 'NO DATA', 'UNKNOWN') %} <span class="text-[10px] font-normal text-slate-500">· {{ c.life.state }}</span>{% endif %}</div>
       <div class="font-mono text-white">Entry {{ c.entry }}</div>
       <div class="font-mono text-slate-300">SL {{ c.sl }}</div>
       <div class="font-mono text-slate-300">TP1 {{ c.tp1 }} · TP2 {{ c.tp2 }}</div>
-      <div class="text-[10px] text-slate-500">{{ c.lots if c.lots is not none else 'NOT SIZED' }} lots · {{ c.atr_away }} ATR at writing · {{ c.model }} · {{ c.evidence }}</div>
-      {% set L = c.life %}{% if L %}{% set lc = {'PENDING':'text-amber-300','FILLED · OPEN':'text-sky-300','TP1 HIT · OPEN':'text-emerald-300','TP2 HIT':'text-emerald-300','SL HIT':'text-rose-300','TP1 HIT then SL HIT':'text-rose-300','EXPIRED':'text-slate-400','NO DATA':'text-amber-300'}.get(L.state, 'text-amber-300') %}
-      <div class="text-[11px] mt-1 border-t border-slate-800 pt-1" title="{{ L.note }}"><b class="{{ lc }}">{{ L.state }}</b>{% if L.r is not none %} <span class="font-mono {{ 'text-emerald-300' if L.r > 0 else 'text-rose-300' }}">{{ '%+.2f'|format(L.r) }}R</span>{% elif L.r_now is not none %} <span class="font-mono text-slate-300">{{ '%+.2f'|format(L.r_now) }}R now</span>{% endif %}
-        <div class="text-[10px] text-slate-500">{{ L.why }}{% if L.tf %} · {{ L.bars }} closed {{ L.tf }} bars since writing{% endif %}</div></div>{% endif %}
+      <div class="text-[10px] text-slate-500">{{ c.lots if c.lots is not none else 'NOT SIZED' }} lots · {{ c.atr_away }} ATR at writing · {{ c.model }} · {{ c.evidence }}{% if c.life and c.life.state == 'PENDING' %} · now {{ c.life.price_now }} ({{ c.life.distance_pct }}% to entry){% endif %}</div>
       {% if c.chain %}<details class="text-[10px] text-slate-500 mt-1"><summary class="cursor-pointer">decision chain</summary>
         <div class="mt-1 text-slate-400">COUNTED:</div>{% for x in c.chain.counted %}<div>→ {{ x }}</div>{% endfor %}
         <div class="mt-1 text-amber-300/80">CONTEXT, NOT COUNTED:</div>{% for x in c.chain.context_not_counted %}<div>· {{ x }}</div>{% endfor %}
@@ -37,9 +38,17 @@
     </div>
     {% endfor %}
   </div>
-  {% else %}<div class="text-xs text-amber-300 mb-2">NO CARD — {{ rec.refusals[:3] | join(' · ') }}</div>{% endif %}
-  {% endfor %}
-  <div class="text-[10px] text-slate-600">session-cards-v1 · not an automatic order · the levels are the panels' at the time of writing, frozen; the state line is a replay of closed candles since, not a fill record</div>
+  {% else %}<div class="text-xs text-amber-300 mb-2">NO CARD this session — {{ rec.refusals[:3] | join(' · ') }}</div>{% endif %}
+  {% else %}
+  <div class="text-xs text-slate-400 mb-2">{{ cards.due_note }}</div>
+  {% endif %}
+  {% else %}
+  <div class="text-sm font-bold text-white">🎴 QUICK-LOOK CARD <span class="text-[10px] font-normal text-slate-500">· no session open (weekend / gap) — the next session's card is written 30 min after its open</span></div>
+  {% endif %}
+  {% if cards.earlier %}<details class="text-[10px] text-slate-500"><summary class="cursor-pointer">earlier today: {% for e in cards.earlier %}{{ e.session }} {{ e.at[11:16] }} UTC · {{ e.n }} card(s){% if e.summary %} · {{ e.summary }}{% endif %}{% if not loop.last %} — {% endif %}{% endfor %}</summary>
+    {% for e in cards.earlier %}<div class="mt-1">{{ e.session }}: {% if e.n %}{{ e.summary }}{% else %}NO CARD — {{ e.refusals | join(' · ') }}{% endif %}</div>{% endfor %}</details>{% endif %}
+  <div class="text-[10px] text-slate-600">session-cards-v1 · not an automatic order · levels are the panels' at writing, frozen · a state word beside a card is a replay of closed candles, not a fill record</div>
+</div>
 </div>
 {% endif %}
 {% include "dash/_scalp_watch.html" %}

@@ -1,3 +1,23 @@
+## 2026-10-14 (20:20Z) — ARCHITECTURE ORDER (Shyam): three layers in code; what is built, what the box must still produce
+
+- **Read first:** docs/ARCHITECTURE_DECISION_LAYERS_2026-10-14.md (diagram, parity method and classes,
+  alert dependencies, fallback, grade rules, shadow plan, deliverables ledger).
+- **Built on the platform (5.154):** setup-grade-v1 (Layer B) on every /live side; source-parity-v1
+  (`scripts/source_parity`, GET /api/v1/sources/parity); evidence-sources-v1 (/v7 table, GET
+  /api/v1/sources/evidence); the session-scoped quick-look card.
+- **Built on v7 (draft PR, shadow, needs the bot side's ceremony):** trade-quality-v1 beside every
+  verdict; GATE-SOURCE / GATE-FRESHNESS / GATE-TYPE / GATE-SYMBOL / EXECUTOR-REFUSED tags; `stage`;
+  errors that are verdicts recorded; broker_comment hashes what the bridge hashes (**approval owed**).
+- **NOT produced from here, by construction:** the Pine↔EA parity numbers for GOLD/SILVER/US100 —
+  the box must run `scripts.source_parity`; the EA's source and Pine 18.13's source are not in any
+  repo; a full-ladder audit needs the two per-bar exports in §3.3 of the doc.
+- **Decisions for Shyam:** (a) Layer C = v7's deterministic engine with the council as a SOURCE
+  (the locked no-LLM law) — or the council as decision-maker (a law change); (b) the TradingView
+  chart feed per asset (OANDA: vs the broker's) for class A; (c) approve the broker_comment fix
+  before the v7 deploy; (d) ask the EA for `atr`, `spread_points`, `bar_ts`, `TimeGMT` fire time and
+  its own version string (ROUTE_API_CONTRACT §MT5) so parity class D and the shadow UNKNOWNs can close.
+- **Trading readiness:** unchanged — NOT trading-ready; nothing dispatches; no gate reads any new word.
+
 ## 2026-10-14 (19:30Z) — /live NEW YORK card: NVDA BUY LIMIT 227.110 shown "pending" with NVDA at 219 (5.153)
 
 - **What it was**: the card is a snapshot written at 12:31 UTC and the

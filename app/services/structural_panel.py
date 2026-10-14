@@ -433,6 +433,16 @@ def panels(db: Session, snapshots: dict, now: datetime | None = None, user_id: i
                                        "text": (", ".join(against) if against else ", ".join(blocks) if blocks else
                                                 ("a same-direction pending already exists" if word == "ALREADY PLACED" else "every gate passes"))}
             base["sides"] = verdicts
+            # v5.154 — Layer B: the platform's own setup grade per LIMIT side (setup-grade-v1),
+            # beside the verdict, never instead of it. FAULT-not-raise.
+            try:
+                from app.services.setup_grade import from_panel, sensor_sources
+
+                srcs = sensor_sources(db, sym, now, behaviour=bhv)
+                base["grades"] = {sd: from_panel(db, base, sd, now, sources=srcs) for sd in ("BUY", "SELL")}
+            except Exception as exc:  # noqa: BLE001
+                base["grades"] = {sd: {"grade": "UNKNOWN", "why": f"grade fault: {type(exc).__name__}", "rule": "setup-grade-v1"}
+                                  for sd in ("BUY", "SELL")}
             # v5.89 — the hierarchy, explicit, so AT ZONE is never read as "sell now":
             # PROXIMITY (the nearest row's distance) · TRADE STATUS (VALID / BLOCKED) · BLOCK REASON
             rows_ = [("SELL LMT", base["sell"]), ("BUY LMT", base["buy"]),
