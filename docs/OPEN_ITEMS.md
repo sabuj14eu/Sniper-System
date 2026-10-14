@@ -1,3 +1,22 @@
+## 2026-10-14 (19:30Z) — /live NEW YORK card: NVDA BUY LIMIT 227.110 shown "pending" with NVDA at 219 (5.153)
+
+- **What it was**: the card is a snapshot written at 12:31 UTC and the
+  page re-showed it verbatim; price had fallen through the entry and
+  the stop hours earlier. Fixed in 5.153: each card is replayed against
+  closed candles since writing and shows its state and R.
+- **What is NOT verified from here**: whether 227.110 was the right
+  level AT 12:31 (the structural panel's BUY row then). To check on the
+  box: `docker compose exec -T app python -c "from app.database import
+  SessionLocal; from app.models.trading import Candle; db=SessionLocal();
+  [print(c.ts, c.open, c.high, c.low, c.close) for c in db.query(Candle)
+  .filter(Candle.symbol=='NVDA', Candle.tf=='15m').order_by(Candle.ts
+  .desc()).limit(32).all()[::-1]]"` — the 12:15–12:45 bars should sit
+  ABOVE 227.11 for a BUY LIMIT 2.2 ATR away to have been sane.
+- **Open question for Shyam**: should a card whose entry is touched be
+  re-sent to Telegram with its state (FILLED / SL HIT), or is the page
+  enough? Today only the page carries the life; the Telegram message is
+  unchanged (one per session per day).
+
 ## 2026-10-14 (19:10Z) — MACRO ENGINE REVIEW, P1/P2 shipped as 5.152: what was found, what stays a limitation, what is NOT claimed
 
 - **FOUND while building the validation layer** (CHANGELOG 5.152):

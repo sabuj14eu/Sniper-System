@@ -1,3 +1,33 @@
+## 5.153 — a session card has a life: replayed against closed candles, it says PENDING / FILLED / TP / SL / EXPIRED / VOID / NO DATA
+
+**No schema change.**
+
+    cd /srv/brotherbot && git pull --ff-only && docker compose build --no-cache app && docker compose up -d app && sleep 20 && docker compose exec -T app python -c "import app; print(app.__version__)" && docker compose exec -T app python -c "import urllib.request; print(urllib.request.urlopen('http://127.0.0.1:8000/readyz').read().decode())"
+
+Shyam, 2026-10-14 19:20Z, /live: the NEW YORK card still read "NVDA ·
+BUY LIMIT · Entry 227.110 · pending orders only" seven hours after
+12:31 UTC with NVDA at 219.
+- **FAILURE: a stored card was re-shown unchanged all day.** The card is
+  written once per session (30 min after the exchange-clock open) and
+  the page read the store verbatim — the Freshness Law's STALE PLAN ≠
+  ready, on the one card Shyam acts on. The levels were the panels' at
+  12:31; nothing said that price had since fallen through the entry
+  (227.11) and the stop (226.16).
+- **FIX (`session_cards.card_life`, `with_lifecycle`)**: every card is
+  replayed against the closed candles stored since it was written
+  (finest of 1m/5m/15m, `closed_only`) and carries a state: PENDING
+  (with the live distance), FILLED · OPEN (running R), TP1 HIT · OPEN,
+  TP2 HIT (+R), SL HIT (−1R), TP1 HIT then SL HIT, EXPIRED (never
+  touched by session end), NO DATA (no closed bar since — UNKNOWN, never
+  "pending"). A bar that OPENS beyond the level gapped through it: the
+  card says so (the fill would be the open, not the level). A bar
+  touching SL and TP together counts as SL first. The header shows "now: NVDA SL HIT"; the
+  footer says the levels are frozen at writing and the state is a
+  replay, not a fill record (nothing here knows what was placed).
+- Not changed: how the levels are computed at writing (the structural
+  panel's rows), when the card is written, or the Telegram message.
+- Tests: `tests/test_session_cards_5153.py` (2).
+
 ## 5.152 — P1/P2: a sealed FINAL holdout, walk-forward with baselines, two statuses in place of one confidence word, forecast records that carry their rule
 
 **No schema change.** Seals live in `system_settings` (`macro:holdout_spent:<experiment>`); the spend is an audit-logged admin action.
