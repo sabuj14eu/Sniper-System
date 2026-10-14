@@ -1,3 +1,43 @@
+## 2026-10-14 (17:30Z) — MT5 SENSOR HEARD (first rows 16:20Z); the NQ-EA journal is posting again; v7's catch-all gate tag
+
+Shyam's pastes (/v7 page and the DB read) after setting the EA inputs.
+- **MT5 sensor HEARD 0.6 h** — five rows at 16:20Z: BTC SELL, GOLD SELL,
+  SILVER SELL, US30 SELL (`event: placed`) and USDJPY BUY (`cancelled`),
+  pine_ver 18.12, gate absent. The door works end to end: EA → platform
+  → arm `mt5` → sensors line. Three questions for the MQL5 window, none
+  of them the platform's: (1) `signal_id` is `PB-SELL--91997200` — a
+  NEGATIVE number where the contract wants `MT5-<SYMBOL>-<tf>-<bar_ts>-
+  <dir>`; whatever arithmetic produced it, a re-post of the same bar
+  must dedupe and it must never collide across symbols; (2) `placed` on
+  an investor-password account that cannot place — is "placed" the EA's
+  own state, or did OrderSend fail unchecked? The bot side's reading
+  said an investor account emits `fired` with `gate: ALGO TRADING OFF`;
+  these rows carry neither; (3) `pine_ver` 18.12 names Pine's version;
+  `mt5-sensor-<v>` names the instrument. The platform stores all of it
+  verbatim; the one-row paste below shows every field the EA sends.
+- **NQ-EA journal posting again since 17:00Z** (20 posts in 5 min:
+  USDJPY sl/replaced each minute, USDCAD armed/filled/tp1, USDCHF
+  filled, XAUUSD expired, XAGUSD armed). That is the v5.106 contract
+  (docs/EA_EVENTS.md) — expected, keyed per plan, read by
+  `/api/v1/ea/performance` split by `account_mode`. What must be read
+  before anything else: the `account_mode` of these rows. The v7-side
+  record says the NRTR EAs run on C:\MT5_real (13132434, LIVE). The
+  platform is DEMO-only by law; a `real` stream is shown as REAL in its
+  own cell and pooled with nothing, but Shyam decides whether a live
+  account's journal belongs on this platform at all.
+- **v7's catch-all gate tag** — 24 source-gate refusals wore
+  GATE-EQUITY-GUARD (classify_gate's last `blocked` rule is `.*`).
+  Platform 5.147 shows the reason beside such a tag; bot side: add a
+  GATE-SOURCE rule before the catch-all.
+- **"open slots 0/4" beside broker truth of 2 open positions and 3
+  pendings** — v7 sent no reconciliation in its latest heartbeat, so the
+  page cannot say whose those positions are (the v18 executor's or
+  v7's). Pre-existing; the reconciliation block already says UNKNOWN.
+  Bot side: the heartbeat's reconciliation would close it.
+- **ROUTE B**: one council_forward the brain posted and v7 never
+  answered (`forward_unanswered 9c5889dd3d176ab1`, CANNOT SEPARATE —
+  undelivered or refused before the record). Bot side's to trace.
+
 ## 2026-10-14 (17:10Z) — THE MT5 EA AS IT IS: it posts to the platform, not the brain; a decision for Shyam
 
 Bot side read the EA source (NRTR repo d4c70ae, "18.12-mt5.2"):

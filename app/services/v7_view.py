@@ -130,6 +130,10 @@ def symbols(db: Session) -> list[str]:
     return sorted(({r[0] for r in a} | {r[0] for r in b}) - junk)
 
 
+# v7's own catch-all tags: the last rule of a status, matched by ".*"
+GENERIC_GATES = {"GATE-EQUITY-GUARD", "GATE-SL-LIMITS", "GATE-SKIP", "GATE-AI-FILTER", "GATE-PAUSED", "UNKNOWN"}
+
+
 def gate_label(e: DecisionEvent) -> str:
     """v7's own gate tag with its stage and, for an executor refusal, the
     HTTP code (v5.145: `gate`, `stage`, `executor_http` on the decision row
@@ -141,6 +145,14 @@ def gate_label(e: DecisionEvent) -> str:
     stage = str(p.get("stage") or "").strip()
     http = p.get("executor_http")
     label = gate
+    if gate in GENERIC_GATES and e.reason:
+        # v5.147 — v7's catch-all tags (a "blocked" that matched no rule
+        # reads GATE-EQUITY-GUARD) say nothing about the cause; the reason's
+        # first clause is shown beside the tag so the mismatch is visible:
+        # 24 source-gate refusals wore GATE-EQUITY-GUARD on 2026-10-14.
+        head = e.reason.split(":")[0].strip()[:40]
+        if head and head.upper() not in gate:
+            label += f" — {head}"
     if stage:
         label += f" · {stage}"
     if http not in (None, ""):

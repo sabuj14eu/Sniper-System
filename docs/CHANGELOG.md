@@ -1,3 +1,25 @@
+## 5.147 — a catch-all gate tag shows its reason beside it
+
+**No schema change.**
+
+    cd /srv/brotherbot && git pull --ff-only && docker compose build --no-cache app && docker compose up -d app && sleep 20 && docker compose exec -T app python -c "import app; print(app.__version__)" && docker compose exec -T app python -c "import urllib.request; print(urllib.request.urlopen('http://127.0.0.1:8000/readyz').read().decode())"
+
+Shyam's /v7 paste of 2026-10-14 ~17:10Z, the first read after 5.145 keyed
+the gate table by v7's own tag: "GATE-EQUITY-GUARD 24 · BTC, ETH, EURUSD,
+SILVER, US100, US30" — every one of them a source-gate refusal
+("pine_mirror refused: V7_SOURCE_GATE=council"). v7's `classify_gate`
+has no rule for "source gate" and its last `blocked` rule (`.*`) is
+GATE-EQUITY-GUARD, so the tag was v7's word and wrong. 5.144 keyed by
+reason text and was right by accident; 5.145 trusted the tag and showed
+the fault.
+- `v7_view.gate_label`: for v7's catch-all tags (GATE-EQUITY-GUARD,
+  GATE-SL-LIMITS, GATE-SKIP, GATE-AI-FILTER, GATE-PAUSED, UNKNOWN) the
+  reason's first clause is shown beside the tag — "GATE-EQUITY-GUARD —
+  source gate" — so the count still aggregates and the mismatch is
+  visible. A specific tag (GATE-RR, EXECUTOR-*) stands alone as before.
+- Bot-side ask recorded: a `("blocked", r"source gate", "GATE-SOURCE")`
+  rule before the catch-all.
+
 ## 5.146 — a body secret is stored as ***, and "BS-MT5" is the MT5 arm as the EA actually speaks
 
 **No schema change.**
