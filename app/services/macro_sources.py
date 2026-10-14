@@ -56,9 +56,17 @@ log = logging.getLogger("brotherbot.macro_sources")
 
 RULE = "macro-sources-v1"
 FRED_CSV = "https://fred.stlouisfed.org/graph/fredgraph.csv"
-FETCH_TIMEOUT_S = 20
+FETCH_TIMEOUT_S = 45          # v5.137: 20 s timed out on every series on the box
+FETCH_RETRIES = 2             # … then once more after 3 s, once more after 9 s
 PULL_EVERY_H = 6
+CHUNK = 10                    # series per pull: a pull is minutes, not an hour
+CIRCUIT_FAILS = 3             # consecutive timeouts on one host → stop asking it this pull
+REVISION_WINDOW_D = 400       # incremental fetch re-reads this far back, so revisions are seen
 RECEIPT_ENDPOINT = "/macro/sources"       # WebhookLog receipt, source "app"
+HEALTH_KEY = "macro_sources:health"       # system_settings: per-series last OK / last error
+BLS_API = "https://api.bls.gov/publicAPI/v1/timeseries/data/"
+TREASURY_CSV = ("https://home.treasury.gov/resource-center/data-chart-center/interest-rates/"
+                "daily-treasury-rates.csv/{year}/all")
 
 # States a figure can be in (contract §6 of the engine spec; the old
 # scorecard words are kept as aliases wherever they already appear).
@@ -83,15 +91,17 @@ FORECAST_UNAVAILABLE = "FORECAST_UNAVAILABLE"
 # the series is proprietary: the actual is SOURCE_UNAVAILABLE by name.
 SERIES: dict[str, dict] = {
     # labour
-    "Non-Farm Payrolls":        {"fred": "PAYEMS", "transform": "diff", "scale": 1.0, "unit": "K", "freq": "M"},
-    "Unemployment Rate":        {"fred": "UNRATE", "transform": "level", "scale": 1.0, "unit": "%", "freq": "M"},
-    "Avg Hourly Earnings MoM":  {"fred": "CES0500000003", "transform": "pct", "scale": 1.0, "unit": "%", "freq": "M"},
+    "Non-Farm Payrolls":        {"fred": "PAYEMS", "transform": "diff", "scale": 1.0, "unit": "K", "freq": "M", "bls": "CES0000000001"},
+    "Unemployment Rate":        {"fred": "UNRATE", "transform": "level", "scale": 1.0, "unit": "%", "freq": "M", "bls": "LNS14000000"},
+    "Avg Hourly Earnings MoM":  {"fred": "CES0500000003", "transform": "pct", "scale": 1.0, "unit": "%", "freq": "M", "bls": "CES0500000003"},
     "Initial Jobless Claims":   {"fred": "ICSA", "transform": "level", "scale": 0.001, "unit": "K", "freq": "W"},
     "ADP Employment":           {"fred": "ADPMNUSNERSA", "transform": "diff", "scale": 1.0, "unit": "K", "freq": "M"},
     "JOLTS Job Openings":       {"fred": "JTSJOL", "transform": "level", "scale": 0.001, "unit": "M", "freq": "M"},
     # inflation
-    "CPI":                      {"fred": "CPIAUCSL", "transform": "pct", "scale": 1.0, "unit": "%", "freq": "M"},
-    "CPI Core":                 {"fred": "CPILFESL", "transform": "pct", "scale": 1.0, "unit": "%", "freq": "M"},
+    "CPI":                      {"fred": "CPIAUCSL", "transform": "pct", "scale": 1.0, "unit": "%", "freq": "M", "bls": "CUSR0000SA0"},
+    "CPI YoY":                  {"fred": "CPIAUCSL", "transform": "pct12", "scale": 1.0, "unit": "%", "freq": "M", "bls": "CUSR0000SA0"},
+    "CPI Core":                 {"fred": "CPILFESL", "transform": "pct", "scale": 1.0, "unit": "%", "freq": "M", "bls": "CUSR0000SA0L1E"},
+    "CPI Core YoY":             {"fred": "CPILFESL", "transform": "pct12", "scale": 1.0, "unit": "%", "freq": "M", "bls": "CUSR0000SA0L1E"},
     "PPI":                      {"fred": "PPIFIS", "transform": "pct", "scale": 1.0, "unit": "%", "freq": "M"},
     "PPI Core":                 {"fred": "PPIFES", "transform": "pct", "scale": 1.0, "unit": "%", "freq": "M"},
     "Core PCE":                 {"fred": "PCEPILFE", "transform": "pct", "scale": 1.0, "unit": "%", "freq": "M"},
@@ -121,8 +131,8 @@ SERIES: dict[str, dict] = {
 
 # Financial-conditions series the engine reads directly (no calendar row).
 FINANCIAL: dict[str, dict] = {
-    "US10Y":      {"fred": "DGS10", "freq": "D", "unit": "%", "what": "10-year Treasury yield"},
-    "REAL10Y":    {"fred": "DFII10", "freq": "D", "unit": "%", "what": "10-year TIPS real yield"},
+    "US10Y":      {"fred": "DGS10", "freq": "D", "unit": "%", "what": "10-year Treasury yield", "treasury": ("daily_treasury_yield_curve", "10 yr")},
+    "REAL10Y":    {"fred": "DFII10", "freq": "D", "unit": "%", "what": "10-year TIPS real yield", "treasury": ("daily_treasury_real_yield_curve", "10 yr")},
     "BREAKEVEN10": {"fred": "T10YIE", "freq": "D", "unit": "%", "what": "10-year breakeven inflation"},
     "FEDFUNDS":   {"fred": "DFF", "freq": "D", "unit": "%", "what": "effective federal funds rate"},
     "FEDTARGET":  {"fred": "DFEDTARU", "freq": "D", "unit": "%", "what": "fed funds target, upper bound"},
@@ -136,12 +146,15 @@ HISTORY_YEARS = {"D": 3, "W": 6, "M": 15, "Q": 25}
 
 def all_fred_ids() -> list[tuple[str, str, str]]:
     """(fred id, freq, label) for every series with a source."""
-    out = []
+    out, seen = [], set()
     for label, spec in SERIES.items():
-        if spec.get("fred"):
+        if spec.get("fred") and spec["fred"] not in seen:
+            seen.add(spec["fred"])
             out.append((spec["fred"], spec.get("freq", "M"), label))
     for key, spec in FINANCIAL.items():
-        out.append((spec["fred"], spec.get("freq", "D"), key))
+        if spec["fred"] not in seen:
+            seen.add(spec["fred"])
+            out.append((spec["fred"], spec.get("freq", "D"), key))
     return out
 
 
@@ -164,8 +177,32 @@ def _http_get(url: str, params: dict) -> tuple[int, str]:
     import httpx
 
     r = httpx.get(url, params=params, timeout=FETCH_TIMEOUT_S, follow_redirects=True,
-                  headers={"user-agent": "signalmesh-macro/1.0", "accept": "text/csv"})
+                  headers={"user-agent": "Mozilla/5.0 (compatible; signalmesh-macro/1.1)",
+                           "accept": "text/csv,application/json;q=0.9,*/*;q=0.8"})
     return r.status_code, r.text
+
+
+def _get_with_retry(get, url: str, params: dict, sleep=None) -> tuple[int, str, str]:
+    """(status, text, error). Retries FETCH_RETRIES times with 3 s / 9 s
+    backoff on a transport error or a 5xx/429; never on a 4xx."""
+    import time as _time
+
+    sleep = sleep or _time.sleep
+    err = ""
+    for attempt in range(FETCH_RETRIES + 1):
+        try:
+            status, text = get(url, params)
+        except Exception as exc:                   # noqa: BLE001 — a state, never a crash
+            status, text, err = 0, "", f"{type(exc).__name__}: {str(exc)[:100]}"
+        else:
+            if status == 200:
+                return status, text, ""
+            err = f"HTTP {status}"
+            if 400 <= status < 500 and status != 429:
+                return status, text, err
+        if attempt < FETCH_RETRIES:
+            sleep(3 * (3 ** attempt))
+    return status, text, err + (f" after {FETCH_RETRIES + 1} attempts" if err else "")
 
 
 def parse_fred_csv(text: str) -> tuple[list[tuple[date, float]], str]:
@@ -192,25 +229,108 @@ def parse_fred_csv(text: str) -> tuple[list[tuple[date, float]], str]:
         return [], f"{type(exc).__name__}: {str(exc)[:120]}"
 
 
-def fetch_series(fred_id: str, get=None) -> tuple[list[tuple[date, float]], str, str]:
-    """(rows, state, note). state ∈ OK · SOURCE_UNAVAILABLE · PARSE_ERROR."""
+def fetch_series(fred_id: str, get=None, since: date | None = None, sleep=None
+                 ) -> tuple[list[tuple[date, float]], str, str]:
+    """(rows, state, note). state ∈ OK · SOURCE_UNAVAILABLE · PARSE_ERROR.
+    `since` asks FRED for observations from that date (`cosd`) — the
+    incremental read: a series already stored is re-read only over its
+    revision window, never its whole history."""
     get = get or _http_get
-    try:
-        status, text = get(FRED_CSV, {"id": fred_id})
-    except Exception as exc:                       # noqa: BLE001
-        return [], SOURCE_UNAVAILABLE, f"{type(exc).__name__}: {str(exc)[:120]}"
-    if status != 200:
-        return [], SOURCE_UNAVAILABLE, f"HTTP {status}"
-    rows, err = parse_fred_csv(text)
+    params = {"id": fred_id}
+    if since is not None:
+        params["cosd"] = since.isoformat()
+    status, text, err = _get_with_retry(get, FRED_CSV, params, sleep=sleep)
     if err:
-        return [], PARSE_ERROR, err
-    return rows, "OK", f"{len(rows)} observations"
+        return [], SOURCE_UNAVAILABLE, err
+    rows, perr = parse_fred_csv(text)
+    if perr:
+        return [], PARSE_ERROR, perr
+    return rows, "OK", f"{len(rows)} observations" + (f" since {since}" if since else "")
+
+
+# ── APPROVED FALLBACKS ──────────────────────────────────────────────────
+# BLS public API v1 (no key, 25 queries a day, the last three years): the
+# publisher itself for CPI, payrolls, unemployment and earnings. Treasury's
+# own daily yield-curve CSV for the nominal and REAL 10-year. Each is used
+# only when FRED did not answer, is stored under the SAME series id with
+# source=BLS / TREASURY, and is said on the row.
+_BLS_MONTH = {f"M{m:02d}": m for m in range(1, 13)}
+
+
+def parse_bls_json(text: str) -> tuple[list[tuple[date, float]], str]:
+    import json as _json
+
+    try:
+        doc = _json.loads(text)
+        if doc.get("status") != "REQUEST_SUCCEEDED":
+            return [], f"BLS status {doc.get('status')}: {'; '.join(doc.get('message') or [])[:120]}"
+        out = []
+        for series in doc.get("Results", {}).get("series", []):
+            for item in series.get("data", []):
+                m = _BLS_MONTH.get(item.get("period", ""))
+                if m is None:
+                    continue                       # annual averages (M13) and quarters are not months
+                out.append((date(int(item["year"]), m, 1), float(item["value"])))
+        return sorted(set(out)), ""
+    except Exception as exc:                       # noqa: BLE001
+        return [], f"{type(exc).__name__}: {str(exc)[:120]}"
+
+
+def fetch_bls(bls_id: str, get=None, sleep=None) -> tuple[list[tuple[date, float]], str, str]:
+    get = get or _http_get
+    status, text, err = _get_with_retry(get, BLS_API + bls_id, {}, sleep=sleep)
+    if err:
+        return [], SOURCE_UNAVAILABLE, f"BLS {err}"
+    rows, perr = parse_bls_json(text)
+    if perr:
+        return [], PARSE_ERROR, f"BLS {perr}"
+    return rows, "OK", f"BLS {len(rows)} observations"
+
+
+def parse_treasury_csv(text: str, column: str) -> tuple[list[tuple[date, float]], str]:
+    """Treasury's daily-rates CSV: `Date,1 Mo,…,10 Yr,…` (nominal) or
+    `Date,5 YR,7 YR,10 YR,…` (real). Column matched case-insensitively."""
+    try:
+        reader = csv.reader(io.StringIO(text))
+        header = next(reader, None)
+        if not header or header[0].strip().lower() != "date":
+            return [], f"unexpected header {header!r}"
+        cols = [h.strip().lower() for h in header]
+        if column.lower() not in cols:
+            return [], f"column {column!r} not in {header[:6]}…"
+        idx = cols.index(column.lower())
+        out = []
+        for row in reader:
+            if len(row) <= idx or not row[idx].strip():
+                continue
+            try:
+                d = datetime.strptime(row[0].strip(), "%m/%d/%Y").date()
+                out.append((d, float(row[idx])))
+            except ValueError:
+                return [], f"unparseable row {row[:2]!r}"
+        return sorted(out), ""
+    except Exception as exc:                       # noqa: BLE001
+        return [], f"{type(exc).__name__}: {str(exc)[:120]}"
+
+
+def fetch_treasury(kind: str, column: str, year: int, get=None, sleep=None
+                   ) -> tuple[list[tuple[date, float]], str, str]:
+    get = get or _http_get
+    url = TREASURY_CSV.format(year=year)
+    status, text, err = _get_with_retry(get, url, {"type": kind, "field_tdr_date_value": str(year),
+                                                   "page": "", "_format": "csv"}, sleep=sleep)
+    if err:
+        return [], SOURCE_UNAVAILABLE, f"Treasury {err}"
+    rows, perr = parse_treasury_csv(text, column)
+    if perr:
+        return [], PARSE_ERROR, f"Treasury {perr}"
+    return rows, "OK", f"Treasury {len(rows)} observations ({year})"
 
 
 # ── STORE (append-only; a changed value is a new row) ───────────────────
 
 def store_series(db: Session, fred_id: str, rows: list[tuple[date, float]],
-                 now: datetime | None = None, keep_years: int = 15) -> dict:
+                 now: datetime | None = None, keep_years: int = 15, source: str = "FRED") -> dict:
     """Insert observations the store lacks; append a REVISED row where the
     value for a period changed; confirm (touch `last_seen_at`) the rest.
     Never edits a value in place."""
@@ -229,11 +349,11 @@ def store_series(db: Session, fred_id: str, rows: list[tuple[date, float]],
     for d, v in rows:
         cur = newest.get(d)
         if cur is None:
-            db.add(MacroObservation(series=fred_id, period=d, value=v, source="FRED",
+            db.add(MacroObservation(series=fred_id, period=d, value=v, source=source,
                                     first_seen_at=now, last_seen_at=now, revision_of=None))
             new += 1
         elif abs(cur.value - v) > 1e-9:
-            db.add(MacroObservation(series=fred_id, period=d, value=v, source="FRED",
+            db.add(MacroObservation(series=fred_id, period=d, value=v, source=source,
                                     first_seen_at=now, last_seen_at=now, revision_of=cur.id))
             revised += 1
         else:
@@ -242,34 +362,121 @@ def store_series(db: Session, fred_id: str, rows: list[tuple[date, float]],
     return {"series": fred_id, "new": new, "revised": revised, "confirmed": confirmed}
 
 
+def newest_period(db: Session, series: str) -> date | None:
+    from sqlalchemy import func
+
+    from app.models.trading import MacroObservation
+
+    return db.query(func.max(MacroObservation.period)).filter(MacroObservation.series == series).scalar()
+
+
+def _health_read(db: Session) -> dict:
+    from app.models.platform import SystemSetting
+
+    row = db.query(SystemSetting).filter_by(key=HEALTH_KEY).first()
+    if row and row.value:
+        try:
+            import json as _json
+
+            return _json.loads(row.value)
+        except ValueError:
+            return {}
+    return {}
+
+
+def _health_write(db: Session, health: dict) -> None:
+    import json as _json
+
+    from app.models.platform import SystemSetting
+
+    row = db.query(SystemSetting).filter_by(key=HEALTH_KEY).first()
+    if row is None:
+        row = SystemSetting(key=HEALTH_KEY)
+        db.add(row)
+    row.value = _json.dumps(health)[:60000]
+
+
+def _fallback_for(fred_id: str) -> tuple[str, dict] | None:
+    for spec in SERIES.values():
+        if spec.get("fred") == fred_id and spec.get("bls"):
+            return "BLS", {"bls": spec["bls"]}
+    for spec in FINANCIAL.values():
+        if spec.get("fred") == fred_id and spec.get("treasury"):
+            return "TREASURY", {"kind": spec["treasury"][0], "column": spec["treasury"][1]}
+    return None
+
+
 def pull_all(db: Session, now: datetime | None = None, get=None,
-             only: list[str] | None = None) -> dict:
-    """Fetch and store every registered series. One receipt row per pull,
-    naming each series' state, so the page can age the source."""
+             only: list[str] | None = None, sleep=None, chunk: int | None = None) -> dict:
+    """Fetch and store the registered series — the least-recently-OK ones
+    first, at most `chunk` per pull — and write one receipt naming each
+    series' state. Incremental: a series with stored history is re-read
+    from REVISION_WINDOW_D before its newest period. A host that times out
+    CIRCUIT_FAILS times in a row is not asked again this pull; the
+    approved fallback (BLS / Treasury) is tried where one exists."""
     from app.models.platform import WebhookLog
 
     now = now or datetime.now(timezone.utc)
+    health = _health_read(db)
+    todo = [(f, fr, lb) for f, fr, lb in all_fred_ids() if not only or f in only]
+    # least recently OK first, so a chunked pull rotates through everything
+    todo.sort(key=lambda t: health.get(t[0], {}).get("ok_at") or "")
+    if chunk is None:
+        chunk = CHUNK if not only else len(todo)
+    todo = todo[:chunk]
     results: dict[str, dict] = {}
     ok = 0
-    for fred_id, freq, label in all_fred_ids():
-        if only and fred_id not in only:
-            continue
-        rows, state, note = fetch_series(fred_id, get=get)
-        rec = {"state": state, "note": note, "label": label}
-        if state == "OK":
-            rec.update(store_series(db, fred_id, rows, now,
-                                    keep_years=HISTORY_YEARS.get(freq, 15)))
+    fred_fail_streak = 0
+    for fred_id, freq, label in todo:
+        rec = {"label": label, "state": "", "note": "", "source": ""}
+        rows: list = []
+        since = None
+        prev = newest_period(db, fred_id)
+        if prev is not None:
+            since = prev - timedelta(days=REVISION_WINDOW_D)
+        if fred_fail_streak < CIRCUIT_FAILS:
+            rows, state, note = fetch_series(fred_id, get=get, since=since, sleep=sleep)
+            rec.update(state=state, note=note, source="FRED")
+            fred_fail_streak = 0 if state == "OK" else fred_fail_streak + 1
+        else:
+            rec.update(state=SOURCE_UNAVAILABLE, source="FRED",
+                       note=f"circuit open: {CIRCUIT_FAILS} FRED failures in a row this pull")
+        if rec["state"] != "OK":
+            fb = _fallback_for(fred_id)
+            if fb is not None:
+                kind, spec = fb
+                if kind == "BLS":
+                    rows, state, note = fetch_bls(spec["bls"], get=get, sleep=sleep)
+                else:
+                    rows, state, note = fetch_treasury(spec["kind"], spec["column"], now.year, get=get, sleep=sleep)
+                    if state == "OK" and now.month <= 2:
+                        more, st2, _ = fetch_treasury(spec["kind"], spec["column"], now.year - 1, get=get, sleep=sleep)
+                        if st2 == "OK":
+                            rows = sorted(set(more + rows))
+                rec["note"] = f"FRED {rec['note']}; fallback {note}"
+                rec["state"], rec["source"] = state, kind
+        if rec["state"] == "OK":
+            rec.update(store_series(db, fred_id, rows, now, keep_years=HISTORY_YEARS.get(freq, 15),
+                                    source=rec["source"]))
             ok += 1
+            health[fred_id] = {"ok_at": now.isoformat(), "source": rec["source"], "error": ""}
+        else:
+            health[fred_id] = {**health.get(fred_id, {}), "error": f"{rec['state']}: {rec['note']}"[:200],
+                               "failed_at": now.isoformat()}
         results[fred_id] = rec
+    _health_write(db, health)
     receipt = {"rule": RULE, "series": len(results), "ok": ok,
-               "failed": {k: f"{v['state']}: {v['note']}" for k, v in results.items()
+               "chunk": chunk, "registered": len(all_fred_ids()),
+               "failed": {k: f"{v['state']}: {v['note']}"[:160] for k, v in results.items()
                           if v["state"] != "OK"},
+               "fallbacks": {k: v["source"] for k, v in results.items()
+                             if v["state"] == "OK" and v["source"] != "FRED"},
                "new": sum(v.get("new", 0) for v in results.values()),
                "revised": sum(v.get("revised", 0) for v in results.values())}
     db.add(WebhookLog(source="app", endpoint=RECEIPT_ENDPOINT, payload=receipt, status_code=200 if ok else 503))
     db.commit()
-    log.info("macro sources pulled: %s/%s ok, %s new, %s revised", ok, len(results),
-             receipt["new"], receipt["revised"])
+    log.info("macro sources pulled: %s/%s ok (%s registered), %s new, %s revised", ok, len(results),
+             receipt["registered"], receipt["new"], receipt["revised"])
     return {"results": results, "receipt": receipt}
 
 
@@ -303,7 +510,12 @@ def maybe_pull(now: datetime | None = None, run: bool = True) -> str:
         if _state["running"]:
             return "running"
         last = _state["last_started"]
-        if last is not None and now - last < timedelta(hours=PULL_EVERY_H):
+        # a chunked pull covers CHUNK series; until every registered series has
+        # been OK once, pull again after 20 minutes rather than six hours
+        res = _state.get("last_result") or {}
+        rc = res.get("receipt") or {}
+        every = timedelta(minutes=20) if rc and rc.get("ok", 0) < rc.get("registered", 0) else timedelta(hours=PULL_EVERY_H)
+        if last is not None and now - last < every:
             return "skipped"
         _state["last_started"] = now
         _state["running"] = True
@@ -316,6 +528,33 @@ def maybe_pull(now: datetime | None = None, run: bool = True) -> str:
 
 
 # ── READ MODELS ──────────────────────────────────────────────────────────
+
+def source_health(db: Session, now: datetime | None = None) -> dict:
+    """Per registered series: when it was last OK, from which source, and
+    the last error — SOURCE HEALTH, shown apart from economic conditions."""
+    now = now or datetime.now(timezone.utc)
+    health = _health_read(db)
+    rows = []
+    ok_n = 0
+    for fred_id, freq, label in all_fred_ids():
+        h = health.get(fred_id, {})
+        ok_at = h.get("ok_at")
+        age_h = None
+        if ok_at:
+            try:
+                age_h = round((now - datetime.fromisoformat(ok_at)).total_seconds() / 3600, 1)
+            except ValueError:
+                age_h = None
+        state = ("NEVER" if not ok_at else
+                 "STALE" if age_h is not None and age_h > {"D": 48, "W": 24 * 10, "M": 24 * 45, "Q": 24 * 120}.get(freq, 24 * 45) else "OK")
+        if state == "OK":
+            ok_n += 1
+        rows.append({"series": fred_id, "label": label, "freq": freq, "state": state, "ok_at": ok_at,
+                     "age_h": age_h, "source": h.get("source", ""), "error": h.get("error", "")})
+    return {"rows": rows, "ok": ok_n, "total": len(rows),
+            "word": ("NEVER PULLED" if not any(r["ok_at"] for r in rows) else
+                     "OK" if ok_n == len(rows) else "PARTIAL" if ok_n else "SOURCE_UNAVAILABLE")}
+
 
 def last_receipt(db: Session) -> dict:
     """When the sources were last pulled and how that went — the source's
@@ -336,6 +575,9 @@ def last_receipt(db: Session) -> dict:
              "PARTIAL" if failed else "OK")
     return {"state": state, "at": at, "age_h": age_h, "receipt": rc,
             "note": (f"last pull {age_h} h ago: {rc.get('ok', 0)}/{rc.get('series', 0)} series OK"
+                     + (f" (chunk of {rc.get('registered')})" if rc.get("registered") else "")
+                     + (f"; fallbacks: {', '.join(f'{k}←{v}' for k, v in list((rc.get('fallbacks') or {}).items())[:4])}"
+                        if rc.get("fallbacks") else "")
                      + (f"; failed: {', '.join(f'{k} ({v})' for k, v in list(failed.items())[:4])}" if failed else ""))}
 
 

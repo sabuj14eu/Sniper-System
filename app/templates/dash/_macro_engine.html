@@ -24,6 +24,16 @@
   FRED {{ E.sources.fred.state }}{% if E.sources.fred.age_h is not none %} ({{ E.sources.fred.age_h }} h ago){% endif %} ·
   feed actuals: <span class="{{ 'text-amber-300' if E.sources.feed_actuals.state == 'CARRIES NONE' else 'text-slate-200' }}" title="{{ E.sources.feed_actuals.note }}">{{ E.sources.feed_actuals.state }}</span>
   <span class="text-slate-500" title="{{ E.sources.fred.note }}">· {{ E.sources.fred.note }}</span>
+  {% set sh = E.sources.health %}
+  <div class="mt-1 pt-1 border-t border-slate-800" id="macro-source-health">
+    <b class="text-slate-200">SOURCE HEALTH</b> — apart from economic conditions:
+    <span class="{{ 'text-emerald-300' if sh.word == 'OK' else 'text-amber-300' if sh.word == 'PARTIAL' else 'text-rose-300' }}">{{ sh.word }}</span>
+    · {{ sh.ok }}/{{ sh.total }} series fresh
+    {% set bad = sh.rows | rejectattr('state', 'equalto', 'OK') | list %}
+    {% if bad %}<span class="text-slate-500">· not fresh: {% for r in bad[:8] %}{{ r.series }} {{ r.state }}{% if r.error %} ({{ r.error[:60] }}){% endif %}{% if not loop.last %}, {% endif %}{% endfor %}{% if bad|length > 8 %} … {{ bad|length - 8 }} more{% endif %}</span>{% endif %}
+    {% set fb = sh.rows | selectattr('source', 'in', ['BLS','TREASURY']) | list %}
+    {% if fb %}<span class="text-slate-500">· via fallback: {% for r in fb %}{{ r.series }}←{{ r.source }}{% if not loop.last %}, {% endif %}{% endfor %}</span>{% endif %}
+  </div>
 </div>
 
 <div class="grid md:grid-cols-2 gap-3 mb-3">
@@ -35,15 +45,16 @@
         <span class="text-[10px] text-slate-500">{{ c.state }} · {{ (c.completeness * 100)|round|int }}% of groups</span></td></tr>
       {% endfor %}
       {% set a = E.assets.USD %}
-      <tr class="border-t border-slate-800"><td class="py-0.5 text-slate-300">USD MACRO BIAS</td><td class="py-0.5 text-right"><b class="{{ sc[a.word] }}">{{ a.word }}</b> {{ score_cell(a.score) }}</td></tr>
+      <tr class="border-t border-slate-800"><td class="py-0.5 text-slate-300">USD MACRO BIAS</td><td class="py-0.5 text-right"><b class="{{ sc[a.word] }}">{{ a.word }}</b> {{ score_cell(a.score) }}{% if a.preliminary and a.word != 'UNKNOWN' %} <span class="text-[10px] text-amber-300">PRELIMINARY — UNVALIDATED</span>{% endif %}
+        <span class="text-[10px] text-slate-500">{{ a.n_available }}/{{ a.n_components }} components</span></td></tr>
       <tr><td class="py-0.5 text-slate-300">REAL-YIELD CONFIRMATION</td><td class="py-0.5 text-right">
         {% set y = E.components.yields %}{{ score_cell(y.score) }} <span class="text-[10px] text-slate-500">{{ E.confirmation.USD.state }} for USD</span></td></tr>
       {% for asset in ('GOLD','SILVER','US100') %}{% set a = E.assets[asset] %}
-      <tr><td class="py-0.5 text-slate-300">{{ asset }} MACRO CONTEXT</td><td class="py-0.5 text-right"><b class="{{ sc[a.word] }}">{{ a.word }}</b> {{ score_cell(a.score) }}
-        <span class="text-[10px] text-slate-500">{{ E.confirmation[asset].state }}</span></td></tr>
+      <tr><td class="py-0.5 text-slate-300">{{ asset }} MACRO CONTEXT</td><td class="py-0.5 text-right"><b class="{{ sc[a.word] }}">{{ a.word }}</b> {{ score_cell(a.score) }}{% if a.preliminary and a.word != 'UNKNOWN' %} <span class="text-[10px] text-amber-300">PRELIMINARY — UNVALIDATED</span>{% endif %}
+        <span class="text-[10px] text-slate-500">{{ a.n_available }}/{{ a.n_components }} components · {{ E.confirmation[asset].state }}</span></td></tr>
       {% endfor %}
       <tr class="border-t border-slate-800"><td class="py-0.5 text-slate-300">DATA COMPLETENESS</td><td class="py-0.5 text-right font-mono">{{ E.layers.data_completeness.pct }}%
-        <span class="text-[10px] text-slate-500">{{ E.layers.data_completeness.with_actual }}/{{ E.layers.data_completeness.indicators }} with an actual · {{ E.layers.data_completeness.scoreable }} scoreable</span></td></tr>
+        <span class="text-[10px] text-slate-500">{{ E.layers.data_completeness.with_actual }}/{{ E.layers.data_completeness.indicators }} with a VALIDATED actual · {{ E.layers.data_completeness.scoreable }} scoreable{% if E.layers.data_completeness.unverified %} · {{ E.layers.data_completeness.unverified }} unverified (lagged), excluded{% endif %}</span></td></tr>
       <tr><td class="py-0.5 text-slate-300">HISTORICAL SAMPLE</td><td class="py-0.5 text-right font-mono">{{ E.layers.statistical_confidence.surprise_samples }} <span class="text-[10px] text-slate-500">stored surprises · {{ E.layers.statistical_confidence.track_record_n }} scored calls</span></td></tr>
       <tr><td class="py-0.5 text-slate-300">PREDICTIVE VALIDATION</td><td class="py-0.5 text-right text-[11px]">
         {% for asset, t in E.track_record.items() %}<span class="text-slate-400">{{ asset }}</span> <span class="{{ 'text-amber-300' if t.n < 20 else 'text-slate-200' }}">{{ t.status }}{% if t.hit_rate is not none %} {{ t.hit_rate }}% [{{ t.wilson.low }}–{{ t.wilson.high }}]{% endif %}</span>{% if not loop.last %} · {% endif %}{% endfor %}</td></tr>
@@ -56,13 +67,12 @@
     <div class="text-[11px] uppercase text-slate-500 mb-1">why — the four asset contexts</div>
     {% for asset in ('USD','GOLD','SILVER','US100') %}{% set a = E.assets[asset] %}
     <div class="mb-2">
-      <b class="{{ sc[a.word] }}">{{ asset }} {{ a.word }}</b> {{ score_cell(a.score) }}
-      <span class="text-[10px] text-slate-500">completeness {{ (a.completeness * 100)|round|int }}% · {{ a.why }}</span>
+      <b class="{{ sc[a.word] }}">{{ asset }} {{ a.word }}</b> {{ score_cell(a.score) }}{% if a.preliminary and a.word != 'UNKNOWN' %} <span class="text-[10px] font-bold text-amber-300">PRELIMINARY — UNVALIDATED</span>{% endif %}
+      <div class="text-[10px] text-slate-500">components {{ a.n_available }}/{{ a.n_components }} · data completeness {{ (a.completeness * 100)|round|int }}% of weight · validated inputs {{ a.validated_inputs }}{% if a.stale_inputs %} · stale: {{ a.stale_inputs|join(', ') }}{% endif %} · {{ a.why }}</div>
       <div class="text-xs text-slate-400 ml-2">
         {% for d in a.drivers %}<span class="text-slate-300">{{ d.name }}</span> {{ '%+.0f'|format(d.score) }} × {{ d.weight }} → <span class="font-mono {{ 'text-emerald-300' if d.effect > 0 else 'text-rose-300' }}">{{ '%+.1f'|format(d.effect) }}</span>{{ ' (' ~ d.note ~ ')' if d.note }}{% if not loop.last %} · {% endif %}{% endfor %}
         {% if a.conflicts %}<div class="text-amber-300/90">against: {% for d in a.conflicts %}{{ d.name }} {{ '%+.1f'|format(d.effect) }}{% if not loop.last %}, {% endif %}{% endfor %}</div>{% endif %}
-        {% set miss = a.rows | selectattr('effect', 'none') | list %}
-        {% if miss %}<div class="text-slate-600">unavailable: {% for d in miss %}{{ d.name }}{% if not loop.last %}, {% endif %}{% endfor %}</div>{% endif %}
+        {% if a.missing %}<div class="text-slate-600">missing: {{ a.missing|join(', ') }}</div>{% endif %}
       </div>
     </div>
     {% endfor %}
@@ -107,7 +117,7 @@
       <td class="p-1 text-right font-mono {{ 'text-emerald-300' if f.contribution and f.contribution > 0.25 else 'text-rose-300' if f.contribution and f.contribution < -0.25 else 'text-slate-300' }}" title="{{ f.z_note }}">{% if f.z is not none %}{{ '%+.2f'|format(f.z) }}{% else %}·{% endif %}</td>
       <td class="p-1 text-slate-400">{{ f.trend.word }}{% if f.trend.roc is not none %} <span class="text-slate-600">({{ '%+g'|format(f.trend.roc) }})</span>{% endif %}</td>
       <td class="p-1 text-slate-400">{{ f.interpretation }}{% if f.implication %}<div class="text-slate-600">{{ f.implication }}</div>{% endif %}</td>
-      <td class="p-1 text-[10px]"><span class="text-slate-500">{{ f.actual_source or '—' }}</span><div class="font-bold {{ 'text-emerald-300' if f.state in ('RELEASED_WITH_ACTUAL','REVISED') else 'text-amber-300' }}">{{ f.state }}</div><span class="text-slate-600">{{ f.freshness }} · history n={{ f.history_n }} · quality {{ f.quality }}</span></td>
+      <td class="p-1 text-[10px]"><span class="text-slate-500">{{ f.actual_source or '—' }}</span><div class="font-bold {{ 'text-emerald-300' if f.state in ('RELEASED_WITH_ACTUAL','REVISED') else 'text-amber-300' }}">{{ f.state }}{% if f.measure %} <span class="font-normal text-slate-600">{{ f.measure }} · {{ f.period_kind }}</span>{% endif %}</div><span class="text-slate-600">{{ f.freshness }} · history n={{ f.history_n }} · quality {{ f.quality }}</span></td>
     </tr>
     {% endfor %}
     </tbody>

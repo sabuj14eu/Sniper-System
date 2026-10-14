@@ -32,7 +32,7 @@
     <b class="text-white">{{ c.name }}</b>
     <span class="px-2 py-0.5 rounded text-xs font-bold
       {{ {'USD Bullish':'bg-emerald-500/15 text-emerald-300','USD Bearish':'bg-rose-500/15 text-rose-300','USD Neutral':'bg-slate-500/20 text-slate-200'}.get(c.verdict, 'bg-amber-500/15 text-amber-300') }}">
-      Verdict: {{ c.verdict }}{% if c.n %} · {{ c.bullish }}↑ {{ c.bearish }}↓ of n={{ c.n }}{% endif %}</span>
+      Verdict: {{ c.verdict }}{% if c.n %} · {{ c.bullish }}↑ {{ c.bearish }}↓ of n={{ c.n }} validated{% endif %}{% if c.unverified %} · {{ c.unverified }} unverified not counted{% endif %}</span>
   </div>
   <table class="w-full text-sm">
     <thead class="text-[11px] uppercase text-slate-500"><tr>
@@ -58,7 +58,7 @@
       {% endfor %}
       <td class="p-2 text-xs italic {{ dir_style.get(r.expected_implies, 'text-slate-600') }}">{{ r.expected_implies }}</td>
       <td class="p-2"><span class="px-1.5 py-0.5 rounded text-[10px] font-bold {{ state_style[r.state] }}"
-            title="{{ r.state_note }}">{{ r.state }}</span>{% if r.why_kind %} <span class="text-[10px] {{ 'text-rose-300' if r.why_kind == 'MISSED' else 'text-slate-400' }}" title="{{ r.why }}">{{ r.why_kind }}</span>{% endif %}</td>
+            title="{{ r.state_note }}{% if r.actual_source %} · {{ r.actual_source }}{% endif %}">{{ r.state }}</span>{% if r.released and not r.validated %} <span class="text-[10px] text-amber-300" title="{{ r.actual_source }}">UNVERIFIED (lagged) — not counted</span>{% elif r.released and r.actual_source and r.actual_source != 'calendar feed' %} <span class="text-[10px] text-slate-500" title="{{ r.actual_source }}">{{ r.actual_source[:14] }}</span>{% endif %}{% if r.why_kind %} <span class="text-[10px] {{ 'text-rose-300' if r.why_kind == 'MISSED' else 'text-slate-400' }}" title="{{ r.why }}">{{ r.why_kind }}</span>{% endif %}</td>
     </tr>
     {% endfor %}
     {# ── 🔮 THE FORECAST ROW (v5.51) ──────────────────────────────────

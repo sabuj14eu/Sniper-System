@@ -377,7 +377,7 @@ def test_scorecard_recovers_an_actual_from_fred_and_from_the_next_release_only(c
         pend = {x["label"]: x for x in cats["Housing market"]["rows"]}["Pending Home Sales"]
         assert pend["actual"] is None and pend["release_status"] == "SOURCE_UNAVAILABLE"
         b = board(db, now=now)
-        assert b["rule"] == "macro-scorecard-v3" and "feed_actuals" in b and "fred" in b
+        assert b["rule"].startswith("macro-scorecard-v") and "feed_actuals" in b and "fred" in b
     finally:
         db.query(MacroObservation).filter_by(series="HOUST").delete()
         db.commit()

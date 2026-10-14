@@ -1,3 +1,66 @@
+## 5.137 — the engine calculates from VALIDATED data: one pattern one measure, incremental sources with fallbacks, PRELIMINARY — UNVALIDATED said
+
+**No schema change.**
+
+    cd /srv/brotherbot && git pull --ff-only && docker compose build --no-cache app && docker compose up -d app && sleep 20 && docker compose exec -T app python -c "import app; print(app.__version__)" && docker compose exec -T app python -c "import urllib.request; print(urllib.request.urlopen('http://127.0.0.1:8000/readyz').read().decode())"
+    docker compose exec -T app python -m scripts.macro_pull        # repeat until "N/31 series OK" reads 31/31 (ten per pull, least-recent first)
+
+Shyam's review of the first 5.136 board, in the order he set: alignment,
+pipeline, formulas, partial calculations, labels.
+
+### 1. Alignment (macro-scorecard-v4)
+"Core CPI 2.5% vs 0.2%" was a y/y figure on an m/m row: `core cpi` matched
+both ForexFactory titles and the recovery took the next row's `previous`
+from the other measure. "GDP 6.4% vs 1.5%" was the GDP Price Index on the
+GDP row; "Non-Farm Payrolls 30 Sep 162K" was ADP's row (its title also
+says Non-Farm); "Trade Balance −88.6B vs −118.8B" was the Goods balance.
+- Every pattern names its measure or excludes its look-alike; CPI m/m and
+  CPI y/y (headline and core) are four indicators, one correlation group.
+- `measure_key(title)` (estimate words removed: Advance/Prelim/Final GDP
+  q/q are one measure) and `period_kind` (m/m · y/y · q/q · level) ride on
+  every row. A successor row may name this release's figure only when its
+  measure key matches.
+- The next release's `previous` is UNVERIFIED: shown on the row, labelled
+  "UNVERIFIED (lagged) — not counted", excluded from the category verdict
+  (n counts validated figures; `unverified` is printed) and excluded from
+  every engine calculation (`unverified_actual`, kept for inspection).
+  VALIDATED means the feed's own actual or the official series.
+- Quarterly alignment: a quarter's figure is matched to the release by a
+  100-day rule so Advance/Prelim/Final all read the right quarter.
+
+### 2. Pipeline (macro-sources-v1, reworked)
+0/31 on the box, every series `ReadTimeout` at 20 s: FRED answers slowly
+for whole histories. Now: 45 s timeout, two retries (3 s, 9 s) on
+transport errors and 5xx/429, a browser-shaped user agent; INCREMENTAL
+reads (`cosd` from 400 days before the newest stored period — the
+revision window — never the whole history twice); TEN series per pull,
+least-recently-OK first, so a pull is minutes and rotates through all 31;
+a CIRCUIT BREAKER (three FRED failures in a row and the host is not asked
+again that pull); and APPROVED FALLBACKS — the BLS public API (CPI, core
+CPI, payrolls, unemployment, earnings: the publisher itself) and
+Treasury's daily yield-curve CSV (nominal and REAL 10-year) — stored under
+the same series id with their source named. While any series has never
+been OK the sweeper pulls every 20 minutes, then every 6 h. Source health
+(per series: last OK, source, last error) is written to
+`system_settings` and shown on the panel APART from economic conditions.
+
+### 3–5. Formulas, partial calculations, labels
+- An asset context on fewer than 3 components or under 50% of weight is
+  **PRELIMINARY — UNVALIDATED** on every line that shows it, and is NEVER
+  recorded as a call (`record_calls` skips it). Each asset prints:
+  components available/total, data completeness (share of weight), the
+  raw weighted sum before renormalisation, validated inputs, stale
+  inputs, missing components, drivers and conflicts.
+- Components print `n_validated` and stale indicators; DATA COMPLETENESS
+  counts VALIDATED actuals and says how many unverified were excluded.
+- Formulas unchanged and re-read: pct/pct12/diff/level transforms,
+  36-period z (≥8), surprise sd (≥6 stored, else the series' own),
+  correlated groups averaged before weights, component = 33.3·Σw·z/Σw
+  over available groups, asset = Σw·score/Σ|w| over available
+  components with the raw sum shown.
+- Historical evidence (reactions v2 at 5/15/30/60/240 min with MFE/MAE
+  and the time-ordered validation) is the next release, as ordered.
+
 ## 5.136 — MACRO ENGINE V1: actuals have a source, every indicator is a distribution, four asset contexts explain themselves
 
 **Schema: one NEW table, `macro_observations` (created by `create_all` on
