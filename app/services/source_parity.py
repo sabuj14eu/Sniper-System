@@ -210,6 +210,9 @@ def audit(db: Session, symbols=SYMBOLS, since: datetime | None = None, now: date
     since = aware(since) if since else now - timedelta(days=60)
     rows = (db.query(Signal).filter(Signal.created_at >= since).order_by(Signal.created_at.asc()).limit(limit).all())
     pine, ea_rows = defaultdict(list), defaultdict(list)
+    ea_events: dict[str, Counter] = {sym: Counter() for sym in symbols}
+    seen_pine: set = set()
+    seen_ea: set = set()
     for s in rows:
         if s.symbol not in symbols:
             continue
@@ -217,11 +220,24 @@ def audit(db: Session, symbols=SYMBOLS, since: datetime | None = None, now: date
         if str(rp.get("origin") or "").lower() == "session_caller":
             continue
         if (s.system or "") == "mt5":
+            # v5.155 — the EA is a witness of a bar WHATEVER event word it posts (the first run on
+            # the box showed the EA posting placement events, never "fired"): one row per
+            # signal_id (its first post), and the event words are counted so the run says what
+            # the EA actually sends.
             r = _row(s, "mt5")
-            if r["event"] in (None, "", "fired"):           # one row per bar: the fire, not placed/closed echoes
-                ea_rows[(s.symbol, r["tf"])].append(r)
+            ea_events[s.symbol][str(r["event"] or "(none)")] += 1
+            if s.signal_id in seen_ea:
+                continue
+            seen_ea.add(s.signal_id)
+            ea_rows[(s.symbol, r["tf"])].append(r)
         elif _is_pine(s):
+            # v5.155 — one Pine alert arrives on TWO arms (the brain mirror and the v7 mirror,
+            # `v7-<id>`): one alert per (symbol, tf, bar), never two
             r = _row(s, "pine")
+            key = (s.symbol, r["tf"], r["bar"])
+            if r["bar"] is not None and key in seen_pine:
+                continue
+            seen_pine.add(key)
             pine[(s.symbol, r["tf"])].append(r)
     pairs, log, unpaired_pine, unpaired_ea = [], [], [], []
     per_symbol = {sym: {"pine": 0, "mt5": 0, "paired": 0, "pine_only": 0, "mt5_only": 0, "classes": Counter()} for sym in symbols}
@@ -281,7 +297,8 @@ def audit(db: Session, symbols=SYMBOLS, since: datetime | None = None, now: date
         else:
             word = "VERIFIED"
             why = f"{c['paired']} paired bars agree on direction, family and every level (class B/D/E only)"
-        verdicts[sym] = {"word": word, "why": why, **{k: (dict(v) if isinstance(v, Counter) else v) for k, v in c.items()}}
+        verdicts[sym] = {"word": word, "why": why, "mt5_events": dict(ea_events[sym]),
+                         **{k: (dict(v) if isinstance(v, Counter) else v) for k, v in c.items()}}
     return {"rule": RULE, "as_of": now, "since": since, "symbols": list(symbols), "pairs": pairs, "log": log,
             "unpaired_pine": [{k: (v.isoformat() if isinstance(v, datetime) else v) for k, v in u.items()} for u in unpaired_pine],
             "unpaired_mt5": [{k: (v.isoformat() if isinstance(v, datetime) else v) for k, v in u.items()} for u in unpaired_ea],

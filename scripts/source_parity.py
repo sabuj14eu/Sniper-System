@@ -30,6 +30,7 @@ def main(argv=None) -> int:
         for sym, v in rep["verdicts"].items():
             print(f"  {sym:7s} {v['word']:15s} pine {v['pine']:3d} · mt5 {v['mt5']:3d} · paired {v['paired']:3d} · "
                   f"pine-only {v['pine_only']:3d} · mt5-only {v['mt5_only']:3d} · classes {v['classes']} — {v['why']}")
+            print(f"          EA posts by event word: {v.get('mt5_events') or 'none in the window'}")
         rows = rep["log"] if show_all else unexplained(rep)
         print(f"\n{'all' if show_all else 'unexplained (A/C/F)'} mismatch log: {len(rows)} line(s)")
         for x in rows[:200]:

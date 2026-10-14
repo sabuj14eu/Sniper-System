@@ -1,3 +1,23 @@
+## 5.155 — parity audit: the EA is a witness whatever event word it posts; one Pine alert on two arms is one alert
+
+**No schema change.**
+
+    cd /srv/brotherbot && git pull --ff-only && docker compose build --no-cache app && docker compose up -d app && sleep 20 && docker compose exec -T app python -c "import app; print(app.__version__)" && docker compose exec -T app python -c "import urllib.request; print(urllib.request.urlopen('http://127.0.0.1:8000/readyz').read().decode())"
+    docker compose exec -T app python -m scripts.source_parity --days=60
+
+The first run on the box (2026-10-14 20:25Z): GOLD Pine 24 · MT5 0, SILVER Pine 26 · MT5 0,
+US100 nothing — NOT COMPARABLE. Two faults in the audit itself, fixed:
+- it counted an EA row only when its event word was "fired"; the EA has posted placement
+  events (placed / executed / rejected / closed), so every EA row was dropped. Now one row per
+  `signal_id` (its first post) is a witness of its bar whatever the event word, and the run
+  prints the EA's event words per symbol so the next run says what the EA sends;
+- one Pine alert arrives on two arms (the brain mirror and the v7 mirror, `v7-<id>`) and was
+  counted twice; now one alert per (symbol, timeframe, bar).
+What the run did establish, unchanged by the fix: in 60 days the EA never posted a "fired"
+row for GOLD, SILVER or US100 that the platform stored under `system=mt5`; 50 Pine alerts
+had no EA witness. Until the EA posts one row per closed bar (ROUTE_API_CONTRACT §MT5), the
+parity verdict stays NOT COMPARABLE and EA18 cannot be primary evidence.
+
 ## 5.154 — three layers in code: setup grade (Layer B), Pine↔EA parity audit, explicit evidence sources, the session-scoped quick-look card
 
 **No schema change.**

@@ -99,11 +99,18 @@ def test_parity_pairs_bars_classifies_mismatches_and_never_manufactures_a_pine_a
         b3, b4 = bar + timedelta(hours=2), bar + timedelta(hours=4)
         pine(f"SS-BUY-{b3:%Y%m%d%H%M%S}")
         ea("BSMT5-PAR-4", fired_at=int((b4 + timedelta(hours=3, minutes=15)).timestamp() * 1000))
-        # the EA's placed/closed echoes are not bars
-        ea("BSMT5-PAR-4-placed", event="placed", fired_at=int((b4 + timedelta(hours=3, minutes=15)).timestamp() * 1000))
+        # the EA's placed/closed echoes update the same signal_id (ingest dedupe) — one witness per bar
+        ea("BSMT5-PAR-4", event="placed", fired_at=int((b4 + timedelta(hours=3, minutes=15)).timestamp() * 1000))
+        # the same Pine alert mirrored by the v7 arm is ONE alert, not two (v5.155)
+        p3 = {"signal_id": f"v7-SS-BUY-{b3:%Y%m%d%H%M%S}", "system": "BSv7", "type": "SMART_SCALP", "signal": "BUY", "direction": "BUY",
+              "symbol": "GOLD", "tf": "15", "entry": 2000.0, "sl": 1995.0, "tp1": 2010.0, "tp2": 2020.0, "rr": 2.0, "grade": "A",
+              "pine_ver": "18.13", "fired_at": int((b3 + timedelta(minutes=15)).timestamp() * 1000), "status": "pending",
+              "pine_signal_id": f"SS-BUY-{b3:%Y%m%d%H%M%S}"}
+        ids.append(p3["signal_id"]); _post(client, **p3)
         rep = audit(db, symbols=("GOLD",), since=bar - timedelta(days=1), now=bar + timedelta(days=1))
         v = rep["verdicts"]["GOLD"]
         assert v["paired"] == 2 and v["pine_only"] == 1 and v["mt5_only"] == 1 and v["word"] == "DIVERGENT"
+        assert v["pine"] == 3 and v["mt5"] == 3 and v["mt5_events"] == {"fired": 2, "placed": 1}   # the placed echo updated its row
         p1 = next(x for x in rep["pairs"] if x["bar"] == bar.isoformat())
         assert p1["skew_h"] == 3 and p1["classes"].get("B") == 1 and p1["classes"].get("D") == 1 and p1["classes"].get("E") == 2   # tp2 and score: one-sided
         assert p1["agree"] is True                                     # B/D/E only: the levels agree
