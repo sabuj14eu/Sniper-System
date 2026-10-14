@@ -352,6 +352,9 @@ def macro(request: Request, db: Session = Depends(get_db), user: User = Depends(
     from app.services.scanner import bias_freshness
 
     from app.services.engineering import is_retired
+    from app.services.market_facts import bias_authority, bias_meaning
+    from app.services.market_time import aware as _aw
+    from app.models.user import utcnow as _now
 
     all_bias = []
     for b in db.query(MarketBias).all():
@@ -359,7 +362,13 @@ def macro(request: Request, db: Session = Depends(get_db), user: User = Depends(
         all_bias.append({"symbol": b.symbol, "trend": b.trend,
                          "confidence": b.confidence, "stale_h": stale_h,
                          # v5.22 — a retired row is named, not counted stale
-                         "retired": is_retired(b.symbol)})
+                         "retired": is_retired(b.symbol),
+                         # v5.150 — who said it and what the number is (source →
+                         # timestamp → freshness → authority → meaning)
+                         "source": b.source or "", "authority": bias_authority(b.source),
+                         "meaning": bias_meaning(b.source),
+                         "age_h": (round((_now() - _aw(b.updated_at)).total_seconds() / 3600, 1)
+                                   if b.updated_at else None)})
     macro_rows = [b for b in all_bias if b["symbol"] in MACRO_SYMBOLS]
     asset_rows = [b for b in all_bias if b["symbol"] not in MACRO_SYMBOLS]
     directional = [b for b in all_bias if b["trend"] != "neutral" and not b["stale_h"]]

@@ -143,7 +143,8 @@ def evidence_alignment(db: Session, symbol: str, now: datetime | None = None,
     except Exception as exc:                     # noqa: BLE001 — a row, never a crash
         sources.append(source("validated plan", "plan", UNKNOWN, False, "FAULT", str(exc)[:120]))
 
-    # 2 · the measured bias (v18 council push, valid on the market clock)
+    # 2 · the measured bias (the brain's push_bias row — EMA stack on bridge
+    #     candles, or the last alert's trend — valid on the market clock)
     try:
         from app.services.market_facts import bias_fact
 
@@ -152,7 +153,7 @@ def evidence_alignment(db: Session, symbol: str, now: datetime | None = None,
         valid = b.get("gate_input") == "VALID"
         sources.append(source("measured bias", "bias", d if valid else UNKNOWN, valid,
                               b.get("label", b.get("state", "UNKNOWN")),
-                              b.get("source", "v18 council push"), b.get("as_of"),
+                              b.get("source", "brain push_bias"), b.get("as_of"),
                               why_not="" if valid else f"bias {b.get('state', 'UNKNOWN')} — invalid on the market clock"))
         words["measured_bias"] = d if valid else UNKNOWN
     except Exception as exc:                     # noqa: BLE001

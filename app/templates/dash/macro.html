@@ -52,7 +52,8 @@
 
 <div class="grid lg:grid-cols-2 gap-6">
 <div>
-  <h3 class="font-semibold text-white mb-3">Asset bias</h3>
+  <h3 class="font-semibold text-white mb-1">Asset bias</h3>
+  <p class="text-[11px] text-slate-500 mb-2">the brain's push_bias row per symbol: <b class="text-slate-400">market_engine</b> = an EMA20/50/200 stack recomputed from the v7 bridge's closed candles, its number a stack strength 0–100 (|EMA20−EMA50| in ATRs × 50), <b class="text-slate-400">journal</b> = the last Pine alert's trend word with the council researcher's confidence in that signal. Neither is a forecast or a council view of the market; a stale row is INVALID, never a direction.</p>
   <div class="bg-slate-900 border border-slate-800 rounded-xl divide-y divide-slate-800">
     {% for b in asset_rows %}
     <a href="/asset/{{ b.symbol }}" class="flex items-center justify-between p-3 hover:bg-slate-800/50">
@@ -63,7 +64,7 @@
         {% elif b.stale_h %}<span title="Freshness Law: bias older than 24 market-clock hours is INVALID — this is the brain's LAST opinion, not a current one">{{ badge('STALE ' ~ (b.stale_h / 24) | round | int ~ 'd', 'yellow') }}</span>
         <span class="text-sm text-slate-600 text-right">was {{ b.trend|upper }}</span>
         {% else %}{{ badge(b.trend|upper, 'green' if b.trend=='bullish' else 'red' if b.trend=='bearish' else 'slate') }}
-        <span class="text-sm text-slate-500 w-10 text-right" title="— means the brain intentionally sent no confidence (no council ran)">{{ (b.confidence|round|int ~ '%') if b.confidence else '—' }}</span>{% endif %}
+        <span class="text-sm text-slate-500 text-right" title="{{ b.authority }}">{{ (b.confidence|round|int ~ '%') if b.confidence else '—' }} <span class="text-[10px] text-slate-600">{{ b.meaning }}{% if b.source %} · {{ b.source }}{% endif %}{% if b.age_h is not none %} · {{ b.age_h }}h{% endif %}</span></span>{% endif %}
       </span>
     </a>
     {% else %}<div class="p-4 text-slate-500 text-sm">No bias data yet.</div>{% endfor %}
