@@ -1,3 +1,29 @@
+## 5.146 — a body secret is stored as ***, and "BS-MT5" is the MT5 arm as the EA actually speaks
+
+**No schema change.**
+
+    cd /srv/brotherbot && git pull --ff-only && docker compose build --no-cache app && docker compose up -d app && sleep 20 && docker compose exec -T app python -c "import app; print(app.__version__)" && docker compose exec -T app python -c "import urllib.request; print(urllib.request.urlopen('http://127.0.0.1:8000/readyz').read().decode())"
+
+The bot side read the MT5 EA's source (NRTR repo d4c70ae, 18.12-mt5.2): it
+posts to THIS platform's `/webhooks/brain/signal`, never to the brain's
+door, as `system: "BS-MT5"`, `kind: "event"`, `pine_ver: "18.12"`, with
+the secret from the chart input `InpSignalMeshSecret`; posting is OFF
+while that input is empty. Zero at the brain was by design.
+- **Body secrets never reach storage** (`webhooks._redact_secret`, at
+  every webhook's parse point): the brain's door reads a secret from the
+  body and the EA's input is named for one, so a body `secret` /
+  `webhook_secret` / `token` would have been stored verbatim in
+  `raw_payload` and the webhook log (Iron Rule 4). The key stays, the
+  value becomes `***`. Authentication is unchanged: the header
+  `X-Brain-Secret` is the only credential the platform reads; a body
+  secret alone is 401.
+- **"BS-MT5" is the MT5 arm**: the v5.132 normaliser already reads any
+  spelling carrying "mt5" as `mt5`, so the sensor line hears the EA's
+  own label; pinned by test with the EA's real shape (`kind: "event"`,
+  `pine_ver: "18.12"`, a body secret). No platform change was needed for
+  the label; the bot side's concern is answered by the test.
+- Tests: `tests/test_mt5_label_5146.py` (1).
+
 ## 5.145 — an executor refusal is a verdict: gate, stage and HTTP code on the v7 page
 
 **No schema change.** Two status words added to the decision ingest's
