@@ -21,8 +21,15 @@ def main(argv=None) -> int:
     try:
         res = record_all(db, lookback_days=days)
         print(f"reactions v2: {res['events']} releases in {days} days · {res['written']} new rows · "
-              f"{res['no_bars_or_open']} (event, asset) pairs without bars or still open · "
+              f"{res['window_open']} (event, asset) windows not yet complete · {res['no_bars']} without closed bars · "
               f"{res['pruned']} non-release rows pruned (speeches/testimonies/auctions)")
+        from app.services.macro_reactions import coverage_report
+
+        cov = coverage_report(db)
+        print("coverage (family · asset: rows / clean / validated · 5m 15m 30m 60m 240m · excursions · bars)")
+        for c in cov["cells"]:
+            print(f"  {c['family']:13s} {c['asset']:6s} {c['rows']:3d}/{c['clean']:3d}/{c['validated']:3d} · "
+                  f"{c['h5']:3d} {c['h15']:3d} {c['h30']:3d} {c['h60']:3d} {c['h240']:3d} · {c['excursions']:3d} · {c['tf']}")
         s = summary(db)
         print(f"stored: {s['n']} rows over {s['events']} releases · validated surprises {s['validated']} · "
               f"overlapping {s['overlapping']} · full coverage {s['full_coverage']} · by tf {s['by_tf']}")
@@ -35,10 +42,12 @@ def main(argv=None) -> int:
             for fam in a["families"]:
                 for b in fam["buckets"]:
                     st = b["all"]
-                    print(f"  {fam['family']:13s} {b['sign']:6s} n={st['n']:3d} "
+                    print(f"  {fam['family']:13s} {b['sign']:6s} n={st['n']:3d} ev={b['events']:3d} "
                           f"mean5 {st.get('mean_5')} mean60 {st.get('mean_60')} mean240 {st.get('mean_240')} "
                           f"hit60 {st.get('hit_60_pct')}% cont {st.get('continuation_pct')}% "
-                          f"adverse-first {st.get('adverse_first_pct')}% · holdout n={b['holdout']['n']} · {b['status']}")
+                          f"adverse-first {st.get('adverse_first_pct')}% · holdout n={b['holdout']['n']} "
+                          f"(events {b['holdout_events']}) hit {b['holdout'].get('hit_60_pct')}% "
+                          f"[{b['holdout'].get('hit_60_wilson_low')}–{b['holdout'].get('hit_60_wilson_high')}] · {b['status']}")
     finally:
         db.close()
     return 0

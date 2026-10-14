@@ -11,11 +11,11 @@ ENGINE_TTL_S = 600
 
 
 def _compute(db) -> dict:
-    from app.services.macro_reactions import analysis, summary
+    from app.services.macro_reactions import analysis, coverage_report, summary
 
     b = board(db)
     try:
-        b["reactions"] = {"summary": summary(db),
+        b["reactions"] = {"summary": summary(db), "coverage": coverage_report(db),
                           "assets": {a: analysis(db, a) for a in ("GOLD", "SILVER", "US100")}}
     except Exception as exc:                       # noqa: BLE001 — the evidence panel says FAULT, the engine still serves
         b["reactions"] = {"fault": f"{type(exc).__name__}: {str(exc)[:120]}"}

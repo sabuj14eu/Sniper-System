@@ -292,6 +292,7 @@ def record_all(db: Session, now: datetime | None = None, lookback_days: int = LO
     written: dict[str, int] = {}
     by_asset: dict[str, int] = {}
     skipped_window = 0
+    no_bars = 0
     for e in events:
         at = aware(e.event_time)
         overlap = [i for i, t in times if i != e.id and abs((t - at).total_seconds()) <= OVERLAP_MIN * 60]
@@ -301,9 +302,12 @@ def record_all(db: Session, now: datetime | None = None, lookback_days: int = LO
                 continue
             if facts is None:
                 facts = _facts_for(db, e, now)
+            if now < at + timedelta(minutes=WINDOW_MIN + SETTLE_MIN):
+                skipped_window += 1                 # the window has not completed — a timing fact
+                continue
             row = measure(db, e, asset, facts, now=now)
             if row is None:
-                skipped_window += 1
+                no_bars += 1                        # no closed bars around the release — a data fact
                 continue
             row.overlap_n, row.overlap_ids = len(overlap), overlap[:20]
             db.add(row)
@@ -313,7 +317,8 @@ def record_all(db: Session, now: datetime | None = None, lookback_days: int = LO
     if written:
         db.commit()
     return {"rule": RULE, "events": len(events), "written": sum(written.values()),
-            "by_family": written, "by_asset": by_asset, "no_bars_or_open": skipped_window, "pruned": pruned}
+            "by_family": written, "by_asset": by_asset, "window_open": skipped_window, "no_bars": no_bars,
+            "no_bars_or_open": skipped_window + no_bars, "pruned": pruned}
 
 
 def maybe_record(db: Session, now: datetime | None = None) -> dict | None:
@@ -341,6 +346,39 @@ def _wilson_low(k: int, n: int, z: float = 1.96) -> float | None:
     return round((centre - half) * 100, 1)
 
 
+def _wilson_high(k: int, n: int, z: float = 1.96) -> float | None:
+    if n == 0:
+        return None
+    p = k / n
+    den = 1 + z * z / n
+    centre = (p + z * z / (2 * n)) / den
+    half = z * math.sqrt(p * (1 - p) / n + z * z / (4 * n * n)) / den
+    return round((centre + half) * 100, 1)
+
+
+def coverage_report(db: Session) -> dict:
+    """Coverage per (family, asset): rows, clean rows, validated surprises,
+    and how many rows carry each horizon — missing bars are a data fact
+    said here; windows that have not completed are not rows at all."""
+    rows = db.query(MacroReaction).filter(MacroReaction.ruleset == RULE).all()
+    cells: dict[tuple, dict] = {}
+    for r in rows:
+        c = cells.setdefault((r.family, r.asset), {"family": r.family, "asset": r.asset, "rows": 0, "clean": 0,
+                                                    "validated": 0, **{f"h{h}": 0 for h in HORIZONS},
+                                                    "excursions": 0, "tf": {}})
+        c["rows"] += 1
+        c["clean"] += r.overlap_n == 0
+        c["validated"] += bool(r.validated and r.surprise is not None)
+        for h in HORIZONS:
+            c[f"h{h}"] += getattr(r, f"ret_{h}") is not None
+        c["excursions"] += r.max_up_240 is not None
+        c["tf"][r.tf_used] = c["tf"].get(r.tf_used, 0) + 1
+    out = sorted(cells.values(), key=lambda c: (c["family"], c["asset"]))
+    return {"rule": RULE, "cells": out, "horizons": list(HORIZONS),
+            "note": ("rows exist only for windows that completed; a horizon count below rows means "
+                     "the bars were too coarse (5-min needs 1m/5m bars) or absent at that offset")}
+
+
 def _bucket_stats(rows: list[MacroReaction], exp: int) -> dict:
     """Means per horizon, hit-rate against `exp` (+1/−1), continuation,
     adverse-first, with n for each."""
@@ -359,6 +397,7 @@ def _bucket_stats(rows: list[MacroReaction], exp: int) -> dict:
         out["hit_60_n"] = n60
         out["hit_60_pct"] = round(100 * len(hits60) / n60) if n60 else None
         out["hit_60_wilson_low"] = _wilson_low(len(hits60), n60)
+        out["hit_60_wilson_high"] = _wilson_high(len(hits60), n60)
         hits240 = sum(1 for r in rows if r.ret_240 is not None and r.ret_240 != 0 and (r.ret_240 > 0) == (exp > 0))
         n240 = sum(1 for r in rows if r.ret_240 is not None and r.ret_240 != 0)
         out["hit_240_pct"] = round(100 * hits240 / n240) if n240 else None
@@ -457,6 +496,15 @@ def analysis(db: Session, asset: str, now: datetime | None = None) -> dict:
     by_fam: dict[str, list[MacroReaction]] = {}
     for r in clean:
         by_fam.setdefault(r.family, []).append(r)
+    # v5.141 — the holdout is decided per EVENT, chronologically, over every
+    # asset's clean rows of the family: the newest 20 % of release ids. GOLD,
+    # SILVER and US100 therefore hold out the SAME releases, and no release
+    # sits in search for one asset and in holdout for another.
+    holdout_events: dict[str, set] = {}
+    for fam in by_fam:
+        ids = sorted({(r.release_at, r.event_id) for r in all_rows if r.family == fam and r.overlap_n == 0})
+        k = max(1, int(round(len(ids) * HOLDOUT_SHARE))) if len(ids) >= 5 else 0
+        holdout_events[fam] = {eid for _, eid in ids[-k:]} if k else set()
     families = []
     for fam, frs in sorted(by_fam.items(), key=lambda kv: -len(kv[1])):
         buckets = []
@@ -465,8 +513,8 @@ def analysis(db: Session, asset: str, now: datetime | None = None) -> dict:
             brs = ([r for r in frs if r.surprise_sign == sign and r.validated] if sign != "ANY"
                    else list(frs))
             brs.sort(key=lambda r: r.release_at)
-            k = max(1, int(round(len(brs) * HOLDOUT_SHARE))) if len(brs) >= 5 else 0
-            search, holdout = (brs[:-k], brs[-k:]) if k else (brs, [])
+            search = [r for r in brs if r.event_id not in holdout_events[fam]]
+            holdout = [r for r in brs if r.event_id in holdout_events[fam]]
             exp = expected_direction(fam, sign, asset) if sign != "ANY" else 0
             exp_usd = expected_direction(fam, sign, "DXY") if sign != "ANY" else 0
             s_all = _bucket_stats(brs, exp)
@@ -478,6 +526,8 @@ def analysis(db: Session, asset: str, now: datetime | None = None) -> dict:
             status, why = _ladder(s_search, s_hold, spread_cost)
             buckets.append({"sign": sign, "expected": exp, "all": s_all, "search": s_search,
                             "holdout": s_hold, "status": status, "why": why,
+                            "events": len({r.event_id for r in brs}),
+                            "holdout_events": len({r.event_id for r in holdout}),
                             "spread_cost_pct": spread_cost,
                             "confirmation": _confirmation(brs, all_rows, exp_usd),
                             "coverage": {"full": sum(1 for r in brs if r.coverage == "FULL"),
@@ -488,6 +538,7 @@ def analysis(db: Session, asset: str, now: datetime | None = None) -> dict:
     return {"rule": RULE, "asset": asset, "as_of": now, "n_rows": len(rows), "n_clean": len(clean),
             "excluded_overlap": excluded_overlap, "unverified_surprises": unverified,
             "families": families, "horizons": list(HORIZONS),
+            "holdout_events": {k: len(v) for k, v in holdout_events.items()},
             "ladder": {"RECORDED": "rows exist", f"PRELIMINARY": f"≥{PRELIM_N} clean rows in a bucket",
                        "VALIDATED": f"holdout (newest {int(HOLDOUT_SHARE * 100)}%) n≥{HOLDOUT_N}, Wilson low >50%, same sign as search",
                        "TRADING-USEFUL": "validated and the holdout's mean 60-min move beats twice the spread cost"},

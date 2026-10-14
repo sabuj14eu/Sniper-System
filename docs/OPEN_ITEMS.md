@@ -1,3 +1,45 @@
+## 2026-10-14 (13:00Z) — 5.141: five statuses per series; the audit names its causes; holdouts per release; what is still NOT demonstrated
+
+- **Five statuses (P0) BUILT, not yet read on the box**: `series_status`
+  gives SOURCE / RETRIEVAL / OBSERVATION / RELEASE / VALIDITY per series
+  from five measurements (health record age, last error, newest period
+  vs FRESH_DAYS by frequency 7/21/75/215 d, the newest past calendar
+  release's reference period, the alignment audit). The numbers that
+  count are Shyam's next `scripts.macro_verify` paste — nothing is
+  "31/31" until it prints so.
+- **Alignment audit (P0) BUILT**: AGREES / REVISION (inside the unit's
+  usual range, %: 0.35 · K: 60 · M: 0.12 · B: 8) / UNIT MISMATCH (ratio
+  ≥ 50) / SIGN MISMATCH / UNRESOLVED / NOT COMPARABLE (PRIOR ESTIMATE:
+  GDP; SOURCE LAG: the series has not reached the release's period) /
+  NOT AUDITED. UNRESOLVED, UNIT and SIGN are excluded from surprise, z
+  and score with the figure kept visible. The calendar's published
+  previous is never overwritten. The 15 differ-rows of 12:10Z are
+  re-read by this audit on the box: the verdict per label is the paste,
+  not this entry.
+- **Recorder audit (P1)**: `window_open` is now counted apart from
+  `no_bars` (a 240-min window still running is not a missing bar);
+  overlap = another known-family USD release within ±240 min (stored,
+  excluded); duplicates impossible by the (event, asset, ruleset) key;
+  horizon coverage per family and asset is printed and shown. Holdout =
+  newest 20 % of each family's RELEASES, shared by every asset, so no
+  release is searched for GOLD and held out for SILVER.
+- **Evidence reporting (P1)**: every bucket prints n, releases, held-out
+  releases, both Wilson bounds and the holdout's own bounds; the ladder
+  word comes from the holdout, never from a row count.
+- **news_evidence (P1) NOT DEMONSTRATED end-to-end**: the platform reads
+  it correctly when present (tests), and the stored rows prove why it is
+  absent (gate order). A real v7 decision reaching the evidence line has
+  not been seen. That is a bot-side event; `scripts.news_evidence_check
+  GOLD` is the read-only check to run after one. Do not mark complete
+  until it prints a row with `news_evidence`.
+- **Port 8000 (P2) IDENTITY STILL UNKNOWN**: the one-line read-only
+  check above (12:10Z entry) is the paste that closes it. No process is
+  stopped by the platform.
+- **CI flake noted**: PR #31's second run failed
+  `test_market_state_581` (StopIteration) while the first run on the
+  same commit passed; not reproduced locally. Watch for a recurrence
+  before treating it as a defect.
+
 ## 2026-10-14 (12:10Z) — FIRST VERIFIED RUN: 31/31 fresh; two witnesses 9/15; backfill 579 rows; :8000 is not ours and not the old unit
 
 - **Pipeline (stage 1) VERIFIED by Shyam's pastes**: three pulls 10/10 each,

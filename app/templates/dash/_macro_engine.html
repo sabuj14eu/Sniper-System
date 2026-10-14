@@ -34,6 +34,15 @@
     {% set fb = sh.rows | selectattr('source', 'in', ['BLS','TREASURY']) | list %}
     {% if fb %}<span class="text-slate-500">· via fallback: {% for r in fb %}{{ r.series }}←{{ r.source }}{% if not loop.last %}, {% endif %}{% endfor %}</span>{% endif %}
   </div>
+  {% set ss = E.sources.status %}{% if ss %}{% set sc5 = ss.counts %}
+  <div class="mt-1 pt-1 border-t border-slate-800" id="macro-five-statuses">
+    <b class="text-slate-200">FIVE STATUSES</b> over {{ ss.total }} series — source reachable <span class="font-mono">{{ sc5.source }}</span> · retrieval OK <span class="font-mono">{{ sc5.retrieval }}</span> · observation FRESH <span class="font-mono {{ 'text-amber-300' if sc5.observation < ss.total }}">{{ sc5.observation }}</span> · release CURRENT <span class="font-mono {{ 'text-amber-300' if sc5.release < ss.total }}">{{ sc5.release }}</span> · data VALID <span class="font-mono {{ 'text-rose-300' if sc5.validity < ss.total }}">{{ sc5.validity }}</span>
+    <details class="mt-1"><summary class="cursor-pointer text-slate-400">every series · newest period · age · release · validity</summary>
+      <table class="w-full mt-1 text-[10px]"><thead class="uppercase text-slate-600"><tr><th class="text-left p-0.5">series</th><th class="text-left p-0.5">indicator</th><th class="text-left p-0.5">source</th><th class="text-left p-0.5">retrieval</th><th class="text-left p-0.5">newest period</th><th class="text-right p-0.5">age</th><th class="text-left p-0.5">observation</th><th class="text-left p-0.5">release</th><th class="text-left p-0.5">validity</th></tr></thead>
+      <tbody>{% for r in ss.rows %}<tr class="border-t border-slate-800/60"><td class="p-0.5 font-mono text-slate-300">{{ r.series }}</td><td class="p-0.5 text-slate-400">{{ r.label }}</td><td class="p-0.5 {{ 'text-emerald-300' if r.source == 'REACHABLE' else 'text-rose-300' }}">{{ r.source }}{% if r.source_via and r.source_via != 'FRED' %} ←{{ r.source_via }}{% endif %}</td><td class="p-0.5 {{ 'text-emerald-300' if r.retrieval == 'OK' else 'text-rose-300' }}" title="{{ r.retrieval }}">{{ r.retrieval[:14] }}</td><td class="p-0.5 font-mono text-slate-300">{{ r.newest_period or '—' }}</td><td class="p-0.5 text-right font-mono">{{ r.obs_age_d if r.obs_age_d is not none else '—' }}d</td><td class="p-0.5 {{ 'text-emerald-300' if r.observation == 'FRESH' else 'text-amber-300' }}">{{ r.observation }}</td><td class="p-0.5 {{ 'text-amber-300' if r.release == 'NEWER RELEASE EXISTS' else 'text-slate-400' }}" title="{{ r.release_note }}">{{ r.release }}</td><td class="p-0.5 {{ 'text-emerald-300' if r.valid else 'text-rose-300' }}" title="{{ r.validity_evidence }}">{{ r.validity }}</td></tr>{% endfor %}</tbody></table>
+      <div class="text-slate-500 mt-1">{{ ss.note }}</div>
+    </details>
+  </div>{% endif %}
 </div>
 
 <div class="grid md:grid-cols-2 gap-3 mb-3">
