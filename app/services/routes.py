@@ -621,12 +621,20 @@ def sensors(db: Session, now: datetime | None = None) -> dict:
                "CLOCK AHEAD" if p_age < -0.1 else
                "SILENT" if p_age > PINE_SILENT_AFTER_H else "HEARD")
     m_age = age_h(mt5.created_at) if mt5 is not None else None
+    # v5.148 — the two-witness clock law on the sensor's OWN stamp: fired_at
+    # ahead of the platform's receipt by more than ten minutes is a clock
+    # fault (the twin EA writes TimeCurrent(), broker server time UTC+3,
+    # where the contract wants TimeGMT()), said as CLOCK AHEAD with the
+    # offset, never read as a fresh row
+    m_skew_h = None
+    if mt5 is not None and mt5.fired_at:
+        m_skew_h = round((_aware(mt5.fired_at) - _aware(mt5.created_at)).total_seconds() / 3600, 2)
     m_state = ("NEVER HEARD" if mt5 is None else
-               "CLOCK AHEAD" if m_age < -0.1 else
+               "CLOCK AHEAD" if (m_age < -0.1 or (m_skew_h is not None and m_skew_h > 0.17)) else
                "SILENT" if m_age > MT5_SILENT_AFTER_H else "HEARD")
     m_rp = (mt5.raw_payload or {}) if mt5 is not None else {}
     return {
-        "mt5": {"state": m_state, "at": _aware(mt5.created_at) if mt5 else None, "age_h": m_age,
+        "mt5": {"state": m_state, "at": _aware(mt5.created_at) if mt5 else None, "age_h": m_age, "skew_h": m_skew_h,
                 "fired_at": _aware(mt5.fired_at) if mt5 is not None and mt5.fired_at else None,
                 "signal_id": mt5.signal_id if mt5 else "", "symbol": mt5.symbol if mt5 else "",
                 "pine_ver": str(m_rp.get("pine_ver") or ""), "account": str(m_rp.get("account") or ""),
@@ -634,7 +642,7 @@ def sensors(db: Session, now: datetime | None = None) -> dict:
                 "note": ("the MT5 sensor (BSmt5) has never posted to this platform — the door is open "
                          "(contract §8, 2026-10-11); NEVER HEARD is not a finding until it has spoken once"
                          if mt5 is None else
-                         f"the newest MT5-sensor row is stamped {-m_age}h AHEAD of this clock — TimeCurrent() "
+                         f"the newest MT5-sensor row is stamped {m_skew_h if m_skew_h is not None else -m_age}h AHEAD of this clock — TimeCurrent() "
                          "(server time) in place of TimeGMT(); a clock fault, not a fresh row"
                          if m_state == "CLOCK AHEAD" else
                          f"last MT5-sensor row {m_age}h ago — beyond {MT5_SILENT_AFTER_H}h the sensor is SILENT: "
