@@ -180,6 +180,25 @@ def _find_candle(db: Session, symbol: str, tf: str, ts):
     return db.query(Candle).filter_by(symbol=symbol, tf=tf, ts=ts).first()
 
 
+SECRET_KEYS = ("secret", "webhook_secret", "x-brain-secret", "x_brain_secret", "token")
+
+
+def _redact_secret(payload):
+    """v5.146 — a secret carried in a BODY (the brain's door reads one there;
+    the MT5 EA's input is named for one) must never reach `raw_payload` or
+    the webhook log (Iron Rule 4). The key stays, so the shape is kept
+    (append-only), the value becomes ***. Lists are redacted item by item."""
+    if isinstance(payload, list):
+        return [_redact_secret(x) for x in payload]
+    if not isinstance(payload, dict):
+        return payload
+    out = dict(payload)
+    for k in list(out.keys()):
+        if str(k).lower() in SECRET_KEYS and out[k] not in (None, ""):
+            out[k] = "***"
+    return out
+
+
 def _check_secret(secret: str | None) -> None:
     expected = get_settings().brain_webhook_secret
     if not secret or not hmac.compare_digest(secret, expected):
@@ -194,6 +213,7 @@ async def brain_signal(
 ):
     _check_secret(x_brain_secret)
     payload = await request.json()
+    payload = _redact_secret(payload)
 
     def num(key):
         try:
@@ -448,6 +468,7 @@ async def brain_decision(request: Request, db: Session = Depends(get_db),
     Normalized columns for querying; raw payload verbatim (append-only)."""
     _check_secret(x_brain_secret)
     payload = await request.json()
+    payload = _redact_secret(payload)
     items = payload if isinstance(payload, list) else [payload]
     stored, skipped = 0, 0
     for item in items:
@@ -505,6 +526,7 @@ async def brain_artifact(request: Request, db: Session = Depends(get_db),
     """Scorecards / edge reports / backtest results, stored verbatim."""
     _check_secret(x_brain_secret)
     payload = await request.json()
+    payload = _redact_secret(payload)
     kind = str(payload.get("kind", "other"))[:32]
     from datetime import datetime as _dt
 
@@ -552,6 +574,7 @@ async def brain_bridge_config(request: Request, db: Session = Depends(get_db),
     """
     _check_secret(x_brain_secret)
     payload = await request.json()
+    payload = _redact_secret(payload)
     if not isinstance(payload, dict):
         raise HTTPException(400, "expected a JSON object")
     from app.services.bridge_config import provision
@@ -778,6 +801,7 @@ async def brain_candles(request: Request, db: Session = Depends(get_db),
     """Market-data ingest from the brain box: {symbol, tf, candles: [...]}."""
     _check_secret(x_brain_secret)
     payload = await request.json()
+    payload = _redact_secret(payload)
     symbol = str(payload.get("symbol", ""))
     tf = str(payload.get("tf", "")).lower()
     candles = payload.get("candles", [])
@@ -794,6 +818,7 @@ async def brain_bias(request: Request, db: Session = Depends(get_db),
                      x_brain_secret: str | None = Header(None)):
     _check_secret(x_brain_secret)
     payload = await request.json()
+    payload = _redact_secret(payload)
     items = payload if isinstance(payload, list) else [payload]
     stored, refused = 0, []
     for item in items:
@@ -915,6 +940,7 @@ async def brain_news(request: Request, db: Session = Depends(get_db),
                      x_brain_secret: str | None = Header(None)):
     _check_secret(x_brain_secret)
     payload = await request.json()
+    payload = _redact_secret(payload)
     # Accept all sender shapes: bare list, single event, or {"events": [...]}
     # envelope — an event silently dropped is a Freshness Law violation
     # (missing news pretending to be low risk).
@@ -1022,6 +1048,7 @@ async def brain_geonews(request: Request, db: Session = Depends(get_db),
     from app.services.geo_news import store
 
     body = await request.json()
+    body = _redact_secret(body)
     items = body.get("items") or body.get("events") or []
     if not isinstance(items, list):
         raise HTTPException(400, "items must be a list")
@@ -1060,6 +1087,7 @@ async def brain_external(request: Request, db: Session = Depends(get_db),
     from app.services.external import store
 
     body = await request.json()
+    body = _redact_secret(body)
     items = body.get("items") or body.get("reports") or []
     if not isinstance(items, list):
         raise HTTPException(400, "items must be a list")
@@ -1111,6 +1139,7 @@ async def metal_telemetry(request: Request, db: Session = Depends(get_db),
     from app.services.metal_analysis import store
 
     body = await request.json()
+    body = _redact_secret(body)
     if not isinstance(body, dict):
         raise HTTPException(400, "body must be a JSON object")
     try:
@@ -1141,6 +1170,7 @@ async def crypto_telemetry(request: Request, db: Session = Depends(get_db),
     from app.services.crypto_analysis import store
 
     body = await request.json()
+    body = _redact_secret(body)
     if not isinstance(body, dict):
         raise HTTPException(400, "body must be a JSON object")
     try:
@@ -1172,6 +1202,7 @@ async def forex_telemetry(request: Request, db: Session = Depends(get_db),
     from app.services.forex_analysis import store
 
     body = await request.json()
+    body = _redact_secret(body)
     if not isinstance(body, dict):
         raise HTTPException(400, "body must be a JSON object")
     try:
@@ -1204,6 +1235,7 @@ async def brain_incident(request: Request, db: Session = Depends(get_db),
     """
     _check_secret(x_brain_secret)
     payload = await request.json()
+    payload = _redact_secret(payload)
     if not isinstance(payload, dict):
         raise HTTPException(400, "expected a JSON object")
     from app.models.platform import Incident
@@ -1272,6 +1304,7 @@ async def brain_scenario(request: Request, db: Session = Depends(get_db),
     """
     _check_secret(x_brain_secret)
     payload = await request.json()
+    payload = _redact_secret(payload)
     items = payload if isinstance(payload, list) else [payload]
     stored, rejected = 0, []
     for item in items:
@@ -1326,6 +1359,7 @@ async def brain_outlook(request: Request, db: Session = Depends(get_db),
     """
     _check_secret(x_brain_secret)
     payload = await request.json()
+    payload = _redact_secret(payload)
     if not isinstance(payload, dict):
         raise HTTPException(400, "expected a JSON object")
 

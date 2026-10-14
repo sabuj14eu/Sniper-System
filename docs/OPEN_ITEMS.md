@@ -1,3 +1,41 @@
+## 2026-10-14 (17:10Z) — THE MT5 EA AS IT IS: it posts to the platform, not the brain; a decision for Shyam
+
+Bot side read the EA source (NRTR repo d4c70ae, "18.12-mt5.2"):
+- One posting address, the platform's `/webhooks/brain/signal`. Nothing
+  addresses the brain's door. The 11 Oct contract (system=BSmt5,
+  origin=mt5_sensor, pine_ver=mt5-sensor-<v>, bar_ts, body secret)
+  exists only in documents; no MQL5 implements it.
+- Label `system: "BS-MT5"`, `kind: "event"`, `pine_ver: "18.12"`; events
+  fired / placed / executed / rejected / closed; on the investor account
+  it emits `fired` with `gate: "ALGO TRADING OFF"`. No Telegram.
+- Posting is OFF until the chart input `InpSignalMeshSecret` is filled;
+  the Experts tab prints "journal POSTs are OFF until you set it" at load.
+- The Journal's History error [5] on XAGUSD and BTCUSD stays VPS-side.
+
+**Platform (5.146)**: "BS-MT5" already reads as the `mt5` arm (v5.132
+normaliser; pinned by test with the EA's real shape), so the sensor line
+will say HEARD on the first row. A secret arriving in a body is stored as
+`***`. The credential the platform reads is the HEADER `X-Brain-Secret`;
+the value is `BB_BRAIN_WEBHOOK_SECRET` in `/srv/brotherbot/.env` on the
+box — read it there, never paste it in chat. Confirm with the bot side
+that the EA sends it as that header, not only in the body; a body-only
+secret is 401 and nothing lands.
+
+**Two facts the EA's next version should fix, whichever door it posts to**:
+`signal_id` is required (422 without it, nothing stored) and must be
+deterministic per bar for dedupe; `fired_at` from TimeGMT() (ms UTC) and
+`bar_ts` are what the clock law needs; `pine_ver` "18.12" names Pine's
+version, not the sensor's — `mt5-sensor-<v>` says which instrument spoke.
+
+**DECISION FOR SHYAM (not the platform's to make)**: today the EA can
+only be a witness INTO THE PLATFORM — set the secret and it appears as
+the MT5 arm, trades nothing, reaches no council and no v7. The 11 Oct
+decision wanted it on the BRAIN's door as Pine's successor; that is an
+EA code change (a brain URL input, the contract fields, post on `fired`
+only), which the bot side offered to draft as a proposal file. Either
+word is fine; the platform reads both. Until one is chosen the EA item
+stays open and "MT5 sensor NEVER HEARD" stays true.
+
 ## 2026-10-14 (16:10Z) — v7 bridge 403 CLOSED by the bot side; executor refusals now reach the platform (5.145); what the Pine refusals mean
 
 - **Bridge 403 CLOSED (bot side, witnessed 15:55Z)**: not the rotated
