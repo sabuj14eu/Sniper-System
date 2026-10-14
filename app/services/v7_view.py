@@ -130,6 +130,24 @@ def symbols(db: Session) -> list[str]:
     return sorted(({r[0] for r in a} | {r[0] for r in b}) - junk)
 
 
+def gate_label(e: DecisionEvent) -> str:
+    """v7's own gate tag with its stage and, for an executor refusal, the
+    HTTP code (v5.145: `gate`, `stage`, `executor_http` on the decision row
+    from v7 daab31b); older rows fall back to the reason text."""
+    p = e.raw_payload or {}
+    gate = str(p.get("gate") or "").strip()
+    if not gate:
+        return (e.reason or e.status or "UNSTATED").strip()[:80]
+    stage = str(p.get("stage") or "").strip()
+    http = p.get("executor_http")
+    label = gate
+    if stage:
+        label += f" · {stage}"
+    if http not in (None, ""):
+        label += f" (HTTP {http})"
+    return label[:80]
+
+
 def gate_distribution(db: Session) -> list[dict]:
     """Why v7 did NOT trade, counted. Gate names are v7's own words
     (GATE-SLOT, GATE-NEWS, GATE-EV, GATE-AI-FILTER, GATE-RR …). Counts
@@ -139,7 +157,7 @@ def gate_distribution(db: Session) -> list[dict]:
     for e in _events(db):
         if e.status in ("accepted", "executed"):
             continue
-        key = (e.reason or e.status or "UNSTATED").strip()[:80]
+        key = gate_label(e)
         row = out.setdefault(key, {"gate": key, "n": 0, "syms": set()})
         row["n"] += 1
         row["syms"].add(e.symbol)
@@ -160,8 +178,13 @@ def symbol_view(db: Session, symbol: str, user_id: int | None = None) -> dict:
                 .filter(Trade.user_id == user_id, Trade.symbol == symbol,
                         Trade.status.in_(("open", "pending"))).all())
     last = evs[0] if evs else None
+    lp = (last.raw_payload or {}) if last is not None else {}
     return {
         "symbol": symbol, "market": market_status(symbol),
+        # v5.145 — v7's own gate / stage / executor HTTP code, verbatim
+        "last_gate": str(lp.get("gate") or ""), "last_stage": str(lp.get("stage") or ""),
+        "last_executor_http": lp.get("executor_http"),
+        "last_bot_status": str(lp.get("status") or ""),
         "stance": ("UNKNOWN" if last is None else
                    "TRADE" if last.status in ("accepted", "executed") else "NO TRADE"),
         "last_event": last,

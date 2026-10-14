@@ -76,6 +76,8 @@ PLATFORM_SECRET=&lt;the platform's BB_BRAIN_WEBHOOK_SECRET&gt;</pre>
       {% if c.last_event.regime %}· {{ c.last_event.regime }}{% endif %}</span></div>
   {% if c.last_event.reason %}
   <div class="text-xs text-amber-500/90 mt-1">✗ {{ c.last_event.reason }}</div>{% endif %}
+  {% if c.last_gate %}
+  <div class="text-[11px] text-slate-500 mt-1">gate <span class="font-mono text-slate-300">{{ c.last_gate }}</span>{% if c.last_stage %} · stage <span class="font-mono">{{ c.last_stage }}</span>{% endif %}{% if c.last_executor_http not in (none, '') %} · executor HTTP <span class="font-mono {{ 'text-rose-300' if c.last_executor_http|int >= 400 else 'text-slate-300' }}">{{ c.last_executor_http }}</span>{% endif %}{% if c.last_bot_status and c.last_bot_status != c.last_event.status %} · v7 said <span class="font-mono">{{ c.last_bot_status }}</span>{% endif %}</div>{% endif %}
   {% if c.last_event.gates %}
   <div class="text-[11px] text-slate-600 mt-1">gates:
     {% for k, val in c.last_event.gates.items() %}<span class="font-mono">{{ k }}={{ val }}</span>{{ ' · ' if not loop.last }}{% endfor %}</div>
@@ -120,7 +122,7 @@ PLATFORM_SECRET=&lt;the platform's BB_BRAIN_WEBHOOK_SECRET&gt;</pre>
     gate — this says what stopped trades, never whether stopping them was right. That needs outcomes, and
     outcomes live on the <a href="/three-lane" class="text-brand">evidence pages</a>.</p>
   <table class="data w-full text-xs">
-    <tr><th>Gate / reason (v7's own words)</th><th>Count</th><th>Markets</th></tr>
+    <tr><th>Gate · stage (v7's own words; an EXECUTOR-* gate is the bridge refusing a decided trade)</th><th>Count</th><th>Markets</th></tr>
     {% for g in v.gates %}
     <tr><td class="text-slate-300">{{ g.gate }}</td><td class="font-mono">{{ g.n }}</td>
       <td class="text-slate-500">{{ g.symbols }}</td></tr>

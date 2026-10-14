@@ -1,3 +1,31 @@
+## 2026-10-14 (16:10Z) — v7 bridge 403 CLOSED by the bot side; executor refusals now reach the platform (5.145); what the Pine refusals mean
+
+- **Bridge 403 CLOSED (bot side, witnessed 15:55Z)**: not the rotated
+  value — the SniperExecutorV7 NSSM environment block had an empty entry
+  before `WEBHOOK_SECRET`, Windows stops reading there, so the bridge ran
+  with NO secret and refused every order. v7 on daab31b, gate council,
+  bridge accepts, probe placed nothing. Record: v7 docs PR 12 (10e0f00).
+- **Executor refusals are rows now**: v7 daab31b posts status `error`,
+  `gate=EXECUTOR-*`, `stage=executor`, `executor_http` to
+  `/webhooks/brain/decision`. The platform ingest DROPPED unknown
+  statuses, so 5.145 admits `error`/`refused` (filed as `rejected`, v7's
+  word kept) and the v7 page shows gate · stage · HTTP. Until a refusal
+  happens the table has no such row; the first one is the proof.
+- **Source gate is `council` by the 10 Oct decision**: the pine_mirror
+  refusals on GOLD and US30 are the INTENDED control sample, not a fault.
+  Consequence for the news_evidence item: v7 acts only on council
+  approvals, so the first decision reaching the news line is the first
+  council-approved signal that passes v7's earlier gates. Still not
+  demonstrated; nothing on the platform can make it happen.
+- **Telegram**: every v7 signal line now names the asset, the sender and
+  the door; AUTOLIVE gets a line too (bot side). The "three messages"
+  expectation stands corrected in the 15:30Z reply: Pine and the EA
+  post to the brain's door only; the brain posts COUNCIL APPROVED; v7
+  posts its own lines.
+- **Next witness** (bot side): the first auto-live order — a Telegram
+  OPENED and a PASSED row here. The "MT5 sensor signals" list from the
+  15:40Z paste was never pasted; the EA question stays open.
+
 ## 2026-10-14 (14:20Z) — 5.143 ON THE BOX: September CPI arrived and the by-period y/y agrees with the calendar; the page served an old snapshot through the new template (fixed 5.144); GDP's previous was the prior estimate (fixed 5.144)
 
 - **Proof the y/y gap is closed** (Shyam's /macro paste 14:06Z): the
