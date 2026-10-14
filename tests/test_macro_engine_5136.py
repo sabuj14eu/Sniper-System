@@ -241,7 +241,8 @@ def test_a_stale_series_and_a_proprietary_series_say_so_and_do_not_block(client)
                                                    "state": "NO_FIGURE", "previous": None, "expected": None,
                                                    "actual": None}, now=now)
         assert f["freshness"] == "STALE" and f["state"] == "STALE"
-        assert f["actual"] is not None                         # shown, with its staleness said
+        # v5.143 — a stale print is shown as `lagged_actual` with its period, never as this release's actual
+        assert f["actual"] is None and f["lagged_actual"] is not None and f["contribution"] is None
         g = indicator_facts(db, "ISM Manufacturing", {"title": "ISM Manufacturing PMI", "period": now - timedelta(days=3),
                                                       "state": "NO_FIGURE", "previous": "52.1", "expected": "52.5",
                                                       "actual": None}, now=now)

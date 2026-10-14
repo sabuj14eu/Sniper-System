@@ -38,8 +38,9 @@ def main(argv=None) -> int:
         print("by asset:  " + ", ".join(f"{k} {v}" for k, v in s["by_asset"].items()))
         for asset in ("GOLD", "SILVER", "US100"):
             a = analysis(db, asset)
-            print(f"\n{asset}: {a['n_clean']} clean rows ({a['excluded_overlap']} overlapping excluded, "
-                  f"{a['unverified_surprises']} unverified surprises not bucketed)")
+            print(f"\n{asset}: {a['n_obs']} clean observations from {a['n_clean']} clean rows "
+                  f"({a['sibling_collapsed']} sibling rows collapsed, {a['mixed']} mixed-sign in no bucket, "
+                  f"{a['excluded_overlap']} overlapping excluded, {a['unverified_surprises']} unverified surprises not bucketed)")
             for fam in a["families"]:
                 for b in fam["buckets"]:
                     st = b["all"]

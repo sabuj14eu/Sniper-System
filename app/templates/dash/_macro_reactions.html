@@ -26,7 +26,7 @@
 {% endif %}
 {% for asset in ('GOLD', 'SILVER', 'US100') %}{% set A = R.assets[asset] %}
 <details class="bg-slate-900 border border-slate-800 rounded-xl p-3 mb-3 text-sm" {% if asset == 'GOLD' %}open{% endif %}>
-  <summary class="cursor-pointer text-slate-200"><b>{{ asset }}</b> — {{ A.n_clean }} clean observations ({{ A.excluded_overlap }} overlapping excluded · {{ A.unverified_surprises }} unverified surprises not bucketed)</summary>
+  <summary class="cursor-pointer text-slate-200"><b>{{ asset }}</b> — {{ A.n_obs }} clean observations from {{ A.n_clean }} clean rows ({{ A.sibling_collapsed }} sibling rows of one report collapsed · {{ A.mixed }} mixed-sign releases in no bucket · {{ A.excluded_overlap }} overlapping excluded · {{ A.unverified_surprises }} unverified surprises not bucketed)</summary>
   {% if not A.families %}<div class="text-xs text-slate-500 mt-2">no rows yet for {{ asset }}</div>{% else %}
   <table class="w-full mt-2 text-xs">
     <thead class="text-[10px] uppercase text-slate-600"><tr>
