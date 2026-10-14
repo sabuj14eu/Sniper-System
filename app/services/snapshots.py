@@ -70,7 +70,13 @@ class Snapshot:
     def store(self, db: Session, value: dict, at: float) -> None:
         from app.models.platform import SystemSetting
 
-        payload = json.dumps({"at": at, "value": value}, default=str)
+        from app.version import VERSION
+
+        # v5.144 — the row carries the code version that computed it. After a
+        # deploy, a row from the old code is COLD, never served through the
+        # new template (2026-10-14: the /macro page showed 5.143's template
+        # over a 13:58 snapshot from 5.142, blank counts and a stale verdict).
+        payload = json.dumps({"at": at, "value": value, "version": VERSION}, default=str)
         row = db.query(SystemSetting).filter_by(key=self.key).first()
         if row is None:
             db.add(SystemSetting(key=self.key, value=payload))
@@ -86,6 +92,11 @@ class Snapshot:
             return None
         try:
             d = json.loads(row.value)
+            from app.version import VERSION
+
+            if d.get("version") != VERSION:
+                log.info("snapshot %s row is from version %s, running %s: cold", self.name, d.get("version"), VERSION)
+                return None
             return float(d["at"]), dict(d["value"])
         except Exception:                        # noqa: BLE001 — a bad row is a cold read, never a crash
             log.warning("snapshot %s row unreadable; treating as absent", self.name)

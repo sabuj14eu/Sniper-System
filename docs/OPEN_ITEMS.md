@@ -1,3 +1,23 @@
+## 2026-10-14 (14:20Z) — 5.143 ON THE BOX: September CPI arrived and the by-period y/y agrees with the calendar; the page served an old snapshot through the new template (fixed 5.144); GDP's previous was the prior estimate (fixed 5.144)
+
+- **Proof the y/y gap is closed** (Shyam's /macro paste 14:06Z): the
+  14 Oct CPI rows read September from FRED with a previous of 3.4 % and
+  2.4 % — the by-period y/y of August, which is what the calendar
+  published. Before 5.143 the same rows read 3.52 / 2.67.
+- **The engine summary in that paste was a 13:58Z snapshot from 5.142**
+  (version not stamped on the row), so it still carried the four stale
+  CPI inputs as "validated" and the identical CPI buckets. 5.144 stamps
+  the version; after its deploy the first read says COMPUTING and the
+  next is the new code's. Re-read the summary then.
+- **GDP "2.2 % vs 1.5 % → USD Bullish"**: the prior ESTIMATE of Q2, not a
+  prior period. Fixed in 5.144 (prior quarter from the series; the
+  estimate shown as "est."). The Manufacturing & services verdict and
+  the USD call counted that vote; re-read after deploy.
+- **USD call 7-day**: NEUTRAL +0.20, 3↑ 2↓ of 5, track record n=0.
+  Nothing to read into it.
+- **Still open**: v7 news_evidence end-to-end (bot side); UMich's FRED lag
+  is by design.
+
 ## 2026-10-14 (13:50Z) — 5.142 ON THE BOX; the 12:30Z CPI print caught the engine reading August as September; CPI y/y gap CLOSED; INC-0043 bot side done
 
 - **5.142 verified by Shyam's pastes**: FRESH 33/33, CURRENT 28/33 (the

@@ -1,3 +1,29 @@
+## 5.144 — a snapshot carries its version, GDP's "vs previous" is the prior quarter
+
+**No schema change.** Snapshot rows gain a `version` field; rows from an
+earlier version read as COLD and recompute on first use after a deploy.
+
+    cd /srv/brotherbot && git pull --ff-only && docker compose build --no-cache app && docker compose up -d app && sleep 20 && docker compose exec -T app python -c "import app; print(app.__version__)" && docker compose exec -T app python -c "import urllib.request; print(urllib.request.urlopen('http://127.0.0.1:8000/readyz').read().decode())"
+
+Shyam's /macro paste of 14:06Z, minutes after the 5.143 deploy.
+- **A snapshot row carries the code version that computed it**
+  (`snapshots.Snapshot.store/load`): the page showed 5.143's template over
+  a 13:58Z snapshot computed by 5.142 — blank observation counts, the
+  identical CPI HIGHER/LOWER buckets, and the engine summary with the
+  stale CPI inputs still "validated" — for up to a TTL after the deploy.
+  A row from another version is now COLD: the page says COMPUTING once
+  and the next read is the new code's. The reactions header also renders
+  "—" rather than blank for a key an older row lacks.
+- **GDP's "vs previous" compares with the prior QUARTER**
+  (`previous_is_prior_estimate` on the registry row; engine and scorecard):
+  ForexFactory's previous for "Final GDP q/q" is the second estimate of
+  the SAME quarter, so "2.2 % vs 1.5 % → USD Bullish, growth
+  accelerating" was a revision read as momentum, and it voted in the
+  Manufacturing & services verdict and the USD call. The comparison
+  period is now the prior quarter from the series; the calendar's figure
+  is kept beside it as "est." and named.
+- Tests: `tests/test_snapshot_version_5144.py` (2).
+
 ## 5.143 — the CPI print of 12:30Z: a y/y across a gap, an August print read as September's, two freshness tables, one report counted twice
 
 **No schema change.** Read models only; stored rows untouched.
