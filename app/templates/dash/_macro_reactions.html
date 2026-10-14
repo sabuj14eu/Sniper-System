@@ -6,7 +6,7 @@
 {% if E.snap_ready and E.reactions %}
 {% set R = E.reactions %}
 <h2 class="text-xl font-bold text-white mt-6 mb-1">📐 Historical evidence — how Gold, Silver and US100 actually reacted to US releases</h2>
-<p class="text-sm text-slate-500 mb-3">Recorded from closed candles after each 240-minute window, one row per release and asset, never edited. Surprise = actual − consensus on a VALIDATED actual only; overlapping releases (±240 min) are stored and excluded from statistics; the newest 20% of each bucket is the time-ordered holdout. Ladder: <span class="text-slate-300">RECORDED → PRELIMINARY → VALIDATED → TRADING-USEFUL</span>, each with its n. {{ R.summary.rule if R.summary else '' }}</p>
+<p class="text-sm text-slate-500 mb-3">Recorded from closed candles after each 240-minute window, one row per release and asset, never edited. Surprise = actual − consensus on a VALIDATED actual only; overlapping releases (±240 min) are stored and excluded from statistics; the newest 20% of each family's RELEASES is held out as the chronological holdout, shared by every asset (no release sits in search for one asset and in holdout for another). Ladder: <span class="text-slate-300">RECORDED → PRELIMINARY → VALIDATED → TRADING-USEFUL</span>, each with its n. {{ R.summary.rule if R.summary else '' }}</p>
 {% if R.fault %}
 <div class="bg-slate-900 border border-rose-700/50 rounded-xl p-3 mb-3 text-sm"><b class="text-rose-300">FAULT</b> <span class="text-slate-400">{{ R.fault }}</span></div>
 {% else %}
@@ -16,6 +16,14 @@
   {% if S.oldest %}· from {{ S.oldest[:10] }} to {{ S.newest[:10] }}{% endif %}
   <div class="text-slate-500 mt-1">by family: {% for f, n in S.by_family.items() %}{{ f }} {{ n }}{% if not loop.last %} · {% endif %}{% endfor %}{% if not S.by_family %}none yet — the recorder writes a row once a release's 240-minute window has closed and the asset has candles around it{% endif %}</div>
 </div>
+{% if R.coverage is not none %}
+<details class="bg-slate-900 border border-slate-800 rounded-xl p-3 mb-3 text-xs">
+  <summary class="cursor-pointer text-slate-300">coverage per family and asset — rows / clean / validated · rows carrying each horizon · excursions · bars</summary>
+  <table class="w-full mt-2 text-[10px]"><thead class="uppercase text-slate-600"><tr><th class="text-left p-0.5">family</th><th class="text-left p-0.5">asset</th><th class="text-right p-0.5">rows</th><th class="text-right p-0.5">clean</th><th class="text-right p-0.5">validated</th>{% for h in R.coverage.horizons %}<th class="text-right p-0.5">{{ h }}m</th>{% endfor %}<th class="text-right p-0.5">excursions</th><th class="text-left p-0.5">bars</th></tr></thead>
+  <tbody>{% if not R.coverage.cells %}<tr><td colspan="12" class="p-1 text-slate-500">no cells yet — nothing recorded</td></tr>{% endif %}{% for c in R.coverage.cells %}<tr class="border-t border-slate-800/60"><td class="p-0.5 text-slate-300">{{ c.family }}</td><td class="p-0.5 text-slate-400">{{ c.asset }}</td><td class="p-0.5 text-right font-mono">{{ c.rows }}</td><td class="p-0.5 text-right font-mono">{{ c.clean }}</td><td class="p-0.5 text-right font-mono">{{ c.validated }}</td>{% for h in R.coverage.horizons %}<td class="p-0.5 text-right font-mono {{ 'text-amber-300' if c['h' ~ h] < c.rows }}">{{ c['h' ~ h] }}</td>{% endfor %}<td class="p-0.5 text-right font-mono">{{ c.excursions }}</td><td class="p-0.5 text-slate-500">{% for tf, n in c.tf.items() %}{{ tf }} {{ n }}{% if not loop.last %}, {% endif %}{% endfor %}</td></tr>{% endfor %}</tbody></table>
+  <div class="text-slate-500 mt-1">{{ R.coverage.note }}</div>
+</details>
+{% endif %}
 {% for asset in ('GOLD', 'SILVER', 'US100') %}{% set A = R.assets[asset] %}
 <details class="bg-slate-900 border border-slate-800 rounded-xl p-3 mb-3 text-sm" {% if asset == 'GOLD' %}open{% endif %}>
   <summary class="cursor-pointer text-slate-200"><b>{{ asset }}</b> — {{ A.n_clean }} clean observations ({{ A.excluded_overlap }} overlapping excluded · {{ A.unverified_surprises }} unverified surprises not bucketed)</summary>
@@ -30,11 +38,11 @@
     {% for fam in A.families %}{% for b in fam.buckets %}{% set st = b.all %}
     <tr class="border-t border-slate-800 align-top">
       <td class="p-1 text-slate-200">{{ fam.family }} <span class="text-slate-500">{{ b.sign }}{% if b.expected %} → {{ asset }} {{ 'UP' if b.expected > 0 else 'DOWN' }} by convention{% endif %}</span></td>
-      <td class="p-1 text-right font-mono">{{ st.n }} <span class="text-slate-600">({{ b.search.n }}/{{ b.holdout.n }})</span></td>
+      <td class="p-1 text-right font-mono">{{ st.n }} <span class="text-slate-600">({{ b.search.n }}/{{ b.holdout.n }}) · {{ b.events }} releases, {{ b.holdout_events }} held out</span></td>
       {% for h in (5, 15, 60, 240) %}{% set m = st['mean_' ~ h] %}
       <td class="p-1 text-right font-mono {{ 'text-emerald-300' if m is not none and m > 0 else 'text-rose-300' if m is not none and m < 0 else 'text-slate-500' }}" title="n={{ st['n_' ~ h] }}">{% if m is none %}·{% else %}{{ '%+.2f'|format(m) }}%{% endif %}</td>
       {% endfor %}
-      <td class="p-1 text-right font-mono">{% if st.hit_60_pct is not none %}{{ st.hit_60_pct }}% <span class="text-slate-600">[{{ st.hit_60_wilson_low }}+]</span>{% else %}·{% endif %}</td>
+      <td class="p-1 text-right font-mono">{% if st.hit_60_pct is not none %}{{ st.hit_60_pct }}% <span class="text-slate-600">[{{ st.hit_60_wilson_low }}–{{ st.hit_60_wilson_high }}]</span>{% if b.holdout.hit_60_pct is not none %}<div class="text-[10px] text-slate-500">holdout {{ b.holdout.hit_60_pct }}% [{{ b.holdout.hit_60_wilson_low }}–{{ b.holdout.hit_60_wilson_high }}] n={{ b.holdout.hit_60_n }}</div>{% endif %}{% else %}·{% endif %}</td>
       <td class="p-1 text-right font-mono">{% if st.continuation_pct is not none %}{{ st.continuation_pct }}% <span class="text-slate-600">({{ st.continued }}/{{ st.continued + st.reversed }})</span>{% else %}·{% endif %}</td>
       <td class="p-1 text-right font-mono">{% if st.adverse_first_pct is not none %}{{ st.adverse_first_pct }}% <span class="text-slate-600">({{ st.adverse_first }}/{{ st.adverse_first_n }})</span>{% else %}·{% endif %}</td>
       <td class="p-1 text-right font-mono">{% if st.mfe_240_mean is not none %}{{ '%.2f'|format(st.mfe_240_mean) }} / {{ '%.2f'|format(st.mae_240_mean) }}{% else %}·{% endif %}</td>

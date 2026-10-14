@@ -1,3 +1,51 @@
+## 5.141 — five statuses per series, the alignment audit names its causes, holdouts are per release, coverage per horizon
+
+**No schema change** (one new `system_settings` row, `macro_engine:alignment`, a cache).
+
+    cd /srv/brotherbot && git pull --ff-only && docker compose build --no-cache app && docker compose up -d app && sleep 20 && docker compose exec -T app python -c "import app; print(app.__version__)" && docker compose exec -T app python -c "import urllib.request; print(urllib.request.urlopen('http://127.0.0.1:8000/readyz').read().decode())"
+    docker compose exec -T app python -m scripts.macro_pull && docker compose exec -T app python -m scripts.macro_verify
+    docker compose exec -T app python -m scripts.macro_reactions
+
+Shyam's P0/P1 of 2026-10-14 (second review).
+- **P0 five statuses** (`macro_sources.series_status`): SOURCE HEALTH
+  (reachable: an OK inside two cadences) · RETRIEVAL HEALTH (the latest
+  request for this series) · OBSERVATION FRESHNESS (newest period's age
+  against the series' own cycle: D 7 d, W 21 d, M 75 d, Q 215 d — GDP at
+  196 d is FRESH, its next quarter prints on 30 Oct) · RELEASE FRESHNESS
+  (the calendar already shows a newer release of this indicator than the
+  period we hold → NEWER RELEASE EXISTS, with the date and the period) ·
+  DATA VALIDITY (the audit below). The panel and the verifier show all
+  five; "31/31 OK" was only the first.
+- **P0 alignment audit** (`macro_sources.alignment_audit`, stored under
+  `macro_engine:alignment`): for every indicator with a calendar twin, the
+  calendar's ORIGINALLY PUBLISHED `previous` (kept as published, in the
+  calendar rows) beside the official series' value for the EXACT prior
+  period, in the calendar's unit; the cause is named by rule: AGREES
+  (≤2 %) · REVISION (inside the unit's usual revision range, both values
+  kept) · NOT COMPARABLE (PRIOR ESTIMATE: GDP) · NOT COMPARABLE (SOURCE
+  LAG) · UNIT MISMATCH (ratio ≥50) · SIGN MISMATCH · UNRESOLVED (beyond
+  the revision range). UNIT/SIGN/UNRESOLVED are EXCLUDED from surprise,
+  z and score (`indicator_facts` state ALIGNMENT UNRESOLVED) until a
+  human resolves them; the numbers stay on the row for inspection.
+- **P1 recorder audit** (`macro_reactions`): the holdout is decided per
+  RELEASE, chronologically, over the family's clean rows of every asset —
+  GOLD, SILVER and US100 hold out the same releases, so a release cannot
+  sit in search for one asset and in holdout for another. `record_all`
+  counts windows NOT YET COMPLETE apart from pairs WITHOUT CLOSED BARS.
+  `coverage_report`: per (family, asset) rows / clean / validated and how
+  many rows carry each of 5/15/30/60/240 and the excursions. Definitions
+  stated in code and on the panel: a DUPLICATE is a second row for the
+  same (release, asset, ruleset) — impossible by constraint; OVERLAP is
+  another known-family USD release inside ±240 min — stored, excluded; a
+  row exists only for a completed window; one row per (release, asset),
+  so timeframes never multiply the sample.
+- **P1 evidence reporting**: Wilson interval both bounds, search and
+  holdout, with the number of releases behind each bucket; VALIDATED
+  still needs the holdout's Wilson lower bound above 50 % and agreement
+  with search — a row count alone never promotes.
+- `scripts/macro_verify.py` prints the five statuses for every series and
+  the audit with its causes; `scripts/macro_reactions.py` prints coverage.
+
 ## 5.140 — what the two witnesses said: ADP is in persons, CPI y/y is NSA, "previous" is the exact prior period, a speech is not a release
 
 **No schema change.**

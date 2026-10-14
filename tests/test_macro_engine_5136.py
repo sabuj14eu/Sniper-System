@@ -319,10 +319,10 @@ def test_a_fault_in_one_series_names_itself_and_the_rest_still_scores(client, mo
 
     real = me.indicator_facts
 
-    def broken(db, label, row, now, hist=None):
+    def broken(db, label, row, now, hist=None, alignment=None):
         if label == "CPI":
             raise RuntimeError("synthetic")
-        return real(db, label, row, now, hist)
+        return real(db, label, row, now, hist, alignment)
     monkeypatch.setattr(me, "indicator_facts", broken)
     db = SessionLocal()
     try:

@@ -235,7 +235,7 @@ def _parse(v):
 
 
 def indicator_facts(db: Session, label: str, row: dict | None, now: datetime,
-                    surprise_history: list[float] | None = None) -> dict:
+                    surprise_history: list[float] | None = None, alignment: dict | None = None) -> dict:
     """Everything the engine knows about one indicator, with provenance on
     each number. Never raises; every branch returns the same keys."""
     spec = src.SERIES.get(label, {})
@@ -379,6 +379,16 @@ def indicator_facts(db: Session, label: str, row: dict | None, now: datetime,
                 out["surprise_z"] = _clamp(s / sd)
                 out["surprise_scale"] = f"sd of the series' own changes (only {len(hist)} stored surprises)"
                 out["surprise_n"] = len(hist)
+    # v5.141 — an UNRESOLVED alignment (unit/sign mismatch or a difference beyond
+    # the usual revision range between the calendar's published figure and the
+    # series) keeps the numbers for inspection and EXCLUDES them from surprise,
+    # z and score until a human resolves it
+    al = (alignment or {}).get(label)
+    if al and not al.get("valid", True):
+        out["state"] = "ALIGNMENT UNRESOLVED"
+        out["validated"] = False
+        out["z"], out["surprise_z"], out["change_z"] = None, None, None
+        out["z_note"] = f"{al.get('cause')}: {al.get('evidence', '')[:120]}"
     # contribution, interpretation, implication
     if out["z"] is not None:
         out["contribution"] = round(out["sign"] * _clamp(out["z"]), 3)
@@ -812,10 +822,15 @@ def board(db: Session, now: datetime | None = None) -> dict:
     score = ms.board(db, now)
     rows_by_label = {r["label"]: r for c in score["categories"] for r in c["rows"]}
     histories = surprise_histories(db, now)
+    try:
+        alignment = src.alignment_audit(db, now)
+    except Exception:                              # noqa: BLE001 — an audit that fails excludes nothing and says so
+        log.exception("alignment audit failed")
+        alignment = {}
     facts = []
     for label in INDICATORS:
         try:
-            facts.append(indicator_facts(db, label, rows_by_label.get(label), now, histories.get(label)))
+            facts.append(indicator_facts(db, label, rows_by_label.get(label), now, histories.get(label), alignment))
         except Exception as exc:                   # noqa: BLE001 — one bad series never blanks the rest
             log.exception("indicator %s failed", label)
             facts.append({"label": label, "state": "FAULT", "component": INDICATORS[label]["component"],
@@ -858,6 +873,8 @@ def board(db: Session, now: datetime | None = None) -> dict:
         "rule": RULE, "as_of": now,
         "sources": {"calendar": score["calendar"], "fred": src.last_receipt(db),
                     "health": src.source_health(db, now),
+                    "status": _serial(src.series_status(db, now)),
+                    "alignment": alignment,
                     "feed_actuals": src.feed_carries_actuals(db), "raw": _serial(raw)},
         "indicators": facts, "components": components, "context_weights": boost,
         "weights": w, "weights_source": w_source, "assets": assets,

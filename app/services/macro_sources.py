@@ -645,3 +645,221 @@ def feed_carries_actuals(db: Session) -> dict:
                          "from FRED and from the next release's 'previous', both labelled")}
     return {"state": "CARRIES SOME", "total": total, "with_actual": with_actual,
             "note": f"{with_actual} of {total} USD rows carry an actual from the feed"}
+
+
+# ── FIVE STATUSES, KEPT APART (v5.141, Shyam's P0) ──────────────────────
+# "31/31 OK" said the source answered; it said nothing about whether the
+# stored observation is economically current. These are five questions:
+#   SOURCE HEALTH        can the source be reached (an OK inside two cadences)
+#   RETRIEVAL HEALTH     did the latest request for this series succeed
+#   OBSERVATION FRESHNESS how old is the newest stored period, against the
+#                        series' own publication cycle (FRESH_DAYS)
+#   RELEASE FRESHNESS    has the calendar already shown a newer release of
+#                        this indicator than the period we hold
+#   DATA VALIDITY        does the series agree with the calendar's originally
+#                        published figure in the calendar's unit (the
+#                        alignment audit: AGREES / REVISION / NOT COMPARABLE /
+#                        UNIT MISMATCH / UNRESOLVED)
+FRESH_DAYS = {"D": 7, "W": 21, "M": 75, "Q": 215}   # one cycle plus the publication lag
+ALIGNMENT_KEY = "macro_engine:alignment"
+REVISION_TOL = {"%": 0.35, "K": 60.0, "M": 0.12, "B": 8.0, "": 3.0}   # the usual revision range, per unit
+VALID_CAUSES = ("AGREES", "REVISION", "NOT COMPARABLE (PRIOR ESTIMATE)", "NOT COMPARABLE (SOURCE LAG)", "NOT AUDITED")
+INVALID_CAUSES = ("UNIT MISMATCH", "SIGN MISMATCH", "UNRESOLVED")
+
+
+def _alignment_read(db: Session) -> dict:
+    import json as _json
+
+    from app.models.platform import SystemSetting
+
+    row = db.query(SystemSetting).filter_by(key=ALIGNMENT_KEY).first()
+    if row and row.value:
+        try:
+            return _json.loads(row.value)
+        except ValueError:
+            return {}
+    return {}
+
+
+def _same_period(freq: str, stamp: date, ref: date) -> bool:
+    """Does the series stamp fall inside the reference period (the month,
+    quarter or week the newest release was FOR)?"""
+    if freq == "M":
+        return (stamp.year, stamp.month) == (ref.year, ref.month)
+    if freq == "Q":
+        return stamp.year == ref.year and (stamp.month - 1) // 3 == (ref.month - 1) // 3
+    return 0 <= (ref - stamp).days <= 7 or 0 <= (stamp - ref).days <= 7
+
+
+def alignment_audit(db: Session, now: datetime | None = None, store: bool = True) -> dict:
+    """Per indicator with a calendar twin: the calendar's originally published
+    `previous` (kept as published) beside the official series' value for the
+    EXACT prior period, in the calendar's unit, with the CAUSE of any
+    difference named by rule — never "revision" by default."""
+    from app.models.trading import EconomicEvent
+    from app.services.macro_engine import derived_series, prior_period, reference_period
+    from app.services.macro_scorecard import CATEGORIES, _match, parse_number
+
+    now = now or datetime.now(timezone.utc)
+    rows = (db.query(EconomicEvent).filter(EconomicEvent.currency == "USD", EconomicEvent.event_time <= now)
+            .order_by(EconomicEvent.event_time.desc()).limit(500).all())
+    out: dict[str, dict] = {}
+    for e in rows:
+        label = None
+        for _cat, patterns in CATEGORIES:
+            hit = _match(e.title, patterns)
+            if hit:
+                label = hit[0]
+                break
+        if not label or label in out:
+            continue
+        spec = SERIES.get(label) or {}
+        rec = {"label": label, "title": e.title, "release_at": e.event_time.isoformat(),
+               "calendar_previous": e.previous, "series_value": None, "series_period": None,
+               "unit": spec.get("unit", ""), "cause": "NOT AUDITED", "valid": True, "evidence": ""}
+        if not spec.get("fred"):
+            rec["cause"], rec["evidence"] = "NOT AUDITED", spec.get("why", "no official series")
+            out[label] = rec
+            continue
+        if e.previous in (None, ""):
+            rec["evidence"] = "the calendar row carries no previous"
+            out[label] = rec
+            continue
+        if label == "GDP":
+            rec["cause"], rec["evidence"] = "NOT COMPARABLE (PRIOR ESTIMATE)", \
+                "ForexFactory's previous for GDP is the prior estimate of the same quarter; no vintage holds it"
+            out[label] = rec
+            continue
+        hist = series_history(db, spec["fred"], limit=60)
+        series = derived_series([(o.period, o.value) for o in hist], transform_for(e.title, spec), spec.get("scale", 1.0))
+        ref = reference_period(spec.get("freq", "M"), e.event_time.date())
+        usable = [(d, v) for d, v in series if d <= ref]
+        cal_prev = parse_number(e.previous)
+        if not usable or cal_prev is None:
+            rec["cause"], rec["evidence"] = "NOT COMPARABLE (SOURCE LAG)", f"no period ≤ {ref} stored"
+            rec["valid"] = True
+            out[label] = rec
+            continue
+        newest = usable[-1][0]
+        if not _same_period(spec.get("freq", "M"), newest, ref):
+            # the series has not reached the period this release was FOR: its
+            # newest value is the one the calendar calls "previous" or older,
+            # so the two figures describe different periods and compare nothing
+            rec["cause"] = "NOT COMPARABLE (SOURCE LAG)"
+            rec["evidence"] = f"series newest {newest} is before the reference period {ref}: the source lags the calendar"
+            out[label] = rec
+            continue
+        want = prior_period(spec.get("freq", "M"), newest)
+        hit = [(d, v) for d, v in usable if d == want]
+        if not hit:
+            rec["cause"] = "NOT COMPARABLE (SOURCE LAG)"
+            rec["evidence"] = f"series lacks {want} (newest {newest}): the prior period is not stored"
+            out[label] = rec
+            continue
+        d, v = hit[0]
+        rec["series_value"], rec["series_period"] = round(v, 4), d.isoformat()
+        diff = v - cal_prev
+        tol = max(abs(cal_prev) * 0.02, 0.05)
+        unit = spec.get("unit", "")
+        if abs(diff) <= tol:
+            rec["cause"], rec["evidence"] = "AGREES", f"|{v:.4g} − {cal_prev:g}| ≤ {tol:.3g}"
+        elif cal_prev != 0 and v != 0 and (cal_prev > 0) != (v > 0) and abs(diff) > 2 * tol:
+            rec["cause"], rec["valid"] = "SIGN MISMATCH", False
+            rec["evidence"] = f"calendar {cal_prev:g} vs series {v:.4g}: opposite signs — definition or transform"
+        elif cal_prev != 0 and v != 0 and (abs(v / cal_prev) >= 50 or abs(cal_prev / v) >= 50):
+            rec["cause"], rec["valid"] = "UNIT MISMATCH", False
+            rec["evidence"] = f"ratio {abs(v / cal_prev):.3g}: a scale (K/M/persons) or transform (level vs change) error"
+        elif abs(diff) <= REVISION_TOL.get(unit, 3.0):
+            rec["cause"] = "REVISION"
+            rec["evidence"] = (f"originally published {cal_prev:g}{unit}, current vintage {v:.4g}{unit} "
+                               f"({diff:+.3g}): inside the usual revision range for this unit")
+        else:
+            rec["cause"], rec["valid"] = "UNRESOLVED", False
+            rec["evidence"] = (f"originally published {cal_prev:g}{unit}, series {v:.4g}{unit} ({diff:+.3g}): beyond the "
+                               "usual revision range — definition, period or transform to be checked; excluded from surprises")
+        out[label] = rec
+    if store:
+        import json as _json
+
+        from app.models.platform import SystemSetting
+
+        row = db.query(SystemSetting).filter_by(key=ALIGNMENT_KEY).first()
+        if row is None:
+            row = SystemSetting(key=ALIGNMENT_KEY)
+            db.add(row)
+        row.value = _json.dumps({"as_of": now.isoformat(), "labels": out})[:120000]
+        db.commit()
+    return out
+
+
+def alignment_state(db: Session) -> dict:
+    """The stored audit, label → record (cause, valid, evidence)."""
+    return (_alignment_read(db) or {}).get("labels", {})
+
+
+def series_status(db: Session, now: datetime | None = None) -> dict:
+    """The five statuses for every registered series."""
+    from app.models.trading import EconomicEvent
+    from app.services.macro_engine import reference_period
+    from app.services.macro_scorecard import CATEGORIES, _match
+
+    now = now or datetime.now(timezone.utc)
+    health = _health_read(db)
+    align = alignment_state(db)
+    # the newest PAST calendar release per label
+    newest_release: dict[str, date] = {}
+    for e in (db.query(EconomicEvent).filter(EconomicEvent.currency == "USD", EconomicEvent.event_time <= now)
+              .order_by(EconomicEvent.event_time.desc()).limit(500).all()):
+        for _cat, patterns in CATEGORIES:
+            hit = _match(e.title, patterns)
+            if hit and hit[0] not in newest_release:
+                newest_release[hit[0]] = e.event_time.date()
+                break
+    rows = []
+    counts = {"source": 0, "retrieval": 0, "observation": 0, "release": 0, "validity": 0}
+    for fred_id, freq, label in all_fred_ids():
+        h = health.get(fred_id, {})
+        ok_at = h.get("ok_at")
+        failed_at = h.get("failed_at")
+        age_h = None
+        if ok_at:
+            try:
+                age_h = (now - datetime.fromisoformat(ok_at)).total_seconds() / 3600
+            except ValueError:
+                age_h = None
+        source = "REACHABLE" if age_h is not None and age_h <= 2 * PULL_EVERY_H else ("UNREACHABLE" if ok_at else "NEVER")
+        retrieval = "OK"
+        if failed_at and (not ok_at or failed_at > ok_at):
+            retrieval = f"FAILED: {h.get('error', '')[:80]}"
+        hist = series_history(db, fred_id, limit=2)
+        newest = hist[-1].period if hist else None
+        obs_age = (now.date() - newest).days if newest else None
+        obs = ("NONE" if newest is None else
+               "FRESH" if obs_age <= FRESH_DAYS.get(freq, 75) else "STALE")
+        rel_word, rel_note = "NO CALENDAR TWIN", ""
+        if label in newest_release and newest is not None:
+            want = reference_period(freq, newest_release[label])
+            want_month = want.replace(day=1) if freq in ("M", "Q") else want
+            if newest < want_month:
+                rel_word = "NEWER RELEASE EXISTS"
+                rel_note = (f"the calendar shows a {label} release on {newest_release[label]} describing "
+                            f"{want_month}; we hold {newest} — the source has not published it to us yet")
+            else:
+                rel_word, rel_note = "CURRENT", f"newest stored {newest} covers the latest release ({newest_release[label]})"
+        a = align.get(label)
+        validity = a["cause"] if a else "NOT AUDITED"
+        valid = bool(a["valid"]) if a else True
+        rows.append({"series": fred_id, "label": label, "freq": freq,
+                     "source": source, "source_ok_at": ok_at, "source_via": h.get("source", ""),
+                     "retrieval": retrieval,
+                     "observation": obs, "newest_period": newest.isoformat() if newest else None, "obs_age_d": obs_age,
+                     "release": rel_word, "release_note": rel_note,
+                     "validity": validity, "valid": valid, "validity_evidence": (a or {}).get("evidence", "")})
+        counts["source"] += source == "REACHABLE"
+        counts["retrieval"] += retrieval == "OK"
+        counts["observation"] += obs == "FRESH"
+        counts["release"] += rel_word in ("CURRENT", "NO CALENDAR TWIN")
+        counts["validity"] += valid
+    return {"rows": rows, "total": len(rows), "counts": counts, "as_of": now,
+            "note": ("five questions, five answers: a source that answers is not an observation that is "
+                     "current, and a current observation is not a valid one until it agrees with what was published")}
