@@ -258,8 +258,9 @@ def test_an_asset_on_two_components_is_preliminary_unvalidated_and_never_a_call(
             "layers": {"economic_assessment": {}, "data_completeness": {"pct": 50}}}
     db = SessionLocal()
     try:
-        db.query(MacroPrediction).filter(MacroPrediction.rule.like(f"{RULE}:%"),
-                                         MacroPrediction.made_at == now).delete(synchronize_session=False)
+        # every engine call, not only this anchor's: a page visit elsewhere in the
+        # suite records calls at the real now, which is "recent" from any anchor
+        db.query(MacroPrediction).filter(MacroPrediction.rule.like(f"{RULE}:%")).delete(synchronize_session=False)
         db.commit()
         n = record_calls(db, fake, now=now)
         rows = {r.rule.split(":")[1]: r for r in db.query(MacroPrediction)

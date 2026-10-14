@@ -1739,3 +1739,62 @@ class MacroObservation(Base):
     first_seen_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
     last_seen_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
     revision_of: Mapped[int | None] = mapped_column(Integer, nullable=True)
+
+
+class MacroReaction(Base):
+    """📐 ONE ECONOMIC RELEASE × ONE ASSET, measured after the fact (v5.139,
+    macro-reactions-v2). The historical evidence behind "when CPI is hotter
+    than consensus, what does gold do?" — recorded from CLOSED candles only,
+    after the 240-minute window has closed, never edited. Returns are in
+    percent of the pre-release close; excursions are the highest high and
+    lowest low inside the window (favourable / adverse is resolved at read
+    time against the stated convention, never stored as a verdict).
+    `validated` says whether the surprise rests on a VALIDATED actual (feed
+    or official series); an UNVERIFIED (lagged) actual is stored with
+    validated=False and excluded from every statistic. `overlap_n` counts
+    other USD releases inside ±240 min — such rows are excluded from family
+    statistics so one afternoon cannot count as five observations.
+    """
+
+    __tablename__ = "macro_reactions"
+    __table_args__ = (UniqueConstraint("event_id", "asset", "ruleset", name="uq_macro_reaction"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    ruleset: Mapped[str] = mapped_column(String(32), default="macro-reactions-v2", index=True)
+    event_id: Mapped[int] = mapped_column(Integer, index=True)
+    event_title: Mapped[str] = mapped_column(String(255), default="")
+    family: Mapped[str] = mapped_column(String(24), index=True)
+    measure: Mapped[str] = mapped_column(String(120), default="")
+    period_kind: Mapped[str] = mapped_column(String(8), default="")
+    impact: Mapped[str] = mapped_column(String(16), default="")
+    release_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
+    session: Mapped[str] = mapped_column(String(16), default="")
+    # the release as known at measurement time
+    actual: Mapped[float | None] = mapped_column(Float, nullable=True)
+    consensus: Mapped[float | None] = mapped_column(Float, nullable=True)
+    previous: Mapped[float | None] = mapped_column(Float, nullable=True)
+    actual_source: Mapped[str] = mapped_column(String(160), default="")
+    validated: Mapped[bool] = mapped_column(Boolean, default=False)
+    surprise: Mapped[float | None] = mapped_column(Float, nullable=True)
+    surprise_z: Mapped[float | None] = mapped_column(Float, nullable=True)
+    surprise_sign: Mapped[str] = mapped_column(String(8), default="UNKNOWN")   # HIGHER | LOWER | INLINE | UNKNOWN
+    # the asset's window
+    asset: Mapped[str] = mapped_column(String(24), index=True)
+    tf_used: Mapped[str] = mapped_column(String(8), default="")
+    base_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    base_price: Mapped[float | None] = mapped_column(Float, nullable=True)
+    ret_5: Mapped[float | None] = mapped_column(Float, nullable=True)
+    ret_15: Mapped[float | None] = mapped_column(Float, nullable=True)
+    ret_30: Mapped[float | None] = mapped_column(Float, nullable=True)
+    ret_60: Mapped[float | None] = mapped_column(Float, nullable=True)
+    ret_240: Mapped[float | None] = mapped_column(Float, nullable=True)
+    max_up_240: Mapped[float | None] = mapped_column(Float, nullable=True)
+    max_down_240: Mapped[float | None] = mapped_column(Float, nullable=True)
+    atr_pre_pct: Mapped[float | None] = mapped_column(Float, nullable=True)
+    spread_pre: Mapped[float | None] = mapped_column(Float, nullable=True)
+    bars_in_window: Mapped[int] = mapped_column(Integer, default=0)
+    coverage: Mapped[str] = mapped_column(String(16), default="")          # FULL | PARTIAL
+    missing: Mapped[list] = mapped_column(JSON, default=list)               # horizons / fields not measurable
+    overlap_n: Mapped[int] = mapped_column(Integer, default=0)
+    overlap_ids: Mapped[list] = mapped_column(JSON, default=list)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)

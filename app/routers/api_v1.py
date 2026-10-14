@@ -718,6 +718,21 @@ def macro_scorecard_feed(db: Session = Depends(get_db), who: str = Depends(api_o
     return as_json(board(db))
 
 
+@router.get("/macro/reactions")
+def macro_reactions_feed(asset: str = "GOLD", db: Session = Depends(get_db), who: str = Depends(api_or_brain)):
+    """v5.139 — economic-event reactions v2 for one asset: per family × surprise
+    sign, time-ordered search/holdout, means at 5/15/30/60/240 min, hit-rate vs
+    the convention, continuation, adverse-first, DXY/US10Y confirmation and the
+    ladder word with its n. Read-only."""
+    from app.services.macro_engine import as_json
+    from app.services.macro_reactions import ASSETS, analysis, summary
+
+    a = asset.upper()
+    if a not in ASSETS:
+        raise HTTPException(404, f"asset must be one of {', '.join(ASSETS)}")
+    return as_json({"summary": summary(db), "analysis": analysis(db, a)})
+
+
 @router.get("/macro/engine")
 def macro_engine_feed(db: Session = Depends(get_db), who: str = Depends(api_or_brain)):
     """v5.136 — MACRO ENGINE V1: components, asset contexts, the five
