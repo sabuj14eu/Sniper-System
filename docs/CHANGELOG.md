@@ -1,3 +1,28 @@
+## 5.138 — FRED answers the stock client: no custom user agent to FRED; the BLS fallback reads "-" as absent
+
+**No schema change.**
+
+    cd /srv/brotherbot && git pull --ff-only && docker compose build --no-cache app && docker compose up -d app && sleep 20 && docker compose exec -T app python -c "import app; print(app.__version__)" && docker compose exec -T app python -c "import urllib.request; print(urllib.request.urlopen('http://127.0.0.1:8000/readyz').read().decode())"
+
+The first 5.137 pull on the box: FRED timed out on every series at 45 s
+(while `curl` from the HOST answered in 0.19 s — the container's client
+is the question, OPEN_ITEMS 2026-10-14), and the BLS fallback carried
+payrolls and earnings but failed UNRATE, CPI and core CPI with
+`could not convert string to float: '-'`: BLS prints "-" for a month it
+has not published. The parser now skips such placeholders (tested), so
+the three series land from the publisher.
+
+**The FRED client, measured.** Four requests from inside the container
+for the same URL: urllib's default agent 200 in 0.2 s; httpx with
+`curl/8.5.0` 200 in 0.2 s; httpx with no agent set 200 in 0.1 s; httpx
+with the app's `Mozilla/5.0 (compatible; signalmesh-macro/1.1)`
+ReadTimeout at 20 s — and 5.136's `signalmesh-macro/1.0` had timed out
+the same way. FRED's edge stalls a custom user agent. `request_headers`
+now sends FRED no custom header (the stock client identity) and keeps
+the browser-shaped agent for BLS and Treasury, which answered with it
+(tested). Expect the next pull to read 10/10 and the panel's SOURCE
+HEALTH to reach 31/31 within four pulls.
+
 ## 5.137 — the engine calculates from VALIDATED data: one pattern one measure, incremental sources with fallbacks, PRELIMINARY — UNVALIDATED said
 
 **No schema change.**

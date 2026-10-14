@@ -172,13 +172,26 @@ def transform_for(title: str | None, spec: dict) -> str:
 
 # ── FETCH ────────────────────────────────────────────────────────────────
 
+def request_headers(url: str) -> dict:
+    """v5.138 — FRED's edge STALLS a request carrying a custom user agent:
+    measured inside the app container on 2026-10-14 — `signalmesh-macro/1.0`
+    (5.136) and `Mozilla/5.0 (compatible; signalmesh-macro/1.1)` (5.137)
+    both ReadTimeout at 45 s, while urllib's default, `curl/8.5.0` and
+    httpx's own default answer in 0.1–0.2 s. So FRED gets NO custom header
+    (the stock client identity); the other hosts keep the browser-shaped
+    agent that answered for them."""
+    if "fred.stlouisfed.org" in url:
+        return {}
+    return {"user-agent": "Mozilla/5.0 (compatible; signalmesh-macro/1.1)",
+            "accept": "text/csv,application/json;q=0.9,*/*;q=0.8"}
+
+
 def _http_get(url: str, params: dict) -> tuple[int, str]:
     """One GET; (status, text). Injectable for tests."""
     import httpx
 
     r = httpx.get(url, params=params, timeout=FETCH_TIMEOUT_S, follow_redirects=True,
-                  headers={"user-agent": "Mozilla/5.0 (compatible; signalmesh-macro/1.1)",
-                           "accept": "text/csv,application/json;q=0.9,*/*;q=0.8"})
+                  headers=request_headers(url))
     return r.status_code, r.text
 
 
@@ -270,7 +283,11 @@ def parse_bls_json(text: str) -> tuple[list[tuple[date, float]], str]:
                 m = _BLS_MONTH.get(item.get("period", ""))
                 if m is None:
                     continue                       # annual averages (M13) and quarters are not months
-                out.append((date(int(item["year"]), m, 1), float(item["value"])))
+                try:
+                    v = float(item["value"])
+                except (TypeError, ValueError):
+                    continue                       # BLS prints "-" for a month not yet available
+                out.append((date(int(item["year"]), m, 1), v))
         return sorted(set(out)), ""
     except Exception as exc:                       # noqa: BLE001
         return [], f"{type(exc).__name__}: {str(exc)[:120]}"
