@@ -63,10 +63,14 @@ def test_the_previous_reading_is_the_exact_prior_period(client):
                             {"title": "Prelim UoM Consumer Sentiment", "period": release, "state": "NO_FIGURE",
                              "previous": "47.8", "expected": "48.0", "actual": None},
                             now=release + timedelta(days=1))
-        # the newest usable period is August (reference ≤ Sep 30): its exact prior is July → 55.2
-        assert f["actual"] == 51.7 and f["actual_period"] == date(now.year, 8, 1)
+        # v5.143 — the October prelim describes OCTOBER (lag_days −31); the series
+        # newest is August, so the August print is NOT this release's actual: it is
+        # shown as lagged_actual with its period, the state is SOURCE_LAG, nothing
+        # is scored and no "previous" from a different month is compared
+        assert f["actual"] is None and f["state"] == "SOURCE_LAG"
+        assert f["lagged_actual"] == 51.7 and f["lagged_period"] == date(now.year, 8, 1).isoformat()
         assert f["previous"] == 47.8 and f["previous_source"] == "calendar"          # the calendar's own
-        assert f["revision"] is not None                                             # 55.2 vs 47.8: named, not silently swapped
+        assert f["revision"] is None and f["contribution"] is None
     finally:
         db.query(MacroObservation).filter_by(series=sid).delete()
         db.commit()

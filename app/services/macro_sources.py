@@ -77,6 +77,7 @@ PARSE_ERROR = "PARSE_ERROR"
 SOURCE_UNAVAILABLE = "SOURCE_UNAVAILABLE"
 REVISED = "REVISED"
 STALE = "STALE"
+SOURCE_LAG = "SOURCE_LAG"        # v5.143 — the series has not reached the release's period; the older print is NOT this release's actual
 UNKNOWN = "UNKNOWN"
 FORECAST_UNAVAILABLE = "FORECAST_UNAVAILABLE"
 
@@ -697,6 +698,9 @@ def _same_period(freq: str, stamp: date, ref: date) -> bool:
     return 0 <= (ref - stamp).days <= 7 or 0 <= (stamp - ref).days <= 7
 
 
+same_period = _same_period
+
+
 def alignment_audit(db: Session, now: datetime | None = None, store: bool = True) -> dict:
     """Per indicator with a calendar twin: the calendar's originally published
     `previous` (kept as published) beside the official series' value for the
@@ -737,7 +741,8 @@ def alignment_audit(db: Session, now: datetime | None = None, store: bool = True
             out[label] = rec
             continue
         hist = series_history(db, spec["fred"], limit=60)
-        series = derived_series([(o.period, o.value) for o in hist], transform_for(e.title, spec), spec.get("scale", 1.0))
+        series = derived_series([(o.period, o.value) for o in hist], transform_for(e.title, spec), spec.get("scale", 1.0),
+                                spec.get("freq", "M"))
         ref = ref_for(spec, e.event_time.date())
         usable = [(d, v) for d, v in series if d <= ref]
         cal_prev = parse_number(e.previous)

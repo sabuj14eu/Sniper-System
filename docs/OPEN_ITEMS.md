@@ -1,3 +1,46 @@
+## 2026-10-14 (13:50Z) — 5.142 ON THE BOX; the 12:30Z CPI print caught the engine reading August as September; CPI y/y gap CLOSED; INC-0043 bot side done
+
+- **5.142 verified by Shyam's pastes**: FRESH 33/33, CURRENT 28/33 (the
+  five NEWER rows are the four CPI series minutes after the 12:30Z print
+  and UMich, whose FRED series lags a month by design), VALID 33/33;
+  Trade Balance, GDP, claims CURRENT; 239 reaction rows re-marked, clean
+  rows 43 per asset (was 12), FOMC n=6 and CLAIMS LOWER n=5 reach
+  PRELIMINARY, holdout 1 each. Nothing is evidence yet.
+- **CPI y/y gap — ROOT CAUSE FOUND, CLOSED in 5.143**: the paste of
+  CPIAUCNS shows no 2025-10-01 row (the shutdown month, never
+  published). The y/y was taken 12 ROWS back = 13 months across the gap.
+  By-period derivation gives July 333.918 / 323.048 → 3.37 % ≈ the
+  published 3.4 %. Proof after deploy: `scripts.macro_verify` must show
+  CPI YoY AGREES (or REVISION-sized) once FRED carries September and the
+  pull has run.
+- **FRESHNESS BREACH on the panel, FIXED in 5.143**: Shyam's /macro paste
+  at ~12:45Z showed CPI, CPI Core, CPI YoY, CPI Core YoY as "RELEASED
+  FRED:…" for the 14 Oct 12:30 release with AUGUST's values (0.6485 %,
+  3.69 %), a verdict "USD Bullish 6↑ 1↓ of n=7 validated", DATA
+  COMPLETENESS "25/33 with a VALIDATED actual" and INFLATION PRESSURE
+  +7 — four of those "validated" rows were a stale period. The engine
+  took the newest print ≤ the reference period as the actual without
+  asking whether it WAS the reference period. Now SOURCE_LAG / STALE,
+  never validated, never scored. After deploy the four rows read
+  SOURCE_LAG until the next pull brings September, then RELEASED.
+- **The MACRO ENGINE summary pasted at ~12:50Z is therefore NOT a
+  reading to act on**: INFLATION PRESSURE, USD BIAS and the three asset
+  contexts carried four stale CPI inputs as validated. Re-read after
+  5.143 and a pull.
+- **Sibling rows counted twice in reactions, FIXED in 5.143**: CPI
+  HIGHER n=2 and CPI LOWER n=2 had identical means — the same bars under
+  two calendar rows (m/m, y/y) of one release. One observation per
+  release instant per family; MIXED when the siblings disagree.
+- **INC-0043 (bot side, 2026-10-14)**: the v18 reporter heartbeats every
+  minute, the broker offset is agreed by five witnesses including 24/7
+  crypto symbols; the platform clears the incident on the next
+  `mt5_running=true` heartbeat. Platform side: nothing to change; if the
+  incident row is still OPEN after that heartbeat, paste the incidents
+  page and it is ours.
+- **Still open**: v7 news_evidence end-to-end (v7's source gate refuses
+  `pine_mirror` on GOLD since 11 Oct, bot side); UMich's FRED lag is by
+  design (NEWER RELEASE EXISTS is the honest word, not a fault).
+
 ## 2026-10-14 (13:30Z) — 5.141 ON THE BOX: the pipeline is right, four of my rules were wrong; :8000 IDENTIFIED; CPI y/y gap OPEN
 
 Shyam's pastes after the 5.141 deploy (the numbers below are his, not mine).

@@ -184,18 +184,33 @@ def zscore(values: list[float], latest: float) -> tuple[float | None, dict]:
     return (latest - m) / sd, {"n": len(hist), "mean": m, "sd": sd}
 
 
-def derived_series(values: list[tuple[date, float]], transform: str, scale: float) -> list[tuple[date, float]]:
-    """FRED's raw series → the calendar's quote (per `macro_sources`)."""
+def derived_series(values: list[tuple[date, float]], transform: str, scale: float,
+                   freq: str = "M") -> list[tuple[date, float]]:
+    """FRED's raw series → the calendar's quote (per `macro_sources`).
+
+    v5.143 — BY PERIOD, NEVER BY POSITION. The NSA CPI index has no October
+    2025 row (the shutdown month was never published), and "12 rows back"
+    across that gap was 13 months back: 3.52 % printed where the published
+    y/y was 3.4 %. A change is computed against the exact prior period and
+    a y/y against the same month a year earlier; a period whose base is
+    missing has no derived value, which is the honest answer."""
+    by: dict[date, float] = {d: v for d, v in values}
     out = []
-    for i, (d, v) in enumerate(values):
+    for d, v in values:
         if transform == "level":
             out.append((d, v * scale))
-        elif transform == "diff" and i >= 1:
-            out.append((d, (v - values[i - 1][1]) * scale))
-        elif transform == "pct" and i >= 1 and values[i - 1][1]:
-            out.append((d, (v / values[i - 1][1] - 1.0) * 100.0))
-        elif transform == "pct12" and i >= 12 and values[i - 12][1]:
-            out.append((d, (v / values[i - 12][1] - 1.0) * 100.0))
+            continue
+        if transform == "pct12":
+            base_d = d.replace(year=d.year - 1)
+        else:
+            base_d = prior_period(freq, d)
+        base = by.get(base_d)
+        if base is None:
+            continue
+        if transform == "diff":
+            out.append((d, (v - base) * scale))
+        elif transform in ("pct", "pct12") and base:
+            out.append((d, (v / base - 1.0) * 100.0))
     return out
 
 
@@ -266,7 +281,8 @@ def indicator_facts(db: Session, label: str, row: dict | None, now: datetime,
            "z": None, "z_note": "", "contribution": None,
            "state": UNKNOWN, "freshness": UNKNOWN, "quality": 0.0,
            "interpretation": "", "implication": "", "history_n": 0,
-           "validated": False, "unverified_actual": None, "measure": None, "period_kind": None}
+           "validated": False, "unverified_actual": None, "measure": None, "period_kind": None,
+           "lagged_actual": None, "lagged_period": None}
     # the calendar row (the scorecard's own reading of the feed)
     release: date | None = None
     if row:
@@ -304,11 +320,32 @@ def indicator_facts(db: Session, label: str, row: dict | None, now: datetime,
     if spec.get("fred"):
         hist = src.series_history(db, spec["fred"], limit=HISTORY_N + 24)
         raw = [(o.period, o.value) for o in hist]
-        series = derived_series(raw, src.transform_for(out["title"], spec), spec.get("scale", 1.0))
+        series = derived_series(raw, src.transform_for(out["title"], spec), spec.get("scale", 1.0),
+                                spec.get("freq", "M"))
         out["history_n"] = len(series)
         if series:
             ref = ref_for(spec, release) if release else series[-1][0]
             usable = [(d, v) for d, v in series if d <= ref]
+            # v5.143 — FRESHNESS LAW at the engine's own door. The newest print
+            # ≤ the reference period is this release's actual ONLY when it IS the
+            # reference period. On 2026-10-14 the September CPI printed at 12:30
+            # and FRED had not published it yet; the August print was read as
+            # the actual, four rows said "RELEASED", and the inflation score
+            # moved on a stale number. Now the older print is shown as
+            # `lagged_actual` with its period, the state is SOURCE_LAG (the
+            # series is fresh by its cadence but behind this release) or STALE
+            # (older than its cadence), nothing is validated and no z is read.
+            if usable and release is not None and not src.same_period(spec.get("freq", "M"), usable[-1][0], ref):
+                ld, lv = usable[-1]
+                out["lagged_actual"], out["lagged_period"] = lv, ld.isoformat()
+                age_d = (now.date() - series[-1][0]).days
+                limit = int(spec.get("fresh_days") or src.FRESH_DAYS.get(spec.get("freq", "M"), 75))
+                out["freshness"] = "STALE" if age_d > limit else "FRESH"
+                out["state"] = src.STALE if out["freshness"] == "STALE" else src.SOURCE_LAG
+                out["validated"] = False
+                out["z_note"] = (f"FRED:{spec['fred']} newest {ld} is before this release's period {ref}: "
+                                 f"the {lv:g}{out['unit']} print belongs to {ld}, not to this release — nothing is read from it")
+                usable = []
             if usable:
                 d, v = usable[-1]
                 if out["actual"] is None and (release is None or release <= now.date()):
@@ -335,9 +372,12 @@ def indicator_facts(db: Session, label: str, row: dict | None, now: datetime,
                         out["revision"] = round(pv - out["previous"], 4)
                         out["revision_note"] = (f"the calendar's previous {out['previous']:g} now reads "
                                                 f"{pv:g} on FRED for {pd_} ({out['revision']:+g}): revised")
-                # freshness of the source: how far the newest period is behind now
+                # freshness of the source: how far the newest period is behind
+                # now — ONE rule for the whole platform (v5.143: the engine used
+                # its own table, Q 150 d, while the five statuses used 215 d, so
+                # GDP was "stale" here and FRESH there; one word, one fact)
                 age_d = (now.date() - series[-1][0]).days
-                limit = {"W": 21, "M": 75, "Q": 150, "D": 10}.get(spec.get("freq", "M"), 75)
+                limit = int(spec.get("fresh_days") or src.FRESH_DAYS.get(spec.get("freq", "M"), 75))
                 out["freshness"] = "STALE" if age_d > limit else "FRESH"
                 if out["freshness"] == "STALE" and out["state"] == src.RELEASED_WITH_ACTUAL:
                     out["state"] = src.STALE
@@ -403,6 +443,11 @@ def indicator_facts(db: Session, label: str, row: dict | None, now: datetime,
         out["validated"] = False
         out["z"], out["surprise_z"], out["change_z"] = None, None, None
         out["z_note"] = f"{al.get('cause')}: {al.get('evidence', '')[:120]}"
+    # v5.143 — a STALE print is shown, never scored (Freshness Law: stale
+    # data must never become a valid positive signal)
+    if out["state"] in (src.STALE, src.SOURCE_LAG):
+        out["validated"] = False
+        out["z"], out["surprise_z"], out["change_z"], out["surprise"] = None, None, None, None
     # contribution, interpretation, implication
     if out["z"] is not None:
         out["contribution"] = round(out["sign"] * _clamp(out["z"]), 3)
@@ -427,6 +472,11 @@ def _interpret(f: dict) -> str:
         if f.get("unverified_actual") is not None:
             return (f"{f['unverified_actual']:g}{f['unit']} is the NEXT release's 'previous' — lagged, "
                     "unverified, shown for inspection and excluded from every calculation")
+        if f.get("lagged_actual") is not None:
+            return (f"released; the official series has not published this period yet — its newest print "
+                    f"{f['lagged_actual']:g}{f['unit']} is for {f.get('lagged_period')}, shown for inspection, "
+                    f"not this release's actual, excluded from every calculation"
+                    + (" (series STALE by its own cadence)" if f["state"] == src.STALE else ""))
         return {src.NOT_RELEASED: "not released yet",
                 src.SOURCE_UNAVAILABLE: f"no official source for the actual ({f.get('z_note') or 'proprietary'})",
                 src.RELEASED_NO_ACTUAL: "released; the feed carried no figure and no series covers it"}.get(
@@ -610,7 +660,7 @@ def financial_components(db: Session, now: datetime) -> tuple[dict, dict]:
     #    unemployment 3-month change (inverted), policy direction over 6 months
     inputs = []
     pce = src.series_history(db, src.SERIES["Core PCE"]["fred"], limit=40)
-    pce_yy = derived_series([(o.period, o.value) for o in pce], "pct12", 1.0)
+    pce_yy = derived_series([(o.period, o.value) for o in pce], "pct12", 1.0, "M")
     if pce_yy:
         gap = pce_yy[-1][1] - 2.0
         inputs.append({"label": "core PCE y/y minus the 2% objective", "value": round(pce_yy[-1][1], 2),

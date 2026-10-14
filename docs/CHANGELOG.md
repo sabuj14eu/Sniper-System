@@ -1,3 +1,52 @@
+## 5.143 — the CPI print of 12:30Z: a y/y across a gap, an August print read as September's, two freshness tables, one report counted twice
+
+**No schema change.** Read models only; stored rows untouched.
+
+    cd /srv/brotherbot && git pull --ff-only && docker compose build --no-cache app && docker compose up -d app && sleep 20 && docker compose exec -T app python -c "import app; print(app.__version__)" && docker compose exec -T app python -c "import urllib.request; print(urllib.request.urlopen('http://127.0.0.1:8000/readyz').read().decode())"
+    docker compose exec -T app python -m scripts.macro_pull && docker compose exec -T app python -m scripts.macro_verify
+    docker compose exec -T app python -m scripts.macro_reactions
+
+What Shyam's pastes of 2026-10-14 ~12:45Z showed, minutes after the
+September CPI printed, and what each line corrects.
+- **CPI y/y gap ROOT CAUSE, CLOSED** (`macro_engine.derived_series`):
+  the stored NSA index has NO October 2025 row (the shutdown month was
+  never published), and `pct12` took "12 rows back", which across the
+  gap was 13 months back: 3.521 % where 3.4 % was published, 2.67 % where
+  2.5 % was. Derived values are now computed BY PERIOD — a change
+  against the exact prior period, a y/y against the same month a year
+  earlier — and a period whose base is missing has no derived value
+  (October 2026's y/y will be absent, honestly, not wrong). `diff` and
+  `pct` get the same rule (`freq` is passed by every caller).
+- **FRESHNESS LAW at the engine's door** (`indicator_facts`,
+  `macro_scorecard._fred_actual`): the newest print ≤ the reference
+  period became the release's actual even when it was an OLDER period.
+  At 12:30Z the September CPI printed, FRED had not published it, and
+  the panel showed four CPI rows "RELEASED FRED:…" with AUGUST's values,
+  a verdict "USD Bullish 6↑ 1↓ n=7 validated" and INFLATION PRESSURE
+  scored on them. Now an older print is `lagged_actual` with its period,
+  the state is SOURCE_LAG (fresh by cadence, behind this release) or
+  STALE (older than its cadence), `validated` is False, and z, surprise
+  and contribution are None. A STALE print was also still contributing
+  (z was computed before the state was set): it no longer does. The
+  5.136 and 5.140 tests that asserted the old behaviour are rewritten
+  to the law.
+- **One freshness rule**: the engine carried its own table (Q 150 d)
+  beside `FRESH_DAYS` (Q 215 d), so GDP read "stale" on the asset
+  contexts and FRESH on the five statuses. One table, plus the series'
+  own `fresh_days`.
+- **One observation per release instant per family** (`macro_reactions.
+  analysis`): a CPI release is two calendar rows (m/m and y/y) at the
+  same minute measuring the SAME bars; both were counted, and when their
+  surprise signs differed the same bars sat in HIGHER and in LOWER with
+  identical means (CPI HIGHER n=2 = CPI LOWER n=2 on the paste). Sibling
+  rows now collapse to one observation; agreeing signs keep the sign,
+  disagreeing ones are MIXED and sit in no bucket; the holdout is keyed
+  by release instant. The page and the script print observations beside
+  rows, collapsed and mixed counts.
+- Tests: `tests/test_macro_source_lag_5143.py` (4) — by-period derivation
+  across a gap, SOURCE_LAG never an actual, GDP FRESH at 196 d
+  everywhere, sibling collapse with MIXED.
+
 ## 5.142 — the lag is a registry fact, periods compare as periods, a never-revised series is never "revised", one report never overlaps itself
 
 **No schema change.** Stored reaction rows are re-marked under the new

@@ -256,13 +256,16 @@ def board(db: Session, now: datetime | None = None,
 
             hist = src.series_history(db, spec["fred"], limit=60)
             series = derived_series([(o.period, o.value) for o in hist],
-                                    src.transform_for(e.title, spec), spec.get("scale", 1.0))
+                                    src.transform_for(e.title, spec), spec.get("scale", 1.0), spec.get("freq", "M"))
             release = aware(e.event_time).date()
             ref = ref_for(spec, release)
             usable = [(d, v) for d, v in series if d <= ref]
             if not usable:
                 return None, f"FRED:{spec['fred']} holds no period ≤ {ref}", None
             d, v = usable[-1]
+            if not src.same_period(spec.get("freq", "M"), d, ref):
+                # v5.143 — an older period is not this release's actual
+                return None, f"FRED:{spec['fred']} newest {d} is before this release's period {ref} (source lag)", None
             return f"{v:g}{spec.get('unit', '')}", f"FRED:{spec['fred']} period {d}", d
         except Exception as exc:                 # noqa: BLE001 — a missing table is a state
             return None, f"FRED read failed: {type(exc).__name__}", None

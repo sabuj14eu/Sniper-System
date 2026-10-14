@@ -546,28 +546,46 @@ def analysis(db: Session, asset: str, now: datetime | None = None) -> dict:
     clean = [r for r in rows if r.overlap_n == 0]
     excluded_overlap = len(rows) - len(clean)
     unverified = sum(1 for r in clean if r.surprise is not None and not r.validated)
-    by_fam: dict[str, list[MacroReaction]] = {}
+    # v5.143 — ONE OBSERVATION PER RELEASE INSTANT PER FAMILY. A CPI release is
+    # two calendar rows (m/m and y/y) at the same minute; both rows measure the
+    # SAME bars, so counting both doubled n and, when their surprise signs
+    # differed, put the same bars in HIGHER and in LOWER with identical means
+    # (seen 2026-10-14: CPI HIGHER n=2 = CPI LOWER n=2). Sibling rows collapse
+    # to one observation; agreeing signs keep the sign, disagreeing ones are
+    # MIXED and sit in no bucket. The stored rows are untouched.
+    by_fam: dict[str, list[tuple[MacroReaction, str | None]]] = {}
+    mixed: dict[str, int] = {}
+    groups: dict[tuple, list[MacroReaction]] = {}
     for r in clean:
-        by_fam.setdefault(r.family, []).append(r)
-    # v5.141 — the holdout is decided per EVENT, chronologically, over every
-    # asset's clean rows of the family: the newest 20 % of release ids. GOLD,
-    # SILVER and US100 therefore hold out the SAME releases, and no release
-    # sits in search for one asset and in holdout for another.
+        groups.setdefault((r.family, r.release_at), []).append(r)
+    collapsed = 0
+    for (fam, _at), grp in sorted(groups.items(), key=lambda kv: kv[0][1]):
+        grp.sort(key=lambda r: r.id)
+        signs = {r.surprise_sign for r in grp if r.validated and r.surprise_sign in ("HIGHER", "LOWER")}
+        sign = signs.pop() if len(signs) == 1 else ("MIXED" if signs else None)
+        if sign == "MIXED":
+            mixed[fam] = mixed.get(fam, 0) + 1
+        collapsed += len(grp) - 1
+        by_fam.setdefault(fam, []).append((grp[0], sign))
+    # v5.141 — the holdout is decided per RELEASE, chronologically, over every
+    # asset's clean rows of the family: the newest 20 % of release instants.
+    # GOLD, SILVER and US100 therefore hold out the SAME releases, and no
+    # release sits in search for one asset and in holdout for another.
     holdout_events: dict[str, set] = {}
     for fam in by_fam:
-        ids = sorted({(r.release_at, r.event_id) for r in all_rows if r.family == fam and r.overlap_n == 0})
-        k = max(1, int(round(len(ids) * HOLDOUT_SHARE))) if len(ids) >= 5 else 0
-        holdout_events[fam] = {eid for _, eid in ids[-k:]} if k else set()
+        ats = sorted({r.release_at for r in all_rows if r.family == fam and r.overlap_n == 0})
+        k = max(1, int(round(len(ats) * HOLDOUT_SHARE))) if len(ats) >= 5 else 0
+        holdout_events[fam] = set(ats[-k:]) if k else set()
     families = []
-    for fam, frs in sorted(by_fam.items(), key=lambda kv: -len(kv[1])):
+    for fam, fobs in sorted(by_fam.items(), key=lambda kv: -len(kv[1])):
+        frs = [r for r, _s in fobs]
         buckets = []
         signs = ("HIGHER", "LOWER") if fam != "FOMC" else ("ANY",)
         for sign in signs:
-            brs = ([r for r in frs if r.surprise_sign == sign and r.validated] if sign != "ANY"
-                   else list(frs))
+            brs = ([r for r, s_ in fobs if s_ == sign] if sign != "ANY" else list(frs))
             brs.sort(key=lambda r: r.release_at)
-            search = [r for r in brs if r.event_id not in holdout_events[fam]]
-            holdout = [r for r in brs if r.event_id in holdout_events[fam]]
+            search = [r for r in brs if r.release_at not in holdout_events[fam]]
+            holdout = [r for r in brs if r.release_at in holdout_events[fam]]
             exp = expected_direction(fam, sign, asset) if sign != "ANY" else 0
             exp_usd = expected_direction(fam, sign, "DXY") if sign != "ANY" else 0
             s_all = _bucket_stats(brs, exp)
@@ -586,9 +604,11 @@ def analysis(db: Session, asset: str, now: datetime | None = None) -> dict:
                             "coverage": {"full": sum(1 for r in brs if r.coverage == "FULL"),
                                          "partial": sum(1 for r in brs if r.coverage != "FULL"),
                                          "tf": sorted({r.tf_used for r in brs})}})
-        families.append({"family": fam, "n": len(frs), "buckets": buckets,
+        families.append({"family": fam, "n": len(frs), "mixed": mixed.get(fam, 0), "buckets": buckets,
                          "newest": frs[-1].release_at, "oldest": frs[0].release_at})
     return {"rule": RULE, "asset": asset, "as_of": now, "n_rows": len(rows), "n_clean": len(clean),
+            "n_obs": sum(len(v) for v in by_fam.values()), "sibling_collapsed": collapsed,
+            "mixed": sum(mixed.values()),
             "excluded_overlap": excluded_overlap, "unverified_surprises": unverified,
             "families": families, "horizons": list(HORIZONS),
             "holdout_events": {k: len(v) for k, v in holdout_events.items()},
