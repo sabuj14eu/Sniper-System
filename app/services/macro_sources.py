@@ -125,7 +125,8 @@ SERIES: dict[str, dict] = {
     "Housing Starts":           {"fred": "HOUST", "transform": "level", "scale": 0.001, "unit": "M", "freq": "M"},
     "Building Permits":         {"fred": "PERMIT", "transform": "level", "scale": 0.001, "unit": "M", "freq": "M"},
     # activity
-    "GDP":                      {"fred": "A191RL1Q225SBEA", "transform": "level", "scale": 1.0, "unit": "%", "freq": "Q"},
+    "GDP":                      {"fred": "A191RL1Q225SBEA", "transform": "level", "scale": 1.0, "unit": "%", "freq": "Q",
+                                 "previous_is_prior_estimate": True},   # ForexFactory's previous = the earlier estimate of the SAME quarter; "vs previous" must read the prior QUARTER (v5.144)
     "ISM Manufacturing":        {"fred": None, "why": "ISM — proprietary, not on FRED"},
     "ISM Manufacturing Prices": {"fred": None, "why": "ISM — proprietary, not on FRED"},
     "ISM Services":             {"fred": None, "why": "ISM — proprietary, not on FRED"},

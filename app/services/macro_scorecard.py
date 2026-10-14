@@ -247,6 +247,25 @@ def board(db: Session, now: datetime | None = None,
     #     the same row's previous (that would be inventing a result).
     from app.services import macro_sources as src
 
+    def _fred_prior(label: str, period: date) -> tuple[str | None, str]:
+        """The series' value for the exact prior period of `period`, as text."""
+        spec = src.SERIES.get(label) or {}
+        if not spec.get("fred"):
+            return None, ""
+        try:
+            from app.services.macro_engine import derived_series, prior_period
+
+            hist = src.series_history(db, spec["fred"], limit=60)
+            series = dict(derived_series([(o.period, o.value) for o in hist], "level", spec.get("scale", 1.0),
+                                         spec.get("freq", "M")))
+            want = prior_period(spec.get("freq", "M"), period)
+            v = series.get(want)
+            if v is None:
+                return None, f"FRED:{spec['fred']} holds no {want}"
+            return f"{v:g}{spec.get('unit', '')}", f"prior period {want} from FRED:{spec['fred']} (the calendar's previous is the prior estimate of the same quarter)"
+        except Exception as exc:                 # noqa: BLE001
+            return None, f"FRED read failed: {type(exc).__name__}"
+
     def _fred_actual(label: str, e: EconomicEvent) -> tuple[str | None, str, date | None]:
         spec = src.SERIES.get(label) or {}
         if not spec.get("fred"):
@@ -341,6 +360,12 @@ def board(db: Session, now: datetime | None = None,
                 release_status = src.SOURCE_UNAVAILABLE
             else:
                 release_status = src.RELEASED_NO_ACTUAL
+            # v5.144 — GDP's calendar previous is the prior ESTIMATE of the same
+            # quarter; "vs previous" compares with the prior QUARTER from the series
+            prev_ref = e.previous if e else None
+            prev_note = ""
+            if e is not None and spec.get("previous_is_prior_estimate") and actual_period is not None:
+                prev_ref, prev_note = _fred_prior(label, actual_period)
             row = {
                 "label": label, "state": state, "state_note": STATE_NOTE[state],
                 "release_status": release_status,
@@ -358,10 +383,12 @@ def board(db: Session, now: datetime | None = None,
                 "actual_source": (actual_source if recovered is not None
                                   else ("calendar feed" if actual is not None else None)),
                 "actual_period": actual_period,
-                "previous": e.previous if e else None,
+                "previous": prev_ref,
+                "previous_note": prev_note,
+                "prior_estimate": (e.previous if (e is not None and spec.get("previous_is_prior_estimate")) else None),
                 "expected": e.expected if e else None,
                 "released": state == RELEASED,
-                "vs_previous": (direction(actual, e.previous, higher)
+                "vs_previous": (direction(actual, prev_ref, higher)
                                 if state == RELEASED else UNKNOWN),
                 "vs_expected": (direction(actual, e.expected, higher)
                                 if state == RELEASED else UNKNOWN),
@@ -376,7 +403,7 @@ def board(db: Session, now: datetime | None = None,
                 # IT IS NOT A RESULT. It says what WOULD follow, not what
                 # did; it is counted separately and never enters the
                 # category verdict, which stays a statement about releases.
-                "expected_implies": (direction(e.expected, e.previous, higher)
+                "expected_implies": (direction(e.expected, prev_ref, higher)
                                      if e else UNKNOWN),
                 "next_at": aware(pending[label].event_time) if label in pending else None,
                 "source": ((actual_source if recovered is not None

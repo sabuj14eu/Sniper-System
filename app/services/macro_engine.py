@@ -282,7 +282,7 @@ def indicator_facts(db: Session, label: str, row: dict | None, now: datetime,
            "state": UNKNOWN, "freshness": UNKNOWN, "quality": 0.0,
            "interpretation": "", "implication": "", "history_n": 0,
            "validated": False, "unverified_actual": None, "measure": None, "period_kind": None,
-           "lagged_actual": None, "lagged_period": None}
+           "lagged_actual": None, "lagged_period": None, "prior_estimate": None}
     # the calendar row (the scorecard's own reading of the feed)
     release: date | None = None
     if row:
@@ -297,7 +297,15 @@ def indicator_facts(db: Session, label: str, row: dict | None, now: datetime,
         if row.get("previous") not in (None, ""):
             p = _parse(row["previous"])
             if p is not None:
-                out["previous"], out["previous_source"] = p, "calendar"
+                if spec.get("previous_is_prior_estimate"):
+                    # v5.144 — GDP: the calendar's previous is the earlier estimate
+                    # of the SAME quarter. 2.2 vs 1.5 was read as growth
+                    # accelerating; it is a revision. The comparison period is the
+                    # prior quarter from the series (set below); the estimate is
+                    # kept beside it, named.
+                    out["prior_estimate"] = p
+                else:
+                    out["previous"], out["previous_source"] = p, "calendar"
         out["measure"], out["period_kind"] = row.get("measure"), row.get("period_kind")
         a = _parse(row.get("actual")) if row.get("actual") not in (None, "") else None
         if a is not None and not row.get("validated", True):

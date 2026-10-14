@@ -51,7 +51,7 @@
         {% if r.period %}{{ r.period.strftime('%d %b %H:%M') }}{% else %}—{% endif %}
         {% if r.next_at and not r.released %}<span class="text-sky-400"> (due)</span>{% endif %}</td>
       <td class="p-2 text-right font-mono text-slate-100">{{ r.actual or '·' }}</td>
-      <td class="p-2 text-right font-mono text-slate-400">{{ r.previous or '·' }}</td>
+      <td class="p-2 text-right font-mono text-slate-400" title="{{ r.previous_note or '' }}">{{ r.previous or '·' }}{% if r.prior_estimate %} <span class="text-slate-600" title="the calendar's previous: the earlier estimate of the same quarter, not a prior period">est. {{ r.prior_estimate }}</span>{% endif %}</td>
       <td class="p-2 text-right font-mono text-slate-400">{{ r.expected or '·' }}</td>
       {% for v in (r.vs_previous, r.vs_expected) %}
       <td class="p-2 text-xs font-semibold {{ dir_style.get(v, 'text-amber-300') }}">{{ v }}</td>
