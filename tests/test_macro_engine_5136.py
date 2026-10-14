@@ -462,7 +462,7 @@ def test_engine_calls_are_recorded_once_per_horizon_and_scored_from_stored_close
 def test_the_page_and_the_feed_render_the_engine_and_the_feed_needs_a_key(client, user_client):
     page = user_client.get("/macro")
     assert page.status_code == 200
-    for token in ("Macro Engine V1", "DATA COMPLETENESS", "PREDICTIVE VALIDATION", "CONFIDENCE",
+    for token in ("Macro Engine V1", "DATA COMPLETENESS", "PREDICTIVE VALIDATION", "VALIDATION LADDER",   # v5.152: no CONFIDENCE row
                   "GOLD MACRO CONTEXT", "probability", "reaches no executor"):
         assert token in page.text, token
     assert client.get("/api/v1/macro/engine").status_code == 401

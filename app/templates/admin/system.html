@@ -22,6 +22,17 @@
     </form>
   </div>
 
+  <div class="bg-slate-900 border border-amber-700/40 rounded-xl p-5" id="macro-holdout-spend">
+    <h3 class="font-semibold text-white mb-2">Macro FINAL holdout — spend once</h3>
+    <p class="text-sm text-slate-500 mb-3">Reveals the newest 20% of one experiment's events for reading, exactly once; the keys revealed are frozen, later events form a new sealed holdout, and the spend is written to the audit log with your actor. Experiments: <span class="font-mono">calls:USD · calls:GOLD · calls:SILVER · calls:US100 · reactions:CPI · reactions:NFP …</span> Nothing here trades or changes a weight.</p>
+    <form method="post" action="/admin/macro/holdout/spend" class="flex flex-wrap gap-2 items-center"
+          onsubmit="return confirm('Spend this FINAL holdout? It can never be re-armed.')">
+      <input name="experiment" placeholder="calls:GOLD" required class="bg-slate-800 border border-slate-700 rounded px-2 py-1 text-sm font-mono text-slate-100">
+      <input name="note" placeholder="why now (goes to the audit log)" class="bg-slate-800 border border-slate-700 rounded px-2 py-1 text-sm text-slate-100 flex-1">
+      <button class="bg-amber-700 hover:bg-amber-600 text-white font-bold px-4 py-1 rounded-xl text-sm">Spend once</button>
+    </form>
+  </div>
+
   <div class="bg-slate-900 border border-slate-800 rounded-xl p-5">
     <h3 class="font-semibold text-white mb-3">Feature flags</h3>
     {% for f in flags %}

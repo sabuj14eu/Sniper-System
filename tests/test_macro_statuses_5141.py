@@ -214,7 +214,9 @@ def test_holdouts_are_per_release_and_shared_by_every_asset(client, monkeypatch)
         assert ag["holdout_events"]["CPI"] == 2 and asl["holdout_events"]["CPI"] == 2        # newest 2 of 10 releases
         bg = next(b for b in next(f for f in ag["families"] if f["family"] == "CPI")["buckets"] if b["sign"] == "HIGHER")
         bs = next(b for b in next(f for f in asl["families"] if f["family"] == "CPI")["buckets"] if b["sign"] == "HIGHER")
-        assert bg["holdout"]["n"] == 2 and bs["holdout"]["n"] == 2 and bg["holdout_events"] == 2
+        # v5.152 — the FINAL holdout is SEALED: counted, never read, until spent once
+        assert bg["holdout"]["sealed"] == 2 and bs["holdout"]["sealed"] == 2 and bg["holdout_events"] == 2
+        assert bg["holdout"]["n"] == 0 and "FINAL HOLDOUT SEALED (2 held)" in bg["why"]
         hold_ids = {r.event_id for r in db.query(MacroReaction).filter(MacroReaction.event_title.in_(titles[-2:])).all()}
         assert hold_ids == {evs[8].id, evs[9].id}                                             # the two newest releases
         cov = mr.coverage_report(db)

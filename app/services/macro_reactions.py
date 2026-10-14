@@ -540,14 +540,19 @@ def point_size(db: Session, asset: str) -> tuple[float, str]:
     return 10.0 ** (-d), f"platform precision table digits={d} (not broker-witnessed)"
 
 
-def _ladder(search: dict, holdout: dict, spread_cost_pct: float | None) -> tuple[str, str]:
-    n_all = search["n"] + holdout["n"]
+def _ladder(search: dict, holdout: dict, spread_cost_pct: float | None, sealed_n: int = 0) -> tuple[str, str]:
+    n_all = search["n"] + holdout["n"] + sealed_n
     if n_all == 0:
         return "NONE", "no clean observations"
     if n_all < PRELIM_N:
         return "RECORDED", f"{n_all} observation(s) exist — nothing may be read into them yet"
     status = "PRELIMINARY"
     why = f"{n_all} clean observations; a pattern may be looked at, not relied on"
+    if sealed_n:
+        # v5.152 — the FINAL holdout is SEALED: its rows are counted, never read,
+        # until a superadmin spends it once. No bucket climbs past PRELIMINARY
+        # on search rows alone.
+        return status, why + f"; FINAL HOLDOUT SEALED ({sealed_n} held) — a human spends it once, then it decides"
     hl = holdout.get("hit_60_wilson_low")
     if (holdout["n"] >= HOLDOUT_N and hl is not None and hl > 50
             and search.get("hit_60_pct") is not None and search["hit_60_pct"] > 50):
@@ -561,6 +566,29 @@ def _ladder(search: dict, holdout: dict, spread_cost_pct: float | None) -> tuple
     elif holdout["n"] < HOLDOUT_N:
         why += f"; holdout has {holdout['n']} of the {HOLDOUT_N} needed"
     return status, why
+
+
+def _release_key(r: MacroReaction) -> str:
+    return aware(r.release_at).isoformat()
+
+
+def _blocks(rows: list[MacroReaction], exp: int, k: int = 4) -> list[dict]:
+    """v5.152 — the search rows in up to `k` time-ordered blocks of equal
+    size, each with its hit-60 and n: stability of the fixed convention
+    over time, read by eye. Nothing is fitted — there is nothing to fit."""
+    rows = sorted(rows, key=lambda r: r.release_at)
+    if len(rows) < 2 * PRELIM_N or not exp:
+        return []
+    size = max(PRELIM_N, math.ceil(len(rows) / k))
+    out = []
+    for i in range(0, len(rows), size):
+        chunk = rows[i:i + size]
+        st = _bucket_stats(chunk, exp)
+        out.append({"from": aware(chunk[0].release_at).date().isoformat(),
+                    "to": aware(chunk[-1].release_at).date().isoformat(), "n": st["n"],
+                    "hit_60_pct": st.get("hit_60_pct"), "hit_60_n": st.get("hit_60_n"),
+                    "hit_60_wilson_low": st.get("hit_60_wilson_low"), "mean_60": st.get("mean_60")})
+    return out
 
 
 def analysis(db: Session, asset: str, now: datetime | None = None) -> dict:
@@ -599,11 +627,21 @@ def analysis(db: Session, asset: str, now: datetime | None = None) -> dict:
     # asset's clean rows of the family: the newest 20 % of release instants.
     # GOLD, SILVER and US100 therefore hold out the SAME releases, and no
     # release sits in search for one asset and in holdout for another.
+    # v5.152 — and the holdout is SEALED: its statistics are not computed or
+    # shown until a superadmin spends it once (macro_validation.spend_holdout,
+    # audit-logged). The spend freezes the release instants revealed; later
+    # releases form a new sealed holdout. Keys are release instants.
+    from app.services import macro_validation as mv
+
     holdout_events: dict[str, set] = {}
+    revealed_events: dict[str, set] = {}
+    seals: dict[str, dict | None] = {}
     for fam in by_fam:
-        ats = sorted({r.release_at for r in all_rows if r.family == fam and r.overlap_n == 0})
-        k = max(1, int(round(len(ats) * HOLDOUT_SHARE))) if len(ats) >= 5 else 0
-        holdout_events[fam] = set(ats[-k:]) if k else set()
+        ats = sorted({_release_key(r) for r in all_rows if r.family == fam and r.overlap_n == 0})
+        split = mv.split_holdout(ats, mv.holdout_spent(db, f"reactions:{fam}"))
+        holdout_events[fam] = set(split["final"])
+        revealed_events[fam] = set(split["revealed"])
+        seals[fam] = split["spent"]
     families = []
     for fam, fobs in sorted(by_fam.items(), key=lambda kv: -len(kv[1])):
         frs = [r for r, _s in fobs]
@@ -612,13 +650,16 @@ def analysis(db: Session, asset: str, now: datetime | None = None) -> dict:
         for sign in signs:
             brs = ([r for r, s_ in fobs if s_ == sign] if sign != "ANY" else list(frs))
             brs.sort(key=lambda r: r.release_at)
-            search = [r for r in brs if r.release_at not in holdout_events[fam]]
-            holdout = [r for r in brs if r.release_at in holdout_events[fam]]
+            search = [r for r in brs if _release_key(r) not in holdout_events[fam]]
+            final = [r for r in brs if _release_key(r) in holdout_events[fam]]
+            holdout = [r for r in final if _release_key(r) in revealed_events[fam]]
+            sealed = [r for r in final if _release_key(r) not in revealed_events[fam]]
             exp = expected_direction(fam, sign, asset) if sign != "ANY" else 0
             exp_usd = expected_direction(fam, sign, "DXY") if sign != "ANY" else 0
-            s_all = _bucket_stats(brs, exp)
+            # "all" and the holdout read only what is REVEALED; sealed rows are a count
+            s_all = _bucket_stats(search + holdout, exp)
             s_search = _bucket_stats(search, exp)
-            s_hold = _bucket_stats(holdout, exp)
+            s_hold = {**_bucket_stats(holdout, exp), "sealed": len(sealed), "revealed": len(holdout)}
             # v5.151 — the candle spread is in POINTS (MT5 `rates.spread`, the
             # reporter copies it); it was divided by price as if it were a price,
             # 100× too large for GOLD and 1000× for SILVER. Convert through the
@@ -629,11 +670,14 @@ def analysis(db: Session, asset: str, now: datetime | None = None) -> dict:
                        if r.spread_pre is not None and r.base_price]
             spread_cost = round(mean(spreads), 5) if spreads else None
             spread_pts = round(mean(r.spread_pre for r in brs if r.spread_pre is not None), 2) if spreads else None
-            status, why = _ladder(s_search, s_hold, spread_cost)
+            status, why = _ladder(s_search, s_hold, spread_cost, sealed_n=len(sealed))
             buckets.append({"sign": sign, "expected": exp, "all": s_all, "search": s_search,
                             "holdout": s_hold, "status": status, "why": why,
+                            "blocks": _blocks(search, exp),
                             "events": len({r.event_id for r in brs}),
-                            "holdout_events": len({r.event_id for r in holdout}),
+                            "holdout_events": len({r.event_id for r in final}),
+                            "sealed_events": len({r.event_id for r in sealed}),
+                            "seal": seals.get(fam),
                             "spread_cost_pct": spread_cost, "spread_points_mean": spread_pts,
                             "point_size": point, "point_source": point_src,
                             "cost_note": "spread only (points × point size ÷ price); commission is not in the candle data",
@@ -649,9 +693,11 @@ def analysis(db: Session, asset: str, now: datetime | None = None) -> dict:
             "excluded_overlap": excluded_overlap, "unverified_surprises": unverified,
             "families": families, "horizons": list(HORIZONS),
             "holdout_events": {k: len(v) for k, v in holdout_events.items()},
+            "sealed_events": {k: len(holdout_events[k] - revealed_events[k]) for k in holdout_events},
+            "seals": {k: (v or {}).get("at") for k, v in seals.items()},
             "ladder": {"RECORDED": "rows exist", f"PRELIMINARY": f"≥{PRELIM_N} clean rows in a bucket",
-                       "VALIDATED": f"holdout (newest {int(HOLDOUT_SHARE * 100)}%) n≥{HOLDOUT_N}, Wilson low >50%, same sign as search",
-                       "TRADING-USEFUL": "validated and the holdout's mean 60-min move beats twice the spread cost"},
+                       "VALIDATED": f"FINAL holdout (newest {int(HOLDOUT_SHARE * 100)}% of releases), SPENT once by a human, n≥{HOLDOUT_N}, Wilson low >50%, same sign as search",
+                       "TRADING-USEFUL": "validated and the spent holdout's mean 60-min move beats twice the spread cost"},
             "note": ("conventions asserted (publisher's), hit-rates measure how often the market agreed; "
                      "overlapping releases excluded; unverified actuals never bucketed; closed bars only")}
 

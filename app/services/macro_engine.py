@@ -844,6 +844,64 @@ def market_confirmation(assets: dict, components: dict, db: Session) -> dict:
     return out
 
 
+EVENT_RISK_H = 24
+
+
+def event_risk(db: Session, now: datetime, calendar: dict | None = None, hours: int = EVENT_RISK_H) -> dict:
+    """v5.152 — the next high-impact USD releases inside `hours`. Shown
+    APART from the context: a release ahead is a reason to know the
+    context may be overturned, never a direction. By the Freshness Law a
+    calendar that never posted, or whose last post is older than a day,
+    makes the answer UNKNOWN — not "none"."""
+    from app.models.trading import EconomicEvent
+
+    cal = calendar or {}
+    if not cal.get("last_post_at") or (cal.get("age_min") is not None and cal["age_min"] > 24 * 60):
+        return {"state": UNKNOWN, "events": [], "hours": hours,
+                "why": "the calendar feed has not posted inside a day — a missing calendar is UNKNOWN, not low risk"}
+    rows = (db.query(EconomicEvent)
+            .filter(EconomicEvent.currency == "USD", EconomicEvent.impact == "high",
+                    EconomicEvent.event_time > now, EconomicEvent.event_time <= now + timedelta(hours=hours))
+            .order_by(EconomicEvent.event_time.asc()).all())
+    seen, events = set(), []
+    for e in rows:
+        key = (e.title, aware(e.event_time))
+        if key in seen:
+            continue                                   # one release, however many feed rows
+        seen.add(key)
+        events.append({"title": e.title, "at": aware(e.event_time).isoformat(),
+                       "in_h": round((aware(e.event_time) - now).total_seconds() / 3600, 1),
+                       "consensus": e.expected, "previous": e.previous})
+    return {"state": f"{len(events)} HIGH-IMPACT USD RELEASE(S) INSIDE {hours} H" if events else f"NONE KNOWN INSIDE {hours} H",
+            "events": events, "hours": hours,
+            "why": "a release ahead can overturn this context; it is not a direction for any setup"}
+
+
+def agreement(a: dict) -> dict:
+    """v5.152 — per asset: which available components pull WITH the
+    context, which AGAINST, which are MISSING; a word for the three
+    lists. Never a direction for a setup, by construction."""
+    rows = a.get("rows") or []
+    have = [r for r in rows if r.get("effect") is not None]
+    sign = 1 if (a.get("score") or 0) > 0 else -1 if (a.get("score") or 0) < 0 else 0
+    with_ = [r["name"] for r in have if sign and r["effect"] * sign > 0]
+    against = [r["name"] for r in have if sign and r["effect"] * sign < 0]
+    missing = [r["name"] for r in rows if r.get("effect") is None]
+    if a.get("word") == UNKNOWN or not have:
+        word = UNKNOWN
+    elif not sign:
+        word = "BALANCED"
+    elif against and (sum(abs(r["effect"]) for r in have if r["name"] in against)
+                      >= sum(abs(r["effect"]) for r in have if r["name"] in with_)):
+        word = "CONFLICT"                          # the pull against is at least as heavy as the pull with
+    elif against:
+        word = "MIXED"
+    else:
+        word = "AGREE"
+    return {"word": word, "with": with_, "against": against, "missing": missing,
+            "note": "context only — not a direction for any setup; the desk's setup cards do not read it"}
+
+
 def _eligibility(facts: list[dict]) -> dict:
     """v5.151 — how many indicators the engine may score right now, and
     why the rest may not: separate from source, retrieval, freshness,
@@ -960,6 +1018,8 @@ def board(db: Session, now: datetime | None = None) -> dict:
     w, w_source = weights(db)
     boost = context_weights(components)
     assets = {a: asset_assessment(a, components, w, boost) for a in ASSETS}
+    for a in assets.values():
+        a["agreement"] = agreement(a)
     confirmation = market_confirmation(assets, components, db)
     record = track_record(db)
     with_actual = [f for f in facts if f["actual"] is not None]
@@ -969,6 +1029,11 @@ def board(db: Session, now: datetime | None = None) -> dict:
     sample = sum(len(v) for v in histories.values())
     n_track = sum(v["n"] for v in record.values())
     confidence = _confidence(completeness, len(scoreable), len(facts), n_track)
+    try:
+        risk = event_risk(db, now, score["calendar"])
+    except Exception as exc:                       # noqa: BLE001
+        log.exception("event risk failed")
+        risk = {"state": UNKNOWN, "events": [], "hours": EVENT_RISK_H, "why": f"FAULT: {type(exc).__name__}"}
     return {
         "rule": RULE, "as_of": now,
         "sources": {"calendar": score["calendar"], "fred": src.last_receipt(db),
@@ -994,7 +1059,21 @@ def board(db: Session, now: datetime | None = None) -> dict:
                                                 "the track record is the recorded calls scored after 7 days. "
                                                 f"n<{PRELIMINARY_N} is PRELIMINARY by the Evidence Law")},
         },
-        "confidence": confidence,
+        # v5.152 — two statuses stand apart; the one "confidence" word is kept
+        # only for callers that still read it and says so
+        "statuses": {
+            "data_completeness": {"pct": completeness, "with_actual": len(with_actual), "indicators": len(facts),
+                                  "eligible": sum(1 for f in facts if str(f.get("eligibility", "")).startswith("ELIGIBLE")),
+                                  "word": ("NONE" if completeness == 0 else "LOW" if completeness < 40
+                                           else "PARTIAL" if completeness < 70 else "HIGH"),
+                                  "note": "how much of the data the engine has — says nothing about whether its calls are right"},
+            "predictive_validation": {"n": n_track, "per_asset": {k: v["status"] for k, v in record.items()},
+                                      "word": ("NO RECORD" if n_track == 0 else "PRELIMINARY" if n_track < PRELIMINARY_N
+                                               else "MEASURED"),
+                                      "note": "whether the recorded calls were right, with n — says nothing about data completeness"},
+        },
+        "event_risk": risk,
+        "confidence": {**confidence, "deprecated": "v5.152: read statuses.data_completeness and statuses.predictive_validation; one word cannot carry two facts"},
         "authority": ("analytical context only — read-only; no engine reads it, it gates nothing, "
                       "it reaches no executor; weights are defaults until the validation layer says otherwise"),
     }
@@ -1046,9 +1125,13 @@ def record_calls(db: Session, b: dict | None = None, now: datetime | None = None
     written = 0
     for asset, symbol in (("USD", "DXY"), ("GOLD", "GOLD"), ("SILVER", "SILVER"), ("US100", "US100")):
         rule = f"{RULE}:{asset}"
+        # v5.152 — "inside the horizon" is measured from `now`, not from the
+        # table's newest row: a row made AFTER `now` (a replay at an earlier
+        # clock) is not a reason to skip, by the point-in-time law
         recent = (db.query(MacroPrediction)
                   .filter(MacroPrediction.rule == rule,
-                          MacroPrediction.made_at > now - timedelta(days=HORIZON_DAYS)).first())
+                          MacroPrediction.made_at > now - timedelta(days=HORIZON_DAYS),
+                          MacroPrediction.made_at <= now).first())
         if recent is not None:
             continue
         a = b["assets"][asset]
@@ -1064,7 +1147,11 @@ def record_calls(db: Session, b: dict | None = None, now: datetime | None = None
             basis=(a.get("why") or "")[:255],
             inputs={"score": a.get("score"), "components": b["layers"]["economic_assessment"],
                     "completeness": b["layers"]["data_completeness"]["pct"],
-                    "symbol": symbol, "ref_note": f"{symbol} 1d close" if ref else f"no {symbol} 1d candle"},
+                    "symbol": symbol, "ref_note": f"{symbol} 1d close" if ref else f"no {symbol} 1d candle",
+                    **forecast_record(RULE, now, HORIZON_DAYS, symbol, ref,
+                                      scoring_rule=f"HIT when {symbol}'s 1d close at expiry moved ≥{FLAT_PCT}% in the call's "
+                                                   f"direction from the reference; FLAT inside ±{FLAT_PCT}%; MISS otherwise; "
+                                                   "UNSCORABLE without a stored candle")},
             outcome="PENDING", ref_price=ref.close if ref else None))
         written += 1
     if written:
@@ -1072,7 +1159,24 @@ def record_calls(db: Session, b: dict | None = None, now: datetime | None = None
     return written
 
 
-def score_due(db: Session, now: datetime | None = None, flat_pct: float = 0.15) -> int:
+FLAT_PCT = 0.15
+
+
+def forecast_record(model: str, made_at: datetime, horizon_days: int, symbol: str, ref, scoring_rule: str) -> dict:
+    """v5.152 — the fields every forecast must carry to be auditable later:
+    model version, creation time, reference price with its source and
+    time, horizon, expiry, the scoring rule in words. The outcome is
+    written on the same row when scored."""
+    from app.version import VERSION
+
+    return {"model_version": f"{model}@{VERSION}", "made_at": aware(made_at).isoformat(),
+            "reference_price": getattr(ref, "close", None) if ref is not None else None,
+            "reference_source": (f"{symbol} 1d close of {aware(ref.ts):%Y-%m-%d}" if ref is not None else f"no {symbol} 1d candle"),
+            "horizon_days": horizon_days, "expires_at": (aware(made_at) + timedelta(days=horizon_days)).isoformat(),
+            "scoring_rule": scoring_rule}
+
+
+def score_due(db: Session, now: datetime | None = None, flat_pct: float = FLAT_PCT) -> int:
     """Score every engine call whose horizon closed, against the asset's own
     stored 1d close. UNSCORABLE when there is no candle — never inferred."""
     from app.models.trading import Candle, MacroPrediction

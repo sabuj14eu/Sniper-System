@@ -143,7 +143,7 @@
     <table class="w-full mt-2">
       <thead class="text-[10px] uppercase text-slate-600"><tr>
         <th class="text-left p-1">made</th><th class="text-left p-1">call</th>
-        <th class="text-left p-1">outcome</th><th class="text-left p-1">note</th></tr></thead>
+        <th class="text-left p-1">outcome</th><th class="text-left p-1">note</th><th class="text-left p-1">record</th></tr></thead>
       <tbody>
       {% for r in accuracy.rows %}
       <tr class="border-t border-slate-800">
@@ -151,6 +151,7 @@
         <td class="p-1 text-slate-200">{{ r.direction }}</td>
         <td class="p-1 font-semibold {{ {'HIT':'text-emerald-300','MISS':'text-rose-300'}.get(r.outcome,'text-slate-400') }}">{{ r.outcome }}</td>
         <td class="p-1 text-slate-500">{{ r.outcome_note or '—' }}</td>
+        <td class="p-1 text-[10px] text-slate-500">{% if r.record and r.record.model_version %}{{ r.record.model_version }} · ref {{ r.ref_price if r.ref_price is not none else '—' }} ({{ r.record.reference_source }}) · {{ r.record.horizon_days }}d → expires {{ (r.record.expires_at or '')[:16] }}{% if r.settle_price is not none %} · settled {{ r.settle_price }}{% endif %}<div class="text-slate-600" title="{{ r.record.scoring_rule }}">rule: {{ (r.record.scoring_rule or '')[:60] }}…</div>{% else %}<span class="text-slate-600">pre-5.152 row: no model version / reference source / scoring rule stored</span>{% endif %}</td>
       </tr>
       {% endfor %}
       </tbody></table>
