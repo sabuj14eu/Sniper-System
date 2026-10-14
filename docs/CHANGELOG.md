@@ -1,3 +1,18 @@
+## 5.156 — the news banner is the page's currency; handoff for the new window
+
+**No schema change.**
+
+    cd /srv/brotherbot && git pull --ff-only && docker compose build --no-cache app && docker compose up -d app && sleep 20 && docker compose exec -T app python -c "import app; print(app.__version__)" && docker compose exec -T app python -c "import urllib.request; print(urllib.request.urlopen('http://127.0.0.1:8000/readyz').read().decode())"
+
+- **FAILURE (Shyam's /macro paste, 20:56Z):** "Elevated news risk: Unemployment Rate at
+  00:30 UTC" headed the USD macro page for the AUSTRALIAN print, which affects AUDUSD only.
+  `next_high_impact` took any HIGH event of any currency. Now the page-level banner names the
+  next high-impact release in the page's currency (USD) and says so; every tracked asset's own
+  calendar risk stays per symbol (`news_state`, affected_symbols). Test `tests/test_news_banner_5156.py`.
+- **Handoff:** `docs/HANDOFF_PLATFORM_SESSION.md` §8 rewritten for the new window (branch,
+  version, workflow, what to confirm) and §14 added — the state at v5.156, the facts a new
+  window must not re-learn, the decisions owed.
+
 ## 5.155 — parity audit: the EA is a witness whatever event word it posts; one Pine alert on two arms is one alert
 
 **No schema change.**

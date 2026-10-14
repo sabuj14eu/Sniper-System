@@ -11,7 +11,7 @@
 </div>
 {% elif risk == 'ELEVATED' %}
 <div class="bg-amber-500/10 border border-amber-500/40 rounded-xl p-4 mb-6 text-amber-300 text-sm">
-  ⚠️ Elevated news risk: {{ next_ev.title }} at {{ next_ev.event_time.strftime('%H:%M') }} UTC.</div>
+  ⚠️ Elevated news risk: {{ next_ev.title }} at {{ next_ev.event_time.strftime('%H:%M') }} UTC <span class="text-amber-500/80">({{ next_ev.currency }}; other currencies are read per asset below)</span>.</div>
 {% elif risk == 'UNKNOWN' %}
 {# v4.72 — Freshness Law: MISSING NEWS is UNKNOWN, never low. This page
    used to show NO banner in exactly this state, which on a real news

@@ -1,3 +1,10 @@
+## 2026-10-14 (21:10Z) — handoff written for the new window (v5.156); the banner was AUD on a USD page
+
+- HANDOFF §8 is the paste for the next window; §14 is the state. The first parity run's
+  numbers (NOT COMPARABLE, no EA fired rows in 60 days) are recorded there and above.
+- Fixed in 5.156: the /macro and /radar banner took any currency's HIGH print.
+- Nothing else changed; the decisions owed (20:20Z entry) stand.
+
 ## 2026-10-14 (20:20Z) — ARCHITECTURE ORDER (Shyam): three layers in code; what is built, what the box must still produce
 
 - **Read first:** docs/ARCHITECTURE_DECISION_LAYERS_2026-10-14.md (diagram, parity method and classes,
