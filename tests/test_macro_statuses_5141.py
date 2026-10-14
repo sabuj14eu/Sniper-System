@@ -159,7 +159,7 @@ def test_five_statuses_are_five_measurements(client):
         assert gdp["source"] == "REACHABLE" and gdp["retrieval"] == "OK" and gdp["observation"] == "FRESH"
         assert gdp["obs_age_d"] == 196 and FRESH_DAYS["Q"] >= 196
         um = by["UMCSENT"]
-        assert um["observation"] == "FRESH" and um["release"] == "NEWER RELEASE EXISTS" and "2026-09" in um["release_note"]
+        assert um["observation"] == "FRESH" and um["release"] == "NEWER RELEASE EXISTS" and "2026-10" in um["release_note"]
         ic = by["ICSA"]
         assert ic["retrieval"].startswith("FAILED") and ic["observation"] == "STALE" and ic["source"] == "UNREACHABLE"
         assert st["counts"]["source"] >= 2 and st["counts"]["retrieval"] < st["total"]

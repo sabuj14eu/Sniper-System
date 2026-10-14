@@ -30,7 +30,8 @@ def main(argv=None) -> int:
             if isinstance(ne, dict):
                 tail = (f" → news_evidence: direction {ne.get('direction')} counts_for_alignment "
                         f"{ne.get('counts_for_alignment')} engine {ne.get('engine')} as_of {ne.get('as_of')}")
-            print(f"  {r.event_time} {r.status:9s} {(r.reason or '')[:44]:44s} {keys}{tail}")
+            when = r.event_time or getattr(r, "created_at", None) or "— (no event_time)"
+            print(f"  {when} {r.status:9s} {(r.reason or '')[:44]:44s} {keys}{tail}")
         scan = _news_evidence_scan(db, symbol)
         print(f"\nreader: scanned {scan['scanned']} · rows with route/sensor_system {scan['siblings']} · "
               f"row with news_evidence: {'FOUND' if scan['row'] else 'NONE'}")

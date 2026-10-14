@@ -1,3 +1,52 @@
+## 5.142 — the lag is a registry fact, periods compare as periods, a never-revised series is never "revised", one report never overlaps itself
+
+**No schema change.** Stored reaction rows are re-marked under the new
+overlap rule on the next `scripts.macro_reactions` run (flag only; the
+measurements never change).
+
+    cd /srv/brotherbot && git pull --ff-only && docker compose build --no-cache app && docker compose up -d app && sleep 20 && docker compose exec -T app python -c "import app; print(app.__version__)" && docker compose exec -T app python -c "import urllib.request; print(urllib.request.urlopen('http://127.0.0.1:8000/readyz').read().decode())"
+    docker compose exec -T app python -m scripts.macro_verify && docker compose exec -T app python -m scripts.macro_reactions
+
+What the first box run of 5.141 showed (Shyam's pastes, 2026-10-14 ~12:30Z)
+and what each line here corrects. The pipeline itself was right: 33/33
+reachable, 33/33 retrieved, 354 new observations on the first pull.
+- **Reference period per series** (`macro_engine.ref_for`, registry
+  `lag_days`): one global "the month before the release month" called
+  Trade Balance's Oct 6 release September's figure (it is AUGUST's — the
+  series prints ~5 weeks after the month), JOLTS the same, and UMich's
+  Oct 9 preliminary "September" (it describes OCTOBER). Three false
+  NEWER RELEASE EXISTS flags and one false SOURCE LAG cause came from
+  that one rule. `lag_days` 20 for Trade Balance and JOLTS, −31 for UMich,
+  0 for the rest; every reader (engine, scorecard, audit, status) goes
+  through `ref_for`.
+- **Periods compare as periods** (`series_status`): a quarter is stamped
+  by its first day (2026-04-01 IS Q2, so the Sept 30 final GDP was
+  CURRENT, not newer) and a week by its Saturday (the Oct 3 week is what
+  the Oct 8 claims release printed). Two more false flags gone.
+- **Never-revised series** (registry `revised: False` on CPIAUCNS and
+  CPILFENS): the NSA CPI index is never revised, so the audit's
+  "REVISION (+0.12 / +0.17)" for CPI y/y and Core CPI y/y was the wrong
+  word by definition. Such a gap is now UNRESOLVED, excluded from
+  surprise, z and score, both figures kept visible. The gap itself is
+  OPEN (OPEN_ITEMS 13:30Z) with a read-only paste to find it.
+- **One report, several rows** (`macro_reactions.SAME_REPORT`,
+  `overlaps_of`): the Employment Situation is three calendar rows at the
+  same minute, CPI two, ISM two. Counting them as overlaps of each other
+  made every NFP, CPI, PPI and PMI row "overlapping" and left 12 clean
+  rows per asset out of 73. Siblings of one report at the same minute
+  are not overlaps; a different report at the same minute (claims beside
+  CPI) still is. `record_all` re-marks stored rows under the rule and
+  reports `remarked`.
+- **WTI's own cadence** (`fresh_days: 12` on DCOILWTICO): EIA posts the
+  daily price to FRED once a week, so 8 days old is its normal state;
+  the daily default (7) called it STALE. One series, one stated reason.
+- `scripts.news_evidence_check` prints a row's created time when it has
+  no event_time (the "None closed" lines).
+- Tests: `tests/test_macro_periods_5142.py` (4) — lag per series,
+  periods as periods (ICSA/GDP/Trade Balance CURRENT, JOLTS NEWER, WTI
+  FRESH at 8 d), never-revised → UNRESOLVED and excluded, same-report
+  overlap with re-marking.
+
 ## 5.141 — five statuses per series, the alignment audit names its causes, holdouts are per release, coverage per horizon
 
 **No schema change** (one new `system_settings` row, `macro_engine:alignment`, a cache).

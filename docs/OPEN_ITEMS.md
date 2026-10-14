@@ -1,3 +1,51 @@
+## 2026-10-14 (13:30Z) — 5.141 ON THE BOX: the pipeline is right, four of my rules were wrong; :8000 IDENTIFIED; CPI y/y gap OPEN
+
+Shyam's pastes after the 5.141 deploy (the numbers below are his, not mine).
+- **Pipeline VERIFIED**: 33 series (the registry grew by the two NSA CPI
+  indexes in 5.140 — "31" in older entries is that count before them),
+  source 33/33, retrieval 33/33, observation FRESH 32/33, release
+  CURRENT 29/33, validity 33/33; pull 10/10 with 354 new observations;
+  audit 31 labels, 0 excluded.
+- **Four false readings, all mine, fixed in 5.142** (CHANGELOG): Trade
+  Balance / JOLTS / UMich reference month (one global lag rule),
+  quarter and week compared as dates (GDP, claims), "REVISION" on a
+  never-revised series (CPI y/y, Core CPI y/y), and one report's
+  sibling rows counted as overlaps of each other (12 clean rows per
+  asset out of 73). After the 5.142 run the honest counts are the new
+  `macro_verify` and `macro_reactions` pastes.
+- **CPI y/y GAP — OPEN, EXCLUDED**: calendar previous 3.4 % vs series
+  3.52 % for July; Core 2.5 % vs 2.67 %. The NSA index is never revised,
+  so this is a period or transform fault on OUR side (or a measure
+  mismatch in the calendar row), not a revision. Both rows now read
+  UNRESOLVED and score nothing. Read-only paste that shows the last 14
+  stored index values with their source and the y/y the transform
+  computes:
+  `cd /srv/brotherbot && docker compose exec -T app python -c "from app.database import SessionLocal; from app.services.macro_sources import series_history; db=SessionLocal(); h=series_history(db,'CPIAUCNS',limit=14); [print(o.period, o.value, o.source, o.revision_of) for o in h]; print('y/y', [(str(h[i].period), round((h[i].value/h[i-12].value-1)*100,3)) for i in range(12,len(h))])"`
+- **Host :8000 IDENTIFIED** (`sudo ss -ltnp`): `docker-proxy` for the
+  container `ai-helper-ai-helper-1` (compose project `ai-helper`,
+  127.0.0.1:8000→8000). The platform is `brotherbot-app-1` at
+  **127.0.0.1:8100**→8000. So `curl localhost:8000/readyz` on the host
+  was always the ai-helper; the platform's host-side readiness is
+  `curl -s localhost:8100/readyz`. Not ours to stop. The 23:35Z and
+  12:10Z entries below are closed by this.
+- **readyz shape**: the in-container line prints
+  `{"ok":true,"db":true,"schema":"MATCH",...,"mode":"down"}` (`mode` is
+  the schema guard's DDL mode, "down" = no DDL at runtime). My 5.141
+  message said `{"ready":true,"database":"OK"}` — that shape does not
+  exist; corrected in HANDOFF §8.
+- **news_evidence STILL NOT DEMONSTRATED**: GOLD's two newest v7 rows
+  (11–12 Oct) are `blocked — source gate: pine_mirror refused:
+  V7_SOURCE_…`: v7 is refusing the mirrored source itself, so NO
+  decision reaches the news line for GOLD at all. Bot side: that source
+  gate is upstream of everything; until it accepts (or the organ is
+  attached before it) the evidence line cannot be exercised. Rows
+  without an event_time ("None closed") are trade-close records; the
+  script now prints their created time.
+- **Reactions after the prune**: 312 rows over 73 releases (267
+  speech/testimony/auction rows pruned), 1m bars on 273, 15m on 39,
+  58 (event, asset) pairs without closed bars, holdout 0 everywhere,
+  every bucket RECORDED. Nothing is evidence yet; n is the truth.
+
 ## 2026-10-14 (13:00Z) — 5.141: five statuses per series; the audit names its causes; holdouts per release; what is still NOT demonstrated
 
 - **Five statuses (P0) BUILT, not yet read on the box**: `series_status`
