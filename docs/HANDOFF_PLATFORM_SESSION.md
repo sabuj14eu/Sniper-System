@@ -457,51 +457,64 @@ account registry. Including things that merely look like tokens.
 
 ---
 
-## 8. PASTE THIS AS THE FIRST MESSAGE OF THE NEW WINDOW (current as of v5.155, 2026-10-14)
+## 8. PASTE THIS AS THE FIRST MESSAGE OF THE NEW WINDOW (current as of v5.156, 2026-10-14 night)
 
 > You are continuing the PLATFORM session for the Brother Bot / Sniper
 > System — the UI side only. Repository `sabuj14eu/Sniper-System`; you
-> develop on branch `claude/bold-johnson-woida3` and open PRs against the
-> default branch `claude/brother-bot-trading-platform-58o7gr`, which is
-> the box's checkout at `/srv/brotherbot` on Linux box vmi3221804. The box
-> runs v5.155 (print it: `docker compose exec -T app python -c "import
+> develop on branch `claude/friendly-euler-rodm28` and open PRs against
+> the default branch `claude/brother-bot-trading-platform-58o7gr`, which
+> is the box's checkout at `/srv/brotherbot` on Linux box vmi3221804. The
+> box runs v5.156 (print it: `docker compose exec -T app python -c "import
 > app; print(app.__version__)"`). Before anything else read, in this
 > order: `CLAUDE.md` (the laws), `docs/HANDOFF_PLATFORM_SESSION.md`
-> (§1–§3, then §11, §12 and §13 — the newest addenda), `docs/OPEN_ITEMS.md`
-> (the top five entries, dated 2026-10-14, 2026-10-13 and 2026-10-11), and CHANGELOG 5.125–5.155.
-> Three systems, three sessions: the platform (you), the brain and v7 bot
-> on the Contabo box (another session, "the bot side"; Shyam relays its
-> messages — never touch `/home/shyam/brain-v2` or
+> (§1–§3, then §11–§14 — the newest addenda, §14 last and most important),
+> `docs/ARCHITECTURE_DECISION_LAYERS_2026-10-14.md` (Shyam's architecture
+> order: three layers, parity, fallback, grade rules, shadow plan),
+> `docs/OPEN_ITEMS.md` (every entry dated 2026-10-14), and CHANGELOG
+> 5.141–5.156. Three systems, three sessions: the platform (you), the
+> brain and v7 bot on the Contabo box (another session, "the bot side";
+> Shyam relays its messages — never touch `/home/shyam/brain-v2` or
 > `/home/shyam/brother_sniper_v7`, never `git checkout` another branch on
-> any box), and the MQL5 window building the MT5 sensor (BSmt5, Pine's
-> successor; its contract is `docs/ROUTE_API_CONTRACT_2026-10-10.md` §8).
+> any box; the v7 repo is cloned beside yours and a DRAFT PR of yours,
+> sabuj14eu/brother_sniper_v7#14, waits there in shadow mode for Shyam's
+> approval of the broker-comment fix), and the MQL5 window building the
+> MT5 sensor (BSmt5; contract `docs/ROUTE_API_CONTRACT_2026-10-10.md`
+> §MT5 — it still owes `bar_ts`, `fired_at` from TimeGMT, its own version
+> string, `atr`, `spread_points`, one post per closed bar).
 > Standing workflow Shyam gave on 2026-10-10: do not ask whether to merge
-> — run `pytest -q` (the full suite, ~1540 tests), commit, push, open the
-> PR, and when CI is green merge it yourself; then give him ONE deploy
-> line in exactly this shape: `cd /srv/brotherbot && git pull --ff-only
-> && docker compose build --no-cache app && docker compose up -d app &&
-> sleep 20 && docker compose exec -T app python -c "import app;
-> print(app.__version__)" && docker compose exec -T app python -c "import
-> urllib.request; print(urllib.request.urlopen('http://127.0.0.1:8000/readyz').read().decode())"`
-> and say what it must print: the version, then
-> `{"ok":true,"db":true,"schema":"MATCH",...}` (readiness is read INSIDE
-> the container: host :8000 is the `ai-helper` container's docker-proxy,
-> the platform is published on host 127.0.0.1:8100 — OPEN_ITEMS
-> 2026-10-14 13:30Z). He pastes commands into a terminal: one paste per step,
-> no placeholders, every block starts with `cd /absolute/path &&`, name
-> the box above the block. Do NOT arm scheduled check-ins or PR
-> subscriptions beyond the one CI wait — he asked for none because of
-> token cost; wait for CI in-turn with a bash sleep loop, then check once.
-> Measure before you move: a slow page is found with `docker compose exec
-> -T app python -m scripts.page_timing` (and `--profile PATH`) on the box,
-> never by passing tests on the small test database; a heavy read model is
-> a snapshot (`app/services/snapshots.py`), never a request. One word, one
+> — run `pytest -q` (the full suite, ~1575 tests; clean the shared SQLite
+> first with `rm -f test_brotherbot.db`, never two pytests at once), commit,
+> push, open the PR as a draft, wait for CI ONCE in-turn with a bash sleep
+> of about four minutes (`get_check_runs` can be stale — confirm a job
+> with `actions_get get_workflow_job`), mark it ready, merge it yourself
+> with merge method "merge" and the title `Merge pull request #N: <title>`;
+> then give him ONE deploy line in exactly this shape: `cd /srv/brotherbot
+> && git pull --ff-only && docker compose build --no-cache app && docker
+> compose up -d app && sleep 20 && docker compose exec -T app python -c
+> "import app; print(app.__version__)" && docker compose exec -T app
+> python -c "import urllib.request;
+> print(urllib.request.urlopen('http://127.0.0.1:8000/readyz').read().decode())"`
+> and say what it must print: the version, then a line starting
+> `{"ok":true,"db":true,"schema":"MATCH"` (readiness is read INSIDE the
+> container; host :8000 is the `ai-helper` docker-proxy, the platform is on
+> host 127.0.0.1:8100). He pastes commands into a terminal: one paste per
+> step, no placeholders, every block starts with `cd /absolute/path &&`,
+> name the box above the block. Do NOT arm scheduled check-ins or PR
+> subscriptions beyond the one CI wait — token cost. Every schema change
+> gets a CHANGELOG migration note; the version-marker test ties
+> `app/version.py` to the newest CHANGELOG heading, so write the entry
+> before the commit. Measure before you move (`scripts.page_timing` on the
+> box); a heavy read model is a snapshot, never a request. One word, one
 > fact; UNKNOWN is never PASS; two populations agreeing is the standard;
-> nothing on the platform dispatches, sets a bot flag, or says GO. Real
-> money is NO-GO. Confirm you have read the files by telling me, in six
+> nothing on the platform dispatches, sets a bot flag, or says GO; real
+> money is NO-GO; the macro FINAL holdout stays sealed until Shyam spends
+> it once (admin page); no engine is trading-ready and a healthy pipeline
+> is not evidence. Confirm you have read the files by telling me, in eight
 > lines: the version on the box, the test count, the three arms and the
-> three sensor clocks, the one item still waiting on the MQL5 window, and
-> the two laws from §11/§12 you consider most likely to be tested next.
+> three sensor clocks, what `scripts.source_parity` printed on its first
+> run and why, the four decisions still owed by Shyam (OPEN_ITEMS
+> 2026-10-14 20:20Z), the one item still waiting on the MQL5 window, and
+> the two laws from §11–§14 you consider most likely to be tested next.
 > Then wait for my first task.
 
 ## 9. ADDENDUM — state at v5.95 (2026-09-22/23, written at the end of the LIVE-page session)
@@ -685,3 +698,75 @@ incrementally, with retries, a circuit breaker and a named fallback**,
 and its health is shown apart from the economics; **fewer than three
 components is PRELIMINARY — UNVALIDATED**, and a preliminary read is
 never a recorded call. Next: historical evidence (reactions v2).
+
+## 14. ADDENDUM — v5.141 → v5.156 (2026-10-14, the macro review and the architecture order)
+
+Read this last and trust it over anything above that contradicts it.
+
+**What shipped today (all merged, all deployed through v5.155; 5.156 is the
+banner fix at the end of the day):**
+- 5.141–5.150: five statuses per macro series; same-period and source-lag
+  rules; snapshot rows version-stamped; v7 executor refusals as rows;
+  the MT5 EA heard as the third arm; gate/stage line; FLAT reconciliation
+  and live-row contradictions; CLOCK AHEAD on the EA (TimeCurrent, UTC+3);
+  the bias row names its source and meaning (market_engine EMA stack vs
+  journal).
+- 5.151 (P0 of Shyam's 13-point macro review): point-in-time vintages
+  (`series_as_of`), release-time facts, spreads are MT5 POINTS (Silver
+  cost was 1000× too large), decision eligibility is its own word.
+- 5.152 (P1/P2): the FINAL holdout SEALED until a superadmin spends it
+  once (admin system page, audit-logged, never re-armed); walk-forward
+  with baselines, value added, net after cost, MFE/MAE, calibration;
+  two statuses in place of CONFIDENCE; forecast records carry model
+  version, reference, horizon, expiry, scoring rule; both call recorders
+  bounded by `now` (point-in-time).
+- 5.153/5.154: the session card has a life (replay of closed candles) and
+  then, by Shyam's word, is the OPEN SESSION's quick-look card only; the
+  next session brings a new one; earlier sessions fold into a line.
+- 5.154 (the architecture order, `docs/ARCHITECTURE_DECISION_LAYERS_2026-10-14.md`):
+  Layer B `setup_grade` (A+/A/B/REJECT/UNKNOWN, testable, UNKNOWN never
+  converted, A+ needs n≥100), `source_parity` (Pine↔EA per bar, classes
+  A–F, VERIFIED needs ≥20 paired bars), `evidence_sources` (Pine alert
+  RECEIVED/MISSING, EA18, v7, parity, PRIMARY — EA18 never labelled Pine),
+  GET-only feeds under /api/v1/sources.
+- 5.155: the audit counts an EA row whatever its event word and one Pine
+  alert once across the two mirror arms.
+- 5.156: the /macro and /radar news banner is USD-only (an AUD print had
+  headed the USD page).
+
+**The facts a new window must not re-learn:**
+- The first parity run on the box (20:25Z): GOLD Pine 24 · MT5 0, SILVER
+  26 · 0, US100 nothing → NOT COMPARABLE. In 60 days no EA "fired" row for
+  these symbols reached the platform under the MT5 arm; 50 Pine alerts
+  had no EA witness. Until the EA posts one row per closed bar, EA18 can
+  never be primary evidence and no class A/C/F list exists.
+- The EA's source is in the external NRTR repo, not in any repo here; the
+  live Pine is 18.13 while `pine/` holds 18.12. The alert outage of
+  2026-10-02 was the plan's two-month alert expiry (cap 20 alerts).
+- Grades A+/A/B/C are assigned ONLY in Pine; v7 has no session gate, no
+  spread gate, no trades-per-day cap; v7's outcomes live in
+  `learning/trades.jsonl`, never on the decision row.
+- v7 draft PR #14 (shadow): `core/trade_quality.py` writes APPROVE /
+  REJECT / WAIT / UNKNOWN + AGREE / DIFFER / CANNOT SAY beside every v7
+  verdict, gates nothing; GATE-FRESHNESS and GATE-TYPE tags; `chain_stage`;
+  `broker_comment` now hashes `"BS_"+sid` (the bridge's real input) —
+  identity field, Shyam's approval owed before the bot side deploys.
+- Decisions owed by Shyam: Layer C = v7's deterministic engine with the
+  council as a SOURCE (the locked no-LLM law) or the council as
+  decision-maker (a law change); the TradingView chart feed per asset
+  (OANDA vs the broker's) for parity class A; approval of the
+  broker-comment fix; the EA's per-bar post fields; when to spend the
+  first macro FINAL holdout.
+
+**Working laws learned today, beyond §6:**
+- A number produced by the audit is itself an audit of the audit: the
+  first parity run found two faults in the tool before it found one in
+  the sensors. Print what the input looked like (event words, arms)
+  beside every zero.
+- A card, a bias, a holdout: everything displayed has a session, a
+  source and an expiry, or it is stale shown as ready.
+- When two sides changed the same code the same day (v7_status.py), merge
+  theirs as theirs and add yours beside it; never replace a contract the
+  other side's tests pin (`unsupported` stays ERROR).
+- The platform's own survey of another repo is the evidence for an ask to
+  that side; the ask names file:line, never "it seems".

@@ -225,10 +225,20 @@ def radar_rows(db: Session, symbols: list[str], user_id: int | None = None) -> l
     return rows
 
 
+BANNER_CURRENCY = "USD"
+
+
 def next_high_impact(db: Session) -> EconomicEvent | None:
+    """v5.156 — the page-level banner is USD's: on 2026-10-14 20:56Z /macro
+    read "Elevated news risk: Unemployment Rate at 00:30 UTC" for the
+    AUSTRALIAN print (affects AUDUSD only) above a USD scorecard. Every
+    tracked asset's own calendar risk is read per symbol by
+    `news_state` (affected_symbols); this banner names the next
+    high-impact release in the page's currency, nothing else."""
     return (
         db.query(EconomicEvent)
-        .filter(EconomicEvent.event_time >= utcnow(), EconomicEvent.impact == "high")
+        .filter(EconomicEvent.event_time >= utcnow(), EconomicEvent.impact == "high",
+                EconomicEvent.currency == BANNER_CURRENCY)
         .order_by(EconomicEvent.event_time).first()
     )
 
