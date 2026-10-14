@@ -1,3 +1,28 @@
+## 5.150 — a bias row names who said it and what its number is
+
+**No schema change.**
+
+    cd /srv/brotherbot && git pull --ff-only && docker compose build --no-cache app && docker compose up -d app && sleep 20 && docker compose exec -T app python -c "import app; print(app.__version__)" && docker compose exec -T app python -c "import urllib.request; print(urllib.request.urlopen('http://127.0.0.1:8000/readyz').read().decode())"
+
+Shyam's paste of the /macro "Asset bias" block (SILVER BEARISH 32 %, NVDA
+BEARISH 69 %, GOLD BEARISH 41 % …). Read against the brain's
+`push_bias.py`: the row for a core symbol is an EMA20/50/200 stack
+recomputed every 30 min from the v7 bridge's closed candles, its number
+a stack strength (|EMA20−EMA50| in ATRs × 50, ×0.6 when the slope
+disagrees) — not a probability, not a council view; a journal-derived
+row is the LAST Pine alert's trend word with the council researcher's
+confidence in that signal. The platform called both "v18 council push"
+on the desk, the brain view and the alignment card: the authority word
+was wrong.
+- `market_facts.bias_authority / bias_meaning`: one honest sentence per
+  source (`market_engine` / journal / as sent), used by `bias_fact` (the
+  desk's MEASURED BIAS line), `brain_view._bias`, the alignment card and
+  the /macro block. Every /macro row now shows the number's meaning
+  ("strength /100" or "researcher conf."), the source word and the row's
+  age; the block header says what the block is and that a stale row is
+  INVALID, never a direction.
+- Tests: `tests/test_bias_authority_5150.py` (1).
+
 ## 5.149 — a live row the v7 bridge contradicts, or no reporter has touched for a day, says so
 
 **No schema change.** No Trade row is edited.

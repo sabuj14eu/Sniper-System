@@ -56,16 +56,17 @@ def _price(db: Session, symbol: str) -> dict:
 def _bias(db: Session, symbol: str) -> dict:
     from app.models.trading import MarketBias
     from app.routers.webhooks import NEVER_POSTED
+    from app.services.market_facts import bias_authority
     from app.services.scanner import bias_freshness
 
     row = db.query(MarketBias).filter_by(symbol=symbol).first()
     if row is None:
-        return {"state": "NEVER_POSTED", "source": "v18 council push",
+        return {"state": "NEVER_POSTED", "source": "brain push_bias (no row)",
                 "note": "no bias row exists for this symbol"}
     # v4.99's sentinel: a row created by a spread-only push has never
     # carried an opinion, and that is a different fact from "stale".
     if row.updated_at is not None and aware(row.updated_at) <= NEVER_POSTED + timedelta(days=1):
-        return {"state": "NEVER_POSTED", "source": "v18 council push",
+        return {"state": "NEVER_POSTED", "source": "brain push_bias (spread only)",
                 "note": "row exists for its spread only — no bias has ever "
                         "been posted for this symbol"}
     valid, stale_h = bias_freshness(row, symbol)
@@ -75,7 +76,7 @@ def _bias(db: Session, symbol: str) -> dict:
             "council": row.council_decision or "",
             "council_as_of": row.council_as_of,
             "stale_h": stale_h, "as_of": row.updated_at,
-            "source": f"v18 council push ({row.source or 'unstated'})",
+            "source": bias_authority(row.source),
             "note": ("INVALID, not neutral — a stale bias is never a "
                      "direction" if not valid else "")}
 

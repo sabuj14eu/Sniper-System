@@ -1,3 +1,19 @@
+## 2026-10-14 (18:20Z) — the "Asset bias" numbers: what they are (fixed label, 5.150)
+
+- SILVER BEARISH 32 % / NVDA BEARISH 69 % / GOLD BEARISH 41 % on /macro
+  are the brain's `push_bias` `market_engine` rows: EMA20/50/200 stack on
+  the v7 bridge's closed candles, number = stack strength 0–100. Not a
+  forecast, not a council opinion, not a probability. Journal rows (no
+  source) are the last Pine alert's trend + researcher confidence.
+- The platform's own fault: every read model called the row "v18 council
+  push". 5.150 names the source and the number's meaning on the desk,
+  the brain view, the alignment card and /macro.
+- XRPUSD RETIRED beside XRP BEARISH: two rows for one instrument — the
+  retired name stays as a retired row by the 2026-09-03 decision; the
+  live one is XRP. Cosmetic; left as is.
+- NVDA appears because the brain's BIAS_CORE_SYMBOLS names it; the
+  platform shows what is pushed.
+
 ## 2026-10-14 (18:05Z) — whose rows the "broker truth" was: v18's, a duplicate account registration, and two stale v7 pendings
 
 Shyam's paste (6 open/pending Trade rows):

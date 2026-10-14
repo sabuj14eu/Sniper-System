@@ -64,6 +64,30 @@ def _section(name, fn, *a, **kw):
 
 
 # ── bias, once ─────────────────────────────────────────────────────────
+def bias_authority(source: str | None) -> str:
+    """v5.150 — WHO said this bias and WHAT its number is. The brain's
+    push_bias cron has two paths: `market_engine` recomputes an EMA20/50/200
+    stack from the v7 bridge's closed candles (strength = |EMA20−EMA50| in
+    ATRs × 50, ×0.6 when the slope disagrees; not a probability), and the
+    journal path repeats the LAST Pine alert's trend word with the council
+    researcher's confidence in THAT signal. Neither is a council opinion on
+    the market, and the platform called both "v18 council push" until the
+    14 Oct read of /macro."""
+    src = str(source or "").strip().lower()
+    if src == "market_engine":
+        return ("market_engine: EMA20/50/200 stack on the v7 bridge's closed candles (brain push_bias cron); "
+                "the number is stack strength 0–100, not a probability")
+    if not src:
+        return "brain journal: the last Pine alert's trend word; the number is the council researcher's confidence in that signal"
+    return f"brain push_bias, source '{source}' (as the sender named it)"
+
+
+def bias_meaning(source: str | None) -> str:
+    """The short word beside the number."""
+    src = str(source or "").strip().lower()
+    return "strength /100" if src == "market_engine" else "researcher conf." if not src else "as sent"
+
+
 def bias_fact(db: Session, symbol: str, now: datetime | None = None) -> dict:
     """THE bias freshness fact (item 8). Same gate as build_snapshot
     (scanner.bias_freshness: BIAS_MAX_AGE_H on the market clock), with the
@@ -77,7 +101,7 @@ def bias_fact(db: Session, symbol: str, now: datetime | None = None) -> dict:
     row = db.query(MarketBias).filter_by(symbol=symbol).first()
     base = {"rule": "bias-fact-v1", "symbol": symbol, "limit_h": BIAS_MAX_AGE_H,
             "trend": None, "raw_trend": None, "state": "NEVER_POSTED",
-            "age_h": None, "as_of": None, "source": "v18 council push",
+            "age_h": None, "as_of": None, "source": bias_authority(None),
             "gate_input": "UNKNOWN", "clock": "market clock (weekend-frozen)",
             "label": "bias NEVER POSTED"}
     if row is None or row.updated_at is None:
@@ -101,7 +125,7 @@ def bias_fact(db: Session, symbol: str, now: datetime | None = None) -> dict:
                          f"(limit {BIAS_MAX_AGE_H}h) — INVALID, not neutral"}
     return {**base, "trend": row.trend, "raw_trend": row.trend, "state": "LIVE",
             "age_h": age_h, "as_of": aware(row.updated_at), "gate_input": "VALID",
-            "source": f"v18 council push ({row.source or 'unstated'})",
+            "source": bias_authority(row.source),
             "label": f"bias {str(row.trend).upper()} · bias age: {age_h:.1f}h"}
 
 
