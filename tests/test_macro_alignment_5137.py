@@ -186,6 +186,10 @@ def test_bls_and_treasury_fallbacks_parse_and_are_used_when_fred_fails(client):
            '{"year":"2025","period":"M13","value":"4.1"}]}]}}')
     rows, err = parse_bls_json(bls)
     assert err == "" and rows == [(date(2026, 8, 1), 4.2), (date(2026, 9, 1), 4.3)]   # M13 (annual) skipped
+    # v5.138: BLS prints "-" for a month not yet available (seen on the box: UNRATE, CPI, core CPI)
+    dash = bls.replace('{"year":"2026","period":"M09","value":"4.3"}', '{"year":"2026","period":"M10","value":"-"},{"year":"2026","period":"M09","value":"4.3"}')
+    rows, err = parse_bls_json(dash)
+    assert err == "" and rows == [(date(2026, 8, 1), 4.2), (date(2026, 9, 1), 4.3)]
     tsy = "Date,1 Mo,2 Mo,10 Yr,30 Yr\n10/10/2026,4.10,4.12,4.05,4.60\n10/13/2026,4.11,4.13,4.08,4.62\n"
     rows, err = parse_treasury_csv(tsy, "10 yr")
     assert err == "" and rows == [(date(2026, 10, 10), 4.05), (date(2026, 10, 13), 4.08)]
@@ -273,3 +277,13 @@ def test_the_page_says_preliminary_and_source_health(user_client):
     page = user_client.get("/macro").text
     assert "SOURCE HEALTH" in page and "apart from economic conditions" in page
     assert "components" in page and "VALIDATED actual" in page
+
+
+def test_fred_is_asked_with_the_stock_client_identity_and_other_hosts_with_the_browser_one():
+    """v5.138, measured in the container: FRED's edge stalls any custom
+    user agent (ReadTimeout at 45 s) and answers the stock client in 0.1 s."""
+    from app.services.macro_sources import BLS_API, FRED_CSV, TREASURY_CSV, request_headers
+
+    assert request_headers(FRED_CSV) == {}
+    assert "user-agent" in request_headers(BLS_API + "LNS14000000")
+    assert "user-agent" in request_headers(TREASURY_CSV.format(year=2026))

@@ -1,3 +1,17 @@
+## 2026-10-14 (10:20Z) — FRED answers the host in 0.19 s and times out inside the container: the client, not the source
+
+5.137's first pull: every FRED series `ReadTimeout` after three 45 s
+attempts from the app container; `curl` on the host returns 200 in
+0.19 s; the BLS fallback (same container, HTTPS) answers. So egress
+works and FRED works; the app's request is what FRED's edge does not
+answer — the user agent, the client, or the path from the docker
+network to that host. One read-only paste inside the container (four
+variants: urllib default UA, httpx curl UA, httpx app UA, httpx no UA)
+named it (10:25Z): urllib default, `curl/8.5.0` and httpx without an
+agent all answer in 0.1–0.2 s; the app's custom agent is stalled.
+5.138 sends FRED no custom header. Closed once the next pull reads
+10/10 — the first FRED read that lands is the proof.
+
 ## 2026-10-14 (10:30Z) — 5.137: the engine calculates from VALIDATED data; the FRED pull is incremental with fallbacks
 
 Shyam's review of the first 5.136 board (pasted 09:38Z): misaligned
