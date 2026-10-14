@@ -1,3 +1,31 @@
+## 2026-10-14 (18:50Z) — MACRO ENGINE REVIEW (Shyam's 13-point order): P0 shipped as 5.151; P1/P2 follow as 5.152; what stays a limitation
+
+- **P0 FAILURES FOUND** (CHANGELOG 5.151): (1) every reaction's surprise
+  was built with today's vintage, not the release's; (2) candle spreads
+  are POINTS and were divided by price as a price — SILVER's cost 1000×
+  too large, GOLD's 100×; (3) `window_open` never counted because the
+  query excluded open windows before counting; (4) no word said whether
+  a figure was ELIGIBLE to score apart from fresh/valid. All four fixed
+  and pinned by `tests/test_macro_integrity_5151.py`.
+- **LIMITATIONS that stay, stated on the page**: the platform's first
+  FRED pull was 2026-10-13, so the first stored vintage of any earlier
+  period may already carry revisions published before that date (ALFRED
+  vintages are not fetched); publication times for periods the calendar
+  does not name come from a per-series lag registry (`pub_days`),
+  conservative by construction; commission is not in the candle data, so
+  "cost" is spread only; the broker's digits are used when the reporter
+  witnessed them, else the platform's precision table — the bot side can
+  close that gap by confirming GOLD/SILVER/US100 digits from the bridge's
+  symbol_info.
+- **Trading readiness**: NOT trading-ready, and 5.151 does not change
+  that. Scored calls n=0; reaction buckets RECORDED/PRELIMINARY; holdout
+  n≤1. A healthy pipeline is not evidence.
+- **Next (5.152, P1/P2)**: FINAL holdout sealed until a human spends it
+  (audit-logged); walk-forward validation framework over recorded calls
+  with baselines per component; two statuses in place of CONFIDENCE;
+  forecast records carrying model version, horizon, expiry, scoring rule,
+  reference price; event risk beside each asset context.
+
 ## 2026-10-14 (18:20Z) — the "Asset bias" numbers: what they are (fixed label, 5.150)
 
 - SILVER BEARISH 32 % / NVDA BEARISH 69 % / GOLD BEARISH 41 % on /macro

@@ -313,12 +313,18 @@ def record_all(db: Session, now: datetime | None = None, lookback_days: int = LO
     now = now or utcnow()
     pruned = prune_non_releases(db)
     since = now - timedelta(days=lookback_days)
-    events = (db.query(EconomicEvent)
-              .filter(EconomicEvent.currency == "USD",
-                      EconomicEvent.event_time >= since,
-                      EconomicEvent.event_time <= now - timedelta(minutes=WINDOW_MIN + SETTLE_MIN))
-              .order_by(EconomicEvent.event_time.asc()).all())
-    events = [e for e in events if family_of(e.title)]
+    closed_by = now - timedelta(minutes=WINDOW_MIN + SETTLE_MIN)
+    all_events = (db.query(EconomicEvent)
+                  .filter(EconomicEvent.currency == "USD",
+                          EconomicEvent.event_time >= since,
+                          EconomicEvent.event_time <= now)
+                  .order_by(EconomicEvent.event_time.asc()).all())
+    all_events = [e for e in all_events if family_of(e.title)]
+    # v5.151 — a release whose 240-minute window has not closed is COUNTED
+    # apart (it used to be filtered out before it could be counted, so
+    # `window_open` always read 0) and never measured
+    open_events = [e for e in all_events if aware(e.event_time) > closed_by]
+    events = [e for e in all_events if aware(e.event_time) <= closed_by]
     if limit_events:
         events = events[-limit_events:]
     # overlap: other USD releases of a known family inside ±OVERLAP_MIN,
@@ -344,7 +350,7 @@ def record_all(db: Session, now: datetime | None = None, lookback_days: int = LO
         db.commit()
     written: dict[str, int] = {}
     by_asset: dict[str, int] = {}
-    skipped_window = 0
+    skipped_window = len(open_events) * len(assets)
     no_bars = 0
     for e in events:
         at = aware(e.event_time)
@@ -354,7 +360,9 @@ def record_all(db: Session, now: datetime | None = None, lookback_days: int = LO
             if (e.id, asset) in have:
                 continue
             if facts is None:
-                facts = _facts_for(db, e, now)
+                # v5.151 — the release as it was known when its window closed,
+                # never as it is known today (point-in-time)
+                facts = _facts_for(db, e, at + timedelta(minutes=WINDOW_MIN + SETTLE_MIN))
             if now < at + timedelta(minutes=WINDOW_MIN + SETTLE_MIN):
                 skipped_window += 1                 # the window has not completed — a timing fact
                 continue
@@ -512,6 +520,26 @@ def _confirmation(rows: list[MacroReaction], all_rows: list[MacroReaction], exp_
     return out
 
 
+def point_size(db: Session, asset: str) -> tuple[float, str]:
+    """One point in price units for `asset`: the broker's digits as the MT5
+    reporter witnessed them (instrument-spec-v1), else the platform's
+    precision table (which mirrors tick precision), each named."""
+    try:
+        from app.services.instrument_specs import specs_for
+
+        sp = specs_for(db, [asset]).get(asset) or {}
+        if sp.get("digits") is not None:
+            return 10.0 ** (-int(sp["digits"])), f"broker digits={sp['digits']} ({sp.get('source') or 'reporter specs'})"
+    except Exception:                              # noqa: BLE001 — a missing table is the fallback, not a crash
+        pass
+    from app.services.precision import SYMBOL_DECIMALS
+
+    d = SYMBOL_DECIMALS.get(asset.upper())
+    if d is None:
+        return 1.0, "UNKNOWN point size — spread left in raw units"
+    return 10.0 ** (-d), f"platform precision table digits={d} (not broker-witnessed)"
+
+
 def _ladder(search: dict, holdout: dict, spread_cost_pct: float | None) -> tuple[str, str]:
     n_all = search["n"] + holdout["n"]
     if n_all == 0:
@@ -591,15 +619,24 @@ def analysis(db: Session, asset: str, now: datetime | None = None) -> dict:
             s_all = _bucket_stats(brs, exp)
             s_search = _bucket_stats(search, exp)
             s_hold = _bucket_stats(holdout, exp)
-            spreads = [r.spread_pre / r.base_price * 100 for r in brs
+            # v5.151 — the candle spread is in POINTS (MT5 `rates.spread`, the
+            # reporter copies it); it was divided by price as if it were a price,
+            # 100× too large for GOLD and 1000× for SILVER. Convert through the
+            # broker's digits (reporter-witnessed specs), else the platform's
+            # precision table, and say which. Commission is not in the data.
+            point, point_src = point_size(db, asset)
+            spreads = [r.spread_pre * point / r.base_price * 100 for r in brs
                        if r.spread_pre is not None and r.base_price]
-            spread_cost = round(mean(spreads), 4) if spreads else None
+            spread_cost = round(mean(spreads), 5) if spreads else None
+            spread_pts = round(mean(r.spread_pre for r in brs if r.spread_pre is not None), 2) if spreads else None
             status, why = _ladder(s_search, s_hold, spread_cost)
             buckets.append({"sign": sign, "expected": exp, "all": s_all, "search": s_search,
                             "holdout": s_hold, "status": status, "why": why,
                             "events": len({r.event_id for r in brs}),
                             "holdout_events": len({r.event_id for r in holdout}),
-                            "spread_cost_pct": spread_cost,
+                            "spread_cost_pct": spread_cost, "spread_points_mean": spread_pts,
+                            "point_size": point, "point_source": point_src,
+                            "cost_note": "spread only (points × point size ÷ price); commission is not in the candle data",
                             "confirmation": _confirmation(brs, all_rows, exp_usd),
                             "coverage": {"full": sum(1 for r in brs if r.coverage == "FULL"),
                                          "partial": sum(1 for r in brs if r.coverage != "FULL"),

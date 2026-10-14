@@ -92,49 +92,49 @@ FORECAST_UNAVAILABLE = "FORECAST_UNAVAILABLE"
 # the series is proprietary: the actual is SOURCE_UNAVAILABLE by name.
 SERIES: dict[str, dict] = {
     # labour
-    "Non-Farm Payrolls":        {"fred": "PAYEMS", "transform": "diff", "scale": 1.0, "unit": "K", "freq": "M", "bls": "CES0000000001"},
-    "Unemployment Rate":        {"fred": "UNRATE", "transform": "level", "scale": 1.0, "unit": "%", "freq": "M", "bls": "LNS14000000"},
-    "Avg Hourly Earnings MoM":  {"fred": "CES0500000003", "transform": "pct", "scale": 1.0, "unit": "%", "freq": "M", "bls": "CES0500000003"},
+    "Non-Farm Payrolls":        {"fred": "PAYEMS", "transform": "diff", "scale": 1.0, "unit": "K", "freq": "M", "bls": "CES0000000001", "pub_days": 10},
+    "Unemployment Rate":        {"fred": "UNRATE", "transform": "level", "scale": 1.0, "unit": "%", "freq": "M", "bls": "LNS14000000", "pub_days": 10},
+    "Avg Hourly Earnings MoM":  {"fred": "CES0500000003", "transform": "pct", "scale": 1.0, "unit": "%", "freq": "M", "bls": "CES0500000003", "pub_days": 10},
     "Initial Jobless Claims":   {"fred": "ICSA", "transform": "level", "scale": 0.001, "unit": "K", "freq": "W"},
-    "ADP Employment":           {"fred": "ADPMNUSNERSA", "transform": "diff", "scale": 0.001, "unit": "K", "freq": "M"},
+    "ADP Employment":           {"fred": "ADPMNUSNERSA", "transform": "diff", "scale": 0.001, "unit": "K", "freq": "M", "pub_days": 10},
     "ADP Weekly":               {"fred": None, "why": "ADP's weekly preliminary estimate has no official series"},
-    "JOLTS Job Openings":       {"fred": "JTSJOL", "transform": "level", "scale": 0.001, "unit": "M", "freq": "M",
+    "JOLTS Job Openings":       {"fred": "JTSJOL", "transform": "level", "scale": 0.001, "unit": "M", "freq": "M", "pub_days": 42,
                                  "lag_days": 20},      # prints ~5 weeks after the month: a Sept 30 / Oct 7 release is AUGUST
     # inflation
-    "CPI":                      {"fred": "CPIAUCSL", "transform": "pct", "scale": 1.0, "unit": "%", "freq": "M", "bls": "CUSR0000SA0"},
-    "CPI YoY":                  {"fred": "CPIAUCNS", "transform": "pct12", "scale": 1.0, "unit": "%", "freq": "M", "bls": "CUUR0000SA0",
+    "CPI":                      {"fred": "CPIAUCSL", "transform": "pct", "scale": 1.0, "unit": "%", "freq": "M", "bls": "CUSR0000SA0", "pub_days": 18},
+    "CPI YoY":                  {"fred": "CPIAUCNS", "transform": "pct12", "scale": 1.0, "unit": "%", "freq": "M", "bls": "CUUR0000SA0", "pub_days": 18,
                                  "revised": False},    # the NSA index is never revised: a gap is period or transform, not a revision
-    "CPI Core":                 {"fred": "CPILFESL", "transform": "pct", "scale": 1.0, "unit": "%", "freq": "M", "bls": "CUSR0000SA0L1E"},
-    "CPI Core YoY":             {"fred": "CPILFENS", "transform": "pct12", "scale": 1.0, "unit": "%", "freq": "M", "bls": "CUUR0000SA0L1E",
+    "CPI Core":                 {"fred": "CPILFESL", "transform": "pct", "scale": 1.0, "unit": "%", "freq": "M", "bls": "CUSR0000SA0L1E", "pub_days": 18},
+    "CPI Core YoY":             {"fred": "CPILFENS", "transform": "pct12", "scale": 1.0, "unit": "%", "freq": "M", "bls": "CUUR0000SA0L1E", "pub_days": 18,
                                  "revised": False},
-    "PPI":                      {"fred": "PPIFIS", "transform": "pct", "scale": 1.0, "unit": "%", "freq": "M"},
-    "PPI Core":                 {"fred": "PPIFES", "transform": "pct", "scale": 1.0, "unit": "%", "freq": "M"},
-    "Core PCE":                 {"fred": "PCEPILFE", "transform": "pct", "scale": 1.0, "unit": "%", "freq": "M"},
-    "PCE":                      {"fred": "PCEPI", "transform": "pct", "scale": 1.0, "unit": "%", "freq": "M"},
+    "PPI":                      {"fred": "PPIFIS", "transform": "pct", "scale": 1.0, "unit": "%", "freq": "M", "pub_days": 18},
+    "PPI Core":                 {"fred": "PPIFES", "transform": "pct", "scale": 1.0, "unit": "%", "freq": "M", "pub_days": 18},
+    "Core PCE":                 {"fred": "PCEPILFE", "transform": "pct", "scale": 1.0, "unit": "%", "freq": "M", "pub_days": 33},
+    "PCE":                      {"fred": "PCEPI", "transform": "pct", "scale": 1.0, "unit": "%", "freq": "M", "pub_days": 33},
     # consumer
-    "Retail Sales MoM":         {"fred": "RSAFS", "transform": "pct", "scale": 1.0, "unit": "%", "freq": "M"},
-    "Core Retail Sales MoM":    {"fred": "RSFSXMV", "transform": "pct", "scale": 1.0, "unit": "%", "freq": "M"},
-    "UMich Consumer Sentiment": {"fred": "UMCSENT", "transform": "level", "scale": 1.0, "unit": "", "freq": "M",
+    "Retail Sales MoM":         {"fred": "RSAFS", "transform": "pct", "scale": 1.0, "unit": "%", "freq": "M", "pub_days": 20},
+    "Core Retail Sales MoM":    {"fred": "RSFSXMV", "transform": "pct", "scale": 1.0, "unit": "%", "freq": "M", "pub_days": 20},
+    "UMich Consumer Sentiment": {"fred": "UMCSENT", "transform": "level", "scale": 1.0, "unit": "", "freq": "M", "pub_days": 0,
                                  "lag_days": -31},     # the preliminary and final prints describe the RELEASE month; FRED carries the final, a month later
     "CB Consumer Confidence":   {"fred": None, "why": "Conference Board — proprietary, not on FRED"},
     # housing
     "NAHB Housing Market Index": {"fred": None, "why": "NAHB — proprietary, not on FRED"},
-    "Existing Home Sales":      {"fred": "EXHOSLUSM495S", "transform": "level", "scale": 1e-6, "unit": "M", "freq": "M"},
+    "Existing Home Sales":      {"fred": "EXHOSLUSM495S", "transform": "level", "scale": 1e-6, "unit": "M", "freq": "M", "pub_days": 26},
     "Pending Home Sales":       {"fred": None, "why": "NAR pending sales — proprietary, not on FRED"},
-    "New Home Sales":           {"fred": "HSN1F", "transform": "level", "scale": 1.0, "unit": "K", "freq": "M"},
-    "Housing Starts":           {"fred": "HOUST", "transform": "level", "scale": 0.001, "unit": "M", "freq": "M"},
-    "Building Permits":         {"fred": "PERMIT", "transform": "level", "scale": 0.001, "unit": "M", "freq": "M"},
+    "New Home Sales":           {"fred": "HSN1F", "transform": "level", "scale": 1.0, "unit": "K", "freq": "M", "pub_days": 28},
+    "Housing Starts":           {"fred": "HOUST", "transform": "level", "scale": 0.001, "unit": "M", "freq": "M", "pub_days": 22},
+    "Building Permits":         {"fred": "PERMIT", "transform": "level", "scale": 0.001, "unit": "M", "freq": "M", "pub_days": 22},
     # activity
-    "GDP":                      {"fred": "A191RL1Q225SBEA", "transform": "level", "scale": 1.0, "unit": "%", "freq": "Q",
+    "GDP":                      {"fred": "A191RL1Q225SBEA", "transform": "level", "scale": 1.0, "unit": "%", "freq": "Q", "pub_days": 32,
                                  "previous_is_prior_estimate": True},   # ForexFactory's previous = the earlier estimate of the SAME quarter; "vs previous" must read the prior QUARTER (v5.144)
     "ISM Manufacturing":        {"fred": None, "why": "ISM — proprietary, not on FRED"},
     "ISM Manufacturing Prices": {"fred": None, "why": "ISM — proprietary, not on FRED"},
     "ISM Services":             {"fred": None, "why": "ISM — proprietary, not on FRED"},
     "ISM Services Employment":  {"fred": None, "why": "ISM — proprietary, not on FRED"},
-    "Trade Balance":            {"fred": "BOPGSTB", "transform": "level", "scale": 0.001, "unit": "B", "freq": "M",
+    "Trade Balance":            {"fred": "BOPGSTB", "transform": "level", "scale": 0.001, "unit": "B", "freq": "M", "pub_days": 42,
                                  "lag_days": 20},      # prints ~5 weeks after the month: an Oct 6 release is AUGUST
-    "Industrial Production":    {"fred": "INDPRO", "transform": "pct", "scale": 1.0, "unit": "%", "freq": "M"},
-    "Durable Goods":            {"fred": "DGORDER", "transform": "pct", "scale": 1.0, "unit": "%", "freq": "M"},
+    "Industrial Production":    {"fred": "INDPRO", "transform": "pct", "scale": 1.0, "unit": "%", "freq": "M", "pub_days": 20},
+    "Durable Goods":            {"fred": "DGORDER", "transform": "pct", "scale": 1.0, "unit": "%", "freq": "M", "pub_days": 30},
 }
 
 # Financial-conditions series the engine reads directly (no calendar row).
@@ -620,6 +620,115 @@ def series_history(db: Session, fred_id: str, limit: int = 400) -> list:
         seen.setdefault(o.period, o)
     out = sorted(seen.values(), key=lambda o: o.period)
     return out[-limit:]
+
+
+# v5.151 — POINT-IN-TIME. Publication lag the platform assumes for a period
+# whose release the calendar does not name: conservative (later, never
+# earlier), so a backtest cannot see a figure before it could have existed.
+# Every US monthly release for month P is public within ~5 weeks of P's end
+# (ISM on day 1, PCE on day ~30; Trade Balance and JOLTS a week later —
+# their registry `lag_days` is added). Quarterly advance GDP ~4 weeks, the
+# final ~13 weeks: 100 days keeps the latest estimate honest.
+PUB_LAG_DAYS = {"D": 1, "W": 6, "M": 31, "Q": 100}
+
+
+def release_times(db: Session, label: str) -> dict[date, datetime]:
+    """period → the calendar's release time for that period, for one label
+    (the same title→label→reference-period mapping the audit uses)."""
+    from app.models.trading import EconomicEvent
+    from app.services.macro_engine import ref_for
+    from app.services.macro_scorecard import CATEGORIES, _match
+
+    spec = SERIES.get(label) or {}
+    out: dict[date, datetime] = {}
+    if not spec.get("fred"):
+        return out
+    for e in (db.query(EconomicEvent).filter(EconomicEvent.currency == "USD")
+              .order_by(EconomicEvent.event_time.asc()).limit(2000).all()):
+        for _cat, patterns in CATEGORIES:
+            hit = _match(e.title, patterns)
+            if hit and hit[0] == label:
+                ref = ref_for(spec, e.event_time.date())
+                key = ref.replace(day=1) if spec.get("freq") in ("M", "Q") else ref
+                if spec.get("freq") == "Q":
+                    key = key.replace(month=((key.month - 1) // 3) * 3 + 1)
+                out.setdefault(key, e.event_time)       # the FIRST release of that period wins
+                break
+    return out
+
+
+def _period_key(freq: str, period: date) -> date:
+    if freq == "Q":
+        return period.replace(day=1, month=((period.month - 1) // 3) * 3 + 1)
+    if freq == "M":
+        return period.replace(day=1)
+    return period
+
+
+def series_as_of(db: Session, fred_id: str, as_of: datetime, limit: int = 400,
+                 label: str | None = None, known_releases: dict | None = None) -> tuple[list, dict]:
+    """The vintage KNOWN at `as_of`, oldest first, with a note saying how.
+
+    Per period: the newest vintage first seen at or before `as_of`. When
+    every vintage was first seen later (the platform's first pull was
+    2026-10-13, so every earlier period's first vintage carries that
+    stamp), the EARLIEST vintage is usable from the period's official
+    release time — the calendar's, else period end plus a conservative
+    lag — because the figure existed publicly from then, even though the
+    platform had not fetched it. That vintage may already carry revisions
+    published before the first pull: said in the note, never hidden.
+    A period that lies after `as_of` is an incorrect timestamp and is
+    never returned. Revisions first seen after `as_of` are invisible."""
+    from app.models.trading import MacroObservation
+
+    as_of = as_of if as_of.tzinfo else as_of.replace(tzinfo=timezone.utc)
+    spec = SERIES.get(label or "") or next((sp for sp in SERIES.values() if sp.get("fred") == fred_id), {})
+    freq = spec.get("freq", "M")
+    rel = release_times(db, label) if label else {}
+    if known_releases:
+        rel = {**rel, **known_releases}        # the row the engine is evaluating names its own release
+    rows = (db.query(MacroObservation).filter(MacroObservation.series == fred_id)
+            .order_by(MacroObservation.period.desc(), MacroObservation.first_seen_at.asc())
+            .limit(limit * 4).all())
+    by: dict[date, list] = {}
+    for o in rows:
+        by.setdefault(o.period, []).append(o)
+    chosen, note = [], {"known_at_time": 0, "release_timed": 0, "hidden_revisions": 0, "future_periods": 0}
+    for period, vints in by.items():
+        if period > as_of.date():
+            note["future_periods"] += 1
+            continue
+        vints.sort(key=lambda o: aware_dt(o.first_seen_at))
+        seen = [o for o in vints if aware_dt(o.first_seen_at) <= as_of]
+        if seen:
+            chosen.append(seen[-1])
+            note["known_at_time"] += 1
+            note["hidden_revisions"] += len(vints) - len(seen)
+            continue
+        key = _period_key(freq, period)
+        released = rel.get(key)
+        if released is None:
+            end = (period.replace(day=28) + timedelta(days=4)).replace(day=1) - timedelta(days=1) if freq in ("M", "Q") else period
+            if freq == "Q":
+                end = (key + timedelta(days=93)).replace(day=1) - timedelta(days=1)
+            if spec.get("pub_days") is not None:
+                lag = int(spec["pub_days"])            # the series' own publication lag (registry)
+            else:
+                extra = max(int(spec.get("lag_days", 0) or 0), 0)
+                lag = PUB_LAG_DAYS.get(freq, 31) + (extra + 7 if extra else 0)
+            released = datetime.combine(end, datetime.min.time(), tzinfo=timezone.utc) + timedelta(days=lag)
+        if aware_dt(released) <= as_of:
+            chosen.append(vints[0])
+            note["release_timed"] += 1
+    chosen.sort(key=lambda o: o.period)
+    note["basis"] = ("vintages first seen by the platform at or before the decision time; earlier periods by "
+                     "their release time (first stored vintage, which may already include revisions published "
+                     "before the platform's first pull)")
+    return chosen[-limit:], note
+
+
+def aware_dt(dt: datetime) -> datetime:
+    return dt if dt.tzinfo else dt.replace(tzinfo=timezone.utc)
 
 
 def revisions(db: Session, fred_id: str, period: date) -> list:
