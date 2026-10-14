@@ -391,7 +391,15 @@ async def brain_signal(
 
 
 DECISION_STATUSES = {"accepted", "executed", "rejected", "blocked", "filtered",
-                     "skipped", "paused", "ignored", "approved", "cancelled", "ok"}
+                     "skipped", "paused", "ignored", "approved", "cancelled", "ok",
+                     "error", "refused"}
+# v5.145 — an EXECUTOR refusal (v7 daab31b: status "error", gate=EXECUTOR-*,
+# stage=executor, executor_http) is a verdict too: the arm decided to trade
+# and the bridge said no. Filed as "rejected" (one status vocabulary); the
+# bot's own word stays in raw_payload, and the gate/stage/HTTP code are
+# read from there by the v7 page. Until 2026-10-14 these rows never
+# existed on either side — Telegram was their only witness.
+EXECUTOR_STATUSES = {"error": "rejected", "refused": "rejected"}
 
 
 def decision_identity(item: dict) -> tuple | None:
@@ -456,6 +464,7 @@ async def brain_decision(request: Request, db: Session = Depends(get_db),
             continue
         if status == "ok":
             status = "accepted"
+        status = EXECUTOR_STATUSES.get(status, status)
         event_time = parse_event_ts(item.get("ts") or item.get("timestamp") or item.get("time"))
         score = item.get("score", item.get("ai_score"))
         try:

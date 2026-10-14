@@ -1,3 +1,31 @@
+## 5.145 — an executor refusal is a verdict: gate, stage and HTTP code on the v7 page
+
+**No schema change.** Two status words added to the decision ingest's
+vocabulary (`error`, `refused` → filed as `rejected`, v7's word kept in
+`raw_payload`).
+
+    cd /srv/brotherbot && git pull --ff-only && docker compose build --no-cache app && docker compose up -d app && sleep 20 && docker compose exec -T app python -c "import app; print(app.__version__)" && docker compose exec -T app python -c "import urllib.request; print(urllib.request.urlopen('http://127.0.0.1:8000/readyz').read().decode())"
+
+The bot side's message of 2026-10-14 ~16:00Z (relayed by Shyam): the v7
+bridge's 403 "unauthorized" on every order was the NSSM environment block
+cutting off at an empty entry before `WEBHOOK_SECRET`, so the bridge never
+had a secret; fixed and witnessed at 15:55Z. v7 daab31b now records every
+executor refusal as a decision row (`gate=EXECUTOR-*`, `stage=executor`,
+`executor_http`) and mirrors it to `/webhooks/brain/decision`. The ask to
+the platform: show the new fields.
+- **Ingest** (`webhooks.DECISION_STATUSES`, `EXECUTOR_STATUSES`): a row
+  whose status is `error` or `refused` is a verdict (the arm decided to
+  trade and the bridge said no) and is filed as `rejected`. Before this
+  the ingest dropped such a status silently, so the bot side's new rows
+  would never have landed.
+- **v7 page** (`v7_view.gate_label`, `symbol_view`): the "why v7 did not
+  trade" table keys by v7's own `gate` tag with its stage and, for an
+  executor refusal, the HTTP code (`EXECUTOR-UNAUTHORIZED · executor
+  (HTTP 403)`); older rows without the keys fall back to the reason text
+  as before. Each market card prints gate · stage · executor HTTP · v7's
+  own status word under the last verdict.
+- Tests: `tests/test_v7_executor_refusal_5145.py` (1).
+
 ## 5.144 — a snapshot carries its version, GDP's "vs previous" is the prior quarter
 
 **No schema change.** Snapshot rows gain a `version` field; rows from an
