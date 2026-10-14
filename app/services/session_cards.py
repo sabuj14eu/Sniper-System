@@ -219,3 +219,128 @@ def sweep_cards(db: Session, now: datetime | None = None, builder=None) -> dict:
     db.commit()
     log.info("session cards %s: %d card(s), %d user(s)", session, len(picked["cards"]), n)
     return {"due": session, "sent": True, "cards": len(picked["cards"]), "users": n}
+
+
+# ── v5.153 — a card has a LIFE after it is written ───────────────────────
+# Shyam, 2026-10-14 19:20Z: the NEW YORK card still read "NVDA · BUY LIMIT ·
+# Entry 227.110 · pending orders only" seven hours after 12:31 UTC with NVDA
+# at 219. The card is a stored snapshot the page re-showed unchanged — a
+# STALE PLAN shown as ready, the exact Freshness-Law breach. Now every card
+# is REPLAYED against the closed candles stored since it was written and
+# says what a pending order at these levels would have done: PENDING (with
+# the live distance), FILLED → OPEN / TP1 HIT / TP2 HIT / SL HIT (with R),
+# EXPIRED (never touched by session end), or
+# NO DATA (no closed bar since — UNKNOWN, never "pending"). It is not a
+# fill record: nothing here knows whether an order was placed.
+LIFECYCLE_TFS = ("1m", "5m", "15m")                   # finest stored first
+
+
+def _num(txt):
+    try:
+        return float(str(txt).replace(",", ""))
+    except (TypeError, ValueError):
+        return None
+
+
+def _bars_since(db: Session, symbol: str, since: datetime, now: datetime):
+    from app.models.trading import Candle
+    from app.services.market_time import closed_only
+
+    for tf in LIFECYCLE_TFS:
+        rows = (db.query(Candle).filter(Candle.symbol == symbol, Candle.tf == tf, Candle.ts >= since, Candle.ts <= now)
+                .order_by(Candle.ts.asc()).limit(5000).all())
+        rows = closed_only(rows, tf, now)
+        if rows:
+            return tf, rows
+    return None, []
+
+
+def card_life(db: Session, card: dict, at: datetime, session_end: datetime, now: datetime | None = None) -> dict:
+    """Replay one card against closed candles since `at`. Pure read."""
+    from app.services.market_time import TF_SECONDS
+
+    now = aware(now or utcnow())
+    at, session_end = aware(at), aware(session_end)
+    sym, side, ot = card.get("symbol"), card.get("side"), card.get("order_type") or ""
+    entry, sl, tp1, tp2 = (_num(card.get(k)) for k in ("entry", "sl", "tp1", "tp2"))
+    base = {"state": "UNKNOWN", "why": "", "tf": None, "bars": 0, "price_now": None, "price_now_at": None,
+            "filled_at": None, "closed_at": None, "r": None, "r_now": None, "distance_pct": None,
+            "note": ("replay of closed candles since the card was written — what a pending order at these levels "
+                     "would have done; NOT a fill record; a bar touching SL and TP together counts as SL first")}
+    if None in (entry, sl, tp1, tp2) or side not in ("BUY", "SELL") or entry == sl:
+        return {**base, "why": "levels are not numeric — nothing to replay"}
+    tf, bars = _bars_since(db, sym, at, now)
+    if not bars:
+        return {**base, "state": "NO DATA",
+                "why": f"no closed {sym} candle stored since {at:%H:%M} UTC — UNKNOWN, not pending"}
+    dur = timedelta(seconds=TF_SECONDS.get(tf, 60))
+    is_buy, is_limit = side == "BUY", "LIMIT" in ot
+    risk = abs(entry - sl)
+    last = bars[-1]
+    out = {**base, "tf": tf, "bars": len(bars), "price_now": last.close, "price_now_at": (aware(last.ts) + dur).isoformat()}
+
+    def touched(b, level, from_below):             # from_below: the level is reached by the HIGH
+        return b.high >= level if from_below else b.low <= level
+
+    fill_from_below = (is_buy and not is_limit) or (not is_buy and is_limit)   # BUY STOP / SELL LIMIT sit above price
+    fill_i = next((i for i, b in enumerate(bars) if touched(b, entry, fill_from_below)), None)
+    if fill_i is None:
+        pct = round((entry - last.close) / last.close * 100, 2)
+        out["distance_pct"] = pct
+        if now >= session_end:
+            return {**out, "state": "EXPIRED",
+                    "why": f"never touched by session end ({session_end:%H:%M} UTC) — cancel at session end; last close {last.close:g}"}
+        return {**out, "state": "PENDING",
+                "why": f"not touched yet · {sym} closed {last.close:g} at {aware(last.ts) + dur:%H:%M} UTC · entry {pct:+.2f}% away"}
+    fb = bars[fill_i]
+    out["filled_at"] = (aware(fb.ts) + dur).isoformat()
+    # a bar that OPENS beyond the level gapped through it: the fill is the open, not the level
+    gapped = (fb.open > entry) if fill_from_below else (fb.open < entry)
+    out["gap"] = f"the {tf} bar at {aware(fb.ts):%H:%M} opened at {fb.open:g}, beyond {entry:g} — a fill would be at the open, not the level" if gapped else None
+    tp1_at = None
+    for b in bars[fill_i:]:
+        sl_hit = touched(b, sl, not is_buy)        # BUY: SL below (low); SELL: SL above (high)
+        tp1_hit = touched(b, tp1, is_buy)
+        tp2_hit = touched(b, tp2, is_buy)
+        when = (aware(b.ts) + dur).isoformat()
+        if sl_hit:                                 # same-bar SL+TP → SL first (adverse-first, conservative)
+            return {**out, "state": ("TP1 HIT then SL HIT" if tp1_at else "SL HIT"), "closed_at": when, "r": -1.0,
+                    "why": (f"filled {out['filled_at'][11:16]} UTC, stop {sl:g} touched {when[11:16]} UTC — −1R"
+                            + (f" (TP1 {tp1:g} was touched {tp1_at[11:16]} UTC before it)" if tp1_at else ""))}
+        if tp2_hit:
+            r = round(abs(tp2 - entry) / risk, 2)
+            return {**out, "state": "TP2 HIT", "closed_at": when, "r": r,
+                    "why": f"filled {out['filled_at'][11:16]} UTC, TP2 {tp2:g} touched {when[11:16]} UTC — +{r}R"}
+        if tp1_hit and tp1_at is None:
+            tp1_at = when
+    r_now = round(((last.close - entry) if is_buy else (entry - last.close)) / risk, 2)
+    out["r_now"] = r_now
+    if out["gap"]:
+        out["note"] = out["gap"] + "; " + out["note"]
+    if tp1_at:
+        return {**out, "state": "TP1 HIT · OPEN", "why": (f"filled {out['filled_at'][11:16]} UTC, TP1 {tp1:g} touched "
+                                                          f"{tp1_at[11:16]} UTC, TP2 not yet; now {r_now:+.2f}R at {last.close:g}")}
+    return {**out, "state": "FILLED · OPEN",
+            "why": f"filled {out['filled_at'][11:16]} UTC, neither stop nor target touched; now {r_now:+.2f}R at {last.close:g}"}
+
+
+def with_lifecycle(db: Session, records: list[dict], now: datetime | None = None) -> list[dict]:
+    """Attach `life` to every card of every stored record. A record whose
+    cards cannot be replayed keeps them with NO DATA; the page never
+    shows a bare level again."""
+    now = aware(now or utcnow())
+    for rec in records:
+        try:
+            at = aware(datetime.fromisoformat(rec["at"]))
+            _o, end = session_bounds(rec["session"], at)
+        except Exception:  # noqa: BLE001
+            at, end = now, now
+        for c in rec.get("cards") or []:
+            try:
+                c["life"] = card_life(db, c, at, end, now)
+            except Exception as exc:  # noqa: BLE001 — a replay fault is said, never hidden
+                c["life"] = {"state": "UNKNOWN", "why": f"replay fault: {type(exc).__name__}: {str(exc)[:80]}"}
+        states = [c["life"]["state"] for c in rec.get("cards") or []]
+        rec["life_summary"] = " · ".join(f"{c['symbol']} {c['life']['state']}" for c in rec.get("cards") or []) or ""
+        rec["all_closed"] = bool(states) and all(s not in ("PENDING", "FILLED · OPEN", "TP1 HIT · OPEN") for s in states)
+    return records

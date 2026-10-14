@@ -1762,9 +1762,10 @@ def live_page(request: Request, db: Session = Depends(get_db),
     log.info("live page: board %.2fs panels %.2fs (%d panels, focus=%s) total %.2fs",
              timing["board"], timing["panels"], len(pnl), focus or "-", timing["total"])
     from app.services.session_cards import latest as _cards
+    from app.services.session_cards import with_lifecycle
 
     try:
-        cards = _cards(db, now)
+        cards = with_lifecycle(db, _cards(db, now), now)      # v5.153 — a card says what became of it
     except Exception:  # noqa: BLE001
         cards = []
     return templates.TemplateResponse(request, "dash/live.html", {
