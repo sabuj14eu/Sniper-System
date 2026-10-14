@@ -11,7 +11,15 @@ ENGINE_TTL_S = 600
 
 
 def _compute(db) -> dict:
-    return as_json(board(db))
+    from app.services.macro_reactions import analysis, summary
+
+    b = board(db)
+    try:
+        b["reactions"] = {"summary": summary(db),
+                          "assets": {a: analysis(db, a) for a in ("GOLD", "SILVER", "US100")}}
+    except Exception as exc:                       # noqa: BLE001 — the evidence panel says FAULT, the engine still serves
+        b["reactions"] = {"fault": f"{type(exc).__name__}: {str(exc)[:120]}"}
+    return as_json(b)
 
 
 ENGINE = S.get_or_create("macro-engine", _compute, ttl_s=ENGINE_TTL_S, warm_in_sweep=True)

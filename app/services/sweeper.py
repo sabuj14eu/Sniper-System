@@ -272,6 +272,21 @@ def run_sweep(db: Session) -> dict:
             edb.close()
     except Exception:
         log.exception("engineering checks failed")
+    # v5.139 — economic-event reactions v2: every (release, asset) window that
+    # has closed, from closed candles, at most every 10 minutes. Own session.
+    try:
+        from app.database import SessionLocal as _SL2
+        from app.services.macro_reactions import maybe_record
+
+        rdb = _SL2()
+        try:
+            rec = maybe_record(rdb)
+            if rec and rec.get("written"):
+                result["macro_reactions"] = rec["written"]
+        finally:
+            rdb.close()
+    except Exception:
+        log.exception("macro reactions record failed")
     # v5.135 — one immutable soak record per soak day, by the sweeper, on
     # its own session for the same reason as the watchers above: the
     # board is computed over seven days of rows and its commit must never

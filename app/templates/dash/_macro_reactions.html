@@ -1,0 +1,52 @@
+{# 📐 HISTORICAL EVIDENCE — economic-event reactions v2 (v5.139). The
+   questions, answered per asset with their n; the ladder word beside every
+   bucket. Conventions are asserted; hit-rates measure how often the market
+   agreed. Nothing here is a signal. #}
+{% set E = engine %}
+{% if E.snap_ready and E.reactions %}
+{% set R = E.reactions %}
+<h2 class="text-xl font-bold text-white mt-6 mb-1">📐 Historical evidence — how Gold, Silver and US100 actually reacted to US releases</h2>
+<p class="text-sm text-slate-500 mb-3">Recorded from closed candles after each 240-minute window, one row per release and asset, never edited. Surprise = actual − consensus on a VALIDATED actual only; overlapping releases (±240 min) are stored and excluded from statistics; the newest 20% of each bucket is the time-ordered holdout. Ladder: <span class="text-slate-300">RECORDED → PRELIMINARY → VALIDATED → TRADING-USEFUL</span>, each with its n. {{ R.summary.rule if R.summary else '' }}</p>
+{% if R.fault %}
+<div class="bg-slate-900 border border-rose-700/50 rounded-xl p-3 mb-3 text-sm"><b class="text-rose-300">FAULT</b> <span class="text-slate-400">{{ R.fault }}</span></div>
+{% else %}
+{% set S = R.summary %}
+<div class="bg-slate-900 border border-slate-700 rounded-xl p-3 mb-3 text-xs text-slate-300" id="macro-reactions-summary">
+  <b class="text-slate-200">{{ S.n }} rows</b> over {{ S.events }} releases · validated surprises {{ S.validated }} · overlapping {{ S.overlapping }} (excluded) · full 5-min coverage {{ S.full_coverage }} · bars: {% for tf, n in S.by_tf.items() %}{{ tf }} {{ n }}{% if not loop.last %}, {% endif %}{% endfor %}
+  {% if S.oldest %}· from {{ S.oldest[:10] }} to {{ S.newest[:10] }}{% endif %}
+  <div class="text-slate-500 mt-1">by family: {% for f, n in S.by_family.items() %}{{ f }} {{ n }}{% if not loop.last %} · {% endif %}{% endfor %}{% if not S.by_family %}none yet — the recorder writes a row once a release's 240-minute window has closed and the asset has candles around it{% endif %}</div>
+</div>
+{% for asset in ('GOLD', 'SILVER', 'US100') %}{% set A = R.assets[asset] %}
+<details class="bg-slate-900 border border-slate-800 rounded-xl p-3 mb-3 text-sm" {% if asset == 'GOLD' %}open{% endif %}>
+  <summary class="cursor-pointer text-slate-200"><b>{{ asset }}</b> — {{ A.n_clean }} clean observations ({{ A.excluded_overlap }} overlapping excluded · {{ A.unverified_surprises }} unverified surprises not bucketed)</summary>
+  {% if not A.families %}<div class="text-xs text-slate-500 mt-2">no rows yet for {{ asset }}</div>{% else %}
+  <table class="w-full mt-2 text-xs">
+    <thead class="text-[10px] uppercase text-slate-600"><tr>
+      <th class="text-left p-1">family · surprise</th><th class="text-right p-1">n (search/holdout)</th>
+      <th class="text-right p-1">5m</th><th class="text-right p-1">15m</th><th class="text-right p-1">60m</th><th class="text-right p-1">240m</th>
+      <th class="text-right p-1">hit 60m</th><th class="text-right p-1">continued</th><th class="text-right p-1">adverse first</th>
+      <th class="text-right p-1">MFE / MAE 240</th><th class="text-left p-1">DXY · US10Y agree</th><th class="text-left p-1">ladder</th></tr></thead>
+    <tbody>
+    {% for fam in A.families %}{% for b in fam.buckets %}{% set st = b.all %}
+    <tr class="border-t border-slate-800 align-top">
+      <td class="p-1 text-slate-200">{{ fam.family }} <span class="text-slate-500">{{ b.sign }}{% if b.expected %} → {{ asset }} {{ 'UP' if b.expected > 0 else 'DOWN' }} by convention{% endif %}</span></td>
+      <td class="p-1 text-right font-mono">{{ st.n }} <span class="text-slate-600">({{ b.search.n }}/{{ b.holdout.n }})</span></td>
+      {% for h in (5, 15, 60, 240) %}{% set m = st['mean_' ~ h] %}
+      <td class="p-1 text-right font-mono {{ 'text-emerald-300' if m is not none and m > 0 else 'text-rose-300' if m is not none and m < 0 else 'text-slate-500' }}" title="n={{ st['n_' ~ h] }}">{% if m is none %}·{% else %}{{ '%+.2f'|format(m) }}%{% endif %}</td>
+      {% endfor %}
+      <td class="p-1 text-right font-mono">{% if st.hit_60_pct is not none %}{{ st.hit_60_pct }}% <span class="text-slate-600">[{{ st.hit_60_wilson_low }}+]</span>{% else %}·{% endif %}</td>
+      <td class="p-1 text-right font-mono">{% if st.continuation_pct is not none %}{{ st.continuation_pct }}% <span class="text-slate-600">({{ st.continued }}/{{ st.continued + st.reversed }})</span>{% else %}·{% endif %}</td>
+      <td class="p-1 text-right font-mono">{% if st.adverse_first_pct is not none %}{{ st.adverse_first_pct }}% <span class="text-slate-600">({{ st.adverse_first }}/{{ st.adverse_first_n }})</span>{% else %}·{% endif %}</td>
+      <td class="p-1 text-right font-mono">{% if st.mfe_240_mean is not none %}{{ '%.2f'|format(st.mfe_240_mean) }} / {{ '%.2f'|format(st.mae_240_mean) }}{% else %}·{% endif %}</td>
+      <td class="p-1 text-slate-400">{% for leg, c in b.confirmation.items() %}{{ leg }} {% if c.pct is not none %}{{ c.pct }}% ({{ c.agree }}/{{ c.n }}){% else %}·{% endif %}{% if not loop.last %} · {% endif %}{% endfor %}</td>
+      <td class="p-1"><b class="{{ {'TRADING-USEFUL':'text-emerald-300','VALIDATED':'text-emerald-200','PRELIMINARY':'text-amber-300','RECORDED':'text-slate-300'}.get(b.status, 'text-slate-500') }}">{{ b.status }}</b><div class="text-[10px] text-slate-500">{{ b.why }}{% if b.spread_cost_pct is not none %} · spread cost {{ '%.3f'|format(b.spread_cost_pct) }}%{% endif %} · bars {{ b.coverage.tf|join('/') }} ({{ b.coverage.full }} full, {{ b.coverage.partial }} partial)</div></td>
+    </tr>
+    {% endfor %}{% endfor %}
+    </tbody>
+  </table>
+  <p class="text-[10px] text-slate-500 mt-2">returns are % of the pre-release close at each horizon; "hit 60m" = share of 60-minute moves in the convention's direction with the Wilson lower bound; "continued" = the first move's sign held at 240 min; "adverse first" = the adverse excursion exceeded one pre-release ATR before the 240-min close landed the convention's way; MFE/MAE = mean favourable / adverse excursion in % over 240 min; "agree" = DXY / US10Y moved the convention's way at 60 min on the same releases. <code class="text-slate-300">GET /api/v1/macro/reactions?asset={{ asset }}</code></p>
+  {% endif %}
+</details>
+{% endfor %}
+{% endif %}
+{% endif %}

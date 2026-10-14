@@ -1,3 +1,62 @@
+## 5.139 — HISTORICAL EVIDENCE: economic-event reactions v2 (5/15/30/60/240 min, excursions, the ladder), the pipeline verifier, and why v7 rows carry no news_evidence
+
+**Schema: one NEW table, `macro_reactions` (created by `create_all` on restart; no ALTER).**
+
+    cd /srv/brotherbot && git pull --ff-only && docker compose build --no-cache app && docker compose up -d app && sleep 20 && docker compose exec -T app python -c "import app; print(app.__version__)" && docker compose exec -T app python -c "import urllib.request; print(urllib.request.urlopen('http://127.0.0.1:8000/readyz').read().decode())"
+    docker compose exec -T app python -m scripts.macro_pull          # ×3 until SOURCE HEALTH reads 31/31
+    docker compose exec -T app python -m scripts.macro_verify        # two witnesses per series: the calendar's previous vs the official series
+    docker compose exec -T app python -m scripts.macro_reactions     # the first backfill: counts by family and asset, the buckets
+
+Shyam's 2026-10-14 order, stages 2–5. Stage 1 (31/31) is his pastes.
+
+### Reactions v2 (`services/macro_reactions.py`, table `macro_reactions`)
+One row per USD release of a known family (CPI, core CPI, PCE, core PCE,
+PPI, NFP, ADP, unemployment, wages, claims, JOLTS, retail, GDP, ISM/PMI,
+FOMC) × asset (GOLD, SILVER, US100, DXY, US10Y), written by the sweeper
+every 10 min once release + 240 min + settle has passed, from CLOSED
+candles only: the pre-release close (the last bar closed at or before the
+release), returns at 5/15/30/60/240 min in %, highest high and lowest low
+inside 240 min, pre-release ATR % and spread, session, the timeframe used
+and which horizons it could not serve (a 5-min return needs 1m/5m bars;
+with 15m it is MISSING, never approximated), the release as known at
+measurement (actual, consensus, previous, source, VALIDATED or not,
+surprise and its z), and `overlap_n` (other USD releases inside ±240 min).
+Idempotent per (event, asset, ruleset); never edited.
+- **The read side** (`analysis`, the panel, `GET /api/v1/macro/reactions`):
+  per asset, per family × surprise sign (HIGHER/LOWER; FOMC has no sign),
+  time-ordered search/holdout (newest 20 %), means per horizon, hit-rate vs
+  the asserted convention with its Wilson lower bound, continuation (first
+  move's sign held at 240), adverse-first (adverse excursion ≥ one ATR
+  before a convention-way close), MFE/MAE, DXY and US10Y agreement on the
+  same releases. Overlapping rows and unverified surprises are excluded
+  and counted. The ladder: RECORDED (rows) → PRELIMINARY (≥5 clean) →
+  VALIDATED (holdout n≥20, Wilson low >50 %, same sign as search) →
+  TRADING-USEFUL (holdout mean 60-min move > 2× spread cost). Nothing here
+  grants a status by wording; every word carries its n.
+- Conventions are the publisher's and ASSERTED (hotter inflation / stronger
+  labour → USD and yields up, gold, silver, US100 down; claims and
+  unemployment the reverse); the hit-rate measures how often the market
+  agreed. That is the question, not the answer.
+
+### The v7 `news_evidence` absence — root cause, from v7's own code
+`bot.py` attaches `payload["_news_evidence"]` only AFTER the news gate
+(line 965, "[NEWS-EVIDENCE v1] observe-only"); `core/v7_status.
+record_decision` copies it into the mirrored record as `news_evidence` and
+strips None. A decision rejected earlier (grade, v4_rr, trust, structure,
+the news block itself) therefore never carries it — and GOLD's 56 recent
+v7 rows are all such rejections. The platform's reader reads the right
+key from the right store; it now says which absence it is: rows that carry
+`route`/`sensor_system` (same v7 main) prove the running v7 has the organ,
+so the absence is the gate order, not a missing deploy. Tested writer-shape
+→ ingest → reader. Whether v7 should attach the evidence before its early
+gates is the bot side's call (recorded in OPEN_ITEMS).
+
+### Verification (`scripts/macro_verify.py`)
+Per series: newest stored period, value, source, age, state; and TWO
+WITNESSES per indicator — the calendar's `previous` beside the official
+series' prior value in the calendar's unit, AGREES or DIFFERS (a revision
+or a unit mistake, named for a human to read).
+
 ## 5.138 — FRED answers the stock client: no custom user agent to FRED; the BLS fallback reads "-" as absent
 
 **No schema change.**

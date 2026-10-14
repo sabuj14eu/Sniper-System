@@ -1,3 +1,32 @@
+## 2026-10-14 (11:30Z) — 5.139: reactions v2 built; news_evidence root cause is v7's gate order; the host :8000 listener is the old systemd unit (to confirm)
+
+- **Reactions v2** (CHANGELOG 5.139): first backfill is Shyam's paste
+  `scripts.macro_reactions`; the counts by family and asset it prints ARE
+  the completion report's numbers — nothing is claimed before they exist.
+  Depth is bounded by the candle store (1m retention 90 d by config, the
+  box shows ~1 week of 1m; 15m since August), so 5-min returns exist for
+  the newest releases only and most rows carry 15-min resolution, said
+  per row. CPI/NFP/PCE buckets will read RECORDED for months: n is the
+  truth.
+- **news_evidence**: `bot.py:965` attaches it after the news gate;
+  `v7_status.record_decision` mirrors it as `news_evidence` when present.
+  GOLD's 56 rows are earlier rejections. BOT SIDE decision: attach the
+  evidence record before the early gates (one line moved up), or accept
+  that it speaks only for decisions that reach the news gate. Read-only
+  paste that proves it from the stored rows (prints the newest 10 GOLD
+  v7 rows: ts · status · reason · which of route/sensor_system/
+  news_evidence are present):
+  `docker compose exec -T app python -c "from app.database import SessionLocal; from app.models.trading import DecisionEvent as D; db=SessionLocal(); [print(r.event_time, r.status, (r.reason or '')[:40], [k for k in ('route','sensor_system','news_evidence') if (r.raw_payload or {}).get(k)]) for r in db.query(D).filter(D.symbol=='GOLD', D.system=='v7').order_by(D.id.desc()).limit(10)]"`
+- **Host :8000**: `docs/DEPLOYMENT.md` documents the pre-docker systemd
+  unit `brotherbot.service` (uvicorn on 127.0.0.1:8000 from
+  /srv/brotherbot/.venv). The old readyz shape matches that era. Confirm
+  with `ss -ltnp | grep ':8000'` and `systemctl status brotherbot`; if it
+  is that unit it binds loopback only (not reachable from outside) and
+  serves whatever code was in memory at its last restart. Stopping it is
+  Shyam's and the bot side's decision (the box is shared); the platform
+  never kills a process. Caddy → app:8000 (compose network) is the live
+  path either way.
+
 ## 2026-10-14 (10:20Z) — FRED answers the host in 0.19 s and times out inside the container: the client, not the source
 
 5.137's first pull: every FRED series `ReadTimeout` after three 45 s

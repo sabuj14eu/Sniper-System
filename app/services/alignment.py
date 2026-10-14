@@ -95,14 +95,19 @@ def _news_evidence_scan(db: Session, symbol: str) -> dict:
     at all, or rows that predate / lack the organ."""
     rows = (db.query(DecisionEvent).filter(DecisionEvent.symbol == symbol, DecisionEvent.system == "v7")
             .order_by(DecisionEvent.id.desc()).limit(60).all())
-    out = {"row": None, "scanned": len(rows), "newest_at": None}
+    out = {"row": None, "scanned": len(rows), "newest_at": None, "siblings": 0}
+    siblings = 0
     for r in rows:
         if out["newest_at"] is None:
             out["newest_at"] = aware(r.event_time) if getattr(r, "event_time", None) else None
-        ne = (r.raw_payload or {}).get("news_evidence")
+        p = r.raw_payload or {}
+        if p.get("route") or p.get("sensor_system"):
+            siblings += 1
+        ne = p.get("news_evidence")
         if isinstance(ne, dict):
             out["row"] = ne
             break
+    out["siblings"] = siblings
     return out
 
 
@@ -233,8 +238,24 @@ def evidence_alignment(db: Session, symbol: str, now: datetime | None = None,
                     absent_why = (f"{scan['scanned']} v7 rows scanned, newest stamped {-age:.1f}h IN THE FUTURE — a clock fault "
                                   "on the sender's stamp, not a reading; none carries news_evidence")
                 else:
-                    absent_why = (f"{scan['scanned']} v7 rows scanned, newest {age:.1f}h ago, none carries news_evidence — "
-                                  "the bot box runs a v7 without the organ, or its decisions predate it")
+                    # v5.139 — READ FROM v7's OWN CODE (bot.py, 2026-10-14): the
+                    # evidence record is attached AFTER the news gate, so a
+                    # decision rejected earlier (grade, v4_rr, trust, structure,
+                    # the news block itself) never carries it. Rows that carry
+                    # the organ's siblings (`route`, `sensor_system`, written by
+                    # the same v7 main) prove the running v7 HAS the organ; the
+                    # absence is then the gate order, not a missing deploy.
+                    sib = scan.get("siblings", 0)
+                    if sib:
+                        absent_why = (f"{scan['scanned']} v7 rows scanned, newest {age:.1f}h ago, none carries "
+                                      f"news_evidence; {sib} carry route/sensor_system, so the running v7 has the "
+                                      "organ — every one of these decisions was rejected BEFORE the news-evidence "
+                                      "line (v7 attaches it only after the news gate); the organ speaks on the "
+                                      "first decision that reaches that line")
+                    else:
+                        absent_why = (f"{scan['scanned']} v7 rows scanned, newest {age:.1f}h ago, none carries "
+                                      "news_evidence and none carries route/sensor_system — the bot box runs a v7 "
+                                      "without the organ, or its decisions predate it")
             sources.append(source("macro pressure (v7 news-evidence-v1)", "macro", UNKNOWN, False, "ABSENT",
                                   "no v7 row carries news_evidence yet", why_not=absent_why))
         else:
