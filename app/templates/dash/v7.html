@@ -106,7 +106,7 @@ PLATFORM_SECRET=&lt;the platform's BB_BRAIN_WEBHOOK_SECRET&gt;</pre>
     <div class="text-slate-400 font-mono">{% if c.live_logins.get(t.id) %}<span class="text-slate-600">acct {{ c.live_logins.get(t.id) }}</span> {% endif %}{{ t.direction }} {{ t.entry_price | px(c.symbol) }}
       {% if t.sl %}· SL {{ t.sl | px(c.symbol) }}{% endif %}
       {% if t.tp %}· TP {{ t.tp | px(c.symbol) }}{% endif %} · {{ t.status }}
-      {% if t.lots %}<span class="text-slate-600">{{ t.lots }} lots</span>{% endif %}</div>
+      {% if t.lots %}<span class="text-slate-600">{{ t.lots }} lots</span>{% endif %}{% for fl in c.live_flags.get(t.id, []) %}<div class="text-[10px] {{ 'text-rose-300' if fl.startswith('CONTRADICTED') else 'text-amber-300' }}">⚠ {{ fl }}</div>{% endfor %}</div>
     {% endfor %}
   </div>
   {% endif %}
