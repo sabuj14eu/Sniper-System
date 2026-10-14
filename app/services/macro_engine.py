@@ -326,7 +326,11 @@ def indicator_facts(db: Session, label: str, row: dict | None, now: datetime,
     # the official series
     series: list[tuple[date, float]] = []
     if spec.get("fred"):
-        hist = src.series_history(db, spec["fred"], limit=HISTORY_N + 24)
+        # v5.151 — POINT-IN-TIME: the vintage known at `now`, never today's
+        known = ({src._period_key(spec.get("freq", "M"), ref_for(spec, release)): aware(row["period"])}
+                 if (release is not None and row and row.get("period")) else None)
+        hist, pit = src.series_as_of(db, spec["fred"], now, limit=HISTORY_N + 24, label=label, known_releases=known)
+        out["pit"] = pit
         raw = [(o.period, o.value) for o in hist]
         series = derived_series(raw, src.transform_for(out["title"], spec), spec.get("scale", 1.0),
                                 spec.get("freq", "M"))
@@ -362,7 +366,7 @@ def indicator_facts(db: Session, label: str, row: dict | None, now: datetime,
                     out["state"] = src.RELEASED_WITH_ACTUAL
                     out["validated"] = True
                     # revisions of the reference period as seen here
-                    revs = src.revisions(db, spec["fred"], d)
+                    revs = [r for r in src.revisions(db, spec["fred"], d) if src.aware_dt(r.first_seen_at) <= now]
                     if len(revs) > 1:
                         out["state"] = src.REVISED
                         out["revision_note"] = (f"{len(revs)} vintages seen for {d}: "
@@ -461,6 +465,16 @@ def indicator_facts(db: Session, label: str, row: dict | None, now: datetime,
         out["contribution"] = round(out["sign"] * _clamp(out["z"]), 3)
     out["quality"] = round(0.4 * (out["actual"] is not None) + 0.2 * (out["consensus"] is not None)
                            + 0.2 * (out["z"] is not None) + 0.2 * (out["freshness"] == "FRESH"), 2)
+    # v5.151 — DECISION ELIGIBILITY is its own word: a figure may be
+    # retrieved, fresh, released and valid and still not be one the engine
+    # may score (preliminary, lagged, unresolved). One word, one fact.
+    if out["contribution"] is not None and out["validated"] and out["freshness"] == "FRESH":
+        out["eligibility"] = "ELIGIBLE"
+    else:
+        why = (out["state"] if out["state"] not in (src.RELEASED_WITH_ACTUAL, src.REVISED)
+               else "STALE" if out["freshness"] != "FRESH" else "no z (history too short)" if out["z"] is None
+               else "not validated")
+        out["eligibility"] = f"NOT ELIGIBLE: {why}"
     out["interpretation"] = _interpret(out)
     out["implication"] = _implication(out)
     return out
@@ -830,6 +844,20 @@ def market_confirmation(assets: dict, components: dict, db: Session) -> dict:
     return out
 
 
+def _eligibility(facts: list[dict]) -> dict:
+    """v5.151 — how many indicators the engine may score right now, and
+    why the rest may not: separate from source, retrieval, freshness,
+    release and validity, which are the series' statuses, not the
+    decision's."""
+    from collections import Counter
+
+    reasons = Counter(f.get("eligibility", "NOT ELIGIBLE: unknown") for f in facts
+                      if not str(f.get("eligibility", "")).startswith("ELIGIBLE"))
+    eligible = sum(1 for f in facts if str(f.get("eligibility", "")).startswith("ELIGIBLE"))
+    return {"eligible": eligible, "total": len(facts), "reasons": dict(reasons.most_common()),
+            "note": "ELIGIBLE = released, validated, fresh and carrying a z; anything else is shown, never scored"}
+
+
 def track_record(db: Session) -> dict:
     """The recorded engine calls, scored after their horizon — per asset,
     with n and the Evidence Law word."""
@@ -951,6 +979,7 @@ def board(db: Session, now: datetime | None = None) -> dict:
         "indicators": facts, "components": components, "context_weights": boost,
         "weights": w, "weights_source": w_source, "assets": assets,
         "confirmation": confirmation, "track_record": record,
+        "eligibility": _eligibility(facts),
         "layers": {
             "data_completeness": {"pct": completeness, "with_actual": len(with_actual),
                                   "scoreable": len(scoreable), "indicators": len(facts),

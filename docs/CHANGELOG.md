@@ -1,3 +1,51 @@
+## 5.151 — P0 data integrity: point-in-time vintages, release-time facts, spreads are points, decision eligibility is its own word
+
+**No schema change.** Stored reaction rows keep their raw point spreads;
+the conversion is at read time and names its point source.
+
+    cd /srv/brotherbot && git pull --ff-only && docker compose build --no-cache app && docker compose up -d app && sleep 20 && docker compose exec -T app python -c "import app; print(app.__version__)" && docker compose exec -T app python -c "import urllib.request; print(urllib.request.urlopen('http://127.0.0.1:8000/readyz').read().decode())"
+    docker compose exec -T app python -m scripts.macro_reactions
+
+Shyam's review order of 2026-10-14 (P0 items 1–4). Failures found and
+what each became:
+- **FAILURE: every reaction's surprise was built with today's knowledge.**
+  `record_all` passed its own `now` into `_facts_for`, so a July release
+  read the October vintage of its series. Now the facts are built at the
+  release's own clock (window close), and `indicator_facts` reads
+  `series_as_of(now)`: per period the newest vintage first seen at or
+  before the decision time; an earlier period's FIRST vintage is usable
+  from its release time (the calendar's, else month end + 45 d / quarter
+  end + 100 d / week + 6 d, conservative); a revision first seen later is
+  invisible; a period after the decision time is an incorrect timestamp
+  and never returned. The engine's `pit` note says how many periods were
+  known at the time, how many by release time, how many revisions were
+  hidden. LIMITATION, stated: the platform's first pull was 2026-10-13, so
+  a first vintage stored then may already carry revisions published
+  before that date; ALFRED vintages are not fetched.
+- **FAILURE: Silver's "transaction cost" was 1000× too large, Gold's
+  100×.** The MT5 reporter copies `rates.spread`, which is in POINTS; the
+  reaction read model divided it by price as if it were a price. GOLD's
+  "0.15–0.20 %" was 7 points = $0.07 = 0.0016 %; SILVER's would read
+  ~39 % for 25 points = $0.025 = 0.04 %. `point_size(db, asset)` converts
+  through the broker's digits when the reporter witnessed them
+  (instrument-spec-v1), else the platform's precision table, and says
+  which on the page. Commission is not in the candle data and is said to
+  be absent. TRADING-USEFUL therefore compares a 60-min move with twice
+  the corrected spread cost; no bucket is at that rung anyway.
+- **Decision eligibility** is a sixth word, apart from source,
+  retrieval, observation, release and validity: ELIGIBLE = released,
+  validated, fresh and carrying a z; everything else is shown with its
+  reason and never scored. The summary prints eligible/total and the
+  reasons.
+- Tests `tests/test_macro_integrity_5151.py` (4): point-in-time
+  vintages and future periods; release-time facts in the recorder;
+  duplicate calendar rows are one release and one reaction row; an open
+  window is never a row; point-size regression for GOLD, SILVER, US100
+  with and without a broker spec row; eligibility on the board and the
+  page. Correlated-group single vote (5136), overlap (5139/5142),
+  missing observation (5143), alignment (5137/5141) and the sensor clock
+  (5148) were already pinned.
+
 ## 5.150 — a bias row names who said it and what its number is
 
 **No schema change.**
