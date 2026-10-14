@@ -103,6 +103,7 @@ INDICATORS: dict[str, dict] = {
     "CPI":                      {"component": "inflation", "kind": "flow", "sign": +1, "weight": 2, "group": "cpi"},
     "CPI Core YoY":             {"component": "inflation", "kind": "flow", "sign": +1, "weight": 3, "group": "cpi"},
     "CPI YoY":                  {"component": "inflation", "kind": "flow", "sign": +1, "weight": 2, "group": "cpi"},
+    "ADP Weekly":               {"component": "labour", "kind": "flow", "sign": +1, "weight": 1, "group": "payrolls"},
     "PPI Core":                 {"component": "inflation", "kind": "flow", "sign": +1, "weight": 1, "group": "ppi"},
     "PPI":                      {"component": "inflation", "kind": "flow", "sign": +1, "weight": 1, "group": "ppi"},
     "ISM Manufacturing Prices": {"component": "inflation", "kind": "stock", "sign": +1, "weight": 1, "group": "ism_prices"},
@@ -196,6 +197,18 @@ def derived_series(values: list[tuple[date, float]], transform: str, scale: floa
         elif transform == "pct12" and i >= 12 and values[i - 12][1]:
             out.append((d, (v / values[i - 12][1] - 1.0) * 100.0))
     return out
+
+
+def prior_period(freq: str, period: date) -> date:
+    """The period one cycle before `period`, in the series' own stamps."""
+    if freq == "M":
+        return (period.replace(day=1) - timedelta(days=1)).replace(day=1)
+    if freq == "Q":
+        return (period.replace(day=1) - timedelta(days=1)).replace(day=1, month=((period.month - 4) % 12) + 1,
+                                                                   year=period.year - (1 if period.month <= 3 else 0))
+    if freq == "W":
+        return period - timedelta(days=7)
+    return period - timedelta(days=1)
 
 
 def reference_period(freq: str, release: date) -> date:
@@ -295,14 +308,19 @@ def indicator_facts(db: Session, label: str, row: dict | None, now: datetime,
                         out["state"] = src.REVISED
                         out["revision_note"] = (f"{len(revs)} vintages seen for {d}: "
                                                 + " → ".join(f"{r.value:g}" for r in revs))
-                if len(usable) >= 2:
-                    pd_, pv = usable[-2]
+                # v5.140 — the previous reading is the EXACT prior period (UMich on
+                # FRED lags a month; "the row before" was July beside a September
+                # calendar). Absent → no comparison, never a different month.
+                prior = prior_period(spec.get("freq", "M"), d)
+                prev_hit = [(pd_, pv) for pd_, pv in usable if pd_ == prior]
+                if prev_hit:
+                    pd_, pv = prev_hit[0]
                     if out["previous"] is None:
                         out["previous"], out["previous_source"] = pv, f"FRED:{spec['fred']}"
                     elif abs(pv - out["previous"]) > 1e-6 and out["previous_source"] == "calendar":
                         out["revision"] = round(pv - out["previous"], 4)
                         out["revision_note"] = (f"the calendar's previous {out['previous']:g} now reads "
-                                                f"{pv:g} on FRED ({out['revision']:+g}): revised")
+                                                f"{pv:g} on FRED for {pd_} ({out['revision']:+g}): revised")
                 # freshness of the source: how far the newest period is behind now
                 age_d = (now.date() - series[-1][0]).days
                 limit = {"W": 21, "M": 75, "Q": 150, "D": 10}.get(spec.get("freq", "M"), 75)

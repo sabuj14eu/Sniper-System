@@ -1,3 +1,30 @@
+## 2026-10-14 (12:10Z) — FIRST VERIFIED RUN: 31/31 fresh; two witnesses 9/15; backfill 579 rows; :8000 is not ours and not the old unit
+
+- **Pipeline (stage 1) VERIFIED by Shyam's pastes**: three pulls 10/10 each,
+  `SOURCE HEALTH OK · 31/31 fresh`; 1,913 observations in the first run,
+  0 new on the re-reads (incremental works). Two-witness check: 9 agree,
+  15 differ → four faults fixed in 5.140 (ADP units, weekly ADP row, CPI
+  y/y NSA, exact prior period); the rest are revisions (new home sales,
+  housing starts, retail, durable goods, PPI: the series moved after the
+  calendar printed) and GDP's non-comparable "previous".
+- **news_evidence (stage 2) CONFIRMED from the rows**: the two newest GOLD
+  v7 rows (11–12 Oct) carry `route` + `sensor_system` and were "blocked
+  source gate: pine_mirror refused" — refused BEFORE the evidence line;
+  the September rows predate the organ. Bot side's call: attach the
+  evidence record before the early gates, or accept it speaks only for
+  decisions that reach the news gate.
+- **Reactions (stage 3)**: 579 rows over 138 releases, 1m bars on 528 of
+  them (the 1m store is deeper than the data page suggested), 15m on 51;
+  US10Y only 27 (its candle symbol retired 27 Aug). 471 "overlapping" were
+  the speech pollution — re-read after 5.140's prune.
+- **Host :8000**: `LISTEN 127.0.0.1:8000`, process hidden from an
+  unprivileged `ss`, and `brotherbot.service` does not exist. Loopback
+  only, so not exposed. Most likely another tenant's service (the brain
+  dashboard backend). One read-only line names it:
+  `sudo ss -ltnp | grep ':8000'; docker ps --format '{{.Names}} {{.Ports}}' | grep 8000`.
+  Not ours to stop; recorded so the next person does not read its
+  "ready" as the platform's.
+
 ## 2026-10-14 (11:30Z) — 5.139: reactions v2 built; news_evidence root cause is v7's gate order; the host :8000 listener is the old systemd unit (to confirm)
 
 - **Reactions v2** (CHANGELOG 5.139): first backfill is Shyam's paste

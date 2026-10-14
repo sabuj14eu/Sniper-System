@@ -103,6 +103,7 @@ CATEGORIES = [
         (r"consumer confidence", "CB Consumer Confidence", True),
     ]),
     ("Labor market", [
+        (r"\badp\b.*weekly|weekly.*\badp\b", "ADP Weekly", True),
         (r"\badp\b", "ADP Employment", True),
         (r"^(?!.*\badp\b).*non-?farm", "Non-Farm Payrolls", True),
         (r"unemployment rate", "Unemployment Rate", False),

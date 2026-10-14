@@ -13,7 +13,7 @@ from datetime import datetime, timezone
 
 from app.database import SessionLocal
 from app.services import macro_sources as src
-from app.services.macro_engine import derived_series, reference_period
+from app.services.macro_engine import derived_series, prior_period, reference_period
 from app.services.macro_scorecard import CATEGORIES, _match, parse_number
 from app.models.trading import EconomicEvent
 
@@ -56,10 +56,21 @@ def main() -> int:
             ref = reference_period(spec.get("freq", "M"), e.event_time.date())
             usable = [(d, v) for d, v in series if d <= ref]
             cal_prev = parse_number(e.previous)
-            if len(usable) < 2 or cal_prev is None:
-                print(f"  {label:26s} {e.title[:30]:30s} calendar previous {e.previous:>8s} · series: not enough history")
+            if not usable or cal_prev is None:
+                print(f"  {label:26s} {e.title[:30]:30s} calendar previous {e.previous:>8s} · series: no period ≤ {ref}")
                 continue
-            d, v = usable[-2]
+            if label == "GDP":
+                print(f"  {label:26s} {e.title[:30]:30s} calendar previous {e.previous:>8s} · not comparable: ForexFactory's "
+                      "previous for GDP is the PRIOR ESTIMATE of the same quarter, which the current vintage no longer holds")
+                continue
+            # the calendar's previous names the period BEFORE the one this row released
+            want = prior_period(spec.get("freq", "M"), usable[-1][0])
+            hit = [(d, v) for d, v in usable if d == want]
+            if not hit:
+                print(f"  {label:26s} {e.title[:30]:30s} calendar previous {e.previous:>8s} · series lacks {want} "
+                      f"(newest {usable[-1][0]}: the source lags the calendar) · NOT COMPARABLE")
+                continue
+            d, v = hit[0]
             tol = max(abs(cal_prev) * 0.02, 0.05)
             word = "AGREES" if abs(v - cal_prev) <= tol else "DIFFERS (revision or unit?)"
             agree += word == "AGREES"
