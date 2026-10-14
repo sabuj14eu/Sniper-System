@@ -97,6 +97,42 @@ FAMILIES: list[tuple[str, str]] = [
     (r"\bism\b|\bpmi\b", "PMI"),
     (r"fomc statement|fomc meeting minutes|federal funds rate|fed interest rate|fomc economic projections", "FOMC"),
 ]
+# v5.142 — ONE REPORT, SEVERAL ROWS. The Employment Situation is three
+# calendar rows at the same minute (NFP, unemployment rate, earnings); the
+# CPI report is two (headline, core); ISM is two (PMI, prices). They are one
+# release of one report and never "overlap" each other — counting them as
+# overlaps made every NFP, CPI, PPI and PMI row overlapping with itself and
+# left 12 clean rows per asset out of 73. A row at the same minute from a
+# DIFFERENT report (claims printed beside CPI on a Thursday) is still an
+# overlap: two reports moved the same bars.
+SAME_REPORT: list[frozenset] = [frozenset({"NFP", "UNEMPLOYMENT", "WAGES"}), frozenset({"CPI", "CORE_CPI"}),
+                                frozenset({"PCE", "CORE_PCE"})]
+
+
+def same_report(fam_a: str | None, fam_b: str | None) -> bool:
+    if not fam_a or not fam_b:
+        return False
+    if fam_a == fam_b:
+        return True
+    return any(fam_a in g and fam_b in g for g in SAME_REPORT)
+
+
+def overlaps_of(event, others: list[tuple[int, datetime, str | None]], fam: str | None) -> list[int]:
+    """Ids of the other releases that contaminate this one's window: inside
+    ±OVERLAP_MIN, except rows of the same report at the same minute."""
+    at = aware(event.event_time)
+    out = []
+    for i, t, f in others:
+        if i == event.id:
+            continue
+        if abs((t - at).total_seconds()) > OVERLAP_MIN * 60:
+            continue
+        if t == at and same_report(fam, f):
+            continue
+        out.append(i)
+    return out
+
+
 # the publisher's convention: for a HIGHER print, which way each asset "should" go
 CONVENTION_UP_FAMILIES = {"CPI", "CORE_CPI", "PCE", "CORE_PCE", "PPI", "NFP", "ADP", "WAGES",
                           "JOLTS", "RETAIL", "GDP", "PMI"}
@@ -285,17 +321,34 @@ def record_all(db: Session, now: datetime | None = None, lookback_days: int = LO
     events = [e for e in events if family_of(e.title)]
     if limit_events:
         events = events[-limit_events:]
-    # overlap: other USD releases of a known family inside ±OVERLAP_MIN
-    times = [(e.id, aware(e.event_time)) for e in events]
+    # overlap: other USD releases of a known family inside ±OVERLAP_MIN,
+    # the same report's sibling rows excepted (v5.142)
+    times = [(e.id, aware(e.event_time), family_of(e.title)) for e in events]
+    fam_of = {i: f for i, _t, f in times}
     have = {(r.event_id, r.asset) for r in
             db.query(MacroReaction.event_id, MacroReaction.asset).filter(MacroReaction.ruleset == RULE).all()}
+    # v5.142 — the rule changed, so stored rows are re-marked under it: the
+    # measurement (returns, excursions) never changes, only the flag that
+    # says whether another report shared the window
+    remarked = 0
+    ids_here = {i for i, _t, _f in times}
+    for r in db.query(MacroReaction).filter(MacroReaction.ruleset == RULE, MacroReaction.event_id.in_(ids_here)).all():
+        ev = next((e for e in events if e.id == r.event_id), None)
+        if ev is None:
+            continue
+        ov = overlaps_of(ev, times, fam_of.get(ev.id))
+        if r.overlap_n != len(ov):
+            r.overlap_n, r.overlap_ids = len(ov), ov[:20]
+            remarked += 1
+    if remarked:
+        db.commit()
     written: dict[str, int] = {}
     by_asset: dict[str, int] = {}
     skipped_window = 0
     no_bars = 0
     for e in events:
         at = aware(e.event_time)
-        overlap = [i for i, t in times if i != e.id and abs((t - at).total_seconds()) <= OVERLAP_MIN * 60]
+        overlap = overlaps_of(e, times, fam_of.get(e.id))
         facts = None
         for asset in assets:
             if (e.id, asset) in have:
@@ -318,7 +371,7 @@ def record_all(db: Session, now: datetime | None = None, lookback_days: int = LO
         db.commit()
     return {"rule": RULE, "events": len(events), "written": sum(written.values()),
             "by_family": written, "by_asset": by_asset, "window_open": skipped_window, "no_bars": no_bars,
-            "no_bars_or_open": skipped_window + no_bars, "pruned": pruned}
+            "no_bars_or_open": skipped_window + no_bars, "pruned": pruned, "remarked": remarked}
 
 
 def maybe_record(db: Session, now: datetime | None = None) -> dict | None:

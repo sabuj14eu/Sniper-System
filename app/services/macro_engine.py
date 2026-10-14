@@ -199,6 +199,11 @@ def derived_series(values: list[tuple[date, float]], transform: str, scale: floa
     return out
 
 
+def ref_for(spec: dict, release: date) -> date:
+    """`reference_period` with the series' own frequency and lag."""
+    return reference_period(spec.get("freq", "M"), release, int(spec.get("lag_days", 0) or 0))
+
+
 def prior_period(freq: str, period: date) -> date:
     """The period one cycle before `period`, in the series' own stamps."""
     if freq == "M":
@@ -211,12 +216,21 @@ def prior_period(freq: str, period: date) -> date:
     return period - timedelta(days=1)
 
 
-def reference_period(freq: str, release: date) -> date:
+def reference_period(freq: str, release: date, lag_days: int = 0) -> date:
     """The latest period a release on `release` can be FOR. Monthly data
     describes the month before the release month; quarterly the quarter
-    that ended before it; weekly the week ending before the release day."""
+    that ended before it; weekly the week ending before the release day.
+
+    v5.142 — `lag_days` is the series' own publication lag, from its
+    registry entry: Trade Balance and JOLTS print ~5 weeks after the month
+    (an October 6th release is AUGUST's figure), UMich's preliminary print
+    describes the release month itself. The month is taken from
+    `release − lag_days`, then the month before it; a negative lag moves
+    forward. One global rule was wrong for three series — see OPEN_ITEMS
+    2026-10-14 13:30Z."""
     if freq == "M":
-        return release.replace(day=1) - timedelta(days=1)
+        anchor = release - timedelta(days=lag_days)
+        return anchor.replace(day=1) - timedelta(days=1)
     if freq == "Q":
         # a quarter's figure releases ≥ 4 weeks after the quarter ends, and
         # the FINAL estimate ~13 weeks after; the NEXT quarter's start date is
@@ -293,7 +307,7 @@ def indicator_facts(db: Session, label: str, row: dict | None, now: datetime,
         series = derived_series(raw, src.transform_for(out["title"], spec), spec.get("scale", 1.0))
         out["history_n"] = len(series)
         if series:
-            ref = reference_period(spec.get("freq", "M"), release) if release else series[-1][0]
+            ref = ref_for(spec, release) if release else series[-1][0]
             usable = [(d, v) for d, v in series if d <= ref]
             if usable:
                 d, v = usable[-1]

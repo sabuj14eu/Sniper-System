@@ -97,12 +97,15 @@ SERIES: dict[str, dict] = {
     "Initial Jobless Claims":   {"fred": "ICSA", "transform": "level", "scale": 0.001, "unit": "K", "freq": "W"},
     "ADP Employment":           {"fred": "ADPMNUSNERSA", "transform": "diff", "scale": 0.001, "unit": "K", "freq": "M"},
     "ADP Weekly":               {"fred": None, "why": "ADP's weekly preliminary estimate has no official series"},
-    "JOLTS Job Openings":       {"fred": "JTSJOL", "transform": "level", "scale": 0.001, "unit": "M", "freq": "M"},
+    "JOLTS Job Openings":       {"fred": "JTSJOL", "transform": "level", "scale": 0.001, "unit": "M", "freq": "M",
+                                 "lag_days": 20},      # prints ~5 weeks after the month: a Sept 30 / Oct 7 release is AUGUST
     # inflation
     "CPI":                      {"fred": "CPIAUCSL", "transform": "pct", "scale": 1.0, "unit": "%", "freq": "M", "bls": "CUSR0000SA0"},
-    "CPI YoY":                  {"fred": "CPIAUCNS", "transform": "pct12", "scale": 1.0, "unit": "%", "freq": "M", "bls": "CUUR0000SA0"},
+    "CPI YoY":                  {"fred": "CPIAUCNS", "transform": "pct12", "scale": 1.0, "unit": "%", "freq": "M", "bls": "CUUR0000SA0",
+                                 "revised": False},    # the NSA index is never revised: a gap is period or transform, not a revision
     "CPI Core":                 {"fred": "CPILFESL", "transform": "pct", "scale": 1.0, "unit": "%", "freq": "M", "bls": "CUSR0000SA0L1E"},
-    "CPI Core YoY":             {"fred": "CPILFENS", "transform": "pct12", "scale": 1.0, "unit": "%", "freq": "M", "bls": "CUUR0000SA0L1E"},
+    "CPI Core YoY":             {"fred": "CPILFENS", "transform": "pct12", "scale": 1.0, "unit": "%", "freq": "M", "bls": "CUUR0000SA0L1E",
+                                 "revised": False},
     "PPI":                      {"fred": "PPIFIS", "transform": "pct", "scale": 1.0, "unit": "%", "freq": "M"},
     "PPI Core":                 {"fred": "PPIFES", "transform": "pct", "scale": 1.0, "unit": "%", "freq": "M"},
     "Core PCE":                 {"fred": "PCEPILFE", "transform": "pct", "scale": 1.0, "unit": "%", "freq": "M"},
@@ -110,7 +113,8 @@ SERIES: dict[str, dict] = {
     # consumer
     "Retail Sales MoM":         {"fred": "RSAFS", "transform": "pct", "scale": 1.0, "unit": "%", "freq": "M"},
     "Core Retail Sales MoM":    {"fred": "RSFSXMV", "transform": "pct", "scale": 1.0, "unit": "%", "freq": "M"},
-    "UMich Consumer Sentiment": {"fred": "UMCSENT", "transform": "level", "scale": 1.0, "unit": "", "freq": "M"},
+    "UMich Consumer Sentiment": {"fred": "UMCSENT", "transform": "level", "scale": 1.0, "unit": "", "freq": "M",
+                                 "lag_days": -31},     # the preliminary and final prints describe the RELEASE month; FRED carries the final, a month later
     "CB Consumer Confidence":   {"fred": None, "why": "Conference Board — proprietary, not on FRED"},
     # housing
     "NAHB Housing Market Index": {"fred": None, "why": "NAHB — proprietary, not on FRED"},
@@ -125,7 +129,8 @@ SERIES: dict[str, dict] = {
     "ISM Manufacturing Prices": {"fred": None, "why": "ISM — proprietary, not on FRED"},
     "ISM Services":             {"fred": None, "why": "ISM — proprietary, not on FRED"},
     "ISM Services Employment":  {"fred": None, "why": "ISM — proprietary, not on FRED"},
-    "Trade Balance":            {"fred": "BOPGSTB", "transform": "level", "scale": 0.001, "unit": "B", "freq": "M"},
+    "Trade Balance":            {"fred": "BOPGSTB", "transform": "level", "scale": 0.001, "unit": "B", "freq": "M",
+                                 "lag_days": 20},      # prints ~5 weeks after the month: an Oct 6 release is AUGUST
     "Industrial Production":    {"fred": "INDPRO", "transform": "pct", "scale": 1.0, "unit": "%", "freq": "M"},
     "Durable Goods":            {"fred": "DGORDER", "transform": "pct", "scale": 1.0, "unit": "%", "freq": "M"},
 }
@@ -138,7 +143,8 @@ FINANCIAL: dict[str, dict] = {
     "FEDFUNDS":   {"fred": "DFF", "freq": "D", "unit": "%", "what": "effective federal funds rate"},
     "FEDTARGET":  {"fred": "DFEDTARU", "freq": "D", "unit": "%", "what": "fed funds target, upper bound"},
     "NFCI":       {"fred": "NFCI", "freq": "W", "unit": "idx", "what": "Chicago Fed National Financial Conditions Index (0 = average; above = tighter)"},
-    "WTI":        {"fred": "DCOILWTICO", "freq": "D", "unit": "$", "what": "WTI crude, spot"},
+    "WTI":        {"fred": "DCOILWTICO", "freq": "D", "unit": "$", "what": "WTI crude, spot",
+                   "fresh_days": 12},   # EIA posts the daily price to FRED once a week: 8 days old is its normal state, not staleness
     "USD_BROAD":  {"fred": "DTWEXBGS", "freq": "D", "unit": "idx", "what": "trade-weighted broad dollar index"},
 }
 
@@ -697,7 +703,7 @@ def alignment_audit(db: Session, now: datetime | None = None, store: bool = True
     EXACT prior period, in the calendar's unit, with the CAUSE of any
     difference named by rule — never "revision" by default."""
     from app.models.trading import EconomicEvent
-    from app.services.macro_engine import derived_series, prior_period, reference_period
+    from app.services.macro_engine import derived_series, prior_period, ref_for
     from app.services.macro_scorecard import CATEGORIES, _match, parse_number
 
     now = now or datetime.now(timezone.utc)
@@ -732,7 +738,7 @@ def alignment_audit(db: Session, now: datetime | None = None, store: bool = True
             continue
         hist = series_history(db, spec["fred"], limit=60)
         series = derived_series([(o.period, o.value) for o in hist], transform_for(e.title, spec), spec.get("scale", 1.0))
-        ref = reference_period(spec.get("freq", "M"), e.event_time.date())
+        ref = ref_for(spec, e.event_time.date())
         usable = [(d, v) for d, v in series if d <= ref]
         cal_prev = parse_number(e.previous)
         if not usable or cal_prev is None:
@@ -763,6 +769,12 @@ def alignment_audit(db: Session, now: datetime | None = None, store: bool = True
         unit = spec.get("unit", "")
         if abs(diff) <= tol:
             rec["cause"], rec["evidence"] = "AGREES", f"|{v:.4g} − {cal_prev:g}| ≤ {tol:.3g}"
+        elif spec.get("revised", True) is False:
+            # v5.142 — a series that is never revised cannot differ by revision:
+            # the gap is a period or a transform fault, and it is excluded until named
+            rec["cause"], rec["valid"] = "UNRESOLVED", False
+            rec["evidence"] = (f"originally published {cal_prev:g}{unit}, series {v:.4g}{unit} ({diff:+.3g}): this series "
+                               "is never revised, so the gap is period or transform, not a revision — excluded from surprises")
         elif cal_prev != 0 and v != 0 and (cal_prev > 0) != (v > 0) and abs(diff) > 2 * tol:
             rec["cause"], rec["valid"] = "SIGN MISMATCH", False
             rec["evidence"] = f"calendar {cal_prev:g} vs series {v:.4g}: opposite signs — definition or transform"
@@ -800,12 +812,13 @@ def alignment_state(db: Session) -> dict:
 def series_status(db: Session, now: datetime | None = None) -> dict:
     """The five statuses for every registered series."""
     from app.models.trading import EconomicEvent
-    from app.services.macro_engine import reference_period
+    from app.services.macro_engine import ref_for
     from app.services.macro_scorecard import CATEGORIES, _match
 
     now = now or datetime.now(timezone.utc)
     health = _health_read(db)
     align = alignment_state(db)
+    specs = {sp["fred"]: sp for sp in list(SERIES.values()) + list(FINANCIAL.values()) if sp.get("fred")}
     # the newest PAST calendar release per label
     newest_release: dict[str, date] = {}
     for e in (db.query(EconomicEvent).filter(EconomicEvent.currency == "USD", EconomicEvent.event_time <= now)
@@ -834,18 +847,23 @@ def series_status(db: Session, now: datetime | None = None) -> dict:
         hist = series_history(db, fred_id, limit=2)
         newest = hist[-1].period if hist else None
         obs_age = (now.date() - newest).days if newest else None
+        spec = specs.get(fred_id, {})
+        fresh_limit = int(spec.get("fresh_days") or FRESH_DAYS.get(freq, 75))
         obs = ("NONE" if newest is None else
-               "FRESH" if obs_age <= FRESH_DAYS.get(freq, 75) else "STALE")
+               "FRESH" if obs_age <= fresh_limit else "STALE")
         rel_word, rel_note = "NO CALENDAR TWIN", ""
         if label in newest_release and newest is not None:
-            want = reference_period(freq, newest_release[label])
-            want_month = want.replace(day=1) if freq in ("M", "Q") else want
-            if newest < want_month:
+            want = ref_for(spec, newest_release[label])
+            # v5.142 — compared as PERIODS, not dates: a quarter is stamped by
+            # its first day (2026-04-01 IS Q2), a week by its Saturday (the
+            # Oct 3 week is what an Oct 8 claims release prints)
+            if _same_period(freq, newest, want) or newest > want:
+                rel_word, rel_note = "CURRENT", f"newest stored {newest} covers the latest release ({newest_release[label]})"
+            else:
                 rel_word = "NEWER RELEASE EXISTS"
                 rel_note = (f"the calendar shows a {label} release on {newest_release[label]} describing "
-                            f"{want_month}; we hold {newest} — the source has not published it to us yet")
-            else:
-                rel_word, rel_note = "CURRENT", f"newest stored {newest} covers the latest release ({newest_release[label]})"
+                            f"{want.strftime('%Y-%m') if freq in ('M', 'Q') else want}; we hold {newest} — "
+                            "the source has not published it to us yet")
         a = align.get(label)
         validity = a["cause"] if a else "NOT AUDITED"
         valid = bool(a["valid"]) if a else True

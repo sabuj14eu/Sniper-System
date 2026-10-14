@@ -22,7 +22,8 @@ def main(argv=None) -> int:
         res = record_all(db, lookback_days=days)
         print(f"reactions v2: {res['events']} releases in {days} days · {res['written']} new rows · "
               f"{res['window_open']} (event, asset) windows not yet complete · {res['no_bars']} without closed bars · "
-              f"{res['pruned']} non-release rows pruned (speeches/testimonies/auctions)")
+              f"{res['pruned']} non-release rows pruned (speeches/testimonies/auctions) · "
+              f"{res['remarked']} rows re-marked under the same-report overlap rule")
         from app.services.macro_reactions import coverage_report
 
         cov = coverage_report(db)

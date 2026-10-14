@@ -252,13 +252,13 @@ def board(db: Session, now: datetime | None = None,
         if not spec.get("fred"):
             return None, spec.get("why", ""), None
         try:
-            from app.services.macro_engine import derived_series, reference_period
+            from app.services.macro_engine import derived_series, ref_for
 
             hist = src.series_history(db, spec["fred"], limit=60)
             series = derived_series([(o.period, o.value) for o in hist],
                                     src.transform_for(e.title, spec), spec.get("scale", 1.0))
             release = aware(e.event_time).date()
-            ref = reference_period(spec.get("freq", "M"), release)
+            ref = ref_for(spec, release)
             usable = [(d, v) for d, v in series if d <= ref]
             if not usable:
                 return None, f"FRED:{spec['fred']} holds no period ≤ {ref}", None

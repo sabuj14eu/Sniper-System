@@ -457,18 +457,18 @@ account registry. Including things that merely look like tokens.
 
 ---
 
-## 8. PASTE THIS AS THE FIRST MESSAGE OF THE NEW WINDOW (current as of v5.141, 2026-10-14)
+## 8. PASTE THIS AS THE FIRST MESSAGE OF THE NEW WINDOW (current as of v5.142, 2026-10-14)
 
 > You are continuing the PLATFORM session for the Brother Bot / Sniper
 > System — the UI side only. Repository `sabuj14eu/Sniper-System`; you
 > develop on branch `claude/bold-johnson-woida3` and open PRs against the
 > default branch `claude/brother-bot-trading-platform-58o7gr`, which is
 > the box's checkout at `/srv/brotherbot` on Linux box vmi3221804. The box
-> runs v5.141 (print it: `docker compose exec -T app python -c "import
+> runs v5.142 (print it: `docker compose exec -T app python -c "import
 > app; print(app.__version__)"`). Before anything else read, in this
 > order: `CLAUDE.md` (the laws), `docs/HANDOFF_PLATFORM_SESSION.md`
 > (§1–§3, then §11, §12 and §13 — the newest addenda), `docs/OPEN_ITEMS.md`
-> (the top five entries, dated 2026-10-14, 2026-10-13 and 2026-10-11), and CHANGELOG 5.125–5.141.
+> (the top five entries, dated 2026-10-14, 2026-10-13 and 2026-10-11), and CHANGELOG 5.125–5.142.
 > Three systems, three sessions: the platform (you), the brain and v7 bot
 > on the Contabo box (another session, "the bot side"; Shyam relays its
 > messages — never touch `/home/shyam/brain-v2` or
@@ -483,9 +483,11 @@ account registry. Including things that merely look like tokens.
 > sleep 20 && docker compose exec -T app python -c "import app;
 > print(app.__version__)" && docker compose exec -T app python -c "import
 > urllib.request; print(urllib.request.urlopen('http://127.0.0.1:8000/readyz').read().decode())"`
-> and say what it must print (readiness is read INSIDE the container:
-> host :8000 is another process — OPEN_ITEMS 2026-10-13 23:35Z — and
-> `curl localhost:8000/readyz` on the host never answered for this app). He pastes commands into a terminal: one paste per step,
+> and say what it must print: the version, then
+> `{"ok":true,"db":true,"schema":"MATCH",...}` (readiness is read INSIDE
+> the container: host :8000 is the `ai-helper` container's docker-proxy,
+> the platform is published on host 127.0.0.1:8100 — OPEN_ITEMS
+> 2026-10-14 13:30Z). He pastes commands into a terminal: one paste per step,
 > no placeholders, every block starts with `cd /absolute/path &&`, name
 > the box above the block. Do NOT arm scheduled check-ins or PR
 > subscriptions beyond the one CI wait — he asked for none because of

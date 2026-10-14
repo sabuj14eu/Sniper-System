@@ -13,7 +13,7 @@ from datetime import datetime, timezone
 
 from app.database import SessionLocal
 from app.services import macro_sources as src
-from app.services.macro_engine import derived_series, prior_period, reference_period
+from app.services.macro_engine import derived_series, prior_period  # noqa: F401
 from app.services.macro_scorecard import CATEGORIES, _match, parse_number
 from app.models.trading import EconomicEvent
 
