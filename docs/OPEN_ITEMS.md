@@ -1,3 +1,35 @@
+## 2026-10-14 (19:10Z) — MACRO ENGINE REVIEW, P1/P2 shipped as 5.152: what was found, what stays a limitation, what is NOT claimed
+
+- **FOUND while building the validation layer** (CHANGELOG 5.152):
+  (5) the reaction tables' holdout was computed and SHOWN on every page
+  load — a "final holdout" read during development is a second search
+  set, not a holdout; now SEALED until a superadmin spends it once.
+  (6) both call recorders checked "inside the horizon" against the
+  table's newest row without an upper bound at `now`, so a replay at an
+  earlier clock recorded nothing; bounded by `now` (point-in-time).
+  (7) the CONFIDENCE word carried data completeness and predictive
+  validation in one place — one word, two facts; gone, two statuses.
+  (8) no forecast row said which model version made it, what reference
+  price it was scored from, or by what rule — the old rows still do not,
+  and the page says "pre-5.152 row" on them rather than back-filling.
+- **LIMITATIONS that stay**: scored engine calls n=0 on the box, so
+  every walk-forward cell is NO RECORD today — the framework is in place,
+  the evidence is not; net return is spread-only (no commission in the
+  data); correlated asset reactions are handled by counting ONE event
+  per release instant / board-day, not by a cross-asset covariance
+  model; MFE/MAE for the engine's calls come from 1d candles (the
+  reaction tables use 1m/5m); a bucket under 2×PRELIM_N rows shows no
+  stability blocks; the spend is a human decision and this platform
+  cannot make it — until Shyam spends one, nothing can read VALIDATED.
+- **NOT claimed**: Macro Engine V1 is NOT trading-ready. Data pipeline
+  health (33/33 series, five statuses) is not evidence of predictive
+  value. No weight moved. Nothing on the platform dispatches.
+- **Decisions for Shyam**: (a) when to spend the first FINAL holdout
+  (suggest: not before any reaction bucket shows ≥20 search rows and the
+  engine ≥50 scored board-days); (b) the bot side can close the digits
+  gap (GOLD/SILVER/US100 `symbol_info.digits` from the bridge) so the
+  cost line reads "broker-witnessed" on all three.
+
 ## 2026-10-14 (18:50Z) — MACRO ENGINE REVIEW (Shyam's 13-point order): P0 shipped as 5.151; P1/P2 follow as 5.152; what stays a limitation
 
 - **P0 FAILURES FOUND** (CHANGELOG 5.151): (1) every reaction's surprise

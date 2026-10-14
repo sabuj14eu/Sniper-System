@@ -19,6 +19,12 @@ def _compute(db) -> dict:
                           "assets": {a: analysis(db, a) for a in ("GOLD", "SILVER", "US100")}}
     except Exception as exc:                       # noqa: BLE001 — the evidence panel says FAULT, the engine still serves
         b["reactions"] = {"fault": f"{type(exc).__name__}: {str(exc)[:120]}"}
+    try:                                           # v5.152 — walk-forward with baselines, FINAL holdout sealed
+        from app.services.macro_validation import walk_forward
+
+        b["validation"] = walk_forward(db)
+    except Exception as exc:                       # noqa: BLE001
+        b["validation"] = {"fault": f"{type(exc).__name__}: {str(exc)[:120]}"}
     return as_json(b)
 
 

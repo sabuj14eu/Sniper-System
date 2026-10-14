@@ -584,13 +584,19 @@ def record(db: Session, now: datetime | None = None) -> dict | None:
     now = aware(now) if now else datetime.now(timezone.utc)
     recent = (db.query(MacroPrediction)
               .filter(MacroPrediction.rule == PREDICTION_RULE,
-                      MacroPrediction.made_at > now - timedelta(days=HORIZON_DAYS))
+                      MacroPrediction.made_at > now - timedelta(days=HORIZON_DAYS),
+                      MacroPrediction.made_at <= now)             # v5.152: point-in-time, see macro_engine.record_calls
               .first())
     if recent is not None:
         return None
     b = board(db, now)
     call = predict(b)
     ref, ref_note = _dxy_close(db, now)
+    from app.models.trading import Candle
+    from app.services.macro_engine import forecast_record
+
+    ref_row = (db.query(Candle).filter(Candle.symbol == DXY, Candle.tf == "1d", Candle.ts <= now)
+               .order_by(Candle.ts.desc()).first())
     row = MacroPrediction(
         rule=PREDICTION_RULE, made_at=now,
         resolves_at=now + timedelta(days=HORIZON_DAYS),
@@ -600,7 +606,13 @@ def record(db: Session, now: datetime | None = None) -> dict | None:
                 "bullish": call["bullish"], "bearish": call["bearish"],
                 "coverage": b["coverage"], "ref_note": ref_note,
                 "categories": {c["name"]: {"verdict": c["verdict"], "n": c["n"]}
-                               for c in b["categories"]}},
+                               for c in b["categories"]},
+                # v5.152 — the forecast record: model version, creation time,
+                # reference price + source, horizon, expiry, scoring rule
+                **forecast_record(PREDICTION_RULE, now, HORIZON_DAYS, DXY, ref_row,
+                                  scoring_rule=f"HIT when {DXY}'s 1d close at expiry moved ≥{FLAT_PCT}% in the call's "
+                                               f"direction from the reference; FLAT inside ±{FLAT_PCT}%; MISS otherwise; "
+                                               "UNSCORABLE without a stored candle or on an UNKNOWN call")},
         outcome=PENDING, ref_price=ref)
     db.add(row)
     db.commit()
@@ -665,6 +677,9 @@ def accuracy(db: Session, limit: int = 200) -> dict:
                     "enough to look at; ~100 before it settles anything"),
         "rows": [{"made_at": r.made_at, "direction": r.direction,
                   "confidence": r.confidence, "outcome": r.outcome,
-                  "outcome_note": r.outcome_note, "resolves_at": r.resolves_at}
+                  "outcome_note": r.outcome_note, "resolves_at": r.resolves_at,
+                  "ref_price": r.ref_price, "settle_price": r.settle_price, "scored_at": r.scored_at,
+                  "record": {k: (r.inputs or {}).get(k) for k in
+                             ("model_version", "reference_source", "horizon_days", "expires_at", "scoring_rule")}}
                  for r in rows[:20]],
     }

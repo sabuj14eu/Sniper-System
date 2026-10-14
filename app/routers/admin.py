@@ -1221,6 +1221,26 @@ def maintenance_toggle(request: Request, db: Session = Depends(get_db), user: Us
     return RedirectResponse("/admin/system", status_code=302)
 
 
+@router.post("/macro/holdout/spend")
+def macro_holdout_spend(request: Request, experiment: str = Form(...), note: str = Form(""),
+                        db: Session = Depends(get_db), user: User = Depends(superadmin_user)):
+    """v5.152 — reveal one experiment's FINAL holdout, ONCE. The keys
+    revealed are frozen in the seal record; a second POST changes
+    nothing; the actor and time go to the audit log. Read-only for
+    trading: it changes a statistic's visibility, never a weight, a
+    flag or a route."""
+    from app.services import macro_validation as mv
+
+    experiment = experiment.strip()
+    try:
+        keys = mv.experiment_keys(db, experiment)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    split = mv.split_holdout(keys, None)
+    mv.spend_holdout(db, experiment, actor=f"admin:{user.id}", keys=split["final"], note=note)
+    return RedirectResponse("/admin/system", status_code=302)
+
+
 @router.post("/system/settings/save")
 def system_setting_save(request: Request, key: str = Form(...), value: str = Form(""),
                         db: Session = Depends(get_db), user: User = Depends(superadmin_user)):

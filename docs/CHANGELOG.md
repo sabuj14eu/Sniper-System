@@ -1,3 +1,59 @@
+## 5.152 — P1/P2: a sealed FINAL holdout, walk-forward with baselines, two statuses in place of one confidence word, forecast records that carry their rule
+
+**No schema change.** Seals live in `system_settings` (`macro:holdout_spent:<experiment>`); the spend is an audit-logged admin action.
+
+    cd /srv/brotherbot && git pull --ff-only && docker compose build --no-cache app && docker compose up -d app && sleep 20 && docker compose exec -T app python -c "import app; print(app.__version__)" && docker compose exec -T app python -c "import urllib.request; print(urllib.request.urlopen('http://127.0.0.1:8000/readyz').read().decode())"
+
+Shyam's review order of 2026-10-14, items 5–13.
+- **Weights stay the fixed baseline** (5): nothing in `macro_validation`
+  tunes a weight; the page says "weights: defaults" until the validation
+  layer, read by a human, says otherwise.
+- **FINAL holdout SEALED** (6, acceptance "untouched during development"):
+  the newest 20 % of each experiment's EVENTS (release instants for the
+  reaction tables, board-days for the engine's calls) is held out and its
+  statistics are NOT computed or shown until a superadmin spends it once
+  (`POST /admin/macro/holdout/spend`, actor and time in the audit log).
+  The spend freezes the keys revealed; later events form a new sealed
+  holdout; a seal is never re-armed and never un-spent. Until spent, no
+  bucket can read VALIDATED or TRADING-USEFUL — the ladder says "FINAL
+  HOLDOUT SEALED (n held)".
+- **Walk-forward with baselines** (`macro_validation.walk_forward`, 6–9):
+  one board-day is one event (its four asset calls are correlated, never
+  four trials); calendar-month folds in time order show stability of the
+  fixed rule; per asset: n, decided, accuracy with Wilson bounds, folds,
+  calibration by completeness bin, net return after a named round-trip
+  spread cost (from stored 1m candles through the point size), MFE/MAE
+  from stored 1d candles, baselines (persistence, always-UP, always-DOWN)
+  and each component's own sign, VALUE ADDED = engine minus the best
+  baseline with "separated" only when the intervals do not overlap. The
+  ladder word is a pure function of stored rows: RECORDED → PRELIMINARY
+  (≥20 events) → VALIDATED (≥50 walk-forward events, Wilson low >50 %,
+  above every baseline's upper bound) → TRADING-USEFUL (net after cost
+  >0 with Wilson low >50 % and the spent FINAL holdout agrees). Today
+  every asset reads NO RECORD (n=0) — printed, not hidden.
+- **Reaction buckets** get the same seal and a chronological stability
+  read: the search rows in up to four time-ordered blocks with hit-60 and
+  n each.
+- **Two statuses, not one word** (12): the CONFIDENCE row is gone; DATA
+  COMPLETENESS, DECISION ELIGIBILITY and PREDICTIVE VALIDATION stand
+  apart, each with its n.
+- **Context apart from the setup** (11): each asset context shows
+  agreement (drivers with / against / missing) and EVENT RISK — the next
+  high-impact USD releases inside 24 h — and says explicitly that it is
+  not a direction for any setup; the desk's setup cards are untouched.
+- **Forecast records** (13): every recorded call (engine and USD call)
+  now carries in `inputs` the model version, creation time, reference
+  price and its source, horizon, expiry, the scoring rule in words, and
+  the outcome is written on the same row when scored; the "last calls"
+  table shows them.
+- **Read-only** (10): `macro_validation` is covered by the executor-ban
+  test; no route under /api/v1/macro accepts anything but GET.
+- **Both recorders are point-in-time** (found by the new test): "inside
+  the horizon" was checked without an upper bound at `now`, so a row made
+  later than a replayed `now` blocked the replay. Bounded by `now`.
+- Tests: `tests/test_macro_validation_5152.py` (6); 5141's holdout
+  assertion now reads the seal; 5136's page token reads the ladder.
+
 ## 5.151 — P0 data integrity: point-in-time vintages, release-time facts, spreads are points, decision eligibility is its own word
 
 **No schema change.** Stored reaction rows keep their raw point spreads;
