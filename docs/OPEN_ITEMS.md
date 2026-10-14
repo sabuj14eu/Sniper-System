@@ -1,3 +1,31 @@
+## 2026-10-14 (10:30Z) — 5.137: the engine calculates from VALIDATED data; the FRED pull is incremental with fallbacks
+
+Shyam's review of the first 5.136 board (pasted 09:38Z): misaligned
+rows (Core CPI 2.5% vs 0.2% — a y/y figure on an m/m row; GDP vs the GDP
+Price Index; ADP read as payrolls; the Goods balance read as the Trade
+balance), 0/31 FRED series (ReadTimeout at 20 s on every one), and GOLD
+−50/100 from two of seven components with no PRELIMINARY word. All three
+fixed in CHANGELOG 5.137: one pattern one measure + same-measure successor
++ UNVERIFIED lagged figures excluded from every count; 45 s / two retries
+/ incremental `cosd` / ten series per pull / circuit breaker / BLS and
+Treasury fallbacks / per-series source health; PRELIMINARY — UNVALIDATED
+on any asset read on fewer than 3 components or under half the weight,
+never recorded as a call.
+- **After deploy:** `scripts.macro_pull` repeated until the panel's SOURCE
+  HEALTH reads 31/31 (ten per pull; the sweeper also pulls every 20 min
+  until all are OK). If FRED still times out on every pull, the fallbacks
+  carry CPI/core CPI/payrolls/unemployment/earnings (BLS) and the two
+  10-year yields (Treasury) — the panel names which series came from
+  which. The rest stays SOURCE_UNAVAILABLE by name until FRED answers;
+  the box's egress to fred.stlouisfed.org is then the question (a
+  `curl -s -m 60 -o /dev/null -w "%{http_code} %{time_total}\n" "https://fred.stlouisfed.org/graph/fredgraph.csv?id=UNRATE&cosd=2025-01-01"`
+  from the box says whether it is slow or blocked).
+- **Next (ordered by Shyam):** historical evidence — reactions v2
+  (5/15/30/60/240 min, MFE/MAE, pre-release ATR/spread, DXY/yields/
+  GOLD/SILVER per CPI, core CPI, PCE, NFP, unemployment, wages, claims and
+  FOMC releases), time-ordered out-of-sample validation with n printed.
+- **Open on the host:** the `ss -ltnp | grep ':8000'` paste (23:35Z entry).
+
 ## 2026-10-13 (23:35Z) — THE DEPLOY LINE'S READYZ WAS NEVER THE PLATFORM'S: host :8000 is another process
 
 Shyam's 5.135 deploy printed `5.135` from inside the container and then

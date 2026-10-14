@@ -59,7 +59,7 @@ from app.models.trading import EconomicEvent
 from app.services.market_time import aware
 from app.services.news_state import calendar_facts
 
-RULE = "macro-scorecard-v3"
+RULE = "macro-scorecard-v4"
 
 # Why a cell is empty. The whole point of v5.48: "UNKNOWN" was one word
 # for four different situations, and they do not share a fix.
@@ -85,27 +85,41 @@ AUTHORITY = ("display + read-only feed — a fixed direction rule over stored ca
              "no engine reads this, it gates nothing, it predicts nothing")
 
 # (title pattern, label, higher reading is USD-positive?)
+#
+# v5.137 — ONE PATTERN, ONE MEASURE. The 13 Oct board showed "Core CPI
+# 2.5% vs 0.2%": a y/y figure on an m/m row, because `core cpi` matched
+# both ForexFactory titles and the recovery took the next row's `previous`
+# from the other measure. "GDP 6.4% vs 1.5%" was the GDP Price Index on
+# the GDP row; "Non-Farm Payrolls 30 Sep 162K" was ADP's row (its title
+# also says Non-Farm); "Trade Balance −88.6B vs −118.8B" was the Goods
+# balance. Every pattern now names its measure (m/m, y/y, q/q) or excludes
+# its look-alike, and a successor row must carry the SAME measure
+# (`measure_key`) before its `previous` may name this release's figure.
 CATEGORIES = [
     ("Health of the consumer", [
         (r"core retail sales", "Core Retail Sales MoM", True),
-        (r"retail sales", "Retail Sales MoM", True),
+        (r"^(?!.*core).*retail sales", "Retail Sales MoM", True),
         (r"consumer sentiment", "UMich Consumer Sentiment", True),
         (r"consumer confidence", "CB Consumer Confidence", True),
     ]),
     ("Labor market", [
-        (r"non-?farm", "Non-Farm Payrolls", True),
+        (r"\badp\b", "ADP Employment", True),
+        (r"^(?!.*\badp\b).*non-?farm", "Non-Farm Payrolls", True),
         (r"unemployment rate", "Unemployment Rate", False),
         (r"average hourly earnings", "Avg Hourly Earnings MoM", True),
         (r"jobless claims|unemployment claims", "Initial Jobless Claims", False),
-        (r"\badp\b", "ADP Employment", True),
         (r"jolts", "JOLTS Job Openings", True),
     ]),
     ("Inflation", [
-        (r"core cpi|cpi.*core|core consumer price", "CPI Core", True),
-        (r"\bcpi\b|consumer price", "CPI", True),
-        (r"core ppi|ppi.*core", "PPI Core", True),
-        (r"\bppi\b|producer price", "PPI", True),
-        (r"core pce|pce price", "Core PCE", True),
+        # a title that names neither m/m nor y/y is read as the monthly change
+        (r"^(?!.*y/y).*(core cpi|core consumer price)", "CPI Core", True),
+        (r"core cpi y/y|core consumer price.*y/y", "CPI Core YoY", True),
+        (r"^(?!.*core)(?!.*y/y).*(\bcpi\b|consumer price)", "CPI", True),
+        (r"^(?!.*core).*(\bcpi y/y|consumer price.*y/y)", "CPI YoY", True),
+        (r"core ppi|core producer price", "PPI Core", True),
+        (r"^(?!.*core).*(\bppi\b|producer price)", "PPI", True),
+        (r"core pce", "Core PCE", True),
+        (r"^(?!.*core).*pce price", "PCE", True),
     ]),
     ("Housing market", [
         (r"nahb", "NAHB Housing Market Index", True),
@@ -116,16 +130,42 @@ CATEGORIES = [
         (r"building permits", "Building Permits", True),
     ]),
     ("Manufacturing & services", [
-        (r"\bgdp\b", "GDP", True),
+        (r"^(?!.*price).*\bgdp\b", "GDP", True),
         (r"ism manufacturing prices|manufacturing prices", "ISM Manufacturing Prices", True),
-        (r"ism manufacturing", "ISM Manufacturing", True),
+        (r"^(?!.*price).*ism manufacturing", "ISM Manufacturing", True),
         (r"ism services employment|services employment", "ISM Services Employment", True),
-        (r"ism services|non-manufacturing", "ISM Services", True),
-        (r"trade balance", "Trade Balance", True),
+        (r"^(?!.*price)(?!.*employment).*(ism services|non-manufacturing)", "ISM Services", True),
+        (r"^(?!.*goods).*trade balance", "Trade Balance", True),
         (r"industrial production", "Industrial Production", True),
-        (r"durable goods", "Durable Goods", True),
+        (r"^(?!.*core).*durable goods", "Durable Goods", True),
     ]),
 ]
+
+_ESTIMATE_WORDS = re.compile(r"\b(prelim|preliminary|advance|advanced|final|revised|flash|second|third)\b")
+
+
+def measure_key(title: str | None) -> str:
+    """The MEASURE a calendar title names, estimate words removed: 'Final GDP
+    q/q' and 'Advance GDP q/q' are one measure; 'CPI m/m' and 'CPI y/y' are
+    two. Two rows may stand in for each other only when their keys match."""
+    t = (title or "").lower()
+    t = _ESTIMATE_WORDS.sub(" ", t)
+    return re.sub(r"\s+", " ", t).strip()
+
+
+def period_kind(title: str | None) -> str:
+    """m/m · y/y · q/q · level — the frequency the title names, so a monthly
+    change is never compared with an annual one."""
+    t = (title or "").lower()
+    for kind in ("m/m", "y/y", "q/q"):
+        if kind in t:
+            return kind
+    if "mom" in t:
+        return "m/m"
+    if "yoy" in t:
+        return "y/y"
+    return "level"
+
 
 _NUM = re.compile(r"[-+]?\d+(?:[.,]\d+)?")
 
@@ -246,28 +286,34 @@ def board(db: Session, now: datetime | None = None,
             (past if aware(e.event_time) <= now else future).setdefault(hit[0], []).append(e)
 
         def _resolve(label: str, cand: EconomicEvent, successor: EconomicEvent | None):
-            """(actual, source, period, note) for one past row, in source order."""
+            """(actual, source, period, validated, note) for one past row, in
+            source order. VALIDATED means the feed's own actual or the official
+            series; the next release's `previous` is kept for inspection and
+            never validated (it is lagged, and may already be revised)."""
             if cand.actual not in (None, ""):
-                return cand.actual, "calendar feed", aware(cand.event_time).date(), ""
+                return cand.actual, "calendar feed", aware(cand.event_time).date(), True, ""
             v, note, period = _fred_actual(label, cand)
             if v is not None:
-                return v, note, period, ""
+                return v, note, period, True, ""
             if successor is not None and successor.previous not in (None, ""):
                 return (successor.previous,
-                        f"next release's 'previous' ({aware(successor.event_time):%d %b}), "
-                        f"lagged one cycle; may carry a revision",
-                        aware(cand.event_time).date(), "")
-            return None, None, None, note
+                        f"next release's 'previous' ({aware(successor.event_time):%d %b}, same measure "
+                        f"'{measure_key(successor.title)}'), lagged one cycle — UNVERIFIED",
+                        aware(cand.event_time).date(), False, "")
+            return None, None, None, False, note
 
         ordered = []
         for _pat, label, higher in patterns:
             e, actual, actual_source, actual_period, lag_note = None, None, None, None, ""
+            validated = False
             plist = past.get(label, [])
-            for i, cand in enumerate(plist):             # newest first; successor = the one before it
-                successor = plist[i - 1] if i > 0 else None
-                a, srcnote, period, note = _resolve(label, cand, successor)
+            for i, cand in enumerate(plist):             # newest first
+                # the successor is the nearest NEWER row of the SAME measure
+                successor = next((x for x in reversed(plist[:i])
+                                  if measure_key(x.title) == measure_key(cand.title)), None)
+                a, srcnote, period, ok, note = _resolve(label, cand, successor)
                 if a is not None:
-                    e, actual, actual_source, actual_period = cand, a, srcnote, period
+                    e, actual, actual_source, actual_period, validated = cand, a, srcnote, period, ok
                     break
                 if i == 0:
                     lag_note = note or ""
@@ -294,6 +340,11 @@ def board(db: Session, now: datetime | None = None,
             row = {
                 "label": label, "state": state, "state_note": STATE_NOTE[state],
                 "release_status": release_status,
+                # v5.137 — the measure and its frequency, and whether the figure
+                # is VALIDATED (feed or official series) or lagged/unverified.
+                "measure": measure_key(e.title) if e else None,
+                "period_kind": period_kind(e.title) if e else None,
+                "validated": bool(validated) if actual is not None else False,
                 "why_kind": why_kind, "why": why,
                 "higher_is_usd_bullish": higher,
                 "title": e.title if e else None,
@@ -329,7 +380,11 @@ def board(db: Session, now: datetime | None = None,
                            if e else "no stored row for this indicator"),
             }
             ordered.append(row)
-        known = [r["vs_previous"] for r in ordered if r["vs_previous"] in (BULLISH, BEARISH)]
+        # v5.137 — only VALIDATED figures vote; an unverified (lagged) row is
+        # shown with its direction but counted in `unverified`, never in n.
+        known = [r["vs_previous"] for r in ordered
+                 if r["vs_previous"] in (BULLISH, BEARISH) and r["validated"]]
+        unverified = sum(1 for r in ordered if r["released"] and not r["validated"])
         bull, bear = known.count(BULLISH), known.count(BEARISH)
         verdict = (UNKNOWN if not known else BULLISH if bull > bear else BEARISH if bear > bull else NEUTRAL)
         # The forward verdict, from forecasts rather than results. Same
@@ -346,7 +401,7 @@ def board(db: Session, now: datetime | None = None,
                      "n": len(known), "bullish": bull, "bearish": bear,
                      "forecast": forecast, "forecast_n": len(fwd),
                      "forecast_bullish": f_bull, "forecast_bearish": f_bear,
-                     "states": counts,
+                     "states": counts, "unverified": unverified,
                      "missing": [r["label"] for r in ordered if r["state"] == NOT_IN_WINDOW]})
     return {"rule": RULE, "as_of": now, "lookback_days": lookback_days,
             "lookahead_days": lookahead_days,

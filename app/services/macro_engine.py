@@ -75,7 +75,7 @@ from app.services.market_time import aware
 
 log = logging.getLogger("brotherbot.macro_engine")
 
-RULE = "macro-engine-v1"
+RULE = "macro-engine-v1"  # v5.137: alignment, validation, PRELIMINARY labels — same rule, corrected inputs
 HISTORY_N = 36            # periods in the trailing distribution
 MIN_HISTORY = 8           # fewer than this: the z-score is UNKNOWN, the value still shown
 SURPRISE_MIN_N = 6        # fewer stored surprises than this: scale by the series' own sd
@@ -84,6 +84,8 @@ SCALE = 100.0 / 3.0       # z of ±3 → ±100
 STRONG = 50.0             # |component| at which the context weight applies
 CONTEXT_BOOST = 1.5
 PRELIMINARY_N = 20        # the Evidence Law floor: below it a track record is luck
+PRELIM_MIN_COMPONENTS = 3 # an asset read on fewer components is PRELIMINARY — UNVALIDATED
+PRELIM_MIN_COMPLETENESS = 0.5
 HORIZON_DAYS = 7
 ASSETS = ("USD", "GOLD", "SILVER", "US100")
 
@@ -99,6 +101,8 @@ INDICATORS: dict[str, dict] = {
     "PCE":                      {"component": "inflation", "kind": "flow", "sign": +1, "weight": 2, "group": "pce"},
     "CPI Core":                 {"component": "inflation", "kind": "flow", "sign": +1, "weight": 3, "group": "cpi"},
     "CPI":                      {"component": "inflation", "kind": "flow", "sign": +1, "weight": 2, "group": "cpi"},
+    "CPI Core YoY":             {"component": "inflation", "kind": "flow", "sign": +1, "weight": 3, "group": "cpi"},
+    "CPI YoY":                  {"component": "inflation", "kind": "flow", "sign": +1, "weight": 2, "group": "cpi"},
     "PPI Core":                 {"component": "inflation", "kind": "flow", "sign": +1, "weight": 1, "group": "ppi"},
     "PPI":                      {"component": "inflation", "kind": "flow", "sign": +1, "weight": 1, "group": "ppi"},
     "ISM Manufacturing Prices": {"component": "inflation", "kind": "stock", "sign": +1, "weight": 1, "group": "ism_prices"},
@@ -201,7 +205,11 @@ def reference_period(freq: str, release: date) -> date:
     if freq == "M":
         return release.replace(day=1) - timedelta(days=1)
     if freq == "Q":
-        return release - timedelta(days=28)
+        # a quarter's figure releases ≥ 4 weeks after the quarter ends, and
+        # the FINAL estimate ~13 weeks after; the NEXT quarter's start date is
+        # then only ~12 weeks back. 100 days keeps the right quarter for all
+        # three estimates (advance/prelim/final) and excludes the next.
+        return release - timedelta(days=100)
     return release - timedelta(days=1)
 
 
@@ -230,7 +238,8 @@ def indicator_facts(db: Session, label: str, row: dict | None, now: datetime,
            "trend": {"m3": None, "m12": None, "roc": None, "word": UNKNOWN},
            "z": None, "z_note": "", "contribution": None,
            "state": UNKNOWN, "freshness": UNKNOWN, "quality": 0.0,
-           "interpretation": "", "implication": "", "history_n": 0}
+           "interpretation": "", "implication": "", "history_n": 0,
+           "validated": False, "unverified_actual": None, "measure": None, "period_kind": None}
     # the calendar row (the scorecard's own reading of the feed)
     release: date | None = None
     if row:
@@ -246,11 +255,19 @@ def indicator_facts(db: Session, label: str, row: dict | None, now: datetime,
             p = _parse(row["previous"])
             if p is not None:
                 out["previous"], out["previous_source"] = p, "calendar"
+        out["measure"], out["period_kind"] = row.get("measure"), row.get("period_kind")
         a = _parse(row.get("actual")) if row.get("actual") not in (None, "") else None
+        if a is not None and not row.get("validated", True):
+            # v5.137 — a lagged, unverified figure (the next release's previous)
+            # is RETAINED for inspection and EXCLUDED from every calculation
+            out["unverified_actual"] = a
+            out["state"] = "UNVERIFIED"
+            a = None
         if a is not None:
             out["actual"], out["actual_source"] = a, row.get("actual_source") or "calendar"
             out["actual_period"] = release
             out["state"] = src.RELEASED_WITH_ACTUAL
+            out["validated"] = True
         elif row.get("state") == "SCHEDULED":
             out["state"] = src.NOT_RELEASED
         elif row.get("state") == "NO_FIGURE":
@@ -271,6 +288,7 @@ def indicator_facts(db: Session, label: str, row: dict | None, now: datetime,
                     out["actual"], out["actual_source"] = v, f"FRED:{spec['fred']}"
                     out["actual_period"] = d
                     out["state"] = src.RELEASED_WITH_ACTUAL
+                    out["validated"] = True
                     # revisions of the reference period as seen here
                     revs = src.revisions(db, spec["fred"], d)
                     if len(revs) > 1:
@@ -322,7 +340,7 @@ def indicator_facts(db: Session, label: str, row: dict | None, now: datetime,
                     out["trend"]["word"] = ("RISING" if roc > 0.25 * sd else
                                             "FALLING" if roc < -0.25 * sd else "FLAT")
     elif spec.get("fred") is None and label in src.SERIES and out["actual"] is None:
-        if out["state"] in (UNKNOWN, src.RELEASED_NO_ACTUAL):
+        if out["state"] in (UNKNOWN, src.RELEASED_NO_ACTUAL, "UNVERIFIED") and out["unverified_actual"] is None:
             out["state"] = src.SOURCE_UNAVAILABLE
             out["z_note"] = spec.get("why", "no official series")
     # change vs previous from the calendar pair when the series gave none
@@ -364,6 +382,9 @@ _COMPONENT_WORDS = {
 
 def _interpret(f: dict) -> str:
     if f["actual"] is None:
+        if f.get("unverified_actual") is not None:
+            return (f"{f['unverified_actual']:g}{f['unit']} is the NEXT release's 'previous' — lagged, "
+                    "unverified, shown for inspection and excluded from every calculation")
         return {src.NOT_RELEASED: "not released yet",
                 src.SOURCE_UNAVAILABLE: f"no official source for the actual ({f.get('z_note') or 'proprietary'})",
                 src.RELEASED_NO_ACTUAL: "released; the feed carried no figure and no series covers it"}.get(
@@ -436,15 +457,19 @@ def component_score(facts: list[dict], key: str) -> dict:
     if not contribs:
         return {"key": key, "name": COMPONENTS[key], "score": None, "state": UNKNOWN,
                 "completeness": 0.0, "n_groups": 0, "n_total": len(groups),
+                "n_validated": 0, "stale": [f["label"] for f in mine if f.get("freshness") == "STALE"],
                 "contributions": [], "conflicts": [], "missing": missing,
                 "why": "no indicator in this component carries a scoreable reading"}
     score = max(-100.0, min(100.0, SCALE * acc / used_w))
     sign = 1 if score > 0 else -1
     conflicts = [c for c in contribs if c["contribution"] * sign < 0]
     contribs.sort(key=lambda c: -abs(c["weight"] * c["contribution"]))
+    n_validated = sum(1 for f in mine if f.get("validated") and f["contribution"] is not None)
+    stale = [f["label"] for f in mine if f.get("freshness") == "STALE"]
     return {"key": key, "name": COMPONENTS[key], "score": round(score, 1),
             "state": "MEASURED" if len(contribs) >= 2 else "PRELIMINARY",
             "completeness": round(used_w / total_w, 2), "n_groups": len(contribs), "n_total": len(groups),
+            "n_validated": n_validated, "stale": stale,
             "contributions": contribs, "conflicts": conflicts, "missing": missing,
             "why": (f"{len(contribs)} of {len(groups)} indicator groups scoreable; "
                     f"weighted mean contribution {acc / used_w:+.2f} z → {score:+.0f}/100"
@@ -647,21 +672,39 @@ def asset_assessment(asset: str, components: dict, w: dict, boost: dict) -> dict
         rows.append({"component": key, "name": COMPONENTS.get(key, key), "weight": wt,
                      "score": comp["score"], "effect": round(eff, 1),
                      "note": (f"context ×{b}" if b != 1.0 else "")})
+    base = {"asset": asset, "rows": rows, "n_available": 0, "n_components": len(rows),
+            "preliminary": True, "validated_inputs": 0, "stale_inputs": [], "missing": [],
+            "raw_weighted_sum": None}
     if used == 0:
-        return {"asset": asset, "score": None, "word": UNKNOWN, "completeness": 0.0,
-                "drivers": [], "conflicts": [], "rows": rows,
+        return {**base, "score": None, "word": UNKNOWN, "completeness": 0.0,
+                "drivers": [], "conflicts": [], "missing": [r["name"] for r in rows],
                 "why": "no component available for this asset"}
     score = max(-100.0, min(100.0, acc / used))
     word = SUPPORTIVE if score >= 15 else HEADWIND if score <= -15 else BALANCED
     have = [r for r in rows if r["effect"] is not None]
+    completeness = round(sum(abs(r["weight"]) for r in have) / total, 2)
+    # v5.137 — an assessment on one or two components, or on under half the
+    # weight, is PRELIMINARY — UNVALIDATED: shown, never recorded as a call
+    preliminary = len(have) < PRELIM_MIN_COMPONENTS or completeness < PRELIM_MIN_COMPLETENESS
     sign = 1 if score > 0 else -1
     drivers = sorted(have, key=lambda r: -abs(r["effect"]))[:3]
     conflicts = [r for r in have if r["effect"] * sign < 0 and abs(r["effect"]) >= 2]
-    return {"asset": asset, "score": round(score, 1), "word": word,
-            "completeness": round(sum(abs(r["weight"]) for r in have) / total, 2),
-            "drivers": drivers, "conflicts": conflicts, "rows": rows,
-            "why": (f"{len(have)} of {len(rows)} components available; weighted score {score:+.0f}/100 → {word}"
-                    + (f"; {len(conflicts)} component(s) pull the other way" if conflicts else ""))}
+    comp_in = [components[r["component"]] for r in have]
+    validated_inputs = sum(c.get("n_validated", c.get("n_groups", 0)) for c in comp_in)
+    stale = sorted({lbl for c in comp_in for lbl in c.get("stale", [])})
+    return {**base, "score": round(score, 1), "word": word, "preliminary": preliminary,
+            "label": f"{word} · PRELIMINARY — UNVALIDATED" if preliminary else word,
+            "completeness": completeness, "n_available": len(have),
+            "validated_inputs": validated_inputs, "stale_inputs": stale,
+            "missing": [r["name"] for r in rows if r["effect"] is None],
+            "raw_weighted_sum": round(acc, 1),
+            "drivers": drivers, "conflicts": conflicts,
+            "why": (f"{len(have)} of {len(rows)} components available ({completeness * 100:.0f}% of weight); "
+                    f"weighted sum {acc:+.1f} renormalised over the available weight → {score:+.0f}/100 → {word}"
+                    + (f"; {len(conflicts)} component(s) pull the other way" if conflicts else "")
+                    + ("; PRELIMINARY — UNVALIDATED: fewer than "
+                       f"{PRELIM_MIN_COMPONENTS} components or under {PRELIM_MIN_COMPLETENESS * 100:.0f}% of weight"
+                       if preliminary else ""))}
 
 
 # ── validation layers ─────────────────────────────────────────────────────
@@ -787,6 +830,7 @@ def board(db: Session, now: datetime | None = None) -> dict:
     confirmation = market_confirmation(assets, components, db)
     record = track_record(db)
     with_actual = [f for f in facts if f["actual"] is not None]
+    unverified = [f for f in facts if f.get("unverified_actual") is not None]
     scoreable = [f for f in facts if f["contribution"] is not None]
     completeness = round(len(with_actual) / len(facts) * 100) if facts else 0
     sample = sum(len(v) for v in histories.values())
@@ -795,6 +839,7 @@ def board(db: Session, now: datetime | None = None) -> dict:
     return {
         "rule": RULE, "as_of": now,
         "sources": {"calendar": score["calendar"], "fred": src.last_receipt(db),
+                    "health": src.source_health(db, now),
                     "feed_actuals": src.feed_carries_actuals(db), "raw": _serial(raw)},
         "indicators": facts, "components": components, "context_weights": boost,
         "weights": w, "weights_source": w_source, "assets": assets,
@@ -802,7 +847,9 @@ def board(db: Session, now: datetime | None = None) -> dict:
         "layers": {
             "data_completeness": {"pct": completeness, "with_actual": len(with_actual),
                                   "scoreable": len(scoreable), "indicators": len(facts),
-                                  "note": "share of tracked indicators carrying an actual from any labelled source"},
+                                  "unverified": len(unverified),
+                                  "note": ("share of tracked indicators carrying a VALIDATED actual (feed or "
+                                           "official series); lagged calendar figures are counted apart")},
             "economic_assessment": {k: v.get("score") for k, v in components.items()},
             "market_confirmation": confirmation,
             "historical_performance": record,
@@ -869,6 +916,8 @@ def record_calls(db: Session, b: dict | None = None, now: datetime | None = None
         if recent is not None:
             continue
         a = b["assets"][asset]
+        if a.get("preliminary", False) and a.get("word") != UNKNOWN:
+            continue                               # PRELIMINARY — UNVALIDATED is never a call
         direction = ("UP" if a["word"] == SUPPORTIVE else "DOWN" if a["word"] == HEADWIND
                      else "NEUTRAL" if a["word"] == BALANCED else "UNKNOWN")
         ref = (db.query(Candle).filter(Candle.symbol == symbol, Candle.tf == "1d", Candle.ts <= now)

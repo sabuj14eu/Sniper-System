@@ -457,18 +457,18 @@ account registry. Including things that merely look like tokens.
 
 ---
 
-## 8. PASTE THIS AS THE FIRST MESSAGE OF THE NEW WINDOW (current as of v5.136, 2026-10-13)
+## 8. PASTE THIS AS THE FIRST MESSAGE OF THE NEW WINDOW (current as of v5.137, 2026-10-14)
 
 > You are continuing the PLATFORM session for the Brother Bot / Sniper
 > System — the UI side only. Repository `sabuj14eu/Sniper-System`; you
 > develop on branch `claude/bold-johnson-woida3` and open PRs against the
 > default branch `claude/brother-bot-trading-platform-58o7gr`, which is
 > the box's checkout at `/srv/brotherbot` on Linux box vmi3221804. The box
-> runs v5.136 (print it: `docker compose exec -T app python -c "import
+> runs v5.137 (print it: `docker compose exec -T app python -c "import
 > app; print(app.__version__)"`). Before anything else read, in this
 > order: `CLAUDE.md` (the laws), `docs/HANDOFF_PLATFORM_SESSION.md`
 > (§1–§3, then §11, §12 and §13 — the newest addenda), `docs/OPEN_ITEMS.md`
-> (the top four entries, dated 2026-10-13 and 2026-10-11), and CHANGELOG 5.125–5.136.
+> (the top five entries, dated 2026-10-14, 2026-10-13 and 2026-10-11), and CHANGELOG 5.125–5.137.
 > Three systems, three sessions: the platform (you), the brain and v7 bot
 > on the Contabo box (another session, "the bot side"; Shyam relays its
 > messages — never touch `/home/shyam/brain-v2` or
@@ -476,7 +476,7 @@ account registry. Including things that merely look like tokens.
 > any box), and the MQL5 window building the MT5 sensor (BSmt5, Pine's
 > successor; its contract is `docs/ROUTE_API_CONTRACT_2026-10-10.md` §8).
 > Standing workflow Shyam gave on 2026-10-10: do not ask whether to merge
-> — run `pytest -q` (the full suite, ~1511 tests), commit, push, open the
+> — run `pytest -q` (the full suite, ~1522 tests), commit, push, open the
 > PR, and when CI is green merge it yourself; then give him ONE deploy
 > line in exactly this shape: `cd /srv/brotherbot && git pull --ff-only
 > && docker compose build --no-cache app && docker compose up -d app &&
@@ -674,3 +674,12 @@ sweeper-warmed), the panel on /macro, `GET /api/v1/macro/engine`,
 **Pending:** reactions v2 and the time-ordered validation (OPEN_ITEMS
 23:40Z); the first FRED pull on the box (network reachability unknown
 until pasted); the first BSmt5 post in §8 shape; INC-0043 (bot side).
+
+**Addendum 5.137 (2026-10-14).** Laws from Shyam's first review of the
+engine: **one pattern, one measure** (a y/y row never stands in for an
+m/m row; `measure_key` decides); **a lagged figure is UNVERIFIED** —
+shown, never counted, never calculated; **a source is read
+incrementally, with retries, a circuit breaker and a named fallback**,
+and its health is shown apart from the economics; **fewer than three
+components is PRELIMINARY — UNVALIDATED**, and a preliminary read is
+never a recorded call. Next: historical evidence (reactions v2).
