@@ -1,3 +1,42 @@
+## 5.159 — a platform row the broker no longer has is a record, not exposure; the August yield legs CONVERTED by exact inversion
+
+**No schema change.**
+
+    cd /srv/brotherbot && git pull --ff-only && docker compose build --no-cache app && docker compose up -d app && sleep 20 && docker compose exec -T app python -c "import app; print(app.__version__)" && docker compose exec -T app python -c "import urllib.request; print(urllib.request.urlopen('http://127.0.0.1:8000/readyz').read().decode())"
+    docker compose exec -T app python -m scripts.stale_live_rows
+    docker compose exec -T app python -m scripts.stale_live_rows --apply --actor=shyam
+    docker compose exec -T app python -c "from app.database import SessionLocal; from app.services.reaction import record_reactions; db = SessionLocal(); print('reaction rows re-measured:', record_reactions(db, lookback_days=120)); db.close()"
+
+Shyam's three decisions of 2026-10-16 01:05Z ("make all"), after the GOLD desk read
+"MT5 EXPOSURE CONFLICT (PENDING)" for six weeks on a BUY pending at 4330.08 (ticket
+1900808980, opened 2026-09-01, `updated None`, account 3) that MT5 does not have.
+- **The exposure read trusts a FRESH heartbeat over a stale row** (`live_opps.mt5_exposure`).
+  The reporter re-posts EVERY open position and pending order every cycle (60 s) and each
+  post stamps `Trade.updated_at`; a row untouched for more than `STALE_ROW_MIN` (15) minutes
+  while its account's heartbeat is fresh (≤ 10 min) is therefore ABSENT from the broker's
+  live set: a platform record, never exposure. It is listed as `STALE RECORD (ignored)` with
+  its reason on the live board, the structural panel and the combined card, and it never
+  blocks. Under a STALE heartbeat nothing is proven and the v5.96 rule holds (UNKNOWN, still
+  blocks). The trade heartbeat was per ticket, so a pending MT5 cancelled was never posted
+  again and stayed "pending" on the platform forever.
+- **`scripts.stale_live_rows`** prints every open/pending row with the exposure read's own
+  verdict (LIVE · ABSENT · UNKNOWN). With `--apply --actor=<name>` it retires the ABSENT
+  **pending** records: status cancelled, the reason on the row, one audit line
+  (`trade.cancel_stale_pending`) naming the actor. An ABSENT **open** record is reported and
+  never written — its close deal, with its profit, is the reporter's to post from the
+  account history. Nothing is deleted.
+- **reaction-v1: the yield leg on note-price bars is CONVERTED** (new leg state
+  `CONVERTED`): a direction is exactly invertible (note price UP ⇔ yield DOWN, FLAT stays
+  FLAT), so the leg now counts with the yield's sign, the prices kept on the row and the
+  conversion written in its note. `_upgraded_legs` treats NOTE_PRICE → CONVERTED as an
+  upgrade, so the deploy block's re-measure supersedes the 5.158 rows once. `reaction_stats`
+  counts `y10_converted`. Only a DIRECTION is converted — never a return, a level or an
+  asset row.
+- **macro-reactions-v2 confirmation leg:** the SIGN of a note-price `ret_60` is inverted and
+  counted (`converted` beside `n`); US10Y asset rows (returns in % of a price) stay excluded.
+- Tests: `tests/test_live_rows_5159.py` (3), `tests/test_series_identity_5157.py` updated for
+  the conversion. No migration.
+
 ## 5.158 — the sweep tells a GAP from a SEAM
 
 **No schema change.**

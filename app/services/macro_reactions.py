@@ -522,26 +522,35 @@ def _bucket_stats(rows: list[MacroReaction], exp: int) -> dict:
 
 def _confirmation(rows: list[MacroReaction], all_rows: list[MacroReaction], exp_usd: int) -> dict:
     """Did DXY and US10Y move the convention's way at 60 min on the same events?"""
-    from app.services.series_identity import PRICE, YIELD, bar_kind as _kind
+    from app.services.series_identity import NOTE_PRICE, PRICE, YIELD, bar_kind as _kind
 
     by_key = {(r.event_id, r.asset): r for r in all_rows}
     out = {}
     for leg in ("DXY", "US10Y"):
-        agree = n = wrong = 0
+        agree = n = wrong = converted = 0
         for r in rows:
             l = by_key.get((r.event_id, leg))
             if l is None or l.ret_60 is None or l.ret_60 == 0 or not exp_usd:
                 continue
             # v5.157 — a US10Y leg row measured on T-note PRICE bars has the
-            # yield's INVERSE sign: it is named and left out, never flipped
-            if _kind(leg, l.base_price) not in (PRICE, YIELD):
+            # yield's INVERSE sign. v5.159 (Shyam's decision 2026-10-16): the
+            # SIGN of the move is exactly invertible, so the leg counts with
+            # its sign flipped and is counted as converted; any other foreign
+            # kind stays out. The asset rows themselves (returns in % of a
+            # price) are never converted — see `analysis`.
+            kind = _kind(leg, l.base_price)
+            if kind == NOTE_PRICE:
+                sign, converted = -1, converted + 1
+            elif kind in (PRICE, YIELD):
+                sign = 1
+            else:
                 wrong += 1
                 continue
             n += 1
-            if (l.ret_60 > 0) == (exp_usd > 0):
+            if (sign * l.ret_60 > 0) == (exp_usd > 0):
                 agree += 1
         out[leg] = {"n": n, "agree": agree, "pct": round(100 * agree / n) if n else None,
-                    "wrong_instrument": wrong}
+                    "wrong_instrument": wrong, "converted": converted}
     return out
 
 

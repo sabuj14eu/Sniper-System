@@ -135,7 +135,7 @@ def test_reaction_yield_leg_refuses_note_price_bars_and_supersedes_an_old_ok_row
     when = now - timedelta(hours=3)
     try:
         # pre-event flat bars, then the move: asset UP, DXY DOWN, note PRICE DOWN (= yield UP)
-        for sym, first, step in ((asset, 100.0, 0.08), ("DXY", 98.6, -0.03), ("US10Y", 108.8, -0.05)):
+        for sym, first, step in ((asset, 100.0, 0.08), ("DXY", 98.6, -0.03), ("US10Y", 108.8, -0.10)):
             _add(db, sym, "15m", when - timedelta(minutes=15 * 30), 30, lambda i, f=first: f)
             _add(db, sym, "15m", when, 8, lambda i, f=first, s=step: f + s * i)
         ev = EconomicEvent(title="SID CPI m/m", impact="high", currency="USD", affected_symbols=[asset],
@@ -146,10 +146,12 @@ def test_reaction_yield_leg_refuses_note_price_bars_and_supersedes_an_old_ok_row
         reaction.INVERSE_TO_Y10.add(asset)
         row = reaction.measure_event(db, ev, asset, now=now)
         assert row is not None
-        assert row.y10_state == "NOTE_PRICE" and row.y10_dir == "UNKNOWN"
+        # v5.159 (Shyam's decision): the note PRICE fell, so the yield ROSE — the exact inverse, named
+        assert row.y10_state == "CONVERTED" and row.y10_dir == "UP"
         assert row.y10_base is not None and row.y10_base > 100          # the prices stay as evidence
-        assert "T-note PRICE" in row.y10_note and "never converted" in row.y10_note
-        assert row.legs_used == "DXY" and row.channel == "DOLLAR"        # the rate channel is not claimed
+        assert "T-note PRICE" in row.y10_note and "exact inverse" in row.y10_note and "CONVERTED" in row.y10_note
+        # asset UP with DXY DOWN agrees; asset UP with yield UP conflicts → MIXED, the dollar channel
+        assert row.legs_used == "DXY+US10Y" and row.verdict == "MIXED" and row.channel == "DOLLAR"
         # the row an earlier release would have written: OK on the same bars, graded with the yield's sign
         old = EventReaction(event_id=ev.id, event_title=ev.title, event_impact="high", event_currency="USD",
                             event_time=when, surprise="HIGHER", asset=asset, tf_used="15m",
@@ -168,7 +170,7 @@ def test_reaction_yield_leg_refuses_note_price_bars_and_supersedes_an_old_ok_row
         assert written >= 1
         st = reaction.reaction_stats(db, asset)
         assert st["n_superseded"] == 1 and st["n_total"] == 1 and st["y10_invalid"] == 0
-        assert st["y10_coverage"] == 0 and st["y10_note_price"] == 1
+        assert st["y10_coverage"] == 1 and st["y10_converted"] == 1 and st["y10_note_price"] == 0
         # and never twice: the fresh row is NOTE_PRICE already
         assert reaction.record_reactions(db, lookback_days=1, now=now) == 0
         health = {f["symbol"]: f for f in reaction.macro_feed_health(db, now=now)}
@@ -215,7 +217,8 @@ def test_macro_reactions_write_nothing_under_us10y_from_note_price_bars_and_excl
         rows = db.query(MacroReaction).filter(MacroReaction.ruleset == mr.RULE).all()
         gold_like = [r for r in rows if r.event_id == ev.id]       # stands in for the asset's rows
         conf = mr._confirmation(gold_like, rows, exp_usd=+1)
-        assert conf["US10Y"] == {"n": 0, "agree": 0, "pct": None, "wrong_instrument": 1}
+        # v5.159: the sign of a note-price move is inverted and counted (ret_60 −0.05 → yield up → agrees with +USD)
+        assert conf["US10Y"] == {"n": 1, "agree": 1, "pct": 100, "wrong_instrument": 0, "converted": 1}
         cov = {(c["family"], c["asset"]): c for c in mr.coverage_report(db)["cells"]}
         assert cov[("CORE_CPI", "US10Y")]["wrong_instrument"] == 1
     finally:

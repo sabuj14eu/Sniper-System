@@ -343,14 +343,18 @@ def combined_context(db: Session, symbol: str, now: datetime | None = None, ds: 
         from app.services.live_opps import mt5_exposure
 
         exp = exposure if exposure is not None else mt5_exposure(db, [symbol], now)
-        rows = exp.get(symbol) or []
+        all_rows = exp.get(symbol) or []
+        # v5.159 — rows absent from the broker's live set are records, not exposure
+        rows = [r for r in all_rows if not r.get("absent")]
+        n_absent = len(all_rows) - len(rows)
         hb = exp.get("_heartbeat_min")
         if rows:
             opens = [r for r in rows if r["status"] == "open"]
             st = "POSITION OPEN" if opens else "PENDING"
             mt5 = {"state": st, "detail": " · ".join(f"{r['status'].upper()} {r['direction']} @ {r['entry']}" for r in rows)}
         elif hb is not None and hb <= 10:
-            mt5 = {"state": "NONE", "detail": f"no exposure in {symbol} (heartbeat {hb} min)"}
+            mt5 = {"state": "NONE", "detail": f"no exposure in {symbol} (heartbeat {hb} min)"
+                   + (f" · {n_absent} stale platform record(s) ignored — not in the broker's live set" if n_absent else "")}
         else:
             mt5 = {"state": UNKNOWN, "detail": f"no fresh heartbeat ({hb if hb is not None else 'never'} min) — absence is not a fact"}
         inputs.append(inp("MT5 exposure", "FACT", UNKNOWN, mt5["state"], mt5["detail"], why_not="exposure, not a direction"))

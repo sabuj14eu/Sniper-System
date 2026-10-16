@@ -198,6 +198,14 @@ def ai_setup(ds: dict, rec, now: datetime) -> tuple[dict | None, str | None]:
 # ------------------------------------------------------------ MT5 exposure (heartbeat truth)
 
 HEARTBEAT_FRESH_MIN = 10   # the sweeper's own offline rule (600 s)
+# v5.159 — the reporter re-posts EVERY open position and pending order every
+# cycle (60 s) and each post stamps Trade.updated_at. A row untouched this
+# long while its account's heartbeat is FRESH is therefore not in the
+# broker's live set: a platform record, never exposure. Under a stale
+# heartbeat nothing is proven and the old rule (UNKNOWN, still blocks) holds.
+# GOLD read "exposure conflict" for six weeks on a pending MT5 had dropped
+# on 2026-09-01 (ticket 1900808980) before this rule existed.
+STALE_ROW_MIN = 15
 
 
 def mt5_exposure(db: Session, symbols: list[str], now: datetime | None = None) -> dict:
@@ -217,11 +225,23 @@ def mt5_exposure(db: Session, symbols: list[str], now: datetime | None = None) -
         a = accounts.get(t.account_id)
         hb = (int((now - aware(a.last_heartbeat_at)).total_seconds() // 60)
               if a is not None and a.last_heartbeat_at else None)
+        fresh_hb = hb is not None and hb <= HEARTBEAT_FRESH_MIN
+        touched = t.updated_at or t.open_time
+        touched_min = int((now - aware(touched)).total_seconds() // 60) if touched else None
+        absent = bool(fresh_hb and (touched_min is None or touched_min > STALE_ROW_MIN))
+        name = (a.account_name or a.login) if a is not None else "?"
         out.setdefault(t.symbol, []).append({
-            "account": (a.account_name or a.login) if a is not None else "?",
+            "account": name,
             "status": t.status, "direction": t.direction, "entry": t.entry_price,
             "lots": t.lots, "ticket": t.ticket, "heartbeat_min": hb,
-            "fresh": hb is not None and hb <= HEARTBEAT_FRESH_MIN})
+            "fresh": fresh_hb and not absent,
+            # v5.159 — absent from the broker's live set: the account's reporter has
+            # been posting (heartbeat fresh) and has not re-posted this ticket
+            "absent": absent, "touched_min": touched_min,
+            "why": (f"ticket {t.ticket} not re-posted by {name}'s reporter for "
+                    f"{touched_min if touched_min is not None else '?'} min while its heartbeat is {hb} min old — "
+                    f"the broker's live set no longer carries it; a platform record, not a position "
+                    f"(scripts.stale_live_rows retires it, audited)" if absent else "")})
     # an account with no rows still tells us whether "none" is a fresh fact
     hbs = [max(0, int((now - aware(a.last_heartbeat_at)).total_seconds() // 60))
            for a in accounts.values() if a.last_heartbeat_at]
@@ -238,6 +258,10 @@ def _annotate_mt5(s: dict, exposure: list, heartbeat_min) -> None:
     # v5.96 — Iron Rule 5 on the exposure read: a row from a heartbeat older than the
     # fresh window is a RECORD, not a fact. It can never say POSITION OPEN; it says UNKNOWN
     # with its age, and still blocks (absence is not proven either).
+    # v5.159 — a row the broker's live set no longer carries is ignored as
+    # exposure and listed as a STALE RECORD; it never blocks
+    absent_rows = [e for e in exposure if e.get("absent")]
+    exposure = [e for e in exposure if not e.get("absent")]
     stale_rows = [e for e in exposure if not e.get("fresh")]
     exposure = [e for e in exposure if e.get("fresh")]
     same_open = [e for e in exposure if e["direction"] == d and e["status"] == "open"]
@@ -265,8 +289,16 @@ def _annotate_mt5(s: dict, exposure: list, heartbeat_min) -> None:
                                   "absence of a ticket is not a fact")
     else:
         state, note = "NONE", f"no {d} exposure in {sym} (heartbeat {heartbeat_min} min old)"
-    s["mt5"] = {"state": state, "note": note, "rows": [_line(e) for e in exposure + stale_rows],
-                "existing_entry": (same_open or same_pend or [{}])[0].get("entry")}
+    if absent_rows:
+        note += (f" · {len(absent_rows)} stale platform record(s) ignored — not in the broker's live set "
+                 f"(ticket {', '.join(str(e['ticket']) for e in absent_rows)})")
+    s["mt5"] = {"state": state, "note": note,
+                "rows": [_line(e) for e in exposure + stale_rows]
+                + [f"STALE RECORD (ignored): {e['status'].upper()} {e['direction']} {px(e['entry'], sym)}"
+                   f"{' · ' + str(e['lots']) + ' lots' if e.get('lots') else ''} · {e['account']} · {e['why']}"
+                   for e in absent_rows],
+                "existing_entry": (same_open or same_pend or [{}])[0].get("entry"),
+                "stale_records": len(absent_rows)}
 
 
 # ------------------------------------------------------------ board

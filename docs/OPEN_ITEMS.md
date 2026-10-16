@@ -1,3 +1,17 @@
+## 2026-10-16 (01:20Z) — DECIDED by Shyam ("make all", 01:05Z): exposure trusts the heartbeat; the phantom is retired by an audited tool; the August US10Y legs are CONVERTED (5.159)
+
+- MT5's Trade tab shows no order 1900808980 — the GOLD "exposure conflict" was a platform record.
+- **Decision 1 BUILT (5.159):** a row untouched > 15 min under a fresh heartbeat is ABSENT from the
+  broker's live set and never counts as exposure (`live_opps.mt5_exposure`, panel, combined card).
+  `scripts.stale_live_rows --apply --actor=shyam` retires absent PENDING rows, audited; absent OPEN
+  rows are reported only (their close deal is the reporter's to post).
+- **Decision 2 TAKEN — CONVERT (5.159):** reaction-v1's yield leg on note-price bars is the exact
+  inverse direction, state CONVERTED, written on the row; macro-reactions-v2's confirmation leg
+  inverts the sign. Returns, levels and US10Y asset rows are never converted. The 00:40Z entry's
+  open decision is closed by this one.
+- After the 5.159 deploy block runs: the GOLD desk must no longer read "MT5 EXPOSURE CONFLICT"
+  unless a LIVE row exists; `stale_live_rows` must print ticket 1900808980 as ABSENT then retired.
+
 ## 2026-10-16 (01:00Z) — 5.158 ON THE BOX; 788 reaction rows written; a six-week phantom pending blocks GOLD; TWO DECISIONS FOR SHYAM
 
 - Deploy printed 5.158 · readyz MATCH. `record_reactions(lookback_days=120)` wrote **788 rows**: the
