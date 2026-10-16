@@ -64,7 +64,9 @@ YIELD_MAX = 20.0         # no US 10-year yield has printed above 16 %
 NOTE_PRICE_MIN = 50.0    # no 10-year note price has printed below 80
 
 # The sweep's seam rule: no tracked market moves this much between two
-# adjacent closed bars of the same series; an instrument change does.
+# ADJACENT closed bars of the same series; an instrument change does. The
+# same jump across a hole in the backfill (bars more than one timeframe
+# apart) is a GAP — history on both sides, nothing to check (v5.158).
 SEAM_JUMP_PCT = 40.0
 # The sweep's cross-timeframe rule: a symbol's timeframes close within this
 # of each other when they are one instrument (the newest bar of each).
@@ -147,17 +149,29 @@ def identity(db: Session, symbol: str, tf: str) -> dict:
             "newest": {k: v.isoformat() for k, v in newest.items()}, "sources": sources, "verdict": verdict}
 
 
-def _seam(rows: list[Candle]) -> dict:
-    """Largest adjacent-bar close-to-close jump in a series, as a percent of the earlier close."""
-    worst, at, prev = 0.0, None, None
+_TF_MIN = {"1m": 1, "5m": 5, "15m": 15, "30m": 30, "1h": 60, "4h": 240, "1d": 1440}
+
+
+def _seam(rows: list[Candle], tf: str) -> dict:
+    """Largest close-to-close jump between consecutive STORED bars, as a
+    percent of the earlier close, with the distance between those two bars
+    in timeframe units. v5.158: the first box run flagged BTC 2013, ETH 2017
+    and OIL 2020-04-20 — real history on either side of a one-to-three-day
+    hole in the backfill. A jump across a hole is a GAP, a jump between two
+    ADJACENT bars is a SEAM; only the seam can be an instrument change."""
+    worst, at, prev, gap_bars = 0.0, None, None, None
+    unit = _TF_MIN.get(tf, 0)
     for r in rows:
         if prev is not None and prev.close:
             j = abs(float(r.close) / float(prev.close) - 1.0) * 100.0
             if j > worst:
                 worst, at = j, (aware(prev.ts), float(prev.close), aware(r.ts), float(r.close))
+                gap_bars = (round((at[2] - at[0]).total_seconds() / 60.0 / unit, 1) if unit else None)
         prev = r
+    adjacent = gap_bars is not None and gap_bars <= 1.0
     return {"max_jump_pct": round(worst, 2),
-            "at": (f"{at[0].isoformat()} {at[1]:g} → {at[2].isoformat()} {at[3]:g}" if at else None)}
+            "at": (f"{at[0].isoformat()} {at[1]:g} → {at[2].isoformat()} {at[3]:g}" if at else None),
+            "gap_bars": gap_bars, "kind": (None if at is None else ("SEAM" if adjacent else "GAP"))}
 
 
 def sweep(db: Session, symbols: list[str] | None = None, tfs: tuple[str, ...] = ("15m", "1h", "4h", "1d")) -> list[dict]:
@@ -177,13 +191,13 @@ def sweep(db: Session, symbols: list[str] | None = None, tfs: tuple[str, ...] = 
                 continue
             ident = identity(db, sym, tf)
             closes = [float(r.close) for r in rows]
-            seam = _seam(rows)
+            seam = _seam(rows, tf)
             newest_close[tf] = closes[-1]
             flags = []
             if ident["verdict"] in ("MIXED", "CONFLICT"):
                 flags.append(ident["verdict"])
             if seam["max_jump_pct"] >= SEAM_JUMP_PCT:
-                flags.append("SEAM")
+                flags.append(seam["kind"] or "SEAM")      # SEAM between adjacent bars; GAP across a hole
             per_tf.append({"tf": tf, "n": len(rows), "min_close": min(closes), "max_close": max(closes),
                            "newest_close": closes[-1], "newest_ts": aware(rows[-1].ts).isoformat(),
                            "kinds": ident["kinds"], "sources": ident["sources"], "verdict": ident["verdict"],
@@ -195,9 +209,12 @@ def sweep(db: Session, symbols: list[str] | None = None, tfs: tuple[str, ...] = 
         sym_flags = sorted({f for t in per_tf for f in t["flags"]})
         if tf_spread_pct is not None and tf_spread_pct > TF_LEVEL_TOLERANCE_PCT:
             sym_flags.append("TF_DISAGREE")
+        # a GAP alone is a hole in the backfill with history on both sides — noted, not a CHECK
+        check = [f for f in sym_flags if f != "GAP"]
         out.append({"symbol": sym, "yield_name": is_yield_symbol(sym), "tfs": per_tf,
                     "newest_close_by_tf": newest_close, "tf_level_spread_pct": tf_spread_pct,
-                    "flags": sym_flags, "verdict": "CHECK" if sym_flags else "ONE INSTRUMENT"})
+                    "flags": sym_flags,
+                    "verdict": "CHECK" if check else ("ONE INSTRUMENT · GAP" if sym_flags else "ONE INSTRUMENT")})
     return out
 
 

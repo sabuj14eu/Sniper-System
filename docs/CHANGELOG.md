@@ -1,3 +1,37 @@
+## 5.158 — the sweep tells a GAP from a SEAM
+
+**No schema change.**
+
+    cd /srv/brotherbot && git pull --ff-only && docker compose build --no-cache app && docker compose up -d app && sleep 20 && docker compose exec -T app python -c "import app; print(app.__version__)" && docker compose exec -T app python -c "import urllib.request; print(urllib.request.urlopen('http://127.0.0.1:8000/readyz').read().decode())"
+    docker compose exec -T app python -c "from app.database import SessionLocal; from app.services.reaction import record_reactions; db = SessionLocal(); print('reaction rows re-measured:', record_reactions(db, lookback_days=120)); db.close()"
+    docker compose exec -T app python -m scripts.series_identity
+
+- **The August reaction rows were out of the sweeper's reach.** reaction-v1's
+  recorder scans the last 30 days; the only period with intraday US10Y bars (the
+  note price, v4.26 → 2026-08-27) is older, so the rows graded on the inverse sign
+  would never have been superseded. `reaction_stats` now counts them apart as
+  `y10_invalid` and never grades them, and the deploy block above re-measures them
+  once with a 120-day lookback (new rows; the old ones stay visible as superseded).
+
+The first `scripts.series_identity --all` on the box (2026-10-16 00:30Z) flagged four
+symbols. US10Y was the finding, confirmed from the rows: 15m/1h/4h all T-note PRICE
+ending 2026-08-27 20:30Z; the 1d series MIXED (523 note-price bars, 29 yield bars,
+108.74 → 4.79 at 2026-09-02). BTC, ETH and OIL were not: their jumps were real history
+on either side of a hole in the deep backfill — BTC 2013-11-14 → 11-17 (394 → 614),
+ETH 2017-03-09 → 03-12 (18.2 → 28.1), OIL 2020-04-19 → 04-20 (15.13 → 7.06, the
+negative-price day) — one to three days apart on 4h/1d bars.
+- `_seam` now measures how many timeframe units separate the two bars of the worst
+  jump: between ADJACENT bars it is a SEAM (an instrument change looks like this);
+  across a hole it is a GAP — noted on the line, never a CHECK. A symbol with only a
+  GAP reads `ONE INSTRUMENT · GAP`. MIXED and TF_DISAGREE stay CHECK (US10Y keeps
+  its verdict from its kinds, not from the jump).
+- The script prints the kind and the distance in bars beside the worst jump.
+- Test added to `tests/test_series_identity_5157.py` (13). No migration.
+- Shyam's next-action table (00:45Z) recorded in OPEN_ITEMS: the intraday yield feed
+  is a SOURCE decision (the broker lists no yield instrument; the retired CFD was a
+  price); no yield rule for GOLD/SILVER until evidence exists; the silver 10016
+  Invalid-stops refusal is the bridge's (bot side); Pine and v7 unchanged.
+
 ## 5.157 — one name, one instrument: US10Y's note-price bars leave every yield read; a structure counts only on LIVE bars; an unknown point size is None
 
 **No schema change.**

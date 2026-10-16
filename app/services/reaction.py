@@ -440,12 +440,22 @@ def reaction_stats(db: Session, asset: str = "") -> dict:
         seen.add(key)
         if not r.superseded:
             current.append(r)
-    graded = [r for r in current if r.verdict in ("AGREE", "CONFLICT", "MIXED")]
+    # v5.158 — a current row whose yield leg read OK on T-note PRICE bars
+    # (its own y10_base ~108 says so) carries a verdict built on the inverse
+    # sign. Until the recorder re-measures it (lookback wider than the
+    # sweeper's 30 days: see CHANGELOG 5.158), it is counted apart and never
+    # graded; nothing on the row is edited.
+    from app.services.series_identity import NOTE_PRICE, bar_kind
+
+    for r in current:
+        r.y10_invalid = (r.y10_state == "OK" and bar_kind(Y10, r.y10_base) == NOTE_PRICE)
+    invalid = [r for r in current if r.y10_invalid]
+    graded = [r for r in current if r.verdict in ("AGREE", "CONFLICT", "MIXED") and not r.y10_invalid]
     n = len(graded)
     by_channel: dict[str, int] = {}
     for r in graded:
         by_channel[r.channel] = by_channel.get(r.channel, 0) + 1
-    y10_ok = sum(1 for r in current if r.y10_state == "OK")
+    y10_ok = sum(1 for r in current if r.y10_state == "OK" and not r.y10_invalid)
     dxy_ok = sum(1 for r in current if r.dxy_state == "OK")
     y10_note_price = sum(1 for r in current if r.y10_state == "NOTE_PRICE")
     return {
@@ -458,6 +468,11 @@ def reaction_stats(db: Session, asset: str = "") -> dict:
         "dxy_coverage": dxy_ok, "y10_coverage": y10_ok,
         # v5.157 — rows whose US10Y leg was the retired T-note PRICE, named apart
         "y10_note_price": y10_note_price,
+        # v5.158 — rows still graded on that leg, awaiting re-measure; never counted
+        "y10_invalid": len(invalid),
+        "y10_invalid_note": (f"{len(invalid)} row(s) carry a yield leg measured on T-note PRICE bars "
+                             f"(the inverse sign) — excluded from the grade until re-measured "
+                             f"(record_reactions with a lookback that reaches them)" if invalid else ""),
         "n_luck": N_LUCK, "n_judge": N_JUDGE,
         "enough": n >= N_JUDGE,
         "verdict": ("NOT ENOUGH EVIDENCE" if n < N_LUCK

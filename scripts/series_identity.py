@@ -28,11 +28,12 @@ def main(argv=None) -> int:
     db = SessionLocal()
     try:
         rows = sweep(db, only)
-        print(f"{RULE} · {len(rows)} symbol(s) · seam ≥ {SEAM_JUMP_PCT:g} % between adjacent closes · "
+        print(f"{RULE} · {len(rows)} symbol(s) · SEAM = a jump ≥ {SEAM_JUMP_PCT:g} % between ADJACENT closes · "
+              f"GAP = the same jump across a hole in the backfill (noted, not a CHECK) · "
               f"timeframes must agree within {TF_LEVEL_TOLERANCE_PCT:g} % on the newest close")
         flagged = 0
         for s in rows:
-            if s["flags"] or show_all or only:
+            if s["verdict"] == "CHECK" or show_all or only:
                 print(f"\n{s['symbol']}{' (yield name)' if s['yield_name'] else ''} — {s['verdict']}"
                       f"{' · ' + ', '.join(s['flags']) if s['flags'] else ''}"
                       f" · newest closes by tf {s['newest_close_by_tf']}"
@@ -42,9 +43,10 @@ def main(argv=None) -> int:
                     srcs = ", ".join(f"{k or '(blank)'} {n}" for k, n in sorted(t["sources"].items()))
                     print(f"  {t['tf']:>3} n={t['n']:<6} close {t['min_close']:g}–{t['max_close']:g} · newest {t['newest_close']:g} "
                           f"@ {t['newest_ts'][:16]} · {t['verdict']} · kinds {kinds} · sources {srcs}"
-                          f" · worst seam {t['seam']['max_jump_pct']} %{' at ' + t['seam']['at'] if t['seam']['at'] and t['seam']['max_jump_pct'] >= SEAM_JUMP_PCT else ''}"
+                          f" · worst jump {t['seam']['max_jump_pct']} %"
+                          f"{(' (' + str(t['seam']['kind']) + ', ' + str(t['seam']['gap_bars']) + ' bars apart) at ' + t['seam']['at']) if t['seam']['at'] and t['seam']['max_jump_pct'] >= SEAM_JUMP_PCT else ''}"
                           f"{' · ' + ', '.join(t['flags']) if t['flags'] else ''}")
-            if s["flags"]:
+            if s["verdict"] == "CHECK":
                 flagged += 1
         print(f"\n{flagged} symbol(s) to CHECK · {len(rows) - flagged} read as one instrument"
               + ("" if show_all or only else " (pass --all to list those too)"))
