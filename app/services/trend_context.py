@@ -123,13 +123,26 @@ def ema200_context(db: Session, symbol: str, tf: str) -> dict:
             .filter(Candle.symbol == symbol, Candle.tf == tf)
             .order_by(Candle.ts.desc()).limit(FETCH_BARS + 2).all())
     rows = closed_only(list(reversed(rows)), tf)
+    # v5.157 — ONE NAME, ONE INSTRUMENT (series-identity-v1). US10Y's 1d
+    # series held ~250 T-note PRICE bars (~108) and then the Treasury's
+    # par YIELD bars (~5): the EMA200 over both read 83.233 and the label
+    # said DOWN. Bars that are not the named instrument are excluded by
+    # name before anything is computed; they are never converted.
+    from app.services.series_identity import note_for as _id_note, split as _id_split
+
+    _ident = _id_split(symbol, rows)
+    rows = _ident["kept"]
+    base["excluded_bars"] = _ident["excluded_n"]
+    base["identity_note"] = _id_note(symbol, _ident["kinds"]) if _ident["excluded_n"] else ""
     n = len(rows)
     base["bars"] = n
     if n < EMA_PERIOD:
+        _tail = (f" — {_ident['excluded_n']} bar(s) under this name are another instrument "
+                 f"and were excluded ({base['identity_note']})" if _ident["excluded_n"] else "")
         return {**base, "label_state": "NO_DATA",
                 "label_reason": f"no EMA200 exists yet — {n} of "
-                                f"{EMA_PERIOD} closed bars stored",
-                "reason": f"insufficient history ({n}/{EMA_PERIOD} bars)"}
+                                f"{EMA_PERIOD} closed bars stored" + _tail,
+                "reason": f"insufficient history ({n}/{EMA_PERIOD} bars)" + _tail}
 
     closes = [float(r.close) for r in rows]
     base["bar_ts"] = aware(rows[-1].ts)

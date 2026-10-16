@@ -281,12 +281,17 @@ def fact_pack(db: Session, symbol: str, *, now: datetime | None = None,
                          # beside it as lane_read so the two never look like
                          # two classifiers.
                          "withheld": ("candles STALE" if cand_state and cand_state != "LIVE"
-                                      and m.get("structure") is None else None)}}
+                                      and m.get("structure") is None else None),
+                         # v5.157 — the bars' freshness travels WITH the read, so a
+                         # consumer can refuse a stale structure instead of
+                         # inferring freshness from silence (alignment-v1 did)
+                         "freshness": cand_state}}
     for tf, c in by_tf.items():
         st = canonical(c.get("structure"))
         entry = {"state": st, "bar_ts": _ts((c.get("bar_clock") or {}).get("open_ts")),
                  "source": f"{c.get('engine')} lane ({c.get('bars')} bars)",
-                 "rule": "structure-v1"}
+                 "rule": "structure-v1",
+                 "freshness": c.get("freshness"), "age_min": c.get("age_min")}
         if tf == "15m":
             structure["15m"]["lane_read"] = entry     # same classifier, more bars
         else:

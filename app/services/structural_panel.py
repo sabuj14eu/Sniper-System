@@ -251,6 +251,8 @@ def htf_levels(db: Session, symbol: str, close: float, atr15: float | None) -> d
             continue
         try:
             c = tf_candidate(db, symbol, h["tf"], h["lookback"], h["engine"])
+            if c.get("retired"):
+                continue                      # v5.157 — a retired instrument's range is not a reference
             if c.get("recent_high") is not None and c.get("recent_low") is not None:
                 ranges[h["tf"]] = {"hi": c["recent_high"], "lo": c["recent_low"], "bars": h["lookback"],
                                    "fresh": c.get("freshness"), "structure": c.get("structure")}
@@ -262,6 +264,12 @@ def htf_levels(db: Session, symbol: str, close: float, atr15: float | None) -> d
                 .order_by(Candle.ts.desc()).limit(3).all())
         days.reverse()
         closed = closed_only(days, "1d")
+        # v5.157 — the prior-day bar must be the SAME instrument as `close`
+        # (US10Y: a 5.19 par-yield day beside a 108.5 note-price close is
+        # not a level 103 points away, it is another series)
+        from app.services.series_identity import bar_kind as _kind
+
+        closed = [d for d in closed if _kind(symbol, d.close, d.source) == _kind(symbol, close)]
         if closed:
             d = closed[-1]
             ranges["1d"] = {"hi": float(d.high), "lo": float(d.low), "bars": 1, "fresh": "closed", "structure": None,
@@ -347,6 +355,14 @@ def panels(db: Session, snapshots: dict, now: datetime | None = None, user_id: i
             hi, lo, atr, close = c.get("recent_high"), c.get("recent_low"), c.get("atr"), c.get("last_close")
             if hi is None or lo is None or not atr or close is None:
                 base["why"] = f"no structural read — {', '.join(c.get('reasons') or [c.get('note') or 'no bars'])}"
+                out.append(base)
+                continue
+            if c.get("retired"):
+                # v5.157 — the box arithmetic is not run on an instrument that
+                # no longer exists; its last bars are history, not a market
+                base["why"] = (f"not built — {sym} is RETIRED since {c['retired']['since']}: "
+                               f"{c['retired']['why']}")
+                base["retired"] = c["retired"]
                 out.append(base)
                 continue
             fresh = (c.get("freshness") == "LIVE") and (ds is None or ds["freshness"]["candles"]["state"] == "LIVE")

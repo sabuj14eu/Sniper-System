@@ -215,6 +215,16 @@ def tf_candidate(db: Session, symbol: str, tf: str = SWING_TF,
     last = last_bar.close
 
     reasons = []
+    # v5.157 — RETIRED is a human fact (engineering.RETIRED_SYMBOLS, with
+    # its date and evidence). A lane on a retired instrument's last bars
+    # printed SELL LMT 108.465 on US10Y seven weeks after the contract
+    # ended; levels are never manufactured on an instrument that no
+    # longer exists. Named first, beside DATA_STALE, which is also true.
+    from app.services.engineering import is_retired as _is_retired
+
+    retired = _is_retired(symbol)
+    if retired:
+        reasons.append("INSTRUMENT_RETIRED")
     if not fresh:
         reasons.append("DATA_STALE")
     if not atr_val:
@@ -248,7 +258,8 @@ def tf_candidate(db: Session, symbol: str, tf: str = SWING_TF,
               "atr_tf": tf, "atr_vintage_ts": _bc.get("open_ts"),
               "atr_vintage_close_ts": _bc.get("close_ts"),
               "atr_vintage": _bc.get("span"),
-              "freshness": "LIVE" if fresh else "STALE"}
+              "freshness": "LIVE" if fresh else "STALE",
+              "retired": ({"since": retired[0], "why": retired[1]} if retired else None)}
     if reasons:
         return {**common, "decision": "WAIT", "reasons": reasons}
 

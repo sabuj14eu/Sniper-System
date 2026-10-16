@@ -174,10 +174,27 @@ def evidence_alignment(db: Session, symbol: str, now: datetime | None = None,
         st = ((fp.get("structure") or {}).get(tf) or {})
         state = st.get("state")
         d = _struct_dir(state)
-        sources.append(source(f"structure {tf}", "structure", d, d in DIRECTIONAL,
-                              str(state or UNKNOWN),
+        # v5.157 — FRESHNESS LAW: a directional structure measured on STALE
+        # bars described the market then, not now. US10Y's 1h LH/LL was
+        # counted as a fact on bars 49 days old. The fact pack now states
+        # each read's bar freshness; only LIVE counts, and an unstated
+        # freshness is not inferred to be fresh.
+        fresh_word = str(st.get("freshness") or "").upper()
+        live = fresh_word == "LIVE"
+        if d not in DIRECTIONAL:
+            why = f"structure {state or UNKNOWN} points nowhere"
+        elif not fresh_word:
+            why = "bar freshness not stated — not counted (never inferred from silence)"
+        elif not live:
+            age = st.get("age_min")
+            why = (f"measured on {fresh_word} bars{f' ({int(age // 60)}h old)' if isinstance(age, (int, float)) and age >= 60 else ''}"
+                   f" — this described the market then, not now (Freshness Law)")
+        else:
+            why = ""
+        sources.append(source(f"structure {tf}", "structure", d, d in DIRECTIONAL and live,
+                              str(state or UNKNOWN) + (f" · bars {fresh_word}" if fresh_word else ""),
                               (st.get("note") or st.get("reason") or "closed-bar swing structure")[:120],
-                              why_not="" if d in DIRECTIONAL else f"structure {state or UNKNOWN} points nowhere"))
+                              why_not=why))
     except Exception as exc:                     # noqa: BLE001
         sources.append(source(f"structure {tf}", "structure", UNKNOWN, False, "FAULT", str(exc)[:120]))
 

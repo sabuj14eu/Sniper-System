@@ -1,3 +1,33 @@
+## 2026-10-16 (00:40Z) — US10Y: two instruments under one name (5.157); ONE DECISION FOR SHYAM (convert or exclude)
+
+- **Found from the desk paste:** the candle table holds the broker's T-note PRICE (~108, retired
+  2026-08-27) and the Treasury par YIELD (~5, 1d, since 5.100) under `US10Y`. Readers that meant the
+  yield (reaction-v1 leg, macro-reactions-v2 asset + confirmation, trend-ctx 1d EMA200) read the price
+  with the yield's sign — backwards, and the 1d EMA200 blended both into `83.233 · trend DOWN`. The
+  conventions themselves (US10Y up → GOLD/SILVER/US100 pressured; US10Y = yield) are consistent across
+  every table and were never counted anywhere — context only, as designed.
+- **Fixed in 5.157 (exclusion, never conversion):** series-identity-v1 classifies each bar by level AND
+  provenance; foreign bars are excluded by name from every yield read; stored reaction rows measured on
+  them are superseded (reaction-v1) or excluded at read time (macro-reactions-v2) with counts; alignment
+  counts a structure only on LIVE bars; an unknown point size is None; a RETIRED instrument plans nothing.
+- **Decision for Shyam (no deadline):** inverting a DIRECTION is exact (note price UP ⇔ yield DOWN) and
+  would recover the US10Y leg for the Aug-2026 event reactions; returns in % of price are NOT yield
+  changes and would stay excluded. Convert directions under a stated rule, or keep them excluded
+  (the 5.157 default). Either way the 15m/1h/4h note-price rows keep the name they were stored under
+  (C10) — renaming history is not offered.
+- **Not claimed:** the box's own rows have not been seen from here. The first `python -m
+  scripts.series_identity --all` run on the box says which other symbols, if any, carry a seam or a
+  timeframe disagreement; until it runs, "only US10Y" is a reading of the code, not of the data.
+- **One word, two facts, left as is (Shyam's /macro paste 00:15Z):** the macro panel prints `US10Y RETIRED
+  2026-08-27` on the BIAS row, but the retirement record names the note-price CANDLE feed (the CFD);
+  the bias row itself is Pine's `yield_dir` (a yield, 5h old on the desk) and the 1d par-yield bars are
+  alive. The Macro Engine's "TREASURY & REAL YIELDS" leg reads FRED DGS10 — a yield — so its sign for
+  GOLD/SILVER (−0.35/−0.30, default weights) is on the right instrument. Whether the bias row should
+  read RETIRED or NEUTRAL·yield_dir is a label decision, not changed in 5.157.
+- **Still owed from the paste:** `US10Y` has NO intraday yield feed anywhere (the retired CFD was a
+  price); event reactions can never measure a US10Y leg until one exists. The daily par-yield bars
+  remain context on the combined card and nothing else.
+
 ## 2026-10-14 (21:10Z) — handoff written for the new window (v5.156); the banner was AUD on a USD page
 
 - HANDOFF §8 is the paste for the next window; §14 is the state. The first parity run's

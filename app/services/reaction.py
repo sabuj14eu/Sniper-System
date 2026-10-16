@@ -173,6 +173,19 @@ def _leg(db: Session, symbol: str, tf: str, when, h_min: int) -> dict:
                         f"(a rolled contract stops printing without error)"}
     base = _price_at(rows, when)
     after = _price_at(rows, when + timedelta(minutes=h_min))
+    # v5.157 — ONE NAME, ONE INSTRUMENT (series-identity-v1). The US10Y
+    # bars the reporter stored were the broker's T-NOTE PRICE, which moves
+    # INVERSELY to the yield this leg means (C10). Measured with the
+    # yield's sign they graded AGREE as CONFLICT. The prices are kept on
+    # the row as evidence; the direction is UNKNOWN, never inverted.
+    from app.services.series_identity import NOTE_PRICE, split as _id_split
+
+    _ident = _id_split(symbol, rows)
+    if _ident["excluded_n"]:
+        return {"state": NOTE_PRICE, "base": base, "after": after, "dir": "UNKNOWN",
+                "note": (f"{symbol} bars in this window are the retired T-note PRICE "
+                         f"(~{base:g}), not the yield — leg not measured, never converted "
+                         f"(series-identity-v1, C10)")[:160]}
     if base is None or after is None or base == after and len(rows) < 3:
         return {"state": "PARTIAL", "base": base, "after": after,
                 "dir": "UNKNOWN",
@@ -278,6 +291,16 @@ def _upgraded_legs(stored: EventReaction, fresh: EventReaction) -> list[str]:
         if (getattr(stored, f"{leg}_state") != "OK"
                 and getattr(fresh, f"{leg}_state") == "OK"):
             out.append(leg.upper())
+    # v5.157 — the reverse case, once: a stored row whose yield leg read OK
+    # on T-note PRICE bars (its own y10_base says so — ~108, not ~4) is
+    # superseded by a row that names the leg NOTE_PRICE. The old row stays
+    # visible as history; the read model counts the newest per (event,
+    # asset). Terminates: a fresh row is never OK on the same bars again.
+    from app.services.series_identity import NOTE_PRICE, bar_kind
+
+    if (stored.y10_state == "OK" and bar_kind(Y10, stored.y10_base) == NOTE_PRICE
+            and fresh.y10_state == NOTE_PRICE):
+        out.append("Y10 (OK on note-price bars → NOTE_PRICE)")
     return out
 
 
@@ -369,8 +392,24 @@ def macro_feed_health(db: Session, now=None) -> list[dict]:
                     f"delisted with no successor. This is NOT a quiet market.")
         else:
             state, note = "LIVE", ""
+        # v5.157 — the newest bar is named for what it is: a daily par-yield
+        # bar is not an intraday leg, and a 15m T-note PRICE bar is not the
+        # yield. The state above is the feed's; the kind rides beside it.
+        from app.services.series_identity import NOTE_PRICE, YIELD, bar_kind, is_yield_symbol
+
+        kind = bar_kind(sym, row.close, row.source)
+        if is_yield_symbol(sym):
+            if kind == NOTE_PRICE:
+                note = (note + " · " if note else "") + (
+                    f"newest bar ({row.tf}, close {float(row.close):g}) is the retired T-note PRICE, not the "
+                    f"yield — no event reaction can measure a {sym} leg from it (series-identity-v1)")
+            elif kind == YIELD and row.tf == "1d":
+                note = (note + " · " if note else "") + (
+                    f"newest bar is the DAILY par-yield bar — context only; the reaction leg reads "
+                    f"{'/'.join(PREFERRED_TFS)} bars and {sym} has no intraday yield feed")
         out.append({"symbol": sym, "state": state, "last": aware(row.ts),
-                    "age_min": age, "market_open": market["open"], "note": note})
+                    "age_min": age, "market_open": market["open"], "note": note,
+                    "tf": row.tf, "kind": kind})
     return out
 
 
@@ -408,6 +447,7 @@ def reaction_stats(db: Session, asset: str = "") -> dict:
         by_channel[r.channel] = by_channel.get(r.channel, 0) + 1
     y10_ok = sum(1 for r in current if r.y10_state == "OK")
     dxy_ok = sum(1 for r in current if r.dxy_state == "OK")
+    y10_note_price = sum(1 for r in current if r.y10_state == "NOTE_PRICE")
     return {
         "rows": rows, "n_total": len(current), "n_graded": n,
         "n_superseded": len(rows) - len(current),
@@ -416,6 +456,8 @@ def reaction_stats(db: Session, asset: str = "") -> dict:
         "conflict": sum(1 for r in graded if r.verdict == "CONFLICT"),
         "mixed": sum(1 for r in graded if r.verdict == "MIXED"),
         "dxy_coverage": dxy_ok, "y10_coverage": y10_ok,
+        # v5.157 — rows whose US10Y leg was the retired T-note PRICE, named apart
+        "y10_note_price": y10_note_price,
         "n_luck": N_LUCK, "n_judge": N_JUDGE,
         "enough": n >= N_JUDGE,
         "verdict": ("NOT ENOUGH EVIDENCE" if n < N_LUCK

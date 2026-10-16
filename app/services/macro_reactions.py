@@ -206,6 +206,13 @@ def measure(db: Session, event: EconomicEvent, asset: str, facts: dict | None,
             break
     if tf_used is None:
         return None
+    # v5.157 — ONE NAME, ONE INSTRUMENT: US10Y means the yield (C10); the
+    # intraday bars under it are the retired T-note PRICE, whose sign is
+    # the yield's inverse. No row is written under the name from them.
+    from app.services.series_identity import wrong_instrument as _wrong
+
+    if _wrong(asset, bars):
+        return None
     base, base_at = _close_at(bars, release, tf_used)
     if base is None or base <= 0:
         return None
@@ -352,6 +359,8 @@ def record_all(db: Session, now: datetime | None = None, lookback_days: int = LO
     by_asset: dict[str, int] = {}
     skipped_window = len(open_events) * len(assets)
     no_bars = 0
+    wrong_instrument = 0
+    from app.services.series_identity import is_yield_symbol as _is_yield, wrong_instrument as _wrong
     for e in events:
         at = aware(e.event_time)
         overlap = overlaps_of(e, times, fam_of.get(e.id))
@@ -368,7 +377,11 @@ def record_all(db: Session, now: datetime | None = None, lookback_days: int = LO
                 continue
             row = measure(db, e, asset, facts, now=now)
             if row is None:
-                no_bars += 1                        # no closed bars around the release — a data fact
+                if _is_yield(asset) and _wrong(asset, _bars(db, asset, "15m", at - timedelta(hours=6),
+                                                              at + timedelta(minutes=WINDOW_MIN + 1))):
+                    wrong_instrument += 1           # bars exist but are another instrument (series-identity-v1)
+                else:
+                    no_bars += 1                    # no closed bars around the release — a data fact
                 continue
             row.overlap_n, row.overlap_ids = len(overlap), overlap[:20]
             db.add(row)
@@ -379,6 +392,7 @@ def record_all(db: Session, now: datetime | None = None, lookback_days: int = LO
         db.commit()
     return {"rule": RULE, "events": len(events), "written": sum(written.values()),
             "by_family": written, "by_asset": by_asset, "window_open": skipped_window, "no_bars": no_bars,
+            "wrong_instrument": wrong_instrument,
             "no_bars_or_open": skipped_window + no_bars, "pruned": pruned, "remarked": remarked}
 
 
@@ -421,6 +435,8 @@ def coverage_report(db: Session) -> dict:
     """Coverage per (family, asset): rows, clean rows, validated surprises,
     and how many rows carry each horizon — missing bars are a data fact
     said here; windows that have not completed are not rows at all."""
+    from app.services.series_identity import PRICE, YIELD, bar_kind as _kind
+
     rows = db.query(MacroReaction).filter(MacroReaction.ruleset == RULE).all()
     cells: dict[tuple, dict] = {}
     for r in rows:
@@ -434,6 +450,7 @@ def coverage_report(db: Session) -> dict:
             c[f"h{h}"] += getattr(r, f"ret_{h}") is not None
         c["excursions"] += r.max_up_240 is not None
         c["tf"][r.tf_used] = c["tf"].get(r.tf_used, 0) + 1
+        c["wrong_instrument"] = c.get("wrong_instrument", 0) + (_kind(r.asset, r.base_price) not in (PRICE, YIELD))
     out = sorted(cells.values(), key=lambda c: (c["family"], c["asset"]))
     return {"rule": RULE, "cells": out, "horizons": list(HORIZONS),
             "note": ("rows exist only for windows that completed; a horizon count below rows means "
@@ -505,18 +522,26 @@ def _bucket_stats(rows: list[MacroReaction], exp: int) -> dict:
 
 def _confirmation(rows: list[MacroReaction], all_rows: list[MacroReaction], exp_usd: int) -> dict:
     """Did DXY and US10Y move the convention's way at 60 min on the same events?"""
+    from app.services.series_identity import PRICE, YIELD, bar_kind as _kind
+
     by_key = {(r.event_id, r.asset): r for r in all_rows}
     out = {}
     for leg in ("DXY", "US10Y"):
-        agree = n = 0
+        agree = n = wrong = 0
         for r in rows:
             l = by_key.get((r.event_id, leg))
             if l is None or l.ret_60 is None or l.ret_60 == 0 or not exp_usd:
                 continue
+            # v5.157 — a US10Y leg row measured on T-note PRICE bars has the
+            # yield's INVERSE sign: it is named and left out, never flipped
+            if _kind(leg, l.base_price) not in (PRICE, YIELD):
+                wrong += 1
+                continue
             n += 1
             if (l.ret_60 > 0) == (exp_usd > 0):
                 agree += 1
-        out[leg] = {"n": n, "agree": agree, "pct": round(100 * agree / n) if n else None}
+        out[leg] = {"n": n, "agree": agree, "pct": round(100 * agree / n) if n else None,
+                    "wrong_instrument": wrong}
     return out
 
 
@@ -536,7 +561,12 @@ def point_size(db: Session, asset: str) -> tuple[float, str]:
 
     d = SYMBOL_DECIMALS.get(asset.upper())
     if d is None:
-        return 1.0, "UNKNOWN point size — spread left in raw units"
+        # v5.157 — UNKNOWN is None, never 1.0: a point size of 1 turned a
+        # 72-point spread into 72 price units and the US10Y panel printed
+        # "spread 35655.9 % of risk". A number nobody can defend is worse
+        # than a stated absence.
+        return None, (f"UNKNOWN point size for {asset} — not in the broker specs (reporter) nor the "
+                      f"precision table; a spread in raw points is not a cost")
     return 10.0 ** (-d), f"platform precision table digits={d} (not broker-witnessed)"
 
 
@@ -598,7 +628,14 @@ def analysis(db: Session, asset: str, now: datetime | None = None) -> dict:
     now = now or utcnow()
     all_rows = (db.query(MacroReaction).filter(MacroReaction.ruleset == RULE)
                 .order_by(MacroReaction.release_at.asc()).all())
+    # v5.157 — rows written under a yield name from T-note PRICE bars (the
+    # row's own base_price says which, ~108 against ~4) are another
+    # instrument: counted apart, never bucketed, never converted.
+    from app.services.series_identity import PRICE, YIELD, bar_kind as _kind
+
     rows = [r for r in all_rows if r.asset == asset]
+    foreign = [r for r in rows if _kind(asset, r.base_price) not in (PRICE, YIELD)]
+    rows = [r for r in rows if _kind(asset, r.base_price) in (PRICE, YIELD)]
     clean = [r for r in rows if r.overlap_n == 0]
     excluded_overlap = len(rows) - len(clean)
     unverified = sum(1 for r in clean if r.surprise is not None and not r.validated)
@@ -667,7 +704,7 @@ def analysis(db: Session, asset: str, now: datetime | None = None) -> dict:
             # precision table, and say which. Commission is not in the data.
             point, point_src = point_size(db, asset)
             spreads = [r.spread_pre * point / r.base_price * 100 for r in brs
-                       if r.spread_pre is not None and r.base_price]
+                       if r.spread_pre is not None and r.base_price] if point is not None else []
             spread_cost = round(mean(spreads), 5) if spreads else None
             spread_pts = round(mean(r.spread_pre for r in brs if r.spread_pre is not None), 2) if spreads else None
             status, why = _ladder(s_search, s_hold, spread_cost, sealed_n=len(sealed))
@@ -688,6 +725,10 @@ def analysis(db: Session, asset: str, now: datetime | None = None) -> dict:
         families.append({"family": fam, "n": len(frs), "mixed": mixed.get(fam, 0), "buckets": buckets,
                          "newest": frs[-1].release_at, "oldest": frs[0].release_at})
     return {"rule": RULE, "asset": asset, "as_of": now, "n_rows": len(rows), "n_clean": len(clean),
+            "wrong_instrument": len(foreign),
+            "wrong_instrument_note": (f"{len(foreign)} stored row(s) under {asset} were measured on the retired "
+                                      f"T-note PRICE bars, not the yield — excluded by name, never converted "
+                                      f"(series-identity-v1, C10)" if foreign else ""),
             "n_obs": sum(len(v) for v in by_fam.values()), "sibling_collapsed": collapsed,
             "mixed": sum(mixed.values()),
             "excluded_overlap": excluded_overlap, "unverified_surprises": unverified,
