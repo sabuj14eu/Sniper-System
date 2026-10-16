@@ -1,3 +1,72 @@
+## 5.157 — one name, one instrument: US10Y's note-price bars leave every yield read; a structure counts only on LIVE bars; an unknown point size is None
+
+**No schema change.**
+
+    cd /srv/brotherbot && git pull --ff-only && docker compose build --no-cache app && docker compose up -d app && sleep 20 && docker compose exec -T app python -c "import app; print(app.__version__)" && docker compose exec -T app python -c "import urllib.request; print(urllib.request.urlopen('http://127.0.0.1:8000/readyz').read().decode())"
+    docker compose exec -T app python -m scripts.series_identity --all
+
+Shyam's US10Y desk paste (2026-10-15 23:52Z) asked whether "US10Y up → gold and
+silver down" was computed right. The CONVENTION is right and was never counted
+(context only, in `market_map.CROSS_INPUTS`, `combined_context.CONVENTION`,
+`reaction.INVERSE_TO_Y10`, `macro_reactions.ASSET_SIGN`, `geo_news` — all read
+US10Y as the YIELD, per C10). The DATA under the name was not: the candle table
+holds TWO instruments under `US10Y` — the broker's `UST10Y_U6` T-NOTE **PRICE**
+(~108; 15m/1h/4h/1d, reporter, retired 2026-08-27) and the Treasury's daily par
+**YIELD** (~5; 1d, `us-treasury-par-yield-v1`, since 5.100). A note price moves
+INVERSELY to its yield, so every reader that took the name at its word read the
+sign backwards. The paste shows it: `15m close 108.537` beside
+`1d prior day 5.19000`, `1d EMA200 83.233 · price -93.76% · trend DOWN`.
+
+- **series-identity-v1** (`services/series_identity.py`): each bar under a
+  yield-named symbol (US10Y, US02Y) is classified by TWO witnesses — level (a
+  10-year yield has never printed above 16 %, a note price never below 80;
+  `YIELD_MAX 20`, `NOTE_PRICE_MIN 50`, between them UNKNOWN) and provenance
+  (`Candle.source`; the poster's stamp on a note-price level is CONFLICT).
+  Nothing is renamed, deleted or converted (C10: history under a name was
+  measured against the old meaning); foreign bars are EXCLUDED by name with a
+  sentence. Inverting a direction would be exact and is deliberately NOT done —
+  that is a decision for Shyam, recorded in OPEN_ITEMS.
+- **trend-ctx-v1:** the 1d EMA200 on US10Y excludes the ~250 note-price bars
+  and, left with ~15 yield bars, says NO_DATA with the excluded count and why.
+  It had printed `trend DOWN` from an EMA over 108s and 5s, and that DOWN was
+  the "1/4 timeframes known, 1 agree DOWN" on the outlook cards.
+- **reaction-v1:** the yield leg refuses note-price bars — `y10_state
+  NOTE_PRICE`, direction UNKNOWN, the prices kept on the row as evidence, the
+  RATE channel not claimed. A stored row that read OK on such bars (its own
+  `y10_base` ~108 says so) is superseded ONCE by a new row; the old one stays
+  visible as history. `reaction_stats` counts `y10_note_price` apart.
+  `macro_feed_health` names the newest bar's timeframe and kind: a daily
+  par-yield bar is context, never an intraday leg.
+- **macro-reactions-v2:** no US10Y row is written from note-price bars
+  (`record_all` counts `wrong_instrument` apart from `no_bars`); stored rows
+  whose `base_price` is a note price are excluded at read time in `analysis`,
+  the US10Y confirmation leg and `coverage_report`, each with its count — never
+  bucketed, never sign-flipped.
+- **FRESHNESS LAW in alignment-v1:** the paste counted `structure 1h BEARISH ·
+  LH/LL` as a directional FACT on bars 49 days old. The fact pack now carries
+  each structure read's bar freshness (`tf_candidate` always returned it; the
+  pack dropped it) and alignment counts a structure only on LIVE bars; an
+  unstated freshness is not inferred to be fresh. Every symbol, not only US10Y.
+- **An UNKNOWN point size is None, never 1.0:** `point_size` returned 1.0 for a
+  symbol in neither the broker specs nor the precision table and the panel
+  divided 72 raw points by a 0.202 risk — "spread 35655.9 % of risk", net R
+  −356. `spread_r_for` and `macro_validation` now return None with the reason;
+  the grade reads UNKNOWN, as it already did for a missing spread.
+- **A RETIRED instrument plans nothing:** the lanes and the box arithmetic ran
+  on US10Y's last note-price bars seven weeks after the contract ended (SELL
+  LMT 108.465, Lots est 289). `tf_candidate` names `INSTRUMENT_RETIRED` first
+  (the human table `engineering.RETIRED_SYMBOLS`, with its date and evidence),
+  the structural panel is not built, and the HTF card takes no range from a
+  retired lane and no prior-day bar of another instrument. Legend updated.
+- **The other assets:** `scripts.series_identity` sweeps every stored symbol
+  and timeframe — bars, close span, sources, kind counts, the worst adjacent-
+  bar seam (≥ 40 % is an instrument change, not a market), and whether a
+  symbol's timeframes agree on their newest close (within 25 %) — then the
+  point-size source per symbol. Run on the box; CHECK is a line to read. The
+  sign tables were re-read for every asset and agree with each other under the
+  yield meaning; US30Y (the 30-year BOND PRICE alias) has no consumer.
+- Tests: `tests/test_series_identity_5157.py` (12). No migration.
+
 ## 5.156 — the news banner is the page's currency; handoff for the new window
 
 **No schema change.**

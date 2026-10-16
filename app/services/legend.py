@@ -162,6 +162,10 @@ LANE_REASONS = {
     "NO_HISTORY": "fewer closed bars stored than the timeframe's floor — "
                   "structure is not trustworthy yet (the 200-candle floor "
                   "never lowers)",
+    "INSTRUMENT_RETIRED": "the instrument no longer exists — a human-recorded "
+                          "retirement (engineering.RETIRED_SYMBOLS, dated, with "
+                          "its evidence); its last bars are history, never a "
+                          "level (v5.157)",
     "DATA_STALE": "the last CLOSED bar is beyond STALE_BARS × the timeframe "
                   "since its OPEN on the market clock — stale candles "
                   "produce no levels at all (Freshness Law)",

@@ -758,6 +758,17 @@ banner fix at the end of the day):**
   broker-comment fix; the EA's per-bar post fields; when to spend the
   first macro FINAL holdout.
 
+**Addendum 5.157 (2026-10-16, the US10Y paste).** `US10Y` carried two
+instruments (T-note PRICE, retired; par YIELD, 1d) and three readers took
+the name at its word with the yield's sign. The law: **a name is not an
+instrument — classify the bar by two witnesses (level, provenance) before
+the sign is applied, and exclude by name rather than convert**
+(`services/series_identity.py`, `scripts.series_identity --all` on the
+box). Two side-faults from the same paste: alignment counted a STALE
+structure (the fact pack now carries each read's freshness) and an
+unknown point size was 1.0 (now None). Decision owed by Shyam: convert
+directions on note-price bars or keep them excluded (OPEN_ITEMS 00:40Z).
+
 **Working laws learned today, beyond §6:**
 - A number produced by the audit is itself an audit of the audit: the
   first parity run found two faults in the tool before it found one in

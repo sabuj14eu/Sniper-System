@@ -136,6 +136,8 @@ def _cost_pct(db: Session, symbol: str) -> tuple[float | None, str]:
     if not rows:
         return None, "no stored 1m candle carries a spread — cost UNKNOWN, net return not computed"
     point, src = point_size(db, symbol)
+    if point is None:
+        return None, f"{src} — cost UNKNOWN, net return not computed"
     px = mean(c.close for c in rows if c.close) or 0
     if not px:
         return None, "no price"

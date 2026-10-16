@@ -226,6 +226,10 @@ def spread_r_for(db, symbol: str, risk: float | None, now: datetime | None = Non
         if rows:
             point, src = point_size(db, symbol)
             pts = mean(float(r.spread) for r in rows)
+            if point is None:
+                # v5.157 — UNKNOWN stays UNKNOWN: with a point size of 1 the
+                # US10Y panel read "spread 35655.9 % of risk" and net R −356
+                return None, f"{src} ({tf}: {pts:.1f} pts stored) — spread cost UNKNOWN, grade cannot count it"
             cost = 2 * pts * point
             return round(cost / risk, 4), f"2 × {pts:.1f} pts × {point} ({tf}, {src}) ÷ risk {risk:g}; commission not in the data"
     return None, "no stored candle carries a spread — UNKNOWN"
