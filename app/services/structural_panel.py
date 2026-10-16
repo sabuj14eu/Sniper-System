@@ -212,6 +212,9 @@ def annotate_exposure(p: dict, rows: list, heartbeat_min) -> dict:
         _annotate_mt5(p[key], rows, heartbeat_min)
     for key in ("BUY STOP", "SELL STOP"):
         _annotate_mt5(p["stops"][key], rows, heartbeat_min)
+    # v5.159 — rows absent from the broker's live set are records, not exposure
+    absent_rows = [r for r in rows if r.get("absent")]
+    rows = [r for r in rows if not r.get("absent")]
     fresh_rows = [r for r in rows if r.get("fresh")]
     if rows and not fresh_rows:
         oldest = max((r.get("heartbeat_min") or 0) for r in rows)
@@ -230,6 +233,11 @@ def annotate_exposure(p: dict, rows: list, heartbeat_min) -> dict:
         p["mt5"] = {"state": "NONE", "rows": [f"no exposure in {sym} (heartbeat {heartbeat_min} min)"]}
     else:
         p["mt5"] = {"state": "UNKNOWN", "rows": [f"no fresh MT5 heartbeat ({heartbeat_min if heartbeat_min is not None else 'never'} min) — absence is not a fact"]}
+    if absent_rows:
+        p["mt5"]["rows"] += [f"STALE RECORD (ignored): {r['status'].upper()} {r['direction']} {px(r['entry'], sym)}"
+                             + (f" · {r['lots']} lots" if r.get("lots") else "") + f" · {r['account']} · {r.get('why', '')}"
+                             for r in absent_rows]
+        p["mt5"]["stale_records"] = len(absent_rows)
     return p
 
 

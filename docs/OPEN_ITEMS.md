@@ -1,3 +1,43 @@
+## 2026-10-16 (01:20Z) — DECIDED by Shyam ("make all", 01:05Z): exposure trusts the heartbeat; the phantom is retired by an audited tool; the August US10Y legs are CONVERTED (5.159)
+
+- MT5's Trade tab shows no order 1900808980 — the GOLD "exposure conflict" was a platform record.
+- **Decision 1 BUILT (5.159):** a row untouched > 15 min under a fresh heartbeat is ABSENT from the
+  broker's live set and never counts as exposure (`live_opps.mt5_exposure`, panel, combined card).
+  `scripts.stale_live_rows --apply --actor=shyam` retires absent PENDING rows, audited; absent OPEN
+  rows are reported only (their close deal is the reporter's to post).
+- **Decision 2 TAKEN — CONVERT (5.159):** reaction-v1's yield leg on note-price bars is the exact
+  inverse direction, state CONVERTED, written on the row; macro-reactions-v2's confirmation leg
+  inverts the sign. Returns, levels and US10Y asset rows are never converted. The 00:40Z entry's
+  open decision is closed by this one.
+- After the 5.159 deploy block runs: the GOLD desk must no longer read "MT5 EXPOSURE CONFLICT"
+  unless a LIVE row exists; `stale_live_rows` must print ticket 1900808980 as ABSENT then retired.
+
+## 2026-10-16 (01:00Z) — 5.158 ON THE BOX; 788 reaction rows written; a six-week phantom pending blocks GOLD; TWO DECISIONS FOR SHYAM
+
+- Deploy printed 5.158 · readyz MATCH. `record_reactions(lookback_days=120)` wrote **788 rows**: the
+  30–120-day stretch the sweeper (30-day window) had never measured, plus the supersessions of August
+  rows whose yield leg was on note-price bars. 788 is rows written, not rows that were wrong.
+- **FOUND from the GOLD desk paste (00:36Z):** every GOLD side read "MT5 EXPOSURE CONFLICT (PENDING)"
+  because of Trade row ticket **1900808980** — BUY pending 4330.08, 0.02 lots, account 3 (v7), opened
+  2026-09-01, `updated None`. The trade heartbeat is per ticket; a pending MT5 cancels or expires is never
+  re-posted, so the platform row stays "pending" forever. v7's heartbeat measured 52834417 FLAT with
+  `reconciliation: []` on 2026-10-14. **Shyam:** confirm in the MT5 Trade tab, then run the audited
+  cancel paste (given in chat 00:50Z: status → cancelled, note + audit row `trade.cancel_stale_pending`,
+  actor shyam). Never a delete.
+- **DECISION 1 (platform, awaiting the word "build"):** the exposure read model (`live_opps.mt5_exposure`)
+  trusts Trade rows over the account's heartbeat. Proposed: when an account's latest heartbeat is fresh
+  and carries its live set, a platform row absent from that set is a STALE RECORD shown with its age,
+  never exposure; the desk gate reads the broker's set. Changes what the desk counts as exposure, so it
+  is Shyam's call.
+- **DECISION 2 (standing, 00:40Z):** convert or keep excluded the August US10Y reaction legs. Excluded
+  runs now.
+- Cosmetic, recorded so they are not re-found: the daily brief is stored truncated when the narrative
+  hits `max_tokens=700` (`brief.py`) and rendered as if complete — a cap reached should mark TRUNCATED;
+  the grade reason string is cut mid-dictionary on /desk; the combined card prints a NEUTRAL bias as
+  "MIXED" (`combined_context._macro_market`) while alignment prints NEUTRAL — one word, two facts.
+- Bot side, relayed: silver 10016 Invalid stops (bridge); the auto-weekly outlook poster silent since
+  26 Aug while auto-monthly posts; the EA still owes TimeGMT (signals arrive 3h ahead).
+
 ## 2026-10-16 (00:45Z) — 5.157 ON THE BOX; the sweep's first run; Shyam's next-action table
 
 - Deploy printed 5.157 · readyz MATCH. The MT5 history paste (15 closed tickets, 2026-09-10 → 10-15)

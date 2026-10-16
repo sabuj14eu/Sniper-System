@@ -52,6 +52,11 @@ from app.services.scanner import atr
 log = logging.getLogger("brotherbot.reaction")
 
 RULESET = "reaction-v1"
+# v5.159 — a leg whose direction was converted from the note price (exact
+# inverse) counts beside a leg measured on the yield itself; NOTE_PRICE
+# (5.157, excluded) remains a stored state on rows written before 5.159.
+CONVERTED = "CONVERTED"
+LEG_COUNTS = ("OK", CONVERTED)
 
 # The macro legs, by our canonical name. What instrument each maps to on
 # the terminal is the bot box's business (US10Y -> UST10Y_U6 today); we
@@ -173,27 +178,31 @@ def _leg(db: Session, symbol: str, tf: str, when, h_min: int) -> dict:
                         f"(a rolled contract stops printing without error)"}
     base = _price_at(rows, when)
     after = _price_at(rows, when + timedelta(minutes=h_min))
-    # v5.157 — ONE NAME, ONE INSTRUMENT (series-identity-v1). The US10Y
-    # bars the reporter stored were the broker's T-NOTE PRICE, which moves
-    # INVERSELY to the yield this leg means (C10). Measured with the
-    # yield's sign they graded AGREE as CONFLICT. The prices are kept on
-    # the row as evidence; the direction is UNKNOWN, never inverted.
-    from app.services.series_identity import NOTE_PRICE, split as _id_split
-
-    _ident = _id_split(symbol, rows)
-    if _ident["excluded_n"]:
-        return {"state": NOTE_PRICE, "base": base, "after": after, "dir": "UNKNOWN",
-                "note": (f"{symbol} bars in this window are the retired T-note PRICE "
-                         f"(~{base:g}), not the yield — leg not measured, never converted "
-                         f"(series-identity-v1, C10)")[:160]}
     if base is None or after is None or base == after and len(rows) < 3:
         return {"state": "PARTIAL", "base": base, "after": after,
                 "dir": "UNKNOWN",
                 "note": f"{symbol}: incomplete {tf} coverage across the window"}
     band = atr([c for c in rows if aware(c.ts) <= when]) or None
-    return {"state": "OK", "base": base, "after": after,
-            "dir": _direction(base, after, (band or 0) * DEADBAND_ATR),
-            "note": ""}
+    pdir = _direction(base, after, (band or 0) * DEADBAND_ATR)
+    # v5.157 — ONE NAME, ONE INSTRUMENT (series-identity-v1). The US10Y
+    # bars the reporter stored were the broker's T-NOTE PRICE, which moves
+    # INVERSELY to the yield this leg means (C10). Measured with the
+    # yield's sign they graded AGREE as CONFLICT.
+    # v5.159 — Shyam's decision (2026-10-16 01:05Z): CONVERT. A direction is
+    # exactly invertible (note price UP ⇔ yield DOWN; FLAT stays FLAT), so the
+    # leg counts, under its own state word, with the prices kept as evidence
+    # and the conversion written on the row. A return or a level is NOT
+    # converted anywhere — only the direction.
+    from app.services.series_identity import split as _id_split
+
+    _ident = _id_split(symbol, rows)
+    if _ident["excluded_n"]:
+        ydir = {"UP": "DOWN", "DOWN": "UP"}.get(pdir, pdir)
+        return {"state": CONVERTED, "base": base, "after": after, "dir": ydir,
+                "note": (f"{symbol} bars here are the retired T-note PRICE ({base:g}→{after:g}, price {pdir}); "
+                         f"yield direction {ydir} = its exact inverse — CONVERTED by explicit decision "
+                         f"(Shyam 2026-10-16), series-identity-v1")[:160]}
+    return {"state": "OK", "base": base, "after": after, "dir": pdir, "note": ""}
 
 
 def _agreement(asset_dir: str, leg_dir: str, inverse: bool) -> str:
@@ -207,9 +216,9 @@ def _agreement(asset_dir: str, leg_dir: str, inverse: bool) -> str:
 def _classify(asset: str, asset_dir: str, dxy: dict, y10: dict) -> tuple:
     """Which channel explains the move, from the legs actually present."""
     d_ag = (_agreement(asset_dir, dxy["dir"], asset in INVERSE_TO_DXY)
-            if dxy["state"] == "OK" and asset in INVERSE_TO_DXY else "UNKNOWN")
+            if dxy["state"] in LEG_COUNTS and asset in INVERSE_TO_DXY else "UNKNOWN")
     y_ag = (_agreement(asset_dir, y10["dir"], asset in INVERSE_TO_Y10)
-            if y10["state"] == "OK" and asset in INVERSE_TO_Y10 else "UNKNOWN")
+            if y10["state"] in LEG_COUNTS and asset in INVERSE_TO_Y10 else "UNKNOWN")
     used = [n for n, a in (("DXY", d_ag), ("US10Y", y_ag)) if a != "UNKNOWN"]
 
     if not used:
@@ -288,9 +297,9 @@ def _upgraded_legs(stored: EventReaction, fresh: EventReaction) -> list[str]:
     as it was measured, whatever a later pass would say."""
     out = []
     for leg in ("dxy", "y10"):
-        if (getattr(stored, f"{leg}_state") != "OK"
-                and getattr(fresh, f"{leg}_state") == "OK"):
-            out.append(leg.upper())
+        if (getattr(stored, f"{leg}_state") not in LEG_COUNTS
+                and getattr(fresh, f"{leg}_state") in LEG_COUNTS):
+            out.append(leg.upper())          # v5.159: NOTE_PRICE → CONVERTED is an upgrade too
     # v5.157 — the reverse case, once: a stored row whose yield leg read OK
     # on T-note PRICE bars (its own y10_base says so — ~108, not ~4) is
     # superseded by a row that names the leg NOTE_PRICE. The old row stays
@@ -299,8 +308,8 @@ def _upgraded_legs(stored: EventReaction, fresh: EventReaction) -> list[str]:
     from app.services.series_identity import NOTE_PRICE, bar_kind
 
     if (stored.y10_state == "OK" and bar_kind(Y10, stored.y10_base) == NOTE_PRICE
-            and fresh.y10_state == NOTE_PRICE):
-        out.append("Y10 (OK on note-price bars → NOTE_PRICE)")
+            and fresh.y10_state in (NOTE_PRICE, CONVERTED)):
+        out.append(f"Y10 (OK on note-price bars → {fresh.y10_state})")
     return out
 
 
@@ -455,9 +464,10 @@ def reaction_stats(db: Session, asset: str = "") -> dict:
     by_channel: dict[str, int] = {}
     for r in graded:
         by_channel[r.channel] = by_channel.get(r.channel, 0) + 1
-    y10_ok = sum(1 for r in current if r.y10_state == "OK" and not r.y10_invalid)
-    dxy_ok = sum(1 for r in current if r.dxy_state == "OK")
+    y10_ok = sum(1 for r in current if r.y10_state in LEG_COUNTS and not r.y10_invalid)
+    dxy_ok = sum(1 for r in current if r.dxy_state in LEG_COUNTS)
     y10_note_price = sum(1 for r in current if r.y10_state == "NOTE_PRICE")
+    y10_converted = sum(1 for r in current if r.y10_state == CONVERTED)
     return {
         "rows": rows, "n_total": len(current), "n_graded": n,
         "n_superseded": len(rows) - len(current),
@@ -468,6 +478,8 @@ def reaction_stats(db: Session, asset: str = "") -> dict:
         "dxy_coverage": dxy_ok, "y10_coverage": y10_ok,
         # v5.157 — rows whose US10Y leg was the retired T-note PRICE, named apart
         "y10_note_price": y10_note_price,
+        # v5.159 — rows whose yield leg is the exact inverse of the note-price move (counted)
+        "y10_converted": y10_converted,
         # v5.158 — rows still graded on that leg, awaiting re-measure; never counted
         "y10_invalid": len(invalid),
         "y10_invalid_note": (f"{len(invalid)} row(s) carry a yield leg measured on T-note PRICE bars "
