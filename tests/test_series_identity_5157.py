@@ -160,10 +160,14 @@ def test_reaction_yield_leg_refuses_note_price_bars_and_supersedes_an_old_ok_row
                             ruleset=reaction.RULESET)
         db.add(old)
         db.commit()
+        # v5.158 — before any re-measure the read model already refuses to grade it
+        st = reaction.reaction_stats(db, asset)
+        assert st["n_total"] == 1 and st["y10_invalid"] == 1 and st["n_graded"] == 0
+        assert st["y10_coverage"] == 0 and "inverse sign" in st["y10_invalid_note"]
         written = reaction.record_reactions(db, lookback_days=1, now=now)
         assert written >= 1
         st = reaction.reaction_stats(db, asset)
-        assert st["n_superseded"] == 1 and st["n_total"] == 1
+        assert st["n_superseded"] == 1 and st["n_total"] == 1 and st["y10_invalid"] == 0
         assert st["y10_coverage"] == 0 and st["y10_note_price"] == 1
         # and never twice: the fresh row is NOTE_PRICE already
         assert reaction.record_reactions(db, lookback_days=1, now=now) == 0

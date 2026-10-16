@@ -3,7 +3,15 @@
 **No schema change.**
 
     cd /srv/brotherbot && git pull --ff-only && docker compose build --no-cache app && docker compose up -d app && sleep 20 && docker compose exec -T app python -c "import app; print(app.__version__)" && docker compose exec -T app python -c "import urllib.request; print(urllib.request.urlopen('http://127.0.0.1:8000/readyz').read().decode())"
+    docker compose exec -T app python -c "from app.database import SessionLocal; from app.services.reaction import record_reactions; db = SessionLocal(); print('reaction rows re-measured:', record_reactions(db, lookback_days=120)); db.close()"
     docker compose exec -T app python -m scripts.series_identity
+
+- **The August reaction rows were out of the sweeper's reach.** reaction-v1's
+  recorder scans the last 30 days; the only period with intraday US10Y bars (the
+  note price, v4.26 → 2026-08-27) is older, so the rows graded on the inverse sign
+  would never have been superseded. `reaction_stats` now counts them apart as
+  `y10_invalid` and never grades them, and the deploy block above re-measures them
+  once with a 120-day lookback (new rows; the old ones stay visible as superseded).
 
 The first `scripts.series_identity --all` on the box (2026-10-16 00:30Z) flagged four
 symbols. US10Y was the finding, confirmed from the rows: 15m/1h/4h all T-note PRICE
