@@ -1,3 +1,20 @@
+## 2026-10-16 (00:45Z) — 5.157 ON THE BOX; the sweep's first run; Shyam's next-action table
+
+- Deploy printed 5.157 · readyz MATCH. The MT5 history paste (15 closed tickets, 2026-09-10 → 10-15)
+  matched the platform's `trades` rows 15/15, profit for profit, account 3.
+- `scripts.series_identity --all`: US10Y CHECK (MIXED · TF_DISAGREE — the finding, confirmed on the
+  rows); BTC/ETH/OIL flagged on real history across backfill holes → 5.158 tells GAP from SEAM; 17
+  symbols one instrument; point sizes broker-witnessed for every live symbol, UNKNOWN only for the
+  two yields (no spread exists).
+- **Shyam's table, as given:** US10Y/US02Y — correct feed identity (done at read, 5.157) and acquire
+  valid intraday yield data (a SOURCE decision: the broker has no yield instrument; the retired CFD
+  was a price; FRED/Treasury are daily; Pine is frozen — whoever supplies it posts under a NEW name
+  or the US10Y name with the poster's stamp, never the reporter's) · Gold/Silver macro rules — collect
+  evidence, no yield rule yet · Silver execution — the 10016 Invalid-stops refusal is the bridge's
+  (Windows, no repo here); the row is on /v7 under the EXECUTOR gate with the stop and target it
+  carried · detector — GAP vs SEAM (5.158) · Pine v18 — no change · v7 — risk controls and permissions
+  stay authoritative.
+
 ## 2026-10-16 (00:40Z) — US10Y: two instruments under one name (5.157); ONE DECISION FOR SHYAM (convert or exclude)
 
 - **Found from the desk paste:** the candle table holds the broker's T-note PRICE (~108, retired

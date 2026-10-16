@@ -349,12 +349,36 @@ def test_sweep_flags_a_seam_and_a_timeframe_disagreement_and_clears_a_clean_seri
         assert "SEAM" in by["SIDSEAM"]["flags"] and "TF_DISAGREE" in by["SIDSEAM"]["flags"]
         day = next(t for t in by["SIDSEAM"]["tfs"] if t["tf"] == "1d")
         assert day["seam"]["max_jump_pct"] == 95.0 and "100 → " in day["seam"]["at"]
+        assert day["seam"]["kind"] == "SEAM" and day["seam"]["gap_bars"] == 1.0       # adjacent days
         assert by["SIDCLEAN"]["flags"] == [] and by["SIDCLEAN"]["verdict"] == "ONE INSTRUMENT"
         assert by["US10Y"]["yield_name"] and "TF_DISAGREE" in by["US10Y"]["flags"]
         assert identity(db, "US10Y", "15m")["verdict"] == "ONE INSTRUMENT"     # one kind per tf …
         assert identity(db, "US10Y", "15m")["kinds"] == {"NOTE_PRICE": 20}      # … and it is not the yield
     finally:
         _clean(db, "SIDSEAM", "SIDCLEAN", "US10Y")
+        db.close()
+
+
+def test_a_jump_across_a_hole_is_a_gap_not_a_seam(client):
+    """v5.158 — the first box run flagged BTC 2013-11-14→17, ETH 2017-03-09→12 and
+    OIL 2020-04-19→20: real history on both sides of a hole in the backfill. A
+    jump between bars more than one timeframe apart is GAP, noted and not a
+    CHECK; only an ADJACENT-bar jump is a SEAM."""
+    from app.services.series_identity import sweep
+
+    db = SessionLocal()
+    _clean(db, "SIDGAP")
+    try:
+        _add(db, "SIDGAP", "1d", _midnight(40), 8, lambda i: 394.0)      # … then a three-day hole …
+        _add(db, "SIDGAP", "1d", _midnight(29), 10, lambda i: 614.0)     # … and history continues
+        _add(db, "SIDGAP", "15m", utcnow() - timedelta(hours=10), 20, lambda i: 614.0)
+        s = next(x for x in sweep(db, ["SIDGAP"]))
+        day = next(t for t in s["tfs"] if t["tf"] == "1d")
+        assert day["seam"]["max_jump_pct"] == 55.84 and day["seam"]["kind"] == "GAP" and day["seam"]["gap_bars"] == 4.0
+        assert day["flags"] == ["GAP"] and s["flags"] == ["GAP"]
+        assert s["verdict"] == "ONE INSTRUMENT · GAP"                    # noted, never a CHECK
+    finally:
+        _clean(db, "SIDGAP")
         db.close()
 
 
