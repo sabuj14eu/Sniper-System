@@ -1,3 +1,25 @@
+## 2026-10-17 — NRTR metal EA 1.10.0 (exit discipline) BUILT on the EA side; two items owed
+
+Shyam's decisions (verbatim in the NRTR PR): smart exit KEPT but it banks only AT OR ABOVE the
+profit-lock threshold (never under water, never at a small profit); PROFIT LOCK its own switch;
+the under-water STRUCTURAL CUT explicit and OFF; the R yardstick is the plan's RECORDED risk
+(before, a locked position read +7R at a true +0.7R and every bank rule fired on the next wobble);
+a hand-changed SL / TP = HAND-MANAGED (hands off, only a missing SL restored); TP2 is the default
+plan target; every journal event carries `session`; named-session masks per family default ALL.
+NRTR repo, branch `claude/confident-goodall-m386gc` (from d4c70ae); crypto 1.4.0 by derivation.
+
+- **EA SIDE — SHYAM, before any deployment:** MetaEditor F7 on the metal AND crypto files;
+  re-save every `.set` (an old one restores TP1 and the cut); demo chart first. Tests passing is
+  not a reason to flip the Algo button.
+- **EA SIDE — OWED, next release:** the forex EA (`NRTR_QML_ForexScalper.mq5` 1.0.5) still runs
+  the old smart exit, including the R-yardstick fault; its engine block is byte-identical and
+  untouched, the port is the asset layer's. Not done here by explicit scope ("first metal").
+- **PLATFORM — NOTHING REQUIRED:** the new `session` field, the `hand_managed` event and the
+  richer `closed_by_ea.reason` land verbatim in `raw_payload` (Iron Rule 2). A per-session cut
+  of `/api/v1/ea/performance` is now possible and is a HYPOTHESIS GENERATOR only (Evidence
+  Authority; n per cell). The Asia / London restriction for gold and silver is Shyam's separate
+  decision; the mask is the switch, this field is the evidence. `docs/EA_EVENTS.md` updated.
+
 ## 2026-10-16 (01:20Z) — DECIDED by Shyam ("make all", 01:05Z): exposure trusts the heartbeat; the phantom is retired by an audited tool; the August US10Y legs are CONVERTED (5.159)
 
 - MT5's Trade tab shows no order 1900808980 — the GOLD "exposure conflict" was a platform record.

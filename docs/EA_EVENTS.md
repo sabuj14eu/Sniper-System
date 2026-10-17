@@ -40,7 +40,7 @@ One plan = one `signal_id` = `NQ:<broker symbol>:<order comment>`, e.g.
 | `outcome` | `win` / `loss` / `open` / `` |
 | `fired_at` | epoch seconds of the plan's creation (close of the bar that made it) |
 | `ts` | epoch seconds of the event |
-| `event` | `armed`, `placed`, `rejected`, `filled`, `tp1`, `sl`, `false_break`, `expired`, `cancelled`, `replaced`, `closed_by_ea`, `scalp_open` |
+| `event` | `armed`, `placed`, `rejected`, `filled`, `tp1`, `sl`, `false_break`, `expired`, `cancelled`, `replaced`, `closed_by_ea`, `scalp_open`, `sl_moved` (the EA moved a stop: the PROFIT LOCK or a missing-SL restore), `hand_managed` (EA 1.10.0: the human changed the SL / TP, the EA stepped back) |
 | `plan_kind` | same as grade; `plan_status` the EA's own status text (`WAITING FOR FILL`, `FILLED - RUNNING`, `reached TP1`, `hit SL`, `FALSE BREAK`, `expired unfilled`, `cancelled - regime turned`, `replaced by newer`; scalps: `active`, `reached TP`, `hit SL`, `time stop`) |
 | `plan_tf_sec` | 60 / 300 / 900 |
 | `level`, `level2` | the structure behind the plan: QML neck / head; pullback swing / impulse extreme; NY trap swept level / sweep extreme; radar level / SL swing |
@@ -51,6 +51,8 @@ One plan = one `signal_id` = `NQ:<broker symbol>:<order comment>`, e.g.
 | `risk_pct` | the risk input at the event |
 | `radar_score` | radar plans only, 0–10 |
 | `ticket`, `lot`, `retcode`, `price`, `reason`, `pl` | on broker events (`placed`, `rejected`, `scalp_open`, `closed_by_ea`) |
+| `session` | **EA 1.10.0 (2026-10-17), append-only:** `ASIA` / `LONDON` / `NY` / `OFF` from the EA's AUTO clock at the moment the event was recorded. The first per-trade session evidence; the session heatmap in the brief below can now be built from it. Older events have no key = UNKNOWN, never a default |
+| `sl`, `tp` on `sl_moved`; `sl`, `tp`, `expected_sl`, `expected_tp` on `hand_managed` | the stop / target the EA set, and on `hand_managed` the pair it expected against the pair it found. `reason` on both names the rule in words (`PROFIT LOCK: ... reached the threshold +0.70R`, `SL MISSING (HAND-MANAGED): ...`, `HAND-MANAGED: ... differ from the EA's ...`). `closed_by_ea.reason` since 1.10.0 starts with the rule: `SMART EXIT (M5 flip)`, `SMART EXIT (M1 turn)`, `STRUCTURAL CUT (InpSmartFlipCutLoss)`, `NEWS:`, `WEEKEND:`, `scalp time stop`, `radar FALSE BREAK` - so a protective exit and an early close can be told apart in the matrix |
 
 The EA queues events the platform does not accept (up to 300) and retries
 them in order; the local file is the durable record. A gap in the platform
