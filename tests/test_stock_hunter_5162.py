@@ -203,14 +203,19 @@ def test_alpaca_adapter_free_feed_batches_pages_and_keeps_secrets_in_headers():
                 {"symbol": "SPY", "name": "SPDR S&P 500 ETF Trust", "exchange": "ARCA", "tradable": True},
                 {"symbol": "DEAD", "name": "Delisted Co", "exchange": "NYSE", "tradable": False},
             ])
-        if path == "/v2/stocks/snapshots":
-            syms = q["symbols"].split(",")
-            assert q["feed"] == "delayed_sip" and len(syms) <= 100
-            return httpx.Response(200, json={s_: {"latestTrade": {"t": "2026-10-20T19:20:00.123Z", "p": 10.5 + i},
-                                                  "dailyBar": {"o": 10, "h": 11, "l": 9.5, "c": 10.5, "v": 1000},
-                                                  "prevDailyBar": {"c": 10.0, "v": 900}} for i, s_ in enumerate(syms)})
         if path == "/v2/stocks/bars":
-            assert q["timeframe"] in ("5Min", "1Day") and q["feed"] == "delayed_sip" and q["adjustment"] == "split"
+            assert q["timeframe"] in ("5Min", "1Day") and q["feed"] == "sip" and q["adjustment"] == "split"
+            # the Basic plan withholds the last 15 minutes: every request must end at least 16 min ago
+            end = datetime.fromisoformat(q["end"].replace("Z", "+00:00"))
+            assert end <= datetime.now(timezone.utc) - timedelta(minutes=16), q["end"]
+            syms = q["symbols"].split(",")
+            assert len(syms) <= 200
+            if q["timeframe"] == "1Day" and len(syms) > 2:
+                today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+                return httpx.Response(200, json={"bars": {s_: [
+                    {"t": "2026-10-19T04:00:00Z", "o": 9, "h": 10, "l": 9, "c": 10.0, "v": 900},
+                    {"t": f"{today}T04:00:00Z", "o": 10, "h": 11, "l": 9.5, "c": 10.5 + i, "v": 1000}] for i, s_ in enumerate(syms)},
+                    "next_page_token": None})
             if q.get("page_token") == "p2":
                 return httpx.Response(200, json={"bars": {"B": [{"t": "2026-10-20T13:35:00Z", "o": 1, "h": 2, "l": 0.5, "c": 1.5, "v": 7}]},
                                                  "next_page_token": None})
@@ -219,7 +224,7 @@ def test_alpaca_adapter_free_feed_batches_pages_and_keeps_secrets_in_headers():
         return httpx.Response(404)
 
     p = AlpacaProvider("key-id", "sekrit", client=httpx.Client(transport=httpx.MockTransport(handler)), sleep=lambda s_: None)
-    assert p.delay_min == 15 and p.prefers_many
+    assert p.delay_min == 15 and p.clip_min == 16 and p.prefers_many and p.feed == "sip"
     ms = p.market_status()
     assert ms.market == "closed-or-extended"
     cal = calendar_state(_now(0, hour_et=17, minute=5))
@@ -229,8 +234,9 @@ def test_alpaca_adapter_free_feed_batches_pages_and_keeps_secrets_in_headers():
     assert refs["NVDA"].type == "CS" and refs["NVDA"].exchange == "XNAS"
     assert refs["ARKK"].type == "ETF?" and refs["SPY"].type == "ETF?" and "DEAD" not in refs
     snaps = p.snapshot_all([f"S{i}" for i in range(230)])
-    assert len(snaps) == 230 and snaps[0].price_ts.isoformat().startswith("2026-10-20T19:20:00")
-    bars = p.aggregates_many(["A", "B"], "5m", _now(0) - timedelta(hours=8), _now(0))
+    assert len(snaps) == 230 and snaps[3].price == 13.5 and snaps[3].prev_close == 10.0 and snaps[3].day_volume == 1000
+    assert snaps[3].price_ts is None            # no latest-trade on the Basic plan: freshness comes from the survivor's own 5m bars
+    bars = p.aggregates_many(["A", "B"], "5m", datetime.now(timezone.utc) - timedelta(hours=8), datetime.now(timezone.utc))
     assert len(bars["A"]) == 1 and len(bars["B"]) == 1 and bars["A"][0].vwap == 1.4
     for req in seen:
         assert "sekrit" not in str(req.url) and "key-id" not in str(req.url)

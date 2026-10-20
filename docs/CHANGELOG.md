@@ -1,3 +1,19 @@
+## 5.168 — Stock Hunter on Alpaca Basic: `sip` clipped to now − 16 min; snapshots built from bars
+
+**No schema change.** `.env`: `BB_STOCKHUNTER_ALPACA_FEED=sip` (the deploy block below rewrites it).
+
+    cd /srv/brotherbot && git pull --ff-only && sed -i 's/^BB_STOCKHUNTER_ALPACA_FEED=.*/BB_STOCKHUNTER_ALPACA_FEED=sip/' .env && docker compose build --no-cache app stockhunter && docker compose up -d app stockhunter && sleep 300 && docker compose exec -T app python -c "import app; print(app.__version__)" && docker compose exec -T stockhunter python -m scripts.stock_hunter_verify --scan --pytest
+
+The 5.167 verification on the box (21:06Z): clock HTTP 200, Telegram TEST accepted, but every DATA call
+`400 invalid feed: delayed_sip`. There is no such feed value; the Basic plan enforces its 15-minute
+delay by refusing SIP requests that reach into the last 15 minutes. The adapter now asks for `sip`
+with `end` clipped to now − 16 min, builds the snapshot from bars (today's partial daily bar and
+yesterday's daily bar; closed 5-minute bars for the witnesses' real timestamps) because the
+latest-trade endpoint is withheld on this plan, and the scanner measures every survivor's freshness
+from its own closed 5-minute bars. The mock test asserts every request ends ≥ 16 minutes in the past.
+The universe job that was RUNNING at 21:06Z failed every batch on the bad feed; the day's list rebuilds
+on the next start.
+
 ## 5.167 — Stock Hunter: the real-data verification; the universe is replaced only once the new one is ready
 
 **No schema change.** The image now carries `tests/` (the verification runs the lifecycle tests inside the container, in a sqlite test database).

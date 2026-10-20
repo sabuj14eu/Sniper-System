@@ -29,10 +29,19 @@ tiers for Finnhub, Tiingo, Twelve Data, Alpha Vantage and Polygon.
 
 ## What the Alpaca adapter does and what it cannot
 
-- **Feed** `delayed_sip` by default (`BB_STOCKHUNTER_ALPACA_FEED`); the
-  delay follows the feed (15 min; `iex` = 0 but IEX-only volume, and the
-  strip says "IEX only"). If the account's plan rejects the feed the run
-  records AUTH and the admin page says so — nothing falls back silently.
+- **Feed** `sip` by default (`BB_STOCKHUNTER_ALPACA_FEED`). LEARNED ON THE
+  BOX (5.168): there is no `delayed_sip` feed value — the data host answers
+  `400 invalid feed` — the Basic plan enforces its delay by refusing SIP
+  requests that reach into the last 15 minutes. The adapter therefore asks
+  for `sip` with every request's `end` clipped to now − 16 min, and builds
+  the snapshot from bars (today's partial daily bar for price/volume so
+  far and yesterday's for the previous close; closed 5-minute bars for the
+  witnesses' real timestamps) because the latest-trade endpoint is withheld.
+  Every other symbol's freshness is measured from its OWN closed 5-minute
+  bars when it survives the coarse filter, never from the snapshot. `iex`
+  = real time, IEX-only volume, and the strip says "IEX only". A rejected
+  feed or credential is recorded as AUTH / HTTP_ERROR and shown — nothing
+  falls back silently.
 - **Credentials** in `APCA-API-KEY-ID` / `APCA-API-SECRET-KEY` headers,
   never on a URL.
 - **Rate limit** honoured: the adapter counts calls and sleeps before 190

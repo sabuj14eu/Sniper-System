@@ -25,11 +25,12 @@ class StockHunterSettings(BaseSettings):
     # | alpaca (FREE Basic plan, the default real provider) | massive (paid)
     provider: str = "synthetic"
     # Alpaca Basic (free): key + secret from the paper dashboard; feed
-    # delayed_sip = consolidated tape delayed 15 min (default), iex = real
-    # time but IEX-only volume. The delay follows the feed.
+    # sip = the consolidated tape with the last 15 minutes withheld (the
+    # adapter clips every request to now − 16 min), iex = real time but
+    # IEX-only volume. The delay follows the feed.
     alpaca_key: str = ""
     alpaca_secret: str = ""
-    alpaca_feed: str = "delayed_sip"
+    alpaca_feed: str = "sip"
     alpaca_data_url: str = "https://data.alpaca.markets"
     alpaca_trading_url: str = "https://paper-api.alpaca.markets"
     massive_api_key: str = ""

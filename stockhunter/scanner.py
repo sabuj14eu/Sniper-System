@@ -198,7 +198,11 @@ def _cycle(db, provider, now, s, cfg, urule, run, hb, record, delay, calls0) -> 
         if sn is None or sn.price is None or not sn.prev_close or sn.day_volume is None:
             continue
         pct = (sn.price - sn.prev_close) / sn.prev_close * 100
-        slot = slot_of(aware(sn.price_ts) - timedelta(minutes=1), sd) if (tier == REGULAR and sn.price_ts) else None
+        if tier == REGULAR:
+            ref = aware(sn.price_ts) if sn.price_ts else now - timedelta(minutes=delay)
+            slot = slot_of(ref - timedelta(minutes=1), sd)
+        else:
+            slot = None
         expected = None
         if tier == REGULAR and slot is not None and u.avg_shares_20d:
             expected = u.avg_shares_20d * default_cum_fraction(slot, nslots)
