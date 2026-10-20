@@ -28,6 +28,28 @@
   </div>
 </div>
 
+{# v5.161 — kill-switch card per account (kill-switch-card-v1): shows and counts, never clears #}
+{% if guard_cards %}
+<div class="grid md:grid-cols-2 gap-3 mb-4">
+  {% for g in guard_cards %}
+  <div class="rounded-xl border p-3 text-xs {{ 'border-red-700 bg-red-950/30' if g.state == 'KILLED' else 'border-amber-700 bg-amber-950/20' if g.state in ('STOPPED', 'PAUSED') else 'border-emerald-800 bg-emerald-950/20' if g.state == 'LIVE' else 'border-slate-700 bg-slate-900' }}">
+    <div class="flex items-center justify-between gap-2">
+      <span class="font-semibold">🛡 KILL SWITCH · {{ g.account_name }} ({{ g.login }})</span>
+      <span class="px-2 py-0.5 rounded font-mono {{ 'bg-red-700' if g.state == 'KILLED' else 'bg-amber-700' if g.state in ('STOPPED', 'PAUSED') else 'bg-emerald-700' if g.state == 'LIVE' else 'bg-slate-700' }}">{{ g.state }}</span>
+    </div>
+    <div class="mt-1 text-slate-300">{{ g.note }}</div>
+    {% if g.reason %}<div class="mt-1"><span class="text-slate-500">trip</span> {{ g.kind_label or 'unstated' }} · <span class="font-mono">{{ g.reason }}</span>{% if g.since %} · since {{ g.since.strftime('%d %b %H:%M UTC') }} · standing {{ g.standing_h }}h{% endif %}</div>{% endif %}
+    {% if g.rearm %}<div class="mt-1"><span class="text-slate-500">re-arm</span> {{ g.rearm }}</div>{% endif %}
+    {% if g.why %}<div class="mt-1"><span class="text-slate-500">why — closed tickets of that UTC day</span>
+      <ul class="ml-3 mt-0.5">{% for t in g.why %}<li class="font-mono">{{ t.closed_at }} {{ t.symbol }} {{ t.direction }} #{{ t.ticket }} <span class="{{ 'text-red-400' if t.profit < 0 else 'text-emerald-400' }}">{{ '%+.2f'|format(t.profit) }}</span></li>{% endfor %}</ul></div>{% endif %}
+    {% if g.ledger and g.ledger.trips %}<div class="mt-1"><span class="text-slate-500">trips, last {{ g.ledger.days }} days</span> {{ g.ledger.trips }} · {% for k, n in g.ledger.by_kind.items() %}{{ k }} {{ n }}{{ ' · ' if not loop.last }}{% endfor %}</div>{% endif %}
+    <div class="mt-1 text-slate-500">{{ g.source }}{% if g.age_min is not none %} · health {{ g.age_min }} min old{% endif %}</div>
+    <div class="mt-1 text-slate-600">{{ g.authority }}</div>
+  </div>
+  {% endfor %}
+</div>
+{% endif %}
+
 <!-- Four truths: Market / Brain / Execution / Account — never mixed -->
 <div class="grid md:grid-cols-4 gap-3 mb-6">
   <div class="bg-slate-900 border border-slate-800 rounded-xl p-4">

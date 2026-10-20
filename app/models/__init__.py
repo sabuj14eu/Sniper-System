@@ -41,6 +41,7 @@ from app.models.platform import (  # noqa: F401
     ApiKey,
     Broker,
     CMSPost,
+    ExecutorState,
     FeatureFlag,
     LiveOppState,
     Notification,

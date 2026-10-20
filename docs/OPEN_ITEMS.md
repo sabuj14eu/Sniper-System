@@ -1,3 +1,20 @@
+## 2026-10-20 (13:30Z) — NO reset buttons (two laws); the kill-switch card instead (5.161); the daily cap re-arms itself (brain draft PR); what Shyam must set
+
+- **Refused, with the law named:** reset buttons on the platform (Iron Rule 1: nothing here instructs an
+  executor; Iron Rule 3: never widen risk silently; the executor's reset is by hand by design).
+- **Built on the platform (5.161):** `executor_states` trip ledger (one row per change), the kill-switch
+  card per account on /dashboard (shows and counts; never clears), reporter 1.10.0 forwards the
+  executor's /health when `BB_EXECUTOR_HEALTH_URL` is set.
+- **Built on the executor (brother-brain-v2, DRAFT PR, bot side's ceremony):** a daily-loss trip re-arms at
+  the next UTC day; drift / admin / account trips still wait for a person; /health names the kind and
+  the re-arm time. Until that build runs, a daily-loss trip is cleared by hand (state.json).
+- **Shyam, two settings:** (1) on the Windows box, the v18 reporter's environment gets
+  `BB_EXECUTOR_HEALTH_URL=http://127.0.0.1:8080/health` and the 1.10.0 reporter file; (2) the bot side
+  reviews and deploys the brain draft PR. The card reads UNKNOWN for 52901228 until (1) runs.
+- **"Learn why it lost":** the card's "why" is the day's closed tickets; the LEARNING is the evidence
+  pages (lanes, reactions, the Evidence Lab) and v7's own filled trades — Phases 2–3 of the plan, no
+  LLM in the decision path, n≥20 before any rule moves. A re-arm is not a lesson; it is the next day.
+
 ## 2026-10-20 — the 18 Oct host stop; the bot side's three corrections (5.160); the v18 kill switch explained
 
 - **Host stop 2026-10-18 14:39Z:** vmi3221804 showed STOPPED in the Contabo panel; started from the

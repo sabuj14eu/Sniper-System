@@ -1,3 +1,38 @@
+## 5.161 — the kill-switch card: shows and counts, never clears
+
+**Schema change — new TABLE `executor_states` (create_all creates it; no column is added to an
+existing table, so readyz must still print `"schema":"MATCH"`).**
+
+    cd /srv/brotherbot && git pull --ff-only && docker compose build --no-cache app && docker compose up -d app && sleep 20 && docker compose exec -T app python -c "import app; print(app.__version__)" && docker compose exec -T app python -c "import urllib.request; print(urllib.request.urlopen('http://127.0.0.1:8000/readyz').read().decode())"
+
+Windows box, the reporter that runs beside the v18 executor (NSSM BrotherBotReporterV18): deploy
+`agents/mt5_reporter/mt5_reporter.py` 1.10.0 and set `BB_EXECUTOR_HEALTH_URL=http://127.0.0.1:8080/health`
+in its environment, then restart the service. Unset = not reported; the card says UNKNOWN, never LIVE.
+
+Shyam asked for two reset buttons after "kill switch is ACTIVE" repeated on Telegram for two days.
+Iron Rule 1 (nothing here instructs an executor) and Iron Rule 3 (risk is never widened silently)
+refuse the buttons; the executor's own author made reset a by-hand act on purpose. What the platform
+can do is make the state visible and countable:
+- **The trip ledger.** The v18 executor's `/health` already publishes `kill_switch`, `kill_reason`
+  and the day counters. The Windows reporter reads it (a GET; nothing is sent TO the executor) and
+  forwards it on the VPS heartbeat as `executor_health` (optional, append-only). The platform keeps
+  ONE ROW PER CHANGE of the guard state in `executor_states` — kill_switch, kind, reason, global
+  stop, commit — and bumps the standing row's `last_seen_at` while nothing changes.
+- **The card** (`services/kill_switch.py`, kill-switch-card-v1) on /dashboard per account: KILLED /
+  STOPPED / LIVE / UNKNOWN, the trip's kind (daily loss cap · reconciliation drift · admin halt ·
+  account mismatch), reason, when it tripped and how long it has stood, whether THIS executor
+  build re-arms a daily-loss trip itself or needs a hand, the trips of the last 30 days by kind,
+  and for a daily-loss trip the account's closed tickets of that UTC day — the "why". A health
+  older than 10 min is UNKNOWN with its age, never a live KILLED or LIVE (Freshness Law). v7's
+  account reads v7's own heartbeat (hard_stopped / paused); its reset is v7's.
+- **Bot side, draft PR on brother-brain-v2 (the executor):** a DAILY-LOSS trip re-arms itself at the
+  next UTC day — the cap was already daily (counters reset at the day roll) but the trip latched
+  forever, which is a sleep, not a cap. Drift, admin halt and account mismatch still wait for a
+  person. `/health` names `kill_kind`, `kill_tripped_at`, `kill_rearmed_at`, `kill_rearms_at`; the
+  re-arm is said on Telegram and in the event log. Shyam's decision 2026-10-20; deploys through the
+  bot side's ceremony.
+- Tests: `tests/test_kill_switch_5161.py` (3).
+
 ## 5.160 — the box's facts as the bot side gave them: nginx, not caddy; the v18 account has its own reporter
 
 **No schema change.**

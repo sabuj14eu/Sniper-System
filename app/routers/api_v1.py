@@ -254,6 +254,11 @@ class VPSHeartbeat(BaseModel):
     # v5.07 — the sha256 of the reporter file the process is RUNNING.
     # A commit is a label; a digest is a measurement.
     file_sha256: str = ""
+    # v5.161 — the v18 executor's /health as the reporter beside it read it
+    # (reporter 1.10.0, BB_EXECUTOR_HEALTH_URL). Optional, append-only; a box
+    # that does not send it stays UNKNOWN on the kill-switch card.
+    executor_health: dict | None = None
+    executor_health_error: str = ""
 
 
 
@@ -264,8 +269,15 @@ def vps_heartbeat(hb: VPSHeartbeat, db: Session = Depends(get_db), user: User = 
         vps = VPSStatus(user_id=user.id)
         db.add(vps)
     for field in VPSHeartbeat.model_fields:
+        if field in ("executor_health", "executor_health_error"):
+            continue                       # v5.161 — kept in executor_states, not on the status row
         setattr(vps, field, getattr(hb, field))
     vps.updated_at = utcnow()
+    # v5.161 — the executor's guard state, one row per change (the trip ledger)
+    if hb.executor_health or hb.executor_health_error:
+        from app.services.kill_switch import record_health
+
+        record_health(db, user.id, hb.executor_health, hb.executor_health_error, vps.updated_at)
     # v5.28 (B9) — the append-only identity journal: one row per CHANGE of
     # (service_version, ea_version, git_commit, file_sha256, mt5_version),
     # so "two writers, one row" becomes measurable instead of inferred.
