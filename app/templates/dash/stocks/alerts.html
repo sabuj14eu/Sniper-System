@@ -1,0 +1,38 @@
+{% extends "dash/_base.html" %}
+{% from "dash/stocks/_m.html" import chip, empty %}
+{% block content %}
+<div class="flex items-center justify-between mb-1 flex-wrap gap-2">
+  <h1 class="text-2xl font-bold text-white">🔔 Stock Alerts — delivery ledger</h1>
+  <a href="/stocks/settings" class="text-xs text-brand">settings →</a>
+</div>
+<p class="text-sm text-slate-500 mb-4">Every Telegram delivery attempted for you, with its state. SENT is a Telegram 200; FAILED names the error; UNKNOWN means the process ended between send and commit and the message was <b>not resent</b>; CAPPED means the daily cap held it back.</p>
+{% include "dash/stocks/_strip.html" %}
+{% if msg %}<div class="mb-3 text-sm text-emerald-400">{{ msg }}</div>{% endif %}
+<div class="grid md:grid-cols-4 gap-3 mb-4 text-sm">
+  <div class="bg-slate-900 border border-slate-800 rounded-xl p-4"><div class="text-xs text-slate-500">Today's cap ({{ cap.day }} New York)</div><div class="text-xl font-bold text-white">{{ cap.used }} / {{ cap.cap }}</div><div class="text-xs text-slate-500">NEW-setup alerts; follow-ups ride free · resets at {{ cap.resets }}</div></div>
+  <div class="bg-slate-900 border border-slate-800 rounded-xl p-4"><div class="text-xs text-slate-500">Held by the cap today</div><div class="text-xl font-bold text-white">{{ cap.capped_today }}</div><div class="text-xs text-slate-500">recorded as CAPPED, never sent</div></div>
+  <div class="bg-slate-900 border border-slate-800 rounded-xl p-4 md:col-span-2"><div class="text-xs text-slate-500">Filter</div>
+    <form method="get" class="flex gap-2 mt-1 text-xs flex-wrap">
+      <select name="status" class="bg-slate-800 border border-slate-700 rounded-lg px-2 py-1.5"><option value="">any status</option>{% for s in ['PENDING','SENDING','SENT','FAILED','UNKNOWN','CAPPED'] %}<option value="{{ s }}" {{ 'selected' if status==s }}>{{ s }}</option>{% endfor %}</select>
+      {% if user.is_admin %}<select name="recipient" class="bg-slate-800 border border-slate-700 rounded-lg px-2 py-1.5"><option value="me" {{ 'selected' if recipient=='me' }}>mine</option><option value="operator" {{ 'selected' if recipient=='operator' }}>operator channel</option></select>{% endif %}
+      <button class="bg-brand text-slate-950 font-bold px-3 py-1.5 rounded-lg">Apply</button>
+      <a href="/stocks/settings" class="ml-auto self-center text-brand">send a test message →</a>
+    </form></div>
+</div>
+{% if rows|length == 0 %}
+  {{ empty('No deliveries yet', 'Nothing has been enqueued for you. Alerts need: a subscription switched ON (settings), a verified Telegram bot, a qualified setup in the REGULAR session, and room under the daily cap.') }}
+{% else %}
+<div class="text-xs text-slate-500 mb-2">{{ total }} rows</div>
+<div class="space-y-2">{% for a in rows %}
+<details class="bg-slate-900 border border-slate-800 rounded-xl">
+  <summary class="px-4 py-2.5 text-xs cursor-pointer flex flex-wrap items-center gap-3">
+    <span class="text-slate-500">{{ a.created_at_et }}</span>{{ chip(a.kind) }}<a class="font-mono text-slate-300" href="/stocks/signal/{{ a.signal_id }}">{{ a.signal_id }}</a>
+    <span class="text-slate-500">#{{ a.event_seq }} → {{ a.recipient }}</span>{{ chip(a.status) }}
+    {% if a.sent_at_et %}<span class="text-slate-500">sent {{ a.sent_at_et }}</span>{% endif %}
+    {% if a.attempts %}<span class="text-slate-500">attempts {{ a.attempts }}</span>{% endif %}
+    {% if a.last_error %}<span class="text-rose-400">{{ a.last_error }}</span>{% endif %}
+  </summary>
+  <pre class="px-4 pb-3 text-[11px] text-slate-400 whitespace-pre-wrap">{{ a.text|striptags }}</pre>
+</details>{% endfor %}</div>
+{% endif %}
+{% endblock %}

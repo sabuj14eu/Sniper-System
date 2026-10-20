@@ -1,0 +1,42 @@
+{% extends "dash/_base.html" %}
+{% from "dash/stocks/_m.html" import chip %}
+{% block content %}
+<div class="flex items-center justify-between mb-1 flex-wrap gap-2">
+  <h1 class="text-2xl font-bold text-white">⚙️ Stock Alert Settings</h1>
+  <a href="/stocks/alerts" class="text-xs text-brand">ledger →</a>
+</div>
+<p class="text-sm text-slate-500 mb-4">Subscribing is the single opt-in. Alerts arrive on <b>your own</b> Telegram bot (Settings → Telegram), only for setups qualified in the regular US session, at most {{ cap.cap }} new setups per New York day. Every save is audited below.</p>
+{% include "dash/stocks/_strip.html" %}
+{% if msg %}<div class="mb-3 text-sm text-emerald-400">{{ msg }}</div>{% endif %}
+<div class="grid md:grid-cols-2 gap-4">
+<form method="post" action="/stocks/settings" class="bg-slate-900 border border-slate-800 rounded-xl p-5 text-sm space-y-4">
+  <label class="flex items-center gap-3"><input type="checkbox" name="enabled" {{ 'checked' if sub and sub.enabled }} class="w-4 h-4"> <span class="font-semibold text-white">Send me Stock Hunter alerts on Telegram</span></label>
+  {% if not tg or not tg.verified or not tg.bot_token_enc %}<div class="text-xs text-amber-400">Your Telegram is not connected/verified. <a class="text-brand" href="/telegram">Connect it first →</a> Nothing can be delivered until it is.</div>{% endif %}
+  <div><div class="text-xs text-slate-500 mb-1">Directions</div>
+    {% for d in ['BUY','SELL'] %}<label class="mr-4"><input type="checkbox" name="dir_{{ d }}" {{ 'checked' if (not sub) or (d in sub.directions) }}> {{ d }}</label>{% endfor %}</div>
+  <div><div class="text-xs text-slate-500 mb-1">Families (all when none is ticked)</div>
+    {% for f in families %}<label class="block"><input type="checkbox" name="fam_{{ f }}" {{ 'checked' if (not sub) or (not sub.families) or (f in sub.families) }}> {{ f }} <span class="text-xs text-amber-500">UNTESTED</span></label>{% endfor %}</div>
+  <div class="grid grid-cols-2 gap-3">
+    <label><span class="text-xs text-slate-500">Min score (ordering only, 0–100)</span><input name="min_score" type="number" min="0" max="100" value="{{ sub.min_score if sub else 0 }}" class="mt-1 w-full bg-slate-800 border border-slate-700 rounded-lg px-2 py-1.5"></label>
+    <label><span class="text-xs text-slate-500">Max new setups per day (≤ {{ cap.cap if not sub else 15 }})</span><input name="max_per_day" type="number" min="1" max="15" value="{{ sub.max_per_day if sub else 15 }}" class="mt-1 w-full bg-slate-800 border border-slate-700 rounded-lg px-2 py-1.5"></label>
+  </div>
+  <div class="text-xs text-slate-500">The ceiling of 15 is the platform's (decision 5, 2026-10-20); you can lower it, never raise it. The day resets at midnight New York. Follow-ups (TP1, update, invalidation, completion) of a setup already sent do not count.</div>
+  <button class="bg-brand hover:bg-brand-dark text-slate-950 font-bold px-5 py-2 rounded-xl">Save</button>
+</form>
+<div class="space-y-4">
+  <form method="post" action="/stocks/settings/test" class="bg-slate-900 border border-slate-800 rounded-xl p-5 text-sm">
+    <div class="font-semibold text-white mb-1">Send a test message</div>
+    <div class="text-xs text-slate-500 mb-3">A clearly labelled TEST goes to your Telegram. It is not an alert and creates no signal.</div>
+    <button class="bg-slate-800 hover:bg-slate-700 text-white px-4 py-2 rounded-xl">Send test</button>
+  </form>
+  <div class="bg-slate-900 border border-slate-800 rounded-xl p-5 text-sm">
+    <div class="font-semibold text-white mb-2">Today ({{ cap.day }} New York)</div>
+    <div class="text-xs text-slate-400">used {{ cap.used }} of {{ cap.cap }} · held by cap {{ cap.capped_today }}</div>
+  </div>
+  <div class="bg-slate-900 border border-slate-800 rounded-xl p-5 text-sm">
+    <div class="font-semibold text-white mb-2">Audit — your last changes</div>
+    {% if audits %}<ul class="text-xs space-y-1">{% for a in audits %}<li><span class="text-slate-500">{{ a.created_at|age }} ago</span> · {{ a.detail }}</li>{% endfor %}</ul>{% else %}<div class="text-xs text-slate-500">no changes yet</div>{% endif %}
+  </div>
+</div>
+</div>
+{% endblock %}

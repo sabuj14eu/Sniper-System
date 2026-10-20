@@ -21,6 +21,9 @@ COPY scripts ./scripts
 COPY agents ./agents
 # v5.25.3 — Brother Developer Phase 1 (read-only intelligence) rides in the image
 COPY tools ./tools
+# v5.162 — STOCK HUNTER, the separate research service (its own compose service runs
+# `python -m stockhunter.run`; the app only reads its tables)
+COPY stockhunter ./stockhunter
 
 # STATE IS NOT CONFIG AND MUST OUTLIVE THE IMAGE. Feed verification
 # results are what THIS MACHINE FOUND, and v5.68 wrote them to

@@ -1,0 +1,86 @@
+# 🔎 STOCK HUNTER — the thresholds (v1). INTENT, tracked. STARTING VALUES.
+#
+# EVERY `validated` FLAG IS FALSE UNTIL THE HARNESS WRITES A RUN ID
+# BESIDE IT. The page prints "UNTESTED" from this file; nobody flips a
+# flag by hand (Quant Lab Law: verdicts come from out-of-sample segments,
+# the newest 20% is the final holdout, spent once). Nothing in this file
+# is a claim of profitability.
+#
+# A family is never edited in place once it has produced signals that
+# were alerted: change it as a new version (the loader hashes this file;
+# every run and signal records the hash it ran under).
+
+rule: stock_hunter-v1
+validated: false
+validated_by_run: ""
+
+families:
+  BREAKOUT_RVOL:
+    direction: BUY
+    enabled: true
+    validated: false
+    lookback_days: 20          # prior N-day high is the trigger
+    min_rvol: 2.0              # time-of-day adjusted relative volume
+    min_pct_change: 3.0        # vs previous close, percent
+    require_above_vwap: true
+    require_trend: BULL        # daily EMA20 vs EMA50
+    min_day_range_atr: 1.0     # (day high - day low) / ATR14(daily)
+  BREAKDOWN_RVOL:
+    direction: SELL
+    enabled: true
+    validated: false
+    lookback_days: 20
+    min_rvol: 2.0
+    min_pct_change: 3.0        # absolute; the move must be DOWN
+    require_below_vwap: true
+    require_trend: BEAR
+    min_day_range_atr: 1.0
+  GAP_CONTINUATION:
+    direction: BOTH
+    enabled: true
+    validated: false
+    min_gap_pct: 4.0           # open vs previous close
+    max_fill_pct: 50           # the first 30 minutes may not fill more than this of the gap
+    min_rvol: 3.0
+    require_gap_side_of_vwap: true
+  VOLATILITY_EXPANSION:
+    direction: BOTH
+    enabled: true
+    validated: false
+    min_tr_multiple: 2.0       # last bar's true range vs median 5m true range
+    close_location_pct: 25     # close in the top/bottom quarter of the bar
+    min_rvol: 2.5
+    trend_not_against: true
+
+coarse:
+  min_abs_pct_change: 2.0
+  min_rvol: 1.5
+
+levels:                        # units: fractions of ATR14 on DAILY bars (the 5m ATR is noise on a delayed feed)
+  entry_buffer_atr1d: 0.05
+  chase_guard_atr1d: 0.5       # price already this far past entry = MISSED (delayed data cannot reach it)
+  sl_min_atr1d: 0.25
+  sl_max_atr1d: 1.0
+  tp1_r: 1.0
+  tp2_r: 2.0
+  min_rr: 1.5
+  update_threshold_r: 0.25     # a level moved by more = UPDATE event
+
+freshness:
+  witness_grace_min: 3         # SPY/QQQ last price age <= delay + grace
+  bar_grace_min: 3             # last closed 5m bar end age <= delay + 5 + grace
+  min_daily_bars: 20
+  min_5m_bars_today: 3
+
+score:
+  w_rvol: 0.35
+  w_pct: 0.25
+  w_dollar: 0.15
+  w_confirm: 0.15
+  w_rr: 0.10
+  label: "ORDERING ONLY — no predictive value has been measured"
+
+alerts:
+  daily_cap_default: 15
+  cap_timezone: America/New_York
+  regular_session_only: true

@@ -1,3 +1,35 @@
+## 2026-10-20 (evening) — STOCK HUNTER: six decisions CONFIRMED by Shyam; Phase 1 (the whole buildable v1) under construction as 5.162
+
+- **Decided (plan §14):** (1) Massive/Polygon Starter, delay is a provider property so real-time is one
+  env value later; (2) US common stocks only, no ETFs, SPY/QQQ witnesses only; (3) extended hours
+  scan-and-display, alerts REGULAR session only; (4) Telegram only, one operator channel receives every
+  qualified alert, SMS not implemented; (5) cap 15 NEW-setup alerts per subscriber per New York day,
+  reset at midnight New York, operator exempt, `CAPPED` rows visible; (6) the complete §13 dashboard.
+- **Phase 1 = plan §15:** service package + own container + `sh_*` tables + pages + API + outcome
+  recorder. The harness and the paper soak follow; every family stays `validated: false` and the
+  performance page says UNVALIDATED RESEARCH until a harness run id is written.
+- **Shyam, after the 5.162 deploy:** put `BB_STOCKHUNTER_MASSIVE_API_KEY`,
+  `BB_STOCKHUNTER_TELEGRAM_BOT_TOKEN`, `BB_STOCKHUNTER_TELEGRAM_CHAT_ID`, `BB_STOCKHUNTER_PROVIDER=massive`
+  and `BB_STOCKHUNTER_ENABLED=true` in `/srv/brotherbot/.env`; until then the container runs the
+  synthetic provider and the page says so on every row (`source: synthetic`).
+- **Not done, by design:** backtest harness (plan §9), paper soak report, SMS. Prices in the plan are
+  the last published; read the pricing page once before paying.
+
+## 2026-10-20 (later) — STOCK HUNTER proposed, nothing built; six decisions owed by Shyam
+
+- **Proposal written:** `docs/STOCK_HUNTER_PLAN.md` — a separate research service (own container, own
+  `sh_*` tables, read-only page + `/api/v1/stocks/*`), Massive/Polygon Stocks Starter (~$29/mo,
+  15-min delayed, consolidated volume) as the data provider, Telegram through the existing per-user
+  path with an idempotent outbox, six phases with exit gates, the Quant Lab Law applied to its
+  thresholds (all UNTESTED until the harness runs).
+- **Not touched and never to be touched by it:** `webhooks.py`, the Pine contract, `agents/`, v7,
+  brain-v2, the executors. A test in Phase 1 enforces the forbidden imports and the absence of any
+  order field.
+- **Shyam decides (plan §14) before Phase 1:** provider tier (Starter vs real-time), ETFs in the
+  universe, extended-hours alerts, an operator Telegram channel, SMS in v1, the daily alert cap.
+- **Price check owed:** the provider prices in the plan are the last published ones I know; read the
+  pricing page once before paying.
+
 ## 2026-10-20 (13:30Z) — NO reset buttons (two laws); the kill-switch card instead (5.161); the daily cap re-arms itself (brain draft PR); what Shyam must set
 
 - **Refused, with the law named:** reset buttons on the platform (Iron Rule 1: nothing here instructs an

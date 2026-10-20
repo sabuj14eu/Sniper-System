@@ -1,0 +1,65 @@
+{% extends "dash/_base.html" %}
+{% from "dash/stocks/_m.html" import num, pct, mil, fresh, chip, dir, yn, empty %}
+{% block content %}
+<div class="flex items-center justify-between mb-1 flex-wrap gap-2">
+  <h1 class="text-2xl font-bold text-white">🔎 {{ symbol }} · {{ family }}</h1>
+  <a href="/stocks{% if run_id %}?run={{ run_id }}{% endif %}" class="text-xs text-brand">← screener</a>
+</div>
+{% include "dash/stocks/_strip.html" %}
+{% if not cand %}
+  {{ empty('No such candidate row', 'Run ' ~ run_id ~ ' has no evaluation of ' ~ symbol ~ ' by ' ~ family ~ '. A symbol that did not pass the coarse filter has no row: it was not evaluated, which is not the same as rejected.') }}
+{% else %}
+{% set c = cand %}
+<div class="grid md:grid-cols-4 gap-3 mb-4 text-sm">
+  <div class="bg-slate-900 border border-slate-800 rounded-xl p-4"><div class="text-xs text-slate-500">Status</div><div class="mt-1">{{ chip(c.status) }} {{ dir(c.direction) }}</div>{% if c.reject_reason %}<div class="text-xs text-slate-400 mt-2">{{ c.reject_reason }}</div>{% endif %}
+    {% if c.signal_id %}<a class="text-xs text-brand" href="/stocks/signal/{{ c.signal_id }}">signal {{ c.signal_id[-14:] }} →</a>{% endif %}</div>
+  <div class="bg-slate-900 border border-slate-800 rounded-xl p-4"><div class="text-xs text-slate-500">Price · data</div><div class="text-xl font-bold text-white">{{ num(c.price) }} {{ pct(c.pct_change) }}</div><div class="text-xs text-slate-400">{{ c.data_ts_et }} {{ fresh(c.freshness, c.age_min) }} · tier {{ c.session_tier }}</div></div>
+  <div class="bg-slate-900 border border-slate-800 rounded-xl p-4"><div class="text-xs text-slate-500">Levels</div>
+    <div class="text-xs mt-1">Entry <b class="text-white">{{ num(c.levels.entry) }}</b> · SL <b class="text-rose-300">{{ num(c.levels.sl) }}</b></div>
+    <div class="text-xs">TP1 <b class="text-emerald-300">{{ num(c.levels.tp1) }}</b> · TP2 <b class="text-emerald-300">{{ num(c.levels.tp2) }}</b> · RR {{ num(c.levels.rr,1) }} · R {{ num(c.levels.r) }}</div>
+    {% if c.evidence.levels and c.evidence.levels.notes %}<div class="text-[11px] text-amber-400 mt-1">{{ c.evidence.levels.notes|join(' · ') }}</div>{% endif %}</div>
+  <div class="bg-slate-900 border border-slate-800 rounded-xl p-4"><div class="text-xs text-slate-500">Volume · volatility</div>
+    <div class="text-xs mt-1">RVOL <b class="text-white">{{ num(c.rvol,2) }}×</b> <span class="text-slate-500">({{ c.rvol_basis }})</span></div>
+    <div class="text-xs">$vol today {{ mil(c.dollar_volume_today) }} · avg {{ mil(c.avg_dollar_volume) }}</div>
+    <div class="text-xs">ATR5m {{ num(c.atr_5m) }} · ATR1d {{ num(c.atr_1d) }} · range/ATR {{ num(c.day_range_atr,1) }} · VWAP {{ num(c.vwap) }}</div>
+    <div class="text-xs">trend {{ c.trend_1d }} · 1h {{ yn(c.confirmed_1h) }} · 1d {{ yn(c.confirmed_1d) }} · score {{ num(c.score,0) }} <span class="text-slate-500">(ordering only)</span></div></div>
+</div>
+
+{% if c.chart and c.chart['5m'] %}
+<div class="bg-slate-900 border border-slate-800 rounded-xl p-4 mb-4">
+  <div class="text-xs text-slate-500 mb-2">5-minute closes, regular session (source: {{ c.chart.source }}) with Entry / SL / TP1 / TP2</div>
+  <canvas id="c5" height="90"></canvas>
+</div>
+<script>
+(function(){
+  const bars = {{ c.chart['5m']|tojson }}; const lv = {{ c.levels|tojson }};
+  const flat = (v, color, label) => v == null ? null : {label, data: bars.map(()=>v), borderColor: color, borderDash:[4,4], pointRadius:0, borderWidth:1};
+  const ds = [{label:'close', data: bars.map(b=>b.c), borderColor:'#38bdf8', pointRadius:0, borderWidth:1.5, tension:0.1},
+    flat(lv.entry,'#e2e8f0','entry'), flat(lv.sl,'#fb7185','SL'), flat(lv.tp1,'#34d399','TP1'), flat(lv.tp2,'#10b981','TP2')].filter(Boolean);
+  new Chart(document.getElementById('c5'), {type:'line', data:{labels: bars.map(b=>b.et), datasets: ds},
+    options:{animation:false, plugins:{legend:{labels:{color:'#94a3b8', boxWidth:10}}}, scales:{x:{ticks:{color:'#64748b', maxTicksLimit:12}}, y:{ticks:{color:'#64748b'}}}}});
+})();
+</script>
+{% endif %}
+
+<h2 class="text-sm font-semibold text-white mb-2">Evidence — {{ c.family }} ({{ c.evidence.family.direction if c.evidence.family else '—' }})</h2>
+<div class="bg-slate-900 border border-slate-800 rounded-xl overflow-x-auto mb-4">
+<table class="w-full text-xs"><thead class="text-slate-500 border-b border-slate-800"><tr><th class="px-3 py-2 text-left">Condition</th><th class="px-3 py-2 text-right">Value seen</th><th class="px-3 py-2 text-center">Op</th><th class="px-3 py-2 text-right">Threshold</th><th class="px-3 py-2">Pass</th></tr></thead>
+<tbody>{% for k in (c.evidence.family.conditions if c.evidence.family else []) %}
+<tr class="border-b border-slate-800/60"><td class="px-3 py-1.5">{{ k.name }}</td><td class="px-3 py-1.5 text-right font-mono">{{ k.value if k.value is not none else 'UNAVAILABLE' }}</td><td class="px-3 py-1.5 text-center text-slate-500">{{ k.op }}</td><td class="px-3 py-1.5 text-right font-mono">{{ k.threshold }}</td><td class="px-3 py-1.5 text-center">{{ yn(k.passed) }}</td></tr>
+{% endfor %}</tbody></table>
+<div class="px-3 py-2 text-[11px] text-slate-500">trigger level {{ num(c.evidence.family.trigger_level) if c.evidence.family else '—' }} · structure {{ num(c.evidence.family.structure_level) if c.evidence.family else '—' }} · bars today {{ c.evidence.bars.today_n if c.evidence.bars else '—' }} ({{ c.evidence.bars.first_ts if c.evidence.bars else '' }} → {{ c.evidence.bars.last_ts if c.evidence.bars else '' }}) · daily bars {{ c.evidence.bars.daily_n if c.evidence.bars else '—' }} · config {{ c.evidence.config_version }} · thresholds UNTESTED</div>
+</div>
+
+{% if c.evidence.all_families %}
+<details class="bg-slate-900 border border-slate-800 rounded-xl mb-4"><summary class="px-4 py-3 text-sm font-semibold text-white cursor-pointer">Every family's verdict on this symbol</summary>
+<div class="p-4 pt-0 grid md:grid-cols-2 gap-3 text-xs">
+{% for f in c.evidence.all_families %}
+<div class="border border-slate-800 rounded-lg p-3"><div class="font-semibold text-slate-200">{{ f.family }} · {{ f.direction }} · {{ 'PASS' if f.passed else 'FAIL' }}</div>
+<ul class="mt-1 space-y-0.5">{% for k in f.conditions %}<li>{{ yn(k.passed) }} {{ k.name }}: <span class="font-mono">{{ k.value if k.value is not none else 'UNAVAILABLE' }}</span> {{ k.op }} {{ k.threshold }}</li>{% endfor %}</ul></div>
+{% endfor %}</div></details>
+{% endif %}
+{% if c.evidence.problems %}<div class="text-xs text-rose-400 mb-4">Data problems: {{ c.evidence.problems|join(' · ') }}</div>{% endif %}
+<div class="text-xs text-slate-500">Universe admission: {{ c.evidence.universe.reason if c.evidence.universe else '—' }} · avg $vol {{ mil(c.evidence.universe.avg_dollar_volume_20d) if c.evidence.universe else '—' }} over {{ c.evidence.universe.n_days if c.evidence.universe else '—' }} days · witness {{ 'AGREE' if (c.evidence.witness and c.evidence.witness.agree) else 'see run' }}</div>
+{% endif %}
+{% endblock %}

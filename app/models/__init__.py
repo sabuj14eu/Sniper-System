@@ -53,3 +53,8 @@ from app.models.platform import (  # noqa: F401
     TicketMessage,
     WebhookLog,
 )
+# v5.162 — STOCK HUNTER tables (sh_*). Imported here so create_all and the
+# startup schema guard see them; the platform only READS them (the
+# stockhunter service writes). Nothing in app/ imports anything else
+# from the package: see docs/STOCK_HUNTER_PLAN.md §15.1.
+import stockhunter.models  # noqa: E402,F401

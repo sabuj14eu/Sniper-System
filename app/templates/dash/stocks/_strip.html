@@ -1,0 +1,29 @@
+{% from "dash/stocks/_m.html" import chip, fresh %}
+{# The header strip every Stock Hunter page carries: heartbeat health (aged by the platform, never asked of
+   the service), both clock witnesses, provider + delay, the last run, the config version and its UNTESTED label,
+   and the badge that says what this is. #}
+{% set h = health %}
+<div class="bg-slate-900 border border-slate-800 rounded-xl px-4 py-3 mb-5 text-xs text-slate-400 flex flex-wrap items-center gap-x-5 gap-y-2">
+  <span class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-rose-500/15 text-rose-300 border border-rose-500/30" title="Stock Hunter is a research scanner. No code path here can place, route or instruct an order.">RESEARCH — NON-EXECUTABLE</span>
+  <span><span class="text-slate-500">Service</span> {{ chip(h.state) }}
+    {% if h.jobs.scan.detail %}<span class="text-slate-500">{{ h.jobs.scan.detail }}</span>{% endif %}
+    {% if not h.enabled %}<span class="text-amber-400" title="BB_STOCKHUNTER_ENABLED is false: the loop is not running on the box">loop OFF</span>{% endif %}</span>
+  <span><span class="text-slate-500">Clock</span> <b class="text-slate-200">{{ h.calendar.state }}</b> <span class="text-slate-500">{{ h.calendar.reason }}</span>
+    {% if run and run.witness %}<span title="calendar vs provider market status">· witnesses {{ 'AGREE' if run.witness.agree else 'DISAGREE' }}</span>{% endif %}</span>
+  <span><span class="text-slate-500">Data</span> <b class="text-slate-200">{{ h.provider.name }}</b> · delayed <b class="text-slate-200">{{ h.provider.delay_min }} min</b>
+    {% if not h.provider.configured %}<span class="text-amber-400">NOT CONFIGURED</span>{% endif %}
+    {% if h.provider.name == 'synthetic' %}<span class="text-amber-400" title="deterministic test market — not real prices">SYNTHETIC MARKET</span>{% endif %}</span>
+  {% if run %}
+  <span><span class="text-slate-500">Last run</span> <a class="text-brand" href="/stocks/runs">{{ run.run_id }}</a> {{ chip(run.status) }}
+    <span class="text-slate-500">{{ run.tier }} · {{ run.counts.get('survivors', 0) }} scanned · {{ run.counts.get('qualified', 0) }} qualified · {{ run.counts.get('rejected', 0) }} rejected · {{ run.counts.get('stale', 0) }} stale</span>
+    {% if run.data_ts %}· <span class="text-slate-500">data as of</span> {{ run.data_ts[:16]|replace('T',' ') }}Z{% endif %}</span>
+  {% elif newest_run %}
+  <span><span class="text-slate-500">Last run</span> {{ chip(newest_run.status) }} <span class="text-slate-500">{{ newest_run.reason }}</span></span>
+  {% else %}
+  <span class="text-amber-400">no scan has run yet</span>
+  {% endif %}
+  <span><span class="text-slate-500">Config</span> <code class="text-slate-300">{{ cfg.version }}</code>
+    <span class="px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-400 font-semibold">{{ 'VALIDATED by ' ~ cfg.validated_by_run if cfg.validated else 'UNTESTED' }}</span></span>
+  {% if h.operator_channel %}<span class="text-slate-500" title="the operator Telegram channel receives every qualified alert">operator channel ON</span>{% else %}<span class="text-slate-500">operator channel off</span>{% endif %}
+  {% if user.is_admin %}<a href="/admin/stocks" class="text-amber-400">admin →</a>{% endif %}
+</div>
