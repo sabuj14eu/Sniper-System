@@ -1,3 +1,23 @@
+## 2026-10-20 (late night) — STOCK HUNTER universe audit answered (5.171); two instrument classes for Shyam; the news/earnings audit ordered
+
+- **Delivered as 5.171 (CHANGELOG):** the five-task audit — history off-by-one diagnosed and the 18-of-20
+  tolerance withdrawn; fund filter shows its matched word and no longer refuses companies for issuer-like
+  names; warrants/units/rights/preferreds/notes/royalty trusts refused by type; admission report, sample
+  of 20, excluded evidence; feed audited by an unclipped probe and labelled DELAYED; the two-process
+  `uq_sh_bar` fault closed at the database. **Proof is the next verify output on the box** (the new rows
+  `history diagnosis`, `fund filter audit`, `universe admission report`, `feed audit`, `scanner stages`).
+- **Shyam decides (decision 2 reads two ways):** (a) American Depositary Shares (foreign companies listed
+  on NYSE/Nasdaq) and (b) partnership "Common Units" (MLPs such as ET, EPD) are classified CS today and
+  admitted when liquid. "US-listed common stocks" admits them; "US common stocks" would not. Nothing
+  changes until he says; the verification's `fund filter audit` row shows the other non-CS types found.
+- **Ordered 2026-10-20 night (Shyam): earnings, news and performance analysis** — first an AUDIT of the
+  current provider's news, earnings-calendar and fundamental-data capabilities, costs, coverage and
+  timestamps; no new API or subscription without approval; kept separate from the universe repair.
+  Signals are to be classed A (price/volume only) / B (verified news catalyst) / C (verified earnings
+  catalyst) / D (conflicting or insufficient — watchlist or reject); NEWS NOT VERIFIED / EARNINGS DATA
+  UNAVAILABLE shown explicitly; a catalyst is never fabricated and never implies a direction. Audit
+  document: docs/STOCK_HUNTER_CATALYSTS_AUDIT.md (next).
+
 ## 2026-10-20 (night) — STOCK HUNTER on the box (5.162→5.165): free data chosen; three laws paid for in one evening
 
 - **Deployed and witnessed:** 5.164 on vmi3221804, the synthetic cycle COMPLETE (3 qualified, 1 rejected

@@ -14,8 +14,11 @@ min_price: 5.0                       # USD, last close
 min_avg_dollar_volume_20d: 20000000  # $20M per day
 min_avg_shares_20d: 500000
 min_days: 20                         # the history window, in trading days
-min_bars_in_window: 18               # fewer daily bars than this inside the window = NOT ADMITTED (a provider
-                                     # holiday calendar may differ from ours by a day; a listing newer than
-                                     # three weeks has no history and is not "new", it is unmeasured)
+min_bars_in_window: 20               # = min_days: EVERY trading day in the window must have a bar (5.171).
+                                     # 5.170 set 18 as a guess ("a provider calendar may differ by a day")
+                                     # while the real fault was the request's start time; that fault is
+                                     # fixed and measured, so the tolerance is withdrawn — a requirement is
+                                     # never loosened to grow the list. A listing newer than four weeks has
+                                     # no history and is not "new", it is unmeasured: not admitted.
 max_symbols: 2500                    # hard cap; a bigger list REFUSES to scan
 witnesses: [SPY, QQQ]

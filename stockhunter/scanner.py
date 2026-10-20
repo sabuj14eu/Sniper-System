@@ -101,7 +101,8 @@ def run_scan(db: Session, provider, now: datetime, settings=None, cfg: dict | No
     urule = urule or load_universe_rule(s.universe_path)
     config_version = ensure_config_version(db, cfg)
     run = ShScanRun(run_id=new_run_id(now, job), job=job, started_at=now, config_version=config_version, rule=RULE,
-                    provider={"name": provider.name, "delay_min": provider.delay_min, "calls": 0, "errors": 0})
+                    provider={"name": provider.name, "delay_min": provider.delay_min, "calls": 0, "errors": 0,
+                              "feed": getattr(provider, "feed", None), "feed_note": getattr(provider, "feed_note", None)})
     db.add(run)
     db.commit()
     hb = heartbeat_start(db, "scan", now, run.run_id)

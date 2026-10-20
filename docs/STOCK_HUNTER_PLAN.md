@@ -765,6 +765,21 @@ service.
   command becomes the value. A secret is entered through `read -r -s`,
   never through a paste with a blank.
 
+### 15.5b Learned from the universe audit (5.171)
+- A requirement is never loosened to grow a list. 5.170's "18 of 20" was
+  a guess beside a real fix; the next run proved the fix sufficient and
+  the guess unnecessary. Diagnose with a measurement (WHICH dates are
+  missing) before touching a threshold.
+- A heuristic must show its evidence on every row it refuses. The fund
+  filter's "name suggests a fund" refused three companies for their
+  issuer-like names and let warrants and units through as CS; now the
+  row says the matched word, and the verification counts the words.
+- Two processes write `sh_bars`; the database enforces the no-op, not
+  Python. An existence check followed by an insert is a race.
+- A dashboard label about a data feed states the delay beside the
+  tape. "Consolidated tape" alone reads as real time; the plan's own
+  refusal of an unclipped request is the evidence of DELAYED.
+
 ### 15.6 Not built in Phase 1, by design
 - the backtest harness (§9) and the paper-soak report — the validation
   phases; until they run every family is UNTESTED and the performance

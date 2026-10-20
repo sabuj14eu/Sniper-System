@@ -40,8 +40,43 @@ def check_bar(b: Bar) -> str | None:
     return None
 
 
+def _insert_ignore(db: Session, rows: list[dict]) -> int:
+    """INSERT the rows, skipping any whose (symbol, tf, ts) already exists —
+    at the DATABASE, not in Python. Two processes write this table (the
+    service's universe backfill and a verification scan started from the
+    shell); a row the other one inserted between our existence check and
+    our flush used to fault the whole cycle (5.171: `uq_sh_bar` on BRZE
+    5m, run INCOMPLETE). A duplicate bar is a no-op by this module's own
+    contract, so the dialect's ON CONFLICT DO NOTHING is the contract
+    stated where it is enforced."""
+    if not rows:
+        return 0
+    dialect = db.get_bind().dialect.name
+    if dialect == "postgresql":
+        from sqlalchemy.dialects.postgresql import insert as _insert
+
+        stmt = _insert(ShBar).on_conflict_do_nothing(constraint="uq_sh_bar")
+    elif dialect == "sqlite":
+        from sqlalchemy.dialects.sqlite import insert as _insert
+
+        stmt = _insert(ShBar).on_conflict_do_nothing(index_elements=["symbol", "tf", "ts"])
+    else:  # pragma: no cover — no such deployment; the Python-side check above is the only guard
+        from sqlalchemy import insert as _insert
+
+        stmt = _insert(ShBar)
+    inserted = 0
+    conn = db.connection()      # Core execution: the ORM's bulk path returns no rowcount
+    for i in range(0, len(rows), 1000):
+        res = conn.execute(stmt, rows[i:i + 1000])
+        n = res.rowcount
+        inserted += n if n is not None and n >= 0 else len(rows[i:i + 1000])
+    return inserted
+
+
 def upsert_bars(db: Session, bars: list[Bar], source: str) -> tuple[int, list[str]]:
-    """Insert bars missing from the store. Returns (inserted, problems)."""
+    """Insert bars missing from the store. Returns (inserted, problems).
+    A bar already stored — by this process or another — is skipped, never
+    updated and never a fault."""
     problems: list[str] = []
     sound: list[Bar] = []
     for b in bars:
@@ -52,10 +87,10 @@ def upsert_bars(db: Session, bars: list[Bar], source: str) -> tuple[int, list[st
             sound.append(b)
     if not sound:
         return 0, problems
-    inserted = 0
     by_key: dict[tuple[str, str], list[Bar]] = {}
     for b in sound:
         by_key.setdefault((b.symbol, b.tf), []).append(b)
+    rows: list[dict] = []
     for (symbol, tf), group in by_key.items():
         lo = min(aware(b.ts) for b in group)
         hi = max(aware(b.ts) for b in group)
@@ -66,10 +101,11 @@ def upsert_bars(db: Session, bars: list[Bar], source: str) -> tuple[int, list[st
             if t in have:
                 continue
             have.add(t)
-            db.add(ShBar(symbol=symbol, tf=tf, ts=t, open=b.open, high=b.high, low=b.low, close=b.close,
-                         volume=b.volume, vwap=b.vwap, n_trades=b.n_trades,
-                         session_tier=tier_of(t) if tf == "5m" else "REGULAR", source=source))
-            inserted += 1
+            rows.append({"symbol": symbol, "tf": tf, "ts": t, "open": b.open, "high": b.high, "low": b.low,
+                         "close": b.close, "volume": b.volume, "vwap": b.vwap, "n_trades": b.n_trades,
+                         "session_tier": tier_of(t) if tf == "5m" else "REGULAR", "source": source,
+                         "ingested_at": datetime.now(timezone.utc)})
+    inserted = _insert_ignore(db, rows)
     db.flush()
     return inserted, problems
 

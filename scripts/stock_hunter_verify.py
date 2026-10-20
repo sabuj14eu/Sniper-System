@@ -30,6 +30,26 @@ def _iso(dt):
     return dt.isoformat() if dt else None
 
 
+def stages(status: str, c: dict) -> tuple[str, str]:
+    """The funnel, stage by stage, and WHICH stage emptied it when nothing was evaluated."""
+    uni, snap, coarse, surv, ev = (c.get("universe"), c.get("snapshot"), c.get("coarse_pass"), c.get("survivors"),
+                                   c.get("evaluated"))
+    line = (f"universe={uni} → snapshot={snap} → coarse_pass={coarse} → survivors={surv} (cap) → evaluated={ev} → "
+            f"qualified={c.get('qualified')} missed={c.get('missed')} candidates={c.get('candidates')} "
+            f"rejected={c.get('rejected')} by={c.get('rejected_by')} stale={c.get('stale')} duplicates={c.get('duplicates')}")
+    if status != "COMPLETE":
+        return FAIL if status in ("INCOMPLETE", "FAILED") else UNK, f"run {status}: {line}"
+    if not uni:
+        return FAIL, f"EMPTY AT: universe (no admitted symbols for the session) — {line}"
+    if not snap:
+        return FAIL, f"EMPTY AT: snapshot (the provider returned no prices) — {line}"
+    if not coarse:
+        return UNK, f"EMPTY AT: coarse filter (no symbol moved ≥ min_abs_pct_change or traded ≥ min_rvol) — {line}"
+    if not ev:
+        return FAIL, f"EMPTY AT: evaluation (survivors but no candidate rows) — {line}"
+    return PASS, line
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--telegram-test", action="store_true", help="send ONE labelled TEST message to the operator channel")
@@ -117,6 +137,29 @@ def main(argv=None) -> int:
                 lines.append(f"calendar={cal.state} ({cal.reason}): an old timestamp is CORRECT while closed; freshness judged in-session only")
             row("data freshness", verdict, " | ".join(lines))
             row("feed entitlement", PASS, f"feed={getattr(provider, 'feed', 'n/a')} accepted (HTTP 200 on snapshots and bars)")
+            # 2b. the feed AUDIT (5.171): every bars/snapshot request of the Alpaca adapter goes through ONE
+            # method (aggregates_many: snapshot_all and aggregates call it), which sends feed=<setting> and
+            # clips `end`; the probe below sends one UNCLIPPED request so the plan itself says what it serves.
+            if hasattr(provider, "entitlement_probe"):
+                import inspect
+
+                from stockhunter.provider import alpaca as _alp
+
+                src = inspect.getsource(_alp)
+                sites = src.count('"feed": self.feed')
+                cls = ""
+                try:
+                    pr_ = provider.entitlement_probe()
+                    ev["feed_probe"] = pr_
+                    cls = pr_.get("classification", "")
+                    row("feed audit", PASS if cls.startswith(("DELAYED", "REAL-TIME")) else UNK,
+                        f"feed={pr_['feed']} (allowed: sip|iex; no 'delayed_sip' exists) request sites sending feed=setting: {sites} "
+                        f"(aggregates_many; snapshot_all and aggregates route through it) | clipped end=now−{pr_['clip_min']}min on every "
+                        f"scanner request | UNCLIPPED probe at {pr_['request_at']}: HTTP {pr_.get('http_status')} "
+                        f"{pr_.get('kind', '')} {pr_.get('detail', '')[:120]} bars={pr_.get('bars', 0)} newest_age={pr_.get('newest_bar_age_min')}min "
+                        f"| CLASSIFICATION: {cls}")
+                except Exception as exc:  # noqa: BLE001
+                    row("feed audit", UNK, f"probe failed: {type(exc).__name__}: {str(exc)[:120]}")
         except ProviderError as exc:
             row("data freshness", FAIL, f"{exc.kind}: {exc.detail}")
             row("feed entitlement", FAIL, f"{exc.kind}: {exc.detail} (if AUTH on data host: feed not on plan or wrong credentials)")
@@ -145,6 +188,88 @@ def main(argv=None) -> int:
             f"min_price={rule.get('min_price')} min_$vol={rule.get('min_avg_dollar_volume_20d')} cap={rule.get('max_symbols')} | "
             f"top exclusions: {[(r[:50], n) for r, n in reasons]} | last job: {hb.status if hb else 'never'} {hb.note if hb else ''}")
 
+    # 3a. the admission REPORT (5.171, Shyam's audit): totals, exclusions by reason, a sample of the
+    # admitted with their bars, evidence for the excluded, the fund filter's matched words, and the
+    # history diagnosis (which window dates are missing for the refused symbols — an off-by-one shows
+    # as ONE date missing everywhere; provider gaps show as scattered dates).
+    if latest is not None:
+        import re as _re
+        from collections import Counter
+
+        from stockhunter.clock import session_bounds, trading_days_back
+        from stockhunter.models import ShBar
+
+        allrows = db.query(ShUniverse).filter(ShUniverse.session_date == latest).all()
+        total = len(allrows)
+        by_type = Counter((r.type or "?") for r in allrows)
+        listed_cs = [r for r in allrows if r.type == "CS" and r.exchange in set(rule.get("exchanges") or []) and not r.witness]
+        admitted_rows = sorted([r for r in allrows if r.admitted], key=lambda r: r.symbol)
+        need = int(rule.get("min_bars_in_window", rule.get("min_days", 20)))
+        days = trading_days_back(latest, int(rule.get("min_days", 20)))
+        lo, hi = session_bounds(days[0])[0], session_bounds(days[-1])[0]
+
+        def category(reason: str) -> str:
+            return _re.sub(r"\(.*?\)|[\d.,]+[KMB]?", "", reason or "").replace("  ", " ").strip()[:60]
+
+        cats = Counter(category(r.reason) for r in allrows if not r.admitted)
+        hist_adm = Counter(r.n_days for r in admitted_rows)
+        row("universe admission report", PASS if admitted_rows else FAIL,
+            f"session={latest} assets discovered={total} by type={dict(by_type.most_common())} | listed common stocks "
+            f"(type CS on {rule.get('exchanges')}, not witness)={len(listed_cs)} | admitted={len(admitted_rows)} (cap {rule.get('max_symbols')}) "
+            f"| history among admitted: n_days histogram={dict(sorted(hist_adm.items()))} (need {need} of {len(days)}: "
+            f"{days[0]}..{days[-1]}) | exclusions by reason: {cats.most_common(14)}")
+        # a sample of 20 admitted, evenly through the alphabet, each with its newest stored daily bar
+        sample_rows = []
+        if admitted_rows:
+            step = max(1, len(admitted_rows) // 20)
+            for r in admitted_rows[::step][:20]:
+                last_bar = db.query(ShBar.ts).filter(ShBar.symbol == r.symbol, ShBar.tf == "1d").order_by(ShBar.ts.desc()).first()
+                sample_rows.append(f"{r.symbol}:{r.type}/{r.exchange} last_1d={last_bar[0].strftime('%Y-%m-%d') if last_bar else None} "
+                                   f"n={r.n_days} close={r.last_close} $vol={(r.avg_dollar_volume_20d or 0) / 1e6:.0f}M")
+        row("admitted sample (20)", PASS if sample_rows else FAIL, " | ".join(sample_rows) or "nothing admitted")
+        # evidence that the excluded are ineligible: three rows per top reason, with the numbers that refused them
+        evid = []
+        for cat, n in cats.most_common(6):
+            ex = [r for r in allrows if not r.admitted and category(r.reason) == cat][:3]
+            evid.append(f"[{cat} ×{n}] " + "; ".join(
+                f"{r.symbol} '{(r.name or '')[:28]}' {r.type}/{r.exchange} close={r.last_close} "
+                f"$vol={((r.avg_dollar_volume_20d or 0) / 1e6):.2f}M n={r.n_days}" for r in ex))
+        row("excluded evidence", PASS if evid else UNK, " || ".join(evid))
+        # the fund filter, audited: which word refused each name, and the rows a company suffix would have rescued
+        fund = [r for r in allrows if r.type == "ETF?"]
+        words = Counter((_re.search(r"says '([^']+)'", r.reason or "") or [None, "(unrecorded — list built before 5.171)"])[1] for r in fund)
+        company_like = [r for r in fund if _re.search(r"\b(Inc|Corp|Corporation|Ltd|plc|Common Stock|Ordinary Shares)\b\.?", r.name or "", _re.I)]
+        fsample = [f"{r.symbol} '{(r.name or '')[:40]}' {r.exchange}" for r in fund[::max(1, len(fund) // 20)][:20]]
+        other_types = Counter(r.type for r in allrows if r.type not in ("CS", "ETF?"))
+        row("fund filter audit", PASS if not company_like else FAIL,
+            f"fund-name exclusions={len(fund)} by matched word={words.most_common(12)} | names that ALSO carry a company "
+            f"suffix or 'Common Stock' (possible false exclusions, must be 0)={len(company_like)} "
+            f"{[r.symbol + ' ' + (r.name or '')[:30] for r in company_like[:8]]} | other non-CS types by name={dict(other_types)} "
+            f"| sample: {fsample}")
+        # history diagnosis: for the listed common stocks below the requirement, WHICH window dates are missing
+        short = [r for r in listed_cs if r.n_days < need]
+        hist_short = Counter(r.n_days for r in short)
+        missing_dates: Counter = Counter()
+        probe_n = 0
+        for r in short[:60]:
+            have = {t[0].astimezone(timezone.utc).date() if t[0].tzinfo else t[0].date() for t in
+                    db.query(ShBar.ts).filter(ShBar.symbol == r.symbol, ShBar.tf == "1d", ShBar.ts >= lo, ShBar.ts <= hi).all()}
+            probe_n += 1
+            for d in days:
+                if d not in have:
+                    missing_dates[d.isoformat()] += 1
+        if short:
+            top_missing = missing_dates.most_common(5)
+            uniform = top_missing and top_missing[0][1] == probe_n and len([1 for _, n in top_missing if n == probe_n]) == 1
+            diag = ("OFF-BY-ONE at the window edge — one date missing for every probed symbol" if uniform
+                    else "SCATTERED gaps — provider holes, halts or new listings, not a query fault")
+            row("history diagnosis", UNK if not uniform else FAIL,
+                f"listed common stocks below {need} bars={len(short)} n_days histogram={dict(sorted(hist_short.items()))} | window {days[0]}..{days[-1]} "
+                f"| missing dates among {probe_n} probed: {top_missing} → {diag}")
+        else:
+            row("history diagnosis", PASS, f"every listed common stock with history has all {need} bars in {days[0]}..{days[-1]} "
+                                          f"(the 5.170 off-by-one — a daily request starting at 09:30 missed the first 04:00-stamped bar — is gone)")
+
     # 3b. the provider's own ledger and the universe job's counts — the "why" behind an empty list
     evs = db.query(ShProviderEvent).order_by(ShProviderEvent.ts.desc()).limit(8).all()
     if evs:
@@ -166,7 +291,8 @@ def main(argv=None) -> int:
         src = (last_run.provider or {}).get("name")
         row("scanner operation", PASS if last_run.status == "COMPLETE" else FAIL,
             f"last run {last_run.run_id} status={last_run.status} tier={last_run.tier} provider={src} counts={last_run.counts} "
-            f"statuses={dict(st)} reasons={[(r[:70], n) for r, n in why]} witness={last_run.witness.get('feed')}")
+            f"statuses={dict(st)} reasons={[(r[:70], n) for r, n in why]} witness={(last_run.witness or {}).get('feed')}")
+        row("scanner stages (last run)", *stages(last_run.status, last_run.counts or {}))
 
     # controlled scan now
     if a.scan and provider is not None:
@@ -182,7 +308,12 @@ def main(argv=None) -> int:
         ev["controlled_scan"] = {"request_at": _iso(t0), "run": d, "sample": sample}
         row("controlled scan (now)", PASS if run.status == "COMPLETE" else (UNK if run.status == "SKIPPED" else FAIL),
             f"run={run.run_id} status={run.status} reason={run.reason} tier={run.tier} provider={d['provider']} data_ts={d['data_ts']} "
-            f"witness={d['witness'].get('feed')} counts={d['counts']} sample={sample}")
+            f"witness={(d['witness'] or {}).get('feed')} counts={d['counts']} sample={sample}")
+        row("scanner stages (now)", *stages(run.status, run.counts or {}))
+        why2 = db.query(ShCandidate.status, ShCandidate.reject_reason, func.count(ShCandidate.id)) \
+            .filter(ShCandidate.run_id == run.run_id).group_by(ShCandidate.status, ShCandidate.reject_reason) \
+            .order_by(func.count(ShCandidate.id).desc()).limit(12).all()
+        row("rejection reasons (now)", PASS if why2 else UNK, " | ".join(f"{st_} ×{n}: {(r or '')[:70]}" for st_, r, n in why2) or "no candidate rows")
 
     # 5. telegram
     if a.telegram_test:

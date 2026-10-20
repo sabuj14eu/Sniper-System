@@ -82,6 +82,8 @@ def service_health(db: Session, now: datetime, settings=None) -> dict:
     # minutes after the service had moved to alpaca).
     ran_provider = (run.provider or {}).get("name") if run else None
     ran_delay = (run.provider or {}).get("delay_min") if run else None
+    ran_feed = (run.provider or {}).get("feed") if run else None
+    ran_note = (run.provider or {}).get("feed_note") if run else None
     overall = jobs["scan"]["state"]
     if overall == UNKNOWN and any(j["state"] != UNKNOWN for j in jobs.values()):
         overall = STALE
@@ -94,6 +96,7 @@ def service_health(db: Session, now: datetime, settings=None) -> dict:
         "jobs": jobs,
         "provider": {"name": ran_provider or s.provider,
                      "delay_min": ran_delay if ran_delay is not None else s.provider_delay_min,
+                     "feed": ran_feed, "feed_note": ran_note,
                      "configured_setting": s.provider,
                      "configured": (s.provider == "synthetic") or (s.provider == "massive" and bool(s.massive_api_key))
                      or (s.provider == "alpaca" and bool(s.alpaca_key and s.alpaca_secret)) or (s.provider == "fixture" and bool(s.fixture_dir)),

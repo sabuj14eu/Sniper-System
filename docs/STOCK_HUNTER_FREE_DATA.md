@@ -8,7 +8,7 @@ upgrade path (the provider is one setting; the scanner does not change).
 
 | Provider / tier | Cost | What the free tier gives | Verdict |
 |---|---|---|---|
-| **Alpaca Market Data, Basic plan** | $0 (a free paper account; no deposit) | REST 200 calls/min. Equities: IEX real time (`feed=iex`, IEX-only volume) **and consolidated SIP delayed 15 minutes (`feed=delayed_sip`)**; years of history; multi-symbol snapshots and bars (10,000 bars per page). | **CHOSEN.** The delayed SIP feed is the same consolidated-volume, 15-minute-delayed data a paid Starter tier sells. |
+| **Alpaca Market Data, Basic plan** | $0 (a free paper account; no deposit) | REST 200 calls/min. Equities: IEX real time (`feed=iex`, IEX-only volume) **and the consolidated SIP tape with the last 15 minutes withheld (`feed=sip`, every request's `end` clipped to now − 16 min — there is NO `delayed_sip` feed value, the host answers `400 invalid feed`, learned 5.168)**; years of history; multi-symbol snapshots and bars (10,000 bars per page). | **CHOSEN.** DELAYED ≥15 min, consolidated volume — the same class of data a paid Starter tier sells. The verification's `feed audit` row proves the classification on every run (5.171). |
 | Polygon / Massive, Basic (free) | $0 | 5 calls/min, end-of-day only | no intraday — unusable for a 5-minute scanner |
 | Finnhub, free | $0 | ~60 calls/min; real-time US quotes; `/stock/candle` for US tickers reported as premium-only by users | 60/min cannot sweep a universe; candles unverified |
 | Tiingo, free | $0 | IEX intraday; 500 requests/hour, 50 symbols/hour | symbol cap too small for a universe |
