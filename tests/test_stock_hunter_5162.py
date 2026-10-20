@@ -246,6 +246,27 @@ def test_alpaca_adapter_free_feed_batches_pages_and_keeps_secrets_in_headers():
     assert exc.value.kind == "AUTH"
 
 
+def test_universe_is_rebuilt_when_the_provider_changes(client):
+    """5.166 — the day's list remembers who built it."""
+    from stockhunter.config import load_universe_rule
+    from stockhunter.models import ShUniverse
+    from stockhunter.provider.synthetic import SyntheticProvider
+    from stockhunter.universe import build_universe
+
+    db = _db()
+    d = _day(11)
+    a = SyntheticProvider(now=_now(11))
+    info = build_universe(db, a, d, load_universe_rule())
+    assert info["existing"] is False and info["built_by"].endswith("@synthetic")
+    assert build_universe(db, a, d, load_universe_rule())["existing"] is True
+    b = SyntheticProvider(now=_now(11))
+    b.name = "alpaca-pretend"
+    info = build_universe(db, b, d, load_universe_rule())
+    assert info["existing"] is False and info["replaced_rows_of_another_provider"] > 0
+    assert {r.rule for r in db.query(ShUniverse).filter_by(session_date=d).all()} == {"universe-v1@alpaca-pretend"}
+    db.close()
+
+
 def test_synthetic_rows_are_labelled_test_data(user_client, client):
     r = user_client.get("/stocks")
     assert "TEST DATA" in r.text

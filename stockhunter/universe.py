@@ -53,11 +53,21 @@ def ensure_daily_history(db: Session, provider, session_date: date, n_days: int,
 
 
 def build_universe(db: Session, provider, session_date: date, rule: dict, record=None) -> dict:
-    """Rebuild the day's list. Idempotent: an existing day is returned as-is."""
-    existing = db.query(ShUniverse).filter_by(session_date=session_date).count()
-    if existing:
-        admitted = db.query(ShUniverse).filter_by(session_date=session_date, admitted=True).count()
-        return {"session_date": session_date.isoformat(), "existing": True, "rows": existing, "admitted": admitted}
+    """Rebuild the day's list. Idempotent for the SAME provider: an existing
+    day built by this provider is returned as-is. A day built by another
+    provider is replaced (5.166: the box kept the synthetic list of seven
+    fake symbols after the service moved to alpaca, and scanned those)."""
+    tag = f"{rule.get('rule', 'universe-v1')}@{provider.name}"
+    existing_rows = db.query(ShUniverse).filter_by(session_date=session_date).all()
+    replaced = 0
+    if existing_rows:
+        if all(r.rule == tag for r in existing_rows):
+            admitted = sum(1 for r in existing_rows if r.admitted)
+            return {"session_date": session_date.isoformat(), "existing": True, "rows": len(existing_rows),
+                    "admitted": admitted, "built_by": tag}
+        replaced = len(existing_rows)
+        db.query(ShUniverse).filter_by(session_date=session_date).delete(synchronize_session=False)
+        db.commit()
     refs = provider.tickers()
     days = trading_days_back(session_date, int(rule.get("min_days", 20)))
     lo, hi = session_bounds(days[0])[0], session_bounds(days[-1])[0]
@@ -151,14 +161,15 @@ def build_universe(db: Session, provider, session_date: date, rule: dict, record
                                    exchange=ref.exchange, type=ref.type, last_close=last_close,
                                    avg_dollar_volume_20d=avg_dv, avg_shares_20d=avg_sh, n_days=n,
                                    admitted=ok, reason=reason, witness=ref.symbol in witnesses,
-                                   rule=str(rule.get("rule", "universe-v1"))))
+                                   rule=tag))
     cap = int(rule.get("max_symbols", 2500))
     if admitted > cap:
         raise UniverseTooBig(f"{admitted} admitted symbols exceed the hard cap {cap} — the scan refuses")
     db.add_all(out_rows)
     db.commit()
     return {"session_date": session_date.isoformat(), "existing": False, "rows": len(out_rows),
-            "admitted": admitted, "history": hist, "filled_per_symbol": filled}
+            "admitted": admitted, "history": hist, "filled_per_symbol": filled, "built_by": tag,
+            "replaced_rows_of_another_provider": replaced}
 
 
 def admitted_symbols(db: Session, session_date: date) -> list[ShUniverse]:
