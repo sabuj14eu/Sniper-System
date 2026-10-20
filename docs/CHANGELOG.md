@@ -1,3 +1,26 @@
+## 5.160 — the box's facts as the bot side gave them: nginx, not caddy; the v18 account has its own reporter
+
+**No schema change.**
+
+    cd /srv/brotherbot && git pull --ff-only && docker compose build --no-cache app && docker compose up -d app && sleep 20 && docker compose exec -T app python -c "import app; print(app.__version__)" && docker compose exec -T app python -c "import urllib.request; print(urllib.request.urlopen('http://127.0.0.1:8000/readyz').read().decode())"
+
+Bot side, 2026-10-18 (after the host stop at 14:39Z and the panel start at 15:01Z):
+- **There is no caddy on the box.** nginx holds 80/443 and serves app, brain and status. The
+  admin system page's component row said caddy; it now says `nginx (host)` with the same
+  honest status (NOT MONITORED — reachable-over-HTTPS is not a health check).
+- **52901228 has its own reporter** since 2026-10-14 01:32Z (NSSM `BrotherBotReporterV18`,
+  log `service_err_v18.log`); both reporters re-attached 16:44Z after the reboot. The soak
+  report's ONE WITNESS wording ("no reporter runs on that terminal", from 2 Sep) was stale:
+  a fill the executor attests with no broker row is now named a finding on that ticket.
+  The verdict words and counts are unchanged.
+- **v7 is on f8d60f5 with the bridge flag a two-way witness**, so `bridge_ok: false` on its
+  health page means the bridge is down. The platform already reads it as DOWN (money UNKNOWN,
+  v5.25.4); recorded as a fact, no code change.
+- Recorded in OPEN_ITEMS: the host stop (a newer kernel booted after 191 days up; the stop
+  came from outside the machine — the panel showed STOPPED; the previous boot's journal names
+  the requester), and the v18 executor's kill switch, which is reset only by hand on the
+  Windows box by design.
+
 ## 5.159 — a platform row the broker no longer has is a record, not exposure; the August yield legs CONVERTED by exact inversion
 
 **No schema change.**
