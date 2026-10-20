@@ -263,6 +263,36 @@ class EngineeringCheck(Base):
     duration_ms: Mapped[int] = mapped_column(Integer, default=0)
 
 
+class ExecutorState(Base):
+    """v5.161 — the v18 executor's own guard state as its /health reports it,
+    carried by the Windows reporter on the VPS heartbeat (`executor_health`).
+    APPEND-ONLY: one row per CHANGE of (kill_switch, kill_kind, kill_reason,
+    global_stop, git_commit, fetch_error); the standing row's last_seen_at is
+    bumped while nothing changed. This is the trip ledger behind the
+    kill-switch card. The platform never clears a switch (Iron Rule 1).
+    New TABLE (create_all); no column is added to an existing table."""
+
+    __tablename__ = "executor_states"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    account_login: Mapped[str] = mapped_column(String(32), default="", index=True)
+    kill_switch: Mapped[bool] = mapped_column(Boolean, default=False)
+    kill_kind: Mapped[str] = mapped_column(String(24), default="")      # daily_loss | drift | admin | account | ""
+    kill_reason: Mapped[str] = mapped_column(String(255), default="")
+    kill_tripped_at: Mapped[str] = mapped_column(String(40), default="")   # as the executor stamped it
+    kill_rearmed_at: Mapped[str] = mapped_column(String(40), default="")
+    global_stop: Mapped[str] = mapped_column(String(16), default="")
+    trades_today: Mapped[int] = mapped_column(Integer, default=0)
+    pnl_pct_today: Mapped[float | None] = mapped_column(Float, nullable=True)
+    git_commit: Mapped[str] = mapped_column(String(64), default="")
+    service_version: Mapped[str] = mapped_column(String(64), default="")
+    fetch_error: Mapped[str] = mapped_column(String(255), default="")
+    payload: Mapped[dict] = mapped_column(JSON, default=dict)
+    first_seen_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, index=True)
+    last_seen_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
 class LiveOppState(Base):
     """v5.82 — one row per SETUP the live board has seen (services/live_opps).
     The key is (symbol, source, order type, entry) so a moved level is a new

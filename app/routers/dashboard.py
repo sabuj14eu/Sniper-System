@@ -57,6 +57,10 @@ def dashboard(request: Request, account: int = 0, db: Session = Depends(get_db),
     tg = db.query(TelegramSettings).filter_by(user_id=user.id).first()
     accounts = db.query(MT5Account).filter_by(user_id=user.id).all()
     plan = current_plan(db, user.id)
+    # v5.161 — the kill-switch card per account: shows and counts, never clears
+    from app.services.kill_switch import cards as guard_cards_for
+
+    guard_cards = guard_cards_for(db, [a for a in accounts if not account_id or a.id == account_id])
 
     # Workstation command-center data
     from app.routers.workspace import MACRO_SYMBOLS, current_session, news_risk, radar_rows
@@ -117,6 +121,7 @@ def dashboard(request: Request, account: int = 0, db: Session = Depends(get_db),
             "vps": vps,
             "telegram_ok": bool(tg and tg.verified),
             "accounts": accounts,
+            "guard_cards": guard_cards,
             "plan": plan,
             "now": utcnow(),
             "radar": radar,

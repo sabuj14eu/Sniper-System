@@ -457,21 +457,21 @@ account registry. Including things that merely look like tokens.
 
 ---
 
-## 8. PASTE THIS AS THE FIRST MESSAGE OF THE NEW WINDOW (current as of v5.160, 2026-10-20)
+## 8. PASTE THIS AS THE FIRST MESSAGE OF THE NEW WINDOW (current as of v5.161, 2026-10-20)
 
 > You are continuing the PLATFORM session for the Brother Bot / Sniper
 > System — the UI side only. Repository `sabuj14eu/Sniper-System`; you
 > develop on branch `claude/friendly-euler-rodm28` and open PRs against
 > the default branch `claude/brother-bot-trading-platform-58o7gr`, which
 > is the box's checkout at `/srv/brotherbot` on Linux box vmi3221804. The
-> box runs v5.160 (print it: `docker compose exec -T app python -c "import
+> box runs v5.161 (print it: `docker compose exec -T app python -c "import
 > app; print(app.__version__)"`). Before anything else read, in this
 > order: `CLAUDE.md` (the laws), `docs/HANDOFF_PLATFORM_SESSION.md`
 > (§1–§3, then §11–§14 — the newest addenda, §14 and its 5.157 addendum last and most important),
 > `docs/ARCHITECTURE_DECISION_LAYERS_2026-10-14.md` (Shyam's architecture
 > order: three layers, parity, fallback, grade rules, shadow plan),
 > `docs/OPEN_ITEMS.md` (every entry dated 2026-10-14 and 2026-10-16), and CHANGELOG
-> 5.141–5.160. Three systems, three sessions: the platform (you), the
+> 5.141–5.161. Three systems, three sessions: the platform (you), the
 > brain and v7 bot on the Contabo box (another session, "the bot side";
 > Shyam relays its messages — never touch `/home/shyam/brain-v2` or
 > `/home/shyam/brother_sniper_v7`, never `git checkout` another branch on

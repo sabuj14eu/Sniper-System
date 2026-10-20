@@ -74,7 +74,7 @@ POST_RETRIES = int(os.environ.get("BB_POST_RETRIES", "3"))
 # Backoff 2s/4s/8s spans a container restart.
 RETRY_STATUSES = (429, 500, 502, 503, 504)
 CANDLE_SYMBOLS = [s.strip() for s in os.environ.get("BB_CANDLE_SYMBOLS", "").split(",") if s.strip()]
-REPORTER_VERSION = "1.9.0"
+REPORTER_VERSION = "1.10.0"
 SCRIPT_PATH = os.path.abspath(__file__)
 # ---------------------------------------------------------------------------
 
@@ -485,6 +485,23 @@ def report_vps(latency_ms: float) -> None:
         payload["cpu_pct"] = psutil.cpu_percent(interval=None)
         payload["ram_pct"] = psutil.virtual_memory().percent
         payload["disk_pct"] = psutil.disk_usage("C:\\" if os.name == "nt" else "/").percent
+    # v1.10.0 (platform 5.161) — the v18 executor's own guard state, read from
+    # its /health on this box and forwarded as data. Set BB_EXECUTOR_HEALTH_URL
+    # (http://127.0.0.1:8080/health) on the reporter that runs beside the
+    # executor; unset = not reported, and the platform says UNKNOWN, never LIVE.
+    # Nothing is sent TO the executor; this is a read.
+    health_url = os.environ.get("BB_EXECUTOR_HEALTH_URL", "").strip()
+    if health_url:
+        try:
+            h = requests.get(health_url, timeout=3).json()
+            keep = {k: h.get(k) for k in (
+                "kill_switch", "kill_reason", "kill_kind", "kill_tripped_at", "kill_rearmed_at", "kill_rearms_at",
+                "global_stop", "trades_today", "pnl_pct_today", "account_login", "trade_mode_name",
+                "git_commit", "service_version", "guards_flag_present", "mt5_connected") if k in h}
+            keep["fetched_at"] = datetime.now(timezone.utc).isoformat()
+            payload["executor_health"] = keep
+        except Exception as exc:  # noqa: BLE001 — an unreadable executor is a reported fact
+            payload["executor_health_error"] = f"{health_url}: {exc}"[:255]
     post("/api/v1/heartbeat/vps", payload)
 
 
