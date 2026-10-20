@@ -1,3 +1,23 @@
+## 2026-10-20 — the 18 Oct host stop; the bot side's three corrections (5.160); the v18 kill switch explained
+
+- **Host stop 2026-10-18 14:39Z:** vmi3221804 showed STOPPED in the Contabo panel; started from the
+  panel 15:01Z; booted kernel 6.8.0-147 after 191 days on 6.8.0-107 (a pending kernel update). v7
+  came back under systemd ("All systems go", MT5 52834417 connected), docker and the platform came
+  back on their own. The stop was external to the apps; `sudo journalctl -b -1 -n 12` names the
+  requester (Shyam to read once). Nothing on the platform changed because of it.
+- **Bot side, 18 Oct, corrected in 5.160:** no caddy — nginx holds 80/443 (admin row); 52901228 has its
+  own reporter since 14 Oct 01:32Z, NSSM BrotherBotReporterV18, log service_err_v18.log (soak wording);
+  both reporters attached 16:44Z after the reboot; v7 on f8d60f5, bridge flag two-way — DOWN means down.
+- **"executor_ic_markets: 🛑 kill switch is ACTIVE", repeated:** the v18 executor on the Windows box
+  trips its kill switch on (a) the daily loss cap, (b) reconciliation drift between its own book and
+  MT5 positions (the 18 Oct outage is the likely trigger), (c) an admin HALT. By design it is NEVER
+  reset through an API: someone opens `executor_ic_markets/logs/state.json` on the Windows box and
+  sets `kill_switch` to false (the `kill_reason` beside it says which trip), then restarts the
+  service. The brain's watchdog re-announces the standing state every run, which is why the message
+  repeats — it stops the moment the switch is cleared. Bot side; the platform only displays it.
+- Still pending from 16 Oct: the 5.159 deploy block (deploy · stale_live_rows · --apply · re-measure)
+  if it has not run; then 5.160's one-line deploy.
+
 ## 2026-10-16 (01:20Z) — DECIDED by Shyam ("make all", 01:05Z): exposure trusts the heartbeat; the phantom is retired by an audited tool; the August US10Y legs are CONVERTED (5.159)
 
 - MT5's Trade tab shows no order 1900808980 — the GOLD "exposure conflict" was a platform record.

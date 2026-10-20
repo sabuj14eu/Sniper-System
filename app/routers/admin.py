@@ -1001,7 +1001,10 @@ def service_map(request: Request, db: Session = Depends(get_db), user: User = De
         row("redis", "platform", "reserved for queues/rate limits", "—",
             "NOT CONSUMED", "yellow",
             "container runs but the app doesn't use it yet — no health signal, none claimed"),
-        row("caddy", "platform", "TLS / reverse proxy", "app",
+        # v5.160 — bot side, 2026-10-18: there is no caddy on the box; nginx holds
+        # 80/443 and serves app, brain and status (the compose caddy service is
+        # not what answers the public ports)
+        row("nginx (host)", "box", "TLS / reverse proxy — holds 80/443 for app, brain and status", "app",
             "NOT MONITORED", "yellow",
             "reachable-over-HTTPS is not a health check (Iron Rule 5); watch cert expiry externally"),
         row("sweeper (in-app task)", "platform", "offline alerts, risk stops, scan outcomes",

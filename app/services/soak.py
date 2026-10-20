@@ -60,10 +60,13 @@ SOAK_DAYS = 7
 CLEAN, FINDING, CANNOT_SEPARATE, UNKNOWN, NOT_MEASURED = (
     "CLEAN", "FINDING", "CANNOT SEPARATE", "UNKNOWN", "NOT MEASURED")
 # v5.36 — the executor's own word that it filled, with no broker-side
-# row to confirm it (no reporter on that account). One witness is not
-# two (the two-witness law), and it is not CANNOT SEPARATE either: the
-# executor's ticket separates "miss" from "unreached limit" perfectly
-# well. It is its own fact.
+# row to confirm it. One witness is not two (the two-witness law), and it
+# is not CANNOT SEPARATE either: the executor's ticket separates "miss"
+# from "unreached limit" perfectly well. It is its own fact.
+# v5.160 — the v18 account (52901228) HAS its own reporter since
+# 2026-10-14 01:32Z (NSSM BrotherBotReporterV18, log service_err_v18.log;
+# bot side, 18 Oct). A missing broker row is therefore a finding on that
+# ticket, never "no reporter runs there" — the 2 Sep wording was stale.
 ONE_WITNESS = "ONE WITNESS"
 KEY_START, KEY_BY = "soak_started_at", "soak_started_by"
 APPROVED = ("approved", "executed")
@@ -306,11 +309,12 @@ def dim_agreement(db: Session, w: dict) -> dict:
                                     + (f", exit {word['exit_reason']}" if word['exit_reason'] else "")
                                     + (f", closed_at {word['closed_at']} (as sent — clock unverified)"
                                        if word['closed_at'] else "")
-                                    + " — and no broker-side row exists: no reporter runs on "
-                                      "that terminal. One witness, not two; a second needs a "
-                                      "reporter on that account (its own platform user and API "
-                                      "key, or the identity journal reads two writers) or the "
-                                      "executor's /outcomes feed, labelled as the executor's word"),
+                                    + " — and no broker-side row exists for this ticket. The "
+                                      "account's reporter (BrotherBotReporterV18 on 52901228, "
+                                      "since 2026-10-14 01:32Z) posts every position, pending and "
+                                      "closed deal each cycle, so a fill it never posted is a "
+                                      "finding on this ticket (wrong account, wrong magic, or the "
+                                      "reporter was down then). One witness, not two"),
                          "explained": None})
     for s, word in refused:
         findings.append({"kind": "executor_refused",
@@ -348,7 +352,7 @@ def dim_agreement(db: Session, w: dict) -> dict:
             "execution OR a limit price never reached — stored rows cannot separate them"
             if no_fill else
             "the executor's word is one witness; a broker-side row is the second, and the "
-            "v18 account has no reporter — ONE WITNESS is said, never rounded up to CLEAN"
+            "v18 account's reporter posted none for these — ONE WITNESS is said, never rounded up to CLEAN"
             if attested else "")
     return _dim("agreement", "1 · brain ↔ executor agreement",
                 "did every approved decision become exactly one broker action, and every "
