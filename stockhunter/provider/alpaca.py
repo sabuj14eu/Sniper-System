@@ -232,6 +232,14 @@ class AlpacaProvider:
     def aggregates_many(self, symbols: list[str], tf: str, start: datetime, end: datetime) -> dict[str, list[Bar]]:
         timeframe = {"5m": "5Min", "1d": "1Day"}[tf]
         end = self._clip(end)
+        if tf == "1d":
+            # Alpaca stamps a daily bar at 04:00 New York. A request that
+            # starts at the session open misses the FIRST day's bar every
+            # time (5.170: 7,099 symbols refused for "only 19 daily bars").
+            from stockhunter.clock import to_et
+
+            d0 = to_et(start).date()
+            start = datetime(d0.year, d0.month, d0.day, 0, 0, tzinfo=ET).astimezone(timezone.utc)
         if end <= start:
             return {s: [] for s in symbols}
         out: dict[str, list[Bar]] = {s: [] for s in symbols}

@@ -210,6 +210,11 @@ def test_alpaca_adapter_free_feed_batches_pages_and_keeps_secrets_in_headers():
             assert end <= datetime.now(timezone.utc) - timedelta(minutes=16), q["end"]
             syms = q["symbols"].split(",")
             assert len(syms) <= 200
+            if q["timeframe"] == "1Day":
+                # a daily request must start at midnight New York of its first day (Alpaca stamps 04:00 NY)
+                st = datetime.fromisoformat(q["start"].replace("Z", "+00:00"))
+                from stockhunter.clock import to_et
+                assert (to_et(st).hour, to_et(st).minute) == (0, 0), q["start"]
             if q["timeframe"] == "1Day" and len(syms) > 2:
                 today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
                 return httpx.Response(200, json={"bars": {s_: [

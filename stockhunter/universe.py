@@ -150,8 +150,9 @@ def build_universe(db: Session, provider, session_date: date, rule: dict, record
             ok, reason = False, f"type {ref.type or '?'} — common stocks only (decision 2)"
         elif exchanges and ref.exchange not in exchanges:
             ok, reason = False, f"exchange {ref.exchange or '?'} not in rule"
-        elif n < int(rule.get("min_days", 20)):
-            ok, reason = False, f"only {n} daily bars — no history, not admitted"
+        elif n < int(rule.get("min_bars_in_window", rule.get("min_days", 20))):
+            ok, reason = False, (f"only {n} daily bars in the {int(rule.get('min_days', 20))}-day window "
+                                 f"(need {int(rule.get('min_bars_in_window', rule.get('min_days', 20)))}) — no history, not admitted")
         elif last_close is not None and last_close < float(rule.get("min_price", 5.0)):
             ok, reason = False, f"last close {last_close:.2f} below min price"
         elif avg_dv is not None and avg_dv < float(rule.get("min_avg_dollar_volume_20d", 0)):

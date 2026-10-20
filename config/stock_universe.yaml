@@ -13,6 +13,9 @@ include_etfs: false
 min_price: 5.0                       # USD, last close
 min_avg_dollar_volume_20d: 20000000  # $20M per day
 min_avg_shares_20d: 500000
-min_days: 20                         # fewer daily bars than this = NOT ADMITTED (no history, not "new")
+min_days: 20                         # the history window, in trading days
+min_bars_in_window: 18               # fewer daily bars than this inside the window = NOT ADMITTED (a provider
+                                     # holiday calendar may differ from ours by a day; a listing newer than
+                                     # three weeks has no history and is not "new", it is unmeasured)
 max_symbols: 2500                    # hard cap; a bigger list REFUSES to scan
 witnesses: [SPY, QQQ]

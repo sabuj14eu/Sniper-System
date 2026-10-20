@@ -1,3 +1,17 @@
+## 5.170 — Stock Hunter: a daily request starts at midnight New York; the window tolerates a missing day
+
+**No schema change.**
+
+    cd /srv/brotherbot && git pull --ff-only && docker compose build --no-cache app stockhunter && docker compose up -d app stockhunter && sleep 420 && docker compose exec -T app python -c "import app; print(app.__version__)" && docker compose exec -T stockhunter python -m scripts.stock_hunter_verify --scan
+
+The 5.169 verification on the box (23:04Z): every row PASS except the universe — 7,148 symbols fetched
+in batches with zero provider errors, 7,099 refused for "only 19 daily bars". Alpaca stamps a daily bar
+at 04:00 New York; a request starting at the first day's 09:30 open misses that day's bar every time.
+The adapter now starts a daily request at midnight New York of its first day (test asserts it), and the
+universe rule gains `min_bars_in_window: 18` beside the 20-day window, because a provider's holiday
+calendar may differ from ours by a day and that is not "no history". The 6,042 fund-name exclusions
+stand; the universe page shows each name beside its reason.
+
 ## 5.169 — Stock Hunter: a universe with zero admitted symbols is a failed build; the verification names what failed
 
 **No schema change.**
