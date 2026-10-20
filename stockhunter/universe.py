@@ -59,9 +59,36 @@ def build_universe(db: Session, provider, session_date: date, rule: dict, record
         admitted = db.query(ShUniverse).filter_by(session_date=session_date, admitted=True).count()
         return {"session_date": session_date.isoformat(), "existing": True, "rows": existing, "admitted": admitted}
     refs = provider.tickers()
-    hist = ensure_daily_history(db, provider, session_date, int(rule.get("min_days", 20)), record)
     days = trading_days_back(session_date, int(rule.get("min_days", 20)))
     lo, hi = session_bounds(days[0])[0], session_bounds(days[-1])[0]
+    witnesses_ = set(rule.get("witnesses") or [])
+    exchanges_ = set(rule.get("exchanges") or [])
+    types_ = set(rule.get("types") or ["CS"])
+    if getattr(provider, "prefers_many", False):
+        # One batched call per ~200 symbols over the whole window (Alpaca):
+        # the candidates by exchange and type, plus the witnesses.
+        wanted = [r.symbol for r in refs if r.symbol in witnesses_ or
+                  (r.type in types_ and (not exchanges_ or r.exchange in exchanges_))]
+        have = {sym for (sym,) in db.query(ShBar.symbol).filter(ShBar.tf == "1d", ShBar.ts == hi).distinct().all()}
+        missing = [sym for sym in wanted if sym not in have]
+        fetched = 0
+        failed: list[str] = []
+        for i in range(0, len(missing), 1000):
+            chunk = missing[i:i + 1000]
+            try:
+                got = provider.aggregates_many(chunk, "1d", lo, session_bounds(days[-1])[1])
+            except ProviderError as exc:
+                failed.append(f"{exc.kind}: {exc.detail}")
+                if record:
+                    record(exc.kind, exc.endpoint, exc.detail, exc.http_status)
+                continue
+            bars = [b for bl in got.values() for b in bl]
+            upsert_bars(db, bars, provider.name)
+            fetched += len(chunk)
+        db.commit()
+        hist = {"days": len(days), "wanted": len(wanted), "fetched_symbols": fetched, "failed": failed, "batched": True}
+    else:
+        hist = ensure_daily_history(db, provider, session_date, int(rule.get("min_days", 20)), record)
     rows_by_symbol: dict[str, list[ShBar]] = {}
     for r in db.query(ShBar).filter(ShBar.tf == "1d", ShBar.ts >= lo, ShBar.ts <= hi).all():
         rows_by_symbol.setdefault(r.symbol, []).append(r)
@@ -103,6 +130,8 @@ def build_universe(db: Session, provider, session_date: date, rule: dict, record
             ok, reason = False, "witness — freshness reference, never a candidate"
         elif not ref.active:
             ok, reason = False, "inactive listing"
+        elif ref.type == "ETF?":
+            ok, reason = False, "name suggests a fund (heuristic: the provider has no type field) — common stocks only"
         elif ref.type not in types:
             ok, reason = False, f"type {ref.type or '?'} — common stocks only (decision 2)"
         elif exchanges and ref.exchange not in exchanges:
@@ -197,18 +226,33 @@ def backfill_5m(db: Session, provider, symbols: list[str], session_date: date, n
     lo = datetime(days[0].year, days[0].month, days[0].day, 4, 0, tzinfo=ET).astimezone(timezone.utc)
     hi = datetime(days[-1].year, days[-1].month, days[-1].day, 20, 0, tzinfo=ET).astimezone(timezone.utc)
     done, failed = 0, 0
+    todo = []
     for sym in symbols:
-        if done >= limit:
+        if len(todo) >= limit:
             break
         have = db.query(ShBar.id).filter(ShBar.symbol == sym, ShBar.tf == "5m", ShBar.ts >= lo, ShBar.ts <= hi).count()
-        if have >= 60 * min(n_days, 5):
-            continue
-        try:
-            fetch_and_store(db, provider, sym, "5m", lo, hi, now)
-            done += 1
-        except ProviderError as exc:
-            failed += 1
-            if record:
-                record(exc.kind, exc.endpoint, exc.detail, exc.http_status)
+        if have < 60 * min(n_days, 5):
+            todo.append(sym)
+    if getattr(provider, "prefers_many", False):
+        for i in range(0, len(todo), 50):
+            chunk = todo[i:i + 50]
+            try:
+                got = provider.aggregates_many(chunk, "5m", lo, hi)
+                upsert_bars(db, [b for bl in got.values() for b in bl], provider.name)
+                done += len(chunk)
+            except ProviderError as exc:
+                failed += len(chunk)
+                if record:
+                    record(exc.kind, exc.endpoint, exc.detail, exc.http_status)
+            db.commit()
+    else:
+        for sym in todo:
+            try:
+                fetch_and_store(db, provider, sym, "5m", lo, hi, now)
+                done += 1
+            except ProviderError as exc:
+                failed += 1
+                if record:
+                    record(exc.kind, exc.endpoint, exc.detail, exc.http_status)
     db.commit()
-    return {"backfilled": done, "failed": failed, "limit": limit}
+    return {"backfilled": done, "failed": failed, "limit": limit, "batched": bool(getattr(provider, "prefers_many", False))}

@@ -30,8 +30,15 @@ class FixtureProvider:
         self.delay_min = int(delay_min)
         self._calls = 0
 
+    prefers_many = False
+
     def calls_made(self) -> int:
         return self._calls
+
+    def aggregates_many(self, symbols, tf, start, end):
+        from stockhunter.provider.base import aggregates_many_default
+
+        return aggregates_many_default(self, symbols, tf, start, end)
 
     def _read(self, rel: str) -> dict | list:
         self._calls += 1

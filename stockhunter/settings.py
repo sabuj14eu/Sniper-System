@@ -21,8 +21,17 @@ class StockHunterSettings(BaseSettings):
     # The container runs the loop only when this is true. The app never
     # starts the loop; it only reads the tables.
     enabled: bool = False
-    # synthetic (deterministic, no network) | fixture (recorded JSON) | massive
+    # synthetic (deterministic TEST DATA, no network) | fixture (recorded JSON)
+    # | alpaca (FREE Basic plan, the default real provider) | massive (paid)
     provider: str = "synthetic"
+    # Alpaca Basic (free): key + secret from the paper dashboard; feed
+    # delayed_sip = consolidated tape delayed 15 min (default), iex = real
+    # time but IEX-only volume. The delay follows the feed.
+    alpaca_key: str = ""
+    alpaca_secret: str = ""
+    alpaca_feed: str = "delayed_sip"
+    alpaca_data_url: str = "https://data.alpaca.markets"
+    alpaca_trading_url: str = "https://paper-api.alpaca.markets"
     massive_api_key: str = ""
     massive_base_url: str = "https://api.polygon.io"
     # Starter tier = 15. Real-time tier = 0. Printed on every row and alert.

@@ -81,6 +81,7 @@ def runs(db: Session, limit: int = 50) -> list[dict]:
 def candidate_dict(c: ShCandidate, now: datetime) -> dict:
     return {
         "run_id": c.run_id, "symbol": c.symbol, "name": c.name, "family": c.family, "direction": c.direction,
+        "test_data": (c.evidence.get("bars") or {}).get("source") == "synthetic",
         "status": c.status, "reject_reason": c.reject_reason, "session_tier": c.session_tier,
         "price": c.price, "data_ts": _iso(c.data_ts), "data_ts_et": _et(c.data_ts),
         "freshness": c.freshness, "age_min": c.age_min,
@@ -178,6 +179,7 @@ def candidate_detail(db: Session, run_id: str, symbol: str, family: str, now: da
 def signal_dict(sg: ShSignal, now: datetime) -> dict:
     return {
         "signal_id": sg.signal_id, "system": sg.system, "executable": False, "symbol": sg.symbol, "name": sg.name,
+        "test_data": sg.data_source == "synthetic",
         "family": sg.family, "direction": sg.direction, "session_date": sg.session_date.isoformat(),
         "session_tier": sg.session_tier, "status": sg.status, "status_reason": sg.status_reason,
         "status_bar_ts": _iso(sg.status_bar_ts), "qualified_at": _iso(sg.qualified_at), "qualified_at_et": _et(sg.qualified_at),

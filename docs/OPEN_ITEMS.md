@@ -1,3 +1,20 @@
+## 2026-10-20 (night) — STOCK HUNTER on the box (5.162→5.165): free data chosen; three laws paid for in one evening
+
+- **Deployed and witnessed:** 5.164 on vmi3221804, the synthetic cycle COMPLETE (3 qualified, 1 rejected
+  for bar integrity, 1 stale), every row with its evidence. Shyam's pastes found three faults, each fixed
+  the same hour: the API key printed in a URL log line (5.163: header, logger silenced, test), the
+  synthetic market alerting the real operator channel (5.163: fabricated prices never alert), the
+  witness limit one slot too tight (5.164).
+- **Decision (Shyam, evening): no paid data subscription.** 5.165 adds the FREE Alpaca Basic adapter
+  (consolidated SIP delayed 15 min via `delayed_sip`; docs/STOCK_HUNTER_FREE_DATA.md). Massive stays the
+  paid upgrade path. **Shyam:** create the free Alpaca paper account, generate key + secret, run the
+  5.165 key block in the CHANGELOG. Until then the box shows TEST DATA (synthetic), never alerted.
+- **Owed after the first real cycle:** read `docker compose logs stockhunter` from a market hour with
+  Shyam; confirm the universe size and the first QUALIFIED rows; then the harness and the soak (plan §9).
+- **Known limits of the free feed:** no earnings calendar (catalyst NOT AVAILABLE); funds recognised by
+  name only (a plain-named fund can slip into the universe — the row shows the name); the clock
+  witness knows open/closed only.
+
 ## 2026-10-20 (evening) — STOCK HUNTER: six decisions CONFIRMED by Shyam; Phase 1 (the whole buildable v1) under construction as 5.162
 
 - **Decided (plan §14):** (1) Massive/Polygon Starter, delay is a provider property so real-time is one

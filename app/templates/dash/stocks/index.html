@@ -1,5 +1,5 @@
 {% extends "dash/_base.html" %}
-{% from "dash/stocks/_m.html" import num, pct, mil, fresh, chip, dir, yn, empty %}
+{% from "dash/stocks/_m.html" import num, pct, mil, fresh, chip, dir, yn, empty, testdata %}
 {% block content %}
 <div class="flex items-center justify-between mb-1 flex-wrap gap-2">
   <h1 class="text-2xl font-bold text-white">🔎 Stock Hunter — Screener</h1>
@@ -65,7 +65,7 @@
   <tbody>
   {% for r in rows %}
   <tr class="border-b border-slate-800/60 hover:bg-slate-800/40 {{ 'opacity-50' if r.freshness != 'LIVE' }} {{ 'border-l-2 border-l-emerald-500' if r.direction == 'BUY' else 'border-l-2 border-l-rose-500' if r.direction == 'SELL' }}">
-    <td class="px-2 py-1.5 font-bold text-white"><a href="/stocks/candidate/{{ r.run_id }}/{{ r.symbol }}/{{ r.family|urlencode }}">{{ r.symbol }}</a></td>
+    <td class="px-2 py-1.5 font-bold text-white"><a href="/stocks/candidate/{{ r.run_id }}/{{ r.symbol }}/{{ r.family|urlencode }}">{{ r.symbol }}</a> {{ testdata(r.test_data) }}</td>
     <td class="px-2 py-1.5 text-slate-400 max-w-[160px] truncate" title="{{ r.name }}">{{ r.name }}</td>
     <td class="px-2 py-1.5 text-right">{{ num(r.price) }}</td>
     <td class="px-2 py-1.5 text-right">{{ pct(r.pct_change) }}</td>
@@ -94,7 +94,7 @@
 <div class="md:hidden space-y-2">
   {% for r in rows %}
   <a href="/stocks/candidate/{{ r.run_id }}/{{ r.symbol }}/{{ r.family|urlencode }}" class="block bg-slate-900 border border-slate-800 rounded-xl p-3 {{ 'border-l-4 border-l-emerald-500' if r.direction == 'BUY' else 'border-l-4 border-l-rose-500' if r.direction == 'SELL' }}">
-    <div class="flex justify-between items-center"><span class="font-bold text-white">{{ r.symbol }} <span class="text-slate-500 font-normal text-xs">{{ r.name[:28] }}</span></span>{{ chip(r.status) }}</div>
+    <div class="flex justify-between items-center"><span class="font-bold text-white">{{ r.symbol }} {{ testdata(r.test_data) }} <span class="text-slate-500 font-normal text-xs">{{ r.name[:28] }}</span></span>{{ chip(r.status) }}</div>
     <div class="flex justify-between text-sm mt-1"><span>{{ num(r.price) }} {{ pct(r.pct_change) }}</span><span>RVOL {{ num(r.rvol,1) }}×</span>{{ dir(r.direction) }}</div>
     <div class="text-xs text-slate-400 mt-1">{{ r.family }} · E {{ num(r.levels.entry) }} · SL {{ num(r.levels.sl) }} · TP2 {{ num(r.levels.tp2) }} · RR {{ num(r.levels.rr,1) }}</div>
     <div class="text-[11px] text-slate-500 mt-1">{{ r.data_ts_et }} {{ fresh(r.freshness, r.age_min) }}{% if r.reject_reason %} · {{ r.reject_reason[:60] }}{% endif %}</div>

@@ -199,7 +199,10 @@ def is_closed(ts: datetime, tf: str, now: datetime) -> bool:
 
 # ── two witnesses ────────────────────────────────────────────────────────
 
-PROVIDER_MAP = {"open": REGULAR, "closed": CLOSED, "extended-hours": "EXTENDED"}
+PROVIDER_MAP = {"open": REGULAR, "closed": CLOSED, "extended-hours": "EXTENDED",
+                # a clock that knows only open/closed (Alpaca): it confirms "not
+                # regular" and lets the calendar name CLOSED / PRE / AFTER
+                "closed-or-extended": "NOT_REGULAR"}
 
 
 def two_witnesses(cal: CalendarState, provider_market: str | None, provider_early: bool | None = None,
@@ -217,7 +220,8 @@ def two_witnesses(cal: CalendarState, provider_market: str | None, provider_earl
             p = AFTER_MARKET
         else:
             p = PRE_MARKET if cal.state == PRE_MARKET else AFTER_MARKET if cal.state == AFTER_MARKET else "EXTENDED"
-    agree = (p == cal.state) or (p == "EXTENDED" and cal.state in (PRE_MARKET, AFTER_MARKET))
+    agree = (p == cal.state) or (p == "EXTENDED" and cal.state in (PRE_MARKET, AFTER_MARKET)) \
+        or (p == "NOT_REGULAR" and cal.state in (CLOSED, PRE_MARKET, AFTER_MARKET))
     if not agree:
         return {"state": UNKNOWN, "agree": False, "calendar": cal.state, "provider": p,
                 "reason": f"witnesses disagree: calendar says {cal.state}, provider says {p}"}

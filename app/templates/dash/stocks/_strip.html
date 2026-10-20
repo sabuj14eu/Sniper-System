@@ -12,7 +12,8 @@
     {% if run and run.witness %}<span title="calendar vs provider market status">· witnesses {{ 'AGREE' if run.witness.agree else 'DISAGREE' }}</span>{% endif %}</span>
   <span><span class="text-slate-500">Data</span> <b class="text-slate-200">{{ h.provider.name }}</b> · delayed <b class="text-slate-200">{{ h.provider.delay_min }} min</b>
     {% if not h.provider.configured %}<span class="text-amber-400">NOT CONFIGURED</span>{% endif %}
-    {% if h.provider.name == 'synthetic' %}<span class="text-amber-400" title="deterministic test market — not real prices">SYNTHETIC MARKET</span>{% endif %}</span>
+    {% if h.provider.name == 'synthetic' %}<span class="px-1.5 py-0.5 rounded text-[11px] font-bold bg-amber-500/20 text-amber-300 border border-amber-500/40" title="deterministic synthetic market: fabricated prices for development and testing; shown, labelled, never alerted">TEST DATA — SYNTHETIC MARKET</span>{% endif %}
+    {% if h.provider.name == 'alpaca' %}<span class="text-slate-500">free Basic plan · {{ 'consolidated tape' if h.provider.delay_min else 'IEX only' }}</span>{% endif %}</span>
   {% if run %}
   <span><span class="text-slate-500">Last run</span> <a class="text-brand" href="/stocks/runs">{{ run.run_id }}</a> {{ chip(run.status) }}
     <span class="text-slate-500">{{ run.tier }} · {{ run.counts.get('survivors', 0) }} scanned · {{ run.counts.get('qualified', 0) }} qualified · {{ run.counts.get('rejected', 0) }} rejected · {{ run.counts.get('stale', 0) }} stale</span>

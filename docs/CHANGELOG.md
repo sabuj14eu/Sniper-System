@@ -1,3 +1,30 @@
+## 5.165 — Stock Hunter on FREE data: the Alpaca Basic adapter; TEST DATA labels
+
+**No schema change.**
+
+    cd /srv/brotherbot && git pull --ff-only && docker compose build --no-cache app stockhunter && docker compose up -d app stockhunter && sleep 25 && docker compose exec -T app python -c "import app; print(app.__version__)" && docker compose logs --tail 10 stockhunter
+
+Shyam's decision 2026-10-20 evening: no paid data subscription. Investigated the free tiers
+(docs/STOCK_HUNTER_FREE_DATA.md) and built the one that works:
+- **`stockhunter/provider/alpaca.py`** — Alpaca Market Data, Basic plan ($0, a free paper account):
+  consolidated SIP delayed 15 minutes through `feed=delayed_sip` (the same tape-wide volume a paid
+  Starter tier sells), or `iex` real time (IEX-only volume, said on the strip). Credentials in headers,
+  never on a URL; 200 calls/min honoured (the adapter sleeps before 190); multi-symbol snapshots (100 per
+  call) and bars (200 symbols per call, paged by 10,000); a clock witness that knows open/closed only
+  and confirms "not regular"; funds recognised by NAME (Alpaca has no ETF field) and the universe row
+  says so; daily bars re-keyed to the session open.
+- The provider contract gains `prefers_many` + `aggregates_many`; the universe history, the nightly
+  5m backfill and the scan prefetch batch calls for such providers. The universe rule admits NYSE
+  American (XASE) beside NYSE, Nasdaq and Arca.
+- **TEST DATA** chip on every synthetic row and signal, and the strip badge now reads
+  "TEST DATA — SYNTHETIC MARKET"; synthetic prices stay display-only (5.163).
+- Tests: 2 added (24 in `tests/test_stock_hunter_5162.py`).
+
+**Shyam, free, in order:** (1) create an Alpaca account at alpaca.markets (paper; no deposit), generate
+an API key in the paper dashboard — a KEY and a SECRET; (2) on the box:
+
+    cd /srv/brotherbot && read -r -p "Alpaca API key ID: " K && read -r -s -p "Alpaca secret: " S && echo && [ "${#K}" -ge 10 ] && [ "${#S}" -ge 10 ] && sed -i '/^BB_STOCKHUNTER_ALPACA_/d;/^BB_STOCKHUNTER_PROVIDER=/d' .env && printf 'BB_STOCKHUNTER_PROVIDER=alpaca\nBB_STOCKHUNTER_ALPACA_KEY=%s\nBB_STOCKHUNTER_ALPACA_SECRET=%s\nBB_STOCKHUNTER_ALPACA_FEED=delayed_sip\n' "$K" "$S" >> .env && docker compose up -d stockhunter && sleep 60 && docker compose logs --tail 20 stockhunter
+
 ## 5.164 — Stock Hunter: a witness price from a closed bar may lag the delay by one slot
 
 **No schema change.**
