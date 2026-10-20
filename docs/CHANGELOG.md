@@ -1,3 +1,22 @@
+## 5.169 — Stock Hunter: a universe with zero admitted symbols is a failed build; the verification names what failed
+
+**No schema change.**
+
+    cd /srv/brotherbot && git pull --ff-only && docker compose build --no-cache app stockhunter && docker compose up -d app stockhunter && sleep 420 && docker compose exec -T app python -c "import app; print(app.__version__)" && docker compose exec -T stockhunter python -m scripts.stock_hunter_verify --scan --pytest
+
+The 5.168 verification on the box (22:41Z) PROVED the data path: clock 200, `feed=sip` accepted, SPY and
+QQQ closed bars 11.4 min old inside the 23-min limit, a controlled after-hours scan COMPLETE with the
+witnesses agreeing. Two rows failed and both are answered here:
+- **Universe (13,505 rows, 0 admitted):** the list had been built at 22:36Z under the broken feed
+  (every symbol "0 daily bars"); the 5.166 rule kept a list built by the same provider as "already
+  built today". A list with ZERO admitted symbols is now a failed build and is rebuilt. The 6,042
+  fund-name exclusions stand (Alpaca has no ETF field; the row shows the name).
+- **Lifecycle (1 of 9 failed in the container):** reproduced here with the same selection — the
+  crash-between-send-and-commit test assumed the outbox was empty, which held only in full-file
+  order; it now asserts the stuck row is UNKNOWN and never sent, whatever else is pending. The
+  verification also prints the failing test's name and assertion, the last eight provider-ledger
+  events and the universe job's counts, so a failure is named rather than guessed.
+
 ## 5.168 — Stock Hunter on Alpaca Basic: `sip` clipped to now − 16 min; snapshots built from bars
 
 **No schema change.** `.env`: `BB_STOCKHUNTER_ALPACA_FEED=sip` (the deploy block below rewrites it).

@@ -145,6 +145,16 @@ def main(argv=None) -> int:
             f"min_price={rule.get('min_price')} min_$vol={rule.get('min_avg_dollar_volume_20d')} cap={rule.get('max_symbols')} | "
             f"top exclusions: {[(r[:50], n) for r, n in reasons]} | last job: {hb.status if hb else 'never'} {hb.note if hb else ''}")
 
+    # 3b. the provider's own ledger and the universe job's counts — the "why" behind an empty list
+    evs = db.query(ShProviderEvent).order_by(ShProviderEvent.ts.desc()).limit(8).all()
+    if evs:
+        row("provider events (last 8)", UNK, " | ".join(f"{_iso(e.ts)[11:19]} {e.kind} {e.endpoint} {e.detail[:90]}" for e in evs))
+    else:
+        row("provider events (last 8)", PASS, "none recorded — no refusal, rate limit, timeout or witness fault on the ledger")
+    if hb is not None:
+        row("universe job counts", UNK if hb.status != "COMPLETE" else PASS,
+            f"{hb.status} started={_iso(hb.started_at)} finished={_iso(hb.finished_at)} counts={json.dumps(hb.counts, default=str)[:600]} note={hb.note}")
+
     # 4. the last scan, explained
     last_run = db.query(ShScanRun).filter_by(job="scan").order_by(ShScanRun.started_at.desc()).first()
     if last_run is None:
@@ -222,8 +232,15 @@ def main(argv=None) -> int:
         cmd = [sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider", "tests/test_stock_hunter_5162.py",
                "-k", "lifecycle or duplicate or cap or crash or extended or stale_witness or synthetic_prices or outcomes"]
         pr = subprocess.run(cmd, capture_output=True, text=True, timeout=900)
-        tail = (pr.stdout.strip().splitlines() or [""])[-1]
-        row("signal lifecycle", PASS if pr.returncode == 0 else FAIL, f"pytest (sqlite test db, SH-TEST-* ids): {tail}")
+        lines = pr.stdout.strip().splitlines() or [""]
+        tail = lines[-1]
+        failed = [ln for ln in lines if ln.startswith("FAILED") or ln.startswith("ERROR")]
+        why = ""
+        if failed:
+            # the assertion line of the first failure, so the next run says WHICH and WHY
+            asserts = [ln.strip() for ln in lines if ln.strip().startswith("E ")][:3]
+            why = " || " + " | ".join(failed[:3]) + (" :: " + " / ".join(asserts) if asserts else "")
+        row("signal lifecycle", PASS if pr.returncode == 0 else FAIL, f"pytest (sqlite test db, SH-TEST-* ids): {tail}{why}")
     else:
         row("signal lifecycle", NR, "run with --pytest (tests use the sqlite test database and SH-TEST-* ids, never production rows)")
 

@@ -61,10 +61,13 @@ def build_universe(db: Session, provider, session_date: date, rule: dict, record
     existing_rows = db.query(ShUniverse).filter_by(session_date=session_date).all()
     replaced = 0
     if existing_rows:
-        if all(r.rule == tag for r in existing_rows):
-            admitted = sum(1 for r in existing_rows if r.admitted)
+        admitted_before = sum(1 for r in existing_rows if r.admitted)
+        if all(r.rule == tag for r in existing_rows) and admitted_before > 0:
             return {"session_date": session_date.isoformat(), "existing": True, "rows": len(existing_rows),
-                    "admitted": admitted, "built_by": tag}
+                    "admitted": admitted_before, "built_by": tag}
+        # A list with ZERO admitted symbols is a failed build, not a list
+        # (5.169: the box kept a 13,505-row list of "0 daily bars" from a
+        # run under the wrong feed, because the builder tag matched).
         replaced = len(existing_rows)
         # The old list is replaced only once the new one is READY (5.167:
         # the first build deleted first, then ran for minutes, and the

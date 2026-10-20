@@ -270,6 +270,11 @@ def test_universe_is_rebuilt_when_the_provider_changes(client):
     info = build_universe(db, b, d, load_universe_rule())
     assert info["existing"] is False and info["replaced_rows_of_another_provider"] > 0
     assert {r.rule for r in db.query(ShUniverse).filter_by(session_date=d).all()} == {"universe-v1@alpaca-pretend"}
+    # a list with zero admitted symbols is a failed build and is rebuilt (5.169)
+    db.query(ShUniverse).filter_by(session_date=d).update({"admitted": False}, synchronize_session=False)
+    db.commit()
+    info = build_universe(db, b, d, load_universe_rule())
+    assert info["existing"] is False and info["admitted"] > 0
     db.close()
 
 
@@ -484,7 +489,9 @@ def test_a_crash_between_send_and_commit_is_unknown_never_resent(client):
     calls = []
     deliver(db, now, _settings(), send=lambda *a: calls.append(a) or True)
     db.refresh(row)
-    assert row.status == "UNKNOWN" and "not resent" in row.last_error and calls == []
+    assert row.status == "UNKNOWN" and "not resent" in row.last_error
+    # other PENDING rows may be delivered in this pass (test order varies); the stuck one never is
+    assert all(a[2] != "x" for a in calls)
     db.close()
 
 
