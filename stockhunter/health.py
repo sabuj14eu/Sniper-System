@@ -76,6 +76,12 @@ def service_health(db: Session, now: datetime, settings=None) -> dict:
     last_err = db.query(ShProviderEvent).order_by(ShProviderEvent.ts.desc()).first()
     outbox = {k: n for k, n in db.query(ShAlert.status, func.count(ShAlert.id)).group_by(ShAlert.status).all()}
     run = db.query(ShScanRun).filter(ShScanRun.job == "scan").order_by(ShScanRun.started_at.desc()).first()
+    # The provider the strip names is the one the LAST RUN used, from its
+    # row — not the app container's own setting, which lags a .env edit
+    # until the app restarts (5.166: the box said "synthetic" for twenty
+    # minutes after the service had moved to alpaca).
+    ran_provider = (run.provider or {}).get("name") if run else None
+    ran_delay = (run.provider or {}).get("delay_min") if run else None
     overall = jobs["scan"]["state"]
     if overall == UNKNOWN and any(j["state"] != UNKNOWN for j in jobs.values()):
         overall = STALE
@@ -86,8 +92,11 @@ def service_health(db: Session, now: datetime, settings=None) -> dict:
         "enabled": bool(s.enabled),
         "calendar": cal.as_dict(),
         "jobs": jobs,
-        "provider": {"name": s.provider, "delay_min": s.provider_delay_min, "configured":
-                     (s.provider != "massive") or bool(s.massive_api_key),
+        "provider": {"name": ran_provider or s.provider,
+                     "delay_min": ran_delay if ran_delay is not None else s.provider_delay_min,
+                     "configured_setting": s.provider,
+                     "configured": (s.provider == "synthetic") or (s.provider == "massive" and bool(s.massive_api_key))
+                     or (s.provider == "alpaca" and bool(s.alpaca_key and s.alpaca_secret)) or (s.provider == "fixture" and bool(s.fixture_dir)),
                      "events_24h": events,
                      "last_event": None if last_err is None else {"ts": aware(last_err.ts).isoformat(), "kind": last_err.kind,
                                                                    "endpoint": last_err.endpoint, "detail": last_err.detail}},

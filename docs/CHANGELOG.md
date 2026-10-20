@@ -1,3 +1,21 @@
+## 5.166 — Stock Hunter: the universe follows the provider; the strip names the provider the last run used
+
+**No schema change.**
+
+    cd /srv/brotherbot && git pull --ff-only && docker compose build --no-cache app stockhunter && docker compose up -d app stockhunter && sleep 25 && docker compose exec -T app python -c "import app; print(app.__version__)"
+
+**The day's universe is rebuilt when the provider changes.** It was built once per trading day and
+keyed by the date only, so when the service moved from synthetic to alpaca the builder said "already
+built today" and the real cycles scanned the seven fake symbols (Shyam's `psql` count at 20:15Z:
+7 admitted, 5 excluded). The row's `rule` now carries `@<provider>`; a list built by another provider
+is replaced. Test added.
+
+The strip read the provider from the app container's own settings, which lag a `.env` edit until the
+app restarts: the box said "Data synthetic" for twenty minutes after the service had moved to alpaca.
+The health read model now takes the provider name and delay from the latest scan run's row — what
+actually ran — and keeps the configured setting beside it. `configured` is true per provider (alpaca
+needs key and secret).
+
 ## 5.165 — Stock Hunter on FREE data: the Alpaca Basic adapter; TEST DATA labels
 
 **No schema change.**
