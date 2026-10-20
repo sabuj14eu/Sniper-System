@@ -1,3 +1,54 @@
+## 5.162 — STOCK HUNTER v1: a separate, non-executable research scanner for US stocks
+
+**Schema change — twelve new TABLES, all prefixed `sh_` (create_all creates them; no column is added
+to an existing table, so readyz must still print `"schema":"MATCH"`):** `sh_bars`, `sh_volume_profiles`,
+`sh_universe`, `sh_scan_runs`, `sh_candidates`, `sh_signals`, `sh_signal_events`, `sh_alerts`,
+`sh_outcomes`, `sh_provider_events`, `sh_heartbeats`, `sh_subscriptions`, `sh_config_versions`.
+**New compose service `stockhunter`** (same image, same database, same .env; it runs
+`python -m stockhunter.run` and starts its loop only when `BB_STOCKHUNTER_ENABLED=true`).
+
+    cd /srv/brotherbot && git pull --ff-only && docker compose build --no-cache app stockhunter && docker compose up -d app stockhunter && sleep 25 && docker compose exec -T app python -c "import app; print(app.__version__)" && docker compose exec -T app python -c "import urllib.request; print(urllib.request.urlopen('http://127.0.0.1:8000/readyz').read().decode())" && docker compose logs --tail 20 stockhunter
+
+Shyam's six decisions of 2026-10-20 (docs/STOCK_HUNTER_PLAN.md §14) built as plan §15:
+- **A separate service.** Package `stockhunter/`, its own container, writes only `sh_*` tables. The
+  app reads them for the pages and the API. No change to `webhooks.py`, the Pine contract, `agents/`,
+  any trading service, v7, brain-v2 or an executor; `tests/test_stock_hunter_5162.py` walks the
+  package to assert no executor import, no network client outside the vendor adapter, and no order
+  column, and asserts every `/api/v1/stocks/*` route is GET-only.
+- **Provider.** Massive (formerly Polygon.io) Stocks Starter through `stockhunter/provider/massive.py`;
+  the delay is the provider's property (`BB_STOCKHUNTER_PROVIDER_DELAY_MIN`, 15) and is printed on
+  every row, API object and alert. Until a key is set the container runs the deterministic SYNTHETIC
+  market and every row says `source: synthetic`. A recorded-JSON `fixture` provider replays a real day.
+- **Clock, two witnesses.** Built-in NYSE rules (DST per zoneinfo, holidays, early closes) must agree
+  with the provider's market-status endpoint, or the cycle is SKIPPED and the disagreement recorded.
+  SPY and QQQ must be fresh within delay + grace or the cycle is STALE and nothing qualifies.
+- **Universe.** US common stocks (type CS) on NYSE/Nasdaq/Arca, ≥ $5, ≥ $20M/day, ≥ 20 daily bars;
+  ETFs out; the day's list stored with the number that admitted or excluded each symbol.
+- **Four families, hard-capped,** every condition with the value it saw; levels in daily-ATR units
+  (entry = trigger + 0.05 ATR; chase guard 0.5 ATR → MISSED; stop bounded 0.25–1.0 ATR, capped with a
+  note; TP1 = 1R, TP2 = 2R). One setup per symbol and direction. Every threshold `validated: false`
+  and shown UNTESTED; the loader refuses a hand-flipped flag.
+- **Signals and alerts.** Deterministic `SH-…` ids; a life of events (NEW, TP1, UPDATE, INVALIDATED,
+  EXPIRED, COMPLETED) judged from closed bars, stop checked first; an outbox unique on
+  `(signal_id, event_seq, recipient)`; Telegram only, through the user's own verified bot plus the
+  operator channel (`BB_STOCKHUNTER_TELEGRAM_BOT_TOKEN` / `_CHAT_ID`), regular session only, cap 15
+  NEW setups per subscriber per New York day (reset midnight New York; follow-ups ride free; operator
+  exempt; over the cap = `CAPPED`, visible, never sent); a crash between send and commit = `UNKNOWN`,
+  never resent; one send plus three retries then `FAILED`.
+- **Outcomes** (MAE/MFE/first touch/horizons from closed bars) and a **performance page** that says
+  UNVALIDATED RESEARCH with the Evidence Law label on every cell.
+- **Pages** under /stocks (screener with sortable columns, URL-param filters, mobile cards; candidate
+  detail with evidence table and chart; signals; signal detail with timeline, alerts, outcome; alerts
+  ledger with cap usage; settings = the single opt-in, audited, cap lowerable never raisable; performance;
+  universe; runs) and `/admin/stocks`. **API** `/api/v1/stocks/*` documented in docs/STOCK_HUNTER_API.md.
+- Tests: `tests/test_stock_hunter_5162.py` (20).
+
+**Shyam, after the deploy, in `/srv/brotherbot/.env`:** `BB_STOCKHUNTER_ENABLED=true`,
+`BB_STOCKHUNTER_PROVIDER=massive`, `BB_STOCKHUNTER_MASSIVE_API_KEY=…`,
+`BB_STOCKHUNTER_TELEGRAM_BOT_TOKEN=…`, `BB_STOCKHUNTER_TELEGRAM_CHAT_ID=…`, then
+`docker compose up -d stockhunter`. Not built, by design: the backtest harness and the paper soak
+(plan §9) — nothing here is called profitable.
+
 ## 5.161 — the kill-switch card: shows and counts, never clears
 
 **Schema change — new TABLE `executor_states` (create_all creates it; no column is added to an

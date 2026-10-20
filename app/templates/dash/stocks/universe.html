@@ -1,0 +1,28 @@
+{% extends "dash/_base.html" %}
+{% from "dash/stocks/_m.html" import num, mil, chip, empty, yn %}
+{% block content %}
+<div class="flex items-center justify-between mb-1 flex-wrap gap-2">
+  <h1 class="text-2xl font-bold text-white">🌐 Universe</h1>
+  <a href="/stocks" class="text-xs text-brand">← screener</a>
+</div>
+<p class="text-sm text-slate-500 mb-4">The day's list and the number that admitted or excluded each symbol. Rule: {{ rule.rule if rule.rule is defined else '?' }} — exchanges {{ rule.exchanges|join(', ') if rule.exchanges is defined else '?' }}, types {{ rule.types|join(', ') if rule.types is defined else '?' }}, min price {{ rule.min_price if rule.min_price is defined else '?' }}, min avg $vol {{ mil(rule.min_avg_dollar_volume_20d) if rule.min_avg_dollar_volume_20d is defined else '?' }}, ETFs {{ 'included' if rule.include_etfs else 'excluded (decision 2)' }}, witnesses {{ rule.witnesses|join('/') if rule.witnesses is defined else '?' }}.</p>
+{% include "dash/stocks/_strip.html" %}
+{% if not session_date %}
+  {{ empty('No universe has been built', 'The universe job runs once per trading day from 06:00 New York (or at the first scan). Nothing is listed because nothing has been built, not because nothing qualifies.') }}
+{% else %}
+<form method="get" class="flex flex-wrap gap-2 text-xs mb-3 items-end">
+  <label>Day<select name="date" class="mt-1 block bg-slate-800 border border-slate-700 rounded-lg px-2 py-1.5">{% for d in dates %}<option value="{{ d }}" {{ 'selected' if d == session_date }}>{{ d }}</option>{% endfor %}</select></label>
+  <label>Show<select name="admitted" class="mt-1 block bg-slate-800 border border-slate-700 rounded-lg px-2 py-1.5"><option value="" {{ 'selected' if admitted=='' }}>all</option><option value="yes" {{ 'selected' if admitted=='yes' }}>admitted</option><option value="no" {{ 'selected' if admitted=='no' }}>excluded</option></select></label>
+  <label>Search<input name="q" value="{{ q }}" class="mt-1 block bg-slate-800 border border-slate-700 rounded-lg px-2 py-1.5"></label>
+  <button class="bg-brand text-slate-950 font-bold px-3 py-1.5 rounded-lg">Apply</button>
+  {% if summary %}<span class="text-slate-500 ml-2">{{ summary.admitted }} admitted of {{ summary.total }} · excluded by: {% for k, n in summary.excluded_by.items() %}<span class="mr-2">{{ k }} {{ n }}</span>{% endfor %}</span>{% endif %}
+</form>
+<div class="overflow-x-auto bg-slate-900 border border-slate-800 rounded-xl">
+<table class="w-full text-xs"><thead class="text-slate-500 border-b border-slate-800"><tr><th class="px-2 py-2 text-left">Symbol</th><th class="px-2 py-2 text-left">Name</th><th class="px-2 py-2">Exch</th><th class="px-2 py-2">Type</th><th class="px-2 py-2 text-right">Last close</th><th class="px-2 py-2 text-right">Avg $vol 20d</th><th class="px-2 py-2 text-right">Avg shares</th><th class="px-2 py-2 text-right">Days</th><th class="px-2 py-2">Admitted</th><th class="px-2 py-2 text-left">Reason</th></tr></thead>
+<tbody>{% for u in rows %}<tr class="border-b border-slate-800/60 {{ '' if u.admitted else 'text-slate-500' }}">
+<td class="px-2 py-1.5 font-bold {{ 'text-white' if u.admitted }}">{{ u.symbol }}</td><td class="px-2 py-1.5 max-w-[220px] truncate">{{ u.name }}</td><td class="px-2 py-1.5 text-center">{{ u.exchange }}</td><td class="px-2 py-1.5 text-center">{{ u.type }}</td>
+<td class="px-2 py-1.5 text-right">{{ num(u.last_close) }}</td><td class="px-2 py-1.5 text-right">{{ mil(u.avg_dollar_volume_20d) }}</td><td class="px-2 py-1.5 text-right">{{ mil(u.avg_shares_20d) }}</td><td class="px-2 py-1.5 text-right">{{ u.n_days }}</td>
+<td class="px-2 py-1.5 text-center">{{ yn(u.admitted) }}{% if u.witness %} <span class="text-sky-400">witness</span>{% endif %}</td><td class="px-2 py-1.5">{{ u.reason }}</td></tr>{% endfor %}</tbody></table></div>
+<div class="text-xs text-slate-500 mt-2">{{ total }} rows</div>
+{% endif %}
+{% endblock %}

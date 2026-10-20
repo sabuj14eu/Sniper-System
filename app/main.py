@@ -28,6 +28,8 @@ from app.routers import (
     session_center,
     scanner_page,
     settings_bot,
+    stocks,
+    stocks_api,
     strategy_lab,
     trading,
     webhooks,
@@ -231,7 +233,8 @@ async def maintenance_gate(request: Request, call_next):
 
 
 for module in (public, auth, dashboard, workspace, scanner_page, strategy_lab, factory_page, planner, session_center, intel, chart, accounts,
-               settings_bot, trading, billing, account_misc, admin, api_v1, webhooks):
+               settings_bot, trading, billing, account_misc, admin, api_v1, webhooks,
+               stocks, stocks_api):   # v5.162 STOCK HUNTER pages + read-only API
     app.include_router(module.router)
 
 

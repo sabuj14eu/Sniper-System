@@ -8,11 +8,12 @@ reports invalidations, monitors its own freshness and delivery, stores
 every signal for backtesting, and exposes a documented API for a future
 Finviz-style page. Non-executable. No MT5 orders, ever.
 
-**Nothing in this document is built.** It is the report asked for before
-implementation: what exists that it reuses, where it lives, which provider,
-what it costs, the API, the plan, and the decisions only Shyam can make
-(§14). Every threshold named here is a STARTING VALUE and is labelled
-UNTESTED until the harness in §9 has judged it (Quant Lab Law).
+**Status 2026-10-20 (evening): the six decisions in §14 are CONFIRMED by
+Shyam and Phase 1 is being built** (§10 and §15 carry the confirmed scope).
+Every threshold named here is a STARTING VALUE and is labelled UNTESTED
+until the harness in §9 has judged it (Quant Lab Law). Nothing here claims
+profitability; the performance page says "UNVALIDATED RESEARCH" until a
+harness run id is written beside a family.
 
 ---
 
@@ -261,20 +262,29 @@ bar containing the trigger closed in the direction, and the daily trend
 
 ### 4.4 Levels — computed from verified bars, never typed in
 
-- **Entry** = the trigger level (20-day high/low, gap edge, expansion bar
-  extreme) plus a buffer of `0.1 × ATR14(5m)` in the direction. **Chase
-  guard:** if the current price is already more than `1.0 × ATR14(5m)`
-  beyond the entry, status = `MISSED` and no alert is sent.
-- **SL** = the structural level (last 5m swing low/high before the trigger,
-  or VWAP for gap plays), bounded to `[0.8, 2.0] × ATR14(5m)` from entry.
-  Outside the bounds → `REJECTED: stop out of bounds`.
+Units are the DAILY ATR (ATR14 of daily bars). The first build used the
+5-minute ATR and every real breakout read MISSED: on a feed delayed 15
+minutes the 5m ATR is noise-sized, so a chase guard or a stop measured
+in it refuses every real move and is hit by every wobble.
+
+- **Entry** = the trigger level (prior 20-day high/low, first-30-minute
+  high/low of a gap, expansion bar extreme) plus `0.05 × ATR1d` in the
+  direction. **Chase guard:** if the current (delayed) price is already
+  more than `0.5 × ATR1d` beyond the entry, status = `MISSED` and no
+  alert is sent.
+- **SL** = the structural level (low/high of the three-bar thrust, VWAP
+  or the first-30-minute extreme for gaps, the expansion bar's other end),
+  bounded to `[0.25, 1.0] × ATR1d` from entry. Tighter than the floor →
+  widened to the floor; wider than the ceiling → CAPPED at the ceiling
+  and the row says the structure is not protected.
 - **TP1** = entry + 1.0 R, **TP2** = entry + 2.0 R, where R = |entry − SL|.
   The ladder is a starting design: v7's evidence that fixed 2R failed on
   structural levels is a DIFFERENT population and does not transfer; the
   harness decides (§9).
 - **RR** = (TP2 − entry) / R, and `min_rr: 1.5` rejects below it.
-- Every level is rounded to the tick (0.01 ≥ $1) and stored with the bar
-  timestamps it was computed from (`evidence.levels.from_bars`).
+- Every level is rounded to the tick (0.01) and stored with the bars it
+  was computed from (`evidence.levels.from_bars`: trigger bar, ATR1d,
+  daily bars counted, structure level).
 
 ### 4.5 Score and rank
 
@@ -307,13 +317,14 @@ closed bars).
 | `sh_volume_profiles` | `(symbol, slot)` | 20-day mean cumulative volume per 5-min slot, `built_at`, `n_days` |
 | `sh_universe` | `(date, symbol)` | the day's list with the liquidity numbers that admitted each symbol, `rule` |
 | `sh_scan_runs` | `run_id` | job, tier, `started_at`, `finished_at`, `data_ts`, witness ages, counts (snapshot, coarse, survivors, qualified, rejected by reason), provider calls, status |
-| `sh_candidates` | `(run_id, symbol, family)` | every evaluated row: direction, metrics, each condition PASS/FAIL with value, status, levels, score, `evidence` JSON |
+| `sh_candidates` | `(run_id, symbol, family)` | every evaluated row: direction, metrics, each condition PASS/FAIL with value, status, levels, score, `evidence` JSON (a survivor that passed no family keeps ONE row, for its closest family, with every family's conditions inside `evidence.all_families`) |
 | `sh_signals` | `signal_id` (`SH-<yyyymmdd>-<symbol>-<family>-<dir>-<hash8>`) unique | the qualified setup's life: first/last run, status history, current levels, `invalidation_reason`, `data_source`, `provider_delay_min` |
-| `sh_alerts` | `(signal_id, kind, recipient)` unique | outbox: kind ∈ {NEW, UPDATE, INVALIDATED, COMPLETED}, channel, rendered text (no secrets), `status` PENDING/SENDING/SENT/FAILED/UNKNOWN, attempts, `provider_message_id`, timestamps |
+| `sh_signal_events` | `(signal_id, seq)` unique | the signal's life: kind ∈ {NEW, TP1, UPDATE, INVALIDATED, EXPIRED, COMPLETED}, detail, levels at that moment, the bar that caused it, run id |
+| `sh_alerts` | `(signal_id, event_seq, recipient)` unique | outbox: kind, channel, rendered text (no secrets), `status` PENDING/SENDING/SENT/FAILED/UNKNOWN/CAPPED, attempts, `cap_day` (New York), timestamps |
 | `sh_outcomes` | `signal_id` | from closed bars only: MAE/MFE at 15m/1h/4h/1d/5d, TP1/TP2/SL first-touch with bar ts, R multiple at horizon, `status` pending/partial/complete/no_data |
 | `sh_provider_events` | id | every provider error, rate-limit, empty response, timestamp mismatch, with the endpoint and the HTTP status; the "pipe vs quiet market" ledger |
 | `sh_heartbeats` | id | one row per job cycle (§2.3); the platform ages these (§7) |
-| `sh_subscriptions` | `user_id` unique | enabled, channels (telegram/sms), directions, families, min_score, max per day, quiet hours; every change audited |
+| `sh_subscriptions` | `user_id` unique | enabled (the opt-in), directions, families, min_score, max_per_day (≤ 15); every change audited |
 | `sh_config_versions` | `version` | the effective thresholds YAML as loaded, hash, loaded_at, `validated_by_run` |
 
 `signal_id` is deterministic from `(session_date, symbol, family, direction,
@@ -323,9 +334,9 @@ the same id. The id's hash8 is over those fields only — never over time of
 day — which is what makes the alert outbox idempotent.
 
 Migration: `create_all` creates every `sh_*` table; no existing table gains
-a column; `readyz` must still print `"schema":"MATCH"`. One append to
-`TELEGRAM_EVENTS` (a Python list, not a column). CHANGELOG entry ships with
-Phase 1.
+a column; `readyz` must still print `"schema":"MATCH"`. `TELEGRAM_EVENTS`
+is NOT changed: the subscription row is the single opt-in. CHANGELOG entry
+ships with Phase 1.
 
 ---
 
@@ -333,9 +344,10 @@ Phase 1.
 
 ### 6.1 Outbox, not fire-and-forget
 
-1. The scan transaction writes the signal AND its `sh_alerts` row (PENDING)
-   together. If the insert violates the unique key, the alert already
-   exists: nothing is enqueued, and that is the duplicate suppression.
+1. The scan transaction writes the signal, its event AND its `sh_alerts`
+   rows (PENDING) together. If the insert violates the unique key
+   `(signal_id, event_seq, recipient)`, the alert already exists: nothing
+   is enqueued, and that is the duplicate suppression.
 2. The delivery worker takes PENDING rows oldest first, sets SENDING, calls
    `notify.send_telegram` (user's bot) or `otp.send_sms`, then sets SENT
    with the Telegram `message_id`, or FAILED with the error and a backoff
@@ -343,13 +355,13 @@ Phase 1.
 3. A row found in SENDING after a restart is set UNKNOWN, never resent:
    Telegram's API is not idempotent, so a crash between send and commit is
    reported as "delivery unknown" rather than risked as a double message.
-4. Recipients come from `sh_subscriptions` joined with a verified
-   `TelegramSettings` whose `events.stock_hunter` is on. The operator
-   channel (`BB_STOCKHUNTER_TELEGRAM_BOT_TOKEN` / `_CHAT_ID`, §14) is one
-   more recipient, `recipient = "operator"`.
-5. Per-user rate: `max_alerts_per_day` (default 15) and quiet hours; when
-   the cap is hit the signal is still stored and shown, and one summary
-   line says `N more qualified setups not sent (daily cap)`.
+4. Recipients come from `sh_subscriptions` (enabled, the single opt-in)
+   joined with a verified `TelegramSettings`. The operator channel
+   (`BB_STOCKHUNTER_TELEGRAM_BOT_TOKEN` / `_CHAT_ID`, §14) is one more
+   recipient, `recipient = "operator"`, exempt from every user cap.
+5. Per-user cap: `max_per_day` (15, lowerable, never raisable), counted on
+   NEW-setup alerts per America/New_York day, reset at midnight New York;
+   over the cap the row is written as `CAPPED` and shown in the ledger.
 
 ### 6.2 What an alert says (Telegram, HTML like the existing format)
 
@@ -598,23 +610,149 @@ the API calls, never a second computation.
 
 ---
 
-## 14. Decisions for Shyam before Phase 1
+## 14. The six decisions — CONFIRMED by Shyam, 2026-10-20
 
-1. **Provider tier:** Massive Stocks Starter (~$29/mo, 15-min delay) as
-   proposed, or Advanced (~$199/mo, real-time)? Recommendation: Starter
-   now; revisit after the soak.
-2. **ETFs in the universe:** include (SPY, QQQ, sector ETFs become
-   candidates) or stocks only? Recommendation: stocks only in v1; ETFs
-   are the witnesses.
-3. **Extended-hours alerts:** scan-and-show only (recommended) or alert
-   too?
-4. **Operator channel:** should an operator Telegram bot/chat receive
-   every qualified alert in addition to subscribed users? If yes, the
-   token and chat id go in `.env` as `BB_STOCKHUNTER_TELEGRAM_BOT_TOKEN`
-   and `BB_STOCKHUNTER_TELEGRAM_CHAT_ID` (never in the repo).
-5. **SMS:** enable at all in v1 (Twilio, per message cost) or Telegram
-   only? Recommendation: Telegram only until the soak.
-6. **Daily cap per subscriber:** 15 as proposed, or another number?
+1. **Provider tier: Starter for Phase 1.** The delay is a PROVIDER PROPERTY
+   (`provider.delay_min`, from `BB_STOCKHUNTER_PROVIDER_DELAY_MIN`, 15 on
+   Starter). Every freshness window, every row and every alert reads it from
+   there; upgrading to real-time is a plan change on the provider's side and
+   one environment value (0), with no change to the scanner. The delay is
+   printed on every row, every API object and every alert.
+2. **Universe: US-listed common stocks only.** ETFs are excluded in Phase 1
+   (`include_etfs: false`, ticker type must be `CS`). SPY and QQQ are
+   fetched as the freshness WITNESSES only and can never be candidates.
+3. **Extended hours: scan and display, never alert.** Pre-market and
+   after-hours candidates and signals are shown with their tier; a signal
+   qualified outside REGULAR is `alert_eligible = false` with the reason
+   "extended hours — display only" and no outbox row is ever written for
+   it. Alerts exist only for the regular US session, and only when both
+   clock witnesses agree it is REGULAR.
+4. **Telegram only.** One operator channel (`BB_STOCKHUNTER_TELEGRAM_BOT_TOKEN`
+   and `BB_STOCKHUNTER_TELEGRAM_CHAT_ID`, in `.env`, never in the repo)
+   receives EVERY qualified alert. Subscribed users receive alerts through
+   their own verified Telegram bot (the existing per-user path). SMS is
+   not implemented; the channel column exists so a later phase can add it
+   without a schema change.
+5. **Daily cap: 15 per subscriber per day, enforced in the backend.** The
+   cap counts NEW-setup alerts; the follow-ups of a setup already sent
+   (TP1 reached, UPDATE, INVALIDATED, COMPLETED) are not counted, so a
+   user never receives a NEW without its ending. A user may lower their
+   own cap, never raise it above 15. The cap day is the America/New_York
+   calendar day and **resets at midnight New York time**. A setup over the
+   cap is recorded as `CAPPED` in the alert ledger (visible, never sent).
+   The operator channel is exempt and counted separately. Duplicates are
+   impossible by the unique key `(signal_id, event_seq, recipient)`.
+6. **UI scope: the complete dashboard of §13**, built in Phase 1.
 
-Once answered, Phase 1 starts on branch `claude/relaxed-franklin-8s5p9u`
-with the first commit being the fixture-driven skeleton and its tests.
+## 15. Phase 1 as confirmed — scope, boundaries, checklist
+
+Shyam's "Phase 1" is the whole buildable v1: what §10 called phases 1–4
+plus the outcome recorder, so that acceptance criteria 1–8 can be
+demonstrated. The backtest harness and the paper soak (§9) remain the
+validation phases that follow; until they run, every family is labelled
+UNTESTED and the performance page says UNVALIDATED RESEARCH.
+
+### 15.1 Service boundaries (final)
+
+| Boundary | Rule |
+|---|---|
+| `stockhunter/` package | the service: provider adapters, clock, universe, scanner, families, levels, signals, alerts, outcomes, health, read models, `python -m stockhunter.run` |
+| `stockhunter` container | runs the loop; shares the image, the database and `.env` with the app; nothing else |
+| `sh_*` tables | written ONLY by the service (and the user's own `sh_subscriptions` row from the settings page, audited) |
+| `app/routers/stocks.py` | the dashboard pages (session auth), read-only except the subscription form and the admin config reload, both audited |
+| `app/routers/stocks_api.py` | `/api/v1/stocks/*`, GET only, API-key read scope |
+| platform files touched | `app/main.py` (mount two routers), `app/models/__init__.py` (import the models so `create_all` sees them), the two nav bars, `version.py`, CHANGELOG, Dockerfile `COPY stockhunter`, docker-compose service, `config/stock_hunter.yaml` + `config/stock_universe.yaml` |
+| platform files NOT touched | `webhooks.py`, `agents/`, `pine/`, every trading service, every model in `models/trading.py` and `models/platform.py`, the sweeper, v7, brain-v2, the executors |
+
+### 15.2 Provider — selected, and its actual limitations
+
+Massive (formerly Polygon.io) Stocks Starter through `stockhunter/provider/massive.py`,
+REST only (`/v2/aggs/grouped`, `/v2/snapshot/.../tickers`, `/v2/aggs/ticker/.../range`,
+`/v1/marketstatus/now`, `/v3/reference/tickers`). Limitations as built:
+- **15-minute delay.** A bar is usable only once its end is behind
+  `now − delay`; the scanner uses closed bars only, so the newest bar it
+  can act on ended 15–20 minutes ago. The chase guard refuses setups the
+  delay has already run away from (`MISSED`).
+- **No earnings calendar on this tier.** The catalyst column says
+  `NOT AVAILABLE (provider tier)`, never "none".
+- **Snapshot fields can be absent** for a symbol that has not traded;
+  such a symbol is UNKNOWN, not zero.
+- **Halts** show as no new bars → STALE, never guessed.
+- **Rate limits** are nominally unlimited on Starter; a 429 is still
+  handled (backoff, recorded) because a limit that does not exist today
+  may exist tomorrow.
+- The base URL is configurable (`BB_STOCKHUNTER_MASSIVE_BASE_URL`,
+  default `https://api.polygon.io`) because the vendor is mid-rename.
+
+### 15.3 API contract for the UI
+
+§8 as written, with these Phase-1 precisions: every list endpoint takes
+`limit` (≤ 500) and `offset`; every candidate row carries `freshness`
+(LIVE/STALE/UNKNOWN), `age_min`, `data_ts`, `provider_delay_min`,
+`session_tier`, `status`, `reject_reason`, `evidence` (conditions with
+values), `levels` (entry/sl/tp1/tp2/rr/r with `from_bars`), `score` with
+`score_label: "ORDERING ONLY"`; every signal carries its events
+(seq, kind, detail, bar_ts), its alerts (status per recipient, the
+caller's own only) and its outcome. `/api/v1/stocks/performance` returns
+cells with `n`, `evidence_label` (`LUCK — n<20` / `EARLY — judge at ~100`
+/ `SAMPLE OK`) and the page-level `validation: "UNVALIDATED RESEARCH"`.
+`/api/v1/stocks/health` is the heartbeat read model; it never calls the
+service.
+
+### 15.4 Telegram alert and deduplication design (final)
+
+- A signal's life is a sequence of events `(signal_id, seq)`: NEW, then
+  any of TP1, UPDATE, INVALIDATED, EXPIRED, COMPLETED. The id is
+  deterministic (§5), so a re-run of the same bars derives the same
+  signal and the same events.
+- One alert row per `(signal_id, event_seq, recipient)`, unique. Insert
+  conflict = already enqueued = nothing happens. This is the whole
+  duplicate suppression, and it holds across retries, restarts and
+  overlapping cycles.
+- Recipients of a NEW event: `operator` (always, when configured) and
+  every enabled subscriber whose filters match and whose cap has room;
+  over the cap → row status `CAPPED`. Follow-up events go to exactly the
+  recipients whose NEW row exists (SENT or PENDING), never to anyone else.
+- Delivery: PENDING → SENDING (committed) → SENT or FAILED with backoff
+  30 s / 2 min / 10 min, then final FAILED. A SENDING row found older
+  than two minutes (a crash between send and commit) becomes UNKNOWN and
+  is never resent.
+- Rendering refuses to print a level that was not computed; a missing
+  number is `UNAVAILABLE`.
+
+### 15.5 Phase 1 implementation and testing checklist
+
+- [x] plan and OPEN_ITEMS updated with the six decisions
+- [x] `stockhunter/` package: settings, models, clock (built-in NYSE
+      rules + provider witness), provider base + synthetic + fixture +
+      massive, universe, indicators, families, levels, scanner, signals,
+      alerts, outcomes, health, read models, run loop
+- [x] `config/stock_hunter.yaml`, `config/stock_universe.yaml` (all
+      `validated: false`)
+- [x] routers: pages and API; templates for every §13 item
+- [x] nav entries, `main.py` mounts, models import, version bump,
+      CHANGELOG with the schema note, Dockerfile COPY, compose service
+- [x] tests (`tests/test_stock_hunter_5162.py`, 20): non-executable AST
+      test; synthetic run → run row + ranked candidates + signals with
+      evidence and timestamps; stale witness → zero QUALIFIED; broken
+      bar → REJECTED with reason; ETF, thin and cheap symbols excluded
+      with reason; witness disagreement → SKIPPED; extended tier → no
+      alert rows; dedup across three cycles → one NEW per recipient;
+      delivery once, backoff, final FAILED; crash-in-SENDING → UNKNOWN
+      never resent; cap → 15 PENDING + CAPPED, operator gets all;
+      lifecycle stop-first, invalidation, expiry; outcomes from stored
+      bars; every page renders and says NON-EXECUTABLE; settings save
+      audited and the cap cannot be raised; admin page; API contract
+      (GET-only, read scope, envelope, own ledger only, 404s); health
+      read model
+- [x] `pytest -q` full suite green (see CHANGELOG 5.162); deploy block
+      in CHANGELOG 5.162
+
+### 15.6 Not built in Phase 1, by design
+- the backtest harness (§9) and the paper-soak report — the validation
+  phases; until they run every family is UNTESTED and the performance
+  page says UNVALIDATED RESEARCH;
+- SMS (decision 4), earnings/news catalysts (not on the Starter tier —
+  the column says NOT AVAILABLE), a volume profile for a symbol with no
+  stored 5m history (the row says `default-curve` until the nightly
+  backfill reaches it, 300 symbols per night).

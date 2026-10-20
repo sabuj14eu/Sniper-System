@@ -1,0 +1,58 @@
+"""Stock Hunter settings — its own prefix (BB_STOCKHUNTER_*), the same .env.
+
+The DELAY IS A PROVIDER PROPERTY (decision 1, 2026-10-20). Every
+freshness window in the scanner reads `provider.delay_min`; upgrading to
+real-time data is the vendor's plan change plus `BB_STOCKHUNTER_PROVIDER_DELAY_MIN=0`,
+and nothing in the scanner is rebuilt.
+"""
+from __future__ import annotations
+
+from functools import lru_cache
+from pathlib import Path
+
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+class StockHunterSettings(BaseSettings):
+    model_config = SettingsConfigDict(env_prefix="BB_STOCKHUNTER_", env_file=".env", extra="ignore")
+
+    # The container runs the loop only when this is true. The app never
+    # starts the loop; it only reads the tables.
+    enabled: bool = False
+    # synthetic (deterministic, no network) | fixture (recorded JSON) | massive
+    provider: str = "synthetic"
+    massive_api_key: str = ""
+    massive_base_url: str = "https://api.polygon.io"
+    # Starter tier = 15. Real-time tier = 0. Printed on every row and alert.
+    provider_delay_min: int = 15
+    fixture_dir: str = ""
+
+    # The operator channel (decision 4): receives EVERY qualified alert,
+    # exempt from every subscriber cap. Values live in .env, never here.
+    telegram_bot_token: str = ""
+    telegram_chat_id: str = ""
+
+    # Decision 5: the hard ceiling a subscriber can never raise.
+    daily_cap: int = 15
+    # Decision 3: alerts only in the regular US session.
+    alerts_regular_session_only: bool = True
+
+    config_path: str = str(ROOT / "config" / "stock_hunter.yaml")
+    universe_path: str = str(ROOT / "config" / "stock_universe.yaml")
+
+    # Survivors of the coarse filter that get full bars per cycle.
+    max_survivors: int = 200
+    # 5m bars are evidence for outcomes; pruned beyond this window.
+    bars_5m_retention_days: int = 90
+    # Cadences (minutes). RTH scans on closed 5m bars; extended every 15.
+    scan_every_min_regular: int = 5
+    scan_every_min_extended: int = 15
+    outcomes_every_min: int = 15
+    deliver_every_s: int = 30
+
+
+@lru_cache
+def get_sh_settings() -> StockHunterSettings:
+    return StockHunterSettings()

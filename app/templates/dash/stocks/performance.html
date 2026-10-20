@@ -1,0 +1,38 @@
+{% extends "dash/_base.html" %}
+{% from "dash/stocks/_m.html" import num, chip, empty %}
+{% block content %}
+<div class="flex items-center justify-between mb-1 flex-wrap gap-2">
+  <h1 class="text-2xl font-bold text-white">🧪 Stock Hunter — Performance</h1>
+  <a href="/stocks/signals" class="text-xs text-brand">signals →</a>
+</div>
+<div class="bg-amber-500/10 border border-amber-500/30 rounded-xl px-4 py-3 mb-4 text-sm text-amber-300">
+  <b>{{ perf.validation }}</b><br>
+  <span class="text-xs text-amber-200/80">Harness run: {{ perf.harness_run or 'none yet' }} · holdout: {{ perf.holdout }}. Per the Evidence Law a cell under n=20 is luck and nothing is judged before ~100. "NO ROBUST EDGE" is a valid result of the harness, not a failure of this page.</span>
+</div>
+{% include "dash/stocks/_strip.html" %}
+<form method="get" class="flex gap-2 text-xs mb-4 items-end">
+  <label>From<input type="date" name="from" value="{{ d_from }}" class="mt-1 block bg-slate-800 border border-slate-700 rounded-lg px-2 py-1.5"></label>
+  <label>To<input type="date" name="to" value="{{ d_to }}" class="mt-1 block bg-slate-800 border border-slate-700 rounded-lg px-2 py-1.5"></label>
+  <button class="bg-brand text-slate-950 font-bold px-3 py-1.5 rounded-lg">Apply</button>
+  <span class="text-slate-500 ml-3">{{ perf.pending_signals }} signals still open / unresolved</span>
+</form>
+{% macro cell(c) -%}
+<div class="bg-slate-900 border border-slate-800 rounded-xl p-4">
+  <div class="flex justify-between"><div class="font-semibold text-white">{{ c.family if c.family is defined else '' }} {{ c.direction if c.direction is defined else '' }}</div><span class="px-2 py-0.5 rounded-full text-[11px] {{ 'bg-rose-500/15 text-rose-400' if c.n < 20 else 'bg-amber-500/15 text-amber-400' if c.n < 100 else 'bg-emerald-500/15 text-emerald-400' }}">{{ c.evidence_label }}</span></div>
+  <div class="grid grid-cols-3 gap-2 mt-2 text-xs">
+    <div><div class="text-slate-500">n</div><div class="text-white font-bold">{{ c.n }}</div></div>
+    <div><div class="text-slate-500">win rate</div><div class="text-white">{{ num(c.win_rate,1) if c.win_rate is defined else '—' }}%</div></div>
+    <div><div class="text-slate-500">profit factor</div><div class="text-white">{{ c.profit_factor if c.profit_factor is defined and c.profit_factor is not none else '—' }}</div></div>
+    <div><div class="text-slate-500">expectancy</div><div class="text-white">{{ num(c.expectancy_r,3) if c.expectancy_r is defined else '—' }} R</div></div>
+    <div><div class="text-slate-500">max drawdown</div><div class="text-white">{{ num(c.max_drawdown_r,2) if c.max_drawdown_r is defined else '—' }} R</div></div>
+    <div><div class="text-slate-500">net</div><div class="text-white">{{ num(c.net_r,2) if c.net_r is defined else '—' }} R</div></div>
+  </div>
+  <div class="text-[11px] text-slate-500 mt-2">{{ c.verdict }}{% if c.by_kind is defined %} · {% for k, n in c.by_kind.items() %}{{ k }} {{ n }} {% endfor %}{% endif %}</div>
+</div>
+{%- endmacro %}
+<h2 class="text-sm font-semibold text-white mb-2">By direction (never pooled)</h2>
+<div class="grid md:grid-cols-3 gap-3 mb-5">{{ cell(dict(perf.by_direction.BUY, direction='BUY')) }}{{ cell(dict(perf.by_direction.SELL, direction='SELL')) }}{{ cell(dict(perf.total, family='ALL', direction='')) }}</div>
+<h2 class="text-sm font-semibold text-white mb-2">By family × direction</h2>
+{% if perf.cells %}<div class="grid md:grid-cols-2 lg:grid-cols-4 gap-3">{% for c in perf.cells %}{{ cell(c) }}{% endfor %}</div>
+{% else %}{{ empty('No resolved signals yet', 'A cell appears when a signal completes, invalidates or expires. Until then there is nothing to count — and a count under 20 would be luck anyway.') }}{% endif %}
+{% endblock %}

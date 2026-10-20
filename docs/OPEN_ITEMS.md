@@ -1,3 +1,20 @@
+## 2026-10-20 (evening) — STOCK HUNTER: six decisions CONFIRMED by Shyam; Phase 1 (the whole buildable v1) under construction as 5.162
+
+- **Decided (plan §14):** (1) Massive/Polygon Starter, delay is a provider property so real-time is one
+  env value later; (2) US common stocks only, no ETFs, SPY/QQQ witnesses only; (3) extended hours
+  scan-and-display, alerts REGULAR session only; (4) Telegram only, one operator channel receives every
+  qualified alert, SMS not implemented; (5) cap 15 NEW-setup alerts per subscriber per New York day,
+  reset at midnight New York, operator exempt, `CAPPED` rows visible; (6) the complete §13 dashboard.
+- **Phase 1 = plan §15:** service package + own container + `sh_*` tables + pages + API + outcome
+  recorder. The harness and the paper soak follow; every family stays `validated: false` and the
+  performance page says UNVALIDATED RESEARCH until a harness run id is written.
+- **Shyam, after the 5.162 deploy:** put `BB_STOCKHUNTER_MASSIVE_API_KEY`,
+  `BB_STOCKHUNTER_TELEGRAM_BOT_TOKEN`, `BB_STOCKHUNTER_TELEGRAM_CHAT_ID`, `BB_STOCKHUNTER_PROVIDER=massive`
+  and `BB_STOCKHUNTER_ENABLED=true` in `/srv/brotherbot/.env`; until then the container runs the
+  synthetic provider and the page says so on every row (`source: synthetic`).
+- **Not done, by design:** backtest harness (plan §9), paper soak report, SMS. Prices in the plan are
+  the last published; read the pricing page once before paying.
+
 ## 2026-10-20 (later) — STOCK HUNTER proposed, nothing built; six decisions owed by Shyam
 
 - **Proposal written:** `docs/STOCK_HUNTER_PLAN.md` — a separate research service (own container, own

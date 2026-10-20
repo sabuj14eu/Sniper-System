@@ -1,0 +1,25 @@
+{# Stock Hunter display macros — formatting at the pixel only; every number comes from sh_* rows. #}
+{% macro num(x, d=2) -%}{% if x is none %}—{% else %}{{ ('%.' ~ d ~ 'f')|format(x) }}{% endif %}{%- endmacro %}
+{% macro pct(x, d=1) -%}{% if x is none %}—{% else %}<span class="{{ 'text-emerald-400' if x > 0 else 'text-rose-400' if x < 0 else 'text-slate-400' }}">{{ '%+.*f'|format(d, x) }}%</span>{% endif %}{%- endmacro %}
+{% macro mil(x) -%}{% if x is none %}—{% elif x >= 1e9 %}{{ '%.2f'|format(x / 1e9) }}B{% elif x >= 1e6 %}{{ '%.1f'|format(x / 1e6) }}M{% elif x >= 1e3 %}{{ '%.0f'|format(x / 1e3) }}K{% else %}{{ '%.0f'|format(x) }}{% endif %}{%- endmacro %}
+{% macro fresh(state, age) -%}
+{% set tone = 'bg-emerald-500/15 text-emerald-400' if state == 'LIVE' else 'bg-amber-500/15 text-amber-400' if state == 'STALE' else 'bg-slate-500/15 text-slate-400' %}
+<span class="px-2 py-0.5 rounded-full text-[11px] font-medium {{ tone }}" title="LIVE = inside delay + one slot + grace; STALE = older, cannot qualify; UNKNOWN = no data">{{ state or 'UNKNOWN' }}{% if age is not none %} · {{ '%.0f'|format(age) }}m{% endif %}</span>
+{%- endmacro %}
+{% macro chip(status) -%}
+{% set tones = {'QUALIFIED':'bg-emerald-500/15 text-emerald-400','ACTIVE':'bg-emerald-500/15 text-emerald-400','SENT':'bg-emerald-500/15 text-emerald-400','COMPLETE':'bg-emerald-500/15 text-emerald-400','LIVE':'bg-emerald-500/15 text-emerald-400',
+                'MISSED':'bg-amber-500/15 text-amber-400','CANDIDATE':'bg-sky-500/15 text-sky-400','PENDING':'bg-sky-500/15 text-sky-400','SENDING':'bg-sky-500/15 text-sky-400','IDLE':'bg-sky-500/15 text-sky-400','TP1':'bg-sky-500/15 text-sky-400','UPDATE':'bg-sky-500/15 text-sky-400','NEW':'bg-emerald-500/15 text-emerald-400',
+                'DUPLICATE_SETUP':'bg-slate-500/15 text-slate-400','EXPIRED':'bg-slate-500/15 text-slate-400','CAPPED':'bg-slate-500/15 text-slate-400','SKIPPED':'bg-slate-500/15 text-slate-400','UNKNOWN':'bg-slate-500/15 text-slate-400',
+                'REJECTED':'bg-rose-500/15 text-rose-400','STALE_DATA':'bg-amber-500/15 text-amber-400','STALE':'bg-amber-500/15 text-amber-400','FAILED':'bg-rose-500/15 text-rose-400','INVALIDATED':'bg-rose-500/15 text-rose-400','INCOMPLETE':'bg-rose-500/15 text-rose-400','COMPLETED':'bg-violet-500/15 text-violet-300'} %}
+<span class="px-2 py-0.5 rounded-full text-[11px] font-semibold whitespace-nowrap {{ tones.get(status, 'bg-slate-500/15 text-slate-400') }}">{{ status or '—' }}</span>
+{%- endmacro %}
+{% macro dir(d) -%}
+{% if d == 'BUY' %}<span class="font-bold text-emerald-400">🟢 BUY</span>{% elif d == 'SELL' %}<span class="font-bold text-rose-400">🔴 SELL</span>{% else %}<span class="text-slate-500">—</span>{% endif %}
+{%- endmacro %}
+{% macro yn(v) -%}{% if v is none %}<span class="text-slate-600">?</span>{% elif v %}<span class="text-emerald-400">✓</span>{% else %}<span class="text-rose-400">✗</span>{% endif %}{%- endmacro %}
+{% macro empty(title, body) -%}
+<div class="bg-slate-900 border border-dashed border-slate-700 rounded-xl p-8 text-center">
+  <div class="text-slate-300 font-semibold">{{ title }}</div>
+  <div class="text-sm text-slate-500 mt-1">{{ body }}</div>
+</div>
+{%- endmacro %}

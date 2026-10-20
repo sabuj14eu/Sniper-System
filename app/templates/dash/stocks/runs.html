@@ -1,0 +1,20 @@
+{% extends "dash/_base.html" %}
+{% from "dash/stocks/_m.html" import chip, empty %}
+{% block content %}
+<div class="flex items-center justify-between mb-1 flex-wrap gap-2">
+  <h1 class="text-2xl font-bold text-white">🧾 Scan runs</h1>
+  <a href="/stocks" class="text-xs text-brand">← screener</a>
+</div>
+<p class="text-sm text-slate-500 mb-4">Every cycle, with its clock witnesses, feed witnesses, counts and provider calls. SKIPPED = the clock said no; STALE = the feed said no; INCOMPLETE = a fault, and an incomplete cycle emits no alerts.</p>
+{% include "dash/stocks/_strip.html" %}
+{% if runs|length == 0 %}{{ empty('No runs', 'The stockhunter service has not run a cycle against this database.') }}{% else %}
+<div class="overflow-x-auto bg-slate-900 border border-slate-800 rounded-xl">
+<table class="w-full text-xs"><thead class="text-slate-500 border-b border-slate-800"><tr><th class="px-2 py-2 text-left">Run</th><th class="px-2 py-2">Status</th><th class="px-2 py-2">Tier</th><th class="px-2 py-2 text-left">Started</th><th class="px-2 py-2 text-right">s</th><th class="px-2 py-2 text-left">Data ts</th><th class="px-2 py-2">Witnesses</th><th class="px-2 py-2 text-right">Universe</th><th class="px-2 py-2 text-right">Coarse</th><th class="px-2 py-2 text-right">Scanned</th><th class="px-2 py-2 text-right">Qualified</th><th class="px-2 py-2 text-right">Missed</th><th class="px-2 py-2 text-right">Rejected</th><th class="px-2 py-2 text-right">Stale</th><th class="px-2 py-2 text-right">Calls</th><th class="px-2 py-2 text-right">Errors</th><th class="px-2 py-2 text-left">Reason</th></tr></thead>
+<tbody>{% for r in runs %}<tr class="border-b border-slate-800/60">
+<td class="px-2 py-1.5 font-mono"><a class="text-brand" href="/stocks?run={{ r.run_id }}&status=">{{ r.run_id }}</a></td><td class="px-2 py-1.5 text-center">{{ chip(r.status) }}</td><td class="px-2 py-1.5 text-center">{{ r.tier }}</td>
+<td class="px-2 py-1.5 whitespace-nowrap">{{ r.started_at[:19]|replace('T',' ') }}Z</td><td class="px-2 py-1.5 text-right">{{ r.duration_s }}</td><td class="px-2 py-1.5 whitespace-nowrap">{{ (r.data_ts or '—')[:16]|replace('T',' ') }}</td>
+<td class="px-2 py-1.5 text-center">{% if r.witness %}{{ 'AGREE' if r.witness.agree else 'DISAGREE' }}{% if r.witness.feed %} · SPY {{ r.witness.feed.SPY.state if r.witness.feed.SPY else '?' }} QQQ {{ r.witness.feed.QQQ.state if r.witness.feed.QQQ else '?' }}{% endif %}{% endif %}</td>
+<td class="px-2 py-1.5 text-right">{{ r.counts.get('universe','—') }}</td><td class="px-2 py-1.5 text-right">{{ r.counts.get('coarse_pass','—') }}</td><td class="px-2 py-1.5 text-right">{{ r.counts.get('survivors','—') }}</td><td class="px-2 py-1.5 text-right">{{ r.counts.get('qualified','—') }}</td><td class="px-2 py-1.5 text-right">{{ r.counts.get('missed','—') }}</td><td class="px-2 py-1.5 text-right">{{ r.counts.get('rejected','—') }}</td><td class="px-2 py-1.5 text-right">{{ r.counts.get('stale','—') }}</td>
+<td class="px-2 py-1.5 text-right">{{ r.provider.get('calls','—') }}</td><td class="px-2 py-1.5 text-right">{{ r.provider.get('errors','—') }}</td><td class="px-2 py-1.5 max-w-[260px] truncate" title="{{ r.reason }}">{{ r.reason }}</td></tr>{% endfor %}</tbody></table></div>
+{% endif %}
+{% endblock %}

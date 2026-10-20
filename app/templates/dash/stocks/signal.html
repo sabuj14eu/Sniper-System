@@ -1,0 +1,75 @@
+{% extends "dash/_base.html" %}
+{% from "dash/stocks/_m.html" import num, pct, mil, fresh, chip, dir, yn, empty %}
+{% block content %}
+<div class="flex items-center justify-between mb-1 flex-wrap gap-2">
+  <h1 class="text-2xl font-bold text-white">📡 {{ sig.symbol if sig else signal_id }} {% if sig %}{{ dir(sig.direction) }}{% endif %}</h1>
+  <a href="/stocks/signals" class="text-xs text-brand">← signals</a>
+</div>
+{% include "dash/stocks/_strip.html" %}
+{% if not sig %}
+  {{ empty('No such signal', signal_id ~ ' is not in sh_signals.') }}
+{% else %}
+{% set s = sig %}
+<div class="grid md:grid-cols-4 gap-3 mb-4 text-sm">
+  <div class="bg-slate-900 border border-slate-800 rounded-xl p-4"><div class="text-xs text-slate-500">Signal</div><div class="font-mono text-[11px] text-slate-300 break-all">{{ s.signal_id }}</div>
+    <div class="mt-2">{{ chip(s.status) }} <span class="text-xs text-slate-400">{{ s.status_reason }}</span></div>
+    <div class="text-[11px] text-rose-300 mt-2 font-semibold">RESEARCH — NON-EXECUTABLE · executable = {{ s.executable }}</div></div>
+  <div class="bg-slate-900 border border-slate-800 rounded-xl p-4"><div class="text-xs text-slate-500">Qualified</div><div class="text-white font-bold">{{ num(s.price_at_qualify) }} {{ pct(s.pct_change_at_qualify) }}</div>
+    <div class="text-xs text-slate-400">{{ s.qualified_at_et }} · {{ s.family }} · tier {{ s.session_tier }}</div>
+    <div class="text-xs text-slate-400">RVOL {{ num(s.rvol_at_qualify,1) }}× · score {{ num(s.score,0) }} (ordering only) · 1h {{ yn(s.confirmed_1h) }} 1d {{ yn(s.confirmed_1d) }}</div>
+    <div class="text-xs text-slate-500">source {{ s.data_source }} · delayed {{ s.provider_delay_min }} min · config {{ s.config_version }}</div></div>
+  <div class="bg-slate-900 border border-slate-800 rounded-xl p-4"><div class="text-xs text-slate-500">Levels (computed from stored bars)</div>
+    <div class="text-xs mt-1">Trigger {{ num(s.trigger_level) }} · Entry <b class="text-white">{{ num(s.levels.entry) }}</b></div>
+    <div class="text-xs">SL <b class="text-rose-300">{{ num(s.levels.sl) }}</b> · TP1 <b class="text-emerald-300">{{ num(s.levels.tp1) }}</b> · TP2 <b class="text-emerald-300">{{ num(s.levels.tp2) }}</b></div>
+    <div class="text-xs">R {{ num(s.levels.r) }} · RR {{ num(s.levels.rr,1) }} · updates {{ s.updates }} · TP1 reached {{ yn(s.tp1_reached) }}</div>
+    {% if s.result_r is not none %}<div class="text-sm mt-1">Result <b class="{{ 'text-emerald-400' if s.result_r > 0 else 'text-rose-400' }}">{{ '%+.2f'|format(s.result_r) }} R</b> <span class="text-xs text-slate-500">paper, before costs</span></div>{% endif %}</div>
+  <div class="bg-slate-900 border border-slate-800 rounded-xl p-4"><div class="text-xs text-slate-500">Alert</div>
+    {% if s.alert_eligible %}<div class="text-emerald-400 text-xs mt-1">eligible — regular session, witnesses agreed</div>{% else %}<div class="text-amber-400 text-xs mt-1">display only: {{ s.alert_block_reason }}</div>{% endif %}
+    {% if s.alerts %}<ul class="text-xs mt-2 space-y-1">{% for a in s.alerts %}<li>#{{ a.event_seq }} {{ a.kind }} → {{ a.recipient }} {{ chip(a.status) }} {% if a.sent_at_et %}<span class="text-slate-500">{{ a.sent_at_et }}</span>{% endif %}{% if a.last_error %}<div class="text-[10px] text-rose-400">{{ a.last_error }}</div>{% endif %}</li>{% endfor %}</ul>
+    {% else %}<div class="text-xs text-slate-500 mt-2">no delivery rows for you{% if not user.is_admin %} (subscribe on the settings page){% endif %}</div>{% endif %}</div>
+</div>
+
+{% if s.chart and s.chart['5m'] %}
+<div class="grid md:grid-cols-3 gap-3 mb-4">
+<div class="md:col-span-2 bg-slate-900 border border-slate-800 rounded-xl p-4"><div class="text-xs text-slate-500 mb-2">5-minute closes, {{ s.session_date }} regular session (source {{ s.chart.source }}) — trigger bar marked</div><canvas id="c5" height="110"></canvas></div>
+<div class="bg-slate-900 border border-slate-800 rounded-xl p-4"><div class="text-xs text-slate-500 mb-2">Daily closes, last {{ s.chart['1d']|length }} days — trigger level</div><canvas id="c1d" height="110"></canvas></div>
+</div>
+<script>
+(function(){
+  const bars = {{ s.chart['5m']|tojson }}; const lv = {{ s.levels|tojson }}; const q = {{ s.qualified_at|tojson }};
+  const flat = (v, color, label) => v == null ? null : {label, data: bars.map(()=>v), borderColor: color, borderDash:[4,4], pointRadius:0, borderWidth:1};
+  const trig = bars.map(b => (new Date(b.ts).getTime() + 300000 === new Date(q).getTime()) ? b.c : null);
+  const ds = [{label:'close', data: bars.map(b=>b.c), borderColor:'#38bdf8', pointRadius:0, borderWidth:1.5, tension:0.1},
+    {label:'trigger bar', data: trig, borderColor:'#f59e0b', backgroundColor:'#f59e0b', pointRadius:5, showLine:false},
+    flat(lv.entry,'#e2e8f0','entry'), flat(lv.sl,'#fb7185','SL'), flat(lv.tp1,'#34d399','TP1'), flat(lv.tp2,'#10b981','TP2')].filter(Boolean);
+  new Chart(document.getElementById('c5'), {type:'line', data:{labels: bars.map(b=>b.et), datasets: ds},
+    options:{animation:false, plugins:{legend:{labels:{color:'#94a3b8', boxWidth:10}}}, scales:{x:{ticks:{color:'#64748b', maxTicksLimit:12}}, y:{ticks:{color:'#64748b'}}}}});
+  const d = {{ s.chart['1d']|tojson }};
+  new Chart(document.getElementById('c1d'), {type:'line', data:{labels: d.map(b=>b.d), datasets:[
+    {label:'close', data:d.map(b=>b.c), borderColor:'#38bdf8', pointRadius:0, borderWidth:1.5},
+    {label:'trigger level', data:d.map(()=>{{ s.trigger_level|tojson }}), borderColor:'#f59e0b', borderDash:[4,4], pointRadius:0, borderWidth:1}]},
+    options:{animation:false, plugins:{legend:{labels:{color:'#94a3b8', boxWidth:10}}}, scales:{x:{ticks:{color:'#64748b', maxTicksLimit:8}}, y:{ticks:{color:'#64748b'}}}}});
+})();
+</script>
+{% endif %}
+
+<div class="grid md:grid-cols-2 gap-3 mb-4">
+<div class="bg-slate-900 border border-slate-800 rounded-xl overflow-x-auto">
+  <div class="px-4 py-3 text-sm font-semibold text-white">Evidence at qualification</div>
+  <table class="w-full text-xs"><thead class="text-slate-500 border-b border-slate-800"><tr><th class="px-3 py-2 text-left">Condition</th><th class="px-3 py-2 text-right">Value</th><th class="px-3 py-2">Op</th><th class="px-3 py-2 text-right">Threshold</th><th class="px-3 py-2">Pass</th></tr></thead>
+  <tbody>{% for k in (s.evidence.family.conditions if s.evidence.family else []) %}<tr class="border-b border-slate-800/60"><td class="px-3 py-1.5">{{ k.name }}</td><td class="px-3 py-1.5 text-right font-mono">{{ k.value if k.value is not none else 'UNAVAILABLE' }}</td><td class="px-3 py-1.5 text-center text-slate-500">{{ k.op }}</td><td class="px-3 py-1.5 text-right font-mono">{{ k.threshold }}</td><td class="px-3 py-1.5 text-center">{{ yn(k.passed) }}</td></tr>{% endfor %}</tbody></table>
+  <div class="px-3 py-2 text-[11px] text-slate-500">levels from bars: {{ s.evidence.levels.from_bars if s.evidence.levels else '—' }}{% if s.evidence.levels and s.evidence.levels.notes %} · {{ s.evidence.levels.notes|join(' · ') }}{% endif %}</div>
+</div>
+<div class="bg-slate-900 border border-slate-800 rounded-xl">
+  <div class="px-4 py-3 text-sm font-semibold text-white">Timeline</div>
+  <ul class="px-4 pb-4 space-y-2 text-xs">{% for e in s.events %}<li class="flex gap-2"><span class="text-slate-500 w-5">#{{ e.seq }}</span>{{ chip(e.kind) }}<span class="text-slate-300">{{ e.detail }}</span><span class="text-slate-500 ml-auto whitespace-nowrap">bar {{ e.bar_ts_et or '—' }}</span></li>{% endfor %}</ul>
+  <div class="px-4 pb-4"><div class="text-xs text-slate-500 mb-1">Outcome (closed bars only, paper, before costs)</div>
+  {% if s.outcome %}
+    <div class="text-xs">status <b>{{ s.outcome.status }}</b> · MAE {{ num(s.outcome.mae_r) }} R · MFE {{ num(s.outcome.mfe_r) }} R · result {{ num(s.outcome.result_r) }} R ({{ s.outcome.result_kind }}) · bars used {{ s.outcome.bars_used }}</div>
+    <div class="text-xs mt-1">{% for h, v in s.outcome.horizons.items() %}<span class="mr-3">{{ h }}: {{ num(v.r) }} R</span>{% endfor %}{% if not s.outcome.horizons %}<span class="text-slate-500">no horizon closed yet</span>{% endif %}</div>
+    <div class="text-xs mt-1 text-slate-500">first touch: {% for k, v in s.outcome.first_touch.items() %}{{ k }} {{ v[11:16] }}Z · {% endfor %}{% if not s.outcome.first_touch %}none{% endif %}</div>
+  {% else %}<div class="text-xs text-slate-500">pending — the outcomes job has not measured this signal yet</div>{% endif %}</div>
+</div>
+</div>
+{% endif %}
+{% endblock %}

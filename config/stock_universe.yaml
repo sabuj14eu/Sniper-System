@@ -1,0 +1,18 @@
+# 🔎 STOCK HUNTER — the universe rule (v1). INTENT, tracked.
+# The day's actual list and the number that admitted each symbol are
+# STATE, written to sh_universe by the service.
+#
+# Decision 2 (2026-10-20): US-listed COMMON STOCKS only. ETFs excluded.
+# SPY and QQQ are fetched as freshness WITNESSES and can never be
+# candidates.
+
+rule: universe-v1
+exchanges: [XNYS, XNAS, ARCX]        # NYSE, Nasdaq, NYSE Arca — no OTC
+types: [CS]                          # common stock; ETF/ETN/FUND/WARRANT/UNIT/PFD/RIGHT are out
+include_etfs: false
+min_price: 5.0                       # USD, last close
+min_avg_dollar_volume_20d: 20000000  # $20M per day
+min_avg_shares_20d: 500000
+min_days: 20                         # fewer daily bars than this = NOT ADMITTED (no history, not "new")
+max_symbols: 2500                    # hard cap; a bigger list REFUSES to scan
+witnesses: [SPY, QQQ]

@@ -1,0 +1,40 @@
+{% extends "admin/_base.html" %}
+{% from "dash/stocks/_m.html" import chip, empty %}
+{% block content %}
+<h1 class="text-2xl font-bold text-white mb-1">🔎 Stock Hunter — service</h1>
+<p class="text-sm text-slate-500 mb-4">Provider, heartbeats, outbox, config versions, operator deliveries. Nothing on this page can start, stop, reset or instruct anything that trades; the service is a separate container (<code>docker compose logs stockhunter</code>).</p>
+{% include "dash/stocks/_strip.html" %}
+{% if msg %}<div class="mb-3 text-sm text-emerald-400">{{ msg }}</div>{% endif %}
+<div class="grid md:grid-cols-4 gap-3 mb-5 text-sm">
+  {% for job, j in health.jobs.items() %}
+  <div class="bg-slate-900 border border-slate-800 rounded-xl p-4"><div class="text-xs text-slate-500">{{ job }}</div><div class="mt-1">{{ chip(j.state) }} <span class="text-xs text-slate-400">{{ j.status or '' }}</span></div>
+    <div class="text-xs text-slate-500 mt-1">{% if j.age_min is not none %}{{ j.age_min }} min ago (limit {{ j.limit_min }}){% else %}never ran{% endif %}{% if j.note %} · {{ j.note }}{% endif %}</div></div>
+  {% endfor %}
+</div>
+<div class="grid md:grid-cols-3 gap-3 mb-5 text-sm">
+  <div class="bg-slate-900 border border-slate-800 rounded-xl p-4"><div class="text-xs text-slate-500">Provider</div><div class="text-white font-bold">{{ health.provider.name }} · delay {{ health.provider.delay_min }} min</div>
+    <div class="text-xs {{ 'text-emerald-400' if health.provider.configured else 'text-amber-400' }}">{{ 'configured' if health.provider.configured else 'NOT CONFIGURED — set BB_STOCKHUNTER_MASSIVE_API_KEY' }}</div>
+    <div class="text-xs text-slate-500 mt-1">events 24h: {% for k, n in health.provider.events_24h.items() %}{{ k }} {{ n }} · {% endfor %}{% if not health.provider.events_24h %}none{% endif %}</div>
+    {% if health.provider.last_event %}<div class="text-xs text-rose-400 mt-1">last: {{ health.provider.last_event.kind }} {{ health.provider.last_event.endpoint }} — {{ health.provider.last_event.detail }}</div>{% endif %}</div>
+  <div class="bg-slate-900 border border-slate-800 rounded-xl p-4"><div class="text-xs text-slate-500">Outbox</div><div class="text-xs mt-1 flex flex-wrap gap-2">{% for s, n in outbox.items() %}<span>{{ chip(s) }} {{ n }}</span>{% endfor %}</div>
+    <div class="text-xs text-slate-500 mt-2">operator channel: {{ 'ON' if health.operator_channel else 'off — set BB_STOCKHUNTER_TELEGRAM_BOT_TOKEN / _CHAT_ID' }}</div></div>
+  <div class="bg-slate-900 border border-slate-800 rounded-xl p-4"><div class="text-xs text-slate-500">Config versions</div>
+    <ul class="text-xs mt-1 space-y-1">{% for v in versions %}<li><code>{{ v.version }}</code> loaded {{ v.loaded_at|age }} ago {% if v.validated_by_run %}<span class="text-emerald-400">validated by {{ v.validated_by_run }}</span>{% else %}<span class="text-amber-400">UNTESTED</span>{% endif %} {{ v.note }}</li>{% endfor %}</ul>
+    <form method="post" action="/admin/stocks/config/reload" class="mt-2"><button class="bg-slate-800 hover:bg-slate-700 text-white text-xs px-3 py-1.5 rounded-lg">Load tracked YAML as a new version</button> <span class="text-[11px] text-slate-500">(audited; refuses a hand-flipped validated flag)</span></form></div>
+</div>
+<div class="grid md:grid-cols-2 gap-3 mb-5">
+  <div class="bg-slate-900 border border-slate-800 rounded-xl overflow-x-auto"><div class="px-4 py-3 text-sm font-semibold text-white">Heartbeats (latest 40)</div>
+    <table class="w-full text-xs"><thead class="text-slate-500 border-b border-slate-800"><tr><th class="px-3 py-1 text-left">Job</th><th class="px-3 py-1 text-left">Started</th><th class="px-3 py-1">Status</th><th class="px-3 py-1 text-left">Run</th><th class="px-3 py-1 text-left">Note</th></tr></thead>
+    <tbody>{% for b in beats %}<tr class="border-b border-slate-800/60"><td class="px-3 py-1">{{ b.job }}</td><td class="px-3 py-1 whitespace-nowrap">{{ b.started_at|age }} ago</td><td class="px-3 py-1 text-center">{{ chip(b.status) }}</td><td class="px-3 py-1 font-mono">{{ b.run_id }}</td><td class="px-3 py-1 max-w-[200px] truncate" title="{{ b.note }}">{{ b.note }}</td></tr>{% endfor %}</tbody></table></div>
+  <div class="bg-slate-900 border border-slate-800 rounded-xl overflow-x-auto"><div class="px-4 py-3 text-sm font-semibold text-white">Provider events (latest 50)</div>
+    {% if events %}<table class="w-full text-xs"><thead class="text-slate-500 border-b border-slate-800"><tr><th class="px-3 py-1 text-left">When</th><th class="px-3 py-1">Kind</th><th class="px-3 py-1 text-left">Endpoint</th><th class="px-3 py-1 text-left">Detail</th></tr></thead>
+    <tbody>{% for e in events %}<tr class="border-b border-slate-800/60"><td class="px-3 py-1 whitespace-nowrap">{{ e.ts|age }} ago</td><td class="px-3 py-1 text-center">{{ chip(e.kind) }}</td><td class="px-3 py-1 font-mono">{{ e.endpoint }}</td><td class="px-3 py-1 max-w-[260px] truncate" title="{{ e.detail }}">{{ e.detail }}</td></tr>{% endfor %}</tbody></table>
+    {% else %}<div class="px-4 pb-4 text-xs text-slate-500">no provider events recorded — a clean pipe, or a pipe that has never been opened (the heartbeats say which)</div>{% endif %}</div>
+</div>
+<div class="bg-slate-900 border border-slate-800 rounded-xl mb-5"><div class="px-4 py-3 text-sm font-semibold text-white">Operator channel — latest deliveries</div>
+  {% if op_alerts %}<ul class="px-4 pb-4 text-xs space-y-1">{% for a in op_alerts %}<li>{{ a.created_at_et }} {{ chip(a.kind) }} <a class="font-mono text-brand" href="/stocks/signal/{{ a.signal_id }}">{{ a.signal_id }}</a> {{ chip(a.status) }} {% if a.last_error %}<span class="text-rose-400">{{ a.last_error }}</span>{% endif %}</li>{% endfor %}</ul>
+  {% else %}<div class="px-4 pb-4 text-xs text-slate-500">nothing delivered to the operator channel yet</div>{% endif %}</div>
+<div class="bg-slate-900 border border-slate-800 rounded-xl overflow-x-auto"><div class="px-4 py-3 text-sm font-semibold text-white">Runs (latest 20) · <a class="text-brand" href="/stocks/runs">full list →</a></div>
+  <table class="w-full text-xs"><thead class="text-slate-500 border-b border-slate-800"><tr><th class="px-3 py-1 text-left">Run</th><th class="px-3 py-1">Status</th><th class="px-3 py-1">Tier</th><th class="px-3 py-1 text-right">Scanned</th><th class="px-3 py-1 text-right">Qualified</th><th class="px-3 py-1 text-right">Calls</th><th class="px-3 py-1 text-left">Reason</th></tr></thead>
+  <tbody>{% for r in runs %}<tr class="border-b border-slate-800/60"><td class="px-3 py-1 font-mono">{{ r.run_id }}</td><td class="px-3 py-1 text-center">{{ chip(r.status) }}</td><td class="px-3 py-1 text-center">{{ r.tier }}</td><td class="px-3 py-1 text-right">{{ r.counts.get('survivors','—') }}</td><td class="px-3 py-1 text-right">{{ r.counts.get('qualified','—') }}</td><td class="px-3 py-1 text-right">{{ r.provider.get('calls','—') }}</td><td class="px-3 py-1 max-w-[260px] truncate" title="{{ r.reason }}">{{ r.reason }}</td></tr>{% endfor %}</tbody></table></div>
+{% endblock %}
