@@ -223,8 +223,9 @@ Expected size with these starting values: roughly 1,200–1,800 symbols.
    alerts off). Otherwise the cycle writes a heartbeat `SKIPPED: <why>` and
    does nothing.
 2. **Snapshot** — one whole-market snapshot call. Witness check: SPY's and
-   QQQ's last-trade timestamps must both be within `provider_delay_min + 3`
-   minutes of now; if either is older the feed is STALE and the cycle emits
+   QQQ's last-trade timestamps must both be within `provider_delay_min + 5 + 3`
+   minutes of now (a price from a closed 5-minute bar lags the delay by
+   up to one slot); if either is older the feed is STALE and the cycle emits
    NO signals (Freshness Law: stale cannot become a positive).
 3. **Coarse filter** (cheap, from the snapshot): `|%chg today| ≥ 2.0` OR
    `volume_so_far ≥ 1.5 × expected_volume_by_now`. Expected-by-now comes

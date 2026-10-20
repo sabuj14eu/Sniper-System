@@ -67,7 +67,7 @@ levels:                        # units: fractions of ATR14 on DAILY bars (the 5m
   update_threshold_r: 0.25     # a level moved by more = UPDATE event
 
 freshness:
-  witness_grace_min: 3         # SPY/QQQ last price age <= delay + grace
+  witness_grace_min: 3         # SPY/QQQ last price age <= delay + 5 + grace (a closed-bar price lags one slot)
   bar_grace_min: 3             # last closed 5m bar end age <= delay + 5 + grace
   min_daily_bars: 20
   min_5m_bars_today: 3

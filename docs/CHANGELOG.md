@@ -1,3 +1,14 @@
+## 5.164 — Stock Hunter: a witness price from a closed bar may lag the delay by one slot
+
+**No schema change.**
+
+    cd /srv/brotherbot && git pull --ff-only && docker compose build --no-cache app stockhunter && docker compose up -d app stockhunter && sleep 25 && docker compose exec -T app python -c "import app; print(app.__version__)" && docker compose logs --tail 10 stockhunter
+
+Shyam's first screen on the box: "Last run STALE — witness SPY is 19.8 min old (limit 18.0)", and the
+table empty. The witness limit was `delay + grace`; a price that comes from the last CLOSED 5-minute
+bar is up to five minutes older than the delay before it is late, which the bar rule already allowed.
+The witness limit is now `delay + 5 + grace`, the same arithmetic as the bars.
+
 ## 5.163 — Stock Hunter: the key never in a URL; synthetic prices never alerted; a refused key is one line
 
 **No schema change.**
