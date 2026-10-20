@@ -54,6 +54,7 @@ class TickerRef:
     type: str                      # CS | ETF | ADRC | ...
     exchange: str                  # XNYS | XNAS | ARCX | ...
     active: bool = True
+    note: str = ""                 # why the adapter classified it so (5.171: the matched name word), or ""
 
 
 class ProviderError(Exception):

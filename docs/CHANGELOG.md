@@ -1,3 +1,79 @@
+## 5.172 — Stock Hunter: the earnings/news DATA AUDIT (document + read-only probe); nothing classified yet
+
+**No schema change.** Deploys together with 5.171:
+
+    cd /srv/brotherbot && git pull --ff-only && docker compose build --no-cache app stockhunter && docker compose up -d app stockhunter && sleep 480 && docker compose exec -T app python -c "import app; print(app.__version__)" && docker compose exec -T stockhunter python -m scripts.stock_hunter_verify --scan --catalyst-probe
+
+Shyam re-approved the six Phase 1 decisions and ordered earnings, news and performance analysis —
+"first audit the current data provider's actual news, earnings-calendar and fundamental-data
+capabilities, costs, coverage and timestamps; do not buy a new API or subscription; keep it separate
+from the universe repair". **docs/STOCK_HUNTER_CATALYSTS_AUDIT.md** is that audit: the four classes
+A/B/C/D adopted verbatim; what Alpaca Basic offers (news via Benzinga — web-sourced, to be measured;
+corporate actions — dividends/splits/mergers, NOT earnings; earnings/estimates/guidance/fundamentals —
+NO endpoint, so class C is impossible today and the row must read EARNINGS DATA UNAVAILABLE); the free
+sources that could supply the rest (SEC EDGAR — official facts, no estimates, needs a User-Agent e-mail;
+Finnhub free — estimates, personal-use licence; Alpha Vantage free — calendar only, 25 calls/day) with
+cost, coverage, timestamps and a verdict each; the three evidence kinds (FACT / ESTIMATE /
+INTERPRETATION) every row must separate; the design this implies, NOT built; and the four decisions
+Shyam owes before anything is wired. This session's container cannot reach the vendors' documentation
+hosts, so every unmeasured provider claim in the document is marked web-sourced.
+
+Code: `AlpacaProvider.catalyst_probe` (two read-only GETs: `/v1beta1/news`, `/v1/corporate-actions`)
+and `scripts.stock_hunter_verify --catalyst-probe`, which prints `news source`, `corporate actions
+source` and `earnings source` rows — the last always NOT RUNNABLE with the sentence "EARNINGS DATA
+UNAVAILABLE — Alpaca Market Data has no … endpoint". No catalyst reaches a candidate, a signal or an
+alert; no direction is ever inferred from news.
+
+## 5.171 — Stock Hunter: the universe audit — a duplicate bar is never a fault; the fund filter shows its evidence; the window has no tolerance; the feed is classified by what the plan refuses
+
+**No schema change.**
+
+    cd /srv/brotherbot && git pull --ff-only && docker compose build --no-cache app stockhunter && docker compose up -d app stockhunter && sleep 480 && docker compose exec -T app python -c "import app; print(app.__version__)" && docker compose exec -T stockhunter python -m scripts.stock_hunter_verify --scan
+
+Shyam's five-task audit of 2026-10-20 night, answered in code and in the verification's new rows:
+1. **History diagnosis.** The "only 19 daily bars" of 5.169 was an OFF-BY-ONE in the REQUEST, not a
+   provider limit: Alpaca stamps a daily bar at 04:00 New York and the request started at the first
+   day's 09:30, so the first bar fell outside every window — uniformly 19, for 7,099 symbols. 5.170
+   fixed the start and ALSO set `min_bars_in_window: 18` as a guess; the 5.170 run then showed no
+   history refusals among the top exclusions, so the guess bought nothing. **The tolerance is withdrawn:
+   20 of 20.** The verification's `history diagnosis` row now measures it: for every listed common stock
+   below the requirement it names WHICH window dates are missing — one date for every probed symbol is
+   an off-by-one and FAILS; scattered dates are provider holes and stay UNKNOWN; none is PASS.
+2. **Fund filter audited.** One regex treated an ISSUER word as proof of a fund, so Invesco Ltd,
+   WisdomTree Inc and Ark Restaurants Corp (common stocks) were refused. Now a word only a fund's name
+   carries (ETF, ETN, Fund, Trust Series, crypto/metal Trust…) decides alone; an issuer word decides only
+   when nothing in the name says it is a company. Warrants, units, rights, preferreds, notes and royalty
+   trusts — types the rule lists as OUT, which the old filter passed as `CS` — are recognised from the
+   name (and the symbol suffix) and refused as their type. Every exclusion row now carries the matched
+   word: `name suggests a fund (name says 'ETF'; …)`. The `fund filter audit` row counts exclusions by
+   matched word, lists the other non-CS types found, and FAILS if any refused name also carries a
+   company suffix or "Common Stock".
+3. **Admission report.** The `universe admission report`, `admitted sample (20)` (type, exchange, newest
+   stored daily bar, history count, close, dollar volume) and `excluded evidence` rows (three symbols per
+   top reason, with the numbers that refused them). Reasons now carry the threshold and real money:
+   `avg dollar volume $18.3K below rule ($20.0M)` instead of `0.0M`. Price, liquidity, exchange and
+   type requirements are unchanged.
+4. **Feed audit.** Every Alpaca bars/snapshot request goes through ONE method (`aggregates_many`;
+   `snapshot_all` and `aggregates` route through it) sending `feed=<setting>` ∈ {sip, iex} with `end`
+   clipped to now − 16 min. The new `entitlement_probe` sends one deliberately UNCLIPPED request; the
+   plan's refusal (HTTP status and sentence) is the evidence, and the `feed audit` row classifies:
+   DELAYED ≥15 min / REAL-TIME (only if an unclipped request returns a bar younger than 15 min) /
+   UNPROVEN. The strip no longer says "consolidated tape" without DELAYED beside it: it reads
+   `alpaca feed=sip · DELAYED ≥ 15 min · consolidated SIP tape, DELAYED — … not real time`, from the
+   run row's own `feed` and `feed_note`.
+5. **The scanner evaluates.** The 5.170 scan died INCOMPLETE on `uq_sh_bar` (BRZE 5m): the service's
+   universe backfill and the verification scan wrote the same bar from two processes, and the
+   Python-side existence check cannot see a row inserted after it. `upsert_bars` now inserts with the
+   database's ON CONFLICT DO NOTHING (postgres and sqlite): a duplicate is the no-op the module always
+   promised. The `scanner stages` rows print the funnel (universe → snapshot → coarse_pass → survivors →
+   evaluated → qualified/missed/candidates/rejected-by/stale) and name the stage that emptied it; the
+   `rejection reasons (now)` row lists them. The "0 scanned" run on the Stock Signals page at 23:04Z
+   predates the 5.170 list — it ran the 5.169 container on a zero-admitted universe.
+
+Not changed, for Shyam to decide (docs/OPEN_ITEMS.md): American Depositary Shares and partnership
+"Common Units" are classified CS today and admitted when liquid; decision 2 says "US-listed common
+stocks" and the audit can read that either way.
+
 ## 5.170 — Stock Hunter: a daily request starts at midnight New York; the window tolerates a missing day
 
 **No schema change.**

@@ -145,9 +145,11 @@ def build_universe(db: Session, provider, session_date: date, rule: dict, record
         elif not ref.active:
             ok, reason = False, "inactive listing"
         elif ref.type == "ETF?":
-            ok, reason = False, "name suggests a fund (heuristic: the provider has no type field) — common stocks only"
+            ok, reason = False, (f"name suggests a fund ({ref.note or 'name heuristic'}; the provider has no type field) "
+                                 "— common stocks only")
         elif ref.type not in types:
-            ok, reason = False, f"type {ref.type or '?'} — common stocks only (decision 2)"
+            ok, reason = False, (f"type {ref.type or '?'}{' (' + ref.note + ')' if ref.note else ''} "
+                                 "— common stocks only (decision 2)")
         elif exchanges and ref.exchange not in exchanges:
             ok, reason = False, f"exchange {ref.exchange or '?'} not in rule"
         elif n < int(rule.get("min_bars_in_window", rule.get("min_days", 20))):
@@ -156,9 +158,10 @@ def build_universe(db: Session, provider, session_date: date, rule: dict, record
         elif last_close is not None and last_close < float(rule.get("min_price", 5.0)):
             ok, reason = False, f"last close {last_close:.2f} below min price"
         elif avg_dv is not None and avg_dv < float(rule.get("min_avg_dollar_volume_20d", 0)):
-            ok, reason = False, f"avg dollar volume {avg_dv / 1e6:.1f}M below rule"
+            ok, reason = False, (f"avg dollar volume {_money(avg_dv)} below rule "
+                                 f"({_money(float(rule.get('min_avg_dollar_volume_20d', 0)))})")
         elif avg_sh is not None and avg_sh < float(rule.get("min_avg_shares_20d", 0)):
-            ok, reason = False, f"avg shares {avg_sh / 1e3:.0f}K below rule"
+            ok, reason = False, f"avg shares {avg_sh / 1e3:.0f}K below rule ({float(rule.get('min_avg_shares_20d', 0)) / 1e3:.0f}K)"
         if ok:
             reason = "admitted"
             admitted += 1
@@ -177,6 +180,15 @@ def build_universe(db: Session, provider, session_date: date, rule: dict, record
     return {"session_date": session_date.isoformat(), "existing": False, "rows": len(out_rows),
             "admitted": admitted, "history": hist, "filled_per_symbol": filled, "built_by": tag,
             "replaced_rows_of_another_provider": replaced}
+
+
+def _money(x: float) -> str:
+    """$18.3K, not "0.0M" (5.171: 404 rows read "avg dollar volume 0.0M" — true, and unreadable)."""
+    if x >= 1e9:
+        return f"${x / 1e9:.2f}B"
+    if x >= 1e6:
+        return f"${x / 1e6:.1f}M"
+    return f"${x / 1e3:.1f}K"
 
 
 def admitted_symbols(db: Session, session_date: date) -> list[ShUniverse]:
