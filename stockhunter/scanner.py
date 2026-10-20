@@ -4,7 +4,7 @@ sh_alerts, and nothing else.
 
 The order inside a cycle is the order of the laws:
   1. clock gate — two witnesses agree on the session tier, or SKIPPED;
-  2. snapshot — SPY and QQQ fresh within delay + grace, or STALE and
+  2. snapshot — SPY and QQQ fresh within delay + one slot + grace, or STALE and
      nothing qualifies;
   3. coarse filter on the snapshot (time-of-day RVOL or |Δ%|);
   4. bars for the survivors, integrity-checked, closed only; a symbol
@@ -158,7 +158,11 @@ def _cycle(db, provider, now, s, cfg, urule, run, hb, record, delay, calls0) -> 
         record(exc.kind, exc.endpoint, exc.detail, exc.http_status)
         return _finish(db, run, hb, now, "INCOMPLETE", f"snapshot: {exc.detail}", counts)
     counts["snapshot"] = len(snaps)
+    # A witness price that comes from a CLOSED 5-minute bar is up to one
+    # slot older than the delay before it is late (5.164: the first box
+    # run read "SPY 19.8 min old, limit 18" and never completed a cycle).
     grace = float((cfg.get("freshness") or {}).get("witness_grace_min", 3))
+    wit_limit = delay + 5 + grace
     wit = {}
     stale_reason = ""
     for sym in WITNESSES:
@@ -168,11 +172,11 @@ def _cycle(db, provider, now, s, cfg, urule, run, hb, record, delay, calls0) -> 
             stale_reason = stale_reason or f"witness {sym} missing from the snapshot"
             continue
         age = round((now - aware(sn.price_ts)).total_seconds() / 60, 1)
-        ok = age <= delay + grace
-        wit[sym] = {"age_min": age, "limit_min": delay + grace, "state": "LIVE" if ok else "STALE",
+        ok = age <= wit_limit
+        wit[sym] = {"age_min": age, "limit_min": wit_limit, "state": "LIVE" if ok else "STALE",
                     "price_ts": aware(sn.price_ts).isoformat()}
         if not ok:
-            stale_reason = stale_reason or f"witness {sym} is {age} min old (limit {delay + grace})"
+            stale_reason = stale_reason or f"witness {sym} is {age} min old (limit {wit_limit})"
     run.witness = {**run.witness, "feed": wit}
     if stale_reason:
         record("WITNESS_STALE", "snapshot", stale_reason)
