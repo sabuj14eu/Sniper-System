@@ -55,6 +55,8 @@ def main(argv=None) -> int:
     ap.add_argument("--telegram-test", action="store_true", help="send ONE labelled TEST message to the operator channel")
     ap.add_argument("--scan", action="store_true", help="run one controlled scan cycle now and record it")
     ap.add_argument("--pytest", action="store_true", help="run the lifecycle / gating / dedup tests (sqlite test db, never production rows)")
+    ap.add_argument("--catalyst-probe", action="store_true",
+                    help="measure what the provider serves for news / corporate actions / earnings (read-only, no purchase)")
     a = ap.parse_args(argv)
 
     from app.database import SessionLocal, init_db
@@ -314,6 +316,27 @@ def main(argv=None) -> int:
             .filter(ShCandidate.run_id == run.run_id).group_by(ShCandidate.status, ShCandidate.reject_reason) \
             .order_by(func.count(ShCandidate.id).desc()).limit(12).all()
         row("rejection reasons (now)", PASS if why2 else UNK, " | ".join(f"{st_} ×{n}: {(r or '')[:70]}" for st_, r, n in why2) or "no candidate rows")
+
+    # 4b. the catalyst audit (docs/STOCK_HUNTER_CATALYSTS_AUDIT.md §6): measured, never assumed
+    if a.catalyst_probe:
+        if provider is None or not hasattr(provider, "catalyst_probe"):
+            row("catalyst sources", NR, "no real provider with a probe (alpaca only)")
+        else:
+            try:
+                cp = provider.catalyst_probe()
+                ev["catalyst_probe"] = cp
+                nv = cp.get("news", {})
+                ca = cp.get("corporate_actions", {})
+                row("news source", PASS if nv.get("articles") else (FAIL if nv.get("kind") == "AUTH" else UNK),
+                    f"Alpaca News (Benzinga) HTTP {nv.get('http_status')} {nv.get('kind', '')} {nv.get('detail', '')} articles={nv.get('articles')} "
+                    f"sources={nv.get('sources')} newest_created_at={nv.get('newest_created_at')} age={nv.get('newest_age_min')}min "
+                    f"fields={nv.get('fields')} paged={nv.get('next_page_token')} → {nv.get('verdict')}")
+                row("corporate actions source", PASS if ca.get("types_seen") else (FAIL if ca.get("kind") == "AUTH" else UNK),
+                    f"HTTP {ca.get('http_status')} {ca.get('kind', '')} {ca.get('detail', '')} types_seen={ca.get('types_seen')} → {ca.get('verdict')} "
+                    f"(dividends/splits/mergers only — not an earnings source)")
+                row("earnings source", NR, cp.get("earnings", ""))
+            except Exception as exc:  # noqa: BLE001
+                row("catalyst sources", UNK, f"probe failed: {type(exc).__name__}: {str(exc)[:120]}")
 
     # 5. telegram
     if a.telegram_test:

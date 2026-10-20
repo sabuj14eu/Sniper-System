@@ -317,6 +317,43 @@ class AlpacaProvider:
                                 prev_bar.close if prev_bar else None, prev_bar.volume if prev_bar else None))
         return out
 
+    def catalyst_probe(self) -> dict:
+        """The CATALYST audit (docs/STOCK_HUNTER_CATALYSTS_AUDIT.md §6): what
+        this account serves for news and corporate actions, measured —
+        read-only, two GETs, no purchase. Earnings data has no endpoint on
+        this provider and is reported as UNAVAILABLE in words, never
+        inferred from anything else."""
+        now = datetime.now(timezone.utc)
+        out: dict = {"request_at": _iso(now), "earnings": "EARNINGS DATA UNAVAILABLE — Alpaca Market Data has no earnings "
+                                                            "calendar, results, estimates, guidance or fundamentals endpoint"}
+        try:
+            j = self._get(f"{self.data_url}/v1beta1/news", {"symbols": "SPY,AAPL", "limit": 5, "sort": "desc",
+                                                            "include_content": "false"})
+            arts = (j or {}).get("news") or []
+            newest = max((_ts(a.get("created_at")) for a in arts if _ts(a.get("created_at"))), default=None)
+            out["news"] = {"http_status": 200, "articles": len(arts), "fields": sorted(arts[0].keys()) if arts else [],
+                           "sources": sorted({str(a.get("source", "")) for a in arts}),
+                           "newest_created_at": _iso(newest) if newest else None,
+                           "newest_age_min": round((now - newest).total_seconds() / 60, 1) if newest else None,
+                           "next_page_token": bool((j or {}).get("next_page_token")),
+                           "verdict": "AVAILABLE on this plan" if arts else "endpoint answered 200 but returned no article"}
+        except ProviderError as exc:
+            out["news"] = {"http_status": exc.http_status, "kind": exc.kind, "detail": exc.detail[:160],
+                           "verdict": "NOT on this plan (or refused)" if exc.kind == "AUTH" else f"{exc.kind}"}
+        try:
+            start = now - timedelta(days=90)
+            j = self._get(f"{self.data_url}/v1/corporate-actions", {"symbols": "AAPL,MSFT,NVDA", "types": "cash_dividend,forward_split",
+                                                                    "start": start.strftime("%Y-%m-%d"),
+                                                                    "end": now.strftime("%Y-%m-%d"), "limit": 100})
+            ca = (j or {}).get("corporate_actions") or {}
+            counts = {k: len(v or []) for k, v in ca.items()} if isinstance(ca, dict) else {}
+            out["corporate_actions"] = {"http_status": 200, "types_seen": counts,
+                                        "verdict": "AVAILABLE on this plan" if counts else "endpoint answered 200, no record in 90 days"}
+        except ProviderError as exc:
+            out["corporate_actions"] = {"http_status": exc.http_status, "kind": exc.kind, "detail": exc.detail[:160],
+                                        "verdict": "NOT on this plan (or refused)" if exc.kind == "AUTH" else f"{exc.kind}"}
+        return out
+
     def aggregates_many(self, symbols: list[str], tf: str, start: datetime, end: datetime) -> dict[str, list[Bar]]:
         timeframe = {"5m": "5Min", "1d": "1Day"}[tf]
         end = self._clip(end)

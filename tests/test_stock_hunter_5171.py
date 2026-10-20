@@ -177,3 +177,27 @@ def test_verify_stages_name_the_empty_stage():
     assert v == PASS and "evaluated=90" in line and "'history': 3" in line
     assert stages("INCOMPLETE", {})[0] == FAIL
 
+
+def test_the_catalyst_probe_measures_and_never_infers_earnings():
+    """docs/STOCK_HUNTER_CATALYSTS_AUDIT.md §6 — two read-only GETs; earnings is UNAVAILABLE in words."""
+    import httpx
+
+    from stockhunter.provider.alpaca import AlpacaProvider
+
+    def handler(req: httpx.Request) -> httpx.Response:
+        if req.url.path == "/v1beta1/news":
+            assert req.url.params["symbols"] == "SPY,AAPL"
+            return httpx.Response(200, json={"news": [{"id": 1, "headline": "h", "summary": "s", "source": "benzinga", "url": "u",
+                                                        "symbols": ["AAPL"], "created_at": "2026-10-20T14:02:00Z",
+                                                        "updated_at": "2026-10-20T14:02:00Z", "author": "a"}],
+                                             "next_page_token": None})
+        if req.url.path == "/v1/corporate-actions":
+            return httpx.Response(403, json={"message": "forbidden"})
+        return httpx.Response(404)
+
+    p = AlpacaProvider("k", "s", client=httpx.Client(transport=httpx.MockTransport(handler)), sleep=lambda s_: None)
+    out = p.catalyst_probe()
+    assert out["news"]["articles"] == 1 and out["news"]["sources"] == ["benzinga"] and "created_at" in out["news"]["fields"]
+    assert out["news"]["verdict"].startswith("AVAILABLE")
+    assert out["corporate_actions"]["http_status"] == 403 and out["corporate_actions"]["verdict"].startswith("NOT on this plan")
+    assert out["earnings"].startswith("EARNINGS DATA UNAVAILABLE")

@@ -1,3 +1,29 @@
+## 5.172 — Stock Hunter: the earnings/news DATA AUDIT (document + read-only probe); nothing classified yet
+
+**No schema change.** Deploys together with 5.171:
+
+    cd /srv/brotherbot && git pull --ff-only && docker compose build --no-cache app stockhunter && docker compose up -d app stockhunter && sleep 480 && docker compose exec -T app python -c "import app; print(app.__version__)" && docker compose exec -T stockhunter python -m scripts.stock_hunter_verify --scan --catalyst-probe
+
+Shyam re-approved the six Phase 1 decisions and ordered earnings, news and performance analysis —
+"first audit the current data provider's actual news, earnings-calendar and fundamental-data
+capabilities, costs, coverage and timestamps; do not buy a new API or subscription; keep it separate
+from the universe repair". **docs/STOCK_HUNTER_CATALYSTS_AUDIT.md** is that audit: the four classes
+A/B/C/D adopted verbatim; what Alpaca Basic offers (news via Benzinga — web-sourced, to be measured;
+corporate actions — dividends/splits/mergers, NOT earnings; earnings/estimates/guidance/fundamentals —
+NO endpoint, so class C is impossible today and the row must read EARNINGS DATA UNAVAILABLE); the free
+sources that could supply the rest (SEC EDGAR — official facts, no estimates, needs a User-Agent e-mail;
+Finnhub free — estimates, personal-use licence; Alpha Vantage free — calendar only, 25 calls/day) with
+cost, coverage, timestamps and a verdict each; the three evidence kinds (FACT / ESTIMATE /
+INTERPRETATION) every row must separate; the design this implies, NOT built; and the four decisions
+Shyam owes before anything is wired. This session's container cannot reach the vendors' documentation
+hosts, so every unmeasured provider claim in the document is marked web-sourced.
+
+Code: `AlpacaProvider.catalyst_probe` (two read-only GETs: `/v1beta1/news`, `/v1/corporate-actions`)
+and `scripts.stock_hunter_verify --catalyst-probe`, which prints `news source`, `corporate actions
+source` and `earnings source` rows — the last always NOT RUNNABLE with the sentence "EARNINGS DATA
+UNAVAILABLE — Alpaca Market Data has no … endpoint". No catalyst reaches a candidate, a signal or an
+alert; no direction is ever inferred from news.
+
 ## 5.171 — Stock Hunter: the universe audit — a duplicate bar is never a fault; the fund filter shows its evidence; the window has no tolerance; the feed is classified by what the plan refuses
 
 **No schema change.**
