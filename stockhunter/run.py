@@ -54,6 +54,13 @@ def job_universe(db, provider, now, s) -> dict:
         out = {"universe": info, "backfill": bf, "profiles": pf}
         heartbeat_finish(db, hb, now, "COMPLETE", out)
         return out
+    except ProviderError as exc:
+        # A provider refusal is a sentence, not a traceback: the kind
+        # (AUTH, RATE_LIMIT, HTTP_ERROR…) and what to do about it.
+        db.rollback()
+        log.error("universe job: provider %s — %s", exc.kind, exc.detail)
+        heartbeat_finish(db, hb, now, "FAILED", {}, f"provider {exc.kind}: {exc.detail[:200]}")
+        return {"fault": f"provider {exc.kind}: {exc.detail}"}
     except Exception as exc:  # noqa: BLE001
         log.exception("universe job fault")
         db.rollback()
@@ -162,6 +169,10 @@ def loop(provider, s) -> None:
 
 def main(argv=None) -> int:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(levelname)s %(message)s")
+    # httpx logs every request URL at INFO. A URL can carry a credential;
+    # this one no longer does (the key is a header), and the line is
+    # still noise. Secrets are never printed (Iron Rule 4).
+    logging.getLogger("httpx").setLevel(logging.WARNING)
     p = argparse.ArgumentParser(prog="stockhunter")
     p.add_argument("--once", action="store_true")
     p.add_argument("--job", default="all", choices=["all", "scan", "universe", "deliver", "outcomes"])

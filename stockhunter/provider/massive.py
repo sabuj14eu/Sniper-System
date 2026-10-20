@@ -13,8 +13,11 @@ a symbol that has not traded, halts = no new bars. A 429 or 5xx retries
 with backoff and is raised as ProviderError so the cycle records it;
 nothing here guesses a value for a call that failed.
 
-The API key goes on the query string as the vendor requires; it is
-never logged (the URL is scrubbed before any message).
+The API key travels in the `Authorization: Bearer` header, NEVER on the
+query string: a URL is what every HTTP library logs, and the first
+deploy printed `apiKey=…` in the container log (Iron Rule 4). A 401 or
+403 is raised as AUTH — "the provider rejected the key" — not as a
+generic HTTP error.
 """
 from __future__ import annotations
 
@@ -52,6 +55,7 @@ class MassiveProvider:
         self.delay_min = int(delay_min)
         self.timeout = timeout
         self._client = client or httpx.Client(timeout=timeout)
+        self._client.headers["Authorization"] = f"Bearer {api_key}"
         self._calls = 0
 
     def calls_made(self) -> int:
@@ -60,7 +64,6 @@ class MassiveProvider:
     # ── transport ────────────────────────────────────────────────────────
     def _get(self, path: str, params: dict | None = None) -> dict:
         params = dict(params or {})
-        params["apiKey"] = self.api_key
         url = path if path.startswith("http") else f"{self.base_url}{path}"
         endpoint = path.split("?")[0].replace(self.base_url, "")
         last: ProviderError | None = None
@@ -76,6 +79,9 @@ class MassiveProvider:
             except httpx.HTTPError as exc:
                 last = ProviderError("HTTP_ERROR", f"{type(exc).__name__}: {str(exc)[:120]}", endpoint)
                 continue
+            if r.status_code in (401, 403):
+                raise ProviderError("AUTH", f"provider rejected the API key ({r.status_code}) — "
+                                            "BB_STOCKHUNTER_MASSIVE_API_KEY is wrong or not set", endpoint, r.status_code)
             if r.status_code == 429:
                 last = ProviderError("RATE_LIMIT", "429 from provider", endpoint, 429)
                 continue

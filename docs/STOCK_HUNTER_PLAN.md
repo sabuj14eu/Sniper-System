@@ -748,6 +748,16 @@ service.
 - [x] `pytest -q` full suite green (see CHANGELOG 5.162); deploy block
       in CHANGELOG 5.162
 
+### 15.5a Learned on the first deploy (5.163)
+- A credential on a query string is a credential in every log line;
+  the key is a header now, and a test asserts it never appears in a URL.
+- The synthetic market is fabricated prices: shown and labelled, never
+  alerted. The first deploy sent synthetic alerts to the real operator
+  channel for a minute; `alert_on_synthetic` is false by default.
+- Shyam pastes commands verbatim (HANDOFF §2) — a placeholder in a
+  command becomes the value. A secret is entered through `read -r -s`,
+  never through a paste with a blank.
+
 ### 15.6 Not built in Phase 1, by design
 - the backtest harness (§9) and the paper-soak report — the validation
   phases; until they run every family is UNTESTED and the performance

@@ -42,7 +42,8 @@ def _now(day_offset: int = 0, hour_et: int = 15, minute: int = 35) -> datetime:
 def _settings(**kw):
     from stockhunter.settings import StockHunterSettings
 
-    base = dict(telegram_bot_token="operator-token", telegram_chat_id="100", provider="synthetic", daily_cap=15)
+    base = dict(telegram_bot_token="operator-token", telegram_chat_id="100", provider="synthetic", daily_cap=15,
+                alert_on_synthetic=True)   # the tests exercise the outbox on the synthetic market
     base.update(kw)
     return StockHunterSettings(**base)
 
@@ -135,6 +136,47 @@ def test_config_is_untested_and_a_hand_flipped_flag_is_refused(tmp_path):
     bad.write_text("rule: x\nvalidated: true\nfamilies: {}\n")
     with pytest.raises(ConfigError):
         load_thresholds(str(bad))
+
+
+def test_synthetic_prices_are_never_alerted_by_default(client):
+    """Fabricated prices are shown, labelled, and never sent (5.163)."""
+    from stockhunter.models import ShAlert, ShSignal
+    from stockhunter.provider.synthetic import SyntheticProvider
+
+    db = _db()
+    now = _now(9)
+    run = _scan(db, SyntheticProvider(now=now), now, _settings(alert_on_synthetic=False))
+    assert run.status == "COMPLETE" and run.counts["qualified"] >= 1
+    sigs = db.query(ShSignal).filter(ShSignal.session_date == _day(9)).all()
+    assert sigs and all(not s_.alert_eligible and "synthetic" in s_.alert_block_reason for s_ in sigs)
+    assert db.query(ShAlert).filter(ShAlert.cap_day == _day(9)).count() == 0
+    db.close()
+
+
+def test_massive_adapter_keeps_the_key_out_of_the_url_and_names_a_rejected_key():
+    import httpx
+
+    from stockhunter.provider.base import ProviderError
+    from stockhunter.provider.massive import MassiveProvider
+
+    seen = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append(request)
+        if request.url.path.startswith("/v3/reference/tickers"):
+            return httpx.Response(401, json={"status": "ERROR"})
+        return httpx.Response(200, json={"market": "open", "serverTime": "2026-10-20T15:35:00-04:00"})
+
+    p = MassiveProvider("sekrit-key", client=httpx.Client(transport=httpx.MockTransport(handler)))
+    p.market_status()
+    with pytest.raises(ProviderError) as exc:
+        p.tickers()
+    assert exc.value.kind == "AUTH" and "rejected" in exc.value.detail
+    for req in seen:
+        assert "sekrit-key" not in str(req.url)
+        assert req.headers["authorization"] == "Bearer sekrit-key"
+    with pytest.raises(ProviderError):
+        MassiveProvider("")
 
 
 # ── the clock ───────────────────────────────────────────────────────────
