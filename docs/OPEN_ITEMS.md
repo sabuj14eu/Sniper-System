@@ -1,3 +1,18 @@
+## 2026-10-20 (later) — STOCK HUNTER proposed, nothing built; six decisions owed by Shyam
+
+- **Proposal written:** `docs/STOCK_HUNTER_PLAN.md` — a separate research service (own container, own
+  `sh_*` tables, read-only page + `/api/v1/stocks/*`), Massive/Polygon Stocks Starter (~$29/mo,
+  15-min delayed, consolidated volume) as the data provider, Telegram through the existing per-user
+  path with an idempotent outbox, six phases with exit gates, the Quant Lab Law applied to its
+  thresholds (all UNTESTED until the harness runs).
+- **Not touched and never to be touched by it:** `webhooks.py`, the Pine contract, `agents/`, v7,
+  brain-v2, the executors. A test in Phase 1 enforces the forbidden imports and the absence of any
+  order field.
+- **Shyam decides (plan §14) before Phase 1:** provider tier (Starter vs real-time), ETFs in the
+  universe, extended-hours alerts, an operator Telegram channel, SMS in v1, the daily alert cap.
+- **Price check owed:** the provider prices in the plan are the last published ones I know; read the
+  pricing page once before paying.
+
 ## 2026-10-20 (13:30Z) — NO reset buttons (two laws); the kill-switch card instead (5.161); the daily cap re-arms itself (brain draft PR); what Shyam must set
 
 - **Refused, with the law named:** reset buttons on the platform (Iron Rule 1: nothing here instructs an
