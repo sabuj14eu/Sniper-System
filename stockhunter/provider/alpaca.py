@@ -1,12 +1,18 @@
 """Alpaca Market Data adapter — the FREE provider (Basic plan, 5.165).
 
 Why this one (docs/STOCK_HUNTER_FREE_DATA.md): the Basic plan costs
-nothing and serves consolidated SIP data delayed 15 minutes through the
-`delayed_sip` feed, which is the same tape-wide volume a paid Starter
-tier gives. The IEX feed is real time but IEX-only volume (a small share
-of the tape); it is allowed with `BB_STOCKHUNTER_ALPACA_FEED=iex` and
-every row then says so. 200 calls per minute; this adapter counts its
-calls and sleeps before the limit.
+nothing and serves the consolidated SIP tape for anything older than
+15 minutes. HOW THE DELAY WORKS ON THIS PLAN (learned on the box,
+5.168): there is no `delayed_sip` feed value — the data host answers
+`400 invalid feed` — the delay is enforced by REFUSING SIP requests that
+reach into the last 15 minutes. So this adapter asks for `feed=sip`
+with every request's `end` clipped to now − 16 min, and builds the
+snapshot from bars (today's partial daily bar, plus closed 5-minute
+bars for the witnesses) instead of from the latest-trade endpoint,
+which the plan withholds. The IEX feed is real time but IEX-only volume
+(a small share of the tape); `BB_STOCKHUNTER_ALPACA_FEED=iex` allows it
+and every row then says so. 200 calls per minute; this adapter counts
+its calls and sleeps before the limit.
 
 Endpoints (all GET):
   data   https://data.alpaca.markets/v2/stocks/snapshots?symbols=…&feed=…
@@ -33,11 +39,13 @@ from stockhunter.provider.base import Bar, MarketStatus, ProviderError, Snapshot
 
 DATA_URL = "https://data.alpaca.markets"
 TRADING_URL = "https://paper-api.alpaca.markets"
-FEEDS = ("delayed_sip", "iex", "sip")
-FEED_DELAY = {"delayed_sip": 15, "iex": 0, "sip": 0}
-FEED_NOTE = {"delayed_sip": "consolidated SIP, delayed 15 min",
-             "iex": "IEX only — real time, but IEX volume is a small share of the tape",
-             "sip": "consolidated SIP, real time (paid plan)"}
+FEEDS = ("sip", "iex")
+# sip on the Basic plan = the consolidated tape with the last 15 minutes
+# withheld; requests are clipped to now − CLIP_MIN so none is refused.
+FEED_DELAY = {"sip": 15, "iex": 0}
+CLIP_MIN = {"sip": 16, "iex": 0}
+FEED_NOTE = {"sip": "consolidated SIP tape; the last 15 minutes are withheld on the Basic plan (requests end at now − 16 min)",
+             "iex": "IEX only — real time, but IEX volume is a small share of the tape"}
 EXCHANGE_MIC = {"NYSE": "XNYS", "NASDAQ": "XNAS", "ARCA": "ARCX", "AMEX": "XASE", "BATS": "BATS", "OTC": "OTC"}
 FUND_WORDS = re.compile(r"\b(ETF|ETN|ETFs|Fund|Funds|Trust Series|iShares|SPDR|Vanguard|ProShares|Direxion|"
                         r"Invesco|WisdomTree|VanEck|Global X|ARK |Index|Bitcoin Trust|Ether Trust|"
@@ -75,7 +83,7 @@ class AlpacaProvider:
     name = "alpaca"
     prefers_many = True
 
-    def __init__(self, key: str, secret: str, feed: str = "delayed_sip", data_url: str = DATA_URL,
+    def __init__(self, key: str, secret: str, feed: str = "sip", data_url: str = DATA_URL,
                  trading_url: str = TRADING_URL, timeout: float = 20.0, client: httpx.Client | None = None,
                  sleep=time.sleep):
         if not key or not secret:
@@ -84,6 +92,7 @@ class AlpacaProvider:
             raise ProviderError("CONFIG", f"BB_STOCKHUNTER_ALPACA_FEED must be one of {FEEDS}, not {feed!r}")
         self.feed = feed
         self.delay_min = FEED_DELAY[feed]
+        self.clip_min = CLIP_MIN[feed]
         self.feed_note = FEED_NOTE[feed]
         self.data_url = data_url.rstrip("/")
         self.trading_url = trading_url.rstrip("/")
@@ -180,23 +189,51 @@ class AlpacaProvider:
             out.extend(bars)
         return out
 
+    def _clip(self, end: datetime) -> datetime:
+        limit = datetime.now(timezone.utc) - timedelta(minutes=self.clip_min)
+        return min(end, limit) if self.clip_min else end
+
     def snapshot_all(self, symbols: list[str] | None = None) -> list[Snapshot]:
+        """Built from BARS, not from the latest-trade endpoint the Basic
+        plan withholds: today's partial daily bar (open, high, low, last
+        close, volume so far) and yesterday's daily bar (prev close,
+        prev volume). For the witnesses (SPY, QQQ) the closed 5-minute
+        bars give a real `price_ts`; for every other symbol `price_ts`
+        is None and the scanner measures freshness from the survivor's
+        own 5-minute bars, never from this snapshot."""
+        from stockhunter import WITNESSES
+        from stockhunter.clock import previous_trading_day, to_et
+
         syms = symbols if symbols is not None else [t.symbol for t in self.tickers()]
+        now = datetime.now(timezone.utc)
+        end = self._clip(now)
+        today = to_et(end).date()
+        prev = previous_trading_day(today)
+        start = datetime(prev.year, prev.month, prev.day, 0, 0, tzinfo=ET).astimezone(timezone.utc)
+        daily = self.aggregates_many(syms, "1d", start, end)
+        wit = [w for w in WITNESSES if w in syms]
+        wit_bars = self.aggregates_many(wit, "5m", end - timedelta(hours=8), end) if wit else {}
         out: list[Snapshot] = []
-        for i in range(0, len(syms), SNAPSHOT_BATCH):
-            batch = syms[i:i + SNAPSHOT_BATCH]
-            j = self._get(f"{self.data_url}/v2/stocks/snapshots", {"symbols": ",".join(batch), "feed": self.feed})
-            for sym in batch:
-                s = (j or {}).get(sym) or {}
-                lt, mb, db_, pb = s.get("latestTrade") or {}, s.get("minuteBar") or {}, s.get("dailyBar") or {}, s.get("prevDailyBar") or {}
-                price = lt.get("p") if lt.get("p") is not None else mb.get("c")
-                pts = _ts(lt.get("t")) if lt.get("t") else (_ts(mb.get("t")) + timedelta(minutes=1) if mb.get("t") else None)
-                out.append(Snapshot(sym, price, pts, db_.get("o"), db_.get("h"), db_.get("l"), db_.get("v"),
-                                    pb.get("c"), pb.get("v")))
+        for sym in syms:
+            bars = sorted(daily.get(sym, []), key=lambda b: b.ts)
+            today_bar = next((b for b in bars if to_et(b.ts).date() == today), None)
+            prev_bar = next((b for b in reversed(bars) if to_et(b.ts).date() < today), None)
+            price = today_bar.close if today_bar else None
+            pts = None
+            wb = wit_bars.get(sym) or []
+            if wb:
+                price = wb[-1].close
+                pts = wb[-1].ts + timedelta(minutes=5)
+            out.append(Snapshot(sym, price, pts, today_bar.open if today_bar else None, today_bar.high if today_bar else None,
+                                today_bar.low if today_bar else None, today_bar.volume if today_bar else None,
+                                prev_bar.close if prev_bar else None, prev_bar.volume if prev_bar else None))
         return out
 
     def aggregates_many(self, symbols: list[str], tf: str, start: datetime, end: datetime) -> dict[str, list[Bar]]:
         timeframe = {"5m": "5Min", "1d": "1Day"}[tf]
+        end = self._clip(end)
+        if end <= start:
+            return {s: [] for s in symbols}
         out: dict[str, list[Bar]] = {s: [] for s in symbols}
         for i in range(0, len(symbols), BARS_BATCH):
             batch = symbols[i:i + BARS_BATCH]
