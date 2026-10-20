@@ -66,8 +66,9 @@ def build_universe(db: Session, provider, session_date: date, rule: dict, record
             return {"session_date": session_date.isoformat(), "existing": True, "rows": len(existing_rows),
                     "admitted": admitted, "built_by": tag}
         replaced = len(existing_rows)
-        db.query(ShUniverse).filter_by(session_date=session_date).delete(synchronize_session=False)
-        db.commit()
+        # The old list is replaced only once the new one is READY (5.167:
+        # the first build deleted first, then ran for minutes, and the
+        # table read "0 rows" meanwhile — an empty universe is a lie too).
     refs = provider.tickers()
     days = trading_days_back(session_date, int(rule.get("min_days", 20)))
     lo, hi = session_bounds(days[0])[0], session_bounds(days[-1])[0]
@@ -165,6 +166,8 @@ def build_universe(db: Session, provider, session_date: date, rule: dict, record
     cap = int(rule.get("max_symbols", 2500))
     if admitted > cap:
         raise UniverseTooBig(f"{admitted} admitted symbols exceed the hard cap {cap} — the scan refuses")
+    if replaced:
+        db.query(ShUniverse).filter_by(session_date=session_date).delete(synchronize_session=False)
     db.add_all(out_rows)
     db.commit()
     return {"session_date": session_date.isoformat(), "existing": False, "rows": len(out_rows),
