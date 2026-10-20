@@ -24,6 +24,8 @@ COPY tools ./tools
 # v5.162 — STOCK HUNTER, the separate research service (its own compose service runs
 # `python -m stockhunter.run`; the app only reads its tables)
 COPY stockhunter ./stockhunter
+# v5.167 — the Stock Hunter verification runs its lifecycle tests inside the container (sqlite test db)
+COPY tests ./tests
 
 # STATE IS NOT CONFIG AND MUST OUTLIVE THE IMAGE. Feed verification
 # results are what THIS MACHINE FOUND, and v5.68 wrote them to

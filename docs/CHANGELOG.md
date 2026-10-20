@@ -1,3 +1,29 @@
+## 5.167 — Stock Hunter: the real-data verification; the universe is replaced only once the new one is ready
+
+**No schema change.** The image now carries `tests/` (the verification runs the lifecycle tests inside the container, in a sqlite test database).
+
+    cd /srv/brotherbot && git pull --ff-only && docker compose build --no-cache app stockhunter && docker compose up -d app stockhunter && sleep 25 && docker compose exec -T app python -c "import app; print(app.__version__)"
+
+Shyam's validation checklist (2026-10-20 evening), answered with a script that runs ON THE BOX against the
+configured provider and prints PASS / FAIL / NOT RUNNABLE with the evidence (request time, provider
+timestamp, symbol, timeframe, HTTP status, freshness arithmetic):
+
+    cd /srv/brotherbot && docker compose exec -T stockhunter python -m scripts.stock_hunter_verify --scan --telegram-test --pytest
+
+- **Why five of six were stale in scan-20261020-200027:** that run was the SYNTHETIC market at
+  16:00 New York, tier AFTER_MARKET. The synthetic generator produces regular-session bars only, so in
+  the after-hours tier every symbol had "no closed bars today in this tier" (freshness UNKNOWN →
+  STALE_DATA); the sixth, BROKE, is the engineered broken bar. The 15-minute delay played no part.
+- **The universe read "0 rows" after the move to alpaca:** 5.166 deleted the synthetic list before
+  fetching the real one, and the Alpaca build takes minutes. The old list is now replaced only when the
+  new one is ready.
+- The verification sends ONE labelled TEST message to the operator channel on request and records the
+  API's `message_id` and date as "API accepted", never as "read by a human"; checks that no SENT alert
+  comes from a synthetic signal or from outside REGULAR; counts duplicate outbox keys (the unique
+  constraint forbids them); runs the lifecycle, cap, crash and dedup tests on SH-TEST-* ids in the
+  sqlite test database; and reports the harness as NOT RUNNABLE with the blocker named. No edge is
+  claimed.
+
 ## 5.166 — Stock Hunter: the universe follows the provider; the strip names the provider the last run used
 
 **No schema change.**
