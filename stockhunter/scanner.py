@@ -153,7 +153,11 @@ def _cycle(db, provider, now, s, cfg, urule, run, hb, record, delay, calls0) -> 
 
     # 3. snapshot + witnesses
     try:
-        snaps = {sn.symbol: sn for sn in provider.snapshot_all()}
+        if getattr(provider, "prefers_many", False):
+            want = [u.symbol for u in uni] + list(WITNESSES)
+            snaps = {sn.symbol: sn for sn in provider.snapshot_all(want)}
+        else:
+            snaps = {sn.symbol: sn for sn in provider.snapshot_all()}
     except ProviderError as exc:
         record(exc.kind, exc.endpoint, exc.detail, exc.http_status)
         return _finish(db, run, hb, now, "INCOMPLETE", f"snapshot: {exc.detail}", counts)
@@ -218,13 +222,33 @@ def _cycle(db, provider, now, s, cfg, urule, run, hb, record, delay, calls0) -> 
     rows: list[ShCandidate] = []
     rejected: dict[str, int] = {}
     data_ts_max = run.data_ts
+    if getattr(provider, "prefers_many", False) and survivors:
+        # Batched prefetch (Alpaca: ~200 symbols per call) so the loop
+        # below reads the store instead of calling once per symbol.
+        syms = [u.symbol for u, _, _, _ in survivors]
+        try:
+            got = provider.aggregates_many(syms, "5m", d0_lo, now)
+            from stockhunter.bars import upsert_bars
+            from stockhunter.clock import is_closed as _is_closed
+
+            upsert_bars(db, [b for bl in got.values() for b in bl if _is_closed(b.ts, "5m", now)], provider.name)
+            need_daily = [sym for sym in syms if len(load_bars(db, sym, "1d", daily_lo, daily_hi)) < 50]
+            if need_daily:
+                got = provider.aggregates_many(need_daily, "1d", daily_lo, daily_hi)
+                upsert_bars(db, [b for bl in got.values() for b in bl], provider.name)
+            db.commit()
+        except ProviderError as exc:
+            record(exc.kind, exc.endpoint, exc.detail, exc.http_status)
     for u, sn, pct, rv in survivors:
         sym = u.symbol
         try:
             have_prev = db.query(ShBar.id).filter_by(symbol=sym, tf="5m").filter(
                 ShBar.ts >= d0_lo, ShBar.ts < win_lo).count() >= 60
             start = win_lo if have_prev else d0_lo
-            _, problems = fetch_and_store(db, provider, sym, "5m", start, now, now)
+            if getattr(provider, "prefers_many", False) and load_bars(db, sym, "5m", win_lo, now):
+                problems = []           # prefetched above; integrity is checked at ingest
+            else:
+                _, problems = fetch_and_store(db, provider, sym, "5m", start, now, now)
             daily = load_bars(db, sym, "1d", daily_lo, daily_hi)
             if len(daily) < 50:
                 _, dproblems = fetch_and_store(db, provider, sym, "1d", daily_lo, daily_hi, now)

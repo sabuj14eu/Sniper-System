@@ -73,8 +73,15 @@ class SyntheticProvider:
         self._daily: dict[str, list[Bar]] = {}
         self._intraday: dict[tuple[str, date], list[Bar]] = {}
 
+    prefers_many = False
+
     def calls_made(self) -> int:
         return self._calls
+
+    def aggregates_many(self, symbols, tf, start, end):
+        from stockhunter.provider.base import aggregates_many_default
+
+        return aggregates_many_default(self, symbols, tf, start, end)
 
     # ── scenario helpers ─────────────────────────────────────────────────
     @property

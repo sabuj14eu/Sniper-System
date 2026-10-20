@@ -1,8 +1,8 @@
 {% extends "dash/_base.html" %}
-{% from "dash/stocks/_m.html" import num, pct, mil, fresh, chip, dir, yn, empty %}
+{% from "dash/stocks/_m.html" import num, pct, mil, fresh, chip, dir, yn, empty, testdata %}
 {% block content %}
 <div class="flex items-center justify-between mb-1 flex-wrap gap-2">
-  <h1 class="text-2xl font-bold text-white">🔎 {{ symbol }} · {{ family }}</h1>
+  <h1 class="text-2xl font-bold text-white">🔎 {{ symbol }} · {{ family }} {% if cand %}{{ testdata(cand.test_data) }}{% endif %}</h1>
   <a href="/stocks{% if run_id %}?run={{ run_id }}{% endif %}" class="text-xs text-brand">← screener</a>
 </div>
 {% include "dash/stocks/_strip.html" %}

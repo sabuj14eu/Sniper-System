@@ -80,7 +80,7 @@ def test_the_package_cannot_reach_an_executor():
                 for b in banned_imports:
                     assert not (n == b or n.startswith(b + ".")), (py.name, n)
                 if n.startswith("httpx"):
-                    assert py.name == "massive.py", (py.name, "httpx only in the vendor adapter")
+                    assert py.name in ("massive.py", "alpaca.py"), (py.name, "httpx only in a vendor adapter")
         for b in banned_text:
             assert b not in src, (py.name, b)
     # no model column for an order
@@ -177,6 +177,78 @@ def test_massive_adapter_keeps_the_key_out_of_the_url_and_names_a_rejected_key()
         assert req.headers["authorization"] == "Bearer sekrit-key"
     with pytest.raises(ProviderError):
         MassiveProvider("")
+
+
+def test_alpaca_adapter_free_feed_batches_pages_and_keeps_secrets_in_headers():
+    """5.165 — the FREE provider. Mock transport: no network."""
+    import json
+
+    import httpx
+
+    from stockhunter.clock import calendar_state, two_witnesses
+    from stockhunter.provider.alpaca import AlpacaProvider
+    from stockhunter.provider.base import ProviderError
+
+    seen: list[httpx.Request] = []
+
+    def handler(req: httpx.Request) -> httpx.Response:
+        seen.append(req)
+        path, q = req.url.path, dict(req.url.params)
+        if path == "/v2/clock":
+            return httpx.Response(200, json={"is_open": False, "timestamp": "2026-10-20T17:05:00-04:00"})
+        if path == "/v2/assets":
+            return httpx.Response(200, json=[
+                {"symbol": "NVDA", "name": "NVIDIA Corporation Common Stock", "exchange": "NASDAQ", "tradable": True},
+                {"symbol": "ARKK", "name": "ARK Innovation ETF", "exchange": "ARCA", "tradable": True},
+                {"symbol": "SPY", "name": "SPDR S&P 500 ETF Trust", "exchange": "ARCA", "tradable": True},
+                {"symbol": "DEAD", "name": "Delisted Co", "exchange": "NYSE", "tradable": False},
+            ])
+        if path == "/v2/stocks/snapshots":
+            syms = q["symbols"].split(",")
+            assert q["feed"] == "delayed_sip" and len(syms) <= 100
+            return httpx.Response(200, json={s_: {"latestTrade": {"t": "2026-10-20T19:20:00.123Z", "p": 10.5 + i},
+                                                  "dailyBar": {"o": 10, "h": 11, "l": 9.5, "c": 10.5, "v": 1000},
+                                                  "prevDailyBar": {"c": 10.0, "v": 900}} for i, s_ in enumerate(syms)})
+        if path == "/v2/stocks/bars":
+            assert q["timeframe"] in ("5Min", "1Day") and q["feed"] == "delayed_sip" and q["adjustment"] == "split"
+            if q.get("page_token") == "p2":
+                return httpx.Response(200, json={"bars": {"B": [{"t": "2026-10-20T13:35:00Z", "o": 1, "h": 2, "l": 0.5, "c": 1.5, "v": 7}]},
+                                                 "next_page_token": None})
+            return httpx.Response(200, json={"bars": {"A": [{"t": "2026-10-20T13:30:00Z", "o": 1, "h": 2, "l": 0.5, "c": 1.5, "v": 5, "vw": 1.4, "n": 3}]},
+                                             "next_page_token": "p2"})
+        return httpx.Response(404)
+
+    p = AlpacaProvider("key-id", "sekrit", client=httpx.Client(transport=httpx.MockTransport(handler)), sleep=lambda s_: None)
+    assert p.delay_min == 15 and p.prefers_many
+    ms = p.market_status()
+    assert ms.market == "closed-or-extended"
+    cal = calendar_state(_now(0, hour_et=17, minute=5))
+    assert two_witnesses(cal, ms.market)["state"] == "AFTER_MARKET"       # confirms "not regular"; the calendar names the tier
+    assert two_witnesses(calendar_state(_now(0)), ms.market)["state"] == "UNKNOWN"   # contradicts REGULAR
+    refs = {t.symbol: t for t in p.tickers()}
+    assert refs["NVDA"].type == "CS" and refs["NVDA"].exchange == "XNAS"
+    assert refs["ARKK"].type == "ETF?" and refs["SPY"].type == "ETF?" and "DEAD" not in refs
+    snaps = p.snapshot_all([f"S{i}" for i in range(230)])
+    assert len(snaps) == 230 and snaps[0].price_ts.isoformat().startswith("2026-10-20T19:20:00")
+    bars = p.aggregates_many(["A", "B"], "5m", _now(0) - timedelta(hours=8), _now(0))
+    assert len(bars["A"]) == 1 and len(bars["B"]) == 1 and bars["A"][0].vwap == 1.4
+    for req in seen:
+        assert "sekrit" not in str(req.url) and "key-id" not in str(req.url)
+        assert req.headers["apca-api-secret-key"] == "sekrit" and req.headers["apca-api-key-id"] == "key-id"
+    with pytest.raises(ProviderError):
+        AlpacaProvider("", "")
+    with pytest.raises(ProviderError):
+        AlpacaProvider("k", "s", feed="nope")
+    # a rejected credential is AUTH, named
+    bad = AlpacaProvider("k", "s", client=httpx.Client(transport=httpx.MockTransport(lambda r: httpx.Response(403))), sleep=lambda s_: None)
+    with pytest.raises(ProviderError) as exc:
+        bad.tickers()
+    assert exc.value.kind == "AUTH"
+
+
+def test_synthetic_rows_are_labelled_test_data(user_client, client):
+    r = user_client.get("/stocks")
+    assert "TEST DATA" in r.text
 
 
 # ── the clock ───────────────────────────────────────────────────────────

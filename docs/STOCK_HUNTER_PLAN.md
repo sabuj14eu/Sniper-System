@@ -613,7 +613,13 @@ the API calls, never a second computation.
 
 ## 14. The six decisions — CONFIRMED by Shyam, 2026-10-20
 
-1. **Provider tier: Starter for Phase 1.** The delay is a PROVIDER PROPERTY
+1. **Provider: AMENDED 2026-10-20 evening — no paid subscription.** Shyam
+   cannot carry a data fee; Stock Hunter runs on the FREE Alpaca Basic plan
+   (`provider=alpaca`, `feed=delayed_sip`: consolidated SIP delayed 15 min,
+   see docs/STOCK_HUNTER_FREE_DATA.md). The Massive Starter adapter stays
+   as the paid upgrade path; switching is one setting. The original
+   decision text follows for the record.
+   **Provider tier: Starter for Phase 1.** The delay is a PROVIDER PROPERTY
    (`provider.delay_min`, from `BB_STOCKHUNTER_PROVIDER_DELAY_MIN`, 15 on
    Starter). Every freshness window, every row and every alert reads it from
    there; upgrading to real-time is a plan change on the provider's side and

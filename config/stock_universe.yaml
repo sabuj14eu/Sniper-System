@@ -7,7 +7,7 @@
 # candidates.
 
 rule: universe-v1
-exchanges: [XNYS, XNAS, ARCX]        # NYSE, Nasdaq, NYSE Arca — no OTC
+exchanges: [XNYS, XNAS, ARCX, XASE]  # NYSE, Nasdaq, NYSE Arca, NYSE American — no OTC
 types: [CS]                          # common stock; ETF/ETN/FUND/WARRANT/UNIT/PFD/RIGHT are out
 include_etfs: false
 min_price: 5.0                       # USD, last close

@@ -1,5 +1,5 @@
 {% extends "dash/_base.html" %}
-{% from "dash/stocks/_m.html" import num, pct, mil, fresh, chip, dir, yn, empty %}
+{% from "dash/stocks/_m.html" import num, pct, mil, fresh, chip, dir, yn, empty, testdata %}
 {% block content %}
 <div class="flex items-center justify-between mb-1 flex-wrap gap-2">
   <h1 class="text-2xl font-bold text-white">📡 Stock Signals</h1>
@@ -26,7 +26,7 @@
 {% for s in rows %}
 <tr class="border-b border-slate-800/60 hover:bg-slate-800/40">
   <td class="px-2 py-1.5 whitespace-nowrap">{{ s.qualified_at_et }}</td>
-  <td class="px-2 py-1.5 font-bold text-white"><a href="/stocks/signal/{{ s.signal_id }}">{{ s.symbol }}</a></td>
+  <td class="px-2 py-1.5 font-bold text-white"><a href="/stocks/signal/{{ s.signal_id }}">{{ s.symbol }}</a> {{ testdata(s.test_data) }}</td>
   <td class="px-2 py-1.5">{{ s.family }}</td><td class="px-2 py-1.5">{{ dir(s.direction) }}</td>
   <td class="px-2 py-1.5 text-right">{{ num(s.price_at_qualify) }}</td><td class="px-2 py-1.5 text-right">{{ num(s.levels.entry) }}</td><td class="px-2 py-1.5 text-right text-rose-300">{{ num(s.levels.sl) }}</td><td class="px-2 py-1.5 text-right text-emerald-300">{{ num(s.levels.tp1) }}</td><td class="px-2 py-1.5 text-right text-emerald-300">{{ num(s.levels.tp2) }}</td>
   <td class="px-2 py-1.5 text-right">{{ num(s.rvol_at_qualify,1) }}×</td><td class="px-2 py-1.5 text-right">{{ pct(s.pct_change_at_qualify) }}</td>

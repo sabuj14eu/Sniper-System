@@ -58,8 +58,15 @@ class MassiveProvider:
         self._client.headers["Authorization"] = f"Bearer {api_key}"
         self._calls = 0
 
+    prefers_many = False
+
     def calls_made(self) -> int:
         return self._calls
+
+    def aggregates_many(self, symbols, tf, start, end):
+        from stockhunter.provider.base import aggregates_many_default
+
+        return aggregates_many_default(self, symbols, tf, start, end)
 
     # ── transport ────────────────────────────────────────────────────────
     def _get(self, path: str, params: dict | None = None) -> dict:

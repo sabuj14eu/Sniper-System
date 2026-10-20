@@ -1,8 +1,8 @@
 {% extends "dash/_base.html" %}
-{% from "dash/stocks/_m.html" import num, pct, mil, fresh, chip, dir, yn, empty %}
+{% from "dash/stocks/_m.html" import num, pct, mil, fresh, chip, dir, yn, empty, testdata %}
 {% block content %}
 <div class="flex items-center justify-between mb-1 flex-wrap gap-2">
-  <h1 class="text-2xl font-bold text-white">📡 {{ sig.symbol if sig else signal_id }} {% if sig %}{{ dir(sig.direction) }}{% endif %}</h1>
+  <h1 class="text-2xl font-bold text-white">📡 {{ sig.symbol if sig else signal_id }} {% if sig %}{{ dir(sig.direction) }} {{ testdata(sig.test_data) }}{% endif %}</h1>
   <a href="/stocks/signals" class="text-xs text-brand">← signals</a>
 </div>
 {% include "dash/stocks/_strip.html" %}

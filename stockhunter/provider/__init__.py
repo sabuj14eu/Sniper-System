@@ -16,6 +16,11 @@ def make_provider(settings=None, **kw):
         from stockhunter.provider.fixture import FixtureProvider
 
         return FixtureProvider(s.fixture_dir, delay_min=s.provider_delay_min, **kw)
+    if kind == "alpaca":
+        from stockhunter.provider.alpaca import AlpacaProvider
+
+        return AlpacaProvider(key=s.alpaca_key, secret=s.alpaca_secret, feed=s.alpaca_feed,
+                              data_url=s.alpaca_data_url, trading_url=s.alpaca_trading_url, **kw)
     if kind == "massive":
         from stockhunter.provider.massive import MassiveProvider
 
