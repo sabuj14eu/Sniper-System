@@ -23,6 +23,7 @@ import time
 from datetime import datetime, timedelta, timezone
 
 from stockhunter.clock import CLOSED, ET, REGULAR, aware, calendar_state, is_trading_day
+from stockhunter.provider.base import ProviderError
 from stockhunter.settings import get_sh_settings
 
 log = logging.getLogger("stockhunter")
@@ -177,7 +178,17 @@ def main(argv=None) -> int:
     kind = a.provider or s.provider
     if kind == "synthetic":
         kw["now"] = now
-    provider = make_provider(s, kind=kind, **kw)
+    try:
+        provider = make_provider(s, kind=kind, **kw)
+    except ProviderError as exc:
+        # A missing key is NOT CONFIGURED, said once, clearly — not a
+        # traceback every restart. The container sleeps so docker's
+        # restart policy does not spin; the page shows the same words.
+        log.error("provider %s NOT CONFIGURED: %s — set the BB_STOCKHUNTER_* values in .env and "
+                  "`docker compose up -d stockhunter`", kind, exc.detail)
+        if not a.once:
+            time.sleep(300)
+        return 2
     if a.once:
         db = _db()
         try:
