@@ -311,6 +311,9 @@ def _cycle(db, provider, now, s, cfg, urule, run, hb, record, delay, calls0) -> 
     regular_only_alerts = bool(getattr(s, "alerts_regular_session_only", True))
     eligible = w["agree"] and (tier == REGULAR or not regular_only_alerts)
     block = "" if eligible else ("extended hours — display only (decision 3)" if tier != REGULAR else w["reason"])
+    if provider.name == "synthetic" and not getattr(s, "alert_on_synthetic", False):
+        eligible, block = False, "synthetic market — fabricated prices are never alerted"
+
     upd_r = float((cfg.get("levels") or {}).get("update_threshold_r", 0.25))
     alert_counts = {"pending": 0, "capped": 0, "duplicate": 0, "skipped": 0}
     events = 0

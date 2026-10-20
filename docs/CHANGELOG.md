@@ -1,3 +1,22 @@
+## 5.163 — Stock Hunter: the key never in a URL; synthetic prices never alerted; a refused key is one line
+
+**No schema change.**
+
+    cd /srv/brotherbot && git pull --ff-only && docker compose build --no-cache app stockhunter && docker compose up -d app stockhunter && sleep 25 && docker compose exec -T app python -c "import app; print(app.__version__)" && docker compose logs --tail 10 stockhunter
+
+Found on the first deploy (2026-10-20 19:13Z, Shyam's paste):
+- **The API key was on the query string and httpx logged the URL** — `apiKey=…` in the container log.
+  Only the placeholder text printed this time; a real key would have too (Iron Rule 4). The key now
+  travels in the `Authorization: Bearer` header; the httpx logger is silenced; a test sends a request
+  through a mock transport and asserts the key is absent from every URL.
+- **The synthetic market alerted the real operator channel.** Synthetic prices are fabricated and
+  the brief says fabricated prices are never sent. A signal from the synthetic provider is now
+  `alert_eligible = false` ("synthetic market — fabricated prices are never alerted") unless
+  `BB_STOCKHUNTER_ALERT_ON_SYNTHETIC=true` (tests only). Rows still show, labelled `source: synthetic`.
+- **401/403 is AUTH, said once**: "provider rejected the API key (401) — BB_STOCKHUNTER_MASSIVE_API_KEY
+  is wrong or not set", in the log and on the admin page, instead of a traceback per cycle.
+- Tests: 2 added to `tests/test_stock_hunter_5162.py` (22).
+
 ## 5.162 — STOCK HUNTER v1: a separate, non-executable research scanner for US stocks
 
 **Schema change — twelve new TABLES, all prefixed `sh_` (create_all creates them; no column is added

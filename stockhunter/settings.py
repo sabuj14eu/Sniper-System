@@ -38,6 +38,10 @@ class StockHunterSettings(BaseSettings):
     daily_cap: int = 15
     # Decision 3: alerts only in the regular US session.
     alerts_regular_session_only: bool = True
+    # The synthetic market is FABRICATED prices. They are shown (every row
+    # says `source: synthetic`) and never alerted: the first deploy ran
+    # synthetic against the real operator channel. Tests set this true.
+    alert_on_synthetic: bool = False
 
     config_path: str = str(ROOT / "config" / "stock_hunter.yaml")
     universe_path: str = str(ROOT / "config" / "stock_universe.yaml")
