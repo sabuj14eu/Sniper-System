@@ -605,7 +605,7 @@ def test_outcomes_come_from_stored_closed_bars(client):
 
 PAGES = ["/stocks", "/stocks?direction=BUY&sort=rvol&order=asc&min_rvol=1&status=QUALIFIED,MISSED",
          "/stocks?q=ALPHA&confirmed=1", "/stocks/signals", "/stocks/signals?status=ACTIVE&days=30",
-         "/stocks/alerts", "/stocks/settings", "/stocks/performance", "/stocks/universe",
+         "/stocks/alerts", "/stocks/cards", "/stocks/settings", "/stocks/performance", "/stocks/universe",
          "/stocks/universe?admitted=no", "/stocks/runs"]
 
 

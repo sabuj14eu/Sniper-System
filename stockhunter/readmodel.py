@@ -343,6 +343,35 @@ def trade_card(db: Session, signal_id: str, now: datetime, cfg: dict | None = No
     return d
 
 
+def session_cards(db: Session, now: datetime, cfg: dict | None = None, limit: int = 40) -> dict:
+    """The SESSION page of pending-order cards (5.177, Shyam: "one page like the New York quick-look
+    card, so I do not need a hundred Telegram messages"). Every signal of the current session date,
+    alerted ones first, each as its card with its decision chain. Cards are written once (the signal's
+    record) and frozen; the state word beside a card is a replay of closed candles, never a fill record."""
+    from stockhunter.clock import calendar_state
+
+    cal = calendar_state(aware(now))
+    sd = cal.session_date
+    cfg = cfg or load_thresholds()
+    sigs = (db.query(ShSignal).filter(ShSignal.session_date == sd, ShSignal.data_source != "synthetic")
+            .order_by(ShSignal.created_at.desc()).limit(limit).all())
+    alerted = {a.signal_id for a in db.query(ShAlert.signal_id).filter(ShAlert.kind == "NEW", ShAlert.status.in_(("PENDING", "SENDING", "SENT")),
+                                                                      ShAlert.signal_id.in_([s.signal_id for s in sigs] or [""])).all()}
+    cards = []
+    for sg in sigs:
+        d = trade_card(db, sg.signal_id, now, cfg)
+        d["alerted"] = sg.signal_id in alerted
+        d["chain"] = [event_dict(e) for e in db.query(ShSignalEvent).filter_by(signal_id=sg.signal_id).order_by(ShSignalEvent.seq).all()]
+        cards.append(d)
+    cards.sort(key=lambda c: (not c["alerted"], c["status"] != "ACTIVE", -(c.get("score") or 0)))
+    counts = {"cards": len(cards), "alerted": sum(1 for c in cards if c["alerted"]),
+              "waiting": sum(1 for c in cards if c["entry_state"] == "WAITING_FOR_ENTRY" and c["status"] == "ACTIVE"),
+              "entered": sum(1 for c in cards if c["entry_state"] == "TRIGGERED"),
+              "closed": sum(1 for c in cards if c["status"] != "ACTIVE")}
+    return {"session_date": sd.isoformat(), "tier": cal.state, "tier_reason": cal.reason, "written_at": _iso(now),
+            "written_at_et": _et(now), "cards": cards, "counts": counts, "rule": "stock-session-cards-v1"}
+
+
 # ── alerts ledger ───────────────────────────────────────────────────────
 
 def alerts_for(db: Session, viewer_user_id: int | None, is_admin: bool, status: str = "", since: datetime | None = None,

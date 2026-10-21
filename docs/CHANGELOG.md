@@ -1,3 +1,20 @@
+## 5.177 — Stock Hunter: the SESSION page of pending-order cards (/stocks/cards); the catalyst words the plan requires
+
+**No schema change.**
+
+    cd /srv/brotherbot && git pull --ff-only && docker compose build --no-cache app stockhunter && docker compose up -d app stockhunter && sleep 480 && docker compose exec -T app python -c "import app; print(app.__version__)"
+
+Shyam (2026-10-21, 16:13Z, with 5.176 on the box and Release A visibly working: AVEX's gap setup "0.71 R
+past entry — do not chase"): "one page like the New York quick-look card, so I do not need a hundred
+Telegram messages". `/stocks/cards` (nav: Stock Cards; linked from the screener — not "orders": the route guard forbids executor words in a path, rightly): every
+signal of the current session date, alerted ones first, each as its card — order type, entry, SL,
+TP1/TP2, risk and RR, distance in ATR at writing, written time and the bar behind it, data label and
+age NOW, window, the decision word, and the decision chain (NEW → TRIGGERED → …). Synthetic rows never
+make a card; an empty session reads NO CARD ("zero is a valid day"). Footer: not an automatic order ·
+levels frozen at writing · a state word is a replay of closed candles, not a fill record. Also: the
+candidate rows' catalyst column now reads `NEWS NOT VERIFIED · EARNINGS DATA UNAVAILABLE` instead of
+"NOT AVAILABLE (provider tier)".
+
 ## 5.176 — Stock Hunter: the pending-order CARD (one page, information only); the SEC User-Agent address recorded in .env only
 
 **No schema change.**

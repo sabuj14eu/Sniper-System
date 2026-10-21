@@ -219,3 +219,28 @@ def test_the_pending_order_card_is_one_page_of_the_signals_own_numbers(user_clie
     assert user_client.get("/stocks/signal/SH-NOPE/card").status_code == 200
     assert trade_card(db, "SH-NOPE", now) is None
     db.close()
+
+
+def test_the_session_page_lists_todays_cards_alerted_first_and_never_synthetic(user_client, client):
+    """5.177 — one page of the session's pending-order cards; zero cards is a valid day."""
+    from stockhunter.models import ShSignal
+    from stockhunter.readmodel import session_cards
+
+    db = _db()
+    now = _now(22)
+    sg = db.query(ShSignal).filter(ShSignal.session_date == _day(22)).first()
+    assert sg is not None
+    p = session_cards(db, now)
+    assert p["session_date"] == _day(22).isoformat() and p["counts"]["cards"] == 0     # synthetic rows never make a card
+    sg.data_source = "fixture-pretend"
+    db.commit()
+    p = session_cards(db, now)
+    assert p["counts"]["cards"] >= 1 and p["cards"][0]["chain"][0]["kind"] == "NEW" and "card" in p["cards"][0]
+    # the page reads the REAL current session (not the test day): it renders, and says NO CARD or lists cards
+    r = user_client.get("/stocks/cards")
+    assert r.status_code == 200 and "Pending-order cards" in r.text and "not an automatic order" in r.text
+    assert ("NO CARD" in r.text) or ("decision chain" in r.text)
+    sg.data_source = "synthetic"
+    db.commit()
+    assert session_cards(db, now)["counts"]["cards"] == 0
+    db.close()
