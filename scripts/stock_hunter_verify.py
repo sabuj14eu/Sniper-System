@@ -353,10 +353,35 @@ def main(argv=None) -> int:
         why = db.query(ShCandidate.reject_reason, func.count(ShCandidate.id)).filter(ShCandidate.run_id == last_run.run_id, ShCandidate.status != "QUALIFIED") \
             .group_by(ShCandidate.reject_reason).order_by(func.count(ShCandidate.id).desc()).limit(5).all()
         src = (last_run.provider or {}).get("name")
-        row("scanner operation", PASS if last_run.status == "COMPLETE" else FAIL,
+        if last_run.status == "RUNNING":
+            age_s = (datetime.now(timezone.utc) - last_run.started_at.replace(tzinfo=last_run.started_at.tzinfo or timezone.utc)).total_seconds()
+            row("scanner operation", UNK if age_s < 600 else FAIL,
+                f"last run {last_run.run_id} is RUNNING ({age_s:.0f}s since start) — not a fault; a scan with the event gate takes "
+                f"~30–90 s (one news call + one EDGAR call per symbol). {'ABANDONED?' if age_s >= 600 else 'See the last COMPLETE run below.'}")
+            last_run = (db.query(ShScanRun).filter(ShScanRun.job == "scan", ShScanRun.status != "RUNNING")
+                        .order_by(ShScanRun.started_at.desc()).first()) or last_run
+            st = db.query(ShCandidate.status, func.count(ShCandidate.id)).filter(ShCandidate.run_id == last_run.run_id).group_by(ShCandidate.status).all()
+            why = db.query(ShCandidate.reject_reason, func.count(ShCandidate.id)).filter(ShCandidate.run_id == last_run.run_id, ShCandidate.status != "QUALIFIED") \
+                .group_by(ShCandidate.reject_reason).order_by(func.count(ShCandidate.id).desc()).limit(5).all()
+        row("scanner operation (last finished)" if last_run.status != "RUNNING" else "scanner operation", PASS if last_run.status == "COMPLETE" else FAIL,
             f"last run {last_run.run_id} status={last_run.status} reason={last_run.reason!r} tier={last_run.tier} provider={src} counts={last_run.counts} "
             f"statuses={dict(st)} reasons={[(r[:70], n) for r, n in why]} witness={(last_run.witness or {}).get('feed')}")
         row("scanner stages (last run)", *stages(last_run.status, last_run.counts or {}))
+        # agreement (5.181): the cards page, the run row and the signal ledger must name the same run and counts
+        try:
+            from stockhunter.readmodel import session_cards
+            pg = session_cards(db, datetime.now(timezone.utc))
+            pr = pg.get("run") or {}
+            n_new_sigs = db.query(ShSignal).filter(ShSignal.first_run_id == last_run.run_id).count()
+            n_touched = db.query(ShSignal).filter(ShSignal.last_run_id == last_run.run_id).count()
+            q = (last_run.counts or {}).get("qualified")
+            agree = (pr.get("run_id") == last_run.run_id)
+            row("run / cards / ledger agree", PASS if (agree and q is not None and n_new_sigs <= q) else UNK,
+                f"run row {last_run.run_id} {last_run.status} qualified={q} | cards page reads run {pr.get('run_id')} ({pr.get('status')}, ok={pr.get('ok')}) "
+                f"| ledger: signals first created by this run={n_new_sigs}, signals touched by it={n_touched} (qualified rows re-seen keep their signal) "
+                f"| session: {pg['counts']}")
+        except Exception as exc:  # noqa: BLE001
+            row("run / cards / ledger agree", UNK, f"{type(exc).__name__}: {str(exc)[:120]}")
 
     # controlled scan now
     if a.scan and provider is not None:
