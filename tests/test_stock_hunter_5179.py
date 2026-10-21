@@ -88,7 +88,7 @@ def test_gate_f_six_cases_with_their_verdicts(client, capsys):
     n = v["NEWSY"]["news"]
     assert v["NEWSY"]["class"] == "B" and v["NEWSY"]["decision"] == "ALLOW" and n["status"] == "NEWS VERIFIED"
     assert n["items"][0]["source"] == "benzinga" and n["items"][0]["published_at"].startswith("2026-10-21T13:00") and n["items"][0]["ticker_match"]
-    assert n["items"][0]["tone"] == "positive" and n["items"][0]["tone_kind"] == "INTERPRETATION"
+    assert n["items"][0]["tone"] == "positive" and n["items"][0]["tone_kind"] == "DIRECTIONAL INTERPRETATION"
     # 3. no relevant news, no filing: class A, ALLOW, NO VERIFIED CATALYST / NO RELEVANT FILING
     assert v["QUIET"]["class"] == "A" and v["QUIET"]["decision"] == "ALLOW"
     assert v["QUIET"]["news"]["status"] == "NO VERIFIED CATALYST" and v["QUIET"]["filings"]["status"] == "NO RELEVANT FILING"
@@ -229,5 +229,87 @@ def test_a_gate_fault_flags_every_row_and_never_ends_the_cycle(client):
     assert db.query(ShProviderEvent).filter_by(run_id=run.run_id, kind="GATE_FAULT").count() == 1
     from stockhunter.models import ShScanRun
     db.query(ShScanRun).filter(ShScanRun.provider["name"].as_string() == "fixture-pretend").delete(synchronize_session=False)
+    db.commit()
+    db.close()
+
+
+# ── 5.181: relevance is its own judgement; a run is RUNNING until it finishes ──
+
+def test_news_relevance_separates_fact_relevance_and_tone(client, capsys):
+    """Shyam's regression set: relevant positive · relevant negative · irrelevant roundup · analyst note ·
+    official filing · nothing found · provider failure · stale · duplicate. Several articles never ALLOW
+    by themselves; an earnings-like headline is never proof of an earnings event."""
+    from stockhunter.catalysts import check_symbols, judge, name_tokens, relevance
+    from stockhunter.config import load_thresholds
+
+    ccfg = load_thresholds()["catalysts"]
+    assert "super micro" in name_tokens("Super Micro Computer, Inc. Common Stock") and "supermicro" in name_tokens("Super Micro Computer, Inc.")
+    assert name_tokens("Capital One Financial Corporation") == ["capital", "capital one", "capitalone"]
+    roundup = _art("SMCI", "SpaceX Jumps 10%, Nasdaq 100 Rises as AI Trade Returns: Stock Market Today", id_=1)
+    roundup["symbols"] = [f"S{i}" for i in range(38)] + ["SMCI"]
+    assert relevance(roundup, "SMCI", "Super Micro Computer, Inc.", 3)[0] == "IRRELEVANT"
+    analyst = _art("COF", "BMO Capital Maintains Market Perform on Capital One Financial", id_=2)
+    assert relevance(analyst, "COF", "Capital One Financial Corporation", 3)[0] == "ANALYST"
+    named = _art("SMCI", "Supermicro Reports Preliminary September Quarter Gross Margin Update", id_=3)
+    assert relevance(named, "SMCI", "Super Micro Computer, Inc.", 3)[0] == "RELEVANT"
+    db = _db()
+    names = {"SMCI": "Super Micro Computer, Inc.", "COF": "Capital One Financial Corporation", "RNEG": "Red Negative Corp", "GRP": "Group Only Corp"}
+    neg = _art("RNEG", "Red Negative Corp misses estimates, cuts guidance", id_=4)
+    stale = _art("SMCI", "Supermicro stale item", hours_ago=30, id_=5)
+    dup = dict(named, id=6, source="fiscal.ai")
+    grp = _art("GRP", "Nasdaq Gains 1%; Thermo Fisher Scientific Posts Upbeat Earnings", id_=7)
+    grp["symbols"] = ["GRP", "TMO", "WGO", "AVEX", "TLX"]
+    p = _alpaca([roundup, analyst, named, neg, stale, dup, grp])
+    facts = check_symbols(db, p, None, list(names), NOW, {**ccfg}, names=names)
+    db.commit()
+    allow = {**ccfg, "on_filings_unavailable": "ALLOW"}
+    v = {s_: judge(s_, "BUY", facts[s_], NOW, allow, name=names[s_]) for s_ in names}
+    # SMCI: one relevant (named), one roundup ignored, the stale one ignored, the duplicate counted once → class B
+    n = v["SMCI"]["news"]
+    assert n["found"] == 2 and n["relevant"] == 1 and n["irrelevant"] == 1 and n["stale_ignored"] == 1 and n["duplicates_ignored"] == 1
+    assert v["SMCI"]["class"] == "B" and "NOT proof of an earnings event" in v["SMCI"]["class_reason"]
+    assert v["SMCI"]["earnings"]["released"] is None and v["SMCI"]["earnings"]["upcoming"].startswith("EARNINGS DATA UNAVAILABLE")
+    # COF: an analyst note only → class A (not a catalyst), the note kept as evidence
+    assert v["COF"]["class"] == "A" and v["COF"]["news"]["analyst"] == 1 and v["COF"]["news"]["status"] == "NO VERIFIED CATALYST"
+    # GRP: a roundup only → class A, "found, none company-specific"
+    assert v["GRP"]["class"] == "A" and "none company-specific" in v["GRP"]["class_reason"] and v["GRP"]["news"]["found"] == 1
+    # RNEG: relevant negative against a BUY → class D, FLAG; the same article with a SELL → class B, ALLOW
+    assert v["RNEG"]["class"] == "D" and v["RNEG"]["decision"] == "FLAG"
+    sell = judge("RNEG", "SELL", facts["RNEG"], NOW, allow, name=names["RNEG"])
+    assert sell["class"] == "B" and sell["decision"] == "ALLOW"
+    # roundup tone never flags: SMCI BUY with the positive roundup and a neutral named article → no conflict
+    assert v["SMCI"]["conflict"] is None
+    # every item keeps the evidence: headline, source, url, published_at, ticker match, relevance + why, tone kind
+    it = v["SMCI"]["news"]["items"][0]
+    for k in ("headline", "source", "url", "published_at", "ticker_match", "relevance", "relevance_why", "tone", "tone_kind"):
+        assert k in it
+    assert it["tone_kind"] == "DIRECTIONAL INTERPRETATION" and it["relevance_kind"] == "CATALYST RELEVANCE"
+    print("\nNEWS GATE REGRESSION")
+    for s_ in names:
+        j = v[s_]
+        print(f"  {s_:5} class {j['class']} {j['decision']:5} found={j['news']['found']} relevant={j['news']['relevant']} "
+              f"analyst={j['news']['analyst']} irrelevant={j['news']['irrelevant']} :: {j['class_reason'][:80]}")
+    print(f"  RNEG  SELL class {sell['class']} {sell['decision']}")
+    db.close()
+
+
+def test_a_running_scan_is_not_a_failure_and_the_cards_page_judges_by_the_finished_one(client):
+    from stockhunter.models import ShScanRun
+    from stockhunter.readmodel import session_cards
+    from tests.test_stock_hunter_5175 import _run, _sig
+
+    db = _db()
+    now = _now(60, hour_et=11, minute=0)
+    _run(db, now - timedelta(minutes=3))                         # a COMPLETE scan, data 15 min old
+    r = ShScanRun(run_id=f"scan-test-{int(now.timestamp())}-RUNNING", job="scan", started_at=now - timedelta(seconds=40),
+                  status="RUNNING", data_ts=None, counts={}, provider={"name": "alpaca", "delay_min": 15}, config_version="c", rule="r")
+    db.add(r)
+    db.commit()
+    s = _sig(db, "SH-TEST-RUNNG1", now)
+    p = session_cards(db, now)
+    assert p["run"]["ok"] and p["run"]["status"] == "COMPLETE" and p["counts"]["pending"] == 1     # judged by the finished scan
+    late = session_cards(db, now + timedelta(minutes=12))
+    assert not late["run"]["ok"] and "RUNNING since" in late["run"]["reason"]                     # abandoned after 10 min
+    db.query(ShScanRun).filter(ShScanRun.run_id.like("scan-test-%")).delete(synchronize_session=False)
     db.commit()
     db.close()

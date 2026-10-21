@@ -1,3 +1,32 @@
+## 5.181 — Stock Hunter: a run is RUNNING until it finishes; news relevance is its own judgement; run, cards and ledger are checked for agreement
+
+**No schema change.**
+
+    cd /srv/brotherbot && git pull --ff-only && docker compose build --no-cache app stockhunter && docker compose up -d app stockhunter && sleep 540 && docker compose exec -T app python -c "import app; print(app.__version__)" && docker compose exec -T stockhunter python -m scripts.stock_hunter_verify --catalyst-check SMCI,COF,SPCX,AAPL
+
+Shyam's review of the 5.180 verification (18:17Z):
+- **Priority 1 — "scanner INCOMPLETE, counts missing".** Not a fault: the run row had an empty reason, witnesses
+  computed and no counts — a scan STILL IN FLIGHT when the verification read it 38 s after its start (the
+  event gate adds one news call and one EDGAR call per symbol). A run read INCOMPLETE from birth, so an
+  unfinished scan looked like a crash. Now a run is `RUNNING` until `_finish` names COMPLETE / SKIPPED /
+  STALE / INCOMPLETE; the verification says RUNNING (age) and reports the last FINISHED run beneath it; the
+  cards page judges freshness by the finished scan while a young one runs, and calls a RUNNING row older
+  than ten minutes abandoned. A new `run / cards / ledger agree` row names the run id the cards page reads,
+  the run's qualified count and the signals the ledger created or touched for it.
+- **Priority 2 — relevance.** Three judgements kept apart on every article: VERIFIED FACT (it exists:
+  headline, source, URL, the source's timestamp, ticker match), CATALYST RELEVANCE (RELEVANT — the
+  headline names the company or the article is tagged to ≤ `relevance_max_symbols` tickers; ANALYST —
+  a rating / price-target note, about the company, proof of no event; IRRELEVANT — a market roundup or a
+  list naming many tickers), DIRECTIONAL INTERPRETATION (tone, keyword lists). Class B needs a RELEVANT
+  article; roundups and analyst notes never make a catalyst and their tone never flags; stale articles
+  (outside the window by the source's clock) and duplicate headlines are ignored and counted. An
+  earnings-like headline is never proof of an earnings event: class C still needs the 8-K Item 2.02.
+  Upcoming earnings stay EARNINGS DATA UNAVAILABLE (no approved calendar source).
+- Priority 4 unchanged: three NEW alerts a day, duplicate suppression, regular-session alerts only, signal
+  ids, history. No edge claimed.
+Tests: relevance (named / roundup / analyst), the nine-case regression printed by the test, a RUNNING scan
+on the cards page and in the verification.
+
 ## 5.180 — Stock Hunter: the catalyst ledger keys on (article, symbol); a gate fault flags rows and never ends a cycle
 
 **SCHEMA CHANGE — the unique key of `sh_catalysts` gains `symbol`.** Backup, migrate, build, restart, verify — ONE paste:

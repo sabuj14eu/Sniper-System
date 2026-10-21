@@ -79,6 +79,8 @@ catalysts:                     # 5.179 — gate F (event risk), runs BEFORE a ro
   on_news_unavailable: FLAG    # a provider error is not "no news": FLAG (CONFLICT_REVIEW, no alert) | BLOCK | ALLOW
   on_filings_unavailable: FLAG # EDGAR not configured or failing: FLAG | BLOCK | ALLOW
   on_conflict: FLAG            # headline tone against the direction (INTERPRETATION): FLAG | BLOCK | ALLOW — never reverse
+  relevance_max_symbols: 3     # 5.181: an article tagged to more tickers than this, whose headline does not name the
+                               # company, is a roundup/list — a FACT about the market, not a catalyst for the company
   validated: false
 
 lifecycle:                     # 5.175 — entry states (docs/STOCK_HUNTER_QUALITY_GATE_PLAN.md §3.1)

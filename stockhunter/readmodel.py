@@ -397,11 +397,19 @@ def session_cards(db: Session, now: datetime, cfg: dict | None = None, limit: in
     disp = cfg.get("display") or {}
     max_pending = int(disp.get("max_pending_cards", 4))
     # the last scan STARTED BEFORE this reading and its data: a COMPLETE run is not current quotes — its data_ts is
-    run = (db.query(ShScanRun).filter(ShScanRun.job == "scan", ShScanRun.started_at <= now)
-           .order_by(ShScanRun.started_at.desc()).first())
+    recent = (db.query(ShScanRun).filter(ShScanRun.job == "scan", ShScanRun.started_at <= now)
+              .order_by(ShScanRun.started_at.desc()).limit(2).all())
+    run = recent[0] if recent else None
+    # 5.181: a scan still RUNNING (young) is not a failure — judge by the one before it; an old RUNNING row is abandoned
+    if run is not None and run.status == "RUNNING":
+        age_s = (now - aware(run.started_at)).total_seconds()
+        if age_s < 600 and len(recent) > 1:
+            run = recent[1]
     run_ok, run_reason = True, ""
     if run is None:
         run_ok, run_reason = False, "no scan has run"
+    elif run.status == "RUNNING":
+        run_ok, run_reason = False, f"last scan {run.run_id} has been RUNNING since {_et(run.started_at)} — abandoned or stuck"
     elif run.status != "COMPLETE":
         run_ok, run_reason = False, f"last scan {run.run_id} is {run.status}: {run.reason or ''}"[:160]
     else:

@@ -101,7 +101,9 @@ def run_scan(db: Session, provider, now: datetime, settings=None, cfg: dict | No
     cfg = cfg or load_thresholds(s.config_path)
     urule = urule or load_universe_rule(s.universe_path)
     config_version = ensure_config_version(db, cfg)
-    run = ShScanRun(run_id=new_run_id(now, job), job=job, started_at=now, config_version=config_version, rule=RULE,
+    # 5.181: RUNNING until _finish names the outcome — before, a run in flight read INCOMPLETE from birth and the
+    # verification could not tell a 40-second scan from a crash (the 18:17Z "failure" was a scan still running).
+    run = ShScanRun(run_id=new_run_id(now, job), job=job, started_at=now, config_version=config_version, rule=RULE, status="RUNNING",
                     provider={"name": provider.name, "delay_min": provider.delay_min, "calls": 0, "errors": 0,
                               "feed": getattr(provider, "feed", None), "feed_note": getattr(provider, "feed_note", None)})
     db.add(run)
@@ -362,7 +364,8 @@ def _cycle(db, provider, now, s, cfg, urule, run, hb, record, delay, calls0) -> 
         ccfg = cfg.get("catalysts") or {}
         edgar = make_edgar(s)
         try:
-            facts = check_symbols(db, provider, edgar, sorted({c.symbol for c in gate_rows}), now, ccfg, record)
+            names = {c.symbol: c.name for c in gate_rows}
+            facts = check_symbols(db, provider, edgar, sorted({c.symbol for c in gate_rows}), now, ccfg, record, names=names)
         except Exception as exc:  # noqa: BLE001 — a gate fault FLAGS every row; it never ends the cycle (5.180)
             log.exception("gate F fault")
             db.rollback()
@@ -372,7 +375,7 @@ def _cycle(db, provider, now, s, cfg, urule, run, hb, record, delay, calls0) -> 
                                 "filings": [], "filings_error": f"gate fault: {type(exc).__name__}"} for c in gate_rows}
         gate_counts = {"checked": 0, "allow": 0, "flag": 0, "block": 0}
         for c in gate_rows:
-            j = judge(c.symbol, c.direction, facts.get(c.symbol) or {}, now, ccfg)
+            j = judge(c.symbol, c.direction, facts.get(c.symbol) or {}, now, ccfg, name=c.name)
             c.evidence = {**(c.evidence or {}), "catalysts": j}
             c.catalyst = summary(j)
             gate_counts["checked"] += 1
