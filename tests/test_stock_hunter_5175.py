@@ -231,21 +231,120 @@ def test_the_session_page_lists_todays_cards_alerted_first_and_never_synthetic(u
     sg = db.query(ShSignal).filter(ShSignal.session_date == _day(22)).first()
     assert sg is not None
     p = session_cards(db, now)
-    assert p["session_date"] == _day(22).isoformat() and p["counts"]["cards"] == 0     # synthetic rows never make a card
-    sg.data_source = "fixture-pretend"
+    assert p["session_date"] == _day(22).isoformat() and p["counts"]["session_signals"] == 0   # synthetic rows never make a card
+    sg.data_source, sg.data_label = "fixture-pretend", "DELAYED"     # a synthetic label never qualifies as pending
     db.commit()
     p = session_cards(db, now)
-    assert p["counts"]["cards"] >= 1 and p["cards"][0]["chain"][0]["kind"] == "NEW" and "card" in p["cards"][0]
-    assert p["cards"][0]["valid"] and p["counts"]["valid"] == len(p["cards"])
+    assert p["counts"]["session_signals"] >= 1 and p["all_cards"][0]["chain"][0]["kind"] == "NEW" and "card" in p["all_cards"][0]
+    assert p["all_cards"][0]["valid"] and p["counts"]["pending"] == len(p["pending"]) >= 1
     # a card that is no longer valid disappears (stays in the ledger; ?all=1 shows it)
     late = session_cards(db, now + timedelta(hours=3))
-    assert late["counts"]["valid"] == 0 and late["cards"] == [] and late["counts"]["gone"] >= 1
-    assert len(session_cards(db, now + timedelta(hours=3), show_all=True)["cards"]) >= 1
+    assert late["counts"]["pending"] == 0 and late["pending"] == [] and late["counts"]["gone"] >= 1
+    assert len(session_cards(db, now + timedelta(hours=3), show_all=True)["gone"]) >= 1
     # the page reads the REAL current session (not the test day): it renders, and says NO CARD or lists cards
     r = user_client.get("/stocks/cards")
     assert r.status_code == 200 and "Pending-order cards" in r.text and "not an automatic order" in r.text
     assert ("NO CARD" in r.text) or ("decision chain" in r.text)
     sg.data_source = "synthetic"
     db.commit()
-    assert session_cards(db, now)["counts"]["cards"] == 0
+    assert session_cards(db, now)["counts"]["session_signals"] == 0
+    db.close()
+
+
+# ── 5.178: the session page after Shyam's review of the first real day ──
+
+def _sig(db, sid, now, **kw):
+    from stockhunter.models import ShSignal, ShSignalEvent
+
+    base = dict(signal_id=sid, symbol=sid[-4:], family="VOLATILITY_EXPANSION", direction="BUY", session_date=now.date(),
+                qualified_at=now - timedelta(minutes=12), trigger_level=10.0, entry=10.1, sl=9.6, tp1=10.6, tp2=11.1, rr=2.0,
+                r_value=0.5, price_at_qualify=10.0, evidence={"metrics": {"atr_1d": 1.0}, "family": {"conditions": []}},
+                alert_eligible=True, entry_state="WAITING_FOR_ENTRY", data_label="DELAYED", data_age_min=7.0,
+                created_at=now - timedelta(minutes=6), expires_at=now + timedelta(minutes=48), data_source="fixture-pretend",
+                provider_delay_min=15, score=50.0)
+    base.update(kw)
+    s = ShSignal(**base)
+    db.add(s)
+    db.flush()
+    db.add(ShSignalEvent(signal_id=sid, seq=1, kind="NEW", bar_ts=base["qualified_at"], created_at=base["created_at"]))
+    db.commit()
+    return s
+
+
+def _run(db, now, status="COMPLETE", data_age_min=12):
+    from stockhunter.models import ShScanRun
+
+    r = ShScanRun(run_id=f"scan-test-{int(now.timestamp())}-{status}", job="scan", started_at=now - timedelta(minutes=2),
+                  finished_at=now - timedelta(minutes=1), status=status, reason="" if status == "COMPLETE" else "fault: test",
+                  data_ts=now - timedelta(minutes=data_age_min), counts={"qualified": 1}, provider={"name": "alpaca", "delay_min": 15},
+                  config_version="c", rule="r")
+    db.add(r)
+    db.commit()
+    return r
+
+
+def test_session_page_pending_eligibility_cases(client, user_client):
+    """Shyam's cases: fresh valid pending · entry reached · target reached · expired · stale · unknown data ·
+    missing expiry · refresh failure · the best-N cap. Every non-pending card names why."""
+    from stockhunter.readmodel import session_cards
+
+    db = _db()
+    now = _now(24, hour_et=11, minute=0)
+    _run(db, now)
+    fresh = _sig(db, "SH-TEST-P-FRSH", now)
+    reached = _sig(db, "SH-TEST-P-RCHD", now, entry_state="TRIGGERED", triggered_at=now - timedelta(minutes=10), fill_price=10.1)
+    target = _sig(db, "SH-TEST-P-TGT1", now, tp1_reached=True)
+    expired = _sig(db, "SH-TEST-P-EXPD", now, expires_at=now - timedelta(minutes=1))
+    stale = _sig(db, "SH-TEST-P-STAL", now, qualified_at=now - timedelta(minutes=40))
+    unknown = _sig(db, "SH-TEST-P-UNKN", now, data_label=None)
+    nowindow = _sig(db, "SH-TEST-P-NOWN", now, expires_at=None)
+    closed = _sig(db, "SH-TEST-P-CLSD", now, status="EXPIRED", entry_state="EXPIRED", status_reason="window ended — UNFILLED")
+    p = session_cards(db, now)
+    by = {c["signal_id"]: c for c in p["all_cards"]}
+    assert by[fresh.signal_id]["valid"] and p["pending"][0]["signal_id"] == fresh.signal_id and p["counts"]["pending"] == 1
+    assert "in progress" in by[reached.signal_id]["pending_block"] and p["in_progress"][0]["signal_id"] == reached.signal_id
+    assert "target was already reached" in by[target.signal_id]["pending_block"]
+    assert "window ended" in by[expired.signal_id]["pending_block"]
+    assert "too stale" in by[stale.signal_id]["pending_block"]
+    assert "UNKNOWN" in by[unknown.signal_id]["pending_block"]
+    assert "no expiry window" in by[nowindow.signal_id]["pending_block"]
+    assert by[closed.signal_id]["pending_block"].startswith("EXPIRED")
+    assert p["counts"]["session_signals"] == 8 and p["counts"]["gone"] == 6 and p["run"]["ok"]
+    # the best-N cap: six fresh plans → four pending by score, the rest named as beyond the cap
+    for i, sc in enumerate((90, 80, 70, 60, 55)):
+        _sig(db, f"SH-TEST-P-CAP{i}", now, score=sc)
+    p = session_cards(db, now)
+    assert p["counts"]["pending"] == 4 and [c["score"] for c in p["pending"]] == [90, 80, 70, 60]
+    assert sum(1 for c in p["all_cards"] if "beyond the best 4" in c["pending_block"]) == 2
+    # refresh failure: the last scan INCOMPLETE → nothing pending, the reason on every card and the page
+    _run(db, now + timedelta(minutes=5), status="INCOMPLETE")
+    p = session_cards(db, now + timedelta(minutes=5))
+    assert p["counts"]["pending"] == 0 and not p["run"]["ok"] and all("refresh failure" in c["pending_block"] for c in p["all_cards"])
+    # a COMPLETE scan whose data is old is a refresh failure too (a completed scan is not current quotes)
+    _run(db, now + timedelta(minutes=6), status="COMPLETE", data_age_min=60)
+    assert session_cards(db, now + timedelta(minutes=6))["run"]["reason"].startswith("last scan's data is")
+    r = user_client.get("/stocks/cards")
+    assert r.status_code == 200 and "PENDING" in r.text and "not a fill record" in r.text
+    # the fake runs would become the screener's "latest run" for later tests: remove them
+    from stockhunter.models import ShScanRun
+    db.query(ShScanRun).filter(ShScanRun.run_id.like("scan-test-%")).delete(synchronize_session=False)
+    db.commit()
+    db.close()
+
+
+def test_ambiguous_candle_sequencing_never_guesses(client):
+    from stockhunter.signals import advance
+
+    db = _db()
+    now = _now(25)
+    q = now - timedelta(hours=1)
+    s = _sig(db, "SH-TEST-P-AMBG", now, entry_state="TRIGGERED", triggered_at=q, qualified_at=q, session_date=now.date())
+    # one bar touches the stop (9.6) and TP1 (10.6): AMBIGUOUS, no R
+    ev = advance(db, s, [_B(q + timedelta(minutes=5), 10.1, 10.7, 9.5, 10.0)], "r", now, False)
+    assert ev.kind == "COMPLETED" and "AMBIGUOUS" in s.status_reason and s.result_r is None
+    s2 = _sig(db, "SH-TEST-P-CLR1", now, entry_state="TRIGGERED", triggered_at=q, qualified_at=q, session_date=now.date())
+    # a bar that only reaches TP1, then a bar that only hits the stop: clear sequence, result −1 R
+    assert advance(db, s2, [_B(q + timedelta(minutes=5), 10.1, 10.65, 10.0, 10.5)], "r", now, False).kind == "TP1"
+    ev = advance(db, s2, [_B(q + timedelta(minutes=5), 10.1, 10.65, 10.0, 10.5), _B(q + timedelta(minutes=10), 10.5, 10.55, 9.5, 9.7)], "r", now, False)
+    assert ev.kind == "COMPLETED" and s2.result_r == -1.0
     db.close()

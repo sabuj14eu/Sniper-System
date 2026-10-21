@@ -1,3 +1,31 @@
+## 5.178 — Stock Hunter: a pending card passes EVERY check now, or it is not pending; IN PROGRESS is a separate section; stop and target in one bar is AMBIGUOUS
+
+**No schema change.**
+
+    cd /srv/brotherbot && git pull --ff-only && docker compose build --no-cache app stockhunter && docker compose up -d app stockhunter && sleep 480 && docker compose exec -T app python -c "import app; print(app.__version__)"
+
+Shyam's review of the first real cards page (12:47 ET): ten "pending" cards had their entry already
+reached, four had TP1 in their chain, two legacy rows read "data UNKNOWN · window to None", ages of 67–117
+min were shown as actionable, and "200 scanned · 3 qualified" sat beside "11 valid cards". All eight
+findings trace to one flaw: 5.177's "valid" rule accepted TRIGGERED and had no freshness, label or window
+requirement of its own. Now:
+- **PENDING** holds at most `display.max_pending_cards` (4) plans that pass EVERY check at the moment of
+  reading: ACTIVE · WAITING_FOR_ENTRY · no target reached · data label DELAYED or REAL-TIME (a legacy row's
+  UNKNOWN never qualifies) · an expiry window that has not ended · the bar behind the plan inside the live
+  limit · and the LAST SCAN healthy (COMPLETE, with its data inside delay + bar + grace + two cadences — a
+  completed scan is not current quotes). Each non-pending card names its reason.
+- **IN PROGRESS** lists plans whose entry was reached in the replay (simulated, never a broker fill) with
+  the last bar that judged them; **GONE** stays in the ledger (`?all=1` shows it).
+- The header separates the page's written time, the last scan's start and its data timestamp, and says
+  that the strip's "qualified" counts ONE run while this page counts the SESSION.
+- **AMBIGUOUS, never a guess:** a 5m bar that touched both the stop and a target closes the signal with
+  no result ("stop-first" was a guess); outcomes record UNFILLED / AMBIGUOUS kinds.
+- Telegram policy unchanged (three NEW per day across the scanner; lifecycle updates only for those).
+Tests: fresh valid pending · entry reached · target reached · expired · stale · unknown data · missing
+expiry · refresh failure (INCOMPLETE run, and a COMPLETE run with old data) · best-4 cap · ambiguous bar.
+**Release B (gates, news and earnings checks) is NOT in this release**: today no earnings or news is
+checked before a card qualifies, and every row says so.
+
 ## 5.177 — Stock Hunter: the SESSION page of pending-order cards (/stocks/cards); the catalyst words the plan requires
 
 **No schema change.**
