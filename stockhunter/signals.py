@@ -122,11 +122,13 @@ def open_signal(db: Session, cand, run_id: str, session_date: date, tier: str, e
         return sig, None
     moved = max(abs((cand.entry or 0) - sig.entry), abs((cand.sl or 0) - sig.sl)) if cand.entry and cand.sl else 0.0
     if sig.r_value and moved > update_threshold_r * sig.r_value:
-        old = _levels(sig)
-        sig.entry, sig.sl, sig.tp1, sig.tp2, sig.rr, sig.r_value = cand.entry, cand.sl, cand.tp1, cand.tp2, cand.rr, cand.r_value
+        # 5.183 (Shyam, release C): the ORIGINAL entry, stop and targets are immutable. A later cycle's recomputation
+        # is recorded as a REVISION event carrying the proposed levels; the plan itself never moves after the fact.
         sig.updates += 1
-        ev = add_event(db, sig, UPDATE, f"levels moved: entry {old['entry']}→{sig.entry}, SL {old['sl']}→{sig.sl}",
-                       cand.data_ts, run_id, now)
+        ev = add_event(db, sig, UPDATE, f"revision proposed (NOT applied — the plan is frozen at writing): entry {sig.entry}→{cand.entry}, "
+                                        f"SL {sig.sl}→{cand.sl}, TP2 {sig.tp2}→{cand.tp2}", cand.data_ts, run_id, now)
+        ev.levels = {"proposed": {"entry": cand.entry, "sl": cand.sl, "tp1": cand.tp1, "tp2": cand.tp2, "rr": cand.rr, "r": cand.r_value},
+                     "frozen": _levels(sig)}
         return sig, ev
     return sig, None
 

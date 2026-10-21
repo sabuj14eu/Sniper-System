@@ -66,6 +66,7 @@ def main(argv=None) -> int:
     ap.add_argument("--rebuild-universe", action="store_true",
                     help="rebuild today's list NOW with the current rule and filter (minutes; replaces the list only when ready)")
     ap.add_argument("--catalyst-check", default="", help="run gate F now for these symbols (comma-separated): the live news / filings / earnings checks")
+    ap.add_argument("--report-7d", action="store_true", help="print the seven-day performance report (resolved apart from unfilled/ambiguous)")
     ap.add_argument("--catalyst-probe", action="store_true",
                     help="measure what the provider serves for news / corporate actions / earnings (read-only, no purchase)")
     a = ap.parse_args(argv)
@@ -464,6 +465,20 @@ def main(argv=None) -> int:
                 f"filings: {f['status']} n={f['n']} {('err=' + f['error']) if f['error'] else ''} "
                 f"{[(x['form'], x['items'], x['filed']) for x in f['items'][:3]]} | earnings: {e['status']} | checked {j['checked_at'][11:19]}Z")
         ev["gate_f"] = {sym: judge(sym, "BUY", facts.get(sym) or {}, t0, ccfg) for sym in syms}
+
+    # 4d. the seven-day report (5.183)
+    if a.report_7d:
+        from stockhunter.readmodel import performance_7d
+
+        r7 = performance_7d(db, datetime.now(timezone.utc))
+        ev["report_7d"] = r7
+        q = r7["resolved"]
+        row("seven-day report", UNK if q["n"] < 20 else PASS,
+            f"{r7['from']}→{r7['to']} {r7['label']} | scans={r7['candidates']['runs']} candidates={r7['candidates']['by_status']} "
+            f"| signals={r7['signals']} | resolved n={q['n']} W/L/BE={q['wins']}/{q['losses']}/{q['breakeven']} win_rate={q['win_rate_pct']}% "
+            f"of {q['win_rate_denominator']} mean={q['mean_r']} median={q['median_r']} expectancy_net={q['expectancy_net_r']} (n_cost={q['n_with_cost_model']}) "
+            f"PF={q['profit_factor']} maxDD={q['max_drawdown_r']} hits={q['hits']} t_entry={q['avg_time_to_entry_min']} t_out={q['avg_time_to_outcome_min']} "
+            f"| rejections_by_gate={r7['candidates']['rejections_by_gate']} | data_quality={r7['data_quality']} | by_family={ {k: (c['resolved'], c['signals']) for k, c in r7['by']['family'].items()} }")
 
     # 5. telegram
     if a.telegram_test:

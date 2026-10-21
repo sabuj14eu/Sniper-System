@@ -1,3 +1,17 @@
+## 2026-10-21 (evening) — RELEASES B and C shipped (5.179–5.183); the SEVEN-DAY OBSERVATION begins at the 5.183 deploy
+
+- **Shipped:** gate F catalysts (Alpaca News + SEC EDGAR, 5.179–5.181), gates A–E and the PULLBACK_RETEST
+  LIMIT strategy (5.182), release C performance records and the seven-day report (5.183). Proof on the box =
+  the `--report-7d` row of the 5.183 verify paste and the signals / cards pages.
+- **The seven-day observation (Shyam: "possible b and c then wait 7 days"):** from the 5.183 deploy, NO change
+  to families, thresholds, gates, costs or the cap for seven calendar days; the first seven-day report is read
+  after that and is PRELIMINARY by construction (n<20). No edge is claimed before the backtest harness and the
+  forward requirements are met. Deferred tuning ideas go HERE, not into code.
+- **Still unapproved / not purchased:** an upcoming-earnings calendar source (cards say EARNINGS DATA
+  UNAVAILABLE); Finnhub (not approved). Nothing bought.
+- **Owed after the observation:** the harness run over the ledger (plan §6.10 — each gate toggled alone,
+  counts only); the "two populations" rule before any threshold moves.
+
 ## 2026-10-21 (afternoon) — RELEASE A on the box (5.175); the card (5.176); Shyam's future: SignalMesh trading demo stock CFDs on IC Markets EU MT5
 
 - **Release A deployed and verified at 15:17Z** (clock open, witnesses LIVE, feed audit PASS). Proof of

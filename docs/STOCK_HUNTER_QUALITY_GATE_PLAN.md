@@ -181,5 +181,7 @@ meaningful holdout needs months — the report says PRELIMINARY until then.
 - **A (first, stops the flood, fixes the lifecycle):** levels guard in R + target-passed; entry states + TRIGGERED-before-outcome; 3/day scanner-wide; no level-update messages; freshness on every row; NEWS NOT VERIFIED wording. Migration: additive columns.
 - **B (gates + catalysts):** gates.py A–F, catalysts collector from Alpaca News, CONFLICT_REVIEW, gate ledger, selection of three.
 - **C (performance):** fill simulation, MFE/MAE, AMBIGUOUS, revisions, 7-day report with n everywhere.
+
+Delivered: A = 5.175–5.178 · B = 5.179–5.182 · C = 5.183 (docs/CHANGELOG.md). The seven-day observation runs from the 5.183 deploy.
 Approval needed before A: the cap change (15 → 3 scanner-wide) and the two
 approvals from the catalysts audit (EDGAR User-Agent e-mail; Finnhub yes/no).

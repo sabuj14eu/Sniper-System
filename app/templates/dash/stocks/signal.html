@@ -65,10 +65,11 @@
 <div class="bg-slate-900 border border-slate-800 rounded-xl">
   <div class="px-4 py-3 text-sm font-semibold text-white">Timeline</div>
   <ul class="px-4 pb-4 space-y-2 text-xs">{% for e in s.events %}<li class="flex gap-2"><span class="text-slate-500 w-5">#{{ e.seq }}</span>{{ chip(e.kind) }}<span class="text-slate-300">{{ e.detail }}</span><span class="text-slate-500 ml-auto whitespace-nowrap">bar {{ e.bar_ts_et or '—' }}</span></li>{% endfor %}</ul>
-  <div class="px-4 pb-4"><div class="text-xs text-slate-500 mb-1">Outcome (closed bars only, paper, before costs)</div>
+  <div class="px-4 pb-4"><div class="text-xs text-slate-500 mb-1">Outcome (closed bars only, paper; from the simulated fill; costs are an ESTIMATE)</div>
   {% if s.outcome %}
     <div class="text-xs">status <b>{{ s.outcome.status }}</b> · MAE {{ num(s.outcome.mae_r) }} R · MFE {{ num(s.outcome.mfe_r) }} R · result {{ num(s.outcome.result_r) }} R ({{ s.outcome.result_kind }}) · bars used {{ s.outcome.bars_used }}</div>
     <div class="text-xs mt-1">{% for h, v in s.outcome.horizons.items() %}<span class="mr-3">{{ h }}: {{ num(v.r) }} R</span>{% endfor %}{% if not s.outcome.horizons %}<span class="text-slate-500">no horizon closed yet</span>{% endif %}</div>
+    {% if s.outcome.trade %}{% set t = s.outcome.trade %}<div class="text-xs mt-1">trade record: <b>{{ t.final }}</b> · entered {{ 'yes' if t.entered else 'no' }} · fill {{ num(t.fill_price) }} · gross {{ num(t.gross_r) }} R · cost {{ num(t.cost_r) }} R ({{ t.cost_kind }}) · net {{ num(t.net_r) }} R · to entry {{ num(t.time_to_entry_min, 0) }} min · to outcome {{ num(t.time_to_outcome_min, 0) }} min</div>{% endif %}
     <div class="text-xs mt-1 text-slate-500">first touch: {% for k, v in s.outcome.first_touch.items() %}{{ k }} {{ v[11:16] }}Z · {% endfor %}{% if not s.outcome.first_touch %}none{% endif %}</div>
   {% else %}<div class="text-xs text-slate-500">pending — the outcomes job has not measured this signal yet</div>{% endif %}</div>
 </div>
