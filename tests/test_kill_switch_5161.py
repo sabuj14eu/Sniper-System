@@ -75,10 +75,14 @@ def test_the_ledger_keeps_one_row_per_change_and_the_card_reads_it(user_client):
         rows = db.query(ExecutorState).filter_by(account_login="KS61").order_by(ExecutorState.id).all()
         assert len(rows) == 1 and rows[0].kill_switch and rows[0].kill_kind == "daily_loss"
         assert rows[0].last_seen_at >= rows[0].first_seen_at
-        # the closed loser of that UTC day is the "why"
+        # the closed loser of that UTC day is the "why" — closed inside TODAY's UTC day even when the
+        # suite runs in the first hour after midnight (5.173: "now − 1h" fell on yesterday at 00:40Z)
+        t_close = utcnow() - timedelta(hours=1)
+        if t_close.date() != utcnow().date():
+            t_close = utcnow().replace(hour=0, minute=5, second=0, microsecond=0)
         db.add(Trade(user_id=uid, account_id=acc.id, symbol="GOLD", direction="SELL", lots=0.1, entry_price=4150.0,
                      exit_price=4160.0, status="closed", ticket="KS61-L1", profit=-41.14,
-                     open_time=utcnow() - timedelta(hours=3), close_time=utcnow() - timedelta(hours=1)))
+                     open_time=t_close - timedelta(hours=2), close_time=t_close))
         db.commit()
         db.expire_all()
         c = card(db, acc, utcnow())

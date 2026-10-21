@@ -128,7 +128,7 @@ def compute_metrics(symbol: str, name: str, tier: str, daily_bars: list, today_b
                 m.rvol_basis = "default-curve"
         elif m.avg_daily_volume:
             m.expected_cum_volume = m.avg_daily_volume
-            m.rvol_basis = "extended-hours vs 20d avg daily volume"
+            m.rvol_basis = "ext-hours/20d-avg-daily"   # ≤ 24 chars: ShCandidate.rvol_basis is String(24) (5.173)
         if m.expected_cum_volume:
             m.rvol = round(m.day_volume / m.expected_cum_volume, 3)
     # Gap fill over the first 30 minutes (6 bars).

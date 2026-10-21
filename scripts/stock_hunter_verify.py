@@ -55,6 +55,8 @@ def main(argv=None) -> int:
     ap.add_argument("--telegram-test", action="store_true", help="send ONE labelled TEST message to the operator channel")
     ap.add_argument("--scan", action="store_true", help="run one controlled scan cycle now and record it")
     ap.add_argument("--pytest", action="store_true", help="run the lifecycle / gating / dedup tests (sqlite test db, never production rows)")
+    ap.add_argument("--rebuild-universe", action="store_true",
+                    help="rebuild today's list NOW with the current rule and filter (minutes; replaces the list only when ready)")
     ap.add_argument("--catalyst-probe", action="store_true",
                     help="measure what the provider serves for news / corporate actions / earnings (read-only, no purchase)")
     a = ap.parse_args(argv)
@@ -170,6 +172,21 @@ def main(argv=None) -> int:
         row("feed entitlement", NR, "no real provider")
 
     # 3. universe coverage
+    if a.rebuild_universe and provider is not None and provider.name != "synthetic":
+        from stockhunter.clock import calendar_state as _cs
+        from stockhunter.scanner import recorder
+        from stockhunter.universe import build_universe
+
+        t0 = datetime.now(timezone.utc)
+        try:
+            info = build_universe(db, provider, _cs(t0).session_date, load_universe_rule(),
+                                  recorder(db, provider.name, f"verify-rebuild-{t0:%Y%m%d%H%M}"), force=True)
+            row("universe rebuild (now)", PASS if info.get("admitted") else FAIL,
+                f"forced rebuild for {info.get('session_date')} in {(datetime.now(timezone.utc) - t0).total_seconds():.0f}s: "
+                f"rows={info.get('rows')} admitted={info.get('admitted')} history={info.get('history')} filled={info.get('filled_per_symbol')}")
+        except Exception as exc:  # noqa: BLE001
+            db.rollback()
+            row("universe rebuild (now)", FAIL, f"{type(exc).__name__}: {str(exc)[:200]}")
     latest = db.query(func.max(ShUniverse.session_date)).scalar()
     rule = load_universe_rule()
     hb = db.query(ShHeartbeat).filter_by(job="universe").order_by(ShHeartbeat.started_at.desc()).first()
@@ -240,14 +257,29 @@ def main(argv=None) -> int:
         # the fund filter, audited: which word refused each name, and the rows a company suffix would have rescued
         fund = [r for r in allrows if r.type == "ETF?"]
         words = Counter((_re.search(r"says '([^']+)'", r.reason or "") or [None, "(unrecorded — list built before 5.171)"])[1] for r in fund)
-        company_like = [r for r in fund if _re.search(r"\b(Inc|Corp|Corporation|Ltd|plc|Common Stock|Ordinary Shares)\b\.?", r.name or "", _re.I)]
+        # The CURRENT classifier re-judges every stored name: a stored "fund" it now calls CS is a false
+        # exclusion the next rebuild will admit (5.173: "Fund, Inc." is a closed-end fund, not a company —
+        # the 5.171 suffix test called 166 of them false and was wrong).
+        try:
+            from stockhunter.provider.alpaca import classify_name
+        except Exception:  # noqa: BLE001
+            classify_name = None
+        reclass = Counter()
+        now_cs = []
+        if classify_name:
+            for r in allrows:
+                k, _n = classify_name(r.symbol, r.name or "")
+                if k != (r.type or ""):
+                    reclass[f"{r.type}→{k}"] += 1
+                    if r.type == "ETF?" and k == "CS":
+                        now_cs.append(r)
         fsample = [f"{r.symbol} '{(r.name or '')[:40]}' {r.exchange}" for r in fund[::max(1, len(fund) // 20)][:20]]
         other_types = Counter(r.type for r in allrows if r.type not in ("CS", "ETF?"))
-        row("fund filter audit", PASS if not company_like else FAIL,
-            f"fund-name exclusions={len(fund)} by matched word={words.most_common(12)} | names that ALSO carry a company "
-            f"suffix or 'Common Stock' (possible false exclusions, must be 0)={len(company_like)} "
-            f"{[r.symbol + ' ' + (r.name or '')[:30] for r in company_like[:8]]} | other non-CS types by name={dict(other_types)} "
-            f"| sample: {fsample}")
+        row("fund filter audit", PASS if classify_name and not now_cs else UNK,
+            f"fund-name exclusions={len(fund)} by matched word={words.most_common(12)} | stored 'fund' rows the current "
+            f"classifier calls CS (false exclusions, must be 0)={len(now_cs)} {[r.symbol + ' ' + (r.name or '')[:30] for r in now_cs[:8]]} "
+            f"| what the current classifier changes on this list (stored→now)={dict(reclass.most_common(10))} "
+            f"| other non-CS types stored={dict(other_types)} | sample: {fsample}")
         # history diagnosis: for the listed common stocks below the requirement, WHICH window dates are missing
         short = [r for r in listed_cs if r.n_days < need]
         hist_short = Counter(r.n_days for r in short)
@@ -262,9 +294,14 @@ def main(argv=None) -> int:
                     missing_dates[d.isoformat()] += 1
         if short:
             top_missing = missing_dates.most_common(5)
-            uniform = top_missing and top_missing[0][1] == probe_n and len([1 for _, n in top_missing if n == probe_n]) == 1
-            diag = ("OFF-BY-ONE at the window edge — one date missing for every probed symbol" if uniform
-                    else "SCATTERED gaps — provider holes, halts or new listings, not a query fault")
+            # one date missing for (nearly) every probed symbol is a systematic fault, whatever the few
+            # new listings add (5.173: 57 of 60 missing 2026-09-22 was read as "scattered" by the 5.171 rule)
+            share = (top_missing[0][1] / probe_n) if (top_missing and probe_n) else 0.0
+            uniform = share >= 0.9
+            edge = top_missing and top_missing[0][0] in (days[0].isoformat(), days[-1].isoformat())
+            diag = (f"SYSTEMATIC — {top_missing[0][0]} missing for {share:.0%} of probed symbols"
+                    f"{' (the window EDGE: a request or fill-check off-by-one)' if edge else ' (one session the store never got)'}"
+                    if uniform else "SCATTERED gaps — provider holes, halts or new listings, not a query fault")
             row("history diagnosis", UNK if not uniform else FAIL,
                 f"listed common stocks below {need} bars={len(short)} n_days histogram={dict(sorted(hist_short.items()))} | window {days[0]}..{days[-1]} "
                 f"| missing dates among {probe_n} probed: {top_missing} → {diag}")
@@ -292,7 +329,7 @@ def main(argv=None) -> int:
             .group_by(ShCandidate.reject_reason).order_by(func.count(ShCandidate.id).desc()).limit(5).all()
         src = (last_run.provider or {}).get("name")
         row("scanner operation", PASS if last_run.status == "COMPLETE" else FAIL,
-            f"last run {last_run.run_id} status={last_run.status} tier={last_run.tier} provider={src} counts={last_run.counts} "
+            f"last run {last_run.run_id} status={last_run.status} reason={last_run.reason!r} tier={last_run.tier} provider={src} counts={last_run.counts} "
             f"statuses={dict(st)} reasons={[(r[:70], n) for r, n in why]} witness={(last_run.witness or {}).get('feed')}")
         row("scanner stages (last run)", *stages(last_run.status, last_run.counts or {}))
 

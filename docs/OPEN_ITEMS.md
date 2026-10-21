@@ -1,5 +1,12 @@
 ## 2026-10-20 (late night) — STOCK HUNTER universe audit answered (5.171); two instrument classes for Shyam; the news/earnings audit ordered
 
+- **5.172 verify on the box (00:02Z 10-21):** feed audit PASS (403 on an unclipped request = DELAYED,
+  consolidated); news AVAILABLE on Basic (benzinga, fiscal.ai; `created_at`, `updated_at`, `symbols`,
+  `source`, `url`); corporate actions AVAILABLE; earnings: no endpoint. The service's 23:54Z scan was
+  INCOMPLETE (String(24) overflow, fixed 5.173) and the list held 19-bar symbols (fill check, fixed
+  5.173). **Task 5 (scanner evaluates, counts per stage) is still UNPROVEN** — it needs a session
+  (04:00–20:00 New York) and the 5.173 deploy; the next `--rebuild-universe --scan` output is the proof.
+
 - **Delivered as 5.171 (CHANGELOG):** the five-task audit — history off-by-one diagnosed and the 18-of-20
   tolerance withdrawn; fund filter shows its matched word and no longer refuses companies for issuer-like
   names; warrants/units/rights/preferreds/notes/royalty trusts refused by type; admission report, sample

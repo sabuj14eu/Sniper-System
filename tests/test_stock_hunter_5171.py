@@ -201,3 +201,110 @@ def test_the_catalyst_probe_measures_and_never_infers_earnings():
     assert out["news"]["verdict"].startswith("AVAILABLE")
     assert out["corporate_actions"]["http_status"] == 403 and out["corporate_actions"]["verdict"].startswith("NOT on this plan")
     assert out["earnings"].startswith("EARNINGS DATA UNAVAILABLE")
+
+
+# ── 5.173: what the first real after-hours scan with survivors taught ──
+
+def test_every_candidate_string_fits_its_column_and_the_basis_label_is_short(client):
+    """Postgres refuses a String(24) value of 38 chars; sqlite does not. The box's first
+    after-hours scan with survivors died INCOMPLETE on rvol_basis (5.173). The synthetic
+    market has regular-session bars only, so the after-hours metrics are built directly."""
+    import inspect
+    import re
+
+    from sqlalchemy import String
+
+    from stockhunter import families
+    from stockhunter.config import load_thresholds
+    from stockhunter.families import compute_metrics
+    from stockhunter.models import ShCandidate, ShUniverse
+    from stockhunter.provider.base import Bar, Snapshot
+    from stockhunter.scanner import _row, fit_strings
+    from stockhunter.models import ShScanRun
+
+    # every literal basis label in the module fits the column
+    labels = re.findall(r'rvol_basis = "([^"]+)"', inspect.getsource(families))
+    assert labels and all(len(x) <= 24 for x in labels), labels
+    from stockhunter.clock import ET
+
+    now = _now(16, hour_et=17, minute=5)
+    d = now.astimezone(ET).date()
+    t0 = datetime(d.year, d.month, d.day, 16, 5, tzinfo=ET).astimezone(timezone.utc)
+    today = [Bar("X", "5m", t0 + timedelta(minutes=5 * i), 10 + i * .01, 10.1 + i * .01, 9.9, 10.05 + i * .01, 1000, None, None)
+             for i in range(10)]
+    daily = [Bar("X", "1d", t0 - timedelta(days=k + 1), 10, 11, 9, 10, 5e6, None, None) for k in range(60)][::-1]
+    sn = Snapshot("X", 10.1, None, 10.0, 10.2, 9.9, 10000, 10.0, 5e6)
+    m = compute_metrics("X", "X " * 100, "AFTER_MARKET", daily, today, [], sn, None, load_thresholds(), now, 15, d)
+    assert m.rvol_basis == "ext-hours/20d-avg-daily"
+    run = ShScanRun(run_id="scan-test-5173", job="scan", started_at=now, config_version="c", rule="r", provider={})
+    u = ShUniverse(session_date=d, symbol="X", name="X " * 100, exchange="XNYS", type="CS", admitted=True, reason="admitted", rule="t")
+    c = _row(run, u, "BREAKOUT_RVOL", "BUY", "CANDIDATE", "failed: " + "y" * 300, "AFTER_MARKET", {}, m)
+    for col in ShCandidate.__table__.columns:
+        if isinstance(col.type, String) and col.type.length:
+            v = getattr(c, col.name)
+            assert v is None or len(v) <= col.type.length, (col.name, len(v))
+    assert "name clipped to 160" in (c.evidence or {}).get("clipped", [])
+    c2 = ShCandidate(run_id="x", symbol="X", family="F", direction="BUY", status="QUALIFIED", rvol_basis="x" * 38)
+    assert fit_strings(c2) == ["rvol_basis clipped to 24"] and len(c2.rvol_basis) == 24
+
+
+def test_the_window_fill_check_counts_every_day_and_a_forced_rebuild_replaces(client):
+    """5.170 fetched only symbols lacking the LAST day's bar; a symbol stored with 19 of 20
+    (the 5.169 off-by-one) was never fetched again. Now every day counts."""
+    from stockhunter.bars import upsert_bars
+    from stockhunter.clock import session_bounds, trading_days_back
+    from stockhunter.config import load_universe_rule
+    from stockhunter.models import ShUniverse
+    from stockhunter.provider.base import Bar, TickerRef
+    from stockhunter.universe import build_universe
+
+    d = _now(17).date()
+    days = trading_days_back(d, 20)
+    requested: list[list[str]] = []
+
+    class P:
+        name = "fake-many"
+        prefers_many = True
+        delay_min = 15
+
+        def tickers(self):
+            return [TickerRef("ONE", "One Corp Common Stock", "CS", "XNYS", True),
+                    TickerRef("TWO", "Two Corp Common Stock", "CS", "XNAS", True)]
+
+        def aggregates_many(self, syms, tf, lo, hi):
+            requested.append(list(syms))
+            return {s: [Bar(s, "1d", session_bounds(x)[0], 50, 52, 49, 51, 2e6, None, None) for x in days] for s in syms}
+
+        def aggregates(self, sym, tf, lo, hi):
+            return self.aggregates_many([sym], tf, lo, hi)[sym]
+
+    db = _db()
+    # ONE already holds 19 of 20 (the first day missing); TWO holds all 20
+    upsert_bars(db, [Bar("ONE", "1d", session_bounds(x)[0], 50, 52, 49, 51, 2e6, None, None) for x in days[1:]], "fake-many")
+    upsert_bars(db, [Bar("TWO", "1d", session_bounds(x)[0], 50, 52, 49, 51, 2e6, None, None) for x in days], "fake-many")
+    db.commit()
+    rule = load_universe_rule()
+    info = build_universe(db, P(), d, rule)
+    assert requested and requested[0] == ["ONE"]           # TWO is complete; ONE is fetched for the whole window
+    uni = {u.symbol: u for u in db.query(ShUniverse).filter_by(session_date=d).all()}
+    assert uni["ONE"].n_days == 20 and uni["ONE"].admitted and uni["TWO"].admitted
+    assert build_universe(db, P(), d, rule)["existing"] is True
+    info = build_universe(db, P(), d, rule, force=True)
+    assert info["existing"] is False and info["forced"] is True and info["admitted"] == 2
+    assert db.query(ShUniverse).filter_by(session_date=d).count() == 2
+    db.close()
+
+
+def test_a_403_carries_the_hosts_own_sentence():
+    import httpx
+    import pytest
+
+    from stockhunter.provider.alpaca import AlpacaProvider
+    from stockhunter.provider.base import ProviderError
+
+    p = AlpacaProvider("k", "s", client=httpx.Client(transport=httpx.MockTransport(
+        lambda r: httpx.Response(403, json={"message": "subscription does not permit querying recent SIP data"}))),
+        sleep=lambda s_: None)
+    with pytest.raises(ProviderError) as exc:
+        p.aggregates(["SPY"][0], "5m", datetime.now(timezone.utc) - timedelta(hours=1), datetime.now(timezone.utc))
+    assert exc.value.kind == "AUTH" and "recent SIP data" in exc.value.detail and "refused (403)" in exc.value.detail

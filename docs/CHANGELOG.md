@@ -1,3 +1,35 @@
+## 5.173 — Stock Hunter: the first real after-hours scan died on a 24-character column; the window fill check counted the last day only; two verification rows judged wrongly
+
+**No schema change.**
+
+    cd /srv/brotherbot && git pull --ff-only && docker compose build --no-cache app stockhunter && docker compose up -d app stockhunter && sleep 480 && docker compose exec -T app python -c "import app; print(app.__version__)" && docker compose exec -T stockhunter python -m scripts.stock_hunter_verify --rebuild-universe --scan
+
+The 5.172 verification on the box (00:02Z) answered tasks 1–4 and the catalyst probe (news AVAILABLE,
+sources benzinga + fiscal.ai, 11 fields with `created_at`; corporate actions AVAILABLE; earnings NO
+endpoint). It also showed three things this release corrects:
+- **The service's own scan at 23:54Z was INCOMPLETE** — the first REAL scan ever to reach survivors
+  (1,771 admitted). Root cause by arithmetic: `ShCandidate.rvol_basis` is `String(24)` and the
+  extended-hours label was 38 characters; Postgres refuses it at the flush, sqlite (the test database)
+  never did, and every earlier real after-hours scan had zero survivors. The label is now
+  `ext-hours/20d-avg-daily`; `fit_strings` clips every String(n) label of a candidate row before the
+  flush and records the clip in the evidence; a test runs an after-hours synthetic scan and checks
+  every string against its column. The verification's `scanner operation` row now prints the run's
+  fault sentence, so the next INCOMPLETE names itself.
+- **1,729 of 1,771 admitted symbols hold 19 bars; 2026-09-22 is missing for 57 of 60 probed** — the
+  window's first day. 5.170 fixed the request start but its fill check asked only "is the LAST day's
+  bar stored?", so every symbol the 5.169 request had stored with 19 bars was never fetched again. The
+  check now counts bars across the whole window (one grouped query) and fetches any symbol short of
+  it. With 20-of-20 restored in 5.171, the 5.170 list would have admitted 42 symbols tomorrow; after
+  this fix the rebuild fetches the missing day for ~6,800 symbols (35 batched calls) and admits on
+  full history. `--rebuild-universe` rebuilds today's list now (force), replacing it only when ready.
+- **Two rows judged wrongly:** `history diagnosis` called 57/60 "scattered" because three new listings
+  broke a 60/60 rule — now ≥ 90 % on one date is SYSTEMATIC and says whether it is the window edge;
+  `fund filter audit` flagged 166 closed-end funds ("… Fund, Inc.") as false exclusions — now the
+  CURRENT classifier re-judges every stored name and only a stored "fund" it calls CS counts.
+- A 403 from the data host now carries the host's own sentence ("subscription does not permit
+  querying recent SIP data") instead of a generic "credentials wrong" line (the feed audit row read
+  as a key fault while proving the plan's delay).
+
 ## 5.172 — Stock Hunter: the earnings/news DATA AUDIT (document + read-only probe); nothing classified yet
 
 **No schema change.** Deploys together with 5.171:

@@ -188,9 +188,14 @@ class AlpacaProvider:
                 last = ProviderError("HTTP_ERROR", f"{type(exc).__name__}: {str(exc)[:120]}", endpoint)
                 continue
             if r.status_code in (401, 403):
-                raise ProviderError("AUTH", f"Alpaca rejected the credentials ({r.status_code}) — "
-                                            "BB_STOCKHUNTER_ALPACA_KEY / _SECRET are wrong, or this feed is not on "
-                                            "your plan", endpoint, r.status_code)
+                msg = ""
+                try:
+                    msg = str((r.json() or {}).get("message", ""))[:160]
+                except ValueError:
+                    pass
+                raise ProviderError("AUTH", f"Alpaca refused ({r.status_code}){': ' + msg if msg else ''} — "
+                                            "a wrong BB_STOCKHUNTER_ALPACA_KEY / _SECRET, or data this plan withholds",
+                                    endpoint, r.status_code)
             if r.status_code == 429:
                 last = ProviderError("RATE_LIMIT", "429 from Alpaca", endpoint, 429)
                 continue

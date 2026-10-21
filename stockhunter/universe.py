@@ -52,7 +52,7 @@ def ensure_daily_history(db: Session, provider, session_date: date, n_days: int,
     return {"days": len(days), "fetched": fetched, "inserted": inserted, "failed": failed}
 
 
-def build_universe(db: Session, provider, session_date: date, rule: dict, record=None) -> dict:
+def build_universe(db: Session, provider, session_date: date, rule: dict, record=None, force: bool = False) -> dict:
     """Rebuild the day's list. Idempotent for the SAME provider: an existing
     day built by this provider is returned as-is. A day built by another
     provider is replaced (5.166: the box kept the synthetic list of seven
@@ -62,7 +62,7 @@ def build_universe(db: Session, provider, session_date: date, rule: dict, record
     replaced = 0
     if existing_rows:
         admitted_before = sum(1 for r in existing_rows if r.admitted)
-        if all(r.rule == tag for r in existing_rows) and admitted_before > 0:
+        if all(r.rule == tag for r in existing_rows) and admitted_before > 0 and not force:
             return {"session_date": session_date.isoformat(), "existing": True, "rows": len(existing_rows),
                     "admitted": admitted_before, "built_by": tag}
         # A list with ZERO admitted symbols is a failed build, not a list
@@ -83,8 +83,16 @@ def build_universe(db: Session, provider, session_date: date, rule: dict, record
         # the candidates by exchange and type, plus the witnesses.
         wanted = [r.symbol for r in refs if r.symbol in witnesses_ or
                   (r.type in types_ and (not exchanges_ or r.exchange in exchanges_))]
-        have = {sym for (sym,) in db.query(ShBar.symbol).filter(ShBar.tf == "1d", ShBar.ts == hi).distinct().all()}
-        missing = [sym for sym in wanted if sym not in have]
+        # A symbol is fetched unless the store holds a bar for EVERY day of
+        # the window. 5.170 checked the LAST day only, so the 6,800 symbols
+        # stored with 19 bars by the 5.169 request (which missed the first
+        # day) were never fetched again and stayed at 19 (5.173, measured
+        # by the verification: 2026-09-22 missing for 57 of 60 probed).
+        from sqlalchemy import func as _f
+
+        have_n = dict(db.query(ShBar.symbol, _f.count(ShBar.id)).filter(ShBar.tf == "1d", ShBar.ts >= lo, ShBar.ts <= hi)
+                      .group_by(ShBar.symbol).all())
+        missing = [sym for sym in wanted if have_n.get(sym, 0) < len(days)]
         fetched = 0
         failed: list[str] = []
         for i in range(0, len(missing), 1000):
@@ -179,7 +187,7 @@ def build_universe(db: Session, provider, session_date: date, rule: dict, record
     db.commit()
     return {"session_date": session_date.isoformat(), "existing": False, "rows": len(out_rows),
             "admitted": admitted, "history": hist, "filled_per_symbol": filled, "built_by": tag,
-            "replaced_rows_of_another_provider": replaced}
+            "replaced_rows_of_another_provider": replaced, "forced": bool(force)}
 
 
 def _money(x: float) -> str:
