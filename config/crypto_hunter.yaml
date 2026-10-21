@@ -1,0 +1,132 @@
+# 🪙 CRYPTO HUNTER — the thresholds (v1). INTENT, tracked. STARTING VALUES.
+#
+# EVERY `validated` FLAG IS FALSE UNTIL THE HARNESS WRITES A RUN ID BESIDE
+# IT. Nothing in this file is a claim of profitability. No value here is
+# ever rewritten by code from an outcome (no self-optimisation). A change
+# is a new version: the loader hashes this file, every run and signal
+# records the hash, and every key that moved is written to ch_config_changes
+# with its old and new value.
+#
+# Timeframes are initial engineering defaults, not optimised settings:
+#   4h broader structure · 1h direction/context · 15m setup · 5m confirmation.
+
+rule: crypto_hunter-v1
+validated: false
+validated_by_run: ""
+market: BINANCE_SPOT
+timeframes: [4h, 1h, 15m, 5m]
+
+families:
+  PULLBACK_LIMIT:                   # a LIMIT at a pullback to structure, with the 4h and 1h trend
+    direction: BOTH
+    enabled: true
+    validated: false
+    require_m15_structure: true     # HL for BUY / LH for SELL on 15m pivots
+    min_distance_atr1h: 0.2         # the level must be at least this far from the price …
+    max_distance_atr1h: 1.5         # … and no further, or a LIMIT there is unlikely to fill
+    max_extension_atr1h: 2.5        # price too far from the 1h EMA20 = extended, no chase
+    min_rvol: 0.7                   # pullbacks are quieter; a dead pair is still refused
+    limit_offset_atr15m: 0.1        # the LIMIT sits this far on the market's side of the level
+    stop_beyond_level_atr15m: 1.5   # the stop sits this far beyond the level (bounded in 1h ATR below)
+    entry_window_h: 4               # not reached in this many hours → UNFILLED
+    max_hold_h: 12                  # after a fill, still open past this → EXPIRED (marked to the close, kept apart)
+  BREAKOUT_STOP:                    # a STOP above the consolidation after a confirmed closed 15m break
+    direction: BOTH
+    enabled: true
+    validated: false
+    break_buffer_atr15m: 0.25       # a CLOSED 15m candle beyond the 1h swing by this many 15m ATR
+    min_rvol_break: 1.5             # the break candle's quote volume vs the median of the prior 96 15m candles
+    stop_entry_buffer_atr15m: 0.05  # the STOP sits this far beyond the last three closed 5m candles
+    stop_beyond_level_atr15m: 0.25
+    rvol_baseline_candles_15m: 96
+    entry_window_h: 2
+    max_hold_h: 8
+  RANGE_EDGE_LIMIT:                 # a LIMIT inside a 4h range edge after a 15m rejection candle
+    direction: BOTH
+    enabled: true
+    validated: false
+    max_ema_gap_atr4h: 0.5          # EMA20 ≈ EMA50 on 4h
+    min_range_width_atr1h: 4.0      # the range must be wide enough for a 2R inside it
+    edge_band_atr1h: 1.0            # the rejection wick itself extends the range low; the band allows for it
+    rejection_close_location_pct: 60
+    min_rvol: 0.8
+    limit_offset_atr15m: 0.1
+    stop_beyond_level_atr15m: 1.0
+    entry_window_h: 4
+    max_hold_h: 12
+
+context:                            # market-wide witnesses BTCUSDT + ETHUSDT
+  range_lookback_4h: 42             # 7 days of 4h candles
+  sudden_move_atr1h: 2.0            # both witnesses moved this many 1h ATR in the last hour = SUDDEN_MOVE
+  high_vol_atr_ratio: 1.8           # 1h ATR14 vs ATR100 on both witnesses
+  on_regime_conflict: FLAG          # a setup against the regime: FLAG (CONFLICT_REVIEW, shown, never alerted) | BLOCK | PASS
+  on_high_volatility: FLAG
+
+gates:                              # gates A–E (docs/CRYPTO_HUNTER_PLAN.md §5); UNTESTED starting values
+  require_4h_not_against: true
+  order_book_required: true         # no current depth snapshot = BLOCKED_DATA (never "assume liquid")
+  max_book_age_s: 120
+  against_candle_atr5m: 1.5
+  min_quote_volume_24h: 20000000    # USDT
+  max_spread_bps: 10
+  min_depth_quote_in_band: 100000   # USDT visible on the entry side within ±0.5% of mid
+  max_book_slippage_bps: 10
+  depth_band_pct: 0.5
+  min_rr_net: 1.5
+  max_cost_r: 0.35
+  min_room_r: 0.75
+
+costs:                              # ESTIMATES. The user's real fee tier is UNKNOWN; nothing is assumed zero.
+  maker_fee_bps: 10                 # Binance standard spot rate as published (0.10%); BNB discount NOT assumed
+  taker_fee_bps: 10
+  slippage_bps: 5                   # floor, plus a walk of the visible book for the hypothetical size
+  fee_label: "ASSUMED standard Binance spot fee 0.10% maker / 0.10% taker (VIP 0, no BNB discount) — your tier is UNKNOWN"
+  risk_budget_quote: 100            # HYPOTHETICAL research risk per plan in USDT, for the size line only
+
+levels:                             # bounds in 1h ATR; tick-rounded per pair (PRICE_FILTER.tickSize)
+  sl_min_atr1h: 0.4
+  sl_max_atr1h: 1.5
+  tp1_r: 1.0
+  tp2_r: 2.5                        # with 0.10% fees each way a 2R target rarely clears the cost gate; 2.5R is the starting value
+  min_rr: 1.5
+  max_limit_distance_atr1h: 1.5
+  max_stop_distance_atr1h: 0.75
+  max_past_entry_r: 0.0             # a STOP entry already crossed = MISSED — DO NOT CHASE
+  revision_threshold_r: 0.25        # a recomputed level moved by more = REVISION event (recorded, never applied, never messaged)
+
+volume:
+  rvol_baseline_candles_15m: 96     # 24 hours of 15m candles
+
+freshness:
+  candle_grace_min: 3               # a closed candle is LIVE while younger than its timeframe + grace
+  clock_skew_limit_s: 5             # box clock vs exchange serverTime
+  min_candles: {4h: 60, 1h: 60, 15m: 100, 5m: 60}
+
+sessions:                           # UTC labels for reports — not gates; crypto has no close
+  - {name: ASIA, start: "00:00", end: "08:00"}
+  - {name: LONDON, start: "08:00", end: "13:00"}
+  - {name: NEW_YORK, start: "13:00", end: "21:00"}
+  - {name: LATE, start: "21:00", end: "24:00"}
+trading_windows: []                 # empty = alerts allowed around the clock; e.g. [{name: EU_US, start: "07:00", end: "22:00"}]
+
+limits:
+  max_new_setups_per_utc_day: 5     # a QUALIFIED row beyond this is recorded DAY_LIMIT, not written as a signal
+  max_new_alerts_per_utc_day: 5     # the global alert cap (also BB_CRYPTOHUNTER_NEW_PER_DAY_SCANNER)
+  max_pending_cards: 4
+  max_universe: 60                  # the most liquid admitted pairs evaluated per cycle
+
+score:                              # ORDERING ONLY — no predictive value has been measured
+  w_rvol: 0.3
+  w_rr_net: 0.3
+  w_depth: 0.2
+  w_alignment: 0.2
+
+display:
+  broker_name: "IC Markets EU MT5"
+  broker_symbol_map: {BTCUSDT: BTCUSD, ETHUSDT: ETHUSD, SOLUSDT: SOLUSD, XRPUSDT: XRPUSD, ADAUSDT: ADAUSD, DOGEUSDT: DOGEUSD, LTCUSDT: LTCUSD, BNBUSDT: BNBUSD, LINKUSDT: LNKUSD}
+  broker_note: "a CFD quote is not the Binance spot book — confirm the symbol and its spread in MT5 Market Watch; this card places nothing"
+
+investment:
+  horizons: {SHORT_WATCH: 30, MEDIUM: 90, LONG: 365}    # review cadence in days
+  daily_history_candles: 1000                            # ≈ 2.7 years of 1d candles per asset (Binance limit per request)
+  min_quote_volume_24h_liquid: 50000000

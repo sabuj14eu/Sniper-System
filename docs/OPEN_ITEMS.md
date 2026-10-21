@@ -1,3 +1,19 @@
+## 2026-10-21 (late night) — CRYPTO HUNTER shipped as 5.185; its observation starts at the first REAL scan
+
+- **Deployed state to establish:** `BB_CRYPTOHUNTER_ENABLED=true`, `BB_CRYPTOHUNTER_PROVIDER=binance`, the CRYPTO
+  operator channel in `.env`, then `scripts/crypto_hunter_verify` on the box. **Until that paste exists nothing about
+  the live Binance connection is verified** (the development container cannot reach Binance; the facts come from the
+  official spec, docs/CRYPTO_HUNTER_BINANCE.md).
+- **Observation (docs/CRYPTO_HUNTER_PLAN.md §16):** seven calendar days from the first COMPLETE real scan; no family,
+  threshold, cap, cost or lifecycle change; essential bug fixes only, entered in the ledger of that section.
+- **Deferred by design, not forgotten:** the WebSocket accelerator (REST is the truth; reconciliation rule exists, client
+  not shipped); fundamentals / on-chain / unlock data for the investment page (no provider configured, nothing
+  purchased — every such criterion reads UNAVAILABLE); the bulk `data.binance.vision` archive loader.
+- **Shyam's stated direction ("after this it will work automatic in the IC Markets EU MT5 account"):** NOT STARTED
+  and not to be started before the seven-day report and a harness verdict. It would be a separate executor path under
+  v7/v18's rules (signed dispatch, ticket truth, kill switch), never a code path inside Crypto Hunter — exactly as the
+  Stock Hunter note of 2026-10-21 (afternoon) says.
+
 ## 2026-10-21 (night) — THE FREEZE (5.184): observation 2026-10-22 → 2026-10-28, day eight 2026-10-29; two questions for the ledger
 
 - **Frozen** per docs/STOCK_HUNTER_FREEZE.md; the control is the 5.184 pin test. Deferred ideas go into that file's

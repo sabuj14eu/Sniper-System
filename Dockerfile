@@ -24,6 +24,9 @@ COPY tools ./tools
 # v5.162 — STOCK HUNTER, the separate research service (its own compose service runs
 # `python -m stockhunter.run`; the app only reads its tables)
 COPY stockhunter ./stockhunter
+# v5.185 — CRYPTO HUNTER, the second separate research service (compose service `cryptohunter`
+# runs `python -m cryptohunter.run`; the app only reads its ch_* tables)
+COPY cryptohunter ./cryptohunter
 # v5.167 — the Stock Hunter verification runs its lifecycle tests inside the container (sqlite test db)
 COPY tests ./tests
 

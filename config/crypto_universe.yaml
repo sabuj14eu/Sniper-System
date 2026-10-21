@@ -1,0 +1,15 @@
+# 🪙 CRYPTO HUNTER — the universe rule (v1). Binance SPOT, quoted in USDT.
+rule: crypto-universe-v1
+market: BINANCE_SPOT
+quote_assets: [USDT]
+witnesses: [BTCUSDT, ETHUSDT]       # market-context witnesses; evaluated as pairs too
+require_status: TRADING
+require_spot_allowed: true
+exclude_leveraged_tokens: true      # base ending UP / DOWN / BULL / BEAR (Binance leveraged tokens)
+exclude_bases: [USDC, FDUSD, TUSD, BUSD, DAI, USDP, EUR, TRY, BRL, ARS, PAXG, WBTC, WBETH, BETH]   # stablecoins, fiat, wrapped/staked twins
+exclude_symbols: []
+min_quote_volume_24h: 20000000      # USDT over the last 24 hours (the exchange's own ticker)
+max_spread_bps: 10                  # from the live book ticker at snapshot time
+min_history_days: 60                # 1d candles available (checked against stored/served history)
+max_data_age_min: 15                # last 5m candle close older than this = STALE at snapshot time
+max_universe: 60                    # the most liquid admitted pairs

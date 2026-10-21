@@ -1,0 +1,24 @@
+{% from "dash/cryptohunter/_m.html" import chip %}
+{# The header strip every Crypto Hunter page carries. Seven things kept APART: service health · last scan status ·
+   market-data freshness · latest signal time · last completed candle · order-book freshness · configuration version. #}
+{% set h = health %}
+<div class="bg-slate-900 border border-amber-900/40 rounded-xl px-4 py-3 mb-5 text-xs text-slate-400 flex flex-wrap items-center gap-x-5 gap-y-2">
+  <span class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-rose-500/15 text-rose-300 border border-rose-500/30" title="Crypto Hunter is a research scanner over Binance SPOT public data. No code path here can place, modify, cancel or transmit an order.">🪙 CRYPTO HUNTER · RESEARCH — NON-EXECUTABLE</span>
+  <span title="SERVICE HEALTH: aged from the service's own heartbeats; never asked of the service"><span class="text-slate-500">Service</span> {{ chip(h.service.state) }}
+    {% if h.service.detail %}<span class="text-slate-500">{{ h.service.detail }}</span>{% endif %}
+    {% if not h.service.enabled %}<span class="text-amber-400" title="BB_CRYPTOHUNTER_ENABLED is false: the loop is not running on the box">loop OFF</span>{% endif %}</span>
+  <span title="LAST SCAN STATUS"><span class="text-slate-500">Last scan</span> {% if h.last_scan %}<a class="text-brand" href="{{ prefix }}/runs">{{ h.last_scan.run_id }}</a> {{ chip(h.last_scan.status) }}
+    <span class="text-slate-500">{{ h.last_scan.reason[:70] if h.last_scan.reason else (h.last_scan.counts.get('evaluated_universe', 0) ~ ' pairs · ' ~ h.last_scan.counts.get('qualified', 0) ~ ' qualified · ' ~ h.last_scan.counts.get('conflict_review', 0) ~ ' review · ' ~ h.last_scan.counts.get('gate_fail', 0) ~ ' gate-fail · ' ~ h.last_scan.counts.get('missed', 0) ~ ' missed · ' ~ h.last_scan.counts.get('stale', 0) ~ ' stale') }}</span>
+    {% if h.last_scan.data_ts %}· <span class="text-slate-500">data to</span> {{ h.last_scan.data_ts[:16]|replace('T',' ') }}Z{% endif %}{% else %}<span class="text-amber-400">no scan has run yet</span>{% endif %}</span>
+  <span title="MARKET-DATA FRESHNESS: the newest stored closed 5m candle of each witness, aged against now"><span class="text-slate-500">Market data</span> {{ chip(h.market_data.state) }}
+    <b class="text-slate-200">{{ h.market_data.provider }}</b>
+    {% if h.market_data.provider == 'synthetic' %}<span class="px-1.5 py-0.5 rounded text-[11px] font-bold bg-amber-500/20 text-amber-300 border border-amber-500/40">TEST DATA — SYNTHETIC MARKET</span>{% endif %}
+    {% for w, c in h.market_data.witnesses.items() %}<span class="text-slate-500">{{ w[:3] }} {{ c.age_min if c.age_min is not none else '?' }}m</span> {% endfor %}</span>
+  <span title="LAST COMPLETED CANDLE (5m close, witnesses)"><span class="text-slate-500">Last candle</span> {{ (h.last_completed_candle or 'NONE')[:16]|replace('T',' ') }}{% if h.last_completed_candle %}Z{% endif %}</span>
+  <span title="LATEST SIGNAL TIME (real data; synthetic shown apart)"><span class="text-slate-500">Latest signal</span> {{ (h.latest_signal.real or 'none')[:16]|replace('T',' ') }}{% if h.latest_signal.real %}Z{% endif %}{% if h.latest_signal.synthetic %} <span class="text-slate-600">(synthetic {{ h.latest_signal.synthetic[:16]|replace('T',' ') }}Z)</span>{% endif %}</span>
+  <span title="ORDER-BOOK FRESHNESS: the newest depth snapshot stored"><span class="text-slate-500">Book</span> {{ chip(h.order_book.state) }} {% if h.order_book.age_s is not none %}<span class="text-slate-500">{{ '%.0f'|format(h.order_book.age_s) }}s</span>{% endif %}</span>
+  <span title="CONFIGURATION VERSION (hash of the tracked YAML)"><span class="text-slate-500">Config</span> <code class="text-slate-300">{{ cfg.version }}</code>
+    <span class="px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-400 font-semibold">{{ 'VALIDATED by ' ~ cfg.validated_by_run if cfg.validated else 'UNTESTED' }}</span></span>
+  <span>{% if h.alerts_enabled %}<span class="text-slate-500" title="alerts can leave the box (kill switch OFF)">alerts ON</span>{% else %}<span class="text-amber-400">alerts PAUSED</span>{% endif %}{% if h.operator_channel %} · <span class="text-slate-500">operator channel ON</span>{% endif %}</span>
+  {% if user.is_admin %}<a href="/admin/crypto-hunter" class="text-amber-400">admin →</a>{% endif %}
+</div>

@@ -1,0 +1,112 @@
+# CRYPTO HUNTER — deployment, verification, recovery, rollback (v5.185)
+
+## 1. What ships
+
+- `cryptohunter/` (service), `app/routers/crypto_hunter.py` + `crypto_hunter_api.py` (pages, API),
+  `app/templates/dash/cryptohunter/*`, `app/templates/admin/crypto_hunter.html`, `config/crypto_hunter.yaml`,
+  `config/crypto_universe.yaml`, `scripts/crypto_hunter_verify.py`, compose service `cryptohunter`,
+  `tests/test_crypto_hunter_5185*.py`, docs CRYPTO_HUNTER_PLAN / _BINANCE / _HANDOFF.
+- Schema: 19 new `ch_*` tables created by `create_all` at app start (`app/models/__init__.py` imports
+  `cryptohunter.models`). No existing table changes.
+
+## 2. Configuration (.env — names only; values never in chat or git)
+
+| Key | Default | Meaning |
+|---|---|---|
+| `BB_CRYPTOHUNTER_ENABLED` | false | the loop runs only when true |
+| `BB_CRYPTOHUNTER_PROVIDER` | synthetic | `binance` for the real public feed; `synthetic` = TEST DATA, never alerted |
+| `BB_CRYPTOHUNTER_BINANCE_BASE_URL` / `_FALLBACK_URL` | data-api.binance.vision / api.binance.com | public hosts |
+| `BB_CRYPTOHUNTER_WEIGHT_BUDGET_PER_MIN` | 3000 | soft budget under the 6000/min limit |
+| `BB_CRYPTOHUNTER_TELEGRAM_BOT_TOKEN` / `_CHAT_ID` | empty | the CRYPTO operator channel (separate from Stock Hunter) |
+| `BB_CRYPTOHUNTER_ALERTS_ENABLED` | true | kill switch for every Crypto Hunter alert |
+| `BB_CRYPTOHUNTER_NEW_PER_DAY_SCANNER` | 5 | global NEW-setup alert cap per UTC day |
+| `BB_CRYPTOHUNTER_DAILY_CAP` | 5 | the ceiling a subscriber can never raise |
+
+No Binance account key exists or is read. Thresholds live in `config/crypto_hunter.yaml` (hashed; every run and
+signal records the hash; every moved key is logged to `ch_config_changes`).
+
+## 3. Deploy (backup → migrate → restart → verify)
+
+    cd /srv/brotherbot
+    ./scripts/backup.sh                                   # pg_dump to ./backups (the wipe gate reads it)
+    git pull --ff-only
+    nano .env                                             # the BB_CRYPTOHUNTER_* block from .env.example; start with PROVIDER=synthetic, ENABLED=true
+    docker compose build --no-cache app cryptohunter
+    docker compose up -d app cryptohunter                 # create_all makes the ch_* tables on app start
+    sleep 120
+    docker compose exec -T app python -c "import app; print(app.__version__)"      # 5.185
+    curl -fsS https://<host>/readyz                                                 # schema state must not be DOWN
+    docker compose logs --tail=50 cryptohunter                                      # "cryptohunter loop up: provider=…"
+    docker compose exec -T cryptohunter python -m scripts.crypto_hunter_verify      # the paste
+
+Then, once the synthetic cycle is COMPLETE and the pages read TEST DATA, switch to the real feed:
+
+    sed -i 's/^BB_CRYPTOHUNTER_PROVIDER=.*/BB_CRYPTOHUNTER_PROVIDER=binance/' .env
+    docker compose up -d cryptohunter
+    docker compose exec -T cryptohunter python -m scripts.crypto_hunter_verify --scan
+
+**Nothing is verified until this paste shows PASS on: real market-data connection, two clock witnesses,
+ticker + book freshness, closed-candle freshness, order-book snapshot, rate limit headroom, scan now (COMPLETE).**
+Record the first COMPLETE real run id and time in docs/CRYPTO_HUNTER_PLAN.md §16 — the observation starts there.
+
+Stock Hunter is not rebuilt, restarted or reconfigured by any of this (`stockhunter` is not in the compose
+commands above; its service keeps running).
+
+## 4. Commands (all inside the container; `--once` prints JSON and exits)
+
+| Need | Command |
+|---|---|
+| health check | `python -m cryptohunter.run --once --job health` |
+| data-provider connectivity + freshness | `python -m scripts.crypto_hunter_verify` |
+| universe refresh (forced) | `python -m cryptohunter.run --once --job universe --force` |
+| one scan | `python -m cryptohunter.run --once --job scan` |
+| deliver the outbox once | `python -m cryptohunter.run --once --job deliver` |
+| outcomes | `python -m cryptohunter.run --once --job outcomes` |
+| historical retrieval | `python -m cryptohunter.run --once --job history --symbols BTCUSDT,ETHUSDT --tfs 5m,15m,1h,4h,1d --days 30` |
+| performance report | `python -m cryptohunter.run --once --job report [--as-of 2026-10-28]` |
+| replay (backtest) | `python -m cryptohunter.run --once --job replay --symbols BTCUSDT,SOLUSDT --from 2026-09-01T00:00:00+00:00 --to 2026-10-01T00:00:00+00:00 [--spend-holdout]` |
+| tests | `pytest -q tests/test_crypto_hunter_5185*.py` (full suite: `pytest -q`) |
+
+Every job writes a heartbeat (start, finish, status, note with the failure reason) to `ch_heartbeats`; every
+provider fault to `ch_provider_events`; every scan to `ch_scan_runs` with its reason.
+
+## 5. Operator switches (admin page `/admin/crypto-hunter`)
+
+`scanner_paused=on` (the loop records SKIPPED runs and reads nothing), `alerts_paused=on` (SUPPRESSED rows,
+nothing sent). Both need a reason and are audited. "Load tracked YAML as a new version" records a config version
+and logs every moved key; a hand-flipped `validated: true` is refused.
+
+## 6. Recovery
+
+- **Service down / loop dead**: `docker compose restart cryptohunter`; the heartbeat ages say when it stopped; a
+  SENDING alert older than 2 min becomes UNKNOWN and is never resent.
+- **Binance 429**: the adapter backs off per `Retry-After`; the run may be INCOMPLETE; nothing to do but wait.
+  **418 (ban)**: recorded `BANNED`; the loop refuses requests until the ban lifts; lower
+  `BB_CRYPTOHUNTER_WEIGHT_BUDGET_PER_MIN` if it recurs.
+- **403/451 from both hosts**: geo or policy block — recorded `HTTP_ERROR`, runs INCOMPLETE, pages say so. Do not
+  route around it; raise it.
+- **Clock skew SKIPPED runs**: fix the box clock (`timedatectl`, chrony); the exchange clock is the second witness.
+- **Stale witnesses / STALE runs**: the candle feed lags; check `ch_provider_events`; no card is pending meanwhile.
+- **Schema DOWN at /readyz**: the guard names the missing column; apply the DDL it prints, restart app.
+- **Duplicate-looking signals**: ids are deterministic per (UTC day, pair, family, direction, level); a second row
+  for the same setup cannot exist — check the level moved (a REVISION event) before suspecting the key.
+- History is never reset by a command; `candles.prune` keeps 60 days of 5m / 180 days of 15m only.
+
+## 7. Rollback
+
+    cd /srv/brotherbot
+    docker compose stop cryptohunter                      # the scanner stops; nothing else depends on it
+    git checkout <previous tag or commit>                 # e.g. the 5.184 merge
+    docker compose build --no-cache app && docker compose up -d app
+    # the ch_* tables stay (harmless, unread by 5.184); drop them only from a backup you have verified:
+    #   docker compose exec -T db psql -U brotherbot -c "DROP TABLE IF EXISTS ch_… CASCADE"   (list in CHANGELOG 5.185)
+
+Stock Hunter continues unaffected throughout (own container, own tables).
+
+## 8. What is NOT verified in this handoff (read before claiming anything)
+
+- Live Binance reachability, latency, rate-limit headroom and the real universe size from the box — only the
+  verify paste proves them.
+- Any statistic on real data: there is none until the observation runs; the pages say PRELIMINARY / NO CARD.
+- The eight pages and the API are verified on the seeded test database with the synthetic market (tests + the
+  smoke run in the PR), not yet on the box.

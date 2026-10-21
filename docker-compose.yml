@@ -39,6 +39,24 @@ services:
       db:
         condition: service_healthy
 
+  # v5.185 — CRYPTO HUNTER: its own process, same image, same database, same .env.
+  # NON-EXECUTABLE research scanner over Binance SPOT public market data
+  # (docs/CRYPTO_HUNTER_PLAN.md). It writes only ch_* tables; a crash here cannot
+  # touch a platform request or Stock Hunter. The loop starts only when
+  # BB_CRYPTOHUNTER_ENABLED=true in .env; until BB_CRYPTOHUNTER_PROVIDER=binance
+  # is set it runs the synthetic market and every row says TEST DATA.
+  cryptohunter:
+    build: .
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      BB_DATABASE_URL: postgresql+psycopg://brotherbot:${POSTGRES_PASSWORD}@db/brotherbot
+      BB_SWEEPER_ENABLED: "false"
+    command: ["python", "-m", "cryptohunter.run"]
+    depends_on:
+      db:
+        condition: service_healthy
+
   db:
     image: postgres:16-alpine
     restart: unless-stopped

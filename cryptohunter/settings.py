@@ -1,0 +1,63 @@
+"""Crypto Hunter settings — its own prefix (BB_CRYPTOHUNTER_*), the same .env.
+
+Nothing here is shared with Stock Hunter: a different Telegram channel,
+a different cap, a different provider. Public market data only — no
+Binance account key is read here, and none is asked for.
+"""
+from __future__ import annotations
+
+from functools import lru_cache
+from pathlib import Path
+
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+class CryptoHunterSettings(BaseSettings):
+    model_config = SettingsConfigDict(env_prefix="BB_CRYPTOHUNTER_", env_file=".env", extra="ignore")
+
+    # The container runs the loop only when this is true. The app never starts the loop; it reads the tables.
+    enabled: bool = False
+    # synthetic (deterministic TEST DATA, no network) | fixture (recorded JSON) | binance (public REST)
+    provider: str = "synthetic"
+    # Public market-data host (no key). data-api.binance.vision serves ONLY public market data and is the host
+    # Binance names for that purpose; api.binance.com is the general host. Both are configurable.
+    binance_base_url: str = "https://data-api.binance.vision"
+    binance_fallback_url: str = "https://api.binance.com"
+    binance_ws_url: str = "wss://data-stream.binance.vision"
+    # Soft budget of REQUEST_WEIGHT per minute this process allows itself (Binance's hard limit is 6000 per IP
+    # per minute as published in exchangeInfo; a 429 is backed off, a 418 is a ban and the loop sleeps).
+    weight_budget_per_min: int = 3000
+    http_timeout_s: float = 10.0
+    # WebSocket accelerator: OFF by default. REST is the source of truth; WS candles are reconciled against it.
+    websocket_enabled: bool = False
+    fixture_dir: str = ""
+
+    # The operator channel: receives EVERY qualified alert (subject to the global cap). Values live in .env.
+    telegram_bot_token: str = ""
+    telegram_chat_id: str = ""
+    # Independent kill switch for every Crypto Hunter alert (Stock Hunter's is untouched by it).
+    alerts_enabled: bool = True
+    # Global cap: NEW-setup alerts per UTC calendar day across the WHOLE scanner (operator included).
+    new_per_day_scanner: int = 5
+    # Hard ceiling a subscriber can never raise.
+    daily_cap: int = 5
+    # Synthetic prices are fabricated and never alerted (tests set this true).
+    alert_on_synthetic: bool = False
+
+    config_path: str = str(ROOT / "config" / "crypto_hunter.yaml")
+    universe_path: str = str(ROOT / "config" / "crypto_universe.yaml")
+
+    # Cadences
+    scan_every_min: int = 5            # on a NEW closed 5m candle
+    universe_every_h: int = 6          # eligibility snapshot rebuilt this often (and at first scan)
+    outcomes_every_min: int = 15
+    deliver_every_s: int = 30
+    candles_5m_retention_days: int = 60
+    candles_15m_retention_days: int = 180
+
+
+@lru_cache
+def get_ch_settings() -> CryptoHunterSettings:
+    return CryptoHunterSettings()

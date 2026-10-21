@@ -1,0 +1,41 @@
+{% extends "dash/_base.html" %}
+{% from "dash/cryptohunter/_m.html" import num, pct, chip, dir, empty, testdata %}
+{% block content %}
+{% set p = page %}
+{% macro cardbox(c, kind) %}{% set k = c.card %}
+<div class="bg-slate-900 border {{ 'border-amber-500/40' if c.alerted else 'border-slate-800' }} rounded-xl p-4 text-sm">
+  <div class="flex items-center justify-between flex-wrap gap-2">
+    <div class="text-lg font-bold text-white">{{ c.symbol }} · {{ k.order_type }} {{ dir(c.direction) }} {{ testdata(c.test_data) }} <span class="text-xs font-normal text-slate-500">Binance SPOT{% if k.broker_symbol %} · MT5 hint {{ k.broker_symbol }}{% endif %}</span></div>
+    <div class="text-xs">{% if c.alerted %}<span class="px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-300 font-semibold">ALERTED</span>{% else %}<span class="text-slate-500">not alerted</span>{% endif %} <a href="{{ prefix }}/signal/{{ c.signal_id }}/card" class="text-brand ml-2">card →</a></div>
+  </div>
+  <div class="mt-1 text-base font-semibold {{ 'text-white' if kind == 'pending' else 'text-sky-300' if kind == 'progress' else 'text-slate-400' }}">{{ k.decision if kind == 'pending' else ('IN PROGRESS — entry reached (simulated, not a fill)' if kind == 'progress' else c.pending_block) }}</div>
+  {% if kind != 'pending' and c.pending_block %}<div class="text-[11px] text-slate-500">not pending: {{ c.pending_block }}</div>{% endif %}
+  <div class="grid grid-cols-2 gap-x-3 mt-2">
+    <div><span class="text-slate-500">Entry</span> <b class="text-white">{{ num(c.levels.entry) }}</b> <span class="text-slate-500">({{ c.family }})</span></div>
+    <div><span class="text-slate-500">SL</span> <b class="text-rose-300">{{ num(c.levels.sl) }}</b> <span class="text-slate-500">risk {{ num(k.risk_pct,2) }}% = 1 R</span></div>
+    <div><span class="text-slate-500">TP1</span> <b class="text-emerald-300">{{ num(c.levels.tp1) }}</b> · <span class="text-slate-500">TP2</span> <b class="text-emerald-300">{{ num(c.levels.tp2) }}</b></div>
+    <div><span class="text-slate-500">RR</span> {{ num(c.levels.rr,2) }} before · <b class="text-white">{{ num(c.levels.rr_net,2) }} after est. costs</b> ({{ num(c.levels.cost_r,3) }} R)</div>
+  </div>
+  <div class="text-[11px] text-slate-400 mt-2">to entry {{ num(k.distance_to_entry_atr1h,2) }} ATR1h at writing{% if k.reference_price_now %}, now {{ num(k.distance_now) }} vs {{ num(k.reference_price_now) }} (5m close {{ k.reference_price_ts }}){% endif %} · RVOL {{ num(k.rvol,2) }}× · spread {{ num(k.spread_bps,1) }} bps · 4h {{ k.trend_4h }} · 1h {{ k.trend_1h }} · market {{ k.regime }} · ATR1h {{ num(k.atr_1h) }}</div>
+  <div class="text-[11px] text-slate-400 mt-1">candle close {{ c.qualified_at_z }} → written {{ c.created_at_z }} · data <b class="text-slate-200">{{ c.data_label }}</b>, candle age now {{ k.age_now_min }} min (limit {{ k.live_limit_min }}) · book age {{ num(c.book_age_s,0) }}s at writing · window to {{ c.expires_at_z or 'NONE' }}{% if c.last_judged_candle_z %} · last judged candle {{ c.last_judged_candle_z }}{% endif %}</div>
+  <div class="text-[11px] text-slate-500 mt-2"><span class="text-slate-400">decision chain</span> {% for e in c.chain %}{{ '→ ' if not loop.first else '' }}<span title="{{ e.detail }}">{{ e.kind }} {{ (e.candle_ts_z or e.created_at_z or '')[11:16] }}</span> {% endfor %}</div>
+</div>{% endmacro %}
+<div class="flex items-center justify-between mb-1 flex-wrap gap-2">
+  <h1 class="text-2xl font-bold text-white">🗂 Crypto pending-order cards — {{ p.utc_day }} UTC</h1>
+  <div class="text-xs flex gap-3"><a href="{{ prefix }}" class="text-brand">screener →</a><a href="{{ prefix }}/signals" class="text-brand">signals →</a><a href="{{ prefix }}/alerts" class="text-brand">alerts →</a></div>
+</div>
+<div class="text-xs text-slate-500 mb-1">session {{ p.session.name }} ({{ p.session.start }}–{{ p.session.end }} UTC) · page written <b class="text-slate-300">{{ p.written_at_z }}</b>
+  {% if p.run %}· last scan {{ p.run.run_id }} {{ chip(p.run.status) }} started {{ p.run.started_at_z }}, <b class="text-slate-300">its data to {{ p.run.data_ts_z or '?' }}</b> (a completed scan is not a current quote) · market {{ p.run.market }}{% endif %}</div>
+<div class="text-xs text-slate-500 mb-3">Today (UTC): {{ p.counts.today_new_setups }} new setups written of a limit of {{ p.counts.day_limit }} · {{ p.counts.today_alerted }} alerted of a cap of {{ p.counts.alert_cap }} ·
+  <b class="text-slate-300">{{ p.counts.pending }} pending</b> (max {{ p.max_pending }}, every check passed now) · {{ p.counts.in_progress }} in progress · {{ p.counts.gone }} gone — kept in <a href="{{ prefix }}/signals" class="text-brand">signals</a>{% if not p.show_all %}; <a href="{{ prefix }}/cards?all=1" class="text-brand">show them here</a>{% else %}; <a href="{{ prefix }}/cards" class="text-brand">hide</a>{% endif %}</div>
+{% include "dash/cryptohunter/_strip.html" %}
+{% if p.run and not p.run.ok %}<div class="mb-3 px-3 py-2 rounded-lg bg-amber-500/10 border border-amber-500/40 text-amber-300 text-sm">BLOCKED — DATA NOT RELIABLE: {{ p.run.reason }}. No card is pending until a fresh scan completes; old prices are not current.</div>{% endif %}
+<h2 class="text-slate-300 font-semibold mb-2">PENDING — WAIT FOR ENTRY; place by hand only after your own check ({{ p.counts.pending }})</h2>
+{% if not p.pending %}{{ empty('NO CARD', 'No plan passes every check right now (waiting for entry, fresh candle, open window, price not past the entry, healthy scan). Zero is a valid state; nothing is chased to fill a card.') }}{% endif %}
+<div class="grid md:grid-cols-2 gap-3 mb-5">{% for c in p.pending %}{{ cardbox(c, 'pending') }}{% endfor %}</div>
+{% if p.in_progress %}<h2 class="text-slate-300 font-semibold mb-2">IN PROGRESS — entry reached in the replay of closed candles ({{ p.counts.in_progress }})</h2>
+<div class="grid md:grid-cols-2 gap-3 mb-5">{% for c in p.in_progress %}{{ cardbox(c, 'progress') }}{% endfor %}</div>{% endif %}
+{% if p.gone %}<h2 class="text-slate-300 font-semibold mb-2">GONE — missed, expired, invalidated, closed, stale or beyond the best {{ p.max_pending }} ({{ p.counts.gone }})</h2>
+<div class="grid md:grid-cols-2 gap-3 mb-5">{% for c in p.gone %}{{ cardbox(c, 'gone') }}{% endfor %}</div>{% endif %}
+<div class="text-[11px] text-slate-500 mt-4">{{ p.rule }} · not an automatic order · levels are the signal's at writing, frozen · a state word beside a card is a replay of closed candles, not a fill record · costs are ESTIMATES · thresholds UNTESTED, no edge claimed</div>
+{% endblock %}

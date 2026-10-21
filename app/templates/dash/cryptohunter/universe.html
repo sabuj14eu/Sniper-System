@@ -1,0 +1,32 @@
+{% extends "dash/_base.html" %}
+{% from "dash/cryptohunter/_m.html" import num, mil, chip, empty, yn %}
+{% block content %}
+<div class="flex items-center justify-between mb-1 flex-wrap gap-2">
+  <h1 class="text-2xl font-bold text-white">🌐 Crypto Universe — eligibility snapshot</h1>
+  <a href="{{ prefix }}" class="text-xs text-brand">← screener</a>
+</div>
+<p class="text-sm text-slate-500 mb-2">Binance SPOT pairs quoted in {{ rule.quote_assets|join('/') if rule.quote_assets is defined else '?' }} and why each is admitted or excluded. Rule <code>{{ rule.rule if rule.rule is defined else '?' }}</code> (version {{ rule.version if rule.version is defined else '?' }}): status {{ rule.require_status if rule.require_status is defined else '?' }}, spot allowed, no leveraged tokens, min 24h quote volume {{ mil(rule.min_quote_volume_24h) if rule.min_quote_volume_24h is defined else '?' }}, max spread {{ rule.max_spread_bps if rule.max_spread_bps is defined else '?' }} bps, min history {{ rule.min_history_days if rule.min_history_days is defined else '?' }} days, max data age {{ rule.max_data_age_min if rule.max_data_age_min is defined else '?' }} min, top {{ rule.max_universe if rule.max_universe is defined else '?' }} by liquidity; excluded bases {{ rule.exclude_bases|join(', ') if rule.exclude_bases is defined else '?' }}. Each scan run names the snapshot it ran on, so results are reproducible against this list.</p>
+{% include "dash/cryptohunter/_strip.html" %}
+{% if not snapshot_id %}{{ empty('No universe snapshot yet', 'The eligibility snapshot is built at the first scan and refreshed every few hours. Nothing is listed because nothing has been built, not because nothing qualifies.') }}
+{% else %}
+<form method="get" class="flex flex-wrap gap-2 text-xs mb-3 items-end">
+  <label>Snapshot<select name="snapshot" class="mt-1 block bg-slate-800 border border-slate-700 rounded-lg px-2 py-1.5">{% for s in snapshots %}<option value="{{ s.snapshot_id }}" {{ 'selected' if s.snapshot_id == snapshot_id }}>{{ s.snapshot_id }} · {{ s.admitted }}/{{ s.rows }}</option>{% endfor %}</select></label>
+  <label>Show<select name="admitted" class="mt-1 block bg-slate-800 border border-slate-700 rounded-lg px-2 py-1.5"><option value="" {{ 'selected' if admitted=='' }}>all</option><option value="yes" {{ 'selected' if admitted=='yes' }}>admitted</option><option value="no" {{ 'selected' if admitted=='no' }}>excluded</option></select></label>
+  <label>Search<input name="q" value="{{ q }}" class="mt-1 block bg-slate-800 border border-slate-700 rounded-lg px-2 py-1.5"></label>
+  <label class="flex items-center gap-1 pb-2"><input type="checkbox" name="coverage" value="1" {{ 'checked' if coverage is not none }}> stored history coverage</label>
+  <button class="bg-brand text-slate-950 font-bold px-3 py-1.5 rounded-lg">Apply</button>
+  {% if summary %}<span class="text-slate-500 ml-2">built {{ (summary.built_at or '')[:16]|replace('T',' ') }}Z · {{ summary.admitted }} admitted of {{ summary.total }} · excluded by: {% for k, n in summary.excluded_by.items() %}<span class="mr-2">{{ k }} {{ n }}</span>{% endfor %}</span>{% endif %}
+</form>
+<div class="overflow-x-auto bg-slate-900 border border-slate-800 rounded-xl">
+<table class="w-full text-xs"><thead class="text-slate-500 border-b border-slate-800"><tr><th class="px-2 py-2 text-left">Pair</th><th class="px-2 py-2">Base/Quote</th><th class="px-2 py-2">Status</th><th class="px-2 py-2 text-right">Price</th><th class="px-2 py-2 text-right">Quote vol 24h</th><th class="px-2 py-2 text-right">Vol 24h %</th><th class="px-2 py-2 text-right">Spread bps</th><th class="px-2 py-2 text-right">History d</th><th class="px-2 py-2 text-left">Last data</th><th class="px-2 py-2">Data</th><th class="px-2 py-2">Admitted</th><th class="px-2 py-2 text-left">Reason</th></tr></thead>
+<tbody>{% for u in rows %}<tr class="border-b border-slate-800/60 {{ '' if u.admitted else 'text-slate-500' }}">
+<td class="px-2 py-1.5 font-bold {{ 'text-white' if u.admitted }}">{{ u.symbol }}{% if u.witness %} <span class="text-sky-400 font-normal">witness</span>{% endif %}</td><td class="px-2 py-1.5 text-center">{{ u.base }}/{{ u.quote }}</td><td class="px-2 py-1.5 text-center">{{ u.status }}</td>
+<td class="px-2 py-1.5 text-right">{{ num(u.last_price) }}</td><td class="px-2 py-1.5 text-right">{{ mil(u.quote_volume_24h) }}</td><td class="px-2 py-1.5 text-right">{{ num(u.volatility_24h_pct,2) }}</td><td class="px-2 py-1.5 text-right">{{ num(u.spread_bps,1) }}</td><td class="px-2 py-1.5 text-right">{{ u.history_days if u.history_days is not none else '—' }}</td>
+<td class="px-2 py-1.5 whitespace-nowrap">{{ u.last_data_ts_z or '—' }}</td><td class="px-2 py-1.5 text-center">{{ chip(u.data_quality) }}</td><td class="px-2 py-1.5 text-center">{{ yn(u.admitted) }}</td><td class="px-2 py-1.5">{{ u.reason }}</td></tr>{% endfor %}</tbody></table></div>
+<div class="text-xs text-slate-500 mt-2">{{ total }} rows</div>
+{% if coverage is not none %}<h2 class="text-sm font-semibold text-white mt-5 mb-2">Stored history coverage (what is actually here — nothing more is claimed)</h2>
+{% if coverage %}<div class="overflow-x-auto bg-slate-900 border border-slate-800 rounded-xl"><table class="w-full text-xs"><thead class="text-slate-500 border-b border-slate-800"><tr><th class="px-2 py-2 text-left">Pair</th><th class="px-2 py-2">TF</th><th class="px-2 py-2">Status</th><th class="px-2 py-2 text-right">Candles</th><th class="px-2 py-2 text-right">Expected</th><th class="px-2 py-2 text-right">Gaps</th><th class="px-2 py-2 text-left">First</th><th class="px-2 py-2 text-left">Last</th><th class="px-2 py-2 text-right">Days</th><th class="px-2 py-2">Source</th></tr></thead>
+<tbody>{% for c in coverage %}<tr class="border-b border-slate-800/60"><td class="px-2 py-1">{{ c.symbol }}</td><td class="px-2 py-1 text-center">{{ c.tf }}</td><td class="px-2 py-1 text-center">{{ chip(c.status) }}</td><td class="px-2 py-1 text-right">{{ c.n }}</td><td class="px-2 py-1 text-right">{{ c.expected }}</td><td class="px-2 py-1 text-right">{{ c.gaps }}</td><td class="px-2 py-1">{{ (c.first or '')[:16]|replace('T',' ') }}</td><td class="px-2 py-1">{{ (c.last or '')[:16]|replace('T',' ') }}</td><td class="px-2 py-1 text-right">{{ c.days }}</td><td class="px-2 py-1 text-center">{{ c.source }}</td></tr>{% endfor %}</tbody></table></div>
+{% else %}<div class="text-xs text-slate-500">no coverage rows — the history job has not validated anything yet</div>{% endif %}{% endif %}
+{% endif %}
+{% endblock %}

@@ -1,0 +1,53 @@
+{% extends "dash/_base.html" %}
+{% from "dash/cryptohunter/_m.html" import num, mil, chip, empty, pct %}
+{% block content %}
+<div class="flex items-center justify-between mb-1 flex-wrap gap-2">
+  <h1 class="text-2xl font-bold text-white">💎 Crypto Investment Plan — long-term research</h1>
+  <a href="{{ prefix }}" class="text-xs text-brand">← intraday screener (a different thing)</a>
+</div>
+<p class="text-sm text-slate-500 mb-4">Research support for evaluating assets over months to years. It reads stored daily candles and the universe snapshot; everything the exchange's data cannot support is marked UNAVAILABLE or QUALITATIVE, never invented. An intraday signal never becomes a thesis here. <b class="text-slate-400">Not individualised financial advice; no guarantee of suitability or return; zones are analytical estimates, not guaranteed support; no capital amount is assumed.</b></p>
+{% include "dash/cryptohunter/_strip.html" %}
+{% if msg %}<div class="mb-3 text-sm text-emerald-400">{{ msg }}</div>{% endif %}
+<form method="get" class="flex flex-wrap gap-2 text-xs mb-4 items-end">
+  <label>Asset (pair)<select name="symbol" class="mt-1 block bg-slate-800 border border-slate-700 rounded-lg px-2 py-1.5"><option value="">— pick —</option>{% for c in choices %}<option value="{{ c }}" {{ 'selected' if c == symbol }}>{{ c }}</option>{% endfor %}{% if symbol and symbol not in choices %}<option value="{{ symbol }}" selected>{{ symbol }}</option>{% endif %}</select></label>
+  <input name="symbol_free" placeholder="or type e.g. BTCUSDT" class="mt-1 bg-slate-800 border border-slate-700 rounded-lg px-2 py-1.5" oninput="this.form.symbol.value=this.value.toUpperCase()">
+  <button class="bg-brand text-slate-950 font-bold px-3 py-1.5 rounded-lg">Research</button>
+</form>
+{% if research %}{% set r = research %}
+<div class="grid md:grid-cols-3 gap-4 text-sm mb-4">
+  <div class="bg-slate-900 border border-slate-800 rounded-xl p-4 md:col-span-2">
+    <div class="flex justify-between flex-wrap gap-2"><div class="font-semibold text-white">{{ r.asset }} · {{ r.symbol }} · {{ r.market }}</div><div class="text-xs">{{ chip(r.verdict) }} <span class="text-slate-500">data confidence</span> <b class="text-slate-200">{{ r.data_confidence }}</b> · as of {{ r.as_of[:16]|replace('T',' ') }}Z</div></div>
+    <div class="text-xs text-slate-400 mt-1">{{ r.verdict_reason }}</div>
+    <div class="text-[11px] text-slate-500">{{ r.verdict_rule }}</div>
+    <table class="w-full text-xs mt-3"><thead class="text-slate-500 border-b border-slate-800"><tr><th class="text-left py-1">Criterion</th><th class="text-left py-1">Status</th><th class="text-left py-1">Value</th><th class="text-left py-1">Note</th></tr></thead>
+    <tbody>{% for it in r.criteria %}<tr class="border-b border-slate-800/60"><td class="py-1 pr-2 text-slate-300">{{ it.label }}</td><td class="py-1 pr-2">{{ chip(it.status) }}</td><td class="py-1 pr-2 text-white">{% if it.value is mapping %}{% for k, v in it.value.items() %}{{ k }} {{ v }} {% endfor %}{% elif it.value is not none %}{{ it.value }}{% else %}—{% endif %}</td><td class="py-1 text-slate-500">{{ it.note }}</td></tr>{% endfor %}</tbody></table>
+    <div class="mt-3 text-xs"><div class="text-slate-500 mb-1">Potential accumulation zones (ANALYTICAL ESTIMATES from stored candles — not guaranteed support)</div>{% if r.zones %}{% for z in r.zones %}<div><b class="text-slate-200">{{ num(z.zone) }}</b> ({{ z.pct_below }}%) — {{ z.method }} <span class="text-slate-500">{{ z.status }}</span></div>{% endfor %}{% else %}<div class="text-slate-500">none identified below the price in the stored history</div>{% endif %}</div>
+    <div class="text-[11px] text-slate-500 mt-2">{{ r.disclaimer }}</div>
+  </div>
+  <form method="post" action="{{ prefix }}/investment/watch" class="bg-slate-900 border border-slate-800 rounded-xl p-4 text-xs space-y-2">
+    <input type="hidden" name="symbol" value="{{ r.symbol }}">
+    <div class="font-semibold text-white text-sm">Save / revise the thesis for {{ r.asset }}</div>
+    <label class="block">Horizon<select name="horizon" class="mt-1 w-full bg-slate-800 border border-slate-700 rounded-lg px-2 py-1.5">{% for h, d in horizons.items() %}<option value="{{ h }}">{{ h }} (review every {{ d }} days)</option>{% endfor %}</select></label>
+    <label class="block">Suitability<select name="verdict" class="mt-1 w-full bg-slate-800 border border-slate-700 rounded-lg px-2 py-1.5">{% for v in ['FURTHER_RESEARCH','WATCHLIST','NOT_RECOMMENDED_NOW'] %}<option value="{{ v }}" {{ 'selected' if v == r.verdict }}>{{ v }}</option>{% endfor %}</select></label>
+    <label class="block">Research thesis<textarea name="thesis" rows="3" class="mt-1 w-full bg-slate-800 border border-slate-700 rounded-lg px-2 py-1.5" placeholder="purpose, utility, why it matters over the horizon"></textarea></label>
+    <label class="block">Main supporting evidence (say which facts are verified vs. your estimate)<textarea name="evidence" rows="2" class="mt-1 w-full bg-slate-800 border border-slate-700 rounded-lg px-2 py-1.5"></textarea></label>
+    <label class="block">Main risks<textarea name="risks" rows="2" class="mt-1 w-full bg-slate-800 border border-slate-700 rounded-lg px-2 py-1.5"></textarea></label>
+    <label class="block">Conditions that invalidate the plan<textarea name="invalidation" rows="2" class="mt-1 w-full bg-slate-800 border border-slate-700 rounded-lg px-2 py-1.5"></textarea></label>
+    <label class="block">Reason for this revision<input name="reason" class="mt-1 w-full bg-slate-800 border border-slate-700 rounded-lg px-2 py-1.5" placeholder="original thesis / what changed and why"></label>
+    <button class="bg-brand text-slate-950 font-bold px-4 py-1.5 rounded-lg">Save revision (append-only)</button>
+  </form>
+</div>
+{% endif %}
+<h2 class="text-sm font-semibold text-white mb-2">Your research watchlist</h2>
+{% if not watchlist %}{{ empty('Nothing on the watchlist', 'Research an asset above and save a thesis. Every later change is appended as a revision with its reason; nothing is overwritten.') }}{% else %}
+<div class="space-y-3">{% for w in watchlist %}
+<details class="bg-slate-900 border border-slate-800 rounded-xl" {{ 'open' if w.symbol == symbol }}>
+  <summary class="px-4 py-3 text-sm cursor-pointer flex flex-wrap items-center gap-3"><b class="text-white">{{ w.asset }}</b> <span class="text-slate-500">{{ w.symbol }}</span> {{ chip(w.verdict) }} <span class="text-xs text-slate-500">{{ w.horizon }} · revision {{ w.current_seq }} · created {{ w.created_at_z }} · next review {{ w.next_review_z }}{% if w.due %} <span class="text-amber-400">DUE</span>{% endif %} · confidence at last revision {{ (w.research or {}).get('data_confidence', '?') }}</span> <a class="text-brand text-xs ml-auto" href="{{ prefix }}/investment?symbol={{ w.symbol }}">re-research →</a></summary>
+  <div class="px-4 pb-4 text-xs">
+    <div class="grid md:grid-cols-2 gap-3"><div><div class="text-slate-500">Thesis</div><div class="text-slate-200 whitespace-pre-wrap">{{ w.thesis or '—' }}</div><div class="text-slate-500 mt-2">Evidence</div><div class="text-slate-300 whitespace-pre-wrap">{{ w.evidence or '—' }}</div></div>
+    <div><div class="text-slate-500">Risks</div><div class="text-slate-300 whitespace-pre-wrap">{{ w.risks or '—' }}</div><div class="text-slate-500 mt-2">Invalidation</div><div class="text-slate-300 whitespace-pre-wrap">{{ w.invalidation or '—' }}</div></div></div>
+    <div class="text-slate-500 mt-3 mb-1">Revision history (what changed and why)</div>
+    <table class="w-full text-[11px]"><tbody>{% for rv in w.revisions %}<tr class="border-b border-slate-800/60"><td class="py-0.5 pr-2">#{{ rv.seq }}</td><td class="py-0.5 pr-2 whitespace-nowrap">{{ rv.created_at_z }}</td><td class="py-0.5 pr-2">{{ chip(rv.verdict) }} {{ rv.horizon }}</td><td class="py-0.5 pr-2 text-slate-300">{{ rv.reason }}</td><td class="py-0.5 pr-2 text-slate-400 max-w-[320px]"><details><summary class="cursor-pointer">thesis at #{{ rv.seq }}</summary><div class="whitespace-pre-wrap">{{ rv.thesis }}</div><div class="text-slate-500 mt-1">risks: {{ rv.risks }}</div><div class="text-slate-500">invalidation: {{ rv.invalidation }}</div></details></td><td class="py-0.5 text-slate-500">{{ rv.actor }} · confidence {{ rv.data_confidence or '?' }}</td></tr>{% endfor %}</tbody></table>
+  </div>
+</details>{% endfor %}</div>{% endif %}
+{% endblock %}

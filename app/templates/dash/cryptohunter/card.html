@@ -1,0 +1,49 @@
+{% extends "dash/_base.html" %}
+{% from "dash/cryptohunter/_m.html" import num, pct, chip, dir, empty, testdata, gates %}
+{% block content %}
+<div class="flex items-center justify-between mb-2 flex-wrap gap-2">
+  <h1 class="text-2xl font-bold text-white">🗂 Pending-order card {% if sig %}— {{ sig.symbol }} {{ dir(sig.direction) }} {{ testdata(sig.test_data) }}{% endif %}</h1>
+  <div class="text-xs"><a href="{{ prefix }}/signal/{{ signal_id }}" class="text-brand">← signal</a> · <a href="{{ prefix }}/cards" class="text-brand">cards</a> · <a href="javascript:window.print()" class="text-brand">print</a></div>
+</div>
+{% include "dash/cryptohunter/_strip.html" %}
+{% if not sig %}{{ empty('No such signal', signal_id) }}{% else %}{% set s = sig %}{% set c = s.card %}
+<div class="bg-slate-900 border border-slate-800 rounded-xl p-5 max-w-3xl text-sm">
+  <div class="flex items-center justify-between flex-wrap gap-2 mb-3">
+    <span class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-rose-500/15 text-rose-300 border border-rose-500/30">INFORMATION ONLY — RESEARCH, NON-EXECUTABLE — NOT AN ORDER</span>
+    <span class="text-xs text-slate-500">{{ s.signal_id }}</span>
+  </div>
+  <div class="text-xl font-bold {{ 'text-amber-300' if 'BLOCKED' in c.decision or 'MISSED' in c.decision else 'text-white' }}">DECISION: {{ c.decision }}</div>
+  <div class="text-xs text-slate-400 mb-4">{{ s.entry_state_reason or s.status_reason }} · lifecycle {{ chip(s.status) }}</div>
+  <h2 class="text-slate-300 font-semibold border-b border-slate-800 pb-1 mb-2">SIGNAL</h2>
+  <div class="grid grid-cols-2 md:grid-cols-3 gap-x-4 gap-y-1 mb-4">
+    <div><span class="text-slate-500">Pair · market</span> <b class="text-white">{{ s.symbol }}</b> {{ dir(s.direction) }}<div class="text-[11px] text-slate-500">{{ c.market }} · tick {{ num(s.tick_size) }}</div></div>
+    <div><span class="text-slate-500">Broker hint</span> <b class="text-white">{{ c.broker_symbol or '—' }}</b><div class="text-[11px] text-slate-500">{{ c.broker_name }} · {{ c.broker_note }}</div></div>
+    <div><span class="text-slate-500">Setup</span> <b class="text-white">{{ s.family }}</b><div class="text-[11px] text-slate-500">{{ c.timeframes }} · thresholds UNTESTED</div></div>
+    <div><span class="text-slate-500">Reference price at writing</span> <b class="text-white">{{ num(s.price_at_qualify) }}</b><div class="text-[11px] text-slate-500">closed 5m candle to {{ s.qualified_at_z }}</div></div>
+    <div><span class="text-slate-500">Verified reference now</span> <b class="text-white">{{ num(c.reference_price_now) }}</b><div class="text-[11px] text-slate-500">newest stored 5m close {{ c.reference_price_ts or '—' }} ({{ c.reference_age_min }} min old) · distance to entry now {{ num(c.distance_now) }}</div></div>
+    <div><span class="text-slate-500">Data</span> <b class="{{ 'text-amber-300' if c.stale_now else 'text-white' }}">{{ s.data_label }}</b><div class="text-[11px] text-slate-500">age {{ s.data_age_min }} min at creation · <b>{{ c.age_now_min }} min now</b> (limit {{ c.live_limit_min }}) · book {{ num(s.book_age_s,0) }}s old at creation · spread {{ num(c.spread_bps,1) }} bps</div></div>
+    <div><span class="text-slate-500">Structure</span> <b class="text-white">4h {{ c.trend_4h }} · 1h {{ c.trend_1h }}</b><div class="text-[11px] text-slate-500">15m {{ c.structure_15m }} · regime {{ c.regime }} · extension {{ num(c.extension_atr1h,2) }} ATR1h</div></div>
+    <div><span class="text-slate-500">Volatility · volume</span> <b class="text-white">ATR 4h/1h/15m {{ num(c.atr_4h) }} / {{ num(c.atr_1h) }} / {{ num(c.atr_15m) }}</b><div class="text-[11px] text-slate-500">RVOL {{ num(c.rvol,2) }}× ({{ c.rvol_basis }}) · taker-buy share {{ num(c.taker_buy_ratio,3) }}</div></div>
+    <div><span class="text-slate-500">Visible book at writing</span> {% if c.book and c.book.status == 'OK' %}<b class="text-white">bid {{ num(c.book.bid_depth_quote,0) }} / ask {{ num(c.book.ask_depth_quote,0) }} USDT</b><div class="text-[11px] text-slate-500">within ±{{ c.book.band_pct }}% · imbalance {{ num(c.book.imbalance,3) }} · temporary evidence, not a wall</div>{% else %}<b class="text-amber-300">UNAVAILABLE</b>{% endif %}</div>
+    <div class="col-span-2 md:col-span-3"><span class="text-slate-500">Why it passed (family)</span><div class="text-[11px] text-slate-300">{% for k in c.reason %}{{ k.name }} {{ k.value }} {{ k.op }} {{ k.threshold }} {{ '✓' if k.passed else '✗' }}{% if not loop.last %} · {% endif %}{% endfor %}</div></div>
+    <div class="col-span-2 md:col-span-3"><span class="text-slate-500">Mandatory gates</span> {{ gates(c.gates) }}<div class="text-[11px] text-slate-500">{% if c.gates %}{% for g in c.gates.gates %}{{ g.gate }}: {{ g.why }}{% if not loop.last %} · {% endif %}{% endfor %}{% endif %}</div></div>
+  </div>
+  <h2 class="text-slate-300 font-semibold border-b border-slate-800 pb-1 mb-2">PENDING-ORDER PLAN (frozen at writing{% if s.revisions %}; {{ s.revisions }} revision(s) proposed and NOT applied{% endif %})</h2>
+  <div class="grid grid-cols-2 md:grid-cols-4 gap-x-4 gap-y-2 mb-3">
+    <div><div class="text-slate-500">Order type</div><b class="text-white text-lg">{{ c.order_type }}</b></div>
+    <div><div class="text-slate-500">Entry</div><b class="text-white text-lg">{{ num(s.levels.entry) }}</b></div>
+    <div><div class="text-slate-500">Stop-loss</div><b class="text-rose-300 text-lg">{{ num(s.levels.sl) }}</b></div>
+    <div><div class="text-slate-500">TP1 · TP2</div><b class="text-emerald-300 text-lg">{{ num(s.levels.tp1) }} · {{ num(s.levels.tp2) }}</b></div>
+    <div><div class="text-slate-500">Risk (1 R)</div>{{ num(c.risk_distance) }} = {{ num(c.risk_pct,3) }}%</div>
+    <div><div class="text-slate-500">Reward</div>TP1 {{ c.tp1_r }} R · TP2 {{ c.tp2_r }} R</div>
+    <div><div class="text-slate-500">RR before / after costs</div>{{ num(c.rr_before_costs,2) }} / <b class="text-white">{{ num(c.rr_after_costs,2) }}</b></div>
+    <div><div class="text-slate-500">Estimated costs</div>{% if c.cost and c.cost.status == 'OK' %}{{ c.cost.total_bps }} bps = {{ c.cost.cost_r }} R<div class="text-[11px] text-slate-500">fees {{ c.cost.entry_fee_bps }}+{{ c.cost.exit_fee_bps }} · spread {{ c.cost.spread_bps }} · slippage {{ c.cost.slippage_bps }}</div>{% else %}UNKNOWN{% endif %}</div>
+    <div class="col-span-2"><div class="text-slate-500">Distance to entry at writing</div>{{ num(c.distance_to_entry_at_writing) }} ({{ pct(c.distance_to_entry_pct,3) }}; {{ c.distance_to_entry_atr1h }} ATR1h)</div>
+    <div class="col-span-2"><div class="text-slate-500">Research size (hypothetical)</div>{% if c.position_hint and c.position_hint.notional_quote %}risk budget {{ c.position_hint.risk_budget_quote }} USDT → notional ≈ {{ c.position_hint.notional_quote }} USDT ({{ c.position_hint.base_qty }} base) — {{ c.position_hint.label }}{% else %}not computed — no risk budget configured; no account is read{% endif %}</div>
+    <div class="col-span-2"><div class="text-slate-500">Expiry</div>{{ c.expiry }} (UTC) — cancel the pending order then{% if c.max_hold_until %}; after a fill, judged EXPIRED at {{ c.max_hold_until }}{% endif %}</div>
+    <div class="col-span-2"><div class="text-slate-500">Cancel / invalid if</div><ul class="list-disc ml-4 text-[12px] text-slate-300">{% for x in c.cancel_if %}<li>{{ x }}</li>{% endfor %}</ul></div>
+  </div>
+  <div class="text-[11px] text-slate-500 border-t border-slate-800 pt-2">{{ c.cost_label }}. A CFD quote is not the Binance spot book. This card does not place, route or transmit an order and claims no edge.</div>
+</div>
+{% endif %}
+{% endblock %}

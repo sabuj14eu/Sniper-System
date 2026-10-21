@@ -1,3 +1,59 @@
+## 5.185 — CRYPTO HUNTER: a separate, NON-EXECUTABLE research module over Binance SPOT public data (eight pages, lifecycle ledger, cost-aware gates, investment research, replay foundation)
+
+**Schema change: 19 new tables, all `ch_*`, no existing table touched.** `create_all` creates them at startup (the
+model module is imported in `app/models/__init__.py`, the same contract as Stock Hunter's `sh_*`). Migration note:
+`backup -> git pull -> docker compose build --no-cache app cryptohunter -> up -d -> verify`; no ALTER, no data
+migration. Tables: ch_candles, ch_coverage, ch_universe, ch_book_snapshots, ch_scan_runs, ch_candidates, ch_signals,
+ch_signal_events, ch_alerts, ch_outcomes, ch_provider_events, ch_heartbeats, ch_subscriptions, ch_controls,
+ch_config_versions, ch_config_changes, ch_watchlist, ch_thesis_revisions, ch_backtest_runs.
+
+    cd /srv/brotherbot && ./scripts/backup.sh && git pull --ff-only && docker compose build --no-cache app cryptohunter && docker compose up -d app cryptohunter && sleep 120 && docker compose exec -T app python -c "import app; print(app.__version__)" && docker compose exec -T cryptohunter python -m scripts.crypto_hunter_verify
+
+**Stock Hunter is untouched** (frozen per docs/STOCK_HUNTER_FREEZE.md; the 5.184 pin test still holds). The two
+hunters share only the database session, the page base template, the Telegram sender and the audit log.
+- **Namespace.** Package `cryptohunter/`, env prefix `BB_CRYPTOHUNTER_*`, URL prefix `/crypto-hunter/*` (the `/crypto`
+  path is the existing Crypto Analysis page), API `/api/v1/crypto-hunter/*` (GET only), signal prefix `CH`, compose
+  service `cryptohunter` (`python -m cryptohunter.run`), config `config/crypto_hunter.yaml` + `config/crypto_universe.yaml`,
+  nav group CRYPTO HUNTER with the eight pages, admin page `/admin/crypto-hunter`.
+- **Data (docs/CRYPTO_HUNTER_BINANCE.md).** Binance SPOT public REST only (data-api.binance.vision; api.binance.com
+  fallback): exchangeInfo, 24h tickers, book tickers, depth, klines (4h · 1h · 15m · 5m · 1d), aggTrades. No key, no
+  order endpoint, no account. Weight budget under the 6000/min limit; 429 backs off; 418 is a recorded ban. CLOSED
+  candles only (the forming candle is counted and dropped); integrity refusals (high<low, off-grid, zero volume),
+  gaps and duplicates are recorded, never repaired. **Two clock witnesses**: the box clock and `/api/v3/time`
+  must agree within 5 s or the run is SKIPPED. Witness candles (BTCUSDT/ETHUSDT) stale → STALE run, nothing qualifies.
+- **Universe snapshot** (`ch_universe`): USDT-quoted, TRADING, spot-allowed, no leveraged tokens, stablecoins/fiat
+  excluded, 24h quote volume ≥ 20M, live spread ≤ 10 bps, ≥ 60 days of 1d history, ticker fresh, top 60 by liquidity;
+  every exclusion with its reason; each scan run names the snapshot it ran on.
+- **Strategy** (UNTESTED starting values): three hard-capped families — PULLBACK_LIMIT (4h+1h trend, 15m structure,
+  LIMIT at the 1h EMA20 / swing), BREAKOUT_STOP (closed 15m break of the 1h swing with follow-through, volume and
+  aggressor side, STOP above the consolidation), RANGE_EDGE_LIMIT (4h range, 15m rejection at the edge). Levels from
+  structure bounded in 1h ATR, tick-rounded; chase guard: a crossed STOP or a passed LIMIT is MISSED — DO NOT CHASE.
+- **Gates A–E on every row that would qualify:** A data (every timeframe fresh, clock witnessed, book current),
+  B context (4h not against; market regime from the witnesses: a conflict is CONFLICT_REVIEW, a sudden move blocks),
+  C 5m confirmation, D liquidity (24h quote volume, live spread, visible depth, book-walk slippage), E levels/costs
+  (RR after estimated fees + spread + slippage ≥ 1.5; costs ≤ 0.35 R). Fees assumed 0.10 %/0.10 % (tier UNKNOWN, said
+  on every card); nothing is assumed zero — a missing fee key refuses the config. Score orders only.
+- **Limits.** 5 new setups per UTC day (DAY_LIMIT beyond), 5 NEW-setup alerts per UTC day across the whole scanner
+  (CAPPED beyond), 4 pending cards; zero is a valid day. Kill switch (`BB_CRYPTOHUNTER_ALERTS_ENABLED`, and the
+  operator switch `alerts_paused` with a reason). Synthetic rows are never alerted, even when written PENDING by hand.
+- **Lifecycle** (`ch_signals`, append-only `ch_signal_events`): NEW → ACTIVE → TRIGGERED → (TP1) → COMPLETED; INVALIDATED /
+  UNFILLED without a fill (no R); EXPIRED after a fill (marked to the close, kept apart as EXPIRED_MTM); AMBIGUOUS
+  (entry+stop or stop+target in one candle — no result). The plan is frozen at writing; a recomputation is a REVISION
+  event with original and proposed, never applied. Fill rules documented (LIMIT needs a trade-through by one tick; STOP
+  gapped fills at the open). Outcomes from the fill: MAE/MFE, horizons, gross R, cost R, net R, times.
+- **Pages.** Screener (every row with its conditions, gates, costs), Cards (max 4 pending that pass every check NOW;
+  BLOCKED when the last scan failed; MISSED — DO NOT CHASE when the price passed the entry), Signals (ledger with
+  filters), Alerts (delivery ledger, global and personal cap), Performance (seven-day report with n beside every
+  number, resolved apart from open/unfilled/ambiguous, exits split, PRELIMINARY under n=20), Universe (snapshot +
+  rules + stored coverage), Settings (subscription, active config version + hash, change log), Investment Plan
+  (verified facts vs ESTIMATE vs UNAVAILABLE; append-only thesis revisions; no signal reaches a thesis).
+- **Operations.** `python -m cryptohunter.run --once --job scan|universe|deliver|outcomes|history|health|report|replay`;
+  `scripts/crypto_hunter_verify.py` (connectivity with both clocks, freshness, book, headroom, ledger health, 7-day
+  report). Replay (`ch_backtest_runs`): validated coverage only, historical universe from stored volume, book assumed,
+  80/20 holdout spent once; labelled BACKTEST; writes no signal.
+Tests: `tests/test_crypto_hunter_5185*.py` (isolation and data integrity; lifecycle; costs/performance/alerts;
+investment/replay/pages/API) — the results are in the PR.
+
 ## 5.184 — Stock Hunter FREEZE: the seven-day observation (2026-10-22 → 2026-10-28); the loop reads its clock per job; the report keys by gate and splits exits
 
 **No schema change. No strategy, threshold, gate, cost, cap or lifecycle rule changes** — the control is
