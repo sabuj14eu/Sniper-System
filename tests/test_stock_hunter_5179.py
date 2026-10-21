@@ -178,3 +178,56 @@ def test_the_gate_runs_before_qualified_and_flagged_rows_never_alert(client):
     db.query(ShScanRun).filter(ShScanRun.provider["name"].as_string() == "fixture-pretend").delete(synchronize_session=False)
     db.commit()
     db.close()
+
+
+def test_one_article_with_several_symbols_is_stored_per_symbol_without_a_fault(client):
+    """5.180 — the box's first live gate: one Benzinga article named SMCI, SPCX and AAPL and the store
+    collided on (kind, source, id). Now the key carries the symbol and the insert is ignore-on-conflict."""
+    from stockhunter.catalysts import check_symbols
+    from stockhunter.config import load_thresholds
+    from stockhunter.models import ShCatalyst
+
+    ccfg = load_thresholds()["catalysts"]
+    db = _db()
+    art = _art("MULTI1", "SpaceX Jumps 10%, Nasdaq 100 Rises", id_=62504696)
+    art["symbols"] = ["MULTI1", "MULTI2", "MULTI3"]
+    p = _alpaca([art])
+    facts = check_symbols(db, p, None, ["MULTI1", "MULTI2", "MULTI3"], NOW, ccfg)
+    db.commit()
+    assert all(facts[s_]["news"] and facts[s_]["news"][0]["ticker_match"] for s_ in ("MULTI1", "MULTI2", "MULTI3"))
+    assert db.query(ShCatalyst).filter_by(kind="NEWS", external_id="62504696").count() == 3
+    check_symbols(db, p, None, ["MULTI1", "MULTI2", "MULTI3"], NOW, ccfg)      # again: no fault, no duplicates
+    db.commit()
+    assert db.query(ShCatalyst).filter_by(kind="NEWS", external_id="62504696").count() == 3
+    db.close()
+
+
+def test_a_gate_fault_flags_every_row_and_never_ends_the_cycle(client):
+    from stockhunter.models import ShCandidate, ShProviderEvent
+    from stockhunter.provider.synthetic import SyntheticProvider
+    from stockhunter.scanner import run_scan
+
+    class P(SyntheticProvider):
+        name = "fixture-pretend"
+
+        def news(self, symbols, start, end, limit=50, pages=3):
+            raise RuntimeError("boom in the collector")      # not a ProviderError: the kind of fault that killed the box's cycle
+
+    db = _db()
+    for k in range(46, 60):
+        now = _now(k)
+        run = run_scan(db, P(now=now), now, _settings(sec_user_agent=""))
+        if run.status == "STALE":            # an early-close day: 15:35 is after the bell; try the next day
+            continue
+        assert run.status == "COMPLETE", run.reason
+        if run.counts.get("event_gate", {}).get("checked"):
+            break
+    g = run.counts["event_gate"]
+    assert g["checked"] >= 1 and g["flag"] == g["checked"] and run.counts["qualified"] == 0
+    rows = db.query(ShCandidate).filter_by(run_id=run.run_id, status="CONFLICT_REVIEW").all()
+    assert all("gate fault" in (r.evidence["catalysts"]["news"]["error"] or "") for r in rows) if rows else True
+    assert db.query(ShProviderEvent).filter_by(run_id=run.run_id, kind="GATE_FAULT").count() == 1
+    from stockhunter.models import ShScanRun
+    db.query(ShScanRun).filter(ShScanRun.provider["name"].as_string() == "fixture-pretend").delete(synchronize_session=False)
+    db.commit()
+    db.close()

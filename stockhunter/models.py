@@ -214,7 +214,8 @@ class ShCatalyst(Base):
     beside ours, the URL, the raw payload. A FACT ledger; interpretations live on the candidate row."""
 
     __tablename__ = "sh_catalysts"
-    __table_args__ = (UniqueConstraint("kind", "source", "external_id", name="uq_sh_catalyst"),)
+    # 5.180: one article names several symbols → one row per (article, symbol); the key carries the symbol
+    __table_args__ = (UniqueConstraint("kind", "source", "external_id", "symbol", name="uq_sh_catalyst"),)
 
     id: Mapped[int] = mapped_column(primary_key=True)
     kind: Mapped[str] = mapped_column(String(12), index=True)              # NEWS | FILING
