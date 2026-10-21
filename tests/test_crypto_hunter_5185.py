@@ -508,4 +508,12 @@ def test_stablecoin_and_tokenized_stock_bases_are_excluded_with_the_reason_and_t
     assert info["snapshot_id"] != run.universe_snapshot_id and info["existing"] is False
     after = {u.id: (u.admitted, u.reason) for u in db.query(ChUniverse).filter_by(snapshot_id=run.universe_snapshot_id).all()}
     assert after == before                                                         # history untouched
+    # the box case: snapshots exist under the OLD hash but no universe-rule version row — the previous hash is still
+    # recorded (previous → new, timestamp) from the snapshot rows, so the change is never silent
+    db.query(ChConfigVersion).delete()
+    db.query(ChConfigChange).delete()
+    db.commit()
+    ensure_config_version(db, rule, note="universe rule", kind="universe-rule", reason="2026-10-21 defect fix")
+    ch = db.query(ChConfigChange).filter(ChConfigChange.key == "universe-rule.version").one()
+    assert ch.from_version == "oldrule00001" and ch.to_version == rule["version"] and ch.created_at is not None and "not stored" in ch.reason
     db.close()

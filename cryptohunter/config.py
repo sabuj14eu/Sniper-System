@@ -99,6 +99,16 @@ def ensure_config_version(db, cfg: dict, note: str = "", actor: str = "service",
                                           new_value=json.dumps(new.get(key), default=str), actor=actor,
                                           reason=reason or note or "tracked YAML changed",
                                           from_version=prev.version, to_version=cfg["version"], created_at=utcnow()))
+        elif kind == KIND_UNIVERSE:
+            # the first versioned universe rule on a box that already built snapshots: the previous rule's payload was
+            # never stored, but its HASH is on every snapshot row — record previous → new hash and the timestamp anyway
+            from cryptohunter.models import ChUniverse
+
+            last = db.query(ChUniverse.rule_version).filter(ChUniverse.rule_version != "").order_by(ChUniverse.id.desc()).first()
+            if last and last[0] and last[0] != cfg["version"]:
+                db.add(ChConfigChange(key=f"{kind}.version", old_value=json.dumps(last[0]), new_value=json.dumps(cfg["version"]), actor=actor,
+                                      reason=(reason or note or "tracked YAML changed") + " — previous rule payload not stored; hash taken from its snapshot rows",
+                                      from_version=last[0], to_version=cfg["version"], created_at=utcnow()))
         db.commit()
     return cfg["version"]
 
