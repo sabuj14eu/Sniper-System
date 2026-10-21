@@ -3,7 +3,7 @@
 {% block content %}
 <div class="flex items-center justify-between mb-1 flex-wrap gap-2">
   <h1 class="text-2xl font-bold text-white">📡 {{ sig.symbol if sig else signal_id }} {% if sig %}{{ dir(sig.direction) }} {{ testdata(sig.test_data) }}{% endif %}</h1>
-  <a href="/stocks/signals" class="text-xs text-brand">← signals</a>
+  <div class="text-xs"><a href="/stocks/signal/{{ signal_id }}/card" class="text-brand font-semibold">🗂 pending-order card</a> · <a href="/stocks/signals" class="text-brand">← signals</a></div>
 </div>
 {% include "dash/stocks/_strip.html" %}
 {% if not sig %}

@@ -68,6 +68,10 @@ levels:                        # units: fractions of ATR14 on DAILY bars (the 5m
   max_past_entry_r: 0.0        # 5.175: price past the entry by more than this many R = MISSED (a pending STOP
                                # must sit on the far side of the market); 0.0 = any crossing. UNTESTED.
 
+display:                       # 5.176 — the pending-order CARD's broker hint; information only, never an order
+  broker_name: "IC Markets EU MT5"
+  broker_suffix_by_exchange: {XNAS: ".NAS", XNYS: ".NYSE"}   # others: "confirm the symbol in MT5 Market Watch"
+
 lifecycle:                     # 5.175 — entry states (docs/STOCK_HUNTER_QUALITY_GATE_PLAN.md §3.1)
   entry_window_min: 60         # a WAITING setup not reached within this many minutes of its trigger bar EXPIRES
                                # unfilled (or at the session close, whichever comes first). UNTESTED.

@@ -290,6 +290,59 @@ def signal_detail(db: Session, signal_id: str, now: datetime, viewer_user_id: in
     return d
 
 
+def trade_card(db: Session, signal_id: str, now: datetime, cfg: dict | None = None) -> dict | None:
+    """One page a human reads before placing a PENDING order by hand (5.176, Shyam): SIGNAL ·
+    PENDING-ORDER PLAN · DECISION. Every number is the signal's own, immutable; the broker symbol is a
+    HINT from config; nothing here places, routes or instructs an order."""
+    sg = db.query(ShSignal).filter_by(signal_id=signal_id).first()
+    if sg is None:
+        return None
+    cfg = cfg or load_thresholds()
+    d = signal_dict(sg, now)
+    u = db.query(ShUniverse).filter_by(symbol=sg.symbol).order_by(ShUniverse.session_date.desc()).first()
+    disp = cfg.get("display") or {}
+    exch = (u.exchange if u else "") or ""
+    suffix = (disp.get("broker_suffix_by_exchange") or {}).get(exch)
+    sign = 1 if sg.direction == "BUY" else -1
+    m = (sg.evidence or {}).get("metrics") or {}
+    atr = m.get("atr_1d")
+    risk = abs(sg.entry - sg.sl)
+    to_entry = sign * (sg.entry - sg.price_at_qualify)
+    age_now = round((aware(now) - aware(sg.qualified_at)).total_seconds() / 60, 1)
+    live_limit = sg.provider_delay_min + 5 + 3
+    d.update({
+        "card": {
+            "broker_name": disp.get("broker_name", ""),
+            "broker_symbol": f"{sg.symbol}{suffix}" if suffix else None,
+            "broker_symbol_note": "" if suffix else f"exchange {exch or '?'}: confirm the symbol in MT5 Market Watch",
+            "exchange": exch, "company": sg.name,
+            "timeframe": "5m closed bars · daily ATR levels",
+            "order_type": d["order_type"],
+            "risk_per_share": round(risk, 4), "risk_r": 1.0,
+            "tp1_distance": round(abs(sg.tp1 - sg.entry), 4), "tp1_r": round(abs(sg.tp1 - sg.entry) / risk, 2) if risk else None,
+            "tp2_distance": round(abs(sg.tp2 - sg.entry), 4), "tp2_r": round(abs(sg.tp2 - sg.entry) / risk, 2) if risk else None,
+            "rr_before_costs": sg.rr, "rr_after_costs": None, "rr_after_costs_note": "cost model arrives with release B — UNKNOWN until then",
+            "distance_to_entry": round(to_entry, 4),
+            "distance_to_entry_pct": round(to_entry / sg.price_at_qualify * 100, 3) if sg.price_at_qualify else None,
+            "distance_to_entry_atr": round(to_entry / atr, 3) if atr else None,
+            "atr_1d": atr, "chase_guard_atr1d": (cfg.get("levels") or {}).get("chase_guard_atr1d"),
+            "trend_1d": m.get("trend_1d") or "UNKNOWN", "confirmed_1h": sg.confirmed_1h, "confirmed_1d": sg.confirmed_1d,
+            "high_20d": m.get("high_20d"), "low_20d": m.get("low_20d"), "vwap": m.get("vwap"),
+            "rvol": sg.rvol_at_qualify, "rvol_basis": m.get("rvol_basis", ""), "pct_change": sg.pct_change_at_qualify,
+            "reason": ((sg.evidence or {}).get("family") or {}).get("conditions", []),
+            "expiry": d["expires_at_et"],
+            "cancel_if": [f"a 5m bar CLOSES back through the trigger level {sg.trigger_level} before the entry is reached",
+                          f"the entry window ends ({d['expires_at_et']}) or the regular session closes",
+                          "the data label is not DELAYED/REAL-TIME, or the bar behind the plan is older than "
+                          f"{live_limit} min at the time you look"],
+            "news_status": "NEWS NOT VERIFIED · EARNINGS DATA UNAVAILABLE (collector arrives with release B)",
+            "age_now_min": age_now, "stale_now": age_now > live_limit, "live_limit_min": live_limit,
+            "decision": d["decision"] if age_now <= live_limit or sg.status != "ACTIVE" or sg.entry_state != "WAITING_FOR_ENTRY"
+            else "BLOCKED — DATA NOT RELIABLE (the bar behind this plan is too old to place a fresh entry now)",
+        }})
+    return d
+
+
 # ── alerts ledger ───────────────────────────────────────────────────────
 
 def alerts_for(db: Session, viewer_user_id: int | None, is_admin: bool, status: str = "", since: datetime | None = None,

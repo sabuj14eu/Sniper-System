@@ -113,6 +113,15 @@ def signal_page(signal_id: str, request: Request, db: Session = Depends(get_db),
     return _page(request, db, user, "signal", "stocks_signals", sig=d, signal_id=signal_id)
 
 
+@router.get("/stocks/signal/{signal_id}/card", response_class=HTMLResponse)
+def signal_card(signal_id: str, request: Request, db: Session = Depends(get_db), user: User = Depends(current_user)):
+    """The pending-order CARD (5.176): one page, information only, read from the signal's own record."""
+    from stockhunter.readmodel import trade_card
+
+    d = trade_card(db, signal_id, _now())
+    return _page(request, db, user, "card", "stocks_signals", sig=d, signal_id=signal_id)
+
+
 @router.get("/stocks/alerts", response_class=HTMLResponse)
 def alerts_page(request: Request, db: Session = Depends(get_db), user: User = Depends(current_user)):
     from stockhunter.readmodel import alerts_for, cap_usage

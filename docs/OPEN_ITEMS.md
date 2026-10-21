@@ -1,3 +1,21 @@
+## 2026-10-21 (afternoon) — RELEASE A on the box (5.175); the card (5.176); Shyam's future: SignalMesh trading demo stock CFDs on IC Markets EU MT5
+
+- **Release A deployed and verified at 15:17Z** (clock open, witnesses LIVE, feed audit PASS). Proof of
+  the lifecycle on real rows = the next signals page / verify paste.
+- **Approved by Shyam:** alert cap 3/day scanner-wide (done, 5.175); SEC EDGAR in principle — the
+  contact address was given in chat and lives ONLY in `.env` (`BB_STOCKHUNTER_SEC_USER_AGENT="Brother
+  Bot <address>"`) once release B ships the collector; Finnhub NOT yet (test Alpaca News + EDGAR first,
+  then report what is still missing and whether Finnhub's free licence suits a platform).
+- **Shyam's direction for later:** SignalMesh should one day trade DEMO stock CFDs on IC Markets EU
+  MT5 from these plans. NOT STARTED and not to be started before the seven-day report and the harness
+  (plan §5, §9). It would be a separate executor path under v7/v18's rules (Ed25519-signed dispatch,
+  ticket truth, kill switch), never a code path inside Stock Hunter. MT5 credentials: declined in
+  chat; if that day comes they are entered on the box through `read -r -s` into `.env`.
+- **Next: release B** (docs/STOCK_HUNTER_QUALITY_GATE_PLAN.md §3.2, §7): gates A–F with the Alpaca News
+  collector and EDGAR facts, CONFLICT_REVIEW, READY FOR REVIEW / WAIT FOR CONFIRMATION, the cost model
+  (spread buffer per broker), the pullback/retest LIMIT strategy (1h trend · 15m structure · 5m close),
+  selection of three. Then release C (fill simulation, MFE/MAE, the 7-day report).
+
 ## 2026-10-20 (late night) — STOCK HUNTER universe audit answered (5.171); two instrument classes for Shyam; the news/earnings audit ordered
 
 - **5.172 verify on the box (00:02Z 10-21):** feed audit PASS (403 on an unclipped request = DELAYED,
