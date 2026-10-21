@@ -69,10 +69,14 @@ def compute_for(db: Session, sig: ShSignal, now: datetime) -> ShOutcome:
     out.mae_r = mae if mae is not None else out.mae_r
     out.mfe_r = mfe if mfe is not None else out.mfe_r
     out.bars_used = len(bars)
-    if sig.result_r is not None:
+    if sig.result_r is not None and sig.entry_state == "TRIGGERED":
         out.result_r = sig.result_r
         out.result_kind = {"COMPLETED": "TP2" if sig.result_r > 0 else "SL", "INVALIDATED": "INVALIDATED_MTM",
                            "EXPIRED": "EXPIRED_MTM"}.get(sig.status, "pending")
+    elif sig.status != "ACTIVE":
+        # 5.178: never entered → UNFILLED; entered but no result (stop and target in one bar) → AMBIGUOUS
+        out.result_r = None
+        out.result_kind = "AMBIGUOUS" if sig.entry_state == "TRIGGERED" else "UNFILLED"
     want = set(HORIZONS_5M) | set(HORIZONS_1D)
     if want <= set(horizons):
         out.status = "complete"

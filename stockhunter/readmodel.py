@@ -343,16 +343,62 @@ def trade_card(db: Session, signal_id: str, now: datetime, cfg: dict | None = No
     return d
 
 
-def session_cards(db: Session, now: datetime, cfg: dict | None = None, limit: int = 40, show_all: bool = False) -> dict:
-    """The SESSION page of pending-order cards (5.177, Shyam: "one page like the New York quick-look
-    card, so I do not need a hundred Telegram messages"). Every signal of the current session date,
-    alerted ones first, each as its card with its decision chain. Cards are written once (the signal's
-    record) and frozen; the state word beside a card is a replay of closed candles, never a fill record."""
+PENDING_LABELS = ("DELAYED", "REAL-TIME (IEX only)")
+
+
+def pending_check(c: dict, now: datetime, run_ok: bool, run_reason: str) -> str:
+    """Why a card is NOT a pending opportunity right now — '' when it is (5.178, Shyam's eight findings).
+    A card must pass every check; 'the signal record says ACTIVE' is never enough."""
+    k = c["card"]
+    if not run_ok:
+        return f"refresh failure — {run_reason}"
+    if c["status"] != "ACTIVE":
+        return f"{c['status']} — {c.get('status_reason') or 'closed'}"
+    if c["entry_state"] == "TRIGGERED":
+        return "entry already reached (simulated) — in progress, not pending"
+    if c["entry_state"] != "WAITING_FOR_ENTRY":
+        return f"entry state {c['entry_state'] or 'unclassified'} — not a waiting plan"
+    if c.get("tp1_reached"):
+        return "a target was already reached — not a fresh opportunity"
+    if (c.get("data_label") or "UNKNOWN") not in PENDING_LABELS:
+        return f"data label {c.get('data_label') or 'UNKNOWN'} — the feed behind this plan is not verified"
+    if not c.get("expires_at"):
+        return "no expiry window — a plan without a window cannot be pending"
+    if aware(now) >= datetime.fromisoformat(c["expires_at"]):
+        return f"window ended {c['expires_at_et']}"
+    if k["stale_now"]:
+        return f"bar behind the plan is {k['age_now_min']} min old (limit {k['live_limit_min']}) — too stale to act on"
+    return ""
+
+
+def session_cards(db: Session, now: datetime, cfg: dict | None = None, limit: int = 60, show_all: bool = False) -> dict:
+    """The SESSION page (5.177, reworked 5.178 after Shyam's review of the first real day): PENDING holds at
+    most `display.max_pending_cards` plans that pass EVERY check now (waiting for entry, fresh, windowed,
+    labelled, no target reached, last scan healthy); IN PROGRESS holds plans whose entry was reached
+    (simulated — never a broker fill) with the last bar that judged them; everything else is GONE and
+    stays in the ledger. The scan strip counts ONE run; this page counts the SESSION."""
     from stockhunter.clock import calendar_state
 
-    cal = calendar_state(aware(now))
+    now = aware(now)
+    cal = calendar_state(now)
     sd = cal.session_date
     cfg = cfg or load_thresholds()
+    disp = cfg.get("display") or {}
+    max_pending = int(disp.get("max_pending_cards", 4))
+    # the last scan STARTED BEFORE this reading and its data: a COMPLETE run is not current quotes — its data_ts is
+    run = (db.query(ShScanRun).filter(ShScanRun.job == "scan", ShScanRun.started_at <= now)
+           .order_by(ShScanRun.started_at.desc()).first())
+    run_ok, run_reason = True, ""
+    if run is None:
+        run_ok, run_reason = False, "no scan has run"
+    elif run.status != "COMPLETE":
+        run_ok, run_reason = False, f"last scan {run.run_id} is {run.status}: {run.reason or ''}"[:160]
+    else:
+        delay = int((run.provider or {}).get("delay_min") or 0)
+        limit_min = delay + 5 + 3 + 10          # delay + one bar + grace + two scan cadences
+        d_age = round((now - aware(run.data_ts)).total_seconds() / 60, 1) if run.data_ts else None
+        if d_age is None or d_age > limit_min:
+            run_ok, run_reason = False, f"last scan's data is {d_age} min old (limit {limit_min})"
     sigs = (db.query(ShSignal).filter(ShSignal.session_date == sd, ShSignal.data_source != "synthetic")
             .order_by(ShSignal.created_at.desc()).limit(limit).all())
     alerted = {a.signal_id for a in db.query(ShAlert.signal_id).filter(ShAlert.kind == "NEW", ShAlert.status.in_(("PENDING", "SENDING", "SENT")),
@@ -362,22 +408,27 @@ def session_cards(db: Session, now: datetime, cfg: dict | None = None, limit: in
         d = trade_card(db, sg.signal_id, now, cfg)
         d["alerted"] = sg.signal_id in alerted
         d["chain"] = [event_dict(e) for e in db.query(ShSignalEvent).filter_by(signal_id=sg.signal_id).order_by(ShSignalEvent.seq).all()]
+        last_bar = next((e["bar_ts_et"] for e in reversed(d["chain"]) if e["bar_ts_et"]), None)
+        d["last_judged_bar_et"] = last_bar
+        d["pending_block"] = pending_check(d, now, run_ok, run_reason)
+        d["valid"] = d["pending_block"] == ""
         cards.append(d)
-    cards.sort(key=lambda c: (not c["alerted"], c["status"] != "ACTIVE", -(c.get("score") or 0)))
-    # Shyam (16:20Z): "that card stays only while valid; if not valid it disappears". A card is VALID while its
-    # signal is ACTIVE, its entry is waiting or reached, and the bar behind it is not too old to act on.
-    for c in cards:
-        c["valid"] = (c["status"] == "ACTIVE" and c["entry_state"] in ("WAITING_FOR_ENTRY", "TRIGGERED")
-                      and not c["card"]["decision"].startswith("BLOCKED"))
-    counts = {"cards": len(cards), "alerted": sum(1 for c in cards if c["alerted"]),
-              "valid": sum(1 for c in cards if c["valid"]),
-              "waiting": sum(1 for c in cards if c["valid"] and c["entry_state"] == "WAITING_FOR_ENTRY"),
-              "entered": sum(1 for c in cards if c["valid"] and c["entry_state"] == "TRIGGERED"),
-              "gone": sum(1 for c in cards if not c["valid"])}
-    shown = cards if show_all else [c for c in cards if c["valid"]]
+    pending = sorted([c for c in cards if c["valid"]], key=lambda c: (not c["alerted"], -(c.get("score") or 0)))
+    overflow = pending[max_pending:]
+    for c in overflow:
+        c["valid"], c["pending_block"] = False, f"beyond the best {max_pending} pending cards by score (ordering only)"
+    pending = pending[:max_pending]
+    in_progress = [c for c in cards if c["status"] == "ACTIVE" and c["entry_state"] == "TRIGGERED"]
+    gone = [c for c in cards if c not in pending and c not in in_progress]
+    counts = {"session_signals": len(cards), "alerted": sum(1 for c in cards if c["alerted"]),
+              "pending": len(pending), "in_progress": len(in_progress), "gone": len(gone),
+              "run_qualified": (run.counts or {}).get("qualified") if run else None}
     return {"session_date": sd.isoformat(), "tier": cal.state, "tier_reason": cal.reason, "written_at": _iso(now),
-            "written_at_et": _et(now), "cards": shown, "all_cards": cards, "show_all": show_all, "counts": counts,
-            "rule": "stock-session-cards-v1"}
+            "written_at_et": _et(now), "max_pending": max_pending,
+            "run": None if run is None else {"run_id": run.run_id, "status": run.status, "started_at_et": _et(run.started_at),
+                                             "data_ts_et": _et(run.data_ts), "ok": run_ok, "reason": run_reason},
+            "pending": pending, "in_progress": in_progress, "gone": gone if show_all else [],
+            "cards": pending, "all_cards": cards, "show_all": show_all, "counts": counts, "rule": "stock-session-cards-v2"}
 
 
 # ── alerts ledger ───────────────────────────────────────────────────────

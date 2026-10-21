@@ -71,6 +71,7 @@ levels:                        # units: fractions of ATR14 on DAILY bars (the 5m
 display:                       # 5.176 — the pending-order CARD's broker hint; information only, never an order
   broker_name: "IC Markets EU MT5"
   broker_suffix_by_exchange: {XNAS: ".NAS", XNYS: ".NYSE"}   # others: "confirm the symbol in MT5 Market Watch"
+  max_pending_cards: 4         # 5.178: the session page shows at most this many pending plans that pass EVERY check
 
 lifecycle:                     # 5.175 — entry states (docs/STOCK_HUNTER_QUALITY_GATE_PLAN.md §3.1)
   entry_window_min: 60         # a WAITING setup not reached within this many minutes of its trigger bar EXPIRES

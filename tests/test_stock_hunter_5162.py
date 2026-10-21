@@ -561,7 +561,7 @@ def test_lifecycle_judges_from_closed_bars_stop_first(client):
     ev = advance(db, sig, [_B(t, 100.2, 101.2, 100.0, 101.0)], "r", now, False)
     assert ev.kind == "TP1" and sig.tp1_reached and sig.status == "ACTIVE"
     ev = advance(db, sig, [_B(t + timedelta(minutes=5), 101.0, 102.5, 99.0, 100.0)], "r", now, False)
-    assert ev.kind == "COMPLETED" and sig.result_r == -1.0 and "SL" in sig.status_reason   # stop checked first
+    assert ev.kind == "COMPLETED" and sig.result_r is None and "AMBIGUOUS" in sig.status_reason   # 5.178: stop AND target in one bar
     sig2 = ShSignal(signal_id="SH-TEST-LIFE2", symbol="T", family="BREAKOUT_RVOL", direction="SELL",
                     session_date=_day(8), qualified_at=now - timedelta(hours=1), trigger_level=50.0,
                     entry=49.9, sl=50.9, tp1=48.9, tp2=47.9, rr=2.0, r_value=1.0, price_at_qualify=49.8,

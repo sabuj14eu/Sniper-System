@@ -206,6 +206,12 @@ def advance(db: Session, sig: ShSignal, bars_after: list, run_id: str, now: date
         hit_sl = (b.low <= sig.sl) if sign > 0 else (b.high >= sig.sl)
         hit_tp2 = (b.high >= sig.tp2) if sign > 0 else (b.low <= sig.tp2)
         hit_tp1 = (b.high >= sig.tp1) if sign > 0 else (b.low <= sig.tp1)
+        if hit_sl and (hit_tp2 or (hit_tp1 and not sig.tp1_reached)):
+            # 5.178: a 5-minute bar that touched both the stop and a target cannot say which came first
+            sig.status = COMPLETED
+            sig.status_reason = f"AMBIGUOUS — stop {sig.sl} and a target inside the same 5m bar; no result claimed"
+            sig.status_bar_ts, sig.result_r = aware(b.ts), None
+            return add_event(db, sig, COMPLETED, sig.status_reason, b.ts, run_id, now)
         if hit_sl:
             sig.status, sig.status_reason, sig.status_bar_ts = COMPLETED, f"SL {sig.sl} hit (bar low/high)", aware(b.ts)
             sig.result_r = -1.0
