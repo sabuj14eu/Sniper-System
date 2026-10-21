@@ -524,12 +524,15 @@ def test_the_cap_holds_at_15_and_the_operator_is_exempt(client):
     assert run.status == "COMPLETE", run.reason
     day = _day(7)
     n_sigs = db.query(ShSignal).filter(ShSignal.session_date == day, ShSignal.alert_eligible.is_(True)).count()
-    assert n_sigs > 15
-    op = db.query(ShAlert).filter(ShAlert.cap_day == day, ShAlert.recipient == "operator", ShAlert.kind == "NEW").count()
-    assert op == n_sigs                                 # every qualified alert, no cap
+    assert n_sigs >= 1          # 5.175: most synthetic breakouts are MISSED (price past the entry) — by design
+    # 5.175: three NEW setups per day across the WHOLE scanner, the operator included; the rest CAPPED, visible
+    # (the 4-signal case is in tests/test_stock_hunter_5175.py)
+    op = db.query(ShAlert).filter(ShAlert.cap_day == day, ShAlert.recipient == "operator", ShAlert.kind == "NEW")
+    assert op.count() == n_sigs and op.filter(ShAlert.status == "PENDING").count() == min(n_sigs, 3)
+    assert op.filter(ShAlert.status == "CAPPED").count() == max(0, n_sigs - 3)
     mine = db.query(ShAlert).filter(ShAlert.cap_day == day, ShAlert.user_id == user.id, ShAlert.kind == "NEW")
-    assert mine.filter(ShAlert.status == "PENDING").count() == 15
-    assert mine.filter(ShAlert.status == "CAPPED").count() == n_sigs - 15
+    assert mine.filter(ShAlert.status == "PENDING").count() == min(n_sigs, 3)
+    assert mine.filter(ShAlert.status == "CAPPED").count() == max(0, n_sigs - 3)
     db.close()
 
 
@@ -549,7 +552,7 @@ def test_lifecycle_judges_from_closed_bars_stop_first(client):
     sig = ShSignal(signal_id="SH-TEST-LIFE", symbol="T", family="BREAKOUT_RVOL", direction="BUY",
                    session_date=_day(8), qualified_at=now - timedelta(hours=1), trigger_level=100.0,
                    entry=100.1, sl=99.1, tp1=101.1, tp2=102.1, rr=2.0, r_value=1.0, price_at_qualify=100.2,
-                   evidence={}, alert_eligible=True)
+                   evidence={}, alert_eligible=True, entry_state="TRIGGERED", triggered_at=now - timedelta(hours=1))
     db.add(sig)
     db.add(ShSignalEvent(signal_id=sig.signal_id, seq=1, kind="NEW"))
     db.commit()
@@ -561,7 +564,7 @@ def test_lifecycle_judges_from_closed_bars_stop_first(client):
     sig2 = ShSignal(signal_id="SH-TEST-LIFE2", symbol="T", family="BREAKOUT_RVOL", direction="SELL",
                     session_date=_day(8), qualified_at=now - timedelta(hours=1), trigger_level=50.0,
                     entry=49.9, sl=50.9, tp1=48.9, tp2=47.9, rr=2.0, r_value=1.0, price_at_qualify=49.8,
-                    evidence={}, alert_eligible=True)
+                    evidence={}, alert_eligible=True, entry_state="TRIGGERED", triggered_at=now - timedelta(hours=1))
     db.add(sig2)
     db.add(ShSignalEvent(signal_id=sig2.signal_id, seq=1, kind="NEW"))
     db.commit()
@@ -570,7 +573,7 @@ def test_lifecycle_judges_from_closed_bars_stop_first(client):
     sig3 = ShSignal(signal_id="SH-TEST-LIFE3", symbol="T", family="BREAKOUT_RVOL", direction="BUY",
                     session_date=_day(8), qualified_at=now - timedelta(hours=1), trigger_level=10.0,
                     entry=10.1, sl=9.6, tp1=10.6, tp2=11.1, rr=2.0, r_value=0.5, price_at_qualify=10.15,
-                    evidence={}, alert_eligible=True)
+                    evidence={}, alert_eligible=True, entry_state="TRIGGERED", triggered_at=now - timedelta(hours=1))
     db.add(sig3)
     db.add(ShSignalEvent(signal_id=sig3.signal_id, seq=1, kind="NEW"))
     db.commit()

@@ -197,6 +197,16 @@ class ShSignal(Base):
     alert_block_reason: Mapped[str] = mapped_column(String(160), default="")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, index=True)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    # 5.175 — the ENTRY state, separate from the signal's life: WAITING_FOR_ENTRY | TRIGGERED | INVALIDATED |
+    # EXPIRED | UNFILLED_LEGACY (closed before 5.175 without an entry ever verified). NULL = not classified yet.
+    entry_state: Mapped[str | None] = mapped_column(String(24), nullable=True, index=True)
+    entry_state_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    entry_state_reason: Mapped[str | None] = mapped_column(String(240), nullable=True)
+    triggered_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)   # start of the bar that reached the entry
+    fill_price: Mapped[float | None] = mapped_column(Float, nullable=True)                           # simulated: entry, or the open on a gap
+    expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)      # end of the entry window
+    data_label: Mapped[str | None] = mapped_column(String(24), nullable=True)                        # DELAYED | REAL-TIME (IEX only) | SYNTHETIC | UNKNOWN
+    data_age_min: Mapped[float | None] = mapped_column(Float, nullable=True)                         # age of the trigger bar's end when the signal was created
 
 
 class ShSignalEvent(Base):

@@ -176,8 +176,35 @@ def candidate_detail(db: Session, run_id: str, symbol: str, family: str, now: da
 
 # ── signals ─────────────────────────────────────────────────────────────
 
+DECISIONS = {"WAITING_FOR_ENTRY": "WAIT FOR ENTRY", "TRIGGERED": "ENTRY REACHED (simulated)",
+             "INVALIDATED": "INVALIDATED", "EXPIRED": "EXPIRED", "UNFILLED_LEGACY": "CLOSED — ENTRY NEVER VERIFIED"}
+
+
+def decision_of(sg: ShSignal) -> str:
+    """The one line a human reads (5.175). READY FOR REVIEW and WAIT FOR CONFIRMATION arrive with the gates (release B)."""
+    es = sg.entry_state
+    if sg.status == "ACTIVE":
+        return DECISIONS.get(es or "", "UNCLASSIFIED (created before 5.175)")
+    if es == "TRIGGERED":
+        return {"COMPLETED": "COMPLETED", "INVALIDATED": "INVALIDATED AFTER ENTRY", "EXPIRED": "EXPIRED AFTER ENTRY"}.get(sg.status, sg.status)
+    if es in ("INVALIDATED", "EXPIRED"):
+        return f"{sg.status} — UNFILLED"
+    if es == "UNFILLED_LEGACY":
+        return DECISIONS[es]
+    return f"{sg.status} (entry not classified)"
+
+
 def signal_dict(sg: ShSignal, now: datetime) -> dict:
+    result_valid = sg.entry_state == "TRIGGERED" and sg.result_r is not None
     return {
+        "entry_state": sg.entry_state, "entry_state_at": _iso(sg.entry_state_at), "entry_state_reason": sg.entry_state_reason,
+        "triggered_at": _iso(sg.triggered_at), "fill_price": sg.fill_price, "expires_at": _iso(sg.expires_at),
+        "expires_at_et": _et(sg.expires_at), "decision": decision_of(sg),
+        "data_label": sg.data_label or "UNKNOWN", "data_age_min": sg.data_age_min,
+        "order_type": ("BUY STOP" if sg.direction == "BUY" else "SELL STOP"),
+        "result_valid": result_valid,
+        "result_note": ("" if result_valid else ("UNFILLED — entry never reached; no R" if sg.result_r is not None and sg.entry_state != "TRIGGERED"
+                                                 else "")),
         "signal_id": sg.signal_id, "system": sg.system, "executable": False, "symbol": sg.symbol, "name": sg.name,
         "test_data": sg.data_source == "synthetic",
         "family": sg.family, "direction": sg.direction, "session_date": sg.session_date.isoformat(),

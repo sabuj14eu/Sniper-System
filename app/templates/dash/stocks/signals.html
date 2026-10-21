@@ -21,7 +21,7 @@
 <div class="text-xs text-slate-500 mb-2">{{ total }} signals</div>
 <div class="hidden md:block overflow-x-auto bg-slate-900 border border-slate-800 rounded-xl">
 <table class="w-full text-xs"><thead class="text-slate-500 border-b border-slate-800"><tr>
-  <th class="px-2 py-2 text-left">Qualified (ET)</th><th class="px-2 py-2 text-left">Symbol</th><th class="px-2 py-2 text-left">Setup</th><th class="px-2 py-2">Dir</th><th class="px-2 py-2 text-right">Price</th><th class="px-2 py-2 text-right">Entry</th><th class="px-2 py-2 text-right">SL</th><th class="px-2 py-2 text-right">TP1</th><th class="px-2 py-2 text-right">TP2</th><th class="px-2 py-2 text-right">RVOL</th><th class="px-2 py-2 text-right">Δ%</th><th class="px-2 py-2">Tier</th><th class="px-2 py-2">Alert</th><th class="px-2 py-2">Status</th><th class="px-2 py-2 text-right">Result R</th>
+  <th class="px-2 py-2 text-left">Qualified (ET)</th><th class="px-2 py-2 text-left">Symbol</th><th class="px-2 py-2 text-left">Setup</th><th class="px-2 py-2">Dir</th><th class="px-2 py-2 text-right">Price</th><th class="px-2 py-2 text-right">Entry</th><th class="px-2 py-2 text-right">SL</th><th class="px-2 py-2 text-right">TP1</th><th class="px-2 py-2 text-right">TP2</th><th class="px-2 py-2 text-right">RVOL</th><th class="px-2 py-2 text-right">Δ%</th><th class="px-2 py-2">Tier</th><th class="px-2 py-2">Alert</th><th class="px-2 py-2">Entry · data</th><th class="px-2 py-2">Status</th><th class="px-2 py-2 text-right">Result R</th>
 </tr></thead><tbody>
 {% for s in rows %}
 <tr class="border-b border-slate-800/60 hover:bg-slate-800/40">
@@ -32,13 +32,16 @@
   <td class="px-2 py-1.5 text-right">{{ num(s.rvol_at_qualify,1) }}×</td><td class="px-2 py-1.5 text-right">{{ pct(s.pct_change_at_qualify) }}</td>
   <td class="px-2 py-1.5">{{ s.session_tier }}</td>
   <td class="px-2 py-1.5">{% if s.alert_eligible %}<span class="text-emerald-400">eligible</span>{% else %}<span class="text-slate-500" title="{{ s.alert_block_reason }}">display only</span>{% endif %}</td>
+  <td class="px-2 py-1.5"><div class="font-semibold text-slate-200 whitespace-nowrap" title="{{ s.entry_state_reason or '' }}">{{ s.decision }}</div>
+    <div class="text-[10px] text-slate-500 whitespace-nowrap" title="bar end {{ s.qualified_at_et }} · created {{ s.created_at }} · expires {{ s.expires_at_et }}">{{ s.data_label }} · age {{ s.data_age_min if s.data_age_min is not none else '?' }} min · to {{ (s.expires_at_et or '')[11:16] }}</div></td>
   <td class="px-2 py-1.5">{{ chip(s.status) }}{% if s.status_reason %}<div class="text-[10px] text-slate-500 max-w-[200px] truncate" title="{{ s.status_reason }}">{{ s.status_reason }}</div>{% endif %}</td>
-  <td class="px-2 py-1.5 text-right">{% if s.result_r is not none %}<span class="{{ 'text-emerald-400' if s.result_r > 0 else 'text-rose-400' }}">{{ '%+.2f'|format(s.result_r) }}</span>{% else %}—{% endif %}</td>
+  <td class="px-2 py-1.5 text-right">{% if s.result_valid %}<span class="{{ 'text-emerald-400' if s.result_r > 0 else 'text-rose-400' }}">{{ '%+.2f'|format(s.result_r) }}</span>{% elif s.result_note %}<span class="text-slate-500 text-[10px]" title="{{ s.result_note }}">UNFILLED</span>{% else %}—{% endif %}</td>
 </tr>{% endfor %}</tbody></table></div>
 <div class="md:hidden space-y-2">{% for s in rows %}
 <a href="/stocks/signal/{{ s.signal_id }}" class="block bg-slate-900 border border-slate-800 rounded-xl p-3">
   <div class="flex justify-between"><span class="font-bold text-white">{{ s.symbol }} {{ dir(s.direction) }}</span>{{ chip(s.status) }}</div>
   <div class="text-xs text-slate-400 mt-1">{{ s.family }} · {{ s.qualified_at_et }} · E {{ num(s.levels.entry) }} SL {{ num(s.levels.sl) }} TP2 {{ num(s.levels.tp2) }}</div>
+  <div class="text-[11px] text-slate-300 mt-1">{{ s.decision }} · <span class="text-slate-500">{{ s.data_label }} · age {{ s.data_age_min if s.data_age_min is not none else '?' }} min</span></div>
   <div class="text-[11px] text-slate-500 mt-1">{{ s.status_reason or ('alert ' ~ ('eligible' if s.alert_eligible else 'display only')) }}</div>
 </a>{% endfor %}</div>
 {% endif %}

@@ -79,6 +79,19 @@ def compute(direction: str, trigger: float | None, structure: float | None, pric
     sl = entry - sign * r
     tp1 = entry + sign * float(lcfg.get("tp1_r", 1.0)) * r
     tp2 = entry + sign * float(lcfg.get("tp2_r", 2.0)) * r
+    # 5.175 (DY, 2026-10-21): the ATR guard let a SELL through with the price 1.05 R past the entry
+    # and already beyond TP1, because the daily ATR was twice the stop. A pending STOP order must sit
+    # on the far side of the market: past the entry by more than `max_past_entry_r` R is MISSED, and
+    # a price already at or beyond TP1 is MISSED whatever the ATR says. Never move the entry to fit.
+    past = sign * (price - entry)
+    max_past_r = float(lcfg.get("max_past_entry_r", 0.0))
+    if r and past > max_past_r * r:
+        return Levels("MISSED", f"price {price:.2f} is {past / r:.2f} R past entry {entry:.2f} (max {max_past_r} R) — "
+                                f"the move already happened; do not chase", entry=tick(entry), sl=tick(sl), tp1=tick(tp1),
+                      tp2=tick(tp2), r=round(r, 4))
+    if sign * (price - tp1) >= 0:
+        return Levels("MISSED", f"price {price:.2f} already beyond TP1 {tp1:.2f} — target passed before entry", entry=tick(entry),
+                      sl=tick(sl), tp1=tick(tp1), tp2=tick(tp2), r=round(r, 4))
     rr = abs(tp2 - entry) / r if r else None
     if rr is None or rr < float(lcfg.get("min_rr", 1.5)):
         return Levels("REJECTED", f"RR {rr} below floor {lcfg.get('min_rr', 1.5)}", entry=tick(entry))
