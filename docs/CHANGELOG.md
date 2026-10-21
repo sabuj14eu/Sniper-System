@@ -1,3 +1,26 @@
+## 5.176 — Stock Hunter: the pending-order CARD (one page, information only); the SEC User-Agent address recorded in .env only
+
+**No schema change.**
+
+    cd /srv/brotherbot && git pull --ff-only && docker compose build --no-cache app stockhunter && docker compose up -d app stockhunter && sleep 480 && docker compose exec -T app python -c "import app; print(app.__version__)" && docker compose exec -T stockhunter python -m scripts.stock_hunter_verify
+
+Shyam (2026-10-21, after 5.175 deployed): "make one page trade card / pending order card so we can use
+that card for pending". `/stocks/signal/<id>/card` — SIGNAL (symbol, broker-symbol HINT from
+`display.broker_suffix_by_exchange`, setup, reference price and its bar, data label and age NOW against
+the live limit, 1d trend and 20d levels, the family's conditions, news status) · PENDING-ORDER PLAN
+(order type BUY/SELL STOP, entry, stop, TP1/TP2, risk per share = 1 R, reward in price and R, RR before
+costs with "after costs UNKNOWN until release B", distance to entry in price / % / daily ATR beside the
+guard, expiry, the cancel-if list) · DECISION (the signal's decision word, or BLOCKED — DATA NOT RELIABLE
+when the bar behind the plan is older than the live limit at the moment of reading). Linked from the
+signals table and the signal page; printable. Every number is the signal's own immutable record;
+nothing on the card places, routes or instructs an order.
+
+Also from that message: the SEC EDGAR User-Agent contact address is given and goes into `.env` as
+`BB_STOCKHUNTER_SEC_USER_AGENT` when the EDGAR collector ships (release B) — never into the repo. The
+MT5 demo credentials offered for "automatic trades" are DECLINED: Stock Hunter is non-executable by
+its constitution, secrets never travel through chat, and a trading executor for stock CFDs would be a
+separate, P0, evidence-gated project after the seven-day report (docs/OPEN_ITEMS.md).
+
 ## 5.175 — Stock Hunter RELEASE A: a setup is a plan until a bar reaches its entry; DY is MISSED by arithmetic; three new alerts a day across the scanner; every row says DELAYED
 
 **SCHEMA CHANGE — eight nullable columns on `sh_signals` (additive; old code never reads them; rollback = restore the backup or ignore them).** Deploy in this order — backup, migrate, build, restart, verify — ONE paste:

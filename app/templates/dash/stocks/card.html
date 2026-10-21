@@ -1,0 +1,48 @@
+{% extends "dash/_base.html" %}
+{% from "dash/stocks/_m.html" import num, pct, chip, dir, empty, testdata %}
+{% block content %}
+{# 5.176 — the PENDING-ORDER CARD: what a human reads before placing an order BY HAND. Every number is the
+   signal's own immutable record; the broker symbol is a config hint. Nothing here is an order. #}
+<div class="flex items-center justify-between mb-2 flex-wrap gap-2">
+  <h1 class="text-2xl font-bold text-white">🗂 Pending-order card {% if sig %}— {{ sig.symbol }} {{ dir(sig.direction) }} {{ testdata(sig.test_data) }}{% endif %}</h1>
+  <div class="text-xs"><a href="/stocks/signal/{{ signal_id }}" class="text-brand">← signal</a> · <a href="/stocks/signals" class="text-brand">signals</a> · <a href="javascript:window.print()" class="text-brand">print</a></div>
+</div>
+{% if not sig %}{{ empty('No such signal', signal_id) }}{% else %}{% set s = sig %}{% set c = s.card %}
+<div class="bg-slate-900 border border-slate-800 rounded-xl p-5 max-w-3xl text-sm">
+  <div class="flex items-center justify-between flex-wrap gap-2 mb-3">
+    <span class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-rose-500/15 text-rose-300 border border-rose-500/30">INFORMATION ONLY — RESEARCH, NON-EXECUTABLE — NOT AN ORDER</span>
+    <span class="text-xs text-slate-500">{{ s.signal_id }}</span>
+  </div>
+  <div class="text-xl font-bold {{ 'text-amber-300' if 'BLOCKED' in c.decision or 'MISSED' in c.decision else 'text-white' }}">DECISION: {{ c.decision }}</div>
+  <div class="text-xs text-slate-400 mb-4">{{ s.entry_state_reason or s.status_reason }}</div>
+
+  <h2 class="text-slate-300 font-semibold border-b border-slate-800 pb-1 mb-2">SIGNAL</h2>
+  <div class="grid grid-cols-2 md:grid-cols-3 gap-x-4 gap-y-1 mb-4">
+    <div><span class="text-slate-500">Symbol</span> <b class="text-white">{{ s.symbol }}</b> {{ dir(s.direction) }}<div class="text-[11px] text-slate-500">{{ c.company }} · {{ c.exchange or '?' }}</div></div>
+    <div><span class="text-slate-500">Broker symbol</span> <b class="text-white">{{ c.broker_symbol or '—' }}</b><div class="text-[11px] text-slate-500">{{ c.broker_name }}{% if c.broker_symbol_note %} · {{ c.broker_symbol_note }}{% endif %} (hint from config — verify in MT5)</div></div>
+    <div><span class="text-slate-500">Setup</span> <b class="text-white">{{ s.family }}</b><div class="text-[11px] text-slate-500">{{ c.timeframe }} · thresholds UNTESTED</div></div>
+    <div><span class="text-slate-500">Reference price</span> <b class="text-white">{{ num(s.price_at_qualify) }}</b><div class="text-[11px] text-slate-500">closed 5m bar ending {{ s.qualified_at_et }}</div></div>
+    <div><span class="text-slate-500">Data</span> <b class="{{ 'text-amber-300' if c.stale_now else 'text-white' }}">{{ s.data_label }}</b><div class="text-[11px] text-slate-500">age {{ s.data_age_min }} min at creation · <b>{{ c.age_now_min }} min now</b> (limit {{ c.live_limit_min }}); feed delay {{ s.provider_delay_min }} min — never real time</div></div>
+    <div><span class="text-slate-500">Higher timeframe</span> <b class="text-white">1d trend {{ c.trend_1d }}</b><div class="text-[11px] text-slate-500">20d high {{ num(c.high_20d) }} · 20d low {{ num(c.low_20d) }} · VWAP {{ num(c.vwap) }} · 1h {{ '✓' if c.confirmed_1h else '✗' }} · 1d {{ '✓' if c.confirmed_1d else '✗' }}</div></div>
+    <div class="col-span-2 md:col-span-3"><span class="text-slate-500">Confirmation / reason</span>
+      <div class="text-[11px] text-slate-300">{% for k in c.reason %}{{ k.name }} {{ k.value }} {{ k.op }} {{ k.threshold }} {{ '✓' if k.passed else '✗' }}{% if not loop.last %} · {% endif %}{% endfor %} · RVOL {{ num(c.rvol,1) }}× ({{ c.rvol_basis }}) · Δ {{ pct(c.pct_change) }}</div></div>
+    <div class="col-span-2 md:col-span-3"><span class="text-slate-500">News / events</span> <span class="text-[11px] text-slate-300">{{ c.news_status }}</span></div>
+  </div>
+
+  <h2 class="text-slate-300 font-semibold border-b border-slate-800 pb-1 mb-2">PENDING-ORDER PLAN</h2>
+  <div class="grid grid-cols-2 md:grid-cols-4 gap-x-4 gap-y-2 mb-3">
+    <div><div class="text-slate-500">Order type</div><b class="text-white text-lg">{{ c.order_type }}</b></div>
+    <div><div class="text-slate-500">Entry</div><b class="text-white text-lg">{{ num(s.levels.entry) }}</b></div>
+    <div><div class="text-slate-500">Stop-loss</div><b class="text-rose-300 text-lg">{{ num(s.levels.sl) }}</b></div>
+    <div><div class="text-slate-500">TP1 · TP2</div><b class="text-emerald-300 text-lg">{{ num(s.levels.tp1) }} · {{ num(s.levels.tp2) }}</b></div>
+    <div><div class="text-slate-500">Risk</div>{{ num(c.risk_per_share) }} per share = 1 R</div>
+    <div><div class="text-slate-500">Reward</div>TP1 {{ num(c.tp1_distance) }} ({{ c.tp1_r }} R) · TP2 {{ num(c.tp2_distance) }} ({{ c.tp2_r }} R)</div>
+    <div><div class="text-slate-500">RR before costs</div>{{ num(c.rr_before_costs,1) }}<div class="text-[11px] text-slate-500">after costs: UNKNOWN — {{ c.rr_after_costs_note }}</div></div>
+    <div><div class="text-slate-500">Distance to entry</div>{{ num(c.distance_to_entry) }} ({{ pct(c.distance_to_entry_pct) }}; {{ c.distance_to_entry_atr }} daily ATR, guard {{ c.chase_guard_atr1d }})</div>
+    <div class="col-span-2"><div class="text-slate-500">Expiry</div>{{ c.expiry }} (New York) — cancel the pending order then</div>
+    <div class="col-span-2"><div class="text-slate-500">Cancel / invalid if</div><ul class="list-disc ml-4 text-[12px] text-slate-300">{% for x in c.cancel_if %}<li>{{ x }}</li>{% endfor %}</ul></div>
+  </div>
+  <div class="text-[11px] text-slate-500 border-t border-slate-800 pt-2">Spread, commission and slippage are NOT in these numbers (release B). Add your broker's spread as a buffer to the entry and the stop. A CFD price is not the SIP tape. This card does not place, route or instruct an order and claims no edge.</div>
+</div>
+{% endif %}
+{% endblock %}

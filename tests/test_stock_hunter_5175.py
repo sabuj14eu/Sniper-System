@@ -192,3 +192,30 @@ def test_rows_and_pages_say_the_decision_and_the_data_label(user_client, client)
     Alp.delay_min, Alp.feed = 0, "iex"
     assert data_label_of(Alp()) == "REAL-TIME (IEX only)"
     db.close()
+
+
+def test_the_pending_order_card_is_one_page_of_the_signals_own_numbers(user_client, client):
+    """5.176 — the card a human reads before placing an order BY HAND; never an order."""
+    from stockhunter.models import ShSignal
+    from stockhunter.readmodel import trade_card
+
+    db = _db()
+    now = _now(22)
+    sg = db.query(ShSignal).filter(ShSignal.session_date == _day(22)).first()
+    assert sg is not None, "the 5.175 page test scans day 22 first"
+    d = trade_card(db, sg.signal_id, now)
+    c = d["card"]
+    assert c["order_type"] in ("BUY STOP", "SELL STOP") and c["risk_per_share"] > 0 and c["tp2_r"] == pytest.approx(2.0, abs=0.05)
+    assert c["rr_after_costs"] is None and "release B" in c["rr_after_costs_note"]
+    assert any("CLOSES back through" in x for x in c["cancel_if"]) and "NOT VERIFIED" in c["news_status"]
+    assert c["broker_name"] == "IC Markets EU MT5"
+    # stale now → the decision is BLOCKED, the plan is not presented as current
+    late = trade_card(db, sg.signal_id, now + timedelta(hours=2))["card"]
+    assert late["stale_now"] and late["decision"].startswith("BLOCKED")
+    page = user_client.get(f"/stocks/signal/{sg.signal_id}/card")
+    assert page.status_code == 200
+    for word in ("INFORMATION ONLY", "NOT AN ORDER", "PENDING-ORDER PLAN", "DECISION:", "Cancel / invalid if", "never real time"):
+        assert word in page.text, word
+    assert user_client.get("/stocks/signal/SH-NOPE/card").status_code == 200
+    assert trade_card(db, "SH-NOPE", now) is None
+    db.close()

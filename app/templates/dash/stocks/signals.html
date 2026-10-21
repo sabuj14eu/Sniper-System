@@ -26,7 +26,7 @@
 {% for s in rows %}
 <tr class="border-b border-slate-800/60 hover:bg-slate-800/40">
   <td class="px-2 py-1.5 whitespace-nowrap">{{ s.qualified_at_et }}</td>
-  <td class="px-2 py-1.5 font-bold text-white"><a href="/stocks/signal/{{ s.signal_id }}">{{ s.symbol }}</a> {{ testdata(s.test_data) }}</td>
+  <td class="px-2 py-1.5 font-bold text-white"><a href="/stocks/signal/{{ s.signal_id }}">{{ s.symbol }}</a> {{ testdata(s.test_data) }} <a href="/stocks/signal/{{ s.signal_id }}/card" class="text-[10px] text-brand font-normal" title="pending-order card">card</a></td>
   <td class="px-2 py-1.5">{{ s.family }}</td><td class="px-2 py-1.5">{{ dir(s.direction) }}</td>
   <td class="px-2 py-1.5 text-right">{{ num(s.price_at_qualify) }}</td><td class="px-2 py-1.5 text-right">{{ num(s.levels.entry) }}</td><td class="px-2 py-1.5 text-right text-rose-300">{{ num(s.levels.sl) }}</td><td class="px-2 py-1.5 text-right text-emerald-300">{{ num(s.levels.tp1) }}</td><td class="px-2 py-1.5 text-right text-emerald-300">{{ num(s.levels.tp2) }}</td>
   <td class="px-2 py-1.5 text-right">{{ num(s.rvol_at_qualify,1) }}×</td><td class="px-2 py-1.5 text-right">{{ pct(s.pct_change_at_qualify) }}</td>
