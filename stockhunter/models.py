@@ -209,6 +209,26 @@ class ShSignal(Base):
     data_age_min: Mapped[float | None] = mapped_column(Float, nullable=True)                         # age of the trigger bar's end when the signal was created
 
 
+class ShCatalyst(Base):
+    """5.179 — every news article and official filing the gate saw, verbatim: the SOURCE's own timestamp
+    beside ours, the URL, the raw payload. A FACT ledger; interpretations live on the candidate row."""
+
+    __tablename__ = "sh_catalysts"
+    __table_args__ = (UniqueConstraint("kind", "source", "external_id", name="uq_sh_catalyst"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    kind: Mapped[str] = mapped_column(String(12), index=True)              # NEWS | FILING
+    source: Mapped[str] = mapped_column(String(32), index=True)            # benzinga | fiscal.ai | sec-edgar
+    external_id: Mapped[str] = mapped_column(String(80))
+    symbol: Mapped[str] = mapped_column(String(16), index=True)
+    title: Mapped[str] = mapped_column(String(300), default="")
+    url: Mapped[str] = mapped_column(String(400), default="")
+    published_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True, index=True)   # the source's clock
+    fetched_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    evidence_kind: Mapped[str] = mapped_column(String(16), default="FACT")
+    payload: Mapped[dict] = mapped_column(JSON, default=dict)
+
+
 class ShSignalEvent(Base):
     __tablename__ = "sh_signal_events"
     __table_args__ = (UniqueConstraint("signal_id", "seq", name="uq_sh_signal_event"),)

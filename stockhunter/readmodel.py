@@ -21,7 +21,7 @@ SORT_KEYS = {"score": ShCandidate.score, "rvol": ShCandidate.rvol, "pct_change":
              "rr": ShCandidate.rr, "symbol": ShCandidate.symbol, "data_ts": ShCandidate.data_ts,
              "atr_5m": ShCandidate.atr_5m, "day_range_atr": ShCandidate.day_range_atr, "price": ShCandidate.price,
              "status": ShCandidate.status, "family": ShCandidate.family}
-STATUSES = ("QUALIFIED", "MISSED", "CANDIDATE", "DUPLICATE_SETUP", "REJECTED", "STALE_DATA")
+STATUSES = ("QUALIFIED", "CONFLICT_REVIEW", "EVENT_RISK", "MISSED", "CANDIDATE", "DUPLICATE_SETUP", "REJECTED", "STALE_DATA")
 SIGNAL_STATUSES = ("ACTIVE", "COMPLETED", "INVALIDATED", "EXPIRED")
 EVIDENCE_LUCK, EVIDENCE_EARLY, EVIDENCE_OK = "LUCK — n<20", "EARLY — judge at ~100", "SAMPLE OK"
 VALIDATION_NOTE = ("UNVALIDATED RESEARCH — paper outcomes from closed bars, before costs; not a backtest; "
@@ -290,6 +290,16 @@ def signal_detail(db: Session, signal_id: str, now: datetime, viewer_user_id: in
     return d
 
 
+def _news_status(sg: ShSignal) -> str:
+    j = (sg.evidence or {}).get("catalysts")
+    if not j:
+        return "NEWS NOT VERIFIED · EARNINGS DATA UNAVAILABLE (signal created before the event gate, 5.179)"
+    e = j.get("earnings") or {}
+    return (f"class {j.get('class')} — {j['news']['status']} ({j['news']['n']} in {j['news'].get('window_h')} h) · "
+            f"{j['filings']['status']} ({j['filings']['n']}) · upcoming earnings: {e.get('upcoming', '?')[:28]} · "
+            f"released: {e.get('released') or 'none in window'} · gate {j.get('decision')} — {j.get('decision_reason')}")
+
+
 def trade_card(db: Session, signal_id: str, now: datetime, cfg: dict | None = None) -> dict | None:
     """One page a human reads before placing a PENDING order by hand (5.176, Shyam): SIGNAL ·
     PENDING-ORDER PLAN · DECISION. Every number is the signal's own, immutable; the broker symbol is a
@@ -335,7 +345,8 @@ def trade_card(db: Session, signal_id: str, now: datetime, cfg: dict | None = No
                           f"the entry window ends ({d['expires_at_et']}) or the regular session closes",
                           "the data label is not DELAYED/REAL-TIME, or the bar behind the plan is older than "
                           f"{live_limit} min at the time you look"],
-            "news_status": "NEWS NOT VERIFIED · EARNINGS DATA UNAVAILABLE (collector arrives with release B)",
+            "news_status": _news_status(sg),
+            "catalysts": (sg.evidence or {}).get("catalysts"),
             "age_now_min": age_now, "stale_now": age_now > live_limit, "live_limit_min": live_limit,
             "decision": d["decision"] if age_now <= live_limit or sg.status != "ACTIVE" or sg.entry_state != "WAITING_FOR_ENTRY"
             else "BLOCKED — DATA NOT RELIABLE (the bar behind this plan is too old to place a fresh entry now)",

@@ -80,7 +80,7 @@ def test_the_package_cannot_reach_an_executor():
                 for b in banned_imports:
                     assert not (n == b or n.startswith(b + ".")), (py.name, n)
                 if n.startswith("httpx"):
-                    assert py.name in ("massive.py", "alpaca.py"), (py.name, "httpx only in a vendor adapter")
+                    assert py.name in ("massive.py", "alpaca.py", "edgar.py"), (py.name, "httpx only in a vendor adapter")
         for b in banned_text:
             assert b not in src, (py.name, b)
     # no model column for an order

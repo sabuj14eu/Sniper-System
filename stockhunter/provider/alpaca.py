@@ -322,6 +322,24 @@ class AlpacaProvider:
                                 prev_bar.close if prev_bar else None, prev_bar.volume if prev_bar else None))
         return out
 
+    def news(self, symbols: list[str], start: datetime, end: datetime, limit: int = 50, pages: int = 3) -> list[dict]:
+        """Articles mentioning any of `symbols` between start and end, newest first — the FREE Alpaca News
+        API (Benzinga and others). Raises ProviderError on refusal; never returns an empty list for an error."""
+        out: list[dict] = []
+        for i in range(0, len(symbols), 50):
+            params = {"symbols": ",".join(symbols[i:i + 50]), "start": _iso(start), "end": _iso(end), "limit": limit,
+                      "sort": "desc", "include_content": "false"}
+            token = None
+            for _page in range(pages):
+                if token:
+                    params["page_token"] = token
+                j = self._get(f"{self.data_url}/v1beta1/news", params)
+                out.extend((j or {}).get("news") or [])
+                token = (j or {}).get("next_page_token")
+                if not token:
+                    break
+        return out
+
     def catalyst_probe(self) -> dict:
         """The CATALYST audit (docs/STOCK_HUNTER_CATALYSTS_AUDIT.md §6): what
         this account serves for news and corporate actions, measured —

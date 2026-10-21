@@ -1,3 +1,42 @@
+## 5.179 — Stock Hunter RELEASE B, gate F: news, official filings and earnings are checked BEFORE a row can be QUALIFIED
+
+**New table `sh_catalysts` (created at start by `create_all`; no ALTER).** The SEC User-Agent goes into `.env` through a VISIBLE prompt (never into the repo). ONE paste:
+
+    cd /srv/brotherbot && read -r -p "SEC contact e-mail (shown as you type): " SEC_MAIL && (grep -q '^BB_STOCKHUNTER_SEC_USER_AGENT=' .env && sed -i "s|^BB_STOCKHUNTER_SEC_USER_AGENT=.*|BB_STOCKHUNTER_SEC_USER_AGENT=Brother Bot $SEC_MAIL|" .env || echo "BB_STOCKHUNTER_SEC_USER_AGENT=Brother Bot $SEC_MAIL" >> .env) && grep -c '^BB_STOCKHUNTER_SEC_USER_AGENT=Brother Bot .*@' .env && git pull --ff-only && docker compose build --no-cache app stockhunter && docker compose up -d app stockhunter && sleep 480 && docker compose exec -T app python -c "import app; print(app.__version__)" && docker compose exec -T stockhunter python -m scripts.stock_hunter_verify --catalyst-check SMCI,COF,SPCX,AAPL
+
+Shyam (2026-10-21): "verify whether Release B actually checks earnings and company news BEFORE a stock
+becomes a qualified pending card — evidence from the running system". Until this release nothing did,
+and every row said so. Now `stockhunter/catalysts.py` runs as gate F on every row that reached the level
+stage, before anything is QUALIFIED:
+- **News** (Alpaca News, free, proven on the box 5.172): one batched call per cycle; articles whose
+  `symbols` carry the ticker, inside `catalysts.news_window_h` (24): NEWS VERIFIED (n, source,
+  `created_at`, URL, ticker match) · NO VERIFIED CATALYST · NEWS UNAVAILABLE (a provider error is never
+  "no news"). A headline's tone is an INTERPRETATION (keyword lists) and can only FLAG a conflict.
+- **Official filings** (SEC EDGAR, free, `stockhunter/provider/edgar.py`): ticker → CIK from the SEC
+  list (cached a day), the company's recent 8-K / 10-Q / 10-K / 6-K accepted inside
+  `filing_window_days` (3), with items, acceptance timestamp and the archive link — FACTS. FILING
+  VERIFIED · NO RELEVANT FILING · FILINGS UNAVAILABLE (not configured, 403, timeout). The fair-access
+  User-Agent (name + e-mail) is REQUIRED; empty = NOT CONFIGURED = UNAVAILABLE, never "no filing".
+- **Earnings:** released = the 8-K Item 2.02 inside the window (FACT, link); **upcoming = EARNINGS DATA
+  UNAVAILABLE** — there is no approved calendar source (Finnhub not approved; EDGAR has no future
+  dates). Said on every row, never assumed.
+- **Class and decision, configured, never silent:** C (verified earnings release) · B (verified news)
+  · A (price/volume only) · D (insufficient or conflicting). `on_news_unavailable` / `on_filings_
+  unavailable` / `on_conflict` = FLAG (default) | BLOCK | ALLOW. FLAG → candidate status
+  CONFLICT_REVIEW, BLOCK → EVENT_RISK; neither becomes a signal or an alert. ALLOW keeps QUALIFIED with
+  the class on the row and in the alert.
+- **Audit trail:** every candidate's `evidence.catalysts` holds the checks, timestamps, items, class,
+  conflict and the decision with its reason; `sh_catalysts` keeps every article and filing verbatim
+  (unique per source id); the candidate page shows the block; the verify's `--catalyst-check` prints the
+  live checks for named symbols.
+Tests (`tests/test_stock_hunter_5179.py`): earnings released (8-K 2.02) → C ALLOW · verified news → B
+ALLOW · nothing found → A ALLOW · news service 503 → NEWS UNAVAILABLE, D FLAG · EDGAR unconfigured / 403
+→ FILINGS UNAVAILABLE + EARNINGS DATA UNAVAILABLE, D FLAG · official 8-K 8.01 → FILING VERIFIED, A ·
+negative headline against a BUY → D FLAG, direction unchanged · the scanner runs the gate before
+QUALIFIED with one news call, and flagged rows never signal or alert.
+**Consequence on the box until the e-mail is in `.env`:** every row FLAGS (filings unavailable) and
+nothing qualifies — the gate refuses to pass silently. The paste above sets it.
+
 ## 5.178 — Stock Hunter: a pending card passes EVERY check now, or it is not pending; IN PROGRESS is a separate section; stop and target in one bar is AMBIGUOUS
 
 **No schema change.**

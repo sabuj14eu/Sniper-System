@@ -65,6 +65,7 @@ def main(argv=None) -> int:
     ap.add_argument("--pytest", action="store_true", help="run the lifecycle / gating / dedup tests (sqlite test db, never production rows)")
     ap.add_argument("--rebuild-universe", action="store_true",
                     help="rebuild today's list NOW with the current rule and filter (minutes; replaces the list only when ready)")
+    ap.add_argument("--catalyst-check", default="", help="run gate F now for these symbols (comma-separated): the live news / filings / earnings checks")
     ap.add_argument("--catalyst-probe", action="store_true",
                     help="measure what the provider serves for news / corporate actions / earnings (read-only, no purchase)")
     a = ap.parse_args(argv)
@@ -414,6 +415,30 @@ def main(argv=None) -> int:
                 row("earnings source", NR, cp.get("earnings", ""))
             except Exception as exc:  # noqa: BLE001
                 row("catalyst sources", UNK, f"probe failed: {type(exc).__name__}: {str(exc)[:120]}")
+
+    # 4c. gate F, live (5.179): the checks a candidate goes through BEFORE it can be QUALIFIED
+    if a.catalyst_check and provider is not None:
+        from stockhunter.catalysts import check_symbols, judge
+        from stockhunter.scanner import make_edgar, recorder
+
+        syms = [x.strip().upper() for x in a.catalyst_check.split(",") if x.strip()]
+        ccfg = load_thresholds().get("catalysts") or {}
+        edgar = make_edgar(s)
+        row("edgar configured", PASS if edgar else FAIL,
+            "User-Agent present (name + e-mail)" if edgar else "BB_STOCKHUNTER_SEC_USER_AGENT empty — filings read UNAVAILABLE and the gate FLAGS")
+        t0 = datetime.now(timezone.utc)
+        facts = check_symbols(db, provider, edgar, syms, t0, ccfg, recorder(db, provider.name, f"verify-gate-{t0:%H%M%S}"))
+        db.commit()
+        for sym in syms:
+            j = judge(sym, "BUY", facts.get(sym) or {}, t0, ccfg)
+            n, f, e = j["news"], j["filings"], j["earnings"]
+            row(f"gate F {sym}", PASS if j["decision"] == "ALLOW" else UNK,
+                f"class {j['class']} decision={j['decision']} ({j['decision_reason'][:90]}) | news: {n['status']} n={n['n']} "
+                f"{('err=' + n['error']) if n['error'] else ''} newest={(n['items'][0]['published_at'] if n['items'] else None)} "
+                f"src={(n['items'][0]['source'] if n['items'] else None)} '{(n['items'][0]['headline'][:60] if n['items'] else '')}' | "
+                f"filings: {f['status']} n={f['n']} {('err=' + f['error']) if f['error'] else ''} "
+                f"{[(x['form'], x['items'], x['filed']) for x in f['items'][:3]]} | earnings: {e['status']} | checked {j['checked_at'][11:19]}Z")
+        ev["gate_f"] = {sym: judge(sym, "BUY", facts.get(sym) or {}, t0, ccfg) for sym in syms}
 
     # 5. telegram
     if a.telegram_test:

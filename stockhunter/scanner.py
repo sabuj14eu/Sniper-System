@@ -45,6 +45,7 @@ log = logging.getLogger("stockhunter.scanner")
 
 QUALIFIED, CANDIDATE, MISSED, DUPLICATE, REJECTED, STALE_DATA = (
     "QUALIFIED", "CANDIDATE", "MISSED", "DUPLICATE_SETUP", "REJECTED", "STALE_DATA")
+CONFLICT_REVIEW, EVENT_RISK = "CONFLICT_REVIEW", "EVENT_RISK"      # 5.179 — gate F verdicts; neither reaches a signal
 CATALYST_NA = "NEWS NOT VERIFIED · EARNINGS DATA UNAVAILABLE"   # 5.177: the words the plan requires until the collector ships
 
 
@@ -340,6 +341,38 @@ def _cycle(db, provider, now, s, cfg, urule, run, hb, record, delay, calls0) -> 
             if status == REJECTED:
                 rejected["levels"] = rejected.get("levels", 0) + 1
 
+    # 7b. gate F — event risk (5.179): news, filings, earnings for every row that reached the level stage,
+    # BEFORE anything is QUALIFIED. One batched news call; one EDGAR call per symbol; verdicts on the row.
+    gate_rows = [c for c in rows if c.status in (QUALIFIED, MISSED)]
+    if gate_rows and provider.name == "synthetic":
+        # fabricated companies have no news and no filings: the gate is NOT APPLICABLE, said on every row
+        # (synthetic rows are never alerted anyway — 5.163)
+        for c in gate_rows:
+            c.evidence = {**(c.evidence or {}), "catalysts": {"skipped": "synthetic market — gate F not applicable",
+                                                             "class": "A", "decision": "ALLOW", "decision_reason": "synthetic market",
+                                                             "news": {"status": "NOT CHECKED (synthetic)", "n": 0, "items": [], "error": None},
+                                                             "filings": {"status": "NOT CHECKED (synthetic)", "n": 0, "items": [], "error": None},
+                                                             "earnings": {"status": "NOT CHECKED (synthetic)", "upcoming": "NOT CHECKED", "released": None},
+                                                             "checked_at": now.isoformat(), "rule": "event-risk-gate-v1"}}
+            c.catalyst = "TEST DATA — synthetic market, gate F not applicable"
+        counts["event_gate"] = {"checked": 0, "allow": 0, "flag": 0, "block": 0, "skipped_synthetic": len(gate_rows)}
+    elif gate_rows:
+        from stockhunter.catalysts import BLOCK, FLAG, check_symbols, judge, summary
+
+        ccfg = cfg.get("catalysts") or {}
+        edgar = make_edgar(s)
+        facts = check_symbols(db, provider, edgar, sorted({c.symbol for c in gate_rows}), now, ccfg, record)
+        gate_counts = {"checked": 0, "allow": 0, "flag": 0, "block": 0}
+        for c in gate_rows:
+            j = judge(c.symbol, c.direction, facts.get(c.symbol) or {}, now, ccfg)
+            c.evidence = {**(c.evidence or {}), "catalysts": j}
+            c.catalyst = summary(j)
+            gate_counts["checked"] += 1
+            gate_counts[j["decision"].lower()] += 1
+            if c.status == QUALIFIED and j["decision"] in (FLAG, BLOCK):
+                c.status = CONFLICT_REVIEW if j["decision"] == FLAG else EVENT_RISK
+                c.reject_reason = f"gate F: {j['decision_reason']}"[:240]
+        counts["event_gate"] = gate_counts
     _score(rows, cfg.get("score") or {})
     best_by_key: dict[tuple[str, str], ShCandidate] = {}
     for c in rows:
@@ -355,6 +388,8 @@ def _cycle(db, provider, now, s, cfg, urule, run, hb, record, delay, calls0) -> 
     db.add_all(rows)
     db.flush()
     counts.update({"evaluated": len(rows), "qualified": sum(1 for c in rows if c.status == QUALIFIED),
+                   "conflict_review": sum(1 for c in rows if c.status == CONFLICT_REVIEW),
+                   "event_risk": sum(1 for c in rows if c.status == EVENT_RISK),
                    "missed": sum(1 for c in rows if c.status == MISSED),
                    "candidates": sum(1 for c in rows if c.status == CANDIDATE),
                    "duplicates": sum(1 for c in rows if c.status == DUPLICATE),
@@ -411,6 +446,16 @@ def _cycle(db, provider, now, s, cfg, urule, run, hb, record, delay, calls0) -> 
     run.provider = {**(run.provider or {}), "calls": provider.calls_made() - calls0,
                     "errors": db.query(ShProviderEvent).filter_by(run_id=run.run_id).count()}
     return _finish(db, run, hb, now, "COMPLETE", "", counts)
+
+
+def make_edgar(s):
+    """The EDGAR client when the User-Agent is configured; None reads UNAVAILABLE on every row (never 'no filing')."""
+    ua = getattr(s, "sec_user_agent", "") or ""
+    if not ua or "@" not in ua:
+        return None
+    from stockhunter.provider.edgar import EdgarClient
+
+    return EdgarClient(ua)
 
 
 def data_label_of(provider) -> str:
