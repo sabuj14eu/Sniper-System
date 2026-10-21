@@ -1,3 +1,40 @@
+## 5.175 — Stock Hunter RELEASE A: a setup is a plan until a bar reaches its entry; DY is MISSED by arithmetic; three new alerts a day across the scanner; every row says DELAYED
+
+**SCHEMA CHANGE — eight nullable columns on `sh_signals` (additive; old code never reads them; rollback = restore the backup or ignore them).** Deploy in this order — backup, migrate, build, restart, verify — ONE paste:
+
+    cd /srv/brotherbot && mkdir -p backups && docker compose exec -T db pg_dump -U brotherbot brotherbot | gzip > backups/pre-5.175-$(date +%Y%m%d-%H%M).sql.gz && ls -la backups | tail -1 && docker compose exec -T db psql -U brotherbot -d brotherbot -c "ALTER TABLE sh_signals ADD COLUMN IF NOT EXISTS entry_state VARCHAR(24);" -c "ALTER TABLE sh_signals ADD COLUMN IF NOT EXISTS entry_state_at TIMESTAMPTZ;" -c "ALTER TABLE sh_signals ADD COLUMN IF NOT EXISTS entry_state_reason VARCHAR(240);" -c "ALTER TABLE sh_signals ADD COLUMN IF NOT EXISTS triggered_at TIMESTAMPTZ;" -c "ALTER TABLE sh_signals ADD COLUMN IF NOT EXISTS fill_price DOUBLE PRECISION;" -c "ALTER TABLE sh_signals ADD COLUMN IF NOT EXISTS expires_at TIMESTAMPTZ;" -c "ALTER TABLE sh_signals ADD COLUMN IF NOT EXISTS data_label VARCHAR(24);" -c "ALTER TABLE sh_signals ADD COLUMN IF NOT EXISTS data_age_min DOUBLE PRECISION;" -c "CREATE INDEX IF NOT EXISTS ix_sh_signals_entry_state ON sh_signals (entry_state);" && git pull --ff-only && docker compose build --no-cache app stockhunter && docker compose up -d app stockhunter && sleep 480 && docker compose exec -T app python -c "import app; print(app.__version__)" && docker compose exec -T stockhunter python -m scripts.stock_hunter_verify --scan
+
+Shyam's Release A approval (2026-10-21), docs/STOCK_HUNTER_QUALITY_GATE_PLAN.md §7:
+- **DY 09:50 is MISSED.** `levels.compute` now also measures the chase in R (`max_past_entry_r`, default
+  0.0: a pending STOP must sit on the far side of the market) and refuses a price already at or beyond
+  TP1 ("target passed before entry"). The ATR guard that kept AVEX out stays first. The entry is never
+  moved to fit.
+- **A setup is a plan until a later closed bar reaches its entry.** `sh_signals.entry_state`:
+  WAITING_FOR_ENTRY → TRIGGERED (simulated fill at the entry, or the open on a gap) → stop/targets judged
+  from the bars AFTER the trigger bar; a close back through the trigger or the end of the entry window
+  (`lifecycle.entry_window_min`, 60) or of the session before the entry → INVALIDATED / EXPIRED with
+  **no R (UNFILLED)**; entry and stop inside one bar → AMBIGUOUS, no result claimed. Every transition is
+  an event with its bar timestamp and sentence.
+- **History corrected transparently, never overwritten.** Signals closed before 5.175 keep their rows
+  byte-for-byte; a one-off job adds `entry_state` from the stored bars (TRIGGERED if a bar reached the
+  entry, else UNFILLED_LEGACY) with a RECLASSIFIED event, and the pages show the R only when the entry
+  was reached ("UNFILLED — entry never reached; no R" otherwise). ACTIVE legacy signals are classified
+  on their next cycle (WAITING or TRIGGERED), also as an event.
+- **Three NEW alerts per New York day across the whole scanner** (`new_per_day_scanner`, operator
+  included; subscriber cap = min(theirs, 15, 3)); rows past it are CAPPED and visible; zero is a fine
+  day. Lifecycle messages (TRIGGERED, TP1, INVALIDATED, EXPIRED, COMPLETED) of an already-alerted setup
+  are never capped and never repeated; a level move is recorded as an event and never messaged.
+  Decision 5's "15 per subscriber" is superseded by this order.
+- **Every row and alert says what the data is.** `data_label` (DELAYED / REAL-TIME (IEX only) /
+  SYNTHETIC / UNKNOWN, from the provider's verified property), the trigger bar's end, the creation
+  time and the data age; the signals page gains an "Entry · data" column with the decision word
+  (WAIT FOR ENTRY, ENTRY REACHED (simulated), INVALIDATED — UNFILLED, EXPIRED — UNFILLED, CLOSED — ENTRY
+  NEVER VERIFIED); the alert text opens with STATUS, order type (BUY/SELL STOP), window, invalidation
+  condition, and "INFORMATION ONLY".
+- Candidate rows carry `evidence.freshness` (bar end, created_at, age, label, provider, feed delay).
+- Not in A (release B): READY FOR REVIEW / WAIT FOR CONFIRMATION, the six gates, the news collector,
+  CONFLICT_REVIEW. Not in A (release C): fill simulation with costs, MFE/MAE per entry, the 7-day report.
+
 ## 5.174 — Stock Hunter: the coarse filter says WHY every symbol fell; the history row reads gap patterns; a snapshot probe shows what today's bar is
 
 **No schema change.**

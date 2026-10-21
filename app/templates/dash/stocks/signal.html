@@ -13,6 +13,8 @@
 <div class="grid md:grid-cols-4 gap-3 mb-4 text-sm">
   <div class="bg-slate-900 border border-slate-800 rounded-xl p-4"><div class="text-xs text-slate-500">Signal</div><div class="font-mono text-[11px] text-slate-300 break-all">{{ s.signal_id }}</div>
     <div class="mt-2">{{ chip(s.status) }} <span class="text-xs text-slate-400">{{ s.status_reason }}</span></div>
+    <div class="mt-2 text-sm"><b class="text-white">{{ s.decision }}</b> <span class="text-xs text-slate-400">{{ s.entry_state_reason }}</span></div>
+    <div class="text-xs text-slate-400 mt-1">Plan: {{ s.order_type }} {{ num(s.levels.entry) }} · window to {{ s.expires_at_et }} · data <b class="text-slate-200">{{ s.data_label }}</b>, bar end {{ s.qualified_at_et }}, age at creation {{ s.data_age_min }} min{% if s.fill_price %} · simulated fill {{ num(s.fill_price) }} at {{ s.triggered_at }}{% endif %}</div>
     <div class="text-[11px] text-rose-300 mt-2 font-semibold">RESEARCH — NON-EXECUTABLE · executable = {{ s.executable }}</div></div>
   <div class="bg-slate-900 border border-slate-800 rounded-xl p-4"><div class="text-xs text-slate-500">Qualified</div><div class="text-white font-bold">{{ num(s.price_at_qualify) }} {{ pct(s.pct_change_at_qualify) }}</div>
     <div class="text-xs text-slate-400">{{ s.qualified_at_et }} · {{ s.family }} · tier {{ s.session_tier }}</div>
@@ -22,7 +24,7 @@
     <div class="text-xs mt-1">Trigger {{ num(s.trigger_level) }} · Entry <b class="text-white">{{ num(s.levels.entry) }}</b></div>
     <div class="text-xs">SL <b class="text-rose-300">{{ num(s.levels.sl) }}</b> · TP1 <b class="text-emerald-300">{{ num(s.levels.tp1) }}</b> · TP2 <b class="text-emerald-300">{{ num(s.levels.tp2) }}</b></div>
     <div class="text-xs">R {{ num(s.levels.r) }} · RR {{ num(s.levels.rr,1) }} · updates {{ s.updates }} · TP1 reached {{ yn(s.tp1_reached) }}</div>
-    {% if s.result_r is not none %}<div class="text-sm mt-1">Result <b class="{{ 'text-emerald-400' if s.result_r > 0 else 'text-rose-400' }}">{{ '%+.2f'|format(s.result_r) }} R</b> <span class="text-xs text-slate-500">paper, before costs</span></div>{% endif %}</div>
+    {% if s.result_valid %}<div class="text-sm mt-1">Result <b class="{{ 'text-emerald-400' if s.result_r > 0 else 'text-rose-400' }}">{{ '%+.2f'|format(s.result_r) }} R</b> <span class="text-xs text-slate-500">paper, before costs</span></div>{% elif s.result_note %}<div class="text-sm mt-1 text-slate-400">{{ s.result_note }}</div>{% endif %}</div>
   <div class="bg-slate-900 border border-slate-800 rounded-xl p-4"><div class="text-xs text-slate-500">Alert</div>
     {% if s.alert_eligible %}<div class="text-emerald-400 text-xs mt-1">eligible — regular session, witnesses agreed</div>{% else %}<div class="text-amber-400 text-xs mt-1">display only: {{ s.alert_block_reason }}</div>{% endif %}
     {% if s.alerts %}<ul class="text-xs mt-2 space-y-1">{% for a in s.alerts %}<li>#{{ a.event_seq }} {{ a.kind }} → {{ a.recipient }} {{ chip(a.status) }} {% if a.sent_at_et %}<span class="text-slate-500">{{ a.sent_at_et }}</span>{% endif %}{% if a.last_error %}<div class="text-[10px] text-rose-400">{{ a.last_error }}</div>{% endif %}</li>{% endfor %}</ul>

@@ -37,7 +37,7 @@ from stockhunter.indicators import default_cum_fraction, zscores
 from stockhunter.levels import compute as compute_levels
 from stockhunter.models import ShBar, ShCandidate, ShProviderEvent, ShScanRun, ShUniverse
 from stockhunter.provider.base import ProviderError
-from stockhunter.signals import active_signals, advance, open_signal, session_is_over
+from stockhunter.signals import active_signals, advance, open_signal, reclassify_closed_legacy, session_is_over
 from stockhunter.universe import UniverseTooBig, admitted_symbols, build_universe, load_profile
 from stockhunter.alerts import enqueue
 
@@ -369,18 +369,26 @@ def _cycle(db, provider, now, s, cfg, urule, run, hb, record, delay, calls0) -> 
         eligible, block = False, "synthetic market — fabricated prices are never alerted"
 
     upd_r = float((cfg.get("levels") or {}).get("update_threshold_r", 0.25))
+    window_min = int((cfg.get("lifecycle") or {}).get("entry_window_min", 60))
+    data_label = data_label_of(provider)
     alert_counts = {"pending": 0, "capped": 0, "duplicate": 0, "skipped": 0}
     events = 0
     for c in rows:
+        c.evidence = {**(c.evidence or {}), "freshness": {"bar_end": aware(c.data_ts).isoformat() if c.data_ts else None,
+                                                          "created_at": now.isoformat(), "age_min": c.age_min,
+                                                          "label": data_label, "provider": provider.name,
+                                                          "feed_delay_min": delay}}
         if c.status != QUALIFIED:
             continue
         sig, ev = open_signal(db, c, run.run_id, sd, tier, eligible, block, provider.name, delay, run.config_version,
-                              now, upd_r)
+                              now, upd_r, data_label=data_label, entry_window_min=window_min)
         c.signal_id = sig.signal_id
         if ev is not None:
             events += 1
             for k, v in enqueue(db, sig, ev, now, s).items():
                 alert_counts[k] += v
+    # signals closed before 5.175 get their entry state beside the untouched record (one-off, bounded)
+    counts["reclassified_legacy"] = reclassify_closed_legacy(db, now, run.run_id)
     # lifecycle of every ACTIVE signal, from the bars that closed since
     for sig in active_signals(db):
         over = sig.session_date < sd or session_is_over(sig.session_date, now - timedelta(minutes=delay))
@@ -403,6 +411,18 @@ def _cycle(db, provider, now, s, cfg, urule, run, hb, record, delay, calls0) -> 
     run.provider = {**(run.provider or {}), "calls": provider.calls_made() - calls0,
                     "errors": db.query(ShProviderEvent).filter_by(run_id=run.run_id).count()}
     return _finish(db, run, hb, now, "COMPLETE", "", counts)
+
+
+def data_label_of(provider) -> str:
+    """REAL-TIME, DELAYED, SYNTHETIC or UNKNOWN — from the provider's verified property, never from hope (5.175)."""
+    if getattr(provider, "name", "") == "synthetic":
+        return "SYNTHETIC"
+    delay = int(getattr(provider, "delay_min", 0) or 0)
+    if delay > 0:
+        return "DELAYED"
+    if getattr(provider, "feed", None) == "iex":
+        return "REAL-TIME (IEX only)"
+    return "UNKNOWN"
 
 
 def fit_strings(obj) -> list[str]:

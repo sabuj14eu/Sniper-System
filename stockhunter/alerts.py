@@ -64,18 +64,27 @@ def render(sig: ShSignal, ev: ShSignalEvent) -> str:
     ev_line = " · ".join(f"{html.escape(str(c['name']))} {html.escape(str(c['value']))} ✓" for c in conds[:4])
     head = {
         "NEW": f"{arrow} <b>{sig.direction} {html.escape(sig.symbol)}</b> — {sig.family} · 5m ({conf})",
+        "TRIGGERED": f"✅ <b>ENTRY REACHED (simulated) — {sig.direction} {html.escape(sig.symbol)}</b> ({sig.family})",
         "TP1": f"🎯 <b>TP1 reached — {sig.direction} {html.escape(sig.symbol)}</b> ({sig.family})",
         "UPDATE": f"✏️ <b>UPDATE — {sig.direction} {html.escape(sig.symbol)}</b> ({sig.family})",
         "INVALIDATED": f"⛔ <b>INVALIDATED — {sig.direction} {html.escape(sig.symbol)}</b> ({sig.family})",
         "EXPIRED": f"⏹ <b>EXPIRED — {sig.direction} {html.escape(sig.symbol)}</b> ({sig.family})",
         "COMPLETED": f"🏁 <b>COMPLETED — {sig.direction} {html.escape(sig.symbol)}</b> ({sig.family})",
     }.get(ev.kind, f"<b>{ev.kind} — {html.escape(sig.symbol)}</b>")
-    lines = [head, "<b>RESEARCH ALERT — NON-EXECUTABLE</b> · no order is placed by anyone", ""]
+    lines = [head, "<b>RESEARCH ALERT — INFORMATION ONLY, NON-EXECUTABLE</b> · a plan for a human to inspect; no order is placed by anyone", ""]
     if ev.kind == "NEW":
+        bar_end = aware(sig.qualified_at)
+        label = sig.data_label or "UNKNOWN"
+        order = "BUY STOP" if sig.direction == "BUY" else "SELL STOP"
+        dist = (sig.entry - sig.price_at_qualify) if sig.direction == "BUY" else (sig.price_at_qualify - sig.entry)
         lines += [
-            f"Price {_n(sig.price_at_qualify)} at {_ts(sig.qualified_at)} (closed 5m bar; data delayed {sig.provider_delay_min} min)",
+            f"<b>STATUS: WAIT FOR ENTRY</b> — {order} at {_n(sig.entry)} ({_n(dist)} from the price); "
+            f"window to {_ts(sig.expires_at)}; invalid if a 5m close goes back through {_n(sig.trigger_level)}",
+            f"Data: <b>{html.escape(label)}</b> — closed 5m bar {_ts(bar_end - timedelta(minutes=5))}–{bar_end.astimezone(ET):%H:%M} ET · "
+            f"alert created {_ts(sig.created_at)} · data age {_n(sig.data_age_min, 1)} min (feed delay {sig.provider_delay_min} min)",
+            f"Price {_n(sig.price_at_qualify)} at {_ts(sig.qualified_at)} (closed 5m bar)",
             f"Entry {_n(sig.entry)} · SL {_n(sig.sl)} · TP1 {_n(sig.tp1)} · TP2 {_n(sig.tp2)}",
-            f"R = {_n(sig.r_value)} · RR {_n(sig.rr, 1)} · Session {sig.session_tier}",
+            f"R = {_n(sig.r_value)} · RR {_n(sig.rr, 1)} (before costs) · Session {sig.session_tier}",
             "",
             f"RVOL {_n(sig.rvol_at_qualify, 1)}× ({html.escape(str((sig.evidence.get('metrics') or {}).get('rvol_basis', '')))})"
             f" · Δ {_n(sig.pct_change_at_qualify, 1)}% · $vol {_n((sig.evidence.get('metrics') or {}).get('dollar_volume_today'), 0)}"
@@ -86,8 +95,11 @@ def render(sig: ShSignal, ev: ShSignalEvent) -> str:
     else:
         lines += [html.escape(ev.detail), f"at bar {_ts(ev.bar_ts)}",
                   f"Levels: entry {_n(sig.entry)} · SL {_n(sig.sl)} · TP1 {_n(sig.tp1)} · TP2 {_n(sig.tp2)}"]
-        if sig.result_r is not None and ev.kind in ("COMPLETED", "INVALIDATED", "EXPIRED"):
-            lines.append(f"Result {sig.result_r:+.2f} R (paper, from closed bars, before costs)")
+        if ev.kind in ("COMPLETED", "INVALIDATED", "EXPIRED"):
+            if sig.result_r is not None and sig.entry_state == "TRIGGERED":
+                lines.append(f"Result {sig.result_r:+.2f} R (paper, from closed bars, before costs)")
+            else:
+                lines.append("Result: UNFILLED — the entry was never reached; no win, no loss")
     lines += ["", f"Signal {html.escape(sig.signal_id)}",
               f"Source {html.escape(sig.data_source)} · {RULE} · thresholds UNTESTED"]
     return "\n".join(lines)
@@ -95,6 +107,15 @@ def render(sig: ShSignal, ev: ShSignalEvent) -> str:
 
 def _cap_day(now: datetime):
     return aware(now).astimezone(ET).date()
+
+
+LIFECYCLE_KINDS = ("TRIGGERED", "TP1", "INVALIDATED", "EXPIRED", "COMPLETED")   # follow-ups worth a message
+
+
+def scanner_new_today(db: Session, day) -> int:
+    """Distinct setups whose NEW alert was written (not CAPPED) this New York day — the scanner-wide count (5.175)."""
+    return (db.query(func.count(func.distinct(ShAlert.signal_id)))
+            .filter(ShAlert.kind == "NEW", ShAlert.cap_day == day, ShAlert.status != CAPPED).scalar() or 0)
 
 
 def _subscriber_recipients(db: Session, sig: ShSignal) -> list[tuple[int, ShSubscription]]:
@@ -139,20 +160,28 @@ def enqueue(db: Session, sig: ShSignal, ev: ShSignalEvent, now: datetime, settin
     if not sig.alert_eligible:
         out["skipped"] += 1
         return out
+    if ev.seq > 1 and ev.kind not in LIFECYCLE_KINDS:
+        out["skipped"] += 1          # a level move (UPDATE) or a reclassification is recorded as an event, never messaged (5.175)
+        return out
     text = render(sig, ev)
     now = aware(now)
     day = _cap_day(now)
     cap_ceiling = int(getattr(settings, "daily_cap", 15))
+    scanner_cap = int(getattr(settings, "new_per_day_scanner", 3))
     recipients: list[tuple[str, int | None, str]] = []   # (recipient, user_id, status)
     if ev.seq == 1:
+        # 5.175 (Shyam): at most `scanner_cap` NEW setups per New York day across the WHOLE scanner, the
+        # operator included; the rows past it are written CAPPED — visible, never sent. Zero is a fine day.
+        scanner_full = scanner_new_today(db, day) >= scanner_cap
         if settings.telegram_bot_token and settings.telegram_chat_id:
-            recipients.append((OPERATOR, None, PENDING))
+            recipients.append((OPERATOR, None, CAPPED if scanner_full else PENDING))
         for user_id, sub in _subscriber_recipients(db, sig):
-            cap = min(int(sub.max_per_day or cap_ceiling), cap_ceiling)
+            cap = min(int(sub.max_per_day or cap_ceiling), cap_ceiling, scanner_cap)
             used = (db.query(ShAlert).filter(ShAlert.user_id == user_id, ShAlert.kind == "NEW",
                                              ShAlert.cap_day == day, ShAlert.status != CAPPED).count())
-            recipients.append((f"user:{user_id}", user_id, PENDING if used < cap else CAPPED))
+            recipients.append((f"user:{user_id}", user_id, PENDING if (used < cap and not scanner_full) else CAPPED))
     else:
+        # lifecycle updates of an ALREADY-ALERTED setup: never capped, never repeated (the unique key)
         for holder in _holders_of_new(db, sig.signal_id):
             recipients.append((holder.recipient, holder.user_id, PENDING))
     for recipient, user_id, status in recipients:

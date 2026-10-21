@@ -46,6 +46,8 @@ class StockHunterSettings(BaseSettings):
 
     # Decision 5: the hard ceiling a subscriber can never raise.
     daily_cap: int = 15
+    new_per_day_scanner: int = 3     # 5.175 (Shyam, 2026-10-21): NEW-setup alerts per New York day across the WHOLE
+                                     # scanner — operator included; lifecycle updates of an alerted setup never count
     # Decision 3: alerts only in the regular US session.
     alerts_regular_session_only: bool = True
     # The synthetic market is FABRICATED prices. They are shown (every row

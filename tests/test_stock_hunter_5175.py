@@ -1,0 +1,194 @@
+"""v5.175 — RELEASE A of the strict trade-quality gate (docs/STOCK_HUNTER_QUALITY_GATE_PLAN.md):
+a setup is a PLAN until a later closed bar reaches its entry; DY is MISSED by arithmetic; FTAI's
+kind of row is UNFILLED with no R; three NEW alerts a day across the scanner; no level-update
+messages; every row and alert says DELAYED and how old its bar is.
+"""
+from __future__ import annotations
+
+from datetime import datetime, timedelta, timezone
+
+import pytest
+
+from tests.test_stock_hunter_5162 import _B, _db, _day, _now, _settings
+
+
+def test_dy_is_missed_by_arithmetic_and_a_passed_target_rejects():
+    from stockhunter.config import load_thresholds
+    from stockhunter.levels import compute
+
+    lcfg = load_thresholds()["levels"]
+    assert float(lcfg["max_past_entry_r"]) == 0.0
+    # DY 2026-10-21 09:50: SELL, trigger (20d low) 245.80, structure high 249.82, price 240.60, daily ATR 9.5
+    lv = compute("SELL", 245.80, 249.82, 240.60, 9.5, lcfg)
+    assert lv.status == "MISSED" and "R past entry" in lv.reason and "do not chase" in lv.reason
+    assert lv.entry == pytest.approx(245.33, abs=0.02)
+    # the same setup with the price still above the entry is a plan
+    assert compute("SELL", 245.80, 249.82, 246.10, 9.5, lcfg).status == "OK"
+    # a BUY whose price already sits beyond TP1 is MISSED whatever the ATR (target passed before entry)
+    lv = compute("BUY", 100.0, 99.0, 101.9, 2.0, {**lcfg, "max_past_entry_r": 5.0, "chase_guard_atr1d": 5.0})
+    assert lv.status == "MISSED" and "beyond TP1" in lv.reason
+    # AVEX's protection stays: far past the entry in ATR terms is MISSED by the first guard
+    assert compute("SELL", 12.0, 12.5, 9.8, 0.6, lcfg).status == "MISSED"
+
+
+def test_a_plan_is_not_a_trade_until_a_bar_reaches_the_entry(client):
+    from stockhunter.models import ShSignal, ShSignalEvent
+    from stockhunter.signals import advance
+
+    db = _db()
+    now = _now(19)
+    q = now - timedelta(hours=1)
+
+    def mk(sid, direction, entry, sl, tp1, tp2, trigger, price, expires=None):
+        s = ShSignal(signal_id=sid, symbol="T", family="BREAKOUT_RVOL", direction=direction, session_date=_day(19),
+                     qualified_at=q, trigger_level=trigger, entry=entry, sl=sl, tp1=tp1, tp2=tp2, rr=2.0,
+                     r_value=abs(entry - sl), price_at_qualify=price, evidence={}, alert_eligible=True,
+                     entry_state="WAITING_FOR_ENTRY", expires_at=expires or (q + timedelta(minutes=60)), data_label="SYNTHETIC")
+        db.add(s)
+        db.add(ShSignalEvent(signal_id=sid, seq=1, kind="NEW"))
+        db.commit()
+        return s
+
+    t = q + timedelta(minutes=5)
+    # FTAI's shape: SELL STOP below the price; the bars never reach it, the "stop" level is touched → nothing happens
+    s1 = mk("SH-TEST-A1", "SELL", 165.30, 167.77, 162.84, 160.37, 165.80, 166.17)
+    assert advance(db, s1, [_B(t, 166.2, 167.9, 165.5, 165.7)], "r", now, False) is None
+    assert s1.status == "ACTIVE" and s1.entry_state == "WAITING_FOR_ENTRY" and s1.result_r is None
+    # ...and the session ends: EXPIRED, UNFILLED, no R
+    ev = advance(db, s1, [_B(t + timedelta(minutes=5), 166.5, 167.0, 165.6, 166.0)], "r", now, True)
+    assert ev.kind == "EXPIRED" and s1.entry_state == "EXPIRED" and s1.result_r is None and "UNFILLED" in s1.status_reason
+    # a bar that reaches the entry → TRIGGERED with a simulated fill at the entry; then the stop on a LATER bar
+    s2 = mk("SH-TEST-A2", "BUY", 100.1, 99.1, 101.1, 102.1, 100.0, 99.9)
+    ev = advance(db, s2, [_B(t, 99.9, 100.3, 99.8, 100.2)], "r", now, False)
+    assert ev.kind == "TRIGGERED" and s2.entry_state == "TRIGGERED" and s2.fill_price == 100.1 and s2.triggered_at == t
+    assert s2.status == "ACTIVE"
+    ev = advance(db, s2, [_B(t, 99.9, 100.3, 99.8, 100.2), _B(t + timedelta(minutes=5), 100.2, 100.4, 99.0, 99.2)], "r", now, False)
+    assert ev.kind == "COMPLETED" and s2.result_r == -1.0
+    # a gap past the entry fills at the open
+    s3 = mk("SH-TEST-A3", "BUY", 50.0, 49.0, 51.0, 52.0, 49.9, 49.8)
+    ev = advance(db, s3, [_B(t, 50.6, 50.9, 50.4, 50.7)], "r", now, False)
+    assert ev.kind == "TRIGGERED" and s3.fill_price == 50.6 and "gap" in s3.entry_state_reason
+    # entry and stop inside one bar → AMBIGUOUS, no result claimed
+    s4 = mk("SH-TEST-A4", "BUY", 20.0, 19.5, 20.5, 21.0, 19.9, 19.8)
+    ev = advance(db, s4, [_B(t, 19.8, 20.2, 19.3, 19.6)], "r", now, False)
+    assert ev.kind == "COMPLETED" and "AMBIGUOUS" in s4.status_reason and s4.result_r is None and s4.entry_state == "TRIGGERED"
+    # a close back through the trigger before the entry → INVALIDATED, UNFILLED, no R
+    s5 = mk("SH-TEST-A5", "BUY", 30.1, 29.6, 30.6, 31.1, 30.0, 30.0)
+    ev = advance(db, s5, [_B(t, 30.0, 30.05, 29.7, 29.8)], "r", now, False)
+    assert ev.kind == "INVALIDATED" and s5.entry_state == "INVALIDATED" and s5.result_r is None
+    # the entry window: a bar at/after expires_at closes it unfilled
+    s6 = mk("SH-TEST-A6", "BUY", 40.1, 39.6, 40.6, 41.1, 40.0, 39.9, expires=q + timedelta(minutes=10))
+    ev = advance(db, s6, [_B(q + timedelta(minutes=10), 39.9, 40.0, 39.8, 39.9)], "r", now, False)
+    assert ev.kind == "EXPIRED" and "entry window ended" in s6.status_reason
+    db.close()
+
+
+def test_legacy_rows_are_classified_beside_their_untouched_record(client):
+    from stockhunter.bars import upsert_bars
+    from stockhunter.models import ShSignal, ShSignalEvent
+    from stockhunter.provider.base import Bar
+    from stockhunter.signals import advance, reclassify_closed_legacy
+
+    db = _db()
+    now = _now(20)
+    q = now - timedelta(hours=1)
+    # a closed legacy row (no entry_state) that reported −1 R although its SELL entry was never reached
+    old = ShSignal(signal_id="SH-TEST-LEG1", symbol="LEG", family="VOLATILITY_EXPANSION", direction="SELL", session_date=_day(20),
+                   qualified_at=q, trigger_level=165.8, entry=165.30, sl=167.77, tp1=162.84, tp2=160.37, rr=2.0, r_value=2.47,
+                   price_at_qualify=166.17, evidence={}, status="COMPLETED", status_reason="SL 167.77 hit (bar low/high)",
+                   status_bar_ts=q + timedelta(minutes=10), result_r=-1.0)
+    db.add(old)
+    db.add(ShSignalEvent(signal_id=old.signal_id, seq=1, kind="NEW"))
+    db.commit()
+    upsert_bars(db, [Bar("LEG", "5m", q + timedelta(minutes=5 * i), 166.2 + i * .3, 167.9 + i * .3, 165.5 + i * .3, 167.5, 100, None, None)
+                     for i in range(3)], "synthetic")
+    db.commit()
+    assert reclassify_closed_legacy(db, now, "r") == 1
+    db.refresh(old)
+    assert old.entry_state == "UNFILLED_LEGACY" and old.status == "COMPLETED" and old.result_r == -1.0   # record untouched
+    assert db.query(ShSignalEvent).filter_by(signal_id=old.signal_id, kind="RECLASSIFIED").count() == 1
+    assert reclassify_closed_legacy(db, now, "r") == 0            # once
+    # an ACTIVE legacy row is classified on its next advance, from stored bars
+    act = ShSignal(signal_id="SH-TEST-LEG2", symbol="LEG", family="BREAKOUT_RVOL", direction="BUY", session_date=_day(20),
+                   qualified_at=q, trigger_level=10.0, entry=10.1, sl=9.6, tp1=10.6, tp2=11.1, rr=2.0, r_value=0.5,
+                   price_at_qualify=10.0, evidence={}, alert_eligible=True)
+    db.add(act)
+    db.add(ShSignalEvent(signal_id=act.signal_id, seq=1, kind="NEW"))
+    db.commit()
+    ev = advance(db, act, [_B(q + timedelta(minutes=5), 10.0, 10.05, 9.95, 10.0)], "r", now, False)
+    assert ev.kind == "RECLASSIFIED" and act.entry_state == "WAITING_FOR_ENTRY" and act.status == "ACTIVE"
+    db.close()
+
+
+def test_three_new_alerts_a_day_across_the_scanner_and_updates_are_never_capped_or_repeated(client):
+    from stockhunter.alerts import enqueue
+    from stockhunter.models import ShAlert, ShSignal, ShSignalEvent
+    from stockhunter.signals import add_event
+
+    db = _db()
+    now = _now(21)
+    s = _settings()
+    sigs = []
+    for i in range(4):
+        sg = ShSignal(signal_id=f"SH-TEST-CAP{i}", symbol=f"C{i}", family="BREAKOUT_RVOL", direction="BUY", session_date=_day(21),
+                      qualified_at=now - timedelta(minutes=10), trigger_level=10, entry=10.1, sl=9.6, tp1=10.6, tp2=11.1, rr=2.0,
+                      r_value=0.5, price_at_qualify=10.0, evidence={"family": {"conditions": []}, "metrics": {}}, alert_eligible=True,
+                      entry_state="WAITING_FOR_ENTRY", data_label="SYNTHETIC", data_age_min=7.0, created_at=now,
+                      expires_at=now + timedelta(minutes=50))
+        db.add(sg)
+        db.flush()
+        ev = add_event(db, sg, "NEW", "qualified", sg.qualified_at, "r", now)
+        out = enqueue(db, sg, ev, now, s)
+        sigs.append((sg, ev))
+        assert out["pending" if i < 3 else "capped"] == 1
+    op = db.query(ShAlert).filter(ShAlert.recipient == "operator", ShAlert.kind == "NEW", ShAlert.signal_id.like("SH-TEST-CAP%"))
+    assert op.filter(ShAlert.status == "PENDING").count() == 3 and op.filter(ShAlert.status == "CAPPED").count() == 1
+    # the alert text says what the data is and how old
+    text = op.filter(ShAlert.status == "PENDING").first().text
+    assert "WAIT FOR ENTRY" in text and "BUY STOP" in text and "SYNTHETIC" in text and "data age 7.0 min" in text
+    assert "INFORMATION ONLY" in text and "no order is placed" in text
+    # a level-move UPDATE is recorded as an event and never messaged
+    sg0, _ = sigs[0]
+    upd = add_event(db, sg0, "UPDATE", "levels moved", sg0.qualified_at, "r", now)
+    assert enqueue(db, sg0, upd, now, s) == {"pending": 0, "capped": 0, "duplicate": 0, "skipped": 1}
+    # TRIGGERED on an alerted setup goes out even though the day's NEW cap is spent; a second enqueue is a duplicate
+    trig = add_event(db, sg0, "TRIGGERED", "entry reached", sg0.qualified_at, "r", now)
+    assert enqueue(db, sg0, trig, now, s)["pending"] == 1
+    assert enqueue(db, sg0, trig, now, s)["duplicate"] == 1
+    # the CAPPED setup was never alerted, so its lifecycle update goes nowhere
+    sg3, _ = sigs[3]
+    trig3 = add_event(db, sg3, "TRIGGERED", "entry reached", sg3.qualified_at, "r", now)
+    assert enqueue(db, sg3, trig3, now, s)["pending"] == 0
+    db.close()
+
+
+def test_rows_and_pages_say_the_decision_and_the_data_label(user_client, client):
+    from stockhunter.models import ShSignal
+    from stockhunter.provider.synthetic import SyntheticProvider
+    from stockhunter.readmodel import decision_of, signal_dict
+    from stockhunter.scanner import data_label_of, run_scan
+
+    db = _db()
+    now = _now(22)
+    p = SyntheticProvider(now=now)
+    assert data_label_of(p) == "SYNTHETIC"
+    run = run_scan(db, p, now, _settings(alert_on_synthetic=False))
+    assert run.status == "COMPLETE" and run.counts["qualified"] >= 1
+    sg = db.query(ShSignal).filter(ShSignal.session_date == _day(22)).first()
+    assert sg.entry_state == "WAITING_FOR_ENTRY" and sg.data_label == "SYNTHETIC" and sg.data_age_min is not None and sg.expires_at
+    d = signal_dict(sg, now)
+    assert d["decision"] == "WAIT FOR ENTRY" and d["order_type"] in ("BUY STOP", "SELL STOP") and d["result_valid"] is False
+    sg.entry_state, sg.status, sg.result_r = "UNFILLED_LEGACY", "COMPLETED", -1.0
+    assert decision_of(sg) == "CLOSED — ENTRY NEVER VERIFIED" and signal_dict(sg, now)["result_note"].startswith("UNFILLED")
+    sg.entry_state, sg.status, sg.result_r = "WAITING_FOR_ENTRY", "ACTIVE", None
+    db.commit()
+    page = user_client.get("/stocks/signals?days=30").text
+    assert "WAIT FOR ENTRY" in page and "SYNTHETIC" in page
+    assert user_client.get(f"/stocks/signal/{sg.signal_id}").status_code == 200
+    # the scanner's own label for the free feed
+    class Alp:
+        name, delay_min, feed = "alpaca", 15, "sip"
+    assert data_label_of(Alp()) == "DELAYED"
+    Alp.delay_min, Alp.feed = 0, "iex"
+    assert data_label_of(Alp()) == "REAL-TIME (IEX only)"
+    db.close()
