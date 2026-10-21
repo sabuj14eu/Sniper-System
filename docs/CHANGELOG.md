@@ -54,6 +54,20 @@ hunters share only the database session, the page base template, the Telegram se
 Tests: `tests/test_crypto_hunter_5185*.py` (isolation and data integrity; lifecycle; costs/performance/alerts;
 investment/replay/pages/API) — the results are in the PR.
 
+**5.185 on the box, first real scan (2026-10-21 22:40Z): INCOMPLETE — `universe: INVALID_SYMBOL: 400 -1100 "Illegal
+characters found in parameter 'symbols'"` on the batched 24h-ticker call for the universe (the two-symbol witness call
+in the same verify run passed; connection, both clocks, freshness, book and headroom all PASS).** Same-PR fix, before
+the observation started (no real COMPLETE scan existed, so no ledger entry is owed):
+- the adapter validates every entry against Binance's published pattern `[A-Z0-9-_.]{1,20}` BEFORE a request is built
+  (an offender is a named INVALID_SYMBOL fault, never sent); on a 400 the fault now carries the SANITIZED request
+  (count, encoded length, first and last entry) and the exchange's answer;
+- the universe excludes a pattern offender with the reason, and when the exchange still refuses a batch it records the
+  fault and answers through the DOCUMENTED unbatched `/api/v3/ticker/24hr` (weight 80, filtered locally) — the same
+  endpoint, no validation bypassed, the fault on the ledger;
+- `crypto_hunter_verify --probe-symbols` asks for the real candidate list at 2 / 20 / 50 / 100 entries and bisects a
+  refusal to the smallest refused set, so the paste names the exact request, answer and offender.
+Tests: the pre-request refusal, the fallback with its ledger row, the probe's bisection.
+
 ## 5.184 — Stock Hunter FREEZE: the seven-day observation (2026-10-22 → 2026-10-28); the loop reads its clock per job; the report keys by gate and splits exits
 
 **No schema change. No strategy, threshold, gate, cost, cap or lifecycle rule changes** — the control is

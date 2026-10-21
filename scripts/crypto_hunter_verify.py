@@ -20,12 +20,56 @@ def _iso(dt):
     return dt.isoformat() if dt else None
 
 
+def probe_symbols(provider, urule: dict) -> tuple[str, str]:
+    """Evidence for a -1100: every candidate symbol vs Binance's pattern; then the batched ticker call at 2 / 20 / 50 / 100
+    entries of the real list; on a refusal, bisect the failing chunk to the smallest refused set. Weight: ≤ ~10 calls."""
+    from cryptohunter.provider.base import ProviderError
+    from cryptohunter.provider.binance import invalid_symbols, sanitized_request
+    from cryptohunter.universe import is_leveraged_token
+
+    infos = provider.exchange_info()
+    quotes = set(urule.get("quote_assets") or ["USDT"])
+    cand = [s.symbol for s in infos if s.quote in quotes and s.status == "TRADING" and s.spot_allowed is not False and not is_leveraged_token(s.base)]
+    bad = invalid_symbols(cand)
+    lines = [f"exchangeInfo {len(infos)} symbols · {len(cand)} USDT/TRADING/spot candidates · pattern offenders: {bad[:10] or 'none'}"]
+    if bad:
+        return FAIL, " | ".join(lines)
+
+    def ask(chunk):
+        try:
+            provider.tickers_24h(chunk)
+            return None
+        except ProviderError as exc:
+            return exc
+
+    for n in (2, 20, 50, 100):
+        chunk = cand[:n]
+        exc = ask(chunk)
+        lines.append(f"n={n}: {'OK' if exc is None else exc.kind + ' ' + exc.detail[:160]}")
+        if exc is not None and exc.http_status == 400:
+            lo = chunk
+            while len(lo) > 1:
+                half = len(lo) // 2
+                a_, b_ = lo[:half], lo[half:]
+                if ask(a_) is not None:
+                    lo = a_
+                elif ask(b_) is not None:
+                    lo = b_
+                else:
+                    lines.append(f"both halves of {len(lo)} pass alone — the refusal depends on the COMBINATION/length, not one entry")
+                    break
+            lines.append(f"smallest refused set: {lo if len(lo) <= 8 else sanitized_request('/api/v3/ticker/24hr', lo)}")
+            return FAIL, " | ".join(lines)
+    return PASS, " | ".join(lines)
+
+
 def main(argv=None) -> int:
     p = argparse.ArgumentParser()
     p.add_argument("--scan", action="store_true", help="run one scan cycle now (writes rows; alerts obey the cap and the switches)")
     p.add_argument("--report-7d", action="store_true")
     p.add_argument("--as-of", default=None)
     p.add_argument("--json", action="store_true")
+    p.add_argument("--probe-symbols", action="store_true", help="bisect the exchange's answer to the batched `symbols` ticker call down to the offending entry")
     a = p.parse_args(argv)
 
     from app.database import SessionLocal, init_db
@@ -121,6 +165,10 @@ def main(argv=None) -> int:
     else:
         for name in ("ticker + book freshness", "closed-candle freshness", "order-book snapshot", "rate limit headroom"):
             row(name, NR, "no real provider")
+    # 2b. the symbols probe: the SAME list the universe builds, checked against Binance's pattern, then asked for in chunks,
+    #     bisected on a refusal so the paste names the exact request, the exact answer and the exact offender
+    if a.probe_symbols and provider is not None and provider.name != "synthetic":
+        row("symbols probe", *probe_symbols(provider, urule))
     # 3. service health from the ledger
     from cryptohunter.health import service_health
 

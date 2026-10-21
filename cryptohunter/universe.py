@@ -24,6 +24,21 @@ def is_leveraged_token(base: str) -> bool:
     return any(b.endswith(s) and len(b) > len(s) for s in LEVERAGED_SUFFIXES)
 
 
+def fetch_tickers(provider, symbols: list[str], record=None) -> list:
+    """24h tickers for `symbols` through the batched `symbols` form; when the exchange refuses a batch with 400 (-1100 or
+    -1121) the sanitized request and the exchange's answer are recorded and the DOCUMENTED unbatched form (every ticker,
+    weight 80, filtered locally) answers instead — the same endpoint, no validation bypassed, the fault on the ledger."""
+    try:
+        return provider.tickers_24h(symbols)
+    except ProviderError as exc:
+        if exc.http_status != 400 or exc.kind not in ("INVALID_SYMBOL", "HTTP_ERROR"):
+            raise
+        if record:
+            record(exc.kind, exc.endpoint, f"batched symbols refused — {exc.detail[:300]}; falling back to the unbatched ticker call (weight 80)", 400)
+        want = set(symbols)
+        return [t for t in provider.tickers_24h(None) if t.symbol in want]
+
+
 def latest_snapshot(db: Session) -> tuple[str | None, datetime | None, str]:
     r = db.query(ChUniverse.snapshot_id, ChUniverse.built_at, ChUniverse.rule).order_by(ChUniverse.built_at.desc()).first()
     return (r[0], aware(r[1]), r[2]) if r else (None, None, "")
@@ -72,8 +87,16 @@ def build_universe(db: Session, provider, now: datetime, rule: dict, record=None
         rows[s.symbol] = {"info": s, "why": why, "ticker": None, "book": None, "history_days": None}
     if not rows:
         raise ProviderError("EMPTY", "no USDT-quoted spot symbols in exchangeInfo", "/api/v3/exchangeInfo")
+    # every candidate is validated against Binance's own symbol pattern BEFORE its ticker, candles or book are asked for;
+    # an offender is excluded with the reason, never sent (error -1100 is the exchange naming that pattern)
+    from cryptohunter.provider.binance import invalid_symbols
+
+    for sym in invalid_symbols([s_ for s_, r in rows.items() if not r["why"]]):
+        rows[sym]["why"] = "symbol outside Binance's symbols pattern [A-Z0-9-_.]{1,20} — excluded, never requested"
+        if record:
+            record("INVALID_SYMBOL", "universe", f"{sym!r} fails the symbols pattern; excluded")
     live = [sym for sym, r in rows.items() if not r["why"]]
-    tickers = {t.symbol: t for t in provider.tickers_24h(live)}
+    tickers = {t.symbol: t for t in fetch_tickers(provider, live, record)}
     books = {b.symbol: b for b in provider.book_tickers(None)}
     min_qv = float(rule.get("min_quote_volume_24h", 20_000_000))
     max_spread = float(rule.get("max_spread_bps", 10))

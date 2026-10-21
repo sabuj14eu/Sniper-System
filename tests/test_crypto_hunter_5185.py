@@ -397,3 +397,68 @@ def test_a_stale_or_missing_order_book_blocks_the_row_in_gate_a_and_wide_spread_
     cfg = load_thresholds()
     assert cfg["gates"]["order_book_required"] is True
     db.close()
+
+
+# ── 5.185.1 — the box's first real scan: -1100 on the batched `symbols` ticker call ──────────────────────
+
+def test_a_symbol_outside_binance_pattern_is_refused_before_any_request_and_excluded_with_the_reason(client):
+    from cryptohunter.provider.base import ProviderError
+    from cryptohunter.provider.binance import invalid_symbols, sanitized_request
+
+    assert invalid_symbols(["BTCUSDT", "1000SATSUSDT", "A-B_C.D"]) == []
+    assert invalid_symbols(["btcusdt", "BTC USDT", "X" * 21, ""]) == ["btcusdt", "BTC USDT", "X" * 21, ""]
+    sent = []
+    p, _ = _provider(lambda req: sent.append(str(req.url)) or httpx.Response(200, json=[]))
+    with pytest.raises(ProviderError) as e:
+        p.tickers_24h(["BTCUSDT", "btc usdt"])
+    assert e.value.kind == "INVALID_SYMBOL" and "btc usdt" in e.value.detail and sent == []          # nothing was sent
+    with pytest.raises(ProviderError):
+        p.book_tickers(["BTCUSDT", "bad one"])
+    assert sent == []
+    assert sanitized_request("/api/v3/ticker/24hr", ["AUSDT", "BUSDT"]) == "/api/v3/ticker/24hr symbols n=2 json_len=17 first=AUSDT last=BUSDT"
+
+
+def test_a_batched_ticker_refusal_carries_the_sanitized_request_and_the_universe_falls_back_to_the_documented_unbatched_call(client):
+    from cryptohunter.provider.base import ProviderError
+    from cryptohunter.universe import fetch_tickers
+
+    calls = []
+
+    def handler(req):
+        calls.append((req.url.path, "symbols" in req.url.params))
+        if req.url.path == "/api/v3/ticker/24hr" and "symbols" in req.url.params:
+            return httpx.Response(400, json={"code": -1100, "msg": "Illegal characters found in parameter 'symbols'; legal range is '^\\[(\"[A-Z0-9-_.]{1,20}\",?)*\\]$'."})
+        if req.url.path == "/api/v3/ticker/24hr":
+            return httpx.Response(200, json=[{"symbol": s, "lastPrice": "1", "priceChangePercent": "0", "highPrice": "1", "lowPrice": "1", "volume": "1",
+                                              "quoteVolume": "1", "count": 1, "openTime": 1760904000000, "closeTime": 1760990400000} for s in ("BTCUSDT", "ETHUSDT", "XRPUSDT")])
+        return httpx.Response(404, json={})
+
+    p, _ = _provider(handler)
+    with pytest.raises(ProviderError) as e:
+        p.tickers_24h(["BTCUSDT", "ETHUSDT"])
+    assert e.value.kind == "INVALID_SYMBOL" and e.value.http_status == 400
+    assert "symbols n=2 json_len=" in e.value.detail and "first=BTCUSDT last=ETHUSDT" in e.value.detail and "-1100" in e.value.detail
+    events = []
+    got = fetch_tickers(p, ["BTCUSDT", "ETHUSDT"], record=lambda kind, ep, detail, st=None: events.append((kind, detail, st)))
+    assert sorted(t.symbol for t in got) == ["BTCUSDT", "ETHUSDT"]                     # XRPUSDT filtered locally
+    assert events and events[0][0] == "INVALID_SYMBOL" and "falling back to the unbatched ticker call" in events[0][1] and events[0][2] == 400
+    assert calls[-1] == ("/api/v3/ticker/24hr", False)                                    # the documented all-symbols form answered
+
+
+def test_the_symbols_probe_bisects_to_the_offender():
+    from cryptohunter.provider.base import ProviderError, SymbolInfo
+    from scripts.crypto_hunter_verify import probe_symbols
+
+    class Fake:
+        name = "fake"
+
+        def exchange_info(self):
+            return [SymbolInfo(f"S{i}USDT", f"S{i}", "USDT", "TRADING", True) for i in range(60)]
+
+        def tickers_24h(self, symbols):
+            if "S37USDT" in symbols:
+                raise ProviderError("INVALID_SYMBOL", "400 -1100", "/api/v3/ticker/24hr", 400)
+            return []
+
+    verdict, detail = probe_symbols(Fake(), {"quote_assets": ["USDT"]})
+    assert verdict == "FAIL" and "n=50: INVALID_SYMBOL" in detail and "smallest refused set: ['S37USDT']" in detail and "n=20: OK" in detail

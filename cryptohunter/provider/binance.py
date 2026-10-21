@@ -21,6 +21,7 @@ from __future__ import annotations
 
 import json
 import logging
+import re
 import time
 from datetime import datetime, timedelta, timezone
 
@@ -33,6 +34,23 @@ from cryptohunter.provider.base import (AggTrade, BookTicker, Candle, Depth, Pro
 log = logging.getLogger("cryptohunter.binance")
 
 INTERVALS = {"1m": "1m", "5m": "5m", "15m": "15m", "30m": "30m", "1h": "1h", "4h": "4h", "1d": "1d"}
+# Binance's published legal range for one entry of the `symbols` parameter (error -1100 names it:
+# ^\[("[A-Z0-9-_.]{1,20}",?)*\]$). Checked BEFORE a request is built; an offender is a named fault, never sent.
+SYMBOL_RE = re.compile(r"^[A-Z0-9\-_.]{1,20}$")
+
+
+def invalid_symbols(symbols: list[str]) -> list[str]:
+    return [s for s in symbols if not isinstance(s, str) or not SYMBOL_RE.match(s)]
+
+
+def symbols_param(symbols: list[str]) -> str:
+    return json.dumps(symbols, separators=(",", ":"))
+
+
+def sanitized_request(path: str, symbols: list[str]) -> str:
+    """What was asked, without the whole list: count, encoded length, first and last entries."""
+    enc = symbols_param(symbols)
+    return f"{path} symbols n={len(symbols)} json_len={len(enc)} first={symbols[0] if symbols else None} last={symbols[-1] if symbols else None}"
 W_PING, W_TIME, W_EXCHANGE_INFO, W_KLINES, W_AGG = 1, 1, 20, 2, 4
 HARD_LIMIT = 6000
 
@@ -193,12 +211,23 @@ class BinanceProvider:
     # ── market data ─────────────────────────────────────────────────────
     def tickers_24h(self, symbols: list[str] | None = None) -> list[Ticker24h]:
         out: list[Ticker24h] = []
+        if symbols is not None:
+            bad = invalid_symbols(symbols)
+            if bad:
+                raise ProviderError("INVALID_SYMBOL", f"refused before the request: {len(bad)} symbol(s) outside Binance's pattern "
+                                                      f"[A-Z0-9-_.]{{1,20}}: {bad[:5]}", "/api/v3/ticker/24hr")
         batches = [None] if symbols is None else [symbols[i:i + 100] for i in range(0, len(symbols), 100)]
         for batch in batches:
             params = {"type": "FULL"}
             if batch is not None:
-                params["symbols"] = json.dumps(batch, separators=(",", ":"))
-            js = self._get("/api/v3/ticker/24hr", params, weight=ticker_weight(None if batch is None else len(batch)))
+                params["symbols"] = symbols_param(batch)
+            try:
+                js = self._get("/api/v3/ticker/24hr", params, weight=ticker_weight(None if batch is None else len(batch)))
+            except ProviderError as exc:
+                if batch is not None and exc.http_status == 400:
+                    # the sanitized request rides with the fault so the ledger says exactly what was asked and answered
+                    raise ProviderError(exc.kind, f"{sanitized_request('/api/v3/ticker/24hr', batch)} → {exc.detail}", exc.endpoint, exc.http_status)
+                raise
             rec = self._clock()
             for t in (js if isinstance(js, list) else [js]):
                 out.append(Ticker24h(symbol=t["symbol"], last_price=_f(t.get("lastPrice")), price_change_pct=_f(t.get("priceChangePercent")),
@@ -212,11 +241,14 @@ class BinanceProvider:
         params = {}
         weight = 4
         if symbols is not None:
+            bad = invalid_symbols(symbols)
+            if bad:
+                raise ProviderError("INVALID_SYMBOL", f"refused before the request: {bad[:5]} outside Binance's symbol pattern", "/api/v3/ticker/bookTicker")
             if len(symbols) == 1:
                 params["symbol"] = symbols[0]
                 weight = 2
             else:
-                params["symbols"] = json.dumps(symbols[:100], separators=(",", ":"))
+                params["symbols"] = symbols_param(symbols[:100])
         js = self._get("/api/v3/ticker/bookTicker", params or None, weight=weight)
         rec = self._clock()
         rows = js if isinstance(js, list) else [js]
