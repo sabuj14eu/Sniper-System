@@ -216,7 +216,11 @@ def test_alpaca_adapter_free_feed_batches_pages_and_keeps_secrets_in_headers():
                 from stockhunter.clock import to_et
                 assert (to_et(st).hour, to_et(st).minute) == (0, 0), q["start"]
             if q["timeframe"] == "1Day" and len(syms) > 2:
-                today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+                from stockhunter.clock import to_et
+
+                # the provider's "today" is the New York date of its clipped end (5.173: this mock used the
+                # UTC date and failed between 20:00 and 24:00 New York)
+                today = to_et(datetime.now(timezone.utc) - timedelta(minutes=16)).strftime("%Y-%m-%d")
                 return httpx.Response(200, json={"bars": {s_: [
                     {"t": "2026-10-19T04:00:00Z", "o": 9, "h": 10, "l": 9, "c": 10.0, "v": 900},
                     {"t": f"{today}T04:00:00Z", "o": 10, "h": 11, "l": 9.5, "c": 10.5 + i, "v": 1000}] for i, s_ in enumerate(syms)},

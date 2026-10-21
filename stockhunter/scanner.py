@@ -384,6 +384,26 @@ def _cycle(db, provider, now, s, cfg, urule, run, hb, record, delay, calls0) -> 
     return _finish(db, run, hb, now, "COMPLETE", "", counts)
 
 
+def fit_strings(obj) -> list[str]:
+    """Clip every String(n) attribute of an ORM row to n. Postgres refuses a
+    longer value (DataError) and the WHOLE cycle died INCOMPLETE on the
+    box's first after-hours scan with survivors (5.173: rvol_basis, 38
+    chars into String(24)); sqlite — the test database — never enforced
+    it. A clipped label is named in the returned list so the row can say
+    so; a clipped KEY would be a lie, so keys are never clipped here (the
+    symbol, run and signal ids are generated short)."""
+    from sqlalchemy import String
+
+    clipped: list[str] = []
+    for col in obj.__table__.columns:
+        if isinstance(col.type, String) and col.type.length:
+            v = getattr(obj, col.name, None)
+            if isinstance(v, str) and len(v) > col.type.length:
+                setattr(obj, col.name, v[:col.type.length])
+                clipped.append(f"{col.name} clipped to {col.type.length}")
+    return clipped
+
+
 def _row(run: ShScanRun, u: ShUniverse, family: str, direction: str, status: str, reason: str, tier: str,
          evidence: dict, m) -> ShCandidate:
     c = ShCandidate(run_id=run.run_id, symbol=u.symbol, name=u.name, family=family, direction=direction, status=status,
@@ -400,4 +420,7 @@ def _row(run: ShScanRun, u: ShUniverse, family: str, direction: str, status: str
         elif direction == "SELL":
             c.confirmed_1h = m.confirmed_1h_sell
             c.confirmed_1d = m.trend_1d == "BEAR"
+    clipped = fit_strings(c)
+    if clipped:
+        c.evidence = {**(c.evidence or {}), "clipped": clipped}
     return c
