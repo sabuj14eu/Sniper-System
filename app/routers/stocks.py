@@ -222,7 +222,9 @@ def performance_page(request: Request, db: Session = Depends(get_db), user: User
     p = request.query_params
     d_from = date.fromisoformat(p["from"]) if p.get("from") else None
     d_to = date.fromisoformat(p["to"]) if p.get("to") else None
-    return _page(request, db, user, "performance", "stocks_performance", perf=performance(db, d_from, d_to),
+    from stockhunter.readmodel import performance_7d
+
+    return _page(request, db, user, "performance", "stocks_performance", perf=performance(db, d_from, d_to), r7=performance_7d(db, _now()),
                  d_from=p.get("from", ""), d_to=p.get("to", ""))
 
 

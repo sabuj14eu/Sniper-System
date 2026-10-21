@@ -266,9 +266,11 @@ def alert_dict(a: ShAlert) -> dict:
 def outcome_dict(o: ShOutcome | None) -> dict | None:
     if o is None:
         return None
-    return {"status": o.status, "horizons": o.horizons, "first_touch": o.first_touch, "mae_r": o.mae_r, "mfe_r": o.mfe_r,
+    hz = dict(o.horizons or {})
+    trade = hz.pop("trade", None)                    # 5.183: the trade record is not a price horizon
+    return {"status": o.status, "horizons": hz, "trade": trade, "first_touch": o.first_touch, "mae_r": o.mae_r, "mfe_r": o.mfe_r,
             "result_r": o.result_r, "result_kind": o.result_kind, "bars_used": o.bars_used, "computed_at": _iso(o.computed_at),
-            "note": "from closed bars only; paper; before costs"}
+            "note": "from closed bars only; paper; measured from the simulated fill; net = gross − cost ESTIMATE"}
 
 
 def _visible_alerts(db: Session, signal_id: str, viewer_user_id: int | None, is_admin: bool) -> list[ShAlert]:
@@ -534,7 +536,9 @@ def universe_summary(db: Session, session_date: date) -> dict:
 # ── performance ─────────────────────────────────────────────────────────
 
 def performance(db: Session, date_from: date | None = None, date_to: date | None = None) -> dict:
-    qry = db.query(ShSignal).filter(ShSignal.result_r.isnot(None))
+    # 5.183: a result counts only when the ENTRY was reached (an UNFILLED plan has no R); synthetic rows never count
+    qry = db.query(ShSignal).filter(ShSignal.result_r.isnot(None), ShSignal.entry_state == "TRIGGERED",
+                                    ShSignal.data_source != "synthetic")
     if date_from:
         qry = qry.filter(ShSignal.session_date >= date_from)
     if date_to:
@@ -580,6 +584,92 @@ def performance(db: Session, date_from: date | None = None, date_to: date | None
     return {"validation": VALIDATION_NOTE, "harness_run": None, "holdout": "not spent (no harness run yet)",
             "cells": out_cells, "by_direction": by_dir, "total": total, "pending_signals": pending,
             "from": date_from.isoformat() if date_from else None, "to": date_to.isoformat() if date_to else None}
+
+
+def performance_7d(db: Session, now: datetime, days: int = 7) -> dict:
+    """The seven-day report (5.183, Shyam's §6): every number beside its n; resolved trades apart from open,
+    unfilled, expired and ambiguous ones; PRELIMINARY under the Evidence Law floor; synthetic rows excluded."""
+    import statistics
+
+    now = aware(now)
+    d_to = now.astimezone(ET).date()
+    d_from = d_to - timedelta(days=days - 1)
+    sigs = (db.query(ShSignal).filter(ShSignal.session_date >= d_from, ShSignal.session_date <= d_to,
+                                      ShSignal.data_source != "synthetic").order_by(ShSignal.created_at).all())
+    runs = db.query(ShScanRun).filter(ShScanRun.job == "scan", ShScanRun.session_date >= d_from, ShScanRun.session_date <= d_to).all()
+    run_ids = [r.run_id for r in runs]
+    cand_by_status = {}
+    reject_by_gate = {}
+    if run_ids:
+        for st, n in db.query(ShCandidate.status, func.count(ShCandidate.id)).filter(ShCandidate.run_id.in_(run_ids)).group_by(ShCandidate.status).all():
+            cand_by_status[st] = n
+        for reason, n in (db.query(ShCandidate.reject_reason, func.count(ShCandidate.id))
+                          .filter(ShCandidate.run_id.in_(run_ids), ShCandidate.status.in_(("GATE_FAIL", "BLOCKED_DATA", "WAITING_CONFIRMATION",
+                                                                                           "CONFLICT_REVIEW", "EVENT_RISK", "MISSED")))
+                          .group_by(ShCandidate.reject_reason).order_by(func.count(ShCandidate.id).desc()).limit(40).all()):
+            key = reason.split(":")[0][:24] if reason else "?"
+            reject_by_gate[key] = reject_by_gate.get(key, 0) + n
+    outcomes = {o.signal_id: o for o in db.query(ShOutcome).filter(ShOutcome.signal_id.in_([s_.signal_id for s_ in sigs] or [""])).all()}
+    alerted = {a.signal_id for a in db.query(ShAlert.signal_id).filter(ShAlert.kind == "NEW", ShAlert.status == "SENT", ShAlert.recipient == "operator",
+                                                                       ShAlert.signal_id.in_([s_.signal_id for s_ in sigs] or [""])).all()}
+    entered = [s_ for s_ in sigs if s_.entry_state == "TRIGGERED"]
+    unfilled = [s_ for s_ in sigs if s_.entry_state in ("INVALIDATED", "EXPIRED", "UNFILLED_LEGACY")]
+    waiting = [s_ for s_ in sigs if s_.entry_state == "WAITING_FOR_ENTRY" and s_.status == "ACTIVE"]
+    open_trades = [s_ for s_ in entered if s_.status == "ACTIVE"]
+    resolved = [s_ for s_ in entered if s_.status != "ACTIVE" and s_.result_r is not None]
+    ambiguous = [s_ for s_ in entered if s_.status != "ACTIVE" and s_.result_r is None]
+    rs = [s_.result_r for s_ in resolved]
+    nets = [((outcomes.get(s_.signal_id).horizons or {}).get("trade") or {}).get("net_r") for s_ in resolved if outcomes.get(s_.signal_id)]
+    nets = [x for x in nets if x is not None]
+    wins = [r for r in rs if r > 0.05]
+    losses = [r for r in rs if r < -0.05]
+    be = [r for r in rs if -0.05 <= r <= 0.05]
+    gross_w, gross_l = sum(wins), -sum(losses)
+    pf = round(gross_w / gross_l, 2) if (gross_l > 0 and len(rs) >= 20) else None
+    peak = cum = dd = 0.0
+    for r in rs:
+        cum += r
+        peak = max(peak, cum)
+        dd = min(dd, cum - peak)
+    hits = {"TP1": sum(1 for s_ in entered if s_.tp1_reached), "TP2": sum(1 for s_ in resolved if "TP2" in (s_.status_reason or "")),
+            "SL": sum(1 for s_ in resolved if (s_.status_reason or "").startswith("SL"))}
+    t_entry = [((outcomes.get(s_.signal_id).horizons or {}).get("trade") or {}).get("time_to_entry_min") for s_ in entered if outcomes.get(s_.signal_id)]
+    t_out = [((outcomes.get(s_.signal_id).horizons or {}).get("trade") or {}).get("time_to_outcome_min") for s_ in resolved if outcomes.get(s_.signal_id)]
+    t_entry = [x for x in t_entry if x is not None]
+    t_out = [x for x in t_out if x is not None]
+
+    def cell(rows):
+        rr = [x.result_r for x in rows if x.entry_state == "TRIGGERED" and x.status != "ACTIVE" and x.result_r is not None]
+        return {"signals": len(rows), "resolved": len(rr), "wins": sum(1 for r in rr if r > 0.05), "losses": sum(1 for r in rr if r < -0.05),
+                "mean_r": round(sum(rr) / len(rr), 3) if rr else None, "label": evidence_label(len(rr))}
+
+    by = {}
+    for key, fn in (("family", lambda s_: s_.family), ("direction", lambda s_: s_.direction), ("session", lambda s_: s_.session_tier)):
+        groups = {}
+        for s_ in sigs:
+            groups.setdefault(fn(s_), []).append(s_)
+        by[key] = {k: cell(v) for k, v in sorted(groups.items())}
+    n = len(rs)
+    return {"rule": "performance-7d-v1", "from": d_from.isoformat(), "to": d_to.isoformat(), "written_at": _iso(now),
+            "label": "PRELIMINARY — n below the Evidence Law floor; no edge is claimed" if n < 20 else
+                     ("EARLY — judge at ~100; no edge is claimed" if n < 100 else "SAMPLE OK — still research, no harness verdict"),
+            "candidates": {"runs": len(runs), "by_status": cand_by_status, "rejections_by_gate": reject_by_gate},
+            "signals": {"qualified": len(sigs), "alerted_operator_sent": len(alerted), "entered": len(entered), "waiting": len(waiting),
+                        "unfilled": len(unfilled), "open": len(open_trades), "resolved": n, "ambiguous": len(ambiguous),
+                        "by_entry_state": {k: sum(1 for s_ in sigs if (s_.entry_state or "NONE") == k) for k in sorted({(s_.entry_state or "NONE") for s_ in sigs})}},
+            "resolved": {"n": n, "wins": len(wins), "losses": len(losses), "breakeven": len(be),
+                         "win_rate_pct": round(len(wins) / n * 100, 1) if n else None, "win_rate_denominator": n,
+                         "mean_r": round(sum(rs) / n, 3) if n else None, "median_r": round(statistics.median(rs), 3) if n else None,
+                         "expectancy_net_r": round(sum(nets) / len(nets), 3) if nets else None, "n_with_cost_model": len(nets),
+                         "profit_factor": pf, "profit_factor_note": "needs ≥ 20 resolved and a losing side" if pf is None else "",
+                         "max_drawdown_r": round(dd, 2) if n >= 20 else None, "max_drawdown_note": "" if n >= 20 else "sequence too short for a valid drawdown",
+                         "hits": hits, "avg_time_to_entry_min": round(sum(t_entry) / len(t_entry), 1) if t_entry else None,
+                         "avg_time_to_outcome_min": round(sum(t_out) / len(t_out), 1) if t_out else None},
+            "by": by,
+            "data_quality": {"blocked_data_candidates": cand_by_status.get("BLOCKED_DATA", 0), "stale_candidates": cand_by_status.get("STALE_DATA", 0),
+                             "stale_or_incomplete_runs": sum(1 for r in runs if r.status in ("STALE", "INCOMPLETE")), "ambiguous_outcomes": len(ambiguous)},
+            "notes": ["unfilled plans are neither wins nor losses", "synthetic rows are excluded", "costs are ESTIMATES (gate E)",
+                      "thresholds UNTESTED; the harness has not run"]}
 
 
 def config_effective(cfg: dict | None = None) -> dict:

@@ -10,6 +10,29 @@
   <span class="text-xs text-amber-200/80">Harness run: {{ perf.harness_run or 'none yet' }} · holdout: {{ perf.holdout }}. Per the Evidence Law a cell under n=20 is luck and nothing is judged before ~100. "NO ROBUST EDGE" is a valid result of the harness, not a failure of this page.</span>
 </div>
 {% include "dash/stocks/_strip.html" %}
+{% set r = r7 %}{% set q = r.resolved %}
+<div class="bg-slate-900 border border-slate-800 rounded-xl p-4 mb-5 text-sm">
+  <div class="flex justify-between flex-wrap gap-2"><div class="font-semibold text-white">Seven-day report · {{ r.from }} → {{ r.to }}</div><span class="px-2 py-0.5 rounded-full text-[11px] {{ 'bg-rose-500/15 text-rose-400' if q.n < 20 else 'bg-amber-500/15 text-amber-400' if q.n < 100 else 'bg-emerald-500/15 text-emerald-400' }}">{{ r.label }}</span></div>
+  <div class="grid grid-cols-2 md:grid-cols-4 gap-x-4 gap-y-1 mt-2 text-xs">
+    <div><span class="text-slate-500">Scans</span> {{ r.candidates.runs }} · <span class="text-slate-500">candidate rows</span> {{ r.candidates.by_status.values()|sum }}</div>
+    <div><span class="text-slate-500">Qualified (signals)</span> {{ r.signals.qualified }} · <span class="text-slate-500">alerts sent</span> {{ r.signals.alerted_operator_sent }}</div>
+    <div><span class="text-slate-500">Entries reached</span> {{ r.signals.entered }} · <span class="text-slate-500">waiting</span> {{ r.signals.waiting }} · <span class="text-slate-500">unfilled</span> {{ r.signals.unfilled }}</div>
+    <div><span class="text-slate-500">Resolved</span> <b class="text-white">{{ q.n }}</b> · <span class="text-slate-500">open</span> {{ r.signals.open }} · <span class="text-slate-500">ambiguous</span> {{ r.signals.ambiguous }}</div>
+    <div><span class="text-slate-500">Wins / losses / BE</span> {{ q.wins }} / {{ q.losses }} / {{ q.breakeven }} (n={{ q.n }})</div>
+    <div><span class="text-slate-500">Win rate</span> {{ q.win_rate_pct if q.win_rate_pct is not none else '—' }}% of {{ q.win_rate_denominator }}</div>
+    <div><span class="text-slate-500">Mean / median R</span> {{ q.mean_r if q.mean_r is not none else '—' }} / {{ q.median_r if q.median_r is not none else '—' }}</div>
+    <div><span class="text-slate-500">Expectancy after est. costs</span> {{ q.expectancy_net_r if q.expectancy_net_r is not none else '—' }} R (n={{ q.n_with_cost_model }})</div>
+    <div><span class="text-slate-500">Profit factor</span> {{ q.profit_factor if q.profit_factor is not none else '— ' ~ q.profit_factor_note }}</div>
+    <div><span class="text-slate-500">Max drawdown</span> {{ q.max_drawdown_r if q.max_drawdown_r is not none else '— ' ~ q.max_drawdown_note }}</div>
+    <div><span class="text-slate-500">TP1 / TP2 / SL</span> {{ q.hits.TP1 }} / {{ q.hits.TP2 }} / {{ q.hits.SL }}</div>
+    <div><span class="text-slate-500">Avg time to entry / outcome</span> {{ q.avg_time_to_entry_min if q.avg_time_to_entry_min is not none else '—' }} / {{ q.avg_time_to_outcome_min if q.avg_time_to_outcome_min is not none else '—' }} min</div>
+  </div>
+  <div class="text-[11px] text-slate-500 mt-2">Rejections by gate: {% for k, n in r.candidates.rejections_by_gate.items() %}{{ k }} {{ n }}{% if not loop.last %} · {% endif %}{% endfor %} · candidate statuses: {% for k, n in r.candidates.by_status.items() %}{{ k }} {{ n }}{% if not loop.last %} · {% endif %}{% endfor %}</div>
+  <div class="text-[11px] text-slate-500 mt-1">Data quality: blocked {{ r.data_quality.blocked_data_candidates }} · stale rows {{ r.data_quality.stale_candidates }} · stale/incomplete runs {{ r.data_quality.stale_or_incomplete_runs }} · ambiguous outcomes {{ r.data_quality.ambiguous_outcomes }}</div>
+  <div class="text-[11px] text-slate-500 mt-1">By family: {% for k, c in r.by.family.items() %}{{ k }} {{ c.resolved }}/{{ c.signals }} ({{ c.wins }}W {{ c.losses }}L, mean {{ c.mean_r if c.mean_r is not none else '—' }} R, {{ c.label }}){% if not loop.last %} · {% endif %}{% endfor %}</div>
+  <div class="text-[11px] text-slate-500 mt-1">By direction: {% for k, c in r.by.direction.items() %}{{ k }} {{ c.resolved }}/{{ c.signals }} ({{ c.wins }}W {{ c.losses }}L){% if not loop.last %} · {% endif %}{% endfor %} · by session: {% for k, c in r.by.session.items() %}{{ k }} {{ c.resolved }}/{{ c.signals }}{% if not loop.last %} · {% endif %}{% endfor %}</div>
+  <div class="text-[11px] text-slate-500 mt-1">{{ r.notes|join(' · ') }}</div>
+</div>
 <form method="get" class="flex gap-2 text-xs mb-4 items-end">
   <label>From<input type="date" name="from" value="{{ d_from }}" class="mt-1 block bg-slate-800 border border-slate-700 rounded-lg px-2 py-1.5"></label>
   <label>To<input type="date" name="to" value="{{ d_to }}" class="mt-1 block bg-slate-800 border border-slate-700 rounded-lg px-2 py-1.5"></label>

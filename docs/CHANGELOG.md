@@ -1,3 +1,42 @@
+## 5.183 — Stock Hunter RELEASE C: performance records measured from the fill; the plan is frozen at writing; the seven-day report
+
+**No schema change.** (The trade record lives inside the existing `sh_outcomes.horizons` JSON under the key `trade`;
+the revision travels on the existing `sh_signal_events.levels` JSON.)
+
+    cd /srv/brotherbot && git pull --ff-only && docker compose build --no-cache app stockhunter && docker compose up -d app stockhunter && sleep 540 && docker compose exec -T app python -c "import app; print(app.__version__)" && docker compose exec -T stockhunter python -m scripts.stock_hunter_verify --report-7d
+
+docs/STOCK_HUNTER_QUALITY_GATE_PLAN.md §7 release C, Shyam's §6 (performance records) and §7 (logging tests).
+- **The original plan never moves.** Before this, a later cycle whose recomputed entry or stop differed by more than
+  `update_threshold_r` OVERWROTE the signal's entry / SL / TP1 / TP2 in place, so a result could be judged against
+  levels the operator never saw. Now the recomputation is written as an UPDATE event carrying the PROPOSED levels and
+  the FROZEN ones, the counter `updates` moves, and the row keeps the levels it was written with. (Nothing was ever
+  messaged for an UPDATE, and still nothing is.)
+- **Outcomes are measured from the simulated fill, not from the alert.** `compute_for` starts MAE / MFE and every
+  horizon at `triggered_at` / `fill_price`; a signal whose entry was never reached (INVALIDATED / EXPIRED /
+  UNFILLED_LEGACY) is UNFILLED with no excursion, no R and nothing more to measure; a TRIGGERED signal closed
+  without a result (stop and target in one 5m bar) is AMBIGUOUS. A trade record is written beside the horizons:
+  entered, fill, gross R, cost in R from the gate E ESTIMATE on the row (`cost_per_share / R`; UNKNOWN on rows
+  written before the cost model — never invented), net R, time to entry, time to outcome, final
+  OPEN / UNFILLED / AMBIGUOUS / WIN / LOSS / BREAKEVEN. The signal page shows it.
+- **The seven-day report** (`readmodel.performance_7d`, the performance page, `stock_hunter_verify --report-7d`):
+  scans, candidate rows by status and rejections by gate; qualified / alerted / entered / waiting / unfilled /
+  open / resolved / ambiguous; for RESOLVED trades only: wins / losses / break-even with n, win rate with its
+  denominator, mean and median R, expectancy after estimated costs with the n that carries a cost model, profit
+  factor and max drawdown only at n ≥ 20 (else the reason), TP1 / TP2 / SL hits, average time to entry and to
+  outcome; cells by family, direction and session each with their own n and evidence label; data quality
+  (blocked rows, stale rows, stale or incomplete runs, ambiguous outcomes). Label PRELIMINARY below n=20, EARLY
+  below ~100, never an edge claim. Synthetic rows are excluded everywhere; the older summary now also counts
+  only entered, non-synthetic rows.
+Tests (Shyam's §7): a setup is saved exactly once and a second qualification adds no row and no NEW; a recomputation
+is a revision and the original levels, created_at and qualified_at are untouched; the NEW alert goes out once and
+its re-enqueue is a duplicate; every lifecycle change (TRIGGERED → TP1 → COMPLETED) is persisted and read intact by a
+fresh session, and a closed signal never advances again; unfilled, winner with costs, ambiguous and pre-cost-model
+rows through the outcome job; the seven-day arithmetic on a fixture (2 resolved of 6 signals, PRELIMINARY,
+expectancy_net (1.95 − 1.05) / 2, PF and drawdown withheld) and the page rendering it.
+**Next: the seven-day observation.** Nothing in the strategy, thresholds or gates changes during it; the first
+report is read after seven calendar days of real records. Upcoming-earnings dates stay EARNINGS DATA UNAVAILABLE
+until a calendar source is approved; nothing has been purchased.
+
 ## 5.182 — Stock Hunter RELEASE B, part two: gates A–E before anything qualifies; the PULLBACK_RETEST strategy enters by a LIMIT at the retest
 
 **No schema change.**
