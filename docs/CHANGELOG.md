@@ -1,3 +1,19 @@
+## 5.180 — Stock Hunter: the catalyst ledger keys on (article, symbol); a gate fault flags rows and never ends a cycle
+
+**SCHEMA CHANGE — the unique key of `sh_catalysts` gains `symbol`.** Backup, migrate, build, restart, verify — ONE paste:
+
+    cd /srv/brotherbot && mkdir -p backups && docker compose exec -T db pg_dump -U brotherbot brotherbot | gzip > backups/pre-5.180-$(date +%Y%m%d-%H%M).sql.gz && ls -la backups | tail -1 && docker compose exec -T db psql -U brotherbot -d brotherbot -c "ALTER TABLE sh_catalysts DROP CONSTRAINT IF EXISTS uq_sh_catalyst;" -c "ALTER TABLE sh_catalysts ADD CONSTRAINT uq_sh_catalyst UNIQUE (kind, source, external_id, symbol);" && git pull --ff-only && docker compose build --no-cache app stockhunter && docker compose up -d app stockhunter && sleep 480 && docker compose exec -T app python -c "import app; print(app.__version__)" && docker compose exec -T stockhunter python -m scripts.stock_hunter_verify --catalyst-check SMCI,COF,SPCX,AAPL
+
+The box's first live gate (17:42Z) proved the sources — EDGAR answered with SMCI's, COF's and SPCX's 8-K
+Item 2.02 of the previous evening and the news feed with their articles — and then died on
+`uq_sh_catalyst`: one Benzinga article named SMCI, SPCX and AAPL, the ledger wrote one row per symbol,
+and the key had no symbol. The service's own cycles died INCOMPLETE on the same key from 17:41Z, so the
+cards page read BLOCKED — DATA NOT RELIABLE (correctly). Now: the key is (kind, source, external_id,
+symbol); the store is insert-ignore at the database (as the bar store has been since 5.171); and a
+fault anywhere in the collectors FLAGS every gated row ("gate fault: …", CONFLICT_REVIEW, no signal, no
+alert), records a GATE_FAULT provider event, and lets the cycle COMPLETE — the gate refuses to pass
+silently, and it never takes the scan down with it.
+
 ## 5.179 — Stock Hunter RELEASE B, gate F: news, official filings and earnings are checked BEFORE a row can be QUALIFIED
 
 **New table `sh_catalysts` (created at start by `create_all`; no ALTER).** The SEC User-Agent goes into `.env` through a VISIBLE prompt (never into the repo). ONE paste:

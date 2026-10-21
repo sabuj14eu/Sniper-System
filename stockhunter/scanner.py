@@ -361,7 +361,15 @@ def _cycle(db, provider, now, s, cfg, urule, run, hb, record, delay, calls0) -> 
 
         ccfg = cfg.get("catalysts") or {}
         edgar = make_edgar(s)
-        facts = check_symbols(db, provider, edgar, sorted({c.symbol for c in gate_rows}), now, ccfg, record)
+        try:
+            facts = check_symbols(db, provider, edgar, sorted({c.symbol for c in gate_rows}), now, ccfg, record)
+        except Exception as exc:  # noqa: BLE001 — a gate fault FLAGS every row; it never ends the cycle (5.180)
+            log.exception("gate F fault")
+            db.rollback()
+            run = db.merge(run)
+            record("GATE_FAULT", "catalysts", f"{type(exc).__name__}: {str(exc)[:300]}")
+            facts = {c.symbol: {"news": [], "news_error": f"gate fault: {type(exc).__name__}: {str(exc)[:100]}",
+                                "filings": [], "filings_error": f"gate fault: {type(exc).__name__}"} for c in gate_rows}
         gate_counts = {"checked": 0, "allow": 0, "flag": 0, "block": 0}
         for c in gate_rows:
             j = judge(c.symbol, c.direction, facts.get(c.symbol) or {}, now, ccfg)

@@ -39,10 +39,26 @@ def _tone(text: str) -> str:
 
 def _store(db: Session, kind: str, source: str, ext_id: str, symbol: str, title: str, url: str, published, payload: dict,
            now: datetime) -> None:
-    if db.query(ShCatalyst.id).filter_by(kind=kind, source=source, external_id=ext_id).first():
-        return
-    db.add(ShCatalyst(kind=kind, source=source[:32], external_id=str(ext_id)[:80], symbol=symbol[:16], title=(title or "")[:300],
-                      url=(url or "")[:400], published_at=published, fetched_at=aware(now), evidence_kind="FACT", payload=payload))
+    """Insert-ignore at the DATABASE (5.180: the box's first live gate died on `uq_sh_catalyst` — one article,
+    three symbols, one key). A row already there, from this cycle or another process, is a no-op."""
+    row = {"kind": kind, "source": source[:32], "external_id": str(ext_id)[:80], "symbol": symbol[:16], "title": (title or "")[:300],
+           "url": (url or "")[:400], "published_at": published, "fetched_at": aware(now), "evidence_kind": "FACT", "payload": payload}
+    dialect = db.get_bind().dialect.name
+    if dialect == "postgresql":
+        from sqlalchemy.dialects.postgresql import insert as _insert
+
+        stmt = _insert(ShCatalyst).values(**row).on_conflict_do_nothing(constraint="uq_sh_catalyst")
+    elif dialect == "sqlite":
+        from sqlalchemy.dialects.sqlite import insert as _insert
+
+        stmt = _insert(ShCatalyst).values(**row).on_conflict_do_nothing(index_elements=["kind", "source", "external_id", "symbol"])
+    else:  # pragma: no cover
+        if db.query(ShCatalyst.id).filter_by(kind=kind, source=source, external_id=str(ext_id)[:80], symbol=symbol[:16]).first():
+            return
+        from sqlalchemy import insert as _insert
+
+        stmt = _insert(ShCatalyst).values(**row)
+    db.connection().execute(stmt)
 
 
 def check_symbols(db: Session, provider, edgar, symbols: list[str], now: datetime, ccfg: dict, record=None) -> dict[str, dict]:
