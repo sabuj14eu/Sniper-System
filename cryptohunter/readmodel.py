@@ -464,16 +464,32 @@ def universe_rows(db: Session, snapshot_id: str | None, admitted: str = "", q: s
              "rule": u.rule, "rule_version": u.rule_version, "built_at": _iso(u.built_at)} for u in rows], total, snapshot_id
 
 
+def rejection_key(reason: str) -> str:
+    """The RULE that excluded a pair, never the pair's own numbers (so the summary line reads 'spread 41', not 41 keys)."""
+    r = reason or ""
+    if r.startswith("base ") and "(" in r:
+        return r[r.index("(") + 1:r.rindex(")")].split(" — ")[0]       # stablecoin / fiat / wrapped twin · tokenized stock
+    if r.startswith("status "):
+        return "status not TRADING"
+    if r.startswith("only ") and "history" in r:
+        return "history under the minimum"
+    if r.startswith("beyond the"):
+        return "beyond the liquidity rank"
+    if r.startswith("ticker data"):
+        return "ticker stale"
+    for word in ("24h quote volume", "spread", "leveraged token", "no 24h ticker", "no book ticker", "history not checked", "spot trading not allowed",
+                 "symbol outside Binance", "symbol on the exclusion list"):
+        if r.startswith(word):
+            return word
+    return r.split(" — ")[0][:40]
+
+
 def universe_summary(db: Session, snapshot_id: str) -> dict:
     total = db.query(ChUniverse).filter_by(snapshot_id=snapshot_id).count()
     admitted = db.query(ChUniverse).filter_by(snapshot_id=snapshot_id, admitted=True).count()
     reasons: dict[str, int] = {}
     for reason, n in db.query(ChUniverse.reason, func.count(ChUniverse.id)).filter(ChUniverse.snapshot_id == snapshot_id, ChUniverse.admitted.is_(False)).group_by(ChUniverse.reason).all():
-        key = reason.split(" — ")[0].split(" below")[0].split(" above")[0].split(" (")[0]
-        for word in ("24h quote volume", "spread", "only", "beyond", "status", "no 24h ticker", "no book ticker", "ticker data"):
-            if key.startswith(word):
-                key = word
-        reasons[key] = reasons.get(key, 0) + n
+        reasons[rejection_key(reason)] = reasons.get(rejection_key(reason), 0) + n
     built = db.query(func.min(ChUniverse.built_at)).filter(ChUniverse.snapshot_id == snapshot_id).scalar()
     return {"snapshot_id": snapshot_id, "built_at": _iso(built), "total": total, "admitted": admitted, "excluded_by": reasons}
 

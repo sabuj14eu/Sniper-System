@@ -52,6 +52,8 @@ SCENARIO = [
     ("BTCUPUSDT", "BTCUP", 20.0, "flat", 9.0e7, 5.0, "TRADING", 800, 0.001),
     ("HALTUSDT", "HALT", 3.0, "flat", 9.0e7, 3.0, "BREAK", 800, 0.0001),
     ("NEWUSDT", "NEW", 4.0, "flat", 9.0e7, 3.0, "TRADING", 3, 0.0001),
+    ("USD1USDT", "USD1", 1.0, "flat", 3.0e8, 0.5, "TRADING", 500, 0.0001),      # a stablecoin base → universe: excluded (2026-10-21 fix)
+    ("SPCXBUSDT", "SPCXB", 300.0, "flat", 1.5e8, 3.0, "TRADING", 130, 0.01),    # a tokenized stock → universe: excluded (2026-10-21 fix)
 ]
 
 

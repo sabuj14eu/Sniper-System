@@ -169,4 +169,4 @@ entered below with date, defect, change, and the statement that no historical ro
 
 | date | defect | change | history rewritten? |
 |---|---|---|---|
-| — | — | — | — |
+| 2026-10-21 23:0xZ (effective at the first scan after the deploy; its run row names the new rule version) | the first real snapshot admitted stablecoin pairs (USD1USDT, RLUSDUSDT) and tokenized-stock tokens (SPCXBUSDT, SOXLBUSDT, SNDKBUSDT, CRCLBUSDT): no structure to trade, seats taken from real pairs | `config/crypto_universe.yaml`: `exclude_bases` + USD1, RLUSD (stablecoin); new `exclude_bases_tokenized_stocks` [SPCX, SOXL, SNDK, CRCL, each also with the trailing-B spelling Binance uses for the base]; universe rule hash **458e3d590ffc → 660bc7d02485**; the rule is now versioned in `ch_config_versions` (kind universe-rule) with per-key rows in `ch_config_changes`; a rule change builds a NEW snapshot at the next scan. Thresholds hash bd8f8057015d unchanged; no family, gate, cost, cap or lifecycle value moved. Decided by Shyam. | **No.** Old snapshot rows, signals, cards and performance rows are untouched; the old snapshot stays queryable under its id and rule version. |

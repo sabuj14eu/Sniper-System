@@ -72,6 +72,13 @@ two of them — `币安人生USDT` and `牛来USDT` — carry non-ASCII names th
 refuses; a batch containing either is answered -1100. They are now excluded at the universe with that reason and the
 rest is requested normally. **First COMPLETE real scan: `scan-20261021-225214-bb80ac` (2026-10-21 22:52:14Z): 730
 universe rows, 27 admitted, 27 evaluated, 0 qualified, market RANGE — the observation starts here.**
+**Universe defect fix (Shyam, 2026-10-21 23:0xZ; ledger entry in docs/CRYPTO_HUNTER_PLAN.md §16):** that snapshot admitted
+stablecoin pairs (USD1USDT, RLUSDUSDT) and tokenized-stock tokens (SPCX, SOXL, SNDK, CRCL; both the plain and the trailing-B base spellings are listed).
+`config/crypto_universe.yaml` excludes them with the reason (`stablecoin` / `tokenized stock`); universe rule hash
+458e3d590ffc → 660bc7d02485; the rule is versioned apart from the thresholds (`ch_config_versions` kind universe-rule,
+per-key rows in `ch_config_changes` with both hashes and the timestamp); a rule change builds a NEW snapshot at the next
+scan and the old snapshot stays. Thresholds hash bd8f8057015d and every frozen value unchanged. The verify script adds
+a `universe summary` row ("N admitted of M · excluded by: …") and the summary keys by RULE, not by the pair's number.
 
 ## 5.184 — Stock Hunter FREEZE: the seven-day observation (2026-10-22 → 2026-10-28); the loop reads its clock per job; the report keys by gate and splits exits
 

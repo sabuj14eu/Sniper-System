@@ -184,7 +184,17 @@ def main(argv=None) -> int:
     row("order-book freshness (stored)", PASS if h["order_book"]["state"] == "LIVE" else UNK, json.dumps(h["order_book"]))
     row("latest signal time", UNK if h["latest_signal"]["real"] is None else PASS, json.dumps(h["latest_signal"]))
     row("last completed candle", PASS if h["last_completed_candle"] else UNK, str(h["last_completed_candle"]))
-    row("configuration version", PASS, f"{h['config_version']} alerts_enabled={h['alerts_enabled']} operator_channel={h['operator_channel']}")
+    row("configuration version", PASS, f"{h['config_version']} alerts_enabled={h['alerts_enabled']} operator_channel={h['operator_channel']} universe rule {urule['version']}")
+    from cryptohunter.readmodel import universe_snapshots, universe_summary
+
+    snaps = universe_snapshots(db, 1)
+    if snaps:
+        us = universe_summary(db, snaps[0]["snapshot_id"])
+        row("universe summary", PASS if us["admitted"] else FAIL,
+            f"{snaps[0]['snapshot_id']} built {us['built_at']} · {us['admitted']} admitted of {us['total']} · excluded by: " +
+            " · ".join(f"{k} {n}" for k, n in sorted(us["excluded_by"].items(), key=lambda kv: -kv[1])))
+    else:
+        row("universe summary", UNK, "no snapshot yet")
     # 4. an optional scan now
     if a.scan and provider is not None:
         from cryptohunter.readmodel import run_dict

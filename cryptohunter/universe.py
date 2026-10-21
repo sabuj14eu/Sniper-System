@@ -57,7 +57,8 @@ def build_universe(db: Session, provider, now: datetime, rule: dict, record=None
                    max_age_h: float = 6.0) -> dict:
     """Rebuild when the latest snapshot is older than `max_age_h`, was built by another provider, or `force`."""
     now = aware(now)
-    tag = f"{rule.get('rule', 'crypto-universe-v1')}@{provider.name}"
+    # the tag carries the RULE VERSION: a changed rule builds a NEW snapshot at the next scan; the old rows stay as they were
+    tag = f"{rule.get('rule', 'crypto-universe-v1')}@{provider.name}@{rule.get('version', '')}"
     sid, built, rtag = latest_snapshot(db)
     if sid and not force and rtag == tag and built and (now - built) < timedelta(hours=max_age_h):
         adm = db.query(ChUniverse).filter(ChUniverse.snapshot_id == sid, ChUniverse.admitted.is_(True)).count()
@@ -67,6 +68,7 @@ def build_universe(db: Session, provider, now: datetime, rule: dict, record=None
     infos = provider.exchange_info()
     quotes = set(rule.get("quote_assets") or ["USDT"])
     ex_bases = set(rule.get("exclude_bases") or [])
+    ex_tokenized = set(rule.get("exclude_bases_tokenized_stocks") or [])
     ex_syms = set(rule.get("exclude_symbols") or [])
     witnesses = set(rule.get("witnesses") or [])
     rows: dict[str, dict] = {}
@@ -82,6 +84,8 @@ def build_universe(db: Session, provider, now: datetime, rule: dict, record=None
             why = "leveraged token (UP/DOWN/BULL/BEAR) — excluded"
         elif s.base in ex_bases:
             why = f"base {s.base} excluded (stablecoin / fiat / wrapped twin)"
+        elif s.base in ex_tokenized:
+            why = f"base {s.base} excluded (tokenized stock — an equity tracker, not a crypto asset)"
         elif s.symbol in ex_syms:
             why = "symbol on the exclusion list"
         rows[s.symbol] = {"info": s, "why": why, "ticker": None, "book": None, "history_days": None}

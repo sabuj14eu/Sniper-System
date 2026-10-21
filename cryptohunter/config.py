@@ -69,23 +69,33 @@ def flatten(d: dict, prefix: str = "") -> dict:
     return out
 
 
-def ensure_config_version(db, cfg: dict, note: str = "", actor: str = "service", reason: str = "") -> str:
-    """Record the version; when it differs from the previously active one, write one change row per key that
-    moved (old → new) so the settings page can show what changed, when and why."""
+KIND_THRESHOLDS, KIND_UNIVERSE = "thresholds", "universe-rule"
+
+
+def _kind_of(row) -> str:
+    note = row.note or ""
+    return note[1:note.index("]")] if note.startswith("[") and "]" in note else KIND_THRESHOLDS
+
+
+def ensure_config_version(db, cfg: dict, note: str = "", actor: str = "service", reason: str = "", kind: str = KIND_THRESHOLDS) -> str:
+    """Record the version; when it differs from the previously active one OF THE SAME KIND (thresholds or the universe
+    rule), write one change row per key that moved (old → new, previous and new hash, timestamp, reason, actor) so
+    the settings page can show what changed, when and why. No schema is added: the kind rides in the note."""
     from cryptohunter.models import ChConfigChange, ChConfigVersion
     from app.models.user import utcnow
 
     row = db.query(ChConfigVersion).filter_by(version=cfg["version"]).first()
     if row is None:
-        prev = db.query(ChConfigVersion).order_by(ChConfigVersion.loaded_at.desc()).first()
+        prev = next((r for r in db.query(ChConfigVersion).order_by(ChConfigVersion.loaded_at.desc()).all() if _kind_of(r) == kind), None)
         payload = {k: v for k, v in cfg.items() if k != "version"}
-        db.add(ChConfigVersion(version=cfg["version"], payload=payload,
-                               validated_by_run=str(cfg.get("validated_by_run") or ""), note=note))
+        db.add(ChConfigVersion(version=cfg["version"], payload=payload, validated_by_run=str(cfg.get("validated_by_run") or ""),
+                               note=(f"[{kind}] {note}".strip() if kind != KIND_THRESHOLDS or note else note)))
         if prev is not None:
             old, new = flatten(prev.payload), flatten(payload)
+            prefix = "" if kind == KIND_THRESHOLDS else f"{kind}."
             for key in sorted(set(old) | set(new)):
                 if old.get(key) != new.get(key):
-                    db.add(ChConfigChange(key=key, old_value=json.dumps(old.get(key), default=str),
+                    db.add(ChConfigChange(key=prefix + key, old_value=json.dumps(old.get(key), default=str),
                                           new_value=json.dumps(new.get(key), default=str), actor=actor,
                                           reason=reason or note or "tracked YAML changed",
                                           from_version=prev.version, to_version=cfg["version"], created_at=utcnow()))

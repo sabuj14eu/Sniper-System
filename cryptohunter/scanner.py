@@ -136,6 +136,7 @@ def run_scan(db: Session, provider, now: datetime, settings=None, cfg: dict | No
     cfg = cfg or load_thresholds(s.config_path)
     urule = urule or load_universe_rule(s.universe_path)
     config_version = ensure_config_version(db, cfg)
+    ensure_config_version(db, urule, note="universe rule", kind="universe-rule", reason="tracked universe rule changed (config/crypto_universe.yaml)")
     run = ChScanRun(run_id=new_run_id(now, job), job=job, started_at=now, config_version=config_version, rule=RULE, status="RUNNING",
                     utc_day=utc_day(now), session=session_of(now, cfg.get("sessions")).get("name", ""),
                     provider={"name": provider.name, "market": getattr(provider, "market", ""), "delay_min": provider.delay_min, "calls": 0, "errors": 0})

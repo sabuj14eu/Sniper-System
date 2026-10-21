@@ -462,3 +462,50 @@ def test_the_symbols_probe_bisects_to_the_offender():
 
     verdict, detail = probe_symbols(Fake(), {"quote_assets": ["USDT"]})
     assert verdict == "FAIL" and "n=50: INVALID_SYMBOL" in detail and "smallest refused set: ['S37USDT']" in detail and "n=20: OK" in detail
+
+
+# ── 2026-10-21 universe defect fix (Shyam): stablecoin and tokenized-stock bases ────────────────────────────
+
+def test_stablecoin_and_tokenized_stock_bases_are_excluded_with_the_reason_and_the_rule_change_is_logged(client):
+    from cryptohunter.config import load_universe_rule
+    from cryptohunter.models import ChConfigChange, ChConfigVersion, ChUniverse
+    from cryptohunter.provider.synthetic import SyntheticProvider
+    from cryptohunter.readmodel import rejection_key, universe_summary
+    from cryptohunter.universe import build_universe
+
+    db = _db()
+    _wipe(db)
+    rule = load_universe_rule()
+    assert {"USD1", "RLUSD"} <= set(rule["exclude_bases"]) and set(rule["exclude_bases_tokenized_stocks"]) >= {"SPCX", "SPCXB", "SOXL", "SOXLB", "SNDK", "SNDKB", "CRCL", "CRCLB"}
+    run = _scan(db, SyntheticProvider())
+    rows = {u.symbol: u for u in db.query(ChUniverse).filter_by(snapshot_id=run.universe_snapshot_id).all()}
+    assert rows["USD1USDT"].admitted is False and "stablecoin" in rows["USD1USDT"].reason
+    assert rows["SPCXBUSDT"].admitted is False and "tokenized stock" in rows["SPCXBUSDT"].reason
+    assert rows["USD1USDT"].rule_version == rule["version"] and rows["USD1USDT"].rule.endswith("@" + rule["version"])
+    summary = universe_summary(db, run.universe_snapshot_id)
+    assert summary["excluded_by"]["stablecoin / fiat / wrapped twin"] >= 1 and summary["excluded_by"]["tokenized stock"] == 1
+    assert rejection_key("spread 41.2 bps above 10.0") == "spread" and rejection_key("24h quote volume 3.1M below 20M") == "24h quote volume"
+    assert rejection_key("only 12.0 days of history (min 60)") == "history under the minimum"
+    # the rule is versioned apart from the thresholds; a changed rule is a NEW snapshot and the OLD rows stay untouched
+    assert db.query(ChConfigVersion).filter(ChConfigVersion.version == rule["version"]).count() == 1
+    old_rule = {**rule, "exclude_bases": [b for b in rule["exclude_bases"] if b != "USD1"], "version": "oldrule00001"}
+    db.query(ChConfigVersion).delete()
+    db.query(ChConfigChange).delete()
+    db.commit()
+    from cryptohunter.config import ensure_config_version
+
+    ensure_config_version(db, old_rule, note="universe rule", kind="universe-rule")
+    ensure_config_version(db, rule, note="universe rule", kind="universe-rule", reason="2026-10-21 defect fix: stablecoin and tokenized-stock bases")
+    ch = db.query(ChConfigChange).filter(ChConfigChange.key == "universe-rule.exclude_bases").one()
+    assert ch.from_version == "oldrule00001" and ch.to_version == rule["version"] and "USD1" in ch.new_value and "USD1" not in ch.old_value and "defect fix" in ch.reason
+    # the thresholds' own change log is untouched by a universe-rule version (different kind)
+    from cryptohunter.config import load_thresholds
+
+    ensure_config_version(db, load_thresholds())
+    assert db.query(ChConfigChange).filter(~ChConfigChange.key.like("universe-rule.%")).count() == 0
+    before = {u.id: (u.admitted, u.reason) for u in rows.values()}
+    info = build_universe(db, SyntheticProvider(), NOW + timedelta(minutes=5), old_rule, None)
+    assert info["snapshot_id"] != run.universe_snapshot_id and info["existing"] is False
+    after = {u.id: (u.admitted, u.reason) for u in db.query(ChUniverse).filter_by(snapshot_id=run.universe_snapshot_id).all()}
+    assert after == before                                                         # history untouched
+    db.close()
