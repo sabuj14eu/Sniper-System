@@ -14,7 +14,9 @@ from datetime import datetime, timedelta
 from stockhunter.clock import REGULAR, aware, slot_of, slots_of
 from stockhunter.indicators import atr, default_cum_fraction, ema, highest, lowest, median_tr, true_range, vwap
 
-FAMILIES = ("BREAKOUT_RVOL", "BREAKDOWN_RVOL", "GAP_CONTINUATION", "VOLATILITY_EXPANSION")
+FAMILIES = ("BREAKOUT_RVOL", "BREAKDOWN_RVOL", "GAP_CONTINUATION", "VOLATILITY_EXPANSION", "PULLBACK_RETEST")
+LEVEL_FAMILIES = {"BREAKOUT_RVOL", "BREAKDOWN_RVOL", "GAP_CONTINUATION", "PULLBACK_RETEST"}   # families with a structural level
+LIMIT_FAMILIES = {"PULLBACK_RETEST"}                                                          # entered by a LIMIT at the retest
 BULL, BEAR, FLAT = "BULL", "BEAR", "FLAT"
 
 
@@ -55,6 +57,13 @@ class Metrics:
     first30_low: float | None = None
     confirmed_1h_buy: bool | None = None
     confirmed_1h_sell: bool | None = None
+    # 5.182 — structure for the slower strategy
+    pdh: float | None = None                 # previous session's regular high / low
+    pdl: float | None = None
+    orh: float | None = None                 # opening range (first 30 min) high / low
+    orl: float | None = None
+    h1_slope: str = ""                       # UP | DOWN | FLAT from 1-hour aggregates of 5m bars
+    m15_structure: str = ""                  # HL (higher lows) | LH (lower highs) | MIXED from 15-minute aggregates
     slot: int | None = None
     bars_today: list = field(default_factory=list)
     n_daily: int = 0
@@ -146,7 +155,47 @@ def compute_metrics(symbol: str, name: str, tier: str, daily_bars: list, today_b
         hour = today_bars[-12:]
         m.confirmed_1h_buy = hour[-1].close > hour[0].open
         m.confirmed_1h_sell = hour[-1].close < hour[0].open
+    # 5.182 — structure levels and the two coarser timeframes, from closed 5m bars only
+    if prev_day_bars:
+        m.pdh = max(b.high for b in prev_day_bars)
+        m.pdl = min(b.low for b in prev_day_bars)
+    if len(today_bars) >= 6:
+        m.orh = max(b.high for b in today_bars[:6])
+        m.orl = min(b.low for b in today_bars[:6])
+    h1 = aggregate(list(prev_day_bars) + list(today_bars), 12)
+    if len(h1) >= 3:
+        m.h1_slope = "UP" if h1[-1]["close"] > h1[-3]["close"] else "DOWN" if h1[-1]["close"] < h1[-3]["close"] else "FLAT"
+    m15 = aggregate(list(today_bars), 3)
+    if len(m15) >= 3:
+        a, b, c = m15[-3], m15[-2], m15[-1]
+        hl = c["low"] > b["low"] > a["low"]
+        lh = c["high"] < b["high"] < a["high"]
+        m.m15_structure = "HL" if hl and not lh else "LH" if lh and not hl else "MIXED"
     return m
+
+
+def aggregate(bars: list, n: int) -> list[dict]:
+    """Consecutive groups of n closed 5m bars → OHLC dicts (a partial last group is dropped)."""
+    out = []
+    for i in range(0, len(bars) - n + 1, n):
+        g = bars[i:i + n]
+        out.append({"open": g[0].open, "high": max(b.high for b in g), "low": min(b.low for b in g), "close": g[-1].close,
+                    "ts": g[0].ts})
+    return out
+
+
+def breakout_bars(bars: list, level: float, direction: str, buffer: float) -> tuple[int | None, bool]:
+    """(index of the first CLOSED bar whose close is beyond `level` by ≥ buffer, whether the NEXT closed bar held
+    beyond the level) — the closed-candle confirmation and the follow-through of gate C. Wick-only is not a break."""
+    for i, b in enumerate(bars):
+        beyond = (b.close >= level + buffer) if direction == "BUY" else (b.close <= level - buffer)
+        if beyond:
+            held = False
+            if i + 1 < len(bars):
+                nb = bars[i + 1]
+                held = (nb.close >= level) if direction == "BUY" else (nb.close <= level)
+            return i, held
+    return None, False
 
 
 @dataclass
@@ -266,8 +315,55 @@ def volatility_expansion(f: dict, m: Metrics) -> FamilyResult:
     return FamilyResult("VOLATILITY_EXPANSION", direction, direction != "—" and all(c["passed"] for c in conds), conds, trig, struct)
 
 
+def pullback_retest(f: dict, m: Metrics) -> FamilyResult:
+    """5.182 — the slower strategy (Shyam, 30 min – 2 h): daily trend · 1-hour slope · 15-minute structure · a
+    CLOSED 5m break of a structural level with follow-through · relative volume; the entry is a LIMIT at the
+    retest of the level, so the price must still be beyond the level, within reach. One large candle alone
+    never qualifies: the break needs the next bar to hold."""
+    buf_mult = float(f.get("breakout_buffer_atr5m", 0.25))
+    buf = buf_mult * (m.atr_5m or 0.0)
+    cands_buy = [("PDH", m.pdh), ("ORH", m.orh), ("20D_HIGH", m.high_20d)]
+    cands_sell = [("PDL", m.pdl), ("ORL", m.orl), ("20D_LOW", m.low_20d)]
+    best = None
+    direction = "—"
+    if m.price is not None and m.trend_1d == BULL and m.h1_slope == "UP":
+        direction = "BUY"
+        for name, lv in cands_buy:
+            if lv is None or m.price <= lv:
+                continue
+            i, held = breakout_bars(m.bars_today, lv, "BUY", buf)
+            if i is not None and held and (best is None or lv > best[1]):
+                best = (name, lv, i, held)
+    elif m.price is not None and m.trend_1d == BEAR and m.h1_slope == "DOWN":
+        direction = "SELL"
+        for name, lv in cands_sell:
+            if lv is None or m.price >= lv:
+                continue
+            i, held = breakout_bars(m.bars_today, lv, "SELL", buf)
+            if i is not None and held and (best is None or lv < best[1]):
+                best = (name, lv, i, held)
+    level = best[1] if best else None
+    dist_atr = (abs(m.price - level) / m.atr_1d) if (best and m.atr_1d) else None
+    want_struct = "HL" if direction == "BUY" else "LH"
+    conds = [
+        _c("daily trend", m.trend_1d, "==", "BULL for BUY / BEAR for SELL", direction != "—"),
+        _c("1h slope", m.h1_slope, "==", "UP for BUY / DOWN for SELL", direction != "—"),
+        _c("closed 5m break of a level with follow-through", f"{best[0]} {best[1]:.2f}" if best else None, "exists",
+           f"close beyond by ≥ {buf_mult} ATR5m, next close holds", best is not None),
+        _c("15m structure", m.m15_structure, "==", want_struct if direction != "—" else "HL/LH",
+           (m.m15_structure == want_struct) if f.get("require_m15_structure", True) else True),
+        _le("price distance from the level, daily ATR", round(dist_atr, 3) if dist_atr is not None else None,
+            float(f.get("max_limit_distance_atr1d", 0.5))),
+        _ge("rvol (time-adjusted)", m.rvol, float(f.get("min_rvol", 1.5))),
+    ]
+    passed = direction != "—" and all(c["passed"] for c in conds)
+    return FamilyResult("PULLBACK_RETEST", direction, passed, conds, level, level,
+                        note=f"LIMIT at the retest of {best[0]}" if best else "no confirmed break of PDH/ORH/20d (or PDL/ORL/20d)")
+
+
 EVALUATORS = {"BREAKOUT_RVOL": breakout, "BREAKDOWN_RVOL": breakdown,
-              "GAP_CONTINUATION": gap_continuation, "VOLATILITY_EXPANSION": volatility_expansion}
+              "GAP_CONTINUATION": gap_continuation, "VOLATILITY_EXPANSION": volatility_expansion,
+              "PULLBACK_RETEST": pullback_retest}
 
 
 def evaluate_all(cfg: dict, m: Metrics) -> list[FamilyResult]:

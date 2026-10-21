@@ -35,6 +35,9 @@ from stockhunter.families import compute_metrics, evaluate_all
 from stockhunter.health import heartbeat_finish, heartbeat_start
 from stockhunter.indicators import default_cum_fraction, zscores
 from stockhunter.levels import compute as compute_levels
+from stockhunter.levels import compute_limit
+from stockhunter.families import LIMIT_FAMILIES
+from stockhunter.gates import READY, run_gates
 from stockhunter.models import ShBar, ShCandidate, ShProviderEvent, ShScanRun, ShUniverse
 from stockhunter.provider.base import ProviderError
 from stockhunter.signals import active_signals, advance, open_signal, reclassify_closed_legacy, session_is_over
@@ -46,6 +49,7 @@ log = logging.getLogger("stockhunter.scanner")
 QUALIFIED, CANDIDATE, MISSED, DUPLICATE, REJECTED, STALE_DATA = (
     "QUALIFIED", "CANDIDATE", "MISSED", "DUPLICATE_SETUP", "REJECTED", "STALE_DATA")
 CONFLICT_REVIEW, EVENT_RISK = "CONFLICT_REVIEW", "EVENT_RISK"      # 5.179 — gate F verdicts; neither reaches a signal
+BLOCKED_DATA, WAITING_CONFIRMATION, GATE_FAIL = "BLOCKED_DATA", "WAITING_CONFIRMATION", "GATE_FAIL"   # 5.182 — gates A–E
 CATALYST_NA = "NEWS NOT VERIFIED · EARNINGS DATA UNAVAILABLE"   # 5.177: the words the plan requires until the collector ships
 
 
@@ -251,6 +255,12 @@ def _cycle(db, provider, now, s, cfg, urule, run, hb, record, delay, calls0) -> 
     rows: list[ShCandidate] = []
     rejected: dict[str, int] = {}
     data_ts_max = run.data_ts
+    # 5.182 — the market witness for gate B: SPY's day change from the snapshot (None = UNKNOWN, never assumed)
+    spy = snaps.get("SPY")
+    witness_pct = (round((spy.price - spy.prev_close) / spy.prev_close * 100, 3)
+                   if (spy is not None and spy.price is not None and spy.prev_close) else None)
+    data_label_now = data_label_of(provider)
+    gate_counts = {"ready": 0, "blocked_data": 0, "waiting_confirmation": 0, "gate_fail": 0}
     if getattr(provider, "prefers_many", False) and survivors:
         # Batched prefetch (Alpaca: ~200 symbols per call) so the loop
         # below reads the store instead of calling once per symbol.
@@ -331,13 +341,27 @@ def _cycle(db, provider, now, s, cfg, urule, run, hb, record, delay, calls0) -> 
             rows.append(_row(run, u, best.family, best.direction, CANDIDATE, f"failed: {failing}", tier, ev, m))
             continue
         for r in passed:
-            lv = compute_levels(r.direction, r.trigger_level, r.structure_level, m.price, m.atr_1d, cfg.get("levels") or {})
+            if r.family in LIMIT_FAMILIES:
+                lv = compute_limit(r.direction, r.trigger_level, m.price, m.atr_1d, m.atr_5m, cfg.get("levels") or {})
+            else:
+                lv = compute_levels(r.direction, r.trigger_level, r.structure_level, m.price, m.atr_1d, cfg.get("levels") or {})
             ev = {**base_ev, "family": r.as_dict(), "all_families": all_fams,
                   "levels": {**lv.as_dict(), "from_bars": {"trigger_bar_ts": aware(today_bars[-1].ts).isoformat(),
                                                            "atr_1d": m.atr_1d, "atr_5m": m.atr_5m,
                                                            "daily_bars": len(daily), "structure_level": r.structure_level}}}
-            status = QUALIFIED if lv.status == "OK" else MISSED if lv.status == "MISSED" else REJECTED
-            row = _row(run, u, r.family, r.direction, status, lv.reason, tier, ev, m)
+            status = (QUALIFIED if lv.status == "OK" else MISSED if lv.status == "MISSED"
+                      else CANDIDATE if lv.status == "WAIT" else REJECTED)
+            reason = lv.reason
+            # 5.182 — gates A–E on every row that would qualify; the verdict and its ledger ride on the row
+            if status == QUALIFIED:
+                gres = run_gates(r.family, r.direction, m, lv, today_bars, witness_pct, data_label_now, now, delay, cfg,
+                                 u.avg_dollar_volume_20d)
+                ev["gates"] = gres
+                if gres["verdict"] != READY:
+                    status = {"BLOCKED_DATA": BLOCKED_DATA, "WAITING_CONFIRMATION": WAITING_CONFIRMATION}.get(gres["verdict"], GATE_FAIL)
+                    reason = gres["reason"]
+                gate_counts[gres["verdict"].lower()] += 1
+            row = _row(run, u, r.family, r.direction, status, reason, tier, ev, m)
             row.entry, row.sl, row.tp1, row.tp2, row.rr, row.r_value = lv.entry, lv.sl, lv.tp1, lv.tp2, lv.rr, lv.r
             rows.append(row)
             if status == REJECTED:
@@ -398,7 +422,11 @@ def _cycle(db, provider, now, s, cfg, urule, run, hb, record, delay, calls0) -> 
             c.reject_reason = f"superseded by {best_by_key[(c.symbol, c.direction)].family} (higher score)"
     db.add_all(rows)
     db.flush()
+    counts["quality_gates"] = gate_counts
     counts.update({"evaluated": len(rows), "qualified": sum(1 for c in rows if c.status == QUALIFIED),
+                   "blocked_data": sum(1 for c in rows if c.status == BLOCKED_DATA),
+                   "waiting_confirmation": sum(1 for c in rows if c.status == WAITING_CONFIRMATION),
+                   "gate_fail": sum(1 for c in rows if c.status == GATE_FAIL),
                    "conflict_review": sum(1 for c in rows if c.status == CONFLICT_REVIEW),
                    "event_risk": sum(1 for c in rows if c.status == EVENT_RISK),
                    "missed": sum(1 for c in rows if c.status == MISSED),

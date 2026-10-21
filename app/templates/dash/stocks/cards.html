@@ -21,7 +21,7 @@
   </div>
   <div class="text-[11px] text-slate-400 mt-2">{{ c.family }} · {{ k.distance_to_entry_atr }} ATR to entry at writing · RVOL {{ num(k.rvol,1) }}× · bar close {{ c.qualified_at_et }} → written {{ (c.created_at or '')[11:16] }}Z · data <b class="text-slate-200">{{ c.data_label }}</b>, bar age now {{ k.age_now_min }} min (limit {{ k.live_limit_min }}) · window to {{ c.expires_at_et or 'NONE' }}{% if c.last_judged_bar_et %} · last judged bar {{ c.last_judged_bar_et }}{% endif %}</div>
   <div class="text-[11px] text-slate-500 mt-2"><span class="text-slate-400">decision chain</span>
-    {% for e in c.chain %}{{ '→ ' if not loop.first else '' }}<span title="{{ e.detail }}">{{ e.kind }} {{ (e.bar_ts_et or e.created_at or '')[11:16] }}</span> {% endfor %}</div>
+    {% for e in c.chain %}{{ '→ ' if not loop.first else '' }}<span title="{{ e.detail }}">{{ e.kind }} {{ (e.bar_ts_et or e.created_at or '')[11:16] }}{{ ' (bar end)' if e.kind == 'NEW' else ' (bar start)' if e.bar_ts_et else '' }}</span> {% endfor %}</div>
 </div>{% endmacro %}
 <div class="flex items-center justify-between mb-1 flex-wrap gap-2">
   <h1 class="text-2xl font-bold text-white">🗂 Pending-order cards — {{ p.session_date }}</h1>
