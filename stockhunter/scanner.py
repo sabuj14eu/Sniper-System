@@ -194,9 +194,23 @@ def _cycle(db, provider, now, s, cfg, urule, run, hb, record, delay, calls0) -> 
     min_rvol = float(ccfg.get("min_rvol", 1.5))
     nslots = slots_of(sd)
     survivors = []
+    # Why a symbol fell at the coarse filter, counted (5.174: a pre-market run read "coarse_pass 0 of
+    # 1,761" and nothing said whether no symbol moved or no symbol had a price).
+    coarse = {"no_snapshot": 0, "no_price": 0, "no_prev_close": 0, "no_volume": 0, "below_both": 0,
+              "max_abs_pct": None, "max_rvol": None, "min_abs_pct_change": min_pct, "min_rvol": min_rvol}
     for u in uni:
         sn = snaps.get(u.symbol)
-        if sn is None or sn.price is None or not sn.prev_close or sn.day_volume is None:
+        if sn is None:
+            coarse["no_snapshot"] += 1
+            continue
+        if sn.price is None:
+            coarse["no_price"] += 1
+            continue
+        if not sn.prev_close:
+            coarse["no_prev_close"] += 1
+            continue
+        if sn.day_volume is None:
+            coarse["no_volume"] += 1
             continue
         pct = (sn.price - sn.prev_close) / sn.prev_close * 100
         if tier == REGULAR:
@@ -210,9 +224,16 @@ def _cycle(db, provider, now, s, cfg, urule, run, hb, record, delay, calls0) -> 
         elif u.avg_shares_20d:
             expected = u.avg_shares_20d
         rv = (sn.day_volume / expected) if expected else None
+        if coarse["max_abs_pct"] is None or abs(pct) > coarse["max_abs_pct"]:
+            coarse["max_abs_pct"] = round(abs(pct), 2)
+        if rv is not None and (coarse["max_rvol"] is None or rv > coarse["max_rvol"]):
+            coarse["max_rvol"] = round(rv, 2)
         if abs(pct) >= min_pct or (rv is not None and rv >= min_rvol):
             survivors.append((u, sn, pct, rv or 0.0))
+        else:
+            coarse["below_both"] += 1
     counts["coarse_pass"] = len(survivors)
+    counts["coarse"] = coarse
     survivors.sort(key=lambda t: abs(t[2]) * max(t[3], 0.1), reverse=True)
     survivors = survivors[: int(s.max_survivors)]
     counts["survivors"] = len(survivors)

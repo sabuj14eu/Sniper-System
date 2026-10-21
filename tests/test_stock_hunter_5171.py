@@ -308,3 +308,35 @@ def test_a_403_carries_the_hosts_own_sentence():
     with pytest.raises(ProviderError) as exc:
         p.aggregates(["SPY"][0], "5m", datetime.now(timezone.utc) - timedelta(hours=1), datetime.now(timezone.utc))
     assert exc.value.kind == "AUTH" and "recent SIP data" in exc.value.detail and "refused (403)" in exc.value.detail
+
+
+# ── 5.174: the coarse filter says why; the stage row reads it ──
+
+def test_the_coarse_filter_counts_why_and_the_stage_row_names_the_empty_cause(client):
+    from scripts.stock_hunter_verify import FAIL, PASS, UNK, stages
+    from stockhunter.models import ShScanRun
+    from stockhunter.provider.synthetic import SyntheticProvider
+    from stockhunter.scanner import run_scan
+
+    db = _db()
+    now = _now(18)
+    run = run_scan(db, SyntheticProvider(now=now), now, _settings(alert_on_synthetic=False))
+    assert run.status == "COMPLETE", run.reason
+    cc = run.counts["coarse"]
+    assert set(cc) >= {"no_snapshot", "no_price", "no_prev_close", "no_volume", "below_both", "max_abs_pct", "max_rvol",
+                       "min_abs_pct_change", "min_rvol"}
+    assert run.counts["coarse_pass"] > 0 and cc["max_abs_pct"] is not None
+    assert db.query(ShScanRun).filter_by(run_id=run.run_id).one().counts["coarse"]["min_rvol"] == cc["min_rvol"]
+    # no symbol priced → FAIL, says so; priced but quiet → UNKNOWN with the extremes
+    v, line = stages("COMPLETE", {"universe": 1761, "snapshot": 1763, "coarse_pass": 0,
+                                  "coarse": {"no_snapshot": 2, "no_price": 1759, "no_prev_close": 0, "no_volume": 0,
+                                             "below_both": 0, "max_abs_pct": None, "max_rvol": None,
+                                             "min_abs_pct_change": 2.0, "min_rvol": 1.5}})
+    assert v == FAIL and "no symbol had a PRICE" in line and "1759 without a daily bar" in line
+    v, line = stages("COMPLETE", {"universe": 1761, "snapshot": 1763, "coarse_pass": 0,
+                                  "coarse": {"no_snapshot": 0, "no_price": 0, "no_prev_close": 0, "no_volume": 0,
+                                             "below_both": 1761, "max_abs_pct": 1.4, "max_rvol": 0.9,
+                                             "min_abs_pct_change": 2.0, "min_rvol": 1.5}})
+    assert v == UNK and "1761 symbols priced" in line and "largest move was 1.4%" in line
+    assert stages("COMPLETE", {"universe": 10, "snapshot": 10, "coarse_pass": 3, "survivors": 3, "evaluated": 3})[0] == PASS
+    db.close()

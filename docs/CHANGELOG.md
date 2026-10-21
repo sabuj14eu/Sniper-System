@@ -1,3 +1,30 @@
+## 5.174 — Stock Hunter: the coarse filter says WHY every symbol fell; the history row reads gap patterns; a snapshot probe shows what today's bar is
+
+**No schema change.**
+
+    cd /srv/brotherbot && git pull --ff-only && docker compose build --no-cache app stockhunter && docker compose up -d app stockhunter && sleep 480 && docker compose exec -T app python -c "import app; print(app.__version__)" && docker compose exec -T stockhunter python -m scripts.stock_hunter_verify --scan
+
+The 5.173 verification on the box (12:36Z, PRE_MARKET) PROVED tasks 1–4: 1,761 admitted, every one with
+20 of 20 bars; fund filter false exclusions 0 with the matched word per row; 1,512 preferreds, warrants,
+units, notes, rights and royalty trusts refused by type; feed DELAYED with the host's own sentence. The
+scanner ran COMPLETE with universe 1,761 and snapshot 1,763 — and `coarse_pass 0`, with nothing saying
+whether no symbol moved or no symbol had a price. Task 5 is therefore still unproven, and two rows are
+corrected:
+- **The coarse filter now counts why each symbol fell** (`counts.coarse`: no_snapshot / no_price /
+  no_prev_close / no_volume / below_both, plus the largest |Δ%| and RVOL it saw beside the thresholds).
+  The `scanner stages` row reads it: "no symbol had a PRICE for today (N without a daily bar in this
+  tier)" is FAIL; "N priced, largest move X%" is UNKNOWN — quiet is not broken. A new `snapshot probe
+  (5 admitted)` row prints price / price_ts / day volume / prev close for five admitted symbols in the
+  current tier, so a provider that has no daily bar before the open is seen, not guessed.
+- **`history diagnosis` classifies each short symbol's gap PATTERN** (edge / prefix / none / scattered)
+  instead of counting one date: 32 new listings whose history begins after the window start all miss
+  the first days, which the 5.173 "one date ≥ 90 %" rule misread as an off-by-one. Edge ≥ 50 % is
+  FAIL; holes inside the window are UNKNOWN and named; a pure prefix is PASS ("unmeasured, correctly
+  refused").
+- Note on `fund filter audit`: names are stored truncated to 160 characters, so a type decided by a
+  word past the cut ("… Preferred") reads as `PFD?→CS` in the "what the classifier changes" count (4
+  rows on the box). The stored type is the right one.
+
 ## 5.173 — Stock Hunter: the first real after-hours scan died on a 24-character column; the window fill check counted the last day only; two verification rows judged wrongly
 
 **No schema change.**

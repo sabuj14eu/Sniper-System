@@ -44,6 +44,14 @@ def stages(status: str, c: dict) -> tuple[str, str]:
     if not snap:
         return FAIL, f"EMPTY AT: snapshot (the provider returned no prices) — {line}"
     if not coarse:
+        cc = c.get("coarse") or {}
+        if cc:
+            priced = (uni or 0) - sum(cc.get(k, 0) for k in ("no_snapshot", "no_price", "no_prev_close", "no_volume"))
+            why = (f"no symbol had a PRICE for today ({cc.get('no_price')} without a daily bar in this tier, "
+                   f"{cc.get('no_snapshot')} without a snapshot)" if priced <= 0 else
+                   f"{priced} symbols priced; the largest move was {cc.get('max_abs_pct')}% (needs {cc.get('min_abs_pct_change')}) "
+                   f"and the largest RVOL {cc.get('max_rvol')} (needs {cc.get('min_rvol')})")
+            return (FAIL if priced <= 0 else UNK), f"EMPTY AT: coarse filter — {why} | coarse={cc} — {line}"
         return UNK, f"EMPTY AT: coarse filter (no symbol moved ≥ min_abs_pct_change or traded ≥ min_rvol) — {line}"
     if not ev:
         return FAIL, f"EMPTY AT: evaluation (survivors but no candidate rows) — {line}"
@@ -283,28 +291,44 @@ def main(argv=None) -> int:
         # history diagnosis: for the listed common stocks below the requirement, WHICH window dates are missing
         short = [r for r in listed_cs if r.n_days < need]
         hist_short = Counter(r.n_days for r in short)
-        missing_dates: Counter = Counter()
+        # Each short symbol's gap PATTERN decides (5.174: 32 new listings all miss the window's first days,
+        # which the 5.173 "one date ≥ 90 %" rule misread as an off-by-one):
+        #   edge     — exactly the first or the last day missing → a request / fill-check off-by-one (a fault)
+        #   prefix   — the missing days are the first k of the window → history begins later (a new listing,
+        #              correctly refused as unmeasured)
+        #   none     — no bar at all in the window → never traded / relisted under this symbol
+        #   scattered — holes inside the window → provider gaps or halts
+        pattern: Counter = Counter()
+        scattered_syms: list[str] = []
         probe_n = 0
-        for r in short[:60]:
+        for r in short[:80]:
             have = {t[0].astimezone(timezone.utc).date() if t[0].tzinfo else t[0].date() for t in
                     db.query(ShBar.ts).filter(ShBar.symbol == r.symbol, ShBar.tf == "1d", ShBar.ts >= lo, ShBar.ts <= hi).all()}
             probe_n += 1
-            for d in days:
-                if d not in have:
-                    missing_dates[d.isoformat()] += 1
+            missing = [d for d in days if d not in have]
+            if not missing:
+                pattern["complete"] += 1
+            elif len(missing) == len(days):
+                pattern["none"] += 1
+            elif missing == [days[0]] or missing == [days[-1]]:
+                pattern["edge"] += 1
+            elif missing == days[:len(missing)]:
+                pattern["prefix"] += 1
+            else:
+                pattern["scattered"] += 1
+                scattered_syms.append(f"{r.symbol}:{[d.isoformat()[5:] for d in missing][:4]}")
         if short:
-            top_missing = missing_dates.most_common(5)
-            # one date missing for (nearly) every probed symbol is a systematic fault, whatever the few
-            # new listings add (5.173: 57 of 60 missing 2026-09-22 was read as "scattered" by the 5.171 rule)
-            share = (top_missing[0][1] / probe_n) if (top_missing and probe_n) else 0.0
-            uniform = share >= 0.9
-            edge = top_missing and top_missing[0][0] in (days[0].isoformat(), days[-1].isoformat())
-            diag = (f"SYSTEMATIC — {top_missing[0][0]} missing for {share:.0%} of probed symbols"
-                    f"{' (the window EDGE: a request or fill-check off-by-one)' if edge else ' (one session the store never got)'}"
-                    if uniform else "SCATTERED gaps — provider holes, halts or new listings, not a query fault")
-            row("history diagnosis", UNK if not uniform else FAIL,
-                f"listed common stocks below {need} bars={len(short)} n_days histogram={dict(sorted(hist_short.items()))} | window {days[0]}..{days[-1]} "
-                f"| missing dates among {probe_n} probed: {top_missing} → {diag}")
+            edge_share = pattern["edge"] / probe_n if probe_n else 0.0
+            if edge_share >= 0.5:
+                verdict, diag = FAIL, f"OFF-BY-ONE at the window edge for {edge_share:.0%} of probed symbols — a request or fill-check fault"
+            elif pattern["scattered"]:
+                verdict, diag = UNK, f"holes inside the window for {pattern['scattered']} symbols — provider gaps or halts: {scattered_syms[:6]}"
+            else:
+                verdict, diag = PASS, ("every short symbol's history simply begins after the window start (new or relisted) — "
+                                       "unmeasured, correctly refused; no query fault")
+            row("history diagnosis", verdict,
+                f"listed common stocks below {need} bars={len(short)} of {len(listed_cs)} n_days histogram={dict(sorted(hist_short.items()))} "
+                f"| window {days[0]}..{days[-1]} | gap pattern among {probe_n} probed: {dict(pattern)} → {diag}")
         else:
             row("history diagnosis", PASS, f"every listed common stock with history has all {need} bars in {days[0]}..{days[-1]} "
                                           f"(the 5.170 off-by-one — a daily request starting at 09:30 missed the first 04:00-stamped bar — is gone)")
@@ -349,6 +373,22 @@ def main(argv=None) -> int:
             f"run={run.run_id} status={run.status} reason={run.reason} tier={run.tier} provider={d['provider']} data_ts={d['data_ts']} "
             f"witness={(d['witness'] or {}).get('feed')} counts={d['counts']} sample={sample}")
         row("scanner stages (now)", *stages(run.status, run.counts or {}))
+        # what the provider returns for TODAY, symbol by symbol, in this tier (5.174)
+        try:
+            from stockhunter.universe import admitted_symbols as _adm
+
+            uni_now = _adm(db, run.session_date) if run.session_date else []
+            probe_syms = [u.symbol for u in uni_now[::max(1, len(uni_now) // 5)][:5]]
+            if probe_syms and hasattr(provider, "snapshot_all"):
+                t1 = datetime.now(timezone.utc)
+                sn_ = provider.snapshot_all(probe_syms) if getattr(provider, "prefers_many", False) else \
+                    [x for x in provider.snapshot_all() if x.symbol in probe_syms]
+                row("snapshot probe (5 admitted)", PASS if any(x.price is not None for x in sn_) else FAIL,
+                    f"tier={run.tier} request_at={_iso(t1)} " + " | ".join(
+                        f"{x.symbol} price={x.price} price_ts={_iso(x.price_ts)} day_vol={x.day_volume} prev_close={x.prev_close}" for x in sn_)
+                    + " — price=None means the provider has no daily bar for today yet in this tier")
+        except Exception as exc:  # noqa: BLE001
+            row("snapshot probe (5 admitted)", UNK, f"{type(exc).__name__}: {str(exc)[:120]}")
         why2 = db.query(ShCandidate.status, ShCandidate.reject_reason, func.count(ShCandidate.id)) \
             .filter(ShCandidate.run_id == run.run_id).group_by(ShCandidate.status, ShCandidate.reject_reason) \
             .order_by(func.count(ShCandidate.id).desc()).limit(12).all()
