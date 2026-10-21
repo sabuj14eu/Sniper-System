@@ -45,7 +45,7 @@ log = logging.getLogger("stockhunter.scanner")
 
 QUALIFIED, CANDIDATE, MISSED, DUPLICATE, REJECTED, STALE_DATA = (
     "QUALIFIED", "CANDIDATE", "MISSED", "DUPLICATE_SETUP", "REJECTED", "STALE_DATA")
-CATALYST_NA = "NOT AVAILABLE (provider tier)"
+CATALYST_NA = "NEWS NOT VERIFIED · EARNINGS DATA UNAVAILABLE"   # 5.177: the words the plan requires until the collector ships
 
 
 def new_run_id(now: datetime, job: str = "scan") -> str:
