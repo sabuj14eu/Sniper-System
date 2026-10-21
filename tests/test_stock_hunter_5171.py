@@ -150,7 +150,7 @@ def test_the_strip_says_delayed_and_the_run_records_its_feed(user_client, client
     from stockhunter.scanner import run_scan
 
     db = _db()
-    now = _now(14)          # a day no other test scans: deterministic signal ids must not be shared across files
+    now = _now(30)          # the LATEST day any test scans: the strip reads the newest run row
     # never alert-eligible: a later test's day must not inherit this run's signals as alerts
     run = run_scan(db, SyntheticProvider(now=now), now, _settings(alert_on_synthetic=False))
     assert "feed" in run.provider and "feed_note" in run.provider      # the row says what it read, even when None

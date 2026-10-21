@@ -456,7 +456,8 @@ def test_delivery_sends_once_records_and_backs_off(client):
     db = _db()
     s = _settings()
     now = _now(5) + timedelta(minutes=20)
-    pending = db.query(ShAlert).filter_by(status="PENDING").count()
+    # only the rows DUE at this instant: another test's alerts, created on a later day, wait their turn (5.175)
+    pending = db.query(ShAlert).filter(ShAlert.status == "PENDING", ShAlert.next_attempt_at <= now).count()
     assert pending >= 1
     sent = []
 
