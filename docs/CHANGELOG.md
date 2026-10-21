@@ -1,3 +1,41 @@
+## 5.182 — Stock Hunter RELEASE B, part two: gates A–E before anything qualifies; the PULLBACK_RETEST strategy enters by a LIMIT at the retest
+
+**No schema change.**
+
+    cd /srv/brotherbot && git pull --ff-only && docker compose build --no-cache app stockhunter && docker compose up -d app stockhunter && sleep 540 && docker compose exec -T app python -c "import app; print(app.__version__)" && docker compose exec -T stockhunter python -m scripts.stock_hunter_verify
+
+docs/STOCK_HUNTER_QUALITY_GATE_PLAN.md §3.2, as approved. On every row that would qualify, in the cycle, before
+gate F (event risk, batched):
+- **A data** — fresh closed bar inside the live limit, a known data label, timestamps consistent → else BLOCKED_DATA.
+- **B context** — daily trend aligned (EMA20/50), the market witness (SPY's day change from the same snapshot)
+  not against the direction by more than `market_tolerance_pct`; sector UNKNOWN and said so (no sector data on
+  the free plan); UNKNOWN is never PASS.
+- **C confirmation** — a CLOSED 5m bar beyond the structural level by ≥ `breakout_buffer_atr5m` (a wick-only
+  touch is not a break) and the NEXT closed bar holding beyond it, else WAITING_CONFIRMATION; a single-candle
+  family (VOLATILITY_EXPANSION) needs the following bar to continue — one large candle alone never qualifies.
+- **D volume/liquidity** — time-of-day RVOL, average dollar volume, and a spread ESTIMATE by price tier
+  (labelled ESTIMATE: the free plan has no quotes).
+- **E levels/costs** — the level checks of 5.175 plus reward-to-risk AFTER the configured cost estimates
+  (spread + slippage + commission, both legs) ≥ `min_rr_net`, and room to TP1 ≥ `min_room_r`.
+Each gate records its verdict, its sentence and the values it saw on the candidate (`evidence.gates`) and
+on the signal; the candidate page shows the table, the card shows the line. Only READY rows reach gate F and,
+through it, a signal; the signal's decision word is then **READY FOR REVIEW**. The strip and the stage row
+count blocked_data / waiting_confirmation / gate_fail beside qualified.
+
+**PULLBACK_RETEST** (new family, UNTESTED like the others; the existing momentum families stay for
+comparison and pass through the same gates): daily trend · 1-hour slope (12-bar aggregates of 5m bars) ·
+15-minute structure (higher lows for BUY, lower highs for SELL) · a confirmed closed break of PDH / ORH /
+20-day high (or PDL / ORL / 20-day low) with follow-through · relative volume. The plan is a **LIMIT at the
+retest**: entry a hair beyond the level on the market's side, stop beyond the level in 5m ATR (bounded in
+daily ATR), targets in R; the price must still be beyond the level and within `max_limit_distance_atr1d`,
+or there is nothing to place. A LIMIT fills when a later closed bar trades back to it (at the open if it
+gapped beyond — better), is invalidated by a close back through the level before the fill, and is never
+chased. The order type travels on the record (`levels.order_type`), the card, the alert and the ledger.
+Also: the session header counts the whole session (not the display limit) and the decision chain labels NEW
+with "bar end" and later events with "bar start".
+Tests: LIMIT levels, the pullback family (break, follow-through, wick-only, structure, slope, reach), every
+gate's verdict, LIMIT and STOP fills, invalidation, the scanner gating every qualifying row.
+
 ## 5.181 — Stock Hunter: a run is RUNNING until it finishes; news relevance is its own judgement; run, cards and ledger are checked for agreement
 
 **No schema change.**

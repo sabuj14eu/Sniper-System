@@ -51,6 +51,13 @@
 <div class="px-3 py-2 text-[11px] text-slate-500">trigger level {{ num(c.evidence.family.trigger_level) if c.evidence.family else '—' }} · structure {{ num(c.evidence.family.structure_level) if c.evidence.family else '—' }} · bars today {{ c.evidence.bars.today_n if c.evidence.bars else '—' }} ({{ c.evidence.bars.first_ts if c.evidence.bars else '' }} → {{ c.evidence.bars.last_ts if c.evidence.bars else '' }}) · daily bars {{ c.evidence.bars.daily_n if c.evidence.bars else '—' }} · config {{ c.evidence.config_version }} · thresholds UNTESTED</div>
 </div>
 
+{% if c.evidence.gates %}{% set q = c.evidence.gates %}
+<h2 class="text-sm font-semibold text-white mb-2">Quality gates A–E ({{ q.rule }}) · verdict <b class="{{ 'text-emerald-400' if q.verdict == 'READY' else 'text-amber-400' }}">{{ q.verdict }}</b></h2>
+<div class="bg-slate-900 border border-slate-800 rounded-xl p-4 mb-4 text-xs">
+  <div class="text-slate-300 mb-2">{{ q.reason }}</div>
+  <table class="w-full text-[11px]"><tbody>{% for g in q.gates %}<tr class="border-t border-slate-800"><td class="py-1 pr-2 font-semibold text-slate-200">{{ g.gate }}</td><td class="py-1 pr-2 {{ 'text-emerald-400' if g.verdict == 'PASS' else 'text-amber-400' }}">{{ g.verdict }}</td><td class="py-1 text-slate-400">{{ g.why }}</td></tr>{% endfor %}</tbody></table>
+</div>
+{% endif %}
 {% if c.evidence.catalysts %}{% set g = c.evidence.catalysts %}
 <h2 class="text-sm font-semibold text-white mb-2">Event risk — gate F ({{ g.rule }}) · checked {{ g.checked_at }}</h2>
 <div class="bg-slate-900 border border-slate-800 rounded-xl p-4 mb-4 text-xs">

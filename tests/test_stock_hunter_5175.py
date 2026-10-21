@@ -177,13 +177,15 @@ def test_rows_and_pages_say_the_decision_and_the_data_label(user_client, client)
     sg = db.query(ShSignal).filter(ShSignal.session_date == _day(22)).first()
     assert sg.entry_state == "WAITING_FOR_ENTRY" and sg.data_label == "SYNTHETIC" and sg.data_age_min is not None and sg.expires_at
     d = signal_dict(sg, now)
-    assert d["decision"] == "WAIT FOR ENTRY" and d["order_type"] in ("BUY STOP", "SELL STOP") and d["result_valid"] is False
+    # 5.182: a signal whose gates A–F all passed reads READY FOR REVIEW; one created without that reads WAIT FOR ENTRY
+    expected = "READY FOR REVIEW" if ((sg.evidence or {}).get("gates") or {}).get("verdict") == "READY" else "WAIT FOR ENTRY"
+    assert d["decision"] == expected and d["order_type"] in ("BUY STOP", "SELL STOP", "BUY LIMIT", "SELL LIMIT") and d["result_valid"] is False
     sg.entry_state, sg.status, sg.result_r = "UNFILLED_LEGACY", "COMPLETED", -1.0
     assert decision_of(sg) == "CLOSED — ENTRY NEVER VERIFIED" and signal_dict(sg, now)["result_note"].startswith("UNFILLED")
     sg.entry_state, sg.status, sg.result_r = "WAITING_FOR_ENTRY", "ACTIVE", None
     db.commit()
     page = user_client.get("/stocks/signals?days=30").text
-    assert "WAIT FOR ENTRY" in page and "SYNTHETIC" in page
+    assert ("WAIT FOR ENTRY" in page or "READY FOR REVIEW" in page) and "SYNTHETIC" in page
     assert user_client.get(f"/stocks/signal/{sg.signal_id}").status_code == 200
     # the scanner's own label for the free feed
     class Alp:

@@ -75,10 +75,14 @@ def render(sig: ShSignal, ev: ShSignalEvent) -> str:
     if ev.kind == "NEW":
         bar_end = aware(sig.qualified_at)
         label = sig.data_label or "UNKNOWN"
-        order = "BUY STOP" if sig.direction == "BUY" else "SELL STOP"
-        dist = (sig.entry - sig.price_at_qualify) if sig.direction == "BUY" else (sig.price_at_qualify - sig.entry)
+        from stockhunter.signals import order_type_label
+
+        order = order_type_label(sig)
+        dist = abs(sig.entry - sig.price_at_qualify)
+        gates = (sig.evidence or {}).get("gates") or {}
+        status_word = "READY FOR REVIEW" if gates.get("verdict") == "READY" else "WAIT FOR ENTRY"
         lines += [
-            f"<b>STATUS: WAIT FOR ENTRY</b> — {order} at {_n(sig.entry)} ({_n(dist)} from the price); "
+            f"<b>STATUS: {status_word}</b> — {order} at {_n(sig.entry)} ({_n(dist)} from the price); "
             f"window to {_ts(sig.expires_at)}; invalid if a 5m close goes back through {_n(sig.trigger_level)}",
             f"Data: <b>{html.escape(label)}</b> — closed 5m bar {_ts(bar_end - timedelta(minutes=5))}–{bar_end.astimezone(ET):%H:%M} ET · "
             f"alert created {_ts(sig.created_at)} · data age {_n(sig.data_age_min, 1)} min (feed delay {sig.provider_delay_min} min)",

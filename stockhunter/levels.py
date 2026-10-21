@@ -36,9 +36,51 @@ class Levels:
     rr: float | None = None
     r: float | None = None
     notes: list = field(default_factory=list)
+    order_type: str = "STOP"          # STOP (breakout families) | LIMIT (pullback at the retest, 5.182)
 
     def as_dict(self) -> dict:
         return self.__dict__.copy()
+
+
+def compute_limit(direction: str, level: float | None, price: float | None, atr_1d: float | None, atr_5m: float | None,
+                  lcfg: dict) -> Levels:
+    """5.182 — a LIMIT order at the retest of a broken level: entry a hair beyond the level on the market's side, stop
+    beyond the level (in 5m ATR, bounded in daily ATR), targets in R. The price must be beyond the level (the
+    order waits for the pullback) and within reach, or there is nothing to place."""
+    if direction not in ("BUY", "SELL"):
+        return Levels("REJECTED", "no direction", order_type="LIMIT")
+    if level is None or price is None:
+        return Levels("REJECTED", "level or price unavailable", order_type="LIMIT")
+    if not atr_1d or atr_1d <= 0 or not atr_5m or atr_5m <= 0:
+        return Levels("REJECTED", "ATR unavailable — too few bars", order_type="LIMIT")
+    sign = 1 if direction == "BUY" else -1
+    entry = level + sign * float(lcfg.get("limit_offset_atr1d", 0.02)) * atr_1d
+    if sign * (price - entry) <= 0:
+        return Levels("REJECTED", f"price {price:.2f} is not beyond the limit {entry:.2f} — a retest entry needs the price on the "
+                                  f"far side of the level; the break has failed or not happened", order_type="LIMIT", entry=tick(entry))
+    reach = float(lcfg.get("max_limit_distance_atr1d", 0.5)) * atr_1d
+    if sign * (price - entry) > reach:
+        return Levels("WAIT", f"price {price:.2f} is {sign * (price - entry) / atr_1d:.2f} daily-ATR beyond the limit {entry:.2f} "
+                              f"(max {lcfg.get('max_limit_distance_atr1d', 0.5)}) — unlikely to fill; waiting for the pullback",
+                      order_type="LIMIT", entry=tick(entry))
+    lo = float(lcfg.get("sl_min_atr1d", 0.25)) * atr_1d
+    hi = float(lcfg.get("sl_max_atr1d", 1.0)) * atr_1d
+    dist = sign * (entry - (level - sign * float(lcfg.get("limit_sl_atr5m", 1.5)) * atr_5m))
+    notes: list[str] = []
+    if dist < lo:
+        notes.append(f"stop widened to the floor ({lcfg.get('sl_min_atr1d', 0.25)} daily ATR)")
+        dist = lo
+    if dist > hi:
+        notes.append(f"stop CAPPED at the ceiling ({lcfg.get('sl_max_atr1d', 1.0)} daily ATR)")
+        dist = hi
+    r = dist
+    sl = entry - sign * r
+    tp1 = entry + sign * float(lcfg.get("tp1_r", 1.0)) * r
+    tp2 = entry + sign * float(lcfg.get("tp2_r", 2.0)) * r
+    rr = abs(tp2 - entry) / r if r else None
+    if rr is None or rr < float(lcfg.get("min_rr", 1.5)):
+        return Levels("REJECTED", f"RR {rr} below floor {lcfg.get('min_rr', 1.5)}", order_type="LIMIT", entry=tick(entry))
+    return Levels("OK", "", tick(entry), tick(sl), tick(tp1), tick(tp2), round(rr, 2), round(r, 4), notes, "LIMIT")
 
 
 def compute(direction: str, trigger: float | None, structure: float | None, price: float | None,

@@ -27,6 +27,10 @@
     <div class="col-span-2 md:col-span-3"><span class="text-slate-500">Confirmation / reason</span>
       <div class="text-[11px] text-slate-300">{% for k in c.reason %}{{ k.name }} {{ k.value }} {{ k.op }} {{ k.threshold }} {{ '✓' if k.passed else '✗' }}{% if not loop.last %} · {% endif %}{% endfor %} · RVOL {{ num(c.rvol,1) }}× ({{ c.rvol_basis }}) · Δ {{ pct(c.pct_change) }}</div></div>
     <div class="col-span-2 md:col-span-3"><span class="text-slate-500">News / events</span> <span class="text-[11px] text-slate-300">{{ c.news_status }}</span></div>
+    <div class="col-span-2 md:col-span-3"><span class="text-slate-500">Quality gates</span>
+      {% if s.gates %}<span class="text-[11px] text-slate-300">{{ s.gates.verdict }} — {% for g in s.gates.gates %}{{ g.gate }} <b class="{{ 'text-emerald-400' if g.verdict == 'PASS' else 'text-amber-400' }}">{{ g.verdict }}</b>{% if not loop.last %} · {% endif %}{% endfor %}</span>
+      <div class="text-[11px] text-slate-500">{% for g in s.gates.gates %}{{ g.gate }}: {{ g.why }}{% if not loop.last %} · {% endif %}{% endfor %}</div>
+      {% else %}<span class="text-[11px] text-slate-500">not gated (signal created before 5.182)</span>{% endif %}</div>
   </div>
 
   <h2 class="text-slate-300 font-semibold border-b border-slate-800 pb-1 mb-2">PENDING-ORDER PLAN</h2>

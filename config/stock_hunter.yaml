@@ -51,6 +51,28 @@ families:
     close_location_pct: 25     # close in the top/bottom quarter of the bar
     min_rvol: 2.5
     trend_not_against: true
+  PULLBACK_RETEST:             # 5.182 — the slower strategy (30 min – 2 h): LIMIT at the retest of a broken level
+    direction: BOTH
+    enabled: true
+    validated: false
+    breakout_buffer_atr5m: 0.25   # a CLOSED 5m bar beyond PDH/ORH/20d-high (or PDL/ORL/20d-low) by this many 5m ATR
+    require_m15_structure: true   # higher lows (BUY) / lower highs (SELL) on 15-minute aggregates
+    max_limit_distance_atr1d: 0.5 # the price may not be further than this from the level, or the limit is unlikely to fill
+    min_rvol: 1.5
+
+gates:                         # 5.182 — gates A–E (docs/STOCK_HUNTER_QUALITY_GATE_PLAN.md §3.2); UNTESTED starting values
+  require_htf_trend_aligned: true
+  market_tolerance_pct: 0.5    # SPY day change against the direction by more than this fails gate B
+  market_required: true        # SPY unavailable = UNKNOWN = not READY
+  breakout_buffer_atr5m: 0.25
+  min_avg_dollar_volume: 20000000
+  max_spread_bps_est: 15
+  min_rr_net: 1.5
+  min_room_r: 0.75
+  costs:                       # ESTIMATES — no quotes on the free plan; confirm against the broker's MT5
+    spread_bps_by_price: {10: 15, 50: 8, 1000000: 4}
+    slippage_bps: 5
+    commission_bps: 0
 
 coarse:
   min_abs_pct_change: 2.0
@@ -65,6 +87,9 @@ levels:                        # units: fractions of ATR14 on DAILY bars (the 5m
   tp2_r: 2.0
   min_rr: 1.5
   update_threshold_r: 0.25     # a level moved by more = UPDATE event (recorded; never messaged since 5.175)
+  limit_offset_atr1d: 0.02     # 5.182: a LIMIT sits this far beyond the level, on the market's side
+  limit_sl_atr5m: 1.5          # 5.182: the LIMIT's stop sits this many 5m ATR beyond the level (bounded in daily ATR)
+  max_limit_distance_atr1d: 0.5
   max_past_entry_r: 0.0        # 5.175: price past the entry by more than this many R = MISSED (a pending STOP
                                # must sit on the far side of the market); 0.0 = any crossing. UNTESTED.
 

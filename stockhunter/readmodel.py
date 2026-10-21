@@ -21,7 +21,8 @@ SORT_KEYS = {"score": ShCandidate.score, "rvol": ShCandidate.rvol, "pct_change":
              "rr": ShCandidate.rr, "symbol": ShCandidate.symbol, "data_ts": ShCandidate.data_ts,
              "atr_5m": ShCandidate.atr_5m, "day_range_atr": ShCandidate.day_range_atr, "price": ShCandidate.price,
              "status": ShCandidate.status, "family": ShCandidate.family}
-STATUSES = ("QUALIFIED", "CONFLICT_REVIEW", "EVENT_RISK", "MISSED", "CANDIDATE", "DUPLICATE_SETUP", "REJECTED", "STALE_DATA")
+STATUSES = ("QUALIFIED", "WAITING_CONFIRMATION", "BLOCKED_DATA", "GATE_FAIL", "CONFLICT_REVIEW", "EVENT_RISK", "MISSED", "CANDIDATE",
+            "DUPLICATE_SETUP", "REJECTED", "STALE_DATA")
 SIGNAL_STATUSES = ("ACTIVE", "COMPLETED", "INVALIDATED", "EXPIRED")
 EVIDENCE_LUCK, EVIDENCE_EARLY, EVIDENCE_OK = "LUCK — n<20", "EARLY — judge at ~100", "SAMPLE OK"
 VALIDATION_NOTE = ("UNVALIDATED RESEARCH — paper outcomes from closed bars, before costs; not a backtest; "
@@ -184,6 +185,8 @@ def decision_of(sg: ShSignal) -> str:
     """The one line a human reads (5.175). READY FOR REVIEW and WAIT FOR CONFIRMATION arrive with the gates (release B)."""
     es = sg.entry_state
     if sg.status == "ACTIVE":
+        if es == "WAITING_FOR_ENTRY" and ((sg.evidence or {}).get("gates") or {}).get("verdict") == "READY":
+            return "READY FOR REVIEW"            # 5.182: every gate A–F passed at creation — a complete plan for a human to inspect
         return DECISIONS.get(es or "", "UNCLASSIFIED (created before 5.175)")
     if es == "TRIGGERED":
         return {"COMPLETED": "COMPLETED", "INVALIDATED": "INVALIDATED AFTER ENTRY", "EXPIRED": "EXPIRED AFTER ENTRY"}.get(sg.status, sg.status)
@@ -201,7 +204,8 @@ def signal_dict(sg: ShSignal, now: datetime) -> dict:
         "triggered_at": _iso(sg.triggered_at), "fill_price": sg.fill_price, "expires_at": _iso(sg.expires_at),
         "expires_at_et": _et(sg.expires_at), "decision": decision_of(sg),
         "data_label": sg.data_label or "UNKNOWN", "data_age_min": sg.data_age_min,
-        "order_type": ("BUY STOP" if sg.direction == "BUY" else "SELL STOP"),
+        "order_type": f"{sg.direction} {str(((sg.evidence or {}).get('levels') or {}).get('order_type') or 'STOP').upper()}",
+        "gates": (sg.evidence or {}).get("gates"),
         "result_valid": result_valid,
         "result_note": ("" if result_valid else ("UNFILLED — entry never reached; no R" if sg.result_r is not None and sg.entry_state != "TRIGGERED"
                                                  else "")),
@@ -317,7 +321,8 @@ def trade_card(db: Session, signal_id: str, now: datetime, cfg: dict | None = No
     m = (sg.evidence or {}).get("metrics") or {}
     atr = m.get("atr_1d")
     risk = abs(sg.entry - sg.sl)
-    to_entry = sign * (sg.entry - sg.price_at_qualify)
+    is_limit = d["order_type"].endswith("LIMIT")
+    to_entry = sign * (sg.price_at_qualify - sg.entry) if is_limit else sign * (sg.entry - sg.price_at_qualify)
     age_now = round((aware(now) - aware(sg.qualified_at)).total_seconds() / 60, 1)
     live_limit = sg.provider_delay_min + 5 + 3
     d.update({
@@ -341,7 +346,7 @@ def trade_card(db: Session, signal_id: str, now: datetime, cfg: dict | None = No
             "rvol": sg.rvol_at_qualify, "rvol_basis": m.get("rvol_basis", ""), "pct_change": sg.pct_change_at_qualify,
             "reason": ((sg.evidence or {}).get("family") or {}).get("conditions", []),
             "expiry": d["expires_at_et"],
-            "cancel_if": [f"a 5m bar CLOSES back through the trigger level {sg.trigger_level} before the entry is reached",
+            "cancel_if": [f"a 5m bar CLOSES back through the {'level' if is_limit else 'trigger level'} {sg.trigger_level} before the entry is reached",
                           f"the entry window ends ({d['expires_at_et']}) or the regular session closes",
                           "the data label is not DELAYED/REAL-TIME, or the bar behind the plan is older than "
                           f"{live_limit} min at the time you look"],
@@ -418,8 +423,9 @@ def session_cards(db: Session, now: datetime, cfg: dict | None = None, limit: in
         d_age = round((now - aware(run.data_ts)).total_seconds() / 60, 1) if run.data_ts else None
         if d_age is None or d_age > limit_min:
             run_ok, run_reason = False, f"last scan's data is {d_age} min old (limit {limit_min})"
-    sigs = (db.query(ShSignal).filter(ShSignal.session_date == sd, ShSignal.data_source != "synthetic")
-            .order_by(ShSignal.created_at.desc()).limit(limit).all())
+    base_q = db.query(ShSignal).filter(ShSignal.session_date == sd, ShSignal.data_source != "synthetic")
+    session_total = base_q.count()                       # 5.182: the header counts the whole session, not the display limit
+    sigs = base_q.order_by(ShSignal.created_at.desc()).limit(limit).all()
     alerted = {a.signal_id for a in db.query(ShAlert.signal_id).filter(ShAlert.kind == "NEW", ShAlert.status.in_(("PENDING", "SENDING", "SENT")),
                                                                       ShAlert.signal_id.in_([s.signal_id for s in sigs] or [""])).all()}
     cards = []
@@ -439,7 +445,10 @@ def session_cards(db: Session, now: datetime, cfg: dict | None = None, limit: in
     pending = pending[:max_pending]
     in_progress = [c for c in cards if c["status"] == "ACTIVE" and c["entry_state"] == "TRIGGERED"]
     gone = [c for c in cards if c not in pending and c not in in_progress]
-    counts = {"session_signals": len(cards), "alerted": sum(1 for c in cards if c["alerted"]),
+    alerted_total = (db.query(func.count(func.distinct(ShAlert.signal_id)))
+                     .filter(ShAlert.kind == "NEW", ShAlert.status.in_(("PENDING", "SENDING", "SENT")),
+                             ShAlert.signal_id.in_(db.query(ShSignal.signal_id).filter(ShSignal.session_date == sd))).scalar() or 0)
+    counts = {"session_signals": session_total, "shown": len(cards), "alerted": alerted_total,
               "pending": len(pending), "in_progress": len(in_progress), "gone": len(gone),
               "run_qualified": (run.counts or {}).get("qualified") if run else None}
     return {"session_date": sd.isoformat(), "tier": cal.state, "tier_reason": cal.reason, "written_at": _iso(now),

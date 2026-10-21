@@ -26,12 +26,30 @@ NEW, TP1, UPDATE, TRIGGERED, RECLASSIFIED = "NEW", "TP1", "UPDATE", "TRIGGERED",
 WAITING, ENTERED, UNFILLED_LEGACY = "WAITING_FOR_ENTRY", "TRIGGERED", "UNFILLED_LEGACY"
 
 
+def order_kind(sig: ShSignal) -> str:
+    """STOP (breakout families) or LIMIT (the pullback at the retest, 5.182) — from the signal's own levels record."""
+    return str(((sig.evidence or {}).get("levels") or {}).get("order_type") or "STOP").upper()
+
+
+def order_type_label(sig: ShSignal) -> str:
+    return f"{sig.direction} {order_kind(sig)}"
+
+
 def _crossed(sig: ShSignal, b) -> bool:
+    if order_kind(sig) == "LIMIT":           # a BUY LIMIT fills when the price trades DOWN to it
+        return (b.low <= sig.entry) if sig.direction == "BUY" else (b.high >= sig.entry)
     return (b.high >= sig.entry) if sig.direction == "BUY" else (b.low <= sig.entry)
 
 
 def _gap_fill(sig: ShSignal, b) -> tuple[float, bool]:
-    """A STOP order fills at the entry, or at the bar's open when the bar opened past it (a gap)."""
+    """A STOP fills at the entry, or at the open when the bar opened past it (a gap, worse). A LIMIT fills at the
+    entry, or at the open when the bar opened beyond it (a gap, better)."""
+    if order_kind(sig) == "LIMIT":
+        if sig.direction == "BUY" and b.open < sig.entry:
+            return b.open, True
+        if sig.direction == "SELL" and b.open > sig.entry:
+            return b.open, True
+        return sig.entry, False
     if sig.direction == "BUY" and b.open > sig.entry:
         return b.open, True
     if sig.direction == "SELL" and b.open < sig.entry:
@@ -89,11 +107,14 @@ def open_signal(db: Session, cand, run_id: str, session_date: date, tier: str, e
             expires_at=min(aware(cand.data_ts) + timedelta(minutes=int(entry_window_min)), session_bounds(session_date)[1])
             if cand.data_ts else session_bounds(session_date)[1],
         )
-        _set_entry_state(sig, WAITING, f"price {cand.price} is on the near side of the {cand.direction} STOP entry {cand.entry}; "
-                                       f"a later closed bar must reach it", now)
+        kind = str(((cand.evidence or {}).get("levels") or {}).get("order_type") or "STOP").upper()
+        _set_entry_state(sig, WAITING, (f"price {cand.price} is beyond the {cand.direction} LIMIT {cand.entry}; a later closed bar must "
+                                        f"pull back to it" if kind == "LIMIT" else
+                                        f"price {cand.price} is on the near side of the {cand.direction} STOP entry {cand.entry}; "
+                                        f"a later closed bar must reach it"), now)
         db.add(sig)
         db.flush()
-        ev = add_event(db, sig, NEW, f"qualified by {cand.family} at {cand.price} — WAITING FOR ENTRY ({cand.direction} STOP "
+        ev = add_event(db, sig, NEW, f"qualified by {cand.family} at {cand.price} — WAITING FOR ENTRY ({cand.direction} {kind} "
                                      f"{cand.entry}, window to {aware(sig.expires_at):%H:%M}Z)", cand.data_ts, run_id, now)
         return sig, ev
     sig.last_run_id = run_id
