@@ -73,6 +73,14 @@ display:                       # 5.176 — the pending-order CARD's broker hint;
   broker_suffix_by_exchange: {XNAS: ".NAS", XNYS: ".NYSE"}   # others: "confirm the symbol in MT5 Market Watch"
   max_pending_cards: 4         # 5.178: the session page shows at most this many pending plans that pass EVERY check
 
+catalysts:                     # 5.179 — gate F (event risk), runs BEFORE a row is QUALIFIED; words never guessed
+  news_window_h: 24            # articles with created_at inside this window count as the day's catalyst
+  filing_window_days: 3        # SEC filings accepted inside this window
+  on_news_unavailable: FLAG    # a provider error is not "no news": FLAG (CONFLICT_REVIEW, no alert) | BLOCK | ALLOW
+  on_filings_unavailable: FLAG # EDGAR not configured or failing: FLAG | BLOCK | ALLOW
+  on_conflict: FLAG            # headline tone against the direction (INTERPRETATION): FLAG | BLOCK | ALLOW — never reverse
+  validated: false
+
 lifecycle:                     # 5.175 — entry states (docs/STOCK_HUNTER_QUALITY_GATE_PLAN.md §3.1)
   entry_window_min: 60         # a WAITING setup not reached within this many minutes of its trigger bar EXPIRES
                                # unfilled (or at the session close, whichever comes first). UNTESTED.

@@ -55,6 +55,9 @@ class StockHunterSettings(BaseSettings):
     # synthetic against the real operator channel. Tests set this true.
     alert_on_synthetic: bool = False
 
+    # 5.179 — SEC EDGAR fair-access policy: a User-Agent naming a person/company AND a contact e-mail is REQUIRED.
+    # Set in .env ("Brother Bot you@example.com"); empty = EDGAR NOT CONFIGURED and filings read UNAVAILABLE.
+    sec_user_agent: str = ""
     config_path: str = str(ROOT / "config" / "stock_hunter.yaml")
     universe_path: str = str(ROOT / "config" / "stock_universe.yaml")
 

@@ -51,6 +51,18 @@
 <div class="px-3 py-2 text-[11px] text-slate-500">trigger level {{ num(c.evidence.family.trigger_level) if c.evidence.family else '—' }} · structure {{ num(c.evidence.family.structure_level) if c.evidence.family else '—' }} · bars today {{ c.evidence.bars.today_n if c.evidence.bars else '—' }} ({{ c.evidence.bars.first_ts if c.evidence.bars else '' }} → {{ c.evidence.bars.last_ts if c.evidence.bars else '' }}) · daily bars {{ c.evidence.bars.daily_n if c.evidence.bars else '—' }} · config {{ c.evidence.config_version }} · thresholds UNTESTED</div>
 </div>
 
+{% if c.evidence.catalysts %}{% set g = c.evidence.catalysts %}
+<h2 class="text-sm font-semibold text-white mb-2">Event risk — gate F ({{ g.rule }}) · checked {{ g.checked_at }}</h2>
+<div class="bg-slate-900 border border-slate-800 rounded-xl p-4 mb-4 text-xs">
+  <div class="text-sm"><b class="text-white">class {{ g['class'] }}</b> — {{ g.class_reason }} · decision <b class="{{ 'text-emerald-400' if g.decision == 'ALLOW' else 'text-amber-400' }}">{{ g.decision }}</b>: {{ g.decision_reason }}</div>
+  <div class="mt-2"><b class="text-slate-200">News</b> {{ g.news.status }} ({{ g.news.n }} in {{ g.news.window_h }} h){% if g.news.error %} — error: {{ g.news.error }}{% endif %}
+    <ul class="list-disc ml-4">{% for a in g.news['items'] %}<li>{{ a.published_at }} · {{ a.source }} · <a class="text-brand" href="{{ a.url }}" target="_blank" rel="noopener">{{ a.headline }}</a> · tone {{ a.tone }} (interpretation) · ticker match {{ 'yes' if a.ticker_match else 'no' }}</li>{% endfor %}</ul></div>
+  <div class="mt-2"><b class="text-slate-200">SEC filings</b> {{ g.filings.status }} ({{ g.filings.n }} in {{ g.filings.window_days }} d){% if g.filings.error %} — {{ g.filings.error }}{% endif %}
+    <ul class="list-disc ml-4">{% for f in g.filings['items'] %}<li>{{ f.form }} {{ f.item_words|join(', ') }} · accepted {{ f.accepted_at or f.filed }} · <a class="text-brand" href="{{ f.url }}" target="_blank" rel="noopener">filing</a> (FACT)</li>{% endfor %}</ul></div>
+  <div class="mt-2"><b class="text-slate-200">Earnings</b> upcoming: {{ g.earnings.upcoming }} · released: {{ g.earnings.released or 'none in window' }}</div>
+  {% if g.conflict %}<div class="mt-2 text-amber-300">CONFLICT — INVESTIGATE: {{ g.conflict }}</div>{% endif %}
+</div>
+{% endif %}
 {% if c.evidence.all_families %}
 <details class="bg-slate-900 border border-slate-800 rounded-xl mb-4"><summary class="px-4 py-3 text-sm font-semibold text-white cursor-pointer">Every family's verdict on this symbol</summary>
 <div class="p-4 pt-0 grid md:grid-cols-2 gap-3 text-xs">
