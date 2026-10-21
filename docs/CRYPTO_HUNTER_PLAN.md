@@ -161,9 +161,9 @@ Zero is a valid day: `NO QUALIFIED SETUPS — WAIT` / `NO CARD`.
 
 ## 16. Seven-day observation
 
-Starts at the first COMPLETE scan on `provider=binance` (write the run id and UTC time here when it happens;
-end = start + 7 calendar days; day eight: `crypto_hunter_verify --report-7d --as-of <end date>` and
-`/crypto-hunter/performance?to=<end date>`). Frozen for the period: families, thresholds, gates, costs, caps,
+**STARTED: `scan-20261021-225214-bb80ac`, 2026-10-21 22:52:14Z** (provider=binance, 730 universe rows, 27 admitted,
+0 qualified, market RANGE). **END: 2026-10-28 23:59:59Z. Day eight: 2026-10-29**, `crypto_hunter_verify --report-7d
+--as-of 2026-10-28` and `/crypto-hunter/performance?to=2026-10-28`. Frozen for the period: families, thresholds, gates, costs, caps,
 lifecycle rules, the configuration version (`config/crypto_hunter.yaml` hash). Allowed: essential bug fixes,
 entered below with date, defect, change, and the statement that no historical row was rewritten.
 

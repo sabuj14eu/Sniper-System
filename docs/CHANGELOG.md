@@ -67,6 +67,11 @@ the observation started (no real COMPLETE scan existed, so no ledger entry is ow
 - `crypto_hunter_verify --probe-symbols` asks for the real candidate list at 2 / 20 / 50 / 100 entries and bisects a
   refusal to the smallest refused set, so the paste names the exact request, answer and offender.
 Tests: the pre-request refusal, the fallback with its ledger row, the probe's bisection.
+**Root cause, from the box (22:52Z probe):** `exchangeInfo` lists 3,696 symbols, 514 USDT/TRADING/spot candidates, and
+two of them — `币安人生USDT` and `牛来USDT` — carry non-ASCII names that Binance's own `symbols` parameter pattern
+refuses; a batch containing either is answered -1100. They are now excluded at the universe with that reason and the
+rest is requested normally. **First COMPLETE real scan: `scan-20261021-225214-bb80ac` (2026-10-21 22:52:14Z): 730
+universe rows, 27 admitted, 27 evaluated, 0 qualified, market RANGE — the observation starts here.**
 
 ## 5.184 — Stock Hunter FREEZE: the seven-day observation (2026-10-22 → 2026-10-28); the loop reads its clock per job; the report keys by gate and splits exits
 

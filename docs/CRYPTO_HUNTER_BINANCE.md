@@ -45,6 +45,15 @@ ban (2 minutes to 3 days) ⇒ the adapter refuses every request locally until `R
 loop records `BANNED`. Budget per 5-minute cycle at 60 pairs: ≈ 60 × 4 × 2 (klines, incremental) + 40
 (tickers) + 4 (book tickers) + 5 per depth fetch ≈ 600 weight — a tenth of the limit.
 
+## A listed symbol the `symbols` parameter refuses (found on the box, 2026-10-21)
+
+`exchangeInfo` returned 3,696 symbols, among them spot pairs whose names are not ASCII (`币安人生USDT`, `牛来USDT`).
+Binance's own `symbols` parameter accepts only `^\[("[A-Z0-9-_.]{1,20}",?)*\]$`, so a batched ticker request that
+contains one of them is answered `400 -1100 Illegal characters found in parameter 'symbols'`. The adapter now checks
+every entry against that pattern before a request exists, the universe excludes an offender with the reason, and a
+batch the exchange still refuses is recorded and answered through the documented unbatched call (weight 80).
+`crypto_hunter_verify --probe-symbols` bisects any future refusal to the smallest refused set.
+
 ## Timestamps and candle closure
 
 All exchange times are milliseconds UTC. A kline's `closeTime` is `openTime + interval − 1 ms`; the adapter
