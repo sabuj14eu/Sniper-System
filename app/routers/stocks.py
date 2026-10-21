@@ -127,7 +127,8 @@ def cards_page(request: Request, db: Session = Depends(get_db), user: User = Dep
     """The session's pending-order cards on one page (5.177). Information only."""
     from stockhunter.readmodel import session_cards
 
-    return _page(request, db, user, "cards", "stocks_cards", page=session_cards(db, _now()))
+    return _page(request, db, user, "cards", "stocks_cards",
+                 page=session_cards(db, _now(), show_all=request.query_params.get("all") == "1"))
 
 
 @router.get("/stocks/alerts", response_class=HTMLResponse)

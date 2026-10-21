@@ -9,10 +9,11 @@
   <div class="text-xs flex gap-3"><a href="/stocks" class="text-brand">screener →</a><a href="/stocks/signals" class="text-brand">signals →</a><a href="/stocks/alerts" class="text-brand">alerts →</a></div>
 </div>
 <div class="text-xs text-slate-500 mb-3">NEW YORK session · {{ p.tier }} ({{ p.tier_reason }}) · page written {{ p.written_at_et }} · pending orders only · valid this session only, the next session brings new cards ·
-  <b class="text-slate-300">{{ p.counts.alerted }} alerted</b> of {{ p.counts.cards }} plans · {{ p.counts.waiting }} waiting for entry · {{ p.counts.entered }} entry reached · {{ p.counts.closed }} closed</div>
+  <b class="text-slate-300">{{ p.counts.valid }} valid card(s)</b> ({{ p.counts.alerted }} alerted) · {{ p.counts.waiting }} waiting for entry · {{ p.counts.entered }} entry reached ·
+  {{ p.counts.gone }} gone (expired, invalidated, closed or stale — kept in <a href="/stocks/signals" class="text-brand">signals</a>{% if not p.show_all %}; <a href="/stocks/cards?all=1" class="text-brand">show them here</a>{% else %}; <a href="/stocks/cards" class="text-brand">valid only</a>{% endif %})</div>
 {% include "dash/stocks/_strip.html" %}
 {% if not p.cards %}
-  {{ empty('NO CARD', 'No setup qualified in this session so far. Zero is a valid day: nothing is chased to fill a card.') }}
+  {{ empty('NO CARD', 'No valid card in this session right now. Zero is a valid day: nothing is chased to fill a card, and a card that expires, invalidates or goes stale disappears from this page.') }}
 {% endif %}
 <div class="grid md:grid-cols-2 gap-3">
 {% for c in p.cards %}{% set k = c.card %}

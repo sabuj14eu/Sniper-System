@@ -236,6 +236,11 @@ def test_the_session_page_lists_todays_cards_alerted_first_and_never_synthetic(u
     db.commit()
     p = session_cards(db, now)
     assert p["counts"]["cards"] >= 1 and p["cards"][0]["chain"][0]["kind"] == "NEW" and "card" in p["cards"][0]
+    assert p["cards"][0]["valid"] and p["counts"]["valid"] == len(p["cards"])
+    # a card that is no longer valid disappears (stays in the ledger; ?all=1 shows it)
+    late = session_cards(db, now + timedelta(hours=3))
+    assert late["counts"]["valid"] == 0 and late["cards"] == [] and late["counts"]["gone"] >= 1
+    assert len(session_cards(db, now + timedelta(hours=3), show_all=True)["cards"]) >= 1
     # the page reads the REAL current session (not the test day): it renders, and says NO CARD or lists cards
     r = user_client.get("/stocks/cards")
     assert r.status_code == 200 and "Pending-order cards" in r.text and "not an automatic order" in r.text

@@ -10,7 +10,7 @@ Telegram messages". `/stocks/cards` (nav: Stock Cards; linked from the screener 
 signal of the current session date, alerted ones first, each as its card — order type, entry, SL,
 TP1/TP2, risk and RR, distance in ATR at writing, written time and the bar behind it, data label and
 age NOW, window, the decision word, and the decision chain (NEW → TRIGGERED → …). Synthetic rows never
-make a card; an empty session reads NO CARD ("zero is a valid day"). Footer: not an automatic order ·
+make a card; an empty session reads NO CARD ("zero is a valid day"). **A card stays only while it is valid** (Shyam, 16:20Z): ACTIVE, entry waiting or reached, bar not stale — otherwise it disappears from the page (kept in signals; `?all=1` shows it). Footer: not an automatic order ·
 levels frozen at writing · a state word is a replay of closed candles, not a fill record. Also: the
 candidate rows' catalyst column now reads `NEWS NOT VERIFIED · EARNINGS DATA UNAVAILABLE` instead of
 "NOT AVAILABLE (provider tier)".
