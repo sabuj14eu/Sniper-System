@@ -141,6 +141,13 @@ def loop(provider, s) -> None:
             if is_trading_day(local.date()) and local.hour >= 6 and last_universe_day != local.date():
                 job_universe(db, provider, now, s)
                 last_universe_day = local.date()
+                # 5.184: the universe job takes minutes. On 2026-10-21 a restart at 15:58 New York rebuilt the list
+                # and then scanned with the clock read BEFORE the rebuild: the calendar (stale clock) said REGULAR,
+                # the provider (real clock) said closed, and the two-witness rule rightly SKIPPED the run. The
+                # refusal was correct; the stale clock was the fault. Every job reads the clock when it starts.
+                now = datetime.now(timezone.utc)
+                cal = calendar_state(now)
+                local = now.astimezone(ET)
             # scan: on a new closed bar, at the tier's cadence
             if cal.state != CLOSED:
                 every = s.scan_every_min_regular if cal.state == REGULAR else s.scan_every_min_extended
@@ -153,6 +160,7 @@ def loop(provider, s) -> None:
                 # the closed market still gets a (cheap, SKIPPED) heartbeat so the page can say IDLE
                 job_scan(db, provider, now, s)
                 last_scan_at = now
+            now = datetime.now(timezone.utc)          # 5.184: a scan can take a minute; deliver and outcomes read their own clock
             job_deliver(db, now, s)
             if last_outcomes is None or (now - last_outcomes) >= timedelta(minutes=s.outcomes_every_min):
                 job_outcomes(db, provider, now, s)

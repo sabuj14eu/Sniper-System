@@ -603,12 +603,14 @@ def performance_7d(db: Session, now: datetime, days: int = 7) -> dict:
     if run_ids:
         for st, n in db.query(ShCandidate.status, func.count(ShCandidate.id)).filter(ShCandidate.run_id.in_(run_ids)).group_by(ShCandidate.status).all():
             cand_by_status[st] = n
-        for reason, n in (db.query(ShCandidate.reject_reason, func.count(ShCandidate.id))
-                          .filter(ShCandidate.run_id.in_(run_ids), ShCandidate.status.in_(("GATE_FAIL", "BLOCKED_DATA", "WAITING_CONFIRMATION",
-                                                                                           "CONFLICT_REVIEW", "EVENT_RISK", "MISSED")))
-                          .group_by(ShCandidate.reject_reason).order_by(func.count(ShCandidate.id).desc()).limit(40).all()):
-            key = reason.split(":")[0][:24] if reason else "?"
-            reject_by_gate[key] = reject_by_gate.get(key, 0) + n
+        # 5.184: keyed by the GATE or the kind of miss, never by the sentence (a sentence carries the price, so every
+        # row was its own key and the line printed "price 48.21 already 1.08 4"). Grouped in SQL by a CASE so a week
+        # of rows costs one query.
+        key_expr = rejection_key_expr()
+        for key, n in (db.query(key_expr.label("k"), func.count(ShCandidate.id))
+                       .filter(ShCandidate.run_id.in_(run_ids), ShCandidate.status.notin_(("QUALIFIED", "CANDIDATE")))
+                       .group_by("k").order_by(func.count(ShCandidate.id).desc()).all()):
+            reject_by_gate[key] = n
     outcomes = {o.signal_id: o for o in db.query(ShOutcome).filter(ShOutcome.signal_id.in_([s_.signal_id for s_ in sigs] or [""])).all()}
     alerted = {a.signal_id for a in db.query(ShAlert.signal_id).filter(ShAlert.kind == "NEW", ShAlert.status == "SENT", ShAlert.recipient == "operator",
                                                                        ShAlert.signal_id.in_([s_.signal_id for s_ in sigs] or [""])).all()}
@@ -633,6 +635,18 @@ def performance_7d(db: Session, now: datetime, days: int = 7) -> dict:
         dd = min(dd, cum - peak)
     hits = {"TP1": sum(1 for s_ in entered if s_.tp1_reached), "TP2": sum(1 for s_ in resolved if "TP2" in (s_.status_reason or "")),
             "SL": sum(1 for s_ in resolved if (s_.status_reason or "").startswith("SL"))}
+    # 5.184: HOW a closed trade closed is its own column. A stop or a target is a price the plan named; an
+    # INVALIDATED (close back through the trigger) or EXPIRED (session end) exit is marked to the bar's close — a
+    # different population, kept apart and never pooled silently with the stop/target exits.
+    by_exit = {}
+    for s_ in resolved:
+        k = exit_kind(s_)
+        by_exit[k] = by_exit.get(k, 0) + 1
+    st_rows = [s_.result_r for s_ in resolved if exit_kind(s_) in ("TP2", "SL")]
+    st_w = sum(1 for r in st_rows if r > 0.05)
+    stop_target_only = {"n": len(st_rows), "wins": st_w, "losses": sum(1 for r in st_rows if r < -0.05),
+                        "win_rate_pct": round(st_w / len(st_rows) * 100, 1) if st_rows else None,
+                        "mean_r": round(sum(st_rows) / len(st_rows), 3) if st_rows else None, "label": evidence_label(len(st_rows))}
     t_entry = [((outcomes.get(s_.signal_id).horizons or {}).get("trade") or {}).get("time_to_entry_min") for s_ in entered if outcomes.get(s_.signal_id)]
     t_out = [((outcomes.get(s_.signal_id).horizons or {}).get("trade") or {}).get("time_to_outcome_min") for s_ in resolved if outcomes.get(s_.signal_id)]
     t_entry = [x for x in t_entry if x is not None]
@@ -663,13 +677,42 @@ def performance_7d(db: Session, now: datetime, days: int = 7) -> dict:
                          "expectancy_net_r": round(sum(nets) / len(nets), 3) if nets else None, "n_with_cost_model": len(nets),
                          "profit_factor": pf, "profit_factor_note": "needs ≥ 20 resolved and a losing side" if pf is None else "",
                          "max_drawdown_r": round(dd, 2) if n >= 20 else None, "max_drawdown_note": "" if n >= 20 else "sequence too short for a valid drawdown",
-                         "hits": hits, "avg_time_to_entry_min": round(sum(t_entry) / len(t_entry), 1) if t_entry else None,
+                         "hits": hits, "by_exit": dict(sorted(by_exit.items())), "stop_target_only": stop_target_only,
+                         "avg_time_to_entry_min": round(sum(t_entry) / len(t_entry), 1) if t_entry else None,
                          "avg_time_to_outcome_min": round(sum(t_out) / len(t_out), 1) if t_out else None},
             "by": by,
             "data_quality": {"blocked_data_candidates": cand_by_status.get("BLOCKED_DATA", 0), "stale_candidates": cand_by_status.get("STALE_DATA", 0),
                              "stale_or_incomplete_runs": sum(1 for r in runs if r.status in ("STALE", "INCOMPLETE")), "ambiguous_outcomes": len(ambiguous)},
             "notes": ["unfilled plans are neither wins nor losses", "synthetic rows are excluded", "costs are ESTIMATES (gate E)",
+                      "INVALIDATED / EXPIRED exits are marked to the bar close (MTM) and counted apart from stop/target exits",
                       "thresholds UNTESTED; the harness has not run"]}
+
+
+def exit_kind(s_: ShSignal) -> str:
+    """How a closed, entered signal closed: TP2 / SL (a price the plan named) or <STATUS>_MTM (marked to a bar close)."""
+    if s_.status == "COMPLETED":
+        return "TP2" if "TP2" in (s_.status_reason or "") else "SL" if (s_.status_reason or "").startswith("SL") else "OTHER"
+    return f"{s_.status}_MTM"
+
+
+def rejection_key_expr():
+    """The report's rejection key as a SQL CASE: the gate that failed, or the kind of miss, or the status (5.184)."""
+    from sqlalchemy import case
+
+    rr = ShCandidate.reject_reason
+    return case(
+        (rr.like("gate A%"), "gate A data"), (rr.like("gate B%"), "gate B context"), (rr.like("gate C%"), "gate C confirmation"),
+        (rr.like("gate D%"), "gate D volume/liquidity"), (rr.like("gate E%"), "gate E levels/costs"), (rr.like("gate F%"), "gate F event risk"),
+        # ATR before R: "daily-ATR past entry" also contains "R past entry"
+        (ShCandidate.status == "MISSED", case((rr.like("%ATR past entry%"), "MISSED: past entry (ATR)"),
+                                              (rr.like("%R past entry%"), "MISSED: past entry (R)"),
+                                              (rr.like("%beyond TP1%"), "MISSED: target passed"), else_="MISSED: other")),
+        else_=ShCandidate.status)
+
+
+def report_as_of(d: date) -> datetime:
+    """The instant a seven-day report ending on session date `d` is read: the end of that New York day (5.184)."""
+    return datetime(d.year, d.month, d.day, 23, 59, 59, tzinfo=ET)
 
 
 def config_effective(cfg: dict | None = None) -> dict:

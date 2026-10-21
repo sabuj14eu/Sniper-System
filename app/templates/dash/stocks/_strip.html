@@ -17,7 +17,7 @@
     {% elif h.provider.name == 'alpaca' %}<span class="text-slate-500">free Basic plan — not real time</span>{% endif %}</span>
   {% if run %}
   <span><span class="text-slate-500">Last run</span> <a class="text-brand" href="/stocks/runs">{{ run.run_id }}</a> {{ chip(run.status) }}
-    <span class="text-slate-500">{{ run.tier }} · {{ run.counts.get('survivors', 0) }} scanned · {{ run.counts.get('qualified', 0) }} qualified · {{ run.counts.get('rejected', 0) }} rejected · {{ run.counts.get('stale', 0) }} stale</span>
+    <span class="text-slate-500">{{ run.tier }} · {{ run.counts.get('survivors', 0) }} scanned · {{ run.counts.get('qualified', 0) }} qualified · {{ run.counts.get('rejected', 0) }} rejected · {{ run.counts.get('missed', 0) }} missed · {{ run.counts.get('gate_fail', 0) }} gate-fail · {{ run.counts.get('waiting_confirmation', 0) }} waiting · {{ run.counts.get('blocked_data', 0) }} blocked · {{ run.counts.get('stale', 0) }} stale</span>
     {% if run.data_ts %}· <span class="text-slate-500">data as of</span> {{ run.data_ts[:16]|replace('T',' ') }}Z{% endif %}</span>
   {% elif newest_run %}
   <span><span class="text-slate-500">Last run</span> {{ chip(newest_run.status) }} <span class="text-slate-500">{{ newest_run.reason }}</span></span>
