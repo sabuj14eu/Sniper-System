@@ -1,3 +1,36 @@
+## 5.184 — Stock Hunter FREEZE: the seven-day observation (2026-10-22 → 2026-10-28); the loop reads its clock per job; the report keys by gate and splits exits
+
+**No schema change. No strategy, threshold, gate, cost, cap or lifecycle rule changes** — the control is
+`tests/test_stock_hunter_5184.py::test_the_frozen_thresholds_and_rules_have_not_moved` (config hash `d019b23500e2` pinned).
+
+    cd /srv/brotherbot && git pull --ff-only && docker compose build --no-cache app stockhunter && docker compose up -d app stockhunter && sleep 540 && docker compose exec -T app python -c "import app; print(app.__version__)" && docker compose exec -T stockhunter python -m scripts.stock_hunter_verify --report-7d
+
+Shyam, 2026-10-21 evening: "protect the work already completed rather than continue changing the strategy".
+- **docs/STOCK_HUNTER_FREEZE.md** — the observation window (START Wed 2026-10-22 00:00 NY · END Tue 2026-10-28
+  23:59:59 NY · day eight Wed 2026-10-29), what is frozen, what is not, the no-delete rule, the disclosure ledger
+  every change must be entered in, and the day-eight procedure (`--report-7d --as-of 2026-10-28`,
+  `/stocks/performance?to=2026-10-28`).
+- **docs/STOCK_HUNTER_HANDOFF.md** — the developer handoff: architecture and entry points, deployed version and
+  PRs, deploy and verify commands, environment variable NAMES, providers and feed limits, news / EDGAR, the
+  scanner stages and gates, the signal rules, tests, known issues and recovery, the observation.
+- **The loop's clock (operational fix, disclosed in the ledger).** `scan-20261021-195820` was SKIPPED with
+  "witnesses disagree: calendar says REGULAR, provider says NOT_REGULAR" at 15:58 New York: a restart during the
+  session rebuilt the universe (minutes) and then scanned with the clock it had read before the rebuild. The
+  two-witness refusal was correct; the stale clock was the fault. Every job now reads the clock when it starts.
+- **Report defects the 5.183 deploy exposed.** (1) "Rejections by gate" was keyed by the first words of the
+  sentence, and a MISSED sentence carries the price, so the line read "price 48.21 already 1.08 4 · …". Keys are
+  now the gate (`gate A data` … `gate F event risk`), the kind of miss (`MISSED: past entry (ATR)` / `(R)` /
+  `target passed`) or the status, grouped in SQL. (2) Wins and losses pooled stop/target exits with INVALIDATED
+  and EXPIRED exits that are marked to the bar close. The report now shows **Closed by** (TP2 / SL /
+  INVALIDATED_MTM / EXPIRED_MTM) and a **stop/target exits only** line with its own n and label, beside the
+  pooled numbers — nothing hidden, nothing silently pooled. On 2026-10-21's 69 closed trades, 43 were MTM exits.
+- `--as-of YYYY-MM-DD` on `--report-7d` and `?to=` on the performance page end the window on a fixed session
+  date (the day-eight reading). The strip names the 5.182 stages (missed · gate-fail · waiting · blocked) beside
+  qualified / rejected / stale, so "200 scanned · 0 qualified · 0 rejected" no longer reads as a contradiction.
+  The cards header says "that run wrote no counts (SKIPPED)" instead of "None".
+Tests: the freeze pins; rejection keys for every kind of row; the exit split and the stop/target-only line; the
+as-of window and the page; the strip stages. Full suite: 1656 passed.
+
 ## 5.183 — Stock Hunter RELEASE C: performance records measured from the fill; the plan is frozen at writing; the seven-day report
 
 **No schema change.** (The trade record lives inside the existing `sh_outcomes.horizons` JSON under the key `trade`;

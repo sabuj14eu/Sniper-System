@@ -167,8 +167,8 @@ def test_the_seven_day_report_keeps_resolved_apart_and_says_preliminary(user_cli
     run = ShScanRun(run_id="scan-test-rc7", job="scan", tier="REGULAR", session_date=_day(30), started_at=now - timedelta(hours=2),
                     finished_at=now - timedelta(hours=2), status="COMPLETE", counts={"evaluated": 5, "qualified": 2})
     db.add(run)
-    for i, (st, reason) in enumerate((("GATE_FAIL", "D volume: RVOL 1.1 < 1.5"), ("GATE_FAIL", "D volume: $vol too small"),
-                                      ("BLOCKED_DATA", "A data: bar 40 min old"), ("QUALIFIED", ""), ("QUALIFIED", ""))):
+    for i, (st, reason) in enumerate((("GATE_FAIL", "gate D volume/liquidity: RVOL 1.1 < 1.5"), ("GATE_FAIL", "gate D volume/liquidity: $vol too small"),
+                                      ("BLOCKED_DATA", "gate A: bar 40 min old"), ("QUALIFIED", ""), ("QUALIFIED", ""))):
         db.add(ShCandidate(run_id=run.run_id, symbol=f"R7{i}", family="BREAKOUT_RVOL", direction="BUY", status=st, reject_reason=reason,
                            price=10.0, data_ts=t))
     db.commit()
@@ -202,7 +202,8 @@ def test_the_seven_day_report_keeps_resolved_apart_and_says_preliminary(user_cli
     assert sg["qualified"] == 6 and sg["entered"] == 4 and sg["unfilled"] == 1 and sg["waiting"] == 1 and sg["open"] == 1
     assert sg["resolved"] == 2 and sg["ambiguous"] == 1 and sg["alerted_operator_sent"] == 1
     assert r["candidates"]["runs"] == 1 and r["candidates"]["by_status"] == {"GATE_FAIL": 2, "BLOCKED_DATA": 1, "QUALIFIED": 2}
-    assert r["candidates"]["rejections_by_gate"] == {"D volume": 2, "A data": 1}
+    assert r["candidates"]["rejections_by_gate"] == {"gate D volume/liquidity": 2, "gate A data": 1}
+    assert q["by_exit"] == {"SL": 1, "TP2": 1} and q["stop_target_only"]["n"] == 2 and q["stop_target_only"]["win_rate_pct"] == 50.0
     assert r["data_quality"]["blocked_data_candidates"] == 1 and r["data_quality"]["ambiguous_outcomes"] == 1
     fam = r["by"]["family"]["BREAKOUT_RVOL"]
     assert fam["signals"] == 6 and fam["resolved"] == 2 and fam["label"] == "LUCK — n<20"

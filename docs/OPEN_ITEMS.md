@@ -1,3 +1,15 @@
+## 2026-10-21 (night) — THE FREEZE (5.184): observation 2026-10-22 → 2026-10-28, day eight 2026-10-29; two questions for the ledger
+
+- **Frozen** per docs/STOCK_HUNTER_FREEZE.md; the control is the 5.184 pin test. Deferred ideas go into that file's
+  ledger or here — never into code before day eight.
+- **To verify from the ledger (read-only SQL, in docs/STOCK_HUNTER_HANDOFF.md §9):** that the 101 NEW alerts of
+  2026-10-21 all predate the 5.175 deploy (15:17Z) except at most 3. If any hour after 15:17Z shows more than 3
+  distinct PENDING/SENT setups, the cap has a hole and that is a P0 for the ledger.
+- **Day-eight report (Wed 2026-10-29, after 09:00 NY):** `stock_hunter_verify --report-7d --as-of 2026-10-28` and
+  `/stocks/performance?to=2026-10-28`. Read resolved / open / unfilled / ambiguous apart; "Closed by" apart
+  (43 of 10-21's 69 closed trades were MTM exits, not stop/target); no edge claimed.
+- **Still unapproved, not purchased:** an upcoming-earnings calendar source; Finnhub.
+
 ## 2026-10-21 (evening) — RELEASES B and C shipped (5.179–5.183); the SEVEN-DAY OBSERVATION begins at the 5.183 deploy
 
 - **Shipped:** gate F catalysts (Alpaca News + SEC EDGAR, 5.179–5.181), gates A–E and the PULLBACK_RETEST

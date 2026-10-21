@@ -29,7 +29,7 @@
 </div>
 <div class="text-xs text-slate-500 mb-1">NEW YORK session · {{ p.tier }} ({{ p.tier_reason }}) · page written <b class="text-slate-300">{{ p.written_at_et }}</b>
   {% if p.run %}· last scan {{ p.run.run_id }} {{ chip(p.run.status) }} started {{ p.run.started_at_et }}, <b class="text-slate-300">its data as of {{ p.run.data_ts_et or '?' }}</b> (a completed scan is not current quotes){% endif %}</div>
-<div class="text-xs text-slate-500 mb-3">This session: {{ p.counts.session_signals }} signals written across the day's runs ({{ p.counts.alerted }} alerted; the strip's "qualified" counts ONE run: {{ p.counts.run_qualified }}) ·
+<div class="text-xs text-slate-500 mb-3">This session: {{ p.counts.session_signals }} signals written across the day's runs ({{ p.counts.alerted }} alerted; the strip's "qualified" counts ONE run: {{ p.counts.run_qualified if p.counts.run_qualified is not none else '— that run wrote no counts (' ~ (p.run.status if p.run else 'no run') ~ ')' }}) ·
   <b class="text-slate-300">{{ p.counts.pending }} pending</b> (max {{ p.max_pending }}, every check passed now) · {{ p.counts.in_progress }} in progress · {{ p.counts.gone }} gone — kept in <a href="/stocks/signals" class="text-brand">signals</a>{% if not p.show_all %}; <a href="/stocks/cards?all=1" class="text-brand">show them here</a>{% else %}; <a href="/stocks/cards" class="text-brand">hide</a>{% endif %}</div>
 {% include "dash/stocks/_strip.html" %}
 {% if p.run and not p.run.ok %}<div class="mb-3 px-3 py-2 rounded-lg bg-amber-500/10 border border-amber-500/40 text-amber-300 text-sm">BLOCKED — DATA NOT RELIABLE: {{ p.run.reason }}. No card is pending until a fresh scan completes.</div>{% endif %}
