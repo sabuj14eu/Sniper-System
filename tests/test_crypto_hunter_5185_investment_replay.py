@@ -166,10 +166,8 @@ def test_every_page_and_api_route_answers_with_the_right_words(client, user_clie
     assert user_client.get("/admin/crypto-hunter").status_code == 403
     # the nav carries the eight entries; Stock Hunter's entries are untouched
     nav = user_client.get("/dashboard").text
-    for label in ("1.</span>Screener", "2.</span>Cards", "3.</span>Signals", "4.</span>Alerts", "5.</span>Performance", "6.</span>Universe", "7.</span>Settings", "8.</span>Investment Plan"):
-        assert label in nav                                   # compact numbered group (folded away off its own pages)
-    assert "CRYPTO HUNTER" in nav and '<details class="md:block" >' in nav      # folded on a non-crypto page
-    assert '<details class="md:block" open' in user_client.get(f"{P}/cards").text  # open on its own pages
+    for label in ("Crypto Screener", "Crypto Cards", "Crypto Signals", "Crypto Alerts", "Crypto Performance", "Crypto Universe", "Crypto Settings", "Crypto Investment Plan"):
+        assert label in nav                                   # a fold-away group (tests/test_nav_fold_5185.py covers the folding)
     for label in ("Stock Cards", "Stock Signals", "Stock Alert Settings"):
         assert label in nav
     # the existing Crypto Analysis page keeps /crypto
