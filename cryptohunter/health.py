@@ -106,5 +106,5 @@ def service_health(db: Session, now: datetime, settings=None, cfg: dict | None =
         "order_book": {"state": UNKNOWN if book is None else (LIVE if book_age <= 600 else STALE), "age_s": book_age,
                        "fetched_at": aware(book.fetched_at).isoformat() if book else None, "symbol": book.symbol if book else None},
         "config_version": cfg_version, "controls": controls, "alerts_enabled": bool(s.alerts_enabled) and controls.get("alerts_paused") != "on",
-        "operator_channel": bool(s.telegram_bot_token and s.telegram_chat_id), "outbox": outbox,
+        "operator_channel": bool(s.telegram_bot_token and s.telegram_chat_id), "operator_channel_source": getattr(s, "telegram_source", ""), "outbox": outbox,
     }

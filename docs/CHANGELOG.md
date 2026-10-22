@@ -79,6 +79,10 @@ stablecoin pairs (USD1USDT, RLUSDUSDT) and tokenized-stock tokens (SPCX, SOXL, S
 per-key rows in `ch_config_changes` with both hashes and the timestamp); a rule change builds a NEW snapshot at the next
 scan and the old snapshot stays. Thresholds hash bd8f8057015d and every frozen value unchanged. The verify script adds
 a `universe summary` row ("N admitted of M · excluded by: …") and the summary keys by RULE, not by the pair's number.
+**Operator channel + nav (Shyam, 2026-10-22):** with `BB_CRYPTOHUNTER_TELEGRAM_*` empty, Crypto Hunter now USES the
+channel the box already holds under `BB_STOCKHUNTER_TELEGRAM_*` (`BB_CRYPTOHUNTER_TELEGRAM_INHERIT=false` keeps them apart);
+the health row, verify row and settings page name the SOURCE, never a value. Every message stays prefixed CRYPTO HUNTER.
+The left-menu CRYPTO HUNTER group is a fold-away, numbered group (open on its own pages). No threshold, cap or risk value moved.
 
 ## 5.184 — Stock Hunter FREEZE: the seven-day observation (2026-10-22 → 2026-10-28); the loop reads its clock per job; the report keys by gate and splits exits
 

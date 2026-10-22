@@ -118,12 +118,25 @@
   <div class="p-4 font-bold text-white tracking-wide"><a href="/dashboard">🎯 BROTHER BOT</a></div>
   <nav class="px-2 pb-6 flex md:block overflow-x-auto">
     {% for group, items in groups %}
+    {% if group == 'CRYPTO HUNTER' %}
+    {# v5.185 (Shyam, 2026-10-22): a compact, numbered, fold-away group — open on its own pages, one line elsewhere #}
+    {% set ch_keys = items|map(attribute=0)|list %}
+    <details class="md:block" {{ 'open' if active in ch_keys }}>
+      <summary class="cursor-pointer list-none px-3 pt-4 pb-1 text-[10px] font-bold tracking-[0.15em] {{ 'text-amber-400' if active in ch_keys else 'text-slate-600 hover:text-slate-300' }}">🪙 {{ group }} <span class="font-normal tracking-normal">({{ items|length }})</span></summary>
+      {% for key, href, icon, label in items %}
+      <a href="{{ href }}"
+         class="flex items-center gap-2 px-3 py-1 rounded-lg text-sm whitespace-nowrap {{ 'bg-slate-800 text-white' if active==key else 'text-slate-400 hover:text-white hover:bg-slate-900' }}">
+        <span class="w-5 text-center text-xs text-slate-500">{{ loop.index }}.</span>{{ label|replace('Crypto ', '') }}</a>
+      {% endfor %}
+    </details>
+    {% else %}
     <div class="hidden md:block px-3 pt-4 pb-1 text-[10px] font-bold tracking-[0.15em] text-slate-600">{{ group }}</div>
     {% for key, href, icon, label in items %}
     <a href="{{ href }}"
        class="flex items-center gap-2 px-3 py-1.5 rounded-lg text-sm whitespace-nowrap {{ 'bg-slate-800 text-white' if active==key else 'text-slate-400 hover:text-white hover:bg-slate-900' }}">
       <span class="w-5 text-center">{{ icon }}</span>{{ label }}</a>
     {% endfor %}
+    {% endif %}
     {% endfor %}
     <div class="hidden md:block border-t border-slate-800 mt-4 pt-2"></div>
     {% if user.is_admin %}

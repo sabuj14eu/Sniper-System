@@ -184,7 +184,7 @@ def main(argv=None) -> int:
     row("order-book freshness (stored)", PASS if h["order_book"]["state"] == "LIVE" else UNK, json.dumps(h["order_book"]))
     row("latest signal time", UNK if h["latest_signal"]["real"] is None else PASS, json.dumps(h["latest_signal"]))
     row("last completed candle", PASS if h["last_completed_candle"] else UNK, str(h["last_completed_candle"]))
-    row("configuration version", PASS, f"{h['config_version']} alerts_enabled={h['alerts_enabled']} operator_channel={h['operator_channel']} universe rule {urule['version']}")
+    row("configuration version", PASS, f"{h['config_version']} alerts_enabled={h['alerts_enabled']} operator_channel={h['operator_channel']}{' (' + h['operator_channel_source'] + ')' if h.get('operator_channel_source') else ''} universe rule {urule['version']}")
     from cryptohunter.readmodel import universe_snapshots, universe_summary
 
     snaps = universe_snapshots(db, 1)

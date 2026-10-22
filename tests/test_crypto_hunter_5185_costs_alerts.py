@@ -278,3 +278,34 @@ def test_every_lifecycle_change_survives_a_fresh_session(client):
     assert s.status == "COMPLETED" and s.result_r == 2.5 and (s.entry, s.sl) == (100.1, 99.1) and s.tp1_reached
     assert [e.kind for e in db.query(ChSignalEvent).filter_by(signal_id=sid).order_by(ChSignalEvent.seq).all()] == ["NEW", "ACTIVE", "TRIGGERED", "COMPLETED"]
     db.close()
+
+
+def test_the_operator_channel_inherits_stock_hunters_env_only_when_its_own_is_empty(client, monkeypatch):
+    """2026-10-22 (Shyam): the box already holds a Telegram channel under BB_STOCKHUNTER_TELEGRAM_*; Crypto Hunter uses it
+    when its own names are empty, says so, and never when told not to. Values never reach a log: only the SOURCE is named."""
+    from cryptohunter.settings import CryptoHunterSettings
+
+    for k in ("BB_CRYPTOHUNTER_TELEGRAM_BOT_TOKEN", "BB_CRYPTOHUNTER_TELEGRAM_CHAT_ID", "BB_STOCKHUNTER_TELEGRAM_BOT_TOKEN", "BB_STOCKHUNTER_TELEGRAM_CHAT_ID"):
+        monkeypatch.delenv(k, raising=False)
+    assert CryptoHunterSettings().telegram_source == "" and CryptoHunterSettings().telegram_bot_token == ""
+    monkeypatch.setenv("BB_STOCKHUNTER_TELEGRAM_BOT_TOKEN", "sh-token")
+    monkeypatch.setenv("BB_STOCKHUNTER_TELEGRAM_CHAT_ID", "sh-chat")
+    s = CryptoHunterSettings()
+    assert (s.telegram_bot_token, s.telegram_chat_id) == ("sh-token", "sh-chat") and s.telegram_source.startswith("inherited from BB_STOCKHUNTER_TELEGRAM_*")
+    assert "sh-token" not in s.telegram_source and "sh-chat" not in s.telegram_source
+    # half a channel is no channel
+    monkeypatch.delenv("BB_STOCKHUNTER_TELEGRAM_CHAT_ID")
+    assert CryptoHunterSettings().telegram_bot_token == ""
+    monkeypatch.setenv("BB_STOCKHUNTER_TELEGRAM_CHAT_ID", "sh-chat")
+    # its own names win
+    own = CryptoHunterSettings(telegram_bot_token="ch-token", telegram_chat_id="ch-chat")
+    assert own.telegram_chat_id == "ch-chat" and own.telegram_source == "BB_CRYPTOHUNTER_TELEGRAM_*"
+    # the opt-out keeps the two channels apart
+    assert CryptoHunterSettings(telegram_inherit=False).telegram_bot_token == "" and CryptoHunterSettings(telegram_inherit=False).telegram_source == ""
+    # health names the source, not the value
+    from cryptohunter.health import service_health
+    from cryptohunter.config import load_thresholds
+    from tests.test_crypto_hunter_5185 import NOW, _db
+
+    h = service_health(_db(), NOW, s, load_thresholds())
+    assert h["operator_channel"] is True and h["operator_channel_source"].startswith("inherited") and "sh-token" not in str(h)

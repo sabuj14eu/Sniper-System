@@ -17,7 +17,7 @@
 | `BB_CRYPTOHUNTER_PROVIDER` | synthetic | `binance` for the real public feed; `synthetic` = TEST DATA, never alerted |
 | `BB_CRYPTOHUNTER_BINANCE_BASE_URL` / `_FALLBACK_URL` | data-api.binance.vision / api.binance.com | public hosts |
 | `BB_CRYPTOHUNTER_WEIGHT_BUDGET_PER_MIN` | 3000 | soft budget under the 6000/min limit |
-| `BB_CRYPTOHUNTER_TELEGRAM_BOT_TOKEN` / `_CHAT_ID` | empty | the CRYPTO operator channel (separate from Stock Hunter) |
+| `BB_CRYPTOHUNTER_TELEGRAM_BOT_TOKEN` / `_CHAT_ID` | empty | the CRYPTO operator channel; when EMPTY and `BB_CRYPTOHUNTER_TELEGRAM_INHERIT` is true (default), Stock Hunter's `BB_STOCKHUNTER_TELEGRAM_*` channel is used (Shyam, 2026-10-22); the verify row names the source |
 | `BB_CRYPTOHUNTER_ALERTS_ENABLED` | true | kill switch for every Crypto Hunter alert |
 | `BB_CRYPTOHUNTER_NEW_PER_DAY_SCANNER` | 5 | global NEW-setup alert cap per UTC day |
 | `BB_CRYPTOHUNTER_DAILY_CAP` | 5 | the ceiling a subscriber can never raise |
