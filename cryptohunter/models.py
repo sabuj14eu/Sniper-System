@@ -13,7 +13,7 @@ from __future__ import annotations
 
 from datetime import date, datetime
 
-from sqlalchemy import JSON, Boolean, Date, DateTime, Float, Integer, String, Text, UniqueConstraint
+from sqlalchemy import JSON, BigInteger, Boolean, Date, DateTime, Float, Integer, String, Text, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.database import Base
@@ -112,7 +112,9 @@ class ChBookSnapshot(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     symbol: Mapped[str] = mapped_column(String(24), index=True)
     fetched_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, index=True)
-    last_update_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    # BIGINT: Binance's lastUpdateId passed 2^31 long ago (BTCUSDT 101,773,543,105 on 2026-10-22). Postgres refused the
+    # INSERT and every scan was INCOMPLETE for an hour; sqlite never objects, so the verify script checks the live type.
+    last_update_id: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
     best_bid: Mapped[float | None] = mapped_column(Float, nullable=True)
     best_ask: Mapped[float | None] = mapped_column(Float, nullable=True)
     spread_bps: Mapped[float | None] = mapped_column(Float, nullable=True)

@@ -83,6 +83,13 @@ a `universe summary` row ("N admitted of M · excluded by: …") and the summary
 channel the box already holds under `BB_STOCKHUNTER_TELEGRAM_*` (`BB_CRYPTOHUNTER_TELEGRAM_INHERIT=false` keeps them apart);
 the health row, verify row and settings page name the SOURCE, never a value. Every message stays prefixed CRYPTO HUNTER.
 The left-menu CRYPTO HUNTER group is a fold-away, numbered group (open on its own pages). No threshold, cap or risk value moved.
+**Schema fix (2026-10-22 10:00–11:0xZ, production):** `ch_book_snapshots.last_update_id` was INTEGER; Binance's
+`lastUpdateId` is ~1.0e11, postgres refused the INSERT (`NumericValueOutOfRange`) and every scan from 10:00Z was
+INCOMPLETE (stored candles went STALE for an hour; no signal, card or alert was written from stale data — the pages said
+BLOCKED). The model is now BIGINT and the verify script has a `schema ch_book_snapshots.last_update_id` row that reads the
+LIVE column type (sqlite never objects, so a test alone could not catch it). **Migration (before the restart):**
+
+    docker compose exec -T db psql -U brotherbot -d brotherbot -c "ALTER TABLE ch_book_snapshots ALTER COLUMN last_update_id TYPE BIGINT;"
 
 ## 5.184 — Stock Hunter FREEZE: the seven-day observation (2026-10-22 → 2026-10-28); the loop reads its clock per job; the report keys by gate and splits exits
 

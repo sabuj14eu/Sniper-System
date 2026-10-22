@@ -173,6 +173,20 @@ def main(argv=None) -> int:
     from cryptohunter.health import service_health
 
     h = service_health(db, now, s, cfg)
+    # 3a. schema: the exchange's lastUpdateId exceeds 32 bits; the stored column must be BIGINT (postgres refuses otherwise)
+    try:
+        from sqlalchemy import inspect as sa_inspect
+
+        bind = db.get_bind()
+        col = next(c for c in sa_inspect(bind).get_columns("ch_book_snapshots") if c["name"] == "last_update_id")
+        typ = str(col["type"]).upper()
+        if bind.dialect.name == "postgresql":
+            row("schema ch_book_snapshots.last_update_id", PASS if "BIGINT" in typ else FAIL,
+                f"{typ} on postgresql" + ("" if "BIGINT" in typ else " — run: ALTER TABLE ch_book_snapshots ALTER COLUMN last_update_id TYPE BIGINT;"))
+        else:
+            row("schema ch_book_snapshots.last_update_id", PASS, f"{typ} on {bind.dialect.name} (64-bit integers)")
+    except Exception as exc:  # noqa: BLE001
+        row("schema ch_book_snapshots.last_update_id", UNK, f"could not inspect: {exc}")
     row("service health (heartbeats)", PASS if h["service"]["state"] in ("LIVE",) else UNK if h["service"]["state"] == "UNKNOWN" else FAIL,
         f"state={h['service']['state']} enabled={h['service']['enabled']} scan={h['jobs']['scan']['state']} deliver={h['jobs']['deliver']['state']} "
         f"outcomes={h['jobs']['outcomes']['state']} controls={h['controls']}")

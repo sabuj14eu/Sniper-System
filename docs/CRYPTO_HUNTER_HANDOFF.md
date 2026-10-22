@@ -88,6 +88,10 @@ and logs every moved key; a hand-flipped `validated: true` is refused.
 - **Clock skew SKIPPED runs**: fix the box clock (`timedatectl`, chrony); the exchange clock is the second witness.
 - **Stale witnesses / STALE runs**: the candle feed lags; check `ch_provider_events`; no card is pending meanwhile.
 - **Schema DOWN at /readyz**: the guard names the missing column; apply the DDL it prints, restart app.
+- **Scan INCOMPLETE with `NumericValueOutOfRange` on `INSERT INTO ch_book_snapshots`** (seen 2026-10-22 10:00Z): the
+  column was INTEGER and Binance's `lastUpdateId` is ~1e11. Run `ALTER TABLE ch_book_snapshots ALTER COLUMN
+  last_update_id TYPE BIGINT;` (the guard checks presence, not width — the verify row `schema
+  ch_book_snapshots.last_update_id` does). Candles backfill on the next COMPLETE scan; nothing was written from stale data.
 - **Duplicate-looking signals**: ids are deterministic per (UTC day, pair, family, direction, level); a second row
   for the same setup cannot exist — check the level moved (a REVISION event) before suspecting the key.
 - History is never reset by a command; `candles.prune` keeps 60 days of 5m / 180 days of 15m only.

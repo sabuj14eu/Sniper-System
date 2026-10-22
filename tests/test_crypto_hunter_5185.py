@@ -517,3 +517,23 @@ def test_stablecoin_and_tokenized_stock_bases_are_excluded_with_the_reason_and_t
     ch = db.query(ChConfigChange).filter(ChConfigChange.key == "universe-rule.version").one()
     assert ch.from_version == "oldrule00001" and ch.to_version == rule["version"] and ch.created_at is not None and "not stored" in ch.reason
     db.close()
+
+
+def test_the_book_snapshot_keeps_a_64_bit_exchange_update_id(client):
+    """Production 2026-10-22 10:00Z: Binance's lastUpdateId (BTCUSDT 101,773,543,105) overflowed an INTEGER column on
+    postgres and every scan was INCOMPLETE for an hour. The column is BIGINT; a real-sized id round-trips."""
+    from sqlalchemy import BigInteger
+
+    from cryptohunter.book import store
+    from cryptohunter.models import ChBookSnapshot
+
+    assert isinstance(ChBookSnapshot.__table__.c.last_update_id.type, BigInteger)
+    db = _db()
+    _wipe(db)
+    big = 101_773_543_105
+    a = {"status": "OK", "last_update_id": big, "best_bid": 81820.13, "best_ask": 81820.14, "spread_bps": 0.001, "bid_depth_quote": 623821.65,
+         "ask_depth_quote": 198859.19, "imbalance": 0.52, "band_pct": 0.5, "levels": 100}
+    row = store(db, "BTCUSDT", a, "binance", "scan-test", NOW)
+    db.commit()
+    assert db.query(ChBookSnapshot).filter_by(id=row.id).one().last_update_id == big
+    db.close()
