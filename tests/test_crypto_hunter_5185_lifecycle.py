@@ -248,9 +248,26 @@ def test_the_daily_new_setup_limit_and_the_missed_entry_rule(client):
     from cryptohunter.models import ChSignal
     from cryptohunter.provider.synthetic import SyntheticProvider
 
+    from cryptohunter.config import load_thresholds
+    from cryptohunter.models import ChAlert
+    from cryptohunter.scanner import run_scan
+
     db = _db()
     _wipe(db)
+    # 2026-10-22 (Shyam): NO daily setup limit — every qualified plan is written and judged on paper for the 7-day review;
+    # the ALERT cap (5 NEW-setup alerts per UTC day) is a different rule and still holds
     run = _scan(db, SyntheticProvider(extra_setups=8))
+    rows = _rows(db, run)
+    assert run.counts["qualified"] >= 6 and run.counts["day_limit"] == 0 and not any(c.status == "DAY_LIMIT" for c in rows.values())
+    written = db.query(ChSignal).filter_by(utc_day=date(2026, 10, 21)).count()
+    assert written >= 6
+    op = db.query(ChAlert).filter(ChAlert.kind == "NEW", ChAlert.recipient == "operator").all()
+    assert len(op) == written and sum(1 for a in op if a.status in ("PENDING", "SENT")) == 5 and sum(1 for a in op if a.status == "CAPPED") == written - 5
+    # a configured limit still works the old way
+    _wipe(db)
+    cfg = load_thresholds()
+    cfg["limits"] = {**cfg["limits"], "max_new_setups_per_utc_day": 5}
+    run = run_scan(db, SyntheticProvider(extra_setups=8), NOW, _settings(), cfg=cfg)
     rows = _rows(db, run)
     assert run.counts["qualified"] + run.counts["day_limit"] >= 6
     assert db.query(ChSignal).filter_by(utc_day=date(2026, 10, 21)).count() == 5 and run.counts["day_limit"] >= 1

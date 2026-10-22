@@ -26,7 +26,7 @@
 </div>
 <div class="text-xs text-slate-500 mb-1">session {{ p.session.name }} ({{ p.session.start }}–{{ p.session.end }} UTC) · page written <b class="text-slate-300">{{ p.written_at_z }}</b>
   {% if p.run %}· last scan {{ p.run.run_id }} {{ chip(p.run.status) }} started {{ p.run.started_at_z }}, <b class="text-slate-300">its data to {{ p.run.data_ts_z or '?' }}</b> (a completed scan is not a current quote) · market {{ p.run.market }}{% endif %}</div>
-<div class="text-xs text-slate-500 mb-3">Today (UTC): {{ p.counts.today_new_setups }} new setups written of a limit of {{ p.counts.day_limit }} · {{ p.counts.today_alerted }} alerted of a cap of {{ p.counts.alert_cap }} ·
+<div class="text-xs text-slate-500 mb-3">Today (UTC): {{ p.counts.today_new_setups }} new setups written{% if p.counts.day_limit %} of a limit of {{ p.counts.day_limit }}{% else %} (no daily setup limit — every qualified plan is judged on paper){% endif %} · {{ p.counts.today_alerted }} alerted of a cap of {{ p.counts.alert_cap }} ·
   <b class="text-slate-300">{{ p.counts.pending }} pending</b> (max {{ p.max_pending }}, every check passed now) · {{ p.counts.in_progress }} in progress · {{ p.counts.gone }} gone — kept in <a href="{{ prefix }}/signals" class="text-brand">signals</a>{% if not p.show_all %}; <a href="{{ prefix }}/cards?all=1" class="text-brand">show them here</a>{% else %}; <a href="{{ prefix }}/cards" class="text-brand">hide</a>{% endif %}</div>
 {% include "dash/cryptohunter/_strip.html" %}
 {% if p.run and not p.run.ok %}<div class="mb-3 px-3 py-2 rounded-lg bg-amber-500/10 border border-amber-500/40 text-amber-300 text-sm">BLOCKED — DATA NOT RELIABLE: {{ p.run.reason }}. No card is pending until a fresh scan completes; old prices are not current.</div>{% endif %}

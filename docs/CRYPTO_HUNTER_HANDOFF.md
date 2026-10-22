@@ -118,8 +118,8 @@ Stock Hunter continues unaffected throughout (own container, own tables).
 ## 9. State at handoff — 2026-10-22 17:30Z (observation day 1 of 7)
 
 Deployed on the box: 931e527 (verified by its strings on the pages). Pushed, CI green, NOT yet deployed: d8baf35
-(fold-away left menu) and the pending-card staleness fix below. Thresholds **bd8f8057015d** (UNTESTED, frozen for the
-observation), universe rule **660bc7d02485** (22 admitted of 730). Operator channel ON, inherited from
+(fold-away left menu) and the pending-card staleness fix below. Thresholds **d832372a4fed** since 2026-10-22 17:5xZ (was bd8f8057015d; the only change is
+`limits.max_new_setups_per_utc_day` 5 → 0 = no limit, Shyam's decision so the review has a sample; UNTESTED, otherwise frozen), universe rule **660bc7d02485** (22 admitted of 730). Operator channel ON, inherited from
 `BB_STOCKHUNTER_TELEGRAM_*`.
 
 Defects found and fixed today, all documented in CHANGELOG 5.185: non-ASCII spot symbols (-1100); stablecoin and

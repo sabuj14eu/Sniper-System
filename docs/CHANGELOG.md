@@ -110,6 +110,13 @@ judging it (the same thing hid SOXLBUSDT at 09:57Z). The limit is for the pair's
 data current now?"); the plan's own age is shown ("plan age"), never judged. Read model + card label only; no lifecycle,
 fill, expiry or threshold rule moved. Test: a 41-min-old plan with fresh candles is pending, with stale candles it is
 not, and the window still ends it.
+**Daily setup limit removed (Shyam, 2026-10-22 17:5xZ, explicit decision):** `limits.max_new_setups_per_utc_day` 5 → 0
+(0 = no limit). Reason: at one or two written plans a day the 7-day review would have no sample; every QUALIFIED row is
+now written and judged on paper. The ALERT cap is a different rule and is unchanged (5 NEW-setup alerts per UTC day;
+further plans get CAPPED outbox rows, judged but not messaged). Thresholds hash **bd8f8057015d → d832372a4fed**; the
+change row (key, old, new, both hashes, timestamp) is written by the first scan after the deploy; every signal names
+the version it ran under, so the review can cut by version. No family, gate, cost, level or lifecycle value moved.
+Candidates already recorded DAY_LIMIT today stay as recorded (history is not rewritten); the next scan re-evaluates them.
 
 ## 5.184 — Stock Hunter FREEZE: the seven-day observation (2026-10-22 → 2026-10-28); the loop reads its clock per job; the report keys by gate and splits exits
 

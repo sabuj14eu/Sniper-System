@@ -110,7 +110,8 @@ sessions:                           # UTC labels for reports — not gates; cryp
 trading_windows: []                 # empty = alerts allowed around the clock; e.g. [{name: EU_US, start: "07:00", end: "22:00"}]
 
 limits:
-  max_new_setups_per_utc_day: 5     # a QUALIFIED row beyond this is recorded DAY_LIMIT, not written as a signal
+  max_new_setups_per_utc_day: 0     # 0 = NO LIMIT (Shyam, 2026-10-22 17:5xZ): every QUALIFIED row is written and judged on paper so the
+                                    # 7-day review has a sample; was 5 (a row beyond it was recorded DAY_LIMIT). The ALERT cap below stays.
   max_new_alerts_per_utc_day: 5     # the global alert cap (also BB_CRYPTOHUNTER_NEW_PER_DAY_SCANNER)
   max_pending_cards: 4
   max_universe: 60                  # the most liquid admitted pairs evaluated per cycle

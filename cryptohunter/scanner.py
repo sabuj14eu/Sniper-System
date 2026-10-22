@@ -340,9 +340,9 @@ def _cycle(db, provider, now, s, cfg, urule, run, hb, record, calls0) -> ChScanR
         if c.status == QUALIFIED and best_by_key[(c.symbol, c.direction)] is not c:
             c.status, c.reject_reason = DUPLICATE, f"superseded by {best_by_key[(c.symbol, c.direction)].family} (higher score)"
     day = utc_day(now)
-    day_limit = int((cfg.get("limits") or {}).get("max_new_setups_per_utc_day", 5))
+    day_limit = int((cfg.get("limits") or {}).get("max_new_setups_per_utc_day", 0) or 0)   # 0 = no limit (Shyam, 2026-10-22)
     existing_ids = {s_.signal_id for s_ in db.query(ChSignal).filter(ChSignal.utc_day == day, ChSignal.data_source == provider.name).all()}
-    budget = max(0, day_limit - len(existing_ids))
+    budget = None if day_limit <= 0 else max(0, day_limit - len(existing_ids))   # the ALERT cap is separate and unchanged (alerts.enqueue)
     from cryptohunter.signals import signal_id as _sid
 
     for c in sorted([c for c in rows if c.status == QUALIFIED], key=lambda c: -(c.score or 0)):
@@ -350,10 +350,11 @@ def _cycle(db, provider, now, s, cfg, urule, run, hb, record, calls0) -> ChScanR
         sid = _sid(day, c.symbol, c.family, c.direction, float(fam.get("level") if fam.get("level") is not None else c.entry))
         if sid in existing_ids:
             continue                       # the same setup seen again: it already holds its place
-        if budget <= 0:
+        if budget is not None and budget <= 0:
             c.status, c.reject_reason = DAY_LIMIT, f"the day's new-setup limit ({day_limit} per UTC day) is reached — recorded, not written as a signal"
             continue
-        budget -= 1
+        if budget is not None:
+            budget -= 1
         existing_ids.add(sid)
     db.add_all(rows)
     db.flush()

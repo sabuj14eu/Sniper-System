@@ -155,7 +155,7 @@ config restricts when a NEW alert may be sent (empty = always). Crypto has no cl
 
 ## 15. Daily limits (spec §5, §6)
 
-5 new setups per UTC day (DAY_LIMIT beyond, recorded, not written as a signal) · 5 NEW-setup alerts per UTC day
+no daily setup limit since 2026-10-22 (was 5; DAY_LIMIT beyond, recorded — see the §16 ledger) · 5 NEW-setup alerts per UTC day
 (CAPPED beyond) · 4 pending cards (beyond: "beyond the best 4 by score (ordering only)"). Separate controls.
 Zero is a valid day: `NO QUALIFIED SETUPS — WAIT` / `NO CARD`.
 
@@ -170,3 +170,4 @@ entered below with date, defect, change, and the statement that no historical ro
 | date | defect | change | history rewritten? |
 |---|---|---|---|
 | 2026-10-21 23:0xZ (effective at the first scan after the deploy; its run row names the new rule version) | the first real snapshot admitted stablecoin pairs (USD1USDT, RLUSDUSDT) and tokenized-stock tokens (SPCXBUSDT, SOXLBUSDT, SNDKBUSDT, CRCLBUSDT): no structure to trade, seats taken from real pairs | `config/crypto_universe.yaml`: `exclude_bases` + USD1, RLUSD (stablecoin); new `exclude_bases_tokenized_stocks` [SPCX, SOXL, SNDK, CRCL, each also with the trailing-B spelling Binance uses for the base]; universe rule hash **458e3d590ffc → 660bc7d02485**; the rule is now versioned in `ch_config_versions` (kind universe-rule) with per-key rows in `ch_config_changes`; a rule change builds a NEW snapshot at the next scan. Thresholds hash bd8f8057015d unchanged; no family, gate, cost, cap or lifecycle value moved. Decided by Shyam. | **No.** Old snapshot rows, signals, cards and performance rows are untouched; the old snapshot stays queryable under its id and rule version. |
+| 2026-10-22 17:5xZ (effective at the first scan after the deploy) | one or two written plans a day: the 7-day review would have no sample (five READY rows recorded DAY_LIMIT at 17:25Z alone) | `config/crypto_hunter.yaml` `limits.max_new_setups_per_utc_day` 5 → 0 (no limit); thresholds hash **bd8f8057015d → d832372a4fed**; the ALERT cap (5/UTC day) unchanged; nothing else moved. Decided by Shyam. | **No.** DAY_LIMIT rows already recorded stay; signals name their config version, so the review cuts by version. |

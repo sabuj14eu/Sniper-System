@@ -393,7 +393,7 @@ def session_cards(db: Session, now: datetime, cfg: dict | None = None, limit: in
     today_alerted = (db.query(func.count(func.distinct(ChAlert.signal_id))).filter(ChAlert.kind == "NEW", ChAlert.cap_day == day,
                                                                                   ChAlert.status.in_(("PENDING", "SENDING", "SENT"))).scalar() or 0)
     counts = {"shown": len(cards), "pending": len(pending), "in_progress": len(in_progress), "gone": len(gone), "today_new_setups": today_new,
-              "today_alerted": today_alerted, "day_limit": int((cfg.get("limits") or {}).get("max_new_setups_per_utc_day", 5)),
+              "today_alerted": today_alerted, "day_limit": int((cfg.get("limits") or {}).get("max_new_setups_per_utc_day", 0) or 0),
               "alert_cap": int((cfg.get("limits") or {}).get("max_new_alerts_per_utc_day", 5)), "run_qualified": (run.counts or {}).get("qualified") if run else None}
     return {"utc_day": day.isoformat(), "session": session_of(now, cfg.get("sessions")), "written_at": _iso(now), "written_at_z": _z(now), "max_pending": max_pending,
             "run": None if run is None else {"run_id": run.run_id, "status": run.status, "started_at_z": _z(run.started_at), "data_ts_z": _z(run.data_ts),
