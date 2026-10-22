@@ -28,10 +28,12 @@ def run_gates(fr, direction: str, m, lv, cost, book: dict, ctx: dict, clock: dic
     # A — DATA: every timeframe fresh and closed, the clock witnessed, the label known, the book (when required) current
     stale = [tf for tf, f in m.tf_fresh.items() if f["state"] != "LIVE"]
     book_required = bool(g.get("order_book_required", True))
-    book_age = None
-    if book.get("fetched_at"):
+    max_age = float(g.get("max_book_age_s", 120))
+    book_age = book.get("age_s")                       # measured at the fetch on the provider's clock (scanner)
+    if book_age is None and book.get("fetched_at"):    # older evidence without it: against `now`, same rule
         book_age = round((now - datetime.fromisoformat(book["fetched_at"])).total_seconds(), 1)
-    book_ok = (book.get("status") == "OK" and book_age is not None and book_age <= float(g.get("max_book_age_s", 120)))
+    # a NEGATIVE age means the snapshot is stamped after the clock it is judged by — a clock-order fault, never "fresh"
+    book_ok = (book.get("status") == "OK" and book_age is not None and 0 <= book_age <= max_age)
     a_fail = []
     if stale:
         a_fail.append(f"stale/unknown timeframes {stale}")
@@ -40,7 +42,10 @@ def run_gates(fr, direction: str, m, lv, cost, book: dict, ctx: dict, clock: dic
     if data_label not in ("LIVE", "SYNTHETIC", "FIXTURE"):
         a_fail.append(f"data label {data_label}")
     if book_required and not book_ok:
-        a_fail.append(f"order book {book.get('status')} age {book_age}s (max {g.get('max_book_age_s', 120)})")
+        if book_age is not None and book_age < 0:
+            a_fail.append(f"order book stamped {abs(book_age)}s AFTER the evaluation clock — clock order inconsistent, not fresh (max age {max_age:g}s)")
+        else:
+            a_fail.append(f"order book {book.get('status')} age {book_age}s (max {max_age:g})")
     if m.data_ts is not None and aware(m.data_ts) > now:
         a_fail.append("candle close time is in the future — clock discrepancy")
     out.append(_g("A data", FAIL if a_fail else PASS, "; ".join(a_fail) if a_fail else "every timeframe fresh and closed; clock witnessed; book current",

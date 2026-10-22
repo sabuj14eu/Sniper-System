@@ -278,6 +278,9 @@ class SyntheticProvider:
             out.append(BookTicker(symbol=s[0], bid=px - half, bid_qty=1000 / px, ask=px + half, ask_qty=1000 / px, received_at=self.now))
         return out
 
+    def wall_now(self) -> datetime:
+        return self.now
+
     def depth(self, symbol: str, limit: int = 100) -> Depth:
         self._calls += 1
         s = self._spec(symbol)

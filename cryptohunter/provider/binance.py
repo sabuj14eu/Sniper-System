@@ -100,6 +100,10 @@ class BinanceProvider:
         self._banned_until: datetime | None = None
         self.last_headers: dict = {}
 
+    def wall_now(self) -> datetime:
+        """The clock that stamps every `received_at`; an age is measured against THIS, never against a cycle's start time."""
+        return self._clock()
+
     # ── plumbing ────────────────────────────────────────────────────────
     def calls_made(self) -> int:
         return self._calls

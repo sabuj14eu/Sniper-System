@@ -15,7 +15,7 @@
     <div><span class="text-slate-500">Scans</span> {{ r.candidates.runs }} · <span class="text-slate-500">candidate rows</span> {{ r.candidates.total }}</div>
     <div><span class="text-slate-500">Qualified (signals)</span> {{ r.signals.qualified }} · <span class="text-slate-500">alerts sent</span> {{ r.signals.alerted_operator_sent }} · <span class="text-slate-500">capped</span> {{ r.signals.alerts_capped }} · <span class="text-slate-500">suppressed</span> {{ r.signals.alerts_suppressed }}</div>
     <div><span class="text-slate-500">Entries reached</span> {{ r.signals.entered }} · <span class="text-slate-500">waiting</span> {{ r.signals.waiting }} · <span class="text-slate-500">unfilled</span> {{ r.signals.unfilled }} (invalidated {{ r.signals.invalidated }} · window {{ r.signals.expired_unfilled }})</div>
-    <div><span class="text-slate-500">Resolved</span> <b class="text-white">{{ q.n }}</b> · <span class="text-slate-500">open</span> {{ r.signals.open }} · <span class="text-slate-500">ambiguous</span> {{ r.signals.ambiguous }} · <span class="text-slate-500">expired after entry</span> {{ r.signals.expired_after_entry }}</div>
+    <div><span class="text-slate-500">Resolved</span> <b class="text-white">{{ q.n }}</b> · <span class="text-slate-500">in trade (entered, not yet resolved)</span> {{ r.signals.open }} · <span class="text-slate-500">ambiguous</span> {{ r.signals.ambiguous }} · <span class="text-slate-500">expired after entry</span> {{ r.signals.expired_after_entry }}</div>
     <div><span class="text-slate-500">Wins / losses / BE</span> {{ q.wins }} / {{ q.losses }} / {{ q.breakeven }} (n={{ q.n }})</div>
     <div><span class="text-slate-500">Win rate</span> {{ q.win_rate_pct if q.win_rate_pct is not none else '—' }}% of {{ q.win_rate_denominator }}</div>
     <div><span class="text-slate-500">Mean / median R (gross)</span> {{ q.mean_r if q.mean_r is not none else '—' }} / {{ q.median_r if q.median_r is not none else '—' }}</div>
@@ -36,7 +36,7 @@
   <label>From<input type="date" name="from" value="{{ d_from }}" class="mt-1 block bg-slate-800 border border-slate-700 rounded-lg px-2 py-1.5"></label>
   <label>To<input type="date" name="to" value="{{ d_to }}" class="mt-1 block bg-slate-800 border border-slate-700 rounded-lg px-2 py-1.5"></label>
   <button class="bg-brand text-slate-950 font-bold px-3 py-1.5 rounded-lg">Apply</button>
-  <span class="text-slate-500 ml-3">{{ perf.signals }} signals in range · {{ perf.open }} open · {{ perf.unfilled }} unfilled · {{ perf.ambiguous }} ambiguous (kept apart from resolved)</span>
+  <span class="text-slate-500 ml-3">{{ perf.signals }} signals in range · {{ perf.open }} not yet terminal (waiting for entry or in trade) · {{ perf.unfilled }} unfilled · {{ perf.ambiguous }} ambiguous (kept apart from resolved)</span>
 </form>
 {% macro cell(c) -%}
 <div class="bg-slate-900 border border-slate-800 rounded-xl p-4">

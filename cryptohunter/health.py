@@ -77,6 +77,7 @@ def service_health(db: Session, now: datetime, settings=None, cfg: dict | None =
     data_state = UNKNOWN if all(c["state"] == UNKNOWN for c in candles.values()) else (LIVE if all(c["state"] == LIVE for c in candles.values()) else STALE)
     book = db.query(ChBookSnapshot).order_by(ChBookSnapshot.fetched_at.desc()).first()
     book_age = round((now - aware(book.fetched_at)).total_seconds(), 1) if book else None
+    book_limit = float(((cfg or {}).get("gates") or {}).get("max_book_age_s", 120))   # the gate's own limit, not a display number
     last_sig = db.query(ChSignal).filter(ChSignal.data_source != "synthetic").order_by(ChSignal.created_at.desc()).first()
     last_syn = db.query(ChSignal).filter(ChSignal.data_source == "synthetic").order_by(ChSignal.created_at.desc()).first()
     controls = {c.key: c.value for c in db.query(ChControl).all()}
@@ -103,8 +104,9 @@ def service_health(db: Session, now: datetime, settings=None, cfg: dict | None =
         "latest_signal": {"real": aware(last_sig.created_at).isoformat() if last_sig else None, "synthetic": aware(last_syn.created_at).isoformat() if last_syn else None,
                           "real_id": last_sig.signal_id if last_sig else None},
         "last_completed_candle": max((c["close"] for c in candles.values() if c["close"]), default=None),
-        "order_book": {"state": UNKNOWN if book is None else (LIVE if book_age <= 600 else STALE), "age_s": book_age,
-                       "fetched_at": aware(book.fetched_at).isoformat() if book else None, "symbol": book.symbol if book else None},
+        "order_book": {"state": UNKNOWN if book is None else (LIVE if 0 <= book_age <= book_limit else STALE), "age_s": book_age, "limit_s": book_limit,
+                       "fetched_at": aware(book.fetched_at).isoformat() if book else None, "symbol": book.symbol if book else None,
+                       "note": "newest STORED depth snapshot; a setup is gated on a snapshot fetched for it in the same cycle"},
         "config_version": cfg_version, "controls": controls, "alerts_enabled": bool(s.alerts_enabled) and controls.get("alerts_paused") != "on",
         "operator_channel": bool(s.telegram_bot_token and s.telegram_chat_id), "operator_channel_source": getattr(s, "telegram_source", ""), "outbox": outbox,
     }

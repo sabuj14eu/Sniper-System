@@ -71,6 +71,9 @@ class FixtureProvider:
         return [BookTicker(b["symbol"], float(b["bidPrice"]), float(b["bidQty"]), float(b["askPrice"]), float(b["askQty"]), self.now)
                 for b in js if symbols is None or b["symbol"] in symbols]
 
+    def wall_now(self) -> datetime:
+        return self.now
+
     def depth(self, symbol: str, limit: int = 100) -> Depth:
         js = self._load(f"depth/{symbol}.json")
         return Depth(symbol, js.get("lastUpdateId"), [(float(p), float(q)) for p, q in js["bids"]], [(float(p), float(q)) for p, q in js["asks"]], self.now)

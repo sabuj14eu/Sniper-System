@@ -24,7 +24,7 @@ from __future__ import annotations
 
 import logging
 import uuid
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 
 from sqlalchemy.orm import Session
 
@@ -302,7 +302,13 @@ def _cycle(db, provider, now, s, cfg, urule, run, hb, record, calls0) -> ChScanR
                 try:
                     depth = provider.depth(sym, 100)
                     book = analyse_book(depth, float(gcfg.get("depth_band_pct", 0.5)))
-                    store_book(db, sym, book, provider.name, run.run_id, now)
+                    # 2026-10-22: the age is measured ON THE PROVIDER'S CLOCK at the moment of the fetch — the cycle's `now` is
+                    # minutes older than the fetch and gave NEGATIVE ages (-21 s), which `<= max` waved through. The gate reads
+                    # this number; a missing or negative age is not fresh.
+                    eval_at = aware(provider.wall_now()) if hasattr(provider, "wall_now") else datetime.now(timezone.utc)
+                    book["evaluated_at"] = eval_at.isoformat()
+                    book["age_s"] = round((eval_at - datetime.fromisoformat(book["fetched_at"])).total_seconds(), 1) if book.get("fetched_at") else None
+                    store_book(db, sym, book, provider.name, run.run_id, depth.received_at or now)
                 except ProviderError as exc:
                     record(exc.kind, exc.endpoint, exc.detail, exc.http_status)
                     book = {"status": "UNAVAILABLE", "why": f"{exc.kind}: {exc.detail[:80]}"}
@@ -373,10 +379,8 @@ def _cycle(db, provider, now, s, cfg, urule, run, hb, record, calls0) -> ChScanR
         if c.status != QUALIFIED:
             continue
         famcfg = (cfg.get("families") or {}).get(c.family) or {}
-        book_age = None
         b = (c.evidence or {}).get("book") or {}
-        if b.get("fetched_at"):
-            book_age = round((now - datetime.fromisoformat(b["fetched_at"])).total_seconds(), 1)
+        book_age = b.get("age_s")             # the age the gate judged, on the provider's clock (never recomputed against `now`)
         sig, ev = open_signal(db, c, run.run_id, day, session, eligible, block, provider.name, data_label, run.config_version, uinfo["snapshot_id"], now,
                               famcfg, lcfg, urows[c.symbol].tick_size, book_age)
         c.signal_id = sig.signal_id

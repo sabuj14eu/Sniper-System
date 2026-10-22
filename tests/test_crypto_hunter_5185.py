@@ -480,6 +480,9 @@ def test_stablecoin_and_tokenized_stock_bases_are_excluded_with_the_reason_and_t
     run = _scan(db, SyntheticProvider())
     rows = {u.symbol: u for u in db.query(ChUniverse).filter_by(snapshot_id=run.universe_snapshot_id).all()}
     assert rows["USD1USDT"].admitted is False and "stablecoin" in rows["USD1USDT"].reason
+    # an excluded base is never a CANDIDATE of the run, so no new signal can come from it (history stays, below)
+    cands = _rows(db, run)
+    assert "USD1USDT" not in cands and "SPCXBUSDT" not in cands and "SOLUSDT" in cands
     assert rows["SPCXBUSDT"].admitted is False and "tokenized stock" in rows["SPCXBUSDT"].reason
     assert rows["USD1USDT"].rule_version == rule["version"] and rows["USD1USDT"].rule.endswith("@" + rule["version"])
     summary = universe_summary(db, run.universe_snapshot_id)
@@ -536,4 +539,53 @@ def test_the_book_snapshot_keeps_a_64_bit_exchange_update_id(client):
     row = store(db, "BTCUSDT", a, "binance", "scan-test", NOW)
     db.commit()
     assert db.query(ChBookSnapshot).filter_by(id=row.id).one().last_update_id == big
+    db.close()
+
+
+def test_a_book_age_is_measured_on_the_providers_clock_and_a_negative_age_is_never_fresh(client):
+    """Production 2026-10-22: the cycle's `now` was captured at the start and the depth arrived ~21 s later, so the gate
+    computed -21 s and `<= 120` waved it through. The age is now measured at the fetch on the provider's own clock;
+    a negative age is a clock-order fault and blocks the row; the card carries the judged number; the strip judges
+    the newest STORED snapshot by the gate's configured limit."""
+    from cryptohunter.clock import aware
+    from cryptohunter.config import load_thresholds
+    from cryptohunter.health import service_health
+    from cryptohunter.models import ChBookSnapshot, ChSignal
+    from cryptohunter.provider.synthetic import SyntheticProvider
+
+    class StampedAfterTheClock(SyntheticProvider):
+        def depth(self, symbol, limit=100):
+            d = super().depth(symbol, limit)
+            d.received_at = self.now + timedelta(seconds=21)
+            return d
+
+    db = _db()
+    _wipe(db)
+    run = _scan(db, StampedAfterTheClock())
+    sol = _rows(db, run)["SOLUSDT"]
+    assert sol.status == "BLOCKED_DATA" and "AFTER the evaluation clock" in sol.reject_reason and sol.signal_id is None
+    assert sol.evidence["book"]["age_s"] == -21.0
+
+    class LateInTheCycle(SyntheticProvider):
+        def wall_now(self):
+            return self.now + timedelta(seconds=25)
+
+        def depth(self, symbol, limit=100):
+            d = super().depth(symbol, limit)
+            d.received_at = self.now + timedelta(seconds=21)
+            return d
+
+    _wipe(db)
+    run = _scan(db, LateInTheCycle())
+    sol = _rows(db, run)["SOLUSDT"]
+    assert sol.status == "QUALIFIED" and sol.signal_id, (sol.status, sol.reject_reason)
+    sig = db.query(ChSignal).filter_by(signal_id=sol.signal_id).one()
+    assert sig.book_age_s == 4.0 and sol.evidence["book"]["age_s"] == 4.0
+    snap = db.query(ChBookSnapshot).filter_by(run_id=run.run_id, symbol="SOLUSDT").one()
+    assert aware(snap.fetched_at) == NOW + timedelta(seconds=21)          # the receive time, not the cycle start
+    cfg = load_thresholds()
+    h = service_health(db, NOW + timedelta(seconds=21 + 100), _settings(), cfg)
+    assert h["order_book"]["state"] == "LIVE" and h["order_book"]["limit_s"] == 120.0
+    h = service_health(db, NOW + timedelta(seconds=21 + 229), _settings(), cfg)
+    assert h["order_book"]["state"] == "STALE" and h["order_book"]["age_s"] == 229.0
     db.close()

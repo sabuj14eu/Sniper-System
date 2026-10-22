@@ -12,7 +12,7 @@
     <div class="font-semibold text-white mb-1">{{ s.decision }}</div>
     <div class="text-xs text-slate-400">{{ s.status_reason or s.entry_state_reason }}</div>
     <div class="text-xs text-slate-500 mt-3">{{ s.signal_id }}<br>{{ s.family }} · {{ s.order_type }} · {{ s.market }} · day {{ s.utc_day }} · session {{ s.session }}<br>config {{ s.config_version }} · universe {{ s.universe_snapshot_id }} · source <b class="text-slate-300">{{ s.data_source }}</b> ({{ s.data_label }}, age {{ s.data_age_min }} min at creation)</div>
-    <div class="text-xs text-slate-500 mt-2">candle close {{ s.qualified_at_z }} · created {{ s.created_at_z }} · window to {{ s.expires_at_z }}{% if s.max_hold_until %} · max hold {{ s.max_hold_until[:16]|replace('T',' ') }}Z{% endif %}</div>
+    <div class="text-xs text-slate-500 mt-2">trigger candle (closed) {{ s.qualified_at_z }} · created {{ s.created_at_z }} · window to {{ s.expires_at_z }}{% if s.max_hold_until %} · max hold {{ s.max_hold_until[:16]|replace('T',' ') }}Z{% endif %}</div>
     <div class="text-xs mt-2">alert: {% if s.alert_eligible %}<span class="text-emerald-400">eligible</span>{% else %}<span class="text-slate-500">display only — {{ s.alert_block_reason }}</span>{% endif %}</div>
   </div>
   <div class="bg-slate-900 border border-slate-800 rounded-xl p-4">

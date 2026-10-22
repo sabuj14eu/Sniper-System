@@ -90,6 +90,19 @@ BLOCKED). The model is now BIGINT and the verify script has a `schema ch_book_sn
 LIVE column type (sqlite never objects, so a test alone could not catch it). **Migration (before the restart):**
 
     docker compose exec -T db psql -U brotherbot -d brotherbot -c "ALTER TABLE ch_book_snapshots ALTER COLUMN last_update_id TYPE BIGINT;"
+**Book-age clock fix (Shyam's audit, 2026-10-22 11:40Z):** the first real card said "book age -21 s at writing". Root cause:
+the depth snapshot is stamped `received_at` on the provider's wall clock at the fetch, but gate A measured its age against
+the CYCLE's `now` (captured at the start, minutes earlier), so the age was negative and `<= 120` passed it. Binance REST
+depth carries no exchange timestamp (only `lastUpdateId`), so receive time is the only stamp; the box clock itself was
+witnessed (skew -0.13 s). Now: the scanner measures the age AT THE FETCH on the provider's own clock (`wall_now()`, the
+same clock that stamps `received_at`), stores it once (`evidence.book.age_s`, `ChSignal.book_age_s`), gate A requires
+`0 <= age <= max_book_age_s` and names a negative age as a clock-order fault (BLOCKED_DATA), the stored snapshot carries
+the receive time, and the strip judges the newest STORED snapshot by the gate's configured limit (120 s) instead of a
+600 s display number, saying it is the stored one (a setup is gated on a snapshot fetched for it). Labels: "trigger
+candle (closed)" vs "newest stored 5m close"; performance "in trade" vs "not yet terminal". No threshold moved; the
+cost gate (DOGEUSDT 0.51 R > 0.35 R, RR net 1.31 < 1.5) stands. Tests: negative age blocks; late-cycle fetch measured on
+the provider clock passes with the judged age on the signal; strip LIVE/STALE at the configured limit; an excluded
+base is never a candidate of a run while its open signal keeps its lifecycle.
 
 ## 5.184 — Stock Hunter FREEZE: the seven-day observation (2026-10-22 → 2026-10-28); the loop reads its clock per job; the report keys by gate and splits exits
 
