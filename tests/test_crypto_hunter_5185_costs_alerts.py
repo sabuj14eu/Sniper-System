@@ -309,3 +309,49 @@ def test_the_operator_channel_inherits_stock_hunters_env_only_when_its_own_is_em
 
     h = service_health(_db(), NOW, s, load_thresholds())
     assert h["operator_channel"] is True and h["operator_channel_source"].startswith("inherited") and "sh-token" not in str(h)
+
+
+def test_a_pending_card_stays_pending_while_its_window_is_open_and_the_pairs_newest_candle_is_fresh(client):
+    """Production 2026-10-22 17:16Z: QNTUSDT was ACTIVE, waiting, window to 17:40Z, and the cards page said "0 pending":
+    the card judged the TRIGGER candle's age (216 min) against the 18-min data limit. That limit is for the pair's NEWEST
+    stored closed candle (is the data current now?); the plan's own age is information. No lifecycle rule changes."""
+    from cryptohunter.clock import aware
+    from cryptohunter.models import ChCandle, ChScanRun, ChSignal
+    from cryptohunter.provider.synthetic import SyntheticProvider
+    from cryptohunter.readmodel import session_cards
+    from tests.test_crypto_hunter_5185 import NOW, _db, _scan, _wipe
+
+    db = _db()
+    _wipe(db)
+    run = _scan(db, SyntheticProvider())
+    sig = db.query(ChSignal).filter(ChSignal.status.in_(("NEW", "ACTIVE")), ChSignal.entry_state == "WAITING_FOR_ENTRY").first()
+    assert sig is not None and aware(sig.expires_at) > NOW + timedelta(hours=1)
+    later = NOW + timedelta(minutes=41)
+    row = db.query(ChScanRun).filter_by(run_id=run.run_id).one()
+    row.started_at, row.data_ts = later - timedelta(minutes=1), later - timedelta(minutes=1)     # a fresh COMPLETE scan exists
+    db.commit()
+    # the pair's newest stored candle is 41 min old: NOT pending, and the block names the pair's candle, not the plan
+    page = session_cards(db, later)
+    card = next(c for c in page["all_cards"] if c["signal_id"] == sig.signal_id)
+    assert not card["valid"] and card["pending_block"].startswith("newest closed 5m candle of this pair is") and card["card"]["plan_age_min"] == 41.0
+    assert card["card"]["stale_now"] is True and "DATA NOT RELIABLE" in card["card"]["decision"]
+    # candles stored up to a minute ago (a later scan did that): the plan is 41 min old, the data is current → PENDING
+    last = db.query(ChCandle).filter_by(symbol=sig.symbol, tf="5m").order_by(ChCandle.open_time.desc()).first()
+    t0 = aware(last.open_time)
+    for k in range(1, 9):
+        ot = t0 + timedelta(minutes=5 * k)
+        if ot + timedelta(minutes=5) > later:
+            break
+        vals = {c.name: getattr(last, c.name) for c in ChCandle.__table__.columns if c.name != "id"}
+        vals.update(open_time=ot, close_time=ot + timedelta(minutes=5), open=last.close, high=last.close, low=last.close, close=last.close)
+        db.add(ChCandle(**vals))
+    db.commit()
+    page = session_cards(db, later)
+    card = next(c for c in page["all_cards"] if c["signal_id"] == sig.signal_id)
+    assert card["valid"] and card["pending_block"] == "" and card["card"]["plan_age_min"] == 41.0 and card["card"]["reference_age_min"] <= 6.0
+    assert sig.signal_id in {c["signal_id"] for c in page["pending"]} and page["counts"]["pending"] >= 1
+    # the window still ends the card: at the deadline it is no longer pending whatever the data age
+    page = session_cards(db, aware(sig.expires_at) + timedelta(minutes=1))
+    card = next(c for c in page["all_cards"] if c["signal_id"] == sig.signal_id)
+    assert not card["valid"]
+    db.close()

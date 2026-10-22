@@ -286,14 +286,18 @@ def trade_card(db: Session, signal_id: str, now: datetime, cfg: dict | None = No
     risk = abs(sg.entry - sg.sl)
     is_limit = sg.order_type == "LIMIT"
     to_entry = sign * (sg.price_at_qualify - sg.entry) if is_limit else sign * (sg.entry - sg.price_at_qualify)
-    age_now = round((now - aware(sg.qualified_at)).total_seconds() / 60, 1)
+    age_now = round((now - aware(sg.qualified_at)).total_seconds() / 60, 1)   # the PLAN's age — information, never a block
     grace = float((cfg.get("freshness") or {}).get("candle_grace_min", 3))
-    live_limit = 5 + grace + 2 * 5          # one candle + grace + two scan cadences
+    live_limit = 5 + grace + 2 * 5          # one candle + grace + two scan cadences — for the pair's NEWEST stored candle
     # the newest stored closed 5m candle of this pair, for "distance from the current verified reference price"
     last5 = db.query(ChCandle).filter(ChCandle.symbol == sg.symbol, ChCandle.tf == "5m").order_by(ChCandle.open_time.desc()).first()
     ref_price = last5.close if last5 else None
     ref_ts = aware(last5.open_time) + timedelta(minutes=5) if last5 else None
     ref_age = round((now - ref_ts).total_seconds() / 60, 1) if ref_ts else None
+    # 2026-10-22 (production, QNTUSDT): the card judged the TRIGGER candle's age against the data limit, so every pending
+    # card vanished 18 min after creation while its 4 h window was open and the lifecycle kept judging it. "Is the data
+    # current now?" is a question about the pair's NEWEST stored closed candle; the plan's own age is displayed, not judged.
+    stale_now = ref_age is None or ref_age > live_limit
     d.update({"card": {
         "market": "Binance SPOT", "broker_name": disp.get("broker_name", ""), "broker_symbol": (disp.get("broker_symbol_map") or {}).get(sg.symbol),
         "broker_note": disp.get("broker_note", ""), "timeframes": "4h structure · 1h context · 15m setup · 5m confirmation (closed candles)",
@@ -313,11 +317,11 @@ def trade_card(db: Session, signal_id: str, now: datetime, cfg: dict | None = No
         "expiry": d["expires_at_z"], "max_hold_until": _z(sg.max_hold_until),
         "cancel_if": [f"a 5m candle CLOSES through the invalidation level {sg.invalidation:.8g} before the entry is reached",
                       f"the entry window ends ({d['expires_at_z']})",
-                      f"the data behind the plan is older than {live_limit:.0f} min when you look, or the last scan is not COMPLETE",
+                      f"the pair's newest closed 5m candle is older than {live_limit:.0f} min when you look, or the last scan is not COMPLETE",
                       "the live spread is wider than the one recorded here, or the book has thinned"],
-        "age_now_min": age_now, "stale_now": age_now > live_limit, "live_limit_min": live_limit,
-        "decision": d["decision"] if (age_now <= live_limit or sg.status not in ("NEW", "ACTIVE")) else
-        "BLOCKED — DATA NOT RELIABLE (the candle behind this plan is too old to act on now)",
+        "age_now_min": age_now, "plan_age_min": age_now, "stale_now": stale_now, "live_limit_min": live_limit,
+        "decision": d["decision"] if (not stale_now or sg.status not in ("NEW", "ACTIVE")) else
+        "BLOCKED — DATA NOT RELIABLE (this pair's newest closed candle is too old to act on now)",
         "position_hint": cost.get("position") or {},
     }})
     return d
@@ -338,7 +342,7 @@ def pending_check(c: dict, now: datetime, run_ok: bool, run_reason: str) -> str:
     if aware(now) >= datetime.fromisoformat(c["expires_at"]):
         return f"window ended {c['expires_at_z']}"
     if k["stale_now"]:
-        return f"candle behind the plan is {k['age_now_min']} min old (limit {k['live_limit_min']}) — too stale to act on"
+        return f"newest closed 5m candle of this pair is {k['reference_age_min']} min old (limit {k['live_limit_min']}) — too stale to act on"
     if k.get("distance_now") is not None and k["distance_now"] < 0:
         return "MISSED — DO NOT CHASE: the price has passed the entry since the plan was written"
     return ""

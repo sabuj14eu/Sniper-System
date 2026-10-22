@@ -103,6 +103,13 @@ candle (closed)" vs "newest stored 5m close"; performance "in trade" vs "not yet
 cost gate (DOGEUSDT 0.51 R > 0.35 R, RR net 1.31 < 1.5) stands. Tests: negative age blocks; late-cycle fetch measured on
 the provider clock passes with the judged age on the signal; strip LIVE/STALE at the configured limit; an excluded
 base is never a candidate of a run while its open signal keeps its lifecycle.
+**Pending-card staleness fix (Shyam's audit, 2026-10-22 17:16Z):** QNTUSDT was ACTIVE, waiting for entry, window to
+17:40Z, and the cards page said "0 pending": the card judged the TRIGGER candle's age (216 min) against the 18-min data
+limit, so every pending card left the page 18 min after creation while its 4 h window was open and the lifecycle kept
+judging it (the same thing hid SOXLBUSDT at 09:57Z). The limit is for the pair's NEWEST stored closed 5m candle ("is the
+data current now?"); the plan's own age is shown ("plan age"), never judged. Read model + card label only; no lifecycle,
+fill, expiry or threshold rule moved. Test: a 41-min-old plan with fresh candles is pending, with stale candles it is
+not, and the window still ends it.
 
 ## 5.184 — Stock Hunter FREEZE: the seven-day observation (2026-10-22 → 2026-10-28); the loop reads its clock per job; the report keys by gate and splits exits
 

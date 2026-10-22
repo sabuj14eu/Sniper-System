@@ -114,3 +114,38 @@ Stock Hunter continues unaffected throughout (own container, own tables).
 - Any statistic on real data: there is none until the observation runs; the pages say PRELIMINARY / NO CARD.
 - The eight pages and the API are verified on the seeded test database with the synthetic market (tests + the
   smoke run in the PR), not yet on the box.
+
+## 9. State at handoff — 2026-10-22 17:30Z (observation day 1 of 7)
+
+Deployed on the box: 931e527 (verified by its strings on the pages). Pushed, CI green, NOT yet deployed: d8baf35
+(fold-away left menu) and the pending-card staleness fix below. Thresholds **bd8f8057015d** (UNTESTED, frozen for the
+observation), universe rule **660bc7d02485** (22 admitted of 730). Operator channel ON, inherited from
+`BB_STOCKHUNTER_TELEGRAM_*`.
+
+Defects found and fixed today, all documented in CHANGELOG 5.185: non-ASCII spot symbols (-1100); stablecoin and
+tokenized-stock bases admitted; `ch_book_snapshots.last_update_id` INTEGER overflow (migration applied on the box);
+book age measured against the cycle clock (negative ages); pending cards judged by the trigger candle's age.
+
+Observation rule (Shyam, 2026-10-22): nothing is reset; every scan, candidate, signal, event, outcome and alert stays
+stored; the seven-day report is read at the end (2026-10-28 23:59:59Z, day eight 2026-10-29) and only then is anything
+judged — and under n=20 the honest verdict is still LUCK. One resolved signal (UNIUSDT TP2, +2.51 R gross, +2.17 R net
+estimate) is a row, not evidence.
+
+Open decisions for Shyam: `UUSDT` (base U, trades at 1.0002) behaves like a stablecoin and is not excluded — add it
+under the documented defect-fix procedure or leave it; the "max 4 pending cards" limit is a display cap (best four by
+score), not a gate in the scanner (the alert cap of 5 per UTC day is the gate) — say if the scanner should refuse a
+sixth waiting plan. Deferred by decision: the investment digest.
+
+Read-only evidence commands (inside the container, no writes):
+
+    docker compose exec -T cryptohunter python -m scripts.crypto_hunter_verify            # health rows, no scan
+    docker compose exec -T app python - <<'PY'
+    from app.database import SessionLocal
+    from cryptohunter.models import ChSignal, ChSignalEvent, ChCandle
+    db = SessionLocal(); sid = "<signal id>"
+    s = db.query(ChSignal).filter_by(signal_id=sid).one()
+    print(s.status, s.entry_state, s.fill_price, s.triggered_at, s.status_candle_ts, s.result_r, s.cost_r, s.book_age_s)
+    for e in db.query(ChSignalEvent).filter_by(signal_id=sid).order_by(ChSignalEvent.seq): print(e.seq, e.kind, e.candle_ts, e.detail)
+    for c in db.query(ChCandle).filter(ChCandle.symbol == s.symbol, ChCandle.tf == "5m", ChCandle.open_time >= s.qualified_at,
+                                       ChCandle.open_time <= s.status_candle_ts).order_by(ChCandle.open_time): print(c.open_time, c.open, c.high, c.low, c.close)
+    PY
