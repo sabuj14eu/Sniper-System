@@ -1,3 +1,22 @@
+## 5.185 — Signal Feed: one page, every verdict the arms mirrored, in the words of v7's Telegram line
+
+**No schema change.** No strategy, threshold, gate, cost, cap or lifecycle rule changes. Read-only page.
+
+    cd /srv/brotherbot && git pull --ff-only && docker compose build --no-cache app && docker compose up -d app && sleep 60 && docker compose exec -T app python -c "import app; print(app.__version__)"
+
+Shyam, 2026-10-24: "tell me where I can see the list … if not have, make this list with one page". Built by the
+bot side (additive files only: `app/routers/feed.py`, `app/templates/dash/feed.html`, one nav line, one
+router registration).
+- **/feed** (Workspace → 🎯 Signal Feed): every `DecisionEvent` of the arms (v7 · v18 · mt5), newest first, as
+  cards shaped like v7's Telegram line — `🎯 <sensor> <dir> signal · <SYMBOL>` / From (the sensor, in v7's own
+  words) / Door (`pine_mirror` · `council_forward` · `independent_bot`, in words) / grade · tf · signal id ·
+  decision id / Entry · SL · TP · R:R / Verdict: status · gate · reason · ticket when placed · "the ARM refused ·
+  bridge HTTP n" for executor-stage rows. Filters: arm, door, sensor, symbol, rows (10–300). Counts by stance,
+  door and sensor over the rows shown.
+- Freshness Law: an absent field renders UNKNOWN; an empty feed says "nothing was mirrored", never "nothing
+  happened". Iron Rules 1 and 3: shows and counts, never clears, widens or dispatches.
+- Test `tests/test_feed.py` (3).
+
 ## 5.184 — Stock Hunter FREEZE: the seven-day observation (2026-10-22 → 2026-10-28); the loop reads its clock per job; the report keys by gate and splits exits
 
 **No schema change. No strategy, threshold, gate, cost, cap or lifecycle rule changes** — the control is
