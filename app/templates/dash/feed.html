@@ -1,0 +1,82 @@
+{% extends "dash/_base.html" %}
+{% block content %}
+{# 🎯 SIGNAL FEED (v5.185) — READ-ONLY mirror of every verdict v7 and the brain posted, newest first,
+   in the words the Telegram line uses. Nothing here is computed, cleared, widened or dispatched. #}
+<div class="flex items-start justify-between flex-wrap gap-2 mb-4">
+  <div>
+    <h1 class="text-2xl font-bold text-white">🎯 Signal Feed</h1>
+    <div class="text-xs text-slate-500">every verdict the arms mirrored · who sent it · which door · what the arm decided ·
+      newest first · a missing field reads <b>UNKNOWN</b>, never a default</div>
+  </div>
+  <div class="text-xs text-slate-500">{{ cards | length }} shown · {{ now.strftime('%Y-%m-%d %H:%M') }}Z</div>
+</div>
+
+<form method="get" action="/feed" class="bg-slate-900 border border-slate-800 rounded-xl p-3 mb-4 flex flex-wrap gap-2 items-end text-xs">
+  <label class="flex flex-col gap-1 text-slate-400">arm
+    <select name="arm" class="bg-slate-950 border border-slate-700 rounded px-2 py-1 text-slate-200">
+      <option value="all" {{ 'selected' if filters.arm not in arms }}>all</option>
+      {% for a in arms %}<option value="{{ a }}" {{ 'selected' if filters.arm == a }}>{{ a }}</option>{% endfor %}
+    </select></label>
+  <label class="flex flex-col gap-1 text-slate-400">door
+    <select name="door" class="bg-slate-950 border border-slate-700 rounded px-2 py-1 text-slate-200">
+      <option value="" {{ 'selected' if not filters.door }}>any</option>
+      {% for d in doors %}<option value="{{ d }}" {{ 'selected' if filters.door == d }}>{{ d }}</option>{% endfor %}
+    </select></label>
+  <label class="flex flex-col gap-1 text-slate-400">sensor
+    <select name="sensor" class="bg-slate-950 border border-slate-700 rounded px-2 py-1 text-slate-200">
+      <option value="" {{ 'selected' if not filters.sensor }}>any</option>
+      {% for s in sensors %}<option value="{{ s }}" {{ 'selected' if filters.sensor|upper == s|upper }}>{{ s }}</option>{% endfor %}
+    </select></label>
+  <label class="flex flex-col gap-1 text-slate-400">symbol
+    <input name="symbol" value="{{ filters.symbol }}" placeholder="BITCOIN" class="bg-slate-950 border border-slate-700 rounded px-2 py-1 text-slate-200 w-28"></label>
+  <label class="flex flex-col gap-1 text-slate-400">rows
+    <input name="n" value="{{ n }}" type="number" min="10" max="300" class="bg-slate-950 border border-slate-700 rounded px-2 py-1 text-slate-200 w-20"></label>
+  <button class="bg-slate-800 hover:bg-slate-700 text-white rounded px-3 py-1">show</button>
+  <a href="/feed" class="text-slate-500 hover:text-white px-2 py-1">clear</a>
+</form>
+
+<div class="flex flex-wrap gap-3 text-[11px] text-slate-500 mb-4">
+  <div>stance: {% for k, v in counts.stance.items() %}<span class="ml-1 rounded px-1.5 py-0.5 bg-slate-900 border border-slate-800 text-slate-300">{{ k }} {{ v }}</span>{% endfor %}</div>
+  <div>door: {% for k, v in counts.door.items() %}<span class="ml-1 rounded px-1.5 py-0.5 bg-slate-900 border border-slate-800 text-slate-300">{{ k }} {{ v }}</span>{% endfor %}</div>
+  <div>sensor: {% for k, v in counts.sensor.items() %}<span class="ml-1 rounded px-1.5 py-0.5 bg-slate-900 border border-slate-800 text-slate-300">{{ k }} {{ v }}</span>{% endfor %}</div>
+</div>
+
+{% if not cards %}
+<div class="bg-slate-900 border border-slate-800 rounded-xl p-6 text-sm text-slate-400">
+  No verdict rows match. An empty feed means <b>nothing was mirrored</b> for these filters — not that nothing happened.
+  v7 posts to <code>/webhooks/brain/decision</code>; the brain mirrors its council verdicts the same way.
+</div>
+{% endif %}
+
+<div class="grid md:grid-cols-2 gap-4">
+{% for c in cards %}
+<div class="bg-slate-900 border border-slate-800 rounded-xl p-4" id="d{{ c.id }}">
+  <div class="flex items-start justify-between gap-2">
+    <div class="text-white font-semibold">🎯 {{ c.sensor }} {{ c.direction }} signal · <span class="text-lg">{{ c.symbol }}</span></div>
+    <div class="text-right shrink-0">
+      <span class="text-xs font-semibold rounded px-1.5 py-0.5 bg-{{ c.tone }}-900/60 text-{{ c.tone }}-300">{{ c.stance }}</span>
+      <div class="text-[10px] text-slate-500">{{ c.arm }} · {% if c.age_min is not none %}{{ c.age_min }} min ago{% else %}time UNKNOWN{% endif %}</div>
+    </div>
+  </div>
+  <div class="text-xs text-slate-300 mt-2">From: <b>{{ c.sensor_words }}</b></div>
+  <div class="text-xs text-slate-300">Door: <code class="text-slate-200">{{ c.door }}</code> <span class="text-slate-500">({{ c.door_words }})</span></div>
+  <div class="text-xs text-slate-400 mt-1">Grade <b class="text-slate-200">{{ c.grade }}</b> · tf {{ c.tf }} · id <code class="text-slate-300">{{ c.signal_id }}</code>
+    {% if c.decision_id %}· decision <code class="text-slate-400">{{ c.decision_id }}</code>{% endif %}</div>
+  <div class="font-mono text-xs text-slate-300 mt-2">
+    Entry {{ c.entry | px(c.symbol) if c.entry is not none else 'UNKNOWN' }} ·
+    SL {{ c.sl | px(c.symbol) if c.sl is not none else 'UNKNOWN' }} ·
+    TP {{ c.tp | px(c.symbol) if c.tp is not none else 'UNKNOWN' }}
+    {% if c.rr %}· R:R 1:{{ c.rr }}{% endif %}</div>
+  <div class="border-t border-slate-800 mt-2 pt-2 text-xs">
+    <span class="text-slate-500">Verdict:</span> <b class="text-{{ c.tone }}-300">{{ c.status }}</b>
+    · gate <code class="text-slate-300">{{ c.gate }}</code>
+    {% if c.reason %}<div class="text-slate-400 mt-0.5">{{ c.reason }}</div>{% endif %}
+    {% if c.executed and c.order_id %}<div class="text-emerald-300 mt-0.5">placed · ticket <code>{{ c.order_id }}</code></div>{% endif %}
+    {% if c.stage == 'executor' %}<div class="text-rose-300 mt-0.5">the ARM refused{% if c.executor_http %} · bridge HTTP {{ c.executor_http }}{% endif %}</div>{% endif %}
+    <div class="text-[10px] text-slate-600 mt-1">{{ c.ts.strftime('%Y-%m-%d %H:%M:%S') if c.ts else 'UNKNOWN' }}Z · as the arm posted it, not recomputed here</div>
+  </div>
+</div>
+{% endfor %}
+</div>
+<div class="text-[11px] text-slate-600 mt-6">This page shows and counts. It never clears a switch, widens a limit or reaches an executor (Iron Rules 1 and 3). Pine, the MT5 EA and the auto-live engine have no Telegram of their own; what you read on Telegram is v7's line, and this is the same line kept.</div>
+{% endblock %}
