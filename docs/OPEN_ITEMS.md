@@ -1,3 +1,18 @@
+## 2026-11-05 — TURNING POINT (probable TOP / BOTTOM): spec approved, P1 harness shipped (5.188), card NOT yet
+- **Shyam's yes (2026-11-05)** to brother-developer `docs/TURNING_POINT_CARD_SPEC_2026-11-05.md`. Phases, none
+  skipped: P1 offline skill test → P2 shadow calls (14 days) → P3 card on the Trade Desk per asset + Market Radar
+  column + `/turning-points` page → P4 maybe finetune as a new revision.
+- **5.188 ships P1 and the P2 read-models**, package `turning_point/`, tables `tp_calls` + `tp_config`, Kronos
+  vendored at 67b630e (MIT) with the one path-returning edit, its own image `Dockerfile.turning_point` (torch CPU)
+  behind compose profile `research` — hand-started only. **Owed on the box, in this order, one block at a time:**
+  (1) `--job measure --symbol GOLD --tf 1h` → seconds per call and the Hugging Face commit; PIN it as
+  `BB_TURNING_POINT_MODEL_REVISION` in .env (a new revision is a new population); (2) `--job skill` SEARCH over the
+  core universe, sized by (1); (3) the HOLDOUT once per cell; (4) the verdict in words. **NO ROBUST EDGE ends the
+  project as a success** and no card is built. Only an EDGE CANDIDATE that survives the holdout opens P2.
+- Not built on purpose: the hourly loop (P2 arms only after P1), the card, the API, the page. The fake sampler
+  says `sampler=fake` on every row and never counts as evidence.
+
+---
 ## 2026-10-21 (late night) — CRYPTO HUNTER shipped as 5.185; its observation starts at the first REAL scan
 
 - **Deployed state to establish:** `BB_CRYPTOHUNTER_ENABLED=true`, `BB_CRYPTOHUNTER_PROVIDER=binance`, the CRYPTO

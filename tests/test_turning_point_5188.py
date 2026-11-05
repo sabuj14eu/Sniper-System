@@ -1,0 +1,218 @@
+"""v5.188 — TURNING POINT P1: the frozen question, the first-touch rule, the freshness gate, the
+holdout spent once, the fake sampler end to end, and the laws (no executor reach; torch out of the
+web image; the vendored Kronos returns paths)."""
+from __future__ import annotations
+
+import ast
+import pathlib
+import re
+import sys
+from datetime import datetime, timedelta, timezone
+from types import SimpleNamespace
+
+import pytest
+
+ROOT = pathlib.Path(__file__).resolve().parents[1]
+PKG = ROOT / "turning_point"
+T0 = datetime(2026, 10, 1, tzinfo=timezone.utc)
+
+
+def _bars(n, start=T0, tf_min=60, price=100.0, step=0.5, seed=7):
+    """Deterministic zig-zag bars (objects with ts/open/high/low/close/volume), oldest first."""
+    import random
+    rng = random.Random(seed)
+    out, c = [], price
+    for i in range(n):
+        o = c
+        c = o + rng.choice((-1, 1)) * step * rng.random() * 2
+        hi, lo = max(o, c) + step * 0.3, min(o, c) - step * 0.3
+        out.append(SimpleNamespace(ts=start + timedelta(minutes=tf_min * i), open=o, high=hi, low=lo, close=c, volume=10.0))
+    return out
+
+
+# ── the frozen question ───────────────────────────────────────────────────────────────────────
+def test_config_hash_is_frozen_and_a_changed_number_is_a_new_population():
+    from turning_point.config import FROZEN_HASH, QUESTION, config_hash
+
+    assert FROZEN_HASH == "88c19c433d611210", "the question changed — that is a NEW population; pin the new hash deliberately"
+    assert config_hash(dict(QUESTION, threshold=0.55)) != FROZEN_HASH
+    assert QUESTION["min_bars"] == 200 and QUESTION["threshold"] == 0.60 and QUESTION["horizon_bars"] == 24
+
+
+def test_first_touch_rule_down_up_none_and_horizon():
+    from turning_point.question import DOWN, NONE, UP, first_touch
+
+    assert first_touch([100.5, 99.0, 102.0], 100.0, 1.0) == DOWN          # −1 ATR touched first
+    assert first_touch([100.5, 101.2, 98.0], 100.0, 1.0) == UP            # +1 ATR touched first
+    assert first_touch([100.5, 100.2, 99.8], 100.0, 1.0) == NONE          # neither within H
+    assert first_touch([100.0] * 24 + [97.0], 100.0, 1.0) == NONE          # bar 25 is outside H=24
+    assert first_touch([100.0] * 23 + [97.0], 100.0, 1.0) == DOWN
+
+
+def test_probabilities_words_threshold_and_tie():
+    from turning_point.question import BOTTOM, NO_EDGE, TOP, UNKNOWN, probabilities, word
+
+    down = [[98.0]]; up = [[102.0]]; flat = [[100.0]]
+    pr = probabilities(down * 7 + up * 2 + flat * 1, 100.0, 1.0)
+    assert pr == {"n": 10, "p_down": 0.7, "p_up": 0.2, "p_range": pytest.approx(0.1)}
+    assert word(pr["p_up"], pr["p_down"]) == TOP
+    assert word(0.65, 0.2) == BOTTOM
+    assert word(0.59, 0.41) == NO_EDGE                      # below the threshold: a number, no word
+    assert word(0.6, 0.6) == NO_EDGE                        # a tie is no edge
+    assert word(None, None) == UNKNOWN
+    assert probabilities([], 100.0, 1.0)["p_down"] is None
+
+
+def test_evidence_labels_follow_the_law():
+    from turning_point.question import EARLY, JUDGEABLE, UNPROVEN, evidence_label
+
+    assert evidence_label(19) == UNPROVEN and evidence_label(20) == EARLY and evidence_label(100) == JUDGEABLE
+
+
+# ── freshness ─────────────────────────────────────────────────────────────────────────────────
+def test_freshness_gate_stale_thin_future_and_ok():
+    from turning_point.freshness import OK, STALE, TOO_FEW, candle_state
+
+    bars = _bars(250)
+    newest_close = bars[-1].ts + timedelta(hours=1)
+    assert candle_state(bars, "1h", newest_close + timedelta(minutes=30))["state"] == OK
+    st = candle_state(bars, "1h", newest_close + timedelta(hours=3))
+    assert st["state"] == STALE and "min old" in st["reason"]
+    assert candle_state(bars[:150], "1h", newest_close)["state"] == TOO_FEW
+    st = candle_state(bars, "1h", bars[-1].ts + timedelta(minutes=30))   # the newest bar is still forming
+    assert st["closed"] == 249                                            # closed_only drops it
+    # a clock fault: bars stamped after "now" never become a direction
+    st = candle_state(bars, "1h", bars[100].ts)
+    assert st["state"] in (STALE, TOO_FEW) and st["closed"] <= 100
+
+
+# ── the harness, end to end with the fake sampler ─────────────────────────────────────────────
+def _seed_candles(db, symbol, n=900, tf="1h"):
+    from app.models.trading import Candle
+
+    db.query(Candle).filter(Candle.symbol == symbol).delete(synchronize_session=False)
+    for b in _bars(n, tf_min=60):
+        db.add(Candle(symbol=symbol, tf=tf, ts=b.ts, open=b.open, high=b.high, low=b.low, close=b.close,
+                      volume=b.volume, source="test"))
+    db.commit()
+    return T0 + timedelta(hours=n + 1)
+
+
+def test_skill_test_search_then_holdout_spent_once(client):
+    from app.database import SessionLocal
+    from turning_point.models import TpCall, TpConfig
+    from turning_point.sampler import FakeSampler
+    from turning_point.skill_test import HOLDOUT, SEARCH, as_of_indexes, report_text, run_cell
+
+    idx = as_of_indexes(900, SEARCH, 24, 60)
+    assert idx and min(idx) >= 399 and max(idx) <= int(900 * 0.8) - 1 - 24
+    hold = as_of_indexes(900, HOLDOUT, 24, 60)
+    assert hold and min(hold) >= 720 and max(hold) <= 875 and len(hold) <= 60
+    assert as_of_indexes(300, SEARCH, 24, 60) == []          # nothing fits lookback + horizon
+
+    db = SessionLocal()
+    try:
+        now = _seed_candles(db, "TPTEST")
+        db.query(TpCall).filter(TpCall.symbol == "TPTEST").delete(synchronize_session=False); db.commit()
+        s = FakeSampler(seed=1)
+        cell = run_cell(db, s, "TPTEST", "1h", SEARCH, step=24, max_points=10, now=now)
+        assert cell["state"] == "DONE" and cell["points"] == 10 and cell["sampler"] == "fake"
+        assert set(cell["base"]) == {"down", "up", "none"} and abs(sum(cell["base"].values()) - 1) < 1e-9
+        for w in ("PROBABLE TOP", "PROBABLE BOTTOM"):
+            assert cell["words"][w]["label"] == "UNPROVEN" and "n<20" in cell["words"][w]["verdict"]
+        rows = db.query(TpCall).filter(TpCall.symbol == "TPTEST", TpCall.segment == SEARCH).all()
+        assert len(rows) == 10 and all(r.outcome in ("up", "down", "none") and r.outcome_at for r in rows)
+        assert all(r.config_hash == "88c19c433d611210" and r.kind == "skill" and r.n_paths == 32 for r in rows)
+        assert db.get(TpConfig, "88c19c433d611210") is not None
+        txt = report_text([cell])
+        assert "cells examined: 1" in txt and "selection bias" in txt and "TPTEST 1h [search]" in txt
+        # the holdout is spent once and never re-arms
+        h1 = run_cell(db, s, "TPTEST", "1h", HOLDOUT, step=24, max_points=5, now=now)
+        assert h1["state"] == "DONE" and h1["points"] == 5
+        h2 = run_cell(db, s, "TPTEST", "1h", HOLDOUT, step=24, max_points=5, now=now)
+        assert h2["state"] == "HOLDOUT_SPENT" and "never re-arms" in h2["reason"]
+        # a different sampler revision is a different population: its holdout is its own
+        s2 = FakeSampler(seed=2); s2.revision = "fake-2"
+        assert run_cell(db, s2, "TPTEST", "1h", HOLDOUT, step=24, max_points=5, now=now)["state"] == "DONE"
+        thin = run_cell(db, s, "TPTEST", "15m", SEARCH, now=now)
+        assert thin["state"] == "TOO_FEW" and thin["points"] == 0
+    finally:
+        db.close()
+
+
+def test_shadow_call_outcome_fill_and_calibration(client):
+    from app.database import SessionLocal
+    from turning_point.calls import calibration, fill_outcomes, make_call
+    from turning_point.models import TpCall
+    from turning_point.sampler import FakeSampler
+
+    db = SessionLocal()
+    try:
+        last_close = _seed_candles(db, "TPSHADOW", n=450)        # now = one bar after the newest close
+        db.query(TpCall).filter(TpCall.symbol == "TPSHADOW").delete(synchronize_session=False); db.commit()
+        s = FakeSampler(seed=3)
+        c = make_call(db, s, "TPSHADOW", "1h", last_close)
+        assert c["stored"] and c["word"] in ("PROBABLE TOP", "PROBABLE BOTTOM", "NO EDGE") and c["outcome"] is None
+        assert make_call(db, s, "TPSHADOW", "1h", last_close)["stored"] is False     # same bar: no second row
+        stale = make_call(db, s, "TPSHADOW", "1h", last_close + timedelta(days=2))
+        assert stale["word"] == "UNKNOWN" and stale["state"] == "STALE" and stale["stored"] is False
+        assert fill_outcomes(db, last_close) == 0                                    # no bars after as_of yet
+        # 30 more closed bars arrive → the outcome fills once, from closed candles, by the same rule
+        from app.models.trading import Candle
+        base_ts = T0 + timedelta(hours=450)
+        for i, b in enumerate(_bars(30, start=base_ts, seed=11)):
+            db.add(Candle(symbol="TPSHADOW", tf="1h", ts=b.ts, open=b.open, high=b.high, low=b.low, close=b.close,
+                          volume=1, source="test"))
+        db.commit()
+        assert fill_outcomes(db, base_ts + timedelta(hours=31)) == 1
+        row = db.query(TpCall).filter(TpCall.symbol == "TPSHADOW").one()
+        assert row.outcome in ("up", "down", "none") and row.outcome_filled_at is not None
+        cells = calibration(db, "TPSHADOW", "1h")
+        assert len(cells) == 1 and cells[0]["n"] == 1 and cells[0]["label"] == "UNPROVEN"
+    finally:
+        db.close()
+
+
+# ── the laws ──────────────────────────────────────────────────────────────────────────────────
+FORBIDDEN = ("bridge", "executor", "dispatch", "lane", "mt5", "order", "v7", "brain", "notify", "telegram")
+
+
+def test_the_package_cannot_reach_an_executor():
+    for f in PKG.glob("*.py"):
+        tree = ast.parse(f.read_text())
+        for node in ast.walk(tree):
+            names = []
+            if isinstance(node, ast.Import):
+                names = [a.name for a in node.names]
+            elif isinstance(node, ast.ImportFrom):
+                names = [node.module or ""]
+            for n in names:
+                low = n.lower()
+                assert not any(x in low for x in FORBIDDEN), f"{f.name} imports {n}"
+    from turning_point.models import TpCall, TpConfig
+    cols = {c.name for t in (TpCall, TpConfig) for c in t.__table__.columns}
+    for bad in ("lot", "lots", "ticket", "order_id", "account_id", "volume_lots"):
+        assert bad not in cols, f"tp tables must not carry {bad}"
+
+
+def test_torch_stays_out_of_the_web_image():
+    for m in ("turning_point", "turning_point.sampler", "turning_point.calls", "turning_point.skill_test"):
+        __import__(m)
+    assert "torch" not in sys.modules and "turning_point.kronos_vendor.kronos" not in sys.modules
+    assert "torch" not in (ROOT / "requirements.txt").read_text()
+
+
+def test_vendored_kronos_is_pinned_and_returns_every_path():
+    v = PKG / "kronos_vendor"
+    assert (v / "LICENSE").exists() and "67b630e" in (v / "__init__.py").read_text()
+    k = (v / "kronos.py").read_text()
+    assert "return_paths" in k and "from model.module import" not in k
+    assert k.index("if return_paths:") < k.index("preds = np.mean(preds, axis=1)")
+
+
+def test_images_and_compose_ship_the_service_as_a_hand_started_profile():
+    assert re.search(r"^COPY turning_point ./turning_point", (ROOT / "Dockerfile").read_text(), re.M)
+    rd = (ROOT / "Dockerfile.turning_point").read_text()
+    assert "COPY turning_point" in rd and "COPY app" in rd and "download.pytorch.org/whl/cpu" in rd
+    c = (ROOT / "docker-compose.yml").read_text()
+    assert "turning_point:" in c and 'profiles: ["research"]' in c and "tpmodels:" in c

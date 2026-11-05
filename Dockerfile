@@ -27,6 +27,9 @@ COPY stockhunter ./stockhunter
 # v5.185 — CRYPTO HUNTER, the second separate research service (compose service `cryptohunter`
 # runs `python -m cryptohunter.run`; the app only reads its ch_* tables)
 COPY cryptohunter ./cryptohunter
+# v5.188 — TURNING POINT: the app imports its two tables, so the package ships; the model code
+# under turning_point/kronos_vendor is imported only by the separate research image
+COPY turning_point ./turning_point
 # v5.167 — the Stock Hunter verification runs its lifecycle tests inside the container (sqlite test db)
 COPY tests ./tests
 
