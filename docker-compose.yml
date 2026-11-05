@@ -67,6 +67,7 @@ services:
       context: .
       dockerfile: Dockerfile.turning_point
     profiles: ["research"]
+    cpus: 2.0            # v5.189 — it shares the box with v7, the brain and the dashboard
     env_file: .env
     environment:
       BB_DATABASE_URL: postgresql+psycopg://brotherbot:${POSTGRES_PASSWORD}@db/brotherbot

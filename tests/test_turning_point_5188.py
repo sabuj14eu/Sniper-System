@@ -216,3 +216,51 @@ def test_images_and_compose_ship_the_service_as_a_hand_started_profile():
     assert "COPY turning_point" in rd and "COPY app" in rd and "download.pytorch.org/whl/cpu" in rd
     c = (ROOT / "docker-compose.yml").read_text()
     assert "turning_point:" in c and 'profiles: ["research"]' in c and "tpmodels:" in c
+
+
+# ── 5.189: the forecast is the LAST horizon steps of the decoded sequence, never the context ──
+def test_closes_from_paths_keeps_only_the_forecast_and_refuses_a_short_path():
+    from turning_point.sampler import closes_from_paths, paths_diagnostics
+
+    # two paths, L = 5 decoded steps (3 context + 2 forecast), feat index 3 = close (normalised)
+    ctx = [[0, 0, 0, 9.0, 0, 0]] * 3
+    p1 = ctx + [[0, 0, 0, 1.0, 0, 0], [0, 0, 0, 2.0, 0, 0]]
+    p2 = ctx + [[0, 0, 0, -1.0, 0, 0], [0, 0, 0, -2.0, 0, 0]]
+    out = closes_from_paths([p1, p2], mean_close=100.0, std_close=10.0, horizon=2)
+    assert out == [pytest.approx([110.00001, 120.00002]), pytest.approx([89.99999, 79.99998])]
+    assert all(abs(c - 190) > 1 for path in out for c in path)        # the context close (9.0) never leaks
+    with pytest.raises(ValueError, match="less than asked"):
+        closes_from_paths([p1[:1]], 100.0, 10.0, horizon=2)
+    d = paths_diagnostics(out, 100.0)
+    assert d["paths"] == 2 and d["distinct_paths"] == 2 and d["fault"] == ""
+    d = paths_diagnostics([[101.0, 102.0]] * 32, 100.0)
+    assert d["distinct_paths"] == 1 and "IDENTICAL" in d["fault"]
+
+
+def test_measure_reports_a_fault_instead_of_a_word_when_every_path_is_identical(client, capsys, monkeypatch):
+    from app.database import SessionLocal
+    from turning_point import run as tp_run
+
+    db = SessionLocal()
+    try:
+        now = _seed_candles(db, "TPMEASURE", n=450)
+    finally:
+        db.close()
+
+    class Degenerate:
+        name, repo, revision = "fake", "fake", "fake"
+
+        def sample(self, bars, tf, n, horizon):
+            return [[bars[-1].close + 1000.0] * horizon for _ in range(n)]   # 32 identical paths, all "up"
+
+    monkeypatch.setattr("turning_point.sampler.build_sampler", lambda name: Degenerate())
+    monkeypatch.setenv("BB_TURNING_POINT_SYMBOLS", "TPMEASURE")
+    monkeypatch.setenv("BB_TURNING_POINT_TIMEFRAMES", "1h")
+    from turning_point.settings import get_tp_settings
+    get_tp_settings.cache_clear()
+    assert tp_run.main(["--job", "measure", "--sampler", "fake", "--now", now.isoformat()]) == 0
+    import json
+    out = json.loads(capsys.readouterr().out)
+    assert out["state"] == "FAULT" and out["word"] == "UNKNOWN" and out["p_up"] == 1.0
+    assert out["diagnostics"]["distinct_paths"] == 1 and "IDENTICAL" in out["diagnostics"]["fault"]
+    get_tp_settings.cache_clear()

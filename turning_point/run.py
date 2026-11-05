@@ -73,11 +73,14 @@ def main(argv=None) -> int:
                 paths = sampler.sample(bars, tf, QUESTION["paths"], QUESTION["horizon_bars"])
                 secs = time.monotonic() - t1
                 pr = probabilities(paths, bars[-1].close, av)
-                out = {"state": "MEASURED", "symbol": sym, "tf": tf, "as_of": bars[-1].ts.isoformat(),
+                from turning_point.sampler import paths_diagnostics
+                diag = paths_diagnostics(paths, bars[-1].close)
+                out = {"state": "MEASURED" if not diag["fault"] else "FAULT", "diagnostics": diag, "symbol": sym, "tf": tf, "as_of": bars[-1].ts.isoformat(),
                        "closed_bars": len(bars), "model_repo": sampler.repo, "model_revision": sampler.revision,
                        "config_hash": FROZEN_HASH, "paths": pr["n"], "seconds_load": round(load_s, 1),
                        "seconds_per_call": round(secs, 1), "p_up": pr["p_up"], "p_down": pr["p_down"],
-                       "p_range": pr["p_range"], "word": word(pr["p_up"], pr["p_down"]), "atr": av,
+                       "p_range": pr["p_range"], "word": word(pr["p_up"], pr["p_down"]) if not diag["fault"] else "UNKNOWN",
+                       "atr": av, "threads": getattr(s, "threads", None),
                        "note": "nothing stored; pin BB_TURNING_POINT_MODEL_REVISION to model_revision"}
             print(json.dumps(out, indent=1, default=str))
             return 0
