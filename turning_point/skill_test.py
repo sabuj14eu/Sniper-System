@@ -9,6 +9,7 @@ rows and never from memory. "NO ROBUST EDGE" is a success.
 """
 from __future__ import annotations
 
+import sys
 import time
 from datetime import datetime, timezone
 
@@ -79,9 +80,20 @@ def run_cell(db, sampler, symbol: str, tf: str, segment: str = SEARCH, step: int
     if not idx:
         return {**base, "state": "TOO_FEW", "reason": "no as-of point fits lookback + horizon in this segment",
                 "points": 0}
-    rows = []
-    for i in idx:
+    # Restart-safe: a point already stored for this cell (same segment, config, revision) is skipped,
+    # so an interrupted SEARCH run resumes where it stopped. Every row is committed as it is made and
+    # a progress line goes to stderr — a run of hours must not be silent, and a crash at hour two must
+    # not lose hour one. (A holdout never resumes: any holdout row refuses the run, above.)
+    stored = {aware(r.as_of) for r in db.query(TpCall).filter(
+        TpCall.kind == "skill", TpCall.segment == segment, TpCall.symbol == symbol, TpCall.tf == tf,
+        TpCall.config_hash == FROZEN_HASH, TpCall.model_revision == sampler.revision).all()}
+    new_rows, skipped = 0, 0
+    for k, i in enumerate(idx, 1):
         window = bars[i - L + 1:i + 1] if i - L + 1 >= 0 else bars[:i + 1]
+        as_of = aware(window[-1].ts)
+        if as_of in stored:
+            skipped += 1
+            continue
         a = atr(window)
         if not a or a <= 0:
             continue
@@ -93,15 +105,24 @@ def run_cell(db, sampler, symbol: str, tf: str, segment: str = SEARCH, step: int
         w = word(pr["p_up"], pr["p_down"])
         future = [b.close for b in bars[i + 1:i + 1 + H]]
         oc = first_touch(future, now_close, a)
-        row = TpCall(kind="skill", segment=segment, symbol=symbol, tf=tf, as_of=aware(window[-1].ts),
-                     sampler=sampler.name, model_repo=sampler.repo, model_revision=sampler.revision,
-                     config_hash=FROZEN_HASH, n_paths=pr["n"], horizon=H, atr=a, now_close=now_close,
-                     p_up=pr["p_up"], p_down=pr["p_down"], p_range=pr["p_range"], word=w, seconds=round(secs, 3),
-                     outcome=oc, outcome_at=aware(bars[i + H].ts), outcome_filled_at=now)
-        db.add(row)
-        rows.append(row)
-    db.commit()
-    return {**base, "state": "DONE", "points": len(rows), **cell_report(rows)}
+        db.add(TpCall(kind="skill", segment=segment, symbol=symbol, tf=tf, as_of=as_of,
+                      sampler=sampler.name, model_repo=sampler.repo, model_revision=sampler.revision,
+                      config_hash=FROZEN_HASH, n_paths=pr["n"], horizon=H, atr=a, now_close=now_close,
+                      p_up=pr["p_up"], p_down=pr["p_down"], p_range=pr["p_range"], word=w, seconds=round(secs, 3),
+                      outcome=oc, outcome_at=aware(bars[i + H].ts), outcome_filled_at=now))
+        db.commit()
+        new_rows += 1
+        print(f"[{k}/{len(idx)}] {symbol} {tf} {segment} as_of {as_of:%Y-%m-%d %H:%M}Z p_up {pr['p_up']:.2f} "
+              f"p_down {pr['p_down']:.2f} {w} → {oc} · {secs:.0f}s", file=sys.stderr, flush=True)
+    rows = cell_rows(db, symbol, tf, segment, sampler.revision)     # the report is recomputed from ROWS
+    return {**base, "state": "DONE", "points": len(rows), "new_rows": new_rows, "skipped_stored": skipped,
+            **cell_report(rows)}
+
+
+def cell_rows(db, symbol: str, tf: str, segment: str, revision: str) -> list:
+    return db.query(TpCall).filter(TpCall.kind == "skill", TpCall.segment == segment, TpCall.symbol == symbol,
+                                   TpCall.tf == tf, TpCall.config_hash == FROZEN_HASH,
+                                   TpCall.model_revision == revision).order_by(TpCall.as_of.asc()).all()
 
 
 def cell_report(rows) -> dict:

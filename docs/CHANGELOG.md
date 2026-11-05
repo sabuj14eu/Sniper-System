@@ -1,3 +1,19 @@
+## 5.190 — TURNING POINT: a run of hours commits every point as it is made, prints progress, and a search run resumes
+
+**No schema change.** No strategy, threshold, gate, cost, cap or lifecycle rule changes. Nothing visible on any page.
+
+    cd /srv/brotherbot && git pull --ff-only && docker compose build --no-cache app && docker compose up -d app && sleep 60 && docker compose exec -T app python -c "import app; print(app.__version__)" && docker compose --profile research build turning_point
+
+- **Why:** the first GOLD 1h search run (30 points, ~2.5 h at 261 s a call) was silent until its last line and
+  wrote its rows only at the end — a crash at hour two would have lost hour one, and `docker logs` could not tell
+  "running" from "hung". Now every point is committed when it is made, a progress line per point goes to stderr
+  (`[k/n] SYMBOL tf segment as_of … p_up p_down WORD → outcome · seconds`), and a SEARCH run skips the as-of points
+  already stored for the same (segment, config hash, model revision) so an interrupted run resumes. The cell report
+  is recomputed from the stored rows, never from the run's memory (`points`, `new_rows`, `skipped_stored`).
+- **A holdout never resumes.** Any holdout row still refuses the run (spent once); an interrupted holdout is a spent
+  holdout, and what it stored is what it is.
+- Test +1 (a sampler that dies after four points; the rerun resumes with four skipped and six new).
+
 ## 5.189 — TURNING POINT: the sampler read re-decoded HISTORY as the forecast (caught by the measurement); forecast slice, path diagnostics, thread cap
 
 **No schema change.** No strategy, threshold, gate, cost, cap or lifecycle rule changes. Nothing visible on any page.
