@@ -1,3 +1,23 @@
+## 5.189 — TURNING POINT: the sampler read re-decoded HISTORY as the forecast (caught by the measurement); forecast slice, path diagnostics, thread cap
+
+**No schema change.** No strategy, threshold, gate, cost, cap or lifecycle rule changes. Nothing visible on any page.
+
+    cd /srv/brotherbot && git pull --ff-only && docker compose build --no-cache app && docker compose up -d app && sleep 60 && docker compose exec -T app python -c "import app; print(app.__version__)" && docker compose --profile research build turning_point
+
+- **The fault, from the first measurement on the box (GOLD 1h, 2026-11-05 11:00Z bar):** 32 of 32 paths said
+  "+1 ATR first" — `p_up 1.0, p_down 0.0, p_range 0.0`. Not a market fact: the inference loop returns the
+  re-decoded CONTEXT followed by the forecast, the library's `generate` slices `[-pred_len:]`, and the 5.188
+  sampler did not, so it judged the first 24 bars of 400-hour-old history, identical on every path. No row was
+  stored (the measure job stores nothing by design). `closes_from_paths` now keeps only the last H steps and
+  refuses a path shorter than H; `--job measure` prints `diagnostics` (distinct paths, spread of the final close
+  as % of now) and reports **FAULT / UNKNOWN** when every path is identical. Tests pin both.
+- **Measured on the box:** Kronos-small revision `901c26c1332695a2a8f243eb2f37243a37bea320`, weights 99 MB +
+  tokenizer 16 MB (cached in the `tpmodels` volume), load 9.8 s, **205 s per 32-path call on all cores** — the
+  skill test is sized from this, not from hope: one cell of 30 search points is ~2 h; the full universe is days.
+  So the run goes one cell at a time, detached, and the research container is capped (`cpus: 2.0`,
+  `BB_TURNING_POINT_THREADS=2`) because it shares the box with v7, the brain and the dashboard.
+- **Pin the population:** `BB_TURNING_POINT_MODEL_REVISION=901c26c1332695a2a8f243eb2f37243a37bea320` in .env.
+
 ## 5.188 — TURNING POINT P1: the "probable TOP / BOTTOM" question as an offline skill test, Kronos in its own container, no card yet
 
 **Schema change — two new TABLES, `tp_calls` and `tp_config` (create_all creates them; no column is added to an

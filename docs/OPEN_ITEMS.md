@@ -11,6 +11,13 @@
   project as a success** and no card is built. Only an EDGE CANDIDATE that survives the holdout opens P2.
 - Not built on purpose: the hourly loop (P2 arms only after P1), the card, the API, the page. The fake sampler
   says `sampler=fake` on every row and never counts as evidence.
+- **First measurement (5.188, GOLD 1h, 11:00Z bar, Shyam's paste):** revision `901c26c1332695a2a8f243eb2f37243a37bea320`,
+  load 9.8 s, **205 s per 32-path call on all cores**, and `p_up 1.0 / p_down 0.0 / p_range 0.0` — a FAULT, not a
+  forecast: the sampler judged re-decoded history (identical on every path) because it skipped the library's
+  `[-pred_len:]` slice. Fixed in 5.189 with a diagnostics block that names the fault; no row was stored.
+  **Sizing law from the number:** one cell of 30 search points ≈ 2 h at full CPU; the container is now capped at
+  2 CPUs / 2 threads (slower still), so the P1 run is ONE CELL AT A TIME, detached, and read back by a separate
+  block — never the whole universe in one command on the production box.
 
 ---
 ## 2026-10-21 (late night) — CRYPTO HUNTER shipped as 5.185; its observation starts at the first REAL scan

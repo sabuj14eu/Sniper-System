@@ -20,6 +20,8 @@ class TurningPointSettings(BaseSettings):
     model_revision: str = "main"
     tokenizer_revision: str = "main"
     device: str = "cpu"
+    # torch threads for the research container (the box also runs v7, the brain, the dashboard).
+    threads: int = 2
     # The universe is the Trade Desk's (CORE_UNIVERSE); override only to shrink a run.
     symbols: str = ""
     timeframes: str = "15m,1h"
