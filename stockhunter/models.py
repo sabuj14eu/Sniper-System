@@ -345,3 +345,63 @@ class ShConfigVersion(Base):
     loaded_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
     validated_by_run: Mapped[str] = mapped_column(String(48), default="")
     note: Mapped[str] = mapped_column(String(240), default="")
+
+
+# ── research (5.192) — written only by the harness and the backfill; never read by the scanner ──────
+
+class ShResearchRun(Base):
+    """One registered variant, one regime, one cost pass, one population: the cells, the deltas, the
+    Holm-adjusted p and the verdict, beside the commit, the config hash, the registry hash and the data
+    fingerprint that produced them. A result without this row is not a result."""
+
+    __tablename__ = "sh_research_runs"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    run_id: Mapped[str] = mapped_column(String(64), unique=True, index=True)
+    experiment_id: Mapped[str] = mapped_column(String(120), index=True)
+    group: Mapped[str] = mapped_column(String(8), default="")
+    variant: Mapped[str] = mapped_column(String(48), default="")
+    regime: Mapped[str] = mapped_column(String(4), default="L")
+    population: Mapped[str] = mapped_column(String(16), default="resolved")
+    cost_pass: Mapped[str] = mapped_column(String(16), default="")
+    git_commit: Mapped[str] = mapped_column(String(80), default="")
+    config_version: Mapped[str] = mapped_column(String(24), default="")
+    registry_hash: Mapped[str] = mapped_column(String(24), default="")
+    data_fingerprint: Mapped[dict] = mapped_column(JSON, default=dict)
+    splits: Mapped[dict] = mapped_column(JSON, default=dict)
+    status: Mapped[str] = mapped_column(String(16), default="COMPLETE")
+    result: Mapped[dict] = mapped_column(JSON, default=dict)
+    note: Mapped[str] = mapped_column(String(240), default="")
+    written_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class ShResearchHoldoutSpend(Base):
+    """The FINAL HOLDOUT, spent once per experiment id — the UNIQUE key is the refusal."""
+
+    __tablename__ = "sh_research_holdout_spends"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    experiment_id: Mapped[str] = mapped_column(String(120), unique=True, index=True)
+    run_id: Mapped[str] = mapped_column(String(64), default="")
+    spent_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class ShDataManifest(Base):
+    """What a data pull asked for and what it got — gaps named, never filled; the fingerprint a research run
+    can cite. Written by the backfill script only."""
+
+    __tablename__ = "sh_data_manifests"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    manifest_id: Mapped[str] = mapped_column(String(64), unique=True, index=True)
+    kind: Mapped[str] = mapped_column(String(32), default="")
+    source: Mapped[str] = mapped_column(String(32), default="")
+    feed: Mapped[str] = mapped_column(String(16), default="")
+    requested: Mapped[dict] = mapped_column(JSON, default=dict)
+    received: Mapped[dict] = mapped_column(JSON, default=dict)
+    fingerprint: Mapped[str] = mapped_column(String(24), default="")
+    git_commit: Mapped[str] = mapped_column(String(80), default="")
+    status: Mapped[str] = mapped_column(String(16), default="RUNNING")
+    note: Mapped[str] = mapped_column(String(240), default="")
+    started_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)

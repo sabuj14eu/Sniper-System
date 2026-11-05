@@ -523,7 +523,8 @@ def main(argv=None) -> int:
         .group_by(ShAlert.signal_id, ShAlert.event_seq, ShAlert.recipient).having(func.count(ShAlert.id) > 1).count()
     row("alert gating", PASS if synth_alerts == 0 and nonreg == 0 else FAIL,
         f"SENT alerts from synthetic signals={synth_alerts} (must be 0), SENT outside REGULAR={nonreg} (must be 0), outbox={by_status}, "
-        f"cap={s.daily_cap}/day/subscriber (operator exempt), regular_session_only={s.alerts_regular_session_only}, alert_on_synthetic={s.alert_on_synthetic}")
+        f"cap={s.new_per_day_scanner} NEW setups/day scanner-wide (operator INCLUDED; subscribers ≤ min({s.daily_cap}, {s.new_per_day_scanner})), "
+        f"regular_session_only={s.alerts_regular_session_only}, alert_on_synthetic={s.alert_on_synthetic}")
     row("duplicate suppression", PASS if dups == 0 else FAIL,
         f"duplicate (signal_id, event_seq, recipient) rows={dups} — the unique key uq_sh_alert forbids them")
 
@@ -546,9 +547,38 @@ def main(argv=None) -> int:
 
     # 8. harness
     resolved = db.query(ShSignal).filter(ShSignal.result_r.isnot(None), ShSignal.data_source != "synthetic").count()
-    row("performance harness", NR,
-        f"the backtest harness (plan §9) is NOT BUILT — blocker: no stored history beyond the nightly backfill yet, and the "
-        f"holdout ledger needs ≥ 6 months of 5m bars; resolved REAL signals so far={resolved} (Evidence Law: <20 is luck). No edge is claimed.")
+    try:
+        from stockhunter.models import ShDataManifest, ShResearchHoldoutSpend, ShResearchRun
+        from stockhunter.research.registry import load_registry
+
+        reg = load_registry()
+        runs = db.query(ShResearchRun).count()
+        spends = db.query(ShResearchHoldoutSpend).count()
+        last_run = db.query(ShResearchRun).order_by(ShResearchRun.written_at.desc()).first()
+        manifests = db.query(ShDataManifest).order_by(ShDataManifest.started_at.desc()).limit(3).all()
+        row("performance harness", UNK if runs == 0 else PASS,
+            f"research-v1 BUILT (5.192, regime L: B0 + groups E, B; A/C/D wait for the backfill, R2) registry hash={reg['hash']} variants=40 | "
+            f"research runs={runs} holdout spends={spends} last={last_run.run_id + ' ' + last_run.variant + ' ' + str((last_run.result or {}).get('verdict', {}).get('ALL', {}).get('word', '')) if last_run else 'none'} | "
+            f"manifests={[(m.manifest_id, m.status, (m.received or {}).get('symbols'), (m.received or {}).get('bars_inserted')) for m in manifests] or 'none — run scripts.stock_hunter_backfill_daily'} | "
+            f"resolved REAL signals={resolved}. UNKNOWN until a run is recorded; no edge is claimed by any row here.")
+    except Exception as exc:  # noqa: BLE001
+        row("performance harness", NR, f"research package not loadable: {type(exc).__name__}: {str(exc)[:160]}")
+    # 9. bars storage (the research ledger lives here; retention 400 days since 5.192)
+    try:
+        from stockhunter.models import ShBar
+
+        n5, lo5 = db.query(func.count(ShBar.id), func.min(ShBar.ts)).filter(ShBar.tf == "5m").one()
+        n1, lo1 = db.query(func.count(ShBar.id), func.min(ShBar.ts)).filter(ShBar.tf == "1d").one()
+        size = None
+        if db.get_bind().dialect.name == "postgresql":
+            from sqlalchemy import text
+
+            size = db.execute(text("select pg_size_pretty(pg_total_relation_size('sh_bars'))")).scalar()
+        first_prune = (lo5 + timedelta(days=int(s.bars_5m_retention_days))).date().isoformat() if lo5 else None
+        row("bars storage", PASS, f"5m bars={n5} oldest={lo5} · 1d bars={n1} oldest={lo1} · sh_bars size={size or 'n/a (not postgres)'} · "
+                                  f"retention={s.bars_5m_retention_days} days → the oldest 5m bar is pruned on {first_prune}")
+    except Exception as exc:  # noqa: BLE001
+        row("bars storage", NR, f"{type(exc).__name__}: {str(exc)[:160]}")
 
     print("-" * 100)
     print(json.dumps({"evidence": ev}, indent=1, default=str)[:6000])
