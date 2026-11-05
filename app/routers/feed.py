@@ -34,6 +34,7 @@ DOOR_WORDS = {
     "council_forward": "brain council APPROVED, forwarded",
     "independent_bot": "v7 found it itself, no alert",
     "council": "the six-agent council",
+    "no door": "EA journal posted straight to the platform",
 }
 STANCE_TONE = {"TRADE": "emerald", "WAIT": "amber", "REJECT": "rose", "ERROR": "rose"}
 
@@ -56,6 +57,8 @@ def card(e: DecisionEvent, now: datetime) -> dict:
     p = e.raw_payload if isinstance(e.raw_payload, dict) else {}
     sensor = p.get("sensor_system") or p.get("pine_system") or (p.get("system") if e.system != "v7" else None)
     door = p.get("route") or p.get("council_route") or ("council" if e.system == "v18" else None)
+    if not door and e.system == "mt5":
+        door = "no door"          # the twin EA journals straight to the platform; no v7 gate ever saw it
     stance = p.get("stance") or ("TRADE" if e.status in ("accepted", "executed", "approved") else None)
     ts = _aware(e.event_time or e.created_at)
     age_min = int((now - ts).total_seconds() // 60) if ts else None
@@ -78,6 +81,9 @@ def card(e: DecisionEvent, now: datetime) -> dict:
         "executed": bool(p.get("executed")) or e.status in ("accepted", "executed"),
         "order_id": p.get("order_id"), "stage": p.get("stage"), "executor_http": p.get("executor_http"),
         "ts": ts, "age_min": age_min,
+        # A NEGATIVE age is a clock fault, not a future event: the sender stamped broker time as UTC
+        # (the twin EA's fired_at is TimeTradeServer, +2h/+3h). Said in words, never hidden (clock law).
+        "clock_ahead_min": (-age_min if age_min is not None and age_min < 0 else None),
         "tone": STANCE_TONE.get(stance or "", "slate"),
     }
 

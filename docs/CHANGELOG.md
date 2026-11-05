@@ -1,3 +1,17 @@
+## 5.187 — Signal Feed: a future-dated row says "clock fault" in words; the twin EA's rows say "no door"; LIVE BEFORE COMMAND in CLAUDE.md
+
+**No schema change.** No strategy, threshold, gate, cost, cap or lifecycle rule changes.
+
+    cd /srv/brotherbot && git pull --ff-only && docker compose build --no-cache app && docker compose up -d app && sleep 60 && docker compose exec -T app python -c "import app; print(app.__version__)"
+
+- **/feed:** the first live page showed BS-MT5 rows at "-118 min ago". A negative age is a clock fault (the twin EA
+  stamps `fired_at` in broker time, +2h/+3h, and the ingest reads it as UTC), so the card now says "stamped N min in
+  the FUTURE — broker time read as UTC; a clock fault, not a market fact" instead of a minus sign. BS-MT5 rows carry
+  no v7 route: door reads "no door (EA journal posted straight to the platform)" instead of UNKNOWN (UNKNOWN).
+- **CLAUDE.md — LIVE BEFORE COMMAND (Shyam, 2026-11-05):** no deploy/update command on the strength of a document;
+  witness branch, head, version and log on the box first. Born of /feed being 404 for twelve days on the wrong branch.
+- Test `tests/test_feed.py` (+1).
+
 ## 5.186 — Signal Feed: one page, every verdict the arms mirrored, in the words of v7's Telegram line
 
 **No schema change.** No strategy, threshold, gate, cost, cap or lifecycle rule changes. Read-only page.

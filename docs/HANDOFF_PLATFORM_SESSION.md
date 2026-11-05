@@ -289,6 +289,10 @@ cause the soak found, and that is the only kind allowed until 17 Sep
 
 ## 6. THE LAWS THIS SESSION LEARNED (beyond CLAUDE.md)
 
+- **(2026-11-05) LIVE BEFORE COMMAND.** The box tracks `claude/quirky-davinci-8wvfxd`, not the branch §1 names;
+  the bot side's /feed went to the wrong branch on that word and was 404 for twelve days. Witness branch, head and
+  version on the box before every deploy line. Now in CLAUDE.md.
+
 CLAUDE.md carries the constitution. These are the working rules that
 were paid for between v5.00 and v5.17. They are not optional.
 

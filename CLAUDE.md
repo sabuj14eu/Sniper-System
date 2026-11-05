@@ -161,6 +161,18 @@ Findings first, then code. Small verified diffs over rewrites. Run
 `pytest -q` before every commit. All user-visible money/risk numbers come
 from the database, never hardcoded in templates.
 
+## LIVE BEFORE COMMAND (locked 2026-11-05, Shyam's decision)
+No deploy, update, restart or "run this" command is handed over on the
+strength of a document, a handoff, a chat memory or a previous paste.
+Before writing such a command, witness the LIVE state it depends on with a
+read-only block and read the paste back: which branch the checkout tracks
+and its head, the version the service reports, the route or file the change
+touches, the service's own log. On 2026-10-24 the Signal Feed was merged into
+the branch the handoff named while the box had moved to another branch; the
+deploy printed a version that matched by coincidence and the page stayed 404
+for twelve days. A document says what was true when it was written; only the
+box says what is true now. Applies to every window and every repo.
+
 ## PINE WORKSPACE (memory pointer — read before touching anything in pine/)
 `pine/` holds the TradingView side of the system, versioned here so every
 session (and every new window) sees the same state:
