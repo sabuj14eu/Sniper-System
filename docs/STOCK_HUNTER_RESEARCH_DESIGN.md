@@ -340,3 +340,10 @@ Also received with that text, recorded and NOT registered (each would be a Group
 version with Shyam's approval): the VWAP fail-and-join short (a stock under VWAP pushes into it and fails; the
 production metrics already carry `vwap`), and the VIX-implied daily range as a regime tag (VIX / 15.87 → the
 day's expected % move) — the free plan serves no VIX series, so it would need a source first.
+
+### 11.5 R1 reading (2026-11-05) — docs/research/2026-11-05_R1_regimeL_baseline_groupE.md
+B0 on the frozen ledger: NO EDGE after costs (train interval below 0 at every pass; validation flat). Group E:
+NO EDGE / INCONCLUSIVE throughout; **E3_WITH_TREND is a no-op on this ledger** because the production families
+already require the daily trend to match — the registry entry stays (the count stays honest) and the result is
+"identical to B0 by construction". The cells that separate all describe timing (distance to entry, bars to
+entry, hour of day), which is the case for R2 (regime H, Group D standalone daily plans) before A and C.

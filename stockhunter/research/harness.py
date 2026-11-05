@@ -133,7 +133,15 @@ def _why_not_counts(rows: list[Row]) -> dict:
     out: dict[str, int] = {}
     for r in rows:
         if not r.kept:
-            key = r.why_not.split(" — ")[0].split(" ≠ ")[0][:40] if r.why_not else "?"
+            why = r.why_not or "?"
+            # 5.193: the cost-floor sentence carries the row's own numbers ("R 0.094 < 8 × cost 0.0151"), so every row
+            # was its own key and the report printed a list of prices; the KIND of exclusion is the count that means something
+            if why.startswith("R ") and "× cost" in why:
+                key = "below the cost floor (R < k × cost)"
+            elif why.startswith("trend "):
+                key = "trend against the direction"
+            else:
+                key = why.split(" — ")[0].split(" ≠ ")[0][:40]
             out[key] = out.get(key, 0) + 1
     return dict(sorted(out.items(), key=lambda kv: -kv[1])[:12])
 

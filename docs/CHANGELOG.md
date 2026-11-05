@@ -1,3 +1,26 @@
+## 5.193 — Stock Hunter research: the R1 reading recorded (B0 + Group E on the frozen ledger: NO EDGE / INCONCLUSIVE; the loss is timing and costs); the cost-floor exclusions counted by kind
+
+**No schema change. No strategy, threshold, gate, cost, cap or lifecycle rule changes.** Docs plus one report
+cosmetic. Deploy only with the LIVE BEFORE COMMAND witness; the research runs do not depend on it.
+
+    cd /srv/brotherbot && git rev-parse --abbrev-ref HEAD && git log --oneline -1 && docker compose exec -T app python -c "import app; print(app.__version__)"
+    cd /srv/brotherbot && git pull --ff-only && docker compose build --no-cache app stockhunter && docker compose up -d app stockhunter && sleep 540 && docker compose exec -T app python -c "import app; print(app.__version__)" && docker compose exec -T stockhunter python -m scripts.stock_hunter_backtest --group B --cost-pass s5_c0 --from 2026-10-22
+
+- **docs/research/2026-11-05_R1_regimeL_baseline_groupE.md** — the first filled results record, from Shyam's
+  pastes of eight runs (fingerprint `a8c3e984c4fa`, registry `03fc9c259950`, config `d019b23500e2`, 11 sessions,
+  replay = ledger on 956/956). B0: train −0.086 R [−0.167, −0.017] net at the lightest pass, validation +0.015
+  [−0.175, 0.088]; gross +0.06 R against 0.12–0.21 R of costs. Group E: E1 buffer neutral, no-invalidation
+  worse (NO EDGE), cost floor positive on validation but INCONCLUSIVE (train disagrees, n shrinks), **E3 is a
+  no-op — every qualified signal is already with-trend by the production families' own rule** (recorded, not
+  edited). Three cells separate and all describe timing: entries 0.25–0.50 ATR away (n=221, −0.15 R, interval
+  below 0), fills one or two bars after the plan (n=72, −0.25 R), the hours after 10:30.
+- The backfill is on record: manifest `bf1d-20261105-191608`, 1,786 symbols, 404,659 daily bars inserted,
+  1,729 complete, 57 prefix-only (young listings), 0 holes, nothing fabricated, stored bars untouched.
+- Report cosmetic: the cost-floor exclusions were keyed by each row's own numbers; they are now one count,
+  "below the cost floor (R < k × cost)".
+- Next (design §11.3): Group B daily (the backfill makes the 200-day EMA available), then R2 — the replay engine
+  over history for Group D standalone daily plans, the test the timing cells point at.
+
 ## 5.192 — Stock Hunter RESEARCH HARNESS (research-v1, regime L): B0 with diagnostics, Group E, Group B; the daily backfill; retention 400; the day-eight baseline recorded — developed as 5.186 on claude/brother-bot-trading-platform-58o7gr, renumbered on the box's branch (claude/quirky-davinci-8wvfxd, whose 5.186 is the Signal Feed)
 
 **Schema: three NEW tables, no ALTER** — `sh_research_runs`, `sh_research_holdout_spends`, `sh_data_manifests` are

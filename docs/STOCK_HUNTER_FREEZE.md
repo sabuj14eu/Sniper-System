@@ -66,6 +66,7 @@ docs/STOCK_HUNTER_RESEARCH_DESIGN.md and are judged there, out of sample, with t
 
 | Date (NY) | Version | Change | Strategy rule changed? | Comparability |
 |---|---|---|---|---|
+| 2026-11-05 (night) | 5.193 | Docs: the R1 reading recorded (NO EDGE / INCONCLUSIVE on the frozen ledger). Report cosmetic: cost-floor exclusions counted by kind. | **No** | Unaffected. |
 | 2026-11-05 | 5.192 | `bars_5m_retention_days` 90 → 400 (decision 2: October's bars would have been pruned from 2027-01-18; raising never deletes). Research package + backfill script (write only `sh_research_*` / `sh_data_manifests`; add rows to `sh_bars` tf 1d, insert-ignore). Verify wording of the alert cap corrected. | **No** | Unaffected: no scanner input changes; daily bars added for research are not read by the scanner's 20-day window logic beyond what it already fetches. |
 
 ## 7. THE DAY-EIGHT READING — recorded 2026-11-05 from Shyam's verify paste (`--report-7d --as-of 2026-10-28`)
