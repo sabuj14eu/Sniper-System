@@ -279,3 +279,46 @@ that row. A result without a run_id is not a result.
    has no path to a signal, an alert or an executor, and a test walks it to assert that.
 
 Order after approval: backfill → B0 in regime L and H → Group E → B → A → C → D → the written verdicts.
+
+---
+
+## 11. Approval record (2026-11-05) and what it changed
+
+### 11.1 The six decisions, as given
+1. **Backfill** — approved: one-time, free plan only, ≥ 300 completed days per symbol, **gaps recorded with source
+   and fingerprint; nothing substituted or fabricated**. Built: `scripts/stock_hunter_backfill_daily.py` (5.186) —
+   insert-ignore into `sh_bars` tf 1d, every gap per symbol in `sh_data_manifests` (prefix vs holes), `--dry-run`.
+2. **Retention** — approved: `bars_5m_retention_days` 90 → 400 (5.186); the original rows stay where they are with
+   their `source`; the verify script's `bars storage` row reports size and the first prune date.
+3. **Seven scans** — the §3-D definitions are **locked as written**; no edit after the first run.
+4. **Benchmarks** — SPY **and IWM**, reported separately (registry `benchmarks`); IWM is backfilled with the rest.
+5. **Registry and costs** — the 40 variants and all four cost passes approved; Holm across the full family
+   (the harness divides by 40 × 3 directions even when a subset is run).
+6. **Harness** — approved for research tables only, no route to signals; **the first run only after the day-eight
+   baseline is recorded and reviewed** — recorded in docs/STOCK_HUNTER_FREEZE.md §7 on 2026-11-05.
+
+### 11.2 Delivery in two research releases
+- **R1 (5.186, regime L — the ledger):** B0 with diagnostics, Group E, Group B (1-hour now; daily once the
+  backfill has landed). The day-eight baseline is the reference; the harness recomputes it with its own cost
+  passes and reports the agreement with the ledger.
+- **R2 (after the backfill and the R1 reading, regime H — replay over history):** the replay engine
+  (`scripts/stock_hunter_backtest.py --regime H`), then Group D standalone daily plans, Group B daily, Group A,
+  Group C. Until R2 the CLI refuses regime H: nothing is run on data that does not exist.
+
+### 11.3 "Think better performance, not what I told" — the order of expected leverage
+The day-eight reading says where the loss is, so the research runs in the order most likely to move the
+number, not in the order the groups were listed:
+1. **Diagnostics of B0 first** (free, from the ledger): cost share of R, time of day, distance to entry in ATR,
+   bars to entry, order kind, exit kind. They decide whether the problem is entry timing, the exit rule, or the
+   size of R against costs — three different fixes.
+2. **Group E** next: it targets the measured causes (62 % of exits through the invalidation rule; 0.11 R of
+   costs per trade; SELL-heavy signals in a rising market).
+3. **The horizon question** (Group D standalone daily plans, R2): a 5-minute system judged on bars that are
+   15 minutes old, with a 5-minute-ATR stop, pays about a tenth of R in costs and enters after the move. A daily
+   plan entered at the next open with a daily-ATR stop and a five-session hold makes the delay irrelevant and
+   the costs a few percent of R. This is the structural alternative, so it runs before A and C.
+4. **House evidence transfers as hypotheses, not as rules**: v7's validated organs are pullback triggers and the
+   small-R profit ladder (1.0 / 1.8 ATR), not 2 R breakout targets. A partial-profit ladder is NOT in the
+   registry; adding it would be a registered Group F with Shyam's approval and a new registry version — never
+   a silent variant.
+5. Group B daily, then A and C last (intraday on delayed data inherits every drag above).

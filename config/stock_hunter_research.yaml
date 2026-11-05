@@ -1,0 +1,119 @@
+# 🔎 STOCK HUNTER — THE RESEARCH REGISTRY (research-v1). Pre-registered 2026-11-05 under
+# docs/STOCK_HUNTER_RESEARCH_DESIGN.md v1; approved by Shyam the same day with the conditions
+# recorded in design §11. This file is HASHED into every research run (registry_hash). Changing
+# a definition after a result has been seen is a NEW experiment: bump `version`, keep the old one.
+#
+# Nothing here is read by the scanner, the alerts, the lifecycle or any page. The registry is a
+# list of hypotheses and their hard caps — the honest count the Holm correction divides by.
+rule: research-v1
+version: 1
+design: docs/STOCK_HUNTER_RESEARCH_DESIGN.md v1
+approved_by: Shyam, 2026-11-05 (six decisions, design §11)
+production_config_version_at_registration: d019b23500e2
+
+benchmarks: [SPY, IWM]            # reported separately; IWM for small-cap context (decision 4)
+
+splits:
+  train: 0.60
+  validation: 0.20
+  holdout: 0.20                   # the FINAL HOLDOUT — spent once per experiment id, refused twice by the database
+  embargo_sessions: 1
+
+costs:
+  delay_min: 15                   # never wished away
+  spread_bps_by_price: {10: 15, 50: 8, 1000000: 4}   # the production ESTIMATE table (no quotes on the free plan)
+  passes:                         # all four are run for every table (decision 5)
+    - {name: s5_c0,   slippage_bps: 5,  commission_per_share: 0.0}
+    - {name: s5_c05,  slippage_bps: 5,  commission_per_share: 0.005}
+    - {name: s10_c0,  slippage_bps: 10, commission_per_share: 0.0}
+    - {name: s10_c05, slippage_bps: 10, commission_per_share: 0.005}
+
+verdict:
+  min_n: 20                       # Evidence Law floor: below it a cell is INCONCLUSIVE / LUCK
+  judge_n: 100
+  pf_min: 1.3
+  drawdown_tolerance: 0.20        # a CANDIDATE may not worsen B0's max drawdown by more than 20 %
+  alpha: 0.05
+  bootstrap_resamples: 2000
+  bootstrap_seed: 20261105
+  win_threshold_r: 0.05           # |R| ≤ 0.05 is break-even, neither win nor loss
+
+# ── the groups: 12 + 4 + 4 + 14 + 6 = 40 variants, hard-capped ──────────────────────────────────
+groups:
+  A:
+    title: price-level reactions (PDH / PDL / PMH / PML)
+    regime: H                     # needs the replay engine (R2); recorded here so the count is honest
+    cap: 12
+    fixed: {touch_atr5m: 0.10, break_atr5m: 0.25, reject_atr5m: 0.50, retest_atr5m: 0.10, failed_within_bars: 3}
+    variants:
+      - {id: A_PDH_REJECTION, level: PDH, class: REJECTION}
+      - {id: A_PDH_BREAKOUT,  level: PDH, class: CONFIRMED_BREAKOUT}
+      - {id: A_PDH_RETEST,    level: PDH, class: SUCCESSFUL_RETEST}
+      - {id: A_PDL_REJECTION, level: PDL, class: REJECTION}
+      - {id: A_PDL_BREAKOUT,  level: PDL, class: CONFIRMED_BREAKOUT}
+      - {id: A_PDL_RETEST,    level: PDL, class: SUCCESSFUL_RETEST}
+      - {id: A_PMH_REJECTION, level: PMH, class: REJECTION}
+      - {id: A_PMH_BREAKOUT,  level: PMH, class: CONFIRMED_BREAKOUT}
+      - {id: A_PMH_RETEST,    level: PMH, class: SUCCESSFUL_RETEST}
+      - {id: A_PML_REJECTION, level: PML, class: REJECTION}
+      - {id: A_PML_BREAKOUT,  level: PML, class: CONFIRMED_BREAKOUT}
+      - {id: A_PML_RETEST,    level: PML, class: SUCCESSFUL_RETEST}
+  B:
+    title: EMA alignment filter (13 / 48 / 200) on existing signals
+    regime: L
+    cap: 4
+    fixed: {ema_fast: 13, ema_mid: 48, ema_slow: 200, direction_lookback_bars: 3}
+    variants:
+      - {id: B_DAILY_ALIGNED,  timeframe: 1d, class: ALIGNED}
+      - {id: B_DAILY_PARTIAL,  timeframe: 1d, class: PARTIAL}
+      - {id: B_H1_ALIGNED,     timeframe: 1h, class: ALIGNED}
+      - {id: B_H1_PARTIAL,     timeframe: 1h, class: PARTIAL}
+  C:
+    title: bull / bear flags
+    regime: H
+    cap: 4
+    fixed: {pole_min_bars: 3, pole_up_share: 0.70, flag_high_tolerance_atr5m: 0.10, flag_depth_max: 0.50, flag_range_max: 0.60, break_atr5m: 0.10, failed_within_bars: 3}
+    variants:
+      - {id: C_POLE2_FLAG3_5, pole_atr5m: 2.0, flag_bars: [3, 5]}
+      - {id: C_POLE2_FLAG3_8, pole_atr5m: 2.0, flag_bars: [3, 8]}
+      - {id: C_POLE3_FLAG3_5, pole_atr5m: 3.0, flag_bars: [3, 5]}
+      - {id: C_POLE3_FLAG3_8, pole_atr5m: 3.0, flag_bars: [3, 8]}
+  D:
+    title: seven candidate scans (daily, point in time) — as pre-filter on B0 and as a standalone daily plan
+    regime: H
+    cap: 14
+    fixed:
+      uptrend: {ema_mid: 48, ema_slow: 200, direction_lookback_days: 3, min_history_days: 100}
+      knocking: {within_pct_of_52w_high: 3.0, consolidation_days: 5, consolidation_range_atr1d: 1.5}
+      quiet: {atr_short_days: 10, atr_long_days: 60, atr_ratio_max: 0.60, vol_short_days: 10, vol_long_days: 60, vol_ratio_max: 0.70}
+      tightest: {lookback_days: 10}
+      relative_strength: {return_days: 20, top_decile: 0.10, benchmark: SPY}
+      breakout_alarm: {rvol_min: 1.5}
+      surfers: {ema_fast: 13, ema_mid: 48, pullback_atr1d: 0.50}
+      standalone_plan: {entry: STOP_ABOVE_SCAN_DAY_HIGH, stop: SCAN_DAY_LOW, targets_r: [1.0, 2.0], fill_session: next, time_stop_sessions: 5}
+    variants:
+      - {id: D1_UPTREND_PREFILTER,   scan: 1, use: prefilter}
+      - {id: D1_UPTREND_STANDALONE,  scan: 1, use: standalone}
+      - {id: D2_KNOCKING_PREFILTER,  scan: 2, use: prefilter}
+      - {id: D2_KNOCKING_STANDALONE, scan: 2, use: standalone}
+      - {id: D3_QUIET_PREFILTER,     scan: 3, use: prefilter}
+      - {id: D3_QUIET_STANDALONE,    scan: 3, use: standalone}
+      - {id: D4_TIGHTEST_PREFILTER,  scan: 4, use: prefilter}
+      - {id: D4_TIGHTEST_STANDALONE, scan: 4, use: standalone}
+      - {id: D5_RS_PREFILTER,        scan: 5, use: prefilter}
+      - {id: D5_RS_STANDALONE,       scan: 5, use: standalone}
+      - {id: D6_ALARM_PREFILTER,     scan: 6, use: prefilter}
+      - {id: D6_ALARM_STANDALONE,    scan: 6, use: standalone}
+      - {id: D7_SURFERS_PREFILTER,   scan: 7, use: prefilter}
+      - {id: D7_SURFERS_STANDALONE,  scan: 7, use: standalone}
+  E:
+    title: exit and cost hypotheses from the first observation (on B0's own signals)
+    regime: L
+    cap: 6
+    variants:
+      - {id: E1_BUFFER_0_1, kind: invalidation_buffer, buffer_r: 0.1, note: identical to B0 — registered so the count is honest}
+      - {id: E1_BUFFER_0_5, kind: invalidation_buffer, buffer_r: 0.5}
+      - {id: E1_NO_INVALIDATION, kind: invalidation_buffer, buffer_r: null}
+      - {id: E2_COST_FLOOR_4, kind: cost_floor, r_over_cost_min: 4}
+      - {id: E2_COST_FLOOR_8, kind: cost_floor, r_over_cost_min: 8}
+      - {id: E3_WITH_TREND, kind: with_trend}

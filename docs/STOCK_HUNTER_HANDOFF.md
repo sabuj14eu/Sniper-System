@@ -154,6 +154,17 @@ Tests use a sqlite test database with `SH-TEST-*` ids and `scan-test-*` runs; ne
   flock prevents two loops. A `RUNNING` run older than 10 minutes is an abandoned cycle (the next cycle proceeds).
   Database backups: `backups/` on the box (`pg_dump` before every schema change).
 
+## 9a. Research (5.186, research-v1 — see docs/STOCK_HUNTER_RESEARCH_DESIGN.md and the registry)
+
+`config/stock_hunter_research.yaml` is the pre-registered hypothesis space (40 variants, hashed into every run).
+`stockhunter/research/` runs regime L (the ledger): `python -m scripts.stock_hunter_backtest --plan | --baseline |
+--group E | --group B | --variant ID [--cost-pass all] [--spend-holdout]`. Results are `sh_research_runs` rows plus
+the printed markdown; the holdout is `sh_research_holdout_spends` (UNIQUE per experiment id). Regime H (groups
+A, C, D) is R2 and refuses until the replay engine exists. `python -m scripts.stock_hunter_backfill_daily` pulls
+completed daily bars with gaps recorded in `sh_data_manifests`. None of this reads a quote or can emit a
+signal; the 5162 package walk covers the directory. The day-eight baseline and the research order are in
+FREEZE §7 and design §11.
+
 ## 10. The observation (see `docs/STOCK_HUNTER_FREEZE.md`)
 
 START Wednesday 2026-10-22 00:00 New York · END Tuesday 2026-10-28 23:59:59 New York · day eight Wednesday 2026-10-29 after 09:00 New York:
