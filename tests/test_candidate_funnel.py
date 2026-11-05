@@ -319,7 +319,10 @@ def test_times_are_stated_in_utc_and_local_without_ambiguity():
     from app.templating import in_tz, templates
 
     # The filter adds the local reading; it never guesses an unknown zone.
-    t = utcnow().replace(hour=13, minute=5, tzinfo=_tz.utc)
+    from datetime import datetime as _dt
+
+    # a FIXED summer instant: Warsaw is UTC+2 only under daylight time (this test read "today" and broke on 2026-11-01)
+    t = _dt(2026, 7, 1, 13, 5, tzinfo=_tz.utc)
     assert in_tz(t, "Europe/Warsaw") == "15:05"        # UTC+2 in summer
     assert in_tz(t, "UTC") == "" and in_tz(t, None) == ""
     assert in_tz(t, "Not/AZone") == ""                 # unknown -> silent
