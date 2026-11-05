@@ -74,6 +74,19 @@ system earns about its own costs and loses the rest.** Exits (s5_c0, train + val
 | E2_COST_FLOOR_8 | 56 (s5_c0) → 16 (s10_c05) | −0.105 | +0.061 [−0.215, 0.160] (n=91); BUY +0.166 (n=72) | +0.046 / +0.113 | 1.0 | INCONCLUSIVE | the only positive validation delta on every pass, but train disagrees in sign and n shrinks to 30 at the heavy pass |
 | E3_WITH_TREND | **100** | = B0 | = B0 | 0 | 1.0 | INCONCLUSIVE (no-op) | **every qualified signal is already with-trend**: the production families require `trend_1d` to match (EMA20 vs EMA50) — the variant cannot act on this ledger; recorded, not edited |
 
+## 4b. Group B — EMA alignment filter on B0's signals (run `rs-20261105-201951-3e6a96`, s5_c0, fingerprint `12885539960e`)
+
+| Variant | kept % | train ALL (n) | validation ALL (n) | Δ vs B0 (val.) | verdict | why |
+|---|---|---|---|---|---|---|
+| B_DAILY_ALIGNED | 32 | +0.012 (121) | −0.164 [−0.333, 0.005] (50) | −0.179 | INCONCLUSIVE | train and validation disagree in sign; BUY train +0.152 (n=59, EARLY) turns −0.104 on validation |
+| B_DAILY_PARTIAL | 80 | −0.086 (324) | −0.031 [−0.155, 0.038] (124) | −0.046 | NO EDGE | removing the 340 AGAINST rows leaves the mean where it was |
+| B_H1_ALIGNED | **0** | — | — | — | INCONCLUSIVE | the 200-hour series was available (excluded: PARTIAL 1,135, AGAINST 480, no UNAVAILABLE) but **no signal was ever fully aligned on the 1-hour frame** — a volatility expansion fires where the fast averages have not yet lined up |
+| B_H1_PARTIAL | 67 | −0.012 (271) | −0.001 [−0.167, 0.102] (110) | −0.016 | NO EDGE | interval straddles 0 |
+
+Reading: trend alignment on the daily or hourly frame does not turn these entries into an edge; the best cell
+(daily ALIGNED BUY on train) is EARLY and reverses on validation. A filter that keeps a third of the trades for
+a mean of +0.01 R is not an improvement. Group B is closed on this ledger: NO EDGE / INCONCLUSIVE.
+
 ## 5. The reading (what the numbers say, and what they do not)
 
 1. **B0 has no edge after costs on frozen code.** Train is negative with the whole interval below zero at every
