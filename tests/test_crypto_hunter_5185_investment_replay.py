@@ -221,6 +221,7 @@ def test_version_and_changelog_name_the_release():
     from app.version import VERSION
 
     text = (ROOT / "docs" / "CHANGELOG.md").read_text()
-    assert VERSION == "5.185" and text.lstrip().startswith("## 5.185")
+    # 5.186 (Signal Feed, bot side) sits above 5.185 now; the 5.185 release is still named in the log.
+    assert VERSION == "5.186" and text.lstrip().startswith("## 5.186") and "## 5.185 — CRYPTO HUNTER" in text
     assert "ch_" in text.split("## 5.184")[0]             # the schema note names the new tables
     assert (ROOT / "docs" / "CRYPTO_HUNTER_PLAN.md").exists() and (ROOT / "docs" / "CRYPTO_HUNTER_BINANCE.md").exists() and (ROOT / "docs" / "CRYPTO_HUNTER_HANDOFF.md").exists()

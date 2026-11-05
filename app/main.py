@@ -25,6 +25,7 @@ from app.routers import (
     dashboard,
     public,
     factory_page,
+    feed,
     intel,
     planner,
     session_center,
@@ -237,7 +238,8 @@ async def maintenance_gate(request: Request, call_next):
 for module in (public, auth, dashboard, workspace, scanner_page, strategy_lab, factory_page, planner, session_center, intel, chart, accounts,
                settings_bot, trading, billing, account_misc, admin, api_v1, webhooks,
                stocks, stocks_api,    # v5.162 STOCK HUNTER pages + read-only API
-               crypto_hunter, crypto_hunter_api):   # v5.185 CRYPTO HUNTER pages + read-only API (own namespace)
+               crypto_hunter, crypto_hunter_api,   # v5.185 CRYPTO HUNTER pages + read-only API (own namespace)
+               feed):                # v5.186 Signal Feed (read-only)
     app.include_router(module.router)
 
 
