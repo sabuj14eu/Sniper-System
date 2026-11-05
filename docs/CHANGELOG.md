@@ -1,3 +1,40 @@
+## 5.188 — TURNING POINT P1: the "probable TOP / BOTTOM" question as an offline skill test, Kronos in its own container, no card yet
+
+**Schema change — two new TABLES, `tp_calls` and `tp_config` (create_all creates them; no column is added to an
+existing table, so readyz must still print `"schema":"MATCH"`).** No strategy, threshold, gate, cost, cap or
+lifecycle rule changes. Nothing new is visible on any page: by the spec Shyam approved on 2026-11-05
+(brother-developer `docs/TURNING_POINT_CARD_SPEC_2026-11-05.md`) the card (P3) comes only after the offline
+skill test (P1, this release) and a shadow period (P2) — none skipped.
+
+    cd /srv/brotherbot && git pull --ff-only && docker compose build --no-cache app && docker compose up -d app && sleep 60 && docker compose exec -T app python -c "import app; print(app.__version__)" && docker compose exec -T app python -c "import urllib.request; print(urllib.request.urlopen('http://127.0.0.1:8000/readyz').read().decode())"
+
+Then, hand-started and sized from a measurement first (the research image builds torch on CPU, several minutes):
+
+    cd /srv/brotherbot && docker compose --profile research build turning_point && docker compose run --rm turning_point python -m turning_point.run --job measure --symbol GOLD --tf 1h
+
+- **The frozen question (`turning_point/config.py`, hash on every row):** newest 400 closed bars, ATR(14), H = 24
+  bars, N = 32 sampled paths (T 1.0, top_p 0.9); P_down = share of paths whose CLOSE touches now − 1·ATR before
+  now + 1·ATR within H; P_up the mirror; word PROBABLE TOP / BOTTOM at P ≥ 0.60, else NO EDGE; the numbers are
+  always shown, the word is a label. A changed number is a NEW population (new hash), never a re-reading.
+- **Kronos stays a frozen sensor:** `turning_point/kronos_vendor/` is the MIT model code at commit 67b630e with ONE
+  edit — `auto_regressive_inference(..., return_paths=True)` returns every sampled path, because the library's
+  `predict` averages them and a mean path is not a probability. The Hugging Face commit actually loaded is recorded
+  on every row; a new revision is a new population, never pooled.
+- **Freshness Law:** candles stale (newest closed bar older than 2 bar-lengths), fewer than 200 closed bars, or a
+  bar that closes in the future (clock fault) → UNKNOWN with the reason; nothing stored, never a direction.
+- **P1 harness (`--job skill`):** per symbol × tf over the stored closed candles, first 80% SEARCH, newest 20%
+  HOLDOUT spent once per (symbol, tf, config hash, model revision) and refused thereafter. Every as-of point is a
+  `tp_calls` row with its outcome by the same rule. Report per cell: base rate vs hit rate per word, Brier per side,
+  n with the Evidence-Law label (UNPROVEN < 20, EARLY < 100, JUDGEABLE), selection bias disclosed as
+  best-of-K cells. **NO ROBUST EDGE is reported as a valid end.** A `fake` sampler (seeded random walk) exists for
+  tests and dry runs and says so on every row.
+- **P2 read-models, no loop yet:** `--job call` (one shadow call at the newest closed bar), `--job outcomes`
+  (filled once from stored closed candles), `--job calibration` (per cell, never pooled).
+- **Iron Rule 1 by construction:** the package imports nothing that reaches a gate, a lane, v7, the brain or an
+  executor (`tests/test_turning_point_5188.py` scans for it); the tables have no column for lots, orders, tickets
+  or accounts. The app image ships the package for its two tables only; torch lives in `Dockerfile.turning_point`.
+- Tests `tests/test_turning_point_5188.py`.
+
 ## 5.187 — Signal Feed: a future-dated row says "clock fault" in words; the twin EA's rows say "no door"; LIVE BEFORE COMMAND in CLAUDE.md
 
 **No schema change.** No strategy, threshold, gate, cost, cap or lifecycle rule changes.

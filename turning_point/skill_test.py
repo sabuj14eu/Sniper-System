@@ -1,0 +1,151 @@
+"""P1 — the OFFLINE SKILL TEST (spec §6). Before any card: does the sampler beat the base
+rate at the fixed question on OUR instruments?
+
+Per symbol × tf, over the stored CLOSED candles: the first 80% is the SEARCH segment (read
+as often as needed); the newest 20% is the HOLDOUT, spent ONCE per (symbol, tf, config hash,
+model revision) — a second holdout run is refused, never re-armed. Every as-of point stores
+a tp_calls row (kind=skill) with its outcome, so the report can always be recomputed from
+rows and never from memory. "NO ROBUST EDGE" is a success.
+"""
+from __future__ import annotations
+
+import time
+from datetime import datetime, timezone
+
+from app.models.trading import Candle
+from app.services.market_time import aware, closed_only
+from turning_point.config import FROZEN_HASH, QUESTION
+from turning_point.models import TpCall, TpConfig
+from turning_point.question import (BOTTOM, DOWN, NONE, TOP, UP, atr, brier, evidence_label, first_touch, hit,
+                                    probabilities, word)
+
+SEARCH, HOLDOUT = "search", "holdout"
+
+
+def ensure_config(db) -> str:
+    if db.get(TpConfig, FROZEN_HASH) is None:
+        db.add(TpConfig(hash=FROZEN_HASH, question=dict(QUESTION)))
+        db.flush()
+    return FROZEN_HASH
+
+
+def as_of_indexes(n_bars: int, segment: str, step: int, max_points: int,
+                  lookback: int = QUESTION["lookback_bars"], horizon: int = QUESTION["horizon_bars"],
+                  share: float = QUESTION["holdout_share"]) -> list[int]:
+    """Indexes (newest closed bar of each call) whose OUTCOME window lies inside the segment.
+    Search: context and outcome both in the first 80%. Holdout: outcome in the last 20%
+    (the context may reach back into the search bars; that is history, not leakage)."""
+    split = int(n_bars * (1 - share))
+    if segment == SEARCH:
+        start, end = lookback - 1, split - 1 - horizon
+    else:
+        start, end = max(lookback - 1, split), n_bars - 1 - horizon
+    if end < start:
+        return []
+    idx = list(range(end, start - 1, -max(1, step)))       # newest first, evenly spaced
+    if len(idx) > max_points:
+        if max_points <= 1:
+            idx = idx[:1]
+        else:   # exactly max_points, evenly spread over the segment, newest and oldest kept
+            idx = [idx[round(k * (len(idx) - 1) / (max_points - 1))] for k in range(max_points)]
+    return sorted(set(idx))
+
+
+def holdout_spent(db, symbol: str, tf: str, revision: str) -> bool:
+    return db.query(TpCall.id).filter(TpCall.kind == "skill", TpCall.segment == HOLDOUT, TpCall.symbol == symbol,
+                                      TpCall.tf == tf, TpCall.config_hash == FROZEN_HASH,
+                                      TpCall.model_revision == revision).first() is not None
+
+
+def run_cell(db, sampler, symbol: str, tf: str, segment: str = SEARCH, step: int = 24, max_points: int = 60,
+             now: datetime | None = None) -> dict:
+    """One symbol × tf × segment. Stores rows, returns the cell report."""
+    now = aware(now) if now else datetime.now(timezone.utc)
+    H, L = QUESTION["horizon_bars"], QUESTION["lookback_bars"]
+    candles = db.query(Candle).filter(Candle.symbol == symbol, Candle.tf == tf).order_by(Candle.ts.asc()).all()
+    bars = closed_only(candles, tf, now)
+    base = {"symbol": symbol, "tf": tf, "segment": segment, "config_hash": FROZEN_HASH,
+            "sampler": sampler.name, "model_repo": sampler.repo, "model_revision": sampler.revision,
+            "closed_bars": len(bars)}
+    if len(bars) < QUESTION["min_bars"] + H:
+        return {**base, "state": "TOO_FEW", "reason": f"{len(bars)} closed bars; need {QUESTION['min_bars'] + H}",
+                "points": 0}
+    if segment == HOLDOUT and holdout_spent(db, symbol, tf, sampler.revision):
+        return {**base, "state": "HOLDOUT_SPENT",
+                "reason": "the holdout for this (symbol, tf, config, revision) was spent once already; it never re-arms",
+                "points": 0}
+    ensure_config(db)
+    idx = as_of_indexes(len(bars), segment, step, max_points)
+    if not idx:
+        return {**base, "state": "TOO_FEW", "reason": "no as-of point fits lookback + horizon in this segment",
+                "points": 0}
+    rows = []
+    for i in idx:
+        window = bars[i - L + 1:i + 1] if i - L + 1 >= 0 else bars[:i + 1]
+        a = atr(window)
+        if not a or a <= 0:
+            continue
+        now_close = window[-1].close
+        t0 = time.monotonic()
+        paths = sampler.sample(window, tf, QUESTION["paths"], H)
+        secs = time.monotonic() - t0
+        pr = probabilities(paths, now_close, a)
+        w = word(pr["p_up"], pr["p_down"])
+        future = [b.close for b in bars[i + 1:i + 1 + H]]
+        oc = first_touch(future, now_close, a)
+        row = TpCall(kind="skill", segment=segment, symbol=symbol, tf=tf, as_of=aware(window[-1].ts),
+                     sampler=sampler.name, model_repo=sampler.repo, model_revision=sampler.revision,
+                     config_hash=FROZEN_HASH, n_paths=pr["n"], horizon=H, atr=a, now_close=now_close,
+                     p_up=pr["p_up"], p_down=pr["p_down"], p_range=pr["p_range"], word=w, seconds=round(secs, 3),
+                     outcome=oc, outcome_at=aware(bars[i + H].ts), outcome_filled_at=now)
+        db.add(row)
+        rows.append(row)
+    db.commit()
+    return {**base, "state": "DONE", "points": len(rows), **cell_report(rows)}
+
+
+def cell_report(rows) -> dict:
+    """Base rate vs hit rate per word, Brier per side, Evidence-Law labels. Pure."""
+    n = len(rows)
+    if n == 0:
+        return {"base": {}, "words": {}, "brier_down": None, "brier_up": None, "seconds_per_point": None}
+    base = {k: sum(1 for r in rows if r.outcome == k) / n for k in (DOWN, UP, NONE)}
+    words = {}
+    for w, side in ((TOP, DOWN), (BOTTOM, UP)):
+        sub = [r for r in rows if r.word == w]
+        hits = sum(1 for r in sub if hit(w, r.outcome))
+        m = len(sub)
+        hr = hits / m if m else None
+        words[w] = {"n": m, "hits": hits, "hit_rate": hr, "base_rate": base[side],
+                    "lift": (hr - base[side]) if hr is not None else None, "label": evidence_label(m),
+                    "verdict": verdict(m, hr, base[side])}
+    return {"base": base, "words": words,
+            "brier_down": sum(brier(r.p_down, r.outcome == DOWN) for r in rows) / n,
+            "brier_up": sum(brier(r.p_up, r.outcome == UP) for r in rows) / n,
+            "seconds_per_point": sum((r.seconds or 0) for r in rows) / n}
+
+
+def verdict(n: int, hit_rate: float | None, base_rate: float) -> str:
+    if n < 20 or hit_rate is None:
+        return "UNPROVEN (n<20 is luck)"
+    if hit_rate <= base_rate:
+        return "NO ROBUST EDGE (hit rate not above the base rate) — a valid end"
+    return f"EDGE CANDIDATE — {evidence_label(n)}; two independent populations must agree before it is a rule"
+
+
+def report_text(cells: list[dict]) -> str:
+    """Words for Shyam, selection bias disclosed."""
+    out = [f"TURNING POINT — P1 skill test · config {FROZEN_HASH} · cells examined: {len(cells)} "
+           f"(best-of-{len(cells)} selection bias applies to any 'best' cell)"]
+    for c in cells:
+        head = f"{c['symbol']} {c['tf']} [{c['segment']}] {c['sampler']}@{c['model_revision'][:12]}"
+        if c["state"] != "DONE":
+            out.append(f"- {head}: {c['state']} — {c.get('reason', '')}")
+            continue
+        b = c["base"]
+        out.append(f"- {head}: {c['points']} points · base down {b[DOWN]:.2f} up {b[UP]:.2f} none {b[NONE]:.2f} "
+                   f"· Brier down {c['brier_down']:.3f} up {c['brier_up']:.3f} · {c['seconds_per_point']:.1f}s/point")
+        for w, d in c["words"].items():
+            hr = f"{d['hit_rate']:.2f}" if d["hit_rate"] is not None else "—"
+            out.append(f"    {w}: n={d['n']} hit {hr} vs base {d['base_rate']:.2f} → {d['verdict']}")
+    return "\n".join(out)
