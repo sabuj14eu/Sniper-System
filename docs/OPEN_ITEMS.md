@@ -18,6 +18,10 @@
   **Sizing law from the number:** one cell of 30 search points ≈ 2 h at full CPU; the container is now capped at
   2 CPUs / 2 threads (slower still), so the P1 run is ONE CELL AT A TIME, detached, and read back by a separate
   block — never the whole universe in one command on the production box.
+- **Second measurement (5.189, same bar):** 32 distinct paths, final close −1.37% … +0.56% of now, p_up 0.72 /
+  p_down 0.25 / p_range 0.03, 261 s per call on 2 CPUs — the sampler is honest. **GOLD 1h SEARCH run started
+  2026-11-05 ~12:30Z** detached as container `tp_gold_1h_search` (30 points, step 24); read back with
+  `docker logs tp_gold_1h_search 2>&1 | tail -8`. 5.190 makes later runs commit per point and resume.
 
 ---
 ## 2026-10-21 (late night) — CRYPTO HUNTER shipped as 5.185; its observation starts at the first REAL scan

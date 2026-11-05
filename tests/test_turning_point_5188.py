@@ -264,3 +264,39 @@ def test_measure_reports_a_fault_instead_of_a_word_when_every_path_is_identical(
     assert out["state"] == "FAULT" and out["word"] == "UNKNOWN" and out["p_up"] == 1.0
     assert out["diagnostics"]["distinct_paths"] == 1 and "IDENTICAL" in out["diagnostics"]["fault"]
     get_tp_settings.cache_clear()
+
+
+# ── 5.190: a search run is restart-safe, every row commits as it is made, progress is printed ──
+def test_search_run_resumes_and_reports_from_rows(client, capsys):
+    from app.database import SessionLocal
+    from turning_point.models import TpCall
+    from turning_point.sampler import FakeSampler
+    from turning_point.skill_test import SEARCH, run_cell
+
+    class Dies(FakeSampler):
+        """Samples 4 points, then the container 'dies'."""
+        calls = 0
+
+        def sample(self, bars, tf, n, horizon):
+            Dies.calls += 1
+            if Dies.calls > 4:
+                raise RuntimeError("container killed")
+            return super().sample(bars, tf, n, horizon)
+
+    db = SessionLocal()
+    try:
+        now = _seed_candles(db, "TPRESUME")
+        db.query(TpCall).filter(TpCall.symbol == "TPRESUME").delete(synchronize_session=False); db.commit()
+        with pytest.raises(RuntimeError):
+            run_cell(db, Dies(seed=4), "TPRESUME", "1h", SEARCH, step=24, max_points=10, now=now)
+        db.rollback()
+        assert db.query(TpCall).filter(TpCall.symbol == "TPRESUME").count() == 4     # hour one is kept
+        assert "[4/10] TPRESUME 1h search" in capsys.readouterr().err
+        cell = run_cell(db, FakeSampler(seed=4), "TPRESUME", "1h", SEARCH, step=24, max_points=10, now=now)
+        assert cell["state"] == "DONE" and cell["points"] == 10
+        assert cell["skipped_stored"] == 4 and cell["new_rows"] == 6              # resumed, not redone
+        assert db.query(TpCall).filter(TpCall.symbol == "TPRESUME").count() == 10
+        again = run_cell(db, FakeSampler(seed=4), "TPRESUME", "1h", SEARCH, step=24, max_points=10, now=now)
+        assert again["points"] == 10 and again["new_rows"] == 0                   # the report is the rows
+    finally:
+        db.close()
