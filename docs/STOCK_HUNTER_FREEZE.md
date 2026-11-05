@@ -62,6 +62,42 @@ docs/STOCK_HUNTER_RESEARCH_DESIGN.md and are judged there, out of sample, with t
 3. With-trend only (SELL in a daily downtrend, BUY in an uptrend).
 4. PULLBACK_RETEST by direction as its own cell once n ≥ 20 (10-30 → 11-05: BUY 44, SELL 92 — now readable).
 
+## 5b. Ledger rows after the window
+
+| Date (NY) | Version | Change | Strategy rule changed? | Comparability |
+|---|---|---|---|---|
+| 2026-11-05 | 5.186 | `bars_5m_retention_days` 90 → 400 (decision 2: October's bars would have been pruned from 2027-01-18; raising never deletes). Research package + backfill script (write only `sh_research_*` / `sh_data_manifests`; add rows to `sh_bars` tf 1d, insert-ignore). Verify wording of the alert cap corrected. | **No** | Unaffected: no scanner input changes; daily bars added for research are not read by the scanner's 20-day window logic beyond what it already fetches. |
+
+## 7. THE DAY-EIGHT READING — recorded 2026-11-05 from Shyam's verify paste (`--report-7d --as-of 2026-10-28`)
+
+Window **2026-10-22 → 2026-10-28**, five sessions, frozen code 5.183/5.184, config `d019b23500e2`, label SAMPLE OK.
+
+| Population | n |
+|---|---|
+| scans | 607 (7 stale or incomplete) |
+| candidate rows | 77,894 (STALE_DATA 9,851 — after-hours scans; MISSED 5,885; GATE_FAIL 3,447; QUALIFIED 632) |
+| qualified signals | 480 (BUY 149, SELL 331) · operator alerts sent 15 (cap 3/day held) |
+| entries reached | 289 · unfilled 191 (INVALIDATED 172, EXPIRED 19) |
+| resolved | **285** · ambiguous 4 · open 0 |
+
+| Resolved trades (n=285) | value |
+|---|---|
+| wins / losses / BE | 69 / 215 / 1 — win rate **24.2 %** |
+| mean / median R (gross, replay) | **+0.001** / −0.333 |
+| expectancy after estimated costs | **−0.114 R** (n with cost model = 285, every row post-5.182) |
+| profit factor / max drawdown | 1.00 / −16.99 R |
+| closed by | INVALIDATED_MTM **176** · EXPIRED_MTM 27 · SL 36 · TP2 46 |
+| stop/target exits only | 46 W / 36 L, 56.1 %, mean +0.684 R (n=82, EARLY) — the survivors of the invalidation rule, not a strategy |
+| avg time to entry / outcome | 1.6 / 54.5 min |
+| by family | VOLATILITY_EXPANSION 214 (53 W, mean −0.001) · PULLBACK_RETEST 61 (13 W, +0.036) · GAP_CONTINUATION 8 (LUCK) · BREAKDOWN_RVOL 2 (LUCK) |
+| by direction | BUY 82 (19 W, −0.026) · SELL 203 (50 W, +0.012) |
+
+**Verdict of the observation: NO EDGE after costs.** Gross is flat, costs take 0.11 R per trade, and 62 % of
+entered trades leave through the invalidation rule at a small loss. The two later windows (10-16 → 10-22:
+−0.183 R, n=92; 10-30 → 11-05: −0.048 R, n=175) agree in sign. This is the B0 the harness must beat, out of
+sample, and the reason the research order was changed (design §11.3). No threshold moves because of this
+reading; nothing in production changes.
+
 ## 6. Day-eight procedure (Wednesday 2026-10-29, after 09:00 New York)
 
     cd /srv/brotherbot && docker compose exec -T stockhunter python -m scripts.stock_hunter_verify --report-7d --as-of 2026-10-28

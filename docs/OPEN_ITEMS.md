@@ -1,3 +1,18 @@
+## 2026-11-05 (later) — the six decisions APPROVED; research harness R1 built (5.186); day-eight baseline recorded; the runs are Shyam's to start
+
+- **Recorded:** the day-eight reading (FREEZE §7): NO EDGE after costs on the observation window (−0.114 R, n=285;
+  176/285 exits INVALIDATED_MTM). Approval record and the reprioritisation: design §11.
+- **Built (research only, nothing routes to a signal):** `stockhunter/research/`, `scripts/stock_hunter_backtest.py`
+  (regime L: B0 + diagnostics, groups E and B), `scripts/stock_hunter_backfill_daily.py`; retention 400; three
+  new tables. Deploy paste and the ordered run pastes: CHANGELOG 5.186.
+- **Owed by Shyam:** deploy 5.186; paste `--plan`; run the backfill dry-run then the real one (gaps are recorded,
+  nothing fabricated); paste the baseline run and the Group E run. Each reading before the next step.
+- **Owed by this side after those pastes:** read B0's diagnostics and Group E honestly (INCONCLUSIVE is likely
+  at these n); then R2 — the replay engine over the backfilled history for Group D standalone daily plans first.
+- **Watch:** disk growth of `sh_bars` at 400-day retention (the verify `bars storage` row); pre-market scans
+  mark SPY stale (expected — no pre-market snapshot bar), they count under stale runs, not faults.
+- **Not approved, not purchased:** earnings calendar; Finnhub; any paid feed.
+
 ## 2026-11-05 — RESEARCH DESIGN v1 written (groups A–E, 40 pre-registered variants); nothing run; six decisions owed
 
 - **docs/STOCK_HUNTER_RESEARCH_DESIGN.md** (pre-registered design) and **docs/STOCK_HUNTER_RESULTS_TEMPLATE.md**
