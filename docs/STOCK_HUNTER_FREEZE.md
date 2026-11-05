@@ -51,6 +51,17 @@ Rollback of any release = `docker compose` to the previous image; the records st
 |---|---|---|---|---|
 | 2026-10-21 evening (before START) | 5.184 | Loop reads the clock before each job (a restart during the session scanned with a stale clock, the two-witness rule SKIPPED the run — correct refusal, wrong clock). Report: rejections keyed by gate / kind of miss instead of by sentence; closed trades split by exit (TP2 / SL / INVALIDATED_MTM / EXPIRED_MTM) beside the pooled numbers; `--as-of` and `?to=` for the day-eight reading; strip shows the gate stages; cards header says when a run wrote no counts. | **No** | Unaffected: no row changes, no threshold moves. The clock fix changes WHEN a scan runs after a restart, never what it decides. |
 
+## 5a. Deferred ideas (recorded here, never into code before a harness verdict)
+
+Recorded 2026-10-22 from the first day's reading, re-read 2026-11-05 against two further seven-day windows
+(10-16 → 10-22: −0.183 R after costs, n=92; 10-30 → 11-05: −0.048 R after costs, n=175; both windows
+dominated by INVALIDATED_MTM exits — 109/175 and 251/494). These are now **Group E** of
+docs/STOCK_HUNTER_RESEARCH_DESIGN.md and are judged there, out of sample, with the other groups:
+1. Invalidation buffer 0.1 R vs 0.5 R vs stop-only, by family.
+2. A floor on R relative to the cost estimate (R ≥ 4× / 8× round-trip cost).
+3. With-trend only (SELL in a daily downtrend, BUY in an uptrend).
+4. PULLBACK_RETEST by direction as its own cell once n ≥ 20 (10-30 → 11-05: BUY 44, SELL 92 — now readable).
+
 ## 6. Day-eight procedure (Wednesday 2026-10-29, after 09:00 New York)
 
     cd /srv/brotherbot && docker compose exec -T stockhunter python -m scripts.stock_hunter_verify --report-7d --as-of 2026-10-28

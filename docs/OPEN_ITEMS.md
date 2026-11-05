@@ -1,3 +1,21 @@
+## 2026-11-05 — RESEARCH DESIGN v1 written (groups A–E, 40 pre-registered variants); nothing run; six decisions owed
+
+- **docs/STOCK_HUNTER_RESEARCH_DESIGN.md** (pre-registered design) and **docs/STOCK_HUNTER_RESULTS_TEMPLATE.md**
+  (empty tables, traceability header) — Shyam's order of 2026-11-05: price-level reactions (PDH/PDL/PMH/PML),
+  13/48/200 EMA alignment, bull/bear flags, seven candidate scans, plus the Group E exit/cost hypotheses.
+  Research only; production config `d019b23500e2`, feed, cap, lifecycle and records untouched.
+- **Baseline to beat (live ledger, two windows, same sign):** after estimated costs −0.183 R (n=92, 10-16 → 10-22)
+  and −0.048 R (n=175, 10-30 → 11-05); INVALIDATED_MTM is the dominant exit in both. No edge is claimed.
+- **Owed by Shyam before any run (design §10):** (1) the free one-time daily backfill (≥ 300 completed days per
+  symbol, additive rows) — without it the 200 EMA and 52-week scans cannot be computed; (2) the 5-minute
+  retention (90 days) raised or an archive before 2027-01-18; (3) the Group D definitions confirmed or amended;
+  (4) SPY only or also IWM; (5) registry size 40 and the cost passes; (6) the go for building the harness
+  (`scripts/stock_hunter_backtest.py`, plan §9 — research tables only, no signal path).
+- **Not used, with reasons in design §9:** daily_stock_analysis (LLM in the decision path — forbidden);
+  Kronos (a forecasting foundation model; at most a Phase-3 Model Lab feature later, never a signal).
+- **Day-eight reading of the first observation (2026-10-29):** not pasted in this session; the ledger keeps it
+  (`--report-7d --as-of 2026-10-28`). Ask for it before the harness baseline is read.
+
 ## 2026-10-21 (night) — THE FREEZE (5.184): observation 2026-10-22 → 2026-10-28, day eight 2026-10-29; two questions for the ledger
 
 - **Frozen** per docs/STOCK_HUNTER_FREEZE.md; the control is the 5.184 pin test. Deferred ideas go into that file's
