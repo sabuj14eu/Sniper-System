@@ -1,3 +1,18 @@
+## 2026-11-05 (night) — R1 RUN AND READ (5.193): B0 + Group E on the frozen ledger = NO EDGE / INCONCLUSIVE; the loss is timing and costs
+
+- **Record:** docs/research/2026-11-05_R1_regimeL_baseline_groupE.md (eight runs, fingerprint `a8c3e984c4fa`;
+  replay = ledger 956/956). Backfill manifest `bf1d-20261105-191608` COMPLETE (0 holes, 0 fabricated).
+- **Findings that separate (interval below 0):** entries 0.25–0.50 ATR5m from the price (n=221, −0.15 R); fills
+  1–2 bars after the plan (n=72, −0.25 R). Suggestive, not decided: the hours after 10:30; VOLATILITY_EXPANSION
+  SELL; PULLBACK_RETEST BUY. E3 (with-trend) is a no-op — already enforced by the families.
+- **Nothing moves in production.** A threshold change from these cells would be dredging; they are the case for
+  R2 (regime H: Group D standalone daily plans at the next open with a daily-ATR stop), where the delay and the
+  5-minute costs stop mattering.
+- **Owed by Shyam:** paste `--group B --cost-pass s5_c0 --from 2026-10-22` (daily EMA alignment, now computable).
+- **Owed by this side:** R2 — the replay engine over the backfilled history (`--regime H`), Group D standalone
+  first, then B daily on history, A, C. Each a registered variant, each run recorded.
+- **Thin ledger:** 11 sessions, a one-session holdout — it stays sealed; the ledger grows one session a day.
+
 ## 2026-11-05 (later) — the six decisions APPROVED; research harness R1 built (5.192); day-eight baseline recorded; the runs are Shyam's to start
 
 - **Recorded:** the day-eight reading (FREEZE §7): NO EDGE after costs on the observation window (−0.114 R, n=285;
