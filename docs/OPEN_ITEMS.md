@@ -22,6 +22,14 @@
   p_down 0.25 / p_range 0.03, 261 s per call on 2 CPUs — the sampler is honest. **GOLD 1h SEARCH run started
   2026-11-05 ~12:30Z** detached as container `tp_gold_1h_search` (30 points, step 24); read back with
   `docker logs tp_gold_1h_search 2>&1 | tail -8`. 5.190 makes later runs commit per point and resume.
+- **GOLD 1h SEARCH, 30 points (done ~14:40Z, 252 s/point):** base down 0.50 / up 0.47 / none 0.03; TOP n=14 hit 0.57,
+  BOTTOM n=13 hit 0.62; Brier 0.288 / 0.274 — worse than always-the-base-rate (0.25): direction slightly above
+  chance, confidence overstated; 5/32 rows at an exact 0 or 1 (the model does express uncertainty). High-confidence
+  subset (≥0.84): 11/16 — a hypothesis for the holdout, n<20. **Verdict so far: CANNOT SEPARATE.** The candle
+  depth is years (GOLD 21,242 × 1h, 24,748 × 15m), so the holdout can give >100 points; the limit is the clock.
+- **Grid flaw found in run 2 (stopped after ~4 points):** the grid hung off the newest bar and shifted by two bars
+  between runs → near-duplicate points. 5.191 anchors the grid to the data and counts only non-overlapping points.
+  **Next:** restart GOLD 1h SEARCH at `--max-points 60` (≈30 new independent points, ~2 h), then decide the holdout.
 
 ---
 ## 2026-10-21 (late night) — CRYPTO HUNTER shipped as 5.185; its observation starts at the first REAL scan
