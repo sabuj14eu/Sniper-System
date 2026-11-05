@@ -1,0 +1,29 @@
+{# Crypto Hunter display macros — formatting at the pixel only; every number comes from ch_* rows. #}
+{% macro num(x, d=None) -%}{% if x is none %}—{% elif d is none %}{{ '%.8g'|format(x) }}{% else %}{{ ('%.' ~ d ~ 'f')|format(x) }}{% endif %}{%- endmacro %}
+{% macro pct(x, d=1) -%}{% if x is none %}—{% else %}<span class="{{ 'text-emerald-400' if x > 0 else 'text-rose-400' if x < 0 else 'text-slate-400' }}">{{ '%+.*f'|format(d, x) }}%</span>{% endif %}{%- endmacro %}
+{% macro mil(x) -%}{% if x is none %}—{% elif x >= 1e9 %}{{ '%.2f'|format(x / 1e9) }}B{% elif x >= 1e6 %}{{ '%.1f'|format(x / 1e6) }}M{% elif x >= 1e3 %}{{ '%.0f'|format(x / 1e3) }}K{% else %}{{ '%.0f'|format(x) }}{% endif %}{%- endmacro %}
+{% macro fresh(state, age) -%}
+{% set tone = 'bg-emerald-500/15 text-emerald-400' if state == 'LIVE' else 'bg-amber-500/15 text-amber-400' if state == 'STALE' else 'bg-slate-500/15 text-slate-400' %}
+<span class="px-2 py-0.5 rounded-full text-[11px] font-medium {{ tone }}" title="LIVE = closed candle younger than its timeframe + grace; STALE = older, cannot qualify; UNKNOWN = no data">{{ state or 'UNKNOWN' }}{% if age is not none %} · {{ '%.0f'|format(age) }}m{% endif %}</span>
+{%- endmacro %}
+{% macro chip(status) -%}
+{% set tones = {'QUALIFIED':'bg-emerald-500/15 text-emerald-400','ACTIVE':'bg-emerald-500/15 text-emerald-400','NEW':'bg-emerald-500/15 text-emerald-400','SENT':'bg-emerald-500/15 text-emerald-400','COMPLETE':'bg-emerald-500/15 text-emerald-400','LIVE':'bg-emerald-500/15 text-emerald-400','READY':'bg-emerald-500/15 text-emerald-400','OK':'bg-emerald-500/15 text-emerald-400','VALIDATED':'bg-emerald-500/15 text-emerald-400',
+                'MISSED':'bg-amber-500/15 text-amber-400','WAIT_ENTRY':'bg-sky-500/15 text-sky-400','CANDIDATE':'bg-sky-500/15 text-sky-400','PENDING':'bg-sky-500/15 text-sky-400','SENDING':'bg-sky-500/15 text-sky-400','TP1':'bg-sky-500/15 text-sky-400','TRIGGERED':'bg-sky-500/15 text-sky-400','REVISION':'bg-sky-500/15 text-sky-400','WAITING_CONFIRMATION':'bg-sky-500/15 text-sky-400','CONFLICT_REVIEW':'bg-amber-500/15 text-amber-400','DAY_LIMIT':'bg-amber-500/15 text-amber-400','PAUSED':'bg-amber-500/15 text-amber-400',
+                'DUPLICATE_SETUP':'bg-slate-500/15 text-slate-400','EXPIRED':'bg-slate-500/15 text-slate-400','UNFILLED':'bg-slate-500/15 text-slate-400','CAPPED':'bg-slate-500/15 text-slate-400','SUPPRESSED':'bg-slate-500/15 text-slate-400','SKIPPED':'bg-slate-500/15 text-slate-400','UNKNOWN':'bg-slate-500/15 text-slate-400','AMBIGUOUS':'bg-slate-500/15 text-slate-400',
+                'REJECTED':'bg-rose-500/15 text-rose-400','STALE_DATA':'bg-amber-500/15 text-amber-400','STALE':'bg-amber-500/15 text-amber-400','FAILED':'bg-rose-500/15 text-rose-400','INVALIDATED':'bg-rose-500/15 text-rose-400','INCOMPLETE':'bg-rose-500/15 text-rose-400','BLOCKED_DATA':'bg-rose-500/15 text-rose-400','GATE_FAIL':'bg-rose-500/15 text-rose-400','GAPPED':'bg-rose-500/15 text-rose-400','COMPLETED':'bg-violet-500/15 text-violet-300'} %}
+<span class="px-2 py-0.5 rounded-full text-[11px] font-semibold whitespace-nowrap {{ tones.get(status, 'bg-slate-500/15 text-slate-400') }}">{{ status or '—' }}</span>
+{%- endmacro %}
+{% macro dir(d) -%}
+{% if d == 'BUY' %}<span class="font-bold text-emerald-400">🟢 BUY</span>{% elif d == 'SELL' %}<span class="font-bold text-rose-400">🔴 SELL</span>{% else %}<span class="text-slate-500">—</span>{% endif %}
+{%- endmacro %}
+{% macro yn(v) -%}{% if v is none %}<span class="text-slate-600">?</span>{% elif v %}<span class="text-emerald-400">✓</span>{% else %}<span class="text-rose-400">✗</span>{% endif %}{%- endmacro %}
+{% macro empty(title, body) -%}
+<div class="bg-slate-900 border border-dashed border-slate-700 rounded-xl p-8 text-center">
+  <div class="text-slate-300 font-semibold">{{ title }}</div>
+  <div class="text-sm text-slate-500 mt-1">{{ body }}</div>
+</div>
+{%- endmacro %}
+{% macro testdata(flag) -%}{% if flag %}<span class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-amber-500/20 text-amber-300 border border-amber-500/40" title="synthetic market: fabricated prices for development and testing; never alerted">TEST DATA</span>{% endif %}{%- endmacro %}
+{% macro gates(g) -%}
+{% if g %}<span class="text-[11px]">{{ chip(g.verdict) }} {% for x in g.gates %}<span title="{{ x.why }}">{{ x.gate[0] }} <b class="{{ 'text-emerald-400' if x.verdict == 'PASS' else 'text-amber-400' if x.verdict in ('WAIT','FLAG','UNKNOWN') else 'text-rose-400' }}">{{ x.verdict }}</b></span>{% if not loop.last %} · {% endif %}{% endfor %}</span>{% else %}<span class="text-[11px] text-slate-500">not gated</span>{% endif %}
+{%- endmacro %}

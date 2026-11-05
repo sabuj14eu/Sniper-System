@@ -1,0 +1,51 @@
+{% extends "dash/_base.html" %}
+{% from "dash/cryptohunter/_m.html" import num, pct, mil, fresh, chip, dir, yn, empty, testdata, gates %}
+{% block content %}
+<div class="flex items-center justify-between mb-1 flex-wrap gap-2">
+  <h1 class="text-2xl font-bold text-white">🔎 {{ symbol }} · {{ family }} {% if cand %}{{ dir(cand.direction) }} {{ chip(cand.status) }} {{ testdata(cand.test_data) }}{% endif %}</h1>
+  <a href="{{ prefix }}{% if run_id %}?run={{ run_id }}{% endif %}" class="text-xs text-brand">← screener</a>
+</div>
+{% include "dash/cryptohunter/_strip.html" %}
+{% if not cand %}{{ empty('No such candidate', run_id ~ ' / ' ~ symbol ~ ' / ' ~ family) }}{% else %}{% set c = cand %}{% set e = c.evidence %}
+<div class="grid md:grid-cols-3 gap-4 text-sm">
+  <div class="bg-slate-900 border border-slate-800 rounded-xl p-4">
+    <div class="font-semibold text-white mb-2">Verdict</div>
+    <div class="text-lg font-bold text-white">{{ c.status }}</div>
+    <div class="text-xs text-slate-400 mt-1">{{ c.reject_reason or 'every family condition and every gate passed' }}</div>
+    <div class="text-xs text-slate-500 mt-3">run {{ c.run_id }} · session {{ c.session }} · market {{ c.market_regime }} · config {{ e.config_version }} · source <b class="text-slate-300">{{ e.source }}</b> ({{ e.data_label }})</div>
+    <div class="text-xs text-slate-500 mt-1">closed 5m candle to {{ c.data_ts_z }} {{ fresh(c.freshness, c.age_min) }} · written {{ (c.created_at or '')[11:16] }}Z</div>
+    <div class="text-xs text-slate-500 mt-1">candles: {% for tf, x in (e.candles or {}).items() %}{{ tf }} {{ x.n }} {% endfor %}</div>
+    {% if c.signal_id %}<div class="mt-2 text-xs"><a class="text-brand" href="{{ prefix }}/signal/{{ c.signal_id }}">signal {{ c.signal_id }} →</a></div>{% endif %}
+  </div>
+  <div class="bg-slate-900 border border-slate-800 rounded-xl p-4">
+    <div class="font-semibold text-white mb-2">Levels (computed, tick-rounded)</div>
+    <div class="grid grid-cols-2 gap-1 text-xs"><span class="text-slate-500">Order</span><span>{{ c.order_type or '—' }}</span><span class="text-slate-500">Entry</span><span class="text-white">{{ num(c.levels.entry) }}</span><span class="text-slate-500">SL</span><span class="text-rose-300">{{ num(c.levels.sl) }}</span><span class="text-slate-500">TP1 / TP2</span><span class="text-emerald-300">{{ num(c.levels.tp1) }} / {{ num(c.levels.tp2) }}</span><span class="text-slate-500">R</span><span>{{ num(c.levels.r) }}</span><span class="text-slate-500">RR / RR net</span><span>{{ num(c.levels.rr,2) }} / {{ num(c.levels.rr_net,2) }}</span><span class="text-slate-500">Score</span><span>{{ num(c.score,0) }} (ordering only)</span></div>
+    {% set lv = e.levels or {} %}<div class="text-[11px] text-slate-500 mt-2">{{ lv.status }} {{ lv.reason }} {% for n in lv.notes or [] %}· {{ n }}{% endfor %}</div>
+    {% if c.cost %}<div class="text-[11px] text-slate-400 mt-2">Costs ({{ c.cost.status }}): fees {{ c.cost.entry_fee_bps }}+{{ c.cost.exit_fee_bps }} bps · spread {{ c.cost.spread_bps }} · slippage {{ c.cost.slippage_bps }} (book {{ c.cost.book_slippage_bps }}) = <b>{{ c.cost.total_bps }} bps = {{ c.cost.cost_r }} R</b>; {{ c.cost.fee_label }}</div>{% endif %}
+  </div>
+  <div class="bg-slate-900 border border-slate-800 rounded-xl p-4">
+    <div class="font-semibold text-white mb-2">Market state</div>
+    {% set m = e.metrics or {} %}
+    <div class="grid grid-cols-2 gap-1 text-xs"><span class="text-slate-500">4h / 1h trend</span><span>{{ m.trend_4h or '?' }} / {{ m.trend_1h or '?' }}</span><span class="text-slate-500">15m structure</span><span>{{ m.structure_15m or '?' }}</span><span class="text-slate-500">ATR 4h / 1h / 15m</span><span>{{ num(m.atr_4h) }} / {{ num(m.atr_1h) }} / {{ num(m.atr_15m) }}</span><span class="text-slate-500">Extension (ATR1h)</span><span>{{ num(m.extension_atr1h,2) }}</span><span class="text-slate-500">RVOL</span><span>{{ num(m.rvol,2) }}× <span class="text-slate-500">{{ m.rvol_basis }}</span></span><span class="text-slate-500">Taker-buy share</span><span>{{ num(m.taker_buy_ratio,3) }}</span><span class="text-slate-500">Spread (live)</span><span>{{ num(m.spread_bps,1) }} bps</span><span class="text-slate-500">24h quote vol</span><span>{{ mil(m.quote_volume_24h) }}</span><span class="text-slate-500">Swing 1h H/L</span><span>{{ num(m.swing_high_1h) }} / {{ num(m.swing_low_1h) }}</span><span class="text-slate-500">Range 4h H/L</span><span>{{ num(m.range_high_4h) }} / {{ num(m.range_low_4h) }}</span></div>
+    {% set mk = e.market or {} %}<div class="text-[11px] text-slate-500 mt-2">market: {{ mk.regime }} {{ mk.sudden }} {% if mk.high_volatility %}HIGH VOL{% endif %}</div>
+    {% if c.book %}<div class="text-[11px] text-slate-500 mt-1">book: {{ c.book.status }} {% if c.book.status == 'OK' %}bid {{ mil(c.book.bid_depth_quote) }} / ask {{ mil(c.book.ask_depth_quote) }} within ±{{ c.book.band_pct }}% · imbalance {{ num(c.book.imbalance,3) }} · fetched {{ (c.book.fetched_at or '')[11:19] }}Z — visible, temporary, not a wall{% else %}{{ c.book.why }}{% endif %}</div>{% endif %}
+  </div>
+</div>
+<div class="grid md:grid-cols-2 gap-4 mt-4 text-sm">
+  <div class="bg-slate-900 border border-slate-800 rounded-xl p-4">
+    <div class="font-semibold text-white mb-2">Family conditions</div>
+    {% for f in e.all_families or [] %}<div class="mt-2"><div class="text-xs font-semibold {{ 'text-emerald-400' if f.passed else 'text-slate-400' }}">{{ f.family }} {{ f.direction }} {{ 'conditions met' if f.passed else 'conditions failed' }} <span class="text-slate-500 font-normal">{{ f.note }}</span></div>
+      <ul class="text-[11px] text-slate-400 ml-3">{% for k in f.conditions %}<li>{{ '✓' if k.passed else '✗' }} {{ k.name }}: {{ k.value }} {{ k.op }} {{ k.threshold }}</li>{% endfor %}</ul></div>{% endfor %}
+  </div>
+  <div class="bg-slate-900 border border-slate-800 rounded-xl p-4">
+    <div class="font-semibold text-white mb-2">Quality gates</div>
+    {% if c.gates %}<div class="mb-2">{{ gates(c.gates) }}</div><ul class="text-[11px] text-slate-400">{% for g in c.gates.gates %}<li><b class="text-slate-300">{{ g.gate }}</b> {{ g.verdict }} — {{ g.why }}</li>{% endfor %}</ul>{% else %}<div class="text-xs text-slate-500">gates run only on rows whose family and levels pass</div>{% endif %}
+    {% if e.problems %}<div class="text-xs text-rose-400 mt-2">{% for p in e.problems %}{{ p }}<br>{% endfor %}</div>{% endif %}
+  </div>
+</div>
+{% if c.chart and c.chart['5m'] %}
+<div class="bg-slate-900 border border-slate-800 rounded-xl p-4 mt-4"><div class="text-xs text-slate-500 mb-2">5m closes (stored, source {{ c.chart.source }})</div><canvas id="ch5" height="90"></canvas></div>
+<script>new Chart(document.getElementById('ch5'),{type:'line',data:{labels:{{ c.chart['5m']|map(attribute='t')|list|tojson }},datasets:[{data:{{ c.chart['5m']|map(attribute='c')|list|tojson }},borderColor:'#22c55e',pointRadius:0,borderWidth:1.5}]},options:{plugins:{legend:{display:false}},scales:{x:{ticks:{color:'#64748b',maxTicksLimit:12}},y:{ticks:{color:'#64748b'}}}}});</script>
+{% endif %}
+{% endif %}
+{% endblock %}

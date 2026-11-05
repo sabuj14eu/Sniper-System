@@ -1,0 +1,81 @@
+{% extends "dash/_base.html" %}
+{% from "dash/cryptohunter/_m.html" import num, pct, mil, fresh, chip, dir, yn, empty, testdata, gates %}
+{% block content %}
+<div class="flex items-center justify-between mb-1 flex-wrap gap-2">
+  <h1 class="text-2xl font-bold text-white">🔎 Crypto Hunter — Screener</h1>
+  <div class="text-xs flex gap-3"><a href="{{ prefix }}/cards" class="text-brand font-semibold">pending cards →</a><a href="{{ prefix }}/signals" class="text-brand">signals →</a><a href="{{ prefix }}/universe" class="text-brand">universe →</a><a href="{{ prefix }}/runs" class="text-brand">runs →</a></div>
+</div>
+<p class="text-sm text-slate-500 mb-4">Liquid Binance SPOT pairs quoted in USDT, evaluated on 4h · 1h · 15m · 5m closed candles. Every row shows the evidence it qualified or failed on; zero qualified is a valid result.
+  <strong class="text-slate-400">Research only: nothing here places, routes or transmits an order.</strong> Thresholds are UNTESTED starting values; the score orders rows and predicts nothing.</p>
+{% include "dash/cryptohunter/_strip.html" %}
+{% set p = params %}
+<form method="get" action="{{ prefix }}" class="bg-slate-900 border border-slate-800 rounded-xl p-3 mb-4 grid grid-cols-2 md:grid-cols-4 lg:grid-cols-8 gap-2 text-xs">
+  <input type="hidden" name="sort" value="{{ sort }}"><input type="hidden" name="order" value="{{ order }}">
+  {% if p.get('run') %}<input type="hidden" name="run" value="{{ p.get('run') }}">{% endif %}
+  <label>Direction<select name="direction" class="mt-1 w-full bg-slate-800 border border-slate-700 rounded-lg px-2 py-1.5"><option value="">Any</option>{% for d in ['BUY','SELL'] %}<option value="{{ d }}" {{ 'selected' if p.get('direction')==d }}>{{ d }}</option>{% endfor %}</select></label>
+  <label>Family<select name="family" class="mt-1 w-full bg-slate-800 border border-slate-700 rounded-lg px-2 py-1.5"><option value="">Any</option>{% for f in families %}<option value="{{ f }}" {{ 'selected' if p.get('family')==f }}>{{ f }}</option>{% endfor %}</select></label>
+  <label>Status<select name="status" class="mt-1 w-full bg-slate-800 border border-slate-700 rounded-lg px-2 py-1.5">
+    {% for s, l in [('QUALIFIED,CONFLICT_REVIEW,WAITING_CONFIRMATION,GATE_FAIL,MISSED,WAIT_ENTRY,DAY_LIMIT','Setups reached the level stage'),('QUALIFIED','Qualified only'),('','Everything'),('CANDIDATE','Candidates (family failed)'),('REJECTED,STALE_DATA,BLOCKED_DATA','Rejected · stale · blocked'),('DUPLICATE_SETUP','Superseded')] %}
+    <option value="{{ s }}" {{ 'selected' if status==s }}>{{ l }}</option>{% endfor %}</select></label>
+  <label>Min RVOL<input name="min_rvol" type="number" step="0.1" value="{{ p.get('min_rvol','') }}" class="mt-1 w-full bg-slate-800 border border-slate-700 rounded-lg px-2 py-1.5"></label>
+  <label>Min RR net<input name="min_rr_net" type="number" step="0.1" value="{{ p.get('min_rr_net','') }}" class="mt-1 w-full bg-slate-800 border border-slate-700 rounded-lg px-2 py-1.5"></label>
+  <label>Min score<input name="min_score" type="number" step="1" value="{{ p.get('min_score','') }}" class="mt-1 w-full bg-slate-800 border border-slate-700 rounded-lg px-2 py-1.5"></label>
+  <label>Pair<input name="q" value="{{ p.get('q','') }}" placeholder="BTC" class="mt-1 w-full bg-slate-800 border border-slate-700 rounded-lg px-2 py-1.5"></label>
+  <div class="flex items-end"><button class="bg-brand hover:bg-brand-dark text-slate-950 font-bold px-3 py-1.5 rounded-lg">Filter</button></div>
+</form>
+{% macro th(key, label, title='') -%}
+{% set next = 'asc' if (sort == key and order == 'desc') else 'desc' %}
+<th class="px-2 py-2 text-left whitespace-nowrap"><a class="hover:text-white {{ 'text-white' if sort == key else '' }}" title="{{ title }}" href="{{ prefix }}?{% for k, v in params.items() %}{{ k }}={{ v|urlencode }}&{% endfor %}sort={{ key }}&order={{ next }}">{{ label }}{% if sort == key %} {{ '▲' if order == 'asc' else '▼' }}{% endif %}</a></th>
+{%- endmacro %}
+{% if not run %}
+  {{ empty('No scan has completed yet', 'The screener fills when the cryptohunter service completes a cycle. Until then this table is empty because nothing has been measured — not because the market is quiet.') }}
+{% elif run.status != 'COMPLETE' %}
+  {{ empty('Latest cycle ' ~ run.status ~ ' — no ranking shown', run.reason or 'An incomplete cycle cannot say which pair is a setup.') }}
+{% elif rows|length == 0 %}
+  {{ empty('NO QUALIFIED SETUPS — WAIT', 'The cycle evaluated ' ~ run.counts.get('evaluated', 0) ~ ' of ' ~ run.counts.get('evaluated_universe', 0) ~ ' admitted pairs under these filters. ' ~ (('Top reasons: ' ~ (reject_reasons|map(attribute=0)|join(' · '))) if reject_reasons else 'Nothing passed every check this cycle, which is a valid result.')) }}
+{% else %}
+<div class="flex flex-wrap gap-3 text-xs text-slate-500 mb-2">
+  <span>{{ total }} rows · run {{ run.run_id }} · session {{ run.session }} · market {{ run.counts.get('market', {}).get('regime', '?') }}{% if run.counts.get('market', {}).get('sudden') %} · {{ run.counts.market.sudden }}{% endif %}</span>
+  {% for s, n in counts.items() %}<span>{{ chip(s) }} {{ n }}</span>{% endfor %}
+  <span class="ml-auto">Score = <b>ordering only</b></span>
+</div>
+<div class="hidden md:block overflow-x-auto bg-slate-900 border border-slate-800 rounded-xl">
+<table class="w-full text-xs">
+  <thead class="text-slate-500 border-b border-slate-800 sticky top-0 bg-slate-900"><tr>
+    {{ th('symbol','Pair') }}{{ th('price','Close 5m') }}{{ th('pct_change','Δ24h') }}{{ th('rvol','RVOL','last closed 15m quote volume vs the median of the prior 96') }}{{ th('quote_volume','Quote vol 24h') }}{{ th('spread','Spread bps','live book ticker at scan') }}{{ th('atr_1h','ATR 1h') }}
+    <th class="px-2 py-2 text-left" title="4h / 1h trend · 15m structure">4h/1h/15m</th>{{ th('family','Setup') }}<th class="px-2 py-2">Dir</th><th class="px-2 py-2">Order</th><th class="px-2 py-2 text-right">Entry</th><th class="px-2 py-2 text-right">SL</th><th class="px-2 py-2 text-right">TP1</th><th class="px-2 py-2 text-right">TP2</th>{{ th('rr','RR') }}{{ th('rr_net','RR net','after estimated fees, spread and slippage') }}{{ th('score','Score') }}
+    <th class="px-2 py-2 text-left">Gates</th>{{ th('status','Status') }}{{ th('data_ts','Candle close') }}
+  </tr></thead>
+  <tbody>
+  {% for r in rows %}
+  <tr class="border-b border-slate-800/60 hover:bg-slate-800/40 {{ 'opacity-50' if r.freshness != 'LIVE' }} {{ 'border-l-2 border-l-emerald-500' if r.direction == 'BUY' else 'border-l-2 border-l-rose-500' if r.direction == 'SELL' }}">
+    <td class="px-2 py-1.5 font-bold text-white"><a href="{{ prefix }}/candidate/{{ r.run_id }}/{{ r.symbol }}/{{ r.family|urlencode }}">{{ r.symbol }}</a> {{ testdata(r.test_data) }}</td>
+    <td class="px-2 py-1.5 text-right">{{ num(r.price) }}</td><td class="px-2 py-1.5 text-right">{{ pct(r.pct_change_24h) }}</td>
+    <td class="px-2 py-1.5 text-right" title="{{ r.rvol_basis }}">{{ num(r.rvol, 2) }}×</td><td class="px-2 py-1.5 text-right">{{ mil(r.quote_volume_24h) }}</td>
+    <td class="px-2 py-1.5 text-right">{{ num(r.spread_bps, 1) }}</td><td class="px-2 py-1.5 text-right">{{ num(r.atr_1h) }}</td>
+    <td class="px-2 py-1.5 whitespace-nowrap">{{ r.trend_4h or '?' }}/{{ r.trend_1h or '?' }}/{{ r.structure_15m or '?' }}</td>
+    <td class="px-2 py-1.5 whitespace-nowrap">{{ r.family }}</td><td class="px-2 py-1.5">{{ dir(r.direction) }}</td><td class="px-2 py-1.5">{{ r.order_type or '—' }}</td>
+    <td class="px-2 py-1.5 text-right">{{ num(r.levels.entry) }}</td><td class="px-2 py-1.5 text-right text-rose-300">{{ num(r.levels.sl) }}</td>
+    <td class="px-2 py-1.5 text-right text-emerald-300">{{ num(r.levels.tp1) }}</td><td class="px-2 py-1.5 text-right text-emerald-300">{{ num(r.levels.tp2) }}</td>
+    <td class="px-2 py-1.5 text-right">{{ num(r.levels.rr, 2) }}</td><td class="px-2 py-1.5 text-right">{{ num(r.levels.rr_net, 2) }}</td><td class="px-2 py-1.5 text-right">{{ num(r.score, 0) }}</td>
+    <td class="px-2 py-1.5">{{ gates(r.gates) }}</td>
+    <td class="px-2 py-1.5">{{ chip(r.status) }}{% if r.reject_reason %}<div class="text-[10px] text-slate-500 max-w-[240px] truncate" title="{{ r.reject_reason }}">{{ r.reject_reason }}</div>{% endif %}</td>
+    <td class="px-2 py-1.5 whitespace-nowrap">{{ r.data_ts_z or '—' }} {{ fresh(r.freshness, r.age_min) }}</td>
+  </tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+<div class="md:hidden space-y-2">
+  {% for r in rows %}
+  <a href="{{ prefix }}/candidate/{{ r.run_id }}/{{ r.symbol }}/{{ r.family|urlencode }}" class="block bg-slate-900 border border-slate-800 rounded-xl p-3 {{ 'border-l-4 border-l-emerald-500' if r.direction == 'BUY' else 'border-l-4 border-l-rose-500' if r.direction == 'SELL' }}">
+    <div class="flex justify-between items-center"><span class="font-bold text-white">{{ r.symbol }} {{ testdata(r.test_data) }}</span>{{ chip(r.status) }}</div>
+    <div class="flex justify-between text-sm mt-1"><span>{{ num(r.price) }} {{ pct(r.pct_change_24h) }}</span><span>RVOL {{ num(r.rvol,2) }}×</span>{{ dir(r.direction) }}</div>
+    <div class="text-xs text-slate-400 mt-1">{{ r.family }} · {{ r.order_type }} · E {{ num(r.levels.entry) }} · SL {{ num(r.levels.sl) }} · TP2 {{ num(r.levels.tp2) }} · RR net {{ num(r.levels.rr_net,2) }}</div>
+    <div class="text-[11px] text-slate-500 mt-1">{{ r.data_ts_z }} {{ fresh(r.freshness, r.age_min) }}{% if r.reject_reason %} · {{ r.reject_reason[:70] }}{% endif %}</div>
+  </a>
+  {% endfor %}
+</div>
+{% endif %}
+{% if reject_reasons %}<div class="mt-4 text-xs text-slate-500">Top reasons this cycle: {% for reason, n in reject_reasons %}<span class="mr-3">{{ n }}× {{ reason[:90] }}</span>{% endfor %}</div>{% endif %}
+{% endblock %}

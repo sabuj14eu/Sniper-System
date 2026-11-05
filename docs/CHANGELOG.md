@@ -1,4 +1,4 @@
-## 5.185 — Signal Feed: one page, every verdict the arms mirrored, in the words of v7's Telegram line
+## 5.186 — Signal Feed: one page, every verdict the arms mirrored, in the words of v7's Telegram line
 
 **No schema change.** No strategy, threshold, gate, cost, cap or lifecycle rule changes. Read-only page.
 
@@ -16,6 +16,125 @@ router registration).
 - Freshness Law: an absent field renders UNKNOWN; an empty feed says "nothing was mirrored", never "nothing
   happened". Iron Rules 1 and 3: shows and counts, never clears, widens or dispatches.
 - Test `tests/test_feed.py` (3).
+## 5.185 — CRYPTO HUNTER: a separate, NON-EXECUTABLE research module over Binance SPOT public data (eight pages, lifecycle ledger, cost-aware gates, investment research, replay foundation)
+
+**Schema change: 19 new tables, all `ch_*`, no existing table touched.** `create_all` creates them at startup (the
+model module is imported in `app/models/__init__.py`, the same contract as Stock Hunter's `sh_*`). Migration note:
+`backup -> git pull -> docker compose build --no-cache app cryptohunter -> up -d -> verify`; no ALTER, no data
+migration. Tables: ch_candles, ch_coverage, ch_universe, ch_book_snapshots, ch_scan_runs, ch_candidates, ch_signals,
+ch_signal_events, ch_alerts, ch_outcomes, ch_provider_events, ch_heartbeats, ch_subscriptions, ch_controls,
+ch_config_versions, ch_config_changes, ch_watchlist, ch_thesis_revisions, ch_backtest_runs.
+
+    cd /srv/brotherbot && ./scripts/backup.sh && git pull --ff-only && docker compose build --no-cache app cryptohunter && docker compose up -d app cryptohunter && sleep 120 && docker compose exec -T app python -c "import app; print(app.__version__)" && docker compose exec -T cryptohunter python -m scripts.crypto_hunter_verify
+
+**Stock Hunter is untouched** (frozen per docs/STOCK_HUNTER_FREEZE.md; the 5.184 pin test still holds). The two
+hunters share only the database session, the page base template, the Telegram sender and the audit log.
+- **Namespace.** Package `cryptohunter/`, env prefix `BB_CRYPTOHUNTER_*`, URL prefix `/crypto-hunter/*` (the `/crypto`
+  path is the existing Crypto Analysis page), API `/api/v1/crypto-hunter/*` (GET only), signal prefix `CH`, compose
+  service `cryptohunter` (`python -m cryptohunter.run`), config `config/crypto_hunter.yaml` + `config/crypto_universe.yaml`,
+  nav group CRYPTO HUNTER with the eight pages, admin page `/admin/crypto-hunter`.
+- **Data (docs/CRYPTO_HUNTER_BINANCE.md).** Binance SPOT public REST only (data-api.binance.vision; api.binance.com
+  fallback): exchangeInfo, 24h tickers, book tickers, depth, klines (4h · 1h · 15m · 5m · 1d), aggTrades. No key, no
+  order endpoint, no account. Weight budget under the 6000/min limit; 429 backs off; 418 is a recorded ban. CLOSED
+  candles only (the forming candle is counted and dropped); integrity refusals (high<low, off-grid, zero volume),
+  gaps and duplicates are recorded, never repaired. **Two clock witnesses**: the box clock and `/api/v3/time`
+  must agree within 5 s or the run is SKIPPED. Witness candles (BTCUSDT/ETHUSDT) stale → STALE run, nothing qualifies.
+- **Universe snapshot** (`ch_universe`): USDT-quoted, TRADING, spot-allowed, no leveraged tokens, stablecoins/fiat
+  excluded, 24h quote volume ≥ 20M, live spread ≤ 10 bps, ≥ 60 days of 1d history, ticker fresh, top 60 by liquidity;
+  every exclusion with its reason; each scan run names the snapshot it ran on.
+- **Strategy** (UNTESTED starting values): three hard-capped families — PULLBACK_LIMIT (4h+1h trend, 15m structure,
+  LIMIT at the 1h EMA20 / swing), BREAKOUT_STOP (closed 15m break of the 1h swing with follow-through, volume and
+  aggressor side, STOP above the consolidation), RANGE_EDGE_LIMIT (4h range, 15m rejection at the edge). Levels from
+  structure bounded in 1h ATR, tick-rounded; chase guard: a crossed STOP or a passed LIMIT is MISSED — DO NOT CHASE.
+- **Gates A–E on every row that would qualify:** A data (every timeframe fresh, clock witnessed, book current),
+  B context (4h not against; market regime from the witnesses: a conflict is CONFLICT_REVIEW, a sudden move blocks),
+  C 5m confirmation, D liquidity (24h quote volume, live spread, visible depth, book-walk slippage), E levels/costs
+  (RR after estimated fees + spread + slippage ≥ 1.5; costs ≤ 0.35 R). Fees assumed 0.10 %/0.10 % (tier UNKNOWN, said
+  on every card); nothing is assumed zero — a missing fee key refuses the config. Score orders only.
+- **Limits.** 5 new setups per UTC day (DAY_LIMIT beyond), 5 NEW-setup alerts per UTC day across the whole scanner
+  (CAPPED beyond), 4 pending cards; zero is a valid day. Kill switch (`BB_CRYPTOHUNTER_ALERTS_ENABLED`, and the
+  operator switch `alerts_paused` with a reason). Synthetic rows are never alerted, even when written PENDING by hand.
+- **Lifecycle** (`ch_signals`, append-only `ch_signal_events`): NEW → ACTIVE → TRIGGERED → (TP1) → COMPLETED; INVALIDATED /
+  UNFILLED without a fill (no R); EXPIRED after a fill (marked to the close, kept apart as EXPIRED_MTM); AMBIGUOUS
+  (entry+stop or stop+target in one candle — no result). The plan is frozen at writing; a recomputation is a REVISION
+  event with original and proposed, never applied. Fill rules documented (LIMIT needs a trade-through by one tick; STOP
+  gapped fills at the open). Outcomes from the fill: MAE/MFE, horizons, gross R, cost R, net R, times.
+- **Pages.** Screener (every row with its conditions, gates, costs), Cards (max 4 pending that pass every check NOW;
+  BLOCKED when the last scan failed; MISSED — DO NOT CHASE when the price passed the entry), Signals (ledger with
+  filters), Alerts (delivery ledger, global and personal cap), Performance (seven-day report with n beside every
+  number, resolved apart from open/unfilled/ambiguous, exits split, PRELIMINARY under n=20), Universe (snapshot +
+  rules + stored coverage), Settings (subscription, active config version + hash, change log), Investment Plan
+  (verified facts vs ESTIMATE vs UNAVAILABLE; append-only thesis revisions; no signal reaches a thesis).
+- **Operations.** `python -m cryptohunter.run --once --job scan|universe|deliver|outcomes|history|health|report|replay`;
+  `scripts/crypto_hunter_verify.py` (connectivity with both clocks, freshness, book, headroom, ledger health, 7-day
+  report). Replay (`ch_backtest_runs`): validated coverage only, historical universe from stored volume, book assumed,
+  80/20 holdout spent once; labelled BACKTEST; writes no signal.
+Tests: `tests/test_crypto_hunter_5185*.py` (isolation and data integrity; lifecycle; costs/performance/alerts;
+investment/replay/pages/API) — the results are in the PR.
+
+**5.185 on the box, first real scan (2026-10-21 22:40Z): INCOMPLETE — `universe: INVALID_SYMBOL: 400 -1100 "Illegal
+characters found in parameter 'symbols'"` on the batched 24h-ticker call for the universe (the two-symbol witness call
+in the same verify run passed; connection, both clocks, freshness, book and headroom all PASS).** Same-PR fix, before
+the observation started (no real COMPLETE scan existed, so no ledger entry is owed):
+- the adapter validates every entry against Binance's published pattern `[A-Z0-9-_.]{1,20}` BEFORE a request is built
+  (an offender is a named INVALID_SYMBOL fault, never sent); on a 400 the fault now carries the SANITIZED request
+  (count, encoded length, first and last entry) and the exchange's answer;
+- the universe excludes a pattern offender with the reason, and when the exchange still refuses a batch it records the
+  fault and answers through the DOCUMENTED unbatched `/api/v3/ticker/24hr` (weight 80, filtered locally) — the same
+  endpoint, no validation bypassed, the fault on the ledger;
+- `crypto_hunter_verify --probe-symbols` asks for the real candidate list at 2 / 20 / 50 / 100 entries and bisects a
+  refusal to the smallest refused set, so the paste names the exact request, answer and offender.
+Tests: the pre-request refusal, the fallback with its ledger row, the probe's bisection.
+**Root cause, from the box (22:52Z probe):** `exchangeInfo` lists 3,696 symbols, 514 USDT/TRADING/spot candidates, and
+two of them — `币安人生USDT` and `牛来USDT` — carry non-ASCII names that Binance's own `symbols` parameter pattern
+refuses; a batch containing either is answered -1100. They are now excluded at the universe with that reason and the
+rest is requested normally. **First COMPLETE real scan: `scan-20261021-225214-bb80ac` (2026-10-21 22:52:14Z): 730
+universe rows, 27 admitted, 27 evaluated, 0 qualified, market RANGE — the observation starts here.**
+**Universe defect fix (Shyam, 2026-10-21 23:0xZ; ledger entry in docs/CRYPTO_HUNTER_PLAN.md §16):** that snapshot admitted
+stablecoin pairs (USD1USDT, RLUSDUSDT) and tokenized-stock tokens (SPCX, SOXL, SNDK, CRCL; both the plain and the trailing-B base spellings are listed).
+`config/crypto_universe.yaml` excludes them with the reason (`stablecoin` / `tokenized stock`); universe rule hash
+458e3d590ffc → 660bc7d02485; the rule is versioned apart from the thresholds (`ch_config_versions` kind universe-rule,
+per-key rows in `ch_config_changes` with both hashes and the timestamp); a rule change builds a NEW snapshot at the next
+scan and the old snapshot stays. Thresholds hash bd8f8057015d and every frozen value unchanged. The verify script adds
+a `universe summary` row ("N admitted of M · excluded by: …") and the summary keys by RULE, not by the pair's number.
+**Operator channel + nav (Shyam, 2026-10-22):** with `BB_CRYPTOHUNTER_TELEGRAM_*` empty, Crypto Hunter now USES the
+channel the box already holds under `BB_STOCKHUNTER_TELEGRAM_*` (`BB_CRYPTOHUNTER_TELEGRAM_INHERIT=false` keeps them apart);
+the health row, verify row and settings page name the SOURCE, never a value. Every message stays prefixed CRYPTO HUNTER.
+The left-menu CRYPTO HUNTER group is a fold-away, numbered group (open on its own pages). No threshold, cap or risk value moved.
+**Schema fix (2026-10-22 10:00–11:0xZ, production):** `ch_book_snapshots.last_update_id` was INTEGER; Binance's
+`lastUpdateId` is ~1.0e11, postgres refused the INSERT (`NumericValueOutOfRange`) and every scan from 10:00Z was
+INCOMPLETE (stored candles went STALE for an hour; no signal, card or alert was written from stale data — the pages said
+BLOCKED). The model is now BIGINT and the verify script has a `schema ch_book_snapshots.last_update_id` row that reads the
+LIVE column type (sqlite never objects, so a test alone could not catch it). **Migration (before the restart):**
+
+    docker compose exec -T db psql -U brotherbot -d brotherbot -c "ALTER TABLE ch_book_snapshots ALTER COLUMN last_update_id TYPE BIGINT;"
+**Book-age clock fix (Shyam's audit, 2026-10-22 11:40Z):** the first real card said "book age -21 s at writing". Root cause:
+the depth snapshot is stamped `received_at` on the provider's wall clock at the fetch, but gate A measured its age against
+the CYCLE's `now` (captured at the start, minutes earlier), so the age was negative and `<= 120` passed it. Binance REST
+depth carries no exchange timestamp (only `lastUpdateId`), so receive time is the only stamp; the box clock itself was
+witnessed (skew -0.13 s). Now: the scanner measures the age AT THE FETCH on the provider's own clock (`wall_now()`, the
+same clock that stamps `received_at`), stores it once (`evidence.book.age_s`, `ChSignal.book_age_s`), gate A requires
+`0 <= age <= max_book_age_s` and names a negative age as a clock-order fault (BLOCKED_DATA), the stored snapshot carries
+the receive time, and the strip judges the newest STORED snapshot by the gate's configured limit (120 s) instead of a
+600 s display number, saying it is the stored one (a setup is gated on a snapshot fetched for it). Labels: "trigger
+candle (closed)" vs "newest stored 5m close"; performance "in trade" vs "not yet terminal". No threshold moved; the
+cost gate (DOGEUSDT 0.51 R > 0.35 R, RR net 1.31 < 1.5) stands. Tests: negative age blocks; late-cycle fetch measured on
+the provider clock passes with the judged age on the signal; strip LIVE/STALE at the configured limit; an excluded
+base is never a candidate of a run while its open signal keeps its lifecycle.
+**Pending-card staleness fix (Shyam's audit, 2026-10-22 17:16Z):** QNTUSDT was ACTIVE, waiting for entry, window to
+17:40Z, and the cards page said "0 pending": the card judged the TRIGGER candle's age (216 min) against the 18-min data
+limit, so every pending card left the page 18 min after creation while its 4 h window was open and the lifecycle kept
+judging it (the same thing hid SOXLBUSDT at 09:57Z). The limit is for the pair's NEWEST stored closed 5m candle ("is the
+data current now?"); the plan's own age is shown ("plan age"), never judged. Read model + card label only; no lifecycle,
+fill, expiry or threshold rule moved. Test: a 41-min-old plan with fresh candles is pending, with stale candles it is
+not, and the window still ends it.
+**Daily setup limit removed (Shyam, 2026-10-22 17:5xZ, explicit decision):** `limits.max_new_setups_per_utc_day` 5 → 0
+(0 = no limit). Reason: at one or two written plans a day the 7-day review would have no sample; every QUALIFIED row is
+now written and judged on paper. The ALERT cap is a different rule and is unchanged (5 NEW-setup alerts per UTC day;
+further plans get CAPPED outbox rows, judged but not messaged). Thresholds hash **bd8f8057015d → d832372a4fed**; the
+change row (key, old, new, both hashes, timestamp) is written by the first scan after the deploy; every signal names
+the version it ran under, so the review can cut by version. No family, gate, cost, level or lifecycle value moved.
+Candidates already recorded DAY_LIMIT today stay as recorded (history is not rewritten); the next scan re-evaluates them.
 
 ## 5.184 — Stock Hunter FREEZE: the seven-day observation (2026-10-22 → 2026-10-28); the loop reads its clock per job; the report keys by gate and splits exits
 

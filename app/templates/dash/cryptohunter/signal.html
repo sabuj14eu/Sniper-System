@@ -1,0 +1,41 @@
+{% extends "dash/_base.html" %}
+{% from "dash/cryptohunter/_m.html" import num, pct, chip, dir, empty, testdata, gates %}
+{% block content %}
+<div class="flex items-center justify-between mb-1 flex-wrap gap-2">
+  <h1 class="text-2xl font-bold text-white">📡 Signal {% if sig %}{{ sig.symbol }} {{ dir(sig.direction) }} {{ chip(sig.status) }} {{ testdata(sig.test_data) }}{% endif %}</h1>
+  <div class="text-xs"><a href="{{ prefix }}/signals" class="text-brand">← signals</a> · <a href="{{ prefix }}/signal/{{ signal_id }}/card" class="text-brand font-semibold">pending-order card →</a></div>
+</div>
+{% include "dash/cryptohunter/_strip.html" %}
+{% if not sig %}{{ empty('No such signal', signal_id) }}{% else %}{% set s = sig %}
+<div class="grid md:grid-cols-3 gap-4 text-sm">
+  <div class="bg-slate-900 border border-slate-800 rounded-xl p-4">
+    <div class="font-semibold text-white mb-1">{{ s.decision }}</div>
+    <div class="text-xs text-slate-400">{{ s.status_reason or s.entry_state_reason }}</div>
+    <div class="text-xs text-slate-500 mt-3">{{ s.signal_id }}<br>{{ s.family }} · {{ s.order_type }} · {{ s.market }} · day {{ s.utc_day }} · session {{ s.session }}<br>config {{ s.config_version }} · universe {{ s.universe_snapshot_id }} · source <b class="text-slate-300">{{ s.data_source }}</b> ({{ s.data_label }}, age {{ s.data_age_min }} min at creation)</div>
+    <div class="text-xs text-slate-500 mt-2">trigger candle (closed) {{ s.qualified_at_z }} · created {{ s.created_at_z }} · window to {{ s.expires_at_z }}{% if s.max_hold_until %} · max hold {{ s.max_hold_until[:16]|replace('T',' ') }}Z{% endif %}</div>
+    <div class="text-xs mt-2">alert: {% if s.alert_eligible %}<span class="text-emerald-400">eligible</span>{% else %}<span class="text-slate-500">display only — {{ s.alert_block_reason }}</span>{% endif %}</div>
+  </div>
+  <div class="bg-slate-900 border border-slate-800 rounded-xl p-4">
+    <div class="font-semibold text-white mb-2">Plan (frozen at writing)</div>
+    <div class="grid grid-cols-2 gap-1 text-xs"><span class="text-slate-500">Entry</span><span class="text-white">{{ num(s.levels.entry) }}</span><span class="text-slate-500">Stop</span><span class="text-rose-300">{{ num(s.levels.sl) }}</span><span class="text-slate-500">TP1 / TP2</span><span class="text-emerald-300">{{ num(s.levels.tp1) }} / {{ num(s.levels.tp2) }}</span><span class="text-slate-500">Level / invalidation</span><span>{{ num(s.level) }} / {{ num(s.invalidation) }}</span><span class="text-slate-500">R</span><span>{{ num(s.levels.r) }}</span><span class="text-slate-500">RR / RR net</span><span>{{ num(s.levels.rr,2) }} / {{ num(s.levels.rr_net,2) }}</span><span class="text-slate-500">Cost est.</span><span>{{ num(s.levels.cost_r,3) }} R{% if s.cost %} ({{ s.cost.total_bps }} bps){% endif %}</span><span class="text-slate-500">Price at qualify</span><span>{{ num(s.price_at_qualify) }}</span><span class="text-slate-500">Fill (simulated)</span><span>{{ num(s.fill_price) }}{% if s.triggered_at %} at {{ s.triggered_at[:16]|replace('T',' ') }}Z{% endif %}</span><span class="text-slate-500">Revisions</span><span>{{ s.revisions }} (never applied)</span><span class="text-slate-500">Gates</span><span>{{ gates(s.gates) }}</span></div>
+  </div>
+  <div class="bg-slate-900 border border-slate-800 rounded-xl p-4">
+    <div class="font-semibold text-white mb-2">Outcome (from closed 5m candles, from the fill)</div>
+    {% set o = s.outcome %}{% if o and o.trade %}{% set t = o.trade %}
+    <div class="grid grid-cols-2 gap-1 text-xs"><span class="text-slate-500">Final</span><span class="text-white">{{ t.final }}{% if t.exit_kind %} ({{ t.exit_kind }}){% endif %}</span><span class="text-slate-500">Gross R</span><span>{{ num(t.gross_r,3) }}</span><span class="text-slate-500">Cost R ({{ t.cost_kind }})</span><span>{{ num(t.cost_r,3) }}</span><span class="text-slate-500">Net R</span><span>{{ num(t.net_r,3) }}</span><span class="text-slate-500">MAE / MFE</span><span>{{ num(o.mae_r,3) }} / {{ num(o.mfe_r,3) }}</span><span class="text-slate-500">t → entry / outcome</span><span>{{ t.time_to_entry_min }} / {{ t.time_to_outcome_min }} min</span><span class="text-slate-500">First touch</span><span>{% for k, v in o.first_touch.items() %}{{ k }} {{ v[11:16] }}Z {% endfor %}</span></div>
+    <div class="text-[11px] text-slate-500 mt-2">{% for h, x in o.horizons.items() %}{{ h }}: {{ num(x.r,2) }} R · {% endfor %}{{ o.note }}</div>
+    {% else %}<div class="text-xs text-slate-500">not computed yet (the outcomes job runs every 15 min)</div>{% endif %}
+  </div>
+</div>
+<div class="bg-slate-900 border border-slate-800 rounded-xl p-4 mt-4 text-sm">
+  <div class="font-semibold text-white mb-2">Lifecycle events (append-only)</div>
+  <table class="w-full text-xs"><thead class="text-slate-500 border-b border-slate-800"><tr><th class="px-2 py-1 text-left">#</th><th class="px-2 py-1 text-left">Kind</th><th class="px-2 py-1 text-left">5m candle</th><th class="px-2 py-1 text-left">Written</th><th class="px-2 py-1 text-left">Detail</th><th class="px-2 py-1 text-left">Run</th></tr></thead>
+  <tbody>{% for e in s.events %}<tr class="border-b border-slate-800/60"><td class="px-2 py-1">{{ e.seq }}</td><td class="px-2 py-1">{{ chip(e.kind) }}</td><td class="px-2 py-1 whitespace-nowrap">{{ e.candle_ts_z or '—' }}</td><td class="px-2 py-1 whitespace-nowrap">{{ e.created_at_z }}</td><td class="px-2 py-1">{{ e.detail }}{% if e.kind == 'REVISION' %}<div class="text-[10px] text-slate-500">original {{ e.levels.original }} · proposed {{ e.levels.proposed }} · accepted {{ e.levels.accepted }} · active plan: {{ e.levels.active_plan }}</div>{% endif %}</td><td class="px-2 py-1 font-mono text-slate-500">{{ e.run_id }}</td></tr>{% endfor %}</tbody></table>
+</div>
+{% if s.alerts %}<div class="bg-slate-900 border border-slate-800 rounded-xl p-4 mt-4 text-sm"><div class="font-semibold text-white mb-2">Deliveries</div>
+  <ul class="text-xs space-y-1">{% for a in s.alerts %}<li>{{ a.created_at_z }} {{ chip(a.kind) }} #{{ a.event_seq }} → {{ a.recipient }} {{ chip(a.status) }} {% if a.last_error %}<span class="text-rose-400">{{ a.last_error }}</span>{% endif %}</li>{% endfor %}</ul></div>{% endif %}
+{% if s.chart and s.chart['5m'] %}<div class="bg-slate-900 border border-slate-800 rounded-xl p-4 mt-4"><div class="text-xs text-slate-500 mb-2">5m closes with the plan's levels (stored candles, source {{ s.chart.source }})</div><canvas id="sg5" height="90"></canvas></div>
+<script>(function(){var c={{ s.chart['5m']|map(attribute='c')|list|tojson }};var L={{ s.chart['5m']|map(attribute='t')|list|tojson }};function line(v,col){return {data:c.map(function(){return v}),borderColor:col,borderDash:[4,4],pointRadius:0,borderWidth:1}}
+new Chart(document.getElementById('sg5'),{type:'line',data:{labels:L,datasets:[{data:c,borderColor:'#22c55e',pointRadius:0,borderWidth:1.5},line({{ s.levels.entry }},'#e2e8f0'),line({{ s.levels.sl }},'#f43f5e'),line({{ s.levels.tp1 }},'#34d399'),line({{ s.levels.tp2 }},'#34d399')]},options:{plugins:{legend:{display:false}},scales:{x:{ticks:{color:'#64748b',maxTicksLimit:12}},y:{ticks:{color:'#64748b'}}}}});})();</script>{% endif %}
+{% endif %}
+{% endblock %}

@@ -1,4 +1,4 @@
-"""SIGNAL FEED (v5.185) — one page, every verdict the arms mirrored, newest first, in the words the
+"""SIGNAL FEED (v5.186) — one page, every verdict the arms mirrored, newest first, in the words the
 Telegram line uses: who sent it (the sensor), through which door (the route), the asset, grade, tf,
 entry / SL / TP, and what the arm decided (status · gate · reason).
 

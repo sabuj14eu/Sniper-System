@@ -1,4 +1,4 @@
-"""v5.185 — the Signal Feed renders every mirrored verdict as a Telegram-shaped card, read-only."""
+"""v5.186 — the Signal Feed renders every mirrored verdict as a Telegram-shaped card, read-only."""
 from app.database import SessionLocal
 from app.models.trading import DecisionEvent
 
