@@ -503,8 +503,10 @@ def test_after_the_close_says_closed_not_a_stale_breakout(client):
     while now.weekday() != 1:
         now -= td(days=1)
     _mk_candles(db, "NYSHUT", now, n=20, first=100.0)
+    from app.services.session_window import ny_window
+
     st = ny_state(db, "NYSHUT", now=now)
-    assert st["state"] == "EXPIRED" and "NY closed at 21:00 UTC" in st["detail"]
+    assert st["state"] == "EXPIRED" and f"NY closed at {ny_window(now)['close_ts']:%H:%M} UTC" in st["detail"]   # the exchange clock's close
     assert st["phase"] == "EXPIRED"
     _clean(db, "NYSHUT")
     db.close()

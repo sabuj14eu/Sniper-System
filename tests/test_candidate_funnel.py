@@ -319,8 +319,11 @@ def test_times_are_stated_in_utc_and_local_without_ambiguity():
     from app.templating import in_tz, templates
 
     # The filter adds the local reading; it never guesses an unknown zone.
+    from zoneinfo import ZoneInfo
+
     t = utcnow().replace(hour=13, minute=5, tzinfo=_tz.utc)
-    assert in_tz(t, "Europe/Warsaw") == "15:05"        # UTC+2 in summer
+    local = t.astimezone(ZoneInfo("Europe/Warsaw")).strftime("%H:%M")   # 15:05 in summer, 14:05 in winter — the zone decides, not the test
+    assert in_tz(t, "Europe/Warsaw") == local
     assert in_tz(t, "UTC") == "" and in_tz(t, None) == ""
     assert in_tz(t, "Not/AZone") == ""                 # unknown -> silent
 
@@ -332,7 +335,7 @@ def test_times_are_stated_in_utc_and_local_without_ambiguity():
                       candidate=None, cand_funnel=None, ai_round=ai,
                       user=SimpleNamespace(timezone="Europe/Warsaw"))
     assert "UTC" in html and "your local (Europe/Warsaw)" in html
-    assert "13:05 UTC" in html and "15:05 local" in html   # the round's stamp
+    assert "13:05 UTC" in html and f"{local} local" in html   # the round's stamp
     assert "was true THEN" in html                         # frozen, not now
 
     # No timezone set -> says so, never invents an offset.
