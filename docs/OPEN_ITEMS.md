@@ -8,9 +8,13 @@
 - **Nothing moves in production.** A threshold change from these cells would be dredging; they are the case for
   R2 (regime H: Group D standalone daily plans at the next open with a daily-ATR stop), where the delay and the
   5-minute costs stop mattering.
-- **Owed by Shyam:** paste `--group B --cost-pass s5_c0 --from 2026-10-22` (daily EMA alignment, now computable).
+- **Group B run and read (20:19Z, `rs-20261105-201951-3e6a96`):** NO EDGE / INCONCLUSIVE — daily ALIGNED keeps
+  32 % and reverses on validation; daily PARTIAL and 1-hour PARTIAL leave the mean where it was; 1-hour
+  ALIGNED never occurs on these signals (n=0). Recorded in the R1 results file §4b. **R1 is complete:** B0,
+  Group E and Group B are all run on the frozen ledger; nothing passed validation; the holdout stays sealed.
 - **Owed by this side:** R2 — the replay engine over the backfilled history (`--regime H`), Group D standalone
-  first, then B daily on history, A, C. Each a registered variant, each run recorded.
+  daily plans first (the test the timing cells point at), then A, C. Each a registered variant, each run
+  recorded. Nothing for Shyam to run until R2 ships.
 - **Thin ledger:** 11 sessions, a one-session holdout — it stays sealed; the ledger grows one session a day.
 
 ## 2026-11-05 (later) — the six decisions APPROVED; research harness R1 built (5.192); day-eight baseline recorded; the runs are Shyam's to start
