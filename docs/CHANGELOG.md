@@ -1,3 +1,25 @@
+## 5.191 — TURNING POINT: the test grid is anchored to the data (a rerun lands on stored points), and only non-overlapping points count
+
+**No schema change.** No strategy, threshold, gate, cost, cap or lifecycle rule changes. Nothing visible on any page.
+
+    cd /srv/brotherbot && git pull --ff-only && docker compose build --no-cache app && docker compose up -d app && sleep 60 && docker compose exec -T app python -c "import app; print(app.__version__)" && docker compose --profile research build turning_point
+
+- **The flaw, from the stored rows (Shyam's paste):** GOLD 1h run 1 stored a point at 2023-05-01 15:00Z, run 2 started
+  at 17:00Z the same day. The grid hung off the NEWEST bar, two bars had arrived between the runs, so run 2's grid
+  was run 1's shifted by two hours: half its 60 points would have been near-duplicates (22 of 24 outcome bars
+  shared) and the report would have called 90 points what was 60. Run 2 was stopped after ~4 points.
+- **Grid anchored to the data:** it starts at the oldest usable bar, or on the residue of the cell's oldest stored
+  point, steps `--step` bars, and a cap keeps every ceil(len/max)-th point from the origin — 30 points are a subset
+  of 60, a rerun skips exactly what is stored, and two new bars move nothing.
+- **Independence:** the report's statistics and Evidence-Law labels now use only rows whose outcome windows do not
+  overlap (as_of at least H bar-lengths after the last kept row); `points` says how many rows exist, `independent`
+  how many count. The ~4 off-grid rows of run 2 stay stored and are handled by this rule.
+- Progress line and `note` carry `distinct_paths` per point, so a degenerate sample is visible in the log.
+- **GOLD 1h, first 30 search points (for the record):** base down 0.50 / up 0.47 / none 0.03; PROBABLE TOP n=14 hit
+  0.57, PROBABLE BOTTOM n=13 hit 0.62; Brier 0.288 / 0.274 (worse than the 0.25 of always-the-base-rate: direction
+  slightly above chance, confidence overstated); 5 of 32 rows at an exact 0/1. Verdict **CANNOT SEPARATE** (n<20).
+- Tests +2.
+
 ## 5.190 — TURNING POINT: a run of hours commits every point as it is made, prints progress, and a search run resumes
 
 **No schema change.** No strategy, threshold, gate, cost, cap or lifecycle rule changes. Nothing visible on any page.

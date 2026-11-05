@@ -109,6 +109,9 @@ def test_skill_test_search_then_holdout_spent_once(client):
     hold = as_of_indexes(900, HOLDOUT, 24, 60)
     assert hold and min(hold) >= 720 and max(hold) <= 875 and len(hold) <= 60
     assert as_of_indexes(300, SEARCH, 24, 60) == []          # nothing fits lookback + horizon
+    n10 = len(as_of_indexes(900, SEARCH, 24, 10))            # a nested cap: every 2nd of 13 → 7, never "exactly 10"
+    n5 = len(as_of_indexes(900, HOLDOUT, 24, 5, anchor=399))   # the holdout anchors on the search run's first point
+    assert 5 <= n10 <= 10 and 3 <= n5 <= 5
 
     db = SessionLocal()
     try:
@@ -116,19 +119,19 @@ def test_skill_test_search_then_holdout_spent_once(client):
         db.query(TpCall).filter(TpCall.symbol == "TPTEST").delete(synchronize_session=False); db.commit()
         s = FakeSampler(seed=1)
         cell = run_cell(db, s, "TPTEST", "1h", SEARCH, step=24, max_points=10, now=now)
-        assert cell["state"] == "DONE" and cell["points"] == 10 and cell["sampler"] == "fake"
+        assert cell["state"] == "DONE" and cell["points"] == n10 and cell["sampler"] == "fake"
         assert set(cell["base"]) == {"down", "up", "none"} and abs(sum(cell["base"].values()) - 1) < 1e-9
         for w in ("PROBABLE TOP", "PROBABLE BOTTOM"):
             assert cell["words"][w]["label"] == "UNPROVEN" and "n<20" in cell["words"][w]["verdict"]
         rows = db.query(TpCall).filter(TpCall.symbol == "TPTEST", TpCall.segment == SEARCH).all()
-        assert len(rows) == 10 and all(r.outcome in ("up", "down", "none") and r.outcome_at for r in rows)
+        assert len(rows) == n10 and all(r.outcome in ("up", "down", "none") and r.outcome_at for r in rows)
         assert all(r.config_hash == "88c19c433d611210" and r.kind == "skill" and r.n_paths == 32 for r in rows)
         assert db.get(TpConfig, "88c19c433d611210") is not None
         txt = report_text([cell])
         assert "cells examined: 1" in txt and "selection bias" in txt and "TPTEST 1h [search]" in txt
         # the holdout is spent once and never re-arms
         h1 = run_cell(db, s, "TPTEST", "1h", HOLDOUT, step=24, max_points=5, now=now)
-        assert h1["state"] == "DONE" and h1["points"] == 5
+        assert h1["state"] == "DONE" and h1["points"] == n5
         h2 = run_cell(db, s, "TPTEST", "1h", HOLDOUT, step=24, max_points=5, now=now)
         assert h2["state"] == "HOLDOUT_SPENT" and "never re-arms" in h2["reason"]
         # a different sampler revision is a different population: its holdout is its own
@@ -271,7 +274,7 @@ def test_search_run_resumes_and_reports_from_rows(client, capsys):
     from app.database import SessionLocal
     from turning_point.models import TpCall
     from turning_point.sampler import FakeSampler
-    from turning_point.skill_test import SEARCH, run_cell
+    from turning_point.skill_test import SEARCH, as_of_indexes, run_cell
 
     class Dies(FakeSampler):
         """Samples 4 points, then the container 'dies'."""
@@ -291,12 +294,47 @@ def test_search_run_resumes_and_reports_from_rows(client, capsys):
             run_cell(db, Dies(seed=4), "TPRESUME", "1h", SEARCH, step=24, max_points=10, now=now)
         db.rollback()
         assert db.query(TpCall).filter(TpCall.symbol == "TPRESUME").count() == 4     # hour one is kept
-        assert "[4/10] TPRESUME 1h search" in capsys.readouterr().err
+        total = len(as_of_indexes(900, SEARCH, 24, 10))                           # 7 on this history
+        assert f"[4/{total}] TPRESUME 1h search" in capsys.readouterr().err
         cell = run_cell(db, FakeSampler(seed=4), "TPRESUME", "1h", SEARCH, step=24, max_points=10, now=now)
-        assert cell["state"] == "DONE" and cell["points"] == 10
-        assert cell["skipped_stored"] == 4 and cell["new_rows"] == 6              # resumed, not redone
-        assert db.query(TpCall).filter(TpCall.symbol == "TPRESUME").count() == 10
+        assert cell["state"] == "DONE" and cell["points"] == total
+        assert cell["skipped_stored"] == 4 and cell["new_rows"] == total - 4       # resumed, not redone
+        assert db.query(TpCall).filter(TpCall.symbol == "TPRESUME").count() == total
         again = run_cell(db, FakeSampler(seed=4), "TPRESUME", "1h", SEARCH, step=24, max_points=10, now=now)
-        assert again["points"] == 10 and again["new_rows"] == 0                   # the report is the rows
+        assert again["points"] == total and again["new_rows"] == 0                # the report is the rows
     finally:
         db.close()
+
+
+# ── 5.191: the grid is anchored to the data and nested; the report counts independent points ──
+def test_grid_is_anchored_nested_and_lands_on_stored_points():
+    from turning_point.skill_test import HOLDOUT, SEARCH, as_of_indexes
+
+    g30 = as_of_indexes(20000, SEARCH, 24, 30)
+    g60 = as_of_indexes(20000, SEARCH, 24, 60)
+    assert 25 <= len(g30) <= 30 and 55 <= len(g60) <= 60 and set(g30) <= set(g60)     # nested, never shifted
+    assert g30[0] == 399 and all((b - a) % 24 == 0 for a, b in zip(g30, g30[1:]))
+    # two more bars arrive: the same points, plus at most the newest grid steps — nothing moves
+    assert set(g30) <= set(as_of_indexes(20002, SEARCH, 24, 0))
+    # a cell whose first run stored a point at index 410 anchors every later run on its residue
+    ga = as_of_indexes(20000, SEARCH, 24, 0, anchor=410)
+    assert 410 in ga and ga[0] == 410 and all((i - 410) % 24 == 0 for i in ga)
+    gh = as_of_indexes(20000, HOLDOUT, 24, 0, anchor=410)
+    assert gh and all((i - 410) % 24 == 0 for i in gh) and min(gh) >= 16000
+    assert as_of_indexes(300, SEARCH, 24, 60) == []
+
+
+def test_report_counts_only_non_overlapping_points():
+    from turning_point.question import DOWN, TOP, UP
+    from turning_point.skill_test import cell_report, independent_rows
+
+    def row(hours, word=TOP, outcome=DOWN, p_down=0.9):
+        return SimpleNamespace(as_of=T0 + timedelta(hours=hours), word=word, outcome=outcome,
+                               p_down=p_down, p_up=1 - p_down, seconds=1.0)
+
+    rows = [row(0), row(2), row(24), row(30), row(48, outcome=UP)]        # 2 and 30 overlap their neighbours
+    ind = independent_rows(rows, "1h")
+    assert [r.as_of.hour for r in ind] == [0, 0, 0] and len(ind) == 3
+    rep = cell_report(rows, "1h")
+    assert rep["independent"] == 3 and rep["words"][TOP]["n"] == 3 and rep["words"][TOP]["hits"] == 2
+    assert rep["base"][DOWN] == pytest.approx(2 / 3)

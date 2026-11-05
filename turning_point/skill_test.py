@@ -32,24 +32,47 @@ def ensure_config(db) -> str:
 
 def as_of_indexes(n_bars: int, segment: str, step: int, max_points: int,
                   lookback: int = QUESTION["lookback_bars"], horizon: int = QUESTION["horizon_bars"],
-                  share: float = QUESTION["holdout_share"]) -> list[int]:
-    """Indexes (newest closed bar of each call) whose OUTCOME window lies inside the segment.
-    Search: context and outcome both in the first 80%. Holdout: outcome in the last 20%
-    (the context may reach back into the search bars; that is history, not leakage)."""
+                  share: float = QUESTION["holdout_share"], anchor: int | None = None) -> list[int]:
+    """The grid of as-of points (newest closed bar of each call), ANCHORED TO THE DATA.
+
+    5.190's grid hung off the newest bar, so two bars arriving between two runs of the same cell
+    shifted every point by two hours: run 2 computed near-duplicates of run 1 (22 of 24 outcome bars
+    shared) and the report would have counted them twice. Now the grid starts at the oldest usable
+    bar — or, when the cell already has rows, on the residue of its oldest stored point (`anchor`,
+    an index), so every later run lands exactly on the stored points and skips them — and steps
+    `step` bars. A cap keeps every ceil(len/max)-th grid point from the origin, so 30 points are a
+    subset of 60 (nested), never a shifted set.
+    Search: context and outcome inside the first 80%. Holdout: outcome inside the last 20% (the
+    context may reach back into the search bars; that is history, not leakage)."""
     split = int(n_bars * (1 - share))
     if segment == SEARCH:
         start, end = lookback - 1, split - 1 - horizon
     else:
         start, end = max(lookback - 1, split), n_bars - 1 - horizon
-    if end < start:
+    step = max(1, step)
+    origin = start if anchor is None else start + ((anchor - start) % step)
+    if end < origin:
         return []
-    idx = list(range(end, start - 1, -max(1, step)))       # newest first, evenly spaced
-    if len(idx) > max_points:
-        if max_points <= 1:
-            idx = idx[:1]
-        else:   # exactly max_points, evenly spread over the segment, newest and oldest kept
-            idx = [idx[round(k * (len(idx) - 1) / (max_points - 1))] for k in range(max_points)]
-    return sorted(set(idx))
+    grid = list(range(origin, end + 1, step))
+    if max_points > 0 and len(grid) > max_points:
+        grid = grid[::-(-len(grid) // max_points)]
+    return grid
+
+
+def independent_rows(rows, tf: str, horizon: int = QUESTION["horizon_bars"]) -> list:
+    """A SPLIT SAMPLE IS A SMALLER SAMPLE, and an overlapping one is too: two points whose outcome
+    windows share bars are one piece of evidence, not two. Keep rows whose as_of is at least H bars
+    (H bar-lengths of clock time; a weekend gap only makes this stricter) after the last kept row."""
+    from datetime import timedelta
+    from app.services.market_time import TF_SECONDS
+
+    gap = timedelta(seconds=TF_SECONDS.get(tf, 0) * horizon)
+    out, last = [], None
+    for r in sorted(rows, key=lambda r: aware(r.as_of)):
+        if last is None or aware(r.as_of) - last >= gap:
+            out.append(r)
+            last = aware(r.as_of)
+    return out
 
 
 def holdout_spent(db, symbol: str, tf: str, revision: str) -> bool:
@@ -76,7 +99,14 @@ def run_cell(db, sampler, symbol: str, tf: str, segment: str = SEARCH, step: int
                 "reason": "the holdout for this (symbol, tf, config, revision) was spent once already; it never re-arms",
                 "points": 0}
     ensure_config(db)
-    idx = as_of_indexes(len(bars), segment, step, max_points)
+    # Anchor the grid to the cell's oldest stored point (any segment) so reruns land on stored points.
+    pos = {aware(b.ts): i for i, b in enumerate(bars)}
+    oldest = db.query(TpCall.as_of).filter(TpCall.kind == "skill", TpCall.symbol == symbol, TpCall.tf == tf,
+                                           TpCall.config_hash == FROZEN_HASH,
+                                           TpCall.model_revision == sampler.revision) \
+               .order_by(TpCall.as_of.asc()).first()
+    anchor = pos.get(aware(oldest[0])) if oldest else None
+    idx = as_of_indexes(len(bars), segment, step, max_points, anchor=anchor)
     if not idx:
         return {**base, "state": "TOO_FEW", "reason": "no as-of point fits lookback + horizon in this segment",
                 "points": 0}
@@ -103,9 +133,10 @@ def run_cell(db, sampler, symbol: str, tf: str, segment: str = SEARCH, step: int
         secs = time.monotonic() - t0
         pr = probabilities(paths, now_close, a)
         w = word(pr["p_up"], pr["p_down"])
+        distinct = len({tuple(round(x, 6) for x in path) for path in paths})
         future = [b.close for b in bars[i + 1:i + 1 + H]]
         oc = first_touch(future, now_close, a)
-        db.add(TpCall(kind="skill", segment=segment, symbol=symbol, tf=tf, as_of=as_of,
+        db.add(TpCall(note=f"distinct_paths={distinct}",kind="skill", segment=segment, symbol=symbol, tf=tf, as_of=as_of,
                       sampler=sampler.name, model_repo=sampler.repo, model_revision=sampler.revision,
                       config_hash=FROZEN_HASH, n_paths=pr["n"], horizon=H, atr=a, now_close=now_close,
                       p_up=pr["p_up"], p_down=pr["p_down"], p_range=pr["p_range"], word=w, seconds=round(secs, 3),
@@ -113,10 +144,11 @@ def run_cell(db, sampler, symbol: str, tf: str, segment: str = SEARCH, step: int
         db.commit()
         new_rows += 1
         print(f"[{k}/{len(idx)}] {symbol} {tf} {segment} as_of {as_of:%Y-%m-%d %H:%M}Z p_up {pr['p_up']:.2f} "
-              f"p_down {pr['p_down']:.2f} {w} → {oc} · {secs:.0f}s", file=sys.stderr, flush=True)
+              f"p_down {pr['p_down']:.2f} {w} → {oc} · distinct {distinct}/{pr['n']} · {secs:.0f}s",
+              file=sys.stderr, flush=True)
     rows = cell_rows(db, symbol, tf, segment, sampler.revision)     # the report is recomputed from ROWS
     return {**base, "state": "DONE", "points": len(rows), "new_rows": new_rows, "skipped_stored": skipped,
-            **cell_report(rows)}
+            **cell_report(rows, tf)}
 
 
 def cell_rows(db, symbol: str, tf: str, segment: str, revision: str) -> list:
@@ -125,11 +157,14 @@ def cell_rows(db, symbol: str, tf: str, segment: str, revision: str) -> list:
                                    TpCall.model_revision == revision).order_by(TpCall.as_of.asc()).all()
 
 
-def cell_report(rows) -> dict:
-    """Base rate vs hit rate per word, Brier per side, Evidence-Law labels. Pure."""
+def cell_report(rows, tf: str = "1h") -> dict:
+    """Base rate vs hit rate per word, Brier per side, Evidence-Law labels — over the INDEPENDENT rows
+    (non-overlapping outcome windows); `independent` says how many of `rows` that is. Pure."""
+    rows = independent_rows(rows, tf)
     n = len(rows)
     if n == 0:
-        return {"base": {}, "words": {}, "brier_down": None, "brier_up": None, "seconds_per_point": None}
+        return {"independent": 0, "base": {}, "words": {}, "brier_down": None, "brier_up": None,
+                "seconds_per_point": None}
     base = {k: sum(1 for r in rows if r.outcome == k) / n for k in (DOWN, UP, NONE)}
     words = {}
     for w, side in ((TOP, DOWN), (BOTTOM, UP)):
@@ -140,7 +175,7 @@ def cell_report(rows) -> dict:
         words[w] = {"n": m, "hits": hits, "hit_rate": hr, "base_rate": base[side],
                     "lift": (hr - base[side]) if hr is not None else None, "label": evidence_label(m),
                     "verdict": verdict(m, hr, base[side])}
-    return {"base": base, "words": words,
+    return {"independent": n, "base": base, "words": words,
             "brier_down": sum(brier(r.p_down, r.outcome == DOWN) for r in rows) / n,
             "brier_up": sum(brier(r.p_up, r.outcome == UP) for r in rows) / n,
             "seconds_per_point": sum((r.seconds or 0) for r in rows) / n}
@@ -164,7 +199,7 @@ def report_text(cells: list[dict]) -> str:
             out.append(f"- {head}: {c['state']} — {c.get('reason', '')}")
             continue
         b = c["base"]
-        out.append(f"- {head}: {c['points']} points · base down {b[DOWN]:.2f} up {b[UP]:.2f} none {b[NONE]:.2f} "
+        out.append(f"- {head}: {c['points']} points, {c['independent']} independent · base down {b[DOWN]:.2f} up {b[UP]:.2f} none {b[NONE]:.2f} "
                    f"· Brier down {c['brier_down']:.3f} up {c['brier_up']:.3f} · {c['seconds_per_point']:.1f}s/point")
         for w, d in c["words"].items():
             hr = f"{d['hit_rate']:.2f}" if d["hit_rate"] is not None else "—"
