@@ -1,4 +1,4 @@
-## 5.192 — TURNING POINT P1 VERDICT: NO ROBUST EDGE on GOLD 1h and SILVER 1h; a hit rate within sampling noise is not an edge candidate
+## 5.194 — TURNING POINT P1 VERDICT: NO ROBUST EDGE on GOLD 1h and SILVER 1h; a hit rate within sampling noise is not an edge candidate
 
 **No schema change.** No strategy, threshold, gate, cost, cap or lifecycle rule changes. Nothing visible on any page —
 and by this verdict, **no turning-point card is built.** The Quant Lab Law counts this as a successful outcome.
@@ -17,6 +17,88 @@ and by this verdict, **no turning-point card is built.** The Quant Lab Law count
 - **What stays:** the tables and 120 stored rows (immutable evidence), the harness, the research image behind
   the `research` profile. **What does not happen:** P2 shadow, P3 card, P4 finetune — unless Shyam asks for a
   third cell (US100 1h, ~4.4 h) or a new question/model as a NEW population under the same laws.
+
+(Numbered 5.194: the platform window's Stock Hunter 5.192 and 5.193 landed on the box's branch first.)
+
+## 5.193 — Stock Hunter research: the R1 reading recorded (B0 + Group E on the frozen ledger: NO EDGE / INCONCLUSIVE; the loss is timing and costs); the cost-floor exclusions counted by kind
+
+**No schema change. No strategy, threshold, gate, cost, cap or lifecycle rule changes.** Docs plus one report
+cosmetic. Deploy only with the LIVE BEFORE COMMAND witness; the research runs do not depend on it.
+
+    cd /srv/brotherbot && git rev-parse --abbrev-ref HEAD && git log --oneline -1 && docker compose exec -T app python -c "import app; print(app.__version__)"
+    cd /srv/brotherbot && git pull --ff-only && docker compose build --no-cache app stockhunter && docker compose up -d app stockhunter && sleep 540 && docker compose exec -T app python -c "import app; print(app.__version__)" && docker compose exec -T stockhunter python -m scripts.stock_hunter_backtest --group B --cost-pass s5_c0 --from 2026-10-22
+
+- **docs/research/2026-11-05_R1_regimeL_baseline_groupE.md** — the first filled results record, from Shyam's
+  pastes of eight runs (fingerprint `a8c3e984c4fa`, registry `03fc9c259950`, config `d019b23500e2`, 11 sessions,
+  replay = ledger on 956/956). B0: train −0.086 R [−0.167, −0.017] net at the lightest pass, validation +0.015
+  [−0.175, 0.088]; gross +0.06 R against 0.12–0.21 R of costs. Group E: E1 buffer neutral, no-invalidation
+  worse (NO EDGE), cost floor positive on validation but INCONCLUSIVE (train disagrees, n shrinks), **E3 is a
+  no-op — every qualified signal is already with-trend by the production families' own rule** (recorded, not
+  edited). Three cells separate and all describe timing: entries 0.25–0.50 ATR away (n=221, −0.15 R, interval
+  below 0), fills one or two bars after the plan (n=72, −0.25 R), the hours after 10:30.
+- The backfill is on record: manifest `bf1d-20261105-191608`, 1,786 symbols, 404,659 daily bars inserted,
+  1,729 complete, 57 prefix-only (young listings), 0 holes, nothing fabricated, stored bars untouched.
+- Report cosmetic: the cost-floor exclusions were keyed by each row's own numbers; they are now one count,
+  "below the cost floor (R < k × cost)".
+- Next (design §11.3): Group B daily (the backfill makes the 200-day EMA available), then R2 — the replay engine
+  over history for Group D standalone daily plans, the test the timing cells point at.
+
+## 5.192 — Stock Hunter RESEARCH HARNESS (research-v1, regime L): B0 with diagnostics, Group E, Group B; the daily backfill; retention 400; the day-eight baseline recorded — developed as 5.186 on claude/brother-bot-trading-platform-58o7gr, renumbered on the box's branch (claude/quirky-davinci-8wvfxd, whose 5.186 is the Signal Feed)
+
+**Schema: three NEW tables, no ALTER** — `sh_research_runs`, `sh_research_holdout_spends`, `sh_data_manifests` are
+created by `init_db()` (create_all) on restart. Written only by the harness and the backfill; never read by the
+scanner, the alerts, the lifecycle or a page. **No strategy, threshold, gate, cost, cap or lifecycle rule
+changes** (the 5.184 pin test still holds; config `d019b23500e2`). One SETTING changes: `bars_5m_retention_days`
+90 → 400 (Shyam's decision 2; raising never deletes). **Registry v2** (hash `03fc9c259950`): the Group D
+definitions carry the source wording Shyam supplied after the approval, replaced BEFORE any run (design §11.4).
+
+LIVE BEFORE COMMAND (CLAUDE.md): first the read-only witness, pasted back —
+
+    cd /srv/brotherbot && git rev-parse --abbrev-ref HEAD && git log --oneline -1 && docker compose exec -T app python -c "import app; print(app.__version__)" && git status --short | head -5
+
+Expected: `claude/quirky-davinci-8wvfxd`, head `599500a` (the 5.191 merge), version `5.191`, a clean tree. Then:
+
+    cd /srv/brotherbot && git pull --ff-only && docker compose build --no-cache app stockhunter && docker compose up -d app stockhunter && sleep 540 && docker compose exec -T app python -c "import app; print(app.__version__)" && docker compose exec -T stockhunter python -m scripts.stock_hunter_verify && docker compose exec -T stockhunter python -m scripts.stock_hunter_backtest --plan
+
+Then, in this order, each pasted back before the next:
+
+    cd /srv/brotherbot && docker compose exec -T stockhunter python -m scripts.stock_hunter_backfill_daily --dry-run
+    cd /srv/brotherbot && docker compose exec -T stockhunter python -m scripts.stock_hunter_backfill_daily --days 300 --extra SPY,QQQ,IWM
+    cd /srv/brotherbot && docker compose exec -T stockhunter python -m scripts.stock_hunter_backtest --baseline --cost-pass all
+    cd /srv/brotherbot && docker compose exec -T stockhunter python -m scripts.stock_hunter_backtest --group E --cost-pass all
+
+Shyam, 2026-11-05: the six decisions of design §10 approved with conditions (recorded in design §11); "think
+better performance, not what I told".
+- **The day-eight baseline (observation 2026-10-22 → 10-28, frozen code) is recorded** in
+  docs/STOCK_HUNTER_FREEZE.md §7: 285 resolved, 24.2 % wins, mean +0.001 R gross, **−0.114 R after costs
+  (n=285)**, PF 1.00, 176 of 285 exits INVALIDATED_MTM; stop/target-only 46 W / 36 L mean +0.68 R (n=82, the
+  survivors). **NO EDGE on the observation window** — a result, not a failure.
+- **`stockhunter/research/`** (research-v1): `registry.py` (the 40 pre-registered variants, cap-checked at load,
+  hashed into every run), `simulate.py` (a pure replay of the production lifecycle; the equivalence test against
+  `advance` on the 5.175 fixtures is the guard; fill-based R beside the ledger's arithmetic; the post-entry
+  invalidation buffer is a parameter), `ledger.py` (regime L dataset, chronological splits with an embargo,
+  populations, the data fingerprint), `costs.py` (the four passes), `stats.py` (block bootstrap by session, Holm
+  across the whole registry, PF and drawdown only at n ≥ 20, the verdict rules), `groups.py` (B0, Group E, Group
+  B, and the DIAGNOSTICS: cost share, time of day, distance to entry, bars to entry, family × direction, order
+  kind, exit kind, agreement with the ledger), `harness.py` (the run; one `sh_research_runs` row per variant;
+  the holdout spent only for a CANDIDATE, once per experiment id, refused by the database the second time),
+  `report.py` (the markdown of the results template).
+- **`scripts/stock_hunter_backtest.py`** — `--plan` (writes nothing), `--baseline`, `--group E|B`, `--variant`,
+  `--cost-pass all`, `--as-of`, `--spend-holdout`. Regime H (groups A, C, D) refuses until R2: it needs the
+  backfilled history and the replay engine — nothing is run on data that does not exist.
+- **`scripts/stock_hunter_backfill_daily.py`** — completed daily bars for the admitted universe + SPY, QQQ, IWM,
+  in batches, insert-ignore (a stored bar is never touched), every gap recorded in `sh_data_manifests`
+  (prefix vs holes, per symbol), fingerprint, commit; `--dry-run` makes no call.
+- Verify: the alert-gating row said "cap=15/day/subscriber (operator exempt)" since 5.175 — wrong words; now
+  "3 NEW setups/day scanner-wide (operator INCLUDED)". The harness row reports the registry hash, runs, spends
+  and manifests (UNKNOWN until a run exists). New `bars storage` row: counts, table size, the first prune date.
+- **Reprioritised by expected leverage (design §11.3)**: diagnostics → Group E → the horizon question (Group D
+  standalone daily plans, where a 15-minute delay and a 5-minute-ATR stop stop mattering) → Group B daily → A, C.
+Tests: registry count/caps/hash; simulator ≡ `advance` on seven lifecycle shapes plus gap fill and buffer;
+costs, bootstrap determinism, Holm, verdict rules, splits with embargo; the harness on a 12-session fixture
+ledger (B0, diagnostics, agreement 100 %, Group E semantics, run rows, holdout refusal/spend/second refusal,
+regime H refusal, no signal written); Group B classes; the backfill with a fake provider (holes and prefix
+gaps recorded, a stored bar untouched, dry run writes nothing).
 
 ## 5.191 — TURNING POINT: the test grid is anchored to the data (a rerun lands on stored points), and only non-overlapping points count
 
