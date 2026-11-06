@@ -16,6 +16,19 @@
   0 scored (ADP too young) → 5.196 splits over usable releases, adds the `claims` variant. **Next on the box:** deploy
   5.196, rerun payrolls (three variants), then Unemployment, Core PCE, CPI, Housing Starts, Industrial Production,
   Initial Claims. Today's 13:30Z payrolls: no live call (P2 not built; nothing earned it).
+- **P1 VERDICT (2026-11-06 ~11:30Z, config ca36271cefe6c159, holdout spent once by Shyam's command):** search candidates
+  Core PCE ← CPI core + PPI core (Wilson low 64 %), Housing Starts ← prior permits (55 %), CPI ← WTI + prior core
+  (51 %). Holdout: Core PCE FAILED (worse than persistence, n=30); Housing Starts MAE 83 vs 100 (n=64, Wilson 44–68 %)
+  and CPI 0.163 vs 0.169 (n=37, Wilson 38–69 %) → **CANNOT SEPARATE**. Payrolls: ADP variant NOT TESTABLE YET until
+  ~Aug 2027; claims variant worse than persistence; smoother a coin flip. Everything else NO ROBUST EDGE. **No "our
+  call" number goes on any row.** Open for Shyam only: (a) the PREVIEW CHECKLIST without a number — inputs with
+  direction/source/freshness/vintage, UNKNOWN by name when proprietary, consensus bar as z (display of facts, no
+  skill claimed); (b) silent shadow calls for Housing Starts and CPI only, shown nowhere, ~12 releases to settle.
+  Today's payrolls printed 165K vs 65K consensus; the trader's preview was right once; n=1; the system did not call it.
+- **QUEUED EXPERIMENT (from the review Shyam pasted 2026-11-06): INCREMENTAL PREDICTIVE VALUE** — technical alone vs
+  technical + macro engine vs technical + macro + event reactions, walk-forward, per asset, under the Quant Lab Law.
+  Gate: ≥20 scored events per cell in `macro_predictions` and `macro_reactions` (today: USD call n<20; most reaction
+  cells n=1). The tables already record everything it needs; the constraint is samples, not code. Not before the gate.
 
 ---
 ## 2026-11-05 (night) — R1 RUN AND READ (5.193): B0 + Group E on the frozen ledger = NO EDGE / INCONCLUSIVE; the loss is timing and costs
