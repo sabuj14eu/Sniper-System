@@ -41,7 +41,10 @@ NOISE_MULT = 0.25       # NO CALL band: ±0.25 × trailing surprise sd around co
 # lag 1 = the previous period. The target's own transform follows macro_sources.SERIES.
 FAMILY: dict[str, dict] = {
     "Non-Farm Payrolls":       {"target": ("PAYEMS", "diff"), "freq": "M",
-                                "leading": [("ADPMNUSNERSA", "diff", 0), ("ICSA", "d4", 0), ("PAYEMS", "diff", 1)]},
+                                "leading": [("ADPMNUSNERSA", "diff", 0), ("ICSA", "d4", 0), ("PAYEMS", "diff", 1)],
+                                # 5.196: ADP first prints exist only from 2022-09 (14 testable releases → UNPROVEN
+                                # for years); a claims-only variant, declared before any of its results were seen.
+                                "claims": [("ICSA", "d4", 0), ("PAYEMS", "diff", 1)]},
     "Unemployment Rate":       {"target": ("UNRATE", "level"), "freq": "M",
                                 "leading": [("UNRATE", "level", 1), ("ICSA", "d4", 0), ("CCSA", "diff", 0)]},
     "Core PCE":                {"target": ("PCEPILFE", "pct"), "freq": "M",
@@ -57,7 +60,7 @@ FAMILY: dict[str, dict] = {
     "Retail Sales MoM":        {"target": ("RSAFS", "pct"), "freq": "M", "leading": None},
     "Durable Goods":           {"target": ("DGORDER", "pct"), "freq": "M", "leading": None},
 }
-VARIANTS = ("leading", "persist")
+VARIANTS = ("leading", "claims", "persist")
 
 
 def config_hash() -> str:
@@ -130,7 +133,12 @@ def fetch_first_prints(series: str, api_key: str, get=None) -> tuple[list[tuple[
               "realtime_start": "1776-07-04", "realtime_end": "9999-12-31"}
     status, text, why = _get_with_retry(get or _http_get, "https://api.stlouisfed.org/fred/series/observations", params)
     if status != 200:
-        return [], f"HTTP {status}" if status else (why or "UNREACHABLE")
+        try:
+            msg = json.loads(text).get("error_message", "")
+        except (ValueError, AttributeError):
+            msg = ""
+        msg = (msg or "")[:160].replace(api_key, "<key>")
+        return [], (f"HTTP {status}: {msg}" if msg else f"HTTP {status}") if status else (why or "UNREACHABLE")
     return parse_fred_observations(text)
 
 
@@ -220,11 +228,13 @@ def predict(coef: list[float], x: list[float]) -> float:
 
 
 # ── the backtest ──────────────────────────────────────────────────────────────────────────────
-def inputs_for(variant: str, spec: dict) -> list[tuple[str, str, int]]:
+def inputs_for(variant: str, spec: dict) -> list[tuple[str, str, int]] | None:
+    """None = this variant does not exist for the indicator (said, never substituted)."""
     tgt, ttr = spec["target"]
-    if variant == "persist" or not spec.get("leading"):
+    if variant == "persist":
         return [(tgt, ttr, 1), (tgt, ttr, 2)]
-    return list(spec["leading"])
+    ins = spec.get(variant)
+    return list(ins) if ins else None
 
 
 def release_grid(targets: list[Print], segment: str) -> list[Print]:
@@ -248,25 +258,35 @@ def run_backtest(db: Session, indicator: str, variant: str = "leading", segment:
     base = {"indicator": indicator, "variant": variant, "segment": segment, "config_hash": CONFIG_HASH}
     if spec is None:
         return {**base, "state": "NOT IN FAMILY", "points": 0}
-    if variant == "leading" and not spec.get("leading"):
-        return {**base, "state": "NO LEADING INPUTS NAMED (persist only)", "points": 0}
+    ins = inputs_for(variant, spec)
+    if ins is None:
+        return {**base, "state": "NO SUCH VARIANT FOR THIS INDICATOR", "points": 0}
     if segment == "holdout" and holdout_spent(db, indicator, variant):
         return {**base, "state": "HOLDOUT_SPENT", "reason": "spent once for this (indicator, variant, config); never re-arms", "points": 0}
     tgt_id, tgt_tr = spec["target"]
     targets = transformed(prints_of(db, tgt_id), tgt_tr)
     if len(targets) < MIN_FIT + 12:
         return {**base, "state": "TOO_FEW", "reason": f"{len(targets)} first prints of {tgt_id}; need {MIN_FIT + 12}", "points": 0}
-    ins = inputs_for(variant, spec)
     series_cache = {}
     for sid, tr, _ in ins:
         key = (sid, tr)
         if key not in series_cache:
             series_cache[key] = transformed(prints_of(db, sid), tr)
+    # THE UNIVERSE IS THE RELEASES THIS VARIANT CAN SPEAK ON: those whose inputs were all released before the
+    # day. 5.195 split the whole target history and a variant whose inputs begin in 2022 landed entirely in
+    # the holdout with nothing in search. Search 80 % / holdout 20 % now cut the usable releases, by date.
+    usable = [t for t in targets if _row(ins, series_cache, spec["freq"], t) is not None]
+    if len(usable) < MIN_FIT + 20:
+        first = str(usable[0].period) if usable else "—"
+        return {**base, "state": "NOT TESTABLE YET",
+                "reason": f"{len(usable)} releases with every input known (from {first}); need {MIN_FIT + 20} "
+                          f"for {MIN_FIT} fits and 20 scored points — the Evidence Law floor", "points": 0,
+                "usable": len(usable)}
     stored = {r.for_period for r in db.query(MacroNowcast).filter(
         MacroNowcast.kind == "backtest", MacroNowcast.segment == segment, MacroNowcast.indicator == indicator,
         MacroNowcast.variant == variant, MacroNowcast.config_hash == CONFIG_HASH).all()}
     new_rows = skipped = 0
-    for t in release_grid(targets, segment):
+    for t in release_grid(usable, segment):
         if t.period in stored:
             skipped += 1
             continue
@@ -322,8 +342,9 @@ def _row(ins, cache, freq, t: Print) -> list[float] | None:
 
 
 def report(rows) -> dict:
-    """MAE ours vs persistence vs trailing-12; share of releases where we were closer than persistence,
-    with a Wilson interval; Evidence-Law labels; verdict needs the Wilson low above 50 % AND lower MAE."""
+    """MAE ours vs persistence vs trailing-12. The bar is the BETTER of the two baselines (5.196: a smoother
+    beats naive persistence and proves nothing); a candidate needs a lower MAE than that bar AND the Wilson
+    low of "closer than the bar" above 50 %. Evidence-Law labels on n."""
     scored = [r for r in rows if r.value is not None and r.actual is not None
               and r.baselines.get("persistence") is not None]
     unknown = len(rows) - len(scored)
@@ -334,18 +355,24 @@ def report(rows) -> dict:
     mae_p = sum(abs(r.baselines["persistence"] - r.actual) for r in scored) / n
     tr = [r for r in scored if r.baselines.get("trailing12") is not None]
     mae_t = (sum(abs(r.baselines["trailing12"] - r.actual) for r in tr) / len(tr)) if tr else None
-    closer = sum(1 for r in scored if abs(r.value - r.actual) < abs(r.baselines["persistence"] - r.actual))
-    lo, hi = wilson(closer, n)
+    bar, bar_mae = ("trailing12", mae_t) if (mae_t is not None and mae_t < mae_p) else ("persistence", mae_p)
+    pool = tr if bar == "trailing12" else scored
+    closer = sum(1 for r in pool if abs(r.value - r.actual) < abs(r.baselines[bar] - r.actual))
+    lo, hi = wilson(closer, len(pool))
+    closer_p = sum(1 for r in scored if abs(r.value - r.actual) < abs(r.baselines["persistence"] - r.actual))
     label = "UNPROVEN" if n < 20 else ("EARLY" if n < 100 else "JUDGEABLE")
     if n < 20:
         verdict = "UNPROVEN (n<20 is luck)"
-    elif lo is not None and lo > 50.0 and mae < mae_p:
-        verdict = f"EDGE CANDIDATE vs persistence (closer {closer}/{n}, Wilson low {lo} %) — {label}; consensus is the real bar, forward only"
+    elif lo is not None and lo > 50.0 and mae < bar_mae:
+        verdict = (f"EDGE CANDIDATE vs {bar} (closer {closer}/{len(pool)}, Wilson low {lo} %) — {label}; "
+                   f"consensus is the real bar, forward only")
     else:
-        verdict = f"NO ROBUST EDGE vs persistence (closer {closer}/{n}, Wilson {lo}–{hi} %) — a valid end for this row"
+        verdict = (f"NO ROBUST EDGE vs {bar} (MAE {round(mae, 3)} vs {round(bar_mae, 3)}; closer {closer}/{len(pool)}, "
+                   f"Wilson {lo}–{hi} %) — a valid end for this row")
     return {"n": n, "unknown": unknown, "mae": round(mae, 4), "mae_persistence": round(mae_p, 4),
-            "mae_trailing12": round(mae_t, 4) if mae_t is not None else None,
-            "closer_than_persistence": closer, "wilson": [lo, hi], "label": label, "verdict": verdict}
+            "mae_trailing12": round(mae_t, 4) if mae_t is not None else None, "bar": bar,
+            "closer_than_bar": closer, "closer_than_persistence": closer_p, "wilson": [lo, hi],
+            "label": label, "verdict": verdict}
 
 
 def report_text(cells: list[dict]) -> str:
