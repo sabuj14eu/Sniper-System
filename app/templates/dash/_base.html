@@ -11,6 +11,12 @@
 </head>
 <body class="bg-slate-950 text-slate-200 min-h-screen md:flex">
 {% set groups = [
+  {# The SignalMesh Terminal: a SEPARATE application (its own container, config and
+     read-only data adapter) that Caddy serves under /terminal/ of this site, behind the
+     same login. This group is the only dashboard change for it. #}
+  ('TERMINAL', [
+    ('terminal','/terminal/','🖥️','Terminal'),
+  ]),
   ('WORKSPACE', [
     ('live','/live','⚡','Live'),
     ('live_journal','/live/journal','📜','Live Journal'),
@@ -117,10 +123,6 @@
     {% endfor %}
     {% endfor %}
     <div class="hidden md:block border-t border-slate-800 mt-4 pt-2"></div>
-    {# The SignalMesh Terminal: a SEPARATE application (its own container, config and
-       read-only data adapter) served by Caddy under /terminal/. This link is the only
-       change to the dashboard for it; nothing here reads or writes terminal data. #}
-    <a href="/terminal/" target="_blank" rel="noopener" class="flex items-center gap-2 px-3 py-1.5 rounded-lg text-sm text-sky-300 hover:text-white hover:bg-slate-900"><span class="w-5 text-center">🖥️</span>Terminal</a>
     {% if user.is_admin %}
     <a href="/admin" class="flex items-center gap-2 px-3 py-1.5 rounded-lg text-sm text-amber-400 hover:bg-slate-900"><span class="w-5 text-center">⚙️</span>Admin</a>
     {% endif %}
