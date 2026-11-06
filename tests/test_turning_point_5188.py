@@ -338,3 +338,15 @@ def test_report_counts_only_non_overlapping_points():
     rep = cell_report(rows, "1h")
     assert rep["independent"] == 3 and rep["words"][TOP]["n"] == 3 and rep["words"][TOP]["hits"] == 2
     assert rep["base"][DOWN] == pytest.approx(2 / 3)
+
+
+# ── 5.192: a hit rate a hair above the base rate is noise, not an edge candidate ──
+def test_verdict_needs_a_lift_above_sampling_noise():
+    from turning_point.skill_test import lift_needed, verdict
+
+    assert lift_needed(22, 0.53) == pytest.approx(0.175, abs=0.005)
+    assert "NO ROBUST EDGE" in verdict(22, 0.55, 0.53) and "within sampling noise" in verdict(22, 0.55, 0.53)
+    assert "NO ROBUST EDGE" in verdict(28, 0.32, 0.43) and "not above" in verdict(28, 0.32, 0.43)
+    assert verdict(19, 0.90, 0.50).startswith("UNPROVEN")
+    assert verdict(100, 0.70, 0.50).startswith("EDGE CANDIDATE") and "JUDGEABLE" in verdict(100, 0.70, 0.50)
+    assert verdict(40, 0.66, 0.50).startswith("EDGE CANDIDATE") and "EARLY" in verdict(40, 0.66, 0.50)

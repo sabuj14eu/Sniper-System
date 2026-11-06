@@ -30,6 +30,13 @@
 - **Grid flaw found in run 2 (stopped after ~4 points):** the grid hung off the newest bar and shifted by two bars
   between runs → near-duplicate points. 5.191 anchors the grid to the data and counts only non-overlapping points.
   **Next:** restart GOLD 1h SEARCH at `--max-points 60` (≈30 new independent points, ~2 h), then decide the holdout.
+- **VERDICT 2026-11-06 — NO ROBUST EDGE, two cells:** GOLD 1h 58 independent points (TOP 0.32 vs 0.43, BOTTOM 0.48
+  vs 0.53, Brier 0.39/0.37); SILVER 1h 60 points back to 2016 (TOP 0.55 vs 0.53 = within noise, BOTTOM 0.30 vs 0.47,
+  Brier 0.38/0.39). Direction at chance or worse on the weakest and the strongest asset; confidence miscalibrated.
+  Holdouts NOT spent (nothing to confirm). **No card is built.** A success by the Quant Lab Law: concluded before a
+  line of UI. Rows stay in `tp_calls` as evidence (120). Open for Shyam only: a third cell (US100 1h, ~4.4 h) or a
+  NEW population (other question / other model / finetune, P4) under the same laws — neither is recommended by the
+  evidence so far. Cleanup when he says: `docker rm tp_silver_1h_search`; the research image can stay (profile only).
 
 ---
 ## 2026-10-21 (late night) — CRYPTO HUNTER shipped as 5.185; its observation starts at the first REAL scan

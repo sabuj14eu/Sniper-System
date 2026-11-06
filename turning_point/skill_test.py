@@ -173,20 +173,36 @@ def cell_report(rows, tf: str = "1h") -> dict:
         m = len(sub)
         hr = hits / m if m else None
         words[w] = {"n": m, "hits": hits, "hit_rate": hr, "base_rate": base[side],
-                    "lift": (hr - base[side]) if hr is not None else None, "label": evidence_label(m),
-                    "verdict": verdict(m, hr, base[side])}
+                    "lift": (hr - base[side]) if hr is not None else None, "lift_needed": lift_needed(m, base[side]),
+                    "label": evidence_label(m), "verdict": verdict(m, hr, base[side])}
     return {"independent": n, "base": base, "words": words,
             "brier_down": sum(brier(r.p_down, r.outcome == DOWN) for r in rows) / n,
             "brier_up": sum(brier(r.p_up, r.outcome == UP) for r in rows) / n,
             "seconds_per_point": sum((r.seconds or 0) for r in rows) / n}
 
 
+def lift_needed(n: int, base_rate: float, z: float = 1.645) -> float:
+    """How far above the base rate a hit rate must sit before it is more than sampling noise:
+    z standard errors of a binomial at the base rate (one-sided 95%). n=22, base 0.53 → +0.175."""
+    if n <= 0:
+        return 1.0
+    return z * (base_rate * (1 - base_rate) / n) ** 0.5
+
+
 def verdict(n: int, hit_rate: float | None, base_rate: float) -> str:
+    """5.192: SILVER 1h printed EDGE CANDIDATE for 12 hits in 22 against 11.7 expected — a hit rate a
+    hair above the base rate is noise, not a candidate. The word now needs the lift to clear the noise."""
     if n < 20 or hit_rate is None:
         return "UNPROVEN (n<20 is luck)"
-    if hit_rate <= base_rate:
+    need = lift_needed(n, base_rate)
+    lift = hit_rate - base_rate
+    if lift <= 0:
         return "NO ROBUST EDGE (hit rate not above the base rate) — a valid end"
-    return f"EDGE CANDIDATE — {evidence_label(n)}; two independent populations must agree before it is a rule"
+    if lift <= need:
+        return (f"NO ROBUST EDGE (lift +{lift:.2f} is within sampling noise; +{need:.2f} needed at n={n}) "
+                f"— a valid end")
+    return (f"EDGE CANDIDATE (lift +{lift:.2f} clears the +{need:.2f} noise floor) — {evidence_label(n)}; "
+            f"two independent populations must agree before it is a rule")
 
 
 def report_text(cells: list[dict]) -> str:
