@@ -1,3 +1,25 @@
+## 5.194 — TURNING POINT P1 VERDICT: NO ROBUST EDGE on GOLD 1h and SILVER 1h; a hit rate within sampling noise is not an edge candidate
+
+**No schema change.** No strategy, threshold, gate, cost, cap or lifecycle rule changes. Nothing visible on any page —
+and by this verdict, **no turning-point card is built.** The Quant Lab Law counts this as a successful outcome.
+
+    cd /srv/brotherbot && git pull --ff-only && docker compose build --no-cache app && docker compose up -d app && sleep 60 && docker compose exec -T app python -c "import app; print(app.__version__)"
+
+- **GOLD 1h, 58 independent search points (2023–2026):** TOP n=28 hit 0.32 vs base 0.43; BOTTOM n=21 hit 0.48 vs base
+  0.53; Brier 0.39 / 0.37. **SILVER 1h, 60 independent points (2016–2024):** TOP n=22 hit 0.55 vs base 0.53 (+0.02,
+  noise floor +0.175); BOTTOM n=23 hit 0.30 vs base 0.47; Brier 0.38 / 0.39. Always guessing the base rate scores
+  0.25. On the weakest and the strongest asset alike: direction at chance or worse, confidence badly miscalibrated
+  (frequent exact 0/1 samples). Kronos-small zero-shot, revision 901c26c…, at the frozen question (hash
+  88c19c433d611210). Neither holdout was spent — a holdout confirms a candidate, and there was none.
+- **Verdict wording fixed:** 5.191 printed "EDGE CANDIDATE" for SILVER TOP on 12 hits in 22 against 11.7 expected. A
+  candidate now needs its lift to clear 1.645 binomial standard errors of the base rate (`lift_needed`, reported per
+  word); otherwise "NO ROBUST EDGE (within sampling noise; +X needed at n)". Test +1.
+- **What stays:** the tables and 120 stored rows (immutable evidence), the harness, the research image behind
+  the `research` profile. **What does not happen:** P2 shadow, P3 card, P4 finetune — unless Shyam asks for a
+  third cell (US100 1h, ~4.4 h) or a new question/model as a NEW population under the same laws.
+
+(Numbered 5.194: the platform window's Stock Hunter 5.192 and 5.193 landed on the box's branch first.)
+
 ## 5.193 — Stock Hunter research: the R1 reading recorded (B0 + Group E on the frozen ledger: NO EDGE / INCONCLUSIVE; the loss is timing and costs); the cost-floor exclusions counted by kind
 
 **No schema change. No strategy, threshold, gate, cost, cap or lifecycle rule changes.** Docs plus one report
