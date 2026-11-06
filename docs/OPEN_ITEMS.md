@@ -1,3 +1,17 @@
+## 2026-11-06 — MACRO NOWCAST ("our call" column on /macro): spec approved, P1 harness shipped (5.195), column NOT yet
+- **Shyam's yes (2026-11-06, in his words: "our system must think and tell me with different colour code; make sure all
+  data come right way")** to brother-developer `docs/MACRO_NOWCAST_SPEC_2026-11-06.md`. The target output is the
+  trader's NFP preview card made honest: leading inputs with direction, source, freshness, vintage; UNKNOWN by name
+  when proprietary (ISM, Challenger, Conference Board); our call with the consensus bar as a number; the record.
+- **5.195 ships P1:** `macro_first_prints` + `macro_nowcasts`, `app/services/macro_nowcast.py`, `scripts/macro_nowcast.py`.
+  ALFRED witnessed reachable from the box (`alfred 200`, PAYEMS vintage 2026-10-03). **Owed, in order:** (1) Shyam puts
+  the free FRED API key in .env as `BB_FRED_API_KEY` (count was 0 at 10:30Z); (2) `--job fetch` (one call per series,
+  seconds); (3) `--job backtest` per indicator, search first, Non-Farm Payrolls first; (4) holdout once per row that
+  shows a candidate; (5) the verdict per row. **NO ROBUST EDGE on a row = that row stays UNKNOWN**, a valid end.
+- Not built on purpose: the live call (P2), the column and the preview checklist (P3), consensus scoring (forward only,
+  from the calendar's stored forecasts). Friday 2026-11-07 payrolls cannot be previewed; December's is the first.
+
+---
 ## 2026-11-05 (night) — R1 RUN AND READ (5.193): B0 + Group E on the frozen ledger = NO EDGE / INCONCLUSIVE; the loss is timing and costs
 
 - **Record:** docs/research/2026-11-05_R1_regimeL_baseline_groupE.md (eight runs, fingerprint `a8c3e984c4fa`;

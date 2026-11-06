@@ -1,3 +1,37 @@
+## 5.195 — MACRO NOWCAST P1: forecast the RELEASE from first prints — the offline test harness, no column yet
+
+**Schema change — two new TABLES, `macro_first_prints` and `macro_nowcasts` (create_all creates them; no column is
+added to an existing table, so readyz must still print `"schema":"MATCH"`).** One new setting, `BB_FRED_API_KEY`
+(a secret: never logged, never printed). No strategy, threshold, gate, cost, cap or lifecycle rule changes. Nothing
+visible on any page: by the spec Shyam approved on 2026-11-06 (brother-developer `docs/MACRO_NOWCAST_SPEC_2026-11-06.md`)
+the "our call" column (P3) comes only after this offline test (P1) and a shadow period (P2).
+
+    cd /srv/brotherbot && git pull --ff-only && docker compose build --no-cache app && docker compose up -d app && sleep 60 && docker compose exec -T app python -c "import app; print(app.__version__)" && docker compose exec -T app python -c "import urllib.request; print(urllib.request.urlopen('http://127.0.0.1:8000/readyz').read().decode())"
+
+Then, with the key in .env (free at fred.stlouisfed.org → My Account → API Keys):
+
+    cd /srv/brotherbot && docker compose exec -T app python -m scripts.macro_nowcast --job fetch
+    cd /srv/brotherbot && docker compose exec -T app python -m scripts.macro_nowcast --job backtest --indicator "Non-Farm Payrolls"
+
+- **Point in time, by construction (`app/services/macro_nowcast.py`):** `macro_first_prints` holds each period's value as
+  FIRST published and the day it was published (ALFRED through the FRED API, `output_type=4`; append-only; a
+  disagreement is logged, never written). A nowcast for a print released on day D uses only inputs released before D
+  and fits only on target prints released before D. The test proves the leak case: a same-month input that lands after
+  D makes every row UNKNOWN, never a number.
+- **A frozen, hard-capped family:** ≤3 named leading inputs per indicator, written once (`FAMILY`, hash on every row);
+  two variants, `leading` and `persist` (previous two prints); best-of-2 disclosed on every report. Non-Farm Payrolls
+  ← ADP, 4-week claims change, prior payrolls; Unemployment ← prior rate, claims, continuing claims; Core PCE ← CPI
+  core and PPI core of the same month; CPI ← WTI, prior core, prior CPI; Housing Starts ← prior permits; Industrial
+  Production ← manufacturing hours; Initial Claims ← prior week and 4-week mean; Retail Sales and Durable Goods persist-only.
+- **The bar in the backtest is persistence and the trailing-12 mean** (consensus has no free history); a variant is an
+  EDGE CANDIDATE only when the Wilson low of "closer than persistence" clears 50 % AND its MAE is lower; otherwise
+  NO ROBUST EDGE for that row — a valid end: that row stays UNKNOWN (no skill). Search 80 % / holdout 20 % by release
+  date; the holdout is spent once per (indicator, variant, hash) and refused thereafter; reruns skip stored points.
+- **Iron Rule 1 by construction:** nothing reads `macro_nowcasts` — not the engine, not the scorecard, not the desk
+  (tested); the package imports no order path. `python -m scripts.macro_nowcast --job fetch|backtest|report` runs
+  inside the app container in seconds (no torch, no GPU).
+- Tests `tests/test_macro_nowcast_5195.py` (8).
+
 ## 5.194 — TURNING POINT P1 VERDICT: NO ROBUST EDGE on GOLD 1h and SILVER 1h; a hit rate within sampling noise is not an edge candidate
 
 **No schema change.** No strategy, threshold, gate, cost, cap or lifecycle rule changes. Nothing visible on any page —
