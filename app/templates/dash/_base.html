@@ -10,7 +10,13 @@
 <link rel="stylesheet" href="/static/app.css">
 </head>
 <body class="bg-slate-950 text-slate-200 min-h-screen md:flex">
+{# TERMINAL: the SignalMesh Terminal is a SEPARATE application (its own container,
+   config and read-only data adapter) that Caddy serves under /terminal/ of this site,
+   behind the same login. That one group is the only dashboard change for it. #}
 {% set groups = [
+  ('TERMINAL', [
+    ('terminal','/terminal/','🖥️','Terminal'),
+  ]),
   ('WORKSPACE', [
     ('live','/live','⚡','Live'),
     ('live_journal','/live/journal','📜','Live Journal'),
