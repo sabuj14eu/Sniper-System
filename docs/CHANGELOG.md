@@ -1,3 +1,32 @@
+## 5.197 — EVIDENCE BOARD (/evidence-board): macro and geopolitical evidence on one page, kept apart; a cautious summary word; the preview checklist without a call
+
+**No schema change.** No strategy, threshold, gate, cost, cap or lifecycle rule changes. One new read-only page and one
+shared template partial; the News page renders the identical card from the same partial.
+
+    cd /srv/brotherbot && git pull --ff-only && docker compose build --no-cache app && docker compose up -d app && sleep 60 && docker compose exec -T app python -c "import app; print(app.__version__)" && curl -s -o /dev/null -w "evidence-board %{http_code}\n" localhost:8100/evidence-board
+
+- **Shyam's approval (2026-11-06, "CHECKLIST = YES"):** an evidence dashboard, not a trading predictor. Built as a
+  SEPARATE PRESENTATION LAYER (`app/services/evidence_board.py`, `app/routers/evidence_board.py`,
+  `dash/evidence_board.html`) that only reads the builders the pages already use: the scorecard, the engine snapshot,
+  the series status, the first prints, the nowcast FAMILY (names only) and `news_facts.board`. It stores nothing.
+- **1 · Summary word** at the top — BULLISH CONTEXT / BEARISH CONTEXT / MIXED EVIDENCE / INSUFFICIENT EVIDENCE — from
+  released figures ONLY (`summarize`): at least three categories must vote and lean at least two to one; thin
+  coverage or fewer voters reads INSUFFICIENT EVIDENCE. For the dollar, said on the page. No probability, no model.
+- **A · Economic evidence:** the PREVIEW CHECKLIST for releases inside 7 days — the frozen family's named inputs with
+  their latest first print, period, publication day, age, direction vs the print before and source; proprietary
+  inputs UNKNOWN by name; consensus and previous from the calendar; **no "our call"** (the nowcast P1 verdict stands).
+  Then the scorecard partial unchanged, and a data-quality line (feed actuals, FRED, revisions seen, first-print series).
+- **B · Geopolitical evidence:** the same event cards as /news (`_news_event_card.html`, the macro moved verbatim out
+  of news.html so both pages render one presentation): publisher, headline, published/updated, link, freshness,
+  event confidence SEPARATE from market direction (UNKNOWN, no validated convention), affected assets as CONTEXT.
+  Counts, feed state, and a link to /news with its asset filters, which are untouched.
+- **C · Conflicts** listed, never resolved: categories that disagree, prints that beat consensus but fell vs previous,
+  engine components pulling against each other (weights: defaults). **D · UNKNOWN** listed: unreleased or unverified
+  rows, series not fresh, checklist inputs with no first print, and every event's direction.
+- **Separation is mandatory and tested:** a hundred CONFLICT headlines leave the word exactly as the figures left it.
+  Iron Rule 1 tested: one GET, no write, no executor import; no service reads the board.
+- Tests `tests/test_evidence_board_5197.py` (5).
+
 ## 5.196 — MACRO NOWCAST: the bar is the better baseline (a smoother is not a candidate); the split runs over the releases a variant can speak on; a claims-only payrolls variant
 
 **No schema change.** No strategy, threshold, gate, cost, cap or lifecycle rule changes. Nothing visible on any page.

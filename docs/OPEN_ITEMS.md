@@ -1,3 +1,12 @@
+## 2026-11-06 — EVIDENCE BOARD (/evidence-board) shipped as 5.197: Shyam's "CHECKLIST = YES"
+- An evidence dashboard, not a predictor: summary word from released figures only (≥3 categories voting, ≥2:1 lean,
+  else MIXED / INSUFFICIENT EVIDENCE), the preview checklist of the frozen family's inputs as first published (no
+  "our call"), the scorecard partial, data-quality line, the SAME news cards as /news from a shared partial, conflicts
+  listed, UNKNOWN listed. Separation tested: headlines cannot move the word. One GET, no write, nothing reads it.
+- **Owed:** deploy 5.197 and witness `/evidence-board` 302/200; Shyam's eyes on the page. Not built on purpose: any
+  probability, any new model, any change to /news, the engine, the desk, v7 or v18 (strict production boundaries).
+
+---
 ## 2026-11-06 — MACRO NOWCAST ("our call" column on /macro): spec approved, P1 harness shipped (5.195), column NOT yet
 - **Shyam's yes (2026-11-06, in his words: "our system must think and tell me with different colour code; make sure all
   data come right way")** to brother-developer `docs/MACRO_NOWCAST_SPEC_2026-11-06.md`. The target output is the
