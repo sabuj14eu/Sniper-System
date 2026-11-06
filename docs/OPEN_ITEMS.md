@@ -10,6 +10,12 @@
   shows a candidate; (5) the verdict per row. **NO ROBUST EDGE on a row = that row stays UNKNOWN**, a valid end.
 - Not built on purpose: the live call (P2), the column and the preview checklist (P3), consensus scoring (forward only,
   from the calendar's stored forecasts). Friday 2026-11-07 payrolls cannot be previewed; December's is the first.
+- **First run (2026-11-06 ~11:00Z, key in .env after one placeholder round):** 16 series fetched (PAYEMS 857 first
+  prints from 1955; ADP only from 2022-09; ICSA/CCSA from 2009; PPIFES from 2014). Payrolls: `persist` MAE 171.4K vs
+  persistence 202.3K vs trailing-12 174.0K on 646 points = a smoother, NOT an edge (5.196 fixes the bar); `leading`
+  0 scored (ADP too young) → 5.196 splits over usable releases, adds the `claims` variant. **Next on the box:** deploy
+  5.196, rerun payrolls (three variants), then Unemployment, Core PCE, CPI, Housing Starts, Industrial Production,
+  Initial Claims. Today's 13:30Z payrolls: no live call (P2 not built; nothing earned it).
 
 ---
 ## 2026-11-05 (night) — R1 RUN AND READ (5.193): B0 + Group E on the frozen ledger = NO EDGE / INCONCLUSIVE; the loss is timing and costs

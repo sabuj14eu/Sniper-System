@@ -1,3 +1,25 @@
+## 5.196 — MACRO NOWCAST: the bar is the better baseline (a smoother is not a candidate); the split runs over the releases a variant can speak on; a claims-only payrolls variant
+
+**No schema change.** No strategy, threshold, gate, cost, cap or lifecycle rule changes. Nothing visible on any page.
+A changed family line is a NEW population: the config hash changes; 5.195's rows stay under the old hash.
+
+    cd /srv/brotherbot && git pull --ff-only && docker compose build --no-cache app && docker compose up -d app && sleep 60 && docker compose exec -T app python -c "import app; print(app.__version__)" && docker compose exec -T app python -m scripts.macro_nowcast --job backtest --indicator "Non-Farm Payrolls" | tail -5
+
+- **First real run (5.195, first prints fetched: 16 series OK, PAYEMS 857 first prints from 1955):** the `persist`
+  variant printed EDGE CANDIDATE on 646 scored releases — MAE 171.4K vs naive persistence 202.3K — but the
+  trailing-12 mean scores 174.0K: the variant is a smoother, and the verdict compared against the wrong bar.
+  The bar is now the BETTER of the two baselines; a candidate needs a lower MAE than it AND the Wilson low of
+  "closer than the bar" above 50 %. (For scale, the street's consensus misses payrolls by ~70–80K.)
+- **The `leading` variant scored 0 of 684:** FRED's ADP first prints begin 2022-09, so every search release (1955
+  to ~2012) was honestly UNKNOWN — and the whole usable span fell in the holdout. The search/holdout split now cuts
+  the releases whose inputs were all released before the day (the variant's universe), by date; fewer than
+  MIN_FIT + 20 usable releases reads **NOT TESTABLE YET** with the first usable period, never a number.
+- **A claims-only payrolls variant** (`claims`: 4-week claims change, prior payrolls; ICSA first prints from 2009),
+  declared before any of its results were seen because ADP cannot be tested for years; best-of-3 disclosed.
+- The fetch status carries FRED's own error sentence (the key, if echoed, is masked) — 5.195 said only "HTTP 400"
+  when the .env line still held the placeholder.
+- Tests +3.
+
 ## 5.195 — MACRO NOWCAST P1: forecast the RELEASE from first prints — the offline test harness, no column yet
 
 **Schema change — two new TABLES, `macro_first_prints` and `macro_nowcasts` (create_all creates them; no column is

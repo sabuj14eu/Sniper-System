@@ -137,8 +137,7 @@ def test_backtest_is_point_in_time_and_the_leading_variant_beats_persistence_whe
         _wipe(db)
         _seed_prints(db, n=120, seed=3, leak=True)
         leak = run_backtest(db, "Non-Farm Payrolls", "leading", "search")
-        assert leak["state"] == "DONE" and leak["n"] == 0 and leak["unknown"] == leak["points"]
-        assert "not yet released" in db.query(__import__("app.models.trading", fromlist=["MacroNowcast"]).MacroNowcast).first().note
+        assert leak["state"] == "NOT TESTABLE YET" and leak["usable"] == 0 and "0 releases with every input known" in leak["reason"]
     finally:
         _wipe(db)
         db.close()
@@ -176,3 +175,58 @@ def test_the_nowcast_cannot_reach_an_executor_and_is_not_read_by_the_engine():
     for f in (ROOT / "app/services/macro_engine.py", ROOT / "app/services/macro_scorecard.py",
               ROOT / "app/services/desk.py"):
         assert "macro_nowcast" not in f.read_text() and "MacroNowcast" not in f.read_text()
+
+
+# ── 5.196: the bar is the better baseline; the split is over usable releases; claims variant; FRED's words ──
+def test_the_bar_is_the_better_baseline_so_a_smoother_is_not_a_candidate():
+    from types import SimpleNamespace
+
+    from app.services.macro_nowcast import report
+
+    def row(v, a, p, t):
+        return SimpleNamespace(value=v, actual=a, baselines={"persistence": p, "trailing12": t})
+
+    # ours beats noisy persistence on every row but never the trailing mean → NO ROBUST EDGE vs trailing12
+    rows = [row(1.0, 1.1, 3.0, 1.05) for _ in range(60)]
+    r = report(rows)
+    assert r["bar"] == "trailing12" and "NO ROBUST EDGE vs trailing12" in r["verdict"]
+    assert r["closer_than_persistence"] == 60 and r["closer_than_bar"] == 0
+    # ours beats both → candidate vs the better one
+    rows = [row(1.0, 1.1, 3.0, 2.0) for _ in range(60)]
+    r = report(rows)
+    assert r["verdict"].startswith("EDGE CANDIDATE vs trailing12")
+
+
+def test_a_variant_whose_inputs_start_late_is_not_testable_yet_and_claims_is_its_own_variant(client):
+    from app.database import SessionLocal
+    from app.models.trading import MacroFirstPrint
+    from app.services.macro_nowcast import inputs_for, FAMILY, run_backtest
+
+    assert inputs_for("claims", FAMILY["Non-Farm Payrolls"])[0][0] == "ICSA"
+    assert inputs_for("claims", FAMILY["CPI"]) is None
+    db = SessionLocal()
+    try:
+        _wipe(db)
+        _seed_prints(db, n=120, seed=5)
+        # cut ADP to its last 40 months: the leading variant has too few usable releases
+        cutoff = _month(80)
+        db.query(MacroFirstPrint).filter(MacroFirstPrint.series == "ADPMNUSNERSA", MacroFirstPrint.period < cutoff) \
+          .delete(synchronize_session=False); db.commit()
+        lead = run_backtest(db, "Non-Farm Payrolls", "leading", "search")
+        assert lead["state"] == "NOT TESTABLE YET" and lead["usable"] == 39 and "need 56" in lead["reason"]   # 40 months, 39 changes
+        assert run_backtest(db, "Non-Farm Payrolls", "nosuch", "search")["state"] == "NO SUCH VARIANT FOR THIS INDICATOR"
+        claims = run_backtest(db, "Non-Farm Payrolls", "claims", "search")
+        assert claims["state"] == "DONE" and claims["points"] > 0 and claims["n"] >= 20
+    finally:
+        _wipe(db)
+        db.close()
+
+
+def test_fetch_status_carries_freds_sentence_but_never_the_key():
+    from app.services.macro_nowcast import fetch_first_prints
+
+    def bad(url, params):
+        return 400, json.dumps({"error_code": 400, "error_message": "Bad Request. The value for variable api_key is not a 32 character lower-cased alpha-numeric string. key=SECRET-KEY-123"})
+
+    rows, status = fetch_first_prints("PAYEMS", "SECRET-KEY-123", get=bad)
+    assert rows == [] and status.startswith("HTTP 400: Bad Request") and "SECRET-KEY-123" not in status and "<key>" in status
