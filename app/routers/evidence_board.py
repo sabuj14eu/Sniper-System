@@ -1,0 +1,26 @@
+"""🧾 EVIDENCE BOARD (v5.197) — `/evidence-board`: macro and geopolitical evidence, kept apart, on one page.
+
+Read-only by the constitution: one GET, no form, no state. It renders what the scorecard, the engine snapshot,
+the sources and the news pipeline already say, and the summary word `evidence_board.summarize` computes from
+released figures only. Nothing here reaches an executor, a gate, a lane or an engine (Iron Rule 1).
+"""
+from __future__ import annotations
+
+from fastapi import APIRouter, Depends, Request
+from sqlalchemy.orm import Session
+
+from app.database import get_db
+from app.deps import current_user
+from app.models.user import User, utcnow
+from app.services.evidence_board import panel
+from app.templating import templates
+
+router = APIRouter(tags=["evidence-board"])
+
+
+@router.get("/evidence-board")
+def evidence_board(request: Request, db: Session = Depends(get_db), user: User = Depends(current_user)):
+    p = panel(db, utcnow())
+    return templates.TemplateResponse(request, "dash/evidence_board.html",
+                                      {"user": user, "active": "evidence_board", "p": p, "b": p["scorecard"],
+                                       "news": p["news"], "now": p["as_of"]})
