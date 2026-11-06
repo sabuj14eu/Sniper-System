@@ -20,4 +20,4 @@ newest heading in docs/CHANGELOG.md, which a release cannot skip.
 numbers.
 """
 
-VERSION = "5.194"
+VERSION = "5.195"

@@ -1798,3 +1798,59 @@ class MacroReaction(Base):
     overlap_n: Mapped[int] = mapped_column(Integer, default=0)
     overlap_ids: Mapped[list] = mapped_column(JSON, default=list)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class MacroFirstPrint(Base):
+    """📜 ONE FIRST PRINT of a macro series (v5.195, macro-nowcast-v1): the value as FIRST
+    published for `period`, and the day it was published (`released_on`), from ALFRED through the
+    FRED API (`output_type=4`, initial release only). The point-in-time truth a nowcast is tested
+    against and built from: a revised value is never used as either. APPEND-ONLY; a re-fetch that
+    disagrees for the same period adds nothing and logs the disagreement (first prints do not
+    change — a change means the source or the period key is wrong)."""
+
+    __tablename__ = "macro_first_prints"
+    __table_args__ = (UniqueConstraint("series", "period", name="uq_macro_first_print"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    series: Mapped[str] = mapped_column(String(32), index=True)
+    period: Mapped[date] = mapped_column(Date, index=True)
+    value: Mapped[float] = mapped_column(Float)
+    released_on: Mapped[date] = mapped_column(Date, index=True)
+    source: Mapped[str] = mapped_column(String(32), default="ALFRED")
+    fetched_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class MacroNowcast(Base):
+    """🔭 ONE NOWCAST of one release (v5.195, macro-nowcast-v1): what OUR rule expected indicator
+    `indicator` to print for `for_period`, made from inputs known before `release_at`, stored before the
+    print (kind=live) or in the offline test (kind=backtest, segment search|holdout). IMMUTABLE except the
+    outcome fields, filled once from the FIRST print. Nothing reads it: display and evidence only
+    (Iron Rule 1; tested). UNKNOWN is a row too (value NULL, note says why)."""
+
+    __tablename__ = "macro_nowcasts"
+    __table_args__ = (UniqueConstraint("kind", "indicator", "variant", "for_period", "config_hash",
+                                       name="uq_macro_nowcast"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    kind: Mapped[str] = mapped_column(String(8), index=True)            # backtest | live
+    segment: Mapped[str] = mapped_column(String(8), default="")         # search | holdout | ''
+    indicator: Mapped[str] = mapped_column(String(64), index=True)
+    variant: Mapped[str] = mapped_column(String(16), default="leading")  # leading | persist
+    config_hash: Mapped[str] = mapped_column(String(16), index=True)
+    for_period: Mapped[date] = mapped_column(Date, index=True)
+    release_at: Mapped[date] = mapped_column(Date)                      # the day the print is due
+    made_as_of: Mapped[date] = mapped_column(Date)                      # inputs known on or before this day
+    made_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    inputs: Mapped[dict] = mapped_column(JSON, default=dict)            # series → {period, value, released_on}
+    n_fit: Mapped[int] = mapped_column(Integer, default=0)
+    value: Mapped[float | None] = mapped_column(Float, nullable=True)   # our number, calendar unit
+    consensus: Mapped[float | None] = mapped_column(Float, nullable=True)
+    side: Mapped[str] = mapped_column(String(8), default="UNKNOWN")     # ABOVE | BELOW | NO CALL | UNKNOWN
+    baselines: Mapped[dict] = mapped_column(JSON, default=dict)         # persistence, trailing12
+    note: Mapped[str] = mapped_column(String(255), default="")
+    # filled once, from the first print
+    actual: Mapped[float | None] = mapped_column(Float, nullable=True)
+    error: Mapped[float | None] = mapped_column(Float, nullable=True)
+    side_hit: Mapped[bool | None] = mapped_column(Boolean, nullable=True)
+    scored_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
