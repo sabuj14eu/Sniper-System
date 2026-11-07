@@ -19,7 +19,13 @@ def test_every_menu_link_renders_for_a_logged_in_user(user_client):
     entries = nav_entries()
     assert len(entries) >= 80
     bad = {}
+    # v5.198: a link served OUTSIDE the app process is not the app's to render. /terminal/ is the SignalMesh
+    # Terminal, a separate container Caddy serves under this site behind the same login (PR #97); the app
+    # answers 404 for it by design. Named here with its reason, never silently skipped.
+    external = {"/terminal/": "SignalMesh Terminal — served by Caddy, not by this app"}
     for key, href, icon, label in entries:
+        if href in external:
+            continue
         r = user_client.get(href, follow_redirects=True)
         if r.status_code != 200:
             bad[href] = r.status_code

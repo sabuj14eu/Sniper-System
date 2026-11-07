@@ -3,7 +3,8 @@
   else MIXED / INSUFFICIENT EVIDENCE), the preview checklist of the frozen family's inputs as first published (no
   "our call"), the scorecard partial, data-quality line, the SAME news cards as /news from a shared partial, conflicts
   listed, UNKNOWN listed. Separation tested: headlines cannot move the word. One GET, no write, nothing reads it.
-- **Owed:** deploy 5.197 and witness `/evidence-board` 302/200; Shyam's eyes on the page. Not built on purpose: any
+- 5.197 deployed; the logged-in page returned 500 on the first real event (style maps in news.html's page
+  context, not carried by the import) — fixed in 5.198 with an event seeded under test. **Owed:** deploy 5.198; Shyam's eyes on the page. Not built on purpose: any
   probability, any new model, any change to /news, the engine, the desk, v7 or v18 (strict production boundaries).
 
 ---

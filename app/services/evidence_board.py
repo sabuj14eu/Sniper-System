@@ -141,9 +141,21 @@ def unknowns(scorecard: dict, series: dict, news: dict, preview: list[dict]) -> 
         for r in cat.get("rows", []):
             if not r.get("released") or not r.get("validated"):
                 out.append({"area": "economic", "what": f"{r['label']}: {r.get('state', 'UNKNOWN')}" + (f" — {r['why']}" if r.get("why") else "")})
-    for sid, st in (series or {}).items():
-        if isinstance(st, dict) and (st.get("state") not in (None, "OK", "FRESH", "VALID")):
-            out.append({"area": "sources", "what": f"{sid}: {st.get('state')} — {st.get('why', '')}"})
+    # `series_status` returns {"rows": [...]} — one row per official series with five statuses
+    for st in (series or {}).get("rows", []) if isinstance(series, dict) else []:
+        bad = []
+        if st.get("source") != "REACHABLE":
+            bad.append(f"source {st.get('source')}")
+        if st.get("retrieval") != "OK":
+            bad.append(f"retrieval {st.get('retrieval')}")
+        if st.get("observation") != "FRESH":
+            bad.append(f"observation {st.get('observation')}" + (f" ({st.get('obs_age_d')} d)" if st.get("obs_age_d") is not None else ""))
+        if not st.get("valid", True):
+            bad.append(f"validity {st.get('validity')}")
+        if bad:
+            out.append({"area": "sources", "what": f"{st.get('label')} (FRED:{st.get('series')}): " + " · ".join(bad)})
+    if isinstance(series, dict) and series.get("_fault"):
+        out.append({"area": "sources", "what": f"series status UNAVAILABLE — {series['_fault'].get('why', '')}"})
     for u in preview:
         for x in u["checklist"]["unknown"]:
             out.append({"area": "preview inputs", "what": f"{u['label']} ← {x['input']}: UNKNOWN — {x['why']}"})

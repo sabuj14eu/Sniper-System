@@ -1,3 +1,25 @@
+## 5.198 — EVIDENCE BOARD: the first real event crashed the page (style maps lived in news.html); the EVIDENCE menu group; stale sources named in the UNKNOWN list
+
+**No schema change.** No strategy, threshold, gate, cost, cap or lifecycle rule changes.
+
+    cd /srv/brotherbot && git pull --ff-only && docker compose build --no-cache app && docker compose up -d app && sleep 60 && docker compose exec -T app python -c "import app; print(app.__version__)" && curl -s -o /dev/null -w "evidence-board %{http_code}\n" localhost:8100/evidence-board
+
+- **The 500, from the box (Shyam, 2026-11-06 ~20:50Z):** the data builder was fine (`panel()` printed BULLISH CONTEXT,
+  10 conflicts, 11 unknowns, 109 events); the render died on the first geopolitical event because the shared card
+  macro reads two style maps (`sev_style`, `fresh_style`) that lived at the top of news.html and did not travel with
+  the import. The test database held no event, so the macro never ran under test. Both maps now live in
+  `_news_event_card.html`, defined once for both pages; news.html imports them from there. Every render test now
+  seeds a real event, so the card macro runs under test on both pages.
+- **UNKNOWN list:** `series_status` returns rows, not a map; the board had silently skipped stale official series.
+  Each series whose source, retrieval, observation or validity is not right is now named with its reason.
+- **Menu (Shyam's ask):** one fold-away group EVIDENCE — Evidence Board, Macro & News, News Evidence, Positioning
+  (COT), Live Journal — placed after WORKSPACE, below the TERMINAL group the terminal window landed on the box's
+  branch (PR #97). Nothing else in the menu moved.
+- Tests: the two render tests now seed an event; +assertions that the maps are defined once.
+- **Base red, not this release's:** `test_every_menu_link_renders_for_a_logged_in_user` walks every menu link and
+  turned red on the box's branch when PR #97 added `/terminal/`, which the app does not serve (Caddy does).
+  The test now names that one link as external, with the reason, and skips it; the link is untouched.
+
 ## 5.197 — EVIDENCE BOARD (/evidence-board): macro and geopolitical evidence on one page, kept apart; a cautious summary word; the preview checklist without a call
 
 **No schema change.** No strategy, threshold, gate, cost, cap or lifecycle rule changes. One new read-only page and one
