@@ -11,13 +11,7 @@
    was kept, because a page that silently omits what it hid cannot be
    audited — and the whole point of the separation is that tomorrow it is
    easier to check, not easier to skim. ══ #}
-{% set sev_style = {'CRITICAL':'bg-rose-500/25 text-rose-200 border-rose-500/50',
-                    'HIGH':'bg-orange-500/20 text-orange-200 border-orange-500/40',
-                    'MEDIUM':'bg-amber-500/15 text-amber-200 border-amber-500/30',
-                    'LOW':'bg-slate-700/40 text-slate-300 border-slate-600/40'} %}
-{% set fresh_style = {'CURRENT':'text-emerald-300','RECENT':'text-sky-300',
-                      'STALE':'text-amber-400','HISTORICAL':'text-slate-500',
-                      'UNKNOWN':'text-amber-400'} %}
+
 
 <div class="mb-4">
   <h1 class="text-xl font-bold text-slate-100">📰 News — geopolitical evidence</h1>
@@ -73,7 +67,7 @@
 {% endif %}
 
 {# ── THE EVENTS ────────────────────────────────────────────────────── #}
-{% from "dash/_news_event_card.html" import event_card with context %}
+{% from "dash/_news_event_card.html" import event_card, sev_style, fresh_style with context %}
 
 {% for f in news.events %}{{ event_card(f) }}{% endfor %}
 

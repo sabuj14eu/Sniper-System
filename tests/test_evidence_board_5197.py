@@ -49,7 +49,29 @@ def test_geopolitical_evidence_cannot_move_the_summary_word(client, monkeypatch)
         db.close()
 
 
+def _seed_geo_event():
+    """5.198: the board's first real event crashed on a style map the card macro took from news.html's page
+    context; the test database held no event, so the macro never ran. Every render test now seeds one."""
+    from datetime import timedelta
+
+    from app.database import SessionLocal
+    from app.models.trading import GeoEvent
+    from app.models.user import utcnow
+
+    db = SessionLocal()
+    try:
+        now = utcnow()
+        db.query(GeoEvent).filter(GeoEvent.source == "t5197").delete(synchronize_session=False)
+        db.add(GeoEvent(headline="Refinery attacked near the strait, shipping halted", source="t5197",
+                        url="https://t5197.example/1", published_at=now - timedelta(minutes=30), fetched_at=now,
+                        category="CONFLICT", severity="HIGH", affected_symbols=["OIL", "GOLD"], mapping_note=""))
+        db.commit()
+    finally:
+        db.close()
+
+
 def test_page_renders_the_five_questions_and_both_evidence_types(user_client):
+    _seed_geo_event()
     r = user_client.get("/evidence-board")
     assert r.status_code == 200
     t = r.text
@@ -58,15 +80,19 @@ def test_page_renders_the_five_questions_and_both_evidence_types(user_client):
               "two evidence types", "no engine reads this page"):
         assert s in t, s
     assert any(w in t for w in ("BULLISH CONTEXT", "BEARISH CONTEXT", "MIXED EVIDENCE", "INSUFFICIENT EVIDENCE"))
+    assert "Refinery attacked" in t and "EVENT CONFIDENCE" in t.upper()        # the card macro really ran
     assert "probability" not in t.split("D · What remains UNKNOWN")[0].lower().replace("not a probability", "")
 
 
 def test_news_page_still_renders_and_shares_the_card(user_client):
+    _seed_geo_event()
     r = user_client.get("/news")
-    assert r.status_code == 200 and "News" in r.text
+    assert r.status_code == 200 and "Refinery attacked" in r.text
     src = (ROOT / "app/templates/dash/news.html").read_text()
-    assert 'from "dash/_news_event_card.html" import event_card with context' in src and "{% macro event_card(" not in src
+    assert 'import event_card, sev_style, fresh_style with context' in src and "{% macro event_card(" not in src
+    assert "{% set sev_style" not in src and "{% set fresh_style" not in src          # defined once, in the partial
     card = (ROOT / "app/templates/dash/_news_event_card.html").read_text()
+    assert "{% set sev_style" in card and "{% set fresh_style" in card
     assert "{% macro event_card(" in card and card.split("{% macro")[1].count("news.") == 2   # the filtered-asset highlight only
 
 

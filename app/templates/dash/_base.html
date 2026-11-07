@@ -10,10 +10,18 @@
 <link rel="stylesheet" href="/static/app.css">
 </head>
 <body class="bg-slate-950 text-slate-200 min-h-screen md:flex">
+{# TERMINAL: the SignalMesh Terminal is a SEPARATE application (its own container,
+   config and read-only data adapter) that Caddy serves under /terminal/ of this site,
+   behind the same login. That one group is the only dashboard change for it. #}
+{# EVIDENCE group (v5.198, Shyam 2026-11-06): the pages that are evidence and never trade, in one fold-away
+   group — the board that keeps macro and geopolitics apart, the two feeds it draws on, positioning, the journal.
+   (A comment cannot sit inside the set expression below: Jinja forbids it.) #}
 {% set groups = [
+  ('TERMINAL', [
+    ('terminal','/terminal/','🖥️','Terminal'),
+  ]),
   ('WORKSPACE', [
     ('live','/live','⚡','Live'),
-    ('live_journal','/live/journal','📜','Live Journal'),
     ('desk','/desk','🎛️','Trade Desk'),
     ('three_lane','/three-lane','🎯','Three-Lane Command'),
     ('hits','/hits','🎯','Hit Check'),
@@ -37,13 +45,16 @@
     ('radar','/radar','📡','Market Radar'),
     ('watchlist','/watchlist','⭐','Watchlist'),
     ('scanner','/scanner','🔍','Scanner'),
-    ('macro','/macro','🌍','Macro & News'),
-    ('news','/news','📰','News Evidence'),
-    ('evidence_board','/evidence-board','🧾','Evidence Board'),
-    ('external','/external','📊','Positioning (COT)'),
     ('metal','/metal','🥇','Metal Analysis'),
     ('crypto','/crypto','🪙','Crypto Analysis'),
     ('forex','/forex','💱','Forex Analysis'),
+  ]),
+  ('EVIDENCE', [
+    ('evidence_board','/evidence-board','🧾','Evidence Board'),
+    ('macro','/macro','🌍','Macro & News'),
+    ('news','/news','📰','News Evidence'),
+    ('external','/external','📊','Positioning (COT)'),
+    ('live_journal','/live/journal','📜','Live Journal'),
   ]),
   ('STRATEGY LAB', [
     ('strategy','/strategy','🧪','Strategy Builder'),
