@@ -4,7 +4,16 @@
   "our call"), the scorecard partial, data-quality line, the SAME news cards as /news from a shared partial, conflicts
   listed, UNKNOWN listed. Separation tested: headlines cannot move the word. One GET, no write, nothing reads it.
 - 5.197 deployed; the logged-in page returned 500 on the first real event (style maps in news.html's page
-  context, not carried by the import) — fixed in 5.198 with an event seeded under test. **Owed:** deploy 5.198; Shyam's eyes on the page. Not built on purpose: any
+  context, not carried by the import) — fixed in 5.198 with an event seeded under test. **5.198 deployed and
+  ACCEPTED (Shyam's eyes, 2026-11-07 00:21Z):** BULLISH CONTEXT for USD (3 vs 1 of 5), 88 % released, 16 first-print
+  series, 104 events, 10 conflicts, 12 unknowns; the EVIDENCE menu group folds under TERMINAL and WORKSPACE.
+- **Shyam (00:21Z): "news does not help the system, COT does not help — is that right?" Yes, by the Evidence Law: no
+  reaction record exists for headlines or positioning, so every direction stays UNKNOWN.** PROPOSED, decision pending
+  ("ledgers yes/no"): (1) GEOPOLITICAL REACTION LEDGER — per classified event × asset, the 60/240-min move from closed
+  candles after publication, stored once, never edited; a direction word only after a cell is validated out of sample
+  (≥20; ~100 to judge). (2) COT REACTION LEDGER — per weekly report × asset, the next week's move after a positioning
+  extreme, the same way (≥20 weeks per cell). Both modelled on `macro_reactions`; no model, no gate, no engine reads
+  them; spec first (brother-developer), then build. Nothing starts without the word. Not built on purpose: any
   probability, any new model, any change to /news, the engine, the desk, v7 or v18 (strict production boundaries).
 
 ---
