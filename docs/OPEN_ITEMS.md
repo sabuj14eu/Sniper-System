@@ -1,3 +1,20 @@
+## 2026-11-10 — REPORTER ALIASES (5.199/5.200): three raw-name candle series are ORPHANS until the bot side re-runs the backfill
+- 5.199 folds DE40 → GER40, BNBUSD → BNB, DOTUSD → DOT (append-only aliases); 5.200 renames the reporter's backfill
+  log word to "stored by the platform" (reporter 1.11.0, to be deployed on the Windows box by the bot side).
+- **OPEN (bot side): re-run `python mt5_reporter.py backfill` for DE40, BNBUSD, DOTUSD and the live VIX contract.**
+  The first backfill (267,846 bars) ran before 5.199 was live, so the receiver holds DE40 33,641 · BNBUSD 31,914 ·
+  DOTUSD 31,851 bars under raw names and only ~700 live bars each under GER40 / BNB / DOT. Proof when done: the
+  psql count by symbol shows GER40 / BNB / DOT in the tens of thousands with a newest stamp of that day.
+- **OPEN (platform, after the re-run): the ~97k raw-name rows (DE40, BNBUSD, DOTUSD) are orphans.** No page reads
+  them; they cost nothing but clarity. Remove only via `candle_audit.wipe_series` behind its backup-and-depth gate,
+  never by hand, and only after the canonical series is proven deeper than the orphan.
+- **OPEN (bot side): VIX contract.** `VIX_Z6` is disabled at IC Markets (0 bars); `VIX_X6` carries bars. Whichever
+  contract is sent folds onto VIX (suffix strip), so VIX is a stitched front-month series with a roll gap each
+  expiry. Note it when reading VIX; never smooth it.
+- Decided, not open: USTEC stays on US100 (a rename of a canonical symbol is a migration, not an alias).
+
+---
+
 ## 2026-11-06 — EVIDENCE BOARD (/evidence-board) shipped as 5.197: Shyam's "CHECKLIST = YES"
 - An evidence dashboard, not a predictor: summary word from released figures only (≥3 categories voting, ≥2:1 lean,
   else MIXED / INSUFFICIENT EVIDENCE), the preview checklist of the frozen family's inputs as first published (no
