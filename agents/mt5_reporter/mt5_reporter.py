@@ -74,7 +74,7 @@ POST_RETRIES = int(os.environ.get("BB_POST_RETRIES", "3"))
 # Backoff 2s/4s/8s spans a container restart.
 RETRY_STATUSES = (429, 500, 502, 503, 504)
 CANDLE_SYMBOLS = [s.strip() for s in os.environ.get("BB_CANDLE_SYMBOLS", "").split(",") if s.strip()]
-REPORTER_VERSION = "1.10.0"
+REPORTER_VERSION = "1.11.0"
 SCRIPT_PATH = os.path.abspath(__file__)
 # ---------------------------------------------------------------------------
 
@@ -710,9 +710,12 @@ def backfill(bars: int) -> None:
             if tf_const is None:
                 continue
             sent = _push_rates(symbol, tf_name, tf_const, bars, source=source)
-            log.info("backfill %s %s: %s candles pushed", symbol, tf_name, sent)
+            # v1.11.0: the number is the PLATFORM's stored count (_push_rates sums
+            # "stored" from each reply and warns on sent != stored), so the word
+            # says so. "pushed" read as the sender's count and was misread twice.
+            log.info("backfill %s %s: %s candles stored by the platform", symbol, tf_name, sent)
             total += sent
-    log.info("backfill complete: %s candles. Check /admin/data for feed status.", total)
+    log.info("backfill complete: %s candles stored by the platform. Check /admin/data for feed status.", total)
 
 
 def probe_depth(bars: int) -> None:

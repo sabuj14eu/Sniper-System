@@ -1,3 +1,26 @@
+## 5.200 — REPORTER 1.11.0: the backfill log says "stored by the platform"; the pre-5.199 backfill sits under raw names (OPEN_ITEMS)
+
+**No schema change.** No strategy, threshold, gate, cost, cap or lifecycle rule changes. Platform code unchanged
+except the version; the reporter file on the Windows box is the deliverable.
+
+    cd /srv/brotherbot && git pull --ff-only && docker compose build --no-cache app && docker compose up -d app && sleep 60 && docker compose exec -T app python -c "import app; print(app.__version__)"
+
+- **Reporter 1.11.0 (`agents/mt5_reporter/mt5_reporter.py`):** the backfill line now reads `N candles stored by the
+  platform`. The number was already the receiver's count (v1.4.0: `_push_rates` sums `stored` from every reply and
+  warns on sent ≠ stored), but the word "pushed" read as the sender's count and was misread twice on 2026-11-10 —
+  once by this side. A push is not delivered until the receiver says what it stored; now the log says who counted.
+- **Finding, from the receiver (psql on `candles`, 2026-11-10 ~22:47Z):** the bot side's 267,846-bar backfill of
+  DE40 / BNBUSD / DOTUSD ran BEFORE 5.199 was live (bot-box log times are local, ahead of UTC), so those rows sit
+  under the raw names (DE40 33,641 · BNBUSD 31,914 · DOTUSD 31,851) and GER40 / BNB / DOT hold only the live
+  cycle's ~700 bars each since the deploy. Remedy is on the bot side: re-run the backfill for DE40, BNBUSD, DOTUSD
+  (and the VIX contract, below) — the receiver now folds them. The raw-name rows remain as named orphans
+  (OPEN_ITEMS); their removal is `candle_audit.wipe_series`'s job behind its gate, after a backup.
+- **VIX:** IC Markets' `VIX_Z6` is listed but disabled (trade_mode 0, 0 bars, "Terminal: Call failed"); `VIX_X6`
+  (November) carries bars. The bot side sends whichever contract is live; the suffix strip folds every month onto
+  VIX, so the stored series is a STITCHED FRONT-MONTH and carries the roll gap each expiry — a property of the
+  series, to be read as such, never smoothed. DXY_Z6 is the same shape.
+- USTEC stays on US100 (5.199); the bot side keeps sending broker names.
+
 ## 5.199 — REPORTER ALIASES: DE40 → GER40, BNBUSD → BNB, DOTUSD → DOT; the IC Markets names the v7 reporter sends all fold onto canonical symbols
 
 **No schema change.** No strategy, threshold, gate, cost, cap or lifecycle rule changes. Three append-only rows in
