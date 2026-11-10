@@ -52,6 +52,11 @@ SYMBOL_ALIASES = {
     "UST10Y": "US10Y", "UST10YR": "US10Y", "USTNOTE10Y": "US10Y",
     "UST30Y": "US30Y", "UST30YR": "US30Y", "USTBOND30Y": "US30Y",
     "VIX1!": "VIX", "VX1!": "VIX", "VIX.I": "VIX",
+    # v5.199 — the v7 reporter on IC Markets (52834417) pushes these broker names
+    # (bot side, 2026-11-10). Append-only; USTEC and NAS100 stay on US100 as before
+    # so one index never becomes two series. VIX_Z6 / DXY_Z6 already fold through
+    # the contract-suffix strip above the alias lookup.
+    "DE40": "GER40", "BNBUSD": "BNB", "DOTUSD": "DOT",
     "WTI": "OIL", "CL1!": "OIL", "USOIL.I": "OIL",
     # v4.12 altcoins. The bot box reports XRP and LTC are already wired
     # under the broker's WORD names — "RIPPLE", "LITECOIN" — which would

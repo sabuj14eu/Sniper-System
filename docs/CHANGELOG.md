@@ -1,3 +1,29 @@
+## 5.199 — REPORTER ALIASES: DE40 → GER40, BNBUSD → BNB, DOTUSD → DOT; the IC Markets names the v7 reporter sends all fold onto canonical symbols
+
+**No schema change.** No strategy, threshold, gate, cost, cap or lifecycle rule changes. Three append-only rows in
+`SYMBOL_ALIASES`; nothing renamed or removed (Iron Rule 2).
+
+    cd /srv/brotherbot && git pull --ff-only && docker compose build --no-cache app && docker compose up -d app && sleep 60 && docker compose exec -T app python -c "import app; print(app.__version__)"
+
+- **Bot side (2026-11-10):** the v7 reporter on 52834417 now pushes DE40, USTEC, US500, VIX_Z6, EURGBP, EURJPY, GBPJPY,
+  ADAUSD, BNBUSD, DOTUSD, XTIUSD, ETHUSD, XRPUSD, LTCUSD, SOLUSD, the forex pairs and US30 on 1m…1d. Every one of
+  those names is now asserted to land on its canonical symbol (`tests/test_symbol_aliases_5199.py`). Only DE40,
+  BNBUSD and DOTUSD were missing; the rest already mapped, and the dated-contract suffix (`VIX_Z6`, `DXY_Z6`) was
+  already stripped before the alias lookup.
+- **Not changed, on purpose — USTEC stays on US100.** The bot side wrote "NAS100 ← USTEC", but this platform has
+  folded both USTEC and NAS100 onto US100 since the alias table was born, and every stored US100 bar, signal and
+  lane row carries that name. Pointing USTEC at NAS100 now would open a second series for the same index — the
+  A-CLOCK-NEEDS-TWO-WITNESSES fault in a different coat. If the bot side wants the index called NAS100, that is a
+  rename of a canonical symbol with a migration, not an alias.
+- **Orphan series, named not deleted:** bars the reporter pushed under DE40, BNBUSD and DOTUSD BEFORE this release
+  were stored under those raw names and will stay there; new bars go to GER40, BNB and DOT. The raw-name rows are
+  invisible to every page (no page asks for them) and harmless; removing them is `candle_audit.wipe_series`'s job
+  behind its backup-and-depth gate, not a release's.
+- Not from this reporter: DOGE (not offered by IC Markets) and LINK (only a Norwegian stock by that name). Any other
+  venue's candles for them are a separate decision and would carry that venue in `source`.
+- **Terminal:** every instrument SignalMesh stores is drawable; the list and the venue are SignalMesh's, the terminal
+  adds none of its own.
+
 ## 5.198 — EVIDENCE BOARD: the first real event crashed the page (style maps lived in news.html); the EVIDENCE menu group; stale sources named in the UNKNOWN list
 
 **No schema change.** No strategy, threshold, gate, cost, cap or lifecycle rule changes.
