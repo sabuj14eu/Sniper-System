@@ -149,3 +149,88 @@ Read-only evidence commands (inside the container, no writes):
     for c in db.query(ChCandle).filter(ChCandle.symbol == s.symbol, ChCandle.tf == "5m", ChCandle.open_time >= s.qualified_at,
                                        ChCandle.open_time <= s.status_candle_ts).order_by(ChCandle.open_time): print(c.open_time, c.open, c.high, c.low, c.close)
     PY
+
+## 10. HANDOFF — 2026-11-10 (read this first in a new window; §9 above is day-1 history)
+
+**What Crypto Hunter is, in one breath.** A separate, NON-EXECUTABLE research module over Binance SPOT public market
+data: its own package `cryptohunter/`, its own tables `ch_*`, its own env prefix `BB_CRYPTOHUNTER_*`, its own pages
+under `/crypto-hunter/*`, its own compose service `cryptohunter`. It writes paper plans (pending-order cards), judges
+them from CLOSED 5m candles, estimates costs, sends Telegram alerts under a cap, and reports honestly. It never places,
+routes or transmits an order; there is no exchange account key anywhere; a test asserts the adapter calls only public
+GET market-data paths. Stock Hunter, SignalMesh, webhooks and executors are untouched by it (a test asserts a crypto
+scan writes no `sh_*` row).
+
+**Where the truth is.** The box, never a document (CLAUDE.md "LIVE BEFORE COMMAND"). Before any command is handed
+over, witness the live state with this read-only block and read the paste back:
+
+    cd /srv/brotherbot && git rev-parse --abbrev-ref HEAD && git rev-parse --short HEAD && git status -sb | head -1 \
+      && docker compose exec -T app python -c "import app.version as v; print(v.VERSION)" \
+      && docker compose exec -T cryptohunter python -m scripts.crypto_hunter_verify \
+      && docker compose logs --tail 30 cryptohunter
+
+The verify output is the health panel: connection, two clock witnesses, ticker/book/candle freshness, order-book
+snapshot and the live column type of `ch_book_snapshots.last_update_id` (must be BIGINT), rate-limit headroom,
+heartbeats, last scan, stored freshness, latest signal, configuration version (thresholds hash, alerts, operator
+channel and its SOURCE, universe rule hash), universe summary ("N admitted of M · excluded by: …"). `--scan` adds one
+scan; `--report-7d --as-of YYYY-MM-DD` prints the seven-day report; `--probe-symbols` bisects a refused batch.
+
+**State as last witnessed (2026-10-22 19:4xZ paste, then only CI):**
+- Branch on the box: `claude/quirky-davinci-8wvfxd` (the box's production branch; every later release — Signal Feed
+  5.186/5.187, Turning Point 5.188–5.194, Stock Hunter research 5.192/5.193, Macro Nowcast 5.195/5.196, Evidence
+  Board 5.197/5.198, the Terminal menu group — was merged ONTO it, so PR #78 shows all of that, not only Crypto Hunter).
+  Head when this was written: 80fea97 (merge of the base branch; conflict in `_base.html` resolved). Repo version 5.198.
+- Thresholds hash **d832372a4fed** since 2026-10-22 17:5xZ (before: bd8f8057015d; the only change is
+  `limits.max_new_setups_per_utc_day` 5 → 0 = NO daily setup limit, Shyam's decision so the review has a sample).
+  Universe rule hash **660bc7d02485** (22 admitted of 730 at that time). Alert cap 5 NEW-setup alerts per UTC day
+  (unchanged, a different rule from the setup limit). Pending cards: best 4 by score on the page (display cap only).
+- Operator channel ON, inherited from `BB_STOCKHUNTER_TELEGRAM_*` (same chat as Stock Hunter; every message is
+  prefixed CRYPTO HUNTER). Scans every 5 min on a new closed candle, outcomes every 15 min, delivery every 30 s.
+- Last numbers seen: 10 plans written on 2026-10-22, 5 alerted, 2 resolved (1 TP2 +2.51 R gross / +2.17 R net
+  estimate; 1 SL −1.0 / −1.31). That is a row count, not evidence. Everything since then is on the box, unread.
+
+**The observation and how to read it.** It started at the first COMPLETE real scan (`scan-20261021-225214-bb80ac`,
+2026-10-21 22:52Z), was planned for seven days (to 2026-10-28 23:59:59Z) and has simply kept running: nothing is
+reset, every scan, candidate, signal, event, outcome and alert is stored. To read it: `/crypto-hunter/performance`
+(or `--report-7d --as-of <date>` for any window). Rules that bind the reading: resolved trades are only TRIGGERED
+signals that COMPLETED or EXPIRED with a result; UNFILLED, INVALIDATED, AMBIGUOUS and ACTIVE never enter wins, losses
+or R; stop/target exits are counted apart from EXPIRED-MTM; costs are ESTIMATES (fees + live spread + slippage) and
+net = gross − cost; under n=20 a cell is LUCK, nothing is judged before ~100, and "NO ROBUST STRATEGY" is a valid,
+successful verdict. Cut by config version (every signal names its version: bd8f8057015d rows were written under the
+5-a-day limit, d832372a4fed rows without it) and by family × direction before believing any pooled number. Plans
+across 22 pairs in one regime are correlated: n grows faster than independent evidence does. Thresholds are UNTESTED
+until the harness writes a run id; the replay foundation exists (`--once --job replay`, validated coverage only, 80/20
+holdout spent once) but has not been run on real history.
+
+**Defects found and fixed on day 1, all in CHANGELOG 5.185 (do not re-fix):** non-ASCII spot symbols refused by the
+batched ticker call (-1100); stablecoin (USD1, RLUSD) and tokenized-stock (SPCX/SOXL/SNDK/CRCL, trailing-B spelling)
+bases admitted; `ch_book_snapshots.last_update_id` INTEGER overflow on postgres (migration applied on the box);
+book age measured against the cycle clock (negative ages passed the gate); pending cards judged by the trigger
+candle's age instead of the pair's newest candle. Also: four calendar-dependent test fixtures across the repo were
+made season-proof on 2026-11-05 (the base branch went red when the clocks changed); no service code moved.
+
+**Open decisions for Shyam (nothing done until he says):**
+1. `UUSDT` (base U, trades at 1.0002, ATR1h 0.00016) behaves like a stablecoin and is not excluded — exclude under the
+   documented defect-fix procedure (reason, both hashes, ledger row in CRYPTO_HUNTER_PLAN.md §16) or leave it.
+2. "Max 4 pending cards" is a display cap; the scanner does not refuse a fifth waiting plan (the alert cap is the gate).
+3. Deferred by decision: the investment digest; the WebSocket accelerator; fundamentals/on-chain data (UNAVAILABLE);
+   the bulk archive loader; any MT5 execution path (would be a separate executor under v7/v18 rules, never inside
+   Crypto Hunter, and not before a harness verdict).
+
+**How to work on it.** Findings first, then code; small verified diffs; `pytest -q` before every commit (the suite was
+1743 passed at 80fea97; two pytest processes must never run at once — they share `./test_brotherbot.db`). A threshold
+is never moved as a side effect; a change to `config/crypto_hunter.yaml` or `config/crypto_universe.yaml` changes the
+hash, is logged per key in `ch_config_changes` by the next scan, and gets a ledger row in CRYPTO_HUNTER_PLAN.md §16.
+Secrets never in chat: the verify script prints the SOURCE of the Telegram channel, never a value. Deploy ceremony:
+backup → migrate (only when CHANGELOG names DDL) → `docker compose build --no-cache app cryptohunter && docker compose
+up -d app cryptohunter` → verify paste. Shyam has limited tokens: one paste-ready command per step, read the paste
+back, and never report something as verified unless the test or the production check actually passed.
+
+## 11. Opening prompt for a new window (paste-ready)
+
+    You are taking over the Crypto Hunter research module in sabuj14eu/Sniper-System. Read, in this order:
+    CLAUDE.md (iron rules, LIVE BEFORE COMMAND), docs/CRYPTO_HUNTER_HANDOFF.md §10 (state, decisions, how to read
+    the review), docs/CRYPTO_HUNTER_PLAN.md §16 (the ledger), docs/OPEN_ITEMS.md (Crypto Hunter entries). Then ask
+    me for the read-only witness block from HANDOFF §10 and read the paste before any command. Research only:
+    nothing places an order; no exchange keys; no threshold moves without my decision and a ledger row; Stock
+    Hunter, SignalMesh, webhooks and executors are not touched. Report automated test results apart from production
+    evidence, label every number with its n, and never claim profitability.

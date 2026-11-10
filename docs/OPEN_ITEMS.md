@@ -158,6 +158,11 @@
   and not to be started before the seven-day report and a harness verdict. It would be a separate executor path under
   v7/v18's rules (signed dispatch, ticket truth, kill switch), never a code path inside Crypto Hunter — exactly as the
   Stock Hunter note of 2026-10-21 (afternoon) says.
+- **Addendum 2026-11-10 (handoff):** the observation ran past its seven days unread; the review is to be read from the
+  box (`/crypto-hunter/performance`, `crypto_hunter_verify --report-7d --as-of <date>`), cut by config version
+  (bd8f8057015d → d832372a4fed on 2026-10-22 17:5xZ, the daily setup limit removed by Shyam's decision) and by
+  family × direction. Decisions still owed: exclude `UUSDT` as a stablecoin or not; make "max 4 pending cards" a
+  scanner gate or keep it a display cap. Full state and the opening prompt: docs/CRYPTO_HUNTER_HANDOFF.md §10–§11.
 
 ## 2026-10-21 (night) — THE FREEZE (5.184): observation 2026-10-22 → 2026-10-28, day eight 2026-10-29; two questions for the ledger
 

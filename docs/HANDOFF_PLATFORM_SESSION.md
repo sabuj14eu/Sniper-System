@@ -785,3 +785,8 @@ directions on note-price bars or keep them excluded (OPEN_ITEMS 00:40Z).
   other side's tests pin (`unsupported` stays ERROR).
 - The platform's own survey of another repo is the evidence for an ask to
   that side; the ask names file:line, never "it seems".
+
+**Addendum 2026-11-10 (Crypto Hunter handoff).** The Crypto Hunter window closed its watch; its state, the two
+decisions owed, how to read the observation and the opening prompt for a new window live in
+docs/CRYPTO_HUNTER_HANDOFF.md §10–§11. The branch `claude/quirky-davinci-8wvfxd` is the box's production branch and
+PR #78 now carries every release merged onto it, not only Crypto Hunter.
