@@ -1,16 +1,19 @@
-## 2026-11-10 — REPORTER ALIASES (5.199/5.200): three raw-name candle series are ORPHANS until the bot side re-runs the backfill
+## 2026-11-10 — REPORTER ALIASES (5.199/5.200): re-run PROVEN, VIX decided, the orphan raw-name rows are the one item left
 - 5.199 folds DE40 → GER40, BNBUSD → BNB, DOTUSD → DOT (append-only aliases); 5.200 renames the reporter's backfill
-  log word to "stored by the platform" (reporter 1.11.0, to be deployed on the Windows box by the bot side).
-- **OPEN (bot side): re-run `python mt5_reporter.py backfill` for DE40, BNBUSD, DOTUSD and the live VIX contract.**
-  The first backfill (267,846 bars) ran before 5.199 was live, so the receiver holds DE40 33,641 · BNBUSD 31,914 ·
-  DOTUSD 31,851 bars under raw names and only ~700 live bars each under GER40 / BNB / DOT. Proof when done: the
-  psql count by symbol shows GER40 / BNB / DOT in the tens of thousands with a newest stamp of that day.
-- **OPEN (platform, after the re-run): the ~97k raw-name rows (DE40, BNBUSD, DOTUSD) are orphans.** No page reads
-  them; they cost nothing but clarity. Remove only via `candle_audit.wipe_series` behind its backup-and-depth gate,
-  never by hand, and only after the canonical series is proven deeper than the orphan.
-- **OPEN (bot side): VIX contract.** `VIX_Z6` is disabled at IC Markets (0 bars); `VIX_X6` carries bars. Whichever
-  contract is sent folds onto VIX (suffix strip), so VIX is a stitched front-month series with a roll gap each
-  expiry. Note it when reading VIX; never smooth it.
+  log word to "stored by the platform" (reporter 1.11.0). Both deployed; the box prints 5.200 (23:0xZ).
+- **DONE (bot side, proven 23:07Z by the receiver's own count):** the backfill re-run after the deploy. psql on
+  `candles`: GER40 33,645 · BNB 31,872 · DOT 31,808 · VIX 20,987 bars, newest 23:06–23:07Z. The first run
+  (267,846 bars) had landed before 5.199 was live and sat under raw names.
+- **DECIDED (bot side):** VIX is sent as the live contract — `VIX_X6` now (`VIX_Z6` is listed but disabled, 0 bars);
+  they roll to Z6 when X6 stops. Every contract folds onto VIX, so VIX (and DXY) is a stitched front-month series
+  with a gap at each roll. Read it as such; never smooth it.
+- **DONE-WHEN-PULLED (bot side):** reporter 1.11.0 to both Windows reporter services, from `/srv/brotherbot` after
+  the 5.200 pull.
+- **OPEN (platform): the ~97k raw-name rows (DE40 33,641 · BNBUSD 31,914 · DOTUSD 31,851) are orphans.** No page
+  reads them; they cost nothing but clarity. Remove only via `candle_audit.wipe_series` behind its backup-and-depth
+  gate, never by hand, and only now that the canonical series is proven deeper than each orphan (it is, above).
+- **OPEN (terminal, first witness for the next window):** `scripts/acceptance.sh` on the box has not run since the
+  nine symbols arrived; the registry mirror already carries them, so it should print 29 instruments and 0 FAIL.
 - Decided, not open: USTEC stays on US100 (a rename of a canonical symbol is a migration, not an alias).
 
 ---
