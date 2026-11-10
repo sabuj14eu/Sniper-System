@@ -12,7 +12,11 @@ from datetime import datetime, timedelta, timezone
 
 from tests.test_routes_5115 import H
 
-T0 = datetime(2026, 9, 10, 8, 0, tzinfo=timezone.utc)
+# Three days back, on the 15m grid: /v7 renders journal_report() with its default
+# 60-day window, so a date pinned in the calendar falls out of it (it did on
+# 2026-11-09 and the suite went red on a docs-only commit). The bars and the
+# journal rows are all built relative to T0, nothing else in the test is dated.
+T0 = (datetime.now(timezone.utc) - timedelta(days=3)).replace(hour=8, minute=0, second=0, microsecond=0)
 
 
 def _journal(client, rows, batch=1, batches=1):
