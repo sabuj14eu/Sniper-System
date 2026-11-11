@@ -852,7 +852,30 @@ Read this and §16 before anything above; where they disagree with older section
 venue's candles for them (the Crypto Hunter's Binance feed, say) are a separate decision and would carry that venue
 in `source`.
 
-## 16. PASTE THIS AS THE FIRST MESSAGE OF THE NEW WINDOW (current as of v5.200, 2026-11-10)
+## 15b. ADDENDUM — v5.201 (2026-11-11): THE READ API NAMES ACCOUNTS AND ATTRIBUTION; THE TERMINAL IS AT 2.4.0
+
+- **5.201 (PR #104, witnessed on the box 2026-11-11):** `GET /api/v1/accounts` — one row per `mt5_accounts` row,
+  columns verbatim, never summed, no credential; `/api/v1/trades` rows gain `ticket`, `account_login`, `signal_id`
+  (the attributed signal's public id or null — read from attribution-v1's link, never inferred) and `comment`;
+  `/api/v1/signals` rows gain `reason`, `market_structure`, `outcome`. No schema change, no reporter change.
+  `/portfolio` is unchanged and stays the total. Why: the terminal's production acceptance found two MT5 accounts
+  that could only be shown as one combined sum, and a trade→signal link no API reader could see.
+- **The terminal moved from 1.0.0 to 2.4.0 in one day** (`sabuj14eu/DESKTOPINTERFACE`, PRs #4–#8 into
+  `claude/vibrant-albattani-kxhfwv`): a resizable workspace, a phone layout, a version shown from the build, signal
+  information with a five-stage lifecycle, per-account panels, the latest brain plan and desk lanes, a display-only
+  forming bar read from this platform's `/chart/candles.json` with the user's own session cookie, and Smart Money
+  Concepts overlays that are the terminal's own display-only studies. It is still GET-only and still executes
+  nothing. Its handoff (`docs/HANDOFF.md` there) and release history (`docs/RELEASES.md`) are current.
+- **The terminal now reads one session-cookie route of this platform: `/chart/candles.json`** (the live bridge
+  proxy), every 2 s per open chart, sharing one upstream read for 1.5 s. If that route's shape or auth changes,
+  the terminal's forming bar goes to its fallback (built from stored 1m bars) and says so; nothing else breaks.
+- **Law, re-learned twice that day: a merged PR is not a deployed release.** Shyam ran the update line before the
+  merge and saw no change, twice. Say the order every time: merge, then the line, then read the version on screen.
+- **What is open and whose it is:** `docs/OPEN_ITEMS.md` 2026-11-11. The two next jobs each have their own opening
+  prompt in **`docs/NEXT_WINDOW_PROMPTS.md`**: (A) the performance and source audit, read-only until Shyam approves
+  a proposal; (B) the dashboard on a phone, presentation only. One window each.
+
+## 16. PASTE THIS AS THE FIRST MESSAGE OF THE NEW WINDOW (written for v5.200, 2026-11-10; the box is at 5.201 — read §15b, and for the two defined jobs use docs/NEXT_WINDOW_PROMPTS.md instead)
 
 > You are continuing the PLATFORM session for the Brother Bot / Sniper System (SignalMesh) — the UI side, plus
 > its read-only TERMINAL. Two repositories: `sabuj14eu/Sniper-System` (the platform; develop on a new

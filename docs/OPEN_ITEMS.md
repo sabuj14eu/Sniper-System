@@ -1,3 +1,25 @@
+## 2026-11-11 — TERMINAL 2.4.0 + PLATFORM 5.201 WITNESSED; three items left open, two next windows defined
+- **DONE, witnessed on the box (Shyam's pastes):** platform prints 5.201 (`GET /api/v1/accounts`; trade rows carry
+  `ticket`, `account_login`, `signal_id`, `comment`); terminal 2.4.0, build 42, acceptance 29 instruments,
+  2022 checks, 0 FAIL — it printed `per-account route: 2 row(s)` and `trade rows carry: ticket, account_login,
+  signal_id`. This closes the 2026-11-10 "first witness" item below.
+- **OPEN (needs Shyam's explicit yes — touches the MT5 reporter and the schema): DEMO / LIVE, used margin, margin
+  level per account.** Not stored and not sent: the reporter reads `margin`, `margin_level`, `trade_mode` from
+  `mt5.account_info()` and posts none of them. The terminal shows DEMO/LIVE UNKNOWN and NOT AVAILABLE. Design in
+  `sabuj14eu/DESKTOPINTERFACE` `docs/PLATFORM_READ_ROUTES.md` §3 (change B): three append-only heartbeat fields,
+  three nullable columns with their ALTER TABLE, both Windows reporter services updated by the bot side.
+- **OPEN (Shyam, by eye):** balance, equity, free margin, open positions and pending orders per account in the
+  terminal's Account Information tab against the MT5 terminal itself. The acceptance script proves terminal =
+  platform; only a person can prove platform = broker.
+- **OPEN (new window A): the performance and source audit.** Shyam reports a very low win rate; nothing was measured
+  when this was written. Opening prompt: `docs/NEXT_WINDOW_PROMPTS.md` §A — read-only until he approves a proposal.
+- **OPEN (new window B): the dashboard on a phone.** Presentation only. Opening prompt:
+  `docs/NEXT_WINDOW_PROMPTS.md` §B.
+- Noted, not a fault: the terminal's Smart Money Concepts overlays (2.4.0) are ITS OWN display-only studies from
+  stored closed candles — not this platform's engine output and not Pine's structure. Nothing here reads them.
+
+---
+
 ## 2026-11-10 — REPORTER ALIASES (5.199/5.200): re-run PROVEN, VIX decided, the orphan raw-name rows are the one item left
 - 5.199 folds DE40 → GER40, BNBUSD → BNB, DOTUSD → DOT (append-only aliases); 5.200 renames the reporter's backfill
   log word to "stored by the platform" (reporter 1.11.0). Both deployed; the box prints 5.200 (23:0xZ).
