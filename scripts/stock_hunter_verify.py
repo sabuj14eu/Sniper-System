@@ -557,13 +557,13 @@ def main(argv=None) -> int:
         last_run = db.query(ShResearchRun).order_by(ShResearchRun.written_at.desc()).first()
         manifests = db.query(ShDataManifest).order_by(ShDataManifest.started_at.desc()).limit(3).all()
         row("performance harness", UNK if runs == 0 else PASS,
-            f"research-v1 BUILT (5.186, regime L: B0 + groups E, B; A/C/D wait for the backfill, R2) registry hash={reg['hash']} variants=40 | "
+            f"research-v1 BUILT (5.192, regime L: B0 + groups E, B; A/C/D wait for the backfill, R2) registry hash={reg['hash']} variants=40 | "
             f"research runs={runs} holdout spends={spends} last={last_run.run_id + ' ' + last_run.variant + ' ' + str((last_run.result or {}).get('verdict', {}).get('ALL', {}).get('word', '')) if last_run else 'none'} | "
             f"manifests={[(m.manifest_id, m.status, (m.received or {}).get('symbols'), (m.received or {}).get('bars_inserted')) for m in manifests] or 'none — run scripts.stock_hunter_backfill_daily'} | "
             f"resolved REAL signals={resolved}. UNKNOWN until a run is recorded; no edge is claimed by any row here.")
     except Exception as exc:  # noqa: BLE001
         row("performance harness", NR, f"research package not loadable: {type(exc).__name__}: {str(exc)[:160]}")
-    # 9. bars storage (the research ledger lives here; retention 400 days since 5.186)
+    # 9. bars storage (the research ledger lives here; retention 400 days since 5.192)
     try:
         from stockhunter.models import ShBar
 

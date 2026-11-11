@@ -39,6 +39,46 @@ services:
       db:
         condition: service_healthy
 
+  # v5.185 — CRYPTO HUNTER: its own process, same image, same database, same .env.
+  # NON-EXECUTABLE research scanner over Binance SPOT public market data
+  # (docs/CRYPTO_HUNTER_PLAN.md). It writes only ch_* tables; a crash here cannot
+  # touch a platform request or Stock Hunter. The loop starts only when
+  # BB_CRYPTOHUNTER_ENABLED=true in .env; until BB_CRYPTOHUNTER_PROVIDER=binance
+  # is set it runs the synthetic market and every row says TEST DATA.
+  cryptohunter:
+    build: .
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      BB_DATABASE_URL: postgresql+psycopg://brotherbot:${POSTGRES_PASSWORD}@db/brotherbot
+      BB_SWEEPER_ENABLED: "false"
+    command: ["python", "-m", "cryptohunter.run"]
+    depends_on:
+      db:
+        condition: service_healthy
+
+  # v5.188 — TURNING POINT: Kronos research runs (spec: brother-developer TURNING_POINT_CARD_SPEC).
+  # Its own IMAGE (torch, CPU) and its own process; profile `research`, so `docker compose up -d`
+  # never starts it — every run is a hand-started one-shot:
+  #   docker compose run --rm turning_point python -m turning_point.run --job measure --symbol GOLD --tf 1h
+  # Writes only tp_* tables; nothing here can reach a gate, a lane, v7, the brain or an executor.
+  turning_point:
+    build:
+      context: .
+      dockerfile: Dockerfile.turning_point
+    profiles: ["research"]
+    cpus: 2.0            # v5.189 — it shares the box with v7, the brain and the dashboard
+    env_file: .env
+    environment:
+      BB_DATABASE_URL: postgresql+psycopg://brotherbot:${POSTGRES_PASSWORD}@db/brotherbot
+      BB_SWEEPER_ENABLED: "false"
+      HF_HOME: /srv/brotherbot/models
+    volumes:
+      - tpmodels:/srv/brotherbot/models     # the downloaded weights outlive the image
+    depends_on:
+      db:
+        condition: service_healthy
+
   db:
     image: postgres:16-alpine
     restart: unless-stopped
@@ -72,6 +112,7 @@ services:
     depends_on: [app]
 
 volumes:
+  tpmodels:
   feedstate:
   pgdata:
   redisdata:

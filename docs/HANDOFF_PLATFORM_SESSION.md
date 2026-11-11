@@ -1,4 +1,4 @@
-# HANDOFF — the platform session (written 2026-09-02, v5.17; updated 2026-09-05, v5.32; updated 2026-09-15, v5.44)
+# HANDOFF — the platform session (written 2026-09-02, v5.17; updated 2026-09-05, v5.32; updated 2026-09-15, v5.44; updated 2026-11-10, v5.200 — §15 and §16 are current)
 
 This is for the NEXT Claude window. State below is as of v5.44 (2026-09-15 night; CHANGELOG 5.33–5.44 are the soak's own story). Read
 CLAUDE.md first (the laws), then this file (the state and the habits),
@@ -289,6 +289,10 @@ cause the soak found, and that is the only kind allowed until 17 Sep
 
 ## 6. THE LAWS THIS SESSION LEARNED (beyond CLAUDE.md)
 
+- **(2026-11-05) LIVE BEFORE COMMAND.** The box tracks `claude/quirky-davinci-8wvfxd`, not the branch §1 names;
+  the bot side's /feed went to the wrong branch on that word and was 404 for twelve days. Witness branch, head and
+  version on the box before every deploy line. Now in CLAUDE.md.
+
 CLAUDE.md carries the constitution. These are the working rules that
 were paid for between v5.00 and v5.17. They are not optional.
 
@@ -457,7 +461,7 @@ account registry. Including things that merely look like tokens.
 
 ---
 
-## 8. PASTE THIS AS THE FIRST MESSAGE OF THE NEW WINDOW (current as of v5.161, 2026-10-20)
+## 8. PASTE THIS AS THE FIRST MESSAGE OF THE NEW WINDOW (v5.161, 2026-10-20 — SUPERSEDED by §16; kept as history)
 
 > You are continuing the PLATFORM session for the Brother Bot / Sniper
 > System — the UI side only. Repository `sabuj14eu/Sniper-System`; you
@@ -781,3 +785,122 @@ directions on note-price bars or keep them excluded (OPEN_ITEMS 00:40Z).
   other side's tests pin (`unsupported` stays ERROR).
 - The platform's own survey of another repo is the evidence for an ask to
   that side; the ask names file:line, never "it seems".
+
+**Addendum 2026-11-10 (Crypto Hunter handoff).** The Crypto Hunter window closed its watch; its state, the two
+decisions owed, how to read the observation and the opening prompt for a new window live in
+docs/CRYPTO_HUNTER_HANDOFF.md §10–§11. The branch `claude/quirky-davinci-8wvfxd` is the box's production branch and
+PR #78 now carries every release merged onto it, not only Crypto Hunter.
+
+## 15. ADDENDUM — v5.199 → v5.200 (2026-11-10 night): THE TERMINAL WINDOW, THE REPORTER ALIASES, AND A BACKFILL THAT RAN BEFORE ITS RECEIVER
+
+Read this and §16 before anything above; where they disagree with older sections, these win.
+
+**Where everything is tonight (witnessed, not remembered):**
+- The box's checkout at `/srv/brotherbot` tracks **`claude/quirky-davinci-8wvfxd`** — that is the PRODUCTION branch
+  now, not the default branch `claude/brother-bot-trading-platform-58o7gr` (the Terminal menu group reached both
+  through its own PRs, #96 and #97). Every release PR targets `claude/quirky-davinci-8wvfxd`. The box prints
+  **5.200**. CI is green on that head; the full suite is 1744 tests.
+- **A second repository exists: `sabuj14eu/DESKTOPINTERFACE` — the SignalMesh TERMINAL**, a cTrader-style
+  read-only desktop interface for this platform. It lives on the same Linux box at `/srv/signalmesh-terminal`, runs
+  as one container (`signalmesh-terminal`, 127.0.0.1:8090, joined to `brotherbot_default`, ONE uvicorn worker so
+  there is one cache), and is served at `https://app.signalmesh.dev/terminal/` by an nginx `location /terminal/`
+  that `scripts/setup.sh` inserted. The dashboard's nav carries a one-item **TERMINAL** group pointing at it
+  (`app/templates/dash/_base.html`). The terminal signs the user in with the SignalMesh session cookie
+  (`bb_session`, verified against `/chart/levels.json`); no token, no second password. Its own handoff is
+  `docs/HANDOFF.md` in that repository — read it before touching the terminal.
+- The terminal's laws, in one breath: it is GET-only (a test asserts no write verb exists), it recalculates nothing
+  (every number is the engine's, with source → timestamp → freshness carried), per-candle `source` is the authority
+  for "where did this bar come from" (never a static label), the price contract carries two clocks (last closed 1m
+  for the header, the 15m engine reference for the chart, and the drift between them), expired plans are shown as
+  expired and never as current levels, instruments are DISCOVERED from this platform's registry (news/state rows,
+  signalled symbols, the `SYMBOL_DECIMALS` table plus macro symbols) and probed per timeframe — **every instrument
+  SignalMesh stores is drawable; the list and the venue are SignalMesh's, the terminal adds none of its own.**
+  Execution (Phase 6) is DISABLED: the broker adapters exist as a dark seam and every `place()` refuses.
+- The terminal's update line (after a `git pull` on its branch `claude/vibrant-albattani-kxhfwv`, draft PR #1):
+  `cd /srv/signalmesh-terminal && git pull && scripts/setup.sh && scripts/acceptance.sh`. Acceptance runs
+  `scripts/verify_parity.py` INSIDE the container against `http://app:8000`, field by field, every stored
+  instrument × 7 timeframes, 1m joined on bar timestamp. Last production run before tonight's symbols:
+  20 instruments, 1478 checks, 0 FAIL. The nine new symbols (below) are in its registry mirror already; the next
+  acceptance run should print 29 instruments and is the first thing to witness.
+
+**What shipped tonight (5.199, 5.200) and what it taught:**
+- 5.199: three append-only aliases (DE40 → GER40, BNBUSD → BNB, DOTUSD → DOT) so every IC Markets name the v7
+  reporter pushes folds onto a canonical symbol; `tests/test_symbol_aliases_5199.py` asserts all of them. USTEC
+  STAYS ON US100 (a rename of a canonical symbol is a migration, not an alias — the bot side accepted this).
+- The bot side's 267,846-bar backfill of the three new names ran BEFORE 5.199 was live (its log clock is local,
+  ahead of UTC), so the rows landed under the raw names and the canonical series held ~700 live bars each. Found
+  from the receiver's table, not from either log. **Law: when two boxes act in one evening, order them by the
+  receiver's stamps, never by the pasted log times.** The re-run after the deploy is proven (23:07Z):
+  GER40 33,645 · BNB 31,872 · DOT 31,808 · VIX 20,987 bars, newest that minute.
+- 5.200: reporter **1.11.0** — the backfill line reads "N candles stored by the platform" (the number was always the
+  receiver's count; the word "pushed" was misread twice in one evening). The bot side deploys it to BOTH Windows
+  reporter services; the platform's only change is the version.
+- VIX: IC Markets' `VIX_Z6` is listed but disabled (0 bars); `VIX_X6` carries bars and is what the reporter sends;
+  they roll to Z6 when X6 stops. The `_X6` / `_Z6` suffix strip folds every contract onto `VIX`, so VIX (and DXY)
+  is a STITCHED FRONT-MONTH SERIES with a gap at each roll — a property of the series, never to be smoothed.
+- The orphan raw-name rows (DE40 33,641 · BNBUSD 31,914 · DOTUSD 31,851) remain; no page reads them; removal is
+  `candle_audit.wipe_series` behind its backup-and-depth gate, after the canonical series is proven deeper.
+  OPEN_ITEMS 2026-11-10 carries it.
+- A test that pins a calendar date rots: `test_exit_replay_5122` went red on a docs-only commit because its journal
+  trade fell out of the `/v7` page's 60-day window. Fixed by dating from today (PR #101). **Law: a fixed date in a
+  test is a clock with no witness; build fixtures relative to now, on the timeframe grid.**
+- PR workflow tonight, unchanged from §8 except: PR subscriptions ARE used (the GitHub event wakes the session;
+  no bash sleep, no polling) and the deploy line ends with the version print only. Shyam runs a read-only witness
+  block first (LIVE BEFORE COMMAND, CLAUDE.md).
+
+**Not from this reporter, decided:** DOGE is not offered by IC Markets; LINK there is a Norwegian stock. Any other
+venue's candles for them (the Crypto Hunter's Binance feed, say) are a separate decision and would carry that venue
+in `source`.
+
+## 15b. ADDENDUM — v5.201 (2026-11-11): THE READ API NAMES ACCOUNTS AND ATTRIBUTION; THE TERMINAL IS AT 2.4.0
+
+- **5.201 (PR #104, witnessed on the box 2026-11-11):** `GET /api/v1/accounts` — one row per `mt5_accounts` row,
+  columns verbatim, never summed, no credential; `/api/v1/trades` rows gain `ticket`, `account_login`, `signal_id`
+  (the attributed signal's public id or null — read from attribution-v1's link, never inferred) and `comment`;
+  `/api/v1/signals` rows gain `reason`, `market_structure`, `outcome`. No schema change, no reporter change.
+  `/portfolio` is unchanged and stays the total. Why: the terminal's production acceptance found two MT5 accounts
+  that could only be shown as one combined sum, and a trade→signal link no API reader could see.
+- **The terminal moved from 1.0.0 to 2.4.0 in one day** (`sabuj14eu/DESKTOPINTERFACE`, PRs #4–#8 into
+  `claude/vibrant-albattani-kxhfwv`): a resizable workspace, a phone layout, a version shown from the build, signal
+  information with a five-stage lifecycle, per-account panels, the latest brain plan and desk lanes, a display-only
+  forming bar read from this platform's `/chart/candles.json` with the user's own session cookie, and Smart Money
+  Concepts overlays that are the terminal's own display-only studies. It is still GET-only and still executes
+  nothing. Its handoff (`docs/HANDOFF.md` there) and release history (`docs/RELEASES.md`) are current.
+- **The terminal now reads one session-cookie route of this platform: `/chart/candles.json`** (the live bridge
+  proxy), every 2 s per open chart, sharing one upstream read for 1.5 s. If that route's shape or auth changes,
+  the terminal's forming bar goes to its fallback (built from stored 1m bars) and says so; nothing else breaks.
+- **Law, re-learned twice that day: a merged PR is not a deployed release.** Shyam ran the update line before the
+  merge and saw no change, twice. Say the order every time: merge, then the line, then read the version on screen.
+- **What is open and whose it is:** `docs/OPEN_ITEMS.md` 2026-11-11. The two next jobs each have their own opening
+  prompt in **`docs/NEXT_WINDOW_PROMPTS.md`**: (A) the performance and source audit, read-only until Shyam approves
+  a proposal; (B) the dashboard on a phone, presentation only. One window each.
+
+## 16. PASTE THIS AS THE FIRST MESSAGE OF THE NEW WINDOW (written for v5.200, 2026-11-10; the box is at 5.201 — read §15b, and for the two defined jobs use docs/NEXT_WINDOW_PROMPTS.md instead)
+
+> You are continuing the PLATFORM session for the Brother Bot / Sniper System (SignalMesh) — the UI side, plus
+> its read-only TERMINAL. Two repositories: `sabuj14eu/Sniper-System` (the platform; develop on a new
+> `claude/<name>` branch cut from `claude/quirky-davinci-8wvfxd`, open draft PRs against
+> `claude/quirky-davinci-8wvfxd`, which is the box's checkout at `/srv/brotherbot` — NOT the default branch) and
+> `sabuj14eu/DESKTOPINTERFACE` (the terminal; branch `claude/vibrant-albattani-kxhfwv`, draft PR #1, on the box at
+> `/srv/signalmesh-terminal`, served at https://app.signalmesh.dev/terminal/). The box prints platform 5.200. Before
+> anything else read, in this order: `CLAUDE.md` (the laws), `docs/HANDOFF_PLATFORM_SESSION.md` §1–§3 then §15
+> (newest, trust it over older sections), `docs/OPEN_ITEMS.md` (the 2026-11-10 entry first), CHANGELOG 5.199–5.200,
+> and in the terminal repository `docs/HANDOFF.md`, `README.md`, `docs/DATA_CONTRACT.md`. Three sides: the platform
+> (you), the bot side (v7 + the MT5 reporter on two Windows services, IC Markets 52834417; Shyam relays its messages
+> and you answer with a paste-ready note; never touch its repos or `git checkout` another branch on any box), and
+> Shyam, who pastes one command block per step. Standing workflow: run `pytest -q` (full suite, 1744 tests; `rm -f
+> .env` and the shared SQLite first; never two pytests at once), commit, push, open the PR as a DRAFT, subscribe to
+> it and END YOUR TURN — the CI event wakes you, no sleeping, no polling; then mark it ready, merge with method
+> "merge", and give ONE deploy line preceded by a read-only WITNESS block (branch, head, version) in exactly this
+> shape: `cd /srv/brotherbot && git pull --ff-only && docker compose build --no-cache app && docker compose up -d app
+> && sleep 60 && docker compose exec -T app python -c "import app; print(app.__version__)"` and say what it must
+> print. The terminal's update line is `cd /srv/signalmesh-terminal && git pull && scripts/setup.sh &&
+> scripts/acceptance.sh` and must end with 0 FAIL. Every release moves `app/version.py`, the CHANGELOG heading and
+> the version-marker test together. Laws that were tested this week: a push is not delivered until the receiver
+> says what it stored; order two boxes' actions by the receiver's stamps, not pasted log times; a fixed date in a
+> test is a clock with no witness; a name is not an instrument; USTEC stays on US100; VIX is a stitched front-month
+> series; the terminal recalculates nothing and adds no instrument of its own; nothing on the platform dispatches.
+> Confirm you have read the files by telling me, in eight lines: the production branch and the version on the box,
+> the test count, where the terminal runs and how it signs in, the three aliases 5.199 added and the one it refused,
+> the two counts that proved the backfill re-run, the one orphan item still open, which VIX contract is live, and
+> the first thing you would witness on the box. Then wait for my first task.

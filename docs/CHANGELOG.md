@@ -1,10 +1,243 @@
-## 5.186 — Stock Hunter RESEARCH HARNESS (research-v1, regime L): B0 with diagnostics, Group E, Group B; the daily backfill; retention 400; the day-eight baseline recorded
+## 5.201 — READ API: one row per MT5 account (`GET /api/v1/accounts`); trade rows name their ticket, account and attributed signal
+
+**No schema change.** No strategy, threshold, gate, cost, cap or lifecycle rule changes. No reporter change. Read
+routes only: one new GET and append-only keys on two existing GETs. Nothing here writes, dispatches or routes.
+
+    cd /srv/brotherbot && git pull --ff-only && docker compose build --no-cache app && docker compose up -d app && sleep 60 && docker compose exec -T app python -c "import app; print(app.__version__)"
+
+- **Why (terminal acceptance, 2026-11-11, production):** the SignalMesh Terminal 2.1.0 run printed `no per-account
+  route at /api/v1/accounts (HTTP 404)` and `trade rows carry: ticket (ABSENT), account_login (ABSENT), signal_id
+  (ABSENT)`. With two MT5 accounts reporting, the only account figure the read API offered was `/portfolio`, a SUM
+  over both, so the terminal showed one COMBINED total; and the trade→signal link that attribution-v1 has kept in
+  `trades.signal_id` since 5.34 could not be read by any API consumer.
+- **`GET /api/v1/accounts`** (read scope): one row per `mt5_accounts` row of the key's user — `login, broker, server,
+  platform, currency, status, online, last_heartbeat, balance, equity, free_margin, floating_pnl`. Columns verbatim;
+  `online` is `MT5Account.is_online` (a heartbeat under 300 s, Iron Rule 5). Never summed. No password, no password
+  kind. Demo/live, used margin and margin level are NOT stored by this platform and are therefore absent from the
+  row, not guessed.
+- **`GET /api/v1/trades`**, four more keys per row: `ticket`, `account_login`, `signal_id` (the attributed signal's
+  public id, or null — the link is read, never inferred), `comment`. Existing keys unchanged.
+- **`GET /api/v1/signals`**, three more keys per row: `reason`, `market_structure`, `outcome`, verbatim columns.
+- `/portfolio` is unchanged and stays the total.
+- Tests: `tests/test_api_accounts_5201.py` — auth (no key / bad key 401, read-only key 200), another user's
+  accounts and trades never appear, no credential key in any row, rows equal the columns and are not summed,
+  `signal_id` is null for an unattributed trade and the signal's own id for an attributed one, GET changes nothing.
+
+## 5.200 — REPORTER 1.11.0: the backfill log says "stored by the platform"; the pre-5.199 backfill sits under raw names (OPEN_ITEMS)
+
+**No schema change.** No strategy, threshold, gate, cost, cap or lifecycle rule changes. Platform code unchanged
+except the version; the reporter file on the Windows box is the deliverable.
+
+    cd /srv/brotherbot && git pull --ff-only && docker compose build --no-cache app && docker compose up -d app && sleep 60 && docker compose exec -T app python -c "import app; print(app.__version__)"
+
+- **Reporter 1.11.0 (`agents/mt5_reporter/mt5_reporter.py`):** the backfill line now reads `N candles stored by the
+  platform`. The number was already the receiver's count (v1.4.0: `_push_rates` sums `stored` from every reply and
+  warns on sent ≠ stored), but the word "pushed" read as the sender's count and was misread twice on 2026-11-10 —
+  once by this side. A push is not delivered until the receiver says what it stored; now the log says who counted.
+- **Finding, from the receiver (psql on `candles`, 2026-11-10 ~22:47Z):** the bot side's 267,846-bar backfill of
+  DE40 / BNBUSD / DOTUSD ran BEFORE 5.199 was live (bot-box log times are local, ahead of UTC), so those rows sit
+  under the raw names (DE40 33,641 · BNBUSD 31,914 · DOTUSD 31,851) and GER40 / BNB / DOT hold only the live
+  cycle's ~700 bars each since the deploy. Remedy is on the bot side: re-run the backfill for DE40, BNBUSD, DOTUSD
+  (and the VIX contract, below) — the receiver now folds them. The raw-name rows remain as named orphans
+  (OPEN_ITEMS); their removal is `candle_audit.wipe_series`'s job behind its gate, after a backup.
+- **VIX:** IC Markets' `VIX_Z6` is listed but disabled (trade_mode 0, 0 bars, "Terminal: Call failed"); `VIX_X6`
+  (November) carries bars. The bot side sends whichever contract is live; the suffix strip folds every month onto
+  VIX, so the stored series is a STITCHED FRONT-MONTH and carries the roll gap each expiry — a property of the
+  series, to be read as such, never smoothed. DXY_Z6 is the same shape.
+- USTEC stays on US100 (5.199); the bot side keeps sending broker names.
+
+## 5.199 — REPORTER ALIASES: DE40 → GER40, BNBUSD → BNB, DOTUSD → DOT; the IC Markets names the v7 reporter sends all fold onto canonical symbols
+
+**No schema change.** No strategy, threshold, gate, cost, cap or lifecycle rule changes. Three append-only rows in
+`SYMBOL_ALIASES`; nothing renamed or removed (Iron Rule 2).
+
+    cd /srv/brotherbot && git pull --ff-only && docker compose build --no-cache app && docker compose up -d app && sleep 60 && docker compose exec -T app python -c "import app; print(app.__version__)"
+
+- **Bot side (2026-11-10):** the v7 reporter on 52834417 now pushes DE40, USTEC, US500, VIX_Z6, EURGBP, EURJPY, GBPJPY,
+  ADAUSD, BNBUSD, DOTUSD, XTIUSD, ETHUSD, XRPUSD, LTCUSD, SOLUSD, the forex pairs and US30 on 1m…1d. Every one of
+  those names is now asserted to land on its canonical symbol (`tests/test_symbol_aliases_5199.py`). Only DE40,
+  BNBUSD and DOTUSD were missing; the rest already mapped, and the dated-contract suffix (`VIX_Z6`, `DXY_Z6`) was
+  already stripped before the alias lookup.
+- **Not changed, on purpose — USTEC stays on US100.** The bot side wrote "NAS100 ← USTEC", but this platform has
+  folded both USTEC and NAS100 onto US100 since the alias table was born, and every stored US100 bar, signal and
+  lane row carries that name. Pointing USTEC at NAS100 now would open a second series for the same index — the
+  A-CLOCK-NEEDS-TWO-WITNESSES fault in a different coat. If the bot side wants the index called NAS100, that is a
+  rename of a canonical symbol with a migration, not an alias.
+- **Orphan series, named not deleted:** bars the reporter pushed under DE40, BNBUSD and DOTUSD BEFORE this release
+  were stored under those raw names and will stay there; new bars go to GER40, BNB and DOT. The raw-name rows are
+  invisible to every page (no page asks for them) and harmless; removing them is `candle_audit.wipe_series`'s job
+  behind its backup-and-depth gate, not a release's.
+- Not from this reporter: DOGE (not offered by IC Markets) and LINK (only a Norwegian stock by that name). Any other
+  venue's candles for them are a separate decision and would carry that venue in `source`.
+- **Terminal:** every instrument SignalMesh stores is drawable; the list and the venue are SignalMesh's, the terminal
+  adds none of its own.
+
+## 5.198 — EVIDENCE BOARD: the first real event crashed the page (style maps lived in news.html); the EVIDENCE menu group; stale sources named in the UNKNOWN list
+
+**No schema change.** No strategy, threshold, gate, cost, cap or lifecycle rule changes.
+
+    cd /srv/brotherbot && git pull --ff-only && docker compose build --no-cache app && docker compose up -d app && sleep 60 && docker compose exec -T app python -c "import app; print(app.__version__)" && curl -s -o /dev/null -w "evidence-board %{http_code}\n" localhost:8100/evidence-board
+
+- **The 500, from the box (Shyam, 2026-11-06 ~20:50Z):** the data builder was fine (`panel()` printed BULLISH CONTEXT,
+  10 conflicts, 11 unknowns, 109 events); the render died on the first geopolitical event because the shared card
+  macro reads two style maps (`sev_style`, `fresh_style`) that lived at the top of news.html and did not travel with
+  the import. The test database held no event, so the macro never ran under test. Both maps now live in
+  `_news_event_card.html`, defined once for both pages; news.html imports them from there. Every render test now
+  seeds a real event, so the card macro runs under test on both pages.
+- **UNKNOWN list:** `series_status` returns rows, not a map; the board had silently skipped stale official series.
+  Each series whose source, retrieval, observation or validity is not right is now named with its reason.
+- **Menu (Shyam's ask):** one fold-away group EVIDENCE — Evidence Board, Macro & News, News Evidence, Positioning
+  (COT), Live Journal — placed after WORKSPACE, below the TERMINAL group the terminal window landed on the box's
+  branch (PR #97). Nothing else in the menu moved.
+- Tests: the two render tests now seed an event; +assertions that the maps are defined once.
+- **Base red, not this release's:** `test_every_menu_link_renders_for_a_logged_in_user` walks every menu link and
+  turned red on the box's branch when PR #97 added `/terminal/`, which the app does not serve (Caddy does).
+  The test now names that one link as external, with the reason, and skips it; the link is untouched.
+
+## 5.197 — EVIDENCE BOARD (/evidence-board): macro and geopolitical evidence on one page, kept apart; a cautious summary word; the preview checklist without a call
+
+**No schema change.** No strategy, threshold, gate, cost, cap or lifecycle rule changes. One new read-only page and one
+shared template partial; the News page renders the identical card from the same partial.
+
+    cd /srv/brotherbot && git pull --ff-only && docker compose build --no-cache app && docker compose up -d app && sleep 60 && docker compose exec -T app python -c "import app; print(app.__version__)" && curl -s -o /dev/null -w "evidence-board %{http_code}\n" localhost:8100/evidence-board
+
+- **Shyam's approval (2026-11-06, "CHECKLIST = YES"):** an evidence dashboard, not a trading predictor. Built as a
+  SEPARATE PRESENTATION LAYER (`app/services/evidence_board.py`, `app/routers/evidence_board.py`,
+  `dash/evidence_board.html`) that only reads the builders the pages already use: the scorecard, the engine snapshot,
+  the series status, the first prints, the nowcast FAMILY (names only) and `news_facts.board`. It stores nothing.
+- **1 · Summary word** at the top — BULLISH CONTEXT / BEARISH CONTEXT / MIXED EVIDENCE / INSUFFICIENT EVIDENCE — from
+  released figures ONLY (`summarize`): at least three categories must vote and lean at least two to one; thin
+  coverage or fewer voters reads INSUFFICIENT EVIDENCE. For the dollar, said on the page. No probability, no model.
+- **A · Economic evidence:** the PREVIEW CHECKLIST for releases inside 7 days — the frozen family's named inputs with
+  their latest first print, period, publication day, age, direction vs the print before and source; proprietary
+  inputs UNKNOWN by name; consensus and previous from the calendar; **no "our call"** (the nowcast P1 verdict stands).
+  Then the scorecard partial unchanged, and a data-quality line (feed actuals, FRED, revisions seen, first-print series).
+- **B · Geopolitical evidence:** the same event cards as /news (`_news_event_card.html`, the macro moved verbatim out
+  of news.html so both pages render one presentation): publisher, headline, published/updated, link, freshness,
+  event confidence SEPARATE from market direction (UNKNOWN, no validated convention), affected assets as CONTEXT.
+  Counts, feed state, and a link to /news with its asset filters, which are untouched.
+- **C · Conflicts** listed, never resolved: categories that disagree, prints that beat consensus but fell vs previous,
+  engine components pulling against each other (weights: defaults). **D · UNKNOWN** listed: unreleased or unverified
+  rows, series not fresh, checklist inputs with no first print, and every event's direction.
+- **Separation is mandatory and tested:** a hundred CONFLICT headlines leave the word exactly as the figures left it.
+  Iron Rule 1 tested: one GET, no write, no executor import; no service reads the board.
+- Tests `tests/test_evidence_board_5197.py` (5).
+
+## 5.196 — MACRO NOWCAST: the bar is the better baseline (a smoother is not a candidate); the split runs over the releases a variant can speak on; a claims-only payrolls variant
+
+**No schema change.** No strategy, threshold, gate, cost, cap or lifecycle rule changes. Nothing visible on any page.
+A changed family line is a NEW population: the config hash changes; 5.195's rows stay under the old hash.
+
+    cd /srv/brotherbot && git pull --ff-only && docker compose build --no-cache app && docker compose up -d app && sleep 60 && docker compose exec -T app python -c "import app; print(app.__version__)" && docker compose exec -T app python -m scripts.macro_nowcast --job backtest --indicator "Non-Farm Payrolls" | tail -5
+
+- **First real run (5.195, first prints fetched: 16 series OK, PAYEMS 857 first prints from 1955):** the `persist`
+  variant printed EDGE CANDIDATE on 646 scored releases — MAE 171.4K vs naive persistence 202.3K — but the
+  trailing-12 mean scores 174.0K: the variant is a smoother, and the verdict compared against the wrong bar.
+  The bar is now the BETTER of the two baselines; a candidate needs a lower MAE than it AND the Wilson low of
+  "closer than the bar" above 50 %. (For scale, the street's consensus misses payrolls by ~70–80K.)
+- **The `leading` variant scored 0 of 684:** FRED's ADP first prints begin 2022-09, so every search release (1955
+  to ~2012) was honestly UNKNOWN — and the whole usable span fell in the holdout. The search/holdout split now cuts
+  the releases whose inputs were all released before the day (the variant's universe), by date; fewer than
+  MIN_FIT + 20 usable releases reads **NOT TESTABLE YET** with the first usable period, never a number.
+- **A claims-only payrolls variant** (`claims`: 4-week claims change, prior payrolls; ICSA first prints from 2009),
+  declared before any of its results were seen because ADP cannot be tested for years; best-of-3 disclosed.
+- The fetch status carries FRED's own error sentence (the key, if echoed, is masked) — 5.195 said only "HTTP 400"
+  when the .env line still held the placeholder.
+- Tests +3.
+
+## 5.195 — MACRO NOWCAST P1: forecast the RELEASE from first prints — the offline test harness, no column yet
+
+**Schema change — two new TABLES, `macro_first_prints` and `macro_nowcasts` (create_all creates them; no column is
+added to an existing table, so readyz must still print `"schema":"MATCH"`).** One new setting, `BB_FRED_API_KEY`
+(a secret: never logged, never printed). No strategy, threshold, gate, cost, cap or lifecycle rule changes. Nothing
+visible on any page: by the spec Shyam approved on 2026-11-06 (brother-developer `docs/MACRO_NOWCAST_SPEC_2026-11-06.md`)
+the "our call" column (P3) comes only after this offline test (P1) and a shadow period (P2).
+
+    cd /srv/brotherbot && git pull --ff-only && docker compose build --no-cache app && docker compose up -d app && sleep 60 && docker compose exec -T app python -c "import app; print(app.__version__)" && docker compose exec -T app python -c "import urllib.request; print(urllib.request.urlopen('http://127.0.0.1:8000/readyz').read().decode())"
+
+Then, with the key in .env (free at fred.stlouisfed.org → My Account → API Keys):
+
+    cd /srv/brotherbot && docker compose exec -T app python -m scripts.macro_nowcast --job fetch
+    cd /srv/brotherbot && docker compose exec -T app python -m scripts.macro_nowcast --job backtest --indicator "Non-Farm Payrolls"
+
+- **Point in time, by construction (`app/services/macro_nowcast.py`):** `macro_first_prints` holds each period's value as
+  FIRST published and the day it was published (ALFRED through the FRED API, `output_type=4`; append-only; a
+  disagreement is logged, never written). A nowcast for a print released on day D uses only inputs released before D
+  and fits only on target prints released before D. The test proves the leak case: a same-month input that lands after
+  D makes every row UNKNOWN, never a number.
+- **A frozen, hard-capped family:** ≤3 named leading inputs per indicator, written once (`FAMILY`, hash on every row);
+  two variants, `leading` and `persist` (previous two prints); best-of-2 disclosed on every report. Non-Farm Payrolls
+  ← ADP, 4-week claims change, prior payrolls; Unemployment ← prior rate, claims, continuing claims; Core PCE ← CPI
+  core and PPI core of the same month; CPI ← WTI, prior core, prior CPI; Housing Starts ← prior permits; Industrial
+  Production ← manufacturing hours; Initial Claims ← prior week and 4-week mean; Retail Sales and Durable Goods persist-only.
+- **The bar in the backtest is persistence and the trailing-12 mean** (consensus has no free history); a variant is an
+  EDGE CANDIDATE only when the Wilson low of "closer than persistence" clears 50 % AND its MAE is lower; otherwise
+  NO ROBUST EDGE for that row — a valid end: that row stays UNKNOWN (no skill). Search 80 % / holdout 20 % by release
+  date; the holdout is spent once per (indicator, variant, hash) and refused thereafter; reruns skip stored points.
+- **Iron Rule 1 by construction:** nothing reads `macro_nowcasts` — not the engine, not the scorecard, not the desk
+  (tested); the package imports no order path. `python -m scripts.macro_nowcast --job fetch|backtest|report` runs
+  inside the app container in seconds (no torch, no GPU).
+- Tests `tests/test_macro_nowcast_5195.py` (8).
+
+## 5.194 — TURNING POINT P1 VERDICT: NO ROBUST EDGE on GOLD 1h and SILVER 1h; a hit rate within sampling noise is not an edge candidate
+
+**No schema change.** No strategy, threshold, gate, cost, cap or lifecycle rule changes. Nothing visible on any page —
+and by this verdict, **no turning-point card is built.** The Quant Lab Law counts this as a successful outcome.
+
+    cd /srv/brotherbot && git pull --ff-only && docker compose build --no-cache app && docker compose up -d app && sleep 60 && docker compose exec -T app python -c "import app; print(app.__version__)"
+
+- **GOLD 1h, 58 independent search points (2023–2026):** TOP n=28 hit 0.32 vs base 0.43; BOTTOM n=21 hit 0.48 vs base
+  0.53; Brier 0.39 / 0.37. **SILVER 1h, 60 independent points (2016–2024):** TOP n=22 hit 0.55 vs base 0.53 (+0.02,
+  noise floor +0.175); BOTTOM n=23 hit 0.30 vs base 0.47; Brier 0.38 / 0.39. Always guessing the base rate scores
+  0.25. On the weakest and the strongest asset alike: direction at chance or worse, confidence badly miscalibrated
+  (frequent exact 0/1 samples). Kronos-small zero-shot, revision 901c26c…, at the frozen question (hash
+  88c19c433d611210). Neither holdout was spent — a holdout confirms a candidate, and there was none.
+- **Verdict wording fixed:** 5.191 printed "EDGE CANDIDATE" for SILVER TOP on 12 hits in 22 against 11.7 expected. A
+  candidate now needs its lift to clear 1.645 binomial standard errors of the base rate (`lift_needed`, reported per
+  word); otherwise "NO ROBUST EDGE (within sampling noise; +X needed at n)". Test +1.
+- **What stays:** the tables and 120 stored rows (immutable evidence), the harness, the research image behind
+  the `research` profile. **What does not happen:** P2 shadow, P3 card, P4 finetune — unless Shyam asks for a
+  third cell (US100 1h, ~4.4 h) or a new question/model as a NEW population under the same laws.
+
+(Numbered 5.194: the platform window's Stock Hunter 5.192 and 5.193 landed on the box's branch first.)
+
+## 5.193 — Stock Hunter research: the R1 reading recorded (B0 + Group E on the frozen ledger: NO EDGE / INCONCLUSIVE; the loss is timing and costs); the cost-floor exclusions counted by kind
+
+**No schema change. No strategy, threshold, gate, cost, cap or lifecycle rule changes.** Docs plus one report
+cosmetic. Deploy only with the LIVE BEFORE COMMAND witness; the research runs do not depend on it.
+
+    cd /srv/brotherbot && git rev-parse --abbrev-ref HEAD && git log --oneline -1 && docker compose exec -T app python -c "import app; print(app.__version__)"
+    cd /srv/brotherbot && git pull --ff-only && docker compose build --no-cache app stockhunter && docker compose up -d app stockhunter && sleep 540 && docker compose exec -T app python -c "import app; print(app.__version__)" && docker compose exec -T stockhunter python -m scripts.stock_hunter_backtest --group B --cost-pass s5_c0 --from 2026-10-22
+
+- **docs/research/2026-11-05_R1_regimeL_baseline_groupE.md** — the first filled results record, from Shyam's
+  pastes of eight runs (fingerprint `a8c3e984c4fa`, registry `03fc9c259950`, config `d019b23500e2`, 11 sessions,
+  replay = ledger on 956/956). B0: train −0.086 R [−0.167, −0.017] net at the lightest pass, validation +0.015
+  [−0.175, 0.088]; gross +0.06 R against 0.12–0.21 R of costs. Group E: E1 buffer neutral, no-invalidation
+  worse (NO EDGE), cost floor positive on validation but INCONCLUSIVE (train disagrees, n shrinks), **E3 is a
+  no-op — every qualified signal is already with-trend by the production families' own rule** (recorded, not
+  edited). Three cells separate and all describe timing: entries 0.25–0.50 ATR away (n=221, −0.15 R, interval
+  below 0), fills one or two bars after the plan (n=72, −0.25 R), the hours after 10:30.
+- The backfill is on record: manifest `bf1d-20261105-191608`, 1,786 symbols, 404,659 daily bars inserted,
+  1,729 complete, 57 prefix-only (young listings), 0 holes, nothing fabricated, stored bars untouched.
+- Report cosmetic: the cost-floor exclusions were keyed by each row's own numbers; they are now one count,
+  "below the cost floor (R < k × cost)".
+- Next (design §11.3): Group B daily (the backfill makes the 200-day EMA available), then R2 — the replay engine
+  over history for Group D standalone daily plans, the test the timing cells point at.
+
+## 5.192 — Stock Hunter RESEARCH HARNESS (research-v1, regime L): B0 with diagnostics, Group E, Group B; the daily backfill; retention 400; the day-eight baseline recorded — developed as 5.186 on claude/brother-bot-trading-platform-58o7gr, renumbered on the box's branch (claude/quirky-davinci-8wvfxd, whose 5.186 is the Signal Feed)
 
 **Schema: three NEW tables, no ALTER** — `sh_research_runs`, `sh_research_holdout_spends`, `sh_data_manifests` are
 created by `init_db()` (create_all) on restart. Written only by the harness and the backfill; never read by the
 scanner, the alerts, the lifecycle or a page. **No strategy, threshold, gate, cost, cap or lifecycle rule
 changes** (the 5.184 pin test still holds; config `d019b23500e2`). One SETTING changes: `bars_5m_retention_days`
-90 → 400 (Shyam's decision 2; raising never deletes).
+90 → 400 (Shyam's decision 2; raising never deletes). **Registry v2** (hash `03fc9c259950`): the Group D
+definitions carry the source wording Shyam supplied after the approval, replaced BEFORE any run (design §11.4).
+
+LIVE BEFORE COMMAND (CLAUDE.md): first the read-only witness, pasted back —
+
+    cd /srv/brotherbot && git rev-parse --abbrev-ref HEAD && git log --oneline -1 && docker compose exec -T app python -c "import app; print(app.__version__)" && git status --short | head -5
+
+Expected: `claude/quirky-davinci-8wvfxd`, head `599500a` (the 5.191 merge), version `5.191`, a clean tree. Then:
 
     cd /srv/brotherbot && git pull --ff-only && docker compose build --no-cache app stockhunter && docker compose up -d app stockhunter && sleep 540 && docker compose exec -T app python -c "import app; print(app.__version__)" && docker compose exec -T stockhunter python -m scripts.stock_hunter_verify && docker compose exec -T stockhunter python -m scripts.stock_hunter_backtest --plan
 
@@ -48,7 +281,116 @@ ledger (B0, diagnostics, agreement 100 %, Group E semantics, run rows, holdout r
 regime H refusal, no signal written); Group B classes; the backfill with a fake provider (holes and prefix
 gaps recorded, a stored bar untouched, dry run writes nothing).
 
-## 5.185 — Signal Feed: one page, every verdict the arms mirrored, in the words of v7's Telegram line
+## 5.191 — TURNING POINT: the test grid is anchored to the data (a rerun lands on stored points), and only non-overlapping points count
+
+**No schema change.** No strategy, threshold, gate, cost, cap or lifecycle rule changes. Nothing visible on any page.
+
+    cd /srv/brotherbot && git pull --ff-only && docker compose build --no-cache app && docker compose up -d app && sleep 60 && docker compose exec -T app python -c "import app; print(app.__version__)" && docker compose --profile research build turning_point
+
+- **The flaw, from the stored rows (Shyam's paste):** GOLD 1h run 1 stored a point at 2023-05-01 15:00Z, run 2 started
+  at 17:00Z the same day. The grid hung off the NEWEST bar, two bars had arrived between the runs, so run 2's grid
+  was run 1's shifted by two hours: half its 60 points would have been near-duplicates (22 of 24 outcome bars
+  shared) and the report would have called 90 points what was 60. Run 2 was stopped after ~4 points.
+- **Grid anchored to the data:** it starts at the oldest usable bar, or on the residue of the cell's oldest stored
+  point, steps `--step` bars, and a cap keeps every ceil(len/max)-th point from the origin — 30 points are a subset
+  of 60, a rerun skips exactly what is stored, and two new bars move nothing.
+- **Independence:** the report's statistics and Evidence-Law labels now use only rows whose outcome windows do not
+  overlap (as_of at least H bar-lengths after the last kept row); `points` says how many rows exist, `independent`
+  how many count. The ~4 off-grid rows of run 2 stay stored and are handled by this rule.
+- Progress line and `note` carry `distinct_paths` per point, so a degenerate sample is visible in the log.
+- **GOLD 1h, first 30 search points (for the record):** base down 0.50 / up 0.47 / none 0.03; PROBABLE TOP n=14 hit
+  0.57, PROBABLE BOTTOM n=13 hit 0.62; Brier 0.288 / 0.274 (worse than the 0.25 of always-the-base-rate: direction
+  slightly above chance, confidence overstated); 5 of 32 rows at an exact 0/1. Verdict **CANNOT SEPARATE** (n<20).
+- Tests +2.
+
+## 5.190 — TURNING POINT: a run of hours commits every point as it is made, prints progress, and a search run resumes
+
+**No schema change.** No strategy, threshold, gate, cost, cap or lifecycle rule changes. Nothing visible on any page.
+
+    cd /srv/brotherbot && git pull --ff-only && docker compose build --no-cache app && docker compose up -d app && sleep 60 && docker compose exec -T app python -c "import app; print(app.__version__)" && docker compose --profile research build turning_point
+
+- **Why:** the first GOLD 1h search run (30 points, ~2.5 h at 261 s a call) was silent until its last line and
+  wrote its rows only at the end — a crash at hour two would have lost hour one, and `docker logs` could not tell
+  "running" from "hung". Now every point is committed when it is made, a progress line per point goes to stderr
+  (`[k/n] SYMBOL tf segment as_of … p_up p_down WORD → outcome · seconds`), and a SEARCH run skips the as-of points
+  already stored for the same (segment, config hash, model revision) so an interrupted run resumes. The cell report
+  is recomputed from the stored rows, never from the run's memory (`points`, `new_rows`, `skipped_stored`).
+- **A holdout never resumes.** Any holdout row still refuses the run (spent once); an interrupted holdout is a spent
+  holdout, and what it stored is what it is.
+- Test +1 (a sampler that dies after four points; the rerun resumes with four skipped and six new).
+
+## 5.189 — TURNING POINT: the sampler read re-decoded HISTORY as the forecast (caught by the measurement); forecast slice, path diagnostics, thread cap
+
+**No schema change.** No strategy, threshold, gate, cost, cap or lifecycle rule changes. Nothing visible on any page.
+
+    cd /srv/brotherbot && git pull --ff-only && docker compose build --no-cache app && docker compose up -d app && sleep 60 && docker compose exec -T app python -c "import app; print(app.__version__)" && docker compose --profile research build turning_point
+
+- **The fault, from the first measurement on the box (GOLD 1h, 2026-11-05 11:00Z bar):** 32 of 32 paths said
+  "+1 ATR first" — `p_up 1.0, p_down 0.0, p_range 0.0`. Not a market fact: the inference loop returns the
+  re-decoded CONTEXT followed by the forecast, the library's `generate` slices `[-pred_len:]`, and the 5.188
+  sampler did not, so it judged the first 24 bars of 400-hour-old history, identical on every path. No row was
+  stored (the measure job stores nothing by design). `closes_from_paths` now keeps only the last H steps and
+  refuses a path shorter than H; `--job measure` prints `diagnostics` (distinct paths, spread of the final close
+  as % of now) and reports **FAULT / UNKNOWN** when every path is identical. Tests pin both.
+- **Measured on the box:** Kronos-small revision `901c26c1332695a2a8f243eb2f37243a37bea320`, weights 99 MB +
+  tokenizer 16 MB (cached in the `tpmodels` volume), load 9.8 s, **205 s per 32-path call on all cores** — the
+  skill test is sized from this, not from hope: one cell of 30 search points is ~2 h; the full universe is days.
+  So the run goes one cell at a time, detached, and the research container is capped (`cpus: 2.0`,
+  `BB_TURNING_POINT_THREADS=2`) because it shares the box with v7, the brain and the dashboard.
+- **Pin the population:** `BB_TURNING_POINT_MODEL_REVISION=901c26c1332695a2a8f243eb2f37243a37bea320` in .env.
+
+## 5.188 — TURNING POINT P1: the "probable TOP / BOTTOM" question as an offline skill test, Kronos in its own container, no card yet
+
+**Schema change — two new TABLES, `tp_calls` and `tp_config` (create_all creates them; no column is added to an
+existing table, so readyz must still print `"schema":"MATCH"`).** No strategy, threshold, gate, cost, cap or
+lifecycle rule changes. Nothing new is visible on any page: by the spec Shyam approved on 2026-11-05
+(brother-developer `docs/TURNING_POINT_CARD_SPEC_2026-11-05.md`) the card (P3) comes only after the offline
+skill test (P1, this release) and a shadow period (P2) — none skipped.
+
+    cd /srv/brotherbot && git pull --ff-only && docker compose build --no-cache app && docker compose up -d app && sleep 60 && docker compose exec -T app python -c "import app; print(app.__version__)" && docker compose exec -T app python -c "import urllib.request; print(urllib.request.urlopen('http://127.0.0.1:8000/readyz').read().decode())"
+
+Then, hand-started and sized from a measurement first (the research image builds torch on CPU, several minutes):
+
+    cd /srv/brotherbot && docker compose --profile research build turning_point && docker compose run --rm turning_point python -m turning_point.run --job measure --symbol GOLD --tf 1h
+
+- **The frozen question (`turning_point/config.py`, hash on every row):** newest 400 closed bars, ATR(14), H = 24
+  bars, N = 32 sampled paths (T 1.0, top_p 0.9); P_down = share of paths whose CLOSE touches now − 1·ATR before
+  now + 1·ATR within H; P_up the mirror; word PROBABLE TOP / BOTTOM at P ≥ 0.60, else NO EDGE; the numbers are
+  always shown, the word is a label. A changed number is a NEW population (new hash), never a re-reading.
+- **Kronos stays a frozen sensor:** `turning_point/kronos_vendor/` is the MIT model code at commit 67b630e with ONE
+  edit — `auto_regressive_inference(..., return_paths=True)` returns every sampled path, because the library's
+  `predict` averages them and a mean path is not a probability. The Hugging Face commit actually loaded is recorded
+  on every row; a new revision is a new population, never pooled.
+- **Freshness Law:** candles stale (newest closed bar older than 2 bar-lengths), fewer than 200 closed bars, or a
+  bar that closes in the future (clock fault) → UNKNOWN with the reason; nothing stored, never a direction.
+- **P1 harness (`--job skill`):** per symbol × tf over the stored closed candles, first 80% SEARCH, newest 20%
+  HOLDOUT spent once per (symbol, tf, config hash, model revision) and refused thereafter. Every as-of point is a
+  `tp_calls` row with its outcome by the same rule. Report per cell: base rate vs hit rate per word, Brier per side,
+  n with the Evidence-Law label (UNPROVEN < 20, EARLY < 100, JUDGEABLE), selection bias disclosed as
+  best-of-K cells. **NO ROBUST EDGE is reported as a valid end.** A `fake` sampler (seeded random walk) exists for
+  tests and dry runs and says so on every row.
+- **P2 read-models, no loop yet:** `--job call` (one shadow call at the newest closed bar), `--job outcomes`
+  (filled once from stored closed candles), `--job calibration` (per cell, never pooled).
+- **Iron Rule 1 by construction:** the package imports nothing that reaches a gate, a lane, v7, the brain or an
+  executor (`tests/test_turning_point_5188.py` scans for it); the tables have no column for lots, orders, tickets
+  or accounts. The app image ships the package for its two tables only; torch lives in `Dockerfile.turning_point`.
+- Tests `tests/test_turning_point_5188.py`.
+
+## 5.187 — Signal Feed: a future-dated row says "clock fault" in words; the twin EA's rows say "no door"; LIVE BEFORE COMMAND in CLAUDE.md
+
+**No schema change.** No strategy, threshold, gate, cost, cap or lifecycle rule changes.
+
+    cd /srv/brotherbot && git pull --ff-only && docker compose build --no-cache app && docker compose up -d app && sleep 60 && docker compose exec -T app python -c "import app; print(app.__version__)"
+
+- **/feed:** the first live page showed BS-MT5 rows at "-118 min ago". A negative age is a clock fault (the twin EA
+  stamps `fired_at` in broker time, +2h/+3h, and the ingest reads it as UTC), so the card now says "stamped N min in
+  the FUTURE — broker time read as UTC; a clock fault, not a market fact" instead of a minus sign. BS-MT5 rows carry
+  no v7 route: door reads "no door (EA journal posted straight to the platform)" instead of UNKNOWN (UNKNOWN).
+- **CLAUDE.md — LIVE BEFORE COMMAND (Shyam, 2026-11-05):** no deploy/update command on the strength of a document;
+  witness branch, head, version and log on the box first. Born of /feed being 404 for twelve days on the wrong branch.
+- Test `tests/test_feed.py` (+1).
+
+## 5.186 — Signal Feed: one page, every verdict the arms mirrored, in the words of v7's Telegram line
 
 **No schema change.** No strategy, threshold, gate, cost, cap or lifecycle rule changes. Read-only page.
 
@@ -66,6 +408,125 @@ router registration).
 - Freshness Law: an absent field renders UNKNOWN; an empty feed says "nothing was mirrored", never "nothing
   happened". Iron Rules 1 and 3: shows and counts, never clears, widens or dispatches.
 - Test `tests/test_feed.py` (3).
+## 5.185 — CRYPTO HUNTER: a separate, NON-EXECUTABLE research module over Binance SPOT public data (eight pages, lifecycle ledger, cost-aware gates, investment research, replay foundation)
+
+**Schema change: 19 new tables, all `ch_*`, no existing table touched.** `create_all` creates them at startup (the
+model module is imported in `app/models/__init__.py`, the same contract as Stock Hunter's `sh_*`). Migration note:
+`backup -> git pull -> docker compose build --no-cache app cryptohunter -> up -d -> verify`; no ALTER, no data
+migration. Tables: ch_candles, ch_coverage, ch_universe, ch_book_snapshots, ch_scan_runs, ch_candidates, ch_signals,
+ch_signal_events, ch_alerts, ch_outcomes, ch_provider_events, ch_heartbeats, ch_subscriptions, ch_controls,
+ch_config_versions, ch_config_changes, ch_watchlist, ch_thesis_revisions, ch_backtest_runs.
+
+    cd /srv/brotherbot && ./scripts/backup.sh && git pull --ff-only && docker compose build --no-cache app cryptohunter && docker compose up -d app cryptohunter && sleep 120 && docker compose exec -T app python -c "import app; print(app.__version__)" && docker compose exec -T cryptohunter python -m scripts.crypto_hunter_verify
+
+**Stock Hunter is untouched** (frozen per docs/STOCK_HUNTER_FREEZE.md; the 5.184 pin test still holds). The two
+hunters share only the database session, the page base template, the Telegram sender and the audit log.
+- **Namespace.** Package `cryptohunter/`, env prefix `BB_CRYPTOHUNTER_*`, URL prefix `/crypto-hunter/*` (the `/crypto`
+  path is the existing Crypto Analysis page), API `/api/v1/crypto-hunter/*` (GET only), signal prefix `CH`, compose
+  service `cryptohunter` (`python -m cryptohunter.run`), config `config/crypto_hunter.yaml` + `config/crypto_universe.yaml`,
+  nav group CRYPTO HUNTER with the eight pages, admin page `/admin/crypto-hunter`.
+- **Data (docs/CRYPTO_HUNTER_BINANCE.md).** Binance SPOT public REST only (data-api.binance.vision; api.binance.com
+  fallback): exchangeInfo, 24h tickers, book tickers, depth, klines (4h · 1h · 15m · 5m · 1d), aggTrades. No key, no
+  order endpoint, no account. Weight budget under the 6000/min limit; 429 backs off; 418 is a recorded ban. CLOSED
+  candles only (the forming candle is counted and dropped); integrity refusals (high<low, off-grid, zero volume),
+  gaps and duplicates are recorded, never repaired. **Two clock witnesses**: the box clock and `/api/v3/time`
+  must agree within 5 s or the run is SKIPPED. Witness candles (BTCUSDT/ETHUSDT) stale → STALE run, nothing qualifies.
+- **Universe snapshot** (`ch_universe`): USDT-quoted, TRADING, spot-allowed, no leveraged tokens, stablecoins/fiat
+  excluded, 24h quote volume ≥ 20M, live spread ≤ 10 bps, ≥ 60 days of 1d history, ticker fresh, top 60 by liquidity;
+  every exclusion with its reason; each scan run names the snapshot it ran on.
+- **Strategy** (UNTESTED starting values): three hard-capped families — PULLBACK_LIMIT (4h+1h trend, 15m structure,
+  LIMIT at the 1h EMA20 / swing), BREAKOUT_STOP (closed 15m break of the 1h swing with follow-through, volume and
+  aggressor side, STOP above the consolidation), RANGE_EDGE_LIMIT (4h range, 15m rejection at the edge). Levels from
+  structure bounded in 1h ATR, tick-rounded; chase guard: a crossed STOP or a passed LIMIT is MISSED — DO NOT CHASE.
+- **Gates A–E on every row that would qualify:** A data (every timeframe fresh, clock witnessed, book current),
+  B context (4h not against; market regime from the witnesses: a conflict is CONFLICT_REVIEW, a sudden move blocks),
+  C 5m confirmation, D liquidity (24h quote volume, live spread, visible depth, book-walk slippage), E levels/costs
+  (RR after estimated fees + spread + slippage ≥ 1.5; costs ≤ 0.35 R). Fees assumed 0.10 %/0.10 % (tier UNKNOWN, said
+  on every card); nothing is assumed zero — a missing fee key refuses the config. Score orders only.
+- **Limits.** 5 new setups per UTC day (DAY_LIMIT beyond), 5 NEW-setup alerts per UTC day across the whole scanner
+  (CAPPED beyond), 4 pending cards; zero is a valid day. Kill switch (`BB_CRYPTOHUNTER_ALERTS_ENABLED`, and the
+  operator switch `alerts_paused` with a reason). Synthetic rows are never alerted, even when written PENDING by hand.
+- **Lifecycle** (`ch_signals`, append-only `ch_signal_events`): NEW → ACTIVE → TRIGGERED → (TP1) → COMPLETED; INVALIDATED /
+  UNFILLED without a fill (no R); EXPIRED after a fill (marked to the close, kept apart as EXPIRED_MTM); AMBIGUOUS
+  (entry+stop or stop+target in one candle — no result). The plan is frozen at writing; a recomputation is a REVISION
+  event with original and proposed, never applied. Fill rules documented (LIMIT needs a trade-through by one tick; STOP
+  gapped fills at the open). Outcomes from the fill: MAE/MFE, horizons, gross R, cost R, net R, times.
+- **Pages.** Screener (every row with its conditions, gates, costs), Cards (max 4 pending that pass every check NOW;
+  BLOCKED when the last scan failed; MISSED — DO NOT CHASE when the price passed the entry), Signals (ledger with
+  filters), Alerts (delivery ledger, global and personal cap), Performance (seven-day report with n beside every
+  number, resolved apart from open/unfilled/ambiguous, exits split, PRELIMINARY under n=20), Universe (snapshot +
+  rules + stored coverage), Settings (subscription, active config version + hash, change log), Investment Plan
+  (verified facts vs ESTIMATE vs UNAVAILABLE; append-only thesis revisions; no signal reaches a thesis).
+- **Operations.** `python -m cryptohunter.run --once --job scan|universe|deliver|outcomes|history|health|report|replay`;
+  `scripts/crypto_hunter_verify.py` (connectivity with both clocks, freshness, book, headroom, ledger health, 7-day
+  report). Replay (`ch_backtest_runs`): validated coverage only, historical universe from stored volume, book assumed,
+  80/20 holdout spent once; labelled BACKTEST; writes no signal.
+Tests: `tests/test_crypto_hunter_5185*.py` (isolation and data integrity; lifecycle; costs/performance/alerts;
+investment/replay/pages/API) — the results are in the PR.
+
+**5.185 on the box, first real scan (2026-10-21 22:40Z): INCOMPLETE — `universe: INVALID_SYMBOL: 400 -1100 "Illegal
+characters found in parameter 'symbols'"` on the batched 24h-ticker call for the universe (the two-symbol witness call
+in the same verify run passed; connection, both clocks, freshness, book and headroom all PASS).** Same-PR fix, before
+the observation started (no real COMPLETE scan existed, so no ledger entry is owed):
+- the adapter validates every entry against Binance's published pattern `[A-Z0-9-_.]{1,20}` BEFORE a request is built
+  (an offender is a named INVALID_SYMBOL fault, never sent); on a 400 the fault now carries the SANITIZED request
+  (count, encoded length, first and last entry) and the exchange's answer;
+- the universe excludes a pattern offender with the reason, and when the exchange still refuses a batch it records the
+  fault and answers through the DOCUMENTED unbatched `/api/v3/ticker/24hr` (weight 80, filtered locally) — the same
+  endpoint, no validation bypassed, the fault on the ledger;
+- `crypto_hunter_verify --probe-symbols` asks for the real candidate list at 2 / 20 / 50 / 100 entries and bisects a
+  refusal to the smallest refused set, so the paste names the exact request, answer and offender.
+Tests: the pre-request refusal, the fallback with its ledger row, the probe's bisection.
+**Root cause, from the box (22:52Z probe):** `exchangeInfo` lists 3,696 symbols, 514 USDT/TRADING/spot candidates, and
+two of them — `币安人生USDT` and `牛来USDT` — carry non-ASCII names that Binance's own `symbols` parameter pattern
+refuses; a batch containing either is answered -1100. They are now excluded at the universe with that reason and the
+rest is requested normally. **First COMPLETE real scan: `scan-20261021-225214-bb80ac` (2026-10-21 22:52:14Z): 730
+universe rows, 27 admitted, 27 evaluated, 0 qualified, market RANGE — the observation starts here.**
+**Universe defect fix (Shyam, 2026-10-21 23:0xZ; ledger entry in docs/CRYPTO_HUNTER_PLAN.md §16):** that snapshot admitted
+stablecoin pairs (USD1USDT, RLUSDUSDT) and tokenized-stock tokens (SPCX, SOXL, SNDK, CRCL; both the plain and the trailing-B base spellings are listed).
+`config/crypto_universe.yaml` excludes them with the reason (`stablecoin` / `tokenized stock`); universe rule hash
+458e3d590ffc → 660bc7d02485; the rule is versioned apart from the thresholds (`ch_config_versions` kind universe-rule,
+per-key rows in `ch_config_changes` with both hashes and the timestamp); a rule change builds a NEW snapshot at the next
+scan and the old snapshot stays. Thresholds hash bd8f8057015d and every frozen value unchanged. The verify script adds
+a `universe summary` row ("N admitted of M · excluded by: …") and the summary keys by RULE, not by the pair's number.
+**Operator channel + nav (Shyam, 2026-10-22):** with `BB_CRYPTOHUNTER_TELEGRAM_*` empty, Crypto Hunter now USES the
+channel the box already holds under `BB_STOCKHUNTER_TELEGRAM_*` (`BB_CRYPTOHUNTER_TELEGRAM_INHERIT=false` keeps them apart);
+the health row, verify row and settings page name the SOURCE, never a value. Every message stays prefixed CRYPTO HUNTER.
+The left-menu CRYPTO HUNTER group is a fold-away, numbered group (open on its own pages). No threshold, cap or risk value moved.
+**Schema fix (2026-10-22 10:00–11:0xZ, production):** `ch_book_snapshots.last_update_id` was INTEGER; Binance's
+`lastUpdateId` is ~1.0e11, postgres refused the INSERT (`NumericValueOutOfRange`) and every scan from 10:00Z was
+INCOMPLETE (stored candles went STALE for an hour; no signal, card or alert was written from stale data — the pages said
+BLOCKED). The model is now BIGINT and the verify script has a `schema ch_book_snapshots.last_update_id` row that reads the
+LIVE column type (sqlite never objects, so a test alone could not catch it). **Migration (before the restart):**
+
+    docker compose exec -T db psql -U brotherbot -d brotherbot -c "ALTER TABLE ch_book_snapshots ALTER COLUMN last_update_id TYPE BIGINT;"
+**Book-age clock fix (Shyam's audit, 2026-10-22 11:40Z):** the first real card said "book age -21 s at writing". Root cause:
+the depth snapshot is stamped `received_at` on the provider's wall clock at the fetch, but gate A measured its age against
+the CYCLE's `now` (captured at the start, minutes earlier), so the age was negative and `<= 120` passed it. Binance REST
+depth carries no exchange timestamp (only `lastUpdateId`), so receive time is the only stamp; the box clock itself was
+witnessed (skew -0.13 s). Now: the scanner measures the age AT THE FETCH on the provider's own clock (`wall_now()`, the
+same clock that stamps `received_at`), stores it once (`evidence.book.age_s`, `ChSignal.book_age_s`), gate A requires
+`0 <= age <= max_book_age_s` and names a negative age as a clock-order fault (BLOCKED_DATA), the stored snapshot carries
+the receive time, and the strip judges the newest STORED snapshot by the gate's configured limit (120 s) instead of a
+600 s display number, saying it is the stored one (a setup is gated on a snapshot fetched for it). Labels: "trigger
+candle (closed)" vs "newest stored 5m close"; performance "in trade" vs "not yet terminal". No threshold moved; the
+cost gate (DOGEUSDT 0.51 R > 0.35 R, RR net 1.31 < 1.5) stands. Tests: negative age blocks; late-cycle fetch measured on
+the provider clock passes with the judged age on the signal; strip LIVE/STALE at the configured limit; an excluded
+base is never a candidate of a run while its open signal keeps its lifecycle.
+**Pending-card staleness fix (Shyam's audit, 2026-10-22 17:16Z):** QNTUSDT was ACTIVE, waiting for entry, window to
+17:40Z, and the cards page said "0 pending": the card judged the TRIGGER candle's age (216 min) against the 18-min data
+limit, so every pending card left the page 18 min after creation while its 4 h window was open and the lifecycle kept
+judging it (the same thing hid SOXLBUSDT at 09:57Z). The limit is for the pair's NEWEST stored closed 5m candle ("is the
+data current now?"); the plan's own age is shown ("plan age"), never judged. Read model + card label only; no lifecycle,
+fill, expiry or threshold rule moved. Test: a 41-min-old plan with fresh candles is pending, with stale candles it is
+not, and the window still ends it.
+**Daily setup limit removed (Shyam, 2026-10-22 17:5xZ, explicit decision):** `limits.max_new_setups_per_utc_day` 5 → 0
+(0 = no limit). Reason: at one or two written plans a day the 7-day review would have no sample; every QUALIFIED row is
+now written and judged on paper. The ALERT cap is a different rule and is unchanged (5 NEW-setup alerts per UTC day;
+further plans get CAPPED outbox rows, judged but not messaged). Thresholds hash **bd8f8057015d → d832372a4fed**; the
+change row (key, old, new, both hashes, timestamp) is written by the first scan after the deploy; every signal names
+the version it ran under, so the review can cut by version. No family, gate, cost, level or lifecycle value moved.
+Candidates already recorded DAY_LIMIT today stay as recorded (history is not rewritten); the next scan re-evaluates them.
 
 ## 5.184 — Stock Hunter FREEZE: the seven-day observation (2026-10-22 → 2026-10-28); the loop reads its clock per job; the report keys by gate and splits exits
 

@@ -1,0 +1,53 @@
+{% extends "dash/_base.html" %}
+{% from "dash/cryptohunter/_m.html" import num, pct, chip, dir, empty, testdata %}
+{% block content %}
+<div class="flex items-center justify-between mb-1 flex-wrap gap-2">
+  <h1 class="text-2xl font-bold text-white">📡 Crypto Signals — the ledger</h1>
+  <a href="{{ prefix }}" class="text-xs text-brand">← screener</a>
+</div>
+<p class="text-sm text-slate-500 mb-4">Every qualified setup and what became of it: NEW → ACTIVE → TRIGGERED → (TP1) → COMPLETED, or INVALIDATED / UNFILLED (never entered — no result), EXPIRED (after entry, marked to the close, kept apart) and AMBIGUOUS (no result claimed). The original plan never moves; revisions are events. Never an order.</p>
+{% include "dash/cryptohunter/_strip.html" %}
+<form method="get" action="{{ prefix }}/signals" class="bg-slate-900 border border-slate-800 rounded-xl p-3 mb-4 grid grid-cols-2 md:grid-cols-5 lg:grid-cols-10 gap-2 text-xs">
+  <label>From<input type="date" name="from" value="{{ params.get('from','') }}" class="mt-1 w-full bg-slate-800 border border-slate-700 rounded-lg px-2 py-1.5"></label>
+  <label>To<input type="date" name="to" value="{{ params.get('to','') }}" class="mt-1 w-full bg-slate-800 border border-slate-700 rounded-lg px-2 py-1.5"></label>
+  <label>Pair<input name="q" value="{{ params.get('q','') }}" class="mt-1 w-full bg-slate-800 border border-slate-700 rounded-lg px-2 py-1.5"></label>
+  <label>Direction<select name="direction" class="mt-1 w-full bg-slate-800 border border-slate-700 rounded-lg px-2 py-1.5"><option value="">Any</option>{% for d in ['BUY','SELL'] %}<option value="{{ d }}" {{ 'selected' if params.get('direction')==d }}>{{ d }}</option>{% endfor %}</select></label>
+  <label>Family<select name="family" class="mt-1 w-full bg-slate-800 border border-slate-700 rounded-lg px-2 py-1.5"><option value="">Any</option>{% for f in families %}<option value="{{ f }}" {{ 'selected' if params.get('family')==f }}>{{ f }}</option>{% endfor %}</select></label>
+  <label>Status<select name="status" class="mt-1 w-full bg-slate-800 border border-slate-700 rounded-lg px-2 py-1.5"><option value="">Any</option>{% for s in ['NEW','ACTIVE','TRIGGERED','COMPLETED','INVALIDATED','UNFILLED','EXPIRED','AMBIGUOUS'] %}<option value="{{ s }}" {{ 'selected' if params.get('status')==s }}>{{ s }}</option>{% endfor %}</select></label>
+  <label>Session<select name="session" class="mt-1 w-full bg-slate-800 border border-slate-700 rounded-lg px-2 py-1.5"><option value="">Any</option>{% for s in ['ASIA','LONDON','NEW_YORK','LATE'] %}<option value="{{ s }}" {{ 'selected' if params.get('session')==s }}>{{ s }}</option>{% endfor %}</select></label>
+  <label>Data<select name="data_label" class="mt-1 w-full bg-slate-800 border border-slate-700 rounded-lg px-2 py-1.5"><option value="">Any</option>{% for s in ['LIVE','SYNTHETIC','FIXTURE'] %}<option value="{{ s }}" {{ 'selected' if params.get('data_label')==s }}>{{ s }}</option>{% endfor %}</select></label>
+  <label>Market<select name="regime" class="mt-1 w-full bg-slate-800 border border-slate-700 rounded-lg px-2 py-1.5"><option value="">Any</option>{% for s in ['TRENDING_UP','TRENDING_DOWN','RANGE','UNKNOWN'] %}<option value="{{ s }}" {{ 'selected' if params.get('regime')==s }}>{{ s }}</option>{% endfor %}</select></label>
+  <div class="flex items-end gap-2"><label class="flex items-center gap-1 pb-2"><input type="checkbox" name="synthetic" value="0" {{ 'checked' if params.get('synthetic')=='0' }}> hide TEST DATA</label><button class="bg-brand hover:bg-brand-dark text-slate-950 font-bold px-3 py-1.5 rounded-lg">Filter</button></div>
+</form>
+{% if rows|length == 0 %}
+  {{ empty('No signals', 'No setup has qualified under these filters. A quiet table after a COMPLETE run is a quiet market; after a STALE or SKIPPED run it is a dead pipe — the strip above says which.') }}
+{% else %}
+<div class="text-xs text-slate-500 mb-2">{{ total }} signals</div>
+<div class="hidden md:block overflow-x-auto bg-slate-900 border border-slate-800 rounded-xl">
+<table class="w-full text-xs"><thead class="text-slate-500 border-b border-slate-800"><tr>
+  <th class="px-2 py-2 text-left">Created (UTC)</th><th class="px-2 py-2 text-left">Pair</th><th class="px-2 py-2">Dir</th><th class="px-2 py-2 text-left">Setup · order</th><th class="px-2 py-2 text-right">Entry</th><th class="px-2 py-2 text-right">SL</th><th class="px-2 py-2 text-right">TP1</th><th class="px-2 py-2 text-right">TP2</th><th class="px-2 py-2">Session</th><th class="px-2 py-2">Data</th><th class="px-2 py-2">Alert</th><th class="px-2 py-2">Lifecycle</th><th class="px-2 py-2 text-left">Entry</th><th class="px-2 py-2 text-right">Gross R</th><th class="px-2 py-2 text-right">Cost R</th><th class="px-2 py-2 text-right">Net R</th><th class="px-2 py-2 text-right">t→entry</th><th class="px-2 py-2 text-right">t→out</th><th class="px-2 py-2 text-left">Reason</th>
+</tr></thead><tbody>
+{% for s in rows %}{% set t = s.trade or {} %}
+<tr class="border-b border-slate-800/60 hover:bg-slate-800/40">
+  <td class="px-2 py-1.5 whitespace-nowrap">{{ s.created_at_z }}</td>
+  <td class="px-2 py-1.5 font-bold text-white"><a href="{{ prefix }}/signal/{{ s.signal_id }}">{{ s.symbol }}</a> {{ testdata(s.test_data) }} <a href="{{ prefix }}/signal/{{ s.signal_id }}/card" class="text-[10px] text-brand font-normal">card</a></td>
+  <td class="px-2 py-1.5">{{ dir(s.direction) }}</td><td class="px-2 py-1.5 whitespace-nowrap">{{ s.family }} · {{ s.order_kind }}</td>
+  <td class="px-2 py-1.5 text-right">{{ num(s.levels.entry) }}</td><td class="px-2 py-1.5 text-right text-rose-300">{{ num(s.levels.sl) }}</td><td class="px-2 py-1.5 text-right text-emerald-300">{{ num(s.levels.tp1) }}</td><td class="px-2 py-1.5 text-right text-emerald-300">{{ num(s.levels.tp2) }}</td>
+  <td class="px-2 py-1.5 text-center">{{ s.session }}</td><td class="px-2 py-1.5 text-center" title="age at creation {{ s.data_age_min }} min">{{ s.data_label }} {{ s.data_age_min }}m</td>
+  <td class="px-2 py-1.5 text-center">{% if s.alert_eligible %}{{ chip(s.alert_status) }}{% else %}<span class="text-slate-500" title="{{ s.alert_block_reason }}">display only</span>{% endif %}</td>
+  <td class="px-2 py-1.5">{{ chip(s.status) }}</td>
+  <td class="px-2 py-1.5"><div class="font-semibold text-slate-200 whitespace-nowrap" title="{{ s.entry_state_reason }}">{{ s.entry_state }}</div><div class="text-[10px] text-slate-500">{{ 'fill ' ~ num(s.fill_price) if s.fill_price else 'window to ' ~ (s.expires_at_z or '')[11:16] }}</div></td>
+  <td class="px-2 py-1.5 text-right">{% if s.result_valid %}<span class="{{ 'text-emerald-400' if s.result_r > 0 else 'text-rose-400' }}">{{ '%+.2f'|format(s.result_r) }}</span>{% elif s.result_note %}<span class="text-slate-500 text-[10px]" title="{{ s.result_note }}">{{ 'UNFILLED' if 'UNFILLED' in s.result_note else 'AMBIGUOUS' }}</span>{% else %}—{% endif %}</td>
+  <td class="px-2 py-1.5 text-right">{{ num(s.levels.cost_r, 3) }}</td>
+  <td class="px-2 py-1.5 text-right">{% if t.get('net_r') is not none %}<span class="{{ 'text-emerald-400' if t.get('net_r') > 0 else 'text-rose-400' }}">{{ '%+.2f'|format(t.get('net_r')) }}</span>{% else %}—{% endif %}</td>
+  <td class="px-2 py-1.5 text-right">{{ t.get('time_to_entry_min') if t.get('time_to_entry_min') is not none else '—' }}</td><td class="px-2 py-1.5 text-right">{{ t.get('time_to_outcome_min') if t.get('time_to_outcome_min') is not none else '—' }}</td>
+  <td class="px-2 py-1.5 max-w-[240px] truncate" title="{{ s.status_reason }}">{{ s.status_reason }}</td>
+</tr>{% endfor %}</tbody></table></div>
+<div class="md:hidden space-y-2">{% for s in rows %}
+<a href="{{ prefix }}/signal/{{ s.signal_id }}" class="block bg-slate-900 border border-slate-800 rounded-xl p-3">
+  <div class="flex justify-between"><span class="font-bold text-white">{{ s.symbol }} {{ dir(s.direction) }} {{ testdata(s.test_data) }}</span>{{ chip(s.status) }}</div>
+  <div class="text-xs text-slate-400 mt-1">{{ s.family }} · {{ s.order_kind }} · {{ s.created_at_z }} · E {{ num(s.levels.entry) }} SL {{ num(s.levels.sl) }} TP2 {{ num(s.levels.tp2) }}</div>
+  <div class="text-[11px] text-slate-300 mt-1">{{ s.decision }} · <span class="text-slate-500">{{ s.data_label }} · {{ s.session }}</span></div>
+</a>{% endfor %}</div>
+{% endif %}
+{% endblock %}

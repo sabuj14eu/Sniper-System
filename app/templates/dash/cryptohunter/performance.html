@@ -1,0 +1,60 @@
+{% extends "dash/_base.html" %}
+{% from "dash/cryptohunter/_m.html" import num, chip, empty %}
+{% block content %}
+<div class="flex items-center justify-between mb-1 flex-wrap gap-2">
+  <h1 class="text-2xl font-bold text-white">🧪 Crypto Hunter — Performance</h1>
+  <a href="{{ prefix }}/signals" class="text-xs text-brand">signals →</a>
+</div>
+<div class="bg-amber-500/10 border border-amber-500/30 rounded-xl px-4 py-3 mb-4 text-sm text-amber-300"><b>{{ perf.validation }}</b><br>
+  <span class="text-xs text-amber-200/80">Harness run: {{ perf.harness_run or 'none yet' }} · holdout: {{ perf.holdout }}. Under n=20 a cell is luck; nothing is judged before ~100; even above that no edge is claimed without out-of-sample and forward evidence.</span></div>
+{% include "dash/cryptohunter/_strip.html" %}
+{% set r = r7 %}{% set q = r.resolved %}
+<div class="bg-slate-900 border border-slate-800 rounded-xl p-4 mb-5 text-sm">
+  <div class="flex justify-between flex-wrap gap-2"><div class="font-semibold text-white">Seven-day report · {{ r.from }} → {{ r.to }} (UTC)</div><span class="px-2 py-0.5 rounded-full text-[11px] {{ 'bg-rose-500/15 text-rose-400' if q.n < 20 else 'bg-amber-500/15 text-amber-400' if q.n < 100 else 'bg-emerald-500/15 text-emerald-400' }}">{{ r.label }}</span></div>
+  <div class="grid grid-cols-2 md:grid-cols-4 gap-x-4 gap-y-1 mt-2 text-xs">
+    <div><span class="text-slate-500">Scans</span> {{ r.candidates.runs }} · <span class="text-slate-500">candidate rows</span> {{ r.candidates.total }}</div>
+    <div><span class="text-slate-500">Qualified (signals)</span> {{ r.signals.qualified }} · <span class="text-slate-500">alerts sent</span> {{ r.signals.alerted_operator_sent }} · <span class="text-slate-500">capped</span> {{ r.signals.alerts_capped }} · <span class="text-slate-500">suppressed</span> {{ r.signals.alerts_suppressed }}</div>
+    <div><span class="text-slate-500">Entries reached</span> {{ r.signals.entered }} · <span class="text-slate-500">waiting</span> {{ r.signals.waiting }} · <span class="text-slate-500">unfilled</span> {{ r.signals.unfilled }} (invalidated {{ r.signals.invalidated }} · window {{ r.signals.expired_unfilled }})</div>
+    <div><span class="text-slate-500">Resolved</span> <b class="text-white">{{ q.n }}</b> · <span class="text-slate-500">in trade (entered, not yet resolved)</span> {{ r.signals.open }} · <span class="text-slate-500">ambiguous</span> {{ r.signals.ambiguous }} · <span class="text-slate-500">expired after entry</span> {{ r.signals.expired_after_entry }}</div>
+    <div><span class="text-slate-500">Wins / losses / BE</span> {{ q.wins }} / {{ q.losses }} / {{ q.breakeven }} (n={{ q.n }})</div>
+    <div><span class="text-slate-500">Win rate</span> {{ q.win_rate_pct if q.win_rate_pct is not none else '—' }}% of {{ q.win_rate_denominator }}</div>
+    <div><span class="text-slate-500">Mean / median R (gross)</span> {{ q.mean_r if q.mean_r is not none else '—' }} / {{ q.median_r if q.median_r is not none else '—' }}</div>
+    <div><span class="text-slate-500">Gross R · est. costs R · net R</span> {{ q.gross_r if q.gross_r is not none else '—' }} · {{ q.cost_r_total if q.cost_r_total is not none else '—' }} · <b class="text-white">{{ q.net_r if q.net_r is not none else '—' }}</b> (n={{ q.n_with_cost_model }})</div>
+    <div><span class="text-slate-500">Expectancy gross / net</span> {{ q.expectancy_gross_r if q.expectancy_gross_r is not none else '—' }} / {{ q.expectancy_net_r if q.expectancy_net_r is not none else '—' }} R</div>
+    <div><span class="text-slate-500">Profit factor</span> {{ q.profit_factor if q.profit_factor is not none else '— ' ~ q.profit_factor_note }}</div>
+    <div><span class="text-slate-500">Max drawdown</span> {{ q.max_drawdown_r if q.max_drawdown_r is not none else '— ' ~ q.max_drawdown_note }}</div>
+    <div><span class="text-slate-500">TP1 / TP2 / SL / expired-MTM</span> {{ q.hits.TP1 }} / {{ q.hits.TP2 }} / {{ q.hits.SL }} / {{ q.hits.EXPIRED_MTM }}</div>
+    <div class="col-span-2 md:col-span-4"><span class="text-slate-500">Closed by</span> {% for k, n in q.by_exit.items() %}{{ k }} {{ n }}{% if not loop.last %} · {% endif %}{% else %}—{% endfor %} <span class="text-slate-500">· stop/target exits only:</span> {{ q.stop_target_only.wins }}W {{ q.stop_target_only.losses }}L (n={{ q.stop_target_only.n }}, {{ q.stop_target_only.label }}{% if q.stop_target_only.win_rate_pct is not none %}, {{ q.stop_target_only.win_rate_pct }}%, mean {{ q.stop_target_only.mean_r }} R{% endif %}) <span class="text-slate-500">· EXPIRED_MTM = marked to the candle close at the max hold, not a price the plan named</span></div>
+    <div><span class="text-slate-500">Avg time to entry / outcome</span> {{ q.avg_time_to_entry_min if q.avg_time_to_entry_min is not none else '—' }} / {{ q.avg_time_to_outcome_min if q.avg_time_to_outcome_min is not none else '—' }} min</div>
+  </div>
+  <div class="text-[11px] text-slate-500 mt-2">Rejections by gate: {% for k, n in r.candidates.rejections_by_gate.items() %}{{ k }} {{ n }}{% if not loop.last %} · {% endif %}{% endfor %} · candidate statuses: {% for k, n in r.candidates.by_status.items() %}{{ k }} {{ n }}{% if not loop.last %} · {% endif %}{% endfor %}</div>
+  <div class="text-[11px] text-slate-500 mt-1">Data quality: blocked {{ r.data_quality.blocked_data_candidates }} · stale rows {{ r.data_quality.stale_candidates }} · integrity refusals {{ r.data_quality.rejected_integrity }} · stale/incomplete runs {{ r.data_quality.stale_or_incomplete_runs }} · skipped runs {{ r.data_quality.skipped_runs }} · ambiguous outcomes {{ r.data_quality.ambiguous_outcomes }}</div>
+  {% for key in ['family','direction','pair','session','regime'] %}<div class="text-[11px] text-slate-500 mt-1">By {{ key }}: {% for k, c in r.by[key].items() %}{{ k }} {{ c.resolved }}/{{ c.signals }} ({{ c.wins }}W {{ c.losses }}L, mean {{ c.mean_r if c.mean_r is not none else '—' }} R, {{ c.label }}){% if not loop.last %} · {% endif %}{% else %}—{% endfor %}</div>{% endfor %}
+  <div class="text-[11px] text-slate-500 mt-1">{{ r.notes|join(' · ') }}</div>
+</div>
+<form method="get" class="flex gap-2 text-xs mb-4 items-end">
+  <label>From<input type="date" name="from" value="{{ d_from }}" class="mt-1 block bg-slate-800 border border-slate-700 rounded-lg px-2 py-1.5"></label>
+  <label>To<input type="date" name="to" value="{{ d_to }}" class="mt-1 block bg-slate-800 border border-slate-700 rounded-lg px-2 py-1.5"></label>
+  <button class="bg-brand text-slate-950 font-bold px-3 py-1.5 rounded-lg">Apply</button>
+  <span class="text-slate-500 ml-3">{{ perf.signals }} signals in range · {{ perf.open }} not yet terminal (waiting for entry or in trade) · {{ perf.unfilled }} unfilled · {{ perf.ambiguous }} ambiguous (kept apart from resolved)</span>
+</form>
+{% macro cell(c) -%}
+<div class="bg-slate-900 border border-slate-800 rounded-xl p-4">
+  <div class="flex justify-between"><div class="font-semibold text-white">{{ c.family if c.family is defined else '' }} {{ c.direction if c.direction is defined else '' }}</div><span class="px-2 py-0.5 rounded-full text-[11px] {{ 'bg-rose-500/15 text-rose-400' if c.n < 20 else 'bg-amber-500/15 text-amber-400' if c.n < 100 else 'bg-emerald-500/15 text-emerald-400' }}">{{ c.label }}</span></div>
+  <div class="grid grid-cols-3 gap-2 mt-2 text-xs">
+    <div><div class="text-slate-500">n</div><div class="text-white font-bold">{{ c.n }}</div></div>
+    <div><div class="text-slate-500">win rate</div><div class="text-white">{{ c.win_rate_pct if c.win_rate_pct is not none else '—' }}%</div></div>
+    <div><div class="text-slate-500">profit factor</div><div class="text-white">{{ c.profit_factor if c.profit_factor is not none else '—' }}</div></div>
+    <div><div class="text-slate-500">expectancy gross/net</div><div class="text-white">{{ c.expectancy_gross_r if c.expectancy_gross_r is not none else '—' }} / {{ c.expectancy_net_r if c.expectancy_net_r is not none else '—' }}</div></div>
+    <div><div class="text-slate-500">max drawdown</div><div class="text-white">{{ c.max_drawdown_r if c.max_drawdown_r is not none else '—' }}</div></div>
+    <div><div class="text-slate-500">gross / net R</div><div class="text-white">{{ c.gross_r if c.gross_r is not none else '—' }} / {{ c.net_r if c.net_r is not none else '—' }}</div></div>
+  </div>
+  <div class="text-[11px] text-slate-500 mt-2">{{ c.verdict }} · {% for k, n in c.by_exit.items() %}{{ k }} {{ n }} {% endfor %}</div>
+</div>
+{%- endmacro %}
+<h2 class="text-sm font-semibold text-white mb-2">By direction (never pooled)</h2>
+<div class="grid md:grid-cols-3 gap-3 mb-5">{{ cell(dict(perf.by_direction.BUY, direction='BUY')) }}{{ cell(dict(perf.by_direction.SELL, direction='SELL')) }}{{ cell(dict(perf.total, family='ALL', direction='')) }}</div>
+<h2 class="text-sm font-semibold text-white mb-2">By family × direction</h2>
+{% if perf.cells %}<div class="grid md:grid-cols-2 lg:grid-cols-3 gap-3">{% for c in perf.cells %}{{ cell(c) }}{% endfor %}</div>
+{% else %}{{ empty('No resolved trades yet', 'A cell appears when an ENTERED signal completes or expires. Unfilled and ambiguous plans never count — and a count under 20 would be luck anyway.') }}{% endif %}
+{% endblock %}

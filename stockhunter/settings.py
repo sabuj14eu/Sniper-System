@@ -63,7 +63,7 @@ class StockHunterSettings(BaseSettings):
 
     # Survivors of the coarse filter that get full bars per cycle.
     max_survivors: int = 200
-    # 5m bars are evidence for outcomes AND, since 5.186, the research ledger's bars. 90 → 400 on Shyam's
+    # 5m bars are evidence for outcomes AND, since 5.192, the research ledger's bars. 90 → 400 on Shyam's
     # approval (2026-11-05, decision 2: "preserve the original data and its provenance"): the pruner would have
     # deleted October's bars from 2027-01-18. Raising never deletes; the verify script reports the table's size.
     bars_5m_retention_days: int = 400

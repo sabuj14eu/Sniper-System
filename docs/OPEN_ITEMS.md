@@ -1,11 +1,124 @@
-## 2026-11-05 (later) — the six decisions APPROVED; research harness R1 built (5.186); day-eight baseline recorded; the runs are Shyam's to start
+## 2026-11-11 — TERMINAL 2.4.0 + PLATFORM 5.201 WITNESSED; three items left open, two next windows defined
+- **DONE, witnessed on the box (Shyam's pastes):** platform prints 5.201 (`GET /api/v1/accounts`; trade rows carry
+  `ticket`, `account_login`, `signal_id`, `comment`); terminal 2.4.0, build 42, acceptance 29 instruments,
+  2022 checks, 0 FAIL — it printed `per-account route: 2 row(s)` and `trade rows carry: ticket, account_login,
+  signal_id`. This closes the 2026-11-10 "first witness" item below.
+- **OPEN (needs Shyam's explicit yes — touches the MT5 reporter and the schema): DEMO / LIVE, used margin, margin
+  level per account.** Not stored and not sent: the reporter reads `margin`, `margin_level`, `trade_mode` from
+  `mt5.account_info()` and posts none of them. The terminal shows DEMO/LIVE UNKNOWN and NOT AVAILABLE. Design in
+  `sabuj14eu/DESKTOPINTERFACE` `docs/PLATFORM_READ_ROUTES.md` §3 (change B): three append-only heartbeat fields,
+  three nullable columns with their ALTER TABLE, both Windows reporter services updated by the bot side.
+- **OPEN (Shyam, by eye):** balance, equity, free margin, open positions and pending orders per account in the
+  terminal's Account Information tab against the MT5 terminal itself. The acceptance script proves terminal =
+  platform; only a person can prove platform = broker.
+- **OPEN (new window A): the performance and source audit.** Shyam reports a very low win rate; nothing was measured
+  when this was written. Opening prompt: `docs/NEXT_WINDOW_PROMPTS.md` §A — read-only until he approves a proposal.
+- **OPEN (new window B): the dashboard on a phone.** Presentation only. Opening prompt:
+  `docs/NEXT_WINDOW_PROMPTS.md` §B.
+- Noted, not a fault: the terminal's Smart Money Concepts overlays (2.4.0) are ITS OWN display-only studies from
+  stored closed candles — not this platform's engine output and not Pine's structure. Nothing here reads them.
+
+---
+
+## 2026-11-10 — REPORTER ALIASES (5.199/5.200): re-run PROVEN, VIX decided, the orphan raw-name rows are the one item left
+- 5.199 folds DE40 → GER40, BNBUSD → BNB, DOTUSD → DOT (append-only aliases); 5.200 renames the reporter's backfill
+  log word to "stored by the platform" (reporter 1.11.0). Both deployed; the box prints 5.200 (23:0xZ).
+- **DONE (bot side, proven 23:07Z by the receiver's own count):** the backfill re-run after the deploy. psql on
+  `candles`: GER40 33,645 · BNB 31,872 · DOT 31,808 · VIX 20,987 bars, newest 23:06–23:07Z. The first run
+  (267,846 bars) had landed before 5.199 was live and sat under raw names.
+- **DECIDED (bot side):** VIX is sent as the live contract — `VIX_X6` now (`VIX_Z6` is listed but disabled, 0 bars);
+  they roll to Z6 when X6 stops. Every contract folds onto VIX, so VIX (and DXY) is a stitched front-month series
+  with a gap at each roll. Read it as such; never smooth it.
+- **DONE-WHEN-PULLED (bot side):** reporter 1.11.0 to both Windows reporter services, from `/srv/brotherbot` after
+  the 5.200 pull.
+- **OPEN (platform): the ~97k raw-name rows (DE40 33,641 · BNBUSD 31,914 · DOTUSD 31,851) are orphans.** No page
+  reads them; they cost nothing but clarity. Remove only via `candle_audit.wipe_series` behind its backup-and-depth
+  gate, never by hand, and only now that the canonical series is proven deeper than each orphan (it is, above).
+- **OPEN (terminal, first witness for the next window):** `scripts/acceptance.sh` on the box has not run since the
+  nine symbols arrived; the registry mirror already carries them, so it should print 29 instruments and 0 FAIL.
+- Decided, not open: USTEC stays on US100 (a rename of a canonical symbol is a migration, not an alias).
+
+---
+
+## 2026-11-06 — EVIDENCE BOARD (/evidence-board) shipped as 5.197: Shyam's "CHECKLIST = YES"
+- An evidence dashboard, not a predictor: summary word from released figures only (≥3 categories voting, ≥2:1 lean,
+  else MIXED / INSUFFICIENT EVIDENCE), the preview checklist of the frozen family's inputs as first published (no
+  "our call"), the scorecard partial, data-quality line, the SAME news cards as /news from a shared partial, conflicts
+  listed, UNKNOWN listed. Separation tested: headlines cannot move the word. One GET, no write, nothing reads it.
+- 5.197 deployed; the logged-in page returned 500 on the first real event (style maps in news.html's page
+  context, not carried by the import) — fixed in 5.198 with an event seeded under test. **5.198 deployed and
+  ACCEPTED (Shyam's eyes, 2026-11-07 00:21Z):** BULLISH CONTEXT for USD (3 vs 1 of 5), 88 % released, 16 first-print
+  series, 104 events, 10 conflicts, 12 unknowns; the EVIDENCE menu group folds under TERMINAL and WORKSPACE.
+- **Shyam (00:21Z): "news does not help the system, COT does not help — is that right?" Yes, by the Evidence Law: no
+  reaction record exists for headlines or positioning, so every direction stays UNKNOWN.** PROPOSED, decision pending
+  ("ledgers yes/no"): (1) GEOPOLITICAL REACTION LEDGER — per classified event × asset, the 60/240-min move from closed
+  candles after publication, stored once, never edited; a direction word only after a cell is validated out of sample
+  (≥20; ~100 to judge). (2) COT REACTION LEDGER — per weekly report × asset, the next week's move after a positioning
+  extreme, the same way (≥20 weeks per cell). Both modelled on `macro_reactions`; no model, no gate, no engine reads
+  them; spec first (brother-developer), then build. Nothing starts without the word. Not built on purpose: any
+  probability, any new model, any change to /news, the engine, the desk, v7 or v18 (strict production boundaries).
+
+---
+## 2026-11-06 — MACRO NOWCAST ("our call" column on /macro): spec approved, P1 harness shipped (5.195), column NOT yet
+- **Shyam's yes (2026-11-06, in his words: "our system must think and tell me with different colour code; make sure all
+  data come right way")** to brother-developer `docs/MACRO_NOWCAST_SPEC_2026-11-06.md`. The target output is the
+  trader's NFP preview card made honest: leading inputs with direction, source, freshness, vintage; UNKNOWN by name
+  when proprietary (ISM, Challenger, Conference Board); our call with the consensus bar as a number; the record.
+- **5.195 ships P1:** `macro_first_prints` + `macro_nowcasts`, `app/services/macro_nowcast.py`, `scripts/macro_nowcast.py`.
+  ALFRED witnessed reachable from the box (`alfred 200`, PAYEMS vintage 2026-10-03). **Owed, in order:** (1) Shyam puts
+  the free FRED API key in .env as `BB_FRED_API_KEY` (count was 0 at 10:30Z); (2) `--job fetch` (one call per series,
+  seconds); (3) `--job backtest` per indicator, search first, Non-Farm Payrolls first; (4) holdout once per row that
+  shows a candidate; (5) the verdict per row. **NO ROBUST EDGE on a row = that row stays UNKNOWN**, a valid end.
+- Not built on purpose: the live call (P2), the column and the preview checklist (P3), consensus scoring (forward only,
+  from the calendar's stored forecasts). Friday 2026-11-07 payrolls cannot be previewed; December's is the first.
+- **First run (2026-11-06 ~11:00Z, key in .env after one placeholder round):** 16 series fetched (PAYEMS 857 first
+  prints from 1955; ADP only from 2022-09; ICSA/CCSA from 2009; PPIFES from 2014). Payrolls: `persist` MAE 171.4K vs
+  persistence 202.3K vs trailing-12 174.0K on 646 points = a smoother, NOT an edge (5.196 fixes the bar); `leading`
+  0 scored (ADP too young) → 5.196 splits over usable releases, adds the `claims` variant. **Next on the box:** deploy
+  5.196, rerun payrolls (three variants), then Unemployment, Core PCE, CPI, Housing Starts, Industrial Production,
+  Initial Claims. Today's 13:30Z payrolls: no live call (P2 not built; nothing earned it).
+- **P1 VERDICT (2026-11-06 ~11:30Z, config ca36271cefe6c159, holdout spent once by Shyam's command):** search candidates
+  Core PCE ← CPI core + PPI core (Wilson low 64 %), Housing Starts ← prior permits (55 %), CPI ← WTI + prior core
+  (51 %). Holdout: Core PCE FAILED (worse than persistence, n=30); Housing Starts MAE 83 vs 100 (n=64, Wilson 44–68 %)
+  and CPI 0.163 vs 0.169 (n=37, Wilson 38–69 %) → **CANNOT SEPARATE**. Payrolls: ADP variant NOT TESTABLE YET until
+  ~Aug 2027; claims variant worse than persistence; smoother a coin flip. Everything else NO ROBUST EDGE. **No "our
+  call" number goes on any row.** Open for Shyam only: (a) the PREVIEW CHECKLIST without a number — inputs with
+  direction/source/freshness/vintage, UNKNOWN by name when proprietary, consensus bar as z (display of facts, no
+  skill claimed); (b) silent shadow calls for Housing Starts and CPI only, shown nowhere, ~12 releases to settle.
+  Today's payrolls printed 165K vs 65K consensus; the trader's preview was right once; n=1; the system did not call it.
+- **QUEUED EXPERIMENT (from the review Shyam pasted 2026-11-06): INCREMENTAL PREDICTIVE VALUE** — technical alone vs
+  technical + macro engine vs technical + macro + event reactions, walk-forward, per asset, under the Quant Lab Law.
+  Gate: ≥20 scored events per cell in `macro_predictions` and `macro_reactions` (today: USD call n<20; most reaction
+  cells n=1). The tables already record everything it needs; the constraint is samples, not code. Not before the gate.
+
+---
+## 2026-11-05 (night) — R1 RUN AND READ (5.193): B0 + Group E on the frozen ledger = NO EDGE / INCONCLUSIVE; the loss is timing and costs
+
+- **Record:** docs/research/2026-11-05_R1_regimeL_baseline_groupE.md (eight runs, fingerprint `a8c3e984c4fa`;
+  replay = ledger 956/956). Backfill manifest `bf1d-20261105-191608` COMPLETE (0 holes, 0 fabricated).
+- **Findings that separate (interval below 0):** entries 0.25–0.50 ATR5m from the price (n=221, −0.15 R); fills
+  1–2 bars after the plan (n=72, −0.25 R). Suggestive, not decided: the hours after 10:30; VOLATILITY_EXPANSION
+  SELL; PULLBACK_RETEST BUY. E3 (with-trend) is a no-op — already enforced by the families.
+- **Nothing moves in production.** A threshold change from these cells would be dredging; they are the case for
+  R2 (regime H: Group D standalone daily plans at the next open with a daily-ATR stop), where the delay and the
+  5-minute costs stop mattering.
+- **Group B run and read (20:19Z, `rs-20261105-201951-3e6a96`):** NO EDGE / INCONCLUSIVE — daily ALIGNED keeps
+  32 % and reverses on validation; daily PARTIAL and 1-hour PARTIAL leave the mean where it was; 1-hour
+  ALIGNED never occurs on these signals (n=0). Recorded in the R1 results file §4b. **R1 is complete:** B0,
+  Group E and Group B are all run on the frozen ledger; nothing passed validation; the holdout stays sealed.
+- **Owed by this side:** R2 — the replay engine over the backfilled history (`--regime H`), Group D standalone
+  daily plans first (the test the timing cells point at), then A, C. Each a registered variant, each run
+  recorded. Nothing for Shyam to run until R2 ships.
+- **Thin ledger:** 11 sessions, a one-session holdout — it stays sealed; the ledger grows one session a day.
+
+## 2026-11-05 (later) — the six decisions APPROVED; research harness R1 built (5.192); day-eight baseline recorded; the runs are Shyam's to start
 
 - **Recorded:** the day-eight reading (FREEZE §7): NO EDGE after costs on the observation window (−0.114 R, n=285;
   176/285 exits INVALIDATED_MTM). Approval record and the reprioritisation: design §11.
 - **Built (research only, nothing routes to a signal):** `stockhunter/research/`, `scripts/stock_hunter_backtest.py`
   (regime L: B0 + diagnostics, groups E and B), `scripts/stock_hunter_backfill_daily.py`; retention 400; three
-  new tables. Deploy paste and the ordered run pastes: CHANGELOG 5.186.
-- **Owed by Shyam:** deploy 5.186; paste `--plan`; run the backfill dry-run then the real one (gaps are recorded,
+  new tables. Deploy paste and the ordered run pastes: CHANGELOG 5.192.
+- **Owed by Shyam:** deploy 5.192; paste `--plan`; run the backfill dry-run then the real one (gaps are recorded,
   nothing fabricated); paste the baseline run and the Group E run. Each reading before the next step.
 - **Owed by this side after those pastes:** read B0's diagnostics and Group E honestly (INCONCLUSIVE is likely
   at these n); then R2 — the replay engine over the backfilled history for Group D standalone daily plans first.
@@ -30,6 +143,68 @@
   Kronos (a forecasting foundation model; at most a Phase-3 Model Lab feature later, never a signal).
 - **Day-eight reading of the first observation (2026-10-29):** not pasted in this session; the ledger keeps it
   (`--report-7d --as-of 2026-10-28`). Ask for it before the harness baseline is read.
+
+## 2026-11-05 — TURNING POINT (probable TOP / BOTTOM): spec approved, P1 harness shipped (5.188), card NOT yet
+- **Shyam's yes (2026-11-05)** to brother-developer `docs/TURNING_POINT_CARD_SPEC_2026-11-05.md`. Phases, none
+  skipped: P1 offline skill test → P2 shadow calls (14 days) → P3 card on the Trade Desk per asset + Market Radar
+  column + `/turning-points` page → P4 maybe finetune as a new revision.
+- **5.188 ships P1 and the P2 read-models**, package `turning_point/`, tables `tp_calls` + `tp_config`, Kronos
+  vendored at 67b630e (MIT) with the one path-returning edit, its own image `Dockerfile.turning_point` (torch CPU)
+  behind compose profile `research` — hand-started only. **Owed on the box, in this order, one block at a time:**
+  (1) `--job measure --symbol GOLD --tf 1h` → seconds per call and the Hugging Face commit; PIN it as
+  `BB_TURNING_POINT_MODEL_REVISION` in .env (a new revision is a new population); (2) `--job skill` SEARCH over the
+  core universe, sized by (1); (3) the HOLDOUT once per cell; (4) the verdict in words. **NO ROBUST EDGE ends the
+  project as a success** and no card is built. Only an EDGE CANDIDATE that survives the holdout opens P2.
+- Not built on purpose: the hourly loop (P2 arms only after P1), the card, the API, the page. The fake sampler
+  says `sampler=fake` on every row and never counts as evidence.
+- **First measurement (5.188, GOLD 1h, 11:00Z bar, Shyam's paste):** revision `901c26c1332695a2a8f243eb2f37243a37bea320`,
+  load 9.8 s, **205 s per 32-path call on all cores**, and `p_up 1.0 / p_down 0.0 / p_range 0.0` — a FAULT, not a
+  forecast: the sampler judged re-decoded history (identical on every path) because it skipped the library's
+  `[-pred_len:]` slice. Fixed in 5.189 with a diagnostics block that names the fault; no row was stored.
+  **Sizing law from the number:** one cell of 30 search points ≈ 2 h at full CPU; the container is now capped at
+  2 CPUs / 2 threads (slower still), so the P1 run is ONE CELL AT A TIME, detached, and read back by a separate
+  block — never the whole universe in one command on the production box.
+- **Second measurement (5.189, same bar):** 32 distinct paths, final close −1.37% … +0.56% of now, p_up 0.72 /
+  p_down 0.25 / p_range 0.03, 261 s per call on 2 CPUs — the sampler is honest. **GOLD 1h SEARCH run started
+  2026-11-05 ~12:30Z** detached as container `tp_gold_1h_search` (30 points, step 24); read back with
+  `docker logs tp_gold_1h_search 2>&1 | tail -8`. 5.190 makes later runs commit per point and resume.
+- **GOLD 1h SEARCH, 30 points (done ~14:40Z, 252 s/point):** base down 0.50 / up 0.47 / none 0.03; TOP n=14 hit 0.57,
+  BOTTOM n=13 hit 0.62; Brier 0.288 / 0.274 — worse than always-the-base-rate (0.25): direction slightly above
+  chance, confidence overstated; 5/32 rows at an exact 0 or 1 (the model does express uncertainty). High-confidence
+  subset (≥0.84): 11/16 — a hypothesis for the holdout, n<20. **Verdict so far: CANNOT SEPARATE.** The candle
+  depth is years (GOLD 21,242 × 1h, 24,748 × 15m), so the holdout can give >100 points; the limit is the clock.
+- **Grid flaw found in run 2 (stopped after ~4 points):** the grid hung off the newest bar and shifted by two bars
+  between runs → near-duplicate points. 5.191 anchors the grid to the data and counts only non-overlapping points.
+  **Next:** restart GOLD 1h SEARCH at `--max-points 60` (≈30 new independent points, ~2 h), then decide the holdout.
+- **VERDICT 2026-11-06 — NO ROBUST EDGE, two cells:** GOLD 1h 58 independent points (TOP 0.32 vs 0.43, BOTTOM 0.48
+  vs 0.53, Brier 0.39/0.37); SILVER 1h 60 points back to 2016 (TOP 0.55 vs 0.53 = within noise, BOTTOM 0.30 vs 0.47,
+  Brier 0.38/0.39). Direction at chance or worse on the weakest and the strongest asset; confidence miscalibrated.
+  Holdouts NOT spent (nothing to confirm). **No card is built.** A success by the Quant Lab Law: concluded before a
+  line of UI. Rows stay in `tp_calls` as evidence (120). Open for Shyam only: a third cell (US100 1h, ~4.4 h) or a
+  NEW population (other question / other model / finetune, P4) under the same laws — neither is recommended by the
+  evidence so far. Cleanup when he says: `docker rm tp_silver_1h_search`; the research image can stay (profile only).
+
+---
+## 2026-10-21 (late night) — CRYPTO HUNTER shipped as 5.185; its observation starts at the first REAL scan
+
+- **Deployed state to establish:** `BB_CRYPTOHUNTER_ENABLED=true`, `BB_CRYPTOHUNTER_PROVIDER=binance`, the CRYPTO
+  operator channel in `.env`, then `scripts/crypto_hunter_verify` on the box. **Until that paste exists nothing about
+  the live Binance connection is verified** (the development container cannot reach Binance; the facts come from the
+  official spec, docs/CRYPTO_HUNTER_BINANCE.md).
+- **Observation (docs/CRYPTO_HUNTER_PLAN.md §16):** seven calendar days from the first COMPLETE real scan; no family,
+  threshold, cap, cost or lifecycle change; essential bug fixes only, entered in the ledger of that section.
+- **Deferred by design, not forgotten:** the WebSocket accelerator (REST is the truth; reconciliation rule exists, client
+  not shipped); fundamentals / on-chain / unlock data for the investment page (no provider configured, nothing
+  purchased — every such criterion reads UNAVAILABLE); the bulk `data.binance.vision` archive loader.
+- **Shyam's stated direction ("after this it will work automatic in the IC Markets EU MT5 account"):** NOT STARTED
+  and not to be started before the seven-day report and a harness verdict. It would be a separate executor path under
+  v7/v18's rules (signed dispatch, ticket truth, kill switch), never a code path inside Crypto Hunter — exactly as the
+  Stock Hunter note of 2026-10-21 (afternoon) says.
+- **Addendum 2026-11-10 (handoff):** the observation ran past its seven days unread; the review is to be read from the
+  box (`/crypto-hunter/performance`, `crypto_hunter_verify --report-7d --as-of <date>`), cut by config version
+  (bd8f8057015d → d832372a4fed on 2026-10-22 17:5xZ, the daily setup limit removed by Shyam's decision) and by
+  family × direction. Decisions still owed: exclude `UUSDT` as a stablecoin or not; make "max 4 pending cards" a
+  scanner gate or keep it a display cap. Full state and the opening prompt: docs/CRYPTO_HUNTER_HANDOFF.md §10–§11.
 
 ## 2026-10-21 (night) — THE FREEZE (5.184): observation 2026-10-22 → 2026-10-28, day eight 2026-10-29; two questions for the ledger
 

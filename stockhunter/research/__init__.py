@@ -1,4 +1,4 @@
-"""STOCK HUNTER RESEARCH — the harness (5.186, research-v1). RESEARCH ONLY, by construction.
+"""STOCK HUNTER RESEARCH — the harness (5.192, research-v1). RESEARCH ONLY, by construction.
 
 Reads the ledger (`sh_signals`, `sh_bars`, `sh_outcomes`) and the pre-registered registry
 (`config/stock_hunter_research.yaml`); writes ONLY `sh_research_runs`, `sh_research_holdout_spends`

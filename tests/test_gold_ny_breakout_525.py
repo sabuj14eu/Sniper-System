@@ -302,8 +302,7 @@ def test_expired_session_never_reports_as_today_active_state(client):
     _gold_session(db, "NY525X", [inside] * 30 + [4497.0, 4499.0], open_dt=open_dt)
     st = ny_state(db, "NY525X", now=_ny_close(open_dt) + timedelta(minutes=5))
     assert st["state"] == "EXPIRED" and st["phase"] == "EXPIRED"
-    # the close is 16:00 New York = 21:00 UTC in summer, 22:00 UTC in winter: read it from the session window, not a literal
-    assert st["final_phase"] == "BREAKOUT_UP" and f"NY closed at {_ny_close(open_dt):%H:%M} UTC" in st["detail"]
+    assert st["final_phase"] == "BREAKOUT_UP" and f"NY closed at {_ny_close(open_dt):%H:%M} UTC" in st["detail"]   # 21:00 UTC in summer, 22:00 in winter
     assert st["side"] is None            # history carries no live side
     _clean(db, "NY525X")
     db.close()

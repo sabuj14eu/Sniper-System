@@ -6,8 +6,9 @@
 # Nothing here is read by the scanner, the alerts, the lifecycle or any page. The registry is a
 # list of hypotheses and their hard caps — the honest count the Holm correction divides by.
 rule: research-v1
-version: 1
-design: docs/STOCK_HUNTER_RESEARCH_DESIGN.md v1
+version: 2                        # v2 (2026-11-05, before any run): Group D definitions replaced with the SOURCE wording Shyam
+                                  # supplied (design §11.4); the 40 ids, caps and every other group unchanged
+design: docs/STOCK_HUNTER_RESEARCH_DESIGN.md v1 (§3-D as amended in §11.4)
 approved_by: Shyam, 2026-11-05 (six decisions, design §11)
 production_config_version_at_registration: d019b23500e2
 
@@ -82,14 +83,18 @@ groups:
     title: seven candidate scans (daily, point in time) — as pre-filter on B0 and as a standalone daily plan
     regime: H
     cap: 14
+    # v2: the source wording (Shyam, 2026-11-05) — every scan is an END-OF-DAY scan on COMPLETED days; "today's volume"
+    # means the completed day's volume, never a partial session; US benchmark SPY (and IWM, reported apart)
     fixed:
-      uptrend: {ema_mid: 48, ema_slow: 200, direction_lookback_days: 3, min_history_days: 100}
-      knocking: {within_pct_of_52w_high: 3.0, consolidation_days: 5, consolidation_range_atr1d: 1.5}
-      quiet: {atr_short_days: 10, atr_long_days: 60, atr_ratio_max: 0.60, vol_short_days: 10, vol_long_days: 60, vol_ratio_max: 0.70}
-      tightest: {lookback_days: 10}
-      relative_strength: {return_days: 20, top_decile: 0.10, benchmark: SPY}
-      breakout_alarm: {rvol_min: 1.5}
-      surfers: {ema_fast: 13, ema_mid: 48, pullback_atr1d: 0.50}
+      evaluation: {when: completed_day_close, partial_intraday_volume: never, history_days_needed: 260}
+      uptrend: {sma_fast: 50, sma_mid: 150, sma_slow: 200, slow_rising_lookback_days: 21, min_pct_above_52w_low: 30.0, max_pct_below_52w_high: 25.0}
+      knocking: {within_pct_of_52w_high: 5.0, volume_above_avg_days: 20}
+      quiet: {within_pct_of_52w_high: 10.0, volume_below_fraction_of_avg: 0.50, volume_avg_days: 50}
+      tightest: {range_smallest_of_last_days: 7, applied_to: scans_1_to_3_same_day}
+      relative_strength: {return_days: 63, benchmark: SPY, also_report: IWM, rule: stock_pct_change_greater_than_benchmark}
+      breakout_alarm: {close_at_n_day_high: 20, volume_min_multiple_of_avg: 1.5, volume_avg_days: 50}
+      surfers: {ema_fast: 10, ema_mid: 20, both_rising_lookback_days: 3}
+      liquidity: {rule: the_universe_rule (avg dollar volume ≥ 20M, avg shares ≥ 500k, price ≥ 5) — already applied}
       standalone_plan: {entry: STOP_ABOVE_SCAN_DAY_HIGH, stop: SCAN_DAY_LOW, targets_r: [1.0, 2.0], fill_session: next, time_stop_sessions: 5}
     variants:
       - {id: D1_UPTREND_PREFILTER,   scan: 1, use: prefilter}

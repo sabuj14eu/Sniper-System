@@ -220,13 +220,15 @@ def test_alpaca_adapter_free_feed_batches_pages_and_keeps_secrets_in_headers():
 
                 # the provider's "today" is the New York date of its clipped end (5.173: this mock used the
                 # UTC date and failed between 20:00 and 24:00 New York)
-                today = to_et(datetime.now(timezone.utc) - timedelta(minutes=16)).strftime("%Y-%m-%d")
-                # Alpaca stamps a daily bar at 00:00 New York, which is 04:00Z in summer and 05:00Z in winter; the
-                # adapter dates the bar by its New York date, so a 04:00Z stamp fell on the PREVIOUS day after
-                # 2026-11-01 and "today's" bar vanished. 05:00Z is the same New York date in both seasons.
+                from stockhunter.clock import ET
+
+                today_et = to_et(datetime.now(timezone.utc) - timedelta(minutes=16))
+                today = today_et.strftime("%Y-%m-%d")
+                # a daily bar is stamped at midnight NEW YORK, which is 04:00Z in summer and 05:00Z in winter — never a fixed hour
+                today_bar = today_et.replace(hour=0, minute=0, second=0, microsecond=0).astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
                 return httpx.Response(200, json={"bars": {s_: [
-                    {"t": "2026-10-19T05:00:00Z", "o": 9, "h": 10, "l": 9, "c": 10.0, "v": 900},
-                    {"t": f"{today}T05:00:00Z", "o": 10, "h": 11, "l": 9.5, "c": 10.5 + i, "v": 1000}] for i, s_ in enumerate(syms)},
+                    {"t": "2026-10-19T04:00:00Z", "o": 9, "h": 10, "l": 9, "c": 10.0, "v": 900},
+                    {"t": today_bar, "o": 10, "h": 11, "l": 9.5, "c": 10.5 + i, "v": 1000}] for i, s_ in enumerate(syms)},
                     "next_page_token": None})
             if q.get("page_token") == "p2":
                 return httpx.Response(200, json={"bars": {"B": [{"t": "2026-10-20T13:35:00Z", "o": 1, "h": 2, "l": 0.5, "c": 1.5, "v": 7}]},

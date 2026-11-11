@@ -1,4 +1,4 @@
-"""STOCK HUNTER — one-time daily-bar backfill for research (5.186; approved by Shyam 2026-11-05, decision 1).
+"""STOCK HUNTER — one-time daily-bar backfill for research (5.192; approved by Shyam 2026-11-05, decision 1).
 
     docker compose exec -T stockhunter python -m scripts.stock_hunter_backfill_daily --dry-run
     docker compose exec -T stockhunter python -m scripts.stock_hunter_backfill_daily --days 300 --extra SPY,QQQ,IWM

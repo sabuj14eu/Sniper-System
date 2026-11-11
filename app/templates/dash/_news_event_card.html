@@ -1,0 +1,96 @@
+{# 📰 NEWS EVENT CARD — the ONE rendering of a geopolitical event (v5.197). Moved here verbatim from
+   news.html so the Evidence Board shows the identical card: one pipeline, one presentation. Imported
+   `with context` because it highlights the page's filtered asset (`news.symbol`). Any change to how an
+   event is shown happens here, once, for both pages. #}
+{# the two style maps the card uses, defined ONCE here for both pages (5.198: the board's first
+   real event crashed because these lived at the top of news.html and the import did not carry them) #}
+{% set sev_style = {'CRITICAL':'bg-rose-500/25 text-rose-200 border-rose-500/50',
+                    'HIGH':'bg-orange-500/20 text-orange-200 border-orange-500/40',
+                    'MEDIUM':'bg-amber-500/15 text-amber-200 border-amber-500/30',
+                    'LOW':'bg-slate-700/40 text-slate-300 border-slate-600/40'} %}
+{% set fresh_style = {'CURRENT':'text-emerald-300','RECENT':'text-sky-300',
+                      'STALE':'text-amber-400','HISTORICAL':'text-slate-500',
+                      'UNKNOWN':'text-amber-400'} %}
+
+{% macro event_card(f, muted=False) %}
+{% set s = f.for_symbol %}
+<div class="rounded-xl border p-3 mb-3 {{ 'border-slate-800 bg-slate-900/30 opacity-70' if muted else 'border-slate-700 bg-slate-900/60' }}">
+  <div class="flex flex-wrap items-center gap-2">
+    <span class="px-1.5 py-0.5 rounded border text-[10px] font-bold {{ sev_style.get(f.impact_class, sev_style['LOW']) }}"
+      title="how big the EVENT is — this is NOT a market direction">{{ f.impact_class }}</span>
+    <span class="text-[11px] font-bold text-fuchsia-200">{{ f.event_type }}</span>
+    {% if f.geography %}<span class="text-[11px] text-slate-400">{{ f.geography | join(' · ') }}</span>{% endif %}
+    {% if f.entities %}<span class="text-[10px] text-slate-500">{{ f.entities | join(', ') }}</span>{% endif %}
+    <span class="px-1 rounded text-[10px] bg-slate-800 text-slate-400">{{ f.status }}</span>
+    <span class="ml-auto text-[10px] font-bold {{ fresh_style.get(f.freshness.state, 'text-slate-500') }}"
+      title="{{ f.freshness.note }}">{{ 'HISTORICAL / WITHHELD' if muted else f.freshness.state }}</span>
+  </div>
+
+  <div class="text-sm text-slate-100 mt-2">{{ f.headline }}</div>
+
+  <div class="text-[11px] text-slate-400 mt-1">
+    <b class="text-slate-300">{{ f.sources | join(', ') }}</b>
+    {% if f.source_count > 1 %}
+    <span class="text-emerald-300">· corroborated by {{ f.source_count }} independent publishers</span>
+    {% endif %}
+    · published {{ f.published_at.strftime('%d %b %H:%M') }} UTC
+    {% if f.freshness.age_min is not none %}({{ f.freshness.age_min }}m ago){% endif %}
+    {% if f.updated_at %}· updated {{ f.updated_at.strftime('%d %b %H:%M') }}{% endif %}
+  </div>
+
+  <div class="text-[11px] mt-2">
+    <span class="text-slate-500">Affected assets:</span>
+    {# The selected asset is RINGED. Filtered to BTC, a row of nine
+       identical CONTEXT chips made the one the reader asked about the
+       hardest to find on the line. #}
+    {% for a in f.affected_assets %}
+    <span class="px-1 rounded text-[10px]
+      {{ 'ring-1 ring-sky-400 ' if news.symbol and a.symbol == news.symbol }}
+      {{ 'bg-sky-500/20 text-sky-200' if a.relevance == 'DIRECT' else 'bg-slate-800 text-slate-400' }}"
+      title="{{ a.reason }}">{{ a.symbol }} <span class="opacity-70">{{ a.relevance }}</span></span>
+    {% endfor %}
+    {% if not f.affected_assets %}<span class="text-slate-500">none — this event maps to no market</span>{% endif %}
+  </div>
+
+  {# ── THE TWO CONFIDENCES, SIDE BY SIDE AND NEVER MERGED ─────────────
+     "Confidence: HIGH" beside a market reads as "HIGH confidence this
+     market rises". It never meant that. Separating the rows is the
+     entire point of this block. ── #}
+  <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 mt-3 text-[11px]">
+    <div class="rounded border border-slate-800 bg-slate-950/40 p-2">
+      <div class="text-slate-500 text-[10px]">EVENT CONFIDENCE</div>
+      <div class="font-bold text-slate-200">{{ f.event_confidence }}</div>
+      <div class="text-[10px] text-slate-500">that the event is real / corroborated</div>
+    </div>
+    <div class="rounded border border-slate-800 bg-slate-950/40 p-2">
+      <div class="text-slate-500 text-[10px]">MARKET DIRECTION</div>
+      <div class="font-bold text-amber-300">{{ s.direction }}</div>
+      <div class="text-[10px] text-slate-500">
+        {% if s.implication and s.implication != 'UNKNOWN' %}
+        stated convention would imply <i>{{ s.implication }}</i> — a convention, not a measurement
+        {% else %}no convention applies{% endif %}</div>
+    </div>
+    <div class="rounded border border-slate-800 bg-slate-950/40 p-2">
+      <div class="text-slate-500 text-[10px]">DIRECTION CONFIDENCE</div>
+      <div class="font-bold text-amber-300">{{ s.direction_confidence }}</div>
+      <div class="text-[10px] text-slate-500">
+        validated out-of-sample: <b>{{ 'YES' if s.validated else 'NO' }}</b>
+        {% if not s.validated %} · n={{ s.evidence_n }}{% endif %}</div>
+    </div>
+  </div>
+
+  <div class="text-[10px] text-slate-500 mt-2">
+    <b class="text-slate-400">Why:</b> {{ f.evidence }}</div>
+  <div class="text-[10px] text-slate-600 mt-1">{{ s.direction_why }}</div>
+  <div class="text-[10px] text-slate-700 mt-1">
+    {# A bare "event_key ·" with nothing after it is worse than no line:
+       it reads as a value that failed to load. Rows ingested before the
+       column existed have none until the next reclassify. #}
+    {% if f.event_key %}event_key {{ f.event_key[:12] }}
+    {%- else %}<span title="this row predates the dedup key and has not been
+      reclassified yet">no event_key — not yet reclassified</span>{% endif %}
+    {%- if f.source_count > 1 %} · {{ f.source_count }} rows merged{% endif %}
+    {%- if f.url %} · <a href="{{ f.url }}" rel="noopener noreferrer" target="_blank"
+      class="underline hover:text-slate-500">source link</a>{% endif %}</div>
+</div>
+{% endmacro %}

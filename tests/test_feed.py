@@ -1,4 +1,4 @@
-"""v5.185 — the Signal Feed renders every mirrored verdict as a Telegram-shaped card, read-only."""
+"""v5.187 — the Signal Feed renders every mirrored verdict as a Telegram-shaped card, read-only."""
 from app.database import SessionLocal
 from app.models.trading import DecisionEvent
 
@@ -39,7 +39,7 @@ def test_feed_shows_sender_door_levels_and_verdict(user_client):
     assert "79386.91" in b and "80818.7" in b and "ticket" in b and "555001" in b
     assert "GATE-SOURCE" in b and "nginx mirror of the Pine alert" in b and "Pine (TradingView) BSv18" in b
     assert "the ARM refused" in b and "bridge HTTP 403" in b
-    assert "v18 brain (council)" in b and "the six-agent council" in b          # a v18 row: sensor from its system, door = council
+    assert "GOLD" in b and "the six-agent council" in b                         # a v18 row: its sensor is Pine BSv18, its door the council
     assert "UNKNOWN" in b                                                        # GOLD row has no levels: UNKNOWN, never 0
 
 
@@ -58,3 +58,21 @@ def test_feed_filters_by_arm_door_and_sensor(user_client):
 def test_feed_needs_a_login(client):
     r = client.get("/feed", follow_redirects=False)
     assert r.status_code in (302, 303, 307, 401, 403)
+
+
+def test_a_future_stamp_is_named_a_clock_fault_and_the_twin_has_no_door(user_client):
+    from datetime import timedelta
+    from app.models.user import utcnow
+    db = SessionLocal()
+    try:
+        db.query(DecisionEvent).filter(DecisionEvent.signal_ref == "FEED-FUT").delete(synchronize_session=False)
+        db.add(DecisionEvent(system="mt5", symbol="SILVER", tf="15m", direction="BUY", status="executed",
+                             reason="", signal_ref="FEED-FUT", event_time=utcnow() + timedelta(minutes=118),
+                             raw_payload={"system": "BS-MT5", "signal_id": "FEED-FUT", "entry": 52.748,
+                                          "sl": 52.558, "tp": 53.444}))
+        db.commit()
+    finally:
+        db.close()
+    b = user_client.get("/feed?arm=mt5&symbol=SILVER").text
+    assert "in the FUTURE" in b and "broker time read as UTC" in b and "-118 min ago" not in b
+    assert "no door" in b and "EA journal posted straight to the platform" in b and "UNKNOWN (UNKNOWN)" not in b

@@ -56,6 +56,7 @@ class Settings(BaseSettings):
     # v4.99 — Prometheus scrape credential. Empty in dev; in production
     # an empty value makes /metrics admin-session-only rather than open.
     metrics_token: str = ""
+    fred_api_key: str = ""            # v5.195 — FRED API key (free) for FIRST PRINTS (ALFRED, output_type=4); never logged
 
     brain_webhook_secret: str = "dev-brain-secret"
 

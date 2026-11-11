@@ -154,24 +154,27 @@ Objective, causal, on closed 5m bars (bull flag; bear mirrored):
 Variant grid (hard cap **4**): pole threshold {2.0, 3.0}·ATR5m × flag length {3–5, 3–8} bars. Bull and bear are
 separate experiments, never pooled, each with the full cost model and the failed-breakout count on the report.
 
-### Group D — seven candidate scans (daily, point in time, research definitions)
-These names come from a scanning vocabulary whose published definitions vary; the definitions below are the
-ones under test, written before any run. Benchmark: **SPY** (IWM is proposed for names under $2 B market cap once
-market-cap data exists; until then SPY only, disclosed). All daily values use completed days only.
-1. **Uptrend Filter**: close > EMA48 > EMA200 (daily), EMA48 UP (3 days), ≥ 100 completed days of history.
-2. **Knocking on the Door**: close within 3 % below the 52-week high (completed days), not above it, and the
-   last 5 days' range ≤ 1.5 × ATR1d (consolidation at the door).
-3. **Quiet Ones**: 10-day ATR1d ≤ 0.6 × 60-day ATR1d **and** 10-day average volume ≤ 0.7 × 60-day average volume
-   (contraction in both).
-4. **Tightest Day**: the previous completed day's range is the smallest of the last 10 days — applied ONLY to
-   names that passed scans 1–3 the same day (an intersection, so its n is small by construction and may be
-   INCONCLUSIVE).
-5. **Relative strength**: 20-day return of the stock minus 20-day return of SPY, in the top decile of the
-   admitted universe that day (ranking is within the point-in-time universe).
-6. **Breakout Alarm**: today's close above the 52-week high of completed days, with intraday RVOL ≥ 1.5 at the
-   close slot (full-day volume is used only after the close; before the close, the intraday slot RVOL).
-7. **Surfers**: close ≥ EMA13 ≥ EMA48 (daily), both UP, and today's low within 0.5·ATR1d of EMA13 (a pullback to
-   the fast average that held).
+### Group D — seven candidate scans (daily, point in time) — SOURCE WORDING (registry v2, §11.4)
+The definitions are the source's, as Shyam supplied them on 2026-11-05 before any run; the first draft of this
+section (v1 guesses) is superseded and recorded in §11.4. Every scan is an **end-of-day scan on completed
+days**: "today" means the last completed session, "today's volume" that session's full volume — never a partial
+session (point-in-time rule §2.3). Benchmark **SPY**; **IWM** reported separately for small-cap context.
+1. **Uptrend Filter**: close > SMA50; SMA50 > SMA150 > SMA200; SMA200 rising (SMA200 today > SMA200 21 sessions
+   ago); close ≥ 30 % above the 52-week low; close within 25 % of the 52-week high. Needs 260 completed days.
+2. **Knocking on the Door**: close within 5 % of the 52-week high; the day's volume above its 20-day average.
+3. **Quiet Ones**: close within 10 % of the 52-week high; the day's volume less than half its 50-day average.
+4. **Tightest Day**: the day's high-to-low range is the smallest of the last 7 days — applied ONLY to names that
+   passed scans 1–3 the same day (an intersection, so its n is small by construction and may be INCONCLUSIVE).
+5. **Stronger than the index**: the stock's 3-month (63-session) % change greater than SPY's 3-month % change
+   (the source names Nifty 50; the US benchmark is SPY, with IWM beside it).
+6. **Breakout Alarm**: close at a 20-day high (close ≥ the highest high of the prior 20 completed days) and the
+   day's volume ≥ 1.5 × its 50-day average (the source says 1.5 to 2; the lower bound is the registered value,
+   there is no second variant).
+7. **Surfers**: close above the 10-day EMA; 10-day EMA above the 20-day EMA; both rising (EMA today > EMA 3
+   sessions ago).
+Liquidity: the source's rule ("add a liquidity filter") is the universe rule already applied to every name
+(average dollar volume ≥ $20 M, average shares ≥ 500 k, price ≥ $5). "Scans find candidates; your eyes still
+make the decision" is this system's own law: a scan here is a research population, never an order.
 Each scan is tested two ways, kept apart: (i) as a **pre-filter** on B0's intraday signals (does the family edge
 improve on names the scan selected?), and (ii) as a **standalone daily plan**: BUY STOP above the scan day's
 high, stop below its low, targets 1 R / 2 R, filled only on the next session, 5-session time stop. Variant
@@ -286,9 +289,9 @@ Order after approval: backfill → B0 in regime L and H → Group E → B → A 
 
 ### 11.1 The six decisions, as given
 1. **Backfill** — approved: one-time, free plan only, ≥ 300 completed days per symbol, **gaps recorded with source
-   and fingerprint; nothing substituted or fabricated**. Built: `scripts/stock_hunter_backfill_daily.py` (5.186) —
+   and fingerprint; nothing substituted or fabricated**. Built: `scripts/stock_hunter_backfill_daily.py` (5.192) —
    insert-ignore into `sh_bars` tf 1d, every gap per symbol in `sh_data_manifests` (prefix vs holes), `--dry-run`.
-2. **Retention** — approved: `bars_5m_retention_days` 90 → 400 (5.186); the original rows stay where they are with
+2. **Retention** — approved: `bars_5m_retention_days` 90 → 400 (5.192); the original rows stay where they are with
    their `source`; the verify script's `bars storage` row reports size and the first prune date.
 3. **Seven scans** — the §3-D definitions are **locked as written**; no edit after the first run.
 4. **Benchmarks** — SPY **and IWM**, reported separately (registry `benchmarks`); IWM is backfilled with the rest.
@@ -298,7 +301,7 @@ Order after approval: backfill → B0 in regime L and H → Group E → B → A 
    baseline is recorded and reviewed** — recorded in docs/STOCK_HUNTER_FREEZE.md §7 on 2026-11-05.
 
 ### 11.2 Delivery in two research releases
-- **R1 (5.186, regime L — the ledger):** B0 with diagnostics, Group E, Group B (1-hour now; daily once the
+- **R1 (5.192, regime L — the ledger):** B0 with diagnostics, Group E, Group B (1-hour now; daily once the
   backfill has landed). The day-eight baseline is the reference; the harness recomputes it with its own cost
   passes and reports the agreement with the ledger.
 - **R2 (after the backfill and the R1 reading, regime H — replay over history):** the replay engine
@@ -322,3 +325,25 @@ number, not in the order the groups were listed:
    registry; adding it would be a registered Group F with Shyam's approval and a new registry version — never
    a silent variant.
 5. Group B daily, then A and C last (intraday on delayed data inherits every drag above).
+
+### 11.4 Group D definitions replaced with the source wording (2026-11-05, before any run; registry v2)
+Shyam supplied the source text of the seven scans after the approval ("keep the §3-D definitions exactly as
+written" was given without the source in hand). No Group D run existed, so the §3-D text and the registry's
+`groups.D.fixed` were replaced with the source's numbers (50/150/200-day averages and the 52-week band for
+the Uptrend Filter; 5 % and 20-day volume for Knocking; 10 % and half the 50-day volume for Quiet; 7 days for
+Tightest; 3-month change versus the index for Relative strength; 20-day high with 1.5 × 50-day volume for the
+Alarm; 10/20 EMA for Surfers). The 14 variant ids, the caps and the other groups are unchanged; the registry
+hash changed from v1 to v2 and every run names the hash it ran under. From here the rule stands: **no edit
+after the first run**.
+
+Also received with that text, recorded and NOT registered (each would be a Group F under a new registry
+version with Shyam's approval): the VWAP fail-and-join short (a stock under VWAP pushes into it and fails; the
+production metrics already carry `vwap`), and the VIX-implied daily range as a regime tag (VIX / 15.87 → the
+day's expected % move) — the free plan serves no VIX series, so it would need a source first.
+
+### 11.5 R1 reading (2026-11-05) — docs/research/2026-11-05_R1_regimeL_baseline_groupE.md
+B0 on the frozen ledger: NO EDGE after costs (train interval below 0 at every pass; validation flat). Group E:
+NO EDGE / INCONCLUSIVE throughout; **E3_WITH_TREND is a no-op on this ledger** because the production families
+already require the daily trend to match — the registry entry stays (the count stays honest) and the result is
+"identical to B0 by construction". The cells that separate all describe timing (distance to entry, bars to
+entry, hour of day), which is the case for R2 (regime H, Group D standalone daily plans) before A and C.

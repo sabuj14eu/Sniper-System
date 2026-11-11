@@ -42,8 +42,8 @@ cards (PENDING / IN PROGRESS / GONE) · `/stocks/signal/<id>` and `/stocks/signa
 
 | | |
 |---|---|
-| On the box now | **v5.183** (deployed 2026-10-21 ≈ 20:05–20:13Z; confirmed by the performance page rendering the seven-day block at 16:15 ET). **v5.184** = this handoff + the freeze fixes, to deploy with the paste in §3. |
-| Default branch | `claude/brother-bot-trading-platform-58o7gr` (the box's checkout at `/srv/brotherbot`) |
+| On the box now | **v5.191** (witnessed 2026-11-05 by Shyam's message and PR #85's body: the box's checkout is `claude/quirky-davinci-8wvfxd`, 5.191 deployed). **v5.192** = the research harness, merged onto that branch; deploy with the paste in CHANGELOG 5.192 — after the LIVE BEFORE COMMAND witness. |
+| The box's branch | `claude/quirky-davinci-8wvfxd` — NOT `claude/brother-bot-trading-platform-58o7gr` any more. The latter carried Stock Hunter 5.162–5.186 and diverged at the 5.185 Signal Feed commit; the research work was developed there as 5.186 and merged onto the box's branch as 5.192 (PR #88). CLAUDE.md's **LIVE BEFORE COMMAND** law exists because of exactly this: witness the branch and version on the box before any deploy line. |
 | Releases | 5.162–5.165 service · 5.166–5.174 universe/feed audits · **A** 5.175–5.178 (lifecycle, cap 3, cards) · **B** 5.179–5.182 (gate F catalysts, gates A–E, PULLBACK_RETEST) · **C** 5.183 (fill-based outcomes, frozen plan, seven-day report) · 5.184 freeze |
 | Pull requests | #74 (5.181), #75 (5.182), #76 (5.183), the PR of 5.184 — all on `sabuj14eu/Sniper-System` |
 | Version source | `app/version.py` must equal the newest `docs/CHANGELOG.md` heading (`tests/test_version_marker_552.py`) |
@@ -154,7 +154,7 @@ Tests use a sqlite test database with `SH-TEST-*` ids and `scan-test-*` runs; ne
   flock prevents two loops. A `RUNNING` run older than 10 minutes is an abandoned cycle (the next cycle proceeds).
   Database backups: `backups/` on the box (`pg_dump` before every schema change).
 
-## 9a. Research (5.186, research-v1 — see docs/STOCK_HUNTER_RESEARCH_DESIGN.md and the registry)
+## 9a. Research (5.192, research-v1 — see docs/STOCK_HUNTER_RESEARCH_DESIGN.md and the registry)
 
 `config/stock_hunter_research.yaml` is the pre-registered hypothesis space (40 variants, hashed into every run).
 `stockhunter/research/` runs regime L (the ledger): `python -m scripts.stock_hunter_backtest --plan | --baseline |

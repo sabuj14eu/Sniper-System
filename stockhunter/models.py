@@ -347,7 +347,7 @@ class ShConfigVersion(Base):
     note: Mapped[str] = mapped_column(String(240), default="")
 
 
-# ── research (5.186) — written only by the harness and the backfill; never read by the scanner ──────
+# ── research (5.192) — written only by the harness and the backfill; never read by the scanner ──────
 
 class ShResearchRun(Base):
     """One registered variant, one regime, one cost pass, one population: the cells, the deltas, the

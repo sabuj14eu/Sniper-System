@@ -1,4 +1,4 @@
-"""v5.186 — the research harness (research-v1), RESEARCH ONLY. The registry is counted and hashed; the pure
+"""v5.192 — the research harness (research-v1), RESEARCH ONLY. The registry is counted and hashed; the pure
 simulator agrees with the production lifecycle on the 5.175 fixtures; cells carry their n and interval; the
 Holm correction divides by the whole registry; splits are chronological with an embargo; the holdout is spent
 once and refused twice; the backfill records gaps and never touches a stored bar; nothing writes a signal.

@@ -1,4 +1,4 @@
-"""STOCK HUNTER RESEARCH — the harness CLI (5.186, research-v1). RESEARCH ONLY.
+"""STOCK HUNTER RESEARCH — the harness CLI (5.192, research-v1). RESEARCH ONLY.
 
     docker compose exec -T stockhunter python -m scripts.stock_hunter_backtest --plan
     docker compose exec -T stockhunter python -m scripts.stock_hunter_backtest --baseline [--cost-pass s5_c0|all]

@@ -13,13 +13,15 @@
 {# TERMINAL: the SignalMesh Terminal is a SEPARATE application (its own container,
    config and read-only data adapter) that Caddy serves under /terminal/ of this site,
    behind the same login. That one group is the only dashboard change for it. #}
+{# EVIDENCE group (v5.198, Shyam 2026-11-06): the pages that are evidence and never trade, in one fold-away
+   group — the board that keeps macro and geopolitics apart, the two feeds it draws on, positioning, the journal.
+   (A comment cannot sit inside the set expression below: Jinja forbids it.) #}
 {% set groups = [
   ('TERMINAL', [
     ('terminal','/terminal/','🖥️','Terminal'),
   ]),
   ('WORKSPACE', [
     ('live','/live','⚡','Live'),
-    ('live_journal','/live/journal','📜','Live Journal'),
     ('desk','/desk','🎛️','Trade Desk'),
     ('three_lane','/three-lane','🎯','Three-Lane Command'),
     ('hits','/hits','🎯','Hit Check'),
@@ -43,12 +45,16 @@
     ('radar','/radar','📡','Market Radar'),
     ('watchlist','/watchlist','⭐','Watchlist'),
     ('scanner','/scanner','🔍','Scanner'),
-    ('macro','/macro','🌍','Macro & News'),
-    ('news','/news','📰','News Evidence'),
-    ('external','/external','📊','Positioning (COT)'),
     ('metal','/metal','🥇','Metal Analysis'),
     ('crypto','/crypto','🪙','Crypto Analysis'),
     ('forex','/forex','💱','Forex Analysis'),
+  ]),
+  ('EVIDENCE', [
+    ('evidence_board','/evidence-board','🧾','Evidence Board'),
+    ('macro','/macro','🌍','Macro & News'),
+    ('news','/news','📰','News Evidence'),
+    ('external','/external','📊','Positioning (COT)'),
+    ('live_journal','/live/journal','📜','Live Journal'),
   ]),
   ('STRATEGY LAB', [
     ('strategy','/strategy','🧪','Strategy Builder'),
@@ -82,6 +88,16 @@
     ('stocks_universe','/stocks/universe','🌐','Universe'),
     ('stocks_settings','/stocks/settings','⚙️','Stock Alert Settings'),
   ]),
+  ('CRYPTO HUNTER', [
+    ('ch','/crypto-hunter','🔎','Crypto Screener'),
+    ('ch_cards','/crypto-hunter/cards','🗂','Crypto Cards'),
+    ('ch_signals','/crypto-hunter/signals','📡','Crypto Signals'),
+    ('ch_alerts','/crypto-hunter/alerts','🔔','Crypto Alerts'),
+    ('ch_performance','/crypto-hunter/performance','🧪','Crypto Performance'),
+    ('ch_universe','/crypto-hunter/universe','🌐','Crypto Universe'),
+    ('ch_settings','/crypto-hunter/settings','⚙️','Crypto Settings'),
+    ('ch_investment','/crypto-hunter/investment','💎','Crypto Investment Plan'),
+  ]),
   ('EXECUTION', [
     ('mt5','/mt5','🖥️','MT5 Accounts'),
     ('vps','/vps','⚡','Execution Monitor'),
@@ -113,14 +129,20 @@
 ] %}
 <aside class="md:w-60 shrink-0 border-r border-slate-800 bg-slate-950 md:h-screen md:sticky md:top-0 md:overflow-y-auto">
   <div class="p-4 font-bold text-white tracking-wide"><a href="/dashboard">🎯 BROTHER BOT</a></div>
-  <nav class="px-2 pb-6 flex md:block overflow-x-auto">
+  <nav class="px-2 pb-6 block">
+    {# v5.185 (Shyam, 2026-10-22): every group is a fold-away accordion — open on its own pages, closed elsewhere; the
+       viewer's own toggles are remembered in THIS browser only (localStorage, a convenience, never state). Icons, no numbers. #}
     {% for group, items in groups %}
-    <div class="hidden md:block px-3 pt-4 pb-1 text-[10px] font-bold tracking-[0.15em] text-slate-600">{{ group }}</div>
-    {% for key, href, icon, label in items %}
-    <a href="{{ href }}"
-       class="flex items-center gap-2 px-3 py-1.5 rounded-lg text-sm whitespace-nowrap {{ 'bg-slate-800 text-white' if active==key else 'text-slate-400 hover:text-white hover:bg-slate-900' }}">
-      <span class="w-5 text-center">{{ icon }}</span>{{ label }}</a>
-    {% endfor %}
+    {% set keys = items|map(attribute=0)|list %}
+    <details class="bb-nav-group" data-group="{{ group }}" data-active="{{ '1' if active in keys else '0' }}" {{ 'open' if active in keys }}>
+      <summary class="cursor-pointer list-none select-none flex items-center justify-between px-3 pt-3 pb-1 text-[10px] font-bold tracking-[0.15em] {{ 'text-amber-400' if active in keys else 'text-slate-500 hover:text-slate-300' }}">
+        <span>{{ group }}</span><span class="bb-caret text-[9px] transition-transform">▶</span></summary>
+      {% for key, href, icon, label in items %}
+      <a href="{{ href }}"
+         class="flex items-center gap-2 px-3 py-1.5 rounded-lg text-sm whitespace-nowrap {{ 'bg-slate-800 text-white' if active==key else 'text-slate-400 hover:text-white hover:bg-slate-900' }}">
+        <span class="w-5 text-center">{{ icon }}</span>{{ label }}</a>
+      {% endfor %}
+    </details>
     {% endfor %}
     <div class="hidden md:block border-t border-slate-800 mt-4 pt-2"></div>
     {% if user.is_admin %}
@@ -129,6 +151,11 @@
     <a href="/logout" class="flex items-center gap-2 px-3 py-1.5 rounded-lg text-sm text-slate-500 hover:text-white"><span class="w-5 text-center">🚪</span>Logout</a>
   </nav>
 </aside>
+<style>details.bb-nav-group[open] > summary .bb-caret{transform:rotate(90deg)} details.bb-nav-group > summary::-webkit-details-marker{display:none}</style>
+<script>(function(){try{var st=JSON.parse(localStorage.getItem('bb-nav-groups')||'{}');
+document.querySelectorAll('details.bb-nav-group').forEach(function(d){var g=d.dataset.group;
+if(d.dataset.active==='1'){d.open=true;}else if(Object.prototype.hasOwnProperty.call(st,g)){d.open=!!st[g];}
+d.addEventListener('toggle',function(){st[g]=d.open;try{localStorage.setItem('bb-nav-groups',JSON.stringify(st));}catch(e){}});});}catch(e){}})();</script>
 <main class="flex-1 min-w-0 p-4 md:p-8">
 {# v4.3 MARKET CLOCK — on every page, anchored to the SERVER's clock at
    render time. The browser only ticks it forward, so a wrong device clock

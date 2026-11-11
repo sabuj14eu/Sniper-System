@@ -1,0 +1,26 @@
+# v5.188 — TURNING POINT research image: the platform code + torch (CPU) + the vendored Kronos.
+# A SEPARATE image so torch and the weights never enter the web image, and a crashed model
+# never takes the dashboard down (spec §5). Same database, same .env, writes only tp_* tables.
+FROM python:3.12-slim
+
+ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 HF_HOME=/srv/brotherbot/models
+
+WORKDIR /srv/brotherbot
+
+COPY requirements.txt requirements-turning_point.txt ./
+RUN pip install --no-cache-dir -r requirements.txt \
+ && pip install --no-cache-dir --index-url https://download.pytorch.org/whl/cpu "torch>=2.0" \
+ && pip install --no-cache-dir -r requirements-turning_point.txt
+
+COPY config ./config
+COPY app ./app
+COPY scripts ./scripts
+COPY stockhunter ./stockhunter
+COPY cryptohunter ./cryptohunter
+COPY turning_point ./turning_point
+
+RUN mkdir -p /srv/brotherbot/models /srv/brotherbot/state
+RUN useradd -m brotherbot && chown -R brotherbot /srv/brotherbot
+USER brotherbot
+
+CMD ["python", "-m", "turning_point.run", "--job", "measure"]

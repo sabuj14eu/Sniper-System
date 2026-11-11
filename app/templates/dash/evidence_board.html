@@ -1,0 +1,102 @@
+{% extends "dash/_base.html" %}
+{% from "dash/_news_event_card.html" import event_card, sev_style, fresh_style with context %}
+{% block content %}
+{# 🧾 EVIDENCE BOARD (v5.197) — two evidence types on one page, kept apart. Display and read-only. #}
+{% set s = p.summary %}
+{% set word_style = {'BULLISH CONTEXT':'text-emerald-300 border-emerald-700', 'BEARISH CONTEXT':'text-rose-300 border-rose-700',
+                     'MIXED EVIDENCE':'text-amber-300 border-amber-700', 'INSUFFICIENT EVIDENCE':'text-slate-300 border-slate-600'} %}
+<h1 class="text-xl font-bold text-white">🧾 Evidence Board — macro &amp; geopolitical evidence</h1>
+<p class="text-[11px] text-slate-500 mt-1 mb-4">{{ p.authority }} · {{ p.rule }} · as of {{ p.as_of.strftime('%d %b %H:%M') }} UTC</p>
+
+{# ── 1. OVERALL CONTEXT SUMMARY — released figures only ─────────────────── #}
+<div class="rounded-xl border {{ word_style.get(s.word, 'border-slate-600') }} bg-slate-900/70 p-4 mb-5">
+  <div class="flex flex-wrap items-baseline gap-3">
+    <span class="text-2xl font-black {{ word_style.get(s.word, 'text-slate-300').split(' ')[0] }}">{{ s.word }}</span>
+    <span class="text-xs text-slate-400">{{ s.why }}</span>
+  </div>
+  <div class="text-[11px] text-slate-500 mt-2">{{ s.scope }}</div>
+  <div class="text-[11px] text-slate-400 mt-1">
+    {% for name, verdict, n in s.votes %}<span class="mr-3">{{ name }}: <b class="{{ 'text-emerald-300' if verdict == 'USD Bullish' else 'text-rose-300' if verdict == 'USD Bearish' else 'text-slate-300' }}">{{ verdict }}</b> (n={{ n }})</span>{% endfor %}
+    {% if not s.votes %}<span>no category carries a validated figure</span>{% endif %}
+  </div>
+  <div class="text-[11px] text-slate-500 mt-2">
+    geopolitical: <b class="text-slate-300">{{ news.counts.current }} CURRENT · {{ news.counts.recent }} RECENT</b> events, market direction <b>UNKNOWN</b> on every one — they do not enter this word.
+    {% if p.engine.snap_ready %}· engine assessment (weights are defaults, not validated): USD <b class="text-slate-300">{{ p.engine.assets.USD.word if p.engine.assets and p.engine.assets.USD else 'UNKNOWN' }}</b>{% else %}· engine snapshot {{ p.engine.snap_state or 'UNAVAILABLE' }}{% endif %}
+  </div>
+</div>
+
+{# ── at a glance: the five questions ─────────────────────────────────────── #}
+<div class="grid md:grid-cols-5 gap-2 mb-6 text-[11px]">
+  <a href="#economic" class="rounded-lg border border-slate-700 bg-slate-900/60 p-2 hover:border-slate-500"><div class="text-slate-500">economic evidence</div><div class="text-slate-200 font-semibold">{{ b.coverage.released_pct }}% released · {{ p.quality.first_print_series }} series with first prints</div></a>
+  <a href="#geo" class="rounded-lg border border-slate-700 bg-slate-900/60 p-2 hover:border-slate-500"><div class="text-slate-500">geopolitical events</div><div class="text-slate-200 font-semibold">{{ news.counts.events }} events · {{ news.counts.current }} current · feed {{ news.feed.state }}</div></a>
+  <a href="#sources" class="rounded-lg border border-slate-700 bg-slate-900/60 p-2 hover:border-slate-500"><div class="text-slate-500">freshness &amp; reliability</div><div class="text-slate-200 font-semibold">calendar {{ b.calendar.age_min if b.calendar.age_min is not none else '?' }} min · FRED {{ (p.quality.fred or {}).get('state', 'UNKNOWN') }} · revisions seen {{ p.quality.revisions_seen }}</div></a>
+  <a href="#conflicts" class="rounded-lg border border-slate-700 bg-slate-900/60 p-2 hover:border-slate-500"><div class="text-slate-500">where evidence conflicts</div><div class="text-slate-200 font-semibold">{{ p.conflicts | length }} conflict(s)</div></a>
+  <a href="#unknown" class="rounded-lg border border-slate-700 bg-slate-900/60 p-2 hover:border-slate-500"><div class="text-slate-500">what remains UNKNOWN</div><div class="text-slate-200 font-semibold">{{ p.unknowns | length }} item(s)</div></a>
+</div>
+
+{# ── A. ECONOMIC / MACRO EVIDENCE ────────────────────────────────────────── #}
+<h2 id="economic" class="text-sm font-bold text-slate-200 mb-1">A · Economic / macro evidence</h2>
+<p class="text-[11px] text-slate-500 mb-3">released figures with their source, publication time, freshness and validation state; previous and expected where the calendar carries them; first prints as published, never revised in place.</p>
+
+{% if p.upcoming %}
+<div class="rounded-xl border border-slate-700 bg-slate-900/60 p-3 mb-4 text-xs">
+  <div class="font-bold text-slate-300 mb-1">📋 PREVIEW CHECKLIST — releases inside {{ 7 }} days, with the named leading inputs as first published</div>
+  <div class="text-[11px] text-slate-500 mb-2">facts, no call: the macro-nowcast test (2026-11-06) found no row that earned one. Each input: value · period · published · age · direction vs the print before. Proprietary inputs read UNKNOWN by name.</div>
+  {% for u in p.upcoming %}
+  <div class="border-t border-slate-800 pt-2 mt-2">
+    <div class="flex flex-wrap items-baseline gap-2">
+      <b class="text-slate-200">{{ u.label }}</b><span class="text-slate-500">{{ u.category }}</span>
+      <span class="text-slate-400">{{ u.at.strftime('%a %d %b %H:%M') }} UTC · in {{ u.in_h }} h</span>
+      <span class="text-slate-400">consensus <b class="text-slate-200">{{ u.consensus if u.consensus is not none else 'UNKNOWN' }}</b> · previous <b class="text-slate-200">{{ u.previous if u.previous is not none else 'UNKNOWN' }}</b> · if consensus holds: {{ u.consensus_implies }}</span>
+    </div>
+    {% if u.checklist.inputs %}
+    <table class="w-full mt-1 text-[11px]"><thead class="text-slate-600 uppercase text-[10px]"><tr><th class="text-left">input</th><th class="text-left">latest first print</th><th class="text-left">period</th><th class="text-left">published</th><th class="text-left">freshness</th><th class="text-left">vs prior print</th><th class="text-left">source</th></tr></thead>
+    <tbody>{% for it in u.checklist.inputs %}<tr class="border-t border-slate-800/60">
+      <td class="font-mono text-slate-300">{{ it.input }}</td><td class="text-slate-200">{{ '%.4g' % it.value }}</td><td class="text-slate-400">{{ it.period }}</td><td class="text-slate-400">{{ it.released_on }}</td>
+      <td class="{{ 'text-emerald-300' if it.fresh == 'FRESH' else 'text-amber-300' }}">{{ it.fresh }} · {{ it.age_days }} d</td>
+      <td class="{{ 'text-emerald-300' if it.direction == '↑' else 'text-rose-300' if it.direction == '↓' else 'text-slate-400' }}">{{ it.direction }}{% if it.change is not none %} {{ '%+.4g' % it.change }}{% endif %}</td>
+      <td class="text-slate-500">{{ it.source }}</td></tr>{% endfor %}</tbody></table>
+    {% else %}<div class="text-[11px] text-slate-500 mt-1">no named leading inputs for this release{% if not u.checklist.in_family %} (not in the frozen family){% endif %}</div>{% endif %}
+    {% for x in u.checklist.unknown %}<div class="text-[11px] text-amber-300/80">UNKNOWN — {{ x.input }}: {{ x.why }}</div>{% endfor %}
+  </div>
+  {% endfor %}
+</div>
+{% else %}
+<div class="rounded-xl border border-slate-800 bg-slate-900/40 p-3 mb-4 text-[11px] text-slate-500">no scorecard indicator has a release scheduled inside 7 days (or the calendar carries none yet)</div>
+{% endif %}
+
+{% include "dash/_macro_scorecard.html" %}
+
+<div id="sources" class="rounded-xl border border-slate-700 bg-slate-900/60 p-3 mb-6 text-[11px] text-slate-400">
+  <div class="font-bold text-slate-300 mb-1">data quality, revisions and missing observations</div>
+  <div>feed actuals: {{ (p.quality.feed_actuals or {}).get('state', 'UNKNOWN') }} · official series (FRED): {{ (p.quality.fred or {}).get('state', 'UNKNOWN') }}{% if (p.quality.fred or {}).get('age_h') is not none %} ({{ p.quality.fred.age_h }} h ago){% endif %} · revisions seen in this store: {{ p.quality.revisions_seen }} · series with first prints: {{ p.quality.first_print_series }}</div>
+  {% if p.engine.snap_ready and p.engine.data_completeness %}<div class="mt-1">engine data completeness: {{ p.engine.data_completeness.pct if p.engine.data_completeness.pct is defined else p.engine.data_completeness }} · weights: defaults, not validated by evidence</div>{% endif %}
+</div>
+
+{# ── B. GEOPOLITICAL NEWS EVIDENCE — the same cards as /news ─────────────── #}
+<h2 id="geo" class="text-sm font-bold text-slate-200 mb-1">B · Geopolitical news evidence</h2>
+<p class="text-[11px] text-slate-500 mb-2">{{ news.authority }}</p>
+<div class="rounded-xl border border-slate-700 bg-slate-900/60 p-3 mb-3 text-xs">
+  <div class="flex flex-wrap items-center gap-3">
+    <span class="text-slate-300"><b>{{ news.counts.events }}</b> events across all assets</span>
+    <span class="text-emerald-300">{{ news.counts.current }} CURRENT</span><span class="text-sky-300">{{ news.counts.recent }} RECENT</span>
+    <span class="text-amber-400">{{ news.counts.stale }} STALE</span><span class="text-slate-500">{{ news.counts.withheld }} HISTORICAL / WITHHELD</span>
+    <span class="ml-auto {{ 'text-emerald-300' if news.feed.state == 'LIVE' else 'text-amber-300' }}">feed {{ news.feed.state }}{% if news.feed.age_min is not none %} · {{ news.feed.age_min }}m{% endif %}</span>
+    <a href="/news" class="text-sky-300 hover:text-white">open /news with asset filters →</a>
+  </div>
+  <div class="text-[11px] text-slate-500 mt-1">{{ p.separation }}</div>
+</div>
+{% for f in news.events[:40] %}{{ event_card(f) }}{% endfor %}
+{% if news.events | length > 40 %}<div class="text-[11px] text-slate-500 mb-4">{{ news.events | length - 40 }} more on <a href="/news" class="text-sky-300">/news</a></div>{% endif %}
+
+{# ── C. WHERE THE EVIDENCE CONFLICTS ─────────────────────────────────────── #}
+<h2 id="conflicts" class="text-sm font-bold text-slate-200 mt-6 mb-1">C · Where the evidence conflicts</h2>
+{% if p.conflicts %}<ul class="text-[11px] text-slate-300 mb-6 list-disc ml-4">{% for c in p.conflicts %}<li><b class="text-amber-300">{{ c.kind }}</b> — {{ c.what }}</li>{% endfor %}</ul>
+{% else %}<div class="text-[11px] text-slate-500 mb-6">no conflict detected among validated rows and engine components</div>{% endif %}
+
+{# ── D. WHAT REMAINS UNKNOWN ─────────────────────────────────────────────── #}
+<h2 id="unknown" class="text-sm font-bold text-slate-200 mb-1">D · What remains UNKNOWN</h2>
+<ul class="text-[11px] text-slate-400 mb-6 list-disc ml-4">{% for u in p.unknowns %}<li><span class="text-slate-500">{{ u.area }}:</span> {{ u.what }}</li>{% endfor %}</ul>
+
+<div class="text-[10px] text-slate-600 border-t border-slate-800 pt-3">{{ news.severity_is_not_direction }}<br>{{ news.direction_policy }}<br>{{ p.authority }}</div>
+{% endblock %}

@@ -1,6 +1,6 @@
 {% extends "dash/_base.html" %}
 {% block content %}
-{# 🎯 SIGNAL FEED (v5.185) — READ-ONLY mirror of every verdict v7 and the brain posted, newest first,
+{# 🎯 SIGNAL FEED (v5.186) — READ-ONLY mirror of every verdict v7 and the brain posted, newest first,
    in the words the Telegram line uses. Nothing here is computed, cleared, widened or dispatched. #}
 <div class="flex items-start justify-between flex-wrap gap-2 mb-4">
   <div>
@@ -55,7 +55,7 @@
     <div class="text-white font-semibold">🎯 {{ c.sensor }} {{ c.direction }} signal · <span class="text-lg">{{ c.symbol }}</span></div>
     <div class="text-right shrink-0">
       <span class="text-xs font-semibold rounded px-1.5 py-0.5 bg-{{ c.tone }}-900/60 text-{{ c.tone }}-300">{{ c.stance }}</span>
-      <div class="text-[10px] text-slate-500">{{ c.arm }} · {% if c.age_min is not none %}{{ c.age_min }} min ago{% else %}time UNKNOWN{% endif %}</div>
+      <div class="text-[10px] text-slate-500">{{ c.arm }} · {% if c.clock_ahead_min %}<span class="text-rose-300">⚠ stamped {{ c.clock_ahead_min }} min in the FUTURE — broker time read as UTC; a clock fault, not a market fact</span>{% elif c.age_min is not none %}{{ c.age_min }} min ago{% else %}time UNKNOWN{% endif %}</div>
     </div>
   </div>
   <div class="text-xs text-slate-300 mt-2">From: <b>{{ c.sensor_words }}</b></div>
