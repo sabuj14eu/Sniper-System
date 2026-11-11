@@ -1,3 +1,28 @@
+## 5.201 — READ API: one row per MT5 account (`GET /api/v1/accounts`); trade rows name their ticket, account and attributed signal
+
+**No schema change.** No strategy, threshold, gate, cost, cap or lifecycle rule changes. No reporter change. Read
+routes only: one new GET and append-only keys on two existing GETs. Nothing here writes, dispatches or routes.
+
+    cd /srv/brotherbot && git pull --ff-only && docker compose build --no-cache app && docker compose up -d app && sleep 60 && docker compose exec -T app python -c "import app; print(app.__version__)"
+
+- **Why (terminal acceptance, 2026-11-11, production):** the SignalMesh Terminal 2.1.0 run printed `no per-account
+  route at /api/v1/accounts (HTTP 404)` and `trade rows carry: ticket (ABSENT), account_login (ABSENT), signal_id
+  (ABSENT)`. With two MT5 accounts reporting, the only account figure the read API offered was `/portfolio`, a SUM
+  over both, so the terminal showed one COMBINED total; and the trade→signal link that attribution-v1 has kept in
+  `trades.signal_id` since 5.34 could not be read by any API consumer.
+- **`GET /api/v1/accounts`** (read scope): one row per `mt5_accounts` row of the key's user — `login, broker, server,
+  platform, currency, status, online, last_heartbeat, balance, equity, free_margin, floating_pnl`. Columns verbatim;
+  `online` is `MT5Account.is_online` (a heartbeat under 300 s, Iron Rule 5). Never summed. No password, no password
+  kind. Demo/live, used margin and margin level are NOT stored by this platform and are therefore absent from the
+  row, not guessed.
+- **`GET /api/v1/trades`**, four more keys per row: `ticket`, `account_login`, `signal_id` (the attributed signal's
+  public id, or null — the link is read, never inferred), `comment`. Existing keys unchanged.
+- **`GET /api/v1/signals`**, three more keys per row: `reason`, `market_structure`, `outcome`, verbatim columns.
+- `/portfolio` is unchanged and stays the total.
+- Tests: `tests/test_api_accounts_5201.py` — auth (no key / bad key 401, read-only key 200), another user's
+  accounts and trades never appear, no credential key in any row, rows equal the columns and are not summed,
+  `signal_id` is null for an unattributed trade and the signal's own id for an attributed one, GET changes nothing.
+
 ## 5.200 — REPORTER 1.11.0: the backfill log says "stored by the platform"; the pre-5.199 backfill sits under raw names (OPEN_ITEMS)
 
 **No schema change.** No strategy, threshold, gate, cost, cap or lifecycle rule changes. Platform code unchanged

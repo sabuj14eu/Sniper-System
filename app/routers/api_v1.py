@@ -124,6 +124,34 @@ def portfolio(db: Session = Depends(get_db), user: User = Depends(api_user)):
     return analytics.portfolio_totals(db, user.id)
 
 
+@router.get("/accounts")
+def accounts(db: Session = Depends(get_db), user: User = Depends(api_user)):
+    """v5.201 — ONE ROW PER MT5 ACCOUNT, as the reporter heartbeats left it.
+
+    `/portfolio` is a SUM over these rows, which is the right number for a
+    total and the wrong one for a reader that must not mix a demo account
+    with a live one. This returns the rows themselves. It computes nothing
+    and never sums: every value is the column the account heartbeat wrote,
+    and `online` is `MT5Account.is_online` — a fresh heartbeat, never "the
+    endpoint answered" (Iron Rule 5).
+
+    Read-only (GET, `api_user`). No credential leaves here: not the
+    password, not its kind. What this platform does not store about an
+    account — demo or live, used margin, margin level — is ABSENT from the
+    row rather than guessed, so a reader shows NOT AVAILABLE."""
+    rows = db.query(MT5Account).filter_by(user_id=user.id).order_by(MT5Account.id).all()
+    return [
+        {
+            "login": a.login, "broker": a.broker, "server": a.server, "platform": "mt5",
+            "currency": a.currency, "status": a.status, "online": a.is_online,
+            "last_heartbeat": a.last_heartbeat_at.isoformat() if a.last_heartbeat_at else None,
+            "balance": a.balance, "equity": a.equity,
+            "free_margin": a.free_margin, "floating_pnl": a.floating_pnl,
+        }
+        for a in rows
+    ]
+
+
 @router.get("/stats")
 def stats(db: Session = Depends(get_db), user: User = Depends(api_user)):
     report = analytics.full_report(db, user.id)
@@ -137,6 +165,13 @@ def trades(status: str = "", limit: int = 50, db: Session = Depends(get_db), use
     if status:
         q = q.filter_by(status=status)
     rows = q.order_by(Trade.open_time.desc()).limit(min(limit, 200)).all()
+    # v5.201 — append-only: WHICH broker row this is and WHICH decision it is
+    # attributed to. All four already sit on the row; `signal_id` is the
+    # signal's public id through the link attribution-v1 set (v5.34) and is
+    # None for a row nothing was ever attributed to — never inferred here.
+    ids = {t.signal_id for t in rows if t.signal_id}
+    sig_ids = dict(db.query(Signal.id, Signal.signal_id).filter(Signal.id.in_(ids)).all()) if ids else {}
+    logins = dict(db.query(MT5Account.id, MT5Account.login).filter_by(user_id=user.id).all())
     return [
         {
             "id": t.id, "symbol": t.symbol, "direction": t.direction, "lots": t.lots,
@@ -144,6 +179,10 @@ def trades(status: str = "", limit: int = 50, db: Session = Depends(get_db), use
             "status": t.status, "profit": t.net_profit, "session": t.session,
             "open_time": t.open_time.isoformat() if t.open_time else None,
             "close_time": t.close_time.isoformat() if t.close_time else None,
+            "ticket": t.ticket or None,
+            "account_login": logins.get(t.account_id),
+            "signal_id": sig_ids.get(t.signal_id),
+            "comment": t.comment or None,
         }
         for t in rows
     ]
@@ -158,6 +197,9 @@ def signals(limit: int = 50, db: Session = Depends(get_db), user: User = Depends
             "direction": s.direction, "entry": s.entry, "sl": s.sl, "tp1": s.tp1, "tp2": s.tp2,
             "rr": s.rr, "grade": s.grade, "status": s.status, "confidence": s.confidence,
             "council": s.council_votes, "created_at": s.created_at.isoformat(),
+            # v5.201 — append-only, verbatim columns: why the brain decided, the
+            # structure word it stored, and the recorded outcome ("" = none yet).
+            "reason": s.reason, "market_structure": s.market_structure, "outcome": s.outcome,
         }
         for s in rows
     ]
