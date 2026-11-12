@@ -1466,6 +1466,41 @@ mirror) path writes `ts` from the broker clock for ETH rows; platform:
 event_time > created_at + interval '30 minutes' order by id desc limit 20`
 names every offender.
 
+
+
+## The Pine twin's journal on the platform (opened 2026-10-11)
+
+`BrotherSniperULTIMATE_v18_MT5.mq5` (NRTR repo) journals to
+`/webhooks/brain/signal` under `system: BS-MT5` with the Pine's payload fields
+and the platform's status words (pending / executed / closed / cancelled) and
+outcomes (win / loss / be / open). The rows land on the signal pages today with
+no platform change. What is NOT built: a performance matrix for it like the
+NQ-EA one (`services/ea_performance.py` reads `NQ-EA` only; the twin's
+vocabulary is type SMART_SCALP / PULLBACK + outcome, not plan kinds). Build it
+only when the twin has n >= 20 closed fills to show, and keep it a separate
+population from v18 / v7 / NQ-EA (Evidence Authority). The label `BS-MT5`
+deliberately contains neither "18" nor "v7": `normalize_system` must never fold
+it into the brain streams - a test for that belongs with the matrix.
+
+## NRTR EAs → Windows VPS, real account (opened 2026-10-10, Shyam's decision)
+
+Shyam moves the three NRTR EAs (metal 1.9.4, crypto 1.3.4, forex 1.0.5)
+from his local computer to the Windows VPS on his own REAL account, after
+a home-internet outage left positions with only the broker SL. A third,
+separate MT5 terminal, separate data folder, not the executors' accounts
+(52901228 / 52834417), magic 180915-180917. Telemetry from the real
+account is stored and red-flagged by the platform (`InpTelemetryDemoOnly
+= false`, explicit decision). Ask and boundary written for the bot side
+in `docs/MESSAGE_TO_BOT_SIDE_2026-10-10.md`. Done when `/metal`, `/crypto`
+and `/forex` read FRESH from the VPS terminal with the REAL flag and the
+executors' ticket counts are unchanged.
+
+Waiting for Shyam's "go" on the EA side: SOFT STOP (disaster SL sized
+for the lot + a soft stop the smart exit manages) and the stop-out
+autopsy (MAE / MFE and would-TP-at-2.0/2.5/3.0-ATR per stopped trade).
+Evidence Law: no input change on the table of recommended wider stops
+until the autopsy has n >= 100.
+
 ## 📏 THE THREE UNKNOWN ROWS on the alignment card (v5.108, 2026-10-03)
 
 Each now says why in numbers (CHANGELOG 5.108). What FILLS them, by owner:
