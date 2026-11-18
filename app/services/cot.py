@@ -24,7 +24,10 @@ on this system's data (Evidence Law: n>=20 to believe, ~100 to judge).
 So this module renders NUMBERS and their week-on-week change, labels them
 DATA, and emits no BULLISH / BEARISH word. It is CURRENT EVIDENCE on the
 alignment card (what is happening), never a counted source. No lane,
-planner, council, slot or executor imports it (tested).
+planner, council, slot or executor imports it (tested). v5.202, on
+Shyam's delegation of 2026-11-18: NOTHING THAT CAN REACH AN EXECUTOR
+READS IT; THE RESEARCH LAYER RECORDS IT — the board is also handed out
+verbatim by `GET /api/v1/positioning/cot`, as non-voting context.
 
 FRESHNESS. The cadence is weekly: a report whose Tuesday is more than
 FRESH_DAYS old is STALE (the next Friday has passed without a newer row —
@@ -623,8 +626,9 @@ def board(db: Session, symbol: str = "", now: datetime | None = None) -> dict:
                        "source URL", "ingestion timestamp", "report age"),
             "alignment_contribution": 0,
             "authority": ("weekly positioning counts from the CFTC, shown as numbers with their week-on-week change; "
-                          "no direction is read from them here, no engine reads them, and they count for nothing on "
-                          "the alignment — context for a human, never a signal"),
+                          "no direction is read from them here, nothing that can reach an executor reads them (the "
+                          "research layer records them as non-voting context), and they count for nothing on "
+                          "the alignment — context, never a signal"),
             "cftc_url": "https://www.cftc.gov/MarketReports/CommitmentsofTraders/index.htm"}
 
 

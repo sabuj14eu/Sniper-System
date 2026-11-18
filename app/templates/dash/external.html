@@ -21,7 +21,8 @@
     Measured positioning, weekly, from the CFTC: who held how many contracts on the report date.
     <b class="text-amber-300">POSITIONING EVIDENCE — NOT A TRADING SIGNAL.</b>
     It is slow-moving background context for the swing lane, never an entry-timing input; no
-    direction is read from it here, no engine reads it, and it creates no entry, stop or target.
+    direction is read from it here, nothing that can reach an executor reads it (the research layer
+    records it as non-voting context), and it creates no entry, stop or target.
     The validated production plan on the Trade Desk remains the only executable decision.
   </p>
   <p class="text-[11px] text-slate-500 mt-1">COT → positioning context → the alignment's background layer. Never COT → BUY/SELL → order.</p>

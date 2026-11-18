@@ -60,8 +60,20 @@
 <div class="text-sm text-amber-400 font-semibold">WAIT</div>
 <div class="text-xs text-slate-500 mt-1">
   {% if (c or {}).get('reasons') %}blocked by: {{ c.get('reasons') | join(' · ') }}{% else %}no levels{% endif %}</div>
+{{ stale_word(c) }}
 {% if (c or {}).get('note') %}<div class="text-[11px] text-slate-600 mt-1">{{ c.get('note') }}</div>{% endif %}
 <div class="text-[11px] text-slate-600 mt-1">Never manufactured to fill the box.</div>
+{%- endmacro %}
+
+{#- v5.202 — the learned clock's word BESIDE a stale gate (stale-context-v1).
+    Vocabulary: SCHEDULED BREAK / NOT A BREAK / BREAK UNKNOWN. It explains
+    the silence; it never un-stales the lane — the gate is unchanged. -#}
+{% macro stale_word(c) -%}
+{%- set sc = (c or {}).get('stale_context') -%}
+{% if sc and sc.get('word') %}
+<div class="text-[11px] mt-1 {{ 'text-sky-300' if sc.get('word') == 'SCHEDULED BREAK' else 'text-amber-400/90' if sc.get('word') == 'NOT A BREAK' else 'text-slate-500' }}">DATA_STALE · {{ sc.get('word') }}
+  <span class="text-slate-500">— {{ sc.get('note') }}. The gate is unchanged: the lane stays WAIT.</span></div>
+{% endif %}
 {%- endmacro %}
 
 {#- Feed diagnosis box (feed-diag-v1). Vocabulary: LIVE (renders nothing —

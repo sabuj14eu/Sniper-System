@@ -190,6 +190,34 @@ def _lane_reason_specimens() -> list[dict]:
             for k, v in LANE_REASONS.items()]
 
 
+def _stale_context_specimens() -> list[dict]:
+    """v5.202 — the learned clock's word beside DATA_STALE (stale-context-v1).
+    Rendered through the lane's own WAIT block, because that is where it
+    appears: the reason stays DATA_STALE and the lane stays WAIT."""
+    rows = [
+        ("SCHEDULED BREAK",
+         "30 open-market minutes since this 15m bar opened (limit 45) — the rest of the silence falls in "
+         "hours GOLD has printed no 15m bar in for 4 weeks (feed-clock-v1, learned from its own bars); "
+         "the market is in that break now",
+         "the bar is inside its limit once the symbol's own learned break hours are left out — the "
+         "silence is the market's timetable, not the feed. The lane is still WAIT"),
+        ("NOT A BREAK",
+         "more than 45 open-market minutes have passed since this 15m bar opened (feed-clock-v1) — the "
+         "feed was silent while GOLD was open",
+         "still over the limit on open-market minutes: no break explains it. A feed that dies inside a "
+         "break reads this as soon as the reopened market has run past the limit"),
+        ("BREAK UNKNOWN",
+         "GOLD's break hours are not learned yet (6 day(s) of 15m bars in the last 28; 14 needed) — the "
+         "silence is not explained, and is not assumed to be a break",
+         "under two weeks of bars no break is believed — never inferred from silence, so a dead feed "
+         "cannot excuse itself by staying dead"),
+    ]
+    return [{"value": word, "meaning": meaning,
+             "specimen": {"decision": "WAIT", "reasons": ["DATA_STALE"],
+                          "stale_context": {"rule": "stale-context-v1", "word": word, "note": note}}}
+            for word, note, meaning in rows]
+
+
 def _feed_specimens() -> list[dict]:
     base = {"rule": "feed-diag-v1", "symbol": "GOLD", "tf": "15m",
             "peers_total": 9, "peers_behind": 0, "peers_current": 9,
@@ -749,6 +777,10 @@ def registry() -> list[dict]:
         ("lane_reason", "Lane WAIT reasons", "why did this lane produce no levels?",
          "desk.tf_candidate / autonomous.decide", "auto-v1", "lane_wait", _lane_reason_specimens,
          "levels are never manufactured to fill the box; every WAIT names its gate."),
+        ("stale_context", "Stale lane — break or feed?", "is this lane's silence the market's timetable, or the feed?",
+         "desk.stale_context", "stale-context-v1", "lane_wait", _stale_context_specimens,
+         "a word BESIDE the DATA_STALE gate, measured by the learned feed clock over open-market minutes only; "
+         "the gate is unchanged, the engines and the recorder never read it (v5.202)."),
         ("feed", "Feed diagnosis", "is this symbol behind ALONE, or is the whole feed behind with it?",
          "feed_diag.feed_diagnosis", "feed-diag-v1", "feed", _feed_specimens,
          "decided from the cohort of every other tracked feed; never concludes retired or not-expected from silence."),

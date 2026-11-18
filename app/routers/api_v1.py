@@ -621,9 +621,50 @@ def market_candles(symbol: str, tf: str = "15m", n: int = DEFAULT_CANDLES,
     }
 
 
+def caller_scope(who: str) -> tuple[int | None, dict]:
+    """(user_id, the block that SAYS what this caller can and cannot see).
+
+    v5.202 — the desk and the snapshot opened to the read secret the bots
+    already hold (Shyam, 2026-11-18: no new key). That secret names no
+    user, and two blocks of the snapshot are user-scoped: `exposure` (the
+    user's open and pending trades) and `history` (their closed trades in
+    this session). For a brain caller they are therefore UNKNOWN — the
+    snapshot builder's own word for "no user scope", not a guess made here
+    — and UNKNOWN IS NOT FLAT: it must never be read as "no position".
+    The block travels on the payload so a reader does not have to infer
+    which of the two callers it was."""
+    if who == "brain":
+        return None, {
+            "caller": "brain", "user_scope": False,
+            "exposure": "UNKNOWN", "history": "UNKNOWN",
+            "note": ("read with the brain secret, which names no user: `exposure`, `history` and the "
+                     "plan's MT5 placement are UNKNOWN in this payload — not flat, not empty, not "
+                     "'no position'. Everything else is the same object the dashboard renders."),
+        }
+    uid = int(who.split(":", 1)[1])
+    return uid, {"caller": "api_key", "user_scope": True, "exposure": "SCOPED", "history": "SCOPED",
+                 "note": "read with a user's API key: `exposure` and `history` are that user's own."}
+
+
+def _public_snapshot(ds: dict, who: str) -> dict:
+    """The snapshot as it leaves the process for THIS caller.
+
+    `build_decision_snapshot` adds a private `_plan` handle after the
+    fingerprint — the ORM Signal and the raw scan — and its docstring says
+    "never serialized". This router has in fact serialised it to API-key
+    readers since v5.46 (found while opening the route, v5.202). Removing
+    a key an existing reader may hold is its own decision under the
+    append-only law, so that payload is left exactly as it was and the
+    question is in docs/OPEN_ITEMS.md. The brain caller is NEW, so it
+    starts without the leak: no underscore-private key is handed to it."""
+    if who != "brain":
+        return ds
+    return {k: v for k, v in ds.items() if not str(k).startswith("_")}
+
+
 @router.get("/market/snapshot")
 def market_snapshot(symbol: str, db: Session = Depends(get_db),
-                    user: User = Depends(api_user)):
+                    who: str = Depends(api_or_brain)):
     """The canonical decision snapshot, plus the level ladder behind it.
 
     `build_decision_snapshot` is described in its own file as ONE market
@@ -631,6 +672,8 @@ def market_snapshot(symbol: str, db: Session = Depends(get_db),
     the same instant"*. This hands that same object out unchanged; the
     ladder comes from `brief`, which calls itself the one level engine.
     Neither is recomputed here.
+
+    v5.202 — `api_or_brain` (was `api_user`): see `caller_scope`.
     """
     from app.services.brief import level_ladder
     from app.services.decision_snapshot import build_decision_snapshot
@@ -638,8 +681,9 @@ def market_snapshot(symbol: str, db: Session = Depends(get_db),
     symbol = (symbol or "").strip().upper()
     if not symbol:
         raise HTTPException(400, "symbol is required")
+    user_id, scope = caller_scope(who)
 
-    ds = build_decision_snapshot(db, symbol, user_id=user.id)
+    ds = _public_snapshot(build_decision_snapshot(db, symbol, user_id=user_id), who)
     try:
         ladder = level_ladder(db, symbol)
     except Exception:
@@ -648,6 +692,7 @@ def market_snapshot(symbol: str, db: Session = Depends(get_db),
         ladder = None
     return _jsonable({
         **_market_meta(symbol),
+        "caller_scope": scope,
         "snapshot": ds,
         "levels": {
             "state": "OK" if ladder else "UNKNOWN",
@@ -668,21 +713,28 @@ def market_snapshot(symbol: str, db: Session = Depends(get_db),
 
 @router.get("/market/desk")
 def market_desk(symbol: str, db: Session = Depends(get_db),
-                user: User = Depends(api_user)):
+                who: str = Depends(api_or_brain)):
     """The Trade Desk's lanes for one symbol, exactly as the page shows them.
 
     PAPER RESEARCH, and it stays labelled as such here: these lanes never
     become READY and never reach an executor. Handing them to a reader does
     not change that, and the label travels with them so it cannot be lost.
+
+    v5.202 — `api_or_brain` (was `api_user`): see `caller_scope`.
     """
     from app.services.desk import desk_view
 
     symbol = (symbol or "").strip().upper()
     if not symbol:
         raise HTTPException(400, "symbol is required")
+    user_id, scope = caller_scope(who)
+    view = desk_view(db, symbol, user_id=user_id)
+    if isinstance(view.get("snapshot"), dict):
+        view = {**view, "snapshot": _public_snapshot(view["snapshot"], who)}
     return _jsonable({
         **_market_meta(symbol),
-        "desk": desk_view(db, symbol, user_id=user.id),
+        "caller_scope": scope,
+        "desk": view,
         "authority": {
             "lanes": "PAPER RESEARCH — never READY, never sent to an executor",
             "production_plan": "the `plan` key is the validated planner output",

@@ -1,5 +1,6 @@
 """v5.197 — EVIDENCE BOARD: two evidence types kept apart; a cautious summary word from released figures only;
-the news card rendered once for both pages; read-only; nothing reads it."""
+the news card rendered once for both pages; read-only; nothing that can reach an executor reads it —
+the research layer records it (wording of v5.202, decided on Shyam's delegation 2026-11-18)."""
 from __future__ import annotations
 
 import ast
@@ -77,7 +78,8 @@ def test_page_renders_the_five_questions_and_both_evidence_types(user_client):
     t = r.text
     for s in ("Evidence Board", "A · Economic / macro evidence", "B · Geopolitical news evidence",
               "C · Where the evidence conflicts", "D · What remains UNKNOWN", "PREVIEW CHECKLIST",
-              "two evidence types", "no engine reads this page"):
+              "two evidence types", "nothing that can reach an executor reads this page",
+              "the research layer records it"):
         assert s in t, s
     assert any(w in t for w in ("BULLISH CONTEXT", "BEARISH CONTEXT", "MIXED EVIDENCE", "INSUFFICIENT EVIDENCE"))
     assert "Refinery attacked" in t and "EVENT CONFIDENCE" in t.upper()        # the card macro really ran

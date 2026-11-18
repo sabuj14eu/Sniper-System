@@ -4,7 +4,12 @@ Shyam's approval, 2026-11-06 ("CHECKLIST = YES"): an evidence dashboard, not a t
 A SEPARATE PRESENTATION LAYER: this module only READS the builders the pages already use
 (`macro_scorecard.board`, `macro_engine_snapshot.engine_context`, `news_facts.board`,
 `macro_sources.series_status`, the first prints and the nowcast FAMILY) and arranges them. It stores
-nothing, computes no probability, fits no model, and no engine reads it (Iron Rule 1; tested).
+nothing, computes no probability, fits no model, and NOTHING THAT CAN REACH AN EXECUTOR READS IT; the
+research layer records it (Iron Rule 1; tested). That sentence replaced "no engine reads it" in v5.202,
+on Shyam's delegation of 2026-11-18, when the bot side's read-only research layer asked to record the
+board as non-voting context through `GET /api/v1/evidence/board`. The protection is the same one: no
+lane, planner, council, slot or executor imports this module — its only readers are its page and that
+GET route, which imports no decider and can write nothing (`tests/test_evidence_routes_5202.py`).
 
 THE LAWS, as they shape the page:
 - EVIDENCE SEPARATION IS MANDATORY. Economic releases and geopolitical headlines are two evidence
@@ -194,5 +199,6 @@ def panel(db: Session, now: datetime | None = None) -> dict:
             "separation": ("economic releases and geopolitical headlines are two evidence types; the summary word "
                            "is computed from released figures only, and a headline's keyword class is an inference, "
                            "never a direction"),
-            "authority": ("display and read-only; no engine reads this page; it gates nothing, routes nothing, "
-                          "places nothing; the validated Trade Desk production plan remains the only executable decision")}
+            "authority": ("display and read-only; nothing that can reach an executor reads this page — the research "
+                          "layer records it as non-voting context; it gates nothing, routes nothing, places nothing; "
+                          "the validated Trade Desk production plan remains the only executable decision")}
