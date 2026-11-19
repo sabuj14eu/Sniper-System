@@ -15,6 +15,27 @@
 - **CORRECTION from the live table: the stored rows are 119, not the "120" written below and in the spec.** GOLD
   1h holds 59 rows (58 independent — one overlaps the point before it, which is why the verdict said 58) and
   SILVER 1h holds 60. Nothing is missing; "120" was 60 + 60 said from memory. The page's count is the witness.
+- **FIRST REAL RESULT — GOLD 1h, analog, SEARCH: NO ROBUST EDGE (Shyam's pastes, 2026-11-19 ~23:04–23:15 UTC).**
+  Measure first (nothing stored): as-of bar 20:00Z, 21,478 closed bars, 32 distinct paths, no fault, 0.2 s per
+  call. Then the search run, read from its own report: **632 points, 632 independent**; what happened: down first
+  0.44, up first 0.55, neither 0.01. **TOP n=65 hit 0.51 against 0.44 — lift +0.07, inside the +0.10 noise floor.
+  BOTTOM n=129 hit 0.53 against 0.55 — not above the base rate.** Brier down 0.259 / up 0.262 against a no-model
+  reference of about 0.246 / 0.248 (base·(1−base) from the rounded rates) — slightly WORSE than no model. 0.14 s
+  per point: the whole cell in under two minutes, where Kronos needed two hours for 30 points.
+  **Against Kronos on the same cell:** confidence far less wrong (0.26 against 0.39/0.37), direction no better than
+  chance for either. "Better behaved" is measured; "better at forecasting" is not, and is not claimed. The cell is
+  JUDGEABLE on BOTTOM (n ≥ 100) and it says no. **Holdout NOT spent — nothing to confirm.** The measure's word that
+  evening (PROBABLE BOTTOM, p_up 0.69) is one draw from a word that was right 53% of the time against 55% anyway.
+- **Noted, not chased:** TOP at +0.07 on n=65 is about 1.1 standard errors. It is a note. Re-cutting the search
+  rows to make it larger would be dredging; only a NEW cell or the holdout could speak to it, and the gate for the
+  holdout (a candidate on search) is not met.
+- **The as-of bar at 23:04 UTC was 20:00Z** — the newest stored 1h bar was the one that closed at 21:00, minutes
+  after the metals reopen. Consistent with the open reporter item below (the last bar before a break is held until
+  the reopen); a second sighting, not a new fault.
+- **NEXT, on Shyam's word only:** the other eight core symbols on 1h, SEARCH (GOLD's stored points are skipped).
+  Eighteen words examined at a 5% one-sided floor produce about one false candidate by noise alone — a candidate
+  there is a reason to spend that cell's holdout once, never a result.
+- **Still not claimed: that the analog model beats Kronos at forecasting.** (Written before the first run:)
 - **NOT DONE, and not claimed: the analog model has never seen a real candle.** "Better than Kronos" is a question
   for the box. Owed there, in this order, each after the one before is read back, and only after the deploy is
   witnessed (LIVE BEFORE COMMAND — the commands are written then, against the live state, not copied from here):
