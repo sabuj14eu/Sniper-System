@@ -813,6 +813,63 @@
 {% endfor %}
 </div>
 
+{# 🧪 VERDICT BOARD (v5.203, verdict-board-v1) — evidence-verdict-v1 beside
+   v2 for every engine and both setup classes of this asset, whether or not
+   a lane holds a setup right now. The same cells the lanes' own "Measured
+   history" rows read (desk.lane_history + desk.history_verdicts); words and
+   tone classes arrive computed, so this template branches on no state word.
+   Display only: nothing reads this box. #}
+{% if vboard %}
+<div id="verdict-board" class="bg-slate-900 border border-sky-700/40 rounded-xl p-4 mb-4">
+  <div class="flex flex-wrap items-center justify-between gap-2 mb-1">
+    <h3 class="font-semibold text-white">🧪 Evidence verdict — V1 beside V2 · {{ vboard.symbol }}</h3>
+    <span class="text-[10px] bg-sky-900/60 text-sky-300 rounded px-2 py-0.5">PAPER</span>
+  </div>
+  {% if vboard.get('fault') %}
+  <div class="text-xs text-rose-400">FAULT — the board could not be built: {{ vboard.fault }}</div>
+  {% else %}
+  <div class="text-[11px] text-slate-500 mb-2">
+    Each lane engine's own resolved paper fills for {{ vboard.symbol }}, both setup classes, shown whether or not the lane holds a setup now.
+    <b class="text-slate-300">V1</b>: n ≥ 20 and the sign of the mean.
+    <b class="text-slate-300">V2</b>: n ≥ 20 and the 90% interval of the mean must exclude zero — otherwise CANNOT SEPARATE.
+  </div>
+  <div class="text-[11px] text-slate-400 mb-2">
+    {{ vboard.summary.measured }} of {{ vboard.summary.cells }} cells reach n ≥ 20
+    · V1 gives <b class="text-emerald-400">{{ vboard.summary.v1_positive }} ✓</b> and <b class="text-rose-400">{{ vboard.summary.v1_negative }} ✗</b>
+    · V2 gives <b class="text-emerald-400">{{ vboard.summary.v2_positive }} ✓</b>, <b class="text-rose-400">{{ vboard.summary.v2_negative }} ✗</b> and <b class="text-slate-300">{{ vboard.summary.v2_cannot_separate }} cannot separate</b>
+    · <b class="text-amber-300">{{ vboard.summary.ticks_withdrawn }} tick(s) and {{ vboard.summary.crosses_withdrawn }} cross(es) withdrawn</b> by V2
+    {% if vboard.summary.backed_off %}· {{ vboard.summary.backed_off }} cell(s) answered from ALL symbols because {{ vboard.symbol }}'s own cell is under 20{% endif %}
+  </div>
+  <div class="overflow-x-auto">
+  <table class="data w-full text-[11px]">
+    <thead><tr class="text-slate-500 text-left">
+      <th class="pr-3">Lane</th><th class="pr-3">Setup class</th><th class="pr-3 text-right">n</th>
+      <th class="pr-3 text-right">Expectancy</th><th class="pr-3 text-right">90% interval</th>
+      <th class="pr-3">V2</th><th class="pr-3">V1</th><th>What V2 changes</th>
+    </tr></thead>
+    <tbody>
+    {% for r in vboard.rows %}
+    <tr class="{{ 'bg-sky-950/40' if r.current else '' }}" data-vboard-cell="{{ r.engine }}:{{ r.key }}">
+      <td class="pr-3 align-top text-slate-300 whitespace-nowrap">{{ r.label }} <span class="text-slate-600">{{ r.tf }}</span></td>
+      <td class="pr-3 align-top font-mono text-slate-300 whitespace-nowrap">{{ r.key }}{% if r.current %} <span class="text-sky-300 font-sans">◀ this lane's setup now</span>{% endif %}</td>
+      <td class="pr-3 align-top text-right font-mono text-slate-300">{{ r.n }}</td>
+      <td class="pr-3 align-top text-right font-mono text-slate-300">{% if r.expectancy_r is not none %}{{ '%+.3f' | format(r.expectancy_r) }}R{% else %}—{% endif %}</td>
+      <td class="pr-3 align-top text-right font-mono text-slate-400 whitespace-nowrap">{% if r.lo_r is not none %}{{ '%+.3f' | format(r.lo_r) }}R to {{ '%+.3f' | format(r.hi_r) }}R{% else %}—{% endif %}</td>
+      <td class="pr-3 align-top font-semibold whitespace-nowrap {{ r.v2_class }}">{{ r.v2.verdict }} {{ r.v2.icon }}</td>
+      <td class="pr-3 align-top whitespace-nowrap {{ r.v1_class }}">{{ r.v1.verdict }} {{ r.v1.icon }}</td>
+      <td class="align-top"><span class="font-semibold {{ r.change_class }}">{{ r.change }}</span>
+        <span class="text-slate-500">— {{ r.change_why }}</span>
+        {% if r.backed_off %}<div class="text-slate-600">cell: {{ r.level }}</div>{% endif %}</td>
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  <div class="text-[10px] text-slate-600 mt-2">This is {{ vboard.not }}. {{ vboard.authority }}. Cells: {{ vboard.rules.cell }}.</div>
+  {% endif %}
+</div>
+{% endif %}
+
 {# 🧠 DAILY MARKET BRIEF (v4.1) — context and scenarios for the SELECTED
    asset, directly under it. Scenarios are decided by the deterministic
    engine from stored levels; AI only narrates already-validated facts and

@@ -175,3 +175,9 @@ Read. Recorded in `docs/OPEN_ITEMS.md` (2026-11-19): 5.202 deployed and witnesse
 `('GREEN', '0% fallback (0/33)')` — 33 v18 signals in three days, none without a `pine_signal_id`. Our
 OPEN_ITEMS and CLAUDE.md now say both P0s are closed. Still send your `signal_id_source` counts for the same
 three days: if they show a minted id, the two witnesses disagree and the item reopens.
+
+**5.203, for your information (nothing asked):** `GET /api/v1/market/desk` gains a top-level `verdict_board`
+(rule `verdict-board-v1`): eight cells — each lane engine × HH/HL-BUY and LH/LL-SELL — with `n`,
+`expectancy_r`, `sd`, `lo_r`, `hi_r`, `v1`, `v2`, `change` and `level`, built from the same `lane_history`
+cells as `own_history`. It is there whether or not a lane holds a setup, so you can read a WAIT lane's history
+without waiting for a setup. Paper population, non-voting, as before. Existing keys are untouched.

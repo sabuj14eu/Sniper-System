@@ -1,3 +1,37 @@
+## 5.203 — VERDICT BOARD: evidence-verdict-v1 beside v2 for every lane, in its own box under the desk lanes and on `market/desk`
+
+**No schema change. No migration.** No gate, threshold, level, lane decision, engine or recorded column changes.
+Display and one append-only key on a read route. Nothing reads the board.
+
+    cd /srv/brotherbot && git pull --ff-only && docker compose build --no-cache app && docker compose up -d app && sleep 60 && docker compose exec -T app python -c "import app; print(app.__version__)"
+
+- **Why (Shyam, 2026-11-19, reading GOLD's desk on 5.202):** three lanes said WAIT and one held a setup, so the
+  only place evidence-verdict-v2 could be seen was the last line of one card's WHY block. "I want to see v2 card
+  … so make new box."
+- **The box** (`/desk`, directly under the four lane cards, id `verdict-board`): "🧪 Evidence verdict — V1 beside
+  V2 · SYMBOL". Eight rows — Scalp, Intraday, Session, Swing × the two setup classes (HH/HL-BUY, LH/LL-SELL) —
+  shown whether or not a lane holds a setup now. Per row: n, expectancy, the 90% interval, V2's word, V1's word,
+  and what V2 changes: **SAME WORD**, **TICK WITHDRAWN** (V1 ticked a mean the interval cannot separate from
+  zero), **CROSS WITHDRAWN** (the same on the losing side), or **UNDER THE FLOOR** (n < 20: neither rule speaks).
+  A lane's live setup is marked "◀ this lane's setup now". A summary line counts the ticks and crosses V2
+  withdraws; a cell answered from all symbols (the symbol's own cell under 20) says so.
+- **No new population, rule or threshold.** Each cell is `desk.lane_history` (5.202) and the two words are
+  `desk.history_verdicts`, the one function the lane's own Measured history row now calls too — so the board's
+  row for a lane's live setup IS that lane's WHY row (tested). The floor is 20, as everywhere.
+- **What the box is NOT, and says on its face:** a comparison of two WORDS on the same numbers, not of which
+  rule performs better. That needs the outcomes that followed each word, scored out of sample; nothing has
+  collected them yet (OPEN_ITEMS 2026-11-19).
+- **`GET /api/v1/market/desk` gains `verdict_board`** (top level, beside `desk`; append-only): the same dict the
+  page renders, so the Terminal — which recalculates nothing — can show the same box. A board that cannot be
+  built is a named `fault` on the payload and on the page, never a missing key and never a 500.
+- The opening prompt for the Terminal window that will show these (lane history, the break word, both verdicts
+  and this board): `docs/NEXT_WINDOW_PROMPTS.md` §C.
+- Tests: `tests/test_verdict_board_5203.py` (10) — eight cells in the lanes' order; the tick and the cross V2
+  withdraws, and the two cells where both rules agree; a thin cell and a backed-off cell; an empty table as eight
+  UNKNOWNs; the live-setup row equal to the lane's own WHY row; the box rendered under the lanes with every row;
+  the live-setup branch entered through the real page; the fault branch rendered; API-to-page parity cell by
+  cell; no engine, recorder or planner reading it.
+
 ## 5.202 — EVIDENCE READ ROUTES: the desk and the snapshot open to the read secret; four GETs for the research layer; a lane's history is its own engine's; a word beside DATA_STALE; evidence-verdict-v2 beside v1
 
 **No schema change. No migration.** No gate, threshold, level, lane decision, engine, lifecycle rule or recorded

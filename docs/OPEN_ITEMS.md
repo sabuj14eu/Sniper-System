@@ -27,10 +27,21 @@
   the spec is `docs/REACTION_LEDGERS_SPEC_2026-11-19.md`. Nothing is built. COT is proposed first. Stated in the
   spec before anything is measured: per-asset extreme cells will sit under the floor of 20 for years, so the
   likely first verdict is CANNOT SEPARATE.
-- **OPEN (platform): evidence-verdict-v2 is on the desk row only.** The Adaptive card
-  (`adaptive_profile.profile_verdict`), the Evidence Lab (`evidence_lab`) and the fact pack's cell verdict
-  (`market_facts`) still print v1 alone, so a +0.02R cell can still wear a tick there. Each has the R values to
-  draw the interval. Finding if: any of those three shows POSITIVE ✓ on a cell whose 90% interval contains zero.
+- **BUILT (5.203, not yet deployed when this was written): the verdict board.** V1 beside V2 for every lane engine
+  and both setup classes, in its own box under the desk lanes and on `market/desk` as `verdict_board`.
+  **Still OPEN beside it:** the Adaptive card (`adaptive_profile.profile_verdict`), the Evidence Lab
+  (`evidence_lab`) and the fact pack's cell verdict (`market_facts`) print v1 alone, so a +0.02R cell can still
+  wear a tick there. Finding if: any of those three shows POSITIVE ✓ on a cell whose 90% interval contains zero.
+- **OPEN (cannot be built yet): a PERFORMANCE comparison of v1 against v2.** The board compares two words on the
+  same numbers. Which rule is the better guide needs the outcomes that FOLLOWED each word: a dated record of the
+  word each cell wore, then the fills that resolved afterwards, scored out of sample. No table records a cell's
+  word over time today. Needs a spec (one row per cell per day, write-once) and Shyam's go; it is a new table.
+- **OPEN (measure on the box): the cost of the desk's history cells.** `lane_history` runs once per lane holding
+  a setup and eight times for the board, each a filtered read of `lane_observations`, on every `/desk` load and
+  every `market/desk` call (the Terminal and the research layer both poll it). Cheap under test; not yet
+  measured on production data. Finding if: `/desk` or `market/desk` is slower by more than ~200 ms after 5.203.
+- **OPEN (Terminal window): show 5.202 and 5.203 in the Terminal.** The Terminal's lane boxes still print the
+  plan fields only. Opening prompt: `docs/NEXT_WINDOW_PROMPTS.md` §C.
 - **OPEN (decision, append-only law): `market/snapshot` and `market/desk` serialise the snapshot's private
   `_plan` handle to API-key readers.** `build_decision_snapshot` says "never serialized"; the routes have handed
   it out since v5.46 (the Signal row and the raw scan — redacted at ingest, so no secret). The brain caller never

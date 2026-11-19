@@ -889,6 +889,12 @@ Read this after §15b; where it disagrees with older sections, this wins.
   (`desk.lane_history`), puts the learned feed clock's word beside DATA_STALE (`desk.stale_context`), and adds
   `evidence-verdict-v2` beside v1. CHANGELOG 5.202; the suite is 1795 tests. `evidence/lanes` has not been read
   on the box by anyone yet. **Witness the box before any next deploy line (LIVE BEFORE COMMAND).**
+- **5.203 (same day, built after the deploy of 5.202): the VERDICT BOARD.** Shyam asked for v2 in its own box
+  under the desk lanes. `desk.verdict_board` — eight cells (four engines × two setup classes), v1 beside v2, what
+  v2 changes — rendered on `/desk` and handed out as `verdict_board` on `market/desk`. It is `lane_history` +
+  `history_verdicts`; nothing reads it. It compares WORDS, not performance (OPEN_ITEMS). The Terminal window's
+  opening prompt to show all of this is `docs/NEXT_WINDOW_PROMPTS.md` §C. **Whether 5.203 is merged and on the
+  box is not recorded here — witness it.**
 - **Our reply to the bot side:** `docs/MESSAGE_TO_BOT_SIDE_2026-11-19.md`. **What is open and whose:**
   `docs/OPEN_ITEMS.md` 2026-11-19 — the reporter's last bar (Shyam's yes; spec in
   `docs/REPORTER_LAST_BAR_SPEC_2026-11-19.md`), the two reaction ledgers (Shyam's go; spec in
