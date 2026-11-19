@@ -1,4 +1,4 @@
-# HANDOFF — the platform session (written 2026-09-02, v5.17; updated 2026-09-05, v5.32; updated 2026-09-15, v5.44; updated 2026-11-10, v5.200; updated 2026-11-19, v5.202 — §15, §15c and §16 are current)
+# HANDOFF — the platform session (written 2026-09-02, v5.17; updated 2026-09-05, v5.32; updated 2026-09-15, v5.44; updated 2026-11-10, v5.200; updated 2026-11-19, v5.204 — §15, §15c, §15d and §16 are current)
 
 This is for the NEXT Claude window. State below is as of v5.44 (2026-09-15 night; CHANGELOG 5.33–5.44 are the soak's own story). Read
 CLAUDE.md first (the laws), then this file (the state and the habits),
@@ -911,6 +911,19 @@ Read this after §15b; where it disagrees with older sections, this wins.
   - **A list named for its opposite is the fault to hunt** — `stale_inputs` holds the figures left OUT.
   - **A new caller starts without the old leak.** The brain caller never receives the snapshot's private handle;
     removing it from readers who already hold it is a separate decision.
+
+## 15d. ADDENDUM — v5.204 (2026-11-19): TURNING POINT REOPENED — THE RECORD PAGE AND THE ANALOG CHALLENGER; BUILT, NOT RUN
+
+- Shyam asked for his "forecast card" to be finished and then for "better than Kronos". The card had been stopped
+  by its own P1 verdict (NO ROBUST EDGE, 2026-11-06), so what was built is (1) `/turning-points`, the stored rows
+  and verdict recomputed from `tp_calls`, with the three gates a card needs; (2) sampler `analog`
+  (`turning_point/analog.py`, revision `analog-v1-49c89ab3c554`) — nearest past states of the same symbol, their
+  real futures as the 32 paths — through the same harness as a new population. CHANGELOG 5.204.
+- **Whether 5.204 is merged and on the box is NOT known from this file** — witness it. The analog model has not
+  run on real candles; the order of runs owed is OPEN_ITEMS 2026-11-19 (TURNING POINT). Do not describe it as
+  better than Kronos until a cell holds on its holdout; the expected verdict is NO ROBUST EDGE.
+- Law met again on the way: a word that fires on every point can never beat its base rate — a test fixture of 30
+  TOP rows read NO ROBUST EDGE, correctly. The lift is measured against what happens anyway, never against 50%.
 
 ## 16. PASTE THIS AS THE FIRST MESSAGE OF THE NEW WINDOW (written for v5.200, 2026-11-10; the box is at 5.201 — read §15b, and for the two defined jobs use docs/NEXT_WINDOW_PROMPTS.md instead)
 

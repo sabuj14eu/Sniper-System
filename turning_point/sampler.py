@@ -144,4 +144,22 @@ def build_sampler(name: str):
         return FakeSampler()
     if name == "kronos":
         return KronosSampler()
-    raise ValueError(f"unknown sampler {name!r} (fake | kronos)")
+    if name == "analog":
+        from turning_point.analog import AnalogSampler
+
+        return AnalogSampler()
+    raise ValueError(f"unknown sampler {name!r} (fake | kronos | analog)")
+
+
+def history_needed(sampler) -> int:
+    """How many closed bars a sampler needs behind the as-of bar (0 = only the question's window).
+    5.204: the analog sampler's library is the symbol's own history; Kronos and the fake need none."""
+    return int(getattr(sampler, "min_history", 0) or 0)
+
+
+def draw(sampler, window, tf: str, n: int, horizon: int, history=None) -> list[list[float]]:
+    """One call, one door: a sampler that declares `min_history` is handed the closed bars up to the
+    as-of bar; every other sampler is called exactly as before 5.204 (Kronos's population is untouched)."""
+    if history_needed(sampler):
+        return sampler.sample(window, tf, n, horizon, history=history)
+    return sampler.sample(window, tf, n, horizon)

@@ -37,6 +37,7 @@ from app.routers import (
     stocks_api,
     strategy_lab,
     trading,
+    turning_points,
     webhooks,
     workspace,
 )
@@ -243,7 +244,8 @@ for module in (public, auth, dashboard, workspace, scanner_page, strategy_lab, f
                crypto_hunter, crypto_hunter_api,   # v5.185 CRYPTO HUNTER pages + read-only API (own namespace)
                feed,                 # v5.186 Signal Feed (read-only)
                evidence_board,       # v5.197 Evidence Board (read-only; macro + geo evidence, kept apart)
-               api_evidence):        # v5.202 evidence read routes (GET only; the research layer's doors)
+               api_evidence,         # v5.202 evidence read routes (GET only; the research layer's doors)
+               turning_points):      # v5.204 Turning Point test record (read-only; no forecast, no card)
     app.include_router(module.router)
 
 
