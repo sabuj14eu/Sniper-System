@@ -1,3 +1,26 @@
+## 2026-11-19 — TURNING POINT reopened on Shyam's word: the record page and the ANALOG challenger are BUILT (5.204); nothing has run on real candles
+- **Shyam's words (2026-11-19, the written decision spec §8 asks for):** "look my repo i try to make forcust card
+  so it was store some data so can you finish this" · "Kronos mode . maybe you can make better than Kronos model".
+- **BUILT, not deployed when this was written (draft pull request onto the box's branch):** `/turning-points` —
+  the stored rows and their verdict, recomputed from `tp_calls` on each load, with the three gates a forecast card
+  needs and which one stopped it. And sampler `analog` (revision `analog-v1-49c89ab3c554`), a NEW population under
+  the same question hash. CHANGELOG 5.204.
+- **NOT DONE, and not claimed: the analog model has never seen a real candle.** "Better than Kronos" is a question
+  for the box. Owed there, in this order, each after the one before is read back, and only after the deploy is
+  witnessed (LIVE BEFORE COMMAND — the commands are written then, against the live state, not copied from here):
+  (1) `--job measure --sampler analog` on GOLD 1h: seconds per call and a sane diagnostics block, nothing stored;
+  (2) `--job skill --sampler analog` SEARCH, one cell first (GOLD 1h), then the core universe — it needs 2,024
+  closed bars per cell and should take minutes, not hours; (3) read `/turning-points`; (4) the HOLDOUT only for a
+  cell that reads EDGE CANDIDATE on search, once; (5) the verdict in words here.
+- **Stated before anything is measured:** the likely verdict is NO ROBUST EDGE again. Finding if: any cell reads
+  EDGE CANDIDATE on search AND on its holdout — that, and nothing less, opens P2 (14 days of shadow calls) and only
+  then a card. With many cells examined, one candidate in twenty is what noise alone produces: the page prints
+  the best-of-N count for that reason.
+- **Unchanged:** Kronos's 120 rows and its verdict (below, 2026-11-05); the question hash; no hourly loop; no card;
+  no API. Nothing on the platform reads either model.
+
+---
+
 ## 2026-11-19 — PLATFORM 5.202 (evidence read routes) DEPLOYED AND WITNESSED; what the bot side's messages left open
 - **DONE, witnessed twice.** Merged on Shyam's word (pull request 106, CI green on `b4e849e`, merge `80aac74`).
   Shyam's paste after the deploy line ends `5.202`. The bot side, 00:22 UTC, from its own box: platform prints

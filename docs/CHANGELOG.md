@@ -1,3 +1,57 @@
+## 5.204 — TURNING POINT: the test record on a page (`/turning-points`), and the ANALOG challenger sampler in the same harness
+
+**No schema change. No migration.** No gate, threshold, level, lane, engine or recorded column changes. One GET page
+and one new sampler for the research harness. Nothing here forecasts today's market, and nothing reads either.
+
+    cd /srv/brotherbot && git pull --ff-only && docker compose build --no-cache app && docker compose up -d app && sleep 60 && docker compose exec -T app python -c "import app; print(app.__version__)"
+
+(Witness the box first — branch, head, printed version — before pasting it: LIVE BEFORE COMMAND.)
+
+- **Why (Shyam, 2026-11-19):** "I tried to make a forecast card, it stored some data — can you finish this", then
+  "Kronos model — maybe you can make better than Kronos model". The card was not left unfinished by accident: its
+  spec put an offline skill test before any card, and that test ended the project on 2026-11-06 with NO ROBUST EDGE
+  on GOLD 1h and SILVER 1h (OPEN_ITEMS 2026-11-05). A forecast card on a model that lost to the base rate would be a
+  number dressed as a signal. Two things could honestly be finished, and both are here.
+- **1 · The record — `/turning-points`** (EVIDENCE menu, "Turning Point (test record)"). What `tp_calls` holds,
+  read back by the harness's own pure report (`skill_test.cell_report`) on every load — **no verdict is typed into
+  the page**. One box per cell (symbol × timeframe × model revision, never pooled): how often each word was said,
+  how often it came true, how often that outcome happens anyway, the lift, the noise floor at that n, the harness's
+  verdict; the Brier of each side against its reference (base·(1−base), computed from the rows, not the typed
+  0.25) with "worse than no model on both sides" when it is; the holdout's state; every stored row behind a fold,
+  overlapping rows marked not counted. Headline from the cells: NO RECORD / UNPROVEN / NO ROBUST EDGE /
+  EDGE CANDIDATE — NOT CONFIRMED, with the best-of-N disclosure.
+- **Why there is no forecast card, on the page itself:** three gates read from rows — a word clears its noise floor
+  on the search segment; the same word holds on the holdout, spent once; shadow calls stored for 14 days. The box
+  says "NO FORECAST CARD — stopped at: …" and names the first gate not passed. The page states it holds no reading
+  for today. Rows from the fake sampler are counted apart and never enter a cell; rows under another question hash
+  are counted and not re-read.
+- **2 · The challenger — sampler `analog`** (`turning_point/analog.py`, revision `analog-v1-49c89ab3c554`): the 32
+  most similar past states of the SAME symbol (four numbers per bar, all in ATR units: the move over 24 bars, the
+  move over 4 bars, the distance from the 96-bar mean, ATR14/ATR96), and what price really did over the next 24
+  bars, rescaled by ATR. Every path is a real stretch of stored closed candles; neighbours' futures had closed at
+  or before the as-of bar (point-in-time) and do not overlap each other; deterministic; no torch, no weights, no
+  download. It answers the SAME frozen question (hash `88c19c433d611210` unchanged) through the SAME harness —
+  search 80%, holdout once, the noise floor — as its own population. One variant, no tuning knob: its parameters
+  are its revision (pinned by test), and a changed number is a new population.
+- **What is NOT claimed: that it beats Kronos.** It has NOT RUN on real candles — this session has none. The only
+  measured facts: on a synthetic random walk it finds no candidate and its Brier sits at the no-model reference;
+  on a synthetic series with a planted regime it reads EDGE CANDIDATE on search and holds on the holdout (the
+  proof that the harness can say yes, without which a no means nothing); a call costs about 10 ms at 6,000 bars
+  against Kronos's ~250 s. **Stated before anything is measured:** the likely verdict on real 1h candles is again
+  NO ROBUST EDGE — direction over 24 bars is close to a coin. What the speed buys is a JUDGEABLE n (hundreds of
+  independent points per cell, every symbol) instead of 58.
+- **Harness changes, Kronos untouched:** a sampler that declares `min_history` is handed the closed bars up to the
+  as-of bar (`sampler.draw`) and its grid starts where its library is 2,000 bars deep; every other sampler is
+  called exactly as before. `--sampler analog` on `measure`, `skill`, `call`. A thin library is UNKNOWN / TOO_FEW,
+  never a word.
+- Tests: `tests/test_turning_point_record_5204.py` (11) — the GOLD-shaped loser reads NO ROBUST EDGE from rows with
+  its exact counts; a candidate is named and the card still does not open (then holdout passes and it still waits
+  for shadow); the headline's four words; fake rows and another question's rows; the page rendered through the
+  real route with the gate and "no reading for today"; GET-only, login-gated, nothing else imports the record; the
+  analog revision pinned; its paths real, point-in-time, non-overlapping, deterministic and scale-free; the
+  harness's no on a walk and yes on a planted edge; the analog through `run_cell` and `make_call` with the holdout
+  spent once and a pre-5.204 sampler called without the new keyword.
+
 ## 5.203 — VERDICT BOARD: evidence-verdict-v1 beside v2 for every lane, in its own box under the desk lanes and on `market/desk`
 
 **No schema change. No migration.** No gate, threshold, level, lane decision, engine or recorded column changes.
