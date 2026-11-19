@@ -875,7 +875,7 @@ in `source`.
   prompt in **`docs/NEXT_WINDOW_PROMPTS.md`**: (A) the performance and source audit, read-only until Shyam approves
   a proposal; (B) the dashboard on a phone, presentation only. One window each.
 
-## 15c. ADDENDUM — v5.202 (2026-11-19): THE RESEARCH LAYER'S DOORS; BUILT, NOT MERGED, NOT DEPLOYED
+## 15c. ADDENDUM — v5.202 (2026-11-19): THE RESEARCH LAYER'S DOORS; MERGED (pull request 106) AND DEPLOYED — the box printed 5.202 and the bot side read five of the six routes OK at 00:22 UTC
 
 Read this after §15b; where it disagrees with older sections, this wins.
 
@@ -883,13 +883,12 @@ Read this after §15b; where it disagrees with older sections, this wins.
   research layer that GETs this platform's evidence with the brain secret, records an assessment beside each desk
   lane and v7 decision row in its own store, and can reach no webhook, bridge or executor. Its proposal and its
   message to this window are in `sabuj14eu/brother-developer` `docs/` (2026-11-18). It reads us; we never read it.
-- **5.202 is on `claude/loving-goldberg-laspfr`, a draft PR against `claude/quirky-davinci-8wvfxd`.** It opens
+- **5.202 is on `claude/quirky-davinci-8wvfxd` (merge `80aac74`) and on the box.** It opens
   `market/desk` and `market/snapshot` to the read secret (`caller_scope` says exposure is UNKNOWN for that
   caller), adds four GETs in `app/routers/api_evidence.py`, makes each desk lane read its OWN engine's history
   (`desk.lane_history`), puts the learned feed clock's word beside DATA_STALE (`desk.stale_context`), and adds
-  `evidence-verdict-v2` beside v1. CHANGELOG 5.202; the suite count is in the PR. **Witness the box before the
-  deploy line (LIVE BEFORE COMMAND); the box was at 5.201, head `bb3d8ba`, on 2026-11-18 23:07 UTC by the bot
-  side's paste — a paste, not a witness of this window.**
+  `evidence-verdict-v2` beside v1. CHANGELOG 5.202; the suite is 1795 tests. `evidence/lanes` has not been read
+  on the box by anyone yet. **Witness the box before any next deploy line (LIVE BEFORE COMMAND).**
 - **Our reply to the bot side:** `docs/MESSAGE_TO_BOT_SIDE_2026-11-19.md`. **What is open and whose:**
   `docs/OPEN_ITEMS.md` 2026-11-19 — the reporter's last bar (Shyam's yes; spec in
   `docs/REPORTER_LAST_BAR_SPEC_2026-11-19.md`), the two reaction ledgers (Shyam's go; spec in

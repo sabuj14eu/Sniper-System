@@ -149,9 +149,14 @@ opening prompt for a new window. Update it at every handoff.
 ## OPEN ITEMS (read before declaring anything finished)
 **docs/OPEN_ITEMS.md** carries the deferred work of BOTH sides — the
 platform's un-rotated v7 webhook secret (deferred by explicit user
-decision while everything is DEMO) and the bot box's two P0s (journal
-outcomes never filled; the brain minting its own signal_id instead of
-adopting Pine's, which is why `FALLBACK_ID` still appears on /funnel).
+decision while everything is DEMO) and the bot box's one remaining P0
+(BOT-P0-2: the brain minting its own signal_id instead of adopting
+Pine's — fixed on the brain's side, and open until the `FALLBACK_ID`
+share on /funnel is witnessed falling, which is its only finish line).
+BOT-P0-1 (journal outcomes never filled) was CLOSED 2026-08-19 by both
+sides; the proof is `tests/test_signal_status_vocabulary.py` and the
+entry of that name in OPEN_ITEMS. This paragraph said "two P0s" until
+2026-11-19.
 An item deferred in conversation is an item forgotten — if it is not in
 that file, it does not exist. Delete an entry only when it is done and
 verified, and say where the proof is.

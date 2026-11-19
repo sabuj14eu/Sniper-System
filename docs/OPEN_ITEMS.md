@@ -1,10 +1,20 @@
-## 2026-11-19 — PLATFORM 5.202 (evidence read routes) BUILT, NOT YET MERGED OR DEPLOYED; what the bot side's three messages left open
-- **Built, tests green, on `claude/loving-goldberg-laspfr` (draft PR against `claude/quirky-davinci-8wvfxd`):**
-  `market/desk` and `market/snapshot` open to the read secret; four GETs (`evidence/board`, `positioning/cot`,
-  `evidence/context`, `evidence/lanes`); a lane's history is its own engine's; a word beside DATA_STALE;
-  evidence-verdict-v2 beside v1. CHANGELOG 5.202. **Not deployed: a merged PR is not a deployed release, and the
-  deploy line is given only after a read-only witness of the box (LIVE BEFORE COMMAND).**
-  Finding if: after the deploy `python -m evidence_layer once` on the bot box prints anything but OK on a line.
+## 2026-11-19 — PLATFORM 5.202 (evidence read routes) DEPLOYED AND WITNESSED; what the bot side's messages left open
+- **DONE, witnessed twice.** Merged on Shyam's word (pull request 106, CI green on `b4e849e`, merge `80aac74`).
+  Shyam's paste after the deploy line ends `5.202`. The bot side, 00:22 UTC, from its own box: platform prints
+  5.202 and the layer (0.3.0) reads `market/desk`, `market/snapshot` (VIX and US500), `evidence/board`,
+  `positioning/cot` and `evidence/context`, all OK.
+  **Not yet read by anyone on the box: `GET /api/v1/evidence/lanes`.** The layer will page it when its outcome
+  tables are built. Until then that route is proven by the suite only. Finding if: its first live read is not 200,
+  or a page repeats or skips a row.
+- **DONE: the constitution's "two P0s".** BOT-P0-1 was closed on 2026-08-19 with its proof named in this file
+  (`tests/test_signal_status_vocabulary.py`); CLAUDE.md now says one P0 remains. **BOT-P0-2 stays OPEN:** the
+  bot side withdrew its "closed" (2026-11-19) — the code is on brain main, and the finish line is this platform's
+  FALLBACK_ID share, which nobody has witnessed. The platform already measures it
+  (`engineering.check_fallback_id`: v18 signals of the last 3 days carrying no `pine_signal_id`; over 20 % is
+  AMBER). Waiting for: Shyam's read-only print of that check, and the bot side's `signal_id_source` counts.
+- **WATCH (bot side checks every pass): a STALE figure that still scores in the macro engine.** First sample,
+  00:22 UTC: none found. One sample is a note, not a clearance; the REVISED-and-stale path below is still
+  unproven either way.
 - **OPEN (Shyam's yes needed — it changes when the engines see a bar): the reporter holds the last bar before a
   break until the reopen.** Confirmed in the code; two independent witnesses. Diagnosis, fix and the reason it is
   his decision: `docs/REPORTER_LAST_BAR_SPEC_2026-11-19.md`. Until then the desk's bar is one period older than
