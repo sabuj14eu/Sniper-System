@@ -6,12 +6,15 @@
   **Not yet read by anyone on the box: `GET /api/v1/evidence/lanes`.** The layer will page it when its outcome
   tables are built. Until then that route is proven by the suite only. Finding if: its first live read is not 200,
   or a page repeats or skips a row.
-- **DONE: the constitution's "two P0s".** BOT-P0-1 was closed on 2026-08-19 with its proof named in this file
-  (`tests/test_signal_status_vocabulary.py`); CLAUDE.md now says one P0 remains. **BOT-P0-2 stays OPEN:** the
-  bot side withdrew its "closed" (2026-11-19) — the code is on brain main, and the finish line is this platform's
-  FALLBACK_ID share, which nobody has witnessed. The platform already measures it
-  (`engineering.check_fallback_id`: v18 signals of the last 3 days carrying no `pine_signal_id`; over 20 % is
-  AMBER). Waiting for: Shyam's read-only print of that check, and the bot side's `signal_id_source` counts.
+- **DONE: both bot-box P0s are closed, and the constitution says so.** BOT-P0-1 was closed on 2026-08-19 with
+  its proof named in this file (`tests/test_signal_status_vocabulary.py`). **BOT-P0-2 — CLOSED 2026-11-19 by its
+  own stated acceptance test.** The entry below made the FALLBACK_ID share the finish line; Shyam printed the
+  platform's check on the box (read-only, about 00:45 UTC):
+  `check_fallback_id` → `('GREEN', '0% fallback (0/33)')` — of 33 v18 signals in the last three days, none lacks
+  a `pine_signal_id`. The bot side had withdrawn its own "closed" earlier the same day because nobody had
+  witnessed this; now somebody has. Second witness still to arrive and be COMPARED, not merged: the brain
+  journal's `signal_id_source` counts from the bot side. Finding if: those counts show minted ids in the same
+  three days, or the share on `/admin` engineering leaves GREEN.
 - **WATCH (bot side checks every pass): a STALE figure that still scores in the macro engine.** First sample,
   00:22 UTC: none found. One sample is a note, not a clearance; the REVISED-and-stale path below is still
   unproven either way.

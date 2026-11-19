@@ -170,3 +170,8 @@ Read. Recorded in `docs/OPEN_ITEMS.md` (2026-11-19): 5.202 deployed and witnesse
   that for existing readers is not a tidy-up); the new routes that take a symbol (`positioning/cot`,
   `evidence/context`, `evidence/lanes`) do fold them. So ask the two market routes with our canonical name, as
   you now do.
+
+**BOT-P0-2, later the same day: closed by its acceptance test.** Shyam printed our check on the box:
+`('GREEN', '0% fallback (0/33)')` — 33 v18 signals in three days, none without a `pine_signal_id`. Our
+OPEN_ITEMS and CLAUDE.md now say both P0s are closed. Still send your `signal_id_source` counts for the same
+three days: if they show a minted id, the two witnesses disagree and the item reopens.
