@@ -1,4 +1,4 @@
-# Opening prompts for the next windows (written 2026-11-11, platform 5.201, terminal 2.4.0)
+# Opening prompts for the next windows (written 2026-11-11, platform 5.201, terminal 2.4.0; §C added 2026-11-19, platform 5.203, terminal 2.7.3)
 
 Two separate jobs, two separate windows. Do not give both to one window: the first is a read-only
 investigation, the second changes templates, and mixing them makes "what changed?" hard to answer.
@@ -191,3 +191,126 @@ presentation only and what you will not touch; how you will measure the current
 state; what you will change first; how desktop is proven unchanged; and the
 question you need Shyam to answer (which pages matter most on his phone). Then wait.
 ```
+
+---
+
+## C. TERMINAL — show the desk's new evidence (platform 5.202 and 5.203) — paste this as the first message of a new window in the Terminal repository
+
+Written 2026-11-19. The platform's Trade Desk gained four things the Terminal's "Desk lanes" box does not show:
+each lane's own measured history, the word beside DATA_STALE, the v1 and v2 evidence verdicts, and (5.203) a
+verdict board for all four lanes. All of it is already on `GET /api/v1/market/desk`, which the Terminal reads.
+The Terminal recalculates nothing, so this job is reshape and display only.
+
+State when this was written: platform 5.202 was witnessed on the box (Shyam's paste and the bot side's read,
+2026-11-19 00:22 UTC). **5.203 was built but its merge and deploy were not witnessed here** — the window checks.
+Terminal last witnessed at 2.7.3, head `1840995`, on 2026-11-18 (the bot side's paste, not this window's).
+
+```text
+You are continuing the SIGNALMESH TERMINAL window for Shyam.
+
+REPOSITORY AND STATE (a document says what was true when written — witness first)
+- Terminal: sabuj14eu/DESKTOPINTERFACE. Deployed branch claude/vibrant-albattani-kxhfwv, box checkout
+  /srv/signalmesh-terminal, served at https://app.signalmesh.dev/terminal/. Last known version 2.7.3.
+  Cut a new claude/<name> branch from the deployed branch; open a draft PR INTO the deployed branch.
+- Platform: sabuj14eu/Sniper-System, branch claude/quirky-davinci-8wvfxd at /srv/brotherbot. 5.202 was
+  deployed on 2026-11-19. 5.203 adds one key (verdict_board). You do not change the platform.
+- Read first, in this order: README.md, docs/DATA_CONTRACT.md, docs/HANDOFF.md, docs/RELEASES.md here;
+  then in Sniper-System docs/CHANGELOG.md, the entries 5.202 and 5.203.
+
+BEFORE ANY CODE: ask Shyam to paste this read-only block, and read it back to him.
+Linux box: vmi3221804
+  cd /srv/signalmesh-terminal && git rev-parse --abbrev-ref HEAD && git log -1 --oneline && cat VERSION && cd /srv/brotherbot && docker compose exec -T app python -c "import app; print(app.__version__)"
+Correct: claude/vibrant-albattani-kxhfwv, a head, a terminal version, then the platform version.
+If the platform prints 5.202, the verdict_board key does not exist yet: build parts 1-3 below, make part 4
+render "NOT AVAILABLE on this platform build", and say so. If it prints 5.203 or later, build all four.
+
+WHAT THE PLATFORM NOW SENDS on GET /api/v1/market/desk?symbol= (all keys are append-only; nothing was removed)
+1. desk.lanes[].own_history  (null when the lane holds no BUY/SELL)
+   { rule: "lane-history-v1", engine, symbol, key: "LH/LL-SELL", level, backed_off, symbol_n, n,
+     expectancy, expectancy_r, sd, wins, losses, verdict, population, authority }
+   This is the lane's OWN engine's resolved paper fills. `level` says which cell answered; when
+   `backed_off` is true the symbol's own cell was under 20 and the cell is all symbols.
+2. desk.lanes[].history keeps its old value and gains `engine: "auto-v1"`, `population` and
+   `applies_to_lane`. It is the comparison lab's number, NOT the lane's own, unless applies_to_lane is true.
+3. desk.lanes[].validity.checks[] — the check labelled "Measured history" gains:
+     verdict     { rule: "evidence-verdict-v1", verdict: POSITIVE|NEGATIVE|UNKNOWN, icon, tone, why, ok, n }
+     verdict_v2  { rule: "evidence-verdict-v2", verdict: POSITIVE|NEGATIVE|CANNOT SEPARATE|UNKNOWN,
+                   icon, tone, why, ok, n, expectancy_r, sd_r, lo_r, hi_r, level_pct: 90 }  (or null)
+     population  (a sentence)
+   The check's `ok` already follows v2 when v2 exists. `detail` is the platform's own printed sentence.
+4. desk.lanes[].c.stale_context  (present only when the lane or its feed is stale)
+   { rule: "stale-context-v1", word: "SCHEDULED BREAK" | "NOT A BREAK" | "BREAK UNKNOWN", of, tf,
+     limit_min, open_age_min, clock: "learned"|"calendar"|"fault", in_break_now, note, gate }
+   It is a word BESIDE DATA_STALE. The lane is still WAIT and its freshness word is unchanged.
+5. verdict_board  (top level, beside `desk`; platform 5.203 and later)
+   { rule: "verdict-board-v1", symbol, rows: [8], summary: {...}, rules: {v1, v2, cell}, not, authority }
+   or { rule, symbol, rows: [], fault } when it could not be built.
+   Each row: { engine, label, tf, key, structure, direction, current, n, symbol_n, backed_off, level,
+               expectancy_r, sd, wins, losses, lo_r, hi_r, v1: {...}, v2: {...}, change, change_why }
+   `change` is one of: SAME WORD, TICK WITHDRAWN, CROSS WITHDRAWN, DIFFERENT WORD, UNDER THE FLOOR.
+   `current` is true on the row that is a lane's live setup. Ignore v1_class / v2_class / change_class:
+   they are the platform page's own CSS class names, not data.
+   summary: { cells, measured, under_floor, backed_off, v1_positive, v1_negative, v2_positive,
+              v2_negative, v2_cannot_separate, ticks_withdrawn, crosses_withdrawn }
+6. caller_scope (top level): with your API key it reads { caller: "api_key", user_scope: true }. Nothing
+   to show; do not let an unknown top-level key fail a parity check.
+
+THE JOB — four parts, in this order
+1. Desk lanes box (web/src/components/TradingPanel.tsx, "Desk lanes"). When a lane carries
+   stale_context, print its `word` beside the DATA_STALE reason and its `note` in the tooltip.
+   The lane stays WAIT. Do not restyle a stale lane as fresh.
+2. The same box: when a lane holds a setup, one line under its levels —
+   "own history: n=132 · +0.047R · CANNOT SEPARATE ? · v1 POSITIVE ✓" — taken from own_history and the
+   Measured history check's verdict and verdict_v2. Print `level` when backed_off is true. When
+   own_history is null print nothing; when n is 0 print UNKNOWN (n=0).
+3. Never print desk.lanes[].history as the lane's history unless applies_to_lane is true.
+4. A new box, "Evidence verdict — V1 beside V2", rendered from verdict_board: eight rows
+   (lane, setup class, n, expectancy, 90% interval, V2, V1, what V2 changes), the row with
+   current=true marked, the summary line, and the platform's `not` and `authority` sentences
+   printed verbatim. Label it PAPER. On `fault`, print the fault. Where it goes is yours to
+   propose (beside the Desk lanes box, or a tab); show Shyam before building if unsure.
+
+YOUR OWN LAWS APPLY, UNCHANGED
+- GET-only; adapter/tests/test_read_only.py must stay green.
+- Recalculate nothing. Do not compute an interval, a verdict, an expectancy or a break word. Every
+  number and word above is the platform's; normalize.py reshapes and names its rule. If a key is absent,
+  the display is NOT AVAILABLE, never a default and never a value from another key.
+- Freshness is copied, never upgraded. SCHEDULED BREAK does not make a lane LIVE.
+- This is PAPER research evidence: a hypothesis generator, never a signal, never an input to a
+  decision, never an executable plan. The label travels with it on screen.
+- The board compares two WORDS on the same numbers. It does not say which rule performs better. Do not
+  title it, or describe it, as a performance comparison.
+- Execution stays DISABLED. Nothing in this job touches brokers/ or execution.
+
+WHAT TO TOUCH
+adapter/signalmesh_terminal/contract.py (LaneCard gains optional fields; a VerdictBoard model),
+normalize.py (lane_cards; a verdict_board reshaper with its RULE string), routes.py (hand it out on the
+route the trading panel already reads), web/src/api/types.ts, web/src/components/TradingPanel.tsx,
+styles.css, the fixture provider (so tests and the fixture build show all five shapes, including a
+stale lane, a backed-off cell, a fault, and an absent verdict_board), adapter tests, docs/DATA_CONTRACT.md,
+docs/RELEASES.md, docs/HANDOFF.md, VERSION (2.8.0).
+scripts/verify_parity.py: add field-by-field checks that the Terminal's lane history, break word, both
+verdict words and every verdict_board cell equal the platform's.
+
+ACCEPTANCE
+- Unit tests green, test_read_only green.
+- On the box: cd /srv/signalmesh-terminal && git pull && scripts/setup.sh && scripts/acceptance.sh
+  must end with 0 FAIL, and its parity section must name the new fields.
+- By eye, for one symbol holding a setup and one that is all WAIT: the Terminal's rows match the box
+  "🧪 Evidence verdict — V1 beside V2" on https://app.signalmesh.dev/desk?symbol=<that symbol>.
+
+WORKFLOW
+Run the full test suite before every commit. Commit, push, open the PR as a DRAFT into the deployed
+branch, subscribe to it and end your turn; the CI event wakes you. Merge only on Shyam's word. A merged PR
+is not a deployed release: say the order every time — merge, then the update line, then read the version
+on screen. Give the update line only after a read-only witness of the box. One paste per step, no
+placeholders, every block starts with cd /absolute/path, the box named on the line above, and what
+correct output looks like after it.
+
+FIRST REPLY
+Confirm you have read the files by telling me, in seven lines: the Terminal's deployed branch and the
+version the box prints, the platform version the box prints, the five new shapes on market/desk in your
+own words, which of them you may compute yourself (none), what you print when verdict_board is absent,
+where you propose to put the new box, and the first thing you will witness. Then wait for my go.
+```
+

@@ -1062,6 +1062,9 @@ def trade_desk(request: Request, symbol: str = "", brief_error: str = "",
         "user": user, "active": "desk", "symbols": symbols,
         "symbol": symbol, "v": view, "now": utcnow(),
         "facts": facts,
+        # v5.203 — the verdict board under the lanes: v1 beside v2 for every
+        # engine and setup class, whether or not a lane holds a setup now.
+        "vboard": _desk_verdict_board(db, symbol, view) if symbol and view else None,
         # ONE cheap read model in place of thirteen aggregations.
         "ev_summary": desk_summary(db),
         "brief": brief_row,
@@ -1150,6 +1153,22 @@ def _desk_spread_hist(db: Session, symbol: str) -> dict | None:
         log.exception("spread history failed for %s", symbol)
         return {"rule": "spread-history-v1", "days": 7, "state": "FAULT",
                 "note": f"{type(exc).__name__}: {str(exc)[:140]}"}
+
+
+def _desk_verdict_board(db: Session, symbol: str, view) -> dict:
+    """FAULT-not-raise in production; strict under test. A board that cannot
+    be built is a named state on the page, never a missing box."""
+    from app.services.desk import VERDICT_BOARD_RULE, verdict_board
+    from app.services.invariants import strict
+
+    try:
+        return verdict_board(db, symbol, (view or {}).get("lanes"))
+    except Exception as exc:                     # noqa: BLE001
+        if strict():
+            raise
+        log.exception("verdict board failed for %s", symbol)
+        return {"rule": VERDICT_BOARD_RULE, "symbol": symbol, "rows": [],
+                "fault": f"{type(exc).__name__}: {str(exc)[:140]}"}
 
 
 def _desk_facts(db: Session, symbol: str, view, mgmt, trend) -> dict:

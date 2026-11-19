@@ -386,6 +386,120 @@ def lane_history(db: Session, engine: str, symbol: str, structure: str,
             "authority": "PAPER — a hypothesis generator, never a gate authority"}
 
 
+def history_verdicts(h: dict | None) -> tuple[dict, dict | None]:
+    """(v1, v2) for one history cell — the ONE place both words are derived
+    from a cell, so the WHY row on a lane and the verdict board under the
+    lanes can never print different words for the same numbers.
+
+    v1 reads the 2-dp expectancy the page prints (rendered == computed, the
+    v5.25 rule, unchanged). v2 needs the spread; a cell that carries none
+    (`sd` absent) has no interval and v2 is None — never v1's word under
+    v2's name."""
+    from app.services.verdict import evidence_verdict, evidence_verdict_v2
+
+    h = h or {}
+    n = h.get("n") or 0
+    v1 = evidence_verdict(h.get("expectancy"), n)
+    v2 = (evidence_verdict_v2(h.get("expectancy_r", h.get("expectancy")), h.get("sd"), n)
+          if "sd" in h else None)
+    return v1, v2
+
+
+# ── v5.203 — THE VERDICT BOARD: V1 BESIDE V2, FOR EVERY LANE, ALWAYS ────
+#
+# Shyam, 2026-11-19, looking at GOLD's desk: three lanes said WAIT and one
+# held a setup, so the only place v2 could be seen was the last line of one
+# card's WHY block — "verdict CANNOT SEPARATE ? … · v1 beside it: POSITIVE ✓".
+# "I want to see v2 card … so make new box."
+#
+# The WHY row exists only while a lane holds a BUY or a SELL, and shows one
+# setup class. This board is the same cells for ALL FOUR engines and BOTH
+# setup classes of the asset on the page, whether or not any lane holds a
+# setup right now: n, expectancy, the 90% interval, v2's word, v1's word
+# beside it, and what changed between them. It is `lane_history` and
+# `history_verdicts` and nothing else — no new population, no new rule, no
+# new threshold — so the board's row for a lane's current setup IS that
+# lane's Measured history row (tested).
+#
+# WHAT IT IS NOT. It compares two WORDS on the same numbers. It does not
+# say which rule performs better: that would need the outcomes that
+# followed each word, scored out of sample, and nothing has collected
+# those yet. The board says so on its face. PAPER evidence throughout: a
+# hypothesis generator, never a gate authority; nothing reads this board.
+VERDICT_BOARD_RULE = "verdict-board-v1"
+SETUP_CLASSES = (("HH/HL", "BUY"), ("LH/LL", "SELL"))
+BOARD_ENGINES = (("scalp-v1", "⚡ Scalp", "15m"), ("auto-v1", "🟩 Intraday", "15m"),
+                 ("session-v1", "🕐 Session", "1h"), ("swing-v1", "🟪 Swing", "4h"))
+_BOARD_TONE = {"good": "text-emerald-400", "bad": "text-rose-400", "unknown": "text-slate-400"}
+
+
+def _board_change(v1: dict, v2: dict) -> tuple[str, str, str]:
+    """(word, tone class, sentence): what v2 does to v1's word on one cell."""
+    a, b = v1["verdict"], v2["verdict"]
+    if a == "UNKNOWN" and b == "UNKNOWN":
+        return ("UNDER THE FLOOR", "text-slate-500",
+                f"n={v2['n']} is under {v2['floor']}: neither rule speaks — luck, not evidence")
+    if a == b:
+        return ("SAME WORD", "text-slate-300", f"both rules say {a}: the interval excludes zero")
+    if b == "CANNOT SEPARATE":
+        what = "tick" if a == "POSITIVE" else "cross"
+        return (f"{what.upper()} WITHDRAWN", "text-amber-300",
+                f"v1 gave a {what} on the sign of the mean; the interval contains zero, so v2 "
+                f"gives none")
+    return ("DIFFERENT WORD", "text-amber-300", f"v1 says {a}, v2 says {b}")
+
+
+def verdict_board(db: Session, symbol: str, lanes: list | None = None) -> dict:
+    """Every engine × setup class for one symbol, v1 beside v2. `lanes` is
+    desk_view's own list: a lane holding a setup hands over the very cell
+    its WHY row printed, so the two cannot differ by a row that resolved in
+    between. Never raises on an empty table."""
+    held: dict = {}
+    for ln in lanes or []:
+        c = ln.get("c") or {}
+        if c.get("decision") in ("BUY", "SELL") and ln.get("own_history"):
+            held[(c.get("engine"), c.get("structure"), c["decision"])] = ln["own_history"]
+    rows = []
+    for engine, label, tf in BOARD_ENGINES:
+        for structure, direction in SETUP_CLASSES:
+            current = (engine, structure, direction) in held
+            h = held.get((engine, structure, direction)) or lane_history(db, engine, symbol, structure, direction)
+            v1, v2 = history_verdicts(h)
+            word, tone, why = _board_change(v1, v2)
+            rows.append({
+                "engine": engine, "label": label, "tf": tf, "key": h["key"],
+                "structure": structure, "direction": direction, "current": current,
+                "n": h["n"], "symbol_n": h["symbol_n"], "backed_off": h["backed_off"], "level": h["level"],
+                "expectancy_r": h["expectancy_r"], "sd": h["sd"], "wins": h["wins"], "losses": h["losses"],
+                "lo_r": v2["lo_r"], "hi_r": v2["hi_r"],
+                "v1": v1, "v2": v2,
+                "v1_class": _BOARD_TONE[v1["tone"]], "v2_class": _BOARD_TONE[v2["tone"]],
+                "change": word, "change_class": tone, "change_why": why})
+    measured = [r for r in rows if r["n"] >= LANE_HISTORY_FLOOR]
+
+    def count(rule, word):
+        return sum(1 for r in rows if r[rule]["verdict"] == word)
+
+    return {
+        "rule": VERDICT_BOARD_RULE, "symbol": symbol, "rows": rows,
+        "summary": {
+            "cells": len(rows), "measured": len(measured), "under_floor": len(rows) - len(measured),
+            "backed_off": sum(1 for r in rows if r["backed_off"]),
+            "v1_positive": count("v1", "POSITIVE"), "v1_negative": count("v1", "NEGATIVE"),
+            "v2_positive": count("v2", "POSITIVE"), "v2_negative": count("v2", "NEGATIVE"),
+            "v2_cannot_separate": count("v2", "CANNOT SEPARATE"),
+            "ticks_withdrawn": sum(1 for r in rows if r["change"] == "TICK WITHDRAWN"),
+            "crosses_withdrawn": sum(1 for r in rows if r["change"] == "CROSS WITHDRAWN")},
+        "rules": {"v1": "evidence-verdict-v1 — n ≥ 20 and the sign of the mean",
+                  "v2": "evidence-verdict-v2 — n ≥ 20 and the 90% interval of the mean excludes zero",
+                  "cell": f"{LANE_HISTORY_RULE} — each engine's own resolved paper fills, never pooled across engines"},
+        "not": ("a comparison of two WORDS on the same numbers — not of which rule performs better; that "
+                "needs the outcomes that followed each word, scored out of sample, and nothing has collected "
+                "them yet"),
+        "authority": ("PAPER — a hypothesis generator, never a gate authority; nothing reads this board, "
+                      "and no lane decision, level or gate depends on it")}
+
+
 # ── v5.202 — A WORD BESIDE DATA_STALE, NEVER A CHANGE TO THE GATE ───────
 #
 # Shyam's desk at 22:42 UTC on 2026-11-18: every GOLD lane said DATA_STALE.
@@ -559,22 +673,17 @@ def validity(c: dict, *, news: str | None = None, bias: str | None = None,
     # different question (still printed, as the sample-size word). The
     # lane verdict below never read this row as a hard check, so no
     # decision moves.
-    from app.services.verdict import evidence_verdict
-
-    evd = evidence_verdict(h.get("expectancy"), h.get("n") or 0)
     # v5.202 — evidence-verdict-v2 BESIDE v1 (services/verdict). When the
     # history carries the spread of its results (`sd` — `lane_history`
     # does), the row's ✓/✗ follows the INTERVAL: +0.02R over n=99 was a
     # green tick on noise. v1 is still computed, still in the payload under
     # `verdict`, and printed beside v2 so the two answers can be compared.
     # A history that carries no spread has no interval and keeps v1's tick,
-    # exactly as before.
-    evd2 = None
-    if measured and "sd" in h:
-        from app.services.verdict import evidence_verdict_v2
-
-        evd2 = evidence_verdict_v2(h.get("expectancy_r", h.get("expectancy")),
-                                   h.get("sd"), h.get("n") or 0)
+    # exactly as before. v5.203: both words come from `history_verdicts`,
+    # the one function the verdict board under the lanes also calls.
+    evd, evd2 = history_verdicts(h)
+    if not measured:
+        evd2 = None
     lead = evd2 or evd
     where = h.get("level") or h.get("key")
     checks.append({"ok": lead["ok"] if measured else None,

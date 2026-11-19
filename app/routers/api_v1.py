@@ -731,10 +731,27 @@ def market_desk(symbol: str, db: Session = Depends(get_db),
     view = desk_view(db, symbol, user_id=user_id)
     if isinstance(view.get("snapshot"), dict):
         view = {**view, "snapshot": _public_snapshot(view["snapshot"], who)}
+    # v5.203 — the verdict board the desk page shows under the lanes, handed
+    # out beside them so a reader (the Terminal recalculates nothing) can show
+    # the same box. Built from the SAME lanes list, so a lane's live setup is
+    # the very cell its WHY row printed. A board that cannot be built is a
+    # named fault on the payload, never a missing key and never a 500.
+    try:
+        from app.services.desk import verdict_board
+
+        board = verdict_board(db, symbol, view.get("lanes"))
+    except Exception as exc:                     # noqa: BLE001
+        from app.services.invariants import strict
+
+        if strict():
+            raise
+        board = {"rule": "verdict-board-v1", "symbol": symbol, "rows": [],
+                 "fault": f"{type(exc).__name__}: {str(exc)[:140]}"}
     return _jsonable({
         **_market_meta(symbol),
         "caller_scope": scope,
         "desk": view,
+        "verdict_board": board,
         "authority": {
             "lanes": "PAPER RESEARCH — never READY, never sent to an executor",
             "production_plan": "the `plan` key is the validated planner output",

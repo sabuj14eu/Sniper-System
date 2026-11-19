@@ -1,10 +1,23 @@
-## 2026-11-19 — PLATFORM 5.202 (evidence read routes) BUILT, NOT YET MERGED OR DEPLOYED; what the bot side's three messages left open
-- **Built, tests green, on `claude/loving-goldberg-laspfr` (draft PR against `claude/quirky-davinci-8wvfxd`):**
-  `market/desk` and `market/snapshot` open to the read secret; four GETs (`evidence/board`, `positioning/cot`,
-  `evidence/context`, `evidence/lanes`); a lane's history is its own engine's; a word beside DATA_STALE;
-  evidence-verdict-v2 beside v1. CHANGELOG 5.202. **Not deployed: a merged PR is not a deployed release, and the
-  deploy line is given only after a read-only witness of the box (LIVE BEFORE COMMAND).**
-  Finding if: after the deploy `python -m evidence_layer once` on the bot box prints anything but OK on a line.
+## 2026-11-19 — PLATFORM 5.202 (evidence read routes) DEPLOYED AND WITNESSED; what the bot side's messages left open
+- **DONE, witnessed twice.** Merged on Shyam's word (pull request 106, CI green on `b4e849e`, merge `80aac74`).
+  Shyam's paste after the deploy line ends `5.202`. The bot side, 00:22 UTC, from its own box: platform prints
+  5.202 and the layer (0.3.0) reads `market/desk`, `market/snapshot` (VIX and US500), `evidence/board`,
+  `positioning/cot` and `evidence/context`, all OK.
+  **Not yet read by anyone on the box: `GET /api/v1/evidence/lanes`.** The layer will page it when its outcome
+  tables are built. Until then that route is proven by the suite only. Finding if: its first live read is not 200,
+  or a page repeats or skips a row.
+- **DONE: both bot-box P0s are closed, and the constitution says so.** BOT-P0-1 was closed on 2026-08-19 with
+  its proof named in this file (`tests/test_signal_status_vocabulary.py`). **BOT-P0-2 — CLOSED 2026-11-19 by its
+  own stated acceptance test.** The entry below made the FALLBACK_ID share the finish line; Shyam printed the
+  platform's check on the box (read-only, about 00:45 UTC):
+  `check_fallback_id` → `('GREEN', '0% fallback (0/33)')` — of 33 v18 signals in the last three days, none lacks
+  a `pine_signal_id`. The bot side had withdrawn its own "closed" earlier the same day because nobody had
+  witnessed this; now somebody has. Second witness still to arrive and be COMPARED, not merged: the brain
+  journal's `signal_id_source` counts from the bot side. Finding if: those counts show minted ids in the same
+  three days, or the share on `/admin` engineering leaves GREEN.
+- **WATCH (bot side checks every pass): a STALE figure that still scores in the macro engine.** First sample,
+  00:22 UTC: none found. One sample is a note, not a clearance; the REVISED-and-stale path below is still
+  unproven either way.
 - **OPEN (Shyam's yes needed — it changes when the engines see a bar): the reporter holds the last bar before a
   break until the reopen.** Confirmed in the code; two independent witnesses. Diagnosis, fix and the reason it is
   his decision: `docs/REPORTER_LAST_BAR_SPEC_2026-11-19.md`. Until then the desk's bar is one period older than
@@ -14,10 +27,21 @@
   the spec is `docs/REACTION_LEDGERS_SPEC_2026-11-19.md`. Nothing is built. COT is proposed first. Stated in the
   spec before anything is measured: per-asset extreme cells will sit under the floor of 20 for years, so the
   likely first verdict is CANNOT SEPARATE.
-- **OPEN (platform): evidence-verdict-v2 is on the desk row only.** The Adaptive card
-  (`adaptive_profile.profile_verdict`), the Evidence Lab (`evidence_lab`) and the fact pack's cell verdict
-  (`market_facts`) still print v1 alone, so a +0.02R cell can still wear a tick there. Each has the R values to
-  draw the interval. Finding if: any of those three shows POSITIVE ✓ on a cell whose 90% interval contains zero.
+- **BUILT (5.203, not yet deployed when this was written): the verdict board.** V1 beside V2 for every lane engine
+  and both setup classes, in its own box under the desk lanes and on `market/desk` as `verdict_board`.
+  **Still OPEN beside it:** the Adaptive card (`adaptive_profile.profile_verdict`), the Evidence Lab
+  (`evidence_lab`) and the fact pack's cell verdict (`market_facts`) print v1 alone, so a +0.02R cell can still
+  wear a tick there. Finding if: any of those three shows POSITIVE ✓ on a cell whose 90% interval contains zero.
+- **OPEN (cannot be built yet): a PERFORMANCE comparison of v1 against v2.** The board compares two words on the
+  same numbers. Which rule is the better guide needs the outcomes that FOLLOWED each word: a dated record of the
+  word each cell wore, then the fills that resolved afterwards, scored out of sample. No table records a cell's
+  word over time today. Needs a spec (one row per cell per day, write-once) and Shyam's go; it is a new table.
+- **OPEN (measure on the box): the cost of the desk's history cells.** `lane_history` runs once per lane holding
+  a setup and eight times for the board, each a filtered read of `lane_observations`, on every `/desk` load and
+  every `market/desk` call (the Terminal and the research layer both poll it). Cheap under test; not yet
+  measured on production data. Finding if: `/desk` or `market/desk` is slower by more than ~200 ms after 5.203.
+- **OPEN (Terminal window): show 5.202 and 5.203 in the Terminal.** The Terminal's lane boxes still print the
+  plan fields only. Opening prompt: `docs/NEXT_WINDOW_PROMPTS.md` §C.
 - **OPEN (decision, append-only law): `market/snapshot` and `market/desk` serialise the snapshot's private
   `_plan` handle to API-key readers.** `build_decision_snapshot` says "never serialized"; the routes have handed
   it out since v5.46 (the Signal row and the raw scan — redacted at ingest, so no secret). The brain caller never

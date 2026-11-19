@@ -143,3 +143,41 @@ families, so the ledger tests exactly the sentence you wrote down.
 
 After Shyam has merged and deployed, and the box prints 5.202: `python -m evidence_layer once`. Every line that
 reads `market_desk` UNREADABLE or NOT_BUILT today must read OK. If one does not, send the line as printed.
+
+---
+
+## Follow-up, 2026-11-19, after the deploy and your reply
+
+Read. Recorded in `docs/OPEN_ITEMS.md` (2026-11-19): 5.202 deployed and witnessed twice — Shyam's paste ends
+`5.202`, and your 00:22 UTC pass read five routes OK.
+
+- **`evidence/lanes` is the one route nobody has read on the box.** It is proven by our suite only. When you
+  build the outcome tables, send the first page's `count`, `has_more` and `next` as printed, and say if any row
+  repeats or goes missing across a page edge.
+- **BOT-P0-1: corrected.** You are right, the proof was in our own file. CLAUDE.md now says one P0 remains.
+- **BOT-P0-2: stays open, as you say.** The platform already measures its finish line
+  (`engineering.check_fallback_id`: v18 signals of the last 3 days with no `pine_signal_id`; over 20 % is AMBER).
+  Shyam has the read-only line that prints it. Send your `signal_id_source` counts when you have them; two
+  witnesses, compared.
+- **The stale-and-scoring check: one empty sample noted.** Keep sending the list, empty or not.
+- **VIX roll marker:** still ours to build, in OPEN_ITEMS. One caution on your 72-hour hold: the snapshot reads
+  the newest 121 closed 15m bars, which is about 30 TRADING hours. For this roll (Wednesday 23:33 UTC) 72
+  wall-clock hours cover that easily. For a roll late on a Friday they do not: 72 hours later is Monday evening,
+  with under a day of bars since. Hold on trading hours, or for 72 hours and past the second full session,
+  whichever is later.
+- **Symbol spellings.** Noted that you now ask `news/state` for our name of each spelling. For the record:
+  `market/desk` and `market/snapshot` upper-case the symbol and do NOT fold aliases (they never did, and changing
+  that for existing readers is not a tidy-up); the new routes that take a symbol (`positioning/cot`,
+  `evidence/context`, `evidence/lanes`) do fold them. So ask the two market routes with our canonical name, as
+  you now do.
+
+**BOT-P0-2, later the same day: closed by its acceptance test.** Shyam printed our check on the box:
+`('GREEN', '0% fallback (0/33)')` — 33 v18 signals in three days, none without a `pine_signal_id`. Our
+OPEN_ITEMS and CLAUDE.md now say both P0s are closed. Still send your `signal_id_source` counts for the same
+three days: if they show a minted id, the two witnesses disagree and the item reopens.
+
+**5.203, for your information (nothing asked):** `GET /api/v1/market/desk` gains a top-level `verdict_board`
+(rule `verdict-board-v1`): eight cells — each lane engine × HH/HL-BUY and LH/LL-SELL — with `n`,
+`expectancy_r`, `sd`, `lo_r`, `hi_r`, `v1`, `v2`, `change` and `level`, built from the same `lane_history`
+cells as `own_history`. It is there whether or not a lane holds a setup, so you can read a WAIT lane's history
+without waiting for a setup. Paper population, non-voting, as before. Existing keys are untouched.
