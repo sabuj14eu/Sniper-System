@@ -1,10 +1,20 @@
 ## 2026-11-19 — TURNING POINT reopened on Shyam's word: the record page and the ANALOG challenger are BUILT (5.204); nothing has run on real candles
 - **Shyam's words (2026-11-19, the written decision spec §8 asks for):** "look my repo i try to make forcust card
   so it was store some data so can you finish this" · "Kronos mode . maybe you can make better than Kronos model".
-- **BUILT, not deployed when this was written (draft pull request onto the box's branch):** `/turning-points` —
+- **BUILT and DEPLOYED (pull request 108; witness in the next entry):** `/turning-points` —
   the stored rows and their verdict, recomputed from `tp_calls` on each load, with the three gates a forecast card
   needs and which one stopped it. And sampler `analog` (revision `analog-v1-49c89ab3c554`), a NEW population under
   the same question hash. CHANGELOG 5.204.
+- **DONE, witnessed on the box (Shyam's pastes, 2026-11-19 ~22:59 UTC):** before the deploy the checkout tracked
+  `claude/quirky-davinci-8wvfxd` at `69fb35b` and printed 5.203; pull request 108 merged as `58f0f5a` (CI green on
+  `95159cb`); after the deploy line the box prints **5.204** and `/turning-points` renders from the live table:
+  headline NO ROBUST EDGE, 2 cells, the gate stopped at "P1 search", GOLD 1h TOP 9 of 28 (32% against 43%) and
+  BOTTOM 10 of 21 (48% against 53%), SILVER 1h TOP 12 of 22 (55% against 53%) and BOTTOM 7 of 23 (30% against
+  47%), Brier 0.39/0.37 and 0.38/0.39 against about 0.25 — "worse than no model on both sides" on both cells.
+  These are the 2026-11-06 numbers, now read from rows by the page instead of from a paste.
+- **CORRECTION from the live table: the stored rows are 119, not the "120" written below and in the spec.** GOLD
+  1h holds 59 rows (58 independent — one overlaps the point before it, which is why the verdict said 58) and
+  SILVER 1h holds 60. Nothing is missing; "120" was 60 + 60 said from memory. The page's count is the witness.
 - **NOT DONE, and not claimed: the analog model has never seen a real candle.** "Better than Kronos" is a question
   for the box. Owed there, in this order, each after the one before is read back, and only after the deploy is
   witnessed (LIVE BEFORE COMMAND — the commands are written then, against the live state, not copied from here):

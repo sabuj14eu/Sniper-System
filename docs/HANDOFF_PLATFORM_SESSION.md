@@ -919,7 +919,8 @@ Read this after §15b; where it disagrees with older sections, this wins.
   and verdict recomputed from `tp_calls`, with the three gates a card needs; (2) sampler `analog`
   (`turning_point/analog.py`, revision `analog-v1-49c89ab3c554`) — nearest past states of the same symbol, their
   real futures as the 32 paths — through the same harness as a new population. CHANGELOG 5.204.
-- **Whether 5.204 is merged and on the box is NOT known from this file** — witness it. The analog model has not
+- **5.204 was merged (pull request 108, `58f0f5a`) and the box printed 5.204 on 2026-11-19 ~22:59 UTC; the page
+  rendered 119 live rows (not 120 — OPEN_ITEMS).** That was true then; witness it again before any command. The analog model has not
   run on real candles; the order of runs owed is OPEN_ITEMS 2026-11-19 (TURNING POINT). Do not describe it as
   better than Kronos until a cell holds on its holdout; the expected verdict is NO ROBUST EDGE.
 - Law met again on the way: a word that fires on every point can never beat its base rate — a test fixture of 30
