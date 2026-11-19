@@ -1,4 +1,4 @@
-## 2026-11-19 — TURNING POINT reopened on Shyam's word: the record page and the ANALOG challenger are BUILT (5.204); nothing has run on real candles
+## 2026-11-19 — TURNING POINT reopened on Shyam's word: the record page and the ANALOG challenger are BUILT and DEPLOYED (5.204); first real cell (GOLD 1h, analog): NO ROBUST EDGE
 - **Shyam's words (2026-11-19, the written decision spec §8 asks for):** "look my repo i try to make forcust card
   so it was store some data so can you finish this" · "Kronos mode . maybe you can make better than Kronos model".
 - **BUILT and DEPLOYED (pull request 108; witness in the next entry):** `/turning-points` —
