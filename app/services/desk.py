@@ -304,11 +304,166 @@ def setup_class_history(db: Session, structure: str, direction: str) -> dict:
     n = len(rs)
     return {"key": key, "n": n,
             "expectancy": round(sum(rs) / n, 2) if n else None,
-            "verdict": sample_verdict(n)}
+            "verdict": sample_verdict(n),
+            # v5.202 — the population, NAMED (append-only keys). This number
+            # was printed on every lane as that lane's own history; it is one
+            # engine's rounds in another table. See `lane_history`.
+            "engine": LAB_ENGINE, "population": LAB_POPULATION}
+
+
+# ── v5.202 — A LANE'S HISTORY IS ITS OWN ENGINE'S HISTORY ───────────────
+#
+# Found by the bot side reading Shyam's desk on 2026-11-18: the Session
+# (1h) lane printed "Measured history: LH/LL-SELL: n=99 · +0.02R". That
+# number is `setup_class_history` above — `DecisionRecord.auto_r`, the
+# auto-v1 15m rounds of the AI comparison lab, every symbol pooled, keyed
+# by structure and side only. `desk_view` handed it to all four lanes, so
+# the Scalp, Session and Swing lanes each showed another engine's number
+# as their own. And it was not display-only, which is the half the report
+# missed: `validity` picks UNPROVEN or PLAUSIBLE from that row's n, so a
+# 4h lane read "PLAUSIBLE — conditions hold, sample exists" on the
+# strength of 15m rounds it never produced.
+#
+# The per-engine truth has existed since v4.0 in `lane_observations`: one
+# row per (symbol, engine, closed bar), resolved by the frozen
+# `lane-resolve-v1`. So each lane now reads ITS OWN engine there. The cell
+# is the same one every other table uses (resolved FILLS only: TP1 / SL /
+# TIMEOUT with an R), most specific first — engine × symbol × structure ×
+# side — and backs off to all symbols when the symbol's own cell is under
+# the Evidence Law floor, saying which level answered. Nothing is pooled
+# across engines, ever: their horizons differ (scalp 12h → swing 120h).
+#
+# What did NOT change: no gate, no threshold (the floor is still 20), no
+# lane decision, no level, nothing recorded. The lab number is still in
+# the payload under the `history` key with its population named; it is
+# simply no longer called the lane's own. PAPER LANES ARE A HYPOTHESIS
+# GENERATOR, NEVER A GATE AUTHORITY — the cell says so.
+LAB_ENGINE = "auto-v1"
+LAB_POPULATION = ("auto-v1 15m rounds of the AI comparison lab (decision_records.auto_r), "
+                  "all symbols pooled, keyed by structure and side only")
+LANE_HISTORY_RULE = "lane-history-v1"
+LANE_HISTORY_FLOOR = 20
+
+
+def lane_history(db: Session, engine: str, symbol: str, structure: str,
+                 direction: str) -> dict:
+    """What THIS engine's own paper candidates of this setup class have done.
+    UNKNOWN at n=0 — never an edge that was not measured. Never raises on an
+    empty table; every branch returns the same keys."""
+    from app.models.trading import LaneObservation
+    from app.services.stats import sample_verdict
+    from app.services.verdict import spread_of
+
+    key = f"{structure}-{direction}"
+    filled = ("TP1", "SL", "TIMEOUT")          # evidence_integrity.FILLED_OUTCOMES
+    rows = (db.query(LaneObservation.symbol, LaneObservation.outcome_r)
+            .filter(LaneObservation.engine == engine,
+                    LaneObservation.decision == direction,
+                    LaneObservation.structure == structure,
+                    LaneObservation.outcome.in_(filled),
+                    LaneObservation.outcome_r.isnot(None)).all())
+    own = [r[1] for r in rows if r[0] == symbol]
+    pooled = [r[1] for r in rows]
+    if len(own) >= LANE_HISTORY_FLOOR or not pooled or len(pooled) == len(own):
+        rs, level, backed_off = own, f"{engine} × {symbol} × {key}", False
+    else:
+        rs = pooled
+        level = (f"{engine} × all symbols × {key} — the {symbol} cell holds "
+                 f"n={len(own)}, under {LANE_HISTORY_FLOOR}")
+        backed_off = True
+    sp = spread_of(rs)
+    n = sp["n"]
+    return {"rule": LANE_HISTORY_RULE, "key": key, "engine": engine, "symbol": symbol,
+            "level": level, "backed_off": backed_off, "symbol_n": len(own),
+            "n": n,
+            "expectancy": round(sp["mean"], 2) if n else None,
+            "expectancy_r": round(sp["mean"], 3) if n else None,
+            "sd": round(sp["sd"], 3) if sp["sd"] is not None else None,
+            "wins": sum(1 for x in rs if x > 0), "losses": sum(1 for x in rs if x < 0),
+            "verdict": sample_verdict(n),
+            "population": (f"this lane's own engine: resolved paper fills in lane_observations "
+                           f"({engine}, lane-resolve-v1: TP1 / SL / TIMEOUT)"),
+            "authority": "PAPER — a hypothesis generator, never a gate authority"}
+
+
+# ── v5.202 — A WORD BESIDE DATA_STALE, NEVER A CHANGE TO THE GATE ───────
+#
+# Shyam's desk at 22:42 UTC on 2026-11-18: every GOLD lane said DATA_STALE.
+# Gold was inside its broker's daily break (no bar 22:00–23:00 UTC), so the
+# newest 15m bar was exactly where a correct feed leaves it. The lane gate
+# ages a bar on `market_reference_time`, which knows ONE closure — the FX
+# weekend. The engineering board stopped arguing with the same break in
+# v5.135 by LEARNING each symbol's week from its own bars (feed-clock-v1);
+# the lanes never read that clock.
+#
+# They still do not, as a gate. The engines are frozen: DATA_STALE is the
+# same decision on the same clock, written into `lane_observations` as it
+# always was. What a stale lane gains is a second, separate fact for the
+# reader — is this silence the market's timetable, or the feed? — measured
+# by the learned clock over OPEN minutes only:
+#
+#   SCHEDULED BREAK  the bar is inside its limit once the symbol's learned
+#                    break hours are left out — the silence is the timetable
+#   NOT A BREAK      still over the limit on open-market minutes — the feed
+#                    was silent while its market was open
+#   BREAK UNKNOWN    under 14 days of bars: no break can be believed yet
+#                    (never inferred from silence — a dead feed cannot
+#                    excuse itself by staying dead)
+#
+# It is computed here, in the VIEW, and never inside `tf_candidate`, so no
+# recorded row and no engine output gains or loses a key.
+STALE_CONTEXT_RULE = "stale-context-v1"
+SCHEDULED_BREAK, NOT_A_BREAK, BREAK_UNKNOWN = "SCHEDULED BREAK", "NOT A BREAK", "BREAK UNKNOWN"
+
+
+def stale_context(db: Session, symbol: str, bar_open, tf: str, now=None,
+                  of: str = "this lane's own bars") -> dict | None:
+    """The word beside DATA_STALE for one stale bar. None when there is no
+    bar to judge. Never raises: a fault is a named state on the same keys."""
+    from datetime import datetime as _dt
+
+    from app.services import feed_clock
+
+    if bar_open is None or tf not in TF_MINUTES:
+        return None
+    limit = TF_MINUTES[tf] * STALE_BARS
+    base = {"rule": STALE_CONTEXT_RULE, "of": of, "tf": tf, "limit_min": limit,
+            "gate": "unchanged — DATA_STALE is still decided on the calendar clock",
+            "open_age_min": None, "clock": None}
+    try:
+        if isinstance(bar_open, str):
+            bar_open = _dt.fromisoformat(bar_open)
+        bar_open = aware(bar_open)
+        now = aware(now) if now else utcnow()
+        clock = feed_clock.learn(db, symbol, now)
+        if not clock.get("valid"):
+            return {**base, "word": BREAK_UNKNOWN, "clock": "calendar",
+                    "note": (f"{symbol}'s break hours are not learned yet ({clock.get('days', 0)} day(s) "
+                             f"of {feed_clock.LEARN_TF} bars in the last {feed_clock.LOOKBACK_DAYS}; "
+                             f"{feed_clock.MIN_HISTORY_DAYS} needed) — the silence is not explained, "
+                             "and is not assumed to be a break")}
+        open_age = feed_clock.open_minutes_between(bar_open, now, clock["open_slots"], cap=limit)
+        in_break_now = feed_clock.slot_of(now) in clock["closed_slots"]
+        if open_age <= limit:
+            return {**base, "word": SCHEDULED_BREAK, "clock": "learned", "open_age_min": open_age,
+                    "in_break_now": in_break_now,
+                    "note": (f"{open_age} open-market minutes since this {tf} bar opened (limit {limit}) — "
+                             f"the rest of the silence falls in hours {symbol} has printed no "
+                             f"{feed_clock.LEARN_TF} bar in for {clock.get('weeks', 0)} weeks "
+                             f"({feed_clock.RULE}, learned from its own bars)"
+                             + ("; the market is in that break now" if in_break_now else
+                                "; the market has reopened and the next closed bar clears it"))}
+        return {**base, "word": NOT_A_BREAK, "clock": "learned", "open_age_min": open_age,
+                "in_break_now": in_break_now,
+                "note": (f"more than {limit} open-market minutes have passed since this {tf} bar "
+                         f"opened ({feed_clock.RULE}) — the feed was silent while {symbol} was open")}
+    except Exception as exc:                     # noqa: BLE001 — a word, never a blank lane
+        return {**base, "word": BREAK_UNKNOWN, "clock": "fault",
+                "note": f"the feed clock could not be read: {type(exc).__name__}"}
 
 
 def validity(c: dict, *, news: str | None = None, bias: str | None = None,
-             history: dict | None = None) -> dict:
+             history: dict | None = None, other: dict | None = None) -> dict:
     """WHY is this candidate valid — every condition stated as a check the
     user can audit, plus the honest warnings (v3.20).
 
@@ -361,7 +516,11 @@ def validity(c: dict, *, news: str | None = None, bias: str | None = None,
                              + f" — a {tf_lane} lane counts as LIVE while the last "
                                f"CLOSED bar is under {tol}m SINCE ITS OPEN "
                                f"({STALE_BARS} bars); that open anchor is the "
-                               f"gate basis on every page"})
+                               f"gate basis on every page"
+                             # v5.202 — the learned clock's word, beside the
+                             # gate and never inside it (see `stale_context`)
+                             + (f" · {sc['word']} ({sc['of']}): {sc['note']}"
+                                if (sc := c.get("stale_context")) and sc.get("word") else "")})
     if news is not None:
         # v5.25.3 — the lane gate reads the CALENDAR-WIDE risk (any asset),
         # not symbol_news; the row used to print "symbol news", which was
@@ -403,18 +562,51 @@ def validity(c: dict, *, news: str | None = None, bias: str | None = None,
     from app.services.verdict import evidence_verdict
 
     evd = evidence_verdict(h.get("expectancy"), h.get("n") or 0)
-    checks.append({"ok": evd["ok"] if measured else None,
+    # v5.202 — evidence-verdict-v2 BESIDE v1 (services/verdict). When the
+    # history carries the spread of its results (`sd` — `lane_history`
+    # does), the row's ✓/✗ follows the INTERVAL: +0.02R over n=99 was a
+    # green tick on noise. v1 is still computed, still in the payload under
+    # `verdict`, and printed beside v2 so the two answers can be compared.
+    # A history that carries no spread has no interval and keeps v1's tick,
+    # exactly as before.
+    evd2 = None
+    if measured and "sd" in h:
+        from app.services.verdict import evidence_verdict_v2
+
+        evd2 = evidence_verdict_v2(h.get("expectancy_r", h.get("expectancy")),
+                                   h.get("sd"), h.get("n") or 0)
+    lead = evd2 or evd
+    where = h.get("level") or h.get("key")
+    checks.append({"ok": lead["ok"] if measured else None,
                    "label": "Measured history",
                    "verdict": evd,
-                   "detail": (f"{h.get('key')}: n={h['n']}"
+                   "verdict_v2": evd2,
+                   "population": h.get("population"),
+                   "detail": (f"{where}: n={h['n']}"
                               + (f" · expectancy {h['expectancy']:+}R"
                                  if h.get("expectancy") is not None else
                                  " · expectancy not scored yet")
                               + f" · {h.get('verdict') or 'sample ok'}"
-                              + f" · verdict {evd['verdict']} {evd['icon']} ({evd['why']})")
+                              + (f" · verdict {evd2['verdict']} {evd2['icon']} ({evd2['why']})"
+                                 f" · v1 beside it: {evd['verdict']} {evd['icon']} ({evd['why']})"
+                                 if evd2 else
+                                 f" · verdict {evd['verdict']} {evd['icon']} ({evd['why']})")
+                              + (f" · population: {h['population']}" if h.get("population") else ""))
                    if measured else
-                   f"{h.get('key', 'this setup class')}: n=0 — HISTORICAL EDGE UNKNOWN, "
-                   "this platform has never scored this setup class yet"})
+                   f"{where or 'this setup class'}: n=0 — HISTORICAL EDGE UNKNOWN, "
+                   + ("this engine has no resolved fill of this setup class yet"
+                      + (f" · population: {h['population']}" if h.get("population") else "")
+                      if h.get("rule") == LANE_HISTORY_RULE else
+                      "this platform has never scored this setup class yet")})
+    # The comparison-lab number, on the ONE lane whose engine it counts,
+    # labelled as another table. Never a tick: it is not this row's cell.
+    if other and other.get("n"):
+        checks.append({"ok": None, "label": "AI-lab rounds (another table)",
+                       "detail": (f"{other.get('key')}: n={other['n']}"
+                                  + (f" · expectancy {other['expectancy']:+}R"
+                                     if other.get("expectancy") is not None else "")
+                                  + f" · {other.get('population', '')} — shown for reference; "
+                                    "the row above is this lane's own cell")})
 
     if dist.get("state") == "FAR":
         warnings.append("The entry is more than 3 ATR away: price must travel a long "
@@ -715,10 +907,21 @@ def desk_view(db: Session, symbol: str, user_id: int | None = None) -> dict:
 
     feed_state = ds["freshness"]["candles"]["state"]
     feed_age = ds["freshness"]["candles"].get("age_min")
+    feed_bar_ts = ds["market"].get("last_bar_ts")       # ISO text: the newest closed 15m bar's open
 
     def _wrap(cand, label, about):
+        has_setup = cand.get("decision") in ("BUY", "SELL")
+        engine = cand.get("engine") or ""
+        # v5.202 — `history` keeps its exact value (the comparison-lab cell,
+        # append-only) and now names its population and whether it is this
+        # lane's engine at all; `own_history` is the lane's own engine, and
+        # it is what the WHY row and the UNPROVEN / PLAUSIBLE word read.
         hist = (setup_class_history(db, cand.get("structure"), cand["decision"])
-                if cand.get("decision") in ("BUY", "SELL") else None)
+                if has_setup else None)
+        if hist is not None:
+            hist = {**hist, "applies_to_lane": engine == LAB_ENGINE}
+        own = (lane_history(db, engine, symbol, cand.get("structure"), cand["decision"])
+               if has_setup and engine else None)
         # v5.25.3 — a lane cannot be fresher than its symbol's finest feed
         # (Shyam's audit #6): the 1h lane read LIVE by its own 180m gate
         # while the 15m feed was 52m behind. The lane's own gate word is
@@ -726,9 +929,25 @@ def desk_view(db: Session, symbol: str, user_id: int | None = None) -> dict:
         # and the WHY row refuses on either.
         cand = {**cand, "live_distance": live_distance(cand, last),
                 "feed_freshness": feed_state, "feed_age_min": feed_age}
+        # v5.202 — the learned clock's word beside a stale gate (display;
+        # the gate above is untouched). The lane's own bar when its own gate
+        # is stale, else the symbol's 15m feed bar when only the feed is.
+        own_stale = cand.get("freshness") == "STALE" or "DATA_STALE" in (cand.get("reasons") or [])
+        if own_stale:
+            sc = stale_context(db, symbol, (cand.get("bar_clock") or {}).get("open_ts")
+                               or cand.get("atr_vintage_ts") or feed_bar_ts,
+                               cand.get("tf") or "15m")
+        elif str(feed_state).upper() == "STALE":
+            sc = stale_context(db, symbol, feed_bar_ts, "15m", of="the symbol's 15m feed")
+        else:
+            sc = None
+        if sc:
+            cand["stale_context"] = sc
         return {"label": label, "about": about, "c": cand, "history": hist,
+                "own_history": own,
                 "invalidation": invalidation_level(cand),
-                "validity": validity(cand, news=news, bias=bias, history=hist)}
+                "validity": validity(cand, news=news, bias=bias, history=own if own is not None else hist,
+                                     other=hist if (hist or {}).get("applies_to_lane") else None)}
 
     intraday["freshness"] = ds["freshness"]["candles"]["state"]
     intraday["tf"] = "15m"

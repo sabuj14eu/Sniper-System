@@ -1,4 +1,4 @@
-# HANDOFF — the platform session (written 2026-09-02, v5.17; updated 2026-09-05, v5.32; updated 2026-09-15, v5.44; updated 2026-11-10, v5.200 — §15 and §16 are current)
+# HANDOFF — the platform session (written 2026-09-02, v5.17; updated 2026-09-05, v5.32; updated 2026-09-15, v5.44; updated 2026-11-10, v5.200; updated 2026-11-19, v5.202 — §15, §15c and §16 are current)
 
 This is for the NEXT Claude window. State below is as of v5.44 (2026-09-15 night; CHANGELOG 5.33–5.44 are the soak's own story). Read
 CLAUDE.md first (the laws), then this file (the state and the habits),
@@ -874,6 +874,38 @@ in `source`.
 - **What is open and whose it is:** `docs/OPEN_ITEMS.md` 2026-11-11. The two next jobs each have their own opening
   prompt in **`docs/NEXT_WINDOW_PROMPTS.md`**: (A) the performance and source audit, read-only until Shyam approves
   a proposal; (B) the dashboard on a phone, presentation only. One window each.
+
+## 15c. ADDENDUM — v5.202 (2026-11-19): THE RESEARCH LAYER'S DOORS; BUILT, NOT MERGED, NOT DEPLOYED
+
+Read this after §15b; where it disagrees with older sections, this wins.
+
+- **A third reader exists.** The bot side built `brother_sniper_v7/evidence_layer` (2026-11-18): a read-only
+  research layer that GETs this platform's evidence with the brain secret, records an assessment beside each desk
+  lane and v7 decision row in its own store, and can reach no webhook, bridge or executor. Its proposal and its
+  message to this window are in `sabuj14eu/brother-developer` `docs/` (2026-11-18). It reads us; we never read it.
+- **5.202 is on `claude/loving-goldberg-laspfr`, a draft PR against `claude/quirky-davinci-8wvfxd`.** It opens
+  `market/desk` and `market/snapshot` to the read secret (`caller_scope` says exposure is UNKNOWN for that
+  caller), adds four GETs in `app/routers/api_evidence.py`, makes each desk lane read its OWN engine's history
+  (`desk.lane_history`), puts the learned feed clock's word beside DATA_STALE (`desk.stale_context`), and adds
+  `evidence-verdict-v2` beside v1. CHANGELOG 5.202; the suite count is in the PR. **Witness the box before the
+  deploy line (LIVE BEFORE COMMAND); the box was at 5.201, head `bb3d8ba`, on 2026-11-18 23:07 UTC by the bot
+  side's paste — a paste, not a witness of this window.**
+- **Our reply to the bot side:** `docs/MESSAGE_TO_BOT_SIDE_2026-11-19.md`. **What is open and whose:**
+  `docs/OPEN_ITEMS.md` 2026-11-19 — the reporter's last bar (Shyam's yes; spec in
+  `docs/REPORTER_LAST_BAR_SPEC_2026-11-19.md`), the two reaction ledgers (Shyam's go; spec in
+  `docs/REACTION_LEDGERS_SPEC_2026-11-19.md`), v2 on three more pages, the `_plan` handle in API-key payloads,
+  `stale_inputs` in the macro engine, the opinion headline classed CRITICAL, the VIX roll marker.
+- **Laws this release re-learned:**
+  - **A finding handed over as "display only" is traced one function further before it is believed.** The wrong
+    population on the Measured history row also chose UNPROVEN or PLAUSIBLE.
+  - **A page cursor over rows that share a stamp has two parts.** One resolve sweep stamps many rows with one
+    instant; `since` alone repeats or skips at a page edge. And a tape is paged in the order rows were RESOLVED,
+    not born.
+  - **A test client that is handed both a query string and `params` sends only `params`.** A paging test passed
+    while testing nothing; assert the page COUNT, not only the rows.
+  - **A list named for its opposite is the fault to hunt** — `stale_inputs` holds the figures left OUT.
+  - **A new caller starts without the old leak.** The brain caller never receives the snapshot's private handle;
+    removing it from readers who already hold it is a separate decision.
 
 ## 16. PASTE THIS AS THE FIRST MESSAGE OF THE NEW WINDOW (written for v5.200, 2026-11-10; the box is at 5.201 — read §15b, and for the two defined jobs use docs/NEXT_WINDOW_PROMPTS.md instead)
 

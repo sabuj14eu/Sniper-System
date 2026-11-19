@@ -218,7 +218,12 @@ def test_the_cot_module_names_no_decider_and_no_decider_imports_it():
         rel = str(path.relative_to(ROOT))
         if "services.cot import" in path.read_text() or "services import cot" in path.read_text():
             readers.add(rel)
-    assert readers <= {"app/routers/intel.py", "app/services/alignment.py", "app/services/sweeper.py"}, readers
+    # v5.202 — the pinned sentence is now "nothing that can reach an executor reads it; the research
+    # layer records it" (Shyam's delegation, 2026-11-18). `api_evidence` is the one new reader: a GET
+    # router that hands the board out verbatim. What it may import and declare is pinned in
+    # tests/test_evidence_routes_5202.py, so the set below can grow by that name and no other.
+    assert readers <= {"app/routers/intel.py", "app/services/alignment.py", "app/services/sweeper.py",
+                       "app/routers/api_evidence.py"}, readers
     log = (ROOT / "docs/CHANGELOG.md").read_text()
     assert "## 5.109" in log and "cot_reports" in log, "a new table ships with its migration note"
 

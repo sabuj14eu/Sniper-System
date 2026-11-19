@@ -1,3 +1,65 @@
+## 2026-11-19 — PLATFORM 5.202 (evidence read routes) BUILT, NOT YET MERGED OR DEPLOYED; what the bot side's three messages left open
+- **Built, tests green, on `claude/loving-goldberg-laspfr` (draft PR against `claude/quirky-davinci-8wvfxd`):**
+  `market/desk` and `market/snapshot` open to the read secret; four GETs (`evidence/board`, `positioning/cot`,
+  `evidence/context`, `evidence/lanes`); a lane's history is its own engine's; a word beside DATA_STALE;
+  evidence-verdict-v2 beside v1. CHANGELOG 5.202. **Not deployed: a merged PR is not a deployed release, and the
+  deploy line is given only after a read-only witness of the box (LIVE BEFORE COMMAND).**
+  Finding if: after the deploy `python -m evidence_layer once` on the bot box prints anything but OK on a line.
+- **OPEN (Shyam's yes needed — it changes when the engines see a bar): the reporter holds the last bar before a
+  break until the reopen.** Confirmed in the code; two independent witnesses. Diagnosis, fix and the reason it is
+  his decision: `docs/REPORTER_LAST_BAR_SPEC_2026-11-19.md`. Until then the desk's bar is one period older than
+  the market's last bar through every break. Finding if: during a metals break the newest stored 15m bar is the
+  one that closed at the break's first minute.
+- **OPEN (Shyam's go, and which first): the two reaction ledgers.** Yes to both was decided on his delegation;
+  the spec is `docs/REACTION_LEDGERS_SPEC_2026-11-19.md`. Nothing is built. COT is proposed first. Stated in the
+  spec before anything is measured: per-asset extreme cells will sit under the floor of 20 for years, so the
+  likely first verdict is CANNOT SEPARATE.
+- **OPEN (platform): evidence-verdict-v2 is on the desk row only.** The Adaptive card
+  (`adaptive_profile.profile_verdict`), the Evidence Lab (`evidence_lab`) and the fact pack's cell verdict
+  (`market_facts`) still print v1 alone, so a +0.02R cell can still wear a tick there. Each has the R values to
+  draw the interval. Finding if: any of those three shows POSITIVE ✓ on a cell whose 90% interval contains zero.
+- **OPEN (decision, append-only law): `market/snapshot` and `market/desk` serialise the snapshot's private
+  `_plan` handle to API-key readers.** `build_decision_snapshot` says "never serialized"; the routes have handed
+  it out since v5.46 (the Signal row and the raw scan — redacted at ingest, so no secret). The brain caller never
+  receives it (5.202). Removing it from API-key payloads removes a key a reader may hold: the Terminal's adapter
+  was read and does not use it, AI Helper's was not read. Decide, then remove in its own release.
+- **OPEN (finding in the macro engine, raised by the bot side's addendum 2, NOT changed): `stale_inputs` is named
+  for the opposite of what it holds, and one path may leak.** The list is the figures of an asset's components
+  whose series is STALE — and since v5.143 a STALE print is "shown, never scored", so they are figures LEFT OUT of
+  the word, not inputs to it. `preliminary` is about component count and weight, not freshness, so
+  `preliminary: false` beside six stale labels is consistent. Two things are open. (1) The freshness limit is 75
+  days from the PERIOD's first day for a monthly series (`macro_sources.FRESH_DAYS`), so any monthly series
+  published more than ~45 days after its period starts (PCE, JOLTS, …) reads STALE for the last third of every
+  cycle: six or seven labels around the 19th of a month is what that rule produces with a healthy pull. The count
+  alone cannot separate lag from a stopped pull; the five statuses can (`retrieval` and `source` on
+  `GET /api/v1/evidence/board` → `series.rows`). Moving 75 is a threshold decision, not a tidy-up. (2) Read from
+  the code, not yet proven by a test: the "never scored" clause tests `state in (STALE, SOURCE_LAG)`, and a figure
+  whose state was set to REVISED keeps that state when its freshness turns STALE, so it may still carry a z.
+  Finding if: any row of the engine's facts has `freshness: STALE` and a non-null `contribution`.
+- **OPEN (finding in the headline classifier, raised by the bot side's addendum 2, NOT changed): an opinion
+  headline is classed CONFLICT / CRITICAL.** Reproduced: "Piecemeal wars: A new kind of world war is already under
+  way" → CONFLICT, severity **CRITICAL** (not only confidence MEDIUM), polarity RISK_OFF, fifteen symbols. Cause:
+  `world war` is in `geo_news.CRITICAL_EVENTS`, and a systemic phrase counts as an ACT before the topic-only
+  question is asked (that ordering was added so "nuclear detonation reported" would not read LOW). So the rule
+  "topic-only or retrospective is LOW" is never reached. Market direction is still UNKNOWN on the row, and no
+  gate reads headline severity. A fix is a classifier change — a new ruleset for every headline statistic — and
+  must land BEFORE the geopolitical reaction ledger starts recording, or the ledger's first rows are born under a
+  rule already known to be wrong. Finding if: a headline with no act word and no casualty clause is stored
+  CRITICAL.
+- **OPEN (platform): the VIX series carries no roll marker.** `VIX_X6` → `VIX_Z6` rolled at 23:33 UTC on
+  2026-11-18 and both fold onto VIX. The snapshot reads structure and ATR over the newest 121 closed 15m bars, so
+  until that many bars exist after the roll its `market.structure` compares swings of two different contracts,
+  and nothing on the payload says so. Never smoothed — but it should be SAID. Same for DXY at its rolls.
+  Finding if: VIX `market.structure` is directional inside ~30 trading hours of a roll with no note beside it.
+- **NOT DONE, on purpose: the two P0s named in this repository's CLAUDE.md.** The bot side's proposal says both
+  are closed and asks for the constitution to be corrected. No proof line is in this file, and an entry is deleted
+  only when it is done and verified with the proof named. Waiting for: where the proof is.
+- **Fixed in passing, said here because it was red on the production branch:** `tests/test_exit_replay_5123.py`
+  pinned 2026-09-12 and fell out of `/v7`'s 60-day window on 2026-11-11; every commit since was red on one test.
+  Dated from today now, as 5122 was (PR #101).
+
+---
+
 ## 2026-11-11 — TERMINAL 2.4.0 + PLATFORM 5.201 WITNESSED; three items left open, two next windows defined
 - **DONE, witnessed on the box (Shyam's pastes):** platform prints 5.201 (`GET /api/v1/accounts`; trade rows carry
   `ticket`, `account_login`, `signal_id`, `comment`); terminal 2.4.0, build 42, acceptance 29 instruments,
@@ -1465,6 +1527,41 @@ mirror) path writes `ts` from the broker clock for ETH rows; platform:
 `select system, symbol, event_time, created_at from decision_events where
 event_time > created_at + interval '30 minutes' order by id desc limit 20`
 names every offender.
+
+
+
+## The Pine twin's journal on the platform (opened 2026-10-11)
+
+`BrotherSniperULTIMATE_v18_MT5.mq5` (NRTR repo) journals to
+`/webhooks/brain/signal` under `system: BS-MT5` with the Pine's payload fields
+and the platform's status words (pending / executed / closed / cancelled) and
+outcomes (win / loss / be / open). The rows land on the signal pages today with
+no platform change. What is NOT built: a performance matrix for it like the
+NQ-EA one (`services/ea_performance.py` reads `NQ-EA` only; the twin's
+vocabulary is type SMART_SCALP / PULLBACK + outcome, not plan kinds). Build it
+only when the twin has n >= 20 closed fills to show, and keep it a separate
+population from v18 / v7 / NQ-EA (Evidence Authority). The label `BS-MT5`
+deliberately contains neither "18" nor "v7": `normalize_system` must never fold
+it into the brain streams - a test for that belongs with the matrix.
+
+## NRTR EAs → Windows VPS, real account (opened 2026-10-10, Shyam's decision)
+
+Shyam moves the three NRTR EAs (metal 1.9.4, crypto 1.3.4, forex 1.0.5)
+from his local computer to the Windows VPS on his own REAL account, after
+a home-internet outage left positions with only the broker SL. A third,
+separate MT5 terminal, separate data folder, not the executors' accounts
+(52901228 / 52834417), magic 180915-180917. Telemetry from the real
+account is stored and red-flagged by the platform (`InpTelemetryDemoOnly
+= false`, explicit decision). Ask and boundary written for the bot side
+in `docs/MESSAGE_TO_BOT_SIDE_2026-10-10.md`. Done when `/metal`, `/crypto`
+and `/forex` read FRESH from the VPS terminal with the REAL flag and the
+executors' ticket counts are unchanged.
+
+Waiting for Shyam's "go" on the EA side: SOFT STOP (disaster SL sized
+for the lot + a soft stop the smart exit manages) and the stop-out
+autopsy (MAE / MFE and would-TP-at-2.0/2.5/3.0-ATR per stopped trade).
+Evidence Law: no input change on the table of recommended wider stops
+until the autopsy has n >= 100.
 
 ## 📏 THE THREE UNKNOWN ROWS on the alignment card (v5.108, 2026-10-03)
 

@@ -3,6 +3,8 @@
 Read-only by the constitution: one GET, no form, no state. It renders what the scorecard, the engine snapshot,
 the sources and the news pipeline already say, and the summary word `evidence_board.summarize` computes from
 released figures only. Nothing here reaches an executor, a gate, a lane or an engine (Iron Rule 1).
+v5.202: the same panel is also handed out, verbatim, by `GET /api/v1/evidence/board` for the bot side's
+read-only research layer, which records it and acts on nothing.
 """
 from __future__ import annotations
 

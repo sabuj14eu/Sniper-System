@@ -1,3 +1,106 @@
+## 5.202 — EVIDENCE READ ROUTES: the desk and the snapshot open to the read secret; four GETs for the research layer; a lane's history is its own engine's; a word beside DATA_STALE; evidence-verdict-v2 beside v1
+
+**No schema change. No migration.** No gate, threshold, level, lane decision, engine, lifecycle rule or recorded
+column changes. No reporter change. Read routes and display only; nothing here writes, dispatches or routes.
+
+    cd /srv/brotherbot && git pull --ff-only && docker compose build --no-cache app && docker compose up -d app && sleep 60 && docker compose exec -T app python -c "import app; print(app.__version__)"
+
+- **Why (the bot side's message of 2026-11-18, on Shyam's instruction, and its addendum of 2026-11-19):** a
+  read-only research layer now runs beside v7 (`brother_sniper_v7/evidence_layer`). It GETs this platform's
+  evidence, labels each reading, and records an assessment in its own store; nothing reads its verdict and it can
+  reach no webhook, bridge or executor. Witnessed on the box: with the brain secret, six evidence routes answered
+  200 and `market/desk` and `market/snapshot` answered 401; four of the five sources it was asked to combine had no
+  door a program could use. This release is those doors, plus three of the four findings the bot side raised in
+  this repository's code. The fourth (the reporter) is confirmed and is NOT in this release — see the end.
+- **`GET /api/v1/market/desk` and `/api/v1/market/snapshot` accept `api_or_brain`** (were `api_user`). Shyam's
+  word: no new key — the bots already hold the read secret. The secret names no user, so the two user-scoped
+  blocks of the snapshot (`exposure`, `history`) and the plan's MT5 placement are **UNKNOWN** for that caller —
+  the snapshot builder's own "no user scope" word — and the payload says so in a new `caller_scope` block:
+  UNKNOWN IS NOT FLAT. A user's API key reads exactly what it read before. The snapshot builds for **VIX and
+  US500** like any other symbol (`market.structure`, `market.last_close`, `market.last_bar_ts`,
+  `freshness.candles.state`; tested for both). `market.structure` is null when the classifier measured nothing —
+  on stale bars or with fewer than two confirmed swings — and null is UNKNOWN, never MIXED.
+- **Four new GETs** (`app/routers/api_evidence.py`, `api_or_brain`), each the builder's own dict with `as_of` and
+  the builder's `rule` on it:
+  - `GET /api/v1/evidence/board` → `evidence_board.panel()`.
+  - `GET /api/v1/positioning/cot?symbol=` → `cot.board()`. Stored weeks only; a GET never starts a CFTC pull
+    (tested). A symbol with no CFTC market here (US100, DXY, …) answers `tracked: false` with the reason, and no
+    neighbouring market is offered as a proxy.
+  - `GET /api/v1/evidence/context?symbol=&lane=` → `alignment.evidence_alignment()` + `combined_context.compact()`
+    over the same fact pack the desk page builds, with the rows `compact()` was read from. `lane` is scalp /
+    intraday / session / swing (default intraday, the page's own); an unknown lane is a 400, never a silent
+    fall-back to intraday.
+  - `GET /api/v1/evidence/lanes?engine=&symbol=&since=&after_id=&limit=&decision=` → resolved `lane_observations`
+    rows, every column, oldest first, paged. **The order is the RESOLUTION order** (`evaluated_at`, then `id`),
+    not the bar order: a swing candidate born on Monday resolves on Saturday, and a reader paging by bar time
+    would walk past it for ever. One resolve sweep stamps many rows with one instant, so the cursor has two
+    parts — send `next.since` and `next.after_id` back exactly as given. PENDING rows are never handed out.
+    The payload carries the Evidence Authority sentence: paper lanes are a hypothesis generator, never a gate
+    authority.
+- **The two pinned sentences change, as asked.** "No engine reads the Evidence Board / the COT board" becomes
+  **"nothing that can reach an executor reads it; the research layer records it"** (decided on Shyam's
+  delegation), on both pages, in both builders' `authority` and in both tests. The protection is the same and is
+  now pinned twice: the new router declares GET only, names no write and no network call, and imports no decider;
+  and no planner, lane engine or recorder imports either builder (`tests/test_evidence_routes_5202.py`).
+- **Finding A — the desk's "Measured history" row was another engine's number on three lanes, and it was not
+  display-only.** `desk.setup_class_history` counts `DecisionRecord.auto_r` — the auto-v1 15m rounds of the AI
+  comparison lab, every symbol pooled, keyed by structure and side — and `desk_view` printed it on all four lanes
+  as each lane's own. The bot side read it as display only; one step further in the same function, `validity`
+  chooses **UNPROVEN** or **PLAUSIBLE** from that row's n, so a 4h Swing lane could read "PLAUSIBLE — conditions
+  hold, sample exists" on the strength of 15m rounds it never produced. Each lane now reads ITS OWN engine in
+  `lane_observations` (`desk.lane_history`, rule `lane-history-v1`): resolved fills only (TP1 / SL / TIMEOUT with
+  an R — the cell every other table uses), engine × symbol × structure × side, backing off to all symbols when the
+  symbol's own cell is under 20 and saying which level answered. Engines are never pooled. The lab number keeps
+  its exact value under the `history` key with its population named and `applies_to_lane` beside it, and appears
+  as a reference row only on the Intraday lane, whose engine it counts. **What you will see:** the row's numbers
+  differ per lane, and a lane whose own engine has under 20 resolved fills of that setup class now reads UNPROVEN
+  where it may have read PLAUSIBLE. The floor is still 20. No lane decision, level or recorded row moves.
+- **Finding B — a word beside DATA_STALE.** Through the metals daily break every GOLD lane said DATA_STALE: the
+  lane gate ages a bar on `market_reference_time`, which knows the FX weekend and no symbol's own break. The gate
+  is NOT changed (the engines are frozen, and `tf_candidate`, `autonomous_candidate` and the recorder do not read
+  the new word — tested). A stale lane gains a second fact from the learned feed clock of v5.135, measured over
+  OPEN minutes only (`desk.stale_context`, rule `stale-context-v1`): **SCHEDULED BREAK** (inside its limit once
+  the symbol's learned break hours are left out), **NOT A BREAK** (silent while its market was open), **BREAK
+  UNKNOWN** (under 14 days of bars — never inferred from silence). On the page: `DATA_STALE · SCHEDULED BREAK`
+  under the WAIT, with the open-minute count and "the gate is unchanged: the lane stays WAIT". In the payload:
+  `lanes[].c.stale_context`. A feed that dies inside a break reads SCHEDULED BREAK only until the market reopens;
+  45 open minutes later it reads NOT A BREAK — a dead feed cannot excuse itself. The three words are registered
+  on the desk legend (`/desk/legend`, group "Stale lane — break or feed?"); the legend audit refused the release
+  until they were.
+- **Finding D — `evidence-verdict-v2`, BESIDE v1.** v1 gives POSITIVE ✓ to n≥20 and a mean above zero, so +0.020R
+  over n=99 wore a green tick. v2 (`services/verdict.py`) draws the two-sided 90% interval of the mean
+  (mean ± 1.645·sd/√n, sample sd — the same arithmetic as the bot side's `history.cell`, so both sides print the
+  same word on the same numbers): POSITIVE only when the whole interval is above zero, NEGATIVE only when it is
+  below, otherwise **CANNOT SEPARATE**. v1 is not edited and is still computed everywhere. On the desk's Measured
+  history row the ✓/✗ now follows v2 when the history carries its spread, and v1 is printed beside it
+  ("CANNOT SEPARATE ? … · v1 beside it: POSITIVE ✓ …"); both dicts are in the payload (`verdict`, `verdict_v2`).
+  A history with no spread has no interval and keeps v1's tick, exactly as before. **Not yet carrying v2:** the
+  Adaptive card, the Evidence Lab and the fact pack's cell verdict still show v1 alone (OPEN_ITEMS 2026-11-19).
+- **Found while opening the route (not changed):** `build_decision_snapshot` adds a private `_plan` handle (the ORM
+  Signal and the raw scan) that its docstring says is "never serialized"; `market/snapshot` and `market/desk` have
+  serialised it to API-key readers since v5.46. Payloads are redacted at ingest, so no secret is in it. Removing a
+  key an existing reader may hold is its own decision under the append-only law, so API-key payloads are untouched;
+  the brain caller, being new, never receives it. OPEN_ITEMS 2026-11-19.
+- **A test that pinned a calendar date had rotted (fixed).** `tests/test_exit_replay_5123.py` dated its fixture
+  2026-09-12; on 2026-11-11 that trade left the `/v7` page's 60-day window and the suite has been red on this
+  branch's head since — the same fault as 5122 (PR #101), the same fix: the fixture is dated from today.
+- **NOT in this release — Finding C, the reporter holds the last bar before a break until the reopen.** Confirmed
+  in `agents/mt5_reporter/mt5_reporter.py`: `_push_rates` reads `copy_rates_from_pos(…, max(start_pos, 1), …)`, so
+  the bar at position 0 is always treated as forming, and across a break it is the last CLOSED bar. Two
+  independent witnesses (the Terminal's Finding E from production, the bot side from the code). The fix is a
+  reporter release, it needs clock arithmetic in the one file whose clock has corrupted data before, and it
+  changes WHEN the engines see the last bar of a session — which the Terminal's own note calls Shyam's decision.
+  It is specified in `docs/REPORTER_LAST_BAR_SPEC_2026-11-19.md` and waits for his yes.
+- Specs written, nothing built: `docs/REACTION_LEDGERS_SPEC_2026-11-19.md` (geopolitical and COT reaction ledgers —
+  yes to both, decided on Shyam's delegation). The reply to the bot side: `docs/MESSAGE_TO_BOT_SIDE_2026-11-19.md`.
+- Tests: `tests/test_evidence_routes_5202.py` (39) — auth on all six routes (no credential and a wrong secret
+  401; the read secret and a read-only key 200); the brain caller's `caller_scope` and UNKNOWN exposure; the
+  snapshot for VIX and US500; each route against its builder, with a parity check on the alignment; the lane tape
+  paged two rows at a time across a shared stamp with no repeat and no skip; GET-only and import-graph pins; the
+  per-engine cell and its back-off; UNPROVEN / PLAUSIBLE from the lane's own sample; v2 on the reported case and at
+  its boundaries; the break word inside the break, after the reopen and with no history; the frozen engines and
+  the recorder never reading it; the WAIT block rendered with and without the word.
+
 ## 5.201 — READ API: one row per MT5 account (`GET /api/v1/accounts`); trade rows name their ticket, account and attributed signal
 
 **No schema change.** No strategy, threshold, gate, cost, cap or lifecycle rule changes. No reporter change. Read
