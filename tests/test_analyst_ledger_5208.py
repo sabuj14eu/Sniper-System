@@ -284,8 +284,9 @@ def test_release_is_documented_with_its_schema_note():
     from app.version import VERSION
 
     text = (ROOT / "docs" / "CHANGELOG.md").read_text()
-    assert VERSION == "5.208" and text.lstrip().startswith("## 5.208")
-    head = text.split("## 5.207")[0]
+    # 5.209 moved the version on; this pins what the 5.208 ENTRY says, wherever it now sits in the log.
+    assert VERSION >= "5.208" and "## 5.208 — " in text
+    head = "## 5.208 — " + text.split("## 5.208 — ")[1].split("## 5.207")[0]
     assert "analyst_calls" in head and "NEW TABLE" in head and "analyst-ledger-v1" in head
     assert "2026-11-20 — ANALYST LEDGER" in (ROOT / "docs" / "OPEN_ITEMS.md").read_text()
     assert (ROOT / "docs" / "MARKET_SCENARIOS_SPEC_2026-11-20.md").exists()

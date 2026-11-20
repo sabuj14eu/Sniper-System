@@ -1,3 +1,46 @@
+## 5.209 — MARKET OUTLOOK: three questions per asset, answered from closed daily candles (`/market-outlook`)
+
+**No schema change. No migration.** One GET page and one read model. No gate, threshold, lane, engine or recorded
+column changes; nothing is written. Phase S1 of `docs/MARKET_SCENARIOS_SPEC_2026-11-20.md`.
+
+    cd /srv/brotherbot && git pull --ff-only && docker compose build --no-cache app && docker compose up -d app && sleep 60 && docker compose exec -T app python -c "import app; print(app.__version__)"
+
+(Witness the box first — branch, head, printed version — before pasting it: LIVE BEFORE COMMAND.)
+
+- **Why (Shyam, 2026-11-20):** "One thing I want SignalMesh to become particularly good at is answering three
+  questions: where is the market probably heading, at which price level does the opportunity become interesting,
+  what evidence would prove the analysis wrong."
+- **The page** (EVIDENCE menu, "Market Outlook"; `?symbol=`): a table of the core universe, then for the chosen
+  asset three boxes, each built only from closed DAILY bars (rule `market-scenarios-v1`):
+  1. **Where has price been heading?** The daily structure, measured by the existing `structure-v1` classifier:
+     UP so far (higher highs and higher lows), DOWN so far (lower highs and lower lows), NO CLEAR TREND (the
+     swings disagree — measured, and not a direction), or UNKNOWN.
+  2. **At which level does it get interesting?** In a downtrend the nearest resistance above (where a seller of
+     rallies looks) and the support whose break continues the structure, each with the next level beyond it; the
+     mirror in an uptrend; with no trend, the nearest level on each side. Levels are highs and lows of closed
+     daily bars — prior day, prior week, 20-day and 60-day ranges, the classifier's own last two swing highs and
+     lows — each named with its bar's date and its distance in percent and in daily ATRs.
+  3. **What would prove this wrong?** A daily CLOSE beyond the last confirmed swing high (downtrend) or swing low
+     (uptrend) — the structure the reading rests on. With no trend there is nothing to break, and the page says so.
+- **Why question one says "has been", not "will be".** This platform tested on its own candles whether price
+  patterns predict the next move — two models, 1h and daily — and closed it with no robust edge (5.204–5.207).
+  And `intel._system_monthly` already refuses to turn "timeframes agree" into a direction. So the page prints a
+  measured state and the levels that continue or break it, says on its face that this is a state to trade around
+  and not a forecast, and **prints no probability and no confidence word** (the Outlook model refuses that word
+  by name). "Probably heading" becomes answerable only when phase S3 has counted what followed each state.
+- **Other readings of the same asset are shown apart and never added into one word:** the platform's 200-day
+  average with the counted context (`trend_context`, fetched by the router — no service imports it), the bias the
+  brain pushed (through `bias_fact`, with its staleness), and the brain's weekly and monthly outlook.
+- **Withheld rather than wrong:** a series with two daily bars on one date reads SERIES FAULT and shows no answer
+  (US100's two clocks, OPEN_ITEMS 2026-11-20); under 60 closed daily bars or a newest bar more than 4 days old on
+  the market clock reads UNKNOWN. UNKNOWN is never a direction.
+- **No new rule and no new number:** structure is `structure.classify`, ATR is `scanner.atr`, unchanged. The read
+  model copies the bars it reads and touches no stored row.
+- Tests: `tests/test_market_outlook_5209.py` (6) — a downtrend's three answers tied to the classifier's own swing
+  high; the uptrend mirror and a mixed structure that is not a direction; twin bars, a thin series and a stale one
+  withheld; the page through the real route with no probability or confidence word in its answers and the fault
+  branch rendered; GET-only, login-gated, no forbidden import, nothing else reading it; the release note.
+
 ## 5.208 — ANALYST LEDGER: outside analysts' calls, recorded before their outcome and scored by candles (`/analyst-ledger`)
 
 **SCHEMA: ONE NEW TABLE, `analyst_calls`.** No existing table or column changes, so no ALTER: `create_all` makes
