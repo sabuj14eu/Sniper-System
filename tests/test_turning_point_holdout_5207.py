@@ -1,4 +1,4 @@
-"""v5.205 — the holdout's answer is part of the cell's word on `/turning-points`.
+"""v5.207 — the holdout's answer is part of the cell's word on `/turning-points`.
 
 Found on the box, 2026-11-20: BTC 1h (analog) read EDGE CANDIDATE on search (TOP 0.57 against 0.48, n=112), its
 holdout was spent once and said NO (TOP 0.55 against 0.52, n=33) — and the page would still have headlined
@@ -110,10 +110,10 @@ def test_the_page_says_the_candidate_is_closed(user_client):
         db.close()
 
 
-def test_release_5205_is_documented_with_no_schema_change():
+def test_release_5207_is_documented_with_no_schema_change():
     from app.version import VERSION
 
     text = (ROOT / "docs" / "CHANGELOG.md").read_text()
-    assert VERSION == "5.205" and text.lstrip().startswith("## 5.205")
-    head = text.split("## 5.204")[0]
+    assert VERSION == "5.207" and text.lstrip().startswith("## 5.207")
+    head = text.split("## 5.206")[0]
     assert "No schema change" in head and "CANDIDATE FAILED ITS HOLDOUT" in head and "BTC" in head

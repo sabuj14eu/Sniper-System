@@ -1,3 +1,88 @@
+## 2026-11-20 — THREE READ-ONLY WITNESSES FROM THE BOX (Shyam's paste, platform 5.204): the US100 double series, the first trading baseline, and /desk's seconds
+Nothing was changed, deleted or re-pushed. Each item says what was MEASURED and what is still not known.
+
+- **US100 1d and 4h: the bot side's diagnosis is CONFIRMED on our rows, and there are three bad stamps, not one.**
+  The bot side (2026-11-20, from both Windows terminals): the broker serves ONE USTEC series; a second stamp of the
+  same bars sits beside it. `scripts.audit_candle_offsets --symbols US100 --tfs 1d,4h` and three dated bars say:
+  - The three terminal bars are on our rows exactly as predicted: 2020-01-15 (winter) is stored TWICE, at
+    2020-01-14 21:00Z and 22:00Z, both with the terminal's OHLC; 2015-06-15 and 2024-07-15 (summer) once each,
+    at 21:00Z, matching.
+  - **1d, 5,385 rows by season and stamp:** summer 21:00Z 2,183 (correct) · winter 22:00Z 1,510 (correct) ·
+    **winter 21:00Z 1,491** (one hour early — a fixed +3 h on winter bars) · **summer 22:00Z 101** (one hour late —
+    a fixed +2 h in summer, the 2026-08-20 incident's shape) · **00:00Z 100** (95 summer, 5 winter — no offset
+    applied at all). Correct 3,693 against the terminal's 3,694; wrong 1,692. The audit finds 1,592 identical
+    twins one hour apart = 1,491 + 101, every one of them.
+  - **4h, 12,576 rows:** summer 01:00Z-grid 6,338 (correct) · winter 02:00Z-grid 2,046 (correct) · **winter on the
+    summer grid 3,991** (one hour early) · summer one hour late 101 · no offset 100. Twins: 2,030. **So about
+    2,060 winter 4h bars exist ONLY under the wrong stamp** — the older years one account's backfill reached and
+    the correct series does not (correct 4h rows 8,384; the terminal holds 17,577).
+  - **The audit's OFF-GRID list names the CORRECT winter rows** (1,510 of its 1,711 on 1d), because the wrong stamp
+    is the majority in winter. The tool blocked its own purge for that reason ("more than one bad offset", "the
+    DST question is live"). The law held: the tidy grid was the suspect.
+  - **Not yet known:** whether other symbols carry the 101-row and 100-row episodes (GOLD, SILVER, BTC and ETH 1d
+    hold one bar per day, the other window's count; nothing else was swept); what MT5 will serve back (no depth
+    probe is recorded for US100).
+  - **OWED, in this order, each needing Shyam's go:** (1) bot side: `python mt5_reporter.py depth` on the Windows
+    box (read-only) so the platform knows MT5 serves 3,694 D1 and 17,577 H4 bars for USTEC; (2) platform: a
+    read-only sweep of every symbol's 1d and 4h for the same three stamps; (3) the repair itself — `pg_dump`,
+    then `wipe_series` on US100 1d and 4h behind its gate, then one per-bar backfill from the v7 account's
+    reporter, then a re-audit that must read one stamp per season and the terminal's own counts. **Never
+    `--purge` on this series on grid evidence.** Until then US100 1d and 4h are NOT fit for research or for the
+    macro engine's 1d MFE/MAE. The live lanes read recent bars only; every wrong stamp found predates
+    2026-08-21, so they are probably unaffected — finding if: the audit lists a wrong-stamp row dated after it.
+  - Whose: the finding and its questions came from the other platform window (`docs/MESSAGE_TO_BOT_SIDE_2026-11-20.md`
+    on `claude/optimistic-lovelace-kni4hi`, not merged here). Shyam decides which window runs the repair.
+
+- **TRADING BASELINE, FIRST MEASUREMENT (closed trades per stored account row, net of commission and swap, in
+  account currency — money, NOT R; lot sizes changed over the period, so R is owed before any cell is judged):**
+
+  | account row | n | win % (95%) | PF | avg win / avg loss | net | max DD |
+  |---|---|---|---|---|---|---|
+  | 52834417 v7, 2026-08-07 → 11-19 | 116 | 31.9 (24–41) | 0.81 | 34.89 / −20.13 | −299.34 | 729.26 |
+  | 52901228 "V18-AI", 2026-05-27 → 09-15 | 123 | 50.4 (42–59) | 1.63 | 58.49 / −36.56 | +1,396.09 | 316.44 |
+  | 52901228 "copy", 2026-09-15 → 11-20 | 130 | 57.7 (49–66) | 0.78 | 12.52 / −22.02 | −272.19 | 444.11 |
+
+  What the numbers say, each with its n:
+  - **"Very low win" is true of v7 (31.9%) and is not the measure of the problem.** v7's winners are 1.7× its
+    losers, so it breaks even near 37% and its interval (24–41) contains that. The v18 account wins 57.7% in its
+    newest row and LOSES, because its winners are about half the size of its losers (break-even near 64%).
+  - **v7 BUY is the one cell whose interval sits wholly below its own break-even:** n=63, win 23.8% (15–36), PF
+    0.42, net −574.69, against a break-even near 43%. v7 SELL: n=53, PF 1.45, net +275.35 — not separable from
+    zero. This is the opposite side from the "SELL bleed" the constitution records from an earlier period.
+  - **The v18 account's profit is May–July** (53 trades, +1,546.87, at about five times the later size). From
+    August on, across both of its rows: 200 trades, net −422.97, every month's PF at or under 1.00.
+  - **ETH loses on all three rows** (PF 0.34, 0.36, 0.44; n=16, 8, 24) **and BTC on all three** (PF 0.73, 0.31,
+    0.97; n=21, 29, 24). Two independent accounts agree on the direction; no single cell reaches 100 and several
+    are under 20, so this is the strongest LEAD here, not a verdict. US30 is positive on all three (n=27, 9, 13).
+  - **v7 in November:** n=27, win 22.2%, PF 0.33, net −429.20, and the average loss is −30.67 where August to
+    October read −15.15, −17.97, −16.68. Whether a stop, a lot size or a symbol mix changed is a question for the
+    bot side (Iron Rule 7); the platform cannot tell from these rows.
+  Faults in the measurement itself, found by the same paste:
+  - **No v7 trade is attributed to a signal: 0 of 116** (the v18 login: 250 of 253). Until that join exists no v7
+    result can be cut by route, grade, structure or bias on the platform — the cuts the audit needs most.
+  - **One MT5 login is two account rows** ("V18-AI" until 2026-09-15, "copy" from the same evening). Every
+    per-account figure for 52901228 is split in two, and `GET /api/v1/accounts` hands out both.
+  - **Two witnesses disagree on v7's count:** v7's own journal held 287 closes on 2026-11-18 (the bot side's
+    paste); the platform holds 116 closed trades for that login. Not explained.
+  **OWED (read-only, next):** the same table in R (risk from each trade's stop), with-bias against against-bias,
+  how often the stop was hit before the first target, and the funnel. Nothing here justifies a rule change yet:
+  only v7's own filled trades may justify a v7 rule, cells are under 100, and the money totals are dominated by
+  the large-size months. Whose: the other platform window announced this audit as its next job
+  (`docs/NEXT_WINDOW_PROMPTS.md` §A); these numbers are for whichever window carries it.
+
+- **/desk SECONDS ON THE BOX — MEASURED, PROFILED, FIXED IN 5.206 (not yet deployed when this was written).**
+  `scripts.page_timing --only /desk` on 5.204: `/desk?symbol=BTC` **31.8 s — AT RISK** of a 504 · `/desk?symbol=LTC`
+  14.2 s · `/desk` 13.8 s · `/desk?symbol=GOLD` 7.2 s (2026-10-10: `/desk` 18 s, BTC 14 s). The profile of the BTC
+  page: `desk.lane_history` 8 calls, **22.7 s of 51 profiled** — this window's 5.202 and 5.203, reading
+  `lane_observations` on the request. 5.206 moves the cells to a shared snapshot (`lane-cells`) and caches the
+  page's symbol list (3.0 s). **Finding if, after the 5.206 deploy:** `page_timing --only /desk` still reads BTC
+  over 20 s, or `lane_history` is still in the profile's top rows.
+  **Still OWED, same profile, older than this release:** `combined_context` 8.2 s (of which
+  `market_behaviour.evidence` ×6 is 7.5 s), `adaptive_profile.symbol_card` 4.8 s, `_attach_lane_chains` 3.9 s,
+  `market_state` 2.4 s. Named as owed since 5.130; the same snapshot pattern fits each.
+
+---
+
 ## 2026-11-19 — TURNING POINT reopened on Shyam's word: the record page and the ANALOG challenger are BUILT and DEPLOYED (5.204); 1h CLOSED for both models — NO ROBUST EDGE (the one candidate, BTC TOP, failed its holdout); US100 daily holds more bars than days
 - **Shyam's words (2026-11-19, the written decision spec §8 asks for):** "look my repo i try to make forcust card
   so it was store some data so can you finish this" · "Kronos mode . maybe you can make better than Kronos model".
@@ -84,7 +169,7 @@
 - **VERDICT IN WORDS — TURNING POINT ON 1h IS CLOSED, BOTH MODELS: NO ROBUST EDGE.** Kronos: 2 cells, 4 judged
   words, none. Analog: 9 cells, 16 judged words, one candidate on search, none on unseen data. No shadow calls,
   no card, no API. A success by the Quant Lab Law: about 4,900 research rows in `tp_calls` say so, and no line
-  of forecast UI was shipped on a hope. **Proof:** `/turning-points` on the box (after 5.205, which makes the
+  of forecast UI was shipped on a hope. **Proof:** `/turning-points` on the box (after 5.207, which makes the
   page call the BTC cell "CANDIDATE FAILED ITS HOLDOUT" — 5.204 would still headline it as a candidate).
 - **STORED CANDLE DEPTH, WITNESSED (same paste; this window had guessed "daily is probably not stored" — wrong):**
 
@@ -97,6 +182,9 @@
   | ETH | 22,176 · 2024-05-08 | 15,100 · 2016-05-01 | 3,356 · 2016-05-01 |
   | ADA | 5,228 · 2026-04-16 | 5,057 · 2024-07-29 | 1,873 · 2021-06-14 |
 
+- **(US100: SUPERSEDED by the 2026-11-20 entry above — the bot side read both terminals and the cause is known:
+  one broker series stored under three wrong stamps beside the correct one, not two feeds. The counts below are
+  what this window saw first; the diagnosis and the repair order are above.)**
 - **TWO THINGS THOSE COUNTS SAY BEFORE ANY TEST IS RUN ON THEM (arithmetic on counts only — a first look, not an
   audit; a count that matches proves nothing, because gaps and duplicates can cancel):**
   (1) **US100 1d holds MORE BARS THAN THERE ARE DAYS: 5,385 bars in about 5,220 calendar days** since 2012-08-05,
@@ -158,7 +246,7 @@
   (1,966 points) and BTC (1,988 + 517) were not short of data, and a second feed's clock and prices are not the
   broker's. Information of a DIFFERENT kind — positioning and macro releases, already collected — is what the
   two reaction ledgers below would measure; they wait for his go and are expected to be thin.
-- **ORDER FROM HERE:** (1) deploy 5.205 so the page tells the BTC truth; (2) the read-only series check for 1d
+- **ORDER FROM HERE:** (1) deploy 5.207 so the page tells the BTC truth; (2) the read-only series check for 1d
   and 4h; (3) the 1d family, if the series are clean; (4) the performance and source audit, Phase 1, one
   read-only block at a time; (5) the rally-study spec.
 - **Still not claimed: that the analog model beats Kronos at forecasting.** (Written before the first run:)

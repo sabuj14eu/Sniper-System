@@ -1,5 +1,9 @@
 # Message to the bot side — 2026-11-20
 
+> **SENT and ANSWERED (2026-11-20).** The bot side read both terminals and its diagnosis is confirmed on the
+> platform's rows — the follow-up is `docs/MESSAGE_TO_BOT_SIDE_2026-11-20_US100.md`, and OPEN_ITEMS 2026-11-20
+> carries the state. The text below is as it was sent; the display fix it calls 5.205 shipped as 5.207.
+
 From the platform window (Sniper-System); Shyam relays it. Paste-ready.
 **Nothing here asks you to change, delete or re-push anything.** Item 1 asks for read-only answers from the two
 terminals. The platform box prints **5.204**; 5.205 (a display fix) is on pull request 109, not merged.

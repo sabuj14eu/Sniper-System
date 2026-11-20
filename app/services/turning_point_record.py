@@ -27,7 +27,7 @@ from turning_point.question import BOTTOM, DOWN, TOP, UP, hit
 from turning_point.skill_test import HOLDOUT, SEARCH, cell_report, independent_rows
 
 NO_RECORD, NO_EDGE, CANDIDATE, UNPROVEN = "NO RECORD", "NO ROBUST EDGE", "EDGE CANDIDATE", "UNPROVEN"
-# 5.205: the holdout's answer is part of the cell's word. Before it, a candidate whose holdout had been spent and
+# 5.207: the holdout's answer is part of the cell's word. Before it, a candidate whose holdout had been spent and
 # had said NO still read "EDGE CANDIDATE … the holdout decides" — one word carrying two facts (BTC 1h, 2026-11-20).
 FAILED, HELD = "CANDIDATE FAILED ITS HOLDOUT", "CANDIDATE HELD ON ITS HOLDOUT"
 SHADOW_DAYS = 14          # spec §6, P2: shadow calls for 14 days before any card

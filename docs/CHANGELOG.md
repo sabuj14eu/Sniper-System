@@ -1,7 +1,8 @@
-## 5.205 — TURNING POINT RECORD: the holdout's answer is part of the cell's word
+## 5.207 — TURNING POINT RECORD: the holdout's answer is part of the cell's word
 
 **No schema change. No migration.** Display only: one read model and its template. No gate, threshold, lane,
-engine, sampler or recorded column changes; no row is written.
+engine, sampler or recorded column changes; no row is written. (Built as 5.205 on 2026-11-20; 5.206 — the other
+platform window's lane cells — merged first, so this release takes the next number above it.)
 
     cd /srv/brotherbot && git pull --ff-only && docker compose build --no-cache app && docker compose up -d app && sleep 60 && docker compose exec -T app python -c "import app; print(app.__version__)"
 
@@ -22,9 +23,50 @@ engine, sampler or recorded column changes; no row is written.
   reads FAILED (tested).
 - The gate box is unchanged in wording and now correct for this case: BTC reads ✓ search, ✗ holdout — "NO FORECAST
   CARD — stopped at: P1 holdout".
-- Tests: `tests/test_turning_point_holdout_5205.py` (5) — the BTC shape fails and the headline is NO ROBUST EDGE
+- Tests: `tests/test_turning_point_holdout_5207.py` (5) — the BTC shape fails and the headline is NO ROBUST EDGE
   naming it; another word on the holdout is not a confirmation; the same word holding opens shadow and no card;
   the page rendered through the real route says the candidate is closed; the release note.
+## 5.206 — LANE CELLS: the desk's history cells come from a shared snapshot, not from the table on every page load (`/desk?symbol=BTC` was 31.8 s)
+
+**No schema change. No migration.** One new `system_settings` row (`snapshot:lane-cells`), written by the app.
+No gate, threshold, level, lane decision, engine or recorded column changes. The numbers on the page do not
+change; where they are read from does. (5.205 is the other platform window's pending release; this number
+leaves it free.)
+
+    cd /srv/brotherbot && git pull --ff-only && docker compose build --no-cache app && docker compose up -d app && sleep 60 && docker compose exec -T app python -c "import app; print(app.__version__)"
+
+- **Why (Shyam's `page_timing` on the box, 2026-11-20, 5.204):** `/desk?symbol=BTC` 31.8 s — AT RISK of a 504 —
+  where 2026-10-10 read 14 s. `page_timing --profile "/desk?symbol=BTC"` named it: **`desk.lane_history`, 8
+  calls, 22.7 s of 51 profiled**, up to 6.8 s for one cell. That is 5.202 and 5.203: each lane's own history and
+  the eight cells of the verdict board each read `lane_observations` on the request. It was cheap under test
+  because the test table is small — the v5.12 and v5.128 lesson, a third time, and this time the regression was
+  this window's own.
+- **`services/lane_cells.py` (rule `lane-cells-v1`):** ONE grouped read of the resolved fills per engine ×
+  structure × side × symbol — n, ΣR, ΣR², wins, losses — as a `snapshots.Snapshot`: computed by the sweeper,
+  shared by all four workers through one row, refreshed about every 10 minutes. Those five numbers give every
+  figure a cell prints (mean, sample deviation, so the 90% interval), for the symbol's own cell and for the
+  all-symbols cell it backs off to. `desk.lane_history` reads the snapshot and touches no table (tested: with a
+  snapshot in memory, a lane's cell and all eight board cells issue zero statements on `lane_observations`).
+  The figures equal the rows' own to nine decimals (tested against `verdict.spread_of`).
+- **A cell that is not loaded yet says so.** After a deploy or restart the snapshot starts cold; until the first
+  compute lands each cell's `state` is COMPUTING (or FAILED with its error) and the page prints "HISTORY CELLS
+  NOT LOADED YET — reload in a minute". It is never shown as n=0, never as "no measured history", and no v1 or
+  v2 word is drawn from it; the lane's WHY reads "UNPROVEN — conditions hold, measured history not loaded yet".
+  Loaded, the board says how old the cells are ("history cells computed 4 min ago").
+- **The desk's symbol list is read once in five minutes per worker** (`intel._desk_symbols`): `tracked_symbols`
+  is a DISTINCT over the whole candle table and cost 3.0 s of every desk load. The cache is on the page's own
+  helper, NOT on `tracked_symbols`: the lane recorder walks that list every sweep, and caching it there would
+  change when a new symbol starts being recorded (tested).
+- **What you will see:** the first desk load after this deploy shows the amber NOT LOADED YET line for up to a
+  minute; after that the same numbers as before. `/desk?symbol=BTC` should lose roughly the 14 s the cells cost
+  (the unprofiled share of 22.7 s) plus about 3 s. **Not fixed here, measured and still owed:** the per-symbol
+  reads that were already slow in October — `combined_context` 8.2 s, the adaptive card 4.8 s, the lane chains
+  3.9 s in the same profile (`market_behaviour.evidence` ×6 is 7.5 s of them). OPEN_ITEMS 2026-11-20.
+- `market/desk` (the API) is faster by the same amount; its payload gains `state` and `cells_age_s` on each
+  history cell and `cells_ready` / `cells_note` on `verdict_board` (append-only).
+- Tests: `tests/test_lane_cells_5206.py` (6) — the summed cell against the rows; zero table reads with a loaded
+  snapshot; COMPUTING and FAILED cells, on the WHY row and on the board; both branches of the page line; the
+  snapshot registered for the sweeper and read by no engine or recorder; the recorder's symbol list uncached.
 
 ## 5.204 — TURNING POINT: the test record on a page (`/turning-points`), and the ANALOG challenger sampler in the same harness
 
