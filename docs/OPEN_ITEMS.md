@@ -70,13 +70,16 @@ Nothing was changed, deleted or re-pushed. Each item says what was MEASURED and 
   the large-size months. Whose: the other platform window announced this audit as its next job
   (`docs/NEXT_WINDOW_PROMPTS.md` §A); these numbers are for whichever window carries it.
 
-- **/desk SECONDS ON THE BOX (`scripts.page_timing --only /desk`, 5.204):** `/desk?symbol=BTC` **31.8 s — AT
-  RISK** of a 504 · `/desk?symbol=LTC` 14.2 s · `/desk` 13.8 s · `/desk?symbol=GOLD` 7.2 s. The last recorded
-  run (5.128, 2026-10-10) read `/desk` 18 s and `/desk?symbol=BTC` 14 s, with ~12 s of per-symbol reads named as
-  still owed. So `/desk` is where it was; **BTC has more than doubled, and nothing measured says why** — the
-  5.202/5.203 history cells, the data's growth and 5.204 are all candidates. **OWED:** `page_timing --profile
-  "/desk?symbol=BTC"` on the box, then the fix that profile names. Finding if: `desk.lane_history` or
-  `verdict_board` is in the profile's top rows — then the cells are cached once per symbol, not read per request.
+- **/desk SECONDS ON THE BOX — MEASURED, PROFILED, FIXED IN 5.206 (not yet deployed when this was written).**
+  `scripts.page_timing --only /desk` on 5.204: `/desk?symbol=BTC` **31.8 s — AT RISK** of a 504 · `/desk?symbol=LTC`
+  14.2 s · `/desk` 13.8 s · `/desk?symbol=GOLD` 7.2 s (2026-10-10: `/desk` 18 s, BTC 14 s). The profile of the BTC
+  page: `desk.lane_history` 8 calls, **22.7 s of 51 profiled** — this window's 5.202 and 5.203, reading
+  `lane_observations` on the request. 5.206 moves the cells to a shared snapshot (`lane-cells`) and caches the
+  page's symbol list (3.0 s). **Finding if, after the 5.206 deploy:** `page_timing --only /desk` still reads BTC
+  over 20 s, or `lane_history` is still in the profile's top rows.
+  **Still OWED, same profile, older than this release:** `combined_context` 8.2 s (of which
+  `market_behaviour.evidence` ×6 is 7.5 s), `adaptive_profile.symbol_card` 4.8 s, `_attach_lane_chains` 3.9 s,
+  `market_state` 2.4 s. Named as owed since 5.130; the same snapshot pattern fits each.
 
 ---
 

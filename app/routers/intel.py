@@ -1041,7 +1041,7 @@ def trade_desk(request: Request, symbol: str = "", brief_error: str = "",
     from app.services.crypto_news import CRYPTO_SYMBOLS
     from app.services.news_lens import headline_for, news_lens
 
-    symbols = tracked_symbols(db)
+    symbols = _desk_symbols(db)
     if symbol:
         symbol = symbol.upper()
     if symbol not in symbols:
@@ -1153,6 +1153,22 @@ def _desk_spread_hist(db: Session, symbol: str) -> dict | None:
         log.exception("spread history failed for %s", symbol)
         return {"rule": "spread-history-v1", "days": 7, "state": "FAULT",
                 "note": f"{type(exc).__name__}: {str(exc)[:140]}"}
+
+
+from app.services.read_cache import ttl_cache as _ttl_cache  # noqa: E402 — beside its one user
+
+
+@_ttl_cache(300)
+def _desk_symbols(db: Session) -> list[str]:
+    """The desk page's symbol list, read at most once in five minutes per
+    worker (v5.206). `tracked_symbols` is one DISTINCT over the whole candle
+    table — 3.0 s of every desk load on the box (2026-11-20 profile). The
+    cache is HERE, on the page, and not on `tracked_symbols` itself: the
+    lane recorder walks that list every sweep, and a recorder that learns
+    of a new symbol five minutes late is a change to what gets recorded."""
+    from app.services.desk import tracked_symbols
+
+    return tracked_symbols(db)
 
 
 def _desk_verdict_board(db: Session, symbol: str, view) -> dict:
