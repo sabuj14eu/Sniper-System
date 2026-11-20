@@ -349,41 +349,51 @@ def lane_history(db: Session, engine: str, symbol: str, structure: str,
                  direction: str) -> dict:
     """What THIS engine's own paper candidates of this setup class have done.
     UNKNOWN at n=0 — never an edge that was not measured. Never raises on an
-    empty table; every branch returns the same keys."""
-    from app.models.trading import LaneObservation
+    empty table; every branch returns the same keys.
+
+    v5.206 — reads the shared `lane-cells` snapshot, never the table: on the
+    box eight of these cost 22.7 s of one page (`services/lane_cells`).
+    `state` says whether the cells are loaded. COMPUTING is not n=0: a cell
+    that is not loaded yet says so, and no verdict is drawn from it."""
+    from app.services import lane_cells
     from app.services.stats import sample_verdict
-    from app.services.verdict import spread_of
 
     key = f"{structure}-{direction}"
-    filled = ("TP1", "SL", "TIMEOUT")          # evidence_integrity.FILLED_OUTCOMES
-    rows = (db.query(LaneObservation.symbol, LaneObservation.outcome_r)
-            .filter(LaneObservation.engine == engine,
-                    LaneObservation.decision == direction,
-                    LaneObservation.structure == structure,
-                    LaneObservation.outcome.in_(filled),
-                    LaneObservation.outcome_r.isnot(None)).all())
-    own = [r[1] for r in rows if r[0] == symbol]
-    pooled = [r[1] for r in rows]
-    if len(own) >= LANE_HISTORY_FLOOR or not pooled or len(pooled) == len(own):
-        rs, level, backed_off = own, f"{engine} × {symbol} × {key}", False
+    base = {"rule": LANE_HISTORY_RULE, "key": key, "engine": engine, "symbol": symbol,
+            "population": (f"this lane's own engine: resolved paper fills in lane_observations "
+                           f"({engine}, lane-resolve-v1: TP1 / SL / TIMEOUT)"),
+            "authority": "PAPER — a hypothesis generator, never a gate authority"}
+    snap = lane_cells.read(db)
+    if snap is None:
+        st = lane_cells.status()
+        word = st.get("state") or "COLD"
+        return {**base, "state": word, "cells_age_s": None,
+                "level": (f"{engine} × {symbol} × {key} — history cells {word}"
+                          + (f" ({st['error']})" if st.get("error") else
+                             ": computed off the page, ready within a minute of a restart")),
+                "backed_off": False, "symbol_n": 0, "n": 0, "expectancy": None, "expectancy_r": None,
+                "sd": None, "wins": 0, "losses": 0, "verdict": sample_verdict(0)}
+    group = (snap.get("cells") or {}).get(lane_cells.cell_key(engine, structure, direction)) or {}
+    own_part = group.get(symbol)
+    own_n = own_part[0] if own_part else 0
+    pooled_n = sum(p[0] for p in group.values())
+    if own_n >= LANE_HISTORY_FLOOR or pooled_n == 0 or pooled_n == own_n:
+        parts, level, backed_off = ([own_part] if own_part else []), f"{engine} × {symbol} × {key}", False
     else:
-        rs = pooled
+        parts = list(group.values())
         level = (f"{engine} × all symbols × {key} — the {symbol} cell holds "
-                 f"n={len(own)}, under {LANE_HISTORY_FLOOR}")
+                 f"n={own_n}, under {LANE_HISTORY_FLOOR}")
         backed_off = True
-    sp = spread_of(rs)
+    sp = lane_cells.stats(parts)
     n = sp["n"]
-    return {"rule": LANE_HISTORY_RULE, "key": key, "engine": engine, "symbol": symbol,
-            "level": level, "backed_off": backed_off, "symbol_n": len(own),
+    return {**base, "state": snap.get("snap_state") or "FRESH", "cells_age_s": snap.get("snap_age_s"),
+            "level": level, "backed_off": backed_off, "symbol_n": own_n,
             "n": n,
             "expectancy": round(sp["mean"], 2) if n else None,
             "expectancy_r": round(sp["mean"], 3) if n else None,
             "sd": round(sp["sd"], 3) if sp["sd"] is not None else None,
-            "wins": sum(1 for x in rs if x > 0), "losses": sum(1 for x in rs if x < 0),
-            "verdict": sample_verdict(n),
-            "population": (f"this lane's own engine: resolved paper fills in lane_observations "
-                           f"({engine}, lane-resolve-v1: TP1 / SL / TIMEOUT)"),
-            "authority": "PAPER — a hypothesis generator, never a gate authority"}
+            "wins": sp["wins"], "losses": sp["losses"],
+            "verdict": sample_verdict(n)}
 
 
 def history_verdicts(h: dict | None) -> tuple[dict, dict | None]:
@@ -473,15 +483,26 @@ def verdict_board(db: Session, symbol: str, lanes: list | None = None) -> dict:
                 "expectancy_r": h["expectancy_r"], "sd": h["sd"], "wins": h["wins"], "losses": h["losses"],
                 "lo_r": v2["lo_r"], "hi_r": v2["hi_r"],
                 "v1": v1, "v2": v2,
+                "cells_state": h.get("state") or "FRESH", "cells_age_s": h.get("cells_age_s"),
                 "v1_class": _BOARD_TONE[v1["tone"]], "v2_class": _BOARD_TONE[v2["tone"]],
                 "change": word, "change_class": tone, "change_why": why})
     measured = [r for r in rows if r["n"] >= LANE_HISTORY_FLOOR]
+    states = {r["cells_state"] for r in rows}
+    ready = not (states & {"COMPUTING", "COLD", "FAILED"})
+    ages = [r["cells_age_s"] for r in rows if r["cells_age_s"] is not None]
+    age_min = (max(ages) // 60) if ages else None
+    cells_note = ((f"history cells computed {age_min} min ago" if age_min else "history cells computed just now")
+                  + " off the page (lane-cells-v1), refreshed about every 10 minutes"
+                  if ready else
+                  "HISTORY CELLS NOT LOADED YET (" + ", ".join(sorted(states)) + ") — they are computed off the "
+                  "page after a restart; every row below reads UNKNOWN until they land. Reload in a minute.")
 
     def count(rule, word):
         return sum(1 for r in rows if r[rule]["verdict"] == word)
 
     return {
         "rule": VERDICT_BOARD_RULE, "symbol": symbol, "rows": rows,
+        "cells_ready": ready, "cells_note": cells_note,
         "summary": {
             "cells": len(rows), "measured": len(measured), "under_floor": len(rows) - len(measured),
             "backed_off": sum(1 for r in rows if r["backed_off"]),
@@ -684,6 +705,9 @@ def validity(c: dict, *, news: str | None = None, bias: str | None = None,
     evd, evd2 = history_verdicts(h)
     if not measured:
         evd2 = None
+    # v5.206 — the history cells come from a snapshot; before the first
+    # compute after a restart they are COMPUTING, which is not "no history"
+    cells_loaded = h.get("state") not in ("COMPUTING", "COLD", "FAILED")
     lead = evd2 or evd
     where = h.get("level") or h.get("key")
     checks.append({"ok": lead["ok"] if measured else None,
@@ -702,6 +726,8 @@ def validity(c: dict, *, news: str | None = None, bias: str | None = None,
                                  f" · verdict {evd['verdict']} {evd['icon']} ({evd['why']})")
                               + (f" · population: {h['population']}" if h.get("population") else ""))
                    if measured else
+                   f"{where}: NOT LOADED YET — reload in a minute; no verdict is drawn from an unloaded cell"
+                   if not cells_loaded else
                    f"{where or 'this setup class'}: n=0 — HISTORICAL EDGE UNKNOWN, "
                    + ("this engine has no resolved fill of this setup class yet"
                       + (f" · population: {h['population']}" if h.get("population") else "")
@@ -735,6 +761,8 @@ def validity(c: dict, *, news: str | None = None, bias: str | None = None,
         verdict = "CONDITIONS NOT MET"
     elif not reachable:
         verdict = "WATCH ONLY — not reachable now"
+    elif not cells_loaded:
+        verdict = "UNPROVEN — conditions hold, measured history not loaded yet"
     elif not measured or h["n"] < 20:
         verdict = "UNPROVEN — conditions hold, no measured history"
     else:
