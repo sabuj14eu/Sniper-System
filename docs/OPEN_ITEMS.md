@@ -1,3 +1,27 @@
+## 2026-11-20 — ANALYST LEDGER built (5.208, not deployed when this was written); MARKET OUTLOOK is a spec waiting for Shyam's yes
+- **Shyam (2026-11-20):** "we do not need the exact bottom for any asset, we need some prediction" — a trader on X
+  calling gold to 3,370 on a head and shoulders — then an outline (directional outlook table, scenario detection,
+  historical performance, an analyst ledger, a menu) and "you are the better thinker … something super intelligent".
+- **BUILT: `/analyst-ledger`** (CHANGELOG 5.208; one new table, `analyst_calls`). A call is recorded before its
+  outcome, measured from a price the recorder cannot type, resolved by closed 1h candles, judged on mean R against
+  zero with the Evidence Law's floors. **Owed after the deploy:** Shyam records the first real call (Gordon, GOLD,
+  BEARISH, target 3,370 — with the invalidation and expiry he reads from the post, or his own expiry if none was
+  given). Finding if: the reference price on the row is not the last closed 1h GOLD close at that moment; the
+  sweeper's log shows "analyst ledger resolve failed"; a pending call whose target the chart has plainly touched
+  still reads PENDING ten minutes later.
+- **NOT KNOWN, and not claimed:** whether any analyst has skill. One call is one call; the board reads UNPROVEN
+  until 20 calls with an invalidation level have resolved — at a few calls a month that is most of a year.
+- **SPEC, nothing built: `docs/MARKET_SCENARIOS_SPEC_2026-11-20.md`** — the Market Outlook page in four phases.
+  S1 (the daily directional table from read models that already exist; no schema) is the next piece if he says
+  yes. Decisions it asks of him: yes to S1; whether one pooled population per pattern across the core symbols may
+  be declared beside the per-symbol cells (S3); the name on the menu ("Market Outlook" — the code name is
+  `market_scenarios`, because `outlook` is the brain's weekly and monthly thesis). Stated in the spec before any
+  count: daily patterns are rare, so most cells will read UNPROVEN and the likely first verdict is CANNOT SEPARATE.
+- **Whose:** this window built the ledger and wrote the spec after its handoff (§15e) on Shyam's direct ask. The
+  other platform window still owns the audit, the US100 repair and the rest (entry below).
+
+---
+
 ## 2026-11-20 — THREE READ-ONLY WITNESSES FROM THE BOX (Shyam's paste, platform 5.204): the US100 double series, the first trading baseline, and /desk's seconds
 Nothing was changed, deleted or re-pushed. Each item says what was MEASURED and what is still not known.
 

@@ -391,6 +391,11 @@ LAWS THIS WINDOW MET AGAIN — carry them
   bars against distinct days is what found the US100 fault.
 - One bar per day is internal consistency, not correctness.
 
+ADDED AFTER THIS PROMPT WAS WRITTEN (2026-11-20, platform 5.208): the Analyst Ledger (/analyst-ledger,
+table analyst_calls) was built, and docs/MARKET_SCENARIOS_SPEC_2026-11-20.md specifies a "Market Outlook"
+page in four phases. If Shyam says yes to its phase S1, that — not the rally study — is your first job.
+Read the spec whole before proposing anything; HANDOFF section 15f names the two rules it runs into.
+
 FIRST REPLY: the read-only witness block for the box and nothing else. Then, from Shyam's paste: the
 branch and head, the printed version, whether 5.207 is live, and which of the open jobs you understand
 to be yours. Then wait for his go.

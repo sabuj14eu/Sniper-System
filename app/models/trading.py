@@ -1854,3 +1854,42 @@ class MacroNowcast(Base):
     side_hit: Mapped[bool | None] = mapped_column(Boolean, nullable=True)
     scored_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
+
+class AnalystCall(Base):
+    """📒 ANALYST LEDGER (v5.208) — one outside analyst's call, written BEFORE its outcome is known.
+
+    APPEND-ONLY. The row is stamped by the server (`recorded_at`) and carries a reference price the recorder
+    cannot type (`ref_price`, the newest closed 1h candle's close at that moment). Nothing on it is edited
+    afterwards except: the outcome, filled ONCE from closed candles that opened after `recorded_at`; and a
+    VOID stamp with its reason, allowed only while the call is still pending (a typing mistake), audit-logged.
+    A voided row stays visible and is counted nowhere.
+
+    No lot, ticket, order or account column: there is nothing to execute (Iron Rule 1). No confidence column:
+    the scoreboard is counts and R, with n (see `services/analyst_ledger`, rule `analyst-ledger-v1`).
+    """
+
+    __tablename__ = "analyst_calls"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)      # whose ledger
+    analyst: Mapped[str] = mapped_column(String(64), index=True)
+    symbol: Mapped[str] = mapped_column(String(32), index=True)
+    direction: Mapped[str] = mapped_column(String(8))                            # BULLISH | BEARISH
+    target: Mapped[float] = mapped_column(Float)
+    invalidation: Mapped[float | None] = mapped_column(Float, nullable=True)      # None: the analyst gave none
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    said_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)  # when it was posted
+    source_url: Mapped[str] = mapped_column(String(500), default="")
+    quote: Mapped[str] = mapped_column(Text, default="")
+    recorded_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, index=True)
+    ref_price: Mapped[float] = mapped_column(Float)
+    ref_bar_ts: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    rule: Mapped[str] = mapped_column(String(32), default="analyst-ledger-v1")
+    # Filled ONCE; NULL while pending.
+    outcome: Mapped[str | None] = mapped_column(String(16), nullable=True, index=True)
+    outcome_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    outcome_price: Mapped[float | None] = mapped_column(Float, nullable=True)
+    outcome_r: Mapped[float | None] = mapped_column(Float, nullable=True)
+    outcome_filled_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    voided_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    void_reason: Mapped[str] = mapped_column(Text, default="")

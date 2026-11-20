@@ -181,3 +181,138 @@ def _verdict(s: dict) -> str:
         return f"BELOW NO SKILL — mean {s['r_mean']:+.2f} R, 90% interval {lo:+.2f} … {hi:+.2f} is under zero ({label})"
     return (f"CANNOT SEPARATE FROM NO SKILL — mean {s['r_mean']:+.2f} R, 90% interval {lo:+.2f} … {hi:+.2f} "
             f"contains zero ({label})")
+
+
+# ── the database layer ────────────────────────────────────────────────────────────────────────
+def _closed_bars(db, symbol: str, start: datetime, end: datetime, now: datetime):
+    """CLOSED SCORE_TF candles that opened in [start, end), oldest first."""
+    from app.models.trading import Candle
+    from app.services.market_time import closed_only
+
+    q = db.query(Candle).filter(Candle.symbol == symbol, Candle.tf == SCORE_TF, Candle.ts >= start,
+                                Candle.ts < end).order_by(Candle.ts.asc()).all()
+    return [_Bar(b) for b in closed_only(q, SCORE_TF, now)]
+
+
+class _Bar:
+    """A candle with a timezone-aware ts (SQLite hands back naive datetimes)."""
+    __slots__ = ("ts", "high", "low", "close")
+
+    def __init__(self, c):
+        from app.services.market_time import aware
+
+        self.ts, self.high, self.low, self.close = aware(c.ts), c.high, c.low, c.close
+
+
+def reference(db, symbol: str, now: datetime) -> dict | None:
+    """The newest CLOSED 1h candle: the price a call is measured from. None when the feed is dead."""
+    bars = _closed_bars(db, symbol, now - timedelta(days=REF_MAX_AGE_DAYS), now, now)
+    if not bars:
+        return None
+    b = bars[-1]
+    return {"price": b.close, "bar_ts": b.ts, "age_h": (now - (b.ts + timedelta(hours=1))).total_seconds() / 3600}
+
+
+def record(db, user_id: int, *, analyst: str, symbol: str, direction: str, target: float | None,
+           invalidation: float | None, expires_at: datetime | None, said_at: datetime | None,
+           source_url: str, quote: str, now: datetime):
+    """Write one call. Returns (row, '') or (None, reason). The reference price is read here, never taken
+    from the caller."""
+    from app.models.trading import AnalystCall
+
+    analyst, symbol = (analyst or "").strip()[:64], (symbol or "").strip().upper()[:32]
+    if not analyst:
+        return None, "the analyst's name is required"
+    if not symbol:
+        return None, "a symbol is required"
+    ref = reference(db, symbol, now)
+    reason = validate(direction, target, invalidation, ref["price"] if ref else None, now, expires_at)
+    if reason:
+        return None, f"{symbol}: {reason}"
+    if said_at is not None and said_at > now:
+        return None, "the 'posted at' time is in the future"
+    row = AnalystCall(user_id=user_id, analyst=analyst, symbol=symbol, direction=direction, target=float(target),
+                      invalidation=float(invalidation) if invalidation is not None else None,
+                      expires_at=expires_at, said_at=said_at, source_url=(source_url or "").strip()[:500],
+                      quote=(quote or "").strip()[:2000], recorded_at=now, ref_price=ref["price"],
+                      ref_bar_ts=ref["bar_ts"], rule=RULE)
+    db.add(row)
+    db.commit()
+    return row, ""
+
+
+def _resolved(db, row, now: datetime) -> dict:
+    """The row's outcome: the stored one if it was filled, else what the candles say now (nothing written)."""
+    from app.services.market_time import aware
+
+    if row.voided_at is not None:
+        return {"outcome": VOID, "at": aware(row.voided_at), "price": None, "r": None, "stored": True}
+    if row.outcome is not None:
+        return {"outcome": row.outcome, "at": aware(row.outcome_at) if row.outcome_at else None,
+                "price": row.outcome_price, "r": row.outcome_r, "stored": True}
+    rec, exp = aware(row.recorded_at), aware(row.expires_at)
+    out = resolve(row.direction, row.ref_price, row.target, row.invalidation, rec, exp,
+                  _closed_bars(db, row.symbol, rec, exp, now), now)
+    return {**out, "stored": False}
+
+
+def resolve_pending(db, now: datetime | None = None) -> int:
+    """The sweeper's job: fill each pending call's outcome ONCE. A filled row is never read again here, so a
+    later repair of the candles cannot rewrite what was recorded."""
+    from datetime import timezone
+
+    from app.models.trading import AnalystCall
+
+    now = now or datetime.now(timezone.utc)
+    filled = 0
+    for row in db.query(AnalystCall).filter(AnalystCall.outcome.is_(None), AnalystCall.voided_at.is_(None)).all():
+        out = _resolved(db, row, now)
+        if out["outcome"] in RESOLVED:
+            row.outcome, row.outcome_at, row.outcome_price = out["outcome"], out["at"], out["price"]
+            row.outcome_r, row.outcome_filled_at = out["r"], now
+            filled += 1
+    if filled:
+        db.commit()
+    return filled
+
+
+def void(db, row, reason: str, now: datetime) -> str:
+    """Withdraw a mistyped call. '' on success, else why not. Only a PENDING call can be voided: once the
+    candles have spoken, removing the row would be choosing which calls count."""
+    reason = (reason or "").strip()
+    if not reason:
+        return "a reason is required to void a call"
+    if row.voided_at is not None:
+        return "this call is already void"
+    if _resolved(db, row, now)["outcome"] != PENDING:
+        return "this call has an outcome; a resolved call cannot be voided"
+    row.voided_at, row.void_reason = now, reason[:500]
+    db.commit()
+    return ""
+
+
+def view(db, user_id: int, now: datetime) -> dict:
+    """Everything the page shows for one user's ledger. Reads only."""
+    from app.models.trading import AnalystCall
+    from app.services.market_time import aware
+
+    rows = db.query(AnalystCall).filter(AnalystCall.user_id == user_id) \
+             .order_by(AnalystCall.recorded_at.desc(), AnalystCall.id.desc()).all()
+    out, by_analyst = [], {}
+    for r in rows:
+        res = _resolved(db, r, now)
+        rr = risk_reward(r.direction, r.ref_price, r.target, r.invalidation)
+        rec, said = aware(r.recorded_at), aware(r.said_at) if r.said_at else None
+        late_h = (rec - said).total_seconds() / 3600 if said else None
+        d = {"id": r.id, "analyst": r.analyst, "symbol": r.symbol, "direction": r.direction, "target": r.target,
+             "invalidation": r.invalidation, "expires_at": aware(r.expires_at), "said_at": said,
+             "recorded_at": rec, "ref_price": r.ref_price, "ref_bar_ts": aware(r.ref_bar_ts),
+             "source_url": r.source_url, "quote": r.quote, "void_reason": r.void_reason,
+             "late": late_h is not None and late_h > LATE_HOURS, "late_h": late_h,
+             "rr": rr["rr"], "p_no_skill": rr["p_no_skill"], **res}
+        out.append(d)
+        by_analyst.setdefault(r.analyst, []).append(d)
+    boards = [{"analyst": a, **scoreboard(rs)} for a, rs in sorted(by_analyst.items(), key=lambda kv: kv[0].lower())]
+    return {"as_of": now, "rule": RULE, "authority": AUTHORITY, "score_tf": SCORE_TF, "rows": out, "boards": boards,
+            "analysts": [b["analyst"] for b in boards], "prelim_n": PRELIM_N, "judge_n": JUDGE_N,
+            "late_hours": LATE_HOURS, "max_horizon_days": MAX_HORIZON_DAYS}
