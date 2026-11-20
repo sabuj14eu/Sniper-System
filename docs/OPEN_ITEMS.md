@@ -1,3 +1,22 @@
+## 2026-11-20 (evening) — 5.208 and 5.209 MERGED; the deploy was running and is NOT witnessed; what the waiting week is for
+- **Merged on Shyam's word:** pull request 111 (`afa98fc`) and 112 (`ecccd3e`). **Witnessed before the deploy
+  (his paste, about 20:10 UTC):** branch `claude/quirky-davinci-8wvfxd`, printing 5.207, serving. The deploy line
+  (backup `backups/pre-5.209-…`, pull, rebuild) was handed over after that paste. **OPEN: its output.** Finding
+  if: the box still prints 5.207; the backup file is a few kilobytes; `/analyst-ledger` or `/market-outlook`
+  is a 404 or a 500; the app log shows "analyst ledger resolve failed".
+- **Shyam: "wait until next week then get some result."** Asked of him after the deploy, neither witnessed:
+  (1) the outside call recorded on `/analyst-ledger` (Gordon, GOLD, BEARISH, 3,370); (2) the system's own daily
+  reading recorded as ledger rows (analyst "SignalMesh daily"; target = the continuation's next level;
+  invalidation = the "wrong if" level; one week's expiry) — `/market-outlook` stores nothing, so without those
+  rows there is nothing to check next week except by memory.
+- **What a week can show:** that calls are stamped, resolved and stored correctly, and what happened to a handful
+  of them. **What it cannot:** a verdict on any analyst, on the daily structure or on the page. Under 20 resolved
+  calls with an invalidation level the board reads UNPROVEN, and three results either way are three results.
+- **Next on his yes:** phase S2 of `docs/MARKET_SCENARIOS_SPEC_2026-11-20.md`. Opening prompt for the window that
+  picks this up: `docs/NEXT_WINDOW_PROMPTS.md` §D.
+
+---
+
 ## 2026-11-20 — MARKET OUTLOOK phase S1 built (5.209, not deployed when this was written); 5.208 merged, its deploy not witnessed
 - **Shyam (2026-11-20):** "Marge and give command" — pull request 111 (5.208, Analyst Ledger) merged as `afa98fc`,
   CI green on `9f63e2d`. **Its deploy is NOT witnessed:** the box last printed 5.206 (12:55 UTC); whether 5.207
