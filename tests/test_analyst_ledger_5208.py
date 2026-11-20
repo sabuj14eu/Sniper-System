@@ -168,7 +168,7 @@ def test_recording_stamps_the_time_and_the_price_itself_and_refuses_the_past(use
         assert db.query(AnalystCall).filter(AnalystCall.symbol == SYM).count() == 1               # nothing else written
         page = user_client.get("/analyst-ledger")
         t = page_content(page.text)
-        assert page.status_code == 200 and "Analyst Ledger" in t and 'data-analyst="Gordon"' in t
+        assert page.status_code == 200 and "Call Ledger" in t and 'data-analyst="Gordon"' in t
         cell = t.split(f'data-call="{row.id}"')[1].split("</tr>")[0]
         assert "PENDING" in cell and "3370" in cell and "3850" in cell and "3660" in cell and "1.53" in cell
         assert "NO RESOLVED CALL YET" in t and "no skill is zero" in t
@@ -272,12 +272,12 @@ def test_append_only_login_gated_and_nothing_here_can_reach_an_executor(client):
     svc = (ROOT / "app/services/analyst_ledger.py").read_text()
     assert "db.delete(" not in svc and ".delete(" not in svc
     readers = [f.name for f in ROOT.glob("app/**/*.py") if "analyst_ledger" in f.read_text()
-               and f.name not in ("analyst_ledger.py", "main.py", "sweeper.py")
+               and f.name not in ("analyst_ledger.py", "main.py", "sweeper.py", "market_outlook.py", "api_outlook.py")   # 5.210: the outlook page shows the system's own record
                and f.parent.name != "models"]                    # the model's docstring names its service
     assert readers == [], f"no engine, lane or gate may read the ledger: {readers}"
     anon = TestClient(app)
     assert anon.get("/analyst-ledger", follow_redirects=False).status_code in (302, 303, 307, 401)
-    assert "Analyst Ledger" in (ROOT / "app/templates/dash/_base.html").read_text()
+    assert "'/analyst-ledger'" in (ROOT / "app/templates/dash/_base.html").read_text()     # 5.210: named "Call Ledger"
 
 
 def test_release_is_documented_with_its_schema_note():

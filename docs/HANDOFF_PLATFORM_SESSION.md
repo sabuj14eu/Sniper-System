@@ -1,4 +1,4 @@
-# HANDOFF — the platform session (written 2026-09-02, v5.17; updated 2026-09-05, v5.32; updated 2026-09-15, v5.44; updated 2026-11-10, v5.200; updated 2026-11-20, v5.209 — §15, §15c, §15d, §15e, §15f, §15g and §16 are current)
+# HANDOFF — the platform session (written 2026-09-02, v5.17; updated 2026-09-05, v5.32; updated 2026-09-15, v5.44; updated 2026-11-10, v5.200; updated 2026-11-20, v5.210 — §15, §15c, §15d, §15e, §15f, §15g, §15h and §16 are current)
 
 This is for the NEXT Claude window. State below is as of v5.44 (2026-09-15 night; CHANGELOG 5.33–5.44 are the soak's own story). Read
 CLAUDE.md first (the laws), then this file (the state and the habits),
@@ -979,6 +979,22 @@ Read this after §15b; where it disagrees with older sections, this wins.
   the trading audit, the desk's seconds, the reporter fix and the reaction ledgers.
 - **Nothing is being watched.** Shyam asked that pull requests are not babysat; no subscription or scheduled
   check is left running from this window.
+
+## 15h. AFTER THE FINAL HANDOFF — v5.210 (2026-11-20 night): THE SYSTEM RECORDS ITS OWN CALLS
+
+- Shyam saw 5.209 live and said what he wants: Market Outlook yes; typing other people's calls no — "this system
+  should do alone"; Turning Point yes but "what price are they talking about". **5.210** answers all three:
+  rule `system-daily-call-v1` (the sweeper writes one symmetric ±1 daily-ATR call per asset whenever the daily
+  structure reads UP or DOWN), a fourth box on Market Outlook with the counted record, plain words and real
+  prices on Turning Point. **Whether 5.210 is merged and on the box is not known from this file.**
+- **Also in 5.210:** three read routes for the Terminal (`app/routers/api_outlook.py`) and the Terminal window's
+  opening prompt, `docs/NEXT_WINDOW_PROMPTS.md` §E. Plain language became a written requirement for every page
+  (same file, §D) — Shyam asked for pages a non-quant can read; plain does not mean vague and relaxes no law.
+- **This replaces the manual routine written in §15g and in NEXT_WINDOW_PROMPTS §D** (recording the system's
+  reading by hand): nobody types anything. The outside-analyst form remains, optional, and he does not want it.
+- Two things found on the way, both in OPEN_ITEMS: US30, EURUSD and USDJPY daily carry the same doubled bars as
+  US100 (four of nine core assets read UNKNOWN until the repair), and the backup check handed over with the
+  deploy sorted by name, so tonight's backup is still not witnessed.
 
 ## 16. PASTE THIS AS THE FIRST MESSAGE OF THE NEW WINDOW (written for v5.200, 2026-11-10; the box is at 5.201 — read §15b, and for the two defined jobs use docs/NEXT_WINDOW_PROMPTS.md instead)
 

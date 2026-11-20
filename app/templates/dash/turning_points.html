@@ -12,6 +12,19 @@
 <h1 class="text-xl font-bold text-white">🔮 Turning Point — the test record</h1>
 <p class="text-[11px] text-slate-500 mt-1 mb-4">{{ p.authority }} · source: table <code>tp_calls</code> · read {{ p.as_of.strftime('%d %b %H:%M') }} UTC</p>
 
+{# ── in plain words (v5.210) ────────────────────────────────────────────── #}
+<div id="tp-plain" class="rounded-xl border border-sky-800 bg-slate-900/60 p-4 mb-4 text-xs text-slate-300">
+  <b class="text-slate-100">In plain words.</b> This page is <b>not about today's price</b>. It is the score of an old exam.
+  A computer model was shown hundreds of moments from the past and asked one question each time:
+  <b>"From here, will price first FALL by one ATR, or first RISE by one ATR?"</b>
+  (ATR is the usual size of one bar on that chart — each box below shows what it was in price.)
+  <ul class="mt-2 space-y-1 text-[11px] text-slate-400">
+    <li>• <b class="text-slate-200">PROBABLE TOP</b> = the model said "it falls first". <b class="text-slate-200">PROBABLE BOTTOM</b> = "it rises first".</li>
+    <li>• <b class="text-slate-200">came true</b> = how often the model was right. <b class="text-slate-200">happens anyway</b> = how often price did that with no model at all.</li>
+    <li>• If "came true" is not clearly higher than "happens anyway", the model knows nothing. That is what NO ROBUST EDGE means — and it is why no forecast card was built.</li>
+  </ul>
+</div>
+
 {# ── 1. the verdict, from rows ──────────────────────────────────────────── #}
 <div id="tp-verdict" class="rounded-xl border {{ word_style.get(o.word, 'text-emerald-300 border-emerald-700') }} bg-slate-900/70 p-4 mb-4">
   <div class="flex flex-wrap items-baseline gap-3">
@@ -63,6 +76,7 @@
   <div class="mt-3 text-[11px] text-slate-400">
     <b class="text-slate-300">{{ seg_name }}</b> · {{ seg.points }} point(s), {{ seg.independent }} independent (outcome windows that do not overlap) · bars replayed {{ seg.first_as_of.strftime('%Y-%m-%d') }} … {{ seg.last_as_of.strftime('%Y-%m-%d') }}
   </div>
+  {% if seg.example %}<div class="text-[11px] text-sky-200/80 mt-1">Which prices? Example from this box's newest tested moment ({{ seg.example.as_of.strftime('%d %b %Y %H:%M') }} UTC): price was <b>{{ seg.example.price | px(c.symbol) }}</b> and one ATR was <b>{{ seg.example.atr | px(c.symbol) }}</b>, so the question was "does it reach <b>{{ seg.example.down_at | px(c.symbol) }}</b> first, or <b>{{ seg.example.up_at | px(c.symbol) }}</b> first?"</div>{% endif %}
   <div class="overflow-x-auto mt-1">
   <table class="w-full text-[11px]">
     <thead class="text-slate-500"><tr>

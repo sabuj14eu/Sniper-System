@@ -1,3 +1,57 @@
+## 5.210 — THE SYSTEM RECORDS ITS OWN READING: one call per asset from the daily trend, scored by candles. Nobody types it.
+
+**No schema change. No migration.** The rows go into `analyst_calls` (5.208) under their own rule id. No gate,
+threshold, lane, engine or existing recorded column changes; nothing here reaches an executor.
+
+    cd /srv/brotherbot && git pull --ff-only && docker compose build --no-cache app && docker compose up -d app && sleep 60 && docker compose exec -T app python -c "import app; print(app.__version__)"
+
+(Witness the box first — branch, head, printed version — before pasting it: LIVE BEFORE COMMAND.)
+
+- **Why (Shyam, 2026-11-20, looking at the deployed 5.209):** Market Outlook — "I like." The ledger's form — "I do
+  not want to enter what other people tell, so this is not helpful for me. This system should do alone. We do not
+  trade for what other people tell." Turning Point — "I like, but I do not understand what price they are
+  talking about."
+- **The system's own calls (rule `system-daily-call-v1`, frozen before one outcome exists — forward-only, so
+  there is no past to fit):** whenever an asset's daily structure on Market Outlook reads UP or DOWN, the sweeper
+  writes one call under the analyst name **SignalMesh daily**: price moves **one daily ATR with the structure**
+  (target) before it moves **one daily ATR against it** (invalidation). Both distances are equal, so a driftless
+  coin is right exactly half the time, and the hit rate itself answers the question the page could not —
+  *did the daily trend continue more often than it turned?* The distance is the Turning Point question's own
+  (1.0 × ATR(14) of closed daily bars), not a new number. The reference price is the newest closed 1h close, like
+  every row; resolution is the ledger's (closed 1h bars that open after the stamp).
+- **Guards:** no call when the reading is NO CLEAR TREND, UNKNOWN, stale, thin or a SERIES FAULT — UNKNOWN is not
+  a direction, and no call is not a failed call. One call per asset at a time (overlapping calls are one piece of
+  evidence counted twice) and at most one per daily bar. 30 days to resolve. The job runs inside the sweep in its
+  own try-block, after the ledger's resolve step, and looks at most every ten minutes.
+- **Whose rows:** owned by the first superadmin, shown in every user's ledger, first on the page and marked THE
+  SYSTEM'S OWN — all assets together, one population. Nobody can void one, its owner included.
+- **`/analyst-ledger` is now the "Call Ledger"** on the menu and its heading. The form for an outside analyst's
+  call stays, folded shut and labelled optional. Nothing about `analyst-ledger-v1` changes.
+- **`/market-outlook` gains a fourth box — "How often has the daily trend continued? — counted, not guessed":**
+  the system's scoreboard verdict (UNPROVEN under 20 finished calls, whatever the numbers), the counts for all
+  assets and for the chosen one, and the call open on that asset now with its two prices.
+- **`/turning-points` gains "In plain words"** — it is the score of an old exam, not today's price; what the
+  model was asked; what "came true" and "happens anyway" mean — and each box shows **which prices its question
+  was about**, read from its newest stored row (price then, one ATR then, the two levels).
+- **Three read routes, so the Terminal can show the same three things** (`app/routers/api_outlook.py`; GET only,
+  the read secret or an API key, each the page's own read model verbatim with its rule, `as_of` and a `plain`
+  sentence): `GET /api/v1/market/outlook?symbol=` (the three answers, the core-universe table, the system's
+  record), `GET /api/v1/ledger/system` (the system's calls and scoreboard — outside analysts' rows are a user's
+  own and are not handed out), `GET /api/v1/turning-points?rows=0|1` (the test record; the stored rows only when
+  asked for). UNKNOWN and SERIES FAULT are 200s that say so. The Terminal's opening prompt is
+  `docs/NEXT_WINDOW_PROMPTS.md` §E.
+- **Plain language is now a written requirement** (Shyam: "I want SignalMesh can understand stupid people like
+  me" — his words; the requirement is that a page explains itself to someone who is not a quant): §D of the same
+  file carries it for every later page.
+- **What is NOT claimed:** that the daily trend continues. The two models tested this week say price patterns did
+  not predict the next move; this is the same question asked forward, in the open, where it cannot be fitted.
+  Expect a hit rate near 50% and UNPROVEN for the first weeks. A week gives a handful of calls, not a verdict.
+- Tests: `tests/test_system_calls_5210.py` (6) — a DOWN and an UP reading each write one symmetric call and a
+  mixed or twin-bar series writes none; one at a time, one per daily bar, the throttle; after a call resolves the
+  next waits for a new daily bar; the rows shown to another user, first, unvoidable by anyone, the manual form
+  folded; the Market Outlook box and Turning Point's plain words with prices from the row; the three read routes
+  (401 without a credential, the page's own answers with one, a series fault as a 200); the sweeper's order.
+
 ## 5.209 — MARKET OUTLOOK: three questions per asset, answered from closed daily candles (`/market-outlook`)
 
 **No schema change. No migration.** One GET page and one read model. No gate, threshold, lane, engine or recorded

@@ -235,6 +235,16 @@ def run_sweep(db: Session) -> dict:
             result["analyst_calls"] = n
     except Exception:
         log.exception("analyst ledger resolve failed")
+    # v5.210 — the system records its own daily reading as a call (system-daily-call-v1): nobody types it.
+    # After the resolve above, so a call the candles have just closed frees its asset for the next daily bar.
+    try:
+        from app.services.analyst_ledger import record_system_calls
+
+        n = record_system_calls(db)
+        if n:
+            result["system_calls"] = n
+    except Exception:
+        log.exception("system daily call failed")
     # v5.12 — warm the desk's evidence line. It is cached for 10 minutes
     # but a cold miss costs 2.2 s, and the person paying it would be
     # whoever opened the Trade Desk first after a restart — exactly the
