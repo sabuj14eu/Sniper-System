@@ -134,6 +134,17 @@
   the other four core symbols not checked and not run). Expected independent points ≈ 168 / 127 / 74 / 28; eight
   words, so about 0.4 false candidates from noise. On 1d the question reads "which comes first within 24 trading
   days, one daily ATR down or up". A candidate is owed its holdout once; anything else closes the daily idea.
+- **THE 1d FAMILY — RUN ONCE, 2026-11-20 ~00:55 UTC (Shyam's paste of the harness report): NO CANDIDATE.**
+  GOLD 168 points: TOP n=23 hit 0.43 against 0.45; BOTTOM n=60 hit 0.57 against 0.55 (inside the +0.11 floor) —
+  NO ROBUST EDGE on both words; Brier 0.263 / 0.264. SILVER 127 points: BOTTOM n=48 hit 0.50 against 0.50 — no
+  edge; TOP n=17 — UNPROVEN; Brier 0.278 / 0.280. BTC 74 points (71 independent): TOP n=0, BOTTOM n=12 —
+  UNPROVEN. ETH 28 points: n=1 and n=3 — UNPROVEN. No holdout owed. **The daily idea is closed for this model:**
+  judged where there was enough to judge (GOLD, SILVER BOTTOM) and it says no; BTC and ETH are too short to say
+  anything and will stay so for years. With 1h closed above, **price-pattern forecasting is finished on this
+  platform until a NEW population is decided in writing** — and the evidence so far does not recommend one.
+- **MESSAGE TO THE BOT SIDE written: `docs/MESSAGE_TO_BOT_SIDE_2026-11-20.md`** — the US100 two-series finding
+  with five read-only questions, the second sighting of the held last bar, and the Turning Point result as
+  information. OWED BACK: their answers a–e; then the platform's `candle_audit` on US100 1d/4h and the repair.
 - **LONGER TIMEFRAMES (Shyam's idea, 2026-11-20) — the better of the remaining ideas, and NOT RUN.** Trend effects
   in the literature live at days to months, not at 24 hours. The harness needs no code for it (`--tf 1d`, same
   question hash, same model revision, each timeframe its own cells). Decided before any number: (a) the series are
