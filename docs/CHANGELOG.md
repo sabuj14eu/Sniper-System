@@ -1,3 +1,55 @@
+## 5.208 — ANALYST LEDGER: outside analysts' calls, recorded before their outcome and scored by candles (`/analyst-ledger`)
+
+**SCHEMA: ONE NEW TABLE, `analyst_calls`.** No existing table or column changes, so no ALTER: `create_all` makes
+the table when the new container starts, and the startup schema guard reads it from metadata. Migration note
+(Iron Rule 6): back up first (`pg_dump`), then deploy; to undo, drop the one table — nothing else refers to it.
+No gate, threshold, lane, engine or recorded column changes.
+
+    cd /srv/brotherbot && git pull --ff-only && docker compose build --no-cache app && docker compose up -d app && sleep 60 && docker compose exec -T app python -c "import app; print(app.__version__)"
+
+(Witness the box first — branch, head, printed version — before pasting it: LIVE BEFORE COMMAND.)
+
+- **Why (Shyam, 2026-11-20):** a trader on X whose pinned post reads "my gold trade played out to perfection", now
+  calling gold down to 3,370 on a head and shoulders. "Maybe he uses some pattern, I do not know." A feed of
+  winners cannot answer that: the calls that failed are not in it. The system already has the cure and uses it on
+  itself — write the call down before the outcome, never edit it, let candles resolve it.
+- **The page** (EVIDENCE menu, "Analyst Ledger"): a form to record a call — analyst, symbol, direction, target,
+  the level that proves it wrong (optional: left empty when the analyst gave none), an expiry (required), when it
+  was posted, a link, their words — a scoreboard per analyst, and every call with its result. Each user's ledger
+  is their own.
+- **The rules, fixed as `analyst-ledger-v1`:**
+  - The server stamps the time and takes the reference price from the newest closed 1h candle. Neither can be typed.
+  - **Refused:** a target price has already passed, an invalidation on the wrong side of the price, no expiry or
+    one more than 366 days away, a symbol with no closed 1h candle in a week.
+  - Only candles that OPEN at or after the stamp count. A call written more than 24 h after it was posted is
+    marked LATE ENTRY and still scored from when it was written.
+  - TARGET HIT and INVALIDATED are touches by a closed 1h bar's high or low; a bar reaching both is BOTH IN ONE
+    BAR — counted, never guessed. EXPIRED takes the last close before the expiry.
+  - **The verdict is on the mean R, where no skill is zero** (target = +reward ÷ risk, wrong = −1, expired = the
+    move toward the target over the risk), with its 90% interval: ABOVE NO SKILL, BELOW NO SKILL, or CANNOT
+    SEPARATE; under 20 resolved calls with an invalidation level it reads UNPROVEN whatever the numbers are.
+    Beside the hit rate stands what a driftless coin would have made on the same levels (risk ÷ (risk + reward)
+    each) — a near target with a far stop is "right" 80% of the time and still loses, and the page shows it.
+  - A call with no invalidation can only reach its target or run out of time; it has no R and cannot lift a verdict.
+- **Append-only.** No edit route, no delete route. A pending call can be VOIDED with a reason (a typing mistake):
+  it stays on the page and is counted nowhere; a call with an outcome cannot be voided. Recording and voiding are
+  audit-logged with their actor.
+- **Outcomes are filled ONCE** by the sweeper (`analyst_ledger.resolve_pending`, its own try-block); the GET
+  writes nothing and shows an outcome the candles already imply as "not stored yet". A filled row is never read
+  again, so a later repair of the candles cannot rewrite the record.
+- **Information only.** No engine, lane, gate, v7 or brain reads it (tested: nothing but the router and the
+  sweeper imports the module; the table has no lot, ticket, order, account or confidence column).
+- **Also in this release — a spec, not code:** `docs/MARKET_SCENARIOS_SPEC_2026-11-20.md`, the answer to Shyam's
+  outline for a Market Outlook page (daily directional read, a frozen family of chart patterns with confirmation,
+  target and invalidation, and each pattern's own counted record). It maps every row of his table to a read model
+  that already exists, refuses the "confidence" word by the Outlook model's own rule, and scores a pattern exactly
+  as this ledger scores an analyst. Nothing in it is built; each phase needs his yes.
+- Tests: `tests/test_analyst_ledger_5208.py` (8) — the refusals; target, invalidation, both-in-one-bar, expiry and
+  pending; bars before the stamp and after the expiry ignored; the scoreboard's floors and the 80%-hit-rate loser;
+  recording through the real route with the price read from the candle; the GET writing nothing and the sweep
+  filling once, unmoved by a later candle repair; void (reason required, owner only, row kept); routes, columns
+  and imports; the release note.
+
 ## 5.207 — TURNING POINT RECORD: the holdout's answer is part of the cell's word
 
 **No schema change. No migration.** Display only: one read model and its template. No gate, threshold, lane,

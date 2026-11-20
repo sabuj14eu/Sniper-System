@@ -17,6 +17,7 @@ from app.routers import (
     accounts,
     admin,
     api_evidence,
+    analyst_ledger,
     api_v1,
     auth,
     billing,
@@ -245,7 +246,8 @@ for module in (public, auth, dashboard, workspace, scanner_page, strategy_lab, f
                feed,                 # v5.186 Signal Feed (read-only)
                evidence_board,       # v5.197 Evidence Board (read-only; macro + geo evidence, kept apart)
                api_evidence,         # v5.202 evidence read routes (GET only; the research layer's doors)
-               turning_points):      # v5.204 Turning Point test record (read-only; no forecast, no card)
+               turning_points,       # v5.204 Turning Point test record (read-only; no forecast, no card)
+               analyst_ledger):      # v5.208 Analyst Ledger (outside calls, recorded before their outcome)
     app.include_router(module.router)
 
 

@@ -225,6 +225,16 @@ def run_sweep(db: Session) -> dict:
             result["lane_scored"] = n
     except Exception:
         log.exception("phase-1 collector failed")
+    # v5.208 — the analyst ledger: a pending outside call whose target, invalidation or expiry the closed
+    # candles have reached gets its outcome filled ONCE. A filled row is never read again.
+    try:
+        from app.services.analyst_ledger import resolve_pending
+
+        n = resolve_pending(db)
+        if n:
+            result["analyst_calls"] = n
+    except Exception:
+        log.exception("analyst ledger resolve failed")
     # v5.12 — warm the desk's evidence line. It is cached for 10 minutes
     # but a cold miss costs 2.2 s, and the person paying it would be
     # whoever opened the Trade Desk first after a restart — exactly the

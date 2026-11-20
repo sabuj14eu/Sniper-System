@@ -114,6 +114,8 @@ def test_release_5207_is_documented_with_no_schema_change():
     from app.version import VERSION
 
     text = (ROOT / "docs" / "CHANGELOG.md").read_text()
-    assert VERSION == "5.207" and text.lstrip().startswith("## 5.207")
-    head = text.split("## 5.206")[0]
+    # 5.208 moved the version on; this pins what the 5.207 ENTRY says, wherever it now sits in the log.
+    # The newest-version pin lives in tests/test_version_marker_552.py.
+    assert VERSION >= "5.207" and "## 5.207 — " in text
+    head = "## 5.207 — " + text.split("## 5.207 — ")[1].split("## 5.206")[0]
     assert "No schema change" in head and "CANDIDATE FAILED ITS HOLDOUT" in head and "BTC" in head

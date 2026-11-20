@@ -1,4 +1,4 @@
-# HANDOFF — the platform session (written 2026-09-02, v5.17; updated 2026-09-05, v5.32; updated 2026-09-15, v5.44; updated 2026-11-10, v5.200; updated 2026-11-20, v5.207 — §15, §15c, §15d, §15e and §16 are current)
+# HANDOFF — the platform session (written 2026-09-02, v5.17; updated 2026-09-05, v5.32; updated 2026-09-15, v5.44; updated 2026-11-10, v5.200; updated 2026-11-20, v5.208 — §15, §15c, §15d, §15e, §15f and §16 are current)
 
 This is for the NEXT Claude window. State below is as of v5.44 (2026-09-15 night; CHANGELOG 5.33–5.44 are the soak's own story). Read
 CLAUDE.md first (the laws), then this file (the state and the habits),
@@ -945,6 +945,18 @@ Read this after §15b; where it disagrees with older sections, this wins.
   that came out of it: fetch and merge the base before bumping; the number is taken at merge time.
 - **What the next window may pick up, on Shyam's go only:** the model-free "sell the rally in a downtrend" study,
   spec before numbers. Everything else open belongs to the other window. The opening prompt is §D.
+
+## 15f. ADDENDUM — v5.208 (2026-11-20, after the handoff above): THE ANALYST LEDGER, AND A SPEC FOR "MARKET OUTLOOK"
+
+- Shyam came back to this window after §15e with a new ask ("we need some prediction", a pattern trader on X).
+  **Built: `/analyst-ledger` (5.208, one new table `analyst_calls`, rule `analyst-ledger-v1`).** Written, not
+  built: `docs/MARKET_SCENARIOS_SPEC_2026-11-20.md`. **Whether 5.208 is merged and on the box is not known from
+  this file.**
+- Two rules of the codebase a new window will meet on this job: the word "outlook" is the brain's weekly/monthly
+  thesis (`outlooks`, `outlook-v1`), and a "confidence" word is refused by name there — counts stand in its place.
+- The one design idea worth carrying: **a chart pattern detected by a fixed rule is a call made by a rule**, so
+  it is scored by the same function as an analyst's call (target first / invalidation first / expired; mean R
+  against zero; the coin's expected hits on the same levels). One scoreboard for people and for patterns.
 
 ## 16. PASTE THIS AS THE FIRST MESSAGE OF THE NEW WINDOW (written for v5.200, 2026-11-10; the box is at 5.201 — read §15b, and for the two defined jobs use docs/NEXT_WINDOW_PROMPTS.md instead)
 
