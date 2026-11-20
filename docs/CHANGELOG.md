@@ -1,3 +1,41 @@
+## 5.211 — APPLE AND ANTHROPIC beside NVDA: the alias before the feed; one writer, one series; a single stock is never pooled
+
+**No schema change. No migration.** No gate, threshold, lane decision or engine changes. Nothing trades: v7 has no
+stock in its symbol map and this adds none. Two names are prepared for a feed that has not sent a bar yet.
+
+    cd /srv/brotherbot && git pull --ff-only && docker compose build --no-cache app && docker compose up -d app && sleep 60 && docker compose exec -T app python -c "import app; print(app.__version__)"
+
+- **Why (the bot side, on Shyam's instruction, 2026-11-20):** "add Apple and Anthropic beside NVDA". Witnessed
+  tradable on the v7 terminal: `AAPL.NAS-24` (Apple 24/5 CFD, 259 dailies from 2025-11-12) and `ANT.NAS-24`
+  (Anthropic 24/5 CFD, 17 dailies from 2026-11-04).
+- **`SYMBOL_ALIASES`: `AAPL.NAS-24` → `AAPL`, `ANT.NAS-24` → `ANT`.** The alias lands BEFORE the feed: the bot
+  side's Windows block sends nothing until `GET /api/v1/news/state?symbols=AAPL.NAS-24,ANT.NAS-24` answers rows
+  named AAPL and ANT (tested, exactly that read). On 2026-11-10 three symbols sat under raw names because the
+  feed came first.
+- **`AAPL.NAS` is deliberately NOT aliased.** It is the regular-hours CFD of the same company (5,000 dailies from
+  2007). Folded onto `AAPL` beside the 24/5 series it would be two clocks under one key — the US100 fault of the
+  same morning. If it is ever sent it is stored under its own raw name, visible and separate (tested).
+- **`market_time.SINGLE_STOCKS` gains AAPL and ANT:** the New York exchange clock and its five liquidity tiers,
+  as NVDA has. **`precision.SYMBOL_DECIMALS`: both 2**, the broker's tick, set before the first bar. NVDA keeps
+  the rounding it has always been recorded under.
+- **A single stock's history cell is never pooled (`lane-history-v2`, was v1).** Under 5.202 a symbol whose own
+  cell held fewer than 20 fills borrowed the all-symbols cell, saying so. For a stock that would print FX,
+  metals and crypto history on AAPL's or ANT's lane. A single stock's cell is now its own at any n — "n=3, under
+  20; a single stock is never pooled with other assets" — and reads UNKNOWN until it has earned its sample. This
+  applies to NVDA too: its lane rows stop borrowing. Every other asset backs off exactly as before.
+- **What the pages will say about the short history:** a lane without 60 closed bars reads WAIT · NO_HISTORY with
+  the count it holds ("only 17 closed 4h bars stored — 60 needed"). ANT's 4h and 1d lanes will read that for
+  weeks. Nothing is padded and nothing is borrowed.
+- **NOT added, on purpose** (the bot side did not ask, and each is its own decision): the Daily Brief and AI round
+  (`scanner_page.CORE_UNIVERSE` — it costs AI budget), headline coverage (`geo_news`, so `/api/v1/news/facts`
+  answers `covered: false` for both — a gap in the rules, not a quiet day), the macro market map, and the live
+  bridge's broker-name map.
+- Tests: `tests/test_single_stocks_5211.py` (8) — the two aliases and the name that must not fold; the
+  `news/state` read; bars sent under the broker name landing on the canonical series with no raw-name rows; the
+  single-stock clock in both seasons and the weekend; two decimals; the never-pooled cell beside one that still
+  backs off; `/desk`, `/chart`, `market/desk` and `market/snapshot` rendered for AAPL and ANT; a 17-bar series
+  reading NO_HISTORY with its count.
+
 ## 5.210 — THE SYSTEM RECORDS ITS OWN READING: one call per asset from the daily trend, scored by candles. Nobody types it.
 
 **No schema change. No migration.** The rows go into `analyst_calls` (5.208) under their own rule id. No gate,

@@ -194,7 +194,10 @@ def market_reference_time(symbol: str, now: datetime | None = None) -> datetime:
 # 09:30-16:00 local is 13:30-20:00 UTC in summer and 14:30-21:00 in
 # winter; a hardcoded UTC pair is silently wrong for four months a year,
 # and this system has already paid once for a clock that looked right.
-SINGLE_STOCKS = {"NVDA"}
+# v5.211 — AAPL and ANT join NVDA: the same New York exchange clock, the
+# same five tiers. (ANT.NAS-24 began printing on 2026-11-04; a short
+# history is a fact about the instrument, said on the pages, never padded.)
+SINGLE_STOCKS = {"NVDA", "AAPL", "ANT"}
 _US_EQUITY_TZ = "America/New_York"
 
 

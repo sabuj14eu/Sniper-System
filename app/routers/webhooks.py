@@ -86,6 +86,22 @@ SYMBOL_ALIASES = {
     # was never measured. So the alias lands BEFORE the reporter's symbol
     # list changes, which is the only ordering that costs nothing.
     "NVDA.NAS-24": "NVDA", "NVDA.NAS": "NVDA", "NVDAUSD": "NVDA",
+    # v5.211 — APPLE and ANTHROPIC, ALIAS BEFORE FEED again (bot side, on
+    # Shyam's instruction, 2026-11-20). The v7 reporter will send each
+    # company's 24/5 CFD and nothing else: "AAPL.NAS-24" and "ANT.NAS-24",
+    # witnessed tradable on the v7 terminal. The alias lands first; the
+    # reporter refuses to send until /api/v1/news/state answers rows named
+    # AAPL and ANT (the 2026-11-10 lesson: DE40, BNBUSD and DOTUSD sat under
+    # raw names because the feed arrived before the alias).
+    #
+    # DELIBERATELY ABSENT: "AAPL.NAS", the regular-hours CFD of the same
+    # company (5,000 dailies from 2007). Folding a regular-hours series and
+    # a 24/5 series onto one name is two clocks under one key — the US100
+    # fault found that same morning, where one index held two stamps of the
+    # same bars. ONE WRITER, ONE SERIES: if AAPL.NAS is ever sent it is
+    # stored under its own raw name, visible and separate, never merged.
+    # (NVDA.NAS above predates this rule; nobody sends it — see OPEN_ITEMS.)
+    "AAPL.NAS-24": "AAPL", "ANT.NAS-24": "ANT",
 }
 
 
