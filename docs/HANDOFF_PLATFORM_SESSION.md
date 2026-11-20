@@ -1,4 +1,4 @@
-# HANDOFF — the platform session (written 2026-09-02, v5.17; updated 2026-09-05, v5.32; updated 2026-09-15, v5.44; updated 2026-11-10, v5.200; updated 2026-11-20, v5.209 — §15, §15c, §15d, §15e, §15f and §16 are current)
+# HANDOFF — the platform session (written 2026-09-02, v5.17; updated 2026-09-05, v5.32; updated 2026-09-15, v5.44; updated 2026-11-10, v5.200; updated 2026-11-20, v5.209 — §15, §15c, §15d, §15e, §15f, §15g and §16 are current)
 
 This is for the NEXT Claude window. State below is as of v5.44 (2026-09-15 night; CHANGELOG 5.33–5.44 are the soak's own story). Read
 CLAUDE.md first (the laws), then this file (the state and the habits),
@@ -961,6 +961,24 @@ Read this after §15b; where it disagrees with older sections, this wins.
 - The one design idea worth carrying: **a chart pattern detected by a fixed rule is a call made by a rule**, so
   it is scored by the same function as an analyst's call (target first / invalidation first / expired; mean R
   against zero; the coin's expected hits on the same levels). One scoreboard for people and for patterns.
+
+## 15g. FINAL HANDOFF OF THIS WINDOW — 2026-11-20 evening (v5.209 merged and deployed: the box printed 5.209)
+
+- **Merged on Shyam's word:** pull request 111 (5.208, Analyst Ledger, `afa98fc`) and 112 (5.209, Market Outlook,
+  `ecccd3e`). **Witnessed on the box at about 20:10 UTC: 5.207**, branch `claude/quirky-davinci-8wvfxd`, serving.
+  The deploy line for 5.209 was handed over after that paste (a `pg_dump` to `backups/pre-5.209-…`, pull, rebuild);
+  **Shyam's paste after it ends `5.209`** (build finished, app container started). The backup's size line and
+  the head after the pull were above what he pasted and were not seen; the three pages have not been opened yet.
+- **Shyam's plan: wait a week, then read results.** What a week can show and what it cannot is written into
+  `docs/NEXT_WINDOW_PROMPTS.md` §D, with the two things he was asked to record (the outside call, and the
+  system's own daily reading as ledger rows — the Market Outlook page keeps no history, so the ledger is the
+  only way this week's reading can be checked next week).
+- **Everything this window built, in order:** `/turning-points` (5.204) · the `analog` sampler and its runs —
+  1h and 1d closed, NO ROBUST EDGE (5.204–5.207) · `/analyst-ledger` (5.208) · `/market-outlook` (5.209) ·
+  `docs/MARKET_SCENARIOS_SPEC_2026-11-20.md` (S2–S4 not built). The other platform window owns the US100 repair,
+  the trading audit, the desk's seconds, the reporter fix and the reaction ledgers.
+- **Nothing is being watched.** Shyam asked that pull requests are not babysat; no subscription or scheduled
+  check is left running from this window.
 
 ## 16. PASTE THIS AS THE FIRST MESSAGE OF THE NEW WINDOW (written for v5.200, 2026-11-10; the box is at 5.201 — read §15b, and for the two defined jobs use docs/NEXT_WINDOW_PROMPTS.md instead)
 

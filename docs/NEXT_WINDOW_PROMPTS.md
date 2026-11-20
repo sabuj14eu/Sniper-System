@@ -330,9 +330,11 @@ You are continuing the PLATFORM session for SignalMesh (Brother Bot / Sniper Sys
 
 REPOSITORY AND STATE — WITNESS IT, DO NOT TRUST THIS PARAGRAPH
 - Platform: sabuj14eu/Sniper-System. The box's checkout is /srv/brotherbot on branch
-  claude/quirky-davinci-8wvfxd (NOT the default branch). On 2026-11-20 about 12:55 UTC it printed 5.206.
-  5.207 (pull request 109) was being merged when this was written: whether it is merged AND deployed is
-  the first thing you witness, with one read-only block (branch, head, printed version, three log lines).
+  claude/quirky-davinci-8wvfxd (NOT the default branch). On 2026-11-20 about 20:10 UTC it printed 5.207.
+  5.208 and 5.209 were then merged (head ecccd3e) and deployed: his paste after the deploy line ends
+  "5.209". That was true on 2026-11-20; what the box prints NOW is the first thing you witness, with one
+  read-only block (branch, head, printed version, three log lines). Nobody had opened the new pages by
+  eye when this was written.
 - Cut a new claude/<name> branch from claude/quirky-davinci-8wvfxd; open draft PRs against it.
 - ANOTHER PLATFORM WINDOW IS ACTIVE on the same branch (it shipped 5.206, lane cells). Before you bump the
   version or touch docs/CHANGELOG.md, docs/OPEN_ITEMS.md or the version pins in tests, fetch the base and
@@ -391,10 +393,30 @@ LAWS THIS WINDOW MET AGAIN — carry them
   bars against distinct days is what found the US100 fault.
 - One bar per day is internal consistency, not correctness.
 
-ADDED AFTER THIS PROMPT WAS WRITTEN (2026-11-20, platform 5.208): the Analyst Ledger (/analyst-ledger,
-table analyst_calls) was built, and docs/MARKET_SCENARIOS_SPEC_2026-11-20.md specifies a "Market Outlook"
-page in four phases. If Shyam says yes to its phase S1, that — not the rally study — is your first job.
-Read the spec whole before proposing anything; HANDOFF section 15f names the two rules it runs into.
+BUILT AFTER THE PARAGRAPHS ABOVE WERE WRITTEN (2026-11-20, platform 5.208 and 5.209):
+- /analyst-ledger (table analyst_calls, rule analyst-ledger-v1): outside analysts' calls, recorded before
+  their outcome, resolved by closed 1h candles, judged on mean R against zero.
+- /market-outlook (rule market-scenarios-v1): three questions per asset from closed daily candles — where
+  price HAS been heading, the level where it gets interesting, the daily close that proves it wrong. It is
+  phase S1 of docs/MARKET_SCENARIOS_SPEC_2026-11-20.md. It stores nothing.
+Read that spec whole, and HANDOFF sections 15f and 15g, before proposing anything.
+
+THE WEEK SHYAM IS WAITING FOR (he said: "wait until next week then get some result")
+What was asked of him after the deploy — witness which of it happened, do not assume:
+  1. Record the outside call: analyst Gordon, GOLD, BEARISH, target 3,370, with the invalidation and
+     date from the post (or his own expiry if the post gave none).
+  2. Record the SYSTEM's own reading the same way, one row per asset he cares about: analyst
+     "SignalMesh daily", direction = the Market Outlook state (only when it reads UP or DOWN), target =
+     the continuation level's "next" level, invalidation = the "wrong if" level, expiry one week out.
+     The page keeps no history; the ledger is how this week's reading can be checked next week.
+When he comes back, IN THIS ORDER: (a) the witness block; (b) read /analyst-ledger with him — every row
+PENDING, TARGET HIT, INVALIDATED or EXPIRED, and whether the sweeper stored each resolved outcome ("not
+stored yet" ten minutes after a level was touched is a finding); (c) say what a week CAN show — that the
+ledger records and resolves correctly, and what happened to a handful of calls — and what it cannot: any
+verdict. The board reads UNPROVEN until 20 calls with an invalidation level have resolved, and it is
+right to. Do not turn three results into a conclusion in either direction.
+Then, on his yes only: phase S2 of the spec (the frozen pattern family and its append-only table), which
+also makes step 2 above automatic. Phase S3 is where "probably" can honestly come from.
 
 FIRST REPLY: the read-only witness block for the box and nothing else. Then, from Shyam's paste: the
 branch and head, the printed version, whether 5.207 is live, and which of the open jobs you understand
