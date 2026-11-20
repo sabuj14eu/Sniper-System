@@ -1,3 +1,35 @@
+## 2026-11-20 (23:50 UTC) — THE TERMINAL IS AT 2.11.0 AND HAS DONE §F AND §E; what its five points left here
+From the Terminal window, relayed by Shyam. Section F reached this branch with pull request 117, merged on his word.
+- **DONE (Terminal window, its own witness):** `docs/NEXT_WINDOW_PROMPTS.md` §F (Apple, Anthropic, "not loaded
+  yet", the rule name) and §E (Market Outlook, Call Ledger, Turning Point record). Terminal 2.11.0 on the box,
+  build 79, commit `912897d`; compared with the platform field by field on 31 instruments, 3,602 checks, 0 FAIL.
+  This is also the first read of `GET /api/v1/market/outlook`, `/ledger/system` and `/turning-points` by anyone
+  on the box. Both prompts are marked DONE in that file.
+- **FINDING (Terminal window) — THIRTEEN instruments carry a daily series fault, not four.** It asked
+  `GET /api/v1/market/outlook` for every instrument, not only the core nine: **DXY, US100, US30, AUDUSD, EURUSD,
+  GBPUSD, NZDUSD, USDCAD, USDCHF, USDJPY, LTC, SOL, XRP** answer `series_fault` (two daily bars on one broker
+  day). Read against what is known: the four that pass — GOLD, SILVER, BTC, ETH — are exactly the four the
+  August audit was run on; every other symbol the reporter carried then still holds the wrong stamps. So the
+  candle repair is not a US100 job, it is a sweep of everything except those four. Not verified here beyond the
+  Terminal's list: which stamps each holds, and whether their 4h series hold orphans as US100's does.
+  **OWED (this window, read-only, on Shyam's go):** `scripts.audit_candle_offsets --tfs 1d,4h` with no symbol
+  filter, then the repair plan per symbol. Until then all thirteen read UNKNOWN on Market Outlook and get no
+  system call, and nothing may read their 1d or 4h for research.
+- **ANSWERED AND FIXED (5.212, not deployed when this was written): "STALE at ten minutes".** Not intended. The
+  cells carried the snapshot's scheduling word. A loaded cell is now FRESH for 30 minutes by its age and STALE
+  only beyond. Finding if, after the deploy: cells read STALE while the note says under 30 minutes.
+- **ANSWERED — ANT's 4h lane: THE LANE IS RIGHT, THE NOTE WAS WRONG.** CHANGELOG 5.211 and the entry below both
+  said ANT's 4h and 1d lanes would lack history for weeks. Seventeen trading days are about a hundred 4h bars and
+  a lane needs sixty; there is no daily lane. Corrected in CHANGELOG 5.212. What is short is ANT's DAILY read
+  (Market Outlook, 60 daily bars needed, about 17 held). **Written without counting — the law it broke is in
+  this file already ("count before you guess").** OWED, read-only: the box's own counts of AAPL and ANT bars per
+  timeframe, which also checks that no row sits under a raw name, and settles that bars DID arrive after the
+  bot side's 22:45 UTC note that nothing had been sent.
+- **NOTED for the waiting week:** the Call Ledger holds 3 system calls, all PENDING, none resolved (23:50 UTC).
+  As predicted for SILVER, BTC and NVDA. Nothing to conclude.
+
+---
+
 ## 2026-11-20 (22:45 UTC) — 5.211 IS ON THE BOX; the bot side's check passed; NO APPLE OR ANTHROPIC BAR HAS BEEN SENT YET
 - **DONE, witnessed:** pull request 116 merged on Shyam's word (`a25f8c6`). The bot side, 22:45 UTC, from its own
   box: on 5.211 `news/state` answered `AAPL.NAS-24, ANT.NAS-24` → `AAPL, ANT`, and both names are in the v7
@@ -33,7 +65,8 @@
   `scanner_page.CORE_UNIVERSE` (AI budget), in the headline rules (`news/facts` answers `covered: false`) or in
   the macro market map. They have lanes, a chart, a snapshot and a calendar gate, and nothing else.
 - **STANDING FACT, to be read on the pages and never smoothed:** AAPL holds about one year of dailies and ANT began
-  on 2026-11-04. ANT's 4h and 1d lanes read NO_HISTORY for weeks; no cell of either may borrow another asset's
+  on 2026-11-04. ~~ANT's 4h and 1d lanes read NO_HISTORY for weeks~~ **(wrong — see the 23:50 UTC entry above:
+  the 4h lane has history; ANT's DAILY read is what is short)**; no cell of either may borrow another asset's
   depth.
 
 ---
