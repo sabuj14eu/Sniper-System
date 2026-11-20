@@ -109,6 +109,31 @@
   GOLD 1d (7,548 against ≈ 7,430 five-day days) and SILVER 1d (6,339 against ≈ 6,290) match a five-day calendar
   within 2%; every 1h count matches its calendar. **Who else reads these:** the macro engine takes MFE/MAE from 1d
   candles; Stock Hunter and any EMA-200 scan need clean dailies. So this is owed whatever the research decides.
+- **THE SERIES CHECK — DONE, read-only (Shyam's paste, 2026-11-20 ~00:45 UTC): bars by writer, and bars against
+  distinct calendar days on 1d.** Two writers fold onto each name: `mt5:52834417` (the v7 account's reporter) and
+  `mt5:52901228` (the v18 account's).
+  **1d, bars / distinct days:** BTC 4,746 / 4,746 · ETH 3,356 / 3,356 · GOLD 7,548 / 7,548 · SILVER 6,339 / 6,339 —
+  one bar per day on all four, one writer except a pocket of 17 rows from the second account on GOLD
+  (2007-10-25 … 2007-11-18) and on SILVER (2007-08-05 … 2007-08-27), which fill days and double none.
+  **US100 1d: 5,385 bars on 3,713 distinct days — 1,672 days carry TWO daily bars.** Writers 4,283 (v7 account,
+  2012-08-05 → now) and 1,102 (v18 account, 2012-10-28 → 2026-08-07); since the doubled days outnumber the second
+  writer's rows, the doubling is not simply one bar from each — two differently-clocked series are interleaved
+  under one name (3,713 is the right number of trading days for the span, so the calendar is complete and about
+  45% of it is duplicated). **US100 4h** is split the same way: 5,739 rows (v7 account, 2023-08-11 → now) and
+  6,837 (v18 account, 2020-02-13 → 2026-08-07); its doubling is not measured yet. GOLD and SILVER 4h each carry
+  107 rows from the second account in 2023-07-21 … 2023-08-15; why all three 4h series stop near 20,000 bars is
+  still open (bars per year would say).
+  **Consequences:** (1) US100 1d and 4h are NOT fit for any research or for the macro engine's 1d MFE/MAE until
+  repaired — OWED (platform): `candle_audit` on US100 1d/4h to say which clock each series is on, then removal of
+  the wrong one only through `candle_audit.wipe_series` behind its backup-and-depth gate, never by hand; and the
+  question for the bot side of why the v18 account's reporter stopped writing US100 on 2026-08-07. (2) GOLD,
+  SILVER, BTC and ETH 1d pass this check. That is internal consistency — one bar a day — not proof that each bar
+  is the right bar; it is enough to run a research read, not enough to call the series audited.
+- **THE 1d FAMILY, FIXED BEFORE IT RUNS:** analog `analog-v1-49c89ab3c554`, question `88c19c433d611210`, tf 1d,
+  SEARCH, exactly four cells — GOLD, SILVER, BTC, ETH (the ones that passed the check; US100 excluded as broken,
+  the other four core symbols not checked and not run). Expected independent points ≈ 168 / 127 / 74 / 28; eight
+  words, so about 0.4 false candidates from noise. On 1d the question reads "which comes first within 24 trading
+  days, one daily ATR down or up". A candidate is owed its holdout once; anything else closes the daily idea.
 - **LONGER TIMEFRAMES (Shyam's idea, 2026-11-20) — the better of the remaining ideas, and NOT RUN.** Trend effects
   in the literature live at days to months, not at 24 hours. The harness needs no code for it (`--tf 1d`, same
   question hash, same model revision, each timeframe its own cells). Decided before any number: (a) the series are
