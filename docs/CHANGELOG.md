@@ -1,3 +1,31 @@
+## 5.205 — TURNING POINT RECORD: the holdout's answer is part of the cell's word
+
+**No schema change. No migration.** Display only: one read model and its template. No gate, threshold, lane,
+engine, sampler or recorded column changes; no row is written.
+
+    cd /srv/brotherbot && git pull --ff-only && docker compose build --no-cache app && docker compose up -d app && sleep 60 && docker compose exec -T app python -c "import app; print(app.__version__)"
+
+(Witness the box first — branch, head, printed version — before pasting it: LIVE BEFORE COMMAND.)
+
+- **Found on the box, 2026-11-20.** BTC 1h (analog) read EDGE CANDIDATE on search — TOP right 0.57 against 0.48,
+  n=112 — the one candidate of 16 judged words. Its holdout was spent once: 517 points, **TOP 0.55 against 0.52,
+  n=33 (+0.03 where +0.14 is needed); BOTTOM 0.38 against 0.45, n=47.** The candidate did not hold. But 5.204's
+  page takes its word from the search segment alone, so with those rows stored it headlines "EDGE CANDIDATE — NOT
+  CONFIRMED … the holdout decides, once" beside a holdout that has already decided. One word carrying two facts.
+- **Now:** a candidate whose holdout is spent reads **CANDIDATE HELD ON ITS HOLDOUT** or
+  **CANDIDATE FAILED ITS HOLDOUT**, with one sentence in its box saying which word cleared the floor on search and what the unseen data
+  said. A failed candidate counts as NO ROBUST EDGE in the headline, which names it and says that about that many
+  are expected from noise at that number of cells. A held one headlines "… — SHADOW CALLS NEXT": it opens the 14
+  shadow days, not a card.
+- **Confirmation is the SAME word.** 5.204's gate compared cell words, so TOP on search and BOTTOM on the holdout
+  would have passed gate two. A different word appearing on the holdout is a new claim on spent data; it now
+  reads FAILED (tested).
+- The gate box is unchanged in wording and now correct for this case: BTC reads ✓ search, ✗ holdout — "NO FORECAST
+  CARD — stopped at: P1 holdout".
+- Tests: `tests/test_turning_point_holdout_5205.py` (5) — the BTC shape fails and the headline is NO ROBUST EDGE
+  naming it; another word on the holdout is not a confirmation; the same word holding opens shadow and no card;
+  the page rendered through the real route says the candidate is closed; the release note.
+
 ## 5.204 — TURNING POINT: the test record on a page (`/turning-points`), and the ANALOG challenger sampler in the same harness
 
 **No schema change. No migration.** No gate, threshold, level, lane, engine or recorded column changes. One GET page

@@ -1,4 +1,4 @@
-## 2026-11-19 — TURNING POINT reopened on Shyam's word: the record page and the ANALOG challenger are BUILT and DEPLOYED (5.204); analog on the core universe 1h: 15 of 16 judged words NO ROBUST EDGE, one candidate (BTC TOP) owed its holdout
+## 2026-11-19 — TURNING POINT reopened on Shyam's word: the record page and the ANALOG challenger are BUILT and DEPLOYED (5.204); 1h CLOSED for both models — NO ROBUST EDGE (the one candidate, BTC TOP, failed its holdout); US100 daily holds more bars than days
 - **Shyam's words (2026-11-19, the written decision spec §8 asks for):** "look my repo i try to make forcust card
   so it was store some data so can you finish this" · "Kronos mode . maybe you can make better than Kronos model".
 - **BUILT and DEPLOYED (pull request 108; witness in the next entry):** `/turning-points` —
@@ -76,8 +76,55 @@
   downtrend, rally and outcome written and frozen in a spec BEFORE any number is read, with its mirror (buy the
   dip in an uptrend), scored against the base rate with search and holdout. A hypothesis generator only
   (Evidence Authority): v7's own filled trades decide any rule.
-- **ORDER FROM HERE:** (1) BTC 1h holdout, once; (2) the verdict in words here and the Turning Point project
-  closed or P2 opened by it; (3) the audit, Phase 1, one read-only block at a time; (4) the rally-study spec.
+- **BTC 1h HOLDOUT — SPENT ONCE, 2026-11-20 ~00:10 UTC (Shyam ran it; the harness's own report pasted): THE
+  CANDIDATE DID NOT HOLD.** 517 independent points; what happened: down first 0.52, up first 0.45, neither 0.03.
+  TOP n=33 hit 0.55 against 0.52 — +0.03 where +0.14 is needed. BOTTOM n=47 hit 0.38 against 0.45. Brier 0.263 /
+  0.255. As written above before it ran: about 30 TOP calls, and a real +0.09 would probably not have confirmed
+  either — so this reads "not shown", which under the rule closes the cell. The holdout never re-arms.
+- **VERDICT IN WORDS — TURNING POINT ON 1h IS CLOSED, BOTH MODELS: NO ROBUST EDGE.** Kronos: 2 cells, 4 judged
+  words, none. Analog: 9 cells, 16 judged words, one candidate on search, none on unseen data. No shadow calls,
+  no card, no API. A success by the Quant Lab Law: about 4,900 research rows in `tp_calls` say so, and no line
+  of forecast UI was shipped on a hope. **Proof:** `/turning-points` on the box (after 5.205, which makes the
+  page call the BTC cell "CANDIDATE FAILED ITS HOLDOUT" — 5.204 would still headline it as a candidate).
+- **STORED CANDLE DEPTH, WITNESSED (same paste; this window had guessed "daily is probably not stored" — wrong):**
+
+  | symbol | 1h bars · first | 4h bars · first | 1d bars · first |
+  |---|---|---|---|
+  | GOLD | 21,490 · 2023-04-05 | 20,390 · 2002-08-28 | 7,548 · 1998-04-21 |
+  | SILVER | 61,487 · 2016-03-23 | 19,975 · 2002-09-14 | 6,339 · 2002-09-14 |
+  | US100 | 11,780 · 2024-11-26 | 12,576 · 2020-02-13 | 5,385 · 2012-08-05 |
+  | BTC | 62,167 · 2019-03-07 | 20,361 · 2011-03-23 | 4,746 · 2011-03-23 |
+  | ETH | 22,176 · 2024-05-08 | 15,100 · 2016-05-01 | 3,356 · 2016-05-01 |
+  | ADA | 5,228 · 2026-04-16 | 5,057 · 2024-07-29 | 1,873 · 2021-06-14 |
+
+- **TWO THINGS THOSE COUNTS SAY BEFORE ANY TEST IS RUN ON THEM (arithmetic on counts only — a first look, not an
+  audit; a count that matches proves nothing, because gaps and duplicates can cancel):**
+  (1) **US100 1d holds MORE BARS THAN THERE ARE DAYS: 5,385 bars in about 5,220 calendar days** since 2012-08-05,
+  on an instrument that trades about 260 days a year (≈ 3,700 expected). The key is (symbol, tf, ts), so that is
+  a second daily series at another clock or from another feed folded onto the name — the exact shape the
+  two-witnesses law describes. US100 4h is also above what a five-day week holds (12,576 against ≈ 10,600).
+  (2) **GOLD, SILVER and BTC 4h each stop near 20,000 bars** while their first bar is 2002 / 2002 / 2011 — a
+  full series would hold about 37,900 / 37,900 / 34,300. Either the old years are sparse or the series has holes;
+  three unrelated instruments at the same count looks like a pull limit, not a market fact.
+  GOLD 1d (7,548 against ≈ 7,430 five-day days) and SILVER 1d (6,339 against ≈ 6,290) match a five-day calendar
+  within 2%; every 1h count matches its calendar. **Who else reads these:** the macro engine takes MFE/MAE from 1d
+  candles; Stock Hunter and any EMA-200 scan need clean dailies. So this is owed whatever the research decides.
+- **LONGER TIMEFRAMES (Shyam's idea, 2026-11-20) — the better of the remaining ideas, and NOT RUN.** Trend effects
+  in the literature live at days to months, not at 24 hours. The harness needs no code for it (`--tf 1d`, same
+  question hash, same model revision, each timeframe its own cells). Decided before any number: (a) the series are
+  checked first — a read-only count by source and by calendar day; no test on a series with two clocks in it;
+  (b) then ONE family, analog on 1d, the core universe, SEARCH — expected points GOLD ≈ 165, SILVER ≈ 125,
+  US100 ≈ 95 (if its series is clean), BTC ≈ 75, ETH ≈ 27, so only GOLD and SILVER can be more than EARLY, and
+  18 more words mean about one more candidate from noise; (c) 4h only after its holes are explained.
+  **ADA (also asked):** not in the core universe; 1h would give about 90 points and 1d is under the 2,024-bar
+  library (1,873) — UNPROVEN by construction, and it moves with BTC and ETH, which showed nothing. Not run.
+- **"Collect data from other free sources?" (Shyam, 2026-11-20):** more candles of the same kind — no: SILVER
+  (1,966 points) and BTC (1,988 + 517) were not short of data, and a second feed's clock and prices are not the
+  broker's. Information of a DIFFERENT kind — positioning and macro releases, already collected — is what the
+  two reaction ledgers below would measure; they wait for his go and are expected to be thin.
+- **ORDER FROM HERE:** (1) deploy 5.205 so the page tells the BTC truth; (2) the read-only series check for 1d
+  and 4h; (3) the 1d family, if the series are clean; (4) the performance and source audit, Phase 1, one
+  read-only block at a time; (5) the rally-study spec.
 - **Still not claimed: that the analog model beats Kronos at forecasting.** (Written before the first run:)
 - **NOT DONE, and not claimed: the analog model has never seen a real candle.** "Better than Kronos" is a question
   for the box. Owed there, in this order, each after the one before is read back, and only after the deploy is

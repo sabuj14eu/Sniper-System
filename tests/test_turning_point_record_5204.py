@@ -120,6 +120,7 @@ def test_candidate_is_named_but_no_card_opens_before_holdout_and_shadow(client):
         db.commit()
         (c2,) = _cell(record(db, utcnow()), "TPREC_WIN")
         assert c2["holdout_state"] == "SPENT (30 point(s))" and c2["holdout_word"] == CANDIDATE
+        assert c2["word"] == "CANDIDATE HELD ON ITS HOLDOUT" and c2["held_words"] == [TOP]      # 5.205
         g2 = card_gate([c2], 0)
         assert [s["passed"] for s in g2["steps"]] == [True, True, False] and g2["open"] is False and "shadow" in g2["why"]
     finally:
@@ -353,8 +354,8 @@ def test_release_is_documented_with_no_schema_change():
     from app.version import VERSION
 
     text = (ROOT / "docs" / "CHANGELOG.md").read_text()
-    assert VERSION == "5.204" and text.lstrip().startswith("## 5.204")
-    head = text.split("## 5.203")[0]
+    assert tuple(int(x) for x in VERSION.split(".")) >= (5, 204) and "## 5.204 — TURNING POINT" in text
+    head = "## 5.204" + text.split("## 5.204")[1].split("## 5.203")[0]
     assert "No schema change" in head and "analog-v1-49c89ab3c554" in head and "/turning-points" in head
     assert re.search(r"NOT RUN|not run", head), "the release must say the challenger has not been run on real candles"
     assert "2026-11-19 — TURNING POINT" in (ROOT / "docs" / "OPEN_ITEMS.md").read_text()

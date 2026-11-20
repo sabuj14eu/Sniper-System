@@ -1,4 +1,4 @@
-# HANDOFF — the platform session (written 2026-09-02, v5.17; updated 2026-09-05, v5.32; updated 2026-09-15, v5.44; updated 2026-11-10, v5.200; updated 2026-11-19, v5.204 — §15, §15c, §15d and §16 are current)
+# HANDOFF — the platform session (written 2026-09-02, v5.17; updated 2026-09-05, v5.32; updated 2026-09-15, v5.44; updated 2026-11-10, v5.200; updated 2026-11-20, v5.205 — §15, §15c, §15d and §16 are current)
 
 This is for the NEXT Claude window. State below is as of v5.44 (2026-09-15 night; CHANGELOG 5.33–5.44 are the soak's own story). Read
 CLAUDE.md first (the laws), then this file (the state and the habits),
@@ -923,6 +923,11 @@ Read this after §15b; where it disagrees with older sections, this wins.
   rendered 119 live rows (not 120 — OPEN_ITEMS).** That was true then; witness it again before any command. The analog model has not
   run on real candles; the order of runs owed is OPEN_ITEMS 2026-11-19 (TURNING POINT). Do not describe it as
   better than Kronos until a cell holds on its holdout; the expected verdict is NO ROBUST EDGE.
+- **2026-11-20: 1h is CLOSED for both models.** Analog on the nine core symbols: 15 of 16 judged words no edge;
+  the one candidate (BTC TOP, +0.09 on n=112) had its holdout spent once and did not hold (+0.03 on n=33).
+  5.205 makes the page say so (CANDIDATE FAILED ITS HOLDOUT; confirmation is the SAME word). Whether 5.205 is on
+  the box is not known from this file. Open and written in OPEN_ITEMS: US100 1d holds more bars than calendar
+  days and three 4h series stop near 20,000 bars — check the series before any longer-timeframe test.
 - Law met again on the way: a word that fires on every point can never beat its base rate — a test fixture of 30
   TOP rows read NO ROBUST EDGE, correctly. The lift is measured against what happens anyway, never against 50%.
 
