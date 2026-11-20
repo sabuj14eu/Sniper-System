@@ -528,3 +528,98 @@ platform printed version; a GET of each of the three routes showing its status c
 keys), then — from Shyam's paste — what you will show, where, and what you will print when a route
 is 404 or a read is UNKNOWN. Then wait for his go.
 ```
+
+---
+
+## F. TERMINAL — Apple and Anthropic, the "not loaded yet" state, and the rule name that moved (platform 5.206 and 5.211) — paste this as the first message of a new window in the Terminal repository
+
+Written 2026-11-20 (late). The Terminal is at 2.9.0 and already shows the desk evidence of §C. Since then the
+platform changed three things the Terminal mirrors or prints. This is a small job; do it BEFORE §E (the three
+new views), which is the larger one and has its own prompt above.
+
+State when this was written: the box printed platform **5.211** (the bot side's own check passed on it at
+22:45 UTC). The bot side has added AAPL and ANT to its reporter's list and has sent **no bars yet** (its restart
+landed after the weekly close and it refused to run without a live clock). The Terminal was last recorded at
+2.9.0 by its own handoff; this window has not seen the box's Terminal.
+
+```text
+You are continuing the SIGNALMESH TERMINAL window for Shyam.
+
+REPOSITORY AND STATE (a document says what was true when written — witness first)
+- Terminal: sabuj14eu/DESKTOPINTERFACE, deployed branch claude/vibrant-albattani-kxhfwv, box checkout
+  /srv/signalmesh-terminal, https://app.signalmesh.dev/terminal/. Last recorded version 2.9.0.
+- Platform: sabuj14eu/Sniper-System, branch claude/quirky-davinci-8wvfxd at /srv/brotherbot, printing 5.211
+  on 2026-11-20. You do not change the platform.
+- Read first: docs/HANDOFF.md (section 7 first), docs/RELEASES.md 2.8.0 to 2.9.0, docs/DATA_CONTRACT.md
+  (desk-evidence-v1); in Sniper-System docs/CHANGELOG.md entries 5.206 and 5.211.
+
+BEFORE ANY CODE: ask Shyam to paste this read-only block, and read it back to him.
+Linux box: vmi3221804
+  cd /srv/signalmesh-terminal && git rev-parse --abbrev-ref HEAD && git log -1 --oneline && cat VERSION && cd /srv/brotherbot && docker compose exec -T app python -c "import app; print(app.__version__)"
+Correct: claude/vibrant-albattani-kxhfwv, a head, the Terminal version, then the platform version.
+
+JOB 1 — APPLE AND ANTHROPIC (the platform added them in 5.211, beside NVDA)
+The Terminal finds instruments from its mirrors of the platform's tables. Two mirrors are behind:
+- adapter/signalmesh_terminal/discovery.py: SINGLE_STOCKS and _STOCKS hold only NVDA. The platform's
+  market_time.SINGLE_STOCKS is now {"NVDA", "AAPL", "ANT"}.
+- adapter/signalmesh_terminal/normalize.py: SYMBOL_DECIMALS has no AAPL or ANT. The platform's
+  precision.SYMBOL_DECIMALS gives both 2. (NVDA has no entry on the platform either; leave it.)
+Read both platform files and copy what they say; do not type the values from this prompt.
+What you will see afterwards, and it is correct:
+- Until the bot side's reporter sends bars, AAPL and ANT list as UNAVAILABLE (no candles stored). That is
+  a measurement, not a fault. Do not hide them and do not draw anything for them.
+- ANT began trading on 2026-11-04. Its 4h and daily lanes will read WAIT with NO_HISTORY for weeks. Print
+  the platform's own note. Never pad a short series and never borrow another instrument's history.
+- The names are AAPL and ANT only. Do not add AAPL.NAS, AAPL.NAS-24 or any other spelling: the platform
+  deliberately refuses to fold the regular-hours series onto the 24/5 one.
+- Both are single stocks: the category is "stocks", and the platform's liquidity tier (REGULAR,
+  PRE_MARKET, AFTER_MARKET, OVERNIGHT, WEEKEND) applies to them as it does to NVDA.
+
+JOB 2 — "NOT LOADED YET" IS NOT "NO HISTORY" (platform 5.206)
+The platform now computes the lanes' history cells in the background. After a platform restart they are
+empty for up to a minute, and the payload says so. On GET /api/v1/market/desk:
+- desk.lanes[].own_history gains  state  (FRESH | STALE | RECOMPUTING | COMPUTING | COLD | FAILED) and
+  cells_age_s  (seconds, or null).
+- verdict_board gains  cells_ready  (true/false) and  cells_note  (one sentence), and each row gains
+  cells_state  and  cells_age_s.
+What to show:
+- Print verdict_board.cells_note, word for word, above the eight rows. When cells_ready is false, print
+  it in the warning colour. In that state every row reads UNKNOWN because nothing is loaded, NOT because
+  the lane has no history: do not print "UNDER THE FLOOR" without the note beside it.
+- On a lane's own-history line: when state is COMPUTING, COLD or FAILED, print "own history: NOT LOADED
+  YET" with the platform's `level` sentence, never "n=0".
+- When the keys are absent (a platform before 5.206) behave exactly as 2.9.0 does.
+
+JOB 3 — THE RULE NAME MOVED (platform 5.211)
+own_history.rule is now "lane-history-v2" (was v1). In v2 a single stock's cell is never pooled with
+other assets: for NVDA, AAPL and ANT `backed_off` is always false, and `level` says so in words.
+- Print the rule string from the payload. Remove the literal "lane-history-v1" from on-screen text, from
+  DESK_EVIDENCE_RULE and from the parity label; keep the fixture provider able to send both.
+- Print `level` whenever n is under 20, not only when backed_off is true, so the reader sees why a
+  stock's cell is small.
+
+YOUR OWN LAWS APPLY, UNCHANGED
+GET-only. Recalculate nothing: no state, no age, no verdict, no decimals of your own. An absent key is
+NOT AVAILABLE, never a default. Freshness is copied, never upgraded. This is PAPER research evidence,
+never a signal. Execution stays disabled.
+
+ACCEPTANCE
+- scripts/check.sh green before every push.
+- scripts/verify_parity.py compares the new fields with the platform's, field by field: own_history.state
+  and rule, verdict_board.cells_ready and cells_note, each row's cells_state.
+- On the box: cd /srv/signalmesh-terminal && git pull && scripts/update.sh  must end with 0 FAIL, and the
+  instrument list must name AAPL and ANT (UNAVAILABLE until bars arrive, drawable after).
+
+WORKFLOW
+A claude/<name> branch cut from the deployed branch; VERSION and docs/RELEASES.md bumped together; a draft
+pull request INTO the deployed branch. Shyam merges by writing "merge" and the number; nothing else is a
+merge instruction. A merged pull request is not a deployed release. Give the update line only after a
+read-only witness of the box. Leave no pull-request watcher running; check on things only when he writes.
+Write to him in plain, short sentences, the conclusion first.
+
+FIRST REPLY: the read-only witness block and nothing else. Then, from Shyam's paste: the two versions,
+the three jobs in your own words, and what the screen will show for AAPL and ANT before any bar arrives.
+Then wait for his go. AFTER this release, the next job is section E of the same file (Market Outlook,
+the Call Ledger and the Turning Point record), on his go.
+```
+
