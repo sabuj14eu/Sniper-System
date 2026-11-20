@@ -30,6 +30,7 @@ from app.routers import (
     feed,
     evidence_board,
     intel,
+    market_outlook,
     planner,
     session_center,
     scanner_page,
@@ -247,7 +248,8 @@ for module in (public, auth, dashboard, workspace, scanner_page, strategy_lab, f
                evidence_board,       # v5.197 Evidence Board (read-only; macro + geo evidence, kept apart)
                api_evidence,         # v5.202 evidence read routes (GET only; the research layer's doors)
                turning_points,       # v5.204 Turning Point test record (read-only; no forecast, no card)
-               analyst_ledger):      # v5.208 Analyst Ledger (outside calls, recorded before their outcome)
+               analyst_ledger,       # v5.208 Analyst Ledger (outside calls, recorded before their outcome)
+               market_outlook):      # v5.209 Market Outlook (three questions from closed daily candles; read-only)
     app.include_router(module.router)
 
 

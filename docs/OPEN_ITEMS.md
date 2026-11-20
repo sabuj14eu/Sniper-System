@@ -1,3 +1,25 @@
+## 2026-11-20 — MARKET OUTLOOK phase S1 built (5.209, not deployed when this was written); 5.208 merged, its deploy not witnessed
+- **Shyam (2026-11-20):** "Marge and give command" — pull request 111 (5.208, Analyst Ledger) merged as `afa98fc`,
+  CI green on `9f63e2d`. **Its deploy is NOT witnessed:** the box last printed 5.206 (12:55 UTC); whether 5.207
+  was deployed is not known here either. 5.208 adds one table, so its deploy line starts with a `pg_dump`.
+- **Shyam, same message:** "One thing I want SignalMesh to become particularly good at is answering three
+  questions" (heading / the interesting level / what proves it wrong). Read as the yes to phase S1 of
+  `docs/MARKET_SCENARIOS_SPEC_2026-11-20.md`. **BUILT: `/market-outlook`** (CHANGELOG 5.209; no schema).
+- **What it does NOT do, on purpose:** it does not say where price WILL go. Question one is answered with the
+  measured daily state and the sentence that this is not a forecast — the two forecasting models closed with no
+  edge three days of work ago, and the System monthly lane already refuses to vote readings into a direction.
+  "Probably" is owed by phase S3 (counting what followed each state and each pattern), not by an adjective.
+- **Finding if, after the deploy:** GOLD does not read the structure the daily chart plainly shows; a level on the
+  page is not a real high or low of the dated bar it names; US100 shows three answers instead of SERIES FAULT
+  (its daily series is still doubled); any asset with a stale daily feed shows a direction.
+- **Not checked, said plainly:** only GOLD, SILVER, BTC and ETH daily series were witnessed as one bar per day.
+  The page tests every asset's last 260 daily bars for twin dates itself, but a series can be wrong in ways that
+  test does not see (a uniformly shifted clock passes it).
+- **Next, each on his yes:** S2 the frozen pattern family and its append-only table; S3 the replay and the record
+  — where "probably" can honestly come from; S4 the scenarios on this page.
+
+---
+
 ## 2026-11-20 — ANALYST LEDGER built (5.208, not deployed when this was written); MARKET OUTLOOK is a spec waiting for Shyam's yes
 - **Shyam (2026-11-20):** "we do not need the exact bottom for any asset, we need some prediction" — a trader on X
   calling gold to 3,370 on a head and shoulders — then an outline (directional outlook table, scenario detection,

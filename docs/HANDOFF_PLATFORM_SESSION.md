@@ -1,4 +1,4 @@
-# HANDOFF — the platform session (written 2026-09-02, v5.17; updated 2026-09-05, v5.32; updated 2026-09-15, v5.44; updated 2026-11-10, v5.200; updated 2026-11-20, v5.208 — §15, §15c, §15d, §15e, §15f and §16 are current)
+# HANDOFF — the platform session (written 2026-09-02, v5.17; updated 2026-09-05, v5.32; updated 2026-09-15, v5.44; updated 2026-11-10, v5.200; updated 2026-11-20, v5.209 — §15, §15c, §15d, §15e, §15f and §16 are current)
 
 This is for the NEXT Claude window. State below is as of v5.44 (2026-09-15 night; CHANGELOG 5.33–5.44 are the soak's own story). Read
 CLAUDE.md first (the laws), then this file (the state and the habits),
@@ -954,6 +954,10 @@ Read this after §15b; where it disagrees with older sections, this wins.
   this file.**
 - Two rules of the codebase a new window will meet on this job: the word "outlook" is the brain's weekly/monthly
   thesis (`outlooks`, `outlook-v1`), and a "confidence" word is refused by name there — counts stand in its place.
+- **5.209 (same day): phase S1 is BUILT — `/market-outlook`**, three questions from closed daily candles
+  (`services/market_scenarios.py`, rule `market-scenarios-v1`). 5.208 was merged (pull request 111, `afa98fc`);
+  neither 5.208's nor 5.209's deploy is witnessed in this file. The page deliberately answers "where HAS price
+  been heading" — do not let a later window quietly change that to "will" without phase S3's counts.
 - The one design idea worth carrying: **a chart pattern detected by a fixed rule is a call made by a rule**, so
   it is scored by the same function as an analyst's call (target first / invalidation first / expired; mean R
   against zero; the coin's expected hits on the same levels). One scoreboard for people and for patterns.

@@ -8,6 +8,9 @@ continuation, reversal) with confirmation level, theoretical target and invalida
 intelligent." **This spec is the platform window's answer. Nothing in it is built except the Analyst Ledger
 (5.208). Each phase below needs his yes.**
 
+> **STATE (2026-11-20, later the same day): phase S1 is BUILT as 5.209 — `/market-outlook`.** S2, S3 and S4 are
+> not built. The Analyst Ledger is 5.208.
+
 ## 0. What the last two days already decided — the spec is built on it
 - Forecasting DIRECTION from price patterns was tested on his own candles and closed: Kronos and the analog model,
   1h and 1d, no robust edge (OPEN_ITEMS 2026-11-19). A page that prints "Bearish, 60%" would be that failed claim
