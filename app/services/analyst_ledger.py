@@ -41,8 +41,27 @@ LATE_HOURS = 24               # written more than a day after it was posted: mar
 PRELIM_N, JUDGE_N = 20, 100
 Z90 = 1.645
 
-AUTHORITY = ("a record of what outside analysts said and what price then did. Information only — no engine, "
-             "lane, v7 or brain reads it, and a good score here is one population, not a rule")
+AUTHORITY = ("a record of calls and what price then did — the system's own daily reading, and any outside "
+             "analyst's you choose to add. Information only — no engine, lane, v7 or brain reads it, and a good "
+             "score here is one population, not a rule")
+
+# ── v5.210: THE SYSTEM RECORDS ITS OWN READING. Shyam, 2026-11-20, on the form above: "I do not want to enter
+# what other people tell … this system should do alone." So the sweeper writes one call per asset whenever the
+# Market Outlook's daily structure reads UP or DOWN, and the same candles score it. Rule `system-daily-call-v1`,
+# frozen here before a single outcome exists (forward-only: there is no past to fit):
+#   direction      the daily structure's own (HH/HL → BULLISH, LH/LL → BEARISH); MIXED or UNKNOWN → no call
+#   target         one daily ATR from the reference price WITH the structure
+#   invalidation   one daily ATR AGAINST it — the SAME distance, so a driftless coin wins exactly half and the
+#                  hit rate itself answers "did the daily trend continue more often than it reversed?"
+#   distance       1.0 × ATR(14) of closed daily bars — the Turning Point question's own distance, not a new number
+#   one at a time  no new call for an asset while its last one is pending (overlapping calls are one piece of
+#                  evidence counted twice), and at most one call per daily bar
+#   expiry         30 days: one daily ATR is normally reached within days, so the expiry rarely decides
+SYSTEM_RULE = "system-daily-call-v1"
+SYSTEM_ANALYST = "SignalMesh daily"
+SYSTEM_ATR_MULT = 1.0
+SYSTEM_EXPIRY_DAYS = 30
+SYSTEM_EVERY_S = 600          # the sweeper runs each minute; this job looks at most every ten
 
 
 # ── writing a call ────────────────────────────────────────────────────────────────────────────
@@ -215,7 +234,7 @@ def reference(db, symbol: str, now: datetime) -> dict | None:
 
 def record(db, user_id: int, *, analyst: str, symbol: str, direction: str, target: float | None,
            invalidation: float | None, expires_at: datetime | None, said_at: datetime | None,
-           source_url: str, quote: str, now: datetime):
+           source_url: str, quote: str, now: datetime, rule: str = RULE):
     """Write one call. Returns (row, '') or (None, reason). The reference price is read here, never taken
     from the caller."""
     from app.models.trading import AnalystCall
@@ -235,7 +254,7 @@ def record(db, user_id: int, *, analyst: str, symbol: str, direction: str, targe
                       invalidation=float(invalidation) if invalidation is not None else None,
                       expires_at=expires_at, said_at=said_at, source_url=(source_url or "").strip()[:500],
                       quote=(quote or "").strip()[:2000], recorded_at=now, ref_price=ref["price"],
-                      ref_bar_ts=ref["bar_ts"], rule=RULE)
+                      ref_bar_ts=ref["bar_ts"], rule=rule)
     db.add(row)
     db.commit()
     return row, ""
@@ -280,6 +299,8 @@ def void(db, row, reason: str, now: datetime) -> str:
     """Withdraw a mistyped call. '' on success, else why not. Only a PENDING call can be voided: once the
     candles have spoken, removing the row would be choosing which calls count."""
     reason = (reason or "").strip()
+    if row.rule == SYSTEM_RULE:
+        return "this call was recorded by the system itself; it cannot be voided"
     if not reason:
         return "a reason is required to void a call"
     if row.voided_at is not None:
@@ -296,7 +317,7 @@ def view(db, user_id: int, now: datetime) -> dict:
     from app.models.trading import AnalystCall
     from app.services.market_time import aware
 
-    rows = db.query(AnalystCall).filter(AnalystCall.user_id == user_id) \
+    rows = db.query(AnalystCall).filter((AnalystCall.user_id == user_id) | (AnalystCall.rule == SYSTEM_RULE)) \
              .order_by(AnalystCall.recorded_at.desc(), AnalystCall.id.desc()).all()
     out, by_analyst = [], {}
     for r in rows:
@@ -308,11 +329,117 @@ def view(db, user_id: int, now: datetime) -> dict:
              "invalidation": r.invalidation, "expires_at": aware(r.expires_at), "said_at": said,
              "recorded_at": rec, "ref_price": r.ref_price, "ref_bar_ts": aware(r.ref_bar_ts),
              "source_url": r.source_url, "quote": r.quote, "void_reason": r.void_reason,
-             "late": late_h is not None and late_h > LATE_HOURS, "late_h": late_h,
+             "system": r.rule == SYSTEM_RULE,
+             "late": r.rule != SYSTEM_RULE and late_h is not None and late_h > LATE_HOURS, "late_h": late_h,
              "rr": rr["rr"], "p_no_skill": rr["p_no_skill"], **res}
         out.append(d)
         by_analyst.setdefault(r.analyst, []).append(d)
-    boards = [{"analyst": a, **scoreboard(rs)} for a, rs in sorted(by_analyst.items(), key=lambda kv: kv[0].lower())]
+    boards = [{"analyst": a, "system": all(x["system"] for x in rs), **scoreboard(rs)}
+              for a, rs in sorted(by_analyst.items(), key=lambda kv: (not all(x["system"] for x in kv[1]), kv[0].lower()))]
     return {"as_of": now, "rule": RULE, "authority": AUTHORITY, "score_tf": SCORE_TF, "rows": out, "boards": boards,
-            "analysts": [b["analyst"] for b in boards], "prelim_n": PRELIM_N, "judge_n": JUDGE_N,
+            "analysts": [b["analyst"] for b in boards if not b["system"]], "prelim_n": PRELIM_N, "judge_n": JUDGE_N,
+            "system_rule": SYSTEM_RULE, "system_analyst": SYSTEM_ANALYST, "system_atr_mult": SYSTEM_ATR_MULT,
+            "system_days": SYSTEM_EXPIRY_DAYS,
             "late_hours": LATE_HOURS, "max_horizon_days": MAX_HORIZON_DAYS}
+
+
+# ── the system's own calls ────────────────────────────────────────────────────────────────────
+_system_last_run = 0.0
+
+
+def record_system_calls(db, now: datetime | None = None, symbols: list[str] | None = None, force: bool = False) -> int:
+    """One call per asset from the daily structure (`system-daily-call-v1`). Returns how many were written.
+    Nothing is typed by anyone: direction from `market_scenarios.daily_read`, distance from its daily ATR,
+    reference price from `reference` like every other row. A withheld reading (series fault, stale, thin,
+    mixed) writes nothing — UNKNOWN is not a direction, and no call is not a failed call."""
+    import time
+    from datetime import timezone
+
+    from app.models.trading import AnalystCall
+    from app.models.user import User
+    from app.services import market_scenarios as ms
+    from app.services.market_time import aware
+    from app.services.precision import px_round
+
+    global _system_last_run
+    if not force and time.monotonic() - _system_last_run < SYSTEM_EVERY_S:
+        return 0
+    _system_last_run = time.monotonic()
+    now = now or datetime.now(timezone.utc)
+    owner = db.query(User).filter(User.role == "superadmin").order_by(User.id.asc()).first()
+    if owner is None:
+        return 0                                   # no owner for the rows: write nothing rather than guess one
+    if symbols is None:
+        from app.routers.scanner_page import CORE_UNIVERSE
+
+        symbols = list(CORE_UNIVERSE)
+    written = 0
+    for sym in symbols:
+        r = ms.daily_read(db, sym, now)
+        if r["state"] not in (ms.UP, ms.DOWN) or not r["atr"] or r["bar_ts"] is None:
+            continue
+        mine = db.query(AnalystCall).filter(AnalystCall.rule == SYSTEM_RULE, AnalystCall.symbol == sym)
+        if any(_resolved(db, x, now)["outcome"] == PENDING for x in mine.filter(AnalystCall.outcome.is_(None)).all()):
+            continue                               # one at a time
+        bar_close = r["bar_ts"] + timedelta(days=1)
+        if any(aware(x.said_at) == bar_close for x in mine.filter(AnalystCall.said_at.isnot(None)).all()):
+            continue                               # this daily bar already made its call
+        ref = reference(db, sym, now)
+        if ref is None:
+            continue
+        down = r["state"] == ms.DOWN
+        dist = SYSTEM_ATR_MULT * r["atr"]
+        target = px_round(ref["price"] - dist if down else ref["price"] + dist, sym)
+        inval = px_round(ref["price"] + dist if down else ref["price"] - dist, sym)
+        row, _why = record(db, owner.id, analyst=SYSTEM_ANALYST, symbol=sym, direction=BEARISH if down else BULLISH,
+                           target=target, invalidation=inval, expires_at=now + timedelta(days=SYSTEM_EXPIRY_DAYS),
+                           said_at=bar_close, source_url="/market-outlook?symbol=" + sym,
+                           quote=(f"daily structure {r['structure']} on the {r['bar_day']:%d %b %Y} bar — "
+                                  f"{'down' if down else 'up'} one daily ATR ({r['atr']:g}) before "
+                                  f"{'up' if down else 'down'} one"), now=now, rule=SYSTEM_RULE)
+        if row is not None:
+            written += 1
+    return written
+
+
+def system_summary(db, symbol: str, now: datetime) -> dict:
+    """For the Market Outlook page: the system's own scoreboard (all assets — one population, labelled as such),
+    this asset's rows, and the call that is open on it now. Reads only."""
+    from app.models.trading import AnalystCall
+    from app.services.market_time import aware
+
+    rows = db.query(AnalystCall).filter(AnalystCall.rule == SYSTEM_RULE).order_by(AnalystCall.recorded_at.asc()).all()
+    packed = []
+    for r in rows:
+        res = _resolved(db, r, now)
+        rr = risk_reward(r.direction, r.ref_price, r.target, r.invalidation)
+        packed.append({"symbol": r.symbol, "direction": r.direction, "target": r.target, "invalidation": r.invalidation,
+                       "ref_price": r.ref_price, "recorded_at": aware(r.recorded_at), "p_no_skill": rr["p_no_skill"],
+                       "late": False, **res})
+    here = [x for x in packed if x["symbol"] == symbol]
+    return {"rule": SYSTEM_RULE, "analyst": SYSTEM_ANALYST, "board": scoreboard(packed), "here": scoreboard(here),
+            "open": next((x for x in reversed(here) if x["outcome"] == PENDING), None),
+            "atr_mult": SYSTEM_ATR_MULT, "days": SYSTEM_EXPIRY_DAYS}
+
+
+def system_ledger(db, now: datetime) -> dict:
+    """The system's own calls and their scoreboard, for a reader that has no user (the read API). Reads only."""
+    from app.models.trading import AnalystCall
+    from app.services.market_time import aware
+
+    rows = db.query(AnalystCall).filter(AnalystCall.rule == SYSTEM_RULE) \
+             .order_by(AnalystCall.recorded_at.desc(), AnalystCall.id.desc()).all()
+    out = []
+    for r in rows:
+        res = _resolved(db, r, now)
+        rr = risk_reward(r.direction, r.ref_price, r.target, r.invalidation)
+        out.append({"id": r.id, "symbol": r.symbol, "direction": r.direction, "ref_price": r.ref_price,
+                    "target": r.target, "invalidation": r.invalidation, "recorded_at": aware(r.recorded_at),
+                    "expires_at": aware(r.expires_at), "daily_bar_close": aware(r.said_at) if r.said_at else None,
+                    "why": r.quote, "p_no_skill": rr["p_no_skill"], "late": False,
+                    "outcome": res["outcome"], "outcome_at": res["at"], "r": res["r"], "stored": res["stored"]})
+    return {"rule": SYSTEM_RULE, "scoring_rule": RULE, "analyst": SYSTEM_ANALYST, "as_of": now,
+            "definition": (f"one call per asset when the daily structure reads UP or DOWN: {SYSTEM_ATR_MULT} daily ATR "
+                           f"with it (target) against {SYSTEM_ATR_MULT} daily ATR the other way (invalidation); a "
+                           f"coin is right half the time; one at a time; one per daily bar; {SYSTEM_EXPIRY_DAYS} days"),
+            "board": scoreboard(out), "rows": out, "authority": AUTHORITY}

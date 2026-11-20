@@ -49,6 +49,10 @@ def _segment(rows, tf: str) -> dict | None:
     rep["brier_ref_down"] = base[DOWN] * (1 - base[DOWN]) if base else None
     rep["brier_ref_up"] = base[UP] * (1 - base[UP]) if base else None
     rep["first_as_of"], rep["last_as_of"] = aware(rows[0].as_of), aware(rows[-1].as_of)
+    # v5.210 — what "one ATR" was in money on the newest replayed bar, from the row itself, so the page can say
+    # which prices the question was about ("I do not understand what price they are talking about")
+    rep["example"] = {"as_of": aware(rows[-1].as_of), "price": rows[-1].now_close, "atr": rows[-1].atr,
+                      "down_at": rows[-1].now_close - rows[-1].atr, "up_at": rows[-1].now_close + rows[-1].atr}
     rep["rows"] = [{"as_of": aware(r.as_of), "p_down": r.p_down, "p_up": r.p_up, "p_range": r.p_range,
                     "word": r.word, "outcome": r.outcome, "hit": hit(r.word, r.outcome or ""),
                     "counted": r.id in kept, "note": r.note or ""} for r in rows[-ROW_CAP:]]

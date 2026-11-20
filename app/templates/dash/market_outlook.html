@@ -77,6 +77,20 @@
   </div>
 </div>
 
+{# ── how often has this kind of reading been right — the system's own recorded calls ── #}
+<div id="q4" class="rounded-xl border border-emerald-800 bg-slate-900/60 p-4 mb-5 text-xs">
+  <div class="text-[11px] text-slate-500 font-bold">HOW OFTEN HAS THE DAILY TREND CONTINUED? — counted, not guessed</div>
+  {% if track.fault %}<div class="text-rose-300 mt-1">unavailable — {{ track.fault }}</div>
+  {% else %}
+  <div class="text-slate-300 mt-1">Each time a daily trend reads UP or DOWN the system records one call by itself: {{ track.atr_mult }} daily ATR with the trend before the same distance against it. A coin is right half the time.</div>
+  <div class="mt-2 text-slate-200"><b>{{ track.board.verdict }}</b></div>
+  <div class="text-[11px] text-slate-400 mt-1">all assets: {{ track.board.calls }} call(s) · {{ track.board.pending }} open · {{ track.board.hits }} continued · {{ track.board.invalidated }} turned · {{ track.board.expired }} expired{% if track.board.resolved %} · continued {{ '%.0f' | format(track.board.hit_rate * 100) }}% of {{ track.board.resolved }}{% endif %}
+    &nbsp;|&nbsp; {{ sym }}: {{ track.here.calls }} call(s) · {{ track.here.hits }} continued · {{ track.here.invalidated }} turned</div>
+  {% if track.open %}<div class="text-[11px] text-slate-400 mt-1">open on {{ sym }} now: {{ track.open.direction }} from {{ track.open.ref_price | px(sym) }} — continues at {{ track.open.target | px(sym) }}, turned at {{ track.open.invalidation | px(sym) }} (recorded {{ track.open.recorded_at.strftime('%d %b %H:%M') }} UTC)</div>{% endif %}
+  <div class="text-[11px] text-slate-500 mt-1">Under 20 finished calls this reads UNPROVEN whatever the numbers are. Every call: <a class="text-sky-400" href="/analyst-ledger">Call Ledger</a>.</div>
+  {% endif %}
+</div>
+
 {# ── every level, both sides ────────────────────────────────────────────── #}
 <div class="grid md:grid-cols-2 gap-3 mb-5 text-[11px]">
   <div class="rounded-xl border border-slate-700 bg-slate-900/60 p-3"><div class="font-bold text-slate-300 mb-1">Resistance — measured levels above {{ r.close | px(sym) }}</div>
@@ -105,5 +119,5 @@
     {% endif %}{% endfor %}{% endif %}</div>
 </div>
 
-<p class="text-[11px] text-slate-500">Next phases, not built: a frozen family of chart patterns (head and shoulders, double top and bottom, triangles, flags, range breaks) with confirmation level, measured target and invalidation, and each pattern's own counted record — <code>docs/MARKET_SCENARIOS_SPEC_2026-11-20.md</code>. To hold an outside analyst to the same test, use the <a class="text-sky-400" href="/analyst-ledger">Analyst Ledger</a>.</p>
+<p class="text-[11px] text-slate-500">Next phases, not built: a frozen family of chart patterns (head and shoulders, double top and bottom, triangles, flags, range breaks) with confirmation level, measured target and invalidation, and each pattern's own counted record — <code>docs/MARKET_SCENARIOS_SPEC_2026-11-20.md</code>. The system's own recorded calls are in the <a class="text-sky-400" href="/analyst-ledger">Call Ledger</a>.</p>
 {% endblock %}

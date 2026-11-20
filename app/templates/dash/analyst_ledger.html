@@ -8,22 +8,26 @@
 {% set out_style = {'TARGET HIT':'text-emerald-300', 'INVALIDATED':'text-rose-300', 'EXPIRED':'text-amber-300',
                     'BOTH IN ONE BAR':'text-amber-300', 'PENDING':'text-slate-300', 'VOID':'text-slate-500'} %}
 
-<h1 class="text-xl font-bold text-white">📒 Analyst Ledger — what they said, and what price then did</h1>
+<h1 class="text-xl font-bold text-white">📒 Call Ledger — what was said, and what price then did</h1>
 <p class="text-[11px] text-slate-500 mt-1 mb-4">{{ p.authority }} · rule <code>{{ p.rule }}</code> · scored on closed {{ p.score_tf }} candles · read {{ p.as_of.strftime('%d %b %H:%M') }} UTC</p>
 
 {% if ok %}<div id="ledger-ok" class="rounded-lg border border-emerald-700 bg-emerald-950/40 text-emerald-200 text-xs p-2 mb-3">{{ ok }}</div>{% endif %}
 {% if err %}<div id="ledger-err" class="rounded-lg border border-rose-700 bg-rose-950/40 text-rose-200 text-xs p-2 mb-3">Not recorded — {{ err }}</div>{% endif %}
 
 {# ── why this page exists ───────────────────────────────────────────────── #}
+<div id="ledger-system-note" class="rounded-xl border border-emerald-800 bg-slate-900/60 p-4 mb-3 text-xs text-slate-300">
+  <b class="text-slate-100">The system writes its own calls here. Nobody types them.</b>
+  Whenever the daily trend on <a class="text-sky-400" href="/market-outlook">Market Outlook</a> reads UP or DOWN for an asset, it records one call: price moves <b>{{ p.system_atr_mult }} daily ATR with the trend</b> before it moves the same distance against it. The candles decide, and the result is counted under <b>{{ p.system_analyst }}</b> below.
+  <div class="text-[11px] text-slate-500 mt-2">Both distances are equal, so a coin is right half the time: the hit rate here says whether the daily trend continued more often than it turned. One call per asset at a time, at most one per daily bar, {{ p.system_days }} days to resolve; no call when the trend reads NO CLEAR TREND or UNKNOWN. Rule <code>{{ p.system_rule }}</code>, fixed before the first result existed.</div>
+</div>
 <div class="rounded-xl border border-slate-700 bg-slate-900/60 p-4 mb-5 text-xs text-slate-300">
-  <b class="text-slate-100">A feed of winning trades proves nothing — the calls that failed are not in it.</b>
-  Write each call here <b>when it is made</b>. The server stamps the time and takes the price from the newest closed candle; you cannot type either. Only candles that open after that moment count, so a call entered late is scored from when it was entered. Wins and losses both stay: there is no edit and no delete.
+  <b class="text-slate-100">Outside analysts are optional.</b> A feed of winning trades proves nothing — the calls that failed are not in it. If you want to hold someone to the same test, write each call here <b>when it is made</b>. The server stamps the time and takes the price from the newest closed candle; you cannot type either. Only candles that open after that moment count, so a call entered late is scored from when it was entered. Wins and losses both stay: there is no edit and no delete.
   <div class="text-[11px] text-slate-500 mt-2">A hit rate alone is not skill: a near target with a far stop is "right" most of the time and still loses. So the verdict is on the average result in R (target reached = +reward ÷ risk, proved wrong = −1), where <b>no skill is zero</b>. Under {{ p.prelim_n }} resolved calls is luck; about {{ p.judge_n }} to judge.</div>
 </div>
 
 {# ── record a call ──────────────────────────────────────────────────────── #}
-<details id="ledger-form" class="rounded-xl border border-slate-700 bg-slate-900/60 p-4 mb-5 text-xs" {{ 'open' if not p.rows or err }}>
-  <summary class="cursor-pointer font-bold text-slate-200">＋ Record a call</summary>
+<details id="ledger-form" class="rounded-xl border border-slate-700 bg-slate-900/60 p-4 mb-5 text-xs" {{ 'open' if err }}>
+  <summary class="cursor-pointer font-bold text-slate-200">＋ Record an outside analyst's call (optional — the system's own calls need nothing from you)</summary>
   <form method="post" action="/analyst-ledger/record" class="grid md:grid-cols-4 gap-3 mt-3">
     <label class="block">Analyst<input name="analyst" list="ledger-analysts" required maxlength="64" placeholder="Gordon" class="mt-1 w-full rounded bg-slate-800 border border-slate-600 p-1.5 text-slate-100">
       <datalist id="ledger-analysts">{% for a in p.analysts %}<option value="{{ a }}">{% endfor %}</datalist></label>
@@ -43,12 +47,12 @@
 {# ── one scoreboard per analyst ─────────────────────────────────────────── #}
 <h2 class="text-sm font-bold text-slate-200 mb-2">Scoreboard</h2>
 {% if not p.boards %}
-<div class="rounded-xl border border-slate-700 bg-slate-900/60 p-4 text-xs text-slate-400 mb-5">No call is recorded yet. Nothing is known about anyone — an empty ledger is not a good record and not a bad one.</div>
+<div class="rounded-xl border border-slate-700 bg-slate-900/60 p-4 text-xs text-slate-400 mb-5">No call is recorded yet. The system writes its first ones within about ten minutes of a daily trend reading UP or DOWN. An empty ledger is not a good record and not a bad one.</div>
 {% endif %}
 {% for b in p.boards %}
-<div class="ledger-board rounded-xl border border-slate-700 bg-slate-900/60 p-4 mb-3 text-xs" data-analyst="{{ b.analyst }}">
+<div class="ledger-board rounded-xl border {{ 'border-emerald-800' if b.system else 'border-slate-700' }} bg-slate-900/60 p-4 mb-3 text-xs" data-analyst="{{ b.analyst }}">
   <div class="flex flex-wrap items-baseline gap-3">
-    <span class="text-base font-black text-white">{{ b.analyst }}</span>
+    <span class="text-base font-black text-white">{{ b.analyst }}</span>{% if b.system %}<span class="text-[10px] font-bold text-emerald-300">THE SYSTEM'S OWN — all assets together, one population</span>{% endif %}
     <span class="font-bold {{ 'text-emerald-300' if b.verdict.startswith('ABOVE') else 'text-rose-300' if b.verdict.startswith('BELOW') else 'text-slate-300' }}">{{ b.verdict }}</span>
   </div>
   <div class="grid md:grid-cols-4 gap-2 mt-2 text-[11px]">
@@ -79,7 +83,7 @@
   <tbody>
   {% for r in p.rows %}
   <tr class="ledger-row border-t border-slate-800 {{ 'opacity-50' if r.outcome == 'VOID' }}" data-call="{{ r.id }}">
-    <td class="p-2 text-slate-200">{{ r.analyst }}{% if r.source_url %} <a class="text-sky-400" href="{{ r.source_url }}" rel="noopener noreferrer" target="_blank">link</a>{% endif %}
+    <td class="p-2 text-slate-200">{{ r.analyst }}{% if r.system %} <a class="text-sky-400" href="{{ r.source_url }}">outlook</a>{% elif r.source_url %} <a class="text-sky-400" href="{{ r.source_url }}" rel="noopener noreferrer" target="_blank">link</a>{% endif %}
       {% if r.quote %}<div class="text-slate-500">“{{ r.quote }}”</div>{% endif %}</td>
     <td class="p-2">{{ r.symbol }}</td>
     <td class="p-2 {{ 'text-rose-300' if r.direction == 'BEARISH' else 'text-emerald-300' }}">{{ r.direction }}</td>
@@ -94,7 +98,7 @@
       {% if r.outcome == 'PENDING' and r.price is not none %}<div class="font-normal text-slate-500">last close {{ px(r.price) }}</div>{% endif %}
       {% if r.outcome == 'VOID' %}<div class="font-normal text-slate-500">{{ r.void_reason }}</div>{% endif %}</td>
     <td class="p-2 text-right">{{ rr(r.r) }}</td>
-    <td class="p-2">{% if r.outcome == 'PENDING' %}
+    <td class="p-2">{% if r.outcome == 'PENDING' and not r.system %}
       <details><summary class="cursor-pointer text-slate-500">mistyped?</summary>
         <form method="post" action="/analyst-ledger/{{ r.id }}/void" class="mt-1 flex gap-1">
           <input name="reason" required maxlength="500" placeholder="why" class="w-28 rounded bg-slate-800 border border-slate-600 p-1 text-slate-100">

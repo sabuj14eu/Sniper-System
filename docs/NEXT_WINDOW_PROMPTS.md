@@ -1,4 +1,4 @@
-# Opening prompts for the next windows (written 2026-11-11, platform 5.201, terminal 2.4.0; §C added 2026-11-19, platform 5.203, terminal 2.7.3; §D added 2026-11-20, platform 5.207)
+# Opening prompts for the next windows (written 2026-11-11, platform 5.201, terminal 2.4.0; §C added 2026-11-19, platform 5.203, terminal 2.7.3; §D added 2026-11-20, platform 5.207, last revised for 5.210; §E added 2026-11-20, platform 5.210)
 
 Two separate jobs, two separate windows. Do not give both to one window: the first is a read-only
 investigation, the second changes templates, and mixing them makes "what changed?" hard to answer.
@@ -402,23 +402,129 @@ BUILT AFTER THE PARAGRAPHS ABOVE WERE WRITTEN (2026-11-20, platform 5.208 and 5.
 Read that spec whole, and HANDOFF sections 15f and 15g, before proposing anything.
 
 THE WEEK SHYAM IS WAITING FOR (he said: "wait until next week then get some result")
-What was asked of him after the deploy — witness which of it happened, do not assume:
-  1. Record the outside call: analyst Gordon, GOLD, BEARISH, target 3,370, with the invalidation and
-     date from the post (or his own expiry if the post gave none).
-  2. Record the SYSTEM's own reading the same way, one row per asset he cares about: analyst
-     "SignalMesh daily", direction = the Market Outlook state (only when it reads UP or DOWN), target =
-     the continuation level's "next" level, invalidation = the "wrong if" level, expiry one week out.
-     The page keeps no history; the ledger is how this week's reading can be checked next week.
-When he comes back, IN THIS ORDER: (a) the witness block; (b) read /analyst-ledger with him — every row
-PENDING, TARGET HIT, INVALIDATED or EXPIRED, and whether the sweeper stored each resolved outcome ("not
-stored yet" ten minutes after a level was touched is a finding); (c) say what a week CAN show — that the
-ledger records and resolves correctly, and what happened to a handful of calls — and what it cannot: any
-verdict. The board reads UNPROVEN until 20 calls with an invalidation level have resolved, and it is
-right to. Do not turn three results into a conclusion in either direction.
+Since 5.210 NOBODY RECORDS ANYTHING BY HAND. He said of the ledger's form: "I do not want to enter what
+other people tell … this system should do alone." So the sweeper writes the system's own call per asset
+whenever its daily structure reads UP or DOWN (rule system-daily-call-v1: one daily ATR with the trend
+against one daily ATR the other way; analyst name "SignalMesh daily"; one at a time; one per daily bar).
+Do not ask him to type calls. Whether 5.210 is deployed is part of your witness.
+When he comes back, IN THIS ORDER: (a) the witness block; (b) read /analyst-ledger ("Call Ledger") with
+him — the SignalMesh daily board and its rows: PENDING, TARGET HIT, INVALIDATED, EXPIRED; whether the
+sweeper stored each resolved outcome; that no asset has two pending system rows and no row exists for an
+asset whose Market Outlook reads NO CLEAR TREND or UNKNOWN; (c) say what a week CAN show — that calls are
+written and resolved correctly, and what happened to a handful — and what it cannot: any verdict. Both
+distances are equal, so about half will continue by chance; the board reads UNPROVEN until 20 have
+resolved, and it is right to. Do not turn a few results into a conclusion in either direction.
+Also carry: US100, US30, EURUSD and USDJPY daily hold doubled bars (the page shows SERIES FAULT and they
+get no call) until the other window's candle repair; and tonight's backup was never witnessed
+(OPEN_ITEMS 2026-11-20 night).
 Then, on his yes only: phase S2 of the spec (the frozen pattern family and its append-only table), which
 also makes step 2 above automatic. Phase S3 is where "probably" can honestly come from.
 
+WHAT THE LAST WINDOW BUILT, IN PLAIN WORDS (2026-11-19 and 20; versions 5.204 to 5.210)
+- Turning Point (/turning-points): the score of an old exam. Two computer models were asked, on
+  hundreds of past moments, "will price fall first or rise first?". Neither did better than guessing,
+  on 1-hour or daily candles. So no forecast card was built. The page shows the scores in plain words.
+- Market Outlook (/market-outlook): three questions per asset from daily candles — where price has
+  been heading, the level where it gets interesting, and the daily close that proves it wrong.
+- Call Ledger (/analyst-ledger): the system writes down its own daily-trend call per asset by itself
+  and the candles score it. Nobody types anything. An optional form for outside analysts exists; Shyam
+  does not want to use it — do not ask him to.
+- Three read routes for the Terminal (GET /api/v1/market/outlook, /ledger/system, /turning-points).
+- A plan, not built: chart patterns with their counted record (docs/MARKET_SCENARIOS_SPEC_2026-11-20.md,
+  phases S2 to S4).
+
+PLAIN LANGUAGE IS A REQUIREMENT, NOT A STYLE
+Shyam: "I want SignalMesh can understand stupid people like me." He is not stupid; the pages were
+written for quants. From now on every page you build or touch:
+- opens with an "In plain words" box: what this page is, in two or three short sentences;
+- explains each special word once, where it is used ("ATR = the usual size of one bar");
+- shows REAL PRICES wherever a rule talks about distances ("falls to 3,525 first, or rises to 3,725");
+- says what the reader should do with it, and what it is NOT (not a signal, not a forecast);
+- keeps the exact numbers and rule names for the careful reader, below the plain words — never
+  instead of them, and never dropped: plain does not mean vague, and no law is relaxed for it.
+Write to him the same way: the conclusion first, short sentences, one command block per step.
+
 FIRST REPLY: the read-only witness block for the box and nothing else. Then, from Shyam's paste: the
-branch and head, the printed version, whether 5.207 is live, and which of the open jobs you understand
+branch and head, the printed version, whether 5.210 is live, and which of the open jobs you understand
 to be yours. Then wait for his go.
+```
+
+---
+
+## E. TERMINAL — show Market Outlook, the system's own calls and the Turning Point record (platform 5.210) — paste this as the first message of a new window in the Terminal repository
+
+Written 2026-11-20. The platform gained three pages the Terminal does not show, and (5.210) a read route for
+each. The Terminal recalculates nothing, so this job is reshape and display only — and it must be readable by
+someone who is not a quant: Shyam's words were "I want SignalMesh can understand stupid people like me."
+
+State when this was written: platform 5.209 was witnessed on the box (Shyam's paste, 2026-11-20 20:22 UTC).
+**5.210, which adds the three read routes, was built but its merge and deploy were not witnessed here** — the
+window checks. The Terminal was last witnessed at 2.7.3, head `1840995`, on 2026-11-18, by another window.
+
+```text
+You are continuing the SIGNALMESH TERMINAL window for Shyam.
+
+REPOSITORY AND STATE (a document says what was true when written — witness first)
+- Terminal: sabuj14eu/DESKTOPINTERFACE. Deployed branch claude/vibrant-albattani-kxhfwv, box checkout
+  /srv/signalmesh-terminal, served at https://app.signalmesh.dev/terminal/. Last known version 2.7.3.
+  Cut a new claude/<name> branch from the deployed branch; open a draft PR INTO the deployed branch.
+- Platform: sabuj14eu/Sniper-System, branch claude/quirky-davinci-8wvfxd at /srv/brotherbot. 5.209 was
+  witnessed live on 2026-11-20. 5.210 adds the three routes below; whether it is deployed is the first
+  thing you witness. Do not change the platform in this task.
+- Read first: the Terminal's docs/HANDOFF.md, README.md, docs/DATA_CONTRACT.md; then, in the platform
+  repository, CLAUDE.md, docs/CHANGELOG.md entries 5.204, 5.207, 5.209 and 5.210, and
+  docs/MARKET_SCENARIOS_SPEC_2026-11-20.md.
+
+WHAT THE PLATFORM NOW HANDS OUT (GET only; the same read secret or API key the Terminal already uses)
+1. GET /api/v1/market/outlook?symbol=GOLD
+   - read: state (UP | DOWN | NO CLEAR TREND | UNKNOWN), structure, close, bar_day, bar_age_days, atr,
+     heading {word, why}, interesting [{kind, text, level{value,name,date,dist_pct,dist_atr}, then}],
+     wrong {side, value, text, dist_pct, dist_atr} or null, above [...], below [...], reason,
+     series_fault (a non-empty string means the daily series is broken and NOTHING is read from it).
+   - overview: one row per core asset {symbol, state, close, bar_day, above, below, wrong, reason}.
+   - track: the system's own record {board{verdict, calls, pending, hits, invalidated, expired,
+     hit_rate, ...}, here{...}, open{direction, ref_price, target, invalidation, recorded_at} or null}.
+   - plain: one sentence that says what this is. rule: market-scenarios-v1.
+2. GET /api/v1/ledger/system
+   - rows: the system's calls {id, symbol, direction, ref_price, target, invalidation, recorded_at,
+     expires_at, outcome (PENDING | TARGET HIT | INVALIDATED | EXPIRED | BOTH IN ONE BAR), outcome_at,
+     r, why}; board: the scoreboard; definition; plain. rule: system-daily-call-v1.
+3. GET /api/v1/turning-points   (add ?rows=1 only if you show the stored rows; they are hundreds)
+   - overall {word, why}, gate {why, steps[{name, passed, note}]}, cells [{symbol, tf, model_repo,
+     model_revision, word, holdout_state, search{points, independent, base, words{...}, brier_down,
+     brier_ref_down, example{price, atr, down_at, up_at, as_of}}, holdout{...}}], plain.
+
+WHAT TO BUILD
+- An OUTLOOK view per instrument with the three questions exactly as the platform words them:
+  1 "Where has price been heading?"  2 "At which level does it get interesting?"  3 "What would prove
+  this wrong?" — plus the small box "How often has the daily trend continued?" from `track`.
+- A CALL LEDGER view: the system's scoreboard and its rows.
+- A TURNING POINT view: the overall word, why there is no forecast card, one box per cell.
+Where they go in the Terminal's layout is yours to propose; show Shyam before you build.
+
+THE RULES THAT DECIDE THE SHAPE
+- DISPLAY ONLY. Recalculate nothing: no level, no state, no hit rate, no verdict. If a number is not in
+  the payload, the Terminal does not show it.
+- "HAS BEEN", NEVER "WILL". Question one reports what price has done. Do not reword it into a
+  forecast, do not add an arrow that implies one, and never print a probability or the word
+  "confidence" — the platform refuses both on purpose (two forecast models failed on these candles).
+- UNKNOWN IS NOT A DIRECTION. UNKNOWN, NO CLEAR TREND and a series_fault are shown as what they are,
+  in neutral colour, with the platform's reason. US100, US30, EURUSD and USDJPY read SERIES FAULT on
+  2026-11-20 (doubled daily bars); that is correct, not a Terminal bug.
+- UNPROVEN STAYS UNPROVEN. Under 20 finished calls the board's verdict is UNPROVEN: show the counts,
+  do not colour a hit rate green or red, do not turn three results into a trend.
+- NOTHING TRADES ON THIS. No button, order ticket or alert may be wired to any of it.
+- A 404 on a route means the platform has not shipped it: show NOT BUILT, never an empty panel.
+- Every figure with its bar date and the payload's as_of (Freshness Law).
+
+PLAIN LANGUAGE IS A REQUIREMENT
+Shyam: "I want SignalMesh can understand stupid people like me." He is not stupid; the screens were
+written for quants. Every new view opens with the payload's `plain` sentence, explains each special
+word once where it appears (ATR, structure, R, invalidation), and shows real prices wherever a rule
+talks about a distance. Exact numbers and rule names stay, under the plain words.
+
+FIRST REPLY: one read-only witness block for the box (Terminal branch, head and printed version;
+platform printed version; a GET of each of the three routes showing its status code and top-level
+keys), then — from Shyam's paste — what you will show, where, and what you will print when a route
+is 404 or a read is UNKNOWN. Then wait for his go.
 ```

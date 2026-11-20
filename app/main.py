@@ -17,6 +17,7 @@ from app.routers import (
     accounts,
     admin,
     api_evidence,
+    api_outlook,
     analyst_ledger,
     api_v1,
     auth,
@@ -249,7 +250,8 @@ for module in (public, auth, dashboard, workspace, scanner_page, strategy_lab, f
                api_evidence,         # v5.202 evidence read routes (GET only; the research layer's doors)
                turning_points,       # v5.204 Turning Point test record (read-only; no forecast, no card)
                analyst_ledger,       # v5.208 Analyst Ledger (outside calls, recorded before their outcome)
-               market_outlook):      # v5.209 Market Outlook (three questions from closed daily candles; read-only)
+               market_outlook,       # v5.209 Market Outlook (three questions from closed daily candles; read-only)
+               api_outlook):         # v5.210 outlook read routes (GET only; the Terminal's doors to three pages)
     app.include_router(module.router)
 
 

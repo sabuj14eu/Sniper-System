@@ -201,7 +201,8 @@ def test_page_is_login_gated_read_only_and_nothing_else_reads_it(client):
     svc = files[0].read_text()
     assert "db.add(" not in svc and "db.commit(" not in svc and "db.delete(" not in svc and ".flush(" not in svc
     readers = [f.name for f in ROOT.glob("app/**/*.py")
-               if "turning_point_record" in f.read_text() and f.name not in ("turning_point_record.py", "turning_points.py")]
+               if "turning_point_record" in f.read_text()
+               and f.name not in ("turning_point_record.py", "turning_points.py", "api_outlook.py")]   # 5.210: its read route
     assert readers == [], f"only the page may read the record: {readers}"
     from fastapi.testclient import TestClient
     from app.main import app

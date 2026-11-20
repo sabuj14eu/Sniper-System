@@ -33,6 +33,7 @@ def market_outlook(request: Request, symbol: str = "", db: Session = Depends(get
                    user: User = Depends(current_user)):
     from app.routers.scanner_page import CORE_UNIVERSE
     from app.routers.webhooks import canonical_symbol
+    from app.services.analyst_ledger import system_summary
     from app.services.market_facts import bias_fact
     from app.services.outlook import board
     from app.services.trend_context import context_counts, ema200_context
@@ -45,4 +46,5 @@ def market_outlook(request: Request, symbol: str = "", db: Session = Depends(get
         "rule": ms.RULE, "authority": ms.AUTHORITY,
         "r": ms.daily_read(db, sym, now), "rows": ms.overview(db, symbols, now),
         "ema": _guard(ema200_context, db, sym, "1d"), "counts": _guard(context_counts, db, sym),
-        "bias": _guard(bias_fact, db, sym, now), "brain": _guard(board, db, sym)})
+        "bias": _guard(bias_fact, db, sym, now), "brain": _guard(board, db, sym),
+        "track": _guard(system_summary, db, sym, now)})

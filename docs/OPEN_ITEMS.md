@@ -1,3 +1,43 @@
+## 2026-11-20 (night) — THE SYSTEM RECORDS ITS OWN CALLS (5.210, not deployed when this was written); US30, EURUSD and USDJPY daily carry the same doubled bars as US100
+- **5.209 SEEN LIVE BY SHYAM (his paste of both pages, 20:22 UTC, the header reading v5.209).** `/market-outlook`
+  rendered from the box's candles: GOLD NO CLEAR TREND (structure MIXED — swing highs 4082.76 → 4148.64, swing
+  lows 3975.61 → 3870.21; last daily close 3625.02 at its 20- and 60-day low), SILVER, BTC and NVDA DOWN, ETH NO
+  CLEAR TREND. His word: "I like." `/analyst-ledger` rendered with the form open. This closes "nobody has opened
+  the pages" from the entry below.
+- **FINDING FROM THAT PASTE — the page's own series check: US100, US30, EURUSD and USDJPY each read
+  "128 date(s) carry TWO daily bars in the last 262".** The other window's open question ("whether other symbols
+  carry the 101-row and 100-row episodes") is answered for these: **yes for US30, EURUSD and USDJPY as well as
+  US100; no for GOLD, SILVER, BTC, ETH and NVDA** (they rendered answers, so no broker day in their last ~262
+  daily bars holds two). The same count on four unrelated instruments is a systematic cause, not a market fact,
+  and the number fits the two episodes the other window measured on US100 — about 100 recent daily bars with no
+  offset applied, plus the tail of the one-hour-late cycle that ended 2026-08-20 (about 28 of them inside this
+  window). Not verified here beyond the count: which rows are the wrong ones. **So four of the nine core assets
+  read UNKNOWN on Market Outlook, and get no system call, until the candle repair** — owed by the other platform
+  window with the bot side (entry "THREE READ-ONLY WITNESSES" below), now with three more symbols on its list.
+  Note the check is by BROKER day (bar time + 3 h), which catches a no-offset bar that a UTC-date count misses —
+  which is why the 2026-11-20 UTC-date count had passed these series.
+- **Shyam on the ledger: "I do not want to enter what other people tell … this system should do alone."**
+  BUILT (CHANGELOG 5.210): rule `system-daily-call-v1` — one call per asset whenever its daily structure reads UP
+  or DOWN, one daily ATR each way, recorded by the sweeper, scored by the ledger. **Owed after its deploy:** the
+  first rows appear within about ten minutes for SILVER, BTC and NVDA (DOWN today); none for GOLD and ETH (no
+  clear trend) or the four faulted symbols. Finding if: a row appears for an asset whose page reads NO CLEAR
+  TREND or UNKNOWN; two pending system rows for one asset; target and invalidation not the same distance from
+  the reference; the app log shows "system daily call failed".
+- **For the Terminal (Shyam: "terminal page need to update"):** 5.210 adds `GET /api/v1/market/outlook`,
+  `/ledger/system` and `/turning-points`. **Not read by anyone on the box yet** — proven by the suite only.
+  The Terminal window's prompt is `docs/NEXT_WINDOW_PROMPTS.md` §E; nothing in the Terminal is changed.
+- **What the waiting week can show now:** the first resolved system calls (one daily ATR is usually reached
+  within days). **What it cannot:** a verdict — UNPROVEN until 20 have resolved; expect about half to continue.
+- **THE BACKUP IS NOT WITNESSED, and the check that was handed over was wrong.** `ls -la backups | tail -1`
+  printed `pre-v500-20260901-2155.sql.gz` (25.6 MB, 1 September): `ls` sorts by name and "pre-v500" sorts after
+  "pre-5.209", so the line shown was the oldest-named file, not tonight's. The deploy line ran with `pipefail`
+  and `&&`, so it could not have reached the build if the dump had failed — but that is an inference, not a
+  sighting. **OWED: `ls -lt backups | head -3`** (newest first) showing `pre-5.209-…` with a size in the tens of
+  megabytes. The same wrong check sits in the 5.175 and 5.180 deploy lines in CHANGELOG — read their "backup
+  seen" lines with that in mind.
+
+---
+
 ## 2026-11-20 (evening) — 5.208 and 5.209 MERGED and DEPLOYED (the box printed 5.209); the pages not yet seen by eye; what the waiting week is for
 - **Merged on Shyam's word:** pull request 111 (`afa98fc`) and 112 (`ecccd3e`). **Witnessed before the deploy
   (his paste, about 20:10 UTC):** branch `claude/quirky-davinci-8wvfxd`, printing 5.207, serving. The deploy line

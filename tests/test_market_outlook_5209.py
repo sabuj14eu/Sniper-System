@@ -199,8 +199,8 @@ def test_read_only_login_gated_and_the_context_law_holds(client):
     src = svc.read_text()
     assert "db.add(" not in src and "db.commit(" not in src and ".delete(" not in src
     readers = [f.name for f in ROOT.glob("app/**/*.py") if "market_scenarios" in f.read_text()
-               and f.name not in ("market_scenarios.py", "market_outlook.py")]
-    assert readers == [], f"only the page may read the daily scenarios: {readers}"
+               and f.name not in ("market_scenarios.py", "market_outlook.py", "analyst_ledger.py", "api_outlook.py")]   # 5.210: the ledger records the reading as a call
+    assert readers == [], f"only the page and the ledger's own recorder may read the daily scenarios: {readers}"
     assert TestClient(app).get("/market-outlook", follow_redirects=False).status_code in (302, 303, 307, 401)
 
 
@@ -208,7 +208,8 @@ def test_release_is_documented_with_no_schema_change():
     from app.version import VERSION
 
     text = (ROOT / "docs" / "CHANGELOG.md").read_text()
-    assert VERSION == "5.209" and text.lstrip().startswith("## 5.209")
-    head = text.split("## 5.208")[0]
+    # 5.210 moved the version on; this pins what the 5.209 ENTRY says, wherever it now sits in the log.
+    assert VERSION >= "5.209" and "## 5.209 — " in text
+    head = "## 5.209 — " + text.split("## 5.209 — ")[1].split("## 5.208")[0]
     assert "No schema change" in head and "/market-outlook" in head and "market-scenarios-v1" in head
     assert "2026-11-20 — MARKET OUTLOOK" in (ROOT / "docs" / "OPEN_ITEMS.md").read_text()
