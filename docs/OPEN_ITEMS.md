@@ -1,4 +1,4 @@
-## 2026-11-20 (night) — THE SYSTEM RECORDS ITS OWN CALLS (5.210, not deployed when this was written); US30, EURUSD and USDJPY daily carry the same doubled bars as US100
+## 2026-11-20 (night) — THE SYSTEM RECORDS ITS OWN CALLS (5.210, merged; its deploy not witnessed here); US30, EURUSD and USDJPY daily carry the same doubled bars as US100
 - **5.209 SEEN LIVE BY SHYAM (his paste of both pages, 20:22 UTC, the header reading v5.209).** `/market-outlook`
   rendered from the box's candles: GOLD NO CLEAR TREND (structure MIXED — swing highs 4082.76 → 4148.64, swing
   lows 3975.61 → 3870.21; last daily close 3625.02 at its 20- and 60-day low), SILVER, BTC and NVDA DOWN, ETH NO
@@ -28,7 +28,13 @@
   The Terminal window's prompt is `docs/NEXT_WINDOW_PROMPTS.md` §E; nothing in the Terminal is changed.
 - **What the waiting week can show now:** the first resolved system calls (one daily ATR is usually reached
   within days). **What it cannot:** a verdict — UNPROVEN until 20 have resolved; expect about half to continue.
-- **THE BACKUP IS NOT WITNESSED, and the check that was handed over was wrong.** `ls -la backups | tail -1`
+- **THE BACKUP IS WITNESSED (Shyam's paste of `ls -lt backups | head -3`, about 20:50 UTC):**
+  `pre-5.209-20261120-2105.sql.gz`, 735,863,597 bytes, written 21:11 local — taken before the 5.209 pull, as the
+  deploy line ordered. This closes the item below; its text stays as the record of the wrong check.
+- **5.210 MERGED on his word ("marge and give command"): pull request 114, `e8211a4`, CI green on `8125666`.** The
+  deploy line was handed over after it; **its output is not witnessed in this file.** Expected: head `e8211a4`,
+  last line `5.210`, and within about ten minutes the first "SignalMesh daily" rows on `/analyst-ledger`.
+- **(Closed above.) THE BACKUP IS NOT WITNESSED, and the check that was handed over was wrong.** `ls -la backups | tail -1`
   printed `pre-v500-20260901-2155.sql.gz` (25.6 MB, 1 September): `ls` sorts by name and "pre-v500" sorts after
   "pre-5.209", so the line shown was the oldest-named file, not tonight's. The deploy line ran with `pipefail`
   and `&&`, so it could not have reached the build if the dump had failed — but that is an inference, not a
