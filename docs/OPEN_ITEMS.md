@@ -1,3 +1,23 @@
+## 2026-11-20 (22:45 UTC) — 5.211 IS ON THE BOX; the bot side's check passed; NO APPLE OR ANTHROPIC BAR HAS BEEN SENT YET
+- **DONE, witnessed:** pull request 116 merged on Shyam's word (`a25f8c6`). The bot side, 22:45 UTC, from its own
+  box: on 5.211 `news/state` answered `AAPL.NAS-24, ANT.NAS-24` → `AAPL, ANT`, and both names are in the v7
+  reporter's symbol list. (Shyam's own paste of the deploy's last line was not seen in this window; the bot
+  side's read is the witness that 5.211 is serving.)
+- **NOT A FAULT, said in advance by the bot side:** its reporter was restarted at 22:30 UTC, after the weekly
+  close. Every clock witness, crypto included, had last ticked about 37 minutes earlier, so the reporter refused
+  to run rather than guess its clock, and the two-symbol backfill refused too. **Zero AAPL or ANT rows exist.**
+  Until the service starts, the 52834417 candles and account heartbeat read stale. Finding if: they are still
+  stale an hour after the Sunday reopen, or any `candles` row sits under `AAPL.NAS-24`, `ANT.NAS-24`,
+  `AAPL.NAS` or `ANT.NAS`.
+- **OWED (bot side):** the "stored by the platform" counts per symbol and timeframe after the first real send;
+  we compare them with our own counts of rows named AAPL and ANT.
+- **OPEN (Terminal window): three small updates before the larger §E job.** The Terminal's mirrors do not know
+  AAPL and ANT (so it cannot list them); it does not print 5.206's "not loaded yet" state; and it prints the old
+  rule name `lane-history-v1`. Opening prompt: `docs/NEXT_WINDOW_PROMPTS.md` §F. §E (Market Outlook, Call
+  Ledger, Turning Point record) is still not built in the Terminal.
+
+---
+
 ## 2026-11-20 (late) — APPLE AND ANTHROPIC PREPARED (5.211, not deployed when this was written); nothing is sent until the box answers
 - **Built:** aliases `AAPL.NAS-24` → `AAPL` and `ANT.NAS-24` → `ANT`; both are single stocks with two decimals; a
   single stock's history cell is never pooled (`lane-history-v2`). CHANGELOG 5.211.
