@@ -331,10 +331,10 @@ You are continuing the PLATFORM session for SignalMesh (Brother Bot / Sniper Sys
 REPOSITORY AND STATE — WITNESS IT, DO NOT TRUST THIS PARAGRAPH
 - Platform: sabuj14eu/Sniper-System. The box's checkout is /srv/brotherbot on branch
   claude/quirky-davinci-8wvfxd (NOT the default branch). On 2026-11-20 about 20:10 UTC it printed 5.207.
-  5.208 and 5.209 are MERGED (head ecccd3e) and Shyam was running their deploy line (a pg_dump, then the
-  pull and rebuild) when this was written — its output was never pasted back. Whether the box prints
-  5.209 is the first thing you witness, with one read-only block (branch, head, printed version, three
-  log lines). If it still prints 5.207, the deploy did not finish: read the build output before anything.
+  5.208 and 5.209 were then merged (head ecccd3e) and deployed: his paste after the deploy line ends
+  "5.209". That was true on 2026-11-20; what the box prints NOW is the first thing you witness, with one
+  read-only block (branch, head, printed version, three log lines). Nobody had opened the new pages by
+  eye when this was written.
 - Cut a new claude/<name> branch from claude/quirky-davinci-8wvfxd; open draft PRs against it.
 - ANOTHER PLATFORM WINDOW IS ACTIVE on the same branch (it shipped 5.206, lane cells). Before you bump the
   version or touch docs/CHANGELOG.md, docs/OPEN_ITEMS.md or the version pins in tests, fetch the base and

@@ -1,7 +1,11 @@
-## 2026-11-20 (evening) — 5.208 and 5.209 MERGED; the deploy was running and is NOT witnessed; what the waiting week is for
+## 2026-11-20 (evening) — 5.208 and 5.209 MERGED and DEPLOYED (the box printed 5.209); the pages not yet seen by eye; what the waiting week is for
 - **Merged on Shyam's word:** pull request 111 (`afa98fc`) and 112 (`ecccd3e`). **Witnessed before the deploy
   (his paste, about 20:10 UTC):** branch `claude/quirky-davinci-8wvfxd`, printing 5.207, serving. The deploy line
-  (backup `backups/pre-5.209-…`, pull, rebuild) was handed over after that paste. **OPEN: its output.** Finding
+  (backup `backups/pre-5.209-…`, pull, rebuild) was handed over after that paste. **DONE, witnessed (his paste,
+  about 20:15 UTC): the build finished, the app container started, and the last line reads `5.209`.** The paste
+  began at the build's last line, so the backup file's size line and the head after the pull were NOT seen here,
+  and nobody has yet opened the three pages. **Still OPEN, by eye:** `/market-outlook`, `/analyst-ledger` and
+  `/turning-points` each render; `ls -la backups | tail -1` shows a backup far larger than a few kilobytes. Finding
   if: the box still prints 5.207; the backup file is a few kilobytes; `/analyst-ledger` or `/market-outlook`
   is a 404 or a 500; the app log shows "analyst ledger resolve failed".
 - **Shyam: "wait until next week then get some result."** Asked of him after the deploy, neither witnessed:

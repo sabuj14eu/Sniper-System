@@ -962,12 +962,13 @@ Read this after §15b; where it disagrees with older sections, this wins.
   it is scored by the same function as an analyst's call (target first / invalidation first / expired; mean R
   against zero; the coin's expected hits on the same levels). One scoreboard for people and for patterns.
 
-## 15g. FINAL HANDOFF OF THIS WINDOW — 2026-11-20 evening (v5.209 merged; its deploy running, not witnessed)
+## 15g. FINAL HANDOFF OF THIS WINDOW — 2026-11-20 evening (v5.209 merged and deployed: the box printed 5.209)
 
 - **Merged on Shyam's word:** pull request 111 (5.208, Analyst Ledger, `afa98fc`) and 112 (5.209, Market Outlook,
   `ecccd3e`). **Witnessed on the box at about 20:10 UTC: 5.207**, branch `claude/quirky-davinci-8wvfxd`, serving.
   The deploy line for 5.209 was handed over after that paste (a `pg_dump` to `backups/pre-5.209-…`, pull, rebuild);
-  **its output was not pasted back before this was written.** Expected: head `ecccd3e`, last line `5.209`.
+  **Shyam's paste after it ends `5.209`** (build finished, app container started). The backup's size line and
+  the head after the pull were above what he pasted and were not seen; the three pages have not been opened yet.
 - **Shyam's plan: wait a week, then read results.** What a week can show and what it cannot is written into
   `docs/NEXT_WINDOW_PROMPTS.md` §D, with the two things he was asked to record (the outside call, and the
   system's own daily reading as ledger rows — the Market Outlook page keeps no history, so the ledger is the
