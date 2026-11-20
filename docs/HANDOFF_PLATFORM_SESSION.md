@@ -1,4 +1,4 @@
-# HANDOFF — the platform session (written 2026-09-02, v5.17; updated 2026-09-05, v5.32; updated 2026-09-15, v5.44; updated 2026-11-10, v5.200; updated 2026-11-20, v5.207 — §15, §15c, §15d and §16 are current)
+# HANDOFF — the platform session (written 2026-09-02, v5.17; updated 2026-09-05, v5.32; updated 2026-09-15, v5.44; updated 2026-11-10, v5.200; updated 2026-11-20, v5.207 — §15, §15c, §15d, §15e and §16 are current)
 
 This is for the NEXT Claude window. State below is as of v5.44 (2026-09-15 night; CHANGELOG 5.33–5.44 are the soak's own story). Read
 CLAUDE.md first (the laws), then this file (the state and the habits),
@@ -931,6 +931,20 @@ Read this after §15b; where it disagrees with older sections, this wins.
   days and three 4h series stop near 20,000 bars — check the series before any longer-timeframe test.
 - Law met again on the way: a word that fires on every point can never beat its base rate — a test fixture of 30
   TOP rows read NO ROBUST EDGE, correctly. The lift is measured against what happens anyway, never against 50%.
+
+## 15e. HANDOFF — 2026-11-20 (v5.207): THIS WINDOW'S THREAD IS FINISHED; THE NEXT WINDOW'S PROMPT IS `docs/NEXT_WINDOW_PROMPTS.md` §D
+
+- **State witnessed at handoff (Shyam's paste, 2026-11-20 ~12:55 UTC):** the box tracks
+  `claude/quirky-davinci-8wvfxd` and prints **5.206**; `Caddyfile` is modified locally and `.env.bak-2026-08-30`
+  is untracked (both untouched by every release since 5.204). **5.207 was on pull request 109 with Shyam's "merge
+  109" given and CI running — whether it is merged and deployed is NOT known from this file.**
+- **Finished here:** `/turning-points` (5.204), the `analog` sampler, the runs on the box, the BTC holdout, the 1d
+  family, the page's holdout word (5.207), the message to the bot side that started the US100 diagnosis. Price-
+  pattern forecasting is closed on 1h and 1d — OPEN_ITEMS 2026-11-19 (TURNING POINT) holds every number.
+- **Two platform windows were active at once on 2026-11-20** and both built the next version number. The rule
+  that came out of it: fetch and merge the base before bumping; the number is taken at merge time.
+- **What the next window may pick up, on Shyam's go only:** the model-free "sell the rally in a downtrend" study,
+  spec before numbers. Everything else open belongs to the other window. The opening prompt is §D.
 
 ## 16. PASTE THIS AS THE FIRST MESSAGE OF THE NEW WINDOW (written for v5.200, 2026-11-10; the box is at 5.201 — read §15b, and for the two defined jobs use docs/NEXT_WINDOW_PROMPTS.md instead)
 

@@ -246,9 +246,12 @@ Nothing was changed, deleted or re-pushed. Each item says what was MEASURED and 
   (1,966 points) and BTC (1,988 + 517) were not short of data, and a second feed's clock and prices are not the
   broker's. Information of a DIFFERENT kind — positioning and macro releases, already collected — is what the
   two reaction ledgers below would measure; they wait for his go and are expected to be thin.
-- **ORDER FROM HERE:** (1) deploy 5.207 so the page tells the BTC truth; (2) the read-only series check for 1d
-  and 4h; (3) the 1d family, if the series are clean; (4) the performance and source audit, Phase 1, one
-  read-only block at a time; (5) the rally-study spec.
+- **HANDOFF, 2026-11-20:** this window's thread is finished with 5.207. Owed after it: (1) the deploy of 5.207,
+  witnessed (the box printed 5.206 at ~12:55 UTC); then `/turning-points` must read NO ROBUST EDGE with the BTC
+  cell as CANDIDATE FAILED ITS HOLDOUT, and cells for analog on 1h (nine) and 1d (four) beside Kronos's two —
+  finding if the headline still says EDGE CANDIDATE. (2) The rally study (idea C, step two) — open for a new
+  window on Shyam's go, spec before numbers: `docs/NEXT_WINDOW_PROMPTS.md` §D. The audit, the US100 repair and
+  the rest belong to the other platform window (entry above).
 - **Still not claimed: that the analog model beats Kronos at forecasting.** (Written before the first run:)
 - **NOT DONE, and not claimed: the analog model has never seen a real candle.** "Better than Kronos" is a question
   for the box. Owed there, in this order, each after the one before is read back, and only after the deploy is
