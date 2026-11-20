@@ -83,13 +83,176 @@ Nothing was changed, deleted or re-pushed. Each item says what was MEASURED and 
 
 ---
 
-## 2026-11-19 — TURNING POINT reopened on Shyam's word: the record page and the ANALOG challenger are BUILT (5.204); nothing has run on real candles
+## 2026-11-19 — TURNING POINT reopened on Shyam's word: the record page and the ANALOG challenger are BUILT and DEPLOYED (5.204); 1h CLOSED for both models — NO ROBUST EDGE (the one candidate, BTC TOP, failed its holdout); US100 daily holds more bars than days
 - **Shyam's words (2026-11-19, the written decision spec §8 asks for):** "look my repo i try to make forcust card
   so it was store some data so can you finish this" · "Kronos mode . maybe you can make better than Kronos model".
-- **BUILT, not deployed when this was written (draft pull request onto the box's branch):** `/turning-points` —
+- **BUILT and DEPLOYED (pull request 108; witness in the next entry):** `/turning-points` —
   the stored rows and their verdict, recomputed from `tp_calls` on each load, with the three gates a forecast card
   needs and which one stopped it. And sampler `analog` (revision `analog-v1-49c89ab3c554`), a NEW population under
   the same question hash. CHANGELOG 5.204.
+- **DONE, witnessed on the box (Shyam's pastes, 2026-11-19 ~22:59 UTC):** before the deploy the checkout tracked
+  `claude/quirky-davinci-8wvfxd` at `69fb35b` and printed 5.203; pull request 108 merged as `58f0f5a` (CI green on
+  `95159cb`); after the deploy line the box prints **5.204** and `/turning-points` renders from the live table:
+  headline NO ROBUST EDGE, 2 cells, the gate stopped at "P1 search", GOLD 1h TOP 9 of 28 (32% against 43%) and
+  BOTTOM 10 of 21 (48% against 53%), SILVER 1h TOP 12 of 22 (55% against 53%) and BOTTOM 7 of 23 (30% against
+  47%), Brier 0.39/0.37 and 0.38/0.39 against about 0.25 — "worse than no model on both sides" on both cells.
+  These are the 2026-11-06 numbers, now read from rows by the page instead of from a paste.
+- **CORRECTION from the live table: the stored rows are 119, not the "120" written below and in the spec.** GOLD
+  1h holds 59 rows (58 independent — one overlaps the point before it, which is why the verdict said 58) and
+  SILVER 1h holds 60. Nothing is missing; "120" was 60 + 60 said from memory. The page's count is the witness.
+- **FIRST REAL RESULT — GOLD 1h, analog, SEARCH: NO ROBUST EDGE (Shyam's pastes, 2026-11-19 ~23:04–23:15 UTC).**
+  Measure first (nothing stored): as-of bar 20:00Z, 21,478 closed bars, 32 distinct paths, no fault, 0.2 s per
+  call. Then the search run, read from its own report: **632 points, 632 independent**; what happened: down first
+  0.44, up first 0.55, neither 0.01. **TOP n=65 hit 0.51 against 0.44 — lift +0.07, inside the +0.10 noise floor.
+  BOTTOM n=129 hit 0.53 against 0.55 — not above the base rate.** Brier down 0.259 / up 0.262 against a no-model
+  reference of about 0.246 / 0.248 (base·(1−base) from the rounded rates) — slightly WORSE than no model. 0.14 s
+  per point: the whole cell in under two minutes, where Kronos needed two hours for 30 points.
+  **Against Kronos on the same cell:** confidence far less wrong (0.26 against 0.39/0.37), direction no better than
+  chance for either. "Better behaved" is measured; "better at forecasting" is not, and is not claimed. The cell is
+  JUDGEABLE on BOTTOM (n ≥ 100) and it says no. **Holdout NOT spent — nothing to confirm.** The measure's word that
+  evening (PROBABLE BOTTOM, p_up 0.69) is one draw from a word that was right 53% of the time against 55% anyway.
+- **Noted, not chased:** TOP at +0.07 on n=65 is about 1.1 standard errors. It is a note. Re-cutting the search
+  rows to make it larger would be dredging; only a NEW cell or the holdout could speak to it, and the gate for the
+  holdout (a candidate on search) is not met.
+- **The as-of bar at 23:04 UTC was 20:00Z** — the newest stored 1h bar was the one that closed at 21:00, minutes
+  after the metals reopen. Consistent with the open reporter item below (the last bar before a break is held until
+  the reopen); a second sighting, not a new fault.
+- **THE CORE UNIVERSE ON 1h, analog, SEARCH — DONE (Shyam's paste of the harness report, 2026-11-19 ~23:55 UTC; 9
+  cells, 18 words, 16 judged):**
+
+  | cell | independent points | TOP: n · hit vs anyway | BOTTOM: n · hit vs anyway | Brier down / up |
+  |---|---|---|---|---|
+  | GOLD | 633 | 65 · 0.51 vs 0.44 (+0.07, needs +0.10) | 129 · 0.53 vs 0.55 | 0.259 / 0.262 |
+  | SILVER | 1966 | 219 · 0.49 vs 0.49 | 208 · 0.49 vs 0.50 | 0.258 / 0.259 |
+  | US100 | 309 | 27 · 0.41 vs 0.44 | 57 · 0.61 vs 0.56 (+0.05, needs +0.11) | 0.261 / 0.261 |
+  | US30 | 309 | 61 · 0.49 vs 0.45 (+0.05, needs +0.10) | 44 · 0.66 vs 0.54 (+0.12, at the +0.12 floor, not over it) | 0.256 / 0.256 |
+  | EURUSD | 310 | 42 · 0.45 vs 0.49 | 74 · 0.50 vs 0.51 | 0.270 / 0.271 |
+  | USDJPY | 310 | 77 · 0.49 vs 0.50 | 45 · 0.47 vs 0.49 | 0.271 / 0.274 |
+  | BTC | 1988 | **112 · 0.57 vs 0.48 (+0.09, clears +0.08) — EDGE CANDIDATE** | 270 · 0.47 vs 0.48 | 0.258 / 0.257 |
+  | ETH | 655 | 92 · 0.47 vs 0.49 | 87 · 0.53 vs 0.48 (+0.05, needs +0.09) | 0.259 / 0.261 |
+  | NVDA | 90 | 10 · UNPROVEN | 13 · UNPROVEN | 0.259 / 0.260 |
+
+  Fifteen judged words read NO ROBUST EDGE; every Brier sits just above its no-model reference (about 0.25) —
+  the model is honest about its confidence and has nothing to be confident about. GOLD and SILVER are closed.
+- **THE ONE CANDIDATE, READ WITH ITS ARITHMETIC: BTC 1h TOP.** +0.09 on n=112 is about 1.9 standard errors
+  (one-sided p ≈ 0.03). Sixteen judged words at a 5% floor yield 0.8 false candidates by noise alone, and the
+  chance of at least one this large is about 37% — this is what was written above before the run ("about one").
+  Against it: ETH, its closest sibling, shows the opposite sign on the same word (0.47 vs 0.49), and a floor
+  corrected for sixteen looks would need about +0.13. **It is a claim to test, not a finding.** The rule's next
+  step is the BTC 1h HOLDOUT, once (about 500 points, roughly 30 TOP calls): at that n the word must be right about
+  63% of the time to clear its floor, so a real +0.09 would probably NOT confirm — a failed holdout closes the
+  cell; a passed one opens P2 (14 days of shadow calls), nothing more. Spending it is Shyam's act (he runs the
+  command); recommended, because an unspent holdout on a frozen revision buys nothing.
+- **Noted, not chased:** US30 BOTTOM at exactly its floor and US100 BOTTOM with the same sign — on indices whose
+  base rate is already "up first" 54–56%. No re-cut of search rows; no holdout (neither is a candidate).
+- **THREE PROPOSALS PUT TO THIS WINDOW (Shyam pasted them, 2026-11-19) AND THE DECISION.** (A) regime filtering of
+  the analog's results; (B) horizons of 6/12/24/48 bars as separate questions; (C) test the trade ("sell the
+  rally in an established downtrend"), not the turning point. Asked which first, Shyam: "I do not know because
+  you are best for this" — the order below is this window's recommendation under that delegation, his to overrule.
+  **A: not done.** The analog's four inputs ARE the regime (trend, short move, stretch, volatility ratio), so every
+  call is already compared only with its own regime; splitting GOLD's 65 TOP calls four ways leaves about 16 per
+  cell, under the floor — CANNOT SEPARATE by construction, and a re-cut of spent search rows is dredging.
+  **B: only as ONE predefined family** (four horizons, each its own question hash and population, the noise floor
+  raised for 72 looks before any run, a holdout per candidate) — cheap, low expectation, not started, needs a
+  code change (the question is a single frozen constant today). **C: yes, in two steps.** First the PERFORMANCE
+  AND SOURCE AUDIT already defined in `docs/NEXT_WINDOW_PROMPTS.md` §A (read-only; measures the real trades —
+  the pullback engine validated at PF 1.30–1.45 out of sample while Shyam reports a very low live win rate, and
+  that gap is worth more than any new model). Then ONE model-free study on stored candles, its definitions of
+  downtrend, rally and outcome written and frozen in a spec BEFORE any number is read, with its mirror (buy the
+  dip in an uptrend), scored against the base rate with search and holdout. A hypothesis generator only
+  (Evidence Authority): v7's own filled trades decide any rule.
+- **BTC 1h HOLDOUT — SPENT ONCE, 2026-11-20 ~00:10 UTC (Shyam ran it; the harness's own report pasted): THE
+  CANDIDATE DID NOT HOLD.** 517 independent points; what happened: down first 0.52, up first 0.45, neither 0.03.
+  TOP n=33 hit 0.55 against 0.52 — +0.03 where +0.14 is needed. BOTTOM n=47 hit 0.38 against 0.45. Brier 0.263 /
+  0.255. As written above before it ran: about 30 TOP calls, and a real +0.09 would probably not have confirmed
+  either — so this reads "not shown", which under the rule closes the cell. The holdout never re-arms.
+- **VERDICT IN WORDS — TURNING POINT ON 1h IS CLOSED, BOTH MODELS: NO ROBUST EDGE.** Kronos: 2 cells, 4 judged
+  words, none. Analog: 9 cells, 16 judged words, one candidate on search, none on unseen data. No shadow calls,
+  no card, no API. A success by the Quant Lab Law: about 4,900 research rows in `tp_calls` say so, and no line
+  of forecast UI was shipped on a hope. **Proof:** `/turning-points` on the box (after 5.207, which makes the
+  page call the BTC cell "CANDIDATE FAILED ITS HOLDOUT" — 5.204 would still headline it as a candidate).
+- **STORED CANDLE DEPTH, WITNESSED (same paste; this window had guessed "daily is probably not stored" — wrong):**
+
+  | symbol | 1h bars · first | 4h bars · first | 1d bars · first |
+  |---|---|---|---|
+  | GOLD | 21,490 · 2023-04-05 | 20,390 · 2002-08-28 | 7,548 · 1998-04-21 |
+  | SILVER | 61,487 · 2016-03-23 | 19,975 · 2002-09-14 | 6,339 · 2002-09-14 |
+  | US100 | 11,780 · 2024-11-26 | 12,576 · 2020-02-13 | 5,385 · 2012-08-05 |
+  | BTC | 62,167 · 2019-03-07 | 20,361 · 2011-03-23 | 4,746 · 2011-03-23 |
+  | ETH | 22,176 · 2024-05-08 | 15,100 · 2016-05-01 | 3,356 · 2016-05-01 |
+  | ADA | 5,228 · 2026-04-16 | 5,057 · 2024-07-29 | 1,873 · 2021-06-14 |
+
+- **(US100: SUPERSEDED by the 2026-11-20 entry above — the bot side read both terminals and the cause is known:
+  one broker series stored under three wrong stamps beside the correct one, not two feeds. The counts below are
+  what this window saw first; the diagnosis and the repair order are above.)**
+- **TWO THINGS THOSE COUNTS SAY BEFORE ANY TEST IS RUN ON THEM (arithmetic on counts only — a first look, not an
+  audit; a count that matches proves nothing, because gaps and duplicates can cancel):**
+  (1) **US100 1d holds MORE BARS THAN THERE ARE DAYS: 5,385 bars in about 5,220 calendar days** since 2012-08-05,
+  on an instrument that trades about 260 days a year (≈ 3,700 expected). The key is (symbol, tf, ts), so that is
+  a second daily series at another clock or from another feed folded onto the name — the exact shape the
+  two-witnesses law describes. US100 4h is also above what a five-day week holds (12,576 against ≈ 10,600).
+  (2) **GOLD, SILVER and BTC 4h each stop near 20,000 bars** while their first bar is 2002 / 2002 / 2011 — a
+  full series would hold about 37,900 / 37,900 / 34,300. Either the old years are sparse or the series has holes;
+  three unrelated instruments at the same count looks like a pull limit, not a market fact.
+  GOLD 1d (7,548 against ≈ 7,430 five-day days) and SILVER 1d (6,339 against ≈ 6,290) match a five-day calendar
+  within 2%; every 1h count matches its calendar. **Who else reads these:** the macro engine takes MFE/MAE from 1d
+  candles; Stock Hunter and any EMA-200 scan need clean dailies. So this is owed whatever the research decides.
+- **THE SERIES CHECK — DONE, read-only (Shyam's paste, 2026-11-20 ~00:45 UTC): bars by writer, and bars against
+  distinct calendar days on 1d.** Two writers fold onto each name: `mt5:52834417` (the v7 account's reporter) and
+  `mt5:52901228` (the v18 account's).
+  **1d, bars / distinct days:** BTC 4,746 / 4,746 · ETH 3,356 / 3,356 · GOLD 7,548 / 7,548 · SILVER 6,339 / 6,339 —
+  one bar per day on all four, one writer except a pocket of 17 rows from the second account on GOLD
+  (2007-10-25 … 2007-11-18) and on SILVER (2007-08-05 … 2007-08-27), which fill days and double none.
+  **US100 1d: 5,385 bars on 3,713 distinct days — 1,672 days carry TWO daily bars.** Writers 4,283 (v7 account,
+  2012-08-05 → now) and 1,102 (v18 account, 2012-10-28 → 2026-08-07); since the doubled days outnumber the second
+  writer's rows, the doubling is not simply one bar from each — two differently-clocked series are interleaved
+  under one name (3,713 is the right number of trading days for the span, so the calendar is complete and about
+  45% of it is duplicated). **US100 4h** is split the same way: 5,739 rows (v7 account, 2023-08-11 → now) and
+  6,837 (v18 account, 2020-02-13 → 2026-08-07); its doubling is not measured yet. GOLD and SILVER 4h each carry
+  107 rows from the second account in 2023-07-21 … 2023-08-15; why all three 4h series stop near 20,000 bars is
+  still open (bars per year would say).
+  **Consequences:** (1) US100 1d and 4h are NOT fit for any research or for the macro engine's 1d MFE/MAE until
+  repaired — OWED (platform): `candle_audit` on US100 1d/4h to say which clock each series is on, then removal of
+  the wrong one only through `candle_audit.wipe_series` behind its backup-and-depth gate, never by hand; and the
+  question for the bot side of why the v18 account's reporter stopped writing US100 on 2026-08-07. (2) GOLD,
+  SILVER, BTC and ETH 1d pass this check. That is internal consistency — one bar a day — not proof that each bar
+  is the right bar; it is enough to run a research read, not enough to call the series audited.
+- **THE 1d FAMILY, FIXED BEFORE IT RUNS:** analog `analog-v1-49c89ab3c554`, question `88c19c433d611210`, tf 1d,
+  SEARCH, exactly four cells — GOLD, SILVER, BTC, ETH (the ones that passed the check; US100 excluded as broken,
+  the other four core symbols not checked and not run). Expected independent points ≈ 168 / 127 / 74 / 28; eight
+  words, so about 0.4 false candidates from noise. On 1d the question reads "which comes first within 24 trading
+  days, one daily ATR down or up". A candidate is owed its holdout once; anything else closes the daily idea.
+- **THE 1d FAMILY — RUN ONCE, 2026-11-20 ~00:55 UTC (Shyam's paste of the harness report): NO CANDIDATE.**
+  GOLD 168 points: TOP n=23 hit 0.43 against 0.45; BOTTOM n=60 hit 0.57 against 0.55 (inside the +0.11 floor) —
+  NO ROBUST EDGE on both words; Brier 0.263 / 0.264. SILVER 127 points: BOTTOM n=48 hit 0.50 against 0.50 — no
+  edge; TOP n=17 — UNPROVEN; Brier 0.278 / 0.280. BTC 74 points (71 independent): TOP n=0, BOTTOM n=12 —
+  UNPROVEN. ETH 28 points: n=1 and n=3 — UNPROVEN. No holdout owed. **The daily idea is closed for this model:**
+  judged where there was enough to judge (GOLD, SILVER BOTTOM) and it says no; BTC and ETH are too short to say
+  anything and will stay so for years. With 1h closed above, **price-pattern forecasting is finished on this
+  platform until a NEW population is decided in writing** — and the evidence so far does not recommend one.
+- **MESSAGE TO THE BOT SIDE written: `docs/MESSAGE_TO_BOT_SIDE_2026-11-20.md`** — the US100 two-series finding
+  with five read-only questions, the second sighting of the held last bar, and the Turning Point result as
+  information. OWED BACK: their answers a–e; then the platform's `candle_audit` on US100 1d/4h and the repair.
+- **LONGER TIMEFRAMES (Shyam's idea, 2026-11-20) — the better of the remaining ideas, and NOT RUN.** Trend effects
+  in the literature live at days to months, not at 24 hours. The harness needs no code for it (`--tf 1d`, same
+  question hash, same model revision, each timeframe its own cells). Decided before any number: (a) the series are
+  checked first — a read-only count by source and by calendar day; no test on a series with two clocks in it;
+  (b) then ONE family, analog on 1d, the core universe, SEARCH — expected points GOLD ≈ 165, SILVER ≈ 125,
+  US100 ≈ 95 (if its series is clean), BTC ≈ 75, ETH ≈ 27, so only GOLD and SILVER can be more than EARLY, and
+  18 more words mean about one more candidate from noise; (c) 4h only after its holes are explained.
+  **ADA (also asked):** not in the core universe; 1h would give about 90 points and 1d is under the 2,024-bar
+  library (1,873) — UNPROVEN by construction, and it moves with BTC and ETH, which showed nothing. Not run.
+- **"Collect data from other free sources?" (Shyam, 2026-11-20):** more candles of the same kind — no: SILVER
+  (1,966 points) and BTC (1,988 + 517) were not short of data, and a second feed's clock and prices are not the
+  broker's. Information of a DIFFERENT kind — positioning and macro releases, already collected — is what the
+  two reaction ledgers below would measure; they wait for his go and are expected to be thin.
+- **HANDOFF, 2026-11-20:** this window's thread is finished with 5.207. Owed after it: (1) the deploy of 5.207,
+  witnessed (the box printed 5.206 at ~12:55 UTC); then `/turning-points` must read NO ROBUST EDGE with the BTC
+  cell as CANDIDATE FAILED ITS HOLDOUT, and cells for analog on 1h (nine) and 1d (four) beside Kronos's two —
+  finding if the headline still says EDGE CANDIDATE. (2) The rally study (idea C, step two) — open for a new
+  window on Shyam's go, spec before numbers: `docs/NEXT_WINDOW_PROMPTS.md` §D. The audit, the US100 repair and
+  the rest belong to the other platform window (entry above).
+- **Still not claimed: that the analog model beats Kronos at forecasting.** (Written before the first run:)
 - **NOT DONE, and not claimed: the analog model has never seen a real candle.** "Better than Kronos" is a question
   for the box. Owed there, in this order, each after the one before is read back, and only after the deploy is
   witnessed (LIVE BEFORE COMMAND — the commands are written then, against the live state, not copied from here):

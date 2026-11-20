@@ -27,6 +27,9 @@ from turning_point.question import BOTTOM, DOWN, TOP, UP, hit
 from turning_point.skill_test import HOLDOUT, SEARCH, cell_report, independent_rows
 
 NO_RECORD, NO_EDGE, CANDIDATE, UNPROVEN = "NO RECORD", "NO ROBUST EDGE", "EDGE CANDIDATE", "UNPROVEN"
+# 5.207: the holdout's answer is part of the cell's word. Before it, a candidate whose holdout had been spent and
+# had said NO still read "EDGE CANDIDATE … the holdout decides" — one word carrying two facts (BTC 1h, 2026-11-20).
+FAILED, HELD = "CANDIDATE FAILED ITS HOLDOUT", "CANDIDATE HELD ON ITS HOLDOUT"
 SHADOW_DAYS = 14          # spec §6, P2: shadow calls for 14 days before any card
 ROW_CAP = 400             # rows listed per cell; the count above the list is always the full count
 
@@ -67,6 +70,23 @@ def cell_word(report: dict | None) -> str:
     return UNPROVEN
 
 
+def candidate_words(report: dict | None) -> list[str]:
+    """Which words (TOP / BOTTOM) read EDGE CANDIDATE in one segment."""
+    return [w for w, d in ((report or {}).get("words") or {}).items() if d["verdict"].startswith(CANDIDATE)]
+
+
+def settle(search: dict | None, holdout: dict | None) -> tuple[str, list[str], list[str]]:
+    """The cell's word once the holdout is counted: (word, candidates on search, of those confirmed).
+    Confirmation is the SAME word clearing its floor on the holdout — a different word turning up there
+    is a new claim on spent data, not a confirmation."""
+    word = cell_word(search)
+    cands = candidate_words(search)
+    if word != CANDIDATE or holdout is None:
+        return word, cands, []
+    held = [w for w in cands if w in candidate_words(holdout)]
+    return (HELD if held else FAILED), cands, held
+
+
 def overall(cells: list[dict]) -> dict:
     """The page's headline, from the cells of THIS build's question only. Selection bias is disclosed
     with the count: any 'best' cell is the best of that many."""
@@ -76,28 +96,41 @@ def overall(cells: list[dict]) -> dict:
         return {"word": NO_RECORD, "why": "no stored row answers this build's question — nothing was tested, "
                                           "so nothing is known in either direction", "cells": 0}
     words = [c["word"] for c in read]
+    held = [c for c in read if c["word"] == HELD]
+    if held:
+        names = ", ".join(f"{c['symbol']} {c['tf']}" for c in held)
+        return {"word": f"{HELD} — SHADOW CALLS NEXT", "cells": n,
+                "why": f"{names}: the same word cleared its noise floor on the search segment and again on the "
+                       f"holdout. That opens {SHADOW_DAYS} days of stored shadow calls, not a card (best of {n} "
+                       f"cell(s) examined)"}
     cand = [c for c in read if c["word"] == CANDIDATE]
     if cand:
         names = ", ".join(f"{c['symbol']} {c['tf']}" for c in cand)
         return {"word": f"{CANDIDATE} — NOT CONFIRMED", "cells": n,
                 "why": f"{names}: the search segment clears its noise floor. A candidate is a claim to test, "
                        f"not a result: the holdout decides, once (best of {n} cell(s) examined)"}
-    if NO_EDGE in words:
-        judged = sum(1 for w in words if w == NO_EDGE)
+    if NO_EDGE in words or FAILED in words:
+        judged = sum(1 for w in words if w in (NO_EDGE, FAILED))
+        failed = [c for c in read if c["word"] == FAILED]
+        tail = ""
+        if failed:
+            names = ", ".join(f"{c['symbol']} {c['tf']}" for c in failed)
+            tail = (f" {len(failed)} candidate(s) on search did not hold on the holdout ({names}) — with {n} "
+                    f"cell(s) examined, about that many are expected from noise alone.")
         return {"word": NO_EDGE, "cells": n,
                 "why": f"{judged} of {n} cell(s) examined carry a judged word (n ≥ 20) and none beats its base "
-                       f"rate by more than sampling noise. By the Quant Lab Law this is a successful end, "
-                       f"not a failure to finish"}
+                       f"rate by more than sampling noise on data it had not seen.{tail} By the Quant Lab Law "
+                       f"this is a successful end, not a failure to finish"}
     return {"word": UNPROVEN, "cells": n,
             "why": f"{n} cell(s) examined, no word has 20 independent points — n<20 is luck (Evidence Law)"}
 
 
 def card_gate(cells: list[dict], shadow_n: int) -> dict:
     """Why there is, or is not, a forecast card — the spec's own gates read from rows."""
-    confirmed = [c for c in cells if c["readable"] and c["word"] == CANDIDATE and c["holdout_word"] == CANDIDATE]
+    confirmed = [c for c in cells if c["readable"] and c["word"] == HELD]
     steps = [
         {"name": "P1 search — a word beats its base rate by more than noise",
-         "passed": any(c["readable"] and c["word"] == CANDIDATE for c in cells)},
+         "passed": any(c["readable"] and c.get("candidate_words") for c in cells)},
         {"name": "P1 holdout — the same word holds on the newest 20%, spent once", "passed": bool(confirmed)},
         {"name": f"P2 shadow — live calls stored for {SHADOW_DAYS} days, outcomes filled", "passed": False,
          "note": f"{shadow_n} shadow call(s) stored" if shadow_n else "never armed: no shadow call was ever stored"},
@@ -120,9 +153,10 @@ def record(db, now: datetime) -> dict:
         readable = chash == FROZEN_HASH      # another hash is another question: counted, never re-read
         search = _segment([r for r in rs if r.segment == SEARCH], tf) if readable else None
         holdout = _segment([r for r in rs if r.segment == HOLDOUT], tf) if readable else None
+        word, cands, held = settle(search, holdout) if readable else ("OTHER QUESTION", [], [])
         cells.append({"symbol": sym, "tf": tf, "model_repo": repo, "model_revision": rev, "config_hash": chash,
                       "readable": readable, "rows": len(rs), "search": search, "holdout": holdout,
-                      "word": cell_word(search) if readable else "OTHER QUESTION",
+                      "word": word, "candidate_words": cands, "held_words": held,
                       "holdout_word": cell_word(holdout) if holdout else None,
                       "holdout_state": (f"SPENT ({holdout['points']} point(s))" if holdout else
                                         "NOT SPENT" if readable else "—"),

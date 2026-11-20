@@ -120,6 +120,7 @@ def test_candidate_is_named_but_no_card_opens_before_holdout_and_shadow(client):
         db.commit()
         (c2,) = _cell(record(db, utcnow()), "TPREC_WIN")
         assert c2["holdout_state"] == "SPENT (30 point(s))" and c2["holdout_word"] == CANDIDATE
+        assert c2["word"] == "CANDIDATE HELD ON ITS HOLDOUT" and c2["held_words"] == [TOP]      # 5.207
         g2 = card_gate([c2], 0)
         assert [s["passed"] for s in g2["steps"]] == [True, True, False] and g2["open"] is False and "shadow" in g2["why"]
     finally:

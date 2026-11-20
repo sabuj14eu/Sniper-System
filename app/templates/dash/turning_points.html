@@ -4,7 +4,8 @@
    harness's own report; no verdict is typed here. This page shows NO reading for today's market. #}
 {% set o = p.overall %}
 {% set word_style = {'NO ROBUST EDGE':'text-amber-300 border-amber-700', 'NO RECORD':'text-slate-300 border-slate-600',
-                     'UNPROVEN':'text-slate-300 border-slate-600', 'OTHER QUESTION':'text-slate-400 border-slate-700'} %}
+                     'UNPROVEN':'text-slate-300 border-slate-600', 'OTHER QUESTION':'text-slate-400 border-slate-700',
+                     'CANDIDATE FAILED ITS HOLDOUT':'text-amber-300 border-amber-700'} %}
 {% macro pct(x) %}{% if x is none %}—{% else %}{{ '%.0f' | format(x * 100) }}%{% endif %}{% endmacro %}
 {% macro num(x, f='%.3f') %}{% if x is none %}—{% else %}{{ f | format(x) }}{% endif %}{% endmacro %}
 
@@ -51,6 +52,9 @@
     <span class="font-bold {{ word_style.get(c.word, 'text-emerald-300').split(' ')[0] }}">{{ c.word }}</span>
     <span class="text-[11px] text-slate-500">model {{ c.model_repo or '—' }} @ <code>{{ c.model_revision[:16] }}</code> · {{ c.rows }} row(s) · computed {{ c.computed_from.strftime('%Y-%m-%d') }}{% if c.computed_to.date() != c.computed_from.date() %} … {{ c.computed_to.strftime('%Y-%m-%d') }}{% endif %} · holdout {{ c.holdout_state }}</span>
   </div>
+  {% if c.candidate_words and c.holdout %}
+  <div class="text-[11px] text-slate-400 mt-2">On the search segment <b class="text-slate-200">{{ c.candidate_words | join(' and ') }}</b> cleared the noise floor. On the holdout — data the search never touched, spent once — {% if c.held_words %}<b class="text-emerald-300">{{ c.held_words | join(' and ') }} cleared it again</b>. That opens shadow calls, not a card.{% else %}<b class="text-amber-300">it did not</b>. The candidate is closed; the holdout is never run again.{% endif %}</div>
+  {% endif %}
   {% if not c.readable %}
   <div class="text-[11px] text-slate-400 mt-2">These rows answer another question (config <code>{{ c.config_hash }}</code>, not this build's <code>{{ p.config_hash }}</code>). They are counted and kept; this page does not re-read them under a rule they were not made for.</div>
   {% endif %}

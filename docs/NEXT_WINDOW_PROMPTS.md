@@ -1,4 +1,4 @@
-# Opening prompts for the next windows (written 2026-11-11, platform 5.201, terminal 2.4.0; §C added 2026-11-19, platform 5.203, terminal 2.7.3)
+# Opening prompts for the next windows (written 2026-11-11, platform 5.201, terminal 2.4.0; §C added 2026-11-19, platform 5.203, terminal 2.7.3; §D added 2026-11-20, platform 5.207)
 
 Two separate jobs, two separate windows. Do not give both to one window: the first is a read-only
 investigation, the second changes templates, and mixing them makes "what changed?" hard to answer.
@@ -314,3 +314,84 @@ own words, which of them you may compute yourself (none), what you print when ve
 where you propose to put the new box, and the first thing you will witness. Then wait for my go.
 ```
 
+---
+
+## D. PLATFORM — continue after the Turning Point research (written 2026-11-20, platform 5.207) — paste this as the first message of a new window
+
+What the window before it did, in one paragraph: Shyam asked for his "forecast card" to be finished. It was the
+Turning Point card, stopped on 2026-11-06 by its own skill test. The window built the record page
+(`/turning-points`, 5.204), a second research model (`analog`), ran it on the box with Shyam, and closed the
+question: **no robust edge on 1h or on 1d, for Kronos or for analog.** The one candidate (BTC TOP) failed its
+holdout. On the way it found that US100 daily held more bars than days — since diagnosed with the bot side.
+Everything is in `docs/OPEN_ITEMS.md` under 2026-11-19 (TURNING POINT) and 2026-11-20.
+
+```text
+You are continuing the PLATFORM session for SignalMesh (Brother Bot / Sniper System) for Shyam.
+
+REPOSITORY AND STATE — WITNESS IT, DO NOT TRUST THIS PARAGRAPH
+- Platform: sabuj14eu/Sniper-System. The box's checkout is /srv/brotherbot on branch
+  claude/quirky-davinci-8wvfxd (NOT the default branch). On 2026-11-20 about 12:55 UTC it printed 5.206.
+  5.207 (pull request 109) was being merged when this was written: whether it is merged AND deployed is
+  the first thing you witness, with one read-only block (branch, head, printed version, three log lines).
+- Cut a new claude/<name> branch from claude/quirky-davinci-8wvfxd; open draft PRs against it.
+- ANOTHER PLATFORM WINDOW IS ACTIVE on the same branch (it shipped 5.206, lane cells). Before you bump the
+  version or touch docs/CHANGELOG.md, docs/OPEN_ITEMS.md or the version pins in tests, fetch the base and
+  merge it into your branch. On 2026-11-20 two windows both built "5.205"-shaped releases; the later one
+  had to renumber. The number is taken at merge time, not at build time.
+- Read first, in this order: CLAUDE.md (the laws), docs/HANDOFF_PLATFORM_SESSION.md sections 1-3 then 15d
+  and 15e, docs/OPEN_ITEMS.md (the two 2026-11-20 / 2026-11-19 entries at the top, whole),
+  docs/CHANGELOG.md from 5.204 up, docs/NEXT_WINDOW_PROMPTS.md.
+
+WHAT IS CLOSED — DO NOT REOPEN WITHOUT SHYAM'S WRITTEN DECISION
+- Turning Point (forecasting direction from price patterns). Kronos: GOLD and SILVER 1h, no edge.
+  Analog (turning_point/analog.py, revision analog-v1-49c89ab3c554): nine core symbols on 1h, 15 of 16
+  judged words no edge, the one candidate (BTC TOP) failed its holdout; GOLD/SILVER/BTC/ETH on 1d, no
+  candidate. No shadow calls, no card, no API. /turning-points shows the rows and the verdict.
+- Asked and decided: (A) splitting the analog's results by market regime — NOT done: the model's four
+  inputs already are the regime, and the split leaves cells under 20. (B) other horizons (6/12/24/48
+  bars) — only ever as ONE predefined family, each horizon its own question hash, the noise floor raised
+  for the number of looks BEFORE any run; not started, not recommended by the evidence.
+- A spent holdout never re-arms. BTC 1h analog is spent.
+
+WHAT IS OPEN, AND WHOSE
+- The OTHER platform window owns, each waiting for Shyam's go: the US100 1d/4h repair (bot side's depth
+  probe first; never --purge on grid evidence), the trading performance audit (first numbers are in
+  OPEN_ITEMS 2026-11-20; the cut in R is owed), the rest of the /desk seconds, the reporter last-bar fix,
+  the two reaction ledgers. Do not start any of these unless Shyam hands it to you by name.
+- OPEN FOR YOU, if Shyam says go — idea C, step two: ONE model-free study of his actual way of trading,
+  "sell the rally in an established downtrend" and its mirror "buy the dip in an uptrend".
+  SPEC FIRST, NUMBERS SECOND: write the definitions of downtrend, rally, entry bar and outcome in a spec
+  file and have Shyam say yes BEFORE any count is read. One definition, no family, no tuning. Stored
+  CLOSED candles only; search on the first 80%, the holdout once; scored against the base rate with the
+  same noise floor the harness uses (turning_point/skill_test.lift_needed). It can reuse the frozen
+  first-touch rule (turning_point/question.py). It is a HYPOTHESIS GENERATOR (Evidence Authority): only
+  v7's own filled trades can justify a v7 rule. Note what the first trading baseline says — v7 BUY is
+  the losing cell (n=63, PF 0.42) and v7 SELL is not — and do not bend the study's definitions toward
+  it: that is a different population, and agreeing with it afterwards is the point.
+- Series you may use: 1h on every core symbol (counts match their calendars); 1d on GOLD, SILVER, BTC,
+  ETH (one bar per day). NOT US100 1d or 4h until repaired. 4h elsewhere is unexplained (GOLD, SILVER,
+  BTC each stop near 20,000 bars) — count bars per year before using it.
+
+HOW SHYAM WORKS
+- He pastes ONE command block per step on the box and pastes the output back. Read every paste back
+  before the next step. Plain, short English; say the conclusion first.
+- LIVE BEFORE COMMAND: no deploy, restart or "run this" block from a document or a memory. A read-only
+  witness block first, every time.
+- He merges by saying "merge N". Nothing else is a merge instruction.
+- He asked that you check on things only when he writes; do not leave pull-request watchers running.
+
+LAWS THIS WINDOW MET AGAIN — carry them
+- The lift is measured against what happens anyway, never against 50%. A word that fires on every
+  point can never beat its base rate.
+- Before a run over many cells, write down how many false candidates noise alone will produce. Sixteen
+  judged words gave exactly the one that was predicted.
+- A holdout command must be right the first time: all points (--max-points 0), started detached inside
+  the container with its output in a file, so a dropped SSH session cannot leave it half spent.
+- Count before you guess. "Daily is probably not stored" was wrong (GOLD holds 7,548 daily bars), and
+  bars against distinct days is what found the US100 fault.
+- One bar per day is internal consistency, not correctness.
+
+FIRST REPLY: the read-only witness block for the box and nothing else. Then, from Shyam's paste: the
+branch and head, the printed version, whether 5.207 is live, and which of the open jobs you understand
+to be yours. Then wait for his go.
+```
