@@ -1,4 +1,4 @@
-## 2026-11-19 — TURNING POINT reopened on Shyam's word: the record page and the ANALOG challenger are BUILT and DEPLOYED (5.204); first real cell (GOLD 1h, analog): NO ROBUST EDGE
+## 2026-11-19 — TURNING POINT reopened on Shyam's word: the record page and the ANALOG challenger are BUILT and DEPLOYED (5.204); analog on the core universe 1h: 15 of 16 judged words NO ROBUST EDGE, one candidate (BTC TOP) owed its holdout
 - **Shyam's words (2026-11-19, the written decision spec §8 asks for):** "look my repo i try to make forcust card
   so it was store some data so can you finish this" · "Kronos mode . maybe you can make better than Kronos model".
 - **BUILT and DEPLOYED (pull request 108; witness in the next entry):** `/turning-points` —
@@ -32,9 +32,52 @@
 - **The as-of bar at 23:04 UTC was 20:00Z** — the newest stored 1h bar was the one that closed at 21:00, minutes
   after the metals reopen. Consistent with the open reporter item below (the last bar before a break is held until
   the reopen); a second sighting, not a new fault.
-- **NEXT, on Shyam's word only:** the other eight core symbols on 1h, SEARCH (GOLD's stored points are skipped).
-  Eighteen words examined at a 5% one-sided floor produce about one false candidate by noise alone — a candidate
-  there is a reason to spend that cell's holdout once, never a result.
+- **THE CORE UNIVERSE ON 1h, analog, SEARCH — DONE (Shyam's paste of the harness report, 2026-11-19 ~23:55 UTC; 9
+  cells, 18 words, 16 judged):**
+
+  | cell | independent points | TOP: n · hit vs anyway | BOTTOM: n · hit vs anyway | Brier down / up |
+  |---|---|---|---|---|
+  | GOLD | 633 | 65 · 0.51 vs 0.44 (+0.07, needs +0.10) | 129 · 0.53 vs 0.55 | 0.259 / 0.262 |
+  | SILVER | 1966 | 219 · 0.49 vs 0.49 | 208 · 0.49 vs 0.50 | 0.258 / 0.259 |
+  | US100 | 309 | 27 · 0.41 vs 0.44 | 57 · 0.61 vs 0.56 (+0.05, needs +0.11) | 0.261 / 0.261 |
+  | US30 | 309 | 61 · 0.49 vs 0.45 (+0.05, needs +0.10) | 44 · 0.66 vs 0.54 (+0.12, at the +0.12 floor, not over it) | 0.256 / 0.256 |
+  | EURUSD | 310 | 42 · 0.45 vs 0.49 | 74 · 0.50 vs 0.51 | 0.270 / 0.271 |
+  | USDJPY | 310 | 77 · 0.49 vs 0.50 | 45 · 0.47 vs 0.49 | 0.271 / 0.274 |
+  | BTC | 1988 | **112 · 0.57 vs 0.48 (+0.09, clears +0.08) — EDGE CANDIDATE** | 270 · 0.47 vs 0.48 | 0.258 / 0.257 |
+  | ETH | 655 | 92 · 0.47 vs 0.49 | 87 · 0.53 vs 0.48 (+0.05, needs +0.09) | 0.259 / 0.261 |
+  | NVDA | 90 | 10 · UNPROVEN | 13 · UNPROVEN | 0.259 / 0.260 |
+
+  Fifteen judged words read NO ROBUST EDGE; every Brier sits just above its no-model reference (about 0.25) —
+  the model is honest about its confidence and has nothing to be confident about. GOLD and SILVER are closed.
+- **THE ONE CANDIDATE, READ WITH ITS ARITHMETIC: BTC 1h TOP.** +0.09 on n=112 is about 1.9 standard errors
+  (one-sided p ≈ 0.03). Sixteen judged words at a 5% floor yield 0.8 false candidates by noise alone, and the
+  chance of at least one this large is about 37% — this is what was written above before the run ("about one").
+  Against it: ETH, its closest sibling, shows the opposite sign on the same word (0.47 vs 0.49), and a floor
+  corrected for sixteen looks would need about +0.13. **It is a claim to test, not a finding.** The rule's next
+  step is the BTC 1h HOLDOUT, once (about 500 points, roughly 30 TOP calls): at that n the word must be right about
+  63% of the time to clear its floor, so a real +0.09 would probably NOT confirm — a failed holdout closes the
+  cell; a passed one opens P2 (14 days of shadow calls), nothing more. Spending it is Shyam's act (he runs the
+  command); recommended, because an unspent holdout on a frozen revision buys nothing.
+- **Noted, not chased:** US30 BOTTOM at exactly its floor and US100 BOTTOM with the same sign — on indices whose
+  base rate is already "up first" 54–56%. No re-cut of search rows; no holdout (neither is a candidate).
+- **THREE PROPOSALS PUT TO THIS WINDOW (Shyam pasted them, 2026-11-19) AND THE DECISION.** (A) regime filtering of
+  the analog's results; (B) horizons of 6/12/24/48 bars as separate questions; (C) test the trade ("sell the
+  rally in an established downtrend"), not the turning point. Asked which first, Shyam: "I do not know because
+  you are best for this" — the order below is this window's recommendation under that delegation, his to overrule.
+  **A: not done.** The analog's four inputs ARE the regime (trend, short move, stretch, volatility ratio), so every
+  call is already compared only with its own regime; splitting GOLD's 65 TOP calls four ways leaves about 16 per
+  cell, under the floor — CANNOT SEPARATE by construction, and a re-cut of spent search rows is dredging.
+  **B: only as ONE predefined family** (four horizons, each its own question hash and population, the noise floor
+  raised for 72 looks before any run, a holdout per candidate) — cheap, low expectation, not started, needs a
+  code change (the question is a single frozen constant today). **C: yes, in two steps.** First the PERFORMANCE
+  AND SOURCE AUDIT already defined in `docs/NEXT_WINDOW_PROMPTS.md` §A (read-only; measures the real trades —
+  the pullback engine validated at PF 1.30–1.45 out of sample while Shyam reports a very low live win rate, and
+  that gap is worth more than any new model). Then ONE model-free study on stored candles, its definitions of
+  downtrend, rally and outcome written and frozen in a spec BEFORE any number is read, with its mirror (buy the
+  dip in an uptrend), scored against the base rate with search and holdout. A hypothesis generator only
+  (Evidence Authority): v7's own filled trades decide any rule.
+- **ORDER FROM HERE:** (1) BTC 1h holdout, once; (2) the verdict in words here and the Turning Point project
+  closed or P2 opened by it; (3) the audit, Phase 1, one read-only block at a time; (4) the rally-study spec.
 - **Still not claimed: that the analog model beats Kronos at forecasting.** (Written before the first run:)
 - **NOT DONE, and not claimed: the analog model has never seen a real candle.** "Better than Kronos" is a question
   for the box. Owed there, in this order, each after the one before is read back, and only after the deploy is
