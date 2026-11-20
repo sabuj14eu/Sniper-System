@@ -341,7 +341,7 @@ def setup_class_history(db: Session, structure: str, direction: str) -> dict:
 LAB_ENGINE = "auto-v1"
 LAB_POPULATION = ("auto-v1 15m rounds of the AI comparison lab (decision_records.auto_r), "
                   "all symbols pooled, keyed by structure and side only")
-LANE_HISTORY_RULE = "lane-history-v1"
+LANE_HISTORY_RULE = "lane-history-v2"     # v1 until 5.210: v2 never pools a single stock
 LANE_HISTORY_FLOOR = 20
 
 
@@ -377,8 +377,20 @@ def lane_history(db: Session, engine: str, symbol: str, structure: str,
     own_part = group.get(symbol)
     own_n = own_part[0] if own_part else 0
     pooled_n = sum(p[0] for p in group.values())
-    if own_n >= LANE_HISTORY_FLOOR or pooled_n == 0 or pooled_n == own_n:
-        parts, level, backed_off = ([own_part] if own_part else []), f"{engine} × {symbol} × {key}", False
+    # v5.211 (lane-history-v2) — A SINGLE STOCK IS NEVER POOLED. The all-symbols
+    # cell is FX, metals, indices and crypto: instruments with sessions, not an
+    # exchange bell. Borrowing their depth for AAPL (one year of dailies) or ANT
+    # (seventeen days when it was added) would print a number that is not that
+    # asset's and never was. Its cell is its own; under the floor it reads
+    # UNKNOWN and says how many fills it holds.
+    from app.services.market_time import is_single_stock
+
+    never_pool = is_single_stock(symbol)
+    if own_n >= LANE_HISTORY_FLOOR or pooled_n == 0 or pooled_n == own_n or never_pool:
+        parts, backed_off = ([own_part] if own_part else []), False
+        level = f"{engine} × {symbol} × {key}" + (
+            f" — n={own_n}, under {LANE_HISTORY_FLOOR}; a single stock is never pooled with other assets"
+            if never_pool and own_n < LANE_HISTORY_FLOOR else "")
     else:
         parts = list(group.values())
         level = (f"{engine} × all symbols × {key} — the {symbol} cell holds "

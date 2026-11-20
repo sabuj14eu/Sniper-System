@@ -25,6 +25,12 @@ SYMBOL_DECIMALS: dict[str, int] = {
     "SOL": 3, "ADA": 5, "LINK": 3, "XRP": 5, "LTC": 2,
     "DOGE": 6, "DOT": 3, "BNB": 2,
     "OIL": 2, "DXY": 2,
+    # v5.211 — the two single stocks added with their feed: two decimals,
+    # the broker's own tick. Set BEFORE the first bar so no lane level is
+    # ever rounded under one precision and re-read under another. (NVDA has
+    # no entry and keeps the magnitude fallback it has always been recorded
+    # under; changing a recorded rounding midway is its own decision.)
+    "AAPL": 2, "ANT": 2,
 }
 
 

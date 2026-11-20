@@ -451,7 +451,7 @@ def test_unproven_or_plausible_is_read_from_the_lanes_own_sample():
 
     c = {"decision": "SELL", "structure": "LH/LL", "rr1": 2.0, "tf": "1h", "engine": "session-v1",
          "freshness": "LIVE", "distance": {"state": "NEAR", "atr_away": 0.5}}
-    own_thin = {"rule": "lane-history-v1", "key": "LH/LL-SELL", "level": "session-v1 × GOLD × LH/LL-SELL", "n": 7,
+    own_thin = {"rule": "lane-history-v2", "key": "LH/LL-SELL", "level": "session-v1 × GOLD × LH/LL-SELL", "n": 7,
                 "expectancy": 0.4, "expectancy_r": 0.4, "sd": 1.1, "verdict": "LOW SAMPLE",
                 "population": "this lane's own engine: session-v1"}
     assert validity(c, news="LOW", bias="neutral", history=own_thin)["verdict"].startswith("UNPROVEN")
@@ -500,7 +500,7 @@ def test_the_measured_history_row_follows_the_interval_and_prints_v1_beside_it()
 
     c = {"decision": "SELL", "structure": "LH/LL", "rr1": 2.0, "tf": "1h", "engine": "session-v1",
          "freshness": "LIVE", "distance": {"state": "NEAR", "atr_away": 0.5}}
-    h = {"rule": "lane-history-v1", "key": "LH/LL-SELL", "level": "session-v1 × GOLD × LH/LL-SELL", "n": 99,
+    h = {"rule": "lane-history-v2", "key": "LH/LL-SELL", "level": "session-v1 × GOLD × LH/LL-SELL", "n": 99,
          "expectancy": 0.02, "expectancy_r": 0.02, "sd": 0.995, "verdict": "MODERATE SAMPLE",
          "population": "this lane's own engine: session-v1"}
     row = next(ch for ch in validity(c, news="LOW", bias="neutral", history=h)["checks"]

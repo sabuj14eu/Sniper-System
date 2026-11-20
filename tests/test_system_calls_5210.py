@@ -236,8 +236,12 @@ def test_the_sweeper_resolves_first_then_records_and_the_release_is_documented()
     assert sw.index("resolve_pending(db)") < sw.index("record_system_calls(db)")
     assert 'log.exception("system daily call failed")' in sw                  # its own try-block: it cannot stop the sweep
     text = (ROOT / "docs" / "CHANGELOG.md").read_text()
-    assert VERSION == "5.210" and text.lstrip().startswith("## 5.210")
-    head = text.split("## 5.209")[0]
+    # v5.211 moved the version on; this pins what the 5.210 ENTRY says, wherever it now sits in the log.
+    # The newest-version pin lives in tests/test_version_marker_552.py.
+    assert VERSION >= "5.210" and "## 5.210 — " in text
+    head = "## 5.210 — " + text.split("## 5.210 — ")[1].split("## 5.209")[0]
     assert "No schema change" in head and "system-daily-call-v1" in head and "Nobody types" in head
     oi = (ROOT / "docs" / "OPEN_ITEMS.md").read_text()
-    assert "2026-11-20 (night) — THE SYSTEM RECORDS ITS OWN" in oi and "US30" in oi.split("---")[0]
+    # the 5.210 entry is found by its own heading, not by being the top one: a later entry sits above it
+    entry = "## 2026-11-20 (night) — THE SYSTEM RECORDS ITS OWN" + oi.split("## 2026-11-20 (night) — THE SYSTEM RECORDS ITS OWN")[1].split("\n---\n")[0]
+    assert "US30" in entry

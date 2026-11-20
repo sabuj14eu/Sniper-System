@@ -1,3 +1,23 @@
+## 2026-11-20 (late) — APPLE AND ANTHROPIC PREPARED (5.211, not deployed when this was written); nothing is sent until the box answers
+- **Built:** aliases `AAPL.NAS-24` → `AAPL` and `ANT.NAS-24` → `ANT`; both are single stocks with two decimals; a
+  single stock's history cell is never pooled (`lane-history-v2`). CHANGELOG 5.211.
+- **OWED (bot side), only after the box prints 5.211:** its Windows block reads
+  `GET /api/v1/news/state?symbols=AAPL.NAS-24,ANT.NAS-24`, must see rows named AAPL and ANT, then starts the feed
+  from the v7 account's reporter — the 24/5 symbol of each company and nothing else.
+  Finding if: any `candles` row is stored under `AAPL.NAS-24`, `ANT.NAS-24`, `AAPL.NAS` or `ANT.NAS`.
+- **OPEN (decision, not asked for): `NVDA.NAS` still folds onto NVDA** (alias since v5.08). The bot side sends only
+  `NVDA.NAS-24`, so today it is one series; but it is the same two-clocks-under-one-name shape 5.211 refuses for
+  Apple. Removing an alias is not append-only and needs a yes. Finding if: NVDA candles ever arrive from two
+  broker names.
+- **OPEN (Shyam's call): the brief, headlines and market map for AAPL and ANT.** Neither is in
+  `scanner_page.CORE_UNIVERSE` (AI budget), in the headline rules (`news/facts` answers `covered: false`) or in
+  the macro market map. They have lanes, a chart, a snapshot and a calendar gate, and nothing else.
+- **STANDING FACT, to be read on the pages and never smoothed:** AAPL holds about one year of dailies and ANT began
+  on 2026-11-04. ANT's 4h and 1d lanes read NO_HISTORY for weeks; no cell of either may borrow another asset's
+  depth.
+
+---
+
 ## 2026-11-20 (night) — THE SYSTEM RECORDS ITS OWN CALLS (5.210, not deployed when this was written); US30, EURUSD and USDJPY daily carry the same doubled bars as US100
 - **5.209 SEEN LIVE BY SHYAM (his paste of both pages, 20:22 UTC, the header reading v5.209).** `/market-outlook`
   rendered from the box's candles: GOLD NO CLEAR TREND (structure MIXED — swing highs 4082.76 → 4148.64, swing
