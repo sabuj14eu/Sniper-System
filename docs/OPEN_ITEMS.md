@@ -1,3 +1,38 @@
+## 2026-11-21 — THE BOT SIDE HAS TAKEN THE THIRTEEN; the Terminal's own run of 2.11.0 on the box; one question of theirs we cannot answer yet
+From the bot side (2026-11-21) and the Terminal's deploy log (2026-11-20 23:27–23:38 UTC), both relayed by Shyam.
+- **DONE, witnessed by the Terminal's acceptance run on the box:** Terminal 2.11.0, build 79, `912897d`:
+  3,602 checks, 0 FAIL; all three release gates PASS. It lists **AAPL and ANT as AVAILABLE on 1m, 5m, 15m, 30m,
+  1h, 4h and 1d** — so bars for both arrived under the canonical names after the bot side's 22:45 UTC note.
+  The platform sent `lane-history-v2` on 76 lanes. **Still owed from this window's own read-only count:** that no
+  row sits under a raw name (the Terminal only asks for canonical names, so it cannot see one).
+- **THE DEPTH OF THOSE BARS (bot side):** 100 bars per timeframe is the reporter's ordinary live window, not a
+  backfill. The 5,000-bar pull for the two symbols was refused at 22:31 UTC (no live clock after the weekly
+  close) and Shyam is running it now. At the broker AAPL.NAS-24 holds 259 daily bars and ANT.NAS-24 holds 17.
+  OWED (bot side): the pull's "stored by the platform" lines, as printed.
+- **THE THIRTEEN — scope taken by the bot side:** it is running the depth probe for exactly the thirteen
+  (DXY, US100, US30, AUDUSD, EURUSD, GBPUSD, NZDUSD, USDCAD, USDCHF, USDJPY, LTC, SOL, XRP) and reports it to the
+  platform. Nothing is purged or re-pushed from its side. Its evidence layer reads none of the thirteen on 1d
+  and holds their 4h as well.
+- **TWO NOTES OF THEIRS FOR THE REPAIR, both accepted:** (1) the broker serves ONE series per instrument, daily
+  bars opening at 00:00 server time; a second daily bar on a winter date at 21:00Z is the same bar under a fixed
+  +3 h. They expect that shape on the FX pairs, US30, LTC, SOL and XRP — expected, not yet measured. (2) **DXY IS
+  DIFFERENT IN KIND:** a stitched futures series (`DXY_U6`, then `DXY_Z6`), where two daily bars on one date can
+  be two CONTRACTS overlapping at a roll. DXY is never to be judged by the fixed-offset test alone; it gets its
+  own look at the roll dates.
+- **THEIR QUESTION — "is 4h doubled as well on your check?" ANSWER: measured only for US100, where it is** (3,991
+  winter bars on the wrong stamp, 2,030 identical twins, about 2,060 bars stored only under the wrong stamp —
+  entry "THREE READ-ONLY WITNESSES" below). **For the other twelve: NOT MEASURED.** The check that found the
+  thirteen is Market Outlook's, and it reads daily bars only. Holding their 4h is the right reading until the
+  sweep says otherwise. OWED (this window, read-only, on Shyam's go): `scripts.audit_candle_offsets --tfs 1d,4h`
+  for the thirteen.
+- **NOT UNDERSTOOD, said rather than guessed:** their point 4, "passed to Shyam as his decision", does not name
+  the decision. The decisions of his that this window knows are open: the reporter's last-bar fix, the two
+  reaction ledgers, the `NVDA.NAS` alias, the brief and headlines for AAPL and ANT.
+- **NOTED from the Terminal's run, not acted on:** every one of the 248 board cells read STALE (fixed by 5.212,
+  which was not deployed at that time); the Call Ledger held 3 PENDING system calls and no resolved one.
+
+---
+
 ## 2026-11-20 (23:50 UTC) — THE TERMINAL IS AT 2.11.0 AND HAS DONE §F AND §E; what its five points left here
 From the Terminal window, relayed by Shyam. Section F reached this branch with pull request 117, merged on his word.
 - **DONE (Terminal window, its own witness):** `docs/NEXT_WINDOW_PROMPTS.md` §F (Apple, Anthropic, "not loaded
