@@ -91,3 +91,99 @@ def stats(parts: list) -> dict:
     mean = s / n
     sd = (max(0.0, (ss - n * mean * mean) / (n - 1)) ** 0.5) if n >= 2 else None
     return {"n": n, "mean": mean, "sd": sd, "wins": sum(p[3] for p in parts), "losses": sum(p[4] for p in parts)}
+
+
+# ── v5.214 — lane-cells-v2: ONE PLAN, ONE RESULT ────────────────────────
+#
+# THE FAULT IN v1 (raised by the bot side on 2026-11-21, counted on the box
+# the same day). `lane_observations` is one row per (symbol, engine, BAR),
+# and a lane holds one plan — the same entry level — across consecutive
+# bars. v1 above counts every resolved bar, so a plan that stood for four
+# bars is four results. n was bars; the interval behind
+# `evidence-verdict-v2` was too narrow; of 122 cells that read POSITIVE or
+# NEGATIVE by bars, 72 do not keep the word by plans (auto-v1 26,067 bars
+# are 6,443 plans; scalp-v1 45,927 are 20,895).
+#
+# WHAT A PLAN IS. Inside a cell (engine × structure × side × symbol): one
+# ENTRY level. NOT entry and stop — `desk.py` sets the stop at
+# `entry ∓ SL_ATR × atr`, ATR moves every bar, and a key that carries the
+# stop calls one standing plan a new plan each bar (my first recount did
+# exactly that and read 1.0–1.4 bars a plan). A plan that returns at the
+# same entry after a pause is the same plan, on purpose.
+#
+# WHICH BAR SPEAKS. The FIRST resolved fill of the plan. One plan in seven
+# has bars that resolved to different results (each bar is resolved from
+# its own bar, with its own stop and expiry), so this is a choice, and it
+# is made here once: the first bar is the moment the plan was born, the
+# only one with no hindsight.
+#
+# A FLOOR ON DAYS, WRITTEN BEFORE ANY COUNT OF DAYS WAS READ. Counting
+# plans removes the repeats of ONE plan. It does not make the plans of one
+# afternoon independent of each other: on 2026-11-21 the bot side's own
+# table, already counted by plans, printed SEPARATES after two days of one
+# falling market. So a cell speaks only when its plans were born on at
+# least DAYS_FLOOR distinct UTC days — the same number as the floor on n.
+#
+# v1 IS NOT EDITED. It stays above, computed and served as before; this is
+# a second snapshot beside it, and every reader says which one it read.
+RULE_V2 = "lane-cells-v2"
+DAYS_FLOOR = 20
+
+
+def compute_plans(db: Session) -> dict:
+    """{cells: {engine|structure|side: {symbol: [plans, ΣR, ΣR², wins, losses, bars, [day ordinals]]}}}."""
+    from sqlalchemy import and_
+
+    from app.models.trading import LaneObservation as L
+    from app.services.market_time import aware
+
+    filled = (L.decision.in_(("BUY", "SELL")), L.outcome.in_(FILLED), L.outcome_r.isnot(None))
+    plan = (db.query(L.engine.label("engine"), L.symbol.label("symbol"), L.structure.label("structure"),
+                     L.decision.label("decision"), L.entry.label("entry"),
+                     func.min(L.bar_ts).label("first_ts"), func.count(L.id).label("bars"))
+            .filter(*filled).group_by(L.engine, L.symbol, L.structure, L.decision, L.entry).subquery())
+    # (symbol, engine, bar_ts) is unique, so this join returns exactly the plan's first resolved bar
+    rows = (db.query(plan.c.engine, plan.c.structure, plan.c.decision, plan.c.symbol, L.outcome_r,
+                     plan.c.first_ts, plan.c.bars)
+            .join(L, and_(L.engine == plan.c.engine, L.symbol == plan.c.symbol, L.bar_ts == plan.c.first_ts))
+            .all())
+    cells: dict = {}
+    total = bars_total = 0
+    for engine, structure, decision, symbol, r, first_ts, bars in rows:
+        part = cells.setdefault(cell_key(engine, structure, decision), {}).setdefault(
+            symbol, [0, 0.0, 0.0, 0, 0, 0, set()])
+        r = float(r)
+        part[0] += 1
+        part[1] += r
+        part[2] += r * r
+        part[3] += 1 if r > 0 else 0
+        part[4] += 1 if r < 0 else 0
+        part[5] += int(bars or 0)
+        part[6].update((aware(first_ts).date().toordinal(),))   # a set of day numbers; nothing is written anywhere
+        total += 1
+        bars_total += int(bars or 0)
+    for group in cells.values():
+        for part in group.values():
+            part[6] = sorted(part[6])
+    return {"rule": RULE_V2, "cells": cells, "plans": total, "bars": bars_total, "days_floor": DAYS_FLOOR}
+
+
+PLANS = S.get_or_create("lane-cells-v2", compute_plans, ttl_s=TTL_S, warm_in_sweep=True)
+
+
+def read_plans(db: Session) -> dict | None:
+    return PLANS.cached(db)
+
+
+def plans_status() -> dict:
+    return PLANS.status()
+
+
+def plan_stats(parts: list) -> dict:
+    """n (plans), mean and SAMPLE sd, wins, losses, the bars those plans stood for, and the number of
+    distinct UTC days on which a plan was born (a union across the parts, never a sum)."""
+    base = stats([p[:5] for p in parts])
+    days = set()
+    for p in parts:
+        days.update(p[6])
+    return {**base, "bars": sum(p[5] for p in parts), "days": len(days)}

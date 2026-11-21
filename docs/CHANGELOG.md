@@ -1,3 +1,78 @@
+## 5.214 — LANE CELLS COUNTED BY PLANS (`lane-cells-v2`), beside the bar count; reporter 1.12.1 — a tick is a witness only if it advances
+
+**No schema change. No migration.** No gate, threshold, lane decision or engine changes. v1 is not edited.
+
+    cd /srv/brotherbot && git pull --ff-only && docker compose build --no-cache app && docker compose up -d app && sleep 60 && docker compose exec -T app python -c "import app; print(app.__version__)"
+
+(Handed over only after a read-only witness of the box, or as the self-checking block in
+`docs/RUNBOOK_2026-11-21.md`. Reporter 1.12.1 is deployed on the Windows box by the bot side, separately.)
+
+### Platform: one plan, one result
+
+- **In plain words.** A lane keeps one plan — the same entry price — for several bars in a row. Our history
+  counted every bar as a separate result. So a cell that said "n=1,138" really held 557 plans, and the words
+  POSITIVE and NEGATIVE were printed with more confidence than the data has. On the box, of 122 cells that carried
+  one of those two words, 72 lose it when each plan is counted once (the bot side raised it; counted 2026-11-21).
+- **`lane-cells-v2` (`services/lane_cells.compute_plans`, a second snapshot beside v1).** Inside a cell (engine ×
+  structure × side × symbol) a plan is ONE ENTRY LEVEL. Not entry and stop: the desk's stop is `entry ∓ SL_ATR ×
+  atr` and moves every bar. The plan's FIRST resolved fill speaks (one plan in seven has bars that resolved
+  differently, so this is a stated choice: the bar the plan was born on, the only one without hindsight). A plan
+  that returns at the same entry after a pause is the same plan. Each cell carries plans, ΣR, ΣR², wins, losses,
+  the bars those plans stood for, and the days they were born on.
+- **A floor on days, written before any count of days was read: `DAYS_FLOOR = 20`.** Counting plans removes the
+  repeats of one plan; it does not make the plans of one afternoon independent. A cell's word is UNKNOWN (reason
+  `days floor`) until its plans were born on 20 or more distinct UTC days — the same number as the floor on n.
+  The interval is still printed; it is the word that is held.
+- **`desk.lane_history_plans` (rule `lane-history-v3`)** — the same cell, the same pooling rule (own cell at 20+
+  plans, else all symbols; a single stock never pooled), counted by plans, with `evidence-verdict-v2` on the
+  plans and the days floor.
+- **WHERE IT SHOWS, all as NEW keys (append-only):** each lane gains `own_history_plans` and
+  `own_history_plans_line`; the verdict board's rows gain `plans`, and the board gains a `plans` block with the
+  note and the four counts; the WHY row "Measured history" gains `verdict_plans`, `plans_line` and the sentence
+  "THIS COUNT IS PER BAR, an upper bound — by plans (lane-cells-v2): …". The desk page gets a "By plans" column
+  and an "In plain words" box telling the reader to read that column. `GET /api/v1/market/desk` carries all of
+  it through the existing payload.
+- **WHAT DID NOT CHANGE, on purpose.** `lane_history` (rule `lane-history-v2`, cells `lane-cells-v1`) returns
+  exactly what it did: its keys, its n (bars), its words. **The ✓/✗ on the WHY row and the V1 / V2 columns still
+  follow the bar count** — they are now labelled "by bars" and called an upper bound, but the tick itself is
+  not moved in this release (OPEN_ITEMS: owed, with the fixtures of four test files that pin it).
+- **For the bot side:** read `own_history_plans` for the veto when you are ready; `days` and `bars_n` ride with it.
+- Tests: `tests/test_lane_plans_5214.py` (9) — one entry level is one plan whatever its stop does and its first
+  fill speaks; days are a union, never a sum; thirty losing plans in three days read UNKNOWN with the interval
+  still printed while the bar cell beside them is unchanged; enough plans on enough days speak; back-off and the
+  single-stock rule; not-loaded is a state; the board, the page and the WHY row; v2 is a second snapshot and no
+  recorder or planner reads it. `test_platform_5128.py`: the warm list gains `lane-cells-v2`.
+
+### Platform: every market response says whether the market is open
+
+- **`market_status` on every `/api/v1/market/*` response (append-only):** `open`, `kind` (24/7 or 24/5), `why`,
+  and on a closed market `next_open_utc` and `reopens_in`. Shyam, Saturday 2026-11-21: the Terminal showed US100,
+  US30, VIX and DXY as live. The platform's clock read CLOSED for all four; the desk PAGE printed it and no read
+  route carried it, so a reader could only guess from a heartbeat. It is the approximate global week (Friday
+  22:00 UTC to Sunday 22:00 UTC; crypto 24/7), not the broker's session table, and says so.
+- `test_lane_cells_5206.py::test_a_loaded_snapshot_answers_every_cell_without_reading_the_table` now loads BOTH
+  snapshots into memory: the board reads two, and the property — zero reads of `lane_observations` on a page
+  load — is asserted for both.
+
+### Reporter 1.12.1: a tick is a witness only if it advances between two reads
+
+- **Why (the bot side, from the reporter's own log).** On Friday 20 November at 22:40:21 UTC the V18 reporter
+  logged `+1h (agreed by BTCUSD, ETHUSD, XRPUSD)` and stopped its candle pushes for seventeen hours. Nothing had
+  changed: every market, crypto included, stopped ticking at the weekly close, and an hour later three equally
+  old ticks agreed on an hour less. The staleness rule compared each tick with the NEWEST tick on the box;
+  staleness that is shared is invisible to it. In 1.12.0 the same reading is "DISAGREE, no change near" — a
+  sticky stop every Friday.
+- **Rule 4 in `detect_broker_offset`.** The reporter remembers each symbol's last tick time. A symbol whose tick
+  did not advance since the previous read is not a witness. If nothing advanced, the clock is UNDETECTABLE —
+  "cannot measure", never a disagreement. The first read of a process has no previous read, so it reads again
+  after `BB_TICK_RESAMPLE_S` (5 s, up to three times). When the server's own clock steps back at the autumn
+  change, one read cannot measure and the next one can.
+- **Consequence, stated:** starting a reporter while no 24/7 symbol is ticking still REFUSES TO RUN, as before,
+  now with the reason "no symbol's tick advanced between two reads".
+- Tests (`tests/test_reporter_offset.py`, 4 new): the Friday replay (undetectable, no pause, no hold); a symbol
+  that answers but does not move adds nothing; the clock stepping back; the structural pin. The tick stubs of two
+  test files now move one second per read, because a still tick is no longer a witness; three pins of `1.12.0`.
+
 ## 5.213 — THE BROKER'S CLOCK IS NEW YORK + 7 HOURS, NOT EUROPE'S; reporter 1.12.0 (the calendar, the last bar before a break, three account fields)
 
 **SCHEMA CHANGE — three nullable columns on `mt5_accounts`. Run the migration BEFORE the restart** (the schema

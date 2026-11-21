@@ -74,7 +74,7 @@ POST_RETRIES = int(os.environ.get("BB_POST_RETRIES", "3"))
 # Backoff 2s/4s/8s spans a container restart.
 RETRY_STATUSES = (429, 500, 502, 503, 504)
 CANDLE_SYMBOLS = [s.strip() for s in os.environ.get("BB_CANDLE_SYMBOLS", "").split(",") if s.strip()]
-REPORTER_VERSION = "1.12.0"
+REPORTER_VERSION = "1.12.1"
 SCRIPT_PATH = os.path.abspath(__file__)
 # ---------------------------------------------------------------------------
 
@@ -100,6 +100,12 @@ ALWAYS_ON = ("BTCUSD", "ETHUSD", "LTCUSD", "XRPUSD", "SOLUSD")
 TICK_STALE_S = 120
 # How many independent symbols must agree before an offset is believed.
 MIN_AGREE = 2
+# v1.12.1 — A TICK IS A WITNESS ONLY IF IT MOVES. The last tick time seen
+# per symbol, kept between reads; and how long the very first read of a
+# process waits before it reads again to see whether anything advanced.
+_LAST_TICKS: dict = {}
+TICK_RESAMPLE_S = float(os.environ.get("BB_TICK_RESAMPLE_S", "5"))
+TICK_RESAMPLES = 3
 
 
 class OffsetUndetectable(RuntimeError):
@@ -121,7 +127,16 @@ def detect_broker_offset() -> int:
     they became a second parallel series, and on the fine timeframes
     they silently overwrote real bars with other bars' prices.
 
-    Three rules now, each aimed at that failure:
+    THE 2026-11-20 FINDING (bot side, from this file's own log), and rule 4.
+    Rule 2 calls a tick stale only AGAINST THE NEWEST TICK ON THE BOX. On
+    Friday at the weekly close every market stopped together — crypto
+    paused too — so no tick was stale relative to another. Forty-five
+    minutes later three crypto ticks, all equally old, "agreed" on +1h
+    where the truth was +2h, and the V18 reporter stopped its candle
+    pushes for seventeen hours. Staleness that is shared is invisible to a
+    comparison between witnesses.
+
+    Four rules now, each aimed at a failure that happened:
     1. ASK THE 24/7 MARKETS FIRST. Crypto ticks when metals do not.
     2. STALENESS IS MEASURED, NOT ASSUMED. One tick cannot separate
        offset from age — but several can. Any symbol whose last tick
@@ -132,6 +147,11 @@ def detect_broker_offset() -> int:
        market. Otherwise this RAISES. Refusing to run beats poisoning
        the database: a wrong offset is not a degraded backfill, it is a
        corrupted one, and it took a purge tool to find.
+    4. A TICK IS A WITNESS ONLY IF IT ADVANCED BETWEEN TWO READS. A
+       symbol whose newest tick is the same one seen at the previous
+       read is not trading, whatever its age relative to the others. If
+       nothing advanced, the clock CANNOT BE MEASURED right now — which
+       is "undetectable", never a disagreement with the calendar.
     """
     override = os.environ.get("BB_BROKER_UTC_OFFSET", "")
     if override != "":
@@ -147,18 +167,43 @@ def detect_broker_offset() -> int:
             seen.add(sym)
             candidates.append(sym)
 
-    ticks = {}
-    for sym in candidates:
-        tick = mt5.symbol_info_tick(sym)
-        if tick and getattr(tick, "time", 0):
-            ticks[sym] = int(tick.time)
+    def _read() -> dict:
+        out = {}
+        for sym in candidates:
+            tick = mt5.symbol_info_tick(sym)
+            if tick and getattr(tick, "time", 0):
+                out[sym] = int(tick.time)
+        return out
+
+    ticks = _read()
     if not ticks:
         raise OffsetUndetectable(
             "no symbol returned a tick, so the broker clock cannot be read")
+    # Rule 4. Compare with the previous read; the first read of a process
+    # has none, so it reads again after a short wait (a live 24/7 symbol
+    # ticks many times a second).
+    prev = {s: t for s, t in _LAST_TICKS.items() if s in ticks}
+    moving = {s for s, t in ticks.items() if s in prev and t > prev[s]}
+    tries = 0
+    while not moving and not prev and tries < TICK_RESAMPLES:
+        tries += 1
+        time.sleep(TICK_RESAMPLE_S)
+        again = _read()
+        moving = {s for s, t in again.items() if s in ticks and t > ticks[s]}
+        if moving:
+            ticks = again
+    _LAST_TICKS.update(ticks)
+    if not moving:
+        raise OffsetUndetectable(
+            f"no symbol's tick advanced between two reads ({len(ticks)} "
+            f"answered) — every market that answered is shut or paused, so "
+            f"the broker clock cannot be measured right now")
 
     newest = max(ticks.values())
     fresh, stale = {}, {}
     for sym, t in ticks.items():
+        if sym not in moving:
+            continue                # answered, but did not move: not a witness
         (fresh if newest - t <= TICK_STALE_S else stale)[sym] = t
     for sym, t in sorted(stale.items()):
         log.warning("offset detect: %s tick is %ds behind the newest tick "

@@ -87,8 +87,22 @@ def reporter(monkeypatch):
     sys.modules.pop("_bb_reporter_5213", None)
 
 
-def _ticks(mod, mapping):
-    mod.mt5.symbol_info_tick = lambda sym: (_Tick(mapping[sym]) if sym in mapping else None)
+def _ticks(mod, mapping, frozen=()):
+    """Stub the terminal's ticks. v1.12.1: a tick is a witness only if it ADVANCES between two reads, so
+    every symbol here moves one second per read unless named in `frozen`. Each call starts a new sequence
+    (the reporter's memory of earlier reads is cleared), as a fresh process would."""
+    calls = {}
+
+    def tick(sym):
+        if sym not in mapping:
+            return None
+        k = calls.get(sym, 0)
+        calls[sym] = k + 1
+        return _Tick(mapping[sym] + (0 if sym in frozen else k))
+
+    mod.mt5.symbol_info_tick = tick
+    mod._LAST_TICKS.clear()
+    mod.TICK_RESAMPLE_S = 0
 
 
 # ── 1. the rule, on the dates of the log ───────────────────────────────

@@ -1,3 +1,139 @@
+## 2026-11-21 (16:20 UTC) — REPORTER 1.12.0 IS LIVE ON BOTH WINDOWS SERVICES (bot side's witness). BUILT: 5.214 — lane cells by plans (`lane-cells-v2`) and reporter 1.12.1 (a tick must advance). Shyam: "go to lane-cells-v2 … we need to finish work"
+From the bot side's messages of 15:50–16:05 UTC and Shyam's words. Reply: `docs/MESSAGE_TO_BOT_SIDE_2026-11-21_H.md`.
+- **DONE, witnessed by the bot side on the Windows box:** reporter **1.12.0** on both services, file verified
+  against our `.sha256`; `broker calendar America/New_York+7h validated against a measured +2h offset` at 15:58:41
+  UTC (52834417) and 15:58:46 UTC (52901228); no DISAGREE, no REFUSING. **The population boundary of CHANGELOG
+  5.213 is this minute: from 2026-11-21 15:58 UTC bars and trade times are converted on the New York calendar,
+  and the last bar before a break is sent when its period is over.** The first metals break under it is Monday
+  night.
+- **THE STOP FINDING IS CONFIRMED (bot side, v7's journal):** 61 `independent_bot` trades; median stop asked 1.00
+  ATR, placed 2.90 ATR; reward-to-risk asked 5.06, as placed 1.72; wider on 59 of 61 (`atr+pad` 47,
+  `min_pct_floor` 14); 60 closed, 17 wins, net −436.10. **The live route is not the trade our paper auto-v1
+  measures.** No change is made; the remedy is Shyam's decision and the bot side's subject.
+- **A FAULT IN OUR REPORTER FILE, FOUND BY THE BOT SIDE, FIXED IN 1.12.1 (built, not deployed):** the staleness
+  rule compared each tick only with the newest tick on the box. On Friday 20 November at 22:40:21 UTC every
+  market, crypto included, had stopped together; three equally old ticks agreed on +1h, and the V18 reporter
+  stopped its candle pushes for 17 h 18 min. 1.12.0 would make that a sticky stop every Friday. 1.12.1: a symbol
+  whose tick did not advance since the previous read is not a witness; nothing advancing is "cannot measure".
+  **It must be deployed on Windows before Friday's close** — the bot side's deploy, after the merge.
+- **BUILT ON SHYAM'S GO — `lane-cells-v2` (CHANGELOG 5.214):** one entry level is one plan, its first resolved
+  fill speaks, a floor of 20 distinct days written before any count of days was read; a second snapshot beside
+  v1; shown as NEW keys (`own_history_plans`, the board's `plans`, the WHY row's `verdict_plans`) and a "By
+  plans" column with an "In plain words" box on the desk. `lane_history` and its numbers are unchanged.
+- **OWED, AND SAID ON THE PAGE:** the ✓/✗ on the WHY row and the V1 / V2 columns still follow the BAR count. They
+  are labelled "by bars" and called an upper bound, but the tick is not moved in 5.214: moving it means
+  rewriting the fixtures of four test files that pin it (`test_evidence_routes_5202`, `test_verdict_board_5203`,
+  `test_lane_cells_5206`, `test_gold_ny_breakout_525`). Next release, on Shyam's word.
+- **"LIVE ON A SATURDAY" (Shyam, relayed by the bot side: US100, US30, VIX, DXY shown as live in the Terminal).**
+  Checked here: `market_time.market_status` reads CLOSED for those four at Saturday 15:00 UTC and OPEN only for
+  crypto. Not from this platform's market clock. With the Terminal window; cause not read here either.
+  **BUT A GAP OF OURS, FIXED IN 5.214:** the desk PAGE printed that word and no read route carried it, so a
+  reader could only infer "live". Every `/api/v1/market/*` response now carries `market_status` (append-only).
+  Note to the Terminal: `docs/MESSAGE_TO_TERMINAL_2026-11-21_C.md` (which field painted "live" is asked of it).
+- **OWED BY SHYAM'S PASTE (one read-only block, `docs/RUNBOOK_2026-11-21.md`, "AFTER REPORTER 1.12.0"):** E1 the
+  reporters and the three account fields as the platform holds them; E2 the newest stored bar per timeframe (has
+  Friday's last bar arrived); E3 our stored open times against the journal's twenty (the bot side predicts +60
+  min for sixteen, +0 for four); C the row-by-row proof of the 26 series, which never reached this window.
+- **THEN, each on Shyam's word:** `merge 120` and the 5.214 deploy (self-checking block in the runbook); the bot
+  side deploys reporter 1.12.1; the five-series back-fill; the repair tool from section C.
+
+---
+
+## 2026-11-21 (15:45 UTC) — THE SINGLE BLOCK, SECTIONS A AND B (Shyam's paste): the deploy's own times; THE RECOUNT ON THE ENTRY ALONE — 72 of 122 confident verdict words do not survive. Sections C and D were not in the paste
+Note to the bot side: `docs/MESSAGE_TO_BOT_SIDE_2026-11-21_G.md`.
+- **A — WITNESSED ON THE BOX BY THIS WINDOW NOW:** `version 5.213`; backup `pre-5.213-20261121-1449.sql.gz`,
+  753,153,943 bytes, finished 14:57 box time (the box is UTC+1: started 13:49 UTC, finished 13:57 UTC); image
+  built 14:19:20 UTC; container started 14:19:51 UTC; `mt5_accounts` has the three new columns, empty on all
+  three rows (reporters are 1.11.0); 0 tracebacks in the app's last 30 minutes. The head and branch lines were cut
+  off the top of the paste; the bot side's `e1eea2f` is the witness for those.
+- **I WAS WRONG ABOUT 13:59, AND SAID IT TO SHYAM AS "PROBABLY":** the layer's six `context` timeouts at 13:59:20
+  UTC fall two minutes AFTER the dump finished, inside the 22-minute no-cache image build (13:57 → 14:19). It is
+  the build's load, not the backup's. Corrected in the note to the bot side.
+- **SEEN IN PASSING, NOT NEW, NOT TOUCHED:** `mt5_accounts` holds TWO rows for login 52901228 — one with its
+  last heartbeat on 2026-09-15, one live. Any read that takes "the" account for a login must not pick the dead
+  row. Owed: a look at which user each belongs to, before the v7/v18 attribution work touches accounts.
+- **B — THE RECOUNT ON THE ENTRY ALONE** (cell = engine, symbol, structure, side; a plan = one entry level in
+  the cell; the first resolved bar speaks): auto-v1 26,067 bars / 6,443 plans (4.0 bars a plan) · scalp-v1 45,927
+  / 20,895 (2.2) · session-v1 7,885 / 2,940 (2.7) · swing-v1 1,011 / 297 (3.4). Keyed with the stop it read
+  1.0–1.4, as before: the bot side's diagnosis is confirmed. **177 cells have 20+ bars; 142 keep 20 plans.**
+  `evidence-verdict-v2`, bars → plans: NEGATIVE 67 → 24 kept, 24 CANNOT SEPARATE, 19 UNKNOWN · POSITIVE 55 → 26
+  kept, 20 CANNOT SEPARATE, 9 UNKNOWN · CANNOT SEPARATE 55 → 45 kept, 7 UNKNOWN, 2 POSITIVE, 1 NEGATIVE.
+  **72 of 122 confident words (59%) are not carried by the plans.** The mean moves as well (scalp-v1 × SOL ×
+  SELL +0.106 R by bars, −0.059 R by plans): bars over-weight the plans that stand longest.
+- **WHAT THAT MEANS FOR WHAT IS LIVE:** the desk's verdict board (5.203), the WHY row, `own_history` on
+  `/api/v1/market/desk` and `/api/v1/evidence/*` print words of which more than half are too strong. Nothing on
+  this platform gates on them. The bot side's NEGATIVE_HISTORY veto reads them (its layer executes nothing): of
+  the 67 NEGATIVE cells it can meet, 24 stay NEGATIVE.
+- **A CHOICE THE COUNT EXPOSED:** 4,503 of 30,575 plans (about one in seven) have bars that resolved to
+  DIFFERENT results — each bar is resolved from its own bar with its own stop and expiry. "The first resolved
+  bar speaks" is therefore a decision, not a formality. Proposed for v2 and to be written before it is built:
+  the FIRST bar, because it is the moment the plan was born and the only one without hindsight.
+- **`lane-cells-v2`, ON SHYAM'S GO, ITS OWN RELEASE:** key as above; first bar; bar count printed beside the plan
+  count; **a floor on the span of days, written before the first count is read**; v1 kept beside it; the board,
+  the WHY row and the read routes say which rule each word comes from.
+- **NOT IN THE PASTE: sections C and D** (the proof of the 26 series on the new calendar and the v7 trades that
+  did not join; v7's journal). Asked of Shyam again; the block is read-only and can simply be run again.
+
+---
+
+## 2026-11-21 (15:30 UTC) — 5.213 IS ON THE BOX (witnessed by the bot side: head `e1eea2f`, container started 14:19:51Z). ONE read-only block now asks for everything still owed
+From the bot side's message of about 15:20 UTC, relayed by Shyam, who adds: "i did all and all output all ok".
+- **DONE, witnessed by the bot side on the box:** the platform prints **5.213**, head `e1eea2f`, the app
+  container started 14:19:51Z. This window has still not seen the P2 / P3 output itself; the bot side's read is
+  the witness of record. **"The platform prints 5.213" may now be said: reporter 1.12.0 on Windows is no longer
+  frozen by us.** Its deploy is the bot side's, after its own witness on that box, on Shyam's word.
+- **THE LAYER'S FAILED READS, DATED (bot side):** 14:19:18 UTC, 16 × HTTP 502 — our restart, expected.
+  **13:59:20 UTC, `context` timed out 6 times, twenty minutes BEFORE the container start** — our reading, NOT
+  witnessed: the `pg_dump` of P2 (a 700 MB dump) was running and the slowest route (`combined_context`, 8 s on a
+  quiet box) went past the layer's 45 s. The single block prints the backup's start and finish times to confirm
+  or refute it. Older: 20 Nov 20:12:38, 502 on every route — the 5.209 deploy (witnessed 20:10–20:22);
+  21 Nov 00:29:34 — the 5.212 deploy (the box printed 5.212 by 00:40); **21 Nov 01:02:02, one 502 on `context`
+  — NOT EXPLAINED** (no deploy of ours is recorded at that minute).
+- **A FINDING IF THE BACKUP IS THE CAUSE:** a backup that makes a read route time out for a reader is a cost of
+  every deploy that carries one. Nothing is changed for it now; it is one more reason the desk's slow reads are
+  owed.
+- **THE SINGLE BLOCK (Shyam: "you can give single command and get all answers") is in
+  `docs/RUNBOOK_2026-11-21.md`, section "ONE BLOCK".** Read-only. Four sections: A the deploy as the box holds it
+  (head, version, backup times, container and image times, the three new columns, tracebacks in the last 30
+  minutes); B lane cells, bars against plans keyed on the entry alone; C the row-by-row proof of the 26 series —
+  **meaningful only now, because `candle_audit` on 5.213 uses the broker's real calendar** — and the v7 trades
+  that did not join by ticket; D v7's journal (the stop asked against the stop placed; gap-week open times).
+  It replaces P3, P4 and B1.
+- **AFTER ITS PASTE, in this order, each on Shyam's word:** `lane-cells-v2` (from B, with a floor on days written
+  before the count is read); the repair tool for the series whose wrong rows are all proven copies (from C);
+  nothing is removed on the five series, or on any gap-week row without a right-stamp partner, before the
+  back-fill on reporter 1.12.0.
+
+---
+
+## 2026-11-21 (14:30 UTC) — THE EVIDENCE LAYER IS AT 0.4.2 ON THE BOX (runbook B2–B4, Shyam's paste); ITS TABLE PRINTS "SEPARATES" AFTER TWO DAYS — NOT TO BE USED. The platform deploy of 5.213 is NOT witnessed here
+Note to the bot side: `docs/MESSAGE_TO_BOT_SIDE_2026-11-21_F.md`.
+- **WITNESSED (his paste of the layer's `report`):** `evidence-layer` and `sniper-bot` active; all six symbols'
+  newest snapshot is 14:22:35 UTC on layer 0.4.2; every source OK on the newest pass; `evidence/lanes` cursors
+  advanced to GOLD 301697, NVDA 301701, SILVER 301707, US100 301711.
+- **NOT WITNESSED: runbook P1–P3.** Pull request 119 is merged (`e1eea2f`); whether the box prints 5.213 is not
+  known from any paste this window has seen. The layer's report shows 16 × HTTP 502 and 6 timeouts among its
+  newest 60 snapshots — what a platform restart looks like from outside — but that is an inference, not a
+  witness. **Owed: the last line of P2 and the output of P3.** Until then "the platform prints 5.213" is not
+  said, and reporter 1.12.0 stays frozen.
+- **THE WORD THAT IS TOO STRONG.** Desk lanes, 19–20 November, both policies: `SEPARATES … said BUY / SELL +1.09 R
+  (n=44) against said NO TRADE −0.06 R (n=39) · difference +1.16 (+0.45 to +1.86)`. Counted by plans now, so not
+  the bar fault. But the plans are not independent (two days, one falling market, four assets that fell
+  together) and the groups are two directions: 39 of 44 accepted fills are SELLs, 33 of 39 refused fills are
+  BUYs against a bearish bias. The line measures those two days' direction at least as much as the verdict.
+  **The same law as CANNOT SEPARATE in EVIDENCE AUTHORITY, from the other side: a floor on n is not a floor on
+  independent observations.** Suggested to the bot side: a floor on distinct days, and the side mix printed
+  beside the line. Theirs to decide. Nothing on this platform reads that table.
+- **A CAUTION FOR lane-cells-v2, learned from their table before it is built:** counting plans instead of bars
+  removes repeats of one plan; it does not make plans of one afternoon independent of each other. v2 must print
+  the span of days a cell covers beside its n, and its verdict needs a floor on that span, written before the
+  first count is read.
+- **STILL OWED BY SHYAM'S PASTES:** B1 (the stop asked against the stop placed; the gap-week open times), P4
+  (the recount on the entry alone). **STILL WAITING FOR HIS YES OR NO:** v7 attribution by ticket; the bot side's
+  pull request 14.
+
+---
+
 ## 2026-11-21 (evening) — MERGED ON SHYAM'S WORD ("merge everything and give me command … no token until next week"): 5.213. THE RUNBOOK. The second witness and the first recount, as the bot side recorded them
 Shyam pasted the bot side's opening prompt into THIS (platform) window with those words under it. Read as: merge
 what is ready, hand over every command for a week without a window, and do the bot side's two first read-only

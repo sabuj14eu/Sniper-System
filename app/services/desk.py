@@ -409,6 +409,88 @@ def lane_history(db: Session, engine: str, symbol: str, structure: str,
             "verdict": sample_verdict(n)}
 
 
+# ── v5.214 — THE SAME CELL COUNTED BY PLANS (lane-cells-v2) ─────────────
+#
+# `lane_history` above counts every resolved BAR. A lane holds one plan
+# across consecutive bars, so its n is bars and the interval behind its v2
+# word is too narrow (services/lane_cells, the v5.214 note). This is the
+# same cell counted by PLANS, with a floor on the number of days the plans
+# were born on. It is a SECOND reading beside the first: `lane_history`,
+# its keys and its numbers are unchanged (append-only), so nothing that
+# reads them changes meaning, and a reader that wants the honest count
+# reads this one and says so. PAPER evidence; nothing gates on it.
+LANE_PLANS_RULE = "lane-history-v3"
+
+
+def lane_history_plans(db: Session, engine: str, symbol: str, structure: str,
+                       direction: str) -> dict:
+    """One history cell counted by plans. Same pooling rule as `lane_history`
+    (own cell at 20 or more plans, else all symbols; a single stock is never
+    pooled). `verdict` is evidence-verdict-v2 on the plans, held at UNKNOWN
+    while the plans were born on fewer than `days_floor` distinct days.
+    Never raises on an empty table; every branch returns the same keys."""
+    from app.services import lane_cells
+    from app.services.market_time import is_single_stock
+    from app.services.verdict import ICON_V2, TONE_V2, UNKNOWN, evidence_verdict_v2
+
+    key = f"{structure}-{direction}"
+    floor_d = lane_cells.DAYS_FLOOR
+    base = {"rule": LANE_PLANS_RULE, "cells_rule": lane_cells.RULE_V2, "unit": "plans", "key": key,
+            "engine": engine, "symbol": symbol, "days_floor": floor_d,
+            "population": (f"this lane's own engine: resolved paper fills in lane_observations ({engine}), "
+                           f"ONE result per plan — a plan is one entry level in this cell and its first "
+                           f"resolved fill speaks"),
+            "authority": "PAPER — a hypothesis generator, never a gate authority"}
+    snap = lane_cells.read_plans(db)
+    if snap is None:
+        word = lane_cells.plans_status().get("state") or "COLD"
+        return {**base, "state": word, "cells_age_s": None, "level": f"{engine} × {symbol} × {key} — plan cells {word}",
+                "backed_off": False, "symbol_n": 0, "n": 0, "bars_n": 0, "days": 0, "expectancy_r": None,
+                "sd": None, "wins": 0, "losses": 0, "lo_r": None, "hi_r": None,
+                "verdict": evidence_verdict_v2(None, None, 0)}
+    group = (snap.get("cells") or {}).get(lane_cells.cell_key(engine, structure, direction)) or {}
+    own_part = group.get(symbol)
+    own_n = own_part[0] if own_part else 0
+    pooled_n = sum(p[0] for p in group.values())
+    never_pool = is_single_stock(symbol)
+    if own_n >= LANE_HISTORY_FLOOR or pooled_n == 0 or pooled_n == own_n or never_pool:
+        parts, backed_off = ([own_part] if own_part else []), False
+        level = f"{engine} × {symbol} × {key}"
+    else:
+        parts, backed_off = list(group.values()), True
+        level = f"{engine} × all symbols × {key} — the {symbol} cell holds {own_n} plan(s), under {LANE_HISTORY_FLOOR}"
+    sp = lane_cells.plan_stats(parts)
+    n, days = sp["n"], sp["days"]
+    v = evidence_verdict_v2(sp["mean"], sp["sd"], n)
+    if n >= LANE_HISTORY_FLOOR and days < floor_d:
+        v = {**v, "verdict": UNKNOWN, "icon": ICON_V2[UNKNOWN], "tone": TONE_V2[UNKNOWN], "ok": None,
+             "held_by": "days floor",
+             "why": (f"{n} plans, but born on only {days} day(s) — under the floor of {floor_d} days: results "
+                     f"from one stretch of market are not independent observations")}
+    return {**base, "state": lane_cells.cell_state(snap.get("snap_age_s")), "cells_age_s": snap.get("snap_age_s"),
+            "level": level, "backed_off": backed_off, "symbol_n": own_n,
+            "n": n, "bars_n": sp["bars"], "days": days,
+            "expectancy_r": round(sp["mean"], 3) if n else None,
+            "sd": round(sp["sd"], 3) if sp["sd"] is not None else None,
+            "wins": sp["wins"], "losses": sp["losses"], "lo_r": v["lo_r"], "hi_r": v["hi_r"],
+            "verdict": v}
+
+
+def plans_sentence(p: dict | None) -> str:
+    """One line for a page or a WHY row: the plan count beside the bar count."""
+    if not p:
+        return ""
+    if p.get("state") in ("COMPUTING", "COLD", "FAILED"):
+        return f"by plans ({p['cells_rule']}): not loaded yet"
+    if not p.get("n"):
+        return f"by plans ({p['cells_rule']}): no resolved plan yet"
+    v = p["verdict"]
+    return (f"by plans ({p['cells_rule']}): {v['verdict']} {v['icon']} — {p['n']} plan(s) on {p['days']} day(s), "
+            f"standing for {p['bars_n']} bar(s)"
+            + (f", mean {p['expectancy_r']:+.3f}R" if p.get("expectancy_r") is not None else "")
+            + f" ({v['why']})")
+
+
 def history_verdicts(h: dict | None) -> tuple[dict, dict | None]:
     """(v1, v2) for one history cell — the ONE place both words are derived
     from a cell, so the WHY row on a lane and the verdict board under the
@@ -489,7 +571,10 @@ def verdict_board(db: Session, symbol: str, lanes: list | None = None) -> dict:
             h = held.get((engine, structure, direction)) or lane_history(db, engine, symbol, structure, direction)
             v1, v2 = history_verdicts(h)
             word, tone, why = _board_change(v1, v2)
+            plans = lane_history_plans(db, engine, symbol, structure, direction)
             rows.append({
+                "plans": plans, "plans_class": _BOARD_TONE[plans["verdict"]["tone"]],
+                "plans_line": plans_sentence(plans),
                 "engine": engine, "label": label, "tf": tf, "key": h["key"],
                 "structure": structure, "direction": direction, "current": current,
                 "n": h["n"], "symbol_n": h["symbol_n"], "backed_off": h["backed_off"], "level": h["level"],
@@ -518,9 +603,23 @@ def verdict_board(db: Session, symbol: str, lanes: list | None = None) -> dict:
     def count(rule, word):
         return sum(1 for r in rows if r[rule]["verdict"] == word)
 
+    def pcount(word):
+        return sum(1 for r in rows if r["plans"]["verdict"]["verdict"] == word)
+
+    from app.services import lane_cells as _lc
+
     return {
         "rule": VERDICT_BOARD_RULE, "symbol": symbol, "rows": rows,
         "cells_ready": ready, "cells_stale": stale, "cells_note": cells_note,
+        # v5.214 — the same cells counted by PLANS, beside the bar count (append-only)
+        "plans": {"rule": LANE_PLANS_RULE, "cells_rule": _lc.RULE_V2, "days_floor": _lc.DAYS_FLOOR,
+                  "positive": pcount("POSITIVE"), "negative": pcount("NEGATIVE"),
+                  "cannot_separate": pcount("CANNOT SEPARATE"), "unknown": pcount("UNKNOWN"),
+                  "note": (f"n, the interval and the V1 / V2 columns count every resolved BAR, and a lane holds "
+                           f"one plan across several bars — so those words are an UPPER BOUND on confidence. "
+                           f"The BY PLANS column counts each plan once (one entry level; its first resolved "
+                           f"fill speaks) and speaks only when the plans were born on {_lc.DAYS_FLOOR} or more "
+                           f"days. Read that column.")},
         "summary": {
             "cells": len(rows), "measured": len(measured), "under_floor": len(rows) - len(measured),
             "backed_off": sum(1 for r in rows if r["backed_off"]),
@@ -616,7 +715,8 @@ def stale_context(db: Session, symbol: str, bar_open, tf: str, now=None,
 
 
 def validity(c: dict, *, news: str | None = None, bias: str | None = None,
-             history: dict | None = None, other: dict | None = None) -> dict:
+             history: dict | None = None, other: dict | None = None,
+             plans: dict | None = None) -> dict:
     """WHY is this candidate valid — every condition stated as a check the
     user can audit, plus the honest warnings (v3.20).
 
@@ -732,6 +832,11 @@ def validity(c: dict, *, news: str | None = None, bias: str | None = None,
                    "label": "Measured history",
                    "verdict": evd,
                    "verdict_v2": evd2,
+                   # v5.214 — the same cell counted by plans (lane-cells-v2). The ✓/✗ of this row
+                   # still follows the bar count (unchanged, so recorded pages stay comparable);
+                   # the plan word is printed beside it and is the one to read.
+                   "verdict_plans": (plans or {}).get("verdict"),
+                   "plans_line": plans_sentence(plans),
                    "population": h.get("population"),
                    "detail": (f"{where}: n={h['n']}"
                               + (f" · expectancy {h['expectancy']:+}R"
@@ -742,7 +847,9 @@ def validity(c: dict, *, news: str | None = None, bias: str | None = None,
                                  f" · v1 beside it: {evd['verdict']} {evd['icon']} ({evd['why']})"
                                  if evd2 else
                                  f" · verdict {evd['verdict']} {evd['icon']} ({evd['why']})")
-                              + (f" · population: {h['population']}" if h.get("population") else ""))
+                              + (f" · population: {h['population']}" if h.get("population") else "")
+                              + (f" · THIS COUNT IS PER BAR, an upper bound — {plans_sentence(plans)}"
+                                 if plans else ""))
                    if measured else
                    f"{where}: NOT LOADED YET — reload in a minute; no verdict is drawn from an unloaded cell"
                    if not cells_loaded else
@@ -1098,11 +1205,17 @@ def desk_view(db: Session, symbol: str, user_id: int | None = None) -> dict:
             sc = None
         if sc:
             cand["stale_context"] = sc
+        own_plans = (lane_history_plans(db, engine, symbol, cand.get("structure"), cand["decision"])
+                     if has_setup and engine else None)
         return {"label": label, "about": about, "c": cand, "history": hist,
                 "own_history": own,
+                # v5.214 — the same cell counted by plans (lane-cells-v2), beside the bar count; append-only
+                "own_history_plans": own_plans,
+                "own_history_plans_line": plans_sentence(own_plans),
                 "invalidation": invalidation_level(cand),
                 "validity": validity(cand, news=news, bias=bias, history=own if own is not None else hist,
-                                     other=hist if (hist or {}).get("applies_to_lane") else None)}
+                                     other=hist if (hist or {}).get("applies_to_lane") else None,
+                                     plans=own_plans if own is not None else None)}
 
     intraday["freshness"] = ds["freshness"]["candles"]["state"]
     intraday["tf"] = "15m"
