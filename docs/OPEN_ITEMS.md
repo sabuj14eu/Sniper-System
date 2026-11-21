@@ -1,3 +1,40 @@
+## 2026-11-21 (15:45 UTC) — THE SINGLE BLOCK, SECTIONS A AND B (Shyam's paste): the deploy's own times; THE RECOUNT ON THE ENTRY ALONE — 72 of 122 confident verdict words do not survive. Sections C and D were not in the paste
+Note to the bot side: `docs/MESSAGE_TO_BOT_SIDE_2026-11-21_G.md`.
+- **A — WITNESSED ON THE BOX BY THIS WINDOW NOW:** `version 5.213`; backup `pre-5.213-20261121-1449.sql.gz`,
+  753,153,943 bytes, finished 14:57 box time (the box is UTC+1: started 13:49 UTC, finished 13:57 UTC); image
+  built 14:19:20 UTC; container started 14:19:51 UTC; `mt5_accounts` has the three new columns, empty on all
+  three rows (reporters are 1.11.0); 0 tracebacks in the app's last 30 minutes. The head and branch lines were cut
+  off the top of the paste; the bot side's `e1eea2f` is the witness for those.
+- **I WAS WRONG ABOUT 13:59, AND SAID IT TO SHYAM AS "PROBABLY":** the layer's six `context` timeouts at 13:59:20
+  UTC fall two minutes AFTER the dump finished, inside the 22-minute no-cache image build (13:57 → 14:19). It is
+  the build's load, not the backup's. Corrected in the note to the bot side.
+- **SEEN IN PASSING, NOT NEW, NOT TOUCHED:** `mt5_accounts` holds TWO rows for login 52901228 — one with its
+  last heartbeat on 2026-09-15, one live. Any read that takes "the" account for a login must not pick the dead
+  row. Owed: a look at which user each belongs to, before the v7/v18 attribution work touches accounts.
+- **B — THE RECOUNT ON THE ENTRY ALONE** (cell = engine, symbol, structure, side; a plan = one entry level in
+  the cell; the first resolved bar speaks): auto-v1 26,067 bars / 6,443 plans (4.0 bars a plan) · scalp-v1 45,927
+  / 20,895 (2.2) · session-v1 7,885 / 2,940 (2.7) · swing-v1 1,011 / 297 (3.4). Keyed with the stop it read
+  1.0–1.4, as before: the bot side's diagnosis is confirmed. **177 cells have 20+ bars; 142 keep 20 plans.**
+  `evidence-verdict-v2`, bars → plans: NEGATIVE 67 → 24 kept, 24 CANNOT SEPARATE, 19 UNKNOWN · POSITIVE 55 → 26
+  kept, 20 CANNOT SEPARATE, 9 UNKNOWN · CANNOT SEPARATE 55 → 45 kept, 7 UNKNOWN, 2 POSITIVE, 1 NEGATIVE.
+  **72 of 122 confident words (59%) are not carried by the plans.** The mean moves as well (scalp-v1 × SOL ×
+  SELL +0.106 R by bars, −0.059 R by plans): bars over-weight the plans that stand longest.
+- **WHAT THAT MEANS FOR WHAT IS LIVE:** the desk's verdict board (5.203), the WHY row, `own_history` on
+  `/api/v1/market/desk` and `/api/v1/evidence/*` print words of which more than half are too strong. Nothing on
+  this platform gates on them. The bot side's NEGATIVE_HISTORY veto reads them (its layer executes nothing): of
+  the 67 NEGATIVE cells it can meet, 24 stay NEGATIVE.
+- **A CHOICE THE COUNT EXPOSED:** 4,503 of 30,575 plans (about one in seven) have bars that resolved to
+  DIFFERENT results — each bar is resolved from its own bar with its own stop and expiry. "The first resolved
+  bar speaks" is therefore a decision, not a formality. Proposed for v2 and to be written before it is built:
+  the FIRST bar, because it is the moment the plan was born and the only one without hindsight.
+- **`lane-cells-v2`, ON SHYAM'S GO, ITS OWN RELEASE:** key as above; first bar; bar count printed beside the plan
+  count; **a floor on the span of days, written before the first count is read**; v1 kept beside it; the board,
+  the WHY row and the read routes say which rule each word comes from.
+- **NOT IN THE PASTE: sections C and D** (the proof of the 26 series on the new calendar and the v7 trades that
+  did not join; v7's journal). Asked of Shyam again; the block is read-only and can simply be run again.
+
+---
+
 ## 2026-11-21 (15:30 UTC) — 5.213 IS ON THE BOX (witnessed by the bot side: head `e1eea2f`, container started 14:19:51Z). ONE read-only block now asks for everything still owed
 From the bot side's message of about 15:20 UTC, relayed by Shyam, who adds: "i did all and all output all ok".
 - **DONE, witnessed by the bot side on the box:** the platform prints **5.213**, head `e1eea2f`, the app
