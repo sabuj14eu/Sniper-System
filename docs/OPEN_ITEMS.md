@@ -16,8 +16,8 @@ From Shyam's paste and the bot side's message of about 22:40 UTC. Note: `docs/ME
   `PAUSED — DECLARED, NOT MEASURED` from `source_cards.DECLARED_ARM` (the bot side's record of his paste:
   `AUTO_LIVE_ARM=0`). **Asked of the bot side (note O): `engine_arm` on the heartbeat.** Until then: if the arm
   is flipped on the box, this constant is wrong until someone edits it — the page withdraws a declared pause
-  when a row arrives after it, but it cannot notice a declared ARMED engine going dry. **Finding if:** A3 reads
-  UNKNOWN with "the declaration no longer holds" — `auto-live-v1` has posted again.
+  when that engine's row places an order after it, but it cannot notice a declared ARMED engine going dry. **Finding if:** A3 reads
+  UNKNOWN with "the declaration no longer holds" — `auto-live-v1` has placed an order again.
 - **FIRST THING TO READ AFTER THE SUNDAY OPEN:** the first LANELIVE order on A7 — joined by ticket (the bot side
   says the join and the comment are unchanged), its `alignment` filled, and on the bot side's K6 block the stop
   asked equal to the stop placed. **Finding if:** a LANELIVE trade is on the unmatched list, or its line under

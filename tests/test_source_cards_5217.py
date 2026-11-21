@@ -453,7 +453,10 @@ def test_the_page_shows_every_group_every_card_and_no_control(user_client, store
         assert 'id="sc-autolive"' in a3 and "NOT</b> the performance of the original auto-v1 lane" in a3
         assert "1.00 ATR" in a3 and "2.90 ATR" in a3 and "not a forecast" in a3
         assert page.count('id="sc-autolive"') == 1
-        assert "PAUSED — DECLARED, NOT MEASURED" in a3, "v5.219: registered at the gate is not armed"
+        # v5.219 — registered at the gate is not armed. This fixture's auto-live-v1 rows placed orders NOW,
+        # after the declared pause, so the page withdraws the declaration instead of repeating it.
+        assert '<b class="sc-state">UNKNOWN</b>' in a3 and "the declaration no longer holds" in a3
+        assert '<b class="sc-state">ARMED</b>' not in a3
         assert "REFUSED BY THE GATE" in next(c for c in cards if 'data-card="A4"' in c)
         # v5.219 — the lane engine's own card, with what it is NOT, and the pointer on its paper lanes
         a7 = next(c for c in cards if 'data-card="A7"' in c)
@@ -461,6 +464,14 @@ def test_the_page_shows_every_group_every_card_and_no_control(user_client, store
         assert "12 h / 24 h horizon" in a7 and "never added" in a7 and "by alignment" in a7
         assert "REFUSED BY THE GATE" in a7, "this heartbeat registers auto-live-v1 only"
         assert page.count('id="sc-lanelive"') == 1
+        # both registered, no arm on the heartbeat: the lane engine's word is the DECLARED one, said to be one
+        _clear_heartbeats(db)
+        _heartbeat(user_client, source_gate="council", independent_engines=["auto-live-v1", "lane-live-v3"])
+        again = _block(user_client.get("/sources").text)
+        a7b = next(c for c in re.findall(r'<div class="sc-card.*?(?=<div class="sc-card|<div id="sc-tickets"|</section>)',
+                                         again, re.S) if 'data-card="A7"' in c)
+        assert '<b class="sc-state">ARMED — DECLARED, NOT MEASURED</b>' in a7b and "LANE_LIVE_ARM=1" in a7b
+        assert "does not report an engine&#39;s arm" in a7b
         b1 = next(c for c in cards if 'data-card="B1"' in c)
         assert "lane-live-v3 (card A7)" in b1 and "Neither is a forecast of the other" in b1
         assert ">PAPER<" in next(c for c in cards if 'data-card="B1"' in c)
@@ -676,15 +687,17 @@ def test_registered_at_the_gate_is_not_armed_and_a_declared_word_is_marked_and_c
     from app.services.source_cards import ARM_KEY, engine_state, gate_words
 
     both = ["auto-live-v1", "lane-live-v3"]
-    v1 = {"slot": "A3", "route": "independent_bot", "engine": "auto-live-v1", "decisions": {"last": "2026-11-20T09:00:00+00:00"}}
-    v3 = {"slot": "A7", "route": "independent_bot", "engine": "lane-live-v3", "decisions": {"last": None}}
+    v1 = {"slot": "A3", "route": "independent_bot", "engine": "auto-live-v1",
+          "decisions": {"traded_last": "2026-11-20T09:00:00+00:00", "last": "2026-11-25T09:00:00+00:00"}}
+    v3 = {"slot": "A7", "route": "independent_bot", "engine": "lane-live-v3", "decisions": {"traded_last": None}}
     # nothing measured: the declaration, said to be one
     s1, s3 = engine_state(v1, both, None), engine_state(v3, both, None)
     assert s1["state"] == "PAUSED — DECLARED, NOT MEASURED" and "AUTO_LIVE_ARM=0" in s1["state_from"]
     assert s3["state"] == "ARMED — DECLARED, NOT MEASURED" and "LANE_LIVE_ARM=1" in s3["state_from"]
     assert "does not report an engine's arm" in s1["state_note"] and "21 Nov 2026" in s1["state_from"]
-    # a decision row from the "paused" engine AFTER the declaration: a dry engine posts nothing
-    woke = {**v1, "decisions": {"last": "2026-11-24T10:00:00+00:00"}}
+    # (v1 above carries a LATER row that placed nothing — the close of an old position — and still reads PAUSED)
+    # an ORDER from the "paused" engine after the declaration: a dry engine places nothing
+    woke = {**v1, "decisions": {"traded_last": "2026-11-24T10:00:00+00:00"}}
     assert engine_state(woke, both, None)["state"] == "UNKNOWN"
     assert "no longer holds" in engine_state(woke, both, None)["state_note"]
     # the heartbeat's own word outranks any declaration, in both directions

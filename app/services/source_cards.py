@@ -397,13 +397,14 @@ def _v7_rows(db: Session) -> tuple[dict[str, dict], dict]:
         sensor = sensor_of(p)
         when = _iso(event_time or created_at)
         c = cells.setdefault((route, engine, sensor), {"rows": 0, "traded": 0, "refused_by_mode": 0,
-                                                       "first": None, "last": None,
+                                                       "first": None, "last": None, "traded_last": None,
                                                        "refused_first": None, "refused_last": None})
         c["rows"] += 1
         c["first"] = c["first"] or when
         c["last"] = when or c["last"]
         if status in TRADED:
             c["traded"] += 1
+            c["traded_last"] = when or c["traded_last"]
         if _refusal_kind(reason) == "mode":
             c["refused_by_mode"] += 1
             c["refused_first"] = c["refused_first"] or when
@@ -569,7 +570,7 @@ def build_group_a(v7_trades: list[dict], v7_info: dict, v18_trades: list[dict], 
 
     def facts_for(route, engine, sensor):
         """v7's mirrored decision rows for one cell (rows, traded, refusals by mode)."""
-        acc = {"rows": 0, "traded": 0, "refused_by_mode": 0, "first": None, "last": None,
+        acc = {"rows": 0, "traded": 0, "refused_by_mode": 0, "first": None, "last": None, "traded_last": None,
                "refused_first": None, "refused_last": None}
         for (r, e, s), c in v7_cells.items():
             if r != route or (route == "independent_bot" and e != engine) or (
@@ -577,8 +578,9 @@ def build_group_a(v7_trades: list[dict], v7_info: dict, v18_trades: list[dict], 
                 continue
             for k in ("rows", "traded", "refused_by_mode"):
                 acc[k] += c[k]
-            for k, pick in (("first", min), ("refused_first", min), ("last", max), ("refused_last", max)):
-                got = [x for x in (acc[k], c[k]) if x]
+            for k, pick in (("first", min), ("refused_first", min), ("last", max), ("refused_last", max),
+                            ("traded_last", max)):
+                got = [x for x in (acc[k], c.get(k)) if x]
                 acc[k] = pick(got) if got else None
         return acc
 
@@ -840,13 +842,15 @@ def engine_state(card: dict, engines, arm) -> dict:
     if said is None:
         return {"state": REGISTERED_ONLY, "state_from": src,
                 "state_note": listed + f"; whether the engine is armed or dry is not in the heartbeat ({ARM_KEY} absent)"}
-    last_row = _parse((card.get("decisions") or {}).get("last"))
+    # a NEW ORDER after the pause contradicts it (a traded decision row); a row that only closes an old
+    # position does not
+    last_row = _parse((card.get("decisions") or {}).get("traded_last"))
     when = _parse(said["at"])
     if said["word"] == "PAUSED" and last_row is not None and when is not None and last_row > when:
         return {"state": UNKNOWN, "state_from": "a declaration the stored rows contradict",
-                "state_note": (f"declared PAUSED on {when:%d %b %Y %H:%M} UTC, but a decision row from this engine "
-                               f"arrived on {last_row:%d %b %Y %H:%M} UTC — a dry engine posts nothing, so the "
-                               f"declaration no longer holds")}
+                "state_note": (f"declared PAUSED on {when:%d %b %Y %H:%M} UTC, but this engine's decision row of "
+                               f"{last_row:%d %b %Y %H:%M} UTC placed an order — a dry engine places nothing, so "
+                               f"the declaration no longer holds")}
     return {"state": f"{said['word']} — DECLARED, NOT MEASURED",
             "state_from": f"{said['source']} — recorded {when:%d %b %Y %H:%M} UTC",
             "state_note": listed + f". The heartbeat says REGISTERED only; it does not report an engine's arm "

@@ -27,7 +27,8 @@ trades the lane plan directly on demo, no shadow; `lane-live-v3` armed on 528344
   — ARMED or PAUSED (DRY RUN); without it the card prints what was DECLARED, with who said it and when, as
   `PAUSED — DECLARED, NOT MEASURED` / `ARMED — DECLARED, NOT MEASURED`; an engine with no declaration reads
   `REGISTERED — ARM NOT REPORTED`. **A declared pause is withdrawn (UNKNOWN) the moment a decision row from that
-  engine arrives after it** — a dry engine posts nothing. A stale heartbeat is UNKNOWN as before.
+  engine PLACES AN ORDER after it** — a dry engine places nothing (a later row that only closes an old position
+  does not count). A stale heartbeat is UNKNOWN as before.
 - Stored times are normalised to UTC (`_iso`), so a month or a day cut is UTC whatever zone the database
   session returns.
 - Tests: 3 new, 3 moved with their reason (seven named cards; REGISTERED is not ARMED). 26 in the file.
