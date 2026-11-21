@@ -771,6 +771,97 @@ def wipe_series(db: Session, symbol: str, tf: str, dry_run: bool = True,
     return {**out, "deleted": n}
 
 
+# ── v5.215 — THE PROOF A REPAIR NEEDS: IS THIS WRONG-STAMP ROW A COPY? ──
+#
+# After the broker's clock was understood (v5.213) and the bot side
+# back-filled 4h and 1d for thirteen instruments on the corrected reporter
+# (2026-11-21, 211,493 bars), every series holds its bars on the right
+# stamp AND, beside them, the old rows on a wrong one: an hour early
+# (winter bars converted with the summer offset), an hour late (the gap
+# weeks through Europe/Athens, and the 2026-08-20 incident), or two to
+# three hours late (written with no offset at all).
+#
+# A wrong-stamp row may be removed ONLY when it is proven to be a copy:
+#   - its season is decided (not within two hours of a clock change);
+#   - its stamp is off the grid the broker's clock gives for that season;
+#   - a row exists at one of the four distances a wrong offset produces,
+#     that row IS on the right grid, and all FIVE values are identical.
+# Then the bar loses nothing: the same five numbers stay, on the stamp
+# the best-known rule gives. A row with no such partner, or whose partner
+# holds another value, is LEFT and named — never judged here.
+#
+# 4h and 1d only. On 1h and below a one-hour shift lands on another bar's
+# slot, so "off the grid" does not exist and this proof cannot tell a late
+# bar from a right one. It refuses those timeframes rather than guess.
+#
+# This function only READS. The deletion is `purge_ids`, with the ids
+# this function proved — it never selects its own victims.
+COPY_SHIFTS_S = (3600, -3600, -7200, -10800)
+COPY_PROOF_TFS = ("4h", "1d")
+_FIVE = ("open", "high", "low", "close", "volume")
+
+
+def copy_proof(db: Session, symbol: str, tf: str) -> dict:
+    """Every wrong-stamp row of one series, sorted into: a proven copy
+    (its id is returned), a row whose partner holds another value, a row
+    with no partner. Reads only."""
+    if not symbol or not tf:
+        raise ValueError("copy_proof needs an explicit symbol AND timeframe "
+                         "— there is no sweep-everything mode")
+    if tf not in COPY_PROOF_TFS:
+        raise ValueError(f"copy_proof reads {' and '.join(COPY_PROOF_TFS)} only: on {tf} a one-hour shift "
+                         f"lands on another bar's slot, and a late bar cannot be told from a right one")
+    from collections import Counter
+
+    rows = _rows(db, symbol, tf)
+    period, exp = PERIOD_S[tf], expected_residues(tf)
+    by_ts = {_epoch(r.ts): r for r in rows}
+
+    def season_of(e):
+        word = is_summer(by_ts[e].ts)
+        return None if word is None else ("summer" if word else "winter")
+
+    def on_grid(e):
+        word = season_of(e)
+        return word is not None and e % period == exp[word]
+
+    def five(r):
+        return (r.open, r.high, r.low, r.close, float(r.volume or 0))
+
+    right = undecided = 0
+    copies, kinds, differs, examples = [], Counter(), Counter(), []
+    for e, r in by_ts.items():
+        word = season_of(e)
+        if word is None:
+            undecided += 1
+            continue
+        if e % period == exp[word]:
+            right += 1
+            continue
+        label = f"{word} at {e % period}"
+        partners = [(d, by_ts[e + d]) for d in COPY_SHIFTS_S if (e + d) in by_ts and on_grid(e + d)]
+        same = [d for d, p in partners if five(p) == five(r)]
+        if same:
+            copies.append(r.id)
+            kinds[f"{label}: COPY of the bar {same[0]:+d}s away"] += 1
+            continue
+        if partners:
+            p = partners[0][1]
+            which = "+".join(name for name, a, b in zip(_FIVE, five(r), five(p)) if a != b)
+            differs[which] += 1
+            kinds[f"{label}: PARTNER HAS ANOTHER {which.upper()}"] += 1
+        else:
+            kinds[f"{label}: NO PARTNER"] += 1
+        if len(examples) < 5:
+            examples.append({"ts": r.ts, "close": r.close, "partner": bool(partners)})
+    wrong = sum(kinds.values())
+    left = wrong - len(copies)
+    return {"symbol": symbol, "tf": tf, "rows": len(rows), "right": right, "undecided": undecided,
+            "wrong": wrong, "copies": copies, "not_copy": left, "kinds": dict(sorted(kinds.items())),
+            "differs": dict(differs), "examples": examples, "calendar": BROKER_TZ_NAME,
+            "state": ("CLEAN" if wrong == 0 else "ALL_COPIES" if left == 0 else "SOME_NOT_COPIES")}
+
+
 def purge_ids(db: Session, ids: list[int]) -> int:
     """Delete exactly these rows. Takes ids the report produced — it
     never selects its own victims."""

@@ -1,3 +1,40 @@
+## 5.215 — THE CANDLE REPAIR TOOL: a wrong-stamp row is removed only when it is a PROVEN copy of a right-stamp row
+
+**No schema change. No migration.** No gate, threshold, lane decision or engine changes. **Deploying this release
+deletes nothing**: the tool runs only when Shyam runs it, and deletes only with `--apply --yes` and a fresh backup.
+
+    cd /srv/brotherbot && git pull --ff-only && docker compose build --no-cache app && docker compose up -d app && sleep 60 && docker compose exec -T app python -c "import app; print(app.__version__)"
+
+(As always: after a read-only witness, or as the self-checking block in `docs/RUNBOOK_2026-11-21.md`.)
+
+- **In plain words.** For months the reporter stamped some bars on the wrong hour. The corrected reporter has now
+  sent every bar again on the right hour (211,493 bars, 2026-11-21 18:06–18:10 UTC). So thirteen instruments hold
+  many daily and 4-hour bars TWICE: once right, once wrong. This tool removes the wrong one — and only when it
+  can prove the right one is there with exactly the same numbers. A bar never loses its data.
+- **`candle_audit.copy_proof(db, symbol, tf)` (reads only).** A wrong-stamp row is a proven copy when: its season
+  is decided (not within two hours of a clock change); its stamp is off the grid `broker_clock` gives for that
+  season; and a row at +1h, −1h, −2h or −3h from it IS on that grid with all five values identical. Everything
+  else is LEFT and named: `NO PARTNER`, or `PARTNER HAS ANOTHER <FIELD>` saying which value differs.
+- **4h and 1d only.** On 1h and below a one-hour shift lands on another bar's slot; "off the grid" does not
+  exist there and the proof refuses rather than guess. The gap weeks on those timeframes are a separate plan.
+- **`python -m scripts.repair_candle_copies --symbols …`** — a dry run by default. It deletes only with
+  `--apply`, `--yes` and `--dump-file`: a backup the container can see (`./backups` on the host is `/backups`),
+  written in the last 6 hours, and mentioning the symbol; otherwise that series is SKIPPED and named. Symbols must
+  be named; there is no "all". The one delete it uses is the existing `purge_ids`, with the ids the proof
+  returned. After each series it proves again and prints whether the right-stamp count is unchanged. Per series
+  it ends with one word: REPAIRED, READY (dry run), NOT YET (n rows are not a proven copy), or SKIPPED.
+- **A LIMIT, STATED.** "Right stamp" is the grid of the best-known rule (New York + 7 h), witnessed back to 2016.
+  For older bars the tool still only removes a row whose identical twin stays, so no data is lost either way; but
+  which of the two stamps is true before 2016 is not witnessed.
+- **POPULATION BOUNDARY.** The day the tool is applied, every reader of 1d and 4h on those instruments sees one
+  bar per day and six per trading day instead of doubled ones: Market Outlook gives US100, US30, EURUSD and
+  USDJPY a call again, and the swing lane's inputs change. Write the date beside this entry when it runs.
+- Tests: `tests/test_candle_repair_5215.py` (9) — the three kinds of copy and the two that are not; the gap week
+  (the LATE row goes, the reverse of the old calendar); refusal of fine timeframes; 4h on its own grid; the dry
+  run deletes nothing; `--apply` without `--yes`, without a backup, with the wrong backup, with a stale backup;
+  exactly the proven copies go, every right-stamp row stays, a second run deletes nothing; a series whose wrong
+  rows are all copies ends REPAIRED; no new delete path anywhere.
+
 ## 5.214 — LANE CELLS COUNTED BY PLANS (`lane-cells-v2`), beside the bar count; reporter 1.12.1 — a tick is a witness only if it advances
 
 **No schema change. No migration.** No gate, threshold, lane decision or engine changes. v1 is not edited.
@@ -87,6 +124,11 @@ guard puts the app DOWN on a missing column):
 box by the bot side (both services, one restart each). The platform accepts 1.11.0 and 1.12.0 heartbeats alike.
 No gate, threshold, lane decision or engine changes. No deletion: **the stored candles are NOT repaired by this
 release.**
+
+> **CORRECTION, 2026-11-21 16:50 UTC (left as written below, annotated here): this entry says trade times were
+> stamped one hour late in the gap weeks. They were not. `trades.open_time` and `close_time` are the platform's
+> own clock at the heartbeat that first shows the position; the reporter's converted deal time feeds only the
+> `session` label. Checked on twenty trades against v7's journal (OPEN_ITEMS, same date). Only CANDLES were late.
 
 - **In plain words.** The broker's server clock is seven hours ahead of New York. It goes to winter time when the
   US does (1 November 2026), not when Europe does (25 October). Our reporter and our audit both believed it
