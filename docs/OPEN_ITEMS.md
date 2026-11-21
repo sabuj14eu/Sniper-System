@@ -1,3 +1,34 @@
+## 2026-11-21 (18:50 UTC) — REPORTER 1.12.1 IS LIVE; THE BACK-FILL RAN (211,493 bars); BUILT: 5.215, THE CANDLE REPAIR TOOL. Shyam: "after finish then marge then give command"
+From the bot side's messages of 17:00 and 18:30 UTC, relayed by Shyam. Notes:
+`docs/MESSAGE_TO_BOT_SIDE_2026-11-21_J.md`, `docs/MESSAGE_TO_TERMINAL_2026-11-21_E.md`. **Nothing has been deleted.**
+- **DONE, witnessed by the bot side on the Windows box:** reporter **1.12.1** on both services (hash
+  `5a96e41a…3448bc92`, verified against our `.sha256`), validated `America/New_York+7h` against +2h at 17:03:34
+  and 17:03:41 UTC; the stale-market warnings are gone. **The Friday-close exposure of 1.12.0 is closed.**
+  (1.12.0's first 46 minutes were clean too: no ERROR, DISAGREE, SKIPPED or HELD.)
+- **DONE — THE BACK-FILL, on 1.12.1 from `mt5:52834417`, 18:06:55–18:10:37 UTC, 13,000 bars asked, stored 4h /
+  1d:** USTEC 13,000 / 3,694 · US30 13,000 / 3,694 · EURUSD 13,000 / 13,000 · USDJPY 13,000 / 13,000 · USDCHF
+  13,000 / 13,000 · AUDUSD 13,000 / 8,724 · GBPUSD 13,000 / 8,714 · NZDUSD 13,000 / 8,529 · USDCAD 2,940 / 490 ·
+  LTCUSD 13,000 / 5,099 · SOLUSD 4,135 / 689 · XRPUSD 4,136 / 689 · DXY_Z6 3,392 / 568. **Total 211,493; no
+  sent-against-stored mismatch.** The four shallow ones are all the terminal holds. **Until the repair runs
+  these series hold MORE doubled bars than before.**
+- **THE BOT SIDE'S CAUTION ON DXY:** the back-fill is `DXY_Z6`'s own stitched contract history; a right-stamp bar
+  there can carry another contract's price. Answered: the tool treats DXY by the same rule — a wrong-stamp row
+  goes only when its right-stamp partner holds the same five values; otherwise it stays and DXY reads NOT YET.
+- **THEIR LAYER 0.5.0:** the veto reads `own_history_plans` (20 plans, 20 days, never when backed off); NVDA and
+  US100 auto-v1 leave NEGATIVE_HISTORY, US100 session-v1 BUY stays negative by plans; both sides now say "the
+  first FILLED bar speaks". They read `verdict` as the object it is; our note had called it a word.
+- **BUILT — 5.215 (CHANGELOG): `candle_audit.copy_proof` and `scripts/repair_candle_copies.py`.** Dry run by
+  default; deletes only with `--apply --yes` and a backup of those rows under six hours old that mentions the
+  symbol; 4h and 1d only; proves again after each series; one word per series.
+- **OWED BY SHYAM'S PASTES (runbook, "THE CANDLE REPAIR"):** R1 the deploy's last line `5.215`; R2 the dry run;
+  R3 the backup line and the repair's PER SERIES lines. **From those lines, and only from them:** "repaired" per
+  series to the bot side (its UNFIT list) and to the Terminal (its SERIES FAULT check); the date beside the
+  population boundary of CHANGELOG 5.215; the reaction ledgers may then be started on Shyam's word.
+- **NOT COVERED BY THIS REPAIR:** 1h and below, and every instrument outside the thirteen (GOLD, SILVER, BTC, ETH,
+  NVDA, AAPL …) — their gap weeks are one hour late too. Its own plan, next.
+
+---
+
 ## 2026-11-21 (16:50 UTC) — 5.214 IS ON THE BOX. REPORTER 1.12.0 SEEN FROM THE PLATFORM: the account fields arrive, the week's last bar is here. THE PROOF OF THE 26 SERIES: 24,055 copies, 12,615 that wait for a back-fill. A CLAIM OF MINE WITHDRAWN: trade times were never one hour late
 From Shyam's paste (the read-only block of the runbook, whole this time, and the deploy's last line `5.214`).
 Notes: `docs/MESSAGE_TO_BOT_SIDE_2026-11-21_I.md`, `docs/MESSAGE_TO_TERMINAL_2026-11-21_D.md`. **Nothing was deleted.**
