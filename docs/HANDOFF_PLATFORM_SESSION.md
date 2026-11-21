@@ -1067,6 +1067,18 @@ Read this after §15b; where it disagrees with older sections, this wins.
   document it cites differ, the document is the spec and the difference is reported, never silently resolved.
 - **Not witnessed:** 5.217 on the box. The first read is the five "finding if" lines of the OPEN_ITEMS entry.
 
+## 15l. ADDENDUM — v5.218 (2026-11-21, 22:10 UTC): THE NEW PAGE ANSWERED 500 ON THE BOX; A CARD ONLY THE BOX DRAWS
+
+- **The fault.** `/sources` failed on its first load on the box. One card (the session caller's) exists only
+  when its rows are mirrored; it was hand-built, lacked a key, and no test or screenshot had ever drawn it.
+- **The law it cost.** A branch that depends on rows existing must be SEEDED in a test before the page is called
+  tested. "Every card renders" was said of a database I wrote myself. And one shape per kind of object: a dict
+  written by hand beside a builder is the next missing key — complete it against the builder's own shape.
+- **The tool that would have caught it, now in the tests:** render the page's template under Jinja's
+  `StrictUndefined`. Default Jinja turns a missing attribute into a silent blank in an `{% if %}` and into a
+  crash in a `format` — the first hides the fault, the second ships it.
+- **State:** 5.218 built and merged on Shyam's standing word for this page; not witnessed on the box.
+
 ## 16. PASTE THIS AS THE FIRST MESSAGE OF THE NEW WINDOW (written for v5.200, 2026-11-10; the box is at 5.201 — read §15b, and for the two defined jobs use docs/NEXT_WINDOW_PROMPTS.md instead)
 
 > You are continuing the PLATFORM session for the Brother Bot / Sniper System (SignalMesh) — the UI side, plus

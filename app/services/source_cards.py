@@ -164,6 +164,28 @@ def outcome_stats(values: list[float], unit: str) -> dict:
     return out
 
 
+# v5.218 — ONE SHAPE FOR EVERY CARD. 5.217 built the session caller's card by hand beside the shared
+# builders and left out one key (`per`); the template formatted it as a number and the whole page
+# answered 500 on the box, where session-caller rows exist — and on no test, where none did. A card
+# is now COMPLETED against this shape wherever it is built and again where it is served, so a key a
+# builder forgets prints UNKNOWN and can never take the page down. A test holds every card's keys equal.
+CARD_EXTRAS = {"id": "", "slot": "", "group": "", "name": "", "extra": False, "technical": "", "born": UNKNOWN,
+               "decides": UNKNOWN, "login": "", "arm": "", "route": "", "engine": "", "sensor": "",
+               "costs": UNKNOWN, "record": UNKNOWN, "currency": "", "first": None, "last": None,
+               "open_now": 0, "other_status": 0, "trades": 0, "decisions": None, "sensor_rows": None,
+               "symbols": [], "proposed": None, "last_written": None, "days": None, "days_floor": DAYS_FLOOR,
+               "bars": None, "evidence_why": ""}
+
+
+ACCOUNT_SHAPE = {"login": "", "rows": 0, "names": [], "currency": "", "trade_mode": None,
+                 "login_source": UNKNOWN, "label_differs": False}
+
+
+def complete(card: dict) -> dict:
+    """The card with every key the page reads. What the builder gave wins; what it did not is UNKNOWN."""
+    return {**outcome_stats([], card.get("unit") or "R"), **CARD_EXTRAS, **card}
+
+
 def expected_comments(signal_id: str) -> set[str]:
     """The broker comment v7's bridge stamps for a signal id — `BS_` + md5(…)[:8] — under the spellings
     this platform has seen the id arrive in. Counted on the box 2026-11-21: all 81 commented trades equal
@@ -494,7 +516,8 @@ def build_group_a(v7_trades: list[dict], v7_info: dict, v18_trades: list[dict], 
         for c in cells:
             card = {"id": slot["id"], "slot": slot["id"], "group": "A", "name": slot["name"],
                     "extra": not c["own"], "born": slot["born"], "decides": slot["decides"],
-                    "costs": COSTS_A, "record": RECORD_A, **c}
+                    "costs": COSTS_A, "record": RECORD_A,
+                    **{k: v for k, v in c.items() if k != "own"}}       # `own` is `extra`, said once
             if c["arm"] == "v7":
                 card["decisions"] = facts_for(c["route"], c["engine"], c["sensor"])
             if slot["id"] == "A6":
@@ -503,7 +526,7 @@ def build_group_a(v7_trades: list[dict], v7_info: dict, v18_trades: list[dict], 
                     card["decides"] = "the v18 brain's six-agent council"
                 elif c["arm"] == "v7":
                     card["decides"] = "v7's own gates"
-            cards.append(card)
+            cards.append(complete(card))
     return {"cards": cards, "ledgers": ledgers}
 
 
@@ -581,9 +604,9 @@ def build_group_b(plan_rows: list[tuple], proposed: dict[str, int], last_written
             "proposed": proposed.get(engine), "last_written": last_written.get(engine),
             "symbols": [{"symbol": s, **plan_block(rows)} for s, rows in
                         sorted(symbols.items(), key=lambda kv: kv[0])]})
-    if session_caller and session_caller["plans"]:
+    if session_caller and session_caller["proposed"]:
         cards.append({**session_caller, "id": f"B{len(cards) + 1}", "group": "B"})
-    return {"cards": cards}
+    return {"cards": [complete(c) for c in cards]}
 
 
 def _session_caller(db: Session) -> dict | None:
@@ -598,26 +621,25 @@ def _session_caller(db: Session) -> dict | None:
             if _is_session_caller(rp if isinstance(rp, dict) else {})]
     if not rows:
         return None
-    done = [o for o, _ts in rows if (o or "").lower() in ("win", "loss", "be")]
-    wins = sum(1 for o in done if o.lower() == "win")
-    n = len(done)
+    done = [(o or "").lower() for o, _ts in rows if (o or "").lower() in ("win", "loss", "be")]
+    wins, n = done.count("win"), len(done)
     times = sorted(_iso(ts) for _o, ts in rows if ts is not None)
-    ci = list(wilson_ci(wins, n)) if n else None
-    return {"name": "Brain · session caller", "engine": "session_caller", "extra": False, "login": PAPER,
+    # the SAME builder as a lane card, on an empty list, so the shape is the shared one; then only what
+    # the mirror really holds is filled in. It holds win / loss / be for a call — not its R.
+    return {**plan_block([]),
+            "name": "Brain · session caller", "engine": "session_caller", "extra": False, "login": PAPER,
             "technical": "session_caller rows under system v18 (not a Pine alert) · counted by posted calls",
             "born": "the brain's session caller, three times a day", "decides": "nobody — paper",
             "costs": "UNKNOWN — the mirror carries a call's win or loss, not what it cost",
             "record": "a forward paper record kept by the brain; mirrored here",
-            "unit": "R", "n": n, "wins": wins, "losses": sum(1 for o in done if o.lower() == "loss"),
-            "flat": sum(1 for o in done if o.lower() == "be"),
-            "win_rate": round(wins / n * 100, 1) if n else None, "ci": ci,
-            "avg_win": None, "avg_loss": None, "break_even": None, "net": None,
-            "evidence": evidence_word(n), "evidence_why": "",
+            "n": n, "wins": wins, "losses": done.count("loss"), "flat": done.count("be"),
+            "win_rate": round(wins / n * 100, 1) if n else None, "ci": list(wilson_ci(wins, n)) if n else None,
+            "evidence": evidence_word(n),
             "reading": ("the mirror stores win / loss for a call, not its R — net and break-even are UNKNOWN "
                         "here, so the win rate cannot be read against anything on this page"),
-            "days": len({t[:10] for t in times}), "days_floor": DAYS_FLOOR, "bars": None,
+            "days": len({t[:10] for t in times}), "bars": None,
             "first": times[0] if times else None, "last": times[-1] if times else None,
-            "proposed": len(rows), "plans": len(rows), "last_written": times[-1] if times else None, "symbols": []}
+            "proposed": len(rows), "last_written": times[-1] if times else None, "symbols": []}
 
 
 # ── GROUP C — not a source ───────────────────────────────────────────
@@ -664,6 +686,7 @@ def compute(db: Session, v7_login: str | None = None, v18_login: str = V18_LOGIN
     v7_info["login_source"] = login_source
     v7_info["label_differs"] = bool(hb_login) and str(hb_login) != V7_LOGIN and login_source.startswith("the v7")
     v18_info["login_source"] = "a configured label, checked against the brain mirror's executor_account on each link"
+    v18_info["label_differs"] = False
     orders, v7_cells = _v7_rows(db)
     v18_signals = _v18_signal_cells(db, [t["signal_row"] for t in v18_trades if t["signal_row"]])
     a = build_group_a(v7_trades, v7_info, v18_trades, v18_info, orders, v7_cells, v18_signals,
@@ -756,6 +779,8 @@ def page(db: Session, now: datetime) -> dict:
     if snap is None:
         return out
     brain = latest_status(db)
+    snap["group_a"] = [complete(c) for c in snap["group_a"]]
+    snap["group_b"] = [complete(c) for c in snap["group_b"]]
     for card in snap["group_a"]:
         _span(card, now)
         card.update(gate_words(card, gate, brain))
@@ -785,6 +810,10 @@ def page(db: Session, now: datetime) -> dict:
         for s in card.get("symbols") or []:
             _span(s, now)
     for led in snap["ledgers"]:
+        # the same rule as a card: every key the page reads exists, and what nobody gave is UNKNOWN
+        led["account"] = {**ACCOUNT_SHAPE, **(led.get("account") or {})}
+        for k, v in (("copies_set_aside", 0), ("comment_checks", {}), ("witness", None), ("unmatched", [])):
+            led.setdefault(k, v)
         for t in led["unmatched"]:
             t["opened_label"], t["closed_label"] = _day(t.get("opened")), _day(t.get("closed"))
         led["cards"] = [{"id": c["id"], "technical": c["technical"], "trades": c["trades"], "extra": c["extra"]}

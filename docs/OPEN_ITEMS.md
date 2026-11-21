@@ -1,3 +1,22 @@
+## 2026-11-21 (22:10 UTC) — A FAULT OF OURS: `/sources` ANSWERED 500 ON THE BOX AFTER THE 5.217 DEPLOY. FIXED IN 5.218; NOT YET SEEN ON THE BOX
+From Shyam's paste: `Internal Server Error - https://app.signalmesh.dev/sources`.
+- **WHAT HAPPENED.** 5.217 was deployed (his paste implies it; the version line itself was not pasted back) and
+  the new page failed on first sight. Cause, reproduced locally: the card for the brain's session caller — drawn
+  only when its rows are mirrored, which is always true on the box and was never true in a test — was built by
+  hand and lacked one key (`per`). CHANGELOG 5.218 has symptom, cause, why the tests missed it, fix.
+- **WHAT WAS SAID AND WAS NOT TRUE.** The 5.217 acceptance summary read "all six GROUP A cards … all four GROUP B
+  cards … Pass". True of the seeded database. The box draws a fifth GROUP B card, and that one had never been
+  rendered anywhere. "Tested" meant "tested on rows I wrote".
+- **NOT YET KNOWN:** whether that key is the ONLY fault the box's rows reach. The read-only log line handed to
+  Shyam says which error the box raised; if it names anything but `'dict object' has no attribute 'per'`, that
+  paste comes before any deploy. 5.218 also renders the template under StrictUndefined over the other
+  real-row branches (a posted MT5 sensor, a second cell), which is as far as a local database can go.
+- **OWED:** his paste of the log line, of the 5.218 deploy, and of the read-only card block — then the five
+  "finding if" lines of the 5.217 entry below, which still stand.
+- **NOTHING ELSE WAS AFFECTED:** no row was written by 5.217 or 5.218; no other page imports this code.
+
+---
+
 ## 2026-11-21 (21:50 UTC) — 5.217 MERGED (pull request 123, `3c9184f`); NOT YET ON THE BOX. THE BOT SIDE ASKS ONE READ-ONLY CUT BEFORE ANY LANE CELL IS ARMED
 From Shyam's relay of the bot side's message (about 21:40 UTC) and his question whether Source Cards is a menu
 entry. Note: `docs/MESSAGE_TO_BOT_SIDE_2026-11-21_N.md` (it holds the block).
