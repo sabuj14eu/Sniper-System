@@ -35,6 +35,18 @@ class MT5Account(Base):
     equity: Mapped[float] = mapped_column(Float, default=0.0)
     free_margin: Mapped[float] = mapped_column(Float, default=0.0)
     floating_pnl: Mapped[float] = mapped_column(Float, default=0.0)
+    # v5.213 (the Terminal's change B, approved by Shyam 2026-11-21) — three
+    # values the reporter reads off `mt5.account_info()` and, from reporter
+    # 1.12.0, sends. NULL means "never reported", and a reader shows NOT
+    # AVAILABLE: nothing here is derived (used margin is NOT equity minus
+    # free margin) and DEMO / LIVE comes only from the broker's own
+    # trade_mode (0 demo, 1 contest, 2 real).
+    # MIGRATION: ALTER TABLE mt5_accounts ADD COLUMN IF NOT EXISTS used_margin DOUBLE PRECISION;
+    #            ALTER TABLE mt5_accounts ADD COLUMN IF NOT EXISTS margin_level DOUBLE PRECISION;
+    #            ALTER TABLE mt5_accounts ADD COLUMN IF NOT EXISTS trade_mode INTEGER;
+    used_margin: Mapped[float | None] = mapped_column(Float, nullable=True)
+    margin_level: Mapped[float | None] = mapped_column(Float, nullable=True)
+    trade_mode: Mapped[int | None] = mapped_column(Integer, nullable=True)
     currency: Mapped[str] = mapped_column(String(8), default="USD")
     last_heartbeat_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     # Sweeper flag: one bot-offline notification per outage, not one per minute.

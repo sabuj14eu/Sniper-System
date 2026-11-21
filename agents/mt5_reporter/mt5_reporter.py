@@ -74,7 +74,7 @@ POST_RETRIES = int(os.environ.get("BB_POST_RETRIES", "3"))
 # Backoff 2s/4s/8s spans a container restart.
 RETRY_STATUSES = (429, 500, 502, 503, 504)
 CANDLE_SYMBOLS = [s.strip() for s in os.environ.get("BB_CANDLE_SYMBOLS", "").split(",") if s.strip()]
-REPORTER_VERSION = "1.11.0"
+REPORTER_VERSION = "1.12.0"
 SCRIPT_PATH = os.path.abspath(__file__)
 # ---------------------------------------------------------------------------
 
@@ -205,24 +205,49 @@ def detect_broker_offset() -> int:
     return best * 3600
 
 
-# ── PER-BAR CONVERSION (v1.5.0) ────────────────────────────────────────
-# A SCALAR OFFSET CANNOT CONVERT A MULTI-YEAR SERIES. The broker runs
-# EET/EEST and MT5 returns history in server WALL-CLOCK time, so the
-# seasonal hour is inside the data. Subtracting one number from a
-# 5000-bar backfill is an hour wrong for every bar of the opposite
-# season EVEN WHEN DETECTION SUCCEEDS — which is how a database full of
-# tidy, self-consistent, half-wrong candles was built without anyone
-# seeing an error. So each bar is converted through the broker's own DST
-# calendar, and the detected offset is demoted to what it should always
-# have been: a VALIDATOR that the configured timezone matches reality.
-BROKER_TZ_NAME = os.environ.get("BB_BROKER_TZ", "Europe/Athens")
+# ── PER-BAR CONVERSION (v1.5.0; the calendar corrected in v1.12.0) ─────
+# A SCALAR OFFSET CANNOT CONVERT A MULTI-YEAR SERIES. MT5 returns history
+# in server WALL-CLOCK time, so the seasonal hour is inside the data.
+# Subtracting one number from a 5000-bar backfill is an hour wrong for
+# every bar of the opposite season EVEN WHEN DETECTION SUCCEEDS — which is
+# how a database full of tidy, self-consistent, half-wrong candles was
+# built without anyone seeing an error. So each bar is converted through
+# the broker's own DST calendar, and the detected offset is demoted to
+# what it should always have been: a VALIDATOR that the configured
+# calendar matches reality.
+#
+# v1.12.0 — THE CALENDAR WAS THE WRONG ONE. v1.5.0 to v1.11.0 converted
+# through Europe/Athens (EET/EEST). The broker's server keeps NEW YORK +
+# 7 HOURS: its day ends at 17:00 New York, and it changes on the US
+# dates. This file's own log proved it on the box: on 2026-11-01 the last
+# "offset detected: +3h" line is 06:22:48 UTC and the first "CHANGED …
+# now reads +2h" is 06:55:13 UTC — the morning of the US change, a week
+# after Europe's. For that week, and for about three weeks every March,
+# Athens says +2h while the server is at +3h, so every bar and every
+# trade time was stamped ONE HOUR LATE — live, and again in every
+# back-fill, in every year. Uniform inside those weeks, so nothing that
+# checks a series against itself could see it.
+#   The rule: server wall clock − BROKER_SHIFT_H hours IS the reference
+#   zone's wall clock, and the reference zone's calendar gives UTC.
+#   BB_BROKER_TZ names the reference zone (default America/New_York) and
+#   BB_BROKER_TZ_SHIFT_H the shift (default 7 for New York, 0 for any
+#   other zone — so a broker truly on Eastern European time is
+#   BB_BROKER_TZ=Europe/Athens and nothing else).
+# The platform holds the same rule in app/services/broker_clock.py; a
+# platform test keeps the two copies equal.
+BROKER_REF_TZ_NAME = os.environ.get("BB_BROKER_TZ", "America/New_York")
+BROKER_SHIFT_H = int(os.environ.get(
+    "BB_BROKER_TZ_SHIFT_H",
+    "7" if BROKER_REF_TZ_NAME == "America/New_York" else "0"))
+BROKER_TZ_NAME = (f"{BROKER_REF_TZ_NAME}{BROKER_SHIFT_H:+d}h" if BROKER_SHIFT_H
+                  else BROKER_REF_TZ_NAME)
 try:
     from zoneinfo import ZoneInfo
 
-    BROKER_TZ = ZoneInfo(BROKER_TZ_NAME)
+    BROKER_TZ = ZoneInfo(BROKER_REF_TZ_NAME)
 except Exception as _tz_exc:                    # pragma: no cover
     raise SystemExit(
-        f"cannot load timezone {BROKER_TZ_NAME!r}: {_tz_exc}. On Windows "
+        f"cannot load timezone {BROKER_REF_TZ_NAME!r}: {_tz_exc}. On Windows "
         f"the tz database is not part of the OS — run  pip install tzdata  "
         f"and start again. Do NOT fall back to a fixed offset: that is the "
         f"bug this version exists to remove.")
@@ -233,83 +258,163 @@ def server_epoch_to_utc(mt5_time: int) -> int:
     calendar.
 
     MT5 hands back a Unix value whose UTC rendering IS the server's wall
-    clock, so the value is re-read as broker-local time and converted
-    properly. A June bar moves by 3h and a January bar by 2h, which a
-    single subtraction can never do.
+    clock. BROKER_SHIFT_H hours earlier is the reference zone's wall
+    clock, and that zone's calendar converts it properly. A June bar
+    moves by 3h and a January bar by 2h, which a single subtraction can
+    never do — and a bar of late October moves by 3h too, which the
+    European calendar got wrong.
 
     Ambiguity at the autumn fall-back (one wall-clock hour occurs twice)
     resolves to the FIRST occurrence, matching MT5's own ordering."""
-    from datetime import datetime, timezone
+    from datetime import datetime, timedelta, timezone
 
-    wall = datetime.fromtimestamp(int(mt5_time), tz=timezone.utc)
-    local = wall.replace(tzinfo=BROKER_TZ, fold=0)
+    wall = datetime.fromtimestamp(int(mt5_time), tz=timezone.utc).replace(tzinfo=None)
+    local = (wall - timedelta(hours=BROKER_SHIFT_H)).replace(tzinfo=BROKER_TZ, fold=0)
     return int(local.timestamp())
 
 
-def validate_broker_tz(detected_offset_s: int) -> None:
-    """Does the configured timezone agree with the clock we just measured?
-    If not, every converted bar would be wrong by the difference, so the
-    agent refuses rather than writing them."""
+def calendar_offset_s(at_epoch: float | None = None) -> int:
+    """What the configured calendar says the server's UTC offset is, in
+    seconds, at a UTC instant (default: now)."""
     from datetime import datetime, timezone
 
-    expected = BROKER_TZ.utcoffset(datetime.now(timezone.utc).replace(tzinfo=None))
-    expected_s = int(expected.total_seconds())
+    at = datetime.fromtimestamp(time.time() if at_epoch is None else at_epoch,
+                                tz=timezone.utc)
+    return (int(at.astimezone(BROKER_TZ).utcoffset().total_seconds())
+            + BROKER_SHIFT_H * 3600)
+
+
+def validate_broker_tz(detected_offset_s: int) -> None:
+    """Does the configured calendar agree with the clock we just measured?
+    If not, every converted bar would be wrong by the difference, so the
+    agent refuses rather than writing them."""
+    expected_s = calendar_offset_s()
     if expected_s != detected_offset_s:
         raise SystemExit(
-            f"REFUSING TO RUN: timezone {BROKER_TZ_NAME!r} says the broker "
+            f"REFUSING TO RUN: the calendar {BROKER_TZ_NAME!r} says the broker "
             f"is {expected_s // 3600:+d}h right now, but this terminal's "
             f"clock measures {detected_offset_s // 3600:+d}h. One of them is "
             f"wrong, and converting bars with the wrong calendar mis-stamps "
-            f"history by the difference. Set BB_BROKER_TZ to the broker's "
-            f"actual timezone (IC Markets and most MT5 brokers are "
-            f"Europe/Athens = EET/EEST) and start again.")
-    log.info("broker timezone %s validated against a measured %+dh offset",
+            f"history by the difference. Set BB_BROKER_TZ (and, for a zone "
+            f"other than New York, BB_BROKER_TZ_SHIFT_H) to the broker's "
+            f"actual rule: a server whose day ends at 17:00 New York is the "
+            f"default, America/New_York with a shift of 7; a server on "
+            f"Eastern European time is BB_BROKER_TZ=Europe/Athens.")
+    log.info("broker calendar %s validated against a measured %+dh offset",
              BROKER_TZ_NAME, detected_offset_s // 3600)
 
 
-# Set when a re-validation disagrees with the offset in use. Candle
-# pushes stop; heartbeats continue. Cleared only by a restart, on
-# purpose: a clock that moved under a running process needs a human to
-# look, not an agent that quietly re-stamps.
+# Set when the calendar and the measured clock DISAGREE. Candle pushes
+# stop; heartbeats continue. Cleared only by a restart, on purpose: a
+# clock the calendar cannot explain needs a human to look, not an agent
+# that quietly re-stamps.
 CANDLE_PUSH_PAUSED = ""
+# Set for ONE cycle at a time around a calendar change, while the
+# terminal has not followed yet or cannot be measured. Not sticky: the
+# next cycle decides again.
+CANDLE_PUSH_HELD = ""
+# THE SERVER DOES NOT CHANGE ON THE STROKE. On 2026-11-01 New York fell
+# back at 06:00 UTC; this terminal still measured +3h at 06:22:48 and
+# first read +2h at 06:55:13. So for this long either side of a calendar
+# change a disagreement is EXPECTED and candles are held, not condemned.
+# Past it, a disagreement is a fault.
+CLOCK_CHANGE_WINDOW_S = int(float(os.environ.get("BB_CLOCK_CHANGE_WINDOW_H", "6")) * 3600)
+
+
+def calendar_change_near(now_epoch: float | None = None) -> bool:
+    """Does the calendar change its offset within CLOCK_CHANGE_WINDOW_S
+    of now, before or after?"""
+    now = time.time() if now_epoch is None else now_epoch
+    return (calendar_offset_s(now - CLOCK_CHANGE_WINDOW_S)
+            != calendar_offset_s(now + CLOCK_CHANGE_WINDOW_S))
 
 
 def verify_broker_offset() -> None:
-    """Re-check the clock every cycle. The offset used to be detected
-    ONCE at startup and trusted forever.
+    """Re-check the clock every cycle — AGAINST THE CALENDAR, which is
+    the check v1.5.0 to v1.11.0 made only at start.
 
-    Two ways that bites, and the second is the quiet one:
-    - a restart that lands inside a market break fixes a bad guess in
-      place for the whole run (the bot box's point);
-    - the broker server observes DST. Twice a year the offset changes
-      under a process that has been running for months, and every bar
-      pushed after the change is stamped an hour wrong — the same
-      corruption as the incident, from a cause no restart is involved
-      in at all.
+    What that cost (2026-10-25 to 2026-11-01): the process had been
+    running since before Europe changed its clocks. The old every-cycle
+    check compared the fresh measurement with the offset IN USE (+3h,
+    still true) and found nothing wrong, while the conversion asked a
+    calendar that had silently moved to +2h. A week of bars went out an
+    hour late with a green log.
 
-    So: re-validate, and if the answer CHANGED, stop pushing candles
-    and say so loudly. Adopting the new offset silently would be the
-    same sin in the other direction — nobody would ever learn the
-    clock moved. A failed re-validation (quiet market, no consensus)
-    is NOT a reason to stop: the offset in use was established by
-    consensus and nothing has contradicted it."""
-    global CANDLE_PUSH_PAUSED
-    if CANDLE_PUSH_PAUSED or os.environ.get("BB_BROKER_UTC_OFFSET", ""):
-        return                      # already halted, or pinned by a human
+    Every cycle now, one of:
+    - the measurement and the calendar AGREE. If that is a new offset,
+      the clock moved WITH its calendar: two witnesses, so it is adopted
+      and said loudly. (Before v1.12.0 this case stopped pushes until a
+      human restarted — four days without candles in November 2026 —
+      because the measurement was then the only witness of a change.)
+    - they DISAGREE within CLOCK_CHANGE_WINDOW_S of a calendar change:
+      the server has not followed yet (it took 55 minutes on 2026-11-01).
+      This cycle's candles are HELD and the next cycle asks again.
+    - they DISAGREE with no calendar change near: candle pushes STOP,
+      sticky. That is a wrong calendar or a wrong clock.
+    - nothing can be measured (quiet market, no consensus): if the
+      calendar still says the offset in use, carry on; if the calendar
+      has MOVED and nobody has confirmed it, hold this cycle's candles.
+    Bars whose own time falls inside the hours around a change are the
+    one thing no rule here can stamp for certain (the server's wall
+    clock repeats or skips an hour at a moment only the broker knows);
+    only 24/7 symbols trade then, and the platform's audit leaves those
+    bars undecided.
+    A human pin (BB_BROKER_UTC_OFFSET) replaces the measurement, never
+    the calendar: a pin the calendar has left stops pushes too."""
+    global CANDLE_PUSH_PAUSED, CANDLE_PUSH_HELD, BROKER_OFFSET_S
+    if CANDLE_PUSH_PAUSED:
+        return                      # already halted
+    CANDLE_PUSH_HELD = ""
+    cal = calendar_offset_s()
+    if os.environ.get("BB_BROKER_UTC_OFFSET", ""):
+        if cal != BROKER_OFFSET_S:
+            CANDLE_PUSH_PAUSED = (
+                f"the pinned broker offset is {BROKER_OFFSET_S // 3600:+d}h but "
+                f"the calendar {BROKER_TZ_NAME} now says {cal // 3600:+d}h. "
+                f"Candle pushes are STOPPED. Bars are converted through the "
+                f"calendar, so a pin it has left validates nothing: check the "
+                f"terminal clock, then remove or correct BB_BROKER_UTC_OFFSET "
+                f"and restart.")
+            log.error("%s", CANDLE_PUSH_PAUSED)
+        return
     try:
         fresh = detect_broker_offset()
     except OffsetUndetectable:
-        return                      # cannot re-check now; keep consensus
-    if fresh != BROKER_OFFSET_S:
+        if cal != BROKER_OFFSET_S:
+            CANDLE_PUSH_HELD = (
+                f"the calendar {BROKER_TZ_NAME} moved to {cal // 3600:+d}h "
+                f"(was {BROKER_OFFSET_S // 3600:+d}h) and the terminal cannot "
+                f"be measured right now — holding candles until a measurement "
+                f"confirms it")
+            log.warning("%s", CANDLE_PUSH_HELD)
+        return                      # cannot re-check now
+    if fresh != cal and calendar_change_near():
+        CANDLE_PUSH_HELD = (
+            f"the calendar {BROKER_TZ_NAME} says {cal // 3600:+d}h and the "
+            f"terminal measures {fresh // 3600:+d}h, within "
+            f"{CLOCK_CHANGE_WINDOW_S // 3600}h of a calendar change — the "
+            f"server has not followed yet; holding candles until they agree")
+        log.warning("%s", CANDLE_PUSH_HELD)
+        return
+    if fresh != cal:
         CANDLE_PUSH_PAUSED = (
-            f"broker offset CHANGED under a running process: was "
-            f"{BROKER_OFFSET_S // 3600:+d}h, now reads {fresh // 3600:+d}h "
-            f"(broker DST change?). Candle pushes are STOPPED so nothing "
-            f"is stamped on a clock nobody confirmed. Heartbeats continue. "
-            f"Pin BB_BROKER_UTC_OFFSET={fresh // 3600} and restart once you "
-            f"have checked the terminal clock, then audit anything pushed "
-            f"since the change.")
+            f"broker clock and calendar DISAGREE: the terminal measures "
+            f"{fresh // 3600:+d}h, the calendar {BROKER_TZ_NAME} says "
+            f"{cal // 3600:+d}h (offset in use was "
+            f"{BROKER_OFFSET_S // 3600:+d}h). Candle pushes are STOPPED so "
+            f"nothing is stamped on a clock nobody confirmed. Heartbeats "
+            f"continue. Check the terminal clock and the broker's DST rule "
+            f"(BB_BROKER_TZ, BB_BROKER_TZ_SHIFT_H), restart, then audit "
+            f"anything pushed since the two parted.")
         log.error("%s", CANDLE_PUSH_PAUSED)
+        return
+    if fresh != BROKER_OFFSET_S:
+        log.warning("broker clock MOVED WITH ITS CALENDAR: was %+dh, now %+dh — "
+                    "the terminal's measurement and the calendar %s agree, so "
+                    "candle pushes continue (bars are converted one by one "
+                    "through the calendar)", BROKER_OFFSET_S // 3600,
+                    fresh // 3600, BROKER_TZ_NAME)
+        BROKER_OFFSET_S = fresh
 
 
 def resolve_broker_offset() -> int:
@@ -417,8 +522,32 @@ def report_account(login: str) -> bool:
         # v1.9.0 — append-only: the server name and the instrument specs
         "server": str(getattr(info, "server", "") or ""),
         "specs": instrument_specs(),
+        # v1.12.0 (the Terminal's change B, approved 2026-11-21) —
+        # append-only: three values the terminal already reports and the
+        # platform could only mark NOT AVAILABLE. Read, never derived:
+        # used margin is NOT equity minus free margin. trade_mode is the
+        # broker's own word for the account: 0 demo, 1 contest, 2 real.
+        **account_extras(info),
     })
     return ok
+
+
+def account_extras(info) -> dict:
+    """margin, margin_level and trade_mode off `mt5.account_info()`. A
+    field the terminal does not offer is LEFT OUT, so the platform keeps
+    saying NOT AVAILABLE instead of receiving an invented zero."""
+    out = {}
+    for key, attr, cast in (("margin", "margin", float),
+                            ("margin_level", "margin_level", float),
+                            ("trade_mode", "trade_mode", int)):
+        val = getattr(info, attr, None)
+        if val is None:
+            continue
+        try:
+            out[key] = cast(val)
+        except (TypeError, ValueError):
+            continue
+    return out
 
 
 # ── IDENTITY (v1.7.0) ───────────────────────────────────────────────────────
@@ -602,6 +731,10 @@ _TF_CONSTS = {"1m": getattr(mt5, "TIMEFRAME_M1", None),
               "1d": getattr(mt5, "TIMEFRAME_D1", None)}
 _TF_NAMES = [t.strip() for t in os.environ.get(
     "BB_CANDLE_TFS", "15m,1h,4h,1d").split(",") if t.strip()]
+_TF_SECONDS = {"1m": 60, "5m": 300, "15m": 900, "30m": 1800,
+               "1h": 3600, "4h": 14400, "1d": 86400}
+# v1.12.0: how long after a bar's own end it may be sent from position 0.
+LAST_BAR_GRACE_S = int(os.environ.get("BB_LAST_BAR_GRACE_S", "5"))
 CANDLE_TFS = []
 for _name in _TF_NAMES:
     if _name in _TF_CONSTS and _TF_CONSTS[_name] is not None:
@@ -623,11 +756,35 @@ def _push_rates(symbol: str, tf_name: str, tf_const, count: int, start_pos: int 
         log.warning("PUSH %s %s: symbol_select failed — symbol not known "
                     "to this terminal; 0 bars pushed", symbol, tf_name)
         return 0
-    # start_pos=1: MT5 position 0 is the CURRENTLY FORMING bar. Research data
-    # must contain closed candles only — a partial bar mid-formation is a
-    # repainting/look-ahead hazard. Position semantics guarantee closure
-    # without any clock arithmetic. (The platform also rejects unclosed bars.)
-    rates = mt5.copy_rates_from_pos(symbol, tf_const, max(start_pos, 1), count)
+    # Research data must contain CLOSED candles only — a partial bar
+    # mid-formation is a repainting/look-ahead hazard.
+    #
+    # Until v1.11.0 this read from position 1 and never looked at position
+    # 0, "the currently forming bar". That is true while a market trades.
+    # ACROSS A BREAK IT IS NOT: no new bar is created, so position 0 is the
+    # last bar BEFORE the break — a bar whose period is over — and it was
+    # held back until the first bar after the reopen pushed it to position
+    # 1. Seen on 2026-11-11 and 2026-11-18 (gold's 21:45 bar arriving at
+    # 23:00) and over a weekend on 2026-11-21 (every symbol one bar short).
+    #
+    # v1.12.0: read from position 0 and keep that one bar only when it is
+    # CLOSED BY THE CLOCK — its own end, converted through the broker
+    # calendar, is at least LAST_BAR_GRACE_S behind this box's UTC clock.
+    # The end is computed in SERVER time and then converted, so the
+    # 25-hour day of the autumn change is not called closed an hour early.
+    # Two witnesses: this check, and the platform, which refuses any bar
+    # with ts + tf > now on ITS clock and reports it as rejected_forming.
+    # Not a tick's time: a tick stops at the start of the break, the exact
+    # moment the answer is needed (that was the 2026-08-20 incident).
+    if start_pos <= 1:
+        rates = mt5.copy_rates_from_pos(symbol, tf_const, 0, count + 1)
+        if rates is not None and len(rates):
+            if bar_is_closed(int(rates[-1]["time"]), tf_name):
+                rates = rates[-count:]          # the newest bar is a closed fact
+            else:
+                rates = rates[:-1]              # still forming: as before
+    else:
+        rates = mt5.copy_rates_from_pos(symbol, tf_const, start_pos, count)
     if rates is None or len(rates) == 0:
         # 0 bars is a SIGNAL, never a silence: this line is what would
         # have made the four dead FX pairs visible on day one.
@@ -671,6 +828,19 @@ def _push_rates(symbol: str, tf_name: str, tf_const, count: int, start_pos: int 
     return stored
 
 
+def bar_is_closed(server_time: int, tf_name: str, now_utc: float | None = None) -> bool:
+    """Is the bar that opened at `server_time` (MT5's server wall clock)
+    over? Its end is the next boundary in SERVER time, converted through
+    the calendar — never `utc + period`, which is an hour short on the
+    25-hour day. An unknown timeframe is never called closed."""
+    period = _TF_SECONDS.get(tf_name)
+    if not period:
+        return False
+    end_utc = server_epoch_to_utc(int(server_time) + period)
+    now = time.time() if now_utc is None else now_utc
+    return end_utc + LAST_BAR_GRACE_S <= now
+
+
 def report_candles(source: str = "") -> None:
     """Push recent real OHLC per configured symbol/timeframe (idempotent
     upsert server-side). ~100 bars each cycle keeps feeds gap-free."""
@@ -678,6 +848,9 @@ def report_candles(source: str = "") -> None:
         return
     if CANDLE_PUSH_PAUSED:
         log.error("candle push SKIPPED — %s", CANDLE_PUSH_PAUSED)
+        return
+    if CANDLE_PUSH_HELD:
+        log.warning("candle push HELD this cycle — %s", CANDLE_PUSH_HELD)
         return
     for symbol in CANDLE_SYMBOLS:
         for tf_name, tf_const in CANDLE_TFS:

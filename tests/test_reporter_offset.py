@@ -63,6 +63,8 @@ def reporter(monkeypatch):
     list the box actually runs."""
     monkeypatch.setenv("BB_CANDLE_SYMBOLS", "XAUUSD,XAGUSD,BTCUSD,ETHUSD")
     monkeypatch.delenv("BB_BROKER_UTC_OFFSET", raising=False)
+    monkeypatch.delenv("BB_BROKER_TZ", raising=False)
+    monkeypatch.delenv("BB_BROKER_TZ_SHIFT_H", raising=False)
     monkeypatch.setitem(sys.modules, "MetaTrader5", _stub_mt5({}))
     if "requests" not in sys.modules:
         monkeypatch.setitem(sys.modules, "requests", _stub_requests())
@@ -177,25 +179,28 @@ def test_reporter_never_assumes_zero_offset_anywhere():
     assert "return 0" not in src.split("def detect_broker_offset")[1].split("def ")[0]
 
 
-def test_offset_change_under_a_running_process_stops_candle_pushes(reporter):
-    """The bot box's point, generalised: the offset was detected ONCE at
-    startup. A broker DST change moves it under a process that has been
-    running for months, with no restart involved. Re-validation must
-    STOP pushing rather than adopt the new clock silently."""
+def test_a_clock_that_leaves_its_calendar_stops_candle_pushes(reporter):
+    """v1.12.0 restates the v1.4.0 rule. The offset is re-checked every
+    cycle AGAINST THE CALENDAR (it was compared only with the offset in
+    use). A terminal that moves an hour while the calendar says nothing
+    changes, with no calendar change anywhere near, is a wrong clock or
+    a wrong calendar: pushes STOP."""
     now = time.time()
+    reporter.calendar_offset_s = lambda at=None: 3 * 3600     # no change, ever
     live = {"BTCUSD": int(now + 3 * 3600), "ETHUSD": int(now + 3 * 3600)}
     _ticks(reporter, live)
     reporter.BROKER_OFFSET_S = reporter.detect_broker_offset()
     reporter.verify_broker_offset()
     assert reporter.CANDLE_PUSH_PAUSED == "", "a stable clock must not pause"
 
-    # Broker falls back an hour; both witnesses agree on the NEW offset.
+    # The terminal falls back an hour; both witnesses agree on the NEW
+    # offset, and the calendar still says the old one.
     _ticks(reporter, {"BTCUSD": int(now + 2 * 3600),
                       "ETHUSD": int(now + 2 * 3600)})
     reporter.verify_broker_offset()
-    assert reporter.CANDLE_PUSH_PAUSED, "a moved clock must halt candle pushes"
-    assert "CHANGED under a running process" in reporter.CANDLE_PUSH_PAUSED
-    assert "+2h" in reporter.CANDLE_PUSH_PAUSED
+    assert reporter.CANDLE_PUSH_PAUSED, "a clock off its calendar must halt candle pushes"
+    assert "DISAGREE" in reporter.CANDLE_PUSH_PAUSED
+    assert "+2h" in reporter.CANDLE_PUSH_PAUSED and "+3h" in reporter.CANDLE_PUSH_PAUSED
 
     # And the pause is enforced where it matters: nothing is pushed.
     pushed = []
@@ -210,17 +215,20 @@ def test_failed_revalidation_does_not_halt_a_validated_clock(reporter):
     """A quiet moment with no consensus is not evidence the clock moved.
     The established offset stands; pushes continue."""
     now = time.time()
+    reporter.calendar_offset_s = lambda at=None: 3 * 3600
     _ticks(reporter, {"BTCUSD": int(now + 3 * 3600),
                       "ETHUSD": int(now + 3 * 3600)})
     reporter.BROKER_OFFSET_S = reporter.detect_broker_offset()
     _ticks(reporter, {})                      # terminal goes quiet
     reporter.verify_broker_offset()
-    assert reporter.CANDLE_PUSH_PAUSED == ""
+    assert reporter.CANDLE_PUSH_PAUSED == "" and reporter.CANDLE_PUSH_HELD == ""
 
 
-def test_pinned_offset_is_never_second_guessed(reporter, monkeypatch):
-    """A human pin outranks detection — including re-validation."""
+def test_pinned_offset_is_never_second_guessed_by_a_tick(reporter, monkeypatch):
+    """A human pin outranks detection — including re-validation. (It does
+    not outrank the calendar: tests/test_broker_clock_5213.py.)"""
     monkeypatch.setenv("BB_BROKER_UTC_OFFSET", "3")
+    reporter.calendar_offset_s = lambda at=None: 3 * 3600
     reporter.BROKER_OFFSET_S = 3 * 3600
     now = time.time()
     _ticks(reporter, {"BTCUSD": int(now + 2 * 3600),
@@ -270,15 +278,11 @@ def test_wrong_timezone_is_refused_not_silently_applied(reporter):
         reporter.validate_broker_tz(_expected_offset(reporter) + 3600)
     msg = str(exc.value)
     assert "REFUSING TO RUN" in msg and "BB_BROKER_TZ" in msg
-    assert "Europe/Athens" in msg
+    assert "America/New_York" in msg
 
 
 def _expected_offset(reporter) -> int:
-    from datetime import datetime, timezone
-
-    off = reporter.BROKER_TZ.utcoffset(
-        datetime.now(timezone.utc).replace(tzinfo=None))
-    return int(off.total_seconds())
+    return reporter.calendar_offset_s()
 
 
 # ── v1.6.0: transient HTTP errors are retried like timeouts ────────────

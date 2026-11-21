@@ -1,3 +1,272 @@
+## 2026-11-21 (evening) — MERGED ON SHYAM'S WORD ("merge everything and give me command … no token until next week"): 5.213. THE RUNBOOK. The second witness and the first recount, as the bot side recorded them
+Shyam pasted the bot side's opening prompt into THIS (platform) window with those words under it. Read as: merge
+what is ready, hand over every command for a week without a window, and do the bot side's two first read-only
+items. **Everything he runs is in `docs/RUNBOOK_2026-11-21.md`, in order, one block per step.**
+- **MERGED:** pull request 119 (5.213), CI green. **NOT DEPLOYED when this was written** — runbook steps P1–P3.
+- **ONE RULE BENT, SAID OUT LOUD.** LIVE BEFORE COMMAND wants the witness paste read back by a window before a
+  deploy line is written. No window can read this week. So P1 is the witness with its expected output, and P2
+  re-checks the branch and the running version inside the command, checks the backup's size, and prints STOPPED
+  instead of going on. The next window reads the kept outputs. If that was the wrong call, it is mine.
+- **NOT MERGED, and why:** brother_sniper_v7 pull request 14 (the v7 recorder change) — a change to a live
+  service that the bot side's handoff lists as needing Shyam's own yes; "merge everything" was not read as that
+  yes. Sniper-System pull request 115 (the other platform window's note) conflicts with this branch; **its
+  content is carried into this file by hand** (the 2026-11-20 night entry: the pre-5.209 backup IS witnessed,
+  735,863,597 bytes; 5.210 merged as `e8211a4`), so that pull request is now redundant and was left open.
+  Pull request 51 (October, another base) was not touched.
+- **THE SECOND WITNESS IS IN — recorded from the bot side's `docs/OPEN_ITEMS.md` (Shyam pasted the output of our
+  gold-break block THERE; this window never saw the paste).** In every week when the US is on summer time and
+  Europe on winter time, the daily break is stored at 22:00Z where New York puts it at 21:00Z: **13 of 13 such
+  weeks for GOLD (2023–2026), 35 of 35 for SILVER (2016–2026)**; the other 124 weeks read as New York. GOLD 1m
+  in the week of 26 October stops at 21:59Z, the same minute as November, against 20:59Z the week before. Daily
+  bars inside those weeks: **6,967 at 22:00Z (through Athens, one hour late) and 1,743 at 21:00Z** — the old
+  scalar +3 rows, which in those weeks are the right ones. So the rule holds in March and back to 2016, not only
+  on 1 November 2026: the CHANGELOG's "one change on record" was true of the LOG and is now overtaken.
+- **THE FIRST RECOUNT RAN TOO (same source), AND ITS KEY WAS WRONG — MINE.** Keyed on entry AND stop: auto-v1
+  26,046 bars / 18,103 plans (1.4), scalp-v1 45,897 / 41,699 (1.1), session-v1 7,866 / 7,292 (1.1), swing-v1
+  1,009 / 973 (1.0); 177 cells with 20+ bars, 175 with 20+ plans; the word moved in 12. **1.0–1.4 bars a plan
+  does not mean plans are short.** `desk.py` sets the stop at `entry ∓ SL_ATR × atr`; ATR moves every bar, so
+  one standing plan carried a new stop each bar and was counted as a new plan. I wrote the key without reading
+  how the stop is made. The bot side's key, adopted: **(engine, symbol, side, entry); the first resolved bar
+  speaks; a plan that returns at the same entry is the same plan.** Runbook step P4 recounts on that key and
+  prints both. `lane-cells-v2` is built only after P4 is read.
+- **THE BOT SIDE'S TWO FIRST ITEMS (its handoff §7.1 and §7.2), written here because its window has no tokens:**
+  runbook B1 (read-only: v7's journal — the stop asked against the stop placed per `independent_bot` trade, and
+  the bot's own open times for 25 October to 2 November) and B2–B4 (the evidence layer to 0.4.2: a self-checking
+  pull that refuses if anything outside `evidence_layer/`, `docs/`, `tests/` would change; `sudo` alone; the
+  report). The field names in B1 are from `learning/trade_memory.py` on `main`; **no open row from the box has
+  been seen**, so the block prints the field names first. Nothing was written to a bot-side repository.
+- **STILL FROZEN, unchanged:** reporter 1.12.0 on Windows until the platform prints 5.213 and a window writes
+  its witness; no back-fill on 1.11.0; the candle repair; the ledgers after the repair; neither copy of the v7
+  bridge is stopped or restarted.
+
+---
+
+## 2026-11-21 (13:30 UTC) — 5.213 BUILT (not merged, not deployed): the broker's clock is New York + 7 h; reporter 1.12.0; change B. SHYAM'S THREE DECISIONS. A counting fault in our lane cells, raised by the bot side
+From the bot side's message of 12:45 UTC, relayed by Shyam. Reply: `docs/MESSAGE_TO_BOT_SIDE_2026-11-21_E.md`;
+for the Terminal: `docs/MESSAGE_TO_TERMINAL_2026-11-21_B.md`.
+- **SHYAM'S DECISIONS (as relayed):** (1) change B, the account fields — YES; (2) the reporter's last bar before
+  a break — YES, inside reporter 1.12.0, one release, one restart; (3) the two reaction ledgers — YES to build,
+  ONLY AFTER the candle repair is finished and witnessed, because they measure moves on those candles. **AGREED
+  with the bot side:** the broker keeps the New York calendar; the order stands (1.12.0 from us with tests, they
+  deploy it, our audit on the same calendar, the back-fill, our proof, our removal).
+- **BUILT — 5.213 (CHANGELOG):** `app/services/broker_clock.py` (one rule; `candle_audit` asks it); reporter
+  1.12.0 — the calendar, the calendar checked against the measured clock every cycle (agree → carry on or adopt;
+  disagree near a change → hold; disagree otherwise → stop), the last bar before a break, the three account
+  fields; `mt5_accounts.used_margin / margin_level / trade_mode` and `GET /api/v1/accounts`.
+  **SCHEMA CHANGE: three ALTERs before the restart.** `tests/test_broker_clock_5213.py`, 20 tests.
+- **WITNESSED ON THE WINDOWS BOX (as printed, bot side):** the box is "W. Europe Standard Time", UTC+1 in winter
+  and UTC+2 in summer. So the last +3h line is **06:22:48 UTC** and the first CHANGED line **06:55:13 UTC** on
+  1 November — inside the hour after the US change, and NOT on its stroke: the server follows late. That is why
+  1.12.0 HOLDS for up to 6 hours around a calendar change instead of stopping. DXY's symbol list changed from
+  `DXY_U6` to `DXY_Z6` at about **21:10 UTC on 15 September 2026**. After 1 November the reporters were brought
+  back by a plain restart on 5 November 11:24 box time, no pin; the deep back-fill ran on 7 November. No record
+  shows the offset in March 2026 or an earlier autumn: **one change is on record.**
+- **OWED BEFORE ANY DEPLOY LINE (LIVE BEFORE COMMAND):** `merge 119` (Shyam's word), then a read-only witness of
+  the box — branch, head, printed version, whether the three columns exist, the app's last log lines. The deploy
+  line is written from that paste, not from this entry.
+- **STILL OWED, read-only, handed over and not pasted back:** the gold-break check (02:00 UTC entry below).
+- **🚨 A COUNTING FAULT IN OUR OWN CELLS (the bot side's caution; confirmed in the code, NOT yet counted on the
+  box).** `lane_observations` is one row per (symbol, engine, bar) and `lane-cells-v1` counts every resolved
+  row. A plan that stands for thirty bars is thirty results with one outcome. So a cell's n is BARS, its 90%
+  interval is too narrow, and `evidence-verdict-v2`'s words — on the desk's verdict board, in the WHY row, on
+  `/api/v1/evidence/*`, and in the bot side's NEGATIVE_HISTORY veto that reads them — are stronger than the
+  evidence. Their example from our own table: scalp-v1 × SILVER × LH/LL-SELL, n=1,138 fills in about three
+  months. `setup_class_history` (v1) counted the same way, so this is older than 5.202; 5.202/5.203/5.206 made
+  it louder by adding an interval. **OWED (read-only block handed to Shyam, tested on seeded data):** per
+  engine, resolved bars against distinct plans (same engine, symbol, structure, side, entry, stop; the first bar
+  speaks), how many cells keep 20 by plans, and how each verdict word moves. **THEN, on his go:** `lane-cells-v2`
+  as its own release — a new rule string, v1 kept beside it, never edited in place. **UNTIL THEN every v2 word
+  on a lane cell is an upper bound on confidence**, and the bot side was asked to consider not vetoing on it.
+- **RECORDED FROM THE BOT SIDE:** the first read of `evidence/lanes` on the box (layer 0.4.0, 12:27 UTC): no
+  error on any page, 1,212 lane outcomes joined; cursors GOLD 295169, SILVER 295184 (since 12:00:57), NVDA
+  301169, US100 301179 (since 12:21:34); AAPL and ANT nothing resolved. · **`auto-live-v1` IS NOT OUR LANE'S
+  TRADE:** v7 widens the 1.0 ATR stop to about 3 ATR and leaves the target, so the realised reward-to-risk is
+  about a third of the design (average win 32.58 on a risk of about 34). v7's 28% is not a test of auto-v1, and
+  our paper record is not a forecast of the live route. · Gap-week lane observations are left out of their
+  replays. · The v7 bridge on port 5001 was started by hand on 18 October (theirs and Shyam's).
+- **A THIRD WITNESS OFFERED BY THEM:** v7's journal stamps opens in real UTC. The same read-only block prints our
+  stored open and close times for login 52834417, 25 October to 2 November.
+- **MY OWN LOCAL TESTS OF THE EARLIER READ-ONLY BLOCKS RAN ON THE WRONG FILE.** I set `DATABASE_URL`; the
+  platform reads `BB_DATABASE_URL`. So the "seeded local database" of the 01:10 and 02:00 entries was the
+  repository's scratch `brotherbot.db` with my seed rows added, not an isolated file. The blocks ran and printed
+  what the seeds predict, so the check was real, but "isolated" was not true. The counting block was tested on
+  a properly isolated file.
+
+---
+
+## 2026-11-21 (02:00 UTC) — 🚨 THE BROKER'S CLOCK FOLLOWS NEW YORK, NOT EUROPE (one witness in, the second handed over). THE CANDLE REPAIR IS FROZEN
+Raised by the bot side as a doubt; their log lines, pasted by Shyam, and our own reporter code both support it.
+**Nothing was pushed, deleted or changed.** Note sent: `docs/MESSAGE_TO_BOT_SIDE_2026-11-21_D.md`.
+- **WITNESS ONE — the reporter's own log (bot box, as printed):** `2026-11-01 07:22:48 broker UTC offset detected:
+  +3h`, then `2026-11-01 07:55:13 ERROR broker offset CHANGED under a running process: was +3h, now reads +2h`.
+  The EU clock changed on 25 October 2026; the US clock on 1 November. The terminal measured +3h, from live
+  ticks with a 24/7 symbol agreeing, for the whole week between. **The server went to winter time on the US
+  date.** That is "server = New York + 7 h", not EET/EEST.
+- **WHAT OUR CODE DOES WITH THAT (`agents/mt5_reporter/mt5_reporter.py`, 1.11.0, read today):** every bar and
+  every trade open time is converted through `BB_BROKER_TZ`, default `Europe/Athens` (`server_epoch_to_utc`).
+  The calendar is checked against the measured clock ONLY AT START (`validate_broker_tz`); the every-cycle check
+  (`verify_broker_offset`) compares the measurement with the offset in use, not with the calendar. So a process
+  that was running on 25 October went on converting with +2h while the terminal sat at +3h, and said nothing
+  until the measurement itself moved on 1 November. **Every bar pushed live in the week 25 October – 1 November
+  is stamped ONE HOUR LATE, on every symbol and timeframe.**
+- **AND EVERY BACK-FILL CARRIES THE SAME ERROR IN EVERY YEAR:** between the US change and the EU change — about
+  three weeks each March, one week each autumn — a per-bar conversion through Athens is one hour late. Uniform
+  inside those weeks, so no grid, twin or count test sees it. This is the law's own trap (INTERNAL CONSISTENCY
+  IS NOT CORRECTNESS) one level down: the 2026-08-21 fix replaced a scalar with a calendar, and the calendar was
+  the wrong one for four weeks a year.
+- **WHAT THIS DOES TO THE ENTRY BELOW (01:10 UTC):** `candle_audit.is_summer` and `expected_residues` use the same
+  EU calendar. In the gap weeks they call the late row "right" and an older +3h row "wrong". **The repair as
+  specified would have removed the right row and kept the wrong one in those weeks.** The counts of twins stand
+  as counts; which twin to keep does not. The proof block in NEXT_WINDOW_PROMPTS §G has the same fault and is
+  marked. **THE REPAIR AND THE GROUP B BACK-FILL ARE FROZEN** until the calendar is settled and both the reporter
+  and the audit use it — a back-fill on 1.11.0 would write the gap weeks late again.
+- **WITNESS TWO — OWED (read-only block handed to Shyam, tested on seeded local data that models a New York + 7 h
+  broker converted through Athens):** the gold market's daily break is New York's fact, 17:00 there: 21:00Z
+  while the US is on summer time, 22:00Z after. Per week around every clock change in every year we hold, which
+  UTC hour has no GOLD / SILVER 1h bar; the minute GOLD's 1m bars stop in the weeks of 19 October to 13
+  November; and, for every symbol with daily bars, how many gap-week dailies sit at 21:00Z, at 22:00Z, or both.
+  **Reads as the fault if:** gap weeks print ONE HOUR LATE and the weeks of 26 October and 2 November show the
+  same break minute.
+- **NOT KNOWN:** whether the broker followed New York in earlier years and under older US rules (before 2007);
+  whether any stored row from the gap weeks came from a writer that used the measured offset (those would be
+  right); what the March 2026 weeks hold (the reporter's log starts 2026-08-12). Part 1 of the block answers the
+  first for the years we hold.
+- **THE ORDER NOW, each step on Shyam's yes:** (1) two witnesses agree; (2) reporter 1.12.0 — conversion as
+  "server wall clock − 7 h is New York wall clock", and the calendar compared with the measured offset EVERY
+  cycle, not only at start (the code is in this repository; the bot side deploys it); (3) `candle_audit` on the
+  same calendar, with a test built from the 1 November log lines; (4) back-fill; (5) prove copies row by row;
+  (6) remove. One clock rule in one place that both the reporter and the audit import is the design to aim for.
+- **RECORDED EVIDENCE OF THAT WEEK IS NOT EDITED.** Lane observations and system calls born 25 October – 1
+  November were evaluated on bars one hour late (ages, sessions). That is a population mark to write when the
+  repair ships, not a rewrite. v7 and v18 do not read platform candles; no order was affected.
+- **CLAUDE.md says "The broker runs EET/EEST"** (A CLOCK NEEDS TWO WITNESSES). If witness two agrees, that
+  sentence is wrong and its correction is Shyam's to approve; it is not edited here.
+- **THE BOT SIDE'S ANSWERS TO THE THIRD NOTE, recorded:** Q1 yes, a manual 1.11.0 run for the five series,
+  12,000 bars; our order (back-fill first) accepted; NOT started and now frozen with the rest. Q2 DXY: the
+  reporter's symbol list last names `DXY_U6` at 2026-09-15 23:08 and first names `DXY_Z6` at 23:14 (log time);
+  the 7 November back-fill sent Z6's own history back to 2024-09-09 under `DXY`, so a right-stamp row from the
+  U6 era holds Z6's prices and a wrong-stamp row written live holds U6's — the likely reason for the 47 rows
+  with no twin; contracts before U6 are in no record. Q3 `order_id` is the market deal's `result.order`, the
+  position ticket, the same since the bridge snapshot of 2026-08-01; older is not asserted. Q4 yes,
+  `executor_account` can ride on the v7 row, as ONE approved change with the `broker_comment` correction, on
+  Shyam's yes. Q5 the 164 are mostly before 2026-08-07; none "never filled" (v7 places market deals only).
+  Q6 the reporter sends the position comment only since 1.8.0, and a trade rebuilt from deal history carries
+  none — the 37 empty comments.
+- **THE COMMENT RULE, one sentence held by both sides:** comment = `BS_` + md5(`BS_` + S)[:8], S = the signal_id
+  in v7's journal and mirror; since 2026-09-02 S begins with `<symbol>:`, before that it is the bare id. Our
+  81 of 81 used the mirrored field as stored, so it agrees.
+- **v7 ATTRIBUTION BY TICKET is not touched by the clock question** and still waits only for Shyam's yes.
+
+---
+
+## 2026-11-21 (01:10 UTC) — THE TWO READ-ONLY COUNTS ARE IN: 19 of the 26 faulty series are pure copies; 5 need a back-fill first; DXY is separate; the v7 ticket join holds (118 of 121). THIS WINDOW HANDS OVER
+From Shyam's two pastes on the box (5.212). **Nothing was deleted or changed.** Notes sent:
+`docs/MESSAGE_TO_BOT_SIDE_2026-11-21_C.md`, `docs/MESSAGE_TO_TERMINAL_2026-11-21.md`. The next window's prompt is
+`docs/NEXT_WINDOW_PROMPTS.md` §G.
+- **WE HOLD NOTHING OLDER THAN THE v7 TERMINAL SERVES, on all 26 series** (13 instruments × 1d, 4h). The bot
+  side's caution (a) is answered: our FX 4h starts 2020-03-06 / 2023-08-21, inside its 2014-01-12.
+- **GROUP A — 19 SERIES, 11,855 ROWS: every wrong-stamp row has a twin one hour away with five identical
+  values** (the count of twins equals the count of wrong ±1h rows in each). 1d: US100, US30 (1,592 each), LTC
+  (562), USDJPY, USDCHF, AUDUSD, GBPUSD, NZDUSD (586 each), USDCAD (270), SOL, XRP (343 each). 4h: LTC (431),
+  USDCHF (226), AUDUSD, GBPUSD, NZDUSD, USDCAD (676 each), SOL, XRP (431 each). **THE OUTSIDE WITNESS:** where the
+  terminal serves the whole series our right-stamp count equals its count to the bar — US100 1d and US30 1d
+  3,693 · USDCAD 489 / 2,939 · SOL and XRP 1d 689 · SOL and XRP 4h 4,126 / 4,127 plus 4 rows beside a clock
+  change against 4,130 / 4,131 · LTC 1d 5,014 against 5,099 that start 85 days earlier.
+- **GROUP B — 5 SERIES WHERE REMOVING COPIES IS NOT ENOUGH:** US100 4h, US30 4h (about 2,060 winter bars each),
+  EURUSD 4h, USDJPY 4h (about 2,000 each), EURUSD 1d (about 2,070, the winters of 1988 to about 2007) exist
+  ONLY one hour early. The terminal serves all five deeper than we hold. **PROPOSED SEQUENCE (changes the one
+  agreed before): back-fill FIRST with the per-bar reporter, compare sent against stored, prove every wrong row
+  is now a copy, THEN remove.** Asked of the bot side; not started.
+- **GROUP C — DXY:** right-stamp rows equal the terminal's count (567 / 3,391), but 32 daily and 15 4h
+  wrong-stamp rows have no identical twin. Another contract's prices is the likely reading; NOT counted. Roll
+  dates asked of the bot side.
+- **A THIRD STAMP, 800 ROWS:** US100, US30, EURUSD, USDJPY hold 100 rows each on 1d and 4h with no offset
+  (residue 0). Not one-hour twins; they need the test at two and three hours.
+- **OWED (read-only, written and tested locally, in NEXT_WINDOW_PROMPTS §G):** the row-by-row proof — for every
+  wrong-stamp row of the 26 series, is it an exact copy of a right-stamp row, has its partner other prices, or
+  has it no partner; and which writer wrote it (`candles.source`).
+- **THEN, ON SHYAM'S GO ONLY — the repair tool (not built):** dry run by default; deletes a row only when it sits
+  on a stamp its season forbids AND a right-stamp partner holds the same five values; refuses without a
+  verified dump (`candle_audit._dump_covers`); leaves rows beside a clock change; re-audits after. The existing
+  `--purge` cannot do this (it wants one shift direction; here both exist) and `wipe_series` is not needed for
+  Group A. **The release date is a population boundary:** every reader of 1d and 4h on these symbols sees fewer
+  bars from that day (US100, US30, EURUSD, USDJPY get a Market Outlook call again).
+- **v7 ATTRIBUTION — THE TICKET JOIN HOLDS.** Login 52834417: 121 trades, 119 closed, 0 linked. `order_id =
+  trades.ticket` joins **118 of 121** (118 of 119 closed). **The comment is a second, independent key:** all 81
+  trades with a comment are among the 118 and all 81 equal `BS_` + md5(`BS_` + mirrored `signal_id`)[:8] — the
+  spelling with the symbol matched none. 37 joined trades have an empty comment. **NOT EXPLAINED:** 3 trades
+  with no `order_id`; 164 of 282 distinct `order_id` with no trade row (reading: before 2026-08-07, where our
+  history starts — not counted); 119 closed today against 116 in the baseline of 20 November.
+  **A GAP IN THE KEY:** the v7 row carries no account (v18's carries `executor_account`); asked of the bot side.
+  **ON SHYAM'S YES:** ticket as a second v7 key in attribution-v1, own release; both keys disagreeing is a
+  CONFLICT event and links nothing.
+- **STILL WAITING FOR SHYAM'S YES OR NO, unchanged:** reporter last bar · the two reaction ledgers (COT first) ·
+  the Terminal's change B · `NVDA.NAS` alias · brief and headlines for AAPL and ANT · `_plan` in API-key payloads.
+- **Pull request 119** carries these notes (docs only). Merged only on `merge 119`; no deploy needed.
+
+---
+
+## 2026-11-21 (00:40 UTC) — 5.212 ON THE BOX; the Apple and Anthropic backfill agrees on both sides to the bar; the depth probe is in; the v7 loss has a name
+From Shyam's paste (the deploy line ends `5.212`) and two messages from the bot side, 2026-11-21.
+- **DONE, witnessed:** pull request 118 merged on Shyam's word (`6b0fe27`); the box prints **5.212**.
+- **DONE — TWO WITNESSES AGREE ON THE BACKFILL, 39,219 bars.** The bot side's log ("stored by the platform",
+  00:36–00:37 UTC) and Shyam's read-only count of our rows give the same number for all fourteen series:
+  AAPL 1m, 5m, 15m, 30m, 1h 5,000 each · 4h 1,540 · 1d 258; ANT 1m 5,000 · 5m 4,598 · 15m 1,547 · 30m 775 ·
+  1h 388 · 4h 97 · 1d 16. Every row is named AAPL or ANT; none sits under a raw name. This closes the
+  "finding if" of the 5.211 entry. (The bot side's first message that night said the pull was not yet witnessed;
+  its second, forty minutes later, carried the lines.)
+- **THE HELD-BACK LAST BAR, THIRD SIGHTING, now over a weekend.** The broker holds 259 Apple dailies and 17
+  Anthropic; we hold 258 and 16. On every timeframe the newest stored bar is the one BEFORE the week's last
+  (1d 2026-11-18 22:00Z, 4h 14:00, 1h 20:00, 15m 21:30 on Friday). It fills in at the Sunday reopen.
+  `docs/REPORTER_LAST_BAR_SPEC_2026-11-19.md` still waits for Shyam's yes or no.
+- **THE DEPTH PROBE FOR THE THIRTEEN IS IN (bot side, "ok (91)", per-bar converted). Bars the v7 terminal
+  serves, and its oldest bar:**
+
+  | broker symbol | 1d bars | 4h bars | oldest |
+  |---|---|---|---|
+  | USTEC | 3,693 | 17,578 | 2012-08-05 |
+  | US30 | 3,693 | 17,586 | 2012-08-05 |
+  | LTCUSD | 5,099 | 16,846 | 2011-10-24 |
+  | EURUSD / USDJPY / USDCHF | 14,406 / 14,408 / 14,364 (1971-01-03) | 20,000 each (2014-01-12) | |
+  | AUDUSD / GBPUSD / NZDUSD | 8,723 / 8,713 / 8,528 (1993–1994) | 20,000 each (2014-01-12) | |
+  | USDCAD | 489 | 2,939 | 2025-01-01 |
+  | SOLUSD / XRPUSD | 689 / 689 | 4,130 / 4,131 | 2024-12-31 |
+  | DXY_Z6 | 567 | 3,391 | 2024-09-09 |
+
+  **THREE CAUTIONS OF THEIRS THAT CHANGE THE REPAIR PLAN:** (a) "20,000" on every FX 4h is the probe's cap, not
+  the terminal's depth — if we hold FX 4h older than 2014-01-12 they probe again with a higher cap; (b) USDCAD,
+  SOL and XRP reach back only to the turn of 2025 on that terminal — **any older row we hold could not be
+  refilled after a wipe**; (c) DXY_Z6 is one contract from 2024-09 — **DXY rows from earlier contracts can never
+  be re-served.** So "wipe the series and backfill" is NOT a safe plan for USDCAD, SOL, XRP or DXY, and may not
+  be for FX 4h. For those the repair must remove only rows PROVEN to be a wrong-stamp copy of a row we keep.
+  **OWED (read-only, handed to Shyam 2026-11-21):** what we hold for each of the thirteen on 1d and 4h — rows,
+  oldest bar, rows older than the terminal serves, twins one hour apart, stamps by season. Then the plan, per
+  symbol. Nothing is deleted before that and before his go.
+- **THE v7 COUNT IS RECONCILED.** v7's journal: 291 close rows, 177 of them before 2026-08-07 and 114 since. We
+  hold 116 closed trades for that login since 2026-08-07. Two witnesses within two rows. The "287 against 116"
+  of the baseline entry was two different periods, not a missing-trades fault.
+- **v7's NOVEMBER, from its own journal (bot side): NO SIZING CHANGE; A CHANGE OF ROUTE.** `risk_pct` 0.003 in
+  every month; the lot is smaller in November, not larger. The stop went from 1.6 ATR (August, September) to
+  about 3 ATR (October, November): that is the move from the Pine mirror to the route `auto-live-v1`
+  (`independent_bot`) on 2026-10-10, not a setting. November's losers closed nearer a full stop, and the symbol
+  mix moved (BTC 3 → 9, GBPUSD 1 → 5). **`auto-live-v1` since 10 October: n=60, 17 wins (28.3%, Wilson
+  18.5–40.8), average win 32.58, average loss −23.02, net −436.11; break-even at that payoff 41.4%.** The top of
+  its interval is under its break-even. EARLY by the Evidence Law (n<100) and not judged — but it is the cell
+  the account's loss since October sits in: before that route (August–September, n=59) the journal's net is
+  about +186. Whether that route keeps running on the demo account is Shyam's decision and the bot side's
+  subject, not this platform's.
+- **WHY NO v7 TRADE IS ATTRIBUTED — the cause, from the bot side's own code:** the bridge stamps the order comment
+  `BS_` + md5 of `BS_<payload symbol>:<payload signal_id>`; the decision row's `broker_comment` hashes the bare
+  signal_id, so the two never match (their fix, commit `906279b` of 14 October, was never merged). **A join that
+  needs no change on their side:** an executed v7 decision row carries `order_id`, the MT5 position ticket —
+  `order_id = trades.ticket`. **OWED (read-only test, handed to Shyam):** how many of the 116 join by ticket, and
+  which comment formula the joined trades actually carry. Then, on his yes, attribution-v1 gains the ticket as a
+  second v7 key — an identity change, so it is its own release with its own tests.
+- **ANSWERED: the bot side's "point 4".** It is the Terminal's change B — whether the reporter sends `trade_mode`,
+  margin and margin level (so DEMO / LIVE can be shown). Shyam's yes or no; not given.
+
+---
+
 ## 2026-11-21 — THE BOT SIDE HAS TAKEN THE THIRTEEN; the Terminal's own run of 2.11.0 on the box; one question of theirs we cannot answer yet
 From the bot side (2026-11-21) and the Terminal's deploy log (2026-11-20 23:27–23:38 UTC), both relayed by Shyam.
 - **DONE, witnessed by the Terminal's acceptance run on the box:** Terminal 2.11.0, build 79, `912897d`:
@@ -106,7 +375,7 @@ From the Terminal window, relayed by Shyam. Section F reached this branch with p
 
 ---
 
-## 2026-11-20 (night) — THE SYSTEM RECORDS ITS OWN CALLS (5.210, not deployed when this was written); US30, EURUSD and USDJPY daily carry the same doubled bars as US100
+## 2026-11-20 (night) — THE SYSTEM RECORDS ITS OWN CALLS (5.210, merged; its deploy not witnessed here); US30, EURUSD and USDJPY daily carry the same doubled bars as US100
 - **5.209 SEEN LIVE BY SHYAM (his paste of both pages, 20:22 UTC, the header reading v5.209).** `/market-outlook`
   rendered from the box's candles: GOLD NO CLEAR TREND (structure MIXED — swing highs 4082.76 → 4148.64, swing
   lows 3975.61 → 3870.21; last daily close 3625.02 at its 20- and 60-day low), SILVER, BTC and NVDA DOWN, ETH NO
@@ -136,7 +405,13 @@ From the Terminal window, relayed by Shyam. Section F reached this branch with p
   The Terminal window's prompt is `docs/NEXT_WINDOW_PROMPTS.md` §E; nothing in the Terminal is changed.
 - **What the waiting week can show now:** the first resolved system calls (one daily ATR is usually reached
   within days). **What it cannot:** a verdict — UNPROVEN until 20 have resolved; expect about half to continue.
-- **THE BACKUP IS NOT WITNESSED, and the check that was handed over was wrong.** `ls -la backups | tail -1`
+- **THE BACKUP IS WITNESSED (Shyam's paste of `ls -lt backups | head -3`, about 20:50 UTC):**
+  `pre-5.209-20261120-2105.sql.gz`, 735,863,597 bytes, written 21:11 local — taken before the 5.209 pull, as the
+  deploy line ordered. This closes the item below; its text stays as the record of the wrong check.
+- **5.210 MERGED on his word ("marge and give command"): pull request 114, `e8211a4`, CI green on `8125666`.** The
+  deploy line was handed over after it; **its output is not witnessed in this file.** Expected: head `e8211a4`,
+  last line `5.210`, and within about ten minutes the first "SignalMesh daily" rows on `/analyst-ledger`.
+- **(Closed above.) THE BACKUP IS NOT WITNESSED, and the check that was handed over was wrong.** `ls -la backups | tail -1`
   printed `pre-v500-20260901-2155.sql.gz` (25.6 MB, 1 September): `ls` sorts by name and "pre-v500" sorts after
   "pre-5.209", so the line shown was the oldest-named file, not tonight's. The deploy line ran with `pipefail`
   and `&&`, so it could not have reached the build if the dump had failed — but that is an inference, not a

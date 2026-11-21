@@ -75,11 +75,11 @@ def _epoch(ts) -> int:
 
 
 # ── DST: the assumption underneath every grid test in this module ──────
-# The broker runs EET/EEST — UTC+2 in winter, UTC+3 in summer — and MT5
-# returns HISTORICAL bars in server wall-clock time, which carries that
-# seasonal change. The reporter subtracts ONE scalar offset from every
-# bar of a deep backfill, so a 5000-bar run is an hour wrong for every
-# bar from the opposite season EVEN WHEN DETECTION SUCCEEDS.
+# The broker's server keeps NEW YORK + 7 HOURS — UTC+3 while the US is on
+# summer time, UTC+2 after — and MT5 returns HISTORICAL bars in server
+# wall-clock time, which carries that seasonal change. A scalar offset
+# subtracted from a deep backfill is an hour wrong for every bar from the
+# opposite season EVEN WHEN DETECTION SUCCEEDS.
 #
 # That cuts both ways, and both ways are dangerous:
 #   (a) A season-aware (CORRECT) series has TWO daily grids across the
@@ -92,34 +92,29 @@ def _epoch(ts) -> int:
 #       half the year. Internal consistency is not correctness.
 # So season_check() below is the test that actually matters, and until a
 # human reads it, purging is BLOCKED — see audit()["purge_block"].
-EU_DST_START_MONTH, EU_DST_END_MONTH = 3, 10   # last Sunday, 01:00 UTC
-TRANSITION_GUARD_S = 7200   # ignore bars within 2h of a switch
+#
+# v5.213 — THE CALENDAR ITSELF WAS WRONG, AND THIS MODULE SHARED THE
+# ERROR. Until 2026-11-21 "summer" here meant EUROPEAN summer time (last
+# Sunday of March to last Sunday of October), because the broker was
+# believed to run EET/EEST. The reporter's log shows the server changing
+# on 1 November 2026, the US date. In the weeks between the two
+# calendars (about three each March, one each autumn) this module called
+# a bar stamped ONE HOUR LATE "right" and the correctly stamped copy
+# "wrong" — a repair built on it would have deleted the right rows. The
+# rule now lives in ONE place, app/services/broker_clock.py, and this
+# module only asks it.
+from app.services import broker_clock
 
-
-def _last_sunday(year: int, month: int) -> int:
-    """Day-of-month of the last Sunday (EU DST switches then, 01:00 UTC)."""
-    import calendar
-
-    last = calendar.monthrange(year, month)[1]
-    # weekday(): Monday=0 … Sunday=6
-    return last - ((calendar.weekday(year, month, last) + 1) % 7)
+TRANSITION_GUARD_S = broker_clock.GUARD_S   # ignore bars within 2h of a switch
 
 
 def is_summer(ts) -> bool | None:
-    """EEST (UTC+3) or EET (UTC+2)? None near a switch, where an hour of
-    uncertainty in the stamp makes the answer itself uncertain."""
-    from datetime import datetime, timezone
-
-    ts = aware(ts)          # SQLite hands back naive datetimes
-    y = ts.year
-    start = datetime(y, EU_DST_START_MONTH, _last_sunday(y, EU_DST_START_MONTH),
-                     1, tzinfo=timezone.utc)
-    end = datetime(y, EU_DST_END_MONTH, _last_sunday(y, EU_DST_END_MONTH),
-                   1, tzinfo=timezone.utc)
-    for edge in (start, end):
-        if abs((ts - edge).total_seconds()) <= TRANSITION_GUARD_S:
-            return None
-    return start <= ts < end
+    """Is the broker's server on UTC+3 (True) or UTC+2 (False) at this
+    instant? None near a switch, where an hour of uncertainty in the
+    stamp makes the answer itself uncertain. "Summer" is the BROKER's
+    summer — New York's calendar — not Europe's (v5.213)."""
+    word = broker_clock.season(ts, TRANSITION_GUARD_S)
+    return None if word is None else word == "summer"
 
 
 def season_check(db: Session, symbol: str, tf: str) -> dict:
@@ -162,7 +157,7 @@ def season_check(db: Session, symbol: str, tf: str) -> dict:
 
     if not summer or not winter:
         return {**out, "state": "SINGLE_SEASON",
-                "note": "this series does not span both EET and EEST, so "
+                "note": "this series does not span both broker seasons (UTC+3 and UTC+2), so "
                         "the seasonal question cannot be answered from it"}
     s_dom = summer.most_common(1)[0][0]
     w_dom = winter.most_common(1)[0][0]
@@ -358,7 +353,7 @@ def shift_direction(grid_reports: list[dict]) -> dict:
                     f"each twin is the one to delete"}
 
 
-BROKER_TZ_NAME = "Europe/Athens"     # EET/EEST, the broker's own rules
+BROKER_TZ_NAME = broker_clock.NAME     # New York + 7 h — the broker's own rule
 
 
 def expected_residues(tf: str) -> dict:
@@ -369,17 +364,18 @@ def expected_residues(tf: str) -> dict:
     (7200s) is the same slot a summer bar shifted +1h occupies. Purging
     "off-grid" rows at any point in a rebuild therefore deletes bars a
     correct run either needs or has already written."""
-    from datetime import datetime
-    from zoneinfo import ZoneInfo
+    from datetime import datetime, timezone
 
     period = PERIOD_S.get(tf, 0)
     if not period:
         return {"tf": tf, "summer": None, "winter": None}
-    tz = ZoneInfo(BROKER_TZ_NAME)
     res = {}
     for label, day in (("summer", datetime(2026, 6, 15)),
                        ("winter", datetime(2026, 1, 15))):
-        res[label] = int(day.replace(tzinfo=tz).timestamp()) % period
+        # server midnight, as MT5 hands it back: a value whose UTC
+        # rendering is the wall clock
+        wall = int(day.replace(tzinfo=timezone.utc).timestamp())
+        res[label] = broker_clock.wall_to_utc(wall) % period
     return {"tf": tf, "period": period, **res}
 
 
@@ -502,7 +498,7 @@ def audit(db: Session, symbols: list[str], tfs: list[str] | None = None,
             "the DST question is live here: " +
             "; ".join(f"{s['symbol']} {s['tf']} {s['state']}"
                       for s in bad_seasons[:6]) +
-            ". Under EET/EEST a correct series has TWO grids and a "
+            ". Under the broker's two seasons a correct series has TWO grids and a "
             "scalar-converted one has a single wrong grid, so off-grid "
             "is not proof of corruption until this is resolved")
     if offgrid_seasons and len(offgrid_seasons) > 1:

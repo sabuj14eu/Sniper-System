@@ -115,7 +115,7 @@ def main() -> int:
                          "SHORTFALL_IS_FLAGGED). Does nothing for "
                          "TOO_SHALLOW, where real bars would be lost.")
     ap.add_argument("--dst-answered", action="store_true",
-                    help="assert that the EET/EEST question below has been "
+                    help="assert that the broker-season question below has been "
                          "read and resolved for this dataset. Without it, "
                          "purging is refused whenever the seasonal analysis "
                          "says the grid test cannot be trusted.")
@@ -161,7 +161,7 @@ def main() -> int:
         if not any(t["pairs"] for t in rep["twins"]):
             print("  none")
 
-        print("\n── SEASONS (EET/EEST) — the test that outranks the grid ──")
+        print("\n── SEASONS (broker clock: New York + 7 h) — the test that outranks the grid ──")
         for sc in rep["seasons"]:
             if sc["state"] in ("UNKNOWN",) and not sc["rows"]:
                 continue

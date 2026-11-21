@@ -1,3 +1,86 @@
+## 5.213 — THE BROKER'S CLOCK IS NEW YORK + 7 HOURS, NOT EUROPE'S; reporter 1.12.0 (the calendar, the last bar before a break, three account fields)
+
+**SCHEMA CHANGE — three nullable columns on `mt5_accounts`. Run the migration BEFORE the restart** (the schema
+guard puts the app DOWN on a missing column):
+
+    ALTER TABLE mt5_accounts ADD COLUMN IF NOT EXISTS used_margin DOUBLE PRECISION;
+    ALTER TABLE mt5_accounts ADD COLUMN IF NOT EXISTS margin_level DOUBLE PRECISION;
+    ALTER TABLE mt5_accounts ADD COLUMN IF NOT EXISTS trade_mode INTEGER;
+
+**Two deploys, in this order, each after its own read-only witness (LIVE BEFORE COMMAND):** the platform first
+(Linux box: backup, the three ALTERs, pull, build, restart, printed version), then reporter 1.12.0 on the Windows
+box by the bot side (both services, one restart each). The platform accepts 1.11.0 and 1.12.0 heartbeats alike.
+No gate, threshold, lane decision or engine changes. No deletion: **the stored candles are NOT repaired by this
+release.**
+
+- **In plain words.** The broker's server clock is seven hours ahead of New York. It goes to winter time when the
+  US does (1 November 2026), not when Europe does (25 October). Our reporter and our audit both believed it
+  followed Europe. For about four weeks of every year — three in March, one in autumn — every bar and every
+  trade time was stamped one hour late, and the audit called that right.
+- **The witness (the reporter's own log on the Windows box, read by Shyam 2026-11-21; box time is UTC+1):**
+  `06:22:48 UTC broker UTC offset detected: +3h` is the last +3h line of 1 November and `06:55:13 UTC broker
+  offset CHANGED … was +3h, now reads +2h` the first of the new one. One change is on record. March and the
+  earlier years are the rule's prediction; a read-only check of the gold break hour in stored rows is owed
+  (OPEN_ITEMS 2026-11-21 02:00 UTC) and nothing is deleted before it.
+  **ADDED BEFORE THE MERGE:** that check ran (recorded by the bot side, OPEN_ITEMS 2026-11-21 evening): the
+  gap weeks are one hour late in 13 of 13 GOLD weeks (2023–2026) and 35 of 35 SILVER weeks (2016–2026). The
+  rule holds in March and in earlier years, not only on the day of the log.
+- **One rule, one place: `app/services/broker_clock.py` (`broker-clock-v1`).** `offset_s`, `wall_to_utc`,
+  `season`. `candle_audit.is_summer` and `expected_residues` now ask it; `_last_sunday` and the EU months are
+  gone. A stamp within two hours of a change is UNDECIDED: the server moved somewhere between 06:22 and 06:55,
+  not on the stroke of 06:00. **What the audit prints will change:** bars one hour late in the gap weeks now
+  show under the broker's summer at the wrong hour. That is the fault becoming visible, not new damage.
+- **Reporter 1.12.0 (`agents/mt5_reporter/mt5_reporter.py`), four changes, one restart:**
+  1. **The calendar.** `server_epoch_to_utc`: server wall clock − 7 h is New York's wall clock; New York's
+     calendar gives UTC. `BB_BROKER_TZ` now names the reference zone (default `America/New_York`) and
+     `BB_BROKER_TZ_SHIFT_H` the shift (default 7 for New York, 0 otherwise). **If a service has
+     `BB_BROKER_TZ=Europe/Athens` set, it keeps the old calendar — remove it.** Trade open and close times go
+     through the same conversion.
+  2. **The calendar is checked against the measured clock EVERY cycle**, not only at start. This is the hole
+     that hid the fault: a process running since before 25 October compared its measurement only with the
+     offset in use. Now: agree → carry on (a change both agree on is ADOPTED and logged `MOVED WITH ITS
+     CALENDAR` — no more four days without candles after a change); disagree within 6 hours of a calendar change
+     (`BB_CLOCK_CHANGE_WINDOW_H`) → candles HELD, asked again next cycle; disagree otherwise → pushes STOP,
+     sticky. A pin (`BB_BROKER_UTC_OFFSET`) the calendar has left stops pushes too.
+  3. **The last bar before a break** (Shyam: yes, 2026-11-21; `docs/REPORTER_LAST_BAR_SPEC_2026-11-19.md`).
+     `_push_rates` reads from position 0 and keeps that bar only when its own end — computed in server time,
+     then converted — is at least 5 seconds behind the box's UTC clock (`bar_is_closed`). A forming bar is never
+     sent; the platform still refuses `ts + tf > now` on its own clock. No tick is consulted.
+  4. **Change B** (Shyam: yes): `margin`, `margin_level`, `trade_mode` on the account heartbeat, read off
+     `mt5.account_info()`, left out when the terminal does not offer them.
+- **Platform side of change B:** `AccountHeartbeat` takes the three optional fields; `MT5Account.used_margin`,
+  `margin_level`, `trade_mode`; `GET /api/v1/accounts` returns `margin`, `margin_level`, `trade_mode` — `null`
+  until a reporter has sent them. Nothing is derived; `trade_mode` is the broker's number (0 demo, 1 contest,
+  2 real). A heartbeat without the fields leaves the stored values as they are.
+- **POPULATION BOUNDARIES — write the deploy date of reporter 1.12.0 beside each:**
+  (a) **The last bar.** From that date the engines see the last bar of every session about an hour earlier (two
+  days earlier across a weekend). A 15m lane can produce a paper candidate on it inside a closed market, so
+  `lane_observations` gains "born into a break" rows it did not have. Derivable at read time from the learned
+  feed clock; no column records it.
+  (b) **The gap weeks.** Bars pushed live between 2026-10-25 and 2026-11-01 are one hour late in the table, and
+  so are the gap weeks of every back-fill. Lane observations and system calls born in that week were evaluated
+  on them. They are not edited; the bot side leaves them out of any replay.
+- **KNOWN LIMITS, stated.** (1) Inside the hours around a change the server's wall clock repeats or skips an hour
+  at a moment only the broker knows; only 24/7 symbols trade then; no rule stamps those bars for certain.
+  (2) A hold longer than about 100 minutes loses 1m bars for those symbols (a cycle sends the newest 100).
+  (3) `probe_depth` still counts from position 1. (4) Whether the broker followed New York under the older US
+  rules (before 2007) is not known.
+- **NOT IN THIS RELEASE:** the candle repair (frozen until this is deployed on both boxes and the gold-break
+  witness is read); the back-fill; stored trade times of the gap week; the v7 ticket join; the reaction ledgers
+  (Shyam: after the repair is finished and witnessed).
+- Tests: `tests/test_broker_clock_5213.py` (20) — the dates of the log; a gap-week daily bar at 21:00 UTC in five
+  years; the reporter's copy of the rule equal to the platform's over 2005–2030; a series converted through
+  Athens now shows its 20 late bars; the 25 October replay (held, then stopped); 1 November as it should have
+  gone (held, quiet, adopted); a stale pin; the last bar sent after its period, a forming bar not, the grace
+  second by second, Friday's bar on Saturday, the 25-hour day, nothing sent while paused or held, no tick in the
+  decision; the three fields end to end and `null` until reported. Changed, each with its reason:
+  `test_candle_audit.py::test_dst_boundary_arithmetic` (pinned the European dates),
+  `test_reporter_offset.py` (three tests pinned "compare with the offset in use"; `Europe/Athens` in the
+  refusal), the three pins of reporter `1.11.0`, and
+  `test_api_accounts_5201.py::test_no_credential_and_nothing_the_platform_does_not_store` (pinned the three
+  keys ABSENT; they are now present and `null` until reported — its intent, nothing guessed and no derived
+  `is_demo`, is kept).
+
 ## 5.212 — A CELL'S "STALE" MEANS OLD DATA, NOT "A REFRESH IS DUE"; and a correction: Anthropic's 4h lane HAS history
 
 **No schema change. No migration.** No gate, threshold, lane decision or engine changes. One display word and
