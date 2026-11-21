@@ -1,3 +1,55 @@
+## 2026-11-21 (20:20 UTC) — BUILT: 5.216 — the feed's LIVE is not the market's OPEN (`display_state`); the repair judges rows beside a clock change. THE TERMINAL TRACED "LIVE ON SATURDAY" TO OUR WORD. THIS WINDOW HANDS OVER (`docs/NEXT_WINDOW_PROMPTS.md` §H)
+From the Terminal window's note, two notes of the bot side (19:10, 19:55 UTC), a screenshot, and Shyam's words:
+"after finish marge then hand off … Most time Invalidated. never see raddy or go trade" and, of the open list,
+"this need to finish". Notes: `docs/MESSAGE_TO_BOT_SIDE_2026-11-21_L.md`, `docs/MESSAGE_TO_TERMINAL_2026-11-21_G.md`.
+- **A FAULT OF OURS, FOUND BY THE TERMINAL WINDOW, FIXED IN 5.216.** `freshness.state` on `/api/v1/market/candles`
+  (and the snapshot's `freshness.candles.state`) read LIVE on a closed market; the Terminal copied it, and Shyam
+  saw US100, US30, VIX and DXY "live" on a Saturday. LIVE is the feed's word on the market clock, which stands
+  still at the weekend. `state` is unchanged (the lane engines gate on it); `display_state`, `market_open` and
+  `state_means` are added, and `feed_display` on the snapshot and desk routes. Terminal 2.12.0 already prints
+  CLOSED from `market_status`.
+- **"REPAIRED" WITH A REMAINDER WAS NOT GOOD ENOUGH, AND THE BOT SIDE SAID SO:** it holds LTC, SOL and XRP 4h
+  because the 1 November change is inside a 4h lane's window. 5.216 judges rows beside a clock change by the
+  rule's own grid (is this a stamp the corrected reporter writes?). **Owed: runbook T1 (deploy) and T2 (backup
+  and apply on those three); the three series are released only on a PER SERIES line with nothing after it.**
+- **SHYAM'S "NEVER READY" — WHAT IS TRUE, RECORDED SO THE NEXT WINDOW DOES NOT GUESS:**
+  1. On his screenshot the Terminal prints INVALIDATED where no plan ever existed ("no setup — conditions not met
+     this session") and on closed markets. The platform has no such state for "no plan"; it is the Terminal's
+     mapping. Asked of it: NO SETUP for no plan, CLOSED for a closed market, INVALIDATED only for a plan that
+     existed and broke.
+  2. A READY can only come from the production plan (the brain's council judging a Pine signal). The desk's four
+     lanes are paper research and by this platform's constitution never become READY. The screenshot's own box
+     says LATEST BRAIN PLAN: NEVER POSTED.
+  3. Under that, the honest part: the evidence does not yet support "go". v7's own route since October: n=60,
+     28.3%, break-even 41.4%, net −436, and the live stop is about 3 ATR where the paper trade asks 1 (reward-to-
+     risk a third of the design). By plans, most paper cells read CANNOT SEPARATE. A screen that showed READY
+     often today would be telling him something the numbers do not.
+  4. What moves that, in order: the stop finding (his decision; the bot side recommends a new route in shadow
+     beside the current one); the cells that ARE positive by plans (to be read once they pass 20 days: on the
+     box's largest cells, scalp-v1 SELL on SILVER, LTC, ETH and NZDUSD and BUY on USDCHF kept POSITIVE by plans —
+     paper, a hypothesis generator); and only v7's own filled trades may justify a rule.
+- **RECORDED FROM THE BOT SIDE:** layer 0.5.1 running 19:43:40Z; 21 series off its UNFIT list; NVDA auto-v1 (102
+  plans, −0.11 R) and US100 auto-v1 (158 plans, −0.21 R) no longer refused; its table reads CANNOT SEPARATE YET
+  (+1.09 R n=44 against −0.12 R n=42, two days). Its recommendation on DXY's 47 rows: leave them (may be two
+  contracts) — agreed; nothing is removed on DXY without Shyam's word. **Terminal 2.12.0** is built for
+  5.214/5.215 (plans shown first, bars labelled an upper bound; 0 and 0.0 are values).
+- **THE OPEN LIST, AS SHYAM SENT IT, WITH WHOSE IT IS:**
+  *Shyam's decisions:* the stop finding · DXY's 47 rows · the bot side's pull request 14 · the bridge hand-over ·
+  v7 attribution by ticket (ours to build on his yes).
+  *The platform's:* (1) LTC, SOL, XRP 4h beside a clock change — BUILT, runbook T2; (2) every instrument outside
+  the thirteen on 4h and 1d (GOLD, SILVER, BTC, ETH …) — runbook T3 prints the list and the dry run; then the bot
+  side's back-fill and the same three steps; (3) **1h and below — NOT BUILT, AND NOT THE SAME PROBLEM:** a late
+  bar sits on another bar's slot, so no row is "off the grid"; a corrected back-fill overwrites most slots and
+  leaves late copies only where the market was shut (the break hour, the hour after Friday's close); 1m cannot be
+  re-served beyond a few days at all. A written plan first: which timeframes can be back-filled, how a leftover
+  is proven (identical values one hour earlier AND a slot the learned feed clock calls closed), and what is
+  declared unrepairable and marked. No live reader depends on it: lanes read recent bars, and the fault is four
+  weeks a year in history. (4) the ✓/✗ on the WHY row still follows the bar count; (5) the reaction ledgers,
+  after GOLD, SILVER, BTC and ETH 4h are repaired.
+  *The Terminal's:* the INVALIDATED word; its SERIES FAULT list after the box update.
+
+---
+
 ## 2026-11-21 (19:00 UTC) — ✅ THE CANDLE REPAIR RAN: 36,623 proven copies removed, 24 of 26 series REPAIRED, every right-stamp row unchanged. DXY is left (47 rows). 5.215 on the box
 From Shyam's paste of runbook step R3 (the deploy's last line `5.215` above it). Notes:
 `docs/MESSAGE_TO_BOT_SIDE_2026-11-21_K.md`, `docs/MESSAGE_TO_TERMINAL_2026-11-21_F.md`.

@@ -1,4 +1,4 @@
-# Opening prompts for the next windows (written 2026-11-11, platform 5.201, terminal 2.4.0; §C added 2026-11-19, platform 5.203, terminal 2.7.3; §D added 2026-11-20, platform 5.207, last revised for 5.210; §E added 2026-11-20, platform 5.210; §G added 2026-11-21, platform 5.212)
+# Opening prompts for the next windows (written 2026-11-11, platform 5.201, terminal 2.4.0; §C added 2026-11-19, platform 5.203, terminal 2.7.3; §D added 2026-11-20, platform 5.207, last revised for 5.210; §E added 2026-11-20, platform 5.210; §G added 2026-11-21, platform 5.212; §H added 2026-11-21 evening, platform 5.216)
 
 Two separate jobs, two separate windows. Do not give both to one window: the first is a read-only
 investigation, the second changes templates, and mixing them makes "what changed?" hard to answer.
@@ -634,6 +634,9 @@ the Call Ledger and the Turning Point record), on his go.
 
 ## G. PLATFORM — the candle repair and the v7 ticket join (written 2026-11-21, platform 5.212) — paste this as the first message of a new window
 
+> **DONE / SUPERSEDED — 2026-11-21 evening. The calendar, the repair of the thirteen and lane-cells-v2 shipped
+> the same day (5.213 to 5.216). Kept as history; do not paste it. Use §H.**
+
 What the window before it did, in one paragraph: it was the platform window that answers the bot side and the
 Terminal window. It shipped 5.202 (evidence read routes), 5.203 (the V1-beside-V2 verdict board on the desk),
 5.206 (lane cells: the desk page no longer counts history on the request), 5.211 (Apple and Anthropic) and 5.212
@@ -838,4 +841,86 @@ if empty and full:
     print("trades with an empty comment: opened", f"{min(t.open_time for t in empty):%Y-%m-%d}", "to", f"{max(t.open_time for t in empty):%Y-%m-%d}",
           "| with a comment: opened", f"{min(t.open_time for t in full):%Y-%m-%d}", "to", f"{max(t.open_time for t in full):%Y-%m-%d}")
 PY
+```
+
+---
+
+## H. PLATFORM — after the repair day (written 2026-11-21 evening, platform 5.216) — paste this as the first message of a new window
+
+```text
+You are continuing the PLATFORM session for SignalMesh (Brother Bot / Sniper System) for Shyam.
+
+REPOSITORY AND STATE — WITNESS IT, DO NOT TRUST THIS PARAGRAPH
+- Platform: sabuj14eu/Sniper-System. The box's checkout is /srv/brotherbot on branch
+  claude/quirky-davinci-8wvfxd (NOT the default branch). On 2026-11-21 evening it printed 5.215; 5.216
+  was merged after that. What it prints NOW is the first thing you witness, with one read-only block
+  (branch, head, printed version, three log lines).
+- Cut a new claude/<name> branch from claude/quirky-davinci-8wvfxd; open draft PRs against it. Before you
+  bump the version or touch CHANGELOG / OPEN_ITEMS / the version pins, fetch the base and merge it.
+- Read first, in this order: CLAUDE.md; docs/HANDOFF_PLATFORM_SESSION.md sections 1-3 then 15j;
+  docs/OPEN_ITEMS.md (every entry dated 2026-11-21, newest first); docs/CHANGELOG.md 5.213 to 5.216;
+  docs/RUNBOOK_2026-11-21.md; the newest docs/MESSAGE_TO_BOT_SIDE_*.md and MESSAGE_TO_TERMINAL_*.md;
+  app/services/broker_clock.py, candle_audit.copy_proof, lane_cells.py (both halves).
+- You do not touch the bot side's repositories or the Terminal's. You write notes Shyam relays.
+
+WHAT IS TRUE NOW (each from a paste; the entries carry them)
+- The broker's server clock is New York + 7 h. ONE rule: app/services/broker_clock.py; the reporter
+  (agents/mt5_reporter, 1.12.1 on both Windows services) carries its own copy and a test holds them equal.
+- 4h and 1d of twelve instruments are repaired (one bar per slot). DXY 1d and 4h keep 47 rows whose
+  partner holds another volume. Everything else on 4h/1d, and EVERYTHING on 1h and below, still carries
+  the four gap weeks a year one hour late. Trade times were never affected.
+- Lane history exists twice: lane-cells-v1 (bars; own_history) and lane-cells-v2 (plans, a floor of 20
+  days; own_history_plans). The plan reading is the one to believe. The tick on the WHY row still
+  follows the bars.
+- freshness.state LIVE is the FEED's word; display_state / market_status say whether a market is open.
+
+YOUR JOBS, IN ORDER — each on Shyam's word
+1. Read his pastes of runbook T1-T3 (5.216 deployed; LTC, SOL, XRP 4h; the list and dry run of the other
+   instruments). Send the PER SERIES lines to the bot side and the Terminal as printed.
+2. The other instruments on 4h and 1d: the bot side back-fills them on reporter 1.12.1; then dry run,
+   backup, apply — the same three steps, the same tool. Never before the back-fill.
+3. 1h and below: WRITE THE PLAN FIRST, build nothing. A late bar there sits on another bar's slot; a
+   back-fill overwrites most slots and leaves late copies only where the market was shut; 1m cannot be
+   re-served beyond a few days. Say what can be proven, how, and what is declared unrepairable.
+4. Move the WHY row's tick to the plan reading (rewrite the fixtures of the four test files that pin it:
+   distinct entries, 20 or more days).
+5. v7 trade attribution by ticket (118 of 121 join; the comment is a second key) — on his yes.
+6. The reaction ledgers (docs/REACTION_LEDGERS_SPEC_2026-11-19.md; COT first) — only after GOLD, SILVER,
+   BTC and ETH 4h are repaired.
+NOT YOURS: the stop finding (the live route widens the stop to about 3 ATR), DXY's 47 rows, the bot
+side's pull request 14, the bridge hand-over. Shyam decides; record what he says.
+
+HOW SHYAM WORKS
+- He pastes ONE command block per step on the box and pastes the output back. Name the box on the line
+  above the block (Linux box: vmi3221804). Blocks start with cd /srv/brotherbot. Say what a correct
+  output looks like. Read every paste back before the next step.
+- Plain, short English; the conclusion first. He is not a quant and the pages must not assume one.
+- LIVE BEFORE COMMAND. When he cannot paste back, a deploy block must check the branch and the running
+  version itself and print STOPPED; say that you are doing it that way.
+- He merges by saying "merge N" or "merge all". Nothing else is a merge instruction.
+- No pull-request watchers and no scheduled check-ins: unsubscribe after opening a PR, and again when
+  the automatic subscription arrives a minute later.
+- Run the full suite before every commit; never two pytest runs at once (shared SQLite file). Local
+  test databases: the setting is BB_DATABASE_URL, not DATABASE_URL.
+
+WHAT HE SAID ON THE LAST DAY, AND THE HONEST ANSWER TO CARRY
+"Most time Invalidated. Never see ready or go trade." Three facts, none of them comfort: the Terminal
+printed INVALIDATED where no plan ever existed (asked of it: NO SETUP, and CLOSED on a closed market);
+a READY can only come from the brain's council, and the desk's lanes are paper and never READY; and
+the evidence does not yet support "go" — v7's own route is at 28% against a 41% break-even with a stop
+three times the design, and most paper cells cannot be separated from no edge. Do not soften this and
+do not promise. The work that moves it is the stop decision, the cells that stay positive by plans,
+and v7's own filled trades.
+
+LAWS THIS WINDOW PAID FOR — carry them
+- A word must mean one thing: LIVE (feed or market), STALE (old or refresh due), INVALIDATED (broken or
+  never existed), n (bars or plans). Each cost a round trip.
+- Count the thing that can win or lose. A floor on n is not a floor on independent observations.
+- Read what is stored before writing what follows from the sender's code (trade times).
+- A key must not contain something that moves (the stop inside a plan's identity).
+- Do not delete on one witness. The other side's doubt saved the right rows of four weeks a year.
+- "Repaired" with a remainder is not repaired; say the remainder or do not say the word.
+
+FIRST REPLY: the read-only witness block for the box and nothing else. Then, from Shyam's paste: the
+branch and head, the printed version, and which job you understand to be next. Then wait for his go.
 ```

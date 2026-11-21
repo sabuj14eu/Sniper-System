@@ -1,3 +1,29 @@
+## 5.216 — A FEED'S "LIVE" IS NOT A MARKET'S "OPEN" (`display_state`); the repair now judges rows beside a clock change
+
+**No schema change. No migration.** No gate, threshold, lane decision or engine changes. Deploying deletes nothing.
+
+    cd /srv/brotherbot && git pull --ff-only && docker compose build --no-cache app && docker compose up -d app && sleep 60 && docker compose exec -T app python -c "import app; print(app.__version__)"
+
+- **`display_state` beside `freshness.state` (append-only).** The Terminal window traced the "live on a Saturday"
+  Shyam saw on US100, US30, VIX and DXY to OUR word: `freshness.state` on `GET /api/v1/market/candles` (and the
+  snapshot's `freshness.candles.state`) read LIVE while `market_status.open` was false. LIVE is the FEED's word —
+  the newest closed bar is inside its limit on the market clock, which stands still while the market is shut —
+  and it reads as "this market is trading". One word carrying two facts. **`state` is not changed** (the lane
+  engines gate on it; what they record must stay comparable). New: `freshness.display_state` (CLOSED whenever
+  the market is shut, else the feed's word), `freshness.market_open` and `freshness.state_means` on the candles
+  route; a top-level `feed_display` object with the same three on `/api/v1/market/snapshot` and `/market/desk`.
+- **The repair judges rows beside a clock change (`candle_audit.copy_proof`).** 5.215 left any row within two
+  hours of a change unjudged, because its season is undecided: LTC 4h kept 16 such rows, SOL 4h 7, XRP 4h 7, and
+  the bot side rightly keeps those three series held (the 1 November change is inside a 4h lane's window). The
+  rule itself can still answer: a stamp is one the corrected reporter writes iff its server wall clock is a bar
+  boundary and converting that wall clock back gives the same instant. So beside a change a row on that grid is
+  right; a row off it with an identical-values partner on it is a proven copy; anything else is left, named
+  "beside a clock change", and the series reads NOT YET. Nothing else about the proof changes.
+- Tests: `tests/test_candle_repair_5215.py` gains 3 — Sunday 1 November 2026 on 4h (the rule's bars at 01:00Z,
+  05:00Z and the five-hour bar at 10:00Z are right; the 06:00Z copy goes; a stray row stays and is named);
+  `_feed_display` on a closed and an open market; the candles route carrying both words. Three expectations of
+  5.215 changed with their reason (a row beside a change is now counted and named instead of skipped).
+
 ## 5.215 — THE CANDLE REPAIR TOOL: a wrong-stamp row is removed only when it is a PROVEN copy of a right-stamp row
 
 **No schema change. No migration.** No gate, threshold, lane decision or engine changes. **Deploying this release

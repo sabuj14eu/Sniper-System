@@ -46,7 +46,7 @@ def _dump_ok(path: str, symbol: str, max_age_h: float) -> tuple[bool, str]:
 def _line(rep: dict) -> str:
     return (f"{rep['symbol']:<7} {rep['tf']:<3} right stamp {rep['right']:>6} | wrong stamp {rep['wrong']:>5} | "
             f"proven copies {len(rep['copies']):>5} | NOT a copy {rep['not_copy']:>4} | "
-            f"near a clock change {rep['undecided']:>3}")
+            f"of those beside a clock change {rep['undecided']:>3}")
 
 
 def main(argv=None) -> int:
@@ -112,7 +112,7 @@ def main(argv=None) -> int:
                 "ALL_COPIES": "READY — every wrong-stamp row is a proven copy (dry run: not removed yet)",
                 "SOME_NOT_COPIES": f"NOT YET — {left} wrong-stamp row(s) are not a proven copy and were left",
                 "SKIPPED_NO_BACKUP": "SKIPPED — no usable backup, nothing deleted"}[state]
-        print(f"  {symbol:<7} {tf:<3} {word}" + (f" · {undecided} row(s) beside a clock change untouched"
+        print(f"  {symbol:<7} {tf:<3} {word}" + (f" · {undecided} of them beside a clock change"
                                                    if undecided else ""))
     print(f"TOTAL: deleted {total_deleted} · wrong-stamp rows left because they are not a proven copy: {total_left}")
     return 0
