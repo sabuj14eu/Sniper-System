@@ -1,3 +1,31 @@
+## 2026-11-21 (14:30 UTC) — THE EVIDENCE LAYER IS AT 0.4.2 ON THE BOX (runbook B2–B4, Shyam's paste); ITS TABLE PRINTS "SEPARATES" AFTER TWO DAYS — NOT TO BE USED. The platform deploy of 5.213 is NOT witnessed here
+Note to the bot side: `docs/MESSAGE_TO_BOT_SIDE_2026-11-21_F.md`.
+- **WITNESSED (his paste of the layer's `report`):** `evidence-layer` and `sniper-bot` active; all six symbols'
+  newest snapshot is 14:22:35 UTC on layer 0.4.2; every source OK on the newest pass; `evidence/lanes` cursors
+  advanced to GOLD 301697, NVDA 301701, SILVER 301707, US100 301711.
+- **NOT WITNESSED: runbook P1–P3.** Pull request 119 is merged (`e1eea2f`); whether the box prints 5.213 is not
+  known from any paste this window has seen. The layer's report shows 16 × HTTP 502 and 6 timeouts among its
+  newest 60 snapshots — what a platform restart looks like from outside — but that is an inference, not a
+  witness. **Owed: the last line of P2 and the output of P3.** Until then "the platform prints 5.213" is not
+  said, and reporter 1.12.0 stays frozen.
+- **THE WORD THAT IS TOO STRONG.** Desk lanes, 19–20 November, both policies: `SEPARATES … said BUY / SELL +1.09 R
+  (n=44) against said NO TRADE −0.06 R (n=39) · difference +1.16 (+0.45 to +1.86)`. Counted by plans now, so not
+  the bar fault. But the plans are not independent (two days, one falling market, four assets that fell
+  together) and the groups are two directions: 39 of 44 accepted fills are SELLs, 33 of 39 refused fills are
+  BUYs against a bearish bias. The line measures those two days' direction at least as much as the verdict.
+  **The same law as CANNOT SEPARATE in EVIDENCE AUTHORITY, from the other side: a floor on n is not a floor on
+  independent observations.** Suggested to the bot side: a floor on distinct days, and the side mix printed
+  beside the line. Theirs to decide. Nothing on this platform reads that table.
+- **A CAUTION FOR lane-cells-v2, learned from their table before it is built:** counting plans instead of bars
+  removes repeats of one plan; it does not make plans of one afternoon independent of each other. v2 must print
+  the span of days a cell covers beside its n, and its verdict needs a floor on that span, written before the
+  first count is read.
+- **STILL OWED BY SHYAM'S PASTES:** B1 (the stop asked against the stop placed; the gap-week open times), P4
+  (the recount on the entry alone). **STILL WAITING FOR HIS YES OR NO:** v7 attribution by ticket; the bot side's
+  pull request 14.
+
+---
+
 ## 2026-11-21 (evening) — MERGED ON SHYAM'S WORD ("merge everything and give me command … no token until next week"): 5.213. THE RUNBOOK. The second witness and the first recount, as the bot side recorded them
 Shyam pasted the bot side's opening prompt into THIS (platform) window with those words under it. Read as: merge
 what is ready, hand over every command for a week without a window, and do the bot side's two first read-only
