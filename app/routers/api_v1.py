@@ -136,9 +136,13 @@ def accounts(db: Session = Depends(get_db), user: User = Depends(api_user)):
     endpoint answered" (Iron Rule 5).
 
     Read-only (GET, `api_user`). No credential leaves here: not the
-    password, not its kind. What this platform does not store about an
-    account — demo or live, used margin, margin level — is ABSENT from the
-    row rather than guessed, so a reader shows NOT AVAILABLE."""
+    password, not its kind.
+
+    v5.213 (change B) — `margin`, `margin_level` and `trade_mode` are the
+    values reporter 1.12.0 reads off the terminal. Each is `null` until a
+    reporter has sent it, and a reader shows NOT AVAILABLE for null: none
+    is derived here. `trade_mode` is the broker's own number (0 demo,
+    1 contest, 2 real); this route does not turn it into a word."""
     rows = db.query(MT5Account).filter_by(user_id=user.id).order_by(MT5Account.id).all()
     return [
         {
@@ -147,6 +151,8 @@ def accounts(db: Session = Depends(get_db), user: User = Depends(api_user)):
             "last_heartbeat": a.last_heartbeat_at.isoformat() if a.last_heartbeat_at else None,
             "balance": a.balance, "equity": a.equity,
             "free_margin": a.free_margin, "floating_pnl": a.floating_pnl,
+            "margin": a.used_margin, "margin_level": a.margin_level,
+            "trade_mode": a.trade_mode,
         }
         for a in rows
     ]
@@ -244,6 +250,12 @@ class AccountHeartbeat(BaseModel):
     # changes nothing.
     server: str = ""
     specs: list[SpecItem] | None = None
+    # v5.213 (change B) — append-only, optional: reporter 1.12.0 sends
+    # them; an older reporter sends none and the stored values are left
+    # as they are (NULL until first reported).
+    margin: float | None = None
+    margin_level: float | None = None
+    trade_mode: int | None = None
 
 
 @router.post("/heartbeat/account")
@@ -255,6 +267,12 @@ def account_heartbeat(hb: AccountHeartbeat, db: Session = Depends(get_db), user:
     acc.free_margin, acc.floating_pnl = hb.free_margin, hb.floating_pnl
     acc.status = hb.status
     acc.last_heartbeat_at = utcnow()
+    if hb.margin is not None:
+        acc.used_margin = hb.margin
+    if hb.margin_level is not None:
+        acc.margin_level = hb.margin_level
+    if hb.trade_mode is not None:
+        acc.trade_mode = hb.trade_mode
     stored = 0
     if hb.specs:
         from app.routers.webhooks import canonical_symbol

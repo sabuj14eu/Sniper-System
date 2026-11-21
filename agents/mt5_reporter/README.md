@@ -85,6 +85,11 @@ Verify afterwards on **/admin/data** (candle counts + gaps).
 | `BB_INTERVAL_SECONDS` | `60` | Heartbeat interval |
 | `BB_HISTORY_DAYS` | `7` | Closed-trade history window re-synced each cycle |
 | `BB_MT5_PATH` | auto | Path to `terminal64.exe` if several terminals installed |
+| `BB_BROKER_TZ` | `America/New_York` | The zone whose calendar the broker's server follows (v1.12.0). Leave unset for a server whose day ends at 17:00 New York |
+| `BB_BROKER_TZ_SHIFT_H` | `7` for New York, `0` otherwise | Hours the server's wall clock is ahead of that zone's |
+| `BB_CLOCK_CHANGE_WINDOW_H` | `6` | Around a calendar change, a disagreement between calendar and terminal HOLDS candles for this long before it STOPS them |
+| `BB_LAST_BAR_GRACE_S` | `5` | Seconds after a bar's own end before the newest bar may be sent |
+| `BB_BROKER_UTC_OFFSET` | unset | Human pin replacing offset DETECTION only. Bars are always converted through the calendar; a pin the calendar has left stops candle pushes |
 
 ## Safety
 

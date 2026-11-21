@@ -70,7 +70,7 @@ def _weekend_closure(prev, ts, delta_min: float, tf_min: int, symbol: str) -> bo
 
     The original test — prev on a Friday, next on a Sunday/Monday — is
     right for every intraday bar and wrong for every DAILY bar: MT5 stamps
-    a 1d bar at the broker's midnight (EET/EEST), which the platform stores
+    a 1d bar at the broker's midnight (New York + 7 h: 21:00 UTC in the broker's summer, 22:00 in its winter), which the platform stores
     in UTC, so "Friday's" daily bar is stamped Thursday 21:00/22:00 UTC and
     "Monday's" is stamped Sunday. Every weekend of AUDUSD 1d therefore
     counted as a gap: 253 gaps on 2026-10-13, 185 of them "recent", and a

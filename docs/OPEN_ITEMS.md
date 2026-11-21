@@ -1,3 +1,56 @@
+## 2026-11-21 (13:30 UTC) — 5.213 BUILT (not merged, not deployed): the broker's clock is New York + 7 h; reporter 1.12.0; change B. SHYAM'S THREE DECISIONS. A counting fault in our lane cells, raised by the bot side
+From the bot side's message of 12:45 UTC, relayed by Shyam. Reply: `docs/MESSAGE_TO_BOT_SIDE_2026-11-21_E.md`;
+for the Terminal: `docs/MESSAGE_TO_TERMINAL_2026-11-21_B.md`.
+- **SHYAM'S DECISIONS (as relayed):** (1) change B, the account fields — YES; (2) the reporter's last bar before
+  a break — YES, inside reporter 1.12.0, one release, one restart; (3) the two reaction ledgers — YES to build,
+  ONLY AFTER the candle repair is finished and witnessed, because they measure moves on those candles. **AGREED
+  with the bot side:** the broker keeps the New York calendar; the order stands (1.12.0 from us with tests, they
+  deploy it, our audit on the same calendar, the back-fill, our proof, our removal).
+- **BUILT — 5.213 (CHANGELOG):** `app/services/broker_clock.py` (one rule; `candle_audit` asks it); reporter
+  1.12.0 — the calendar, the calendar checked against the measured clock every cycle (agree → carry on or adopt;
+  disagree near a change → hold; disagree otherwise → stop), the last bar before a break, the three account
+  fields; `mt5_accounts.used_margin / margin_level / trade_mode` and `GET /api/v1/accounts`.
+  **SCHEMA CHANGE: three ALTERs before the restart.** `tests/test_broker_clock_5213.py`, 20 tests.
+- **WITNESSED ON THE WINDOWS BOX (as printed, bot side):** the box is "W. Europe Standard Time", UTC+1 in winter
+  and UTC+2 in summer. So the last +3h line is **06:22:48 UTC** and the first CHANGED line **06:55:13 UTC** on
+  1 November — inside the hour after the US change, and NOT on its stroke: the server follows late. That is why
+  1.12.0 HOLDS for up to 6 hours around a calendar change instead of stopping. DXY's symbol list changed from
+  `DXY_U6` to `DXY_Z6` at about **21:10 UTC on 15 September 2026**. After 1 November the reporters were brought
+  back by a plain restart on 5 November 11:24 box time, no pin; the deep back-fill ran on 7 November. No record
+  shows the offset in March 2026 or an earlier autumn: **one change is on record.**
+- **OWED BEFORE ANY DEPLOY LINE (LIVE BEFORE COMMAND):** `merge 119` (Shyam's word), then a read-only witness of
+  the box — branch, head, printed version, whether the three columns exist, the app's last log lines. The deploy
+  line is written from that paste, not from this entry.
+- **STILL OWED, read-only, handed over and not pasted back:** the gold-break check (02:00 UTC entry below).
+- **🚨 A COUNTING FAULT IN OUR OWN CELLS (the bot side's caution; confirmed in the code, NOT yet counted on the
+  box).** `lane_observations` is one row per (symbol, engine, bar) and `lane-cells-v1` counts every resolved
+  row. A plan that stands for thirty bars is thirty results with one outcome. So a cell's n is BARS, its 90%
+  interval is too narrow, and `evidence-verdict-v2`'s words — on the desk's verdict board, in the WHY row, on
+  `/api/v1/evidence/*`, and in the bot side's NEGATIVE_HISTORY veto that reads them — are stronger than the
+  evidence. Their example from our own table: scalp-v1 × SILVER × LH/LL-SELL, n=1,138 fills in about three
+  months. `setup_class_history` (v1) counted the same way, so this is older than 5.202; 5.202/5.203/5.206 made
+  it louder by adding an interval. **OWED (read-only block handed to Shyam, tested on seeded data):** per
+  engine, resolved bars against distinct plans (same engine, symbol, structure, side, entry, stop; the first bar
+  speaks), how many cells keep 20 by plans, and how each verdict word moves. **THEN, on his go:** `lane-cells-v2`
+  as its own release — a new rule string, v1 kept beside it, never edited in place. **UNTIL THEN every v2 word
+  on a lane cell is an upper bound on confidence**, and the bot side was asked to consider not vetoing on it.
+- **RECORDED FROM THE BOT SIDE:** the first read of `evidence/lanes` on the box (layer 0.4.0, 12:27 UTC): no
+  error on any page, 1,212 lane outcomes joined; cursors GOLD 295169, SILVER 295184 (since 12:00:57), NVDA
+  301169, US100 301179 (since 12:21:34); AAPL and ANT nothing resolved. · **`auto-live-v1` IS NOT OUR LANE'S
+  TRADE:** v7 widens the 1.0 ATR stop to about 3 ATR and leaves the target, so the realised reward-to-risk is
+  about a third of the design (average win 32.58 on a risk of about 34). v7's 28% is not a test of auto-v1, and
+  our paper record is not a forecast of the live route. · Gap-week lane observations are left out of their
+  replays. · The v7 bridge on port 5001 was started by hand on 18 October (theirs and Shyam's).
+- **A THIRD WITNESS OFFERED BY THEM:** v7's journal stamps opens in real UTC. The same read-only block prints our
+  stored open and close times for login 52834417, 25 October to 2 November.
+- **MY OWN LOCAL TESTS OF THE EARLIER READ-ONLY BLOCKS RAN ON THE WRONG FILE.** I set `DATABASE_URL`; the
+  platform reads `BB_DATABASE_URL`. So the "seeded local database" of the 01:10 and 02:00 entries was the
+  repository's scratch `brotherbot.db` with my seed rows added, not an isolated file. The blocks ran and printed
+  what the seeds predict, so the check was real, but "isolated" was not true. The counting block was tested on
+  a properly isolated file.
+
+---
+
 ## 2026-11-21 (02:00 UTC) — 🚨 THE BROKER'S CLOCK FOLLOWS NEW YORK, NOT EUROPE (one witness in, the second handed over). THE CANDLE REPAIR IS FROZEN
 Raised by the bot side as a doubt; their log lines, pasted by Shyam, and our own reporter code both support it.
 **Nothing was pushed, deleted or changed.** Note sent: `docs/MESSAGE_TO_BOT_SIDE_2026-11-21_D.md`.

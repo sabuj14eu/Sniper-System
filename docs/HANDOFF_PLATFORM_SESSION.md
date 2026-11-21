@@ -1020,6 +1020,7 @@ Read this after §15b; where it disagrees with older sections, this wins.
   deploy. **Nothing is being watched:** no subscription and no scheduled check is left from this window.
 - **ADDED 02:00 UTC — THE BROKER'S CLOCK FOLLOWS NEW YORK (bot side's doubt; their log and our reporter code support it).** Conversion through `Europe/Athens` is one hour late for about four weeks of every year. **The candle repair above is FROZEN** behind it; the audit's "right stamp" has the same fault. Witness two is a read-only block handed to Shyam. OPEN_ITEMS, top entry; §G JOB 0;
   `docs/MESSAGE_TO_BOT_SIDE_2026-11-21_D.md`.
+- **ADDED 13:30 UTC — 5.213 IS BUILT** (the clock rule, reporter 1.12.0 with the last bar and the three account fields, the audit on the same calendar). Not merged, not deployed when this was written. Shyam's decisions and a counting fault in our lane cells (n is bars, not plans) are in OPEN_ITEMS, top entry.
 - **What this window would tell the next one:** every number above came from a paste, not from a document.
   Twice a sentence was written before its count (ANT's lanes; "wipe and back-fill" for instruments the terminal
   cannot serve again) and both times the count changed the plan. Ask for the count first.

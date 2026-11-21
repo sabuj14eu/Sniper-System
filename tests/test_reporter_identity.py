@@ -100,7 +100,7 @@ def test_vps_heartbeat_carries_identity(reporter, monkeypatch):
     reporter.report_vps(12.3)
     p = sent["/api/v1/heartbeat/vps"]
     assert p["service_version"] == p["ea_version"] == f"reporter-{reporter.REPORTER_VERSION}"
-    assert reporter.REPORTER_VERSION == "1.11.0"         # v5.200: the backfill log names the platform's stored count
+    assert reporter.REPORTER_VERSION == "1.12.0"         # v5.213: the New York calendar; v5.200: the backfill log names the platform's stored count
     assert "git_commit" in p and p["git_commit"] == reporter.deployed_commit()
     assert len(p["file_sha256"]) == 64
     assert p["mt5_running"] is True and p["internet_ok"] is True

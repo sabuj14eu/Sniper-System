@@ -661,6 +661,14 @@ REPOSITORY AND STATE — WITNESS IT, DO NOT TRUST THIS PARAGRAPH
   app/services/candle_audit.py (docstrings), app/services/attribution.py.
 - You do not touch the bot side's repositories or the Terminal's. You write notes Shyam relays.
 
+UPDATE 2026-11-21 13:30 UTC — READ THE TOP ENTRY OF docs/OPEN_ITEMS.md FIRST. Job 0 is BUILT as 5.213
+(broker_clock.py, reporter 1.12.0 with the last bar and change B, the audit on the same calendar). Whether
+it is merged and deployed on both boxes is the first thing you witness. Shyam decided: change B yes; the
+last bar yes; the reaction ledgers yes, but only after the candle repair is finished and witnessed.
+A NEW JOB sits beside the others: our lane cells count BARS, not plans (lane-cells-v1), so every
+evidence-verdict-v2 word on a lane cell is too confident. A read-only count was handed to Shyam; on his
+go, lane-cells-v2 is its own release with a new rule string. Do not edit v1 in place.
+
 JOB 0 — THE BROKER'S CLOCK. FOUND AFTER THE REST OF THIS PROMPT WAS WRITTEN; IT COMES FIRST AND IT
 FREEZES JOB 1. Read the top entry of docs/OPEN_ITEMS.md (2026-11-21 02:00 UTC) whole.
 The reporter's log shows the terminal at +3h until 1 November 2026 (the US change), not 25 October (the
