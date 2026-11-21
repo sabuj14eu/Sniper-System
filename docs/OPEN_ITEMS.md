@@ -1,3 +1,48 @@
+## 2026-11-21 (16:50 UTC) — 5.214 IS ON THE BOX. REPORTER 1.12.0 SEEN FROM THE PLATFORM: the account fields arrive, the week's last bar is here. THE PROOF OF THE 26 SERIES: 24,055 copies, 12,615 that wait for a back-fill. A CLAIM OF MINE WITHDRAWN: trade times were never one hour late
+From Shyam's paste (the read-only block of the runbook, whole this time, and the deploy's last line `5.214`).
+Notes: `docs/MESSAGE_TO_BOT_SIDE_2026-11-21_I.md`, `docs/MESSAGE_TO_TERMINAL_2026-11-21_D.md`. **Nothing was deleted.**
+- **DONE, witnessed:** the box prints **5.214** (container rebuilt and started). Pull request 120 merged on
+  Shyam's "marge all" (`787ed42`).
+- **DONE, witnessed from the platform (16:39 UTC):** two heartbeat rows read `reporter-1.12.0`, file
+  `edc339344774`. **Change B works end to end:** 52834417 margin 1.37, margin level 824,902.9, trade_mode 0;
+  52901228 margin 0.0, margin level 0.0, trade_mode 0. (The dead second row for 52901228, last heard 2026-09-15,
+  is still there, untouched.)
+- **DONE, witnessed — THE LAST BAR BEFORE A CLOSE (finding C of 2026-11-18, the Terminal's Finding E), weekend
+  case:** GOLD, SILVER, US100 and AAPL end on 15m Fri 21:45, 1h Fri 21:00, 4h Fri 18:00 and the daily opened Thu
+  22:00 (Friday's). On 2026-11-21 morning each was one bar short. **Still owed: the same seen across a daily
+  metals break, Monday night**, and the Terminal's acceptance line.
+- **A CLAIM OF MINE, WITHDRAWN.** CHANGELOG 5.213 and two notes say trade open and close times were one hour late
+  in the gap weeks. **They were not.** The bot side offered v7's journal as a third witness and predicted +60
+  minutes for sixteen opens of 26–29 October; all twenty stored opens agree with the journal within 2 to 82
+  seconds. `trades.open_time` is this platform's own clock at the heartbeat that first shows the position
+  (`close_time` likewise, `api_v1.py`); the reporter's converted deal time feeds only the `session` label. I
+  read the reporter's code, saw it convert deal times, and wrote the consequence without reading what the
+  platform stores. What is true: trade times are first-sight times, up to one heartbeat late; a gap-week trade
+  near a session boundary may carry the wrong `session` label. The CHANGELOG entry is annotated, not rewritten.
+- **THE PROOF OF THE 26 SERIES ON THE NEW CALENDAR (valid since 5.213).** Wrong-stamp rows: **24,055 exact
+  copies** of a right-stamp row we keep; **12,615 with no right-stamp partner**. Clean already, every wrong row
+  a copy: US100 1d, US30 1d (1,697 each), USDCAD 1d (275), SOL 1d, XRP 1d (350 each). **No right-stamp partner:**
+  US100 4h 1,728 · US30 4h 1,727 (from 2020-02-13) · EURUSD 4h, USDJPY 4h 1,656 each (from 2020-03-06) · EURUSD
+  1d 2,154 (winters 1988–2007) · USDJPY, USDCHF, AUDUSD, GBPUSD, NZDUSD 1d 250–251 each (gap weeks 2007–2021) ·
+  LTC 1d 254, LTC 4h 253 · USDCHF, AUDUSD, GBPUSD, NZDUSD 4h 290 each (gap weeks 2023–2026) · USDCAD 4h 140 ·
+  SOL 4h 209, XRP 4h 210 · DXY 4h 170 plus 15 whose partner has other prices · DXY 1d 32 whose partner has the
+  SAME close and another value that differs (31 May – 18 August 2026: the hundred bars of the 2026-08-20
+  incident).
+- **WHAT THAT CHANGES IN THE PLAN:** "the five series" was the picture under the wrong calendar. On the right
+  one, 21 of the 26 series hold bars that exist only under a wrong stamp. **The back-fill asked of the bot side
+  is now 1d and 4h for all thirteen instruments, to the depth we hold** (about 13,000 bars covers the deepest);
+  every first date is inside the terminal's probed depth. Then this proof again, then ONE removal of what is
+  then a proven copy. Recommended to Shyam: one removal after the back-fill, not two.
+- **LARGER, NOT STARTED:** the gap weeks are wrong on every symbol and timeframe the old reporter back-filled
+  (GOLD and the 1h series included); on 1h and below a late bar sits on another bar's slot and this proof cannot
+  see it. Its own plan, after the thirteen.
+- **THE REPAIR TOOL IS STILL NOT BUILT.** As specified (dry run by default; a row goes only when it sits on a
+  stamp its season forbids AND a right-stamp partner holds the same five values; refuses without a verified
+  dump; never a row beside a clock change), now on `broker_clock`. On Shyam's word.
+- **NOT A FAULT, NOTED:** `vps_status` holds 62 rows, 57 of them for users that never sent a heartbeat.
+
+---
+
 ## 2026-11-21 (16:20 UTC) — REPORTER 1.12.0 IS LIVE ON BOTH WINDOWS SERVICES (bot side's witness). BUILT: 5.214 — lane cells by plans (`lane-cells-v2`) and reporter 1.12.1 (a tick must advance). Shyam: "go to lane-cells-v2 … we need to finish work"
 From the bot side's messages of 15:50–16:05 UTC and Shyam's words. Reply: `docs/MESSAGE_TO_BOT_SIDE_2026-11-21_H.md`.
 - **DONE, witnessed by the bot side on the Windows box:** reporter **1.12.0** on both services, file verified

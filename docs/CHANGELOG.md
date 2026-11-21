@@ -88,6 +88,11 @@ box by the bot side (both services, one restart each). The platform accepts 1.11
 No gate, threshold, lane decision or engine changes. No deletion: **the stored candles are NOT repaired by this
 release.**
 
+> **CORRECTION, 2026-11-21 16:50 UTC (left as written below, annotated here): this entry says trade times were
+> stamped one hour late in the gap weeks. They were not. `trades.open_time` and `close_time` are the platform's
+> own clock at the heartbeat that first shows the position; the reporter's converted deal time feeds only the
+> `session` label. Checked on twenty trades against v7's journal (OPEN_ITEMS, same date). Only CANDLES were late.
+
 - **In plain words.** The broker's server clock is seven hours ahead of New York. It goes to winter time when the
   US does (1 November 2026), not when Europe does (25 October). Our reporter and our audit both believed it
   followed Europe. For about four weeks of every year — three in March, one in autumn — every bar and every
