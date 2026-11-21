@@ -26,6 +26,8 @@ deletes nothing**: the tool runs only when Shyam runs it, and deletes only with 
 - **A LIMIT, STATED.** "Right stamp" is the grid of the best-known rule (New York + 7 h), witnessed back to 2016.
   For older bars the tool still only removes a row whose identical twin stays, so no data is lost either way; but
   which of the two stamps is true before 2016 is not witnessed.
+- **APPLIED 2026-11-21 18:52 UTC:** 36,623 proven copies removed; 24 of 26 series REPAIRED; DXY 1d and 4h left
+  (47 rows whose partner holds another volume, open or low). Details in OPEN_ITEMS of that date.
 - **POPULATION BOUNDARY.** The day the tool is applied, every reader of 1d and 4h on those instruments sees one
   bar per day and six per trading day instead of doubled ones: Market Outlook gives US100, US30, EURUSD and
   USDJPY a call again, and the swing lane's inputs change. Write the date beside this entry when it runs.

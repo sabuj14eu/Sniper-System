@@ -1,3 +1,44 @@
+## 2026-11-21 (19:00 UTC) — ✅ THE CANDLE REPAIR RAN: 36,623 proven copies removed, 24 of 26 series REPAIRED, every right-stamp row unchanged. DXY is left (47 rows). 5.215 on the box
+From Shyam's paste of runbook step R3 (the deploy's last line `5.215` above it). Notes:
+`docs/MESSAGE_TO_BOT_SIDE_2026-11-21_K.md`, `docs/MESSAGE_TO_TERMINAL_2026-11-21_F.md`.
+- **DONE, witnessed:** the box prints **5.215**. Backup of exactly the affected rows:
+  `backups/candles-1d4h-20261121-1952.csv`, 22,925,556 bytes, written 18:52 UTC (19:52 box time). **Keep it.**
+- **DONE, witnessed — `scripts.repair_candle_copies --apply --yes` on the thirteen instruments, 1d and 4h:**
+  **TOTAL deleted 36,623.** Every series printed `right-stamp rows unchanged`. **REPAIRED (wrong stamp 0 after):**
+  1d and 4h of US100, US30, LTC, EURUSD, USDJPY, USDCHF, AUDUSD, GBPUSD, NZDUSD, USDCAD, SOL, XRP — 24 series.
+  Deleted per series, 1d / 4h: US100 1,697 / 3,868 · US30 1,697 / 3,866 · LTC 823 / 683 · EURUSD 4,392 / 3,810 ·
+  USDJPY 941 / 3,810 · USDCHF 842 / 526 · AUDUSD 841 / 976 · GBPUSD 841 / 976 · NZDUSD 841 / 976 · USDCAD 275 /
+  826 · SOL 350 / 639 · XRP 350 / 640 · DXY 288 / 849.
+- **THE BACK-FILL DID WHAT WAS ASKED OF IT:** before it, 12,615 wrong-stamp rows had no right-stamp partner;
+  after it, NOT a copy was 0 in all 24 series outside DXY. Right-stamp counts equal what the bot side reported
+  stored (4h 13,000 on eight series; 1d 3,694 on US100 and US30).
+- **POPULATION BOUNDARY — 2026-11-21 18:52 UTC.** From this minute every reader of 1d and 4h on those twelve
+  instruments sees one bar per slot, and deeper history (4h 13,000 bars where about 8,700 stood). Market Outlook
+  should give US100, US30, EURUSD and USDJPY a call again at its next sweep — **NOT yet seen.**
+- **NOT YET — DXY 1d (32) and DXY 4h (15).** The partner holds another value: VOLUME only on 43 rows (28 daily,
+  15 on 4h); open or low as well on 4 dailies. Same prices, another tick count — consistent with the bot side's
+  reading (live rows of the U6 contract beside the Z6 history back-filled since). Not removed. **Shyam's
+  decision:** whether four identical prices are enough for DXY. Until then DXY reads SERIES FAULT.
+- **A LIMIT OF THE WORD "REPAIRED":** rows within two hours of a clock change were not judged — LTC 4h 16, SOL 4h
+  7, XRP 4h 7. Those three series may still hold a few doubled 4h bars in those hours.
+- **THE FIRST PLAN WOULD HAVE FAILED, AND THE RECORD SHOULD SAY HOW IT WAS CAUGHT.** On the morning of 21 November
+  this file proposed removing 11,855 "twins" judged by the European calendar. The bot side raised a doubt about
+  the calendar before anything ran; their log and our stored bars confirmed it; the audit was rebuilt on the
+  right rule; the reporter was corrected and re-sent the bars; only then was anything deleted. The first plan
+  would have removed right rows in four weeks of every year. Two sides and a refusal to delete on one witness.
+- **STILL OPEN AFTER THIS:**
+  1. **The gap weeks elsewhere** — every instrument outside the thirteen (GOLD, SILVER, BTC, ETH, NVDA, AAPL, ANT,
+     OIL …) on 4h and 1d, and EVERY instrument on 1h and below. On 4h and 1d the same back-fill and the same tool
+     will do it. On 1h and below a late bar sits on another bar's slot: that needs its own proof. Spec first.
+  2. **The reaction ledgers** (Shyam: after the repair is finished and witnessed). The COT ledger's assets are
+     GOLD, SILVER, BTC and ETH — none of them in today's thirteen. So item 1's 4h part comes before it.
+  3. **DXY's 47 rows** (his decision).
+  4. **The ✓/✗ on the WHY row still follows the bar count** (5.214, owed).
+  5. **v7 trade attribution by ticket** (his yes or no; 118 of 121 join).
+  6. Read with him when resolved: the Call Ledger; the layer's table at 20 days.
+
+---
+
 ## 2026-11-21 (18:50 UTC) — REPORTER 1.12.1 IS LIVE; THE BACK-FILL RAN (211,493 bars); BUILT: 5.215, THE CANDLE REPAIR TOOL. Shyam: "after finish then marge then give command"
 From the bot side's messages of 17:00 and 18:30 UTC, relayed by Shyam. Notes:
 `docs/MESSAGE_TO_BOT_SIDE_2026-11-21_J.md`, `docs/MESSAGE_TO_TERMINAL_2026-11-21_E.md`. **Nothing has been deleted.**
