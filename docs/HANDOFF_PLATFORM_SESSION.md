@@ -1050,6 +1050,23 @@ Read this after §15b; where it disagrees with older sections, this wins.
   the bridge and the ticket join are Shyam's decisions; the reaction ledgers come after GOLD, SILVER, BTC and ETH.
 - **Nothing is being watched.** No subscription and no scheduled check is left from this window.
 
+## 15k. ADDENDUM — v5.217 (2026-11-21 late): SOURCE CARDS (`/sources`); the v7 ticket join exists at READ TIME only
+
+- **What was built.** One read-only page, one card per trade source (CHANGELOG 5.217; `services/source_cards.py`).
+  GROUP A demo (six named cards, money), GROUP B paper (the four lane engines by plans, R), GROUP C not a source.
+  Win rate always beside its Wilson interval and its break-even; no colour, no total, no rank; UNKNOWN is a value.
+- **The join.** `v7-ticket-join-v1`: v7 decision row `order_id` = `trades.ticket`; comment confirms or refuses;
+  unmatched tickets kept and listed. **It writes nothing.** Shyam's yes covered this page. The stored form
+  (attribution-v1's second v7 key) is still open and still his decision — do not assume it was done.
+- **Where the window started, and the trap in it.** The session was opened on the repository's DEFAULT branch
+  (5.201, 55 commits behind). The box's branch is `claude/quirky-davinci-8wvfxd`. Found by listing remote heads
+  and their versions before reading any document. Do the same: `git ls-remote --heads origin`, then the version
+  on each of the newest three.
+- **The ask and the spec disagreed on GROUP B** (four "desks" that do not exist as plan sources). Built to the
+  spec, said to Shyam in the first line of the report, recorded in OPEN_ITEMS. When a relayed summary and the
+  document it cites differ, the document is the spec and the difference is reported, never silently resolved.
+- **Not witnessed:** 5.217 on the box. The first read is the five "finding if" lines of the OPEN_ITEMS entry.
+
 ## 16. PASTE THIS AS THE FIRST MESSAGE OF THE NEW WINDOW (written for v5.200, 2026-11-10; the box is at 5.201 — read §15b, and for the two defined jobs use docs/NEXT_WINDOW_PROMPTS.md instead)
 
 > You are continuing the PLATFORM session for the Brother Bot / Sniper System (SignalMesh) — the UI side, plus

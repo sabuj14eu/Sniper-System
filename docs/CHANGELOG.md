@@ -1,3 +1,62 @@
+## 5.217 — SOURCE CARDS (`/sources`): one card per trade source, its win rate beside its break-even; v7 trades joined to their cell by ticket AT READ TIME
+
+**No schema change. No migration.** No gate, threshold, lane decision or engine changes. Nothing is written by
+this release at all: the join is done when the page is counted and stores nothing, so `trades.signal_id`,
+attribution-v1 and every existing page's numbers are exactly as they were. Deploying deletes nothing.
+
+    cd /srv/brotherbot && git pull --ff-only && docker compose build --no-cache app && docker compose up -d app && sleep 60 && docker compose exec -T app python -c "import app; print(app.__version__)"
+
+From Shyam's ask of 2026-11-21 and the bot side's `MESSAGE_TO_UI_SIDE_2026-11-21_SOURCE_CARDS.md`. Read-only:
+one GET, no form, no button, no parameter. The OFF switch of the 10 November spec is NOT built.
+
+- **`/sources` (EVIDENCE group in the menu), rule `source-cards-v1`** — `app/services/source_cards.py`,
+  `app/routers/source_cards.py`, `dash/source_cards.html`. Three groups, never mixed:
+  **GROUP A — demo execution, in account money:** A1 Brain council (account 52901228) · A2 v7 council forward ·
+  A3 v7 own engine `auto-live-v1` · A4 v7 raw Pine mirror · A5 v7 route not recorded · A6 MT5 EA sensor (shown
+  when it has posted nothing: NEVER POSTED). **GROUP B — paper, in R, counted by PLANS:** one card per desk lane
+  engine (scalp-v1, auto-v1, session-v1, swing-v1), the per-symbol cells behind each; the brain's session caller
+  only if its rows are mirrored. **GROUP C — not a source:** the evidence layer and the real account 13132434,
+  with no statistics.
+- **Every card, one layout:** where the signal is born, who decides, the account or PAPER, state now and the
+  heartbeat's age, closed trades (or evaluated plans), wins, win rate, its 95 % Wilson interval, the break-even
+  win rate from that cell's own average win and average loss, net (money or R, never on one scale), first and
+  last, the Evidence word (under 20 UNPROVEN · 20–99 EARLY · 100+ JUDGEABLE), one neutral sentence putting the
+  interval beside the break-even (BELOW / ABOVE / CONTAINS — cannot be separated; no sentence under 20), what
+  costs are inside the number, and what kind of record it is (forward demo fills, or forward paper — neither is
+  a backtest). **No result is coloured. No total, no rank, no "best".** A value the rows cannot give prints
+  UNKNOWN, never 0.
+- **THE v7 TICKET JOIN, rule `v7-ticket-join-v1` (Shyam's yes of 2026-11-21, for this page).** A trade of v7's
+  account joins the v7 decision row whose `order_id` is its MT5 ticket and takes that row's route, engine and
+  sensor. The broker comment is a second key that may only confirm or refuse: present and not matching is a
+  CONFLICT and the trade joins nothing. Two rows of one order naming two routes: CONFLICT. No symbol, no side, no
+  time window. **Unmatched tickets are kept**: listed on the page by ticket with the reason, in no card's
+  statistics, and the counts reconcile (in cards + unmatched = tickets held). A dated witness (118 of 121 on
+  2026-11-21 01:10 UTC) is printed beside the live count. **This is NOT the attribution-v1 change:** nothing is
+  linked in the database; that stays its own release on its own yes.
+- **A cell the six names do not cover gets its own card, never a share of another:** a `pine_mirror` row that
+  names no sensor, a second engine inside `independent_bot`, a row born at the MT5 sensor (it sits on A6
+  whichever door carried it). One MT5 login stored under two account rows (52901228 is) is read as one account
+  and a ticket stored twice is counted once, said on the page.
+- **State now** is the v7 heartbeat's `source_gate` inside its staleness window: ARMED / REFUSED BY THE GATE;
+  a stale or silent heartbeat reads UNKNOWN. The council's own executor is not behind that heartbeat, so A1
+  reads the brain's own status post and says so. Paper reads PAPER.
+- **On A3, above the numbers:** `auto-live-v1` is v7's own copy of the auto-v1 lane's idea; asked stop 1.00 ATR,
+  placed about 2.90 ATR — QUOTED from v7's journal with its source and date, because this platform stores no
+  stop in ATR; the card's win rate is its own execution record, not the lane's, and the lane's paper record is
+  not a forecast of it.
+- **Off the request path.** The figures are a snapshot (`source-cards`, ten minutes, warmed by the sweeper);
+  only the clocks are read on the request. A cold snapshot says COMPUTING — never a page of zeros.
+- **GROUP B's plan is the plan of `lane-cells-v2`** (one entry level inside engine × structure × side × symbol;
+  the first resolved fill speaks; under 20 distinct days the count does not speak). It is read per plan here
+  because a break-even needs winning and losing R apart; a test holds the two readers equal.
+- Tests: `tests/test_source_cards_5217.py`, 20 — the bot side's own figures for auto-live-v1 (60 / 17 / 32.58 /
+  −23.02) come out as 28.3 %, 18.5–40.8, break-even 41.4; empty is UNKNOWN; the join (ticket only, comment
+  confirms or refuses, silent row is not a disagreement, two named routes are); six named cards always; a second
+  cell is its own card; unmatched kept and reconciled; no total or rank; plans equal to lane-cells-v2; state from
+  the heartbeat, stale is UNKNOWN; the stored rows end to end and **the join writes nothing**; the page (twelve
+  cards, three groups in order, every label on every card, the A3 sentence once, no button / form / input /
+  select / link, no performance colour); login required, GET only; cold is COMPUTING; no engine imports it.
+
 ## 5.216 — A FEED'S "LIVE" IS NOT A MARKET'S "OPEN" (`display_state`); the repair now judges rows beside a clock change
 
 **No schema change. No migration.** No gate, threshold, lane decision or engine changes. Deploying deletes nothing.

@@ -1,0 +1,795 @@
+"""🪪 SOURCE CARDS (v5.217, rule `source-cards-v1`) — `/sources`: one page, one card per trade source,
+its name and its win rate beside its break-even. Read-only.
+
+WHY THIS EXISTS. Shyam, 2026-11-21: "I want one page: make card — trade source name and win rate." He had
+read two true sentences on two screens ("the four desk lanes are paper"; "28 % win rate") and asked how both
+can hold. They hold because one name ("auto") is two things: the PAPER lane `auto-v1` on this platform, and
+v7's own engine `auto-live-v1`, which places real orders on the demo account. The answer existed in three
+repositories and on no screen (`MESSAGE_TO_UI_SIDE_2026-11-21_SOURCE_CARDS.md`, bot side). This page is it.
+
+WHAT A CARD IS. One CELL, never a pool:
+  GROUP A — places orders on a demo account. A v7 cell is `route × sensor` (and `route × engine` inside
+            `independent_bot`), read from v7's own decision row; the brain's cell is its council's account.
+  GROUP B — paper. One card per desk lane engine, counted by PLANS (the plan of `lane-cells-v2`: one entry
+            level inside engine × structure × side × symbol; the plan's first resolved fill speaks).
+  GROUP C — not a source. Said once so the question does not come back.
+
+HOW A TRADE REACHES ITS CARD (rule `v7-ticket-join-v1`, Shyam's yes of 2026-11-21 for THIS page).
+A v7 trade is joined to the v7 decision row whose `order_id` IS the trade's MT5 ticket, and takes that
+row's `route`, `engine` and `sensor_system`. Nothing else joins: no symbol, no direction, no time window.
+The broker comment is a second, independent key: where a trade carries one and it does not match the
+joined row, that is a CONFLICT and the trade joins NOTHING. A trade with no such row is UNMATCHED: it is
+kept, listed on the page with its ticket, and sits in no card's statistics. The join is done at read
+time. It writes nothing: `trades.signal_id` and attribution-v1 are untouched (that is its own release),
+so no other page's number moves because this one exists.
+A brain trade is joined by the link attribution-v1 already stored (`trades.signal_id`, key
+`<executor_account>:<ticket>`); a trade on that account with no link is UNMATCHED the same way.
+
+WHAT IT MUST NEVER DO. Add two cells together; print a total, a rank or a "best"; colour a result; show
+a number that is not from a stored row; say 0 where it does not know (UNKNOWN is a value here, 0 is
+another); set a gate, arm an engine or reach a bot. There is no form on the page and no route but one GET.
+Money (GROUP A) and R (GROUP B) are never on one scale.
+"""
+from __future__ import annotations
+
+import hashlib
+from datetime import datetime, timezone
+
+from sqlalchemy import and_, func
+from sqlalchemy.orm import Session
+
+from app.services import snapshots as S
+from app.services.lane_cells import DAYS_FLOOR, FILLED
+from app.services.stats import JUDGE_N, LOW_SAMPLE_N, wilson_ci
+
+RULE = "source-cards-v1"
+JOIN_RULE = "v7-ticket-join-v1"
+TTL_S = 600
+
+# Identity labels, not statistics. Each is checked against what the rows say where a row can say it.
+V18_LOGIN = "52901228"            # the council's executor account (v18 mirror: `executor_account`)
+V7_LOGIN = "52834417"             # v7's account; the heartbeat's `account_login` outranks this label
+MT5_SENSOR_LOGIN = "53081172"     # the twin EA's own terminal (it senses there; it does not trade there)
+REAL_LOGIN = "13132434"           # GROUP C — the real account; not measured by this system
+
+UNKNOWN = "UNKNOWN"
+PAPER = "PAPER"
+UNPROVEN, EARLY, JUDGEABLE = "UNPROVEN", "EARLY", "JUDGEABLE"
+EVIDENCE_LAW = (f"Evidence Law: under {LOW_SAMPLE_N} closed is {UNPROVEN} (the counts only) · "
+                f"{LOW_SAMPLE_N}–{JUDGE_N - 1} is {EARLY} (not judged) · {JUDGE_N} or more is {JUDGEABLE}")
+
+ROUTE_COUNCIL_DIRECT = "council"          # the brain's own dispatch to its own executor (not a v7 route)
+SENSOR_PINE, SENSOR_MT5, SENSOR_AUTOLIVE = "BSv18", "BSmt5", "AUTOLIVE"
+SENSOR_SESSION_CALLER = "session_caller"
+ENGINE_AUTOLIVE = "auto-live-v1"
+
+# What is inside a card's number, and what kind of record it is — the two things a win rate cannot say.
+COSTS_A = ("net of commission and swap, at the prices the demo broker filled — spread and slippage are "
+           "already inside every result")
+RECORD_A = ("a forward record: real orders on a DEMO account, each decided before its outcome — not a "
+            "backtest; demo fills are not real-money fills")
+COSTS_B = ("gross R as the lane's resolver scored it — NO spread, NO commission, NO slippage taken off, "
+           "and no broker ever filled it")
+RECORD_B = ("a forward PAPER record: each plan is written when its bar closes and scored later by fixed "
+            "rules — not a backtest, and not a trade")
+
+# What v7's own journal said about the stop on the day this page was asked for. The platform does not
+# store a stop in ATR per trade, so these two figures are QUOTED with their source and date, never
+# computed here; the card prints them as a quotation beside its own live count.
+AUTOLIVE_QUOTE = {
+    "source": "v7's own journal (learning/trades.jsonl), read on the box by the bot side",
+    "date": "2026-11-21",
+    "asked_stop_atr": "1.00", "placed_stop_atr": "2.90",
+    "rr_placed": "1.72", "rr_design": "5.06",
+    "journal": "60 closed, 17 wins (28.3 %), net −436.10",
+}
+# What the box printed when the join was first counted (read-only, platform 5.212). A dated witness,
+# printed beside the page's own live count so a later disagreement is visible, never used as a number.
+JOIN_WITNESS = {"at": "2026-11-21 01:10 UTC", "expected": 121, "matched": 118, "unmatched": 3,
+                "source": "Shyam's paste on the box, docs/OPEN_ITEMS.md entry of that time"}
+
+
+# ── small pure helpers ───────────────────────────────────────────────
+
+def _aware(ts):
+    if ts is None:
+        return None
+    return ts if ts.tzinfo else ts.replace(tzinfo=timezone.utc)
+
+
+def _iso(ts) -> str | None:
+    ts = _aware(ts)
+    return ts.isoformat() if ts is not None else None
+
+
+def _parse(s) -> datetime | None:
+    if not s:
+        return None
+    try:
+        return _aware(datetime.fromisoformat(str(s)))
+    except ValueError:
+        return None
+
+
+def evidence_word(n: int) -> str:
+    """Shyam's three words, from the count alone."""
+    return UNPROVEN if n < LOW_SAMPLE_N else EARLY if n < JUDGE_N else JUDGEABLE
+
+
+def break_even(avg_win, avg_loss) -> float | None:
+    """The win rate at which this payoff earns nothing, in percent. From the cell's own average win and
+    average loss (money or R). None — UNKNOWN — when the cell has no win or no loss to take one from."""
+    if avg_win is None or avg_loss is None or avg_win <= 0 or avg_loss >= 0:
+        return None
+    return round(-avg_loss / (avg_win - avg_loss) * 100, 1)
+
+
+def reading(n: int, ci, be) -> str:
+    """One neutral sentence that puts the interval beside the break-even. It never says good or bad."""
+    if n == 0:
+        return "nothing closed — nothing is known in either direction"
+    if n < LOW_SAMPLE_N:
+        return f"under {LOW_SAMPLE_N} — the counts only; no reading is given"
+    if ci is None or be is None:
+        return "break-even is UNKNOWN for this cell, so the win rate cannot be read against it"
+    if ci[1] < be:
+        word = "the whole interval sits BELOW the break-even"
+    elif ci[0] > be:
+        word = "the whole interval sits ABOVE the break-even"
+    else:
+        word = "the interval CONTAINS the break-even — the two cannot be separated"
+    return word + ("" if n >= JUDGE_N else f" ({EARLY}: under {JUDGE_N}, not judged)")
+
+
+def outcome_stats(values: list[float], unit: str) -> dict:
+    """Every figure a card prints, from one list of results (net money per closed trade, or R per
+    evaluated plan). A win is a result above zero; a loss below; exactly zero is FLAT and is neither.
+    Nothing here is 0 when it is not known: an empty list gives UNKNOWN (None) for every rate."""
+    n = len(values)
+    wins = [v for v in values if v > 0]
+    losses = [v for v in values if v < 0]
+    out = {"unit": unit, "n": n, "wins": len(wins), "losses": len(losses), "flat": n - len(wins) - len(losses),
+           "win_rate": None, "ci": None, "avg_win": None, "avg_loss": None, "break_even": None, "net": None,
+           "per": None, "evidence": evidence_word(n)}
+    if n == 0:
+        return {**out, "reading": reading(0, None, None)}
+    out["win_rate"] = round(len(wins) / n * 100, 1)
+    out["ci"] = list(wilson_ci(len(wins), n))
+    out["avg_win"] = round(sum(wins) / len(wins), 2) if wins else None
+    out["avg_loss"] = round(sum(losses) / len(losses), 2) if losses else None
+    out["break_even"] = break_even(out["avg_win"], out["avg_loss"])
+    out["net"] = round(sum(values), 2)
+    out["per"] = round(sum(values) / n, 2)
+    out["reading"] = reading(n, out["ci"], out["break_even"])
+    return out
+
+
+def expected_comments(signal_id: str) -> set[str]:
+    """The broker comment v7's bridge stamps for a signal id — `BS_` + md5(…)[:8] — under the spellings
+    this platform has seen the id arrive in. Counted on the box 2026-11-21: all 81 commented trades equal
+    `BS_` + md5(`BS_` + the mirrored signal_id)[:8]; v7's own source hashes the id as its executor holds it."""
+    from app.services.routes import spellings
+
+    out: set[str] = set()
+    for s in spellings(signal_id):
+        for text in (s, "BS_" + s):
+            out.add("BS_" + hashlib.md5(text.encode()).hexdigest()[:8])
+    return out
+
+
+# ── the join ─────────────────────────────────────────────────────────
+
+def merge_order_rows(rows: list[dict]) -> dict:
+    """Every v7 decision row that carries ONE order_id, folded to the cell it names. A row that says
+    nothing (route absent, sensor absent) does not disagree with a row that speaks; two rows that NAME
+    different routes, engines or sensors do, and that order joins nothing."""
+    def named(key, absent):
+        return sorted({r[key] for r in rows if r[key] not in absent})
+
+    routes, engines, sensors = named("route", (UNKNOWN,)), named("engine", ("", "UNSTATED")), named("sensor", (UNKNOWN,))
+    conflict = ""
+    for what, got in (("route", routes), ("engine", engines), ("sensor", sensors)):
+        if len(got) > 1:
+            conflict = f"its v7 rows name two {what}s ({' and '.join(got)})"
+            break
+    return {"route": routes[0] if routes else UNKNOWN,
+            "engine": engines[0] if engines else "",
+            "sensor": sensors[0] if sensors else UNKNOWN,
+            "signal_ids": sorted({r["signal_ref"] for r in rows if r["signal_ref"]}),
+            "comments": sorted({r["broker_comment"] for r in rows if r["broker_comment"]}),
+            "rows": len(rows), "conflict": conflict}
+
+
+def join_v7_trade(trade: dict, orders: dict[str, dict]) -> dict:
+    """ONE trade of v7's account → {"cell": (route, engine, sensor)} or {"why": …} (unmatched). Ticket
+    first and only; the comment may only CONFIRM or REFUSE, never join by itself."""
+    ticket = str(trade.get("ticket") or "").strip()
+    if not ticket:
+        return {"why": "the trade row carries no ticket — there is no key to join on"}
+    o = orders.get(ticket)
+    if o is None:
+        return {"why": "no v7 decision row carries this ticket as its order_id"}
+    if o["conflict"]:
+        return {"why": f"CONFLICT — {o['conflict']}; joined to nothing"}
+    comment = str(trade.get("comment") or "").strip()
+    check = "no comment on the trade"
+    if comment:
+        expected = set(o["comments"])
+        for sid in o["signal_ids"]:
+            expected |= expected_comments(sid)
+        if comment in expected:
+            check = "comment agrees"
+        elif not o["signal_ids"] and not o["comments"]:
+            check = "comment not checkable (the v7 row carries no signal id)"
+        else:
+            return {"why": (f"CONFLICT — the ticket names a v7 row whose signal id does not give the "
+                            f"trade's broker comment {comment!r}; two keys disagree, joined to nothing")}
+    engine = (o["engine"] or "UNSTATED") if o["route"] == "independent_bot" else ""
+    return {"cell": (o["route"], engine, o["sensor"]),
+            "comment_check": check, "signal_ids": o["signal_ids"]}
+
+
+def dedupe_by_ticket(trades: list[dict]) -> tuple[list[dict], int]:
+    """One MT5 login can be stored under two account rows (52901228 is: "V18-AI" and "copy"), and the
+    same ticket then exists twice. One ticket is one trade: the closed copy is kept, then the one
+    touched last. Rows with no ticket are never merged. Returns (trades, copies_set_aside)."""
+    best: dict[str, dict] = {}
+    loose, dropped = [], 0
+
+    def rank(t):
+        return (1 if t["status"] == "closed" else 0, t.get("updated") or t.get("closed") or t.get("opened") or "", t["id"])
+
+    for t in trades:
+        if not t["ticket"]:
+            loose.append(t)
+            continue
+        cur = best.get(t["ticket"])
+        if cur is None:
+            best[t["ticket"]] = t
+        else:
+            dropped += 1
+            if rank(t) > rank(cur):
+                best[t["ticket"]] = t
+    return sorted(list(best.values()) + loose, key=lambda t: (t.get("opened") or "", t["id"])), dropped
+
+
+def trade_block(trades: list[dict], currency: str) -> dict:
+    """A cell's figures from its trades. CLOSED trades are the sample; open ones are counted apart."""
+    closed = [t for t in trades if t["status"] == "closed"]
+    st = outcome_stats([t["net"] for t in closed], "money")
+    opened = sorted(t["opened"] for t in closed if t["opened"])
+    ended = sorted(t["closed"] for t in closed if t["closed"])
+    return {**st, "currency": currency or UNKNOWN,
+            "first": opened[0] if opened else None, "last": ended[-1] if ended else None,
+            "open_now": sum(1 for t in trades if t["status"] in ("open", "pending")),
+            "other_status": sum(1 for t in trades if t["status"] not in ("closed", "open", "pending")),
+            "trades": len(trades)}
+
+
+# ── GROUP A — the loaders ────────────────────────────────────────────
+
+def _account_trades(db: Session, login: str) -> tuple[list[dict], dict]:
+    from app.models.trading import MT5Account, Trade
+
+    accounts = db.query(MT5Account).filter(MT5Account.login == login).order_by(MT5Account.id).all()
+    info = {"login": login, "rows": len(accounts), "names": [a.account_name or f"row {a.id}" for a in accounts],
+            "currency": next((a.currency for a in accounts if a.currency), ""),
+            "trade_mode": next((a.trade_mode for a in accounts if a.trade_mode is not None), None)}
+    if not accounts:
+        return [], info
+    out = []
+    for t in db.query(Trade).filter(Trade.account_id.in_([a.id for a in accounts])).order_by(Trade.id).all():
+        out.append({"id": t.id, "ticket": str(t.ticket or "").strip(), "symbol": t.symbol, "direction": t.direction,
+                    "status": t.status, "net": round((t.profit or 0.0) + (t.commission or 0.0) + (t.swap or 0.0), 2),
+                    "opened": _iso(t.open_time), "closed": _iso(t.close_time), "updated": _iso(t.updated_at),
+                    "comment": str(t.comment or "").strip(), "signal_row": t.signal_id})
+    return out, info
+
+
+def _v7_rows(db: Session) -> tuple[dict[str, dict], dict]:
+    """ONE pass over v7's mirrored decision rows: (a) order_id → the cell its rows name; (b) per cell,
+    how many rows the bot mirrored, how many it traded, and the source gate's refusals BY MODE — the
+    control sample of a refused door, never an error count."""
+    from app.models.trading import DecisionEvent
+    from app.services.routes import TRADED, _refusal_kind, engine_of, route_of, sensor_of
+
+    by_order: dict[str, list[dict]] = {}
+    cells: dict[tuple, dict] = {}
+    q = (db.query(DecisionEvent.id, DecisionEvent.status, DecisionEvent.reason, DecisionEvent.signal_ref,
+                  DecisionEvent.raw_payload, DecisionEvent.event_time, DecisionEvent.created_at)
+         .filter(DecisionEvent.system == "v7").order_by(DecisionEvent.id.asc()).yield_per(2000))
+    for _id, status, reason, signal_ref, payload, event_time, created_at in q:
+        p = payload if isinstance(payload, dict) else {}
+        route = route_of(p)
+        engine = engine_of(p) if route == "independent_bot" else ""
+        sensor = sensor_of(p)
+        when = _iso(event_time or created_at)
+        c = cells.setdefault((route, engine, sensor), {"rows": 0, "traded": 0, "refused_by_mode": 0,
+                                                       "first": None, "last": None,
+                                                       "refused_first": None, "refused_last": None})
+        c["rows"] += 1
+        c["first"] = c["first"] or when
+        c["last"] = when or c["last"]
+        if status in TRADED:
+            c["traded"] += 1
+        if _refusal_kind(reason) == "mode":
+            c["refused_by_mode"] += 1
+            c["refused_first"] = c["refused_first"] or when
+            c["refused_last"] = when or c["refused_last"]
+        oid = p.get("order_id")
+        if oid not in (None, "", 0):
+            by_order.setdefault(str(oid).strip(), []).append({
+                "route": route, "engine": engine_of(p) if p.get("engine") not in (None, "") else "",
+                "sensor": sensor, "signal_ref": str(signal_ref or p.get("signal_id") or "").strip(),
+                "broker_comment": str(p.get("broker_comment") or "").strip()})
+    return {oid: merge_order_rows(rows) for oid, rows in by_order.items()}, cells
+
+
+def _v18_signal_cells(db: Session, signal_rows: list[int]) -> dict[int, dict]:
+    """The stored link of a brain trade → which sensor's alert the council judged. The arm is the
+    signal's own `system` (the ingest's normaliser names the MT5 sensor before anything else)."""
+    from app.models.trading import Signal
+    from app.routers.webhooks import normalize_system
+    from app.services.routes import _is_session_caller
+
+    out: dict[int, dict] = {}
+    ids = sorted(set(signal_rows))
+    for i in range(0, len(ids), 500):
+        for s in db.query(Signal).filter(Signal.id.in_(ids[i:i + 500])).all():
+            arm = normalize_system(s.system)
+            rp = s.raw_payload or {}
+            sensor = (SENSOR_MT5 if arm == "mt5" else SENSOR_SESSION_CALLER if _is_session_caller(rp)
+                      else SENSOR_PINE if arm == "v18" else "")
+            out[s.id] = {"arm": arm, "sensor": sensor, "signal_id": s.signal_id}
+    return out
+
+
+def _mt5_sensor_rows(db: Session) -> dict:
+    """What the MT5 EA sensor (BSmt5) has posted: a count and two times. Zero rows is a fact
+    (NEVER POSTED), shown on a card of its own — a door that exists and is silent."""
+    from app.models.trading import Signal
+
+    n, first, last = (db.query(func.count(Signal.id), func.min(Signal.created_at), func.max(Signal.created_at))
+                      .filter(Signal.system == "mt5").one())
+    accounts = set()
+    if n:
+        for (rp,) in db.query(Signal.raw_payload).filter(Signal.system == "mt5").order_by(Signal.id.desc()).limit(200):
+            if isinstance(rp, dict) and rp.get("account"):
+                accounts.add(str(rp["account"]))
+    return {"signals": int(n or 0), "first": _iso(first), "last": _iso(last), "accounts": sorted(accounts)}
+
+
+# ── GROUP A — the cards ──────────────────────────────────────────────
+
+SLOTS = (
+    {"id": "A1", "name": "Brain council (v18)", "arm": "v18", "route": ROUTE_COUNCIL_DIRECT, "engine": "",
+     "sensor": SENSOR_PINE, "born": "a TradingView Pine alert (sensor BSv18)",
+     "decides": "the v18 brain's six-agent council"},
+    {"id": "A2", "name": "v7 · council forward", "arm": "v7", "route": "council_forward", "engine": "",
+     "sensor": SENSOR_PINE, "born": "the same Pine alert, forwarded by the brain only after its council approved it",
+     "decides": "v7's own gates"},
+    {"id": "A3", "name": "v7 · own engine (auto-live-v1)", "arm": "v7", "route": "independent_bot",
+     "engine": ENGINE_AUTOLIVE, "sensor": SENSOR_AUTOLIVE, "born": "v7's own engine inside the bot (sensor AUTOLIVE)",
+     "decides": "v7's own gates"},
+    {"id": "A4", "name": "v7 · raw Pine mirror", "arm": "v7", "route": "pine_mirror", "engine": "",
+     "sensor": SENSOR_PINE, "born": "a Pine alert, mirrored to v7 by nginx without the council",
+     "decides": "v7's own gates — when the source gate lets this door through"},
+    {"id": "A5", "name": "v7 · route not recorded", "arm": "v7", "route": UNKNOWN, "engine": "",
+     "sensor": UNKNOWN, "born": "not recorded — these trades were decided before v7 wrote a route on its rows",
+     "decides": "not recorded"},
+    {"id": "A6", "name": "MT5 EA sensor (BSmt5)", "arm": "", "route": "", "engine": "",
+     "sensor": SENSOR_MT5, "born": f"the twin EA on terminal {MT5_SENSOR_LOGIN} (it senses there; it places nothing there)",
+     "decides": "whichever arm judged the row — the card says which, per cell"},
+)
+
+
+def _slot_of(arm: str, route: str, engine: str, sensor: str) -> tuple[str, bool]:
+    """(slot id, is the slot's own cell). The sensor outranks the door: a BSmt5-born row is never
+    counted with a Pine-born one, whichever route carried it."""
+    s = (sensor or "").lower()
+    if s == SENSOR_MT5.lower():
+        return "A6", True
+    if arm == "v18":
+        return "A1", s == SENSOR_PINE.lower()
+    if route == "council_forward":
+        return "A2", s == SENSOR_PINE.lower()
+    if route == "independent_bot":
+        return "A3", engine == ENGINE_AUTOLIVE
+    if route == "pine_mirror":
+        return "A4", s == SENSOR_PINE.lower()
+    if route == UNKNOWN:
+        return "A5", s in ("", UNKNOWN.lower())
+    return "A5", False                         # a route word this reader does not know: its own card, by A5
+
+
+def _tech(arm: str, route: str, engine: str, sensor: str) -> str:
+    if arm == "v18":
+        return f"council × {sensor or UNKNOWN}"
+    if route == "independent_bot":
+        return f"independent_bot × engine {engine or 'UNSTATED'} × {sensor or UNKNOWN}"
+    return f"{'route absent' if route == UNKNOWN else route} × {'sensor absent' if sensor == UNKNOWN else sensor}"
+
+
+def build_group_a(v7_trades: list[dict], v7_info: dict, v18_trades: list[dict], v18_info: dict,
+                  orders: dict[str, dict], v7_cells: dict, v18_signals: dict[int, dict], mt5: dict) -> dict:
+    """Pure: the stored rows in, the cards and the two ledgers out. No clock is read here."""
+    buckets: dict[tuple, list[dict]] = {}
+    ledgers = []
+
+    # v7's account: the ticket join
+    v7_trades, v7_copies = dedupe_by_ticket(v7_trades)
+    unmatched, checks = [], {"comment agrees": 0, "no comment on the trade": 0}
+    for t in v7_trades:
+        j = join_v7_trade(t, orders)
+        if "cell" not in j:
+            unmatched.append({**t, "why": j["why"]})
+            continue
+        checks[j["comment_check"]] = checks.get(j["comment_check"], 0) + 1
+        route, engine, sensor = j["cell"]
+        # inside independent_bot the cell is the ENGINE; the sensor word is listed, not a second cut
+        key = ("v7", v7_info["login"], route, engine, sensor if route != "independent_bot" else "*")
+        buckets.setdefault(key, []).append({**t, "sensor_word": sensor})
+    ledgers.append({"login": v7_info["login"], "arm": "v7", "rule": JOIN_RULE, "account": v7_info,
+                    "key": "v7 decision row order_id = trades.ticket; the broker comment may only confirm or refuse",
+                    "expected": len(v7_trades), "matched": len(v7_trades) - len(unmatched),
+                    "unmatched": unmatched, "copies_set_aside": v7_copies, "comment_checks": checks,
+                    "witness": JOIN_WITNESS})
+
+    # the council's account: the link attribution-v1 already stored
+    v18_trades, v18_copies = dedupe_by_ticket(v18_trades)
+    unmatched18 = []
+    for t in v18_trades:
+        s = v18_signals.get(t["signal_row"]) if t["signal_row"] else None
+        if s is None:
+            unmatched18.append({**t, "why": ("no stored link to a council decision (attribution-v1, key "
+                                             "executor_account:ticket)" if not t["signal_row"] else
+                                             "its stored link names a signal row that no longer exists")})
+        elif s["arm"] not in ("v18", "mt5"):
+            unmatched18.append({**t, "why": (f"CONFLICT — on the council's account, but its stored link names a "
+                                             f"{s['arm']} signal ({s['signal_id']}); joined to nothing")})
+        else:
+            buckets.setdefault(("v18", v18_info["login"], ROUTE_COUNCIL_DIRECT, "", s["sensor"] or UNKNOWN),
+                               []).append({**t, "sensor_word": s["sensor"] or UNKNOWN})
+    ledgers.append({"login": v18_info["login"], "arm": "v18", "rule": "attribution-v1", "account": v18_info,
+                    "key": "the brain's decision mirror: executor_account:ticket → trades.signal_id (stored link)",
+                    "expected": len(v18_trades), "matched": len(v18_trades) - len(unmatched18),
+                    "unmatched": unmatched18, "copies_set_aside": v18_copies, "comment_checks": {}, "witness": None})
+
+    info_of = {"v7": v7_info, "v18": v18_info}
+    by_slot: dict[str, list[dict]] = {s["id"]: [] for s in SLOTS}
+    for (arm, login, route, engine, sensor), trades in buckets.items():
+        words = sorted({t["sensor_word"] for t in trades})
+        shown_sensor = sensor if sensor != "*" else (words[0] if len(words) == 1 else " / ".join(words))
+        slot, own = _slot_of(arm, route, engine, "" if sensor == "*" else sensor)
+        by_slot[slot].append({"own": own, "arm": arm, "login": login, "route": route, "engine": engine,
+                              "sensor": shown_sensor, "technical": _tech(arm, route, engine, shown_sensor),
+                              **trade_block(trades, info_of[arm]["currency"])})
+
+    def facts_for(route, engine, sensor):
+        """v7's mirrored decision rows for one cell (rows, traded, refusals by mode)."""
+        acc = {"rows": 0, "traded": 0, "refused_by_mode": 0, "first": None, "last": None,
+               "refused_first": None, "refused_last": None}
+        for (r, e, s), c in v7_cells.items():
+            if r != route or (route == "independent_bot" and e != engine) or (
+                    route != "independent_bot" and sensor not in ("*", s)):
+                continue
+            for k in ("rows", "traded", "refused_by_mode"):
+                acc[k] += c[k]
+            for k, pick in (("first", min), ("refused_first", min), ("last", max), ("refused_last", max)):
+                got = [x for x in (acc[k], c[k]) if x]
+                acc[k] = pick(got) if got else None
+        return acc
+
+    cards = []
+    for slot in SLOTS:
+        cells = sorted(by_slot[slot["id"]], key=lambda c: (not c["own"], c["technical"]))
+        if not any(c["own"] for c in cells):
+            # the named card always appears: an empty door is a fact, not a missing row
+            login = (v18_info["login"] if slot["arm"] == "v18" else v7_info["login"] if slot["arm"] == "v7" else "")
+            cells.insert(0, {"own": True, "arm": slot["arm"], "login": login, "route": slot["route"],
+                             "engine": slot["engine"], "sensor": slot["sensor"],
+                             "technical": (_tech(slot["arm"], slot["route"], slot["engine"], slot["sensor"])
+                                           if slot["arm"] else f"any door × {SENSOR_MT5}"),
+                             **trade_block([], info_of[slot["arm"]]["currency"] if slot["arm"] else "")})
+        for c in cells:
+            card = {"id": slot["id"], "slot": slot["id"], "group": "A", "name": slot["name"],
+                    "extra": not c["own"], "born": slot["born"], "decides": slot["decides"],
+                    "costs": COSTS_A, "record": RECORD_A, **c}
+            if c["arm"] == "v7":
+                card["decisions"] = facts_for(c["route"], c["engine"], c["sensor"])
+            if slot["id"] == "A6":
+                card["sensor_rows"] = mt5
+                if c["arm"] == "v18":
+                    card["decides"] = "the v18 brain's six-agent council"
+                elif c["arm"] == "v7":
+                    card["decides"] = "v7's own gates"
+            cards.append(card)
+    return {"cards": cards, "ledgers": ledgers}
+
+
+# ── GROUP B — paper, by plans ────────────────────────────────────────
+
+def _plan_rows(db: Session):
+    """The plan of `lane-cells-v2`, row by row: one ENTRY level inside engine × structure × side ×
+    symbol; the plan's FIRST resolved fill is its result. Same filter, same key, same join as
+    `lane_cells.compute_plans` (a test holds the two equal) — read here per plan because a break-even
+    needs the winning and the losing R apart, which the shared snapshot's sums do not carry."""
+    from app.models.trading import LaneObservation as L
+
+    filled = (L.decision.in_(("BUY", "SELL")), L.outcome.in_(FILLED), L.outcome_r.isnot(None))
+    plan = (db.query(L.engine.label("engine"), L.symbol.label("symbol"), L.structure.label("structure"),
+                     L.decision.label("decision"), L.entry.label("entry"),
+                     func.min(L.bar_ts).label("first_ts"), func.count(L.id).label("bars"))
+            .filter(*filled).group_by(L.engine, L.symbol, L.structure, L.decision, L.entry).subquery())
+    return (db.query(plan.c.engine, plan.c.symbol, L.outcome_r, plan.c.first_ts, plan.c.bars)
+            .join(L, and_(L.engine == plan.c.engine, L.symbol == plan.c.symbol, L.bar_ts == plan.c.first_ts))
+            .all())
+
+
+def _plans_proposed(db: Session) -> dict[str, int]:
+    """Per engine, how many distinct plans the lane ever proposed (filled or not)."""
+    from app.models.trading import LaneObservation as L
+
+    plan = (db.query(L.engine.label("engine")).filter(L.decision.in_(("BUY", "SELL")))
+            .group_by(L.engine, L.symbol, L.structure, L.decision, L.entry).subquery())
+    return {e: int(n) for e, n in db.query(plan.c.engine, func.count()).group_by(plan.c.engine).all()}
+
+
+def plan_block(rows: list[tuple]) -> dict:
+    """A paper cell's figures from its plans: rows are (R, first bar time, bars the plan stood for)."""
+    st = outcome_stats([float(r) for r, _ts, _b in rows], "R")
+    times = sorted(_iso(ts) for _r, ts, _b in rows if ts is not None)
+    days = len({_aware(ts).date() for _r, ts, _b in rows if ts is not None})
+    word = st["evidence"]
+    why = ""
+    if st["n"] >= LOW_SAMPLE_N and days < DAYS_FLOOR:
+        # lane-cells-v2's own floor: plans of one afternoon are not independent of each other
+        word, why = UNPROVEN, (f"{st['n']} plans but born on only {days} day(s) — under the {DAYS_FLOOR}-day floor "
+                               f"of lane-cells-v2, so the count does not speak yet")
+        st["reading"] = f"under the {DAYS_FLOOR}-day floor — the counts only; no reading is given"
+    if st["n"] >= LOW_SAMPLE_N and not why:
+        st["reading"] += " — on PAPER and before any cost"
+    return {**st, "evidence": word, "evidence_why": why, "days": days, "days_floor": DAYS_FLOOR,
+            "bars": sum(int(b or 0) for _r, _ts, b in rows),
+            "first": times[0] if times else None, "last": times[-1] if times else None}
+
+
+def build_group_b(plan_rows: list[tuple], proposed: dict[str, int], last_written: dict[str, str | None],
+                  session_caller: dict | None) -> dict:
+    """Pure. plan_rows are (engine, symbol, R, first bar time, bars)."""
+    from app.services.desk import BOARD_ENGINES
+
+    per: dict[str, dict[str, list]] = {}
+    for engine, symbol, r, ts, bars in plan_rows:
+        per.setdefault(engine, {}).setdefault(symbol, []).append((r, ts, bars))
+    cards = []
+    known = [e for e, _l, _tf in BOARD_ENGINES]
+    extra = sorted(e for e in per if e not in known)
+    labels = {e: (label, tf) for e, label, tf in BOARD_ENGINES}
+    for i, engine in enumerate(known + extra, start=1):
+        symbols = per.get(engine, {})
+        every = [row for rows in symbols.values() for row in rows]
+        label, tf = labels.get(engine, (engine, ""))
+        block = plan_block(every)
+        cards.append({
+            "id": f"B{i}", "group": "B", "name": f"Desk lane · {label.split(' ', 1)[-1]}", "engine": engine,
+            "extra": engine not in known,
+            "technical": f"engine {engine}" + (f" · {tf} bars" if tf else "") + " · counted by plans (lane-cells-v2)",
+            "born": f"this platform's own desk lane, engine {engine}, at every closed {tf or ''} bar".replace("  ", " "),
+            "decides": "nobody — a paper plan is recorded and scored by fixed rules; it is never sent anywhere",
+            "login": PAPER, "costs": COSTS_B, "record": RECORD_B, **block,
+            "proposed": proposed.get(engine), "last_written": last_written.get(engine),
+            "symbols": [{"symbol": s, **plan_block(rows)} for s, rows in
+                        sorted(symbols.items(), key=lambda kv: kv[0])]})
+    if session_caller and session_caller["plans"]:
+        cards.append({**session_caller, "id": f"B{len(cards) + 1}", "group": "B"})
+    return {"cards": cards}
+
+
+def _session_caller(db: Session) -> dict | None:
+    """The brain's paper session caller, if its rows are mirrored here. The mirror holds win / loss, not
+    R, so its net and its break-even are UNKNOWN on this platform — said, never filled in."""
+    from app.models.trading import Signal
+    from app.services.routes import _is_session_caller
+
+    rows = [(outcome, created) for outcome, created, rp in
+            db.query(Signal.outcome, Signal.created_at, Signal.raw_payload)
+            .filter(Signal.system == "v18").order_by(Signal.id.asc()).yield_per(2000)
+            if _is_session_caller(rp if isinstance(rp, dict) else {})]
+    if not rows:
+        return None
+    done = [o for o, _ts in rows if (o or "").lower() in ("win", "loss", "be")]
+    wins = sum(1 for o in done if o.lower() == "win")
+    n = len(done)
+    times = sorted(_iso(ts) for _o, ts in rows if ts is not None)
+    ci = list(wilson_ci(wins, n)) if n else None
+    return {"name": "Brain · session caller", "engine": "session_caller", "extra": False, "login": PAPER,
+            "technical": "session_caller rows under system v18 (not a Pine alert) · counted by posted calls",
+            "born": "the brain's session caller, three times a day", "decides": "nobody — paper",
+            "costs": "UNKNOWN — the mirror carries a call's win or loss, not what it cost",
+            "record": "a forward paper record kept by the brain; mirrored here",
+            "unit": "R", "n": n, "wins": wins, "losses": sum(1 for o in done if o.lower() == "loss"),
+            "flat": sum(1 for o in done if o.lower() == "be"),
+            "win_rate": round(wins / n * 100, 1) if n else None, "ci": ci,
+            "avg_win": None, "avg_loss": None, "break_even": None, "net": None,
+            "evidence": evidence_word(n), "evidence_why": "",
+            "reading": ("the mirror stores win / loss for a call, not its R — net and break-even are UNKNOWN "
+                        "here, so the win rate cannot be read against anything on this page"),
+            "days": len({t[:10] for t in times}), "days_floor": DAYS_FLOOR, "bars": None,
+            "first": times[0] if times else None, "last": times[-1] if times else None,
+            "proposed": len(rows), "plans": len(rows), "last_written": times[-1] if times else None, "symbols": []}
+
+
+# ── GROUP C — not a source ───────────────────────────────────────────
+
+def _group_c(db: Session) -> list[dict]:
+    from app.models.trading import MT5Account, Trade
+
+    acc = db.query(MT5Account).filter(MT5Account.login == REAL_LOGIN).all()
+    rows = (db.query(func.count(Trade.id)).filter(Trade.account_id.in_([a.id for a in acc])).scalar()
+            if acc else 0)
+    return [
+        {"id": "C1", "name": "Evidence layer",
+         "what": ("The bot side's research layer. It reads this platform's read-only routes and writes SHADOW "
+                  "verdicts beside v7's decisions."),
+         "why_not": ("It places no order and nothing reads its verdicts: no gate, no engine, no lot size. It "
+                     "has no trades and no plans of its own, so it has no win rate. It is a notebook about "
+                     "the sources above, not one more of them."),
+         "stored": "this platform stores no row of it"},
+        {"id": "C2", "name": f"Real account {REAL_LOGIN}",
+         "what": "Shyam's real-money MT5 account. Other expert advisers run there.",
+         "why_not": ("Its EAs are not this system's: no card above sends anything to it, and this system does "
+                     "not measure what trades there. It is not a seventh demo source and its results are "
+                     "not compared with any card on this page."),
+         "stored": (f"{len(acc)} account row(s) and {int(rows or 0)} trade row(s) are stored here under this "
+                    f"login — a count of rows, not a result" if acc else
+                    "no account row for this login is stored on this platform")},
+    ]
+
+
+# ── the snapshot (off the request path) ──────────────────────────────
+
+def compute(db: Session, v7_login: str | None = None, v18_login: str = V18_LOGIN) -> dict:
+    """Everything on the page that changes only when a trade closes or the resolver sweeps."""
+    from app.models.trading import LaneObservation as L
+    from app.services.v7_view import status as v7_status
+
+    hb_login = ((v7_status(db).get("account") or {}).get("login"))
+    login_source = "set by the caller" if v7_login else (
+        "the v7 heartbeat's account_login" if hb_login else
+        "a configured label — the v7 heartbeat names no account login")
+    v7_login = str(v7_login or hb_login or V7_LOGIN)
+    v7_trades, v7_info = _account_trades(db, v7_login)
+    v18_trades, v18_info = _account_trades(db, v18_login)
+    v7_info["login_source"] = login_source
+    v7_info["label_differs"] = bool(hb_login) and str(hb_login) != V7_LOGIN and login_source.startswith("the v7")
+    v18_info["login_source"] = "a configured label, checked against the brain mirror's executor_account on each link"
+    orders, v7_cells = _v7_rows(db)
+    v18_signals = _v18_signal_cells(db, [t["signal_row"] for t in v18_trades if t["signal_row"]])
+    a = build_group_a(v7_trades, v7_info, v18_trades, v18_info, orders, v7_cells, v18_signals,
+                      _mt5_sensor_rows(db))
+    last_written = {e: _iso(ts) for e, ts in
+                    db.query(L.engine, func.max(L.created_at)).group_by(L.engine).all()}
+    b = build_group_b([tuple(r) for r in _plan_rows(db)], _plans_proposed(db), last_written, _session_caller(db))
+    return {"rule": RULE, "join_rule": JOIN_RULE, "group_a": a["cards"], "ledgers": a["ledgers"],
+            "group_b": b["cards"], "group_c": _group_c(db), "orders_seen": len(orders)}
+
+
+CARDS = S.get_or_create("source-cards", compute, ttl_s=TTL_S, warm_in_sweep=True)
+
+
+# ── the page (request time: only the clocks) ─────────────────────────
+
+def _age_label(seconds) -> str:
+    if seconds is None:
+        return UNKNOWN
+    s = int(max(0, seconds))
+    if s < 120:
+        return f"{s} s"
+    if s < 7200:
+        return f"{s // 60} min"
+    if s < 172800:
+        return f"{s / 3600:.1f} h"
+    return f"{s // 86400} d"
+
+
+def _day(iso) -> str:
+    ts = _parse(iso)
+    return ts.strftime("%d %b %Y") if ts else UNKNOWN
+
+
+def _span(card: dict, now: datetime) -> None:
+    first, last = _parse(card.get("first")), _parse(card.get("last"))
+    card["first_label"], card["last_label"] = _day(card.get("first")), _day(card.get("last"))
+    card["days_spanned"] = (last - first).days + 1 if first and last else None
+    card["last_age"] = _age_label((now - last).total_seconds()) if last else UNKNOWN
+
+
+def gate_words(card: dict, gate: dict, brain: dict) -> dict:
+    """STATE NOW. For a v7 door: the heartbeat's `source_gate`, inside its staleness window — ARMED or
+    REFUSED BY THE GATE; anything but a fresh, named word is UNKNOWN. The brain's own executor is not
+    behind the v7 heartbeat, so its card reads the brain's own status post and says so."""
+    hb_age = _age_label(gate.get("age_s")) if gate.get("at") else "no heartbeat received"
+    v7_hb = f"v7 heartbeat · {hb_age} old" if gate.get("at") else "v7 heartbeat · none received"
+    slot, measured, mode = card["slot"], gate.get("state") == "MEASURED", gate.get("mode")
+    engines = gate.get("independent_engines")
+    if slot == "A1":
+        b_age = f"{brain['age_min']} min" if brain.get("age_min") is not None else None
+        state = {"RUNNING": "COUNCIL RUNNING", "PAUSED": "COUNCIL PAUSED"}.get(brain.get("state"), UNKNOWN)
+        return {"state": state, "state_from": "the brain's own status post — the v7 heartbeat does not speak for the council's executor",
+                "heartbeat": f"brain status post · {b_age} old" if b_age else "brain status post · none received",
+                "state_note": brain.get("note", "")}
+    if not measured:
+        return {"state": UNKNOWN, "state_from": "the v7 heartbeat's source_gate", "heartbeat": v7_hb,
+                "state_note": gate.get("note", "")}
+    if slot == "A2":
+        state = "ARMED" if mode == "council" else "REFUSED BY THE GATE"
+    elif slot == "A4":
+        state = "ARMED" if mode == "pine" else "REFUSED BY THE GATE"
+    elif slot == "A3":
+        state = (UNKNOWN if not isinstance(engines, list) else
+                 "ARMED" if card["engine"] in engines else "REFUSED BY THE GATE")
+    elif slot == "A5":
+        state = "HISTORY ONLY"
+    else:                                         # A6 — a v7 cell of the MT5 sensor follows its route's word
+        state = ("ARMED" if (card.get("route"), mode) in (("council_forward", "council"), ("pine_mirror", "pine"))
+                 else "REFUSED BY THE GATE" if card.get("route") in ("council_forward", "pine_mirror") else UNKNOWN)
+    note = {"A5": "a closed population: these rows predate the route field, so no door on the heartbeat is theirs",
+            "A3": (f"the heartbeat lists its registered engines: {', '.join(engines) or 'none'}"
+                   if isinstance(engines, list) else "the heartbeat does not list its independent engines")}.get(
+        slot, f"the heartbeat reports source_gate={mode}")
+    return {"state": state, "state_from": "the v7 heartbeat's source_gate", "heartbeat": v7_hb, "state_note": note}
+
+
+def page(db: Session, now: datetime) -> dict:
+    """The snapshot plus the clocks. A cold snapshot is COMPUTING — never a page of zeros."""
+    from app.services.brain_status import latest_status
+    from app.services.routes import gate_state
+
+    snap = CARDS.cached(db)
+    ctx = S.page_context(snap, CARDS.status(), TTL_S)
+    gate = gate_state(db)
+    out = {"rule": RULE, "join_rule": JOIN_RULE, "now": now, "gate": gate, "law": EVIDENCE_LAW,
+           "ready": bool(ctx.get("snap_ready")), "snap_state": ctx.get("snap_state"),
+           "snap_error": ctx.get("snap_error", ""), "snap_age": _age_label(ctx.get("snap_age_s")),
+           "group_a": [], "group_b": [], "group_c": [], "ledgers": [], "autolive": AUTOLIVE_QUOTE}
+    if snap is None:
+        return out
+    brain = latest_status(db)
+    for card in snap["group_a"]:
+        _span(card, now)
+        card.update(gate_words(card, gate, brain))
+        if card["slot"] == "A6":
+            rows = card.get("sensor_rows") or {}
+            last = _parse(rows.get("last"))
+            if not rows.get("signals"):
+                card.update({"state": "NEVER POSTED", "state_from": "this platform's own signal rows",
+                             "state_note": "the MT5 EA sensor has never posted a row to this platform — "
+                                           "the door exists and is silent",
+                             "heartbeat": "no row from this sensor has ever arrived"})
+            elif card.get("arm") != "v7":
+                card.update({"state": "POSTED", "state_from": "this platform's own signal rows",
+                             "state_note": f"{rows['signals']} row(s) posted by the sensor",
+                             "heartbeat": f"last sensor row · {_age_label((now - last).total_seconds()) if last else UNKNOWN} old"})
+        if card.get("decisions"):
+            d = card["decisions"]
+            d["refused_first_label"], d["refused_last_label"] = _day(d.get("refused_first")), _day(d.get("refused_last"))
+    for card in snap["group_b"]:
+        _span(card, now)
+        written = _parse(card.get("last_written"))
+        card.update({"state": PAPER, "state_from": "the platform's constitution — a lane places nothing, ever",
+                     "state_note": "not behind the v7 heartbeat: no gate can arm a paper lane",
+                     "heartbeat": ("no heartbeat — paper; its recorder last wrote a row "
+                                   f"{_age_label((now - written).total_seconds())} ago" if written else
+                                   "no heartbeat — paper; its recorder has written no row")})
+        for s in card.get("symbols") or []:
+            _span(s, now)
+    for led in snap["ledgers"]:
+        for t in led["unmatched"]:
+            t["opened_label"], t["closed_label"] = _day(t.get("opened")), _day(t.get("closed"))
+        led["cards"] = [{"id": c["id"], "technical": c["technical"], "trades": c["trades"], "extra": c["extra"]}
+                        for c in snap["group_a"] if c.get("login") == led["login"] and c["arm"] == led["arm"]]
+        led["in_cards"] = sum(c["trades"] for c in led["cards"])
+    out.update({"group_a": snap["group_a"], "group_b": snap["group_b"], "group_c": snap["group_c"],
+                "ledgers": snap["ledgers"], "orders_seen": snap.get("orders_seen")})
+    return out

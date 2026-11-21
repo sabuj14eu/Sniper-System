@@ -1,0 +1,506 @@
+"""v5.217 — SOURCE CARDS (`/sources`, rule `source-cards-v1`, join `v7-ticket-join-v1`).
+
+Shyam, 2026-11-21: "I want one page: make card — trade source name and win rate." Pinned here, one test
+per sentence of the ask:
+
+  * six GROUP A cards always appear, even an empty door (A6 with no row is NEVER POSTED, not missing);
+  * a v7 trade joins its card by TICKET only (`order_id = trades.ticket`); the broker comment may only
+    confirm or refuse; a trade that joins nothing is KEPT, listed, and sits in no card's statistics;
+  * cards are never added together: no total, no rank, and the counts reconcile to the account's tickets;
+  * every card carries its win rate WITH its Wilson interval AND its break-even, and the Evidence word;
+  * a value the rows cannot give is UNKNOWN (None), never 0;
+  * GROUP B is paper, counted by PLANS (the plan of lane-cells-v2 — held equal to it by a test), in R;
+  * GROUP C is two cards with no statistics;
+  * the state comes from the v7 heartbeat's source_gate inside its window; a stale heartbeat is UNKNOWN;
+  * the auto-live-v1 sentence is on A3;
+  * the page has no control of any kind, and the join WRITES NOTHING (attribution-v1 is untouched).
+"""
+from __future__ import annotations
+
+import hashlib
+import pathlib
+import re
+from datetime import datetime, timedelta, timezone
+
+import pytest
+
+from tests.test_routes_5115 import H, _clear_heartbeats, _heartbeat, _v7
+
+ROOT = pathlib.Path(__file__).resolve().parents[1]
+V7, V18 = "5217007", "5217018"                      # logins only this file uses
+NOW = datetime(2026, 11, 21, 12, 0, tzinfo=timezone.utc)
+
+
+def _t(i, ticket, net, status="closed", comment="", signal_row=None, day=1):
+    opened = (NOW - timedelta(days=40 - day)).isoformat()
+    return {"id": i, "ticket": ticket, "symbol": "GOLD", "direction": "BUY", "status": status, "net": net,
+            "opened": opened, "closed": (NOW - timedelta(days=39 - day)).isoformat() if status == "closed" else None,
+            "updated": opened, "comment": comment, "signal_row": signal_row}
+
+
+def _order(route="UNKNOWN", engine="", sensor="UNKNOWN", sid="", comment=""):
+    from app.services.source_cards import merge_order_rows
+
+    return merge_order_rows([{"route": route, "engine": engine, "sensor": sensor, "signal_ref": sid,
+                              "broker_comment": comment}])
+
+
+INFO7 = {"login": V7, "rows": 1, "names": ["v7"], "currency": "USD", "trade_mode": 0, "login_source": "test"}
+INFO18 = {"login": V18, "rows": 1, "names": ["v18"], "currency": "USD", "trade_mode": 0, "login_source": "test"}
+NO_MT5 = {"signals": 0, "first": None, "last": None, "accounts": []}
+
+
+# ── the figures ──────────────────────────────────────────────────────
+
+def test_the_three_evidence_words_come_from_the_count_alone():
+    from app.services.source_cards import evidence_word
+
+    assert [evidence_word(n) for n in (0, 19, 20, 99, 100, 5000)] == [
+        "UNPROVEN", "UNPROVEN", "EARLY", "EARLY", "JUDGEABLE", "JUDGEABLE"]
+
+
+def test_the_bot_sides_own_figures_for_auto_live_come_out_of_the_same_arithmetic():
+    """v7's journal, 2026-11-21: 60 closed, 17 wins, average win 32.58, average loss −23.02 — 28.3 %,
+    Wilson 18.5–40.8, break-even 41.4 %. The card's arithmetic must give exactly those."""
+    from app.services.source_cards import outcome_stats
+
+    s = outcome_stats([32.58] * 17 + [-23.02] * 43, "money")
+    assert (s["n"], s["wins"], s["losses"], s["flat"]) == (60, 17, 43, 0)
+    assert s["win_rate"] == 28.3 and s["ci"] == [18.5, 40.8] and s["break_even"] == 41.4
+    assert s["net"] == round(17 * 32.58 - 43 * 23.02, 2) and s["evidence"] == "EARLY"
+    assert "BELOW the break-even" in s["reading"] and "not judged" in s["reading"]
+
+
+def test_nothing_closed_is_unknown_never_zero():
+    from app.services.source_cards import outcome_stats
+
+    s = outcome_stats([], "money")
+    assert s["n"] == 0 and s["wins"] == 0 and s["evidence"] == "UNPROVEN"
+    for k in ("win_rate", "ci", "avg_win", "avg_loss", "break_even", "net", "per"):
+        assert s[k] is None, f"{k} must be UNKNOWN on an empty cell, not a number"
+
+
+def test_break_even_is_unknown_without_a_win_and_a_loss_and_flat_is_neither():
+    from app.services.source_cards import break_even, outcome_stats
+
+    assert break_even(10.0, None) is None and break_even(None, -5.0) is None
+    assert break_even(30.0, -10.0) == 25.0
+    s = outcome_stats([5.0, 5.0, 0.0], "R")
+    assert (s["wins"], s["losses"], s["flat"]) == (2, 0, 1) and s["break_even"] is None
+    assert s["win_rate"] == 66.7, "a flat result is in the count and is not a win"
+
+
+def test_the_reading_never_speaks_under_twenty_and_says_cannot_separate_when_it_cannot():
+    from app.services.source_cards import outcome_stats, reading
+
+    assert "no reading" in outcome_stats([1.0] * 10 + [-1.0] * 9, "R")["reading"]
+    assert "CONTAINS" in reading(40, [30.0, 55.0], 41.0)
+    assert "ABOVE" in reading(200, [60.0, 70.0], 41.0) and "not judged" not in reading(200, [60.0, 70.0], 41.0)
+    assert "UNKNOWN" in reading(40, [30.0, 55.0], None)
+
+
+# ── the join ─────────────────────────────────────────────────────────
+
+def test_a_trade_joins_by_ticket_only_and_the_comment_may_only_confirm_or_refuse():
+    from app.services.source_cards import join_v7_trade
+
+    sid = "PINE-5217-1"
+    good = "BS_" + hashlib.md5(("BS_" + sid).encode()).hexdigest()[:8]
+    orders = {"9001": _order("council_forward", "", "BSv18", sid),
+              "9002": _order("independent_bot", "auto-live-v1", "AUTOLIVE", "AL-1")}
+    assert join_v7_trade(_t(1, "9001", 5.0), orders)["cell"] == ("council_forward", "", "BSv18")
+    assert join_v7_trade(_t(1, "9001", 5.0, comment=good), orders)["comment_check"] == "comment agrees"
+    assert join_v7_trade(_t(2, "9002", 5.0), orders)["cell"] == ("independent_bot", "auto-live-v1", "AUTOLIVE")
+    # same symbol, same side, same hour — and no row carries its ticket: it joins NOTHING
+    assert "no v7 decision row" in join_v7_trade(_t(3, "9003", 5.0), orders)["why"]
+    assert "no ticket" in join_v7_trade(_t(4, "", 5.0), orders)["why"]
+    bad = join_v7_trade(_t(5, "9001", 5.0, comment="BS_deadbeef"), orders)
+    assert "cell" not in bad and bad["why"].startswith("CONFLICT")
+
+
+def test_a_silent_row_does_not_disagree_but_two_named_routes_do():
+    from app.services.source_cards import join_v7_trade, merge_order_rows
+
+    row = lambda route, sensor="UNKNOWN": {"route": route, "engine": "", "sensor": sensor, "signal_ref": "S",  # noqa: E731
+                                           "broker_comment": ""}
+    spoke = merge_order_rows([row("pine_mirror", "BSv18"), row("UNKNOWN")])     # the close row carries no route
+    assert (spoke["route"], spoke["sensor"], spoke["conflict"]) == ("pine_mirror", "BSv18", "")
+    two = merge_order_rows([row("pine_mirror"), row("council_forward")])
+    assert "two routes" in two["conflict"]
+    assert join_v7_trade(_t(1, "7", 1.0), {"7": two})["why"].startswith("CONFLICT")
+    assert merge_order_rows([row("UNKNOWN")])["route"] == "UNKNOWN", "route absent stays UNKNOWN, never pine"
+
+
+def test_one_ticket_stored_under_two_account_rows_is_one_trade():
+    from app.services.source_cards import dedupe_by_ticket
+
+    a = {**_t(1, "55", 0.0, status="open"), "updated": "2026-09-15T10:00:00+00:00"}
+    b = {**_t(2, "55", 12.5), "updated": "2026-09-16T10:00:00+00:00"}
+    kept, set_aside = dedupe_by_ticket([a, b, _t(3, "", 1.0), _t(4, "", 2.0)])
+    assert set_aside == 1 and len(kept) == 3
+    assert next(t for t in kept if t["ticket"] == "55")["status"] == "closed", "the closed copy is the trade"
+
+
+# ── GROUP A ──────────────────────────────────────────────────────────
+
+@pytest.fixture()
+def group_a():
+    from app.services.source_cards import build_group_a
+
+    orders = {}
+    v7_trades = []
+    i = 0
+
+    def put(n, net, route, engine="", sensor="UNKNOWN"):
+        nonlocal i
+        for _ in range(n):
+            i += 1
+            orders[str(i)] = _order(route, engine, sensor, f"S{i}")
+            v7_trades.append(_t(i, str(i), net, day=i % 30))
+
+    put(17, 32.58, "independent_bot", "auto-live-v1", "AUTOLIVE")
+    put(43, -23.02, "independent_bot", "auto-live-v1", "AUTOLIVE")
+    put(3, 10.0, "council_forward", "", "BSv18")
+    put(30, 8.0, "UNKNOWN")                                   # before the route field
+    put(29, -6.0, "UNKNOWN")
+    put(2, 4.0, "pine_mirror", "", "UNKNOWN")                 # a pine_mirror row that names no sensor
+    put(1, 9.0, "council_forward", "", "BSmt5")               # born at the MT5 sensor, came through door B
+    v7_trades += [_t(900, "900", -5.0), _t(901, "901", 7.0), _t(902, "902", 0.0, status="open")]   # no order row
+    v18_signals = {1: {"arm": "v18", "sensor": "BSv18", "signal_id": "P1"},
+                   2: {"arm": "v7", "sensor": "", "signal_id": "v7-X"}}
+    v18_trades = ([_t(1000 + k, f"A{k}", 12.0, signal_row=1) for k in range(12)]
+                  + [_t(1100 + k, f"B{k}", -20.0, signal_row=1) for k in range(8)]
+                  + [_t(1200, "C0", 3.0), _t(1201, "C1", 3.0, signal_row=2)])
+    v7_cells = {("pine_mirror", "", "BSv18"): {"rows": 40, "traded": 0, "refused_by_mode": 40,
+                                               "first": "2026-10-10T09:00:00+00:00", "last": "2026-11-20T09:00:00+00:00",
+                                               "refused_first": "2026-10-10T09:00:00+00:00",
+                                               "refused_last": "2026-11-20T09:00:00+00:00"}}
+    return build_group_a(v7_trades, dict(INFO7), v18_trades, dict(INFO18), orders, v7_cells, v18_signals, NO_MT5)
+
+
+def _card(a, cid, extra=False):
+    return next(c for c in a["cards"] if c["id"] == cid and c["extra"] is extra)
+
+
+def test_all_six_named_cards_appear_and_each_holds_only_its_own_trades(group_a):
+    own = [c["id"] for c in group_a["cards"] if not c["extra"]]
+    assert own == ["A1", "A2", "A3", "A4", "A5", "A6"]
+    a1, a2, a3, a4, a5 = (_card(group_a, k) for k in ("A1", "A2", "A3", "A4", "A5"))
+    assert (a1["n"], a1["wins"], a1["net"], a1["login"]) == (20, 12, round(12 * 12.0 - 8 * 20.0, 2), V18)
+    assert (a2["n"], a2["wins"], a2["evidence"]) == (3, 3, "UNPROVEN")
+    assert (a3["n"], a3["wins"], a3["win_rate"], a3["break_even"], a3["evidence"]) == (60, 17, 28.3, 41.4, "EARLY")
+    assert a3["technical"] == "independent_bot × engine auto-live-v1 × AUTOLIVE"
+    assert (a5["n"], a5["wins"], a5["technical"]) == (59, 30, "route absent × sensor absent")
+    assert a4["n"] == 0 and a4["win_rate"] is None and a4["net"] is None, "an empty door is UNKNOWN, not 0 %"
+    assert a4["decisions"]["refused_by_mode"] == 40, "the refusals are the control sample of the closed door"
+    for c in group_a["cards"]:
+        assert {"n", "wins", "win_rate", "ci", "break_even", "net", "first", "last", "evidence", "born",
+                "decides", "login", "technical", "costs", "record"} <= set(c)
+
+
+def test_a_cell_the_six_names_do_not_cover_gets_its_own_card_and_is_never_added_in(group_a):
+    second = _card(group_a, "A4", extra=True)            # pine_mirror with the sensor absent
+    assert second["technical"] == "pine_mirror × sensor absent" and second["n"] == 2
+    mt5 = [c for c in group_a["cards"] if c["id"] == "A6"]
+    assert len(mt5) == 1 and mt5[0]["n"] == 1 and mt5[0]["route"] == "council_forward", (
+        "a row born at the MT5 sensor sits on A6 whichever door carried it — never with the Pine-born rows of A2")
+    assert _card(group_a, "A2")["n"] == 3
+
+
+def test_unmatched_tickets_are_kept_listed_and_in_no_cards_statistics(group_a):
+    v7, v18 = group_a["ledgers"]
+    assert (v7["login"], v7["expected"], v7["matched"], len(v7["unmatched"])) == (V7, 128, 125, 3)
+    assert sorted(t["ticket"] for t in v7["unmatched"]) == ["900", "901", "902"]
+    assert all("no v7 decision row" in t["why"] for t in v7["unmatched"])
+    in_cards = sum(c["trades"] for c in group_a["cards"] if c["login"] == V7)
+    assert in_cards + len(v7["unmatched"]) == v7["expected"], "every ticket is on a card or on the list — none lost"
+    # the council's account: one trade with no stored link, one whose link names a v7 signal
+    assert (v18["expected"], v18["matched"]) == (22, 20)
+    assert sorted(t["ticket"] for t in v18["unmatched"]) == ["C0", "C1"]
+    assert next(t for t in v18["unmatched"] if t["ticket"] == "C1")["why"].startswith("CONFLICT")
+    assert v7["witness"]["matched"] == 118 and v7["witness"]["expected"] == 121
+
+
+def test_there_is_no_total_no_rank_and_no_best(group_a):
+    assert set(group_a) == {"cards", "ledgers"}
+    for c in group_a["cards"]:
+        assert not ({"rank", "best", "total", "score", "position"} & set(c))
+    src = (ROOT / "app/services/source_cards.py").read_text()
+    assert "sorted(" in src and "key=lambda c: (not c[\"own\"], c[\"technical\"])" in src, (
+        "cards are ordered by their name in the spec, never by a result")
+
+
+# ── GROUP B ──────────────────────────────────────────────────────────
+
+def test_group_b_is_four_paper_cards_counted_by_plans_in_r():
+    from app.services.source_cards import build_group_b
+
+    rows = []
+    for d in range(25):                                    # 50 plans over 25 days
+        ts = NOW - timedelta(days=60 - d)
+        rows += [("scalp-v1", "SILVER", 2.0, ts, 3), ("scalp-v1", "SILVER", -1.0, ts + timedelta(hours=1), 1)]
+    for k in range(30):                                    # 30 plans, all on ONE day
+        rows.append(("swing-v1", "GOLD", 1.0 if k % 2 else -1.0, NOW - timedelta(days=3, minutes=k), 1))
+    b = build_group_b(rows, {"scalp-v1": 80, "swing-v1": 31}, {"scalp-v1": NOW.isoformat()}, None)
+    assert [(c["id"], c["engine"]) for c in b["cards"]] == [
+        ("B1", "scalp-v1"), ("B2", "auto-v1"), ("B3", "session-v1"), ("B4", "swing-v1")]
+    scalp, auto, _session, swing = b["cards"]
+    assert all(c["login"] == "PAPER" and c["unit"] == "R" for c in b["cards"])
+    assert (scalp["n"], scalp["wins"], scalp["win_rate"], scalp["break_even"], scalp["net"]) == (50, 25, 50.0, 33.3, 25.0)
+    assert (scalp["bars"], scalp["days"], scalp["proposed"], scalp["evidence"]) == (100, 25, 80, "EARLY")
+    assert [s["symbol"] for s in scalp["symbols"]] == ["SILVER"]
+    assert auto["n"] == 0 and auto["win_rate"] is None and auto["proposed"] is None, "no plan is UNKNOWN, not 0 %"
+    assert swing["n"] == 30 and swing["evidence"] == "UNPROVEN" and "20-day floor" in swing["evidence_why"], (
+        "thirty plans of one afternoon are not thirty independent observations")
+    assert "gross R" in scalp["costs"] and "not a backtest" in scalp["record"]
+
+
+def test_the_plan_here_is_the_plan_of_lane_cells_v2(client):
+    """Two readers of one definition must count the same thing."""
+    from app.database import SessionLocal
+    from app.models.trading import LaneObservation
+    from app.services import lane_cells
+    from app.services.source_cards import _plan_rows
+
+    db = SessionLocal()
+    sym = "SC5217"
+    try:
+        db.query(LaneObservation).filter(LaneObservation.symbol == sym).delete(synchronize_session=False)
+        base = datetime.now(timezone.utc) - timedelta(days=30)
+        for i in range(12):                                # 4 plans (entry 100..103), three bars each
+            db.add(LaneObservation(symbol=sym, engine="session-v1", tf="1h", lookback=24,
+                                   bar_ts=base + timedelta(hours=i), decision="SELL", order_type="SELL LIMIT",
+                                   entry=100.0 + i // 3, sl=105.0 + i, tp1=95.0, structure="LH/LL", atr=1.0,
+                                   outcome="TP1" if i // 3 % 2 else "SL", outcome_r=1.5 if i // 3 % 2 else -1.0,
+                                   evaluated_at=base))
+        db.commit()
+        mine: dict = {}
+        for engine, symbol, r, _ts, bars in _plan_rows(db):
+            m = mine.setdefault(engine, [0, 0.0, 0, 0])
+            m[0] += 1; m[1] += float(r); m[2] += 1 if r > 0 else 0; m[3] += int(bars)        # noqa: E702
+        theirs: dict = {}
+        for key, group in lane_cells.compute_plans(db)["cells"].items():
+            for part in group.values():
+                t = theirs.setdefault(key.split("|")[0], [0, 0.0, 0, 0])
+                t[0] += part[0]; t[1] += part[1]; t[2] += part[3]; t[3] += part[5]          # noqa: E702
+        assert set(mine) == set(theirs)
+        for engine in mine:
+            assert mine[engine][0] == theirs[engine][0] and mine[engine][2:] == theirs[engine][2:], engine
+            assert abs(mine[engine][1] - theirs[engine][1]) < 1e-6
+        mine_sym = [(float(r), int(b)) for e, s, r, _ts, b in _plan_rows(db) if s == sym]
+        assert sorted(mine_sym) == [(-1.0, 3), (-1.0, 3), (1.5, 3), (1.5, 3)], "twelve bars are four plans"
+    finally:
+        db.query(LaneObservation).filter(LaneObservation.symbol == sym).delete(synchronize_session=False)
+        db.commit()
+        db.close()
+
+
+# ── the state ────────────────────────────────────────────────────────
+
+def test_state_comes_from_the_heartbeat_and_a_stale_heartbeat_is_unknown():
+    from app.services.source_cards import gate_words
+
+    brain = {"state": "RUNNING", "age_min": 4, "note": "council reported running at its last post"}
+    card = lambda slot, **kw: {"slot": slot, "engine": kw.get("engine", ""), "route": kw.get("route", "")}  # noqa: E731
+    council = {"state": "MEASURED", "mode": "council", "age_s": 120, "at": NOW, "independent_engines": ["auto-live-v1"]}
+    assert gate_words(card("A2"), council, brain)["state"] == "ARMED"
+    assert gate_words(card("A4"), council, brain)["state"] == "REFUSED BY THE GATE"
+    assert gate_words(card("A3", engine="auto-live-v1"), council, brain)["state"] == "ARMED"
+    assert gate_words(card("A3", engine="other-v1"), council, brain)["state"] == "REFUSED BY THE GATE"
+    assert gate_words(card("A5"), council, brain)["state"] == "HISTORY ONLY"
+    assert "2 min" in gate_words(card("A2"), council, brain)["heartbeat"]
+    pine = {**council, "mode": "pine", "independent_engines": "NOT REPORTED"}
+    assert gate_words(card("A2"), pine, brain)["state"] == "REFUSED BY THE GATE"
+    assert gate_words(card("A4"), pine, brain)["state"] == "ARMED"
+    assert gate_words(card("A3", engine="auto-live-v1"), pine, brain)["state"] == "UNKNOWN"
+    stale = {"state": "STALE", "mode": "UNKNOWN", "age_s": 9000, "at": NOW, "note": "old"}
+    for slot in ("A2", "A3", "A4", "A5"):
+        assert gate_words(card(slot, engine="auto-live-v1"), stale, brain)["state"] == "UNKNOWN", slot
+    none = {"state": "NO HEARTBEAT", "mode": "UNKNOWN", "age_s": None, "at": None, "note": "none"}
+    assert "none received" in gate_words(card("A2"), none, brain)["heartbeat"]
+    # the council's own executor is not behind the v7 heartbeat: its card reads the brain's own post
+    a1 = gate_words(card("A1"), stale, brain)
+    assert a1["state"] == "COUNCIL RUNNING" and "brain" in a1["state_from"] and "4 min" in a1["heartbeat"]
+    assert gate_words(card("A1"), council, {"state": "STALE", "age_min": 900})["state"] == "UNKNOWN"
+
+
+# ── the stored rows, end to end ──────────────────────────────────────
+
+@pytest.fixture()
+def stored(client):
+    from app.database import SessionLocal
+    from app.models.trading import DecisionEvent, MT5Account, SignalAttribution, Trade
+    from app.models.user import User
+
+    db = SessionLocal()
+    me = db.query(User).first()
+
+    def wipe():
+        ids = [a.id for a in db.query(MT5Account).filter(MT5Account.login.in_((V7, V18))).all()]
+        if ids:
+            db.query(Trade).filter(Trade.account_id.in_(ids)).delete(synchronize_session=False)
+            db.query(MT5Account).filter(MT5Account.id.in_(ids)).delete(synchronize_session=False)
+        db.query(DecisionEvent).filter(DecisionEvent.signal_ref.like("SC5217-%")).delete(synchronize_session=False)
+        db.commit()
+
+    wipe()
+    acc = MT5Account(user_id=me.id, broker="IC", server="Demo", login=V7, status="active", currency="USD")
+    db.add(acc)
+    db.flush()
+    t0 = datetime.now(timezone.utc) - timedelta(days=10)
+
+    def trade(ticket, profit, status="closed", comment=""):
+        db.add(Trade(user_id=me.id, account_id=acc.id, ticket=ticket, symbol="GOLD", direction="BUY", lots=0.1,
+                     entry_price=100.0, status=status, profit=profit, commission=-0.5, swap=0.0, comment=comment,
+                     open_time=t0, close_time=t0 + timedelta(hours=2) if status == "closed" else None))
+
+    sid = "SC5217-AL-1"
+    trade("52170001", 30.5, comment="BS_" + hashlib.md5(("BS_" + sid).encode()).hexdigest()[:8])
+    trade("52170002", -19.5)
+    trade("52170003", 10.5)                              # council_forward
+    trade("52170004", 4.5)                               # its v7 row carries no route
+    trade("52170005", 9.5)                               # no v7 row at all
+    trade("52170006", 0.0, status="open")
+    db.commit()
+    _v7(client, sid, "GOLD", "executed", route="independent_bot", engine="auto-live-v1",
+        sensor_system="AUTOLIVE", order_id=52170001)
+    _v7(client, "SC5217-AL-2", "GOLD", "executed", route="independent_bot", engine="auto-live-v1",
+        sensor_system="AUTOLIVE", order_id="52170002")
+    _v7(client, "SC5217-CF-1", "GOLD", "executed", route="council_forward", sensor_system="BSv18", order_id=52170003)
+    _v7(client, "SC5217-OLD-1", "GOLD", "executed", order_id=52170004)
+    _v7(client, "SC5217-AL-3", "GOLD", "executed", route="independent_bot", engine="auto-live-v1",
+        sensor_system="AUTOLIVE", order_id=52170006)
+    _v7(client, "SC5217-PM-1", "GOLD", "blocked", route="pine_mirror", sensor_system="BSv18",
+        reason="source gate: pine_mirror refused: V7_SOURCE_GATE=council")
+    before = (db.query(SignalAttribution).count(),
+              db.query(Trade).filter(Trade.account_id == acc.id, Trade.signal_id.isnot(None)).count())
+    yield db, before, acc.id
+    wipe()
+    db.close()
+
+
+def test_the_stored_rows_reach_their_cards_by_ticket_and_the_join_writes_nothing(stored):
+    from app.models.trading import SignalAttribution, Trade
+    from app.services import snapshots as S
+    from app.services.source_cards import compute
+
+    db, before, acc_id = stored
+    out = S.one_shape(compute(db, v7_login=V7, v18_login=V18))        # the shape the snapshot row holds
+    a3 = _card({"cards": out["group_a"]}, "A3")
+    assert (a3["n"], a3["wins"], a3["net"], a3["open_now"], a3["trades"]) == (2, 1, 10.0, 1, 3)
+    assert a3["login"] == V7 and a3["currency"] == "USD" and a3["first"] and a3["last"]
+    assert a3["decisions"]["rows"] >= 3 and a3["decisions"]["traded"] >= 3
+    assert _card({"cards": out["group_a"]}, "A2")["net"] == 10.0, "net is profit + commission + swap"
+    assert _card({"cards": out["group_a"]}, "A5")["n"] == 1
+    assert _card({"cards": out["group_a"]}, "A4")["decisions"]["refused_by_mode"] >= 1
+    a1 = _card({"cards": out["group_a"]}, "A1")
+    assert a1["n"] == 0 and a1["net"] is None
+    v7, v18 = out["ledgers"]
+    assert (v7["expected"], v7["matched"]) == (6, 5) and [t["ticket"] for t in v7["unmatched"]] == ["52170005"]
+    assert v7["comment_checks"]["comment agrees"] == 1
+    assert v18["account"]["rows"] == 0 and v18["expected"] == 0
+    assert [c["id"] for c in out["group_b"]][:4] == ["B1", "B2", "B3", "B4"]
+    assert [c["id"] for c in out["group_c"]] == ["C1", "C2"]
+    # read-only: attribution-v1's stored link and its mapping table are exactly as they were
+    assert (db.query(SignalAttribution).count(),
+            db.query(Trade).filter(Trade.account_id == acc_id, Trade.signal_id.isnot(None)).count()) == before
+
+
+# ── the page ─────────────────────────────────────────────────────────
+
+def _block(html: str) -> str:
+    start = html.index('<div id="source-cards"')
+    return html[start:html.index("</main>", start)] if "</main>" in html[start:] else html[start:]
+
+
+def test_the_page_shows_every_group_every_card_and_no_control(user_client, stored):
+    from app.database import SessionLocal
+
+    db = SessionLocal()
+    try:
+        _clear_heartbeats(db)
+        _heartbeat(user_client, source_gate="council", independent_engines=["auto-live-v1"])
+        r = user_client.get("/sources")
+        assert r.status_code == 200, r.text[:400]
+        page = _block(r.text)
+        # acceptance 1–3: six A cards, four B cards, C apart and after both
+        for cid in ("A1", "A2", "A3", "A4", "A5", "A6", "B1", "B2", "B3", "B4", "C1", "C2"):
+            assert f'data-card="{cid}"' in page, cid
+        assert page.index('id="group-a"') < page.index('id="group-b"') < page.index('id="group-c"')
+        assert "GROUP A — DEMO EXECUTION SOURCES" in page and "GROUP B — PAPER SOURCES" in page
+        assert "GROUP C — NOT TRADING SOURCES" in page and page.count("NOT A SOURCE") >= 2
+        assert "13132434" in page and "Evidence layer" in page
+        # acceptance 4 and 6: every source card carries its own rows, interval and break-even
+        cards = re.findall(r'<div class="sc-card.*?(?=<div class="sc-card|<div id="sc-tickets"|</section>)', page, re.S)
+        assert len(cards) >= 10
+        for c in cards:
+            for label in ("Signal born", "Final decision", "Account", "State now", "Heartbeat age", "Wins",
+                          "Win rate", "95 % interval (Wilson)", "Break-even win rate", "Net result",
+                          "Evidence Law"):
+                assert label in c, label
+            assert "Closed trades" in c or "Evaluated plans" in c
+            assert "First trade" in c or "First plan" in c
+        # acceptance 5: what the rows cannot give reads UNKNOWN
+        a6 = next(c for c in cards if 'data-card="A6"' in c)
+        assert "NEVER POSTED" in a6 and "UNKNOWN" in a6 and "never submitted a signal" in a6
+        # acceptance 7: the ticket line and the unmatched ticket, by name
+        assert 'id="sc-tickets"' in page and "expected" in page and "matched" in page and "unmatched" in page
+        # acceptance 8: the auto-live-v1 sentence, on A3 only
+        a3 = next(c for c in cards if 'data-card="A3"' in c)
+        assert 'id="sc-autolive"' in a3 and "NOT</b> the performance of the original auto-v1 lane" in a3
+        assert "1.00 ATR" in a3 and "2.90 ATR" in a3 and "not a forecast" in a3
+        assert page.count('id="sc-autolive"') == 1
+        assert "ARMED" in a3 and "REFUSED BY THE GATE" in next(c for c in cards if 'data-card="A4"' in c)
+        assert ">PAPER<" in next(c for c in cards if 'data-card="B1"' in c)
+        # acceptance 9: nothing on the page can be pressed, typed into or sent
+        for tag in ("<button", "<form", "<input", "<select", "<textarea", "onclick", "method=", "<a "):
+            assert tag not in page.lower(), f"{tag} on a read-only page"
+        # no result is coloured, and nothing is ranked or totalled
+        for tone in ("emerald", "rose-", "green-", "red-", "lime-"):
+            assert tone not in page, f"a performance colour ({tone}) on a card"
+        low = page.lower()
+        assert "overall win rate" not in low and "best source" not in low and "pooled" not in low
+    finally:
+        _clear_heartbeats(db)
+        db.close()
+
+
+def test_the_page_needs_a_login_and_the_app_has_one_get_for_it():
+    from fastapi.testclient import TestClient
+
+    from app.main import app
+
+    assert TestClient(app).get("/sources", follow_redirects=False).status_code in (302, 303, 307, 401)
+    from app.routers import source_cards as r
+
+    assert [rt.path for rt in r.router.routes] == ["/sources"]
+    assert all(rt.methods == {"GET"} for rt in r.router.routes)
+    for verb in ("post", "put", "patch", "delete"):
+        assert getattr(TestClient(app), verb)("/sources").status_code in (401, 405, 302, 303, 307)
+
+
+def test_a_cold_snapshot_is_computing_never_a_page_of_zeros(monkeypatch):
+    from app.database import SessionLocal
+    from app.services import source_cards as SC
+
+    monkeypatch.setattr(SC.CARDS, "cached", lambda db: None)
+    monkeypatch.setattr(SC.CARDS, "status", lambda: {"state": "COMPUTING", "error": ""})
+    db = SessionLocal()
+    try:
+        p = SC.page(db, datetime.now(timezone.utc))
+    finally:
+        db.close()
+    assert p["ready"] is False and p["snap_state"] == "COMPUTING" and p["group_a"] == [] and p["group_b"] == []
+
+
+def test_the_read_model_writes_nothing_and_nothing_that_decides_reads_it():
+    src = (ROOT / "app/services/source_cards.py").read_text()
+    code = src.split('"""', 2)[2]
+    for word in ("db.add(", "db.commit(", "db.delete(", ".delete(", "db.flush(", "synchronize_session", "requests.", "httpx"):
+        assert word not in code, f"{word} in a read model"
+    router = (ROOT / "app/routers/source_cards.py").read_text()
+    assert router.count("@router.") == 1 and "@router.get(" in router
+    readers = sorted(p.relative_to(ROOT).as_posix() for p in (ROOT / "app").rglob("*.py")
+                     if "source_cards" in p.read_text() and "__pycache__" not in p.parts)
+    assert readers == ["app/main.py", "app/routers/source_cards.py"], (
+        "only the page's own router (and the app that mounts it) names the cards — no engine, gate or lane does")
