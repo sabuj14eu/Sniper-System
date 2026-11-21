@@ -1,3 +1,33 @@
+## 2026-11-21 (15:30 UTC) — 5.213 IS ON THE BOX (witnessed by the bot side: head `e1eea2f`, container started 14:19:51Z). ONE read-only block now asks for everything still owed
+From the bot side's message of about 15:20 UTC, relayed by Shyam, who adds: "i did all and all output all ok".
+- **DONE, witnessed by the bot side on the box:** the platform prints **5.213**, head `e1eea2f`, the app
+  container started 14:19:51Z. This window has still not seen the P2 / P3 output itself; the bot side's read is
+  the witness of record. **"The platform prints 5.213" may now be said: reporter 1.12.0 on Windows is no longer
+  frozen by us.** Its deploy is the bot side's, after its own witness on that box, on Shyam's word.
+- **THE LAYER'S FAILED READS, DATED (bot side):** 14:19:18 UTC, 16 × HTTP 502 — our restart, expected.
+  **13:59:20 UTC, `context` timed out 6 times, twenty minutes BEFORE the container start** — our reading, NOT
+  witnessed: the `pg_dump` of P2 (a 700 MB dump) was running and the slowest route (`combined_context`, 8 s on a
+  quiet box) went past the layer's 45 s. The single block prints the backup's start and finish times to confirm
+  or refute it. Older: 20 Nov 20:12:38, 502 on every route — the 5.209 deploy (witnessed 20:10–20:22);
+  21 Nov 00:29:34 — the 5.212 deploy (the box printed 5.212 by 00:40); **21 Nov 01:02:02, one 502 on `context`
+  — NOT EXPLAINED** (no deploy of ours is recorded at that minute).
+- **A FINDING IF THE BACKUP IS THE CAUSE:** a backup that makes a read route time out for a reader is a cost of
+  every deploy that carries one. Nothing is changed for it now; it is one more reason the desk's slow reads are
+  owed.
+- **THE SINGLE BLOCK (Shyam: "you can give single command and get all answers") is in
+  `docs/RUNBOOK_2026-11-21.md`, section "ONE BLOCK".** Read-only. Four sections: A the deploy as the box holds it
+  (head, version, backup times, container and image times, the three new columns, tracebacks in the last 30
+  minutes); B lane cells, bars against plans keyed on the entry alone; C the row-by-row proof of the 26 series —
+  **meaningful only now, because `candle_audit` on 5.213 uses the broker's real calendar** — and the v7 trades
+  that did not join by ticket; D v7's journal (the stop asked against the stop placed; gap-week open times).
+  It replaces P3, P4 and B1.
+- **AFTER ITS PASTE, in this order, each on Shyam's word:** `lane-cells-v2` (from B, with a floor on days written
+  before the count is read); the repair tool for the series whose wrong rows are all proven copies (from C);
+  nothing is removed on the five series, or on any gap-week row without a right-stamp partner, before the
+  back-fill on reporter 1.12.0.
+
+---
+
 ## 2026-11-21 (14:30 UTC) — THE EVIDENCE LAYER IS AT 0.4.2 ON THE BOX (runbook B2–B4, Shyam's paste); ITS TABLE PRINTS "SEPARATES" AFTER TWO DAYS — NOT TO BE USED. The platform deploy of 5.213 is NOT witnessed here
 Note to the bot side: `docs/MESSAGE_TO_BOT_SIDE_2026-11-21_F.md`.
 - **WITNESSED (his paste of the layer's `report`):** `evidence-layer` and `sniper-bot` active; all six symbols'
