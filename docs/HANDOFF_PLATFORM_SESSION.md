@@ -996,6 +996,32 @@ Read this after §15b; where it disagrees with older sections, this wins.
   US100 (four of nine core assets read UNKNOWN until the repair), and the backup check handed over with the
   deploy sorted by name, so tonight's backup is still not witnessed.
 
+## 15i. HANDOFF OF THE BOT-SIDE / TERMINAL WINDOW — 2026-11-21 01:10 UTC (the box prints 5.212; the next prompt is `docs/NEXT_WINDOW_PROMPTS.md` §G)
+
+- **What this window was:** the platform window that answers the bot side and the Terminal window. Releases, all
+  merged on Shyam's word and each witnessed on the box by his paste: **5.202** (evidence read routes; `market/desk`
+  and `market/snapshot` open to the read secret), **5.203** (the verdict board, V1 beside V2, under the desk
+  lanes), **5.206** (`lane-cells-v1`: the desk reads lane history from a snapshot), **5.211** (Apple and
+  Anthropic beside NVDA), **5.212** (a cell's STALE is age, 30 minutes; the ANT 4h correction).
+- **Closed, with proof in OPEN_ITEMS:** BOT-P0-1 and BOT-P0-2 · the Apple and Anthropic back-fill (39,219 bars,
+  equal on both sides) · the v7 count (114 against 116) · the Terminal at 2.11.0 with prompts E and F done.
+- **NOT CLOSED — two jobs, both counted, both waiting for Shyam's go** (OPEN_ITEMS 2026-11-21 01:10 UTC):
+  1. **The candle repair.** 26 series (13 instruments, 1d and 4h): 19 are pure copies (11,855 rows), 5 need a
+     back-fill before anything is removed, DXY has 47 rows to look at, and 800 rows carry no offset. The next
+     step is one read-only proof block (in §G, tested locally). The repair tool is specified, not built.
+  2. **v7 attribution by ticket.** 118 of 121 trades join; the comment key agrees on all 81 where it exists.
+     Six questions are with the bot side (`docs/MESSAGE_TO_BOT_SIDE_2026-11-21_C.md`).
+- **Waiting for Shyam's yes or no:** the reporter's last bar (seen three times), the two reaction ledgers, the
+  Terminal's change B, the `NVDA.NAS` alias, brief and headlines for AAPL and ANT, `_plan` in API-key payloads.
+- **Measured, not fixed, his decision:** v7 route `auto-live-v1` since 10 October: n=60, 28.3% (18.5–40.8),
+  break-even 41.4%, net −436. EARLY by the Evidence Law. The desk page's remaining seconds
+  (`combined_context` 8.2 s, the adaptive card 4.8 s, lane chains 3.9 s).
+- **Pull request 119** (docs only) carries this section and §G. It is merged only on `merge 119`; it needs no
+  deploy. **Nothing is being watched:** no subscription and no scheduled check is left from this window.
+- **What this window would tell the next one:** every number above came from a paste, not from a document.
+  Twice a sentence was written before its count (ANT's lanes; "wipe and back-fill" for instruments the terminal
+  cannot serve again) and both times the count changed the plan. Ask for the count first.
+
 ## 16. PASTE THIS AS THE FIRST MESSAGE OF THE NEW WINDOW (written for v5.200, 2026-11-10; the box is at 5.201 — read §15b, and for the two defined jobs use docs/NEXT_WINDOW_PROMPTS.md instead)
 
 > You are continuing the PLATFORM session for the Brother Bot / Sniper System (SignalMesh) — the UI side, plus

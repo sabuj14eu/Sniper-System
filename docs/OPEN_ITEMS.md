@@ -1,3 +1,50 @@
+## 2026-11-21 (01:10 UTC) — THE TWO READ-ONLY COUNTS ARE IN: 19 of the 26 faulty series are pure copies; 5 need a back-fill first; DXY is separate; the v7 ticket join holds (118 of 121). THIS WINDOW HANDS OVER
+From Shyam's two pastes on the box (5.212). **Nothing was deleted or changed.** Notes sent:
+`docs/MESSAGE_TO_BOT_SIDE_2026-11-21_C.md`, `docs/MESSAGE_TO_TERMINAL_2026-11-21.md`. The next window's prompt is
+`docs/NEXT_WINDOW_PROMPTS.md` §G.
+- **WE HOLD NOTHING OLDER THAN THE v7 TERMINAL SERVES, on all 26 series** (13 instruments × 1d, 4h). The bot
+  side's caution (a) is answered: our FX 4h starts 2020-03-06 / 2023-08-21, inside its 2014-01-12.
+- **GROUP A — 19 SERIES, 11,855 ROWS: every wrong-stamp row has a twin one hour away with five identical
+  values** (the count of twins equals the count of wrong ±1h rows in each). 1d: US100, US30 (1,592 each), LTC
+  (562), USDJPY, USDCHF, AUDUSD, GBPUSD, NZDUSD (586 each), USDCAD (270), SOL, XRP (343 each). 4h: LTC (431),
+  USDCHF (226), AUDUSD, GBPUSD, NZDUSD, USDCAD (676 each), SOL, XRP (431 each). **THE OUTSIDE WITNESS:** where the
+  terminal serves the whole series our right-stamp count equals its count to the bar — US100 1d and US30 1d
+  3,693 · USDCAD 489 / 2,939 · SOL and XRP 1d 689 · SOL and XRP 4h 4,126 / 4,127 plus 4 rows beside a clock
+  change against 4,130 / 4,131 · LTC 1d 5,014 against 5,099 that start 85 days earlier.
+- **GROUP B — 5 SERIES WHERE REMOVING COPIES IS NOT ENOUGH:** US100 4h, US30 4h (about 2,060 winter bars each),
+  EURUSD 4h, USDJPY 4h (about 2,000 each), EURUSD 1d (about 2,070, the winters of 1988 to about 2007) exist
+  ONLY one hour early. The terminal serves all five deeper than we hold. **PROPOSED SEQUENCE (changes the one
+  agreed before): back-fill FIRST with the per-bar reporter, compare sent against stored, prove every wrong row
+  is now a copy, THEN remove.** Asked of the bot side; not started.
+- **GROUP C — DXY:** right-stamp rows equal the terminal's count (567 / 3,391), but 32 daily and 15 4h
+  wrong-stamp rows have no identical twin. Another contract's prices is the likely reading; NOT counted. Roll
+  dates asked of the bot side.
+- **A THIRD STAMP, 800 ROWS:** US100, US30, EURUSD, USDJPY hold 100 rows each on 1d and 4h with no offset
+  (residue 0). Not one-hour twins; they need the test at two and three hours.
+- **OWED (read-only, written and tested locally, in NEXT_WINDOW_PROMPTS §G):** the row-by-row proof — for every
+  wrong-stamp row of the 26 series, is it an exact copy of a right-stamp row, has its partner other prices, or
+  has it no partner; and which writer wrote it (`candles.source`).
+- **THEN, ON SHYAM'S GO ONLY — the repair tool (not built):** dry run by default; deletes a row only when it sits
+  on a stamp its season forbids AND a right-stamp partner holds the same five values; refuses without a
+  verified dump (`candle_audit._dump_covers`); leaves rows beside a clock change; re-audits after. The existing
+  `--purge` cannot do this (it wants one shift direction; here both exist) and `wipe_series` is not needed for
+  Group A. **The release date is a population boundary:** every reader of 1d and 4h on these symbols sees fewer
+  bars from that day (US100, US30, EURUSD, USDJPY get a Market Outlook call again).
+- **v7 ATTRIBUTION — THE TICKET JOIN HOLDS.** Login 52834417: 121 trades, 119 closed, 0 linked. `order_id =
+  trades.ticket` joins **118 of 121** (118 of 119 closed). **The comment is a second, independent key:** all 81
+  trades with a comment are among the 118 and all 81 equal `BS_` + md5(`BS_` + mirrored `signal_id`)[:8] — the
+  spelling with the symbol matched none. 37 joined trades have an empty comment. **NOT EXPLAINED:** 3 trades
+  with no `order_id`; 164 of 282 distinct `order_id` with no trade row (reading: before 2026-08-07, where our
+  history starts — not counted); 119 closed today against 116 in the baseline of 20 November.
+  **A GAP IN THE KEY:** the v7 row carries no account (v18's carries `executor_account`); asked of the bot side.
+  **ON SHYAM'S YES:** ticket as a second v7 key in attribution-v1, own release; both keys disagreeing is a
+  CONFLICT event and links nothing.
+- **STILL WAITING FOR SHYAM'S YES OR NO, unchanged:** reporter last bar · the two reaction ledgers (COT first) ·
+  the Terminal's change B · `NVDA.NAS` alias · brief and headlines for AAPL and ANT · `_plan` in API-key payloads.
+- **Pull request 119** carries these notes (docs only). Merged only on `merge 119`; no deploy needed.
+
+---
+
 ## 2026-11-21 (00:40 UTC) — 5.212 ON THE BOX; the Apple and Anthropic backfill agrees on both sides to the bar; the depth probe is in; the v7 loss has a name
 From Shyam's paste (the deploy line ends `5.212`) and two messages from the bot side, 2026-11-21.
 - **DONE, witnessed:** pull request 118 merged on Shyam's word (`6b0fe27`); the box prints **5.212**.

@@ -1,4 +1,4 @@
-# Opening prompts for the next windows (written 2026-11-11, platform 5.201, terminal 2.4.0; §C added 2026-11-19, platform 5.203, terminal 2.7.3; §D added 2026-11-20, platform 5.207, last revised for 5.210; §E added 2026-11-20, platform 5.210)
+# Opening prompts for the next windows (written 2026-11-11, platform 5.201, terminal 2.4.0; §C added 2026-11-19, platform 5.203, terminal 2.7.3; §D added 2026-11-20, platform 5.207, last revised for 5.210; §E added 2026-11-20, platform 5.210; §G added 2026-11-21, platform 5.212)
 
 Two separate jobs, two separate windows. Do not give both to one window: the first is a read-only
 investigation, the second changes templates, and mixing them makes "what changed?" hard to answer.
@@ -630,3 +630,188 @@ Then wait for his go. AFTER this release, the next job is section E of the same 
 the Call Ledger and the Turning Point record), on his go.
 ```
 
+---
+
+## G. PLATFORM — the candle repair and the v7 ticket join (written 2026-11-21, platform 5.212) — paste this as the first message of a new window
+
+What the window before it did, in one paragraph: it was the platform window that answers the bot side and the
+Terminal window. It shipped 5.202 (evidence read routes), 5.203 (the V1-beside-V2 verdict board on the desk),
+5.206 (lane cells: the desk page no longer counts history on the request), 5.211 (Apple and Anthropic) and 5.212
+(a cell's STALE means old data). It ended on two read-only counts whose numbers decide the next two jobs. Both
+jobs wait for Shyam's go. Everything is in `docs/OPEN_ITEMS.md`, the two entries dated 2026-11-21.
+
+```text
+You are continuing the PLATFORM session for SignalMesh (Brother Bot / Sniper System) for Shyam.
+
+REPOSITORY AND STATE — WITNESS IT, DO NOT TRUST THIS PARAGRAPH
+- Platform: sabuj14eu/Sniper-System. The box's checkout is /srv/brotherbot on branch
+  claude/quirky-davinci-8wvfxd (NOT the default branch). On 2026-11-21 about 00:40 UTC it printed 5.212
+  (head 6b0fe27). What it prints NOW is the first thing you witness, with one read-only block (branch,
+  head, printed version, three log lines).
+- If docs/NEXT_WINDOW_PROMPTS.md has no section G on that branch, pull request 119 is not merged yet:
+  read the docs on branch claude/loving-goldberg-laspfr instead, and tell Shyam.
+- Cut a new claude/<name> branch from claude/quirky-davinci-8wvfxd; open draft PRs against it.
+- Another platform window may still be active on the same base (branch claude/optimistic-lovelace-kni4hi;
+  pull request 115 is its, not yours). Before you bump the version or touch docs/CHANGELOG.md,
+  docs/OPEN_ITEMS.md or the version pins in tests, fetch the base and merge it. The number is taken at
+  merge time, not at build time.
+- Read first, in this order: CLAUDE.md (the laws; A CLOCK NEEDS TWO WITNESSES whole),
+  docs/HANDOFF_PLATFORM_SESSION.md sections 1-3 then 15c and 15i, docs/OPEN_ITEMS.md (the two
+  2026-11-21 entries, whole), docs/MESSAGE_TO_BOT_SIDE_2026-11-21_C.md, docs/CHANGELOG.md from 5.202 up,
+  app/services/candle_audit.py (docstrings), app/services/attribution.py.
+- You do not touch the bot side's repositories or the Terminal's. You write notes Shyam relays.
+
+JOB 1 — THE CANDLE REPAIR (13 instruments, 1d and 4h). NOTHING IS DELETED WITHOUT SHYAM'S GO.
+What is counted (his paste of 2026-11-21): we hold nothing older than the v7 terminal serves. 19 series
+are pure copies (11,855 wrong-stamp rows, each with an identical twin one hour away). 5 series (US100 4h,
+US30 4h, EURUSD 4h, USDJPY 4h, EURUSD 1d) hold about 2,000 winter bars each ONLY under the wrong stamp.
+DXY has 47 wrong-stamp rows with no twin. Four instruments hold 800 rows stamped with no offset.
+In this order:
+  (a) the witness block; (b) hand over the read-only proof block that follows this prompt in the file
+  (read it first; it was tested only against a seeded local database) and read his paste back: per
+  series, wrong rows = exact copies, or a list of the ones that are not; (c) read the bot side's answers
+  to the note of 2026-11-21 C (back-fill first for the five; DXY roll dates); (d) write the repair as
+  its own release and say what it will delete, per series, before he says go.
+The repair tool, as specified: dry run by default; deletes a row only when it sits on a stamp its
+season forbids AND a right-stamp partner holds the same five values; refuses without a verified dump
+(candle_audit._dump_covers); never touches a row beside a clock change; prints before and after counts
+and re-audits. The existing --purge wants one shift direction and both exist here; wipe_series is not
+needed for the 19. For the five: back-fill FIRST, compare sent against stored, prove, then remove.
+The release date is a population boundary for every reader of 1d and 4h on these symbols — write it in
+the CHANGELOG. Never --purge on grid evidence. Ask what a CORRECT series looks like before deleting:
+here it has two grids, and the outside witness is the terminal's own bar count.
+
+JOB 2 — v7 ATTRIBUTION BY TICKET. ON SHYAM'S YES ONLY; ITS OWN RELEASE.
+Counted: 118 of 121 trades of login 52834417 join by decision row order_id = trades.ticket; all 81
+trades that carry a comment equal BS_ + md5(BS_ + mirrored signal_id)[:8]. Not explained: 3 trades with
+no order_id, 164 order_ids with no trade row, 119 closed against 116 in the baseline. The v7 row carries
+no account; the bot side was asked for executor_account. Design: a second v7 source in attribution-v1
+keyed on the ticket, the comment as a cross-check; both keys present and disagreeing is a CONFLICT event
+and links nothing. attribution never guesses: no symbol, no direction, no time window. Part 2 of the
+proof block counts the unexplained rows.
+
+WAITING FOR SHYAM'S YES OR NO — ask once, do not build
+- the reporter's last bar before a close (docs/REPORTER_LAST_BAR_SPEC_2026-11-19.md; seen three times);
+- the two reaction ledgers (docs/REACTION_LEDGERS_SPEC_2026-11-19.md; COT proposed first);
+- the Terminal's change B (reporter sends trade_mode, margin, margin level);
+- NVDA.NAS alias; brief and headlines for AAPL and ANT; _plan in API-key payloads.
+OWED BY THIS SIDE, ON HIS GO: the trading audit cut in R (baseline in OPEN_ITEMS 2026-11-20: v7 n=116
+PF 0.81; route auto-live-v1 n=60, 28.3%, break-even 41.4% — EARLY, not judged, not this side's
+decision); the remaining seconds on /desk (combined_context 8.2 s, adaptive card 4.8 s, lane chains
+3.9 s); evidence-verdict-v2 on the Adaptive card, Evidence Lab and fact pack; a V1-against-V2 record
+(needs a spec and a table).
+THE WAITING WEEK: when system calls have resolved, read the Call Ledger with him. No verdict under 20.
+
+HOW SHYAM WORKS
+- He pastes ONE command block per step on the box and pastes the output back. Name the box on the
+  line above the block (Linux box: vmi3221804). Blocks start with cd /srv/brotherbot && … . Say what a
+  correct output looks like. Read every paste back before the next step.
+- Plain, short English; the conclusion first.
+- LIVE BEFORE COMMAND: no deploy, restart or "run this" block from a document or a memory. A read-only
+  witness block first, every time.
+- He merges by saying "merge N". Nothing else is a merge instruction.
+- Check on things only when he writes; do not leave pull-request watchers running (the session is
+  subscribed again shortly after a PR is opened — unsubscribe twice).
+- Run the full suite before every commit; never two pytest runs at once (shared SQLite file).
+
+LAWS THIS WINDOW MET AGAIN — carry them
+- Count before you write a sentence about data. "ANT's 4h lane has no history for weeks" was written
+  without a count and was wrong (97 bars, 60 needed). The wrong sentence is annotated, not rewritten.
+- A word must mean one thing. STALE meant both "old" and "a refresh is due"; 248 healthy cells read
+  STALE. Fix the word, not the reader.
+- A wipe is safe only where the source can serve the series again. Ask the depth first; the answer
+  changed the plan for four instruments.
+- Internal consistency is not correctness: the right-stamp count was believed only where it equalled
+  the terminal's own count.
+- A slow page is found by profiling on the box, not by reading code: the desk's 31.8 s was this
+  window's own lane_history, 8 calls, 22.7 s.
+
+FIRST REPLY: the read-only witness block for the box and nothing else. Then, from Shyam's paste: the
+branch and head, the printed version, and the two jobs in your own words. Then wait for his go.
+```
+
+**The read-only proof block for step (b)** — written 2026-11-21 and tested against a seeded local database only
+(copies at one hour, a no-offset copy at three hours, a partner with other prices, a row with no partner; a
+trade with no order, an order with no trade). It reads; it changes nothing. A correct output is one line per
+series with "NOT a copy 0" on the nineteen, and the dates of the rows that are not copies on DXY.
+
+Linux box: vmi3221804
+
+```bash
+cd /srv/brotherbot && docker compose exec -T app python - <<'PY'
+from collections import Counter
+from app.database import SessionLocal
+from app.models.trading import Candle, DecisionEvent, MT5Account, Trade
+from app.services.candle_audit import PERIOD_S, _epoch, expected_residues, is_summer
+db = SessionLocal()
+SYMS = ["US100", "US30", "LTC", "EURUSD", "USDJPY", "USDCHF", "AUDUSD", "GBPUSD", "NZDUSD", "USDCAD", "SOL", "XRP", "DXY"]
+five = lambda c: (c.open, c.high, c.low, c.close, float(c.volume or 0))
+print("PART 1 - is every wrong-stamp bar an exact copy of a right-stamp bar we keep? (nothing is changed)")
+for sym in SYMS:
+    for tf in ("1d", "4h"):
+        rows = db.query(Candle).filter(Candle.symbol == sym, Candle.tf == tf).all()
+        per, exp = PERIOD_S[tf], expected_residues(tf)
+        by_ts = {_epoch(r.ts): r for r in rows}
+        def right(e):
+            s = is_summer(by_ts[e].ts)
+            return s is not None and e % per == exp["summer" if s else "winter"]
+        n_right = n_edge = 0
+        kinds, odd, src_wrong = Counter(), [], Counter()
+        for e, r in by_ts.items():
+            s = is_summer(r.ts)
+            if s is None:
+                n_edge += 1
+                continue
+            if e % per == exp["summer" if s else "winter"]:
+                n_right += 1
+                continue
+            src_wrong[r.source or "-"] += 1
+            label = f"{'summer' if s else 'winter'} at {e % per}"
+            partners = [(d, by_ts[e + d]) for d in (3600, -3600, -7200, -10800) if (e + d) in by_ts and right(e + d)]
+            same = [d for d, p in partners if five(p) == five(r)]
+            if same:
+                kinds[f"{label}: COPY of the bar {same[0]:+d}s away"] += 1
+            else:
+                word = "PARTNER HAS OTHER PRICES" if partners else "NO PARTNER"
+                kinds[f"{label}: {word}"] += 1
+                odd.append((r.ts, r.close, partners[0][1].close if partners else None, word))
+        wrong = sum(kinds.values())
+        copies = sum(v for k, v in kinds.items() if "COPY" in k)
+        print(f"{sym:<7} {tf:<3} right stamp {n_right:>6} | wrong stamp {wrong:>5} | exact copies {copies:>5} | NOT a copy {wrong - copies:>4} | near a clock change {n_edge:>3}")
+        for k, v in sorted(kinds.items()):
+            print(f"          {v:>5}  {k}")
+        if src_wrong:
+            print("          wrong-stamp rows were written by:", dict(src_wrong.most_common(3)))
+        odd.sort(key=lambda o: o[0])
+        if odd:
+            print(f"          not a copy: {odd[0][0]:%Y-%m-%d} to {odd[-1][0]:%Y-%m-%d}; first eight:")
+            for ts, c, pc, word in odd[:8]:
+                print(f"            {ts:%Y-%m-%d %H:%M}Z close {c} | {word}" + (f", its close {pc}" if pc is not None else ""))
+print()
+print("PART 2 - the v7 trades that did not join by ticket, and the orders with no trade row")
+ids = [a.id for a in db.query(MT5Account).filter(MT5Account.login == "52834417").all()]
+trades = db.query(Trade).filter(Trade.account_id.in_(ids)).all()
+orders = {}
+for r in db.query(DecisionEvent).filter(DecisionEvent.system == "v7").order_by(DecisionEvent.id).all():
+    oid = (r.raw_payload or {}).get("order_id")
+    if oid:
+        orders.setdefault(str(oid), r)
+tickets = {str(t.ticket) for t in trades if t.ticket}
+opens = sorted(t.open_time for t in trades if t.open_time)
+print("trades held for this login:", len(trades), "| oldest opened", f"{opens[0]:%Y-%m-%d}" if opens else "-", "| newest opened", f"{opens[-1]:%Y-%m-%d}" if opens else "-")
+for t in trades:
+    if str(t.ticket) not in orders:
+        print("  no v7 order_id for: ticket", t.ticket, "|", t.symbol, t.direction, t.status, "| opened", f"{t.open_time:%Y-%m-%d %H:%M}" if t.open_time else "-", "| comment", "yes" if t.comment else "empty")
+lost = [r for o, r in orders.items() if o not in tickets]
+when = lambda r: r.event_time or r.created_at
+before = sum(1 for r in lost if opens and when(r).replace(tzinfo=None) < opens[0].replace(tzinfo=None))
+print("v7 order_ids with no trade row:", len(lost), "| dated before our oldest trade:", before, "| dated after it:", len(lost) - before,
+      "| rows carrying event_time:", sum(1 for r in lost if r.event_time))
+print("  status of those rows:", dict(Counter(r.status for r in lost).most_common(6)))
+empty = [t for t in trades if not t.comment and t.open_time]
+full = [t for t in trades if t.comment and t.open_time]
+if empty and full:
+    print("trades with an empty comment: opened", f"{min(t.open_time for t in empty):%Y-%m-%d}", "to", f"{max(t.open_time for t in empty):%Y-%m-%d}",
+          "| with a comment: opened", f"{min(t.open_time for t in full):%Y-%m-%d}", "to", f"{max(t.open_time for t in full):%Y-%m-%d}")
+PY
+```
