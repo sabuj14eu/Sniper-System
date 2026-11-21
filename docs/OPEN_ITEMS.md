@@ -1,3 +1,68 @@
+## 2026-11-21 (02:00 UTC) — 🚨 THE BROKER'S CLOCK FOLLOWS NEW YORK, NOT EUROPE (one witness in, the second handed over). THE CANDLE REPAIR IS FROZEN
+Raised by the bot side as a doubt; their log lines, pasted by Shyam, and our own reporter code both support it.
+**Nothing was pushed, deleted or changed.** Note sent: `docs/MESSAGE_TO_BOT_SIDE_2026-11-21_D.md`.
+- **WITNESS ONE — the reporter's own log (bot box, as printed):** `2026-11-01 07:22:48 broker UTC offset detected:
+  +3h`, then `2026-11-01 07:55:13 ERROR broker offset CHANGED under a running process: was +3h, now reads +2h`.
+  The EU clock changed on 25 October 2026; the US clock on 1 November. The terminal measured +3h, from live
+  ticks with a 24/7 symbol agreeing, for the whole week between. **The server went to winter time on the US
+  date.** That is "server = New York + 7 h", not EET/EEST.
+- **WHAT OUR CODE DOES WITH THAT (`agents/mt5_reporter/mt5_reporter.py`, 1.11.0, read today):** every bar and
+  every trade open time is converted through `BB_BROKER_TZ`, default `Europe/Athens` (`server_epoch_to_utc`).
+  The calendar is checked against the measured clock ONLY AT START (`validate_broker_tz`); the every-cycle check
+  (`verify_broker_offset`) compares the measurement with the offset in use, not with the calendar. So a process
+  that was running on 25 October went on converting with +2h while the terminal sat at +3h, and said nothing
+  until the measurement itself moved on 1 November. **Every bar pushed live in the week 25 October – 1 November
+  is stamped ONE HOUR LATE, on every symbol and timeframe.**
+- **AND EVERY BACK-FILL CARRIES THE SAME ERROR IN EVERY YEAR:** between the US change and the EU change — about
+  three weeks each March, one week each autumn — a per-bar conversion through Athens is one hour late. Uniform
+  inside those weeks, so no grid, twin or count test sees it. This is the law's own trap (INTERNAL CONSISTENCY
+  IS NOT CORRECTNESS) one level down: the 2026-08-21 fix replaced a scalar with a calendar, and the calendar was
+  the wrong one for four weeks a year.
+- **WHAT THIS DOES TO THE ENTRY BELOW (01:10 UTC):** `candle_audit.is_summer` and `expected_residues` use the same
+  EU calendar. In the gap weeks they call the late row "right" and an older +3h row "wrong". **The repair as
+  specified would have removed the right row and kept the wrong one in those weeks.** The counts of twins stand
+  as counts; which twin to keep does not. The proof block in NEXT_WINDOW_PROMPTS §G has the same fault and is
+  marked. **THE REPAIR AND THE GROUP B BACK-FILL ARE FROZEN** until the calendar is settled and both the reporter
+  and the audit use it — a back-fill on 1.11.0 would write the gap weeks late again.
+- **WITNESS TWO — OWED (read-only block handed to Shyam, tested on seeded local data that models a New York + 7 h
+  broker converted through Athens):** the gold market's daily break is New York's fact, 17:00 there: 21:00Z
+  while the US is on summer time, 22:00Z after. Per week around every clock change in every year we hold, which
+  UTC hour has no GOLD / SILVER 1h bar; the minute GOLD's 1m bars stop in the weeks of 19 October to 13
+  November; and, for every symbol with daily bars, how many gap-week dailies sit at 21:00Z, at 22:00Z, or both.
+  **Reads as the fault if:** gap weeks print ONE HOUR LATE and the weeks of 26 October and 2 November show the
+  same break minute.
+- **NOT KNOWN:** whether the broker followed New York in earlier years and under older US rules (before 2007);
+  whether any stored row from the gap weeks came from a writer that used the measured offset (those would be
+  right); what the March 2026 weeks hold (the reporter's log starts 2026-08-12). Part 1 of the block answers the
+  first for the years we hold.
+- **THE ORDER NOW, each step on Shyam's yes:** (1) two witnesses agree; (2) reporter 1.12.0 — conversion as
+  "server wall clock − 7 h is New York wall clock", and the calendar compared with the measured offset EVERY
+  cycle, not only at start (the code is in this repository; the bot side deploys it); (3) `candle_audit` on the
+  same calendar, with a test built from the 1 November log lines; (4) back-fill; (5) prove copies row by row;
+  (6) remove. One clock rule in one place that both the reporter and the audit import is the design to aim for.
+- **RECORDED EVIDENCE OF THAT WEEK IS NOT EDITED.** Lane observations and system calls born 25 October – 1
+  November were evaluated on bars one hour late (ages, sessions). That is a population mark to write when the
+  repair ships, not a rewrite. v7 and v18 do not read platform candles; no order was affected.
+- **CLAUDE.md says "The broker runs EET/EEST"** (A CLOCK NEEDS TWO WITNESSES). If witness two agrees, that
+  sentence is wrong and its correction is Shyam's to approve; it is not edited here.
+- **THE BOT SIDE'S ANSWERS TO THE THIRD NOTE, recorded:** Q1 yes, a manual 1.11.0 run for the five series,
+  12,000 bars; our order (back-fill first) accepted; NOT started and now frozen with the rest. Q2 DXY: the
+  reporter's symbol list last names `DXY_U6` at 2026-09-15 23:08 and first names `DXY_Z6` at 23:14 (log time);
+  the 7 November back-fill sent Z6's own history back to 2024-09-09 under `DXY`, so a right-stamp row from the
+  U6 era holds Z6's prices and a wrong-stamp row written live holds U6's — the likely reason for the 47 rows
+  with no twin; contracts before U6 are in no record. Q3 `order_id` is the market deal's `result.order`, the
+  position ticket, the same since the bridge snapshot of 2026-08-01; older is not asserted. Q4 yes,
+  `executor_account` can ride on the v7 row, as ONE approved change with the `broker_comment` correction, on
+  Shyam's yes. Q5 the 164 are mostly before 2026-08-07; none "never filled" (v7 places market deals only).
+  Q6 the reporter sends the position comment only since 1.8.0, and a trade rebuilt from deal history carries
+  none — the 37 empty comments.
+- **THE COMMENT RULE, one sentence held by both sides:** comment = `BS_` + md5(`BS_` + S)[:8], S = the signal_id
+  in v7's journal and mirror; since 2026-09-02 S begins with `<symbol>:`, before that it is the bare id. Our
+  81 of 81 used the mirrored field as stored, so it agrees.
+- **v7 ATTRIBUTION BY TICKET is not touched by the clock question** and still waits only for Shyam's yes.
+
+---
+
 ## 2026-11-21 (01:10 UTC) — THE TWO READ-ONLY COUNTS ARE IN: 19 of the 26 faulty series are pure copies; 5 need a back-fill first; DXY is separate; the v7 ticket join holds (118 of 121). THIS WINDOW HANDS OVER
 From Shyam's two pastes on the box (5.212). **Nothing was deleted or changed.** Notes sent:
 `docs/MESSAGE_TO_BOT_SIDE_2026-11-21_C.md`, `docs/MESSAGE_TO_TERMINAL_2026-11-21.md`. The next window's prompt is

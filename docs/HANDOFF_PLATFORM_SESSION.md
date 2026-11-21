@@ -1018,6 +1018,8 @@ Read this after §15b; where it disagrees with older sections, this wins.
   (`combined_context` 8.2 s, the adaptive card 4.8 s, lane chains 3.9 s).
 - **Pull request 119** (docs only) carries this section and §G. It is merged only on `merge 119`; it needs no
   deploy. **Nothing is being watched:** no subscription and no scheduled check is left from this window.
+- **ADDED 02:00 UTC — THE BROKER'S CLOCK FOLLOWS NEW YORK (bot side's doubt; their log and our reporter code support it).** Conversion through `Europe/Athens` is one hour late for about four weeks of every year. **The candle repair above is FROZEN** behind it; the audit's "right stamp" has the same fault. Witness two is a read-only block handed to Shyam. OPEN_ITEMS, top entry; §G JOB 0;
+  `docs/MESSAGE_TO_BOT_SIDE_2026-11-21_D.md`.
 - **What this window would tell the next one:** every number above came from a paste, not from a document.
   Twice a sentence was written before its count (ANT's lanes; "wipe and back-fill" for instruments the terminal
   cannot serve again) and both times the count changed the plan. Ask for the count first.

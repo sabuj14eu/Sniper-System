@@ -661,6 +661,20 @@ REPOSITORY AND STATE — WITNESS IT, DO NOT TRUST THIS PARAGRAPH
   app/services/candle_audit.py (docstrings), app/services/attribution.py.
 - You do not touch the bot side's repositories or the Terminal's. You write notes Shyam relays.
 
+JOB 0 — THE BROKER'S CLOCK. FOUND AFTER THE REST OF THIS PROMPT WAS WRITTEN; IT COMES FIRST AND IT
+FREEZES JOB 1. Read the top entry of docs/OPEN_ITEMS.md (2026-11-21 02:00 UTC) whole.
+The reporter's log shows the terminal at +3h until 1 November 2026 (the US change), not 25 October (the
+EU change): the server is "New York + 7 h". The reporter (agents/mt5_reporter, 1.11.0, in THIS repo)
+and candle_audit both convert through Europe/Athens, so about three weeks each March and one each
+autumn are stamped one hour late, in live pushes and in every back-fill. In those weeks the "right
+stamp" of Job 1 is the wrong row. Witness two (a read-only block: the gold break hour per week) was
+handed to Shyam on 2026-11-21; ask for its paste if it is not in OPEN_ITEMS. Then, each on his yes:
+reporter 1.12.0 (server wall clock - 7 h is New York wall clock; the calendar compared with the
+measured offset EVERY cycle), candle_audit on the same calendar with a test built from the 1 November
+log lines, one clock rule both import. No back-fill and no deletion before both are deployed.
+CLAUDE.md says "The broker runs EET/EEST": if witness two agrees, propose the correction to Shyam;
+do not edit a locked law without his word.
+
 JOB 1 — THE CANDLE REPAIR (13 instruments, 1d and 4h). NOTHING IS DELETED WITHOUT SHYAM'S GO.
 What is counted (his paste of 2026-11-21): we hold nothing older than the v7 terminal serves. 19 series
 are pure copies (11,855 wrong-stamp rows, each with an identical twin one hour away). 5 series (US100 4h,
@@ -729,6 +743,8 @@ LAWS THIS WINDOW MET AGAIN — carry them
 FIRST REPLY: the read-only witness block for the box and nothing else. Then, from Shyam's paste: the
 branch and head, the printed version, and the two jobs in your own words. Then wait for his go.
 ```
+
+> **MARKED 2026-11-21 02:00 UTC: this block calls a stamp "right" by the EU calendar (`candle_audit.is_summer`). In the weeks between the US and the EU clock change that is the WRONG row (JOB 0). Its counts are still counts; do not decide a deletion from it until the audit uses the broker's real calendar.**
 
 **The read-only proof block for step (b)** — written 2026-11-21 and tested against a seeded local database only
 (copies at one hour, a no-offset copy at three hours, a partner with other prices, a row with no partner; a
