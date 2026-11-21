@@ -1,3 +1,24 @@
+## 2026-11-21 (21:50 UTC) — 5.217 MERGED (pull request 123, `3c9184f`); NOT YET ON THE BOX. THE BOT SIDE ASKS ONE READ-ONLY CUT BEFORE ANY LANE CELL IS ARMED
+From Shyam's relay of the bot side's message (about 21:40 UTC) and his question whether Source Cards is a menu
+entry. Note: `docs/MESSAGE_TO_BOT_SIDE_2026-11-21_N.md` (it holds the block).
+- **DONE:** pull request 123 merged on Shyam's word ("after finish marge and give command"), both CI runs green.
+  **OWED: his paste of the deploy (last line `5.217`) and of the read-only card block.** Answered to him: the
+  page is one menu entry, EVIDENCE → Source Cards, at `/sources`.
+- **THE BOT SIDE'S READING OF THE VERDICT BOARD (their layer's store, six symbols, 48 cells, by plans):** 5
+  POSITIVE, all SELL (scalp-v1 SILVER +0.39 R, US100 +0.20, NVDA +0.21, GOLD +0.15; auto-v1 SILVER +0.41); 3
+  NEGATIVE, all BUY; 21 CANNOT SEPARATE; 19 UNKNOWN. scalp-v1 BUY on the same four symbols: +0.02, +0.02, +0.00,
+  −0.11 R over about 2,000 plans. Their words: what is positive is "selling in these ten weeks", not the engine.
+  V1 and V2 both POSITIVE on nine cells; the plan count confirms five.
+- **THEIR ASK, ANSWERED WITH A BLOCK, NOT YET RUN:** the five positive cells cut by WITH-TREND / AGAINST-BIAS and
+  by calendar month, n in every cell. Handed to Shyam; tested on a seeded local database only. **Finding if:**
+  the ALL line of scalp-v1 SELL SILVER is not near +0.39 R (two readers of one plan definition disagree).
+- **SHYAM IS WEIGHING WHETHER TO ARM LANE CELLS. RECORDED SO NO WINDOW GUESSES:** the bot side recommended a
+  shadow route first and no cell armed before the cut is read. This side said the same and added two things —
+  the EVIDENCE AUTHORITY law (a paper lane may propose a rule; only v7's own filled trades may justify one) and
+  that the board's R is gross, before spread, on a 15-minute lane. **His decision; not given.**
+
+---
+
 ## 2026-11-21 (21:15 UTC) — BUILT: 5.217 — SOURCE CARDS (`/sources`). One card per trade source; v7 trades joined to their cell by ticket at read time. NOT YET SEEN ON THE BOX
 From Shyam's ask ("I want one page: make card — trade source name and win rate"), the bot side's
 `MESSAGE_TO_UI_SIDE_2026-11-21_SOURCE_CARDS.md`, and his words in this window: "Use the v7 ticket join" · "after
