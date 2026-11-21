@@ -1,3 +1,64 @@
+## 2026-11-21 (00:40 UTC) — 5.212 ON THE BOX; the Apple and Anthropic backfill agrees on both sides to the bar; the depth probe is in; the v7 loss has a name
+From Shyam's paste (the deploy line ends `5.212`) and two messages from the bot side, 2026-11-21.
+- **DONE, witnessed:** pull request 118 merged on Shyam's word (`6b0fe27`); the box prints **5.212**.
+- **DONE — TWO WITNESSES AGREE ON THE BACKFILL, 39,219 bars.** The bot side's log ("stored by the platform",
+  00:36–00:37 UTC) and Shyam's read-only count of our rows give the same number for all fourteen series:
+  AAPL 1m, 5m, 15m, 30m, 1h 5,000 each · 4h 1,540 · 1d 258; ANT 1m 5,000 · 5m 4,598 · 15m 1,547 · 30m 775 ·
+  1h 388 · 4h 97 · 1d 16. Every row is named AAPL or ANT; none sits under a raw name. This closes the
+  "finding if" of the 5.211 entry. (The bot side's first message that night said the pull was not yet witnessed;
+  its second, forty minutes later, carried the lines.)
+- **THE HELD-BACK LAST BAR, THIRD SIGHTING, now over a weekend.** The broker holds 259 Apple dailies and 17
+  Anthropic; we hold 258 and 16. On every timeframe the newest stored bar is the one BEFORE the week's last
+  (1d 2026-11-18 22:00Z, 4h 14:00, 1h 20:00, 15m 21:30 on Friday). It fills in at the Sunday reopen.
+  `docs/REPORTER_LAST_BAR_SPEC_2026-11-19.md` still waits for Shyam's yes or no.
+- **THE DEPTH PROBE FOR THE THIRTEEN IS IN (bot side, "ok (91)", per-bar converted). Bars the v7 terminal
+  serves, and its oldest bar:**
+
+  | broker symbol | 1d bars | 4h bars | oldest |
+  |---|---|---|---|
+  | USTEC | 3,693 | 17,578 | 2012-08-05 |
+  | US30 | 3,693 | 17,586 | 2012-08-05 |
+  | LTCUSD | 5,099 | 16,846 | 2011-10-24 |
+  | EURUSD / USDJPY / USDCHF | 14,406 / 14,408 / 14,364 (1971-01-03) | 20,000 each (2014-01-12) | |
+  | AUDUSD / GBPUSD / NZDUSD | 8,723 / 8,713 / 8,528 (1993–1994) | 20,000 each (2014-01-12) | |
+  | USDCAD | 489 | 2,939 | 2025-01-01 |
+  | SOLUSD / XRPUSD | 689 / 689 | 4,130 / 4,131 | 2024-12-31 |
+  | DXY_Z6 | 567 | 3,391 | 2024-09-09 |
+
+  **THREE CAUTIONS OF THEIRS THAT CHANGE THE REPAIR PLAN:** (a) "20,000" on every FX 4h is the probe's cap, not
+  the terminal's depth — if we hold FX 4h older than 2014-01-12 they probe again with a higher cap; (b) USDCAD,
+  SOL and XRP reach back only to the turn of 2025 on that terminal — **any older row we hold could not be
+  refilled after a wipe**; (c) DXY_Z6 is one contract from 2024-09 — **DXY rows from earlier contracts can never
+  be re-served.** So "wipe the series and backfill" is NOT a safe plan for USDCAD, SOL, XRP or DXY, and may not
+  be for FX 4h. For those the repair must remove only rows PROVEN to be a wrong-stamp copy of a row we keep.
+  **OWED (read-only, handed to Shyam 2026-11-21):** what we hold for each of the thirteen on 1d and 4h — rows,
+  oldest bar, rows older than the terminal serves, twins one hour apart, stamps by season. Then the plan, per
+  symbol. Nothing is deleted before that and before his go.
+- **THE v7 COUNT IS RECONCILED.** v7's journal: 291 close rows, 177 of them before 2026-08-07 and 114 since. We
+  hold 116 closed trades for that login since 2026-08-07. Two witnesses within two rows. The "287 against 116"
+  of the baseline entry was two different periods, not a missing-trades fault.
+- **v7's NOVEMBER, from its own journal (bot side): NO SIZING CHANGE; A CHANGE OF ROUTE.** `risk_pct` 0.003 in
+  every month; the lot is smaller in November, not larger. The stop went from 1.6 ATR (August, September) to
+  about 3 ATR (October, November): that is the move from the Pine mirror to the route `auto-live-v1`
+  (`independent_bot`) on 2026-10-10, not a setting. November's losers closed nearer a full stop, and the symbol
+  mix moved (BTC 3 → 9, GBPUSD 1 → 5). **`auto-live-v1` since 10 October: n=60, 17 wins (28.3%, Wilson
+  18.5–40.8), average win 32.58, average loss −23.02, net −436.11; break-even at that payoff 41.4%.** The top of
+  its interval is under its break-even. EARLY by the Evidence Law (n<100) and not judged — but it is the cell
+  the account's loss since October sits in: before that route (August–September, n=59) the journal's net is
+  about +186. Whether that route keeps running on the demo account is Shyam's decision and the bot side's
+  subject, not this platform's.
+- **WHY NO v7 TRADE IS ATTRIBUTED — the cause, from the bot side's own code:** the bridge stamps the order comment
+  `BS_` + md5 of `BS_<payload symbol>:<payload signal_id>`; the decision row's `broker_comment` hashes the bare
+  signal_id, so the two never match (their fix, commit `906279b` of 14 October, was never merged). **A join that
+  needs no change on their side:** an executed v7 decision row carries `order_id`, the MT5 position ticket —
+  `order_id = trades.ticket`. **OWED (read-only test, handed to Shyam):** how many of the 116 join by ticket, and
+  which comment formula the joined trades actually carry. Then, on his yes, attribution-v1 gains the ticket as a
+  second v7 key — an identity change, so it is its own release with its own tests.
+- **ANSWERED: the bot side's "point 4".** It is the Terminal's change B — whether the reporter sends `trade_mode`,
+  margin and margin level (so DEMO / LIVE can be shown). Shyam's yes or no; not given.
+
+---
+
 ## 2026-11-21 — THE BOT SIDE HAS TAKEN THE THIRTEEN; the Terminal's own run of 2.11.0 on the box; one question of theirs we cannot answer yet
 From the bot side (2026-11-21) and the Terminal's deploy log (2026-11-20 23:27–23:38 UTC), both relayed by Shyam.
 - **DONE, witnessed by the Terminal's acceptance run on the box:** Terminal 2.11.0, build 79, `912897d`:
