@@ -127,5 +127,5 @@ def test_reporter_sends_specs_on_the_account_heartbeat():
     from pathlib import Path
 
     src = Path("agents/mt5_reporter/mt5_reporter.py").read_text()
-    assert 'REPORTER_VERSION = "1.12.0"' in src
+    assert 'REPORTER_VERSION = "1.12.1"' in src
     assert '"specs": instrument_specs()' in src and "trade_contract_size" in src and "currency_profit" in src

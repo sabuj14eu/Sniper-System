@@ -76,9 +76,22 @@ def reporter(monkeypatch):
     sys.modules.pop("_bb_reporter_under_test", None)
 
 
-def _ticks(mod, mapping):
-    mod.mt5.symbol_info_tick = lambda sym: (
-        _Tick(mapping[sym]) if sym in mapping else None)
+def _ticks(mod, mapping, frozen=()):
+    """Stub the terminal's ticks. v1.12.1: a tick is a witness only if it ADVANCES between two reads, so
+    every symbol here moves one second per read unless named in `frozen`. Each call starts a new sequence
+    (the reporter's memory of earlier reads is cleared), as a fresh process would."""
+    calls = {}
+
+    def tick(sym):
+        if sym not in mapping:
+            return None
+        k = calls.get(sym, 0)
+        calls[sym] = k + 1
+        return _Tick(mapping[sym] + (0 if sym in frozen else k))
+
+    mod.mt5.symbol_info_tick = tick
+    mod._LAST_TICKS.clear()
+    mod.TICK_RESAMPLE_S = 0
 
 
 def test_stale_gold_no_longer_wins_the_vote(reporter):
@@ -340,3 +353,65 @@ def test_a_401_is_not_retried(reporter, monkeypatch):
     ok, _ms, body = reporter.post("/api/v1/heartbeat/candles", {})
     assert ok is False and body == {}
     assert len(calls) == 1, "a 4xx must fail immediately"
+
+
+# ── v1.12.1: A TICK IS A WITNESS ONLY IF IT ADVANCES ───────────────────
+# Friday 2026-11-20, 22:40:21 UTC, the V18 reporter's own log: "+1h (agreed
+# by BTCUSD, ETHUSD, XRPUSD)", then "broker offset CHANGED … was +2h, now
+# reads +1h … Candle pushes are STOPPED" — for seventeen hours. Nothing had
+# changed. Every market, crypto included, had stopped ticking at the weekly
+# close; an hour later three equally old ticks agreed on an hour less.
+
+def test_ticks_that_all_stopped_together_are_not_a_measurement(reporter):
+    now = time.time()
+    hour_old = int(now + 2 * 3600 - 3600)               # the truth is +2h; the ticks are an hour old
+    frozen = {"BTCUSD": hour_old, "ETHUSD": hour_old, "XRPUSD": hour_old}
+    _ticks(reporter, frozen, frozen=tuple(frozen))
+    with pytest.raises(reporter.OffsetUndetectable) as exc:
+        reporter.detect_broker_offset()
+    assert "advanced between two reads" in str(exc.value)
+
+    # …and in a running process it is "cannot measure", never "the clock moved"
+    reporter.BROKER_OFFSET_S = 2 * 3600
+    reporter.calendar_offset_s = lambda at=None: 2 * 3600
+    _ticks(reporter, frozen, frozen=tuple(frozen))
+    reporter.verify_broker_offset()
+    reporter.verify_broker_offset()
+    assert reporter.CANDLE_PUSH_PAUSED == "" and reporter.CANDLE_PUSH_HELD == ""
+
+
+def test_a_symbol_that_answers_but_does_not_move_is_not_a_witness(reporter):
+    now = time.time()
+    t = int(now + 2 * 3600)
+    _ticks(reporter, {"BTCUSD": t, "ETHUSD": t}, frozen=("ETHUSD",))
+    with pytest.raises(reporter.OffsetUndetectable) as exc:
+        reporter.detect_broker_offset()
+    assert "only 1 symbol" in str(exc.value), "one moving symbol is one witness; the still one adds nothing"
+    _ticks(reporter, {"BTCUSD": t, "ETHUSD": t, "XRPUSD": t}, frozen=("XRPUSD",))
+    assert reporter.detect_broker_offset() == 2 * 3600
+
+
+def test_the_first_read_after_the_server_clock_steps_back_waits_one_read(reporter):
+    """The server's tick times jump back an hour at the autumn change. Against the previous read nothing
+    "advanced", so that one read cannot measure; the next one can."""
+    now = time.time()
+    _ticks(reporter, {"BTCUSD": int(now + 3 * 3600), "ETHUSD": int(now + 3 * 3600)})
+    assert reporter.detect_broker_offset() == 3 * 3600
+    calls = {}
+
+    def tick(sym):                                       # same process, memory kept: the clock steps back
+        k = calls.get(sym, 0)
+        calls[sym] = k + 1
+        return _Tick(int(now + 2 * 3600) + k)
+
+    reporter.mt5.symbol_info_tick = tick
+    with pytest.raises(reporter.OffsetUndetectable):
+        reporter.detect_broker_offset()
+    assert reporter.detect_broker_offset() == 2 * 3600
+
+
+def test_no_read_trusts_a_tick_only_for_its_age_among_the_others():
+    src = REPORTER_PATH.read_text()
+    body = src.split("def detect_broker_offset")[1].split("\ndef ")[0]
+    assert "if sym not in moving:" in body and "_LAST_TICKS.update(ticks)" in body
+

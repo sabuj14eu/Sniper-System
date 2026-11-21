@@ -841,12 +841,19 @@
     {% if vboard.summary.backed_off %}· {{ vboard.summary.backed_off }} cell(s) answered from ALL symbols because {{ vboard.symbol }}'s own cell is under 20{% endif %}
   </div>
   <div class="text-[11px] mb-2 {{ 'text-slate-500' if vboard.get('cells_ready', True) and not vboard.get('cells_stale') else 'text-amber-300 font-semibold' }}">{{ vboard.get('cells_note', '') }}</div>
+  {% if vboard.get('plans') %}
+  <div id="verdict-board-plans" class="text-[11px] mb-2 text-amber-200 border border-amber-700/40 rounded-md p-2">
+    <b>In plain words:</b> {{ vboard.plans.note }}
+    By plans this asset reads <b class="text-emerald-400">{{ vboard.plans.positive }} ✓</b>, <b class="text-rose-400">{{ vboard.plans.negative }} ✗</b>, {{ vboard.plans.cannot_separate }} cannot separate and {{ vboard.plans.unknown }} unknown.
+    <span class="text-slate-500">({{ vboard.plans.cells_rule }} · {{ vboard.plans.rule }})</span>
+  </div>
+  {% endif %}
   <div class="overflow-x-auto">
   <table class="data w-full text-[11px]">
     <thead><tr class="text-slate-500 text-left">
       <th class="pr-3">Lane</th><th class="pr-3">Setup class</th><th class="pr-3 text-right">n</th>
       <th class="pr-3 text-right">Expectancy</th><th class="pr-3 text-right">90% interval</th>
-      <th class="pr-3">V2</th><th class="pr-3">V1</th><th>What V2 changes</th>
+      <th class="pr-3">By plans</th><th class="pr-3">V2 by bars</th><th class="pr-3">V1 by bars</th><th>What V2 changes</th>
     </tr></thead>
     <tbody>
     {% for r in vboard.rows %}
@@ -856,6 +863,8 @@
       <td class="pr-3 align-top text-right font-mono text-slate-300">{{ r.n }}</td>
       <td class="pr-3 align-top text-right font-mono text-slate-300">{% if r.expectancy_r is not none %}{{ '%+.3f' | format(r.expectancy_r) }}R{% else %}—{% endif %}</td>
       <td class="pr-3 align-top text-right font-mono text-slate-400 whitespace-nowrap">{% if r.lo_r is not none %}{{ '%+.3f' | format(r.lo_r) }}R to {{ '%+.3f' | format(r.hi_r) }}R{% else %}—{% endif %}</td>
+      <td class="pr-3 align-top whitespace-nowrap" data-vboard-plans="{{ r.engine }}:{{ r.key }}">{% if r.get('plans') %}<span class="font-semibold {{ r.plans_class }}">{{ r.plans.verdict.verdict }} {{ r.plans.verdict.icon }}</span>
+        <div class="text-slate-500 font-mono">{{ r.plans.n }} plans · {{ r.plans.days }} days{% if r.plans.expectancy_r is not none %} · {{ '%+.3f' | format(r.plans.expectancy_r) }}R{% endif %}</div>{% else %}—{% endif %}</td>
       <td class="pr-3 align-top font-semibold whitespace-nowrap {{ r.v2_class }}">{{ r.v2.verdict }} {{ r.v2.icon }}</td>
       <td class="pr-3 align-top whitespace-nowrap {{ r.v1_class }}">{{ r.v1.verdict }} {{ r.v1.icon }}</td>
       <td class="align-top"><span class="font-semibold {{ r.change_class }}">{{ r.change }}</span>

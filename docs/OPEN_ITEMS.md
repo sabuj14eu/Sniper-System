@@ -1,3 +1,44 @@
+## 2026-11-21 (16:20 UTC) — REPORTER 1.12.0 IS LIVE ON BOTH WINDOWS SERVICES (bot side's witness). BUILT: 5.214 — lane cells by plans (`lane-cells-v2`) and reporter 1.12.1 (a tick must advance). Shyam: "go to lane-cells-v2 … we need to finish work"
+From the bot side's messages of 15:50–16:05 UTC and Shyam's words. Reply: `docs/MESSAGE_TO_BOT_SIDE_2026-11-21_H.md`.
+- **DONE, witnessed by the bot side on the Windows box:** reporter **1.12.0** on both services, file verified
+  against our `.sha256`; `broker calendar America/New_York+7h validated against a measured +2h offset` at 15:58:41
+  UTC (52834417) and 15:58:46 UTC (52901228); no DISAGREE, no REFUSING. **The population boundary of CHANGELOG
+  5.213 is this minute: from 2026-11-21 15:58 UTC bars and trade times are converted on the New York calendar,
+  and the last bar before a break is sent when its period is over.** The first metals break under it is Monday
+  night.
+- **THE STOP FINDING IS CONFIRMED (bot side, v7's journal):** 61 `independent_bot` trades; median stop asked 1.00
+  ATR, placed 2.90 ATR; reward-to-risk asked 5.06, as placed 1.72; wider on 59 of 61 (`atr+pad` 47,
+  `min_pct_floor` 14); 60 closed, 17 wins, net −436.10. **The live route is not the trade our paper auto-v1
+  measures.** No change is made; the remedy is Shyam's decision and the bot side's subject.
+- **A FAULT IN OUR REPORTER FILE, FOUND BY THE BOT SIDE, FIXED IN 1.12.1 (built, not deployed):** the staleness
+  rule compared each tick only with the newest tick on the box. On Friday 20 November at 22:40:21 UTC every
+  market, crypto included, had stopped together; three equally old ticks agreed on +1h, and the V18 reporter
+  stopped its candle pushes for 17 h 18 min. 1.12.0 would make that a sticky stop every Friday. 1.12.1: a symbol
+  whose tick did not advance since the previous read is not a witness; nothing advancing is "cannot measure".
+  **It must be deployed on Windows before Friday's close** — the bot side's deploy, after the merge.
+- **BUILT ON SHYAM'S GO — `lane-cells-v2` (CHANGELOG 5.214):** one entry level is one plan, its first resolved
+  fill speaks, a floor of 20 distinct days written before any count of days was read; a second snapshot beside
+  v1; shown as NEW keys (`own_history_plans`, the board's `plans`, the WHY row's `verdict_plans`) and a "By
+  plans" column with an "In plain words" box on the desk. `lane_history` and its numbers are unchanged.
+- **OWED, AND SAID ON THE PAGE:** the ✓/✗ on the WHY row and the V1 / V2 columns still follow the BAR count. They
+  are labelled "by bars" and called an upper bound, but the tick is not moved in 5.214: moving it means
+  rewriting the fixtures of four test files that pin it (`test_evidence_routes_5202`, `test_verdict_board_5203`,
+  `test_lane_cells_5206`, `test_gold_ny_breakout_525`). Next release, on Shyam's word.
+- **"LIVE ON A SATURDAY" (Shyam, relayed by the bot side: US100, US30, VIX, DXY shown as live in the Terminal).**
+  Checked here: `market_time.market_status` reads CLOSED for those four at Saturday 15:00 UTC and OPEN only for
+  crypto. Not from this platform's market clock. With the Terminal window; cause not read here either.
+  **BUT A GAP OF OURS, FIXED IN 5.214:** the desk PAGE printed that word and no read route carried it, so a
+  reader could only infer "live". Every `/api/v1/market/*` response now carries `market_status` (append-only).
+  Note to the Terminal: `docs/MESSAGE_TO_TERMINAL_2026-11-21_C.md` (which field painted "live" is asked of it).
+- **OWED BY SHYAM'S PASTE (one read-only block, `docs/RUNBOOK_2026-11-21.md`, "AFTER REPORTER 1.12.0"):** E1 the
+  reporters and the three account fields as the platform holds them; E2 the newest stored bar per timeframe (has
+  Friday's last bar arrived); E3 our stored open times against the journal's twenty (the bot side predicts +60
+  min for sixteen, +0 for four); C the row-by-row proof of the 26 series, which never reached this window.
+- **THEN, each on Shyam's word:** `merge 120` and the 5.214 deploy (self-checking block in the runbook); the bot
+  side deploys reporter 1.12.1; the five-series back-fill; the repair tool from section C.
+
+---
+
 ## 2026-11-21 (15:45 UTC) — THE SINGLE BLOCK, SECTIONS A AND B (Shyam's paste): the deploy's own times; THE RECOUNT ON THE ENTRY ALONE — 72 of 122 confident verdict words do not survive. Sections C and D were not in the paste
 Note to the bot side: `docs/MESSAGE_TO_BOT_SIDE_2026-11-21_G.md`.
 - **A — WITNESSED ON THE BOX BY THIS WINDOW NOW:** `version 5.213`; backup `pre-5.213-20261121-1449.sql.gz`,

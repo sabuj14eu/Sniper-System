@@ -96,11 +96,18 @@ def _quote_block() -> dict:
 
 def _market_meta(symbol: str) -> dict:
     """What every market response carries, whatever else it carries."""
-    from app.services.market_time import SESSIONS, current_session
+    from app.services.market_time import SESSIONS, current_session, market_status
 
     return {
         "symbol": symbol,
         "as_of": utcnow().isoformat(),
+        # v5.214 — IS THIS MARKET OPEN NOW, in the platform's own words (append-only). The desk
+        # page has always printed it; no read route carried it, so a reader had to guess "live"
+        # from a heartbeat or a fresh upsert — and on Saturday 2026-11-21 the Terminal showed
+        # US100, US30, VIX and DXY as live. `open` is the approximate global week (Friday 22:00
+        # UTC to Sunday 22:00 UTC; crypto 24/7); `why` says so, and names the reopen time.
+        # It is the calendar's word, not the broker's session table.
+        "market_status": market_status(symbol),
         "price_source": PRICE_SOURCE,
         "instrument": _instrument_kind(symbol),
         "quote": _quote_block(),

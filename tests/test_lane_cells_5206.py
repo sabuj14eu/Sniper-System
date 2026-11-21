@@ -100,10 +100,14 @@ def test_a_loaded_snapshot_answers_every_cell_without_reading_the_table(rows, mo
 
     db, own, _ = rows
     value = snapshots.one_shape(lane_cells.compute(db))
+    plans = snapshots.one_shape(lane_cells.compute_plans(db))      # v5.214: the board reads a second snapshot
     monkeypatch.setattr(snapshots, "_under_pytest", lambda: False)        # the production read path
     lane_cells.CELLS.reset()
+    lane_cells.PLANS.reset()
     with lane_cells.CELLS.lock:
         lane_cells.CELLS.state.update({"value": value, "at": time.time() - 120})
+    with lane_cells.PLANS.lock:                                    # …and the same property holds for it
+        lane_cells.PLANS.state.update({"value": plans, "at": time.time() - 120})
     seen = []
 
     def _watch(conn, cursor, statement, parameters, context, executemany):
@@ -117,7 +121,9 @@ def test_a_loaded_snapshot_answers_every_cell_without_reading_the_table(rows, mo
     finally:
         event.remove(engine, "before_cursor_execute", _watch)
         lane_cells.CELLS.reset()
+        lane_cells.PLANS.reset()
     assert seen == [], seen
+    assert all(r["plans"]["state"] == "FRESH" for r in board["rows"]), "the plan cells came from memory too"
     assert h["n"] == 57 and h["state"] == "FRESH" and 100 <= h["cells_age_s"] <= 180
     assert len(board["rows"]) == 8 and board["cells_ready"] is True and "2 min ago" in board["cells_note"]
 
