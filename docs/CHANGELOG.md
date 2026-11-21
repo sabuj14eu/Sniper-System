@@ -1,3 +1,33 @@
+## 5.218 — FIX: `/sources` answered 500 on the box (the session caller's card lacked one key); every card now has ONE shape
+
+**No schema change. No migration.** No gate, threshold, lane decision or engine changes. Only `/sources` is
+touched; no other page read this code. Deploying deletes nothing.
+
+    cd /srv/brotherbot && git pull --ff-only && docker compose build --no-cache app && docker compose up -d app && sleep 60 && docker compose exec -T app python -c "import app; print(app.__version__)"
+
+- **SYMPTOM.** Shyam, minutes after the 5.217 deploy: `Internal Server Error - https://app.signalmesh.dev/sources`.
+- **ROOT CAUSE.** GROUP B gains a fifth card when the brain's session-caller rows are mirrored. 5.217 built that
+  one card as a hand-written dict beside the shared builders and left out the key `per` (net per plan). The
+  template formats `per` as a number; Jinja's "undefined" is not `none`, so it reached the format and raised.
+  Reproduced locally by adding session-caller rows to the seeded database: `'dict object' has no attribute 'per'`.
+- **AFFECTED.** `/sources` only, and only where session-caller rows exist — which is the box, always. Nothing was
+  written and no other page was touched.
+- **WHY THE TESTS MISSED IT.** No test and no screenshot held a session-caller row, so the fifth card was never
+  drawn before the box drew it. The 5.217 acceptance summary said "all cards render" of a page that had never
+  rendered its conditional card. A path that only real rows reach was not seeded.
+- **FIX.** `source_cards.complete`: every card is completed against one shape (`outcome_stats` on an empty list
+  plus `CARD_EXTRAS`) where it is built AND where it is served, so a key a builder forgets prints UNKNOWN and can
+  never raise. The session caller's card starts from the same `plan_block` as a lane card. The ticket ledger's
+  account gets the same treatment (`ACCOUNT_SHAPE`; `label_differs` was missing on the council's account — it
+  read as false by luck). The internal key `own` no longer leaves the builder (it is `extra`).
+- **RISKS.** None to data. A missing key now reads UNKNOWN instead of failing loudly, so the shape test below is
+  what keeps a forgotten key from hiding.
+- **TEST PLAN (3 new, 23 in the file).** Every card has the same key set whoever built it (demo cell, second
+  cell, empty door, lane, session caller); the page renders with session-caller rows through the real route AND
+  under Jinja's `StrictUndefined` (any attribute the template reads that a card lacks raises in the test); the
+  branches only real rows reach — the MT5 sensor HAS posted, a second cell beside a named card — are served from
+  a snapshot and rendered strictly.
+
 ## 5.217 — SOURCE CARDS (`/sources`): one card per trade source, its win rate beside its break-even; v7 trades joined to their cell by ticket AT READ TIME
 
 **No schema change. No migration.** No gate, threshold, lane decision or engine changes. Nothing is written by

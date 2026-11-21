@@ -504,3 +504,111 @@ def test_the_read_model_writes_nothing_and_nothing_that_decides_reads_it():
                      if "source_cards" in p.read_text() and "__pycache__" not in p.parts)
     assert readers == ["app/main.py", "app/routers/source_cards.py"], (
         "only the page's own router (and the app that mounts it) names the cards — no engine, gate or lane does")
+
+
+# ── v5.218 — the page answered 500 on the box: one card was built by hand and lacked one key ──────────
+
+@pytest.fixture()
+def session_calls(client):
+    """The brain's session caller posts under system v18. The box holds such rows; until 5.218 no test did."""
+    from app.database import SessionLocal
+    from app.models.trading import Signal
+
+    db = SessionLocal()
+    db.query(Signal).filter(Signal.signal_id.like("SC5218-CALL-%")).delete(synchronize_session=False)
+    for i, outcome in enumerate(["win", "loss", "win", "be", "", "open"]):
+        db.add(Signal(signal_id=f"SC5218-CALL-{i}", system="v18", symbol="GOLD", direction="BUY", status="approved",
+                      outcome=outcome, raw_payload={"origin": "session_caller", "pine_ver": "session_caller"}))
+    db.commit()
+    yield db
+    db.query(Signal).filter(Signal.signal_id.like("SC5218-CALL-%")).delete(synchronize_session=False)
+    db.commit()
+    db.close()
+
+
+def test_every_card_has_one_shape_whoever_built_it(group_a, session_calls):
+    """The fault of 5.217: the session caller's card was a hand-written dict without `per`. Every card —
+    a demo cell, a second cell, an empty door, a lane, the session caller — now carries the same keys."""
+    from app.services.source_cards import _session_caller, build_group_b, complete
+
+    caller = _session_caller(session_calls)
+    assert caller is not None and caller["proposed"] >= 6 and caller["n"] >= 4 and caller["wins"] >= 2
+    assert caller["net"] is None and caller["per"] is None and caller["break_even"] is None, (
+        "the mirror holds win / loss for a call, not R — its net is UNKNOWN, never 0")
+    ts = NOW - timedelta(days=30)
+    b = build_group_b([("scalp-v1", "SILVER", 1.0, ts, 2)], {"scalp-v1": 3}, {}, caller)
+    assert [c["engine"] for c in b["cards"]] == ["scalp-v1", "auto-v1", "session-v1", "swing-v1", "session_caller"]
+    assert b["cards"][-1]["id"] == "B5" and b["cards"][-1]["login"] == "PAPER"
+    shapes = {frozenset(c) for c in group_a["cards"] + b["cards"]}
+    assert len(shapes) == 1, "two cards with two key sets — the next missing key is the next 500"
+    # and a card a builder left bare is completed, with UNKNOWN where it said nothing
+    bare = complete({"id": "X", "unit": "R", "n": 3})
+    assert frozenset(bare) in shapes and bare["per"] is None and bare["net"] is None and bare["n"] == 3
+
+
+def test_the_page_renders_with_the_session_callers_card_and_reads_no_missing_key(user_client, stored, session_calls):
+    """Rendered STRICTLY: any attribute the card macro reads that a card does not carry raises here,
+    instead of on the box."""
+    from jinja2 import StrictUndefined
+
+    from app.database import SessionLocal
+    from app.services.source_cards import page
+    from app.templating import templates
+
+    r = user_client.get("/sources")
+    assert r.status_code == 200, r.text[:300]
+    html = _block(r.text)
+    caller = next(c for c in re.findall(r'<div class="sc-card.*?(?=<div class="sc-card|</section>)', html, re.S)
+                  if "Brain · session caller" in c)
+    assert 'data-group="B"' in caller and ">PAPER<" in caller and "UNKNOWN" in caller
+    assert "cannot be read against anything" in caller
+    db = SessionLocal()
+    try:
+        p = page(db, datetime.now(timezone.utc))
+    finally:
+        db.close()
+    strict = templates.env.overlay(undefined=StrictUndefined)
+    source = (ROOT / "app/templates/dash/source_cards.html").read_text()
+    body = source.replace('{% extends "dash/_base.html" %}', "").replace("{% block content %}", "").replace(
+        "{% endblock %}", "")
+    out = strict.from_string(body).render(p=p)
+    assert out.count('class="sc-card') == len(p["group_a"]) + len(p["group_b"]) >= 11
+
+
+def test_a_sensor_that_has_posted_and_a_cell_of_its_own_render_strictly(group_a, monkeypatch):
+    """The other branches only real rows reach: the MT5 sensor HAS posted (state POSTED, its account named),
+    and a second cell beside a named card. Served from a snapshot, rendered strictly."""
+    from jinja2 import StrictUndefined
+
+    from app.database import SessionLocal
+    from app.services import snapshots as S
+    from app.services import source_cards as SC
+    from app.templating import templates
+
+    cards = S.one_shape({"c": group_a["cards"]})["c"]
+    for c in cards:
+        if c["id"] == "A6":
+            c["sensor_rows"] = {"signals": 7, "first": "2026-10-12T08:00:00+00:00",
+                                "last": (datetime.now(timezone.utc) - timedelta(hours=5)).isoformat(),
+                                "accounts": ["53081172"]}
+    cards.append({**next(c for c in cards if c["id"] == "A6"), "arm": "v18", "login": V18, "route": "council",
+                  "technical": "council × BSmt5", "extra": True})
+    snap = {"rule": SC.RULE, "join_rule": SC.JOIN_RULE, "group_a": cards, "group_b": [], "group_c": [],
+            "ledgers": S.one_shape({"l": group_a["ledgers"]})["l"], "orders_seen": 1,
+            "snap_as_of": 0, "snap_age_s": 30, "snap_state": "FRESH"}
+    monkeypatch.setattr(SC.CARDS, "cached", lambda db: snap)
+    db = SessionLocal()
+    try:
+        p = SC.page(db, datetime.now(timezone.utc))
+    finally:
+        db.close()
+    posted = [c for c in p["group_a"] if c["id"] == "A6"]
+    assert [c["state"] for c in posted] == ["REFUSED BY THE GATE", "POSTED"] or all(
+        c["state"] in ("POSTED", "ARMED", "REFUSED BY THE GATE", "UNKNOWN") for c in posted)
+    assert any(c["state"] == "POSTED" and "5.0 h" in c["heartbeat"] for c in posted)
+    source = (ROOT / "app/templates/dash/source_cards.html").read_text()
+    body = source.replace('{% extends "dash/_base.html" %}', "").replace("{% block content %}", "").replace(
+        "{% endblock %}", "")
+    out = templates.env.overlay(undefined=StrictUndefined).from_string(body).render(p=p)
+    assert out.count('class="sc-card') == len(cards) and "a second cell of this source" in out
+    assert "Rows this sensor has posted to the platform" in out and ">7<" in out
