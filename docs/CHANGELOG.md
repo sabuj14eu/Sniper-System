@@ -22,6 +22,9 @@ release.**
   offset CHANGED … was +3h, now reads +2h` the first of the new one. One change is on record. March and the
   earlier years are the rule's prediction; a read-only check of the gold break hour in stored rows is owed
   (OPEN_ITEMS 2026-11-21 02:00 UTC) and nothing is deleted before it.
+  **ADDED BEFORE THE MERGE:** that check ran (recorded by the bot side, OPEN_ITEMS 2026-11-21 evening): the
+  gap weeks are one hour late in 13 of 13 GOLD weeks (2023–2026) and 35 of 35 SILVER weeks (2016–2026). The
+  rule holds in March and in earlier years, not only on the day of the log.
 - **One rule, one place: `app/services/broker_clock.py` (`broker-clock-v1`).** `offset_s`, `wall_to_utc`,
   `season`. `candle_audit.is_summer` and `expected_residues` now ask it; `_last_sunday` and the EU months are
   gone. A stamp within two hours of a change is UNDECIDED: the server moved somewhere between 06:22 and 06:55,

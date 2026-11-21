@@ -22,13 +22,15 @@ that row right. Uniform inside those weeks, so no grid test, no twin
 test and no count could see it: INTERNAL CONSISTENCY IS NOT CORRECTNESS,
 one level below where the law was first written.
 
-ONE WITNESS, AND ITS LIMIT. The log shows ONE change (autumn 2026). The
-March change and the earlier years are the rule's prediction, not yet a
-measurement; a read-only check of the gold break hour in stored rows is
-the second witness (docs/OPEN_ITEMS.md, 2026-11-21). The
-server also moved somewhere between 06:22 and 06:55 UTC, not at the
-stroke of 06:00, so a bar inside `GUARD_S` of a change is UNDECIDED here
-rather than called either season.
+TWO WITNESSES, AND THE LIMIT THAT REMAINS. The log shows one change
+(autumn 2026). The stored rows show the rest: in every week when the US
+is on summer time and Europe on winter time, the metals' daily break —
+New York's fact, 17:00 there — sits one hour late in rows converted the
+old way: 13 of 13 such weeks for GOLD (2023-2026), 35 of 35 for SILVER
+(2016-2026). What stays unknown is the minute: on 2026-11-01 the server
+moved somewhere between 06:22 and 06:55 UTC, not on the stroke of 06:00,
+so a bar inside `GUARD_S` of a change is UNDECIDED here rather than
+called either season. Before 2016 nothing is witnessed.
 
 THE REPORTER CARRIES ITS OWN COPY. `agents/mt5_reporter/mt5_reporter.py`
 is one standalone file on a Windows box and cannot import this module.

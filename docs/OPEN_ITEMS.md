@@ -1,3 +1,46 @@
+## 2026-11-21 (evening) — MERGED ON SHYAM'S WORD ("merge everything and give me command … no token until next week"): 5.213. THE RUNBOOK. The second witness and the first recount, as the bot side recorded them
+Shyam pasted the bot side's opening prompt into THIS (platform) window with those words under it. Read as: merge
+what is ready, hand over every command for a week without a window, and do the bot side's two first read-only
+items. **Everything he runs is in `docs/RUNBOOK_2026-11-21.md`, in order, one block per step.**
+- **MERGED:** pull request 119 (5.213), CI green. **NOT DEPLOYED when this was written** — runbook steps P1–P3.
+- **ONE RULE BENT, SAID OUT LOUD.** LIVE BEFORE COMMAND wants the witness paste read back by a window before a
+  deploy line is written. No window can read this week. So P1 is the witness with its expected output, and P2
+  re-checks the branch and the running version inside the command, checks the backup's size, and prints STOPPED
+  instead of going on. The next window reads the kept outputs. If that was the wrong call, it is mine.
+- **NOT MERGED, and why:** brother_sniper_v7 pull request 14 (the v7 recorder change) — a change to a live
+  service that the bot side's handoff lists as needing Shyam's own yes; "merge everything" was not read as that
+  yes. Sniper-System pull request 115 (the other platform window's note) conflicts with this branch; **its
+  content is carried into this file by hand** (the 2026-11-20 night entry: the pre-5.209 backup IS witnessed,
+  735,863,597 bytes; 5.210 merged as `e8211a4`), so that pull request is now redundant and was left open.
+  Pull request 51 (October, another base) was not touched.
+- **THE SECOND WITNESS IS IN — recorded from the bot side's `docs/OPEN_ITEMS.md` (Shyam pasted the output of our
+  gold-break block THERE; this window never saw the paste).** In every week when the US is on summer time and
+  Europe on winter time, the daily break is stored at 22:00Z where New York puts it at 21:00Z: **13 of 13 such
+  weeks for GOLD (2023–2026), 35 of 35 for SILVER (2016–2026)**; the other 124 weeks read as New York. GOLD 1m
+  in the week of 26 October stops at 21:59Z, the same minute as November, against 20:59Z the week before. Daily
+  bars inside those weeks: **6,967 at 22:00Z (through Athens, one hour late) and 1,743 at 21:00Z** — the old
+  scalar +3 rows, which in those weeks are the right ones. So the rule holds in March and back to 2016, not only
+  on 1 November 2026: the CHANGELOG's "one change on record" was true of the LOG and is now overtaken.
+- **THE FIRST RECOUNT RAN TOO (same source), AND ITS KEY WAS WRONG — MINE.** Keyed on entry AND stop: auto-v1
+  26,046 bars / 18,103 plans (1.4), scalp-v1 45,897 / 41,699 (1.1), session-v1 7,866 / 7,292 (1.1), swing-v1
+  1,009 / 973 (1.0); 177 cells with 20+ bars, 175 with 20+ plans; the word moved in 12. **1.0–1.4 bars a plan
+  does not mean plans are short.** `desk.py` sets the stop at `entry ∓ SL_ATR × atr`; ATR moves every bar, so
+  one standing plan carried a new stop each bar and was counted as a new plan. I wrote the key without reading
+  how the stop is made. The bot side's key, adopted: **(engine, symbol, side, entry); the first resolved bar
+  speaks; a plan that returns at the same entry is the same plan.** Runbook step P4 recounts on that key and
+  prints both. `lane-cells-v2` is built only after P4 is read.
+- **THE BOT SIDE'S TWO FIRST ITEMS (its handoff §7.1 and §7.2), written here because its window has no tokens:**
+  runbook B1 (read-only: v7's journal — the stop asked against the stop placed per `independent_bot` trade, and
+  the bot's own open times for 25 October to 2 November) and B2–B4 (the evidence layer to 0.4.2: a self-checking
+  pull that refuses if anything outside `evidence_layer/`, `docs/`, `tests/` would change; `sudo` alone; the
+  report). The field names in B1 are from `learning/trade_memory.py` on `main`; **no open row from the box has
+  been seen**, so the block prints the field names first. Nothing was written to a bot-side repository.
+- **STILL FROZEN, unchanged:** reporter 1.12.0 on Windows until the platform prints 5.213 and a window writes
+  its witness; no back-fill on 1.11.0; the candle repair; the ledgers after the repair; neither copy of the v7
+  bridge is stopped or restarted.
+
+---
+
 ## 2026-11-21 (13:30 UTC) — 5.213 BUILT (not merged, not deployed): the broker's clock is New York + 7 h; reporter 1.12.0; change B. SHYAM'S THREE DECISIONS. A counting fault in our lane cells, raised by the bot side
 From the bot side's message of 12:45 UTC, relayed by Shyam. Reply: `docs/MESSAGE_TO_BOT_SIDE_2026-11-21_E.md`;
 for the Terminal: `docs/MESSAGE_TO_TERMINAL_2026-11-21_B.md`.
@@ -332,7 +375,7 @@ From the Terminal window, relayed by Shyam. Section F reached this branch with p
 
 ---
 
-## 2026-11-20 (night) — THE SYSTEM RECORDS ITS OWN CALLS (5.210, not deployed when this was written); US30, EURUSD and USDJPY daily carry the same doubled bars as US100
+## 2026-11-20 (night) — THE SYSTEM RECORDS ITS OWN CALLS (5.210, merged; its deploy not witnessed here); US30, EURUSD and USDJPY daily carry the same doubled bars as US100
 - **5.209 SEEN LIVE BY SHYAM (his paste of both pages, 20:22 UTC, the header reading v5.209).** `/market-outlook`
   rendered from the box's candles: GOLD NO CLEAR TREND (structure MIXED — swing highs 4082.76 → 4148.64, swing
   lows 3975.61 → 3870.21; last daily close 3625.02 at its 20- and 60-day low), SILVER, BTC and NVDA DOWN, ETH NO
@@ -362,7 +405,13 @@ From the Terminal window, relayed by Shyam. Section F reached this branch with p
   The Terminal window's prompt is `docs/NEXT_WINDOW_PROMPTS.md` §E; nothing in the Terminal is changed.
 - **What the waiting week can show now:** the first resolved system calls (one daily ATR is usually reached
   within days). **What it cannot:** a verdict — UNPROVEN until 20 have resolved; expect about half to continue.
-- **THE BACKUP IS NOT WITNESSED, and the check that was handed over was wrong.** `ls -la backups | tail -1`
+- **THE BACKUP IS WITNESSED (Shyam's paste of `ls -lt backups | head -3`, about 20:50 UTC):**
+  `pre-5.209-20261120-2105.sql.gz`, 735,863,597 bytes, written 21:11 local — taken before the 5.209 pull, as the
+  deploy line ordered. This closes the item below; its text stays as the record of the wrong check.
+- **5.210 MERGED on his word ("marge and give command"): pull request 114, `e8211a4`, CI green on `8125666`.** The
+  deploy line was handed over after it; **its output is not witnessed in this file.** Expected: head `e8211a4`,
+  last line `5.210`, and within about ten minutes the first "SignalMesh daily" rows on `/analyst-ledger`.
+- **(Closed above.) THE BACKUP IS NOT WITNESSED, and the check that was handed over was wrong.** `ls -la backups | tail -1`
   printed `pre-v500-20260901-2155.sql.gz` (25.6 MB, 1 September): `ls` sorts by name and "pre-v500" sorts after
   "pre-5.209", so the line shown was the oldest-named file, not tonight's. The deploy line ran with `pipefail`
   and `&&`, so it could not have reached the build if the dump had failed — but that is an inference, not a
