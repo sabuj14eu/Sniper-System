@@ -86,10 +86,13 @@ def test_only_a_row_with_an_identical_right_stamp_partner_is_a_copy(db):
 
     r = _seed(db)
     rep = copy_proof(db, SYM, "1d")
-    assert rep["right"] == 11 and rep["undecided"] == 1 and rep["wrong"] == 5
+    # v5.216: the row beside the clock change is JUDGED now (by the rule's own grid): it is off that
+    # grid and has no partner, so it is a wrong-stamp row that is not a copy — counted, named, left.
+    assert rep["right"] == 11 and rep["undecided"] == 1 and rep["wrong"] == 6
     assert sorted(rep["copies"]) == sorted([r["gap_late"].id, r["winter_early"].id, r["no_offset"].id])
-    assert rep["not_copy"] == 2 and rep["state"] == "SOME_NOT_COPIES"
+    assert rep["not_copy"] == 3 and rep["state"] == "SOME_NOT_COPIES"
     assert rep["kinds"] == {
+        "beside a clock change at 23400: NO PARTNER": 1,
         "summer at 0: COPY of the bar -10800s away": 1,
         "summer at 79200: COPY of the bar -3600s away": 1,
         "winter at 75600: COPY of the bar +3600s away": 1,
@@ -138,6 +141,27 @@ def test_four_hour_bars_are_proven_on_their_own_grid(db):
     assert not {x.id for x in rows} & set(rep["copies"])
 
 
+def test_a_copy_beside_a_clock_change_is_judged_by_what_the_corrected_reporter_writes(db):
+    """v5.216 — LTC, SOL and XRP 4h kept 16, 7 and 7 rows the first repair would not judge, because a
+    stamp within two hours of a clock change has no decided season. The rule still answers: on Sunday
+    1 November 2026 the corrected reporter writes 4h bars at 01:00Z, 05:00Z and — the five-hour bar that
+    holds the hour occurring twice — 10:00Z. A row at 06:00Z with the 05:00Z bar's values is the old copy."""
+    from app.services.candle_audit import copy_proof
+
+    day = datetime(2026, 11, 1, tzinfo=U)
+    rule = [_bar(db, day + timedelta(hours=h), 60.0 + h, tf="4h") for h in (1, 5, 10, 14)]
+    late = _bar(db, day + timedelta(hours=6), 65.0, tf="4h")            # the 05:00Z bar, one hour late
+    stray = _bar(db, day + timedelta(hours=7), 999.0, tf="4h")          # beside the change, nobody's copy
+    db.commit()
+    rep = copy_proof(db, SYM, "4h")
+    assert rep["right"] == 4, "the bars the rule writes are right, the two beside the change included"
+    assert rep["copies"] == [late.id] and stray.id not in rep["copies"]
+    assert not {x.id for x in rule} & set(rep["copies"])
+    assert rep["kinds"] == {"beside a clock change at 7200: COPY of the bar -3600s away": 1,
+                            "beside a clock change at 10800: PARTNER HAS ANOTHER OPEN+HIGH+LOW+CLOSE": 1}
+    assert rep["undecided"] == 1 and rep["not_copy"] == 1
+
+
 # ── 2. the script ───────────────────────────────────────────────────────
 
 def _count(db):
@@ -155,8 +179,8 @@ def test_a_dry_run_deletes_nothing_and_says_what_it_would_do(db, capsys):
     assert main(["--symbols", SYM, "--tfs", "1d"]) == 0
     out = capsys.readouterr().out
     assert _count(db) == before
-    assert "DRY RUN — nothing is deleted" in out and "proven copies     3" in out and "NOT a copy    2" in out
-    assert "NOT YET — 2 wrong-stamp row(s)" in out and "TOTAL: deleted 0" in out
+    assert "DRY RUN — nothing is deleted" in out and "proven copies     3" in out and "NOT a copy    3" in out
+    assert "NOT YET — 3 wrong-stamp row(s)" in out and "TOTAL: deleted 0" in out
 
 
 def test_apply_needs_yes_and_a_fresh_backup_that_names_the_symbol(db, capsys, tmp_path):
@@ -196,7 +220,7 @@ def test_apply_removes_exactly_the_proven_copies_and_a_second_run_removes_nothin
     assert not {ids["gap_late"], ids["winter_early"], ids["no_offset"]} & left
     assert {ids["gap_right"], ids["other_volume"], ids["no_partner"], ids["beside_change"]} <= left
     assert all(ids[k] in left for k in ids if k[0] in "ws" and k[1:].isdigit()), "every right-stamp bar is still there"
-    assert "NOT YET — 2 wrong-stamp row(s)" in out and "1 row(s) beside a clock change untouched" in out
+    assert "NOT YET — 3 wrong-stamp row(s)" in out and "1 of them beside a clock change" in out
 
     assert main(["--symbols", SYM, "--tfs", "1d", "--apply", "--yes", "--dump-file", backup]) == 0
     assert "TOTAL: deleted 0" in capsys.readouterr().out and _count(db) == before - 3
@@ -230,3 +254,41 @@ def test_the_script_cannot_reach_a_fine_timeframe_or_delete_by_itself(capsys):
     assert audit.count(".delete(") == 2, "no new delete path in the audit service"
     body = audit.split("def copy_proof(")[1].split("\ndef ")[0]
     assert ".commit(" not in body and "purge_ids" not in body, "the proof only reads"
+
+
+# ── 3. v5.216: the screen word for a feed on a closed market ────────────
+
+def test_live_is_the_feeds_word_and_closed_is_the_screens(monkeypatch):
+    """The Terminal, Saturday 2026-11-21: `freshness.state` read LIVE on a closed market and it copied the
+    word onto US100, US30, VIX and DXY. `state` is unchanged (the lane engines gate on it); `display_state`
+    is what a screen prints."""
+    from app.routers import api_v1
+    from app.services import market_time
+
+    real = market_time.market_status
+    saturday = datetime(2026, 11, 21, 15, 0, tzinfo=U)
+    monkeypatch.setattr(market_time, "market_status", lambda symbol, now=None: real(symbol, saturday))
+    shut = api_v1._feed_display("US100", "LIVE")
+    assert (shut["state"], shut["market_open"], shut["display_state"]) == ("LIVE", False, "CLOSED")
+    assert api_v1._feed_display("GOLD", "STALE")["display_state"] == "CLOSED"
+    crypto = api_v1._feed_display("BTC", "LIVE")
+    assert (crypto["market_open"], crypto["display_state"]) == (True, "LIVE")
+    assert api_v1._feed_display("BTC", "STALE")["display_state"] == "STALE"
+    assert api_v1._feed_display("BTC", None)["display_state"] == "UNKNOWN"
+    assert "does not say the market is trading" in shut["state_means"]
+
+
+def test_the_candles_route_carries_both_words(user_client, monkeypatch):
+    from app.services import market_time
+
+    r = user_client.post("/api-access/keys/new", data={"label": "fd5216", "permissions": ""}, follow_redirects=False)
+    api = {"Authorization": f"Bearer {r.headers['location'].split('new_key=')[1]}"}
+    real = market_time.market_status
+    monkeypatch.setattr(market_time, "market_status",
+                        lambda symbol, now=None: real(symbol, datetime(2026, 11, 21, 15, 0, tzinfo=U)))
+    f = user_client.get("/api/v1/market/candles", params={"symbol": "NOSUCH5216", "tf": "15m"}, headers=api).json()
+    assert f["freshness"]["state"] == "UNKNOWN" and f["freshness"]["display_state"] == "CLOSED"
+    assert f["freshness"]["market_open"] is False and f["market_status"]["open"] is False
+    src = (ROOT / "app" / "routers" / "api_v1.py").read_text()
+    assert src.count('"feed_display": _feed_display(symbol,') == 2, "the snapshot and the desk routes carry it too"
+

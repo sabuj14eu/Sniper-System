@@ -1025,6 +1025,31 @@ Read this after §15b; where it disagrees with older sections, this wins.
   Twice a sentence was written before its count (ANT's lanes; "wipe and back-fill" for instruments the terminal
   cannot serve again) and both times the count changed the plan. Ask for the count first.
 
+## 15j. HANDOFF — 2026-11-21 evening (5.216 merged): ONE DAY, FIVE RELEASES, AND WHAT IS LEFT. The next prompt is `docs/NEXT_WINDOW_PROMPTS.md` §H; §G is done
+
+- **What happened on 21 November, in order.** The bot side doubted the broker's calendar before a repair ran;
+  two witnesses confirmed it (New York + 7 h, not Europe). **5.213**: one clock rule (`broker_clock`), reporter
+  1.12.0 (calendar, last bar before a break, account fields). **5.214**: lane cells by plans (`lane-cells-v2`,
+  beside v1), `market_status` on the market routes, reporter 1.12.1 (a tick must advance). The bot side
+  back-filled 211,493 bars on 1.12.1. **5.215**: the repair tool; Shyam ran it — 36,623 proven copies removed,
+  every right-stamp row unchanged. **5.216**: `display_state` (the feed's LIVE is not the market's OPEN) and the
+  repair judging rows beside a clock change.
+- **Witnessed on the boxes (pastes, all in OPEN_ITEMS of that date):** the platform printed 5.213, 5.214, 5.215;
+  reporter 1.12.1 on both Windows services; the three account fields arriving; the week's last bar stored; 24 of
+  26 series REPAIRED. **NOT witnessed when this was written: 5.216 on the box, and runbook steps T1–T3.**
+- **Three things this window got wrong and said so (read them; they are the lessons):** the first repair plan
+  judged twins by the wrong calendar; "trade times were one hour late" (they never used the broker calendar); the
+  first recount keyed a plan on entry AND stop (the stop moves with ATR every bar). Each was caught by the OTHER
+  side or by a count, before anything was deleted.
+- **One rule was bent, on Shyam's instruction to work without a window:** deploy lines were handed over as
+  self-checking blocks (they verify branch, running version and, where a backup is taken, its size, and print
+  STOPPED) instead of after a witness paste read back by a window. `docs/RUNBOOK_2026-11-21.md` holds every block.
+- **What is left is in OPEN_ITEMS, top entry, as one list with whose it is.** Shortest version: T1–T3 on the box;
+  the other instruments' 4h and 1d (back-fill, then the same tool); 1h and below needs a written plan and is
+  not built; the WHY row's tick still follows the bar count; DXY's 47 rows, the stop finding, pull request 14,
+  the bridge and the ticket join are Shyam's decisions; the reaction ledgers come after GOLD, SILVER, BTC and ETH.
+- **Nothing is being watched.** No subscription and no scheduled check is left from this window.
+
 ## 16. PASTE THIS AS THE FIRST MESSAGE OF THE NEW WINDOW (written for v5.200, 2026-11-10; the box is at 5.201 — read §15b, and for the two defined jobs use docs/NEXT_WINDOW_PROMPTS.md instead)
 
 > You are continuing the PLATFORM session for the Brother Bot / Sniper System (SignalMesh) — the UI side, plus

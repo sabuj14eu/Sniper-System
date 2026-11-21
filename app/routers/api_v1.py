@@ -94,6 +94,31 @@ def _quote_block() -> dict:
     }
 
 
+def _feed_display(symbol: str, state) -> dict:
+    """v5.216 — THE WORD A SCREEN SHOULD PRINT FOR A FEED (append-only).
+
+    `freshness.state` is the FEED's word: LIVE means the newest closed bar is
+    inside its limit on the MARKET clock, and that clock stands still while
+    the market is shut (so Friday's last bar is not called stale on
+    Saturday). It never said "this market is trading" — but LIVE reads that
+    way, and on Saturday 2026-11-21 the Terminal copied it onto US100, US30,
+    VIX and DXY. One word was carrying two facts.
+
+    `state` is NOT changed: the lane engines gate on it, and what they
+    record must stay comparable. `display_state` is CLOSED whenever
+    `market_status` says the market is shut, and the feed's word otherwise."""
+    from app.services.market_time import market_status
+
+    ms = market_status(symbol)
+    is_open = bool(ms.get("open"))
+    word = str(state or "UNKNOWN")
+    return {"state": word, "market_open": is_open,
+            "display_state": word if is_open else "CLOSED",
+            "state_means": ("the FEED's word: is the newest closed bar inside its limit on the market clock, "
+                            "which stands still while the market is shut. It does not say the market is "
+                            "trading — read display_state or market_status for that")}
+
+
 def _market_meta(symbol: str) -> dict:
     """What every market response carries, whatever else it carries."""
     from app.services.market_time import SESSIONS, current_session, market_status
@@ -606,10 +631,13 @@ def market_candles(symbol: str, tf: str = "15m", n: int = DEFAULT_CANDLES,
     if not rows:
         # Explicit absence. "No rows" is a real answer and must not look
         # like an empty success.
+        show = _feed_display(symbol, "UNKNOWN")
         return {**meta, "tf": tf, "count": 0, "candles": [],
                 "freshness": {"state": "UNKNOWN", "age_min": None,
                               "limit_min": TF_MINUTES[tf] * STALE_BARS,
-                              "note": f"no closed {tf} candles stored for {symbol}"}}
+                              "note": f"no closed {tf} candles stored for {symbol}",
+                              "market_open": show["market_open"], "display_state": show["display_state"],
+                              "state_means": show["state_means"]}}
 
     last = rows[-1]
     clock = bar_age(last.ts, tf, market_reference_time(symbol, utcnow()),
@@ -627,6 +655,9 @@ def market_candles(symbol: str, tf: str = "15m", n: int = DEFAULT_CANDLES,
             "newest_bar": clock["span"],
             "note": "" if clock["fresh"] else
                     "closed candles too old on the market clock — treat as no data",
+            # v5.216 — append-only: what a screen should print (see _feed_display)
+            **{k: v for k, v in _feed_display(symbol, "LIVE" if clock["fresh"] else "STALE").items()
+               if k != "state"},
         },
         "candles": [
             # `aware()` before `isoformat()`, always. The column is
@@ -718,6 +749,8 @@ def market_snapshot(symbol: str, db: Session = Depends(get_db),
     return _jsonable({
         **_market_meta(symbol),
         "caller_scope": scope,
+        # v5.216 — the screen word for the snapshot's candle feed (the snapshot itself is untouched)
+        "feed_display": _feed_display(symbol, ((ds.get("freshness") or {}).get("candles") or {}).get("state")),
         "snapshot": ds,
         "levels": {
             "state": "OK" if ladder else "UNKNOWN",
@@ -772,9 +805,11 @@ def market_desk(symbol: str, db: Session = Depends(get_db),
             raise
         board = {"rule": "verdict-board-v1", "symbol": symbol, "rows": [],
                  "fault": f"{type(exc).__name__}: {str(exc)[:140]}"}
+    _snap = view.get("snapshot") if isinstance(view.get("snapshot"), dict) else {}
     return _jsonable({
         **_market_meta(symbol),
         "caller_scope": scope,
+        "feed_display": _feed_display(symbol, ((_snap.get("freshness") or {}).get("candles") or {}).get("state")),
         "desk": view,
         "verdict_board": board,
         "authority": {

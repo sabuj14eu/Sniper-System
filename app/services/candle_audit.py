@@ -782,8 +782,10 @@ def wipe_series(db: Session, symbol: str, tf: str, dry_run: bool = True,
 # three hours late (written with no offset at all).
 #
 # A wrong-stamp row may be removed ONLY when it is proven to be a copy:
-#   - its season is decided (not within two hours of a clock change);
-#   - its stamp is off the grid the broker's clock gives for that season;
+#   - its stamp is off the grid the broker's clock gives: by season where
+#     the season is decided, and within two hours of a clock change (where
+#     it is not) by the rule itself — is this a stamp the corrected
+#     reporter writes? (v5.216; until then such rows were left unjudged);
 #   - a row exists at one of the four distances a wrong offset produces,
 #     that row IS on the right grid, and all FIVE values are identical.
 # Then the bar loses nothing: the same five numbers stay, on the stamp
@@ -821,9 +823,20 @@ def copy_proof(db: Session, symbol: str, tf: str) -> dict:
         word = is_summer(by_ts[e].ts)
         return None if word is None else ("summer" if word else "winter")
 
+    def on_rule_grid(e):
+        # v5.216 — BESIDE A CLOCK CHANGE the season is undecided, so the residue test
+        # cannot speak. The rule itself still can: a stamp is one the corrected reporter
+        # writes iff its server wall clock is a bar boundary AND converting that wall
+        # clock back gives the same instant (the second pass through the hour that
+        # occurs twice fails this, as it fails in the reporter).
+        from datetime import datetime, timezone
+
+        wall = e + broker_clock.offset_s(datetime.fromtimestamp(e, tz=timezone.utc))
+        return wall % period == 0 and broker_clock.wall_to_utc(wall) == e
+
     def on_grid(e):
         word = season_of(e)
-        return word is not None and e % period == exp[word]
+        return on_rule_grid(e) if word is None else e % period == exp[word]
 
     def five(r):
         return (r.open, r.high, r.low, r.close, float(r.volume or 0))
@@ -832,19 +845,19 @@ def copy_proof(db: Session, symbol: str, tf: str) -> dict:
     copies, kinds, differs, examples = [], Counter(), Counter(), []
     for e, r in by_ts.items():
         word = season_of(e)
-        if word is None:
-            undecided += 1
-            continue
-        if e % period == exp[word]:
+        if on_grid(e):
             right += 1
             continue
-        label = f"{word} at {e % period}"
+        beside = word is None
+        label = f"{'beside a clock change' if beside else word} at {e % period}"
         partners = [(d, by_ts[e + d]) for d in COPY_SHIFTS_S if (e + d) in by_ts and on_grid(e + d)]
         same = [d for d, p in partners if five(p) == five(r)]
         if same:
             copies.append(r.id)
             kinds[f"{label}: COPY of the bar {same[0]:+d}s away"] += 1
             continue
+        if beside:
+            undecided += 1          # beside a clock change AND not a proven copy: left
         if partners:
             p = partners[0][1]
             which = "+".join(name for name, a, b in zip(_FIVE, five(r), five(p)) if a != b)

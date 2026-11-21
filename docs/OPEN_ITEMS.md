@@ -1,3 +1,96 @@
+## 2026-11-21 (20:20 UTC) — BUILT: 5.216 — the feed's LIVE is not the market's OPEN (`display_state`); the repair judges rows beside a clock change. THE TERMINAL TRACED "LIVE ON SATURDAY" TO OUR WORD. THIS WINDOW HANDS OVER (`docs/NEXT_WINDOW_PROMPTS.md` §H)
+From the Terminal window's note, two notes of the bot side (19:10, 19:55 UTC), a screenshot, and Shyam's words:
+"after finish marge then hand off … Most time Invalidated. never see raddy or go trade" and, of the open list,
+"this need to finish". Notes: `docs/MESSAGE_TO_BOT_SIDE_2026-11-21_L.md`, `docs/MESSAGE_TO_TERMINAL_2026-11-21_G.md`.
+- **A FAULT OF OURS, FOUND BY THE TERMINAL WINDOW, FIXED IN 5.216.** `freshness.state` on `/api/v1/market/candles`
+  (and the snapshot's `freshness.candles.state`) read LIVE on a closed market; the Terminal copied it, and Shyam
+  saw US100, US30, VIX and DXY "live" on a Saturday. LIVE is the feed's word on the market clock, which stands
+  still at the weekend. `state` is unchanged (the lane engines gate on it); `display_state`, `market_open` and
+  `state_means` are added, and `feed_display` on the snapshot and desk routes. Terminal 2.12.0 already prints
+  CLOSED from `market_status`.
+- **"REPAIRED" WITH A REMAINDER WAS NOT GOOD ENOUGH, AND THE BOT SIDE SAID SO:** it holds LTC, SOL and XRP 4h
+  because the 1 November change is inside a 4h lane's window. 5.216 judges rows beside a clock change by the
+  rule's own grid (is this a stamp the corrected reporter writes?). **Owed: runbook T1 (deploy) and T2 (backup
+  and apply on those three); the three series are released only on a PER SERIES line with nothing after it.**
+- **SHYAM'S "NEVER READY" — WHAT IS TRUE, RECORDED SO THE NEXT WINDOW DOES NOT GUESS:**
+  1. On his screenshot the Terminal prints INVALIDATED where no plan ever existed ("no setup — conditions not met
+     this session") and on closed markets. The platform has no such state for "no plan"; it is the Terminal's
+     mapping. Asked of it: NO SETUP for no plan, CLOSED for a closed market, INVALIDATED only for a plan that
+     existed and broke.
+  2. A READY can only come from the production plan (the brain's council judging a Pine signal). The desk's four
+     lanes are paper research and by this platform's constitution never become READY. The screenshot's own box
+     says LATEST BRAIN PLAN: NEVER POSTED.
+  3. Under that, the honest part: the evidence does not yet support "go". v7's own route since October: n=60,
+     28.3%, break-even 41.4%, net −436, and the live stop is about 3 ATR where the paper trade asks 1 (reward-to-
+     risk a third of the design). By plans, most paper cells read CANNOT SEPARATE. A screen that showed READY
+     often today would be telling him something the numbers do not.
+  4. What moves that, in order: the stop finding (his decision; the bot side recommends a new route in shadow
+     beside the current one); the cells that ARE positive by plans (to be read once they pass 20 days: on the
+     box's largest cells, scalp-v1 SELL on SILVER, LTC, ETH and NZDUSD and BUY on USDCHF kept POSITIVE by plans —
+     paper, a hypothesis generator); and only v7's own filled trades may justify a rule.
+- **RECORDED FROM THE BOT SIDE:** layer 0.5.1 running 19:43:40Z; 21 series off its UNFIT list; NVDA auto-v1 (102
+  plans, −0.11 R) and US100 auto-v1 (158 plans, −0.21 R) no longer refused; its table reads CANNOT SEPARATE YET
+  (+1.09 R n=44 against −0.12 R n=42, two days). Its recommendation on DXY's 47 rows: leave them (may be two
+  contracts) — agreed; nothing is removed on DXY without Shyam's word. **Terminal 2.12.0** is built for
+  5.214/5.215 (plans shown first, bars labelled an upper bound; 0 and 0.0 are values).
+- **THE OPEN LIST, AS SHYAM SENT IT, WITH WHOSE IT IS:**
+  *Shyam's decisions:* the stop finding · DXY's 47 rows · the bot side's pull request 14 · the bridge hand-over ·
+  v7 attribution by ticket (ours to build on his yes).
+  *The platform's:* (1) LTC, SOL, XRP 4h beside a clock change — BUILT, runbook T2; (2) every instrument outside
+  the thirteen on 4h and 1d (GOLD, SILVER, BTC, ETH …) — runbook T3 prints the list and the dry run; then the bot
+  side's back-fill and the same three steps; (3) **1h and below — NOT BUILT, AND NOT THE SAME PROBLEM:** a late
+  bar sits on another bar's slot, so no row is "off the grid"; a corrected back-fill overwrites most slots and
+  leaves late copies only where the market was shut (the break hour, the hour after Friday's close); 1m cannot be
+  re-served beyond a few days at all. A written plan first: which timeframes can be back-filled, how a leftover
+  is proven (identical values one hour earlier AND a slot the learned feed clock calls closed), and what is
+  declared unrepairable and marked. No live reader depends on it: lanes read recent bars, and the fault is four
+  weeks a year in history. (4) the ✓/✗ on the WHY row still follows the bar count; (5) the reaction ledgers,
+  after GOLD, SILVER, BTC and ETH 4h are repaired.
+  *The Terminal's:* the INVALIDATED word; its SERIES FAULT list after the box update.
+
+---
+
+## 2026-11-21 (19:00 UTC) — ✅ THE CANDLE REPAIR RAN: 36,623 proven copies removed, 24 of 26 series REPAIRED, every right-stamp row unchanged. DXY is left (47 rows). 5.215 on the box
+From Shyam's paste of runbook step R3 (the deploy's last line `5.215` above it). Notes:
+`docs/MESSAGE_TO_BOT_SIDE_2026-11-21_K.md`, `docs/MESSAGE_TO_TERMINAL_2026-11-21_F.md`.
+- **DONE, witnessed:** the box prints **5.215**. Backup of exactly the affected rows:
+  `backups/candles-1d4h-20261121-1952.csv`, 22,925,556 bytes, written 18:52 UTC (19:52 box time). **Keep it.**
+- **DONE, witnessed — `scripts.repair_candle_copies --apply --yes` on the thirteen instruments, 1d and 4h:**
+  **TOTAL deleted 36,623.** Every series printed `right-stamp rows unchanged`. **REPAIRED (wrong stamp 0 after):**
+  1d and 4h of US100, US30, LTC, EURUSD, USDJPY, USDCHF, AUDUSD, GBPUSD, NZDUSD, USDCAD, SOL, XRP — 24 series.
+  Deleted per series, 1d / 4h: US100 1,697 / 3,868 · US30 1,697 / 3,866 · LTC 823 / 683 · EURUSD 4,392 / 3,810 ·
+  USDJPY 941 / 3,810 · USDCHF 842 / 526 · AUDUSD 841 / 976 · GBPUSD 841 / 976 · NZDUSD 841 / 976 · USDCAD 275 /
+  826 · SOL 350 / 639 · XRP 350 / 640 · DXY 288 / 849.
+- **THE BACK-FILL DID WHAT WAS ASKED OF IT:** before it, 12,615 wrong-stamp rows had no right-stamp partner;
+  after it, NOT a copy was 0 in all 24 series outside DXY. Right-stamp counts equal what the bot side reported
+  stored (4h 13,000 on eight series; 1d 3,694 on US100 and US30).
+- **POPULATION BOUNDARY — 2026-11-21 18:52 UTC.** From this minute every reader of 1d and 4h on those twelve
+  instruments sees one bar per slot, and deeper history (4h 13,000 bars where about 8,700 stood). Market Outlook
+  should give US100, US30, EURUSD and USDJPY a call again at its next sweep — **NOT yet seen.**
+- **NOT YET — DXY 1d (32) and DXY 4h (15).** The partner holds another value: VOLUME only on 43 rows (28 daily,
+  15 on 4h); open or low as well on 4 dailies. Same prices, another tick count — consistent with the bot side's
+  reading (live rows of the U6 contract beside the Z6 history back-filled since). Not removed. **Shyam's
+  decision:** whether four identical prices are enough for DXY. Until then DXY reads SERIES FAULT.
+- **A LIMIT OF THE WORD "REPAIRED":** rows within two hours of a clock change were not judged — LTC 4h 16, SOL 4h
+  7, XRP 4h 7. Those three series may still hold a few doubled 4h bars in those hours.
+- **THE FIRST PLAN WOULD HAVE FAILED, AND THE RECORD SHOULD SAY HOW IT WAS CAUGHT.** On the morning of 21 November
+  this file proposed removing 11,855 "twins" judged by the European calendar. The bot side raised a doubt about
+  the calendar before anything ran; their log and our stored bars confirmed it; the audit was rebuilt on the
+  right rule; the reporter was corrected and re-sent the bars; only then was anything deleted. The first plan
+  would have removed right rows in four weeks of every year. Two sides and a refusal to delete on one witness.
+- **STILL OPEN AFTER THIS:**
+  1. **The gap weeks elsewhere** — every instrument outside the thirteen (GOLD, SILVER, BTC, ETH, NVDA, AAPL, ANT,
+     OIL …) on 4h and 1d, and EVERY instrument on 1h and below. On 4h and 1d the same back-fill and the same tool
+     will do it. On 1h and below a late bar sits on another bar's slot: that needs its own proof. Spec first.
+  2. **The reaction ledgers** (Shyam: after the repair is finished and witnessed). The COT ledger's assets are
+     GOLD, SILVER, BTC and ETH — none of them in today's thirteen. So item 1's 4h part comes before it.
+  3. **DXY's 47 rows** (his decision).
+  4. **The ✓/✗ on the WHY row still follows the bar count** (5.214, owed).
+  5. **v7 trade attribution by ticket** (his yes or no; 118 of 121 join).
+  6. Read with him when resolved: the Call Ledger; the layer's table at 20 days.
+
+---
+
 ## 2026-11-21 (18:50 UTC) — REPORTER 1.12.1 IS LIVE; THE BACK-FILL RAN (211,493 bars); BUILT: 5.215, THE CANDLE REPAIR TOOL. Shyam: "after finish then marge then give command"
 From the bot side's messages of 17:00 and 18:30 UTC, relayed by Shyam. Notes:
 `docs/MESSAGE_TO_BOT_SIDE_2026-11-21_J.md`, `docs/MESSAGE_TO_TERMINAL_2026-11-21_E.md`. **Nothing has been deleted.**
