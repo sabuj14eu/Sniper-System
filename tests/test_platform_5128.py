@@ -28,7 +28,8 @@ def test_hits_is_a_shared_snapshot_with_the_one_vocabulary(user_client, client, 
     assert S.warm_all() == {"evidence-lab": "inline", "hits-14": "inline",
                             "macro-engine": "inline",      # hits-30 is not sweep-warmed; macro-engine is (v5.136)
                             "lane-cells": "inline",        # v5.206: the desk's history cells, off the request path
-                            "lane-cells-v2": "inline"}     # v5.214: the same cells counted by plans, beside v1
+                            "lane-cells-v2": "inline",     # v5.214: the same cells counted by plans, beside v1
+                            "source-cards": "inline"}      # v5.217: the source cards' figures, off the request path
     # outside pytest: cold everywhere -> COMPUTING page, thread started; a stored row -> served by a cold worker
     monkeypatch.delenv("PYTEST_CURRENT_TEST", raising=False)
     HITS.reset()

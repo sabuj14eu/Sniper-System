@@ -36,6 +36,7 @@ from app.routers import (
     session_center,
     scanner_page,
     settings_bot,
+    source_cards,
     stocks,
     stocks_api,
     strategy_lab,
@@ -251,7 +252,8 @@ for module in (public, auth, dashboard, workspace, scanner_page, strategy_lab, f
                turning_points,       # v5.204 Turning Point test record (read-only; no forecast, no card)
                analyst_ledger,       # v5.208 Analyst Ledger (outside calls, recorded before their outcome)
                market_outlook,       # v5.209 Market Outlook (three questions from closed daily candles; read-only)
-               api_outlook):         # v5.210 outlook read routes (GET only; the Terminal's doors to three pages)
+               api_outlook,          # v5.210 outlook read routes (GET only; the Terminal's doors to three pages)
+               source_cards):        # v5.217 Source Cards (read-only; one card per trade source, never pooled)
     app.include_router(module.router)
 
 

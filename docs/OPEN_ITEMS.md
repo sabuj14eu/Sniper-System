@@ -1,3 +1,39 @@
+## 2026-11-21 (21:15 UTC) — BUILT: 5.217 — SOURCE CARDS (`/sources`). One card per trade source; v7 trades joined to their cell by ticket at read time. NOT YET SEEN ON THE BOX
+From Shyam's ask ("I want one page: make card — trade source name and win rate"), the bot side's
+`MESSAGE_TO_UI_SIDE_2026-11-21_SOURCE_CARDS.md`, and his words in this window: "Use the v7 ticket join" · "after
+finish marge and give command". Note sent: `docs/MESSAGE_TO_BOT_SIDE_2026-11-21_M.md`.
+- **BUILT, tested locally (1,930 pass), NOT witnessed on the box.** CHANGELOG 5.217 says what the page is. The
+  screenshots Shyam was given are from a LOCAL database seeded to the documented counts (121 / 118 / 3; 60 closed,
+  17 wins) — they prove the page, not the box's numbers.
+- **SHYAM'S YES FOR THE TICKET JOIN WAS USED FOR THIS PAGE ONLY, AND AT READ TIME.** `v7-ticket-join-v1` writes
+  nothing. Item "v7 trade attribution by ticket" of the entries below is therefore **STILL OPEN in its stored
+  form**: attribution-v1 gaining the ticket as a second v7 key (so `/routes`, the feed and the read API see v7
+  fills by route) is its own release on its own yes. Until then `/routes` still reads 0 v7 fills while `/sources`
+  shows them — two pages, two rules, each named on its page.
+- **A DIFFERENCE BETWEEN THE ASK AND THE SPEC, DECIDED FOR THE SPEC AND SAID TO SHYAM.** The message in this window
+  named GROUP B as "Macro Desk · Technical Desk · Positioning / COT Desk · News / Geopolitical Desk". No such four
+  desks produce plans on this platform: the only paper sources with plans and outcomes are the four lane engines
+  (scalp-v1, auto-v1, session-v1, swing-v1), which is what the bot side's message specifies. Built as specified.
+  Macro, COT and news here are evidence pages with no plan and no R; a card for each would read UNKNOWN on every
+  line. **His decision** if he wants them shown that way.
+- **FIRST THING TO READ ON THE BOX (finding if):**
+  1. the ticket line for 52834417 reads fewer matched than 118, or the unmatched list is not the three known
+     tickets plus trades opened since — the join or the mirror changed;
+  2. A3 does not read near 60 closed / 28 % (v7's journal, 21 Nov) — the two witnesses disagree;
+  3. a second card appears beside A2, A3 or A4 ("a second cell of this source") — rows that name a route but no
+     sensor; expected for 10–11 October, a finding if it is large;
+  4. the ticket line for 52901228 does not read about 250 of 253 — the stored v18 link moved;
+  5. the page takes more than a second (it should not: the figures are a snapshot) or says COMPUTING for more
+     than two minutes after a deploy.
+- **OWED BY THIS SIDE, each on Shyam's word:** (a) R per trade on GROUP A — needs the planned and placed stop and
+  the risk in money on v7's mirrored row (asked of the bot side, note M); until then GROUP A is money only and
+  lot sizes changed over the period; (b) paper R NET of spread for GROUP B — a new read model beside the gross
+  one, never an edit of the resolver; (c) each card cut in two halves by time, with n in each half, to see
+  whether a result holds on the later half; (d) a JSON read route for the Terminal, if it wants the cards.
+- **NOT THIS SIDE'S:** whether `auto-live-v1` keeps running, the stop, any gate. The page shows; a person decides.
+
+---
+
 ## 2026-11-21 (20:20 UTC) — BUILT: 5.216 — the feed's LIVE is not the market's OPEN (`display_state`); the repair judges rows beside a clock change. THE TERMINAL TRACED "LIVE ON SATURDAY" TO OUR WORD. THIS WINDOW HANDS OVER (`docs/NEXT_WINDOW_PROMPTS.md` §H)
 From the Terminal window's note, two notes of the bot side (19:10, 19:55 UTC), a screenshot, and Shyam's words:
 "after finish marge then hand off … Most time Invalidated. never see raddy or go trade" and, of the open list,
