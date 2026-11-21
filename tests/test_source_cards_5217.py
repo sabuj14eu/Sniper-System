@@ -184,7 +184,7 @@ def _card(a, cid, extra=False):
 
 def test_all_six_named_cards_appear_and_each_holds_only_its_own_trades(group_a):
     own = [c["id"] for c in group_a["cards"] if not c["extra"]]
-    assert own == ["A1", "A2", "A3", "A4", "A5", "A6"]
+    assert own == ["A1", "A2", "A3", "A4", "A5", "A6", "A7"], "v5.219: the lane engine is the seventh named card"
     a1, a2, a3, a4, a5 = (_card(group_a, k) for k in ("A1", "A2", "A3", "A4", "A5"))
     assert (a1["n"], a1["wins"], a1["net"], a1["login"]) == (20, 12, round(12 * 12.0 - 8 * 20.0, 2), V18)
     assert (a2["n"], a2["wins"], a2["evidence"]) == (3, 3, "UNPROVEN")
@@ -301,11 +301,14 @@ def test_state_comes_from_the_heartbeat_and_a_stale_heartbeat_is_unknown():
     from app.services.source_cards import gate_words
 
     brain = {"state": "RUNNING", "age_min": 4, "note": "council reported running at its last post"}
-    card = lambda slot, **kw: {"slot": slot, "engine": kw.get("engine", ""), "route": kw.get("route", "")}  # noqa: E731
+    card = lambda slot, **kw: {"slot": slot, "engine": kw.get("engine", ""),  # noqa: E731
+                               "route": kw.get("route", "independent_bot" if slot in ("A3", "A7") else "")}
     council = {"state": "MEASURED", "mode": "council", "age_s": 120, "at": NOW, "independent_engines": ["auto-live-v1"]}
     assert gate_words(card("A2"), council, brain)["state"] == "ARMED"
     assert gate_words(card("A4"), council, brain)["state"] == "REFUSED BY THE GATE"
-    assert gate_words(card("A3", engine="auto-live-v1"), council, brain)["state"] == "ARMED"
+    # v5.219 — the gate lists the engine: that is REGISTERED. Whether it is armed is another fact (below).
+    assert gate_words(card("A3", engine="some-engine-v9"), {**council, "independent_engines": ["some-engine-v9"]},
+                      brain)["state"] == "REGISTERED — ARM NOT REPORTED"
     assert gate_words(card("A3", engine="other-v1"), council, brain)["state"] == "REFUSED BY THE GATE"
     assert gate_words(card("A5"), council, brain)["state"] == "HISTORY ONLY"
     assert "2 min" in gate_words(card("A2"), council, brain)["heartbeat"]
@@ -424,7 +427,7 @@ def test_the_page_shows_every_group_every_card_and_no_control(user_client, store
         assert r.status_code == 200, r.text[:400]
         page = _block(r.text)
         # acceptance 1–3: six A cards, four B cards, C apart and after both
-        for cid in ("A1", "A2", "A3", "A4", "A5", "A6", "B1", "B2", "B3", "B4", "C1", "C2"):
+        for cid in ("A1", "A2", "A3", "A4", "A5", "A6", "A7", "B1", "B2", "B3", "B4", "C1", "C2"):
             assert f'data-card="{cid}"' in page, cid
         assert page.index('id="group-a"') < page.index('id="group-b"') < page.index('id="group-c"')
         assert "GROUP A — DEMO EXECUTION SOURCES" in page and "GROUP B — PAPER SOURCES" in page
@@ -432,7 +435,7 @@ def test_the_page_shows_every_group_every_card_and_no_control(user_client, store
         assert "13132434" in page and "Evidence layer" in page
         # acceptance 4 and 6: every source card carries its own rows, interval and break-even
         cards = re.findall(r'<div class="sc-card.*?(?=<div class="sc-card|<div id="sc-tickets"|</section>)', page, re.S)
-        assert len(cards) >= 10
+        assert len(cards) >= 11
         for c in cards:
             for label in ("Signal born", "Final decision", "Account", "State now", "Heartbeat age", "Wins",
                           "Win rate", "95 % interval (Wilson)", "Break-even win rate", "Net result",
@@ -450,7 +453,16 @@ def test_the_page_shows_every_group_every_card_and_no_control(user_client, store
         assert 'id="sc-autolive"' in a3 and "NOT</b> the performance of the original auto-v1 lane" in a3
         assert "1.00 ATR" in a3 and "2.90 ATR" in a3 and "not a forecast" in a3
         assert page.count('id="sc-autolive"') == 1
-        assert "ARMED" in a3 and "REFUSED BY THE GATE" in next(c for c in cards if 'data-card="A4"' in c)
+        assert "PAUSED — DECLARED, NOT MEASURED" in a3, "v5.219: registered at the gate is not armed"
+        assert "REFUSED BY THE GATE" in next(c for c in cards if 'data-card="A4"' in c)
+        # v5.219 — the lane engine's own card, with what it is NOT, and the pointer on its paper lanes
+        a7 = next(c for c in cards if 'data-card="A7"' in c)
+        assert "lane-live-v3" in a7 and 'id="sc-lanelive"' in a7 and "enters at MARKET" in a7
+        assert "12 h / 24 h horizon" in a7 and "never added" in a7 and "by alignment" in a7
+        assert "REFUSED BY THE GATE" in a7, "this heartbeat registers auto-live-v1 only"
+        assert page.count('id="sc-lanelive"') == 1
+        b1 = next(c for c in cards if 'data-card="B1"' in c)
+        assert "lane-live-v3 (card A7)" in b1 and "Neither is a forecast of the other" in b1
         assert ">PAPER<" in next(c for c in cards if 'data-card="B1"' in c)
         # acceptance 9: nothing on the page can be pressed, typed into or sent
         for tag in ("<button", "<form", "<input", "<select", "<textarea", "onclick", "method=", "<a "):
@@ -612,3 +624,123 @@ def test_a_sensor_that_has_posted_and_a_cell_of_its_own_render_strictly(group_a,
     out = templates.env.overlay(undefined=StrictUndefined).from_string(body).render(p=p)
     assert out.count('class="sc-card') == len(cards) and "a second cell of this source" in out
     assert "Rows this sensor has posted to the platform" in out and ">7<" in out
+
+
+# ── v5.219 — a second engine behind the same door, and REGISTERED is not ARMED ───────────────────────
+
+def test_the_lane_engine_has_its_own_card_and_is_never_pooled_with_auto_live():
+    """Bot side, 2026-11-21: `independent_bot × LANELIVE`, engine lane-live-v3. Same door as auto-live-v1,
+    another engine, another stop — its own card. An engine the page has no name for is shown under its
+    OWN name, never under another engine's."""
+    from app.services.source_cards import build_group_a
+
+    orders, trades = {}, []
+
+    def put(i, net, engine, sensor, alignment="", lane="", symbol="SILVER", side="SELL", day=1):
+        o = _order("independent_bot", engine, sensor, f"LL-{i}")
+        orders[str(i)] = {**o, "alignment": alignment, "lane": lane}
+        trades.append({**_t(i, str(i), net, day=day), "symbol": symbol, "direction": side})
+
+    for i in range(5):
+        put(i, 20.0, "auto-live-v1", "AUTOLIVE")
+    put(10, 30.0, "lane-live-v3", "LANELIVE", "WITH-TREND", "scalp-v1", day=10)       # October
+    put(11, -10.0, "lane-live-v3", "LANELIVE", "WITH-TREND", "scalp-v1", day=10)
+    put(12, -10.0, "lane-live-v3", "LANELIVE", "AGAINST-BIAS", "auto-v1", day=35)     # November
+    put(13, 15.0, "lane-live-v3", "LANELIVE", "", "scalp-v1", symbol="GOLD", side="BUY", day=35)
+    put(20, 5.0, "other-engine-v2", "OTHER")
+    a = build_group_a(trades, dict(INFO7), [], dict(INFO18), orders, {}, {}, NO_MT5)
+    a3, a7 = _card(a, "A3"), _card(a, "A7")
+    assert (a3["n"], a3["engine"]) == (5, "auto-live-v1")
+    assert (a7["n"], a7["wins"], a7["net"], a7["engine"]) == (4, 2, 25.0, "lane-live-v3")
+    assert a7["technical"] == "independent_bot × engine lane-live-v3 × LANELIVE" and a7["evidence"] == "UNPROVEN"
+    other = _card(a, "A3", extra=True)
+    assert other["name"] == "v7 · engine other-engine-v2" and other["n"] == 1, "never under auto-live-v1's name"
+    # the cuts the bot side asked for: alignment and month, n in EVERY cell — and what the row did not say
+    by = {c["title"].split(" ")[1]: {r["label"]: r for r in c["rows"]} for c in a7["cuts"]}
+    assert [r for r in by["alignment"]] == ["WITH-TREND", "AGAINST-BIAS", "UNKNOWN", "NOT RECORDED"]
+    assert (by["alignment"]["WITH-TREND"]["n"], by["alignment"]["WITH-TREND"]["wins"]) == (2, 1)
+    assert by["alignment"]["AGAINST-BIAS"]["n"] == 1 and by["alignment"]["UNKNOWN"]["n"] == 0
+    assert by["alignment"]["UNKNOWN"]["win_rate"] is None, "an empty cell is printed with n 0 and UNKNOWN"
+    assert by["alignment"]["NOT RECORDED"]["n"] == 1, "a row with no alignment is not guessed from its side"
+    months = by["calendar"]
+    assert sorted(months) == ["2026-10", "2026-11"] and (months["2026-10"]["n"], months["2026-11"]["n"]) == (2, 2)
+    assert set(by["lane"]) == {"scalp-v1 · SILVER · SELL", "auto-v1 · SILVER · SELL", "scalp-v1 · GOLD · BUY"}
+    assert all(r["evidence"] == "UNPROVEN" for rows in by.values() for r in rows.values())
+    assert a3["cuts"] == [], "only the lane engine's card is cut; auto-live-v1's rows carry no alignment"
+
+
+def test_registered_at_the_gate_is_not_armed_and_a_declared_word_is_marked_and_can_be_withdrawn():
+    """5.217 printed ARMED for an engine the gate merely lists. The heartbeat's `independent_engines` says
+    REGISTERED; armed or dry is another .env switch. Measured (`engine_arm`) wins; otherwise the page
+    prints what was declared, marked NOT MEASURED; a declared pause dies when a row arrives after it."""
+    from app.services.source_cards import ARM_KEY, engine_state, gate_words
+
+    both = ["auto-live-v1", "lane-live-v3"]
+    v1 = {"slot": "A3", "route": "independent_bot", "engine": "auto-live-v1", "decisions": {"last": "2026-11-20T09:00:00+00:00"}}
+    v3 = {"slot": "A7", "route": "independent_bot", "engine": "lane-live-v3", "decisions": {"last": None}}
+    # nothing measured: the declaration, said to be one
+    s1, s3 = engine_state(v1, both, None), engine_state(v3, both, None)
+    assert s1["state"] == "PAUSED — DECLARED, NOT MEASURED" and "AUTO_LIVE_ARM=0" in s1["state_from"]
+    assert s3["state"] == "ARMED — DECLARED, NOT MEASURED" and "LANE_LIVE_ARM=1" in s3["state_from"]
+    assert "does not report an engine's arm" in s1["state_note"] and "21 Nov 2026" in s1["state_from"]
+    # a decision row from the "paused" engine AFTER the declaration: a dry engine posts nothing
+    woke = {**v1, "decisions": {"last": "2026-11-24T10:00:00+00:00"}}
+    assert engine_state(woke, both, None)["state"] == "UNKNOWN"
+    assert "no longer holds" in engine_state(woke, both, None)["state_note"]
+    # the heartbeat's own word outranks any declaration, in both directions
+    assert engine_state(v1, both, {"auto-live-v1": "dry"})["state"] == "PAUSED (DRY RUN)"
+    assert engine_state(v1, both, {"auto-live-v1": "armed"})["state"] == "ARMED"
+    assert engine_state(v3, both, {"lane-live-v3": "dry"})["state"] == "PAUSED (DRY RUN)"
+    assert engine_state(woke, both, {"auto-live-v1": "armed"})["state"] == "ARMED"
+    # the gate still comes first, and a heartbeat that lists nothing knows nothing
+    assert engine_state(v3, ["auto-live-v1"], {"lane-live-v3": "armed"})["state"] == "REFUSED BY THE GATE"
+    assert engine_state(v3, "NOT REPORTED", None)["state"] == "UNKNOWN"
+    # through the page's own door: measured heartbeat carries the key; a stale one says nothing at all
+    fresh = {"state": "MEASURED", "mode": "council", "age_s": 60, "at": NOW, "independent_engines": both,
+             ARM_KEY: {"lane-live-v3": "armed", "auto-live-v1": "dry"}}
+    assert gate_words(v3, fresh, {})["state"] == "ARMED" and "60 s old" in gate_words(v3, fresh, {})["heartbeat"]
+    assert gate_words(v1, fresh, {})["state"] == "PAUSED (DRY RUN)"
+    assert gate_words(v3, {**fresh, "state": "STALE"}, {})["state"] == "UNKNOWN"
+
+
+def test_the_lane_engines_rows_reach_their_card_from_the_mirror_and_the_heartbeat_arms_it(client, user_client, stored):
+    """End to end on stored rows: a LANELIVE decision row with the new append-only keys, its trade by
+    ticket, and a heartbeat that says which engine is armed and which runs dry."""
+    from app.database import SessionLocal
+    from app.models.trading import MT5Account, Trade
+    from app.models.user import User
+    from app.services import snapshots as S
+    from app.services.source_cards import compute
+
+    db, _before, acc_id = stored
+    me = db.query(User).first()
+    t0 = datetime.now(timezone.utc) - timedelta(days=2)
+    db.add(Trade(user_id=me.id, account_id=acc_id, ticket="52190001", symbol="SILVER", direction="SELL", lots=0.3,
+                 entry_price=30.0, status="closed", profit=21.0, commission=-1.0, swap=0.0, open_time=t0,
+                 close_time=t0 + timedelta(hours=1)))
+    db.commit()
+    _v7(client, "SC5217-LL-scalp-v1-SELL-SILVER-1", "SILVER", "executed", route="independent_bot",
+        engine="lane-live-v3", sensor_system="LANELIVE", type="LANE_PULLBACK", order_id=52190001,
+        lane="scalp-v1", level=30.05, plan_rr=2.1, alignment="WITH-TREND", bias_word="bearish", bias_state="FRESH")
+    out = S.one_shape(compute(db, v7_login=V7, v18_login=V18))
+    a7 = _card({"cards": out["group_a"]}, "A7")
+    assert (a7["n"], a7["wins"], a7["net"], a7["sensor"]) == (1, 1, 20.0, "LANELIVE")
+    assert _card({"cards": out["group_a"]}, "A3")["n"] == 2, "auto-live-v1's two trades are still only its own"
+    with_trend = next(r for r in a7["cuts"][0]["rows"] if r["label"] == "WITH-TREND")
+    assert (with_trend["n"], with_trend["net"]) == (1, 20.0)
+    assert a7["cuts"][2]["rows"][0]["label"] == "scalp-v1 · SILVER · SELL"
+    d2 = SessionLocal()
+    try:
+        _clear_heartbeats(d2)
+        _heartbeat(user_client, source_gate="council", independent_engines=["auto-live-v1", "lane-live-v3"],
+                   engine_arm={"lane-live-v3": "armed", "auto-live-v1": "dry"})
+        html = _block(user_client.get("/sources").text)
+        cards = re.findall(r'<div class="sc-card.*?(?=<div class="sc-card|<div id="sc-tickets"|</section>)', html, re.S)
+        a7_html = next(c for c in cards if 'data-card="A7"' in c)
+        a3_html = next(c for c in cards if 'data-card="A3"' in c)
+        assert '<b class="sc-state">ARMED</b>' in a7_html and "the v7 heartbeat&#39;s engine_arm" in a7_html
+        assert '<b class="sc-state">PAUSED (DRY RUN)</b>' in a3_html
+        assert "DECLARED" not in a7_html and "DECLARED" not in a3_html, "a measured word needs no quotation"
+    finally:
+        _clear_heartbeats(d2)
+        d2.close()

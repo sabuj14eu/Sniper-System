@@ -1,3 +1,37 @@
+## 5.219 — SOURCE CARDS: the lane engine `lane-live-v3` has its own card (A7); REGISTERED at the gate is not ARMED; a lane engine's trades cut by alignment and month
+
+**No schema change. No migration.** No gate, threshold, lane decision or engine changes. Only `/sources` is
+touched; nothing is written. Deploying deletes nothing. Carries the 5.218 fix (the box may still run 5.217).
+
+    cd /srv/brotherbot && git pull --ff-only && docker compose build --no-cache app && docker compose up -d app && sleep 60 && docker compose exec -T app python -c "import app; print(app.__version__)"
+
+From the bot side's message of 2026-11-21 ~22:40 UTC, relayed by Shyam ("also update this"): his decision — v7
+trades the lane plan directly on demo, no shadow; `lane-live-v3` armed on 52834417; `auto-live-v1` paused (dry).
+
+- **A7 — `v7 · lane engine (lane-live-v3)`**, cell `independent_bot × engine lane-live-v3 × LANELIVE`. Its own
+  card, never pooled with `auto-live-v1` (same door, another engine, another stop). An engine the page has no
+  name for is a second cell under ITS OWN name (`v7 · engine <name>`), never under auto-live-v1's.
+- **What it is NOT, printed above its numbers** (quoted from the bot side, dated): it enters at MARKET after the
+  touching bar closes (`entry` is that close; the lane's level is `level`) and has no 12 h / 24 h horizon, so its
+  record is not the paper lane's. The paper cards of scalp-v1 and auto-v1 carry the pointer the other way: which
+  demo engines trade this lane's idea, and that neither record is a forecast of the other.
+- **Cut by alignment, by month, and by lane × symbol × side — n in every cell** (`trade_cuts`). The alignment
+  is the word v7 wrote on its own decision row (`alignment`, one of the seven append-only keys of v7 `cfd6b39`);
+  a row that carries none reads NOT RECORDED, never guessed from the side. Every line has its own Evidence
+  word; a line under 20 is counts only. An empty cell is printed with n 0 and UNKNOWN.
+- **A FAULT OF 5.217, FIXED: "ARMED" MEANT "REGISTERED".** The heartbeat's `independent_engines` lists what the
+  source gate lets through. Whether an engine is armed or runs dry is a second switch on the bot box
+  (`AUTO_LIVE_ARM`, `LANE_LIVE_ARM`) that the heartbeat does not carry — and tonight both engines are registered
+  while one is dry. 5.217 and 5.218 would have printed ARMED on the paused `auto-live-v1`. Now (`engine_state`):
+  the heartbeat's own `engine_arm` ({engine: "armed" | "dry"}) decides when the bot sends it (asked, append-only)
+  — ARMED or PAUSED (DRY RUN); without it the card prints what was DECLARED, with who said it and when, as
+  `PAUSED — DECLARED, NOT MEASURED` / `ARMED — DECLARED, NOT MEASURED`; an engine with no declaration reads
+  `REGISTERED — ARM NOT REPORTED`. **A declared pause is withdrawn (UNKNOWN) the moment a decision row from that
+  engine arrives after it** — a dry engine posts nothing. A stale heartbeat is UNKNOWN as before.
+- Stored times are normalised to UTC (`_iso`), so a month or a day cut is UTC whatever zone the database
+  session returns.
+- Tests: 3 new, 3 moved with their reason (seven named cards; REGISTERED is not ARMED). 26 in the file.
+
 ## 5.218 — FIX: `/sources` answered 500 on the box (the session caller's card lacked one key); every card now has ONE shape
 
 **No schema change. No migration.** No gate, threshold, lane decision or engine changes. Only `/sources` is

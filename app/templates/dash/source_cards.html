@@ -18,12 +18,21 @@
   {% if c.slot == 'A3' and not c.extra %}
   <div id="sc-autolive" class="mt-3 mb-1 rounded-lg border-2 border-amber-600 bg-amber-950/30 p-3 text-[11px] text-amber-100">
     <b class="block text-amber-300">READ THIS BEFORE THE NUMBER — <code>auto-live-v1</code> is not the <code>auto-v1</code> lane.</b>
-    <code>auto-live-v1</code> is v7's own copy of the auto-v1 lane's idea, running inside the v7 bot and placing real orders on the demo account.
+    <code>auto-live-v1</code> is v7's own copy of the auto-v1 lane's idea, running inside the v7 bot. The trades counted here are real orders it placed on the demo account.
     It is not the lane's trade: the engine asks for a stop of <b>{{ p.autolive.asked_stop_atr }} ATR</b> and v7's stop engine placed about <b>{{ p.autolive.placed_stop_atr }} ATR</b>,
     so reward-to-risk is about {{ p.autolive.rr_placed }} where the design says {{ p.autolive.rr_design }}.
     <span class="block mt-1 text-amber-200/80">Those stop figures are quoted from {{ p.autolive.source }} on {{ p.autolive.date }} — this platform does not store a stop in ATR, so it cannot recompute them. The same journal read: {{ p.autolive.journal }}.</span>
     <span class="block mt-1">This card's win rate ({% if c.win_rate is none %}UNKNOWN{% else %}{{ '%.1f' | format(c.win_rate) }} % of {{ c.n }} closed{% endif %}) belongs only to this route's own execution record.
     It is <b>NOT</b> the performance of the original auto-v1 lane, and the lane's paper record (its own card in GROUP B) is <b>not a forecast</b> of this engine. The two records are kept completely apart.</span>
+  </div>
+  {% endif %}
+  {% if c.slot == 'A7' and not c.extra %}
+  <div id="sc-lanelive" class="mt-3 mb-1 rounded-lg border-2 border-amber-600 bg-amber-950/30 p-3 text-[11px] text-amber-100">
+    <b class="block text-amber-300">READ THIS BEFORE THE NUMBER — <code>lane-live-v3</code> trades the lanes' plan, and it is still not the paper trade.</b>
+    What it is: {{ p.lanelive.what }}. {{ p.lanelive.gate | capitalize }}.
+    <span class="block mt-1"><b>What is NOT the paper trade:</b> {{ p.lanelive.not_paper }}.</span>
+    <span class="block mt-1">So this card's record is its own. The paper cards of the same lanes (GROUP B) are <b>not a forecast</b> of it, and it is <b>never added</b> to <code>auto-live-v1</code>: same door, another engine, another stop.</span>
+    <span class="block mt-1 text-amber-200/80">Quoted from {{ p.lanelive.source }}, {{ p.lanelive.date }} — the platform has checked none of it against a filled order yet.</span>
   </div>
   {% endif %}
   <dl class="mt-3">
@@ -47,6 +56,25 @@
   <p class="mt-1 text-[10px] text-slate-500">What the number contains: {{ c.costs }}.</p>
   <p class="mt-1 text-[10px] text-slate-500">What kind of record: {{ c.record }}.</p>
   {% if c.state_note %}<p class="mt-1 text-[10px] text-slate-500">State: {{ c.state_note }}.</p>{% endif %}
+  {% if c.twin_note %}<p class="sc-twin mt-2 text-[11px] text-slate-300">{{ c.twin_note }}</p>{% endif %}
+  {% if c.cuts %}
+  <div class="sc-cuts mt-3">
+    <div class="text-[11px] text-slate-300">This card's closed trades, cut — every line is its own sample with its own count; a line under 20 is counts only.</div>
+    {% for cut in c.cuts %}
+    <div class="overflow-x-auto"><table class="mt-2 w-full text-[10px]">
+      <thead class="text-slate-500"><tr><th class="text-left">{{ cut.title }}</th><th class="text-right">closed</th><th class="text-right">wins</th><th class="text-right">win %</th><th class="text-right">interval</th><th class="text-right">break-even</th><th class="text-right">net</th><th class="text-left pl-2">evidence</th></tr></thead>
+      <tbody>{% for r in cut.rows %}
+        <tr class="border-t border-slate-800 text-slate-300"><td>{{ r.label }}</td><td class="text-right">{{ r.n }}</td><td class="text-right">{{ r.wins }}</td>
+          <td class="text-right">{% if r.win_rate is none %}UNKNOWN{% else %}{{ '%.1f' | format(r.win_rate) }}{% endif %}</td>
+          <td class="text-right">{% if r.ci %}{{ '%.0f' | format(r.ci[0]) }}–{{ '%.0f' | format(r.ci[1]) }}{% else %}UNKNOWN{% endif %}</td>
+          <td class="text-right">{% if r.break_even is none %}UNKNOWN{% else %}{{ '%.1f' | format(r.break_even) }}{% endif %}</td>
+          <td class="text-right">{% if r.net is none %}UNKNOWN{% else %}{{ '%+.2f' | format(r.net) }}{% endif %}</td>
+          <td class="pl-2">{{ r.evidence }}</td></tr>{% endfor %}
+        {% if not cut.rows %}<tr class="border-t border-slate-800 text-slate-500"><td colspan="8">no closed trade yet — nothing to cut</td></tr>{% endif %}
+      </tbody></table></div>
+    {% endfor %}
+  </div>
+  {% endif %}
 
 
   {% if c.decisions %}

@@ -1,3 +1,37 @@
+## 2026-11-21 (23:00 UTC) — SHYAM'S DECISION, RECORDED: v7 TRADES THE LANE PLAN DIRECTLY ON DEMO, NO SHADOW (`lane-live-v3` armed; `auto-live-v1` paused). BUILT: 5.219. THE 500 IS CONFIRMED BY THE BOX'S OWN LOG
+From Shyam's paste and the bot side's message of about 22:40 UTC. Note: `docs/MESSAGE_TO_BOT_SIDE_2026-11-21_O.md`.
+- **WITNESSED (his paste):** the box runs **5.217**, and the error on `/sources` is
+  `jinja2.exceptions.UndefinedError: 'dict object' has no attribute 'per'` at `source_cards.html` line 40 — the
+  fault 5.218 fixed, and the only one the log names. Not an old command and not an old branch. **5.218 was NOT
+  deployed; 5.219 carries it.**
+- **HIS DECISION (bot side's record; his words in their repository: "no need paper or shadow sir need to direct
+  trade this all account demo"):** `lane-live-v3` is ARMED on demo account 52834417 on both sides, cells SILVER
+  scalp and auto, US100 scalp, GOLD scalp; `auto-live-v1` runs dry from the same evening. This side had
+  recommended a shadow route first (entry of 21:50 UTC below). He decided otherwise, on demo. It is recorded
+  and not argued again. What it changes for this side: EVIDENCE AUTHORITY asks for v7's own filled trades —
+  these will be the first on the lanes' plan. **The card starts at n = 0 and reads UNPROVEN until 20.**
+- **BUILT IN 5.219:** card A7 for the engine; its "not the paper trade" sentence; the cuts by alignment and
+  month; and a fault of ours — 5.217 printed ARMED for an engine the gate merely lists. CHANGELOG 5.219.
+- **THE WORD "PAUSED" ON `auto-live-v1` IS A QUOTATION UNTIL THE HEARTBEAT CARRIES THE ARM.** The page prints
+  `PAUSED — DECLARED, NOT MEASURED` from `source_cards.DECLARED_ARM` (the bot side's record of his paste:
+  `AUTO_LIVE_ARM=0`). **Asked of the bot side (note O): `engine_arm` on the heartbeat.** Until then: if the arm
+  is flipped on the box, this constant is wrong until someone edits it — the page withdraws a declared pause
+  when a row arrives after it, but it cannot notice a declared ARMED engine going dry. **Finding if:** A3 reads
+  UNKNOWN with "the declaration no longer holds" — `auto-live-v1` has posted again.
+- **FIRST THING TO READ AFTER THE SUNDAY OPEN:** the first LANELIVE order on A7 — joined by ticket (the bot side
+  says the join and the comment are unchanged), its `alignment` filled, and on the bot side's K6 block the stop
+  asked equal to the stop placed. **Finding if:** a LANELIVE trade is on the unmatched list, or its line under
+  "by alignment" reads NOT RECORDED after the bot restart that carries the seven keys.
+- **TO THE TERMINAL (`docs/MESSAGE_TO_TERMINAL_2026-11-21_H.md`):** the bot side asked it to name the sender on
+  LANELIVE trades "as for the other sensors". Checked in our code: `/api/v1/trades` gives a v7 trade no
+  `signal_id` and no sensor, and `/api/v1/signals` carries `system` only — so from our routes the Terminal
+  cannot name a v7 trade's sender today, for any sensor. **Offered, NOT built: an append-only `sender` object on
+  `/api/v1/trades` from the same read-time ticket join. Shyam's yes or no.**
+- **OWED, unchanged:** his pastes of the 5.219 deploy and the read-only card block; R per trade on GROUP A
+  (needs the stop and the risk on the row — `level`, `plan_rr` and `entry_dist_atr` now arrive for v3).
+
+---
+
 ## 2026-11-21 (22:10 UTC) — A FAULT OF OURS: `/sources` ANSWERED 500 ON THE BOX AFTER THE 5.217 DEPLOY. FIXED IN 5.218; NOT YET SEEN ON THE BOX
 From Shyam's paste: `Internal Server Error - https://app.signalmesh.dev/sources`.
 - **WHAT HAPPENED.** 5.217 was deployed (his paste implies it; the version line itself was not pasted back) and

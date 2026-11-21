@@ -1079,6 +1079,21 @@ Read this after §15b; where it disagrees with older sections, this wins.
   crash in a `format` — the first hides the fault, the second ships it.
 - **State:** 5.218 built and merged on Shyam's standing word for this page; not witnessed on the box.
 
+## 15m. ADDENDUM — v5.219 (2026-11-21, 23:00 UTC): A SECOND ENGINE BEHIND ONE DOOR; REGISTERED IS NOT ARMED
+
+- **State.** Shyam decided: v7 trades the lane plan directly on demo (`lane-live-v3`, armed), `auto-live-v1` dry.
+  `/sources` has seven demo cards (A7 is the lane engine). 5.218 was never deployed; 5.219 carries it. Not
+  witnessed on the box.
+- **The word that carried two facts.** `independent_engines` on the heartbeat is the gate's list (REGISTERED).
+  ARMED or DRY is another switch the heartbeat does not send. 5.217 printed ARMED for the first. Found by reading
+  the bot side's `core/v7_status.py` and `lane_live.py` before writing the card they asked for — the message
+  said "the auto-live-v1 card reads PAUSED" and nothing the platform stores could have said so.
+- **A declared state is allowed only marked as one.** `DECLARED_ARM` holds who said it and when; the card prints
+  `… — DECLARED, NOT MEASURED`, and a declared pause is withdrawn by a later row. Delete the constant when the
+  heartbeat carries `engine_arm` (asked, note O).
+- **His decision went against this side's advice (shadow first). It is his, on demo; record it, build for it,
+  do not reopen it.** The card will say what the trades say.
+
 ## 16. PASTE THIS AS THE FIRST MESSAGE OF THE NEW WINDOW (written for v5.200, 2026-11-10; the box is at 5.201 — read §15b, and for the two defined jobs use docs/NEXT_WINDOW_PROMPTS.md instead)
 
 > You are continuing the PLATFORM session for the Brother Bot / Sniper System (SignalMesh) — the UI side, plus
