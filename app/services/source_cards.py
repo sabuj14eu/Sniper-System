@@ -62,6 +62,31 @@ ROUTE_COUNCIL_DIRECT = "council"          # the brain's own dispatch to its own 
 SENSOR_PINE, SENSOR_MT5, SENSOR_AUTOLIVE = "BSv18", "BSmt5", "AUTOLIVE"
 SENSOR_SESSION_CALLER = "session_caller"
 ENGINE_AUTOLIVE = "auto-live-v1"
+# v5.219 — a second engine behind the same door (bot side, 2026-11-21, Shyam's decision): v7 trades the
+# desk lanes' own plan on the demo account. Same route (independent_bot), another engine, another stop:
+# its own card, never pooled with auto-live-v1.
+ENGINE_LANELIVE, SENSOR_LANELIVE = "lane-live-v3", "LANELIVE"
+INDEPENDENT_SLOTS = {ENGINE_AUTOLIVE: "A3", ENGINE_LANELIVE: "A7"}
+# Which demo engines trade a paper lane's idea — printed on the lane's card so nobody reads one record
+# as the other.
+LIVE_TWINS = {"scalp-v1": (ENGINE_LANELIVE,), "auto-v1": (ENGINE_AUTOLIVE, ENGINE_LANELIVE)}
+# THE GATE'S WORD IS NOT THE ENGINE'S WORD. The heartbeat's `independent_engines` lists the engines the
+# source gate lets through (REGISTERED). Whether an engine is ARMED or runs DRY is a second .env switch
+# on the bot box (AUTO_LIVE_ARM, LANE_LIVE_ARM) that the heartbeat does not carry. 5.217 printed ARMED
+# for "registered": one word, two facts. The page now reads the arm from the heartbeat when it is there
+# (`engine_arm`: {engine: "armed" | "dry"}, asked of the bot side, append-only) and otherwise prints
+# what was DECLARED, with who said it and when, marked NOT MEASURED — and withdraws a declared pause
+# the moment a decision row from that engine arrives after it (a dry engine posts nothing).
+ARM_KEY = "engine_arm"
+DECLARED_ARM = {
+    ENGINE_AUTOLIVE: {"word": "PAUSED", "at": "2026-11-21T22:40:00+00:00",
+                      "source": "the bot side's record of Shyam's paste on the box (AUTO_LIVE_ARM=0): the "
+                                "engine runs dry and places nothing"},
+    ENGINE_LANELIVE: {"word": "ARMED", "at": "2026-11-21T22:40:00+00:00",
+                      "source": "the bot side's record of Shyam's paste on the box (LANE_LIVE_ARM=1): it "
+                                "places demo orders from the next market open"},
+}
+REGISTERED_ONLY = "REGISTERED — ARM NOT REPORTED"
 
 # What is inside a card's number, and what kind of record it is — the two things a win rate cannot say.
 COSTS_A = ("net of commission and swap, at the prices the demo broker filled — spread and slippage are "
@@ -83,6 +108,19 @@ AUTOLIVE_QUOTE = {
     "rr_placed": "1.72", "rr_design": "5.06",
     "journal": "60 closed, 17 wins (28.3 %), net −436.10",
 }
+# What the lane engine is and is NOT, in the bot side's own words (lane_live.py and its message of
+# 2026-11-21 ~22:40 UTC). Quoted with source and date; the platform checks none of it yet.
+LANELIVE_QUOTE = {
+    "source": "the bot side (lane_live.py, and its message relayed by Shyam)", "date": "2026-11-21",
+    "what": ("the desk lanes' own arithmetic on closed 15m bars (scalp-v1: the last 12 bars' range; auto-v1: "
+             "the last 40) — stop 1.0 ATR beyond the level, target the far end of the range; the stop is placed "
+             "verbatim (sl_method engine_verbatim)"),
+    "not_paper": ("it enters at MARKET after the touching bar closes (its entry is that bar's close; the lane's "
+                  "level travels beside it as `level`), and it has no 12 h / 24 h horizon — a paper plan fills at "
+                  "the level with a limit and is closed at its horizon"),
+    "gate": "a candidate against a FRESH bias on the platform's desk is refused; an unknown bias blocks nothing",
+}
+
 # What the box printed when the join was first counted (read-only, platform 5.212). A dated witness,
 # printed beside the page's own live count so a later disagreement is visible, never used as a number.
 JOIN_WITNESS = {"at": "2026-11-21 01:10 UTC", "expected": 121, "matched": 118, "unmatched": 3,
@@ -98,8 +136,9 @@ def _aware(ts):
 
 
 def _iso(ts) -> str | None:
+    """UTC, whatever zone the database session hands back — a month or a day cut on this string is UTC."""
     ts = _aware(ts)
-    return ts.isoformat() if ts is not None else None
+    return ts.astimezone(timezone.utc).isoformat() if ts is not None else None
 
 
 def _parse(s) -> datetime | None:
@@ -174,7 +213,7 @@ CARD_EXTRAS = {"id": "", "slot": "", "group": "", "name": "", "extra": False, "t
                "costs": UNKNOWN, "record": UNKNOWN, "currency": "", "first": None, "last": None,
                "open_now": 0, "other_status": 0, "trades": 0, "decisions": None, "sensor_rows": None,
                "symbols": [], "proposed": None, "last_written": None, "days": None, "days_floor": DAYS_FLOOR,
-               "bars": None, "evidence_why": ""}
+               "bars": None, "evidence_why": "", "cuts": [], "twin_note": ""}
 
 
 ACCOUNT_SHAPE = {"login": "", "rows": 0, "names": [], "currency": "", "trade_mode": None,
@@ -219,6 +258,10 @@ def merge_order_rows(rows: list[dict]) -> dict:
             "sensor": sensors[0] if sensors else UNKNOWN,
             "signal_ids": sorted({r["signal_ref"] for r in rows if r["signal_ref"]}),
             "comments": sorted({r["broker_comment"] for r in rows if r["broker_comment"]}),
+            # v5.219 — what a lane engine's row says of its own plan (append-only keys); the first row
+            # that speaks is the decision, a later row (a close) that is silent takes nothing away
+            "alignment": next((r["alignment"] for r in rows if r.get("alignment")), ""),
+            "lane": next((r["lane"] for r in rows if r.get("lane")), ""),
             "rows": len(rows), "conflict": conflict}
 
 
@@ -248,7 +291,8 @@ def join_v7_trade(trade: dict, orders: dict[str, dict]) -> dict:
                             f"trade's broker comment {comment!r}; two keys disagree, joined to nothing")}
     engine = (o["engine"] or "UNSTATED") if o["route"] == "independent_bot" else ""
     return {"cell": (o["route"], engine, o["sensor"]),
-            "comment_check": check, "signal_ids": o["signal_ids"]}
+            "comment_check": check, "signal_ids": o["signal_ids"],
+            "alignment": o.get("alignment", ""), "lane": o.get("lane", "")}
 
 
 def dedupe_by_ticket(trades: list[dict]) -> tuple[list[dict], int]:
@@ -286,6 +330,32 @@ def trade_block(trades: list[dict], currency: str) -> dict:
             "open_now": sum(1 for t in trades if t["status"] in ("open", "pending")),
             "other_status": sum(1 for t in trades if t["status"] not in ("closed", "open", "pending")),
             "trades": len(trades)}
+
+
+ALIGNMENTS = ("WITH-TREND", "AGAINST-BIAS", "UNKNOWN")
+
+
+def trade_cuts(trades: list[dict]) -> list[dict]:
+    """A cell's CLOSED trades cut three ways, n in every cell (EVIDENCE AUTHORITY: a split sample is a
+    smaller sample — each line carries its own count and its own Evidence word, and a line under 20 is
+    counts only). The alignment is the one v7 wrote on the decision row; a row that carries none is NOT
+    RECORDED, never guessed from the trade's side."""
+    closed = [t for t in trades if t["status"] == "closed"]
+
+    def table(title, key, fixed=()):
+        groups: dict[str, list[float]] = {}
+        for t in closed:
+            groups.setdefault(key(t), []).append(t["net"])
+        labels = list(fixed) + sorted(k for k in groups if k not in fixed)
+        return {"title": title, "rows": [{"label": k, **outcome_stats(groups.get(k, []), "money")} for k in labels]}
+
+    return [
+        table("by alignment — the bias v7 recorded on its own decision row",
+              lambda t: t.get("alignment") if t.get("alignment") in ALIGNMENTS else "NOT RECORDED", ALIGNMENTS),
+        table("by calendar month (UTC, the trade's open)", lambda t: (t.get("opened") or "")[:7] or UNKNOWN),
+        table("by lane × symbol × side",
+              lambda t: f"{t.get('lane') or 'lane not recorded'} · {t['symbol']} · {t['direction']}"),
+    ]
 
 
 # ── GROUP A — the loaders ────────────────────────────────────────────
@@ -327,13 +397,14 @@ def _v7_rows(db: Session) -> tuple[dict[str, dict], dict]:
         sensor = sensor_of(p)
         when = _iso(event_time or created_at)
         c = cells.setdefault((route, engine, sensor), {"rows": 0, "traded": 0, "refused_by_mode": 0,
-                                                       "first": None, "last": None,
+                                                       "first": None, "last": None, "traded_last": None,
                                                        "refused_first": None, "refused_last": None})
         c["rows"] += 1
         c["first"] = c["first"] or when
         c["last"] = when or c["last"]
         if status in TRADED:
             c["traded"] += 1
+            c["traded_last"] = when or c["traded_last"]
         if _refusal_kind(reason) == "mode":
             c["refused_by_mode"] += 1
             c["refused_first"] = c["refused_first"] or when
@@ -343,7 +414,9 @@ def _v7_rows(db: Session) -> tuple[dict[str, dict], dict]:
             by_order.setdefault(str(oid).strip(), []).append({
                 "route": route, "engine": engine_of(p) if p.get("engine") not in (None, "") else "",
                 "sensor": sensor, "signal_ref": str(signal_ref or p.get("signal_id") or "").strip(),
-                "broker_comment": str(p.get("broker_comment") or "").strip()})
+                "broker_comment": str(p.get("broker_comment") or "").strip(),
+                "alignment": str(p.get("alignment") or "").strip().upper(),
+                "lane": str(p.get("lane") or "").strip().lower()})
     return {oid: merge_order_rows(rows) for oid, rows in by_order.items()}, cells
 
 
@@ -402,6 +475,10 @@ SLOTS = (
     {"id": "A6", "name": "MT5 EA sensor (BSmt5)", "arm": "", "route": "", "engine": "",
      "sensor": SENSOR_MT5, "born": f"the twin EA on terminal {MT5_SENSOR_LOGIN} (it senses there; it places nothing there)",
      "decides": "whichever arm judged the row — the card says which, per cell"},
+    {"id": "A7", "name": "v7 · lane engine (lane-live-v3)", "arm": "v7", "route": "independent_bot",
+     "engine": ENGINE_LANELIVE, "sensor": SENSOR_LANELIVE, "cuts": True,
+     "born": "v7's lane engine inside the bot: the desk lane's own plan on closed 15m bars (sensor LANELIVE, no Pine)",
+     "decides": "v7's own gates — plus the engine's own cell list and bias gate, both refuse-only"},
 )
 
 
@@ -416,7 +493,8 @@ def _slot_of(arm: str, route: str, engine: str, sensor: str) -> tuple[str, bool]
     if route == "council_forward":
         return "A2", s == SENSOR_PINE.lower()
     if route == "independent_bot":
-        return "A3", engine == ENGINE_AUTOLIVE
+        # one card per ENGINE; an engine this page has no name for is a second cell beside A3, under its own name
+        return INDEPENDENT_SLOTS.get(engine, "A3"), engine in INDEPENDENT_SLOTS
     if route == "pine_mirror":
         return "A4", s == SENSOR_PINE.lower()
     if route == UNKNOWN:
@@ -450,7 +528,8 @@ def build_group_a(v7_trades: list[dict], v7_info: dict, v18_trades: list[dict], 
         route, engine, sensor = j["cell"]
         # inside independent_bot the cell is the ENGINE; the sensor word is listed, not a second cut
         key = ("v7", v7_info["login"], route, engine, sensor if route != "independent_bot" else "*")
-        buckets.setdefault(key, []).append({**t, "sensor_word": sensor})
+        buckets.setdefault(key, []).append({**t, "sensor_word": sensor, "alignment": j["alignment"],
+                                            "lane": j["lane"]})
     ledgers.append({"login": v7_info["login"], "arm": "v7", "rule": JOIN_RULE, "account": v7_info,
                     "key": "v7 decision row order_id = trades.ticket; the broker comment may only confirm or refuse",
                     "expected": len(v7_trades), "matched": len(v7_trades) - len(unmatched),
@@ -478,6 +557,7 @@ def build_group_a(v7_trades: list[dict], v7_info: dict, v18_trades: list[dict], 
                     "unmatched": unmatched18, "copies_set_aside": v18_copies, "comment_checks": {}, "witness": None})
 
     info_of = {"v7": v7_info, "v18": v18_info}
+    slot_by_id = {s["id"]: s for s in SLOTS}
     by_slot: dict[str, list[dict]] = {s["id"]: [] for s in SLOTS}
     for (arm, login, route, engine, sensor), trades in buckets.items():
         words = sorted({t["sensor_word"] for t in trades})
@@ -485,11 +565,12 @@ def build_group_a(v7_trades: list[dict], v7_info: dict, v18_trades: list[dict], 
         slot, own = _slot_of(arm, route, engine, "" if sensor == "*" else sensor)
         by_slot[slot].append({"own": own, "arm": arm, "login": login, "route": route, "engine": engine,
                               "sensor": shown_sensor, "technical": _tech(arm, route, engine, shown_sensor),
+                              "cuts": trade_cuts(trades) if slot_by_id[slot].get("cuts") else [],
                               **trade_block(trades, info_of[arm]["currency"])})
 
     def facts_for(route, engine, sensor):
         """v7's mirrored decision rows for one cell (rows, traded, refusals by mode)."""
-        acc = {"rows": 0, "traded": 0, "refused_by_mode": 0, "first": None, "last": None,
+        acc = {"rows": 0, "traded": 0, "refused_by_mode": 0, "first": None, "last": None, "traded_last": None,
                "refused_first": None, "refused_last": None}
         for (r, e, s), c in v7_cells.items():
             if r != route or (route == "independent_bot" and e != engine) or (
@@ -497,8 +578,9 @@ def build_group_a(v7_trades: list[dict], v7_info: dict, v18_trades: list[dict], 
                 continue
             for k in ("rows", "traded", "refused_by_mode"):
                 acc[k] += c[k]
-            for k, pick in (("first", min), ("refused_first", min), ("last", max), ("refused_last", max)):
-                got = [x for x in (acc[k], c[k]) if x]
+            for k, pick in (("first", min), ("refused_first", min), ("last", max), ("refused_last", max),
+                            ("traded_last", max)):
+                got = [x for x in (acc[k], c.get(k)) if x]
                 acc[k] = pick(got) if got else None
         return acc
 
@@ -512,12 +594,15 @@ def build_group_a(v7_trades: list[dict], v7_info: dict, v18_trades: list[dict], 
                              "engine": slot["engine"], "sensor": slot["sensor"],
                              "technical": (_tech(slot["arm"], slot["route"], slot["engine"], slot["sensor"])
                                            if slot["arm"] else f"any door × {SENSOR_MT5}"),
+                             "cuts": trade_cuts([]) if slot.get("cuts") else [],
                              **trade_block([], info_of[slot["arm"]]["currency"] if slot["arm"] else "")})
         for c in cells:
             card = {"id": slot["id"], "slot": slot["id"], "group": "A", "name": slot["name"],
                     "extra": not c["own"], "born": slot["born"], "decides": slot["decides"],
                     "costs": COSTS_A, "record": RECORD_A,
                     **{k: v for k, v in c.items() if k != "own"}}       # `own` is `extra`, said once
+            if c["route"] == "independent_bot" and not c["own"]:
+                card["name"] = f"v7 · engine {c['engine'] or 'UNSTATED'}"     # never another engine's name
             if c["arm"] == "v7":
                 card["decisions"] = facts_for(c["route"], c["engine"], c["sensor"])
             if slot["id"] == "A6":
@@ -601,6 +686,12 @@ def build_group_b(plan_rows: list[tuple], proposed: dict[str, int], last_written
             "born": f"this platform's own desk lane, engine {engine}, at every closed {tf or ''} bar".replace("  ", " "),
             "decides": "nobody — a paper plan is recorded and scored by fixed rules; it is never sent anywhere",
             "login": PAPER, "costs": COSTS_B, "record": RECORD_B, **block,
+            "twin_note": (("v7 trades this lane's idea on the demo account under "
+                           + " and ".join(f"{e} (card {INDEPENDENT_SLOTS[e]})" for e in LIVE_TWINS[engine])
+                           + ". A paper plan and a demo order are two records: paper fills at the level with a "
+                             "limit, is closed at its horizon and pays no cost; the demo order is filled by a "
+                             "broker at the market's price. Neither is a forecast of the other.")
+                          if engine in LIVE_TWINS else ""),
             "proposed": proposed.get(engine), "last_written": last_written.get(engine),
             "symbols": [{"symbol": s, **plan_block(rows)} for s, rows in
                         sorted(symbols.items(), key=lambda kv: kv[0])]})
@@ -728,6 +819,44 @@ def _span(card: dict, now: datetime) -> None:
     card["last_age"] = _age_label((now - last).total_seconds()) if last else UNKNOWN
 
 
+def engine_state(card: dict, engines, arm) -> dict:
+    """An engine behind `independent_bot`. Two facts, two words: is it REGISTERED at the gate (the
+    heartbeat's list), and is it ARMED or DRY (the heartbeat's `engine_arm`, when the bot sends it).
+    With no measured arm the page prints what was DECLARED — who, when — marked NOT MEASURED, and
+    withdraws a declared pause if a decision row from the engine arrived after it."""
+    engine = card.get("engine") or ""
+    src = "the v7 heartbeat's independent_engines"
+    if not isinstance(engines, list):
+        return {"state": UNKNOWN, "state_from": src,
+                "state_note": "the heartbeat does not list its independent engines"}
+    listed = f"the heartbeat lists as registered: {', '.join(engines) or 'none'}"
+    if engine not in engines:
+        return {"state": "REFUSED BY THE GATE", "state_from": src, "state_note": listed}
+    word = str(arm.get(engine) or "").strip().lower() if isinstance(arm, dict) else ""
+    if word in ("armed", "live", "1", "true"):
+        return {"state": "ARMED", "state_from": f"the v7 heartbeat's {ARM_KEY}", "state_note": listed}
+    if word in ("dry", "paused", "0", "false"):
+        return {"state": "PAUSED (DRY RUN)", "state_from": f"the v7 heartbeat's {ARM_KEY}",
+                "state_note": listed + "; registered at the gate, and the engine itself runs dry and places nothing"}
+    said = DECLARED_ARM.get(engine)
+    if said is None:
+        return {"state": REGISTERED_ONLY, "state_from": src,
+                "state_note": listed + f"; whether the engine is armed or dry is not in the heartbeat ({ARM_KEY} absent)"}
+    # a NEW ORDER after the pause contradicts it (a traded decision row); a row that only closes an old
+    # position does not
+    last_row = _parse((card.get("decisions") or {}).get("traded_last"))
+    when = _parse(said["at"])
+    if said["word"] == "PAUSED" and last_row is not None and when is not None and last_row > when:
+        return {"state": UNKNOWN, "state_from": "a declaration the stored rows contradict",
+                "state_note": (f"declared PAUSED on {when:%d %b %Y %H:%M} UTC, but this engine's decision row of "
+                               f"{last_row:%d %b %Y %H:%M} UTC placed an order — a dry engine places nothing, so "
+                               f"the declaration no longer holds")}
+    return {"state": f"{said['word']} — DECLARED, NOT MEASURED",
+            "state_from": f"{said['source']} — recorded {when:%d %b %Y %H:%M} UTC",
+            "state_note": listed + f". The heartbeat says REGISTERED only; it does not report an engine's arm "
+                                   f"({ARM_KEY} absent), so this word is a quotation and can be out of date"}
+
+
 def gate_words(card: dict, gate: dict, brain: dict) -> dict:
     """STATE NOW. For a v7 door: the heartbeat's `source_gate`, inside its staleness window — ARMED or
     REFUSED BY THE GATE; anything but a fresh, named word is UNKNOWN. The brain's own executor is not
@@ -749,17 +878,14 @@ def gate_words(card: dict, gate: dict, brain: dict) -> dict:
         state = "ARMED" if mode == "council" else "REFUSED BY THE GATE"
     elif slot == "A4":
         state = "ARMED" if mode == "pine" else "REFUSED BY THE GATE"
-    elif slot == "A3":
-        state = (UNKNOWN if not isinstance(engines, list) else
-                 "ARMED" if card["engine"] in engines else "REFUSED BY THE GATE")
+    elif card.get("route") == "independent_bot":
+        return {**engine_state(card, engines, gate.get(ARM_KEY)), "heartbeat": v7_hb}
     elif slot == "A5":
         state = "HISTORY ONLY"
     else:                                         # A6 — a v7 cell of the MT5 sensor follows its route's word
         state = ("ARMED" if (card.get("route"), mode) in (("council_forward", "council"), ("pine_mirror", "pine"))
                  else "REFUSED BY THE GATE" if card.get("route") in ("council_forward", "pine_mirror") else UNKNOWN)
-    note = {"A5": "a closed population: these rows predate the route field, so no door on the heartbeat is theirs",
-            "A3": (f"the heartbeat lists its registered engines: {', '.join(engines) or 'none'}"
-                   if isinstance(engines, list) else "the heartbeat does not list its independent engines")}.get(
+    note = {"A5": "a closed population: these rows predate the route field, so no door on the heartbeat is theirs"}.get(
         slot, f"the heartbeat reports source_gate={mode}")
     return {"state": state, "state_from": "the v7 heartbeat's source_gate", "heartbeat": v7_hb, "state_note": note}
 
@@ -771,11 +897,16 @@ def page(db: Session, now: datetime) -> dict:
 
     snap = CARDS.cached(db)
     ctx = S.page_context(snap, CARDS.status(), TTL_S)
+    from app.services.v7_view import status as v7_status
+
     gate = gate_state(db)
+    if gate.get("state") == "MEASURED":           # the same fresh heartbeat, one more key; stale stays UNKNOWN
+        gate = {**gate, ARM_KEY: (v7_status(db).get("payload") or {}).get(ARM_KEY)}
     out = {"rule": RULE, "join_rule": JOIN_RULE, "now": now, "gate": gate, "law": EVIDENCE_LAW,
            "ready": bool(ctx.get("snap_ready")), "snap_state": ctx.get("snap_state"),
            "snap_error": ctx.get("snap_error", ""), "snap_age": _age_label(ctx.get("snap_age_s")),
-           "group_a": [], "group_b": [], "group_c": [], "ledgers": [], "autolive": AUTOLIVE_QUOTE}
+           "group_a": [], "group_b": [], "group_c": [], "ledgers": [], "autolive": AUTOLIVE_QUOTE,
+           "lanelive": LANELIVE_QUOTE}
     if snap is None:
         return out
     brain = latest_status(db)
