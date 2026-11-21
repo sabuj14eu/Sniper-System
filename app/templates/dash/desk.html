@@ -840,7 +840,7 @@
     · <b class="text-amber-300">{{ vboard.summary.ticks_withdrawn }} tick(s) and {{ vboard.summary.crosses_withdrawn }} cross(es) withdrawn</b> by V2
     {% if vboard.summary.backed_off %}· {{ vboard.summary.backed_off }} cell(s) answered from ALL symbols because {{ vboard.symbol }}'s own cell is under 20{% endif %}
   </div>
-  <div class="text-[11px] mb-2 {{ 'text-slate-500' if vboard.get('cells_ready', True) else 'text-amber-300 font-semibold' }}">{{ vboard.get('cells_note', '') }}</div>
+  <div class="text-[11px] mb-2 {{ 'text-slate-500' if vboard.get('cells_ready', True) and not vboard.get('cells_stale') else 'text-amber-300 font-semibold' }}">{{ vboard.get('cells_note', '') }}</div>
   <div class="overflow-x-auto">
   <table class="data w-full text-[11px]">
     <thead><tr class="text-slate-500 text-left">

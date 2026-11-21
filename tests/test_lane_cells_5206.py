@@ -187,3 +187,55 @@ def test_the_recorders_symbol_list_is_not_cached_only_the_desk_pages_is():
     assert hasattr(intel._desk_symbols, "__wrapped__"), "the desk page's list is the cached one"
     assert "tracked_symbols(db)" in (ROOT / "app/services/collector.py").read_text()
     assert "_desk_symbols(db)" in inspect.getsource(intel.trade_desk)
+
+
+# ═══ v5.212 — a cell's word is its AGE, not the snapshot's scheduling word ═══
+@pytest.mark.parametrize("age_s,word", [(0, "FRESH"), (120, "FRESH"), (601, "FRESH"), (650, "FRESH"),
+                                        (1800, "FRESH"), (1801, "STALE"), (5000, "STALE")])
+def test_a_loaded_cell_is_fresh_for_three_refresh_intervals(rows, monkeypatch, age_s, word):
+    """Found by the Terminal window on the box: 248 of 248 cells STALE beside "computed 10 min ago". The
+    snapshot says STALE the second a refresh is due; a cell eleven minutes old is not stale data."""
+    from app.services import lane_cells, snapshots
+    from app.services.desk import lane_history, verdict_board
+
+    db, _, _ = rows
+    value = snapshots.one_shape(lane_cells.compute(db))
+    monkeypatch.setattr(snapshots, "_under_pytest", lambda: False)
+    lane_cells.CELLS.reset()
+    with lane_cells.CELLS.lock:
+        # `running` keeps the request path from starting a compute thread in this test
+        lane_cells.CELLS.state.update({"value": value, "at": time.time() - age_s, "running": True,
+                                       "db_checked": time.time()})
+    try:
+        snap = lane_cells.CELLS.cached(db)
+        h = lane_history(db, "session-v1", SYM, "LH/LL", "SELL")
+        board = verdict_board(db, SYM)
+    finally:
+        lane_cells.CELLS.reset()
+    if age_s > lane_cells.TTL_S:
+        assert snap["snap_state"] in ("STALE", "RECOMPUTING"), "the snapshot's own word is the scheduling one"
+    assert h["state"] == word and h["n"] == 57, "the numbers are served either way"
+    assert {r["cells_state"] for r in board["rows"]} == {word}
+    assert board["cells_ready"] is True and board["cells_stale"] is (word == "STALE")
+    if word == "STALE":
+        assert "MIN OLD" in board["cells_note"] and "refresh is behind" in board["cells_note"]
+    else:
+        assert "MIN OLD" not in board["cells_note"] and "fresh for 30" in board["cells_note"]
+
+
+def test_the_fresh_window_is_wider_than_the_refresh_interval_and_the_page_colours_a_stale_board():
+    from app.services import lane_cells
+    from app.templating import templates
+
+    assert lane_cells.FRESH_FOR_S >= 2 * lane_cells.TTL_S, "a fresh window equal to the interval flaps every cycle"
+    assert lane_cells.cell_state(None) == "STALE", "an unknown age is never called fresh"
+    src = (ROOT / "app/templates/dash/desk.html").read_text()
+    frag = templates.env.from_string(src[src.index("{% if vboard %}"):src.index("{# 🧠 DAILY MARKET BRIEF")])
+    base = {"rule": "verdict-board-v1", "symbol": "GOLD", "rows": [], "summary": {
+        "cells": 0, "measured": 0, "under_floor": 0, "backed_off": 0, "v1_positive": 0, "v1_negative": 0,
+        "v2_positive": 0, "v2_negative": 0, "v2_cannot_separate": 0, "ticks_withdrawn": 0, "crosses_withdrawn": 0},
+        "rules": {"cell": "x"}, "not": "n", "authority": "a", "cells_ready": True}
+    stale = frag.render(vboard={**base, "cells_stale": True, "cells_note": "HISTORY CELLS ARE 41 MIN OLD — behind"})
+    fresh = frag.render(vboard={**base, "cells_stale": False, "cells_note": "history cells computed 9 min ago"})
+    assert "text-amber-300 font-semibold\">HISTORY CELLS ARE 41 MIN OLD" in stale
+    assert "text-slate-500\">history cells computed 9 min ago" in fresh

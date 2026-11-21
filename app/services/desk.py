@@ -398,7 +398,8 @@ def lane_history(db: Session, engine: str, symbol: str, structure: str,
         backed_off = True
     sp = lane_cells.stats(parts)
     n = sp["n"]
-    return {**base, "state": snap.get("snap_state") or "FRESH", "cells_age_s": snap.get("snap_age_s"),
+    # v5.212 — the cell's word comes from its age, not from the snapshot's scheduling word
+    return {**base, "state": lane_cells.cell_state(snap.get("snap_age_s")), "cells_age_s": snap.get("snap_age_s"),
             "level": level, "backed_off": backed_off, "symbol_n": own_n,
             "n": n,
             "expectancy": round(sp["mean"], 2) if n else None,
@@ -503,18 +504,23 @@ def verdict_board(db: Session, symbol: str, lanes: list | None = None) -> dict:
     ready = not (states & {"COMPUTING", "COLD", "FAILED"})
     ages = [r["cells_age_s"] for r in rows if r["cells_age_s"] is not None]
     age_min = (max(ages) // 60) if ages else None
-    cells_note = ((f"history cells computed {age_min} min ago" if age_min else "history cells computed just now")
-                  + " off the page (lane-cells-v1), refreshed about every 10 minutes"
-                  if ready else
-                  "HISTORY CELLS NOT LOADED YET (" + ", ".join(sorted(states)) + ") — they are computed off the "
-                  "page after a restart; every row below reads UNKNOWN until they land. Reload in a minute.")
+    stale = ready and "STALE" in states
+    if not ready:
+        cells_note = ("HISTORY CELLS NOT LOADED YET (" + ", ".join(sorted(states)) + ") — they are computed off the "
+                      "page after a restart; every row below reads UNKNOWN until they land. Reload in a minute.")
+    elif stale:
+        cells_note = (f"HISTORY CELLS ARE {age_min} MIN OLD — the background refresh is behind (they refresh about "
+                      "every 10 minutes and count as fresh for 30). The numbers below are the last ones computed.")
+    else:
+        cells_note = ((f"history cells computed {age_min} min ago" if age_min else "history cells computed just now")
+                      + " off the page (lane-cells-v1); refreshed about every 10 minutes, fresh for 30")
 
     def count(rule, word):
         return sum(1 for r in rows if r[rule]["verdict"] == word)
 
     return {
         "rule": VERDICT_BOARD_RULE, "symbol": symbol, "rows": rows,
-        "cells_ready": ready, "cells_note": cells_note,
+        "cells_ready": ready, "cells_stale": stale, "cells_note": cells_note,
         "summary": {
             "cells": len(rows), "measured": len(measured), "under_floor": len(rows) - len(measured),
             "backed_off": sum(1 for r in rows if r["backed_off"]),

@@ -1,3 +1,35 @@
+## 5.212 — A CELL'S "STALE" MEANS OLD DATA, NOT "A REFRESH IS DUE"; and a correction: Anthropic's 4h lane HAS history
+
+**No schema change. No migration.** No gate, threshold, lane decision or engine changes. One display word and
+one wrong sentence of this log.
+
+    cd /srv/brotherbot && git pull --ff-only && docker compose build --no-cache app && docker compose up -d app && sleep 60 && docker compose exec -T app python -c "import app; print(app.__version__)"
+
+- **Why (the Terminal window, on the box, 2026-11-20 23:30 UTC):** all 248 verdict-board cells read `STALE` while
+  the note beside them said "computed 10 min ago … refreshed about every 10 minutes". It asked whether that was
+  intended. It was not.
+- **In plain words:** the history cells are recomputed in the background about every 10 minutes. The word STALE
+  was being switched on the second a recompute became DUE, and off when it finished. So for about a minute in
+  every ten, every cell called itself stale although nothing was wrong with it. A reader takes STALE to mean "do
+  not trust this"; here it only meant "the next refresh is on its way".
+- **The fix (`lane_cells.cell_state`):** a loaded cell's word is decided by its age alone — FRESH up to 30 minutes
+  (three refresh cycles), STALE beyond that. STALE now means the background refresh has missed two cycles in a
+  row, which is a real fault, and the board then says so in amber: "HISTORY CELLS ARE 41 MIN OLD — the background
+  refresh is behind". The numbers are served in both states; they change only when a new paper fill is scored.
+  `verdict_board` gains `cells_stale` (append-only). "Not loaded yet" (COMPUTING / COLD / FAILED) is unchanged.
+- **CORRECTION to 5.211, which said "ANT's 4h and 1d lanes will read NO_HISTORY for weeks". That was wrong, and
+  it was written without counting.** The Terminal window saw ANT's Swing (4h) lane holding a setup and asked which
+  was right. The lane is. A lane needs 60 closed bars of its own timeframe; a 24/5 instrument prints about six 4h
+  bars a day, so seventeen trading days are about a hundred 4h bars, and the reporter's ordinary cycle sends the
+  newest hundred of each timeframe. There is also no daily lane on the desk at all (the lanes are 15m, 15m, 1h
+  and 4h). **What IS short for ANT is the DAILY read:** `/market-outlook` needs 60 closed daily bars, ANT has
+  about 17, so it reads UNKNOWN there and gets no system call until roughly late January 2027. The lane's own
+  measured history is n=0 and — being a single stock — never borrowed, so its WHY reads UNPROVEN. The bar counts
+  on the box are still owed by a read-only count (OPEN_ITEMS).
+- Tests: `tests/test_lane_cells_5206.py` gains 8 — a cell FRESH at 0, 2, 10 and 30 minutes and STALE past 30,
+  with the snapshot's own scheduling word shown to differ; the board's `cells_stale` and both note wordings; the
+  fresh window wider than the refresh interval; an unknown age never called fresh; the page's amber line.
+
 ## 5.211 — APPLE AND ANTHROPIC beside NVDA: the alias before the feed; one writer, one series; a single stock is never pooled
 
 **No schema change. No migration.** No gate, threshold, lane decision or engine changes. Nothing trades: v7 has no
@@ -26,6 +58,8 @@ stock in its symbol map and this adds none. Two names are prepared for a feed th
 - **What the pages will say about the short history:** a lane without 60 closed bars reads WAIT · NO_HISTORY with
   the count it holds ("only 17 closed 4h bars stored — 60 needed"). ANT's 4h and 1d lanes will read that for
   weeks. Nothing is padded and nothing is borrowed.
+  **[WRONG as written — corrected in 5.212: seventeen days are about a hundred 4h bars, so the 4h lane has
+  history; it is the DAILY read on Market Outlook that is short.]**
 - **NOT added, on purpose** (the bot side did not ask, and each is its own decision): the Daily Brief and AI round
   (`scanner_page.CORE_UNIVERSE` — it costs AI budget), headline coverage (`geo_news`, so `/api/v1/news/facts`
   answers `covered: false` for both — a gap in the rules, not a quiet day), the macro market map, and the live

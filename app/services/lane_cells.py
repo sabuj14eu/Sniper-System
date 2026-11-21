@@ -28,6 +28,21 @@ from app.services import snapshots as S
 
 RULE = "lane-cells-v1"
 TTL_S = 600                                   # the resolver sweeps far less often than this
+# v5.212 — HOW OLD A CELL MAY BE BEFORE IT IS CALLED STALE. The snapshot's own word STALE means "a refresh
+# is due" — it turns on the second the cells reach TTL_S, and off when the next compute lands. That is a
+# SCHEDULING word. Printed on a cell it read as a DATA word ("do not trust this"), and because the fresh
+# window equalled the refresh interval, every cell on the box read STALE for a part of every ten-minute
+# cycle (the Terminal window, 2026-11-20 23:30 UTC: 248 of 248 cells STALE beside "computed 10 min ago").
+# A cell's word is now decided by its AGE alone: FRESH up to three refresh intervals; STALE only when the
+# background refresh has evidently missed two in a row, which is a fault worth the word. The numbers under
+# it change only when the resolver scores a new fill, so thirty minutes costs nothing.
+FRESH_FOR_S = 3 * TTL_S
+
+
+def cell_state(age_s) -> str:
+    """FRESH or STALE for a LOADED cell, from its age. (Not loaded is COMPUTING / COLD / FAILED, said
+    elsewhere — a different fact.)"""
+    return "FRESH" if age_s is not None and age_s <= FRESH_FOR_S else "STALE"
 FILLED = ("TP1", "SL", "TIMEOUT")             # evidence_integrity.FILLED_OUTCOMES
 
 

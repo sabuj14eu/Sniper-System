@@ -453,6 +453,9 @@ to be yours. Then wait for his go.
 
 ## E. TERMINAL — show Market Outlook, the system's own calls and the Turning Point record (platform 5.210) — paste this as the first message of a new window in the Terminal repository
 
+> **DONE — Terminal 2.11.0 on the box, 2026-11-20 23:50 UTC (the Terminal window's own witness: 31 instruments,
+> 3,602 checks, 0 FAIL). Kept as history; do not paste it again.**
+
 Written 2026-11-20. The platform gained three pages the Terminal does not show, and (5.210) a read route for
 each. The Terminal recalculates nothing, so this job is reshape and display only — and it must be readable by
 someone who is not a quant: Shyam's words were "I want SignalMesh can understand stupid people like me."
@@ -532,6 +535,10 @@ is 404 or a read is UNKNOWN. Then wait for his go.
 ---
 
 ## F. TERMINAL — Apple and Anthropic, the "not loaded yet" state, and the rule name that moved (platform 5.206 and 5.211) — paste this as the first message of a new window in the Terminal repository
+
+> **DONE — Terminal 2.11.0 on the box, 2026-11-20 23:50 UTC (the same witness as §E). Kept as history; do not
+> paste it again. One sentence in the prompt below is WRONG and is left as written: "Its 4h and daily lanes
+> will read WAIT with NO_HISTORY for weeks." ANT's 4h lane has history; see CHANGELOG 5.212.**
 
 Written 2026-11-20 (late). The Terminal is at 2.9.0 and already shows the desk evidence of §C. Since then the
 platform changed three things the Terminal mirrors or prints. This is a small job; do it BEFORE §E (the three
