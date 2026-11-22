@@ -1,3 +1,36 @@
+## 2026-11-22 (00:45 UTC) — WITNESSED: the sixteen daily series faults ARE the October gap week (26 Oct – 1 Nov), identical copies, one writer, not growing. TWO THINGS THE PASTE SHOWED THAT NOBODY ASKED ABOUT: US10Y (101 twin days, April–August) and three series under raw broker names
+From Shyam's paste of the read-only block of the entry below (the box, 2026-11-22 about 00:40 UTC). **Nothing was
+changed.** The Terminal is answered in `docs/MESSAGE_TO_TERMINAL_2026-11-22.md` §6.
+- **THE READING HELD, ON EVERY ONE OF THE SIXTEEN.** AAPL, EURGBP, EURJPY, GBPJPY, GER40, GOLD, NVDA, OIL, SILVER,
+  US500, VIX: **5 twin days, 26–30 October.** ADA, BNB, BTC, DOT, ETH: **7 twin days, 26 October – 1 November.**
+  Every pair is `21:00Z + 22:00Z`, **identical values on every pair** (5 of 5, 7 of 7), both rows written by
+  `mt5:52834417`. Days after the last twin with ONE bar: 15 (5-day) and 20 (7-day). `NEWEST twin day across all
+  instruments: 2026-11-01`. **So: not made now, not two writers, not growing.** The Terminal's second reading
+  (the newest dates) is ruled out by the dates.
+- **NOT PREDICTED — US10Y: 101 twin days, 2026-04-02 .. 2026-08-20**, all `21:00Z + 22:00Z`, identical values 101
+  of 101, one writer, 59 later days with one bar. April to August is summer on both calendars, so this is NOT the
+  gap week. **Reading, not counted further:** the residue of the 2026-08-20 incident (the reporter concluded +2 h
+  and stamped every bar it pushed for 25 minutes one hour late; a push is the last 100 bars, and these end on
+  20 August). The same episode was found on US100, US30, EURUSD and USDJPY on 20 November ("100 rows with no
+  offset"). US10Y was not on the Terminal's list of sixteen; whether it faulted before 21 November is not known.
+  Identical copies, so the same tool can remove them — the dry run says.
+- **SEEN IN PASSING, NOT COUNTED: `BNBUSD`, `DE40`, `DOTUSD` hold daily bars under the RAW broker name**, beside
+  BNB, GER40 and DOT (the block listed them among the instruments with no twin day). 5.199 put the alias before
+  the feed, so no row should arrive under a raw name now. **Not known:** how many rows, on which timeframes, and
+  whether they are still being written. A read-only count is handed to Shyam with the dry run. **Finding if:**
+  their newest bar is dated after 2026-11-10 — a writer is still using the raw name.
+- **ALSO CLEAN:** ANT and US02Y (no twin day).
+- **NEXT (read-only, handed to Shyam):** `scripts.repair_candle_copies` DRY RUN on the seventeen, 1d and 4h.
+  **What to expect, said before the paste:** proven copies 5 or 7 per daily series (101 on US10Y); and a
+  possibly LARGE "NOT a copy — NO PARTNER" count on each — the gap weeks of earlier years (three weeks every
+  March, one every autumn), stamped late by the old reporter and never re-sent, so they have no partner. The
+  tool leaves those. **So after an apply the tool's own word for these series will be NOT YET, not REPAIRED** —
+  while Market Outlook's fault (twin days in the last 262) clears. Both are true; the remainder is the bot
+  side's deeper back-fill, as planned.
+- **THEN, ON HIS WORD ONLY:** a backup of exactly those rows, and the apply. Not handed over yet.
+
+---
+
 ## 2026-11-22 (00:20 UTC) — THE TERMINAL'S FINDING: 16 instruments read a series fault on Market Outlook since 21 November. OUR READING: the October gap week re-sent with the right stamp, NOT new twins. NOT YET WITNESSED
 From the Terminal window's note of 2026-11-21 23:50 UTC (Terminal 2.12.1, 4139 checks, 0 FAIL), relayed by Shyam
 with "last command ok". Note: `docs/MESSAGE_TO_TERMINAL_2026-11-22.md` (it holds the block).

@@ -96,3 +96,21 @@ PY
 - **3 — the market clock:** 23 closed, 8 open, nothing LIVE or READY on a closed market. Good.
 - **4 — `sender`:** noted that 2.12.1 already reads the shape we offered. It is still NOT built: it needs
   Shyam's yes. Until then "not stated" on 195 of 195 is the true word.
+
+## 6. ADDED 2026-11-22 00:45 UTC — the block ran on the box: your first reading was right, the second is ruled out
+
+Shyam's paste, in short:
+
+- **All sixteen:** 5 twin days (26–30 October) on the 5-day instruments, 7 (26 October – 1 November) on ADA, BNB,
+  BTC, DOT, ETH. Every pair `21:00Z + 22:00Z`, **identical values on every pair**, both rows from the same
+  writer (`mt5:52834417`). 15 or 20 later days carry one bar. Newest twin day across all: **2026-11-01**.
+- **So the twins are not the newest dates and the count will not grow.** Yes: the corrected reporter sent the
+  right-stamp bars of that week beside the old ones. Please keep printing the fault until the repair runs.
+- **One more that was not on your list — US10Y: 101 twin days, 2 April to 20 August 2026**, identical copies.
+  That is an older episode (our reading: the clock incident of 20 August), not the gap week. If your screen
+  shows US10Y, it faults for a different reason than the sixteen.
+- **Next on our side:** the repair tool's dry run (read-only), then a backup and the apply on Shyam's word.
+  When it has run, those series give a Market Outlook call again at the next sweep — we will tell you which
+  ones, from the tool's own lines. A caution so the word is not misread: the tool will likely still call them
+  NOT YET, because older gap weeks (every March) have no right-stamp partner until the bot side back-fills them.
+  The twin days, and with them your `series_fault`, go first.
