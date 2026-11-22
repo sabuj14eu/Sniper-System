@@ -803,10 +803,23 @@ COPY_PROOF_TFS = ("4h", "1d")
 _FIVE = ("open", "high", "low", "close", "volume")
 
 
-def copy_proof(db: Session, symbol: str, tf: str) -> dict:
+# v5.221 — WHAT MAY STAND IN FOR "THE SAME BAR". The default is unchanged: five identical values. Two wider
+# rules exist for ONE named series at a time, on Shyam's word (DXY, 2026-11-22: "please finish this also"),
+# because DXY's wrong-stamp rows have a right-stamp partner that holds the same prices and another tick
+# count (43 rows), or another open or low as well (4 daily rows):
+#   prices   the partner holds the same open, high, low and close; the volume may differ
+#   partner  a right-stamp partner EXISTS; whatever it holds, the slot keeps a bar. The wrong-stamp row is
+#            SUPERSEDED, not a copy: both rows' values are returned so they are printed before anything goes.
+# A row with NO partner is never removable under any rule.
+COPY_RULES = ("five", "prices", "partner")
+
+
+def copy_proof(db: Session, symbol: str, tf: str, rule: str = "five") -> dict:
     """Every wrong-stamp row of one series, sorted into: a proven copy
     (its id is returned), a row whose partner holds another value, a row
     with no partner. Reads only."""
+    if rule not in COPY_RULES:
+        raise ValueError(f"copy_proof rule must be one of {', '.join(COPY_RULES)} (got {rule!r})")
     if not symbol or not tf:
         raise ValueError("copy_proof needs an explicit symbol AND timeframe "
                          "— there is no sweep-everything mode")
@@ -842,7 +855,7 @@ def copy_proof(db: Session, symbol: str, tf: str) -> dict:
         return (r.open, r.high, r.low, r.close, float(r.volume or 0))
 
     right = undecided = 0
-    copies, kinds, differs, examples = [], Counter(), Counter(), []
+    copies, kinds, differs, examples, superseded = [], Counter(), Counter(), [], []
     for e, r in by_ts.items():
         word = season_of(e)
         if on_grid(e):
@@ -856,6 +869,20 @@ def copy_proof(db: Session, symbol: str, tf: str) -> dict:
             copies.append(r.id)
             kinds[f"{label}: COPY of the bar {same[0]:+d}s away"] += 1
             continue
+        if rule != "five" and partners:
+            same_px = [d for d, p in partners if five(p)[:4] == five(r)[:4]]
+            if same_px:
+                copies.append(r.id)
+                kinds[f"{label}: SAME PRICES as the bar {same_px[0]:+d}s away, another volume (rule {rule})"] += 1
+                continue
+            if rule == "partner":
+                d, p = partners[0]
+                which = "+".join(name for name, a, b in zip(_FIVE, five(r), five(p)) if a != b)
+                copies.append(r.id)
+                kinds[f"{label}: SUPERSEDED by the bar {d:+d}s away, which holds another {which.upper()} "
+                      f"(rule partner)"] += 1
+                superseded.append({"ts": r.ts, "removed": five(r), "kept_ts": p.ts, "kept": five(p), "differs": which})
+                continue
         if beside:
             undecided += 1          # beside a clock change AND not a proven copy: left
         if partners:
@@ -872,7 +899,82 @@ def copy_proof(db: Session, symbol: str, tf: str) -> dict:
     return {"symbol": symbol, "tf": tf, "rows": len(rows), "right": right, "undecided": undecided,
             "wrong": wrong, "copies": copies, "not_copy": left, "kinds": dict(sorted(kinds.items())),
             "differs": dict(differs), "examples": examples, "calendar": BROKER_TZ_NAME,
+            "rule": rule, "superseded": superseded,
             "state": ("CLEAN" if wrong == 0 else "ALL_COPIES" if left == 0 else "SOME_NOT_COPIES")}
+
+
+# ── v5.221 — a series left under a RAW BROKER NAME beside the platform's own ──────────────────────
+#
+# On 2026-11-10 a back-fill ran before its receiver knew three broker names (BNBUSD, DE40, DOTUSD): about
+# 97,000 bars landed under the raw names. 5.199 then folded those names into BNB, GER40 and DOT, the
+# back-fill ran again, and the raw-name rows have been dead copies since — no page reads them, but anything
+# that lists distinct symbols shows three instruments that do not exist.
+#
+# WHAT MAKES A RAW-NAME ROW REMOVABLE. The ingest must fold the raw name into the canonical one TODAY
+# (`canonical_symbol`), so the row can never be written again; and the canonical series must hold THE SAME
+# BAR: the same timestamp and five identical values — or, on 1d and 4h only, the same five values one hour
+# away, which is where the candle repair of 21–22 November left the bar after it removed the late stamp.
+# A raw-name row whose bar the canonical series does not hold is the ONLY copy of that bar: it is never
+# removed here, it is counted and named.
+RAW_SHIFTS_S = (3600, -3600)
+
+
+def raw_name_proof(db: Session, raw: str, canonical: str, rule: str = "five") -> dict:
+    """Per timeframe: how many rows under `raw` are copies of a bar the `canonical` series holds, and the
+    ids of those. Reads only. rule "prices" also accepts a canonical bar with the same four prices and
+    another volume; there is no wider rule here."""
+    from collections import Counter
+
+    from app.routers.webhooks import canonical_symbol
+
+    raw, canonical = (raw or "").strip().upper(), (canonical or "").strip().upper()
+    if rule not in ("five", "prices"):
+        raise ValueError("raw_name_proof rule must be five or prices")
+    if not raw or not canonical or raw == canonical:
+        raise ValueError("raw_name_proof needs a raw name and a different canonical name")
+    folds = canonical_symbol(raw)
+    if folds != canonical:
+        return {"raw": raw, "canonical": canonical, "refused": (
+            f"the ingest folds {raw} into {folds}, not {canonical} — "
+            + ("it is not an alias at all, so rows can still arrive under it" if folds == raw else
+               "name the series it really folds into")), "tfs": [], "ids": []}
+
+    def cols(symbol, tf):
+        return (db.query(Candle.id, Candle.ts, Candle.open, Candle.high, Candle.low, Candle.close, Candle.volume)
+                .filter(Candle.symbol == symbol, Candle.tf == tf).all())
+
+    def five(r):
+        return (r[2], r[3], r[4], r[5], float(r[6] or 0))
+
+    ids, tfs = [], []
+    for (tf,) in db.query(Candle.tf).filter(Candle.symbol == raw).distinct().order_by(Candle.tf).all():
+        canon = {_epoch(r[1]): five(r) for r in cols(canonical, tf)}
+        kinds, only, n = Counter(), [], 0
+        for r in cols(raw, tf):
+            n += 1
+            e, v = _epoch(r[1]), five(r)
+            here = canon.get(e)
+            if here == v:
+                kinds["copy (same stamp, five values)"] += 1
+                ids.append(r[0])
+            elif here is not None and rule == "prices" and here[:4] == v[:4]:
+                kinds["same prices, another volume (rule prices)"] += 1
+                ids.append(r[0])
+            elif tf in COPY_PROOF_TFS and any(canon.get(e + d) == v for d in RAW_SHIFTS_S):
+                kinds["copy of the bar one hour away (the repaired stamp)"] += 1
+                ids.append(r[0])
+            elif here is not None:
+                which = "+".join(name for name, a, b in zip(_FIVE, v, here) if a != b)
+                kinds[f"LEFT — the canonical bar holds another {which.upper()}"] += 1
+            else:
+                kinds["LEFT — ONLY UNDER THE RAW NAME (the canonical series has no such bar)"] += 1
+                if len(only) < 3:
+                    only.append(r[1])
+        removable = sum(v for k, v in kinds.items() if not k.startswith("LEFT"))
+        tfs.append({"tf": tf, "rows": n, "canonical_rows": len(canon), "removable": removable,
+                    "left": n - removable, "kinds": dict(sorted(kinds.items())), "only_examples": only})
+    return {"raw": raw, "canonical": canonical, "refused": "", "rule": rule, "tfs": tfs, "ids": ids,
+            "rows": sum(t["rows"] for t in tfs), "left": sum(t["left"] for t in tfs)}
 
 
 def purge_ids(db: Session, ids: list[int]) -> int:

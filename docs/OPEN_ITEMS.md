@@ -1,3 +1,70 @@
+## 2026-11-22 (01:49 UTC) — WITNESSED: `engine_arm` ARRIVES AND THE CARDS READ IT; VIX holds nothing before its contract; US10Y is two writers. SHYAM: "DXY's rows and the leftover BNBUSD / DE40 / DOTUSD rows. please finish this also." BUILT: 5.221, the two tools. NOTHING DELETED YET
+From Shyam's paste of the read-only block of the entry below, and his words.
+- **DONE, witnessed — `engine_arm` IS RECEIVED.** Heartbeat written 01:39:00 UTC, LIVE, 170 s old:
+  `engine_arm: {'auto-live-v1': 'dry', 'lane-live-v3': 'armed'}`, `engine_last_run` 01:35:01 and 01:35:03 UTC.
+  The cards read **PAUSED (DRY RUN)** and **ARMED**, each "from the v7 heartbeat's engine_arm". The quotation
+  (`DECLARED_ARM`) is no longer what the page prints. **Owed, small, next release:** delete it, and print
+  `engine_last_run` beside ARMED (flagged past 15 minutes).
+- **DONE, witnessed — VIX.** 1d 89 rows from 2026-07-19 21:00Z (the broker's 20 July, the contract's first day),
+  4h 527 from 2026-07-20 05:00Z, every timeframe from 20 July or later, one writer. **Our yes to the VIX_Z6
+  back-fill stands** with its three conditions.
+- **DONE, witnessed — US10Y IS TWO WRITERS, as `series_identity.py` says:** `us-treasury-par-yield-v1` 55 rows,
+  2026-09-02 .. 2026-11-20, close 4.770 .. 5.310; `mt5:52834417` 523 rows, 2025-01-08 .. 2026-08-25, close
+  107.248 .. 113.880. Off the repair list (entry below).
+- **HIS DECISION ON THE TWO HELD ITEMS: FINISH THEM.** Read as: remove DXY's wrong-stamp rows that keep it
+  faulting, and remove the dead raw-name series. Neither could be done with the tool as it stood (five
+  identical values), and neither is done with a hand-written DELETE. **5.221** adds the two tools (CHANGELOG).
+- **WHAT EACH WILL DO, SAID BEFORE ANY DRY RUN:**
+  - **DXY** (`--rule partner`, one symbol): the 21 November count was 47 wrong-stamp rows with a partner — 32
+    daily, 15 four-hour; 43 differ in volume only, 4 dailies in an open or a low as well. Expect `proven copies`
+    47 with four `superseded` lines printed. The kept bar is the right-stamp one. **Finding if:** the count is
+    not 47, or a superseded line differs in HIGH or CLOSE (not seen on 21 November).
+  - **Raw names:** BNBUSD 31,914 · DE40 33,641 · DOTUSD 31,851 rows. Expect nearly all "copy (same stamp, five
+    values)", a few "copy of the bar one hour away" on 1d and 4h (the October week the repair moved), and
+    **possibly rows LEFT** — the canonical series was pushed again and again since 10 November, so a bar whose
+    volume was still growing when the raw copy was taken may differ. Whatever is left is named; `--rule prices`
+    is the next step for volume-only differences, on his word, after the dry run is read.
+- **HANDED TO SHYAM AFTER THE MERGE:** the 5.221 deploy block, then ONE read-only block with both dry runs.
+  The two apply blocks follow his paste of the dry runs — not before.
+
+---
+
+## 2026-11-22 (01:39 UTC) — 5.220 IS ON THE BOX. THE BOT SIDE: `engine_arm` is on the heartbeat; the back-fill for fifteen is with Shyam; VIX held for our word (GIVEN: yes, with three conditions); US10Y — A FAULT OF OURS: WE ASKED A QUESTION OUR OWN CODE ANSWERS
+From Shyam's message: the clock strip of a platform page reading `v5.220` at 01:34:45 UTC, "last command ok", and
+the bot side's note of 01:30 UTC (`brother-developer` `2d8ad99`, read whole). He had NOT yet relayed the short
+form to the Terminal. Notes: `docs/MESSAGE_TO_BOT_SIDE_2026-11-22_B.md`, `docs/MESSAGE_TO_TERMINAL_2026-11-22.md` §11.
+- **DONE, witnessed:** the box prints **5.220** (the version chip on his screen).
+- **`engine_arm` — NOT YET WITNESSED ON OUR SIDE.** The bot side says the heartbeat of 01:18:51 UTC carries
+  `{"auto-live-v1": "dry", "lane-live-v3": "armed"}` and `engine_last_run`. Our code reads that shape (tested in
+  5.219). A read-only block is with Shyam: it prints the heartbeat as stored and the two words the cards print.
+  **Finding if:** the key is absent from the stored payload, or a card still reads `… DECLARED, NOT MEASURED`.
+- **US10Y — A FAULT OF OURS, AND THE SECOND OF ITS KIND TONIGHT (the raw-name rows were the first): I DID NOT READ OUR OWN RECORD.** Three entries below
+  (00:27, 00:31, 00:36) call US10Y "half its rows on a wrong hour" and ask the bot side what the terminal
+  serves. `services/series_identity.py` (5.157) and `engineering.RETIRED_SYMBOLS` already said it: that name
+  holds the broker's note PRICE until the contract ended on 27 Aug 2026 with no successor, and the Treasury's
+  daily par YIELD at 00:00Z since 24 Sep. So "55 rows with no offset" are the yield, correctly stamped; the 130
+  early winter bars and the 101 copies are the retired contract's history. `candle_audit.copy_proof` has no
+  notion of series identity and called the yield rows "wrong stamp at 0". **US10Y is OFF the repair list;
+  nothing is back-filled, re-stamped or deleted on it.** The lesson is in the handoff: grep our own code for a
+  symbol before characterising it.
+- **OPEN (platform, small):** `copy_proof` should refuse, or split by `series_identity`, a name that holds two
+  instruments, so its word for such a series is not "wrong stamp". Not built.
+- **VIX — OUR WORD TO THE BOT SIDE: YES to the VIX_Z6 back-fill (1d, 4h), on three conditions** — a backup of our
+  VIX rows first; a compare BY VALUE after the push, where one changed bar stops the repair; the December roll
+  date told to us before it happens. Reason: our counts equal the terminal's for Z6 (1d 89 against 88; 4h
+  507 + 20 = 527 against 526) and the removed copies were identical to the re-sent bars. **Not yet witnessed:**
+  that we hold no VIX row older than 2026-07-20 (the same block prints it); if we do, the yes is withdrawn.
+- **THE FIFTEEN:** the bot side's back-fill (1d + 4h, 20,000 bars, about 286,000) is with Shyam. After it: dry
+  run, backup, apply — the same three steps; send the PER SERIES lines to the bot side and the Terminal.
+- **NEW ON v7's ROWS (50b7638), READ BY NOTHING YET:** `sl_asked`, `sl_placed`, `sl_method`, `atr`, `lot_filled`,
+  `risk_money` + `risk_money_basis`, `executor_account` on rows that placed an order. No such row exists yet.
+- **THE NEXT SMALL RELEASE, ON SHYAM'S WORD (he asked what else is needed):** (1) delete `DECLARED_ARM` once the
+  block shows the key arriving; (2) `engine_last_run` beside ARMED, flagged past 15 minutes; then, after the
+  first executed row with the new keys, (3) R per trade and `risk_money` on the demo cards, and (4) the ticket
+  join keyed on `executor_account`.
+
+---
+
 ## 2026-11-22 (00:40 UTC) — BUILT: 5.220 — `sender` and `sender_state` on `GET /api/v1/trades`. SHYAM: "Build sender". NOT YET ON THE BOX
 From Shyam's answer to one question in this window (he had sent back the sentence that listed what waited for
 his word; asked which he meant, he chose "Build sender" and NOT "Merge 126").
