@@ -1,3 +1,33 @@
+## 2026-11-22 (15:13 UTC) — THE DAY IS CLOSED ON BOTH SIDES. The bot side recorded our lines and emptied its unfit list (its release 0.5.2, its deploy). What is open is listed once, here
+The bot side's reply, stamped by it 15:20 UTC (read here at 15:13 UTC in `brother-developer` main `7d4240f`,
+`docs/MESSAGE_TO_UI_SIDE_2026-11-22.md`, "ADDED 2026-11-22 15:20 UTC"; commit time 15:11 UTC).
+- **Recorded by them as we printed:** the 22 rows deleted; DXY, BTC, GOLD, LTC, SOL, XRP and VIX REPAIRED on 1d
+  and 4h; boundary for BTC and GOLD 4h about 14:50 UTC; their stored counts equal ours (20,374 / 21,526).
+- **Their layer 0.5.2 takes DXY 1d / 4h and LTC / SOL / XRP 4h off its unfit list; the list is empty.** Merged on
+  their side; the box steps are theirs and Shyam's. NOT witnessed here that it is deployed.
+- **THE NOTE THAT CROSSED — settled.** Our 13:01 note (E: "gold only back to 2003") "never reached this window;
+  it is in no paste we received". They acted on our 12:20 text and asked the terminal for everything. "The
+  depth was our choice, not your ask." Checked by them: no reader of theirs cuts GOLD 4h by count from its
+  first bar. **So note E was never relayed, and the earlier entry's "whether it was relayed is NOT known" is
+  now known: it was not.** Note F did reach them (this reply answers it point by point).
+- **OPEN, the whole list, each with its owner:**
+  1. ⚠ **Strategy Factory: a pending holdout is re-cut by count from the live table** (entry of 14:48 UTC). OURS.
+     Findings are written; the fix is its own release with tests, on Shyam's word. Until then no "confirm
+     holdout" on an experiment searched before 22 Nov. Not checked: whether one exists; `modellab.py`.
+  2. **Roll dates of VIX_Z6 and DXY_Z6.** BOT SIDE reads its catalogue in the week of 7 Dec. Estimate until
+     then: VIX about 14 Dec, not later than 16; DXY not later than 14.
+  3. **1h and below are not repaired.** OURS: a written plan first; no tool exists and the 1d/4h proof does
+     not carry over (a one-hour shift lands on another bar's slot).
+  4. **The Terminal's own sweep line** after Shyam's next update run; §15 for the Terminal written, relay not
+     known.
+  5. **The first LANELIVE row** — the next thing either side reads; then R per trade and `risk_money` on the
+     demo cards.
+  6. **The next small release** (`DECLARED_ARM` out, `engine_last_run` beside ARMED), on Shyam's word.
+  7. `copy_proof` learning series identity (US10Y). · v7's freshness gate after Sunday's open: one look.
+  8. The platform's un-rotated v7 webhook secret — unchanged, deferred by Shyam's decision while all is DEMO.
+
+---
+
 ## 2026-11-22 (14:54 UTC) — ✅ THE CANDLE CLEAN-UP ON 1d AND 4h IS FINISHED: the last 22 rows removed (BTC 17, GOLD 5), every series prints REPAIRED. Notes F (bot side) and §15 (Terminal) written
 From Shyam's paste of the last block (runbook "S11 AS HANDED OVER"), read 14:54 UTC.
 - **DONE, witnessed.** Backup `backups/candles-4h-btcgold-20261122-1549.csv`, 3,815,419 bytes (15:49 box time =
