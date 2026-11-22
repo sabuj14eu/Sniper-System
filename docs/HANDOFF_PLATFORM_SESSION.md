@@ -1168,6 +1168,18 @@ Read this after §15b; where it disagrees with older sections, this wins.
   And read the clock: ten hours passed between two of Shyam's messages and only `date -u` said so.
 - **Nothing is being watched** once 128 is merged.
 
+## 15s. LAST WORD OF THIS WINDOW — 2026-11-22 12:20 UTC: WHAT RAN, WHAT DID NOT, AND ONE THING THAT RAN OUT OF ORDER
+
+- **Ran, witnessed:** DXY (47), the fifteen (11,910; 22 left on BTC 4h and GOLD 4h), 5.222 merged.
+- **Not run:** S1 (deploy 5.222), S3 (raw names), S7 and S8 (VIX). The runbook's first lines say so.
+- **Out of order:** the VIX backup came back 20 rows fat — the back-fill it was meant to precede had most
+  likely run already. The condition "back up first" was mine and I did not make it mechanical: nothing stopped
+  one block running before another. What saved the compare is that an older backup already held VIX. When an
+  order matters, the later block must CHECK for the earlier one's file and refuse without it.
+- **Shyam pastes several outputs at once, sometimes interleaved, often only the last lines.** Separate them by
+  their own first words (`running`, `DRY RUN`, `APPLY`, `STOPPED`) before reading any number, and say which
+  blocks you could NOT see.
+
 ## 16. PASTE THIS AS THE FIRST MESSAGE OF THE NEW WINDOW (written for v5.200, 2026-11-10; the box is at 5.201 — read §15b, and for the two defined jobs use docs/NEXT_WINDOW_PROMPTS.md instead)
 
 > You are continuing the PLATFORM session for the Brother Bot / Sniper System (SignalMesh) — the UI side, plus
