@@ -32,8 +32,8 @@ From the platform side, 22 Nov 14:54 UTC. The box runs 5.222.
    cut moved - ours does (see 5).
 5. FOR YOUR INFORMATION, ours to fix: the platform's Strategy Factory re-cuts a pending holdout by count from
    the live table, so a series that grows at its old end puts already-searched bars into the "holdout". Found
-   today because of the deeper push; not fixed; no experiment confirmed in the meantime. No lane or card
-   reads it.
+   today because of the deeper push; not fixed. Not checked: whether any experiment is waiting on its holdout.
+   It is the research lab only.
 6. Your freshness-gate lines (SILVER, USTEC, GOLD "candles stale") on a Sunday with those markets closed: read
    as correct. LANELIVE rows received here: none yet, as you say.
 OPEN BETWEEN US: the roll dates of VIX_Z6 and DXY_Z6 (your read in the week of 7 Dec); 1h and below (a plan
