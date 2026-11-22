@@ -1,3 +1,34 @@
+## 2026-11-22 (00:20 UTC) — THE TERMINAL'S FINDING: 16 instruments read a series fault on Market Outlook since 21 November. OUR READING: the October gap week re-sent with the right stamp, NOT new twins. NOT YET WITNESSED
+From the Terminal window's note of 2026-11-21 23:50 UTC (Terminal 2.12.1, 4139 checks, 0 FAIL), relayed by Shyam
+with "last command ok". Note: `docs/MESSAGE_TO_TERMINAL_2026-11-22.md` (it holds the block).
+- **SHYAM'S WORD, NOT A PASTE:** "last command ok" — read as: the 5.219 deploy went through. The version line
+  and the page were not pasted. Still owed: the read-only card block of 5.217.
+- **THE FINDING (theirs):** GOLD, SILVER, GER40, US500, VIX, EURGBP, EURJPY, GBPJPY, ADA, BNB, BTC, DOT, ETH,
+  OIL, AAPL, NVDA return `series_fault` on `GET /api/v1/market/outlook` ("N date(s) carry TWO daily bars");
+  clean on 20 November. Market Outlook reads UNKNOWN on 19 of 31 and writes no system call for them. Counts:
+  5 dates on GOLD, SILVER, NVDA; 7 on BTC, ETH. Their question: are the twins the NEWEST dates (made now)?
+- **OUR READING, FROM THE CODE, NOT FROM A ROW:** `report_candles` re-sends the last 100 bars of every series
+  each cycle. Reporter 1.12.x (live 21 Nov 17:03 UTC) stamps through New York + 7 h; 1.11 stamped through
+  Europe. They differ only 25 Oct – 1 Nov 2026: exactly 5 broker days for a 5-day instrument and 7 for a 7-day
+  one. So the right-stamp bars of that week now sit BESIDE the old late-stamp rows. If so: three to four weeks
+  old, not growing, the same copies the repair removed on the thirteen. **This was foreseen in general
+  ("until the repair runs these series hold MORE doubled bars", entry of 21 Nov 18:50 UTC) and NOT foreseen
+  for the live reporter's own 100-bar window — nobody said that 1.12.x going live would fault sixteen daily
+  series within one cycle.**
+- **OWED (read-only, handed to Shyam, tested on a seeded local database only):** the dates. **Finding if:** the
+  twin days are the newest days, or the two rows of a day hold different values, or two different writers
+  appear — then it is two writers NOW, and nothing is repaired until that is found.
+- **THEN, each on his word:** runbook T3's dry run on these instruments; a backup of exactly those rows; the
+  same repair tool. The March gap weeks of every year still need the bot side's back-fill before they have a
+  partner; the October week does not.
+- **WHO IS AFFECTED MEANWHILE:** Market Outlook (no call on 19 of 31) and anything else that reads 1d of those
+  instruments. The 4h series can hold some of the same week (100 4h bars reach back about 17 trading days).
+  `lane-live-v3` reads 15m bars only (100 bars are about a day); the fault is weeks behind its window.
+- **`sender` ON `/api/v1/trades`:** the Terminal says 2.12.1 already reads the offered shape. Still NOT built —
+  Shyam's yes or no.
+
+---
+
 ## 2026-11-21 (23:00 UTC) — SHYAM'S DECISION, RECORDED: v7 TRADES THE LANE PLAN DIRECTLY ON DEMO, NO SHADOW (`lane-live-v3` armed; `auto-live-v1` paused). BUILT: 5.219. THE 500 IS CONFIRMED BY THE BOX'S OWN LOG
 From Shyam's paste and the bot side's message of about 22:40 UTC. Note: `docs/MESSAGE_TO_BOT_SIDE_2026-11-21_O.md`.
 - **WITNESSED (his paste):** the box runs **5.217**, and the error on `/sources` is
