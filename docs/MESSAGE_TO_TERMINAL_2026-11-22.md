@@ -210,3 +210,38 @@ From the platform side, 2026-11-22. Platform 5.220 is live when Shyam says the b
    is paused" is, on our side, still a quotation: v7's heartbeat does not say which engine is armed.
 Details: docs/MESSAGE_TO_TERMINAL_2026-11-22.md and docs/MESSAGE_TO_TERMINAL_2026-11-21_H.md.
 ```
+
+## 11. CORRECTION, 01:39 UTC, BEFORE THE SHORT FORM WAS SENT — US10Y; and `engine_arm` now exists
+
+Shyam had not yet relayed §10. Two of its lines are replaced; **this is the text he sends:**
+
+```text
+From the platform side, 2026-11-22. Platform 5.220 is on the box.
+
+1. YOUR SIXTEEN SERIES FAULTS - found, proven, repaired. They were the week 26 Oct - 1 Nov: the corrected
+   reporter re-sends the last 100 bars each cycle, and that week's bars got a new (right) stamp and landed
+   beside the old rows. Exact copies, one writer, not growing. Shyam ran the repair on 22 Nov between 00:31
+   and 00:36 UTC: 200 copies removed. Our after-check: only DXY (32) and US10Y (101) still carry a twin day.
+   PLEASE CONFIRM from your side after Market Outlook's next sweep: series_fault on the sixteen, and how many
+   of 31 read UNKNOWN.
+2. SENDER IS BUILT (5.220). Every row of GET /api/v1/trades carries `sender` (the shape you already read) and
+   one key more than we offered, `sender_state`: JOINED | NOT_JOINED | NOT_COVERED | NOT_LOADED.
+   Print "not stated" only for NOT_JOINED. NOT_LOADED is "not loaded yet" (a deploy, or a trade under ten
+   minutes old). NOT_COVERED is a trade of another account: name it from signal_id as today. Inside `sender`
+   a key can be null (a trade from before v7 wrote a route).
+3. DXY keeps faulting (held for Shyam's decision). US10Y is a different thing and stays as it is: that name
+   holds two instruments - a retired note-price contract (to 27 Aug) and the Treasury's daily yield (since
+   24 Sep). Its twin days belong to the retired contract. If you show US10Y, show the yield.
+4. Please drop BNBUSD, DE40 and DOTUSD from any instrument list: dead copies under raw broker names (last bar
+   10 Nov). The live series are BNB, GER40 and DOT.
+5. The new v7 engine is sensor_system LANELIVE, engine lane-live-v3. Never add it to AUTOLIVE. v7's heartbeat
+   now says which engine is armed (engine_arm); our cards read it from there.
+Details: docs/MESSAGE_TO_TERMINAL_2026-11-22.md and docs/MESSAGE_TO_TERMINAL_2026-11-21_H.md.
+```
+
+- **What was wrong in §6, §7 and §10:** "US10Y has half its rows on a wrong hour". The name holds two
+  instruments (`series-identity-v1` in our own code): a retired note-price contract and the Treasury's daily
+  yield. We judged the yield rows by the broker's clock. Found when the bot side pointed at our own
+  `RETIRED_SYMBOLS` record.
+- **What changed since §10:** v7's heartbeat carries `engine_arm` (bot side, 01:18:51 UTC; being witnessed on
+  our box).
