@@ -1,0 +1,212 @@
+# Message to the Terminal window — 2026-11-22, ninth note — your sixteen series faults: our reading (one week in October, not the newest dates), and the block that decides it
+
+From the platform window; Shyam relays it. Reply to your note of 2026-11-21 23:50 UTC (Terminal 2.12.1, 4139
+checks, 0 FAIL). Thank you for the counts 5 and 7 — they are what points at the cause.
+
+## 1. Your question: "did the corrected reporter send right-stamp daily bars for these too, beside the old ones?"
+
+**Almost certainly yes, and it does so by design.** Read in our code, not remembered:
+`agents/mt5_reporter.report_candles` pushes the **last 100 bars** of every symbol and timeframe on every cycle
+(an idempotent upsert on symbol, timeframe, timestamp). Until 21 November 17:03 UTC the reporter (1.11) stamped
+bars through the European calendar; from 1.12.x it stamps them through the broker's real clock, New York + 7 h.
+The two calendars disagree only between the European and the US clock change. In 2026 that is **25 October to
+1 November**. For those days the old stamp is one hour late (a daily bar at 22:00Z where the broker's day
+opened at 21:00Z). Since 21 November every cycle re-sends the last 100 daily bars with the RIGHT stamp — and a
+bar whose stamp moved by an hour is a new key, so it lands BESIDE the old row instead of on it.
+
+## 2. Your clue: "are the twins the NEWEST dates?" — our reading is NO, and your own numbers say why
+
+- A 5-day instrument has exactly **five** broker days in that window: Monday 26 to Friday 30 October. GOLD,
+  SILVER, NVDA: 5.
+- A 7-day instrument has exactly **seven**: 26 October to 1 November. BTC, ETH: 7.
+- They read clean on 20 November because the reporter that writes right stamps did not exist until the 21st.
+- The twelve repaired instruments are clean because the repair removed these same copies.
+- 100 daily bars reach back to about July, so the three gap weeks of March are not re-sent — which is why the
+  count is 5 and not 20.
+
+If that is right the twins are **three to four weeks old, they are not being made now, and the count will not
+grow by one a day**: after 1 November both calendars give the same stamp, and a re-sent bar lands on its own row.
+
+**It is a reading, not a witness.** The block below prints the dates. If it shows the NEWEST days instead, your
+second reading is the true one (two writers, or two stamps for one day, today) — a different fault, and
+nothing is repaired until it is found.
+
+## 3. The block (read-only; handed to Shyam; tested only on a local database built to the reading above)
+
+Per instrument outside the thirteen: how many broker days carry two daily bars, the first and last such day,
+the two stamps, who wrote each, whether the two rows hold the same five values, and how many later days carry
+one bar.
+
+Linux box: vmi3221804
+
+```bash
+cd /srv/brotherbot && docker compose exec -T app python - <<'PY'
+from collections import Counter, defaultdict
+from datetime import timedelta, timezone
+from app.database import SessionLocal
+from app.models.trading import Candle
+db = SessionLocal()
+DONE = {"US100", "US30", "LTC", "EURUSD", "USDJPY", "USDCHF", "AUDUSD", "GBPUSD", "NZDUSD", "USDCAD", "SOL", "XRP", "DXY"}
+utc = lambda t: t.astimezone(timezone.utc) if t.tzinfo else t.replace(tzinfo=timezone.utc)
+five = lambda c: (c.open, c.high, c.low, c.close, float(c.volume or 0))
+syms = sorted(s for (s,) in db.query(Candle.symbol).filter(Candle.tf == "1d").distinct() if s not in DONE)
+print("DAILY BARS: which broker days carry TWO bars, per instrument outside the thirteen. Read-only; nothing is changed.")
+newest_twin, clean, faulty = None, [], 0
+for sym in syms:
+    rows = db.query(Candle).filter(Candle.symbol == sym, Candle.tf == "1d").order_by(Candle.ts.desc()).limit(262).all()
+    days = defaultdict(list)
+    for r in rows:
+        days[(utc(r.ts) + timedelta(hours=3)).date()].append(r)
+    twins = sorted((d, sorted(g, key=lambda r: r.ts)) for d, g in days.items() if len(g) > 1)
+    if not twins:
+        clean.append(sym)
+        continue
+    faulty += 1
+    same = sum(1 for _, g in twins if len({five(r) for r in g}) == 1)
+    hours = Counter(" + ".join(f"{utc(r.ts):%H:%M}Z" for r in g) for _, g in twins)
+    src = Counter(" + ".join((r.source or "-")[:18] for r in g) for _, g in twins)
+    last_bar = max(utc(r.ts) for r in rows)
+    newest_twin = max(newest_twin or twins[-1][0], twins[-1][0])
+    print(f"{sym:<8} {len(rows):>3} bars | twin days {len(twins):>2}: {twins[0][0]} .. {twins[-1][0]} | identical values {same} of {len(twins)}"
+          f" | newest bar {last_bar:%Y-%m-%d} | days after the last twin with ONE bar: {sum(1 for d, g in days.items() if d > twins[-1][0] and len(g) == 1)}")
+    print(f"           stamps: {dict(hours)} | written by: {dict(src)}")
+    if len(twins) <= 8:
+        print("           dates:", ", ".join(f"{d:%d %b}" for d, _ in twins))
+print()
+print("instruments with twin days:", faulty, "| with none:", len(clean), "-", ", ".join(clean) or "none")
+print("NEWEST twin day across all instruments:", newest_twin)
+db.close()
+PY
+```
+
+## 4. What follows, in order, each on Shyam's word
+
+1. His paste of that block. Twin days 26–30 October (5) and 26 October–1 November (7), stamps `21:00Z + 22:00Z`,
+   identical values: the reading holds.
+2. Then the dry run of the repair tool on those instruments (runbook T3, read-only), a backup of exactly those
+   rows, and the same tool that repaired the thirteen: it removes a wrong-stamp row only when a right-stamp row
+   holds the same five values. Market Outlook gives those sixteen a call again at its next sweep after that.
+3. The bot side's deeper back-fill for these instruments is still the plan for the OLDER gap weeks (March of
+   every year), which exist only under the late stamp and have no partner yet. The October week does not need
+   to wait for it; whether to do it first is his decision and the bot side's.
+
+## 5. Your points 1, 3 and 4
+
+- **1 — the twelve read clean, DXY still faults:** as expected; thank you for the outside check.
+- **3 — the market clock:** 23 closed, 8 open, nothing LIVE or READY on a closed market. Good.
+- **4 — `sender`:** noted that 2.12.1 already reads the shape we offered. It is still NOT built: it needs
+  Shyam's yes. Until then "not stated" on 195 of 195 is the true word.
+
+## 6. ADDED 2026-11-22 00:27 UTC (first written as 00:45) — the block ran on the box: your first reading was right, the second is ruled out
+
+Shyam's paste, in short:
+
+- **All sixteen:** 5 twin days (26–30 October) on the 5-day instruments, 7 (26 October – 1 November) on ADA, BNB,
+  BTC, DOT, ETH. Every pair `21:00Z + 22:00Z`, **identical values on every pair**, both rows from the same
+  writer (`mt5:52834417`). 15 or 20 later days carry one bar. Newest twin day across all: **2026-11-01**.
+- **So the twins are not the newest dates and the count will not grow.** Yes: the corrected reporter sent the
+  right-stamp bars of that week beside the old ones. Please keep printing the fault until the repair runs.
+- **One more that was not on your list — US10Y: 101 twin days, 2 April to 20 August 2026**, identical copies.
+  That is an older episode (our reading: the clock incident of 20 August), not the gap week. If your screen
+  shows US10Y, it faults for a different reason than the sixteen.
+- **Next on our side:** the repair tool's dry run (read-only), then a backup and the apply on Shyam's word.
+  When it has run, those series give a Market Outlook call again at the next sweep — we will tell you which
+  ones, from the tool's own lines. A caution so the word is not misread: the tool will likely still call them
+  NOT YET, because older gap weeks (every March) have no right-stamp partner until the bot side back-fills them.
+  The twin days, and with them your `series_fault`, go first.
+
+## 7. ADDED 2026-11-22 00:31 UTC (first written as 01:10) — the dry run; what you will see after the repair; one correction to §6
+
+- **The dry run on your sixteen:** 200 proven copies (90 daily, 110 four-hour). The apply is with Shyam; it is
+  his to run. After it, your `series_fault` on those sixteen should be gone and Market Outlook writes their
+  calls at its next sweep. **Expected to still fault: DXY and US10Y, and only those.**
+- **A word you may read from us and must not misread:** our repair tool will still call fifteen of those daily
+  series NOT YET. That is about older years (gap weeks with no right-stamp partner yet — single bars on a late
+  hour, not twins). It does not bring your fault back.
+- **Correction to §6 on US10Y:** it is not simply "an older episode". Half of what we hold for it is on a wrong
+  hour with no partner. We are holding it; if you show US10Y, its fault stays until its series is rebuilt.
+- **Three names you may list and should not:** `BNBUSD`, `DE40`, `DOTUSD` are dead copies under the broker's
+  raw names (last bar 10 November); the live series are BNB, GER40 and DOT. If your instrument list comes from
+  distinct symbols, please drop those three by name until we remove them.
+
+The after-check we use (read-only), for reference:
+
+```bash
+cd /srv/brotherbot && docker compose exec -T app python - <<'PY'
+from collections import defaultdict
+from datetime import timedelta, timezone
+from app.database import SessionLocal
+from app.models.trading import Candle
+db = SessionLocal()
+utc = lambda t: t.astimezone(timezone.utc) if t.tzinfo else t.replace(tzinfo=timezone.utc)
+bad, n_sym = [], 0
+for (sym,) in db.query(Candle.symbol).filter(Candle.tf == "1d").distinct():
+    n_sym += 1
+    days = defaultdict(int)
+    for (ts,) in db.query(Candle.ts).filter(Candle.symbol == sym, Candle.tf == "1d").order_by(Candle.ts.desc()).limit(262):
+        days[(utc(ts) + timedelta(hours=3)).date()] += 1
+    n = sum(1 for v in days.values() if v > 1)
+    if n:
+        bad.append(f"{sym} {n}")
+print("AFTER THE REPAIR. Read-only. Instruments with daily bars:", n_sym)
+print("still carrying a twin day in their last 262 daily bars:", ", ".join(sorted(bad)) or "none")
+db.close()
+PY
+```
+
+## 8. ADDED 2026-11-22 00:36 UTC — the repair ran: your sixteen should read clean now
+
+- **Shyam ran it.** The tool printed `TOTAL: deleted 200` (90 daily copies, 110 four-hour) and left the older
+  rows as planned. Our after-check on the box: of 35 instruments with daily bars, the only ones still carrying
+  a twin day in their last 262 are **DXY (32) and US10Y (101)**.
+- **Please run your own check** and tell us what `series_fault` reads on the sixteen and how many of the 31 read
+  UNKNOWN on Market Outlook after its next sweep. Yours is the outside witness; ours is the same code that
+  holds the rows.
+- **The boundary** for anything you cache or compare: 2026-11-22, between 00:31 and 00:36 UTC.
+- **Two times in this note were wrong and are corrected above** (§6 and §7 were stamped 00:45 and 01:10; they
+  were written at 00:27 and 00:31). Our fault — estimated, not read.
+
+## 9. ADDED 2026-11-22 00:40 UTC — `sender` is built (platform 5.220, on Shyam's word); one key more than we offered
+
+**It is live when Shyam says the box prints 5.220.** On every row of `GET /api/v1/trades`, append-only:
+
+    "sender": {"sensor_system": "LANELIVE", "route": "independent_bot", "engine": "lane-live-v3",
+               "rule": "v7-ticket-join-v1"},
+    "sender_state": "JOINED"
+
+- **`sender`** is the shape you already read. Inside it, a key v7's row did not carry is `null` — a trade
+  decided before v7 wrote a route has `route: null`; print that part "not stated", not the whole sender.
+- **`sender_state` is new, and it is the one difference from what we offered.** A bare `sender: null` would have
+  meant four things. Please print by the state:
+  - `JOINED` — name the sender from `sender`.
+  - `NOT_JOINED` — "not stated" is the true word (three known tickets of 52834417 today).
+  - `NOT_COVERED` — a trade of another account (the council's 52901228): name it from `signal_id` as you do now.
+  - `NOT_LOADED` — we have not computed the join yet (a deploy, or a trade younger than about ten minutes).
+    Print "not loaded yet", never "not stated".
+- If 2.12.1 treats every null `sender` as "not stated", the only visible fault is on NOT_COVERED and NOT_LOADED
+  rows; nothing breaks.
+- Nothing else on the route changed; `signal_id` is as before.
+
+## 10. THE SHORT FORM — what Shyam relays (written 00:51 UTC, 2026-11-22; sections 1–9 are the detail)
+
+```text
+From the platform side, 2026-11-22. Platform 5.220 is live when Shyam says the box prints it.
+
+1. YOUR SIXTEEN SERIES FAULTS — found, proven, repaired. They were the week 26 Oct – 1 Nov: the corrected
+   reporter re-sends the last 100 bars each cycle, and that week's bars got a new (right) stamp and landed
+   beside the old rows. Exact copies, one writer, not growing. Shyam ran the repair on 22 Nov between 00:31
+   and 00:36 UTC: 200 copies removed. Our after-check: only DXY (32) and US10Y (101) still carry a twin day.
+   PLEASE CONFIRM from your side after Market Outlook's next sweep: series_fault on the sixteen, and how many
+   of 31 read UNKNOWN.
+2. SENDER IS BUILT (5.220). Every row of GET /api/v1/trades carries `sender` (the shape you already read) and
+   one key more than we offered, `sender_state`: JOINED | NOT_JOINED | NOT_COVERED | NOT_LOADED.
+   Print "not stated" only for NOT_JOINED. NOT_LOADED is "not loaded yet" (a deploy, or a trade under ten
+   minutes old). NOT_COVERED is a trade of another account: name it from signal_id as today. Inside `sender`
+   a key can be null (a trade from before v7 wrote a route).
+3. DXY and US10Y will keep faulting. Both are held for Shyam's decision; US10Y has half its rows on a wrong hour.
+4. Please drop BNBUSD, DE40 and DOTUSD from any instrument list: dead copies under raw broker names (last bar
+   10 Nov). The live series are BNB, GER40 and DOT.
+5. The new v7 engine is sensor_system LANELIVE, engine lane-live-v3. Never add it to AUTOLIVE. "auto-live-v1
+   is paused" is, on our side, still a quotation: v7's heartbeat does not say which engine is armed.
+Details: docs/MESSAGE_TO_TERMINAL_2026-11-22.md and docs/MESSAGE_TO_TERMINAL_2026-11-21_H.md.
+```

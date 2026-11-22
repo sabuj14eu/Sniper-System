@@ -222,7 +222,7 @@ def test_unmatched_tickets_are_kept_listed_and_in_no_cards_statistics(group_a):
 
 
 def test_there_is_no_total_no_rank_and_no_best(group_a):
-    assert set(group_a) == {"cards", "ledgers"}
+    assert set(group_a) == {"cards", "ledgers", "senders"}     # v5.220: per-ticket senders for the trades route
     for c in group_a["cards"]:
         assert not ({"rank", "best", "total", "score", "position"} & set(c))
     src = (ROOT / "app/services/source_cards.py").read_text()
@@ -525,8 +525,9 @@ def test_the_read_model_writes_nothing_and_nothing_that_decides_reads_it():
     assert router.count("@router.") == 1 and "@router.get(" in router
     readers = sorted(p.relative_to(ROOT).as_posix() for p in (ROOT / "app").rglob("*.py")
                      if "source_cards" in p.read_text() and "__pycache__" not in p.parts)
-    assert readers == ["app/main.py", "app/routers/source_cards.py"], (
-        "only the page's own router (and the app that mounts it) names the cards — no engine, gate or lane does")
+    assert readers == ["app/main.py", "app/routers/api_v1.py", "app/routers/source_cards.py"], (
+        "only the page's own router, the app that mounts it and (v5.220) the read-only trades route name the "
+        "cards — no engine, gate or lane does")
 
 
 # ── v5.218 — the page answered 500 on the box: one card was built by hand and lacked one key ──────────

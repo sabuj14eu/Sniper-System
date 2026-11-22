@@ -1,3 +1,36 @@
+## 5.220 — `sender` on `GET /api/v1/trades` (append-only): who sent a v7 trade, from the read-time ticket join
+
+**No schema change. No migration.** No gate, threshold, lane decision or engine changes. Nothing is stored:
+`trades.signal_id` and attribution-v1 are untouched, and every old key of the route keeps its value.
+
+    cd /srv/brotherbot && git pull --ff-only && docker compose build --no-cache app && docker compose up -d app && sleep 60 && docker compose exec -T app python -c "import app; print(app.__version__)"
+
+From the bot side's ask to the Terminal ("name the sender on LANELIVE trades as for the other sensors"), the
+Terminal's finding that it cannot (195 of 195 trades read "not stated"; no route serves it), and Shyam's word of
+2026-11-22: "Build sender".
+
+- **Two keys appended to every row of `GET /api/v1/trades`:**
+  `sender` — `{"sensor_system", "route", "engine", "rule": "v7-ticket-join-v1"}`, exactly what v7's own decision
+  row says of the trade whose MT5 ticket it carries (the join `/sources` already makes); a key the row did not
+  carry is `null`, never a default (a trade decided before v7 wrote a route reads `route: null`; a
+  `pine_mirror` row with no sensor reads `sensor_system: null`). Otherwise `null`.
+  `sender_state` — which fact a row's `sender` is: **JOINED** · **NOT_JOINED** (a trade of v7's account that no
+  row names, or whose two keys disagree — listed on `/sources`) · **NOT_COVERED** (another account: the join
+  is v7's account only; the council's trades keep their stored `signal_id`) · **NOT_LOADED** (the join is not
+  computed yet after a deploy, or the trade is newer than the last compute — ten minutes; NOT a statement
+  about the trade).
+- **Why a second key.** The shape offered to the Terminal was `sender` alone, null "when no row carries the
+  ticket". Building it showed a bare null would carry four facts. One word per fact; the Terminal's "not
+  stated" should be printed for NOT_JOINED only.
+- **Where it comes from.** The `source-cards` snapshot gains `senders` (v7's login, ticket → what the row
+  says, and the unjoined tickets); `source_cards.sender_lookup` reads it. Off the request path like the cards;
+  a fault in it reads NOT_LOADED and cannot take the route down (tested).
+- Tests: `tests/test_trade_sender_5220.py`, 5 — one sender per ticket and null where the row said nothing; the
+  four states, a newer ticket is NOT_LOADED, a compute that throws is NOT_LOADED; the route end to end with a
+  LANELIVE row, a route-less row, an unjoined ticket and another account's ticket, every old key present,
+  nothing written; the route answering with the join cold; one import and one call. Two pins of 5.217 moved
+  with their reason (the builder returns `senders`; the trades route names the module).
+
 ## 5.219 — SOURCE CARDS: the lane engine `lane-live-v3` has its own card (A7); REGISTERED at the gate is not ARMED; a lane engine's trades cut by alignment and month
 
 **No schema change. No migration.** No gate, threshold, lane decision or engine changes. Only `/sources` is

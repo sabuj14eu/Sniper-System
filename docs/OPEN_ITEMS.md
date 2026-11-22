@@ -1,4 +1,165 @@
-## 2026-11-21 (23:00 UTC) — SHYAM'S DECISION, RECORDED: v7 TRADES THE LANE PLAN DIRECTLY ON DEMO, NO SHADOW (`lane-live-v3` armed; `auto-live-v1` paused). BUILT: 5.219. THE 500 IS CONFIRMED BY THE BOX'S OWN LOG
+## 2026-11-22 (00:40 UTC) — BUILT: 5.220 — `sender` and `sender_state` on `GET /api/v1/trades`. SHYAM: "Build sender". NOT YET ON THE BOX
+From Shyam's answer to one question in this window (he had sent back the sentence that listed what waited for
+his word; asked which he meant, he chose "Build sender" and NOT "Merge 126").
+- **BUILT, tested locally, NOT witnessed on the box.** CHANGELOG 5.220. The Terminal is told in
+  `docs/MESSAGE_TO_TERMINAL_2026-11-22.md` §9 — including the one difference from the shape it already reads:
+  a second key, `sender_state`.
+- **HE DID NOT CHOOSE "MERGE 126", AND THE DOCS OF 126 ARE IN THIS RELEASE'S PULL REQUEST ANYWAY.** This window
+  has one branch; the record of tonight's candle repair and the notes of 22 November were already on it when he
+  asked for the build. They ride with 5.220 as the bot-side note rode with 5.218 — said to him in the same
+  message as the deploy command, not after it.
+- **FIRST THING TO READ AFTER THE DEPLOY (finding if):** a `GET /api/v1/trades` row of 52834417 reads
+  NOT_LOADED for more than a few minutes (the snapshot is not being computed); or the Terminal still prints
+  "not stated" on a trade whose `sender_state` is JOINED (it reads the key, not the state); or a LANELIVE trade
+  after the Sunday open reads NOT_JOINED (the ticket join did not hold for the new engine).
+- **THIS WINDOW HANDS OVER (00:51 UTC), on Shyam's word ("after deploy 5.220 all our work done"):** `docs/HANDOFF_PLATFORM_SESSION.md` §15o, `docs/NEXT_WINDOW_PROMPTS.md` §I, and the short forms he relays in the two notes of 22 November (§10 and §6).
+- **NOT DONE, on purpose:** a sender for the council's account (its trades carry the stored `signal_id`; the
+  shape can take them later, rule `attribution-v1`); storing the join (attribution-v1's second v7 key — still
+  its own release on its own yes); `engine_arm` (the bot side's).
+
+---
+
+## 2026-11-22 (00:36 UTC) — ✅ THE SIXTEEN ARE REPAIRED OF THEIR TWIN DAYS: 200 proven copies removed, 11,952 older rows left as planned; only DXY and US10Y still carry a twin day. 5.219 IS ON THE BOX. A FAULT OF MINE IN THIS FILE: FIVE TIMES I NEVER READ FROM A CLOCK
+From Shyam's paste (three lines of the apply block's output and the after-check).
+- **DONE, witnessed:** `running 5.219` — the first version line since the 5.219 deploy; **5.219 is on the box.**
+- **DONE, witnessed — `scripts.repair_candle_copies --apply --yes` on AAPL, ADA, BNB, BTC, DOT, ETH, EURGBP,
+  EURJPY, GBPJPY, GER40, GOLD, NVDA, OIL, SILVER, US500, VIX, 1d and 4h:**
+  `TOTAL: deleted 200 · wrong-stamp rows left because they are not a proven copy: 11952` — both numbers exactly
+  the dry run's (90 daily + 110 four-hour; 3,344 + 8,608).
+- **DONE, witnessed — the after-check:** 35 instruments hold daily bars; still carrying a twin day in their last
+  262: **`DXY 32, US10Y 101`** and nothing else. DXY's 32 is the number of the 21 November entry. So the
+  Terminal's `series_fault` should be gone on all sixteen.
+- **NOT SEEN (he pasted the last lines, not the whole output):** the per-series `right-stamp rows unchanged`
+  lines, and the backup file's name and size. The total being exactly 200 and the block not printing STOPPED
+  say the backup check passed on every series; the file is in `backups/candles-1d4h-sixteen-*.csv` on the box.
+  **Keep it.**
+- **POPULATION BOUNDARY — 2026-11-22, between 00:31 and 00:36 UTC** (the block was handed over at 00:31; the
+  backup file's name holds the minute in box time). From then every reader of 1d and 4h on those sixteen sees
+  one bar per slot in the October week. **NOT YET SEEN:** Market Outlook writing a call for them (next sweep).
+- **STILL OPEN, each with its owner:** the 11,952 older gap-week rows (the bot side's deeper back-fill, then the
+  same tool — on Shyam's word) · US10Y (held; asked of the bot side) · DXY's 47 rows (his decision) · the ~97k
+  raw-name rows (his decision) · `sender` on `/api/v1/trades` (his word) · `engine_arm` on the heartbeat (the
+  bot side's).
+- **A FAULT OF MINE, IN THE RECORD ITSELF.** Five entry headings of this file, two handoff headings and two
+  section headings of the Terminal note carried a time I ESTIMATED instead of reading: 21:50, 22:10 and 23:00
+  on 21 November, 00:45 and 01:10 on 22 November. Each was 15 to 40 minutes AHEAD of the commit that carried it
+  (21:33, 21:45, 22:43, 00:27, 00:31) — two of them were times that had not happened yet. Found when
+  `date -u` printed 00:34 under an entry I had dated 01:10. Each is corrected in place with the first-written
+  time kept beside it, and the commit times are the witness (`git log --date=format-local`, TZ=UTC). **The law
+  is this repository's own: a time is read from a clock or it is not written.** `DECLARED_ARM`'s 22:40 UTC in
+  the code is the bot side's stated time, not one of these.
+
+---
+
+## 2026-11-22 (00:31 UTC; first written as 01:10) — THE DRY RUN IS IN: on the sixteen, 200 proven copies (90 daily, 110 four-hour) and 11,952 older rows with no partner. US10Y IS ANOTHER CASE AND IS HELD. The raw-name rows are the known orphans, unchanged. THE APPLY BLOCK IS HANDED OVER — NOT RUN
+From Shyam's two pastes (the box, shortly before 00:31 UTC). **Nothing was deleted.** Notes:
+`docs/MESSAGE_TO_BOT_SIDE_2026-11-22.md`, `docs/MESSAGE_TO_TERMINAL_2026-11-22.md` §7.
+- **THE SIXTEEN, 1d — as said before the paste:** proven copies 5 (AAPL, EURGBP, EURJPY, GBPJPY, GER40, GOLD,
+  NVDA, OIL, SILVER, US500, VIX) and 7 (ADA, BNB, BTC, DOT, ETH), every one `summer at 79200: COPY of the bar
+  -3600s away` — the 22:00Z row beside its 21:00Z partner. **90 rows.**
+- **THE SIXTEEN, 4h:** 10 proven copies on each 5-day instrument (the last days of the same week, as far as 100
+  four-hour bars reach back), 0 on the five crypto. **110 rows.** So an apply on the sixteen deletes **200**.
+- **THE REMAINDER IS THE OLDER GAP WEEKS, AND THE NUMBERS SAY SO:** 11,952 wrong-stamp rows with NO PARTNER
+  (1d 3,344 · 4h 8,608). AAPL and NVDA, with one year of history, hold exactly 15 on 1d — the fifteen trading
+  days of 8–29 March 2026. GOLD holds 351 `summer at 79200` (late: the weeks when the US had changed and
+  Europe had not) and 40 `winter at 75600` (EARLY: five days a year before 2007, when the US changed a week
+  AFTER Europe). Those rows are single bars on the wrong hour, not twins; the tool leaves them; they need the
+  bot side's deeper back-fill to gain a partner. **After the apply every one of these series except VIX 1d
+  will still read NOT YET in the tool's word, and that is correct.** Market Outlook's fault is the twin days
+  only, so it clears.
+- **US10Y IS NOT ONE OF THEM — HELD, NOTHING PROPOSED.** 1d: right stamp 292, wrong stamp 286 — 101 proven
+  copies (April–August, the August incident's push), **130 `winter at 75600` with no partner (a whole winter one
+  hour EARLY — a scalar-offset series, not a gap week)**, and **55 rows with no offset at all** (`at 0`). 4h:
+  101 copies, 490 `winter at 3600` with no partner. Half of what we hold for it sits on a wrong hour and has no
+  right-stamp row to stand beside. Removing its 101 copies would clear its twin days and leave a series that
+  LOOKS clean and is not (internal consistency is not correctness). Asked of the bot side: what the terminal
+  serves for it. **Shyam's decision, like DXY's.**
+- **THE RAW NAMES — NOT A NEW FINDING, AND MY WORRY IS ANSWERED.** BNBUSD 31,914 rows · DE40 33,641 · DOTUSD
+  31,851: to the row the counts of the open item of 2026-11-10 (the back-fill that ran before its receiver).
+  Newest bars 10 November 21:58–22:41 UTC, the hour the aliases went in; the canonical BNB, GER40 and DOT run
+  on to today. **Nothing has been written under a raw name since.** Still orphans, still open, still his
+  decision; no page reads them, but any reader that lists distinct symbols will see three dead instruments.
+- **THE 5.219 DEPLOY IS STILL NOT WITNESSED BY A VERSION LINE.** The apply block prints `running …` first; that
+  line is the witness.
+- **HANDED TO SHYAM (it deletes; his running it is his go):** one self-checking block — version, a CSV backup of
+  exactly the sixteen's 1d and 4h rows (about 178,600) into `backups/`, a size check, then
+  `scripts.repair_candle_copies --apply --yes` on the sixteen. The tool refuses a series without a fresh backup
+  that names it, deletes only proven copies, and prints `right-stamp rows unchanged` per series.
+  **Finding if:** `TOTAL: deleted` is not 200, any line says `RIGHT-STAMP ROWS CHANGED`, or the after-check
+  names any instrument but DXY and US10Y.
+
+      cd /srv/brotherbot && docker compose exec -T app python -c "import app,sys; print('running', app.__version__); sys.exit(0 if app.__version__ in ('5.216','5.217','5.218','5.219') else 1)" && F=candles-1d4h-sixteen-$(date +%Y%m%d-%H%M).csv && docker compose exec -T db psql -U brotherbot -d brotherbot -c "\copy (select * from candles where tf in ('1d','4h') and symbol in ('AAPL','ADA','BNB','BTC','DOT','ETH','EURGBP','EURJPY','GBPJPY','GER40','GOLD','NVDA','OIL','SILVER','US500','VIX')) to stdout with csv header" > backups/$F && ls -la backups/$F && [ "$(stat -c %s backups/$F)" -gt 5000000 ] && docker compose exec -T app python -m scripts.repair_candle_copies --symbols AAPL,ADA,BNB,BTC,DOT,ETH,EURGBP,EURJPY,GBPJPY,GER40,GOLD,NVDA,OIL,SILVER,US500,VIX --tfs 1d,4h --dump-file /backups/$F --apply --yes || echo "STOPPED - a check failed before the repair; read the lines above."
+
+- **THEN (read-only):** the after-check — which instruments still carry a twin day in their last 262 daily
+  bars. Expected: DXY and US10Y, nothing else. Market Outlook writes its calls at its next sweep.
+
+---
+
+## 2026-11-22 (00:27 UTC; first written as 00:45) — WITNESSED: the sixteen daily series faults ARE the October gap week (26 Oct – 1 Nov), identical copies, one writer, not growing. TWO THINGS THE PASTE SHOWED THAT NOBODY ASKED ABOUT: US10Y (101 twin days, April–August) and three series under raw broker names
+From Shyam's paste of the read-only block of the entry below (the box, 2026-11-22 shortly before 00:27 UTC). **Nothing was
+changed.** The Terminal is answered in `docs/MESSAGE_TO_TERMINAL_2026-11-22.md` §6.
+- **THE READING HELD, ON EVERY ONE OF THE SIXTEEN.** AAPL, EURGBP, EURJPY, GBPJPY, GER40, GOLD, NVDA, OIL, SILVER,
+  US500, VIX: **5 twin days, 26–30 October.** ADA, BNB, BTC, DOT, ETH: **7 twin days, 26 October – 1 November.**
+  Every pair is `21:00Z + 22:00Z`, **identical values on every pair** (5 of 5, 7 of 7), both rows written by
+  `mt5:52834417`. Days after the last twin with ONE bar: 15 (5-day) and 20 (7-day). `NEWEST twin day across all
+  instruments: 2026-11-01`. **So: not made now, not two writers, not growing.** The Terminal's second reading
+  (the newest dates) is ruled out by the dates.
+- **NOT PREDICTED — US10Y: 101 twin days, 2026-04-02 .. 2026-08-20**, all `21:00Z + 22:00Z`, identical values 101
+  of 101, one writer, 59 later days with one bar. April to August is summer on both calendars, so this is NOT the
+  gap week. **Reading, not counted further:** the residue of the 2026-08-20 incident (the reporter concluded +2 h
+  and stamped every bar it pushed for 25 minutes one hour late; a push is the last 100 bars, and these end on
+  20 August). The same episode was found on US100, US30, EURUSD and USDJPY on 20 November ("100 rows with no
+  offset"). US10Y was not on the Terminal's list of sixteen; whether it faulted before 21 November is not known.
+  Identical copies, so the same tool can remove them — the dry run says.
+- **(CORRECTED 00:31 UTC, entry above: this was NOT new — it is the open item of 2026-11-10, and the rows have not changed since.)** **SEEN IN PASSING, NOT COUNTED: `BNBUSD`, `DE40`, `DOTUSD` hold daily bars under the RAW broker name**, beside
+  BNB, GER40 and DOT (the block listed them among the instruments with no twin day). 5.199 put the alias before
+  the feed, so no row should arrive under a raw name now. **Not known:** how many rows, on which timeframes, and
+  whether they are still being written. A read-only count is handed to Shyam with the dry run. **Finding if:**
+  their newest bar is dated after 2026-11-10 — a writer is still using the raw name.
+- **ALSO CLEAN:** ANT and US02Y (no twin day).
+- **NEXT (read-only, handed to Shyam):** `scripts.repair_candle_copies` DRY RUN on the seventeen, 1d and 4h.
+  **What to expect, said before the paste:** proven copies 5 or 7 per daily series (101 on US10Y); and a
+  possibly LARGE "NOT a copy — NO PARTNER" count on each — the gap weeks of earlier years (three weeks every
+  March, one every autumn), stamped late by the old reporter and never re-sent, so they have no partner. The
+  tool leaves those. **So after an apply the tool's own word for these series will be NOT YET, not REPAIRED** —
+  while Market Outlook's fault (twin days in the last 262) clears. Both are true; the remainder is the bot
+  side's deeper back-fill, as planned.
+- **THEN, ON HIS WORD ONLY:** a backup of exactly those rows, and the apply. Not handed over yet.
+
+---
+
+## 2026-11-22 (00:20 UTC) — THE TERMINAL'S FINDING: 16 instruments read a series fault on Market Outlook since 21 November. OUR READING: the October gap week re-sent with the right stamp, NOT new twins. NOT YET WITNESSED
+From the Terminal window's note of 2026-11-21 23:50 UTC (Terminal 2.12.1, 4139 checks, 0 FAIL), relayed by Shyam
+with "last command ok". Note: `docs/MESSAGE_TO_TERMINAL_2026-11-22.md` (it holds the block).
+- **SHYAM'S WORD, NOT A PASTE:** "last command ok" — read as: the 5.219 deploy went through. The version line
+  and the page were not pasted. Still owed: the read-only card block of 5.217.
+- **THE FINDING (theirs):** GOLD, SILVER, GER40, US500, VIX, EURGBP, EURJPY, GBPJPY, ADA, BNB, BTC, DOT, ETH,
+  OIL, AAPL, NVDA return `series_fault` on `GET /api/v1/market/outlook` ("N date(s) carry TWO daily bars");
+  clean on 20 November. Market Outlook reads UNKNOWN on 19 of 31 and writes no system call for them. Counts:
+  5 dates on GOLD, SILVER, NVDA; 7 on BTC, ETH. Their question: are the twins the NEWEST dates (made now)?
+- **OUR READING, FROM THE CODE, NOT FROM A ROW:** `report_candles` re-sends the last 100 bars of every series
+  each cycle. Reporter 1.12.x (live 21 Nov 17:03 UTC) stamps through New York + 7 h; 1.11 stamped through
+  Europe. They differ only 25 Oct – 1 Nov 2026: exactly 5 broker days for a 5-day instrument and 7 for a 7-day
+  one. So the right-stamp bars of that week now sit BESIDE the old late-stamp rows. If so: three to four weeks
+  old, not growing, the same copies the repair removed on the thirteen. **This was foreseen in general
+  ("until the repair runs these series hold MORE doubled bars", entry of 21 Nov 18:50 UTC) and NOT foreseen
+  for the live reporter's own 100-bar window — nobody said that 1.12.x going live would fault sixteen daily
+  series within one cycle.**
+- **OWED (read-only, handed to Shyam, tested on a seeded local database only):** the dates. **Finding if:** the
+  twin days are the newest days, or the two rows of a day hold different values, or two different writers
+  appear — then it is two writers NOW, and nothing is repaired until that is found.
+- **THEN, each on his word:** runbook T3's dry run on these instruments; a backup of exactly those rows; the
+  same repair tool. The March gap weeks of every year still need the bot side's back-fill before they have a
+  partner; the October week does not.
+- **WHO IS AFFECTED MEANWHILE:** Market Outlook (no call on 19 of 31) and anything else that reads 1d of those
+  instruments. The 4h series can hold some of the same week (100 4h bars reach back about 17 trading days).
+  `lane-live-v3` reads 15m bars only (100 bars are about a day); the fault is weeks behind its window.
+- **`sender` ON `/api/v1/trades`:** the Terminal says 2.12.1 already reads the offered shape. Still NOT built —
+  Shyam's yes or no.
+
+---
+
+## 2026-11-21 (22:43 UTC; first written as 23:00) — SHYAM'S DECISION, RECORDED: v7 TRADES THE LANE PLAN DIRECTLY ON DEMO, NO SHADOW (`lane-live-v3` armed; `auto-live-v1` paused). BUILT: 5.219. THE 500 IS CONFIRMED BY THE BOX'S OWN LOG
 From Shyam's paste and the bot side's message of about 22:40 UTC. Note: `docs/MESSAGE_TO_BOT_SIDE_2026-11-21_O.md`.
 - **WITNESSED (his paste):** the box runs **5.217**, and the error on `/sources` is
   `jinja2.exceptions.UndefinedError: 'dict object' has no attribute 'per'` at `source_cards.html` line 40 — the
@@ -32,7 +193,7 @@ From Shyam's paste and the bot side's message of about 22:40 UTC. Note: `docs/ME
 
 ---
 
-## 2026-11-21 (22:10 UTC) — A FAULT OF OURS: `/sources` ANSWERED 500 ON THE BOX AFTER THE 5.217 DEPLOY. FIXED IN 5.218; NOT YET SEEN ON THE BOX
+## 2026-11-21 (21:45 UTC; first written as 22:10) — A FAULT OF OURS: `/sources` ANSWERED 500 ON THE BOX AFTER THE 5.217 DEPLOY. FIXED IN 5.218; NOT YET SEEN ON THE BOX
 From Shyam's paste: `Internal Server Error - https://app.signalmesh.dev/sources`.
 - **WHAT HAPPENED.** 5.217 was deployed (his paste implies it; the version line itself was not pasted back) and
   the new page failed on first sight. Cause, reproduced locally: the card for the brain's session caller — drawn
@@ -51,7 +212,7 @@ From Shyam's paste: `Internal Server Error - https://app.signalmesh.dev/sources`
 
 ---
 
-## 2026-11-21 (21:50 UTC) — 5.217 MERGED (pull request 123, `3c9184f`); NOT YET ON THE BOX. THE BOT SIDE ASKS ONE READ-ONLY CUT BEFORE ANY LANE CELL IS ARMED
+## 2026-11-21 (21:33 UTC; first written as 21:50) — 5.217 MERGED (pull request 123, `3c9184f`); NOT YET ON THE BOX. THE BOT SIDE ASKS ONE READ-ONLY CUT BEFORE ANY LANE CELL IS ARMED
 From Shyam's relay of the bot side's message (about 21:40 UTC) and his question whether Source Cards is a menu
 entry. Note: `docs/MESSAGE_TO_BOT_SIDE_2026-11-21_N.md` (it holds the block).
 - **DONE:** pull request 123 merged on Shyam's word ("after finish marge and give command"), both CI runs green.

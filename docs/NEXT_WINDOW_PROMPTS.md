@@ -847,6 +847,10 @@ PY
 
 ## H. PLATFORM — after the repair day (written 2026-11-21 evening, platform 5.216) — paste this as the first message of a new window
 
+> **CARRIED INTO §I — 2026-11-22. Job 1 of §H ran in part (5.216 deployed; the sixteen other instruments were
+> repaired of their newest gap week by another path); jobs 3, 4, 6 are unchanged; job 5 exists at read time
+> only. Use §I.**
+
 ```text
 You are continuing the PLATFORM session for SignalMesh (Brother Bot / Sniper System) for Shyam.
 
@@ -920,6 +924,94 @@ LAWS THIS WINDOW PAID FOR — carry them
 - A key must not contain something that moves (the stop inside a plan's identity).
 - Do not delete on one witness. The other side's doubt saved the right rows of four weeks a year.
 - "Repaired" with a remainder is not repaired; say the remainder or do not say the word.
+
+FIRST REPLY: the read-only witness block for the box and nothing else. Then, from Shyam's paste: the
+branch and head, the printed version, and which job you understand to be next. Then wait for his go.
+```
+
+
+---
+
+## I. PLATFORM — after Source Cards and the second repair (written 2026-11-22 00:51 UTC, platform 5.220) — paste this as the first message of a new window
+
+```text
+You are continuing the PLATFORM session for SignalMesh (Brother Bot / Sniper System) for Shyam.
+
+REPOSITORY AND STATE — WITNESS IT, DO NOT TRUST THIS PARAGRAPH
+- Platform: sabuj14eu/Sniper-System. The box's checkout is /srv/brotherbot on branch
+  claude/quirky-davinci-8wvfxd (NOT the default branch, which still reads 5.201 — more than sixty commits behind). On
+  2026-11-22 it printed 5.219; 5.220 was merged after that. What it prints NOW is the first thing you
+  witness, with one read-only block (branch, head, printed version, three log lines).
+- Before reading any document: git ls-remote --heads origin, and the version on the three newest heads.
+  The session may open on the default branch; the work is not there.
+- Cut a new claude/<name> branch from claude/quirky-davinci-8wvfxd; open draft PRs against it.
+- Read first, in this order: CLAUDE.md; docs/HANDOFF_PLATFORM_SESSION.md sections 1-3, then 15j to 15o;
+  docs/OPEN_ITEMS.md (every entry dated 2026-11-21 and 2026-11-22, newest first); docs/CHANGELOG.md
+  5.217 to 5.220; the notes docs/MESSAGE_TO_BOT_SIDE_2026-11-21_M.md, _O.md, _2026-11-22.md and
+  docs/MESSAGE_TO_TERMINAL_2026-11-21_H.md, _2026-11-22.md; app/services/source_cards.py (docstrings).
+- You do not touch the bot side's repositories or the Terminal's. You write notes Shyam relays. You may
+  READ them: the bot side's lane_live.py and core/v7_status.py decided two things in this window.
+
+WHAT IS TRUE NOW (each from a paste or from code; the entries carry them)
+- /sources (5.217-5.219): seven demo cards (A1 council, A2 council forward, A3 auto-live-v1, A4 raw Pine
+  mirror, A5 route not recorded, A6 MT5 EA sensor, A7 lane-live-v3), the four lane engines by plans, the
+  brain's session caller when its rows exist, two "not a source" cards. No total, no rank, no colour.
+- v7 trades join their card by MT5 ticket at READ TIME (v7-ticket-join-v1). Nothing is stored;
+  attribution-v1 is unchanged. GET /api/v1/trades hands the same join out as sender / sender_state (5.220).
+- Shyam decided: v7 trades the lane plan directly on demo (lane-live-v3, armed 2026-11-21); auto-live-v1
+  runs dry. The heartbeat lists both as REGISTERED and does not say which is armed; the cards print the
+  declared word marked NOT MEASURED until the heartbeat carries engine_arm (asked of the bot side).
+- Candles, 1d and 4h: twelve instruments repaired on 21 Nov; sixteen more repaired of their newest gap
+  week on 22 Nov (200 copies). 11,952 older gap-week rows on those sixteen have no partner and wait for
+  the bot side's back-fill. DXY (47 rows) and US10Y (half its rows on a wrong hour) are HELD.
+  1h and below: not built, needs a written plan first.
+- The reporter re-sends the last 100 bars of every series each cycle. When a stamp rule changes, that
+  re-send lands beside the old rows for every bar whose stamp moved. Ask that question before the next
+  reporter change goes live.
+
+YOUR JOBS, IN ORDER — each on Shyam's word
+1. Witness 5.220 on the box; read /sources and one GET /api/v1/trades row with him. Finding if: a v7
+   trade reads NOT_LOADED for more than a few minutes, or a LANELIVE trade reads NOT_JOINED.
+2. After the Sunday open: the first LANELIVE order on card A7 (ticket joined, alignment filled). Read the
+   card with him; under 20 it is UNPROVEN and says so. Do not soften, do not promise.
+3. When the heartbeat carries engine_arm: delete source_cards.DECLARED_ARM and its tests' declared cases.
+4. The older gap weeks of the sixteen: after the bot side's back-fill, dry run, backup, apply - the same
+   three steps. US10Y and DXY only on his decision and only if the terminal can serve the series again.
+5. Owed by this side, on his word: R per trade on the demo cards (needs the stop and the risk on v7's
+   row); paper R net of spread (a new read model beside the gross one); each card cut in two halves by
+   time; the stored form of the ticket join (attribution-v1's second v7 key, its own release).
+6. From §H, unchanged: the 1h-and-below plan (write it, build nothing); the WHY row's tick to the plan
+   reading; the reaction ledgers after GOLD, SILVER, BTC and ETH 4h are fully repaired.
+NOT YOURS: whether an engine runs, its stop, any gate. The page shows; a person decides.
+
+HOW SHYAM WORKS
+- He pastes ONE command block per step on the box and pastes the output back, often only its last
+  lines. Name the box on the line above the block (Linux box: vmi3221804). Blocks start with
+  cd /srv/brotherbot. Say what a correct output looks like. Read every paste back before the next step.
+- Plain, short English; the conclusion first. He is not a quant and the pages must not assume one.
+- LIVE BEFORE COMMAND. When he cannot paste back, a deploy block checks the branch and the running
+  version itself and prints STOPPED; a block that deletes also takes its own backup first and says
+  plainly that it deletes.
+- His messages are compressed and sometimes quote yours back. When a message could be a merge or a
+  go and is not clearly one, ask ONE question with the choices spelled out; act on exactly what he picks.
+- No pull-request watchers left running: unsubscribe after the merge, and again when the automatic
+  subscription arrives a minute after a PR opens.
+- Run the full suite before every commit, as its own command, and READ the result before the commit
+  command is typed. Never chain a test run and a commit. Never two pytest runs at once.
+
+LAWS THIS WINDOW PAID FOR - carry them
+- A branch of the page that only real rows reach must be seeded in a test before the page is called
+  tested. Render templates under StrictUndefined in tests.
+- One shape per kind of object: a dict written by hand beside a builder is the next missing key.
+- REGISTERED is not ARMED: read what a field actually reports before giving it a word. A declared state
+  is printed only marked as declared, with who and when.
+- A null must not carry four facts (sender_state). One word per fact.
+- A test must not depend on the wall clock passing a constant.
+- A time is read from a clock (date -u) or it is not written.
+- A reading is announced as a reading, with the block that can refute it, and the prediction is written
+  down before the paste. Then read what the paste shows that nobody asked about.
+- When the relayed ask and the document it cites differ, the document is the spec and the difference is
+  said in the first line of the report.
 
 FIRST REPLY: the read-only witness block for the box and nothing else. Then, from Shyam's paste: the
 branch and head, the printed version, and which job you understand to be next. Then wait for his go.
