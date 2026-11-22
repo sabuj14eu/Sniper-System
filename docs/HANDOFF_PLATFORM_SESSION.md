@@ -1206,6 +1206,24 @@ Read this after §15b; where it disagrees with older sections, this wins.
 - **Do not widen a repair into a back-fill.** Gold's terminal history starts 1998; ours 2002. The ask to the
   bot side stops at the rows being repaired.
 
+## 15v. ADDED 14:48 UTC, 22 Nov — THE LAST BLOCK IS WITH SHYAM; A NOTE THAT ARRIVES AFTER THE ACT IT LIMITS LIMITS NOTHING; A FINDING IN THE FACTORY
+
+- **State:** `docs/OPEN_ITEMS.md` top entry. The last block (runbook "S11 AS HANDED OVER") is not pasted back.
+  When it is: read it, then write ONE note to the bot side with the PER SERIES lines as printed.
+- **Note E set a limit ("not 1998–2002") and the bot side acted before reading it.** Three windows talk
+  through one person; a limit that matters must be in the SAME message as the ask it limits, at the top, and
+  the first thing to check in the reply is whether they answered that message or an older one.
+- **The Strategy Factory re-cuts a pending holdout by count** (`factory.confirm_holdout`). Read the finding in
+  OPEN_ITEMS before touching the lab or confirming any holdout searched before 22 Nov. It is not fixed.
+
+## 15w. ADDED 14:54 UTC, 22 Nov — THE CANDLE CLEAN-UP ON 1d AND 4h IS FINISHED. START FROM OPEN_ITEMS, NOT FROM THE RUNBOOK
+
+- The runbook of 22 Nov has nothing left to run. `docs/OPEN_ITEMS.md`, top two entries, carry the state and the
+  open list. The one item that is ours and has teeth: the Strategy Factory's holdout re-cut — findings first,
+  then a release with tests, on Shyam's word.
+- Notes F (bot side) and §15 (Terminal) are written; whether they were relayed is not known. Ask before
+  assuming either side knows the clean-up is finished.
+
 ## 16. PASTE THIS AS THE FIRST MESSAGE OF THE NEW WINDOW (written for v5.200, 2026-11-10; the box is at 5.201 — read §15b, and for the two defined jobs use docs/NEXT_WINDOW_PROMPTS.md instead)
 
 > You are continuing the PLATFORM session for the Brother Bot / Sniper System (SignalMesh) — the UI side, plus

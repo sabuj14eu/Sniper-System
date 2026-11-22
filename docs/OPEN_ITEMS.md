@@ -1,3 +1,70 @@
+## 2026-11-22 (14:54 UTC) — ✅ THE CANDLE CLEAN-UP ON 1d AND 4h IS FINISHED: the last 22 rows removed (BTC 17, GOLD 5), every series prints REPAIRED. Notes F (bot side) and §15 (Terminal) written
+From Shyam's paste of the last block (runbook "S11 AS HANDED OVER"), read 14:54 UTC.
+- **DONE, witnessed.** Backup `backups/candles-4h-btcgold-20261122-1549.csv`, 3,815,419 bytes (15:49 box time =
+  14:49 UTC). `BTC 4h right stamp 20374 | wrong stamp 17 | proven copies 17 | NOT a copy 0` ·
+  `17 summer at 7200: COPY of the bar -3600s away` · `DELETED 17 … right-stamp rows unchanged`.
+  `GOLD 4h right stamp 21526 | wrong stamp 5 | proven copies 5 | NOT a copy 0` · `5 winter at 3600: COPY of the bar
+  +3600s away` · `DELETED 5 … right-stamp rows unchanged`. `TOTAL: deleted 22 · … left …: 0`. **Written
+  beforehand: "up to 17, up to 5, up to 22" — it was all 22, and the directions (−3600 s for BTC's late rows,
+  +3600 s for GOLD's early ones) are the ones the calendar count gave.** GOLD 4h shows 5 wrong-stamp rows, not
+  more: the 1998–2002 bars brought no wrong stamp.
+- **The dry run after it, as printed:** DXY 1d / 4h, BTC 1d / 4h, GOLD 1d / 4h — six lines `REPAIRED — every bar
+  on one stamp`; rows 568 / 3392, 4748 / 20374, 7549 / 21526. BTC and GOLD 4h equal the counts the bot side
+  stored (20,374; 21,526).
+- **BOUNDARY for BTC 4h and GOLD 4h: 2026-11-22 about 14:50 UTC.** With it, every 1d and 4h series has a
+  boundary: the twelve (21 Nov), the sixteen's week (22 Nov 00:36), DXY (12:12), the fifteen (12:17), VIX
+  (12:57), BTC and GOLD 4h (14:50). **Keep every file under `backups/` written on 21 and 22 Nov.**
+- **TODAY'S REMOVALS, summed from the pastes:** 200 + 47 + 11,910 + 19 + 1 + 22 = 12,199 wrong-stamp rows on 1d
+  and 4h; and under raw names, by state only (0 rows left; the run's own output not seen), 97,243 deleted and
+  163 moved as the dry run had counted.
+- **WRITTEN, relay NOT known:** `docs/MESSAGE_TO_BOT_SIDE_2026-11-22_F.md` (it repeats note E's lines, since E
+  did not reach them in time) · `docs/MESSAGE_TO_TERMINAL_2026-11-22.md` §15.
+- **STILL OPEN, each with its owner:** ⚠ the Strategy Factory's holdout re-cut (entry below; ours, on Shyam's
+  word) · GOLD 4h's new 1998–2002 history: nothing reads it wrongly that we know of except that re-cut ·
+  roll dates of VIX_Z6 and DXY_Z6 (bot side, week of 7 Dec) · the Terminal's own sweep line (Shyam's next
+  update run) · v7's freshness gate clearing after the open (look once on Monday) · the next small release
+  (`DECLARED_ARM` out, `engine_last_run` in), on Shyam's word · `copy_proof` learning series identity ·
+  1h and below (a written plan first).
+
+---
+
+## 2026-11-22 (14:48 UTC) — THE BOT SIDE'S DEEPER PUSH RAN (14:43 UTC): the 22 rows can go — runbook S11, handed over, NOT pasted back. GOLD 4h GAINED 1998–2002, which we had asked not to get. ⚠ A FINDING IN THE STRATEGY FACTORY: a pending holdout is re-cut by COUNT from the live table. Pull request 130 merged
+- **The bot side, 14:45 UTC (relayed; its own text read in `brother-developer` main `5ce6eb6`,
+  `docs/MESSAGE_TO_UI_SIDE_2026-11-22.md`, "ADDED 2026-11-22 14:45 UTC"):** XAUUSD 4h 21,526 stored, BTCUSD 4h
+  20,374 stored, 14:43:01–14:43:31 UTC, no warning — "every 4h bar the terminal holds for both". It asks for the
+  PER SERIES lines as printed for GOLD 4h, BTC 4h, DXY 1d and 4h.
+- **NOTE E DID NOT REACH THEM BEFORE THEY ACTED.** Their 14:45 text says they learned the dates "as the
+  Terminal window's hand-off quotes you" and it asks again for the DXY lines that note E carried. So point D's
+  limit ("not 1998–2002: new history is a separate decision") was never read. **GOLD 4h now starts 1998-04-22:
+  about 1,100 bars of new history arrived as a side effect of a repair.** Not damage — they came through the
+  corrected reporter — and not what was asked. Whether note E was relayed at all is NOT known.
+- **HANDED TO SHYAM 14:48 UTC, NOT pasted back — runbook S11 with a dry run after it:** backup, the default-rule
+  repair of BTC and GOLD 4h, then the tool's dry run for DXY, BTC and GOLD on 1d and 4h. Written beforehand:
+  `wrong stamp 17 | proven copies` up to 17; `wrong stamp 5 | proven copies` up to 5; `TOTAL: deleted` up to 22;
+  six lines REPAIRED. **If GOLD 4h shows MORE than 5 wrong-stamp rows, the 1998–2002 bars brought something:
+  stop and read.** A `PARTNER HAS ANOTHER VOLUME` row needs rule `prices`, one symbol a run.
+- **v7's lines in the same paste ("candles stale (>3 bars) — DECISION BLOCKED, DATA FRESHNESS", SILVER, USTEC,
+  GOLD; "LANELIVE trades in v7's journal: 0"):** v7's own gate (`brother_sniper_v7/filters/freshness_gate.py`),
+  on a Sunday at 14:45 UTC with those markets closed. Correct behaviour, not a fault, nothing of ours. NOT
+  checked: that it clears after the open — look once on Monday.
+- **⚠ FINDING, NOT FIXED — `factory.confirm_holdout` RE-CUTS THE HOLDOUT BY COUNT FROM THE LIVE TABLE.**
+  `split_search_holdout` cuts at `int(len(candles) * 0.8)`. The search stores the counts
+  (`exp.dataset["count"/"search"/"holdout"]`) but `confirm_holdout` re-loads the candles and cuts again, with no
+  check that the table is the one searched. **When a series GROWS AT ITS OLD END, the cut moves EARLIER in
+  time, and the "holdout" then begins with bars the search already used.** Today that happened to GOLD 4h
+  (+ about 1,100 old bars → about 220 searched bars inside a pending holdout) and may have happened wherever a
+  back-fill deepened a series; the copies we deleted move the cut the other way (bars leave the holdout
+  untested — a loss, not a leak). This breaks the Quant Lab Law's "the newest 20% is the FINAL HOLDOUT" for any
+  experiment whose champion was found BEFORE a deepening and confirmed AFTER it. **Not known: whether any such
+  experiment exists** (a champion with `holdout.used == False`). Model Lab (`modellab.py`, 5.27, sealed test
+  slice) was NOT read for the same question. **Proposed, on Shyam's word, as its own release with tests:**
+  store the boundary TIMESTAMP at search time and confirm on bars strictly after it; refuse to confirm when
+  the stored first-bar stamp or search count no longer matches, and say why. Until then: do not press
+  "confirm holdout" on an experiment searched before 22 Nov without re-running the search.
+- **Pull request 130 MERGED** (`002f9e4`, on Shyam's word "marge"; both CI runs green on `b79324d`). Docs only.
+
+---
+
 ## 2026-11-22 (14:27 UTC) — ✅ THE TERMINAL CORRECTED ITS RELEASE NOTES. THE CANDLE CLEAN-UP ON 1d AND 4h IS CLOSED BUT FOR 22 OLD ROWS. What is left has an owner each
 - **The Terminal's reply (relayed by Shyam):** both lines corrected and marked so (2.12.0 and 2.13.0); kept: 1h
   and below not repaired, US10Y holds two instruments. **Read in its repository, read-only:** commit `a10c721`
