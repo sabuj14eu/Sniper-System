@@ -186,3 +186,27 @@ PY
 - If 2.12.1 treats every null `sender` as "not stated", the only visible fault is on NOT_COVERED and NOT_LOADED
   rows; nothing breaks.
 - Nothing else on the route changed; `signal_id` is as before.
+
+## 10. THE SHORT FORM — what Shyam relays (written 00:51 UTC, 2026-11-22; sections 1–9 are the detail)
+
+```text
+From the platform side, 2026-11-22. Platform 5.220 is live when Shyam says the box prints it.
+
+1. YOUR SIXTEEN SERIES FAULTS — found, proven, repaired. They were the week 26 Oct – 1 Nov: the corrected
+   reporter re-sends the last 100 bars each cycle, and that week's bars got a new (right) stamp and landed
+   beside the old rows. Exact copies, one writer, not growing. Shyam ran the repair on 22 Nov between 00:31
+   and 00:36 UTC: 200 copies removed. Our after-check: only DXY (32) and US10Y (101) still carry a twin day.
+   PLEASE CONFIRM from your side after Market Outlook's next sweep: series_fault on the sixteen, and how many
+   of 31 read UNKNOWN.
+2. SENDER IS BUILT (5.220). Every row of GET /api/v1/trades carries `sender` (the shape you already read) and
+   one key more than we offered, `sender_state`: JOINED | NOT_JOINED | NOT_COVERED | NOT_LOADED.
+   Print "not stated" only for NOT_JOINED. NOT_LOADED is "not loaded yet" (a deploy, or a trade under ten
+   minutes old). NOT_COVERED is a trade of another account: name it from signal_id as today. Inside `sender`
+   a key can be null (a trade from before v7 wrote a route).
+3. DXY and US10Y will keep faulting. Both are held for Shyam's decision; US10Y has half its rows on a wrong hour.
+4. Please drop BNBUSD, DE40 and DOTUSD from any instrument list: dead copies under raw broker names (last bar
+   10 Nov). The live series are BNB, GER40 and DOT.
+5. The new v7 engine is sensor_system LANELIVE, engine lane-live-v3. Never add it to AUTOLIVE. "auto-live-v1
+   is paused" is, on our side, still a quotation: v7's heartbeat does not say which engine is armed.
+Details: docs/MESSAGE_TO_TERMINAL_2026-11-22.md and docs/MESSAGE_TO_TERMINAL_2026-11-21_H.md.
+```

@@ -1112,6 +1112,27 @@ Read this after §15b; where it disagrees with older sections, this wins.
 - **A time is read from a clock.** I wrote estimated times on entry headings for hours; two were in the future.
   `date -u` before a heading, every time; the commit time is the witness afterwards.
 
+## 15o. FINAL HANDOFF OF THIS WINDOW — 2026-11-22 00:51 UTC (5.220 built; merge and deploy follow). The next prompt is `docs/NEXT_WINDOW_PROMPTS.md` §I; §H is done or carried
+
+- **What this window shipped, in order (21–22 November):** 5.217 Source Cards (`/sources`) · 5.218 the fix for
+  its 500 on the box · 5.219 the lane engine's card (A7) and REGISTERED-is-not-ARMED · the repair of sixteen
+  daily series the corrected reporter had doubled (a tool run, no release) · 5.220 `sender` on the trades route.
+- **Witnessed on the box (pastes in OPEN_ITEMS):** 5.217 (by its error log), 5.219 (`running 5.219`), the twin
+  days by date, the dry run, the apply (`deleted 200`), the after-check (`DXY 32, US10Y 101`).
+  **NOT witnessed when this was written: 5.220 on the box; `/sources` seen by eye on 5.219 or later; Market
+  Outlook writing calls for the sixteen; the Terminal's own confirmation.**
+- **Four faults of this window, each said at the time (read them; they are the lessons):** the page answered 500
+  because one card existed only on the box (15l) · ARMED was printed for "registered" (15m) · a commit was
+  pushed with a failing clock-dependent test because the test run and the commit were one chained command ·
+  five entry times were estimated instead of read from a clock (15n).
+- **Decisions Shyam made in this window:** the ticket join for `/sources` (read-time) · merge after finish ·
+  v7 trades the lane plan directly on demo, no shadow (against this side's advice; recorded, not reopened) ·
+  the repair of the sixteen (his running of the block) · "Build sender".
+- **Waiting for his word, unchanged:** US10Y · DXY's 47 rows · the ~97k raw-name rows · storing the ticket join
+  in attribution-v1 · the stop finding · the bot side's pull request 14 · the bridge hand-over.
+- **Nothing is being watched.** No subscription and no scheduled check is left from this window once 126 is
+  merged.
+
 ## 16. PASTE THIS AS THE FIRST MESSAGE OF THE NEW WINDOW (written for v5.200, 2026-11-10; the box is at 5.201 — read §15b, and for the two defined jobs use docs/NEXT_WINDOW_PROMPTS.md instead)
 
 > You are continuing the PLATFORM session for the Brother Bot / Sniper System (SignalMesh) — the UI side, plus

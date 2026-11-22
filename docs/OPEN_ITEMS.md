@@ -12,6 +12,7 @@ his word; asked which he meant, he chose "Build sender" and NOT "Merge 126").
   NOT_LOADED for more than a few minutes (the snapshot is not being computed); or the Terminal still prints
   "not stated" on a trade whose `sender_state` is JOINED (it reads the key, not the state); or a LANELIVE trade
   after the Sunday open reads NOT_JOINED (the ticket join did not hold for the new engine).
+- **THIS WINDOW HANDS OVER (00:51 UTC), on Shyam's word ("after deploy 5.220 all our work done"):** `docs/HANDOFF_PLATFORM_SESSION.md` §15o, `docs/NEXT_WINDOW_PROMPTS.md` §I, and the short forms he relays in the two notes of 22 November (§10 and §6).
 - **NOT DONE, on purpose:** a sender for the council's account (its trades carry the stored `signal_id`; the
   shape can take them later, rule `attribution-v1`); storing the join (attribution-v1's second v7 key — still
   its own release on its own yes); `engine_arm` (the bot side's).

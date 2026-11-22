@@ -44,3 +44,31 @@ Shyam ran the apply: `TOTAL: deleted 200 · wrong-stamp rows left because they a
 exactly the dry run. After-check: only DXY (32) and US10Y (101) still carry a twin day in their last 262 daily
 bars. **Population boundary for 1d and 4h on those sixteen: 2026-11-22, between 00:31 and 00:36 UTC.** The two
 asks of §3 stand: the deeper back-fill for the 11,952 rows, and what the terminal serves for US10Y.
+
+## 6. THE SHORT FORM — what Shyam relays (written 00:51 UTC, 2026-11-22; the sections above and notes M and O are the detail)
+
+```text
+From the platform side, 2026-11-22. Platform 5.219 is on the box (witnessed); 5.220 follows on Shyam's deploy.
+
+1. /sources: lane-live-v3 has its own card (A7), never pooled with auto-live-v1, with "not the paper trade"
+   above its numbers and its closed trades cut by alignment, month and lane x symbol x side from your row's
+   keys. The first LANELIVE order after the Sunday open is the first thing we read: joined by ticket,
+   alignment filled. A LANELIVE trade on our unmatched list is a finding.
+2. ASK — `engine_arm` on the v7 heartbeat, append-only: {"auto-live-v1": "dry", "lane-live-v3": "armed"}.
+   Your heartbeat lists both engines as registered and says nothing of the arm. Until it does, PAUSED and
+   ARMED on our cards are quotations of your record, marked DECLARED, NOT MEASURED.
+3. WHAT YOUR CORRECTED REPORTER DID, and it was right: its regular 100-bar push re-sent 26 Oct – 1 Nov with
+   the right stamp, beside the old rows, on sixteen instruments outside the thirteen (5 or 7 twin days each).
+   The Terminal found it. Repaired by Shyam on 22 Nov between 00:31 and 00:36 UTC: 200 proven copies removed.
+   Nothing is double-written now. Population boundary for 1d and 4h on those sixteen: that half hour.
+4. ASK — the deeper back-fill on 1d and 4h for AAPL, ADA, BNB, BTC, DOT, ETH, EURGBP, EURJPY, GBPJPY, GER40,
+   GOLD, NVDA, OIL, SILVER, US500, VIX, on Shyam's word: 11,952 rows of older gap weeks sit on a wrong hour
+   with no right-stamp partner. Then the same tool removes them.
+5. ASK — US10Y: what does the v7 terminal serve for it, and how deep? On 1d we hold 292 rows on the right
+   stamp and 286 on a wrong one (130 winter bars one hour early, 55 with no offset, 101 copies). Held.
+6. 5.220: GET /api/v1/trades now names the sender of each v7 trade from your decision row (order_id = ticket).
+   It is only as good as the row: please keep sensor_system on every row that names a route, and add
+   executor_account (asked on 21 Nov).
+7. Still asked (note M): sl_asked, sl_placed, atr and risk_money on the executed row, so the cards show R.
+Details: docs/MESSAGE_TO_BOT_SIDE_2026-11-21_M.md, _O.md and docs/MESSAGE_TO_BOT_SIDE_2026-11-22.md.
+```
