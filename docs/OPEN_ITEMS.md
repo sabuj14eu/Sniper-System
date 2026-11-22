@@ -1,3 +1,21 @@
+## 2026-11-22 (14:27 UTC) — ✅ THE TERMINAL CORRECTED ITS RELEASE NOTES. THE CANDLE CLEAN-UP ON 1d AND 4h IS CLOSED BUT FOR 22 OLD ROWS. What is left has an owner each
+- **The Terminal's reply (relayed by Shyam):** both lines corrected and marked so (2.12.0 and 2.13.0); kept: 1h
+  and below not repaired, US10Y holds two instruments. **Read in its repository, read-only:** commit `a10c721`
+  (14:18 UTC), merged `2a502ec` (14:24 UTC), `docs/RELEASES.md`. **Its own sweep has NOT run on the box since
+  our repair** — its line follows Shyam's next update run. Until then the only witness of "no fault" is ours
+  (0 of 32, 14:09 UTC). If its sweep disagrees, that is a finding.
+- **Its Limit Checklist guard (2.13.0), read in `adapter/signalmesh_terminal/limitplan.py`:** a daily or 4h
+  series is refused where two consecutive bars are closer than half a bar apart. Our 22 leftover rows are lone
+  bars in one-bar-a-day stretches of 2003 and 2011–12, so they cannot trip it. Reasoned from its code and our
+  dates; NOT seen on its screen.
+- **LEFT, each with its owner:** (1) the 22 rows on BTC 4h and GOLD 4h — bot side's deeper push (note E, D),
+  then Shyam runs runbook S11; (2) a witnessed roll date for VIX_Z6 and DXY_Z6 — bot side, week of 7 Dec;
+  (3) the Terminal's sweep line — Shyam's next update run; (4) the next small release (`DECLARED_ARM` out,
+  `engine_last_run` in) — on Shyam's word; (5) `copy_proof` learning series identity; (6) 1h and below — a
+  written plan first; (7) whether note E was relayed to the bot side is NOT known.
+
+---
+
 ## 2026-11-22 (14:08 UTC) — ✅ NO DAILY SERIES FAULTS (0 of 32, witnessed 14:09 UTC). THE TERMINAL'S RELEASE NOTES STILL SAY "GOLD and SILVER read SERIES FAULT until SignalMesh repairs them". OUT OF DATE, NOT A LIVE READING. A correction is written for it
 - **Shyam's question:** what the sentence means; "we need metal should no error".
 - **Found, read-only, in the Terminal's repository:** `docs/RELEASES.md` under 2.13.0 "Outstanding issues"
