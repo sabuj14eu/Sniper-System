@@ -210,8 +210,17 @@ def trades(status: str = "", limit: int = 50, db: Session = Depends(get_db), use
     ids = {t.signal_id for t in rows if t.signal_id}
     sig_ids = dict(db.query(Signal.id, Signal.signal_id).filter(Signal.id.in_(ids)).all()) if ids else {}
     logins = dict(db.query(MT5Account.id, MT5Account.login).filter_by(user_id=user.id).all())
-    return [
-        {
+    # v5.220 — append-only: WHO SENT IT, for a v7 trade. `sender` is what v7's own decision row says of the
+    # trade whose ticket it carries (rule v7-ticket-join-v1, the read-time join of /sources — nothing is
+    # stored and `signal_id` above is untouched); `sender_state` says which of four facts a null `sender`
+    # is (JOINED | NOT_JOINED | NOT_COVERED | NOT_LOADED — see source_cards.sender_lookup).
+    from app.services.source_cards import sender_lookup
+
+    sender_of = sender_lookup(db)
+    out = []
+    for t in rows:
+        sender, sender_state = sender_of(logins.get(t.account_id), t.ticket)
+        out.append({
             "id": t.id, "symbol": t.symbol, "direction": t.direction, "lots": t.lots,
             "entry": t.entry_price, "exit": t.exit_price, "sl": t.sl, "tp": t.tp,
             "status": t.status, "profit": t.net_profit, "session": t.session,
@@ -221,9 +230,9 @@ def trades(status: str = "", limit: int = 50, db: Session = Depends(get_db), use
             "account_login": logins.get(t.account_id),
             "signal_id": sig_ids.get(t.signal_id),
             "comment": t.comment or None,
-        }
-        for t in rows
-    ]
+            "sender": sender, "sender_state": sender_state,
+        })
+    return out
 
 
 @router.get("/signals")

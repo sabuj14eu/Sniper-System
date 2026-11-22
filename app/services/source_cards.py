@@ -530,6 +530,14 @@ def build_group_a(v7_trades: list[dict], v7_info: dict, v18_trades: list[dict], 
         key = ("v7", v7_info["login"], route, engine, sensor if route != "independent_bot" else "*")
         buckets.setdefault(key, []).append({**t, "sensor_word": sensor, "alignment": j["alignment"],
                                             "lane": j["lane"]})
+    # v5.220 — the same join, per ticket, for `GET /api/v1/trades` (`sender_lookup`). What the row did not
+    # say (route absent, sensor absent) is null, never a default.
+    said = lambda v: None if v in ("", UNKNOWN, "UNSTATED", "*") else v          # noqa: E731
+    senders = {"login": v7_info["login"],
+               "joined": {t["ticket"]: {"sensor_system": said(t["sensor_word"]), "route": said(route),
+                                        "engine": said(engine)}
+                          for (_arm, _login, route, engine, _sensor), trades in buckets.items() for t in trades},
+               "unjoined": sorted(t["ticket"] for t in unmatched if t["ticket"])}
     ledgers.append({"login": v7_info["login"], "arm": "v7", "rule": JOIN_RULE, "account": v7_info,
                     "key": "v7 decision row order_id = trades.ticket; the broker comment may only confirm or refuse",
                     "expected": len(v7_trades), "matched": len(v7_trades) - len(unmatched),
@@ -612,7 +620,7 @@ def build_group_a(v7_trades: list[dict], v7_info: dict, v18_trades: list[dict], 
                 elif c["arm"] == "v7":
                     card["decides"] = "v7's own gates"
             cards.append(complete(card))
-    return {"cards": cards, "ledgers": ledgers}
+    return {"cards": cards, "ledgers": ledgers, "senders": senders}
 
 
 # ── GROUP B — paper, by plans ────────────────────────────────────────
@@ -786,10 +794,53 @@ def compute(db: Session, v7_login: str | None = None, v18_login: str = V18_LOGIN
                     db.query(L.engine, func.max(L.created_at)).group_by(L.engine).all()}
     b = build_group_b([tuple(r) for r in _plan_rows(db)], _plans_proposed(db), last_written, _session_caller(db))
     return {"rule": RULE, "join_rule": JOIN_RULE, "group_a": a["cards"], "ledgers": a["ledgers"],
-            "group_b": b["cards"], "group_c": _group_c(db), "orders_seen": len(orders)}
+            "group_b": b["cards"], "group_c": _group_c(db), "orders_seen": len(orders),
+            "senders": a["senders"]}
 
 
 CARDS = S.get_or_create("source-cards", compute, ttl_s=TTL_S, warm_in_sweep=True)
+
+
+# ── v5.220 — the sender of a trade, for `GET /api/v1/trades` ──────────
+#
+# The Terminal was asked to name the sender on v7's trades and could not: a v7 trade carries no stored
+# signal link (0 of 121), and no `/api/v1` route serves v7's decision rows. This hands out, per trade row,
+# what the read-time ticket join of this module already knows — append-only, nothing stored.
+#
+# ONE WORD PER FACT. A bare `sender: null` would have carried four facts, so the row also says which:
+#   JOINED       a v7 decision row carries this ticket; `sender` is what that row says (a key the row
+#                did not carry is null — e.g. a trade decided before v7 wrote a route)
+#   NOT_JOINED   a trade of the covered account that no row names (or whose two keys disagree); see /sources
+#   NOT_COVERED  a trade of another account — the join is v7's account only; the council's trades keep
+#                their stored `signal_id`
+#   NOT_LOADED   the join has not been computed yet (a deploy, a restart), or the trade is newer than the
+#                last compute (ten minutes) — NOT a statement about the trade
+SENDER_STATES = ("JOINED", "NOT_JOINED", "NOT_COVERED", "NOT_LOADED")
+
+
+def sender_lookup(db: Session):
+    """→ a function (account_login, ticket) → (sender | None, state). Never raises: a fault here must not
+    take the trades route down, it reads NOT_LOADED."""
+    try:
+        snap = CARDS.cached(db)
+    except Exception:                                # noqa: BLE001 — the route's old keys must still answer
+        snap = None
+    s = (snap or {}).get("senders") or {}
+    login, joined, unjoined = str(s.get("login") or ""), s.get("joined") or {}, set(s.get("unjoined") or [])
+
+    def look(account_login, ticket):
+        if snap is None or not login:
+            return None, "NOT_LOADED"
+        if str(account_login or "") != login:
+            return None, "NOT_COVERED"
+        t = str(ticket or "").strip()
+        if t and t in joined:
+            return {**joined[t], "rule": JOIN_RULE}, "JOINED"
+        if not t or t in unjoined:
+            return None, "NOT_JOINED"
+        return None, "NOT_LOADED"                    # a ticket the last compute has not seen yet
+
+    return look
 
 
 # ── the page (request time: only the clocks) ─────────────────────────

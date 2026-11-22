@@ -165,3 +165,24 @@ PY
 - **The boundary** for anything you cache or compare: 2026-11-22, between 00:31 and 00:36 UTC.
 - **Two times in this note were wrong and are corrected above** (§6 and §7 were stamped 00:45 and 01:10; they
   were written at 00:27 and 00:31). Our fault — estimated, not read.
+
+## 9. ADDED 2026-11-22 00:40 UTC — `sender` is built (platform 5.220, on Shyam's word); one key more than we offered
+
+**It is live when Shyam says the box prints 5.220.** On every row of `GET /api/v1/trades`, append-only:
+
+    "sender": {"sensor_system": "LANELIVE", "route": "independent_bot", "engine": "lane-live-v3",
+               "rule": "v7-ticket-join-v1"},
+    "sender_state": "JOINED"
+
+- **`sender`** is the shape you already read. Inside it, a key v7's row did not carry is `null` — a trade
+  decided before v7 wrote a route has `route: null`; print that part "not stated", not the whole sender.
+- **`sender_state` is new, and it is the one difference from what we offered.** A bare `sender: null` would have
+  meant four things. Please print by the state:
+  - `JOINED` — name the sender from `sender`.
+  - `NOT_JOINED` — "not stated" is the true word (three known tickets of 52834417 today).
+  - `NOT_COVERED` — a trade of another account (the council's 52901228): name it from `signal_id` as you do now.
+  - `NOT_LOADED` — we have not computed the join yet (a deploy, or a trade younger than about ten minutes).
+    Print "not loaded yet", never "not stated".
+- If 2.12.1 treats every null `sender` as "not stated", the only visible fault is on NOT_COVERED and NOT_LOADED
+  rows; nothing breaks.
+- Nothing else on the route changed; `signal_id` is as before.

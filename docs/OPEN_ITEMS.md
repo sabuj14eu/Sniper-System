@@ -1,3 +1,23 @@
+## 2026-11-22 (00:40 UTC) — BUILT: 5.220 — `sender` and `sender_state` on `GET /api/v1/trades`. SHYAM: "Build sender". NOT YET ON THE BOX
+From Shyam's answer to one question in this window (he had sent back the sentence that listed what waited for
+his word; asked which he meant, he chose "Build sender" and NOT "Merge 126").
+- **BUILT, tested locally, NOT witnessed on the box.** CHANGELOG 5.220. The Terminal is told in
+  `docs/MESSAGE_TO_TERMINAL_2026-11-22.md` §9 — including the one difference from the shape it already reads:
+  a second key, `sender_state`.
+- **HE DID NOT CHOOSE "MERGE 126", AND THE DOCS OF 126 ARE IN THIS RELEASE'S PULL REQUEST ANYWAY.** This window
+  has one branch; the record of tonight's candle repair and the notes of 22 November were already on it when he
+  asked for the build. They ride with 5.220 as the bot-side note rode with 5.218 — said to him in the same
+  message as the deploy command, not after it.
+- **FIRST THING TO READ AFTER THE DEPLOY (finding if):** a `GET /api/v1/trades` row of 52834417 reads
+  NOT_LOADED for more than a few minutes (the snapshot is not being computed); or the Terminal still prints
+  "not stated" on a trade whose `sender_state` is JOINED (it reads the key, not the state); or a LANELIVE trade
+  after the Sunday open reads NOT_JOINED (the ticket join did not hold for the new engine).
+- **NOT DONE, on purpose:** a sender for the council's account (its trades carry the stored `signal_id`; the
+  shape can take them later, rule `attribution-v1`); storing the join (attribution-v1's second v7 key — still
+  its own release on its own yes); `engine_arm` (the bot side's).
+
+---
+
 ## 2026-11-22 (00:36 UTC) — ✅ THE SIXTEEN ARE REPAIRED OF THEIR TWIN DAYS: 200 proven copies removed, 11,952 older rows left as planned; only DXY and US10Y still carry a twin day. 5.219 IS ON THE BOX. A FAULT OF MINE IN THIS FILE: FIVE TIMES I NEVER READ FROM A CLOCK
 From Shyam's paste (three lines of the apply block's output and the after-check).
 - **DONE, witnessed:** `running 5.219` — the first version line since the 5.219 deploy; **5.219 is on the box.**
