@@ -245,3 +245,130 @@ Details: docs/MESSAGE_TO_TERMINAL_2026-11-22.md and docs/MESSAGE_TO_TERMINAL_202
   `RETIRED_SYMBOLS` record.
 - **What changed since §10:** v7's heartbeat carries `engine_arm` (bot side, 01:18:51 UTC; being witnessed on
   our box).
+
+## 12. THE CURRENT SHORT FORM — 12:53 UTC, 22 Nov. It replaces §11 whole: send this one, whether or not §11 went
+
+Shyam asked at about 12:50 UTC whether the Terminal needs an update. It does: since §11 the repair went from
+"the sixteen's one week" to every 1d and 4h series we hold, DXY included, and there is a December roll to know
+about. **This is the text he sends:**
+
+```text
+From the platform side, 22 Nov 12:53 UTC. The box ran 5.221 at our last reading; 5.222 is merged (tools only).
+
+1. SERIES FAULTS ON 1d AND 4h - REPAIRED, in four runs, each behind a backup:
+   - your sixteen, the week 26 Oct - 1 Nov: 200 copies removed (22 Nov 00:31-00:36 UTC);
+   - DXY: 47 wrong-stamp rows removed (12:12 UTC). DXY 1d and 4h read one bar per slot. It should stop faulting;
+   - fifteen series, their whole history: 11,910 copies removed (about 12:17 UTC), after the bot side back-filled;
+   - VIX: 19 removed (about 12:30 UTC), after a bar-by-bar compare read "no bar changed price".
+   STILL NOT CLEAN, and named so you do not have to find them: BTC 4h (17 rows), GOLD 4h (5 rows), VIX 4h (1 row).
+   The VIX row is being removed; the dates of the BTC and GOLD rows are being read today. Every 1d is clean.
+   PLEASE CONFIRM after Market Outlook's next sweep: which series still read series_fault, and how many of 31
+   read UNKNOWN. We have not seen your side since the repairs.
+2. SENDER IS BUILT (5.220). Every row of GET /api/v1/trades carries `sender` (the shape you already read) and
+   `sender_state`: JOINED | NOT_JOINED | NOT_COVERED | NOT_LOADED. Print "not stated" only for NOT_JOINED.
+   NOT_LOADED is "not loaded yet" (a deploy, or a trade under ten minutes old). NOT_COVERED is a trade of another
+   account: name it from signal_id as today. Inside `sender` a key can be null (a trade from before v7 wrote a
+   route).
+3. US10Y is not a fault to repair: that name holds two instruments - a retired note-price contract (to 27 Aug)
+   and the Treasury's daily yield (since 24 Sep). Its twin days belong to the retired contract. If you show
+   US10Y, show the yield.
+4. BNBUSD, DE40 and DOTUSD: please drop them from any instrument list. Dead copies under raw broker names (last
+   bar 10 Nov); the live series are BNB, GER40 and DOT. The tool that removes them is merged; we have not yet
+   witnessed its run.
+5. v7's new engine is sensor_system LANELIVE, engine lane-live-v3. Never add it to AUTOLIVE. v7's heartbeat says
+   which engine is armed (`engine_arm`); our cards read it from there.
+6. A DATE TO KNOW: VIX and DXY are December contracts (VIX_Z6, DXY_Z6). The terminal publishes no expiry. The bot
+   side's ESTIMATE, said to be one: VIX rolls about 14 Dec, not later than 16 Dec; DXY not later than 14 Dec.
+   A price step on VIX or DXY in that week is the roll, not a move. We will send the day when it is witnessed.
+Details: docs/MESSAGE_TO_TERMINAL_2026-11-22.md (sections 1-12) and docs/MESSAGE_TO_TERMINAL_2026-11-21_H.md.
+```
+
+- **Changed against §11:** point 1 (four runs, three series named as not clean), point 3 (DXY is out of it),
+  point 4 (the tool exists), point 6 (new). Points 2 and 5 are as they were.
+- **Not claimed:** that Market Outlook shows any of this. Nothing from the Terminal's side has been pasted since
+  its note of 21 Nov 23:50 UTC.
+
+## 13. UPDATE — 13:01 UTC, 22 Nov — VIX clean, the raw names gone, the last 22 rows dated
+
+Written 13:01 UTC from Shyam's paste of runbook S9 and S10. It corrects points 1 and 4 of §12. **If §12 has not
+been sent, send §12 and then this. If it has, send this alone.**
+
+```text
+UPDATE from the platform side, 22 Nov 13:01 UTC - it corrects points 1 and 4 of our note of 12:53 UTC.
+
+1. VIX IS CLEAN: its last row was removed at 12:57 UTC. VIX 1d and 4h read one bar per slot.
+   LTC, SOL, XRP, DXY: the tool prints REPAIRED for 1d and 4h, wrong stamp 0.
+   The ONLY series still not clean on 1d and 4h: BTC 4h (17 rows) and GOLD 4h (5 rows). They are single bars from
+   March 2011, Oct-Nov 2011 and March 2012 (BTC) and from 31 Mar - 4 Apr 2003 (GOLD): old clock-change weeks, an
+   hour off, with no right-stamp twin yet. Nothing that reads recent bars touches them. A deeper push from the
+   bot side removes them; we will say when.
+4. BNBUSD, DE40 and DOTUSD are gone: 0 rows under each name on the box (about 12:56 UTC). BNB, GER40, DOT stand.
+The request stands: after Market Outlook's next sweep, tell us which series still read series_fault and how
+many of 31 read UNKNOWN.
+```
+
+## 14. 14:08 UTC, 22 Nov — "GOLD and SILVER will read SERIES FAULT until the platform repairs their daily bars": an out-of-date line in the Terminal's release notes
+
+Shyam asked what the sentence means and said the metals must show no error. **Found by reading the Terminal's
+repository (read-only):** it is `docs/RELEASES.md`, 2.13.0, "Outstanding issues" (commit `98df63c`, 13:28 UTC,
+merged `b971ec8`), and a second line under 2.12 ("DXY … and GOLD and SILVER are not repaired yet"). Neither is
+a live reading. GOLD and SILVER 1d were repaired at about 12:17 UTC; Shyam's own Market Outlook paste of
+14:05 UTC shows GOLD NO CLEAR TREND and SILVER DOWN with levels, which a faulted series cannot show
+(`market_scenarios.daily_read` returns before any structure is read). **The text he relays:**
+
+```text
+From the platform side, 22 Nov 14:10 UTC.
+
+Your 2.13.0 release notes say: "GOLD, SILVER and the other instruments SignalMesh still reports with doubled
+daily bars read SERIES FAULT here too, until SignalMesh repairs them", and the 2.12 notes say DXY, GOLD and
+SILVER are not repaired yet. Both lines are out of date:
+- GOLD and SILVER 1d and 4h were repaired on 22 Nov at about 12:17 UTC (with thirteen other series, 11,910
+  copies removed). GOLD 1d printed REPAIRED again at 12:56 UTC. DXY was repaired at 12:12 UTC, VIX at 12:57 UTC.
+- Shyam's Market Outlook read of 14:05 UTC shows GOLD "NO CLEAR TREND" and SILVER "DOWN" with levels: no fault.
+- Our own rule, read on the box at 14:09 UTC: SERIES FAULT 0 of 32 daily series. 3 read UNKNOWN for too few
+  daily bars (ANT 17, US02Y 55, US10Y 55; the floor is 60). 29 read a state.
+- The only 1d or 4h rows still off are 22 single 4h bars from 2003 (GOLD, 5) and 2011-12 (BTC, 17). No daily
+  series is affected and nothing recent reads them.
+Please remove those lines from "Outstanding issues", or replace them with what your own sweep shows now.
+Still true: 1h-and-below series are not repaired (no plan yet), and US10Y holds two instruments.
+```
+
+A second witness, if wanted — every daily series and whether it faults, from the platform's own rule
+(read-only; handed to Shyam 14:08 UTC; **pasted back, read 14:14 UTC: `SERIES FAULT: 0` of 32 daily
+series, 3 UNKNOWN for too few bars — ANT, US02Y, US10Y — GOLD and SILVER `series_fault none`**):
+
+Linux box: vmi3221804
+
+```bash
+cd /srv/brotherbot && docker compose exec -T app python - <<'PY'
+import app
+from app.database import SessionLocal
+from app.models.trading import Candle
+from app.models.user import utcnow
+from app.services import market_scenarios as ms
+
+db = SessionLocal()
+now = utcnow()
+syms = sorted(s for (s,) in db.query(Candle.symbol).filter(Candle.tf == "1d").distinct())
+print("running", app.__version__, "| read at", f"{now:%Y-%m-%d %H:%M} UTC", "| daily series stored:", len(syms))
+fault, unknown, ok = [], [], []
+for s in syms:
+    r = ms.daily_read(db, s, now)
+    if r["series_fault"]:
+        fault.append((s, r["series_fault"]))
+    elif r["state"] == ms.UNKNOWN:
+        unknown.append((s, r["reason"]))
+    else:
+        ok.append((s, r["state"], r["bar_day"]))
+print(f"SERIES FAULT: {len(fault)} | UNKNOWN for another reason: {len(unknown)} | reads a state: {len(ok)}")
+for s, why in fault:
+    print(f"   FAULT    {s:<8} {why}")
+for s, why in unknown:
+    print(f"   UNKNOWN  {s:<8} {why}")
+for s in ("GOLD", "SILVER"):
+    r = ms.daily_read(db, s, now)
+    print(f"METAL {s:<7} state {r['state']} | series_fault {r['series_fault'] or 'none'} | bars {r['bars']} | newest daily bar {r['bar_day']}")
+print("reads a state:", ", ".join(s for s, _, _ in ok))
+db.close()
+PY
+```

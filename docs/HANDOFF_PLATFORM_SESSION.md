@@ -1180,6 +1180,32 @@ Read this after §15b; where it disagrees with older sections, this wins.
   their own first words (`running`, `DRY RUN`, `APPLY`, `STOPPED`) before reading any number, and say which
   blocks you could NOT see.
 
+## 15t. ADDED 12:47 UTC, 22 Nov — VIX IS ONE ROW FROM DONE; A NOTE IS OWED TO THE BOT SIDE; TWO OF MY NUMBERS WERE OFF
+
+- **Where it stands:** `docs/OPEN_ITEMS.md`, top entry. Next blocks: `docs/RUNBOOK_2026-11-22.md` S9 (read-only,
+  paste back) and S10 (the last VIX row). S1 and S3 were NOT seen in any paste; S9's first two lines say.
+- **Owed:** one note to the bot side after S9 — the dates of the 22 rows, and the tool's PER SERIES lines as
+  printed for DXY, LTC, SOL, XRP. Do not write it from memory of earlier pastes: their layer acts on the lines.
+- **Two expectations of mine missed by a little** (VIX compare: 525 unchanged, not 527; VIX repair: 19, not
+  20). Both had the same cause — a back-fill re-sends a bar with the terminal's CURRENT tick count, so volume is
+  not stable across pushes while prices are. When predicting a "five identical values" count after a
+  back-fill, say "up to N" and name volume as the reason for any shortfall.
+- **A prediction I did not make, on purpose:** whether the 22 rows on BTC and GOLD 4h are older than the bars
+  pushed. The terminal holds older bars (1,526 and 374), which makes "depth" possible and proves nothing.
+
+## 15u. ADDED 13:01 UTC, 22 Nov — THE CLEAN-UP IS DONE BUT FOR 22 ROWS, AND THOSE WAIT ON THE BOT SIDE
+
+- **State:** 5.222 on the box; raw names 0; every 1d clean; every 4h clean except BTC (17) and GOLD (5).
+  `docs/OPEN_ITEMS.md` top entry has the dates and the reason; runbook S11 is the last block, after the bot
+  side's deeper push (`docs/MESSAGE_TO_BOT_SIDE_2026-11-22_E.md`, D).
+- **A block can ask the wrong question and still print a tidy line.** S9 counted "older than our oldest
+  right-stamp bar" to test depth. Our oldest right-stamp bars came from the old reporter, so the line read 2
+  and 0 while the true answer was 17 and 5. What settled it was an outside number (the terminal's print of the
+  oldest bar pushed) and a count from the calendar that reproduced the 22 exactly. Before a block prints a
+  verdict, ask what a series would look like if the verdict were the other one.
+- **Do not widen a repair into a back-fill.** Gold's terminal history starts 1998; ours 2002. The ask to the
+  bot side stops at the rows being repaired.
+
 ## 16. PASTE THIS AS THE FIRST MESSAGE OF THE NEW WINDOW (written for v5.200, 2026-11-10; the box is at 5.201 — read §15b, and for the two defined jobs use docs/NEXT_WINDOW_PROMPTS.md instead)
 
 > You are continuing the PLATFORM session for the Brother Bot / Sniper System (SignalMesh) — the UI side, plus
