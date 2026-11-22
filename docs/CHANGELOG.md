@@ -1,3 +1,37 @@
+## 5.221 — TWO CLEAN-UP TOOLS: the candle repair gains `--rule prices | partner` for one series (DXY); a tool for series left under raw broker names (BNBUSD, DE40, DOTUSD)
+
+**No schema change. No migration.** No gate, threshold, lane decision or engine changes. **Deploying this release
+deletes nothing**: both tools run only when Shyam runs them, and delete only with `--apply --yes` and a fresh
+backup that names the series. No page changes.
+
+    cd /srv/brotherbot && git pull --ff-only && docker compose build --no-cache app && docker compose up -d app && sleep 60 && docker compose exec -T app python -c "import app; print(app.__version__)"
+
+From Shyam, 2026-11-22: "DXY's rows and the leftover BNBUSD / DE40 / DOTUSD rows. please finish this also."
+Both were his decisions, held open since 10 and 21 November.
+
+- **`scripts.repair_candle_copies --rule five | prices | partner`.** The default is unchanged — five identical
+  values — and every run of 21–22 November reads the same. DXY's 47 wrong-stamp rows were left by it because
+  their right-stamp partner holds another value: the volume only on 43, an open or a low as well on 4 dailies.
+  `prices`: the partner holds the same four prices; its volume may differ. `partner`: a right-stamp partner
+  EXISTS, whatever it holds — the wrong-stamp row is SUPERSEDED, not a copy, and the tool prints both rows'
+  values for each before anything goes. **A wider rule takes exactly ONE symbol per run** (refused otherwise),
+  and a row with no partner is never removed under any rule. `candle_audit.copy_proof(rule=…)` returns
+  `superseded`.
+- **`scripts.remove_raw_name_series --pairs RAW:CANONICAL,…`** (`candle_audit.raw_name_proof`). A row under a raw
+  name is removed only when (1) the ingest folds that name into the canonical one TODAY (`canonical_symbol`), so
+  it can never be written again — a name it does not fold is REFUSED; and (2) the canonical series holds the
+  same bar: the same stamp and five identical values, or on 1d and 4h the same five values one hour away (where
+  the repair left the bar). A raw-name row that is the ONLY copy of its bar is LEFT and named. The canonical
+  series is never touched and its row count is printed before and after. `--rule prices` as above.
+- **What a deletion costs here.** DXY under `partner`: four daily bars lose a second reading of their open or
+  low (the kept bar is the one on the broker's own stamp; the removed values are printed and stay in the
+  backup). The raw names: nothing — only bars the canonical series holds are removed.
+- Tests: `tests/test_candle_cleanup_5221.py`, 5 — the default rule equals 5.215's; what each wider rule takes
+  and that no rule takes a partnerless row; one symbol per run, and apply still needs `--yes` and a backup; a
+  raw-name row is a copy only against the same bar (an hour away on 15m is another bar), a name the ingest
+  does not fold is refused; the raw-name tool behind a stale, a missing and a good backup, the canonical rows
+  unchanged, a second run deletes nothing. The 12 tests of 5.215 pass unchanged.
+
 ## 5.220 — `sender` on `GET /api/v1/trades` (append-only): who sent a v7 trade, from the read-time ticket join
 
 **No schema change. No migration.** No gate, threshold, lane decision or engine changes. Nothing is stored:

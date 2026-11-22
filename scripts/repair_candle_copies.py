@@ -19,6 +19,12 @@ the container can see (./backups on the host is /backups here), written in the l
 mentioning the symbol. One series at a time; a series that fails a check is skipped and named.
 
 4h and 1d only: on finer timeframes a one-hour shift lands on another bar's slot and cannot be proven.
+
+v5.221 — `--rule prices` or `--rule partner`, for ONE symbol per run (DXY, on Shyam's word, 2026-11-22).
+The default rule is unchanged (five identical values). `prices` also removes a wrong-stamp row whose
+right-stamp partner holds the same four prices and another volume. `partner` also removes one whose
+partner holds other prices: that row is SUPERSEDED, not a copy, and the tool prints both rows' values
+for every one before anything is deleted. A row with no partner is never removed under any rule.
 """
 from __future__ import annotations
 
@@ -27,7 +33,7 @@ import os
 import time
 
 from app.database import SessionLocal
-from app.services.candle_audit import COPY_PROOF_TFS, _dump_covers, copy_proof, purge_ids
+from app.services.candle_audit import COPY_PROOF_TFS, COPY_RULES, _dump_covers, copy_proof, purge_ids
 
 CHUNK = 1000
 
@@ -57,6 +63,9 @@ def main(argv=None) -> int:
     ap.add_argument("--yes", action="store_true")
     ap.add_argument("--dump-file", default="", help="backup of these rows, as the container sees it (/backups/…)")
     ap.add_argument("--max-dump-age-h", type=float, default=6.0)
+    ap.add_argument("--rule", default="five", choices=COPY_RULES,
+                    help="five (default): identical values. prices: same four prices, volume may differ. "
+                         "partner: a right-stamp partner exists. The two wider rules take ONE symbol per run")
     args = ap.parse_args(argv)
 
     symbols = [s.strip().upper() for s in args.symbols.split(",") if s.strip()]
@@ -66,22 +75,34 @@ def main(argv=None) -> int:
         print(f"REFUSED: name the symbols, and only {' and '.join(COPY_PROOF_TFS)} can be proven"
               + (f" (not {', '.join(bad)})" if bad else ""))
         return 2
+    if args.rule != "five" and len(symbols) != 1:
+        print(f"REFUSED: --rule {args.rule} widens what counts as the same bar, so it takes exactly ONE symbol "
+              f"per run ({len(symbols)} named). Nothing was read or deleted.")
+        return 2
     applying = args.apply and args.yes
     if args.apply and not args.yes:
         print("REFUSED: --apply needs --yes. Nothing was deleted.")
         return 2
     print(("APPLY — proven copies are deleted, one series at a time" if applying else
-           "DRY RUN — nothing is deleted") + f" · calendar and proof: candle_audit.copy_proof")
+           "DRY RUN — nothing is deleted") + f" · calendar and proof: candle_audit.copy_proof"
+          + ("" if args.rule == "five" else
+             f" · RULE {args.rule.upper()}: " + ("the partner holds the same four prices; its volume may differ"
+                                                 if args.rule == "prices" else
+                                                 "a right-stamp partner exists; a row whose partner holds other "
+                                                 "prices is SUPERSEDED and printed below")))
     db = SessionLocal()
     total_deleted = total_left = 0
     verdicts = []
     try:
         for symbol in symbols:
             for tf in tfs:
-                rep = copy_proof(db, symbol, tf)
+                rep = copy_proof(db, symbol, tf, rule=args.rule)
                 print(_line(rep))
                 for kind, n in rep["kinds"].items():
                     print(f"          {n:>5}  {kind}")
+                for sup in rep["superseded"]:
+                    print(f"            superseded {sup['ts']:%Y-%m-%d %H:%M}Z o/h/l/c/v {sup['removed']}  "
+                          f"-> kept {sup['kept_ts']:%Y-%m-%d %H:%M}Z {sup['kept']}  (differs: {sup['differs']})")
                 if not applying or not rep["copies"]:
                     total_left += rep["not_copy"]
                     verdicts.append((symbol, tf, rep["state"], rep["not_copy"], rep["undecided"]))
@@ -95,7 +116,7 @@ def main(argv=None) -> int:
                 deleted = 0
                 for i in range(0, len(rep["copies"]), CHUNK):
                     deleted += purge_ids(db, rep["copies"][i:i + CHUNK])
-                after = copy_proof(db, symbol, tf)
+                after = copy_proof(db, symbol, tf, rule=args.rule)
                 total_deleted += deleted
                 total_left += after["not_copy"]
                 kept = "right-stamp rows unchanged" if after["right"] == rep["right"] else (

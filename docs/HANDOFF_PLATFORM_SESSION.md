@@ -1145,6 +1145,15 @@ Read this after §15b; where it disagrees with older sections, this wins.
 - **§I's job list gains, at the top:** read Shyam's paste of the receipt block (OPEN_ITEMS, newest entry); then
   the small release named there (delete `DECLARED_ARM`, print `engine_last_run`), on his word.
 
+## 15q. ADDENDUM — v5.221 (2026-11-22 01:49 UTC): TWO HELD DECISIONS BECAME TWO TOOLS, NOT TWO DELETE STATEMENTS
+
+- **State:** `engine_arm` witnessed arriving; 5.220 on the box; 5.221 built (the repair's `--rule`, and
+  `remove_raw_name_series`). Shyam's word: finish DXY's rows and the raw-name rows. Nothing deleted yet.
+- **Why a release for 47 rows and three dead names:** a deletion that the existing tool cannot prove is exactly
+  the one that gets typed by hand at two in the morning. Widen the tool, explicitly, for one named series at a
+  time, with the values it supersedes printed first; keep the default untouched and tested equal to itself.
+- **Next:** read the two dry runs with him before either apply; then §I's list.
+
 ## 16. PASTE THIS AS THE FIRST MESSAGE OF THE NEW WINDOW (written for v5.200, 2026-11-10; the box is at 5.201 — read §15b, and for the two defined jobs use docs/NEXT_WINDOW_PROMPTS.md instead)
 
 > You are continuing the PLATFORM session for the Brother Bot / Sniper System (SignalMesh) — the UI side, plus
