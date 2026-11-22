@@ -17,6 +17,12 @@ USAGE — on the platform host, inside the app container. LOOK FIRST:
 It deletes nothing without ALL of: --apply, --yes, and --dump-file pointing at a backup of these rows that the
 container can see (./backups on the host is /backups here), written in the last few hours and naming the raw
 symbol. `--rule prices` also accepts a canonical bar with the same four prices and another volume.
+
+v5.222 — `--move-only-copies`. A raw-name row that is the ONLY copy of its bar is never deleted. With this
+flag (and the same --apply, --yes and backup) it is MOVED to the canonical name instead, when the canonical
+series holds no bar on that stamp, the timeframe is finer than 4h, and the stamp is outside the weeks in which
+the old reporter's clock was an hour off. The canonical series then GAINS those rows; the tool prints its row
+count before and after. Anything it will not move stays under the raw name and is named.
 """
 from __future__ import annotations
 
@@ -26,7 +32,7 @@ import time
 
 from app.database import SessionLocal
 from app.models.trading import Candle
-from app.services.candle_audit import _dump_covers, purge_ids, raw_name_proof
+from app.services.candle_audit import _dump_covers, move_to_canonical, purge_ids, raw_name_proof
 
 CHUNK = 1000
 
@@ -39,6 +45,9 @@ def main(argv=None) -> int:
     ap.add_argument("--yes", action="store_true")
     ap.add_argument("--dump-file", default="", help="backup of these rows, as the container sees it (/backups/…)")
     ap.add_argument("--max-dump-age-h", type=float, default=6.0)
+    ap.add_argument("--move-only-copies", action="store_true",
+                    help="a raw-name row that is the only copy of its bar takes the canonical name (never on 1d/4h, "
+                         "never inside a clock-gap week); needs --apply --yes and the backup like a delete")
     args = ap.parse_args(argv)
 
     pairs = [tuple(x.strip().upper() for x in p.split(":")) for p in args.pairs.split(",") if p.strip()]
@@ -69,7 +78,11 @@ def main(argv=None) -> int:
                     print(f"          {n:>6}  {kind}")
                 for ts in t["only_examples"]:
                     print(f"            only under the raw name, e.g. {ts:%Y-%m-%d %H:%M}Z")
-            if not applying or not rep["ids"]:
+                if t["left"]:
+                    print(f"            of the {t['left']} left: {t['movable']} can be MOVED to {canonical} "
+                          f"(--move-only-copies); {t['left'] - t['movable']} stay whatever the flag")
+            wants_move = args.move_only_copies and bool(rep["movable"])
+            if not applying or not (rep["ids"] or wants_move):
                 total_left += rep["left"]
                 verdicts.append((raw, canonical, "DRY" if not applying else "NOTHING", len(rep["ids"]), rep["left"]))
                 continue
@@ -91,6 +104,16 @@ def main(argv=None) -> int:
             kept = (f"{canonical} rows unchanged ({after})" if after == before else
                     f"🚨 {canonical} ROWS CHANGED {before} -> {after} — STOP AND READ")
             print(f"          DELETED {deleted} rows under {raw} ({note}) · {still} left under {raw} · {kept}")
+            if wants_move and after == before:
+                moved = move_to_canonical(db, rep["movable"], canonical)
+                gained = db.query(Candle).filter(Candle.symbol == canonical).count()
+                still = db.query(Candle).filter(Candle.symbol == raw).count()
+                word = (f"{canonical} rows {after} -> {gained} (+{gained - after})" if gained - after == moved else
+                        f"🚨 {canonical} ROWS {after} -> {gained}, expected +{moved} — STOP AND READ")
+                print(f"          MOVED {moved} row(s) to {canonical} — each was the only copy of its bar"
+                      + ("" if moved == len(rep["movable"]) else
+                         f" (asked {len(rep['movable'])}: a stamp was taken since the proof, so NOTHING was moved)")
+                      + f" · {still} left under {raw} · {word}")
             total_deleted += deleted
             total_left += still
             verdicts.append((raw, canonical, "DONE", deleted, still))

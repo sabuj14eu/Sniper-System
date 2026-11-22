@@ -917,6 +917,30 @@ def copy_proof(db: Session, symbol: str, tf: str, rule: str = "five") -> dict:
 # A raw-name row whose bar the canonical series does not hold is the ONLY copy of that bar: it is never
 # removed here, it is counted and named.
 RAW_SHIFTS_S = (3600, -3600)
+# v5.222 — THE ONLY COPY OF A BAR IS MOVED, NOT DELETED. The dry run on the box (2026-11-22) left 163 raw-name
+# rows: every one the oldest hour of a fine-timeframe series, because the canonical back-fill ran about an
+# hour after the raw one with the same depth. They are real bars of the same instrument that the canonical
+# series lacks. `movable` names the ones that may take the canonical name:
+#   * the canonical series has no bar on that stamp (so nothing is overwritten and the key stays unique);
+#   * NOT on 1d or 4h — there a lone row may be a late-stamp bar, and the candle repair decides those;
+#   * stamped while the OLD reporter's calendar (Europe) and the broker's (New York + 7 h) agreed. In the
+#     weeks between the two clock changes the old stamp is an hour late, and a late bar on a fine timeframe
+#     cannot be told from a right one — such a row is left under the raw name and named.
+OLD_REPORTER_TZ = "Europe/Athens"
+
+
+def stamp_is_calendar_safe(ts) -> bool:
+    """True when the reporter that wrote before 1.12.0 and the broker's real clock give this instant the same
+    offset — outside the gap weeks. Anything undecided is not safe."""
+    from datetime import timezone as _tz
+    from zoneinfo import ZoneInfo
+
+    try:
+        at = ts if ts.tzinfo else ts.replace(tzinfo=_tz.utc)
+        old = int(at.astimezone(ZoneInfo(OLD_REPORTER_TZ)).utcoffset().total_seconds())
+        return old == int(broker_clock.offset_s(at))
+    except Exception:                                 # noqa: BLE001 — undecided is never "safe"
+        return False
 
 
 def raw_name_proof(db: Session, raw: str, canonical: str, rule: str = "five") -> dict:
@@ -946,10 +970,10 @@ def raw_name_proof(db: Session, raw: str, canonical: str, rule: str = "five") ->
     def five(r):
         return (r[2], r[3], r[4], r[5], float(r[6] or 0))
 
-    ids, tfs = [], []
+    ids, tfs, movable = [], [], []
     for (tf,) in db.query(Candle.tf).filter(Candle.symbol == raw).distinct().order_by(Candle.tf).all():
         canon = {_epoch(r[1]): five(r) for r in cols(canonical, tf)}
-        kinds, only, n = Counter(), [], 0
+        kinds, only, n, can_move = Counter(), [], 0, 0
         for r in cols(raw, tf):
             n += 1
             e, v = _epoch(r[1]), five(r)
@@ -970,11 +994,33 @@ def raw_name_proof(db: Session, raw: str, canonical: str, rule: str = "five") ->
                 kinds["LEFT — ONLY UNDER THE RAW NAME (the canonical series has no such bar)"] += 1
                 if len(only) < 3:
                     only.append(r[1])
+                if tf not in COPY_PROOF_TFS and stamp_is_calendar_safe(r[1]):
+                    movable.append(r[0])
+                    can_move += 1
         removable = sum(v for k, v in kinds.items() if not k.startswith("LEFT"))
         tfs.append({"tf": tf, "rows": n, "canonical_rows": len(canon), "removable": removable,
-                    "left": n - removable, "kinds": dict(sorted(kinds.items())), "only_examples": only})
+                    "left": n - removable, "kinds": dict(sorted(kinds.items())), "only_examples": only,
+                    "movable": can_move})
     return {"raw": raw, "canonical": canonical, "refused": "", "rule": rule, "tfs": tfs, "ids": ids,
-            "rows": sum(t["rows"] for t in tfs), "left": sum(t["left"] for t in tfs)}
+            "movable": movable, "rows": sum(t["rows"] for t in tfs), "left": sum(t["left"] for t in tfs)}
+
+
+def move_to_canonical(db: Session, ids: list[int], canonical: str) -> int:
+    """Give exactly these rows the canonical name. Takes ids the proof produced (`movable`): rows that are
+    the only copy of their bar and whose stamp the canonical series does not hold. If a stamp has been
+    taken since the proof ran, the unique key refuses the whole batch and NOTHING is moved."""
+    from sqlalchemy.exc import IntegrityError
+
+    if not ids:
+        return 0
+    try:
+        n = (db.query(Candle).filter(Candle.id.in_(list(ids)))
+             .update({Candle.symbol: canonical}, synchronize_session=False))
+        db.commit()
+        return n
+    except IntegrityError:
+        db.rollback()
+        return 0
 
 
 def purge_ids(db: Session, ids: list[int]) -> int:

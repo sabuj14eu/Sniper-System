@@ -1,3 +1,33 @@
+## 2026-11-22 (12:03 UTC) — 5.221 ON THE BOX; BOTH DRY RUNS READ AND AS PREDICTED; THE FIFTEEN ARE BACK-FILLED. BUILT: 5.222 (the 163 only copies are MOVED, not deleted). THE REST IS ONE RUNBOOK: `docs/RUNBOOK_2026-11-22.md`. THIS WINDOW HANDS OVER
+From Shyam's paste (the deploy's last line `5.221`, then both dry runs whole), the bot side's note of 01:55 UTC
+(`brother-developer` `4f8bd5d`, read whole), and his words: "so finish if need to update then make handsoff sir."
+Note sent: `docs/MESSAGE_TO_BOT_SIDE_2026-11-22_C.md`. **Nothing has been deleted or moved yet.**
+- **DONE, witnessed:** the box prints **5.221**.
+- **DXY DRY RUN (`--rule partner`) — AS SAID BEFORE IT:** 1d wrong stamp 32 = 28 same prices + 4 superseded; 4h 15
+  same prices; `NOT a copy 0`; both series READY. The four dailies: 31 May (low 98.87 against 98.683), 3 June
+  (open 99.215 against 99.425), 8 June (open 99.655 against 100.02), 14 June (open 99.263 against 99.223, low
+  99.158 against 99.108, volume 5,402 against 11,063). High and close agree on all four. **Reading:** the same
+  contract's bar read before it had finished (14 June at half its volume), not another contract — the volumes
+  of the other 43 differ by one or two ticks. The right-stamp bar is the terminal's finished one and is kept.
+- **RAW-NAME DRY RUN:** BNBUSD 31,838 copies, 76 left · DE40 33,631, 10 left · DOTUSD 31,774, 77 left. **Every one
+  of the 163 left is "only under the raw name" — none holds another value.** They are the oldest hour of each
+  fine-timeframe series (the canonical back-fill ran about an hour later with the same depth). Not predicted;
+  the tool was right to leave them. **5.222 moves them** to BNB / GER40 / DOT (CHANGELOG). All 163 are on
+  timeframes below 4h and outside the gap weeks, so all should be movable — the apply prints the count.
+- **THE FIFTEEN ARE BACK-FILLED (bot side, 01:33–01:39 UTC):** 286,480 bars (1d 64,128 + 4h 222,352), "no line of
+  sent N but stored M". **Not yet counted on our side:** the dry run (runbook S5) is that count.
+- **VIX:** the bot side accepted the three conditions and confirmed our oldest rows are VIX_Z6's first bars.
+  Our backup is runbook S4; their back-fill follows it; then S7 (compare by value) and S8.
+- **US10Y — ONE FACT RECORDED IN CODE:** the v7 terminal lists a ten-year contract again (UST10Y_H7). The
+  retirement stands; `RETIRED_SYMBOLS` says so with the date. It must never be pushed under a name that folds
+  into US10Y.
+- **`engine_arm`: closed on both sides** (their words; our block of 01:39 was the second witness).
+- **THE RUNBOOK HOLDS EVERY REMAINING BLOCK (S1–S8), IN ORDER, WITH WHAT CORRECT LOOKS LIKE.** S2, S3, S6 and S8
+  delete (S3 also moves); each takes its own backup and stops itself. S5 and S7 are read by a window before S6
+  and S8.
+
+---
+
 ## 2026-11-22 (01:49 UTC) — WITNESSED: `engine_arm` ARRIVES AND THE CARDS READ IT; VIX holds nothing before its contract; US10Y is two writers. SHYAM: "DXY's rows and the leftover BNBUSD / DE40 / DOTUSD rows. please finish this also." BUILT: 5.221, the two tools. NOTHING DELETED YET
 From Shyam's paste of the read-only block of the entry below, and his words.
 - **DONE, witnessed — `engine_arm` IS RECEIVED.** Heartbeat written 01:39:00 UTC, LIVE, 170 s old:

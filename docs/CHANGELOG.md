@@ -1,3 +1,32 @@
+## 5.222 — the raw-name tool MOVES the only copy of a bar to the canonical name (`--move-only-copies`); the US10Y retirement record gains today's fact
+
+**No schema change. No migration.** No gate, threshold, lane decision or engine changes. **Deploying this release
+deletes and moves nothing**: the tool runs only when Shyam runs it, with `--apply --yes` and a fresh backup.
+
+    cd /srv/brotherbot && git pull --ff-only && docker compose build --no-cache app && docker compose up -d app && sleep 60 && docker compose exec -T app python -c "import app; print(app.__version__)"
+
+- **Why.** The dry run on the box (5.221, 2026-11-22) proved 97,243 of the 97,406 raw-name rows to be copies and
+  LEFT 163 — every one "only under the raw name": the oldest hour of each fine-timeframe series (15m 4 bars, 30m
+  2, 1h 1, 5m 12, 1m 57 or 58), because the canonical back-fill of 10 November ran about an hour after the raw
+  one with the same depth. Deleting them would lose the only copy of 163 bars; leaving them keeps three dead
+  names alive. So they are moved.
+- **`scripts.remove_raw_name_series --move-only-copies`** (`candle_audit.move_to_canonical`,
+  `raw_name_proof(...)["movable"]`). After the proven copies of a name are deleted, a row that is the only copy
+  of its bar takes the canonical name when: the canonical series holds no bar on that stamp; the timeframe is
+  finer than 4h (on 1d and 4h a lone row may be a late-stamp bar — the candle repair decides those); and the
+  stamp lies where the old reporter's calendar and the broker's agree (`stamp_is_calendar_safe`: outside the
+  weeks between the two clock changes). The unique key refuses the whole batch if a stamp was taken since the
+  proof. **The canonical series GAINS those rows**; the tool prints its row count before and after. Same gate
+  as a delete: `--apply`, `--yes`, a fresh backup naming the raw symbol. Without the flag the tool behaves
+  exactly as in 5.221.
+- **`engineering.RETIRED_SYMBOLS["US10Y"]`** gains one dated sentence (bot side's catalogue read, 2026-11-22):
+  the v7 terminal lists a ten-year contract again (UST10Y_H7, TY_Z6_CFD), so "no successor" is no longer true
+  of that terminal; the retirement stands, nothing pushes it, and a note price needs its own name first —
+  with its suffix stripped it would be written under US10Y, which now means the yield.
+- Tests: `tests/test_candle_cleanup_5221.py` gains 3 (8 in the file) — which stamps are calendar-safe; the only
+  copy moves and the 1d row, the gap-week row and the other-volume row do not, the canonical count is
+  before + moved, a second run does nothing; a move onto a stamp taken since moves nothing.
+
 ## 5.221 — TWO CLEAN-UP TOOLS: the candle repair gains `--rule prices | partner` for one series (DXY); a tool for series left under raw broker names (BNBUSD, DE40, DOTUSD)
 
 **No schema change. No migration.** No gate, threshold, lane decision or engine changes. **Deploying this release

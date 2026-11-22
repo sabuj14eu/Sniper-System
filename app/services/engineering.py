@@ -80,7 +80,14 @@ RETIRED_SYMBOLS = {
               "terminals 2026-09-02, bot session; 12,949 rows over 19 "
               "months ended at that timestamp). Not a platform or reporter "
               "code change: the platform's candle ingest was untouched "
-              "24-29 Aug."),
+              "24-29 Aug. ADDED 2026-11-22 (bot side's catalogue read): the v7 "
+              "terminal lists a ten-year contract again (UST10Y_H7, and "
+              "TY_Z6_CFD), so 'no successor' is no longer true of that "
+              "terminal. The retirement stands: nothing pushes it, and with "
+              "its suffix stripped it would be written under US10Y, a name "
+              "that now means the Treasury YIELD (series-identity-v1). A "
+              "note price needs its own name before it is ever pushed "
+              "again."),
 }
 
 

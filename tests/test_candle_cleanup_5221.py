@@ -177,3 +177,65 @@ def test_the_raw_name_tool_deletes_only_proven_copies_behind_a_backup_and_never_
     assert main(["--pairs", pair, "--apply", "--yes", "--dump-file", _backup(tmp_path, RAW)]) == 0     # a second run
     assert "TOTAL: deleted 0" in capsys.readouterr().out and count(RAW) == 3
     assert main(["--pairs", "RP5221"]) == 2 and "RAW:CANONICAL" in capsys.readouterr().out
+
+
+# ── v5.222 — the only copy of a bar is MOVED to the canonical name, never deleted ─────────────────────
+
+def test_a_stamp_is_safe_to_move_only_where_the_old_reporters_clock_and_the_brokers_agree():
+    from app.services.candle_audit import stamp_is_calendar_safe
+
+    at = lambda *a: datetime(*a, tzinfo=U)                                    # noqa: E731
+    assert stamp_is_calendar_safe(at(2026, 6, 1, 12)) and stamp_is_calendar_safe(at(2026, 12, 1, 12))
+    assert stamp_is_calendar_safe(at(2026, 9, 19, 11, 45)) and stamp_is_calendar_safe(at(2026, 11, 7, 10, 21))
+    assert not stamp_is_calendar_safe(at(2026, 10, 27, 12)), "25 Oct - 1 Nov: Europe had changed, the US had not"
+    assert not stamp_is_calendar_safe(at(2026, 3, 15, 12)), "8 - 29 March: the US had changed, Europe had not"
+    assert stamp_is_calendar_safe(datetime(2026, 6, 1, 12)), "a naive stamp is read as UTC"
+
+
+def test_the_only_copy_of_a_bar_takes_the_canonical_name_and_nothing_else_does(names, tmp_path, capsys):
+    from app.models.trading import Candle
+    from app.services.candle_audit import raw_name_proof
+    from scripts.remove_raw_name_series import main
+
+    _bar(names, datetime(2026, 10, 27, 12, tzinfo=U), 77.0, tf="15m", symbol=RAW)     # only copy, inside a gap week
+    names.commit()
+    count = lambda sym: names.query(Candle).filter(Candle.symbol == sym).count()      # noqa: E731
+    rep = raw_name_proof(names, RAW, CANON)
+    assert len(rep["ids"]) == 6 and rep["left"] == 4 and len(rep["movable"]) == 1, (
+        "of four rows left, one may move: 15m, outside a gap week, no canonical bar on its stamp. "
+        "Not the 1d row, not the gap-week row, not the row whose canonical bar holds another volume")
+    pair = f"{RAW}:{CANON}"
+    assert main(["--pairs", pair, "--move-only-copies"]) == 0                                    # dry run
+    out = capsys.readouterr().out
+    assert "DRY RUN" in out and "1 can be MOVED to RP5221 (--move-only-copies); 1 stay whatever the flag" in out
+    assert (count(RAW), count(CANON)) == (10, 8)
+    assert main(["--pairs", pair, "--move-only-copies", "--apply", "--yes"]) == 0                # no backup
+    assert "SKIPPED, NOTHING DELETED" in capsys.readouterr().out and (count(RAW), count(CANON)) == (10, 8)
+    assert main(["--pairs", pair, "--move-only-copies", "--apply", "--yes", "--dump-file", _backup(tmp_path, RAW)]) == 0
+    out = capsys.readouterr().out
+    assert f"DELETED 6 rows under {RAW}" in out and f"{CANON} rows unchanged (8)" in out
+    assert f"MOVED 1 row(s) to {CANON} — each was the only copy of its bar" in out and f"{CANON} rows 8 -> 9 (+1)" in out
+    assert "NOT YET — 3 row(s)" in out
+    names.expire_all()
+    assert (count(RAW), count(CANON)) == (3, 9)
+    moved = names.query(Candle).filter(Candle.symbol == CANON, Candle.tf == "15m",
+                                       Candle.ts == datetime(2026, 6, 1, 14, tzinfo=U)).one()
+    assert moved.close == 51.5 and moved.source == "t", "the bar keeps its values and who wrote it"
+    left = {(c.tf, c.close) for c in names.query(Candle).filter(Candle.symbol == RAW)}
+    assert left == {("1d", 130.5), ("1d", 104.5), ("15m", 77.5)}
+    assert main(["--pairs", pair, "--move-only-copies", "--apply", "--yes", "--dump-file", _backup(tmp_path, RAW)]) == 0
+    assert "TOTAL: deleted 0" in capsys.readouterr().out and (count(RAW), count(CANON)) == (3, 9)
+
+
+def test_a_move_onto_a_taken_stamp_moves_nothing(names):
+    from app.models.trading import Candle
+    from app.services.candle_audit import move_to_canonical, raw_name_proof
+
+    rep = raw_name_proof(names, RAW, CANON)
+    (rid,) = rep["movable"]
+    _bar(names, datetime(2026, 6, 1, 14, tzinfo=U), 99.0, tf="15m", symbol=CANON)     # the stamp is taken since
+    names.commit()
+    assert move_to_canonical(names, [rid], CANON) == 0
+    names.expire_all()
+    assert names.get(Candle, rid).symbol == RAW, "the unique key refused; the row stays where it was"
+    assert move_to_canonical(names, [], CANON) == 0
