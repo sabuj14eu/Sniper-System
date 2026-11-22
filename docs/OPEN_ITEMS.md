@@ -1,3 +1,47 @@
+## 2026-11-22 (01:10 UTC) — THE DRY RUN IS IN: on the sixteen, 200 proven copies (90 daily, 110 four-hour) and 11,952 older rows with no partner. US10Y IS ANOTHER CASE AND IS HELD. The raw-name rows are the known orphans, unchanged. THE APPLY BLOCK IS HANDED OVER — NOT RUN
+From Shyam's two pastes (the box, about 01:00 UTC). **Nothing was deleted.** Notes:
+`docs/MESSAGE_TO_BOT_SIDE_2026-11-22.md`, `docs/MESSAGE_TO_TERMINAL_2026-11-22.md` §7.
+- **THE SIXTEEN, 1d — as said before the paste:** proven copies 5 (AAPL, EURGBP, EURJPY, GBPJPY, GER40, GOLD,
+  NVDA, OIL, SILVER, US500, VIX) and 7 (ADA, BNB, BTC, DOT, ETH), every one `summer at 79200: COPY of the bar
+  -3600s away` — the 22:00Z row beside its 21:00Z partner. **90 rows.**
+- **THE SIXTEEN, 4h:** 10 proven copies on each 5-day instrument (the last days of the same week, as far as 100
+  four-hour bars reach back), 0 on the five crypto. **110 rows.** So an apply on the sixteen deletes **200**.
+- **THE REMAINDER IS THE OLDER GAP WEEKS, AND THE NUMBERS SAY SO:** 11,952 wrong-stamp rows with NO PARTNER
+  (1d 3,344 · 4h 8,608). AAPL and NVDA, with one year of history, hold exactly 15 on 1d — the fifteen trading
+  days of 8–29 March 2026. GOLD holds 351 `summer at 79200` (late: the weeks when the US had changed and
+  Europe had not) and 40 `winter at 75600` (EARLY: five days a year before 2007, when the US changed a week
+  AFTER Europe). Those rows are single bars on the wrong hour, not twins; the tool leaves them; they need the
+  bot side's deeper back-fill to gain a partner. **After the apply every one of these series except VIX 1d
+  will still read NOT YET in the tool's word, and that is correct.** Market Outlook's fault is the twin days
+  only, so it clears.
+- **US10Y IS NOT ONE OF THEM — HELD, NOTHING PROPOSED.** 1d: right stamp 292, wrong stamp 286 — 101 proven
+  copies (April–August, the August incident's push), **130 `winter at 75600` with no partner (a whole winter one
+  hour EARLY — a scalar-offset series, not a gap week)**, and **55 rows with no offset at all** (`at 0`). 4h:
+  101 copies, 490 `winter at 3600` with no partner. Half of what we hold for it sits on a wrong hour and has no
+  right-stamp row to stand beside. Removing its 101 copies would clear its twin days and leave a series that
+  LOOKS clean and is not (internal consistency is not correctness). Asked of the bot side: what the terminal
+  serves for it. **Shyam's decision, like DXY's.**
+- **THE RAW NAMES — NOT A NEW FINDING, AND MY WORRY IS ANSWERED.** BNBUSD 31,914 rows · DE40 33,641 · DOTUSD
+  31,851: to the row the counts of the open item of 2026-11-10 (the back-fill that ran before its receiver).
+  Newest bars 10 November 21:58–22:41 UTC, the hour the aliases went in; the canonical BNB, GER40 and DOT run
+  on to today. **Nothing has been written under a raw name since.** Still orphans, still open, still his
+  decision; no page reads them, but any reader that lists distinct symbols will see three dead instruments.
+- **THE 5.219 DEPLOY IS STILL NOT WITNESSED BY A VERSION LINE.** The apply block prints `running …` first; that
+  line is the witness.
+- **HANDED TO SHYAM (it deletes; his running it is his go):** one self-checking block — version, a CSV backup of
+  exactly the sixteen's 1d and 4h rows (about 178,600) into `backups/`, a size check, then
+  `scripts.repair_candle_copies --apply --yes` on the sixteen. The tool refuses a series without a fresh backup
+  that names it, deletes only proven copies, and prints `right-stamp rows unchanged` per series.
+  **Finding if:** `TOTAL: deleted` is not 200, any line says `RIGHT-STAMP ROWS CHANGED`, or the after-check
+  names any instrument but DXY and US10Y.
+
+      cd /srv/brotherbot && docker compose exec -T app python -c "import app,sys; print('running', app.__version__); sys.exit(0 if app.__version__ in ('5.216','5.217','5.218','5.219') else 1)" && F=candles-1d4h-sixteen-$(date +%Y%m%d-%H%M).csv && docker compose exec -T db psql -U brotherbot -d brotherbot -c "\copy (select * from candles where tf in ('1d','4h') and symbol in ('AAPL','ADA','BNB','BTC','DOT','ETH','EURGBP','EURJPY','GBPJPY','GER40','GOLD','NVDA','OIL','SILVER','US500','VIX')) to stdout with csv header" > backups/$F && ls -la backups/$F && [ "$(stat -c %s backups/$F)" -gt 5000000 ] && docker compose exec -T app python -m scripts.repair_candle_copies --symbols AAPL,ADA,BNB,BTC,DOT,ETH,EURGBP,EURJPY,GBPJPY,GER40,GOLD,NVDA,OIL,SILVER,US500,VIX --tfs 1d,4h --dump-file /backups/$F --apply --yes || echo "STOPPED - a check failed before the repair; read the lines above."
+
+- **THEN (read-only):** the after-check — which instruments still carry a twin day in their last 262 daily
+  bars. Expected: DXY and US10Y, nothing else. Market Outlook writes its calls at its next sweep.
+
+---
+
 ## 2026-11-22 (00:45 UTC) — WITNESSED: the sixteen daily series faults ARE the October gap week (26 Oct – 1 Nov), identical copies, one writer, not growing. TWO THINGS THE PASTE SHOWED THAT NOBODY ASKED ABOUT: US10Y (101 twin days, April–August) and three series under raw broker names
 From Shyam's paste of the read-only block of the entry below (the box, 2026-11-22 about 00:40 UTC). **Nothing was
 changed.** The Terminal is answered in `docs/MESSAGE_TO_TERMINAL_2026-11-22.md` §6.
@@ -14,7 +58,7 @@ changed.** The Terminal is answered in `docs/MESSAGE_TO_TERMINAL_2026-11-22.md` 
   20 August). The same episode was found on US100, US30, EURUSD and USDJPY on 20 November ("100 rows with no
   offset"). US10Y was not on the Terminal's list of sixteen; whether it faulted before 21 November is not known.
   Identical copies, so the same tool can remove them — the dry run says.
-- **SEEN IN PASSING, NOT COUNTED: `BNBUSD`, `DE40`, `DOTUSD` hold daily bars under the RAW broker name**, beside
+- **(CORRECTED 01:10 UTC, entry above: this was NOT new — it is the open item of 2026-11-10, and the rows have not changed since.)** **SEEN IN PASSING, NOT COUNTED: `BNBUSD`, `DE40`, `DOTUSD` hold daily bars under the RAW broker name**, beside
   BNB, GER40 and DOT (the block listed them among the instruments with no twin day). 5.199 put the alias before
   the feed, so no row should arrive under a raw name now. **Not known:** how many rows, on which timeframes, and
   whether they are still being written. A read-only count is handed to Shyam with the dry run. **Finding if:**

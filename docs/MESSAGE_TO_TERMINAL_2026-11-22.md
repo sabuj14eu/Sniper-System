@@ -114,3 +114,42 @@ Shyam's paste, in short:
   ones, from the tool's own lines. A caution so the word is not misread: the tool will likely still call them
   NOT YET, because older gap weeks (every March) have no right-stamp partner until the bot side back-fills them.
   The twin days, and with them your `series_fault`, go first.
+
+## 7. ADDED 2026-11-22 01:10 UTC — the dry run; what you will see after the repair; one correction to §6
+
+- **The dry run on your sixteen:** 200 proven copies (90 daily, 110 four-hour). The apply is with Shyam; it is
+  his to run. After it, your `series_fault` on those sixteen should be gone and Market Outlook writes their
+  calls at its next sweep. **Expected to still fault: DXY and US10Y, and only those.**
+- **A word you may read from us and must not misread:** our repair tool will still call fifteen of those daily
+  series NOT YET. That is about older years (gap weeks with no right-stamp partner yet — single bars on a late
+  hour, not twins). It does not bring your fault back.
+- **Correction to §6 on US10Y:** it is not simply "an older episode". Half of what we hold for it is on a wrong
+  hour with no partner. We are holding it; if you show US10Y, its fault stays until its series is rebuilt.
+- **Three names you may list and should not:** `BNBUSD`, `DE40`, `DOTUSD` are dead copies under the broker's
+  raw names (last bar 10 November); the live series are BNB, GER40 and DOT. If your instrument list comes from
+  distinct symbols, please drop those three by name until we remove them.
+
+The after-check we use (read-only), for reference:
+
+```bash
+cd /srv/brotherbot && docker compose exec -T app python - <<'PY'
+from collections import defaultdict
+from datetime import timedelta, timezone
+from app.database import SessionLocal
+from app.models.trading import Candle
+db = SessionLocal()
+utc = lambda t: t.astimezone(timezone.utc) if t.tzinfo else t.replace(tzinfo=timezone.utc)
+bad, n_sym = [], 0
+for (sym,) in db.query(Candle.symbol).filter(Candle.tf == "1d").distinct():
+    n_sym += 1
+    days = defaultdict(int)
+    for (ts,) in db.query(Candle.ts).filter(Candle.symbol == sym, Candle.tf == "1d").order_by(Candle.ts.desc()).limit(262):
+        days[(utc(ts) + timedelta(hours=3)).date()] += 1
+    n = sum(1 for v in days.values() if v > 1)
+    if n:
+        bad.append(f"{sym} {n}")
+print("AFTER THE REPAIR. Read-only. Instruments with daily bars:", n_sym)
+print("still carrying a twin day in their last 262 daily bars:", ", ".join(sorted(bad)) or "none")
+db.close()
+PY
+```
