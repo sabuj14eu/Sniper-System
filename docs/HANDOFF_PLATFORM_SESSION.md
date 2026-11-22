@@ -1154,6 +1154,20 @@ Read this after §15b; where it disagrees with older sections, this wins.
   time, with the values it supersedes printed first; keep the default untouched and tested equal to itself.
 - **Next:** read the two dry runs with him before either apply; then §I's list.
 
+## 15r. HANDOFF — 2026-11-22 12:03 UTC (5.222 built): THE CLEAN-UP IS A RUNBOOK OF EIGHT STEPS; READ `docs/RUNBOOK_2026-11-22.md` FIRST, THEN §I
+
+- **Where things stand.** On the box: 5.221. Built and merged after this note: 5.222. Read with Shyam: the
+  heartbeat's `engine_arm`; both dry runs (DXY 47; raw names 97,243 copies + 163 only copies). Done by the bot
+  side: the fifteen back-filled. **Not run when this was written: every step of the runbook.**
+- **The next window's first job** is that runbook: witness the box, ask which steps Shyam has run, read his
+  pastes of S5 and S7 before S6 and S8. Then `NEXT_WINDOW_PROMPTS.md` §I as written (it predates 5.221–5.222:
+  add `engine_arm` received, US10Y off the list, DXY and the raw names decided).
+- **What this last stretch taught.** A tool's refusal is information: the 163 rows it would not delete turned
+  out to be the only copy of their bars. The answer to "the tool will not do it" was never a hand-written
+  DELETE — it was to ask what the leftover IS, and then build the smallest explicit option (move, not delete).
+  And read the clock: ten hours passed between two of Shyam's messages and only `date -u` said so.
+- **Nothing is being watched** once 128 is merged.
+
 ## 16. PASTE THIS AS THE FIRST MESSAGE OF THE NEW WINDOW (written for v5.200, 2026-11-10; the box is at 5.201 — read §15b, and for the two defined jobs use docs/NEXT_WINDOW_PROMPTS.md instead)
 
 > You are continuing the PLATFORM session for the Brother Bot / Sniper System (SignalMesh) — the UI side, plus
