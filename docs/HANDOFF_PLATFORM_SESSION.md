@@ -1067,7 +1067,7 @@ Read this after §15b; where it disagrees with older sections, this wins.
   document it cites differ, the document is the spec and the difference is reported, never silently resolved.
 - **Not witnessed:** 5.217 on the box. The first read is the five "finding if" lines of the OPEN_ITEMS entry.
 
-## 15l. ADDENDUM — v5.218 (2026-11-21, 22:10 UTC): THE NEW PAGE ANSWERED 500 ON THE BOX; A CARD ONLY THE BOX DRAWS
+## 15l. ADDENDUM — v5.218 (2026-11-21, 21:45 UTC; first written as 22:10): THE NEW PAGE ANSWERED 500 ON THE BOX; A CARD ONLY THE BOX DRAWS
 
 - **The fault.** `/sources` failed on its first load on the box. One card (the session caller's) exists only
   when its rows are mirrored; it was hand-built, lacked a key, and no test or screenshot had ever drawn it.
@@ -1079,7 +1079,7 @@ Read this after §15b; where it disagrees with older sections, this wins.
   crash in a `format` — the first hides the fault, the second ships it.
 - **State:** 5.218 built and merged on Shyam's standing word for this page; not witnessed on the box.
 
-## 15m. ADDENDUM — v5.219 (2026-11-21, 23:00 UTC): A SECOND ENGINE BEHIND ONE DOOR; REGISTERED IS NOT ARMED
+## 15m. ADDENDUM — v5.219 (2026-11-21, 22:43 UTC; first written as 23:00): A SECOND ENGINE BEHIND ONE DOOR; REGISTERED IS NOT ARMED
 
 - **State.** Shyam decided: v7 trades the lane plan directly on demo (`lane-live-v3`, armed), `auto-live-v1` dry.
   `/sources` has seven demo cards (A7 is the lane engine). 5.218 was never deployed; 5.219 carries it. Not
@@ -1093,6 +1093,24 @@ Read this after §15b; where it disagrees with older sections, this wins.
   heartbeat carries `engine_arm` (asked, note O).
 - **His decision went against this side's advice (shadow first). It is his, on demo; record it, build for it,
   do not reopen it.** The card will say what the trades say.
+
+## 15n. ADDENDUM — 2026-11-22 (00:36 UTC): THE CORRECTED REPORTER FAULTED SIXTEEN DAILY SERIES BY BEING RIGHT; AND A TIME IS READ, NOT ESTIMATED
+
+- **What happened.** Reporter 1.12.x re-sends the last 100 bars of every series each cycle. With the right
+  calendar, the bars of the newest gap week (25 Oct – 1 Nov) got a new stamp and landed beside the old rows:
+  two daily bars on 5 or 7 days for sixteen instruments. The Terminal found it on Market Outlook. Witnessed by
+  dates, dry run, apply (200 removed) and an after-check: OPEN_ITEMS, the four entries of 2026-11-22.
+- **The lesson.** When a writer's KEY changes for a range it still re-sends, ask what the re-send does to rows
+  already stored: a corrected stamp is a new key, so "idempotent upsert" stops being idempotent for exactly the
+  rows that were wrong. Nobody asked that on the day 1.12.0 went live.
+- **A reading is announced as a reading, with the block that can refute it.** The Terminal offered two readings
+  (the gap week; twins being made now). The counts 5 and 7 pointed at the first; the dates settled it. Both the
+  prediction ("5 or 7 copies; a large NO PARTNER count; the tool will still say NOT YET") and its check were
+  written down before each paste.
+- **What the paste showed that nobody asked for mattered more than the answer:** US10Y (half its rows on a wrong
+  hour — held) and three raw-name series (known since 10 November; I reported them as new and corrected it).
+- **A time is read from a clock.** I wrote estimated times on entry headings for hours; two were in the future.
+  `date -u` before a heading, every time; the commit time is the witness afterwards.
 
 ## 16. PASTE THIS AS THE FIRST MESSAGE OF THE NEW WINDOW (written for v5.200, 2026-11-10; the box is at 5.201 — read §15b, and for the two defined jobs use docs/NEXT_WINDOW_PROMPTS.md instead)
 

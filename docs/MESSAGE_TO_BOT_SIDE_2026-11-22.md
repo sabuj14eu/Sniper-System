@@ -37,3 +37,10 @@ the right thing; we did not foresee that going live would fault the newest gap w
 `lane-live-v3` reads 15-minute bars about a day back; the fault is on 1d and 4h, three to four weeks old. If any
 of your code reads 1d or 4h of these sixteen (the evidence layer's fit check does), it will see the twin days
 until Shyam runs the repair, and one bar per slot after it — a population boundary we will date when it runs.
+
+## 5. ADDED 2026-11-22 00:36 UTC — the repair ran on the sixteen
+
+Shyam ran the apply: `TOTAL: deleted 200 · wrong-stamp rows left because they are not a proven copy: 11952`,
+exactly the dry run. After-check: only DXY (32) and US10Y (101) still carry a twin day in their last 262 daily
+bars. **Population boundary for 1d and 4h on those sixteen: 2026-11-22, between 00:31 and 00:36 UTC.** The two
+asks of §3 stand: the deeper back-fill for the 11,952 rows, and what the terminal serves for US10Y.

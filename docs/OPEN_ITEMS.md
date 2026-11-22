@@ -1,5 +1,37 @@
-## 2026-11-22 (01:10 UTC) — THE DRY RUN IS IN: on the sixteen, 200 proven copies (90 daily, 110 four-hour) and 11,952 older rows with no partner. US10Y IS ANOTHER CASE AND IS HELD. The raw-name rows are the known orphans, unchanged. THE APPLY BLOCK IS HANDED OVER — NOT RUN
-From Shyam's two pastes (the box, about 01:00 UTC). **Nothing was deleted.** Notes:
+## 2026-11-22 (00:36 UTC) — ✅ THE SIXTEEN ARE REPAIRED OF THEIR TWIN DAYS: 200 proven copies removed, 11,952 older rows left as planned; only DXY and US10Y still carry a twin day. 5.219 IS ON THE BOX. A FAULT OF MINE IN THIS FILE: FIVE TIMES I NEVER READ FROM A CLOCK
+From Shyam's paste (three lines of the apply block's output and the after-check).
+- **DONE, witnessed:** `running 5.219` — the first version line since the 5.219 deploy; **5.219 is on the box.**
+- **DONE, witnessed — `scripts.repair_candle_copies --apply --yes` on AAPL, ADA, BNB, BTC, DOT, ETH, EURGBP,
+  EURJPY, GBPJPY, GER40, GOLD, NVDA, OIL, SILVER, US500, VIX, 1d and 4h:**
+  `TOTAL: deleted 200 · wrong-stamp rows left because they are not a proven copy: 11952` — both numbers exactly
+  the dry run's (90 daily + 110 four-hour; 3,344 + 8,608).
+- **DONE, witnessed — the after-check:** 35 instruments hold daily bars; still carrying a twin day in their last
+  262: **`DXY 32, US10Y 101`** and nothing else. DXY's 32 is the number of the 21 November entry. So the
+  Terminal's `series_fault` should be gone on all sixteen.
+- **NOT SEEN (he pasted the last lines, not the whole output):** the per-series `right-stamp rows unchanged`
+  lines, and the backup file's name and size. The total being exactly 200 and the block not printing STOPPED
+  say the backup check passed on every series; the file is in `backups/candles-1d4h-sixteen-*.csv` on the box.
+  **Keep it.**
+- **POPULATION BOUNDARY — 2026-11-22, between 00:31 and 00:36 UTC** (the block was handed over at 00:31; the
+  backup file's name holds the minute in box time). From then every reader of 1d and 4h on those sixteen sees
+  one bar per slot in the October week. **NOT YET SEEN:** Market Outlook writing a call for them (next sweep).
+- **STILL OPEN, each with its owner:** the 11,952 older gap-week rows (the bot side's deeper back-fill, then the
+  same tool — on Shyam's word) · US10Y (held; asked of the bot side) · DXY's 47 rows (his decision) · the ~97k
+  raw-name rows (his decision) · `sender` on `/api/v1/trades` (his word) · `engine_arm` on the heartbeat (the
+  bot side's).
+- **A FAULT OF MINE, IN THE RECORD ITSELF.** Five entry headings of this file, two handoff headings and two
+  section headings of the Terminal note carried a time I ESTIMATED instead of reading: 21:50, 22:10 and 23:00
+  on 21 November, 00:45 and 01:10 on 22 November. Each was 15 to 40 minutes AHEAD of the commit that carried it
+  (21:33, 21:45, 22:43, 00:27, 00:31) — two of them were times that had not happened yet. Found when
+  `date -u` printed 00:34 under an entry I had dated 01:10. Each is corrected in place with the first-written
+  time kept beside it, and the commit times are the witness (`git log --date=format-local`, TZ=UTC). **The law
+  is this repository's own: a time is read from a clock or it is not written.** `DECLARED_ARM`'s 22:40 UTC in
+  the code is the bot side's stated time, not one of these.
+
+---
+
+## 2026-11-22 (00:31 UTC; first written as 01:10) — THE DRY RUN IS IN: on the sixteen, 200 proven copies (90 daily, 110 four-hour) and 11,952 older rows with no partner. US10Y IS ANOTHER CASE AND IS HELD. The raw-name rows are the known orphans, unchanged. THE APPLY BLOCK IS HANDED OVER — NOT RUN
+From Shyam's two pastes (the box, shortly before 00:31 UTC). **Nothing was deleted.** Notes:
 `docs/MESSAGE_TO_BOT_SIDE_2026-11-22.md`, `docs/MESSAGE_TO_TERMINAL_2026-11-22.md` §7.
 - **THE SIXTEEN, 1d — as said before the paste:** proven copies 5 (AAPL, EURGBP, EURJPY, GBPJPY, GER40, GOLD,
   NVDA, OIL, SILVER, US500, VIX) and 7 (ADA, BNB, BTC, DOT, ETH), every one `summer at 79200: COPY of the bar
@@ -42,8 +74,8 @@ From Shyam's two pastes (the box, about 01:00 UTC). **Nothing was deleted.** Not
 
 ---
 
-## 2026-11-22 (00:45 UTC) — WITNESSED: the sixteen daily series faults ARE the October gap week (26 Oct – 1 Nov), identical copies, one writer, not growing. TWO THINGS THE PASTE SHOWED THAT NOBODY ASKED ABOUT: US10Y (101 twin days, April–August) and three series under raw broker names
-From Shyam's paste of the read-only block of the entry below (the box, 2026-11-22 about 00:40 UTC). **Nothing was
+## 2026-11-22 (00:27 UTC; first written as 00:45) — WITNESSED: the sixteen daily series faults ARE the October gap week (26 Oct – 1 Nov), identical copies, one writer, not growing. TWO THINGS THE PASTE SHOWED THAT NOBODY ASKED ABOUT: US10Y (101 twin days, April–August) and three series under raw broker names
+From Shyam's paste of the read-only block of the entry below (the box, 2026-11-22 shortly before 00:27 UTC). **Nothing was
 changed.** The Terminal is answered in `docs/MESSAGE_TO_TERMINAL_2026-11-22.md` §6.
 - **THE READING HELD, ON EVERY ONE OF THE SIXTEEN.** AAPL, EURGBP, EURJPY, GBPJPY, GER40, GOLD, NVDA, OIL, SILVER,
   US500, VIX: **5 twin days, 26–30 October.** ADA, BNB, BTC, DOT, ETH: **7 twin days, 26 October – 1 November.**
@@ -58,7 +90,7 @@ changed.** The Terminal is answered in `docs/MESSAGE_TO_TERMINAL_2026-11-22.md` 
   20 August). The same episode was found on US100, US30, EURUSD and USDJPY on 20 November ("100 rows with no
   offset"). US10Y was not on the Terminal's list of sixteen; whether it faulted before 21 November is not known.
   Identical copies, so the same tool can remove them — the dry run says.
-- **(CORRECTED 01:10 UTC, entry above: this was NOT new — it is the open item of 2026-11-10, and the rows have not changed since.)** **SEEN IN PASSING, NOT COUNTED: `BNBUSD`, `DE40`, `DOTUSD` hold daily bars under the RAW broker name**, beside
+- **(CORRECTED 00:31 UTC, entry above: this was NOT new — it is the open item of 2026-11-10, and the rows have not changed since.)** **SEEN IN PASSING, NOT COUNTED: `BNBUSD`, `DE40`, `DOTUSD` hold daily bars under the RAW broker name**, beside
   BNB, GER40 and DOT (the block listed them among the instruments with no twin day). 5.199 put the alias before
   the feed, so no row should arrive under a raw name now. **Not known:** how many rows, on which timeframes, and
   whether they are still being written. A read-only count is handed to Shyam with the dry run. **Finding if:**
@@ -106,7 +138,7 @@ with "last command ok". Note: `docs/MESSAGE_TO_TERMINAL_2026-11-22.md` (it holds
 
 ---
 
-## 2026-11-21 (23:00 UTC) — SHYAM'S DECISION, RECORDED: v7 TRADES THE LANE PLAN DIRECTLY ON DEMO, NO SHADOW (`lane-live-v3` armed; `auto-live-v1` paused). BUILT: 5.219. THE 500 IS CONFIRMED BY THE BOX'S OWN LOG
+## 2026-11-21 (22:43 UTC; first written as 23:00) — SHYAM'S DECISION, RECORDED: v7 TRADES THE LANE PLAN DIRECTLY ON DEMO, NO SHADOW (`lane-live-v3` armed; `auto-live-v1` paused). BUILT: 5.219. THE 500 IS CONFIRMED BY THE BOX'S OWN LOG
 From Shyam's paste and the bot side's message of about 22:40 UTC. Note: `docs/MESSAGE_TO_BOT_SIDE_2026-11-21_O.md`.
 - **WITNESSED (his paste):** the box runs **5.217**, and the error on `/sources` is
   `jinja2.exceptions.UndefinedError: 'dict object' has no attribute 'per'` at `source_cards.html` line 40 — the
@@ -140,7 +172,7 @@ From Shyam's paste and the bot side's message of about 22:40 UTC. Note: `docs/ME
 
 ---
 
-## 2026-11-21 (22:10 UTC) — A FAULT OF OURS: `/sources` ANSWERED 500 ON THE BOX AFTER THE 5.217 DEPLOY. FIXED IN 5.218; NOT YET SEEN ON THE BOX
+## 2026-11-21 (21:45 UTC; first written as 22:10) — A FAULT OF OURS: `/sources` ANSWERED 500 ON THE BOX AFTER THE 5.217 DEPLOY. FIXED IN 5.218; NOT YET SEEN ON THE BOX
 From Shyam's paste: `Internal Server Error - https://app.signalmesh.dev/sources`.
 - **WHAT HAPPENED.** 5.217 was deployed (his paste implies it; the version line itself was not pasted back) and
   the new page failed on first sight. Cause, reproduced locally: the card for the brain's session caller — drawn
@@ -159,7 +191,7 @@ From Shyam's paste: `Internal Server Error - https://app.signalmesh.dev/sources`
 
 ---
 
-## 2026-11-21 (21:50 UTC) — 5.217 MERGED (pull request 123, `3c9184f`); NOT YET ON THE BOX. THE BOT SIDE ASKS ONE READ-ONLY CUT BEFORE ANY LANE CELL IS ARMED
+## 2026-11-21 (21:33 UTC; first written as 21:50) — 5.217 MERGED (pull request 123, `3c9184f`); NOT YET ON THE BOX. THE BOT SIDE ASKS ONE READ-ONLY CUT BEFORE ANY LANE CELL IS ARMED
 From Shyam's relay of the bot side's message (about 21:40 UTC) and his question whether Source Cards is a menu
 entry. Note: `docs/MESSAGE_TO_BOT_SIDE_2026-11-21_N.md` (it holds the block).
 - **DONE:** pull request 123 merged on Shyam's word ("after finish marge and give command"), both CI runs green.

@@ -97,7 +97,7 @@ PY
 - **4 — `sender`:** noted that 2.12.1 already reads the shape we offered. It is still NOT built: it needs
   Shyam's yes. Until then "not stated" on 195 of 195 is the true word.
 
-## 6. ADDED 2026-11-22 00:45 UTC — the block ran on the box: your first reading was right, the second is ruled out
+## 6. ADDED 2026-11-22 00:27 UTC (first written as 00:45) — the block ran on the box: your first reading was right, the second is ruled out
 
 Shyam's paste, in short:
 
@@ -115,7 +115,7 @@ Shyam's paste, in short:
   NOT YET, because older gap weeks (every March) have no right-stamp partner until the bot side back-fills them.
   The twin days, and with them your `series_fault`, go first.
 
-## 7. ADDED 2026-11-22 01:10 UTC — the dry run; what you will see after the repair; one correction to §6
+## 7. ADDED 2026-11-22 00:31 UTC (first written as 01:10) — the dry run; what you will see after the repair; one correction to §6
 
 - **The dry run on your sixteen:** 200 proven copies (90 daily, 110 four-hour). The apply is with Shyam; it is
   his to run. After it, your `series_fault` on those sixteen should be gone and Market Outlook writes their
@@ -153,3 +153,15 @@ print("still carrying a twin day in their last 262 daily bars:", ", ".join(sorte
 db.close()
 PY
 ```
+
+## 8. ADDED 2026-11-22 00:36 UTC — the repair ran: your sixteen should read clean now
+
+- **Shyam ran it.** The tool printed `TOTAL: deleted 200` (90 daily copies, 110 four-hour) and left the older
+  rows as planned. Our after-check on the box: of 35 instruments with daily bars, the only ones still carrying
+  a twin day in their last 262 are **DXY (32) and US10Y (101)**.
+- **Please run your own check** and tell us what `series_fault` reads on the sixteen and how many of the 31 read
+  UNKNOWN on Market Outlook after its next sweep. Yours is the outside witness; ours is the same code that
+  holds the rows.
+- **The boundary** for anything you cache or compare: 2026-11-22, between 00:31 and 00:36 UTC.
+- **Two times in this note were wrong and are corrected above** (§6 and §7 were stamped 00:45 and 01:10; they
+  were written at 00:27 and 00:31). Our fault — estimated, not read.
