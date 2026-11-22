@@ -1,3 +1,23 @@
+## 2026-11-22 (14:08 UTC) — ✅ NO DAILY SERIES FAULTS (0 of 32, witnessed 14:09 UTC). THE TERMINAL'S RELEASE NOTES STILL SAY "GOLD and SILVER read SERIES FAULT until SignalMesh repairs them". OUT OF DATE, NOT A LIVE READING. A correction is written for it
+- **Shyam's question:** what the sentence means; "we need metal should no error".
+- **Found, read-only, in the Terminal's repository:** `docs/RELEASES.md` under 2.13.0 "Outstanding issues"
+  (commit `98df63c`, 2026-11-22 13:28 UTC) and a line under 2.12. Written about 70 minutes AFTER our repair of GOLD and
+  SILVER (about 12:17 UTC): the Terminal had not been told. **Cause on our side: §12 and §13 for the Terminal
+  were written at 12:53 and 13:01 UTC and their relay was never confirmed.**
+- **Live witness, from Shyam's paste (Market Outlook, SignalMesh read 14:05 UTC):** GOLD `NO CLEAR TREND ·
+  3537.06 · 20 Nov bar` with a level above and below; SILVER `DOWN · 41.196 · wrong if above 53.717`. A faulted
+  series returns before any structure is read, so neither is faulted. BTC's page reads `262 closed bars`, DOWN.
+- **✅ WITNESSED ON THE BOX (pasted back, read 14:14 UTC):** `running 5.222 | read at 2026-11-22 14:09 UTC | daily
+  series stored: 32` · **`SERIES FAULT: 0`** · `UNKNOWN for another reason: 3` (ANT 17 closed daily bars; US02Y
+  55; US10Y 55 — each under the floor of 60) · `reads a state: 29`. `METAL GOLD state NO CLEAR TREND |
+  series_fault none | bars 262 | newest daily bar 2026-11-20`; `METAL SILVER state DOWN | series_fault none |
+  bars 262`. **No daily series faults. This is the answer we had asked the Terminal for ("which series still
+  read series_fault, how many UNKNOWN"), read from our own rule: 0 and 3 of 32** (the Terminal counted 31; the
+  difference is not looked into). The block is in `docs/MESSAGE_TO_TERMINAL_2026-11-22.md` §14.
+- **For the Terminal:** §14's text. Open until the Terminal says its notes are corrected or its sweep is read.
+
+---
+
 ## 2026-11-22 (13:01 UTC) — ✅ VIX IS REPAIRED (20 of 20). ✅ THE RAW NAMES ARE GONE (0 rows; 5.222 is on the box). ✅ DXY, LTC, SOL, XRP PRINT "REPAIRED" ON 1d AND 4h. THE LAST 22 ROWS ARE DATED: gap-week bars of 2003 and 2011–12, OLDER THAN THE BOT SIDE'S PUSH — depth is the cause. ONE DEEPER PUSH ASKED (note E); then runbook S11
 From Shyam's paste of runbook S9 and S10 (one message, read apart). Note: `docs/MESSAGE_TO_BOT_SIDE_2026-11-22_E.md`.
 For the Terminal: `docs/MESSAGE_TO_TERMINAL_2026-11-22.md` §13.

@@ -306,3 +306,69 @@ UPDATE from the platform side, 22 Nov 13:01 UTC - it corrects points 1 and 4 of 
 The request stands: after Market Outlook's next sweep, tell us which series still read series_fault and how
 many of 31 read UNKNOWN.
 ```
+
+## 14. 14:08 UTC, 22 Nov — "GOLD and SILVER will read SERIES FAULT until the platform repairs their daily bars": an out-of-date line in the Terminal's release notes
+
+Shyam asked what the sentence means and said the metals must show no error. **Found by reading the Terminal's
+repository (read-only):** it is `docs/RELEASES.md`, 2.13.0, "Outstanding issues" (commit `98df63c`, 13:28 UTC,
+merged `b971ec8`), and a second line under 2.12 ("DXY … and GOLD and SILVER are not repaired yet"). Neither is
+a live reading. GOLD and SILVER 1d were repaired at about 12:17 UTC; Shyam's own Market Outlook paste of
+14:05 UTC shows GOLD NO CLEAR TREND and SILVER DOWN with levels, which a faulted series cannot show
+(`market_scenarios.daily_read` returns before any structure is read). **The text he relays:**
+
+```text
+From the platform side, 22 Nov 14:10 UTC.
+
+Your 2.13.0 release notes say: "GOLD, SILVER and the other instruments SignalMesh still reports with doubled
+daily bars read SERIES FAULT here too, until SignalMesh repairs them", and the 2.12 notes say DXY, GOLD and
+SILVER are not repaired yet. Both lines are out of date:
+- GOLD and SILVER 1d and 4h were repaired on 22 Nov at about 12:17 UTC (with thirteen other series, 11,910
+  copies removed). GOLD 1d printed REPAIRED again at 12:56 UTC. DXY was repaired at 12:12 UTC, VIX at 12:57 UTC.
+- Shyam's Market Outlook read of 14:05 UTC shows GOLD "NO CLEAR TREND" and SILVER "DOWN" with levels: no fault.
+- Our own rule, read on the box at 14:09 UTC: SERIES FAULT 0 of 32 daily series. 3 read UNKNOWN for too few
+  daily bars (ANT 17, US02Y 55, US10Y 55; the floor is 60). 29 read a state.
+- The only 1d or 4h rows still off are 22 single 4h bars from 2003 (GOLD, 5) and 2011-12 (BTC, 17). No daily
+  series is affected and nothing recent reads them.
+Please remove those lines from "Outstanding issues", or replace them with what your own sweep shows now.
+Still true: 1h-and-below series are not repaired (no plan yet), and US10Y holds two instruments.
+```
+
+A second witness, if wanted — every daily series and whether it faults, from the platform's own rule
+(read-only; handed to Shyam 14:08 UTC; **pasted back, read 14:14 UTC: `SERIES FAULT: 0` of 32 daily
+series, 3 UNKNOWN for too few bars — ANT, US02Y, US10Y — GOLD and SILVER `series_fault none`**):
+
+Linux box: vmi3221804
+
+```bash
+cd /srv/brotherbot && docker compose exec -T app python - <<'PY'
+import app
+from app.database import SessionLocal
+from app.models.trading import Candle
+from app.models.user import utcnow
+from app.services import market_scenarios as ms
+
+db = SessionLocal()
+now = utcnow()
+syms = sorted(s for (s,) in db.query(Candle.symbol).filter(Candle.tf == "1d").distinct())
+print("running", app.__version__, "| read at", f"{now:%Y-%m-%d %H:%M} UTC", "| daily series stored:", len(syms))
+fault, unknown, ok = [], [], []
+for s in syms:
+    r = ms.daily_read(db, s, now)
+    if r["series_fault"]:
+        fault.append((s, r["series_fault"]))
+    elif r["state"] == ms.UNKNOWN:
+        unknown.append((s, r["reason"]))
+    else:
+        ok.append((s, r["state"], r["bar_day"]))
+print(f"SERIES FAULT: {len(fault)} | UNKNOWN for another reason: {len(unknown)} | reads a state: {len(ok)}")
+for s, why in fault:
+    print(f"   FAULT    {s:<8} {why}")
+for s, why in unknown:
+    print(f"   UNKNOWN  {s:<8} {why}")
+for s in ("GOLD", "SILVER"):
+    r = ms.daily_read(db, s, now)
+    print(f"METAL {s:<7} state {r['state']} | series_fault {r['series_fault'] or 'none'} | bars {r['bars']} | newest daily bar {r['bar_day']}")
+print("reads a state:", ", ".join(s for s, _, _ in ok))
+db.close()
+PY
+```
