@@ -1,3 +1,41 @@
+## 2026-11-22 (13:01 UTC) — ✅ VIX IS REPAIRED (20 of 20). ✅ THE RAW NAMES ARE GONE (0 rows; 5.222 is on the box). ✅ DXY, LTC, SOL, XRP PRINT "REPAIRED" ON 1d AND 4h. THE LAST 22 ROWS ARE DATED: gap-week bars of 2003 and 2011–12, OLDER THAN THE BOT SIDE'S PUSH — depth is the cause. ONE DEEPER PUSH ASKED (note E); then runbook S11
+From Shyam's paste of runbook S9 and S10 (one message, read apart). Note: `docs/MESSAGE_TO_BOT_SIDE_2026-11-22_E.md`.
+For the Terminal: `docs/MESSAGE_TO_TERMINAL_2026-11-22.md` §13.
+- **DONE, witnessed by state — 5.222 IS ON THE BOX AND THE RAW NAMES ARE GONE.** `running 5.222`;
+  `rows still under a raw name: BNBUSD 0 · DE40 0 · DOTUSD 0 | total 0`. **Not witnessed: the two runs' own
+  output** (S1's version line, S3's `deleted 97243` and the 163 moved rows). The state is what was asked for;
+  the moved count is a number I wrote, not one I read back. **This closes the open item of 2026-11-10** (rows
+  under BNBUSD, DE40, DOTUSD); proof: this paste. The backup is `backups/candles-rawnames-*.csv` — keep it.
+- **DONE, witnessed — VIX.** Backup `backups/candles-vix-last-20261122-1357.csv`, 50,923 bytes (13:57 box time =
+  12:57 UTC). Rule `prices`: `VIX 4h right stamp 527 | wrong stamp 1 | proven copies 1 | NOT a copy 0`,
+  `1 summer at 7200: SAME PRICES as the bar -3600s away, another volume (rule prices)`, `DELETED 1`, right-stamp
+  rows unchanged, `VIX 4h REPAIRED`, `TOTAL: deleted 1 · … 0`. The row: 2026-10-25 22:00Z, volume 1576 against
+  its partner's 1577. **VIX's population boundary on 1d and 4h: 2026-11-22 12:57 UTC.** VIX reads 89 / 527.
+- **WITNESSED — THE TOOL'S PER SERIES LINES** (dry run, default rule, shortly before 12:57 UTC): DXY, LTC, SOL,
+  XRP 1d and 4h `REPAIRED — every bar on one stamp`, each `wrong stamp 0 … beside a clock change 0`
+  (rows 568 / 3392, 5100 / 13004, 690 / 4139, 690 / 4140); BTC 1d and GOLD 1d REPAIRED; `BTC 4h NOT YET — 17`;
+  `GOLD 4h NOT YET — 5`. **LTC, SOL and XRP 4h's rows beside a clock change (16, 7, 7 on 21 Nov) are gone** —
+  the bot side may release them on these lines.
+- **THE 22 ROWS, READ — AND DEPTH IS THE CAUSE.** All `NO PARTNER`; none inside the newest 40 bars.
+  BTC 4h, 17, stored at 22:00Z (bar belongs at 21:00Z): server days 24–25 Mar 2011, 31 Oct–4 Nov 2011, 12–16 and
+  19–23 Mar 2012. GOLD 4h, 5, stored at 21:00Z (belongs at 22:00Z — an hour EARLY: before 2007 the US changed in
+  April): server days 31 Mar–4 Apr 2003. All older than the oldest bar pushed on 22 Nov (2012-09-05; 2004-03-02).
+  **Counted from the calendar in this window: they are EXACTLY the gap-week weekdays between each series' first
+  bar and that push's reach (2 + 5 + 10; 5).** One bar a day: the terminal's 4h history that far back is daily.
+  **My block's own line "older than our oldest right-stamp bar: 2 / 0" asked the wrong question** — our oldest
+  right-stamp bars were written by the OLD reporter in weeks when both calendars agreed, so they say nothing
+  about the reach of the new push. The right comparator was the oldest bar of the 22 Nov push, and the terminal
+  print supplied it. Its "server" column also converts the STORED stamp (01:00, 23:00); the bar meant is 00:00.
+- **ASKED OF THE BOT SIDE (note E, D), on Shyam's word:** BTCUSD 4h to the terminal's oldest (20,374 bars);
+  XAUUSD 4h back to 2003-03-31 (about 20,400 by our count). **NOT asked: gold 1998–2002** — new history (it
+  holds 20 more gap-week weekdays) is its own decision. After their word: runbook S11.
+- **OPEN, with owners:** the deeper push (bot side) then S11 (Shyam) · a witnessed roll date for VIX_Z6 and
+  DXY_Z6 (bot side re-reads in the week of 7 Dec) · the Terminal's confirmation after its next sweep (§12 and
+  §13 written; whether relayed is NOT known) · the next small release (`DECLARED_ARM` out, `engine_last_run`
+  in), on Shyam's word · `copy_proof` learning series identity · 1h and below (a plan first).
+
+---
+
 ## 2026-11-22 (12:47 UTC) — ✅ VIX: THE COMPARE READS "NO BAR CHANGED PRICE"; 19 OF ITS 20 LATE ROWS REMOVED, ONE LEFT (another volume). THE BOT SIDE CONFIRMS ITS BACK-FILL RAN BEFORE OUR BACKUP. THE TERMINAL HOLDS OLDER 4h BARS OF GOLD (1,526) AND BITCOIN (374). OWED TO THE BOT SIDE: the dates of the 22 rows and the PER SERIES lines — runbook S9
 From Shyam's paste (one message: the bot side's note of 12:45 UTC, a terminal read, the VIX repair, the VIX
 compare — read apart). Bot side's full text: `brother-developer` main `ad04529`,
@@ -1623,6 +1661,7 @@ Nothing was changed, deleted or re-pushed. Each item says what was MEASURED and 
 ---
 
 ## 2026-11-10 — REPORTER ALIASES (5.199/5.200): re-run PROVEN, VIX decided, the orphan raw-name rows are the one item left
+**✅ CLOSED 2026-11-22: the box reads 0 rows under BNBUSD, DE40 and DOTUSD on 5.222 (Shyam's paste of runbook S9, about 12:56 UTC; top entry of that date). Kept here as history.**
 - 5.199 folds DE40 → GER40, BNBUSD → BNB, DOTUSD → DOT (append-only aliases); 5.200 renames the reporter's backfill
   log word to "stored by the platform" (reporter 1.11.0). Both deployed; the box prints 5.200 (23:0xZ).
 - **DONE (bot side, proven 23:07Z by the receiver's own count):** the backfill re-run after the deploy. psql on

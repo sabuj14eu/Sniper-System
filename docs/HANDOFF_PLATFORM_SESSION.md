@@ -1193,6 +1193,19 @@ Read this after §15b; where it disagrees with older sections, this wins.
 - **A prediction I did not make, on purpose:** whether the 22 rows on BTC and GOLD 4h are older than the bars
   pushed. The terminal holds older bars (1,526 and 374), which makes "depth" possible and proves nothing.
 
+## 15u. ADDED 13:01 UTC, 22 Nov — THE CLEAN-UP IS DONE BUT FOR 22 ROWS, AND THOSE WAIT ON THE BOT SIDE
+
+- **State:** 5.222 on the box; raw names 0; every 1d clean; every 4h clean except BTC (17) and GOLD (5).
+  `docs/OPEN_ITEMS.md` top entry has the dates and the reason; runbook S11 is the last block, after the bot
+  side's deeper push (`docs/MESSAGE_TO_BOT_SIDE_2026-11-22_E.md`, D).
+- **A block can ask the wrong question and still print a tidy line.** S9 counted "older than our oldest
+  right-stamp bar" to test depth. Our oldest right-stamp bars came from the old reporter, so the line read 2
+  and 0 while the true answer was 17 and 5. What settled it was an outside number (the terminal's print of the
+  oldest bar pushed) and a count from the calendar that reproduced the 22 exactly. Before a block prints a
+  verdict, ask what a series would look like if the verdict were the other one.
+- **Do not widen a repair into a back-fill.** Gold's terminal history starts 1998; ours 2002. The ask to the
+  bot side stops at the rows being repaired.
+
 ## 16. PASTE THIS AS THE FIRST MESSAGE OF THE NEW WINDOW (written for v5.200, 2026-11-10; the box is at 5.201 — read §15b, and for the two defined jobs use docs/NEXT_WINDOW_PROMPTS.md instead)
 
 > You are continuing the PLATFORM session for the Brother Bot / Sniper System (SignalMesh) — the UI side, plus

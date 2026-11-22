@@ -288,3 +288,21 @@ Details: docs/MESSAGE_TO_TERMINAL_2026-11-22.md (sections 1-12) and docs/MESSAGE
 - **Not claimed:** that Market Outlook shows any of this. Nothing from the Terminal's side has been pasted since
   its note of 21 Nov 23:50 UTC.
 
+## 13. UPDATE — 13:01 UTC, 22 Nov — VIX clean, the raw names gone, the last 22 rows dated
+
+Written 13:01 UTC from Shyam's paste of runbook S9 and S10. It corrects points 1 and 4 of §12. **If §12 has not
+been sent, send §12 and then this. If it has, send this alone.**
+
+```text
+UPDATE from the platform side, 22 Nov 13:01 UTC - it corrects points 1 and 4 of our note of 12:53 UTC.
+
+1. VIX IS CLEAN: its last row was removed at 12:57 UTC. VIX 1d and 4h read one bar per slot.
+   LTC, SOL, XRP, DXY: the tool prints REPAIRED for 1d and 4h, wrong stamp 0.
+   The ONLY series still not clean on 1d and 4h: BTC 4h (17 rows) and GOLD 4h (5 rows). They are single bars from
+   March 2011, Oct-Nov 2011 and March 2012 (BTC) and from 31 Mar - 4 Apr 2003 (GOLD): old clock-change weeks, an
+   hour off, with no right-stamp twin yet. Nothing that reads recent bars touches them. A deeper push from the
+   bot side removes them; we will say when.
+4. BNBUSD, DE40 and DOTUSD are gone: 0 rows under each name on the box (about 12:56 UTC). BNB, GER40, DOT stand.
+The request stands: after Market Outlook's next sweep, tell us which series still read series_fault and how
+many of 31 read UNKNOWN.
+```
