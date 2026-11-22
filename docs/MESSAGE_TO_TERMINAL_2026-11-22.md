@@ -245,3 +245,46 @@ Details: docs/MESSAGE_TO_TERMINAL_2026-11-22.md and docs/MESSAGE_TO_TERMINAL_202
   `RETIRED_SYMBOLS` record.
 - **What changed since §10:** v7's heartbeat carries `engine_arm` (bot side, 01:18:51 UTC; being witnessed on
   our box).
+
+## 12. THE CURRENT SHORT FORM — 12:53 UTC, 22 Nov. It replaces §11 whole: send this one, whether or not §11 went
+
+Shyam asked at about 12:50 UTC whether the Terminal needs an update. It does: since §11 the repair went from
+"the sixteen's one week" to every 1d and 4h series we hold, DXY included, and there is a December roll to know
+about. **This is the text he sends:**
+
+```text
+From the platform side, 22 Nov 12:53 UTC. The box ran 5.221 at our last reading; 5.222 is merged (tools only).
+
+1. SERIES FAULTS ON 1d AND 4h - REPAIRED, in four runs, each behind a backup:
+   - your sixteen, the week 26 Oct - 1 Nov: 200 copies removed (22 Nov 00:31-00:36 UTC);
+   - DXY: 47 wrong-stamp rows removed (12:12 UTC). DXY 1d and 4h read one bar per slot. It should stop faulting;
+   - fifteen series, their whole history: 11,910 copies removed (about 12:17 UTC), after the bot side back-filled;
+   - VIX: 19 removed (about 12:30 UTC), after a bar-by-bar compare read "no bar changed price".
+   STILL NOT CLEAN, and named so you do not have to find them: BTC 4h (17 rows), GOLD 4h (5 rows), VIX 4h (1 row).
+   The VIX row is being removed; the dates of the BTC and GOLD rows are being read today. Every 1d is clean.
+   PLEASE CONFIRM after Market Outlook's next sweep: which series still read series_fault, and how many of 31
+   read UNKNOWN. We have not seen your side since the repairs.
+2. SENDER IS BUILT (5.220). Every row of GET /api/v1/trades carries `sender` (the shape you already read) and
+   `sender_state`: JOINED | NOT_JOINED | NOT_COVERED | NOT_LOADED. Print "not stated" only for NOT_JOINED.
+   NOT_LOADED is "not loaded yet" (a deploy, or a trade under ten minutes old). NOT_COVERED is a trade of another
+   account: name it from signal_id as today. Inside `sender` a key can be null (a trade from before v7 wrote a
+   route).
+3. US10Y is not a fault to repair: that name holds two instruments - a retired note-price contract (to 27 Aug)
+   and the Treasury's daily yield (since 24 Sep). Its twin days belong to the retired contract. If you show
+   US10Y, show the yield.
+4. BNBUSD, DE40 and DOTUSD: please drop them from any instrument list. Dead copies under raw broker names (last
+   bar 10 Nov); the live series are BNB, GER40 and DOT. The tool that removes them is merged; we have not yet
+   witnessed its run.
+5. v7's new engine is sensor_system LANELIVE, engine lane-live-v3. Never add it to AUTOLIVE. v7's heartbeat says
+   which engine is armed (`engine_arm`); our cards read it from there.
+6. A DATE TO KNOW: VIX and DXY are December contracts (VIX_Z6, DXY_Z6). The terminal publishes no expiry. The bot
+   side's ESTIMATE, said to be one: VIX rolls about 14 Dec, not later than 16 Dec; DXY not later than 14 Dec.
+   A price step on VIX or DXY in that week is the roll, not a move. We will send the day when it is witnessed.
+Details: docs/MESSAGE_TO_TERMINAL_2026-11-22.md (sections 1-12) and docs/MESSAGE_TO_TERMINAL_2026-11-21_H.md.
+```
+
+- **Changed against §11:** point 1 (four runs, three series named as not clean), point 3 (DXY is out of it),
+  point 4 (the tool exists), point 6 (new). Points 2 and 5 are as they were.
+- **Not claimed:** that Market Outlook shows any of this. Nothing from the Terminal's side has been pasted since
+  its note of 21 Nov 23:50 UTC.
+

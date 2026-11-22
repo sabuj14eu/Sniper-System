@@ -1180,6 +1180,19 @@ Read this after §15b; where it disagrees with older sections, this wins.
   their own first words (`running`, `DRY RUN`, `APPLY`, `STOPPED`) before reading any number, and say which
   blocks you could NOT see.
 
+## 15t. ADDED 12:47 UTC, 22 Nov — VIX IS ONE ROW FROM DONE; A NOTE IS OWED TO THE BOT SIDE; TWO OF MY NUMBERS WERE OFF
+
+- **Where it stands:** `docs/OPEN_ITEMS.md`, top entry. Next blocks: `docs/RUNBOOK_2026-11-22.md` S9 (read-only,
+  paste back) and S10 (the last VIX row). S1 and S3 were NOT seen in any paste; S9's first two lines say.
+- **Owed:** one note to the bot side after S9 — the dates of the 22 rows, and the tool's PER SERIES lines as
+  printed for DXY, LTC, SOL, XRP. Do not write it from memory of earlier pastes: their layer acts on the lines.
+- **Two expectations of mine missed by a little** (VIX compare: 525 unchanged, not 527; VIX repair: 19, not
+  20). Both had the same cause — a back-fill re-sends a bar with the terminal's CURRENT tick count, so volume is
+  not stable across pushes while prices are. When predicting a "five identical values" count after a
+  back-fill, say "up to N" and name volume as the reason for any shortfall.
+- **A prediction I did not make, on purpose:** whether the 22 rows on BTC and GOLD 4h are older than the bars
+  pushed. The terminal holds older bars (1,526 and 374), which makes "depth" possible and proves nothing.
+
 ## 16. PASTE THIS AS THE FIRST MESSAGE OF THE NEW WINDOW (written for v5.200, 2026-11-10; the box is at 5.201 — read §15b, and for the two defined jobs use docs/NEXT_WINDOW_PROMPTS.md instead)
 
 > You are continuing the PLATFORM session for the Brother Bot / Sniper System (SignalMesh) — the UI side, plus
