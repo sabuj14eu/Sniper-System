@@ -372,3 +372,14 @@ print("reads a state:", ", ".join(s for s, _, _ in ok))
 db.close()
 PY
 ```
+
+## 15. 14:54 UTC, 22 Nov — the last 22 rows are gone
+
+```text
+From the platform side, 22 Nov 14:54 UTC.
+The last 22 old 4h rows are removed (BTC 17, GOLD 5; about 14:50 UTC, after the bot side's deeper push). Every
+daily and 4h series we hold now reads one bar per slot; the tool prints REPAIRED for all of them.
+Two facts for your charts: GOLD 4h now starts 1998-04-22 (it started 2002-08-28) and holds 21,526 bars; BTC 4h
+holds 20,374. Still true: 1h and below are not repaired; US10Y holds two instruments.
+Your release-note lines can drop "with 22 old 4h bars left". We still wait for your sweep's own line.
+```

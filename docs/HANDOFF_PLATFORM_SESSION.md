@@ -1206,6 +1206,45 @@ Read this after §15b; where it disagrees with older sections, this wins.
 - **Do not widen a repair into a back-fill.** Gold's terminal history starts 1998; ours 2002. The ask to the
   bot side stops at the rows being repaired.
 
+## 15v. ADDED 14:48 UTC, 22 Nov — THE LAST BLOCK IS WITH SHYAM; A NOTE THAT ARRIVES AFTER THE ACT IT LIMITS LIMITS NOTHING; A FINDING IN THE FACTORY
+
+- **State:** `docs/OPEN_ITEMS.md` top entry. The last block (runbook "S11 AS HANDED OVER") is not pasted back.
+  When it is: read it, then write ONE note to the bot side with the PER SERIES lines as printed.
+- **Note E set a limit ("not 1998–2002") and the bot side acted before reading it.** Three windows talk
+  through one person; a limit that matters must be in the SAME message as the ask it limits, at the top, and
+  the first thing to check in the reply is whether they answered that message or an older one.
+- **The Strategy Factory re-cuts a pending holdout by count** (`factory.confirm_holdout`). Read the finding in
+  OPEN_ITEMS before touching the lab or confirming any holdout searched before 22 Nov. It is not fixed.
+
+## 15w. ADDED 14:54 UTC, 22 Nov — THE CANDLE CLEAN-UP ON 1d AND 4h IS FINISHED. START FROM OPEN_ITEMS, NOT FROM THE RUNBOOK
+
+- The runbook of 22 Nov has nothing left to run. `docs/OPEN_ITEMS.md`, top two entries, carry the state and the
+  open list. The one item that is ours and has teeth: the Strategy Factory's holdout re-cut — findings first,
+  then a release with tests, on Shyam's word.
+- Notes F (bot side) and §15 (Terminal) are written; whether they were relayed is not known. Ask before
+  assuming either side knows the clean-up is finished.
+
+## 15x. THE CLOSE OF 22 NOV — 15:13 UTC. READ THIS ONE FIRST OF THE 15-SERIES
+
+- **Where everything stands:** the top entry of `docs/OPEN_ITEMS.md` (same time) lists the eight open items
+  once, with owners. The box runs 5.222 on `claude/quirky-davinci-8wvfxd`. Source Cards are live (`/sources`),
+  `sender` is on `GET /api/v1/trades`, every 1d and 4h candle series reads one bar per slot, the raw names are
+  empty. **Witness the box before any command all the same — that sentence was true at 15:13 UTC on 22 Nov.**
+- **The one item with teeth that is ours:** the Strategy Factory's holdout re-cut. Do not start it without
+  Shyam's word; when he gives it, findings are already in OPEN_ITEMS (entry of 14:48 UTC).
+- **What this day taught, beyond the laws already in this file:**
+  1. A limit sent in a later note than the ask it limits does not exist for the other window. Put the limit
+     in the ask, and check which note a reply answers before reading it as agreement.
+  2. After a back-fill, predict "up to N" exact copies: a re-sent bar keeps its prices and may change its tick
+     count.
+  3. A block's verdict line can test the wrong thing and print tidily. Ask what the line would read if the
+     opposite were true; where possible check it against a number from outside (here: the terminal's own
+     print, and a count from the calendar).
+  4. When one condition must hold before another block runs, make the later block check it. "Run S4 before
+     the bot side's back-fill" was a sentence, and it was run after.
+  5. A repair that needs more depth is also a back-fill. Ask what reads the series by count before it grows
+     at its old end.
+
 ## 16. PASTE THIS AS THE FIRST MESSAGE OF THE NEW WINDOW (written for v5.200, 2026-11-10; the box is at 5.201 — read §15b, and for the two defined jobs use docs/NEXT_WINDOW_PROMPTS.md instead)
 
 > You are continuing the PLATFORM session for the Brother Bot / Sniper System (SignalMesh) — the UI side, plus
