@@ -1,3 +1,38 @@
+## 2026-11-22 (12:20 UTC) — ✅ DXY IS REPAIRED (47 removed). ✅ THE FIFTEEN ARE REPAIRED (11,910 removed; 22 left on BTC 4h and GOLD 4h). 5.222 MERGED. THE VIX BACKUP HOLDS 20 ROWS MORE THAN WE HELD: THE BACK-FILL RAN FIRST. STILL TO RUN: deploy 5.222, the raw names, the VIX compare and repair
+From Shyam's two pastes (12:12 to 12:19 UTC; fragments of several blocks in one, read apart).
+Note: `docs/MESSAGE_TO_BOT_SIDE_2026-11-22_D.md`. Runbook: `docs/RUNBOOK_2026-11-22.md` (state line on top).
+- **DONE, witnessed — DXY (runbook S2).** `running 5.221`; backup `backups/candles-dxy-20261122-1312.csv`,
+  351,862 bytes (13:12 box time = 12:12 UTC); `DXY 1d REPAIRED`, `DXY 4h REPAIRED`;
+  `TOTAL: deleted 47 · … left …: 0`. **DXY's population boundary: 2026-11-22 12:12 UTC.** It should read no
+  series fault on Market Outlook at the next sweep — NOT yet seen. **Keep the backup:** it holds the four
+  superseded dailies (31 May, 3, 8, 14 June).
+- **DONE, witnessed — THE FIFTEEN (S5, S6).** The dry run's last line: 22 not a proven copy (11,932 before the
+  bot side's back-fill). The apply: `TOTAL: deleted 11910 · … left …: 22` — both numbers as written before the
+  paste. PER SERIES: 28 of 30 REPAIRED; **BTC 4h NOT YET (17)** and **GOLD 4h NOT YET (5)**. **My guess of
+  which 22 was wrong** (I said the crypto bars beside a clock change; those were partnered and removed). Not
+  read: the kind lines of those two series. Reading, not counted: older than the 20,000 four-hour bars the
+  back-fill asked for ("where 4h reads 20000 the terminal may hold more" — bot side). Asked of them.
+  **Boundary for 1d and 4h on those fifteen: 2026-11-22 about 12:17 UTC.** The backup file's line was not in
+  the paste; it is `backups/candles-1d4h-fifteen-*.csv`.
+- **DONE — 5.222 MERGED** (pull request 128, `8a527df`, both CI runs green). **NOT on the box.** His first tries of
+  S1 and S3 printed STOPPED, correctly: they ran before the merge and built and deleted nothing.
+- **A FINDING — THE VIX BACKUP (S4) PRINTED 637 LINES, NOT 617.** `backups/candles-vix-20261122-1318.csv`, 52,492
+  bytes. We held 89 + 527 = 616 VIX rows on 1d and 4h at 01:40 UTC; the file holds 636. Twenty more is exactly
+  the right-stamp partners of the 20 late four-hour rows. **Reading, not witnessed: the VIX_Z6 back-fill ran
+  BEFORE this backup.** If so, condition (1) of our yes — "back up first" — was not met, and this file is an
+  AFTER picture. **The BEFORE picture exists anyway:** the backup of the sixteen for the first repair
+  (`backups/candles-1d4h-sixteen-*.csv`, about 00:32 UTC) holds VIX from before any repair or back-fill.
+  Runbook S7 now compares against that file. Nothing on VIX is repaired before S7 reads NO BAR CHANGED PRICE.
+- **STILL TO RUN, in this order:** S1 deploy 5.222 · S3 the raw names (delete 97,243, move 163) · S7 the VIX
+  compare (read-only, paste back) · S8 the VIX repair, only on S7's verdict.
+- **THEN OPEN, with owners:** the 22 rows on BTC 4h and GOLD 4h (bot side: is the terminal deeper than 20,000
+  four-hour bars?) · the December roll dates of VIX_Z6 and DXY_Z6 (bot side's terminal read) · the next small
+  release (`DECLARED_ARM` out, `engine_last_run` in) · R per trade after the first LANELIVE order ·
+  `copy_proof` learning series identity · 1h and below (a plan first) · confirmation from the Terminal that
+  the series faults are gone.
+
+---
+
 ## 2026-11-22 (12:03 UTC) — 5.221 ON THE BOX; BOTH DRY RUNS READ AND AS PREDICTED; THE FIFTEEN ARE BACK-FILLED. BUILT: 5.222 (the 163 only copies are MOVED, not deleted). THE REST IS ONE RUNBOOK: `docs/RUNBOOK_2026-11-22.md`. THIS WINDOW HANDS OVER
 From Shyam's paste (the deploy's last line `5.221`, then both dry runs whole), the bot side's note of 01:55 UTC
 (`brother-developer` `4f8bd5d`, read whole), and his words: "so finish if need to update then make handsoff sir."
