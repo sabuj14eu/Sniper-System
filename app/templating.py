@@ -118,3 +118,31 @@ templates.env.globals["session_shift_h"] = int(_os.environ.get("BB_SESSION_SHIFT
 from app.services.fail_soft import fail_soft_of as _fail_soft_of  # noqa: E402
 
 templates.env.globals["fail_soft"] = _fail_soft_of
+
+# v5.223 — the menu asks the SAME list the server gate asks (services/access):
+# a page is never drawn for a user the gate would refuse, and never hidden
+# from one it would let in.
+from app.services.access import home_for as _home_for, nav_allows as _nav_allows  # noqa: E402
+
+templates.env.globals["nav_allows"] = _nav_allows
+templates.env.globals["home_for"] = _home_for
+
+
+def _pending_registrations():
+    """How many registrations wait for a decision — for the admin menu badge
+    on every admin page. None when the count could not be read (the badge
+    then shows "?", never 0: silence is not "none waiting")."""
+    try:
+        from app.database import SessionLocal
+        from app.services.user_admin import pending_count
+
+        db = SessionLocal()
+        try:
+            return pending_count(db)
+        finally:
+            db.close()
+    except Exception:                            # noqa: BLE001 — a badge never breaks a page
+        return None
+
+
+templates.env.globals["pending_registrations"] = _pending_registrations

@@ -1,3 +1,39 @@
+## 2026-11-23 (23:15 UTC) — 5.223 BUILT, NOT DEPLOYED: registration is a request an admin decides; about sixty unrecognised accounts to remove; Telegram and Brevo answered in code, NOT yet on the box
+Shyam's order of 2026-11-23 (security and user management). Everything below is on the branch; **nothing has run
+on the box**. The order of work is `docs/RUNBOOK_USER_APPROVAL_5223.md`: W1 (read-only witness) first, pasted
+back and read, then S1–S8. CHANGELOG 5.223 has what changed and why.
+- **OPEN, each with its owner:**
+  1. **W1 has not been pasted back.** SHYAM runs it; THIS WINDOW reads it and only then hands S1–S7. Until then
+     the ids (1, 2, 3, 4, 14), the branch and the backup folder are what a message and a handoff said, not what
+     the box says.
+  2. **The account audit is NOT done** — it is the output of W1 and of S6 (`scripts.purge_users`, dry run). What
+     is known from the code alone: no approval ever existed, so "who approved them" has the answer nobody; an
+     account row was written at the form post, before any verification. How many of the sixty ever verified an
+     address, logged in, or hold a live session is NOT known until W1 prints it.
+  3. **The five kept accounts and their page access** — a decision taken for Shyam, to be confirmed by him: #14
+     gets `full` (the MT5 rows and reporter keys were last seen under it; `standard` would take its daily pages
+     away), #2 and #3 get `standard`, #1 and #4 open everything by role. One click per user changes it. His first
+     text said "three accounts", his closing list had five rows; five are kept.
+  4. **Telegram: the cause on the box is NOT known.** Three faults were found in the code and fixed (a password
+     field browsers autofill, a Save with no answer, a test button that carried nothing typed, and Telegram's
+     answer thrown away). Which one bit him — or whether BEMIKbot simply never got a START from chat 6662202325 —
+     is W1's Telegram lines and then S8. No message has been delivered yet; "connected" is not claimed.
+  5. **Brevo: the key's state is NOT known.** W1 asks Brevo with the key in service and prints ACTIVE or the
+     refusal; `/admin/email` then keeps saying it. Not checked and not checkable from here: whether the warning
+     mail names the key this platform uses or another key in the same Brevo account.
+  6. **The Terminal shows its API key owner's accounts to every approved user** (its sign-in is this platform's
+     session; its data comes with ONE read key). Unchanged by 5.223 and now reachable only by approved accounts.
+     Whether a `standard` user should see the owner's account panels there is SHYAM'S decision; the change would
+     be in the Terminal repository. Its session verdict is cached 60 s, so a suspension reaches it within a minute.
+  7. **The hunters' alert senders do not ask `has_access`.** `stockhunter/alerts.py` and `cryptohunter/alerts.py`
+     send to every enabled subscription with a connected bot; a SUSPENDED subscriber keeps receiving hunter
+     alerts until their subscription is switched off. Left alone on purpose (their own containers, their own
+     observation record); after the purge no such account exists. OURS, on Shyam's word.
+  8. **The rate limiter is per worker process** (`services/ratelimit.py`, four uvicorn workers): "5 registrations
+     an hour per IP" is up to twenty. Not changed here. With approval in place a burst now produces pending rows
+     and admin notices, not accounts. OURS, if the notices become noise.
+  9. The eight items of the 22 Nov entry below are unchanged.
+
 ## 2026-11-22 (15:13 UTC) — THE DAY IS CLOSED ON BOTH SIDES. The bot side recorded our lines and emptied its unfit list (its release 0.5.2, its deploy). What is open is listed once, here
 The bot side's reply, stamped by it 15:20 UTC (read here at 15:13 UTC in `brother-developer` main `7d4240f`,
 `docs/MESSAGE_TO_UI_SIDE_2026-11-22.md`, "ADDED 2026-11-22 15:20 UTC"; commit time 15:11 UTC).

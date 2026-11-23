@@ -74,9 +74,10 @@ def _start_session(db: Session, request: Request, user: User) -> RedirectRespons
     user.last_login_at = utcnow()
     audit(db, "login", "session started", user_id=user.id, request=request, commit=False)
     db.commit()
-    if user.is_admin:
-        dest = "/admin"
-    else:
+    from app.services.access import home_for
+
+    dest = home_for(user)
+    if dest == "/dashboard":
         from app.models.trading import MT5Account
 
         # New traders land on the onboarding checklist until MT5 is connected.
@@ -87,8 +88,12 @@ def _start_session(db: Session, request: Request, user: User) -> RedirectRespons
     # to any external site with the session already established. Only a
     # local path is honoured; anything else falls back to the normal
     # destination.
-    resp = RedirectResponse(safe_next(request.query_params.get("next"), dest),
-                            status_code=302)
+    nxt = safe_next(request.query_params.get("next"), dest)
+    from app.services.access import may_open
+
+    if nxt != dest and not may_open(user, "GET", nxt.split("?")[0]):
+        nxt = dest                  # v5.223: never land a user on a page their access refuses
+    resp = RedirectResponse(nxt, status_code=302)
     resp.set_cookie(
         SESSION_COOKIE,
         create_session_token(user.id, user.role, sid),
@@ -155,7 +160,7 @@ def register(
         return _render(request, "register", ref=referral_code, error="This phone number is already registered.")
 
     referrer = db.query(User).filter_by(referral_code=referral_code).first() if referral_code else None
-    user = User(
+    user = User(                                 # approval_status: PENDING_APPROVAL (the model's default)
         email=email or None,
         phone=phone,
         password_hash=hash_password(password),
@@ -197,8 +202,26 @@ def register(
                              "schema guard on /admin/engineering shows the fix). Nothing "
                              "was created; please tell the administrator.")
 
+    # v5.223 — the admins are told the moment the request exists. Best
+    # effort: a Telegram or database hiccup here must not turn a saved
+    # registration into an error page (the pending list shows it regardless).
+    try:
+        from app.services.user_admin import announce_registration
+
+        announce_registration(db, user)
+    except Exception:                            # noqa: BLE001
+        db.rollback()
+        log.exception("registration notice failed for user %s", user.id)
+
     dest = _send_verification(db, user)
     return RedirectResponse(f"/verify?dest={dest}", status_code=302)
+
+
+def _no_access_page(request: Request, user: User):
+    """What a correct password gets when the account may not come in. Shown
+    only AFTER the password (or the emailed code) proved who is asking, so a
+    stranger cannot read an account's status off the login form."""
+    return _render(request, "pending", status=user.account_status)
 
 
 @router.get("/verify")
@@ -222,6 +245,10 @@ def verify(request: Request, dest: str = Form(...), code: str = Form(...), db: S
         user.phone_verified = True
         audit(db, "phone_verified", dest, user_id=user.id, request=request, commit=False)
     db.commit()
+    # v5.223 — a verified address is not an approved account. The code proves
+    # the mailbox; only an admin's decision opens the platform.
+    if not user.has_access:
+        return _no_access_page(request, user)
     return _start_session(db, request, user)
 
 
@@ -239,7 +266,9 @@ def verify_resend(dest: str = Form(...), db: Session = Depends(get_db)):
 @router.get("/login")
 def login_form(request: Request, next: str = "", user=Depends(optional_user)):
     if user:
-        return RedirectResponse("/dashboard", status_code=302)
+        from app.services.access import home_for
+
+        return RedirectResponse("/dashboard" if user.has_full_access else home_for(user), status_code=302)
     return _render(request, "login", error=None, next=next)
 
 
@@ -270,6 +299,11 @@ def login(
     if not user.is_verified:
         _send_verification(db, user)
         return RedirectResponse(f"/verify?dest={user.primary_contact}", status_code=302)
+    if not user.has_access:
+        # v5.223 — PENDING_APPROVAL or REJECTED: the password was right and
+        # there is still no session. Audited, so the admin sees who is waiting.
+        audit(db, "login_denied", f"status={user.account_status}", user_id=user.id, request=request)
+        return _no_access_page(request, user)
     if user.totp_enabled:
         if not totp:
             return _render(request, "login", error=None, next="", needs_totp=True, phone=identifier)

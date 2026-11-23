@@ -12,6 +12,23 @@ def utcnow() -> datetime:
     return datetime.now(timezone.utc)
 
 
+# v5.223 — REGISTRATION IS A REQUEST, NOT AN ACCOUNT. The approval decision is
+# stored (three words); SUSPENDED is not a fourth stored word because the
+# suspension already has its own column (`is_suspended`) — one fact, one place.
+# `User.account_status` is the four-word reading every page and gate uses.
+PENDING_APPROVAL = "PENDING_APPROVAL"
+APPROVED = "APPROVED"
+REJECTED = "REJECTED"
+SUSPENDED = "SUSPENDED"
+APPROVAL_STATES = (PENDING_APPROVAL, APPROVED, REJECTED)
+ACCOUNT_STATUSES = (PENDING_APPROVAL, APPROVED, REJECTED, SUSPENDED)
+
+# Which pages an APPROVED non-admin may open (services/access.py holds the list).
+ACCESS_STANDARD = "standard"
+ACCESS_FULL = "full"
+ACCESS_LEVELS = (ACCESS_STANDARD, ACCESS_FULL)
+
+
 class User(Base):
     __tablename__ = "users"
 
@@ -38,6 +55,18 @@ class User(Base):
     kyc_status: Mapped[str] = mapped_column(String(16), default="none")  # none|pending|approved|rejected
     is_suspended: Mapped[bool] = mapped_column(Boolean, default=False)
     is_banned: Mapped[bool] = mapped_column(Boolean, default=False)
+
+    # v5.223 — nobody is approved by default: not by the model, not by the
+    # database (server_default), not by a migration. Only an admin's audited
+    # decision writes APPROVED, and it records who and when.
+    approval_status: Mapped[str] = mapped_column(
+        String(24), default=PENDING_APPROVAL, server_default=PENDING_APPROVAL, index=True)
+    approval_by_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"), nullable=True)
+    approval_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    # standard = the short page list in services/access.py; full = every user
+    # page. Never the admin area: that is `role`, and no page changes a role.
+    access_level: Mapped[str] = mapped_column(
+        String(16), default=ACCESS_STANDARD, server_default=ACCESS_STANDARD)
 
     referral_code: Mapped[str] = mapped_column(String(16), unique=True, index=True)
     referred_by_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"), nullable=True)
@@ -68,6 +97,26 @@ class User(Base):
     @property
     def is_admin(self) -> bool:
         return self.role in ("admin", "superadmin")
+
+    @property
+    def account_status(self) -> str:
+        """PENDING_APPROVAL | APPROVED | REJECTED | SUSPENDED. A suspension
+        only shows on an approved account: an account that was never approved
+        has nothing to suspend, and its own word is the more exact one."""
+        status = self.approval_status if self.approval_status in APPROVAL_STATES else PENDING_APPROVAL
+        if status == APPROVED and self.is_suspended:
+            return SUSPENDED
+        return status
+
+    @property
+    def has_access(self) -> bool:
+        """THE gate. Every session, API key and alert fan-out asks this one
+        question; an unknown word in the column reads as not approved."""
+        return self.account_status == APPROVED and not self.is_banned
+
+    @property
+    def has_full_access(self) -> bool:
+        return self.is_admin or self.access_level == ACCESS_FULL
 
 
 class OTPCode(Base):

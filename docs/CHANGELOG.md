@@ -1,3 +1,96 @@
+## 5.223 — REGISTRATION IS A REQUEST AN ADMIN DECIDES; a user opens a short list of pages; the Telegram test says what Telegram said
+
+**SCHEMA CHANGE — four columns on `users`.** `approval_status VARCHAR(24) NOT NULL DEFAULT 'PENDING_APPROVAL'`,
+`approval_by_id INTEGER REFERENCES users(id)`, `approval_at TIMESTAMP WITH TIME ZONE`,
+`access_level VARCHAR(16) NOT NULL DEFAULT 'standard'`, and the plain index `ix_users_approval_status`.
+**The migration locks out every account that is not named in it** — that is its purpose. No gate, threshold, lane,
+engine, reporter or ingest route changes; nothing here reads a signal or a level.
+
+Deploy is NOT the standard line. The order is backup → build → migrate → restart → verify → purge, each step one
+paste, after the read-only witness block: **`docs/RUNBOOK_USER_APPROVAL_5223.md`**. The migration is
+`scripts.migrate_user_approval --approve <ids> --full <ids>` (it adds the columns and approves exactly the ids
+named, one audit row each); run before the restart, the old code keeps serving on the new columns untouched, and
+the new code starts on a schema the guard recognises. Started without it, the guard answers 503 with the ALTERs.
+
+- **Why (Shyam, 2026-11-23).** About sixty accounts he did not recognise: random-looking emails, phones and
+  countries. Traced in code, not on the box: `POST /register` wrote a `users` row for anyone who posted the form;
+  the emailed code was the only step before a session (`/verify` called `_start_session`); nobody approved
+  anything because no approval existed. Three things made that worse than it looks. (1) Every account could open
+  every user page and press every button — `POST /api-access/keys/new` minted a WRITE-scope API key, which may
+  post candles into the shared series; `/soak/start`, `/desk/ai-budget-reset`, `/desk/brief`, `/factory/run`,
+  `/modellab/train` were open the same way. (2) The three alert fan-outs (approved signal, live opportunity,
+  session cards) selected "every user not banned or suspended", so each unrecognised row received a notification
+  row per alert. (3) The row was written BEFORE the address was verified, so a form post alone made an account.
+- **Account status** (`app/models/user.py`): PENDING_APPROVAL · APPROVED · REJECTED · SUSPENDED. Three are stored
+  in `approval_status`; SUSPENDED is APPROVED + the existing `is_suspended` — one fact, one column.
+  `User.has_access` (APPROVED, not suspended, not banned) is the one question every gate asks; an unknown word in
+  the column reads as no access. The model default AND the database default are PENDING_APPROVAL.
+- **The gates, on the server** (`app/deps.py`): `_resolve_user` — a session is a user only while `has_access`
+  (read on every request: a rejection or suspension takes effect on the next click, whatever cookie is held);
+  `api_key_auth` — a key is only as good as its owner's approval; `current_user` — the page list below.
+  `/verify` no longer starts a session for an unapproved account, `/login` answers a correct password with the
+  status page and an audit row (`login_denied`), and the status is shown only after the password or the code
+  proved who is asking. The Terminal inherits all of it: its sign-in probe is `/chart/levels.json`.
+- **Page access** (`app/services/access.py`, `page-access-v1`): an ALLOW list for the standard user — Terminal
+  (the two chart JSON routes), Trade Desk and its read-only sub-pages, v7 Desk, Live, Signal Feed, Signal History,
+  Chart, and the user's own Profile / Security / Telegram / Support. Nothing that spends, records, trains, starts
+  or mints. `access_level = full` opens every user page; the admin area is `role`, and no page changes a role. The
+  dashboard menu draws from the same list (a test walks every menu entry against the gate). A refused page is a
+  403 that says so. Seeded accounts are approved and full by an explicit line in `scripts/seed.py`.
+- **Admin** (`/admin/users`, `/admin/users/history`, the user page; `app/services/user_admin.py`): pending
+  registrations with Approve / Reject on the admin dashboard, the Users page and the Notifications centre, a count
+  badge on every admin page; status filters with counts; suspend / reactivate; page access standard / full;
+  delete; who decided and when on every row. Each decision writes its own audit row — `user_approve`,
+  `user_reject`, `user_suspend`, `user_reactivate`, `user_access_level`, `user_delete` — with the admin
+  (`actor = admin:<id>`), the user, the action and the time. Refused on the server: a non-admin; an admin's own
+  account; a super-admin by a plain admin; deleting any admin; deleting an account that owns data or whose API key
+  was used in the last seven days. A deleted account's audit rows are KEPT by name with the reference cleared.
+- **Registration notice** (`user_admin.announce_registration`): every admin with access gets a `registration`
+  notification (name, email, phone, country, time, status, the link to decide) and the same text on their OWN
+  Telegram bot if they connected one — no new bot. What the stranger typed is HTML-escaped for Telegram.
+  Approval and rejection each send the person one email; the decision is saved first, and a refused mail is said
+  on the admin's screen, never hidden.
+- **Alerts** go to approved accounts only: the three fan-outs filter on it, and `notify_user` sends no Telegram
+  message for an account without access whatever the caller selected.
+- **Telegram** (`/telegram`, `app/services/notify.py`). Three causes of "nothing happens" / "Send failed — check
+  token/chat ID", all in the code: the token field was `type=password`, which browsers fill with the site's saved
+  login password — then stored as the token; Save answered with no message at all; and Send test was a SEPARATE
+  form that carried nothing typed, so it tested whatever was stored before. And `send_telegram` threw away
+  Telegram's answer, so every failure read the same. Now: one form (Save and Send test both carry what is typed),
+  a plain-text field with autofill off and a line that reads back what was pasted, a wrong-shaped text REFUSED
+  rather than stored over a working token, a loading state, and `telegram_test` = `getMe` then a REAL
+  `sendMessage` reporting the stage that failed and Telegram's own sentence ("chat not found" → press START).
+  "Connected" is set only by a delivered message. The token is never rendered, returned or logged (the httpx
+  request logger, which prints the URL and therefore the token at INFO, is held at WARNING).
+- **Brevo** (`/admin/email`, `app/services/mailer.py`): the page names the mail route a send would use right now
+  (provider, admin form or .env, key present) and the last send's record (`email_last`: when, through what,
+  accepted or refused with the provider's words; recipient masked). "Check the Brevo key now" asks Brevo with the
+  key IN SERVICE and answers ACTIVE or REFUSED — never the key. Not known from here and not claimed: whether the
+  box's key is the one Brevo's warning names; the witness block and that button answer it.
+- **Tools.** `scripts.migrate_user_approval` (above) and `scripts.purge_users --keep <ids>`: without flags a
+  read-only audit of every account (verified, ever logged in, sessions, API keys and last use, what it owns, the
+  registration IP); with `--apply --yes --dump-file <fresh backup>` it removes every account not on the list.
+  Ids, never names; a missing id or an admin left off the list is a refusal; an account that owns data is left
+  and named unless `--include-with-data`.
+- **Three existing tests were changed, said here so nobody reads it as a loosened test.** Two asserted the
+  behaviour this release removes: `test_smoke.test_registration_with_email_code` and
+  `test_account_recovery_by_email` expected a session straight after the emailed code. One built an account
+  directly and used its API key: `test_two_witnesses_542` now states that its second writer is APPROVED (the
+  new gate refused the key, as designed).
+- **Rehearsed before it was handed over**, on a local PostgreSQL 16 with a 60-account database built THROUGH the
+  5.222 code: the witness block ran on the old code; the new code on the un-migrated table read DOWN with the
+  four columns named; the migration approved exactly ids 1, 2, 3, 4, 14; the OLD code kept serving on the
+  migrated table and a registration in that gap landed PENDING_APPROVAL; the purge with a real `pg_dump` removed
+  56 of 61, kept the five, left no orphan row, kept 63 audit rows by name and touched no trade, MT5 account or
+  API key of a kept account. A rehearsal is not the box: W1 in the runbook is.
+- Tests: `tests/test_user_approval_5223.py` (27) — every row of Shyam's table on the server: a genuine session
+  cookie and a genuine API key refused while pending; approve / reject / suspend / reactivate with their audit
+  rows; a standard user on 16 closed pages and 9 closed buttons; a non-admin on every admin action; the menu and
+  the gate as one list; fan-out and Telegram silence without access; delete keeping the audit trail; the purge
+  tool's refusals; the migration on an old-shape table; Telegram at each failing stage with the token nowhere in
+  an answer or a log; the mail route and last-send record; what a stranger typed in the form never inside an
+  inline handler on an admin page (found in this release's own delete dialog during review, before it shipped).
+
 ## 5.222 — the raw-name tool MOVES the only copy of a bar to the canonical name (`--move-only-copies`); the US10Y retirement record gains today's fact
 
 **No schema change. No migration.** No gate, threshold, lane decision or engine changes. **Deploying this release

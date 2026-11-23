@@ -52,19 +52,36 @@ def test_registration_with_email_code(client, monkeypatch):
     assert "Invalid" in r.text
 
     r = client.post("/verify", data={"dest": "newuser@example.org", "code": "424242"}, follow_redirects=False)
-    # New users without MT5 accounts land on the onboarding checklist.
-    assert r.status_code == 302 and r.headers["location"] in ("/welcome", "/dashboard")
+    # v5.223 — the code proves the mailbox, not the account: no session until
+    # an admin approves (this test asserted the opposite until 5.222, and that
+    # behaviour is the one Shyam ordered changed on 2026-11-23).
+    assert r.status_code == 200 and "Waiting for approval" in r.text
+    assert client.get("/dashboard", follow_redirects=False).status_code == 302
 
     db = SessionLocal()
     user = db.query(User).filter_by(email="newuser@example.org").first()
     assert user.email_verified and user.referred_by_id is not None
+    assert user.approval_status == "PENDING_APPROVAL"
     db.close()
-    client.get("/logout")
 
-    # Login works with the email address too.
+    # A correct password is not a session either, until the admin's decision.
     r = client.post("/login", data={"phone": "newuser@example.org", "password": "password123"},
                     follow_redirects=False)
-    assert r.status_code == 302 and r.headers["location"] in ("/welcome", "/dashboard")
+    assert r.status_code == 200 and "Waiting for approval" in r.text
+
+    db = SessionLocal()
+    user = db.query(User).filter_by(email="newuser@example.org").first()
+    admin = db.query(User).filter_by(phone="+10000000000").first()
+    from app.services.user_admin import decide
+
+    decide(db, user, admin, "approve")
+    db.close()
+
+    # Approved: login works with the email address, and lands on the Trade Desk
+    # (a standard account's home; /welcome and /dashboard are full-access pages).
+    r = client.post("/login", data={"phone": "newuser@example.org", "password": "password123"},
+                    follow_redirects=False)
+    assert r.status_code == 302 and r.headers["location"] == "/desk"
     client.get("/logout")
 
 
@@ -89,7 +106,7 @@ def test_account_recovery_by_email(client, monkeypatch):
     assert r.status_code == 302 and "/login" in r.headers["location"]
     r = client.post("/login", data={"phone": "newuser@example.org", "password": "brandnewpass1"},
                     follow_redirects=False)
-    assert r.status_code == 302 and r.headers["location"] in ("/welcome", "/dashboard")
+    assert r.status_code == 302 and r.headers["location"] == "/desk"      # v5.223: a standard account's home
     client.get("/logout")
 
 

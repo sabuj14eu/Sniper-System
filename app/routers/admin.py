@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import secrets
 from datetime import datetime, timedelta, timezone
+from urllib.parse import quote
 
 from fastapi import APIRouter, Depends, Form, HTTPException, Request
 from fastapi.responses import RedirectResponse
@@ -41,6 +42,13 @@ def _page(request: Request, name: str, user: User, active: str, **ctx):
     return templates.TemplateResponse(request, f"admin/{name}.html", {"user": user, "active": active, **ctx})
 
 
+def _pending_rows(db: Session) -> list[User]:
+    """v5.223 — the registrations waiting for a decision, oldest first, for
+    the notification panel (admin dashboard, Users, Notifications centre)."""
+    return (db.query(User).filter_by(approval_status="PENDING_APPROVAL")
+            .order_by(User.id.asc()).limit(100).all())
+
+
 # --- dashboard -------------------------------------------------------------
 
 
@@ -65,7 +73,7 @@ def admin_dashboard(request: Request, db: Session = Depends(get_db), user: User 
     nodes = db.query(ServerNode).all()
     recent_signals = db.query(Signal).order_by(Signal.created_at.desc()).limit(8).all()
     return _page(request, "dashboard", user, "dashboard", stats=stats, nodes=nodes,
-                 recent_signals=recent_signals)
+                 recent_signals=recent_signals, pending_rows=_pending_rows(db))
 
 
 # --- user management -------------------------------------------------------
@@ -99,22 +107,59 @@ def _mail_health() -> dict | None:
                      "Until then use 'Mark email verified' on the user "
                      "page.")}
 
+USER_FILTERS = ("all", "PENDING_APPROVAL", "APPROVED", "REJECTED", "SUSPENDED")
+
+
 @router.get("/users")
-def users_page(request: Request, q: str = "", page: int = 1, db: Session = Depends(get_db),
-               user: User = Depends(admin_user)):
+def users_page(request: Request, q: str = "", page: int = 1, status: str = "all",
+               db: Session = Depends(get_db), user: User = Depends(admin_user)):
+    from app.services.user_admin import status_counts
+
+    status = status if status in USER_FILTERS else "all"
     query = db.query(User)
     if q:
         like = f"%{q}%"
         query = query.filter((User.phone.like(like)) | (User.name.like(like)) | (User.email.like(like)))
+    # v5.223 — the four account statuses, filtered from the two columns they
+    # are made of (models/user.py: SUSPENDED is APPROVED + is_suspended).
+    if status == "SUSPENDED":
+        query = query.filter(User.approval_status == "APPROVED", User.is_suspended.is_(True))
+    elif status == "APPROVED":
+        query = query.filter(User.approval_status == "APPROVED", User.is_suspended.is_(False))
+    elif status != "all":
+        query = query.filter(User.approval_status == status)
     total = query.count()
     rows = query.order_by(User.id.desc()).offset((page - 1) * 25).limit(25).all()
+    deciders = {u.id: u for u in db.query(User).filter(
+        User.id.in_({r.approval_by_id for r in rows if r.approval_by_id} or {0})).all()}
     return _page(request, "users", user, "users", rows=rows, q=q, page=page,
-                 pages=max(1, -(-total // 25)), total=total,
+                 pages=max(1, -(-total // 25)), total=total, status=status,
+                 counts=status_counts(db), deciders=deciders, pending_rows=_pending_rows(db),
+                 msg=request.query_params.get("msg"),
                  mail_health=_mail_health())
+
+
+@router.get("/users/history")
+def users_history(request: Request, db: Session = Depends(get_db), user: User = Depends(admin_user)):
+    """v5.223 — REGISTRATION HISTORY: every registration and every decision
+    on an account, newest first, straight from the audit log (who, whom,
+    what, when). A deleted account stays in this list by name."""
+    from app.services.user_admin import HISTORY_ACTIONS
+
+    logs = (db.query(AuditLog).filter(AuditLog.action.in_(HISTORY_ACTIONS))
+            .order_by(AuditLog.id.desc()).limit(300).all())
+    ids = {l.user_id for l in logs if l.user_id}
+    for l in logs:
+        if l.actor.startswith("admin:") and l.actor[6:].isdigit():
+            ids.add(int(l.actor[6:]))
+    people = {u.id: u for u in db.query(User).filter(User.id.in_(ids or {0})).all()}
+    return _page(request, "users_history", user, "users", logs=logs, people=people)
 
 
 @router.get("/users/{uid}")
 def user_detail(uid: int, request: Request, db: Session = Depends(get_db), user: User = Depends(admin_user)):
+    from app.services.user_admin import data_tables, footprint, live_keys
+
     target = db.get(User, uid)
     if target is None:
         raise HTTPException(404)
@@ -122,8 +167,13 @@ def user_detail(uid: int, request: Request, db: Session = Depends(get_db), user:
     subs = db.query(Subscription).filter_by(user_id=uid).order_by(Subscription.id.desc()).limit(5).all()
     logs = db.query(AuditLog).filter_by(user_id=uid).order_by(AuditLog.id.desc()).limit(30).all()
     plans = db.query(Plan).order_by(Plan.sort_order).all()
+    fp = footprint(db, uid)
     return _page(request, "user_detail", user, "users", target=target, accounts=accounts,
                  subs=subs, logs=logs, plans=plans, msg=request.query_params.get("msg"),
+                 decider=db.get(User, target.approval_by_id) if target.approval_by_id else None,
+                 footprint=fp, owns=data_tables(fp) + live_keys(db, uid),
+                 sessions_live=db.query(UserSession).filter_by(user_id=uid, revoked=False).count(),
+                 keys_live=db.query(ApiKey).filter_by(user_id=uid, active=True).count(),
                  mail_health=_mail_health())
 
 
@@ -142,12 +192,31 @@ def user_action(
     if target.role == "superadmin" and user.role != "superadmin":
         raise HTTPException(403, "Cannot modify a super-admin")
 
+    # v5.223 — approval, rejection, suspension, reactivation, page access and
+    # deletion are decisions with their own audit rows (services/user_admin):
+    # admin id, user id, action, time. `back` returns the admin to the list
+    # they pressed the button on.
+    from app.services.user_admin import Refused, decide, delete_user
+
+    back = "/admin/users?status=PENDING_APPROVAL&msg=" if value == "from_list" else f"/admin/users/{uid}?msg="
+    action = {"unsuspend": "reactivate"}.get(action, action)
+    if action in ("approve", "reject", "suspend", "reactivate", "access_level"):
+        try:
+            done = decide(db, target, user, action, value="" if value == "from_list" else value, request=request)
+        except Refused as exc:
+            done = f"REFUSED — {exc}"
+        return RedirectResponse(back + quote(done), status_code=302)
+    if action == "delete":
+        if target.id == user.id:
+            return RedirectResponse(back + quote("REFUSED — you cannot delete your own account."), status_code=302)
+        try:
+            out = delete_user(db, target, actor=f"admin:{user.id}", request=request)
+        except Refused as exc:
+            return RedirectResponse(back + quote(f"REFUSED — {exc}"), status_code=302)
+        return RedirectResponse("/admin/users?msg=" + quote("DELETED — " + out["summary"]), status_code=302)
+
     msg = "Done"
-    if action == "suspend":
-        target.is_suspended = True
-    elif action == "unsuspend":
-        target.is_suspended = False
-    elif action == "ban":
+    if action == "ban":
         target.is_banned = True
     elif action == "unban":
         target.is_banned = False
@@ -239,6 +308,7 @@ def email_page(request: Request, db: Session = Depends(get_db),
                       "smtp_user": cfg.get("smtp_user", ""),
                       "has_key": bool(cfg.get("api_key")),
                       "key_tail": _get_setting(db, "email_api_key_tail", "")},
+                 route=_mailer_route(), last=_mailer_last(),
                  msg=request.query_params.get("msg"),
                  mail_health=_mail_health())
 
@@ -288,6 +358,42 @@ def email_save(request: Request, provider: str = Form(""),
             f"/admin/email?msg=Saved, but Brevo REJECTED the key: {detail}",
             status_code=302)
     return RedirectResponse("/admin/email?msg=Saved", status_code=302)
+
+
+def _mailer_route() -> dict:
+    from app.services.mailer import active_route
+
+    return active_route()
+
+
+def _mailer_last() -> dict:
+    from app.services.mailer import last_send
+
+    return last_send()
+
+
+@router.post("/email/check")
+def email_check(request: Request, db: Session = Depends(get_db), user: User = Depends(admin_user)):
+    """v5.223 — ask Brevo, now, whether the key a send would use is alive.
+    Uses the key the mailer itself would use (admin form first, .env second),
+    so the answer is about the key in service and not about a key somebody
+    remembers saving. The call is also API activity on that key. The key is
+    never returned: the page gets Brevo's account name or its refusal."""
+    from app.services.mailer import active_brevo_key, active_route
+
+    route = active_route()
+    key = active_brevo_key()
+    if not key:
+        msg = (f"NOT CHECKED — the mail route in use is '{route['provider']}' ({route['source']}), "
+               "so no Brevo key is in service on this platform.")
+        ok = False
+    else:
+        ok, detail = _brevo_check(key)
+        msg = (f"BREVO KEY IS ACTIVE — Brevo answered for account {detail} · key from {route['source']}"
+               if ok else f"BREVO REFUSED THE KEY IN SERVICE ({route['source']}): {detail}")
+    audit(db, "admin_email_check", f"provider={route['provider']} source={route['source']} ok={ok}",
+          actor=f"admin:{user.id}", request=request)
+    return RedirectResponse("/admin/email?msg=" + quote(msg), status_code=302)
 
 
 def _brevo_check(api_key: str) -> tuple[bool, str]:
@@ -597,7 +703,10 @@ def server_save(request: Request, name: str = Form(...), role: str = Form(...),
 
 @router.get("/notify")
 def notify_page(request: Request, db: Session = Depends(get_db), user: User = Depends(admin_user)):
-    return _page(request, "notify", user, "notify", sent=request.query_params.get("sent"))
+    notices = (db.query(Notification).filter_by(user_id=user.id, type="registration")
+               .order_by(Notification.id.desc()).limit(30).all())
+    return _page(request, "notify", user, "notify", sent=request.query_params.get("sent"),
+                 pending_rows=_pending_rows(db), notices=notices)
 
 
 @router.post("/notify/broadcast")

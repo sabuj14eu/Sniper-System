@@ -6,26 +6,48 @@
   📪 {{ mail_health.warn }}</div>
 {% endif %}
 
-<h1 class="text-2xl font-bold text-white mb-6">Users <span class="text-sm text-slate-500 font-normal">({{ total }})</span></h1>
+<h1 class="text-2xl font-bold text-white mb-2">Users <span class="text-sm text-slate-500 font-normal">({{ total }})</span>
+  <a href="/admin/users/history" class="text-sm text-brand font-normal ml-3">Registration history →</a></h1>
+<p class="text-xs text-slate-500 mb-4">Registration creates a request, never an account with access. Only an admin's Approve opens the platform;
+  every decision is written to the audit log with the admin, the user, the action and the time.</p>
+{% if msg %}<div class="bg-sky-500/10 border border-sky-500/30 text-sky-300 rounded-xl p-3 mb-4 text-sm">{{ msg }}</div>{% endif %}
+
+{% include "admin/_pending_registrations.html" %}
+
+{# the four account statuses, counted from the database #}
+<div class="flex flex-wrap gap-2 mb-4 text-sm">
+  {% for key, label in [('all','All'), ('PENDING_APPROVAL','Pending approval'), ('APPROVED','Approved'), ('REJECTED','Rejected'), ('SUSPENDED','Suspended')] %}
+  <a href="/admin/users?status={{ key }}{% if q %}&q={{ q|urlencode }}{% endif %}"
+     class="px-3 py-1.5 rounded-lg {{ 'bg-slate-700 text-white' if status==key else 'bg-slate-900 border border-slate-800 text-slate-400 hover:text-white' }}">
+    {{ label }} <span class="text-slate-500">{{ counts[key] }}</span></a>
+  {% endfor %}
+</div>
 <form class="mb-4 flex gap-2">
+  <input type="hidden" name="status" value="{{ status }}">
   <input name="q" value="{{ q }}" placeholder="Search phone / name / email"
          class="bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm w-72">
   <button class="bg-slate-700 hover:bg-slate-600 rounded-lg px-4 text-sm">Search</button>
 </form>
 <div class="bg-slate-900 border border-slate-800 rounded-xl overflow-x-auto">
 <table class="data w-full">
-<tr><th>ID</th><th>Phone</th><th>Name</th><th>Country</th><th>Role</th><th>KYC</th><th>Status</th><th>Joined</th></tr>
+<tr><th>ID</th><th>Phone</th><th>Name</th><th>Country</th><th>Role</th><th>KYC</th><th>Status</th><th>Pages</th><th>Decided by</th><th>Joined</th></tr>
 {% for u in rows %}
 <tr class="cursor-pointer" onclick="location='/admin/users/{{ u.id }}'">
   <td>{{ u.id }}</td><td class="font-mono">{{ u.primary_contact }}</td><td>{{ u.name }}</td><td>{{ u.country }}</td>
   <td>{{ badge(u.role, 'yellow' if u.is_admin else 'slate') }}</td><td>{{ u.kyc_status }}</td>
-  <td>{% if u.is_banned %}{{ badge('banned','red') }}{% elif u.is_suspended %}{{ badge('suspended','yellow') }}
-      {% else %}{{ badge('active','green') }}{% endif %}
+  <td>{% set st = u.account_status %}
+      {{ badge(st, 'green' if st=='APPROVED' else 'yellow' if st=='PENDING_APPROVAL' else 'red') }}
+      {% if u.is_banned %}{{ badge('banned','red') }}{% endif %}
       {% if not u.is_verified %}{{ badge('unverified','slate') }}{% endif %}</td>
+  <td>{{ 'all (admin)' if u.is_admin else u.access_level }}</td>
+  <td>{% if u.approval_by_id %}{{ deciders[u.approval_by_id].display_name if u.approval_by_id in deciders else 'admin' }} (#{{ u.approval_by_id }})
+      <span class="text-slate-500">{{ u.approval_at.strftime('%Y-%m-%d') if u.approval_at }}</span>{% else %}<span class="text-slate-600">—</span>{% endif %}</td>
   <td>{{ u.created_at.strftime('%Y-%m-%d') }}</td>
 </tr>
+{% else %}
+<tr><td colspan="10" class="text-slate-500 text-center py-4">No accounts in this list.</td></tr>
 {% endfor %}
 </table>
 </div>
-{{ pagination(page, pages, '/admin/users?q=' ~ q ~ '&') }}
+{{ pagination(page, pages, '/admin/users?status=' ~ status ~ '&q=' ~ (q|urlencode) ~ '&') }}
 {% endblock %}

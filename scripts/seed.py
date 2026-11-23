@@ -56,6 +56,11 @@ def ensure_user(db, phone, password, role, name, email=None, **kw) -> User:
         return user
     user = User(phone=phone, phone_verified=True, email=email, email_verified=bool(email),
                 password_hash=hash_password(password),
+                # v5.223 — seed rows are development fixtures: approved and
+                # full-access by this explicit line, not by any default. On a
+                # box that was already seeded this function returns the
+                # existing row above and changes nothing.
+                approval_status="APPROVED", access_level="full",
                 role=role, name=name, referral_code=f"ref{phone[-4:]}", **kw)
     db.add(user)
     db.flush()
