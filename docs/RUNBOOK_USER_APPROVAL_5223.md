@@ -9,8 +9,8 @@ The ids to keep, as Shyam listed them on 2026-11-23:
 
 | id | contact | name | role | note |
 |---|---|---|---|---|
-| 14 | sabuj14eu@gmail.com | ani | user | gets `full` page access in S4 (it is the account the MT5 rows and reporter keys were last seen under) |
-| 4 | sabuj14@gmail.com | Shyam Sundar Datta | superadmin | |
+| 14 | sabuj14eu@gmail.com | ani | user | gets `full` page access in S4 (W1: one MT5 account, 136 trades, a reporter key used that minute) |
+| 4 | sabuj14@gmail.com | Shyam Sundar Datta | superadmin | W1: two MT5 accounts, 198 trades, a reporter key used that minute |
 | 3 | b.e.m.beats@gmail.com | BEMgers | user | standard pages |
 | 2 | +10000000001 | Demo Trader | user | standard pages |
 | 1 | +10000000000 | Platform Admin | superadmin | suspended today, and stays suspended: approving does not lift a suspension |
@@ -126,16 +126,42 @@ What a correct paste looks like, and what each line decides:
 
 ---
 
-## S1 — BACKUP
+## W1 READ BACK — pasted by Shyam 2026-11-23, about 23:27 UTC (the newest API-key use in it reads 23:26)
+
+- **Branch `claude/quirky-davinci-8wvfxd`, head `8a527df` (the 5.222 merge), version 5.222.** GitHub's head of that
+  branch was `88baffc` — three docs-only merges ahead; the pull in S2 brings them with 5.223. The `git status -sb`
+  lines were cut from the top of the paste, so "no local changes" is NOT witnessed: S1 prints it, and S2 is
+  `--ff-only`, which refuses rather than overwrites.
+- **The five ids are as listed**: 1 superadmin SUSPENDED, 2 Demo Trader, 3 BEMgers, 4 superadmin, 14 ani; none missing.
+- **62 accounts; the other 57 are form posts and nothing more**: 0 verified an address, 0 ever logged in, 0 live
+  sessions; all joined 2026-11-15 → 2026-11-23, from many addresses (the six most used: 6, 5, 4, 4, 4, 4 rows).
+  Nobody was inside. Each of those posts did make the platform send one code email through Brevo.
+- **Everything that is owned sits under kept ids**: MT5 accounts #4 (2) and #14 (1); trades #4 198, #14 136, #2 53;
+  five active API keys, all on #4 and #14, two of them in use that minute. S7 has nothing to leave.
+- **Backups on the box are `backups/pre-<version>-<date>.sql.gz`** (about 750 MB each, 108 GB free) — not the
+  `brotherbot-*.dump` files of `scripts/backup.sh`. S1 and S7 below use the box's own line.
+- **Telegram: the cause is the network, not the token.** One token is stored, under **#3 (BEMgers)**, 46 characters
+  with the shape of a bot token, chat id 6662202325 — and the request to Telegram ended in `ReadTimeout` after 10 s.
+  The old page could only say "check token/chat ID" for that. Brevo answered from the same container in the same
+  minute, so outbound HTTPS works; it is this destination. P1 below (read-only) says whether the host reaches
+  Telegram where the container does not. Also: the token sits under #3, which is not an admin, so registration
+  notices have no admin bot to go to until the same token is saved under #4's `/telegram`.
+- **Brevo: the key in service is ACTIVE** (admin form, provider brevo, `200`), and asking was itself API activity
+  on it. A SECOND key is set in `.env`, which the platform does not use while the admin form has one. If the two
+  differ, the unused one is what an inactivity warning would be about; P1 says "same" or "different".
+
+---
+
+## S1 — BACKUP (the box's own line; about 750 MB, a few minutes)
 
 Linux box: vmi3221804
 
 ```
-cd /srv/brotherbot && scripts/backup.sh && ls -la backups | tail -2
+cd /srv/brotherbot && git status -sb | head -5 && (set -o pipefail; docker compose exec -T db pg_dump -U brotherbot brotherbot | gzip > backups/pre-5.223-$(date +%Y%m%d-%H%M).sql.gz) && ls -la backups/pre-5.223-*
 ```
 
-Correct: `backup done: backups/brotherbot-<date>-<time>.dump (<size>)` and that file in the listing, written this
-minute, megabytes not bytes.
+Correct: the first line `## claude/quirky-davinci-8wvfxd...origin/claude/quirky-davinci-8wvfxd` with no ` M ` lines
+under it, then one `pre-5.223-…sql.gz` of roughly 750,000,000 bytes. A file of a few bytes means the dump failed.
 
 ## S2 — CODE AND IMAGE (the running app is not restarted here)
 
@@ -183,31 +209,101 @@ version chip reads v5.223. If readiness says DOWN, it prints the ALTER lines it 
 cd /srv/brotherbot && docker compose exec -T app python -m scripts.purge_users --keep 1,2,3,4,14
 ```
 
-Correct: `DRY RUN`, five KEEP lines, one REMOVE line per other account with what it owns, the TOTALS, and
+Correct: `DRY RUN`, five KEEP lines (#2, #4 and #14 with `OWNS DATA` — that is theirs and stays), one REMOVE line
+per other account, `own data: 0 account(s)` in the TOTALS, and
 `DRY RUN — nothing was changed`. Read the `OWNS DATA` lines and the `ever logged in` count before S7. Paste it back.
 
-## S7 — THE REMOVAL (after S6 was read; needs the S1 backup, and takes a second one first)
+## S7 — THE REMOVAL (after S6 was read; takes its own backup first, then removes)
 
 ```
-cd /srv/brotherbot && scripts/backup.sh && docker compose exec -T app python -m scripts.purge_users --keep 1,2,3,4,14 --apply --yes --dump-file "/backups/$(ls -t backups/brotherbot-*.dump | head -1 | xargs basename)"
+cd /srv/brotherbot && F=backups/pre-purge-5.223-$(date +%Y%m%d-%H%M).sql.gz && (set -o pipefail; docker compose exec -T db pg_dump -U brotherbot brotherbot | gzip > $F) && ls -la $F && docker compose exec -T app python -m scripts.purge_users --keep 1,2,3,4,14 --apply --yes --dump-file /$F
 ```
 
-Correct: `backup accepted: /backups/brotherbot-… · … MB · 0 min old`, one `REMOVED user N …` line per account,
-`DONE — removed N account(s); left 0`, the five remaining rows, and the last line
-`keep list intact: YES — [1, 2, 3, 4, 14]`. An account printed as `LEFT` owns data or has a live API key: it is not
-removed, and it is PENDING_APPROVAL (no access) all the same. Restore, if ever needed, is the line at the bottom of
-`scripts/backup.sh`.
+Correct: the new backup file (about 750 MB), `backup accepted: /backups/pre-purge-5.223-… · … MB · 0 min old`, one
+`REMOVED user N …` line per account (57 by W1's count, more if bots registered since), `DONE — removed N
+account(s); left 0`, the five remaining rows, and the last line `keep list intact: YES — [1, 2, 3, 4, 14]`. An
+account printed as `LEFT` owns data or has a live API key: it is not removed, and it is PENDING_APPROVAL (no
+access) all the same. Restore, if ever needed: `gunzip -c <that file> | docker compose exec -T db psql -U
+brotherbot brotherbot` into an emptied database — a command of its own, with its own witness, not to be improvised.
 
-## S8 — TELEGRAM AND BREVO, IN THE BROWSER (as #4, or whichever account holds the bot)
+## P1 — WHY TELEGRAM TIMES OUT, AND WHETHER THE TWO BREVO KEYS ARE ONE (read-only; any time, before or after the deploy)
+
+Sends no message and uses no real token: `bot0:probe` is a made-up token Telegram refuses at once, so any HTTP
+status (404 or 401) means "reached".
+
+```
+cd /srv/brotherbot && echo "== host -> Telegram ==" ; curl -4 -s -m 15 -o /dev/null -w "host ipv4: HTTP %{http_code} in %{time_total}s\n" https://api.telegram.org/bot0:probe/getMe ; curl -6 -s -m 15 -o /dev/null -w "host ipv6: HTTP %{http_code} in %{time_total}s\n" https://api.telegram.org/bot0:probe/getMe ; docker compose exec -T app python - <<'PY'
+import socket
+import time
+import urllib.error
+import urllib.request
+import httpx
+from app.config import get_settings
+from app.services.mailer import db_config
+
+U = "https://api.telegram.org/bot0:probe/getMe"
+try:
+    print("== container -> Telegram · DNS:", sorted({a[4][0] for a in socket.getaddrinfo("api.telegram.org", 443)}))
+except Exception as exc:
+    print("== container -> Telegram · DNS FAILED:", type(exc).__name__)
+
+
+def t(label, fn):
+    t0 = time.time()
+    try:
+        print("   %-38s HTTP %s in %.1fs" % (label, fn(), time.time() - t0))
+    except Exception as exc:
+        print("   %-38s FAILED %s after %.1fs" % (label, type(exc).__name__, time.time() - t0))
+
+
+def plain():
+    try:
+        return urllib.request.urlopen(U, timeout=15).status
+    except urllib.error.HTTPError as exc:
+        return exc.code
+
+
+t("urllib GET", plain)
+t("httpx GET", lambda: httpx.get(U, timeout=15).status_code)
+t("httpx POST json (what the app sends)", lambda: httpx.post(U, json={}, timeout=15).status_code)
+t("httpx POST, IPv4 only", lambda: httpx.Client(transport=httpx.HTTPTransport(local_address="0.0.0.0"), timeout=15).post(U, json={}).status_code)
+t("httpx GET, 40 s allowed", lambda: httpx.get(U, timeout=40).status_code)
+s, cfg = get_settings(), db_config()
+a, b = cfg.get("api_key") or "", s.brevo_api_key or ""
+print("== Brevo: the admin-form key and the .env key are",
+      "THE SAME key" if a and a == b else "DIFFERENT keys" if a and b else "not both set")
+if b and b != a:
+    try:
+        r = httpx.get("https://api.brevo.com/v3/account", headers={"api-key": b}, timeout=12)
+        print("   the .env key (set, but NOT the one the platform sends with):", r.status_code, "ACTIVE" if r.status_code == 200 else r.text[:140])
+    except Exception as exc:
+        print("   Brevo not reached:", type(exc).__name__)
+PY
+```
+
+How to read it:
+- **host answers, every container line FAILED** → the Docker network cannot reach Telegram; the fix is on the box's
+  network, not in the platform, and is written only after this paste.
+- **"IPv4 only" answers and the plain lines fail** → the container is trying an IPv6 address it has no route for;
+  the fix is one line in `notify.py`.
+- **only "40 s allowed" answers** → Telegram is slow from this box, not unreachable; the fix is the timeout.
+- **host fails too** → the provider's network does not reach Telegram at all from this machine.
+- **Brevo "DIFFERENT keys"** with the `.env` one ACTIVE → that unused key is the one going idle; either delete it
+  in Brevo, or leave it — nothing on the platform depends on it. "THE SAME key" → the key is in use and alive; the
+  warning mail concerns some other key in the Brevo account, or was sent before this week's sends.
+
+## S8 — TELEGRAM AND BREVO, IN THE BROWSER (after P1 shows Telegram is reachable; as #4)
 
 1. In Telegram open **@BEMIKbot** and press **START**.
-2. `/telegram` → paste the token (the line under the field reads back "Token read: 46 characters … shape is right"),
-   chat ID `6662202325`, press **Send test message**. Correct: a green box "Test message delivered", a message
-   from the bot in Telegram, the badge "connected". A red box names the stage and carries Telegram's own words.
+2. Log in as #4 → `/telegram` → paste the token (the line under the field reads back "Token read: 46 characters …
+   shape is right"), chat ID `6662202325`, press **Send test message**. Correct: a green box "Test message
+   delivered", a message from the bot in Telegram, the badge "connected". A red box names the stage and carries
+   Telegram's own words — while P1's fault stands it will read "the problem is the connection to Telegram".
+   The token already stored under #3 stays where it is; #4 needs its own copy because notices go to admins.
 3. `/admin/email` → **Check the Brevo key now**. Correct: `BREVO KEY IS ACTIVE — Brevo answered for account …`.
    Then **Send test** to your own address: `SENT`, and "Last send: ACCEPTED" on the page after a reload.
 4. Register a throw-away account from a private window. Correct: the "Waiting for approval" page, a notice on
-   `/admin` with Approve and Reject, and the same notice from @BEMIKbot. Reject it, then delete it from its page.
+   `/admin` with Approve and Reject (and from @BEMIKbot once step 2 is green). Reject it, then delete it from its page.
 
 ## IF SOMETHING GOES WRONG
 

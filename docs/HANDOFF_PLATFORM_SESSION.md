@@ -1247,10 +1247,13 @@ Read this after §15b; where it disagrees with older sections, this wins.
 
 ## 15y. ADDENDUM — v5.223 (2026-11-23 (23:15 UTC)): USER APPROVAL, PAGE ACCESS, THE ACCOUNT CLEAN-UP. BUILT AND REHEARSED; NOT ON THE BOX. READ THIS ONE FIRST
 
-- **State.** 5.223 is on its branch with a draft pull request against `claude/quirky-davinci-8wvfxd`. The box
-  still runs 5.222 as far as anyone has witnessed (22 Nov). The next act is Shyam's: paste W1 of
-  `docs/RUNBOOK_USER_APPROVAL_5223.md`. Read the paste before handing any step; the steps are in that file and
-  the open list is the top entry of `docs/OPEN_ITEMS.md`.
+- **State (as of the W1 paste, 2026-11-23 about 23:27 UTC).** The box runs 5.222 at `8a527df` on
+  `claude/quirky-davinci-8wvfxd`. W1 of `docs/RUNBOOK_USER_APPROVAL_5223.md` was pasted back and read (its
+  "W1 READ BACK" section); the pull request was merged on Shyam's word after it; S1–S7 were handed over.
+  **None of S1–S7 is witnessed as run.** The first thing to ask for is the paste of whichever step he ran last.
+  Shyam also said: no automatic PR subscription or check-in — this side speaks when he writes.
+  What W1 added to the open list (Telegram unreachable from the container, bots posting the registration form,
+  a second Brevo key in `.env`, the bot token saved under #3) is the top entry of `docs/OPEN_ITEMS.md`.
 - **This deploy is not the standard line.** It has a migration that locks out every account not named in it
   (`scripts.migrate_user_approval --approve 1,2,3,4,14 --full 14`), run between the build and the restart, and a
   removal tool run after (`scripts.purge_users --keep 1,2,3,4,14`, dry run first, then with a fresh backup).

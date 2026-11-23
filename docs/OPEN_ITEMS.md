@@ -2,7 +2,26 @@
 Shyam's order of 2026-11-23 (security and user management). Everything below is on the branch; **nothing has run
 on the box**. The order of work is `docs/RUNBOOK_USER_APPROVAL_5223.md`: W1 (read-only witness) first, pasted
 back and read, then S1–S8. CHANGELOG 5.223 has what changed and why.
-- **OPEN, each with its owner:**
+- **W1 WAS PASTED BACK AND READ (2026-11-23, about 23:27 UTC)** — the full reading is in the runbook, "W1 READ
+  BACK". In one breath: box on `claude/quirky-davinci-8wvfxd` at `8a527df`, 5.222; the five ids as listed; 62
+  accounts, the other 57 never verified, never logged in, no session — form posts from many addresses between 15
+  and 23 Nov, nobody inside; all MT5 accounts, trades and API keys under #4, #14 and #2; the Brevo key in service
+  answers 200; ONE Telegram token is stored, under #3, shaped correctly, and Telegram did not answer the box in
+  10 s (`ReadTimeout`). Items 1, 2 and 5 below are answered by it; item 4 has its cause narrowed to the network.
+  The pull request was merged on Shyam's word after that paste; S1–S7 were handed over; none is witnessed as run.
+- **NEW from W1, OPEN:**
+  a. **The box does not reach Telegram from the app container.** P1 in the runbook (read-only) decides between
+     the Docker network, IPv6, slowness and the provider. No fix is written before that paste. OURS to fix once
+     named; Shyam runs P1.
+  b. **The registration form is being posted by bots: 57 rows in 8 days, and one code email each through Brevo
+     to an address somebody else may own.** 5.223 stops them becoming accounts; it does not stop the form or the
+     mails, and every post will now also raise an admin notice. Two small answers exist, neither built: a
+     honeypot field with a minimum fill time, and an admin switch "registration closed". SHYAM'S word.
+  c. **A second Brevo key sits in `.env`, unused while the admin form has one.** P1 says whether it is the same
+     key. If different it is the likely subject of the inactivity mail. SHYAM decides: delete it at Brevo or leave it.
+  d. **The Telegram token is saved under #3, not under an admin.** Registration notices go to admins' own bots;
+     #4 has none saved. S8 step 2, after (a).
+- **OPEN, each with its owner (written before W1; read with the lines above):**
   1. **W1 has not been pasted back.** SHYAM runs it; THIS WINDOW reads it and only then hands S1–S7. Until then
      the ids (1, 2, 3, 4, 14), the branch and the backup folder are what a message and a handoff said, not what
      the box says.
