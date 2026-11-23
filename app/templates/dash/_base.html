@@ -132,11 +132,16 @@
   ]),
 ] %}
 <aside class="md:w-60 shrink-0 border-r border-slate-800 bg-slate-950 md:h-screen md:sticky md:top-0 md:overflow-y-auto">
-  <div class="p-4 font-bold text-white tracking-wide"><a href="/dashboard">🎯 BROTHER BOT</a></div>
+  <div class="p-4 font-bold text-white tracking-wide"><a href="{{ '/dashboard' if user.has_full_access else home_for(user) }}">🎯 BROTHER BOT</a></div>
   <nav class="px-2 pb-6 block">
     {# v5.185 (Shyam, 2026-10-22): every group is a fold-away accordion — open on its own pages, closed elsewhere; the
        viewer's own toggles are remembered in THIS browser only (localStorage, a convenience, never state). Icons, no numbers. #}
-    {% for group, items in groups %}
+    {# v5.223 — the menu draws only what services/access.py would let this user open (the server refuses the rest
+       whatever the menu shows); a group with nothing left in it is not drawn. #}
+    {% for group, all_items in groups %}
+    {% set items = [] %}
+    {% for it in all_items %}{% if nav_allows(user, it[1]) %}{% set _ = items.append(it) %}{% endif %}{% endfor %}
+    {% if items %}
     {% set keys = items|map(attribute=0)|list %}
     <details class="bb-nav-group" data-group="{{ group }}" data-active="{{ '1' if active in keys else '0' }}" {{ 'open' if active in keys }}>
       <summary class="cursor-pointer list-none select-none flex items-center justify-between px-3 pt-3 pb-1 text-[10px] font-bold tracking-[0.15em] {{ 'text-amber-400' if active in keys else 'text-slate-500 hover:text-slate-300' }}">
@@ -147,6 +152,7 @@
         <span class="w-5 text-center">{{ icon }}</span>{{ label }}</a>
       {% endfor %}
     </details>
+    {% endif %}
     {% endfor %}
     <div class="hidden md:block border-t border-slate-800 mt-4 pt-2"></div>
     {% if user.is_admin %}

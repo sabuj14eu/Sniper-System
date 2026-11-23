@@ -420,7 +420,8 @@ async def brain_signal(
         from app.models.user import User
 
         event = "buy" if sig.direction == "BUY" else "sell"
-        recipients = db.query(User).filter_by(is_banned=False, is_suspended=False).all()
+        recipients = db.query(User).filter_by(is_banned=False, is_suspended=False,
+                                              approval_status="APPROVED").all()   # v5.223: approved accounts only
         for u in recipients:
             notify_user(db, u.id, "trade_opened", f"{sig.direction} {sig.symbol}",
                         format_signal_message(sig), telegram_event=event, commit=False)

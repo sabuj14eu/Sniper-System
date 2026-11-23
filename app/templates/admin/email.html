@@ -13,6 +13,26 @@
   provider. The key is stored <b>encrypted</b> and is never shown again after saving — type it here, never in a
   terminal and never in a chat window.</p>
 
+{# v5.223 — what a send would use right now, and what the last send did. Read from the same order the mailer decides in. #}
+<div class="bg-slate-900 border border-slate-800 rounded-xl p-4 mb-5 text-sm">
+  <div class="flex flex-wrap items-center gap-x-6 gap-y-1">
+    <div><span class="text-slate-500">Mail route in use:</span>
+      <span class="font-semibold {{ 'text-emerald-400' if route.provider in ('brevo','smtp') else 'text-amber-400' }}">{{ route.provider }}</span>
+      <span class="text-slate-400">· {{ route.source }} · key {{ 'present' if route.has_key else 'ABSENT' }} · from {{ route.from }}</span></div>
+    <form method="post" action="/admin/email/check">
+      <button class="bg-slate-800 hover:bg-slate-700 rounded-lg px-3 py-1.5 text-xs text-white">Check the Brevo key now</button></form>
+  </div>
+  <div class="mt-2 text-xs">
+    {% if last %}<span class="text-slate-500">Last send:</span>
+      <span class="{{ 'text-emerald-400' if last.ok else 'text-rose-400' }} font-semibold">{{ 'ACCEPTED' if last.ok else 'NOT SENT' }}</span>
+      <span class="text-slate-400">{{ last.at }} · via {{ last.via }} · to {{ last.to }} · "{{ last.subject }}" · {{ last.detail }}</span>
+    {% else %}<span class="text-slate-500">Last send: none recorded since 5.223 was installed — that is "not yet recorded", not "never sent".</span>{% endif %}
+  </div>
+  <p class="text-[11px] text-slate-500 mt-2">Brevo's "API keys will be marked inactive" mail is about a key nobody has called for a while. If the route above is
+    Brevo and the check answers ACTIVE, the key in service is alive and was just used; if another key exists in your Brevo account that this platform does not use,
+    the warning is about that one.</p>
+</div>
+
 <div class="grid lg:grid-cols-2 gap-5">
   <form method="post" action="/admin/email/save" class="bg-slate-900 border border-slate-800 rounded-xl p-5 space-y-3">
     <h3 class="font-semibold text-white">Provider</h3>

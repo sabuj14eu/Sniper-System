@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block title %}Account status — {{ app_name }}{% endblock %}
+{% block content %}
+{# v5.223 — shown only after the password or the emailed code proved who is asking. No session exists on this page. #}
+<div class="max-w-md mx-auto px-4 py-16 text-center">
+{% if status == 'REJECTED' %}
+<h1 class="text-3xl font-extrabold text-white mb-3">Registration not approved</h1>
+<p class="text-slate-400 text-sm">An administrator reviewed this registration and did not approve it.
+  This account has no access to the platform.</p>
+{% elif status == 'SUSPENDED' %}
+<h1 class="text-3xl font-extrabold text-white mb-3">Account suspended</h1>
+<p class="text-slate-400 text-sm">An administrator suspended this account. It has no access until it is reactivated.</p>
+{% else %}
+<h1 class="text-3xl font-extrabold text-white mb-3">Waiting for approval</h1>
+<p class="text-slate-400 text-sm">Your registration is saved and an administrator has been notified.
+  You can log in once it is approved — you will get an email when that happens.</p>
+<p class="text-slate-500 text-xs mt-4">Status: <span class="font-mono text-amber-400">PENDING_APPROVAL</span> ·
+  nothing more is needed from you.</p>
+{% endif %}
+<p class="mt-8"><a href="/" class="text-sm text-brand">← Back to the home page</a></p>
+</div>
+{% endblock %}

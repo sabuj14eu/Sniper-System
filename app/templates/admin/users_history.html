@@ -1,0 +1,28 @@
+{% extends "admin/_base.html" %}
+{% from "_macros.html" import badge %}
+{% block content %}
+<a href="/admin/users" class="text-sm text-brand">← Users</a>
+<h1 class="text-2xl font-bold text-white mt-2 mb-2">Registration history</h1>
+<p class="text-xs text-slate-500 mb-4">Every registration and every decision on an account, newest first, read from the audit log (the last 300 rows).
+  A deleted account stays here by name. Times are UTC.</p>
+<div class="bg-slate-900 border border-slate-800 rounded-xl overflow-x-auto">
+<table class="data w-full">
+<tr><th>When (UTC)</th><th>Action</th><th>User</th><th>By</th><th>Detail</th><th>IP</th></tr>
+{% for l in logs %}
+{% set tone = {'user_approve':'green','user_reactivate':'green','register':'blue','user_reject':'red','user_suspend':'yellow','user_delete':'red'} %}
+<tr>
+  <td class="whitespace-nowrap">{{ l.created_at.strftime('%Y-%m-%d %H:%M:%S') }}</td>
+  <td>{{ badge(l.action, tone.get(l.action, 'slate')) }}</td>
+  <td>{% if l.user_id %}<a class="text-brand" href="/admin/users/{{ l.user_id }}">#{{ l.user_id }}</a>
+      {{ people[l.user_id].display_name if l.user_id in people }}{% else %}<span class="text-slate-500">deleted</span>{% endif %}</td>
+  <td>{% if l.actor.startswith('admin:') %}{% set aid = l.actor[6:]|int %}admin #{{ aid }} {{ people[aid].display_name if aid in people }}
+      {% else %}{{ l.actor }}{% endif %}</td>
+  <td class="max-w-md truncate" title="{{ l.detail }}">{{ l.detail }}</td>
+  <td class="font-mono text-slate-500">{{ l.ip }}</td>
+</tr>
+{% else %}
+<tr><td colspan="6" class="text-slate-500 text-center py-4">No registration or decision has been recorded yet.</td></tr>
+{% endfor %}
+</table>
+</div>
+{% endblock %}

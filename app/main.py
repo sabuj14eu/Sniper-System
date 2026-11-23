@@ -11,7 +11,7 @@ from fastapi.staticfiles import StaticFiles
 from app import __version__
 from app.config import get_settings
 from app.database import SessionLocal, init_db
-from app.deps import LoginRequired, login_redirect_handler
+from app.deps import LoginRequired, PageForbidden, login_redirect_handler, page_forbidden_handler
 from app.routers import (
     account_misc,
     accounts,
@@ -160,6 +160,7 @@ init_db()
 
 app.mount("/static", StaticFiles(directory=str(Path(__file__).parent / "static")), name="static")
 app.add_exception_handler(LoginRequired, login_redirect_handler)
+app.add_exception_handler(PageForbidden, page_forbidden_handler)
 
 
 SLOW_PAGE_S = 10.0

@@ -21,6 +21,7 @@ NOTIFICATION_TYPES = [
     "trade_opened", "trade_closed", "sl_hit", "tp_hit", "margin_warning",
     "bot_offline", "server_restart", "subscription_expiry", "security", "system",
     "live_opportunity", "session_cards",
+    "registration",       # v5.223 — a new registration awaits an admin's decision (append-only)
 ]
 
 

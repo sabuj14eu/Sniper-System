@@ -1245,6 +1245,40 @@ Read this after §15b; where it disagrees with older sections, this wins.
   5. A repair that needs more depth is also a back-fill. Ask what reads the series by count before it grows
      at its old end.
 
+## 15y. ADDENDUM — v5.223 (2026-11-23 (23:15 UTC)): USER APPROVAL, PAGE ACCESS, THE ACCOUNT CLEAN-UP. BUILT AND REHEARSED; NOT ON THE BOX. READ THIS ONE FIRST
+
+- **State (as of the W1 paste, 2026-11-23 about 23:27 UTC).** The box runs 5.222 at `8a527df` on
+  `claude/quirky-davinci-8wvfxd`. W1 of `docs/RUNBOOK_USER_APPROVAL_5223.md` was pasted back and read (its
+  "W1 READ BACK" section); the pull request was merged on Shyam's word after it; S1–S7 were handed over.
+  **None of S1–S7 is witnessed as run.** The first thing to ask for is the paste of whichever step he ran last.
+  Shyam also said: no automatic PR subscription or check-in — this side speaks when he writes.
+  What W1 added to the open list (Telegram unreachable from the container, bots posting the registration form,
+  a second Brevo key in `.env`, the bot token saved under #3) is the top entry of `docs/OPEN_ITEMS.md`.
+- **This deploy is not the standard line.** It has a migration that locks out every account not named in it
+  (`scripts.migrate_user_approval --approve 1,2,3,4,14 --full 14`), run between the build and the restart, and a
+  removal tool run after (`scripts.purge_users --keep 1,2,3,4,14`, dry run first, then with a fresh backup).
+- **What the platform now is, for a user:** registration creates PENDING_APPROVAL; only an admin's audited
+  Approve gives `has_access`; an approved non-admin opens the list in `app/services/access.py` (Terminal, Trade
+  Desk, v7 Desk, Live, Feed, Signals, Chart, own account) unless an admin sets `access_level = full`. The gates
+  are in `app/deps.py` and nowhere else. A NEW ROUTE IS CLOSED to standard users until it is written into
+  `access.py` — if Shyam asks why a standard user cannot open a page you just built, that is why.
+- **Tests that build a user by hand** must say `approval_status="APPROVED"` if they then log in or use an API
+  key as that user; the model default is PENDING_APPROVAL on purpose. Seeded accounts are approved and full.
+- **Laws this window paid for:**
+  1. A menu is not a gate. Every user page was open to every account for as long as the menu was the only list;
+     the list now lives in one module the server and the menu both read, and a test walks one against the other.
+  2. A default is a decision nobody made. The model default, the database default and the migration all say
+     PENDING_APPROVAL; APPROVED is only ever written by a named actor with an audit row.
+  3. A test that asserts yesterday's behaviour is evidence of what was ordered changed, not an obstacle. Three
+     were changed; each is named in the CHANGELOG with its reason.
+  4. A bare True/False from an outside service is a discarded witness. `send_telegram` returned one for months
+     and the page could only say "check token/chat ID"; keep the other side's own sentence.
+  5. Rehearse a migration through the OLD code's own writes. The 60-account rehearsal database was built by
+     5.222's register route, so the purge met the rows the box really has (provisioned settings, consent logs,
+     OTP codes) and not the rows a fixture would have invented.
+- **Not done, and said:** no real Telegram message was delivered and no Brevo call was made from this window
+  (this container cannot reach either). The Postgres rehearsal is a rehearsal.
+
 ## 16. PASTE THIS AS THE FIRST MESSAGE OF THE NEW WINDOW (written for v5.200, 2026-11-10; the box is at 5.201 — read §15b, and for the two defined jobs use docs/NEXT_WINDOW_PROMPTS.md instead)
 
 > You are continuing the PLATFORM session for the Brother Bot / Sniper System (SignalMesh) — the UI side, plus

@@ -459,7 +459,8 @@ def _fan_out(db: Session, title: str, body: str) -> int:
     from app.models.user import User
 
     n = 0
-    for u in db.query(User).filter_by(is_banned=False, is_suspended=False).all():
+    for u in db.query(User).filter_by(is_banned=False, is_suspended=False,
+                                     approval_status="APPROVED").all():   # v5.223: approved accounts only
         notify_user(db, u.id, "live_opportunity", title, body,
                     telegram_event="live_opportunity", commit=False)
         n += 1

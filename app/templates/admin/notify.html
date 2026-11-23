@@ -2,6 +2,7 @@
 {% from "_macros.html" import field %}
 {% block content %}
 <h1 class="text-2xl font-bold text-white mb-6">Notifications Centre</h1>
+{% include "admin/_pending_registrations.html" %}
 {% if sent %}<div class="bg-emerald-500/10 border border-emerald-500/40 text-emerald-300 rounded-xl p-3 mb-4 text-sm">
   Broadcast delivered to {{ sent }} users (in-app + Telegram where connected).</div>{% endif %}
 <form method="post" action="/admin/notify/broadcast" class="bg-slate-900 border border-slate-800 rounded-xl p-6 max-w-xl">
@@ -13,4 +14,15 @@
           onclick="return confirm('Send to ALL users?')">Send broadcast</button>
   <p class="text-xs text-slate-500 mt-3">Channels: in-app always; Telegram per user's system-alert toggle. SMS/email/push/Discord/Slack connect here as providers are configured.</p>
 </form>
+
+{# v5.223 — the registration notices this admin received (the same rows the bell on the Overview page shows) #}
+<div class="bg-slate-900 border border-slate-800 rounded-xl p-6 max-w-3xl mt-6">
+  <h3 class="font-semibold text-white mb-3">Registration notices sent to you</h3>
+  {% for n in notices %}
+  <div class="border-t border-slate-800 py-2 text-sm">
+    <div class="text-slate-300">{{ n.title }} <span class="text-xs text-slate-500">{{ n.created_at.strftime('%Y-%m-%d %H:%M') }} UTC</span></div>
+    <pre class="text-xs text-slate-400 whitespace-pre-wrap font-sans">{{ n.body }}</pre>
+  </div>
+  {% else %}<p class="text-sm text-slate-500">None yet. A notice is written here, and sent to your Telegram bot if you connected one, the moment somebody registers.</p>{% endfor %}
+</div>
 {% endblock %}

@@ -14,7 +14,6 @@ from app.models.user import User, utcnow
 from app.security import decrypt_secret, encrypt_secret
 from app.services.audit import audit
 from app.services.billing import current_plan
-from app.services.notify import send_telegram
 from app.templating import templates
 
 router = APIRouter(tags=["accounts"])
@@ -143,11 +142,68 @@ def mt5_logs(account_id: int, request: Request, db: Session = Depends(get_db), u
 # --- Telegram --------------------------------------------------------------
 
 
+TG_TEST_TEXT = "✅ SignalMesh connected. This is the test message you asked for — nothing else to do."
+
+
+def _tg_stored(tg) -> dict:
+    """What is stored, without showing it: the bot's public id (the digits
+    before the colon) and the last four characters. Enough to tell two
+    tokens apart and to prove one is saved; never the token."""
+    if not tg or not tg.bot_token_enc:
+        return {"has": False, "note": "no token stored"}
+    try:
+        token = decrypt_secret(tg.bot_token_enc)
+    except ValueError:
+        return {"has": False, "note": "a token is stored but cannot be read (the platform key changed) — paste it again"}
+    from app.services.notify import token_problem
+
+    bot_id = token.split(":")[0] if ":" in token else "?"
+    return {"has": True, "shape_problem": token_problem(token),
+            "note": f"token stored · bot id {bot_id} · ends …{token[-4:]}"}
+
+
+def _tg_apply(db: Session, user: User, bot_token: str, chat_id: str | None) -> tuple[TelegramSettings, str | None]:
+    """Store what the form carried. Returns (settings, problem): a token whose
+    shape is wrong is NOT stored — it is what a browser's password autofill
+    leaves in this field, and storing it replaces a working token."""
+    import re
+
+    from app.services.notify import clean_token, token_problem
+
+    tg = db.query(TelegramSettings).filter_by(user_id=user.id).first()
+    if tg is None:
+        tg = TelegramSettings(user_id=user.id)
+        db.add(tg)
+    token = clean_token(bot_token)
+    if token:
+        problem = token_problem(token)
+        if problem:
+            return tg, problem
+        try:
+            unchanged = bool(tg.bot_token_enc) and decrypt_secret(tg.bot_token_enc) == token
+        except ValueError:
+            unchanged = False
+        if not unchanged:
+            tg.bot_token_enc = encrypt_secret(token)
+            tg.verified = False
+            user.telegram_connected = False
+    if chat_id is not None:
+        cid = "".join(chat_id.split())
+        if cid and not re.match(r"^(-?\d{3,20}|@[A-Za-z0-9_]{4,64})$", cid):
+            return tg, ("That chat ID is not a Telegram chat ID: it is a number such as 6662202325 "
+                        "(a group's starts with -100), or a public channel's @name.")
+        if cid != (tg.chat_id or ""):
+            tg.chat_id = cid
+            tg.verified = False
+            user.telegram_connected = False
+    return tg, None
+
+
 @router.get("/telegram")
 def telegram_page(request: Request, db: Session = Depends(get_db), user: User = Depends(current_user)):
     tg = db.query(TelegramSettings).filter_by(user_id=user.id).first()
-    return _page(request, "telegram", user, "telegram", tg=tg,
-                 msg=request.query_params.get("msg"))
+    return _page(request, "telegram", user, "telegram", tg=tg, stored=_tg_stored(tg),
+                 msg=request.query_params.get("msg"), err=request.query_params.get("err"))
 
 
 @router.post("/telegram/save")
@@ -158,17 +214,19 @@ def telegram_save(
     db: Session = Depends(get_db),
     user: User = Depends(current_user),
 ):
-    tg = db.query(TelegramSettings).filter_by(user_id=user.id).first()
-    if tg is None:
-        tg = TelegramSettings(user_id=user.id)
-        db.add(tg)
-    if bot_token:
-        tg.bot_token_enc = encrypt_secret(bot_token.strip())
-        tg.verified = False
-    tg.chat_id = chat_id.strip()
+    from urllib.parse import quote
+
+    tg, problem = _tg_apply(db, user, bot_token, chat_id)
+    if problem:
+        db.rollback()
+        return RedirectResponse("/telegram?err=" + quote("NOT SAVED — " + problem), status_code=302)
     audit(db, "setting_change", "telegram settings", user_id=user.id, request=request, commit=False)
     db.commit()
-    return RedirectResponse("/telegram", status_code=302)
+    stored = _tg_stored(tg)
+    return RedirectResponse("/telegram?msg=" + quote(
+        f"Saved — {stored['note']} · chat ID {tg.chat_id or 'not set'}. "
+        "Now press Send test message: the bot is only connected once a real message arrives."),
+        status_code=302)
 
 
 @router.post("/telegram/events")
@@ -184,16 +242,56 @@ async def telegram_events(request: Request, db: Session = Depends(get_db), user:
 
 
 @router.post("/telegram/test")
-def telegram_test(request: Request, db: Session = Depends(get_db), user: User = Depends(current_user)):
-    tg = db.query(TelegramSettings).filter_by(user_id=user.id).first()
-    if not tg or not tg.bot_token_enc or not tg.chat_id:
-        return RedirectResponse("/telegram?msg=Set bot token and chat ID first.", status_code=302)
-    ok = send_telegram(decrypt_secret(tg.bot_token_enc), tg.chat_id, "✅ Brother Bot connected. Test message OK.")
-    tg.verified = ok
-    user.telegram_connected = ok
+def telegram_test(request: Request, bot_token: str = Form(""), chat_id: str | None = Form(None),
+                  db: Session = Depends(get_db), user: User = Depends(current_user)):
+    """v5.223 — the test sends a REAL message and reports Telegram's own
+    answer. What is typed in the form is stored first, so paste → test works
+    without a separate Save; `verified` becomes true only when Telegram
+    confirms delivery. The page asks with `X-Requested-With: fetch` and gets
+    JSON; a plain form post gets the same words on a redirect."""
+    from urllib.parse import quote
+
+    from fastapi.responses import JSONResponse
+
+    from app.services.notify import telegram_test as run_test
+
+    wants_json = request.headers.get("x-requested-with") == "fetch"
+
+    def answer(result: dict):
+        if wants_json:
+            return JSONResponse(result)
+        said = (f"Telegram said: {result['detail']}. " if result.get("asked") else
+                f"Telegram was not reached ({result['detail']}). ")
+        text = (f"Test message delivered ✅ — {result['hint']}" if result["ok"] else
+                f"NOT DELIVERED — {said}{result['hint']}")
+        return RedirectResponse("/telegram?" + ("msg=" if result["ok"] else "err=") + quote(text), status_code=302)
+
+    tg, problem = _tg_apply(db, user, bot_token, chat_id)
+    if problem:
+        db.rollback()
+        return answer({"ok": False, "stage": "token", "bot": "", "asked": False,
+                       "detail": "nothing was sent: the text is not a bot token", "hint": problem,
+                       "stored": _tg_stored(db.query(TelegramSettings).filter_by(user_id=user.id).first())["note"]})
     db.commit()
-    return RedirectResponse(f"/telegram?msg={'Test message sent ✅' if ok else 'Send failed — check token/chat ID.'}",
-                            status_code=302)
+    if not tg.bot_token_enc:
+        return answer({"ok": False, "stage": "token", "bot": "", "asked": False, "detail": "no bot token is stored",
+                       "hint": "Paste the token from @BotFather first.", "stored": "no token stored"})
+    try:
+        token = decrypt_secret(tg.bot_token_enc)
+    except ValueError:
+        return answer({"ok": False, "stage": "token", "bot": "", "asked": False,
+                       "detail": "the stored token cannot be read",
+                       "hint": "The platform key changed since it was saved. Paste the token again.",
+                       "stored": _tg_stored(tg)["note"]})
+    result = run_test(token, tg.chat_id, TG_TEST_TEXT)
+    tg.verified = result["ok"]
+    user.telegram_connected = result["ok"]
+    audit(db, "telegram_test", f"ok={result['ok']} stage={result['stage']} bot={result['bot']} "
+          f"telegram={result['detail'][:120]}", user_id=user.id, request=request, commit=False)
+    db.commit()
+    result["stored"] = _tg_stored(tg)["note"]
+    result["chat_id"] = tg.chat_id
+    return answer(result)
 
 
 # --- SMS preferences -------------------------------------------------------

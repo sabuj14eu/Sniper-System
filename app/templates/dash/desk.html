@@ -888,16 +888,20 @@
   <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
     <h3 class="font-semibold text-white">🧠 {{ v.symbol }} — Daily Market Brief
       <span class="text-xs text-slate-500 font-normal">market context &amp; scenarios — never an order</span></h3>
+    {# v5.223 — the two buttons in this card spend or reset the shared AI budget; a standard account's POST is
+       refused by the server (services/access.py), so the button is not drawn for it either. #}
+    {% if user.has_full_access %}
     <form method="post" action="/desk/brief">
       <input type="hidden" name="symbol" value="{{ v.symbol }}">
       <button class="text-xs bg-slate-800 hover:bg-slate-700 text-white rounded px-2 py-1">Generate / refresh</button>
     </form>
+    {% endif %}
   </div>
   {# v4.60 — the budget reset lives WHERE the refusal shows. Resets the
      ACCOUNTING WINDOW only: the cap stays, history stays, and the reset
      itself is a ledger row with its actor. Narrative lane only — no
      trading feature ever depended on this budget. #}
-  {% if ai_budget.get('over') %}
+  {% if ai_budget.get('over') and user.has_full_access %}
   <form method="post" action="/desk/ai-budget-reset" class="flex flex-wrap items-center gap-2 mb-2">
     <input type="hidden" name="symbol" value="{{ v.symbol }}">
     <button class="text-xs bg-amber-800 hover:bg-amber-700 text-white rounded px-2 py-1 font-semibold">🔄 Reset AI budget window</button>

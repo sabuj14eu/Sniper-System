@@ -1,0 +1,315 @@
+# RUNBOOK — 5.223: user approval, the account clean-up, Telegram, Brevo (written 2026-11-23)
+
+Read `docs/CHANGELOG.md` 5.223 for what the release is. This file is how it goes onto the box. Every block is one
+paste. Nothing below W1 is run until W1 has been pasted back and read (CLAUDE.md, LIVE BEFORE COMMAND): the ids,
+the branch and the backup folder in the later blocks are what Shyam wrote on 2026-11-23 and what the handoff said
+on 22 Nov — W1 is what makes them true today.
+
+The ids to keep, as Shyam listed them on 2026-11-23:
+
+| id | contact | name | role | note |
+|---|---|---|---|---|
+| 14 | sabuj14eu@gmail.com | ani | user | gets `full` page access in S4 (W1: one MT5 account, 136 trades, a reporter key used that minute) |
+| 4 | sabuj14@gmail.com | Shyam Sundar Datta | superadmin | W1: two MT5 accounts, 198 trades, a reporter key used that minute |
+| 3 | b.e.m.beats@gmail.com | BEMgers | user | standard pages |
+| 2 | +10000000001 | Demo Trader | user | standard pages |
+| 1 | +10000000000 | Platform Admin | superadmin | suspended today, and stays suspended: approving does not lift a suspension |
+
+His first text said "three accounts"; the list he closed with has five rows. The five are used. Changing who has
+`full` pages is one click per user afterwards (Admin → Users → the user → Set pages).
+
+---
+
+## W1 — WITNESS (read-only; changes nothing, sends no message)
+
+Linux box: vmi3221804
+
+```
+cd /srv/brotherbot && echo "== branch and head ==" && git status -sb | head -4 && git log --oneline -1 && echo "== head of that branch on GitHub ==" && git ls-remote origin "$(git rev-parse --abbrev-ref HEAD)" && echo "== version the service reports ==" && docker compose exec -T app python -c "import app; print(app.__version__)" && echo "== backups folder and disk ==" && ls -la backups | tail -3 && df -h /srv/brotherbot | tail -1 && docker compose exec -T app python - <<'PY'
+import re
+import httpx
+from sqlalchemy import func, inspect
+from app.config import get_settings
+from app.database import SessionLocal, engine
+from app.models.platform import ApiKey, TelegramSettings
+from app.models.trading import MT5Account, Trade
+from app.models.user import AuditLog, User, UserSession
+from app.security import decrypt_secret
+from app.services.mailer import db_config
+
+KEEP = (1, 2, 3, 4, 14)
+db = SessionLocal()
+new = sorted(c["name"] for c in inspect(engine).get_columns("users")
+             if c["name"] in ("approval_status", "approval_by_id", "approval_at", "access_level"))
+print("== 5.223 columns already on users:", new or "none (expected before the migration)")
+users = db.query(User).order_by(User.id).all()
+print("== users:", len(users), "· admins:", [(u.id, u.role) for u in users if u.role in ("admin", "superadmin")])
+print("== the five to keep: id · role · state · address · last login · contact · name")
+for u in users:
+    if u.id in KEEP:
+        print("  ", u.id, u.role, "SUSPENDED" if u.is_suspended else "active",
+              "verified" if (u.email_verified or u.phone_verified) else "UNVERIFIED",
+              str(u.last_login_at)[:16], u.email or u.phone, repr(u.name))
+print("   keep ids missing from the table:", [i for i in KEEP if i not in {u.id for u in users}] or "none")
+others = [u for u in users if u.id not in KEEP]
+ver = [u.id for u in others if u.email_verified or u.phone_verified]
+print("== the other", len(others), "accounts · address verified:", len(ver), ver[:40], "· never verified:", len(others) - len(ver))
+print("   ever logged in:", [(u.id, str(u.last_login_at)[:10]) for u in others if u.last_login_at] or "none")
+if others:
+    print("   joined between", str(min(u.created_at for u in others))[:10], "and", str(max(u.created_at for u in others))[:10])
+ids = [u.id for u in others] or [0]
+print("   live sessions among them:", db.query(UserSession).filter(UserSession.user_id.in_(ids), UserSession.revoked.is_(False)).count())
+ips = (db.query(AuditLog.ip, func.count(AuditLog.id)).filter(AuditLog.action == "register", AuditLog.user_id.in_(ids))
+       .group_by(AuditLog.ip).order_by(func.count(AuditLog.id).desc()).limit(6).all())
+print("   registration IPs (top 6):", [(ip or "not recorded", n) for ip, n in ips])
+print("== who owns what, all accounts")
+print("   MT5 accounts by user:", db.query(MT5Account.user_id, func.count(MT5Account.id)).group_by(MT5Account.user_id).all())
+print("   trades by user:", db.query(Trade.user_id, func.count(Trade.id)).group_by(Trade.user_id).all())
+for k in db.query(ApiKey).filter_by(active=True).order_by(ApiKey.user_id).all():
+    print("   active API key: user", k.user_id, k.prefix, k.permissions, "last used", str(k.last_used_at)[:16])
+print("== Telegram (a token is never printed; getMe and getChat send no message)")
+shape = re.compile(r"^\d{5,15}:[A-Za-z0-9_-]{30,64}$")
+for tg in db.query(TelegramSettings).filter(TelegramSettings.bot_token_enc != "").order_by(TelegramSettings.user_id).all():
+    try:
+        tok = decrypt_secret(tg.bot_token_enc)
+    except Exception:
+        print("   user", tg.user_id, "token stored but unreadable (platform key changed)")
+        continue
+    ok = bool(shape.match(tok))
+    print("   user", tg.user_id, "· chat id", tg.chat_id or "none", "· verified", tg.verified, "· stored text:", len(tok),
+          "chars,", "has the shape of a bot token" if ok else "NOT a bot token (colon in it: %s)" % (":" in tok))
+    if not ok:
+        continue
+    try:
+        r = httpx.post("https://api.telegram.org/bot%s/getMe" % tok, timeout=10)
+        j = r.json()
+        print("      getMe:", r.status_code, "@" + str((j.get("result") or {}).get("username")) if j.get("ok") else j.get("description"))
+        if j.get("ok") and tg.chat_id:
+            r = httpx.post("https://api.telegram.org/bot%s/getChat" % tok, json={"chat_id": tg.chat_id}, timeout=10)
+            j = r.json()
+            print("      getChat:", r.status_code, "chat reachable, type " + str((j.get("result") or {}).get("type")) if j.get("ok") else j.get("description"))
+    except Exception as exc:
+        print("      Telegram not reached from this box:", type(exc).__name__)
+s, cfg = get_settings(), db_config()
+print("== mail · admin form: provider", repr(cfg.get("provider", "")), "key", "stored" if cfg.get("api_key") else "none",
+      "from", cfg.get("from") or "-", "· .env: provider", s.email_provider, "brevo key", "set" if s.brevo_api_key else "none")
+key = cfg.get("api_key") if cfg.get("provider") == "brevo" else (s.brevo_api_key if s.email_provider == "brevo" and not cfg.get("provider") else "")
+if key:
+    try:
+        r = httpx.get("https://api.brevo.com/v3/account", headers={"api-key": key}, timeout=12)
+        print("   Brevo, asked with the key in service:", r.status_code, "KEY ACTIVE" if r.status_code == 200 else r.text[:140])
+    except Exception as exc:
+        print("   Brevo not reached from this box:", type(exc).__name__)
+else:
+    print("   no Brevo key is in service on this platform")
+db.close()
+PY
+cd /srv/brotherbot && echo "== service log ==" && docker compose logs --tail 8 app
+```
+
+What a correct paste looks like, and what each line decides:
+- **branch**: `## claude/quirky-davinci-8wvfxd...origin/claude/quirky-davinci-8wvfxd`, no `M` lines under it. Another
+  branch name means every later block is rewritten for that branch before anything runs.
+- **head on GitHub** equals the merge commit of this release's pull request. If it equals the box's own head the
+  pull request is not merged yet: S2 would print "Already up to date" and change nothing.
+- **version**: `5.222`.
+- **the five to keep**: five lines, ids 1, 2, 3, 4, 14, contacts as in the table above; "missing: none". ANY
+  difference stops the run — the ids are the whole safety of S4 and S6.
+- **the other N accounts**: how many ever verified an address, ever logged in, hold a live session — this is the
+  audit. An account that logged in is somebody who was inside; it is named here before it is removed.
+- **who owns what**: MT5 accounts, trades and active API keys must sit under kept ids only. A row under any other id
+  means S6 will LEAVE that account and say so.
+- **Telegram**: for the account Shyam pasted the token into — "has the shape of a bot token", `getMe: 200 @BEMIKbot`,
+  `getChat: 200 chat reachable`. "NOT a bot token" = the browser stored a password there (paste it again after S5).
+  `getMe: 401` = Telegram does not know that token. `getChat: 400 … chat not found` = press START in the bot.
+- **mail**: which provider and key are in service, and Brevo's answer for that key: `200 KEY ACTIVE`, or its refusal.
+
+---
+
+## W1 READ BACK — pasted by Shyam 2026-11-23, about 23:27 UTC (the newest API-key use in it reads 23:26)
+
+- **Branch `claude/quirky-davinci-8wvfxd`, head `8a527df` (the 5.222 merge), version 5.222.** GitHub's head of that
+  branch was `88baffc` — three docs-only merges ahead; the pull in S2 brings them with 5.223. The `git status -sb`
+  lines were cut from the top of the paste, so "no local changes" is NOT witnessed: S1 prints it, and S2 is
+  `--ff-only`, which refuses rather than overwrites.
+- **The five ids are as listed**: 1 superadmin SUSPENDED, 2 Demo Trader, 3 BEMgers, 4 superadmin, 14 ani; none missing.
+- **62 accounts; the other 57 are form posts and nothing more**: 0 verified an address, 0 ever logged in, 0 live
+  sessions; all joined 2026-11-15 → 2026-11-23, from many addresses (the six most used: 6, 5, 4, 4, 4, 4 rows).
+  Nobody was inside. Each of those posts did make the platform send one code email through Brevo.
+- **Everything that is owned sits under kept ids**: MT5 accounts #4 (2) and #14 (1); trades #4 198, #14 136, #2 53;
+  five active API keys, all on #4 and #14, two of them in use that minute. S7 has nothing to leave.
+- **Backups on the box are `backups/pre-<version>-<date>.sql.gz`** (about 750 MB each, 108 GB free) — not the
+  `brotherbot-*.dump` files of `scripts/backup.sh`. S1 and S7 below use the box's own line.
+- **Telegram: the cause is the network, not the token.** One token is stored, under **#3 (BEMgers)**, 46 characters
+  with the shape of a bot token, chat id 6662202325 — and the request to Telegram ended in `ReadTimeout` after 10 s.
+  The old page could only say "check token/chat ID" for that. Brevo answered from the same container in the same
+  minute, so outbound HTTPS works; it is this destination. P1 below (read-only) says whether the host reaches
+  Telegram where the container does not. Also: the token sits under #3, which is not an admin, so registration
+  notices have no admin bot to go to until the same token is saved under #4's `/telegram`.
+- **Brevo: the key in service is ACTIVE** (admin form, provider brevo, `200`), and asking was itself API activity
+  on it. A SECOND key is set in `.env`, which the platform does not use while the admin form has one. If the two
+  differ, the unused one is what an inactivity warning would be about; P1 says "same" or "different".
+
+---
+
+## S1 — BACKUP (the box's own line; about 750 MB, a few minutes)
+
+Linux box: vmi3221804
+
+```
+cd /srv/brotherbot && git status -sb | head -5 && (set -o pipefail; docker compose exec -T db pg_dump -U brotherbot brotherbot | gzip > backups/pre-5.223-$(date +%Y%m%d-%H%M).sql.gz) && ls -la backups/pre-5.223-*
+```
+
+Correct: the first line `## claude/quirky-davinci-8wvfxd...origin/claude/quirky-davinci-8wvfxd` with no ` M ` lines
+under it, then one `pre-5.223-…sql.gz` of roughly 750,000,000 bytes. A file of a few bytes means the dump failed.
+
+## S2 — CODE AND IMAGE (the running app is not restarted here)
+
+```
+cd /srv/brotherbot && git pull --ff-only && docker compose build --no-cache app
+```
+
+Correct: `Fast-forward`, files listed, the build ends without an error. "Already up to date" = the pull request is
+not merged; stop.
+
+## S3 — MIGRATION, READ ONLY
+
+```
+cd /srv/brotherbot && docker compose run --rm --no-deps app python -m scripts.migrate_user_approval --approve 1,2,3,4,14 --full 14
+```
+
+Correct: `MISSING approval_status, approval_by_id, approval_at, access_level`, five `APPROVE` lines (ids 1, 2, 3, 4,
+14 — #14 "pages: full", #2 and #3 "pages: standard", #1 and #4 "all (admin)"), `PENDING_APPROVAL (no access) for the
+other N account(s)`, and `READ ONLY — nothing was written`.
+
+## S4 — MIGRATION, APPLIED
+
+```
+cd /srv/brotherbot && docker compose run --rm --no-deps app python -m scripts.migrate_user_approval --approve 1,2,3,4,14 --full 14 --apply
+```
+
+Correct: `columns added: approval_status, approval_by_id, approval_at, access_level`, `approved now: [1, 2, 3, 4, 14]`,
+and the last line `MIGRATED — every id on the --approve list is APPROVED: YES · and nobody else is`. The old code is
+still serving and does not read these columns; a registration in this minute lands as PENDING_APPROVAL by the
+database default.
+
+## S5 — RESTART AND VERIFY
+
+```
+cd /srv/brotherbot && docker compose up -d app && sleep 60 && docker compose exec -T app python -c "import app; print(app.__version__)" && docker compose exec -T app python -c "import urllib.request as u; print(u.urlopen('http://127.0.0.1:8000/readyz').read().decode())" && docker compose logs --tail 40 app | grep -E "SCHEMA|startup complete|Traceback|Error" 
+```
+
+Correct: `5.223`, a readiness line with `"ready":true`, `SCHEMA MATCH`, `Application startup complete`, no
+`Traceback`. Then in the browser: log in as #4 → `/admin/users` shows five Approved and N Pending approval; the
+version chip reads v5.223. If readiness says DOWN, it prints the ALTER lines it is missing: S4 did not run.
+
+## S6 — THE ACCOUNT AUDIT, READ ONLY
+
+```
+cd /srv/brotherbot && docker compose exec -T app python -m scripts.purge_users --keep 1,2,3,4,14
+```
+
+Correct: `DRY RUN`, five KEEP lines (#2, #4 and #14 with `OWNS DATA` — that is theirs and stays), one REMOVE line
+per other account, `own data: 0 account(s)` in the TOTALS, and
+`DRY RUN — nothing was changed`. Read the `OWNS DATA` lines and the `ever logged in` count before S7. Paste it back.
+
+## S7 — THE REMOVAL (after S6 was read; takes its own backup first, then removes)
+
+```
+cd /srv/brotherbot && F=backups/pre-purge-5.223-$(date +%Y%m%d-%H%M).sql.gz && (set -o pipefail; docker compose exec -T db pg_dump -U brotherbot brotherbot | gzip > $F) && ls -la $F && docker compose exec -T app python -m scripts.purge_users --keep 1,2,3,4,14 --apply --yes --dump-file /$F
+```
+
+Correct: the new backup file (about 750 MB), `backup accepted: /backups/pre-purge-5.223-… · … MB · 0 min old`, one
+`REMOVED user N …` line per account (57 by W1's count, more if bots registered since), `DONE — removed N
+account(s); left 0`, the five remaining rows, and the last line `keep list intact: YES — [1, 2, 3, 4, 14]`. An
+account printed as `LEFT` owns data or has a live API key: it is not removed, and it is PENDING_APPROVAL (no
+access) all the same. Restore, if ever needed: `gunzip -c <that file> | docker compose exec -T db psql -U
+brotherbot brotherbot` into an emptied database — a command of its own, with its own witness, not to be improvised.
+
+## P1 — WHY TELEGRAM TIMES OUT, AND WHETHER THE TWO BREVO KEYS ARE ONE (read-only; any time, before or after the deploy)
+
+Sends no message and uses no real token: `bot0:probe` is a made-up token Telegram refuses at once, so any HTTP
+status (404 or 401) means "reached".
+
+```
+cd /srv/brotherbot && echo "== host -> Telegram ==" ; curl -4 -s -m 15 -o /dev/null -w "host ipv4: HTTP %{http_code} in %{time_total}s\n" https://api.telegram.org/bot0:probe/getMe ; curl -6 -s -m 15 -o /dev/null -w "host ipv6: HTTP %{http_code} in %{time_total}s\n" https://api.telegram.org/bot0:probe/getMe ; docker compose exec -T app python - <<'PY'
+import socket
+import time
+import urllib.error
+import urllib.request
+import httpx
+from app.config import get_settings
+from app.services.mailer import db_config
+
+U = "https://api.telegram.org/bot0:probe/getMe"
+try:
+    print("== container -> Telegram · DNS:", sorted({a[4][0] for a in socket.getaddrinfo("api.telegram.org", 443)}))
+except Exception as exc:
+    print("== container -> Telegram · DNS FAILED:", type(exc).__name__)
+
+
+def t(label, fn):
+    t0 = time.time()
+    try:
+        print("   %-38s HTTP %s in %.1fs" % (label, fn(), time.time() - t0))
+    except Exception as exc:
+        print("   %-38s FAILED %s after %.1fs" % (label, type(exc).__name__, time.time() - t0))
+
+
+def plain():
+    try:
+        return urllib.request.urlopen(U, timeout=15).status
+    except urllib.error.HTTPError as exc:
+        return exc.code
+
+
+t("urllib GET", plain)
+t("httpx GET", lambda: httpx.get(U, timeout=15).status_code)
+t("httpx POST json (what the app sends)", lambda: httpx.post(U, json={}, timeout=15).status_code)
+t("httpx POST, IPv4 only", lambda: httpx.Client(transport=httpx.HTTPTransport(local_address="0.0.0.0"), timeout=15).post(U, json={}).status_code)
+t("httpx GET, 40 s allowed", lambda: httpx.get(U, timeout=40).status_code)
+s, cfg = get_settings(), db_config()
+a, b = cfg.get("api_key") or "", s.brevo_api_key or ""
+print("== Brevo: the admin-form key and the .env key are",
+      "THE SAME key" if a and a == b else "DIFFERENT keys" if a and b else "not both set")
+if b and b != a:
+    try:
+        r = httpx.get("https://api.brevo.com/v3/account", headers={"api-key": b}, timeout=12)
+        print("   the .env key (set, but NOT the one the platform sends with):", r.status_code, "ACTIVE" if r.status_code == 200 else r.text[:140])
+    except Exception as exc:
+        print("   Brevo not reached:", type(exc).__name__)
+PY
+```
+
+How to read it:
+- **host answers, every container line FAILED** → the Docker network cannot reach Telegram; the fix is on the box's
+  network, not in the platform, and is written only after this paste.
+- **"IPv4 only" answers and the plain lines fail** → the container is trying an IPv6 address it has no route for;
+  the fix is one line in `notify.py`.
+- **only "40 s allowed" answers** → Telegram is slow from this box, not unreachable; the fix is the timeout.
+- **host fails too** → the provider's network does not reach Telegram at all from this machine.
+- **Brevo "DIFFERENT keys"** with the `.env` one ACTIVE → that unused key is the one going idle; either delete it
+  in Brevo, or leave it — nothing on the platform depends on it. "THE SAME key" → the key is in use and alive; the
+  warning mail concerns some other key in the Brevo account, or was sent before this week's sends.
+
+## S8 — TELEGRAM AND BREVO, IN THE BROWSER (after P1 shows Telegram is reachable; as #4)
+
+1. In Telegram open **@BEMIKbot** and press **START**.
+2. Log in as #4 → `/telegram` → paste the token (the line under the field reads back "Token read: 46 characters …
+   shape is right"), chat ID `6662202325`, press **Send test message**. Correct: a green box "Test message
+   delivered", a message from the bot in Telegram, the badge "connected". A red box names the stage and carries
+   Telegram's own words — while P1's fault stands it will read "the problem is the connection to Telegram".
+   The token already stored under #3 stays where it is; #4 needs its own copy because notices go to admins.
+3. `/admin/email` → **Check the Brevo key now**. Correct: `BREVO KEY IS ACTIVE — Brevo answered for account …`.
+   Then **Send test** to your own address: `SENT`, and "Last send: ACCEPTED" on the page after a reload.
+4. Register a throw-away account from a private window. Correct: the "Waiting for approval" page, a notice on
+   `/admin` with Approve and Reject (and from @BEMIKbot once step 2 is green). Reject it, then delete it from its page.
+
+## IF SOMETHING GOES WRONG
+
+- After S4 and before S5 nothing visible has changed; the columns are inert under the old code.
+- After S5, to go back to 5.222: `cd /srv/brotherbot && git log --oneline -3` to read the previous head, then ask
+  before running anything — a rollback is a command, and a command needs its own witness. The four columns can stay;
+  the old code ignores them.
+- If #4 cannot log in after S5 (it should: S4 printed it APPROVED), the fix is one audited line:
+  `docker compose exec -T app python -m scripts.migrate_user_approval --approve 1,2,3,4,14 --full 14 --apply`.

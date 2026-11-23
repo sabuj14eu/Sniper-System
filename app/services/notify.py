@@ -3,6 +3,7 @@ All outbound sends are best-effort and never block the request path hard."""
 from __future__ import annotations
 
 import logging
+import re
 
 import httpx
 from sqlalchemy.orm import Session
@@ -13,17 +14,131 @@ from app.security import decrypt_secret
 log = logging.getLogger("brotherbot.notify")
 
 
-def send_telegram(bot_token: str, chat_id: str, text: str) -> bool:
+# v5.223 — THE TELEGRAM ANSWER IS KEPT. `send_telegram` used to return a bare
+# True/False and throw away what Telegram said, so every failure on the page
+# read "Send failed — check token/chat ID" whether the token was wrong, the
+# chat had never pressed Start, or the box could not reach Telegram at all.
+# `telegram_call` returns Telegram's own description; the token never appears
+# in a return value or a log line (it sits in the URL, so nothing built from
+# the request or an exception is passed on unscrubbed).
+_TOKEN_RE = re.compile(r"^\d{5,15}:[A-Za-z0-9_-]{30,64}$")
+# httpx logs every request line at INFO, URL included — and the token is in
+# the URL. Nothing configures that logger today; this keeps it that way.
+logging.getLogger("httpx").setLevel(logging.WARNING)
+
+
+def clean_token(raw: str | None) -> str:
+    """What a paste really carries: spaces, a line break, quotes, sometimes
+    the `bot` prefix copied out of an API URL."""
+    token = (raw or "").strip().strip("\"'`").strip()
+    token = "".join(token.split())
+    if re.match(r"^bot\d+:", token):
+        token = token[3:]
+    return token
+
+
+def token_problem(token: str) -> str | None:
+    """None when the text has the shape of a BotFather token; else why not,
+    in words. Shape only — whether Telegram knows it is `getMe`'s answer."""
+    if not token:
+        return "No bot token was received."
+    if _TOKEN_RE.match(token):
+        return None
+    if ":" not in token:
+        return ("That is not a bot token: a token looks like 1234567890:AA… (digits, a colon, "
+                "then about 35 letters and digits). If you did not type this, your browser "
+                "filled in a saved password — clear the field and paste the token from @BotFather.")
+    return ("That text does not have the shape of a bot token (digits, a colon, then about 35 "
+            "letters, digits, - or _). Copy it again from @BotFather: /mybots → your bot → API Token.")
+
+
+def _scrub(text: str, bot_token: str) -> str:
+    return (text or "").replace(bot_token, "<token>") if bot_token else (text or "")
+
+
+def telegram_call(bot_token: str, method: str, payload: dict | None = None, timeout: float = 10) -> dict:
+    """One Bot API call. Always returns {ok, status, description, result};
+    never raises, never returns or logs the token."""
     try:
-        resp = httpx.post(
-            f"https://api.telegram.org/bot{bot_token}/sendMessage",
-            json={"chat_id": chat_id, "text": text, "parse_mode": "HTML"},
-            timeout=10,
-        )
-        return resp.status_code == 200
-    except httpx.HTTPError as exc:
-        log.warning("telegram send failed: %s", exc)
-        return False
+        resp = httpx.post(f"https://api.telegram.org/bot{bot_token}/{method}",
+                          json=payload or {}, timeout=timeout)
+    except Exception as exc:                     # noqa: BLE001 — "never raises" has to include a stored text
+        # that is not a URL at all (httpx.InvalidURL is not an HTTPError): one such row must not break a fan-out.
+        log.warning("telegram %s failed: %s", method, type(exc).__name__)
+        return {"ok": False, "status": None, "result": None,
+                "description": f"this server could not reach api.telegram.org ({type(exc).__name__})"}
+    try:
+        body = resp.json()
+    except ValueError:
+        body = {}
+    ok = resp.status_code == 200 and bool(body.get("ok"))
+    desc = _scrub(str(body.get("description") or ("" if ok else f"HTTP {resp.status_code}")), bot_token)[:300]
+    if not ok:
+        log.warning("telegram %s refused: HTTP %s %s", method, resp.status_code, desc)
+    return {"ok": ok, "status": resp.status_code, "description": desc, "result": body.get("result")}
+
+
+def send_telegram(bot_token: str, chat_id: str, text: str) -> bool:
+    return telegram_call(bot_token, "sendMessage",
+                         {"chat_id": chat_id, "text": text, "parse_mode": "HTML"})["ok"]
+
+
+def telegram_test(bot_token: str, chat_id: str, text: str) -> dict:
+    """The connection test, in the order a person would check it: is the
+    token a bot (getMe), then can that bot write to this chat (sendMessage —
+    a REAL message; "connected" is never claimed from getMe alone).
+
+    Returns {ok, stage, bot, detail, hint, asked}: `stage` is where it
+    stopped (token | chat | network | sent); `asked` says whether Telegram
+    answered at all, and only then is `detail` Telegram's own sentence;
+    `hint` is what to do about it."""
+    out = {"ok": False, "stage": "token", "bot": "", "detail": "", "hint": "", "asked": False}
+    chat_id = (chat_id or "").strip()
+    problem = token_problem(bot_token)
+    if problem:
+        out["detail"] = "nothing was sent: the text is not a bot token"
+        out["hint"] = problem
+        return out
+    me = telegram_call(bot_token, "getMe")
+    out["asked"] = me["status"] is not None      # `detail` is Telegram's sentence only when Telegram answered
+    if not me["ok"]:
+        out["detail"] = me["description"]
+        if me["status"] is None:
+            out["stage"] = "network"
+            out["hint"] = "The token was not tested: the request never reached Telegram. Try again in a minute."
+        else:
+            out["hint"] = ("Telegram does not recognise this token. Copy it again from @BotFather "
+                           "(/mybots → your bot → API Token) and paste it here; if the token was "
+                           "revoked there, only the newest one works.")
+        return out
+    out["bot"] = "@" + str((me["result"] or {}).get("username") or "?")
+    out["stage"] = "chat"
+    if not chat_id:
+        out["detail"] = "no chat ID"
+        out["hint"] = f"The token is valid ({out['bot']}). Enter your chat ID, then test again."
+        return out
+    sent = telegram_call(bot_token, "sendMessage", {"chat_id": chat_id, "text": text, "parse_mode": "HTML"})
+    out["detail"] = sent["description"]
+    if sent["ok"]:
+        out.update(ok=True, stage="sent", detail="message delivered",
+                   hint=f"{out['bot']} sent a message to chat {chat_id} — look in Telegram.")
+        return out
+    low = sent["description"].lower()
+    if sent["status"] is None:
+        out["stage"] = "network"
+        out["hint"] = "The token is valid, but the message request never reached Telegram. Try again in a minute."
+    elif "chat not found" in low or "initiate conversation" in low:
+        out["hint"] = (f"The token is valid ({out['bot']}), but Telegram has no chat {chat_id} for this bot. "
+                       f"A bot cannot write first: open Telegram, find {out['bot']}, press START (or send "
+                       "/start), then test again. If it still fails the chat ID is not yours — @userinfobot "
+                       "shows the right number.")
+    elif "blocked" in low:
+        out["hint"] = f"You blocked {out['bot']} in Telegram. Unblock it, press START, then test again."
+    elif "deactivated" in low:
+        out["hint"] = "That Telegram account is deactivated."
+    else:
+        out["hint"] = f"The token is valid ({out['bot']}); Telegram refused the message with the words above."
+    return out
 
 
 def notify_user(
@@ -34,8 +149,20 @@ def notify_user(
     body: str = "",
     telegram_event: str | None = None,
     commit: bool = True,
+    telegram_text: str | None = None,
 ) -> None:
     db.add(Notification(user_id=user_id, type=type, title=title, body=body))
+
+    # v5.223 — nothing leaves the platform for an account that may not open
+    # it: a pending, rejected or suspended user gets no Telegram message,
+    # whatever the caller's recipient query selected.
+    from app.models.user import User
+
+    owner = db.get(User, user_id)
+    if owner is None or not owner.has_access:
+        if commit:
+            db.commit()
+        return
 
     prefs = db.query(NotificationPrefs).filter_by(user_id=user_id).first()
     tg = db.query(TelegramSettings).filter_by(user_id=user_id).first()
@@ -43,7 +170,10 @@ def notify_user(
     event_enabled = telegram_event is None or (tg and tg.events.get(telegram_event, True))
     if wants_telegram and event_enabled:
         try:
-            send_telegram(decrypt_secret(tg.bot_token_enc), tg.chat_id, f"<b>{title}</b>\n{body}")
+            # `telegram_text` is the caller's own HTML (already escaped); the
+            # default composition is for text the platform itself wrote.
+            send_telegram(decrypt_secret(tg.bot_token_enc), tg.chat_id,
+                          telegram_text or f"<b>{title}</b>\n{body}")
         except ValueError:
             log.warning("telegram token undecryptable for user %s", user_id)
 

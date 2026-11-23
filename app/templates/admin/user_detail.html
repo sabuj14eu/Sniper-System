@@ -9,10 +9,23 @@
 <a href="/admin/users" class="text-sm text-brand">← Users</a>
 <h1 class="text-2xl font-bold text-white mt-2 mb-1">{{ target.display_name }}
   {{ badge(target.role, 'yellow' if target.is_admin else 'slate') }}
-  {% if target.is_banned %}{{ badge('banned','red') }}{% elif target.is_suspended %}{{ badge('suspended','yellow') }}{% endif %}
+  {% set st = target.account_status %}
+  {{ badge(st, 'green' if st=='APPROVED' else 'yellow' if st=='PENDING_APPROVAL' else 'red') }}
+  {% if target.is_banned %}{{ badge('banned','red') }}{% endif %}
 </h1>
-<p class="text-sm text-slate-500 mb-6">{{ target.email or 'no email' }} · {{ target.phone or 'no phone' }} · joined {{ target.created_at.strftime('%Y-%m-%d') }}
+<p class="text-sm text-slate-500 mb-2">#{{ target.id }} · {{ target.email or 'no email' }}{% if target.email %} ({{ 'verified' if target.email_verified else 'NOT verified' }}){% endif %}
+  · {{ target.phone or 'no phone' }} · {{ target.country or 'no country' }} · registered {{ target.created_at.strftime('%Y-%m-%d %H:%M') }} UTC
   · KYC {{ target.kyc_status }}</p>
+{# v5.223 — who decided, when; what the account can reach right now #}
+<p class="text-sm text-slate-400 mb-6">
+  {% if target.approval_by_id %}{{ 'Approved' if target.approval_status=='APPROVED' else 'Rejected' if target.approval_status=='REJECTED' else 'Decided' }}
+    by <span class="text-white">{{ decider.display_name if decider else 'admin' }} (#{{ target.approval_by_id }})</span>
+    on {{ target.approval_at.strftime('%Y-%m-%d %H:%M') if target.approval_at else '—' }} UTC
+  {% elif target.approval_status=='APPROVED' %}Approved by the 5.223 migration (an account that existed before approval was introduced, kept by Shyam's list)
+  {% else %}No decision yet{% endif %}
+  · pages: <span class="text-white">{{ 'all (admin)' if target.is_admin else target.access_level }}</span>
+  · live sessions {{ sessions_live }} · active API keys {{ keys_live }}
+  · last login {{ target.last_login_at.strftime('%Y-%m-%d %H:%M') if target.last_login_at else 'never' }}</p>
 {% if msg %}<div class="bg-sky-500/10 border border-sky-500/30 text-sky-300 rounded-xl p-3 mb-4 text-sm">{{ msg }}</div>{% endif %}
 
 <div class="grid lg:grid-cols-3 gap-6">
@@ -20,7 +33,9 @@
   <h3 class="font-semibold text-white mb-3">Actions</h3>
   <div class="space-y-2">
     {% for action, label, danger in [
-      ('suspend','Suspend', True) if not target.is_suspended else ('unsuspend','Unsuspend', False),
+      ('approve','✅ Approve — give access', False) if target.approval_status != 'APPROVED' else None,
+      ('reject','⛔ Reject — no access', True) if target.approval_status != 'REJECTED' and not target.is_admin else None,
+      ('suspend','Suspend (revoke access)', True) if not target.is_suspended else ('reactivate','Reactivate (lift suspension)', False),
       ('ban','Ban', True) if not target.is_banned else ('unban','Unban', False),
       ('reset_password','Reset password', False),
       ('reset_2fa','Reset 2FA', False),
@@ -32,6 +47,16 @@
       <button class="w-full text-left text-sm px-3 py-2 rounded-lg {{ 'bg-rose-500/15 text-rose-400 hover:bg-rose-500/25' if danger else 'bg-slate-800 hover:bg-slate-700' }}">{{ label }}</button>
     </form>
     {% endfor %}
+    {% if not target.is_admin %}
+    <form method="post" action="/admin/users/{{ target.id }}/action" class="flex gap-2">
+      <input type="hidden" name="action" value="access_level">
+      <select name="value" class="flex-1 bg-slate-800 border border-slate-700 rounded-lg px-2 py-2 text-sm">
+        <option value="standard" {{ 'selected' if target.access_level=='standard' }}>Standard — Terminal, Trade Desk, v7 Desk, Live, Feed, Signals, own account</option>
+        <option value="full" {{ 'selected' if target.access_level=='full' }}>Full — every user page (never the admin area)</option>
+      </select>
+      <button class="bg-slate-700 hover:bg-slate-600 rounded-lg px-3 text-sm">Set pages</button>
+    </form>
+    {% endif %}
     <form method="post" action="/admin/users/{{ target.id }}/action" class="flex gap-2">
       <input type="hidden" name="action" value="assign_plan">
       <select name="value" class="flex-1 bg-slate-800 border border-slate-700 rounded-lg px-2 py-2 text-sm">
@@ -43,6 +68,17 @@
           onsubmit="return confirm('Impersonate this user? Your admin session will be replaced for 1 hour.')">
       <button class="w-full text-left text-sm px-3 py-2 rounded-lg bg-amber-500/15 text-amber-400 hover:bg-amber-500/25">Impersonate user</button>
     </form>
+    {% endif %}
+    {% if not target.is_admin %}
+    {# v5.223 — delete: sessions, API keys and settings go; the audit trail stays by name. The server refuses an admin,
+       the caller's own account, and an account that owns trading or research rows. The confirm text carries the
+       NUMERIC id only: an email is what a stranger typed, and text inside an inline handler is script. #}
+    <form method="post" action="/admin/users/{{ target.id }}/action"
+          onsubmit="return confirm('Delete account #{{ target.id }}? Its sessions, API keys and settings are removed. This cannot be undone.')">
+      <input type="hidden" name="action" value="delete">
+      <button class="w-full text-left text-sm px-3 py-2 rounded-lg bg-rose-500/15 text-rose-400 hover:bg-rose-500/25">🗑 Delete account</button>
+    </form>
+    {% if owns %}<p class="text-xs text-amber-400">Owns data, so Delete will be refused: {{ owns|join(', ') }}.</p>{% endif %}
     {% endif %}
   </div>
 </div>
