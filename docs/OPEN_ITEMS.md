@@ -1,3 +1,39 @@
+## 2026-11-24 (22:48 UTC by this window's clock) — ⚠ THE SWEEP IS STILL SLOW: 152 s WAS THE ONLY READING OUTSIDE THE NIGHTLY DUMP; INSIDE IT 194–253 s. ✅ THE FIRST SCHEDULED BACKUP RAN AND VERIFIED. THE WINDOWS BOX'S ADDRESS HAS ITS FIRST WITNESS. A final note of the day is written for the Terminal
+
+Shyam's two pastes of about 22:28–22:31 UTC: the bot side's L3 (Linux, read-only) and our P2 run a second time. His
+question: "so will i use you last command sir" — yes: Q1 is read-only and still the one paste owed.
+
+- **⚠ THE SWEEP, read again — our line of 22:22 said "332 s → 152 s" and that was ONE reading.** At 22:30:21 UTC
+  `sweep_cadence` is AMBER: the previous sweep took **253 s** (collector.record_all 75 s, reaction.record_reactions
+  68 s, live_opps.sweep 25 s, macro_reactions.maybe_record 20 s). The log holds two more: 196 s (live_opps.sweep
+  69 s, collector.record_all 63 s, the recorder 39 s) and 194 s (the recorder 64 s, collector.record_all 63 s).
+  And `SLOW PAGE 19.5s GET /api/v1/evidence/context`. **All three ran while the nightly dump was reading the
+  database (22:22–22:30 UTC); 152 s is the only reading outside it.** What can be said: the recorder is 39–68 s
+  where it was 204 s; the sweep is two to four minutes where it was five and a half; **it is not fixed**, and
+  `collector.record_all` (54–75 s) is now the largest step. Not to be said: any single number as "the" length.
+  OURS: W8 (what the recorder still measures) and a read of `collector.record_all`; a clean reading needs a
+  sweep well away from 22:22 UTC.
+- **✅ THE NIGHTLY BACKUP'S FIRST SCHEDULED RUN.** `backup_freshness` at 22:30:21 UTC: `brotherbot-20261124-2222.dump`
+  · 800 MB · verified · 2 kept. The cron line installed this afternoon fired at 23:22 CET and the dump was read
+  back. Still AMBER — one server only — and that is correct. (At 22:27:58 UTC the bot side's L3 still read the
+  18:15 dump in `LAST.json`: the run was in progress.)
+- **THE WINDOWS BOX'S ADDRESS — first witness: `164.68.126.105`** (the host of v7's `EXECUTOR_URL`, port 5001, read
+  by the bot side's L3; the bridge's `/health` answered from it: account 52834417, `trade_mode 0`, status ok).
+  The second witness — the Windows box's own address from their W5 — has not reached us. The key's `from=` is
+  written when both agree, not from one.
+- **From the same L3, recorded:** v7 at `6e1ab54`, `sniper-bot` active since 23:14:18 CET (**22:14:18 UTC**) — the
+  SILVER correction is on their box (`core/ic_markets.py:123` and `bot.py:162` read tickValue 1.00). **That
+  restart is the boundary for R by money on SILVER rows** (before it: five times too small). v7 paused (streak,
+  since 12:42:55 UTC), no slot holds a trade. The newest lane candidate is from 15:00 UTC and carries no
+  `bias_class` yet — none has been written since their deploy.
+- **D3 — unchanged:** 12,120 signals, the same two rows; the INFO line still names v7 beside the NQ-EA row, because
+  5.229 (which corrects it) is a draft and not on the box.
+- **The pilot has NOT run** as far as any paste shows.
+- **Written:** `docs/MESSAGE_TO_TERMINAL_2026-11-24_D.md` — the final note of the day for the Terminal window.
+
+**OPEN, unchanged in order:** SHYAM — Q1 (read-only) · the word to merge 5.229 and 5.230 · the bot side's pilot
+block when he chooses, then N1 · GitHub's Actions billing · the root password login.
+
 ## 2026-11-24 (22:35 UTC by this window's clock) — SHYAM, on `/sources`: "2 EA send signal to web … performance i want to see, also card pine v18 … all different". BUILT: 5.230 — GROUP S, the signal senders (Pine v18, the MT5 EA sensor, the NQ-EA). A DRAFT with 5.229; NOT merged, NOT on the box
 
 His words: "i want to see https://app.signalmesh.dev/sources this page ther have 2 EA send signal to web. so that
