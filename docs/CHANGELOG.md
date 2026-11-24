@@ -1,3 +1,56 @@
+## 5.227 — a stop between the entry and the target is a WRONG stop, not a moved one; the second server's backup key opens ONE door; the read-only counts the bot side asked for
+
+**No schema change. No migration.** No gate, threshold, lane, engine, reporter or ingest route changes; nothing here
+reads a signal or a level, and **no candle is written, moved or deleted**. One report line is corrected, one
+host-side program and one read-only tool are added, one Windows script is reworked. **A draft — not merged, not on
+the box.** It answers the bot side's reply of 24 Nov (their W1, W2 and L1 blocks of 19:43–19:45 UTC), which Shyam
+relayed the same evening with the words "Please solve".
+
+- **A FAULT OF OURS, CORRECTED: `scripts.health_report` D3 called a wrong stop "MOVED INTO PROFIT".** The box's one
+  odd signal (`v7-GBPUSD:AL-BUY-GBPUSD-1793151900`, BUY, entry 1.32977, sl 1.33, received already closed) has its
+  stop above its entry. 5.226 reasoned that such a stop "cannot exist before the fill", named it a break-even move,
+  and stopped failing it — an inference from a shape, and wrong. The bot side read its journal and its code: the
+  stop was 1.33 **when the order was placed** (`core/sl_engine.py` rounds every stop to two decimals; it meant
+  1.3294), the break-even move never rewrites the stop v7 reports, and so on every v7 row `sl` is the stop as
+  placed. From 5.227 the row FAILS again, as the first production run had it, and the line beside it says what it
+  is and that it is NOT a break-even or trailed stop. **The health report will print one FAIL in D3 until that
+  signal is 30 days old (27 Nov, 02:08 UTC). That FAIL is true; the correction of the stop engine is the bot
+  side's and Shyam's (stops are P0).** The test that held the wrong reading is rewritten and says why.
+- **`scripts/offsite_door.py` — the only thing the Windows box's backup key can run.** 5.226's pull script used
+  `scp`. The bot side read the Windows box: OpenSSH 9.5, whose `scp` speaks SFTP, so the key's line on the Linux
+  box would have had to allow SFTP — and an SFTP key that may write its receipt back may write ANY file of its
+  Linux user (`authorized_keys`, this checkout, the brain's, v7's). A key without a passphrase, kept on the
+  machine the executors run on, must not be that. The key now gets no SFTP, no terminal and no forwarding
+  (`restrict`), one source address (`from=`), and this program as its forced command. It answers three words:
+  `last` (print LAST.json), `get` (stream the ONE dump LAST.json names, and only if the last run was good),
+  `receipt` (read at most 4 kB of JSON, keep six checked fields, write OFFSITE.json). Anything else — another
+  word, any argument, a path — is refused and logged. **The copy is slowed here to 4 MB a second** (their fourth
+  point: it shares the line the orders use); the caller cannot raise it. It runs on the host with the system
+  Python and imports nothing of the platform. The receipt is still not believed on its word: the watcher compares
+  it with the dump's own sha256, and a test stores a receipt with another sha256 and reads AMBER.
+- **`scripts/offsite_pull.ps1`, reworked for what the Windows box turned out to be** (their four points, each
+  taken): no `scp`; a known-hosts file of its own, written once by hand from a fingerprint read on both boxes —
+  the script refuses to start without it and passes `StrictHostKeyChecking=yes`, because `BatchMode` cannot answer
+  the first-connection question; the dump is read as BYTES from the process (PowerShell 5.1's `>` re-encodes a
+  program's output as text and would have damaged every copy — the sha256 check would have refused it nightly);
+  the account is Administrator, the one every service there already uses. **Still NOT TESTED: it was written where
+  there is no Windows.** What is held by a test: it calls no `scp` or `sftp`, and speaks only the door's three words.
+- **`scripts/reply_witness.py`, read-only — our count beside each of theirs.** W1: their 25 one-hour bars (five
+  instruments, one of each class, 26–30 October), found in our table BY THEIR FOUR PRICES, with the stamp we hold
+  each under beside its true hour. W2: which of our VIX timeframes prints December's numbers (20.02 in the hour
+  13 Nov 16:00; 21.57 in the hour 16 Nov 20:00), and five bars from before the roll for them to lay their own
+  beside. W3: v7 signals with the stop on the wrong side, GBPUSD by its stop, whole-cent stops by instrument.
+  W4: the platform's paper lane PLANS (`lane-cells-v2`) on GOLD, US100 and SILVER, by side and by the bias on the
+  plan's first resolved bar, cut FOUR ways — WITH, AGAINST, NEUTRAL, NOT VALID — with n and distinct days in every
+  cell and the Evidence word beside it; for 22–24 Nov, the last 30 days with and without the clock-change week,
+  and all time. W5: first bar, last bar and count of every 1h, 15m and 5m series — the depth a re-send should
+  reach. It SELECTs and prints; a test counts four tables before and after and searches the file for a write.
+- **What this release does NOT do.** It does not fix the slow sweep (`reaction.record_reactions` — still on
+  Shyam's word); it does not send, move or delete a candle; it does not install the off-site pull (the
+  `authorized_keys` line is written only after the Linux box's own `sshd` has been read — runbook L1).
+- **Tests:** `tests/test_offsite_door_5227.py` (26), `tests/test_reply_witness_5227.py` (7),
+  `tests/test_followup_5226.py` (one rewritten). Full suite: 2,109 passed.
+
 ## 5.226 — a nightly backup that is verified, counted and watched; a restore drill in its own container; the candle history audit; the admin notice test
 
 **No schema change. No migration.** No gate, threshold, lane, engine, reporter or ingest route changes; nothing here

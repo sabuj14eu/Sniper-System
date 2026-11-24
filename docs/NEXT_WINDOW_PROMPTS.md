@@ -1083,3 +1083,14 @@ branch and head, the printed version, and which job you understand to be next. T
 > `lane-live-v3` changed; the Evidence Law floors; which K-blocks OPEN_ITEMS says are witnessed; what the candle
 > report says about 1h in the clock-change weeks; and what you will measure first. Then wait for my first task.
 
+### K, added 2026-11-24 (20:14 UTC by that window's clock) — what the same evening changed; read before acting on K
+
+> The bot side replied (`docs/MESSAGE_TO_BOT_SIDE_2026-11-24_B.md` is our answer; the top entry of OPEN_ITEMS and
+> HANDOFF §15ab are the record). Three lines of prompt K above are no longer true as written: (1) the first
+> reading is FIVE SELL with-trend with no win, one GOLD SELL with the bias NEUTRAL (the only winner) and three USTEC
+> BUYs with the bias NEUTRAL — not "six SELL with-trend"; (2) the open question is no longer WHY those were
+> UNKNOWN — all nine were NEUTRAL reads our route answered, none failed — it is whether NEUTRAL should block,
+> which is a gate decided by two populations and never by one morning; (3) the candle plan's step 2 is corrected:
+> on 1h and below a re-send overwrites in place (`CANDLE_HISTORY_2026-11-24.md` §8). 5.227 is a draft. ONE paste
+> is owed before anything else: runbook L1 (read-only). If it is in the chat, read it back first; if it is not,
+> ask for it and hold every number until it is. `record_reactions` is still the first job, still on his word.

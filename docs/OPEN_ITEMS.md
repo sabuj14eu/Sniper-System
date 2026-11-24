@@ -1,3 +1,101 @@
+## 2026-11-24 (20:12 UTC by this window's clock) — THE BOT SIDE REPLIED (Shyam's relay: "Please solve"). A FAULT OF OURS: THE GBPUSD STOP WAS NEVER "BREAK-EVEN" — it was PLACED on the wrong side. BUILT: 5.227, a DRAFT (the health report fails the row again; the backup key opens ONE door; `reply_witness`, read-only). ONE PASTE IS OWED: runbook L1. Nothing on a box was changed; no candle was written, moved or deleted
+
+A note on the time: this window's clock read 19:58 UTC when the bot side's note stamped "20:15 UTC" arrived, so the
+two clocks differ by a quarter of an hour or more. The ORDER is certain — their note, then this entry; the minutes
+are this window's and are not to be laid beside theirs.
+
+What arrived: the bot side's reply to `MESSAGE_TO_BOT_SIDE_2026-11-24.md` (three read-only blocks Shyam ran at
+19:43–19:45 UTC: L1 on Linux with v7 on `main` at `4a7e4e8`; W1 and W2 on Windows, terminal 52834417), and the
+Terminal window's note of 22 Nov. Our answers: `docs/MESSAGE_TO_BOT_SIDE_2026-11-24_B.md`,
+`docs/MESSAGE_TO_TERMINAL_2026-11-24_B.md`. Every count of OURS that they asked for is in ONE read-only paste,
+runbook **L1** — until it is pasted we hold no number of our own for any of it.
+
+- **⚠ A FAULT OF OURS — "a stop moved into profit" was an inference, and wrong.** `v7-GBPUSD:AL-BUY-GBPUSD-1793151900`:
+  their journal row reads stop ASKED 1.3294, stop PLACED **1.33** (`min_pct_floor`), entry 1.32977, closed at 1.33
+  after 514 s, `be_done False`. The stop was above the entry when the order went out: `core/sl_engine.py` rounds
+  every stop to two decimals on every instrument, the R:R check read 2.3 pips of "risk" as 9.61, and the lot was
+  sized on those 2.3 pips — about six times the meant lot. One trade in their whole journal has its stop on the
+  wrong side; all six GBPUSD trades carry a whole-cent stop. **We had read the shape ("cannot exist before the
+  fill"), named it break-even, and changed the health report to excuse it (5.226).** The law this file already
+  holds — never infer from silence — covers it; the new instance is: *a shape that "cannot be" is a finding to
+  ask about, not a category to invent.* 5.227 fails the row again and says what it is. **The health report will
+  print one D3 FAIL until 27 Nov 02:08 UTC; it is a true FAIL and is not to be "fixed" here.** The stop engine's
+  correction (round to the instrument's digits; refuse a wrong-side stop) is the BOT SIDE's and SHYAM's — stops
+  are P0. Not live today by their witness: `AUTO_LIVE_ARM=0`, 113 candidates since 21 Nov 22:00 UTC, 0 sent;
+  `lane-live-v3` places its stop verbatim, 9 of 9.
+- **Corrected in our record of `auto-live-v1`** (the entries of 21 and 24 Nov above say "the lane's 1.0 ATR stop
+  widened to a median 2.90 ATR"): that holds for the route as a whole, NOT for its six GBPUSD trades — they ran
+  the nearest cent. By source, their 64 whole-cent stops are 39 from before 10 October and 25 from `auto-live-v1`
+  (GBPUSD 6 of 6; SILVER 53 of 83 and USDJPY 5 of 37, harmless at those prices; EURUSD 0 of 2).
+- **`auto-live-v1` is paused by `.env`, not inside the script** (their §3, witnessed): `AUTO_LIVE_ARM=0`; the cron
+  line runs every five minutes, writes candidates with `armed: false`, posts nothing. ⚠ `V7_INDEPENDENT_ENGINES`
+  still names `auto-live-v1`: **one line of `.env` re-arms it.** SHYAM's to know; nothing for us to do.
+- **`lane-live-v3`, corrected (replaces the cells of the 18:51 entry below).** 36 distinct plans (38 rows); 9
+  refused AGAINST_BIAS; 29 sent; 20 not placed — **12 because v7 was PAUSED** (its three-losses rule; it paused
+  early on 23 Nov on a −0.76 break-even exit and again today), 5 a slot open, 2 duplicate, 1 the score filter; 9
+  opened and closed, 1 win, net −127.88. **SELL with-trend is n=5, 0 wins, −114.26 (GOLD 2, USTEC 2, SILVER 1);
+  the one winner is a GOLD SELL taken with the bias NEUTRAL (+92.86); the three USTEC BUYs were NEUTRAL too
+  (−106.48).** "Six SELL with-trend, −21.40" was two cells read as one and is withdrawn. Average win +3.45 R (n=1),
+  average loss −0.79 R (n=8), all nine −0.32 R, by money. **CANNOT SEPARATE** — every cell is under 20 and the
+  three USTEC buys are one morning. Theirs to find: one SILVER trade whose two R figures disagree.
+- **✅ THE "UNKNOWN" QUESTION OF 18:51 IS ANSWERED — it was not our route.** All nine candidates carry
+  `bias_word 'neutral'`: our `GET /api/v1/market/desk` answered 200 and SAID neutral, each time. No read failed, no
+  timeout. Our slow sweep did not cause the USTEC buys. (L1 prints nginx's own lines for that user agent as the
+  second witness.) What remains is a different question and a real one: **should a NEUTRAL bias block?** A gate,
+  so: evidence, two populations, not one morning. Our addition — on our rows "not a fresh direction" is TWO
+  facts, the platform SAID neutral and the platform held NO VALID word, and a gate must not answer both with one
+  rule; `reply_witness` W4 cuts four ways (WITH, AGAINST, NEUTRAL, NOT VALID). They will record `bias_why`
+  (append-only; our mirror passes it through unchanged) on Shyam's word.
+- **✅ THE THIRD WITNESS FOR THE CANDLE CLOCK IS MET FOR EVERY CLASS (on their witness).** Three outside events on
+  the terminal, week of 26–30 October: server = UTC + 3 h on USTEC, NVDA, XAUUSD and EURUSD. With Binance on
+  crypto, step 1 of the candle plan is met. Our own read-back of their 25 bars BY PRICE is W1 of L1 — owed.
+- **⚠ A CORRECTION TO OUR OWN CANDLE PLAN** (`docs/CANDLE_HISTORY_2026-11-24.md` §8). Step 2 said a re-sent bar
+  would sit beside each wrong one. On 1h and below it will not: our ingest OVERWRITES the row in that slot. So the
+  re-send is itself the repair, it is NOT reversible from here, and the only rows a tool will ever remove are the
+  leftovers in slots the true series does not use (the kind §3.5 already counts: 251). Depth: what we hold and no
+  deeper (W5). Order: a verified dump → the pilot, **EURUSD 1h only** → `candle_history --symbols EURUSD` against
+  a prediction written before the push → the rest → a NEW versioned rule for the leftovers, written from what the
+  pilot leaves. Terminal depth, their witness: one ask serves at most 50,000 bars; SILVER 1h before June 2018,
+  BTC 1h before February 2021, SILVER 15m of March 2024, BTC 15m of March 2025 and most 5m of March 2026 are not
+  inside it.
+- **VIX — their test is in W2; their remedy is NOT asked for yet.** VIX_Z6 sent to 20 July on three timeframes
+  would, if December's prices differ from the front-month bars we hold before the roll, replace one contract's
+  history with another's in place. Which series the platform calls VIX is SHYAM's choice. W2 prints five of our
+  bars from before the roll; the bot side lays VIX_Z6's beside them.
+- **THE SECOND SERVER'S BACKUP — redesigned on their first point; NOT installed.** The Windows box's `scp` speaks
+  SFTP; an SFTP key that may write a receipt may write any file of its Linux user. The key gets instead ONE forced
+  command, `scripts/offsite_door.py` (three words: `last`, `get`, `receipt`; no path from the caller; the copy
+  slowed to 4 MB a second on our side), with `from=` and `restrict`. `offsite_pull.ps1` is reworked for it and is
+  **still untested on Windows**. The `authorized_keys` line is written from L1's read of this box's `sshd` — the
+  five steps are in the runbook under M, with no block yet. "Backup outside the server" stays **NOT MET**.
+- **Recorded from their §6:** nothing of theirs reads the closed route maps or `/metrics`; `evidence/context` is
+  read by their evidence layer only — six symbols every 900 s, 45 s limit — so today's slow answers are those reads
+  landing on the worker that sweeps; `market/desk` by the layer each pass and by `lane-live-v3` once per symbol
+  on a run with a plan. From their W1: port 5001 is held by the service's own process (pid 4232, since 18 Oct);
+  whether the console copy of the bridge of 21 Nov still exists is NOT shown — nobody signs out of that desktop
+  during a set-up.
+- **The Terminal's note (22 Nov), recorded:** both release-note lines corrected (2.12.0, 2.13.0); its sweep has not
+  run on the box since our repair; its Limit Checklist tab has its own guard against two bars in one daily or 4h
+  slot. Nothing asked. Told: what a 1h chart will do when the re-send runs.
+
+**BUILT — 5.227, a draft pull request against `claude/quirky-davinci-8wvfxd`, NOT merged, NOT on the box** (CHANGELOG
+5.227): the health report's D3 correction; `scripts/offsite_door.py`; `scripts/offsite_pull.ps1` reworked;
+`scripts/reply_witness.py`. No schema change, no gate, no candle.
+
+**OPEN, each with its owner:**
+- **L1 — one read-only paste on the Linux box (SHYAM).** It carries W1–W5 and the read of this box for the key.
+- Then, on his word, in this order and none before L1 is read: the pilot re-send (BOT SIDE runs it) · 5.227's
+  merge and line (OURS to write, after a read of the checkout) · the backup steps M1–M5 (OURS to write; the
+  Windows half is the BOT SIDE's box).
+- **`reaction.record_reactions` — STILL OURS, STILL ON HIS WORD, still not done.** It no longer has the USTEC buys
+  as a reason; it keeps the other two (late evidence, slow pages on the sweeping worker) and the bias read's 15 s
+  limit is still only luck away from it.
+- The leftovers' rule — OURS, after the pilot. · VIX_Z6's bars beside our five — BOT SIDE, then SHYAM's choice.
+- BOT SIDE's and SHYAM's, not ours: the stop engine's correction (P0) · `bias_why` · the SILVER trade's two R
+  figures · the console copy of the bridge · how a file of this repository reaches the Windows box (asked).
+- Unchanged from the entries below: K0b · the Telegram token under #4, then K5 · K6 and K7 on a Saturday ·
+  `evidence/context` profiling · whether the deploy line recreates the hunters.
+
 ## 2026-11-24 (19:06 UTC) — THE CONSOLIDATED REPORT, AS IT STANDS. Shyam opens new windows for the Terminal, the bot side and the UI from here. Docs merged on his word ("can give update command after marge")
 
 Every PASS below was witnessed in a paste of 24 Nov from the box; where it was not, the row says what is owed.
@@ -16,7 +114,7 @@ Every PASS below was witnessed in a paste of 24 Nov from the box; where it was n
 | Host security | **PASS** | all four headers from outside; http → https; old TLS refused; nginx read. Notes: `server_tokens`, no CSP |
 | Live candles | **PASS** | 30 of 30 instruments clean over three days, twice (17:35 and 18:26 UTC) |
 | Historical candles | **VERIFIED — measured, not corrected** | `docs/CANDLE_HISTORY_2026-11-24.md`: 1h, 15m and 5m an hour late in the clock-change weeks (Binance as a clock confirms 1h on 7 of 7 crypto); 1h an hour early in winter on four instruments; 251 stored-twice bars. Nothing deleted, nothing moved |
-| Trading engines | **PASS on what the database shows** | watchers green, signals / decisions / trades flowing, schema MATCH; the one odd signal is a stop moved into profit, asked of the bot side |
+| Trading engines | **PASS on what the database shows** | watchers green, signals / decisions / trades flowing, schema MATCH; the one odd signal is ~~a stop moved into profit, asked of the bot side~~ **a stop PLACED on the wrong side (their journal, 24 Nov) — the bot side's fault to correct; see the entry above** |
 | Page performance | **NOT MEASURED** | runbook K7, a Saturday morning. Known slow: `evidence/context` (23.3 s), `/dashboard` (69.3 s once) |
 
 **What each new window starts from:** the UI / platform window — `docs/NEXT_WINDOW_PROMPTS.md` §K (paste it whole);
@@ -58,6 +156,8 @@ Shyam's pastes of about 18:50–19:00 UTC (K0b from our box; the engine log and 
   (2) is "the bias could not be read" meant to fire like "there is no bias"? The Freshness Law's words are
   UNKNOWN ≠ any direction — and here UNKNOWN is, in effect, permission. That is their gate and his decision; ours
   is to make the route answer fast (the sweep fix) and to say so. Written to them: their note §8.
+
+**(Answered the same evening — see the entry of 20:12 UTC: all nine were NEUTRAL reads; none failed; five SELL with-trend, not six.)**
 
 **OPEN, added:** the sweep fix now has three reasons (late evidence, slow requests, a bias read that can time out)
 — OURS, on his word · the exceptions' type (one paste) · the two answers above (BOT SIDE).

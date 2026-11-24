@@ -190,32 +190,38 @@ def main(argv=None) -> int:
         # A level stored as 0 is "this signal has no such level", never a price: the brain sends tp2 0.0 for a
         # single-target signal, and the first production run of this report called eleven correct BUYs wrong.
         full = [r for r in recent if all((r.entry, r.sl, r.tp1)) and r.direction in ("BUY", "SELL")]
-        wrong, moved = [], []
+        wrong, between = [], []
         for r in full:
             if r.direction == "BUY":
                 ok = r.sl < r.entry < r.tp1 and (not r.tp2 or r.tp2 >= r.tp1)
-                in_profit = r.entry <= r.sl < r.tp1
+                inside = r.entry <= r.sl < r.tp1
             else:
                 ok = r.sl > r.entry > r.tp1 and (not r.tp2 or r.tp2 <= r.tp1)
-                in_profit = r.tp1 < r.sl <= r.entry
+                inside = r.tp1 < r.sl <= r.entry
             line = f"{r.signal_id} {r.system} {r.direction} entry {r.entry} sl {r.sl} tp1 {r.tp1} tp2 {r.tp2}"
             if ok:
                 continue
-            # A stop BETWEEN the entry and the target cannot be placed before the entry is filled — it would be hit at
-            # once. It is a stop that was moved there afterwards (break-even, a trail), reported on a row that arrived
-            # after the trade. The box's one "wrong" signal of 24 Nov was this: a v7 BUY sent already CLOSED with its
-            # stop 2.3 pips above its entry (v7's policy moves the stop to break-even at +1R). It is counted and
-            # named, not failed. A stop beyond the target, or a target on the wrong side, still fails.
-            (moved if in_profit and (not r.tp2 or (r.tp2 >= r.tp1 if r.direction == "BUY" else r.tp2 <= r.tp1)) else wrong).append(line)
+            # v5.227 — A STOP BETWEEN THE ENTRY AND THE TARGET IS A WRONG STOP, NOT A MOVED ONE. 5.226 read the box's
+            # one such row (a v7 BUY, entry 1.32977, sl 1.33, received already closed) as a break-even stop reported
+            # after the trade, and stopped failing it. That was an inference, and it was wrong: the bot side read
+            # its journal and its code on 24 Nov — the stop was 1.33 WHEN THE ORDER WAS PLACED (the stop engine
+            # rounded 1.3294 to two decimals), the break-even move never rewrites the stop v7 reports, and so on
+            # every v7 row `sl` is the stop as placed. No system is known to send a moved stop on this field. So the
+            # row fails again, as the first production run had it, and the line says which kind it is.
+            wrong.append(line)
+            if inside:
+                between.append(line)
         if not full:
             say("NOT TESTED", f"no signal of the last 30 days carries entry, SL and TP1 ({len(recent)} signals in the window)")
         else:
             say("PASS" if not wrong else "FAIL",
                 f"{len(full)} signals carry all three levels; {len(full) - len(wrong)} have the stop and the target on the correct "
                 f"sides of the entry for their direction" + (f"; {len(wrong)} do NOT: " + " | ".join(wrong[:4]) if wrong else ""))
-            if moved:
-                say("INFO", f"of those, {len(moved)} carry a stop MOVED INTO PROFIT (between the entry and the target — only possible "
-                            f"after the fill: break-even or a trail, on a row sent after the trade): " + " | ".join(moved[:3]))
+            if between:
+                say("INFO", f"of the wrong ones, {len(between)} carry the stop BETWEEN the entry and the target. This is NOT a "
+                            f"break-even or trailed stop: v7 reports the stop AS PLACED and never rewrites it (the bot side's "
+                            f"journal and code, 24 Nov) — the order went out with its stop on the wrong side. The sender's to "
+                            f"correct; nothing on this platform changed the row: " + " | ".join(between[:3]))
         say("INFO", f"signals in 30 d without a full set of levels: {len(recent) - len(full)} of {len(recent)} "
                     "(a decision row without levels is normal for some sources; counted, not judged)")
         pc = watcher("payload_contract")

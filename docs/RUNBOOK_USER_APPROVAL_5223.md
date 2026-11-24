@@ -780,6 +780,59 @@ cd /srv/brotherbot && A=$(awk '/MemAvailable/ {print int($2/1024)}' /proc/meminf
 
 Correct: one line per page with its status and seconds. It is the measurement; nothing is judged on the box.
 
+## AFTER THE BOT SIDE'S REPLY OF 24 NOV — L1 (one read-only paste), then the backup pull in five steps
+
+What this stands on: the bot side's three read-only blocks of 24 Nov 19:43–19:45 UTC (their note; our answer is
+`docs/MESSAGE_TO_BOT_SIDE_2026-11-24_B.md`). The Windows box has OpenSSH 9.5, PowerShell 5.1, 91 GB free, runs
+everything as Administrator and can open port 22 here. 5.227 is a DRAFT: L1 reads its tool from the branch and
+leaves the running 5.226 untouched, as H5 did.
+
+### L1 — every number the reply owes, and the read of this box for the backup key (read-only; about a minute)
+
+Linux box.
+
+```
+cd /srv/brotherbot && echo "== 0 · the checkout =="; git rev-parse --abbrev-ref HEAD; git log --oneline -1; git fetch -q origin claude/quirky-shannon-oq04jz && git show FETCH_HEAD:scripts/reply_witness.py | docker compose exec -T app nice -n 19 python -; echo; echo "== L · this box, for the backup key =="; whoami; python3 --version; stat -c '%U:%G %a %n' /srv/brotherbot /srv/brotherbot/backups/nightly "$HOME/.ssh" "$HOME/.ssh/authorized_keys" 2>&1; echo "authorized_keys lines: $(grep -c . "$HOME/.ssh/authorized_keys" 2>/dev/null)"; echo "-- sshd settings that are set:"; grep -hvE '^[[:space:]]*(#|$)' /etc/ssh/sshd_config /etc/ssh/sshd_config.d/*.conf 2>&1; echo "-- this box's host key (public):"; ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub; cat /etc/ssh/ssh_host_ed25519_key.pub; echo "-- the last verified dump:"; cat backups/nightly/LAST.json; echo; ls -l backups/nightly | tail -5; echo "-- who sends the reporter's heartbeats (the Windows box's address as this box sees it):"; tail -n 40000 /var/log/nginx/access.log 2>/dev/null | grep -F '/api/v1/heartbeat' | awk '{print $1}' | sort | uniq -c | sort -rn | head -3; echo "-- lane-live-v3's reads of the desk, as nginx logged them (time, path, status):"; grep -hF 'lane-live-v3' /var/log/nginx/access.log /var/log/nginx/access.log.1 2>/dev/null | awk '{print $4, $7, $9}' | tail -40; echo "== end =="
+```
+
+Correct: any output, ending `== end ==`. It writes nothing: the first part SELECTs (its last line reads "Nothing was
+written"), the second reads files. It prints no secret — the host key shown is the PUBLIC one, and
+`authorized_keys` is only counted. What each part is read for:
+
+- **W1** — 25 lines, one per bar the bot side read from the terminal. "+1 h" on all of them confirms from OUR table
+  that 1h is an hour late in the week of 26–30 October on FX, gold, the index and the stock, as it is on crypto.
+- **W2** — which of our VIX timeframes prints December's numbers; five bars from before the roll for the bot side.
+- **W3** — v7 signals with a stop on the wrong side (their journal says 1), GBPUSD by its stop (theirs: 6 of 6 on
+  a whole cent).
+- **W4** — the platform's paper lane plans in v7's cells, cut four ways by the bias. Counts, not a verdict.
+- **W5** — the first bar of every 1h, 15m and 5m series: the depth of a re-send. It goes to the bot side as it is.
+- **L** — the user and the permissions the key's line will sit under; whether this box's `sshd` allows a key with a
+  forced command (`PubkeyAuthentication`, `AuthorizedKeysFile`, any `Match` block, `AllowUsers`); the host key the
+  Windows box must see; that last night's dump is verified; the Windows box's address for `from=`. If the last two
+  parts print nothing, nginx's log is not readable by this user or lives elsewhere — say so, and the address is
+  asked of the bot side instead.
+
+### M — the backup pull, in five steps. NO BLOCK IS WRITTEN HERE YET: each is written from L1's paste
+
+A line that grants a key is not handed over on the strength of a design. In order, and what each needs first:
+
+1. **5.227 on the box** (the door, `scripts/offsite_door.py`, must exist at the path the key's line names). Its own
+   line, after Shyam's word to merge and a read of the checkout.
+2. **The key, on the Windows box** — made there, no passphrase, in `C:\SignalMeshBackups`, readable by Administrator
+   only; its PUBLIC half is pasted back. The bot side's caution holds for this and every Windows step: until the
+   console copy of the bridge is shown to be gone, nobody signs OUT of that desktop (closing the remote-desktop
+   window is safe).
+3. **`known_hosts`, on the Windows box** — one line, the host key L1 printed, written by hand; the fingerprint the
+   Windows box sees (`ssh-keyscan` there) must equal the one L1 printed here. Two boxes, one fingerprint.
+4. **The key's line, on this box** — `from="<the address L1 printed>",restrict,command="/usr/bin/python3
+   /srv/brotherbot/scripts/offsite_door.py"` and the public key, appended to the user's `authorized_keys` with a
+   copy of the file kept first. Then a test FROM the Windows box that the door refuses: `ssh … ls` must print
+   `REFUSED`.
+5. **The first run by hand, then the task** — `offsite_pull.ps1` once in a PowerShell window (it is untested on
+   Windows: this run is its test); the platform's `backup_freshness` watcher must turn GREEN and name the Windows
+   box; only then a task at 23:45, as Administrator, whose password Shyam types into the Task Scheduler window and
+   nowhere else.
+
 ## IF SOMETHING GOES WRONG
 
 - After S4 and before S5 nothing visible has changed; the columns are inert under the old code.
