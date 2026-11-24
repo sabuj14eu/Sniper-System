@@ -313,6 +313,65 @@ def _upgraded_legs(stored: EventReaction, fresh: EventReaction) -> list[str]:
     return out
 
 
+# v5.228 — THE RECORDER ASKS BEFORE IT MEASURES. Until now every sweep ran `measure_event` for every (event, asset)
+# of the last thirty days — four or five reads of the candle table each — and only THEN looked at the stored row
+# and, almost always, wrote nothing. On the box (24 Nov) that was 204 s of a 332 s sweep, every round, in a thread
+# of one of the four workers: late lane resolution, slow pages on that worker, and a 15-second bias read on the
+# other side that was only luck away from timing out.
+#
+# What may be skipped is decided by `_upgraded_legs` itself, read backwards. A stored row is superseded ONLY when
+#   (a) a macro leg it holds as not-counted (UNKNOWN, PARTIAL, NOTE_PRICE) measures as counted (OK, CONVERTED) now, or
+#   (b) its yield leg reads OK on note-price bars and measures as CONVERTED now.
+# Each needs something on the STORED side — `_legs_that_could_change` — and each needs the fresh leg to come back
+# counted, which `_leg` can only do when the macro symbol has at least one bar around the event. So a stored row
+# whose candidate legs have NO bar in the window any timeframe could read cannot be superseded by any measurement,
+# and it is not measured. Everything else — a pair never recorded, a row whose missing leg now has bars — goes
+# through `measure_event` exactly as before, and `_upgraded_legs` still has the last word.
+#
+# WHAT IS WRITTEN DOES NOT CHANGE: same rows, same values, same rule (`reaction-v1` is not renamed, because no
+# measurement differs). One difference in TIME, said plainly: the macro bars are read once at the start of the
+# pass, so a bar that arrives while the pass is running upgrades its row on the NEXT sweep (a minute later), not
+# this one. `tests/test_reaction_skip_5228.py` holds the implication for every combination of states and runs
+# the old loop beside the new one on the same tables.
+LEG_WINDOW_BEFORE_MIN = 240                    # `_leg`: max(240, h2 * 8) is 240 for both timeframes (h2 = 15 or 30)
+LEG_WINDOW_AFTER_MIN = max(h[1] for h in HORIZONS_BY_TF.values()) + 5      # `_leg`: when + h2 + 5, the widest
+
+
+def _legs_that_could_change(stored: EventReaction) -> list[str]:
+    """The macro symbols whose fresh measurement COULD supersede this stored row — the stored-side half of
+    `_upgraded_legs`. Empty means no measurement of any kind can supersede it."""
+    from app.services.series_identity import NOTE_PRICE, bar_kind
+
+    out = []
+    if stored.dxy_state not in LEG_COUNTS:
+        out.append(DXY)
+    if stored.y10_state not in LEG_COUNTS or (stored.y10_state == "OK" and bar_kind(Y10, stored.y10_base) == NOTE_PRICE):
+        out.append(Y10)
+    return out
+
+
+def _macro_bar_times(db: Session, since, until) -> dict[str, list]:
+    """Every stored bar time of each macro leg, on the timeframes the recorder reads, sorted — ONE read per leg
+    for the whole pass. Times only; no price leaves this function."""
+    out = {}
+    for sym in MACRO_SYMBOLS:
+        rows = (db.query(Candle.ts).filter(Candle.symbol == sym, Candle.tf.in_(PREFERRED_TFS),
+                                           Candle.ts >= since, Candle.ts <= until).all())
+        out[sym] = sorted(aware(ts) for (ts,) in rows)
+    return out
+
+
+def _has_bar_near(times: list, when) -> bool:
+    """Is there any bar inside the widest window `_leg` reads around `when`? A superset of what any one
+    timeframe's read would return, so "no" is certain and "yes" only means: measure and see."""
+    from bisect import bisect_left
+
+    lo = when - timedelta(minutes=LEG_WINDOW_BEFORE_MIN)
+    hi = when + timedelta(minutes=LEG_WINDOW_AFTER_MIN)
+    i = bisect_left(times, lo)
+    return i < len(times) and times[i] <= hi
+
+
 def record_reactions(db: Session, lookback_days: int = 30, now=None) -> int:
     """Write rows for every past event whose window has closed.
 
@@ -334,12 +393,18 @@ def record_reactions(db: Session, lookback_days: int = 30, now=None) -> int:
     measurement stays visible as part of the record. This terminates:
     an upgrade requires a leg to move from non-OK to OK, which can happen
     at most twice per row.
+
+    v5.228 — a stored row that no measurement could supersede is not
+    measured at all (see the block above this function).
     """
     now = now or utcnow()
     events = (db.query(EconomicEvent)
               .filter(EconomicEvent.event_time <= now,
                       EconomicEvent.event_time >= now - timedelta(days=lookback_days))
               .order_by(EconomicEvent.event_time.asc()).all())
+    macro_times = _macro_bar_times(
+        db, now - timedelta(days=lookback_days, minutes=LEG_WINDOW_BEFORE_MIN),
+        now + timedelta(minutes=LEG_WINDOW_AFTER_MIN)) if events else {}
     written = 0
     for ev in events:
         for asset in (ev.affected_symbols or []):
@@ -348,6 +413,10 @@ def record_reactions(db: Session, lookback_days: int = 30, now=None) -> int:
             stored = (db.query(EventReaction)
                       .filter_by(event_id=ev.id, asset=asset, ruleset=RULESET)
                       .order_by(EventReaction.created_at.desc()).first())
+            if stored is not None and not any(
+                    _has_bar_near(macro_times.get(sym, []), aware(ev.event_time))
+                    for sym in _legs_that_could_change(stored)):
+                continue                         # nothing could supersede it: not measured
             row = measure_event(db, ev, asset, now=now)
             if row is None:
                 continue

@@ -337,3 +337,18 @@ The paste's opening lines were cut off: the checkout's branch and head and the v
   can travel in step 3 with the others. Both windows recommend A; it is Shyam's word. (Our tool printed "neither"
   for 4h on the box: it compared the hour's text, and the 4h bar of 14:00 contains 16:00. Corrected in the tool,
   with a test.)
+
+## 10. Addendum — Shyam's word on the pilot and on VIX (24 Nov, 21:40 UTC by this window's clock). NOTHING HAS RUN
+
+- **The pilot has his word** ("so finish 1 to 4 then marge" to this window; "finish 1 to 3" to the bot window). The
+  bot side runs it from its own block; it is not written yet on their side. From the terminal at 21:31:48 UTC:
+  server minus UTC +2.00 h on three 24/7 ticks; EURUSD 1h from server 2024-12-30 06:00 (04:00 UTC) is 11,849
+  bars, 11,848 closed, newest closed server 22:00; the first slot's true bar o 1.04247 h 1.04262 l 1.04243
+  c 1.04254. We hold 11,860 rows to the 19:00 stamp — about 13 more than the terminal has bars, the size of the
+  14 stored-twice rows of §3.5. **A third prediction, added before the push: after it the row at 2024-12-30
+  04:00 UTC holds exactly those four prices.** Not during the platform's update (P1), and not between 22:20 and
+  22:35 UTC, when the nightly dump reads the whole database.
+- **VIX: A** — the fine timeframes follow 4h and 1d (as this window reads his word; both windows recommended it).
+  VIX is sent in step 3 with the other instruments. Nothing of VIX has been sent.
+- **Reporter 1.12.2 (ours, after the pilot):** pages of 49,999 bars, cut by STAMP — a floor date and a ceiling
+  date per ask — so a bar that opens between two pages shifts nothing and "no deeper than we hold" is exact.

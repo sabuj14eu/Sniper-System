@@ -861,14 +861,15 @@ in L1, and if `passwordauthentication` prints `yes` here, root can be tried by p
 Linux box.
 
 ```
-cd /srv/brotherbot && cat backups/nightly/LAST.json; echo; docker compose exec -T app nice -n 19 python -m scripts.candle_history --symbols EURUSD --runs 40
+cd /srv/brotherbot && cat backups/nightly/LAST.json; echo; echo "== EURUSD 1h, the first three rows held =="; docker compose exec -T db psql -U brotherbot -d brotherbot -Atc "select ts, \"open\", high, low, \"close\" from candles where symbol='EURUSD' and tf='1h' order by ts limit 3"; docker compose exec -T app nice -n 19 python -m scripts.candle_history --symbols EURUSD --runs 40
 ```
 
 Correct: any output. It runs from the image already on the box (5.226 has the tool). **Predicted, written before the
 push:** for EURUSD the 4h-against-1h disagreements — 119 four-hour bars late, 595 early on 24 Nov — read 0 or close
 to it; the "stored twice" count on 1h rises from 14 by about one per repaired week, each at a week's first or
 last hour; 15m and 5m are unchanged (they were not sent). If it reads otherwise, nothing else is sent until it is
-explained.
+explained. **A third prediction (24 Nov, from the terminal's own read):** the first row is `2024-12-30 04:00` and holds
+1.04247 | 1.04262 | 1.04243 | 1.04254.
 
 ### M — additions from L1 and from the bot side's note of 20:27 UTC (still no block: the address, the public key and 5.227 on the box come first)
 
@@ -886,6 +887,45 @@ explained.
   with ONE line. `from=` takes the Windows box's public address as the bot side states it.
 - Port 5001 on the Windows box has TWO listeners (the service's process and a console copy, both since 18 Oct —
   the bot side's W3). Nobody signs out of that desktop.
+
+## 5.227 AND 5.228 — P1 and P2. Merged on Shyam's word of 24 Nov ("so finish 1 to 4 then marge")
+
+What P1 stands on: Shyam's paste of L2 (about 21:30 UTC) — the service reports `5.226`, the app container is up and
+healthy, `LAST.json` reads ok. **Its first lines were cut off, as L1's were: the checkout's branch and head were NOT
+read.** So P1 does not take them on trust — it refuses unless the checkout is on `claude/quirky-davinci-8wvfxd`
+with a clean tree, and prints the head before and after. No migration, no `.env` change. It does not touch the
+database, the crontab, the hunters or anything of the bot side's.
+
+**Do not run P1 while the bot side's pilot push is running, and not between 22:20 and 22:35 UTC** (the nightly dump).
+The update replaces the app container; for a minute or two the reporter's posts are not answered.
+
+### P1 — the update to 5.228 (one restart; the old container's log is saved first)
+
+Linux box.
+
+```
+cd /srv/brotherbot && { [ "$(git rev-parse --abbrev-ref HEAD)" = "claude/quirky-davinci-8wvfxd" ] && [ -z "$(git status --short)" ] && echo "head before: $(git log --oneline -1)" && mkdir -p backups/logs && docker compose logs --no-color app 2>&1 | gzip > backups/logs/app-before-5.228-$(date +%Y%m%d-%H%M).log.gz && git pull --ff-only && docker compose build --no-cache app && docker compose up -d app && sleep 60 && docker compose exec -T app python -c "import app; from app.config import get_settings as g; print(app.__version__, g().env, g().base_url)" && echo "head after: $(git log --oneline -1)" && ls -l scripts/offsite_door.py scripts/offsite_pull.ps1 && git status --short && echo "== P1 done =="; } || { echo "STOPPED - a check refused or a step failed; nothing after it ran. Branch: $(git rev-parse --abbrev-ref HEAD). Changed files: $(git status --short | wc -l). Paste everything above."; }
+```
+
+Correct: `head before: dad2b91 …` (or whatever the box holds — it is read here for the first time since the
+afternoon), `Fast-forward`, the build, then `5.228 production https://app.signalmesh.dev`, `head after: …`, the two
+files listed, and `== P1 done ==`. If it prints `STOPPED`, nothing was changed after the line that refused: paste it.
+To go back: read `head before` from this paste and ask — a rollback is a command and gets its own witness.
+
+### P2 — ten minutes after P1: what the sweep takes now, and that the health report tells the truth (read-only)
+
+Linux box.
+
+```
+cd /srv/brotherbot && docker compose exec -T db psql -U brotherbot -d brotherbot -Atc "select name || ' · ' || status || ' · ' || to_char(last_run_at at time zone 'UTC','HH24:MI:SS') || ' UTC · ' || left(detail, 400) from engineering_checks where name in ('backup_freshness','sweep_cadence') order by name"; docker compose logs --since 15m --no-log-prefix app 2>&1 | grep -E "SLOW SWEEP|SLOW PAGE|event reaction recorder" | tail -12 | cut -c1-300; docker compose exec -T app python -m scripts.health_report | grep -E "D3 ·|signals carry all three|BETWEEN the entry" | cut -c1-420; curl -s -o /dev/null -w "download route: %{http_code}\n" https://app.signalmesh.dev/downloads/offsite-pull.ps1.sha256
+```
+
+Correct: `sweep_cadence · … the previous sweep took N s · where: …` — **N is the measurement of 5.228**; on 24 Nov it
+was 332 s with `reaction.record_reactions` 204 s of it, and that name should now be small or absent from the
+line. No number is promised here: a pair that has never produced a row is still asked every sweep, and how many
+the box holds is what this paste shows. Then the D3 lines: **one FAIL, naming `v7-GBPUSD:AL-BUY-GBPUSD-1793151900`
+and saying it is NOT a break-even stop** — that FAIL is true and stays until 27 Nov 02:08 UTC. Then
+`download route: 200`.
 
 ## IF SOMETHING GOES WRONG
 

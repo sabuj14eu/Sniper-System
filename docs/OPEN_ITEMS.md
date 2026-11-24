@@ -1,3 +1,73 @@
+## 2026-11-24 (21:40 UTC by this window's clock) — SHYAM: "so finish 1 to 4 then marge and write to terminal and bot side". DONE: 5.228 BUILT (the slow sweep — the recorder asks before it measures); 5.227 AND 5.228 MERGED (pull request 137); VIX = A; the pilot has his word and all of OUR preconditions. NOT ON THE BOX: the update line P1 is handed over, NOT yet witnessed. ⚠ FOR SHYAM: root can be tried by password from the internet on the Linux box
+
+The four he named are the four this window listed to him at 21:15 UTC: (1) merge 5.227; (2) the pilot re-send;
+(3) VIX A or B, A recommended; (4) the slow-sweep fix. With them came his paste of L2 and the bot window's fourth
+note (21:30 UTC) with a part of its W5. Our answers: `docs/MESSAGE_TO_BOT_SIDE_2026-11-24_D.md`,
+`docs/MESSAGE_TO_TERMINAL_2026-11-24_C.md`.
+
+- **(4) ✅ BUILT — 5.228, `reaction.record_reactions`.** A stored row that no measurement could supersede is no
+  longer measured. **Found while writing it: the cost was not the complete rows but the RETIRED yield leg** —
+  US10Y has no bar since 27 August, so every row of the last thirty days holds an UNKNOWN yield leg and was
+  re-measured every minute for a leg that can never arrive. The pass now reads the macro legs' bar times once and
+  skips a row whose missing legs have no bar near its event. What is written is identical (the old loop runs
+  beside the new one in `tests/test_reaction_skip_5228.py`; the implication is checked for 7,203 combinations of
+  states; a deliberate break fails the test). **NOT claimed: the sweep's new length.** Pairs that never produced
+  a row are still asked every sweep, and the box says how many — runbook P2. Proof of the fix is that paste, not
+  this entry.
+- **(1) ✅ MERGED on his word — pull request 137, 5.227 and 5.228 together,** into `claude/quirky-davinci-8wvfxd`.
+  Full suite before the merge: see the CHANGELOG line. **NOT on the box.** P1 is guarded (branch, clean tree, head
+  printed before and after) because BOTH of tonight's pastes lost their first lines and the checkout's branch and
+  head have not been read since the afternoon.
+- **(3) VIX — A, as this window reads his word** (item 3 was offered as "A or B, A recommended"). The fine
+  timeframes follow 4h and 1d; VIX is sent in step 3 with the other instruments, after the pilot is read. Nothing
+  of VIX has moved; if the reading is wrong he says so and nothing is lost.
+- **(2) THE PILOT — his word is given on both sides; the bot side runs it; it has NOT run.** Ours are met: first
+  stamp 2024-12-30 04:00 UTC, "from T"; the dump of 18:15 UTC verified (L2 read `LAST.json` ok again at about
+  21:30 UTC). From the bot side's W5 (terminal 52834417, 21:31:48 UTC): server minus UTC **+2.00 h** on three
+  crypto ticks; EURUSD 1h from that stamp is **11,848 closed bars** on the terminal (we hold 11,860 — about 13
+  more, the size of our 14 stored-twice rows); the first slot's true bar is 1.04247 / 1.04262 / 1.04243 /
+  1.04254. **Asked of the bot side: not while P1 runs, and not between 22:20 and 22:35 UTC** (the nightly dump).
+  After it: N1.
+- **L2, read back (WITNESSED, about 21:30 UTC; top cut off).** `5.226`; app up 3 h healthy; cryptohunter up 4
+  weeks and stockhunter up 32 h, both "unhealthy" (known, unchanged); `sshd` effective: `pubkeyauthentication
+  yes`, `authorizedkeysfile .ssh/authorized_keys .ssh/authorized_keys2` — the backup key's line will work as
+  designed; `python3` at `/usr/bin/python3`; `LAST.json` ok.
+- **⚠ FOR SHYAM — a security reading, HIS decision, not a fault of tonight's work: `permitrootlogin yes` AND
+  `passwordauthentication yes`.** Anyone on the internet can try root's password on port 22 of the box that holds
+  the platform, the brain and v7. The safe order to close it — never the other way round, or he locks himself
+  out: (1) a key login for his own user that he has SEEN work in a second window; (2) only then
+  `PasswordAuthentication no` and `PermitRootLogin prohibit-password`; (3) reload, with the first window still
+  open. No command is written here: it changes how he reaches his own server and gets its own witness.
+- **The bot side's W5 — only its last part reached us.** Shyam pasted the Windows block into the Linux terminal
+  first; every line failed there as a syntax error or "command not found" — read line by line, nothing ran. In
+  PowerShell the paste we hold starts at the Python part. **Reached us:** the broker's contract — XAGUSD 1,000
+  per 1.00 of price per lot (v7's constant says 5,000), XAUUSD 100, USTEC 1; three tickets' deals, each checking
+  to the cent; the clock; the pilot's count. **Did NOT reach us:** the Windows box's address, `ssh-keyscan`
+  beside our line, the two listeners on 5001, the service's setting names, the reporter's hash against ours, the
+  services' states; and nothing of their L3. So the key's `from=` is STILL not witnessed.
+- **SILVER — the same fact, witnessed twice two months apart.** On 23 Sep the bot session read XAGUSD contract
+  1000 from the terminal and platform 5.98 removed OUR constant (CHANGELOG 5.98; table `instrument_specs`, fed by
+  the reporter's heartbeat since 1.9.0). The same constant stayed in v7's `core/ic_markets.py`. Told to the bot
+  side, with the offer of a read route for the table on their ask. Their correction (five times the SILVER lot)
+  is SHYAM's decision. Ours: no R by money on a SILVER card.
+- **From the bot side's fourth note, recorded:** their two corrections are ON THEIR BOX (v7 at `281cd54`,
+  `sniper-bot` restarted 20:58:51 UTC; the trade of 28 Oct replays to 1.32844 and a BUY with its stop at 1.33
+  is refused). `LANE_LIVE_CELLS` holds BOTH on all four cells — refuse-AGAINST is applied to BUY; known, no gate
+  changed. Reporter 1.12.2: a page of 49,999, and pages cut by STAMP. We asked for the refused candidates in the
+  mirror (a recorder change, his yes, no hurry).
+
+**OPEN, each with its owner:**
+- **SHYAM, next, in this order:** **P1** (the update; not during the pilot, not 22:20–22:35 UTC) → **P2** ten
+  minutes later (the sweep's real length; the D3 FAIL that must be there; the download route) → the bot side's
+  pilot block when it hands it over → **N1**. And, at his own time: the root password login above.
+- **BOT SIDE:** the first half of W5 and L3 (address by two witnesses, host key, reporter hash, services) · the
+  prepare block for the pull script once 5.228 is on the box · the pilot · SILVER and the bridge from their pastes.
+- **OURS:** P2's reading · N1's reading · the key's line and M blocks (after the address and the public key) ·
+  the leftovers' rule (after the pilot) · reporter 1.12.2 by stamp (after the pilot) · intervals in the paper
+  cut · why v7's trade rows carry no stop · a read route for `instrument_specs` if asked.
+- Unchanged: K0b · the Telegram token under #4 · K6 and K7 on a Saturday · `evidence/context` profiling (P2 may
+  answer most of it) · the hunters in the deploy line (both still "unhealthy").
+
 ## 2026-11-24 (21:12 UTC by this window's clock) — ✅ L1 IS PASTED AND READ: THE CLOCK IS SETTLED ON BOTH SIDES (25 of 25 bars one hour late); ✅ THE STOP COUNTS AGREE (1 and 6); VIX IS ALREADY DECEMBER'S AT EVERY PROBED STAMP; "NEUTRAL" WAS LIVE (a test holds it). The bot side's second and third notes are answered. 5.227 gained their corrections; still a DRAFT. Nothing on a box was changed; no candle was written, moved or deleted
 
 Shyam's paste of L1 (W1–W5 and the read of the Linux box) and the bot window's third note (stamped 20:58 UTC),

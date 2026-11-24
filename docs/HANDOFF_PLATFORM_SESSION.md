@@ -1460,6 +1460,29 @@ this is the summary a window working on anything else needs.
 - **Do not change the reporter before the pilot** (the pilot's block compares the live reporter with the file we
   serve). Reporter 1.12.2 — paging and a floor date in `backfill` — is the first job after N1 is read.
 
+## 15ad. ADDENDUM — v5.228 (2026-11-24, 21:40 UTC by this window's clock): MERGED ON HIS WORD, NOT ON THE BOX. READ THIS ONE FIRST, THEN THE TOP ENTRY OF OPEN_ITEMS
+
+- **State.** Pull request 137 is merged into `claude/quirky-davinci-8wvfxd`: 5.227 and 5.228. **The box still
+  prints 5.226** (L2, about 21:30 UTC). The update line is runbook **P1**, handed to Shyam and NOT witnessed; **P2**
+  ten minutes after it is the measurement of the sweep fix. Until P2 is pasted, nothing about the sweep's length
+  is known and nothing is to be said about it.
+- **His four words of tonight, and where each stands:** merge — done; the sweep fix — built (5.228), unmeasured;
+  VIX — A (as read; he corrects it if wrong); the pilot — his word given, every precondition of ours met, the
+  bot side runs it from its own block, then our N1.
+- **The order that must hold:** P1 never while the pilot's push runs (the app container is replaced), and
+  neither between 22:20 and 22:35 UTC (the nightly dump). The reporter file is NOT changed by 5.227 or 5.228, so
+  the pilot's hash check is unaffected by P1.
+- **Still unwitnessed:** the checkout's branch and head (both pastes of tonight lost their first lines — P1 reads
+  them itself and refuses if they are not what it expects); the Windows box's address (the first half of the bot
+  side's W5 did not reach us).
+- **What writing 5.228 taught:** *the obvious skip was the wrong one, and only the box's own shape showed it.* The
+  job as written in prompt K was "skip a row that is complete". On the box no row of thirty days is complete —
+  the yield leg's symbol was retired in August — so that fix would have passed every test and changed nothing in
+  production. Before optimising a loop, ask what its rows look like WHERE IT RUNS, not in the fixture.
+- **For Shyam, not for us to act on:** root can be tried by password on port 22 (`permitrootlogin yes`,
+  `passwordauthentication yes`). The safe order is in OPEN_ITEMS. No command for it is written without its own
+  witness and his word.
+
 ## 16. PASTE THIS AS THE FIRST MESSAGE OF THE NEW WINDOW (written for v5.200, 2026-11-10; the box is at 5.201 — read §15b, and for the two defined jobs use docs/NEXT_WINDOW_PROMPTS.md instead)
 
 > You are continuing the PLATFORM session for the Brother Bot / Sniper System (SignalMesh) — the UI side, plus

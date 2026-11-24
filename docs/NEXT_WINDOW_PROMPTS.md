@@ -1094,3 +1094,14 @@ branch and head, the printed version, and which job you understand to be next. T
 > on 1h and below a re-send overwrites in place (`CANDLE_HISTORY_2026-11-24.md` §8). 5.227 is a draft. ONE paste
 > is owed before anything else: runbook L1 (read-only). If it is in the chat, read it back first; if it is not,
 > ask for it and hold every number until it is. `record_reactions` is still the first job, still on his word.
+
+### K, added again 2026-11-24 (21:40 UTC by that window's clock) — the first job of prompt K is DONE in code and unmeasured on the box
+
+> `record_reactions` is changed (5.228) and merged with 5.227 on Shyam's word; the box prints 5.226 until he pastes
+> runbook P1. Do NOT start from "fix the slow sweep": start from P2's paste — the `sweep_cadence` line is the
+> measurement — and from HANDOFF §15ad. If P1 is not in the chat, the release is not on the box. The candle
+> pilot (EURUSD 1h) has his word and is the bot side's to run; your part is N1 after it, read against the three
+> predictions in `CANDLE_HISTORY_2026-11-24.md` §8 to §10. After N1: the leftovers' rule, then reporter 1.12.2
+> (pages by stamp). Prompt K's "confirm in six lines" still applies; its fifth line now has an answer — the clock
+> is settled.
+

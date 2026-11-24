@@ -1,3 +1,40 @@
+## 5.228 — the reaction recorder asks before it measures (the slow sweep); what it writes does not change
+
+**No schema change. No migration.** No gate, threshold, lane, engine, reporter or ingest route changes; no candle is
+written, moved or deleted. One function of one outcome recorder is changed, and the change cannot alter a row it
+writes. **On Shyam's word of 24 Nov ("so finish 1 to 4 then marge"), merged together with 5.227.**
+
+- **Why.** On the box `reaction.record_reactions` took 204 s of a 332 s sweep (K3, 24 Nov). It ran `measure_event`
+  — four or five reads of the candle table — for EVERY (event, asset) of the last thirty days on every sweep, and
+  only then looked at the stored row and wrote nothing. The sweep runs in a thread of one of the four workers, so
+  that cost was late lane resolution (late evidence), slow pages on that worker (`evidence/context` up to 23.3 s,
+  `/dashboard` 69.3 s once) and a bias read on the bot side whose 15-second limit was only luck away.
+- **Why "skip a complete row" was not enough, found while writing it.** The first design skipped a stored row whose
+  two macro legs are both counted. On the box that skips almost nothing: US10Y is retired (no bar since 27 August),
+  so EVERY row of the last thirty days carries a yield leg that reads UNKNOWN — each one "could still be upgraded"
+  in principle, and each one was re-measured every minute for a leg that can never arrive. The retired leg, not
+  the complete rows, is where the time went.
+- **What it does now.** `_upgraded_legs` is read backwards. A stored row can be superseded only when (a) a leg it
+  holds as not-counted measures as counted now, or (b) its yield leg reads OK on note-price bars and measures as
+  CONVERTED now. Both need the fresh leg to come back counted, and `_leg` can only do that when the macro symbol
+  has at least one bar around the event. So the pass reads the bar TIMES of DXY and US10Y once (5m and 15m, the
+  thirty days), and a stored row whose candidate legs have no bar inside the widest window any timeframe would
+  read (240 minutes before, 35 after) is not measured. Every other pair — never recorded, or with a missing leg
+  that now has bars — goes through `measure_event` exactly as before, and `_upgraded_legs` still decides.
+- **What is written does not change; `reaction-v1` is not renamed.** Same rows, same values. One difference in
+  TIME, said plainly: the macro bars are read at the start of the pass, so a bar that arrives while the pass runs
+  upgrades its row on the next sweep, a minute later, not this one.
+- **What it does NOT fix.** A pair that has never produced a row (an asset with no candles, an event with no bar
+  under it) is still asked every sweep, as before — skipping it could change what is written the day its bars
+  arrive. How many of those the box holds is not known; `sweep_cadence` says after the deploy (runbook P2), and
+  the number it prints is the measurement. Nothing is claimed about the sweep's new length until then.
+- **Tests (`tests/test_reaction_skip_5228.py`, 3):** the implication for every combination of seven stored and
+  seven fresh states on both legs and three kinds of stored yield base (7,203 combinations: whenever the old rule would
+  supersede, the skip names that leg); the window is never narrower than `_leg`'s on either timeframe; and the
+  old loop, copied into the test, run beside the new one over four passes on the same tables — a complete row, a
+  blind row with no feed, a blind row whose feed arrives, a pair never recorded, an open window: identical rows,
+  fewer measured. A deliberate break of the skip fails the first test. Full suite: 2,117 passed.
+
 ## 5.227 — a stop between the entry and the target is a WRONG stop, not a moved one; the second server's backup key opens ONE door; the read-only counts the bot side asked for
 
 **No schema change. No migration.** No gate, threshold, lane, engine, reporter or ingest route changes; nothing here
