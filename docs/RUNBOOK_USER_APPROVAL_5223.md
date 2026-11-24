@@ -199,7 +199,7 @@ database default.
 cd /srv/brotherbot && docker compose up -d app && sleep 60 && docker compose exec -T app python -c "import app; print(app.__version__)" && docker compose exec -T app python -c "import urllib.request as u; print(u.urlopen('http://127.0.0.1:8000/readyz').read().decode())" && docker compose logs --tail 40 app | grep -E "SCHEMA|startup complete|Traceback|Error" 
 ```
 
-Correct: `5.223`, a readiness line with `"ready":true`, `SCHEMA MATCH`, `Application startup complete`, no
+Correct: `5.223`, a readiness line with `"ok":true` and `"schema":"MATCH"`, `Application startup complete`, no
 `Traceback`. Then in the browser: log in as #4 → `/admin/users` shows five Approved and N Pending approval; the
 version chip reads v5.223. If readiness says DOWN, it prints the ALTER lines it is missing: S4 did not run.
 
@@ -304,6 +304,111 @@ How to read it:
    Then **Send test** to your own address: `SENT`, and "Last send: ACCEPTED" on the page after a reload.
 4. Register a throw-away account from a private window. Correct: the "Waiting for approval" page, a notice on
    `/admin` with Approve and Reject (and from @BEMIKbot once step 2 is green). Reject it, then delete it from its page.
+
+## AFTER THE DEPLOY — what ran (pasted by Shyam, 24 Nov) and what is next
+
+S1–S7 ran: `5.223`, `"schema":"MATCH"`, `DONE — removed 60 account(s); left 0`, `keep list intact: YES — [1, 2, 3,
+4, 14]`. P1 ran: host and container reach Telegram in 0.1–0.3 s; the `.env` Brevo key is a different, dead key
+(`401 Key not found`) and the platform does not use it.
+
+## T1 — TELEGRAM WITH THE REAL TOKEN (sends ONE real message per stored token; prints no token)
+
+It also prints branch, head and version: it is the witness for the 5.224 line below.
+
+```
+cd /srv/brotherbot && echo "== branch, head, version ==" && git status -sb | head -3 && git log --oneline -1 && docker compose exec -T app python -c "import app; print(app.__version__)" && docker compose exec -T app python - <<'PY'
+import re
+import time
+import httpx
+from app.database import SessionLocal
+from app.models.platform import TelegramSettings
+from app.models.user import AuditLog
+from app.security import decrypt_secret
+
+db = SessionLocal()
+
+
+def ask(tok, method, payload=None):
+    t0 = time.time()
+    try:
+        r = httpx.post("https://api.telegram.org/bot%s/%s" % (tok, method), json=payload or {}, timeout=40)
+        return r.status_code, r.json(), round(time.time() - t0, 1)
+    except Exception as exc:
+        return None, {"description": "NO ANSWER (" + type(exc).__name__ + ")"}, round(time.time() - t0, 1)
+
+
+print("== what the Telegram page recorded when Send test was pressed (newest 6)")
+rows = db.query(AuditLog).filter_by(action="telegram_test").order_by(AuditLog.id.desc()).limit(6).all()
+for a in rows:
+    print("  ", str(a.created_at)[:19], "user", a.user_id, "|", a.detail)
+if not rows:
+    print("   none — Send test has not been pressed since 5.223 was installed")
+stored = db.query(TelegramSettings).filter(TelegramSettings.bot_token_enc != "").order_by(TelegramSettings.user_id).all()
+print("== tokens stored:", [(t.user_id, t.chat_id or "no chat id", "connected" if t.verified else "not connected") for t in stored] or "NONE")
+shape = re.compile(r"^\d{5,15}:[A-Za-z0-9_-]{30,64}$")
+for tg in stored:
+    print("== user", tg.user_id, "· chat id", tg.chat_id or "none")
+    try:
+        tok = decrypt_secret(tg.bot_token_enc)
+    except Exception:
+        print("   the stored token cannot be read (platform key changed) — paste it again on /telegram")
+        continue
+    if not shape.match(tok):
+        print("   the stored text is NOT a bot token (%d characters) — paste the token again on /telegram" % len(tok))
+        continue
+    st, j, s = ask(tok, "getMe")
+    print("   1. getMe      :", st, "@" + str((j.get("result") or {}).get("username")) if j.get("ok") else j.get("description"), "·", s, "s")
+    if not j.get("ok"):
+        continue
+    st, j, s = ask(tok, "getWebhookInfo")
+    w = j.get("result") or {}
+    print("   2. webhook    :", st, "url set" if w.get("url") else "none", "· pending updates", w.get("pending_update_count"), "· last error", w.get("last_error_message") or "none", "·", s, "s")
+    st, j, s = ask(tok, "getUpdates", {"limit": 30, "timeout": 0})
+    if j.get("ok"):
+        seen = {}
+        for u in j.get("result") or []:
+            m = u.get("message") or u.get("my_chat_member") or {}
+            c = m.get("chat") or {}
+            if c.get("id") is not None:
+                seen[c["id"]] = (c.get("type"), (m.get("text") or "")[:12] if str(m.get("text") or "").startswith("/") else "")
+        print("   3. who wrote to this bot lately (chat id, type, command):", [(k,) + v for k, v in seen.items()] or "nobody in Telegram's buffer", "·", s, "s")
+    else:
+        print("   3. getUpdates :", st, j.get("description"), "·", s, "s")
+    if not tg.chat_id:
+        print("   no chat id is stored — nothing to send to")
+        continue
+    st, j, s = ask(tok, "getChat", {"chat_id": tg.chat_id})
+    print("   4. getChat    :", st, "this bot knows chat %s (%s)" % (tg.chat_id, (j.get("result") or {}).get("type")) if j.get("ok") else j.get("description"), "·", s, "s")
+    st, j, s = ask(tok, "sendMessage", {"chat_id": tg.chat_id, "text": "SignalMesh server test (T1). If you can read this, the bot can write to you."})
+    print("   5. sendMessage:", st, "DELIVERED, message id %s" % (j.get("result") or {}).get("message_id") if j.get("ok") else j.get("description"), "·", s, "s")
+db.close()
+PY
+```
+
+How to read it:
+- **`5. sendMessage: 200 DELIVERED`** and a message from the bot in Telegram → the bot works from this server.
+  Then on `/telegram` press Send test message once: that is what sets "connected". For admin notices, save the
+  same token and chat ID once more while logged in as #4.
+- **`1. getMe: 401 Unauthorized`** → Telegram does not know this token: it was revoked or re-generated in
+  @BotFather after it was pasted here. Paste the current one.
+- **`4. getChat: 400 Bad Request: chat not found`** → this bot has never been written to by chat 6662202325. Open
+  the bot in Telegram, press START, run T1 again. If line 3 lists a DIFFERENT chat id, that number is the right
+  chat ID — the stored one is not yours.
+- **`403 … bot was blocked by the user`** → unblock the bot in Telegram, press START.
+- **`NO ANSWER (ReadTimeout)` on line 1 after 40 s**, while P1 answered in 0.1 s → Telegram stalls for this real
+  bot from this server and not for a made-up token; that is the one case that needs a fix in code, and the paste
+  is the evidence for it.
+
+## THE 5.224 LINE (after the pull request is merged on Shyam's word, and T1 above shows the branch and 5.223)
+
+```
+cd /srv/brotherbot && [ "$(git rev-parse --abbrev-ref HEAD)" = "claude/quirky-davinci-8wvfxd" ] && git pull --ff-only && docker compose build --no-cache app && docker compose up -d app && sleep 60 && docker compose exec -T app python -c "import app; print(app.__version__)" && docker compose exec -T app python -c "from app.services import reg_guard as g; print({d: g.domain_takes_mail(d) for d in ('gmail.com', 'example.com', 'no-such-domain-qzx-5224.com')})"
+```
+
+Correct: `Fast-forward`, the build, `5.224`, and `{'gmail.com': True, 'example.com': False,
+'no-such-domain-qzx-5224.com': False}`. `None` for all three means the server's DNS could not be trusted: nothing
+is being blocked by the domain check, and the app log says why. Then in the browser: `/register` shows the question
+and the button reads "Register — verify by email" within a second; `/admin/registrations` shows the switch OPEN.
 
 ## IF SOMETHING GOES WRONG
 

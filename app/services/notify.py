@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import logging
 import re
+import time
 
 import httpx
 from sqlalchemy.orm import Session
@@ -56,17 +57,35 @@ def _scrub(text: str, bot_token: str) -> str:
     return (text or "").replace(bot_token, "<token>") if bot_token else (text or "")
 
 
-def telegram_call(bot_token: str, method: str, payload: dict | None = None, timeout: float = 10) -> dict:
-    """One Bot API call. Always returns {ok, status, description, result};
-    never raises, never returns or logs the token."""
-    try:
-        resp = httpx.post(f"https://api.telegram.org/bot{bot_token}/{method}",
-                          json=payload or {}, timeout=timeout)
-    except Exception as exc:                     # noqa: BLE001 — "never raises" has to include a stored text
-        # that is not a URL at all (httpx.InvalidURL is not an HTTPError): one such row must not break a fan-out.
-        log.warning("telegram %s failed: %s", method, type(exc).__name__)
-        return {"ok": False, "status": None, "result": None,
-                "description": f"this server could not reach api.telegram.org ({type(exc).__name__})"}
+# v5.224 — methods that only READ may be asked twice; a message may be re-sent
+# only when the first request provably never left (no connection), never after
+# a read timeout — Telegram may have delivered it, and a doubled alert is worse
+# than a reported timeout.
+_READ_ONLY = ("getMe", "getChat", "getWebhookInfo")
+_NEVER_SENT = (httpx.ConnectError, httpx.ConnectTimeout)
+
+
+def telegram_call(bot_token: str, method: str, payload: dict | None = None, timeout: float = 15) -> dict:
+    """One Bot API call. Always returns {ok, status, description, result,
+    seconds, tries}; never raises, never returns or logs the token."""
+    t0, tries, resp, failure = time.monotonic(), 0, None, ""
+    while tries < 2:
+        tries += 1
+        try:
+            resp = httpx.post(f"https://api.telegram.org/bot{bot_token}/{method}",
+                              json=payload or {}, timeout=httpx.Timeout(timeout, connect=6))
+            break
+        except Exception as exc:                 # noqa: BLE001 — "never raises" has to include a stored text
+            # that is not a URL at all (httpx.InvalidURL is not an HTTPError): one such row must not break a fan-out.
+            failure = type(exc).__name__
+            log.warning("telegram %s failed (try %d): %s", method, tries, failure)
+            if not (method in _READ_ONLY or isinstance(exc, _NEVER_SENT)):
+                break
+    seconds = round(time.monotonic() - t0, 1)
+    if resp is None:
+        return {"ok": False, "status": None, "result": None, "seconds": seconds, "tries": tries,
+                "description": f"this server got no answer from api.telegram.org ({failure}, {seconds} s, "
+                               f"{tries} attempt{'s' if tries > 1 else ''})"}
     try:
         body = resp.json()
     except ValueError:
@@ -75,7 +94,8 @@ def telegram_call(bot_token: str, method: str, payload: dict | None = None, time
     desc = _scrub(str(body.get("description") or ("" if ok else f"HTTP {resp.status_code}")), bot_token)[:300]
     if not ok:
         log.warning("telegram %s refused: HTTP %s %s", method, resp.status_code, desc)
-    return {"ok": ok, "status": resp.status_code, "description": desc, "result": body.get("result")}
+    return {"ok": ok, "status": resp.status_code, "description": desc, "result": body.get("result"),
+            "seconds": seconds, "tries": tries}
 
 
 def send_telegram(bot_token: str, chat_id: str, text: str) -> bool:
@@ -84,15 +104,23 @@ def send_telegram(bot_token: str, chat_id: str, text: str) -> bool:
 
 
 def telegram_test(bot_token: str, chat_id: str, text: str) -> dict:
-    """The connection test, in the order a person would check it: is the
-    token a bot (getMe), then can that bot write to this chat (sendMessage —
-    a REAL message; "connected" is never claimed from getMe alone).
+    """The connection test, in the order a person would check it:
+      1. token ..... is this text a bot?               (getMe)
+      2. chat ...... does that bot know this chat?     (getChat — it does once START was pressed)
+      3. message ... a REAL message to that chat       (sendMessage)
+    "Connected" is claimed by step 3 alone, never by 1 or 2.
 
-    Returns {ok, stage, bot, detail, hint, asked}: `stage` is where it
+    Returns {ok, stage, bot, detail, hint, asked, steps}: `stage` is where it
     stopped (token | chat | network | sent); `asked` says whether Telegram
     answered at all, and only then is `detail` Telegram's own sentence;
-    `hint` is what to do about it."""
-    out = {"ok": False, "stage": "token", "bot": "", "detail": "", "hint": "", "asked": False}
+    `hint` is what to do about it; `steps` is each step's own answer and
+    seconds, for the page to show all three lines."""
+    out = {"ok": False, "stage": "token", "bot": "", "detail": "", "hint": "", "asked": False, "steps": []}
+
+    def step(name: str, res: dict, good: str) -> None:
+        out["steps"].append({"step": name, "ok": res["ok"], "seconds": res["seconds"],
+                             "said": good if res["ok"] else res["description"]})
+
     chat_id = (chat_id or "").strip()
     problem = token_problem(bot_token)
     if problem:
@@ -101,43 +129,56 @@ def telegram_test(bot_token: str, chat_id: str, text: str) -> dict:
         return out
     me = telegram_call(bot_token, "getMe")
     out["asked"] = me["status"] is not None      # `detail` is Telegram's sentence only when Telegram answered
+    out["bot"] = "@" + str((me["result"] or {}).get("username") or "?") if me["ok"] else ""
+    step("token", me, f"valid — the bot is {out['bot']}")
     if not me["ok"]:
         out["detail"] = me["description"]
         if me["status"] is None:
             out["stage"] = "network"
-            out["hint"] = "The token was not tested: the request never reached Telegram. Try again in a minute."
+            out["hint"] = ("The token was not tested: Telegram did not answer this server. Try again in a minute; "
+                           "if it repeats, the problem is between this server and Telegram, not your token.")
         else:
             out["hint"] = ("Telegram does not recognise this token. Copy it again from @BotFather "
                            "(/mybots → your bot → API Token) and paste it here; if the token was "
                            "revoked there, only the newest one works.")
         return out
-    out["bot"] = "@" + str((me["result"] or {}).get("username") or "?")
     out["stage"] = "chat"
     if not chat_id:
         out["detail"] = "no chat ID"
         out["hint"] = f"The token is valid ({out['bot']}). Enter your chat ID, then test again."
         return out
+
+    def chat_hint(res: dict) -> str:
+        low = res["description"].lower()
+        if res["status"] is None:
+            out["stage"] = "network"
+            return "The token is valid, but Telegram did not answer the next request. Try again in a minute."
+        if "chat not found" in low or "initiate conversation" in low:
+            return (f"The token is valid ({out['bot']}), but Telegram has no chat {chat_id} for this bot. "
+                    f"A bot cannot write first: open Telegram, find {out['bot']}, press START (or send "
+                    "/start), then test again. If it still fails the chat ID is not yours — @userinfobot "
+                    "shows the right number.")
+        if "blocked" in low:
+            return f"You blocked {out['bot']} in Telegram. Unblock it, press START, then test again."
+        if "deactivated" in low:
+            return "That Telegram account is deactivated."
+        return f"The token is valid ({out['bot']}); Telegram refused with the words above."
+
+    chat = telegram_call(bot_token, "getChat", {"chat_id": chat_id})
+    kind = str((chat["result"] or {}).get("type") or "chat")
+    step("chat", chat, f"known to the bot ({kind} {chat_id})")
+    if not chat["ok"]:
+        out["detail"] = chat["description"]
+        out["hint"] = chat_hint(chat)
+        return out
     sent = telegram_call(bot_token, "sendMessage", {"chat_id": chat_id, "text": text, "parse_mode": "HTML"})
+    step("message", sent, "delivered")
     out["detail"] = sent["description"]
     if sent["ok"]:
         out.update(ok=True, stage="sent", detail="message delivered",
                    hint=f"{out['bot']} sent a message to chat {chat_id} — look in Telegram.")
         return out
-    low = sent["description"].lower()
-    if sent["status"] is None:
-        out["stage"] = "network"
-        out["hint"] = "The token is valid, but the message request never reached Telegram. Try again in a minute."
-    elif "chat not found" in low or "initiate conversation" in low:
-        out["hint"] = (f"The token is valid ({out['bot']}), but Telegram has no chat {chat_id} for this bot. "
-                       f"A bot cannot write first: open Telegram, find {out['bot']}, press START (or send "
-                       "/start), then test again. If it still fails the chat ID is not yours — @userinfobot "
-                       "shows the right number.")
-    elif "blocked" in low:
-        out["hint"] = f"You blocked {out['bot']} in Telegram. Unblock it, press START, then test again."
-    elif "deactivated" in low:
-        out["hint"] = "That Telegram account is deactivated."
-    else:
-        out["hint"] = f"The token is valid ({out['bot']}); Telegram refused the message with the words above."
+    out["hint"] = chat_hint(sent)
     return out
 
 

@@ -1279,6 +1279,30 @@ Read this after §15b; where it disagrees with older sections, this wins.
 - **Not done, and said:** no real Telegram message was delivered and no Brevo call was made from this window
   (this container cannot reach either). The Postgres rehearsal is a rehearsal.
 
+## 15z. ADDENDUM — v5.224 (2026-11-24 (11:35 UTC)): THE REGISTRATION GUARD. 5.223 IS ON THE BOX; 5.224 IS A DRAFT. READ THIS ONE FIRST
+
+- **State.** The box prints 5.223 (pasted 24 Nov), the purge removed 60, five accounts remain. 5.224 (the guard,
+  the Registration Closed switch, the three-step Telegram test) is a draft pull request against
+  `claude/quirky-davinci-8wvfxd`; merge on Shyam's word, then the standard line — its only schema change is one
+  new table that `create_all` makes. Shyam's standing word: no PR subscription, no check-ins; speak when he writes.
+- **Next act is his:** T1 in `docs/RUNBOOK_USER_APPROVAL_5223.md` (Telegram with the real token; it also prints
+  branch, head and version, so it is the witness for the 5.224 line).
+- **What a registration is now:** form post → the guard (`services/reg_guard.py`; a refusal is one log row and
+  nothing else) → a `users` row, PENDING_APPROVAL, and one code email → the code comes back → every admin is told
+  → an admin approves. `/admin/registrations` is the guard's log and the switch.
+- **A test that registers through the form** merges `conftest.registration_fields()` into its data and calls
+  `clear_registration_log()` first — every test client is one network address and the guard counts per address.
+- **Laws this window paid for:**
+  1. A check that can say "no" needs a control that proves it can say "yes". The DNS reader refused gmail.com in
+     the build container because the resolver there says NXDOMAIN to everything; it now asks a control question
+     first and reads such a resolver as UNKNOWN.
+  2. Stopping the consequence is not stopping the cause. 5.223 kept the bots out and left the form posting, the
+     rows and the mails; the witness numbers (57, then 60) are what showed it.
+  3. A route that sends mail to an address somebody TYPED is a mail relay until it checks that the address is
+     one of ours. `/verify/resend` was one.
+  4. A probe with a made-up credential proves the road, not the door. P1 showed the box reaches Telegram; it
+     cannot show what Telegram says to the real token. Say which of the two a probe measured.
+
 ## 16. PASTE THIS AS THE FIRST MESSAGE OF THE NEW WINDOW (written for v5.200, 2026-11-10; the box is at 5.201 — read §15b, and for the two defined jobs use docs/NEXT_WINDOW_PROMPTS.md instead)
 
 > You are continuing the PLATFORM session for the Brother Bot / Sniper System (SignalMesh) — the UI side, plus

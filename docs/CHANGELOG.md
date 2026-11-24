@@ -1,3 +1,70 @@
+## 5.224 — THE REGISTRATION GUARD: a bot's form post creates nothing and mails nobody; the emergency Registration Closed switch; the Telegram test checks the chat before it sends
+
+**One new table, `registration_attempts`, created by `create_all` at start — no ALTER, no migration to run.** No gate,
+threshold, lane, engine, reporter or ingest route changes; nothing here reads a signal or a level. The approval
+system of 5.223 is unchanged: an admin still decides every account.
+
+    cd /srv/brotherbot && git pull --ff-only && docker compose build --no-cache app && docker compose up -d app && sleep 60 && docker compose exec -T app python -c "import app; print(app.__version__)"
+
+- **Why (Shyam, 2026-11-24).** 5.223 on the box removed sixty accounts — three more had registered between the
+  witness and the purge. None ever verified an address; all were form posts. 5.223 kept them out; it did not stop
+  the form: each post still wrote a `users` row and made the platform send one code email through Brevo to an
+  address nobody had proven. His order: registration stays OPEN for real people; a suspicious post creates no
+  pending account and spends no email; refusals are logged for the admin; an emergency switch closes registration.
+- **The guard** (`app/services/reg_guard.py`, `reg-guard-v1`) runs before a user row exists and before any email.
+  A refusal writes one `registration_attempts` row and nothing else. In order: the admin's switch · a flood stop ·
+  two HONEYPOT inputs nobody sees · the form's SIGNED TICKET (absent, forged, older than two hours, posted sooner
+  than four seconds after the form was served, or already used) · a PROOF the page's script computes in the
+  browser (about 260,000 short hashes, a third of a second; a client that does not run the page has no answer) ·
+  posts per network address per hour · the visible QUESTION ("what is 4 + 7?"), bound into the ticket · the
+  ADDRESS (syntax; reserved names; a built-in list of 204 disposable-mail domains; the admin's own block list;
+  and whether the domain can receive mail at all — MX, else an address record — asked of DNS) · one address named
+  at most three times a day · three accepted registrations per network address per day · twenty verification
+  emails an hour for the whole platform. The counts are read from the log table, so the four workers share them
+  (the old in-process "5 an hour" was up to twenty).
+- **No outside service.** The bot protection is the ticket, the proof and the question — "CAPTCHA or equivalent".
+  No visitor is sent to a third party and no key is needed. Said plainly: it stops form-posting bots, which is
+  what the sixty were; a bot that drives a real browser and reads the question can pass, and then still has to
+  verify a real mailbox and be approved by an admin. A third-party CAPTCHA is one template block away if it comes
+  to that; it needs Shyam's own site key.
+- **What the page says.** A reason a person can fix is said in words (the answer, the address, a limit, closed).
+  A bot signature gets one sentence that names no check, with the attempt's number (`R-123`) for a real person to
+  quote. It never says "code sent" when none was — that was the v4.92 fault and is not repeated to fool a bot.
+- **A resolver needs a second witness too.** The DNS check believes "this domain does not exist" only from a
+  resolver that can, in the same minutes, find gmail.com's mail servers. Found while testing: the build
+  container's resolver answers NXDOMAIN to everything, and the first version of the check would have refused
+  gmail.com. A resolver like that now reads UNKNOWN, and UNKNOWN never blocks a registration.
+- **The admin is told when the address is VERIFIED, not at the form post.** A registration is complete when its
+  mailbox is proven; that is when the notice (in-app, and on the admin's own Telegram bot) is sent, and only
+  verified registrations are in the "decide now" panel and the menu badge. Changed from 5.223, which told the
+  admin at the post — with bots posting, that would have been a notice per bot.
+- **`/admin/registrations`** (menu: Registration guard): the switch; accepted and refused counts for 24 h and
+  7 d, by reason; the most refused addresses; the last 200 posts with reason, address typed, network address and
+  browser; the domain lists; and the registrations that passed and never verified, with a button that removes
+  those older than N days — an admin's press, each removal audited through `delete_user`, never a timer.
+- **Registration Closed** — `registration_open = off`, switched on `/admin/registrations` and on the Super Admin
+  page, audited (`registration_switch`). Closed: the form is not drawn and a post is refused on the server.
+  Accounts that exist are not touched.
+- **Two holes closed on the way.** `POST /verify/resend` mailed a code to ANY address typed into it, account or
+  not — an open door for spending Brevo mails on strangers; it now sends only to an account still waiting to
+  verify, with a limit per asking address as well as per mailbox. And a phone number alone is no longer a
+  registration: its code went nowhere (no SMS provider), so such a row could never be verified.
+- **Telegram** (`notify.telegram_test`). On 2026-11-24 the box reached Telegram from host and container in 0.1 s
+  (P1), so the `ReadTimeout` of 23 Nov is not a standing network fault; what the stored token and chat answer is
+  T1 in the runbook, not yet pasted. In code: the test is now three steps and shows all three with Telegram's
+  own words and seconds — token (`getMe`), chat (`getChat`: does this bot know this chat, i.e. was START
+  pressed), message (a real `sendMessage`). A read-only call is asked twice before "no answer"; a message is
+  re-sent only when the first request provably never left. "Connected" is still set by a delivered message alone.
+- Tests: `tests/test_registration_guard_5224.py` (17 tests, 37 cases) — for every refusal: no user row, no email, no notice, one
+  log row with its reason; a real post passes; a ticket works once; the address checks; the DNS reader on
+  real-shaped replies and its second witness; the limits per address, per mailbox and platform-wide; the flood
+  stop; the switch (and that a non-admin cannot press it); the resend route; the admin page; the unverified
+  clean-up. Existing registration tests now post what a browser posts (`conftest.registration_fields`).
+  Driven in a headless browser as well: the proof computed in 0.33 s, the honeypot box off-screen and out of the
+  tab order, a too-fast post, a fill-every-field bot and a bare form post all refused with no row in `users`.
+- **Not verified, and said:** the DNS check against a real resolver (this container has none that tells the
+  truth) — the line after the deploy prints three domains; and no Telegram message was delivered from here.
+
 ## 5.223 — REGISTRATION IS A REQUEST AN ADMIN DECIDES; a user opens a short list of pages; the Telegram test says what Telegram said
 
 **SCHEMA CHANGE — four columns on `users`.** `approval_status VARCHAR(24) NOT NULL DEFAULT 'PENDING_APPROVAL'`,

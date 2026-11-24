@@ -126,21 +126,41 @@ def test_registration_is_pending_notifies_admins_and_opens_nothing(client, monke
     db.commit()
     db.close()
 
+    from tests.conftest import clear_registration_log, registration_fields
+
+    clear_registration_log()
+    db = SessionLocal()
+    notes_before = db.query(Notification).filter_by(user_id=admin_id, type="registration").count()
+    db.close()
     c = TestClient(app)
     # the form cannot ask for a role, a status or an access level: no public admin registration
-    r = c.post("/register", data={"email": "stranger@approval.test", "phone": "+48500600700", "password": PW,
+    r = c.post("/register", data={"email": "stranger@approval-test.org", "phone": "+48500600700", "password": PW,
                                   "name": "Eve <b>& Co", "country": "Poland", "role": "superadmin",
                                   "approval_status": "APPROVED", "access_level": "full", "is_admin": "1",
-                                  "accept_terms": "1", "accept_risk": "1"}, follow_redirects=False)
+                                  "accept_terms": "1", "accept_risk": "1", **registration_fields()},
+               follow_redirects=False)
     assert r.status_code == 302 and "/verify" in r.headers["location"]
 
     db = SessionLocal()
-    u = db.query(User).filter_by(email="stranger@approval.test").first()
+    u = db.query(User).filter_by(email="stranger@approval-test.org").first()
     assert u.approval_status == "PENDING_APPROVAL" and u.approval_by_id is None and not u.has_access
     assert u.role == "user" and u.access_level == "standard" and not u.is_admin
+    # v5.224 — until the emailed code comes back this is a form post from an unproven mailbox:
+    # no admin notice, no Telegram message, and it is not in the "decide now" panel.
+    assert db.query(Notification).filter_by(user_id=admin_id, type="registration").count() == notes_before
+    assert sent == []
+    db.close()
+
+    # the emailed code proves the mailbox and nothing else: no cookie, no page — and NOW the admins are told
+    r = c.post("/verify", data={"dest": "stranger@approval-test.org", "code": "515151"}, follow_redirects=False)
+    assert r.status_code == 200 and "Waiting for approval" in r.text and "bb_session" not in r.cookies
+    assert "bb_session" not in c.cookies
+
+    db = SessionLocal()
     note = db.query(Notification).filter_by(user_id=admin_id, type="registration").order_by(Notification.id.desc()).first()
     assert note is not None, "the admin was not told"
-    for piece in ("Eve <b>& Co", "stranger@approval.test", "+48500600700", "Poland", "PENDING_APPROVAL",
+    assert db.query(Notification).filter_by(user_id=admin_id, type="registration").count() == notes_before + 1
+    for piece in ("Eve <b>& Co", "stranger@approval-test.org", "+48500600700", "Poland", "PENDING_APPROVAL",
                   f"/admin/users/{u.id}", "UTC"):
         assert piece in note.body, piece
     assert db.query(Notification).filter_by(user_id=u.id).count() == 0     # the registrant is not an admin
@@ -148,18 +168,14 @@ def test_registration_is_pending_notifies_admins_and_opens_nothing(client, monke
 
     # the admin's OWN bot carries it — no new bot — and a stranger's "<" cannot break Telegram's HTML
     assert len(sent) == 1 and sent[0][0] == GOOD_TOKEN and sent[0][1] == "6662202325"
-    assert "Eve &lt;b&gt;&amp; Co" in sent[0][2] and "<b>&" not in sent[0][2] and "stranger@approval.test" in sent[0][2]
+    assert "Eve &lt;b&gt;&amp; Co" in sent[0][2] and "<b>&" not in sent[0][2] and "stranger@approval-test.org" in sent[0][2]
 
-    # the emailed code proves the mailbox and nothing else: no cookie, no page
-    r = c.post("/verify", data={"dest": "stranger@approval.test", "code": "515151"}, follow_redirects=False)
-    assert r.status_code == 200 and "Waiting for approval" in r.text and "bb_session" not in r.cookies
-    assert "bb_session" not in c.cookies
     for path in ("/dashboard", "/desk", "/chart/levels.json?symbol=GOLD", "/signals"):
         g = c.get(path, follow_redirects=False)
         assert g.status_code == 302 and "/login" in g.headers["location"], path
 
     # a correct password is still not a session, and the attempt is on record
-    r = c.post("/login", data={"phone": "stranger@approval.test", "password": PW}, follow_redirects=False)
+    r = c.post("/login", data={"phone": "stranger@approval-test.org", "password": PW}, follow_redirects=False)
     assert r.status_code == 200 and "Waiting for approval" in r.text and "bb_session" not in c.cookies
     db = SessionLocal()
     assert db.query(AuditLog).filter_by(user_id=u.id, action="login_denied").count() == 1
@@ -167,7 +183,7 @@ def test_registration_is_pending_notifies_admins_and_opens_nothing(client, monke
     db.close()
 
     # the wrong password learns nothing about the account's status
-    r = c.post("/login", data={"phone": "stranger@approval.test", "password": "wrong-one"})
+    r = c.post("/login", data={"phone": "stranger@approval-test.org", "password": "wrong-one"})
     assert "Invalid email/phone or password" in r.text and "approval" not in r.text.lower()
 
 
@@ -673,18 +689,24 @@ def test_telegram_test_reports_telegrams_own_words_at_each_stage(monkeypatch):
     calls.clear()
     _fake_telegram(monkeypatch, {
         "getMe": _Resp(200, {"ok": True, "result": {"username": "BEMIKbot"}}),
-        "sendMessage": _Resp(400, {"ok": False, "description": "Bad Request: chat not found"})}, calls)
+        "getChat": _Resp(400, {"ok": False, "description": "Bad Request: chat not found"})}, calls)
     out = telegram_test(GOOD_TOKEN, "6662202325", "hi")
     assert not out["ok"] and out["stage"] == "chat" and out["bot"] == "@BEMIKbot"
     assert out["detail"] == "Bad Request: chat not found" and "START" in out["hint"] and "6662202325" in out["hint"]
+    assert [c[0] for c in calls] == ["getMe", "getChat"]                 # no message is attempted to an unknown chat
+    assert [(s["step"], s["ok"]) for s in out["steps"]] == [("token", True), ("chat", False)]
 
     calls.clear()
     _fake_telegram(monkeypatch, {
         "getMe": _Resp(200, {"ok": True, "result": {"username": "BEMIKbot"}}),
+        "getChat": _Resp(200, {"ok": True, "result": {"id": 6662202325, "type": "private"}}),
         "sendMessage": _Resp(200, {"ok": True, "result": {"message_id": 1}})}, calls)
     out = telegram_test(GOOD_TOKEN, "6662202325", "hi")
-    assert out["ok"] and out["asked"] and out["stage"] == "sent" and [c[0] for c in calls] == ["getMe", "sendMessage"]
-    assert calls[1][1]["chat_id"] == "6662202325" and calls[1][1]["text"] == "hi"      # a real message, to that chat
+    assert out["ok"] and out["asked"] and out["stage"] == "sent"
+    assert [c[0] for c in calls] == ["getMe", "getChat", "sendMessage"]
+    assert calls[2][1]["chat_id"] == "6662202325" and calls[2][1]["text"] == "hi"      # a real message, to that chat
+    assert [(s["step"], s["ok"]) for s in out["steps"]] == [("token", True), ("chat", True), ("message", True)]
+    assert all(isinstance(s["seconds"], float) for s in out["steps"])
     assert GOOD_TOKEN not in json.dumps(out)
 
     # a wrong shape is never sent anywhere
@@ -719,6 +741,7 @@ def test_the_telegram_page_saves_what_is_typed_tests_for_real_and_never_shows_th
     calls = []
     _fake_telegram(monkeypatch, {
         "getMe": _Resp(200, {"ok": True, "result": {"username": "BEMIKbot"}}),
+        "getChat": _Resp(200, {"ok": True, "result": {"id": 6662202325, "type": "private"}}),
         "sendMessage": _Resp(200, {"ok": True, "result": {"message_id": 7}})}, calls)
     r = c.post("/telegram/test", data={"bot_token": f"  {GOOD_TOKEN} ", "chat_id": " 6662202325 "},
                headers={"X-Requested-With": "fetch"})
@@ -749,6 +772,7 @@ def test_the_telegram_page_saves_what_is_typed_tests_for_real_and_never_shows_th
     # Telegram refuses the chat: the page gets Telegram's sentence, and "connected" is withdrawn
     _fake_telegram(monkeypatch, {
         "getMe": _Resp(200, {"ok": True, "result": {"username": "BEMIKbot"}}),
+        "getChat": _Resp(200, {"ok": True, "result": {"id": 6662202325, "type": "private"}}),
         "sendMessage": _Resp(403, {"ok": False, "description": "Forbidden: bot can't initiate conversation with a user"})}, calls)
     r = c.post("/telegram/test", data={"bot_token": "", "chat_id": "6662202325"}, follow_redirects=False)
     assert r.status_code == 302 and "err=" in r.headers["location"]

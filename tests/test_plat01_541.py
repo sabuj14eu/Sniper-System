@@ -47,9 +47,12 @@ def test_register_refused_by_a_constraint_is_an_error_message_not_a_500(client):
         top = cx.execute(text("SELECT COALESCE(MAX(user_id), 0) FROM bot_settings")).scalar()
         cx.execute(text(f"CREATE UNIQUE INDEX plat01_stray ON bot_settings (user_id) WHERE user_id > {top}"))
     try:
+        from tests.conftest import clear_registration_log, registration_fields
+
+        clear_registration_log()
         r = client.post("/register", data={
             "email": "plat01@example.com", "password": "plat01pass", "name": "Plat01",
-            "accept_terms": "on", "accept_risk": "on"})
+            "accept_terms": "on", "accept_risk": "on", **registration_fields()})
         assert r.status_code == 200
         assert "database refused it" in r.text
         assert "Nothing" in r.text

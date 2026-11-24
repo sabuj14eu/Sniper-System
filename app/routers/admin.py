@@ -44,9 +44,12 @@ def _page(request: Request, name: str, user: User, active: str, **ctx):
 
 def _pending_rows(db: Session) -> list[User]:
     """v5.223 — the registrations waiting for a decision, oldest first, for
-    the notification panel (admin dashboard, Users, Notifications centre)."""
-    return (db.query(User).filter_by(approval_status="PENDING_APPROVAL")
-            .order_by(User.id.asc()).limit(100).all())
+    the notification panel (admin dashboard, Users, Notifications centre).
+    v5.224: those with a VERIFIED address; a form post nobody confirmed is on
+    /admin/registrations."""
+    from app.services.user_admin import pending_rows
+
+    return pending_rows(db)
 
 
 # --- dashboard -------------------------------------------------------------
@@ -281,6 +284,65 @@ def impersonate(uid: int, request: Request, db: Session = Depends(get_db), user:
     resp.set_cookie(SESSION_COOKIE, create_session_token(target.id, target.role, sid),
                     httponly=True, samesite="lax", secure=get_settings().cookie_secure, max_age=3600)
     return resp
+
+
+# --- 🛡 Registration guard (v5.224) ---------------------------------------
+# The admin's reading of services/reg_guard.py: the emergency switch, what
+# the guard refused and why, the domains the admin blocks or vouches for, and
+# the registrations still waiting for their owner to confirm an address.
+
+@router.get("/registrations")
+def registrations_page(request: Request, db: Session = Depends(get_db), user: User = Depends(admin_user)):
+    from app.models.platform import RegistrationAttempt
+    from app.services import reg_guard
+    from app.services.user_admin import unverified_pending
+
+    attempts = db.query(RegistrationAttempt).order_by(RegistrationAttempt.id.desc()).limit(200).all()
+    return _page(request, "registrations", user, "registrations", guard=reg_guard.summary(db),
+                 attempts=attempts, unverified=unverified_pending(db),
+                 blocked=_get_setting(db, "reg_blocked_domains", ""),
+                 allowed=_get_setting(db, "reg_allowed_domains", ""),
+                 builtin=len(reg_guard.DISPOSABLE), limits=reg_guard,
+                 msg=request.query_params.get("msg"))
+
+
+@router.post("/registrations/switch")
+def registrations_switch(request: Request, state: str = Form(...), db: Session = Depends(get_db),
+                         user: User = Depends(admin_user)):
+    """The emergency switch. `off` closes registration for everyone at once:
+    the form is not drawn and a post is refused on the server. Audited."""
+    if state not in ("on", "off"):
+        raise HTTPException(400, "state is on or off")
+    _set_setting(db, "registration_open", state)
+    audit(db, "registration_switch", "OPEN" if state == "on" else "CLOSED",
+          actor=f"admin:{user.id}", request=request, commit=False)
+    db.commit()
+    return RedirectResponse("/admin/registrations?msg=" + quote(
+        "Registration is OPEN." if state == "on" else
+        "Registration is CLOSED — nobody can register until you open it again."), status_code=302)
+
+
+@router.post("/registrations/domains")
+def registrations_domains(request: Request, blocked: str = Form(""), allowed: str = Form(""),
+                          db: Session = Depends(get_db), user: User = Depends(admin_user)):
+    _set_setting(db, "reg_blocked_domains", blocked.strip()[:8000])
+    _set_setting(db, "reg_allowed_domains", allowed.strip()[:8000])
+    audit(db, "registration_domains", f"blocked={len(blocked.split())} allowed={len(allowed.split())}",
+          actor=f"admin:{user.id}", request=request, commit=False)
+    db.commit()
+    return RedirectResponse("/admin/registrations?msg=" + quote("Domain lists saved."), status_code=302)
+
+
+@router.post("/registrations/clear-unverified")
+def registrations_clear_unverified(request: Request, days: int = Form(3), db: Session = Depends(get_db),
+                                   user: User = Depends(admin_user)):
+    from app.services.user_admin import clear_unverified
+
+    days = max(1, min(365, days))
+    out = clear_unverified(db, user, days, request=request)
+    return RedirectResponse("/admin/registrations?msg=" + quote(
+        f"Removed {out['removed']} registration(s) that never verified their address and were older than "
+        f"{days} day(s)" + (f"; left {out['left']} (they own data)." if out["left"] else ".")), status_code=302)
 
 
 # --- brokers ---------------------------------------------------------------
@@ -1296,10 +1358,14 @@ def system_page(request: Request, db: Session = Depends(get_db), user: User = De
                      .filter(SystemSetting.key != "evidence_lab_snapshot")
                      .filter(~SystemSetting.key.like("snapshot:%")).all())
     maintenance = _get_setting(db, "maintenance_mode", "off")
+    from app.services import reg_guard
+
+    registration_open = reg_guard.is_open(db)
     errors = db.query(WebhookLog).filter(WebhookLog.status_code >= 400).order_by(WebhookLog.id.desc()).limit(20).all()
     api_keys = db.query(ApiKey).filter_by(active=True).count()
     return _page(request, "system", user, "system", flags=flags, settings_rows=settings_rows,
-                 maintenance=maintenance, errors=errors, api_keys=api_keys)
+                 maintenance=maintenance, errors=errors, api_keys=api_keys,
+                 registration_open=registration_open)
 
 
 @router.post("/system/flags/save")
