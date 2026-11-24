@@ -4,6 +4,9 @@ __pycache__/
 .venv/
 venv/
 .env
+# copies of the secrets file and of edited config, left on the box by hand or by a setup script (never source)
+.env.bak*
+*.bak.[0-9]*
 *.db
 *.sqlite3
 .pytest_cache/

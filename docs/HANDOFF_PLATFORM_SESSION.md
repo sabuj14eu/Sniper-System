@@ -1306,6 +1306,81 @@ Read this after §15b; where it disagrees with older sections, this wins.
   4. A probe with a made-up credential proves the road, not the door. P1 showed the box reaches Telegram; it
      cannot show what Telegram says to the real token. Say which of the two a probe measured.
 
+## 15aa. FOR ANY WINDOW — WHAT 23–24 NOV CHANGED (5.223, 5.224, 5.225), IN ONE PLACE. READ THIS ONE FIRST (2026-11-24 (12:52 UTC))
+
+Three releases in two days, all from Shyam's security order of 23 Nov. Sections 15y and 15z are the day-by-day;
+this is the summary a window working on anything else needs.
+
+- **State (rewritten 2026-11-24 (13:59 UTC)).** The box printed 5.223 then 5.224 (both pasted by Shyam). He ran
+  the verification on production (V1, V2, V3, V6, V7), the report was written from those pastes — the top entry
+  of `docs/OPEN_ITEMS.md`, section by section — and on his word ("after update marge and give final code")
+  **5.225 was merged. Its line (runbook F1) is handed over and NOT yet witnessed as run**; ask for its output
+  before believing the box is on 5.225. After it come five pastes, runbook G1–G5; **G1 is the one that matters:
+  the box runs `BB_ENV=development`**, which leaves the route map and `/metrics` public. Standing words from
+  Shyam: no PR subscription, no check-ins — speak when he writes; nothing is PASS from reading code; no trading
+  logic changes.
+- **What the production run taught about the box** (never read before 24 Nov): no caddy container runs — the
+  site is served by the host's own web server from a configuration this repository does not hold, so the
+  Caddyfile is inert there; the app is published on `127.0.0.1:8100` by a compose override file nobody here has
+  read; there is NO scheduled backup, only hand-made `pre-*` files; memory is tight (1.1 GB of 12 free) on a box
+  shared with v7 and the brain; both hunters print "unhealthy" from a healthcheck they cannot answer (their
+  heartbeat tables are the truth — `health_report` D8).
+- **What it taught about a verification tool:** three security checks passed BECAUSE the box was in development
+  (`or not is_production`), and two engine checks failed on correct data. A verdict for the wrong reason is
+  read as evidence. Every check asks what is actually served or stored; an exemption inside a check is a check
+  that cannot say no; a count is not a reading (299 "holes" were one outage and one daily break); a repeat is a
+  finding only against a control (`tests/test_final_check_5225.py`, one test per finding).
+- **Accounts.** Five rows exist: #1 super-admin (SUSPENDED, stays so), #4 super-admin (his), #14 user with `full`
+  pages (his; holds an MT5 account and a live reporter key), #2 Demo Trader and #3 BEMgers with `standard` pages.
+  Sixty bot registrations were removed on 24 Nov by `scripts.purge_users`; their audit rows are kept by name.
+- **What a user is now** (`app/models/user.py`, `app/deps.py`):
+  `approval_status` PENDING_APPROVAL / APPROVED / REJECTED (+ SUSPENDED = APPROVED and `is_suspended`). The model
+  and database default is PENDING_APPROVAL. `User.has_access` is the one question sessions, API keys and alert
+  fan-outs ask. **A test that builds a user by hand and then logs in or uses a key must say
+  `approval_status="APPROVED"`.**
+- **What a user may open** (`app/services/access.py`): `access_level = standard` is an ALLOW list — Terminal (the
+  two chart JSON routes), Trade Desk and its read-only sub-pages, v7 Desk, Live, Signal Feed, Signal History,
+  Chart, own Profile / Security / Telegram / Support. `full` is every user page. The admin area is `role`.
+  **A NEW ROUTE IS CLOSED to standard users until it is written into `access.py`**; the menu draws from the same
+  list and a test walks one against the other.
+- **What a registration is** (`app/services/reg_guard.py`, `/admin/registrations`): form post → the guard
+  (honeypots, signed one-use ticket, browser proof, visible question, address checks incl. a DNS mail-domain
+  check with a control question, limits read from the `registration_attempts` table) → a `users` row and one
+  code email → the code comes back → every admin is notified → an admin approves. A refused post is one log row
+  and nothing else. The emergency switch is `registration_open = off`. **A test that registers through the form
+  merges `conftest.registration_fields()` and calls `clear_registration_log()` first.**
+- **Admin** (`app/services/user_admin.py`, `/admin/users`, `/admin/users/history`): approve / reject / suspend /
+  reactivate / page access / delete, each its own audit action with `actor = admin:<id>`. No page changes a role.
+  Admins are never deletable; an account that owns data or has a live API key is left.
+- **Telegram** (`app/services/notify.py`): `telegram_test` = getMe → getChat → a real sendMessage, each step's own
+  answer and seconds; `telegram_call` never raises and never returns or logs the token. T1 on the box delivered a
+  real message on 24 Nov (`sendMessage: 200`). The first call to Telegram from the box is sometimes slow (3.3 s
+  seen, >10 s once); read-only calls are asked twice. The only saved token is under #3.
+- **Mail** (`app/services/mailer.py`, `/admin/email`): the page names the route in service and the last send's
+  record (`email_last`). The key in service is the admin-form one and Brevo answers it 200; the `.env` key is a
+  different, dead key.
+- **`/admin/data`** (`app/services/data_health.py`): the dataset table is a snapshot computed on first ask, the
+  schedule columns are read live. It answered 504 until 5.224.
+- **Production mode** (`BB_ENV=production`): no `/api/docs`, `/redoc` or `/openapi.json` (5.225 — before it only
+  the first was off); `/metrics` needs a token or an admin session; the HTTPS-only header; a wallet deposit is
+  `pending`; an unsendable SMS code is dropped, not printed. Nothing in an engine, a lane or an ingest route
+  reads the setting.
+- **Tools, all read-first:** `scripts.candle_report` (the newest bar of every instrument; timestamps, holes,
+  copies, closures; SELECT only), `scripts.health_report` (engines and database, SELECT only),
+  `scripts.migrate_user_approval` (ran on the box), `scripts.purge_users` (ran),
+  `scripts.security_verify` (the live verification; one rolled-back transaction; `--deliver` sends one real
+  Telegram message and one real email), `scripts.page_timing` (every page's seconds on the box).
+- **The runbook for all of it:** `docs/RUNBOOK_USER_APPROVAL_5223.md` — W1, S1–S8, P1, T1, the 5.224 line, and
+  "VERIFICATION BEFORE THE MERGE" (V1–V7), the 5.225 line (F1), and "AFTER 5.225" (G1 production mode, G2 the
+  sweep read twice, G3 the corrected tools from the image, G4 the exceptions and the host web server, G5 a
+  nightly backup — on his word only).
+- **Laws these two days paid for** (15y and 15z have the stories): a menu is not a gate · a default is a
+  decision nobody made · stopping the consequence is not stopping the cause · a check that can say "no" needs a
+  control that proves it can say "yes" (the DNS reader refused gmail.com in a sandbox; the verification tool
+  carries a control beside every denial and was made to fail on purpose before it was trusted) · a probe with a
+  made-up credential proves the road, not the door · a route that mails an address somebody typed is a relay
+  until it checks the address is ours · a verification that leaves rows behind has changed what it measured.
+
 ## 16. PASTE THIS AS THE FIRST MESSAGE OF THE NEW WINDOW (written for v5.200, 2026-11-10; the box is at 5.201 — read §15b, and for the two defined jobs use docs/NEXT_WINDOW_PROMPTS.md instead)
 
 > You are continuing the PLATFORM session for the Brother Bot / Sniper System (SignalMesh) — the UI side, plus

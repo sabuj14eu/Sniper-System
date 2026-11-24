@@ -2,6 +2,11 @@
 # Caddy provisions and renews Let's Encrypt certificates automatically.
 
 app.yourdomain.com {
+	redir /terminal /terminal/ 301
+	handle_path /terminal/* {
+		reverse_proxy signalmesh-terminal:8090
+		header Cache-Control "no-store"
+	}
 	encode zstd gzip
 	reverse_proxy app:8000
 

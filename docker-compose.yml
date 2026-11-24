@@ -35,6 +35,12 @@ services:
       BB_DATABASE_URL: postgresql+psycopg://brotherbot:${POSTGRES_PASSWORD}@db/brotherbot
       BB_SWEEPER_ENABLED: "false"
     command: ["python", "-m", "stockhunter.run"]
+    # v5.225 — the image's HEALTHCHECK asks http://127.0.0.1:8000/readyz, and this process serves no
+    # HTTP: `docker compose ps` could only ever print "unhealthy" for it, working or not. A label that
+    # cannot say yes is switched off; what this process did is in its own heartbeat table
+    # (`scripts.health_report`, D8). Takes effect when the container is next recreated.
+    healthcheck:
+      disable: true
     depends_on:
       db:
         condition: service_healthy
@@ -53,6 +59,12 @@ services:
       BB_DATABASE_URL: postgresql+psycopg://brotherbot:${POSTGRES_PASSWORD}@db/brotherbot
       BB_SWEEPER_ENABLED: "false"
     command: ["python", "-m", "cryptohunter.run"]
+    # v5.225 — the image's HEALTHCHECK asks http://127.0.0.1:8000/readyz, and this process serves no
+    # HTTP: `docker compose ps` could only ever print "unhealthy" for it, working or not. A label that
+    # cannot say yes is switched off; what this process did is in its own heartbeat table
+    # (`scripts.health_report`, D8). Takes effect when the container is next recreated.
+    healthcheck:
+      disable: true
     depends_on:
       db:
         condition: service_healthy

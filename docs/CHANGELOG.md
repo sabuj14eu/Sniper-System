@@ -1,3 +1,122 @@
+## 5.225 — /admin/data answered 504: the dataset table is a snapshot, its clock is read live; and a verification tool that proves the gates on the live database and leaves nothing behind
+
+**No schema change. No migration.** No gate, threshold, lane, engine, reporter or ingest route changes. Two admin
+pages read differently; three read-only tools are added; and — from the first production run of those tools (the
+block "THE FIRST PRODUCTION RUN" below) — production stops serving `/redoc` and `/openapi.json`, a worker that
+loses the table-creation race at start asks again, the two hunters lose a healthcheck they could never answer, and
+the Caddyfile holds the Terminal's route the box has carried since 6 Nov. **The line resets the box's Caddyfile
+first** — only if it is byte for byte the file this release commits (its git blob is compared), because git
+refuses to pull over a locally changed file even when the incoming one is identical:
+
+    cd /srv/brotherbot && [ "$(git rev-parse --abbrev-ref HEAD)" = "claude/quirky-davinci-8wvfxd" ] && { [ "$(git hash-object Caddyfile)" != "efd83f85d457def5cce05bcd5fcb89f1becfb4fd" ] || git checkout -- Caddyfile; } && git pull --ff-only && docker compose build --no-cache app && docker compose up -d app && sleep 60 && docker compose exec -T app python -c "import app; print(app.__version__)" && git status --short
+
+- **Why (Shyam, 2026-11-24).** `https://app.signalmesh.dev/admin/data — 504 Gateway Time-out`, and an order for a
+  complete security and health verification before the platform is called production-ready — "not only the
+  Telegram and registration changes".
+- **The 504, traced.** The page was "23 s, unprofiled" in OPEN_ITEMS since 10 Oct; the candle table then gained
+  nine instruments and several back-fills. On every request it ran a DISTINCT over the whole table to find the
+  datasets, a COUNT over each (the whole table again), a DISTINCT of `source` over each (again), and loaded the
+  newest 5,000 bars of each of ~250 datasets as ORM objects — about 1.25 million objects a view. Its cache was
+  keyed by the newest bar, so every 1m and 5m dataset missed it on every view, and it lived in one worker of four.
+  `/admin/services` ran two more passes over the table for one line of text.
+- **Measured before it was changed** (a local PostgreSQL 16, 4,114,000 bars in 238 datasets, an idle machine):
+  `/admin/data` 18.5 s a view. **After:** 0.2 s for the first view (it says COMPUTING), 4.4 s for the scan in a
+  background thread, then 0.1–0.8 s a view; `/admin/services` 2.0 s → 0.01 s. The box is slower and shared; the
+  number that matters is its own — `scripts.page_timing --only /admin/data,/admin/services` after the deploy.
+- **`app/services/data_health.py` (`data-health-v2`)** — the law of 5.130, a heavy read model is a snapshot,
+  never a request. The heavy half (datasets, counts, sources, the integrity scan) is one grouped pass and a
+  bounded five-column read per dataset, off the request path, shared through one `snapshot:data-health` row.
+  The integrity numbers come from the SAME `backtest.validate_candles` as before (a test compares them with the
+  ORM read), and the verdict words and thresholds did not move. The live half — the newest bar of each dataset
+  and its schedule verdict — is one indexed lookup per dataset on every request: a ten-minute-old ON SCHEDULE on
+  a 1m feed would be stale data in the present tense. The page says how old the scan is, and COMPUTING or FAILED
+  with the error, never a blank. The scan is NOT warmed by the sweeper: the pass over the candle table is the
+  expensive thing on a box shared with v7 and the brain; it runs on first ask and when a reader finds it older
+  than twenty minutes.
+- **`scripts.security_verify`** — the verification, on the live database, through the application's own routes.
+  Every account it needs (pending, rejected, standard, full, admin, super-admin) is created inside ONE database
+  transaction, used with a genuine session cookie and a genuine API key, and the transaction is rolled back; the
+  last section counts seven tables before and after. It asks every login-gated route (139) as a pending and a
+  rejected account, every API route (47) with a pending account's key, every route outside the standard list
+  (122) as a standard account, every admin route as a full-access non-admin; suspends through the admin's own
+  action and asks again with the same cookie and key; tries the five admin actions as a non-admin; posts a role
+  to the registration and profile forms; lists every route with no login gate against a written public list;
+  reads the kept accounts by id and fails on any approved account or admin nobody named; checks the settings
+  (production, Secure cookie, secrets not the defaults, the seed passwords dead, security headers, CSRF origin);
+  posts what the bots posted and requires no account, no code and one log row. **Every denial has a control
+  beside it** — the same request from an approved account must succeed — because a tool that can only say
+  "denied" proves nothing. `--deliver` also sends ONE real Telegram message per saved bot and ONE real email to
+  the super-admin's own address, and reads Brevo's delivery statistics. Lines are PASS / FAIL / WARN / NOT TESTED;
+  NOT TESTED is never counted as PASS; exit code 1 on any FAIL.
+- **The tool was made to fail before it was trusted.** A test opens the approval gate on purpose and the tool
+  names the pending session, the pending key and the candle write; another opens the page list and it names the
+  closed pages and buttons — while the admin area stays shut, because that gate is the role and not the list.
+- **`scripts.health_report`** — the engines and the database, READ-ONLY (a test spies every statement: SELECT and
+  server settings only). It prints the platform's own watchers as the sweeper last recorded them (and whether the
+  sweeper is recording at all), then per section: signals arriving by system; the decision stream of both
+  systems; entry / SL / TP on the last 30 days' signals — the stop and the target on the correct sides of the
+  entry for the direction; the signal history by month; trades opened and closed, closes without a time, MT5
+  heartbeats; the performance statistics computed there and then with the pages' own functions; row counts and
+  newest row of 22 historical tables; the schema guard, connections, long statements, lock waits, invalid
+  indexes, the six largest tables; ingest errors of 24 h; the backups the container can see. A quiet market is
+  not a broken engine: where a watcher already judges a feed on its market clock, its verdict is used, not a
+  second opinion. What the database cannot show is printed NOT TESTED with what can show it (the arithmetic
+  behind the levels lives in the brain and v7; a page drawing is `scripts.page_timing`; the Terminal has its own
+  acceptance run; a backup is proven only by a restore).
+- **`scripts.candle_report`** — Shyam's third list of 24 Nov: live candle updates, timestamps and time zones,
+  M1 / M5 / M15 / H1 / H4, history, no stale / duplicated / missing candles, source and delay, market closures,
+  "the actual last-candle timestamp and data age for each instrument". READ-ONLY. Section 1 is that table. The
+  verdicts are the platform's own rules (Data Health's schedule rule on the feed clock; `_weekend_closure` and
+  the learned breaks; `candle_audit.season_check` on 4h; `twin_check`'s one-hour-copy rule) plus two witnesses
+  of its own, because internal consistency is not correctness: the newest bars of the 24/7 instruments against
+  the server clock (a whole-hour error cannot hide there), and every 1h bar against its 15m / 5m / 1m bars and
+  every 4h bar against its 1h bars at the newest hour, a week back and a month back — a timeframe an hour off
+  does not agree with the others even though every stamp sits on a perfect grid. A test shifts older 1h bars
+  by an hour and requires exactly that line; others delete an hour of 5m bars, copy a bar, add a future bar, stop
+  a feed and put bars inside a weekend. NOT claimed: the reporter's own push delay (its log has it).
+- **All three tools run on the box BEFORE this release is merged**, read from the pull request's branch and piped into
+  the running container — the checkout and the running service are not touched:
+  `git fetch origin <branch> && git show FETCH_HEAD:scripts/<tool>.py | docker compose exec -T app python -`.
+  Shyam, 2026-11-24: nothing is PASS from reading code, and the merge waits for the report.
+- **THE FIRST PRODUCTION RUN (Shyam's pastes of V1, V2, V3, V6, V7 — 2026-11-24, 13:28–13:40 UTC, the box on
+  5.224) AND WHAT IT CHANGED HERE.** The report with every line is OPEN_ITEMS, the entry "THE PRODUCTION REPORT" of 24 Nov. Two
+  kinds of thing came back.
+  - **Real, fixed in this release.** (1) *The route map was public in production.* `docs_url=None` only ever
+    removed Swagger; FastAPI's `/redoc` and `/openapi.json` kept answering 200 with every route, the admin's
+    included — found by asking the app, in both modes. All three are now off when `BB_ENV=production`. (2) *Four
+    workers raced `create_all`* when 5.224 added a table: three tracebacks (`pg_type_typname_nsp_index`,
+    `pg_class_relname_nsp_index`) and three workers restarted by their master. `init_db` now asks a second time;
+    a second failure is raised. (3) *Both hunters print "unhealthy"*: the image's healthcheck asks
+    `127.0.0.1:8000/readyz` of a process that serves no HTTP. Switched off for those two services (effective when
+    they are next recreated); `health_report` D8 reads their own heartbeat tables instead. (4) *The Caddyfile on the
+    box differed from the repository* by the five lines the Terminal's `scripts/setup.sh` inserted on 6 Nov. The
+    repository now holds them, byte for byte (blob `efd83f8`, the one the box's `git diff` printed). `.gitignore`
+    gains `.env.bak*` and `*.bak.[0-9]*` — the box has one of each, and the first is a copy of the secrets file.
+  - **Real, NOT fixable from here — the box runs `BB_ENV=development`.** Consequences read from the code and the
+    running app: `/api/docs`, `/redoc`, `/openapi.json` public; `/metrics` open to anyone unless a token is set
+    (user, account and ticket counts); the application sends no HTTPS-only header; a wallet deposit is written
+    `completed` instead of `pending`; an SMS code with no SMS provider is PRINTED INTO THE LOG instead of dropped.
+    One line in `.env`, Shyam's to change: runbook G1.
+  - **The tools' own faults — a verdict for the wrong reason is worse than none.** `security_verify` passed
+    `/metrics`, the API documentation and the HTTPS-only header BECAUSE the box was in development (`or not
+    is_production`): three checks that could not say no. They now judge what an anonymous reader is served,
+    whatever the mode. `health_report` called eleven correct BUY signals wrong (tp2 `0.0` is "no second target",
+    not a price); said "the sweep loop is stopped" on ONE reading of eight minutes (now PASS ≤ 5, WARN to 30
+    with "read it again", FAIL beyond — one reading cannot tell slow from stopped); printed a negative statement
+    age. `candle_report` read retired US10Y as four STALE feeds (retired instruments are now listed and judged by
+    nothing); printed "299 holes" as one FAIL where the shown ones were one hour missing on every 24/7
+    instrument and one instrument's daily break (now three classes: a feed OUTAGE — the same gap on 3+
+    instruments, candles really missing, counted once; a DAILY BREAK — the same hour on 3+ days, nothing missing;
+    ISOLATED — the rest); and called ADA and DOT 1m shifted copies (now with a control: the same test one and two
+    bars either side of the hour — a copy from a clock error is a peak at 60 minutes, coincidence is level).
+- Tests: `tests/test_data_health_5225.py` (6), `tests/test_security_verify_5225.py` (9), `tests/test_candle_report_5225.py` (7)
+  and `tests/test_final_check_5225.py` (10 — one per finding above). The full suite caught the
+  report tool crashing on an open incident (a row production has and the seed data lacks) before it was pasted
+  anywhere, and a DATE column it could not read as a time; each section is now fault-isolated, any shape of
+  "newest" is read as a time or as "never", and tests run the tool with both.
+- **Not verified, and said:** the box's own timing of the two pages; and the tool's run on the box — its output
+  there is the verification, not this entry.
+
 ## 5.224 — THE REGISTRATION GUARD: a bot's form post creates nothing and mails nobody; the emergency Registration Closed switch; the Telegram test checks the chat before it sends
 
 **One new table, `registration_attempts`, created by `create_all` at start — no ALTER, no migration to run.** No gate,
