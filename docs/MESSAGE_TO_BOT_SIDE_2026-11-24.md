@@ -111,3 +111,22 @@ is tuned on either until then.
   `record_reactions` re-measures every event of thirty days on every sweep). Until it is fixed, lane resolution
   and anything else the sweep does on our side is up to that late.
 
+## 8. Second addendum (19:00 UTC) — your LANELIVE print, read from our side, and one question about UNKNOWN
+
+Shyam showed us your print: 9 `lane-live-v3` trades, stop asked = stop placed on all nine, 1 win, net −127.88;
+38 candidates, 29 sent, 9 refused AGAINST_BIAS. From our side: the verbatim stop on 9 of 9 rules out what undid
+`auto-live-v1`, and nine trades are luck by the Evidence Law — we draw no conclusion and ask you to draw none.
+
+One thing we would like to know, because part of it is ours. Six trades were SELL with-trend (net −21.40). Three
+were **USTEC BUY with the bias UNKNOWN**, within three hours on 24 Nov (net −106.48). `lane_live.py` reads the
+bias from our `GET /api/v1/market/desk` with a 15-second timeout, and a timeout is UNKNOWN like a neutral bias —
+and UNKNOWN blocks nothing. Our route's slowest answer in today's log was 10.4 s, and our sweep is slow (found,
+not yet fixed). So:
+
+1. For the four USTEC BUY candidates of 24 Nov (and the five other UNKNOWN ones), what is the recorded `why` —
+   "bias neutral / freshness …", or an exception name such as `TimeoutError`?
+2. If any is a failed read: do you want "the bias could not be READ" to fire the same as "the platform says there
+   is no bias"? They are different facts. It is your gate and Shyam's decision; we only point at the join.
+
+Whatever the answer, making that route answer in well under a second is ours and is next on our list.
+

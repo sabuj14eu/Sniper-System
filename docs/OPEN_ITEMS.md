@@ -1,3 +1,41 @@
+## 2026-11-24 (18:51 UTC) — ✅ THE SECURITY HEADERS ARE READ FROM OUTSIDE (all four present). THE EXCEPTIONS ARE STILL UNNAMED (this side's filter, a third time). `lane-live-v3`: 9 TRADES IN v7's JOURNAL, STOP VERBATIM ON 9 OF 9, 1 WIN, NET −127.88 — n=9 IS LUCK; ONE QUESTION FOR THE BOT SIDE ABOUT "UNKNOWN"
+
+Shyam's pastes of about 18:50–19:00 UTC (K0b from our box; the engine log and LANELIVE journal from the bot side's).
+- **✅ Host, as the internet sees it:** `x-content-type-options: nosniff`, `x-frame-options: DENY`,
+  `referrer-policy: same-origin`, `strict-transport-security: max-age=31536000; includeSubDomains`. With the
+  closed routes, the http → https redirect and the refused old TLS (17:20 UTC), host security is PASS. Two
+  hardening notes, HIS, not faults: `Server: nginx/1.24.0 (Ubuntu)` is sent (`server_tokens off`); there is no
+  Content-Security-Policy (the pages use inline scripts; one cannot be added without work).
+- **nginx, read:** `sites-enabled/brotherbot` — `/terminal/` → 127.0.0.1:8090 (read timeout 120 s), `/` →
+  127.0.0.1:8100, body limit 20 MB, Certbot's 443, port 80 redirecting. No timeout is set for `/`; the file
+  `default` sets 90 s for everything — that is the wall the 504 of `/admin/data` hit. The box also serves
+  `brain.signalmesh.dev` and `chat.signalmesh.dev`.
+- **Exceptions: 2 exception groups in the saved log, type STILL NOT READ.** The filter looked 80 lines past the
+  marker; a grouped traceback through three middlewares is longer. Third filter fault on the same question. What
+  is known: no application frame below the middlewares; `/dashboard` once took 69.3 s against nginx's 90 s. The
+  reading that fits — nginx gave up, the app found the client gone — is NOT established. The block that reads
+  every error line of the whole saved log is in the chat of this date.
+- **Slow requests of that container's five hours:** `GET /api/v1/evidence/context` 16 (slowest 23.3 s),
+  `/dashboard` 1 (69.3 s), `GET /api/v1/market/desk` 1 (10.4 s). The sweep runs in a thread of ONE of the four
+  workers and spent 204 s a round in Python; requests that land on that worker wait for it. So `record_reactions`
+  is very likely behind these too — likely, not measured.
+- **`lane-live-v3` in v7's journal (the bot side's print): 9 closed trades, 22–24 Nov.** Stop asked = stop placed
+  (`engine_verbatim`) on 9 of 9 — the widening that undid `auto-live-v1` is ruled out. 1 win (+92.86), 8 losses,
+  net **−127.88**. By cell: SELL with-trend 6 trades, net −21.40; **BUY with the bias UNKNOWN, USTEC, 3 trades in
+  three hours of 24 Nov, net −106.48.** n=9, and 3 in the cell that carries the loss: by the Evidence Law that is
+  luck, and the verdict is CANNOT SEPARATE. Candidates: 38 logged, 29 sent, 9 refused AGAINST_BIAS.
+- **⚠ A QUESTION, NOT A FINDING — for the bot side and Shyam.** `lane_live.py` reads the bias from OUR
+  `GET /api/v1/market/desk` with a 15-second timeout, and anything but a fresh bullish/bearish word — a neutral
+  bias, a stale one, OR A TIMEOUT — is UNKNOWN, and "UNKNOWN blocks nothing". Our route answered in 10.4 s at its
+  slowest in the log and our sweep is slow. So two things are not known and should be: (1) WHY were the four
+  USTEC BUY candidates UNKNOWN — a neutral bias, or a read that failed? (the reason is in their candidate log);
+  (2) is "the bias could not be read" meant to fire like "there is no bias"? The Freshness Law's words are
+  UNKNOWN ≠ any direction — and here UNKNOWN is, in effect, permission. That is their gate and his decision; ours
+  is to make the route answer fast (the sweep fix) and to say so. Written to them: their note §8.
+
+**OPEN, added:** the sweep fix now has three reasons (late evidence, slow requests, a bias read that can time out)
+— OURS, on his word · the exceptions' type (one paste) · the two answers above (BOT SIDE).
+
 ## 2026-11-24 (18:31 UTC) — ✅ 5.226 IS ON THE BOX (witnessed). ✅ THE NIGHTLY BACKUP IS INSTALLED AND ITS FIRST DUMP VERIFIED. ✅ BINANCE SAYS THE 1h STAMPS ARE ONE HOUR LATE IN THE CLOCK-CHANGE WEEK. THE SLOW SWEEP HAS A NAME: `reaction.record_reactions`, 204 s OF 332. Telegram for #4: still not saved. K0 was NOT pasted
 
 Shyam's pastes of about 18:10–18:30 UTC, read back, and his words: "Main candel come from MT5 icmarket so be
