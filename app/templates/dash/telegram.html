@@ -80,9 +80,16 @@
       })
       .then(function (j) {
         var stage = { token: 'the bot token', chat: 'the chat', network: 'the connection to Telegram', sent: 'delivered' }[j.stage] || j.stage;
-        if (j.ok) show(true, '<strong>✅ Test message delivered.</strong> ' + esc(j.hint));
+        // v5.224 — each step's own answer: token (getMe), chat (getChat), message (sendMessage)
+        var names = { token: '1. Bot token', chat: '2. Chat ID', message: '3. Test message' }, lines = '';
+        (j.steps || []).forEach(function (s) {
+          lines += '<div>' + (s.ok ? '✅ ' : '❌ ') + esc(names[s.step] || s.step) + ': <span class="font-mono">' + esc(s.said) + '</span> <span class="opacity-60">(' + esc(s.seconds) + ' s)</span></div>';
+        });
+        if (j.ok) show(true, '<strong>✅ Test message delivered.</strong> ' + esc(j.hint) + '<div class="mt-2 text-xs">' + lines + '</div>');
         else show(false, '<strong>❌ Not delivered — the problem is ' + esc(stage) + '.</strong><br>'
-          + (j.asked ? 'Telegram said: ' : 'Telegram was not reached: ') + '<span class="font-mono">' + esc(j.detail) + '</span><br>' + esc(j.hint));
+          + (lines ? '<div class="my-2 text-xs">' + lines + '</div>'
+                   : (j.asked ? 'Telegram said: ' : 'Telegram was not reached: ') + '<span class="font-mono">' + esc(j.detail) + '</span><br>')
+          + esc(j.hint));
         if (j.stored) document.getElementById('tg-stored').textContent = 'Stored now: ' + j.stored + (j.chat_id ? ' · chat ID ' + j.chat_id : '');
         if (j.stage !== 'token') { tok.value = ''; read(); }   // the token was accepted and stored; clear it from the page
       })

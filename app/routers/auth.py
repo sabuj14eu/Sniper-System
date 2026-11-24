@@ -118,9 +118,21 @@ def _send_verification(db: Session, user: User) -> str:
 # --- registration ----------------------------------------------------------
 
 
+def _register_page(request: Request, db: Session, ref: str = "", error: str | None = None, **typed):
+    """The form, with a FRESH ticket every time it is drawn (v5.224): a ticket
+    is one-use, and a person correcting a field gets a new question with it.
+    What they typed comes back, except the password. Closed = no form."""
+    from app.services import reg_guard
+
+    if not reg_guard.is_open(db):
+        return _render(request, "register", ref=ref, error=error, closed=True, guard=None, typed={})
+    return _render(request, "register", ref=ref, error=error, closed=False,
+                   guard=reg_guard.issue_ticket(), typed=typed)
+
+
 @router.get("/register")
-def register_form(request: Request, ref: str = ""):
-    return _render(request, "register", ref=ref, error=None)
+def register_form(request: Request, ref: str = "", db: Session = Depends(get_db)):
+    return _register_page(request, db, ref=ref)
 
 
 @router.post("/register")
@@ -128,7 +140,7 @@ def register(
     request: Request,
     email: str = Form(""),
     phone: str = Form(""),
-    password: str = Form(...),
+    password: str = Form(""),
     name: str = Form(""),
     country: str = Form(""),
     timezone: str = Form("UTC"),
@@ -136,38 +148,60 @@ def register(
     referral_code: str = Form(""),
     accept_terms: str = Form(None),
     accept_risk: str = Form(None),
+    # v5.224 — what the guard reads (services/reg_guard.py): the signed ticket,
+    # the page script's proof, the answer to the question, and the two
+    # honeypots a person never sees. Declared, not read from the raw body, so
+    # this route stays a plain function: it sends mail and asks DNS, and must
+    # run in the worker pool, never on the event loop.
+    ticket: str = Form(""),
+    pow: str = Form(""),
+    answer: str = Form(""),
+    website: str = Form(""),
+    fax_number: str = Form(""),
     db: Session = Depends(get_db),
 ):
+    from app.services import reg_guard
+
     email = email.strip().lower()
     phone = _norm_phone(phone) if phone.strip() else None
     ip = request.client.host if request.client else "?"
-    if not ratelimit.allow("register", ip):
-        return _render(request, "register", ref=referral_code,
-                       error="Too many registrations from this address — try again later.")
-    if not email and not phone:
-        return _render(request, "register", ref=referral_code,
-                       error="An email address is required (it's how we verify your account).")
-    if email and "@" not in email:
-        return _render(request, "register", ref=referral_code, error="That email address doesn't look valid.")
+    typed = {"email": email, "phone": phone or "", "name": name[:120], "country": country[:64]}
+
+    def again(error: str):
+        return _register_page(request, db, ref=referral_code, error=error, **typed)
+
+    # v5.224 — THE GUARD RUNS FIRST. Everything below this block creates a
+    # row or sends a mail; nothing above it does. A refusal is one log row
+    # (services/reg_guard.py) and the page; no user, no code, no admin notice.
+    verdict = reg_guard.judge(db, ip=ip, user_agent=request.headers.get("user-agent", ""), email=email,
+                              form={"ticket": ticket, "pow": pow, "answer": answer,
+                                    "website": website, "fax_number": fax_number})
+    if isinstance(verdict, reg_guard.Refusal):
+        return again(verdict.message)
+
+    # v5.224 — an email address is REQUIRED: it is the verification channel.
+    # (Phone alone was accepted until 5.223 and its code went nowhere: no SMS
+    # provider is configured, so such a row could never be verified.)
+    if not email:
+        return again("An email address is required (it's how we verify your account).")
     if not accept_terms or not accept_risk:
-        return _render(request, "register", ref=referral_code,
-                       error="You must accept the Terms and the Risk Disclaimer.")
+        return again("You must accept the Terms and the Risk Disclaimer.")
     if len(password) < 8:
-        return _render(request, "register", ref=referral_code, error="Password must be at least 8 characters.")
-    if email and db.query(User).filter_by(email=email).first():
-        return _render(request, "register", ref=referral_code, error="This email is already registered.")
+        return again("Password must be at least 8 characters.")
+    if db.query(User).filter_by(email=email).first():
+        return again("This email is already registered.")
     if phone and db.query(User).filter_by(phone=phone).first():
-        return _render(request, "register", ref=referral_code, error="This phone number is already registered.")
+        return again("This phone number is already registered.")
 
     referrer = db.query(User).filter_by(referral_code=referral_code).first() if referral_code else None
     user = User(                                 # approval_status: PENDING_APPROVAL (the model's default)
         email=email or None,
         phone=phone,
         password_hash=hash_password(password),
-        name=name,
-        country=country,
-        timezone=timezone,
-        language=language,
+        name=name[:120],
+        country=country[:64],
+        timezone=timezone[:64],
+        language=language[:16],
         referral_code=generate_referral_code(),
         referred_by_id=referrer.id if referrer else None,
     )
@@ -196,23 +230,19 @@ def register(
         # less; the log names the constraint, the page says what happened.
         db.rollback()
         log.error("register refused by a database constraint: %s", str(exc.orig)[:300])
-        return _render(request, "register", ref=referral_code,
-                       error="Your account could not be saved: the database refused it "
-                             "(a schema constraint — the platform log names it, and the "
-                             "schema guard on /admin/engineering shows the fix). Nothing "
-                             "was created; please tell the administrator.")
+        return again("Your account could not be saved: the database refused it "
+                     "(a schema constraint — the platform log names it, and the "
+                     "schema guard on /admin/engineering shows the fix). Nothing "
+                     "was created; please tell the administrator.")
 
-    # v5.223 — the admins are told the moment the request exists. Best
-    # effort: a Telegram or database hiccup here must not turn a saved
-    # registration into an error page (the pending list shows it regardless).
-    try:
-        from app.services.user_admin import announce_registration
+    # The accepted post is logged with its ticket number: that row is what
+    # makes the ticket one-use, and what the hourly and daily counts read.
+    reg_guard.record(db, reg_guard.ACCEPTED, "", ip, email, verdict["nonce"],
+                     request.headers.get("user-agent", ""), user_id=user.id)
 
-        announce_registration(db, user)
-    except Exception:                            # noqa: BLE001
-        db.rollback()
-        log.exception("registration notice failed for user %s", user.id)
-
+    # v5.224 — the admins are told when the ADDRESS IS VERIFIED (see /verify),
+    # not here: until the emailed code comes back this is a form post from an
+    # unproven mailbox, listed on /admin/registrations and nowhere louder.
     dest = _send_verification(db, user)
     return RedirectResponse(f"/verify?dest={dest}", status_code=302)
 
@@ -238,6 +268,7 @@ def verify(request: Request, dest: str = Form(...), code: str = Form(...), db: S
         return RedirectResponse("/register", status_code=302)
     if not verify_otp(db, dest, "register", code.strip()):
         return _render(request, "verify", dest=dest, error="Invalid or expired code.")
+    first_proof = not user.is_verified
     if "@" in dest:
         user.email_verified = True
         audit(db, "email_verified", dest, user_id=user.id, request=request, commit=False)
@@ -245,6 +276,17 @@ def verify(request: Request, dest: str = Form(...), code: str = Form(...), db: S
         user.phone_verified = True
         audit(db, "phone_verified", dest, user_id=user.id, request=request, commit=False)
     db.commit()
+    # v5.224 — a registration is complete when its mailbox is proven; THAT is
+    # when every admin is told (in-app, and on their own Telegram bot). Best
+    # effort: a Telegram hiccup must not turn a verified address into an error.
+    if first_proof and user.approval_status == "PENDING_APPROVAL":
+        try:
+            from app.services.user_admin import announce_registration
+
+            announce_registration(db, user)
+        except Exception:                        # noqa: BLE001
+            db.rollback()
+            log.exception("registration notice failed for user %s", user.id)
     # v5.223 — a verified address is not an approved account. The code proves
     # the mailbox; only an admin's decision opens the platform.
     if not user.has_access:
@@ -253,9 +295,17 @@ def verify(request: Request, dest: str = Form(...), code: str = Form(...), db: S
 
 
 @router.post("/verify/resend")
-def verify_resend(dest: str = Form(...), db: Session = Depends(get_db)):
+def verify_resend(request: Request, dest: str = Form(...), db: Session = Depends(get_db)):
+    """v5.224 — a code is re-sent only to an address that belongs to an
+    account still waiting to verify. Until 5.223 this route mailed a code to
+    ANY address typed into it, account or not: an open door for spending
+    Brevo mails on strangers. The answer on screen is the same either way, so
+    the route does not say which addresses are registered."""
     dest = _norm_identifier(dest)
-    if ratelimit.allow("otp_send", dest):
+    ip = request.client.host if request.client else "?"
+    user = _find_user(db, dest)
+    if (user is not None and not user.is_verified
+            and ratelimit.allow("otp_send", dest) and ratelimit.allow("otp_send_ip", ip)):
         issue_otp(db, dest, "register", channel="email" if "@" in dest else "sms")
     return RedirectResponse(f"/verify?dest={dest}", status_code=302)
 

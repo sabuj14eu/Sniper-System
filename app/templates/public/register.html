@@ -5,14 +5,33 @@
 <div class="max-w-md mx-auto px-4 py-12">
 <h1 class="text-3xl font-extrabold text-white mb-6">Create your account</h1>
 {% if error %}<div class="bg-rose-500/10 border border-rose-500/40 text-rose-300 rounded-xl p-3 mb-4 text-sm">{{ error }}</div>{% endif %}
-<form method="post" class="bg-slate-900 border border-slate-800 rounded-2xl p-6">
-  {{ field('email', 'Email address (verification code is sent here)', type='email', placeholder='you@example.com', required=True) }}
+{# v5.224 — the emergency switch: closed means no form is drawn, and a post is refused on the server all the same. #}
+{% if closed %}
+<div class="bg-slate-900 border border-amber-500/40 rounded-2xl p-6 text-center">
+  <h2 class="text-lg font-semibold text-amber-300 mb-2">Registration is closed at the moment</h2>
+  <p class="text-sm text-slate-400">New accounts are not being accepted right now. Please come back later.</p>
+</div>
+{% else %}
+<p class="text-xs text-slate-500 mb-4">After you verify your email, an administrator reviews the registration. You can log in once it is approved.</p>
+<form method="post" class="bg-slate-900 border border-slate-800 rounded-2xl p-6" id="reg-form">
+  {{ field('email', 'Email address (verification code is sent here)', type='email', value=typed.email|default(''), placeholder='you@example.com', required=True) }}
   {{ field('password', 'Password (min 8 characters)', type='password', required=True) }}
-  {{ field('phone', 'Phone number (optional, with country code)', placeholder='+48123456789') }}
-  {{ field('name', 'Name (optional)') }}
+  {{ field('phone', 'Phone number (optional, with country code)', value=typed.phone|default(''), placeholder='+48123456789') }}
+  {{ field('name', 'Name (optional)', value=typed.name|default('')) }}
+  {# v5.224 REGISTRATION GUARD (services/reg_guard.py). Three things a person never notices:
+     · the two inputs in the off-screen box below are HONEYPOTS — nobody sees them, so anything typed there is a program;
+     · `ticket` is signed by the server, carries when the form was served, and works once;
+     · `pow` is a small sum this page's script works out — a client that does not run the page has no answer.
+     And one a person does: the question at the bottom. #}
+  <div class="bb-hp" aria-hidden="true">
+    <label>Leave this field empty <input type="text" name="{{ guard.honeypots[0] }}" tabindex="-1" autocomplete="off" value=""></label>
+    <label>Do not fill this in <input type="text" name="{{ guard.honeypots[1] }}" tabindex="-1" autocomplete="off" value=""></label>
+  </div>
+  <input type="hidden" name="ticket" value="{{ guard.ticket }}">
+  <input type="hidden" name="pow" id="reg-pow" value="">
   <div class="grid grid-cols-2 gap-3">
     <label class="block mb-3"><span class="text-sm text-slate-400">Country</span>
-      <input name="country" class="mt-1 w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm"></label>
+      <input name="country" value="{{ typed.country|default('') }}" class="mt-1 w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm"></label>
     <label class="block mb-3"><span class="text-sm text-slate-400">Timezone</span>
       <select name="timezone" class="mt-1 w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm">
         {% for tz in ['UTC','Europe/Warsaw','Europe/London','America/New_York','Asia/Dubai','Asia/Singapore','Asia/Dhaka'] %}
@@ -33,8 +52,28 @@
   <label class="flex items-start gap-2 text-sm text-slate-400 mb-5">
     <input type="checkbox" name="accept_risk" value="1" class="mt-1 accent-emerald-500" required>
     <span>I have read and accept the <a class="text-brand" href="/legal/risk-disclaimer" target="_blank">Risk Disclaimer</a></span></label>
-  <button class="w-full bg-brand hover:bg-brand-dark text-slate-950 font-bold py-2.5 rounded-xl">Register — verify by email</button>
+  <label class="block mb-4"><span class="text-sm text-slate-400">To show you are a person: what is {{ guard.a }} + {{ guard.b }}?</span>
+    <input name="answer" inputmode="numeric" autocomplete="off" required maxlength="3"
+           class="mt-1 w-28 bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm focus:border-emerald-500 focus:outline-none"></label>
+  <noscript><div class="bg-amber-500/10 border border-amber-500/40 text-amber-300 rounded-xl p-3 mb-4 text-sm">
+    This form needs JavaScript switched on in your browser. Without it the registration cannot be completed.</div></noscript>
+  <button id="reg-submit" disabled class="w-full bg-brand hover:bg-brand-dark text-slate-950 font-bold py-2.5 rounded-xl disabled:opacity-50">Preparing the form…</button>
 </form>
+<style>.bb-hp{position:absolute;left:-9999px;top:auto;width:1px;height:1px;overflow:hidden}</style>
+<script>
+(function () {
+  var NONCE = {{ guard.nonce|tojson }}, BITS = {{ guard.pow_bits }}, MASK = (1 << BITS) - 1;
+  function fnv(s) { var h = 0x811c9dc5; for (var i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; } return h; }
+  var btn = document.getElementById('reg-submit'), out = document.getElementById('reg-pow'), c = 0;
+  function work() {                      // in slices, so a slow phone stays responsive while it counts
+    var stop = c + 40000;
+    for (; c < stop; c++) { if ((fnv(NONCE + ':' + c) & MASK) === 0) { out.value = String(c); btn.disabled = false; btn.textContent = 'Register — verify by email'; return; } }
+    setTimeout(work, 0);
+  }
+  setTimeout(work, 30);
+})();
+</script>
+{% endif %}
 <p class="text-sm text-slate-500 mt-4 text-center">Already registered? <a class="text-brand" href="/login">Login</a></p>
 </div>
 {% endblock %}

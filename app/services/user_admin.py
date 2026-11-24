@@ -98,8 +98,48 @@ def announce_registration(db: Session, user: User, commit: bool = True) -> int:
     return told
 
 
+def _verified():
+    return (User.email_verified.is_(True)) | (User.phone_verified.is_(True))
+
+
 def pending_count(db: Session) -> int:
-    return db.query(User).filter_by(approval_status=PENDING_APPROVAL).count()
+    """Registrations an admin can decide NOW: pending, with a proven address.
+    (v5.224: a row whose address was never verified is a form post waiting
+    for its owner, counted apart — `unverified_pending`.)"""
+    return db.query(User).filter(User.approval_status == PENDING_APPROVAL, _verified()).count()
+
+
+def pending_rows(db: Session, limit: int = 100) -> list[User]:
+    return (db.query(User).filter(User.approval_status == PENDING_APPROVAL, _verified())
+            .order_by(User.id.asc()).limit(limit).all())
+
+
+def unverified_pending(db: Session, older_than_days: float = 0, limit: int = 200) -> list[User]:
+    """Pending rows whose address was never verified, oldest first."""
+    q = db.query(User).filter(User.approval_status == PENDING_APPROVAL, ~_verified(),
+                              User.role == "user", User.last_login_at.is_(None))
+    if older_than_days:
+        from datetime import timedelta
+
+        q = q.filter(User.created_at < utcnow() - timedelta(days=older_than_days))
+    return q.order_by(User.id.asc()).limit(limit).all()
+
+
+def clear_unverified(db: Session, admin: User, older_than_days: float, request=None) -> dict:
+    """An admin's one-press clean-up: remove pending registrations that never
+    verified their address and are older than N days. Each goes through
+    `delete_user` — its own audit row, its audit trail kept, and an account
+    that owns anything is LEFT. Never runs by itself."""
+    removed, left = 0, []
+    for u in unverified_pending(db, older_than_days=older_than_days, limit=500):
+        uid = u.id
+        try:
+            delete_user(db, u, actor=f"admin:{admin.id}", request=request)
+            removed += 1
+        except Refused:
+            db.rollback()
+            left.append(uid)
+    return {"removed": removed, "left": left}
 
 
 def status_counts(db: Session) -> dict:

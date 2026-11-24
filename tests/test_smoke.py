@@ -38,9 +38,13 @@ def test_registration_with_email_code(client, monkeypatch):
 
     monkeypatch.setattr(otp_module, "generate_otp", lambda: "424242")
 
+    from tests.conftest import clear_registration_log, registration_fields
+
+    clear_registration_log()
     r = client.post("/register", data={
         "email": "NewUser@Example.org", "phone": "+48111222333", "password": "password123",
         "accept_terms": "1", "accept_risk": "1", "referral_code": "ref0001",
+        **registration_fields(),            # v5.224: what a real browser's form carries (services/reg_guard.py)
     }, follow_redirects=False)
     # Code goes to the email address (primary channel).
     assert r.status_code == 302 and "/verify?dest=newuser@example.org" in r.headers["location"]
@@ -86,8 +90,16 @@ def test_registration_with_email_code(client, monkeypatch):
 
 
 def test_registration_requires_email(client):
+    from tests.conftest import registration_fields
+
     r = client.post("/register", data={
-        "password": "password123", "accept_terms": "1", "accept_risk": "1",
+        "password": "password123", "accept_terms": "1", "accept_risk": "1", **registration_fields(),
+    })
+    assert "email address is required" in r.text
+    # v5.224: a phone number alone is not a registration either — its code had nowhere to go
+    r = client.post("/register", data={
+        "phone": "+48999888777", "password": "password123", "accept_terms": "1", "accept_risk": "1",
+        **registration_fields(),
     })
     assert "email address is required" in r.text
 

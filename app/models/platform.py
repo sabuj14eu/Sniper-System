@@ -173,6 +173,29 @@ class SystemSetting(Base):
     value: Mapped[str] = mapped_column(Text, default="")
 
 
+class RegistrationAttempt(Base):
+    """v5.224 — one row per registration form post the guard judged
+    (services/reg_guard.py): the accepted ones and every refusal with its
+    reason. This is the admin's witness of who is knocking; it grants nothing.
+    `user_id` is a plain number, not a foreign key: the log outlives a deleted
+    account. A refused post writes this row and NOTHING else — no user, no
+    email, no notice."""
+
+    __tablename__ = "registration_attempts"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, index=True)
+    ip: Mapped[str] = mapped_column(String(64), default="", index=True)
+    email: Mapped[str] = mapped_column(String(255), default="")
+    email_domain: Mapped[str] = mapped_column(String(255), default="")
+    outcome: Mapped[str] = mapped_column(String(16), default="rejected")   # accepted | rejected
+    reason: Mapped[str] = mapped_column(String(32), default="", index=True)
+    nonce: Mapped[str] = mapped_column(String(40), default="", index=True)
+    user_agent: Mapped[str] = mapped_column(String(255), default="")
+    detail: Mapped[str] = mapped_column(String(255), default="")
+    user_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
+
+
 class Incident(Base):
     """🛠 ENGINEERING INCIDENT (v5.00, observability milestone Part 1).
 

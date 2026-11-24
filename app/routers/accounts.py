@@ -287,7 +287,9 @@ def telegram_test(request: Request, bot_token: str = Form(""), chat_id: str | No
     tg.verified = result["ok"]
     user.telegram_connected = result["ok"]
     audit(db, "telegram_test", f"ok={result['ok']} stage={result['stage']} bot={result['bot']} "
-          f"telegram={result['detail'][:120]}", user_id=user.id, request=request, commit=False)
+          f"telegram={result['detail'][:120]} · "
+          + " ".join(f"{st['step']}={'ok' if st['ok'] else 'FAIL'}/{st['seconds']}s" for st in result.get("steps", [])),
+          user_id=user.id, request=request, commit=False)
     db.commit()
     result["stored"] = _tg_stored(tg)["note"]
     result["chat_id"] = tg.chat_id

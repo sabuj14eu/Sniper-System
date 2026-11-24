@@ -1,3 +1,62 @@
+## 2026-11-24 (11:51 UTC) — ✅ TELEGRAM WORKS FROM THE BOX (T1 pasted: a real message delivered). 5.224 merged on Shyam's word; the line handed over, NOT yet witnessed as run
+T1, pasted by Shyam and read back:
+- **Witness for the 5.224 line:** `claude/quirky-davinci-8wvfxd` tracking its origin, head `477b03f`, version 5.223.
+  Two local facts on the box, neither touched by 5.224: ` M Caddyfile` (a local edit — whose and why is NOT known
+  here; 5.224 does not change that file, so `--ff-only` is not refused by it) and an untracked `.env.bak-2026-08-30`.
+- **`1. getMe: 200 @BEMIKbot` (3.3 s) · `4. getChat: 200 this bot knows chat 6662202325 (private)` ·
+  `5. sendMessage: 200 DELIVERED, message id 5`.** The token is valid, START was pressed, the chat ID is right, and
+  the server delivered a real message. Item 2 of the entry below is CLOSED for "can the bot write from this
+  server"; the proof is those three lines.
+- **What the first call cost: 3.3 s, the others 0.1–0.2 s.** On 23 Nov the same first call did not answer in 10 s
+  (W1's `ReadTimeout`). So the first request to Telegram from this box is sometimes slow, and the old page's one
+  10-second try could fail on it. 5.224 allows 15 s and asks a read-only call twice. Whether that is enough is
+  NOT proven — it is one slow sample and one timeout.
+- **`Send test has not been pressed since 5.223 was installed`** — "still not working" was not a new failure on
+  the new page; nobody had tried it. And the only stored token is under **#3**; under #4 the page truthfully says
+  "no token stored".
+- **OPEN:**
+  1. **"Connected" is still not set anywhere**: it is set by the page's own test, not by T1. SHYAM: log in as the
+     account that should receive messages, `/telegram`, press Send test message.
+  2. **Admin notices have no bot**: #4 has no token. SHYAM: on `/telegram` as #4, paste the same token and chat ID
+     6662202325, Send test. Until then registration notices are in the admin pages only.
+  3. **The 5.224 line has not been pasted back.** Its last print is the DNS check on three domains.
+  4. The `Caddyfile` edit on the box is uncommitted. If it is meant to stay, it should be in the repository;
+     if a future release changes that file, `git pull --ff-only` will refuse until it is. SHYAM'S to say.
+  5. Items 4, 5 and 6 of the entry below are unchanged.
+
+## 2026-11-24 (11:35 UTC) — 5.223 IS ON THE BOX AND THE ACCOUNTS ARE GONE (witnessed). 5.224 BUILT, NOT MERGED: the registration guard and the Registration Closed switch. Telegram: reachable, real cause still to be read (T1)
+Shyam's pastes of 24 Nov, read back:
+- **✅ 5.223 deployed.** `5.223`, readiness `"ok":true … "schema":"MATCH"`, backup `pre-5.223-20261124-1133.sql.gz`
+  (815 MB). **✅ The purge ran: `removed 60 account(s); left 0`, `keep list intact: YES — [1, 2, 3, 4, 14]`** — three
+  more than W1's 57 had registered in between. Five rows remain: #1 SUSPENDED, #2 #3 #4 #14 APPROVED. Items 1, 2
+  and 3 of the entry below are CLOSED by this; proof is these lines of his paste.
+- **✅ P1: the box reaches Telegram.** Host IPv4 and IPv6 and five container variants all `HTTP 401` in 0.1–0.3 s
+  (401 = reached; the probe's token is made up). So the `ReadTimeout` of 23 Nov is not a standing network fault.
+  It was either a moment, or something only a REAL token's request meets — P1 cannot tell, it used no real token.
+- **✅ Brevo: the key in service is ACTIVE; the `.env` key is a different key and Brevo answers it `401 Key not
+  found`** — a dead leftover, not an idle one. The platform does not use it. Nothing to fix; removing the
+  `BB_BREVO_API_KEY` line from `.env` is tidiness, Shyam's choice. Which key Brevo's inactivity mail named is not
+  known from here; in Brevo's own key list, any key other than the one whose last four characters
+  `/admin/email` shows is unused by this platform.
+- **Shyam's decisions (24 Nov):** registration stays open with a bot trap; an emergency Registration Closed
+  switch; approval unchanged; #14 full, #2 and #3 standard pages, the rest reviewed by him later. Built as 5.224
+  (CHANGELOG). "Make standard as a trading platform" was read as the quality bar for the trap, not as a change to
+  the standard page list — NOT confirmed by him.
+- **OPEN, each with its owner:**
+  1. **5.224 is a draft pull request, not merged.** Merge is on Shyam's word; then the standard line (no ALTER).
+  2. **Telegram: no message has been delivered yet.** T1 in the runbook asks Telegram with the REAL stored token
+     (getMe, webhook, who wrote to the bot, getChat, then a real message) and prints what the 5.223 page recorded
+     when he pressed Send test. SHYAM runs T1; the fix, if one is needed in code, is written after that paste.
+     The token is still saved under #3 only; #4 needs its own copy for admin notices.
+  3. **The DNS mail-domain check is not witnessed against a real resolver.** The line after the 5.224 deploy
+     prints three domains (expected: gmail.com True, example.com False, a made-up one False). If it prints None
+     for all, the check is simply not blocking anything, and the log line says why.
+  4. **The guard is not a third-party CAPTCHA.** It stops form-posting bots. If `/admin/registrations` starts
+     showing ACCEPTED rows that are plainly bots, the next step is a real CAPTCHA with Shyam's own site key.
+  5. The Terminal shows its key owner's accounts to every approved user; the hunters' alert senders do not ask
+     `has_access` — both unchanged from the entry below (its items 6 and 7).
+  6. The eight items of the 22 Nov entry are unchanged.
+
 ## 2026-11-23 (23:15 UTC) — 5.223 BUILT, NOT DEPLOYED: registration is a request an admin decides; about sixty unrecognised accounts to remove; Telegram and Brevo answered in code, NOT yet on the box
 Shyam's order of 2026-11-23 (security and user management). Everything below is on the branch; **nothing has run
 on the box**. The order of work is `docs/RUNBOOK_USER_APPROVAL_5223.md`: W1 (read-only witness) first, pasted

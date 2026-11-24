@@ -28,6 +28,14 @@ class Settings(BaseSettings):
     schema_guard: str = "down"
     sentry_dsn: str = ""
 
+    # v5.224 REGISTRATION GUARD (services/reg_guard.py). The DNS check asks
+    # whether an email's domain can receive mail at all before a code is sent
+    # to it; off only where no resolver exists (tests). The fill time is the
+    # least a person needs between opening the form and posting it.
+    reg_dns_check: bool = True
+    reg_min_fill_s: int = 4
+    reg_pow_bits: int = 18         # size of the form's browser proof; tests use a small one
+
     # Payment providers (empty = provider hidden; wallet stays the ledger).
     stripe_secret_key: str = ""
     paypal_client_id: str = ""
