@@ -78,7 +78,7 @@ runbook **L1** — until it is pasted we hold no number of our own for any of it
   run on the box since our repair; its Limit Checklist tab has its own guard against two bars in one daily or 4h
   slot. Nothing asked. Told: what a 1h chart will do when the re-send runs.
 
-**BUILT — 5.227, a draft pull request against `claude/quirky-davinci-8wvfxd`, NOT merged, NOT on the box** (CHANGELOG
+**BUILT — 5.227, draft pull request 137 (`claude/quirky-shannon-oq04jz` → `claude/quirky-davinci-8wvfxd`), NOT merged, NOT on the box; full suite 2,109 passed** (CHANGELOG
 5.227): the health report's D3 correction; `scripts/offsite_door.py`; `scripts/offsite_pull.ps1` reworked;
 `scripts/reply_witness.py`. No schema change, no gate, no candle.
 

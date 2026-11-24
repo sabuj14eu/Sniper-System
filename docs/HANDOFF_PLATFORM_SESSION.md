@@ -1404,8 +1404,8 @@ this is the summary a window working on anything else needs.
 
 ## 15ab. ADDENDUM — v5.227 (2026-11-24, 20:14 UTC by this window's clock): THE BOT SIDE REPLIED; ONE OF OUR READINGS WAS WRONG; ONE PASTE IS OWED. READ THIS ONE FIRST, THEN THE TOP ENTRY OF OPEN_ITEMS
 
-- **State.** The box prints 5.226 (as of the last paste, 18:2x UTC — not read again since). 5.227 is a DRAFT pull
-  request from `claude/quirky-shannon-oq04jz` against `claude/quirky-davinci-8wvfxd`: not merged, not deployed.
+- **State.** The box prints 5.226 (as of the last paste, 18:2x UTC — not read again since). 5.227 is draft pull
+  request 137, from `claude/quirky-shannon-oq04jz` against `claude/quirky-davinci-8wvfxd`: not merged, not deployed.
   Nothing on a box was changed this evening and no candle was written, moved or deleted.
 - **What happened.** The bot side answered `MESSAGE_TO_BOT_SIDE_2026-11-24.md` from its journal and its terminal;
   Shyam relayed it with "Please solve". Our answer is `MESSAGE_TO_BOT_SIDE_2026-11-24_B.md` (and `_B` for the
