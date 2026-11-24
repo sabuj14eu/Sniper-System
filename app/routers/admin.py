@@ -875,61 +875,10 @@ def compliance_page(request: Request, db: Session = Depends(get_db), user: User 
 
 TF_MINUTES = {"1m": 1, "5m": 5, "15m": 15, "30m": 30, "1h": 60, "4h": 240, "1d": 1440}
 
-# Integrity reports scan up to 5000 recent bars per feed — cache them so the
-# page stays fast; the TTL keeps the numbers at most 10 minutes old.
-_INTEGRITY_CACHE: dict = {}
-_INTEGRITY_TTL_S = 600
-_INTEGRITY_SCAN_CAP = 5000
-
-
-def _feed_integrity(db, symbol: str, tf: str, count: int, last_ts) -> dict:
-    """Research-readiness verdict for one dataset, from the SAME validator the
-    backtester runs (never a separate, softer check)."""
-    import time as _time
-
-    from app.models.trading import Candle
-    from app.services.backtest import MIN_CANDLES, validate_candles
-
-    key = (symbol, tf)
-    cached = _INTEGRITY_CACHE.get(key)
-    # last_ts in the key-check: a fresh candle invalidates the cache early.
-    if cached and cached["_at"] + _INTEGRITY_TTL_S > _time.time() and cached["_last"] == str(last_ts):
-        return cached
-    rows = (db.query(Candle).filter_by(symbol=symbol, tf=tf)
-            .order_by(Candle.ts.desc()).limit(_INTEGRITY_SCAN_CAP).all())
-    rows.reverse()
-    rep = validate_candles(rows, tf, symbol)
-    sources = [s or "unknown" for (s,) in
-               db.query(Candle.source).filter_by(symbol=symbol, tf=tf).distinct().all()]
-    gaps_recent = rep.get("gaps_recent", rep.get("gaps", 0))
-    gaps_old = (rep.get("gaps") or 0) - gaps_recent
-    largest = rep.get("largest_gaps") or []
-    gap_note = (" · largest: " + ", ".join(
-        f"{g['missing_bars']} bars after {g['after']}" for g in largest[:2])) if largest else ""
-    if count < MIN_CANDLES:
-        ready, ready_color = "NOT READY", "red"
-        ready_why = f"only {count} candles (≥{MIN_CANDLES} required)"
-    elif rep.get("invalid_ohlc") or rep.get("out_of_order") or rep.get("duplicates") or rep.get("abnormal"):
-        ready, ready_color = "NOT READY", "red"
-        ready_why = "; ".join(rep.get("issues", [])) or "integrity issues"
-    elif gaps_recent:
-        ready, ready_color = "GAPS - LIMITED", "yellow"
-        ready_why = f"{gaps_recent} gaps inside the recent 1000 bars{gap_note}"
-    elif count < 1000:
-        ready, ready_color = "LIMITED", "yellow"
-        ready_why = f"{count} candles — runnable, small sample"
-    elif gaps_old:
-        ready, ready_color = "READY", "green"
-        ready_why = (f"recent 1000 bars clean; {gaps_old} historical gaps in older data"
-                     f" (thin early broker history){gap_note}")
-    else:
-        ready, ready_color = "READY", "green"
-        ready_why = "clean, sufficient sample"
-    out = {**rep, "ready": ready, "ready_color": ready_color, "ready_why": ready_why,
-           "sources": sources, "scanned": len(rows),
-           "_at": _time.time(), "_last": str(last_ts)}
-    _INTEGRITY_CACHE[key] = out
-    return out
+# v5.225 — the dataset table's heavy half (counts, sources, the integrity
+# scan) is a SNAPSHOT in services/data_health.py; this page reads the newest
+# bar of each dataset live. Until 5.224 all of it ran on every request, over
+# the whole candle table, and the page answered 504.
 
 
 @router.get("/data")
@@ -984,52 +933,12 @@ def data_health(request: Request, db: Session = Depends(get_db), user: User = De
             clock["note"] = (f"newest stored bar sits {-drift}m in the past — "
                              "consistent with this server's UTC clock")
 
-    feeds = []
-    for symbol, tf in db.query(Candle.symbol, Candle.tf).distinct().all():
-        last_ts, count = (
-            db.query(func.max(Candle.ts), func.count()).filter_by(symbol=symbol, tf=tf).first()
-        )
-        age = age_minutes(last_ts)
-        tf_min = TF_MINUTES.get(tf, 60)
-        tf_sec = TF_SECONDS.get(tf, 3600)
+    from app.services import data_health
+    from app.services import snapshots as S
 
-        # Expected vs actual: candle age alone misleads (a 4h bar being 2h
-        # old is normal). Compare against the market clock and show when the
-        # next bar is due.
-        market_open = symbol in WEEKEND_247 or now.weekday() < 5
-        # v5.135 — the same feed clock the engineering check reads: silence
-        # is aged over the symbol's OPEN hour-of-week slots (learned from
-        # its own bars), so DXY's nightly pause is not DELAYED here while
-        # the board says current. Under two weeks of bars → calendar clock.
-        fclock = "calendar"
-        if last_ts is None:
-            eff_age = None
-        else:
-            eff_age, fclock = open_age_minutes(db, symbol, last_ts, now)
-            eff_age = int(eff_age)
-        clock_word = "feed clock" if fclock == "learned" else "market clock"
-        if market_open:
-            next_close_in = tf_sec // 60 - int(now.timestamp() // 60) % (tf_sec // 60)
-        else:
-            next_close_in = None  # market closed — no bar is due
-        if age is None:
-            sched, sched_color, sched_why = "NO DATA", "red", "no candles ingested"
-        elif eff_age <= tf_min * 2:
-            sched, sched_color = "ON SCHEDULE", "green"
-            sched_why = f"last close within 2 bars ({clock_word})"
-        elif eff_age <= tf_min * 6:
-            sched, sched_color = "DELAYED", "yellow"
-            sched_why = f"last close {eff_age}m of open time ago vs {tf_min}m bar ({clock_word})"
-        else:
-            sched, sched_color = "STALE", "red"
-            sched_why = f"no closed bar for {eff_age}m of open time on the {clock_word}"
-
-        integ = _feed_integrity(db, symbol, tf, count, last_ts)
-        feeds.append({"symbol": symbol, "tf": tf, "count": count, "age": age,
-                      "next_close_in": next_close_in, "market_open": market_open,
-                      "sched": sched, "sched_color": sched_color, "sched_why": sched_why,
-                      "integrity": integ})
-    feeds.sort(key=lambda f: (f["symbol"], TF_MINUTES.get(f["tf"], 999)))
+    snap = data_health.SNAP.cached(db)
+    snap_ctx = S.page_context(snap, data_health.SNAP.status(), data_health.TTL_S)
+    feeds = data_health.live_rows(db, snap["series"], now) if snap else []
 
     # --- Liveness (is it ALIVE?) — heartbeats, never event content ---------
     # One MT5 login can be registered by several platform accounts (e.g. the
@@ -1105,7 +1014,7 @@ def data_health(request: Request, db: Session = Depends(get_db), user: User = De
         stream("v7 decision stream", last_decision_v7, "several per market day"),
     ]
     return _page(request, "data", user, "data", feeds=feeds, streams=streams,
-                 heartbeats=heartbeats, clock=clock)
+                 heartbeats=heartbeats, clock=clock, snap=snap_ctx)
 
 
 # --- service map -----------------------------------------------------------
@@ -1320,12 +1229,19 @@ def service_map(request: Request, db: Session = Depends(get_db), user: User = De
     # reporters (one per MT5 account, same broker) have contributed bars.
     # Harmless — upserts are idempotent, provenance recorded — but worth one
     # line so a future third source doesn't hide in noise.
-    multi = (db.query(Candle.symbol, Candle.tf, func.count(func.distinct(Candle.source)))
-             .group_by(Candle.symbol, Candle.tf)
-             .having(func.count(func.distinct(Candle.source)) > 1).all())
+    # v5.225 — read from the Data Health snapshot (services/data_health.py).
+    # Until 5.224 this page ran two passes over the whole candle table on
+    # every request to learn it (a grouped COUNT DISTINCT and a DISTINCT).
+    from app.services import data_health
+
+    dh = data_health.SNAP.cached(db)
+    if dh is None:
+        conflicts.append("candle sources per dataset: NOT CHECKED on this view — the dataset scan is still "
+                         "computing (Admin → Data Health starts it and shows its age).")
+    multi = [s for s in (dh["series"] if dh else []) if len(s["integrity"].get("sources") or []) > 1]
     if multi:
-        symbols = sorted({sym for sym, _, _ in multi})
-        sources = sorted({(s or "unknown") for (s,) in db.query(Candle.source).distinct().all()})
+        symbols = sorted({s["symbol"] for s in multi})
+        sources = sorted({src for s in dh["series"] for src in (s["integrity"].get("sources") or [])})
         conflicts.append(
             f"{len(symbols)} symbols ({', '.join(symbols[:8])}{'…' if len(symbols) > 8 else ''}) "
             f"carry candles from multiple sources ({', '.join(sources)}) — historical overlap "

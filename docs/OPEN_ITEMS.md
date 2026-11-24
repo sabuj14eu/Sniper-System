@@ -1,3 +1,37 @@
+## 2026-11-24 (13:03 UTC) — 5.224 IS ON THE BOX (witnessed). 5.225 IS A DRAFT, NOT MERGED, BY SHYAM'S WORD: he approves the merge after a PASS / FAIL / NOT TESTED report from PRODUCTION. The verification is six pastes (runbook "VERIFICATION BEFORE THE MERGE"); none is pasted back yet
+Shyam's pastes and words of 24 Nov, read back:
+- **✅ 5.224 runs on the box**: the line printed `5.224` and `{'gmail.com': True, 'example.com': False,
+  'no-such-domain-qzx-5224.com': False}` — the registration guard is live and its DNS check tells the truth on
+  the box's resolver. **✅ "Telegram message work. user confirms"** — the T1 message arrived in his Telegram.
+- **His order:** a complete verification of security (A), Telegram and Brevo (B), the engines (D) and the
+  infrastructure (E), a PASS / FAIL / NOT TESTED line for every section, nothing PASS from code inspection,
+  production or staging tests where possible, and **no merge of 5.225 until he approves**. Also: `/admin/data`
+  answers 504; reconcile the Caddyfile edit with the repository; the repository updated so another window
+  understands what was done (HANDOFF §15aa). No trading logic changes in this work — none was made.
+- **What exists for it (5.225, on the branch):** `scripts.security_verify` (A and B; one rolled-back transaction
+  on the live database), `scripts.health_report` (D and E's database half; read-only), the `/admin/data`
+  snapshot. Both tools run on 5.224 from the branch, before any merge.
+- **What is evidenced so far, and by what** (the full table is in the chat of this date; the standing facts):
+  PRODUCTION — the migration procedure (backup → build → migrate → restart → verify → purge, pasted step by
+  step); the five accounts intact and sixty removed; Telegram delivery (T1 + his confirmation); the Brevo key in
+  service active; the guard's DNS check. STAGING (a local PostgreSQL 16 built through the old code, and one with
+  4.1 M candles) — the gates under `security_verify` (59 PASS), the migration and purge rehearsal, `/admin/data`
+  18.5 s → under 1 s. NOT TESTED until his pastes — every engine line, the box's page timings, server and
+  database health, API errors, a backup restore, the Terminal's acceptance.
+- **OPEN, each with its owner:**
+  1. **V1–V6 have not been pasted back.** SHYAM runs them; this side reads them and writes the report from them.
+     The merge of 5.225 is HIS word after that.
+  2. **The Caddyfile edit is not reconciled**: V1 prints `git diff Caddyfile`; until that is seen nothing is
+     known about it and nothing is committed. OURS once seen.
+  3. **Backups: only hand-made pre-release files are known** (W1's listing). Whether a nightly backup runs is
+     V1's crontab line and the report's "newest backup" line. A restore has never been witnessed: V5.
+  4. **Registration notices have no Telegram bot**: the token is under #3; #4 has none. SHYAM, on `/telegram` as #4.
+  5. **Brevo's seven-day numbers are not known** (sixty code mails went to addresses nobody owned); V3 prints them.
+  6. **A dead Brevo key sits in `.env`** (`401 Key not found`), unused. SHYAM'S: remove the line or leave it.
+  7. The Terminal shows its key owner's accounts to every approved user; the hunters' alert senders do not ask
+     `has_access`; the guard is not a third-party CAPTCHA — unchanged, written out in the entries below.
+  8. The eight items of the 22 Nov entry are unchanged.
+
 ## 2026-11-24 (11:51 UTC) — ✅ TELEGRAM WORKS FROM THE BOX (T1 pasted: a real message delivered). 5.224 merged on Shyam's word; the line handed over, NOT yet witnessed as run
 T1, pasted by Shyam and read back:
 - **Witness for the 5.224 line:** `claude/quirky-davinci-8wvfxd` tracking its origin, head `477b03f`, version 5.223.

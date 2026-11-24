@@ -410,6 +410,83 @@ Correct: `Fast-forward`, the build, `5.224`, and `{'gmail.com': True, 'example.c
 is being blocked by the domain check, and the app log says why. Then in the browser: `/register` shows the question
 and the button reads "Register — verify by email" within a second; `/admin/registrations` shows the switch OPEN.
 
+## VERIFICATION BEFORE THE MERGE — six pastes on the box running 5.224; 5.225 is merged only on Shyam's word after them
+
+Shyam, 24 Nov: a PASS / FAIL / NOT TESTED line for every section, nothing PASS from reading code, and no final
+merge before he approves. So the two verification tools are read from the pull request's BRANCH and piped into the
+running container. `git fetch` moves no file in the checkout and the service is not restarted.
+
+### V1 — server, containers, logs, backups, the Caddyfile (read-only)
+
+```
+cd /srv/brotherbot && echo "== host ==" && uptime && free -m | sed -n 1,2p && df -h / | tail -1 && echo "== containers ==" && docker compose ps && docker ps --format '{{.Names}}  {{.Status}}' | grep -i terminal ; echo "== app log, last 24 h: tracebacks / slow pages ==" ; docker compose logs --since 24h app 2>&1 | grep -c "Traceback" ; docker compose logs --since 24h app 2>&1 | grep -c "SLOW PAGE" ; echo "== the commonest error lines ==" ; docker compose logs --since 24h app 2>&1 | grep -E "ERROR|Error:|SLOW PAGE" | sed 's/^[^|]*| //' | sed -E 's/[0-9]+\.[0-9]+s/Ns/g' | cut -c1-150 | sort | uniq -c | sort -rn | head -10 ; echo "== backups ==" ; ls -la --time-style=long-iso backups | tail -6 ; crontab -l 2>/dev/null | grep -i backup || echo "no backup line in this user's crontab" ; echo "== Caddyfile: the box against the repository ==" ; git status -sb | head -4 ; git diff Caddyfile
+```
+
+Correct: load well under the number of CPUs, memory and disk with room, every container `Up` (the database
+`healthy`), the Terminal container `Up`. The traceback count is a number to read, not a pass mark by itself: the
+lines under it say what they are. The Caddyfile diff is what gets reconciled — if a line of it holds a password
+or a key, leave that line out of the paste and say so.
+
+### V2 — engines and database, read-only (from the branch, on the running 5.224)
+
+```
+cd /srv/brotherbot && git fetch -q origin claude/festive-ride-nip4uq && git show FETCH_HEAD:scripts/health_report.py | docker compose exec -T app python -
+```
+
+Correct: a `RESULT — PASS … FAIL 0 …` line. Every FAIL and WARN names its rows. NOT TESTED lines say what else
+proves the thing. Paste all of it.
+
+### V3 — the security verification (rolled back; sends ONE Telegram message per saved bot and ONE email to #4's address)
+
+```
+cd /srv/brotherbot && git fetch -q origin claude/festive-ride-nip4uq && git show FETCH_HEAD:scripts/security_verify.py | docker compose exec -T app python - --deliver
+```
+
+Correct: `NOTHING LEFT BEHIND` with two PASS, `RESULT — PASS … · FAIL 0 …`, `VERDICT: every check that ran PASSED`.
+Expected and not a failure: one WARN that no admin has a connected Telegram bot (until #4 saves the token) and one
+NOT TESTED for the heavy pages. A message from @BEMIKbot and an email "SignalMesh verification email" should
+ARRIVE — those two arrivals are yours to confirm; the tool sees only that Telegram and Brevo accepted them.
+
+### V4 — every page drawn on the box, with its seconds (read-only; several minutes)
+
+```
+cd /srv/brotherbot && docker compose exec -T app python -m scripts.page_timing --limit 70
+```
+
+Correct: each page with `200` and its seconds, slowest first. This is the test that the v7 Desk, the Trade Desk,
+Signal History, the journal and the statistics pages draw. On 5.224 `/admin/data` is expected at the top, slow or
+given up at 70 s — that is the 504, and 5.225 is its fix; the same block after the merge shows it gone.
+
+### V5 — the backup restore drill (HEAVY: reads an 800 MB dump into a scratch database for some minutes; pick a quiet moment)
+
+```
+cd /srv/brotherbot && F=$(ls -t backups/*.sql.gz | head -1) && echo "restoring $F into the scratch database restore_check" && docker compose exec -T db psql -q -U brotherbot -d postgres -c "DROP DATABASE IF EXISTS restore_check" -c "CREATE DATABASE restore_check" && gunzip -c "$F" | docker compose exec -T db psql -q -U brotherbot -d restore_check -v ON_ERROR_STOP=1 > /dev/null && docker compose exec -T db psql -U brotherbot -d restore_check -Atc "SELECT 'users', count(*) FROM users UNION ALL SELECT 'trades', count(*) FROM trades UNION ALL SELECT 'signals', count(*) FROM signals UNION ALL SELECT 'audit_logs', count(*) FROM audit_logs UNION ALL SELECT 'candles', count(*) FROM candles" ; docker compose exec -T db psql -q -U brotherbot -d postgres -c "DROP DATABASE IF EXISTS restore_check" && echo "scratch database dropped"
+```
+
+Correct: five counts — for the pre-purge backup of 24 Nov, `users|65` (the sixty were still in it) and trades,
+signals and candles in the size of production — then `scratch database dropped`. The live database is never
+touched: the restore goes into `restore_check` and that is dropped whatever happened. An error line before the
+counts means the dump does not restore; that is the finding.
+
+### V6 — the Terminal's own acceptance run (read-only; nothing to type)
+
+```
+cd /srv/signalmesh-terminal && scripts/acceptance.sh
+```
+
+Correct: it ends with `0 FAIL`.
+
+### F1 — the 5.225 line (ONLY after Shyam has read the report and said merge; no database step)
+
+```
+cd /srv/brotherbot && [ "$(git rev-parse --abbrev-ref HEAD)" = "claude/quirky-davinci-8wvfxd" ] && git pull --ff-only && docker compose build --no-cache app && docker compose up -d app && sleep 60 && docker compose exec -T app python -c "import app; print(app.__version__)"
+```
+
+Correct: `Fast-forward`, the build, `5.225`. Then `https://app.signalmesh.dev/admin/data` answers at once: the first
+view says the dataset scan is COMPUTING, a reload a minute later shows the table with "scanned N min ago". From
+then on the tools are in the image: `docker compose exec -T app python -m scripts.security_verify` and
+`python -m scripts.health_report`.
+
 ## IF SOMETHING GOES WRONG
 
 - After S4 and before S5 nothing visible has changed; the columns are inert under the old code.
