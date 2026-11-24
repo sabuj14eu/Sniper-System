@@ -410,7 +410,7 @@ Correct: `Fast-forward`, the build, `5.224`, and `{'gmail.com': True, 'example.c
 is being blocked by the domain check, and the app log says why. Then in the browser: `/register` shows the question
 and the button reads "Register — verify by email" within a second; `/admin/registrations` shows the switch OPEN.
 
-## VERIFICATION BEFORE THE MERGE — six pastes on the box running 5.224; 5.225 is merged only on Shyam's word after them
+## VERIFICATION BEFORE THE MERGE — seven pastes on the box running 5.224; 5.225 is merged only on Shyam's word after them
 
 Shyam, 24 Nov: a PASS / FAIL / NOT TESTED line for every section, nothing PASS from reading code, and no final
 merge before he approves. So the two verification tools are read from the pull request's BRANCH and piped into the
@@ -475,6 +475,24 @@ cd /srv/signalmesh-terminal && scripts/acceptance.sh
 ```
 
 Correct: it ends with `0 FAIL`.
+
+### V7 — the candle data: the newest bar of every instrument, and whether the series can be believed (read-only; about a minute)
+
+```
+cd /srv/brotherbot && git fetch -q origin claude/festive-ride-nip4uq && git show FETCH_HEAD:scripts/candle_report.py | docker compose exec -T app python -
+```
+
+Section 1 is the table Shyam asked for: per instrument and timeframe (1m, 5m, 15m, 1h, 4h) the newest bar's stamp
+in UTC, when it closed, how long ago, the verdict, the bar count, where its history starts and its source. Then:
+live updates per timeframe; timestamps and time zone (the 24/7 feeds against the server clock, nothing in the
+future, the minute grid, the 4h season check, and each 1h bar against its 15m / 5m / 1m bars and each 4h bar
+against its 1h bars at three dates); history as the API reads it; duplicates, one-hour copies and holes inside open
+hours; source and delay; the last weekend as each instrument's bars show it.
+
+Correct: `RESULT — … FAIL 0 …`. **One FAIL is half-expected and is a known open item, not a new fault:** the
+comparison of timeframes may disagree in OLDER bars only ("0 of them in the last 3 days") — that is the history
+written under the earlier clock rule, "1h and below are not repaired" in OPEN_ITEMS since 22 Nov. A disagreement in
+the last three days, a STALE timeframe, a bar in the future, or bars inside a weekend would be new.
 
 ### F1 — the 5.225 line (ONLY after Shyam has read the report and said merge; no database step)
 

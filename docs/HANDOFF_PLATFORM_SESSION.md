@@ -1312,7 +1312,7 @@ Three releases in two days, all from Shyam's security order of 23 Nov. Sections 
 this is the summary a window working on anything else needs.
 
 - **State.** The box printed 5.223 then 5.224 (both pasted by Shyam). **5.225 is a DRAFT pull request and is NOT
-  merged: Shyam approves the merge only after a PASS / FAIL / NOT TESTED report made from production.** The six
+  merged: Shyam approves the merge only after a PASS / FAIL / NOT TESTED report made from production.** The seven
   verification pastes are in the runbook ("VERIFICATION BEFORE THE MERGE"); the first thing to ask him for is
   their output. The open list is the top entry of `docs/OPEN_ITEMS.md`. Standing words from Shyam: no PR
   subscription, no check-ins — speak when he writes; nothing is PASS from reading code; no trading logic changes.
@@ -1347,12 +1347,13 @@ this is the summary a window working on anything else needs.
   different, dead key.
 - **`/admin/data`** (`app/services/data_health.py`): the dataset table is a snapshot computed on first ask, the
   schedule columns are read live. It answered 504 until 5.224.
-- **Tools, all read-first:** `scripts.health_report` (engines and database, SELECT only),
+- **Tools, all read-first:** `scripts.candle_report` (the newest bar of every instrument; timestamps, holes,
+  copies, closures; SELECT only), `scripts.health_report` (engines and database, SELECT only),
   `scripts.migrate_user_approval` (ran on the box), `scripts.purge_users` (ran),
   `scripts.security_verify` (the live verification; one rolled-back transaction; `--deliver` sends one real
   Telegram message and one real email), `scripts.page_timing` (every page's seconds on the box).
 - **The runbook for all of it:** `docs/RUNBOOK_USER_APPROVAL_5223.md` — W1, S1–S8, P1, T1, the 5.224 line, and
-  "VERIFICATION BEFORE THE MERGE" (V1–V6) with the 5.225 line after it.
+  "VERIFICATION BEFORE THE MERGE" (V1–V7) with the 5.225 line after it.
 - **Laws these two days paid for** (15y and 15z have the stories): a menu is not a gate · a default is a
   decision nobody made · stopping the consequence is not stopping the cause · a check that can say "no" needs a
   control that proves it can say "yes" (the DNS reader refused gmail.com in a sandbox; the verification tool

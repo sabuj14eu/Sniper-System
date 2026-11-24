@@ -1,4 +1,4 @@
-## 2026-11-24 (13:03 UTC) — 5.224 IS ON THE BOX (witnessed). 5.225 IS A DRAFT, NOT MERGED, BY SHYAM'S WORD: he approves the merge after a PASS / FAIL / NOT TESTED report from PRODUCTION. The verification is six pastes (runbook "VERIFICATION BEFORE THE MERGE"); none is pasted back yet
+## 2026-11-24 (13:03 UTC) — 5.224 IS ON THE BOX (witnessed). 5.225 IS A DRAFT, NOT MERGED, BY SHYAM'S WORD: he approves the merge after a PASS / FAIL / NOT TESTED report from PRODUCTION. The verification is seven pastes (runbook "VERIFICATION BEFORE THE MERGE"); none is pasted back yet
 Shyam's pastes and words of 24 Nov, read back:
 - **✅ 5.224 runs on the box**: the line printed `5.224` and `{'gmail.com': True, 'example.com': False,
   'no-such-domain-qzx-5224.com': False}` — the registration guard is live and its DNS check tells the truth on
@@ -19,8 +19,12 @@ Shyam's pastes and words of 24 Nov, read back:
   18.5 s → under 1 s. NOT TESTED until his pastes — every engine line, the box's page timings, server and
   database health, API errors, a backup restore, the Terminal's acceptance.
 - **OPEN, each with its owner:**
-  1. **V1–V6 have not been pasted back.** SHYAM runs them; this side reads them and writes the report from them.
-     The merge of 5.225 is HIS word after that.
+  1. **V1–V7 have not been pasted back.** SHYAM runs them; this side reads them and writes the report from them.
+     The merge of 5.225 is HIS word after that. V7 (`scripts.candle_report`) answers his candle list: the last
+     bar and age of every instrument, timestamps, the five timeframes, holes, copies, source, closures. **Its
+     timeframe comparison is expected to disagree in OLDER bars** if the fine-timeframe history of before the
+     broker's 1 Nov clock change was never repaired (item "1h and below" of 22 Nov) — if it does, that is the
+     first measurement of that open item, with dates, and the written plan it waits for can start from it.
   2. **The Caddyfile edit is not reconciled**: V1 prints `git diff Caddyfile`; until that is seen nothing is
      known about it and nothing is committed. OURS once seen.
   3. **Backups: only hand-made pre-release files are known** (W1's listing). Whether a nightly backup runs is

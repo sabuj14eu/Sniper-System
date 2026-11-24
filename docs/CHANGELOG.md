@@ -58,11 +58,22 @@ pages read differently; one read-only tool is added. Standard line:
   second opinion. What the database cannot show is printed NOT TESTED with what can show it (the arithmetic
   behind the levels lives in the brain and v7; a page drawing is `scripts.page_timing`; the Terminal has its own
   acceptance run; a backup is proven only by a restore).
-- **Both tools run on the box BEFORE this release is merged**, read from the pull request's branch and piped into
+- **`scripts.candle_report`** — Shyam's third list of 24 Nov: live candle updates, timestamps and time zones,
+  M1 / M5 / M15 / H1 / H4, history, no stale / duplicated / missing candles, source and delay, market closures,
+  "the actual last-candle timestamp and data age for each instrument". READ-ONLY. Section 1 is that table. The
+  verdicts are the platform's own rules (Data Health's schedule rule on the feed clock; `_weekend_closure` and
+  the learned breaks; `candle_audit.season_check` on 4h; `twin_check`'s one-hour-copy rule) plus two witnesses
+  of its own, because internal consistency is not correctness: the newest bars of the 24/7 instruments against
+  the server clock (a whole-hour error cannot hide there), and every 1h bar against its 15m / 5m / 1m bars and
+  every 4h bar against its 1h bars at the newest hour, a week back and a month back — a timeframe an hour off
+  does not agree with the others even though every stamp sits on a perfect grid. A test shifts older 1h bars
+  by an hour and requires exactly that line; others delete an hour of 5m bars, copy a bar, add a future bar, stop
+  a feed and put bars inside a weekend. NOT claimed: the reporter's own push delay (its log has it).
+- **All three tools run on the box BEFORE this release is merged**, read from the pull request's branch and piped into
   the running container — the checkout and the running service are not touched:
   `git fetch origin <branch> && git show FETCH_HEAD:scripts/<tool>.py | docker compose exec -T app python -`.
   Shyam, 2026-11-24: nothing is PASS from reading code, and the merge waits for the report.
-- Tests: `tests/test_data_health_5225.py` (6) and `tests/test_security_verify_5225.py` (9). The full suite caught the
+- Tests: `tests/test_data_health_5225.py` (6) and `tests/test_security_verify_5225.py` (9), `tests/test_candle_report_5225.py` (4). The full suite caught the
   report tool crashing on an open incident (a row production has and the seed data lacks) before it was pasted
   anywhere, and a DATE column it could not read as a time; each section is now fault-isolated, any shape of
   "newest" is read as a time or as "never", and tests run the tool with both.
