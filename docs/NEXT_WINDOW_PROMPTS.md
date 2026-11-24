@@ -1033,11 +1033,43 @@ branch and head, the printed version, and which job you understand to be next. T
 > placeholders, every block starts `cd /srv/brotherbot &&` with the box named above it; a deploy line only after a
 > read-only witness of branch, head and version. Tests: `pytest -q`, the full suite (2,000+), before every commit;
 > a test that builds a user by hand says `approval_status="APPROVED"` if it logs in; a test that registers
-> through the form uses `conftest.registration_fields()` and `clear_registration_log()`. 5.225 is merged; its
-> line (runbook F1) and the five pastes after it (G1–G5) were handed over on 24 Nov. If OPEN_ITEMS does not say
-> they were witnessed, ask for their output first — G1 (`BB_ENV=production`) above all — and never mark anything
-> PASS from reading code. Confirm you have read the files
+> through the form uses `conftest.registration_fields()` and `clear_registration_log()`. 5.225 is on the box in
+> production mode (witnessed 24 Nov). 5.226 (backups, restore drill, candle history audit, admin notice test) is
+> a draft that waits for Shyam's word; his six items and whose move each is are the top entry of OPEN_ITEMS, the
+> blocks are runbook H1–H7. Ask for the pastes that entry names first, and never mark anything PASS from reading
+> code. Confirm you have read the files
 > by telling me, in six lines: the five accounts and their page access; the standard page list; the order of the
 > registration guard's checks; why the DNS check asks about gmail.com first; what `security_verify` leaves behind
 > and how it proves that; and what is still open. Then wait for my first task.
+
+## K. PLATFORM (the UI side) — after the reliability work; the next focus is PERFORMANCE (written 2026-11-24 (17:51 UTC), platform 5.226) — paste this as the first message of a new window
+
+> You are continuing the PLATFORM session for the Brother Bot / Sniper System (SignalMesh). Repository
+> `sabuj14eu/Sniper-System`; develop on a new `claude/<name>` branch cut from `claude/quirky-davinci-8wvfxd`
+> (the box's checkout at `/srv/brotherbot`, NOT the default branch) and open draft PRs against it. Read, in this
+> order: `CLAUDE.md`; `docs/HANDOFF_PLATFORM_SESSION.md` §1–§2 then §15aa; `docs/OPEN_ITEMS.md` top entry;
+> CHANGELOG 5.223–5.226; `docs/RUNBOOK_USER_APPROVAL_5223.md` "5.226 — K0 to K7";
+> `docs/CANDLE_HISTORY_2026-11-24.md`; `docs/MESSAGE_TO_BOT_SIDE_2026-11-24.md`; then prompt A of this file.
+> STATE: the security and reliability order of 23–24 Nov is built and merged through 5.226. What the box has
+> actually run is whatever OPEN_ITEMS says was WITNESSED — ask Shyam for the pastes of K0–K7 that are not marked
+> there, before anything else. Standing words: no PR subscription, no check-ins; merge only when he says merge; one
+> paste per step, no placeholders, every block starts `cd /srv/brotherbot &&`; a deploy line only after a read-only
+> witness; nothing is PASS from reading code; no historical candle is deleted or moved without the agreed plan.
+> SHYAM'S NEXT FOCUS, in his words: "till now this project win rate 28% so next focus for performance." Before
+> you propose anything, know what that number is: `auto-live-v1` in v7's journal of 21 Nov — 60 trades, 28.3 %
+> wins against a break-even of 41.4 %, net −436.10 — a route whose 1.0 ATR stop the bot widened to a median 2.90
+> ATR. It was paused on 21 Nov and `lane-live-v3` (the lane's stop verbatim) has run on demo since. So the first
+> job is MEASUREMENT, per the Quant Lab Law and the Evidence Authority: (1) the closed trades of each source since
+> 21 Nov from `/sources` and `GET /api/v1/trades`, with n, wins, average win and loss in R, and the break-even rate
+> beside the win rate; (2) the same cut by side and with-trend / against-bias, n in every cell — under the floor
+> the verdict is CANNOT SEPARATE; (3) the platform's lane observations for the same cells beside v7's filled
+> trades — two populations agreeing is the standard. The objective is never "raise the win rate"; "NO ROBUST EDGE"
+> is a first-class result; no gate, threshold or engine changes in place — new behaviour is a new versioned
+> engine, and only on evidence. Platform-side work that is ready and serves this: profile
+> `GET /api/v1/evidence/context` (slowest route on 24 Nov); read the `sweep_cadence` watcher and fix the slow
+> sweep step it names (a late sweep is late lane resolution, which is late evidence); decide with Shyam whether
+> the deploy line should also recreate the two hunters (the crypto hunter's container was four weeks old on 24
+> Nov). Confirm you have read the files by telling me, in six lines: what the 28 % is and is not; what
+> `lane-live-v3` changed; the Evidence Law floors; which K-blocks OPEN_ITEMS says are witnessed; what the candle
+> report says about 1h in the clock-change weeks; and what you will measure first. Then wait for my first task.
 

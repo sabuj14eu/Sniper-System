@@ -190,20 +190,32 @@ def main(argv=None) -> int:
         # A level stored as 0 is "this signal has no such level", never a price: the brain sends tp2 0.0 for a
         # single-target signal, and the first production run of this report called eleven correct BUYs wrong.
         full = [r for r in recent if all((r.entry, r.sl, r.tp1)) and r.direction in ("BUY", "SELL")]
-        wrong = []
+        wrong, moved = [], []
         for r in full:
             if r.direction == "BUY":
                 ok = r.sl < r.entry < r.tp1 and (not r.tp2 or r.tp2 >= r.tp1)
+                in_profit = r.entry <= r.sl < r.tp1
             else:
                 ok = r.sl > r.entry > r.tp1 and (not r.tp2 or r.tp2 <= r.tp1)
-            if not ok:
-                wrong.append(f"{r.signal_id} {r.system} {r.direction} entry {r.entry} sl {r.sl} tp1 {r.tp1} tp2 {r.tp2}")
+                in_profit = r.tp1 < r.sl <= r.entry
+            line = f"{r.signal_id} {r.system} {r.direction} entry {r.entry} sl {r.sl} tp1 {r.tp1} tp2 {r.tp2}"
+            if ok:
+                continue
+            # A stop BETWEEN the entry and the target cannot be placed before the entry is filled — it would be hit at
+            # once. It is a stop that was moved there afterwards (break-even, a trail), reported on a row that arrived
+            # after the trade. The box's one "wrong" signal of 24 Nov was this: a v7 BUY sent already CLOSED with its
+            # stop 2.3 pips above its entry (v7's policy moves the stop to break-even at +1R). It is counted and
+            # named, not failed. A stop beyond the target, or a target on the wrong side, still fails.
+            (moved if in_profit and (not r.tp2 or (r.tp2 >= r.tp1 if r.direction == "BUY" else r.tp2 <= r.tp1)) else wrong).append(line)
         if not full:
             say("NOT TESTED", f"no signal of the last 30 days carries entry, SL and TP1 ({len(recent)} signals in the window)")
         else:
             say("PASS" if not wrong else "FAIL",
                 f"{len(full)} signals carry all three levels; {len(full) - len(wrong)} have the stop and the target on the correct "
                 f"sides of the entry for their direction" + (f"; {len(wrong)} do NOT: " + " | ".join(wrong[:4]) if wrong else ""))
+            if moved:
+                say("INFO", f"of those, {len(moved)} carry a stop MOVED INTO PROFIT (between the entry and the target — only possible "
+                            f"after the fill: break-even or a trail, on a row sent after the trade): " + " | ".join(moved[:3]))
         say("INFO", f"signals in 30 d without a full set of levels: {len(recent) - len(full)} of {len(recent)} "
                     "(a decision row without levels is normal for some sources; counted, not judged)")
         pc = watcher("payload_contract")

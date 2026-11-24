@@ -378,13 +378,16 @@ def main(argv=None) -> int:
 
                 # THE CONTROL. "Real data does not repeat all five numbers an hour later" is true of a 1h bar of
                 # EURUSD and false of a 1m bar of a coin quoted to four decimals, where a quiet minute repeats
-                # itself all day. So the same question is asked at offsets where no clock error could put a copy
-                # (one and two bars either side of the hour): a shifted copy is a PEAK at exactly 60 minutes;
-                # coincidence is the same height everywhere.
+                # itself all day. So the same question is asked at offsets where no clock error could put a copy:
+                # a shifted copy is a PEAK at exactly 60 minutes; coincidence is the same height everywhere.
+                # v5.226 — the offsets are 5, 7 and 11 HOURS. 5.225 asked one and two bars either side of the hour,
+                # which for a 1h series is 2 h and 3 h: the very sizes a broker-clock error has here. On the box it
+                # filed US100, US30, EURUSD and USDJPY under "coincidence" against a control that may itself have
+                # been copies. `scripts.candle_history` counts 1, 2 and 3 h separately over the whole history.
                 tw = same_at(3600)
                 if tw:
-                    ctrl = max(same_at(o) for o in (3600 - 2 * tfm * 60, 3600 - tfm * 60, 3600 + tfm * 60, 3600 + 2 * tfm * 60, 7200 + 3 * tfm * 60) if o > 0 and o != 3600)
-                    (twins if tw > 2 * ctrl else chance).append(f"{sym} {tf} {tw} (same test at other offsets: at most {ctrl})")
+                    ctrl = max(same_at(o) for o in (18000, 25200, 39600))
+                    (twins if tw > 2 * ctrl else chance).append(f"{sym} {tf} {tw} (same test at 5 / 7 / 11 h: at most {ctrl})")
                 clock = learn(db, sym, now)
                 for prev, cur in zip(stamps, stamps[1:]):
                     delta = (cur - prev).total_seconds() / 60
@@ -456,12 +459,12 @@ def main(argv=None) -> int:
             outages.sort(key=lambda o: o["to"], reverse=True)
             fresh_out = [o for o in outages if o["to"] >= week]
             say("PASS" if not outages else ("FAIL" if fresh_out else "WARN"),
-                f"feed outages — the same gap on {SHARED_MIN}+ instruments at once: {len(outages)} in the window read"
+                f"shared silences — {SHARED_MIN}+ instruments with overlapping gaps (a feed outage, broker maintenance or a holiday: the calendar says which): {len(outages)} in the window read"
                 + (f" · {len(fresh_out)} in the last 7 days" if outages else "")
                 + ("" if not outages else " — newest first: " + " | ".join(
-                    f"{o['from']:%a %m-%d %H:%M}–{o['to']:%H:%M} UTC on {len(o['syms'])} instruments ({', '.join(sorted(o['syms'])[:6])}{'…' if len(o['syms']) > 6 else ''})"
+                    f"{o['from']:%a %m-%d %H:%M} → {o['to']:%a %m-%d %H:%M} UTC on {len(o['syms'])} instruments ({', '.join(sorted(o['syms'])[:6])}{'…' if len(o['syms']) > 6 else ''})"
                     for o in outages[:5])
-                   + " · those candles ARE missing; the reporter's back-fill is what restores them"))
+                   + " · for an instrument that trades 24/7 those candles ARE missing; `scripts.candle_history` counts them per instrument"))
             say("PASS" if not recurring else "WARN",
                 f"daily breaks the learned clock has not caught up with — the same instrument silent at the same hour on {RECUR_DAYS}+ days: "
                 + ("none" if not recurring else " | ".join(f"{sym} {tf} at {hr:02d}:00 UTC on {len(v)} days"

@@ -1,0 +1,164 @@
+# Candle history — the measurement of 2026-11-24, and the correction plan (NOTHING corrected, NOTHING deleted)
+
+Source: `scripts.candle_history`, run by Shyam on the box at 17:35 UTC (platform 5.225, the tool read from the
+5.226 branch; read-only). It read every stored bar on 5m, 15m, 1h and 4h: 30 instruments, 1,346,459 bars, oldest
+1998-04-21. US10Y is retired and was not audited. Every number below is from that paste; what the paste could not
+show is said in §6.
+
+## 1. Live candles — unaffected
+
+**PASS. 30 of 30 instruments**: no timeframe disagreement, no bar stored twice and no unexplained gap in the last
+three days; 7,816 bar comparisons agree. The faults below end on 1 November 2026 or earlier, with one exception
+(VIX, 11–16 November, §3.4).
+
+## 2. What is wrong, in one paragraph
+
+263,222 bars were compared with their finer bars; **8,456 disagree (3.2 %)**. 7,056 of them are one fault seen from
+two sides: **the 1h series is stamped one hour off the 4h series in particular weeks**, and reading the 1h bars an
+hour later or earlier makes them agree. 1,080 are the same fault seen from below (1h against 15m). 320 are not
+explained by any whole-hour shift. Separately, **251 bars are stored twice** (1 to 3 hours apart, identical) — the
+residue of the reporter's clock incidents of January–August 2026. The 4h and 1d series were repaired on 21–22
+November; **1h and below never were** (OPEN_ITEMS, 22 Nov, "1h and below are not repaired") — this is that item,
+measured for the first time.
+
+## 3. Affected instruments, timeframes, dates, counts
+
+### 3.1 The clock-change weeks: 1h stamped ONE HOUR LATE against 4h — every instrument, every year held
+
+The broker's clock follows New York (+7 h). Europe changes its clocks on other dates. In the three weeks of March
+and the one week of October–November between the two changes, a conversion by the European calendar is an hour
+late. Windows in the data: 2026-03-08 → 03-28 and 2026-10-25 → 11-01; 2025-03-09 → 03-29 and 2025-10-26 → 11-02;
+2024-03-10 → 03-30 and 2024-10-27 → 11-03; 2023-03-12 → 03-25 and 2023-10-29 → 11-05; and the same weeks of each
+earlier year an instrument's 1h history reaches.
+
+| instrument | 4h bars that disagree with their 1h bars | first → last | runs |
+|---|---|---|---|
+| BTC | 1,078 | 2019-03-11 → 2026-11-01 | 24 |
+| SILVER | 852 | 2016-03-23 → 2026-10-30 | 35 |
+| ETH | 374 | 2024-10-27 → 2026-11-01 | 5 |
+| GOLD | 320 | 2023-10-30 → 2026-10-30 | 13 |
+| DXY | 125 | 2025-10-27 → 2026-10-30 | 5 |
+| EURUSD, USDJPY | 119 each | within 2024-12-30 → 2026-10-30 | — |
+| AUDUSD, EURGBP, EURJPY, GBPJPY, GBPUSD, NZDUSD, USDCAD, USDCHF | 116 each | 2026-03-09 → 2026-10-30 | 4 |
+| AAPL, NVDA | 115 each | 2026-03-09 → 2026-10-30 | 4 |
+| US100, US30 | 112 each | within 2024-11-26 → 2026-10-30 | — |
+| GER40, OIL, US500 | 100 each | 2026-03-09 → 2026-10-30 | 4 |
+| BNB, XRP | 43 each | 2026-10-25 → 2026-11-01 | 1 |
+| ADA, DOT, LTC, SOL | 42 each | 2026-10-25 → 2026-11-01 | 1 |
+| VIX | 27 | 2026-10-26 → 2026-10-30 | 1 |
+
+**4,950 four-hour bars, so about 19,800 one-hour bars** carry the late stamp (four per 4h bar; only bars whose four
+1h bars are all stored could be compared, so the true count is somewhat higher). 15m and 5m inside the same weeks
+are NOT measured by this run: they agree with 1h there, which is what two series shifted by the same hour do
+(§6, step 0).
+
+### 3.2 Winter: 1h stamped ONE HOUR EARLY against 4h — four instruments with a deep 1h history
+
+| instrument | 4h bars | first → last |
+|---|---|---|
+| EURUSD | 595 | 2024-12-30 → (winter weeks; the eight largest runs printed are 2025-01-05 → 2025-02-07) |
+| USDJPY | 595 | the same |
+| US100 | 459 | from 2024-11-26 |
+| US30 | 457 | from 2024-11-26 |
+
+2,106 four-hour bars, about 8,400 one-hour bars. This is the shape of a deep back-fill converted with ONE offset
+for the whole series (the constitution's "a scalar offset cannot convert a multi-year series"): right in summer,
+an hour early in winter. The run did not print every run of these four; step 0 does.
+
+### 3.3 The same fault seen from below: 1h against 15m, March 2026
+
+US100 and US30: 320 one-hour bars each, 2026-03-09 → 03-27. USDJPY and EURUSD: 220 each, 2026-03-16 → 03-27. The
+15m bars agree when read one hour EARLIER — so in those weeks the 15m series sits with 4h, and 1h is the odd one.
+
+### 3.4 Not explained by an hour's shift — 320 bars
+
+| instrument | bars | where | what is known |
+|---|---|---|---|
+| VIX 1h against 15m | 50 | 2026-11-12 16:00 → 11-13 21:00 and 11-15 23:00 → 11-16 20:00 | prices differ (1h high 19.80, 15m 20.03): two different tick streams. The dates are the futures contract roll. Which is right is NOT established. |
+| VIX 4h against 1h | 7 | 2026-11-11 and 11-12 | the same days |
+| US100, US30 4h against 1h | 123 and 125 | not dated by this run | index bars beside the daily break differ in content; not established |
+| BTC, ETH, EURUSD, USDJPY, US100, US30 | 14 in all | not dated by this run | isolated |
+
+### 3.5 Bars stored twice — 251, in 23 series, all between 6 January and 21 September 2026
+
+| what | instruments | bars | dates |
+|---|---|---|---|
+| one 1h bar a day, stored again 1 h later, at the daily break | US100, US30 | 64 each | 2026-01-06 → 2026-08-20 |
+| one 1h bar a week, stored again 1 h later, at the Sunday open | EURUSD, USDJPY | 11 each | 2026-01-20 → 2026-08-14 |
+| 15m bars stored again 3 h later | EURUSD, US100, US30, USDJPY | 12 each | 2026-08-07 21:00 → 23:45 |
+| 1h bars stored again 3 h later | US100, US30 (7 each); EURUSD, USDJPY (3 each) | 20 | 2026-08-03 → 08-07 |
+| 15m bars stored again 1 h later | US100, US30 (8 each), DXY (7) | 23 | 2026-08-19 and 08-20, 21:00 |
+| 1h bars stored again 1 h later | DXY (3); AUDUSD, GBPUSD, NZDUSD, USDCAD, USDCHF (1 each) | 8 | 2026-08-14 → 08-19, 21:00 |
+| 1h bars | VIX | 2 | 2026-09-07 and 09-21 |
+
+Each has a control of zero at 5, 7 and 11 hours. They stop on 20 August — the day before the reporter's clock was
+required to have two witnesses (constitution, 2026-08-21). Four bars at or under their control (VIX 15m, DOT 15m)
+are not read as copies.
+
+### 3.6 Missing bars
+
+Bars absent between stored bars on 15m, 1h and 4h: 303,869 inside weekend closures, 122,816 inside recurring daily
+breaks, 701 at moments shared by three or more instruments, 8,880 isolated.
+
+- **Real feed outages, dated** (many instruments silent at one moment, on a trading day): 2026-06-29 05:15 → 07:00
+  UTC (21 instruments on 1h); 2026-06-15 09:15 → 09:30 (8). Crypto only, on Saturdays — an outage or the broker's
+  maintenance, not established: 2026-07-25 07:00 → 11:00; 2026-06-27 02:00 → 07:00 and 14:00 → 19:00.
+- **Not missing data:** 2026-10-25 01:00 → 02:00 on every crypto — the hour the broker's clock went back; one UTC
+  hour that a server-clock history cannot hold twice. 2026-09-07 and 2026-05-25 from 17:00 — US holidays, early
+  close. The daily break at 21:00 / 22:00 UTC on every instrument, crypto included.
+- **Instruments that trade 24/7:** about 840 bars at shared or isolated moments (BTC about 500 of them, mostly in
+  older years). **The first run printed "30,619 bars missing" for them — that figure was the tool's error**: it
+  counted this broker's weekend closures of crypto in older years, and its daily break, as lost bars. Corrected in
+  the tool; the corrected figure comes with step 0.
+- **Instruments that close:** 106 isolated gaps, 8,252 bars; the sixteen newest printed are single 15m bars of VIX
+  and the pre-market of AAPL, NVDA and ANT. The rest were not printed; most of the count is expected to be thin
+  early broker history, which is NOT verified.
+
+## 4. Corrections required
+
+1. **1h (and, once measured, 15m and 5m) in the clock-change weeks** — about 19,800 one-hour bars, 29 instruments.
+2. **1h in winter for EURUSD, USDJPY, US100, US30** — about 8,400 one-hour bars.
+3. **251 stored-twice bars** — remove the copy, keep the bar.
+4. **VIX, 11–16 November** — 57 bars: decide which tick stream is the contract's.
+5. **Bars lost in the dated outages** — restore if the broker still serves them.
+6. Nothing for §3.6 "not missing data".
+
+## 5. The plan — each step has its own witness, and none runs without Shyam's word
+
+**Step 0 — measure what this run could not (read-only; runbook K4).** The 5.226 audit adds: every 15m and 5m bar
+against 4h directly; a THIRD WITNESS — the same hours on Binance, stamped in UTC by the exchange and already
+stored by the Crypto Hunter, laid over our 1h and 4h bars of the October–November 2026 week at −2 … +2 hours, with
+a control on the last three weeks that must read "on time"; every run listed (`--runs 60`); the corrected count
+of missing bars.
+
+**Step 1 — decide which series is right. Not by this report alone.** A disagreement proves two clocks, not which
+one was wrong, and a uniformly wrong series is perfectly self-consistent. The evidence that 4h is right and 1h is
+late: 4h and 1d were repaired on 21–22 November against the bot side's own terminal counts and read SEASON_AWARE;
+15m sits with 4h in March 2026 (§3.3). It becomes a verdict only if the Binance witness of step 0 says the same
+for the eight crypto instruments, and the bot side confirms from its terminal for one instrument of each other
+class (one FX pair, one metal, one index, one stock).
+
+**Step 2 — correct by RE-SENDING, never by moving stamps in place.** The candle key is (symbol, timeframe, stamp):
+subtracting an hour in place lands on a stamp another bar already holds, and silently replaces a different bar's
+prices. The method that was proven on 21–22 November for 4h and 1d: (a) the bot side's reporter (1.12.1, per-bar
+clock) sends the affected ranges again, rightly stamped, so a right bar sits beside each wrong one; (b)
+`scripts/repair_candle_copies.py` — extended to 1h, 15m and 5m as a NEW versioned rule with its own tests, never
+changed in place — runs DRY and prints, per series, the proven copies (identical five values, one hour apart) and
+the rows with no partner; (c) a database backup, and its restore drill, are in hand; (d) it is applied on
+Shyam's word; (e) `scripts.candle_history` runs again and must print zero for §3.1–3.3.
+
+**Step 3 — the 251 copies:** the same tool, the same order. **Step 4 — VIX:** the bot side names the contract and
+its roll date from the terminal; nothing is removed on our reading. **Step 5 — the outages:** in the same
+re-send, where the broker still serves the bars (fine timeframes are served for a limited depth).
+
+**What research must know until then:** on 1h and below, the four clock-change weeks of each year are an hour
+late, and four instruments' winter 1h history is an hour early. The bot side already leaves gap-week lane
+observations out of its replays. Any platform study on 1h bars across those weeks carries the same caveat.
+
+## 6. What this measurement cannot say
+
+- Which of two disagreeing series is right (§5 step 1).
+- The extent of the fault on 15m and 5m (they were compared with 1h and 15m, which share it).
+- Every run of §3.2 and the dates of the 250 unexplained index bars (the eight largest runs per line were printed).
+- Whether an isolated gap in older history is a lost bar or a bar the broker never had.
+- Anything about 1m (a quiet minute has no bar; a gap there is not evidence) and about 1d (repaired; not re-read).

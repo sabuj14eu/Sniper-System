@@ -35,7 +35,8 @@ ENV_ONLY = ("environment is production", "the session cookie is Secure", "the pl
             "a mail provider with a key is in service",
             # v5.225 final check — the three lines that used to pass BECAUSE the environment was not production:
             "/metrics is not open to an anonymous reader", "the application sends the HTTPS-only header",
-            "no map of the platform's routes is served to an anonymous reader")
+            "no map of the platform's routes is served to an anonymous reader",
+            "the platform's own address (BB_BASE_URL) is a real HTTPS address")     # 5.226: the suite runs on 127.0.0.1
 
 
 def _keep_args():
@@ -172,14 +173,14 @@ def test_the_health_report_fails_on_a_stop_on_the_wrong_side_of_the_entry(client
 
     before, _, _ = wrong_count()
     db = SessionLocal()
-    bad = Signal(signal_id="HEALTH-BAD-LEVELS", system="v18", symbol="GOLD", direction="BUY", entry=100.0, sl=101.0,
-                 tp1=103.0, status="approved", created_at=datetime.now(timezone.utc))
+    bad = Signal(signal_id="HEALTH-BAD-LEVELS", system="v18", symbol="GOLD", direction="BUY", entry=100.0, sl=104.0,
+                 tp1=103.0, status="approved", created_at=datetime.now(timezone.utc))      # a stop BEYOND the target: no trade can hold it
     db.add(bad)
     db.commit()
     try:
         after, out, code = wrong_count()
         assert after == before + 1 and code == 1
-        assert "HEALTH-BAD-LEVELS v18 BUY entry 100.0 sl 101.0 tp1 103.0" in out and any("do NOT" in f for f in hr.FAILS)
+        assert "HEALTH-BAD-LEVELS v18 BUY entry 100.0 sl 104.0 tp1 103.0" in out and any("do NOT" in f for f in hr.FAILS)
     finally:
         db.delete(bad)
         db.commit()

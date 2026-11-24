@@ -563,7 +563,114 @@ def check_news_feed_age(db: Session) -> tuple[str, str, list]:
                      f"next 24h · v7 asks this feed on every alert"), []
 
 
+BACKUP_DIR_ENV = "BB_BACKUP_DIR"           # where the app container sees the host's backups/nightly (read-only mount)
+BACKUP_LATE_H = 26                         # one night missed
+BACKUP_DEAD_H = 50                         # two nights missed: an incident
+
+
+def check_backup_freshness(db: Session) -> tuple[str, str, list]:
+    """v5.226 — is there a VERIFIED database backup from last night, and is a copy off this server?
+
+    Why a watcher and not only the job's own message. On 2026-11-24 the box turned out to have no scheduled
+    backup at all — nothing had failed, the job simply did not exist, and nothing can report its own absence.
+    So this judges the backup the way every feed here is judged: by the AGE of the newest verified file
+    (`scripts/backup.sh` renames a dump to `brotherbot-*.dump` only after `pg_restore --list` has read it),
+    never by "the job said OK". It reads the directory and LAST.json; it runs nothing and writes nothing.
+
+    UNKNOWN — never GREEN — when no nightly backup has ever been recorded. AMBER when the backup is good but
+    exists only on the server it backs up: that is one disk failure from having none, and it is not a pass.
+    Proving a dump RESTORES is `scripts/restore_drill.sh`; this watcher does not claim it."""
+    import json
+    import os
+    from pathlib import Path
+
+    root = Path(os.environ.get(BACKUP_DIR_ENV, "/backups/nightly"))
+    dumps = sorted(root.glob("brotherbot-*.dump"), key=lambda p: p.stat().st_mtime, reverse=True) if root.is_dir() else []
+    last = {}
+    try:
+        last = json.loads((root / "LAST.json").read_text())
+    except (OSError, ValueError):
+        last = {}
+    if not dumps and not last:
+        return "UNKNOWN", (f"no nightly backup has ever been recorded in {root} — the job is not installed "
+                           f"(runbook H2) or its directory is not mounted. Hand-made pre-release dumps are not judged here"), []
+    spec = lambda title, evidence: [{"service": "platform", "symbol": "", "title": title, "evidence": evidence}]  # noqa: E731
+    if last and last.get("ok") is False:
+        why = str(last.get("reason") or "no reason recorded")[:300]
+        return "RED", f"the last backup run FAILED ({last.get('finished', '?')}): {why}", spec(
+            "nightly database backup failed", f"backups/nightly/LAST.json: {why}")
+    if not dumps:
+        return "RED", f"LAST.json reports a backup but {root} holds no verified dump", spec(
+            "nightly backup file is missing", f"LAST.json names {last.get('file')}; no brotherbot-*.dump exists in {root}")
+    newest = dumps[0]
+    age_h = (time.time() - newest.stat().st_mtime) / 3600
+    size = f"{newest.stat().st_size / 1048576:.0f} MB"
+    what = f"{newest.name} · {size} · {age_h:.1f} h old · {len(dumps)} kept"
+    if age_h > BACKUP_DEAD_H:
+        return "RED", f"newest verified backup is {age_h:.0f} h old — two nights missed: {what}", spec(
+            "no database backup for two nights", f"newest verified dump {newest.name} is {age_h:.0f} h old (limit {BACKUP_DEAD_H} h); "
+            f"the job is not running or is failing before it can say so — read backups/nightly/backup.log and `crontab -l`")
+    if age_h > BACKUP_LATE_H:
+        return "AMBER", f"newest verified backup is {age_h:.0f} h old — last night's run is missing: {what}", []
+    offsite = str(last.get("offsite") or "")
+    if offsite.startswith("FAILED"):
+        return "AMBER", f"backup verified, but the OFF-SITE copy failed: {offsite[:160]} · {what}", spec(
+            "off-site backup copy failed", f"backups/nightly/LAST.json: {offsite[:300]}")
+    if offsite.startswith("OK"):
+        return "GREEN", f"verified and copied off the server: {what} · read as an archive by pg_restore, sha256 recorded", []
+    # THE SECOND SERVER'S RECEIPT (Shyam, 24 Nov: no paid storage — "manage with this 2 server"). The other machine
+    # PULLS the newest dump, checks its sha256 against the one recorded here, and writes OFFSITE.json back
+    # (`agents/offsite_pull.ps1`). A copy is believed only on the receiver's own word about what it stored: the
+    # receipt must name a dump this directory still holds, with that dump's own sha256, and be fresh.
+    receipt = {}
+    try:
+        receipt = json.loads((root / "OFFSITE.json").read_text(encoding="utf-8-sig"))
+    except (OSError, ValueError):
+        receipt = {}
+    if receipt:
+        named = root / str(receipt.get("file") or "-")
+        sha_here = ""
+        try:
+            sha_here = (root / (named.name + ".sha256")).read_text().split()[0]
+        except (OSError, IndexError):
+            sha_here = ""
+        held_h = (time.time() - named.stat().st_mtime) / 3600 if named.is_file() else None
+        who = str(receipt.get("host") or "the second server")[:40]
+        if held_h is not None and sha_here and str(receipt.get("sha256") or "").lower() == sha_here.lower() and held_h <= BACKUP_DEAD_H:
+            return "GREEN", (f"verified here and held on {who}: {named.name} (its sha256 matches; that dump is {held_h:.0f} h old) · "
+                             f"newest here {what}"), []
+        why = ("names a dump that is no longer here" if held_h is None else
+               "carries a sha256 that is not this dump's" if not sha_here or str(receipt.get("sha256") or "").lower() != sha_here.lower()
+               else f"is for a dump {held_h:.0f} h old — the second server has not pulled for two nights")
+        return "AMBER", f"backup verified ({what}) — the second server's receipt {why}: {who}, {receipt.get('file')}", spec(
+            "the second server's backup copy is stale or does not match", f"backups/nightly/OFFSITE.json {why}")
+    return "AMBER", (f"backup verified ({what}) — but it exists ONLY on the server it backs up: a lost disk loses "
+                     f"both. No receipt from a second server yet (backups/nightly/OFFSITE.json)"), []
+
+
+def check_sweep_cadence(db: Session) -> tuple[str, str, list]:
+    """v5.226 — how long the PREVIOUS sweep took, and where its time went (`sweeper.timed`).
+
+    The loop is 60 s of sleep plus the sweep, and everything the sweep does — expiring signals, resolving lanes,
+    warming snapshots, these watchers — is as late as the sweep is long. On 24 Nov a round took five to eight
+    minutes and nothing said why. This reports; it opens no incident and changes nothing: what to do about a slow
+    step is decided after the step is known. UNKNOWN until one sweep has finished in this process."""
+    from app.services import sweeper
+
+    last = dict(sweeper.LAST_SWEEP)
+    if not last:
+        return "UNKNOWN", "no sweep has been timed in this process yet (the first sweep after a start is the one running now)", []
+    where = ", ".join(f"{k} {v:.0f} s" for k, v in (last.get("where") or [])[:4]) or "under a second everywhere it was sampled"
+    seconds = float(last.get("seconds") or 0)
+    detail = f"the previous sweep took {seconds:.0f} s · where: {where}"
+    if seconds > sweeper.SLOW_SWEEP_S:
+        return "AMBER", detail + f" · over {sweeper.SLOW_SWEEP_S} s: everything the sweep does runs that late", []
+    return "GREEN", detail, []
+
+
 CHECKS = {
+    "backup_freshness": check_backup_freshness,
+    "sweep_cadence": check_sweep_cadence,
     "candle_freshness": check_candle_freshness,
     "news_feed_age": check_news_feed_age,
     "bias_coverage": check_bias_coverage,

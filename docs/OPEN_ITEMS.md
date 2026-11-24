@@ -1,3 +1,113 @@
+## 2026-11-24 (17:52 UTC) — THE BOX'S FIVE PASTES ARE READ (H1, H3, H4, H5, H6). ⚠ `base_url` IS THE EXAMPLE ADDRESS. THE CANDLE FAULT IS MEASURED AND HAS A PLAN. 5.226 MERGED ON SHYAM'S WORD ("after finish marge"); its line (K1) handed over, NOT yet witnessed. HIS NEXT FOCUS: PERFORMANCE
+
+His words, 24 Nov: "No need additional backup or subscription for backup. manage with this 2 server. till now this
+project win rate 28% so next focus for performance. after finish marge then write for bot, terminal an UI repo if
+any additional work need?" — the three notes are `docs/MESSAGE_TO_BOT_SIDE_2026-11-24.md`,
+`docs/MESSAGE_TO_TERMINAL_2026-11-24.md` and `docs/NEXT_WINDOW_PROMPTS.md` §K.
+
+**Read from the pastes (17:03–17:40 UTC, the box on 5.225 production):**
+- **The box.** CET clock; 106 GB of 193 free; cron active with two v7 lines (`auto_live.py`, `lane_live.py`, every
+  5 min); `rclone` not installed; database 6,726 MB on `postgres:16-alpine`; memory available 4,580 MB (it was
+  1,149 MB at 13:28 — the box also runs taksunuspa, lokaldowoz, balispa and an `ai-helper` stack with Ollama).
+  The crypto hunter's container is four weeks old; both hunters still print "unhealthy" (not recreated).
+- **Sweeper: ALIVE, SLOW.** Two readings ten minutes apart differ (17:02:16, 17:08:00), so the loop runs; a round
+  takes between 1 and 6+ minutes; the watchers are 1.3–5.9 s of it. What takes the rest is NOT known — 5.226 times
+  it (`sweep_cadence`), K3 reads it.
+- **Exceptions: 3 since the 5.225 start, type NOT read** (this side's filter was wrong). All three stop in the
+  middleware with no route frame under them — the shape of a client that left before the answer; not established.
+  K0 prints the error line. The six of the morning are unreadable: their container was replaced.
+- **Slow requests in 3 h:** `GET /api/v1/evidence/context` 12, `/dashboard` 1. Nobody has profiled the first.
+- **Host web server:** nginx 1.24 on 80/443; the override file (25 July) publishes the app on 127.0.0.1:8100 and
+  switches Caddy off. Its site block was NOT read (filter fault) — K0. From outside: the route-map pages 404,
+  `/metrics` 401, `/admin` 302, http → https 301, TLS 1.0/1.1 refused. **The security headers from outside are
+  NOT TESTED** (filter fault) — K0. The `Server` header names the nginx version.
+- **⚠ Settings:** `env production`, `cookie_secure True`, secret 64 characters, mail brevo, SMS console (dropped
+  in production), **`base_url https://app.yourdomain.com`**. See the CHANGELOG block. Fix: K1.
+- **The one signal:** sent by v7 with the stop above the entry, on a row received already closed. Read as a
+  break-even stop; the bot side is asked to confirm (their note §2).
+- **Candles:** `docs/CANDLE_HISTORY_2026-11-24.md`. Live edge clean, 30 of 30. 8,456 of 263,222 bars disagree with
+  their finer bars: about 19,800 one-hour bars an hour LATE in the clock-change weeks (29 instruments), about
+  8,400 an hour EARLY in winter (EURUSD, USDJPY, US100, US30), 251 bars stored twice (Jan–Sep 2026), 57 VIX bars
+  on two tick streams (11–16 Nov). **Nothing deleted, nothing moved.**
+- **Telegram:** the test ran BEFORE the token was saved — `admin #4: no bot token is saved on THIS account`.
+  Rows exist for #2, #3, #14. Still his to save, then K5.
+
+**THE SIX ITEMS, AS THEY STAND:**
+1. **Backup** — built, merged, NOT installed: K2 (after K1). Off-site: the Windows box pulls and sends a receipt
+   (`scripts/offsite_pull.ps1`, UNTESTED; the bot-side note §1 asks three read-only answers first). Until the
+   receipt exists the watcher says AMBER and "stored safely outside the production server" is NOT met.
+2. **Telegram for the admin** — SHYAM saves the bot under #4; then K5.
+3. **Diagnostics** — K0 (before the deploy), K3 (after). Nothing on the server is changed on these findings yet.
+4. **Restore drill and page timings** — K6, K7; Saturday morning UTC. The drill's container lines are untested.
+5. **Historical candles** — report and plan written; step 0 is K4; step 1 needs K4's Binance witness and the bot
+   side's terminal reading; no correction before both and his word.
+6. **The final table** — in the chat of this date; seven of thirteen rows are still waiting for a paste.
+
+**NEW OPEN ITEMS FROM THESE PASTES, each with its owner:**
+- `GET /api/v1/evidence/context` is slow — OURS to profile (`scripts.page_timing --profile` cannot reach an API
+  route; a new window's first job, prompt K). Who calls it, and how often — asked of the bot side and the Terminal.
+- The deploy line never recreates the hunters — SHYAM'S decision whether it should.
+- The app's log dies with its container at every deploy — K1 saves it first from now on (`backups/logs/`).
+- `Server: nginx/1.24.0 (Ubuntu)` is sent to everyone — `server_tokens off` in nginx, HIS, after K0 is read.
+- `auto_live.py` is still in the crontab beside `lane_live.py` — the bot side is asked how v1 is paused.
+- **PERFORMANCE — his next focus.** The 28 % is `auto-live-v1` (60 trades, break-even 41.4 %, paused 21 Nov);
+  `lane-live-v3` is days old. The work is measurement first: prompt K, and the bot-side note §5.
+
+Unchanged: the dead Brevo key in `.env`; the verification email's arrival in #4's inbox; the Terminal shows its
+key owner's accounts to every approved user; the hunters' alert senders do not ask `has_access`; the eight items
+of the 22 Nov entry. Standing words: no PR subscription, no check-ins; merge only when he says merge.
+
+## 2026-11-24 (16:43 UTC) — ✅ 5.225 IS ON THE BOX IN PRODUCTION MODE; THE SECURITY RUN ENDS FAIL 0 (witnessed). SHYAM'S SIX ITEMS: 5.226 BUILT FOR THEM, A DRAFT, NOT MERGED. Five pastes are owed by the box before any of the six can be closed
+
+His pastes of about 14:20–14:26 UTC, read back:
+- **✅ 5.225 runs** (`5.225`), **✅ production mode** (`5.225 production`; `/api/docs`, `/redoc`, `/openapi.json` 404,
+  `/metrics` 401, `/readyz` and `/login` 200), **✅ `security_verify`: PASS 65 · FAIL 0 · WARN 1 · NOT TESTED 2** —
+  the three lines that passed for the wrong reason at 13:30 now pass for the right one. WARN: no admin has a bot.
+- **`health_report`: PASS 31 · FAIL 1 · NOT TESTED 6.** The sweeper line and both hunters are among the PASSes (the
+  paste filtered PASS lines; neither printed, and the counts leave no other place for them). **The one FAIL is
+  NOT explained:** `v7-GBPUSD:AL-BUY-GBPUSD-1793151900` (28 Oct 01:45 UTC), a v7 BUY, entry 1.32977, sl 1.33,
+  tp1 1.33198 — the stop is 2.3 pips ABOVE the entry. Two readings, neither witnessed: the stop was later moved
+  to break-even-plus (then it is correct and the report must learn it), or it was sent that way (then it is the
+  bot side's to read; the platform stores what it is sent). Runbook H4 part 8 prints the row, what was sent, and
+  its events. 1 of 11,947.
+- **`candle_report`: PASS 19 · FAIL 4 · WARN 3.** All live instruments on schedule (the paste filtered them out; no
+  DELAYED or STALE row printed). US10Y reads RETIRED. The four FAILs are history, and the tool was wrong twice
+  more: (1) **its control for shifted copies was invalid on 1h** — it compared against 2 h and 3 h, which a
+  broker-clock error produces, and so filed US100, US30, EURUSD, USDJPY under "coincidence". Corrected in 5.226.
+  (2) its "feed outage" class includes 7 Sep (US Labor Day) and 25 Oct 01:00–02:00 (the hour the broker's clock
+  went back — one UTC hour that server-clock history cannot hold twice). Renamed and dated.
+  **Run twice 46 min apart it named a different disagreeing bar for the same instruments — the timeframe fault is
+  a stretch of history, not three bars.** Measuring it is `scripts.candle_history` (5.226, H5).
+- `git status` on the box: `?? backups/` (ignored from 5.226) and `?? docker-compose.override.yml` (never read
+  here; H4 prints it with secrets hidden).
+
+**THE SIX ITEMS — where each stands, and who moves next.**
+1. **Scheduled backup (his top priority).** BUILT in 5.226: `scripts/backup.sh` (verified by `pg_restore --list`,
+   sha256, retention by COUNT, failure notice, lock, disk check), the watcher `backup_freshness`, the notice
+   script. Proven here against a real PostgreSQL 16. **NOT installed: the install line is written only after H1
+   is read** (the server's time zone, its disk, its crontab). **OFF-SITE IS HIS DECISION and is NOT made** — until
+   it is, the honest verdict of "stored safely outside the production server" is FAIL, and the watcher says AMBER.
+   NEXT: SHYAM pastes H1 and names the off-site road (runbook H2 lists three).
+2. **Telegram for the admin.** `scripts/admin_notice_test.py` built. NEXT: SHYAM saves the bot under #4 on
+   `/telegram`, then pastes H6 (three real messages, labelled TEST).
+3. **Diagnostics.** H3 (the sweep, twice, plus the cadence of the app's own sweep log) and H4 (exceptions, the
+   override file, the host web server, the headers as the internet sees them, the settings, the one signal).
+   NEXT: SHYAM pastes both. Nothing on the server changes before the findings are reviewed — his word.
+4. **Restore drill and page timings.** `scripts/restore_drill.sh` built: its own container, no network, 768 MB,
+   one CPU, a memory watchdog. Its container lines are UNTESTED (no Docker daemon here). PROPOSED WINDOW:
+   Saturday 28 Nov, morning UTC — only the crypto feed is live then. NEXT: after 5.226 and H1; H7 is written then.
+5. **Historical candles.** NOTHING deleted or overwritten. The measurement is H5; the final report and the
+   correction plan are written from its paste and agreed before anything is corrected. Known so far, from the two
+   sampled runs only: VIX 1h (16 Nov) against 1m / 5m / 15m; XRP, SOL, LTC 4h (25 Oct) against 1h; one-hour copies
+   on 1h for AUDUSD, GBPUSD, NZDUSD, USDCAD, USDCHF (1 each) and DXY (3); crypto missing 20 Nov 21:55–22:50 and
+   25 Oct 01:00–02:00 UTC. Counts and exact ranges: NOT KNOWN until H5.
+6. **The final table.** Cannot be honest yet: backups, restore, sweeper, exceptions, host security, page timings
+   and historical candles are each waiting for a paste named above.
+
+Also open, unchanged: the dead Brevo key in `.env`; the verification email's arrival in #4's inbox; the Terminal
+shows its key owner's accounts to every approved user; the hunters' alert senders do not ask `has_access`; the
+eight items of the 22 Nov entry. Standing words: no PR subscription, no check-ins; merge only when he says merge.
+
 ## 2026-11-24 (13:58 UTC) — THE PRODUCTION REPORT IS WRITTEN FROM SHYAM'S PASTES (V1, V2, V3, V6, V7). THE GATES HOLD ON THE LIVE DATABASE. ⚠ THE BOX RUNS `BB_ENV=development` — HIS ONE LINE TO CHANGE (runbook G1). 5.225 MERGED ON HIS WORD ("after update marge and give final code"); the line handed over, NOT yet witnessed as run
 
 Everything below is from his pastes of 13:28–13:40 UTC on the box running 5.224 (head `f8e06a5`), not from code.

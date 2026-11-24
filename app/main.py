@@ -50,11 +50,12 @@ from app.templating import templates
 def _run_sweep_once():
     """One synchronous sweep on its own DB session — called via
     asyncio.to_thread so the event loop keeps serving requests."""
-    from app.services.sweeper import run_sweep
+    from app.services import sweeper
 
     db = SessionLocal()
     try:
-        run_sweep(db)
+        with sweeper.timed():                    # v5.226 — how long this sweep took and where (reads a stack; changes no step)
+            sweeper.run_sweep(db)
     finally:
         db.close()
 

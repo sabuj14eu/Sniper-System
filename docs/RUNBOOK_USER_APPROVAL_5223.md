@@ -573,6 +573,213 @@ cd /srv/brotherbot && cat scripts/backup.sh && df -h /srv/brotherbot | tail -1 &
 Each dump is about 820 MB today; fourteen of them are about 11.5 GB — the `df` line says whether the disk has
 that. The install line is written after this paste is read (LIVE BEFORE COMMAND), not before.
 
+## AFTER 5.225 — THE SIX ITEMS (Shyam, 24 Nov 16:2x UTC). Read-only blocks first; nothing below changes a trade, a gate or a threshold
+
+Witnessed in his paste: the 5.225 line printed `5.225`; `git status --short` printed `?? backups/` and
+`?? docker-compose.override.yml` (5.226 ignores the first; the second is a file this side has never read — H4
+prints it); G1 printed `5.225 production` and `{'/readyz': 200, '/login': 200, '/api/docs': 404, '/redoc': 404,
+'/openapi.json': 404, '/metrics': 401}`; the security run ended `PASS 65 · FAIL 0 · WARN 1 · NOT TESTED 2`.
+
+Blocks H1, H3, H4 and H5 work on the box AS IT IS (5.225) — H5 reads its tool from the branch. H2, H6 and H7 need
+5.226 on the box and are written out only after H1 has been read (LIVE BEFORE COMMAND).
+
+### H1 — the backup witness (read-only): clock, disk, what exists, cron, tools
+
+```
+cd /srv/brotherbot && echo "== clock: server, then UTC =="; date; date -u; echo "== disk =="; df -h /srv/brotherbot /var/lib/docker 2>/dev/null; echo "== backups =="; du -sh backups 2>/dev/null; ls -la backups | tail -14; echo "== cron =="; (systemctl is-active cron 2>/dev/null || systemctl is-active crond 2>/dev/null); crontab -l 2>/dev/null | grep -v '^#' | sed -E 's/[A-Za-z0-9_\/+=-]{28,}/<long string hidden>/g; s/^/  /'; echo "(end of this user's crontab)"; echo "== tools =="; for t in flock sha256sum rclone gpg age; do printf '%s: ' $t; command -v $t || echo "not installed"; done; echo "== database =="; docker compose exec -T db psql -U brotherbot -d brotherbot -Atc "select 'size ' || pg_size_pretty(pg_database_size(current_database())) || ' · PostgreSQL ' || current_setting('server_version')"; docker inspect -f 'db image: {{.Config.Image}}' "$(docker compose ps -q db)"; echo "== memory =="; free -m | sed -n 1,3p; echo "== who else is on this box =="; docker ps --format '{{.Names}}: {{.Status}}' | head -20
+```
+
+Correct: any output — it is read here. It decides three things the install line depends on: the server's time zone
+(cron runs on server time; the job is put just after the 22:00 UTC rollover, the quietest minute this system has),
+how many dumps the disk holds (each is about 0.8 GB; the default is 7), and that nothing else is in the crontab
+that the line could collide with.
+
+### H2 — install the nightly backup (ONLY after H1 is read and 5.226 is on the box; adds ONE crontab line)
+
+Not written yet, on purpose. It will be one paste that: makes `backups/nightly/`, runs the job ONCE in the
+foreground so the first verified dump and its `LAST.json` are seen, and only then adds the crontab line (keeping
+every line already there). Correct output will be the script's own `verified: … MB · … tables with data · sha256 …`
+and `done: … · off-site: NOT CONFIGURED …`, then the crontab with the one new line. After it the health board shows
+`backup_freshness` AMBER — "exists ONLY on the server it backs up" — until the off-site remote is decided (below).
+
+**Off the server — Shyam's decision, needed before this item can read PASS.** The dump must leave the box, encrypted
+on this side. Three workable roads, cheapest first: (a) an S3-compatible bucket (Backblaze B2 or Contabo Object
+Storage; about 6 GB for seven dumps — cents to a few euros a month) through an rclone `crypt` remote; (b) another
+machine he already owns, by rclone over SFTP — NOT the Windows executor box, which shares this system's fate less
+than nothing; (c) a Google Drive he already has, through rclone `crypt`. The passphrase is written down OUTSIDE
+the box: a backup that only the lost server can decrypt is not a backup. `backups/offsite.env` then holds one
+line naming the remote; the job copies, reads the far size back, and keeps the same count there.
+
+### H3 — the sweep, read twice (read-only; the block waits ten minutes between its two lines)
+
+```
+cd /srv/brotherbot && for i in 1 2; do docker compose exec -T db psql -U brotherbot -d brotherbot -Atc "SELECT to_char(now() AT TIME ZONE 'UTC','HH24:MI:SS') || ' UTC · newest watcher run ' || to_char(max(last_run_at) AT TIME ZONE 'UTC','HH24:MI:SS') || ' · ' || round(extract(epoch from now()-max(last_run_at))/60) || ' min ago · slowest watcher ' || max(duration_ms) || ' ms · all watchers together ' || sum(duration_ms) || ' ms' FROM engineering_checks"; if [ $i = 1 ]; then sleep 600; fi; done; echo "== when the last sweeps finished (the app's own 'sweep:' log line, with the time docker stamped on it) =="; docker compose logs --since 40m -t --no-log-prefix app 2>&1 | grep "sweep: " | tail -10 | cut -c1-30
+```
+
+Correct: two lines whose "newest watcher run" times DIFFER — the loop is alive, and "min ago" on each is how long
+one round takes (the 13:28 reading was 8 min; the 14:25 one was under 5). The SAME time on both lines means the
+loop is stopped: paste it. The last part is the direct measurement: one time per finished sweep — the distance
+between two of them is how long a round takes (60 s of sleep plus the sweep). No lines there means the app does
+not log at that level, and the two readings above are then the answer.
+
+### H4 — exceptions, the host web server, the headers a browser gets, the settings, and one signal (read-only)
+
+```
+cd /srv/brotherbot && echo "== 1 · exceptions of 72 h: the error line and the app file under each =="; docker compose logs --since 72h --no-log-prefix app 2>&1 | grep -A60 "Exception in ASGI application" | grep -E '^[A-Za-z_.]+(Error|Exception|Timeout)[:(]|File "/srv/brotherbot/app' | cut -c1-170 | sort | uniq -c | sort -rn | head -20; echo "== 2 · tracebacks and slow pages since the 5.225 start =="; docker compose logs --since 3h --no-log-prefix app 2>&1 | grep -cE "^Traceback"; docker compose logs --since 3h --no-log-prefix app 2>&1 | grep -oE "SLOW PAGE [0-9.]+s [A-Z]+ [^ ?]+" | sed -E 's/ [0-9.]+s / /' | sort | uniq -c | sort -rn | head -8; echo "== 3 · compose files; the override with every value that looks like a secret hidden =="; ls -la docker-compose*.yml; sed -E 's/((PASSWORD|SECRET|TOKEN|KEY)[A-Za-z_]*["]?[:=] *).*/\1<hidden>/I' docker-compose.override.yml 2>/dev/null; echo "== 4 · who listens on 80 and 443 =="; sudo ss -ltnp 2>/dev/null | grep -E ':(80|443) ' | awk '{print $4, $NF}'; echo "== 5 · the site in the host web server: names, routes, timeouts, headers (no secret lives in these lines) =="; sudo grep -rnE 'server_name|proxy_pass|proxy_read_timeout|proxy_send_timeout|client_max_body_size|add_header|ssl_protocols|listen |location |limit_req' /etc/nginx/sites-enabled/ /etc/nginx/conf.d/ 2>/dev/null | grep -B3 -A22 'app.signalmesh.dev' | head -70; echo "== 6 · what a browser is sent, asked from outside =="; curl -sI https://app.signalmesh.dev/login | grep -iE '^(HTTP|strict-transport|x-frame|x-content-type|referrer-policy|content-security|permissions-policy|server|set-cookie):' | sed -E 's/(set-cookie: [^=]+=)[^;]*/\1<hidden>/I'; for p in /api/docs /redoc /openapi.json /metrics /admin /readyz; do printf '%s ' $p; curl -s -o /dev/null -w '%{http_code}\n' https://app.signalmesh.dev$p; done; printf 'plain http answers: '; curl -sI http://app.signalmesh.dev/ | sed -n '1p;/^[Ll]ocation/p' | tr '\r\n' '  '; echo; printf 'TLS 1.0/1.1 offered: '; curl -s -o /dev/null --tlsv1.0 --tls-max 1.1 https://app.signalmesh.dev/ && echo "YES (old TLS accepted)" || echo "no (refused)"; echo "== 7 · the settings the app runs with (no secret is printed: only whether one is set) =="; docker compose exec -T app python -c "from app.config import get_settings as g; s=g(); print({'env': s.env, 'cookie_secure': s.cookie_secure, 'base_url': s.base_url, 'metrics_token_set': bool(getattr(s,'metrics_token','')), 'sms_provider': getattr(s,'sms_provider',''), 'email_provider': getattr(s,'email_provider',''), 'secret_key_chars': len(s.secret_key)})"; echo "== 8 · the one signal the health report failed: a v7 BUY with its stop above its entry =="; docker compose exec -T db psql -U brotherbot -d brotherbot -c "select id, system, symbol, tf, direction, entry, sl, tp1, tp2, status, outcome, created_at, raw_payload->>'entry' as sent_entry, raw_payload->>'sl' as sent_sl, raw_payload->>'tp' as sent_tp, raw_payload->>'tp1' as sent_tp1 from signals where signal_id='v7-GBPUSD:AL-BUY-GBPUSD-1793151900'" -c "select e.created_at, e.stage, left(e.detail,150) as detail from signal_events e join signals s on s.id=e.signal_id where s.signal_id='v7-GBPUSD:AL-BUY-GBPUSD-1793151900' order by e.created_at"
+```
+
+Correct: any output; it is read here and nothing on the server is changed before the findings are reviewed. What
+each part answers: 1–2 the six exceptions and whether they continue; 3–5 who really serves the site (no Caddy
+container runs) and with which timeouts and headers; 6 the security headers and the closed routes as the INTERNET
+sees them, not as the container does; 7 the production settings; 8 whether that stop was SENT above the entry by
+v7 (then it is the bot side's to read: the platform stores what it is sent) or moved there later (a stop trailed to
+break-even on a BUY sits above its entry and is not a fault — the report must then learn to tell the two apart).
+
+### H5 — the candle history audit (read-only; reads every stored bar; a few minutes; from the BRANCH, 5.225 untouched)
+
+```
+cd /srv/brotherbot && free -m | sed -n 2p && git fetch -q origin claude/festive-ride-nip4uq && git show FETCH_HEAD:scripts/candle_history.py | docker compose exec -T app nice -n 19 python - --runs 8; free -m | sed -n 2p
+```
+
+Correct: any output. It is the measurement item 5 asks for — per instrument and timeframe pair: how many bars
+disagree with their finer bars, the first and last stamp, whether an hour's shift (and which way) explains them;
+bars stored twice 1, 2 or 3 hours apart, with dates; missing bars by class; and one line for the last three days.
+It writes nothing. The final report and the correction plan are written FROM this paste; nothing is corrected
+before the plan is agreed.
+
+### H6 — Telegram notices for the admin account (after the token is saved on `/telegram` as #4; sends REAL messages)
+
+```
+cd /srv/brotherbot && git fetch -q origin claude/festive-ride-nip4uq && git show FETCH_HEAD:scripts/admin_notice_test.py | docker compose exec -T app python - --deliver
+```
+
+Correct: `PASS admin #4 (superadmin): its own bot is saved and verified · chat 6662202325`; under "1 ·" one PASS
+with `token: ok … · chat: ok … · message: ok`; under "2 ·" and again under "4 ·" a line `3 · sent with the bot
+saved on account #4 to chat 6662202325: delivered (HTTP 200)` and `every reachable admin received it: [4]`; the
+last line `row counts … are unchanged`. THREE messages arrive in Telegram, each labelled TEST: one test message
+and the registration notice twice (the second time with #3's row removed inside the rolled-back transaction —
+that is the proof it does not depend on #3). #1 is suspended and is told nothing, by design. If a line says
+`NOT reached by Telegram — …`, the words after the dash are what to do on `/telegram`.
+
+### H7 — the restore drill and the page timings (after 5.226; in a quiet hour — Saturday, when only the crypto feed is live)
+
+Written out with the 5.226 line, after H1 (the drill needs the disk and memory numbers H1 prints). The drill runs
+`scripts/restore_drill.sh` in the background, in its own container, and a second paste reads its result; the page
+timings are `scripts.page_timing --limit 70` with the memory line before and after.
+
+## 5.226 — K0 to K7. Witnessed for them: Shyam's pastes of 24 Nov 17:03–17:40 UTC (H1, H3, H4, H5, H6)
+
+What those pastes established, and what each block below stands on: the server clock is CET (17:03 UTC read 18:03);
+193 GB disk, 106 GB free; cron is active and holds two lines of the v7 bot (`auto_live.py`, `lane_live.py`, every
+five minutes) — **the install keeps them and refuses to run if it cannot read them**; `flock`, `sha256sum` and `gpg`
+are installed, `rclone` is not; the database is 6,726 MB on `postgres:16-alpine`; memory available was 4,580 MB at
+17:03 and 1,149 MB at 13:28 — it moves, because the box also runs taksunuspa, lokaldowoz, balispa and an
+`ai-helper` stack with Ollama; the site is served by nginx on the host (`docker-compose.override.yml`, 25 July:
+port 127.0.0.1:8100, the Caddy service switched off); the app runs `production` with **`base_url`
+`https://app.yourdomain.com`** — the example address; a sweep round took between 1 and 6 minutes.
+
+### K0 — BEFORE the deploy: what the first diagnostics could not print (read-only). The container's log is lost when it is replaced, so this comes first
+
+Three of the filters in H4 were wrong, each a fault of this side: `grep -r` does not follow the symlinks
+`sites-enabled` is made of, so part 5 printed nothing; the header filter wanted `x-frame:` where the header is
+`x-frame-options:`, so part 6 printed only two lines and proves nothing about the others; and the exception filter
+wanted a colon after the error's name, so part 1 printed the middleware frames and not the error.
+
+```
+cd /srv/brotherbot && echo "== 1 · the three exceptions: the error itself =="; docker compose logs --since 24h --no-log-prefix app 2>&1 | grep -A80 "Exception in ASGI application" | grep -E '^[ |+-]*[A-Za-z_.]*(Error|Exception|EndOfStream|WouldBlock|Cancelled[A-Za-z]*|Timeout[A-Za-z]*|Disconnect[A-Za-z]*)([:( ]|$)' | sed -E 's/^[ |+-]*//' | cut -c1-200 | sort | uniq -c | sort -rn | head -12; echo "== 2 · slow requests, with their seconds =="; docker compose logs --since 24h --no-log-prefix app 2>&1 | grep -oE "SLOW PAGE [0-9.]+s [A-Z]+ [^ ?]+" | awk '{n[$4 " " $5]++; s=$3; sub(/s$/,"",s); if (s+0>m[$4 " " $5]) m[$4 " " $5]=s+0} END {for (k in n) printf "%4d  slowest %5.1f s  %s\n", n[k], m[k], k}' | sort -rn | head -8; echo "== 3 · the site in nginx (the whole configuration is read through nginx itself) =="; sudo nginx -T 2>/dev/null | grep -nE '# configuration file|server_name|proxy_pass|proxy_read_timeout|proxy_send_timeout|proxy_connect_timeout|client_max_body_size|add_header|ssl_protocols|server_tokens|listen |location |limit_req' | grep -B6 -A28 'app.signalmesh.dev' | head -90; echo "== 4 · what a browser is sent =="; curl -s -o /dev/null -D - https://app.signalmesh.dev/login | grep -iE '^HTTP/|^(strict-transport-security|x-frame-options|x-content-type-options|referrer-policy|content-security-policy|permissions-policy|server):'
+```
+
+Correct: any output. Part 4 should show `strict-transport-security`, `x-frame-options: DENY`,
+`x-content-type-options: nosniff` and `referrer-policy: same-origin` (the application sends all four in production
+mode; this is the first time they are read from outside).
+
+### K1 — the platform's own address, and the 5.226 line (ONE restart for both; the old container's log is saved first)
+
+`base_url` is what every link the platform WRITES is built from: the login link in the "your account is approved"
+e-mail and the review link in the registration notice both point to `app.yourdomain.com` today, and the
+form-origin check accepts a post that names that host. The first part sets it in `.env` (a copy is kept; it goes
+on only if `.env` holds one `BB_BASE_URL=` line or none); the second is the standard line, which starts the new
+container with it.
+
+```
+cd /srv/brotherbot && [ "$(git rev-parse --abbrev-ref HEAD)" = "claude/quirky-davinci-8wvfxd" ] && { N=$(grep -c '^BB_BASE_URL=' .env || true); [ "$N" -le 1 ]; } && cp -p .env .env.bak-before-base-url && { if [ "$N" = "1" ]; then sed -i 's|^BB_BASE_URL=.*|BB_BASE_URL=https://app.signalmesh.dev|' .env; else printf '\nBB_BASE_URL=https://app.signalmesh.dev\n' >> .env; fi; } && mkdir -p backups/logs && docker compose logs --no-color app 2>&1 | gzip > backups/logs/app-before-5.226-$(date +%Y%m%d-%H%M).log.gz && git pull --ff-only && docker compose build --no-cache app && docker compose up -d app && sleep 60 && docker compose exec -T app python -c "import app; from app.config import get_settings as g; print(app.__version__, g().env, g().base_url)" && git status --short
+```
+
+Correct: `Fast-forward`, the build, then `5.226 production https://app.signalmesh.dev`, and nothing after it (`backups/`
+and the override file are ignored now). To go back on the address alone: `cp -p .env.bak-before-base-url .env` and
+the standard line.
+
+### K2 — install the nightly backup (first run in the foreground — about a quarter of an hour — then ONE crontab line)
+
+23:22 server time is 22:22 UTC in winter and 21:22 UTC in summer: twenty minutes after the daily rollover in both,
+the quietest minutes this system has, and two minutes off the v7 jobs' five-minute marks. Fourteen dumps are kept
+(about 12 GB of 106 GB free). The block reads the existing crontab into a file first, goes on only if the
+`lane_live.py` line is in it, keeps a copy of it, and writes back every line it read plus one.
+
+```
+cd /srv/brotherbot && [ "$(docker compose exec -T app python -c 'import app; print(app.__version__)' | tr -d '\r')" = "5.226" ] && grep -q 'by COUNT of verified files' scripts/backup.sh && mkdir -p backups/nightly && T=$(mktemp) && crontab -l > "$T" && [ "$(grep -c 'lane_live.py' "$T")" = "1" ] && cp "$T" backups/nightly/crontab-before-$(date +%Y%m%d-%H%M).txt && BACKUP_KEEP=14 scripts/backup.sh && cat backups/nightly/LAST.json && grep -v 'scripts/backup.sh' "$T" > "$T.new" && echo '22 23 * * * BACKUP_KEEP=14 /srv/brotherbot/scripts/backup.sh >> /srv/brotherbot/backups/nightly/backup.log 2>&1' >> "$T.new" && crontab "$T.new" && rm -f "$T" "$T.new" && echo "crontab lines now: $(crontab -l | grep -c .)" && crontab -l | grep 'backup.sh' || echo "STOPPED — nothing was installed. Paste this output."
+```
+
+Correct: `dumping brotherbot to …partial`, `verified: about 800 MB · N tables with data · sha256 …`,
+`done: … · kept 1 of at most 14 · off-site: NOT CONFIGURED …`, the JSON with `"ok": true`, `crontab lines now: 3`,
+and the new line. From the next sweep the health board shows `backup_freshness` AMBER — "exists ONLY on the server
+it backs up" — until the second server's receipt arrives (the bot-side note of 24 Nov, §1).
+
+### K3 — after K1 and K2, ten minutes later: what the two new watchers and the verification say (read-only)
+
+```
+cd /srv/brotherbot && docker compose exec -T db psql -U brotherbot -d brotherbot -Atc "select name || ' · ' || status || ' · ' || to_char(last_run_at at time zone 'UTC','HH24:MI:SS') || ' UTC · ' || left(detail, 400) from engineering_checks where name in ('backup_freshness','sweep_cadence') order by name"; docker compose logs --since 30m --no-log-prefix app 2>&1 | grep "SLOW SWEEP" | tail -5 | cut -c1-300; docker compose exec -T app python -m scripts.security_verify --keep 1,2,3,4,14 --admins 1,4 --full 14 | grep -E "^  (FAIL|WARN)|^RESULT"
+```
+
+Correct: `backup_freshness · AMBER · … exists ONLY on the server it backs up …`; `sweep_cadence · GREEN or AMBER ·
+… the previous sweep took N s · where: <function> N s, …` — THAT line is the answer to "why is the sweep slow",
+and it is read here before anything is changed; `RESULT — … FAIL 0`.
+
+### K4 — the candle history audit again, from the image (read-only; a few minutes; the 5.226 version)
+
+```
+cd /srv/brotherbot && docker compose exec -T app nice -n 19 python -m scripts.candle_history --runs 12
+```
+
+Correct: any output. New in it: 4h against 15m and 5m directly; section W, the Binance witness (its control lines
+must read "on time"); every absent bar of the 24/7 instruments in three honest classes. `docs/CANDLE_HISTORY_2026-11-24.md`
+§5 step 1 is decided from this paste.
+
+### K5 — Telegram for the admin (after the bot is saved on `/telegram` as #4; sends three REAL messages labelled TEST)
+
+```
+cd /srv/brotherbot && docker compose exec -T app python -m scripts.admin_notice_test --deliver
+```
+
+Correct: as written under H6. The paste of 17:4x read `admin #4 … NOT reached by Telegram — no bot token is saved
+on THIS account` — the token was not saved yet; rows exist for #2, #3 and #14, and a notice never uses them.
+
+### K6 — the restore drill (a quiet hour: Saturday morning UTC; about half an hour in the background; its own container)
+
+```
+cd /srv/brotherbot && mkdir -p backups/drills && (nohup setsid scripts/restore_drill.sh > backups/drills/last-run.txt 2>&1 < /dev/null &); sleep 30; cat backups/drills/last-run.txt
+```
+
+Correct: `RESTORE DRILL · file backups/nightly/brotherbot-….dump`, the memory and disk lines, `starting
+bb-restore-drill from postgres:16-alpine — no network, memory 768m, 1 CPU, its own volume`, `restoring …`. Or `NOT
+STARTED — …` with its reason, and then nothing was done. Half an hour later:
+
+```
+cd /srv/brotherbot && cat backups/drills/last-run.txt; echo "memory lines logged: $(grep -c ' watch ' "$(ls -t backups/drills/restore-drill-*.log | head -1)") · drill containers left: $(docker ps -a --format '{{.Names}}' | grep -c restore-drill)"
+```
+
+Correct: `restored in N s without an error · lowest memory available during the drill: N MB`, six tables each with
+its count in the backup beside the live count, `PASS — … restores`, and `drill containers left: 0`. `ABORTED by the
+watchdog` is not a verdict on the backup: it means the box needed its memory, and the drill is tried again later.
+
+### K7 — the page timings (the same quiet hour, after the drill has finished; several minutes)
+
+```
+cd /srv/brotherbot && A=$(awk '/MemAvailable/ {print int($2/1024)}' /proc/meminfo); echo "memory available before: $A MB · load $(cut -d' ' -f1-3 /proc/loadavg)"; if [ "$A" -ge 900 ]; then docker compose exec -T app nice -n 19 python -m scripts.page_timing --limit 70; echo "memory available after: $(awk '/MemAvailable/ {print int($2/1024)}' /proc/meminfo) MB"; else echo "NOT STARTED — under 900 MB of memory is available"; fi
+```
+
+Correct: one line per page with its status and seconds. It is the measurement; nothing is judged on the box.
+
 ## IF SOMETHING GOES WRONG
 
 - After S4 and before S5 nothing visible has changed; the columns are inert under the old code.
