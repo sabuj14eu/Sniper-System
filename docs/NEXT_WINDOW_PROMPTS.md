@@ -1050,9 +1050,16 @@ branch and head, the printed version, and which job you understand to be next. T
 > order: `CLAUDE.md`; `docs/HANDOFF_PLATFORM_SESSION.md` §1–§2 then §15aa; `docs/OPEN_ITEMS.md` top entry;
 > CHANGELOG 5.223–5.226; `docs/RUNBOOK_USER_APPROVAL_5223.md` "5.226 — K0 to K7";
 > `docs/CANDLE_HISTORY_2026-11-24.md`; `docs/MESSAGE_TO_BOT_SIDE_2026-11-24.md`; then prompt A of this file.
-> STATE: the security and reliability order of 23–24 Nov is built and merged through 5.226. What the box has
-> actually run is whatever OPEN_ITEMS says was WITNESSED — ask Shyam for the pastes of K0–K7 that are not marked
-> there, before anything else. Standing words: no PR subscription, no check-ins; merge only when he says merge; one
+> STATE (witnessed 24 Nov, evening): the box prints `5.226 production https://app.signalmesh.dev`; the security run
+> ends FAIL 0; the security headers are read from outside; the nightly backup is installed (23:22 CET, 14 kept,
+> first dump verified) but exists on ONE server until the Windows box pulls it; the slow sweep is named —
+> `reaction.record_reactions`, 204 s of a 332 s round — and NOT yet fixed. The consolidated table of what is PASS
+> and what is still owed is the top entry of OPEN_ITEMS. Still owed by Shyam: the Telegram bot saved under #4
+> (then runbook K5), the restore drill and the page timings (K6, K7, a Saturday morning). YOUR FIRST JOB, when
+> he says so: make `record_reactions` ask whether a complete row is already stored BEFORE it measures, with a
+> test that proves the rows written are identical — it is an outcome recorder, so nothing about WHAT it writes
+> may change. It has three costs today: late evidence, slow pages on the worker that sweeps, and v7's
+> 15-second bias read (`GET /api/v1/market/desk`) that turns a slow answer into UNKNOWN, which blocks nothing. Standing words: no PR subscription, no check-ins; merge only when he says merge; one
 > paste per step, no placeholders, every block starts `cd /srv/brotherbot &&`; a deploy line only after a read-only
 > witness; nothing is PASS from reading code; no historical candle is deleted or moved without the agreed plan.
 > SHYAM'S NEXT FOCUS, in his words: "till now this project win rate 28% so next focus for performance." Before
@@ -1063,7 +1070,10 @@ branch and head, the printed version, and which job you understand to be next. T
 > 21 Nov from `/sources` and `GET /api/v1/trades`, with n, wins, average win and loss in R, and the break-even rate
 > beside the win rate; (2) the same cut by side and with-trend / against-bias, n in every cell — under the floor
 > the verdict is CANNOT SEPARATE; (3) the platform's lane observations for the same cells beside v7's filled
-> trades — two populations agreeing is the standard. The objective is never "raise the win rate"; "NO ROBUST EDGE"
+> trades — two populations agreeing is the standard. The first reading exists: 9 `lane-live-v3` trades in v7's
+> journal by 24 Nov, stop verbatim on 9 of 9, 1 win, net −127.88; six SELL with-trend (−21.40) and three USTEC
+> BUY with the bias UNKNOWN (−106.48). Nine is luck; the open question is WHY those were UNKNOWN (the bot-side
+> note of 24 Nov, §8). The objective is never "raise the win rate"; "NO ROBUST EDGE"
 > is a first-class result; no gate, threshold or engine changes in place — new behaviour is a new versioned
 > engine, and only on evidence. Platform-side work that is ready and serves this: profile
 > `GET /api/v1/evidence/context` (slowest route on 24 Nov); read the `sweep_cadence` watcher and fix the slow

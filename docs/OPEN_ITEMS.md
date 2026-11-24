@@ -1,3 +1,29 @@
+## 2026-11-24 (19:06 UTC) — THE CONSOLIDATED REPORT, AS IT STANDS. Shyam opens new windows for the Terminal, the bot side and the UI from here. Docs merged on his word ("can give update command after marge")
+
+Every PASS below was witnessed in a paste of 24 Nov from the box; where it was not, the row says what is owed.
+
+| area | state | by what |
+|---|---|---|
+| Production security | **PASS** | `security_verify` PASS 66 · FAIL 0 on 5.226; production mode; the platform's own base address; route maps 404, `/metrics` 401 from outside |
+| User approval | **PASS** | the same run: every gate, each with its control; five accounts, 0 pending; nothing left behind |
+| Telegram notifications | **NOT MET** | delivery itself works (a real message arrived, his word). No ADMIN has a bot: #4's token is not saved. Owed: he saves it; runbook K5 |
+| Brevo email | **PASS, one witness short** | Brevo accepted a real mail (HTTP 201); the route in service is the admin-form key. Its arrival in #4's inbox was never confirmed |
+| Scheduled backups | **PASS on this server** | installed 18:22 UTC; first dump verified (791 MB, 115 tables, sha256); crontab 23:22 CET, 14 kept, the v7 lines untouched |
+| Backup outside the server | **NOT MET** | the watcher says AMBER by design. Owed: the Windows box's pull and receipt (`scripts/offsite_pull.ps1`, untested; the bot-side note §1) |
+| Backup restoration | **NOT TESTED** | runbook K6, a Saturday morning; the drill's container lines have never run |
+| Sweeper | **ALIVE, SLOW — cause named, not fixed** | 332 s a round, 204 s in `reaction.record_reactions` (one sample). Owed: the fix, on his word |
+| Application exceptions | **NOT EXPLAINED** | 2–3 per container life, no application frame, type unread after three filters of ours. One paste (chat of 24 Nov) names them |
+| Host security | **PASS** | all four headers from outside; http → https; old TLS refused; nginx read. Notes: `server_tokens`, no CSP |
+| Live candles | **PASS** | 30 of 30 instruments clean over three days, twice (17:35 and 18:26 UTC) |
+| Historical candles | **VERIFIED — measured, not corrected** | `docs/CANDLE_HISTORY_2026-11-24.md`: 1h, 15m and 5m an hour late in the clock-change weeks (Binance as a clock confirms 1h on 7 of 7 crypto); 1h an hour early in winter on four instruments; 251 stored-twice bars. Nothing deleted, nothing moved |
+| Trading engines | **PASS on what the database shows** | watchers green, signals / decisions / trades flowing, schema MATCH; the one odd signal is a stop moved into profit, asked of the bot side |
+| Page performance | **NOT MEASURED** | runbook K7, a Saturday morning. Known slow: `evidence/context` (23.3 s), `/dashboard` (69.3 s once) |
+
+**What each new window starts from:** the UI / platform window — `docs/NEXT_WINDOW_PROMPTS.md` §K (paste it whole);
+the bot-side window — `docs/MESSAGE_TO_BOT_SIDE_2026-11-24.md` (eight sections; §1 backup pull, §4 candles, §5
+performance, §8 the UNKNOWN question); the Terminal window — `docs/MESSAGE_TO_TERMINAL_2026-11-24.md`.
+**No trading logic was changed on 23–24 Nov by this side, and no candle was deleted or moved.**
+
 ## 2026-11-24 (18:51 UTC) — ✅ THE SECURITY HEADERS ARE READ FROM OUTSIDE (all four present). THE EXCEPTIONS ARE STILL UNNAMED (this side's filter, a third time). `lane-live-v3`: 9 TRADES IN v7's JOURNAL, STOP VERBATIM ON 9 OF 9, 1 WIN, NET −127.88 — n=9 IS LUCK; ONE QUESTION FOR THE BOT SIDE ABOUT "UNKNOWN"
 
 Shyam's pastes of about 18:50–19:00 UTC (K0b from our box; the engine log and LANELIVE journal from the bot side's).
