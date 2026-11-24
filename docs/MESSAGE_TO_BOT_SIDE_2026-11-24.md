@@ -93,3 +93,40 @@ is tuned on either until then.
   seen working on 24 Nov (28,078 ingest requests in 24 h, 0 errors).
 - `GET /api/v1/evidence/context` is the platform's slowest route today (12 slow answers in three hours). If v7 or
   the brain calls it on every alert, tell us the cadence; we will profile it before anything is changed.
+
+## 7. Addendum, the same evening (18:30 UTC) — what the box showed after this note was written
+
+- **5.226 is on the box**, the base address is `https://app.signalmesh.dev`, and the first verified nightly dump
+  exists: `backups/nightly/brotherbot-20261124-1815.dump`, 791 MB, 115 tables, with its `.sha256` and `LAST.json`.
+  The crontab holds your two lines untouched and one new one (23:22 CET). §1 can start whenever you have the three
+  answers.
+- **§4, the crypto half, is answered — you need not probe those.** Laid over Binance's 1h bars (as a CLOCK only;
+  the candles are IC Markets' and nothing is ever taken from another venue), our 1h bars of 25 Oct – 1 Nov 2026
+  are ONE HOUR LATE on 7 of 7 instruments, with the control on the last three weeks reading "on time" on all.
+  15m and 5m carry the same hour in that week, on every instrument. So §4.1 is now only: one FX pair, GOLD, one
+  index, one stock.
+- **Shyam's caution, which we share:** the repair is only ever your reporter sending IC Markets' own bars again.
+  We do not move a stamp and we do not borrow a price.
+- **One thing of ours you may notice:** our sweep takes about five minutes a round (the cause is found:
+  `record_reactions` re-measures every event of thirty days on every sweep). Until it is fixed, lane resolution
+  and anything else the sweep does on our side is up to that late.
+
+## 8. Second addendum (19:00 UTC) — your LANELIVE print, read from our side, and one question about UNKNOWN
+
+Shyam showed us your print: 9 `lane-live-v3` trades, stop asked = stop placed on all nine, 1 win, net −127.88;
+38 candidates, 29 sent, 9 refused AGAINST_BIAS. From our side: the verbatim stop on 9 of 9 rules out what undid
+`auto-live-v1`, and nine trades are luck by the Evidence Law — we draw no conclusion and ask you to draw none.
+
+One thing we would like to know, because part of it is ours. Six trades were SELL with-trend (net −21.40). Three
+were **USTEC BUY with the bias UNKNOWN**, within three hours on 24 Nov (net −106.48). `lane_live.py` reads the
+bias from our `GET /api/v1/market/desk` with a 15-second timeout, and a timeout is UNKNOWN like a neutral bias —
+and UNKNOWN blocks nothing. Our route's slowest answer in today's log was 10.4 s, and our sweep is slow (found,
+not yet fixed). So:
+
+1. For the four USTEC BUY candidates of 24 Nov (and the five other UNKNOWN ones), what is the recorded `why` —
+   "bias neutral / freshness …", or an exception name such as `TimeoutError`?
+2. If any is a failed read: do you want "the bias could not be READ" to fire the same as "the platform says there
+   is no bias"? They are different facts. It is your gate and Shyam's decision; we only point at the join.
+
+Whatever the answer, making that route answer in well under a second is ours and is next on our list.
+

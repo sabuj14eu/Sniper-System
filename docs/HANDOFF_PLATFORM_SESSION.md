@@ -1313,9 +1313,11 @@ this is the summary a window working on anything else needs.
 
 - **State (rewritten 2026-11-24 (17:52 UTC)).** The box printed 5.223, 5.224, 5.225 and then `5.225 production`
   (all pasted by Shyam); `security_verify` ended FAIL 0 there. He set six reliability items; 5.226 was built for
-  them and **merged on his word** ("after finish marge"). **Its line is runbook K1 and is NOT yet witnessed as
-  run**; K0–K7 are the blocks, and the top entry of `docs/OPEN_ITEMS.md` says which pastes are still owed and
-  where each of the six items stands. **His next focus is PERFORMANCE** ("this project win rate 28%"): prompt K of
+  them and **merged on his word** ("after finish marge"). **K1 to K5 were pasted the same evening: the box
+  prints `5.226 production https://app.signalmesh.dev`, the nightly backup is installed and its first dump
+  verified, the slow sweep is named (`reaction.record_reactions`, 204 s of 332 — not changed yet), and Binance
+  says the 1h stamps are an hour late in the clock-change week.** K0–K7 are the blocks, and the top entry of
+  `docs/OPEN_ITEMS.md` says which pastes are still owed and where each of the six items stands. **His next focus is PERFORMANCE** ("this project win rate 28%"): prompt K of
   `docs/NEXT_WINDOW_PROMPTS.md` says what that number is (the paused `auto-live-v1`, 60 trades) and that the work
   is measurement first. Notes written for the other sides the same day:
   `docs/MESSAGE_TO_BOT_SIDE_2026-11-24.md`, `docs/MESSAGE_TO_TERMINAL_2026-11-24.md`. The candle history fault is

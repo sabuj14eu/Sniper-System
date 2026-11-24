@@ -53,3 +53,16 @@ QUOTE them rather than computing a second truth:
    is a loss at 1.4 R and a profit at 3 R).
 
 No change is asked of you until Shyam says which of these he wants on the screen.
+
+## 5. Addendum, the same evening (19:05 UTC)
+
+- The box now prints **platform 5.226** in production mode; the platform's own address is
+  `https://app.signalmesh.dev` (it was an example address until tonight — if the Terminal ever showed a link the
+  platform built, it pointed to the wrong domain).
+- §2 is confirmed by a second witness for the crypto instruments: against another exchange's clock, our 1h bars of
+  25 Oct – 1 Nov 2026 are one hour late on 7 of 7, and 15m and 5m carry the same hour in that week. 4h and 1d are
+  right. The candles are IC Markets' (MT5) and will only ever be corrected with IC Markets' own bars.
+- §3: `GET /api/v1/evidence/context` was slow 16 times in five hours (slowest 23.3 s) and
+  `GET /api/v1/market/desk` once (10.4 s). The cause on our side is found (the sweep) and not yet fixed. If the
+  Terminal has a timeout on either, tell us its length and what the screen shows when it is hit.
+

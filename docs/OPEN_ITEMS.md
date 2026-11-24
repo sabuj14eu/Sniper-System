@@ -1,3 +1,108 @@
+## 2026-11-24 (19:06 UTC) — THE CONSOLIDATED REPORT, AS IT STANDS. Shyam opens new windows for the Terminal, the bot side and the UI from here. Docs merged on his word ("can give update command after marge")
+
+Every PASS below was witnessed in a paste of 24 Nov from the box; where it was not, the row says what is owed.
+
+| area | state | by what |
+|---|---|---|
+| Production security | **PASS** | `security_verify` PASS 66 · FAIL 0 on 5.226; production mode; the platform's own base address; route maps 404, `/metrics` 401 from outside |
+| User approval | **PASS** | the same run: every gate, each with its control; five accounts, 0 pending; nothing left behind |
+| Telegram notifications | **NOT MET** | delivery itself works (a real message arrived, his word). No ADMIN has a bot: #4's token is not saved. Owed: he saves it; runbook K5 |
+| Brevo email | **PASS, one witness short** | Brevo accepted a real mail (HTTP 201); the route in service is the admin-form key. Its arrival in #4's inbox was never confirmed |
+| Scheduled backups | **PASS on this server** | installed 18:22 UTC; first dump verified (791 MB, 115 tables, sha256); crontab 23:22 CET, 14 kept, the v7 lines untouched |
+| Backup outside the server | **NOT MET** | the watcher says AMBER by design. Owed: the Windows box's pull and receipt (`scripts/offsite_pull.ps1`, untested; the bot-side note §1) |
+| Backup restoration | **NOT TESTED** | runbook K6, a Saturday morning; the drill's container lines have never run |
+| Sweeper | **ALIVE, SLOW — cause named, not fixed** | 332 s a round, 204 s in `reaction.record_reactions` (one sample). Owed: the fix, on his word |
+| Application exceptions | **NOT EXPLAINED** | 2–3 per container life, no application frame, type unread after three filters of ours. One paste (chat of 24 Nov) names them |
+| Host security | **PASS** | all four headers from outside; http → https; old TLS refused; nginx read. Notes: `server_tokens`, no CSP |
+| Live candles | **PASS** | 30 of 30 instruments clean over three days, twice (17:35 and 18:26 UTC) |
+| Historical candles | **VERIFIED — measured, not corrected** | `docs/CANDLE_HISTORY_2026-11-24.md`: 1h, 15m and 5m an hour late in the clock-change weeks (Binance as a clock confirms 1h on 7 of 7 crypto); 1h an hour early in winter on four instruments; 251 stored-twice bars. Nothing deleted, nothing moved |
+| Trading engines | **PASS on what the database shows** | watchers green, signals / decisions / trades flowing, schema MATCH; the one odd signal is a stop moved into profit, asked of the bot side |
+| Page performance | **NOT MEASURED** | runbook K7, a Saturday morning. Known slow: `evidence/context` (23.3 s), `/dashboard` (69.3 s once) |
+
+**What each new window starts from:** the UI / platform window — `docs/NEXT_WINDOW_PROMPTS.md` §K (paste it whole);
+the bot-side window — `docs/MESSAGE_TO_BOT_SIDE_2026-11-24.md` (eight sections; §1 backup pull, §4 candles, §5
+performance, §8 the UNKNOWN question); the Terminal window — `docs/MESSAGE_TO_TERMINAL_2026-11-24.md`.
+**No trading logic was changed on 23–24 Nov by this side, and no candle was deleted or moved.**
+
+## 2026-11-24 (18:51 UTC) — ✅ THE SECURITY HEADERS ARE READ FROM OUTSIDE (all four present). THE EXCEPTIONS ARE STILL UNNAMED (this side's filter, a third time). `lane-live-v3`: 9 TRADES IN v7's JOURNAL, STOP VERBATIM ON 9 OF 9, 1 WIN, NET −127.88 — n=9 IS LUCK; ONE QUESTION FOR THE BOT SIDE ABOUT "UNKNOWN"
+
+Shyam's pastes of about 18:50–19:00 UTC (K0b from our box; the engine log and LANELIVE journal from the bot side's).
+- **✅ Host, as the internet sees it:** `x-content-type-options: nosniff`, `x-frame-options: DENY`,
+  `referrer-policy: same-origin`, `strict-transport-security: max-age=31536000; includeSubDomains`. With the
+  closed routes, the http → https redirect and the refused old TLS (17:20 UTC), host security is PASS. Two
+  hardening notes, HIS, not faults: `Server: nginx/1.24.0 (Ubuntu)` is sent (`server_tokens off`); there is no
+  Content-Security-Policy (the pages use inline scripts; one cannot be added without work).
+- **nginx, read:** `sites-enabled/brotherbot` — `/terminal/` → 127.0.0.1:8090 (read timeout 120 s), `/` →
+  127.0.0.1:8100, body limit 20 MB, Certbot's 443, port 80 redirecting. No timeout is set for `/`; the file
+  `default` sets 90 s for everything — that is the wall the 504 of `/admin/data` hit. The box also serves
+  `brain.signalmesh.dev` and `chat.signalmesh.dev`.
+- **Exceptions: 2 exception groups in the saved log, type STILL NOT READ.** The filter looked 80 lines past the
+  marker; a grouped traceback through three middlewares is longer. Third filter fault on the same question. What
+  is known: no application frame below the middlewares; `/dashboard` once took 69.3 s against nginx's 90 s. The
+  reading that fits — nginx gave up, the app found the client gone — is NOT established. The block that reads
+  every error line of the whole saved log is in the chat of this date.
+- **Slow requests of that container's five hours:** `GET /api/v1/evidence/context` 16 (slowest 23.3 s),
+  `/dashboard` 1 (69.3 s), `GET /api/v1/market/desk` 1 (10.4 s). The sweep runs in a thread of ONE of the four
+  workers and spent 204 s a round in Python; requests that land on that worker wait for it. So `record_reactions`
+  is very likely behind these too — likely, not measured.
+- **`lane-live-v3` in v7's journal (the bot side's print): 9 closed trades, 22–24 Nov.** Stop asked = stop placed
+  (`engine_verbatim`) on 9 of 9 — the widening that undid `auto-live-v1` is ruled out. 1 win (+92.86), 8 losses,
+  net **−127.88**. By cell: SELL with-trend 6 trades, net −21.40; **BUY with the bias UNKNOWN, USTEC, 3 trades in
+  three hours of 24 Nov, net −106.48.** n=9, and 3 in the cell that carries the loss: by the Evidence Law that is
+  luck, and the verdict is CANNOT SEPARATE. Candidates: 38 logged, 29 sent, 9 refused AGAINST_BIAS.
+- **⚠ A QUESTION, NOT A FINDING — for the bot side and Shyam.** `lane_live.py` reads the bias from OUR
+  `GET /api/v1/market/desk` with a 15-second timeout, and anything but a fresh bullish/bearish word — a neutral
+  bias, a stale one, OR A TIMEOUT — is UNKNOWN, and "UNKNOWN blocks nothing". Our route answered in 10.4 s at its
+  slowest in the log and our sweep is slow. So two things are not known and should be: (1) WHY were the four
+  USTEC BUY candidates UNKNOWN — a neutral bias, or a read that failed? (the reason is in their candidate log);
+  (2) is "the bias could not be read" meant to fire like "there is no bias"? The Freshness Law's words are
+  UNKNOWN ≠ any direction — and here UNKNOWN is, in effect, permission. That is their gate and his decision; ours
+  is to make the route answer fast (the sweep fix) and to say so. Written to them: their note §8.
+
+**OPEN, added:** the sweep fix now has three reasons (late evidence, slow requests, a bias read that can time out)
+— OURS, on his word · the exceptions' type (one paste) · the two answers above (BOT SIDE).
+
+## 2026-11-24 (18:31 UTC) — ✅ 5.226 IS ON THE BOX (witnessed). ✅ THE NIGHTLY BACKUP IS INSTALLED AND ITS FIRST DUMP VERIFIED. ✅ BINANCE SAYS THE 1h STAMPS ARE ONE HOUR LATE IN THE CLOCK-CHANGE WEEK. THE SLOW SWEEP HAS A NAME: `reaction.record_reactions`, 204 s OF 332. Telegram for #4: still not saved. K0 was NOT pasted
+
+Shyam's pastes of about 18:10–18:30 UTC, read back, and his words: "Main candel come from MT5 icmarket so be
+carefully. So will i pass masage. are you finished?"
+
+- **✅ K1:** `5.226 production https://app.signalmesh.dev`, and `git status` printed nothing. The base address is
+  the platform's own. `security_verify`: PASS 66 · FAIL 0 · WARN 1 (no admin has a bot).
+- **✅ K2:** first run 18:15:09 → 18:22:01 UTC: `verified: 791 MB · 115 tables with data`, `LAST.json` ok, sha256
+  recorded; `crontab lines now: 3` — the two v7 lines kept, plus `22 23 * * * … backup.sh`. The watcher read
+  UNKNOWN before it and AMBER after: "exists ONLY on the server it backs up" — as designed, and NOT a pass.
+- **✅ K3 — the sweep is named.** `SLOW SWEEP 332 s — reaction.record_reactions 204 s, live_opps.sweep 39 s,
+  collector.record_all 27 s, macro_reactions.maybe_record 8 s, engineering.run_checks 3 s`. ONE sample, the first
+  sweep after a start, and it ran while the first dump was being written — so the number is an upper reading; the
+  5-to-8-minute rounds of the afternoon (no dump then) say it is not far off. **Why it is slow, read from the
+  code:** `record_reactions` runs `measure_event` for EVERY event of the last 30 days and every asset it names, on
+  every sweep, and only then finds the stored row and skips. It measures thousands of pairs a minute to write
+  none. NOT changed: it is an outcome recorder, and the change (ask whether a complete row is already stored
+  BEFORE measuring; re-measure only rows with a leg that is not OK) must be proven to write the same rows. OURS,
+  on Shyam's word — the next platform task (prompt K).
+- **✅ K4 — the candle audit with its third witness.** `docs/CANDLE_HISTORY_2026-11-24.md` §7. Binance, 7 crypto
+  instruments, week of 25 Oct – 1 Nov 2026: the control reads "on time" on every one (1.00, about 500 bars) and
+  **1h is ONE HOUR LATE on 7 of 7** (1.00 against −0.17 … 0.06 read as on time). 4h was NOT testable directly —
+  the week holds 42 four-hour bars and the tool asked for 48 (a threshold of this side's, to be lowered); it
+  follows from the two facts together (1h is an hour late; 4h agrees with 1h read an hour later). **15m and 5m
+  carry the same fault** in those weeks, on every instrument that holds them. Live edge: 30 of 30 clean.
+- **His caution, recorded as a rule of the plan:** the candles are IC Markets' (MT5, reporter 52834417). Binance
+  is a CLOCK — which hour a move happened in — never a price: no bar is ever written, replaced or repaired from
+  another venue's data. A correction is only ever IC Markets' own bar, sent again by the reporter.
+- **K5:** `admin #4: no bot token is saved on THIS account` — unchanged. SHYAM saves it on `/telegram` as #4.
+- **K0 was not pasted** (the exceptions' type, the nginx site block, the security headers from outside). The old
+  container's log was saved by K1 (`backups/logs/app-before-5.226-….log.gz`), so nothing is lost: the block that
+  reads it is in the chat of this date ("K0b").
+
+**OPEN, each with its owner:** K0b (SHYAM pastes) · the Telegram token under #4, then K5 (SHYAM) · the restore
+drill and the page timings, K6 and K7, Saturday (SHYAM) · the second server's pull — the bot-side note §1 (BOT
+SIDE answers three questions first) · `record_reactions` (OURS, on his word) · the candle correction — step 1 is
+now met for crypto; for the other classes the bot side's terminal reading is still owed (their note §4); no
+re-send is asked yet · `evidence/context` profiling (OURS) · whether the deploy line recreates the hunters (HIS).
+**The messages may be passed as they are** (`MESSAGE_TO_BOT_SIDE_2026-11-24.md`, `MESSAGE_TO_TERMINAL_2026-11-24.md`);
+the bot-side one gained an addendum with tonight's Binance result.
+
 ## 2026-11-24 (17:52 UTC) — THE BOX'S FIVE PASTES ARE READ (H1, H3, H4, H5, H6). ⚠ `base_url` IS THE EXAMPLE ADDRESS. THE CANDLE FAULT IS MEASURED AND HAS A PLAN. 5.226 MERGED ON SHYAM'S WORD ("after finish marge"); its line (K1) handed over, NOT yet witnessed. HIS NEXT FOCUS: PERFORMANCE
 
 His words, 24 Nov: "No need additional backup or subscription for backup. manage with this 2 server. till now this
