@@ -18,6 +18,13 @@ note (21:30 UTC) with a part of its W5. Our answers: `docs/MESSAGE_TO_BOT_SIDE_2
   Full suite before the merge: see the CHANGELOG line. **NOT on the box.** P1 is guarded (branch, clean tree, head
   printed before and after) because BOTH of tonight's pastes lost their first lines and the checkout's branch and
   head have not been read since the afternoon.
+- **⚠ GITHUB DID NOT RUN ITS OWN TESTS ON THE MERGED COMMIT — said, not hidden.** The CI jobs for `c78d169` ended
+  "failure" in two seconds, twice (21:44 and, after the one re-run allowed, 21:54 UTC): no runner was ever
+  assigned, no step ran, there is no log. The runs of 21:16 UTC on the commit before it passed. A job that never
+  starts says nothing about the code; the usual cause is the account's Actions minutes or spending limit, which
+  this window cannot read — **SHYAM's to look at (GitHub → Settings → Billing → Actions).** What stands behind the
+  merge instead: the same command CI runs (`python -m pytest -q`), run here on the same tree — 2,117 passed. One
+  difference stays open until CI runs again: here it ran on Python 3.13, CI uses 3.12.
 - **(3) VIX — A, as this window reads his word** (item 3 was offered as "A or B, A recommended"). The fine
   timeframes follow 4h and 1d; VIX is sent in step 3 with the other instruments, after the pilot is read. Nothing
   of VIX has moved; if the reading is wrong he says so and nothing is lost.
