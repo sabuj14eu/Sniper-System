@@ -162,3 +162,38 @@ observations out of its replays. Any platform study on 1h bars across those week
 - Every run of §3.2 and the dates of the 250 unexplained index bars (the eight largest runs per line were printed).
 - Whether an isolated gap in older history is a lost bar or a bar the broker never had.
 - Anything about 1m (a quiet minute has no bar; a gap there is not evidence) and about 1d (repaired; not re-read).
+
+## 7. Addendum — the second run (18:26 UTC, platform 5.226 on the box): step 0 is done
+
+**The source of truth is IC Markets' MT5 history** (reporter 52834417) — Shyam's caution of the same evening,
+written here as a rule of this plan. The other venue below is used as a CLOCK only: it says in which hour a move
+happened. It is never a price source. No bar is written, replaced or repaired from another venue's data; a
+correction is only ever IC Markets' own bar, sent again by the reporter.
+
+- **The third witness.** Binance spot, 1h bars stored by the Crypto Hunter, laid over our 1h bars at −2 … +2 hours:
+
+  | instrument | control (last three weeks) | week of 25 Oct – 1 Nov 2026 |
+  |---|---|---|
+  | ADA, BNB, BTC, ETH, LTC, SOL, XRP — 1h | on time (correlation 1.00; 373–503 bars) | **1 h LATE** (0.99–1.00; read as on time −0.17 … 0.06; 141–172 bars) |
+  | the same — 4h | on time (1.00; 92–125 bars) | not testable: the week holds 42 four-hour bars and the tool asked for 48 |
+
+  The control passed on every series, so the method is believed. **1h is one hour late on 7 of 7.** 4h was not read
+  directly (the threshold is this side's and will be lowered); it follows from two measured facts together — 1h is
+  an hour late against the exchange, and 4h agrees with 1h read an hour later. DOT has no pair on the other venue.
+- **15m and 5m, measured against 4h directly:** in the week of 26–30 October 2026 every instrument's 15m and 5m
+  bars agree with 4h only when read one hour later (25–42 four-hour bars each). Where 15m history reaches earlier
+  clock-change weeks it shows the same (BTC from March 2025, SILVER from March 2024, GOLD from October 2025, ETH
+  from March 2026). The exception stands: EURUSD, USDJPY, US100 and US30 15m are right in March 2026, where their
+  1h is late (§3.3).
+- **Totals of the second run:** 292,383 comparisons, 11,018 disagree (the two new pairs add theirs); 251 stored-twice
+  bars, unchanged; the 24/7 instruments' undelivered bars: **736** (not 30,619), with 20,825 bars inside the
+  broker's own recurring breaks not counted; live edge 30 of 30 clean, 8,631 comparisons.
+- **EURUSD, USDJPY winter runs, now dated:** weekly from 2025-01-05 to 2025-03-07, plus the rest of the 25 winter
+  weeks between 2024-12-30 and March 2026; US100 and US30 from 2024-11-26.
+- **Still unexplained:** VIX 11–16 November (now 16 four-hour bars against 15m, 12 against 5m); 250 index bars
+  beside the daily break; a handful of single bars.
+- **Step 1 of the plan is met for the crypto instruments.** For FX, metals, indices and stocks the fault has the
+  same dates, the same size and the same direction, and comes from the same reporter rule — but "the same shape"
+  is not a witness. The bot side's terminal reading for one instrument of each class (their note §4.1) is still
+  owed before a re-send is asked.
+

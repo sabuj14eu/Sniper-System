@@ -1,3 +1,44 @@
+## 2026-11-24 (18:31 UTC) — ✅ 5.226 IS ON THE BOX (witnessed). ✅ THE NIGHTLY BACKUP IS INSTALLED AND ITS FIRST DUMP VERIFIED. ✅ BINANCE SAYS THE 1h STAMPS ARE ONE HOUR LATE IN THE CLOCK-CHANGE WEEK. THE SLOW SWEEP HAS A NAME: `reaction.record_reactions`, 204 s OF 332. Telegram for #4: still not saved. K0 was NOT pasted
+
+Shyam's pastes of about 18:10–18:30 UTC, read back, and his words: "Main candel come from MT5 icmarket so be
+carefully. So will i pass masage. are you finished?"
+
+- **✅ K1:** `5.226 production https://app.signalmesh.dev`, and `git status` printed nothing. The base address is
+  the platform's own. `security_verify`: PASS 66 · FAIL 0 · WARN 1 (no admin has a bot).
+- **✅ K2:** first run 18:15:09 → 18:22:01 UTC: `verified: 791 MB · 115 tables with data`, `LAST.json` ok, sha256
+  recorded; `crontab lines now: 3` — the two v7 lines kept, plus `22 23 * * * … backup.sh`. The watcher read
+  UNKNOWN before it and AMBER after: "exists ONLY on the server it backs up" — as designed, and NOT a pass.
+- **✅ K3 — the sweep is named.** `SLOW SWEEP 332 s — reaction.record_reactions 204 s, live_opps.sweep 39 s,
+  collector.record_all 27 s, macro_reactions.maybe_record 8 s, engineering.run_checks 3 s`. ONE sample, the first
+  sweep after a start, and it ran while the first dump was being written — so the number is an upper reading; the
+  5-to-8-minute rounds of the afternoon (no dump then) say it is not far off. **Why it is slow, read from the
+  code:** `record_reactions` runs `measure_event` for EVERY event of the last 30 days and every asset it names, on
+  every sweep, and only then finds the stored row and skips. It measures thousands of pairs a minute to write
+  none. NOT changed: it is an outcome recorder, and the change (ask whether a complete row is already stored
+  BEFORE measuring; re-measure only rows with a leg that is not OK) must be proven to write the same rows. OURS,
+  on Shyam's word — the next platform task (prompt K).
+- **✅ K4 — the candle audit with its third witness.** `docs/CANDLE_HISTORY_2026-11-24.md` §7. Binance, 7 crypto
+  instruments, week of 25 Oct – 1 Nov 2026: the control reads "on time" on every one (1.00, about 500 bars) and
+  **1h is ONE HOUR LATE on 7 of 7** (1.00 against −0.17 … 0.06 read as on time). 4h was NOT testable directly —
+  the week holds 42 four-hour bars and the tool asked for 48 (a threshold of this side's, to be lowered); it
+  follows from the two facts together (1h is an hour late; 4h agrees with 1h read an hour later). **15m and 5m
+  carry the same fault** in those weeks, on every instrument that holds them. Live edge: 30 of 30 clean.
+- **His caution, recorded as a rule of the plan:** the candles are IC Markets' (MT5, reporter 52834417). Binance
+  is a CLOCK — which hour a move happened in — never a price: no bar is ever written, replaced or repaired from
+  another venue's data. A correction is only ever IC Markets' own bar, sent again by the reporter.
+- **K5:** `admin #4: no bot token is saved on THIS account` — unchanged. SHYAM saves it on `/telegram` as #4.
+- **K0 was not pasted** (the exceptions' type, the nginx site block, the security headers from outside). The old
+  container's log was saved by K1 (`backups/logs/app-before-5.226-….log.gz`), so nothing is lost: the block that
+  reads it is in the chat of this date ("K0b").
+
+**OPEN, each with its owner:** K0b (SHYAM pastes) · the Telegram token under #4, then K5 (SHYAM) · the restore
+drill and the page timings, K6 and K7, Saturday (SHYAM) · the second server's pull — the bot-side note §1 (BOT
+SIDE answers three questions first) · `record_reactions` (OURS, on his word) · the candle correction — step 1 is
+now met for crypto; for the other classes the bot side's terminal reading is still owed (their note §4); no
+re-send is asked yet · `evidence/context` profiling (OURS) · whether the deploy line recreates the hunters (HIS).
+**The messages may be passed as they are** (`MESSAGE_TO_BOT_SIDE_2026-11-24.md`, `MESSAGE_TO_TERMINAL_2026-11-24.md`);
+the bot-side one gained an addendum with tonight's Binance result.
+
 ## 2026-11-24 (17:52 UTC) — THE BOX'S FIVE PASTES ARE READ (H1, H3, H4, H5, H6). ⚠ `base_url` IS THE EXAMPLE ADDRESS. THE CANDLE FAULT IS MEASURED AND HAS A PLAN. 5.226 MERGED ON SHYAM'S WORD ("after finish marge"); its line (K1) handed over, NOT yet witnessed. HIS NEXT FOCUS: PERFORMANCE
 
 His words, 24 Nov: "No need additional backup or subscription for backup. manage with this 2 server. till now this
