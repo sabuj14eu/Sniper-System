@@ -1,3 +1,50 @@
+## 2026-11-24 (23:08 UTC by this window's clock) — ✅ Q1 IS PASTED AND READ (branch, head `7812b1e` and version `5.228` WITNESSED at last). ✅ THE NQ-EA'S STOP WAS MOVED BY THE EA — NOT A FAULT; IT TRADES A REAL ACCOUNT. ✅ THE ELEVEN CONTRACT ROWS ARE WITH THE BOT SIDE. THE RECORDER'S REMAINING COST FOUND. BUILT: 5.231 in the same draft
+
+Shyam's paste of Q1 (22:54 UTC) and his question: "so done will you need anything from bot or terminal side so can
+wright". Answers: `docs/MESSAGE_TO_BOT_SIDE_2026-11-24_F.md` (four things needed) and
+`docs/MESSAGE_TO_TERMINAL_2026-11-24_E.md` (two answers needed).
+
+- **✅ THE BOX, read from the END of a paste for the first time tonight:** checkout `claude/quirky-davinci-8wvfxd`,
+  head `7812b1e` (the merge of pull request 137), the service reports `5.228`. P1 ran as written.
+- **✅ W7 — the NQ-EA row is a MOVED stop.** `NQ:XAGUSD:NQ-P1795557600`: armed 20:20:04 UTC with its stop at 41.09
+  (right side), placed 20:30, filled 20:55:04, `sl_moved` at 21:04:01 to 40.882; the row's `risk` 0.191 gives
+  41.09 back. `plan_kind PULLBACK`, `ea_version 1.12.2`, ticket 1365087875, **`account_mode real`**. And v7's
+  GBPUSD row has ONE post with its stop at 1.33 — sent that way, as the bot side found. **Closed as a question;
+  the proof is that paste.**
+- **⚠ TWO FAULTS OF OURS IN ONE ROW, both corrected.** (1) We told both windows the plan was "made at 22:00 UTC" —
+  read off the id, which carries the broker's SERVER time; it was armed at 20:20 UTC. A clock read from one
+  source without asking which clock, on the day's own subject. (2) D3 failed the row. 5.231: D3 reads the row's
+  own `risk`; a stop the sender's own numbers show as moved is named MOVED, not failed. A row without `risk`
+  still fails.
+- **⚠ FOR SHYAM — the NQ-EA trades REAL money and is the largest sender here.** Thirty days: NQ-EA **11,635**
+  signals with an entry and a stop · v18 332 · mt5 103 · v7 56. No window of ours owns that EA; GROUP C said no
+  card measures the real account, and that sentence is corrected. Its card in GROUP S (5.230) will be the first
+  place its plans are counted here — by its own words, no money. Whose it is: asked of the bot side.
+- **✅ W6 — the contract table, sent to the bot side as printed.** 33 rows, server `ICMarketsEU-Demo`, all fourteen
+  asked-for instruments present, witnessed 22:53–22:54 UTC by the two reporters' heartbeats. SILVER 1000, GOLD
+  100, USTEC 1, the crypto four 1, the seven pairs 100,000. Two limits told to them: USDJPY / USDCAD / USDCHF pay
+  in JPY / CAD / CHF and the table holds no tick value; **XRPUSD's lot minimum reads 100.0 with step 0.01 — odd,
+  printed as sent, not explained** (if the terminal disagrees, the reporter's read of `volume_min` is OURS).
+- **✅ W8 — where the recorder's time still went.** 504 events, 1,699 pairs: **1,688 skipped, 11 measured, 0.1 s
+  of measuring in a 7.7 s pass.** The rest was 1,699 separate questions to the database for the stored row
+  (39–68 s inside a sweep). 5.231 reads them once; the old-loop-beside-new test still holds identical rows.
+  US10Y: 0 macro bars in thirty days, as predicted. NOT claimed: the sweep's length after it —
+  `collector.record_all` (54–75 s) is the largest step and is untouched.
+- **BUILT — 5.231, in draft pull request 138 with 5.229 and 5.230; NOT merged, NOT on the box** (CHANGELOG 5.231):
+  the recorder's single read; D3's moved stop; the EA's card as one grouped read (11,635 payloads are not brought
+  out one by one); one sentence on the real-account card.
+
+**WHAT WE NEED, as told to each side:**
+- **BOT SIDE:** the second witness of the Windows box's address and `ssh-keyscan` from it · the public half of the
+  backup key · the pilot's paste · one line on whose the NQ-EA is.
+- **TERMINAL:** whether and how it calls `evidence/context` and what a timeout shows · whether it wants GROUP S on
+  a read route.
+- **SHYAM:** the word to merge pull request 138, then its guarded line and one look at `/sources` · the pilot's
+  block when he chooses, then N1 · GitHub's Actions billing · the root password login · and to know that the
+  NQ-EA is on a real account.
+- **OURS, next:** `collector.record_all` · a clean sweep reading away from 22:22 UTC · the key's line · N1's
+  reading · the leftovers' rule and reporter 1.12.2 after the pilot · XRPUSD's lot minimum if the bot side asks.
+
 ## 2026-11-24 (22:48 UTC by this window's clock) — ⚠ THE SWEEP IS STILL SLOW: 152 s WAS THE ONLY READING OUTSIDE THE NIGHTLY DUMP; INSIDE IT 194–253 s. ✅ THE FIRST SCHEDULED BACKUP RAN AND VERIFIED. THE WINDOWS BOX'S ADDRESS HAS ITS FIRST WITNESS. A final note of the day is written for the Terminal
 
 Shyam's two pastes of about 22:28–22:31 UTC: the bot side's L3 (Linux, read-only) and our P2 run a second time. His

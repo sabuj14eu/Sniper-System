@@ -227,27 +227,75 @@ def build_brain_sender(rows: list[tuple], *, card_id: str, name: str, technical:
                        table("by instrument — each line its own sample", by_symbol)] if sent else []}
 
 
+def _ea_grouped_rows(db: Session) -> list[tuple]:
+    """(symbol, payload symbol, plan_kind, grade, payload tf, plan_status, payload status, payload outcome,
+    account_mode, ea_version, day, n, Σ planned RR, rows with an RR, first, last) — ONE grouped read. The EA posts
+    thousands of plans a month (11,635 in thirty days on 24 Nov), so its payloads are not brought out one by one."""
+    from app.models.trading import Signal
+
+    j = Signal.raw_payload
+    keys = [j[k].as_string() for k in ("symbol", "plan_kind", "tf", "plan_status", "status", "outcome", "account_mode",
+                                        "ea_version")]
+    day = func.date(Signal.created_at)
+    cols = [Signal.symbol, keys[0], keys[1], Signal.grade, *keys[2:], day]
+    return (db.query(*cols, func.count(Signal.id), func.sum(case((Signal.rr > 0, Signal.rr), else_=0.0)),
+                     func.sum(case((Signal.rr > 0, 1), else_=0)), func.min(Signal.created_at), func.max(Signal.created_at))
+            .filter(Signal.system == SYSTEM_EA).group_by(*cols).all())
+
+
+def _ea_streamed_rows(db: Session) -> list[tuple]:
+    """The same tuples read row by row — the fallback when a database refuses the grouped read."""
+    from app.models.trading import Signal
+
+    out = []
+    q = (db.query(Signal.symbol, Signal.grade, Signal.rr, Signal.created_at, Signal.raw_payload)
+         .filter(Signal.system == SYSTEM_EA).yield_per(2000))
+    for symbol, grade, rr, created, rp in q:
+        p = rp if isinstance(rp, dict) else {}
+        ok = rr is not None and rr > 0
+
+        def word(k):
+            return None if p.get(k) is None else str(p.get(k))
+
+        out.append((symbol, word("symbol"), word("plan_kind"), grade, word("tf"), word("plan_status"), word("status"),
+                    word("outcome"), word("account_mode"), word("ea_version"), str(created)[:10], 1,
+                    float(rr) if ok else 0.0, 1 if ok else 0, created, created))
+    return out
+
+
 def build_ea_senders(rows: list[tuple]) -> list[dict]:
-    """Pure: (symbol, created_at, payload) of every NQ-EA row in, one card per account mode out. The plan's
-    fate is read by `ea_performance._fold_final` — the EA's own status words, unchanged."""
+    """Pure: the grouped tuples of the NQ-EA in, one card per account mode out. A plan's fate is read by
+    `ea_performance._fold_final` — the EA's own status words, unchanged — once per group and counted n times."""
     from app.services import ea_performance as EA
 
+    def fold(cell, payload, n, rr_sum, rr_n):
+        one = EA._empty_cell()
+        EA._fold_final(one, payload)                       # the read model's own classification, on the group's words
+        for k, v in one.items():
+            if k not in ("rr_sum", "rr_n"):
+                cell[k] += v * n
+        cell["rr_sum"] += rr_sum
+        cell["rr_n"] += rr_n
+
     modes: dict = {}
-    for symbol, created, payload in rows:
-        p = payload if isinstance(payload, dict) else {}
-        mode = str(p.get("account_mode") or "not stated").lower()
+    for (symbol, p_symbol, plan_kind, grade, p_tf, plan_status, p_status, p_outcome, account_mode, ea_version, day,
+         n, rr_sum, rr_n, lo, hi) in rows:
+        n, rr_sum, rr_n = int(n or 0), float(rr_sum or 0.0), int(rr_n or 0)
+        payload = {"plan_kind": plan_kind, "grade": grade, "tf": p_tf, "plan_status": plan_status, "status": p_status,
+                   "outcome": p_outcome}
+        mode = str(account_mode or "not stated").lower()
         m = modes.setdefault(mode, {"kinds": defaultdict(EA._empty_cell), "symbols": defaultdict(EA._empty_cell),
                                     "statuses": defaultdict(int), "days": set(), "first": None, "last": None,
                                     "versions": set()})
-        EA._fold_final(m["kinds"][EA.kind_of(p)], p)
-        EA._fold_final(m["symbols"][str(p.get("symbol") or symbol or UNKNOWN)], p)
-        m["statuses"][str(p.get("plan_status") or p.get("status") or "(no status)")] += 1
-        m["days"].add(str(created)[:10])
-        at = _when(created)
-        m["first"] = at if m["first"] is None or (at is not None and at < m["first"]) else m["first"]
-        m["last"] = at if m["last"] is None or (at is not None and at > m["last"]) else m["last"]
-        if p.get("ea_version"):
-            m["versions"].add(str(p["ea_version"])[:24])
+        fold(m["kinds"][EA.kind_of(payload)], payload, n, rr_sum, rr_n)
+        fold(m["symbols"][str(p_symbol or symbol or UNKNOWN)], payload, n, rr_sum, rr_n)
+        m["statuses"][str(plan_status or p_status or "(no status)")] += n
+        m["days"].add(str(day)[:10])
+        lo, hi = _when(lo), _when(hi)
+        m["first"] = lo if m["first"] is None or (lo is not None and lo < m["first"]) else m["first"]
+        m["last"] = hi if m["last"] is None or (hi is not None and hi > m["last"]) else m["last"]
+        if ea_version:
+            m["versions"].add(str(ea_version)[:24])
 
     def line(label, c):
         return stat_row(label, c["armed"], c["win"], c["loss"], 0, c["rr_sum"], c["rr_n"], filled=c["filled"],
@@ -273,7 +321,9 @@ def build_ea_senders(rows: list[tuple]) -> list[dict]:
                       "record": ("a forward record journaled by the EA event by event and mirrored here; the same plan "
                                  "is posted again on every event, and the last post is the row"),
                       "see": ("its trades are not on a GROUP A card: this platform joins no ticket to an NQ-EA plan, so "
-                              "money is UNKNOWN here"),
+                              "money is UNKNOWN here"
+                              + (" — and this card's plans are on a REAL account by the EA's own word, not a demo one"
+                                 if mode == "real" else "")),
                       "sent": sent, "first": m["first"], "last": m["last"], "days": len(m["days"]),
                       "statuses": sorted(m["statuses"].items(), key=lambda kv: (-kv[1], kv[0])),
                       "with_outcome": closed, "without_outcome": sent - closed, "state": "POSTED",
@@ -290,8 +340,6 @@ def build_ea_senders(rows: list[tuple]) -> list[dict]:
 
 def compute(db: Session) -> dict:
     """GROUP S for the snapshot. Never raises: a fault is a named fault on the page, not a 500 and not zeros."""
-    from app.models.trading import Signal
-
     def brain_rows(system):
         try:
             return _grouped_rows(db, system)
@@ -313,8 +361,11 @@ def compute(db: Session) -> dict:
                                see="what an arm EARNED on these alerts, in money, is card A6",
                                skip_session_caller=False),
         ]
-        ea = [(s, c, p) for s, c, p in db.query(Signal.symbol, Signal.created_at, Signal.raw_payload)
-              .filter(Signal.system == SYSTEM_EA).order_by(Signal.id.asc()).yield_per(2000)]
+        try:
+            ea = _ea_grouped_rows(db)
+        except Exception:                          # noqa: BLE001 — a dialect that refuses the grouped read
+            db.rollback()
+            ea = _ea_streamed_rows(db)
         cards.extend(build_ea_senders(ea))
         return {"rule": RULE, "cards": cards, "fault": ""}
     except Exception as exc:                       # noqa: BLE001

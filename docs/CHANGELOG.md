@@ -1,3 +1,35 @@
+## 5.231 — what the box's own read (Q1, 24 Nov 22:54 UTC) showed: the recorder reads its stored rows once; a stop the sender's row says was moved is MOVED; the EA's card is one grouped read
+
+**No schema change. No migration.** No gate, threshold, lane, engine, reporter or ingest route changes; no candle is
+written, moved or deleted. What the recorder WRITES does not change. **A draft with 5.229 and 5.230 — not merged, not
+on the box.** Each item is one line of Shyam's paste of Q1.
+
+- **W8 — the recorder's remaining cost was 1,699 small questions.** After 5.228 the pass measures 11 of 1,699
+  pairs and skips 1,688 — and still asked the database, pair by pair, which row was stored: 7.7 s for the pass
+  with 0.1 s of measuring, and 39 to 68 s inside a sweep. `reaction._newest_stored` reads the stored rows of the
+  thirty days ONCE and picks the newest per (event, asset), the same choice `.order_by(created_at.desc()).first()`
+  made. The test that runs the old loop beside the new one over four passes still holds: identical rows.
+  **Not claimed: the sweep's new length.** On the box it read 152 s outside the nightly dump and 194–253 s inside
+  it, with `collector.record_all` (54–75 s) now the largest step; that step is not touched here.
+- **W7 — the NQ-EA's stop was MOVED, and the row itself says so.** `NQ:XAGUSD:NQ-P1795557600`: armed 20:20 UTC with
+  its stop at 41.09 (the right side of a SELL at 40.899), placed, filled 20:55, and at 21:04 posted `sl_moved` with
+  the stop at 40.882 — a lock below the entry. The row carries `risk 0.191`, the plan's own stop distance, and
+  entry + risk is exactly 41.09. So `health_report` D3 now reads the row's own `risk`: when it puts the plan's
+  stop on the right side and the stop shown is another, the sender moved it — named as moved, not failed. A row
+  with no `risk` (v7's) says nothing of the kind and still fails; a `risk` equal to the distance shown proves it
+  was sent that way, and fails. **Three verdicts in two days on one shape of row** — excused by a story (5.226),
+  failed with another sender's fact (5.227), failed as unknown (5.229) — and the answer was on the row all the time.
+- **The EA's card is one grouped read.** W7 counted 11,635 NQ-EA signals in thirty days — the EA is by far the
+  largest sender. `signal_senders` no longer brings its payloads out one by one: the database groups them by the
+  EA's own words and each group is counted n times through the read model's own classification; the row-by-row
+  read stays as the fallback, and a test holds the two equal. The card for a REAL account says so in words.
+- **GROUP C, one sentence.** The real account's text said no card measures anything that trades there. The NQ-EA
+  names its account mode as real on its own rows and now has a card in GROUP S; the sentence says that, and that
+  the rows do not state which login it is.
+- **Tests:** `tests/test_followup_5226.py` (the moved stop, and a `risk` that proves nothing moved),
+  `tests/test_signal_senders_5230.py` (a group of n is n plans; the two EA readers equal),
+  `tests/test_reaction_skip_5228.py` unchanged and passing. Full suite: 2,130 passed.
+
 ## 5.230 — `/sources` gains GROUP S, the signal senders: a card for Pine v18, for the MT5 EA sensor and for the NQ-EA
 
 **No schema change. No migration.** No gate, threshold, lane, engine, recorder, reporter or ingest route changes; no

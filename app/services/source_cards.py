@@ -761,7 +761,9 @@ def _group_c(db: Session) -> list[dict]:
          "what": "Shyam's real-money MT5 account. Other expert advisers run there.",
          "why_not": ("Its EAs are not this system's: no card above sends anything to it, and this system does "
                      "not measure what trades there. It is not a seventh demo source and its results are "
-                     "not compared with any card on this page."),
+                     "not compared with any card on this page. One EA does post its own plans here — the NQ-EA "
+                     "(GROUP S), which names its account mode as real on its rows; whether its account is this "
+                     "login is not stated on them, and its card holds its own words about its plans, no money."),
          "stored": (f"{len(acc)} account row(s) and {int(rows or 0)} trade row(s) are stored here under this "
                     f"login — a count of rows, not a result" if acc else
                     "no account row for this login is stored on this platform")},

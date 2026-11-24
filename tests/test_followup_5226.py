@@ -74,6 +74,20 @@ def test_a_stop_between_the_entry_and_the_target_fails_and_is_not_called_break_e
         ea_line = next(ln for ln in out2.splitlines() if "from NQ-EA carry the stop BETWEEN" in ln)
         assert "FOLLOWUP-EA-SELL" not in v7_line and "FOLLOWUP-EA-SELL" in ea_line
         assert "NOT established here" in ea_line and "AS PLACED and never rewrites" not in ea_line
+        # v5.231 — the same EA row WITH its own `risk` (the box, W7: risk 0.191, armed with its stop at 41.09, then
+        # `sl_moved` to 40.882): the row itself says the stop moved. Named as moved, not counted as wrong.
+        ea.raw_payload = {"system": "NQ-EA", "event": "sl_moved", "risk": 0.191}
+        db.commit()
+        third, out3 = run()
+        assert third == before + 2                                     # the two v7 rows; the EA's is no longer wrong
+        moved = next(ln for ln in out3.splitlines() if "MOVED it after the plan was made" in ln)
+        assert moved.split()[0] == "INFO" and "FOLLOWUP-EA-SELL" in moved and "the plan's own stop was 41.09" in moved
+        assert "from NQ-EA carry the stop BETWEEN" not in out3
+        # … but a `risk` that IS the distance shown proves nothing was moved: that row was sent wrong, and fails
+        ea.raw_payload = {"system": "NQ-EA", "event": "armed", "risk": 0.017}
+        db.commit()
+        fourth, out4 = run()
+        assert fourth == before + 3 and "from NQ-EA carry the stop BETWEEN" in out4
     finally:
         for r in rows:
             db.delete(r)

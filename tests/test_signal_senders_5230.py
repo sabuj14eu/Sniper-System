@@ -81,10 +81,10 @@ def test_a_brain_sender_card_keeps_its_types_apart_and_has_no_headline_rate():
     assert silent["state"] == "NEVER POSTED" and silent["sent"] == 0 and silent["tables"] == [] and "silent" in silent["note"]
 
 
-def _plan(kind, plan_status, mode="demo", symbol="XAUUSD", rr=1.5, status="closed", outcome=""):
-    return (("GOLD" if symbol == "XAUUSD" else "SILVER"), datetime(2026, 11, 22, 9, tzinfo=UTC),
-            {"system": "NQ-EA", "plan_kind": kind, "plan_status": plan_status, "account_mode": mode, "symbol": symbol,
-             "rr": rr, "status": status, "outcome": outcome, "tf": "5", "ea_version": "3.4"})
+def _plan(kind, plan_status, mode="demo", symbol="XAUUSD", rr=1.5, status="closed", outcome="", n=1):
+    at = datetime(2026, 11, 22, 9, tzinfo=UTC)
+    return (("GOLD" if symbol == "XAUUSD" else "SILVER"), symbol, kind, kind, "5", plan_status, status, outcome, mode, "3.4",
+            "2026-11-22", n, rr * n, n, at, at)
 
 
 def test_the_ea_is_one_card_per_account_mode_and_its_own_words_decide_a_plans_fate():
@@ -107,6 +107,10 @@ def test_the_ea_is_one_card_per_account_mode_and_its_own_words_decide_a_plans_fa
     assert {r["label"] for r in cards[0]["tables"][1]["rows"]} == {"XAUUSD", "XAGUSD"}
     real = {r["label"]: r for r in cards[1]["tables"][0]["rows"]}
     assert set(real) == {"RADAR", "SCALP"} and real["SCALP"]["wins"] == 1 and real["RADAR"]["losses"] == 1
+    assert "REAL account by the EA's own word" in cards[1]["see"] and "REAL account" not in cards[0]["see"]
+    # a group of n is n plans: the same card as n single rows
+    assert SS.build_ea_senders([_plan("QML", "hit SL", n=3), _plan("QML", "reached TP1", n=2)]) == SS.build_ea_senders(
+        [_plan("QML", "hit SL")] * 3 + [_plan("QML", "reached TP1")] * 2)
     none = SS.build_ea_senders([])
     assert len(none) == 1 and none[0]["state"] == "NEVER POSTED" and none[0]["tables"] == []
 
@@ -157,6 +161,7 @@ def test_the_stored_rows_reach_their_own_card_and_the_two_readers_agree(sender_r
     ea = next(c for c in out["cards"] if c["name"].startswith("NQ-EA") and "DEMO" in c["name"])
     assert _mine(ea, 1)["SS_XAU"]["wins"] == 1 and _mine(ea, 1)["SS_XAU"]["losses"] == 1
     # the grouped read and the row-by-row fallback: the same card, line for line
+    assert SS.build_ea_senders(SS._ea_grouped_rows(db)) == SS.build_ea_senders(SS._ea_streamed_rows(db))
     for system, skip in (("v18", True), ("mt5", False)):
         kw = dict(card_id="S", name="n", technical="t", born="b", see="", skip_session_caller=skip)
         assert SS.build_brain_sender(SS._grouped_rows(db, system), **kw) == SS.build_brain_sender(SS._streamed_rows(db, system), **kw)
@@ -168,6 +173,7 @@ def test_the_grouped_read_failing_falls_back_and_a_total_failure_is_a_named_faul
     db = sender_rows
     good = SS.compute(db)
     monkeypatch.setattr(SS, "_grouped_rows", lambda db, system: (_ for _ in ()).throw(RuntimeError("no such operator")))
+    monkeypatch.setattr(SS, "_ea_grouped_rows", lambda db: (_ for _ in ()).throw(RuntimeError("no such operator")))
     assert SS.compute(db) == good                                   # the fallback reads the same rows
     monkeypatch.setattr(SS, "_streamed_rows", lambda db, system: (_ for _ in ()).throw(RuntimeError("database is gone")))
     bad = SS.compute(db)

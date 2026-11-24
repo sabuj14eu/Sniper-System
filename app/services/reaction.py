@@ -372,6 +372,23 @@ def _has_bar_near(times: list, when) -> bool:
     return i < len(times) and times[i] <= hi
 
 
+def _newest_stored(db: Session, event_ids: list[int]) -> dict:
+    """{(event_id, asset): the newest stored row} for these events — ONE read for the whole pass (v5.231).
+
+    5.228 stopped measuring what nothing can change, and the box then showed where the rest of the time was: of
+    1,699 pairs it measured 11 and skipped 1,688 — and still asked the database 1,699 separate times which row was
+    stored (W8, 24 Nov: 7.7 s for the pass with 0.1 s of measuring; 39 to 68 s inside a sweep). The same rows, the
+    same choice — the newest by `created_at`, as `.order_by(created_at.desc()).first()` chose it — read together."""
+    out: dict = {}
+    for i in range(0, len(event_ids), 500):
+        rows = (db.query(EventReaction)
+                .filter(EventReaction.event_id.in_(event_ids[i:i + 500]), EventReaction.ruleset == RULESET)
+                .order_by(EventReaction.created_at.desc(), EventReaction.id.desc()).all())
+        for r in rows:
+            out.setdefault((r.event_id, r.asset), r)          # the first seen is the newest
+    return out
+
+
 def record_reactions(db: Session, lookback_days: int = 30, now=None) -> int:
     """Write rows for every past event whose window has closed.
 
@@ -405,14 +422,13 @@ def record_reactions(db: Session, lookback_days: int = 30, now=None) -> int:
     macro_times = _macro_bar_times(
         db, now - timedelta(days=lookback_days, minutes=LEG_WINDOW_BEFORE_MIN),
         now + timedelta(minutes=LEG_WINDOW_AFTER_MIN)) if events else {}
+    newest = _newest_stored(db, [ev.id for ev in events])
     written = 0
     for ev in events:
         for asset in (ev.affected_symbols or []):
             if asset in NOT_AN_ASSET:
                 continue
-            stored = (db.query(EventReaction)
-                      .filter_by(event_id=ev.id, asset=asset, ruleset=RULESET)
-                      .order_by(EventReaction.created_at.desc()).first())
+            stored = newest.get((ev.id, asset))
             if stored is not None and not any(
                     _has_bar_near(macro_times.get(sym, []), aware(ev.event_time))
                     for sym in _legs_that_could_change(stored)):
