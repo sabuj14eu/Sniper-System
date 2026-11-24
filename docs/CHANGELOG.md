@@ -23,6 +23,10 @@ on the box.** Each item is one line of Shyam's paste of Q1.
   largest sender. `signal_senders` no longer brings its payloads out one by one: the database groups them by the
   EA's own words and each group is counted n times through the read model's own classification; the row-by-row
   read stays as the fallback, and a test holds the two equal. The card for a REAL account says so in words.
+- **The EA's card is named for what it is.** System `NQ-EA` is Shyam's three NRTR EAs — metal, crypto, forex — on
+  his own account (this file's own record of 10 October, which we had not read before asking the bot side whose
+  it was). The card says so, says they run outside the brain, v7 and every gate, and gains a third table: **one
+  line per EA, by the magic number and version on its rows.**
 - **GROUP C, one sentence.** The real account's text said no card measures anything that trades there. The NQ-EA
   names its account mode as real on its own rows and now has a card in GROUP S; the sentence says that, and that
   the rows do not state which login it is.

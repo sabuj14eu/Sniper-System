@@ -1,3 +1,50 @@
+## 2026-11-24 (23:31 UTC by this window's clock) — ⚠ SHYAM: "please reset this we need data for performance so disable guard" (v7's PAUSE, shown on our kill-switch card). NOT DONE HERE AND NOT OURS TO DO — relayed whole to the bot side. The backup key's address and host key are witnessed. A FAULT OF OURS: we asked the bot side whose the NQ-EA is; our own file answered it on 10 October
+
+His paste of the kill-switch card for 52834417 (`PAUSED · v7 reports PAUSED: True`) with those words; and the bot
+window's two notes of 23:20 and 23:25 UTC. Our answer to them: `docs/MESSAGE_TO_BOT_SIDE_2026-11-24_G.md`.
+
+- **⚠ HIS DECISION ON v7's GUARD — recorded with its actor, date and reason; acted on by nobody here.** Actor: Shyam.
+  When: 24 Nov, about 23:28 UTC. Words: "please reset this we need data for performance so disable guard".
+  Reason, his: the sample for the performance work. **The platform cannot do it and must not:** the card "shows
+  and counts; it never clears a switch (Iron Rule 1) and never widens a limit (Iron Rule 3)" — the entry of
+  20 Oct, "NO reset buttons (two laws)". The pause is v7's state under v7's rule; the bot side owns it.
+  - **Tonight's pause ends by itself** at the next UTC day (the bot side's witness; it re-armed at 00:00:36 UTC
+    this morning) — within the half hour of his message.
+  - **"Guard" carries two things and he has been asked which:** the STREAK PAUSE (three losses in a row, until the
+    next UTC day — the one tripping; it cost 12 of 29 plans) or ALSO the EquityGuard's hard stop (equity / daily
+    loss — not tripping, costs no sample, and the only protection against a fault like today's two: a wrong-side
+    stop at six times the lot, and a SILVER lot five times larger since 22:14 UTC). **This window's reading and
+    advice, as advice: the first, not the second.** His answer is owed; the bot side acts on it with its own
+    ceremony and tells us what changed, so the card's sentence about v7's guard stays true.
+- **✅ THE BACKUP KEY'S TWO FACTS ARE WITNESSED (the bot side's notes).** Address `164.68.126.105` by two witnesses
+  (the Windows box's own reading 22:29:08 UTC; the host of v7's bridge setting 22:27:58 UTC). The host key the
+  Windows box is offered for `app.signalmesh.dev` is OURS: `SHA256:YxQ3n9Zgx1lJiboa02PBEE/KRYLZuea9rEWR+KlJtPg`.
+  Their prepare block (K) is with Shyam; it pins the pull script's sha256 `e66599ae…1331f` at `7812b1e` —
+  computed here, equal, and NOT changed by the open draft. **Next from them: the PUBLIC key line. Then OURS: one
+  guarded block that creates `/home/shyam/.ssh/authorized_keys` (mode 600) with one line** — `from=` that
+  address, `restrict`, the door as forced command.
+- **⚠ A FAULT OF OURS — a question our own file answers.** We asked the bot side whose the NQ-EA is. This file,
+  under 10 October: "NRTR EAs → Windows VPS, real account (Shyam's decision)" — his three NRTR EAs (metal,
+  crypto, forex) on a separate terminal, his REAL account, magic 180915–180917, telemetry flagged REAL; and
+  under 14 October: "Shyam decides whether a live account's journal belongs on this platform at all". The bot
+  side's record agrees (C:\MT5_real, account 13132434, LIVE, outside every gate, his written yes or no owed
+  since 11 October). The same fault as 22 Nov (US10Y). **Before a question leaves this window, grep this file.**
+  Consequence in the draft: the GROUP S card is named for what it is — "the NRTR EAs (metal, crypto, forex)" —
+  and gains a table per EA by its magic number.
+- **⚠ STILL OWED BY SHYAM, now with a reason to answer it:** his written yes or no on the LIVE terminal running
+  outside every gate, and whether its journal belongs on this platform. Tonight he asked to SEE the EAs'
+  performance on `/sources`; that is the display, on a card marked REAL and pooled with nothing. It is not the
+  yes on the terminal itself.
+- **Recorded from their notes:** the pilot's block REFUSED at 22:29:35 UTC because the nightly dump was running —
+  correct; it has not been run again. The live reporter is 1.12.1 with the hash we serve; both services run.
+  XRPUSD's lot minimum 100.0 is not the bot side's 0.01: our reporter sends `symbol_info().volume_min` as it is,
+  so the terminal's own read decides whose constant is wrong. The bridge: one fingerprint for both secrets; ONE
+  listener on 5001 at 22:29 UTC, the console copy — nobody signs out of that desktop.
+
+**OPEN, in order:** SHYAM — which guard (to the bot side) · their block K → the public key → OUR key line · the
+pilot's block again → N1 · the word to merge pull request 138 · his yes or no on the live EA terminal · GitHub's
+Actions billing · the root password login.
+
 ## 2026-11-24 (23:08 UTC by this window's clock) — ✅ Q1 IS PASTED AND READ (branch, head `7812b1e` and version `5.228` WITNESSED at last). ✅ THE NQ-EA'S STOP WAS MOVED BY THE EA — NOT A FAULT; IT TRADES A REAL ACCOUNT. ✅ THE ELEVEN CONTRACT ROWS ARE WITH THE BOT SIDE. THE RECORDER'S REMAINING COST FOUND. BUILT: 5.231 in the same draft
 
 Shyam's paste of Q1 (22:54 UTC) and his question: "so done will you need anything from bot or terminal side so can

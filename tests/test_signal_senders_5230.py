@@ -84,7 +84,7 @@ def test_a_brain_sender_card_keeps_its_types_apart_and_has_no_headline_rate():
 def _plan(kind, plan_status, mode="demo", symbol="XAUUSD", rr=1.5, status="closed", outcome="", n=1):
     at = datetime(2026, 11, 22, 9, tzinfo=UTC)
     return (("GOLD" if symbol == "XAUUSD" else "SILVER"), symbol, kind, kind, "5", plan_status, status, outcome, mode, "3.4",
-            "2026-11-22", n, rr * n, n, at, at)
+            "180915" if symbol == "XAUUSD" else "180916", "2026-11-22", n, rr * n, n, at, at)
 
 
 def test_the_ea_is_one_card_per_account_mode_and_its_own_words_decide_a_plans_fate():
@@ -95,7 +95,7 @@ def test_the_ea_is_one_card_per_account_mode_and_its_own_words_decide_a_plans_fa
             _plan("PULLBACK", "FILLED - RUNNING", status="executed", outcome="open"),
             _plan("RADAR", "hit SL", mode="real"), _plan("SCALP", "reached TP", mode="real")]
     cards = SS.build_ea_senders(rows)
-    assert [c["id"] for c in cards] == ["S3", "S4"] and "DEMO account" in cards[0]["name"] and "REAL account" in cards[1]["name"]
+    assert [c["id"] for c in cards] == ["S3", "S4"] and "DEMO account" in cards[0]["name"] and "REAL account" in cards[1]["name"] and "NRTR EAs" in cards[0]["name"]
     demo = {r["label"]: r for r in cards[0]["tables"][0]["rows"]}
     qml = demo["QML"]
     assert (qml["sent"], qml["filled"], qml["no_fill"], qml["n"], qml["wins"], qml["losses"], qml["false_break"]) == (4, 3, 1, 3, 1, 2, 1)
@@ -104,7 +104,9 @@ def test_the_ea_is_one_card_per_account_mode_and_its_own_words_decide_a_plans_fa
     assert (pb["sent"], pb["filled"], pb["running"], pb["n"], pb["wins"]) == (2, 2, 1, 1, 1)      # a running plan is not a result
     assert cards[0]["sent"] == 6 and cards[0]["with_outcome"] == 4 and cards[0]["without_outcome"] == 2
     assert "win_rate" not in cards[0] and "EA 3.4" in cards[0]["technical"]
-    assert {r["label"] for r in cards[0]["tables"][1]["rows"]} == {"XAUUSD", "XAGUSD"}
+    assert {r["label"] for r in cards[0]["tables"][2]["rows"]} == {"XAUUSD", "XAGUSD"}
+    by_ea = {r["label"]: r for r in cards[0]["tables"][1]["rows"]}                 # one line per EA, by its magic number
+    assert set(by_ea) == {"magic 180915 · EA 3.4", "magic 180916 · EA 3.4"} and by_ea["magic 180916 · EA 3.4"]["sent"] == 1
     real = {r["label"]: r for r in cards[1]["tables"][0]["rows"]}
     assert set(real) == {"RADAR", "SCALP"} and real["SCALP"]["wins"] == 1 and real["RADAR"]["losses"] == 1
     assert "REAL account by the EA's own word" in cards[1]["see"] and "REAL account" not in cards[0]["see"]
@@ -159,7 +161,8 @@ def test_the_stored_rows_reach_their_own_card_and_the_two_readers_agree(sender_r
     assert (pine_sym["sent"], pine_sym["n"], pine_sym["wins"], pine_sym["losses"]) == (3, 2, 1, 1)   # not the session caller's row
     assert _mine(cards["S2"], 1)["SS_SILVER"]["losses"] == 1 and _mine(cards["S2"], 1)["SS_SILVER"]["planned_be"] == 50.0
     ea = next(c for c in out["cards"] if c["name"].startswith("NQ-EA") and "DEMO" in c["name"])
-    assert _mine(ea, 1)["SS_XAU"]["wins"] == 1 and _mine(ea, 1)["SS_XAU"]["losses"] == 1
+    assert _mine(ea, 2)["SS_XAU"]["wins"] == 1 and _mine(ea, 2)["SS_XAU"]["losses"] == 1
+    assert list(_mine(ea, 1)) == ["magic not stated"]
     # the grouped read and the row-by-row fallback: the same card, line for line
     assert SS.build_ea_senders(SS._ea_grouped_rows(db)) == SS.build_ea_senders(SS._ea_streamed_rows(db))
     for system, skip in (("v18", True), ("mt5", False)):
@@ -215,7 +218,7 @@ def test_the_page_draws_every_sender_card_strictly_with_no_headline_rate_and_no_
     assert "GROUP S — SIGNAL SENDERS" in block and block.count('class="ss-card') == len(p["group_s"])
     for cid in ("S1", "S2", "S3"):
         assert f'data-card="{cid}"' in block
-    assert "Pine v18 (sensor BSv18)" in block and "MT5 EA sensor (BSmt5)" in block and "NQ-EA · NRTR metal scalper" in block
+    assert "Pine v18 (sensor BSv18)" in block and "MT5 EA sensor (BSmt5)" in block and "NQ-EA · the NRTR EAs" in block and "by EA" in block
     assert "There is no headline win rate" in block and "PLANNED" in block and "Where the money is" in block
     assert "SS_GOLD" in block and "SS_XAU" in block and "planned break-even" in block
     for control in ("<form", "<button", "<input", "<select", "method=\"post\""):

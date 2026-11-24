@@ -11,7 +11,8 @@ at all, though its rows have been arriving since 5.106.
 WHAT A SENDER CARD IS. The sensor's own rows in `signals`, and nothing joined to them:
   S1  Pine v18 (sensor BSv18)   — rows under system `v18` that are not the session caller's
   S2  MT5 EA sensor (BSmt5)     — rows under system `mt5`
-  S3+ NQ-EA, one card per account mode (demo / real / not stated) — rows under system `NQ-EA`
+  S3+ NQ-EA — Shyam's NRTR EAs (metal, crypto, forex), one card per account mode (demo / real / not
+      stated) — rows under system `NQ-EA`
 
 ONE CELL, NEVER A POOL — the page's first law, applied here. A sensor fires several kinds of signal and each
 kind is its own strategy (the constitution: PULLBACK is validated; SMART_SCALP's grades are anti-predictive).
@@ -229,13 +230,13 @@ def build_brain_sender(rows: list[tuple], *, card_id: str, name: str, technical:
 
 def _ea_grouped_rows(db: Session) -> list[tuple]:
     """(symbol, payload symbol, plan_kind, grade, payload tf, plan_status, payload status, payload outcome,
-    account_mode, ea_version, day, n, Σ planned RR, rows with an RR, first, last) — ONE grouped read. The EA posts
+    account_mode, ea_version, magic, day, n, Σ planned RR, rows with an RR, first, last) — ONE grouped read. The EA posts
     thousands of plans a month (11,635 in thirty days on 24 Nov), so its payloads are not brought out one by one."""
     from app.models.trading import Signal
 
     j = Signal.raw_payload
     keys = [j[k].as_string() for k in ("symbol", "plan_kind", "tf", "plan_status", "status", "outcome", "account_mode",
-                                        "ea_version")]
+                                        "ea_version", "magic")]
     day = func.date(Signal.created_at)
     cols = [Signal.symbol, keys[0], keys[1], Signal.grade, *keys[2:], day]
     return (db.query(*cols, func.count(Signal.id), func.sum(case((Signal.rr > 0, Signal.rr), else_=0.0)),
@@ -258,7 +259,7 @@ def _ea_streamed_rows(db: Session) -> list[tuple]:
             return None if p.get(k) is None else str(p.get(k))
 
         out.append((symbol, word("symbol"), word("plan_kind"), grade, word("tf"), word("plan_status"), word("status"),
-                    word("outcome"), word("account_mode"), word("ea_version"), str(created)[:10], 1,
+                    word("outcome"), word("account_mode"), word("ea_version"), word("magic"), str(created)[:10], 1,
                     float(rr) if ok else 0.0, 1 if ok else 0, created, created))
     return out
 
@@ -278,17 +279,22 @@ def build_ea_senders(rows: list[tuple]) -> list[dict]:
         cell["rr_n"] += rr_n
 
     modes: dict = {}
-    for (symbol, p_symbol, plan_kind, grade, p_tf, plan_status, p_status, p_outcome, account_mode, ea_version, day,
-         n, rr_sum, rr_n, lo, hi) in rows:
+    for (symbol, p_symbol, plan_kind, grade, p_tf, plan_status, p_status, p_outcome, account_mode, ea_version, magic,
+         day, n, rr_sum, rr_n, lo, hi) in rows:
         n, rr_sum, rr_n = int(n or 0), float(rr_sum or 0.0), int(rr_n or 0)
         payload = {"plan_kind": plan_kind, "grade": grade, "tf": p_tf, "plan_status": plan_status, "status": p_status,
                    "outcome": p_outcome}
         mode = str(account_mode or "not stated").lower()
         m = modes.setdefault(mode, {"kinds": defaultdict(EA._empty_cell), "symbols": defaultdict(EA._empty_cell),
-                                    "statuses": defaultdict(int), "days": set(), "first": None, "last": None,
-                                    "versions": set()})
+                                    "eas": defaultdict(EA._empty_cell), "statuses": defaultdict(int), "days": set(),
+                                    "first": None, "last": None, "versions": set()})
         fold(m["kinds"][EA.kind_of(payload)], payload, n, rr_sum, rr_n)
         fold(m["symbols"][str(p_symbol or symbol or UNKNOWN)], payload, n, rr_sum, rr_n)
+        # one EA per magic number (the metal, crypto and forex EAs post under this one system word); the number
+        # is printed as the row gave it — which EA carries which number is the EA's own setting, not known here
+        ea_word = (f"magic {str(magic).split('.')[0]}" if magic not in (None, "") else "magic not stated") + (
+            f" · EA {str(ea_version)[:16]}" if ea_version else "")
+        fold(m["eas"][ea_word], payload, n, rr_sum, rr_n)
         m["statuses"][str(plan_status or p_status or "(no status)")] += n
         m["days"].add(str(day)[:10])
         lo, hi = _when(lo), _when(hi)
@@ -311,11 +317,12 @@ def build_ea_senders(rows: list[tuple]) -> list[dict]:
             return {"title": title, "kind": "ea",
                     "rows": [line(k, c) for k, c in sorted(cells.items(), key=lambda kv: (-kv[1]["armed"], kv[0]))]}
 
-        cards.append({**SHAPE, "id": f"S{i}", "name": f"NQ-EA · NRTR metal scalper · {mode.upper()} account",
+        cards.append({**SHAPE, "id": f"S{i}", "name": f"NQ-EA · the NRTR EAs (metal, crypto, forex) · {mode.upper()} account",
                       "technical": (f"signals under system NQ-EA · account_mode {mode} · counted by PLANS (one signal_id "
                                     f"is one plan){' · EA ' + ' / '.join(sorted(m['versions'])) if m['versions'] else ''}"),
-                      "born": "the Expert Advisor's own plan on its MT5 terminal (QML, pullback, NY trap, radar, scalp)",
-                      "judged_by": "nobody on this platform — the EA arms, places and closes its own plans",
+                      "born": ("an Expert Advisor's own plan on its MT5 terminal (QML, pullback, NY trap, radar, scalp) — "
+                               "Shyam's NRTR EAs, which run outside the brain, v7 and every gate of this system"),
+                      "judged_by": "nobody on this platform — each EA arms, places and closes its own plans",
                       "outcome_is": ("the EA's own word for its own plan: a win is 'reached TP1' (or 'reached TP'), a loss "
                                      "is 'hit SL' or a FALSE BREAK; a plan that never filled is neither"),
                       "record": ("a forward record journaled by the EA event by event and mirrored here; the same plan "
@@ -328,9 +335,10 @@ def build_ea_senders(rows: list[tuple]) -> list[dict]:
                       "statuses": sorted(m["statuses"].items(), key=lambda kv: (-kv[1], kv[0])),
                       "with_outcome": closed, "without_outcome": sent - closed, "state": "POSTED",
                       "tables": [table("by plan kind — each line its own strategy and its own sample", m["kinds"]),
+                                 table("by EA — each line one Expert Advisor (its magic number and version)", m["eas"]),
                                  table("by instrument — each line its own sample", m["symbols"])]})
     if not cards:
-        cards.append({**SHAPE, "id": "S3", "name": "NQ-EA · NRTR metal scalper",
+        cards.append({**SHAPE, "id": "S3", "name": "NQ-EA · the NRTR EAs (metal, crypto, forex)",
                       "technical": "signals under system NQ-EA", "state": "NEVER POSTED",
                       "born": "the Expert Advisor's own plan on its MT5 terminal",
                       "judged_by": "nobody on this platform", "record": "no row has arrived",
