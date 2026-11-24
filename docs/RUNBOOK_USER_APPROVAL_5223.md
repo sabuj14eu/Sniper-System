@@ -545,13 +545,14 @@ long one sweep takes. The SAME time on both lines means the loop is stopped: pas
 ### G3 — the three tools again, from the image (the corrected ones; the security run is rolled back and sends nothing without `--deliver`)
 
 ```
-cd /srv/brotherbot && docker compose exec -T app python -m scripts.security_verify --keep 1,2,3,4,14 --admins 1,4 --full 14 | grep -v "^  PASS"; docker compose exec -T app python -m scripts.health_report | grep -v "^  PASS"; docker compose exec -T app python -m scripts.candle_report | sed -n '/^== 2/,$p' | grep -v "^  PASS"
+cd /srv/brotherbot && docker compose exec -T app python -m scripts.security_verify --keep 1,2,3,4,14 --admins 1,4 --full 14 | grep -v "^  PASS"; docker compose exec -T app python -m scripts.health_report | grep -v "^  PASS"; docker compose exec -T app python -m scripts.candle_report | grep -v "^  PASS" | grep -v "ON SCHEDULE"
 ```
 
-Correct after G1: the security run ends `FAIL 0`; the health report has no FAIL (a WARN on the sweeper line is
-G2's question) and prints the two hunters under D8; the candle report names its failures in classes — feed
-outages, isolated holes, shifted copies, timeframe disagreements in OLDER bars — and US10Y is "RETIRED". Only
-the lines that are not PASS are printed; the RESULT line of each carries the counts.
+Expected after G1 (expected, not yet seen): the security run ends `FAIL 0`; the health report has no FAIL (a
+WARN on the sweeper line is G2's question) and prints the two hunters under D8; the candle report names its
+failures in classes — feed outages, isolated holes, shifted copies, timeframe disagreements in OLDER bars — and
+the US10Y rows read "RETIRED". Lines that are PASS, and table rows that are ON SCHEDULE, are not printed; the
+RESULT line of each carries the counts. Whatever it prints is the verification — paste it.
 
 ### G4 — what the paste of V1 could not show: the six exceptions, and who serves the site (read-only)
 
