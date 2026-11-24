@@ -1498,6 +1498,10 @@ this is the summary a window working on anything else needs.
   (break-even); on correcting it we wrote v7's true story beside every row of that shape, and the first night
   a different sender's row arrived under it. *A fact about a sender is established per sender.* When a report
   line names a cause, it names the system the cause was witnessed for, and says "not established" for the rest.
+- **5.230 (the same draft): GROUP S on `/sources`** — a card each for Pine v18, the MT5 EA sensor and the NQ-EA
+  (`services/signal_senders.py`). Asked by Shyam at 22:3x UTC. No headline rate per sender by design; rates per
+  signal type / plan kind; the break-even shown is PLANNED. Its look and its grouped read on PostgreSQL are NOT
+  verified — the first load on the box is the test, and the group cannot take the page down.
 - **GitHub's CI has not run since 21:44 UTC** (jobs end in two seconds with no runner). Until it runs, "tests
   pass" means the local run of the same command, and every pull request says so.
 

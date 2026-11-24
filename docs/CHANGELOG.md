@@ -1,3 +1,49 @@
+## 5.230 — `/sources` gains GROUP S, the signal senders: a card for Pine v18, for the MT5 EA sensor and for the NQ-EA
+
+**No schema change. No migration.** No gate, threshold, lane, engine, recorder, reporter or ingest route changes; no
+candle is written, moved or deleted. One page gains one group; nothing on it decides, arms or reaches a bot.
+**A draft — not merged, not on the box.**
+
+- **Why (Shyam, 2026-11-24, on `/sources`).** "there have 2 EA send signal to web. so that performance i want to see,
+  also i want to see card pine v18 also … all different, because then we can take their decision and update
+  signalmesh for best performance." The page had one card per source of TRADES. Pine was on it only as the
+  council's trades (A1), the MT5 EA sensor only as the trades an arm took on its alerts and a count of rows (A6),
+  and **the NQ-EA — the metal scalper that has journaled its own plans here since 5.106 — had no card at all.**
+- **GROUP S — SIGNAL SENDERS (`services/signal_senders.py`, rule `signal-senders-v1`).** One card per sensor, from
+  its own rows in `signals` and nothing joined to them: **S1 Pine v18** (system `v18`, the session caller's rows
+  left out), **S2 MT5 EA sensor** (system `mt5`), **S3… NQ-EA**, one card per account mode (demo / real / not
+  stated). Each card: what was sent, on how many days, what became of it in the row's own status word, how many
+  have an outcome and how many do not, the first and the last row.
+- **No headline win rate, on purpose.** The page's first law is "one cell, never a pool". A sensor fires several
+  kinds of signal and each is its own strategy (the constitution: PULLBACK is validated; SMART_SCALP's grades
+  are anti-predictive), so a pooled rate would be the number the page exists to refuse. The rates are in two
+  tables per card — **by signal type** (for the EA: **by plan kind**) and by instrument — one line per cell, each
+  with its own count, Wilson interval, Evidence word and one neutral reading. No line is added to another,
+  ranked, coloured or called best.
+- **What an outcome is, said on the card.** For Pine and the MT5 sensor: the brain's own journal word for a signal
+  it traded — a signal the council rejected has none, so a line's rate is "of those traded and closed", and the
+  rejected ones are counted as WITHOUT an outcome, never as losses. For the NQ-EA: the EA's own word for its own
+  plan, read by `ea_performance` unchanged (a win is "reached TP1", a loss is "hit SL" or a false break; a plan
+  that never filled is neither).
+- **No R is stored for a signal, so the break-even is the PLANNED one and is labelled so:** 1 ÷ (1 + the average
+  planned reward-to-risk of the rows), assuming a win pays its first target in full and a loss its whole stop;
+  costs are in no figure. A measured break-even and a net are UNKNOWN and are not printed as 0. Each card says
+  where the MONEY of its alerts is (A1, A2, A4 for Pine; A6 for the MT5 sensor); for the NQ-EA money is UNKNOWN
+  here — the platform joins no ticket to an EA plan.
+- **Cheap, and it cannot take the page down.** Pine and the MT5 sensor are ONE grouped read each — the database
+  takes the type words out of the payload, no payload leaves it; if a database refuses that read the same rows
+  are read one by one (a test holds the two equal). A fault is caught and shown as a named fault in the group;
+  a snapshot computed before this release reads NOT LOADED YET, never an empty group; every card and row is
+  completed against one shape where it is served (the lesson of 5.218).
+- **Not verified here: the look.** The page styles itself from a script this environment cannot load, so the
+  group was read as unstyled HTML with sample rows — every card, table and sentence present — and not as it
+  will appear. The first look on the box is the test of that.
+- **Tests (`tests/test_signal_senders_5230.py`, 9):** types kept apart and a side not taken for a type; the planned
+  break-even and UNKNOWN without a plan; the session caller's rows left out of Pine's card only; rejected is not
+  a loss; the EA per account mode with its own words; stored rows reaching their own card; the two readers
+  equal; the fallback and the named fault; the page rendered strictly with no control and no ranking word; an
+  old snapshot and a thin card. Full suite: 2,130 passed.
+
 ## 5.229 — the health report speaks per sender; three read-only sections for what the first night on the box left open
 
 **No schema change. No migration.** No gate, threshold, lane, engine, recorder, reporter or ingest route changes; no

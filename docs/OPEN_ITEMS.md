@@ -1,3 +1,32 @@
+## 2026-11-24 (22:35 UTC by this window's clock) — SHYAM, on `/sources`: "2 EA send signal to web … performance i want to see, also card pine v18 … all different". BUILT: 5.230 — GROUP S, the signal senders (Pine v18, the MT5 EA sensor, the NQ-EA). A DRAFT with 5.229; NOT merged, NOT on the box
+
+His words: "i want to see https://app.signalmesh.dev/sources this page ther have 2 EA send signal to web. so that
+performance i want to see also i want to see card pine v18 also so check and update. why need all different
+because then we can take there desition and update signalmash for best performance".
+
+- **Checked — what the page held before.** One card per source of TRADES. Pine: only the council's trades born
+  from its alerts (A1). The MT5 EA sensor: the trades an arm took on its alerts and a count of its rows (A6).
+  **The NQ-EA: no card at all**, though it has posted its own plans here since 5.106.
+- **Built — GROUP S** (`services/signal_senders.py`, rule `signal-senders-v1`; CHANGELOG 5.230): S1 Pine v18, S2 the
+  MT5 EA sensor, S3… the NQ-EA per account mode. Each: what it SENT, what became of it, and the win rate **per
+  signal type / plan kind and per instrument** — each line its own count, interval and Evidence word.
+- **Two things he should know before he reads it, both printed on the cards.** (1) **There is no single win rate
+  per sender, on purpose** — a sender fires several kinds of signal, each its own strategy, and a pooled rate is
+  the number this page was built to refuse; "all different" is exactly the tables. (2) **No R is stored for a
+  signal.** The break-even beside each rate is the PLANNED one (from the signals' own reward-to-risk) and is
+  labelled so; the money a sender's alerts earned is on the GROUP A cards, and for the NQ-EA money is UNKNOWN
+  here until a ticket of its can be joined.
+- **NOT verified: how it looks** (the page's style loads from a script this environment cannot reach), and the
+  grouped read on PostgreSQL — if the box's database refuses it, the rows are read one by one instead, and a
+  failure of both is a named fault in the group, not a broken page.
+- **The decision the cards are FOR is not made by them.** By the constitution a line under 20 is luck and under
+  about 100 is not judged; paper and sender rows may PROPOSE, and two independent populations agreeing is the
+  standard. The page says the Evidence word on every line; it never says which sender is better.
+
+**OPEN, added:** SHYAM — the word to merge 5.229 and 5.230, then a guarded update line and one look at `/sources`
+· OURS — after his look: whether the NQ-EA's posts carry a ticket or a profit that a card may print (W7 of Q1
+shows the payload's own words); the Terminal may want GROUP S on a read route (not asked, not built).
+
 ## 2026-11-24 (22:22 UTC by this window's clock) — ✅ 5.228 IS ON THE BOX (two witnesses; the version line itself NOT read). THE SWEEP: 332 s → 152 s, THE RECORDER 204 s → 39 s (one sample). ⚠ A SECOND STOP ON THE WRONG SIDE, FROM THE `NQ-EA` — and A FAULT OF OURS: our report said v7's fact about it. BUILT: 5.229, a DRAFT. ONE PASTE OWED: runbook Q1
 
 Shyam's paste of P2 (the checks ran 22:16:15 UTC) and the bot window's fifth note (22:05 UTC). P1's own output was

@@ -111,6 +111,7 @@
   <ul class="mt-2 space-y-1 text-[11px] text-slate-400">
     <li>• <b class="text-slate-200">GROUP A</b> places real orders on a <b>demo</b> account — results in money. <b class="text-slate-200">GROUP B</b> is <b>paper</b> — it places nothing, results in R. <b class="text-slate-200">GROUP C</b> is not a source at all.</li>
     <li>• Read <b class="text-slate-200">win rate</b> and <b class="text-slate-200">break-even</b> together. A source that wins 28 % needs its wins to be big; one that wins 58 % can still lose. Break-even is the win rate at which that card's own average win and average loss earn nothing.</li>
+    <li>• <b class="text-slate-200">GROUP S</b> is the <b>senders</b> — Pine v18, the MT5 EA sensor, the NQ-EA: what each one sent, and what became of it, line by line. It holds no money and no R; the money a sender's signals earned is on the GROUP A cards.</li>
     <li>• There is <b class="text-slate-200">no total, no ranking and no "best" card</b>, and no card is green or red. Money and R are never on one scale.</li>
     <li>• {{ p.law }}. <b class="text-slate-200">UNKNOWN</b> means the platform holds no row to answer with — it is never shown as 0.</li>
     <li>• This page changes nothing. It has no button and no switch; nothing here turns a source on or off or reaches a bot.</li>
@@ -165,6 +166,75 @@
   <div class="grid grid-cols-1 lg:grid-cols-2 2xl:grid-cols-3 gap-4">
     {% for c in p.group_b %}{{ card(c, 'border-violet-900') }}{% endfor %}
   </div>
+</section>
+
+{# ── GROUP S — signal senders (v5.230, signal-senders-v1) ─────────────────── #}
+<section id="group-s" class="mb-8" data-rule="{{ p.senders_rule }}">
+  <h2 class="text-sm font-black tracking-wider text-amber-300">GROUP S — SIGNAL SENDERS <span class="font-normal text-slate-500">· what each sensor SENT and what became of it · counted by signals or plans · no money, no R</span></h2>
+  <p class="text-[11px] text-slate-500 mt-1">A sender is not a trade source: it fires, and something else decides. Each card is one sender's own rows. <b class="text-slate-300">There is no headline win rate</b> — a sender fires several kinds of signal and each kind is its own strategy, so the rates are in the tables, one line per kind, never added together. No R is stored for a signal: the break-even shown is the <b class="text-slate-300">PLANNED</b> one, from the signals' own reward-to-risk — a plan, not a result.</p>
+  {% if not p.senders_loaded %}
+  <div id="ss-loading" class="mt-3 rounded-xl border border-slate-700 bg-slate-900/60 p-4 text-xs text-slate-300"><b>NOT LOADED YET.</b> The sender cards are counted in the background with the rest of this page; the figures above were computed before this group existed. Reload in a few minutes. Nothing is shown rather than zeros.</div>
+  {% elif p.senders_fault %}
+  <div id="ss-fault" class="mt-3 rounded-xl border border-slate-700 bg-slate-900/60 p-4 text-xs text-slate-300"><b>COULD NOT BE READ.</b> The sender cards failed while being counted ({{ p.senders_fault }}). The groups above are not affected. Nothing is shown rather than zeros.</div>
+  {% else %}
+  <div class="grid grid-cols-1 gap-4 mt-3">
+    {% for c in p.group_s %}
+    <div class="ss-card rounded-xl border border-amber-900 bg-slate-900/60 p-4 text-xs" data-card="{{ c.id }}" data-group="S">
+      <div class="flex flex-wrap items-baseline gap-2">
+        <span class="font-mono text-[11px] text-slate-500">{{ c.id }}</span>
+        <span class="ss-name text-base font-black text-white">{{ c.name }}</span>
+        <span class="ss-state ml-auto rounded border border-slate-600 px-2 py-0.5 text-[10px] font-bold tracking-wider text-slate-200">{{ c.state }}</span>
+      </div>
+      <div class="mt-1 text-[11px] text-slate-500"><code>{{ c.technical }}</code></div>
+      <dl class="mt-3 grid grid-cols-1 lg:grid-cols-2 gap-x-8">
+        {% call row('Signal born') %}{{ c.born }}{% endcall %}
+        {% call row('Who decides on it') %}{{ c.judged_by }}{% endcall %}
+        {% call row('Sent') %}<b class="ss-sent">{{ c.sent }}</b>{% if c.days %} <span class="text-slate-500">on {{ c.days }} distinct day(s)</span>{% endif %}{% endcall %}
+        {% call row('With an outcome') %}<b class="ss-n">{{ c.with_outcome }}</b> <span class="text-slate-500">· without one {{ c.without_outcome }}</span>{% endcall %}
+        {% call row('First row') %}{{ c.first_label }}{% endcall %}
+        {% call row('Last row') %}{{ c.last_label }}{% if c.last_age and c.last %} <span class="text-slate-500">· {{ c.last_age }} ago</span>{% endif %}{% endcall %}
+      </dl>
+      {% if c.statuses %}<p class="mt-2 text-[11px] text-slate-400">What became of them, in the row's own word: {% for word, n in c.statuses %}<span class="text-slate-200">{{ word }}</span> {{ n }}{% if not loop.last %} · {% endif %}{% endfor %}.</p>{% endif %}
+      {% if c.note %}<p class="mt-2 text-[11px] text-slate-300">{{ c.note }}.</p>{% endif %}
+      {% for t in c.tables %}
+      <div class="ss-table mt-3 overflow-x-auto">
+        <div class="text-[11px] text-slate-300">{{ t.title }}</div>
+        <table class="mt-1 w-full text-[11px]">
+          <thead class="text-slate-500"><tr>
+            <th class="text-left font-normal">{{ 'plan kind / instrument' if t.kind == 'ea' else 'type / instrument' }}</th>
+            <th class="text-right font-normal">{{ 'plans' if t.kind == 'ea' else 'sent' }}</th>
+            {% if t.kind == 'ea' %}<th class="text-right font-normal">filled</th><th class="text-right font-normal">no fill</th><th class="text-right font-normal">running</th>{% endif %}
+            <th class="text-right font-normal">with outcome</th><th class="text-right font-normal">wins</th><th class="text-right font-normal">losses</th>
+            {% if t.kind != 'ea' %}<th class="text-right font-normal">flat</th>{% endif %}
+            <th class="text-right font-normal">win rate</th><th class="text-right font-normal">95 % interval</th>
+            <th class="text-right font-normal">avg planned R:R</th><th class="text-right font-normal">planned break-even</th><th class="pl-2 text-left font-normal">Evidence</th>
+          </tr></thead>
+          <tbody>{% for r in t.rows %}
+            <tr class="ss-row border-t border-slate-800 text-slate-300" title="{{ r.reading }}">
+              <td class="font-mono">{{ r.label }}</td><td class="text-right">{{ r.sent }}</td>
+              {% if t.kind == 'ea' %}<td class="text-right">{{ val(r.filled) }}</td><td class="text-right">{{ val(r.no_fill) }}</td><td class="text-right">{{ val(r.running) }}</td>{% endif %}
+              <td class="text-right">{{ r.n }}</td><td class="text-right">{{ r.wins }}</td>
+              <td class="text-right">{{ r.losses }}{% if t.kind == 'ea' and r.false_break %} <span class="text-slate-500">({{ r.false_break }} false break)</span>{% endif %}</td>
+              {% if t.kind != 'ea' %}<td class="text-right">{{ r.flat }}</td>{% endif %}
+              <td class="text-right">{% if r.win_rate is none %}{{ val(none) }}{% else %}{{ '%.1f' | format(r.win_rate) }} %{% endif %}</td>
+              <td class="text-right">{% if r.ci %}{{ '%.1f' | format(r.ci[0]) }} – {{ '%.1f' | format(r.ci[1]) }} %{% else %}{{ val(none) }}{% endif %}</td>
+              <td class="text-right">{% if r.avg_rr is none %}{{ val(none) }}{% else %}{{ '%.2f' | format(r.avg_rr) }}{% endif %}</td>
+              <td class="text-right">{% if r.planned_be is none %}{{ val(none) }}{% else %}{{ '%.1f' | format(r.planned_be) }} %{% endif %}</td>
+              <td class="pl-2">{{ r.evidence }}</td>
+            </tr>
+            <tr class="text-slate-500"><td colspan="{{ 13 if t.kind == 'ea' else 11 }}" class="pb-1 pl-3 text-[10px]">{{ r.reading }}</td></tr>{% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% endfor %}
+      <p class="mt-3 text-[10px] text-slate-500">What an outcome is here: {{ c.outcome_is }}.</p>
+      <p class="mt-1 text-[10px] text-slate-500">What the numbers contain: {{ c.costs }}. The planned break-even is 1 ÷ (1 + the average planned reward-to-risk): it assumes a win pays its first target in full and a loss its whole stop.</p>
+      <p class="mt-1 text-[10px] text-slate-500">What kind of record: {{ c.record }}.</p>
+      {% if c.see %}<p class="mt-1 text-[10px] text-slate-400">Where the money is: {{ c.see }}.</p>{% endif %}
+    </div>
+    {% endfor %}
+  </div>
+  {% endif %}
 </section>
 
 {# ── GROUP C ────────────────────────────────────────────────────────────── #}

@@ -793,9 +793,13 @@ def compute(db: Session, v7_login: str | None = None, v18_login: str = V18_LOGIN
     last_written = {e: _iso(ts) for e, ts in
                     db.query(L.engine, func.max(L.created_at)).group_by(L.engine).all()}
     b = build_group_b([tuple(r) for r in _plan_rows(db)], _plans_proposed(db), last_written, _session_caller(db))
+    # v5.230 — GROUP S, the signal senders (Pine v18, the MT5 EA sensor, the NQ-EA): what each SENT and what
+    # became of it. Its own module and its own rule; it joins nothing above and adds to nothing above.
+    from app.services import signal_senders as SS
+
     return {"rule": RULE, "join_rule": JOIN_RULE, "group_a": a["cards"], "ledgers": a["ledgers"],
             "group_b": b["cards"], "group_c": _group_c(db), "orders_seen": len(orders),
-            "senders": a["senders"]}
+            "senders": a["senders"], "group_s": SS.compute(db)}
 
 
 CARDS = S.get_or_create("source-cards", compute, ttl_s=TTL_S, warm_in_sweep=True)
@@ -957,7 +961,8 @@ def page(db: Session, now: datetime) -> dict:
            "ready": bool(ctx.get("snap_ready")), "snap_state": ctx.get("snap_state"),
            "snap_error": ctx.get("snap_error", ""), "snap_age": _age_label(ctx.get("snap_age_s")),
            "group_a": [], "group_b": [], "group_c": [], "ledgers": [], "autolive": AUTOLIVE_QUOTE,
-           "lanelive": LANELIVE_QUOTE}
+           "lanelive": LANELIVE_QUOTE, "group_s": [], "senders_rule": "signal-senders-v1", "senders_fault": "",
+           "senders_loaded": False}
     if snap is None:
         return out
     brain = latest_status(db)
@@ -1003,4 +1008,15 @@ def page(db: Session, now: datetime) -> dict:
         led["in_cards"] = sum(c["trades"] for c in led["cards"])
     out.update({"group_a": snap["group_a"], "group_b": snap["group_b"], "group_c": snap["group_c"],
                 "ledgers": snap["ledgers"], "orders_seen": snap.get("orders_seen")})
+    # GROUP S. A snapshot computed before 5.230 has no such key: that is "not loaded yet", said so — never
+    # an empty group that reads as "no sender has ever posted".
+    from app.services import signal_senders as SS
+
+    gs = snap.get("group_s")
+    if isinstance(gs, dict):
+        cards = [SS.complete(c) for c in gs.get("cards") or []]
+        for card in cards:
+            _span(card, now)
+        out.update({"group_s": cards, "senders_fault": str(gs.get("fault") or ""), "senders_loaded": True,
+                    "senders_rule": gs.get("rule") or out["senders_rule"]})
     return out
