@@ -1,9 +1,14 @@
 ## 5.225 — /admin/data answered 504: the dataset table is a snapshot, its clock is read live; and a verification tool that proves the gates on the live database and leaves nothing behind
 
 **No schema change. No migration.** No gate, threshold, lane, engine, reporter or ingest route changes. Two admin
-pages read differently; one read-only tool is added. Standard line:
+pages read differently; three read-only tools are added; and — from the first production run of those tools (the
+block "THE FIRST PRODUCTION RUN" below) — production stops serving `/redoc` and `/openapi.json`, a worker that
+loses the table-creation race at start asks again, the two hunters lose a healthcheck they could never answer, and
+the Caddyfile holds the Terminal's route the box has carried since 6 Nov. **The line resets the box's Caddyfile
+first** — only if it is byte for byte the file this release commits (its git blob is compared), because git
+refuses to pull over a locally changed file even when the incoming one is identical:
 
-    cd /srv/brotherbot && git pull --ff-only && docker compose build --no-cache app && docker compose up -d app && sleep 60 && docker compose exec -T app python -c "import app; print(app.__version__)"
+    cd /srv/brotherbot && [ "$(git rev-parse --abbrev-ref HEAD)" = "claude/quirky-davinci-8wvfxd" ] && { [ "$(git hash-object Caddyfile)" != "efd83f85d457def5cce05bcd5fcb89f1becfb4fd" ] || git checkout -- Caddyfile; } && git pull --ff-only && docker compose build --no-cache app && docker compose up -d app && sleep 60 && docker compose exec -T app python -c "import app; print(app.__version__)" && git status --short
 
 - **Why (Shyam, 2026-11-24).** `https://app.signalmesh.dev/admin/data — 504 Gateway Time-out`, and an order for a
   complete security and health verification before the platform is called production-ready — "not only the
@@ -73,7 +78,39 @@ pages read differently; one read-only tool is added. Standard line:
   the running container — the checkout and the running service are not touched:
   `git fetch origin <branch> && git show FETCH_HEAD:scripts/<tool>.py | docker compose exec -T app python -`.
   Shyam, 2026-11-24: nothing is PASS from reading code, and the merge waits for the report.
-- Tests: `tests/test_data_health_5225.py` (6) and `tests/test_security_verify_5225.py` (9), `tests/test_candle_report_5225.py` (4). The full suite caught the
+- **THE FIRST PRODUCTION RUN (Shyam's pastes of V1, V2, V3, V6, V7 — 2026-11-24, 13:28–13:40 UTC, the box on
+  5.224) AND WHAT IT CHANGED HERE.** The report with every line is OPEN_ITEMS, the entry "THE PRODUCTION REPORT" of 24 Nov. Two
+  kinds of thing came back.
+  - **Real, fixed in this release.** (1) *The route map was public in production.* `docs_url=None` only ever
+    removed Swagger; FastAPI's `/redoc` and `/openapi.json` kept answering 200 with every route, the admin's
+    included — found by asking the app, in both modes. All three are now off when `BB_ENV=production`. (2) *Four
+    workers raced `create_all`* when 5.224 added a table: three tracebacks (`pg_type_typname_nsp_index`,
+    `pg_class_relname_nsp_index`) and three workers restarted by their master. `init_db` now asks a second time;
+    a second failure is raised. (3) *Both hunters print "unhealthy"*: the image's healthcheck asks
+    `127.0.0.1:8000/readyz` of a process that serves no HTTP. Switched off for those two services (effective when
+    they are next recreated); `health_report` D8 reads their own heartbeat tables instead. (4) *The Caddyfile on the
+    box differed from the repository* by the five lines the Terminal's `scripts/setup.sh` inserted on 6 Nov. The
+    repository now holds them, byte for byte (blob `efd83f8`, the one the box's `git diff` printed). `.gitignore`
+    gains `.env.bak*` and `*.bak.[0-9]*` — the box has one of each, and the first is a copy of the secrets file.
+  - **Real, NOT fixable from here — the box runs `BB_ENV=development`.** Consequences read from the code and the
+    running app: `/api/docs`, `/redoc`, `/openapi.json` public; `/metrics` open to anyone unless a token is set
+    (user, account and ticket counts); the application sends no HTTPS-only header; a wallet deposit is written
+    `completed` instead of `pending`; an SMS code with no SMS provider is PRINTED INTO THE LOG instead of dropped.
+    One line in `.env`, Shyam's to change: runbook G1.
+  - **The tools' own faults — a verdict for the wrong reason is worse than none.** `security_verify` passed
+    `/metrics`, the API documentation and the HTTPS-only header BECAUSE the box was in development (`or not
+    is_production`): three checks that could not say no. They now judge what an anonymous reader is served,
+    whatever the mode. `health_report` called eleven correct BUY signals wrong (tp2 `0.0` is "no second target",
+    not a price); said "the sweep loop is stopped" on ONE reading of eight minutes (now PASS ≤ 5, WARN to 30
+    with "read it again", FAIL beyond — one reading cannot tell slow from stopped); printed a negative statement
+    age. `candle_report` read retired US10Y as four STALE feeds (retired instruments are now listed and judged by
+    nothing); printed "299 holes" as one FAIL where the shown ones were one hour missing on every 24/7
+    instrument and one instrument's daily break (now three classes: a feed OUTAGE — the same gap on 3+
+    instruments, candles really missing, counted once; a DAILY BREAK — the same hour on 3+ days, nothing missing;
+    ISOLATED — the rest); and called ADA and DOT 1m shifted copies (now with a control: the same test one and two
+    bars either side of the hour — a copy from a clock error is a peak at 60 minutes, coincidence is level).
+- Tests: `tests/test_data_health_5225.py` (6), `tests/test_security_verify_5225.py` (9), `tests/test_candle_report_5225.py` (7)
+  and `tests/test_final_check_5225.py` (10 — one per finding above). The full suite caught the
   report tool crashing on an open incident (a row production has and the seed data lacks) before it was pasted
   anywhere, and a DATE column it could not read as a time; each section is now fault-isolated, any shape of
   "newest" is read as a time or as "never", and tests run the tool with both.

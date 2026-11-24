@@ -1,3 +1,101 @@
+## 2026-11-24 (13:58 UTC) — THE PRODUCTION REPORT IS WRITTEN FROM SHYAM'S PASTES (V1, V2, V3, V6, V7). THE GATES HOLD ON THE LIVE DATABASE. ⚠ THE BOX RUNS `BB_ENV=development` — HIS ONE LINE TO CHANGE (runbook G1). 5.225 MERGED ON HIS WORD ("after update marge and give final code"); the line handed over, NOT yet witnessed as run
+
+Everything below is from his pastes of 13:28–13:40 UTC on the box running 5.224 (head `f8e06a5`), not from code.
+V4 (page timings) and V5 (the restore drill) were not run: what they answer is NOT TESTED.
+
+**A · USER SECURITY — PASS on production, one FAIL in the configuration.** `security_verify`: PASS 66 · FAIL 1 ·
+WARN 1 · NOT TESTED 1, and "nothing left behind" PASS (seven tables counted before and after).
+- PASS — a pending and a rejected account are refused on every login-gated route and every API route; a
+  standard account on every route outside its list; a full-access non-admin on every admin route; the same
+  cookie and the same key are refused after Suspend; a non-admin cannot run the five admin actions; role,
+  approval and access level cannot be posted; a bot's form post creates no account and sends no mail. Each
+  denial had its control beside it. The five accounts are exactly #1 #2 #3 #4 #14; pending registrations 0.
+- **FAIL — `BB_ENV=development` on the box.** What that means is in the CHANGELOG 5.225 block; the three lines
+  that should have failed with it PASSED, because the tool excused them outside production. Fixed in the tool;
+  the setting is G1.
+- NOT TESTED — every page DRAWN on the box as each kind of account (V4); a third-party CAPTCHA (there is none:
+  the guard is our own).
+
+**B · TELEGRAM AND BREVO — PASS, two things open.** One real Telegram message delivered through #3's bot (and
+Shyam confirmed the earlier one arrived). Brevo accepted one real email to #4's address (HTTP 201). Brevo, seven
+days: 52 requests, 39 delivered, 4 hard bounces, 12 soft — the bounces are the bots' addresses of before 5.224.
+- WARN — no ADMIN has a bot: the token is saved under #3. Registration notices reach no admin's Telegram until
+  #4 saves it on `/telegram`. SHYAM'S.
+- NOT TESTED — that the verification email ARRIVED in #4's inbox (accepted is not delivered; his eyes).
+
+**D · ENGINES — PASS on what the database shows.** `health_report`: PASS 28 · FAIL 2 · NOT TESTED 6; both FAILs
+were the tool's (below). All nine watchers GREEN. Signals and decisions of both systems flowing; trades opened and
+closed with their times; statistics computed with the pages' own functions (#14: 135 closed, #4: 198, #2: 53);
+the 22 historical tables present with their counts; schema MATCH. The Terminal's acceptance run: 4,317 checks, 0
+FAIL (V6).
+- The two FAILs, read: "11 signals do NOT have the levels on the correct side" — all eleven are BUYs with the
+  stop below and the target above and `tp2 0.0`; the tool read "no second target" as a price. "the sweep loop is
+  stopped — 8 min ago" — one reading; the loop is 60 s plus the sweep. Both corrected. **Whether the sweep is
+  slow is still not known: G2 reads it twice.**
+- NOT TESTED — the arithmetic behind the levels (it lives in the brain and v7, not here); v7 Desk and the
+  Terminal as DRAWN pages on the box (V4); `strategies` and `saved_scans` hold 0 rows — the purge cannot have
+  removed any (it reads these tables before deleting an owner), but what they held before 23 Nov was never
+  recorded, so "nothing was lost" is not proven by this run; whether the two hunters are doing their work (their
+  container label "unhealthy" says nothing either way — D8 of the corrected report reads their heartbeats).
+- No trading logic was changed in 5.223, 5.224 or 5.225.
+
+**CANDLES — the live edge PASSES; older fine-timeframe history has known faults.** `candle_report`: PASS 14 ·
+FAIL 8 · WARN 2 · NOT TESTED 3. The table of the newest bar and age of every instrument is in his paste.
+- PASS — all 30 live instruments ON SCHEDULE on 1m, 5m, 15m, 1h and 4h at 13:40 UTC (AUDUSD DELAYED for a
+  moment); the 8 crypto witnesses' newest bars sit at the server clock (median 0 min) — the stamps are real UTC,
+  not an hour off; no bar in the future; every stamp on its grid; 29 instruments SEASON_AWARE on 4h; one source
+  (`mt5:52834417`); delays inside a bar; closures as the calendar says (FX Fri 21:45 → Sun 22:00, metals and
+  indices Sun 23:00, stocks Mon 01:00, crypto 152 of 152 weekend hours).
+- FAIL, the tool's — US10Y read STALE four times (it was RETIRED on 27 Aug by a recorded decision); US02Y has no
+  bars on these five timeframes. Corrected.
+- **FAIL, REAL and already on this list** — 11 of 343 timeframe comparisons disagree, NONE in the last three
+  days: XRP / SOL / LTC 4h of 25 Oct 05:00 against their 1h (the "1h and below are not repaired" item of 22 Nov,
+  now measured for the first time), VIX 1h of 16 Nov 11:00 against its 1m / 5m / 15m (a contract roll is the
+  first suspect; not established), five more the tool did not print. Shifted copies on 1h: AUDUSD, EURUSD,
+  GBPUSD, NZDUSD one each, DXY 3, US100 5. Holes: one hour (Fri 20 Nov 21:50–22:50 UTC) missing on every crypto
+  at once — one feed outage, the bot side's back-fill restores it — and VIX's daily 22:00–23:00 break, which is
+  not missing data. The corrected report separates these; **it has not been re-run on the box (G3).**
+- NOT TESTED — the reporter's own push delay (its log has it); 30m and 1d (not asked; `--tfs` adds them).
+
+**E · INFRASTRUCTURE — operational, with five findings.**
+- PASS — app and Terminal containers healthy; disk 46 %; PostgreSQL 16.14, 6.7 GB, 31 of 100 connections, no
+  lock waits, no invalid index; 28,078 ingest requests in 24 h with 0 errors; the migration procedure (witnessed
+  step by step on 23–24 Nov); `/admin/data` — the 504 is fixed in 5.225 (measured on staging 18.5 s → under 1 s;
+  on the box NOT TESTED until the deploy).
+- **FINDING 1 — no scheduled backup.** "no backup line in this user's crontab"; the only files are the hand-made
+  `pre-*` ones (newest 24 Nov 12:17, 817 MB). If the disk or the database is lost on a day with no release, the
+  loss is everything since the last hand-made file. SHYAM'S DECISION (G5 is the line). A restore has never been
+  witnessed: V5.
+- **FINDING 2 — memory.** 11,960 MB total, 1,149 MB available; load average 4.5–4.95. The box is shared with v7
+  and the brain. Not a fault today; it is the margin a deep back-fill or a restore drill would use. V5 on a
+  quiet moment only.
+- **FINDING 3 — the log of 24 h**: 24 tracebacks — 3 are the start-up race (fixed), 6 "Exception in ASGI
+  application" whose cause was not in the paste (G4 prints them), the rest not classified; 38 SLOW PAGE lines
+  (11 `/api/v1/market/candles`, 9 `/api/v1/evidence/context`, 5 `/admin/data` (fixed), 4 `/desk`, 3 `/live`).
+- **FINDING 4 — the box is not served by Caddy.** No caddy container runs; the app is published on
+  `127.0.0.1:8100` — a mapping the repository's compose file does not contain, so an override file exists on the
+  box that this side has never read. The site is therefore served by the host's own web server, and the
+  Caddyfile is INERT there. It is reconciled all the same (the checkout is clean again), and it means: the
+  HTTPS-only header, the timeout that produced the 504 and the `/terminal/` route all live in a configuration
+  this repository does not hold. NOT READ. G4 prints it.
+- **FINDING 5 — two stray copies in the checkout**: `.env.bak-2026-08-30` (the secrets file) and
+  `Caddyfile.bak.20261106224531`. Now ignored by git so they cannot be committed. SHYAM'S: delete or keep.
+
+**OPEN, each with its owner:**
+1. **`BB_ENV=production`** — SHYAM, runbook G1 (one paste; the block refuses if `.env` is not as expected).
+2. **The 5.225 line has not been witnessed as run** — SHYAM pastes its output; then G3 re-runs the three tools
+   from the image and THAT is the verification of the corrected tools on production, not this entry.
+3. **Whether the sweep is slow** — G2, two readings ten minutes apart.
+4. **A scheduled backup** — SHYAM'S decision; G5. **A restore** — V5.
+5. **The six ASGI exceptions and the host web server's configuration** — G4 prints both; OURS to read.
+6. **Telegram token under #4** — SHYAM, `/telegram` as #4. **The dead Brevo key in `.env`** — his to remove.
+7. **Fine-timeframe history before the 1 Nov clock change** — measured now (the CANDLES block). The written plan
+   it waited for can start from those dates. OURS, with the bot side; NOT started; nothing is deleted on this
+   evidence (a correct series has TWO grids — the constitution's own warning).
+8. **V4 page timings** — never run on the box.
+9. Unchanged: the Terminal shows its key owner's accounts to every approved user; the hunters' alert senders do
+   not ask `has_access`; the eight items of the 22 Nov entry.
+
 ## 2026-11-24 (13:03 UTC) — 5.224 IS ON THE BOX (witnessed). 5.225 IS A DRAFT, NOT MERGED, BY SHYAM'S WORD: he approves the merge after a PASS / FAIL / NOT TESTED report from PRODUCTION. The verification is seven pastes (runbook "VERIFICATION BEFORE THE MERGE"); none is pasted back yet
 Shyam's pastes and words of 24 Nov, read back:
 - **✅ 5.224 runs on the box**: the line printed `5.224` and `{'gmail.com': True, 'example.com': False,

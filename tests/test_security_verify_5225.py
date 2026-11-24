@@ -32,7 +32,10 @@ def _run(capsys, *argv):
 # What the TEST environment legitimately fails: it is not production, and the seed accounts keep their seed passwords.
 ENV_ONLY = ("environment is production", "the session cookie is Secure", "the platform secret key is set and long",
             "the brain webhook secret is not the development default", "the two seeded default passwords do not work",
-            "a mail provider with a key is in service")
+            "a mail provider with a key is in service",
+            # v5.225 final check — the three lines that used to pass BECAUSE the environment was not production:
+            "/metrics is not open to an anonymous reader", "the application sends the HTTPS-only header",
+            "no map of the platform's routes is served to an anonymous reader")
 
 
 def _keep_args():

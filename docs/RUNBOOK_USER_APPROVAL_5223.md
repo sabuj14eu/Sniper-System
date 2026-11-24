@@ -494,16 +494,83 @@ comparison of timeframes may disagree in OLDER bars only ("0 of them in the last
 written under the earlier clock rule, "1h and below are not repaired" in OPEN_ITEMS since 22 Nov. A disagreement in
 the last three days, a STALE timeframe, a bar in the future, or bars inside a weekend would be new.
 
-### F1 — the 5.225 line (ONLY after Shyam has read the report and said merge; no database step)
+### F1 — the 5.225 line (Shyam, 24 Nov, after reading V1–V3, V6, V7: "after update marge and give final code"; no database step)
+
+Witnessed in his V1 paste of 13:28 UTC: the checkout tracks `claude/quirky-davinci-8wvfxd`, level with its
+origin; the service reports 5.224; `git status` shows ONE modified file, `Caddyfile`, whose blob is `efd83f8`.
+5.225 commits that same file, and git refuses to pull over a locally changed file even when the incoming one is
+identical — so the line first returns the box's copy to the committed one, **only if its blob is exactly
+`efd83f8…`** (otherwise it leaves it alone and the pull stops by itself, changing nothing).
 
 ```
-cd /srv/brotherbot && [ "$(git rev-parse --abbrev-ref HEAD)" = "claude/quirky-davinci-8wvfxd" ] && git pull --ff-only && docker compose build --no-cache app && docker compose up -d app && sleep 60 && docker compose exec -T app python -c "import app; print(app.__version__)"
+cd /srv/brotherbot && [ "$(git rev-parse --abbrev-ref HEAD)" = "claude/quirky-davinci-8wvfxd" ] && { [ "$(git hash-object Caddyfile)" != "efd83f85d457def5cce05bcd5fcb89f1becfb4fd" ] || git checkout -- Caddyfile; } && git pull --ff-only && docker compose build --no-cache app && docker compose up -d app && sleep 60 && docker compose exec -T app python -c "import app; print(app.__version__)" && git status --short
 ```
 
-Correct: `Fast-forward`, the build, `5.225`. Then `https://app.signalmesh.dev/admin/data` answers at once: the first
-view says the dataset scan is COMPUTING, a reload a minute later shows the table with "scanned N min ago". From
-then on the tools are in the image: `docker compose exec -T app python -m scripts.security_verify` and
-`python -m scripts.health_report`.
+Correct: `Fast-forward`, the build, `5.225`, and then NOTHING — `git status --short` prints no line (the
+Caddyfile is the committed one; the two `.bak` copies are ignored now). Then
+`https://app.signalmesh.dev/admin/data` answers at once: the first view says the dataset scan is COMPUTING, a
+reload a minute later shows the table with "scanned N min ago". If the line stops at `git pull` with "would be
+overwritten", the box's Caddyfile is no longer the file of 13:28 — paste `git diff Caddyfile` and nothing else.
+
+## AFTER 5.225 — five pastes, G1 first. None of them changes a trade, a gate or a threshold
+
+### G1 — the box into production mode (changes ONE line of `.env`, keeps a copy, recreates the app container)
+
+The V3 paste read `BB_ENV=development`. In that mode the app serves its own route map (`/api/docs`, `/redoc`,
+`/openapi.json`), leaves `/metrics` open when no token is set, sends no HTTPS-only header, writes a wallet deposit
+as `completed`, and prints an SMS code into the log when no SMS provider is set. Production mode closes all five
+and changes nothing else (every use of the setting was read; none is in an engine, a lane or an ingest route).
+The block looks before it writes: it goes on only if `.env` holds one `BB_ENV=` line (it is rewritten) or none
+(the mode is then the default, and the line is added), and no compose file names `BB_ENV`; otherwise it prints
+what it found and stops.
+
+```
+cd /srv/brotherbot && N=$(grep -c '^BB_ENV=' .env); O=$(grep -l 'BB_ENV' docker-compose*.yml compose*.yml 2>/dev/null | tr '\n' ' '); echo "BB_ENV lines in .env: $N · compose files naming BB_ENV: ${O:-none}"; if [ "$N" -le 1 ] && [ -z "$O" ]; then cp -p .env .env.bak-before-production-mode && { if [ "$N" = "1" ]; then sed -i 's/^BB_ENV=.*/BB_ENV=production/' .env; else printf '\nBB_ENV=production\n' >> .env; fi; } && docker compose up -d --force-recreate app && sleep 60 && docker compose exec -T app python -c "from app.config import get_settings as g; import app; print(app.__version__, g().env)" && docker compose exec -T app python -c "import httpx; print({p: httpx.get('http://127.0.0.1:8000'+p).status_code for p in ('/readyz','/login','/api/docs','/redoc','/openapi.json','/metrics')})"; else echo "STOPPED — nothing was changed. Paste this output."; fi
+```
+
+Correct: `BB_ENV lines in .env: 1 · compose files naming BB_ENV: none` (or `0`), then `5.225 production`, then
+`{'/readyz': 200, '/login': 200, '/api/docs': 404, '/redoc': 404, '/openapi.json': 404, '/metrics': 401}`.
+If something outside reads `/metrics` (a Prometheus), it now needs `BB_METRICS_TOKEN`. To go back:
+`cd /srv/brotherbot && cp -p .env.bak-before-production-mode .env && docker compose up -d --force-recreate app`.
+
+### G2 — is the sweep slow or stopped (read-only; TWO readings, ten minutes apart)
+
+```
+cd /srv/brotherbot && for i in 1 2; do docker compose exec -T db psql -U brotherbot -d brotherbot -Atc "SELECT to_char(now() AT TIME ZONE 'UTC','HH24:MI:SS') || ' UTC · newest watcher run ' || to_char(max(last_run_at) AT TIME ZONE 'UTC','HH24:MI:SS') || ' · ' || round(extract(epoch from now()-max(last_run_at))/60) || ' min ago · slowest watcher ' || max(duration_ms) || ' ms' FROM engineering_checks"; if [ $i = 1 ]; then sleep 600; fi; done
+```
+
+Correct: two lines whose "newest watcher run" times DIFFER — the loop is alive; the minutes-ago on each says how
+long one sweep takes. The SAME time on both lines means the loop is stopped: paste it.
+
+### G3 — the three tools again, from the image (the corrected ones; the security run is rolled back and sends nothing without `--deliver`)
+
+```
+cd /srv/brotherbot && docker compose exec -T app python -m scripts.security_verify --keep 1,2,3,4,14 --admins 1,4 --full 14 | grep -v "^  PASS"; docker compose exec -T app python -m scripts.health_report | grep -v "^  PASS"; docker compose exec -T app python -m scripts.candle_report | sed -n '/^== 2/,$p' | grep -v "^  PASS"
+```
+
+Correct after G1: the security run ends `FAIL 0`; the health report has no FAIL (a WARN on the sweeper line is
+G2's question) and prints the two hunters under D8; the candle report names its failures in classes — feed
+outages, isolated holes, shifted copies, timeframe disagreements in OLDER bars — and US10Y is "RETIRED". Only
+the lines that are not PASS are printed; the RESULT line of each carries the counts.
+
+### G4 — what the paste of V1 could not show: the six exceptions, and who serves the site (read-only)
+
+```
+cd /srv/brotherbot && echo "== exceptions of 48 h: the error line and the app file under each =="; docker compose logs --since 48h --no-log-prefix app 2>&1 | grep -A60 "Exception in ASGI application" | grep -E '^[A-Za-z_.]+(Error|Exception|Timeout)[:(]|File "/srv/brotherbot/app' | cut -c1-170 | sort | uniq -c | sort -rn | head -20; echo "== compose files =="; ls -la docker-compose*.yml compose*.yml 2>/dev/null; echo "== who listens on 80 and 443 =="; sudo ss -ltnp 2>/dev/null | grep -E ':(80|443) ' | awk '{print $4, $NF}'; echo "== the site's server block: timeouts, headers, routes (no secret lives in these lines) =="; sudo grep -rnE 'server_name|proxy_pass|proxy_read_timeout|Strict-Transport|location ' /etc/nginx/sites-enabled/ /etc/nginx/conf.d/ 2>/dev/null | grep -B2 -A14 'app.signalmesh.dev' | head -60
+```
+
+Correct: any output. It is read here, not judged on the box.
+
+### G5 — a nightly backup (ONLY on Shyam's word; adds ONE line to his crontab; 03:17 server time, keeps 14 days)
+
+`scripts/backup.sh` is the repository's own script. Read it before the line is installed:
+
+```
+cd /srv/brotherbot && cat scripts/backup.sh && df -h /srv/brotherbot | tail -1 && crontab -l 2>/dev/null | grep -c . 
+```
+
+Each dump is about 820 MB today; fourteen of them are about 11.5 GB — the `df` line says whether the disk has
+that. The install line is written after this paste is read (LIVE BEFORE COMMAND), not before.
 
 ## IF SOMETHING GOES WRONG
 

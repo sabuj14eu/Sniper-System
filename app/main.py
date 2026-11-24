@@ -149,10 +149,16 @@ async def lifespan(app: FastAPI):
         task.cancel()
 
 
+# v5.225 — production serves NO machine-readable map of itself. `docs_url=None` alone only removed
+# Swagger: FastAPI's two other defaults, /redoc and /openapi.json, kept answering 200 to anyone with
+# every route of the platform, the admin's included (read on 2026-11-24 by asking the app, not the code).
+_MAP_OFF = get_settings().is_production
 app = FastAPI(
     title="Brother Bot Platform",
     version=__version__,
-    docs_url="/api/docs" if not get_settings().is_production else None,
+    docs_url=None if _MAP_OFF else "/api/docs",
+    redoc_url=None if _MAP_OFF else "/redoc",
+    openapi_url=None if _MAP_OFF else "/openapi.json",
     lifespan=lifespan,
 )
 

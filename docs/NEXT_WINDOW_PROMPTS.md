@@ -1023,7 +1023,8 @@ branch and head, the printed version, and which job you understand to be next. T
 > `sabuj14eu/Sniper-System`; develop on a new `claude/<name>` branch cut from `claude/quirky-davinci-8wvfxd`
 > (the box's checkout at `/srv/brotherbot`, NOT the default branch) and open draft PRs against it. Read, in this
 > order: `CLAUDE.md`; `docs/HANDOFF_PLATFORM_SESSION.md` §1–§2 then **§15aa** (the summary of 5.223–5.225) and
-> §15x; `docs/OPEN_ITEMS.md` top entry; CHANGELOG 5.223–5.225; `docs/RUNBOOK_USER_APPROVAL_5223.md` "FINAL CHECK".
+> §15x; `docs/OPEN_ITEMS.md` top entry (the production report of 24 Nov, section by section); CHANGELOG
+> 5.223–5.225; `docs/RUNBOOK_USER_APPROVAL_5223.md` from "VERIFICATION BEFORE THE MERGE" to the end (F1, G1–G5).
 > What changed on 23–24 Nov: registration is a request an admin approves; a non-admin opens an allow list of pages
 > (`app/services/access.py` — a new route is CLOSED to standard users until written there); a registration guard
 > judges every form post before a row or an email exists; `/admin/data` is a snapshot; `scripts.security_verify`
@@ -1032,9 +1033,10 @@ branch and head, the printed version, and which job you understand to be next. T
 > placeholders, every block starts `cd /srv/brotherbot &&` with the box named above it; a deploy line only after a
 > read-only witness of branch, head and version. Tests: `pytest -q`, the full suite (2,000+), before every commit;
 > a test that builds a user by hand says `approval_status="APPROVED"` if it logs in; a test that registers
-> through the form uses `conftest.registration_fields()` and `clear_registration_log()`. If OPEN_ITEMS still says
-> 5.225 is not merged, it waits for Shyam's approval after the six verification pastes (runbook V1–V6): ask for
-> their output first, and never mark anything PASS from reading code. Confirm you have read the files
+> through the form uses `conftest.registration_fields()` and `clear_registration_log()`. 5.225 is merged; its
+> line (runbook F1) and the five pastes after it (G1–G5) were handed over on 24 Nov. If OPEN_ITEMS does not say
+> they were witnessed, ask for their output first — G1 (`BB_ENV=production`) above all — and never mark anything
+> PASS from reading code. Confirm you have read the files
 > by telling me, in six lines: the five accounts and their page access; the standard page list; the order of the
 > registration guard's checks; why the DNS check asks about gmail.com first; what `security_verify` leaves behind
 > and how it proves that; and what is still open. Then wait for my first task.

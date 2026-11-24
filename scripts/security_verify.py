@@ -358,8 +358,12 @@ def main(argv=None) -> int:
         r = client().post("/webhooks/brain/signal", json={"signal_id": "VERIFY"})
         check(r.status_code == 401, "the brain webhook refuses a post without its secret", f"HTTP {r.status_code}")
         r = client().get("/metrics")
-        check(r.status_code in (401, 403) or (r.status_code in (302, 307) and "/login" in r.headers.get("location", "")) or not s.is_production,
-              "/metrics is not open to an anonymous reader", f"HTTP {r.status_code}")
+        # No "or not production" escape here. The first production run (2026-11-24) passed this line, the
+        # API-documentation line and the HTTPS-only header line BECAUSE the box was in development — three
+        # checks that could not say no. The question is what an anonymous reader gets, whatever the mode.
+        check(r.status_code in (401, 403) or (r.status_code in (302, 307) and "/login" in r.headers.get("location", "")),
+              "/metrics is not open to an anonymous reader",
+              f"HTTP {r.status_code} — it serves user, account and ticket counts to anyone; closed by BB_ENV=production or a BB_METRICS_TOKEN")
 
         head("A6 · the kept accounts are intact  ·  A7 · nobody else is approved")
         users = db.query(User).filter(~User.email.like("verify-%@signalmesh.invalid") | User.email.is_(None)).order_by(User.id).all()
@@ -407,11 +411,13 @@ def main(argv=None) -> int:
         check(not seeded, "the two seeded default passwords do not work", f"STILL VALID for id(s) {[i for i, _ in seeded]} — change them now")
         r = client().get("/login")
         h = {k.lower(): v for k, v in r.headers.items()}
-        check(h.get("x-frame-options") == "DENY" and h.get("x-content-type-options") == "nosniff"
-              and ("strict-transport-security" in h or not s.is_production),
-              "security headers on every page (no framing, no sniffing, HTTPS-only)", str({k: h.get(k) for k in ("x-frame-options", "x-content-type-options", "strict-transport-security")}))
-        r = client().get("/api/docs")
-        check(r.status_code == 404 or not s.is_production, "the interactive API documentation is off in production", f"HTTP {r.status_code}")
+        check(h.get("x-frame-options") == "DENY" and h.get("x-content-type-options") == "nosniff",
+              "security headers on every page: no framing, no content sniffing", str({k: h.get(k) for k in ("x-frame-options", "x-content-type-options")}))
+        check("strict-transport-security" in h, "the application sends the HTTPS-only header (Strict-Transport-Security)",
+              "absent — the application sends it only when BB_ENV=production; whether the front web server adds one of its own cannot be read from in here")
+        served = {p: c for p in ("/api/docs", "/redoc", "/openapi.json", "/docs") if (c := client().get(p).status_code) != 404}
+        check(not served, "no map of the platform's routes is served to an anonymous reader (/api/docs, /redoc, /openapi.json)",
+              f"SERVED: {served} — every route, the admin's included; all three are off when BB_ENV=production (5.225)")
         r = client().post("/login", data={"phone": "x", "password": "y"}, headers={"Origin": "https://evil.example"})
         check(r.status_code == 403, "a form post from another site is rejected (CSRF origin check)", f"HTTP {r.status_code}")
 

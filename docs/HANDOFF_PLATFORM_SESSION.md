@@ -1311,11 +1311,25 @@ Read this after §15b; where it disagrees with older sections, this wins.
 Three releases in two days, all from Shyam's security order of 23 Nov. Sections 15y and 15z are the day-by-day;
 this is the summary a window working on anything else needs.
 
-- **State.** The box printed 5.223 then 5.224 (both pasted by Shyam). **5.225 is a DRAFT pull request and is NOT
-  merged: Shyam approves the merge only after a PASS / FAIL / NOT TESTED report made from production.** The seven
-  verification pastes are in the runbook ("VERIFICATION BEFORE THE MERGE"); the first thing to ask him for is
-  their output. The open list is the top entry of `docs/OPEN_ITEMS.md`. Standing words from Shyam: no PR
-  subscription, no check-ins — speak when he writes; nothing is PASS from reading code; no trading logic changes.
+- **State (rewritten 2026-11-24 (13:59 UTC)).** The box printed 5.223 then 5.224 (both pasted by Shyam). He ran
+  the verification on production (V1, V2, V3, V6, V7), the report was written from those pastes — the top entry
+  of `docs/OPEN_ITEMS.md`, section by section — and on his word ("after update marge and give final code")
+  **5.225 was merged. Its line (runbook F1) is handed over and NOT yet witnessed as run**; ask for its output
+  before believing the box is on 5.225. After it come five pastes, runbook G1–G5; **G1 is the one that matters:
+  the box runs `BB_ENV=development`**, which leaves the route map and `/metrics` public. Standing words from
+  Shyam: no PR subscription, no check-ins — speak when he writes; nothing is PASS from reading code; no trading
+  logic changes.
+- **What the production run taught about the box** (never read before 24 Nov): no caddy container runs — the
+  site is served by the host's own web server from a configuration this repository does not hold, so the
+  Caddyfile is inert there; the app is published on `127.0.0.1:8100` by a compose override file nobody here has
+  read; there is NO scheduled backup, only hand-made `pre-*` files; memory is tight (1.1 GB of 12 free) on a box
+  shared with v7 and the brain; both hunters print "unhealthy" from a healthcheck they cannot answer (their
+  heartbeat tables are the truth — `health_report` D8).
+- **What it taught about a verification tool:** three security checks passed BECAUSE the box was in development
+  (`or not is_production`), and two engine checks failed on correct data. A verdict for the wrong reason is
+  read as evidence. Every check asks what is actually served or stored; an exemption inside a check is a check
+  that cannot say no; a count is not a reading (299 "holes" were one outage and one daily break); a repeat is a
+  finding only against a control (`tests/test_final_check_5225.py`, one test per finding).
 - **Accounts.** Five rows exist: #1 super-admin (SUSPENDED, stays so), #4 super-admin (his), #14 user with `full`
   pages (his; holds an MT5 account and a live reporter key), #2 Demo Trader and #3 BEMgers with `standard` pages.
   Sixty bot registrations were removed on 24 Nov by `scripts.purge_users`; their audit rows are kept by name.
@@ -1347,13 +1361,19 @@ this is the summary a window working on anything else needs.
   different, dead key.
 - **`/admin/data`** (`app/services/data_health.py`): the dataset table is a snapshot computed on first ask, the
   schedule columns are read live. It answered 504 until 5.224.
+- **Production mode** (`BB_ENV=production`): no `/api/docs`, `/redoc` or `/openapi.json` (5.225 — before it only
+  the first was off); `/metrics` needs a token or an admin session; the HTTPS-only header; a wallet deposit is
+  `pending`; an unsendable SMS code is dropped, not printed. Nothing in an engine, a lane or an ingest route
+  reads the setting.
 - **Tools, all read-first:** `scripts.candle_report` (the newest bar of every instrument; timestamps, holes,
   copies, closures; SELECT only), `scripts.health_report` (engines and database, SELECT only),
   `scripts.migrate_user_approval` (ran on the box), `scripts.purge_users` (ran),
   `scripts.security_verify` (the live verification; one rolled-back transaction; `--deliver` sends one real
   Telegram message and one real email), `scripts.page_timing` (every page's seconds on the box).
 - **The runbook for all of it:** `docs/RUNBOOK_USER_APPROVAL_5223.md` — W1, S1–S8, P1, T1, the 5.224 line, and
-  "VERIFICATION BEFORE THE MERGE" (V1–V7) with the 5.225 line after it.
+  "VERIFICATION BEFORE THE MERGE" (V1–V7), the 5.225 line (F1), and "AFTER 5.225" (G1 production mode, G2 the
+  sweep read twice, G3 the corrected tools from the image, G4 the exceptions and the host web server, G5 a
+  nightly backup — on his word only).
 - **Laws these two days paid for** (15y and 15z have the stories): a menu is not a gate · a default is a
   decision nobody made · stopping the consequence is not stopping the cause · a check that can say "no" needs a
   control that proves it can say "yes" (the DNS reader refused gmail.com in a sandbox; the verification tool

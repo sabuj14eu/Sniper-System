@@ -44,6 +44,8 @@ os.environ.setdefault("BB_SWEEPER_ENABLED", "false")
 RESULTS: Counter = Counter()
 FAILS: list[str] = []
 WINDOW = 3000                  # newest bars of a series read for stamps, holes and copies
+SHARED_MIN = 3                 # the same gap on this many instruments at once = one feed outage, not that many faults
+RECUR_DAYS = 3                 # the same instrument silent at the same hour on this many days = a scheduled break
 HOLE_BARS = 3                  # consecutive bars missing while the market was open = a hole worth a line
 ANCHOR_DAYS = (0, 8, 30)       # where the timeframes are compared with each other
 
@@ -84,6 +86,7 @@ def main(argv=None) -> int:
     from app.models.trading import Candle
     from app.services import candle_audit
     from app.services.backtest import _weekend_closure
+    from app.services.engineering import is_retired
     from app.services.feed_clock import learn, open_age_minutes, slot_of
     from app.services.market_time import TF_MINUTES, trades_weekend
 
@@ -107,10 +110,15 @@ def main(argv=None) -> int:
         have: dict[str, set] = {}
         for sym, tf in pairs:
             have.setdefault(sym, set()).add(tf)
-        symbols = sorted(have)
-        if not symbols:
+        shown = sorted(have)
+        if not shown:
             say("FAIL", "the candles table holds no bars")
             return 1
+        # An instrument retired by a recorded decision (`engineering.RETIRED_SYMBOLS`: its date and its reason) is
+        # LISTED, with its last bar, and judged by nothing below. Its silence is the decision. The first production
+        # run (2026-11-24) read US10Y — retired 2026-08-27 — as four STALE feeds and four FAILs.
+        retired = {s: r for s in shown if (r := is_retired(s))}
+        symbols = [s for s in shown if s not in retired]
         facts: dict[tuple, dict] = {}           # (symbol, tf) -> what section 1 read
         windows: dict[tuple, list] = {}         # (symbol, tf) -> newest WINDOW bars, oldest first
 
@@ -130,8 +138,15 @@ def main(argv=None) -> int:
             head("1 · THE NEWEST BAR OF EVERY INSTRUMENT — its stamp (UTC), when it closed, how long ago, and the verdict")
             print(f"  {'symbol':<10}{'tf':<5}{'last candle opened':<19}{'closed':<8}{'age since close':<19}{'verdict':<13}"
                   f"{'bars':>10}  {'history from':<13}source")
-            for sym in symbols:
+            for sym in shown:
                 for tf in tfs:
+                    if sym in retired:
+                        last, n = db.query(func.max(Candle.ts), func.count(Candle.id)).filter(
+                            Candle.symbol == sym, Candle.tf == tf).one()
+                        if n:
+                            print(f"  {sym:<10}{tf:<5}{aw(last):%Y-%m-%d %H:%M}   {'':<8}{ago((now - aw(last)).total_seconds() / 60) + ' ago':<19}"
+                                  f"{'RETIRED':<13}{n:>10,}  — not judged")
+                        continue
                     if tf not in have[sym]:
                         print(f"  {sym:<10}{tf:<5}{'— no bars on this timeframe —'}")
                         facts[(sym, tf)] = {"verdict": "NO DATA"}
@@ -159,10 +174,16 @@ def main(argv=None) -> int:
                     print(f"  {sym:<10}{tf:<5}{f['last']:%Y-%m-%d %H:%M}   {closed_at:%H:%M}   {ago(age) + ' ago':<19}{verdict:<13}"
                           f"{f['n']:>10,}  {f['first']:%Y-%m-%d}   {', '.join(src)}"
                           + ("" if clock == "learned" else "  [calendar clock: under two weeks of 15m bars]"))
+            for sym, (when, why) in retired.items():
+                say("INFO", f"{sym} is RETIRED by a recorded decision ({when}: {str(why)[:150]}) — listed above, judged by nothing below")
 
         # ── 2 · live updates ────────────────────────────────────────────────────────────────────────────
         def s2() -> None:
             head("2 · LIVE UPDATES — is each timeframe still receiving bars (the Data Health rule: silence over OPEN hours, 2 and 6 bars)")
+            barless = [s for s in symbols if all(facts.get((s, tf), {}).get("verdict") == "NO DATA" for tf in tfs)]
+            if barless:
+                say("INFO", f"no bars on any of {', '.join(tfs)} for: {', '.join(barless)} — these hold other timeframes only "
+                            "(run with --tfs to see them); not counted as missing below")
             for tf in tfs:
                 rows = [(s, facts[(s, tf)]) for s in symbols if facts.get((s, tf), {}).get("verdict") not in (None, "NO DATA")]
                 if not rows:
@@ -170,7 +191,7 @@ def main(argv=None) -> int:
                     continue
                 by = Counter(f["verdict"] for _, f in rows)
                 late = [f"{s} {f['verdict']} ({ago(f['eff'])} of open time)" for s, f in rows if f["verdict"] in ("DELAYED", "STALE")]
-                missing = [s for s in symbols if facts.get((s, tf), {}).get("verdict") == "NO DATA"]
+                missing = [s for s in symbols if facts.get((s, tf), {}).get("verdict") == "NO DATA" and s not in barless]
                 verdict = "FAIL" if by["STALE"] else "WARN" if by["DELAYED"] else "PASS"
                 say(verdict, f"{tf}: {by['ON SCHEDULE'] + by['FORMING']} of {len(rows)} instruments on schedule"
                              + (f" · {by['DELAYED']} delayed · {by['STALE']} stale: " + "; ".join(late[:10]) if late else "")
@@ -336,7 +357,7 @@ def main(argv=None) -> int:
         # ── 5 · duplicates, shifted copies, holes ───────────────────────────────────────────────────────
         def s5() -> None:
             head(f"5 · DUPLICATED AND MISSING CANDLES — in the newest {WINDOW:,} bars of each series")
-            dup, twins, holes, quiet, breaks, weekends, unclassified = [], [], [], 0, 0, 0, 0
+            dup, twins, chance, holes, quiet, breaks, weekends, unclassified = [], [], [], [], 0, 0, 0, 0
             for (sym, tf), rows in sorted(windows.items()):
                 tfm = TF_MINUTES[tf]
                 stamps = [aw(r.ts) for r in rows]
@@ -345,14 +366,25 @@ def main(argv=None) -> int:
                 if d:
                     dup.append(f"{sym} {tf} {d}")
                 by_ts = {int(aw(r.ts).timestamp()): r for r in rows}
-                tw = 0
-                for ep, r in by_ts.items():
-                    e = by_ts.get(ep - 3600)
-                    if (e is not None and r.high != r.low and r.open == e.open and r.high == e.high and r.low == e.low
-                            and r.close == e.close and float(r.volume or 0) == float(e.volume or 0)):
-                        tw += 1
+
+                def same_at(shift: int) -> int:
+                    k = 0
+                    for ep, r in by_ts.items():
+                        e = by_ts.get(ep - shift)
+                        if (e is not None and r.high != r.low and r.open == e.open and r.high == e.high and r.low == e.low
+                                and r.close == e.close and float(r.volume or 0) == float(e.volume or 0)):
+                            k += 1
+                    return k
+
+                # THE CONTROL. "Real data does not repeat all five numbers an hour later" is true of a 1h bar of
+                # EURUSD and false of a 1m bar of a coin quoted to four decimals, where a quiet minute repeats
+                # itself all day. So the same question is asked at offsets where no clock error could put a copy
+                # (one and two bars either side of the hour): a shifted copy is a PEAK at exactly 60 minutes;
+                # coincidence is the same height everywhere.
+                tw = same_at(3600)
                 if tw:
-                    twins.append(f"{sym} {tf} {tw}")
+                    ctrl = max(same_at(o) for o in (3600 - 2 * tfm * 60, 3600 - tfm * 60, 3600 + tfm * 60, 3600 + 2 * tfm * 60, 7200 + 3 * tfm * 60) if o > 0 and o != 3600)
+                    (twins if tw > 2 * ctrl else chance).append(f"{sym} {tf} {tw} (same test at other offsets: at most {ctrl})")
                 clock = learn(db, sym, now)
                 for prev, cur in zip(stamps, stamps[1:]):
                     delta = (cur - prev).total_seconds() / 60
@@ -377,18 +409,71 @@ def main(argv=None) -> int:
                     elif missing_open < HOLE_BARS or tf == "1m" and missing_open < 15:
                         quiet += missing_open
                     else:
-                        holes.append((cur, f"{sym} {tf}: {missing_open} bars missing between {prev:%m-%d %H:%M} and {cur:%m-%d %H:%M}"))
+                        holes.append({"sym": sym, "tf": tf, "prev": prev, "cur": cur, "n": missing_open})
             say("PASS" if not dup else "FAIL", "no timestamp is stored twice in any series (the table's unique key is symbol + timeframe + stamp)"
                 + ("" if not dup else " — DUPLICATES: " + "; ".join(dup[:10])))
             say("PASS" if not twins else "FAIL",
                 "no bar is stored a second time one hour later with the same five values (the shifted-copy shape; `candle_audit.twin_check`'s rule)"
                 + ("" if not twins else " — SHIFTED COPIES: " + "; ".join(twins[:12])))
-            holes.sort(reverse=True)
-            fresh = [h for t, h in holes if (now - t).days < 7]
-            say("PASS" if not holes else ("FAIL" if fresh else "WARN"),
-                f"holes of {HOLE_BARS}+ bars while the instrument's own feed clock says its market was open (1m: 15+): {len(holes)}"
-                + (f" · {len(fresh)} of them in the last 7 days" if holes else "")
-                + ("" if not holes else " — newest first: " + " | ".join(h for _, h in holes[:8])))
+            say("INFO" if not chance else "WARN",
+                "identical bars an hour apart at the height coincidence produces (no peak at 60 minutes — not read as shifted copies): "
+                + ("none" if not chance else "; ".join(chance[:8])))
+            # A raw count of holes reads as that many faults. The first production run printed 299, of which the
+            # ones shown were ONE hour on every 24/7 instrument and one instrument's daily break. So each hole is
+            # put in the class its shape proves, and only the class nothing explains is a fault of its own:
+            #   one outage ....... the same gap, to the minute, on SHARED_MIN+ instruments: the feed was absent once.
+            #                      The candles ARE missing — it is one event, not that many.
+            #   daily break ...... the same instrument silent at the same hour on RECUR_DAYS+ days: a scheduled break
+            #                      the learned clock has not caught up with (it straddles a clock change). No candle
+            #                      is missing — the market was shut.
+            #   isolated ......... everything else.
+            for h in holes:
+                h["start"] = h["prev"] + timedelta(minutes=TF_MINUTES[h["tf"]])      # the first bar that is not there
+            days: dict = {}
+            for h in holes:
+                days.setdefault((h["sym"], h["tf"], h["start"].hour), set()).add(h["start"].date())
+            recurring = {k: v for k, v in days.items() if len(v) >= RECUR_DAYS}
+            rest = sorted((h for h in holes if (h["sym"], h["tf"], h["start"].hour) not in recurring), key=lambda h: h["start"])
+            outages, isolated, cluster = [], [], []
+
+            def close_cluster() -> None:
+                syms = {h["sym"] for h in cluster}
+                if len(syms) >= SHARED_MIN:
+                    outages.append({"from": min(h["start"] for h in cluster), "to": max(h["cur"] for h in cluster), "syms": syms})
+                else:
+                    isolated.extend(cluster)
+
+            edge = None
+            for h in rest:                       # the same absence is a 1m gap and a 5m gap with different edges:
+                if cluster and h["start"] >= edge:   # holes that overlap in time are one cluster, whatever the timeframe
+                    close_cluster()
+                    cluster = []
+                cluster.append(h)
+                edge = h["cur"] if len(cluster) == 1 else max(edge, h["cur"])
+            if cluster:
+                close_cluster()
+            week = now - timedelta(days=7)
+            outages.sort(key=lambda o: o["to"], reverse=True)
+            fresh_out = [o for o in outages if o["to"] >= week]
+            say("PASS" if not outages else ("FAIL" if fresh_out else "WARN"),
+                f"feed outages — the same gap on {SHARED_MIN}+ instruments at once: {len(outages)} in the window read"
+                + (f" · {len(fresh_out)} in the last 7 days" if outages else "")
+                + ("" if not outages else " — newest first: " + " | ".join(
+                    f"{o['from']:%a %m-%d %H:%M}–{o['to']:%H:%M} UTC on {len(o['syms'])} instruments ({', '.join(sorted(o['syms'])[:6])}{'…' if len(o['syms']) > 6 else ''})"
+                    for o in outages[:5])
+                   + " · those candles ARE missing; the reporter's back-fill is what restores them"))
+            say("PASS" if not recurring else "WARN",
+                f"daily breaks the learned clock has not caught up with — the same instrument silent at the same hour on {RECUR_DAYS}+ days: "
+                + ("none" if not recurring else " | ".join(f"{sym} {tf} at {hr:02d}:00 UTC on {len(v)} days"
+                                                           for (sym, tf, hr), v in sorted(recurring.items())[:8])
+                   + " · the market was shut: no candle is missing, the clock's picture of the week is behind"))
+            isolated.sort(key=lambda h: h["cur"], reverse=True)
+            fresh = [h for h in isolated if h["cur"] >= week]
+            say("PASS" if not isolated else ("FAIL" if fresh else "WARN"),
+                f"isolated holes of {HOLE_BARS}+ bars while the instrument's own feed clock says its market was open (1m: 15+): {len(isolated)}"
+                + (f" · {len(fresh)} of them in the last 7 days" if isolated else "")
+                + ("" if not isolated else " — newest first: " + " | ".join(
+                    f"{h['sym']} {h['tf']}: {h['n']} bars missing between {h['prev']:%m-%d %H:%M} and {h['cur']:%m-%d %H:%M}" for h in isolated[:8])))
             say("INFO", f"not counted as missing: {weekends} weekend closures · {breaks} scheduled breaks (learned from each instrument's own bars) · "
                         f"{quiet} single short absences inside open hours (a minute or a bar with no tick has no candle)"
                         + (f" · {unclassified} holes on instruments with under two weeks of 15m bars could not be classified" if unclassified else ""))

@@ -124,7 +124,9 @@ def test_a_correct_feed_reads_clean_and_every_series_shows_its_last_bar(market, 
                    "instruments that trade 24/7 kept printing through it",
                    "each comes back oldest-first, no stamp twice, no forming bar"):
         assert re.search(r"PASS\s+.*" + re.escape(needle), out), needle
-    assert re.search(r"PASS\s+holes of 3\+ bars .*: 0", out)
+    assert re.search(r"PASS\s+isolated holes of 3\+ bars .*: 0", out)
+    assert re.search(r"PASS\s+feed outages .*: 0 in the window read", out)
+    assert re.search(r"PASS\s+daily breaks the learned clock has not caught up with .*: none", out)
     assert re.search(rf"{METAL}: last bar Fri 21:\d\d · first bar Sun 22:\d\d", out)      # the closure, as the bars show it
     assert "NOT TESTED the clock against the feeds" in out          # one 24/7 instrument here: two are needed, and it says so
     assert "RESULT — PASS" in out
@@ -219,4 +221,99 @@ def test_bars_inside_a_weekend_closure_are_a_failure_for_an_instrument_that_clos
         for g in ghosts:
             db.delete(g)
         db.commit()
+        db.close()
+
+
+def _rows(cs):
+    return [dict(symbol=c.symbol, tf=c.tf, ts=c.ts, open=c.open, high=c.high, low=c.low, close=c.close, volume=c.volume,
+                 source=c.source) for c in cs]
+
+
+def test_holes_are_put_in_the_class_their_shape_proves(market, capsys, monkeypatch):
+    """The first production run (2026-11-24) printed "299 holes" as one FAIL. The ones it showed were one hour missing
+    on every 24/7 instrument at once and one instrument's daily break. A count is not a reading: the same gap on
+    several instruments is ONE outage (and the candles are missing), the same hour on several days is a break (and
+    none is), and only what neither explains is a fault of its own."""
+    from scripts import candle_report as cr
+
+    monkeypatch.setattr(cr, "SHARED_MIN", 2)                     # two instruments in this file; production asks for three
+    db = SessionLocal()
+    weekday = market - timedelta(days=2)
+    while weekday.weekday() >= 5:
+        weekday -= timedelta(days=1)
+    out_at = weekday.replace(hour=10, minute=0, second=0, microsecond=0)
+    outage = db.query(Candle).filter(Candle.symbol.in_((CRYPTO, METAL)), Candle.tf.in_(("5m", "15m")), Candle.ts >= out_at,
+                                     Candle.ts < out_at + timedelta(hours=1)).all()
+    daily = []
+    for d in (4, 5, 6, 7):
+        at = (market - timedelta(days=d)).replace(hour=3, minute=0, second=0, microsecond=0)
+        daily += db.query(Candle).filter(Candle.symbol == CRYPTO, Candle.tf == "5m", Candle.ts >= at,
+                                         Candle.ts < at + timedelta(hours=1)).all()
+    kept = _rows(outage + daily)
+    try:
+        for c in outage + daily:
+            db.delete(c)
+        db.commit()
+        code, out, fails = _run(capsys)
+        joined = "\n".join(fails)
+        assert code == 1
+        hit = next(f for f in fails if f.startswith("feed outages"))
+        assert ": 1 in the window read · 1 in the last 7 days" in hit                      # two instruments, two timeframes: ONE event
+        assert f"{out_at:%a %m-%d} 10:00–11:00 UTC on 2 instruments ({CRYPTO}, {METAL})" in hit
+        assert "those candles ARE missing" in hit
+        assert re.search(rf"WARN\s+daily breaks .*{CRYPTO} 5m at 03:00 UTC on 4 days .*no candle is missing", out)
+        assert "daily breaks" not in joined                                                # a shut market is not a failure
+        assert re.search(r"PASS\s+isolated holes of 3\+ bars .*: 0", out)                # nothing is counted twice
+    finally:
+        with engine.begin() as conn:
+            conn.execute(insert(Candle), kept)
+        db.close()
+
+
+def test_a_repeat_at_the_height_of_coincidence_is_not_called_a_shifted_copy(market, capsys):
+    """THE CONTROL. Production named ADA and DOT 1m as shifted copies, eight bars each: a coin quoted to four decimals
+    repeats a quiet minute all day. A copy made by a clock error is a peak at exactly sixty minutes; coincidence is
+    the same height a minute either side. The 15m copy in the test above (nothing at the other offsets) still fails."""
+    db = SessionLocal()
+    t0 = (market - timedelta(hours=30)).replace(second=0, microsecond=0)
+    src = db.query(Candle).filter_by(symbol=CRYPTO, tf="1m", ts=t0).one()
+    targets = [db.query(Candle).filter_by(symbol=CRYPTO, tf="1m", ts=t0 + timedelta(minutes=m)).one() for m in (59, 60, 61)]
+    saved = [(c.open, c.high, c.low, c.close, c.volume) for c in targets]
+    try:
+        for c in targets:
+            c.open, c.high, c.low, c.close, c.volume = src.open, src.high, src.low, src.close, src.volume
+        db.commit()
+        code, out, fails = _run(capsys)
+        assert not any("SHIFTED COPIES" in f for f in fails), fails
+        assert re.search(r"PASS\s+no bar is stored a second time one hour later", out)
+        assert re.search(rf"WARN\s+identical bars an hour apart at the height coincidence produces .*{CRYPTO} 1m 1 \(same test at other offsets: at most 1\)", out)
+    finally:
+        for c, v in zip(targets, saved):
+            c.open, c.high, c.low, c.close, c.volume = v
+        db.commit()
+        db.close()
+
+
+def test_a_retired_instrument_is_listed_and_judged_by_nothing(market, capsys, monkeypatch):
+    """US10Y was retired on 2026-08-27 by a recorded decision; the first production run read its silence as four STALE
+    feeds. A retired instrument keeps its line — the last bar is a fact — and every verdict below leaves it out."""
+    from app.services import engineering
+
+    monkeypatch.setitem(engineering.RETIRED_SYMBOLS, METAL, ("2026-08-27", "the broker stopped quoting it"))
+    db = SessionLocal()
+    stopped = db.query(Candle).filter(Candle.symbol == METAL, Candle.ts >= market - timedelta(days=3)).all()
+    kept = _rows(stopped)
+    try:
+        for c in stopped:
+            db.delete(c)
+        db.commit()
+        code, out, fails = _run(capsys)
+        assert code == 0 and fails == [], fails                                             # three days of silence, no failure
+        line = next(ln for ln in out.splitlines() if re.match(rf"\s+{METAL}\s+15m\s", ln))
+        assert "RETIRED" in line and re.search(r"\d{4}-\d{2}-\d{2} \d{2}:\d{2}", line) and "not judged" in line
+        assert f"{METAL} is RETIRED by a recorded decision (2026-08-27: the broker stopped quoting it)" in out
+        assert re.search(r"PASS\s+15m: 1 of 1 instruments on schedule", out)
+    finally:
+        with engine.begin() as conn:
+            conn.execute(insert(Candle), kept)
         db.close()

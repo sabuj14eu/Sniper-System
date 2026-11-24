@@ -33,6 +33,9 @@ from datetime import datetime, timedelta, timezone
 
 os.environ.setdefault("BB_SWEEPER_ENABLED", "false")
 
+SWEEP_FRESH_MIN = 5            # the loop is 60 s of sleep plus the sweep; inside this it is plainly alive
+SWEEP_DEAD_MIN = 30            # no sweep takes this long; silence past it is a stopped loop, not a slow one
+
 RESULTS: Counter = Counter()
 FAILS: list[str] = []
 
@@ -119,9 +122,16 @@ def main(argv=None) -> int:
             say("NOT TESTED", "no watcher has ever recorded a run — the sweeper has not run on this database")
         else:
             mins = (now - newest_run).total_seconds() / 60
-            say("PASS" if mins <= 5 else "FAIL",
-                f"the sweeper is running: its watchers last recorded {_age(newest_run, now)}"
-                + ("" if mins <= 5 else " — it records every minute; nothing since means the sweep loop is stopped"))
+            # One reading cannot tell a long sweep from a stopped loop: the loop is 60 s of sleep PLUS the
+            # sweep itself, and on 2026-11-24 production read "8 min ago" while every watcher was GREEN. So
+            # the middle band is a WARN that names the second reading, and only a silence no sweep explains
+            # is a FAIL.
+            verdict = "PASS" if mins <= SWEEP_FRESH_MIN else "WARN" if mins <= SWEEP_DEAD_MIN else "FAIL"
+            tail = {"PASS": "",
+                    "WARN": f" — over {SWEEP_FRESH_MIN} min: a slow sweep or a stopped loop, and ONE reading cannot say "
+                            "which. Run this report again in ten minutes: a later time means the loop is alive and slow",
+                    "FAIL": f" — over {SWEEP_DEAD_MIN} min of silence: no sweep takes that long; the sweep loop is stopped"}[verdict]
+            say(verdict, f"the sweeper's watchers last recorded {_age(newest_run, now)}" + tail)
         for name, c in checks.items():
             say(word.get(c.status, "NOT TESTED"), f"watcher {name}: {c.status} · {(c.detail or '').strip()[:170]}")
         opened = db.query(Incident).filter(Incident.status.notin_(("RESOLVED", "REJECTED"))).all()
@@ -177,13 +187,15 @@ def main(argv=None) -> int:
         head("D3 · entry, SL and TP as stored on the signals of the last 30 days")
         recent = (db.query(Signal.signal_id, Signal.direction, Signal.entry, Signal.sl, Signal.tp1, Signal.tp2, Signal.system)
                   .filter(Signal.created_at >= now - timedelta(days=30)).order_by(Signal.created_at.desc()).all())
-        full = [r for r in recent if None not in (r.entry, r.sl, r.tp1) and r.direction in ("BUY", "SELL")]
+        # A level stored as 0 is "this signal has no such level", never a price: the brain sends tp2 0.0 for a
+        # single-target signal, and the first production run of this report called eleven correct BUYs wrong.
+        full = [r for r in recent if all((r.entry, r.sl, r.tp1)) and r.direction in ("BUY", "SELL")]
         wrong = []
         for r in full:
             if r.direction == "BUY":
-                ok = r.sl < r.entry < r.tp1 and (r.tp2 is None or r.tp2 >= r.tp1)
+                ok = r.sl < r.entry < r.tp1 and (not r.tp2 or r.tp2 >= r.tp1)
             else:
-                ok = r.sl > r.entry > r.tp1 and (r.tp2 is None or r.tp2 <= r.tp1)
+                ok = r.sl > r.entry > r.tp1 and (not r.tp2 or r.tp2 <= r.tp1)
             if not ok:
                 wrong.append(f"{r.signal_id} {r.system} {r.direction} entry {r.entry} sl {r.sl} tp1 {r.tp1} tp2 {r.tp2}")
         if not full:
@@ -329,7 +341,7 @@ def main(argv=None) -> int:
             cap = int(db.execute(text("SHOW max_connections")).scalar())
             say("PASS" if used < 0.8 * cap else "WARN", f"connections in use: {used} of {cap}")
             longest = db.execute(text(
-                "SELECT COALESCE(MAX(EXTRACT(EPOCH FROM (now() - query_start))), 0) FROM pg_stat_activity "
+                "SELECT COALESCE(MAX(GREATEST(EXTRACT(EPOCH FROM (clock_timestamp() - query_start)), 0)), 0) FROM pg_stat_activity "
                 "WHERE state = 'active' AND pid <> pg_backend_pid() AND backend_type = 'client backend'")).scalar()
             say("PASS" if longest < 300 else "WARN", f"longest statement running right now: {int(longest)} s")
             waiting = db.execute(text("SELECT COUNT(*) FROM pg_stat_activity WHERE wait_event_type = 'Lock'")).scalar()
@@ -388,6 +400,38 @@ def main(argv=None) -> int:
             say("NOT TESTED", "that a backup can be RESTORED — only a restore proves it; the runbook has the drill "
                               "(restore the newest file into a scratch database, compare row counts, drop it)")
 
+    # ── the two hunters ─────────────────────────────────────────────────────────────────────────────
+    def _s12() -> None:
+
+        head("D8 · the two hunters (their own processes) — by the heartbeats THEY wrote, not by the container's label")
+        # `docker compose ps` printed "unhealthy" for both on 2026-11-24. That label is the image's HTTP
+        # healthcheck asking a process that serves no HTTP — it can only ever answer unhealthy, so it says
+        # nothing either way. What a hunter did is in its own heartbeat table.
+        for label, table in (("Stock Hunter", "sh_heartbeats"), ("Crypto Hunter", "ch_heartbeats")):
+            try:
+                rows = db.execute(text(
+                    f"SELECT job, status, started_at, finished_at, note FROM {table} "      # noqa: S608 — two fixed names
+                    "ORDER BY started_at DESC LIMIT 400")).all()
+            except Exception as exc:            # noqa: BLE001
+                db.rollback()
+                say("NOT TESTED", f"{label}: {table} could not be read ({type(exc).__name__})")
+                continue
+            if not rows:
+                say("NOT TESTED", f"{label}: no heartbeat was ever written — its loop is not switched on here "
+                                  f"(BB_{label.split()[0].upper()}HUNTER_ENABLED), or it has never completed a job")
+                continue
+            day = [r for r in rows if _aware(r.started_at) and (now - _aware(r.started_at)) <= timedelta(hours=24)]
+            by = Counter(r.status for r in day)
+            newest = rows[0]
+            done = next((r for r in rows if r.status == "COMPLETE"), None)
+            verdict = ("PASS" if by.get("COMPLETE") and newest.status != "FAILED"
+                       else "WARN" if done is not None and (now - _aware(done.started_at)) <= timedelta(hours=72) else "FAIL")
+            say(verdict, f"{label}: newest job {newest.job} {newest.status} {_age(newest.started_at, now)}"
+                + (f" ({(newest.note or '')[:90]})" if newest.status == "FAILED" and newest.note else "")
+                + f" · last 24 h: {dict(by) or 'no job started'}"
+                + ("" if done is None else f" · last COMPLETE {_age(done.started_at, now)}")
+                + " · PASS = a job completed in 24 h and the newest did not fail")
+
     try:
         section(_s0)
         section(_s1)
@@ -401,6 +445,7 @@ def main(argv=None) -> int:
         section(_s9)
         section(_s10)
         section(_s11)
+        section(_s12)
     finally:
         db.rollback()
         db.close()
