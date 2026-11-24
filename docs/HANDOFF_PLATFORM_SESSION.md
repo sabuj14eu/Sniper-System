@@ -1311,21 +1311,31 @@ Read this after §15b; where it disagrees with older sections, this wins.
 Three releases in two days, all from Shyam's security order of 23 Nov. Sections 15y and 15z are the day-by-day;
 this is the summary a window working on anything else needs.
 
-- **State (rewritten 2026-11-24 (16:43 UTC)).** The box printed 5.223, 5.224 and 5.225 (all pasted by Shyam), then
-  `5.225 production` after runbook G1, and `security_verify` ended FAIL 0 there. He then set six items "before
-  SignalMesh is declared production-ready" (backup — top priority; Telegram for the admin; diagnostics; restore
-  drill and page timings; historical candles; a final table). **5.226 is built for them and is a DRAFT, NOT
-  merged.** The top entry of `docs/OPEN_ITEMS.md` says where each of the six stands and whose move it is; the
-  blocks are runbook H1–H7. First thing to ask him for: the pastes of H1, H3, H4, H5 (and H6 once the bot is saved
-  under #4), and his choice of an off-site backup destination. Standing words from Shyam: no PR subscription, no
-  check-ins — speak when he writes; merge only when he says merge; nothing is PASS from reading code; no trading
-  logic changes; no historical candle is deleted or overwritten without an agreed correction plan.
+- **State (rewritten 2026-11-24 (17:52 UTC)).** The box printed 5.223, 5.224, 5.225 and then `5.225 production`
+  (all pasted by Shyam); `security_verify` ended FAIL 0 there. He set six reliability items; 5.226 was built for
+  them and **merged on his word** ("after finish marge"). **Its line is runbook K1 and is NOT yet witnessed as
+  run**; K0–K7 are the blocks, and the top entry of `docs/OPEN_ITEMS.md` says which pastes are still owed and
+  where each of the six items stands. **His next focus is PERFORMANCE** ("this project win rate 28%"): prompt K of
+  `docs/NEXT_WINDOW_PROMPTS.md` says what that number is (the paused `auto-live-v1`, 60 trades) and that the work
+  is measurement first. Notes written for the other sides the same day:
+  `docs/MESSAGE_TO_BOT_SIDE_2026-11-24.md`, `docs/MESSAGE_TO_TERMINAL_2026-11-24.md`. The candle history fault is
+  measured, with a plan nobody has started: `docs/CANDLE_HISTORY_2026-11-24.md`. Standing words from Shyam: no PR
+  subscription, no check-ins — speak when he writes; merge only when he says merge; nothing is PASS from reading
+  code; no trading logic changes; no historical candle is deleted or moved without the agreed plan; no paid
+  backup storage — the two servers.
 - **What the production run taught about the box** (never read before 24 Nov): no caddy container runs — the
   site is served by the host's own web server from a configuration this repository does not hold, so the
   Caddyfile is inert there; the app is published on `127.0.0.1:8100` by a compose override file nobody here has
   read; there is NO scheduled backup, only hand-made `pre-*` files; memory is tight (1.1 GB of 12 free) on a box
   shared with v7 and the brain; both hunters print "unhealthy" from a healthcheck they cannot answer (their
-  heartbeat tables are the truth — `health_report` D8).
+  heartbeat tables are the truth — `health_report` D8); the box is shared with four unrelated projects and an
+  Ollama stack (memory available moved between 1.1 and 4.6 GB in one afternoon); the app's log is lost with its
+  container at every deploy; `base_url` was the example address for four months; the deploy line never recreates
+  the hunters (the crypto hunter's container was four weeks old).
+- **What three wrong filters taught (24 Nov, runbook H4 → K0):** a diagnostic block is code and was not tested as
+  code. `grep -r` skips symlinks; a pattern that wants `x-frame:` never matches `x-frame-options:`; an error name
+  without a colon is still an error. An empty section of a paste is not "nothing found" until the filter has been
+  seen to match a line it should.
 - **What it taught about a verification tool:** three security checks passed BECAUSE the box was in development
   (`or not is_production`), and two engine checks failed on correct data. A verdict for the wrong reason is
   read as evidence. Every check asks what is actually served or stored; an exemption inside a check is a check

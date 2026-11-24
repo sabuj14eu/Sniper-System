@@ -104,7 +104,7 @@ def test_a_clean_history_reads_clean_and_the_audit_only_reads(market, capsys):
     m = re.search(r"PASS\s+([\d,]+) bars compared with their finer bars .*: ([\d,]+) agree .*; 0 do NOT", out)
     assert m and m.group(1) == m.group(2) and int(m.group(1).replace(",", "")) > 1500        # every bar, not a sample
     assert re.search(r"PASS\s+copies above the height coincidence reaches .*: 0 bar\(s\) in 0 series", out)
-    assert re.search(r"PASS\s+instruments that trade 24/7 .*: 0 bar\(s\) missing", out)
+    assert re.search(r"PASS\s+instruments that trade 24/7 — bars the feed did not deliver .*: 0", out)
     assert re.search(r"PASS\s+2 of 2 instruments: no timeframe disagreement, no stored-twice bar and no unexplained gap", out)
     assert re.search(r"weekend closures [1-9]", out)                                          # the metal's weekend is seen, and is not a fault
 
@@ -187,12 +187,59 @@ def test_an_hour_missing_on_several_instruments_is_one_dated_event_with_its_bars
             db.delete(c)
         db.commit()
         code, out, fails = _run(capsys)
-        assert code == 1
         assert re.search(rf"15m {at:%Y-%m-%d} 10:00 → {at:%Y-%m-%d} 11:00 on 2 \({CRYPTO}, {METAL}; 8 bars\)", out)
-        hit = next(f for f in fails if f.startswith("instruments that trade 24/7"))
-        assert ": 4 bar(s) missing" in hit and f"{CRYPTO} 15m 4 (daily break 0, shared 4, isolated 0)" in hit
+        hit = next(ln for ln in out.splitlines() if "instruments that trade 24/7 — bars the feed did not deliver" in ln)
+        assert hit.split()[0] == "WARN" and ": 4 —" in hit and f"{CRYPTO} 15m 4 (shared 4, isolated 0)" in hit
         assert METAL not in hit                                    # for an instrument that closes, a shared silence is not judged as missing
     finally:
         with engine.begin() as conn:
             conn.execute(insert(Candle), kept)
+        db.close()
+
+
+def test_another_venue_decides_which_of_two_disagreeing_series_is_right(market, capsys, monkeypatch):
+    """A disagreement between 4h and 1h proves two clocks, not which one was wrong. The Crypto Hunter stores the same
+    hours from another exchange, stamped in UTC by that exchange: laid over it at −2 … +2 hours, a series shows how
+    late it is stamped. Here the 1h bars older than five days are moved an hour later and that stretch is declared
+    the "clock-change weeks": the witness must call 1h ONE HOUR LATE there, 4h on time, and BOTH on time in the
+    control — the same test on the recent bars, without which nothing above it is believed."""
+    from cryptohunter.models import ChCandle
+    from scripts import candle_history as ch
+
+    db = SessionLocal()
+    cut = (market - timedelta(days=5)).replace(minute=0, second=0, microsecond=0)
+    monkeypatch.setattr(ch, "_gap", lambda ep: ep < cut.timestamp())
+    monkeypatch.setattr(ch, "WITNESS_MIN", 20)
+    true_1h = db.query(Candle).filter(Candle.symbol == CRYPTO, Candle.tf == "1h").all()
+    db.query(ChCandle).filter(ChCandle.symbol == CRYPTO + "USDT").delete(synchronize_session=False)
+    db.add_all([ChCandle(symbol=CRYPTO + "USDT", tf="1h", open_time=c.ts, close_time=c.ts + timedelta(hours=1), open=c.open * 1.0003,
+                         high=c.high * 1.0003, low=c.low * 1.0003, close=c.close * 1.0003, volume=1.0, source="test") for c in true_1h])
+    db.commit()
+    q = db.query(Candle).filter(Candle.symbol == CRYPTO, Candle.tf == "1h", Candle.ts < cut)
+    original = _rows(q.all())
+    shifted = [{**r, "ts": r["ts"] + timedelta(hours=1)} for r in original]
+    edge = max(r["ts"] for r in shifted)
+    shifted = [r for r in shifted if r["ts"] != edge]
+
+    def swap(rows):
+        q.delete(synchronize_session=False)
+        db.commit()
+        with engine.begin() as conn:
+            conn.execute(insert(Candle), rows)
+
+    try:
+        _, out, _ = _run(capsys)                                     # first: nothing is shifted
+        assert re.search(rf"{CRYPTO} 1h: control on time \(0\.9\d|1\.00", out)
+        assert re.search(r"INFO\s+1h against the other venue.*: 1 instrument\(s\) on time · 0 shifted", out)
+        swap(shifted)
+        code, out, fails = _run(capsys)
+        assert re.search(rf"{CRYPTO} 1h: control on time \([\d.]+, \d+ bars\) · in the clock-change weeks \(\d+ bars\) the stamps are 1 h LATE", out)
+        assert re.search(rf"{CRYPTO} 4h: control on time \([\d.]+, \d+ bars\) · in the clock-change weeks \(\d+ bars\) the stamps are on time", out)
+        assert any(f.startswith("1h against the other venue") and "0 instrument(s) on time · 1 shifted" in f for f in fails)
+        assert re.search(r"INFO\s+4h against the other venue.*: 1 instrument\(s\) on time · 0 shifted", out)
+        assert METAL not in out.split("== W ·")[1].split("== C ·")[0]      # an instrument the other venue does not hold is not judged
+    finally:
+        swap(original)
+        db.query(ChCandle).filter(ChCandle.symbol == CRYPTO + "USDT").delete(synchronize_session=False)
+        db.commit()
         db.close()

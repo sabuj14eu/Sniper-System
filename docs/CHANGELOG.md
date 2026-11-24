@@ -2,10 +2,9 @@
 
 **No schema change. No migration.** No gate, threshold, lane, engine, reporter or ingest route changes; nothing here
 reads a signal or a level. One watcher is ADDED to the health board (`backup_freshness`); four tools are added or
-rewritten. **Not merged until Shyam says so**; every read-only block of the runbook's "AFTER 5.225 — THE SIX ITEMS"
-runs from the branch on the box as it is. Standard line (after his word, and after H1 is read):
-
-    cd /srv/brotherbot && [ "$(git rev-parse --abbrev-ref HEAD)" = "claude/quirky-davinci-8wvfxd" ] && git pull --ff-only && docker compose build --no-cache app && docker compose up -d app && sleep 60 && docker compose exec -T app python -c "import app; print(app.__version__)"
+rewritten. A second watcher is added (`sweep_cadence`) and each sweep is timed. **Merged on Shyam's word of 24 Nov ("after
+finish marge")**, after his pastes of H1, H3, H4, H5 and H6 were read. The line is runbook K1 — it also sets the
+platform's own address in `.env` (it was the example address) and saves the old container's log before replacing it.
 
 - **Why (Shyam, 2026-11-24, after 5.225 printed `5.225 production` and the security run ended FAIL 0).** Six items
   "before SignalMesh is declared production-ready": a scheduled backup with retention, integrity verification,
@@ -59,10 +58,50 @@ runs from the branch on the box as it is. Standard line (after his word, and aft
   platform's own `announce_registration` for a made-up applicant and records Telegram's answer to every message,
   the account whose bot sent it and the chat it went to — and repeats that with every non-admin Telegram row
   removed. All of it inside one rolled-back transaction; only the messages are real.
-- **`.gitignore`**: `backups/` (the box's `git status` showed it untracked after 5.225; it holds database dumps).
+- **`.gitignore`**: `backups/` (the box's `git status` showed it untracked after 5.225; it holds database dumps) and
+  `docker-compose.override.yml` (the box's own: port 127.0.0.1:8100 and the Caddy service off — nginx on the host
+  serves the site).
+- **AFTER THE BOX'S PASTES OF 17:03–17:40 UTC (H1, H3, H4, H5, H6) — what they showed, and what was added for it.**
+  - **`base_url` on the box is the example address, `https://app.yourdomain.com`.** Every link the platform writes
+    is built from it: the login link in the "your account is approved" e-mail and the review link in the
+    registration notice point to somebody else's domain, and the form-origin check accepts a post naming that
+    host (the session cookie is SameSite=Lax, so an outside page cannot ride a session through it — but the
+    exception should not exist). `security_verify` passed production four times without looking. It now FAILS on
+    an address that is not HTTPS, is a placeholder or is local. The fix on the box is one `.env` line: runbook K1.
+  - **The sweep is alive and slow, and nothing recorded where.** Watchers ran at 17:02:16 and 17:08:00 and not
+    again by 17:13:30; the ten watchers together took 1.3–5.9 s. `sweeper.timed()` now wraps each sweep: a second
+    thread reads the sweep's stack once a second and counts which function `run_sweep` is inside — it changes no
+    step and no order. The watcher `sweep_cadence` reports "the previous sweep took N s · where: …" (AMBER over
+    180 s; no incident — what to do about a slow step is decided after it is named), and a sweep over 180 s is
+    logged as `SLOW SWEEP` with the same breakdown.
+  - **The one "wrong" signal was sent that way, already closed**: a v7 BUY with its stop 2.3 pips above its entry.
+    A stop between the entry and the target cannot exist before the fill — it is a stop moved into profit, and
+    v7's policy moves to break-even at +1R. `health_report` now counts and NAMES such rows (INFO) and fails only a
+    stop beyond the target or a target on the wrong side. Asked of the bot side, to confirm from its journal.
+  - **"Manage with this 2 server" — the off-site copy is the second server's RECEIPT.** `scripts/offsite_pull.ps1`
+    runs on the Windows box: reads `LAST.json`, pulls the newest verified dump, computes its sha256 there, writes
+    `OFFSITE.json` back, keeps three. `backup_freshness` goes GREEN only when that receipt names a dump still held
+    here with that dump's own sha256. **The PowerShell script is NOT tested** (no Windows where it was written).
+  - **The candle audit, extended** after its first run: every 15m and 5m bar against 4h directly (1h and 15m agree
+    with each other inside stretches where both disagree with 4h — two series shifted by the same hour pass every
+    test against one another); **section W, a third witness** — the same hours on Binance, stored by the Crypto
+    Hunter and stamped in UTC by the exchange, laid over our 1h and 4h bars at −2 … +2 hours inside the weeks the
+    two clock rules differ, with a control on the last three weeks that must read "on time" and a margin an
+    almost-tie cannot cross; and **a fault of the first version corrected**: it counted this broker's weekend
+    closures of crypto in older years, and its daily break, as 30,619 "missing" bars. The report from the first
+    run, with the correction plan, is `docs/CANDLE_HISTORY_2026-11-24.md`.
+  - **Three of this side's own diagnostic filters were wrong** (runbook H4): `grep -r` does not follow the symlinks
+    `sites-enabled` is made of; the header filter wanted `x-frame:` where the header is `x-frame-options:`; the
+    exception filter wanted a colon after an error name that has none. K0 is the corrected block, and it runs
+    BEFORE the deploy — a container's log is lost when the container is replaced, which is also why the six
+    exceptions of the morning can no longer be read.
+  - **Found, not changed:** the crypto hunter's container was "Up 4 weeks" — the deploy line rebuilds and restarts
+    `app` only, so the hunters run the image they were started from. Whether the line should recreate them is a
+    decision, not a side effect.
 - Tests: `test_backup_5226.py` (15 — the script run as it is with stand-ins for the two containers; four ways a
   dump can be worthless, each kept out and announced; retention by count; an off-site copy that "succeeds" empty;
-  the watcher in every state), `test_candle_history_5226.py` (4), `test_admin_notice_5226.py` (3).
+  the watcher in every state), `test_candle_history_5226.py` (5), `test_admin_notice_5226.py` (3),
+  `test_followup_5226.py` (8 — the address, the moved stop, the sweep timer, the receipt).
 - **Verified here, by hand, beyond the suite:** `backup.sh` against a real PostgreSQL 16 (three runs, `KEEP=2`: a
   real `pg_dump -Fc`, a real `pg_restore --list`, the third run removed the first; then a database missing a
   required table — refused, nothing removed, notice sent). `restore_drill.sh` against the same server in its

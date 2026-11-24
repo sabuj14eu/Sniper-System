@@ -404,6 +404,17 @@ def main(argv=None) -> int:
         head("A8 · configuration")
         check(s.is_production, "environment is production", f"BB_ENV={s.env}")
         check(bool(s.cookie_secure), "the session cookie is Secure (HTTPS only)")
+        # The box ran with the example address for four months (read on 2026-11-24: base_url 'https://app.yourdomain.com').
+        # Every link the platform WRITES is built from it — the login link in the "your account is approved" e-mail,
+        # the review link in the registration notice — and the form-origin check ACCEPTS a post that names it.
+        from urllib.parse import urlparse as _up
+
+        _host = _up(s.base_url).netloc.split(":")[0].lower()
+        check(s.base_url.startswith("https://") and bool(_host) and "yourdomain" not in _host and "example" not in _host
+              and _host not in ("localhost", "127.0.0.1"),
+              "the platform's own address (BB_BASE_URL) is a real HTTPS address",
+              f"{s.base_url} — the approval e-mail's login link and the registration notice's review link point there, "
+              f"and a form post naming that host as its origin is accepted")
         check(s.secret_key != "dev-only-secret-change-me" and len(s.secret_key) >= 32, "the platform secret key is set and long", f"{len(s.secret_key)} characters")
         check(s.brain_webhook_secret != "dev-brain-secret", "the brain webhook secret is not the development default")
         seeded = [(i, pwd) for i, phone, pwd in ((1, "+10000000000", "admin1234"), (2, "+10000000001", "demo1234"))

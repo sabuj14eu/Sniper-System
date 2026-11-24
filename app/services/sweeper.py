@@ -15,6 +15,8 @@ Called from the app lifespan task; also callable directly (tests, cron).
 from __future__ import annotations
 
 import logging
+import time
+from contextlib import contextmanager
 from datetime import datetime, timedelta, timezone
 
 from sqlalchemy.orm import Session
@@ -173,6 +175,61 @@ def _cot_pull() -> str:
     except Exception as exc:                     # noqa: BLE001
         log.warning("cot pull scheduling fault: %s", exc)
         return "fault"
+
+
+# v5.226 — HOW LONG A SWEEP TAKES, AND WHERE. The loop is "sleep 60 s, sweep, repeat" and this file's own comment
+# says a sweep is a minute. On 2026-11-24 the box's watchers recorded at 17:02:16 and 17:08:00 and not again by
+# 17:13:30: a round was taking five to eight minutes, the ten watchers together 1.3–5.9 s of it, and nothing recorded
+# what took the rest. `timed()` wraps one sweep: a second thread looks at the sweep's stack once a second and counts
+# which function `run_sweep` is inside. It changes no step and no order; it reads a stack. The result is kept in
+# LAST_SWEEP for the watcher `sweep_cadence` and logged at WARNING when a sweep passes SLOW_SWEEP_S.
+LAST_SWEEP: dict = {}
+SLOW_SWEEP_S = 180
+
+
+@contextmanager
+def timed(sample_s: float = 1.0):
+    import sys
+    import threading
+    from collections import Counter
+    from pathlib import Path
+
+    me = threading.get_ident()
+    t0 = time.monotonic()
+    stop = threading.Event()
+    tally: Counter = Counter()
+
+    def sampler() -> None:
+        while not stop.wait(sample_s):
+            try:
+                frame, chain = sys._current_frames().get(me), []
+                while frame is not None:
+                    chain.append(frame)
+                    frame = frame.f_back
+                label = "outside run_sweep"
+                for i, f in enumerate(chain):                  # chain[0] is the deepest frame
+                    if f.f_code.co_name == "run_sweep":
+                        callee = chain[i - 1] if i else None
+                        label = (f"{Path(callee.f_code.co_filename).stem}.{callee.f_code.co_name}" if callee is not None
+                                 else f"run_sweep itself (line {f.f_lineno})")
+                        break
+                tally[label] += sample_s
+            except Exception:                    # noqa: BLE001 — a timer must never be the thing that breaks a sweep
+                return
+
+    thread = threading.Thread(target=sampler, daemon=True, name="sweep-timer")
+    thread.start()
+    try:
+        yield
+    finally:
+        stop.set()
+        seconds = time.monotonic() - t0
+        where = [(k, round(v, 1)) for k, v in tally.most_common(5)]
+        LAST_SWEEP.clear()
+        LAST_SWEEP.update(finished=time.time(), seconds=round(seconds, 1), where=where)
+        if seconds > SLOW_SWEEP_S:
+            log.warning("SLOW SWEEP %.0f s — where the time went: %s", seconds,
+                        ", ".join(f"{k} {v:.0f} s" for k, v in where) or "not sampled")
 
 
 def run_sweep(db: Session) -> dict:

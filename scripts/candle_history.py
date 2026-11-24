@@ -55,12 +55,18 @@ os.environ.setdefault("BB_SWEEPER_ENABLED", "false")
 RESULTS: Counter = Counter()
 FAILS: list[str] = []
 
-PAIRS = (("4h", "1h", 4), ("1h", "15m", 4), ("15m", "5m", 3))      # parent, child, how many children make one parent
+# parent, child, how many children make one parent. The last two put the FINE timeframes directly beside 4h: the
+# first production run (24 Nov) showed 1h and 15m agreeing with EACH OTHER inside stretches where both disagree with
+# 4h — two series shifted by the same hour pass every test against one another (internal consistency is not
+# correctness), so each is also measured against the one timeframe that was repaired on 21–22 Nov.
+PAIRS = (("4h", "1h", 4), ("1h", "15m", 4), ("15m", "5m", 3), ("4h", "15m", 16), ("4h", "5m", 48))
 STEP = {"5m": 300, "15m": 900, "1h": 3600, "4h": 14400}
 COPY_TFS = ("15m", "1h", "4h")
 COPY_SHIFTS = (3600, 7200, 10800)             # what a broker-clock error can produce here
 CONTROL_SHIFTS = (18000, 25200, 39600)        # 5 h, 7 h, 11 h: what it cannot
 GAP_TFS = ("15m", "1h", "4h")
+WITNESS_MARGIN = 0.10                         # how much better another offset must fit than "on time" to be believed
+WITNESS_MIN = 48                              # bars both venues hold before a correlation is read at all
 SHARED_MIN = 3                                # the same gap on this many instruments = one event
 RECUR_DAYS = 5                                # the same hour silent on this many days = a daily break
 LIVE_DAYS = 3
@@ -88,6 +94,37 @@ def _t(ep: int) -> str:
 
 def _same(a: float, b: float) -> bool:
     return abs(a - b) <= 1e-7 * max(1.0, abs(a), abs(b))
+
+
+def _eu_offset(ep: int) -> int:
+    """UTC offset of a server that follows the EUROPEAN calendar (EET / EEST): +3 h from the last Sunday of March
+    01:00 UTC to the last Sunday of October 01:00 UTC, else +2 h."""
+    d = datetime.fromtimestamp(ep, timezone.utc)
+
+    def last_sunday(month: int) -> datetime:
+        end = datetime(d.year, month, 31, 1, tzinfo=timezone.utc)
+        return end - timedelta(days=(end.weekday() + 1) % 7)
+
+    return 10800 if last_sunday(3) <= d < last_sunday(10) else 7200
+
+
+def _gap(ep: int) -> bool:
+    """Is this instant inside a week where the broker's clock (New York + 7 h, `services/broker_clock`) and the
+    European calendar disagree — the three weeks of March and the one of October–November between the two
+    continents' clock changes? Those are the only weeks in which the two rules give different stamps."""
+    from app.services import broker_clock
+
+    return broker_clock.offset_s(datetime.fromtimestamp(ep, timezone.utc)) != _eu_offset(ep)
+
+
+def _corr(xs: list[float], ys: list[float]) -> float:
+    n = len(xs)
+    if n < 3:
+        return 0.0
+    mx, my = sum(xs) / n, sum(ys) / n
+    sxx = sum((x - mx) ** 2 for x in xs)
+    syy = sum((y - my) ** 2 for y in ys)
+    return 0.0 if sxx <= 0 or syy <= 0 else sum((x - mx) * (y - my) for x, y in zip(xs, ys)) / (sxx * syy) ** 0.5
 
 
 def _runs(stamps: list[int], step: int, slack: int = 2) -> list[tuple[int, int, int]]:
@@ -146,7 +183,7 @@ def main(argv=None) -> int:
         if retired:
             print(f"  retired by a recorded decision, not audited: {', '.join(retired)}")
 
-        a_lines, b_lines, live = [], [], {}
+        a_lines, b_lines, live, w_rows = [], [], {}, []
         totals = Counter()
         gaps: dict = defaultdict(list)                 # (sym, tf) -> [(first missing, next stored, bars missing)]
         span: dict = {}                                # (sym, tf) -> (first, last, bars)
@@ -221,6 +258,50 @@ def main(argv=None) -> int:
                                     f"(control at 5 / 7 / 11 h: at most {ctrl}) · first {_t(min(found))} · last {_t(max(found))} · "
                                     + " | ".join(f"{_t(a)} → {_t(b)} ({n})" for a, b, n in sorted(runs, key=lambda r: -r[2])[:args.runs])))
 
+            # ── W · the third witness: another venue's bars, stamped in UTC by its own exchange ────────────────
+            if trades_weekend(sym) and (data.get("1h") or data.get("4h")):
+                try:
+                    from cryptohunter.models import ChCandle
+
+                    far = {_ep(t): (o, c) for t, o, c in db.query(ChCandle.open_time, ChCandle.open, ChCandle.close)
+                           .filter(ChCandle.symbol == sym + "USDT", ChCandle.tf == "1h").yield_per(20000)}
+                except Exception:               # noqa: BLE001 — no such table here: the witness is simply absent
+                    db.rollback()
+                    far = {}
+                if far:
+                    import math
+
+                    def best(points: list[tuple[int, float]], span: int) -> tuple | None:
+                        """points = (stamp, this series' log-return over `span` hours from that stamp). For each lag L
+                        the same return is read from the witness L hours EARLIER: the lag with the highest correlation
+                        is how many hours late this series is stamped."""
+                        scores = {}
+                        for lag in (-2, -1, 0, 1, 2):
+                            xs, ys = [], []
+                            for e, r in points:
+                                a, b = far.get(e - lag * 3600), far.get(e - lag * 3600 + (span - 1) * 3600)
+                                if a and b and a[0] > 0 and b[1] > 0:
+                                    xs.append(r)
+                                    ys.append(math.log(b[1] / a[0]))
+                            if len(xs) >= WITNESS_MIN:
+                                scores[lag] = (_corr(xs, ys), len(xs))
+                        if 0 not in scores:
+                            return None
+                        # Another offset is believed only when it fits clearly better than "on time": windows that
+                        # overlap (a 4h move read one hour off shares three of its four hours) fit almost as well, and
+                        # an almost-tie must never be read as a shift.
+                        top = max(scores, key=lambda k: scores[k][0])
+                        if scores[top][0] - scores[0][0] < WITNESS_MARGIN:
+                            top = 0
+                        return top, scores[top][0], scores[0][0], scores[top][1]
+
+                    for w_tf, hours in (("1h", 1), ("4h", 4)):
+                        w_bars = data.get(w_tf) or {}
+                        pts = [(e, math.log(r[3] / r[0])) for e, r in w_bars.items() if r[0] > 0 and r[3] > 0 and e >= min(far)]
+                        res = {"gap": best([p for p in pts if _gap(p[0])], hours),
+                               "control": best([p for p in pts if not _gap(p[0]) and p[0] >= now_ep - 21 * 86400], hours)}
+                        w_rows.append((sym, w_tf, res))
+
             # ── C · gaps, collected here and classified across instruments below ────────────────────────────
             for tf in GAP_TFS:
                 rows = data.get(tf)
@@ -256,14 +337,49 @@ def main(argv=None) -> int:
         say("INFO", f"at or under the control (not read as copies): {totals['chance']:,} bar(s) in {len(chance)} series"
             + ("" if not chance else " — " + " ; ".join(c.split(" · first")[0] for c in chance[:args.runs])))
 
+        # ── W ───────────────────────────────────────────────────────────────────────────────────────────────
+        head("W · A THIRD WITNESS — the same hours on another venue (Binance spot, stamped in UTC by the exchange; stored by the Crypto Hunter)")
+        if not w_rows:
+            say("INFO", "no instrument here has bars on the other venue — which of two disagreeing series is right stays undecided by this run")
+        else:
+            def word(lag: int) -> str:
+                return "on time" if lag == 0 else f"{abs(lag)} h {'LATE' if lag > 0 else 'EARLY'}"
+
+            tally = Counter()
+            for sym, tf, res in w_rows:
+                g, c = res["gap"], res["control"]
+                if c is None:
+                    line, verdict = "the last three weeks hold too few bars on both venues for the control", "untested"
+                elif c[0] != 0:
+                    line, verdict = (f"THE CONTROL FAILED: the last three weeks read {word(c[0])} ({c[1]:.2f}; on time {c[2]:.2f}) — "
+                                     f"the method is not trusted on this series"), "untested"
+                elif g is None:
+                    line, verdict = f"control on time ({c[1]:.2f}, {c[3]} bars) · the clock-change weeks hold too few bars on both venues", "untested"
+                else:
+                    line = (f"control on time ({c[1]:.2f}, {c[3]} bars) · in the clock-change weeks ({g[3]} bars) the stamps are "
+                            f"{word(g[0])} ({g[1]:.2f}; read as on time {g[2]:.2f})")
+                    verdict = "right" if g[0] == 0 else "shifted"
+                tally[(tf, verdict)] += 1
+                print(f"         {sym} {tf}: {line}")
+            for tf in ("1h", "4h"):
+                r, sh, u = tally[(tf, "right")], tally[(tf, "shifted")], tally[(tf, "untested")]
+                say("INFO" if not sh else "FAIL",
+                    f"{tf} against the other venue, in the weeks the two clock rules differ: {r} instrument(s) on time · {sh} shifted · {u} not testable")
+            say("INFO", "how to read it: each series' hourly moves are laid over the other venue's at −2 … +2 hours; the offset that fits best is "
+                        "how late the series is stamped. THE CONTROL is the same test on the last three weeks, where the live feed is known to "
+                        "be right: it must read 'on time', or nothing above it is believed")
+
         # ── C ───────────────────────────────────────────────────────────────────────────────────────────────
         head("C · MISSING BARS — every gap on 15m, 1h and 4h, by the class its shape proves")
         by_moment: dict = defaultdict(set)             # (tf, first missing, next stored) -> instruments
         hour_days: dict = defaultdict(set)             # (sym, tf, hour of first missing) -> days
         for (sym, tf), rows in gaps.items():
             for a, b, n in rows:
+                # The weekend test is asked with NO symbol: `_weekend_closure` answers "never" for an instrument that
+                # trades 24/7 today, and that is false of its older years — this broker closed crypto at weekends
+                # before it went 24/7, and the first production run counted those closures as missing bars.
                 if _weekend_closure(datetime.fromtimestamp(a - STEP[tf], timezone.utc), datetime.fromtimestamp(b, timezone.utc),
-                                    (b - a + STEP[tf]) / 60, STEP[tf] // 60, sym):
+                                    (b - a + STEP[tf]) / 60, STEP[tf] // 60, ""):
                     continue
                 by_moment[(tf, a, b)].add(sym)
                 hour_days[(sym, tf, (a % 86400) // 3600)].add(a // 86400)
@@ -293,13 +409,18 @@ def main(argv=None) -> int:
         say("INFO", f"bars absent between stored bars, all instruments: weekend closures {tot['weekend']:,} · daily breaks {tot['daily break']:,} · "
                     f"shared moments {tot['shared']:,} · isolated {tot['isolated']:,}")
         always = [(s, tf) for (s, tf) in cls if trades_weekend(s)]
-        miss247 = sum(cls[k]["daily break"] + cls[k]["shared"] + cls[k]["isolated"] for k in always)
-        say("PASS" if not miss247 else "FAIL",
-            f"instruments that trade 24/7 — every absent bar is missing data: {miss247:,} bar(s) missing"
-            + ("" if not miss247 else " — " + " ; ".join(
-                f"{s} {tf} {cls[(s, tf)]['daily break'] + cls[(s, tf)]['shared'] + cls[(s, tf)]['isolated']:,} "
-                f"(daily break {cls[(s, tf)]['daily break']:,}, shared {cls[(s, tf)]['shared']:,}, isolated {cls[(s, tf)]['isolated']:,})"
-                for s, tf in sorted(always) if cls[(s, tf)]['daily break'] + cls[(s, tf)]['shared'] + cls[(s, tf)]['isolated'])))
+        # THREE numbers, because they are three different things. A gap at the same hour on many days is the broker's
+        # own daily break (and, with the weekend line above, its weekend closure of older years): those bars never
+        # existed at the broker. Only a gap that is shared at one moment or stands alone is a bar the feed lost.
+        recurring = sum(cls[k]["daily break"] for k in always)
+        lost = sum(cls[k]["shared"] + cls[k]["isolated"] for k in always)
+        say("PASS" if not lost else "WARN",
+            f"instruments that trade 24/7 — bars the feed did not deliver (gaps at one shared moment, or isolated): {lost:,}"
+            + ("" if not lost else " — " + " ; ".join(
+                f"{s} {tf} {cls[(s, tf)]['shared'] + cls[(s, tf)]['isolated']:,} (shared {cls[(s, tf)]['shared']:,}, isolated {cls[(s, tf)]['isolated']:,})"
+                for s, tf in sorted(always) if cls[(s, tf)]['shared'] + cls[(s, tf)]['isolated']))
+            + f" · NOT counted: {recurring:,} bars inside the broker's own recurring breaks (the same hour on {RECUR_DAYS}+ days) — "
+              "the calendar of those breaks is the broker's; this report does not verify it date by date")
         ev_rows = sorted(events.items(), key=lambda kv: -kv[0][0])
         say("INFO" if not ev_rows else "WARN",
             f"moments when {SHARED_MIN}+ instruments are silent together (a holiday, broker maintenance or a feed outage — the calendar says which): "
