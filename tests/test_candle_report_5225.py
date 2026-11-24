@@ -125,7 +125,7 @@ def test_a_correct_feed_reads_clean_and_every_series_shows_its_last_bar(market, 
                    "each comes back oldest-first, no stamp twice, no forming bar"):
         assert re.search(r"PASS\s+.*" + re.escape(needle), out), needle
     assert re.search(r"PASS\s+isolated holes of 3\+ bars .*: 0", out)
-    assert re.search(r"PASS\s+feed outages .*: 0 in the window read", out)
+    assert re.search(r"PASS\s+shared silences .*: 0 in the window read", out)
     assert re.search(r"PASS\s+daily breaks the learned clock has not caught up with .*: none", out)
     assert re.search(rf"{METAL}: last bar Fri 21:\d\d · first bar Sun 22:\d\d", out)      # the closure, as the bars show it
     assert "NOT TESTED the clock against the feeds" in out          # one 24/7 instrument here: two are needed, and it says so
@@ -257,9 +257,9 @@ def test_holes_are_put_in_the_class_their_shape_proves(market, capsys, monkeypat
         code, out, fails = _run(capsys)
         joined = "\n".join(fails)
         assert code == 1
-        hit = next(f for f in fails if f.startswith("feed outages"))
+        hit = next(f for f in fails if f.startswith("shared silences"))
         assert ": 1 in the window read · 1 in the last 7 days" in hit                      # two instruments, two timeframes: ONE event
-        assert f"{out_at:%a %m-%d} 10:00–11:00 UTC on 2 instruments ({CRYPTO}, {METAL})" in hit
+        assert f"{out_at:%a %m-%d} 10:00 → {out_at:%a %m-%d} 11:00 UTC on 2 instruments ({CRYPTO}, {METAL})" in hit
         assert "those candles ARE missing" in hit
         assert re.search(rf"WARN\s+daily breaks .*{CRYPTO} 5m at 03:00 UTC on 4 days .*no candle is missing", out)
         assert "daily breaks" not in joined                                                # a shut market is not a failure
@@ -273,11 +273,12 @@ def test_holes_are_put_in_the_class_their_shape_proves(market, capsys, monkeypat
 def test_a_repeat_at_the_height_of_coincidence_is_not_called_a_shifted_copy(market, capsys):
     """THE CONTROL. Production named ADA and DOT 1m as shifted copies, eight bars each: a coin quoted to four decimals
     repeats a quiet minute all day. A copy made by a clock error is a peak at exactly sixty minutes; coincidence is
-    the same height a minute either side. The 15m copy in the test above (nothing at the other offsets) still fails."""
+    the same height at 5, 7 and 11 hours, where no clock error can put a copy (5.226: the first control used offsets
+    of 2 h and 3 h on a 1h series — sizes a clock error does have). The 15m copy in the test above still fails."""
     db = SessionLocal()
     t0 = (market - timedelta(hours=30)).replace(second=0, microsecond=0)
     src = db.query(Candle).filter_by(symbol=CRYPTO, tf="1m", ts=t0).one()
-    targets = [db.query(Candle).filter_by(symbol=CRYPTO, tf="1m", ts=t0 + timedelta(minutes=m)).one() for m in (59, 60, 61)]
+    targets = [db.query(Candle).filter_by(symbol=CRYPTO, tf="1m", ts=t0 + timedelta(minutes=m)).one() for m in (60, 300)]
     saved = [(c.open, c.high, c.low, c.close, c.volume) for c in targets]
     try:
         for c in targets:
@@ -286,7 +287,7 @@ def test_a_repeat_at_the_height_of_coincidence_is_not_called_a_shifted_copy(mark
         code, out, fails = _run(capsys)
         assert not any("SHIFTED COPIES" in f for f in fails), fails
         assert re.search(r"PASS\s+no bar is stored a second time one hour later", out)
-        assert re.search(rf"WARN\s+identical bars an hour apart at the height coincidence produces .*{CRYPTO} 1m 1 \(same test at other offsets: at most 1\)", out)
+        assert re.search(rf"WARN\s+identical bars an hour apart at the height coincidence produces .*{CRYPTO} 1m 1 \(same test at 5 / 7 / 11 h: at most 1\)", out)
     finally:
         for c, v in zip(targets, saved):
             c.open, c.high, c.low, c.close, c.volume = v

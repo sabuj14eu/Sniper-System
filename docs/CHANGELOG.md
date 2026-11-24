@@ -1,3 +1,77 @@
+## 5.226 — a nightly backup that is verified, counted and watched; a restore drill in its own container; the candle history audit; the admin notice test
+
+**No schema change. No migration.** No gate, threshold, lane, engine, reporter or ingest route changes; nothing here
+reads a signal or a level. One watcher is ADDED to the health board (`backup_freshness`); four tools are added or
+rewritten. **Not merged until Shyam says so**; every read-only block of the runbook's "AFTER 5.225 — THE SIX ITEMS"
+runs from the branch on the box as it is. Standard line (after his word, and after H1 is read):
+
+    cd /srv/brotherbot && [ "$(git rev-parse --abbrev-ref HEAD)" = "claude/quirky-davinci-8wvfxd" ] && git pull --ff-only && docker compose build --no-cache app && docker compose up -d app && sleep 60 && docker compose exec -T app python -c "import app; print(app.__version__)"
+
+- **Why (Shyam, 2026-11-24, after 5.225 printed `5.225 production` and the security run ended FAIL 0).** Six items
+  "before SignalMesh is declared production-ready": a scheduled backup with retention, integrity verification,
+  failure notices and a copy off the server — top priority; Telegram notices for the admin account; the sweeper,
+  the six exceptions and the host web server; the restore drill and the page timings, in a quiet period, memory
+  watched, isolated; the historical candles with instruments, timeframes, exact dates and counts; one final table.
+  "Do not delete or overwrite historical records without a verified correction plan." Nothing is.
+- **`scripts/backup.sh`, rewritten.** The script that stood there dumped, deleted by AGE (`find -mtime +14
+  -delete`), verified nothing and told nobody — a job that stops, or starts writing broken files, deletes its own
+  last good backup on day 15. Now: the dump (custom format, lowest CPU priority) is written to `.partial`; it is
+  renamed only after `pg_restore --list` has read its table of contents and found the tables that must be in it,
+  and it is not under 60 % of the previous good one; a sha256 is written beside it; **retention is by COUNT of
+  verified files, never by age**; a failure writes `LAST.json`, tells every admin through the platform
+  (`scripts/backup_alert.py`) and deletes nothing. One run at a time (`flock`); refuses to start without room on
+  the disk. It touches only `backups/nightly/` — never a hand-made `pre-*` file.
+- **OFF THE SERVER is a setting, and until it is set the job says so.** With `backups/offsite.env` naming an
+  rclone remote, the verified file is copied and its SIZE IS READ BACK from the remote ("the upload returned 0" is
+  not "the file is there"; a test makes an upload that succeeds and leaves an empty file). Without it `LAST.json`
+  reads `NOT CONFIGURED — this backup exists only on the server it backs up`. Which remote is Shyam's decision
+  (cost, account, where the passphrase lives); the dump holds password hashes, addresses and the encrypted MT5
+  credentials, so the remote must encrypt on this side.
+- **`backup_freshness`, the tenth watcher** (`services/engineering.py`). On 24 Nov nothing had failed — the job did
+  not exist, and nothing can report its own absence. So the backup is judged as every feed here is: by the AGE of
+  the newest VERIFIED file. UNKNOWN (never GREEN) before any backup exists; AMBER at 26 h, RED with an incident
+  at 50 h or when the last run failed; and **AMBER while the backup exists only on this server** — good is not a
+  pass. It reads a directory and one JSON file; it runs nothing.
+- **`scripts/restore_drill.sh`.** The V5 block restored into a scratch database INSIDE the production PostgreSQL —
+  the live server's memory, WAL and checkpoints, on a box with 1.1 GB free. This starts a second PostgreSQL from
+  the same image with no network, its own volume, 768 MB and one CPU; restores there; prints each table's count
+  beside the live one; removes the container and the volume whatever happened. A watchdog logs available memory
+  every 15 s and kills the drill under a floor; it refuses to start under 900 MB available or without disk for a
+  second copy. It reads the live database once, by SELECT.
+- **`scripts/candle_history.py`, read-only.** `candle_report` compares the timeframes at three moments; run twice
+  46 minutes apart on the box it named a DIFFERENT disagreeing bar each time (VIX 1h 11:00 then 12:00; XRP 4h
+  05:00 then 09:00) — the fault is a stretch of history, and a sample cannot date it. This compares EVERY 4h bar
+  with its 1h bars, every 1h with its 15m, every 15m with its 5m; says for each disagreement whether reading the
+  finer bars 1, 2 or 3 hours earlier or later makes them agree; joins them into runs with first and last stamp;
+  counts bars stored twice 1, 2 and 3 hours apart against a control at 5, 7 and 11 hours; classifies every gap on
+  15m, 1h and 4h (weekend · daily break · shared by 3+ instruments · isolated) and counts the bars; and confirms
+  the last three days per instrument. **It says which two series disagree and by how many hours — it cannot say
+  which is right; that needs a third witness and is the correction plan.**
+- **A fault of 5.225, corrected.** The control `candle_report` gained for shifted copies asked "one and two bars
+  either side of the hour" — on a 1h series that is 2 h and 3 h, sizes a broker-clock error really has. On the box
+  it filed US100, US30, EURUSD and USDJPY under "coincidence" against a control that may itself have been copies.
+  The control is now 5, 7 and 11 hours on every timeframe. Also: its "feed outage" class named US Labor Day
+  (7 Sep) and the clock-change hour of 25 Oct as outages — it is now "shared silence (outage, maintenance or
+  holiday)", with both ends dated.
+- **`scripts/admin_notice_test.py`.** The only saved bot was under #3, a normal user; a registration notice goes to
+  each ADMIN through the bot on that admin's own account, so none ever received one. The tool prints, per admin,
+  whether Telegram reaches it and why not; with `--deliver` it sends a real test message, then calls the
+  platform's own `announce_registration` for a made-up applicant and records Telegram's answer to every message,
+  the account whose bot sent it and the chat it went to — and repeats that with every non-admin Telegram row
+  removed. All of it inside one rolled-back transaction; only the messages are real.
+- **`.gitignore`**: `backups/` (the box's `git status` showed it untracked after 5.225; it holds database dumps).
+- Tests: `test_backup_5226.py` (15 — the script run as it is with stand-ins for the two containers; four ways a
+  dump can be worthless, each kept out and announced; retention by count; an off-site copy that "succeeds" empty;
+  the watcher in every state), `test_candle_history_5226.py` (4), `test_admin_notice_5226.py` (3).
+- **Verified here, by hand, beyond the suite:** `backup.sh` against a real PostgreSQL 16 (three runs, `KEEP=2`: a
+  real `pg_dump -Fc`, a real `pg_restore --list`, the third run removed the first; then a database missing a
+  required table — refused, nothing removed, notice sent). `restore_drill.sh` against the same server in its
+  no-container mode: a `.dump` and a `.sql.gz` restored and counted; a truncated dump FAILED; a watchdog abort; a
+  refused start.
+- **NOT verified, and said:** the drill's container lines (`docker run … --network none --memory …`) — no Docker
+  daemon here; the script stops with NOT STARTED and its reason if any of them fails, and the first run on the
+  box is their test. rclone against a real remote. Everything on the box.
+
 ## 5.225 — /admin/data answered 504: the dataset table is a snapshot, its clock is read live; and a verification tool that proves the gates on the live database and leaves nothing behind
 
 **No schema change. No migration.** No gate, threshold, lane, engine, reporter or ingest route changes. Two admin

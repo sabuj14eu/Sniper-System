@@ -1033,10 +1033,11 @@ branch and head, the printed version, and which job you understand to be next. T
 > placeholders, every block starts `cd /srv/brotherbot &&` with the box named above it; a deploy line only after a
 > read-only witness of branch, head and version. Tests: `pytest -q`, the full suite (2,000+), before every commit;
 > a test that builds a user by hand says `approval_status="APPROVED"` if it logs in; a test that registers
-> through the form uses `conftest.registration_fields()` and `clear_registration_log()`. 5.225 is merged; its
-> line (runbook F1) and the five pastes after it (G1–G5) were handed over on 24 Nov. If OPEN_ITEMS does not say
-> they were witnessed, ask for their output first — G1 (`BB_ENV=production`) above all — and never mark anything
-> PASS from reading code. Confirm you have read the files
+> through the form uses `conftest.registration_fields()` and `clear_registration_log()`. 5.225 is on the box in
+> production mode (witnessed 24 Nov). 5.226 (backups, restore drill, candle history audit, admin notice test) is
+> a draft that waits for Shyam's word; his six items and whose move each is are the top entry of OPEN_ITEMS, the
+> blocks are runbook H1–H7. Ask for the pastes that entry names first, and never mark anything PASS from reading
+> code. Confirm you have read the files
 > by telling me, in six lines: the five accounts and their page access; the standard page list; the order of the
 > registration guard's checks; why the DNS check asks about gmail.com first; what `security_verify` leaves behind
 > and how it proves that; and what is still open. Then wait for my first task.

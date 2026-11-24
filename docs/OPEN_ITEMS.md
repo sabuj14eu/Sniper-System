@@ -1,3 +1,54 @@
+## 2026-11-24 (16:43 UTC) — ✅ 5.225 IS ON THE BOX IN PRODUCTION MODE; THE SECURITY RUN ENDS FAIL 0 (witnessed). SHYAM'S SIX ITEMS: 5.226 BUILT FOR THEM, A DRAFT, NOT MERGED. Five pastes are owed by the box before any of the six can be closed
+
+His pastes of about 14:20–14:26 UTC, read back:
+- **✅ 5.225 runs** (`5.225`), **✅ production mode** (`5.225 production`; `/api/docs`, `/redoc`, `/openapi.json` 404,
+  `/metrics` 401, `/readyz` and `/login` 200), **✅ `security_verify`: PASS 65 · FAIL 0 · WARN 1 · NOT TESTED 2** —
+  the three lines that passed for the wrong reason at 13:30 now pass for the right one. WARN: no admin has a bot.
+- **`health_report`: PASS 31 · FAIL 1 · NOT TESTED 6.** The sweeper line and both hunters are among the PASSes (the
+  paste filtered PASS lines; neither printed, and the counts leave no other place for them). **The one FAIL is
+  NOT explained:** `v7-GBPUSD:AL-BUY-GBPUSD-1793151900` (28 Oct 01:45 UTC), a v7 BUY, entry 1.32977, sl 1.33,
+  tp1 1.33198 — the stop is 2.3 pips ABOVE the entry. Two readings, neither witnessed: the stop was later moved
+  to break-even-plus (then it is correct and the report must learn it), or it was sent that way (then it is the
+  bot side's to read; the platform stores what it is sent). Runbook H4 part 8 prints the row, what was sent, and
+  its events. 1 of 11,947.
+- **`candle_report`: PASS 19 · FAIL 4 · WARN 3.** All live instruments on schedule (the paste filtered them out; no
+  DELAYED or STALE row printed). US10Y reads RETIRED. The four FAILs are history, and the tool was wrong twice
+  more: (1) **its control for shifted copies was invalid on 1h** — it compared against 2 h and 3 h, which a
+  broker-clock error produces, and so filed US100, US30, EURUSD, USDJPY under "coincidence". Corrected in 5.226.
+  (2) its "feed outage" class includes 7 Sep (US Labor Day) and 25 Oct 01:00–02:00 (the hour the broker's clock
+  went back — one UTC hour that server-clock history cannot hold twice). Renamed and dated.
+  **Run twice 46 min apart it named a different disagreeing bar for the same instruments — the timeframe fault is
+  a stretch of history, not three bars.** Measuring it is `scripts.candle_history` (5.226, H5).
+- `git status` on the box: `?? backups/` (ignored from 5.226) and `?? docker-compose.override.yml` (never read
+  here; H4 prints it with secrets hidden).
+
+**THE SIX ITEMS — where each stands, and who moves next.**
+1. **Scheduled backup (his top priority).** BUILT in 5.226: `scripts/backup.sh` (verified by `pg_restore --list`,
+   sha256, retention by COUNT, failure notice, lock, disk check), the watcher `backup_freshness`, the notice
+   script. Proven here against a real PostgreSQL 16. **NOT installed: the install line is written only after H1
+   is read** (the server's time zone, its disk, its crontab). **OFF-SITE IS HIS DECISION and is NOT made** — until
+   it is, the honest verdict of "stored safely outside the production server" is FAIL, and the watcher says AMBER.
+   NEXT: SHYAM pastes H1 and names the off-site road (runbook H2 lists three).
+2. **Telegram for the admin.** `scripts/admin_notice_test.py` built. NEXT: SHYAM saves the bot under #4 on
+   `/telegram`, then pastes H6 (three real messages, labelled TEST).
+3. **Diagnostics.** H3 (the sweep, twice, plus the cadence of the app's own sweep log) and H4 (exceptions, the
+   override file, the host web server, the headers as the internet sees them, the settings, the one signal).
+   NEXT: SHYAM pastes both. Nothing on the server changes before the findings are reviewed — his word.
+4. **Restore drill and page timings.** `scripts/restore_drill.sh` built: its own container, no network, 768 MB,
+   one CPU, a memory watchdog. Its container lines are UNTESTED (no Docker daemon here). PROPOSED WINDOW:
+   Saturday 28 Nov, morning UTC — only the crypto feed is live then. NEXT: after 5.226 and H1; H7 is written then.
+5. **Historical candles.** NOTHING deleted or overwritten. The measurement is H5; the final report and the
+   correction plan are written from its paste and agreed before anything is corrected. Known so far, from the two
+   sampled runs only: VIX 1h (16 Nov) against 1m / 5m / 15m; XRP, SOL, LTC 4h (25 Oct) against 1h; one-hour copies
+   on 1h for AUDUSD, GBPUSD, NZDUSD, USDCAD, USDCHF (1 each) and DXY (3); crypto missing 20 Nov 21:55–22:50 and
+   25 Oct 01:00–02:00 UTC. Counts and exact ranges: NOT KNOWN until H5.
+6. **The final table.** Cannot be honest yet: backups, restore, sweeper, exceptions, host security, page timings
+   and historical candles are each waiting for a paste named above.
+
+Also open, unchanged: the dead Brevo key in `.env`; the verification email's arrival in #4's inbox; the Terminal
+shows its key owner's accounts to every approved user; the hunters' alert senders do not ask `has_access`; the
+eight items of the 22 Nov entry. Standing words: no PR subscription, no check-ins; merge only when he says merge.
+
 ## 2026-11-24 (13:58 UTC) — THE PRODUCTION REPORT IS WRITTEN FROM SHYAM'S PASTES (V1, V2, V3, V6, V7). THE GATES HOLD ON THE LIVE DATABASE. ⚠ THE BOX RUNS `BB_ENV=development` — HIS ONE LINE TO CHANGE (runbook G1). 5.225 MERGED ON HIS WORD ("after update marge and give final code"); the line handed over, NOT yet witnessed as run
 
 Everything below is from his pastes of 13:28–13:40 UTC on the box running 5.224 (head `f8e06a5`), not from code.

@@ -1311,14 +1311,15 @@ Read this after §15b; where it disagrees with older sections, this wins.
 Three releases in two days, all from Shyam's security order of 23 Nov. Sections 15y and 15z are the day-by-day;
 this is the summary a window working on anything else needs.
 
-- **State (rewritten 2026-11-24 (13:59 UTC)).** The box printed 5.223 then 5.224 (both pasted by Shyam). He ran
-  the verification on production (V1, V2, V3, V6, V7), the report was written from those pastes — the top entry
-  of `docs/OPEN_ITEMS.md`, section by section — and on his word ("after update marge and give final code")
-  **5.225 was merged. Its line (runbook F1) is handed over and NOT yet witnessed as run**; ask for its output
-  before believing the box is on 5.225. After it come five pastes, runbook G1–G5; **G1 is the one that matters:
-  the box runs `BB_ENV=development`**, which leaves the route map and `/metrics` public. Standing words from
-  Shyam: no PR subscription, no check-ins — speak when he writes; nothing is PASS from reading code; no trading
-  logic changes.
+- **State (rewritten 2026-11-24 (16:43 UTC)).** The box printed 5.223, 5.224 and 5.225 (all pasted by Shyam), then
+  `5.225 production` after runbook G1, and `security_verify` ended FAIL 0 there. He then set six items "before
+  SignalMesh is declared production-ready" (backup — top priority; Telegram for the admin; diagnostics; restore
+  drill and page timings; historical candles; a final table). **5.226 is built for them and is a DRAFT, NOT
+  merged.** The top entry of `docs/OPEN_ITEMS.md` says where each of the six stands and whose move it is; the
+  blocks are runbook H1–H7. First thing to ask him for: the pastes of H1, H3, H4, H5 (and H6 once the bot is saved
+  under #4), and his choice of an off-site backup destination. Standing words from Shyam: no PR subscription, no
+  check-ins — speak when he writes; merge only when he says merge; nothing is PASS from reading code; no trading
+  logic changes; no historical candle is deleted or overwritten without an agreed correction plan.
 - **What the production run taught about the box** (never read before 24 Nov): no caddy container runs — the
   site is served by the host's own web server from a configuration this repository does not hold, so the
   Caddyfile is inert there; the app is published on `127.0.0.1:8100` by a compose override file nobody here has
@@ -1365,7 +1366,13 @@ this is the summary a window working on anything else needs.
   the first was off); `/metrics` needs a token or an admin session; the HTTPS-only header; a wallet deposit is
   `pending`; an unsendable SMS code is dropped, not printed. Nothing in an engine, a lane or an ingest route
   reads the setting.
-- **Tools, all read-first:** `scripts.candle_report` (the newest bar of every instrument; timestamps, holes,
+- **Backups (5.226):** `scripts/backup.sh` keeps a dump only after `pg_restore --list` has read it, retains by
+  COUNT of verified files (never by age), and reports through `LAST.json` and `scripts/backup_alert.py`; the
+  watcher `backup_freshness` judges the newest verified file by its age and stays AMBER while no copy is off the
+  server. `scripts/restore_drill.sh` restores in a throwaway container of its own — never into the live server.
+- **Tools, all read-first:** `scripts.candle_history` (EVERY bar: disagreements with dates and the hour-shift that
+  explains them, copies against a 5/7/11 h control, gaps by class; SELECT only), `scripts.admin_notice_test`
+  (registration notices to each admin's own bot; rolled back; `--deliver` sends real messages), `scripts.candle_report` (the newest bar of every instrument; timestamps, holes,
   copies, closures; SELECT only), `scripts.health_report` (engines and database, SELECT only),
   `scripts.migrate_user_approval` (ran on the box), `scripts.purge_users` (ran),
   `scripts.security_verify` (the live verification; one rolled-back transaction; `--deliver` sends one real
@@ -1373,7 +1380,9 @@ this is the summary a window working on anything else needs.
 - **The runbook for all of it:** `docs/RUNBOOK_USER_APPROVAL_5223.md` — W1, S1–S8, P1, T1, the 5.224 line, and
   "VERIFICATION BEFORE THE MERGE" (V1–V7), the 5.225 line (F1), and "AFTER 5.225" (G1 production mode, G2 the
   sweep read twice, G3 the corrected tools from the image, G4 the exceptions and the host web server, G5 a
-  nightly backup — on his word only).
+  nightly backup — on his word only), and "AFTER 5.225 — THE SIX ITEMS" (H1 backup witness, H2 install, H3 the
+  sweep, H4 exceptions / host web server / headers / settings, H5 the candle history audit, H6 admin Telegram,
+  H7 restore drill and page timings).
 - **Laws these two days paid for** (15y and 15z have the stories): a menu is not a gate · a default is a
   decision nobody made · stopping the consequence is not stopping the cause · a check that can say "no" needs a
   control that proves it can say "yes" (the DNS reader refused gmail.com in a sandbox; the verification tool

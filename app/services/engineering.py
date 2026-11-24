@@ -563,7 +563,67 @@ def check_news_feed_age(db: Session) -> tuple[str, str, list]:
                      f"next 24h · v7 asks this feed on every alert"), []
 
 
+BACKUP_DIR_ENV = "BB_BACKUP_DIR"           # where the app container sees the host's backups/nightly (read-only mount)
+BACKUP_LATE_H = 26                         # one night missed
+BACKUP_DEAD_H = 50                         # two nights missed: an incident
+
+
+def check_backup_freshness(db: Session) -> tuple[str, str, list]:
+    """v5.226 — is there a VERIFIED database backup from last night, and is a copy off this server?
+
+    Why a watcher and not only the job's own message. On 2026-11-24 the box turned out to have no scheduled
+    backup at all — nothing had failed, the job simply did not exist, and nothing can report its own absence.
+    So this judges the backup the way every feed here is judged: by the AGE of the newest verified file
+    (`scripts/backup.sh` renames a dump to `brotherbot-*.dump` only after `pg_restore --list` has read it),
+    never by "the job said OK". It reads the directory and LAST.json; it runs nothing and writes nothing.
+
+    UNKNOWN — never GREEN — when no nightly backup has ever been recorded. AMBER when the backup is good but
+    exists only on the server it backs up: that is one disk failure from having none, and it is not a pass.
+    Proving a dump RESTORES is `scripts/restore_drill.sh`; this watcher does not claim it."""
+    import json
+    import os
+    from pathlib import Path
+
+    root = Path(os.environ.get(BACKUP_DIR_ENV, "/backups/nightly"))
+    dumps = sorted(root.glob("brotherbot-*.dump"), key=lambda p: p.stat().st_mtime, reverse=True) if root.is_dir() else []
+    last = {}
+    try:
+        last = json.loads((root / "LAST.json").read_text())
+    except (OSError, ValueError):
+        last = {}
+    if not dumps and not last:
+        return "UNKNOWN", (f"no nightly backup has ever been recorded in {root} — the job is not installed "
+                           f"(runbook H2) or its directory is not mounted. Hand-made pre-release dumps are not judged here"), []
+    spec = lambda title, evidence: [{"service": "platform", "symbol": "", "title": title, "evidence": evidence}]  # noqa: E731
+    if last and last.get("ok") is False:
+        why = str(last.get("reason") or "no reason recorded")[:300]
+        return "RED", f"the last backup run FAILED ({last.get('finished', '?')}): {why}", spec(
+            "nightly database backup failed", f"backups/nightly/LAST.json: {why}")
+    if not dumps:
+        return "RED", f"LAST.json reports a backup but {root} holds no verified dump", spec(
+            "nightly backup file is missing", f"LAST.json names {last.get('file')}; no brotherbot-*.dump exists in {root}")
+    newest = dumps[0]
+    age_h = (time.time() - newest.stat().st_mtime) / 3600
+    size = f"{newest.stat().st_size / 1048576:.0f} MB"
+    what = f"{newest.name} · {size} · {age_h:.1f} h old · {len(dumps)} kept"
+    if age_h > BACKUP_DEAD_H:
+        return "RED", f"newest verified backup is {age_h:.0f} h old — two nights missed: {what}", spec(
+            "no database backup for two nights", f"newest verified dump {newest.name} is {age_h:.0f} h old (limit {BACKUP_DEAD_H} h); "
+            f"the job is not running or is failing before it can say so — read backups/nightly/backup.log and `crontab -l`")
+    if age_h > BACKUP_LATE_H:
+        return "AMBER", f"newest verified backup is {age_h:.0f} h old — last night's run is missing: {what}", []
+    offsite = str(last.get("offsite") or "")
+    if offsite.startswith("FAILED"):
+        return "AMBER", f"backup verified, but the OFF-SITE copy failed: {offsite[:160]} · {what}", spec(
+            "off-site backup copy failed", f"backups/nightly/LAST.json: {offsite[:300]}")
+    if not offsite.startswith("OK"):
+        return "AMBER", (f"backup verified ({what}) — but it exists ONLY on the server it backs up: a lost disk loses "
+                         f"both. Off-site copy: not configured (backups/offsite.env)"), []
+    return "GREEN", f"verified and copied off the server: {what} · read as an archive by pg_restore, sha256 recorded", []
+
+
 CHECKS = {
+    "backup_freshness": check_backup_freshness,
     "candle_freshness": check_candle_freshness,
     "news_feed_age": check_news_feed_age,
     "bias_coverage": check_bias_coverage,
