@@ -196,4 +196,11 @@ correction is only ever IC Markets' own bar, sent again by the reporter.
   same dates, the same size and the same direction, and comes from the same reporter rule — but "the same shape"
   is not a witness. The bot side's terminal reading for one instrument of each class (their note §4.1) is still
   owed before a re-send is asked.
+- **Three candle stores, never mixed** (Shyam, the same evening: "Stock and crypto hunter read candle from Binance
+  only"). Read from the code: the main `candles` table is IC Markets' MT5 feed and is what the Desk, the Terminal,
+  the lanes and v7 read — it is the ONLY table this report audits and the only one the clock fault touches. The
+  Crypto Hunter keeps its own `ch_candles` from Binance (stamped in UTC by the exchange; not affected). The Stock
+  Hunter keeps its own `sh_bars`; its providers in the code are Alpaca and Massive (or the synthetic market when
+  no key is set) — there is no Binance provider for it, and which one the box uses is a line of `.env` this side
+  has not read. Neither hunter imports the main candle model: they do not read the MT5 table and cannot write it.
 
