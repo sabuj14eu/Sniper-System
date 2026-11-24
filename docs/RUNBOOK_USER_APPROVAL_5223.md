@@ -833,6 +833,60 @@ A line that grants a key is not handed over on the strength of a design. In orde
    box; only then a task at 23:45, as Administrator, whose password Shyam types into the Task Scheduler window and
    nowhere else.
 
+### L1 WAS PASTED (24 Nov, evening) — what it established, and what it did not
+
+Read back in `docs/OPEN_ITEMS.md` (the entry of 21:10 UTC) and `docs/CANDLE_HISTORY_2026-11-24.md` §9. For the
+steps under M: the user is `shyam`; `/srv/brotherbot` and `backups/nightly` are `shyam:shyam` 775; `~/.ssh` is 700
+and holds NO `authorized_keys` yet; the host's Python is 3.12.3; `sshd` shows no `Match` block and no
+`AllowUsers`; the host key is ED25519 `SHA256:YxQ3n9Zgx1lJiboa02PBEE/KRYLZuea9rEWR+KlJtPg`; the last verified
+dump is `brotherbot-20261124-1815.dump`. **Not established:** the checkout's branch, head and version (the top
+of the paste was cut off); the content of `/etc/ssh/sshd_config.d/50-cloud-init.conf` (not readable by `shyam`);
+the Windows box's address (nginx's log is not readable by `shyam` — asked of the bot side instead).
+
+### L2 — before ANY line that changes this box: the checkout, the version, and `sshd` as it really runs (read-only; asks for the `sudo` password once)
+
+Linux box.
+
+```
+cd /srv/brotherbot && echo "== the checkout =="; git rev-parse --abbrev-ref HEAD; git log --oneline -1; git status --short | head -5; echo "== the version the service reports =="; docker compose exec -T app python -c "import app; print(app.__version__)"; docker compose ps --format '{{.Service}} {{.Status}}' | head -8; echo "== sshd, effective =="; sudo sshd -T 2>/dev/null | grep -iE '^(passwordauthentication|permitrootlogin|pubkeyauthentication|authorizedkeysfile|allowusers|allowgroups|kbdinteractiveauthentication) '; echo "== python and the dump =="; command -v python3; cat backups/nightly/LAST.json; echo; echo "== end =="
+```
+
+Correct: the branch and its head, the version (5.226 today), the services, six or seven `sshd` lines, the path of
+`python3`, `LAST.json`, ending `== end ==`. It changes nothing. The 5.227 line and the key's line are written from
+THIS paste. Two of the `sshd` lines are also a plain security reading for Shyam: `permitrootlogin` printed `yes`
+in L1, and if `passwordauthentication` prints `yes` here, root can be tried by password from the internet.
+
+### N1 — AFTER the bot side's pilot (EURUSD 1h re-sent), and not before: what the re-send did (read-only; under a minute)
+
+Linux box.
+
+```
+cd /srv/brotherbot && cat backups/nightly/LAST.json; echo; docker compose exec -T app nice -n 19 python -m scripts.candle_history --symbols EURUSD --runs 40
+```
+
+Correct: any output. It runs from the image already on the box (5.226 has the tool). **Predicted, written before the
+push:** for EURUSD the 4h-against-1h disagreements — 119 four-hour bars late, 595 early on 24 Nov — read 0 or close
+to it; the "stored twice" count on 1h rises from 14 by about one per repaired week, each at a week's first or
+last hour; 15m and 5m are unchanged (they were not sent). If it reads otherwise, nothing else is sent until it is
+explained.
+
+### M — additions from L1 and from the bot side's note of 20:27 UTC (still no block: the address, the public key and 5.227 on the box come first)
+
+- The script reaches the Windows box by `GET /downloads/offsite-pull.ps1` and its `.sha256` (5.227), as the reporter
+  does; the bot side's prepare block downloads to a `.new` name, compares both hashes, and asks PowerShell to
+  PARSE the file without running it. The file is plain ASCII (a test refuses any byte above 127).
+- **Step 2, the key — the bot side's traps, in their words:** `ssh-keygen -N ""` from PowerShell 5.1 passes
+  nothing (the empty argument is dropped) — make the key through `cmd /c` as one quoted line; a key made inside
+  `C:\SignalMeshBackups` inherits the folder's permissions and the Users group can read it — inheritance is
+  removed on the key file AND on the folder, Administrator alone is granted.
+- **Step 3, `known_hosts`:** `StrictHostKeyChecking=yes` matches the NAME. With `-Remote shyam@app.signalmesh.dev`
+  the one line is `app.signalmesh.dev ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIKcJ1n7mOmiAqELfDH14Mf9t4Z7SVTmn7lbQMaSsnKqG`,
+  and `ssh-keyscan -t ed25519 app.signalmesh.dev` on the Windows box must print that key.
+- **Step 4, the key's line:** it creates `/home/shyam/.ssh/authorized_keys` (the file does not exist), mode 600,
+  with ONE line. `from=` takes the Windows box's public address as the bot side states it.
+- Port 5001 on the Windows box has TWO listeners (the service's process and a console copy, both since 18 Oct —
+  the bot side's W3). Nobody signs out of that desktop.
+
 ## IF SOMETHING GOES WRONG
 
 - After S4 and before S5 nothing visible has changed; the columns are inert under the old code.

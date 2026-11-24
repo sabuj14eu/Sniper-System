@@ -1,3 +1,88 @@
+## 2026-11-24 (21:12 UTC by this window's clock) — ✅ L1 IS PASTED AND READ: THE CLOCK IS SETTLED ON BOTH SIDES (25 of 25 bars one hour late); ✅ THE STOP COUNTS AGREE (1 and 6); VIX IS ALREADY DECEMBER'S AT EVERY PROBED STAMP; "NEUTRAL" WAS LIVE (a test holds it). The bot side's second and third notes are answered. 5.227 gained their corrections; still a DRAFT. Nothing on a box was changed; no candle was written, moved or deleted
+
+Shyam's paste of L1 (W1–W5 and the read of the Linux box) and the bot window's third note (stamped 20:58 UTC),
+relayed together. Our answer: `docs/MESSAGE_TO_BOT_SIDE_2026-11-24_C.md`. **One limit of the paste: its top was cut
+off — the checkout's branch and head and the version line are NOT witnessed by it.** Runbook L2 reads them before
+any line that changes the box.
+
+**READ BACK, section by section:**
+- **✅ W1 — the clock.** All 25 of the terminal's one-hour bars are in our table under their four prices, each once,
+  each at the true hour + 1 h (EURUSD, GOLD, US100, NVDA, BTC; five of five each). Step 1 of the candle plan is met
+  for every class from three sides: the terminal's outside events, Binance, our own rows.
+- **✅ W3 — the stop.** v7 signals on record 356 (328 `BSv7`, 28 with no system word); stop on the wrong side: **1**,
+  the same signal; GBPUSD with a stop **6**, on a whole cent **6** (1.33, 1.34, 1.35, 1.34, 1.32, 1.32). Their
+  journal says 1 and 6. Two populations agree — the item of 20:12 is CLOSED on the count; the correction is built
+  and merged on THEIR side (rounds to the instrument's digits; refuses a wrong-side stop on every path), not on
+  the box. **In our records `auto-live-v1` before and after that deploy is two populations** on the five-digit
+  pairs, RIPPLE, USDJPY, SILVER and the indices.
+- **⚠ W3 also showed two things about OUR tables.** (1) **Trade rows of account 52834417 carry no stop: 131
+  tickets, 0 with a stop.** Nothing on the platform can read a v7 stop from a trade row (so `soak`'s
+  stop-widened check has nothing to compare on that account). Whether the reporter does not send it or the mirror
+  does not store it is NOT read — OURS to find; not urgent. (2) The count read the rows whose system column is
+  `v7`; where `lane-live-v3`'s signals sit was not printed. The tool now prints every system column.
+- **W2 and the bot side's W3 — VIX.** At our five stamps before the roll (3 Aug → 10 Nov) our 1h bar equals
+  `VIX_Z6`'s own on five of five and our 15m bar on four of four, on time. In 12–16 Nov, 4h and 1h print December's
+  numbers; 15m and 5m do not (20.27 against 20.02; 23.32 against 21.57). **What we wrote at 20:12 — that
+  re-sending VIX_Z6 would replace a front-month history — is WITHDRAWN: no such history was found.** Why the older
+  fine bars are already December's is not established. Choice A (fine timeframes follow 4h and 1d) is then a
+  repair of about a week on two timeframes; both windows recommend it; **SHYAM's word.** (A fault of our tool: it
+  printed "neither" for 4h — it compared the hour's text and the 4h bar of 14:00 contains 16:00. Corrected.)
+- **W4 — the paper cells (counts; means without intervals; paper is never a gate authority).** In the three days
+  v7 traded, `scalp-v1` SELL with-trend on GOLD and US100: 25 plans, 0 wins (v7: 4 trades, 0 wins) — the same
+  market seen twice, on 2–3 distinct days, under the 20-day floor: a note. The cell over 30 days: GOLD 100 plans
+  +0.09 R, US100 100 −0.04 R, SILVER 120 +0.91 R. **The neutral question, `scalp-v1`, three instruments, all time:**
+  SELL — WITH 844 +0.32 R · AGAINST 323 −0.07 R · NEUTRAL 374 +0.42 R · NOT VALID 178 +0.04 R; BUY — WITH 380
+  −0.07 R · AGAINST 668 +0.26 R · NEUTRAL 372 −0.27 R · NOT VALID 142 +0.14 R. NEUTRAL is the best SELL cell and the
+  worst BUY cell: "should NEUTRAL block?" is not one rule. **⚠ A NOTE, NOT A FINDING, sent to the bot side:** the
+  with / against numbers the bias gate was written from on 21 Nov are the SELL lines; for BUY the same table reads
+  the other way on all three instruments (against +0.22 / +0.40 / +0.17; with −0.18 / −0.09 / +0.01). One
+  autumn, one population, no intervals. Nothing is asked to change. OURS: put the interval beside each mean
+  before anyone reads a difference.
+- **W5 — what we hold** (`docs/CANDLE_HISTORY_2026-11-24.md` §9, the whole table). EURUSD 1h: 11,860 bars from
+  **2024-12-30 04:00 UTC** — the pilot's depth. 5m reaches back only to mid-October 2026 on every instrument.
+  Four series are longer than one ask of the terminal: BTC 1h and 15m, SILVER 1h and 15m.
+- **L — the box.** `shyam`; no `authorized_keys` file yet; host key ED25519
+  `SHA256:YxQ3n9Zgx1lJiboa02PBEE/KRYLZuea9rEWR+KlJtPg`; `sshd` without a `Match` block; Python 3.12.3; the dump of
+  18:15 UTC verified (830,087,196 bytes). NOT read: `50-cloud-init.conf`; the Windows box's address (nginx's log
+  is not readable by that user). **A hardening note for SHYAM, not a fault:** `PermitRootLogin yes` is set, and
+  whether a password is accepted is in the file that could not be read — L2 prints both.
+
+**FROM THE BOT SIDE'S TWO NOTES, recorded:**
+- **✅ "WAS NEUTRAL LIVE?" — yes, by construction.** They took back "the platform SAID neutral" (their side did not
+  record the freshness). Our route gives a bias WORD only when the bias passed `scanner.bias_freshness`; a stale
+  or absent bias leaves it as no word at all. So the nine are NEUTRAL, all nine.
+  Proof: `tests/test_bias_word_5227.py` (the route itself, three words, both directions, and no row).
+- **Their corrections to our pull script, all taken (5.227):** plain ASCII — PowerShell 5.1 would not have parsed
+  it (five long dashes inside strings read as closing quotes); the full path to `ssh.exe`; served at
+  `/downloads/offsite-pull.ps1` with its `.sha256`, as the reporter. Their three set-up traps are in the runbook.
+- **Paging works on the terminal** (XAGUSD 1h 66,401 bars to 2002; BTCUSD 1h 76,310 to 2011), so our label is
+  "older than one ask reaches", not "older than the terminal serves". The reporter's `backfill` cannot page: OUR
+  file. **Reporter 1.12.2 (a start position and a floor date) is built AFTER the pilot, on purpose** — the pilot
+  checks the live reporter against the file we serve.
+- **SILVER-RISK-5X (theirs; a sizing decision of SHYAM's):** v7's `risk_money` on a SILVER row is five times the
+  broker's result. **No R by money on a SILVER card**, and SILVER weighs a fifth of the others in any sum of v7's
+  net. The nine fills are within 0.2 ATR of the reference (seven) or a fifth of an ATR worse (the two first bars
+  after the weekend): R by price is usable on those rows.
+- Built and merged on their side, not on the box: the stop correction; `bias_why` and `bias_class` (WITH, AGAINST,
+  NEUTRAL, NOT VALID, and NOT READ on their side only). The bridge: port 5001 has TWO listeners (service and a
+  console copy); which answers an order is not known. The journal is one journal: 301 close rows, 122 wins,
+  −836.51. The pause is witnessed (four losses in a row; lifts at the next UTC day).
+
+**5.227 — still draft pull request 137, with these additions:** `offsite_pull.ps1` in ASCII and by full path;
+`/downloads/offsite-pull.ps1` and its hash; `reply_witness` W2's 4h label and every system column in W3;
+`tests/test_bias_word_5227.py`. No schema change, no gate, no candle, no reporter change.
+
+**OPEN, each with its owner — nothing here needs a paste tonight:**
+- **SHYAM's words, each at its time:** merge 5.227 (then L2, then its line) · the pilot (the bot side runs it;
+  EURUSD 1h from 2024-12-30 04:00 UTC; N1 after it) · VIX A or B (A recommended by both) · `record_reactions`.
+- **BOT SIDE:** the Windows box's public address · `ssh-keyscan` beside our fingerprint · the pilot's block · the
+  broker's contract for XAGUSD · their own deploy.
+- **OURS:** the key's line and the M blocks (after the address, the public key and 5.227 on the box) · N1's
+  reading · the leftovers' rule (after the pilot) · reporter 1.12.2 (after the pilot) · intervals in the paper
+  cut · why v7's trade rows carry no stop · `record_reactions` (on his word).
+- Unchanged: K0b · the Telegram token under #4 · K6 and K7 on a Saturday · `evidence/context` profiling · the
+  hunters in the deploy line.
+
 ## 2026-11-24 (20:12 UTC by this window's clock) — THE BOT SIDE REPLIED (Shyam's relay: "Please solve"). A FAULT OF OURS: THE GBPUSD STOP WAS NEVER "BREAK-EVEN" — it was PLACED on the wrong side. BUILT: 5.227, a DRAFT (the health report fails the row again; the backup key opens ONE door; `reply_witness`, read-only). ONE PASTE IS OWED: runbook L1. Nothing on a box was changed; no candle was written, moved or deleted
 
 A note on the time: this window's clock read 19:58 UTC when the bot side's note stamped "20:15 UTC" arrived, so the

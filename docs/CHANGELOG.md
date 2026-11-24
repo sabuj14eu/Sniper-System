@@ -45,11 +45,25 @@ relayed the same evening with the words "Please solve".
   cell and the Evidence word beside it; for 22–24 Nov, the last 30 days with and without the clock-change week,
   and all time. W5: first bar, last bar and count of every 1h, 15m and 5m series — the depth a re-send should
   reach. It SELECTs and prints; a test counts four tables before and after and searches the file for a write.
+- **Added the same evening, after the bot side read the draft and the box answered L1 (still the draft):**
+  - `scripts/offsite_pull.ps1` is **plain ASCII**. Windows PowerShell 5.1 reads a script without a byte-order mark
+    in the machine's code page; the long dash is E2 80 94 there and 0x94 is a curly quote it takes as a double
+    quote, so five `Fail "…"` strings ended early and the file would not have parsed (the bot side read the bytes).
+    A test refuses any byte above 127. It also calls `ssh.exe` by its full path, not a scheduled task's PATH.
+  - **`GET /downloads/offsite-pull.ps1` and `.sha256`** (`_AGENT_FILES`): the Windows box has no checkout, and a
+    file reaches it the way the reporter does, with the hash computed from the same bytes. The script holds no
+    secret. Served as `text/plain`.
+  - `scripts/reply_witness.py`: W2 now asks whether the bar that holds the high CONTAINS December's hour (on the
+    box it called the 4h bar of 13 Nov 14:00, high 20.02, "neither" — the label was wrong, the data was not); W3
+    prints every system column with its count, so no row is silently outside it.
+  - `tests/test_bias_word_5227.py`: the desk route gives a bias word — neutral, bullish or bearish — only when
+    the bias is LIVE; a stale or absent bias leaves the route with no word. It answers the bot side's question
+    about its nine "neutral" reads, and it is the join their new `bias_class` rests on.
 - **What this release does NOT do.** It does not fix the slow sweep (`reaction.record_reactions` — still on
   Shyam's word); it does not send, move or delete a candle; it does not install the off-site pull (the
   `authorized_keys` line is written only after the Linux box's own `sshd` has been read — runbook L1).
-- **Tests:** `tests/test_offsite_door_5227.py` (26), `tests/test_reply_witness_5227.py` (7),
-  `tests/test_followup_5226.py` (one rewritten). Full suite: 2,109 passed.
+- **Tests:** `tests/test_offsite_door_5227.py` (27), `tests/test_reply_witness_5227.py` (7),
+  `tests/test_followup_5226.py` (one rewritten), `tests/test_bias_word_5227.py` (4). Full suite: 2,114 passed.
 
 ## 5.226 — a nightly backup that is verified, counted and watched; a restore drill in its own container; the candle history audit; the admin notice test
 

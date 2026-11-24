@@ -1434,6 +1434,32 @@ this is the summary a window working on anything else needs.
 - **Standing words, unchanged:** no PR subscription, no check-ins; merge only when he says merge; one paste per
   step, no placeholders; a command only after a read-only witness; `record_reactions` waits for his word.
 
+## 15ac. ADDENDUM — 2026-11-24, 21:12 UTC by this window's clock: L1 IS READ; TWO MORE NOTES FROM THE BOT SIDE ARE ANSWERED. READ THIS ONE FIRST, THEN THE TOP ENTRY OF OPEN_ITEMS
+
+- **State.** 5.227 is still draft pull request 137 (now with the bot side's corrections to the pull script, its
+  download route, and a test of the bias word). The box prints 5.226 as of the last paste that showed a version;
+  L1's paste had its top cut off, so **the checkout's branch and head are not witnessed since 18:2x UTC**. Runbook
+  L2 reads them; no line that changes the box is written before it.
+- **Settled this evening, each with its proof in the top entry of OPEN_ITEMS:** the candle clock (25 of 25 bars one
+  hour late, three sides agree); the stop counts (1 and 6, two populations); that the nine "neutral" reads were
+  LIVE neutral (`tests/test_bias_word_5227.py`); that VIX's fine history is already December's wherever probed.
+- **Waiting on Shyam's word, in no fixed order:** merge 5.227 → L2 → its line; the pilot re-send (EURUSD 1h from
+  2024-12-30 04:00 UTC, run by the bot side; N1 after it); VIX A or B; `record_reactions`.
+- **Waiting on the bot side:** the Windows box's public address (for `from=`), and `ssh-keyscan` beside our
+  fingerprint. Without the address the key's line cannot be written.
+- **Three more things the evening taught:**
+  1. *Send the other side your bytes, not your description.* The bot side read `offsite_pull.ps1` byte by byte and
+     found it would not parse on PowerShell 5.1 (a long dash inside a string). We had no Windows and said so;
+     saying "untested" did not find the fault — a reader did. A file meant for a machine we cannot run on goes to
+     whoever can read it for that machine, before it is called written.
+  2. *A tool's own label is a claim and can be wrong while its data is right.* `reply_witness` printed "neither"
+     for VIX 4h because it compared the text of an hour with a four-hour bar. Read the numbers on the line, not
+     the word at its end; and a comparison across timeframes asks "contains", never "equals".
+  3. *Two notes of ours predicted a difference that the rows did not show* (VIX before the roll). The paragraph
+     was withdrawn the same hour. A prediction written before a read is worth having exactly because it can lose.
+- **Do not change the reporter before the pilot** (the pilot's block compares the live reporter with the file we
+  serve). Reporter 1.12.2 — paging and a floor date in `backfill` — is the first job after N1 is read.
+
 ## 16. PASTE THIS AS THE FIRST MESSAGE OF THE NEW WINDOW (written for v5.200, 2026-11-10; the box is at 5.201 — read §15b, and for the two defined jobs use docs/NEXT_WINDOW_PROMPTS.md instead)
 
 > You are continuing the PLATFORM session for the Brother Bot / Sniper System (SignalMesh) — the UI side, plus

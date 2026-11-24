@@ -150,3 +150,20 @@ def test_the_windows_script_speaks_only_the_three_words_and_never_scp():
                  "RedirectStandardOutput = $true", "BaseStream.CopyTo($fs)", "Test-Path $KnownHosts"):
         assert must in code, must
     assert " > " not in code                         # PowerShell 5.1's redirection re-encodes bytes as text
+    assert 'System32\\OpenSSH\\ssh.exe' in code and '$psi.FileName = $SshExe' in code     # not the task's PATH
+
+
+def test_the_windows_script_is_plain_ascii_and_is_served_with_its_hash(client):
+    """Windows PowerShell 5.1 reads a script without a byte-order mark in the machine's code page. The long dash
+    the first draft carried is E2 80 94 there, and 0x94 is a curly quote PowerShell takes as a double quote: five
+    strings ended early and the file would not have parsed (the bot side read the bytes, 24 Nov). And the file
+    reaches that box by the platform's own download route, with the hash computed from the same bytes."""
+    raw = (ROOT / "scripts" / "offsite_pull.ps1").read_bytes()
+    high = [(i, b) for i, b in enumerate(raw) if b > 127]
+    assert not high, f"non-ASCII bytes at {high[:5]}"
+    assert b"\r" not in raw
+    r = client.get("/downloads/offsite-pull.ps1")
+    assert r.status_code == 200 and r.content == raw and r.headers["content-type"].startswith("text/plain")
+    assert "offsite_pull.ps1" in r.headers.get("content-disposition", "")
+    h = client.get("/downloads/offsite-pull.ps1.sha256")
+    assert h.status_code == 200 and h.text.strip() == hashlib.sha256(raw).hexdigest()

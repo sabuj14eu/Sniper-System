@@ -149,6 +149,11 @@ _AGENT_FILES = {
                         "mt5_reporter.py"),
     "sniper-executor.py": ("agents/sniper_executor/sniper_executor.py",
                            "sniper_executor.py"),
+    # v5.227 — the second server's backup pull. The Windows box has no checkout;
+    # a file reaches it the way the reporter does (the bot side, 24 Nov), and its
+    # prepare block compares these bytes with the hash served beside them. The
+    # script holds no secret: the address and the key's path are parameters.
+    "offsite-pull.ps1": ("scripts/offsite_pull.ps1", "offsite_pull.ps1"),
 }
 
 
@@ -176,7 +181,8 @@ def _agent_file(url_name: str):
     path, disk_name, error = _agent_path(url_name)
     if error:
         return PlainTextResponse(error + "\n", status_code=404)
-    return FileResponse(path, media_type="text/x-python", filename=disk_name)
+    media = "text/plain" if disk_name.endswith(".ps1") else "text/x-python"
+    return FileResponse(path, media_type=media, filename=disk_name)
 
 
 def _agent_sha256(url_name: str):
@@ -213,3 +219,15 @@ def download_executor():
 @router.get("/downloads/sniper-executor.py.sha256")
 def download_executor_sha256():
     return _agent_sha256("sniper-executor.py")
+
+
+@router.get("/downloads/offsite-pull.ps1")
+def download_offsite_pull():
+    """The Windows box's backup pull (`scripts/offsite_pull.ps1`), plain ASCII.
+    It can do nothing without a key that the Linux box ties to one program."""
+    return _agent_file("offsite-pull.ps1")
+
+
+@router.get("/downloads/offsite-pull.ps1.sha256")
+def download_offsite_pull_sha256():
+    return _agent_sha256("offsite-pull.ps1")

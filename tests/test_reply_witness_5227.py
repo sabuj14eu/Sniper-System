@@ -3,6 +3,7 @@
 Each test builds the rows the box is expected to hold (or the rows that would prove the claim wrong) and reads the
 line the tool prints. The tool must never write: the last test counts every table before and after.
 """
+import re
 from datetime import datetime, timedelta, timezone
 
 from app.database import SessionLocal
@@ -77,6 +78,14 @@ def test_vix_says_which_timeframe_prints_decembers_numbers(client, capsys):
         assert "highest high 20.02 in the bar of 13 Nov 16:00" in one_h and "BOTH numbers are VIX_Z6's" in one_h
         assert "highest high 20.33" in fifteen and "NEITHER number is VIX_Z6's" in fifteen
         assert "VIX 5m  holds no bar" in out
+        # the 4h bar that CONTAINS December's hour (the first run on the box called this "neither")
+        four = Candle(symbol="VIX", tf="4h", ts=rw._dt("2026-11-13 14:00"), open=19.9, high=20.02, low=19.7, close=19.95)
+        db.add(four)
+        db.commit()
+        rows.append(four)
+        out4 = _run(capsys, "W2")
+        line4 = next(ln for ln in out4.splitlines() if ln.strip().startswith("VIX 4h "))
+        assert "bar of 13 Nov 14:00" in line4 and "the first window is VIX_Z6's" in line4 and "NEITHER" not in line4
         assert "VIX 2026-10-01 14:00 UTC · 1h 17.10 / 17.40 / 17.00 / 17.25 · 15m no bar" in out
     finally:
         for r in rows:
@@ -105,9 +114,9 @@ def test_a_wrong_side_stop_and_the_whole_cent_stops_are_counted_from_the_mirror(
         wrong = [ln for ln in out.splitlines() if ln.strip().startswith("RW-")]
         assert any("RW-GBP-WRONG BUY entry 1.32977 sl 1.33" in ln for ln in wrong)
         assert "RW-V18-WRONG" not in out                                   # the brain's rows are not v7's
-        import re
-
-        n_wrong = int(re.search(r"stop on the WRONG side of the entry: (\d+)", out).group(1))
+        col = next(ln for ln in out.splitlines() if "by the system COLUMN" in ln)
+        assert re.search(r"v18 \d+ · [1-9]", col) and re.search(r"v7 \d+ · [1-9]", col)   # … but no system is outside the count
+        n_wrong = int(re.search(r"of the v7 rows, stop on the WRONG side of the entry: (\d+)", out).group(1))
         gbp, cent = map(int, re.search(r"GBPUSD signals with a stop: (\d+) · on a whole cent: (\d+)", out).groups())
         assert n_wrong >= 1 and gbp >= 3 and cent >= 2 and gbp - cent >= 1
     finally:

@@ -77,6 +77,7 @@ V3_FROM, V3_TO = "2026-11-22 00:00", "2026-11-25 00:00"
 LUCK, JUDGE, DAYS_FLOOR = 20, 100, 20
 
 FINE_TFS = ("1h", "15m", "5m")
+TF_SECONDS = {"5m": 300, "15m": 900, "1h": 3600, "4h": 14400}
 
 
 def _dt(text: str) -> datetime:
@@ -231,11 +232,16 @@ def w2(db, Candle) -> None:
         top_ts, top = max(((_aware(t), h) for t, h in rows), key=lambda x: x[1])
         in_hour = [h for (h,) in db.query(Candle.high).filter(Candle.symbol == "VIX", Candle.tf == tf, Candle.ts >= hour,
                                                               Candle.ts < hour + timedelta(hours=1)).all()]
-        same_high = abs(top - VIX_Z6_HIGH) <= VIX_TOL and top_ts.strftime("%Y-%m-%d %H") == VIX_Z6_HIGH_HOUR[:13]
+        # The bar that holds the high must CONTAIN December's hour — on 4h that is a bar opened up to four hours
+        # before it. (The first run, 24 Nov, compared the hour's text and so called the 4h bar of 13 Nov 14:00,
+        # high 20.02, "neither": it contains the hour 16:00. A fault of this tool's label, not of the data.)
+        z6_hour = _dt(VIX_Z6_HIGH_HOUR)
+        same_high = abs(top - VIX_Z6_HIGH) <= VIX_TOL and top_ts <= z6_hour < top_ts + timedelta(seconds=TF_SECONDS[tf])
         second = (f"{max(in_hour):.2f}" if in_hour else "no bar") if tf != "4h" else "not read on 4h"
         same_hour = bool(in_hour) and tf != "4h" and abs(max(in_hour) - VIX_Z6_HOUR_HIGH) <= VIX_TOL
-        word = ("BOTH numbers are VIX_Z6's" if same_high and same_hour else
-                "the first window is VIX_Z6's" if same_high else
+        word = ("the first window is VIX_Z6's (the 16 Nov hour is not read on 4h)" if same_high and tf == "4h" else
+                "BOTH numbers are VIX_Z6's" if same_high and same_hour else
+                "the first window is VIX_Z6's, the 16 Nov hour is NOT" if same_high else
                 "the 16 Nov hour is VIX_Z6's, the first window is NOT" if same_hour else
                 "NEITHER number is VIX_Z6's — another contract, or another clock")
         line(f"VIX {tf:<3} {len(rows):>4} bars · highest high {top:.2f} in the bar of {top_ts:%d %b %H:%M} UTC · "
@@ -264,7 +270,14 @@ def w3(db, Signal, Trade, MT5Account) -> None:
             wrong.append(s)
     line(f"signals mirrored from v7, all time: {len(sigs)} · by the payload's own system word: "
          + (" · ".join(f"{k} {v}" for k, v in sorted(by_system.items())) or "none"))
-    line(f"of those, stop on the WRONG side of the entry: {len(wrong)}")
+    every = (db.query(Signal.system, Signal.direction, Signal.entry, Signal.sl).all())
+    by_col: dict = defaultdict(lambda: [0, 0])
+    for system, direction, entry, sl in every:
+        by_col[system or "(empty)"][0] += 1
+        by_col[system or "(empty)"][1] += 1 if wrong_side(direction, entry, sl) else 0
+    line("every signal on record, by the system COLUMN (rows · stop on the wrong side): "
+         + " · ".join(f"{k} {v[0]} · {v[1]}" for k, v in sorted(by_col.items())))
+    line(f"of the v7 rows, stop on the WRONG side of the entry: {len(wrong)}")
     for s in wrong[:12]:
         line(f"   {s.signal_id} {s.direction} entry {s.entry} sl {s.sl} tp1 {s.tp1} · {s.status} · {str(s.created_at)[:19]}")
     gbp = [s for s in sigs if s.symbol == "GBPUSD" and s.sl]
