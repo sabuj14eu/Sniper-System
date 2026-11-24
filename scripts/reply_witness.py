@@ -23,6 +23,17 @@ nothing, deletes nothing, moves no stamp, calls no engine, and sends nothing.
   W5 · WHAT WE HOLD ON 1h, 15m AND 5m — first bar, last bar and count per instrument: the depth a re-send
        should reach, and no deeper.
 
+ADDED THE SAME NIGHT (5.229), each for one question the evening left open — run them alone with `--only W6,W7,W8`:
+
+  W6 · THE BROKER'S CONTRACT AS OUR TABLE HOLDS IT (`instrument_specs`, fed by the reporter's heartbeat): the bot
+       side asked for eleven instruments it never laid beside the broker, to check v7's table of constants.
+  W7 · EVERY SIGNAL OF THIRTY DAYS WITH ITS STOP ON THE WRONG SIDE, with what the SENDER's own row says about it:
+       the payload's `risk` beside |entry − sl|, its event and status words, and every post of that signal with
+       the stop each one carried. A stop that differs from post to post was moved; one that never differs was
+       placed. Read from the sender's rows — the shape alone decided this wrongly once already.
+  W8 · WHAT THE REACTION RECORDER STILL MEASURES EVERY SWEEP (5.228 skips what nothing can change): the pairs it
+       would measure now, by reason, with the seconds each group costs. It measures and DISCARDS — nothing is added.
+
 PAPER LANES ARE A HYPOTHESIS GENERATOR, NEVER A GATE AUTHORITY (the constitution). W4 prints counts; under 20
 plans a cell is luck, under about 100 it is too few to judge, and a cell born on fewer than 20 distinct days does
 not speak whatever its n. Nothing here is a verdict, and nothing reads this output but a person.
@@ -155,7 +166,7 @@ def wrong_side(direction: str, entry, sl) -> bool:
 
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description="the platform's counts beside the bot side's note of 24 Nov — read-only")
-    ap.add_argument("--only", default="", help="comma-separated sections to print (W1,W2,W3,W4,W5); default all")
+    ap.add_argument("--only", default="", help="comma-separated sections to print (W1 … W8); default all")
     args = ap.parse_args(argv)
     only = {s.strip().upper() for s in args.only.split(",") if s.strip()}
 
@@ -181,10 +192,16 @@ def main(argv=None) -> int:
             w4(db, L, func, now)
         if not only or "W5" in only:
             w5(db, Candle, func)
+        if not only or "W6" in only:
+            w6(db, canonical_symbol)
+        if not only or "W7" in only:
+            w7(db, Signal, now)
+        if not only or "W8" in only:
+            w8(db, now)
     finally:
         db.rollback()
         db.close()
-    print("\nNothing was written. Paste everything above.")
+    print(f"\nNothing was written. Paste everything above. (version {app_pkg.__version__} · {now:%Y-%m-%d %H:%M} UTC)")
     return 0
 
 
@@ -382,6 +399,183 @@ def w5(db, Candle, func) -> None:
             (f"{tf} {table[sym][tf][0]:>6} from {table[sym][tf][1]:%Y-%m-%d %H:%M} to {table[sym][tf][2]:%Y-%m-%d %H:%M}"
              if tf in table[sym] else f"{tf} none") for tf in FINE_TFS))
     line(f"{len(table)} instruments · stamps are the ones STORED (UTC as this platform holds them, late weeks included)")
+
+
+# ── the sections added the same night (5.229) ───────────────────────────
+
+W6_BROKER_NAMES = ("BTCUSD", "ETHUSD", "LTCUSD", "XRPUSD", "USDJPY", "EURUSD", "GBPUSD", "AUDUSD", "NZDUSD", "USDCAD",
+                   "USDCHF", "XAGUSD", "XAUUSD", "USTEC")       # the bot side's eleven, then the three it has witnessed
+W7_DAYS = 30
+W7_POSTS = 14
+RISK_TOL = 0.02                                    # the payload's `risk` and |entry − sl| within 2 % are the same number
+
+
+def stop_history(posts: list[dict]) -> dict:
+    """What a signal's own posts say about its stop. `posts` are the payloads received for one signal_id, oldest
+    first. distinct = the different stops it was posted with, in order of first appearance."""
+    seen = []
+    for p in posts:
+        sl = p.get("sl")
+        try:
+            sl = float(sl)
+        except (TypeError, ValueError):
+            continue
+        if not any(_same(sl, x) for x in seen):
+            seen.append(sl)
+    word = ("no post of it is on record" if not posts else
+            "no post carried a stop" if not seen else
+            "ONE stop on every post — the stop as it was first sent" if len(seen) == 1 else
+            f"{len(seen)} different stops across its posts — it was MOVED after the first")
+    return {"posts": len(posts), "distinct": seen, "word": word}
+
+
+def risk_word(entry, sl, risk) -> str:
+    """The sender's own `risk` (the plan's stop distance) beside the distance this row shows."""
+    try:
+        shown, said = abs(float(entry) - float(sl)), float(risk)
+    except (TypeError, ValueError):
+        return "the payload states no risk"
+    if said <= 0:
+        return "the payload states no risk"
+    if abs(shown - said) <= RISK_TOL * max(said, shown):
+        return f"payload risk {said:g} = |entry − sl| {shown:g}: this IS the plan's own stop distance"
+    return f"payload risk {said:g} ≠ |entry − sl| {shown:g}: the stop on this row is NOT the plan's original"
+
+
+def w6(db, canonical_symbol) -> None:
+    head("W6 · the broker's contract as `instrument_specs` holds it (the reporter's heartbeat writes it; nothing is typed)")
+    from app.models.trading import InstrumentSpec
+
+    rows = db.query(InstrumentSpec).order_by(InstrumentSpec.symbol, InstrumentSpec.server).all()
+    by_symbol: dict = defaultdict(list)
+    for r in rows:
+        by_symbol[r.symbol].append(r)
+    line(f"rows in the table: {len(rows)} · symbols: {len(by_symbol)} · servers: "
+         + (", ".join(sorted({r.server or '(not stated)' for r in rows})) or "none"))
+    for name in W6_BROKER_NAMES:
+        sym = canonical_symbol(name)
+        got = by_symbol.get(sym, [])
+        if not got:
+            line(f"{name:<7} ({sym}) NO ROW — never witnessed here; it is not sized on this platform")
+            continue
+        for r in got:
+            line(f"{name:<7} ({sym}) contract {r.contract_size:g} · digits {r.digits} · lot min {r.volume_min} step "
+                 f"{r.volume_step} · profit currency {r.quote_ccy or '?'} · as the terminal names it "
+                 f"{r.broker_symbol or '?'} · server {r.server or '?'} · witnessed {str(_aware(r.witnessed_at))[:16]} "
+                 f"by {r.source or '?'}")
+    line("READ: contract size is units per lot. Money per 1.00 of price per lot = contract size × the profit "
+         "currency's worth in the account's currency — this table holds no tick value, and says so.")
+
+
+def w7(db, Signal, now: datetime) -> None:
+    head(f"W7 · signals of the last {W7_DAYS} days with the stop on the wrong side of the entry — what the sender's own rows say")
+    from app.models.platform import WebhookLog
+
+    since = now - timedelta(days=W7_DAYS)
+    rows = (db.query(Signal).filter(Signal.created_at >= since, Signal.direction.in_(("BUY", "SELL")),
+                                    Signal.entry.isnot(None), Signal.sl.isnot(None)).order_by(Signal.created_at).all())
+    wrong = [r for r in rows if wrong_side(r.direction, r.entry, r.sl)]
+    by_sys: dict = defaultdict(lambda: [0, 0])
+    for r in rows:
+        by_sys[r.system or "(empty)"][0] += 1
+    for r in wrong:
+        by_sys[r.system or "(empty)"][1] += 1
+    line("by system (signals with an entry and a stop · of them on the wrong side): "
+         + " · ".join(f"{k} {v[0]} · {v[1]}" for k, v in sorted(by_sys.items())))
+    if not wrong:
+        line("none on the wrong side")
+        return
+    for r in wrong[:10]:
+        p = r.raw_payload if isinstance(r.raw_payload, dict) else {}
+        print(f"\n  {r.signal_id} · system {r.system} · {r.direction} entry {r.entry} sl {r.sl} tp1 {r.tp1} tp2 {r.tp2}")
+        line(f"   stored {str(_aware(r.created_at))[:19]} UTC · status {r.status or '-'} · outcome {r.outcome or '-'} · "
+             f"grade {r.grade or '-'} · tf {r.tf or '-'}")
+        line("   the payload's own words: " + " · ".join(
+            f"{k} {str(p.get(k))[:40]}" for k in ("event", "plan_status", "plan_kind", "status", "outcome", "risk", "rr",
+                                                  "level", "level2", "price", "ticket", "lot", "ea_version", "account_mode")
+            if p.get(k) not in (None, "")) or "   the payload's own words: none of the known keys")
+        line("   " + risk_word(r.entry, r.sl, p.get("risk")))
+        lo = _aware(r.created_at) - timedelta(hours=2)
+        logs = (db.query(WebhookLog.payload, WebhookLog.created_at)
+                .filter(WebhookLog.endpoint == "/webhooks/brain/signal", WebhookLog.created_at >= lo,
+                        WebhookLog.created_at <= lo + timedelta(days=4)).order_by(WebhookLog.created_at).all())
+        posts = [(pl, at) for pl, at in logs if isinstance(pl, dict) and str(pl.get("signal_id") or "") in
+                 (r.signal_id, r.signal_id.split(":", 1)[-1])]
+        hist = stop_history([pl for pl, _ in posts])
+        line(f"   posts of this signal on record: {hist['posts']} · {hist['word']}"
+             + (f" · stops in order: {', '.join(f'{x:g}' for x in hist['distinct'])}" if hist["distinct"] else ""))
+        for pl, at in posts[:W7_POSTS]:
+            line(f"      {str(_aware(at))[11:19]} · event {pl.get('event') or '-'} · status {pl.get('status') or '-'} · "
+                 f"plan_status {str(pl.get('plan_status') or '-')[:28]} · entry {pl.get('entry')} sl {pl.get('sl')} "
+                 f"tp1 {pl.get('tp1')}")
+    line("READ: a stop that is the same on every post was SENT that way; a stop that changes between posts was moved "
+         "by its sender. Only the first is a placement fault. Neither is decided by the shape of the row.")
+
+
+def w8(db, now: datetime) -> None:
+    head("W8 · what the reaction recorder still measures on every sweep (it measures here and DISCARDS — nothing is added)")
+    import time
+
+    try:
+        from app.models.trading import EconomicEvent, EventReaction
+        from app.services import reaction as rx
+
+        rx._legs_that_could_change, rx._macro_bar_times, rx._has_bar_near     # noqa: B018 — 5.228 or newer
+    except (ImportError, AttributeError):
+        line("this image is older than 5.228: the recorder still measures every pair, and there is nothing to split")
+        return
+    lookback = 30
+    events = (db.query(EconomicEvent).filter(EconomicEvent.event_time <= now,
+                                             EconomicEvent.event_time >= now - timedelta(days=lookback))
+              .order_by(EconomicEvent.event_time.asc()).all())
+    times = rx._macro_bar_times(db, now - timedelta(days=lookback, minutes=rx.LEG_WINDOW_BEFORE_MIN),
+                                now + timedelta(minutes=rx.LEG_WINDOW_AFTER_MIN))
+    line(f"events in {lookback} days: {len(events)} · macro bars read once: "
+         + " · ".join(f"{k} {len(v)}" for k, v in times.items()))
+    groups: dict = defaultdict(lambda: [0, 0.0])            # reason -> [pairs, seconds]
+    skipped = pairs = 0
+    assets_no_tf: dict = defaultdict(int)
+    t_all = time.monotonic()
+    for ev in events:
+        for asset in (ev.affected_symbols or []):
+            if asset in rx.NOT_AN_ASSET:
+                continue
+            pairs += 1
+            stored = (db.query(EventReaction).filter_by(event_id=ev.id, asset=asset, ruleset=rx.RULESET)
+                      .order_by(EventReaction.created_at.desc()).first())
+            when = _aware(ev.event_time)
+            if stored is not None and not any(rx._has_bar_near(times.get(sym, []), when)
+                                              for sym in rx._legs_that_could_change(stored)):
+                skipped += 1
+                continue
+            t0 = time.monotonic()
+            row = rx.measure_event(db, ev, asset, now=now)          # built in memory, never added to the session
+            took = time.monotonic() - t0
+            if stored is not None:
+                reason = ("a stored row whose missing leg HAS bars near the event — measured, "
+                          + ("and it WOULD be superseded" if row is not None and rx._upgraded_legs(stored, row)
+                             else "and nothing gained (the bars do not cover the leg)"))
+            elif row is not None:
+                reason = "never recorded and measurable NOW — the next sweep writes it"
+            elif rx._finest_tf(db, asset) is None:
+                reason = "never recorded: the asset has no 5m or 15m candles at all"
+                assets_no_tf[asset] += 1
+            elif now < when + timedelta(minutes=max(h[2] for h in rx.HORIZONS_BY_TF.values()) + rx.SETTLE_MIN):
+                reason = "never recorded: the event's window has not closed yet"
+            else:
+                reason = "never recorded: the asset has candles, but no bar under this event"
+            groups[reason][0] += 1
+            groups[reason][1] += took
+    line(f"pairs (event × asset): {pairs} · skipped without measuring: {skipped} · measured: {pairs - skipped} · "
+         f"this pass took {time.monotonic() - t_all:.1f} s here")
+    for reason, (n, secs) in sorted(groups.items(), key=lambda kv: -kv[1][1]):
+        line(f"   {n:>5} pairs · {secs:>6.1f} s · {reason}")
+    if assets_no_tf:
+        line("   assets named by events that hold no fine candles: "
+             + ", ".join(f"{a} ({n})" for a, n in sorted(assets_no_tf.items(), key=lambda kv: -kv[1])[:20]))
+    db.expunge_all()
+    line("READ: every group but 'skipped' is asked again on every sweep. A group that can never produce a row — an "
+         "asset with no candles — is the next thing to stop asking, and it needs its own proof that no row changes.")
 
 
 if __name__ == "__main__":

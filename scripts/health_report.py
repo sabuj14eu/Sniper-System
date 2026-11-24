@@ -210,18 +210,30 @@ def main(argv=None) -> int:
             # row fails again, as the first production run had it, and the line says which kind it is.
             wrong.append(line)
             if inside:
-                between.append(line)
+                between.append((r.system or "", line))
         if not full:
             say("NOT TESTED", f"no signal of the last 30 days carries entry, SL and TP1 ({len(recent)} signals in the window)")
         else:
             say("PASS" if not wrong else "FAIL",
                 f"{len(full)} signals carry all three levels; {len(full) - len(wrong)} have the stop and the target on the correct "
                 f"sides of the entry for their direction" + (f"; {len(wrong)} do NOT: " + " | ".join(wrong[:4]) if wrong else ""))
-            if between:
-                say("INFO", f"of the wrong ones, {len(between)} carry the stop BETWEEN the entry and the target. This is NOT a "
+            # v5.229 — ONE SENTENCE PER SENDER. 5.227 printed v7's fact ("the stop AS PLACED … never rewrites it") beside
+            # every such row. The first night on the box a row of ANOTHER sender arrived (the NQ-EA, which posts the
+            # same plan again on every event) and the line said of it what only v7's journal had established. What is
+            # known is said per system; what is not known is said to be not known, and the row fails either way.
+            ours = [ln for sy, ln in between if sy == "v7"]
+            other = [(sy, ln) for sy, ln in between if sy != "v7"]
+            if ours:
+                say("INFO", f"of the wrong ones, {len(ours)} from v7 carry the stop BETWEEN the entry and the target. This is NOT a "
                             f"break-even or trailed stop: v7 reports the stop AS PLACED and never rewrites it (the bot side's "
                             f"journal and code, 24 Nov) — the order went out with its stop on the wrong side. The sender's to "
-                            f"correct; nothing on this platform changed the row: " + " | ".join(between[:3]))
+                            f"correct; nothing on this platform changed the row: " + " | ".join(ours[:3]))
+            if other:
+                names = ", ".join(sorted({sy or "(no system)" for sy, _ in other}))
+                say("INFO", f"of the wrong ones, {len(other)} from {names} carry the stop BETWEEN the entry and the target. Whether "
+                            f"that sender posts the stop AS PLACED or AS MOVED is NOT established here — it is not v7, and v7's "
+                            f"answer does not cover it. The sender's own posts decide (`scripts.reply_witness --only W7` reads "
+                            f"them); until they do the row is counted as wrong: " + " | ".join(ln for _, ln in other[:3]))
         say("INFO", f"signals in 30 d without a full set of levels: {len(recent) - len(full)} of {len(recent)} "
                     "(a decision row without levels is normal for some sources; counted, not judged)")
         pc = watcher("payload_contract")

@@ -927,6 +927,33 @@ the box holds is what this paste shows. Then the D3 lines: **one FAIL, naming `v
 and saying it is NOT a break-even stop** — that FAIL is true and stays until 27 Nov 02:08 UTC. Then
 `download route: 200`.
 
+## AFTER P2 (24 Nov, 22:16 UTC) — Q1, one read-only paste
+
+P2's paste, read back: `sweep_cadence` GREEN, the previous sweep 152 s (it was 332 s) with `reaction.record_reactions`
+39 s (it was 204 s); the download route answers 200; D3 prints its FAIL — with TWO rows, the known v7 one and a new
+one of the `NQ-EA`. P1's own output was not pasted, and P2's first lines were cut: the version line has not been
+read. So Q1 prints the checkout and the version LAST, where a cut top cannot lose them.
+
+### Q1 — the contract table for the bot side, the two wrong-side stops from their senders' own posts, and what the recorder still measures (read-only; under a minute)
+
+Linux box.
+
+```
+cd /srv/brotherbot && git fetch -q origin claude/quirky-shannon-oq04jz && git show FETCH_HEAD:scripts/reply_witness.py | docker compose exec -T app nice -n 19 python - --only W6,W7,W8; echo "== the checkout and the version, printed last =="; git rev-parse --abbrev-ref HEAD; git log --oneline -1; docker compose exec -T app python -c "import app; print(app.__version__)"; echo "== end =="
+```
+
+Correct: three sections and `Nothing was written`, then the branch, its head (`7812b1e` if P1 ran) and `5.228`,
+ending `== end ==`. It reads the tool from the draft branch and leaves the running release untouched. What each
+part is for:
+
+- **W6** — fourteen lines, one per instrument: the broker's contract size as the reporter's heartbeat recorded
+  it. It goes to the bot side as printed; a line that says NO ROW is an answer too.
+- **W7** — the two signals with their stop on the wrong side. For each: the sender's own words, its `risk` beside
+  |entry − sl|, `account_mode` (demo or real), and every post of it with the stop each carried. **The line to read
+  for the NQ-EA row is "ONE stop on every post" (sent that way) or "different stops … MOVED" (moved after).**
+- **W8** — how many (event, asset) pairs the recorder still measures on every sweep, by reason, with seconds.
+  The largest group that can never produce a row is the next cut, and it gets its own proof first.
+
 ## IF SOMETHING GOES WRONG
 
 - After S4 and before S5 nothing visible has changed; the columns are inert under the old code.

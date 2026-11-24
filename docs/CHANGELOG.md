@@ -1,3 +1,32 @@
+## 5.229 — the health report speaks per sender; three read-only sections for what the first night on the box left open
+
+**No schema change. No migration.** No gate, threshold, lane, engine, recorder, reporter or ingest route changes; no
+candle is written, moved or deleted. One report line is split in two; one read-only tool gains three sections.
+**A draft — not merged, not on the box.** From Shyam's paste of P2 (24 Nov, 22:16 UTC), the first reading of 5.228
+on the box, and the bot side's fifth note.
+
+- **A FAULT OF OURS, one day old: `health_report` D3 said v7's fact about another sender's row.** 5.227 printed,
+  beside every stop found between the entry and the target, "v7 reports the stop AS PLACED and never rewrites
+  it". On the box that night a second such row appeared — `NQ:XAGUSD:NQ-P1795557600`, system `NQ-EA`, SELL, entry
+  40.899, sl 40.882 — and the line said of the EA what only v7's journal had established. The EA posts the same
+  plan again on every event (armed, filled, tp1 …), so on ITS rows a stop that moved is entirely possible; whether
+  this one moved or was sent that way is not known here. The line is now one sentence per sender: v7's keeps its
+  words; any other system's says that it is NOT established and where the answer is read. Both still fail — a
+  shape that should not be is a finding to ask about — and neither is explained by the other's fact.
+- **`scripts.reply_witness`, three sections (`--only W6,W7,W8`), read-only:**
+  - **W6** — the broker's contract as `instrument_specs` holds it, for the eleven instruments the bot side asked
+    for (BTC, ETH, LTC, XRP and seven currency pairs) and the three it has witnessed. The table is written by the
+    reporter's heartbeat; the tool says so, and says "NO ROW" where nothing was ever witnessed.
+  - **W7** — every signal of thirty days with its stop on the wrong side, with what the SENDER's rows say: the
+    payload's own `risk` beside |entry − sl|, its event and status words, and every post of that signal with the
+    stop each carried. One stop on every post was sent that way; a stop that changes between posts was moved.
+  - **W8** — what the reaction recorder still measures on every sweep after 5.228: the pairs, by reason, with the
+    seconds each group costs. It measures and discards; a test counts the table before and after.
+  The tool's last line now carries the version and the time, because three pastes in one evening lost their
+  first lines.
+- **Tests:** `tests/test_reply_witness_5227.py` (four added, 11), `tests/test_followup_5226.py` (the D3 test also
+  holds the per-sender line). Full suite: 2,121 passed.
+
 ## 5.228 — the reaction recorder asks before it measures (the slow sweep); what it writes does not change
 
 **No schema change. No migration.** No gate, threshold, lane, engine, reporter or ingest route changes; no candle is

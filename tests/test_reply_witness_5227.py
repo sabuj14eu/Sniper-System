@@ -188,3 +188,92 @@ def test_the_depth_table_and_the_whole_run_write_nothing(client, capsys):
     text = open(__import__("scripts.reply_witness", fromlist=["x"]).__file__).read()
     for verb in ("db.add(", "db.delete(", "db.commit(", ".update(", "db.execute("):
         assert verb not in text, verb
+
+
+# ── the sections added the same night (5.229) ───────────────────────────
+
+def test_a_stops_history_is_read_from_the_senders_posts_not_from_the_rows_shape():
+    from scripts import reply_witness as rw
+
+    one = rw.stop_history([{"sl": 1.33}, {"sl": "1.33"}, {"sl": 1.33, "event": "sl"}])
+    assert one["posts"] == 3 and one["distinct"] == [1.33] and "ONE stop on every post" in one["word"]
+    moved = rw.stop_history([{"sl": 41.05, "event": "armed"}, {"sl": 41.05, "event": "filled"}, {"sl": 40.882, "event": "tp1"}])
+    assert moved["distinct"] == [41.05, 40.882] and "MOVED after the first" in moved["word"]
+    assert "no post of it" in rw.stop_history([])["word"] and "no post carried a stop" in rw.stop_history([{"sl": None}, {}])["word"]
+    assert "IS the plan's own stop distance" in rw.risk_word(40.899, 40.882, 0.017)
+    assert "NOT the plan's original" in rw.risk_word(40.899, 40.882, 0.151)
+    assert rw.risk_word(40.899, 40.882, None) == rw.risk_word(40.899, 40.882, 0) == "the payload states no risk"
+
+
+def test_w7_prints_each_wrong_side_signal_with_its_own_posts(client, capsys):
+    from app.models.platform import WebhookLog
+    from app.models.trading import Signal
+
+    db = SessionLocal()
+    now = datetime.now(UTC)
+    sid = "NQ:XAGUSD:NQ-PRWTEST1"
+    sig = Signal(signal_id=sid, system="NQ-EA", symbol="SILVER", direction="SELL", entry=40.899, sl=40.882, tp1=40.708,
+                 status="executed", created_at=now - timedelta(minutes=10),
+                 raw_payload={"system": "NQ-EA", "event": "tp1", "plan_status": "reached TP1", "risk": 0.151, "plan_kind": "PULLBACK"})
+    logs = [WebhookLog(source="brain", endpoint="/webhooks/brain/signal", created_at=now - timedelta(minutes=m),
+                       payload={"signal_id": sid, "event": ev, "status": st, "entry": 40.899, "sl": sl, "tp1": 40.708})
+            for m, ev, st, sl in ((10, "armed", "pending", 41.05), (8, "filled", "executed", 41.05), (2, "tp1", "executed", 40.882))]
+    logs.append(WebhookLog(source="brain", endpoint="/webhooks/brain/signal", created_at=now - timedelta(minutes=5),
+                           payload={"signal_id": "SOMEONE-ELSE", "sl": 1.0}))
+    db.add_all([sig, *logs])
+    db.commit()
+    try:
+        out = _run(capsys, "W7")
+        block = out.split(f"  {sid} ·")[1].split("\n\n")[0]
+        assert "system NQ-EA · SELL entry 40.899 sl 40.882" in out
+        assert "event tp1 · plan_status reached TP1" in block and "risk 0.151" in block
+        assert "NOT the plan's original" in block
+        assert "posts of this signal on record: 3 · 2 different stops across its posts — it was MOVED" in block
+        assert "stops in order: 41.05, 40.882" in block and "SOMEONE-ELSE" not in out
+        assert re.search(r"NQ-EA \d+ · [1-9]", next(ln for ln in out.splitlines() if "by system" in ln))
+    finally:
+        for r in (sig, *logs):
+            db.delete(r)
+        db.commit()
+        db.close()
+
+
+def test_w6_prints_the_witnessed_contract_and_says_when_there_is_none(client, capsys):
+    from app.services.instrument_specs import upsert
+
+    db = SessionLocal()
+    row = upsert(db, "SILVER", 1000, server="RW-Test-Demo", broker_symbol="XAGUSD", source="test witness")
+    db.commit()
+    try:
+        out = _run(capsys, "W6")
+        silver = next(ln for ln in out.splitlines() if ln.strip().startswith("XAGUSD") and "RW-Test-Demo" in ln)
+        assert "(SILVER) contract 1000" in silver and "by test witness" in silver
+        assert any(ln.strip().startswith("LTCUSD") and ("NO ROW" in ln or "contract" in ln) for ln in out.splitlines())
+    finally:
+        from app.models.trading import InstrumentSpec
+
+        db.query(InstrumentSpec).filter_by(server="RW-Test-Demo").delete()
+        db.commit()
+        db.close()
+
+
+def test_w8_splits_what_is_still_measured_and_adds_nothing(client, capsys):
+    from sqlalchemy import func
+
+    from app.models.trading import EconomicEvent, EventReaction
+
+    db = SessionLocal()
+    ev = EconomicEvent(title="RX-w8 probe", impact="high", currency="USD", affected_symbols=["RW8_NOCANDLES", "DXY"],
+                       event_time=datetime.now(UTC) - timedelta(hours=6))
+    db.add(ev)
+    db.commit()
+    before = db.query(func.count(EventReaction.id)).scalar()
+    try:
+        out = _run(capsys, "W8")
+        assert "pairs (event × asset):" in out and "skipped without measuring:" in out
+        assert "never recorded: the asset has no 5m or 15m candles at all" in out and "RW8_NOCANDLES (1)" in out
+        assert db.query(func.count(EventReaction.id)).scalar() == before          # measured and discarded
+    finally:
+        db.delete(ev)
+        db.commit()
+        db.close()
