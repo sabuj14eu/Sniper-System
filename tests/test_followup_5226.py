@@ -1,7 +1,8 @@
 """v5.226 — what the box's pastes of 24 Nov (17:03–17:40 UTC) showed, each as a test.
 
   - `base_url` on the box was the example address, `https://app.yourdomain.com`: the verification must fail on it.
-  - the one "wrong" signal was a v7 BUY sent already closed with its stop moved above its entry: counted, not failed.
+  - the one "wrong" signal was a v7 BUY sent already closed with its stop above its entry. 5.226 called it a moved stop
+    and did not fail it; the bot side's journal (24 Nov) says it was PLACED there — 5.227 fails it again.
   - a sweep round took five to eight minutes and nothing recorded where: `sweeper.timed` and the watcher.
   - "manage with this 2 server": the off-site copy is the second server's RECEIPT, believed only when it matches.
 """
@@ -28,9 +29,11 @@ def test_the_verification_fails_on_an_address_that_is_not_the_platforms_own(clie
     assert '"yourdomain" not in _host' in text and "approval e-mail's login link" in text
 
 
-def test_a_stop_moved_into_profit_is_named_and_not_failed(client, capsys):
-    """The box, 24 Nov: `v7 BUY entry 1.32977 sl 1.33 tp1 1.33198`, a row sent already closed. A stop between the
-    entry and the target cannot exist before the fill; it is a break-even or trailed stop. Both directions."""
+def test_a_stop_between_the_entry_and_the_target_fails_and_is_not_called_break_even(client, capsys):
+    """The box, 24 Nov: `v7 BUY entry 1.32977 sl 1.33 tp1 1.33198`, a row sent already closed. 5.226 read it as a
+    break-even stop and stopped failing it; this test then held that reading. The bot side's journal says the stop
+    was 1.33 when the order was PLACED (rounded to two decimals) and that v7 never rewrites the reported stop — so
+    from 5.227 the row fails again and the report must not offer the excuse. Both directions."""
     from app.models.trading import Signal
     from scripts import health_report as hr
 
@@ -52,9 +55,12 @@ def test_a_stop_moved_into_profit_is_named_and_not_failed(client, capsys):
     db.commit()
     try:
         after, out = run()
-        assert after == before                                         # neither is a failure
-        line = next(ln for ln in out.splitlines() if "MOVED INTO PROFIT" in ln)
+        assert after == before + 2                                     # both are failures again
+        fail = next(ln for ln in out.splitlines() if "signals carry all three levels" in ln)
+        assert fail.split()[0] == "FAIL" and "FOLLOWUP-BE-" in fail
+        line = next(ln for ln in out.splitlines() if "BETWEEN the entry and the target" in ln)
         assert line.split()[0] == "INFO" and "FOLLOWUP-BE-BUY" in line and "FOLLOWUP-BE-SELL" in line
+        assert "NOT a break-even" in line and "AS PLACED" in line and "MOVED INTO PROFIT" not in out
     finally:
         for r in rows:
             db.delete(r)

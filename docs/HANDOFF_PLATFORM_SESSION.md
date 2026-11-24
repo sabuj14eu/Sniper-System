@@ -1,4 +1,4 @@
-# HANDOFF — the platform session (written 2026-09-02, v5.17; updated 2026-09-05, v5.32; updated 2026-09-15, v5.44; updated 2026-11-10, v5.200; updated 2026-11-20, v5.210 — §15, §15c, §15d, §15e, §15f, §15g, §15h and §16 are current)
+# HANDOFF — the platform session (written 2026-09-02, v5.17; updated 2026-09-05, v5.32; updated 2026-09-15, v5.44; updated 2026-11-10, v5.200; updated 2026-11-20, v5.210 — §15, §15c, §15d, §15e, §15f, §15g, §15h and §16 are current; 2026-11-24, v5.227 — §15ab is the newest and is read first)
 
 This is for the NEXT Claude window. State below is as of v5.44 (2026-09-15 night; CHANGELOG 5.33–5.44 are the soak's own story). Read
 CLAUDE.md first (the laws), then this file (the state and the habits),
@@ -1401,6 +1401,87 @@ this is the summary a window working on anything else needs.
   carries a control beside every denial and was made to fail on purpose before it was trusted) · a probe with a
   made-up credential proves the road, not the door · a route that mails an address somebody typed is a relay
   until it checks the address is ours · a verification that leaves rows behind has changed what it measured.
+
+## 15ab. ADDENDUM — v5.227 (2026-11-24, 20:14 UTC by this window's clock): THE BOT SIDE REPLIED; ONE OF OUR READINGS WAS WRONG; ONE PASTE IS OWED. READ THIS ONE FIRST, THEN THE TOP ENTRY OF OPEN_ITEMS
+
+- **State.** The box prints 5.226 (as of the last paste, 18:2x UTC — not read again since). 5.227 is draft pull
+  request 137, from `claude/quirky-shannon-oq04jz` against `claude/quirky-davinci-8wvfxd`: not merged, not deployed.
+  Nothing on a box was changed this evening and no candle was written, moved or deleted.
+- **What happened.** The bot side answered `MESSAGE_TO_BOT_SIDE_2026-11-24.md` from its journal and its terminal;
+  Shyam relayed it with "Please solve". Our answer is `MESSAGE_TO_BOT_SIDE_2026-11-24_B.md` (and `_B` for the
+  Terminal). Their main points: the GBPUSD stop was PLACED on the wrong side — never a break-even move; all nine
+  "UNKNOWN" candidates were NEUTRAL reads our route answered with 200, so our slow sweep did not cause the USTEC
+  buys; SELL with-trend is 5 trades and no win, not six; v7 was paused for 12 of 29 plans; three outside events
+  put the broker's clock at UTC + 3 h in the October week on every class; the Windows box has what the backup
+  pull needs.
+- **The one paste owed: runbook L1** (read-only, Linux box). It runs `scripts/reply_witness.py` from the branch
+  and reads the box for the backup key. Every count of ours the bot side asked for is in it. **Do not give a
+  number for W1–W5 from anywhere else.** When it is pasted: read it back line by line, send W1–W5 to the bot side
+  as they are, and only then write (a) the pilot's ask, (b) 5.227's line, (c) the backup steps M1–M5.
+- **Two things this evening taught, beyond CLAUDE.md:**
+  1. *A shape that "cannot be" is a finding to ask about, not a category to invent.* We saw a stop between the
+     entry and the target, reasoned that it could not exist before a fill, named it break-even, and changed a
+     report to excuse it — all in one afternoon, on one row, without the sender's journal. The row was a real
+     fault with a six-times lot. When data looks impossible, the first move is to ask the side that wrote it;
+     the report keeps failing until the answer comes.
+  2. *Before asking for a re-send, read what your own ingest does with a bar that lands on an occupied slot.* Our
+     candle plan copied the 4h method to 1h without reading `_apply_candle`: on a fine timeframe the re-sent bar
+     overwrites its slot, so the re-send is the repair, is irreversible from here, and needs its backup BEFORE,
+     not before the clean-up. The plan is corrected in `CANDLE_HISTORY_2026-11-24.md` §8.
+- **The backup key's design changed** (their first point): no SFTP for a passphrase-less key; one forced command,
+  `scripts/offsite_door.py`. If a later window is tempted to "simplify" it back to `scp`, read the door's
+  docstring first.
+- **Standing words, unchanged:** no PR subscription, no check-ins; merge only when he says merge; one paste per
+  step, no placeholders; a command only after a read-only witness; `record_reactions` waits for his word.
+
+## 15ac. ADDENDUM — 2026-11-24, 21:12 UTC by this window's clock: L1 IS READ; TWO MORE NOTES FROM THE BOT SIDE ARE ANSWERED. READ THIS ONE FIRST, THEN THE TOP ENTRY OF OPEN_ITEMS
+
+- **State.** 5.227 is still draft pull request 137 (now with the bot side's corrections to the pull script, its
+  download route, and a test of the bias word). The box prints 5.226 as of the last paste that showed a version;
+  L1's paste had its top cut off, so **the checkout's branch and head are not witnessed since 18:2x UTC**. Runbook
+  L2 reads them; no line that changes the box is written before it.
+- **Settled this evening, each with its proof in the top entry of OPEN_ITEMS:** the candle clock (25 of 25 bars one
+  hour late, three sides agree); the stop counts (1 and 6, two populations); that the nine "neutral" reads were
+  LIVE neutral (`tests/test_bias_word_5227.py`); that VIX's fine history is already December's wherever probed.
+- **Waiting on Shyam's word, in no fixed order:** merge 5.227 → L2 → its line; the pilot re-send (EURUSD 1h from
+  2024-12-30 04:00 UTC, run by the bot side; N1 after it); VIX A or B; `record_reactions`.
+- **Waiting on the bot side:** the Windows box's public address (for `from=`), and `ssh-keyscan` beside our
+  fingerprint. Without the address the key's line cannot be written.
+- **Three more things the evening taught:**
+  1. *Send the other side your bytes, not your description.* The bot side read `offsite_pull.ps1` byte by byte and
+     found it would not parse on PowerShell 5.1 (a long dash inside a string). We had no Windows and said so;
+     saying "untested" did not find the fault — a reader did. A file meant for a machine we cannot run on goes to
+     whoever can read it for that machine, before it is called written.
+  2. *A tool's own label is a claim and can be wrong while its data is right.* `reply_witness` printed "neither"
+     for VIX 4h because it compared the text of an hour with a four-hour bar. Read the numbers on the line, not
+     the word at its end; and a comparison across timeframes asks "contains", never "equals".
+  3. *Two notes of ours predicted a difference that the rows did not show* (VIX before the roll). The paragraph
+     was withdrawn the same hour. A prediction written before a read is worth having exactly because it can lose.
+- **Do not change the reporter before the pilot** (the pilot's block compares the live reporter with the file we
+  serve). Reporter 1.12.2 — paging and a floor date in `backfill` — is the first job after N1 is read.
+
+## 15ad. ADDENDUM — v5.228 (2026-11-24, 21:40 UTC by this window's clock): MERGED ON HIS WORD, NOT ON THE BOX. READ THIS ONE FIRST, THEN THE TOP ENTRY OF OPEN_ITEMS
+
+- **State.** Pull request 137 is merged into `claude/quirky-davinci-8wvfxd`: 5.227 and 5.228. **The box still
+  prints 5.226** (L2, about 21:30 UTC). The update line is runbook **P1**, handed to Shyam and NOT witnessed; **P2**
+  ten minutes after it is the measurement of the sweep fix. Until P2 is pasted, nothing about the sweep's length
+  is known and nothing is to be said about it.
+- **His four words of tonight, and where each stands:** merge — done; the sweep fix — built (5.228), unmeasured;
+  VIX — A (as read; he corrects it if wrong); the pilot — his word given, every precondition of ours met, the
+  bot side runs it from its own block, then our N1.
+- **The order that must hold:** P1 never while the pilot's push runs (the app container is replaced), and
+  neither between 22:20 and 22:35 UTC (the nightly dump). The reporter file is NOT changed by 5.227 or 5.228, so
+  the pilot's hash check is unaffected by P1.
+- **Still unwitnessed:** the checkout's branch and head (both pastes of tonight lost their first lines — P1 reads
+  them itself and refuses if they are not what it expects); the Windows box's address (the first half of the bot
+  side's W5 did not reach us).
+- **What writing 5.228 taught:** *the obvious skip was the wrong one, and only the box's own shape showed it.* The
+  job as written in prompt K was "skip a row that is complete". On the box no row of thirty days is complete —
+  the yield leg's symbol was retired in August — so that fix would have passed every test and changed nothing in
+  production. Before optimising a loop, ask what its rows look like WHERE IT RUNS, not in the fixture.
+- **For Shyam, not for us to act on:** root can be tried by password on port 22 (`permitrootlogin yes`,
+  `passwordauthentication yes`). The safe order is in OPEN_ITEMS. No command for it is written without its own
+  witness and his word.
 
 ## 16. PASTE THIS AS THE FIRST MESSAGE OF THE NEW WINDOW (written for v5.200, 2026-11-10; the box is at 5.201 — read §15b, and for the two defined jobs use docs/NEXT_WINDOW_PROMPTS.md instead)
 

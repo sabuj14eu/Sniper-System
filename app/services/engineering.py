@@ -620,7 +620,7 @@ def check_backup_freshness(db: Session) -> tuple[str, str, list]:
         return "GREEN", f"verified and copied off the server: {what} · read as an archive by pg_restore, sha256 recorded", []
     # THE SECOND SERVER'S RECEIPT (Shyam, 24 Nov: no paid storage — "manage with this 2 server"). The other machine
     # PULLS the newest dump, checks its sha256 against the one recorded here, and writes OFFSITE.json back
-    # (`agents/offsite_pull.ps1`). A copy is believed only on the receiver's own word about what it stored: the
+    # (`scripts/offsite_pull.ps1`, through the one door `scripts/offsite_door.py`). A copy is believed only on the receiver's own word about what it stored: the
     # receipt must name a dump this directory still holds, with that dump's own sha256, and be fresh.
     receipt = {}
     try:

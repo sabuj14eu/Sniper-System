@@ -1,3 +1,107 @@
+## 5.228 — the reaction recorder asks before it measures (the slow sweep); what it writes does not change
+
+**No schema change. No migration.** No gate, threshold, lane, engine, reporter or ingest route changes; no candle is
+written, moved or deleted. One function of one outcome recorder is changed, and the change cannot alter a row it
+writes. **On Shyam's word of 24 Nov ("so finish 1 to 4 then marge"), merged together with 5.227.**
+
+- **Why.** On the box `reaction.record_reactions` took 204 s of a 332 s sweep (K3, 24 Nov). It ran `measure_event`
+  — four or five reads of the candle table — for EVERY (event, asset) of the last thirty days on every sweep, and
+  only then looked at the stored row and wrote nothing. The sweep runs in a thread of one of the four workers, so
+  that cost was late lane resolution (late evidence), slow pages on that worker (`evidence/context` up to 23.3 s,
+  `/dashboard` 69.3 s once) and a bias read on the bot side whose 15-second limit was only luck away.
+- **Why "skip a complete row" was not enough, found while writing it.** The first design skipped a stored row whose
+  two macro legs are both counted. On the box that skips almost nothing: US10Y is retired (no bar since 27 August),
+  so EVERY row of the last thirty days carries a yield leg that reads UNKNOWN — each one "could still be upgraded"
+  in principle, and each one was re-measured every minute for a leg that can never arrive. The retired leg, not
+  the complete rows, is where the time went.
+- **What it does now.** `_upgraded_legs` is read backwards. A stored row can be superseded only when (a) a leg it
+  holds as not-counted measures as counted now, or (b) its yield leg reads OK on note-price bars and measures as
+  CONVERTED now. Both need the fresh leg to come back counted, and `_leg` can only do that when the macro symbol
+  has at least one bar around the event. So the pass reads the bar TIMES of DXY and US10Y once (5m and 15m, the
+  thirty days), and a stored row whose candidate legs have no bar inside the widest window any timeframe would
+  read (240 minutes before, 35 after) is not measured. Every other pair — never recorded, or with a missing leg
+  that now has bars — goes through `measure_event` exactly as before, and `_upgraded_legs` still decides.
+- **What is written does not change; `reaction-v1` is not renamed.** Same rows, same values. One difference in
+  TIME, said plainly: the macro bars are read at the start of the pass, so a bar that arrives while the pass runs
+  upgrades its row on the next sweep, a minute later, not this one.
+- **What it does NOT fix.** A pair that has never produced a row (an asset with no candles, an event with no bar
+  under it) is still asked every sweep, as before — skipping it could change what is written the day its bars
+  arrive. How many of those the box holds is not known; `sweep_cadence` says after the deploy (runbook P2), and
+  the number it prints is the measurement. Nothing is claimed about the sweep's new length until then.
+- **Tests (`tests/test_reaction_skip_5228.py`, 3):** the implication for every combination of seven stored and
+  seven fresh states on both legs and three kinds of stored yield base (7,203 combinations: whenever the old rule would
+  supersede, the skip names that leg); the window is never narrower than `_leg`'s on either timeframe; and the
+  old loop, copied into the test, run beside the new one over four passes on the same tables — a complete row, a
+  blind row with no feed, a blind row whose feed arrives, a pair never recorded, an open window: identical rows,
+  fewer measured. A deliberate break of the skip fails the first test. Full suite: 2,117 passed.
+
+## 5.227 — a stop between the entry and the target is a WRONG stop, not a moved one; the second server's backup key opens ONE door; the read-only counts the bot side asked for
+
+**No schema change. No migration.** No gate, threshold, lane, engine, reporter or ingest route changes; nothing here
+reads a signal or a level, and **no candle is written, moved or deleted**. One report line is corrected, one
+host-side program and one read-only tool are added, one Windows script is reworked. **A draft — not merged, not on
+the box.** It answers the bot side's reply of 24 Nov (their W1, W2 and L1 blocks of 19:43–19:45 UTC), which Shyam
+relayed the same evening with the words "Please solve".
+
+- **A FAULT OF OURS, CORRECTED: `scripts.health_report` D3 called a wrong stop "MOVED INTO PROFIT".** The box's one
+  odd signal (`v7-GBPUSD:AL-BUY-GBPUSD-1793151900`, BUY, entry 1.32977, sl 1.33, received already closed) has its
+  stop above its entry. 5.226 reasoned that such a stop "cannot exist before the fill", named it a break-even move,
+  and stopped failing it — an inference from a shape, and wrong. The bot side read its journal and its code: the
+  stop was 1.33 **when the order was placed** (`core/sl_engine.py` rounds every stop to two decimals; it meant
+  1.3294), the break-even move never rewrites the stop v7 reports, and so on every v7 row `sl` is the stop as
+  placed. From 5.227 the row FAILS again, as the first production run had it, and the line beside it says what it
+  is and that it is NOT a break-even or trailed stop. **The health report will print one FAIL in D3 until that
+  signal is 30 days old (27 Nov, 02:08 UTC). That FAIL is true; the correction of the stop engine is the bot
+  side's and Shyam's (stops are P0).** The test that held the wrong reading is rewritten and says why.
+- **`scripts/offsite_door.py` — the only thing the Windows box's backup key can run.** 5.226's pull script used
+  `scp`. The bot side read the Windows box: OpenSSH 9.5, whose `scp` speaks SFTP, so the key's line on the Linux
+  box would have had to allow SFTP — and an SFTP key that may write its receipt back may write ANY file of its
+  Linux user (`authorized_keys`, this checkout, the brain's, v7's). A key without a passphrase, kept on the
+  machine the executors run on, must not be that. The key now gets no SFTP, no terminal and no forwarding
+  (`restrict`), one source address (`from=`), and this program as its forced command. It answers three words:
+  `last` (print LAST.json), `get` (stream the ONE dump LAST.json names, and only if the last run was good),
+  `receipt` (read at most 4 kB of JSON, keep six checked fields, write OFFSITE.json). Anything else — another
+  word, any argument, a path — is refused and logged. **The copy is slowed here to 4 MB a second** (their fourth
+  point: it shares the line the orders use); the caller cannot raise it. It runs on the host with the system
+  Python and imports nothing of the platform. The receipt is still not believed on its word: the watcher compares
+  it with the dump's own sha256, and a test stores a receipt with another sha256 and reads AMBER.
+- **`scripts/offsite_pull.ps1`, reworked for what the Windows box turned out to be** (their four points, each
+  taken): no `scp`; a known-hosts file of its own, written once by hand from a fingerprint read on both boxes —
+  the script refuses to start without it and passes `StrictHostKeyChecking=yes`, because `BatchMode` cannot answer
+  the first-connection question; the dump is read as BYTES from the process (PowerShell 5.1's `>` re-encodes a
+  program's output as text and would have damaged every copy — the sha256 check would have refused it nightly);
+  the account is Administrator, the one every service there already uses. **Still NOT TESTED: it was written where
+  there is no Windows.** What is held by a test: it calls no `scp` or `sftp`, and speaks only the door's three words.
+- **`scripts/reply_witness.py`, read-only — our count beside each of theirs.** W1: their 25 one-hour bars (five
+  instruments, one of each class, 26–30 October), found in our table BY THEIR FOUR PRICES, with the stamp we hold
+  each under beside its true hour. W2: which of our VIX timeframes prints December's numbers (20.02 in the hour
+  13 Nov 16:00; 21.57 in the hour 16 Nov 20:00), and five bars from before the roll for them to lay their own
+  beside. W3: v7 signals with the stop on the wrong side, GBPUSD by its stop, whole-cent stops by instrument.
+  W4: the platform's paper lane PLANS (`lane-cells-v2`) on GOLD, US100 and SILVER, by side and by the bias on the
+  plan's first resolved bar, cut FOUR ways — WITH, AGAINST, NEUTRAL, NOT VALID — with n and distinct days in every
+  cell and the Evidence word beside it; for 22–24 Nov, the last 30 days with and without the clock-change week,
+  and all time. W5: first bar, last bar and count of every 1h, 15m and 5m series — the depth a re-send should
+  reach. It SELECTs and prints; a test counts four tables before and after and searches the file for a write.
+- **Added the same evening, after the bot side read the draft and the box answered L1 (still the draft):**
+  - `scripts/offsite_pull.ps1` is **plain ASCII**. Windows PowerShell 5.1 reads a script without a byte-order mark
+    in the machine's code page; the long dash is E2 80 94 there and 0x94 is a curly quote it takes as a double
+    quote, so five `Fail "…"` strings ended early and the file would not have parsed (the bot side read the bytes).
+    A test refuses any byte above 127. It also calls `ssh.exe` by its full path, not a scheduled task's PATH.
+  - **`GET /downloads/offsite-pull.ps1` and `.sha256`** (`_AGENT_FILES`): the Windows box has no checkout, and a
+    file reaches it the way the reporter does, with the hash computed from the same bytes. The script holds no
+    secret. Served as `text/plain`.
+  - `scripts/reply_witness.py`: W2 now asks whether the bar that holds the high CONTAINS December's hour (on the
+    box it called the 4h bar of 13 Nov 14:00, high 20.02, "neither" — the label was wrong, the data was not); W3
+    prints every system column with its count, so no row is silently outside it.
+  - `tests/test_bias_word_5227.py`: the desk route gives a bias word — neutral, bullish or bearish — only when
+    the bias is LIVE; a stale or absent bias leaves the route with no word. It answers the bot side's question
+    about its nine "neutral" reads, and it is the join their new `bias_class` rests on.
+- **What this release does NOT do.** It does not fix the slow sweep (`reaction.record_reactions` — still on
+  Shyam's word); it does not send, move or delete a candle; it does not install the off-site pull (the
+  `authorized_keys` line is written only after the Linux box's own `sshd` has been read — runbook L1).
+- **Tests:** `tests/test_offsite_door_5227.py` (27), `tests/test_reply_witness_5227.py` (7),
+  `tests/test_followup_5226.py` (one rewritten), `tests/test_bias_word_5227.py` (4). Full suite: 2,114 passed.
+
 ## 5.226 — a nightly backup that is verified, counted and watched; a restore drill in its own container; the candle history audit; the admin notice test
 
 **No schema change. No migration.** No gate, threshold, lane, engine, reporter or ingest route changes; nothing here

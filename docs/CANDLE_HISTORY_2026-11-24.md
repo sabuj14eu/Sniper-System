@@ -204,3 +204,151 @@ correction is only ever IC Markets' own bar, sent again by the reporter.
   no key is set) — there is no Binance provider for it, and which one the box uses is a line of `.env` this side
   has not read. Neither hunter imports the main candle model: they do not read the MT5 table and cannot write it.
 
+
+## 8. Addendum — the bot side's terminal reading (their note of 24 Nov, W2 block of 19:44 UTC), and a correction to step 2
+
+**Still nothing corrected, nothing deleted, nothing sent.** Written 20:12 UTC by this window's clock.
+
+- **The third witness for the other four classes — met, on their witness.** Three events whose UTC hour is known
+  from outside the broker, read on the terminal for the week of 26–30 October 2026: the US cash open (13:30 UTC) is
+  the busiest 15m bar at server 16:30 on all five days on USTEC and NVDA.NAS-24; the metals' daily halt
+  (21:00–22:00 UTC) is the missing 1h bar at server 00:00 on XAUUSD on all four nights; the currency week's first
+  bar is server Monday 00:00 on EURUSD. **Server = UTC + 3 h in that week, on every class** — so a bar the terminal
+  stamps S is S − 3 h in UTC, and a bar we hold at S − 2 h is the hour late. With §7's Binance read (7 of 7 crypto
+  instruments) step 1 of the plan is met for every class. They gave 25 one-hour bars with their prices (five
+  instruments, five days); `scripts.reply_witness` W1 (5.227, read-only) finds each in OUR table by its four prices
+  and prints the stamp we hold it under. That read-back is owed (runbook L1); it is ours, and it is the last
+  thing before a pilot.
+- **How deep the terminal serves (their W2).** An ask above 50,000 bars is refused for a long series, so "50,000"
+  means AT LEAST; paging below it is not established. Within one ask: 1h from 2018-06 (metals, indices), 2018-11
+  (FX), 2021-02 (BTC, ETH, LTC), and all of the shorter series; 15m from October–November 2024 (metals, indices,
+  FX) and June 2025 (crypto); 5m from March 2026 (metals, indices, FX) and June 2026 (crypto). **Not inside one
+  ask:** SILVER 1h before June 2018 (§3.1 has SILVER from 2016), BTC 1h before February 2021 (§3.1 has BTC from
+  2019), SILVER 15m of March 2024, BTC 15m of March 2025, and 5m of March 2026 except metals and indices from
+  12–13 March and FX from 26 March. Those ranges cannot be repaired by one ask; until paging is shown to work
+  they keep the caveat of §5's last paragraph.
+- **⚠ A CORRECTION TO STEP 2 — on 1h and below a re-sent bar does NOT sit beside the wrong one.** Step 2 was
+  written from what happened on 4h and 1d: the right bar landed beside each wrong one and the tool removed proven
+  copies. On a fine timeframe an hour's shift lands on another bar's slot (this file says so in step 2's first
+  sentence, and `repair_candle_copies` refuses fine timeframes for that reason) — and the consequence was not
+  drawn. Read from `webhooks.upsert_candles_report` and `_apply_candle`: a pushed bar whose (symbol, timeframe,
+  stamp) already holds a row **overwrites that row's open, high, low, close, volume and spread**. Therefore:
+  1. **The re-send IS the repair.** Wherever the late series holds a bar in a slot the true series also uses, the
+     reporter's right bar replaces it, in place. No copy is left and no tool is involved.
+  2. **It is not reversible from here.** The wrong values are gone when the push lands. So a re-send runs only
+     after a verified dump of the same night (`backups/nightly/LAST.json` ok), one series first.
+  3. **What stays are LEFTOVERS, and only they are ever removed.** A late row in a slot the true series does not
+     use — the hour after a week's last bar, the hour inside a daily halt — is not overwritten. It remains as a
+     copy of the right bar one hour away (one hour EARLIER for the late weeks; one hour LATER for the four
+     instruments' early winter). These are the same kind of row §3.5 counts today (251, every one at a daily break
+     or a week's edge — left behind the same way by live pushes over older history). Expected per repaired week:
+     about one per instrument on 1h for an instrument with a weekly close only, about five for one with a daily
+     halt; four times that on 15m and twelve times on 5m.
+  4. **The rule that removes them is a NEW versioned rule, written after the pilot's paste, never before** — from
+     the rows the pilot actually leaves, with a control, dry first, with a backup that names the series, on
+     Shyam's word. The existing rules stay as they are (4h and 1d only).
+- **The re-send, as asked of the bot side (their note §4.2 asked for depth and order):** depth is per series back
+  to OUR first stored bar and no deeper (`reply_witness` W5 prints it; older bars would lengthen series that
+  research has already cut — the Strategy Factory finding of 22 Nov); where one ask of 50,000 does not reach it,
+  stop at 50,000. Order: (0) L1 pasted and read; (1) the pilot — **EURUSD 1h only**, sent and stored counts
+  equal; (2) `scripts.candle_history --symbols EURUSD` — predicted BEFORE the push: its 4h-against-1h
+  disagreements (119 late, 595 early in §3.1 and §3.2) read 0 or close to it, and its 1h stored-twice count rises
+  from 14 by roughly one per repaired week; (3) on that paste, 1h for the rest, then 15m, then 5m, and one audit
+  after the three; (4) the leftovers, as above; (5) VIX last. Not sent: 4h and 1d, anything deeper than W5, US10Y.
+- **VIX (their §4.3).** The terminal serves only VIX_Z6 now; the November contract is gone from its catalogue.
+  VIX_Z6's highest high in our first window is 20.02 in the hour 13 Nov 16:00 UTC, and 21.57 in the hour 16 Nov
+  20:00, on all three of its timeframes. Our "1h 19.80, 15m 20.03" in §3.4 were not dated, so they cannot be laid
+  beside those — `reply_witness` W2 prints ours with their bars. Their account of the cause is a DERIVATION, theirs
+  and marked as one: from 18 Nov 23:33 UTC the reporter's newest-100-bars push wrote December's bars over
+  November's wherever the stamp matched — on 1h back to about 12 Nov, on 15m only 25 hours. **Their remedy
+  (VIX_Z6 sent again to 20 July on 1h, 15m and 5m) is NOT asked for yet:** if December's prices differ from the
+  front-month bars we hold before the roll, that re-send replaces one contract's history with another's, in
+  place. Which series this platform calls VIX is Shyam's choice and 4h / 1d must make the same one. W2 prints
+  five of our bars from before the roll for the bot side to lay VIX_Z6's own beside.
+
+## 9. Addendum — our own read-back (runbook L1, pasted by Shyam, 24 Nov evening): the clock is settled; what we hold; the pilot's facts
+
+**Still nothing corrected, nothing deleted, nothing sent.** Written 21:10 UTC by this window's clock, from
+`scripts.reply_witness` run on the box from the draft branch (read-only; its last line: "Nothing was written").
+The paste's opening lines were cut off: the checkout's branch and head and the version line are NOT witnessed by it.
+
+- **W1 — 25 of 25, one hour late.** Each of the bot side's 25 one-hour bars (EURUSD, GOLD, US100, NVDA, BTC; true
+  hours 26 Oct 07:00, 27 Oct 13:00, 28 Oct 00:00, 29 Oct 13:00, 30 Oct 17:00 UTC) was found in our 1h table by its
+  four prices, exactly once, at the true hour + 1 h. No "on time", no "not found". **Step 1 of the plan is met from
+  both sides and for every class:** three outside events on the terminal, Binance on seven crypto instruments,
+  and our own rows.
+- **W5 — what we hold on the fine timeframes (count · first stored stamp, UTC as stored), the depth of a re-send:**
+
+  | instrument | 1h | 15m | 5m |
+  |---|---|---|---|
+  | AAPL | 5,044 · 2026-01-15 12:00 | 5,175 · 2026-09-08 09:30 | 5,521 · 2026-10-28 00:50 |
+  | ADA | 5,334 · 2026-04-16 08:00 | 6,331 · 2026-09-19 13:00 | 8,985 · 2026-10-24 09:20 |
+  | ANT | 432 · 2026-11-04 14:00 | 1,722 · 2026-11-04 14:15 | 5,119 · 2026-11-04 14:15 |
+  | AUDUSD | 5,288 · 2026-01-20 12:00 | 7,716 · 2026-08-04 10:30 | 8,440 · 2026-10-14 12:00 |
+  | BNB | 5,334 · 2026-04-15 21:00 | 6,331 · 2026-09-19 11:45 | 8,987 · 2026-10-24 09:30 |
+  | BTC | **62,273** · 2019-03-07 15:00 | **69,070** · 2024-11-30 02:00 | 9,971 · 2026-10-20 22:35 |
+  | DOT | 5,334 · 2026-04-15 20:00 | 6,331 · 2026-09-19 13:00 | 8,984 · 2026-10-24 09:25 |
+  | DXY | 6,076 · 2025-10-17 11:00 | 9,283 · 2026-06-25 10:30 | 8,080 · 2026-10-12 09:20 |
+  | ETH | 22,282 · 2024-05-08 12:00 | 29,092 · 2026-01-23 02:45 | 9,971 · 2026-10-20 22:40 |
+  | EURGBP | 5,239 · 2026-01-22 11:00 | 5,955 · 2026-08-28 18:45 | 7,865 · 2026-10-16 11:55 |
+  | EURJPY | 5,239 · 2026-01-22 11:00 | 5,955 · 2026-08-28 18:45 | 7,864 · 2026-10-16 12:00 |
+  | EURUSD | 11,860 · 2024-12-30 04:00 | 17,398 · 2026-03-16 15:00 | 8,440 · 2026-10-14 12:00 |
+  | GBPJPY | 5,239 · 2026-01-22 11:00 | 5,955 · 2026-08-28 18:45 | 7,864 · 2026-10-16 12:00 |
+  | GBPUSD | 5,288 · 2026-01-20 11:00 | 7,716 · 2026-08-04 10:30 | 8,440 · 2026-10-14 12:00 |
+  | GER40 | 5,228 · 2026-01-02 14:00 | 5,908 · 2026-08-26 02:00 | 7,720 · 2026-10-15 14:55 |
+  | GOLD | 21,546 · 2023-04-05 00:00 | 26,185 · 2025-10-15 22:30 | 8,296 · 2026-10-13 18:15 |
+  | LTC | 5,416 · 2026-04-12 10:00 | 10,359 · 2026-08-08 09:30 | 9,968 · 2026-10-20 22:45 |
+  | NVDA | 5,278 · 2025-12-31 09:00 | 6,111 · 2026-08-24 10:00 | 8,309 · 2026-10-13 20:40 |
+  | NZDUSD | 5,288 · 2026-01-20 11:00 | 7,716 · 2026-08-04 10:30 | 8,440 · 2026-10-14 12:00 |
+  | OIL | 6,149 · 2025-11-10 04:00 | 9,597 · 2026-07-01 05:45 | 8,296 · 2026-10-13 18:15 |
+  | SILVER | **61,543** · 2016-03-23 13:00 | **66,172** · 2024-02-07 14:00 | 8,296 · 2026-10-13 18:15 |
+  | SOL | 5,416 · 2026-04-12 11:00 | 10,359 · 2026-08-08 09:30 | 9,968 · 2026-10-20 22:45 |
+  | US100 | 11,836 · 2024-11-26 09:00 | 17,082 · 2026-03-09 04:30 | 8,296 · 2026-10-13 18:15 |
+  | US30 | 11,836 · 2024-11-26 06:00 | 17,082 · 2026-03-09 04:30 | 8,296 · 2026-10-13 18:15 |
+  | US500 | 5,229 · 2026-01-08 03:00 | 5,915 · 2026-08-26 08:45 | 7,743 · 2026-10-15 17:50 |
+  | USDCAD | 5,288 · 2026-01-20 11:00 | 7,716 · 2026-08-04 10:30 | 8,439 · 2026-10-14 12:00 |
+  | USDCHF | 5,288 · 2026-01-20 11:00 | 7,727 · 2026-05-29 18:15 | 8,440 · 2026-10-14 12:00 |
+  | USDJPY | 11,860 · 2024-12-30 03:00 | 17,397 · 2026-03-16 12:00 | 8,440 · 2026-10-14 12:00 |
+  | VIX | 2,059 · 2026-07-20 07:00 | 5,827 · 2026-08-20 08:00 | 7,265 · 2026-10-15 09:15 |
+  | XRP | 5,416 · 2026-04-12 11:00 | 10,360 · 2026-08-08 09:30 | 9,967 · 2026-10-20 22:55 |
+
+  US10Y (retired; 1h and 15m to 27 Aug, no 5m) is not part of any re-send. Every series ends at the live edge
+  (1h 24 Nov 19:00, 15m 20:15, 5m 20:30). **Two things this table changes in the plan:** (a) **5m reaches back only
+  to mid-October 2026 on every instrument**, so of the clock-change weeks only the one of 25 Oct – 1 Nov exists on
+  5m — the March weeks the bot side could not serve on 5m are weeks we do not hold either, and that part of §8's
+  "not inside one ask" list is void; (b) the four series in bold are longer than one ask of 50,000 bars. The bot
+  side has shown paging works on the terminal (XAGUSD 1h 66,401 bars to 2002; BTCUSD 1h 76,310 to 2011); the
+  reporter's `backfill` cannot page yet. That is OUR file: reporter 1.12.2 (a start position, and a floor date so
+  "no deeper than we hold" is exact), **built after the pilot, not before** — the pilot's own check compares the
+  live reporter with the file we serve, and it needs none of this.
+- **The pilot's facts, as given to the bot side:** EURUSD 1h, from our first stored stamp **2024-12-30 04:00 UTC**
+  (11,860 bars held). "From T", not one shorter: that slot holds the bar of 05:00 today (winter, an hour early)
+  and the push writes the true bar of 04:00 into it — content gained, no leftover. The dump: `LAST.json` ok,
+  `brotherbot-20261124-1815.dump`, 830,087,196 bytes, 115 entries; the pilot's own minute reads `LAST.json`
+  again, because a verified dump of the same night is the precondition. After it: runbook N1.
+- **VIX — laid side by side, and the same.** The bot side read `VIX_Z6`'s own 1h and 15m bars at our five stamps
+  (3 Aug, 1 Sep, 1 Oct 14:00; 3 Nov, 10 Nov 15:00 UTC). Ours equal them on 1h at five of five and on 15m at four
+  of four (we hold no 15m bar on 3 Aug), on time. In the window of §3.4, 4h and 1h print December's numbers
+  (20.02 in the hour 13 Nov 16:00; 1h also 21.57 in the hour 16 Nov 20:00) and 15m and 5m do not (20.27; 23.32).
+  So 4h, 1d and 1h are December's; 15m and 5m are December's wherever probed before the roll and another
+  contract's in 12–16 November. **§8's worry — that re-sending VIX_Z6 would replace a front-month history — is
+  withdrawn: no such history was found.** Why the older fine bars are already December's is NOT established.
+  Choice A (the fine timeframes follow 4h and 1d) is then a repair of about a week on two timeframes, and VIX
+  can travel in step 3 with the others. Both windows recommend A; it is Shyam's word. (Our tool printed "neither"
+  for 4h on the box: it compared the hour's text, and the 4h bar of 14:00 contains 16:00. Corrected in the tool,
+  with a test.)
+
+## 10. Addendum — Shyam's word on the pilot and on VIX (24 Nov, 21:40 UTC by this window's clock). NOTHING HAS RUN
+
+- **The pilot has his word** ("so finish 1 to 4 then marge" to this window; "finish 1 to 3" to the bot window). The
+  bot side runs it from its own block; it is not written yet on their side. From the terminal at 21:31:48 UTC:
+  server minus UTC +2.00 h on three 24/7 ticks; EURUSD 1h from server 2024-12-30 06:00 (04:00 UTC) is 11,849
+  bars, 11,848 closed, newest closed server 22:00; the first slot's true bar o 1.04247 h 1.04262 l 1.04243
+  c 1.04254. We hold 11,860 rows to the 19:00 stamp — about 13 more than the terminal has bars, the size of the
+  14 stored-twice rows of §3.5. **A third prediction, added before the push: after it the row at 2024-12-30
+  04:00 UTC holds exactly those four prices.** Not during the platform's update (P1), and not between 22:20 and
+  22:35 UTC, when the nightly dump reads the whole database.
+- **VIX: A** — the fine timeframes follow 4h and 1d (as this window reads his word; both windows recommended it).
+  VIX is sent in step 3 with the other instruments. Nothing of VIX has been sent.
+- **Reporter 1.12.2 (ours, after the pilot):** pages of 49,999 bars, cut by STAMP — a floor date and a ceiling
+  date per ask — so a bar that opens between two pages shifts nothing and "no deeper than we hold" is exact.

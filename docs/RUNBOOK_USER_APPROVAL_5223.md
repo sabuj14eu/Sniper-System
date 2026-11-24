@@ -780,6 +780,153 @@ cd /srv/brotherbot && A=$(awk '/MemAvailable/ {print int($2/1024)}' /proc/meminf
 
 Correct: one line per page with its status and seconds. It is the measurement; nothing is judged on the box.
 
+## AFTER THE BOT SIDE'S REPLY OF 24 NOV — L1 (one read-only paste), then the backup pull in five steps
+
+What this stands on: the bot side's three read-only blocks of 24 Nov 19:43–19:45 UTC (their note; our answer is
+`docs/MESSAGE_TO_BOT_SIDE_2026-11-24_B.md`). The Windows box has OpenSSH 9.5, PowerShell 5.1, 91 GB free, runs
+everything as Administrator and can open port 22 here. 5.227 is a DRAFT: L1 reads its tool from the branch and
+leaves the running 5.226 untouched, as H5 did.
+
+### L1 — every number the reply owes, and the read of this box for the backup key (read-only; about a minute)
+
+Linux box.
+
+```
+cd /srv/brotherbot && echo "== 0 · the checkout =="; git rev-parse --abbrev-ref HEAD; git log --oneline -1; git fetch -q origin claude/quirky-shannon-oq04jz && git show FETCH_HEAD:scripts/reply_witness.py | docker compose exec -T app nice -n 19 python -; echo; echo "== L · this box, for the backup key =="; whoami; python3 --version; stat -c '%U:%G %a %n' /srv/brotherbot /srv/brotherbot/backups/nightly "$HOME/.ssh" "$HOME/.ssh/authorized_keys" 2>&1; echo "authorized_keys lines: $(grep -c . "$HOME/.ssh/authorized_keys" 2>/dev/null)"; echo "-- sshd settings that are set:"; grep -hvE '^[[:space:]]*(#|$)' /etc/ssh/sshd_config /etc/ssh/sshd_config.d/*.conf 2>&1; echo "-- this box's host key (public):"; ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub; cat /etc/ssh/ssh_host_ed25519_key.pub; echo "-- the last verified dump:"; cat backups/nightly/LAST.json; echo; ls -l backups/nightly | tail -5; echo "-- who sends the reporter's heartbeats (the Windows box's address as this box sees it):"; tail -n 40000 /var/log/nginx/access.log 2>/dev/null | grep -F '/api/v1/heartbeat' | awk '{print $1}' | sort | uniq -c | sort -rn | head -3; echo "-- lane-live-v3's reads of the desk, as nginx logged them (time, path, status):"; grep -hF 'lane-live-v3' /var/log/nginx/access.log /var/log/nginx/access.log.1 2>/dev/null | awk '{print $4, $7, $9}' | tail -40; echo "== end =="
+```
+
+Correct: any output, ending `== end ==`. It writes nothing: the first part SELECTs (its last line reads "Nothing was
+written"), the second reads files. It prints no secret — the host key shown is the PUBLIC one, and
+`authorized_keys` is only counted. What each part is read for:
+
+- **W1** — 25 lines, one per bar the bot side read from the terminal. "+1 h" on all of them confirms from OUR table
+  that 1h is an hour late in the week of 26–30 October on FX, gold, the index and the stock, as it is on crypto.
+- **W2** — which of our VIX timeframes prints December's numbers; five bars from before the roll for the bot side.
+- **W3** — v7 signals with a stop on the wrong side (their journal says 1), GBPUSD by its stop (theirs: 6 of 6 on
+  a whole cent).
+- **W4** — the platform's paper lane plans in v7's cells, cut four ways by the bias. Counts, not a verdict.
+- **W5** — the first bar of every 1h, 15m and 5m series: the depth of a re-send. It goes to the bot side as it is.
+- **L** — the user and the permissions the key's line will sit under; whether this box's `sshd` allows a key with a
+  forced command (`PubkeyAuthentication`, `AuthorizedKeysFile`, any `Match` block, `AllowUsers`); the host key the
+  Windows box must see; that last night's dump is verified; the Windows box's address for `from=`. If the last two
+  parts print nothing, nginx's log is not readable by this user or lives elsewhere — say so, and the address is
+  asked of the bot side instead.
+
+### M — the backup pull, in five steps. NO BLOCK IS WRITTEN HERE YET: each is written from L1's paste
+
+A line that grants a key is not handed over on the strength of a design. In order, and what each needs first:
+
+1. **5.227 on the box** (the door, `scripts/offsite_door.py`, must exist at the path the key's line names). Its own
+   line, after Shyam's word to merge and a read of the checkout.
+2. **The key, on the Windows box** — made there, no passphrase, in `C:\SignalMeshBackups`, readable by Administrator
+   only; its PUBLIC half is pasted back. The bot side's caution holds for this and every Windows step: until the
+   console copy of the bridge is shown to be gone, nobody signs OUT of that desktop (closing the remote-desktop
+   window is safe).
+3. **`known_hosts`, on the Windows box** — one line, the host key L1 printed, written by hand; the fingerprint the
+   Windows box sees (`ssh-keyscan` there) must equal the one L1 printed here. Two boxes, one fingerprint.
+4. **The key's line, on this box** — `from="<the address L1 printed>",restrict,command="/usr/bin/python3
+   /srv/brotherbot/scripts/offsite_door.py"` and the public key, appended to the user's `authorized_keys` with a
+   copy of the file kept first. Then a test FROM the Windows box that the door refuses: `ssh … ls` must print
+   `REFUSED`.
+5. **The first run by hand, then the task** — `offsite_pull.ps1` once in a PowerShell window (it is untested on
+   Windows: this run is its test); the platform's `backup_freshness` watcher must turn GREEN and name the Windows
+   box; only then a task at 23:45, as Administrator, whose password Shyam types into the Task Scheduler window and
+   nowhere else.
+
+### L1 WAS PASTED (24 Nov, evening) — what it established, and what it did not
+
+Read back in `docs/OPEN_ITEMS.md` (the entry of 21:10 UTC) and `docs/CANDLE_HISTORY_2026-11-24.md` §9. For the
+steps under M: the user is `shyam`; `/srv/brotherbot` and `backups/nightly` are `shyam:shyam` 775; `~/.ssh` is 700
+and holds NO `authorized_keys` yet; the host's Python is 3.12.3; `sshd` shows no `Match` block and no
+`AllowUsers`; the host key is ED25519 `SHA256:YxQ3n9Zgx1lJiboa02PBEE/KRYLZuea9rEWR+KlJtPg`; the last verified
+dump is `brotherbot-20261124-1815.dump`. **Not established:** the checkout's branch, head and version (the top
+of the paste was cut off); the content of `/etc/ssh/sshd_config.d/50-cloud-init.conf` (not readable by `shyam`);
+the Windows box's address (nginx's log is not readable by `shyam` — asked of the bot side instead).
+
+### L2 — before ANY line that changes this box: the checkout, the version, and `sshd` as it really runs (read-only; asks for the `sudo` password once)
+
+Linux box.
+
+```
+cd /srv/brotherbot && echo "== the checkout =="; git rev-parse --abbrev-ref HEAD; git log --oneline -1; git status --short | head -5; echo "== the version the service reports =="; docker compose exec -T app python -c "import app; print(app.__version__)"; docker compose ps --format '{{.Service}} {{.Status}}' | head -8; echo "== sshd, effective =="; sudo sshd -T 2>/dev/null | grep -iE '^(passwordauthentication|permitrootlogin|pubkeyauthentication|authorizedkeysfile|allowusers|allowgroups|kbdinteractiveauthentication) '; echo "== python and the dump =="; command -v python3; cat backups/nightly/LAST.json; echo; echo "== end =="
+```
+
+Correct: the branch and its head, the version (5.226 today), the services, six or seven `sshd` lines, the path of
+`python3`, `LAST.json`, ending `== end ==`. It changes nothing. The 5.227 line and the key's line are written from
+THIS paste. Two of the `sshd` lines are also a plain security reading for Shyam: `permitrootlogin` printed `yes`
+in L1, and if `passwordauthentication` prints `yes` here, root can be tried by password from the internet.
+
+### N1 — AFTER the bot side's pilot (EURUSD 1h re-sent), and not before: what the re-send did (read-only; under a minute)
+
+Linux box.
+
+```
+cd /srv/brotherbot && cat backups/nightly/LAST.json; echo; echo "== EURUSD 1h, the first three rows held =="; docker compose exec -T db psql -U brotherbot -d brotherbot -Atc "select ts, \"open\", high, low, \"close\" from candles where symbol='EURUSD' and tf='1h' order by ts limit 3"; docker compose exec -T app nice -n 19 python -m scripts.candle_history --symbols EURUSD --runs 40
+```
+
+Correct: any output. It runs from the image already on the box (5.226 has the tool). **Predicted, written before the
+push:** for EURUSD the 4h-against-1h disagreements — 119 four-hour bars late, 595 early on 24 Nov — read 0 or close
+to it; the "stored twice" count on 1h rises from 14 by about one per repaired week, each at a week's first or
+last hour; 15m and 5m are unchanged (they were not sent). If it reads otherwise, nothing else is sent until it is
+explained. **A third prediction (24 Nov, from the terminal's own read):** the first row is `2024-12-30 04:00` and holds
+1.04247 | 1.04262 | 1.04243 | 1.04254.
+
+### M — additions from L1 and from the bot side's note of 20:27 UTC (still no block: the address, the public key and 5.227 on the box come first)
+
+- The script reaches the Windows box by `GET /downloads/offsite-pull.ps1` and its `.sha256` (5.227), as the reporter
+  does; the bot side's prepare block downloads to a `.new` name, compares both hashes, and asks PowerShell to
+  PARSE the file without running it. The file is plain ASCII (a test refuses any byte above 127).
+- **Step 2, the key — the bot side's traps, in their words:** `ssh-keygen -N ""` from PowerShell 5.1 passes
+  nothing (the empty argument is dropped) — make the key through `cmd /c` as one quoted line; a key made inside
+  `C:\SignalMeshBackups` inherits the folder's permissions and the Users group can read it — inheritance is
+  removed on the key file AND on the folder, Administrator alone is granted.
+- **Step 3, `known_hosts`:** `StrictHostKeyChecking=yes` matches the NAME. With `-Remote shyam@app.signalmesh.dev`
+  the one line is `app.signalmesh.dev ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIKcJ1n7mOmiAqELfDH14Mf9t4Z7SVTmn7lbQMaSsnKqG`,
+  and `ssh-keyscan -t ed25519 app.signalmesh.dev` on the Windows box must print that key.
+- **Step 4, the key's line:** it creates `/home/shyam/.ssh/authorized_keys` (the file does not exist), mode 600,
+  with ONE line. `from=` takes the Windows box's public address as the bot side states it.
+- Port 5001 on the Windows box has TWO listeners (the service's process and a console copy, both since 18 Oct —
+  the bot side's W3). Nobody signs out of that desktop.
+
+## 5.227 AND 5.228 — P1 and P2. Merged on Shyam's word of 24 Nov ("so finish 1 to 4 then marge")
+
+What P1 stands on: Shyam's paste of L2 (about 21:30 UTC) — the service reports `5.226`, the app container is up and
+healthy, `LAST.json` reads ok. **Its first lines were cut off, as L1's were: the checkout's branch and head were NOT
+read.** So P1 does not take them on trust — it refuses unless the checkout is on `claude/quirky-davinci-8wvfxd`
+with a clean tree, and prints the head before and after. No migration, no `.env` change. It does not touch the
+database, the crontab, the hunters or anything of the bot side's.
+
+**Do not run P1 while the bot side's pilot push is running, and not between 22:20 and 22:35 UTC** (the nightly dump).
+The update replaces the app container; for a minute or two the reporter's posts are not answered.
+
+### P1 — the update to 5.228 (one restart; the old container's log is saved first)
+
+Linux box.
+
+```
+cd /srv/brotherbot && { [ "$(git rev-parse --abbrev-ref HEAD)" = "claude/quirky-davinci-8wvfxd" ] && [ -z "$(git status --short)" ] && echo "head before: $(git log --oneline -1)" && mkdir -p backups/logs && docker compose logs --no-color app 2>&1 | gzip > backups/logs/app-before-5.228-$(date +%Y%m%d-%H%M).log.gz && git pull --ff-only && docker compose build --no-cache app && docker compose up -d app && sleep 60 && docker compose exec -T app python -c "import app; from app.config import get_settings as g; print(app.__version__, g().env, g().base_url)" && echo "head after: $(git log --oneline -1)" && ls -l scripts/offsite_door.py scripts/offsite_pull.ps1 && git status --short && echo "== P1 done =="; } || { echo "STOPPED - a check refused or a step failed; nothing after it ran. Branch: $(git rev-parse --abbrev-ref HEAD). Changed files: $(git status --short | wc -l). Paste everything above."; }
+```
+
+Correct: `head before: dad2b91 …` (or whatever the box holds — it is read here for the first time since the
+afternoon), `Fast-forward`, the build, then `5.228 production https://app.signalmesh.dev`, `head after: …`, the two
+files listed, and `== P1 done ==`. If it prints `STOPPED`, nothing was changed after the line that refused: paste it.
+To go back: read `head before` from this paste and ask — a rollback is a command and gets its own witness.
+
+### P2 — ten minutes after P1: what the sweep takes now, and that the health report tells the truth (read-only)
+
+Linux box.
+
+```
+cd /srv/brotherbot && docker compose exec -T db psql -U brotherbot -d brotherbot -Atc "select name || ' · ' || status || ' · ' || to_char(last_run_at at time zone 'UTC','HH24:MI:SS') || ' UTC · ' || left(detail, 400) from engineering_checks where name in ('backup_freshness','sweep_cadence') order by name"; docker compose logs --since 15m --no-log-prefix app 2>&1 | grep -E "SLOW SWEEP|SLOW PAGE|event reaction recorder" | tail -12 | cut -c1-300; docker compose exec -T app python -m scripts.health_report | grep -E "D3 ·|signals carry all three|BETWEEN the entry" | cut -c1-420; curl -s -o /dev/null -w "download route: %{http_code}\n" https://app.signalmesh.dev/downloads/offsite-pull.ps1.sha256
+```
+
+Correct: `sweep_cadence · … the previous sweep took N s · where: …` — **N is the measurement of 5.228**; on 24 Nov it
+was 332 s with `reaction.record_reactions` 204 s of it, and that name should now be small or absent from the
+line. No number is promised here: a pair that has never produced a row is still asked every sweep, and how many
+the box holds is what this paste shows. Then the D3 lines: **one FAIL, naming `v7-GBPUSD:AL-BUY-GBPUSD-1793151900`
+and saying it is NOT a break-even stop** — that FAIL is true and stays until 27 Nov 02:08 UTC. Then
+`download route: 200`.
+
 ## IF SOMETHING GOES WRONG
 
 - After S4 and before S5 nothing visible has changed; the columns are inert under the old code.
