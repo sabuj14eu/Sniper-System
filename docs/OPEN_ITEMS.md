@@ -1,3 +1,29 @@
+## 2026-11-24 (11:51 UTC) — ✅ TELEGRAM WORKS FROM THE BOX (T1 pasted: a real message delivered). 5.224 merged on Shyam's word; the line handed over, NOT yet witnessed as run
+T1, pasted by Shyam and read back:
+- **Witness for the 5.224 line:** `claude/quirky-davinci-8wvfxd` tracking its origin, head `477b03f`, version 5.223.
+  Two local facts on the box, neither touched by 5.224: ` M Caddyfile` (a local edit — whose and why is NOT known
+  here; 5.224 does not change that file, so `--ff-only` is not refused by it) and an untracked `.env.bak-2026-08-30`.
+- **`1. getMe: 200 @BEMIKbot` (3.3 s) · `4. getChat: 200 this bot knows chat 6662202325 (private)` ·
+  `5. sendMessage: 200 DELIVERED, message id 5`.** The token is valid, START was pressed, the chat ID is right, and
+  the server delivered a real message. Item 2 of the entry below is CLOSED for "can the bot write from this
+  server"; the proof is those three lines.
+- **What the first call cost: 3.3 s, the others 0.1–0.2 s.** On 23 Nov the same first call did not answer in 10 s
+  (W1's `ReadTimeout`). So the first request to Telegram from this box is sometimes slow, and the old page's one
+  10-second try could fail on it. 5.224 allows 15 s and asks a read-only call twice. Whether that is enough is
+  NOT proven — it is one slow sample and one timeout.
+- **`Send test has not been pressed since 5.223 was installed`** — "still not working" was not a new failure on
+  the new page; nobody had tried it. And the only stored token is under **#3**; under #4 the page truthfully says
+  "no token stored".
+- **OPEN:**
+  1. **"Connected" is still not set anywhere**: it is set by the page's own test, not by T1. SHYAM: log in as the
+     account that should receive messages, `/telegram`, press Send test message.
+  2. **Admin notices have no bot**: #4 has no token. SHYAM: on `/telegram` as #4, paste the same token and chat ID
+     6662202325, Send test. Until then registration notices are in the admin pages only.
+  3. **The 5.224 line has not been pasted back.** Its last print is the DNS check on three domains.
+  4. The `Caddyfile` edit on the box is uncommitted. If it is meant to stay, it should be in the repository;
+     if a future release changes that file, `git pull --ff-only` will refuse until it is. SHYAM'S to say.
+  5. Items 4, 5 and 6 of the entry below are unchanged.
+
 ## 2026-11-24 (11:35 UTC) — 5.223 IS ON THE BOX AND THE ACCOUNTS ARE GONE (witnessed). 5.224 BUILT, NOT MERGED: the registration guard and the Registration Closed switch. Telegram: reachable, real cause still to be read (T1)
 Shyam's pastes of 24 Nov, read back:
 - **✅ 5.223 deployed.** `5.223`, readiness `"ok":true … "schema":"MATCH"`, backup `pre-5.223-20261124-1133.sql.gz`

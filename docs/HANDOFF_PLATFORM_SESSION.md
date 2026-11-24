@@ -1287,6 +1287,9 @@ Read this after §15b; where it disagrees with older sections, this wins.
   new table that `create_all` makes. Shyam's standing word: no PR subscription, no check-ins; speak when he writes.
 - **Next act is his:** T1 in `docs/RUNBOOK_USER_APPROVAL_5223.md` (Telegram with the real token; it also prints
   branch, head and version, so it is the witness for the 5.224 line).
+  **Done 2026-11-24 (11:51 UTC):** T1 was pasted — `sendMessage: 200 DELIVERED`; Telegram works from the box. 5.224 was merged
+  on his word and the line handed over; its run is NOT witnessed. Top entry of `docs/OPEN_ITEMS.md` has the rest
+  (the token is under #3 only; a local ` M Caddyfile` on the box).
 - **What a registration is now:** form post → the guard (`services/reg_guard.py`; a refusal is one log row and
   nothing else) → a `users` row, PENDING_APPROVAL, and one code email → the code comes back → every admin is told
   → an admin approves. `/admin/registrations` is the guard's log and the switch.
