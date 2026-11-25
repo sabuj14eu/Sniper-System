@@ -1,3 +1,56 @@
+## 2026-11-25 (10:56 UTC by this window's clock) — ✅ 5.231 IS ON THE BOX (head `4dee077`, version `5.231`, WITNESSED). ✅ GROUP S READS ON POSTGRESQL (three grouped reads OK, 2.4 s, no fault). ✅ THE RECORDER IS OUT OF THE SWEEP'S LIST. ⚠ THE SWEEP IS STILL 174 s: `collector.record_all` 100 s. THE FIRST NUMBERS OF THE SENDER CARDS — and two faults of ours on them
+
+Shyam's paste of R2 (10:51–10:54 UTC). The proof of each ✅ is that paste (chat of this date).
+
+- **✅ On the box:** `4dee077` (the merge of pull request 138), `5.231`; `/sources` answers 302 without a login.
+- **✅ The grouped reads work on the box's database** — Pine v18 744 groups / 980 signals (1.46 s), the MT5 EA sensor
+  226 / 308, the NRTR EAs 7,436 / **20,505** (2.05 s); the whole group computed in 2.40 s, fault none. The
+  fallback was not needed. (What the tests on SQLite could not show; now witnessed.)
+- **✅ The recorder (5.228 + 5.231):** `reaction.record_reactions` is no longer among the sweep's four largest steps
+  (it was 204 s on 24 Nov, 39–68 s on 5.228). **⚠ But the sweep read 174 s:** `collector.record_all` **100 s**,
+  live_opps.sweep 25 s, collector.resolve_all 5 s, mgmt.emit 5 s. And four slow answers in twenty minutes:
+  `evidence/context` 22.4 s, `/desk` 17.8 s and 12.1 s, `GET /api/v1/sources/evidence` 17.8 s. One sample, taken
+  a quarter of an hour after a restart. **The slow sweep now has one name, `collector.record_all`, and it is
+  OURS and next.** It is the lane recorder — an outcome recorder: the same rule as before, nothing it writes may
+  change, and it is measured (where the 100 s goes) before it is touched.
+- **D3:** one FAIL, the v7 GBPUSD row, as it must be until 27 Nov 02:08 UTC. The NQ-EA row is on NO line now —
+  neither wrong nor "moved": its plan has closed and its last post is the row. So the moved-stop line of 5.231
+  was NOT exercised on the box; its proof is still only its test.
+- **⚠ FAULT 1 OF OURS ON THE CARDS — Pine's "by signal type" is one line, UNKNOWN (741).** The builder looks for the
+  type in the payload's `type` / `signal` keys. The MT5 sensor's rows carry it there (PULLBACK 266, SMART_SCALP
+  42); the brain's mirror of a Pine alert does not. Which key holds it was assumed, not read. N1 now prints the
+  payload KEYS of three recent v18 rows; the card is corrected from that paste and from nothing else.
+- **⚠ FAULT 2 OF OURS — the MT5 sensor's card says the council decides and that its outcome is the brain's word.**
+  This file, 14 October: the MT5 EA posts to the PLATFORM, not to the brain, with its own events (fired / placed
+  / executed / rejected / closed). Its status words on the box are its own — cancelled 196, closed 67, pending
+  45. The card's two sentences are wrong for it and are corrected in the next release (5.232), with fault 1.
+  The same lesson a third time in two days: a sentence true of one sender printed for another.
+- **THE FIRST NUMBERS (counts and intervals; the cards' own Evidence words; NO verdict is this window's to give):**
+  - **Pine v18:** 741 signals on 130 days; the council rejected 469 and approved 272; **only 31 carry an outcome**
+    (18 wins, 58.1 %, interval 40.8–73.6, EARLY). Every instrument line is UNPROVEN. Why 241 approved signals
+    have no outcome is not known — N1 prints status × outcome.
+  - **MT5 EA sensor:** 308 on 42 days; 67 with an outcome — PULLBACK 13 of 41 (31.7 %, 19.6–47.0), SMART_SCALP 8
+    of 26 (30.8 %, 16.5–50.0), both EARLY. Its rows carry no planned R:R, so there is no break-even to read
+    them against.
+  - **The NRTR EAs, DEMO:** 561 plans, 3–11 October only.
+  - **The NRTR EAs, REAL account: 19,944 plans on 50 days, 14,276 closed** — by far the largest record here.
+    By plan kind, each JUDGEABLE by count: SCALP 61.7 % (60.6–62.8) against a planned break-even of 61.0 % ·
+    QML 47.1 % (44.9–49.4) against 50.0 · PULLBACK 51.4 % (49.0–53.8) against 50.0 · **RADAR 32.0 % (30.0–34.0)
+    against 50.0, on 2,046 closed plans** · SWING QML 48.3 % · SWING PB 49.8 % · NY TRAP 44.2 % (n 147). By
+    instrument the one far line is **USDJPY 38.9 % (33.7–44.3) against 53.5, n 319**.
+  - **What those figures are, before anyone acts on them:** the EA's own word per PLAN — a win is "reached TP1" —
+    against the PLANNED reward-to-risk. They hold no money, no cost and no partial exit. A line "at" its
+    planned break-even is a line that loses after costs; a line far below it (RADAR, USDJPY) is the first
+    place to look. **Before any input of a live EA is changed on this: the broker's own money result per plan
+    kind**, joined by the order comment (`NQ-R…`, `NQ-Q…`). Whether the real account's trades are mirrored here
+    at all is read in N1 (the third small read). It is his account and his EA: the decision is SHYAM's, and it
+    is not made by a card.
+
+**OPEN, in order:** SHYAM — N1 (read-only; now also the three small reads) · one look at GROUP S on the page ·
+the line on v7's guard to the bot side · block K when he chooses. **OURS:** N1's reading against the three
+predictions · 5.232 (the two card faults) from that paste · `collector.record_all`, measured first · money per
+plan kind for the NRTR EAs if the trades are mirrored.
+
 ## 2026-11-25 (10:45 UTC by this window's clock) — THE PILOT RAN (the bot side, 10:37:43 UTC): EURUSD 1h, 11,861 bars sent and 11,861 stored. N1 IS HANDED TO SHYAM — NOT yet pasted. Nothing else is sent before it is read
 
 The bot window's note of 10:40 UTC, relayed. Until N1 is pasted this entry holds THEIR witness only.
