@@ -1,3 +1,78 @@
+## 2026-11-25 (20:45 UTC) — U1 READ BACK; SHYAM: "Live brain trading … it is come from EA … chek all ea sl, entry, tp very small r:r … answer EA radar and block R" AND HIS TWELVE-ROW PRE-TRADE CHECK
+
+- **U1a (his paste) — Pine's outcomes stopped on 25 Jul, and it is OUR card that reads the wrong place.** The 52
+  `SIG-` rows (27 May–25 Jul) carry all 31 outcomes. Since 13 Aug the brain mirrored **233 approved** signals
+  (`v18-` 28 · `PB-` 156 · `SS-` 49) and none ever got an outcome or left `approved`. Since v5.34 a closed trade
+  arrives as an `executor_outcome` DECISION row, not as a second post of the signal — so GROUP S's Pine card
+  (which reads `Signal.outcome`) has been reading a column nobody writes since July. **OPEN, ours:** move the
+  Pine card's outcomes to the executor's own reports, after block **U2b** shows how many we hold, by id word.
+  Second witness asked of the bot side (approved → filled → closed, from the brain's journal).
+  Also in U1a: `SC-` is 271 rows (206 rejected, 65 approved) — the session caller's paper calls, under v18.
+- **U1b:** 0 of 52 `SIG-` rows have a twin — no alert is stored twice. That reading is closed.
+- **U1c — MY GUESS WAS WRONG, and the paste says the opposite.** I supposed the MT5 sensor's losses on GOLD and
+  SILVER were BUYs into a fall. They are SELLs: GOLD SELL 3 wins / 13 losses, SILVER SELL 6 / 13; GOLD BUY 3 / 4,
+  SILVER BUY 0 / 3; BTC SELL 7 / 8. Metals SELL pooled 9 of 35 — selling metals that already stand at the bottom
+  of their year. Each cell is under 20 (the Evidence Law's luck floor): **CANNOT SEPARATE by cell**; as a
+  hypothesis it agrees with the constitution's standing line (the SELL bleed) and is a note, not a rule.
+- **THE FAULT SHYAM SAW — "brain plan" was the EA's plan.** `brain_view._plan` took the newest signal of ANY
+  sender; the NRTR EAs post hundreds a day. Fixed in **5.234** (system v18 only; other senders' newest plan beside
+  it under its own name with reward ÷ risk to TP1; `/api/v1/signals?system=`). The Terminal has the same fault on
+  its side and is told (`MESSAGE_TO_TERMINAL_2026-11-25_C.md`). **NOT merged — his word.** Not verified: that the
+  EA's rows on the box carry pending / approved / executed (U2a), and the look of the page.
+- **"EA R:R very small" — what is known and what is not.** Known from the sender card: SCALP plans a reward of
+  0.67 of the risk (needs 59.9 % wins, has 60.7 % of 163 — flat); five other kinds plan exactly 1.00. NOT known:
+  the stop's size against price and spread, and how many plans put the first target nearer than the stop —
+  **block U2c** reads the medians per sender and kind from entry, sl, tp1, tp2. Nothing is concluded before it.
+- **HIS ANSWERS, AS ASKED OF ME ("answer EA radar and block R"):**
+  **RADAR** — on a DEMO account, leave it running to about 100 closed trades and decide then (59 now; the data is
+  the product, his own word of 24 Nov); on any REAL account, switch RADAR off today. His EA, his switch.
+  **BLOCK R** — yes, 1h only, the bot side's guards, on the condition `DUMP OK` (U2d); preferred tomorrow morning,
+  after tonight's dump. Written to the bot side for him: `MESSAGE_TO_BOT_SIDE_2026-11-25_B.md`.
+- **HIS TWELVE-ROW PRE-TRADE CHECK (25 Nov, mid-turn): "before trade why not check everything … I like live brain
+  trading but i like signalmash should do this … just think".** Live price · weekly trend · daily trend · 4H
+  structure · 1H structure · support/resistance · FVG · liquidity · order block · RSI · news · risk. **Thought
+  through, NOT built:** the platform already computes nine of the twelve for the desk (price with its age, the
+  EMA-200 context per timeframe, the structure classifier, the higher-timeframe levels, RSI, the news calendar's
+  risk word, the plan's own reward ÷ risk); FVG, liquidity sweep and order block exist ONLY inside Pine and would
+  be three new, versioned read models on closed candles. The design that keeps the laws: a **PLAN CHECK** laid
+  against ONE plan (the brain's, and each EA's) on the Live Brain page — each row WITH the plan / AGAINST it /
+  UNKNOWN, its fact, its source and its age; **no total, no grade, no block** (hand-made scores were
+  anti-predictive here: SMART_SCALP's grade B beat A+). And the part that makes it worth building: **the check is
+  STORED with every plan at the moment it arrives**, so in some weeks the sender cards can say which rows
+  separate the EA's winners from its losers — per row, with n. Then a row may PROPOSE a rule for the EA; only the
+  owner's switch changes it. Stage 1 (the nine rows we hold, shown and stored) is one release; stage 2 (the three
+  new detectors) is a second. Waits for his yes and for tokens.
+
+- **SHYAM, mid-turn: "do not delete live brain trading because i like this" — BINDING.** Nothing is removed. On
+  the platform the EA's newest plan stays on `/brain-view`, beside the brain's, under the EA's name; the Terminal
+  is told to keep its panel exactly as lively and only name each plan's sender (note C, point 5).
+- **SHYAM, mid-turn: "you can go EA repo" — READ (public repo `NRTR_BOSS_LearningPanel.mq5`, head `3339155`,
+  13 Nov; metal EA 1.122, crypto 1.62, forex 1.22, the BSmt5 sensor 18.12). What its own source says:**
+  (1) **SCALP is 0.67 by input:** stop 1.5 × ATR(M5), target 1.0 × ATR(M5), time stop 45 M1 bars. It needs 60 %
+  and has 60.7 % of 163: nothing is left, before spread. (2) **Every plan kind sends `rr` = reward to TP1 ÷ risk
+  = 1.00 by input** (`InpPlanTp1R`) — the "exactly 1.00" I flagged is design, not a fault. The ORDER's target is
+  TP2 = 2R; at +0.7R the stop moves to entry + 0.1R; a bias change banks the position. (3) **`outcome: win` is
+  "the price reached TP1" on the EA's own BAR record (`NqPlatformOutcome`), not the position's money.** So the
+  NRTR lines of GROUP S are a record of LEVELS, and their "planned break-even 50 %" does not say whether the
+  account earns: a "win" may have closed at +0.1R, +2R or anywhere a bank fell. **OPEN:** GROUP S must say so on
+  the card (ours, next release); the money needs either a closed result in R on the EA's final event (the EA's
+  window, append-only) or the account's deals. (4) **OUR FAULT, found by this read:** `ea_performance` files the
+  EA's status `time stop` under NO FILL; a scalp is a market order — a time stop is a FILLED trade closed at an
+  unknown result. The 20 "no fill" scalps are that. Ours, next release. (5) **RADAR** is a STOP order 0.15 ATR
+  beyond a level once its pressure score is 7 of 10; a bar closing back through the level is FALSE BREAK = loss.
+  16 of 59 reached 1R. Its switch is one input, `InpTradeRadar`. (6) `InpAllowRealAccount` is `true` by default:
+  the MT5 Algo Trading button is the only switch between this EA and a real account. His to know.
+  (7) **THE EA ALREADY CARRIES HALF OF HIS TWELVE ROWS, AND WE ALREADY STORE THEM.** Every event it posts names
+  `h4_ctx`, `h1_ctx`, `h1_break`, `m5_break`, `ctx15`, `regime5`, `vol_regime`, `spike_atr`, `session` and, for
+  radar, `radar_score`; `WebhookLog` keeps every event, the `armed` one included. So the first cut of the plan
+  check needs NO new detector and NO waiting: one read-only script can lay the ~600 closed EA plans by "H4 with
+  the trade / against", "H1 with / against", volatility regime and session — per kind, n in each cell, CANNOT
+  SEPARATE where a cell is under 20. **That is the cheapest true next step, and it is NOT built** (his word).
+
+**OPEN, in order:** SHYAM — **U2** (one paste, to this window AND its `DUMP` line to the bot window with the note)
+· "merge" for 5.234, then **V1** and **V2** · yes or no on the read-only cut of the EA's stored plans (point 7), and on the plan check · the line on v7's guard ·
+block K · GitHub's Actions billing · the root password login.
+
 ## 2026-11-25 (after 17:20 UTC) — T1 AND T2 READ BACK; THE BOT WINDOW'S NOTE OF 17:20; SHYAM: "think better sir"
 
 - **Witnessed on the box (his paste):** head `8134cd2`, `5.233 production https://app.signalmesh.dev`; 31 position
