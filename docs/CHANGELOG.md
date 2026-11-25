@@ -1,7 +1,8 @@
 ## 5.234 — whose plan is it: the "brain plan" is the brain's own row; the EAs' newest plan is shown beside it under its own name
 
 **No schema change. No migration.** No gate, threshold, lane, engine, recorder, reporter or ingest route changes;
-nothing is written. One read model, one page, one optional query parameter. **NOT merged until Shyam says so.**
+nothing is written. One read model, one page, one optional query parameter. **Merged on Shyam's word of 25 Nov** ("No ask me do what is best token nearly end") —
+the full suite ran here (2,147 passed); GitHub's own runners still start no job.
 
 - **The fault (Shyam, 25 Nov: "Live brain trading it is not generate signalmash brain. it is come from EA").**
   `brain_view._plan` took the newest signal of ANY sender with status pending / approved / executed and the page
@@ -19,6 +20,9 @@ nothing is written. One read model, one page, one optional query parameter. **NO
   NOT the brain's".
 - **`GET /api/v1/signals?system=`** — optional, exact (`v18`, `mt5`, `NQ-EA`). Without it the answer is unchanged.
   The Terminal is told (`docs/MESSAGE_TO_TERMINAL_2026-11-25_C.md`).
+- **The labels claim nothing they cannot know.** A v18 row says "decided by the brain", not "judged by the
+  council": the bot side's journal (25 Nov) shows two dispatch modes, `council_live` and `pinetrust_live` (the
+  grade path, no council) — 16 of the 24 executed session-caller calls took the second.
 - Tests: `tests/test_whose_plan_5234.py` (6). Run here: the full suite — see the line below.
 - **Not verified here:** the look of the new lines on `/brain-view`; that the EA's rows on the box carry the
   statuses this rule reads (block U2a reads it); the Terminal's side.

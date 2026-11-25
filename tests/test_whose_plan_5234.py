@@ -57,7 +57,7 @@ def test_the_brain_plan_is_the_brains_row_even_when_the_ea_posted_later():
     try:
         plan = BV._plan(db, SYM)
         assert plan["signal_id"] == "PB-WP-1" and plan["system"] == "v18" and plan["state"] == "LIVE"
-        assert "council" in plan["sender"]
+        assert plan["sender"].startswith("Pine v18 alert") and "council" not in plan["sender"]   # no claim of who judged
     finally:
         _clean(db)
 
@@ -106,7 +106,7 @@ def test_the_view_carries_both_and_the_page_prints_the_senders(user_client, monk
         monkeypatch.setattr(BV, "_other_plans", lambda db, symbol: other)
         html = user_client.get("/brain-view?symbol=GOLD").text
         assert "Other senders&#39; newest plan" in html or "Other senders' newest plan" in html
-        assert "NRTR EA (NQ-EA)" in html and "sender: Pine v18 alert, judged by the council" in html
+        assert "NRTR EA (NQ-EA)" in html and "sender: Pine v18 alert — decided by the brain" in html
         assert html.index("PB-WP-1") < html.index("NQEA-WP-1")   # the brain's plan first, the EA's beside it
     finally:
         _clean(db)

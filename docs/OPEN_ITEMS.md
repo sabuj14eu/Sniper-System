@@ -1,3 +1,36 @@
+## 2026-11-25 (21:40 UTC) — THE BOT WINDOW'S THREE NOTES (21:05, 21:20, 21:25) READ; SHYAM: "No ask me do what is best token nearly end"
+
+- **His word, recorded as he gave it:** do not ask, do what is best, the tokens are nearly spent. Acted on it:
+  5.234 finished and merged on that word (see CHANGELOG); nothing else built.
+- **TWO WITNESSES AGREE on the council's closed trades** (ours: block U2b · theirs: block B1 on the brain's
+  journal and the executor's `/outcomes`, 366 closes): `v18-` 133 = 133 · `PB-` 121 against 122 (signals against
+  closes) · `SS-` 42 = 42 · `SC-` 24 = 24 · not matched 45 = 45. The platform holds every close the executor has.
+  **`v18-`, `PB-` and `SS-` are ONE sender — Pine — under two id formats** (the brain minted `v18-` until the
+  evening of 21 Aug); only `SC-` is another. Both shapes I asked about are explained with numbers: 116 of the 133
+  `v18-` closes were decided before our mirror began (13 Aug); the 45 unmatched (`signal_id` null, `unmatched:
+  true`) closed 8 Jun–5 Sep and belong to no signal, for good. **For the Pine card when it is moved:** read the
+  executor's rows, join `v18-`/`PB-`/`SS-` as Pine, leave the 45 out and say so.
+- **Pine since 13 Aug, their journal:** 245 approved → 187 filled → 181 closed. We hold 233 as approved: **12
+  approved Pine signals are not at ours as approved — not explained** (decided after our read, or a failed mirror
+  post). Their ids are offered; asked for in note C. OPEN.
+- **`SC-`: executed since 23 Aug on account 52901228 — and 16 of the 24 on the brain's GRADE PATH, with no
+  council** (`pinetrust_live`; the caller sends a fixed grade A, so that path cannot refuse it). Over the whole
+  journal: 31 filled, 10 council, 19 grade path, 2 manage. The bot side asks Shyam for "session caller council
+  only: yes". **My recommendation to him: yes** — their own Iron Rule 1 is "nothing bypasses the council", it
+  narrows risk, and the caller's paper record keeps the data. His decision, their change. 5.234's labels were
+  changed to claim no council ("decided by the brain").
+- **Nothing of theirs reads the brain-plan field or `/api/v1/signals`** (searched in their three repos).
+- **Block R:** accepted as written — 1h only, the morning of 26 Nov, our dump line first (block U2d's line, run
+  again then), nothing tonight. After the 1h paste: our audit before 15m.
+- **Theirs, for information:** the v18 watchdog's "daily PnL <= threshold" is said once per UTC day per service
+  (brother-brain-v2 `67e0c31`, on the box since 21:18:06 UTC; no threshold, cap or executor code touched).
+
+**OPEN, in order:** SHYAM — **V1** then **V2** (5.234 is merged) · the two notes pasted (Terminal C, bot side C) ·
+"session caller council only: yes" to the bot window, if he agrees · tomorrow morning: the dump line, then block R
+on 1h with the bot window · RADAR and QML on his EA · block K. MINE, not built, in this order when tokens allow:
+the Pine card on the executor's rows · "win is a level, not money" and `time stop` on the EA cards · the read-only
+cut of the EA's stored context against its outcomes · the plan check.
+
 ## 2026-11-25 (21:10 UTC) — U2 READ BACK, AND A WRONG ANSWER OF MINE CORRECTED: RADAR WAS JUDGED ON THE DEMO CARD
 
 - **MY FAULT, stated first.** I answered "RADAR: 16 of 59, early, let it run to 100" from the T2 paste. My own

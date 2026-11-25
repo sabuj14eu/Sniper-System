@@ -89,7 +89,10 @@ def _bias(db: Session, symbol: str) -> dict:
 # of every other sender is shown beside it under its own name, never in its place.
 BRAIN_SYSTEM = "v18"
 PLAN_STATUSES = ("pending", "approved", "executed")
-SENDER_NAMES = {"v18": "Pine v18 alert, judged by the council", "mt5": "MT5 EA sensor (BSmt5) — not judged by the council",
+# "decided by the brain", not "judged by the council": the bot side read its journal on 25 Nov and found dispatch
+# modes council_live AND pinetrust_live (the brain's grade path, no council). Which one decided a row is the
+# brain's to say per row; this label does not guess it.
+SENDER_NAMES = {"v18": "Pine v18 alert — decided by the brain", "mt5": "MT5 EA sensor (BSmt5) — not judged by the council",
                 "NQ-EA": "NRTR EA (NQ-EA) — the EA's own plan, not judged by the council",
                 "v7": "v7 bot — its own gates, not the council"}
 # The session caller's calls are mirrored by the brain under v18 with ids `SC-…`. The first draft of this release
@@ -102,7 +105,7 @@ SESSION_CALLER_PREFIX = "SC-"
 
 def sender_name(system: str, signal_id: str = "") -> str:
     if system == BRAIN_SYSTEM and str(signal_id or "").startswith(SESSION_CALLER_PREFIX):
-        return "session caller (id SC-) — the brain's own caller, mirrored by the brain; not a Pine alert"
+        return "session caller (id SC-) — decided by the brain; not a Pine alert"
     return SENDER_NAMES.get(system, f"sender {system or 'UNKNOWN'} — not the brain")
 
 
