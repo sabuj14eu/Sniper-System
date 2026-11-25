@@ -1040,6 +1040,73 @@ table now split by its id's prefix (`PB- (id prefix)` …) instead of one UNKNOW
 answering 401 or 403 without a key; `5.233` and `== end ==`. Then one look by eye: `/desk` (the card is at the
 bottom of the page) and `/evidence-board` (section E).
 
+## AFTER T2 — U1, three small reads (25 Nov; no release, nothing changes)
+
+T2 showed all 31 of Pine's outcomes on ids that begin `SIG-`, and none on the 587 that carry Pine's own id
+(`PB-`, `SS-`). U1 tells which of two things that is, and cuts the MT5 sensor's losses by side.
+
+### U1 — read-only; a few seconds
+
+Linux box.
+
+```
+cd /srv/brotherbot && echo "== U1a · Pine's signals by the first word of their id ==" && docker compose exec -T db psql -U brotherbot -d brotherbot -P pager=off -c "select split_part(signal_id,'-',1) as id_word, status, coalesce(nullif(outcome,''),'none') as outcome, count(*) as n, min(created_at)::date as first, max(created_at)::date as last from signals where system='v18' group by 1,2,3 order by 1, 4 desc"; echo "== U1b · is one alert stored twice =="; docker compose exec -T db psql -U brotherbot -d brotherbot -Atc "select count(*) || ' of ' || (select count(*) from signals where system='v18' and signal_id like 'SIG-%') || ' SIG- rows have a twin under one of the Pine ids (same asset, side and entry, within five minutes)' from signals a where a.system='v18' and a.signal_id like 'SIG-%' and exists (select 1 from signals b where b.system='v18' and b.signal_id not like 'SIG-%' and b.symbol=a.symbol and b.direction=a.direction and b.entry=a.entry and abs(extract(epoch from (b.created_at-a.created_at)))<300)"; echo "== U1c · the MT5 sensor's outcomes by asset and side =="; docker compose exec -T db psql -U brotherbot -d brotherbot -P pager=off -c "select symbol, direction, sum((outcome='win')::int) as wins, sum((outcome='loss')::int) as losses from signals where system='mt5' and outcome in ('win','loss') group by 1,2 order by 1,2"; echo "== the version, printed last =="; git log --oneline -1 | cut -c1-60; docker compose exec -T app python -c "import app; print(app.__version__)"; echo "== end =="
+```
+
+How to read it. **U1a:** if the `PB` and `SS` lines are all `pending` or `rejected`, no outcome is owed and the
+council simply took few; if any is `approved`, `executed` or `closed` with outcome `none`, an outcome is not
+reaching rows under Pine's own id — a fault to find with the bot side. The `first` and `last` columns say whether
+`SIG` stops where `PB`/`SS` begin. **U1b:** a count above 0 means one alert is stored twice (once under each id)
+and "981 sent" counts it twice. **U1c:** GOLD and SILVER, BUY against SELL — every cell with its own n. The three
+queries were run here on a PostgreSQL 16 with made-up rows (they parse and answer); the box's rows are the test.
+
+## 5.234 — U2 (read-only, now), then V1 and V2 after the merge
+
+### U2 — four small reads (read-only; a few seconds; any version)
+
+Linux box.
+
+```
+cd /srv/brotherbot && echo "== U2a · signals of the last 7 days by sender and state ==" && docker compose exec -T db psql -U brotherbot -d brotherbot -P pager=off -c "select system, status, count(*) as n, max(created_at)::timestamp(0) as newest from signals where created_at > now() - interval '7 days' group by 1,2 order by 1,3 desc"; echo "== U2b · closed trades the executors reported, by sender and id word =="; docker compose exec -T db psql -U brotherbot -d brotherbot -P pager=off -c "select system, split_part(signal_ref,'-',1) as id_word, coalesce(raw_payload->>'outcome','none') as outcome, count(*) as n, count(distinct signal_ref) as signals, min(created_at)::date as first, max(created_at)::date as last from decision_events where raw_payload->>'kind' like 'executor_outcome%' group by 1,2,3 order by 1,2,4 desc"; echo "== U2c · entry, stop and first target of every sender, last 30 days (median, in percent of price) =="; docker compose exec -T db psql -U brotherbot -d brotherbot -P pager=off -c "select system, coalesce(raw_payload->>'plan_kind', raw_payload->>'type', split_part(signal_id,'-',1)) as kind, count(*) as n, round((percentile_cont(0.5) within group (order by abs(entry-sl)/entry*100))::numeric,3) as stop_pct, round((percentile_cont(0.5) within group (order by abs(tp1-entry)/entry*100))::numeric,3) as tp1_pct, round((percentile_cont(0.5) within group (order by abs(tp1-entry)/abs(entry-sl)))::numeric,2) as rr_tp1, round((percentile_cont(0.5) within group (order by abs(tp2-entry)/abs(entry-sl)))::numeric,2) as rr_tp2, round((percentile_cont(0.5) within group (order by rr))::numeric,2) as rr_sent, sum((abs(tp1-entry) < abs(entry-sl))::int) as tp1_nearer_than_stop from signals where entry > 0 and sl > 0 and tp1 > 0 and entry <> sl and created_at > now() - interval '30 days' group by 1,2 order by 1,3 desc"; echo "== U2d · the last verified dump (for the bot window, before block R) =="; python3 -c "import json,datetime as d; l=json.load(open('backups/nightly/LAST.json')); age=(d.datetime.now(d.timezone.utc).replace(tzinfo=None)-d.datetime.strptime(l['finished'],'%Y-%m-%dT%H:%M:%SZ')).total_seconds()/3600; print('DUMP OK' if l.get('ok') is True and age<26 else 'DUMP NOT OK','|',l.get('file'),'| finished',l['finished'],'| age',round(age,1),'h')"; echo "== the version, printed last =="; date -u +%Y-%m-%dT%H:%MZ; git log --oneline -1 | cut -c1-60; docker compose exec -T app python -c "import app; print(app.__version__)"; echo "== end =="
+```
+
+How to read it. **U2a:** which senders' rows carry pending / approved / executed — the rows the old "brain plan"
+could pick up. **U2b:** where the council's closed trades are recorded since August (the executors' own reports,
+by id word) — the Pine card must read THESE, not the signal row's empty outcome. **U2c:** per sender and kind, the
+median stop and first target in percent of price, the reward ÷ risk to TP1 and TP2 from the prices, the R:R the
+sender sent, and how many plans have a first target NEARER than the stop. **U2d:** `DUMP OK | file | finished |
+age` — the bot window's condition before block R. All four were tried here on PostgreSQL 16 with made-up rows.
+
+### V1 — the update to 5.234 (one restart; the old container's log is saved first) — ONLY after the merge
+
+Linux box.
+
+```
+cd /srv/brotherbot && { [ "$(git rev-parse --abbrev-ref HEAD)" = "claude/quirky-davinci-8wvfxd" ] && [ -z "$(git status --short)" ] && echo "head before: $(git log --oneline -1)" && mkdir -p backups/logs && docker compose logs --no-color app 2>&1 | gzip > backups/logs/app-before-5.234-$(date +%Y%m%d-%H%M).log.gz && git pull --ff-only && docker compose build --no-cache app && docker compose up -d app && sleep 60 && echo "head after: $(git log --oneline -1)" && git status --short && echo "== V1 done · the version the service reports: ==" && docker compose exec -T app python -c "import app; from app.config import get_settings as g; print(app.__version__, g().env, g().base_url)"; } || { echo "STOPPED - a check refused or a step failed; nothing after it ran. Branch: $(git rev-parse --abbrev-ref HEAD). Changed files: $(git status --short | wc -l). Paste everything above."; }
+```
+
+Correct: `head before: 8134cd2 …`, `Fast-forward`, the build, `head after: …`, and as the LAST line
+`5.234 production https://app.signalmesh.dev`. `STOPPED` means nothing after the refusing line ran: paste it.
+
+### V2 — whose plan each page now shows (read-only)
+
+Linux box.
+
+```
+cd /srv/brotherbot && docker compose exec -T app python -c "
+from app.database import SessionLocal
+from app.services import brain_view as B
+db = SessionLocal()
+for s in ('GOLD', 'SILVER', 'BTC', 'EURUSD', 'US100'):
+    p = B._plan(db, s); print(s.ljust(7), 'BRAIN PLAN:', p.get('state'), p.get('signal_id', ''), p.get('system', ''), '|', p.get('sender', p.get('note', ''))[:70])
+    for o in B._other_plans(db, s).get('rows', []): print('        beside it:', o['system'].ljust(6), o['state'].ljust(5), o['direction'].ljust(4), 'reward/risk to TP1', o['rr_tp1'], '|', o['age_h'], 'h old |', o['signal_id'][:40])
+db.close()"; echo "== the version, printed last =="; git log --oneline -1 | cut -c1-60; docker compose exec -T app python -c "import app; print(app.__version__)"; echo "== end =="
+```
+
+Correct: per asset one `BRAIN PLAN:` line whose system is `v18` (or `NEVER_POSTED`), and under it one `beside it:`
+line per other sender (`NQ-EA`, `mt5`) with its own reward/risk; `5.234`; `== end ==`. Then one look at
+`/brain-view`.
+
 ## IF SOMETHING GOES WRONG
 
 - After S4 and before S5 nothing visible has changed; the columns are inert under the old code.

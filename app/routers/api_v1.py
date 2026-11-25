@@ -248,8 +248,15 @@ def trades(status: str = "", limit: int = 50, db: Session = Depends(get_db), use
 
 
 @router.get("/signals")
-def signals(limit: int = 50, db: Session = Depends(get_db), user: User = Depends(api_user)):
-    rows = db.query(Signal).order_by(Signal.created_at.desc()).limit(min(limit, 200)).all()
+def signals(limit: int = 50, system: str | None = None, db: Session = Depends(get_db),
+            user: User = Depends(api_user)):
+    # v5.234 — `system` (optional, exact: v18, mt5, NQ-EA …). Without it the newest rows of EVERY sender come back
+    # as before, and the NRTR EAs' several hundred plans a day fill the page: a reader that wants the brain's
+    # signals asks for `system=v18` instead of taking whatever is newest and calling it the brain's.
+    q = db.query(Signal)
+    if system:
+        q = q.filter(Signal.system == system)
+    rows = q.order_by(Signal.created_at.desc()).limit(min(limit, 200)).all()
     return [
         {
             "signal_id": s.signal_id, "system": s.system, "symbol": s.symbol, "tf": s.tf,

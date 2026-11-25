@@ -90,10 +90,27 @@
       <div><span class="text-[9px] text-slate-500 block">TP1</span>{{ v.plan.tp1 | px(symbol) }}</div>
       <div><span class="text-[9px] text-slate-500 block">TP2</span>{{ v.plan.tp2 | px(symbol) }}</div>
     </div>
+    <div class="text-[10px] text-slate-400 mt-1">sender: {{ v.plan.sender }}</div>
     <div class="text-[10px] text-slate-600 mt-1">{{ v.plan.signal_id }} · {{ v.plan.source }}
       · tf {{ v.plan.tf or 'UNKNOWN' }} · {{ v.plan.age_h }}h old (lifecycle {{ v.plan.ttl_h }}h)
       {% if v.plan.fired_at %}· fired {{ v.plan.fired_at|age }}{% endif %}</div>
     {% if v.plan.note %}<div class="text-[11px] text-amber-400 mt-1">{{ v.plan.note }}</div>{% endif %}
+    {% endif %}
+    {# v5.234 — the other senders' newest plans, each under its own name; never in the brain's place #}
+    {% set op = v.get('other_plans') or {} %}
+    {% if op.get('fault') %}<div class="text-[11px] text-rose-400 mt-2">OTHER SENDERS — FAULT: {{ op.fault }}</div>
+    {% elif op.get('rows') %}
+    <div id="other-plans" class="mt-3 border-t border-slate-800 pt-2">
+      <div class="text-[10px] uppercase tracking-wide text-slate-500">Other senders' newest plan — NOT the brain's</div>
+      {% for o in op.rows %}
+      <div class="text-[11px] font-mono mt-1 {{ 'opacity-50' if o.state == 'STALE' }}">
+        <span class="text-slate-300">{{ o.sender }}</span> · {{ o.state }} · {{ o.direction }}
+        · entry {{ o.entry | px(symbol) }} · SL {{ o.sl | px(symbol) }} · TP1 {{ o.tp1 | px(symbol) }}
+        · reward ÷ risk to TP1 {{ o.rr_tp1 if o.rr_tp1 is not none else 'UNKNOWN' }}
+        · {{ o.status }} · {{ o.age_h }}h old · {{ o.signal_id }}</div>
+      {% endfor %}
+      <div class="text-[10px] text-slate-600 mt-1">{{ op.note }}</div>
+    </div>
     {% endif %}
   </div>
 
