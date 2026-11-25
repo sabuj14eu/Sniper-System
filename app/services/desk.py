@@ -786,7 +786,10 @@ def validity(c: dict, *, news: str | None = None, bias: str | None = None,
     if bias is not None:
         conflict = (bias == "bearish" and d == "BUY") or (bias == "bullish" and d == "SELL")
         checks.append({"ok": not conflict, "label": "Validated bias",
-                       "detail": f"bias {bias or 'neutral/unavailable'}"
+                       # v5.232 — one phrase, two facts (found by the Terminal window reading this source):
+                       # "neutral/unavailable" said NEUTRAL and NO WORD in one breath. A bias with no word is
+                       # not neutral (the Freshness Law). The check's `ok` is unchanged — this is its label.
+                       "detail": f"bias {bias or 'has no word — NOT VALID, which is not neutral'}"
                                  + (" — CONFLICTS with this direction" if conflict
                                     else " — no conflict with this direction")})
     checks.append({"ok": bool(rr and rr >= MIN_RR), "label": "Risk:reward",

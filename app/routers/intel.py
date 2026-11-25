@@ -1014,6 +1014,12 @@ def forex_page(request: Request, symbol: str = "",
     })
 
 
+
+def _position_card(db, symbol):
+    from app.services.position_card import card
+
+    return card(db, symbol)
+
 @router.get("/desk")
 def trade_desk(request: Request, symbol: str = "", brief_error: str = "",
                db: Session = Depends(get_db),
@@ -1073,6 +1079,8 @@ def trade_desk(request: Request, symbol: str = "", brief_error: str = "",
         # a template is a 500 (v5.14 shipped exactly that shape).
         "brief_age": _brief_age(brief_row),
         "mkt": market_status(symbol) if symbol else None,
+        # v5.233 — the long-term position card (context, not a forecast). `card` never raises.
+        "position": _position_card(db, symbol) if symbol else None,
         "open_symbols": [s for s in symbols if market_status(s)["open"]],
         "spread": spread_now(db, symbol) if symbol else None,
         # v5.29 (A5) — the sample history, bucketed at the sample moment.

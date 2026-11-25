@@ -1098,6 +1098,14 @@
 
 {% endif %}
 
+{# v5.233 — the long-term position of the selected asset: context, NOT a forecast (position-card-v1) #}
+{% if position is defined and position %}
+{% from "dash/_position_card.html" import position_card %}
+<section id="desk-position" class="mt-6">
+  <h2 class="text-sm font-bold text-slate-200 mb-2">Long-term position — context, not a forecast</h2>
+  {{ position_card(position) }}
+</section>
+{% endif %}
 <script>
 // v4.54 — the desk renders a snapshot as of page load; every panel
 // already names its own As-of, but a tab left open all session still

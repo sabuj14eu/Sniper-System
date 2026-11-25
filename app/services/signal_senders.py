@@ -118,10 +118,18 @@ def stat_row(label: str, sent: int, wins: int, losses: int, flat: int, rr_sum: f
             "evidence": evidence_word(n), "reading": line_reading(n, ci, be), **more}
 
 
-def family(type_word, signal_word) -> str:
+ID_PREFIX_NAMES = {"SS": "SMART_SCALP", "SC": "SESSION_CALLER"}       # the two the platform already documents (v7_view)
+
+
+def family(type_word, signal_word, id_prefix=None) -> str:
     """A signal's type as its sender named it (`source_parity._family`, the same order): the payload's `type`,
-    else its `signal` when that is a type word, else what either holds, else UNKNOWN. BUY and SELL are a side,
-    not a type."""
+    else its `signal` when that is a type word, else what either holds. BUY and SELL are a side, not a type.
+
+    v5.232 — WHEN THE PAYLOAD NAMES NO TYPE, THE ID DOES. The brain's mirror of a Pine alert carries no `type` key
+    at all (read on the box, 25 Nov: every one of 741 Pine signals fell on one line, UNKNOWN), but its signal id
+    begins with the trigger's own letters — `PB-SELL-20261125103000`. That prefix is the sender's word, so it is
+    printed as the sender wrote it: `PB- (id prefix)`. Only the two prefixes this platform already documents are
+    spelled out; nothing else is translated here."""
     t, s = str(type_word or "").strip().upper(), str(signal_word or "").strip().upper()
     if t in ("PULLBACK", "SMART_SCALP", "MANUAL_GATE"):
         return t
@@ -129,7 +137,12 @@ def family(type_word, signal_word) -> str:
         return s
     if t:
         return t[:24]
-    return s[:24] if s and s not in ("BUY", "SELL", "LONG", "SHORT") else UNKNOWN
+    if s and s not in ("BUY", "SELL", "LONG", "SHORT"):
+        return s[:24]
+    pre = str(id_prefix or "").strip().upper()
+    if 1 <= len(pre) <= 6 and pre.isalpha():
+        return f"{ID_PREFIX_NAMES[pre]} (from id)" if pre in ID_PREFIX_NAMES else f"{pre}- (id prefix)"
+    return UNKNOWN
 
 
 def is_session_caller(origin, pine_ver) -> bool:
@@ -138,21 +151,31 @@ def is_session_caller(origin, pine_ver) -> bool:
 
 # ── the readers ──────────────────────────────────────────────────────
 
+def _id_prefix(db: Session):
+    """The letters before the first dash of a signal id, taken out by the database. Two spellings, because the
+    two databases this runs on name the function differently; the row-by-row reader is the fallback for both."""
+    from app.models.trading import Signal
+
+    if db.get_bind().dialect.name == "postgresql":
+        return func.split_part(Signal.signal_id, "-", 1)
+    return func.substr(Signal.signal_id, 1, func.instr(Signal.signal_id, "-") - 1)
+
+
 def _grouped_rows(db: Session, system: str) -> list[tuple]:
-    """(symbol, status, outcome, type, signal, origin, pine_ver, day, n, Σ planned RR, rows with an RR, first,
-    last) — ONE grouped read, the JSON keys taken out by the database so no payload leaves it."""
+    """(symbol, status, outcome, type, signal, origin, pine_ver, id prefix, day, n, Σ planned RR, rows with an RR,
+    first, last) — ONE grouped read, the JSON keys taken out by the database so no payload leaves it."""
     from app.models.trading import Signal
 
     j = Signal.raw_payload
     type_w, signal_w = j["type"].as_string(), j["signal"].as_string()
     origin, pine_ver = j["origin"].as_string(), j["pine_ver"].as_string()
-    day = func.date(Signal.created_at)
-    return (db.query(Signal.symbol, Signal.status, Signal.outcome, type_w, signal_w, origin, pine_ver, day,
+    prefix, day = _id_prefix(db), func.date(Signal.created_at)
+    return (db.query(Signal.symbol, Signal.status, Signal.outcome, type_w, signal_w, origin, pine_ver, prefix, day,
                      func.count(Signal.id), func.sum(case((Signal.rr > 0, Signal.rr), else_=0.0)),
                      func.sum(case((Signal.rr > 0, 1), else_=0)), func.min(Signal.created_at),
                      func.max(Signal.created_at))
             .filter(Signal.system == system)
-            .group_by(Signal.symbol, Signal.status, Signal.outcome, type_w, signal_w, origin, pine_ver, day).all())
+            .group_by(Signal.symbol, Signal.status, Signal.outcome, type_w, signal_w, origin, pine_ver, prefix, day).all())
 
 
 def _streamed_rows(db: Session, system: str) -> list[tuple]:
@@ -160,12 +183,15 @@ def _streamed_rows(db: Session, system: str) -> list[tuple]:
     from app.models.trading import Signal
 
     out = []
-    q = (db.query(Signal.symbol, Signal.status, Signal.outcome, Signal.rr, Signal.created_at, Signal.raw_payload)
+    q = (db.query(Signal.symbol, Signal.status, Signal.outcome, Signal.rr, Signal.created_at, Signal.raw_payload,
+                  Signal.signal_id)
          .filter(Signal.system == system).yield_per(2000))
-    for symbol, status, outcome, rr, created, rp in q:
+    for symbol, status, outcome, rr, created, rp, sid in q:
         rp = rp if isinstance(rp, dict) else {}
         ok = rr is not None and rr > 0
+        sid = str(sid or "")
         out.append((symbol, status, outcome, rp.get("type"), rp.get("signal"), rp.get("origin"), rp.get("pine_ver"),
+                    sid.split("-", 1)[0] if "-" in sid else "",
                     str(created)[:10], 1, float(rr) if ok else 0.0, 1 if ok else 0, created, created))
     return out
 
@@ -187,15 +213,24 @@ def _add(cell: dict, n: int, outcome: str, rr_sum: float, rr_n: int) -> None:
         cell["rr_n"] += rr_n
 
 
+JUDGED_BY_COUNCIL = "the v18 brain's council — a signal it rejected has no outcome at all"
+OUTCOME_FROM_BRAIN = ("the brain's own journal word for a signal it traded (win / loss / be), mirrored here; the "
+                      "platform derives none of it")
+RECORD_OF_BRAIN = ("a forward record of what the sensor sent, kept by this platform as the rows arrived; the outcome "
+                   "words arrive later from the brain")
+
+
 def build_brain_sender(rows: list[tuple], *, card_id: str, name: str, technical: str, born: str, see: str,
-                       skip_session_caller: bool) -> dict:
-    """Pure: the grouped tuples of one system in, its sender card out."""
+                       skip_session_caller: bool, judged_by: str = JUDGED_BY_COUNCIL,
+                       outcome_is: str = OUTCOME_FROM_BRAIN, record: str = RECORD_OF_BRAIN) -> dict:
+    """Pure: the grouped tuples of one system in, its sender card out. The three sentences about who decides and
+    whose word an outcome is are the SENDER's own — given by the caller, never shared between two senders."""
     by_type: dict = defaultdict(_acc)
     by_symbol: dict = defaultdict(_acc)
     statuses: dict = defaultdict(int)
     days, sent, with_outcome = set(), 0, 0
     first = last = None
-    for symbol, status, outcome, type_w, signal_w, origin, pine_ver, day, n, rr_sum, rr_n, lo, hi in rows:
+    for symbol, status, outcome, type_w, signal_w, origin, pine_ver, id_prefix, day, n, rr_sum, rr_n, lo, hi in rows:
         if skip_session_caller and is_session_caller(origin, pine_ver):
             continue
         n, out = int(n or 0), str(outcome or "").lower()
@@ -206,7 +241,7 @@ def build_brain_sender(rows: list[tuple], *, card_id: str, name: str, technical:
         lo, hi = _when(lo), _when(hi)
         first = lo if first is None or (lo is not None and lo < first) else first
         last = hi if last is None or (hi is not None and hi > last) else last
-        _add(by_type[family(type_w, signal_w)], n, out, float(rr_sum or 0.0), int(rr_n or 0))
+        _add(by_type[family(type_w, signal_w, id_prefix)], n, out, float(rr_sum or 0.0), int(rr_n or 0))
         _add(by_symbol[str(symbol or UNKNOWN)], n, out, float(rr_sum or 0.0), int(rr_n or 0))
 
     def table(title, cells):
@@ -214,11 +249,7 @@ def build_brain_sender(rows: list[tuple], *, card_id: str, name: str, technical:
                 "rows": [stat_row(k, **v) for k, v in sorted(cells.items(), key=lambda kv: (-kv[1]["sent"], kv[0]))]}
 
     return {**SHAPE, "id": card_id, "name": name, "technical": technical, "born": born,
-            "judged_by": "the v18 brain's council — a signal it rejected has no outcome at all",
-            "outcome_is": ("the brain's own journal word for a signal it traded (win / loss / be), mirrored here; "
-                           "the platform derives none of it"),
-            "record": ("a forward record of what the sensor sent, kept by this platform as the rows arrived; the "
-                       "outcome words arrive later from the brain"),
+            "judged_by": judged_by, "outcome_is": outcome_is, "record": record,
             "see": see, "sent": sent, "first": first, "last": last, "days": len(days),
             "statuses": sorted(statuses.items(), key=lambda kv: (-kv[1], kv[0])),
             "with_outcome": with_outcome, "without_outcome": sent - with_outcome,
@@ -365,9 +396,20 @@ def compute(db: Session) -> dict:
                                skip_session_caller=True),
             build_brain_sender(brain_rows(SYSTEM_MT5), card_id="S2", name="MT5 EA sensor (BSmt5)",
                                technical="signals under system mt5 · counted by signals",
-                               born="the twin EA on its own MT5 terminal — Pine's successor on the brain's door",
+                               born=("the twin EA on its own MT5 terminal. It posts its own events straight to this "
+                                     "platform — fired, placed, executed, rejected, closed — not to the brain"),
                                see="what an arm EARNED on these alerts, in money, is card A6",
-                               skip_session_caller=False),
+                               skip_session_caller=False,
+                               # v5.232 — this sender's OWN sentences. 5.230 printed the council's here, and the
+                               # EA does not go through the council (OPEN_ITEMS, 14 Oct: "it posts to the
+                               # platform, not the brain"; on the box its status words are cancelled / closed /
+                               # pending — its own).
+                               judged_by=("nobody on this platform — the EA posts its own events; the council "
+                                          "does not judge these rows"),
+                               outcome_is=("the EA's own word on its own row (win / loss / be) — not the brain's "
+                                           "journal; the platform derives none of it"),
+                               record=("a forward record journaled by the EA event by event and mirrored here; its "
+                                       "rows carry no planned reward-to-risk, so no break-even can be read")),
         ]
         try:
             ea = _ea_grouped_rows(db)

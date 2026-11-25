@@ -23,6 +23,9 @@ router = APIRouter(tags=["evidence-board"])
 @router.get("/evidence-board")
 def evidence_board(request: Request, db: Session = Depends(get_db), user: User = Depends(current_user)):
     p = panel(db, utcnow())
+    # v5.233 — the long-term position cards (context, not a forecast). Cached per asset; never raises.
+    from app.services.position_card import cards as position_cards
+
     return templates.TemplateResponse(request, "dash/evidence_board.html",
                                       {"user": user, "active": "evidence_board", "p": p, "b": p["scorecard"],
-                                       "news": p["news"], "now": p["as_of"]})
+                                       "news": p["news"], "now": p["as_of"], "positions": position_cards(db)})

@@ -119,6 +119,13 @@ def _feed_display(symbol: str, state) -> dict:
                             "trading — read display_state or market_status for that")}
 
 
+def _retired_block(symbol: str) -> dict | None:
+    from app.services.engineering import is_retired
+
+    rec = is_retired(symbol)
+    return {"since": rec[0], "reason": rec[1]} if rec else None
+
+
 def _market_meta(symbol: str) -> dict:
     """What every market response carries, whatever else it carries."""
     from app.services.market_time import SESSIONS, current_session, market_status
@@ -133,6 +140,11 @@ def _market_meta(symbol: str) -> dict:
         # UTC to Sunday 22:00 UTC; crypto 24/7); `why` says so, and names the reopen time.
         # It is the calendar's word, not the broker's session table.
         "market_status": market_status(symbol),
+        # v5.232 — RETIRED IS A FACT, NOT AN INFERENCE (append-only; asked by the Terminal, 25 Nov). A retired
+        # symbol has no writer by a person's decision (`engineering.RETIRED_SYMBOLS`); a reader that sees only
+        # a stale series guesses "market quiet" or prints a reopen time for it — the Terminal did, for US10Y.
+        # null when the symbol is not retired; otherwise the record's own date and words, unchanged.
+        "retired": _retired_block(symbol),
         "price_source": PRICE_SOURCE,
         "instrument": _instrument_kind(symbol),
         "quote": _quote_block(),
@@ -945,6 +957,46 @@ def sources_evidence_feed(db: Session = Depends(get_db), who: str = Depends(api_
     from app.services.macro_engine import as_json
 
     return as_json(report(db))
+
+
+@router.get("/sources/senders")
+def sources_senders_feed(db: Session = Depends(get_db), who: str = Depends(api_or_brain)):
+    """v5.233 — GROUP S of `/sources`, the signal-sender cards, exactly as the page draws them (Shyam's yes of
+    25 Nov; asked for the Terminal's Performance tab). Read-only. There is NO pooled figure in it to quote: the
+    rates are per signal type or plan kind. `loaded: false` means the cards are still being counted — never an
+    empty list that reads as "no sender has posted"."""
+    from app.services.macro_engine import as_json
+    from app.services.source_cards import EVIDENCE_LAW, page
+
+    p = page(db, utcnow())
+    return as_json({"rule": p["senders_rule"], "as_of": utcnow().isoformat(), "loaded": bool(p["senders_loaded"]),
+                    "fault": p["senders_fault"], "computed": p.get("snap_age"), "snap_state": p.get("snap_state"),
+                    "evidence_law": EVIDENCE_LAW, "cards": p["group_s"],
+                    "reading": ("no headline win rate exists per sender — quote a line of a table, with its n and its "
+                                "Evidence word; the break-even is the PLANNED one; no line is a verdict"),
+                    "read_only": True})
+
+
+@router.get("/market/position")
+def market_position(symbol: str, db: Session = Depends(get_db), who: str = Depends(api_or_brain)):
+    """v5.233 — the long-term position card of one asset (`position-card-v1`): where its price stands against its
+    own stored daily history. Context, NOT a forecast; no rule reads it."""
+    from app.services.position_card import card
+
+    symbol = (symbol or "").strip().upper()
+    if not symbol:
+        raise HTTPException(400, "symbol is required")
+    return _jsonable({**_market_meta(symbol), "position": card(db, symbol)})
+
+
+@router.get("/market/positions")
+def market_positions(db: Session = Depends(get_db), who: str = Depends(api_or_brain)):
+    """v5.233 — the same card for every asset with a stored daily series (retired ones left out), for a reader that
+    shows them side by side. Context, NOT a forecast."""
+    from app.services.position_card import NOT_A_FORECAST, ONE_WITNESS, RULE, cards
+
+    return _jsonable({"rule": RULE, "as_of": utcnow().isoformat(), "not_a_forecast": NOT_A_FORECAST,
+                      "one_witness": ONE_WITNESS, "cards": cards(db), "read_only": True})
 
 
 @router.get("/macro/engine")
