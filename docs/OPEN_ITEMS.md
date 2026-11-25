@@ -1,3 +1,34 @@
+## 2026-11-25 (12:50 UTC by this window's clock) — SHYAM: "2 yes approved … forcust card … desk page or somewhere and terminal … indicator tab … we do not have token this week so just finish emargeny work and marge … card forcust for Evidence Board also". BUILT AND MERGED ON HIS WORD: 5.232 and 5.233. NOT ON THE BOX: T1 handed over, NOT witnessed
+
+- **His two yeses, recorded:** (1) the sender cards on a read route for the Terminal's Performance tab → built,
+  `GET /api/v1/sources/senders` (5.233); (2) the Terminal's 60-second cache for the desk → the Terminal's to build;
+  told to it (`docs/MESSAGE_TO_TERMINAL_2026-11-25_B.md`).
+- **The "forecast card" — built as a POSITION card, and why it is not called a forecast.** His words: they tried a
+  forecast card two or three times and it failed. It failed because the platform's own tests of calling tops and
+  bottoms ended NO ROBUST EDGE (Turning Point, 19 Nov); a card that prints a direction without an edge is not a
+  card this constitution allows. So `position-card-v1` (5.233) MEASURES — price against its 200-day and 200-week
+  averages, the weekly RSI, the place in the 52-week range, the distance below the highest bar we hold — and
+  refuses a score, a confluence count and a BUY or SELL word. It is on the desk page (bottom), on the Evidence
+  Board (section E, one card per asset) and on two read routes for the Terminal's Indicator tab.
+  **If he wants a card that says what price does NEXT, that is a Model Lab experiment — out-of-sample, with a
+  holdout, able to end NO ROBUST EDGE — and it is NOT built, by his own word on tokens this week.** It is the
+  honest next step and it is recorded here so it is not forgotten.
+- **Merged on his word** ("just finish emergency work and marge"): pull request 139 — 5.232 (the two sender-card
+  faults, `retired` on the market routes, the desk's bias label) and 5.233. GitHub's own tests still do not start;
+  the merge stands on the same command run here — see the CHANGELOG line of 5.233.
+- **Not verified here:** the look of the new card and of GROUP S (the page's style loads from a script this
+  environment cannot reach); the id-prefix read on PostgreSQL (`split_part`; a refusal falls back to reading row
+  by row, and `scripts.senders_check` says which ran); the first load of the Evidence Board with thirty cards (each
+  asset's daily series is read once and cached for a quarter of an hour).
+- **Stopped here on purpose, because of the token budget — each is recorded, none is forgotten:**
+  `collector.record_all` (100 s of the 174 s sweep; measured before it is touched) · reporter 1.12.2 (pages by
+  stamp, a floor date, the back-fill's own mark) · the leftovers' rule · intervals in the paper cut · why v7's
+  trade rows carry no stop · money for the NRTR EAs (not on this platform) · the forecast experiment above.
+
+**OPEN, in order:** SHYAM — **T1** (the update), then **T2** (the report) and one look at `/desk` and
+`/evidence-board` · his word to the bot side for the rest of the re-send · the line on v7's guard · block K ·
+GitHub's Actions billing · the root password login · his yes or no on the live EA terminal.
+
 ## 2026-11-25 (11:36 UTC by this window's clock) — ✅ THE PILOT IS READ: ALL THREE PREDICTIONS HELD, AND THE ROW COUNT CLOSES TO THE BAR (11,899 held − 11,861 on the terminal = 38 = the copies found). The rest of the re-send may go, on Shyam's word. BUILT: 5.232, a draft — the two card faults, `retired` on the market routes, the desk's bias label
 
 Shyam's paste of N1 (10:59 UTC, platform 5.231 at `4dee077`) and the Terminal window's reply of today. Our notes:

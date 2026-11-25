@@ -1,3 +1,41 @@
+## 5.233 — the long-term position card (desk page, Evidence Board, a read route for the Terminal); the sender cards on a read route
+
+**No schema change. No migration.** No gate, threshold, lane, engine, recorder, reporter or ingest route changes; no
+candle is written, moved or deleted. One read-only card on two pages; three read routes. **Merged with 5.232 on
+Shyam's word of 25 Nov** ("2 yes approved … just finish emergency work and marge").
+
+- **Why (Shyam, 25 Nov, showing a public "accumulation radar" for Bitcoin).** "we try to make forecast card 2/3 times
+  fails so if you can make and show on desk page or somewhere and terminal can take and show each asset under
+  indicator tab … we need card forecast for Evidence Board also." The earlier attempts failed for a reason this
+  platform measured: its own tests of calling tops and bottoms ended NO ROBUST EDGE (Turning Point, 19 Nov). A
+  card that prints a direction without an edge would lie with confidence, so this one measures and does not
+  predict — and says so on its face.
+- **`services/position_card.py`, rule `position-card-v1`.** Per asset, from this platform's own CLOSED DAILY candles:
+  price ÷ its 200-day average (with the share of days in our own history on which that ratio stood lower than
+  now); price ÷ its 200-week average; the weekly RSI (14, Wilder); its place in the 52-week range; how far below
+  the highest bar WE HOLD, and how many days ago that was — said as "the history stored here", never as an
+  all-time high.
+- **What it refuses.** A score, a "confluence" count, a BUY or SELL word, a colour. Those lines are all computed
+  from one price series: several of them agreeing is one fact seen several ways. A line that cannot be computed
+  reads UNKNOWN (under 200 closed daily bars no 200-day figure is shown — the floor never lowers); a series whose
+  newest daily bar is more than five days old is STALE and prints no reading. A fault is a card that says so.
+- **Where it shows.** The desk page, under everything else, for the selected asset; the Evidence Board, as section
+  E, one card per asset with a daily series (retired ones left out) — beside the macro and geopolitical evidence
+  and added to neither. Each asset's card is cached for a quarter of an hour.
+- **For the Terminal:** `GET /api/v1/market/position?symbol=` (one card, with the usual market block) and
+  `GET /api/v1/market/positions` (every asset). And, on Shyam's yes of the same day, **`GET /api/v1/sources/senders`**
+  — GROUP S of `/sources` exactly as the page draws it; `loaded: false` while the cards are still being counted.
+  It holds no pooled figure to quote.
+- **What it is not, and what would make it more.** Nothing reads it — no gate, lane, engine or bot (a test searches).
+  Whether any of these lines says something about what price does NEXT is a Model Lab question: out-of-sample,
+  with a holdout, able to end NO ROBUST EDGE. That work is not in this release and is not promised by it.
+- **A test that failed for being right.** `test_security_verify_5225` asserted that the text "0 routes asked" does
+  not appear — meaning "no check asked zero routes". With three read routes added the key check asked 50 and
+  refused all 50, and "50 routes asked" contains that text. The check is now written as a whole number. No gate
+  changed and nothing was let through: the security run itself read PASS on that line.
+- **Tests:** `tests/test_position_card_5233.py` (7). Full suite: 2,140 passed and that one failed in the full run;
+  after the correction its file passes (9), so 2,141.
+
 ## 5.232 — what the first reading of GROUP S on the box showed, and two things the Terminal found in our source
 
 **No schema change. No migration.** No gate, threshold, lane, engine, recorder, reporter or ingest route changes; no

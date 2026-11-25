@@ -1002,6 +1002,44 @@ Correct: any output, ending `== end ==`. What each part is read for:
   `https://app.signalmesh.dev/sources`, GROUP S between the paper group and the last one; for the first ten
   minutes after the update it may read "NOT LOADED YET" — that is the background count, not a fault.
 
+## 5.232 AND 5.233 — T1 and T2. Merged on Shyam's word of 25 Nov ("just finish emergency work and marge")
+
+What T1 stands on: his paste of N1 (25 Nov, 10:59 UTC) — checkout `claude/quirky-davinci-8wvfxd` at `4dee077`, the
+service reports `5.231`. T1 checks the branch and the tree itself and refuses otherwise; the version is printed
+last. No migration, no `.env` change. The reporter file and `scripts/offsite_pull.ps1` are unchanged.
+
+**Not while the bot side's re-send is running, and not between 22:15 and 22:40 UTC.**
+
+### T1 — the update to 5.233 (one restart; the old container's log is saved first)
+
+Linux box.
+
+```
+cd /srv/brotherbot && { [ "$(git rev-parse --abbrev-ref HEAD)" = "claude/quirky-davinci-8wvfxd" ] && [ -z "$(git status --short)" ] && echo "head before: $(git log --oneline -1)" && mkdir -p backups/logs && docker compose logs --no-color app 2>&1 | gzip > backups/logs/app-before-5.233-$(date +%Y%m%d-%H%M).log.gz && git pull --ff-only && docker compose build --no-cache app && docker compose up -d app && sleep 60 && echo "head after: $(git log --oneline -1)" && git status --short && echo "== T1 done · the version the service reports: ==" && docker compose exec -T app python -c "import app; from app.config import get_settings as g; print(app.__version__, g().env, g().base_url)"; } || { echo "STOPPED - a check refused or a step failed; nothing after it ran. Branch: $(git rev-parse --abbrev-ref HEAD). Changed files: $(git status --short | wc -l). Paste everything above."; }
+```
+
+Correct: `head before: 4dee077 …`, `Fast-forward`, the build, `head after: …`, and as the LAST line
+`5.233 production https://app.signalmesh.dev`. `STOPPED` means nothing after the refusing line ran: paste it.
+
+### T2 — the report, fifteen minutes after T1 (read-only)
+
+Linux box.
+
+```
+cd /srv/brotherbot && docker compose exec -T app python -c "
+from app.database import SessionLocal
+from app.services.position_card import cards
+db = SessionLocal()
+for c in cards(db):
+    print(c['symbol'].ljust(8), c['state'].ljust(8), str(c.get('bars')).rjust(6), 'bars from', c.get('history_from'), '|', ' · '.join(r['name'].split(' (')[0] + ' ' + r['text'] for r in c['rows']) or c.get('note'))
+db.close()"; echo "== the sender cards, their first table only =="; docker compose exec -T app nice -n 19 python -m scripts.senders_check | grep -E "^  (OK|FALLS)|^  S[0-9]|by signal type|by plan kind|^        [A-Z]" | head -40; echo "== the sweep =="; docker compose exec -T db psql -U brotherbot -d brotherbot -Atc "select name || ' · ' || status || ' · ' || left(detail, 300) from engineering_checks where name = 'sweep_cadence'"; docker compose logs --since 20m --no-log-prefix app 2>&1 | grep -E "SLOW PAGE|Traceback" | tail -8 | cut -c1-200; echo "== the routes =="; for u in sources/senders market/positions; do curl -s -o /dev/null -w "$u without a key: %{http_code}\n" https://app.signalmesh.dev/api/v1/$u; done; echo "== the version, printed last =="; git log --oneline -1; docker compose exec -T app python -c "import app; print(app.__version__)"; echo "== end =="
+```
+
+Correct: one line per asset with its position figures (or UNKNOWN / STALE with the reason); the Pine card's first
+table now split by its id's prefix (`PB- (id prefix)` …) instead of one UNKNOWN line; the sweep line; both routes
+answering 401 or 403 without a key; `5.233` and `== end ==`. Then one look by eye: `/desk` (the card is at the
+bottom of the page) and `/evidence-board` (section E).
+
 ## IF SOMETHING GOES WRONG
 
 - After S4 and before S5 nothing visible has changed; the columns are inert under the old code.

@@ -66,7 +66,10 @@ def test_it_passes_every_gate_check_and_leaves_no_row_behind(client, capsys):
                  "row counts of users, user_sessions", "no verification account exists in the database"):
         assert re.search(r"PASS\s+" + re.escape(line), out), line
     assert "NOT TESTED a real Telegram message and a real email" in out          # said, and not counted as PASS
-    assert re.search(r"routes asked, (\d+) refused", out) and "0 routes asked" not in out
+    # v5.233 — "no check asked ZERO routes", written as a whole number. The plain substring "0 routes asked" is also
+    # inside "50 routes asked": the day three read routes were added the key check asked 50 and refused 50, and
+    # this line failed on a run that was entirely right.
+    assert re.search(r"routes asked, (\d+) refused", out) and not re.search(r"(?<!\d)0 routes asked", out)
     assert "verify-" not in out and "@signalmesh.invalid" not in out             # no temporary address is printed
 
 
