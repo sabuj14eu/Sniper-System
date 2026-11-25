@@ -1,3 +1,26 @@
+## 2026-11-25 (10:10 UTC by this window's clock) — SHYAM: "Mergeand give final update command .if you need any report then give me command". MERGED ON HIS WORD: pull request 138 — 5.229, 5.230 and 5.231. NOT ON THE BOX: R1 is handed over, NOT yet witnessed; R2 is the report asked for
+
+- **Merged on his word**, into `claude/quirky-davinci-8wvfxd` (the base had not moved: `7812b1e`). What it carries:
+  GROUP S on `/sources` — the sender cards for Pine v18, the MT5 EA sensor and his NRTR EAs; the recorder's single
+  read of its stored rows; D3 naming a stop the sender's own row shows as moved; the per-sender sentence; the
+  read-only tools. No schema change, no gate, engine or reporter change, no candle touched.
+- **GitHub's own tests still do not start** (no runner since 24 Nov 21:44 UTC). The merge stands on the same test
+  command run here on the same tree — see the CHANGELOG line of 5.231 — and that is said, not hidden. HIS: the
+  account's Actions billing.
+- **R1 — the update line** (runbook): guarded as P1 was, with the version printed LAST. Witness it stands on: Q1 of
+  24 Nov 22:54 UTC, eleven hours old — so it checks the branch and the tree itself and refuses otherwise.
+- **R2 — the report, fifteen minutes after R1:** `scripts.senders_check` (new, read-only): whether the grouped
+  reads work on PostgreSQL or fall back, and every sender card with its lines; the sweep's length after the
+  recorder's second cut; D3 with the NQ-EA row named as moved; that `/sources` is not public.
+- **What R2 cannot show and only he can: the LOOK of GROUP S** at `https://app.signalmesh.dev/sources`. It was read
+  here unstyled with sample rows. If a table is too wide for a phone or a card is hard to read, that is a
+  finding and it is OURS.
+
+**OPEN, in order:** SHYAM — R1 → R2 (and one look at the page) · which of v7's guards he means, to the bot side ·
+their block K → the public key → OUR key line · the pilot's block → N1 · his yes or no on the live EA terminal ·
+GitHub's Actions billing · the root password login. **OURS after R2:** `collector.record_all` (the sweep's
+largest step) · a clean sweep reading away from 22:22 UTC · whatever the look of GROUP S asks for.
+
 ## 2026-11-24 (23:31 UTC by this window's clock) — ⚠ SHYAM: "please reset this we need data for performance so disable guard" (v7's PAUSE, shown on our kill-switch card). NOT DONE HERE AND NOT OURS TO DO — relayed whole to the bot side. The backup key's address and host key are witnessed. A FAULT OF OURS: we asked the bot side whose the NQ-EA is; our own file answered it on 10 October
 
 His paste of the kill-switch card for 52834417 (`PAUSED · v7 reports PAUSED: True`) with those words; and the bot

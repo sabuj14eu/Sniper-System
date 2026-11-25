@@ -27,12 +27,15 @@ on the box.** Each item is one line of Shyam's paste of Q1.
   his own account (this file's own record of 10 October, which we had not read before asking the bot side whose
   it was). The card says so, says they run outside the brain, v7 and every gate, and gains a third table: **one
   line per EA, by the magic number and version on its rows.**
+- **`scripts/senders_check.py`, read-only** — the first witness of GROUP S on the box's own database: whether each
+  grouped read works on PostgreSQL or falls back (with the database's own error), and every card with its lines.
+  The tests run on SQLite; this is how the difference is seen instead of assumed.
 - **GROUP C, one sentence.** The real account's text said no card measures anything that trades there. The NQ-EA
   names its account mode as real on its own rows and now has a card in GROUP S; the sentence says that, and that
   the rows do not state which login it is.
 - **Tests:** `tests/test_followup_5226.py` (the moved stop, and a `risk` that proves nothing moved),
-  `tests/test_signal_senders_5230.py` (a group of n is n plans; the two EA readers equal),
-  `tests/test_reaction_skip_5228.py` unchanged and passing. Full suite: 2,130 passed.
+  `tests/test_signal_senders_5230.py` (a group of n is n plans; the two EA readers equal; the box check),
+  `tests/test_reaction_skip_5228.py` unchanged and passing. Full suite: 2,131 passed.
 
 ## 5.230 — `/sources` gains GROUP S, the signal senders: a card for Pine v18, for the MT5 EA sensor and for the NQ-EA
 

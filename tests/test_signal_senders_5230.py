@@ -246,3 +246,29 @@ def test_the_group_reads_only_and_nothing_that_decides_reads_it():
         if path.name in ("signal_senders.py", "source_cards.py"):
             continue
         assert "signal_senders" not in path.read_text(), f"{path} reads the sender cards"
+
+
+def test_the_box_check_prints_every_card_names_a_fallback_and_writes_nothing(sender_rows, capsys, monkeypatch):
+    """`scripts.senders_check` — the first witness of GROUP S on PostgreSQL. It must say which read ran, print the
+    cards, and add nothing."""
+    from sqlalchemy import func
+
+    from app.models.trading import Signal
+    from app.services import signal_senders as SS
+    from scripts import senders_check
+
+    before = sender_rows.query(func.count(Signal.id)).scalar()
+    assert senders_check.main([]) == 0
+    out = capsys.readouterr().out
+    assert out.count("  OK    ") == 3 and "FALLS BACK" not in out and "fault: none" in out
+    assert "S1 · Pine v18 (sensor BSv18) · POSTED" in out and "S2 · MT5 EA sensor (BSmt5)" in out and "NRTR EAs" in out
+    assert "SS_GOLD" in out and "planned break-even" in out and "Nothing was written" in out
+    monkeypatch.setattr(SS, "_ea_grouped_rows", lambda db: (_ for _ in ()).throw(RuntimeError("operator does not exist")))
+    assert senders_check.main([]) == 0
+    again = capsys.readouterr().out
+    assert "FALLS BACK  NRTR EAs (NQ-EA): the grouped read raised RuntimeError: operator does not exist" in again
+    assert "fault: none" in again and "NRTR EAs" in again.split("== 2")[1]          # the page still has the card
+    assert sender_rows.query(func.count(Signal.id)).scalar() == before
+    src = open(senders_check.__file__).read()
+    for verb in ("db.add(", "db.delete(", "db.commit(", ".update(", "db.execute("):
+        assert verb not in src, verb
