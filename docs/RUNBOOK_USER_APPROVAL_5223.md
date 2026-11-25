@@ -1107,6 +1107,22 @@ Correct: per asset one `BRAIN PLAN:` line whose system is `v18` (or `NEVER_POSTE
 line per other sender (`NQ-EA`, `mt5`) with its own reward/risk; `5.234`; `== end ==`. Then one look at
 `/brain-view`.
 
+## W1 — the NRTR EAs' closed plans cut by the EA's own context (read-only; no release, no restart)
+
+Shyam's request of 25 Nov (seven cuts, n in every cell, under 100 marked, find on the first 80 % of days and
+confirm on the last 20 %). The script is read from the working branch and run inside the app container; it reads
+`signals` and `webhook_logs` and writes nothing. It may take a minute or two (it reads every event the EA posted).
+
+Linux box.
+
+```
+cd /srv/brotherbot && git fetch -q origin claude/quirky-shannon-oq04jz && git show FETCH_HEAD:scripts/ea_context_cut.py | docker compose exec -T app nice -n 19 python -; echo "== the checkout, printed last =="; git log --oneline -1 | cut -c1-60; echo "== end =="
+```
+
+Correct: a header with the number of plans, the FIND / CONFIRM dates and how many plans have a context taken BEFORE
+their outcome; then per plan kind the seven cuts, each line `FIND wins/closed rate (interval) | CONFIRM … | word`;
+the line `SELECTION, DISCLOSED`; `== read-only · platform 5.234 · end ==`; the checkout line. Paste all of it.
+
 ## IF SOMETHING GOES WRONG
 
 - After S4 and before S5 nothing visible has changed; the columns are inert under the old code.

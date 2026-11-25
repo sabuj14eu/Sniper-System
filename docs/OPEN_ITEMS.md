@@ -1,3 +1,22 @@
+## 2026-11-25 (22:10 UTC) — V1 WITNESSED (5.234 on the box); SHYAM'S REPORT REQUEST → block W1
+
+- **Witnessed (his paste):** `head after: 121a9a8`, `5.234 production https://app.signalmesh.dev`. V2 (whose plan
+  each page shows) and one look at `/brain-view` are still to come.
+- **His request, verbatim in `scripts/ea_context_cut.py`:** NQ-EA plans with an outcome, per plan kind, wins /
+  closed and win rate by H1 side, H4 side, session, volatility regime, symbol, radar score (RADAR), EA version
+  and placed or not; n in every cell, under 100 marked; found on the first 80 % of days, confirmed on the last
+  20 %. **Built as a read-only script, run from the working branch (block W1) — not merged, no restart.**
+  Three decisions of mine inside it, each stated in its output: (1) context is taken from the plan's FIRST logged
+  event and only if that event precedes the outcome — the row's own payload is the LAST event, and a lost BUY
+  closes under a bearish context; (2) the version cut is made inside each magic number, because the three EAs
+  number their versions differently (1.11.0 exists only on the metal EA); (3) a cell is FOUND / CONFIRMED against
+  its own plan kind's rate by its 95 % interval, and the number of cells tested is printed with the number
+  expected by chance. **Not known until the paste:** whether `webhook_logs` still holds the early events (the
+  header counts how many plans have a pre-outcome context), and how long the read takes.
+- **His picture (TradingView's top community indicators, July against 25 Nov; the first one of July gone):**
+  recorded as his observation. A count of boosts measures how many people like a script, not whether it earns;
+  why that script left the list is not known here and is not guessed.
+
 ## 2026-11-25 (21:40 UTC) — THE BOT WINDOW'S THREE NOTES (21:05, 21:20, 21:25) READ; SHYAM: "No ask me do what is best token nearly end"
 
 - **His word, recorded as he gave it:** do not ask, do what is best, the tokens are nearly spent. Acted on it:
