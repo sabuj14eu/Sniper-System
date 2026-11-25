@@ -1,3 +1,32 @@
+## 2026-11-25 (10:45 UTC by this window's clock) — THE PILOT RAN (the bot side, 10:37:43 UTC): EURUSD 1h, 11,861 bars sent and 11,861 stored. N1 IS HANDED TO SHYAM — NOT yet pasted. Nothing else is sent before it is read
+
+The bot window's note of 10:40 UTC, relayed. Until N1 is pasted this entry holds THEIR witness only.
+
+- **Their paste, as they give it:** Windows box, reporter 1.12.1 with the hash we serve; server minus UTC +2.00 h
+  on three ticks; closed bars from server 2024-12-30 06:00: **11,861**, newest server 2026-11-25 11:00. The
+  reporter's own lines: offset +2 h agreed by five symbols; `backfill: 11861 bars x ['EURUSD'] x ['1h']`;
+  `backfill EURUSD 1h: 11861 candles stored by the platform`. Sent 10:37:56 → 10:38:12 UTC, exit code 0, no
+  warning or rejected line. **A fault of theirs, said by them:** their block's summary line printed `EQUAL:
+  False` — two PowerShell variables differing only by case; the reporter's own two lines are the count.
+- **The dump it stands on:** the scheduled run of 24 Nov 22:22 UTC verified (`brotherbot-20261124-2222.dump`,
+  read at 22:30 UTC). The pilot overwrote rows in place; that dump is the copy of what they were.
+- **N1 (runbook) — the three predictions, all written BEFORE the push and not revised since:** (1) EURUSD's
+  4h-against-1h disagreements (119 four-hour bars late, 595 early) read 0 or close to it; (2) its 1h
+  "stored twice" count rises from 14 by about one per repaired week; (3) the first row is 2024-12-30 04:00 UTC =
+  1.04247 / 1.04262 / 1.04243 / 1.04254. If N1 reads otherwise, nothing else is sent until it is explained.
+- **From their note to the Terminal (theirs; recorded because our pages read the same rows):** `lane-live-v3` to
+  date **10 trades, 2 wins, net −56.92** (the tenth: GOLD SELL with the bias, closed at its target, +70.96 —
+  the first order since the silver deploy); CANNOT SEPARATE still. `bias_class` is on every lane candidate and
+  mirrored decision row since their deploy (five WITH, three AGAINST so far). On 25 Nov SILVER SELL with the
+  bias was refused twice by v7's expected-value gate (GATE-EV), which reads ALL of v7's past trades on that
+  instrument and session, other engines' included — under review on their side, nothing changed.
+- **Not known here:** whether R1 (the update to 5.231) has run — no paste of it or of R2 has arrived. N1 works on
+  5.228 and on 5.231 alike and prints the version last.
+
+**OPEN, in order:** SHYAM — N1 (read-only) · R1 then R2 if not yet run · the one line on v7's guard to the bot
+side · block K when he chooses. **OURS on N1's paste:** the reading against the three predictions, then the word
+to the bot side for the other instruments, and the leftovers' rule from what the pilot left.
+
 ## 2026-11-25 (10:10 UTC by this window's clock) — SHYAM: "Mergeand give final update command .if you need any report then give me command". MERGED ON HIS WORD: pull request 138 — 5.229, 5.230 and 5.231. NOT ON THE BOX: R1 is handed over, NOT yet witnessed; R2 is the report asked for
 
 - **Merged on his word**, into `claude/quirky-davinci-8wvfxd` (the base had not moved: `7812b1e`). What it carries:

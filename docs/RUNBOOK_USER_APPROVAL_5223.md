@@ -861,7 +861,7 @@ in L1, and if `passwordauthentication` prints `yes` here, root can be tried by p
 Linux box.
 
 ```
-cd /srv/brotherbot && cat backups/nightly/LAST.json; echo; echo "== EURUSD 1h, the first three rows held =="; docker compose exec -T db psql -U brotherbot -d brotherbot -Atc "select ts, \"open\", high, low, \"close\" from candles where symbol='EURUSD' and tf='1h' order by ts limit 3"; docker compose exec -T app nice -n 19 python -m scripts.candle_history --symbols EURUSD --runs 40
+cd /srv/brotherbot && echo "== EURUSD 1h: rows held, first and last =="; docker compose exec -T db psql -U brotherbot -d brotherbot -Atc "select count(*) || ' rows · first ' || min(ts) || ' · last ' || max(ts) from candles where symbol='EURUSD' and tf='1h'"; echo "== the first three rows held =="; docker compose exec -T db psql -U brotherbot -d brotherbot -Atc "select ts, \"open\", high, low, \"close\" from candles where symbol='EURUSD' and tf='1h' order by ts limit 3"; docker compose exec -T app nice -n 19 python -m scripts.candle_history --symbols EURUSD --runs 40; echo "== the last verified dump, and the version, printed last =="; cat backups/nightly/LAST.json; echo; git log --oneline -1; docker compose exec -T app python -c "import app; print(app.__version__)"; echo "== end =="
 ```
 
 Correct: any output. It runs from the image already on the box (5.226 has the tool). **Predicted, written before the
