@@ -1483,6 +1483,28 @@ this is the summary a window working on anything else needs.
   `passwordauthentication yes`). The safe order is in OPEN_ITEMS. No command for it is written without its own
   witness and his word.
 
+## 15ae. ADDENDUM — v5.229 (2026-11-24, 22:22 UTC by this window's clock): 5.228 IS ON THE BOX AND MEASURED ONCE; 5.229 IS A DRAFT. READ THIS ONE FIRST, THEN THE TOP ENTRY OF OPEN_ITEMS
+
+- **State.** The box runs 5.228 — witnessed by its new download route answering 200 and by the 5.227 wording in
+  D3, NOT by a version line (three pastes in one evening lost their first lines; blocks now print identity LAST).
+  The sweep read 152 s (was 332 s), the recorder 39 s (was 204 s): one sample. 5.229 is a draft: the health
+  report's per-sender sentence and three read-only sections of `reply_witness`.
+- **The paste owed: runbook Q1** (W6 the contract table for the bot side; W7 the two wrong-side stops from their
+  senders' own posts; W8 what the recorder still measures). Then, whenever the bot side's pilot has run: N1.
+- **A new item, not ours to explain and ours to read:** an `NQ-EA` plan (SILVER SELL, 22:00 UTC) with its stop
+  between entry and target. Do not call it a moved stop and do not call it a placement fault: W7 says which.
+  Who looks after that EA today is not established.
+- **The same mistake twice in two days, and what it is called now:** on 24 Nov we excused a v7 row with a story
+  (break-even); on correcting it we wrote v7's true story beside every row of that shape, and the first night
+  a different sender's row arrived under it. *A fact about a sender is established per sender.* When a report
+  line names a cause, it names the system the cause was witnessed for, and says "not established" for the rest.
+- **5.230 (the same draft): GROUP S on `/sources`** — a card each for Pine v18, the MT5 EA sensor and the NQ-EA
+  (`services/signal_senders.py`). Asked by Shyam at 22:3x UTC. No headline rate per sender by design; rates per
+  signal type / plan kind; the break-even shown is PLANNED. Its look and its grouped read on PostgreSQL are NOT
+  verified — the first load on the box is the test, and the group cannot take the page down.
+- **GitHub's CI has not run since 21:44 UTC** (jobs end in two seconds with no runner). Until it runs, "tests
+  pass" means the local run of the same command, and every pull request says so.
+
 ## 16. PASTE THIS AS THE FIRST MESSAGE OF THE NEW WINDOW (written for v5.200, 2026-11-10; the box is at 5.201 — read §15b, and for the two defined jobs use docs/NEXT_WINDOW_PROMPTS.md instead)
 
 > You are continuing the PLATFORM session for the Brother Bot / Sniper System (SignalMesh) — the UI side, plus

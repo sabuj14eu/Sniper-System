@@ -927,6 +927,81 @@ the box holds is what this paste shows. Then the D3 lines: **one FAIL, naming `v
 and saying it is NOT a break-even stop** — that FAIL is true and stays until 27 Nov 02:08 UTC. Then
 `download route: 200`.
 
+## AFTER P2 (24 Nov, 22:16 UTC) — Q1, one read-only paste
+
+P2's paste, read back: `sweep_cadence` GREEN, the previous sweep 152 s (it was 332 s) with `reaction.record_reactions`
+39 s (it was 204 s); the download route answers 200; D3 prints its FAIL — with TWO rows, the known v7 one and a new
+one of the `NQ-EA`. P1's own output was not pasted, and P2's first lines were cut: the version line has not been
+read. So Q1 prints the checkout and the version LAST, where a cut top cannot lose them.
+
+### Q1 — the contract table for the bot side, the two wrong-side stops from their senders' own posts, and what the recorder still measures (read-only; under a minute)
+
+Linux box.
+
+```
+cd /srv/brotherbot && git fetch -q origin claude/quirky-shannon-oq04jz && git show FETCH_HEAD:scripts/reply_witness.py | docker compose exec -T app nice -n 19 python - --only W6,W7,W8; echo "== the checkout and the version, printed last =="; git rev-parse --abbrev-ref HEAD; git log --oneline -1; docker compose exec -T app python -c "import app; print(app.__version__)"; echo "== end =="
+```
+
+Correct: three sections and `Nothing was written`, then the branch, its head (`7812b1e` if P1 ran) and `5.228`,
+ending `== end ==`. It reads the tool from the draft branch and leaves the running release untouched. What each
+part is for:
+
+- **W6** — fourteen lines, one per instrument: the broker's contract size as the reporter's heartbeat recorded
+  it. It goes to the bot side as printed; a line that says NO ROW is an answer too.
+- **W7** — the two signals with their stop on the wrong side. For each: the sender's own words, its `risk` beside
+  |entry − sl|, `account_mode` (demo or real), and every post of it with the stop each carried. **The line to read
+  for the NQ-EA row is "ONE stop on every post" (sent that way) or "different stops … MOVED" (moved after).**
+- **W8** — how many (event, asset) pairs the recorder still measures on every sweep, by reason, with seconds.
+  The largest group that can never produce a row is the next cut, and it gets its own proof first.
+
+## 5.229 TO 5.231 — R1 and R2. Merged on Shyam's word of 25 Nov ("Mergeand give final update command")
+
+What R1 stands on: his paste of Q1 (24 Nov, 22:54 UTC) — the checkout is `claude/quirky-davinci-8wvfxd` at `7812b1e`,
+the service reports `5.228`. That was eleven hours before the merge, so R1 takes none of it on trust: it refuses
+unless the checkout is on that branch with a clean tree, prints the head before and after, and prints the version
+LAST (three pastes of 24 Nov lost their first lines). No migration, no `.env` change; it does not touch the
+database, the crontab, the hunters or anything of the bot side's. The reporter file and `scripts/offsite_pull.ps1`
+are unchanged, so the bot side's pilot block and its prepare block keep their hashes.
+
+**Not while the bot side's pilot push is running, and not between 22:15 and 22:40 UTC** (the nightly dump). The update
+replaces the app container; for a minute or two the reporter's posts are not answered.
+
+### R1 — the update to 5.231 (one restart; the old container's log is saved first)
+
+Linux box.
+
+```
+cd /srv/brotherbot && { [ "$(git rev-parse --abbrev-ref HEAD)" = "claude/quirky-davinci-8wvfxd" ] && [ -z "$(git status --short)" ] && echo "head before: $(git log --oneline -1)" && mkdir -p backups/logs && docker compose logs --no-color app 2>&1 | gzip > backups/logs/app-before-5.231-$(date +%Y%m%d-%H%M).log.gz && git pull --ff-only && docker compose build --no-cache app && docker compose up -d app && sleep 60 && echo "head after: $(git log --oneline -1)" && git status --short && echo "== R1 done · the version the service reports: ==" && docker compose exec -T app python -c "import app; from app.config import get_settings as g; print(app.__version__, g().env, g().base_url)"; } || { echo "STOPPED - a check refused or a step failed; nothing after it ran. Branch: $(git rev-parse --abbrev-ref HEAD). Changed files: $(git status --short | wc -l). Paste everything above."; }
+```
+
+Correct: `head before: 7812b1e …`, `Fast-forward`, the build, `head after: …` (the merge of pull request 138), then
+`== R1 done …` and as the LAST line `5.231 production https://app.signalmesh.dev`. If it prints `STOPPED`, nothing
+after the line that refused ran: paste it. To go back: read `head before` from this paste and ask.
+
+### R2 — the report, fifteen minutes after R1 (read-only; about a minute)
+
+Linux box.
+
+```
+cd /srv/brotherbot && docker compose exec -T app nice -n 19 python -m scripts.senders_check; echo; echo "== the sweep =="; docker compose exec -T db psql -U brotherbot -d brotherbot -Atc "select name || ' · ' || status || ' · ' || to_char(last_run_at at time zone 'UTC','HH24:MI:SS') || ' UTC · ' || left(detail, 400) from engineering_checks where name in ('backup_freshness','sweep_cadence') order by name"; docker compose logs --since 20m --no-log-prefix app 2>&1 | grep -E "SLOW SWEEP|SLOW PAGE|Traceback" | tail -12 | cut -c1-300; echo "== the health report, D3 =="; docker compose exec -T app python -m scripts.health_report | grep -E "D3 ·|signals carry all three|BETWEEN the entry|MOVED it after" | cut -c1-460; echo "== the page =="; curl -s -o /dev/null -w "sources without a login: %{http_code}\n" https://app.signalmesh.dev/sources; echo "== the version, printed last =="; git log --oneline -1; docker compose exec -T app python -c "import app; print(app.__version__)"; echo "== end =="
+```
+
+Correct: any output, ending `== end ==`. What each part is read for:
+
+- **The sender cards.** Three lines `OK` — or `FALLS BACK` with the database's own error, which is an answer too:
+  the page then reads that sender row by row and still shows the card. Then every card with its lines. **These
+  are the numbers to lay beside the page when it is opened; no line is a verdict, and a line marked UNPROVEN or
+  EARLY is not judged.**
+- **The sweep.** `sweep_cadence · … the previous sweep took N s · where: …`. On 5.228 it read 152 s outside the
+  nightly dump and 194–253 s inside it, with `reaction.record_reactions` at 39–68 s. 5.231 removed the recorder's
+  1,699 separate reads, so that name should now be small or gone; `collector.record_all` (54–75 s) is untouched
+  and will still be there. No number is promised.
+- **D3.** ONE row still fails — `v7-GBPUSD:AL-BUY-GBPUSD-1793151900`, until 27 Nov 02:08 UTC — and the NQ-EA row is
+  now on a line of its own that says the sender MOVED the stop, with "the plan's own stop was 41.09".
+- **The page.** `sources without a login: 302` (or 303/401): it is not public. The look itself is his to see, at
+  `https://app.signalmesh.dev/sources`, GROUP S between the paper group and the last one; for the first ten
+  minutes after the update it may read "NOT LOADED YET" — that is the background count, not a fault.
+
 ## IF SOMETHING GOES WRONG
 
 - After S4 and before S5 nothing visible has changed; the columns are inert under the old code.

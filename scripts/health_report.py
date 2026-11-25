@@ -185,12 +185,26 @@ def main(argv=None) -> int:
     def _s3() -> None:
 
         head("D3 · entry, SL and TP as stored on the signals of the last 30 days")
-        recent = (db.query(Signal.signal_id, Signal.direction, Signal.entry, Signal.sl, Signal.tp1, Signal.tp2, Signal.system)
+        recent = (db.query(Signal.signal_id, Signal.direction, Signal.entry, Signal.sl, Signal.tp1, Signal.tp2, Signal.system,
+                           Signal.raw_payload)
                   .filter(Signal.created_at >= now - timedelta(days=30)).order_by(Signal.created_at.desc()).all())
         # A level stored as 0 is "this signal has no such level", never a price: the brain sends tp2 0.0 for a
         # single-target signal, and the first production run of this report called eleven correct BUYs wrong.
         full = [r for r in recent if all((r.entry, r.sl, r.tp1)) and r.direction in ("BUY", "SELL")]
-        wrong, between = [], []
+        wrong, between, moved = [], [], []
+
+        def _planned_stop(r):
+            """The stop the plan was MADE with, from the row's own `risk` — or None when the row does not say, or
+            when that stop is the one the row still shows, or when it would itself be on the wrong side."""
+            p = r.raw_payload if isinstance(r.raw_payload, dict) else {}
+            try:
+                risk = float(p.get("risk"))
+            except (TypeError, ValueError):
+                return None
+            if risk <= 0 or abs(abs(r.entry - r.sl) - risk) <= 0.02 * max(risk, abs(r.entry - r.sl)):
+                return None
+            return round(r.entry - risk if r.direction == "BUY" else r.entry + risk, 6)
+
         for r in full:
             if r.direction == "BUY":
                 ok = r.sl < r.entry < r.tp1 and (not r.tp2 or r.tp2 >= r.tp1)
@@ -208,20 +222,48 @@ def main(argv=None) -> int:
             # rounded 1.3294 to two decimals), the break-even move never rewrites the stop v7 reports, and so on
             # every v7 row `sl` is the stop as placed. No system is known to send a moved stop on this field. So the
             # row fails again, as the first production run had it, and the line says which kind it is.
+            # v5.231 — A STOP THE SENDER'S OWN ROW SAYS WAS MOVED IS MOVED. Read on the box (W7, 24 Nov): the NQ-EA
+            # posts the same plan on every event, and its row carries `risk`, the plan's own stop distance. That
+            # plan was armed with its stop at 41.09 (entry 40.899 + risk 0.191, the right side), filled, and then
+            # posted `sl_moved` with the stop at 40.882. So when a row's own `risk` puts the plan's stop on the
+            # RIGHT side of the entry and the stop it now shows is a different one, the sender has said in its own
+            # numbers that the stop moved: named, not failed. A row with no `risk` (v7's) says nothing of the kind
+            # and still fails. This is the row's own evidence — not the shape of the row, which decided wrongly twice.
+            was = _planned_stop(r)
+            if inside and was is not None:
+                moved.append((r.system or "", line + f" (the plan's own stop was {was:g})"))
+                continue
             wrong.append(line)
             if inside:
-                between.append(line)
+                between.append((r.system or "", line))
         if not full:
             say("NOT TESTED", f"no signal of the last 30 days carries entry, SL and TP1 ({len(recent)} signals in the window)")
         else:
             say("PASS" if not wrong else "FAIL",
                 f"{len(full)} signals carry all three levels; {len(full) - len(wrong)} have the stop and the target on the correct "
                 f"sides of the entry for their direction" + (f"; {len(wrong)} do NOT: " + " | ".join(wrong[:4]) if wrong else ""))
-            if between:
-                say("INFO", f"of the wrong ones, {len(between)} carry the stop BETWEEN the entry and the target. This is NOT a "
+            # v5.229 — ONE SENTENCE PER SENDER. 5.227 printed v7's fact ("the stop AS PLACED … never rewrites it") beside
+            # every such row. The first night on the box a row of ANOTHER sender arrived (the NQ-EA, which posts the
+            # same plan again on every event) and the line said of it what only v7's journal had established. What is
+            # known is said per system; what is not known is said to be not known, and the row fails either way.
+            if moved:
+                names = ", ".join(sorted({sy or "(no system)" for sy, _ in moved}))
+                say("INFO", f"{len(moved)} more from {names} show a stop between the entry and the target that the row's OWN "
+                            f"`risk` says is not the plan's stop: the sender MOVED it after the plan was made (a lock or a "
+                            f"trail). Counted as moved, not as wrong: " + " | ".join(ln for _, ln in moved[:3]))
+            ours = [ln for sy, ln in between if sy == "v7"]
+            other = [(sy, ln) for sy, ln in between if sy != "v7"]
+            if ours:
+                say("INFO", f"of the wrong ones, {len(ours)} from v7 carry the stop BETWEEN the entry and the target. This is NOT a "
                             f"break-even or trailed stop: v7 reports the stop AS PLACED and never rewrites it (the bot side's "
                             f"journal and code, 24 Nov) — the order went out with its stop on the wrong side. The sender's to "
-                            f"correct; nothing on this platform changed the row: " + " | ".join(between[:3]))
+                            f"correct; nothing on this platform changed the row: " + " | ".join(ours[:3]))
+            if other:
+                names = ", ".join(sorted({sy or "(no system)" for sy, _ in other}))
+                say("INFO", f"of the wrong ones, {len(other)} from {names} carry the stop BETWEEN the entry and the target. Whether "
+                            f"that sender posts the stop AS PLACED or AS MOVED is NOT established here — it is not v7, and v7's "
+                            f"answer does not cover it. The sender's own posts decide (`scripts.reply_witness --only W7` reads "
+                            f"them); until they do the row is counted as wrong: " + " | ".join(ln for _, ln in other[:3]))
         say("INFO", f"signals in 30 d without a full set of levels: {len(recent) - len(full)} of {len(recent)} "
                     "(a decision row without levels is normal for some sources; counted, not judged)")
         pc = watcher("payload_contract")

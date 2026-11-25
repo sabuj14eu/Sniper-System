@@ -58,9 +58,36 @@ def test_a_stop_between_the_entry_and_the_target_fails_and_is_not_called_break_e
         assert after == before + 2                                     # both are failures again
         fail = next(ln for ln in out.splitlines() if "signals carry all three levels" in ln)
         assert fail.split()[0] == "FAIL" and "FOLLOWUP-BE-" in fail
-        line = next(ln for ln in out.splitlines() if "BETWEEN the entry and the target" in ln)
+        line = next(ln for ln in out.splitlines() if "from v7 carry the stop BETWEEN the entry and the target" in ln)
         assert line.split()[0] == "INFO" and "FOLLOWUP-BE-BUY" in line and "FOLLOWUP-BE-SELL" in line
         assert "NOT a break-even" in line and "AS PLACED" in line and "MOVED INTO PROFIT" not in out
+        # v5.229 — another sender's row is NOT described with v7's fact (the box, 24 Nov 22:16 UTC: an NQ-EA SELL,
+        # entry 40.899, sl 40.882, printed under "v7 reports the stop AS PLACED"). It fails, and says what is not known.
+        ea = Signal(signal_id="FOLLOWUP-EA-SELL", system="NQ-EA", symbol="SILVER", direction="SELL", entry=40.899, sl=40.882,
+                    tp1=40.708, tp2=40.517, status="executed", created_at=datetime.now(timezone.utc))
+        db.add(ea)
+        db.commit()
+        rows.append(ea)
+        again, out2 = run()
+        assert again == before + 3
+        v7_line = next(ln for ln in out2.splitlines() if "from v7 carry the stop BETWEEN" in ln)
+        ea_line = next(ln for ln in out2.splitlines() if "from NQ-EA carry the stop BETWEEN" in ln)
+        assert "FOLLOWUP-EA-SELL" not in v7_line and "FOLLOWUP-EA-SELL" in ea_line
+        assert "NOT established here" in ea_line and "AS PLACED and never rewrites" not in ea_line
+        # v5.231 — the same EA row WITH its own `risk` (the box, W7: risk 0.191, armed with its stop at 41.09, then
+        # `sl_moved` to 40.882): the row itself says the stop moved. Named as moved, not counted as wrong.
+        ea.raw_payload = {"system": "NQ-EA", "event": "sl_moved", "risk": 0.191}
+        db.commit()
+        third, out3 = run()
+        assert third == before + 2                                     # the two v7 rows; the EA's is no longer wrong
+        moved = next(ln for ln in out3.splitlines() if "MOVED it after the plan was made" in ln)
+        assert moved.split()[0] == "INFO" and "FOLLOWUP-EA-SELL" in moved and "the plan's own stop was 41.09" in moved
+        assert "from NQ-EA carry the stop BETWEEN" not in out3
+        # … but a `risk` that IS the distance shown proves nothing was moved: that row was sent wrong, and fails
+        ea.raw_payload = {"system": "NQ-EA", "event": "armed", "risk": 0.017}
+        db.commit()
+        fourth, out4 = run()
+        assert fourth == before + 3 and "from NQ-EA carry the stop BETWEEN" in out4
     finally:
         for r in rows:
             db.delete(r)

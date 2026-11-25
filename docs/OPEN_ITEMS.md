@@ -1,3 +1,235 @@
+## 2026-11-25 (10:10 UTC by this window's clock) — SHYAM: "Mergeand give final update command .if you need any report then give me command". MERGED ON HIS WORD: pull request 138 — 5.229, 5.230 and 5.231. NOT ON THE BOX: R1 is handed over, NOT yet witnessed; R2 is the report asked for
+
+- **Merged on his word**, into `claude/quirky-davinci-8wvfxd` (the base had not moved: `7812b1e`). What it carries:
+  GROUP S on `/sources` — the sender cards for Pine v18, the MT5 EA sensor and his NRTR EAs; the recorder's single
+  read of its stored rows; D3 naming a stop the sender's own row shows as moved; the per-sender sentence; the
+  read-only tools. No schema change, no gate, engine or reporter change, no candle touched.
+- **GitHub's own tests still do not start** (no runner since 24 Nov 21:44 UTC). The merge stands on the same test
+  command run here on the same tree — see the CHANGELOG line of 5.231 — and that is said, not hidden. HIS: the
+  account's Actions billing.
+- **R1 — the update line** (runbook): guarded as P1 was, with the version printed LAST. Witness it stands on: Q1 of
+  24 Nov 22:54 UTC, eleven hours old — so it checks the branch and the tree itself and refuses otherwise.
+- **R2 — the report, fifteen minutes after R1:** `scripts.senders_check` (new, read-only): whether the grouped
+  reads work on PostgreSQL or fall back, and every sender card with its lines; the sweep's length after the
+  recorder's second cut; D3 with the NQ-EA row named as moved; that `/sources` is not public.
+- **What R2 cannot show and only he can: the LOOK of GROUP S** at `https://app.signalmesh.dev/sources`. It was read
+  here unstyled with sample rows. If a table is too wide for a phone or a card is hard to read, that is a
+  finding and it is OURS.
+
+**OPEN, in order:** SHYAM — R1 → R2 (and one look at the page) · which of v7's guards he means, to the bot side ·
+their block K → the public key → OUR key line · the pilot's block → N1 · his yes or no on the live EA terminal ·
+GitHub's Actions billing · the root password login. **OURS after R2:** `collector.record_all` (the sweep's
+largest step) · a clean sweep reading away from 22:22 UTC · whatever the look of GROUP S asks for.
+
+## 2026-11-24 (23:31 UTC by this window's clock) — ⚠ SHYAM: "please reset this we need data for performance so disable guard" (v7's PAUSE, shown on our kill-switch card). NOT DONE HERE AND NOT OURS TO DO — relayed whole to the bot side. The backup key's address and host key are witnessed. A FAULT OF OURS: we asked the bot side whose the NQ-EA is; our own file answered it on 10 October
+
+His paste of the kill-switch card for 52834417 (`PAUSED · v7 reports PAUSED: True`) with those words; and the bot
+window's two notes of 23:20 and 23:25 UTC. Our answer to them: `docs/MESSAGE_TO_BOT_SIDE_2026-11-24_G.md`.
+
+- **⚠ HIS DECISION ON v7's GUARD — recorded with its actor, date and reason; acted on by nobody here.** Actor: Shyam.
+  When: 24 Nov, about 23:28 UTC. Words: "please reset this we need data for performance so disable guard".
+  Reason, his: the sample for the performance work. **The platform cannot do it and must not:** the card "shows
+  and counts; it never clears a switch (Iron Rule 1) and never widens a limit (Iron Rule 3)" — the entry of
+  20 Oct, "NO reset buttons (two laws)". The pause is v7's state under v7's rule; the bot side owns it.
+  - **Tonight's pause ends by itself** at the next UTC day (the bot side's witness; it re-armed at 00:00:36 UTC
+    this morning) — within the half hour of his message.
+  - **"Guard" carries two things and he has been asked which:** the STREAK PAUSE (three losses in a row, until the
+    next UTC day — the one tripping; it cost 12 of 29 plans) or ALSO the EquityGuard's hard stop (equity / daily
+    loss — not tripping, costs no sample, and the only protection against a fault like today's two: a wrong-side
+    stop at six times the lot, and a SILVER lot five times larger since 22:14 UTC). **This window's reading and
+    advice, as advice: the first, not the second.** His answer is owed; the bot side acts on it with its own
+    ceremony and tells us what changed, so the card's sentence about v7's guard stays true.
+- **✅ THE BACKUP KEY'S TWO FACTS ARE WITNESSED (the bot side's notes).** Address `164.68.126.105` by two witnesses
+  (the Windows box's own reading 22:29:08 UTC; the host of v7's bridge setting 22:27:58 UTC). The host key the
+  Windows box is offered for `app.signalmesh.dev` is OURS: `SHA256:YxQ3n9Zgx1lJiboa02PBEE/KRYLZuea9rEWR+KlJtPg`.
+  Their prepare block (K) is with Shyam; it pins the pull script's sha256 `e66599ae…1331f` at `7812b1e` —
+  computed here, equal, and NOT changed by the open draft. **Next from them: the PUBLIC key line. Then OURS: one
+  guarded block that creates `/home/shyam/.ssh/authorized_keys` (mode 600) with one line** — `from=` that
+  address, `restrict`, the door as forced command.
+- **⚠ A FAULT OF OURS — a question our own file answers.** We asked the bot side whose the NQ-EA is. This file,
+  under 10 October: "NRTR EAs → Windows VPS, real account (Shyam's decision)" — his three NRTR EAs (metal,
+  crypto, forex) on a separate terminal, his REAL account, magic 180915–180917, telemetry flagged REAL; and
+  under 14 October: "Shyam decides whether a live account's journal belongs on this platform at all". The bot
+  side's record agrees (C:\MT5_real, account 13132434, LIVE, outside every gate, his written yes or no owed
+  since 11 October). The same fault as 22 Nov (US10Y). **Before a question leaves this window, grep this file.**
+  Consequence in the draft: the GROUP S card is named for what it is — "the NRTR EAs (metal, crypto, forex)" —
+  and gains a table per EA by its magic number.
+- **⚠ STILL OWED BY SHYAM, now with a reason to answer it:** his written yes or no on the LIVE terminal running
+  outside every gate, and whether its journal belongs on this platform. Tonight he asked to SEE the EAs'
+  performance on `/sources`; that is the display, on a card marked REAL and pooled with nothing. It is not the
+  yes on the terminal itself.
+- **Recorded from their notes:** the pilot's block REFUSED at 22:29:35 UTC because the nightly dump was running —
+  correct; it has not been run again. The live reporter is 1.12.1 with the hash we serve; both services run.
+  XRPUSD's lot minimum 100.0 is not the bot side's 0.01: our reporter sends `symbol_info().volume_min` as it is,
+  so the terminal's own read decides whose constant is wrong. The bridge: one fingerprint for both secrets; ONE
+  listener on 5001 at 22:29 UTC, the console copy — nobody signs out of that desktop.
+
+**OPEN, in order:** SHYAM — which guard (to the bot side) · their block K → the public key → OUR key line · the
+pilot's block again → N1 · the word to merge pull request 138 · his yes or no on the live EA terminal · GitHub's
+Actions billing · the root password login.
+
+## 2026-11-24 (23:08 UTC by this window's clock) — ✅ Q1 IS PASTED AND READ (branch, head `7812b1e` and version `5.228` WITNESSED at last). ✅ THE NQ-EA'S STOP WAS MOVED BY THE EA — NOT A FAULT; IT TRADES A REAL ACCOUNT. ✅ THE ELEVEN CONTRACT ROWS ARE WITH THE BOT SIDE. THE RECORDER'S REMAINING COST FOUND. BUILT: 5.231 in the same draft
+
+Shyam's paste of Q1 (22:54 UTC) and his question: "so done will you need anything from bot or terminal side so can
+wright". Answers: `docs/MESSAGE_TO_BOT_SIDE_2026-11-24_F.md` (four things needed) and
+`docs/MESSAGE_TO_TERMINAL_2026-11-24_E.md` (two answers needed).
+
+- **✅ THE BOX, read from the END of a paste for the first time tonight:** checkout `claude/quirky-davinci-8wvfxd`,
+  head `7812b1e` (the merge of pull request 137), the service reports `5.228`. P1 ran as written.
+- **✅ W7 — the NQ-EA row is a MOVED stop.** `NQ:XAGUSD:NQ-P1795557600`: armed 20:20:04 UTC with its stop at 41.09
+  (right side), placed 20:30, filled 20:55:04, `sl_moved` at 21:04:01 to 40.882; the row's `risk` 0.191 gives
+  41.09 back. `plan_kind PULLBACK`, `ea_version 1.12.2`, ticket 1365087875, **`account_mode real`**. And v7's
+  GBPUSD row has ONE post with its stop at 1.33 — sent that way, as the bot side found. **Closed as a question;
+  the proof is that paste.**
+- **⚠ TWO FAULTS OF OURS IN ONE ROW, both corrected.** (1) We told both windows the plan was "made at 22:00 UTC" —
+  read off the id, which carries the broker's SERVER time; it was armed at 20:20 UTC. A clock read from one
+  source without asking which clock, on the day's own subject. (2) D3 failed the row. 5.231: D3 reads the row's
+  own `risk`; a stop the sender's own numbers show as moved is named MOVED, not failed. A row without `risk`
+  still fails.
+- **⚠ FOR SHYAM — the NQ-EA trades REAL money and is the largest sender here.** Thirty days: NQ-EA **11,635**
+  signals with an entry and a stop · v18 332 · mt5 103 · v7 56. No window of ours owns that EA; GROUP C said no
+  card measures the real account, and that sentence is corrected. Its card in GROUP S (5.230) will be the first
+  place its plans are counted here — by its own words, no money. Whose it is: asked of the bot side.
+- **✅ W6 — the contract table, sent to the bot side as printed.** 33 rows, server `ICMarketsEU-Demo`, all fourteen
+  asked-for instruments present, witnessed 22:53–22:54 UTC by the two reporters' heartbeats. SILVER 1000, GOLD
+  100, USTEC 1, the crypto four 1, the seven pairs 100,000. Two limits told to them: USDJPY / USDCAD / USDCHF pay
+  in JPY / CAD / CHF and the table holds no tick value; **XRPUSD's lot minimum reads 100.0 with step 0.01 — odd,
+  printed as sent, not explained** (if the terminal disagrees, the reporter's read of `volume_min` is OURS).
+- **✅ W8 — where the recorder's time still went.** 504 events, 1,699 pairs: **1,688 skipped, 11 measured, 0.1 s
+  of measuring in a 7.7 s pass.** The rest was 1,699 separate questions to the database for the stored row
+  (39–68 s inside a sweep). 5.231 reads them once; the old-loop-beside-new test still holds identical rows.
+  US10Y: 0 macro bars in thirty days, as predicted. NOT claimed: the sweep's length after it —
+  `collector.record_all` (54–75 s) is the largest step and is untouched.
+- **BUILT — 5.231, in draft pull request 138 with 5.229 and 5.230; NOT merged, NOT on the box** (CHANGELOG 5.231):
+  the recorder's single read; D3's moved stop; the EA's card as one grouped read (11,635 payloads are not brought
+  out one by one); one sentence on the real-account card.
+
+**WHAT WE NEED, as told to each side:**
+- **BOT SIDE:** the second witness of the Windows box's address and `ssh-keyscan` from it · the public half of the
+  backup key · the pilot's paste · one line on whose the NQ-EA is.
+- **TERMINAL:** whether and how it calls `evidence/context` and what a timeout shows · whether it wants GROUP S on
+  a read route.
+- **SHYAM:** the word to merge pull request 138, then its guarded line and one look at `/sources` · the pilot's
+  block when he chooses, then N1 · GitHub's Actions billing · the root password login · and to know that the
+  NQ-EA is on a real account.
+- **OURS, next:** `collector.record_all` · a clean sweep reading away from 22:22 UTC · the key's line · N1's
+  reading · the leftovers' rule and reporter 1.12.2 after the pilot · XRPUSD's lot minimum if the bot side asks.
+
+## 2026-11-24 (22:48 UTC by this window's clock) — ⚠ THE SWEEP IS STILL SLOW: 152 s WAS THE ONLY READING OUTSIDE THE NIGHTLY DUMP; INSIDE IT 194–253 s. ✅ THE FIRST SCHEDULED BACKUP RAN AND VERIFIED. THE WINDOWS BOX'S ADDRESS HAS ITS FIRST WITNESS. A final note of the day is written for the Terminal
+
+Shyam's two pastes of about 22:28–22:31 UTC: the bot side's L3 (Linux, read-only) and our P2 run a second time. His
+question: "so will i use you last command sir" — yes: Q1 is read-only and still the one paste owed.
+
+- **⚠ THE SWEEP, read again — our line of 22:22 said "332 s → 152 s" and that was ONE reading.** At 22:30:21 UTC
+  `sweep_cadence` is AMBER: the previous sweep took **253 s** (collector.record_all 75 s, reaction.record_reactions
+  68 s, live_opps.sweep 25 s, macro_reactions.maybe_record 20 s). The log holds two more: 196 s (live_opps.sweep
+  69 s, collector.record_all 63 s, the recorder 39 s) and 194 s (the recorder 64 s, collector.record_all 63 s).
+  And `SLOW PAGE 19.5s GET /api/v1/evidence/context`. **All three ran while the nightly dump was reading the
+  database (22:22–22:30 UTC); 152 s is the only reading outside it.** What can be said: the recorder is 39–68 s
+  where it was 204 s; the sweep is two to four minutes where it was five and a half; **it is not fixed**, and
+  `collector.record_all` (54–75 s) is now the largest step. Not to be said: any single number as "the" length.
+  OURS: W8 (what the recorder still measures) and a read of `collector.record_all`; a clean reading needs a
+  sweep well away from 22:22 UTC.
+- **✅ THE NIGHTLY BACKUP'S FIRST SCHEDULED RUN.** `backup_freshness` at 22:30:21 UTC: `brotherbot-20261124-2222.dump`
+  · 800 MB · verified · 2 kept. The cron line installed this afternoon fired at 23:22 CET and the dump was read
+  back. Still AMBER — one server only — and that is correct. (At 22:27:58 UTC the bot side's L3 still read the
+  18:15 dump in `LAST.json`: the run was in progress.)
+- **THE WINDOWS BOX'S ADDRESS — first witness: `164.68.126.105`** (the host of v7's `EXECUTOR_URL`, port 5001, read
+  by the bot side's L3; the bridge's `/health` answered from it: account 52834417, `trade_mode 0`, status ok).
+  The second witness — the Windows box's own address from their W5 — has not reached us. The key's `from=` is
+  written when both agree, not from one.
+- **From the same L3, recorded:** v7 at `6e1ab54`, `sniper-bot` active since 23:14:18 CET (**22:14:18 UTC**) — the
+  SILVER correction is on their box (`core/ic_markets.py:123` and `bot.py:162` read tickValue 1.00). **That
+  restart is the boundary for R by money on SILVER rows** (before it: five times too small). v7 paused (streak,
+  since 12:42:55 UTC), no slot holds a trade. The newest lane candidate is from 15:00 UTC and carries no
+  `bias_class` yet — none has been written since their deploy.
+- **D3 — unchanged:** 12,120 signals, the same two rows; the INFO line still names v7 beside the NQ-EA row, because
+  5.229 (which corrects it) is a draft and not on the box.
+- **The pilot has NOT run** as far as any paste shows.
+- **Written:** `docs/MESSAGE_TO_TERMINAL_2026-11-24_D.md` — the final note of the day for the Terminal window.
+
+**OPEN, unchanged in order:** SHYAM — Q1 (read-only) · the word to merge 5.229 and 5.230 · the bot side's pilot
+block when he chooses, then N1 · GitHub's Actions billing · the root password login.
+
+## 2026-11-24 (22:35 UTC by this window's clock) — SHYAM, on `/sources`: "2 EA send signal to web … performance i want to see, also card pine v18 … all different". BUILT: 5.230 — GROUP S, the signal senders (Pine v18, the MT5 EA sensor, the NQ-EA). A DRAFT with 5.229; NOT merged, NOT on the box
+
+His words: "i want to see https://app.signalmesh.dev/sources this page ther have 2 EA send signal to web. so that
+performance i want to see also i want to see card pine v18 also so check and update. why need all different
+because then we can take there desition and update signalmash for best performance".
+
+- **Checked — what the page held before.** One card per source of TRADES. Pine: only the council's trades born
+  from its alerts (A1). The MT5 EA sensor: the trades an arm took on its alerts and a count of its rows (A6).
+  **The NQ-EA: no card at all**, though it has posted its own plans here since 5.106.
+- **Built — GROUP S** (`services/signal_senders.py`, rule `signal-senders-v1`; CHANGELOG 5.230): S1 Pine v18, S2 the
+  MT5 EA sensor, S3… the NQ-EA per account mode. Each: what it SENT, what became of it, and the win rate **per
+  signal type / plan kind and per instrument** — each line its own count, interval and Evidence word.
+- **Two things he should know before he reads it, both printed on the cards.** (1) **There is no single win rate
+  per sender, on purpose** — a sender fires several kinds of signal, each its own strategy, and a pooled rate is
+  the number this page was built to refuse; "all different" is exactly the tables. (2) **No R is stored for a
+  signal.** The break-even beside each rate is the PLANNED one (from the signals' own reward-to-risk) and is
+  labelled so; the money a sender's alerts earned is on the GROUP A cards, and for the NQ-EA money is UNKNOWN
+  here until a ticket of its can be joined.
+- **NOT verified: how it looks** (the page's style loads from a script this environment cannot reach), and the
+  grouped read on PostgreSQL — if the box's database refuses it, the rows are read one by one instead, and a
+  failure of both is a named fault in the group, not a broken page.
+- **The decision the cards are FOR is not made by them.** By the constitution a line under 20 is luck and under
+  about 100 is not judged; paper and sender rows may PROPOSE, and two independent populations agreeing is the
+  standard. The page says the Evidence word on every line; it never says which sender is better.
+
+**OPEN, added:** SHYAM — the word to merge 5.229 and 5.230, then a guarded update line and one look at `/sources`
+· OURS — after his look: whether the NQ-EA's posts carry a ticket or a profit that a card may print (W7 of Q1
+shows the payload's own words); the Terminal may want GROUP S on a read route (not asked, not built).
+
+## 2026-11-24 (22:22 UTC by this window's clock) — ✅ 5.228 IS ON THE BOX (two witnesses; the version line itself NOT read). THE SWEEP: 332 s → 152 s, THE RECORDER 204 s → 39 s (one sample). ⚠ A SECOND STOP ON THE WRONG SIDE, FROM THE `NQ-EA` — and A FAULT OF OURS: our report said v7's fact about it. BUILT: 5.229, a DRAFT. ONE PASTE OWED: runbook Q1
+
+Shyam's paste of P2 (the checks ran 22:16:15 UTC) and the bot window's fifth note (22:05 UTC). P1's own output was
+not pasted and P2's top was cut. Our answer to the bot side: `docs/MESSAGE_TO_BOT_SIDE_2026-11-24_E.md`.
+
+- **✅ ON THE BOX — by what only 5.227 / 5.228 can do:** `GET /downloads/offsite-pull.ps1.sha256` answers 200 (the
+  route did not exist before), and D3 prints the 5.227 wording. **NOT read: the version line and the head** — Q1
+  prints both, last.
+- **✅ THE SWEEP FIX, MEASURED ONCE.** `sweep_cadence` GREEN: the previous sweep took **152 s** — collector.record_all
+  54 s, **reaction.record_reactions 39 s**, live_opps.sweep 18 s, macro_reactions.maybe_record 15 s. On 5.226 it
+  read 332 s with the recorder at 204 s. The recorder lost 165 s, as the change said it would. **Not finished:**
+  two and a half minutes a round is still slow; it is ONE sample, minutes after a restart; and the collector read
+  54 s where it read 27 s this afternoon (not explained — load, or the cold start; not to be guessed). No SLOW PAGE
+  line in the 15 minutes before. What the remaining 39 s is: W8 of Q1. The proof of this item is that paste
+  (chat of this date) and CHANGELOG 5.228.
+- **⚠ D3 PRINTS TWO ROWS, AND ONE IS NEW.** 12,111 signals carry all three levels; 2 have the stop between the
+  entry and the target: the known `v7-GBPUSD:AL-BUY-GBPUSD-1793151900`, and **`NQ:XAGUSD:NQ-P1795557600` —
+  system `NQ-EA` (the metal scalper EA), SELL, entry 40.899, sl 40.882, tp1 40.708, tp2 40.517; the id dates the
+  plan to 22:00 UTC today.** Whether the EA SENT that stop or MOVED it there after a first target is NOT known:
+  it posts the same plan again on every event, so both are possible. Demo or real is not known either. Q1's W7
+  reads the sender's own posts and the row's `account_mode`. **Owner of the EA: not established** — asked of the
+  bot side; if it is not theirs it is SHYAM's own item.
+- **⚠ A FAULT OF OURS, a day after its twin.** 5.227's INFO line said, beside BOTH rows, "v7 reports the stop AS
+  PLACED and never rewrites it". True of v7 because the bot side read its journal; printed beside the EA's row
+  it is the same mistake as "break-even" turned round — one sender's fact stated about another. 5.229: one
+  sentence per sender; for any system but v7 the line says NOT established and where the answer is read. Both
+  rows still fail. *The law, sharpened: a fact about a sender is established per sender, and a report that
+  generalises it has inferred.*
+- **BUILT — 5.229, a draft pull request, NOT merged, NOT on the box:** the per-sender line; `reply_witness` W6
+  (the contract table), W7 (wrong-side stops with their posts), W8 (what the recorder still measures). Read-only.
+- **From the bot side's fifth note, recorded.** Their pilot block is written and with Shyam, guarded: it refuses
+  between 22:15 and 22:40 UTC and near an hour, unless the reporter is 1.12.1 with the hash we serve (so also
+  while our app is down), both services run, two ticks read +2.00 h, and the count lies in 11,800–12,200.
+  SILVER-RISK-5X corrected in their code (tick value 5.00 → 1.00), BUILT and merged, not on their box; the SILVER
+  lot becomes five times the old; **rows before that deploy keep the wrong `risk_money` — the deploy's date is
+  the boundary and they send it.** They ask eleven rows of `instrument_specs` (W6). Refused candidates in the
+  mirror: agreed, SHYAM's yes, not built. The first half of their W5 and their L3 reached nobody.
+- **A limit of `instrument_specs` told to them:** it holds the contract SIZE, not the tick value; for USDJPY,
+  USDCAD and USDCHF the profit currency is not USD and the table cannot give money per point.
+
+**OPEN, each with its owner:**
+- **SHYAM:** **Q1** (read-only, one paste) · the bot side's pilot block when he chooses · then **N1** · at his own
+  time: the root password login; GitHub's Actions billing (CI has not run since 21:44 UTC).
+- **BOT SIDE:** whose the `NQ-EA` is · the date of the silver deploy · the address by two witnesses · the pilot.
+- **OURS:** W6 to the bot side as printed · W7's reading, and what D3 should do with a MOVED stop once a sender's
+  posts show one (not decided before a paste shows it) · the recorder's next cut from W8 · N1's reading · the
+  leftovers' rule and reporter 1.12.2 after the pilot · the key's line · intervals in the paper cut · why v7's
+  trade rows carry no stop.
+- Unchanged: K0b · the Telegram token under #4 · K6 and K7 on a Saturday · the hunters in the deploy line.
+
 ## 2026-11-24 (21:40 UTC by this window's clock) — SHYAM: "so finish 1 to 4 then marge and write to terminal and bot side". DONE: 5.228 BUILT (the slow sweep — the recorder asks before it measures); 5.227 AND 5.228 MERGED (pull request 137); VIX = A; the pilot has his word and all of OUR preconditions. NOT ON THE BOX: the update line P1 is handed over, NOT yet witnessed. ⚠ FOR SHYAM: root can be tried by password from the internet on the Linux box
 
 The four he named are the four this window listed to him at 21:15 UTC: (1) merge 5.227; (2) the pilot re-send;

@@ -1,3 +1,117 @@
+## 5.231 — what the box's own read (Q1, 24 Nov 22:54 UTC) showed: the recorder reads its stored rows once; a stop the sender's row says was moved is MOVED; the EA's card is one grouped read
+
+**No schema change. No migration.** No gate, threshold, lane, engine, reporter or ingest route changes; no candle is
+written, moved or deleted. What the recorder WRITES does not change. **A draft with 5.229 and 5.230 — not merged, not
+on the box.** Each item is one line of Shyam's paste of Q1.
+
+- **W8 — the recorder's remaining cost was 1,699 small questions.** After 5.228 the pass measures 11 of 1,699
+  pairs and skips 1,688 — and still asked the database, pair by pair, which row was stored: 7.7 s for the pass
+  with 0.1 s of measuring, and 39 to 68 s inside a sweep. `reaction._newest_stored` reads the stored rows of the
+  thirty days ONCE and picks the newest per (event, asset), the same choice `.order_by(created_at.desc()).first()`
+  made. The test that runs the old loop beside the new one over four passes still holds: identical rows.
+  **Not claimed: the sweep's new length.** On the box it read 152 s outside the nightly dump and 194–253 s inside
+  it, with `collector.record_all` (54–75 s) now the largest step; that step is not touched here.
+- **W7 — the NQ-EA's stop was MOVED, and the row itself says so.** `NQ:XAGUSD:NQ-P1795557600`: armed 20:20 UTC with
+  its stop at 41.09 (the right side of a SELL at 40.899), placed, filled 20:55, and at 21:04 posted `sl_moved` with
+  the stop at 40.882 — a lock below the entry. The row carries `risk 0.191`, the plan's own stop distance, and
+  entry + risk is exactly 41.09. So `health_report` D3 now reads the row's own `risk`: when it puts the plan's
+  stop on the right side and the stop shown is another, the sender moved it — named as moved, not failed. A row
+  with no `risk` (v7's) says nothing of the kind and still fails; a `risk` equal to the distance shown proves it
+  was sent that way, and fails. **Three verdicts in two days on one shape of row** — excused by a story (5.226),
+  failed with another sender's fact (5.227), failed as unknown (5.229) — and the answer was on the row all the time.
+- **The EA's card is one grouped read.** W7 counted 11,635 NQ-EA signals in thirty days — the EA is by far the
+  largest sender. `signal_senders` no longer brings its payloads out one by one: the database groups them by the
+  EA's own words and each group is counted n times through the read model's own classification; the row-by-row
+  read stays as the fallback, and a test holds the two equal. The card for a REAL account says so in words.
+- **The EA's card is named for what it is.** System `NQ-EA` is Shyam's three NRTR EAs — metal, crypto, forex — on
+  his own account (this file's own record of 10 October, which we had not read before asking the bot side whose
+  it was). The card says so, says they run outside the brain, v7 and every gate, and gains a third table: **one
+  line per EA, by the magic number and version on its rows.**
+- **`scripts/senders_check.py`, read-only** — the first witness of GROUP S on the box's own database: whether each
+  grouped read works on PostgreSQL or falls back (with the database's own error), and every card with its lines.
+  The tests run on SQLite; this is how the difference is seen instead of assumed.
+- **GROUP C, one sentence.** The real account's text said no card measures anything that trades there. The NQ-EA
+  names its account mode as real on its own rows and now has a card in GROUP S; the sentence says that, and that
+  the rows do not state which login it is.
+- **Tests:** `tests/test_followup_5226.py` (the moved stop, and a `risk` that proves nothing moved),
+  `tests/test_signal_senders_5230.py` (a group of n is n plans; the two EA readers equal; the box check),
+  `tests/test_reaction_skip_5228.py` unchanged and passing. Full suite: 2,131 passed.
+
+## 5.230 — `/sources` gains GROUP S, the signal senders: a card for Pine v18, for the MT5 EA sensor and for the NQ-EA
+
+**No schema change. No migration.** No gate, threshold, lane, engine, recorder, reporter or ingest route changes; no
+candle is written, moved or deleted. One page gains one group; nothing on it decides, arms or reaches a bot.
+**A draft — not merged, not on the box.**
+
+- **Why (Shyam, 2026-11-24, on `/sources`).** "there have 2 EA send signal to web. so that performance i want to see,
+  also i want to see card pine v18 also … all different, because then we can take their decision and update
+  signalmesh for best performance." The page had one card per source of TRADES. Pine was on it only as the
+  council's trades (A1), the MT5 EA sensor only as the trades an arm took on its alerts and a count of rows (A6),
+  and **the NQ-EA — the metal scalper that has journaled its own plans here since 5.106 — had no card at all.**
+- **GROUP S — SIGNAL SENDERS (`services/signal_senders.py`, rule `signal-senders-v1`).** One card per sensor, from
+  its own rows in `signals` and nothing joined to them: **S1 Pine v18** (system `v18`, the session caller's rows
+  left out), **S2 MT5 EA sensor** (system `mt5`), **S3… NQ-EA**, one card per account mode (demo / real / not
+  stated). Each card: what was sent, on how many days, what became of it in the row's own status word, how many
+  have an outcome and how many do not, the first and the last row.
+- **No headline win rate, on purpose.** The page's first law is "one cell, never a pool". A sensor fires several
+  kinds of signal and each is its own strategy (the constitution: PULLBACK is validated; SMART_SCALP's grades
+  are anti-predictive), so a pooled rate would be the number the page exists to refuse. The rates are in two
+  tables per card — **by signal type** (for the EA: **by plan kind**) and by instrument — one line per cell, each
+  with its own count, Wilson interval, Evidence word and one neutral reading. No line is added to another,
+  ranked, coloured or called best.
+- **What an outcome is, said on the card.** For Pine and the MT5 sensor: the brain's own journal word for a signal
+  it traded — a signal the council rejected has none, so a line's rate is "of those traded and closed", and the
+  rejected ones are counted as WITHOUT an outcome, never as losses. For the NQ-EA: the EA's own word for its own
+  plan, read by `ea_performance` unchanged (a win is "reached TP1", a loss is "hit SL" or a false break; a plan
+  that never filled is neither).
+- **No R is stored for a signal, so the break-even is the PLANNED one and is labelled so:** 1 ÷ (1 + the average
+  planned reward-to-risk of the rows), assuming a win pays its first target in full and a loss its whole stop;
+  costs are in no figure. A measured break-even and a net are UNKNOWN and are not printed as 0. Each card says
+  where the MONEY of its alerts is (A1, A2, A4 for Pine; A6 for the MT5 sensor); for the NQ-EA money is UNKNOWN
+  here — the platform joins no ticket to an EA plan.
+- **Cheap, and it cannot take the page down.** Pine and the MT5 sensor are ONE grouped read each — the database
+  takes the type words out of the payload, no payload leaves it; if a database refuses that read the same rows
+  are read one by one (a test holds the two equal). A fault is caught and shown as a named fault in the group;
+  a snapshot computed before this release reads NOT LOADED YET, never an empty group; every card and row is
+  completed against one shape where it is served (the lesson of 5.218).
+- **Not verified here: the look.** The page styles itself from a script this environment cannot load, so the
+  group was read as unstyled HTML with sample rows — every card, table and sentence present — and not as it
+  will appear. The first look on the box is the test of that.
+- **Tests (`tests/test_signal_senders_5230.py`, 9):** types kept apart and a side not taken for a type; the planned
+  break-even and UNKNOWN without a plan; the session caller's rows left out of Pine's card only; rejected is not
+  a loss; the EA per account mode with its own words; stored rows reaching their own card; the two readers
+  equal; the fallback and the named fault; the page rendered strictly with no control and no ranking word; an
+  old snapshot and a thin card. Full suite: 2,130 passed.
+
+## 5.229 — the health report speaks per sender; three read-only sections for what the first night on the box left open
+
+**No schema change. No migration.** No gate, threshold, lane, engine, recorder, reporter or ingest route changes; no
+candle is written, moved or deleted. One report line is split in two; one read-only tool gains three sections.
+**A draft — not merged, not on the box.** From Shyam's paste of P2 (24 Nov, 22:16 UTC), the first reading of 5.228
+on the box, and the bot side's fifth note.
+
+- **A FAULT OF OURS, one day old: `health_report` D3 said v7's fact about another sender's row.** 5.227 printed,
+  beside every stop found between the entry and the target, "v7 reports the stop AS PLACED and never rewrites
+  it". On the box that night a second such row appeared — `NQ:XAGUSD:NQ-P1795557600`, system `NQ-EA`, SELL, entry
+  40.899, sl 40.882 — and the line said of the EA what only v7's journal had established. The EA posts the same
+  plan again on every event (armed, filled, tp1 …), so on ITS rows a stop that moved is entirely possible; whether
+  this one moved or was sent that way is not known here. The line is now one sentence per sender: v7's keeps its
+  words; any other system's says that it is NOT established and where the answer is read. Both still fail — a
+  shape that should not be is a finding to ask about — and neither is explained by the other's fact.
+- **`scripts.reply_witness`, three sections (`--only W6,W7,W8`), read-only:**
+  - **W6** — the broker's contract as `instrument_specs` holds it, for the eleven instruments the bot side asked
+    for (BTC, ETH, LTC, XRP and seven currency pairs) and the three it has witnessed. The table is written by the
+    reporter's heartbeat; the tool says so, and says "NO ROW" where nothing was ever witnessed.
+  - **W7** — every signal of thirty days with its stop on the wrong side, with what the SENDER's rows say: the
+    payload's own `risk` beside |entry − sl|, its event and status words, and every post of that signal with the
+    stop each carried. One stop on every post was sent that way; a stop that changes between posts was moved.
+  - **W8** — what the reaction recorder still measures on every sweep after 5.228: the pairs, by reason, with the
+    seconds each group costs. It measures and discards; a test counts the table before and after.
+  The tool's last line now carries the version and the time, because three pastes in one evening lost their
+  first lines.
+- **Tests:** `tests/test_reply_witness_5227.py` (four added, 11), `tests/test_followup_5226.py` (the D3 test also
+  holds the per-sender line). Full suite: 2,121 passed.
+
 ## 5.228 — the reaction recorder asks before it measures (the slow sweep); what it writes does not change
 
 **No schema change. No migration.** No gate, threshold, lane, engine, reporter or ingest route changes; no candle is
