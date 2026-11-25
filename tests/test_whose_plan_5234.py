@@ -8,7 +8,7 @@ another sender's name — the fault this platform keeps finding. The laws under 
 - the brain's plan is a row the brain mirrored (system v18), however new another sender's row is;
 - another sender's newest plan is shown BESIDE it under its own name, never in its place;
 - a symbol only the EA has posted for has NO brain plan (NEVER_POSTED), not the EA's;
-- the session caller's paper call, mirrored under v18, says PAPER;
+- the session caller's call, mirrored under v18, is named as the caller's and claims nothing about paper;
 - `/api/v1/signals?system=` narrows to one sender; without it nothing changes.
 """
 from datetime import timedelta
@@ -86,9 +86,12 @@ def test_other_senders_are_listed_under_their_own_names_one_row_each():
         _clean(db)
 
 
-def test_the_session_callers_row_says_paper():
-    assert "PAPER" in BV.sender_name("v18", "SC-20261125-1")
-    assert "PAPER" not in BV.sender_name("v18", "PB-1")
+def test_the_session_callers_row_is_named_and_claims_nothing_about_paper():
+    """U2b, 25 Nov: 24 SC- signals carry the executor's own closed-trade reports — the word PAPER was a document's."""
+    name = BV.sender_name("v18", "SC-20261125-1")
+    assert "session caller" in name and "not a Pine alert" in name
+    assert "paper" not in name.lower()
+    assert "session caller" not in BV.sender_name("v18", "PB-1")
     assert "not the brain" in BV.sender_name("somebody-new")
 
 

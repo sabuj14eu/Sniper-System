@@ -10,7 +10,8 @@ nothing is written. One read model, one page, one optional query parameter. **NO
   Terminal's BRAIN PLAN quotes this rule and reads `/api/v1/signals` (the newest rows of every sender), so it showed
   the same. One sender's fact under another sender's name.
 - **`brain_view._plan`** now reads system `v18` only, and says who the sender is (`sender`); a session caller's
-  paper call (id `SC-…`, mirrored by the brain under v18) says PAPER. A symbol only an EA posted for has NO brain
+  call (id `SC-…`, mirrored by the brain under v18) is named as the caller's — and NOT as paper: block U2b on the
+  box showed 24 `SC-` signals with the executor's own closed-trade reports, against the constitution's word. A symbol only an EA posted for has NO brain
   plan (NEVER_POSTED) — not the EA's.
 - **`brain_view._other_plans`** (new key `other_plans` on the view): the newest plan of each OTHER sender for the
   symbol, one row a sender, under its own name, with LIVE / STALE by the same 12h lifecycle and the reward ÷ risk

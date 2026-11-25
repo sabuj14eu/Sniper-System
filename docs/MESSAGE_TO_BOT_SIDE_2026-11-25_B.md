@@ -36,3 +36,18 @@ our count of executor outcomes, the gap is the finding.
 Our "brain plan" took the newest signal of any sender, so it was the NRTR EA's plan nearly always (Shyam saw it on
 the Terminal). From 5.234 it is system v18 only; the EAs' newest plan is shown beside it under its own name.
 Nothing of yours reads that field as far as we know; say so if something does.
+
+## 4. ADDED 21:10 UTC, after block U2 was pasted
+
+- **The dump line, read on the Linux box at 20:42 UTC:**
+  `DUMP OK | brotherbot-20261124-2222.dump | finished 2026-11-24T22:29:22Z | age 22.2 h`. The condition of point 1
+  holds until about 00:29 UTC; tonight's dump renews it for tomorrow.
+- **Our count of the executor's closed-trade reports, by distinct signal (U2b):** `PB-` 80 wins / 41 losses ·
+  `SS-` 15 / 27 · `SC-` 19 / 5 · `v18-` 46 / 87 (all created here 11-15 Sep). This is the number to hold against
+  the brain's journal.
+- **Two shapes we do not explain and ask about:** 45 executor-outcome rows whose `signal_id` is the word `None`
+  (created 11 Sep, 22 WIN / 23 LOSS), and 133 `v18-` signals with a closed trade against 72 `v18-` signal rows.
+- **`SC-`: are the session caller's calls executed?** Your constitution says "session_caller (paper, 3x daily)".
+  We hold 24 `SC-` signals with the executor's own reports (19 WIN, 5 LOSS, 11 Sep - 23 Nov) and 65 approved.
+  We have stopped calling them paper on our pages. One line from you — since when, and on which account —
+  closes it.

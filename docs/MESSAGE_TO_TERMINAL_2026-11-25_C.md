@@ -13,8 +13,9 @@
 3. **What you can use.** Every row of `/api/v1/signals` already carries `system` — filter on `system == "v18"` for
    anything you call the brain's, today, on 5.233. From 5.234 the route also takes `?system=v18` (optional, exact;
    without it nothing changes), so 200 rows are 200 of the brain's and not 200 of the EA's.
-   A row whose `signal_id` begins `SC-` is the session caller's PAPER call — the brain mirrors it under v18; say
-   PAPER beside it.
+   A row whose `signal_id` begins `SC-` is the session caller's call — the brain mirrors it under v18; name it
+   "session caller", and do NOT print PAPER beside it: the box shows 24 of them with the executor's own
+   closed-trade reports (our first draft of this note said PAPER from a document; the box corrected it).
 4. **The EA's plans deserve their own place on your desk**, under the EA's name, with the reward ÷ risk to the
    first target from the row's own entry, sl and tp1. They are not judged by the council and no council word
    belongs beside them.

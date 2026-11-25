@@ -92,12 +92,17 @@ PLAN_STATUSES = ("pending", "approved", "executed")
 SENDER_NAMES = {"v18": "Pine v18 alert, judged by the council", "mt5": "MT5 EA sensor (BSmt5) — not judged by the council",
                 "NQ-EA": "NRTR EA (NQ-EA) — the EA's own plan, not judged by the council",
                 "v7": "v7 bot — its own gates, not the council"}
-SESSION_CALLER_PREFIX = "SC-"     # the session caller's paper calls are mirrored by the brain under v18
+# The session caller's calls are mirrored by the brain under v18 with ids `SC-…`. The first draft of this release
+# printed PAPER beside them, on the strength of the constitution's own line ("session_caller (paper, 3x daily)").
+# The box says otherwise (block U2b, 25 Nov): 24 `SC-` signals carry the EXECUTOR's own closed-trade reports. A
+# document says what was true when it was written — so the label says whose call it is and claims nothing about
+# paper or money.
+SESSION_CALLER_PREFIX = "SC-"
 
 
 def sender_name(system: str, signal_id: str = "") -> str:
     if system == BRAIN_SYSTEM and str(signal_id or "").startswith(SESSION_CALLER_PREFIX):
-        return "session caller (PAPER) — mirrored by the brain, not an alert the council traded"
+        return "session caller (id SC-) — the brain's own caller, mirrored by the brain; not a Pine alert"
     return SENDER_NAMES.get(system, f"sender {system or 'UNKNOWN'} — not the brain")
 
 

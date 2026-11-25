@@ -1,3 +1,50 @@
+## 2026-11-25 (21:10 UTC) — U2 READ BACK, AND A WRONG ANSWER OF MINE CORRECTED: RADAR WAS JUDGED ON THE DEMO CARD
+
+- **MY FAULT, stated first.** I answered "RADAR: 16 of 59, early, let it run to 100" from the T2 paste. My own
+  block cut that paste at forty lines (`head -40`), exactly after the DEMO card (S3, 561 plans). The REAL-account
+  card (S4) was in the R2 paste of the same day and I did not go back to it: **19,944 plans on 50 days
+  (3 Oct–25 Nov), 14,276 with an outcome, on an account the EA itself calls `real`.** U2c's volume (11,876 EA
+  plans in thirty days) is what made the 561 impossible. *A cut made by my own command is a cut I must name
+  before reading what is left.*
+- **THE REAL-ACCOUNT CARD, by the EA's own level record (win = price reached TP1 before the stop):**
+  RADAR 654 of 2,046 = 32.0 % (30.0–34.0) against 50 % · QML 884 of 1,875 = 47.1 % (44.9–49.4) against 50 % ·
+  NY TRAP 65 of 147 = 44.2 % · PULLBACK 51.4 % (49.0–53.8) · SWING PB 49.8 % · SWING QML 48.3 % ·
+  SCALP 4,615 of 7,474 = 61.7 % (60.6–62.8) against 61.0 %. **Every line is JUDGEABLE and none is above its
+  break-even; RADAR and QML are below it with the whole interval.** What this does NOT say: money — the order's
+  target is TP2, the stop moves at +0.7R, and no ticket of that account is on this platform. Whether the EA
+  PLACES orders on that real account or only journals its plans is also not known here (the journal is the bar
+  record either way); Shyam knows by the terminal's Algo Trading button.
+  **Corrected answer on RADAR:** on the real account it is not early — 2,046 closed plans. If that terminal
+  trades, `InpTradeRadar = false` today; QML is the second question. His EA, his switch.
+- **U2a — the mechanism of the "brain plan" fault, witnessed:** in seven days the NQ-EA has 55 `pending` and 11
+  `executed` rows (newest 20:42), v18 has 26 `approved` (newest 18:03). The newest pending / approved / executed
+  row of a symbol was therefore the EA's almost always. 5.234 is the fix.
+- **U2b — WHERE PINE'S OUTCOMES ARE, and the one line in this system that wins.** The executors' closed-trade
+  reports, by distinct signal (a signal with two tickets can stand on both lines — to be cut by ticket when the
+  card is moved): **`PB-` 80 wins / 41 losses = 66.1 % (57.3–73.9), planned break-even 47.8 % at a median
+  reward ÷ risk of 1.09** — n ≈ 121, the whole interval above. `SS-` 15 / 27 = 35.7 % against 33.9 % at 1.95:
+  flat. `SC-` 19 / 5 (n 24, EARLY). `v18-` 46 / 87, all created 11–15 Sep. **Money is card A1's, not this
+  count's.** OPEN, ours: GROUP S's Pine card reads `Signal.outcome` (dead since 25 Jul); move it to these rows.
+  **Two shapes to ask about, not to explain:** 45 outcome rows filed under the signal id `None` (11 Sep), and
+  133 `v18-` signals with a closed trade against 72 `v18-` signal rows.
+- **`SC-` IS NOT PAPER — the box against the constitution.** 24 session-caller signals carry the executor's own
+  reports. 5.234's first draft printed PAPER from the document; corrected before merge. GROUP S leaves the
+  session caller's rows out of Pine's card "as paper" — the same word, to be re-read when the card is moved.
+  Asked of the bot side.
+- **THE SAME PULLBACK, WITH AND WITHOUT THE COUNCIL — a note, not a finding.** U2c: the MT5 sensor's PULLBACK and
+  Pine's `PB-` have the same geometry (stop 0.51 % / 0.49 % of price, reward ÷ risk 1.09 to TP1 and 1.96 to TP2).
+  Through the council: 80 / 41. Straight from the sensor: 13 / 28. Two different outcome words (the executor's
+  closed trade against the sensor's own event) and two different samples — so CANNOT CONCLUDE that the council
+  is the difference. It is the hypothesis Shyam's twelve-row check rests on, and the cheapest test of it is
+  the cut already proposed: the EA's stored context rows against its outcomes.
+- **U2c, the rest.** SCALP: stop 0.256 %, target 0.161 % of price — every one of 5,359 has the target nearer
+  than the stop, by input. The plan kinds read 1.00 / 2.00 as the source says. **Two artefacts of MY query, not
+  findings:** `tp1_nearer_than_stop` on the 1.00 kinds (about a quarter) is rounding to the price's digits; and
+  the MT5 sensor's `rr_tp2` of 116 is `tp2 = 0` (no second target) taken as a price. The sensor sends `rr = 0`,
+  so its planned R:R stays UNKNOWN on the card; from its prices it is 1.09 (PULLBACK) and 2.21 (SMART_SCALP).
+- **U2d:** `DUMP OK | brotherbot-20261124-2222.dump | finished 2026-11-24T22:29:22Z | age 22.2 h` at 20:42 UTC.
+  The bot window's condition for block R holds until about 00:29 UTC; tonight's dump renews it.
+
 ## 2026-11-25 (20:45 UTC) — U1 READ BACK; SHYAM: "Live brain trading … it is come from EA … chek all ea sl, entry, tp very small r:r … answer EA radar and block R" AND HIS TWELVE-ROW PRE-TRADE CHECK
 
 - **U1a (his paste) — Pine's outcomes stopped on 25 Jul, and it is OUR card that reads the wrong place.** The 52
