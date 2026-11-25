@@ -119,6 +119,13 @@ def _feed_display(symbol: str, state) -> dict:
                             "trading — read display_state or market_status for that")}
 
 
+def _retired_block(symbol: str) -> dict | None:
+    from app.services.engineering import is_retired
+
+    rec = is_retired(symbol)
+    return {"since": rec[0], "reason": rec[1]} if rec else None
+
+
 def _market_meta(symbol: str) -> dict:
     """What every market response carries, whatever else it carries."""
     from app.services.market_time import SESSIONS, current_session, market_status
@@ -133,6 +140,11 @@ def _market_meta(symbol: str) -> dict:
         # UTC to Sunday 22:00 UTC; crypto 24/7); `why` says so, and names the reopen time.
         # It is the calendar's word, not the broker's session table.
         "market_status": market_status(symbol),
+        # v5.232 — RETIRED IS A FACT, NOT AN INFERENCE (append-only; asked by the Terminal, 25 Nov). A retired
+        # symbol has no writer by a person's decision (`engineering.RETIRED_SYMBOLS`); a reader that sees only
+        # a stale series guesses "market quiet" or prints a reopen time for it — the Terminal did, for US10Y.
+        # null when the symbol is not retired; otherwise the record's own date and words, unchanged.
+        "retired": _retired_block(symbol),
         "price_source": PRICE_SOURCE,
         "instrument": _instrument_kind(symbol),
         "quote": _quote_block(),

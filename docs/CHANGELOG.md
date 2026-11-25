@@ -1,3 +1,29 @@
+## 5.232 — what the first reading of GROUP S on the box showed, and two things the Terminal found in our source
+
+**No schema change. No migration.** No gate, threshold, lane, engine, recorder, reporter or ingest route changes; no
+candle is written, moved or deleted. Two cards say what is true of their own sender; one key is APPENDED to the
+market routes; one label on the desk page is corrected. **A draft — not merged, not on the box.**
+
+- **Pine's signals are typed by their id.** On the box all 741 Pine v18 signals fell on one line, UNKNOWN: the card
+  looked for the type in the payload's `type` and `signal` keys, and the brain's mirror of a Pine alert carries
+  neither (its keys were read on the box, 25 Nov — none names a type). The id does: `PB-SELL-20261125103000`. So
+  where the payload names no type, the letters before the id's first dash are the line — printed as the sender
+  wrote them, `PB- (id prefix)`; only the two prefixes this platform already documents are spelled out
+  (`SS-` SMART_SCALP, `SC-` session caller). We had assumed where the type lives instead of reading a row.
+- **The MT5 EA sensor's card says its own sentences.** 5.230 printed the council's — "the council decides", "the
+  brain's journal word" — for a sender that posts its own events straight to this platform (OPEN_ITEMS, 14 Oct;
+  on the box its status words are cancelled / closed / pending). The builder now takes those sentences from its
+  caller, so one sender's cannot be printed for another. The third instance of that fault in three days, and the
+  first one closed in the code's shape and not only in its words.
+- **`retired` on every `/api/v1/market/*` answer** (append-only; asked by the Terminal). `null`, or `{since, reason}`
+  — the record of `engineering.RETIRED_SYMBOLS`, unchanged. No route said a symbol was retired, so the Terminal
+  read US10Y as a quiet market. A record without a date or a reason retires nothing (fails closed), as before.
+- **The desk's bias check no longer says "neutral/unavailable".** Found by the Terminal window reading our source:
+  for a bias with no word the label printed NEUTRAL and NO WORD in one phrase. It now reads "has no word — NOT
+  VALID, which is not neutral". The check's verdict (`ok`) is untouched; this is its label only.
+- **Tests:** `tests/test_terminal_asks_5232.py` (3), `tests/test_signal_senders_5230.py` (the id prefix on both
+  readers; each sender's own sentences). Full suite: 2,134 passed.
+
 ## 5.231 — what the box's own read (Q1, 24 Nov 22:54 UTC) showed: the recorder reads its stored rows once; a stop the sender's row says was moved is MOVED; the EA's card is one grouped read
 
 **No schema change. No migration.** No gate, threshold, lane, engine, reporter or ingest route changes; no candle is

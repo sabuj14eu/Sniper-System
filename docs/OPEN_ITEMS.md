@@ -1,3 +1,51 @@
+## 2026-11-25 (11:36 UTC by this window's clock) — ✅ THE PILOT IS READ: ALL THREE PREDICTIONS HELD, AND THE ROW COUNT CLOSES TO THE BAR (11,899 held − 11,861 on the terminal = 38 = the copies found). The rest of the re-send may go, on Shyam's word. BUILT: 5.232, a draft — the two card faults, `retired` on the market routes, the desk's bias label
+
+Shyam's paste of N1 (10:59 UTC, platform 5.231 at `4dee077`) and the Terminal window's reply of today. Our notes:
+`docs/MESSAGE_TO_BOT_SIDE_2026-11-25.md`, `docs/MESSAGE_TO_TERMINAL_2026-11-25.md`. The proof of each ✅ is that paste.
+
+- **✅ THE PILOT (EURUSD 1h), against the three predictions written on 24 Nov before any push:**
+  1. 4h-against-1h disagreements, 119 late and 595 early → **0** (the audit prints no such line for EURUSD).
+  2. the 1h "stored twice" count, 14, rises by about one per repaired week → **38** (35 one hour apart, 3 three
+     hours apart; we had said about 43).
+  3. the first row is 2024-12-30 04:00 UTC = 1.04247 / 1.04262 / 1.04243 / 1.04254 → **exactly**.
+  **And a fourth, not written beforehand:** rows held 11,899; the terminal's closed bars over the same span 11,861;
+  the difference, 38, is exactly the number of copies the audit finds. No extra row of any other kind exists.
+- **Where the 38 leftovers sit** (each at an edge of the week or of a holiday): 30 on winter nights at the opening
+  hour (27 Sundays and 1 Jan 2025, 25 Dec 2025, 1 Jan 2026 — the old EARLY row); 4 at a week's last hour in the
+  clock-change weeks (13, 20, 27 March and 30 October 2026 — the old LATE row); 1 on 14 Aug and 3 on 7 Aug 2026
+  (the August clock incidents). **They are left where they are** until every instrument is re-sent; then one new
+  versioned rule, dry first, against a fresh dump, on his word.
+- **As it had to:** EURUSD 1h now DISAGREES with its 15m on 119 bars of 25–30 October (and 4h with 15m on 29, with
+  5m on 28) — the 1h is right there and the 15m and 5m are still an hour late. March 2026 is clean. The live
+  edge passes. Also seen and not explained: one EURUSD 1h bar and seven 15m bars absent on 31 March 2026
+  21:00–22:45 UTC (the terminal did not serve them either); three 23-bar gaps are the holidays.
+- **The dump the re-send stands on:** `brotherbot-20261124-2222.dump`, verified (838,365,205 bytes, 115 entries,
+  sha256 `50094f03…`). It predates the pilot: it IS the copy of the old state of every series.
+- **The rest of the re-send — our word to the bot side: GO, on Shyam's word, in the agreed order** (1h for the
+  other instruments, then 15m, then 5m; "from T" per series; not deeper; not US10Y; VIX included; the four long
+  series capped at 49,999; not 22:15–22:40 UTC), with three numbers per series: asked, stored, and the terminal's
+  own count — so the same arithmetic can be closed for each.
+- **THE THREE SMALL READS.** (1) v18 signals: rejected 653 · approved with no outcome **296** · approved win 18 ·
+  approved loss 13 — nine in ten approved signals carry no outcome on our mirror; whether never filled or never
+  journaled back is NOT known (asked of the bot side). (2) A v18 payload has NO `type` key (its keys were read);
+  the type is in the id's prefix — `PB-SELL-…`. (3) **No account row for 13132434 and no trade with an `NQ-`
+  comment:** the NRTR EAs' money is not on this platform; their cards are the EA's own words per plan.
+- **THE TERMINAL'S REPLY, recorded.** It does NOT call `evidence/context`. It calls `market/desk` for the ONE
+  selected symbol every 15 s with a 20 s wait. While we are slow a failed read is not remembered and a question
+  in flight is not shared. It found a fault of its own (four places printing a sentence about the market from a
+  failed read; fixed in its draft 2.13.3 as NOT READ) and two of OURS: no route said a symbol is retired, and
+  the desk's bias check said "neutral/unavailable". It offers a 60 s cache for the desk — **our word: yes**;
+  Shyam's is owed. It recommends GROUP S on a read route — **so do we**; Shyam's word is owed.
+- **BUILT — 5.232, draft pull request 139, NOT merged, NOT on the box** (CHANGELOG 5.232): Pine's signals typed by
+  their id's prefix; the MT5 EA sensor's card with its own sentences (the builder now takes them from its
+  caller); `retired` on every `/api/v1/market/*` answer; the desk's bias label.
+
+**OPEN, in order:** SHYAM — his word to the bot side for the rest of the re-send · the word to merge 5.232 · yes or
+no on GROUP S as a read route and on the Terminal's 60 s desk cache · the line on v7's guard · block K · and his
+own reading of the NRTR EAs' first numbers (RADAR, USDJPY). **OURS:** the audit after the three timeframes ·
+`collector.record_all` (100 s of a 174 s sweep), measured before it is touched · reporter 1.12.2 (pages by stamp,
+a floor date, the back-fill's own mark) · the leftovers' rule after that.
+
 ## 2026-11-25 (10:56 UTC by this window's clock) — ✅ 5.231 IS ON THE BOX (head `4dee077`, version `5.231`, WITNESSED). ✅ GROUP S READS ON POSTGRESQL (three grouped reads OK, 2.4 s, no fault). ✅ THE RECORDER IS OUT OF THE SWEEP'S LIST. ⚠ THE SWEEP IS STILL 174 s: `collector.record_all` 100 s. THE FIRST NUMBERS OF THE SENDER CARDS — and two faults of ours on them
 
 Shyam's paste of R2 (10:51–10:54 UTC). The proof of each ✅ is that paste (chat of this date).

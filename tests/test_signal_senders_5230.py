@@ -29,6 +29,12 @@ def test_a_type_is_what_the_sender_named_and_a_side_is_not_a_type():
     assert SS.family("PULLBACK", "BUY") == "PULLBACK" and SS.family(None, "smart_scalp") == "SMART_SCALP"
     assert SS.family("", "BUY") == SS.family(None, None) == SS.family("", "SELL") == "UNKNOWN"
     assert SS.family("fib_retrace", "SELL") == "FIB_RETRACE" and SS.family("", "BREAKOUT") == "BREAKOUT"
+    # v5.232 — the brain's mirror of a Pine alert names no type; its id does (`PB-SELL-20261125103000`)
+    assert SS.family(None, None, "PB") == "PB- (id prefix)" and SS.family("", "BUY", "pb") == "PB- (id prefix)"
+    assert SS.family(None, None, "SS") == "SMART_SCALP (from id)" and SS.family(None, None, "SC") == "SESSION_CALLER (from id)"
+    assert SS.family("PULLBACK", None, "SS") == "PULLBACK"                       # the payload's word outranks the id
+    for not_a_prefix in ("", None, "20261125103000", "TOOLONGPREFIX", "V7 X"):
+        assert SS.family(None, None, not_a_prefix) == "UNKNOWN"
     assert SS.is_session_caller("session_caller", None) and SS.is_session_caller(None, "SESSION_CALLER")
     assert not SS.is_session_caller("pine", "18.12")
 
@@ -50,9 +56,9 @@ def test_the_break_even_is_the_planned_one_and_unknown_without_a_plan():
     assert "nothing to be read against" in SS.stat_row("X", 60, 15, 15, 0, 0.0, 0)["reading"]
 
 
-def _tuple(symbol, status, outcome, type_w, n=1, rr=2.0, origin=None, day="2026-11-20"):
+def _tuple(symbol, status, outcome, type_w, n=1, rr=2.0, origin=None, day="2026-11-20", prefix=""):
     at = datetime(2026, 11, 20, 12, tzinfo=UTC)
-    return (symbol, status, outcome, type_w, "BUY", origin, None, day, n, rr * n, n, at, at)
+    return (symbol, status, outcome, type_w, "BUY", origin, None, prefix, day, n, rr * n, n, at, at)
 
 
 def test_a_brain_sender_card_keeps_its_types_apart_and_has_no_headline_rate():
@@ -77,6 +83,17 @@ def test_a_brain_sender_card_keeps_its_types_apart_and_has_no_headline_rate():
     assert dict(card["statuses"]) == {"closed": 9, "rejected": 10}
     kept = SS.build_brain_sender(rows, card_id="S2", name="x", technical="t", born="b", see="", skip_session_caller=False)
     assert kept["sent"] == 69                                                   # only S1 leaves the session caller out
+    # a Pine row with no type in its payload lands on its id's own line, never pooled under UNKNOWN
+    typed = SS.build_brain_sender([_tuple("GOLD", "closed", "win", None, n=2, prefix="PB"),
+                                   _tuple("GOLD", "closed", "loss", None, n=1, prefix="SS"),
+                                   _tuple("GOLD", "rejected", "", None, n=4, prefix="")],
+                                  card_id="S1", name="x", technical="t", born="b", see="", skip_session_caller=True)
+    assert {r["label"]: r["sent"] for r in typed["tables"][0]["rows"]} == {
+        "PB- (id prefix)": 2, "SMART_SCALP (from id)": 1, "UNKNOWN": 4}
+    assert "council" in typed["judged_by"] and "brain's own journal" in typed["outcome_is"]     # the council's card
+    own = SS.build_brain_sender([], card_id="S2", name="x", technical="t", born="b", see="", skip_session_caller=False,
+                                judged_by="nobody", outcome_is="its own word", record="its own record")
+    assert (own["judged_by"], own["outcome_is"], own["record"]) == ("nobody", "its own word", "its own record")
     silent = SS.build_brain_sender([], card_id="S2", name="x", technical="t", born="b", see="", skip_session_caller=False)
     assert silent["state"] == "NEVER POSTED" and silent["sent"] == 0 and silent["tables"] == [] and "silent" in silent["note"]
 
@@ -128,7 +145,9 @@ def sender_rows(client):
         return Signal(signal_id=f"SS5230-{system}-{i}", system=system, symbol=symbol, direction="BUY", entry=1.0, sl=0.9,
                       tp1=1.2, rr=rr, status=status, outcome=outcome, raw_payload=payload, created_at=now - timedelta(hours=i))
 
-    rows = [sig(1, "v18", "SS_GOLD", "closed", "win", {"type": "PULLBACK", "signal": "BUY"}),
+    pine = Signal(signal_id="PB-BUY-SS5230A", system="v18", symbol="SS_GOLD", direction="BUY", entry=1.0, sl=0.9, tp1=1.2,
+                  rr=2.0, status="approved", outcome="", raw_payload={"direction": "BUY", "grade": "A"}, created_at=now)
+    rows = [pine, sig(1, "v18", "SS_GOLD", "closed", "win", {"type": "PULLBACK", "signal": "BUY"}),
             sig(2, "v18", "SS_GOLD", "closed", "loss", {"type": "PULLBACK", "signal": "BUY"}),
             sig(3, "v18", "SS_GOLD", "rejected", "", {"type": "SMART_SCALP"}),
             sig(4, "v18", "SS_GOLD", "closed", "win", {"origin": "session_caller", "type": "SESSION_CALL"}),
@@ -158,7 +177,10 @@ def test_the_stored_rows_reach_their_own_card_and_the_two_readers_agree(sender_r
     assert out["fault"] == "" and out["rule"] == "signal-senders-v1"
     cards = {c["id"]: c for c in out["cards"]}
     pine_sym = _mine(cards["S1"], 1)["SS_GOLD"]
-    assert (pine_sym["sent"], pine_sym["n"], pine_sym["wins"], pine_sym["losses"]) == (3, 2, 1, 1)   # not the session caller's row
+    assert (pine_sym["sent"], pine_sym["n"], pine_sym["wins"], pine_sym["losses"]) == (4, 2, 1, 1)   # not the session caller's row
+    assert _mine(cards["S1"], 0)["PB- (id prefix)"]["sent"] == 1                   # typed by its id, on this database too
+    assert "council does not judge" in cards["S2"]["judged_by"] and "EA's own word" in cards["S2"]["outcome_is"]
+    assert "council" in cards["S1"]["judged_by"] and "not to the brain" in cards["S2"]["born"]
     assert _mine(cards["S2"], 1)["SS_SILVER"]["losses"] == 1 and _mine(cards["S2"], 1)["SS_SILVER"]["planned_be"] == 50.0
     ea = next(c for c in out["cards"] if c["name"].startswith("NQ-EA") and "DEMO" in c["name"])
     assert _mine(ea, 2)["SS_XAU"]["wins"] == 1 and _mine(ea, 2)["SS_XAU"]["losses"] == 1
