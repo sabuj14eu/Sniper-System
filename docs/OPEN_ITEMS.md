@@ -1,3 +1,54 @@
+## 2026-11-25 (after 17:20 UTC) — T1 AND T2 READ BACK; THE BOT WINDOW'S NOTE OF 17:20; SHYAM: "think better sir"
+
+- **Witnessed on the box (his paste):** head `8134cd2`, `5.233 production https://app.signalmesh.dev`; 31 position
+  cards computed; the three grouped reads ran on PostgreSQL (Pine 981 signals 1.35 s, MT5 sensor 308, NRTR EAs
+  20,580 in 2.80 s — no fall-back); both new routes 401 without a key. **Not a result:** `sweep_cadence` UNKNOWN
+  (the first sweep after the restart was still running) — the sweep is not re-timed.
+- **WHAT THE THIRTY-ONE CARDS SAY TOGETHER, which no single card says — and the card does not print it.** Of the
+  28 assets with a year of bars, 15 stand in the bottom 15 % of their year at once (every crypto, EURUSD, GBPUSD,
+  NZDUSD, EURGBP, EURJPY, GOLD 3 %, SILVER 0 %) while the dollar stands at the top (DXY 92 %, USDCHF 89 %,
+  USDCAD 87 %) and VIX's weekly RSI is 69. That is ONE move — a strong dollar, risk off — seen fifteen times, not
+  fifteen findings. A card per asset invites reading it as fifteen; the public BTC radar is the same single fact.
+  **Fault of the card as built:** it has no line that says so. Recorded, not built.
+- **WHY EVERY FORECAST CARD FAILED, in one line:** a forecast is "what followed the last times it looked like
+  this", and the count that matters is EPISODES, not days. BTC has 4,751 daily bars and a handful of separate
+  times below its 200-week average. By the Evidence Law that is luck (n<20) on any asset we hold. **The honest
+  card v2, proposed and NOT built (his word on tokens):** per asset one line — this state was entered N separate
+  times in our history; 30 and 90 days later price was higher K of N — labelled by the Evidence Law, most lines
+  expected to read TOO FEW TO JUDGE; plus one top line counting the assets low and high in their year together.
+  It measures a base rate; it is still not a signal and reaches nothing.
+- **THE CARD'S REAL USE FOR US is as a CUT, not a forecast.** The MT5 sensor wins 6 of 23 on GOLD and 6 of 22 on
+  SILVER while both sit at the bottom of their year. The constitution's standing evidence says counter-trend
+  entries are the first loss driver and that SILVER was the strongest asset. Whether these losses are BUYs into a
+  fall is not known — **U1c reads it** (asset × side, n in each cell; expect CANNOT SEPARATE on most).
+- **THE SENDER CARDS, read by interval against break-even — one line each, none a pool:**
+  NRTR `RADAR` 16 of 59 (17.4–39.6 %) against a planned break-even of 50 % — the ONLY line on the three cards
+  whose whole interval is on one side of its break-even, and it is the losing side; n=59 is EARLY, not judged.
+  NRTR `SCALP` 99 of 163 (53.1–67.9 %) against 59.9 % — the only JUDGEABLE line, and it reads no edge shown.
+  Every other NRTR kind straddles its break-even. MT5 sensor PULLBACK 13 of 41, SMART_SCALP 8 of 26 — EARLY, no
+  planned R:R mirrored so no break-even; a shape to ask about: five NRTR kinds average a planned R:R of exactly
+  1.00. **Pausing RADAR is Shyam's decision on his own EA** (it narrows risk; nothing on this platform does it).
+- **OPEN FINDING — Pine's outcomes sit only on `SIG-` ids.** 52 `SIG-` rows carry all 31 outcomes; 316 `PB-` and
+  271 `SS-` rows carry none. `SIG-` is the id the brain minted before it adopted Pine's (BOT-P0-2, closed 19 Nov).
+  Two readings, not yet separated: (a) the council took none of the 587, or they have not closed — nothing owed;
+  (b) outcomes do not reach rows under Pine's own id, or one alert is stored twice. **Block U1** (runbook, AFTER
+  T2) reads status and dates by id word and counts twins. Nothing is claimed until it is pasted. The bot side
+  owes the brain journal's own count (approved, filled, closed) "in our time" — the second witness.
+- **Small faults seen, deferred to the next release, none urgent:** 31 `SC-` session-caller rows are counted
+  inside Pine's card (labelled on their own line, zero outcomes); "below the highest bar we hold" means nothing
+  on a 50-year FX series (USDJPY: 18,253 days); `raw_payload` is replaced by the newest post, so a signal's
+  `type` is lost when the brain's later post does not repeat it (the 72 UNKNOWN).
+- **The bot window, 17:20 UTC — read, nothing to dispute.** The re-send (block R: 1h, 15m, 5m; one timeframe a
+  run) is with Shyam; per series one line, asked | stored | terminal's closed bars | span | EQUAL or LOOK. Their
+  caution on the 1.12.2 mark is right and binds the design: the routine cycle rewrites the newest 100 bars every
+  minute unmarked, so the mark must SURVIVE an upsert that does not carry it, and "no mark" proves nothing after
+  a back-fill's newest stamp. `retired` is safe for them. v7 at `c697f52` since 10:49:43 UTC: its expected-value
+  gate judges the lane engine and the old engine each on its own trades; cluster keys begin `LANELIVE:`.
+  **Ours when each timeframe's paste arrives:** the `candle_history` audit of that timeframe, before the next.
+
+**OPEN, in order:** SHYAM — **U1** (one paste) · his word to the bot side for block R · yes or no on card v2 ·
+RADAR on his EA · the line on v7's guard · block K · GitHub's Actions billing · the root password login.
+
 ## 2026-11-25 (12:50 UTC by this window's clock) — SHYAM: "2 yes approved … forcust card … desk page or somewhere and terminal … indicator tab … we do not have token this week so just finish emargeny work and marge … card forcust for Evidence Board also". BUILT AND MERGED ON HIS WORD: 5.232 and 5.233. NOT ON THE BOX: T1 handed over, NOT witnessed
 
 - **His two yeses, recorded:** (1) the sender cards on a read route for the Terminal's Performance tab → built,

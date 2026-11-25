@@ -1040,6 +1040,26 @@ table now split by its id's prefix (`PB- (id prefix)` …) instead of one UNKNOW
 answering 401 or 403 without a key; `5.233` and `== end ==`. Then one look by eye: `/desk` (the card is at the
 bottom of the page) and `/evidence-board` (section E).
 
+## AFTER T2 — U1, three small reads (25 Nov; no release, nothing changes)
+
+T2 showed all 31 of Pine's outcomes on ids that begin `SIG-`, and none on the 587 that carry Pine's own id
+(`PB-`, `SS-`). U1 tells which of two things that is, and cuts the MT5 sensor's losses by side.
+
+### U1 — read-only; a few seconds
+
+Linux box.
+
+```
+cd /srv/brotherbot && echo "== U1a · Pine's signals by the first word of their id ==" && docker compose exec -T db psql -U brotherbot -d brotherbot -P pager=off -c "select split_part(signal_id,'-',1) as id_word, status, coalesce(nullif(outcome,''),'none') as outcome, count(*) as n, min(created_at)::date as first, max(created_at)::date as last from signals where system='v18' group by 1,2,3 order by 1, 4 desc"; echo "== U1b · is one alert stored twice =="; docker compose exec -T db psql -U brotherbot -d brotherbot -Atc "select count(*) || ' of ' || (select count(*) from signals where system='v18' and signal_id like 'SIG-%') || ' SIG- rows have a twin under one of the Pine ids (same asset, side and entry, within five minutes)' from signals a where a.system='v18' and a.signal_id like 'SIG-%' and exists (select 1 from signals b where b.system='v18' and b.signal_id not like 'SIG-%' and b.symbol=a.symbol and b.direction=a.direction and b.entry=a.entry and abs(extract(epoch from (b.created_at-a.created_at)))<300)"; echo "== U1c · the MT5 sensor's outcomes by asset and side =="; docker compose exec -T db psql -U brotherbot -d brotherbot -P pager=off -c "select symbol, direction, sum((outcome='win')::int) as wins, sum((outcome='loss')::int) as losses from signals where system='mt5' and outcome in ('win','loss') group by 1,2 order by 1,2"; echo "== the version, printed last =="; git log --oneline -1 | cut -c1-60; docker compose exec -T app python -c "import app; print(app.__version__)"; echo "== end =="
+```
+
+How to read it. **U1a:** if the `PB` and `SS` lines are all `pending` or `rejected`, no outcome is owed and the
+council simply took few; if any is `approved`, `executed` or `closed` with outcome `none`, an outcome is not
+reaching rows under Pine's own id — a fault to find with the bot side. The `first` and `last` columns say whether
+`SIG` stops where `PB`/`SS` begin. **U1b:** a count above 0 means one alert is stored twice (once under each id)
+and "981 sent" counts it twice. **U1c:** GOLD and SILVER, BUY against SELL — every cell with its own n. The three
+queries were run here on a PostgreSQL 16 with made-up rows (they parse and answer); the box's rows are the test.
+
 ## IF SOMETHING GOES WRONG
 
 - After S4 and before S5 nothing visible has changed; the columns are inert under the old code.
