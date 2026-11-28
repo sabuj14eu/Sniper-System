@@ -1,3 +1,32 @@
+## 2026-11-28 — SYSTEM AUDIT 2026-11 written (read-only; nothing fixed; each correction needs Shyam's approval)
+- **Canonical:** sabuj14eu/brother-developer · docs/audit_2026-11/ (PR #40) — start with README.md, then 06_MASTER_REPORT.md. Phase files 00-10 + `*.sql` (re-runnable as `audit_ro`). Second review by a different
+  model (Sonnet) in `10_SECOND_REVIEW.md`; a Fable pass is possible after 2026-12-01 11:00 UTC.
+- **This repo's items** (IDs as in the register; severity after the second review):
+- **CRITICAL DB-17:** 53 seed fixture trades (+1,583.97) and 80 seed signals sit in the production journal on
+  account row 4 (login 52901228); no performance reader filters them (PF-01); `scripts.seed` has no production guard.
+- **HIGH:** SE-01 READY survives a hit stop, order type re-derived each render (live: up to 57 % of v18 plans) ·
+  RM-01 EMERGENCY STOP says "halted", no executor reads it (flag ON since 08-10) · TG-01 stale/backfill signals
+  alerted as new (by design; not observed) · TG-02 failed Telegram sends recorded as sent · DB-02 helper rollback →
+  "stored: true" for a lost signal · DB-06 MT5 account delete cascades to trades · DB-12 no off-site backup ·
+  MD-01 candle ingest stores any value · MD-03 / RM-02 shared candles and instrument specs writable by any write
+  key · RM-05 exposure panel shows every tenant's positions on /desk and /live · API-02 one-time secrets in redirect
+  URLs · UI-01/02/03 health pages show seed "ok" / stale "running" · PF-03/04/05 holdout re-armable, re-cut at
+  spend, Strategy Lab reads it · PINE-01 (with the Pine file here) id collision → platform overwrites the row.
+- **MQL EAs (`sabuj14eu/NRTR_BOSS_LearningPanel.mq5`, = deployed Metal 1.12.2 / Forex 1.2.2 / Crypto 1.6.2 / BS 18.12-mt5.5):**
+  **CRITICAL (governance) EA-01 / BS5-01 — all four EAs place, modify and close orders themselves (OrderSend), outside
+  the council; auto-trading and REAL accounts are allowed by default (`InpAllowRealAccount = true`)** — conflicts with
+  Iron Rule 1; Shyam must rule. **EA-02** NQ-EA ids omit the direction → the re-post storms and direction flips the
+  platform shows (reproduced), and a position can be managed with the opposite plan's stop. **EA-03 / BS5-02**
+  `fired_at` stamped in broker server time (DB-16 root cause). BS5-03/04 entry drift and two-dash SELL ids.
+- **Last week's changes:** RC-01 analyst ledger stores no-data calls as EXPIRED 0 R; RC-03 position-card weekly
+  closes use the wrong day (`11_RECENT_CHANGES.md`).
+- **Also:** REC-01 restore drill false-FAILs a good backup; DB-19 a direction change on an existing signal_id is
+  accepted silently; DB-18 non-canonical symbols in August signals; Pine file audit in 08_PINE_EA_EXECUTORS.md.
+- **Do not "fix" from this list directly:** LIVE BEFORE COMMAND applies; read the register entry (evidence, root
+  cause, fix, regression test, risks) and get Shyam's word for that item first.
+
+---
+
 ## 2026-11-25 (21:40 UTC) — THE BOT WINDOW'S THREE NOTES (21:05, 21:20, 21:25) READ; SHYAM: "No ask me do what is best token nearly end"
 
 - **His word, recorded as he gave it:** do not ask, do what is best, the tokens are nearly spent. Acted on it:
