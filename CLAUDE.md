@@ -196,3 +196,10 @@ Pine — new strategy organs ship DARK (`FEATURE_*` flags, default-off inputs)
 until the journal validates them; the council/bot is the single risk
 authority — Pine never blocks signals on quota/PnL (explicit user decision,
 2026-07-30).
+
+## SYSTEM AUDIT 2026-11 (read before changing code — added 2026-11-28 at Shyam's request)
+A full read-only audit of the SignalMesh platform, terminal, Pine sensor, v18 and v7 executors exists:
+**sabuj14eu/brother-developer · docs/audit_2026-11/ (PR #40) — start with README.md, then 06_MASTER_REPORT.md**. It holds a prioritised defect register (1 CRITICAL, ~30 HIGH, all re-checked by a second model),
+the live evidence, the auditor's own errors and the severity disputes. Before changing anything it names, read the
+entry; **every correction needs Shyam's explicit approval item by item** — nothing in the audit is approved yet.
+This repo's own items are summarised at the top of docs/OPEN_ITEMS.md.
