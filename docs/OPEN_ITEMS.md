@@ -12,6 +12,12 @@
   key · RM-05 exposure panel shows every tenant's positions on /desk and /live · API-02 one-time secrets in redirect
   URLs · UI-01/02/03 health pages show seed "ok" / stale "running" · PF-03/04/05 holdout re-armable, re-cut at
   spend, Strategy Lab reads it · PINE-01 (with the Pine file here) id collision → platform overwrites the row.
+- **MQL EAs (`sabuj14eu/NRTR_BOSS_LearningPanel.mq5`, = deployed Metal 1.12.2 / Forex 1.2.2 / Crypto 1.6.2 / BS 18.12-mt5.5):**
+  **CRITICAL (governance) EA-01 / BS5-01 — all four EAs place, modify and close orders themselves (OrderSend), outside
+  the council; auto-trading and REAL accounts are allowed by default (`InpAllowRealAccount = true`)** — conflicts with
+  Iron Rule 1; Shyam must rule. **EA-02** NQ-EA ids omit the direction → the re-post storms and direction flips the
+  platform shows (reproduced), and a position can be managed with the opposite plan's stop. **EA-03 / BS5-02**
+  `fired_at` stamped in broker server time (DB-16 root cause). BS5-03/04 entry drift and two-dash SELL ids.
 - **Last week's changes:** RC-01 analyst ledger stores no-data calls as EXPIRED 0 R; RC-03 position-card weekly
   closes use the wrong day (`11_RECENT_CHANGES.md`).
 - **Also:** REC-01 restore drill false-FAILs a good backup; DB-19 a direction change on an existing signal_id is
