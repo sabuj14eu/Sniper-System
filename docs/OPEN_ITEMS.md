@@ -1,3 +1,12 @@
+## 2026-11-29 (~01:00 UTC) — 5.235 IS ON THE BOX AND COPYING (witnessed from Shyam's pastes)
+- `RUNNING 5.235` after a verified backup (`brotherbot-20261129-0026.dump`, off-site still NOT CONFIGURED — known item).
+- Both keys written once, never printed (`key lines: 1 / 1`). Copy status file in the app container:
+  `state OK, received 3, added 0, terminal_total 13, held 13` — the push was counted and matches.
+- Weekend: only crypto LIVE, so only BTC / ETH can fire until the markets open. Run for THIS WEEK, then compare the LIVE
+  rows (`/terminal-signals`, the terminal's Forecast Journal, `scripts/v18_parity.py` in the terminal repo).
+- Shyam's open asks and the Pine logic findings (NY trap dead code, US100/OIL unrecognised, late PULLBACK limits, DXY
+  squelch on history, …): DESKTOPINTERFACE `docs/V18.md` § "Next window". Nothing there is approved yet.
+
 ## 2026-11-28 (late) — 5.235 TERMINAL v18 SIGNALS (Shyam: "do B"; plan: no more Pine signals if this works — cost)
 - **What changed:** the SignalMesh Terminal 2.18.0 (DESKTOPINTERFACE PR #43) recalculates the Pine v18.12 on this
   platform's closed candles for every LIVE asset; this platform copies its fires once a minute (sweeper,
