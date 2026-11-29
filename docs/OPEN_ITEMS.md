@@ -1,3 +1,19 @@
+## 2026-11-28 (late) — 5.235 TERMINAL v18 SIGNALS (Shyam: "do B"; plan: no more Pine signals if this works — cost)
+- **What changed:** the SignalMesh Terminal 2.18.0 (DESKTOPINTERFACE PR #43) recalculates the Pine v18.12 on this
+  platform's closed candles for every LIVE asset; this platform copies its fires once a minute (sweeper,
+  `services/terminal_v18.pull`) into its OWN table `terminal_v18_signals` and scores them on `/terminal-signals`.
+  Never in `signals`; nothing dispatched; append-only.
+- **OPEN — setting on the box:** `BB_TERMINAL_KEY` in `/srv/brotherbot/.env` = the terminal's
+  `SMT_SIGNALMESH_API_KEY` (copied without printing). Until then the page reads NOT CONFIGURED.
+- **OPEN — parity unproven:** the terminal's fires vs the real Pine's. Run `scripts/v18_parity.py` in the terminal
+  repo on the box after a few days; judge only LIVE rows; ~100 to judge (Evidence Law).
+- **OPEN — US10Y has not been fed since 2026-08-27:** the terminal reads it as N/A (the Pine reads TVC:US10Y), so the
+  macro part of the grade can differ on metals / BTC / JPY / indices until the reporter pushes US10Y again.
+- **OPEN — decision for Shyam after the week:** switch off the Pine alerts only when the LIVE comparison says the
+  terminal's record is good enough (two populations agreeing, Evidence Authority) — not on this release's word.
+
+---
+
 ## 2026-11-28 — SYSTEM AUDIT 2026-11 written (read-only; nothing fixed; each correction needs Shyam's approval)
 - **Canonical:** sabuj14eu/brother-developer · docs/audit_2026-11/ (PR #40) — start with README.md, then 06_MASTER_REPORT.md. Phase files 00-10 + `*.sql` (re-runnable as `audit_ro`). Second review by a different
   model (Sonnet) in `10_SECOND_REVIEW.md`; a Fable pass is possible after 2026-12-01 11:00 UTC.

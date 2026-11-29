@@ -72,6 +72,11 @@ traceback, the version chip on any page reads the new VERSION.
 
 ## 3. THE STATE ON HANDOFF
 
+- **(2026-11-28, late) v5.235 — TERMINAL v18 SIGNALS, built on `claude/quirky-davinci-8wvfxd` (the box's branch,
+  head `303a46e` when built).** One new table `terminal_v18_signals` (create_all, no migration), one sweeper step
+  (`services/terminal_v18.pull`, GET from the terminal, fail-soft), one read-only page `/terminal-signals` (phone =
+  cards). Needs `BB_TERMINAL_KEY` set once on the box. Context, laws and what is unproven: CHANGELOG 5.235 and the
+  top entry of `docs/OPEN_ITEMS.md`. The terminal side: DESKTOPINTERFACE `docs/V18.md` / RELEASES 2.18.0.
 - **(2026-10-13) v5.135 — THE BOARD STOPS ARGUING WITH THE MARKET.** Four
   admin pages pasted, every alarm traced: `services/feed_clock.py`
   (feed-clock-v1: a symbol's trading week LEARNED from its own 15m bars,

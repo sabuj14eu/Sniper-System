@@ -1,3 +1,34 @@
+## 5.235 — Terminal v18 signals: the Terminal's recalculated Pine v18.12 fires, recorded here and measured on the platform's own candles
+
+**Schema: ONE NEW TABLE `terminal_v18_signals`, created by `create_all` at startup. No existing table or column
+changes. No migration script.** Deploy as always: backup -> pull -> rebuild -> verify logs. One new optional setting,
+`BB_TERMINAL_KEY` (see below); without it the copy does nothing and the page says NOT CONFIGURED.
+
+- **Why (Shyam, 28 Nov):** "this should automatically send signal to signalmesh and signalmesh record that … after a
+  week we can check performance … main future plan no more pine signal if this work, because cost minimise". The
+  SignalMesh Terminal 2.18.0 (sabuj14eu/DESKTOPINTERFACE, `docs/V18.md`) recalculates the Pine v18.12 on this
+  platform's own closed candles for every live asset and records each fire with the Pine's alert string.
+- **`services/terminal_v18.pull`**, run once a minute by the sweeper (fail-soft: the terminal being down costs this
+  step only): GET `{BB_TERMINAL_URL}/api/terminal/v18/signals` with the operator header `X-Terminal-Key`, insert each
+  fire not yet held. The terminal is read with GET only; it cannot write here, and nothing here writes to it.
+- **`terminal_v18_signals` is its OWN table — never `signals`.** These fires came from no TradingView alert and no
+  council, and no lane, gate, desk, executor or Telegram path reads them (Iron Rule 1). Kept apart so the two
+  populations can be compared, never pooled (Evidence Authority). Append-only: an ORM guard refuses UPDATE and DELETE.
+- **Performance is measured, not stored**: `/terminal-signals` (nav: Workspace → Terminal v18 Signals) scores every
+  fire from the platform's stored CLOSED candles with the terminal's own score-v1 rule (restated in the module so
+  the two sides are two witnesses): SMART_SCALP entered at the close, PULLBACK a limit entered by a later bar; stop
+  first when one bar touches both; TP2 implies TP1; 48-bar horizon (12 h on 15m). Per engine and symbol, LIVE and
+  BACKFILL apart, win rate and average R with the Evidence Law word (LUCK under 20, about 100 to judge). Phone
+  layout: cards instead of the wide table.
+- **`BB_TERMINAL_URL`** defaults to `http://signalmesh-terminal:8090` (the terminal container on the same Docker
+  network). **`BB_TERMINAL_KEY`** = the SignalMesh read API key the terminal already holds (`SMT_SIGNALMESH_API_KEY`
+  in `/srv/signalmesh-terminal/.env`), copied once on the box without printing it.
+- Tests: `tests/test_terminal_v18_5235.py` (6): copied once into its own table and never into `signals`; append-only;
+  terminal down / unconfigured never raises and the key travels in a header; the scoring rules; the page with the
+  sample-size word; the page needs a login.
+- **Not verified here:** the page's look (the sandbox cannot load the page's stylesheet); the copy against the real
+  terminal on the box; parity of the terminal's fires with the real Pine (`scripts/v18_parity.py` in the terminal repo).
+
 ## 5.234 — whose plan is it: the "brain plan" is the brain's own row; the EAs' newest plan is shown beside it under its own name
 
 **No schema change. No migration.** No gate, threshold, lane, engine, recorder, reporter or ingest route changes;

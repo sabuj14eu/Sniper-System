@@ -7,6 +7,7 @@ from app.models.user import (  # noqa: F401
     UserSession,
 )
 from app.models.trading import (  # noqa: F401
+    TerminalV18Signal,
     BacktestRun,
     BotSettings,
     BrainArtifact,

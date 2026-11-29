@@ -485,4 +485,14 @@ def run_sweep(db: Session) -> dict:
     except Exception:
         db.rollback()
         log.exception("session cards failed")
+    # v5.235 — copy the SignalMesh Terminal's v18 fires into their OWN table (GET only; never the
+    # `signals` mirror, never a lane, gate or executor). The terminal being down costs this step only.
+    try:
+        from app.services.terminal_v18 import pull as _terminal_pull
+
+        tp = _terminal_pull(db)
+        if tp.get("added"):
+            result["terminal_v18_added"] = tp["added"]
+    except Exception:
+        log.exception("terminal v18 pull failed")
     return result
