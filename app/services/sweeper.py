@@ -457,6 +457,17 @@ def run_sweep(db: Session) -> dict:
                 result[f"cand_{k}"] = v
     except Exception:
         log.exception("candidate funnel failed")
+    # v5.235 — copy the SignalMesh Terminal's v18 fires into their OWN table (GET only; never the
+    # `signals` mirror, never a lane, gate or executor). The terminal being down costs this step only.
+    try:
+        from app.services.terminal_v18 import pull as _terminal_pull
+
+        tp = _terminal_pull(db)
+        if tp.get("added"):
+            result["terminal_v18_added"] = tp["added"]
+    except Exception:
+        db.rollback()
+        log.exception("terminal v18 pull failed")
     if any(result.values()):
         log.info("sweep: %s", result)
     result["news_pull"] = _news_pull()

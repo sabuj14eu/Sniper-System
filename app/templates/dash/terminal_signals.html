@@ -1,0 +1,113 @@
+{% extends "dash/_base.html" %}
+{% block content %}
+{# 📡 TERMINAL v18 SIGNALS (v5.235) — the Terminal's recalculated Pine v18.12 fires, copied here once a minute, and
+   what this platform's own CLOSED candles did to them. Read-only: no level is computed here, nothing is dispatched.
+   A separate population from the Pine/brain signals on /feed — compared, never pooled. #}
+<div class="flex items-start justify-between flex-wrap gap-2 mb-4">
+  <div>
+    <h1 class="text-2xl font-bold text-white">📡 Terminal v18 Signals</h1>
+    <div class="text-xs text-slate-500">the Pine v18.12 recalculated by the SignalMesh Terminal on this platform's closed candles ·
+      every live asset · recorded, never sent to any bot · outcome from stored closed candles</div>
+  </div>
+  <div class="text-xs text-slate-500">{{ b.count }} fires in {{ b.days }} days · {{ now.strftime('%Y-%m-%d %H:%M') }}Z</div>
+</div>
+
+<div class="bg-slate-900 border border-slate-800 rounded-xl p-3 mb-4 text-xs">
+  {% if not b.configured %}
+    <b class="text-amber-400">NOT CONFIGURED</b> — BB_TERMINAL_KEY is not set, so nothing is copied from the terminal.
+  {% else %}
+    copy from the terminal: <b class="{{ 'text-emerald-400' if b.pull.state == 'OK' else 'text-rose-400' }}">{{ b.pull.state }}</b>
+    {% if b.pull.age_s is not none %}· last copy {{ (b.pull.age_s // 60) }} min ago · received {{ b.pull.received }} · added {{ b.pull.added }}{% if b.pull.skipped %} · skipped (malformed) {{ b.pull.skipped }}{% endif %}{% endif %}
+    {% if b.pull.terminal_total is not none %}· terminal holds <b>{{ b.pull.terminal_total }}</b>, platform holds <b>{{ b.pull.held }}</b>{% endif %}
+    {% if b.pull.error and user.is_admin %}<div class="text-rose-400 mt-1">{{ b.pull.error }}</div>{% endif %}
+  {% endif %}
+  <div class="text-slate-500 mt-1">Scoring: SMART_SCALP entered at the fire bar's close; PULLBACK is a limit, entered when a later bar trades it ·
+    a bar touching the stop is SL even if it touched a target · TP2 implies TP1 · {{ horizon }}-bar horizon (12 h on 15m), then EXPIRED ·
+    a fire whose stored candles have a hole (not a weekend or daily break) reads DATA HOLE and is not scored · win = TP1 reached before the stop · avg R excludes trades that expired with no level touched (their n is shown) · R: TP2 = R:R to TP2, TP1 reached = R:R to TP1 (banked, even if the stop came later), SL first = −1 · LIVE and BACKFILL are never pooled ·
+    under 20 finished is LUCK, about 100 to judge.</div>
+</div>
+
+<form method="get" action="/terminal-signals" class="bg-slate-900 border border-slate-800 rounded-xl p-3 mb-4 flex flex-wrap gap-2 items-end text-xs">
+  <label class="flex flex-col gap-1 text-slate-400">days
+    <input name="days" value="{{ filters.days }}" type="number" min="1" max="365" class="bg-slate-950 border border-slate-700 rounded px-2 py-1 text-slate-200 w-20"></label>
+  <label class="flex flex-col gap-1 text-slate-400">engine
+    <select name="kind" class="bg-slate-950 border border-slate-700 rounded px-2 py-1 text-slate-200">
+      <option value="" {{ 'selected' if not filters.kind }}>both</option>
+      {% for k in ['PULLBACK','SMART_SCALP'] %}<option value="{{ k }}" {{ 'selected' if filters.kind == k }}>{{ k }}</option>{% endfor %}
+    </select></label>
+  <label class="flex flex-col gap-1 text-slate-400">symbol
+    <input name="symbol" value="{{ filters.symbol }}" placeholder="GOLD" class="bg-slate-950 border border-slate-700 rounded px-2 py-1 text-slate-200 w-28"></label>
+  <button class="bg-slate-800 hover:bg-slate-700 text-white rounded px-3 py-1">show</button>
+  <a href="/terminal-signals" class="text-slate-500 hover:text-white px-2 py-1">clear</a>
+</form>
+
+<h2 class="text-sm font-semibold text-slate-300 mb-2">Performance</h2>
+<div class="overflow-x-auto mb-6">
+<table class="w-full text-xs text-slate-300">
+  <thead class="text-slate-500"><tr class="border-b border-slate-800">
+    <th class="text-left p-1">engine</th><th class="text-left p-1">recorded</th><th class="text-left p-1">symbol</th>
+    <th class="text-right p-1">fires</th><th class="text-right p-1">finished</th><th class="text-right p-1 hidden sm:table-cell">wins</th><th class="text-right p-1 hidden sm:table-cell">losses</th>
+    <th class="text-right p-1">win rate</th><th class="text-right p-1" title="average R over finished trades that reached a target or the stop; n = how many">avg R (n)</th><th class="text-right p-1 hidden sm:table-cell">open</th><th class="text-right p-1 hidden sm:table-cell">never filled</th><th class="text-right p-1 hidden sm:table-cell" title="fires whose stored candles have a hole: not scored">data hole</th>
+    <th class="text-left p-1">sample</th></tr></thead>
+  <tbody>
+  {% for g in b.stats %}
+    <tr class="border-b border-slate-900 {{ 'font-semibold' if g.symbol == 'ALL' }}">
+      <td class="p-1">{{ g.kind }}</td><td class="p-1 {{ 'text-emerald-400' if g.mode == 'LIVE' else 'text-slate-500' }}">{{ g.mode }}</td>
+      <td class="p-1">{{ g.symbol }}</td><td class="p-1 text-right">{{ g.fires }}</td><td class="p-1 text-right">{{ g.finished }}</td>
+      <td class="p-1 text-right hidden sm:table-cell">{{ g.wins }}</td><td class="p-1 text-right hidden sm:table-cell">{{ g.losses }}</td>
+      <td class="p-1 text-right">{{ '%.1f%%' % g.win_rate if g.win_rate is not none else '—' }}</td>
+      <td class="p-1 text-right {{ 'text-emerald-400' if g.avg_r and g.avg_r > 0 else 'text-rose-400' if g.avg_r and g.avg_r < 0 }}">{{ '%+.2f' % g.avg_r if g.avg_r is not none else '—' }} <span class="text-slate-600">({{ g.r_n }})</span></td>
+      <td class="p-1 text-right hidden sm:table-cell">{{ g.open }}</td><td class="p-1 text-right hidden sm:table-cell">{{ g.never_entered }}</td><td class="p-1 text-right hidden sm:table-cell">{{ g.holes }}</td>
+      <td class="p-1 {{ 'text-amber-400' if 'LUCK' in g.sample or 'NO ' in g.sample }}">{{ g.sample }}</td>
+    </tr>
+  {% else %}
+    <tr><td colspan="13" class="p-2 text-slate-500">no terminal fire recorded yet</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+
+<h2 class="text-sm font-semibold text-slate-300 mb-2">Fires (newest first)</h2>
+{# phones: one card per fire #}
+<div class="md:hidden space-y-2" data-testid="tv18-cards">
+  {% for r in b.rows %}{% set s = r.s %}
+  <div class="bg-slate-900 border border-slate-800 rounded-lg p-2 text-xs">
+    <div class="flex justify-between gap-2">
+      <b class="{{ 'text-emerald-400' if s.direction == 'BUY' else 'text-rose-400' }}">{{ s.direction }} {{ s.symbol }}</b>
+      <span class="{{ 'text-emerald-400' if 'TP' in r.result else 'text-rose-400' if 'SL' in r.result else 'text-slate-400' }}">{{ r.result }}{% if r.r is not none and r.finished %} · {{ '%+.2f' % r.r }}R{% endif %}</span>
+    </div>
+    <div class="text-slate-500">{{ s.kind }} · grade {{ s.grade or '—' }} · {{ s.tf }} · {{ s.bar_time.strftime('%m-%d %H:%M') }}Z · <span class="{{ 'text-emerald-400' if s.mode == 'LIVE' }}">{{ s.mode }}</span></div>
+    <div class="grid grid-cols-4 gap-1 mt-1 text-slate-300">
+      <div>E<br>{{ s.entry if s.entry is not none else 'UNKNOWN' }}</div><div>SL<br>{{ s.sl if s.sl is not none else 'UNKNOWN' }}</div>
+      <div>TP1<br>{{ s.tp1 if s.tp1 is not none else 'UNKNOWN' }}</div><div>TP2<br>{{ s.tp2 if s.tp2 is not none else 'UNKNOWN' }}</div>
+    </div>
+  </div>
+  {% else %}<div class="text-slate-500 text-xs">no terminal fire in this window</div>{% endfor %}
+</div>
+<div class="overflow-x-auto hidden md:block">
+<table class="w-full text-xs text-slate-300">
+  <thead class="text-slate-500"><tr class="border-b border-slate-800">
+    <th class="text-left p-1">bar (UTC)</th><th class="text-left p-1">symbol</th><th class="text-left p-1">engine</th><th class="text-left p-1">side</th>
+    <th class="text-left p-1">grade</th><th class="text-right p-1">entry</th><th class="text-right p-1">SL</th><th class="text-right p-1">TP1</th><th class="text-right p-1">TP2</th>
+    <th class="text-right p-1">R:R</th><th class="text-left p-1">result</th><th class="text-right p-1">R</th><th class="text-left p-1">recorded</th><th class="text-left p-1">signal id</th></tr></thead>
+  <tbody>
+  {% for r in b.rows %}{% set s = r.s %}
+    <tr class="border-b border-slate-900" title="{{ s.alert }}">
+      <td class="p-1 whitespace-nowrap">{{ s.bar_time.strftime('%Y-%m-%d %H:%M') }}</td><td class="p-1">{{ s.symbol }} {{ s.tf }}</td>
+      <td class="p-1">{{ s.kind }}</td><td class="p-1 {{ 'text-emerald-400' if s.direction == 'BUY' else 'text-rose-400' }}">{{ s.direction }}</td>
+      <td class="p-1">{{ s.grade or '—' }}</td>
+      <td class="p-1 text-right">{{ s.entry if s.entry is not none else 'UNKNOWN' }}</td><td class="p-1 text-right">{{ s.sl if s.sl is not none else 'UNKNOWN' }}</td>
+      <td class="p-1 text-right">{{ s.tp1 if s.tp1 is not none else 'UNKNOWN' }}</td><td class="p-1 text-right">{{ s.tp2 if s.tp2 is not none else 'UNKNOWN' }}</td>
+      <td class="p-1 text-right">{{ s.rr if s.rr is not none else '—' }}</td>
+      <td class="p-1 {{ 'text-emerald-400' if 'TP' in r.result else 'text-rose-400' if 'SL' in r.result else 'text-slate-400' }}">{{ r.result }} <span class="text-slate-600">({{ r.bars_read }} bars)</span></td>
+      <td class="p-1 text-right">{{ '%+.2f' % r.r if r.r is not none and r.finished else '—' }}</td>
+      <td class="p-1 {{ 'text-emerald-400' if s.mode == 'LIVE' else 'text-slate-500' }}">{{ s.mode }}</td>
+      <td class="p-1 text-slate-500">{{ s.signal_id }}</td>
+    </tr>
+  {% else %}
+    <tr><td colspan="14" class="p-2 text-slate-500">no terminal fire in this window</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+{% endblock %}
