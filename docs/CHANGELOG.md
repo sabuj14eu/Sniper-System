@@ -21,11 +21,20 @@ changes. No migration script.** Deploy as always: backup -> pull -> rebuild -> v
   BACKFILL apart, win rate and average R with the Evidence Law word (LUCK under 20, about 100 to judge). Phone
   layout: cards instead of the wide table.
 - **`BB_TERMINAL_URL`** defaults to `http://signalmesh-terminal:8090` (the terminal container on the same Docker
-  network). **`BB_TERMINAL_KEY`** = the SignalMesh read API key the terminal already holds (`SMT_SIGNALMESH_API_KEY`
-  in `/srv/signalmesh-terminal/.env`), copied once on the box without printing it.
-- Tests: `tests/test_terminal_v18_5235.py` (6): copied once into its own table and never into `signals`; append-only;
-  terminal down / unconfigured never raises and the key travels in a header; the scoring rules; the page with the
-  sample-size word; the page needs a login.
+  network). **`BB_TERMINAL_KEY`** = the terminal's COLLECT key (`SMT_V18_COLLECT_KEY`, terminal 2.18.0): it opens
+  `GET /api/terminal/v18/signals` and no other terminal route — never the terminal's operator key. Generated once on
+  the box and written to both `.env` files without being printed.
+- **Fixes from the independent audit before release (28 Nov):** the 48-bar horizon counts STORED bars (a market
+  break no longer leaves a fire OPEN forever); a HOLE in the stored candles (not a weekend, not a <= 2 h daily
+  break) reads DATA HOLE and is never scored (Freshness Law); a push is not delivered until counted — the terminal's
+  total is compared with the rows held and an older backfill is re-read; the copy status is a heartbeat shared by
+  every worker (a file beside the sweeper lock) with its age, STALE after 5 minutes; one candle query per series,
+  not per fire; avg R shows its n; "TP1 → EXPIRED" is named; malformed rows are skipped and counted; levels on the
+  wrong side read NOT SCORABLE; the terminal's error text is shown to admins only.
+- Tests: `tests/test_terminal_v18_5235.py` (12): copied once into its own table and never into `signals`; append-only;
+  terminal down / unconfigured never raises; the collect key travels in a header; the scoring rules; horizon across a
+  break; a hole is never a result; wrong-side levels; TP1 → EXPIRED; counts compared and an older backfill re-read;
+  a malformed row skipped; the page with the sample-size word; the page needs a login.
 - **Not verified here:** the page's look (the sandbox cannot load the page's stylesheet); the copy against the real
   terminal on the box; parity of the terminal's fires with the real Pine (`scripts/v18_parity.py` in the terminal repo).
 

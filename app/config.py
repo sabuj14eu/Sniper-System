@@ -19,9 +19,10 @@ class Settings(BaseSettings):
     env: str = "development"
     sweeper_enabled: bool = True
     # v5.235 — the SignalMesh Terminal's v18 fires are COPIED into terminal_v18_signals once a minute by
-    # the sweeper (services.terminal_v18). GET only. The terminal answers the operator header X-Terminal-Key
-    # = the SignalMesh read API key it already holds; BB_TERMINAL_KEY is that same key (copied once on the
-    # box, never printed). Empty key = the pull does nothing and the page says NOT CONFIGURED.
+    # the sweeper (services.terminal_v18). GET only. BB_TERMINAL_KEY is the terminal's COLLECT key
+    # (SMT_V18_COLLECT_KEY on the terminal): it opens GET /api/terminal/v18/signals and NO other terminal
+    # route — never the terminal's operator key. Set once on the box, never printed. Empty = the copy does
+    # nothing and the page says NOT CONFIGURED.
     terminal_url: str = "http://signalmesh-terminal:8090"
     terminal_key: str = ""
     news_pull_in_app: bool = True      # v5.81 — headline feeds fetched by the app's sweeper every 15 min

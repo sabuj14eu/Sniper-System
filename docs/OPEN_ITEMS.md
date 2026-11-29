@@ -3,8 +3,9 @@
   platform's closed candles for every LIVE asset; this platform copies its fires once a minute (sweeper,
   `services/terminal_v18.pull`) into its OWN table `terminal_v18_signals` and scores them on `/terminal-signals`.
   Never in `signals`; nothing dispatched; append-only.
-- **OPEN — setting on the box:** `BB_TERMINAL_KEY` in `/srv/brotherbot/.env` = the terminal's
-  `SMT_SIGNALMESH_API_KEY` (copied without printing). Until then the page reads NOT CONFIGURED.
+- **OPEN — setting on the box:** one generated collect key written to both `.env` files (`SMT_V18_COLLECT_KEY` in
+  `/srv/signalmesh-terminal/.env`, `BB_TERMINAL_KEY` in `/srv/brotherbot/.env`), never printed. It opens only
+  `GET /api/terminal/v18/signals`. Until then the page reads NOT CONFIGURED.
 - **OPEN — parity unproven:** the terminal's fires vs the real Pine's. Run `scripts/v18_parity.py` in the terminal
   repo on the box after a few days; judge only LIVE rows; ~100 to judge (Evidence Law).
 - **OPEN — US10Y has not been fed since 2026-08-27:** the terminal reads it as N/A (the Pine reads TVC:US10Y), so the
