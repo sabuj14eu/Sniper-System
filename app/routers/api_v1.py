@@ -618,6 +618,52 @@ def news_state_feed(symbols: str = "", db: Session = Depends(get_db),
     return as_json(board(db, syms))
 
 
+@router.get("/news/calendar")
+def news_calendar_feed(hours_back: int = 24, hours_ahead: int = 72, impact: str = "",
+                       db: Session = Depends(get_db), who: str = Depends(api_or_brain)):
+    """v5.236 — the ECONOMIC CALENDAR as stored: one row an event with its time, currency, impact and the
+    feed's own forecast / previous / actual. For a reader that draws event marks on a chart's time axis.
+
+    Read-only; nothing here gates or dispatches. THE CONTRACT: `forecast`, `previous` and `actual` are the
+    feed's strings, verbatim; null is UNKNOWN (not zero, and for `actual` before the release: not yet).
+    `calendar.state` is the FETCH clock: STALE or EMPTY means the list below may be incomplete, and an empty
+    list is then UNKNOWN — never "no news" (Freshness Law). It says nothing about market direction."""
+    from datetime import timedelta
+
+    from app.models.trading import EconomicEvent
+    from app.services.market_time import aware
+    from app.services.news_state import FEED_MAX_AGE_H, calendar_facts
+
+    now = utcnow()
+    back, ahead = max(0, min(int(hours_back), 24 * 14)), max(1, min(int(hours_ahead), 24 * 14))
+    q = (db.query(EconomicEvent)
+         .filter(EconomicEvent.event_time >= now - timedelta(hours=back),
+                 EconomicEvent.event_time <= now + timedelta(hours=ahead)))
+    want = (impact or "").strip().lower()
+    if want:
+        q = q.filter(EconomicEvent.impact == want)
+    rows = q.order_by(EconomicEvent.event_time.asc()).limit(500).all()
+    facts = calendar_facts(db, now)
+    age = facts.get("age_min")
+    state = "EMPTY" if not facts.get("rows_total") else "UNKNOWN" if age is None else (
+        "STALE" if age > FEED_MAX_AGE_H * 60 else "FRESH")
+    events = []
+    for e in rows:
+        ts = aware(e.event_time)
+        events.append({"id": e.id, "title": e.title, "currency": e.currency, "impact": e.impact,
+                       "event_time": ts.isoformat(), "epoch": int(ts.timestamp()),
+                       "minutes_to": round((ts - now).total_seconds() / 60),
+                       "forecast": e.expected, "previous": e.previous, "actual": e.actual,
+                       "released": ts <= now, "affected_symbols": list(e.affected_symbols or [])})
+    return {"rule": "news-calendar-v1", "as_of": now.isoformat(), "from": (now - timedelta(hours=back)).isoformat(),
+            "to": (now + timedelta(hours=ahead)).isoformat(), "count": len(events), "events": events,
+            "calendar": {"state": state, "age_min": age, "max_age_min": FEED_MAX_AGE_H * 60,
+                         "last_post_at": facts["last_post_at"].isoformat() if facts.get("last_post_at") else None,
+                         "source": facts.get("source")},
+            "note": ("forecast / previous / actual are the feed's own strings; null is UNKNOWN. When calendar.state "
+                     "is not FRESH an empty list is UNKNOWN, not 'no news'. Not a direction; gates nothing.")}
+
+
 # ─────────────────────────────────────────────────────────────────────────
 # MARKET MIRROR — four read-only GETs. See the module docstring.
 # ─────────────────────────────────────────────────────────────────────────

@@ -1,3 +1,22 @@
+## 5.236 — the economic calendar on a read route (for the Terminal's event marks); an API key's row is no longer rewritten on every call
+
+**No schema change. No migration.** No gate, threshold, lane, engine, recorder, reporter or ingest route changes.
+**NOT merged until Shyam says so. This release is NOT claimed to cure the 504s** — their cause is not witnessed yet
+(block X1 reads it); it removes one cost that the code itself shows.
+
+- **`GET /api/v1/news/calendar?hours_back=&hours_ahead=&impact=`** (key or brain secret; read-only; rule
+  `news-calendar-v1`): the stored economic events in a time span, each with `event_time`, `epoch`, `currency`,
+  `impact`, and the feed's own `forecast`, `previous`, `actual` (null = UNKNOWN), `released`, `minutes_to`,
+  `affected_symbols`; and `calendar.state` FRESH / STALE / EMPTY / UNKNOWN from the fetch clock. Shyam, 1 Dec:
+  "tell terminal make news like tradingview" — the events were stored here, and no route listed them.
+- **`deps.api_key_auth` writes `last_used_at` at most once every 300 s** (`LAST_USED_EVERY_S`). Until now every
+  API call UPDATEd and COMMITted the key's row. The Terminal polls with one key a few hundred times a minute
+  (candles for every asset and timeframe, since its recorders of 2.15-2.18), so each of its reads was also a write
+  to one row: a row lock, a WAL record and a dead tuple a call. The keys page prints this time to the minute.
+- `scripts/ea_context_cut.py` (25 Nov, read-only, block W1) rides along; it is imported by nothing.
+- Tests: `tests/test_calendar_and_key_write_5236.py` (3), `tests/test_ea_context_cut_5234.py` (5).
+- **Not verified here:** anything about the box's 504s; the calendar route against the box's real calendar rows.
+
 ## 5.235 — Terminal v18 signals: the Terminal's recalculated Pine v18.12 fires, recorded here and measured on the platform's own candles
 
 **Schema: ONE NEW TABLE `terminal_v18_signals`, created by `create_all` at startup. No existing table or column

@@ -1,3 +1,29 @@
+## 2026-12-01 — SHYAM: "app signalmash most time 504 Gateway Time-out … check every code and solve … sorry i distroy system maybe"
+
+- **Nothing here says the system is destroyed.** A 504 is nginx giving up on a slow app; no data is lost by it.
+  **The cause is NOT witnessed.** Block **X1** (runbook; read-only) is with Shyam; no update, restart or setting
+  change is handed over before it is read (LIVE BEFORE COMMAND).
+- **What was read (code and documents, not the box):** platform 5.235 (`cfbc6e9`) added one sweeper step (the
+  copy of the Terminal's v18 fires) and one page; the Terminal went 2.6 → 2.18.1 with two recorders that read
+  candles for every instrument every minute; the private box findings of 28 Nov record load 3.5, memory 84 %,
+  and **110 zombie processes under the app's uvicorn master in three days** (the app starts no child process —
+  searched; X1 prints the zombies' names).
+- **Suspects, in the order X1 will separate them — none is a conclusion:** (1) request load from the Terminal on
+  four workers that also sweep; (2) the database pool (the default 5 + 10 a worker, 30 s wait) under slow pages;
+  (3) one slow route called often (`/api/v1/market/desk`, the position cards of 5.233 on the Evidence Board —
+  mine); (4) memory pressure on the box; (5) the sweep itself (174 s on 25 Nov, `collector.record_all` 100 s —
+  deferred then, by the token budget).
+- **Changed in code now (5.236, NOT merged), because the code itself shows the cost:** `api_key_auth` no longer
+  UPDATEs and COMMITs the key's row on every API call (at most every 300 s). Not claimed as the cure.
+- **Shyam's ask, same day: "tell terminal make news like tradingview"** → `GET /api/v1/news/calendar` (5.236):
+  the stored economic events with forecast / previous / actual. The Terminal is told the contract. And his
+  question whether v18 "needs activating" is passed to the Terminal, whose handoff says the recorder is on.
+- **Notes written:** `MESSAGE_TO_TERMINAL_2026-12-01.md`, `MESSAGE_TO_BOT_SIDE_2026-12-01.md`.
+- **Still open from 25 Nov and not touched since:** block W1's paste (the EA cut) · the Pine card on the
+  executor's rows · "win is a level" on the EA cards · the 1h re-send's audit (state asked of the bot side).
+
+**OPEN, in order:** SHYAM — **X1** (one paste) · then the fix that X1 names · "merge" for 5.236 · the two notes.
+
 ## 2026-11-29 (~01:00 UTC) — 5.235 IS ON THE BOX AND COPYING (witnessed from Shyam's pastes)
 - `RUNNING 5.235` after a verified backup (`brotherbot-20261129-0026.dump`, off-site still NOT CONFIGURED — known item).
 - Both keys written once, never printed (`key lines: 1 / 1`). Copy status file in the app container:
