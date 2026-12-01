@@ -13,3 +13,16 @@ read-only block (X1) is with him. Nothing of yours is asked to change.**
    re-send run, and is its paste waiting for our audit?
 4. **For information (5.236, not merged):** a new read route `/api/v1/news/calendar` (events with forecast /
    previous / actual) for the Terminal's chart; an API key's row is no longer rewritten on every call.
+
+## ADDED 13:20 UTC — the box was read (our block X1, 12:56 UTC)
+
+- Six hours: 131,711 requests; the app at 279 % CPU; about eight worker deaths; requests waiting up to 165 s.
+  **From the Windows box (164.68.126.105): 56,948 — `POST /api/v1/heartbeat/candles` 38,317, that is 106 a
+  minute; `heartbeat/trade` 10,072.** A push of 100 unchanged bars costs us about 12 ms of CPU, so this is not
+  named as the cause; why the workers die is being read now (X2).
+- **A worker that is killed drops every request it held.** For you that is a push the reporter believes it sent,
+  or a mirror post, with no answer. "A push is not delivered until the receiver says what it stored" — please
+  check that the reporter and the mirrors treat a timeout or a 502 / 504 as NOT delivered and send again.
+- **A question, not a request yet:** the routine cycle re-sends the newest 100 bars of every series every minute.
+  Would "the bars closed since the last acknowledged push, and the full 100 once every fifteen minutes" lose
+  anything you rely on? If not, it is about a hundred posts a minute less for both boxes.

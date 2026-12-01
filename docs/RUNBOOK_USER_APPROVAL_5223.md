@@ -1140,6 +1140,22 @@ cd /srv/brotherbot && echo "== X1 · $(date -u +%Y-%m-%dT%H:%MZ) · load and mem
 
 Paste all of it. No update or restart command is written before this is read (LIVE BEFORE COMMAND).
 
+## X2 — WHY THE WORKERS DIE (1 Dec; read-only; a few seconds; changes nothing)
+
+X1 showed about 8 worker deaths in six hours and requests waiting up to 165 s. X2 reads: the number of cores;
+each worker's age, CPU time, memory and threads; whether the kernel killed anything for memory; what the app
+logged just before each worker died; the errors by kind; nginx's answers by status and its upstream timeouts
+(X1's section printed nothing — a fault of that block); the database container; the one changed file of the
+checkout; branch, head, version and the uvicorn version, last.
+
+Linux box.
+
+```
+cd /srv/brotherbot && echo "== X2 · $(date -u +%Y-%m-%dT%H:%MZ) · cores $(nproc) ==" && M=$(docker inspect -f '{{.State.Pid}}' brotherbot-app-1) && echo "== the app's processes: age, cpu time used, memory (MB), threads ==" && ps -o pid,etime,time,rss,nlwp,stat,comm --ppid "$M" | awk 'NR==1 {print; next} $6 ~ /^Z/ {z++; next} {printf "%s %12s %10s %6d MB %4s %s %s\n", $1, $2, $3, $4/1024, $5, $6, $7} END {print "zombies under the app master: " z+0}'; ps -o pid,etime,time,rss,comm -p "$M" | tail -1; echo "== did the kernel kill anything for memory =="; K=$( (dmesg -T 2>/dev/null || sudo -n dmesg -T 2>/dev/null || journalctl -k --no-pager -n 3000 2>/dev/null) | grep -iE "out of memory|oom-kill|killed process" | tail -5); echo "${K:-no out-of-memory line found (or the kernel log is not readable by this user)}" | cut -c1-200; echo "== what the app logged just before each worker died (last 6 h) =="; docker compose logs --since 6h --no-log-prefix app 2>&1 | grep -B3 "Child process" | cut -c1-170 | tail -24; echo "== the errors in the app log, by kind (last 6 h) =="; docker compose logs --since 6h --no-log-prefix app 2>&1 | grep -E "^[A-Za-z_][A-Za-z0-9_.]*(Error|Exception|Timeout)\b" | cut -c1-110 | sort | uniq -c | sort -rn | head -8; echo "== nginx: answers by status (last 20000 requests) and upstream timeouts by path =="; { tail -n 20000 /var/log/nginx/access.log 2>/dev/null || sudo -n tail -n 20000 /var/log/nginx/access.log 2>/dev/null; } | awk '{s[$9]++} END {for (k in s) printf "%s:%d  ", k, s[k]; print ""}'; E=$( { tail -n 4000 /var/log/nginx/error.log 2>/dev/null || sudo -n tail -n 4000 /var/log/nginx/error.log 2>/dev/null; } | grep "upstream timed out" | sed -E 's/.*request: "[A-Z]+ ([^ ?"]+).*/\1/' | sort | uniq -c | sort -rn | head -8); echo "${E:-no upstream-timeout line found (or the nginx logs are not readable by this user)}"; echo "== the database container and the one changed file =="; docker stats --no-stream --format '{{.Name}} | cpu {{.CPUPerc}} | mem {{.MemUsage}}' brotherbot-db-1 brotherbot-app-1; git status --short | cut -c1-80; echo "== versions, printed last =="; echo "branch $(git rev-parse --abbrev-ref HEAD)"; git log --oneline -1 | cut -c1-60; docker compose exec -T app python -c "import app, uvicorn; print(app.__version__, 'uvicorn', uvicorn.__version__)"; echo "== end =="
+```
+
+Paste all of it.
+
 ## IF SOMETHING GOES WRONG
 
 - After S4 and before S5 nothing visible has changed; the columns are inert under the old code.

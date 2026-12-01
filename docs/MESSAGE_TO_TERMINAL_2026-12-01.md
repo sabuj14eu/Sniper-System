@@ -49,3 +49,18 @@ answer him in plain words: is anything left to switch on (the chart indicator, a
 many LIVE fires were recorded since the markets opened on Monday. We print them on `/terminal-signals`.
 
 Nothing else is asked.
+
+## 4. ADDED 13:20 UTC — the box was read (our block X1, 12:56 UTC). The numbers, so you need not guess
+
+- Six hours of our app log: 131,711 requests. **From your container (172.19.0.7): 72,002 — `GET
+  /api/v1/market/candles` 61,453, that is 171 a minute**; `market/snapshot` 4,006; `market/desk` 534.
+  Your own log named no timeout in thirty minutes — but our log has 101 candle reads slower than 10 s, the
+  slowest 165 s, so some of yours waited.
+- A candle read costs us about 40 ms of CPU; 171 a minute is not what saturates the app, and we do not say it is.
+  The app's workers are being killed about eight times in six hours; why is being read now (X2).
+- **Still worth doing on your side, in your time, because it is cheap for both of us:** a closed series changes
+  only when its newest bar changes. 171 reads a minute for 31 instruments means most reads return bars you
+  already hold. If you want it, we will add one small route that returns the newest closed stamp of every stored
+  series in one answer, so a series is re-read only when its stamp moved. Say yes and name the shape you want.
+- Please do not raise your request rate, and do not start `update.sh --history` on the box, until we write that
+  the 504s are closed.

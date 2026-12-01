@@ -1,3 +1,37 @@
+## 2026-12-01 (13:20 UTC) — X1 READ BACK (pasted 12:56 UTC): WHAT IS WITNESSED ABOUT THE 504s, AND WHAT IS NOT YET
+
+- **WITNESSED.** The app container at **279 % CPU** (four workers), 3.0 GiB; box load 3.9-4.6; memory 8.7 of 11.9 GB,
+  no swap. In six hours: **131,711 requests** (366 a minute), **8 workers started** (so about 8 worker deaths),
+  **52 waits that ended in "QueuePool limit"**, 76 tracebacks. The app's own SLOW PAGE lines (≥ 10 s):
+  `/api/v1/market/candles` 101 times, slowest **165 s**; `/api/v1/evidence/context` 50, slowest 76 s; `/live`
+  133 s. nginx waits 60 s by default (no other setting found), so those are the 504s.
+- **WHO ASKS.** Two machines are 98 % of the traffic: **the Terminal container (172.19.0.7): 72,002 requests — `GET
+  /api/v1/market/candles` 61,453 = 171 a minute**; **the Windows reporter (164.68.126.105): 56,948 — `POST
+  /api/v1/heartbeat/candles` 38,317 = 106 a minute**, `heartbeat/trade` 10,072.
+- **MEASURED HERE (the same code, SQLite, this sandbox):** one candle read of 1,000 bars costs about 40 ms of CPU,
+  one push of 100 unchanged bars 12 ms. At the witnessed rates that is roughly 10 s of CPU a minute — **the two
+  hot routes do not explain three cores.** A 40 ms read that takes 165 s is WAITING, not working.
+- **THE SWEEP IS FASTER, NOT SLOWER:** 94 s (25 Nov: 174 s); `live_opps.sweep` 35 s, `collector.record_all` 25 s.
+  It still runs longer than its own minute, inside one of the four web workers.
+- **THE ZOMBIES, explained as far as the numbers go (not yet proven):** 85 dead `python` children under one
+  parent. The app starts no child process; a worker that is KILLED orphans its own helper process, which the
+  master (PID 1 of the container) adopts and never reaps. 85 in 60 hours is 1.4 an hour — the same rate as "8
+  workers started in 6 h". So: **about 34 worker kills a day, each dropping every request that worker held**
+  (502 / 504 to a browser; a lost push for the reporter; a lost mirror post for the brain).
+- **NOT KNOWN — block X2 separates them:** WHY the workers die. (a) uvicorn's own supervisor kills a worker that
+  does not answer its health ping within 5 s (the installed uvicorn has `--timeout-worker-healthcheck`, default
+  5) — a worker saturated by the sweep and forty request threads; (b) the kernel kills it for memory (a route
+  that loads a whole table: `lane_observations` has 352 k rows and one session sat "idle in transaction" on it);
+  (c) a crash. And what the 76 tracebacks are. **No fix is chosen before X2.**
+- **MY OWN FAULTS IN X1:** the nginx section printed nothing — my "not readable" message was piped into the
+  `grep` that follows it and dropped; and `head -14` cut the container list before `brotherbot-db-1`. X2 reads
+  both again. Also witnessed and to be read: the box's checkout has **1 changed file** and its head is `f2f8098`
+  (one docs-only merge behind) — an update block would refuse on that file; X2 names it.
+- **5.236's key change is confirmed as real but small:** 131,711 requests were 131,711 UPDATEs of two key rows.
+
+**OPEN, in order:** SHYAM — **X2** (one paste) · then the release X2 points to, merged on his standing word, and its
+update block.
+
 ## 2026-12-01 — SHYAM: "app signalmash most time 504 Gateway Time-out … check every code and solve … sorry i distroy system maybe"
 
 - **Nothing here says the system is destroyed.** A 504 is nginx giving up on a slow app; no data is lost by it.
