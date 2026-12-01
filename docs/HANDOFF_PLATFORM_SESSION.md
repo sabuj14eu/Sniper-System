@@ -1510,6 +1510,94 @@ this is the summary a window working on anything else needs.
 - **GitHub's CI has not run since 21:44 UTC** (jobs end in two seconds with no runner). Until it runs, "tests
   pass" means the local run of the same command, and every pull request says so.
 
+## 15af. HANDOFF OF 1 DEC 2026 (15:00 UTC) — THE 504s, 5.236 ON THE BOX, 5.237 WAITING. READ THIS ONE FIRST OF THE 15-SERIES
+
+Written at Shyam's request ("maybe better handsoff for new window"). It covers 25 Nov – 1 Dec. The detail is in
+`docs/OPEN_ITEMS.md` (top entries, newest first), `docs/CHANGELOG.md` 5.234–5.237 and the runbook
+(`docs/RUNBOOK_USER_APPROVAL_5223.md`, blocks U1–U2, V1–V2, W1, X1–X2, Y1–Y3, Z1).
+
+**THE STATE, each line with its witness**
+- **Box (Shyam's paste, 1 Dec 14:02 UTC):** branch `claude/quirky-davinci-8wvfxd`, head `e2ef910`, **5.236**. Two
+  containers of this repo now matter: `app` (four web workers, they do NOT sweep) and **`sweeper`** (the minute
+  sweep, its own process, `mem_limit: 3g`, restart). Eleven minutes after the update: 0 worker deaths, 0 pool
+  waits, 0 slow pages in 6,671 requests; web workers about 200 MB each. Docker prints the sweeper "(unhealthy)" —
+  a wrong label of 5.236 (the image's check asks port 8000); the sweeper was sweeping.
+- **5.237** (pull request 145; GitHub's `test` check green; the local suite 2,176 passed): switches that wrong
+  health check off, names background threads in the sweep's memory reading, logs one `SWEEP MEMORY` line a sweep.
+  **Not merged, not on the box.** After its merge: block **Z1** (rebuilds BOTH containers — a snapshot written by
+  one version is read as cold by another, so they must run the same one).
+- **Other windows since 25 Nov (read, not ours):** 5.235 (Terminal v18 signals: a sweeper step copies the
+  Terminal's recalculated Pine fires into `terminal_v18_signals`; page `/terminal-signals`); the Terminal at
+  2.18.1; the SYSTEM AUDIT 2026-11 (brother-developer `docs/audit_2026-11/`, nothing approved); the private box
+  findings of 28 Nov (SSH brute force with password login on, a pending kernel restart — each needs Shyam's
+  go-ahead).
+
+**THE INCIDENT OF 1 DEC, in five lines (the long form is CHANGELOG 5.236)**
+The site answered 504 most of the time. The minute sweep ran as a thread in whichever web worker held a file
+lock; that worker sat at 100 % CPU and gathered 2.3 GB in 26 minutes; uvicorn's supervisor kills a worker that
+does not answer its health ping in 5 s ("Waiting for child process" / "Child process died"); every kill dropped
+the requests it held and passed the lock to its replacement — 85 times in sixty hours. The fix moved the sweep
+out; it did not make the sweep lighter.
+
+**OPEN, in the order a new window should take it**
+1. **Y3 is not pasted.** Whether the sweeper's memory levels off under 3 GB or climbs to it is NOT known.
+   `restarts` above 0 = it climbs. Then read first: the evidence-lab snapshot (545 s, in a background thread of
+   the sweeper, cold after every release) and `live_opps.build_board` (a decision snapshot for every symbol of the
+   core universe, every minute). The first reading ("live_opps.sweep +271 MB") was taken while evidence-lab ran in
+   the same process — it blames nobody yet. After Z1, `docker compose logs sweeper | grep "SWEEP MEMORY"` is the trend.
+2. **Two notes wait to be pasted by Shyam:** `MESSAGE_TO_TERMINAL_2026-12-01.md` (the Terminal reads candles 171
+   times a minute; the calendar route's contract; his question whether v18 "needs activating") and
+   `MESSAGE_TO_BOT_SIDE_2026-12-01.md` (the reporter pushes 106 times a minute; **any push or mirror post between
+   about 25 Nov and 1 Dec 13:50 UTC may have died unanswered about once every 45 minutes** — which senders re-send?).
+3. **From 25 Nov, untouched:** block W1 (the read-only cut of the NRTR EAs' closed plans by the context stated
+   before the outcome — `scripts/ea_context_cut.py`, on the box since 5.236: `docker compose exec -T app nice -n 19
+   python -m scripts.ea_context_cut`) · GROUP S's Pine card reads `Signal.outcome`, dead since 25 Jul — move it to
+   the executors' reports (`decision_events`, kind `executor_outcome`; `v18-`, `PB-`, `SS-` are ONE sender; leave
+   the 45 unmatched out) · on the EA cards say "a win is a level reached, not money" and stop filing `time stop`
+   under no fill · 12 approved Pine signals the brain holds and we do not (ids offered by the bot side) · the 1h
+   candle re-send of 26 Nov: did it run, is its paste waiting for our audit (asked of the bot side).
+4. **Shyam's decisions, not ours:** RADAR and QML on the NRTR EAs' REAL account (32 % of 2,046 and 47 % of 1,875
+   against 50 %) · "session caller council only: yes" for the bot side (16 of 24 executed calls skipped the
+   council) · the plan check and the position card v2 (thought through, not built) · block K (the off-site
+   backup's key) · the audit's items.
+5. **Not ours, recorded so it is not lost:** 539 dead processes under `cryptohunter`, 10 under `stockhunter`
+   (their own unreaped children).
+
+**HOW THIS WORKS NOW — what changed in the habits since §15ae**
+- **This window's merge is refused by the session's permission check (1 Dec).** Do not work around it. Mark the
+  pull request READY (a draft cannot be merged — Shyam tried pull request 145 as a draft and could not) and he
+  presses the green button; or he writes "merge" and the window tries once.
+- **GitHub's own tests run again** (since 1 Dec; they had started no job since 24 Nov). Wait for them before a merge.
+- **The GitHub tools are gone; `gh api` (REST) is the way** (`gh pr …` fails). A new pull request is subscribed
+  automatically — unsubscribe every time (his standing word: no watching, no check-ins).
+- **He runs blocks at once, and several at a time.** Say WHEN a block is to be run ("an hour after …"), or it is
+  run now. He pastes notes between three windows; write each note so it stands alone.
+- **The box's clock and logs are CET (UTC+1).** Long box jobs run detached (the Terminal's habit of 28 Nov).
+- **Tokens are scarce.** Findings and the one next step; no survey.
+
+**FAULTS OF THIS WINDOW, 25 Nov – 1 Dec, so the next one does not repeat them**
+- **A cut made by my own command is a cut I must name before reading what is left.** `head -40` hid the REAL-
+  account EA card (19,944 plans) and I judged RADAR on the demo card's 59; `head -14` hid the database container.
+- **A message piped into a filter is a message deleted.** "not readable" went into the `grep` after it; the nginx
+  section printed nothing, twice, and I read nothing as "no timeouts".
+- **A guess written as a reading:** "the MT5 sensor's losses are BUYs into a fall" — they were SELLs. And PAPER
+  beside the session caller, from the constitution's word — the box showed 24 of its calls executed.
+- **A status from a setting:** the sweeper's Docker health, and before it the admin line that read a switch.
+- **The memory reading that blamed a step** while another thread of the same process was working.
+
+**PASTE THIS AS THE FIRST MESSAGE OF THE NEW WINDOW (it replaces §16's text for now)**
+
+> You are the PLATFORM window for sabuj14eu/Sniper-System (SignalMesh). Read, in this order, before any work:
+> `CLAUDE.md`; `docs/HANDOFF_PLATFORM_SESSION.md` §15af (then §1–§3 for what you own and how Shyam works);
+> the top entries of `docs/OPEN_ITEMS.md`; `docs/CHANGELOG.md` 5.236 and 5.237. State on 1 Dec 2026: the box runs
+> 5.236 (`e2ef910`) with a separate `sweeper` container; 5.237 is pull request 145, not merged. The open question
+> is whether the sweeper's memory levels off (runbook block Y3). Rules that bind you: LIVE BEFORE COMMAND — a
+> read-only block and its paste before any update command; one paste per step, no placeholders, every Linux block
+> starts `cd /srv/brotherbot &&`, name the box, say what correct output looks like and WHEN to run it; never
+> touch the brain's or v7's checkouts; the platform dispatches nothing; you cannot merge — mark the pull request
+> ready and Shyam presses the button; unsubscribe from every pull request; findings first, then code.
+> Start by telling Shyam, in plain words, what you read and the single next step.
+
 ## 16. PASTE THIS AS THE FIRST MESSAGE OF THE NEW WINDOW (written for v5.200, 2026-11-10; the box is at 5.201 — read §15b, and for the two defined jobs use docs/NEXT_WINDOW_PROMPTS.md instead)
 
 > You are continuing the PLATFORM session for the Brother Bot / Sniper System (SignalMesh) — the UI side, plus

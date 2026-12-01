@@ -34,3 +34,10 @@ a 5 s health ping — 85 times in sixty hours, each time with every request it h
 the update of today, **any push or mirror post of yours may have died unanswered about once every 45 minutes.**
 5.236 moves the sweep into its own process. The question on timeouts above matters more now: which of your
 senders re-send after a timeout, and which believe they delivered?
+
+## ADDED 14:30 UTC — 5.236 is on the box (13:50 UTC) and the killing has stopped
+
+Eleven minutes after the update: four web workers of one age at about 200 MB each, 0 worker deaths, 0 waits for a
+database connection, 0 pages slower than 10 s in 6,671 requests. That is eleven minutes, not a day; we will say so
+again after a longer read. `GET /api/v1/news/calendar` is live. If you still see a timeout or a 502 / 504 from us
+after 13:52 UTC on 1 Dec, the route and the minute are worth a line.

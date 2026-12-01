@@ -1,3 +1,23 @@
+## 5.237 — after the 504s: the sweeper no longer reads "unhealthy"; its memory reading names background threads; one memory line a sweep
+
+**No schema change. No migration.** Nothing the sweep does is changed; the web service is not changed at all.
+Only the `sweeper` container needs rebuilding. **NOT merged until Shyam merges it.**
+
+- **Witnessed after 5.236 (Shyam's pastes, 1 Dec 13:50 and 14:02 UTC):** four web workers of one age at about
+  200 MB each, **0 worker deaths, 0 pool waits, 0 slow pages in 6,671 requests**, no dead processes under the
+  master; the app container at 766 MB (it was 3.0-3.5 GB). The 504s' mechanism is gone.
+- **`docker-compose.yml` — `sweeper.healthcheck.disable: true`.** Docker printed `sweeper | running | (unhealthy)`
+  because the image's HEALTHCHECK asks port 8000 for `/readyz` and the sweeper serves no port. A status that can
+  only be wrong is removed; the sweeper's health is its own last report (admin page; watcher `sweep_cadence`).
+- **`sweeper.timed` files a memory gain under the step AND the background threads alive at that moment.** The
+  first reading said `live_opps.sweep +271 MB` (1,677 -> 1,957 MB in one sweep) while the evidence-lab snapshot
+  was computing for 545 s in another thread of the same process — so that step is NOT yet shown to be the cause.
+- **`sweeper_proc.run_once` logs one `SWEEP MEMORY` line a sweep** (seconds, MB before and after, what gained),
+  so the trend over an hour is in `docker compose logs sweeper` without another release.
+- Tests: `tests/test_sweeper_followup_5237.py` (3).
+- **NOT known yet:** whether the sweeper's memory levels off under its 3 GB limit or climbs to it (block Y3
+  reads the container's restart count and its memory now).
+
 ## 5.236 — the 504s: the sweep leaves the web workers and runs in its own process; a worker is no longer killed for a 5 s pause; the economic calendar on a read route
 
 **No schema change. No migration.** No gate, threshold of a lane or engine, recorder, reporter or ingest route

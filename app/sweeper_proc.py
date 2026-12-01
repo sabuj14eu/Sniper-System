@@ -42,6 +42,11 @@ def run_once() -> None:
             sweeper.run_sweep(db)
     finally:
         db.close()
+    last = dict(sweeper.LAST_SWEEP)              # v5.237 — one line a sweep: how long, and the memory before and after
+    if last.get("rss_end_mb") is not None:
+        log.info("SWEEP MEMORY %.0f s · %.0f MB -> %.0f MB · gained: %s", last.get("seconds") or 0,
+                 last.get("rss_start_mb") or 0, last["rss_end_mb"],
+                 ", ".join(f"{k} +{v} MB" for k, v in (last.get("grew") or [])) or "nothing over 1 MB")
 
 
 def loop(stop: threading.Event, pause_s: float = PAUSE_S, once=run_once) -> int:

@@ -212,6 +212,10 @@ def process_status(db, now=None) -> tuple[str, str, str]:
     return "UP", "green", f"its own process (service `sweeper`) · last report {age:.0f} min ago"
 
 
+_QUIET_THREADS = {"MainThread", "sweep-timer"}
+_QUIET_PREFIXES = ("asyncio", "AnyIO", "ThreadPoolExecutor", "pool-", "Thread-", "QueueFeederThread")
+
+
 def rss_mb() -> float | None:
     """This process's resident memory in MB, from /proc (Linux); None where that cannot be read. v5.236 — on
     1 Dec 2026 the worker that ran the sweep was found at 2.3 GB after 26 minutes, and nothing said which step
@@ -255,7 +259,13 @@ def timed(sample_s: float = 1.0):
                 tally[label] += sample_s
                 now_mb = rss_mb()
                 if now_mb is not None and seen["rss"] is not None and now_mb > seen["rss"]:
-                    grew[label] += now_mb - seen["rss"]
+                    # v5.237 — memory is the PROCESS's, and the sweep is not its only thread: the snapshots
+                    # (evidence-lab took 545 s on 1 Dec) compute in background threads of the same process.
+                    # A gain is filed under the step AND the background threads alive at that moment, so a
+                    # step is never blamed alone for memory another thread took.
+                    others = sorted(th.name for th in threading.enumerate()
+                                    if th.ident != me and th.name not in _QUIET_THREADS and not th.name.startswith(_QUIET_PREFIXES))
+                    grew[label + (f" [while {', '.join(others[:3])} ran]" if others else "")] += now_mb - seen["rss"]
                 seen["rss"] = now_mb
             except Exception:                    # noqa: BLE001 — a timer must never be the thing that breaks a sweep
                 return
