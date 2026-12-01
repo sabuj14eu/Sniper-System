@@ -1,3 +1,26 @@
+## 2026-12-01 (19:20 UTC) — 5.238 AND TERMINAL 2.19.0 ARE ON THE BOX (witnessed, block C1 19:17 UTC); the box's memory has no cushion
+
+- **Platform:** head `40b3ba1`, `app 5.238`, `sweeper 5.238`, both running; the three AI tables exist; backup
+  `backups/pre-5.238-20261201-1955.sql.gz` (1.0 GB); `/ai/models.json` answers 302 (wants a login). Proof: Shyam's
+  paste of C1.
+- **Terminal:** head `875ac2d`, running `2.19.0 875ac2d`. Its acceptance run had STARTED and not finished at
+  19:17 UTC (last log line "acceptance inside the terminal container"); 0 FAIL lines so far. **The end of
+  `update-2.19.0.log` is still owed.** ("[1]+ Done" in the shell is `setsid` handing over, not the update ending.)
+- **Before release the AI window was driven in a browser** (5.238 + 2.19.0 on one address, signed in, the provider's
+  reply simulated): add / wrong key "HTTP 401" / good key "OK" / chat on 151 lines of chart data / plan card /
+  scorecard / reload keeps the chat / phone. It found the Models table too wide; now cards (Terminal pull request 47).
+  **NOT tested: a real provider with a real key** — Shyam's first "Test" press is that.
+- **THE BOX (block M1, 19:13 UTC) — recorded because it bounds everything else:** 11,960 MB, **4,270 MB available,
+  swap 0**, 6 cores, load 4.8-6.7, no GPU. Nineteen containers of five projects share it. **AI Helper has been
+  running here for six weeks** (`/home/shyam/ai-helper`, 1.10.2 `4bfd013`: its service, ollama, postgres, qdrant,
+  n8n 326 MB, open-webui 659 MB) with `llama3.2:3b` (2.0 GB), `qwen2.5:7b` (4.7 GB) and `nomic-embed-text` installed;
+  ollama idle at 13 MB, no memory limit on it. **A request that loads the 7B model needs more than the box has
+  free, and with no swap the kernel then kills a process of its choosing — it can be the platform's.** Nothing
+  changed. Shyam's decisions: a memory limit on the ollama container; a swap file; whether n8n and open-webui stay.
+- **My fault, 19:05 UTC:** I described AI Helper from GitHub's default branch (1.0.0 of 7 Sep, "no real model has
+  ever run") as its state. The box runs 1.10.2 with real models. A repository is a document; the box is the state.
+- **OPEN:** the Terminal log's end · a real key in Ask AI → Models → Test · Y3 tomorrow · the three box decisions.
+
 ## 2026-12-01 (18:40 UTC) — AA1, Y3 AND T1 READ BACK (Shyam's pastes of 18:20-18:21 UTC): the box is on 5.237; the sweeper's memory holds, with a thin margin at its peak
 
 - **Box (AA1):** branch `claude/quirky-davinci-8wvfxd`, head `8ecafba`, 0 changed tracked files; `app 5.237`, `sweeper
