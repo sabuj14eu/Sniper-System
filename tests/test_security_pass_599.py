@@ -34,7 +34,7 @@ def test_keys_rotate_without_an_outage(client, user_client):
     from app.models.platform import ApiKey
 
     r = user_client.post("/api-access/keys/new", data={"label": "old reporter", "permissions": "write"}, follow_redirects=False)
-    old_key = r.headers["location"].split("new_key=")[1]
+    old_key = r.text.split("data-new-key>")[1].split("<")[0]
     db = SessionLocal()
     try:
         issued = [x for x in sp.keys_issue(db) if x.get("issued")]

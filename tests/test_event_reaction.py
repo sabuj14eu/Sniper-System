@@ -417,7 +417,7 @@ def test_the_heartbeat_path_canonicalizes_too(client, user_client):
     r = user_client.post("/api-access/keys/new",
                          data={"label": "reporter", "permissions": "write"},
                          follow_redirects=False)
-    key = r.headers["location"].split("new_key=")[1]
+    key = r.text.split("data-new-key>")[1].split("<")[0]
     h = {"Authorization": f"Bearer {key}"}
 
     base = int(utcnow().timestamp()) // 900 * 900 - 900 * 20

@@ -132,7 +132,7 @@ def test_the_heartbeat_route_writes_the_journal(client, user_client):
 
     r = user_client.post("/api-access/keys/new", data={"label": "idj", "permissions": "write"},
                          follow_redirects=False)
-    key = r.headers["location"].split("new_key=")[1]
+    key = r.text.split("data-new-key>")[1].split("<")[0]
     h = {"Authorization": f"Bearer {key}"}
     db = SessionLocal()
     uid = db.query(User).filter_by(phone="+10000000001").first().id

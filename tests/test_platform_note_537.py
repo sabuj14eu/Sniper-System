@@ -135,7 +135,7 @@ def test_updated_at_is_set_on_every_heartbeat_write(client, user_client):
 
     r = user_client.post("/api-access/keys/new", data={"label": "note", "permissions": "write"},
                          follow_redirects=False)
-    key = r.headers["location"].split("new_key=")[1]
+    key = r.text.split("data-new-key>")[1].split("<")[0]
     body = {"account_login": "52901228", "ticket": "NOTE-UPD-1", "symbol": "NOTEGOLD",
             "direction": "BUY", "lots": 0.1, "entry_price": 100.0}
     h = {"Authorization": f"Bearer {key}"}

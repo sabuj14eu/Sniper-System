@@ -161,18 +161,27 @@ def users_history(request: Request, db: Session = Depends(get_db), user: User = 
 
 @router.get("/users/{uid}")
 def user_detail(uid: int, request: Request, db: Session = Depends(get_db), user: User = Depends(admin_user)):
-    from app.services.user_admin import data_tables, footprint, live_keys
-
     target = db.get(User, uid)
     if target is None:
         raise HTTPException(404)
+    return _user_detail_page(request, db, user, target, msg=request.query_params.get("msg"))
+
+
+def _user_detail_page(request: Request, db: Session, user: User, target: User, msg: str | None = None,
+                      temp_password: str = ""):
+    """The user page. `temp_password` is the one-time value of a password
+    reset (v5.239, audit API-02): it is rendered in the body of the POST
+    that made it and travels in no URL, log line or audit detail."""
+    from app.services.user_admin import data_tables, footprint, live_keys
+
+    uid = target.id
     accounts = db.query(MT5Account).filter_by(user_id=uid).all()
     subs = db.query(Subscription).filter_by(user_id=uid).order_by(Subscription.id.desc()).limit(5).all()
     logs = db.query(AuditLog).filter_by(user_id=uid).order_by(AuditLog.id.desc()).limit(30).all()
     plans = db.query(Plan).order_by(Plan.sort_order).all()
     fp = footprint(db, uid)
     return _page(request, "user_detail", user, "users", target=target, accounts=accounts,
-                 subs=subs, logs=logs, plans=plans, msg=request.query_params.get("msg"),
+                 subs=subs, logs=logs, plans=plans, msg=msg, temp_password=temp_password,
                  decider=db.get(User, target.approval_by_id) if target.approval_by_id else None,
                  footprint=fp, owns=data_tables(fp) + live_keys(db, uid),
                  sessions_live=db.query(UserSession).filter_by(user_id=uid, revoked=False).count(),
@@ -219,6 +228,7 @@ def user_action(
         return RedirectResponse("/admin/users?msg=" + quote("DELETED — " + out["summary"]), status_code=302)
 
     msg = "Done"
+    temp = ""
     if action == "ban":
         target.is_banned = True
     elif action == "unban":
@@ -226,7 +236,7 @@ def user_action(
     elif action == "reset_password":
         temp = secrets.token_urlsafe(8)
         target.password_hash = hash_password(temp)
-        msg = f"Temporary password: {temp} (share it over a secure channel)"
+        msg = "Password reset"
     elif action == "reset_2fa":
         target.totp_enabled = False
         target.totp_secret = ""
@@ -265,6 +275,13 @@ def user_action(
     audit(db, "admin_user_action", f"{action} {value}".strip(), user_id=uid,
           actor=f"admin:{user.id}", request=request, commit=False)
     db.commit()
+    if temp:
+        # v5.239 (API-02): the temporary password used to ride this redirect
+        # inside `?msg=`, i.e. into the access log. It is shown in this
+        # response instead, once; a reload of the user page does not have it.
+        resp = _user_detail_page(request, db, user, target, msg=msg, temp_password=temp)
+        resp.headers["Cache-Control"] = "no-store"
+        return resp
     return RedirectResponse(f"/admin/users/{uid}?msg={msg}", status_code=302)
 
 

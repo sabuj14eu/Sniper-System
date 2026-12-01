@@ -18,7 +18,7 @@ LOGIN = "52901228"
 def _key(user_client):
     r = user_client.post("/api-access/keys/new", data={"label": "attr", "permissions": "write"},
                          follow_redirects=False)
-    return r.headers["location"].split("new_key=")[1]
+    return r.text.split("data-new-key>")[1].split("<")[0]
 
 
 def _signal(client, sid, symbol="ATTRGOLD", direction="BUY", system="v18"):

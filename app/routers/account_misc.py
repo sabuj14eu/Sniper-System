@@ -28,6 +28,18 @@ def _page(request: Request, name: str, user: User, active: str, **ctx):
     return templates.TemplateResponse(request, f"dash/{name}.html", {"user": user, "active": active, **ctx})
 
 
+def _once(resp):
+    """v5.239 (audit API-02) — a page that carries a ONE-TIME SECRET (a new
+    API key, a TOTP seed) is the body of the POST that minted it, never the
+    target of a redirect: a 302 puts the value in a URL, and uvicorn's
+    access log, the browser history and any pasted `docker compose logs`
+    keep URLs. No store is involved (the app runs four workers, so memory in
+    one would be invisible to the next request) — the value exists in this
+    one response and nowhere else. `no-store` keeps it out of caches too."""
+    resp.headers["Cache-Control"] = "no-store"
+    return resp
+
+
 # --- support ---------------------------------------------------------------
 
 
@@ -87,15 +99,19 @@ def downloads_page(request: Request, user: User = Depends(current_user)):
 # --- API keys & webhooks ---------------------------------------------------
 
 
-@router.get("/api-access")
-def api_page(request: Request, db: Session = Depends(get_db), user: User = Depends(current_user)):
+def _api_page(request: Request, db: Session, user: User, new_key: str | None = None):
     keys = db.query(ApiKey).filter_by(user_id=user.id).order_by(ApiKey.id.desc()).all()
     logs = (
         db.query(WebhookLog).filter_by(user_id=user.id)
         .order_by(WebhookLog.id.desc()).limit(30).all()
     )
-    return _page(request, "api", user, "api", keys=keys, logs=logs,
-                 new_key=request.query_params.get("new_key"))
+    return _page(request, "api", user, "api", keys=keys, logs=logs, new_key=new_key)
+
+
+@router.get("/api-access")
+def api_page(request: Request, db: Session = Depends(get_db), user: User = Depends(current_user)):
+    # v5.239 (API-02): the query string is no longer read — a key is never in a URL.
+    return _api_page(request, db, user)
 
 
 @router.post("/api-access/keys/new")
@@ -106,8 +122,9 @@ def api_key_new(request: Request, label: str = Form(""), permissions: str = Form
                   permissions=["read", "write"] if permissions == "write" else ["read"]))
     audit(db, "api_key_created", label, user_id=user.id, request=request, commit=False)
     db.commit()
-    # Shown once — only the hash is stored.
-    return RedirectResponse(f"/api-access?new_key={full}", status_code=302)
+    # Shown once — only the hash is stored. v5.239 (API-02): shown in THIS
+    # response's body; it used to ride a redirect as `?new_key=`.
+    return _once(_api_page(request, db, user, new_key=full))
 
 
 @router.post("/api-access/keys/{key_id}/revoke")
@@ -134,8 +151,7 @@ def audit_page(request: Request, page: int = 1, db: Session = Depends(get_db), u
 # --- security --------------------------------------------------------------
 
 
-@router.get("/security")
-def security_page(request: Request, db: Session = Depends(get_db), user: User = Depends(current_user)):
+def _security_page(request: Request, db: Session, user: User, pending_secret: str = "", msg: str | None = None):
     sessions = (
         db.query(UserSession).filter_by(user_id=user.id, revoked=False)
         .order_by(UserSession.last_seen_at.desc()).all()
@@ -145,11 +161,16 @@ def security_page(request: Request, db: Session = Depends(get_db), user: User = 
         .filter(AuditLog.user_id == user.id, AuditLog.action.in_(["login", "login_failed"]))
         .order_by(AuditLog.id.desc()).limit(20).all()
     )
-    pending_secret = request.query_params.get("totp_setup", "")
     return _page(request, "security", user, "security", sessions=sessions, logins=logins,
                  pending_secret=pending_secret,
                  pending_uri=totp_uri(pending_secret, user.primary_contact) if pending_secret else "",
-                 msg=request.query_params.get("msg"))
+                 msg=msg)
+
+
+@router.get("/security")
+def security_page(request: Request, db: Session = Depends(get_db), user: User = Depends(current_user)):
+    # v5.239 (API-02): `?totp_setup=` is no longer read — a TOTP seed is never in a URL.
+    return _security_page(request, db, user, msg=request.query_params.get("msg"))
 
 
 @router.post("/security/password")
@@ -171,8 +192,10 @@ def change_password(
 
 
 @router.post("/security/2fa/start")
-def totp_start(user: User = Depends(current_user)):
-    return RedirectResponse(f"/security?totp_setup={generate_totp_secret()}", status_code=302)
+def totp_start(request: Request, db: Session = Depends(get_db), user: User = Depends(current_user)):
+    # v5.239 (API-02): the seed is rendered in this response and carried on
+    # to /confirm in the form body, as before — never in a URL.
+    return _once(_security_page(request, db, user, pending_secret=generate_totp_secret()))
 
 
 @router.post("/security/2fa/confirm")
@@ -184,7 +207,7 @@ def totp_confirm(
     user: User = Depends(current_user),
 ):
     if not verify_totp(secret, code.strip()):
-        return RedirectResponse(f"/security?totp_setup={secret}&msg=Wrong code, try again", status_code=302)
+        return _once(_security_page(request, db, user, pending_secret=secret, msg="Wrong code, try again"))
     user.totp_secret = secret
     user.totp_enabled = True
     audit(db, "2fa_enabled", "TOTP", user_id=user.id, request=request, commit=False)

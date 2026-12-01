@@ -30,7 +30,7 @@ def _ev(client, sid, event, plan_status, status, outcome="", kind="QML", tf="5",
 def api(user_client):
     r = user_client.post("/api-access/keys/new", data={"label": "ea-perf", "permissions": ""},
                          follow_redirects=False)
-    return {"Authorization": f"Bearer {r.headers['location'].split('new_key=')[1]}"}
+    return {"Authorization": f"Bearer {r.text.split('data-new-key>')[1].split('<')[0]}"}
 
 
 def test_journal_events_fold_into_one_row_per_plan_with_a_timeline(client):

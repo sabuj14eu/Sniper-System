@@ -173,7 +173,7 @@ def test_brain_webhook_mirror(client):
 def test_api_key_flow(user_client):
     r = user_client.post("/api-access/keys/new", data={"label": "test", "permissions": "write"},
                          follow_redirects=False)
-    key = r.headers["location"].split("new_key=")[1]
+    key = r.text.split("data-new-key>")[1].split("<")[0]
     assert key.startswith("bb_")
 
     api = {"Authorization": f"Bearer {key}"}
