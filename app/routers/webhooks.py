@@ -427,14 +427,92 @@ async def brain_signal(
         # the approved accounts, whatever Telegram answered (403, 400, 429, a
         # timeout) and even when nobody had a bot. "sent" is now written only
         # when every attempted send was accepted by the Bot API.
+        # v5.240 (audit TG-01) — STALE SIGNAL ≠ current opportunity. A backfill
+        # or a replay is stored above exactly as before, but it is not a new
+        # alert: `alert_freshness` reads the signal's OWN time from the payload.
+        fresh = alert_freshness(payload, sig.created_at)
+        if not fresh["alert"]:
+            db.add(SignalEvent(signal_id=sig.id, stage="telegram_skipped",
+                               detail=f"not alerted (no in-app alert, no Telegram) — {fresh['why']}",
+                               payload={"recipients": len(recipients), "attempted": 0, "accepted": 0,
+                                        "failed": 0, "not_attempted": len(recipients), "failures": {},
+                                        "freshness": fresh}))
+            db.commit()
+            return {"ok": True, "signal_id": signal_id, "stored": True}
         outcomes = [notify_user(db, u.id, "trade_opened", f"{sig.direction} {sig.symbol}",
                                 format_signal_message(sig), telegram_event=event, commit=False)
                     for u in recipients]
         stage, detail, counts = telegram_fanout_record(len(recipients), outcomes)
-        db.add(SignalEvent(signal_id=sig.id, stage=stage, detail=detail, payload=counts))
+        db.add(SignalEvent(signal_id=sig.id, stage=stage, detail=f"{detail} · {fresh['why']}",
+                           payload={**counts, "freshness": fresh}))
         db.commit()
 
     return {"ok": True, "signal_id": signal_id, "stored": True}
+
+
+# v5.240 (audit TG-01) — the payload keys that carry a signal's OWN time, in
+# the order they are believed. `fired_at` is when the sensor spoke (Pine via
+# the v18 mirror; the EAs); `ts` / `timestamp` is the sender's event time, the
+# same key this ingest already reads as `DecisionEvent.event_time` (the brain's
+# re-mirror tool sets it to the ORIGINAL decision time, the v7 backfill to the
+# trade's). The v7 live mirror sends none of them.
+OWN_TIME_KEYS = ("fired_at", "ts", "timestamp")
+
+
+def alert_freshness(payload: dict, received_at) -> dict:
+    """Is this newly stored approved signal a CURRENT opportunity that may be
+    alerted as new? (audit TG-01; Freshness Law: STALE SIGNAL ≠ current
+    opportunity.) Decides the alert only — never what is stored.
+
+    * own time older than the platform's one signal lifecycle
+      (`planner.SIGNAL_FRESH_H`, read here, never re-decided) → no alert;
+    * the sender marks the row `backfill` (the same reading of that key as the
+      DecisionEvent re-dating in `brain_signal`) → no alert: history by the
+      sender's own word;
+    * NO own time in the payload → alerted exactly as before, and the record
+      says the age was not checked. A missing time is never guessed.
+
+    KNOWN CLOCK FAULT (audit EA-03 / DB-16): the EA senders stamp `fired_at`
+    with broker server wall-clock labelled as UTC — 2-3 h AHEAD of the truth.
+    A fresh signal therefore reads 2-3 h "in the future" (a negative age: not
+    stale, alerted), and a 2-3 h error in either direction is far inside the
+    12 h window, so the skew cannot suppress a genuinely fresh alert. The
+    price is the other edge: a row stamped ahead is refused 2-3 h later than
+    its true age. The stamp is NOT corrected here — that would be guessing
+    an offset from one witness (A CLOCK NEEDS TWO WITNESSES)."""
+    from app.routers.planner import SIGNAL_FRESH_H
+    from app.services.market_time import aware
+
+    received = aware(received_at) if received_at is not None else utcnow()
+    own, field = None, ""
+    for key in OWN_TIME_KEYS:
+        own = parse_event_ts(payload.get(key))
+        if own is not None:
+            field = key
+            break
+    backfill = bool(payload.get("backfill"))
+    age_h = None if own is None else round((received - own).total_seconds() / 3600, 2)
+    out = {"alert": True, "own_time": own.isoformat() if own else None, "own_time_field": field,
+           "received_at": received.isoformat(), "age_h": age_h, "fresh_h": SIGNAL_FRESH_H,
+           "backfill": backfill}
+    stamps = (f"{field} {own:%Y-%m-%d %H:%M} UTC, received {received:%Y-%m-%d %H:%M} UTC"
+              if own else f"received {received:%Y-%m-%d %H:%M} UTC")
+    if own is not None and age_h > SIGNAL_FRESH_H:
+        out["alert"] = False
+        out["why"] = (f"the signal fired {age_h:.1f} h before it was received ({stamps}); a signal "
+                      f"older than {SIGNAL_FRESH_H} h is stored as history, not alerted as new"
+                      + (" · the sender marked it backfill" if backfill else ""))
+    elif backfill:
+        out["alert"] = False
+        out["why"] = ("the sender marked it backfill: stored as history, not alerted as new ("
+                      + (f"fired {age_h:.1f} h before receipt; " if own else "no fire time of its own in the payload; ")
+                      + stamps + ")")
+    elif own is None:
+        out["why"] = ("the sender gave no fire time of its own (no fired_at, ts or timestamp): "
+                      f"age not checked, alerted on receipt ({stamps})")
+    else:
+        out["why"] = f"signal fired {age_h:.1f} h before receipt ({stamps}; alerted while ≤ {SIGNAL_FRESH_H} h)"
+    return out
 
 
 def telegram_fanout_record(recipients: int, outcomes: list) -> tuple[str, str, dict]:

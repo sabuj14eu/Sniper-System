@@ -13,7 +13,9 @@ from app.models.trading import CopierLink, MT5Account, VPSStatus
 from app.models.user import User, utcnow
 from app.security import decrypt_secret, encrypt_secret
 from app.services.audit import audit
+from app.services import public_status
 from app.services.billing import current_plan
+from app.services.engineering import HEARTBEAT_STALE_MIN
 from app.templating import templates
 
 router = APIRouter(tags=["accounts"])
@@ -28,6 +30,23 @@ def _own_account(db: Session, user: User, account_id: int) -> MT5Account:
     if acc is None or acc.user_id != user.id:
         raise HTTPException(404, "Account not found")
     return acc
+
+
+def _account_holds(db: Session, acc: MT5Account) -> dict:
+    """v5.240 (audit DB-06) — every row that hangs off an MT5 account: the
+    trades (the ONLY ORM cascade from the account: `MT5Account.trades`,
+    all + delete-orphan) and the copier links (two plain foreign keys — no
+    cascade, so a delete fails on Postgres and leaves a dangling link on
+    SQLite). Counted in the database, every status."""
+    from sqlalchemy import or_
+
+    from app.models.trading import Trade
+
+    q = db.query(Trade).filter(Trade.account_id == acc.id)
+    return {"trades": q.count(),
+            "live": q.filter(Trade.status.in_(("open", "pending"))).count(),
+            "copier_links": db.query(CopierLink).filter(or_(CopierLink.master_account_id == acc.id,
+                                                            CopierLink.slave_account_id == acc.id)).count()}
 
 
 # --- MT5 -------------------------------------------------------------------
@@ -116,10 +135,33 @@ def mt5_action(
         # Mark a pending test; the executor agent reports back via heartbeat.
         acc.status = "active" if acc.password_enc else "error"
     elif action == "delete":
+        # v5.240 (audit DB-06) — the journal is the truth (Iron Rule 5) and
+        # `MT5Account.trades` cascades: deleting the account deleted every
+        # trade under it, notes and signal attribution included. An account
+        # that holds anything is NOT deleted; the refusal is on the audit log.
+        held = _account_holds(db, acc)
+        if held["trades"] or held["copier_links"]:
+            from urllib.parse import quote
+
+            ident = f"account #{acc.id} {acc.broker}/{acc.login} ({acc.account_name})"
+            parts = []
+            if held["trades"]:
+                parts.append(f"{held['trades']} trade(s) in the journal ({held['live']} open or pending)")
+            if held["copier_links"]:
+                parts.append(f"{held['copier_links']} copier link(s)")
+            audit(db, "mt5_connect", f"delete REFUSED {ident} — holds {' and '.join(parts)}; nothing was deleted or changed",
+                  user_id=user.id, request=request)
+            return RedirectResponse("/mt5?error=" + quote(
+                f"NOT DELETED — {acc.account_name} (login {acc.login}) holds {' and '.join(parts)}. "
+                "Deleting the account would delete them, and the journal is never deleted from this page. "
+                "To take the account out of use press Deactivate: it stays on record with its history."
+                + (" Remove its copier link(s) on the Copier page first." if held["copier_links"] else "")),
+                status_code=302)
         db.delete(acc)
     else:
         raise HTTPException(400, "Unknown action")
-    audit(db, "mt5_connect", f"{action} account #{account_id}", user_id=user.id, request=request, commit=False)
+    audit(db, "mt5_connect", f"{action} account #{account_id} {acc.broker}/{acc.login} ({acc.account_name})",
+          user_id=user.id, request=request, commit=False)
     db.commit()
     return RedirectResponse("/mt5", status_code=302)
 
@@ -328,7 +370,13 @@ async def sms_save(request: Request, db: Session = Depends(get_db), user: User =
 @router.get("/vps")
 def vps_page(request: Request, db: Session = Depends(get_db), user: User = Depends(current_user)):
     vps = db.query(VPSStatus).filter_by(user_id=user.id).first()
-    return _page(request, "vps", user, "vps", vps=vps, now=utcnow())
+    now = utcnow()
+    # UI-03 (v5.240): what the row says is shown as CURRENT only while its
+    # heartbeat is inside engineering.HEARTBEAT_STALE_MIN — the window the
+    # engineering board judges the same row by (via public_status.judge).
+    hb = public_status.judge(None, vps.updated_at if vps else None, now)
+    return _page(request, "vps", user, "vps", vps=vps, now=now, hb=hb,
+                 window_min=HEARTBEAT_STALE_MIN)
 
 
 @router.post("/vps/restart")

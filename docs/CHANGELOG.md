@@ -1,3 +1,58 @@
+## 5.240 — audit batch 2: a READY plan no longer survives its stop (SE-01); old signals are not alerted as new (TG-01); admin and VPS health from heartbeats (UI-02, UI-03); each user sees only their own exposure (RM-05); an account that holds trades is not deleted (DB-06)
+
+**No schema change. No migration.** No frozen engine, gate threshold, lane entry/exit, outcome recorder or risk limit
+changes; nothing is deleted or edited in the database. Deploy: runbook block **AC1** (rebuilds `app` and `sweeper`).
+**Approval:** Shyam's word of 1 Dec (19:37 and 19:50 UTC), as recorded under 5.239. Each fix has a regression test
+that FAILS on 5.239. Register: sabuj14eu/brother-developer `docs/audit_2026-11/`.
+
+- **SE-01 — READY is checked against the plan's own stop.** New read model `services/plan_validity`, called as the
+  last step of the path that used to return READY (`planner._standing`): every stored CLOSED 15m bar since the plan
+  was made is read (`closed_only`); BUY `low ≤ SL` / SELL `high ≥ SL` → **INVALIDATED** with the bar and its price,
+  and the plan carries no levels. A window that is not fully stored → **WAIT, "stop state UNKNOWN"** — never READY on
+  missing candles (Freshness Law). **The order type is decided ONCE**, from the last bar closed when the plan was
+  made, and no longer flips LIMIT↔STOP with the live price; the traded-through guard in `live_opps` can therefore
+  fire now. A display-only gate row `STOP_INTACT` is appended to the plan's gate trace.
+  **What will be seen:** fewer READY plans (the audit measured up to 57 % of v18's approved plans with a stop touch
+  inside the 12 h window); `decision.status` on `/api/v1/market/snapshot` can read `"INVALIDATED"`; at the deploy a
+  live PINE row stored under the old order-type key ends once with "order type changed", and rows price has traded
+  through leave the board with their reason.
+  **NOT changed, on purpose (Shyam's decision owed):** the AI research lane's recorder (`ai_analyst.bot_snapshot`,
+  `maybe_auto_rounds`) reads the plan AS COMPUTED BEFORE this check (`plan["_as_recorded"]`), so the recorded
+  bot-lane population and what the frozen `_resolve` scores are exactly what they were — which means that record
+  still says READY for a stopped-out plan. Limits: bid bars (a SELL stop triggers on the ask); the bar the plan was
+  made in counts; holes are judged by `terminal_v18._gap_ok`. NOT done: SE-03/04/05, TP1-before-fill, the AI lane's
+  own order-type flip, the readers that judge the Signal directly (`alignment`, `market_map`, `signal_lifecycle`).
+- **TG-01 — a signal that fired more than 12 h ago is stored, not alerted.** `webhooks.alert_freshness` reads the
+  payload's OWN time (`fired_at`, then `ts`, then `timestamp`) against `planner.SIGNAL_FRESH_H` (imported): older →
+  no in-app alert and no Telegram, one `telegram_skipped` row with the reason and both timestamps. No own time →
+  alerted as before and the row says none was given (never guessed). A payload the sender marks `backfill` is
+  history even without a time. A 2-3 h broker-clock skew (EA-03) does not suppress a fresh alert — tested both ways.
+  The Telegram message now prints **"Fired (sender's own stamp)"** and **"Received"** as two named lines when they
+  differ by more than a minute ("Time:" alone was the receive time).
+- **UI-02 — `/admin`, `/admin/servers`, `/admin/brokers`** judge health with the public page's `judge` (15 min,
+  `engineering.HEARTBEAT_STALE_MIN`): STALE with its age, UNKNOWN when never reported; the summary line is counted
+  from judged states; stored cpu/ram/latency are shown only for a LIVE row (they were seed-random); heartbeat
+  times carry year and UTC. **On the box the operator's landing page goes from green to grey/amber — true.**
+- **UI-03 — `/vps` shows "EA running / MT5 running" in green only inside the same 15 min window** the engineering
+  board uses; older = STALE with age, the old values in grey as "last reported"; never reported = UNKNOWN (it used
+  to print red "stopped" and 0 % for a row no agent had ever written). Page and board agree at 14 and 16 minutes.
+- **RM-05 — exposure on `/desk`, `/live`, `/live/journal`, `/three-lane` is the reader's own.** `live_opps.
+  user_exposure` scopes accounts and trades by user IN THE QUERY; `mt5_exposure` (platform-wide) is unchanged and
+  stays the sweeper's read — session cards, the live board's Telegram reconcile and every gate compute what they
+  computed (asserted row for row). **A user with no MT5 account now reads "MT5 UNKNOWN" and BLOCKED on their own
+  pages** (before, they inherited the operator's state): fail-closed, and a product decision for Shyam.
+- **DB-06 — `POST /mt5/{id}/delete` refuses an account that holds a trade or a copier link**, says how many, writes
+  the refusal to the audit log with the actor, and points to Deactivate. An empty account is deleted as before.
+  Limit: Deactivate is weak — a running reporter's heartbeat sets the status back; a soft-delete column is the
+  schema option, not done.
+- Tests: `test_audit_se01_5240.py` (10), `test_audit_tg01_5240.py` (12), `test_audit_ui02_5240.py` (15),
+  `test_audit_ui03_5240.py` (10), `test_audit_rm05_5240.py` (9), `test_audit_db06_5240.py` (4).
+- **Found by this batch and left open (OPEN_ITEMS):** `mgmt.panel` is a second cross-tenant read on `/desk` and
+  `/chart` and feeds decision facts; the live-opportunity Telegram alert carries platform-wide account names and
+  lots; stored session cards size lots from the platform's first master balance; `/api/v1/evidence/context`
+  answers platform-wide; `dashboard.html` shows a trade latency with no age; no node or broker heartbeat sender
+  exists, so those rows can never read LIVE.
+
 ## 5.239 — audit batch 1: seven things the platform said or stored that were not true (TG-02, DB-02, MD-01, UI-01, RM-01, API-02, RC-10) and the seeder's production guard (DB-17, code half)
 
 **No schema change. No migration.** No gate, threshold, lane, engine, recorder or risk limit changes; nothing is

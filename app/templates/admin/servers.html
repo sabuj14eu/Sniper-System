@@ -1,18 +1,22 @@
 {% extends "admin/_base.html" %}
-{% from "_macros.html" import field, status_badge %}
+{% from "_macros.html" import field, badge %}
 {% block content %}
 <h1 class="text-2xl font-bold text-white mb-1">Server Management</h1>
-<p class="text-sm text-slate-500 mb-6">Status comes from node heartbeats (Iron Rule: green endpoints prove nothing).</p>
+{# UI-02 (v5.240): rows are judged by services/public_status — the stored
+   word and the stored metrics are shown only beside a heartbeat reported
+   inside the window. #}
+<p class="text-sm text-slate-500 mb-6">A node is shown with a health word and metrics only while it has reported a heartbeat in the last {{ health.window_min }} minutes. An older heartbeat reads STALE with its age; a node that never reported reads UNKNOWN. STALE and UNKNOWN are not "ok". As of {{ health.as_of }}.</p>
 <div class="grid lg:grid-cols-3 gap-6">
 <div class="lg:col-span-2 bg-slate-900 border border-slate-800 rounded-xl overflow-x-auto">
 <table class="data w-full">
 <tr><th>Node</th><th>Role</th><th>Status</th><th>Metrics</th><th>Last heartbeat</th></tr>
 {% for n in nodes %}
-<tr>
+{% set h = health.by_id[n.id] %}
+<tr data-node="{{ n.name }}" data-state="{{ h.state }}">
   <td class="font-semibold">{{ n.name }}</td><td class="uppercase text-xs">{{ n.role }}</td>
-  <td>{{ status_badge(n.status) }}</td>
-  <td class="text-xs">{% for k, v in n.metrics.items() %}{{ k }}={{ v }} {% endfor %}</td>
-  <td>{{ n.last_heartbeat_at.strftime('%m-%d %H:%M:%S') if n.last_heartbeat_at else 'never' }}</td>
+  <td>{{ badge(h.label, h.tone) }}</td>
+  <td class="text-xs">{% if h.state == 'LIVE' %}{% for k, v in n.metrics.items() %}{{ k }}={{ v }} {% endfor %}{% else %}—{% endif %}</td>
+  <td class="text-xs">{{ n.last_heartbeat_at.strftime('%Y-%m-%d %H:%M:%S UTC') if n.last_heartbeat_at else 'never' }}<div class="text-slate-500">{{ h.detail }}</div></td>
 </tr>
 {% else %}<tr><td colspan="5" class="text-center text-slate-500 py-6">No nodes registered.</td></tr>{% endfor %}
 </table>

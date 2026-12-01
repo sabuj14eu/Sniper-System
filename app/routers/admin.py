@@ -31,6 +31,7 @@ from app.models.platform import (
 from app.models.trading import MarketBias, MT5Account, Signal, Trade
 from app.models.user import AuditLog, ConsentLog, User, UserSession, utcnow
 from app.security import create_session_token, hash_password
+from app.services import public_status
 from app.services.audit import audit
 from app.services.notify import notify_user
 from app.templating import templates
@@ -75,7 +76,9 @@ def admin_dashboard(request: Request, db: Session = Depends(get_db), user: User 
     }
     nodes = db.query(ServerNode).all()
     recent_signals = db.query(Signal).order_by(Signal.created_at.desc()).limit(8).all()
+    # UI-02 (v5.240): the badge is judged from the heartbeat, not the stored word.
     return _page(request, "dashboard", user, "dashboard", stats=stats, nodes=nodes,
+                 health=public_status.judge_rows(nodes, now),
                  recent_signals=recent_signals, pending_rows=_pending_rows(db))
 
 
@@ -605,7 +608,9 @@ def engineering_decide(public_id: str, request: Request,
 @router.get("/brokers")
 def brokers_page(request: Request, db: Session = Depends(get_db), user: User = Depends(admin_user)):
     brokers = db.query(Broker).all()
-    return _page(request, "brokers", user, "brokers", brokers=brokers)
+    # UI-02 (v5.240): Broker has no heartbeat column -> every row judges UNKNOWN.
+    return _page(request, "brokers", user, "brokers", brokers=brokers,
+                 health=public_status.judge_rows(brokers))
 
 
 @router.post("/brokers/save")
@@ -762,7 +767,10 @@ def engine_page(request: Request, db: Session = Depends(get_db), user: User = De
 @router.get("/servers")
 def servers_page(request: Request, db: Session = Depends(get_db), user: User = Depends(admin_user)):
     nodes = db.query(ServerNode).order_by(ServerNode.role).all()
-    return _page(request, "servers", user, "servers", nodes=nodes, now=utcnow())
+    now = utcnow()
+    # UI-02 (v5.240): the badge is judged from the heartbeat, not the stored word.
+    return _page(request, "servers", user, "servers", nodes=nodes, now=now,
+                 health=public_status.judge_rows(nodes, now))
 
 
 @router.post("/servers/save")
