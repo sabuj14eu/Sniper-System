@@ -84,6 +84,27 @@ def judge(stored: str | None, heartbeat_at: datetime | None, now: datetime | Non
             "detail": f"heartbeat {age_text(age)} ago", "healthy": word == "ok"}
 
 
+def judge_rows(rows, now: datetime | None = None) -> dict:
+    """The operator pages' read model (audit UI-02, v5.240): the SAME
+    `judge`, keyed by row id, for /admin, /admin/servers, /admin/brokers.
+
+    `rows` are ServerNode or Broker objects. A Broker has no heartbeat
+    column, so `getattr(..., None)` hands judge() None and it reads
+    UNKNOWN — the public page's rule, not a second one. `summary` is
+    counted from the JUDGED states, never from the stored words.
+    """
+    now = aware(now) if now else utcnow()
+    by_id = {r.id: judge(getattr(r, "status", None) or getattr(r, "health", None),
+                         getattr(r, "last_heartbeat_at", None), now) for r in rows}
+    states = [j["state"] for j in by_id.values()]
+    summary = {"total": len(states),
+               "healthy": sum(1 for j in by_id.values() if j["healthy"]),
+               "live": states.count(LIVE), "stale": states.count(STALE),
+               "unknown": states.count(UNKNOWN), "invalid": states.count(INVALID)}
+    return {"by_id": by_id, "summary": summary, "window_min": HEARTBEAT_STALE_MIN,
+            "as_of": now.strftime("%Y-%m-%d %H:%M UTC")}
+
+
 def build(db: Session, now: datetime | None = None) -> dict:
     now = aware(now) if now else utcnow()
     nodes = [{"name": n.name, "role": n.role, **judge(n.status, n.last_heartbeat_at, now)}

@@ -1,18 +1,22 @@
 {% extends "admin/_base.html" %}
-{% from "_macros.html" import field, status_badge, badge %}
+{% from "_macros.html" import field, badge %}
 {% block content %}
 <h1 class="text-2xl font-bold text-white mb-6">Broker Management</h1>
 <div class="grid lg:grid-cols-3 gap-6">
 <div class="lg:col-span-2 bg-slate-900 border border-slate-800 rounded-xl overflow-x-auto">
   <table class="data w-full">
   <tr><th>Broker</th><th>Servers</th><th>Symbols</th><th>Latency</th><th>Health</th><th></th></tr>
+  {# UI-02 (v5.240): Broker has no heartbeat column, so services/public_status
+     judges every row UNKNOWN; the stored health word and latency are shown
+     only for a LIVE row, which cannot exist until a broker heartbeat does. #}
   {% for b in brokers %}
-  <tr>
+  {% set h = health.by_id[b.id] %}
+  <tr data-broker="{{ b.name }}" data-state="{{ h.state }}">
     <td class="font-semibold">{{ b.name }} {% if not b.active %}{{ badge('disabled','red') }}{% endif %}</td>
     <td class="text-xs">{{ b.servers|join(', ') or '—' }}</td>
     <td class="text-xs max-w-[200px] truncate">{{ b.supported_symbols|join(', ') or '—' }}</td>
-    <td>{{ (b.latency_ms|round|int ~ ' ms') if b.latency_ms else '—' }}</td>
-    <td>{{ status_badge(b.health) }}</td>
+    <td>{{ (b.latency_ms|round|int ~ ' ms') if h.state == 'LIVE' and b.latency_ms else '—' }}</td>
+    <td>{{ badge(h.label, h.tone) }} <span class="text-xs text-slate-500">{{ h.detail }}</span></td>
     <td><form method="post" action="/admin/brokers/{{ b.id }}/toggle">
       <button class="text-xs text-slate-400 hover:text-white">{{ 'disable' if b.active else 'enable' }}</button></form></td>
   </tr>
@@ -27,7 +31,7 @@
     {{ field('symbols', 'Supported symbols (comma separated)', placeholder='GOLD, SILVER, US100') }}
     <button class="w-full bg-brand hover:bg-brand-dark text-slate-950 font-bold py-2 rounded-xl">Save</button>
   </form>
-  <p class="text-xs text-slate-500 mt-3">Health & latency are updated by monitoring agents, not by hand.</p>
+  <p class="text-xs text-slate-500 mt-3">The platform receives no broker heartbeat, so it has no evidence of broker health or latency: every broker reads UNKNOWN.</p>
 </div>
 </div>
 {% endblock %}

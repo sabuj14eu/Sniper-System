@@ -13,7 +13,9 @@ from app.models.trading import CopierLink, MT5Account, VPSStatus
 from app.models.user import User, utcnow
 from app.security import decrypt_secret, encrypt_secret
 from app.services.audit import audit
+from app.services import public_status
 from app.services.billing import current_plan
+from app.services.engineering import HEARTBEAT_STALE_MIN
 from app.templating import templates
 
 router = APIRouter(tags=["accounts"])
@@ -328,7 +330,13 @@ async def sms_save(request: Request, db: Session = Depends(get_db), user: User =
 @router.get("/vps")
 def vps_page(request: Request, db: Session = Depends(get_db), user: User = Depends(current_user)):
     vps = db.query(VPSStatus).filter_by(user_id=user.id).first()
-    return _page(request, "vps", user, "vps", vps=vps, now=utcnow())
+    now = utcnow()
+    # UI-03 (v5.240): what the row says is shown as CURRENT only while its
+    # heartbeat is inside engineering.HEARTBEAT_STALE_MIN — the window the
+    # engineering board judges the same row by (via public_status.judge).
+    hb = public_status.judge(None, vps.updated_at if vps else None, now)
+    return _page(request, "vps", user, "vps", vps=vps, now=now, hb=hb,
+                 window_min=HEARTBEAT_STALE_MIN)
 
 
 @router.post("/vps/restart")
