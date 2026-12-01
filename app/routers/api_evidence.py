@@ -161,7 +161,8 @@ def evidence_context_feed(symbol: str, lane: str = "intraday", db: Session = Dep
 
     Read with the brain secret there is no user scope: the plan's MT5 placement
     is UNKNOWN in the fact pack. MT5 exposure on the combined card is the
-    platform-wide heartbeat read the page itself uses."""
+    platform-wide heartbeat read (`live_opps.mt5_exposure`, the sweeper's);
+    since v5.240 the /desk page shows its reader's own accounts instead."""
     from app.routers.api_v1 import caller_scope
     from app.routers.intel import _desk_facts, _desk_trend
     from app.services.alignment import RULE as ALIGN_RULE, evidence_alignment

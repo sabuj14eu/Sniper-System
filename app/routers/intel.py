@@ -702,14 +702,15 @@ def three_lane(request: Request, db: Session = Depends(get_db),
         })
 
     from app.services.evidence_integrity import round_snapshot_proof
-    from app.services.live_opps import board as live_board, mt5_exposure
+    from app.services.live_opps import board as live_board, user_exposure
 
     return templates.TemplateResponse(request, "dash/three_lane.html", {
         "user": user, "active": "three_lane", "pine": pine, "auto": auto,
         # v5.82 — ⚡ LIVE OPPORTUNITIES from the SAME snapshots as the lanes
         # below (one build, one truth); the render never sends an alert.
         "live": live_board(snapshots, {r.symbol: r for r in ai_lane}, now,
-                           mt5_exposure(db, list(snapshots), now)),
+                           # v5.240 (audit RM-05): the signed-in user's own accounts only
+                           user_exposure(db, user.id, list(snapshots), now)),
         # v4.52 (order item 8): per-round PROOF that Pine/Bot/AI reference
         # one immutable snapshot — verified from stored JSON, not asserted.
         "snapshot_proof": round_snapshot_proof(records[:50]),
@@ -1059,7 +1060,7 @@ def trade_desk(request: Request, symbol: str = "", brief_error: str = "",
     # v5.25 — 📦 the Market Fact Pack: assembled from the SAME view/mgmt/
     # trend objects this page renders, then checked for contradictions.
     facts = _desk_facts(db, symbol, view, mgmt, trend) if symbol and view else None
-    combined = _desk_combined(db, symbol, facts, view) if symbol else None
+    combined = _desk_combined(db, symbol, facts, view, user.id) if symbol else None
     panel = _desk_panel(db, symbol, view, user.id) if symbol and view else None
     if view:
         _attach_lane_chains(db, symbol, view, combined, panel)
@@ -1892,15 +1893,20 @@ def _attach_lane_chains(db, symbol, view, combined, panel) -> None:
             lane["chain"] = {"rule": "decision-chain-v1", "counted": [f"FAULT: {type(exc).__name__}"], "not_counted": []}
 
 
-def _desk_combined(db, symbol, facts, view=None):
+def _desk_combined(db, symbol, facts, view=None, user_id=None):
     from app.services.combined_context import combined_context, compact
+    from app.services.live_opps import user_exposure
 
     fp = facts if isinstance(facts, dict) and not facts.get("fault") else None
     plan_ready = None
     if isinstance(view, dict) and isinstance(view.get("plan"), dict):
         plan_ready = view["plan"].get("status") == "READY"          # the planner's own word
     try:
-        c = combined_context(db, symbol, fp=fp, plan_ready=plan_ready)
+        # v5.240 (audit RM-05) — the card's MT5 row is the reader's own accounts; left to
+        # itself combined_context reads the platform-wide exposure (the sweeper's read)
+        now = utcnow()
+        c = combined_context(db, symbol, now, fp=fp, plan_ready=plan_ready,
+                             exposure=user_exposure(db, user_id, [symbol], now))
         c["short"] = compact(c)
         return c
     except Exception as exc:                     # noqa: BLE001 — a card, never a blank page
@@ -1908,14 +1914,14 @@ def _desk_combined(db, symbol, facts, view=None):
 
 
 def _desk_panel(db, symbol, view, user_id):
-    from app.services.live_opps import mt5_exposure
+    from app.services.live_opps import user_exposure
     from app.services.structural_panel import panels
 
     try:
         ds = view.get("snapshot") if isinstance(view, dict) else None
         now = utcnow()
         return panels(db, {symbol: ds} if ds else {}, now, user_id=user_id, symbols=[symbol],
-                      exposure=mt5_exposure(db, [symbol], now))[0]
+                      exposure=user_exposure(db, user_id, [symbol], now))[0]   # v5.240 (RM-05): own accounts
     except Exception:                            # noqa: BLE001 — a card, never a blank page
         return None
 
