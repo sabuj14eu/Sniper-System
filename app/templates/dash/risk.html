@@ -3,7 +3,9 @@
 {% block content %}
 <div class="flex items-center justify-between mb-6">
   <h1 class="text-2xl font-bold text-white">Risk Center</h1>
-  {{ badge('🛑 STOPPED' if r.emergency_stop else '🟢 NORMAL', 'red' if r.emergency_stop else 'green') }}
+  {# RM-01 (v5.239): this badge is the platform's own flag, not the state of
+     any executor — so it does not say STOPPED or NORMAL about trading. #}
+  {{ badge('🚩 STOP FLAG ON' if r.emergency_stop else 'STOP FLAG OFF', 'red' if r.emergency_stop else 'slate') }}
 </div>
 
 {% macro gauge(label, value, limit, unit, display) -%}
@@ -27,21 +29,23 @@
 {% if r.emergency_stop %}
 <div class="bg-rose-500/10 border border-rose-500/50 rounded-2xl p-6 mb-6 flex items-center justify-between">
   <div>
-    <div class="text-rose-300 font-bold text-lg">🛑 EMERGENCY STOP IS ACTIVE</div>
-    <div class="text-sm text-rose-400/80">All trading halted{% if r.emergency_stop_at %} since {{ r.emergency_stop_at.strftime('%Y-%m-%d %H:%M') }} UTC{% endif %}.</div>
+    <div class="text-rose-300 font-bold text-lg">🚩 EMERGENCY-STOP FLAG IS ON</div>
+    <div class="text-sm text-rose-400/80">Flag set{% if r.emergency_stop_at %} {{ r.emergency_stop_at.strftime('%Y-%m-%d %H:%M') }} UTC{% endif %}. {{ stop_flag_truth }}</div>
+    <div class="text-sm text-rose-400/80 mt-1">{{ stop_flag_real_stop }}</div>
   </div>
-  <form method="post" action="/risk/resume" onsubmit="return confirm('Resume trading?')">
-    <button class="border border-rose-400 text-rose-300 hover:bg-rose-500/20 px-5 py-2 rounded-xl font-semibold">Resume trading</button>
+  <form method="post" action="/risk/resume" onsubmit="return confirm('Clear the emergency-stop flag? It is a platform record only — clearing it starts no trading, just as setting it stopped none.')">
+    <button class="border border-rose-400 text-rose-300 hover:bg-rose-500/20 px-5 py-2 rounded-xl font-semibold">Clear flag</button>
   </form>
 </div>
 {% else %}
 <div class="bg-slate-900 border border-slate-800 rounded-2xl p-6 mb-6 flex items-center justify-between">
   <div>
-    <div class="font-bold text-white text-lg">One-click emergency stop</div>
-    <div class="text-sm text-slate-500">Instantly halts all bot trading on every account. Audited.</div>
+    <div class="font-bold text-white text-lg">Emergency-stop flag (platform record)</div>
+    <div class="text-sm text-slate-500">Sets a flag on this platform and writes it to the audit log. {{ stop_flag_truth }}</div>
+    <div class="text-sm text-slate-500 mt-1">{{ stop_flag_real_stop }}</div>
   </div>
-  <form method="post" action="/risk/emergency-stop" onsubmit="return confirm('STOP ALL TRADING now?')">
-    <button class="bg-rose-600 hover:bg-rose-500 text-white font-bold px-6 py-3 rounded-xl">🛑 STOP TRADING</button>
+  <form method="post" action="/risk/emergency-stop" onsubmit="return confirm('Set the emergency-stop flag? This records a flag on the platform only. It does NOT stop the executors — use the executor\'s own stop for that.')">
+    <button class="bg-rose-600 hover:bg-rose-500 text-white font-bold px-6 py-3 rounded-xl whitespace-nowrap">🚩 Set stop flag</button>
   </form>
 </div>
 {% endif %}

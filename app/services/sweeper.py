@@ -3,9 +3,12 @@
 1. Bot-offline detection: active MT5 accounts whose heartbeat went stale get
    one 'bot_offline' notification per outage (Iron Rule 5: silence is the
    signal, not a green endpoint).
-2. Risk enforcement: daily-loss limit and max-consecutive-losses breaches
-   engage the emergency stop automatically, audited and notified. Executors
-   poll /api/v1 for the stop flag.
+2. Risk flag: daily-loss limit and max-consecutive-losses breaches set the
+   platform's emergency-stop FLAG automatically, audited and notified.
+   NO EXECUTOR READS THAT FLAG (audit RM-01): no route serves it to one —
+   this docstring said "Executors poll /api/v1 for the stop flag" until
+   5.238 and no such route ever existed. The executors obey their own
+   GLOBAL_STOP / kill switch. The flag is a record; it halts nothing.
 3. Subscriptions: expiry reminders 3 days out; auto-renew from wallet at
    expiry (one retry per sweep while past_due); downgrade to expired when
    renewal cannot be paid.
@@ -25,6 +28,7 @@ from sqlalchemy.orm import Session
 from app.models.billing import Plan, Subscription
 from app.models.trading import MT5Account, RiskLimits, Trade
 from app.models.user import AuditLog, User, utcnow
+from app.services import stop_flag
 from app.services.notify import notify_user
 
 log = logging.getLogger("brotherbot.sweeper")
@@ -58,7 +62,8 @@ def sweep_offline_bots(db: Session) -> int:
 
 
 def sweep_risk(db: Session) -> int:
-    """Engage emergency stop on daily-loss or consecutive-loss breaches."""
+    """Set the platform's emergency-stop flag on daily-loss or consecutive-loss
+    breaches. A record and a notification — no executor reads it (RM-01)."""
     stopped = 0
     today = utcnow().replace(hour=0, minute=0, second=0, microsecond=0)
     for limits in db.query(RiskLimits).filter(RiskLimits.emergency_stop.is_(False)).all():
@@ -91,9 +96,9 @@ def sweep_risk(db: Session) -> int:
             limits.emergency_stop_at = utcnow()
             stopped += 1
             db.add(AuditLog(user_id=limits.user_id, actor="system", action="risk_change",
-                            detail=f"AUTO EMERGENCY STOP: {reason}"))
-            notify_user(db, limits.user_id, "margin_warning", "🛑 Auto emergency stop",
-                        f"Trading halted automatically: {reason}. Review and resume from the Risk Manager.",
+                            detail=stop_flag.audit_auto(reason)))
+            notify_user(db, limits.user_id, "margin_warning", stop_flag.NOTIFY_AUTO_TITLE,
+                        stop_flag.notify_auto_body(reason),
                         telegram_event="system_alert", commit=False)
     db.commit()
     return stopped

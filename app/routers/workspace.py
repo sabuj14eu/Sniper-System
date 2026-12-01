@@ -747,7 +747,7 @@ def welcome(request: Request, db: Session = Depends(get_db), user: User = Depend
         {"n": 2, "title": "Choose markets", "done": True, "href": "/symbols",
          "desc": "Enable the symbols the bot may trade — GOLD, SILVER, US100 are on by default."},
         {"n": 3, "title": "Set your risk", "done": limits is not None, "href": "/risk",
-         "desc": "Daily loss limit, max lots, emergency stop. Risk is never widened silently."},
+         "desc": "Daily loss limit, max lots, emergency-stop flag (a platform record). Risk is never widened silently."},
         {"n": 4, "title": "Connect Telegram", "done": bool(tg and tg.verified), "href": "/telegram",
          "desc": "Real-time entries, exits, TP/SL and system alerts to your phone."},
         {"n": 5, "title": "Run demo", "done": any(a.is_online for a in online), "href": "/vps",
