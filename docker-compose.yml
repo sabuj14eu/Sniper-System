@@ -42,6 +42,11 @@ services:
       BB_SWEEPER_ENABLED: "true"
       BB_TERMINAL_STATUS_PATH: /srv/brotherbot/state/terminal-v18.json
     command: ["python", "-m", "app.sweeper_proc"]
+    # v5.237 — the image's HEALTHCHECK asks port 8000 for /readyz; this process serves no port, so Docker
+    # printed "unhealthy" over a sweeper that was sweeping (witnessed 1 Dec, 14:02 UTC). A check that can only
+    # fail is switched off; the sweeper's health is its own last report (admin page, watcher sweep_cadence).
+    healthcheck:
+      disable: true
     volumes:
       - feedstate:/srv/brotherbot/state
       - ./backups:/backups:ro

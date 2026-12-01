@@ -1,3 +1,27 @@
+## 2026-12-01 (14:30 UTC) — 5.236 IS ON THE BOX AND THE 504s' MECHANISM IS GONE (witnessed); two faults of mine found by the same paste
+
+- **Witnessed (Shyam merged pull request 141 himself — `e2ef910` — and ran Y1 at 13:50 and Y2 at 14:02 UTC):**
+  `5.236 production … web sweeps: False`; the sweeper's line "sweeper process started — platform 5.236"; four web
+  workers 11 min 36 s old at 194-219 MB; **zombies 0 · worker deaths 0 · pool waits 0 · slow pages 0 in 6,671
+  requests**; the app container 766 MB at 79 % CPU (before: 3.0-3.5 GB at 190-280 %). **This is eleven minutes,
+  not a day** — Y3 is the longer look.
+- **FAULT 1 (mine): `sweeper | running | (unhealthy)`.** The image's health check asks port 8000; the sweeper
+  serves none. A status that can only be wrong. Fixed in 5.237 (switched off for that service).
+- **FAULT 2 (mine): the first memory reading blames a step it cannot blame.** `sweep_cadence`: 95 s; memory
+  1,677 -> 1,957 MB in one sweep; "live_opps.sweep +271 MB". But the evidence-lab snapshot was computing for
+  **545 s** in another thread of the same process during that sweep (cold after the version change). The gain is
+  the PROCESS's. 5.237 files a gain under the step and the background threads alive with it.
+- **NOT KNOWN: leak or plateau.** The sweeper stood at 1.6-1.9 GB of its 3 GB after eleven minutes. If it climbs,
+  compose restarts that container alone and one sweep round is lost — the site is not touched. **Y3** reads the
+  restart count. If it restarts: the evidence-lab snapshot (545 s, cold on every release) and `live_opps.sweep`
+  (a decision snapshot for every symbol of the core universe, every minute) are the two places to read first.
+- **5.237 built (NOT merged — this window's merge is refused by the session's permission check; Shyam merges):**
+  the health check, the honest memory label, one `SWEEP MEMORY` log line a sweep. Block **Z1**.
+- **Told to the Terminal and the bot side** (notes of 1 Dec, last section of each): worker deaths at zero.
+
+**OPEN, in order:** SHYAM — **Y3** (read-only; best an hour or more after 13:50 UTC) · merge the 5.237 pull request ·
+**Z1** · the two notes.
+
 ## 2026-12-01 (14:00 UTC) — X2 READ BACK: THE CAUSE OF THE 504s IS WITNESSED; 5.236 IS THE FIX FOR THE KILLING, NOT YET FOR THE MEMORY
 
 - **WITNESSED (X2, 13:16 UTC, 6 cores).** Under the app's master: two workers sixty hours old (CPU 11 h and 9 h,

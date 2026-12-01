@@ -72,3 +72,10 @@ a 5 s health ping — 85 times in sixty hours, each time with every request it h
 the sweep into its own process. Your request rate did not cause it; it made it visible. Point 4's offer (one
 route with the newest stamp of every series) stands, and point 2's calendar route ships in the same release.
 After Shyam's update we will write here whether worker deaths are at zero.
+
+## ADDED 14:30 UTC — 5.236 is on the box (13:50 UTC) and the killing has stopped
+
+Eleven minutes after the update: four web workers of one age at about 200 MB each, 0 worker deaths, 0 waits for a
+database connection, 0 pages slower than 10 s in 6,671 requests. That is eleven minutes, not a day; we will say so
+again after a longer read. `GET /api/v1/news/calendar` is live. If you still see a timeout or a 502 / 504 from us
+after 13:52 UTC on 1 Dec, the route and the minute are worth a line.
