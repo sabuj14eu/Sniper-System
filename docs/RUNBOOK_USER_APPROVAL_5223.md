@@ -1107,6 +1107,85 @@ Correct: per asset one `BRAIN PLAN:` line whose system is `v18` (or `NEVER_POSTE
 line per other sender (`NQ-EA`, `mt5`) with its own reward/risk; `5.234`; `== end ==`. Then one look at
 `/brain-view`.
 
+## W1 — the NRTR EAs' closed plans cut by the EA's own context (read-only; no release, no restart)
+
+Shyam's request of 25 Nov (seven cuts, n in every cell, under 100 marked, find on the first 80 % of days and
+confirm on the last 20 %). The script is read from the working branch and run inside the app container; it reads
+`signals` and `webhook_logs` and writes nothing. It may take a minute or two (it reads every event the EA posted).
+
+Linux box.
+
+```
+cd /srv/brotherbot && git fetch -q origin claude/quirky-shannon-oq04jz && git show FETCH_HEAD:scripts/ea_context_cut.py | docker compose exec -T app nice -n 19 python -; echo "== the checkout, printed last =="; git log --oneline -1 | cut -c1-60; echo "== end =="
+```
+
+Correct: a header with the number of plans, the FIND / CONFIRM dates and how many plans have a context taken BEFORE
+their outcome; then per plan kind the seven cuts, each line `FIND wins/closed rate (interval) | CONFIRM … | word`;
+the line `SELECTION, DISCLOSED`; `== read-only · platform 5.234 · end ==`; the checkout line. Paste all of it.
+
+## X1 — WHY THE SITE ANSWERS 504 (1 Dec 2026; read-only; under a minute; changes nothing)
+
+Shyam: "app signalmash most time 504 Gateway Time-out". A 504 is nginx giving up on the app after its read
+timeout. Before any command that changes something, this block reads: the box's load and memory; each container's
+CPU and memory; the zombies by name; from the app's own log of the last six hours — worker restarts, waits for a
+database connection, the app's own SLOW PAGE lines by path, the requests by path and by caller; nginx's upstream
+timeouts by path and its timeout setting; the database's sessions, oldest queries and biggest tables; the
+terminal container's own timeouts; and the branch, head and version, printed last.
+
+Linux box.
+
+```
+cd /srv/brotherbot && echo "== X1 · $(date -u +%Y-%m-%dT%H:%MZ) · load and memory ==" && uptime && free -m | sed -n 1,3p; echo "== containers: cpu, memory, processes =="; docker stats --no-stream --format '{{.Name}} | cpu {{.CPUPerc}} | mem {{.MemUsage}} | pids {{.PIDs}}' | head -14; echo "== zombies: count, parent pid, name =="; ps -eo stat,ppid,comm | awk '$1 ~ /^Z/ {print $2, $3}' | sort | uniq -c | sort -rn | head -6; echo "== the app's own log, last 6 hours =="; docker compose logs --since 6h --no-log-prefix app 2>&1 | awk '/Started server process/{st++} /Child process|died|Waiting for child/{dead++} /QueuePool limit|TimeoutError/{pool++} /Traceback/{tb++} /terminal v18 pull failed/{tv++} /SLOW PAGE/{ if (match($0, /SLOW PAGE [0-9.]+s [A-Z]+ [^ ]+/)) { split(substr($0, RSTART, RLENGTH), a, " "); p=a[5]; sn[p]++; if (a[3]+0 > sm[p]) sm[p]=a[3]+0 } } /"(GET|POST) /{ if (match($0, /"(GET|POST) [^ ?"]+/)) { p=substr($0, RSTART+1, RLENGTH-1); rq[p]++; n++; if ($0 ~ /" 5[0-9][0-9]/) e5[p]++; split($0, c, ":"); gsub(/^[^0-9]*/, "", c[2]); ip[c[2]]++ } } END { printf "workers started %d · worker deaths %d · pool waits %d · tracebacks %d · terminal pull failed %d · requests %d\n", st, dead, pool, tb, tv, n; print "-- SLOW PAGE by path: count, slowest seconds"; for (p in sn) printf "%6d %7.1f %s\n", sn[p], sm[p], p | "sort -rn | head -14"; close("sort -rn | head -14"); print "-- requests by path: count (and 5xx)"; for (p in rq) printf "%7d %5d %s\n", rq[p], e5[p], p | "sort -rn | head -16"; close("sort -rn | head -16"); print "-- requests by caller"; for (i in ip) printf "%7d %s\n", ip[i], i | "sort -rn | head -4" }'; echo "== nginx: upstream timeouts by path (last 4000 error lines) and its timeout setting =="; { tail -n 4000 /var/log/nginx/error.log 2>/dev/null || sudo -n tail -n 4000 /var/log/nginx/error.log 2>/dev/null || echo "error.log not readable by this user"; } | grep "upstream timed out" | sed -E 's/.*request: "[A-Z]+ ([^ ?"]+).*/\1/' | sort | uniq -c | sort -rn | head -10; grep -rhoE "proxy_(read|connect|send)_timeout[^;]*" /etc/nginx/sites-enabled /etc/nginx/conf.d /etc/nginx/nginx.conf 2>/dev/null | sort | uniq -c | head -5; echo "== database: sessions, oldest queries, biggest tables =="; docker compose exec -T db psql -U brotherbot -d brotherbot -P pager=off -Atc "select 'sessions ' || count(*) || ' of ' || current_setting('max_connections') || ' · active ' || count(*) filter (where state='active') || ' · idle in transaction ' || count(*) filter (where state like 'idle in transaction%') || ' · waiting on a lock ' || count(*) filter (where wait_event_type='Lock') from pg_stat_activity" -c "select round(extract(epoch from now()-query_start)) || ' s · ' || state || ' · ' || left(regexp_replace(query, '\s+', ' ', 'g'), 110) from pg_stat_activity where state <> 'idle' and pid <> pg_backend_pid() order by query_start limit 6" -c "select relname || ' · ' || pg_size_pretty(pg_total_relation_size(relid)) || ' · rows ' || n_live_tup || ' · dead ' || n_dead_tup from pg_stat_user_tables order by pg_total_relation_size(relid) desc limit 8" -c "select name || ' · ' || status || ' · ' || left(detail, 200) from engineering_checks where name = 'sweep_cadence'"; echo "== the terminal container, last 30 minutes =="; TC=$(docker ps --format '{{.Names}}' | grep -i terminal | head -1); echo "container: ${TC:-none found} · $(docker ps --format '{{.Names}} {{.Status}}' | grep -i terminal | head -1)"; [ -n "$TC" ] && docker logs --since 30m "$TC" 2>&1 | awk '/ReadTimeout|timed out|ProviderError| 504| 502/{bad++} END {printf "lines %d · lines naming a timeout or 502/504 from SignalMesh: %d\n", NR, bad}'; echo "== versions, printed last =="; echo "branch $(git rev-parse --abbrev-ref HEAD) · changed files $(git status --short | wc -l)"; git log --oneline -1 | cut -c1-60; docker compose exec -T app python -c "import app; print(app.__version__)"; echo "== end =="
+```
+
+Paste all of it. No update or restart command is written before this is read (LIVE BEFORE COMMAND).
+
+## X2 — WHY THE WORKERS DIE (1 Dec; read-only; a few seconds; changes nothing)
+
+X1 showed about 8 worker deaths in six hours and requests waiting up to 165 s. X2 reads: the number of cores;
+each worker's age, CPU time, memory and threads; whether the kernel killed anything for memory; what the app
+logged just before each worker died; the errors by kind; nginx's answers by status and its upstream timeouts
+(X1's section printed nothing — a fault of that block); the database container; the one changed file of the
+checkout; branch, head, version and the uvicorn version, last.
+
+Linux box.
+
+```
+cd /srv/brotherbot && echo "== X2 · $(date -u +%Y-%m-%dT%H:%MZ) · cores $(nproc) ==" && M=$(docker inspect -f '{{.State.Pid}}' brotherbot-app-1) && echo "== the app's processes: age, cpu time used, memory (MB), threads ==" && ps -o pid,etime,time,rss,nlwp,stat,comm --ppid "$M" | awk 'NR==1 {print; next} $6 ~ /^Z/ {z++; next} {printf "%s %12s %10s %6d MB %4s %s %s\n", $1, $2, $3, $4/1024, $5, $6, $7} END {print "zombies under the app master: " z+0}'; ps -o pid,etime,time,rss,comm -p "$M" | tail -1; echo "== did the kernel kill anything for memory =="; K=$( (dmesg -T 2>/dev/null || sudo -n dmesg -T 2>/dev/null || journalctl -k --no-pager -n 3000 2>/dev/null) | grep -iE "out of memory|oom-kill|killed process" | tail -5); echo "${K:-no out-of-memory line found (or the kernel log is not readable by this user)}" | cut -c1-200; echo "== what the app logged just before each worker died (last 6 h) =="; docker compose logs --since 6h --no-log-prefix app 2>&1 | grep -B3 "Child process" | cut -c1-170 | tail -24; echo "== the errors in the app log, by kind (last 6 h) =="; docker compose logs --since 6h --no-log-prefix app 2>&1 | grep -E "^[A-Za-z_][A-Za-z0-9_.]*(Error|Exception|Timeout)\b" | cut -c1-110 | sort | uniq -c | sort -rn | head -8; echo "== nginx: answers by status (last 20000 requests) and upstream timeouts by path =="; { tail -n 20000 /var/log/nginx/access.log 2>/dev/null || sudo -n tail -n 20000 /var/log/nginx/access.log 2>/dev/null; } | awk '{s[$9]++} END {for (k in s) printf "%s:%d  ", k, s[k]; print ""}'; E=$( { tail -n 4000 /var/log/nginx/error.log 2>/dev/null || sudo -n tail -n 4000 /var/log/nginx/error.log 2>/dev/null; } | grep "upstream timed out" | sed -E 's/.*request: "[A-Z]+ ([^ ?"]+).*/\1/' | sort | uniq -c | sort -rn | head -8); echo "${E:-no upstream-timeout line found (or the nginx logs are not readable by this user)}"; echo "== the database container and the one changed file =="; docker stats --no-stream --format '{{.Name}} | cpu {{.CPUPerc}} | mem {{.MemUsage}}' brotherbot-db-1 brotherbot-app-1; git status --short | cut -c1-80; echo "== versions, printed last =="; echo "branch $(git rev-parse --abbrev-ref HEAD)"; git log --oneline -1 | cut -c1-60; docker compose exec -T app python -c "import app, uvicorn; print(app.__version__, 'uvicorn', uvicorn.__version__)"; echo "== end =="
+```
+
+Paste all of it.
+
+## 5.236 — Y1 (the update) and Y2 (the proof). The live state was witnessed in X2 (1 Dec 13:16 UTC)
+
+Witnessed: branch `claude/quirky-davinci-8wvfxd`, head `f2f8098`, `5.235`, one UNTRACKED file `deploy-5.235.log`
+(left alone; the guard below ignores untracked files and refuses on a changed TRACKED one).
+
+### Y1 — the update to 5.236 (builds and starts `app` and the new `sweeper`; about five minutes; the site is away for some seconds)
+
+Linux box.
+
+```
+cd /srv/brotherbot && { [ "$(git rev-parse --abbrev-ref HEAD)" = "claude/quirky-davinci-8wvfxd" ] && [ -z "$(git status --short --untracked-files=no)" ] && echo "head before: $(git log --oneline -1 | cut -c1-70)" && mkdir -p backups/logs && docker compose logs --no-color app 2>&1 | gzip > backups/logs/app-before-5.236-$(date +%Y%m%d-%H%M).log.gz && git pull --ff-only && { grep -q 'VERSION = "5.236"' app/version.py || { echo "the branch does not carry 5.236 yet - pull request 141 is not merged; nothing was built or restarted"; false; }; } && docker compose build --no-cache app && docker compose build sweeper && docker compose up -d app sweeper && sleep 90 && echo "head after: $(git log --oneline -1 | cut -c1-70)" && echo "== the two services ==" && docker compose ps --format "{{.Service}} | {{.State}} | {{.Status}}" app sweeper && echo "== the sweeper's own log ==" && docker compose logs --no-log-prefix --tail 4 sweeper 2>&1 | cut -c1-160 && echo "== the web workers must say they do not sweep: lines naming a sweeper lock in the app log (0 is correct) ==" && { docker compose logs --no-log-prefix app 2>&1 | grep -c "sweeper lock" || true; } && echo "== Y1 done · the version the service reports: ==" && docker compose exec -T app python -c "import app; from app.config import get_settings as g; print(app.__version__, g().env, g().base_url, 'web sweeps:', g().sweeper_enabled)"; } || { echo "STOPPED - a check refused or a step failed; nothing after it ran. Branch: $(git rev-parse --abbrev-ref HEAD). Changed tracked files: $(git status --short --untracked-files=no | wc -l). Paste everything above."; }
+```
+
+Correct: `head before: f2f8098 …`, `Fast-forward`, two builds, both containers started, `head after: …`, the two
+services `running`, the sweeper's line "sweeper process started — platform 5.236", `0` lines naming a sweeper lock
+in the app log, and LAST `5.236 production https://app.signalmesh.dev web sweeps: False`. `STOPPED` = nothing after
+the refusing step ran: paste it.
+
+### Y2 — fifteen minutes after Y1 (read-only)
+
+Linux box.
+
+```
+cd /srv/brotherbot && echo "== Y2 · $(date -u +%Y-%m-%dT%H:%MZ) ==" && M=$(docker inspect -f '{{.State.Pid}}' brotherbot-app-1) && echo "== the web workers: age, cpu time, memory, threads (all the same age = none was killed) ==" && ps -o pid,etime,time,rss,nlwp,stat,comm --ppid "$M" | awk 'NR==1 {print; next} $6 ~ /^Z/ {z++; next} {printf "%s %12s %10s %6d MB %4s %s %s\n", $1, $2, $3, $4/1024, $5, $6, $7} END {print "zombies under the app master: " z+0}'; echo "== containers =="; docker stats --no-stream --format '{{.Name}} | cpu {{.CPUPerc}} | mem {{.MemUsage}} | pids {{.PIDs}}' brotherbot-app-1 brotherbot-sweeper-1 brotherbot-db-1; docker compose ps --format "{{.Service}} | {{.State}} | {{.Status}}" app sweeper; echo "== the sweep: how long, and which step gained memory =="; docker compose exec -T db psql -U brotherbot -d brotherbot -Atc "select name || ' · ' || status || ' · ' || left(detail, 420) from engineering_checks where name = 'sweep_cadence'"; docker compose logs --no-log-prefix --tail 3 sweeper 2>&1 | cut -c1-160; echo "== the app since the update: worker deaths, pool waits, slow pages =="; docker compose logs --no-log-prefix app 2>&1 | awk '/Child process/{d++} /QueuePool limit/{q++} /SLOW PAGE/{s++; if (match($0, /SLOW PAGE [0-9.]+s [A-Z]+ [^ ]+/)) { split(substr($0, RSTART, RLENGTH), a, " "); sn[a[5]]++; if (a[3]+0 > sm[a[5]]) sm[a[5]]=a[3]+0 } } /"(GET|POST) /{n++} END {printf "requests %d · worker deaths %d · pool waits %d · slow pages %d\n", n, d, q, s; for (p in sn) printf "%6d %7.1f %s\n", sn[p], sm[p], p | "sort -rn | head -8"}'; echo "== versions, printed last =="; echo "branch $(git rev-parse --abbrev-ref HEAD)"; git log --oneline -1 | cut -c1-60; docker compose exec -T app python -c "import app; print(app.__version__)"; echo "== end =="
+```
+
+Correct: four web workers of the SAME age (none killed) and a few hundred MB each; zombies 0; `sweeper | running`;
+the `sweep_cadence` line with "memory of the sweeping process … gained while running: …"; worker deaths 0; and
+few or no slow pages. Paste all of it — the memory line names the step to look at next.
+
 ## IF SOMETHING GOES WRONG
 
 - After S4 and before S5 nothing visible has changed; the columns are inert under the old code.

@@ -1,3 +1,100 @@
+## 2026-12-01 (14:00 UTC) — X2 READ BACK: THE CAUSE OF THE 504s IS WITNESSED; 5.236 IS THE FIX FOR THE KILLING, NOT YET FOR THE MEMORY
+
+- **WITNESSED (X2, 13:16 UTC, 6 cores).** Under the app's master: two workers sixty hours old (CPU 11 h and 9 h,
+  548 and 453 MB) — and one **26 minutes old with 26 minutes of CPU and 2,341 MB**, one 3 h 37 min old. The log
+  before each death: "Waiting for child process [pid]" then "Child process [pid] died" — in uvicorn 0.54's own
+  source that pair is `process.kill(); process.join()`, taken when a worker does not answer the supervisor's
+  ping within `timeout_worker_healthcheck` (5 s). No kernel out-of-memory line (or the log was not readable).
+  Errors by kind: 13 `QueuePool limit … timeout 30`, 5 duplicate-key (the candle race, handled). The database
+  at 15 % CPU, 260 MB — not the bottleneck.
+- **THE MECHANISM, each link witnessed or read in code:** the sweep runs in whichever worker holds a file lock
+  (`main._sweeper_loop`) → that worker is at 100 % CPU and gathers gigabytes → it pauses longer than 5 s → the
+  supervisor kills it and every request in it (the 504s; for the reporter and the brain a post with no answer) →
+  the replacement takes the lock → 85 times in sixty hours. The two workers that never held the lock never died.
+- **5.236 (built, tested here, NOT on the box):** the sweep in its own process and container (3 GB limit, restart),
+  web workers that do not sweep, the health ping at 30 s, memory noted per sweep step. Blocks **Y1** / **Y2**.
+- **NOT KNOWN, and the next finding:** which sweep step gathers the memory, and whether it is a leak (grows
+  without end — then the sweeper restarts about every half hour until it is fixed) or a plateau under 3 GB.
+  Y2's `sweep_cadence` line names the step.
+- **The other window's last update was checked** (Shyam: "please check last update from other window"): nothing
+  newer than 29 Nov 02:25 CET in any of the five repositories — platform `cfbc6e9` (5.235 witnessed; the box is
+  one docs-only merge behind at `f2f8098`), Terminal `fe410e9` (2.18.1), developer `2fde4a7`, brain `f594936`,
+  v7 `2310415`. 5.235's own code is not the cause: the kills were already counted on 28 Nov (110 in three days).
+- **My faults today:** X1's nginx section and container list (named in the entry below); and the nginx logs are
+  still unread — X2 printed nothing there either, so they are not readable by this user. Not needed any more.
+- **OPEN, not in 5.236:** the sweep's memory · 539 dead processes under `cryptohunter`, 10 under `stockhunter`
+  (their own children, not orphans — a fix in those programs) · the Terminal's 171 reads and the reporter's 106
+  pushes a minute (asked) · the audit's items (nothing approved) · SSH hardening and the pending restart (box
+  findings of 28 Nov — Shyam's go-ahead, item by item).
+
+- **14:25 UTC — the merge of pull request 141 was REFUSED to this window by the session's permission check** (after
+  GitHub's own `test` check and the local suite were both green). Not worked around. The merge needs Shyam: his
+  word "merge" in this window, or the green button on the pull request. Y1 refuses to build until the branch
+  carries 5.236.
+
+**OPEN, in order:** SHYAM — **merge pull request 141** · **Y1** (the update) · **Y2** fifteen minutes later · the two
+notes to the windows.
+
+## 2026-12-01 (13:20 UTC) — X1 READ BACK (pasted 12:56 UTC): WHAT IS WITNESSED ABOUT THE 504s, AND WHAT IS NOT YET
+
+- **WITNESSED.** The app container at **279 % CPU** (four workers), 3.0 GiB; box load 3.9-4.6; memory 8.7 of 11.9 GB,
+  no swap. In six hours: **131,711 requests** (366 a minute), **8 workers started** (so about 8 worker deaths),
+  **52 waits that ended in "QueuePool limit"**, 76 tracebacks. The app's own SLOW PAGE lines (≥ 10 s):
+  `/api/v1/market/candles` 101 times, slowest **165 s**; `/api/v1/evidence/context` 50, slowest 76 s; `/live`
+  133 s. nginx waits 60 s by default (no other setting found), so those are the 504s.
+- **WHO ASKS.** Two machines are 98 % of the traffic: **the Terminal container (172.19.0.7): 72,002 requests — `GET
+  /api/v1/market/candles` 61,453 = 171 a minute**; **the Windows reporter (164.68.126.105): 56,948 — `POST
+  /api/v1/heartbeat/candles` 38,317 = 106 a minute**, `heartbeat/trade` 10,072.
+- **MEASURED HERE (the same code, SQLite, this sandbox):** one candle read of 1,000 bars costs about 40 ms of CPU,
+  one push of 100 unchanged bars 12 ms. At the witnessed rates that is roughly 10 s of CPU a minute — **the two
+  hot routes do not explain three cores.** A 40 ms read that takes 165 s is WAITING, not working.
+- **THE SWEEP IS FASTER, NOT SLOWER:** 94 s (25 Nov: 174 s); `live_opps.sweep` 35 s, `collector.record_all` 25 s.
+  It still runs longer than its own minute, inside one of the four web workers.
+- **THE ZOMBIES, explained as far as the numbers go (not yet proven):** 85 dead `python` children under one
+  parent. The app starts no child process; a worker that is KILLED orphans its own helper process, which the
+  master (PID 1 of the container) adopts and never reaps. 85 in 60 hours is 1.4 an hour — the same rate as "8
+  workers started in 6 h". So: **about 34 worker kills a day, each dropping every request that worker held**
+  (502 / 504 to a browser; a lost push for the reporter; a lost mirror post for the brain).
+- **NOT KNOWN — block X2 separates them:** WHY the workers die. (a) uvicorn's own supervisor kills a worker that
+  does not answer its health ping within 5 s (the installed uvicorn has `--timeout-worker-healthcheck`, default
+  5) — a worker saturated by the sweep and forty request threads; (b) the kernel kills it for memory (a route
+  that loads a whole table: `lane_observations` has 352 k rows and one session sat "idle in transaction" on it);
+  (c) a crash. And what the 76 tracebacks are. **No fix is chosen before X2.**
+- **MY OWN FAULTS IN X1:** the nginx section printed nothing — my "not readable" message was piped into the
+  `grep` that follows it and dropped; and `head -14` cut the container list before `brotherbot-db-1`. X2 reads
+  both again. Also witnessed and to be read: the box's checkout has **1 changed file** and its head is `f2f8098`
+  (one docs-only merge behind) — an update block would refuse on that file; X2 names it.
+- **5.236's key change is confirmed as real but small:** 131,711 requests were 131,711 UPDATEs of two key rows.
+
+**OPEN, in order:** SHYAM — **X2** (one paste) · then the release X2 points to, merged on his standing word, and its
+update block.
+
+## 2026-12-01 — SHYAM: "app signalmash most time 504 Gateway Time-out … check every code and solve … sorry i distroy system maybe"
+
+- **Nothing here says the system is destroyed.** A 504 is nginx giving up on a slow app; no data is lost by it.
+  **The cause is NOT witnessed.** Block **X1** (runbook; read-only) is with Shyam; no update, restart or setting
+  change is handed over before it is read (LIVE BEFORE COMMAND).
+- **What was read (code and documents, not the box):** platform 5.235 (`cfbc6e9`) added one sweeper step (the
+  copy of the Terminal's v18 fires) and one page; the Terminal went 2.6 → 2.18.1 with two recorders that read
+  candles for every instrument every minute; the private box findings of 28 Nov record load 3.5, memory 84 %,
+  and **110 zombie processes under the app's uvicorn master in three days** (the app starts no child process —
+  searched; X1 prints the zombies' names).
+- **Suspects, in the order X1 will separate them — none is a conclusion:** (1) request load from the Terminal on
+  four workers that also sweep; (2) the database pool (the default 5 + 10 a worker, 30 s wait) under slow pages;
+  (3) one slow route called often (`/api/v1/market/desk`, the position cards of 5.233 on the Evidence Board —
+  mine); (4) memory pressure on the box; (5) the sweep itself (174 s on 25 Nov, `collector.record_all` 100 s —
+  deferred then, by the token budget).
+- **Changed in code now (5.236, NOT merged), because the code itself shows the cost:** `api_key_auth` no longer
+  UPDATEs and COMMITs the key's row on every API call (at most every 300 s). Not claimed as the cure.
+- **Shyam's ask, same day: "tell terminal make news like tradingview"** → `GET /api/v1/news/calendar` (5.236):
+  the stored economic events with forecast / previous / actual. The Terminal is told the contract. And his
+  question whether v18 "needs activating" is passed to the Terminal, whose handoff says the recorder is on.
+- **Notes written:** `MESSAGE_TO_TERMINAL_2026-12-01.md`, `MESSAGE_TO_BOT_SIDE_2026-12-01.md`.
+- **Still open from 25 Nov and not touched since:** block W1's paste (the EA cut) · the Pine card on the
+  executor's rows · "win is a level" on the EA cards · the 1h re-send's audit (state asked of the bot side).
+
+**OPEN, in order:** SHYAM — **X1** (one paste) · then the fix that X1 names · "merge" for 5.236 · the two notes.
+
 ## 2026-11-29 (~01:00 UTC) — 5.235 IS ON THE BOX AND COPYING (witnessed from Shyam's pastes)
 - `RUNNING 5.235` after a verified backup (`brotherbot-20261129-0026.dump`, off-site still NOT CONFIGURED — known item).
 - Both keys written once, never printed (`key lines: 1 / 1`). Copy status file in the app container:
@@ -52,6 +149,24 @@
   cause, fix, regression test, risks) and get Shyam's word for that item first.
 
 ---
+## 2026-11-25 (22:10 UTC) — V1 WITNESSED (5.234 on the box); SHYAM'S REPORT REQUEST → block W1
+
+- **Witnessed (his paste):** `head after: 121a9a8`, `5.234 production https://app.signalmesh.dev`. V2 (whose plan
+  each page shows) and one look at `/brain-view` are still to come.
+- **His request, verbatim in `scripts/ea_context_cut.py`:** NQ-EA plans with an outcome, per plan kind, wins /
+  closed and win rate by H1 side, H4 side, session, volatility regime, symbol, radar score (RADAR), EA version
+  and placed or not; n in every cell, under 100 marked; found on the first 80 % of days, confirmed on the last
+  20 %. **Built as a read-only script, run from the working branch (block W1) — not merged, no restart.**
+  Three decisions of mine inside it, each stated in its output: (1) context is taken from the plan's FIRST logged
+  event and only if that event precedes the outcome — the row's own payload is the LAST event, and a lost BUY
+  closes under a bearish context; (2) the version cut is made inside each magic number, because the three EAs
+  number their versions differently (1.11.0 exists only on the metal EA); (3) a cell is FOUND / CONFIRMED against
+  its own plan kind's rate by its 95 % interval, and the number of cells tested is printed with the number
+  expected by chance. **Not known until the paste:** whether `webhook_logs` still holds the early events (the
+  header counts how many plans have a pre-outcome context), and how long the read takes.
+- **His picture (TradingView's top community indicators, July against 25 Nov; the first one of July gone):**
+  recorded as his observation. A count of boosts measures how many people like a script, not whether it earns;
+  why that script left the list is not known here and is not guessed.
 
 ## 2026-11-25 (21:40 UTC) — THE BOT WINDOW'S THREE NOTES (21:05, 21:20, 21:25) READ; SHYAM: "No ask me do what is best token nearly end"
 

@@ -99,6 +99,9 @@ def superadmin_user(user: User = Depends(current_user)) -> User:
     return user
 
 
+LAST_USED_EVERY_S = 300
+
+
 def api_key_auth(request: Request, db: Session = Depends(get_db)) -> tuple[User, ApiKey]:
     """API-key auth: Authorization: Bearer bb_xxx. Keys are strictly scoped:
     'read' = read-only endpoints; 'write' = heartbeat write-backs for the
@@ -111,11 +114,20 @@ def api_key_auth(request: Request, db: Session = Depends(get_db)) -> tuple[User,
     key = db.query(ApiKey).filter_by(key_hash=hash_api_key(auth[7:].strip()), active=True).first()
     if key is None:
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Invalid API key")
-    key.last_used_at = utcnow()
     user = db.get(User, key.user_id)
     if user is None or not user.has_access:      # v5.223: a key is only as good as its owner's approval
         raise HTTPException(status.HTTP_403_FORBIDDEN, "Account unavailable")
-    db.commit()
+    # v5.236 — `last_used_at` is written at most once every LAST_USED_EVERY_S, not on every request. Until
+    # 1 Dec 2026 each API call UPDATEd and COMMITted the key's row; the Terminal polls with ONE key a few hundred
+    # times a minute, so every one of its reads was also a write to the same row (a row lock, a WAL record and a
+    # dead tuple each). The page prints this time to the minute; five minutes of resolution loses nothing.
+    now = utcnow()
+    last = key.last_used_at
+    if last is not None and last.tzinfo is None:
+        last = last.replace(tzinfo=now.tzinfo)
+    if last is None or (now - last).total_seconds() >= LAST_USED_EVERY_S:
+        key.last_used_at = now
+        db.commit()
     return user, key
 
 
