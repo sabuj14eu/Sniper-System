@@ -22,6 +22,7 @@ from app.models.user import User, utcnow
 from app.routers.scanner_page import CORE_UNIVERSE
 from app.services import scanner
 from app.services.market_time import SESSIONS, current_session
+from app.services.precision import px
 from app.templating import templates
 
 router = APIRouter(tags=["planner"])
@@ -82,6 +83,62 @@ def gate_trace(snap: dict, sig, now: datetime) -> list[dict]:
     for g in t:
         g["first_block"] = (g["gate"] == first)
     return t
+
+
+# What the round recorder has always stored of a plan (ai_analyst.bot_snapshot).
+RECORDED_KEYS = ("status", "color", "order_type", "entry", "sl", "tp1", "tp2",
+                 "rr1", "rr2", "grade", "score", "reason", "why", "lifecycle",
+                 "distance_atr", "conflicts")
+LEVEL_KEYS = ("order_type", "entry", "sl", "tp1", "tp2", "rr1", "rr2",
+              "distance_atr", "lifecycle")
+
+
+def _standing(db: Session, plan: dict, sig, symbol: str, now: datetime) -> dict:
+    """v5.240 (audit SE-01) — the last word on a plan that passed every
+    gate: is it still standing? READY used to survive its own stop being
+    hit, for up to 12 h, and its order type flipped LIMIT ↔ STOP with the
+    newest close. Now (see services/plan_validity):
+      · the order type is the one the plan was BORN with, never re-derived;
+      · a stored closed 15m bar that reached the stop since the plan was
+        made → INVALIDATED, with the bar that did it;
+      · the bars of that window not all stored → WAIT, stop state UNKNOWN
+        (Freshness Law: missing candles never keep a plan READY).
+
+    THE RECORDERS DO NOT MOVE. `_as_recorded` keeps the plan exactly as it
+    was computed before this step — the values `ai_analyst.bot_snapshot`
+    stores in DecisionRecord.bot_call and `maybe_auto_rounds` samples by.
+    Whether the recorded bot lane should follow the truthful status is an
+    evidence decision (it would change a recorded population), not a
+    display fix; until it is taken, displays read the plan and the
+    recorder reads `_as_recorded`. No other reader may use `_as_recorded`.
+    """
+    from app.services import plan_validity as pv
+
+    plan["_as_recorded"] = {"symbol": symbol,
+                            **{k: (list(plan[k]) if isinstance(plan.get(k), list) else plan.get(k))
+                               for k in RECORDED_KEYS}}
+    chk = pv.stop_check(db, symbol, sig, now)
+    plan["validity"] = chk
+    plan["gates"].append({"gate": "STOP_INTACT", "ok": chk["state"] == pv.INTACT,
+                          "detail": chk["detail"], "first_block": chk["state"] != pv.INTACT})
+    if chk["state"] == pv.INTACT:
+        plan["order_type"] = pv.birth_order_type(db, symbol, sig)
+        return plan
+    # Not standing: the levels leave the card (no consumer may read an
+    # entry off a plan that is not READY); the reason carries them.
+    was = (f"{sig.direction} entry {px(sig.entry, symbol)} / SL {px(sig.sl, symbol)} "
+           f"/ TP1 {px(sig.tp1, symbol)}")
+    for k in LEVEL_KEYS:
+        plan.pop(k, None)
+    if chk["state"] == pv.INVALIDATED:
+        plan.update(status="INVALIDATED", color="red",
+                    reason=(f"{chk['detail']}. The {sig.system} plan ({was}) "
+                            f"is over; wait for a fresh brain plan"))
+    else:
+        plan.update(status="WAIT", color="yellow",
+                    reason=(f"stop state UNKNOWN — {chk['detail']}. The {sig.system} plan ({was}) "
+                            f"is not shown READY on missing candles"))
+    return plan
 
 
 def build_plan(db: Session, symbol: str, now: datetime,
@@ -201,7 +258,7 @@ def build_plan(db: Session, symbol: str, now: datetime,
         plan["fail_soft"] = fs
         if fs["used"]:
             plan["lifecycle"] = f"{plan.get('lifecycle', '')} · ⚠ {fs['label']}".strip(" ·")
-        return plan
+        return _standing(db, plan, sig, symbol, now)
 
     if sig is not None and sig.status == "rejected":
         plan.update(status="NO TRADE", color="red",
@@ -291,7 +348,8 @@ def build_session_call(plans: list[dict], ready: list[dict], session: str) -> di
     words = {"DATA": "stale data", "NEWS": "high-impact news",
              "BRAIN_PLAN": "no brain signal", "APPROVED": "council rejected",
              "LEVELS": "signal carries no levels", "PLAN_FRESH": "plan expired",
-             "BIAS_CONFLICT": "bias conflict"}
+             "BIAS_CONFLICT": "bias conflict",
+             "STOP_INTACT": "stop touched or unverifiable"}
     counts = Counter()
     for p in plans:
         gate = next((g["gate"] for g in (p.get("gates") or [])
