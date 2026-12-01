@@ -1,3 +1,57 @@
+## 2026-11-29 (~01:00 UTC) — 5.235 IS ON THE BOX AND COPYING (witnessed from Shyam's pastes)
+- `RUNNING 5.235` after a verified backup (`brotherbot-20261129-0026.dump`, off-site still NOT CONFIGURED — known item).
+- Both keys written once, never printed (`key lines: 1 / 1`). Copy status file in the app container:
+  `state OK, received 3, added 0, terminal_total 13, held 13` — the push was counted and matches.
+- Weekend: only crypto LIVE, so only BTC / ETH can fire until the markets open. Run for THIS WEEK, then compare the LIVE
+  rows (`/terminal-signals`, the terminal's Forecast Journal, `scripts/v18_parity.py` in the terminal repo).
+- Shyam's open asks and the Pine logic findings (NY trap dead code, US100/OIL unrecognised, late PULLBACK limits, DXY
+  squelch on history, …): DESKTOPINTERFACE `docs/V18.md` § "Next window". Nothing there is approved yet.
+
+## 2026-11-28 (late) — 5.235 TERMINAL v18 SIGNALS (Shyam: "do B"; plan: no more Pine signals if this works — cost)
+- **What changed:** the SignalMesh Terminal 2.18.0 (DESKTOPINTERFACE PR #43) recalculates the Pine v18.12 on this
+  platform's closed candles for every LIVE asset; this platform copies its fires once a minute (sweeper,
+  `services/terminal_v18.pull`) into its OWN table `terminal_v18_signals` and scores them on `/terminal-signals`.
+  Never in `signals`; nothing dispatched; append-only.
+- **OPEN — setting on the box:** one generated collect key written to both `.env` files (`SMT_V18_COLLECT_KEY` in
+  `/srv/signalmesh-terminal/.env`, `BB_TERMINAL_KEY` in `/srv/brotherbot/.env`), never printed. It opens only
+  `GET /api/terminal/v18/signals`. Until then the page reads NOT CONFIGURED.
+- **OPEN — parity unproven:** the terminal's fires vs the real Pine's. Run `scripts/v18_parity.py` in the terminal
+  repo on the box after a few days; judge only LIVE rows; ~100 to judge (Evidence Law).
+- **OPEN — US10Y has not been fed since 2026-08-27:** the terminal reads it as N/A (the Pine reads TVC:US10Y), so the
+  macro part of the grade can differ on metals / BTC / JPY / indices until the reporter pushes US10Y again.
+- **OPEN — decision for Shyam after the week:** switch off the Pine alerts only when the LIVE comparison says the
+  terminal's record is good enough (two populations agreeing, Evidence Authority) — not on this release's word.
+
+---
+
+## 2026-11-28 — SYSTEM AUDIT 2026-11 written (read-only; nothing fixed; each correction needs Shyam's approval)
+- **Canonical:** sabuj14eu/brother-developer · docs/audit_2026-11/ (PR #40) — start with README.md, then 06_MASTER_REPORT.md. Phase files 00-10 + `*.sql` (re-runnable as `audit_ro`). Second review by a different
+  model (Sonnet) in `10_SECOND_REVIEW.md`; a Fable pass is possible after 2026-12-01 11:00 UTC.
+- **This repo's items** (IDs as in the register; severity after the second review):
+- **CRITICAL DB-17:** 53 seed fixture trades (+1,583.97) and 80 seed signals sit in the production journal on
+  account row 4 (login 52901228); no performance reader filters them (PF-01); `scripts.seed` has no production guard.
+- **HIGH:** SE-01 READY survives a hit stop, order type re-derived each render (live: up to 57 % of v18 plans) ·
+  RM-01 EMERGENCY STOP says "halted", no executor reads it (flag ON since 08-10) · TG-01 stale/backfill signals
+  alerted as new (by design; not observed) · TG-02 failed Telegram sends recorded as sent · DB-02 helper rollback →
+  "stored: true" for a lost signal · DB-06 MT5 account delete cascades to trades · DB-12 no off-site backup ·
+  MD-01 candle ingest stores any value · MD-03 / RM-02 shared candles and instrument specs writable by any write
+  key · RM-05 exposure panel shows every tenant's positions on /desk and /live · API-02 one-time secrets in redirect
+  URLs · UI-01/02/03 health pages show seed "ok" / stale "running" · PF-03/04/05 holdout re-armable, re-cut at
+  spend, Strategy Lab reads it · PINE-01 (with the Pine file here) id collision → platform overwrites the row.
+- **MQL EAs (`sabuj14eu/NRTR_BOSS_LearningPanel.mq5`, = deployed Metal 1.12.2 / Forex 1.2.2 / Crypto 1.6.2 / BS 18.12-mt5.5):**
+  **CRITICAL (governance) EA-01 / BS5-01 — all four EAs place, modify and close orders themselves (OrderSend), outside
+  the council; auto-trading and REAL accounts are allowed by default (`InpAllowRealAccount = true`)** — conflicts with
+  Iron Rule 1; Shyam must rule. **EA-02** NQ-EA ids omit the direction → the re-post storms and direction flips the
+  platform shows (reproduced), and a position can be managed with the opposite plan's stop. **EA-03 / BS5-02**
+  `fired_at` stamped in broker server time (DB-16 root cause). BS5-03/04 entry drift and two-dash SELL ids.
+- **Last week's changes:** RC-01 analyst ledger stores no-data calls as EXPIRED 0 R; RC-03 position-card weekly
+  closes use the wrong day (`11_RECENT_CHANGES.md`).
+- **Also:** REC-01 restore drill false-FAILs a good backup; DB-19 a direction change on an existing signal_id is
+  accepted silently; DB-18 non-canonical symbols in August signals; Pine file audit in 08_PINE_EA_EXECUTORS.md.
+- **Do not "fix" from this list directly:** LIVE BEFORE COMMAND applies; read the register entry (evidence, root
+  cause, fix, regression test, risks) and get Shyam's word for that item first.
+
+---
 ## 2026-11-25 (22:10 UTC) — V1 WITNESSED (5.234 on the box); SHYAM'S REPORT REQUEST → block W1
 
 - **Witnessed (his paste):** `head after: 121a9a8`, `5.234 production https://app.signalmesh.dev`. V2 (whose plan

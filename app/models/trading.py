@@ -1905,3 +1905,51 @@ class AnalystCall(Base):
     outcome_filled_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     voided_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     void_reason: Mapped[str] = mapped_column(Text, default="")
+
+
+class TerminalV18Signal(Base):
+    """v5.235 — the SignalMesh Terminal's v18 engine fires (the Pine v18.12 recalculated by the terminal on
+    SignalMesh's own closed bars), COPIED here once a minute by `services.terminal_v18.pull`.
+
+    A SEPARATE population, never the `signals` mirror: these did not come from TradingView or the brain, no
+    council judged them and no executor ever sees them (Iron Rule 1 — nothing here dispatches). Kept apart
+    so the two can be COMPARED, never pooled (Evidence Authority). APPEND-ONLY: a row is written once with
+    the terminal's alert string verbatim (payload contract) and never edited; outcomes are computed at read
+    time from the platform's own stored candles, never stored here."""
+
+    __tablename__ = "terminal_v18_signals"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    terminal_id: Mapped[str] = mapped_column(String(160), unique=True, index=True)   # the terminal's own row id
+    signal_id: Mapped[str] = mapped_column(String(64), index=True)                  # the Pine-format id, e.g. PB-BUY-20261128131500
+    symbol: Mapped[str] = mapped_column(String(32), index=True)
+    tf: Mapped[str] = mapped_column(String(8))
+    kind: Mapped[str] = mapped_column(String(16), index=True)                       # PULLBACK | SMART_SCALP
+    direction: Mapped[str] = mapped_column(String(8))
+    bar_time: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True) # the fire bar's OPEN (UTC)
+    bar_close: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    mode: Mapped[str] = mapped_column(String(10))                                   # LIVE | BACKFILL, as the terminal recorded it
+    engine: Mapped[str] = mapped_column(String(40))
+    entry: Mapped[float | None] = mapped_column(Float, nullable=True)
+    sl: Mapped[float | None] = mapped_column(Float, nullable=True)
+    tp1: Mapped[float | None] = mapped_column(Float, nullable=True)
+    tp2: Mapped[float | None] = mapped_column(Float, nullable=True)
+    rr: Mapped[float | None] = mapped_column(Float, nullable=True)
+    grade: Mapped[str] = mapped_column(String(8), default="")
+    alert: Mapped[str] = mapped_column(Text)                                         # the alert string, verbatim
+    payload: Mapped[dict] = mapped_column(JSON, default=dict)
+    received_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class TerminalSignalImmutable(Exception):
+    pass
+
+
+@_sa_event.listens_for(TerminalV18Signal, "before_update")
+def _forbid_terminal_signal_edits(mapper, connection, target):
+    raise TerminalSignalImmutable(f"terminal_v18_signals is append-only: refusing to edit row {target.id}")
+
+
+@_sa_event.listens_for(TerminalV18Signal, "before_delete")
+def _forbid_terminal_signal_deletes(mapper, connection, target):
+    raise TerminalSignalImmutable(f"terminal_v18_signals is append-only: refusing to delete row {target.id}")
