@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 from app.database import get_db
 from app.deps import optional_user
 from app.models.billing import Plan, ReferralClick
-from app.models.platform import Broker, CMSPost, ServerNode, Ticket, TicketMessage
+from app.models.platform import CMSPost, Ticket, TicketMessage
 from app.models.trading import Signal
 from app.models.user import User
 from app.templating import templates
@@ -86,9 +86,11 @@ def blog_post(slug: str, request: Request, db: Session = Depends(get_db), user=D
 
 @router.get("/status")
 def status_page(request: Request, db: Session = Depends(get_db), user=Depends(optional_user)):
-    nodes = db.query(ServerNode).order_by(ServerNode.role).all()
-    brokers = db.query(Broker).filter_by(active=True).all()
-    return page(request, "status", user, nodes=nodes, brokers=brokers)
+    # UI-01 (v5.239): the page shows judged rows — a reported heartbeat
+    # inside a staleness window, or STALE / UNKNOWN — never the stored word.
+    from app.services import public_status
+
+    return page(request, "status", user, **public_status.build(db))
 
 
 @router.get("/contact")

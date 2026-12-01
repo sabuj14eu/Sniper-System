@@ -121,7 +121,9 @@ def main() -> None:
     for name, role in [("contabo-app-1", "app"), ("contabo-brain", "trading"),
                        ("redis-1", "redis"), ("pg-primary", "database"), ("worker-1", "worker")]:
         if not db.query(ServerNode).filter_by(name=name).first():
-            db.add(ServerNode(name=name, role=role, status="ok", last_heartbeat_at=utcnow(),
+            # UI-01 (v5.239): the seeder is not a node — it does not stamp a
+            # heartbeat nobody sent. Without one the row reads UNKNOWN.
+            db.add(ServerNode(name=name, role=role, status="ok",
                               metrics={"cpu": rng.randint(5, 40), "ram": rng.randint(20, 60)}))
 
     for key, desc in [("copier_enabled", "Trade copier module"),
