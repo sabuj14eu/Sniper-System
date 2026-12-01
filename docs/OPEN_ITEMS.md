@@ -1,3 +1,29 @@
+## 2026-12-01 (18:40 UTC) — AA1, Y3 AND T1 READ BACK (Shyam's pastes of 18:20-18:21 UTC): the box is on 5.237; the sweeper's memory holds, with a thin margin at its peak
+
+- **Box (AA1):** branch `claude/quirky-davinci-8wvfxd`, head `8ecafba`, 0 changed tracked files; `app 5.237`, `sweeper
+  5.237` — so Z1 was run (the sweeper started 15:12:14 UTC). The app container reaches a model provider
+  (`api.anthropic.com HTTP 401` = reached, no key sent). `/terminal/` answers 200. 95 GB free. The newest database
+  backup on the box is of 24 Nov — AA2 takes its own first.
+- **Y3 — the sweeper, 3 h 09 min after its start:** `restarts 0 · killed for memory false`. Between snapshots the
+  process sits at **about 1.83 GB and does not grow** (four sweeps in a row: 1,845 -> 1,832 -> 1,826 -> 1,823 MB,
+  "nothing over 1 MB"). **While the evidence-lab snapshot computes (678.6 s this time) it stands at about 2.75 GB**
+  and falls back when the snapshot ends. So the memory LEVELS OFF, but the peak is 90 % of the 3 GB limit: about
+  300 MB of room. **NOT known:** whether the peak grows with the data (one cycle seen), and how often it comes.
+  Next read, not a change: the same Y3 after a day — the restart count is the verdict. If it ever reads above 0, the
+  evidence-lab snapshot is the step to open (it was 545 s on 1 Dec 14:00, 678.6 s now).
+- **A sweep takes 79-128 s** against a 60 s pause; `collector.record_all` is the longest step (50 s). GREEN on the
+  watcher. Recorded, not judged.
+- **The web workers, same paste:** 0 worker deaths and 0 pool waits in 98,523 requests — the 504s' mechanism stays
+  gone. Two of the four workers stand at 875 MB and 992 MB after three hours (the other two at 244 and 257 MB; all
+  were about 200 MB eleven minutes after the 5.236 start). **Whether those two are still rising is NOT known** —
+  one reading is not a trend. 3 dead processes under the master. 11 slow pages, nine of them `/desk` (up to 20.7 s).
+- **Terminal (T1):** `/srv/signalmesh-terminal`, branch `claude/vibrant-albattani-kxhfwv`, head `b2a8cfa`, 2.18.1,
+  0 changed tracked files, container healthy.
+- **Terminal 2.19.0 also carries, at Shyam's word of 18:21 UTC:** every study draws its entry / SL / TP in its own
+  colour (display only).
+- **OPEN, in order:** AA2 (5.238) · the Terminal's update to 2.19.0 · add a model in the Terminal's Ask AI panel and
+  press Test · **Y3 again tomorrow** (restart count; the two large web workers) · everything of the 15:00 entry below.
+
 ## 2026-12-01 (18:00 UTC) — 5.238 BUILT: the AI chart window's platform doors (Shyam: "ok marge and give all command and make this ai page … should work in terminal window"); NOT on the box
 
 - Pull request 146 merged (`51a877b`) by this window at Shyam's word "marge" — tried once, as §15af allows.
