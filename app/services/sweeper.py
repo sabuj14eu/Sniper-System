@@ -14,6 +14,7 @@ Called from the app lifespan task; also callable directly (tests, cron).
 """
 from __future__ import annotations
 
+import os
 import logging
 import time
 from contextlib import contextmanager
@@ -187,6 +188,41 @@ LAST_SWEEP: dict = {}
 SLOW_SWEEP_S = 180
 
 
+SWEEP_STALE_MIN = 10
+
+
+def process_status(db, now=None) -> tuple[str, str, str]:
+    """(word, colour, why) for the admin page's sweeper line — from the sweep's own last REPORT, not from a
+    switch. v5.236: the sweep runs in its own process, so `BB_SWEEPER_ENABLED` in a web worker says nothing
+    about it; the line used to print UP whenever that flag was true (a status from a setting, Iron Rule 5).
+    The watcher `sweep_cadence` is written by every sweep: its age is the heartbeat."""
+    from datetime import datetime, timezone
+
+    from app.models.platform import EngineeringCheck
+
+    row = db.query(EngineeringCheck).filter_by(name="sweep_cadence").first()
+    last = getattr(row, "last_run_at", None)
+    if last is None:
+        return "UNKNOWN", "yellow", "no sweep has reported yet (the first one after a start takes a few minutes)"
+    if last.tzinfo is None:
+        last = last.replace(tzinfo=timezone.utc)
+    age = ((now or datetime.now(timezone.utc)) - last).total_seconds() / 60
+    if age > SWEEP_STALE_MIN:
+        return "STALE", "red", f"the last sweep reported {age:.0f} min ago (over {SWEEP_STALE_MIN}) — is the sweeper service running?"
+    return "UP", "green", f"its own process (service `sweeper`) · last report {age:.0f} min ago"
+
+
+def rss_mb() -> float | None:
+    """This process's resident memory in MB, from /proc (Linux); None where that cannot be read. v5.236 — on
+    1 Dec 2026 the worker that ran the sweep was found at 2.3 GB after 26 minutes, and nothing said which step
+    took it. The sampler below now notes the memory with the time, so the next paste names the step."""
+    try:
+        with open("/proc/self/statm", encoding="ascii") as f:
+            return int(f.read().split()[1]) * os.sysconf("SC_PAGE_SIZE") / 1048576
+    except (OSError, ValueError, IndexError, AttributeError):
+        return None
+
+
 @contextmanager
 def timed(sample_s: float = 1.0):
     import sys
@@ -198,6 +234,9 @@ def timed(sample_s: float = 1.0):
     t0 = time.monotonic()
     stop = threading.Event()
     tally: Counter = Counter()
+    grew: Counter = Counter()                    # v5.236 — MB of resident memory gained while each step was running
+    rss0 = rss_mb()
+    seen = {"rss": rss0}
 
     def sampler() -> None:
         while not stop.wait(sample_s):
@@ -214,6 +253,10 @@ def timed(sample_s: float = 1.0):
                                  else f"run_sweep itself (line {f.f_lineno})")
                         break
                 tally[label] += sample_s
+                now_mb = rss_mb()
+                if now_mb is not None and seen["rss"] is not None and now_mb > seen["rss"]:
+                    grew[label] += now_mb - seen["rss"]
+                seen["rss"] = now_mb
             except Exception:                    # noqa: BLE001 — a timer must never be the thing that breaks a sweep
                 return
 
@@ -226,7 +269,8 @@ def timed(sample_s: float = 1.0):
         seconds = time.monotonic() - t0
         where = [(k, round(v, 1)) for k, v in tally.most_common(5)]
         LAST_SWEEP.clear()
-        LAST_SWEEP.update(finished=time.time(), seconds=round(seconds, 1), where=where)
+        LAST_SWEEP.update(finished=time.time(), seconds=round(seconds, 1), where=where, rss_start_mb=rss0,
+                          rss_end_mb=rss_mb(), grew=[(k, round(v)) for k, v in grew.most_common(4) if v >= 1])
         if seconds > SLOW_SWEEP_S:
             log.warning("SLOW SWEEP %.0f s — where the time went: %s", seconds,
                         ", ".join(f"{k} {v:.0f} s" for k, v in where) or "not sampled")

@@ -1032,6 +1032,16 @@ REPORTER_COVERAGE_SINCE = datetime(2026, 8, 27, tzinfo=timezone.utc)
 
 
 
+def _sweeper_line(db) -> tuple[str, str, str]:
+    """v5.236 — the sweeper's status from its own last report (services.sweeper.process_status)."""
+    try:
+        from app.services.sweeper import process_status
+
+        return process_status(db)
+    except Exception as exc:                     # noqa: BLE001 — a status line never breaks the page
+        return "UNKNOWN", "yellow", f"could not be read: {type(exc).__name__}"
+
+
 @router.get("/services")
 def service_map(request: Request, db: Session = Depends(get_db), user: User = Depends(admin_user)):
     """Master service map across all three boxes. Live rows use the same
@@ -1087,11 +1097,8 @@ def service_map(request: Request, db: Session = Depends(get_db), user: User = De
         row("nginx (host)", "box", "TLS / reverse proxy — holds 80/443 for app, brain and status", "app",
             "NOT MONITORED", "yellow",
             "reachable-over-HTTPS is not a health check (Iron Rule 5); watch cert expiry externally"),
-        row("sweeper (in-app task)", "platform", "offline alerts, risk stops, scan outcomes",
-            "app+db", "UP" if get_settings().sweeper_enabled else "DISABLED",
-            "green" if get_settings().sweeper_enabled else "yellow",
-            "runs inside the app process" if get_settings().sweeper_enabled
-            else "BB_SWEEPER_ENABLED=false"),
+        row("sweeper (own process)", "platform", "offline alerts, risk stops, scan outcomes",
+            "db", *_sweeper_line(db)),
     ]
 
     # -- Contabo: bot boxes (systemd unit read from the v7 repo) ------------

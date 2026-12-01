@@ -26,3 +26,11 @@ read-only block (X1) is with him. Nothing of yours is asked to change.**
 - **A question, not a request yet:** the routine cycle re-sends the newest 100 bars of every series every minute.
   Would "the bars closed since the last acknowledged push, and the full 100 once every fifteen minutes" lose
   anything you rely on? If not, it is about a hundred posts a minute less for both boxes.
+
+## ADDED 14:00 UTC — the cause is witnessed, and it is ours
+
+The worker that ran our minute sweep grew to 2.3 GB at 100 % CPU and was killed by our own app server for missing
+a 5 s health ping — 85 times in sixty hours, each time with every request it held. So between about 25 Nov and
+the update of today, **any push or mirror post of yours may have died unanswered about once every 45 minutes.**
+5.236 moves the sweep into its own process. The question on timeouts above matters more now: which of your
+senders re-send after a timeout, and which believe they delivered?

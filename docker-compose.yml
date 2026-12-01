@@ -9,6 +9,9 @@ services:
       # is in the image and a rebuild resets it, which is how nine
       # verified crypto feeds became NO_COVERAGE on a deploy (v5.73).
       BB_FEED_STATE: /srv/brotherbot/state/feed_state.yaml
+      # v5.236 — the web workers ANSWER REQUESTS ONLY. The minute sweep runs in the `sweeper` service below.
+      BB_SWEEPER_ENABLED: "false"
+      BB_TERMINAL_STATUS_PATH: /srv/brotherbot/state/terminal-v18.json
     volumes:
       - feedstate:/srv/brotherbot/state
       # READ-ONLY, and only for the wipe gate: candle_audit.wipe_series
@@ -21,6 +24,30 @@ services:
       db:
         condition: service_healthy
     expose: ["8000"]
+
+  # v5.236 — THE SWEEP, in its own process (app/sweeper_proc.py — read its header for the incident of 1 Dec 2026).
+  # Same image, same database, same .env, same state volume. It serves no request and opens no port.
+  # mem_limit: the worker that swept was found at 2.3 GB and growing; why is not known yet. If this process
+  # outgrows the limit the kernel stops THIS container only, and `restart` starts it again — the box, the
+  # database and the web workers are not touched. `init: true` reaps what a killed process leaves behind.
+  sweeper:
+    build: .
+    restart: unless-stopped
+    init: true
+    mem_limit: 3g
+    env_file: .env
+    environment:
+      BB_DATABASE_URL: postgresql+psycopg://brotherbot:${POSTGRES_PASSWORD}@db/brotherbot
+      BB_FEED_STATE: /srv/brotherbot/state/feed_state.yaml
+      BB_SWEEPER_ENABLED: "true"
+      BB_TERMINAL_STATUS_PATH: /srv/brotherbot/state/terminal-v18.json
+    command: ["python", "-m", "app.sweeper_proc"]
+    volumes:
+      - feedstate:/srv/brotherbot/state
+      - ./backups:/backups:ro
+    depends_on:
+      db:
+        condition: service_healthy
 
   # v5.162 — STOCK HUNTER: its own process, same image, same database, same .env.
   # NON-EXECUTABLE research scanner (docs/STOCK_HUNTER_PLAN.md). It writes

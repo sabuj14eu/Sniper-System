@@ -1,21 +1,41 @@
-## 5.236 — the economic calendar on a read route (for the Terminal's event marks); an API key's row is no longer rewritten on every call
+## 5.236 — the 504s: the sweep leaves the web workers and runs in its own process; a worker is no longer killed for a 5 s pause; the economic calendar on a read route
 
-**No schema change. No migration.** No gate, threshold, lane, engine, recorder, reporter or ingest route changes.
-**NOT merged until Shyam says so. This release is NOT claimed to cure the 504s** — their cause is not witnessed yet
-(block X1 reads it); it removes one cost that the code itself shows.
+**No schema change. No migration.** No gate, threshold of a lane or engine, recorder, reporter or ingest route
+changes; nothing the sweep DOES is changed. **One new compose service (`sweeper`) and one changed start command.**
+Deploy: runbook block **Y1** (it builds and starts BOTH `app` and `sweeper`), then **Y2** fifteen minutes later.
 
+- **THE INCIDENT (Shyam, 1 Dec: "app signalmash most time 504 Gateway Time-out"), as witnessed on the box (blocks
+  X1 and X2):** the app container at 190-280 % CPU; requests waiting up to 165 s on a route that costs 40 ms; about
+  eight worker deaths in six hours, each logged as uvicorn's own pair "Waiting for child process [pid]" / "Child
+  process [pid] died" — its supervisor KILLING a worker that did not answer a health ping within 5 s. The worker
+  that ran the sweep was 26 minutes old with 26 CPU-minutes and **2.3 GB**; the two workers that never swept were
+  sixty hours old at about 500 MB. The sweep ran as a thread in whichever worker won a file lock; that worker
+  grew, paused, was killed with every request it held, and the lock passed to its replacement — 85 times in sixty
+  hours (the 85 dead `python` processes under the master are the helpers those workers left behind).
+- **`app/sweeper_proc.py` + compose service `sweeper`:** the same `sweeper.run_sweep`, the same 60 s pause, in a
+  process that serves no request. `init: true`; **`mem_limit: 3g`** — why a sweep gathers that much memory is NOT
+  known yet, so if it outgrows the limit the kernel stops that container only and compose starts it again; the
+  box, the database and the web workers are not touched. The `app` service runs with `BB_SWEEPER_ENABLED=false`.
+- **`--timeout-worker-healthcheck 30`** in the image's command (uvicorn's default is 5): a threshold moved on
+  purpose and for this reason only — a busy worker is not a hung one, and the kill drops live requests.
+- **`sweeper.timed` notes memory with time** (`rss_mb`, from /proc): the watcher `sweep_cadence` now also prints
+  the sweeping process's memory before and after, and which steps gained it. That is the next finding, not a fix.
+- **The admin page's sweeper line** comes from the sweep's own last report (`sweeper.process_status`: UP / STALE
+  after 10 minutes / UNKNOWN), no longer from the `BB_SWEEPER_ENABLED` switch (a status from a setting).
+- **`BB_TERMINAL_STATUS_PATH`** (set by compose to the shared `feedstate` volume for both services): the copy
+  status of 5.235 is written by the sweep and read by the page — now two containers.
 - **`GET /api/v1/news/calendar?hours_back=&hours_ahead=&impact=`** (key or brain secret; read-only; rule
-  `news-calendar-v1`): the stored economic events in a time span, each with `event_time`, `epoch`, `currency`,
-  `impact`, and the feed's own `forecast`, `previous`, `actual` (null = UNKNOWN), `released`, `minutes_to`,
-  `affected_symbols`; and `calendar.state` FRESH / STALE / EMPTY / UNKNOWN from the fetch clock. Shyam, 1 Dec:
-  "tell terminal make news like tradingview" — the events were stored here, and no route listed them.
-- **`deps.api_key_auth` writes `last_used_at` at most once every 300 s** (`LAST_USED_EVERY_S`). Until now every
-  API call UPDATEd and COMMITted the key's row. The Terminal polls with one key a few hundred times a minute
-  (candles for every asset and timeframe, since its recorders of 2.15-2.18), so each of its reads was also a write
-  to one row: a row lock, a WAL record and a dead tuple a call. The keys page prints this time to the minute.
+  `news-calendar-v1`): the stored economic events with the feed's own `forecast`, `previous`, `actual` (null =
+  UNKNOWN) and `calendar.state` FRESH / STALE / EMPTY / UNKNOWN. Shyam: "tell terminal make news like tradingview".
+- **`deps.api_key_auth` writes `last_used_at` at most once every 300 s.** Every API call used to UPDATE and COMMIT
+  the key's row: 131,711 writes of two rows in the six hours read.
 - `scripts/ea_context_cut.py` (25 Nov, read-only, block W1) rides along; it is imported by nothing.
-- Tests: `tests/test_calendar_and_key_write_5236.py` (3), `tests/test_ea_context_cut_5234.py` (5).
-- **Not verified here:** anything about the box's 504s; the calendar route against the box's real calendar rows.
+- Tests: `tests/test_sweeper_proc_5236.py` (6), `tests/test_calendar_and_key_write_5236.py` (3),
+  `tests/test_ea_context_cut_5234.py` (5). One real sweep was run through the new entry point on a seeded database.
+- **NOT verified here:** the two containers on the box; that 3 GB is enough for the sweep to finish its rounds
+  between restarts; that the 504s end — block Y2 reads worker ages, deaths, slow pages and the sweep's memory.
+  **NOT fixed:** why the sweep gathers memory; the 539 dead processes under `cryptohunter`; the Terminal's and the
+  reporter's request rates (asked of their windows).
 
 ## 5.235 — Terminal v18 signals: the Terminal's recalculated Pine v18.12 fires, recorded here and measured on the platform's own candles
 

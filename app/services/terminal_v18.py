@@ -29,6 +29,7 @@ SCORING RULE (the terminal's score-v1, restated so the two sides are two witness
 """
 from __future__ import annotations
 
+import os
 import logging
 from datetime import datetime, timedelta, timezone
 
@@ -64,7 +65,9 @@ def _num(v):
 # ------------------------------------------------------------------ pull
 # The status of the last copy, shared by every worker (only the worker holding the sweeper lock pulls; every
 # worker renders the page). A file beside the sweeper's own lock file. Its age is shown: a status is a heartbeat.
-STATUS_PATH = "/tmp/brotherbot-terminal-v18.json"
+# v5.236 — the sweep now runs in its own container; the page that reads this file runs in another. Both are given
+# the same path on the shared `feedstate` volume by docker-compose (BB_TERMINAL_STATUS_PATH). Unset = as before.
+STATUS_PATH = os.environ.get("BB_TERMINAL_STATUS_PATH") or "/tmp/brotherbot-terminal-v18.json"
 STATUS_STALE_S = 300
 
 

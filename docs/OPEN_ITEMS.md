@@ -1,3 +1,34 @@
+## 2026-12-01 (14:00 UTC) — X2 READ BACK: THE CAUSE OF THE 504s IS WITNESSED; 5.236 IS THE FIX FOR THE KILLING, NOT YET FOR THE MEMORY
+
+- **WITNESSED (X2, 13:16 UTC, 6 cores).** Under the app's master: two workers sixty hours old (CPU 11 h and 9 h,
+  548 and 453 MB) — and one **26 minutes old with 26 minutes of CPU and 2,341 MB**, one 3 h 37 min old. The log
+  before each death: "Waiting for child process [pid]" then "Child process [pid] died" — in uvicorn 0.54's own
+  source that pair is `process.kill(); process.join()`, taken when a worker does not answer the supervisor's
+  ping within `timeout_worker_healthcheck` (5 s). No kernel out-of-memory line (or the log was not readable).
+  Errors by kind: 13 `QueuePool limit … timeout 30`, 5 duplicate-key (the candle race, handled). The database
+  at 15 % CPU, 260 MB — not the bottleneck.
+- **THE MECHANISM, each link witnessed or read in code:** the sweep runs in whichever worker holds a file lock
+  (`main._sweeper_loop`) → that worker is at 100 % CPU and gathers gigabytes → it pauses longer than 5 s → the
+  supervisor kills it and every request in it (the 504s; for the reporter and the brain a post with no answer) →
+  the replacement takes the lock → 85 times in sixty hours. The two workers that never held the lock never died.
+- **5.236 (built, tested here, NOT on the box):** the sweep in its own process and container (3 GB limit, restart),
+  web workers that do not sweep, the health ping at 30 s, memory noted per sweep step. Blocks **Y1** / **Y2**.
+- **NOT KNOWN, and the next finding:** which sweep step gathers the memory, and whether it is a leak (grows
+  without end — then the sweeper restarts about every half hour until it is fixed) or a plateau under 3 GB.
+  Y2's `sweep_cadence` line names the step.
+- **The other window's last update was checked** (Shyam: "please check last update from other window"): nothing
+  newer than 29 Nov 02:25 CET in any of the five repositories — platform `cfbc6e9` (5.235 witnessed; the box is
+  one docs-only merge behind at `f2f8098`), Terminal `fe410e9` (2.18.1), developer `2fde4a7`, brain `f594936`,
+  v7 `2310415`. 5.235's own code is not the cause: the kills were already counted on 28 Nov (110 in three days).
+- **My faults today:** X1's nginx section and container list (named in the entry below); and the nginx logs are
+  still unread — X2 printed nothing there either, so they are not readable by this user. Not needed any more.
+- **OPEN, not in 5.236:** the sweep's memory · 539 dead processes under `cryptohunter`, 10 under `stockhunter`
+  (their own children, not orphans — a fix in those programs) · the Terminal's 171 reads and the reporter's 106
+  pushes a minute (asked) · the audit's items (nothing approved) · SSH hardening and the pending restart (box
+  findings of 28 Nov — Shyam's go-ahead, item by item).
+
+**OPEN, in order:** SHYAM — **Y1** (the update) · **Y2** fifteen minutes later · the two notes to the windows.
+
 ## 2026-12-01 (13:20 UTC) — X1 READ BACK (pasted 12:56 UTC): WHAT IS WITNESSED ABOUT THE 504s, AND WHAT IS NOT YET
 
 - **WITNESSED.** The app container at **279 % CPU** (four workers), 3.0 GiB; box load 3.9-4.6; memory 8.7 of 11.9 GB,

@@ -663,6 +663,10 @@ def check_sweep_cadence(db: Session) -> tuple[str, str, list]:
     where = ", ".join(f"{k} {v:.0f} s" for k, v in (last.get("where") or [])[:4]) or "under a second everywhere it was sampled"
     seconds = float(last.get("seconds") or 0)
     detail = f"the previous sweep took {seconds:.0f} s · where: {where}"
+    if last.get("rss_end_mb") is not None:       # v5.236 — the sweeping process's memory, and which step gained it
+        gained = ", ".join(f"{k} +{v} MB" for k, v in (last.get("grew") or [])) or "no step gained a megabyte"
+        detail += (f" · memory of the sweeping process {last.get('rss_start_mb') or 0:.0f} MB -> {last['rss_end_mb']:.0f} MB"
+                   f" · gained while running: {gained}")
     if seconds > sweeper.SLOW_SWEEP_S:
         return "AMBER", detail + f" · over {sweeper.SLOW_SWEEP_S} s: everything the sweep does runs that late", []
     return "GREEN", detail, []

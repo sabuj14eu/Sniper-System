@@ -64,3 +64,11 @@ Nothing else is asked.
   series in one answer, so a series is re-read only when its stamp moved. Say yes and name the shape you want.
 - Please do not raise your request rate, and do not start `update.sh --history` on the box, until we write that
   the 504s are closed.
+
+## 5. ADDED 14:00 UTC — the cause is witnessed, and it is OURS, not yours
+
+The worker that ran our minute sweep grew to 2.3 GB at 100 % CPU and was killed by our own app server for missing
+a 5 s health ping — 85 times in sixty hours, each time with every request it held (yours among them). 5.236 moves
+the sweep into its own process. Your request rate did not cause it; it made it visible. Point 4's offer (one
+route with the newest stamp of every series) stands, and point 2's calendar route ships in the same release.
+After Shyam's update we will write here whether worker deaths are at zero.

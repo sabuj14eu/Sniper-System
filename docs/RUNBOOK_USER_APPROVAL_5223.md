@@ -1156,6 +1156,36 @@ cd /srv/brotherbot && echo "== X2 · $(date -u +%Y-%m-%dT%H:%MZ) · cores $(npro
 
 Paste all of it.
 
+## 5.236 — Y1 (the update) and Y2 (the proof). The live state was witnessed in X2 (1 Dec 13:16 UTC)
+
+Witnessed: branch `claude/quirky-davinci-8wvfxd`, head `f2f8098`, `5.235`, one UNTRACKED file `deploy-5.235.log`
+(left alone; the guard below ignores untracked files and refuses on a changed TRACKED one).
+
+### Y1 — the update to 5.236 (builds and starts `app` and the new `sweeper`; about five minutes; the site is away for some seconds)
+
+Linux box.
+
+```
+cd /srv/brotherbot && { [ "$(git rev-parse --abbrev-ref HEAD)" = "claude/quirky-davinci-8wvfxd" ] && [ -z "$(git status --short --untracked-files=no)" ] && echo "head before: $(git log --oneline -1 | cut -c1-70)" && mkdir -p backups/logs && docker compose logs --no-color app 2>&1 | gzip > backups/logs/app-before-5.236-$(date +%Y%m%d-%H%M).log.gz && git pull --ff-only && docker compose build --no-cache app && docker compose build sweeper && docker compose up -d app sweeper && sleep 90 && echo "head after: $(git log --oneline -1 | cut -c1-70)" && echo "== the two services ==" && docker compose ps --format "{{.Service}} | {{.State}} | {{.Status}}" app sweeper && echo "== the sweeper's own log ==" && docker compose logs --no-log-prefix --tail 4 sweeper 2>&1 | cut -c1-160 && echo "== the web workers must say they do not sweep: lines naming a sweeper lock in the app log (0 is correct) ==" && { docker compose logs --no-log-prefix app 2>&1 | grep -c "sweeper lock" || true; } && echo "== Y1 done · the version the service reports: ==" && docker compose exec -T app python -c "import app; from app.config import get_settings as g; print(app.__version__, g().env, g().base_url, 'web sweeps:', g().sweeper_enabled)"; } || { echo "STOPPED - a check refused or a step failed; nothing after it ran. Branch: $(git rev-parse --abbrev-ref HEAD). Changed tracked files: $(git status --short --untracked-files=no | wc -l). Paste everything above."; }
+```
+
+Correct: `head before: f2f8098 …`, `Fast-forward`, two builds, both containers started, `head after: …`, the two
+services `running`, the sweeper's line "sweeper process started — platform 5.236", `0` lines naming a sweeper lock
+in the app log, and LAST `5.236 production https://app.signalmesh.dev web sweeps: False`. `STOPPED` = nothing after
+the refusing step ran: paste it.
+
+### Y2 — fifteen minutes after Y1 (read-only)
+
+Linux box.
+
+```
+cd /srv/brotherbot && echo "== Y2 · $(date -u +%Y-%m-%dT%H:%MZ) ==" && M=$(docker inspect -f '{{.State.Pid}}' brotherbot-app-1) && echo "== the web workers: age, cpu time, memory, threads (all the same age = none was killed) ==" && ps -o pid,etime,time,rss,nlwp,stat,comm --ppid "$M" | awk 'NR==1 {print; next} $6 ~ /^Z/ {z++; next} {printf "%s %12s %10s %6d MB %4s %s %s\n", $1, $2, $3, $4/1024, $5, $6, $7} END {print "zombies under the app master: " z+0}'; echo "== containers =="; docker stats --no-stream --format '{{.Name}} | cpu {{.CPUPerc}} | mem {{.MemUsage}} | pids {{.PIDs}}' brotherbot-app-1 brotherbot-sweeper-1 brotherbot-db-1; docker compose ps --format "{{.Service}} | {{.State}} | {{.Status}}" app sweeper; echo "== the sweep: how long, and which step gained memory =="; docker compose exec -T db psql -U brotherbot -d brotherbot -Atc "select name || ' · ' || status || ' · ' || left(detail, 420) from engineering_checks where name = 'sweep_cadence'"; docker compose logs --no-log-prefix --tail 3 sweeper 2>&1 | cut -c1-160; echo "== the app since the update: worker deaths, pool waits, slow pages =="; docker compose logs --no-log-prefix app 2>&1 | awk '/Child process/{d++} /QueuePool limit/{q++} /SLOW PAGE/{s++; if (match($0, /SLOW PAGE [0-9.]+s [A-Z]+ [^ ]+/)) { split(substr($0, RSTART, RLENGTH), a, " "); sn[a[5]]++; if (a[3]+0 > sm[a[5]]) sm[a[5]]=a[3]+0 } } /"(GET|POST) /{n++} END {printf "requests %d · worker deaths %d · pool waits %d · slow pages %d\n", n, d, q, s; for (p in sn) printf "%6d %7.1f %s\n", sn[p], sm[p], p | "sort -rn | head -8"}'; echo "== versions, printed last =="; echo "branch $(git rev-parse --abbrev-ref HEAD)"; git log --oneline -1 | cut -c1-60; docker compose exec -T app python -c "import app; print(app.__version__)"; echo "== end =="
+```
+
+Correct: four web workers of the SAME age (none killed) and a few hundred MB each; zombies 0; `sweeper | running`;
+the `sweep_cadence` line with "memory of the sweeping process … gained while running: …"; worker deaths 0; and
+few or no slow pages. Paste all of it — the memory line names the step to look at next.
+
 ## IF SOMETHING GOES WRONG
 
 - After S4 and before S5 nothing visible has changed; the columns are inert under the old code.

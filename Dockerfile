@@ -53,4 +53,8 @@ HEALTHCHECK --interval=30s --timeout=5s --retries=3 \
 # v4.82 — DEPLOYMENT.md's own scaling note: multiple workers so one slow
 # request cannot queue the whole site. The sweeper elects a single worker
 # via flock (app/main.py), so N workers never sweep N times.
-CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--workers", "4", "--proxy-headers", "--forwarded-allow-ips", "*"]
+# v5.236 — `--timeout-worker-healthcheck 30` (uvicorn's default is 5). The supervisor KILLS a worker that does not
+# answer its ping in that time, and with it every request the worker holds. On 1 Dec 2026 that was the 504s: the
+# worker running the sweep paused longer than 5 s and was killed about eight times in six hours. The sweep has
+# left the web workers (app/sweeper_proc.py); 30 s is the margin for a heavy page, still far under "hung".
+CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--workers", "4", "--timeout-worker-healthcheck", "30", "--proxy-headers", "--forwarded-allow-ips", "*"]
