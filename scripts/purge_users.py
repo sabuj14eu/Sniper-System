@@ -27,13 +27,12 @@ and named, unless --include-with-data says otherwise. Read the dry run before de
 from __future__ import annotations
 
 import argparse
-import os
-import time
 from collections import Counter
 
 from app.database import SessionLocal
 from app.models.platform import ApiKey
 from app.models.user import AuditLog, User, UserSession
+from app.services.backup_gate import check_dump
 from app.services.user_admin import Refused, data_tables, delete_user, footprint, live_keys
 
 ACTOR = "script:purge_users"
@@ -132,17 +131,11 @@ def main(argv=None) -> int:
             print("\nDRY RUN — nothing was changed. To remove: --apply --yes --dump-file /backups/<fresh backup>.")
             return 0
 
-        if not args.dump_file or not os.path.isfile(args.dump_file):
-            print(f"\nREFUSED: no backup at {args.dump_file or '(no --dump-file)'} — the container sees the host's "
-                  "./backups as /backups. Run scripts/backup.sh first. Nothing was deleted.")
+        ok, said = check_dump(args.dump_file, args.max_dump_age_h)
+        if not ok:
+            print(f"\n{said} Nothing was deleted.")
             return 2
-        age_h = (time.time() - os.path.getmtime(args.dump_file)) / 3600.0
-        size = os.path.getsize(args.dump_file)
-        if age_h > args.max_dump_age_h or size < 10_000:
-            print(f"\nREFUSED: the backup {args.dump_file} is {age_h:.1f} h old and {size} bytes — it must be newer "
-                  f"than {args.max_dump_age_h:g} h and a real dump. Nothing was deleted.")
-            return 2
-        print(f"\nbackup accepted: {args.dump_file} · {size / 1e6:.1f} MB · {age_h * 60:.0f} min old")
+        print(f"\n{said}")
 
         removed, left = 0, []
         for u in doomed:

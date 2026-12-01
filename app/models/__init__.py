@@ -47,6 +47,7 @@ from app.models.platform import (  # noqa: F401
     LiveOppState,
     Notification,
     NotificationPrefs,
+    QuarantinedRow,
     ServerNode,
     SystemSetting,
     TelegramSettings,
