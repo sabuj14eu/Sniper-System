@@ -209,18 +209,48 @@ STALE_ROW_MIN = 15
 
 
 def mt5_exposure(db: Session, symbols: list[str], now: datetime | None = None) -> dict:
-    """What MT5 already holds in each symbol, platform-wide, from the
+    """What MT5 already holds in each symbol, PLATFORM-WIDE, from the
     reporter's heartbeat rows (Iron Rule 5: the ticket is the truth, and
     a stale heartbeat makes that truth UNKNOWN rather than "none").
     symbol → list of {account, status, direction, entry, lots, ticket,
-    heartbeat_min, fresh}."""
+    heartbeat_min, fresh}.
+
+    v5.240 (audit RM-05) — this is the SWEEPER's read (the live board's
+    reconcile, the session cards' gate, scripts.stale_live_rows). It
+    carries every tenant's account names and lots, so it is never handed
+    to a page a user opens: a page reads `user_exposure`."""
+    return _exposure(db, symbols, now, None)
+
+
+def user_exposure(db: Session, user_id: int | None, symbols: list[str],
+                  now: datetime | None = None) -> dict:
+    """v5.240 (audit RM-05) — the DISPLAY read: the same shape and the same
+    rules as `mt5_exposure`, over the signed-in user's OWN accounts only,
+    filtered in the query. `_heartbeat_min` is the freshest heartbeat of
+    THEIR accounts, so another tenant's live reporter can no longer turn
+    this user's UNKNOWN into "NONE". No user is no scope: nothing is read
+    and the answer is UNKNOWN — it never falls back to the platform-wide
+    read."""
+    if user_id is None:
+        return {**{s: [] for s in symbols}, "_heartbeat_min": None}
+    return _exposure(db, symbols, now, user_id)
+
+
+def _exposure(db: Session, symbols: list[str], now: datetime | None, user_id: int | None) -> dict:
     from app.models.trading import MT5Account, Trade
 
     now = now or utcnow()
-    accounts = {a.id: a for a in db.query(MT5Account).all()}
+    acc_q = db.query(MT5Account)
+    if user_id is not None:
+        acc_q = acc_q.filter(MT5Account.user_id == user_id)
+    accounts = {a.id: a for a in acc_q.all()}
     out: dict = {s: [] for s in symbols}
-    rows = (db.query(Trade).filter(Trade.symbol.in_(symbols),
-                                   Trade.status.in_(("open", "pending"))).all())
+    trade_q = db.query(Trade).filter(Trade.symbol.in_(symbols),
+                                     Trade.status.in_(("open", "pending")))
+    if user_id is not None:
+        # the account is the unit of ownership: only tickets on this user's accounts
+        trade_q = trade_q.filter(Trade.account_id.in_(list(accounts)))
+    rows = trade_q.all()
     for t in rows:
         a = accounts.get(t.account_id)
         hb = (int((now - aware(a.last_heartbeat_at)).total_seconds() // 60)
@@ -352,7 +382,8 @@ def build_board(db: Session, now: datetime | None = None, user_id: int | None = 
                 symbols: list[str] | None = None) -> dict:
     """Build the snapshots and the board — for the /live page and the
     sweeper. The Three-Lane page passes its own snapshots to `board`
-    instead, so both draw from one build."""
+    instead, so both draw from one build. `user_id` scopes BOTH the
+    decision snapshot and (v5.240) the MT5 exposure to that user."""
     from app.routers.scanner_page import CORE_UNIVERSE
     from app.services.decision_snapshot import build_decision_snapshot
 
@@ -360,7 +391,11 @@ def build_board(db: Session, now: datetime | None = None, user_id: int | None = 
 
     symbols = symbols or CORE_UNIVERSE
     snaps = {s: build_decision_snapshot(db, s, user_id=user_id) for s in symbols}
-    exposure = mt5_exposure(db, symbols, now)
+    # v5.240 (audit RM-05) — a page build (user_id given) reads that user's own
+    # accounts; the sweeper's build (no user) keeps the platform-wide read its
+    # reconcile and the session cards' gate have always used
+    exposure = (user_exposure(db, user_id, symbols, now) if user_id is not None
+                else mt5_exposure(db, symbols, now))
     b = board(snaps, latest_ai_records(db, symbols), now, exposure)
     b["_snapshots"] = snaps          # v5.86: the page builds its panels from the same build
     b["_exposure"] = exposure        # v5.87: and the same MT5 read
