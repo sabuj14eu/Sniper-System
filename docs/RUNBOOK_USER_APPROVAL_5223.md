@@ -1299,6 +1299,48 @@ signals and up to six lines `SYMBOL | READY or INVALIDATED or WAIT | order type 
 the bar that touched the stop — that is the fix working, not a fault), `0` tracebacks, and LAST
 `app 5.240 production web sweeps: False` and `sweeper 5.240`.
 
+## 5.241 — AD1 (the update), AD2 (the dry run, read-only), AD3 (the quarantine itself — only on Shyam's word after AD2)
+
+Witnessed in AC1 (1 Dec 21:30 UTC): branch `claude/quirky-davinci-8wvfxd`, head `f9ff380`, `app 5.240`, `sweeper 5.240`.
+
+### AD1 — the update to 5.241 (backup first: one new table; rebuilds `app` and `sweeper`; moves no row)
+
+Linux box. Only after the 5.241 pull request is merged.
+
+```
+cd /srv/brotherbot && { [ "$(git rev-parse --abbrev-ref HEAD)" = "claude/quirky-davinci-8wvfxd" ] && [ -z "$(git status --short --untracked-files=no)" ] && echo "head before: $(git log --oneline -1 | cut -c1-70)" && F=backups/pre-5.241-$(date +%Y%m%d-%H%M).sql.gz && (set -o pipefail; docker compose exec -T db pg_dump -U brotherbot brotherbot | gzip > $F) && ls -la $F && git pull --ff-only && { grep -q 'VERSION = "5.241"' app/version.py || { echo "the branch does not carry 5.241 yet - its pull request is not merged; nothing was built or restarted"; false; }; } && docker compose build --no-cache app && docker compose build sweeper && docker compose up -d app sweeper && sleep 90 && echo "head after: $(git log --oneline -1 | cut -c1-70)" && docker compose ps --format "{{.Service}} | {{.State}} | {{.Status}}" app sweeper && echo "== the archive table exists and is empty (0 is correct) ==" && docker compose exec -T db psql -U brotherbot -d brotherbot -Atc "select count(*) from quarantined_rows" && echo "== AD1 done · the versions: ==" && docker compose exec -T app python -c "import app; print('app', app.__version__)" && docker compose exec -T sweeper python -c "import app; print('sweeper', app.__version__)"; } || { echo "STOPPED - a check refused or a step failed; nothing after it ran. Paste everything above."; }
+```
+
+Correct: the backup file (about 1 GB), `Fast-forward`, both services `running`, `0`, then `app 5.241` and `sweeper 5.241`.
+
+### AD2 — the dry run (read-only; changes nothing; a few seconds, longer if the webhook log is large)
+
+Linux box, after AD1.
+
+```
+cd /srv/brotherbot && docker compose exec -T app python -m scripts.quarantine_seed 2>&1 | cut -c1-200
+```
+
+Correct: `SIGNALS selected: 80` as v18 approved 31 / rejected 21, v7 approved 22 / rejected 6; `TRADES selected: 53 ·
+profit sum +1583.97`, all on account #4, and the line saying its 73 remaining trades sum to -123.56; the dependent
+rows by table; `LEFT ALONE` (anything that only looks alike); the seeder's four calendar events, five nodes and
+three brokers reported and not moved; and LAST `GUARD: the totals match — an apply would be allowed.` then
+`DRY RUN — nothing was changed.` Paste all of it. A `REFUSED` or a different number = nothing is applied; we read it.
+
+### AD3 — the quarantine (takes its own fresh backup, then moves the rows into the archive; reversible)
+
+Linux box. ONLY after AD2 was pasted and read, and Shyam said yes.
+
+```
+cd /srv/brotherbot && F=backups/pre-quarantine-5.241-$(date +%Y%m%d-%H%M).sql.gz && (set -o pipefail; docker compose exec -T db pg_dump -U brotherbot brotherbot | gzip > $F) && ls -la $F && docker compose exec -T app python -m scripts.quarantine_seed --apply --yes --actor shyam --dump-file /$F 2>&1 | tail -25 | cut -c1-200 && echo "== after: account 4 holds only real trades ==" && docker compose exec -T db psql -U brotherbot -d brotherbot -At -F ' | ' -c "select a.id, a.account_name, count(t.id), round(coalesce(sum(t.profit),0)::numeric,2) from mt5_accounts a left join trades t on t.account_id = a.id group by 1,2 order by 1" && docker compose exec -T db psql -U brotherbot -d brotherbot -Atc "select 'archive rows: ' || count(*) from quarantined_rows"
+```
+
+Correct: the new backup file, the tool ending `DONE — batch seed-…` (keep that batch name: it is what a restore
+needs), then `4 | V18-AI | 73 | -123.56` (rows 3 and 5 unchanged: `150 | -327.41`, `157 | -236.80`), and the
+archive row count. `FAILED AND ROLLED BACK: check (c)…` = a reporter heartbeat changed a real trade in that second;
+nothing moved; run AD3 again. To undo: `docker compose exec -T app python -m scripts.quarantine_seed --restore <batch>`
+(a dry run; it prints the apply line).
+
 ## IF SOMETHING GOES WRONG
 
 - After S4 and before S5 nothing visible has changed; the columns are inert under the old code.
