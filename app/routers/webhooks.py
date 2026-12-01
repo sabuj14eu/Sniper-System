@@ -727,6 +727,49 @@ def _apply_candle(row, o, h, l, cl, c: dict, source: str) -> bool:
     return changed
 
 
+def _bar_fault(o: float, h: float, l: float, cl: float, c: dict) -> str | None:
+    """Audit MD-01 — why this bar cannot be a real bar, or None.
+
+    Until now the only value check was `float()`, and `float()` accepts
+    NaN, inf and anything a sender types: bars read back as (1, 0.5, 2, -3),
+    (1, 1, 1, NaN) and (inf, 1, 1, 1). One such row poisons ATR, structure,
+    MFE/MAE and every backtest verdict built on the series, and the five
+    zero-low crypto bars found live (MD-15) came in through this door.
+
+    The OHLC rule is the one `backtest.validate_candles` already reports
+    after the fact (low <= open, close <= high) — applied here BEFORE the
+    write, so a refused bar is counted in the reply instead of discovered
+    in a report. Volume 0 is legal (a quiet bar); a missing volume or
+    spread stays what it was. No timestamp-grid rule lives here: the 4h/1d
+    grid is seasonal (two grids, see candle_audit) and no module defines a
+    refusal grid, so the grid stays the audit's business, not the door's.
+    """
+    import math
+
+    if not all(math.isfinite(x) for x in (o, h, l, cl)):
+        return "non_finite"
+    if min(o, h, l, cl) <= 0:
+        return "non_positive"
+    if h < l:
+        return "high_below_low"
+    if not (l <= o <= h and l <= cl <= h):
+        return "outside_high_low"
+    try:
+        vol = float(c.get("v", c.get("volume", 0)) or 0)      # the same read as _apply_candle
+    except (TypeError, ValueError):
+        return "bad_volume"
+    if not math.isfinite(vol) or vol < 0:
+        return "bad_volume"
+    if c.get("spread") is not None:
+        try:
+            spread = float(c["spread"])
+        except (TypeError, ValueError):
+            return "bad_spread"
+        if not math.isfinite(spread) or spread < 0:
+            return "bad_spread"
+    return None
+
+
 def upsert_candles_report(db: Session, symbol: str, tf: str, rows: list[dict],
                           source: str = "") -> dict:
     """Idempotent candle upsert. Returns a REPORT, not just a count.
@@ -747,6 +790,15 @@ def upsert_candles_report(db: Session, symbol: str, tf: str, rows: list[dict],
     if a concurrent writer wins one of them the whole set falls back to
     the per-row path, which updates the winner's row instead of crashing
     the batch. Same values either way; the report is unchanged.
+
+    Audit MD-01 — a bar whose VALUES cannot be a bar (non-finite, <= 0,
+    high below low, open/close outside high..low, a negative or
+    non-numeric volume/spread) is REFUSED, never stored, and never applied
+    to a row already held. The report is extended append-only:
+    `rejected_malformed` counts it (the reporter already reads and logs
+    that key, so the gap between sent and stored is explained without an
+    agent release), `rejected_invalid` is that share of it, and
+    `rejected_reasons` / `rejected_examples` say why and which.
     """
     from datetime import datetime as _dt, timedelta as _td, timezone as _tz
 
@@ -755,6 +807,9 @@ def upsert_candles_report(db: Session, symbol: str, tf: str, rows: list[dict],
     symbol = canonical_symbol(symbol)
     stored = 0
     rejected_future = rejected_forming = rejected_bad = 0
+    rejected_invalid = 0
+    reasons: dict = {}                           # why -> count, over everything in rejected_malformed
+    examples: list = []                          # the first few refused bars, by ts — never their values
     first_future_ts = None
     # Integrity guard: a candle stamped in the future is a timezone bug at
     # the source (MT5 sends broker-server time). Refuse it — bad clocks must
@@ -777,8 +832,9 @@ def upsert_candles_report(db: Session, symbol: str, tf: str, rows: list[dict],
                 if ts.tzinfo is None:
                     ts = ts.replace(tzinfo=_tz.utc)
             o, h, l, cl = (float(c[k]) for k in ("o", "h", "l", "c"))
-        except (KeyError, TypeError, ValueError):
+        except (KeyError, TypeError, ValueError, OverflowError, OSError, AttributeError):
             rejected_bad += 1
+            reasons["unparseable"] = reasons.get("unparseable", 0) + 1
             continue
         if ts > max_ts:
             rejected_future += 1        # clock bug at the agent
@@ -787,6 +843,14 @@ def upsert_candles_report(db: Session, symbol: str, tf: str, rows: list[dict],
             continue
         if tf_sec and ts + _td(seconds=tf_sec) > now:
             rejected_forming += 1       # still forming -> closed bars only
+            continue
+        fault = _bar_fault(o, h, l, cl, c)
+        if fault:
+            rejected_bad += 1           # MD-01: refused by value, counted, named
+            rejected_invalid += 1
+            reasons[fault] = reasons.get(fault, 0) + 1
+            if len(examples) < 5:
+                examples.append({"ts": ts.isoformat(), "why": fault})
             continue
         parsed[_ts_key(ts)] = (ts, o, h, l, cl, c)
 
@@ -835,6 +899,7 @@ def upsert_candles_report(db: Session, symbol: str, tf: str, rows: list[dict],
                     stored += 1
                 else:
                     rejected_bad += 1
+                    reasons["lost_race"] = reasons.get("lost_race", 0) + 1
 
     if rejected_future:
         # LOUD on purpose: this is the shifted-clock signature.
@@ -844,10 +909,19 @@ def upsert_candles_report(db: Session, symbol: str, tf: str, rows: list[dict],
             "BB_BROKER_UTC_OFFSET on the reporter box; bars already stored "
             "from a wrong offset need scripts/audit_candle_offsets.py.",
             symbol, tf, rejected_future, first_future_ts, now)
+    if rejected_invalid:
+        log.warning(
+            "candle ingest %s %s (source %r): REFUSED %s bar(s) whose values "
+            "cannot be a bar — %s; first at %s. Nothing was stored for them "
+            "and no held bar was changed.",
+            symbol, tf, source, rejected_invalid, reasons, examples[0]["ts"])
     return {"stored": stored, "rejected_future": rejected_future,
             "rejected_forming": rejected_forming,
             "rejected_malformed": rejected_bad,
-            "received": len(rows)}
+            "received": len(rows),
+            "rejected_invalid": rejected_invalid,
+            "rejected_reasons": reasons,
+            "rejected_examples": examples}
 
 
 @router.post("/brain/candles")
