@@ -134,9 +134,10 @@ def test_user_cannot_access_admin(user_client):
 
 def test_emergency_stop_and_audit(user_client):
     r = user_client.post("/risk/emergency-stop", follow_redirects=True)
-    assert "EMERGENCY STOP IS ACTIVE" in r.text
+    # RM-01 (v5.239): the flag is named as a flag, not as a halt.
+    assert "EMERGENCY-STOP FLAG IS ON" in r.text
     r = user_client.get("/audit")
-    assert "EMERGENCY STOP engaged" in r.text
+    assert "EMERGENCY-STOP FLAG set" in r.text
     user_client.post("/risk/resume")
 
 
@@ -173,7 +174,7 @@ def test_brain_webhook_mirror(client):
 def test_api_key_flow(user_client):
     r = user_client.post("/api-access/keys/new", data={"label": "test", "permissions": "write"},
                          follow_redirects=False)
-    key = r.headers["location"].split("new_key=")[1]
+    key = r.text.split("data-new-key>")[1].split("<")[0]
     assert key.startswith("bb_")
 
     api = {"Authorization": f"Bearer {key}"}

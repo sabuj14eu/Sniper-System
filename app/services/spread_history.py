@@ -54,13 +54,17 @@ def record_sample(db: Session, symbol: str, spread: float, points, source: str,
     if db.query(SpreadSample.id).filter_by(symbol=symbol, spread_at=at).first():
         return False
     tier, session = bucket_of(symbol, at)
-    db.add(SpreadSample(symbol=symbol, spread=float(spread),
-                        spread_points=points, spread_source=(source or "")[:32],
-                        spread_at=at, tier=tier, session=session))
+    # Audit DB-02 — a SAVEPOINT, never `db.rollback()`: the caller
+    # (/brain/bias) holds every earlier symbol of the batch pending in this
+    # transaction, and a whole-session rollback discarded them while the
+    # reply still counted them as updated. Only this sample is undone.
     try:
-        db.flush()
+        with db.begin_nested():
+            db.add(SpreadSample(symbol=symbol, spread=float(spread),
+                                spread_points=points, spread_source=(source or "")[:32],
+                                spread_at=at, tier=tier, session=session))
+            db.flush()
     except IntegrityError:
-        db.rollback()
         return False
     return True
 

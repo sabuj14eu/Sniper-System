@@ -64,11 +64,11 @@ docker compose up -d --build
 docker compose logs -f app        # wait for "Uvicorn running"
 ```
 
-Seed plans + the admin account (one time):
-
-```bash
-docker compose exec app python -m scripts.seed
-```
+**Do NOT run `scripts.seed` on a production box.** It writes fabricated demo trades, signals, health rows and
+demo accounts; it was once run on production and its fixture trades sat in the real journal (audit DB-17). Since
+5.239 it refuses when the environment is production, with no override. **A production bootstrap that creates only
+the plans and the first admin does not exist yet — it is an open item (docs/OPEN_ITEMS.md, 5.239).** The running
+box is not affected: it is already set up.
 
 **Immediately log in** at `https://app.yourdomain.com` as `+10000000000 /
 admin1234`, then: change the password (Security page), enable Google
@@ -115,9 +115,9 @@ curl -s -X POST https://app.yourdomain.com/webhooks/brain/signal \
     queue length, symbol sync (feeds the Executor Monitor)
   - `POST /api/v1/heartbeat/trade` — every fill/close, with
     `signal_id` + `execution_latency_ms` (feeds journal, analytics, replay)
-- **Emergency stop / risk flags**: executors should poll `GET /api/v1/stats`
-  or read the emergency flag before opening anything new. The sweeper engages
-  the stop automatically on daily-loss or consecutive-loss breaches.
+- **Emergency-stop flag**: a PLATFORM RECORD only. No executor reads it and no route serves it to one (audit
+  RM-01); the sweeper sets it on daily-loss or consecutive-loss breaches and says so. Trading is stopped with the
+  executors' own stop (v18: GLOBAL_STOP / kill switch; v7: its own halt).
 
 ## 7. Backups (nightly, 14-day retention)
 
@@ -197,7 +197,7 @@ sudo apt update && sudo apt install -y python3-venv postgresql nginx certbot pyt
 sudo -u postgres createuser brotherbot -P && sudo -u postgres createdb brotherbot -O brotherbot
 cd /srv/brotherbot && python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
 cp .env.example .env && nano .env    # BB_DATABASE_URL=postgresql+psycopg://brotherbot:***@localhost/brotherbot
-.venv/bin/python -m scripts.seed
+# (no seeder on production — see section "first start" above: scripts.seed refuses a production environment)
 ```
 
 `/etc/systemd/system/brotherbot.service`:
@@ -240,6 +240,7 @@ sudo certbot --nginx -d app.yourdomain.com   # nginx: proxy_pass http://127.0.0.
 - [ ] Legal pages published in CMS (`legal-terms`, `legal-privacy`,
       `legal-risk-disclaimer`, `legal-cookies`, `legal-gdpr`)
 - [ ] Plans/pricing reviewed in Admin; VAT identity set for invoices
-- [ ] Emergency stop tested end-to-end (button → executor actually halts)
+- [ ] The EXECUTORS' own stop tested end-to-end (GLOBAL_STOP / kill switch → executor actually halts). The
+      platform's emergency-stop flag halts nothing and is not this test (audit RM-01)
 - [ ] All connected accounts are **demo** until the system earns live status
       (Evidence Law: n≥20 minimum, judge nothing before ~100 trades)

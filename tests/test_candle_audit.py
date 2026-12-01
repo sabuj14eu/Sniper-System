@@ -608,7 +608,7 @@ def test_depth_probe_lands_on_the_door_the_reporter_actually_knocks_on(
     r = user_client.post("/api-access/keys/new",
                          data={"label": "depth", "permissions": "write"},
                          follow_redirects=False)
-    key = r.headers["location"].split("new_key=")[1]
+    key = r.text.split("data-new-key>")[1].split("<")[0]
 
     resp = user_client.post(
         "/api/v1/heartbeat/feed-depth",
@@ -645,7 +645,7 @@ def test_depth_probe_canonicalises_the_broker_name(client, user_client):
     r = user_client.post("/api-access/keys/new",
                          data={"label": "depth2", "permissions": "write"},
                          follow_redirects=False)
-    key = r.headers["location"].split("new_key=")[1]
+    key = r.text.split("data-new-key>")[1].split("<")[0]
     resp = user_client.post(
         "/api/v1/heartbeat/feed-depth",
         headers={"Authorization": f"Bearer {key}"},

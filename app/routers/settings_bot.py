@@ -1,5 +1,6 @@
-"""Bot settings, symbol management, risk manager (with one-click emergency
-stop). Every change is audited — risk is never widened silently (Iron Rule 3)."""
+"""Bot settings, symbol management, risk manager (with the emergency-stop
+flag — a platform record no executor reads, see services/stop_flag). Every
+change is audited — risk is never widened silently (Iron Rule 3)."""
 from __future__ import annotations
 
 from fastapi import APIRouter, Depends, Form, Request
@@ -11,6 +12,7 @@ from app.deps import current_user
 from app.models.trading import BotSettings, RiskLimits, SymbolSetting
 from app.models.user import User, utcnow
 from app.services.audit import audit
+from app.services import stop_flag
 from app.services.notify import notify_user
 from app.templating import templates
 
@@ -157,7 +159,8 @@ def risk_page(request: Request, db: Session = Depends(get_db), user: User = Depe
         "exposure_lots": round(sum(t.lots for t in db.query(Trade).filter_by(user_id=user.id, status="open").all()), 2),
         "streak": streak,
     }
-    return _page(request, "risk", user, "risk", r=limits, g=gauges)
+    return _page(request, "risk", user, "risk", r=limits, g=gauges,
+                 stop_flag_truth=stop_flag.TRUTH, stop_flag_real_stop=stop_flag.REAL_STOP)
 
 
 @router.post("/risk/save")
@@ -196,9 +199,10 @@ def emergency_stop(request: Request, db: Session = Depends(get_db), user: User =
     db.add(r)
     r.emergency_stop = True
     r.emergency_stop_at = utcnow()
-    audit(db, "risk_change", "EMERGENCY STOP engaged", user_id=user.id, request=request, commit=False)
-    notify_user(db, user.id, "system", "Emergency stop engaged",
-                "All trading halted. Re-enable from the Risk Manager.", commit=False)
+    # RM-01 (v5.239): the words say what the flag is. Behaviour unchanged.
+    audit(db, "risk_change", stop_flag.AUDIT_SET, user_id=user.id, request=request, commit=False)
+    notify_user(db, user.id, "system", stop_flag.NOTIFY_SET_TITLE,
+                stop_flag.NOTIFY_SET_BODY, commit=False)
     db.commit()
     return RedirectResponse("/risk", status_code=302)
 
@@ -208,6 +212,6 @@ def risk_resume(request: Request, db: Session = Depends(get_db), user: User = De
     r = db.query(RiskLimits).filter_by(user_id=user.id).first()
     if r:
         r.emergency_stop = False
-        audit(db, "risk_change", "emergency stop released", user_id=user.id, request=request, commit=False)
+        audit(db, "risk_change", stop_flag.AUDIT_CLEARED, user_id=user.id, request=request, commit=False)
         db.commit()
     return RedirectResponse("/risk", status_code=302)

@@ -147,8 +147,10 @@ TG_TEST_TEXT = "✅ SignalMesh connected. This is the test message you asked for
 
 def _tg_stored(tg) -> dict:
     """What is stored, without showing it: the bot's public id (the digits
-    before the colon) and the last four characters. Enough to tell two
-    tokens apart and to prove one is saved; never the token."""
+    before the colon — public in every t.me link) and nothing of the secret
+    half. v5.239 (audit RC-10): it used to add the token's last four
+    characters, which then travelled in a redirect URL and a JSON reply.
+    Not even part of a secret is shown (Iron Rule 4)."""
     if not tg or not tg.bot_token_enc:
         return {"has": False, "note": "no token stored"}
     try:
@@ -159,7 +161,7 @@ def _tg_stored(tg) -> dict:
 
     bot_id = token.split(":")[0] if ":" in token else "?"
     return {"has": True, "shape_problem": token_problem(token),
-            "note": f"token stored · bot id {bot_id} · ends …{token[-4:]}"}
+            "note": f"token stored · bot id {bot_id}"}
 
 
 def _tg_apply(db: Session, user: User, bot_token: str, chat_id: str | None) -> tuple[TelegramSettings, str | None]:

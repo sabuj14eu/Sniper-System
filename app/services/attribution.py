@@ -72,12 +72,18 @@ def record(db: Session, source: str, key: str, signal_id: str,
                                       f"first, refused the second (append-only)",
                                payload={"source": source, "key": key, "new": sid}))
         return {"stored": False, "why": "conflict", "recorded": existing.signal_id}
-    db.add(SignalAttribution(source=source, key=key, signal_id=sid,
-                             account_login=(account_login or "")[:32], seen_at=utcnow()))
+    # Audit DB-02 — a SAVEPOINT, never `db.rollback()`. This runs INSIDE the
+    # caller's transaction (the signal row, its webhook log and the earlier
+    # items of a decision batch are all pending in it). Losing the insert
+    # race used to roll the WHOLE session back, and the route then answered
+    # "stored: true" for rows it had just discarded. Only this mapping is
+    # undone now; the caller's work is untouched.
     try:
-        db.flush()
+        with db.begin_nested():
+            db.add(SignalAttribution(source=source, key=key, signal_id=sid,
+                                     account_login=(account_login or "")[:32], seen_at=utcnow()))
+            db.flush()
     except IntegrityError:
-        db.rollback()
         return {"stored": False, "why": "race — already recorded"}
     return {"stored": True}
 

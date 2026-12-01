@@ -50,7 +50,7 @@
     <h3 class="font-semibold text-white mb-4">🕒 Decision replay timeline</h3>
     <div class="space-y-0">
       {% set icons = {'alert_received':'📥','council_decision':'🧠','status_change':'🔀',
-                      'mt5_execution':'🖥️','telegram_sent':'✈️','outcome':'🏁'} %}
+                      'mt5_execution':'🖥️','telegram_sent':'✈️','telegram_partial':'⚠️','telegram_failed':'❌','telegram_skipped':'🔕','outcome':'🏁'} %}
       {% for e in events %}
       <div class="flex gap-3 border-l-2 {{ 'border-emerald-500' if e.stage in ('council_decision','mt5_execution') else 'border-slate-700' }} pl-4 pb-5 relative">
         <div class="absolute -left-[11px] top-0 bg-slate-950">{{ icons.get(e.stage, '•') }}</div>

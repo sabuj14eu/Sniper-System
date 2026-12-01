@@ -114,7 +114,7 @@ def test_the_view_carries_both_and_the_page_prints_the_senders(user_client, monk
 
 def test_the_signals_route_narrows_by_sender_and_is_unchanged_without_it(user_client):
     r = user_client.post("/api-access/keys/new", data={"label": "whose-plan-5234", "permissions": ""}, follow_redirects=False)
-    api = {"Authorization": f"Bearer {r.headers['location'].split('new_key=')[1]}"}
+    api = {"Authorization": f"Bearer {r.text.split('data-new-key>')[1].split('<')[0]}"}
     db = _seed()
     try:
         only = user_client.get("/api/v1/signals?limit=200&system=NQ-EA", headers=api).json()

@@ -51,7 +51,7 @@ def test_decision_replay_timeline(client, user_client):
     # Executor reports the fill against the signal.
     r = user_client.post("/api-access/keys/new", data={"label": "replay", "permissions": "write"},
                          follow_redirects=False)
-    key = r.headers["location"].split("new_key=")[1]
+    key = r.text.split("data-new-key>")[1].split("<")[0]
     r = user_client.post("/api/v1/heartbeat/trade", headers={"Authorization": f"Bearer {key}"},
                          json={"account_login": "52901228", "ticket": "REPLAY-T1", "symbol": "SILVER",
                                "direction": "SELL", "lots": 0.1, "entry_price": 48.2,

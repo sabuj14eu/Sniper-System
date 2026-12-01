@@ -282,7 +282,7 @@ def test_the_candles_route_carries_both_words(user_client, monkeypatch):
     from app.services import market_time
 
     r = user_client.post("/api-access/keys/new", data={"label": "fd5216", "permissions": ""}, follow_redirects=False)
-    api = {"Authorization": f"Bearer {r.headers['location'].split('new_key=')[1]}"}
+    api = {"Authorization": f"Bearer {r.text.split('data-new-key>')[1].split('<')[0]}"}
     real = market_time.market_status
     monkeypatch.setattr(market_time, "market_status",
                         lambda symbol, now=None: real(symbol, datetime(2026, 11, 21, 15, 0, tzinfo=U)))
