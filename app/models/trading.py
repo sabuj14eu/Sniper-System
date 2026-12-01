@@ -138,7 +138,8 @@ class SignalEvent(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     signal_id: Mapped[int] = mapped_column(ForeignKey("signals.id"), index=True)
     stage: Mapped[str] = mapped_column(String(32))
-    # alert_received|council_decision|status_change|mt5_execution|telegram_sent|outcome
+    # alert_received|council_decision|status_change|mt5_execution|outcome|
+    # telegram_sent|telegram_partial|telegram_failed|telegram_skipped (v5.239: what Telegram answered)
     detail: Mapped[str] = mapped_column(Text, default="")
     payload: Mapped[dict] = mapped_column(JSON, default=dict)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, index=True)

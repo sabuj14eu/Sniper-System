@@ -422,14 +422,47 @@ async def brain_signal(
         event = "buy" if sig.direction == "BUY" else "sell"
         recipients = db.query(User).filter_by(is_banned=False, is_suspended=False,
                                               approval_status="APPROVED").all()   # v5.223: approved accounts only
-        for u in recipients:
-            notify_user(db, u.id, "trade_opened", f"{sig.direction} {sig.symbol}",
-                        format_signal_message(sig), telegram_event=event, commit=False)
-        db.add(SignalEvent(signal_id=sig.id, stage="telegram_sent",
-                           detail=f"alert fan-out to {len(recipients)} users"))
+        # v5.239 (audit TG-02) — the record says what happened, per send. It
+        # used to read "telegram_sent — alert fan-out to N users" where N was
+        # the approved accounts, whatever Telegram answered (403, 400, 429, a
+        # timeout) and even when nobody had a bot. "sent" is now written only
+        # when every attempted send was accepted by the Bot API.
+        outcomes = [notify_user(db, u.id, "trade_opened", f"{sig.direction} {sig.symbol}",
+                                format_signal_message(sig), telegram_event=event, commit=False)
+                    for u in recipients]
+        stage, detail, counts = telegram_fanout_record(len(recipients), outcomes)
+        db.add(SignalEvent(signal_id=sig.id, stage=stage, detail=detail, payload=counts))
         db.commit()
 
     return {"ok": True, "signal_id": signal_id, "stored": True}
+
+
+def telegram_fanout_record(recipients: int, outcomes: list) -> tuple[str, str, dict]:
+    """(stage, detail, counts) for the timeline row of one alert fan-out.
+    Stage: telegram_sent (every attempt accepted) · telegram_partial (some
+    failed) · telegram_failed (none accepted) · telegram_skipped (no send was
+    attempted). `outcomes` are `notify_user` results; a stand-in that returns
+    nothing counts as not attempted, never as sent."""
+    got = [o if isinstance(o, dict) else {} for o in outcomes]
+    accepted = sum(1 for o in got if o.get("telegram") == "sent")
+    failures: dict[str, int] = {}
+    for o in got:
+        if o.get("telegram") == "failed":
+            why = str(o.get("why") or "refused")
+            failures[why] = failures.get(why, 0) + 1
+    failed = sum(failures.values())
+    attempted = accepted + failed
+    counts = {"recipients": recipients, "attempted": attempted, "accepted": accepted,
+              "failed": failed, "not_attempted": recipients - attempted, "failures": failures}
+    head = f"in-app alert to {recipients} approved user{'' if recipients == 1 else 's'} · Telegram: "
+    if not attempted:
+        return ("telegram_skipped",
+                head + "0 attempted (no recipient has a verified bot with this alert switched on)", counts)
+    text = f"{attempted} attempted, {accepted} accepted by Telegram, {failed} failed"
+    if failures:
+        text += " (" + ", ".join(f"{why} ×{n}" for why, n in sorted(failures.items())) + ")"
+    stage = "telegram_sent" if not failed else ("telegram_partial" if accepted else "telegram_failed")
+    return stage, head + text, counts
 
 
 DECISION_STATUSES = {"accepted", "executed", "rejected", "blocked", "filtered",

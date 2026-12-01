@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import logging
 import re
+import threading
 import time
 
 import httpx
@@ -64,6 +65,23 @@ def _scrub(text: str, bot_token: str) -> str:
 _READ_ONLY = ("getMe", "getChat", "getWebhookInfo")
 _NEVER_SENT = (httpx.ConnectError, httpx.ConnectTimeout)
 
+# v5.239 (audit TG-02) — the answer to the last Bot API call made on THIS
+# thread, so `notify_user` can say WHY a send failed while `send_telegram`
+# keeps its bare True/False (callers, scripts and tests replace that name).
+# It holds a status code and an exception class name: never the token.
+_last = threading.local()
+
+
+def failure_class(answer: dict | None) -> str:
+    """A failed send in a few words fit for a record: `HTTP 403`, or
+    `no answer (ReadTimeout)` when Telegram never replied — after which the
+    message may or may not have arrived, so it is not counted as accepted."""
+    if not answer:
+        return "refused"
+    if answer.get("status") is None:
+        return f"no answer ({answer.get('error') or 'unknown'})"
+    return f"HTTP {answer['status']}"
+
 
 def telegram_call(bot_token: str, method: str, payload: dict | None = None, timeout: float = 15) -> dict:
     """One Bot API call. Always returns {ok, status, description, result,
@@ -83,8 +101,9 @@ def telegram_call(bot_token: str, method: str, payload: dict | None = None, time
                 break
     seconds = round(time.monotonic() - t0, 1)
     if resp is None:
+        _last.answer = {"ok": False, "status": None, "error": failure}
         return {"ok": False, "status": None, "result": None, "seconds": seconds, "tries": tries,
-                "description": f"this server got no answer from api.telegram.org ({failure}, {seconds} s, "
+                "error": failure, "description": f"this server got no answer from api.telegram.org ({failure}, {seconds} s, "
                                f"{tries} attempt{'s' if tries > 1 else ''})"}
     try:
         body = resp.json()
@@ -94,6 +113,7 @@ def telegram_call(bot_token: str, method: str, payload: dict | None = None, time
     desc = _scrub(str(body.get("description") or ("" if ok else f"HTTP {resp.status_code}")), bot_token)[:300]
     if not ok:
         log.warning("telegram %s refused: HTTP %s %s", method, resp.status_code, desc)
+    _last.answer = {"ok": ok, "status": resp.status_code, "error": ""}
     return {"ok": ok, "status": resp.status_code, "description": desc, "result": body.get("result"),
             "seconds": seconds, "tries": tries}
 
@@ -191,7 +211,13 @@ def notify_user(
     telegram_event: str | None = None,
     commit: bool = True,
     telegram_text: str | None = None,
-) -> None:
+) -> dict:
+    """Returns what happened to the Telegram copy (v5.239, audit TG-02):
+    {"telegram": "sent" | "failed" | "skipped", "why": str}. "sent" means the
+    Bot API answered ok for this message and nothing else; "skipped" means no
+    send was attempted (no access, no verified bot, Telegram or the event
+    switched off); "failed" carries the failure class, never the token."""
+    out = {"telegram": "skipped", "why": ""}
     db.add(Notification(user_id=user_id, type=type, title=title, body=body))
 
     # v5.223 — nothing leaves the platform for an account that may not open
@@ -203,7 +229,7 @@ def notify_user(
     if owner is None or not owner.has_access:
         if commit:
             db.commit()
-        return
+        return out
 
     prefs = db.query(NotificationPrefs).filter_by(user_id=user_id).first()
     tg = db.query(TelegramSettings).filter_by(user_id=user_id).first()
@@ -213,13 +239,19 @@ def notify_user(
         try:
             # `telegram_text` is the caller's own HTML (already escaped); the
             # default composition is for text the platform itself wrote.
-            send_telegram(decrypt_secret(tg.bot_token_enc), tg.chat_id,
-                          telegram_text or f"<b>{title}</b>\n{body}")
+            _last.answer = None
+            ok = send_telegram(decrypt_secret(tg.bot_token_enc), tg.chat_id,
+                               telegram_text or f"<b>{title}</b>\n{body}")
+            out = ({"telegram": "sent", "why": ""} if ok else
+                   {"telegram": "failed", "why": failure_class(getattr(_last, "answer", None))})
         except ValueError:
-            log.warning("telegram token undecryptable for user %s", user_id)
+            out = {"telegram": "failed", "why": "token undecryptable"}
+        if out["telegram"] == "failed":
+            log.warning("telegram to user %s (%s) not delivered: %s", user_id, type, out["why"])
 
     if commit:
         db.commit()
+    return out
 
 
 def format_signal_message(sig, account_label: str = "") -> str:
