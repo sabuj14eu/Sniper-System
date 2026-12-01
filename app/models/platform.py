@@ -2,7 +2,8 @@ from __future__ import annotations
 
 from datetime import datetime
 
-from sqlalchemy import JSON, Boolean, DateTime, Float, ForeignKey, Integer, String, Text
+from sqlalchemy import JSON, Boolean, DateTime, Float, ForeignKey, Integer, String, Text, UniqueConstraint
+from sqlalchemy import event as _sa_event
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.database import Base
@@ -344,3 +345,42 @@ class LiveOppState(Base):
     invalid_reason: Mapped[str] = mapped_column(String(240), default="")
     fingerprint: Mapped[str] = mapped_column(String(32), default="")
     transitions: Mapped[list] = mapped_column(JSON, default=list)
+
+
+class QuarantinedRow(Base):
+    """v5.241 (audit DB-17) — the ARCHIVE a maintenance tool moves a row into instead of deleting it.
+
+    One generic table: `source_table` + `source_pk` say where the row lived, `row` is the WHOLE row as it was
+    read (every column, datetimes as ISO text), `batch` groups one run so it can be put back as a unit
+    (`scripts/quarantine_seed.py --restore BATCH`), `reason` and `actor` say why and who.
+
+    APPEND-ONLY: a row here is the only remaining copy of something taken out of a live table, so the ORM
+    refuses to edit or delete it. A restore copies the rows back and LEAVES them here — the archive is the
+    record that the quarantine happened. NO PAGE READS THIS TABLE: quarantined rows are out of every
+    statistic by construction. New TABLE (create_all); no column is added to an existing table."""
+
+    __tablename__ = "quarantined_rows"
+    __table_args__ = (UniqueConstraint("batch", "source_table", "source_pk", name="uq_quarantined_row"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    batch: Mapped[str] = mapped_column(String(64), index=True)
+    source_table: Mapped[str] = mapped_column(String(64), index=True)
+    source_pk: Mapped[int] = mapped_column(Integer, index=True)
+    row: Mapped[dict] = mapped_column(JSON)
+    reason: Mapped[str] = mapped_column(Text, default="")
+    quarantined_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, index=True)
+    actor: Mapped[str] = mapped_column(String(64), default="")
+
+
+class QuarantineImmutable(Exception):
+    pass
+
+
+@_sa_event.listens_for(QuarantinedRow, "before_update")
+def _forbid_quarantine_edits(mapper, connection, target):
+    raise QuarantineImmutable(f"quarantined_rows is append-only: refusing to edit row {target.id}")
+
+
+@_sa_event.listens_for(QuarantinedRow, "before_delete")
+def _forbid_quarantine_deletes(mapper, connection, target):
+    raise QuarantineImmutable(f"quarantined_rows is append-only: refusing to delete row {target.id}")

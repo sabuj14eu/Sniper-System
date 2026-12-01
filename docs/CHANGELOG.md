@@ -1,3 +1,37 @@
+## 5.241 — the tool that takes the seeder's fabricated rows out of the journal (audit DB-17, CRITICAL): dry run by default, backup required, archived not deleted, reversible
+
+**Schema: ONE NEW TABLE `quarantined_rows`, created by `create_all` at startup. No existing table or column
+changes. No migration script.** Deploy: runbook block **AD1** (backup -> pull -> rebuild -> verify). **Deploying
+5.241 moves NOTHING: the tool runs only when Shyam runs it (AD2 dry run, AD3 apply).**
+
+- **Witnessed on production (Shyam's block E1, 1 Dec 21:30 UTC) — the audit's numbers to the cent:** 80 signals with
+  the seeder's id shape `SIG-YYYYMMDD-NNNN`, ALL created May-July (none after July: the shape names seed rows only):
+  v18 approved 31 / rejected 21, v7 approved 22 / rejected 6. **53 trades linked to them, all on account row 4
+  ("V18-AI"), tickets 90000001-90000079, +1,583.97** (v18 31 trades +1,163.39; v7 22 trades +420.58). That
+  account's 73 real trades sum **-123.56**. Rows 3 and 5 hold no seed trade (150 real -327.41; 157 real -236.80).
+- **`scripts/quarantine_seed.py`.** DRY RUN unless `--apply --yes --actor NAME --dump-file FRESH_BACKUP`.
+  - **Selection is a conjunction no flag widens:** a signal only if its id fully matches the shape AND it was
+    created before 2026-07-26 AND every trade linked to it carries a seed ticket (`900000NN`); a trade only if
+    linked to such a signal. A seed-shaped id created later, a seed-shaped old signal with a real ticket, a real
+    trade on the same account and a seed ticket on a real signal all stay (each is a test decoy).
+  - **Totals guard:** refuses unless it finds exactly what was witnessed (80 as 31/21/22/6, 53 trades, +1,583.97,
+    one account) — or the totals the operator has just read from his own dry run (`--expect-signals/-trades/-profit`).
+  - **Archived, never blindly deleted:** in one transaction every selected row and every dependent row
+    (`signal_events`, `decision_events`, `signal_attributions`, `desk_messages` by ticket) is copied as a full JSON
+    snapshot into `quarantined_rows` (append-only: the ORM refuses UPDATE and DELETE), then removed from the live
+    tables children first; three checks inside the transaction (archive = selection; live tables hold none; the
+    account's remaining trades have the same count and sum as before); one audit row; commit only if all pass,
+    else roll back and name the check. A `session_candidates` row pointing at a selected signal is a REFUSAL.
+  - **Reversible:** `--restore BATCH` puts a batch back (parents first, each row read back against the archive).
+  - **Reported, not moved:** the seeder's four calendar events (`--with-events` moves them and their reactions),
+    its five `server_nodes` and three `brokers` (never touched: the pages judge them STALE / UNKNOWN since 5.239).
+- `services/backup_gate.check_dump` — the backup acceptance check of `purge_users`, shared, unchanged in behaviour.
+- **Limits, said plainly:** a reporter heartbeat that changes a real trade on that account between the tool's two
+  reads makes check (c) fail and the move roll back — run it again; the archive guard is ORM-level (raw SQL could
+  still edit it); the 80 / 53 / 1,583.97 path has run only as a refusal on the test database and on a throwaway
+  PostgreSQL — **the dry run on the box is its first real witness.**
+- Tests: `tests/test_quarantine_seed_5241.py` (10), also run once on PostgreSQL 16.
+
 ## 5.240 — audit batch 2: a READY plan no longer survives its stop (SE-01); old signals are not alerted as new (TG-01); admin and VPS health from heartbeats (UI-02, UI-03); each user sees only their own exposure (RM-05); an account that holds trades is not deleted (DB-06)
 
 **No schema change. No migration.** No frozen engine, gate threshold, lane entry/exit, outcome recorder or risk limit

@@ -1,3 +1,40 @@
+## 2026-12-01 (22:10 UTC) — 5.240 ON THE BOX (witnessed); E1 AND F1 READ BACK; 5.241 BUILT (the seed quarantine tool); the v18 login is registered twice
+
+- **5.240 on the box — Shyam's paste of AC1 (21:30 UTC):** head `f9ff380`, `app 5.240`, `sweeper 5.240`, 0 tracebacks;
+  1 approved signal in 12 h (US30 — WAIT, "buy zone — no confirmed brain entry yet"). First sweep after the restart:
+  84 -> 896 MB (cold start; Y3 tomorrow says where it settles).
+- **E1 (21:30 UTC) — DB-17 measured on production, equal to the audit to the cent** (CHANGELOG 5.241 has the table):
+  80 seed signals, all May-July; 53 seed trades, all on account row 4, +1,583.97; row 4's 73 real trades -123.56.
+  **5.241 ships the tool (`scripts/quarantine_seed.py`); it moves nothing by being deployed.** Order: AD1 (deploy) ->
+  AD2 (dry run, Shyam reads it) -> AD3 (apply, his decision; a fresh backup is taken in the same block).
+- **F1 (21:31 UTC) — "account …1228 offline since 15 Sep" is a DUPLICATE REGISTRATION, not a dead account (DB-07):**
+  row 4 "V18-AI" (user 4, created 7 Aug): last heartbeat 15 Sep 21:42, 126 trades, newest 15 Sep 21:18, **2 open
+  + 1 pending that nothing has updated since** (ghost rows). Row 5 "copy" (user 14, created 15 Sep): heartbeat at
+  the minute of the paste, 157 trades, newest today 12:18, 0 open. Same login …1228 on both. The reporter has sent
+  to row 5 since the evening of 15 Sep. Both reporters (user 4 for the V7 account …4417, user 14 for the v18 login)
+  report EA and MT5 running, `reporter-1.12.1`, an order check at 21:30-21:31; the brain's own `brain_status`
+  artifact arrived at 21:00 and 21:30. **Reporter side and brain side are both alive; only row 4 is dead.**
+  The full login was not printed (last four only) — "…1228 = 52901228" is the audit's statement, not this paste's.
+  **SHYAM'S DECISION (DB-07):** leave the v18 history split (row 4 = closed history to 15 Sep, labelled so) or merge
+  row 4's 73 real trades into row 5 (the audit found about 20 tickets on both rows — a merge needs a dry-run list
+  first). The 3 ghost rows on row 4 are part of the same decision. Nothing changed.
+- **My fault in E1 and F1:** two `\echo` headings carried an apostrophe ("the seeder's", "the brain's"); psql read
+  it as an open string and dropped the heading ("unterminated quoted string"). The queries ran and the numbers are
+  whole. No apostrophe in a `\echo` line again.
+- **Terminal 2.20.0** (the five truth points; the study colours — **2.19.0's plan-line colours never painted, my
+  fault, fixed**; all eleven studies checked; Wolfe measured): merged, update STARTED on the box (head `4575e15`);
+  **the end of `update-2.20.0.log` is owed** (the paste was mid-build).
+- **Shyam (21:45 UTC): the Pine v18.12's seven logic problems; "if 100 % work we do not need Pine alert anymore …
+  slowly we cut dependency".** A Terminal agent is building the corrected engine as a NEW version (v18.13) beside
+  the v18.12 port — own population, nothing sent anywhere — and writing the four gates to switching the Pine
+  alerts off (parity; v18.13's own live record; a sender to the brain's webhook only, through the council, with
+  the bot side's agreement; both in parallel). "More than 70 % at first" cannot be confirmed or refuted from these
+  repositories; the brain's journal by Pine version could.
+- **The six execution gates:** Shyam's "five" was a slip (his word, 21:40 UTC); the code and the screen say six, all
+  NOT BUILT. Nothing to change.
+- **OPEN, in order:** AD1 -> AD2 -> (his reading) -> AD3 · the Terminal log's end · the DB-07 decision · the three
+  decisions of the 21:50 entry below · Y3 tomorrow · Terminal v18.13 · audit batch 3 · performance.
+
 ## 2026-12-01 (21:50 UTC) — 5.239 ON THE BOX (witnessed); 5.240 BUILT: AUDIT BATCH 2 (SE-01, TG-01, UI-02, UI-03, RM-05, DB-06); NOT on the box
 
 - **5.239 on the box — Shyam's paste of AB1 (20:22 UTC):** head `2cf1f49`, `app 5.239`, `sweeper 5.239`, both
