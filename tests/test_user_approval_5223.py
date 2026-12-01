@@ -747,7 +747,8 @@ def test_the_telegram_page_saves_what_is_typed_tests_for_real_and_never_shows_th
                headers={"X-Requested-With": "fetch"})
     j = r.json()
     assert j["ok"] and j["stage"] == "sent" and j["bot"] == "@BEMIKbot" and j["chat_id"] == "6662202325"
-    assert GOOD_TOKEN not in r.text and "ends …" + GOOD_TOKEN[-4:] in j["stored"]
+    # v5.239 (audit RC-10): not even the last four characters of the token are shown
+    assert GOOD_TOKEN not in r.text and GOOD_TOKEN[-4:] not in j["stored"] and "token stored · bot id" in j["stored"]
     assert calls[-1][0] == "sendMessage" and calls[-1][1]["chat_id"] == "6662202325"
     db = SessionLocal()
     tg = db.query(TelegramSettings).filter_by(user_id=uid).first()

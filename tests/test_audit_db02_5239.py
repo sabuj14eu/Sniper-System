@@ -75,7 +75,10 @@ def test_a_lost_mapping_race_does_not_discard_the_signal(client):
     try:
         sig = db.query(Signal).filter_by(signal_id=sid).first()
         assert sig is not None, "the reply said stored:true for a signal the mirror does not hold"
-        assert db.query(SignalEvent).filter_by(signal_id=sig.id, stage="alert_received").count() == 1
+        # only THIS signal's row: an earlier test in the suite leaves orphan events behind, and sqlite hands a
+        # deleted signal's row id out again (Postgres sequences do not), so count from this signal's own creation
+        assert (db.query(SignalEvent).filter_by(signal_id=sig.id, stage="alert_received")
+                .filter(SignalEvent.created_at >= sig.created_at).count()) == 1
         logs = [w for w in db.query(WebhookLog).filter_by(endpoint="/webhooks/brain/signal").all()
                 if (w.payload or {}).get("signal_id") == sid]
         assert len(logs) == 1, "the request's own webhook log was discarded"

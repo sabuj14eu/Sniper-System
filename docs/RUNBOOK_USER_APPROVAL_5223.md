@@ -1247,6 +1247,22 @@ Correct: `head before …`, the backup file (about 750 MB), `Fast-forward`, two 
 HTTP 302`, and LAST `app 5.238 production web sweeps: False` and `sweeper 5.238`. Then **Y3 an hour later** — the
 memory question is still open, and 5.238 adds nothing to the sweep.
 
+## 5.239 — AB1 (the update; audit batch 1; no schema change). The live state was witnessed in C1 (1 Dec 19:17 UTC)
+
+Witnessed: branch `claude/quirky-davinci-8wvfxd`, head `40b3ba1`, `app 5.238`, `sweeper 5.238`.
+
+### AB1 — the update to 5.239 (rebuilds `app` and `sweeper`; about five minutes; the site is away for some seconds)
+
+Linux box. Only after the 5.239 pull request is merged.
+
+```
+cd /srv/brotherbot && { [ "$(git rev-parse --abbrev-ref HEAD)" = "claude/quirky-davinci-8wvfxd" ] && [ -z "$(git status --short --untracked-files=no)" ] && echo "head before: $(git log --oneline -1 | cut -c1-70)" && mkdir -p backups/logs && docker compose logs --no-color app 2>&1 | gzip > backups/logs/app-before-5.239-$(date +%Y%m%d-%H%M).log.gz && git pull --ff-only && { grep -q 'VERSION = "5.239"' app/version.py || { echo "the branch does not carry 5.239 yet - its pull request is not merged; nothing was built or restarted"; false; }; } && docker compose build --no-cache app && docker compose build sweeper && docker compose up -d app sweeper && sleep 90 && echo "head after: $(git log --oneline -1 | cut -c1-70)" && echo "== the two services ==" && docker compose ps --format "{{.Service}} | {{.State}} | {{.Status}}" app sweeper && echo "== the public status page no longer says ok without a heartbeat: rows reading STALE / UNKNOWN / ok ==" && curl -s https://app.signalmesh.dev/status | grep -o 'data-state="[A-Za-z]*"' | sort | uniq -c && echo "== the seeder refuses production (REFUSED is correct) ==" && { docker compose exec -T app python -m scripts.seed 2>&1 | cut -c1-90 | head -2 || true; } && echo "== the sweeper's own log ==" && docker compose logs --no-log-prefix --tail 3 sweeper 2>&1 | cut -c1-160 && echo "== AB1 done · the versions: ==" && docker compose exec -T app python -c "import app; from app.config import get_settings as g; print('app', app.__version__, g().env, 'web sweeps:', g().sweeper_enabled)" && docker compose exec -T sweeper python -c "import app; print('sweeper', app.__version__)"; } || { echo "STOPPED - a check refused or a step failed; nothing after it ran. Branch: $(git rev-parse --abbrev-ref HEAD). Changed tracked files: $(git status --short --untracked-files=no | wc -l). Paste everything above."; }
+```
+
+Correct: `head before: 40b3ba1 …`, `Fast-forward`, two builds, both services `running`, status rows counted as
+`STALE` and `UNKNOWN` with no `ok` (no row has a fresh heartbeat), a line starting `REFUSED`, and LAST
+`app 5.239 production web sweeps: False` and `sweeper 5.239`.
+
 ## IF SOMETHING GOES WRONG
 
 - After S4 and before S5 nothing visible has changed; the columns are inert under the old code.

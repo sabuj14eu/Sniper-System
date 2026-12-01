@@ -1,3 +1,35 @@
+## 2026-12-01 (20:20 UTC) — 5.239 BUILT: AUDIT BATCH 1 (TG-02, DB-02, MD-01, UI-01, RM-01, API-02, RC-10, the seed guard); NOT on the box. AI Helper STOPPED on the box
+
+- **Shyam's word (19:37 and 19:50 UTC):** "you have master audit report so solve that … think and do" and "most
+  rules is very old so permission approved for better performance". Read as: the audit's PLATFORM items and
+  performance work may be fixed without an item-by-item ask. Kept all the same: nothing here dispatches; no risk
+  limit is widened silently; no secret is printed; **anything that deletes or moves real rows, and anything of the
+  bot side, still comes to him first**; nothing reaches the box without his command.
+- **Done in 5.239 (CHANGELOG; each with a test that fails on 5.238):** TG-02 · DB-02 · MD-01 · UI-01 · RM-01
+  (relabel) · API-02 · RC-10 · DB-17's code half (the seeder refuses production). Built by four parallel agents in
+  their own worktrees, merged and reviewed here; full suite run before the commit.
+- **After AB1 the public /status page will show every node STALE and every broker UNKNOWN** — true, and not green.
+  Shyam may prefer to hide that page; his call.
+- **AUDIT REGISTER — what is still open on the platform (HIGH unless said):** **DB-17 the rows themselves
+  (CRITICAL)** — list, his reading, quarantine · SE-01 READY survives a hit stop · TM-12 (Terminal ticket) · TG-01
+  stale/backfill alerted as new · DB-06 account delete cascades to trades · DB-12 off-site backup (his key, block
+  K) · MD-03 / RM-02 write authority per source · RM-05 exposure panel shows every tenant · UI-02 / UI-03 admin and
+  vps health · PF-03 / PF-04 / PF-05 holdout · PINE-01 id collisions · REC-01 restore drill false FAIL.
+- **New open items from this batch:** a production bootstrap (plans + first admin; the seeder refuses production
+  now) · `/metrics?token=` · `/api/v1/heartbeat/trade` session rollback on a ticket race (not verified) · the
+  test-order dependence between `test_user_approval_5223` and `test_admin_notice_5226` (pre-existing) · TG-02's
+  not-done list (clearing `verified` on 403; retries; per-recipient delivery).
+- **THE BOX, block D2 (19:37 UTC):** AI Helper's six containers STOPPED (`docker compose stop`, nothing deleted;
+  `cd /home/shyam/ai-helper && docker compose start` brings it back). Available memory 2,470 -> 3,597 MB. The only
+  ten requests it had received in a week were scanner probes for `.env` / `secrets` / `credentials`, all answered
+  404. `ai.signalmesh.dev` and `chat.signalmesh.dev` (nginx) now reach nothing. Still open: a swap file (the box
+  has none); the two nginx sites could be removed.
+- **Terminal 2.19.0: update finished** (Shyam's paste 19:30 UTC: "every step ended without a failure", history
+  check all OK, `4379 checks, 0 FAIL`, toolbar V2.19.0). Closes the "log's end is owed" line below.
+- **NEXT, in order:** AB1 · a real key in Ask AI → Models → Test · Y3 tomorrow · audit batch 2 (SE-01, TG-01,
+  UI-02/03, RM-05, DB-06) · the DB-17 list for Shyam · then performance, measured first: `/desk` up to 20.7 s, a
+  sweep of 79-128 s (`collector.record_all` 50 s), the evidence-lab snapshot 678 s and 2.75 GB.
+
 ## 2026-12-01 (19:20 UTC) — 5.238 AND TERMINAL 2.19.0 ARE ON THE BOX (witnessed, block C1 19:17 UTC); the box's memory has no cushion
 
 - **Platform:** head `40b3ba1`, `app 5.238`, `sweeper 5.238`, both running; the three AI tables exist; backup

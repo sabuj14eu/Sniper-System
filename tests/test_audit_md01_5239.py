@@ -77,7 +77,7 @@ def _wipe(symbol: str) -> None:
 def api_key(user_client):
     r = user_client.post("/api-access/keys/new", data={"label": "md01", "permissions": "write"},
                          follow_redirects=False)
-    return r.headers["location"].split("new_key=")[1]
+    return r.text.split("data-new-key>")[1].split("<")[0]      # 5.239 API-02: the key is in the page body, never in a URL
 
 
 @pytest.mark.parametrize("name,fields,why", BAD_BARS, ids=IDS)

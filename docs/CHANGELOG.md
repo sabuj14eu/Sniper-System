@@ -1,3 +1,63 @@
+## 5.239 — audit batch 1: seven things the platform said or stored that were not true (TG-02, DB-02, MD-01, UI-01, RM-01, API-02, RC-10) and the seeder's production guard (DB-17, code half)
+
+**No schema change. No migration.** No gate, threshold, lane, engine, recorder or risk limit changes; nothing is
+deleted or edited in the database. Deploy: runbook block **AB1** (rebuilds `app` and `sweeper`).
+**Approval:** Shyam, 1 Dec 19:37 UTC: "you have master audit report so solve that", and 19:50 UTC: "most rules is
+very old so permission approved for better performance" — recorded as his word for the audit's platform items.
+Each fix below has a regression test that FAILS on 5.238. Register: sabuj14eu/brother-developer `docs/audit_2026-11/`.
+
+- **TG-02 — a failed Telegram send is no longer recorded as sent.** `notify_user` returns what happened
+  (`sent` / `failed` + class / `skipped`); the signal's timeline row reads `telegram_sent` ONLY when every attempted
+  send was accepted, otherwise `telegram_partial`, `telegram_failed` or `telegram_skipped`, with attempted /
+  accepted / failed counts and the failure classes (`HTTP 403 ×2`, `no answer (ReadTimeout)`) in the row's payload.
+  A timeout counts as failed and is not re-sent. Rows written before this release keep their old words. A query
+  that filters `stage = 'telegram_sent'` now sees only fully accepted fan-outs. NOT done: clearing a user's
+  `verified` on 403, retries, a per-recipient delivery column (schema).
+- **DB-02 — "stored: true" is true.** `attribution.record` and `spread_history.record_sample` lost an insert race
+  with `db.rollback()`, which discarded the CALLER's pending rows (the signal, the earlier items of a decision or
+  bias batch, the v7 heartbeat artifact) while the route still counted them. Both now use a SAVEPOINT, as
+  `upsert_candles_report` already did. Four routes were affected: `/brain/signal`, `/brain/decision`,
+  `/brain/bias`, `/brain/artifact` (v7_heartbeat). This is one door through which a mirrored row could be lost
+  while the sender was told it arrived (the bot window's note of 1 Dec, §2).
+- **MD-01 — a bar that cannot be a bar is refused, counted and never stored** (both candle doors): NaN / ±inf,
+  a price ≤ 0, high below low, open or close outside low..high, a non-numeric or negative volume or spread. The
+  reply gains `rejected_invalid`, `rejected_reasons` and `rejected_examples` (append-only; no key renamed or
+  removed); `rejected_malformed` now also counts these, so the deployed reporter's "sent N, stored M" stays
+  explained without an agent release. A bad bar never alters the bar already held. NOT refused: off-grid
+  timestamps (a correct 4h/1d series has two seasonal grids — no refusal grid is defined) and old dates (broker
+  history really starts in 1976). The five bad bars already stored (MD-15) are untouched.
+- **UI-01 — the public `/status` page stops calling seed rows "ok".** New read model `services/public_status`: a
+  health word only with a heartbeat inside `engineering.HEARTBEAT_STALE_MIN` (15 min, imported, not copied); older
+  = STALE with its age; never reported = UNKNOWN; brokers (no heartbeat column exists) = UNKNOWN, their seed
+  latency no longer shown. **On the box every node will read STALE (about 129 days) and every broker UNKNOWN,
+  because nothing has ever sent these rows a heartbeat — the page is honest and not green until one exists.**
+  `/admin`, `/admin/servers`, `/admin/brokers` (UI-02) and `/vps` (UI-03) are NOT changed; `public_status.judge`
+  is ready for them. The seeder no longer stamps a heartbeat nobody sent.
+- **RM-01 — the emergency stop is relabelled; what it does is unchanged.** Wording in one module
+  (`services/stop_flag`): the button, banner, notification, Telegram alert (button and the sweeper's auto-trip),
+  new audit rows and three marketing lines now say it is a platform record the v18 and v7 executors do not read,
+  that it stops no trading by itself, and where the executors' own stop is. `docs/DEPLOYMENT.md` said executors
+  poll the flag and that the button halts them — corrected.
+- **API-02 — no one-time secret in a URL.** A new API key, a TOTP seed and an admin's temporary password were put
+  in the Location of a redirect (access logs, browser history). Each is now rendered once in the body of the POST
+  that minted it (`Cache-Control: no-store`); the GET pages no longer read the old query parameters. No store was
+  added (four web workers: an in-memory one would lose the value). A browser refresh on the result page re-submits
+  the POST and mints another — the browser asks first. A source scan test refuses a redirect built around a secret.
+- **RC-10 — the Telegram page no longer shows the last four characters of the bot token** (it travelled in a
+  redirect message and a JSON reply). It shows the bot's public id only.
+- **DB-17, code half — `scripts.seed` refuses a production environment, with no override.** Refused when the
+  settings or this process's `BB_ENV` say production (`prod` and `live` count). **The 53 fixture trades and 80
+  fixture signals already in the journal are NOT touched: the list, Shyam's reading and the quarantine are the
+  next step.** `docs/DEPLOYMENT.md` no longer tells an operator to seed production.
+- Tests: `tests/test_audit_tg02_5239.py` (11), `test_audit_db02_5239.py` (5), `test_audit_md01_5239.py` (34),
+  `test_audit_ui01_5239.py` (7), `test_audit_rm01_5239.py` (5), `test_audit_api02_5239.py` (4),
+  `test_audit_seed_guard_5239.py` (9). 22 existing test files read a new API key from the page body instead of the
+  redirect.
+- **Left open, written in OPEN_ITEMS:** a production bootstrap (plans + first admin) now that the seeder refuses
+  production; `/metrics?token=` (a long-lived secret a scraper may put in a URL); `/api/v1/heartbeat/trade` rolls
+  the session back on a ticket race (looks benign, not verified); a pre-existing test-order dependence
+  (`test_user_approval_5223` before `test_admin_notice_5226` fails 2 tests on 5.238 too).
+
 ## 5.238 — the AI chart window: the Terminal's "Ask AI" doors (your own model and key; an opinion, never a signal)
 
 **Schema: THREE NEW TABLES `ai_model_keys`, `ai_chat_turns`, `ai_plans`, created by `create_all` at startup. No
