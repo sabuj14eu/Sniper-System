@@ -1,3 +1,16 @@
+## 2026-12-01 (15:00 UTC) — HANDOFF WRITTEN AT SHYAM'S REQUEST; pull request 145 marked ready (a draft cannot be merged)
+
+- Shyam tried to merge pull request 145 and GitHub refused: "Draft pull requests cannot be merged". My fault —
+  I opened it as a draft and told him to press the button. Marked ready. GitHub's `test` check on it: green (his
+  paste: two successful checks).
+- **The handoff for a new window is `docs/HANDOFF_PLATFORM_SESSION.md` §15af** — the state, the incident in five
+  lines, the open list in order, what changed in the habits, this window's faults, and the paste-ready first
+  message.
+- **Still not pasted:** Y3 (does the sweeper's memory level off). Everything below stands.
+
+**OPEN, in order:** SHYAM — merge pull request 145 (the green button now works) · **Z1** · **Y3** an hour or more after
+Z1 · the two notes to the windows · then a new window with §15af's first message.
+
 ## 2026-12-01 (14:30 UTC) — 5.236 IS ON THE BOX AND THE 504s' MECHANISM IS GONE (witnessed); two faults of mine found by the same paste
 
 - **Witnessed (Shyam merged pull request 141 himself — `e2ef910` — and ran Y1 at 13:50 and Y2 at 14:02 UTC):**
