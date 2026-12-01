@@ -273,5 +273,15 @@ def format_signal_message(sig, account_label: str = "") -> str:
         lines.append(f"Confidence: {round(sig.confidence)}%")
     if account_label:
         lines += ["", f"Account:\n{account_label}"]
-    lines += ["", f"Time:\n{sig.created_at:%Y-%m-%d %H:%M} UTC"]
+    # v5.240 (audit TG-01, second half): "Time:" was the moment the platform RECEIVED the row. When the sender
+    # gave its own firing time and the two differ by more than a minute, both are printed and each is named —
+    # the sender's stamp is shown as the sender's (some EAs stamp broker time), never silently as the truth.
+    fired = getattr(sig, "fired_at", None)
+    from app.services.market_time import aware as _aware     # sqlite hands stamps back naive; never mix the two
+
+    if fired is not None and sig.created_at is not None and abs((_aware(sig.created_at) - _aware(fired)).total_seconds()) > 60:
+        lines += ["", f"Fired (sender's own stamp):\n{fired:%Y-%m-%d %H:%M} UTC",
+                  f"Received:\n{sig.created_at:%Y-%m-%d %H:%M} UTC"]
+    else:
+        lines += ["", f"Time:\n{sig.created_at:%Y-%m-%d %H:%M} UTC"]
     return "\n".join(lines)

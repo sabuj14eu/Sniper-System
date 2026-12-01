@@ -1263,6 +1263,42 @@ Correct: `head before: 40b3ba1 …`, `Fast-forward`, two builds, both services `
 `STALE` and `UNKNOWN` with no `ok` (no row has a fresh heartbeat), a line starting `REFUSED`, and LAST
 `app 5.239 production web sweeps: False` and `sweeper 5.239`.
 
+## 5.240 — AC1 (the update; audit batch 2; no schema change). The live state was witnessed in AB1 (1 Dec 20:22 UTC)
+
+Witnessed: branch `claude/quirky-davinci-8wvfxd`, head `2cf1f49`, `app 5.239`, `sweeper 5.239`.
+
+### AC1 — the update to 5.240 (rebuilds `app` and `sweeper`; about five minutes; the site is away for some seconds)
+
+Linux box. Only after the 5.240 pull request is merged. **Expect Telegram messages in the first minutes:** a live
+plan stored under the old order-type key ends once with "order type changed", and a plan price has traded through
+leaves the board with its reason (CHANGELOG 5.240, SE-01).
+
+```
+cd /srv/brotherbot && { [ "$(git rev-parse --abbrev-ref HEAD)" = "claude/quirky-davinci-8wvfxd" ] && [ -z "$(git status --short --untracked-files=no)" ] && echo "head before: $(git log --oneline -1 | cut -c1-70)" && mkdir -p backups/logs && docker compose logs --no-color app 2>&1 | gzip > backups/logs/app-before-5.240-$(date +%Y%m%d-%H%M).log.gz && git pull --ff-only && { grep -q 'VERSION = "5.240"' app/version.py || { echo "the branch does not carry 5.240 yet - its pull request is not merged; nothing was built or restarted"; false; }; } && docker compose build --no-cache app && docker compose build sweeper && docker compose up -d app sweeper && sleep 120 && echo "head after: $(git log --oneline -1 | cut -c1-70)" && echo "== the two services ==" && docker compose ps --format "{{.Service}} | {{.State}} | {{.Status}}" app sweeper && echo "== approved plans of the last 12 h, and how the planner words the newest ones ==" && docker compose exec -T app python - <<'PY'
+from datetime import timedelta
+from app.database import SessionLocal
+from app.models.trading import Signal
+from app.models.user import utcnow
+from app.routers.planner import build_plan
+db = SessionLocal()
+rows = db.query(Signal).filter(Signal.status == "approved", Signal.created_at >= utcnow() - timedelta(hours=12)).order_by(Signal.created_at.desc()).all()
+print("approved signals in the last 12 h:", len(rows))
+seen = set()
+for s in rows:
+    if s.symbol in seen or len(seen) >= 6:
+        continue
+    seen.add(s.symbol)
+    p = build_plan(db, s.symbol, utcnow())
+    print(" ", s.symbol, "|", p.get("status"), "|", (p.get("order_type") or "-"), "|", str(p.get("reason") or "")[:110])
+PY
+echo "== errors in the first two minutes (0 is correct) ==" && { docker compose logs --since 3m app sweeper 2>&1 | grep -c "Traceback" || true; } && echo "== the sweeper's own log ==" && docker compose logs --no-log-prefix --tail 3 sweeper 2>&1 | cut -c1-160 && echo "== AC1 done · the versions: ==" && docker compose exec -T app python -c "import app; from app.config import get_settings as g; print('app', app.__version__, g().env, 'web sweeps:', g().sweeper_enabled)" && docker compose exec -T sweeper python -c "import app; print('sweeper', app.__version__)"; } || { echo "STOPPED - a check refused or a step failed; nothing after it ran. Branch: $(git rev-parse --abbrev-ref HEAD). Changed tracked files: $(git status --short --untracked-files=no | wc -l). Paste everything above."; }
+```
+
+Correct: `head before: 2cf1f49 …`, `Fast-forward`, two builds, both services `running`, the count of approved
+signals and up to six lines `SYMBOL | READY or INVALIDATED or WAIT | order type | reason` (an INVALIDATED line names
+the bar that touched the stop — that is the fix working, not a fault), `0` tracebacks, and LAST
+`app 5.240 production web sweeps: False` and `sweeper 5.240`.
+
 ## IF SOMETHING GOES WRONG
 
 - After S4 and before S5 nothing visible has changed; the columns are inert under the old code.

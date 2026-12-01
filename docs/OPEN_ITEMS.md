@@ -1,3 +1,43 @@
+## 2026-12-01 (21:50 UTC) — 5.239 ON THE BOX (witnessed); 5.240 BUILT: AUDIT BATCH 2 (SE-01, TG-01, UI-02, UI-03, RM-05, DB-06); NOT on the box
+
+- **5.239 on the box — Shyam's paste of AB1 (20:22 UTC):** head `2cf1f49`, `app 5.239`, `sweeper 5.239`, both
+  running; `/status` rows 5 STALE + 3 UNKNOWN, none "ok"; the seeder answers REFUSED. Closes "AB1" in the entry below.
+- **5.240 (CHANGELOG; each with a test that fails on 5.239):** SE-01 · TG-01 (both halves) · UI-02 · UI-03 · RM-05 ·
+  DB-06. Four agents; merged and reviewed here; one test file of theirs emptied shared tables and was scoped to its
+  own rows before the commit.
+- **DECISIONS OWED BY SHYAM, from this batch:**
+  1. **SE-01 and the research record:** the AI research lane still RECORDS the bot's call as READY for a plan whose
+     stop was touched (kept on purpose: it is evidence, and a frozen scorer reads it). Should that record follow the
+     truthful status from now on (a new population from that day), or stay as it is?
+  2. **RM-05 and users without an MT5 account:** their `/desk` and `/live` now read "MT5 UNKNOWN" and BLOCKED.
+     Standard accounts cannot connect an account. Keep (fail-closed), or add a "NO ACCOUNT CONNECTED" state that
+     blocks nothing?
+  3. **The public `/status` and the admin landing page are grey/amber now** — hide `/status`, or build a real
+     node heartbeat?
+- **FOUND BY THIS BATCH, NOT FIXED (each feeds a sweeper or decision path — not changed without a word):**
+  `mgmt.panel(db, symbol)` shows every tenant's open trades on `/desk` and `/chart` and feeds the fact pack ·
+  the live-opportunity Telegram alert carries platform-wide account names and lots to every approved user ·
+  stored session cards size lots from the platform's first master balance · `/api/v1/evidence/context` answers
+  platform-wide to any key · `dashboard.html` trade latency without an age · Deactivate is undone by the next
+  reporter heartbeat (DB-06's limit; a soft-delete column is the schema fix) · SE-03/04/05 · the readers that judge
+  the Signal directly (`alignment`, `market_map`, `signal_lifecycle`) still call a stopped plan valid.
+- **STILL OPEN IN THE REGISTER (platform, HIGH unless said):** **DB-17 rows (CRITICAL)** — block E1 is with Shyam ·
+  TM-12 (Terminal) · DB-12 off-site backup · MD-03 / RM-02 write authority · PF-03 / PF-04 / PF-05 holdout ·
+  PINE-01 · REC-01.
+- **SHYAM'S FIVE TERMINAL POINTS (21:10 UTC):** account freshness (heartbeat time vs broker snapshot time) ·
+  broker-confirmed vs journal positions and orders · account …1228 offline since 15 Sep (block F1 is with him) ·
+  macro READY vs execution READY · the execution gates stay NOT BUILT, `place()` untouched. Built by a Terminal
+  agent on the Terminal's branch (not yet released; the code names SIX gates, he said five — his word needed).
+  **What the platform would have to send for them to be facts and not labels (append-only, NOT built):**
+  `account_snapshot_at` on `/api/v1/accounts`; the broker's own position/order set with the account heartbeat
+  (`positions`, `orders`, `positions_as_of`); `updated_at` on `/api/v1/trades`; `account_name` or a role on
+  `/api/v1/accounts`.
+- **ALSO ASKED (21:30 UTC):** all eleven chart studies checked, the Wolfe wave investigated, entry / SL / TP in one
+  colour scheme across studies — a second Terminal agent is on it.
+- **WAITING ON SHYAM:** block **E1** (the seed rows) · block **F1** (account …1228) · the three decisions above.
+- **NEXT:** AC1 · Terminal release (the five points + the studies) · audit batch 3 (PF-03/04/05, MD-03/RM-02,
+  REC-01) · then performance, measured first.
+
 ## 2026-12-01 (20:20 UTC) — 5.239 BUILT: AUDIT BATCH 1 (TG-02, DB-02, MD-01, UI-01, RM-01, API-02, RC-10, the seed guard); NOT on the box. AI Helper STOPPED on the box
 
 - **Shyam's word (19:37 and 19:50 UTC):** "you have master audit report so solve that … think and do" and "most

@@ -19,6 +19,30 @@ ENTRY, SL, TP1 = 4095.0, 4080.0, 4125.0     # BUY LIMIT under a market at 4100
 STEP = timedelta(minutes=15)
 
 
+import pytest
+
+
+@pytest.fixture(scope="module", autouse=True)
+def _leave_no_trace(client):
+    """After this file: its GOLD candles, its SE01 signals, their events and its decision records are gone, so the
+    tests that run after it see the database the suite had before."""
+    yield
+    from app.database import SessionLocal
+    from app.models.trading import Candle, DecisionRecord, Signal, SignalEvent
+
+    db = SessionLocal()
+    try:
+        ids = [i for (i,) in db.query(Signal.id).filter(Signal.signal_id.like("SE01-%")).all()]
+        if ids:
+            db.query(SignalEvent).filter(SignalEvent.signal_id.in_(ids)).delete(synchronize_session=False)
+            db.query(Signal).filter(Signal.id.in_(ids)).delete(synchronize_session=False)
+        db.query(DecisionRecord).filter(DecisionRecord.symbol == SYM).delete(synchronize_session=False)
+        db.query(Candle).filter(Candle.symbol == SYM).delete()
+        db.commit()
+    finally:
+        db.close()
+
+
 def _db():
     from app.database import SessionLocal
     return SessionLocal()
@@ -34,10 +58,13 @@ def _setup(db, age_h=3.0, direction="BUY", entry=ENTRY, sl=SL, tp1=TP1, n=80):
     from app.models.trading import (BrainArtifact, Candle, DecisionRecord,
                                     Signal, SignalEvent)
 
-    db.query(SignalEvent).delete()
-    db.query(Signal).delete()
-    db.query(DecisionRecord).delete()
-    db.query(BrainArtifact).delete()
+    # ONLY this symbol's rows: emptying the shared tables broke unrelated tests later in the suite (and sqlite
+    # hands a deleted signal's row id out again). The module's own rows are removed again by `_leave_no_trace`.
+    ids = [i for (i,) in db.query(Signal.id).filter(Signal.symbol == SYM).all()]
+    if ids:
+        db.query(SignalEvent).filter(SignalEvent.signal_id.in_(ids)).delete(synchronize_session=False)
+        db.query(Signal).filter(Signal.id.in_(ids)).delete(synchronize_session=False)
+    db.query(DecisionRecord).filter(DecisionRecord.symbol == SYM).delete(synchronize_session=False)
     db.query(Candle).filter(Candle.symbol == SYM).delete()
     newest = _grid(utcnow()) - STEP
     for i in range(n):

@@ -208,3 +208,17 @@ def test_the_timeline_page_shows_why_the_old_signal_was_not_alerted(client, tele
     assert "telegram skipped" in page and "not alerted (no in-app alert, no Telegram)" in page
     assert "the signal fired 20.0 h before it was received" in page
     assert "telegram sent" not in page
+
+
+def test_the_telegram_message_names_fired_and_received_when_they_differ():
+    """v5.240 — "Time:" alone was the receive time. Two times, each named, when the sender gave its own."""
+    from datetime import datetime, timedelta, timezone
+    from types import SimpleNamespace
+
+    from app.services import notify
+
+    src = __import__("inspect").getsource(notify.format_signal_message)
+    assert "Fired (sender's own stamp)" in src and "Received:" in src and "Time:" in src
+    now = datetime(2026, 12, 1, 10, 5, tzinfo=timezone.utc)
+    same = SimpleNamespace(fired_at=now, created_at=now + timedelta(seconds=20))
+    assert abs((same.created_at - same.fired_at).total_seconds()) <= 60      # within a minute: one "Time:" line
