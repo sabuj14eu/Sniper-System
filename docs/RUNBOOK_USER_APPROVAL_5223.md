@@ -1214,6 +1214,39 @@ Correct: as Y1, with `sweeper | running` WITHOUT "(unhealthy)", and LAST
 `5.237 production https://app.signalmesh.dev web sweeps: False`. Afterwards `docker compose logs sweeper` carries
 one `SWEEP MEMORY` line a sweep.
 
+## 5.238 — AA1 (read-only witness, now) and AA2 (the update, after AA1 is pasted and read). AA2 REPLACES Z1
+
+AA2 carries 5.237 and 5.238 together and rebuilds both containers, so Z1 is not needed once pull request for 5.238
+is merged (Z1 would refuse anyway: it checks for exactly 5.237).
+
+### AA1 — what the box runs, and can it reach a model provider (read-only; a few seconds)
+
+Linux box.
+
+```
+cd /srv/brotherbot && echo "== AA1 · $(date -u +%Y-%m-%dT%H:%MZ) ==" && echo "== branch, head, changed tracked files ==" && git rev-parse --abbrev-ref HEAD && git log --oneline -1 | cut -c1-70 && git status --short --untracked-files=no | wc -l && echo "== head of that branch on GitHub ==" && git ls-remote origin "$(git rev-parse --abbrev-ref HEAD)" | cut -c1-12 && echo "== the version each container reports ==" && docker compose exec -T app python -c "import app; print('app', app.__version__)" && docker compose exec -T sweeper python -c "import app; print('sweeper', app.__version__)"; echo "== the sweeper: restarts, killed for memory ==" && docker inspect -f 'restarts {{.RestartCount}} · killed for memory {{.State.OOMKilled}} · started {{.State.StartedAt}}' brotherbot-sweeper-1; echo "== can the app container reach a model provider (any HTTP answer = reachable) ==" && docker compose exec -T app python -c "import httpx; print('api.anthropic.com HTTP', httpx.get('https://api.anthropic.com/v1/models', timeout=10).status_code)" 2>&1 | tail -1; echo "== the Terminal is served under this site ==" && curl -s -o /dev/null -w "terminal page HTTP %{http_code}\n" https://app.signalmesh.dev/terminal/; echo "== disk for the backup ==" && df -h /srv/brotherbot | tail -1 && ls -la backups | tail -2; echo "== end =="
+```
+
+Correct: branch `claude/quirky-davinci-8wvfxd`; `0` changed tracked files; both containers report the same version
+(5.236 or 5.237); `api.anthropic.com HTTP 401` (401 = reached, no key sent — that is right; a timeout or
+`ConnectError` = the box cannot reach the provider, then the AI window cannot work and we stop); `terminal page
+HTTP 200` (or 302 to the login); free disk well above 1 GB.
+
+### AA2 — the update to 5.238 (backup, then rebuilds `app` and `sweeper`; about five minutes; the site is away for some seconds)
+
+Run only after AA1 was pasted and read, and only after the 5.238 pull request is merged.
+
+Linux box.
+
+```
+cd /srv/brotherbot && { [ "$(git rev-parse --abbrev-ref HEAD)" = "claude/quirky-davinci-8wvfxd" ] && [ -z "$(git status --short --untracked-files=no)" ] && echo "head before: $(git log --oneline -1 | cut -c1-70)" && F=backups/pre-5.238-$(date +%Y%m%d-%H%M).sql.gz && (set -o pipefail; docker compose exec -T db pg_dump -U brotherbot brotherbot | gzip > $F) && ls -la $F && mkdir -p backups/logs && docker compose logs --no-color app 2>&1 | gzip > backups/logs/app-before-5.238-$(date +%Y%m%d-%H%M).log.gz && git pull --ff-only && { grep -q 'VERSION = "5.238"' app/version.py || { echo "the branch does not carry 5.238 yet - its pull request is not merged; nothing was built or restarted"; false; }; } && docker compose build --no-cache app && docker compose build sweeper && docker compose up -d app sweeper && sleep 90 && echo "head after: $(git log --oneline -1 | cut -c1-70)" && echo "== the two services ==" && docker compose ps --format "{{.Service}} | {{.State}} | {{.Status}}" app sweeper && echo "== the three new tables (0 rows each is correct) ==" && docker compose exec -T db psql -U brotherbot -d brotherbot -Atc "select 'ai_model_keys ' || count(*) from ai_model_keys union all select 'ai_chat_turns ' || count(*) from ai_chat_turns union all select 'ai_plans ' || count(*) from ai_plans" && echo "== the AI door answers (302 to login = it exists and wants a login) ==" && curl -s -o /dev/null -w "/ai/models.json HTTP %{http_code}\n" https://app.signalmesh.dev/ai/models.json && echo "== the sweeper's own log ==" && docker compose logs --no-log-prefix --tail 3 sweeper 2>&1 | cut -c1-160 && echo "== AA2 done · the versions: ==" && docker compose exec -T app python -c "import app; from app.config import get_settings as g; print('app', app.__version__, g().env, 'web sweeps:', g().sweeper_enabled)" && docker compose exec -T sweeper python -c "import app; print('sweeper', app.__version__)"; } || { echo "STOPPED - a check refused or a step failed; nothing after it ran. Branch: $(git rev-parse --abbrev-ref HEAD). Changed tracked files: $(git status --short --untracked-files=no | wc -l). Paste everything above."; }
+```
+
+Correct: `head before …`, the backup file (about 750 MB), `Fast-forward`, two builds, `head after …`, both services
+`running` (the sweeper WITHOUT "(unhealthy)"), `ai_model_keys 0`, `ai_chat_turns 0`, `ai_plans 0`, `/ai/models.json
+HTTP 302`, and LAST `app 5.238 production web sweeps: False` and `sweeper 5.238`. Then **Y3 an hour later** — the
+memory question is still open, and 5.238 adds nothing to the sweep.
+
 ## IF SOMETHING GOES WRONG
 
 - After S4 and before S5 nothing visible has changed; the columns are inert under the old code.

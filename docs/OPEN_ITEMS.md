@@ -1,3 +1,20 @@
+## 2026-12-01 (18:00 UTC) — 5.238 BUILT: the AI chart window's platform doors (Shyam: "ok marge and give all command and make this ai page … should work in terminal window"); NOT on the box
+
+- Pull request 146 merged (`51a877b`) by this window at Shyam's word "marge" — tried once, as §15af allows.
+- **5.238** (CHANGELOG): `ai_model_keys`, `ai_chat_turns`, `ai_plans`; `/ai/*` session routes; any provider through
+  `ai_providers` + `ai_ledger.call_chat`; plans refused on non-LIVE data, checked, stamped, written once, scored on
+  read. The Terminal side is **2.19.0** (sabuj14eu/DESKTOPINTERFACE): the "AI" panel; it calls `/ai/*` on the same
+  origin and holds no key.
+- **Changed from the 17:10 entry, on Shyam's word "should work in terminal window":** there is no platform HTML page
+  for the models; the Terminal's AI panel is where models are added, tested, switched and deleted. The key still
+  goes only to this server.
+- **Opened to admin and full-access accounts only.** Standard accounts are refused by the allow-list (it holds no
+  button that spends). Opening it to them is Shyam's decision.
+- **OPEN, in order:** SHYAM merges the 5.238 pull request (platform) and the 2.19.0 pull request (Terminal) ·
+  **AA1** (read-only; it also proves the box can reach a provider) · **AA2** (replaces Z1) · the Terminal's update ·
+  **Y3** an hour after AA2 (the sweeper's memory is still the first question) · then add a model in the Terminal's
+  AI panel and press "test".
+
 ## 2026-12-01 (17:10 UTC) — AI CHART WINDOW: Shyam's addendum AGREED by the bot window; NOTHING BUILT; build waits behind Y3
 
 Shyam's idea, in his words: one page where he adds any model with an API key; the AI reads the LIVE chart in the
