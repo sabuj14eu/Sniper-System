@@ -1,3 +1,54 @@
+## 5.238 — the AI chart window: the Terminal's "Ask AI" doors (your own model and key; an opinion, never a signal)
+
+**Schema: THREE NEW TABLES `ai_model_keys`, `ai_chat_turns`, `ai_plans`, created by `create_all` at startup. No
+existing table or column changes. No migration script.** Deploy: runbook block **AA1** (read-only witness), then
+**AA2** (backup -> pull -> rebuild `app` AND `sweeper` -> verify). AA2 carries 5.237 too, so it REPLACES Z1.
+
+- **Why (Shyam, 1 Dec):** "one page so I can add any model with an API key … I will not send picture, AI should read
+  the chart from the terminal … when I ask entry SL TP for gold it analyses and gives entry … this AI page should work
+  in the terminal window". Agreed with the bot window the same day (OPEN_ITEMS, 1 Dec 17:10 UTC).
+- **THE LINE THAT HOLDS:** the AI reads and explains, it never trades. No lane, gate, desk, scanner, webhook,
+  sweeper, executor, Telegram path, v7 or the brain reads these tables — a test reads every file of `app/` and fails
+  if anything outside the AI window's own three files names them. No route turns an answer into an order.
+- **The provider table (in `ai_ledger.py`, re-exported by `services/ai_providers.py`, because the one-door guard allows provider addresses in the ledger only)** — "any model" as one table: Anthropic, OpenAI, Gemini, DeepSeek, xAI, Groq, Mistral,
+  OpenRouter, and "custom" (any OpenAI-compatible server; https and a PUBLIC address only, so a user's request can
+  never make this server call its own database, the Docker network or the cloud metadata address). Pure shaping
+  and reading; the key travels in a header, never in a URL.
+- **`ai_ledger.call_chat`** — the ledger stays the ONLY place that calls a model: every attempt leaves an `ai_calls`
+  row (lane `CHART_CHAT` / `CHART_TEST`). The provider's error BODY is never stored or returned (some echo part of
+  the key in a 401) — only the HTTP status. Cost is left 0 and labelled "user key": it is not the platform's money,
+  so it does not count against the platform's weekly budget; the user's own daily limit per model stops it instead.
+- **The key:** accepted once, `encrypt_secret` at rest, never returned — not even its last characters (audit RC-10).
+  Add, change, key replacement and delete each write the audit log with the actor. Delete wipes the key and keeps
+  the row, so the plans it wrote keep their author.
+- **`services/ai_chart.py` — one question:** the Terminal sends symbol, timeframe, visible range and the levels drawn
+  (never a picture). THIS server builds the numbers from its own store: the research lane's BLIND market context
+  (no bot decision, council or grade — so a plan is the model's own, never an echo), the last closed candles of the
+  chart's timeframe plus 1h and 4h, each part with source, time and FreshnessStatus. The chat has memory (the last 8
+  turns of the thread).
+- **A plan (entry / SL / TP) is an "AI plan - not validated, not a signal":** the model ends every answer with a
+  `PLAN:` line. **REFUSED_STALE** when candles, bias or news are not LIVE (the model is told PLAN_ALLOWED: no and why;
+  a plan it writes anyway is stored as refused and never scored); **INVALID** when the levels are on the wrong side
+  or the entry is more than 3 ATR from the last close; otherwise **ACCEPTED**. Every plan carries the stamps of its
+  data (last closed bar per timeframe, bias and news with freshness, the snapshot fingerprint). Its levels and
+  stamps are written once — an ORM guard refuses an edit or a delete.
+- **Scoring (`ai-plan-score-v1`), on stored CLOSED 15m candles, when the scorecard is read** (not in the sweeper,
+  whose memory is under watch): filled when a bar trades through the entry within 12 h else NO_FILL; stop first when
+  one bar touches both (on the fill bar only the stop is read); TP1 = a win at its R; 24 h after the fill = EXPIRED;
+  a hole in the stored candles = DATA_HOLE, never a result. No costs, no spread.
+- **Scorecard:** per model, never pooled; each model cut by side × with / against the validated bias, n in every
+  cell, LUCK under 20, about 100 to judge, CANNOT SEPARATE is a result. A paper population: it may PROPOSE a rule,
+  only filled trades may justify one.
+- **Routes (session login, NOT under `/api/`, so the CSRF origin check covers every POST):** `GET/POST
+  /ai/models.json`, `POST /ai/models/{id}/update|delete|test`, `POST /ai/ask.json`, `GET /ai/history.json`,
+  `GET /ai/plans.json`. Standard-access accounts are refused (the allow-list holds no button that spends); admin and
+  full-access accounts may use them. The Terminal (2.19.0) is served under this site at `/terminal/` and calls them
+  on the same origin; it holds no key.
+- **The box must reach the provider:** AA1 checks that the app container can open https://api.anthropic.com.
+- Tests: `tests/test_ai_chart_5238.py` (14); `tests/test_ai_ledger.py` (the one-door guard) still passes unchanged — the provider table lives in the ledger.
+- **NOT built:** a picture of the chart (numbers first; the agreement made it optional) and any reading of an AI
+  answer by anything else.
+
 ## 5.237 — after the 504s: the sweeper no longer reads "unhealthy"; its memory reading names background threads; one memory line a sweep
 
 **No schema change. No migration.** Nothing the sweep does is changed; the web service is not changed at all.

@@ -38,6 +38,7 @@ from app.routers import (
     scanner_page,
     settings_bot,
     source_cards,
+    ai_chart,
     stocks,
     stocks_api,
     strategy_lab,
@@ -263,7 +264,8 @@ for module in (public, auth, dashboard, workspace, scanner_page, strategy_lab, f
                analyst_ledger,       # v5.208 Analyst Ledger (outside calls, recorded before their outcome)
                market_outlook,       # v5.209 Market Outlook (three questions from closed daily candles; read-only)
                api_outlook,          # v5.210 outlook read routes (GET only; the Terminal's doors to three pages)
-               source_cards):        # v5.217 Source Cards (read-only; one card per trade source, never pooled)
+               source_cards,         # v5.217 Source Cards (read-only; one card per trade source, never pooled)
+               ai_chart):            # v5.238 AI chart window (the Terminal's Ask-AI doors; an opinion, never a signal)
     app.include_router(module.router)
 
 

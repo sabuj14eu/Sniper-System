@@ -1953,3 +1953,107 @@ def _forbid_terminal_signal_edits(mapper, connection, target):
 @_sa_event.listens_for(TerminalV18Signal, "before_delete")
 def _forbid_terminal_signal_deletes(mapper, connection, target):
     raise TerminalSignalImmutable(f"terminal_v18_signals is append-only: refusing to delete row {target.id}")
+
+
+# ---------------------------------------------------------------- v5.238 AI CHART WINDOW
+# Shyam, 2026-12-01: "one page so I can add any model with an API key … it can read the chart … when I ask entry SL
+# TP for gold it analyses and gives entry". Agreed with the bot window the same day: THE AI READS AND EXPLAINS, IT
+# NEVER TRADES. Nothing here is a signal: no lane, gate, desk, executor, Telegram path, v7 or the brain reads these
+# tables (Iron Rule 1). The key is encrypted at rest (security.encrypt_secret) and never leaves this server.
+
+
+class AIModelKey(Base):
+    """One model a user added: provider, model name and their own API key (encrypted). Deleting a model wipes the
+    key and keeps the row, so the plans it wrote keep their author."""
+
+    __tablename__ = "ai_model_keys"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(Integer, index=True)
+    provider: Mapped[str] = mapped_column(String(24))
+    model: Mapped[str] = mapped_column(String(96))
+    label: Mapped[str] = mapped_column(String(64), default="")
+    base_url: Mapped[str] = mapped_column(String(200), default="")        # only for provider "custom"
+    key_enc: Mapped[str] = mapped_column(Text, default="")                # encrypt_secret(); "" once deleted
+    enabled: Mapped[bool] = mapped_column(Boolean, default=True)
+    daily_limit: Mapped[int] = mapped_column(Integer, default=50)         # calls per UTC day, set by the user
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    last_used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    last_test: Mapped[str] = mapped_column(String(120), default="")       # "OK 12:03 UTC" / "HTTP 401 12:03 UTC"
+    deleted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class AIChatTurn(Base):
+    """One question and its answer, with EXACTLY what was sent (the context) — an AI opinion, not a signal."""
+
+    __tablename__ = "ai_chat_turns"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, index=True)
+    user_id: Mapped[int] = mapped_column(Integer, index=True)
+    thread_id: Mapped[str] = mapped_column(String(40), index=True)
+    model_key_id: Mapped[int] = mapped_column(Integer, index=True)
+    provider: Mapped[str] = mapped_column(String(24))
+    model: Mapped[str] = mapped_column(String(96))
+    symbol: Mapped[str] = mapped_column(String(32), default="")
+    tf: Mapped[str] = mapped_column(String(8), default="")
+    question: Mapped[str] = mapped_column(Text)
+    context: Mapped[dict] = mapped_column(JSON, default=dict)             # what was sent, with source/time/freshness
+    answer: Mapped[str] = mapped_column(Text, default="")
+    status: Mapped[str] = mapped_column(String(16), default="OK")         # OK | ERROR | LIMIT | DISABLED
+    error: Mapped[str] = mapped_column(String(200), default="")
+    duration_ms: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    prompt_version: Mapped[str] = mapped_column(String(32), default="")
+
+
+AI_PLAN_LEVEL_FIELDS = ("side", "entry", "sl", "tp1", "tp2", "symbol", "created_at", "provider", "model", "stamps")
+
+
+class AIPlan(Base):
+    """An entry / SL / TP the model gave — "AI plan - not validated, not a signal". Its levels and the stamps of
+    the data it was built on are written once and never edited (ORM guard below); only the outcome fills in, from
+    the platform's stored CLOSED candles by fixed rules (services.ai_chart.score_plan)."""
+
+    __tablename__ = "ai_plans"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, index=True)
+    turn_id: Mapped[int] = mapped_column(Integer, index=True)
+    user_id: Mapped[int] = mapped_column(Integer, index=True)
+    model_key_id: Mapped[int] = mapped_column(Integer, index=True)
+    provider: Mapped[str] = mapped_column(String(24))
+    model: Mapped[str] = mapped_column(String(96), index=True)
+    symbol: Mapped[str] = mapped_column(String(32), index=True)
+    tf: Mapped[str] = mapped_column(String(8), default="")
+    side: Mapped[str] = mapped_column(String(8))
+    entry: Mapped[float | None] = mapped_column(Float, nullable=True)
+    sl: Mapped[float | None] = mapped_column(Float, nullable=True)
+    tp1: Mapped[float | None] = mapped_column(Float, nullable=True)
+    tp2: Mapped[float | None] = mapped_column(Float, nullable=True)
+    # ACCEPTED (scored) | REFUSED_STALE (data not LIVE: never scored) | INVALID (levels failed the checks)
+    verdict: Mapped[str] = mapped_column(String(16), index=True)
+    verdict_reason: Mapped[str] = mapped_column(String(200), default="")
+    bias_at_plan: Mapped[str] = mapped_column(String(24), default="")    # validated bias when the plan was made
+    stamps: Mapped[dict] = mapped_column(JSON, default=dict)             # last closed bar per tf, bias + freshness, news
+    outcome: Mapped[str] = mapped_column(String(24), default="WAITING")  # WAITING | OPEN | TP1 | SL | NO_FILL | EXPIRED | DATA_HOLE
+    r: Mapped[float | None] = mapped_column(Float, nullable=True)
+    entered_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    scored_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class AIPlanImmutable(Exception):
+    pass
+
+
+@_sa_event.listens_for(AIPlan, "before_update")
+def _forbid_ai_plan_level_edits(mapper, connection, target):
+    state = sa_inspect(target)
+    for f in AI_PLAN_LEVEL_FIELDS:
+        if state.attrs[f].history.has_changes():
+            raise AIPlanImmutable(f"ai_plans.{f} is written once: refusing to edit plan {target.id}")
+
+
+@_sa_event.listens_for(AIPlan, "before_delete")
+def _forbid_ai_plan_deletes(mapper, connection, target):
+    raise AIPlanImmutable(f"ai_plans is append-only: refusing to delete plan {target.id}")
