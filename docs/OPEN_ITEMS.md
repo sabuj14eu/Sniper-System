@@ -1,3 +1,45 @@
+## 2026-12-01 (17:10 UTC) — AI CHART WINDOW: Shyam's addendum AGREED by the bot window; NOTHING BUILT; build waits behind Y3
+
+Shyam's idea, in his words: one page where he adds any model with an API key; the AI reads the LIVE chart in the
+Terminal (he will not send pictures); a free chat that answers like this window does; and when he asks "entry, SL,
+TP for gold" it analyses and gives them — so he needs no other place to write. The bot window agreed at 17:00 UTC.
+
+**WHAT IS AGREED (the spec — every line binds the build)**
+- **The AI reads and explains. It never trades.** Its answer is never a signal; nothing of v7, the brain or an
+  executor reads it; no gate reads it; no button turns it into an order.
+- **No picture upload.** The Terminal sends its own live chart state with each message: symbol, timeframe, visible
+  range, the last CLOSED candles as numbers, the drawn levels; a canvas snapshot is optional and automatic.
+  Numbers first — a model that sees only pixels misreads prices.
+- **A free chat with memory**, always knowing which chart is on screen.
+- **An entry / SL / TP answer is an "AI plan — not validated, not a signal"**, refused when the data it would use
+  is stale or UNKNOWN (Freshness Law), stored, and scored per model against what price did.
+- **A plan carries the stamps of its data** (bot window, line 1): the last closed candle's time per timeframe, the
+  bias and its freshness, the news state. Fair scoring; old data visible.
+- **The scored plans ARE the teacher's record** (bot window, line 2): a paper population per model — it may
+  PROPOSE a rule, only filled trades may justify one. n<20 luck, ~100 to judge, never pooled across models,
+  "CANNOT SEPARATE" is a result. No second grading system.
+- **Platform builds:** the "AI models" page (provider, model, key from the provider's site; test; on/off; delete),
+  keys encrypted at rest and never shown (only "a key exists, last used …"; RC-10 not again), every change in the
+  audit log with its actor; one server-side door `POST /api/v1/ai/ask` that calls the provider — the key never
+  reaches a browser; it is built on `app/services/ai_ledger.py` (the only model caller, spend ledger, weekly
+  budget guard), which today calls Anthropic only and needs a small provider adapter; a per-model daily limit; a
+  note that the chart data leaves the box for the provider Shyam chose; the plan table and its scorecard
+  (Pine, session caller, v7 lanes and the EAs never pooled).
+- **Terminal builds:** the chat panel beside `ChartPanel.tsx`, model picker from the platform's list, the 4h/1h/15m
+  layout, "explain this trade" from the journal, the answer shown with its label and time. It holds no key.
+- **Bot side builds nothing**; it gives signal ids and broker results.
+
+**FACTS FROM THE BOT WINDOW (17:00 UTC) the pages must show truthfully**
+- Session caller **council-only LIVE since 16:54:03 UTC**: an executed SC- row after that time is a council row;
+  when the council cannot answer, the call is refused, not traded. A label for SC- rows must split at that second.
+- **Asia = up to three SC- candidates** (one each for GOLD, SILVER, US100 with fresh data), ids
+  `SC-<side>-<stamp>` one second apart. London and NY unchanged.
+- **GOLD is benched in the brain (BenchGate, since 22 Sep):** a GOLD candidate arrives as a candidate and a
+  BenchGate refusal until Shyam lifts it — not a fault of ours.
+
+**ORDER:** nothing of the AI window is built before Y3 is read (the sweeper's memory). A new feature on a box
+whose memory question is open muddies the reading. SHYAM — "build the AI page" when you want it started.
+
 ## 2026-12-01 (15:00 UTC) — HANDOFF WRITTEN AT SHYAM'S REQUEST; pull request 145 marked ready (a draft cannot be merged)
 
 - Shyam tried to merge pull request 145 and GitHub refused: "Draft pull requests cannot be merged". My fault —
