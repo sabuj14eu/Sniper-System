@@ -95,7 +95,7 @@ def test_candle_ingest_chart_and_health(client, user_client, admin_client):
 def test_readonly_api_key_cannot_write(user_client):
     r = user_client.post("/api-access/keys/new", data={"label": "ro", "permissions": "read"},
                          follow_redirects=False)
-    key = r.headers["location"].split("new_key=")[1]
+    key = r.text.split("data-new-key>")[1].split("<")[0]
     h = {"Authorization": f"Bearer {key}"}
     assert user_client.get("/api/v1/me", headers=h).status_code == 200
     r = user_client.post("/api/v1/heartbeat/vps", headers=h, json={"cpu_pct": 1})
@@ -114,7 +114,7 @@ def test_reporter_download_served_by_platform(client):
 def test_api_404_preserves_detail(user_client):
     r = user_client.post("/api-access/keys/new", data={"label": "d", "permissions": "write"},
                          follow_redirects=False)
-    key = r.headers["location"].split("new_key=")[1]
+    key = r.text.split("data-new-key>")[1].split("<")[0]
     r = user_client.post("/api/v1/heartbeat/account", headers={"Authorization": f"Bearer {key}"},
                          json={"account_login": "00000000", "balance": 1})
     assert r.status_code == 404

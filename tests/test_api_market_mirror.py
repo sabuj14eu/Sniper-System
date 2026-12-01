@@ -23,7 +23,7 @@ def api(user_client):
     r = user_client.post("/api-access/keys/new",
                          data={"label": "market-mirror-test", "permissions": ""},
                          follow_redirects=False)
-    key = r.headers["location"].split("new_key=")[1]
+    key = r.text.split("data-new-key>")[1].split("<")[0]
     assert key.startswith("bb_")
     return {"Authorization": f"Bearer {key}"}
 
@@ -33,7 +33,7 @@ def write_api(user_client):
     r = user_client.post("/api-access/keys/new",
                          data={"label": "market-mirror-write", "permissions": "write"},
                          follow_redirects=False)
-    return {"Authorization": f"Bearer {r.headers['location'].split('new_key=')[1]}"}
+    return {"Authorization": f"Bearer {r.text.split('data-new-key>')[1].split('<')[0]}"}
 
 
 MARKET_PATHS = [

@@ -84,7 +84,7 @@ def test_a_null_sender_says_which_of_four_facts_it_is(monkeypatch):
 @pytest.fixture()
 def api(user_client):
     r = user_client.post("/api-access/keys/new", data={"label": "sender-5220", "permissions": ""}, follow_redirects=False)
-    return {"Authorization": f"Bearer {r.headers['location'].split('new_key=')[1]}"}
+    return {"Authorization": f"Bearer {r.text.split('data-new-key>')[1].split('<')[0]}"}
 
 
 @pytest.fixture()

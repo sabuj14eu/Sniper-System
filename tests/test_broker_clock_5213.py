@@ -380,7 +380,7 @@ def test_the_reporter_sends_the_three_fields_and_never_invents_one(reporter, mon
 
 def test_the_fields_reach_accounts_and_are_null_until_reported(user_client):
     r = user_client.post("/api-access/keys/new", data={"label": "b5213", "permissions": "write"}, follow_redirects=False)
-    api = {"Authorization": f"Bearer {r.headers['location'].split('new_key=')[1]}"}
+    api = {"Authorization": f"Bearer {r.text.split('data-new-key>')[1].split('<')[0]}"}
     login = user_client.get("/api/v1/accounts", headers=api).json()[0]["login"]
     base = {"account_login": login, "balance": 100.0, "equity": 100.0, "free_margin": 90.0, "floating_pnl": 0.0}
 

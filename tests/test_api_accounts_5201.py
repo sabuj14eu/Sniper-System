@@ -27,7 +27,7 @@ SIGNAL = "T5201-SIG-1"
 @pytest.fixture(scope="module")
 def api(user_client):
     r = user_client.post("/api-access/keys/new", data={"label": "accounts-5201", "permissions": ""}, follow_redirects=False)
-    return {"Authorization": f"Bearer {r.headers['location'].split('new_key=')[1]}"}
+    return {"Authorization": f"Bearer {r.text.split('data-new-key>')[1].split('<')[0]}"}
 
 
 @pytest.fixture(scope="module")

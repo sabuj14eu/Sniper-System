@@ -53,7 +53,7 @@ def _bars(client, symbol, tf, base, bars=200, up=True):
 def read_key(user_client):
     r = user_client.post("/api-access/keys/new", data={"label": "evidence-5202", "permissions": ""},
                          follow_redirects=False)
-    return {"Authorization": f"Bearer {r.headers['location'].split('new_key=')[1]}"}
+    return {"Authorization": f"Bearer {r.text.split('data-new-key>')[1].split('<')[0]}"}
 
 
 # ═══════════════════════════ 1 — who may read ═══════════════════════════

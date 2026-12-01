@@ -25,7 +25,7 @@ def _signal(client, sid, symbol, direction, status="approved", system="v18", sl=
 def _key(user_client):
     r = user_client.post("/api-access/keys/new", data={"label": "soak", "permissions": "write"},
                          follow_redirects=False)
-    return r.headers["location"].split("new_key=")[1]
+    return r.text.split("data-new-key>")[1].split("<")[0]
 
 
 def _trade(user_client, key, ticket, symbol, direction, signal_id=None, sl=99.0, ok=True):

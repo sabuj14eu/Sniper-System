@@ -27,6 +27,7 @@
   · live sessions {{ sessions_live }} · active API keys {{ keys_live }}
   · last login {{ target.last_login_at.strftime('%Y-%m-%d %H:%M') if target.last_login_at else 'never' }}</p>
 {% if msg %}<div class="bg-sky-500/10 border border-sky-500/30 text-sky-300 rounded-xl p-3 mb-4 text-sm">{{ msg }}</div>{% endif %}
+{% if temp_password %}<div class="bg-emerald-500/10 border border-emerald-500/40 text-emerald-300 rounded-xl p-3 mb-4 text-sm">Temporary password: <code class="bg-slate-900 rounded px-2 py-1 break-all" data-temp-password>{{ temp_password }}</code> (share it over a secure channel) — copy it now, it won't be shown again.</div>{% endif %}
 
 <div class="grid lg:grid-cols-3 gap-6">
 <div class="bg-slate-900 border border-slate-800 rounded-xl p-5 h-fit">

@@ -665,7 +665,7 @@ def test_admin_page_renders(admin_client):
 def api(user_client):
     r = user_client.post("/api-access/keys/new", data={"label": "stock-hunter-test", "permissions": ""},
                          follow_redirects=False)
-    key = r.headers["location"].split("new_key=")[1]
+    key = r.text.split("data-new-key>")[1].split("<")[0]
     return {"Authorization": f"Bearer {key}"}
 
 
