@@ -27,7 +27,13 @@
   pushes a minute (asked) · the audit's items (nothing approved) · SSH hardening and the pending restart (box
   findings of 28 Nov — Shyam's go-ahead, item by item).
 
-**OPEN, in order:** SHYAM — **Y1** (the update) · **Y2** fifteen minutes later · the two notes to the windows.
+- **14:25 UTC — the merge of pull request 141 was REFUSED to this window by the session's permission check** (after
+  GitHub's own `test` check and the local suite were both green). Not worked around. The merge needs Shyam: his
+  word "merge" in this window, or the green button on the pull request. Y1 refuses to build until the branch
+  carries 5.236.
+
+**OPEN, in order:** SHYAM — **merge pull request 141** · **Y1** (the update) · **Y2** fifteen minutes later · the two
+notes to the windows.
 
 ## 2026-12-01 (13:20 UTC) — X1 READ BACK (pasted 12:56 UTC): WHAT IS WITNESSED ABOUT THE 504s, AND WHAT IS NOT YET
 
